@@ -1,5 +1,5 @@
 /**
- * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons] [--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price] [--camp-read]`
+ * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons] [--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price] [--camp-read] [--futures-at-season-end]`
  *
  * Plays the stand-in league for several seasons with the league year and the draft in the walk
  * (ADR-085 §7) and prints each year's money: how full teams are against the cap, dead money, each
@@ -30,6 +30,8 @@
  * `--camp-read` has every team see its men from camp on, at cut-down and in the season's moves, as its scouts
  * last graded them: its draft board's draw for a man drafted that spring, the spring's grade for the rest, shrunk
  * by his tape with `--tape` (step 14, `DraftStepsConfig.campRead`; off by default).
+ * `--futures-at-season-end` puts last season's practice squads on the offseason roster, on their
+ * reserve/future deals, the day the season ends instead of at camp (step 14's calendar; off by default).
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -55,6 +57,7 @@ function parse(argv: readonly string[]) {
   let medicalReadUnderContract = false;
   let lowestPrice = false;
   let campRead = false;
+  let futuresAtSeasonEnd = false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     const next = (): string => {
@@ -85,6 +88,7 @@ function parse(argv: readonly string[]) {
       if (v !== "calendar" && v !== "offers") throw new SyntaxError("--market-prices is calendar or offers");
       marketPrices = v;
     }
+    else if (arg === "--futures-at-season-end") futuresAtSeasonEnd = true;
     else throw new SyntaxError(`unknown argument ${arg}`);
   }
   if (league === undefined) throw new SyntaxError("--league <file> is required (the stand-in league)");
@@ -94,7 +98,7 @@ function parse(argv: readonly string[]) {
   if (medicalRead && !injuries) throw new SyntaxError("--medical-read needs --injuries");
   if (medicalReadUnderContract && !medicalRead) throw new SyntaxError("--medical-read-contract needs --medical-read");
   const players = development || injuries ? { development, injuries } : undefined;
-  return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, aheadRookieDeals, injuredReserve, asksFromBidders, medicalRead, medicalReadUnderContract, lowestPrice, campRead };
+  return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, aheadRookieDeals, injuredReserve, asksFromBidders, medicalRead, medicalReadUnderContract, lowestPrice, campRead, futuresAtSeasonEnd };
 }
 
 const fromCaller = (path: string) => resolve(process.env.INIT_CWD ?? process.cwd(), path);
@@ -143,6 +147,7 @@ const market = {
   ...(args.asksFromBidders ? { asksFromBidders: true } : {}), ...(args.medicalRead ? { medicalRead: true } : {}),
   ...(args.medicalReadUnderContract ? { medicalReadUnderContract: true } : {}),
   ...(args.lowestPrice ? { lowestPrice: true } : {}), ...(args.campRead ? { campRead: true } : {}),
+  ...(args.futuresAtSeasonEnd ? { futuresAtSeasonEnd: true } : {}),
 };
 const years = runCapCheck({ seed: args.seed, file, seasons: args.seasons, onYear: print, weekOneSplit: true, ...(args.players ? { players: args.players } : {}), ...market });
 if (args.out) {

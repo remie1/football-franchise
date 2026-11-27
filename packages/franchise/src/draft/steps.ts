@@ -16,6 +16,8 @@
  * rosters (`reserveSeasonEnd`).
  * Between the two walks, `turnYear`: everyone a year older, last year's practice squads back on the
  * offseason roster on reserve/future deals.
+ * With `futuresAtSeasonEnd` (ADR-085 step 14), the squads join on OFF_EVAL week 1 day 1 instead, right
+ * after the draft order, and `turnYear` only ages everyone.
  */
 import {
   DEFAULT_LEAGUE_RULES,
@@ -103,6 +105,14 @@ export interface DraftStepsConfig {
    * rating. The caller hands in the spring's seed.
    */
   campRead?: CampRead;
+  /**
+   * ADR-085 step 14 (calendar): last season's practice squads sign their reserve/future deals and join
+   * the offseason roster the day the season ends (OFF_EVAL week 1 day 1, the date those deals carry), as
+   * NFL squads do once their team's season is over, so they count against the offseason limit through
+   * free agency, the draft and the scramble. Absent or false: they join at the year turn, at camp
+   * (`turnYear`), as before.
+   */
+  futuresAtSeasonEnd?: boolean;
 }
 
 export function headCoachEvaluation(team: TeamId, people: LeaguePeople): number {
@@ -132,6 +142,16 @@ export function draftSteps(config: DraftStepsConfig): DayStep[] {
         const events: FranchiseEvent[] = settled.map((payload) => ({ type: "DRAFT_PICK_CONDITION_SETTLED", payload }));
         const players = creditSeason(people, ctx.state, ctx.season);
         return { people: { ...people, players, picks, waiverOrder: order.map((r) => r.team) }, events };
+      },
+    },
+    {
+      // After the draft order, so the season's credited seasons are read off the 53s before the squads join.
+      id: "futures",
+      run: (people, ctx) => {
+        if (!config.futuresAtSeasonEnd || !isDay(ctx.day, DRAFT_DAYS.order)) return undefined;
+        if (!people.teams.some((t) => t.practiceSquad?.length)) return undefined;
+        const at: CalendarStamp = { season: ctx.day.season, phase: "OFF_EVAL", week: 1, day: 1 };
+        return squadsToFutures(people, { season: ctx.day.season + 1, at, cap: capOf(ctx.rules) });
       },
     },
     {
@@ -261,29 +281,41 @@ export interface TurnYearOptions {
 /**
  * Between seasons: everyone a year older; last year's practice squads rejoin the offseason roster,
  * each on a one-year minimum reserve/future deal in place of his squad deal (when `next` says which season).
+ * A squad already moved on (`futuresAtSeasonEnd`) is empty here, so it only ages everyone.
  */
 export function turnYear(people: LeaguePeople, next?: TurnYearOptions): { people: LeaguePeople; events: FranchiseEvent[] } {
   const players = people.players.map((p) => ({ ...p, bio: { ...p.bio, age: p.bio.age + 1 } }));
-  const byId = new Map(players.map((p) => [String(p.bio.id), p]));
+  const at: CalendarStamp | undefined = next && { season: next.season - 1, phase: "OFF_EVAL", week: 1, day: 1 };
+  return squadsToFutures({ ...people, players }, next && at ? { season: next.season, at, cap: next.cap ?? flatCap(next.rules) } : undefined);
+}
+
+/**
+ * Last season's practice squads onto their teams' offseason rosters and depth charts. With `deals`,
+ * each signs a one-year minimum reserve/future deal for `deals.season` dated `deals.at`, in place of
+ * his squad deal, which ends then.
+ */
+export function squadsToFutures(
+  people: LeaguePeople, deals?: { readonly season: number; readonly at: CalendarStamp; readonly cap: CapForSeason },
+): { people: LeaguePeople; events: FranchiseEvent[] } {
+  const byId = new Map(people.players.map((p) => [String(p.bio.id), p]));
   const events: FranchiseEvent[] = [];
   const contracts = [...(people.contracts ?? [])];
-  const at: CalendarStamp | undefined = next && { season: next.season - 1, phase: "OFF_EVAL", week: 1, day: 1 };
   const teams = people.teams.map((t) => {
     if (!t.practiceSquad?.length) return t;
     const depthChart = { ...t.depthChart };
     for (const id of t.practiceSquad) {
       const p = byId.get(String(id))!;
       depthChart[p.bio.position] = [...(depthChart[p.bio.position] ?? []), id];
-      if (next && at) {
-        endSquadDeal(contracts, p.bio.id, at);
-        const { contract, event } = signFuture(p, t.id, next.season, at, next.cap ?? flatCap(next.rules));
+      if (deals) {
+        endSquadDeal(contracts, p.bio.id, deals.at);
+        const { contract, event } = signFuture(p, t.id, deals.season, deals.at, deals.cap);
         contracts.push(contract);
         events.push(event);
       }
     }
     return { ...t, roster: [...t.roster, ...t.practiceSquad], depthChart, practiceSquad: [] };
   });
-  return { people: { ...people, players, teams, ...(people.contracts || next ? { contracts } : {}) }, events };
+  return { people: { ...people, teams, ...(people.contracts || deals ? { contracts } : {}) }, events };
 }
 
 /**

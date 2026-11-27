@@ -170,6 +170,12 @@ export interface CapCheckInput {
   readonly injuredReserve?: boolean;
   /** ADR-096 step 2: fans' and media's mood in the walk (franchise's mood step). Absent or false: none, as before. */
   readonly mood?: boolean;
+  /**
+   * ADR-085 step 14 (calendar): last season's practice squads join the offseason roster on their
+   * reserve/future deals the day the season ends, not at camp (`DraftStepsConfig.futuresAtSeasonEnd`).
+   * Absent, at camp as before.
+   */
+  readonly futuresAtSeasonEnd?: boolean;
 }
 
 /** One position group's share of the money. OverTheCap's groups. */
@@ -675,6 +681,7 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.aheadRookieDeals === true ? { aheadRookieDeals: true } : {}),
         // The camp read's draws are the spring's, made in the season before's run.
         ...(input.campRead === true ? { campRead: { springSeed: `${input.seed}/${season - 1}`, ...(input.veteranTape === true ? { tape: true } : {}) } } : {}),
+        ...(input.futuresAtSeasonEnd === true ? { futuresAtSeasonEnd: true } : {}),
       },
       ...players,
       ...coachingSteps,
