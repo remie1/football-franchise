@@ -32,6 +32,9 @@
  * `spotLasting`). The group path draws and marks from `INJURY_KINDS` as it stands.
  * On either path, `durabilityPerPoint` (ADR-087's AB9 refit, step S3) plays a steeper durability slope
  * with the league's level held (`riskFactor`, `DURABILITY_SLOPE`); absent, today's slope.
+ * With `expected` (the AB9 refit's injury record, `injuryRecord.ts`) the game and practice draws also
+ * hand back what each would give a typical man in injuries that cost a week or more (`timeLossShare`);
+ * it only counts, so the draws are the same with it or without it.
  *
  * Every draw is forked from the season seed by the day and the player (and the game), so a resumed
  * run draws exactly what a straight run draws and adding one player never reshuffles another.
@@ -79,15 +82,32 @@ export interface InjuryRiskInput {
   readonly durabilityPerPoint?: number;
 }
 
+/**
+ * ADR-087's AB9 refit (each man's injury record, `PlayerMemory.injuryRecord`): with `expected` true the
+ * result also carries `expected`. Absent or false, nothing more is worked out and the result is as it
+ * always was. It only counts: the draws are the same with it or without it.
+ */
+export interface ExpectedInput {
+  readonly expected?: boolean;
+}
+
 export interface InjuryResult {
   /** The same order as the input; unchanged players are the same objects. */
   readonly players: PlayerState[];
   readonly events: FranchiseEvent[];
   /** The full updated history: a copy of the input plus this step's changes. */
   readonly history: Record<string, PastInjury[]>;
+  /**
+   * Only with `expected` (ADR-087's AB9 refit): by player id, the injuries that cost a week or more
+   * this step's game draws (`gameInjuries`) or practice draws (`weekInjuries`; never the away draws)
+   * would give a typical man: each draw's rate with the risk factor at 1 (durability 65, no age factor,
+   * no recent return), × `timeLossShare` for its setting, kind mix and path. A man the step drew for in
+   * neither (no snap, no practice, out hurt) has no entry. Absent without `expected`.
+   */
+  readonly expected?: Record<string, number>;
 }
 
-export interface GameInjuryInput extends InjuryRiskInput {
+export interface GameInjuryInput extends InjuryRiskInput, ExpectedInput {
   readonly game: GameId;
   /** The game day: the injury's `since`. */
   readonly at: CalendarStamp;
@@ -104,7 +124,7 @@ export interface GameInjuryInput extends InjuryRiskInput {
   readonly rules?: LeagueRules;
 }
 
-export interface WeekInjuryInput extends InjuryRiskInput {
+export interface WeekInjuryInput extends InjuryRiskInput, ExpectedInput {
   /** The week's last day. */
   readonly at: CalendarStamp;
   readonly rules: LeagueRules;
@@ -313,6 +333,42 @@ export function drawInjury(rng: Rng, rate: number, setting: InjurySetting, group
   return { kind, weeks: drawWeeks(rng, weeks) };
 }
 
+/** Each (setting, kind mix, path)'s time-loss share, worked out once: the tables are fixed. */
+const TIME_LOSS_SHARE = new Map<string, number>();
+
+/** Of a bucket's whole weeks `min`..`max`, drawn alike (`rng.int`), the share that cost a week or more (`BAND_MIN_WEEKS.SHORT`). */
+function bucketTimeLoss([min, max]: WeeksBucket): number {
+  const from = Math.max(min, BAND_MIN_WEEKS.SHORT);
+  return from > max ? 0 : (max - from + 1) / (max - min + 1);
+}
+
+/**
+ * ADR-087's AB9 refit (each man's injury record): of one draw's injuries in this setting, with this kind
+ * mix (`kindWeights`; none, the league's), the share that cost a week or more (band SHORT, LONG or MAJOR;
+ * a draw of 0 weeks is DAY_TO_DAY), as `drawInjury` draws them: each kind by its weight, each of its week
+ * buckets by its weight, and in a bucket every whole week alike. The weeks are a typical man's: on the
+ * group path the table's (`INJURY_KINDS[kind].weeks`); on the spot path `spotWeeks` for a man of 26
+ * (`INJURY_RATES.age.from`, so under `HEALING_BY_AGE.from`) with no injury of the kind before
+ * (`priorOfKind` 0, so a concussion's LONG and MAJOR weeks are × `CONCUSSION_REPEAT.first`). Pure: no draw.
+ */
+export function timeLossShare(setting: InjurySetting, group: PositionGroup | undefined, rule: InjuryRisk = "group"): number {
+  const key = `${setting}/${group ?? "league"}/${rule}`;
+  let share = TIME_LOSS_SHARE.get(key);
+  if (share === undefined) {
+    const weights = kindWeights(setting, group);
+    const total = weights.reduce((n, [, w]) => n + w, 0);
+    let timeLoss = 0;
+    for (const [kind, w] of weights) {
+      const buckets = rule === "spot" ? spotWeeks(kind, INJURY_RATES.age.from, 0) : INJURY_KINDS[kind]!.weeks;
+      const bucketTotal = buckets.reduce((n, b) => n + b[2], 0);
+      if (bucketTotal > 0) timeLoss += w * buckets.reduce((n, b) => n + b[2] * bucketTimeLoss(b), 0) / bucketTotal;
+    }
+    share = total > 0 ? timeLoss / total : 0;
+    TIME_LOSS_SHARE.set(key, share);
+  }
+  return share;
+}
+
 /** A prospect is skipped; a player who is out cannot be hurt again. */
 const canBeHurt = (p: PlayerState) => p.bio.draft !== "PROSPECT" && isAvailable(p);
 
@@ -378,7 +434,8 @@ function hurt(
 /**
  * One game's injuries, at the final whistle (§5.2): for every player in the who-played report, a
  * chance per snap by his position group (or, with `injuryRisk: "spot"`, his chart key), × his
- * durability, age and recent-return factors.
+ * durability, age and recent-return factors. With `expected` (AB9 refit), each man drawn for also
+ * gets the same rate at a risk factor of 1, × `timeLossShare` for GAME (`InjuryResult.expected`).
  */
 export function gameInjuries(input: GameInjuryInput): InjuryResult {
   const rules = input.rules ?? DEFAULT_LEAGUE_RULES;
@@ -388,23 +445,28 @@ export function gameInjuries(input: GameInjuryInput): InjuryResult {
   const root = createRng(input.seed, STREAM).fork(`game/${stampToString(input.at)}/${String(input.game)}`);
   const history = copyHistory(input.history);
   const events: FranchiseEvent[] = [];
+  const expected: Record<string, number> | undefined = input.expected === true ? {} : undefined;
   const players = input.players.map((p) => {
     const id = String(p.bio.id);
     const snaps = exposure.get(id) ?? 0;
     if (snaps <= 0 || !canBeHurt(p)) return p;
     const risk = riskOf(p);
     const rate = risk.level * snaps * risk.game * riskFactor(p, history[id], input.at, rules, rule, durabilityPerPoint);
+    // AB9 refit: the same rate for a typical man, in injuries that cost a week or more (no draw).
+    if (expected !== undefined) expected[id] = risk.level * snaps * risk.game * timeLossShare("GAME", risk.kinds, rule);
     const drawn = drawInjury(root.fork(id), rate, "GAME", risk.kinds, lengthsOf(p, history[id]));
     return drawn ? hurt(p, drawn, "GAME", input.at, history, events, input.game) : p;
   });
-  return { players, events, history };
+  return { players, events, history, ...(expected === undefined ? {} : { expected }) };
 }
 
 /**
  * One week's practice and away-from-football injuries, for every player (prospects skipped).
  * Practice: the phase's load × how much of the week he practised with his team, × his position's
  * (with `injuryRisk: "spot"`, his chart key's group's, or 1 on no key), durability, age and
- * recent-return factors. Away: the same small chance for everyone, every week.
+ * recent-return factors. Away: the same small chance for everyone, every week. With `expected` (AB9
+ * refit), each man drawn for in practice also gets the practice rate at a risk factor of 1, ×
+ * `timeLossShare` for PRACTICE (`InjuryResult.expected`); the away draws are not counted.
  */
 export function weekInjuries(input: WeekInjuryInput): InjuryResult {
   const { at, rules } = input;
@@ -414,6 +476,7 @@ export function weekInjuries(input: WeekInjuryInput): InjuryResult {
   const load = pr.phaseLoad[at.phase];
   const history = copyHistory(input.history);
   const events: FranchiseEvent[] = [];
+  const expected: Record<string, number> | undefined = input.expected === true ? {} : undefined;
   const players = input.players.map((player) => {
     if (!canBeHurt(player)) return player;
     const id = String(player.bio.id);
@@ -423,6 +486,8 @@ export function weekInjuries(input: WeekInjuryInput): InjuryResult {
     let p = player;
     if (practised > 0) {
       const rate = pr.perWeek * practised * risk.practice * riskFactor(p, history[id], at, rules, rule, durabilityPerPoint);
+      // AB9 refit: the same rate for a typical man, in injuries that cost a week or more (no draw).
+      if (expected !== undefined) expected[id] = pr.perWeek * practised * risk.practice * timeLossShare("PRACTICE", risk.kinds, rule);
       const drawn = drawInjury(root.fork(`${id}/practice`), rate, "PRACTICE", risk.kinds, lengthsOf(p, history[id]));
       if (drawn) p = hurt(p, drawn, "PRACTICE", at, history, events);
     }
@@ -432,7 +497,7 @@ export function weekInjuries(input: WeekInjuryInput): InjuryResult {
     }
     return p;
   });
-  return { players, events, history };
+  return { players, events, history, ...(expected === undefined ? {} : { expected }) };
 }
 
 // ─── Healing and lasting marks ─────────────────────────────────────────────────────────────────

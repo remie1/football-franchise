@@ -127,8 +127,9 @@ export interface PlayerMemory {
    * options are written only where they act and are not the default: `healingByAge` only as `false`,
    * on the spot path (AB9-T6); `perContact` only above 0, on the spot path with `aging: "ability"`
    * (AB9-T5). `durabilityPerPoint` (the AB9 refit's step S3) is written only with injuries on (either
-   * path) and only when not the default (0.02). `retirement` (AB8) is written only as `"choice"` (it
-   * acts with either switch on).
+   * path) and only when not the default (0.02). `keepInjuryRecord` (the AB9 refit's injury record) is
+   * written only as `true`, which needs injuries on (either path). `retirement` (AB8) is written only as
+   * `"choice"` (it acts with either switch on).
    * `growth` (§12.13) is written only as `"curve"`, with development on and `aging: "ability"`.
    */
   switches?: {
@@ -143,6 +144,7 @@ export interface PlayerMemory {
     healingByAge?: boolean;
     perContact?: number;
     durabilityPerPoint?: number;
+    keepInjuryRecord?: boolean;
     retirement?: "unsigned" | "choice";
     /** ADR-087 §12.14: written only as `true`, with `retirement: "choice"`. */
     freeAgentsRetire?: boolean;
@@ -168,6 +170,15 @@ export interface PlayerMemory {
    * IMMEDIATE moment. Kept only with `retirement: "choice"`. Franchise-only (no contracts field).
    */
   lastReview?: Record<string, RetirementReview>;
+  /**
+   * ADR-087's AB9 refit (the injury record a GM reads; `injuryRecord.ts`): each man's own injury record
+   * by player id, then by season (the regular season's league year, as a string), as [O, E]: O his
+   * regular-season game and practice injuries that cost a week or more, E what his exposure would give a
+   * typical man (`injuryRecordRead`). Kept only with `keepInjuryRecord` (and injuries on); absent
+   * otherwise, so a save at the defaults is main's to the byte. A man with nothing has no entry, and a
+   * man who retires is forgotten with the rest of his memory.
+   */
+  injuryRecord?: Record<string, Record<string, [number, number]>>;
   /**
    * ADR-096: fan and media mood's own memory (rest points, the watch list's quiet weeks, grade gaps),
    * kept here because this is the save's slot for the steps' memory. Absent until mood runs.

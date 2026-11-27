@@ -164,6 +164,9 @@ export { REAL_OTHER_KIND, REAL_PART_KINDS } from "./players/injuryTables.js";
 export { INJURY_RATES, INJURY_KINDS, REAL_SPOT_RATES, CONCUSSION_MARK, CONCUSSION_REPEAT, HEALING_BY_AGE } from "./players/injuryTables.js";
 // ADR-087's AB9 refit (step S3): a steeper durability slope with the league's level held; `durabilityPerPoint` absent (today's slope) by default.
 export { DURABILITY_SLOPE } from "./players/injuryTables.js";
+// ADR-087's AB9 refit (the injury record a GM reads): each man's O and E by season, kept only with `keepInjuryRecord`, and its reader.
+export { injuryRecordRead, type InjuryRecord } from "./players/injuryRecord.js";
+export { timeLossShare, type ExpectedInput } from "./players/injuries.js";
 // ADR-087 §12.3.6 (AB6): wear from contact taken, counted on the ability path; `perContact` 0 (no wear) by default.
 export { CONTACT_ROLL_SETS, WEAR } from "./players/wear.js";
 export { depthChartWeek, type DepthWeekInput, type DepthWeekResult, type WeekHope } from "./players/depthChart.js";

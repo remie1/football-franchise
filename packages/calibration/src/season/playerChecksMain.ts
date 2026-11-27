@@ -67,7 +67,7 @@ for (let i = 0; i < argv.length; i++) {
 // Refused when no chosen arm has development on: none would play them (AB3 review).
 const aging = agingForArms(arms, settleAging(agingFlags));
 const agingName = agingLabel(aging);
-if (agingName !== undefined) console.log(`New rules ${agingName} in the arms they act on (aging with development on, injury risk and the durability slope with injuries on, retirement with either; ADR-087 §12)`);
+if (agingName !== undefined) console.log(`New rules ${agingName} in the arms they act on (aging with development on, injury risk, the durability slope and the injury record with injuries on, retirement with either; ADR-087 §12)`);
 const root = fileURLToPath(new URL("../..", import.meta.url));
 // The stand-in league, when asked for: a path from the folder the command was typed in.
 const leagueAt = argv.indexOf("--league");
@@ -153,7 +153,7 @@ if (standIn === undefined) {
 }
 if (agingName !== undefined) {
   say();
-  const { injuryRisk, durabilityPerPoint, retirement, freeAgentsRetire, letGoStop, hurtRetire, ...agingPart } = aging;
+  const { injuryRisk, durabilityPerPoint, keepInjuryRecord, retirement, freeAgentsRetire, letGoStop, hurtRetire, ...agingPart } = aging;
   const agingPartName = agingLabel(agingPart);
   if (agingPartName !== undefined) {
     say(`The arms with development on (\`development\`, \`both\`) age the players by ability group, not by position (ADR-087 §12; \`${agingPartName}\`, ` +
@@ -171,6 +171,10 @@ if (agingName !== undefined) {
   if (durabilityPerPoint !== undefined) {
     say(`The arms with injuries on (\`injuries\`, \`both\`) scale injury risk by durability ${durabilityPerPoint} in log-risk a point, not 0.02, ` +
       "with the league's level held (ADR-087's AB9 refit, step S3; `--durability-per-point`); the other arms are as in a default run.");
+  }
+  if (keepInjuryRecord === true) {
+    say("The arms with injuries on (`injuries`, `both`) keep each man's own injury record by season, O and E (ADR-087's AB9 refit; " +
+      "`--keep-injury-record`), which changes nothing else; the other arms are as in a default run.");
   }
   if (retirement === "choice") {
     say("The arms with a players' switch on (`development`, `injuries`, `both`) let players retire by their own choice too, at three moments a year " +

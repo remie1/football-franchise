@@ -958,3 +958,112 @@ describe("--durability-per-point (the AB9 refit's step S3): the durability slope
     expect(seen!.playerMemory!.switches).toStrictEqual(players);
   }, 300_000);
 });
+
+describe("--keep-injury-record (the AB9 refit's injury record, for the GM read)", () => {
+  const typed = (...argv: string[]) => { const into: AgingFlags = {}; for (let i = 0; i < argv.length; i++) readAgingFlag(argv[i]!, () => argv[++i]!, into); return into; };
+  const RULES = { aging: "ability", injuryRisk: "spot", retirement: "choice" } as const;
+  const KEEP = { keepInjuryRecord: true } as const;
+
+  it("reads the flag, which takes no value, on either path, in its place after S3's slope and before AB8's retirement", () => {
+    expect(flags("--keep-injury-record")).toStrictEqual(KEEP);
+    expect(flags("--ability-rules", "--keep-injury-record")).toStrictEqual({ ...RULES, ...KEEP });
+    expect(flags("--injury-risk", "spot", "--keep-injury-record")).toStrictEqual({ injuryRisk: "spot", ...KEEP });
+    expect(flags("--aging", "ability", "--keep-injury-record")).toStrictEqual({ aging: "ability", ...KEEP });
+    expect(flags("--keep-injury-record", "--durability-per-point", "0.037")).toStrictEqual({ durabilityPerPoint: 0.037, ...KEEP });
+    const all = flags("--keep-injury-record", "--ability-rules", "--no-healing-by-age", "--per-contact", "0.002", "--durability-per-point", "0.037");
+    expect(Object.keys(all)).toStrictEqual(["aging", "injuryRisk", "healingByAge", "perContact", "durabilityPerPoint", "keepInjuryRecord", "retirement"]);
+    expect(() => flags("--keep-injury-record", "yes")).toThrow(/not an aging flag: yes/);
+  });
+
+  it("is refused by the season command without --injuries and with --load, and a save's own carries on", () => {
+    expect(seasonAging(typed("--keep-injury-record"), { load: false, development: false, injuries: true })).toStrictEqual(KEEP);
+    expect(seasonAging(typed("--ability-rules", "--keep-injury-record"), { load: false, development: true, injuries: true })).toStrictEqual({ ...RULES, ...KEEP });
+    expect(() => seasonAging(typed("--keep-injury-record"), { load: false, development: true, injuries: false })).toThrow(/--keep-injury-record counts injuries; add --injuries/);
+    expect(() => seasonAging(typed("--keep-injury-record"), { load: false, development: true })).toThrow(/--keep-injury-record counts injuries; add --injuries/);
+    expect(() => seasonAging(typed("--keep-injury-record"), { load: true, development: false, injuries: false })).toThrow(/--load carries on/);
+    expect(seasonPlayers({ loaded: false, development: false, injuries: true, aging: KEEP })).toStrictEqual({ development: false, injuries: true, ...KEEP });
+    const saved = { development: true, injuries: true, ...RULES, ...KEEP };
+    expect(seasonPlayers({ loaded: true, saved, development: false, injuries: false, aging: {} })).toStrictEqual(saved);
+    expect(seasonPlayers({ loaded: true, saved: { development: true, injuries: true, ...RULES }, development: false, injuries: false, aging: {} }))
+      .toStrictEqual({ development: true, injuries: true, ...RULES });
+  });
+
+  it("names the record for cache keys and file names (injuryrecord, after the slope and before choice), so the career check's rows never share a cache", () => {
+    expect(agingLabel(KEEP)).toBe("injuryrecord");
+    expect(agingLabel({ ...RULES, ...KEEP })).toBe("ability-spot-injuryrecord-choice");
+    expect(agingLabel({ ...RULES, durabilityPerPoint: 0.037, ...KEEP })).toBe("ability-spot-durability0.037-injuryrecord-choice");
+    expect(agingLabel({ injuryRisk: "spot", healingByAge: false, ...KEEP })).toBe("spot-healflat-injuryrecord");
+    expect(sameAging(KEEP, {})).toBe(false);
+    expect(sameAging({ ...RULES, ...KEEP }, RULES)).toBe(false);
+    expect(sameAging({ ...RULES, ...KEEP }, { ...RULES, ...KEEP })).toBe(true);
+    // The career check's build: one fingerprint, so one rows folder and one checkpoint, with the record and without it.
+    const base = { repoRoot: join(__dirname, "..", "..", ".."), leagueSha256: "a".repeat(64), engineRules: "legacy", callerVersion: "v7" };
+    const fp = (aging?: AgingSwitches) => careerFingerprint({ ...base, ...(aging ? { aging } : {}) }).fingerprint;
+    const slope = { durabilityPerPoint: 0.037 } as const;
+    expect(new Set([fp(), fp(KEEP), fp(RULES), fp({ ...RULES, ...KEEP }), fp(slope), fp({ ...slope, ...KEEP })]).size).toBe(6);
+  });
+
+  it("is read back from a record, refused when it is not true or false, and handed on by agingOf", () => {
+    expect(agingFromRecord({ development: true, injuries: true, ...RULES, ...KEEP })).toStrictEqual({ ...RULES, ...KEEP });
+    expect(agingFromRecord({ development: false, injuries: true, ...KEEP })).toStrictEqual(KEEP);
+    expect(agingFromRecord({ development: false, injuries: true, keepInjuryRecord: false })).toStrictEqual({});
+    for (const bad of ["true", 1, null]) {
+      expect(() => agingFromRecord({ ...RULES, keepInjuryRecord: bad }), String(bad)).toThrow(/the save's keepInjuryRecord is .*, not true or false/);
+    }
+    expect(agingOf({ development: false, injuries: true, ...KEEP })).toStrictEqual(KEEP);
+    expect(agingOf({ development: true, injuries: true, ...RULES, ...KEEP })).toStrictEqual({ ...RULES, ...KEEP });
+    expect("keepInjuryRecord" in agingOf({ development: true, injuries: true, ...RULES })).toBe(false);
+  });
+
+  it("acts with injuries on (actingRules), is refused where they are off (assertRulesAct), and plays in the arms with injuries on", () => {
+    const all = { ...RULES, ...KEEP } as const;
+    expect(actingRules(all, { development: true, injuries: true })).toStrictEqual(all);
+    expect(actingRules(all, { development: false, injuries: true })).toStrictEqual({ injuryRisk: "spot", ...KEEP, retirement: "choice" });
+    expect(actingRules(all, { development: true, injuries: false })).toStrictEqual({ aging: "ability", retirement: "choice" });
+    expect(() => assertRulesAct(KEEP, { development: false, injuries: true }, "this run")).not.toThrow();
+    expect(() => assertRulesAct(KEEP, { development: true, injuries: false }, "the development arm")).toThrow(/--keep-injury-record counts injuries, which the development arm has off/);
+    // player-checks: the arms with injuries on, cached under the name of what acts on each.
+    expect(armSwitches("injuries", KEEP)).toStrictEqual({ development: false, injuries: true, ...KEEP });
+    expect(armSwitches("both", all)).toStrictEqual({ development: true, injuries: true, ...all });
+    expect(armSwitches("development", KEEP)).toStrictEqual({ development: true, injuries: false });
+    expect(agingLabel(armRules("injuries", all))).toBe("spot-injuryrecord-choice");
+    expect(agingLabel(armRules("development", all))).toBe("ability-choice");
+    expect(() => agingForArms(["off", "development"], KEEP)).toThrow(/--keep-injury-record counts injuries, only on the arms with injuries on \(injuries, both\)/);
+    expect(agingForArms(["both"], KEEP)).toBe(KEEP);
+    // The career check: every arm with injuries on, refused on the development arm.
+    expect(armInput("both", all).players).toStrictEqual({ development: true, injuries: true, ...all });
+    expect(armInput("incumbent", KEEP).players).toStrictEqual({ development: true, injuries: true, ...KEEP });
+    expect(() => armInput("development", KEEP)).toThrow(/--keep-injury-record counts injuries, which the development arm has off/);
+  });
+
+  it("reaches the players' steps through the season runner: recorded, each man's record kept in the regular season, and no draw changed", () => {
+    const week1: CalendarStamp = { season: 2027, phase: "REGULAR_SEASON", week: 1, day: 7 };
+    const play = (players: NonNullable<Parameters<typeof runRealSeason>[0]["players"]>) => runRealSeason({ seed: "record-made-up", season: 2027, players, stopAfter: week1 }).run;
+    const plain = play({ development: false, injuries: true });
+    const kept = play({ development: false, injuries: true, ...KEEP });
+    expect(kept.people!.playerMemory!.switches).toStrictEqual({ development: false, injuries: true, ...KEEP });
+    expect(JSON.stringify(kept.events)).toBe(JSON.stringify(plain.events));
+    expect("injuryRecord" in plain.people!.playerMemory!).toBe(false);
+    const record = kept.people!.playerMemory!.injuryRecord!;
+    expect(Object.keys(record).length).toBeGreaterThan(1000);
+    for (const seasons of Object.values(record)) {
+      expect(Object.keys(seasons)).toStrictEqual(["2027"]);
+      expect(seasons["2027"]![1]).toBeGreaterThan(0);
+    }
+  }, 600_000);
+
+  it("is recorded beside the other rules in the cap check's walk (the career check's)", () => {
+    const stop = new Error("seen");
+    let seen: SeasonPeople | undefined;
+    const players = { development: true, injuries: true, ...RULES, durabilityPerPoint: 0.037, ...KEEP } as const;
+    try {
+      runCapCheck({
+        seed: "record-trap", file: file as CapCheckInput["file"], seasons: 1, players,
+        onDay: (_s, _day, people) => { if (people.playerMemory?.switches !== undefined) { seen = people; throw stop; } },
+      });
+    } catch (e) {
+      if (e !== stop) throw e;
+    }
+    expect(seen!.playerMemory!.switches).toStrictEqual(players);
+  }, 300_000);
+});

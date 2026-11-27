@@ -170,10 +170,10 @@ export function unsignedDay(input: UnsignedInput): UnsignedResult {
  * Take retired players out of the steps' memory: their injury history and grades, any position battle's
  * list, any injured-starter record of theirs, any weeks-in-job count (key `team/position/player`), when
  * he became unsigned (`unsignedSince`), and (ADR-087 §12.4.4, AB8) his starts and last review
- * (`starts`, `lastReview`) and his contact taken (`contact`, AB6's wear count, kept only on the ability
- * path), each only where the memory holds it: a field the memory lacks stays absent, so a memory
- * without them comes back with the same keys. Used by the unsigned rule here and by retirement by
- * choice (`retirement.ts`).
+ * (`starts`, `lastReview`), his contact taken (`contact`, AB6's wear count, kept only on the ability
+ * path) and his injury record (`injuryRecord`, the AB9 refit's, kept only with `keepInjuryRecord`), each
+ * only where the memory holds it: a field the memory lacks stays absent, so a memory without them comes
+ * back with the same keys. Used by the unsigned rule here and by retirement by choice (`retirement.ts`).
  */
 export function forget(memory: PlayerMemory, gone: ReadonlySet<string>): PlayerMemory {
   const drop = <T>(record: Record<string, T>): Record<string, T> =>
@@ -190,5 +190,7 @@ export function forget(memory: PlayerMemory, gone: ReadonlySet<string>): PlayerM
     ...(memory.contact === undefined ? {} : { contact: drop(memory.contact) }),
     ...(memory.starts === undefined ? {} : { starts: drop(memory.starts) }),
     ...(memory.lastReview === undefined ? {} : { lastReview: drop(memory.lastReview) }),
+    // The AB9 refit's injury record, where one is kept (`keepInjuryRecord`); absent stays absent.
+    ...(memory.injuryRecord === undefined ? {} : { injuryRecord: drop(memory.injuryRecord) }),
   };
 }

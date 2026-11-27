@@ -2,8 +2,9 @@
  * ADR-087 §12.1 (steps AB3, AB5, AB6 and AB8): the new rules' options on the command line, shared by
  * `season`, `career-check` and `player-checks`, and how a run records and restores them: the aging
  * options (AB3), where injury risk comes from (AB5), the spot path's two tuning options (AB6), the
- * durability slope (the AB9 refit's step S3) and how players retire (AB8). They travel as one set
- * (`AgingSwitches`), named by one label, so a run's records, caches and resumes carry them all.
+ * durability slope (the AB9 refit's step S3), each man's injury record (the AB9 refit's, for the GM
+ * read) and how players retire (AB8). They travel as one set (`AgingSwitches`), named by one label, so
+ * a run's records, caches and resumes carry them all.
  *
  * The flags:
  *  - `--aging position|ability`: how the players age (franchise `PlayerStepsConfig.aging`, default
@@ -41,19 +42,25 @@
  *    plain decimal above 0 and at most 0.2 (`DURABILITY_PER_POINT`). Named for the franchise option, so
  *    the flag, the record and the label say the same thing. Acts on injuries on either path, so it needs
  *    injuries on, not the spot path.
+ *  - `--keep-injury-record` (the AB9 refit's injury record, for the GM read): keep each man's own injury
+ *    record by season, O and E (franchise `PlayerStepsConfig.keepInjuryRecord`, `injuryRecordRead`;
+ *    default off). It only counts, so it changes no draw and no event, but it is a set of rules of its
+ *    own all the same (the label's `injuryrecord`), so rows and checkpoints played with it never share a
+ *    cache with rows played without it. It counts injuries on either path, so it needs injuries on.
  *
  * The aging tuning flags (and `--growth`) need the ability path (`--aging ability` or `--ability-rules`); AB6's
- * two need the spot path; S3's needs injuries. A value the flags do not take is refused, so a
- * misspelling never plays the position path silently. The options are kept only when they are not the
- * default (`--aging position`, `--ability-curves D`, `--injury-risk group`, `--per-contact 0`,
+ * two need the spot path; S3's and the injury record's need injuries. A value the flags do not take is
+ * refused, so a misspelling never plays the position path silently. The options are kept only when they
+ * are not the default (`--aging position`, `--ability-curves D`, `--injury-risk group`, `--per-contact 0`,
  * `--durability-per-point 0.02` and `--retirement unsigned` are the defaults and are dropped, and so
- * is a `--smarts-snaps` equal to the chosen set's own value, 0.45 in both sets), so a run at the
- * defaults passes exactly what it passed before AB3, its cache keys are unchanged, and one set of
- * rules has one name (`agingLabel`).
+ * is a `--smarts-snaps` equal to the chosen set's own value, 0.45 in both sets; the injury record is
+ * off unless typed), so a run at the defaults passes exactly what it passed before AB3, its cache keys
+ * are unchanged, and one set of rules has one name (`agingLabel`).
  *
  * Calibration may not import franchise's own type for these (ADR-078 R1's named surface), so the
  * shape is written out here; it is the franchise `AgingOptions` shape, field for field, and
- * `PlayerStepsConfig.injuryRisk`, `.healingByAge`, `.perContact`, `.durabilityPerPoint` and `.retirement`.
+ * `PlayerStepsConfig.injuryRisk`, `.healingByAge`, `.perContact`, `.durabilityPerPoint`,
+ * `.keepInjuryRecord` and `.retirement`.
  */
 
 /** The new rules' options as the season runner takes them (franchise `AgingOptions` and `PlayerStepsConfig.injuryRisk`). */
@@ -70,6 +77,8 @@ export interface AgingSwitches {
   readonly perContact?: number;
   /** AB9 refit (S3): the durability slope, log-risk per point, the league's level held; kept only when not 0.02. Acts only with injuries on. */
   readonly durabilityPerPoint?: number;
+  /** AB9 refit (the injury record): each man's O and E by season kept; kept only as `true`. Acts only with injuries on. */
+  readonly keepInjuryRecord?: boolean;
   /** AB8: `"unsigned"` (the default) or `"choice"`. Acts with development or injuries on. */
   readonly retirement?: "unsigned" | "choice";
   /** §12.14: `true` lets a man with no deal ahead weigh retiring more; kept only as `true`, and only with `retirement: "choice"`. */
@@ -166,7 +175,8 @@ export function readAgingFlag(arg: string, next: () => string, into: AgingFlags)
       throw new SyntaxError(`--durability-per-point is log-risk per durability point, a plain decimal above 0 and at most ${DURABILITY_PER_POINT.max}, not ${JSON.stringify(text)}`);
     }
     into.durabilityPerPoint = v;
-  } else return false;
+  } else if (arg === "--keep-injury-record") into.keepInjuryRecord = true;
+  else return false;
   return true;
 }
 
@@ -176,7 +186,8 @@ export function readAgingFlag(arg: string, next: () => string, into: AgingFlags)
  * `--retirement unsigned`), the aging tuning flags refused off the ability path and AB6's off the spot
  * path (`--per-contact` off the ability path too), and the defaults dropped (a smarts-snaps value equal
  * to the chosen set's own, `SET_SMARTS_SNAPS`, among them, `--per-contact 0` and
- * `--durability-per-point 0.02`). S3's `--durability-per-point` takes no path: it acts on either.
+ * `--durability-per-point 0.02`). S3's `--durability-per-point` takes no path: it acts on either, and so
+ * does `--keep-injury-record`.
  */
 export function settleAging(flags: AgingFlags): AgingSwitches {
   if (flags.abilityRules === true && flags.aging === "position") throw new SyntaxError("--ability-rules sets --aging ability; drop --aging position");
@@ -210,7 +221,7 @@ export function settleAging(flags: AgingFlags): AgingSwitches {
   if (flags.perContact !== undefined && aging !== "ability") {
     throw new SyntaxError("--per-contact wears the ability path's curves, whose contact count is kept only there; add --aging ability (or --ability-rules)");
   }
-  // The rules beside aging, kept only when not the default, in this order (AB5's with AB6's tuning, then S3's, then AB8's).
+  // The rules beside aging, kept only when not the default, in this order (AB5's with AB6's tuning, then S3's, then the injury record, then AB8's).
   const others = {
     ...(injuryRisk === "spot" ? {
       injuryRisk: "spot" as const,
@@ -218,6 +229,7 @@ export function settleAging(flags: AgingFlags): AgingSwitches {
       ...(flags.perContact !== undefined && flags.perContact > 0 ? { perContact: flags.perContact } : {}),
     } : {}),
     ...(flags.durabilityPerPoint !== undefined && flags.durabilityPerPoint !== DURABILITY_PER_POINT.today ? { durabilityPerPoint: flags.durabilityPerPoint } : {}),
+    ...(flags.keepInjuryRecord === true ? { keepInjuryRecord: true } : {}),
     ...(retirement === "choice" ? { retirement: "choice" as const, ...(flags.freeAgentsRetire === true ? { freeAgentsRetire: true } : {}), ...(flags.letGoStop === true ? { letGoStop: true } : {}), ...(flags.hurtRetire === true ? { hurtRetire: true } : {}) } : {}),
   };
   if (aging !== "ability") return others;
@@ -234,17 +246,19 @@ export function settleAging(flags: AgingFlags): AgingSwitches {
 /**
  * The options that act under these switches (§12.1: the aging options only with development on,
  * `injuryRisk` only with injuries on, `retirement` with either; AB6: `healingByAge` with injuries on,
- * `perContact` with both; S3: `durabilityPerPoint` with injuries on), the rest dropped: what the
- * players' steps play and record in `PlayerMemory.switches`.
+ * `perContact` with both; S3: `durabilityPerPoint` with injuries on; the injury record,
+ * `keepInjuryRecord`, with injuries on), the rest dropped: what the players' steps play and record in
+ * `PlayerMemory.switches`.
  */
 export function actingRules(o: AgingSwitches, on: { readonly development: boolean; readonly injuries: boolean }): AgingSwitches {
-  const { injuryRisk, healingByAge, perContact, durabilityPerPoint, retirement, freeAgentsRetire, letGoStop, hurtRetire, ...aging } = o;
+  const { injuryRisk, healingByAge, perContact, durabilityPerPoint, keepInjuryRecord, retirement, freeAgentsRetire, letGoStop, hurtRetire, ...aging } = o;
   return {
     ...(on.development ? aging : {}),
     ...(on.injuries && injuryRisk !== undefined ? { injuryRisk } : {}),
     ...(on.injuries && healingByAge !== undefined ? { healingByAge } : {}),
     ...(on.development && on.injuries && perContact !== undefined ? { perContact } : {}),
     ...(on.injuries && durabilityPerPoint !== undefined ? { durabilityPerPoint } : {}),
+    ...(on.injuries && keepInjuryRecord !== undefined ? { keepInjuryRecord } : {}),
     ...((on.development || on.injuries) && retirement !== undefined ? { retirement, ...(freeAgentsRetire === true ? { freeAgentsRetire } : {}), ...(letGoStop === true ? { letGoStop } : {}), ...(hurtRetire === true ? { hurtRetire } : {}) } : {}),
   };
 }
@@ -261,6 +275,7 @@ export function assertRulesAct(o: AgingSwitches, on: { readonly development: boo
     throw new SyntaxError(`--per-contact acts with growth and injuries both on, which ${what} does not have; switch both on (or drop it)`);
   }
   if (o.durabilityPerPoint !== undefined && !on.injuries) throw new SyntaxError(`--durability-per-point acts on injuries, which ${what} has off; add --injuries (or drop it)`);
+  if (o.keepInjuryRecord === true && !on.injuries) throw new SyntaxError(`--keep-injury-record counts injuries, which ${what} has off; add --injuries (or drop it)`);
   if (o.retirement === "choice" && !on.development && !on.injuries) {
     throw new SyntaxError(`--retirement choice acts in the players' steps, which ${what} has off; add --development or --injuries (or drop it)`);
   }
@@ -271,7 +286,8 @@ export function assertRulesAct(o: AgingSwitches, on: { readonly development: boo
  * carries on under its own, `seasonPlayers`), `--aging ability` refused without `--development`,
  * `--injury-risk spot` without `--injuries` (`--ability-rules` sets both, so it needs both),
  * `--durability-per-point` without `--injuries` (S3; typed at all, as AB6's flags are refused off the
- * spot path even at their defaults), and `--retirement choice` without either (AB8).
+ * spot path even at their defaults), `--keep-injury-record` without `--injuries` (the AB9 refit's
+ * injury record, which counts them), and `--retirement choice` without either (AB8).
  */
 export function seasonAging(flags: AgingFlags, o: { readonly load: boolean; readonly development: boolean; readonly injuries?: boolean }): AgingSwitches {
   const typed = Object.keys(flags).length > 0;
@@ -284,6 +300,7 @@ export function seasonAging(flags: AgingFlags, o: { readonly load: boolean; read
       : "--injury-risk spot acts on injuries; add --injuries");
   }
   if (flags.durabilityPerPoint !== undefined && o.injuries !== true) throw new SyntaxError("--durability-per-point acts on injuries; add --injuries");
+  if (flags.keepInjuryRecord === true && o.injuries !== true) throw new SyntaxError("--keep-injury-record counts injuries; add --injuries");
   if (aging.retirement === "choice" && !o.development && o.injuries !== true) {
     throw new SyntaxError("--retirement choice acts in the players' steps; add --development or --injuries");
   }
@@ -310,18 +327,22 @@ export function seasonPlayers(o: {
  * `spot` alone, `ability-spot`, `ability-B-spot`), then on the spot path AB6's `healflat` (back and
  * rib healing flat with age, `healingByAge: false`) and `wear<n>` (`perContact` n): `spot-healflat`,
  * `ability-spot-wear0.002`; then S3's `durability<x>` (`durabilityPerPoint` x, on either path:
- * `durability0.037`, `ability-spot-durability0.037`); then `choice` for `retirement: "choice"`, `choice-fa` with §12.14's `freeAgentsRetire`, and `-stop` after it with §12.15's `letGoStop` (`choice-stop`, `choice-fa-stop`, `ability-spot-choice-stop`), and `-hurt` after that with §12.16's `hurtRetire` (`choice-hurt`, `choice-fa-stop-hurt`, `ability-spot-choice-stop-hurt`) (AB8: `choice` alone,
- * `spot-choice`, `ability-spot-choice`, `ability-spot-healflat-wear0.002-choice`); undefined at the
+ * `durability0.037`, `ability-spot-durability0.037`); then `injuryrecord` for `keepInjuryRecord` (the
+ * AB9 refit's injury record, on either path: `injuryrecord`, `ability-spot-durability0.037-injuryrecord`);
+ * then `choice` for `retirement: "choice"`, `choice-fa` with §12.14's `freeAgentsRetire`, and `-stop` after it with §12.15's `letGoStop` (`choice-stop`, `choice-fa-stop`, `ability-spot-choice-stop`), and `-hurt` after that with §12.16's `hurtRetire` (`choice-hurt`, `choice-fa-stop-hurt`, `ability-spot-choice-stop-hurt`) (AB8: `choice` alone,
+ * `spot-choice`, `ability-spot-choice`, `ability-spot-healflat-wear0.002-choice`, `ability-spot-injuryrecord-choice`); undefined at the
  * defaults. It names the rules, not the flags typed: a smarts-snaps value equal to the set's own
  * (`SET_SMARTS_SNAPS`) adds nothing, nor does a `perContact` of 0 or a
- * `durabilityPerPoint` of 0.02 (`DURABILITY_PER_POINT.today`).
+ * `durabilityPerPoint` of 0.02 (`DURABILITY_PER_POINT.today`). The injury record changes no draw, but its
+ * name is in the label all the same, so a run that keeps it never reads or writes the rows and
+ * checkpoints of one that does not.
  */
 export function agingLabel(o: AgingSwitches): string | undefined {
   const spot = o.injuryRisk === "spot"
     ? ["spot", o.healingByAge === false ? "healflat" : "", o.perContact !== undefined && o.perContact > 0 ? `wear${o.perContact}` : ""].filter(Boolean).join("-")
     : "";
   const slope = o.durabilityPerPoint !== undefined && o.durabilityPerPoint !== DURABILITY_PER_POINT.today ? `durability${o.durabilityPerPoint}` : "";
-  const rest = [spot, slope, o.retirement === "choice" ? (o.freeAgentsRetire === true ? "choice-fa" : "choice") + (o.letGoStop === true ? "-stop" : "") + (o.hurtRetire === true ? "-hurt" : "") : ""].filter(Boolean);
+  const rest = [spot, slope, o.keepInjuryRecord === true ? "injuryrecord" : "", o.retirement === "choice" ? (o.freeAgentsRetire === true ? "choice-fa" : "choice") + (o.letGoStop === true ? "-stop" : "") + (o.hurtRetire === true ? "-hurt" : "") : ""].filter(Boolean);
   if (o.aging !== "ability") return rest.length === 0 ? undefined : rest.join("-");
   const smarts = o.smartsSnaps !== undefined && o.smartsSnaps !== setSmartsSnaps(o);
   return ["ability", o.growth === "curve" ? "curve" : "", o.abilityCurves === "B" ? "B" : "", o.techniqueKnee === true ? "knee" : "", smarts ? `smarts${o.smartsSnaps}` : "", ...rest]
@@ -336,7 +357,7 @@ export function agingLabel(o: AgingSwitches): string | undefined {
  */
 export function agingFromRecord(switches: Readonly<Record<string, unknown>> | undefined): AgingSwitches {
   if (switches === undefined) return {};
-  const { aging, abilityCurves, techniqueKnee, smartsSnaps, injuryRisk, healingByAge, perContact, durabilityPerPoint, retirement, growth, freeAgentsRetire, letGoStop, hurtRetire } = switches;
+  const { aging, abilityCurves, techniqueKnee, smartsSnaps, injuryRisk, healingByAge, perContact, durabilityPerPoint, keepInjuryRecord, retirement, growth, freeAgentsRetire, letGoStop, hurtRetire } = switches;
   if (freeAgentsRetire !== undefined && typeof freeAgentsRetire !== "boolean") throw new Error(`the save's freeAgentsRetire is ${JSON.stringify(freeAgentsRetire)}, not true or false`);
   if (letGoStop !== undefined && typeof letGoStop !== "boolean") throw new Error(`the save's letGoStop is ${JSON.stringify(letGoStop)}, not true or false`);
   if (hurtRetire !== undefined && typeof hurtRetire !== "boolean") throw new Error(`the save's hurtRetire is ${JSON.stringify(hurtRetire)}, not true or false`);
@@ -357,6 +378,7 @@ export function agingFromRecord(switches: Readonly<Record<string, unknown>> | un
     && !(typeof durabilityPerPoint === "number" && Number.isFinite(durabilityPerPoint) && durabilityPerPoint > 0 && durabilityPerPoint <= DURABILITY_PER_POINT.max)) {
     throw new Error(`the save's durabilityPerPoint is ${JSON.stringify(durabilityPerPoint)}, not a slope above 0 and at most ${DURABILITY_PER_POINT.max}`);
   }
+  if (keepInjuryRecord !== undefined && typeof keepInjuryRecord !== "boolean") throw new Error(`the save's keepInjuryRecord is ${JSON.stringify(keepInjuryRecord)}, not true or false`);
   return settleAging({
     ...(aging === undefined ? {} : { aging }),
     ...(abilityCurves === undefined ? {} : { abilityCurves }),
@@ -366,6 +388,7 @@ export function agingFromRecord(switches: Readonly<Record<string, unknown>> | un
     ...(healingByAge === false ? { healingByAge: false } : {}),
     ...(perContact === undefined ? {} : { perContact }),
     ...(durabilityPerPoint === undefined ? {} : { durabilityPerPoint }),
+    ...(keepInjuryRecord === true ? { keepInjuryRecord: true } : {}),
     ...(retirement === undefined ? {} : { retirement }),
     ...(freeAgentsRetire === true ? { freeAgentsRetire: true } : {}),
     ...(letGoStop === true ? { letGoStop: true } : {}),
