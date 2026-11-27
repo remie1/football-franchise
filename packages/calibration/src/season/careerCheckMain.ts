@@ -3,6 +3,7 @@
  * `pnpm --filter @ff/calibration career-check -- --grade --pass 1|2 --league <file> [--seasons 20] [--seeds a,b] [--coach-seeds a,b] [--build <fingerprint>] [--report <path>] [--smoke]`
  *   either with `[--aging position|ability] [--ability-curves D|B] [--technique-knee] [--smarts-snaps <n>] [--growth standard|curve] [--injury-risk group|spot]`
  *   `[--no-healing-by-age] [--per-contact <n>]` (AB6: the spot path's tuning switches, AB9-T6 and T5; they join the rules' label)
+ *   `[--durability-per-point <x>]` (the AB9 refit's step S3: the durability slope, the level held; it joins the rules' label too)
  *   `[--retirement unsigned|choice] [--free-agents-retire] [--let-go-stop] [--hurt-retire] [--ability-rules]`
  *
  * ADR-087 §9, row D5b: the 20-season check. Plays ONE seed of the stand-in league with growth and

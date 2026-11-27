@@ -38,7 +38,8 @@ import { nextDay } from "../calendar/clock.js";
 import { ABILITY_FOLLOWS, abilityRules, agingSwitches, chartSpots, weekSide, type AgingOptions, type AgingRule } from "./aging.js";
 import { depthChartWeek, readBlur } from "./depthChart.js";
 import { PRACTICE_PHASES, developmentWeek } from "./development.js";
-import { gameInjuries, healWeek, isAvailable, weekInjuries } from "./injuries.js";
+import { durabilityPerPointRule, gameInjuries, healWeek, isAvailable, weekInjuries } from "./injuries.js";
+import { INJURY_RATES } from "./injuryTables.js";
 import { injuryRiskRule, type InjuryRisk } from "./injurySpot.js";
 import { countStarts, ownMoment, ownRetirements, retirementRule, type RetirementRule } from "./retirement.js";
 import { emptyMemory, type PlayerMemory, type PlayerWeek } from "./types.js";
@@ -58,9 +59,11 @@ export const PLAYER_STEP_PREFIX = "players:";
  * `injuries` on and is recorded only then, and only when not the default (`"group"`). AB6's tuning
  * options act only on the spot path and are recorded only where they act and are not the default:
  * `healingByAge: false` (AB9-T6) with injuries on and `injuryRisk: "spot"`; `perContact` above 0
- * (AB9-T5) with that and development on with `aging: "ability"` too. `retirement` (AB8) acts with
- * either switch on and is recorded only when not the default (`"unsigned"`). `growth` (§12.13) is an
- * aging option: it acts and is recorded only as `"curve"`, with development on and `aging: "ability"`.
+ * (AB9-T5) with that and development on with `aging: "ability"` too. `durabilityPerPoint` (the AB9
+ * refit's step S3) acts with injuries on, on either path, and is recorded only then, and only when not
+ * the default (`INJURY_RATES.durability.perPoint`, 0.02). `retirement` (AB8) acts with either switch on
+ * and is recorded only when not the default (`"unsigned"`). `growth` (§12.13) is an aging option: it
+ * acts and is recorded only as `"curve"`, with development on and `aging: "ability"`.
  */
 export interface PlayerStepsConfig extends AgingOptions {
   /** Growth and aging (§2, §4). */
@@ -87,6 +90,14 @@ export interface PlayerStepsConfig extends AgingOptions {
    * and injuries on with `injuryRisk: "spot"`.
    */
   readonly perContact?: number;
+  /**
+   * ADR-087's AB9 refit (step S3, tuning arm `--durability-per-point`): the durability slope in game
+   * and practice risk, log-risk per point, in place of `INJURY_RATES.durability.perPoint` (0.02), with
+   * the league's level held (`DURABILITY_SLOPE`; `injuries.ts` `riskFactor`). A finite number above 0
+   * and at most `DURABILITY_SLOPE.max` (0.2). Default: absent, today's slope; 0.02 is the default too.
+   * Acts only with injuries on, on either injury path.
+   */
+  readonly durabilityPerPoint?: number;
   /**
    * ADR-087 §12.1, §12.4 (AB8): how players retire. Default `"unsigned"` (today's: only men nobody
    * signs in time, §6.1); `"choice"` adds retiring by his own choice at three moments a year
@@ -408,6 +419,10 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
   // The contact count is kept on the ability path (§12.3.6); wear reads it only on the spot path too.
   const countContact = aging === "ability";
   const perContact = countContact && injuryRisk === "spot" ? askedWear : 0;
+  // AB9 refit (S3): the durability slope, checked here too (a value it does not take throws), acting only
+  // with injuries on (either path) and only when not the default (0.02 is today's slope: dropped, so it plays today's path).
+  const askedSlope = durabilityPerPointRule(config.durabilityPerPoint);
+  const durabilityPerPoint = injuries && askedSlope !== undefined && askedSlope !== INJURY_RATES.durability.perPoint ? askedSlope : undefined;
   // AB8: checked here too (a misspelled value throws); it acts with either switch on, so whenever these steps run.
   const retirement = retirementRule(config.retirement);
   if (config.freeAgentsRetire === true && retirement !== "choice") throw new RangeError('freeAgentsRetire needs retirement: "choice"');
@@ -419,11 +434,14 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
   const switches = {
     development, injuries, ...agingSwitches(config, development), ...(injuryRisk === "spot" ? { injuryRisk } : {}),
     ...(healingByAge ? {} : { healingByAge: false }), ...(perContact > 0 ? { perContact } : {}),
+    ...(durabilityPerPoint === undefined ? {} : { durabilityPerPoint }),
     ...(retirement === "choice" ? { retirement } : {}), ...(freeAgentsRetire ? { freeAgentsRetire } : {}),
     ...(letGoStop ? { letGoStop } : {}), ...(hurtRetire ? { hurtRetire } : {}),
   };
   // What the spot path's injury steps take beyond the charts (AB6): the healing switch, only when off.
   const spotRules = healingByAge ? {} : { healingByAge: false };
+  // What either path's injury steps take (AB9 refit, S3): the durability slope, only when not the default.
+  const slopeRules = durabilityPerPoint === undefined ? {} : { durabilityPerPoint };
 
   const week: DayStep = {
     id: `${PLAYER_STEP_PREFIX}week`,
@@ -447,6 +465,7 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
             game: g.game.gameId, at: ctx.day, reports: own, players, history, seed: ctx.seed, rules: ctx.rules,
             // AB5: on the spot path, each man's key on his team's chart as it stands at the game.
             ...(injuryRisk === "spot" ? { injuryRisk, teams: people.teams, ...spotRules } : {}),
+            ...slopeRules,
           });
           players = r.players; history = r.history; events.push(...r.events);
         }
@@ -464,6 +483,7 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
           at: ctx.day, rules: ctx.rules, players, weeks, history, seed: ctx.seed,
           // AB5: the week's chart, before this week's rebuild below.
           ...(injuryRisk === "spot" ? { injuryRisk, teams: people.teams, ...spotRules } : {}),
+          ...slopeRules,
         });
         players = drawn.players; history = drawn.history; events.push(...drawn.events);
       }

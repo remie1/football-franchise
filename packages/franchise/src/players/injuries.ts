@@ -30,6 +30,8 @@
  * measured rules: a concussion's length by how many he has had (the repeat rule) and its durability
  * mark, and slower healing for back and ribs at 31 and over (`injurySpot.ts` `spotWeeks`,
  * `spotLasting`). The group path draws and marks from `INJURY_KINDS` as it stands.
+ * On either path, `durabilityPerPoint` (ADR-087's AB9 refit, step S3) plays a steeper durability slope
+ * with the league's level held (`riskFactor`, `DURABILITY_SLOPE`); absent, today's slope.
  *
  * Every draw is forked from the season seed by the day and the player (and the game), so a resumed
  * run draws exactly what a straight run draws and adding one player never reshuffles another.
@@ -45,7 +47,7 @@ import {
 import { phaseWeeks, seasonStart } from "../calendar/clock.js";
 import { addPoints, changeBody, type BodyChange, type Follows, type RatingMove } from "./body.js";
 import {
-  BAND_MIN_WEEKS, BAND_ORDER, BODY_REPORT_STEPS, INJURY_KINDS, INJURY_RATES, MARK_AGE, REAL_OTHER_KIND, REPEAT_DURABILITY,
+  BAND_MIN_WEEKS, BAND_ORDER, BODY_REPORT_STEPS, DURABILITY_SLOPE, INJURY_KINDS, INJURY_RATES, MARK_AGE, REAL_OTHER_KIND, REPEAT_DURABILITY,
   type WeeksBucket,
 } from "./injuryTables.js";
 import {
@@ -69,6 +71,12 @@ export interface InjuryRiskInput {
    * `injuryRisk: "spot"`.
    */
   readonly healingByAge?: boolean;
+  /**
+   * ADR-087's AB9 refit (step S3): the durability slope, log-risk per point, in place of
+   * `INJURY_RATES.durability.perPoint`, with the league's level held (`DURABILITY_SLOPE`). Absent =
+   * today's factor. Read on either path (`durabilityPerPointRule` checks it).
+   */
+  readonly durabilityPerPoint?: number;
 }
 
 export interface InjuryResult {
@@ -192,15 +200,40 @@ function recentlyBack(history: readonly PastInjury[] | undefined, at: CalendarSt
  * The game and practice risk factors beyond his position and exposure: true durability (65 is
  * typical), age, and a recent return from injury. The age factor is the rule's: on the group path
  * (the default) 1 + `age.perYear` a year past `age.from`; on the spot path §12.3.2's knots
- * (`spotAgeFactor`).
+ * (`spotAgeFactor`). The durability factor is exp(-`durability.perPoint` × (durability - 65)); with
+ * `durabilityPerPoint` x (ADR-087's AB9 refit, step S3; checked by `durabilityPerPointRule`), on
+ * either path, exp(-x × (durability - 65) - (x² - perPoint²) × 72), the league's level held over the
+ * generator's mix (`DURABILITY_SLOPE`: spread 12, 12² / 2 = 72), today's factor to the bit at
+ * x = perPoint. Absent, today's factor alone is computed, so nothing moves.
  */
-export function riskFactor(player: PlayerState, history: readonly PastInjury[] | undefined, at: CalendarStamp, rules: LeagueRules, injuryRisk: InjuryRisk = "group"): number {
+export function riskFactor(
+  player: PlayerState, history: readonly PastInjury[] | undefined, at: CalendarStamp, rules: LeagueRules, injuryRisk: InjuryRisk = "group",
+  durabilityPerPoint?: number,
+): number {
   const r = INJURY_RATES;
   const durability = getAttr(player.attributes.values, attrId("durability"), r.durability.typical);
-  const body = Math.exp(-r.durability.perPoint * (durability - r.durability.typical));
+  const body = durabilityPerPoint === undefined
+    ? Math.exp(-r.durability.perPoint * (durability - r.durability.typical))
+    : Math.exp(
+      -durabilityPerPoint * (durability - r.durability.typical)
+      - (durabilityPerPoint * durabilityPerPoint - r.durability.perPoint * r.durability.perPoint) * (DURABILITY_SLOPE.spread * DURABILITY_SLOPE.spread / 2),
+    );
   const age = injuryRisk === "spot" ? spotAgeFactor(player.bio.age) : 1 + r.age.perYear * Math.max(0, player.bio.age - r.age.from);
   const recent = recentlyBack(history, at, rules) ? r.recentReturn.factor : 1;
   return body * age * recent;
+}
+
+/**
+ * A `durabilityPerPoint` checked (ADR-087's AB9 refit, step S3): a finite number above 0 and at most
+ * `DURABILITY_SLOPE.max` (absent is the default, today's `INJURY_RATES.durability.perPoint`, and stays
+ * absent). Throws on anything else.
+ */
+export function durabilityPerPointRule(value: number | undefined): number | undefined {
+  if (value === undefined) return undefined;
+  if (!(typeof value === "number" && Number.isFinite(value) && value > 0 && value <= DURABILITY_SLOPE.max)) {
+    throw new RangeError(`durabilityPerPoint is log-risk per durability point, a number above 0 and at most ${DURABILITY_SLOPE.max}, not ${JSON.stringify(value)}`);
+  }
+  return value;
 }
 
 /** A game's exposure in snaps: offence and defence, and special teams weighted. */
@@ -302,19 +335,23 @@ export function groupRisk(p: Pick<PlayerState, "bio">): InjuryRiskProfile {
 
 /**
  * The input's rule, checked, the reader of each man's profile under it, and (the spot path only) what
- * his lengths read, by his history: none on the group path, which draws the table's lengths.
+ * his lengths read, by his history: none on the group path, which draws the table's lengths. Also the
+ * durability slope `riskFactor` reads (AB9 refit, S3), checked: absent, undefined (today's).
  */
 function riskReader(input: InjuryRiskInput): {
   rule: InjuryRisk; riskOf: (p: PlayerState) => InjuryRiskProfile; lengthsOf: (p: PlayerState, history: readonly PastInjury[] | undefined) => SpotLengths | undefined;
+  durabilityPerPoint: number | undefined;
 } {
   const rule = injuryRiskRule(input.injuryRisk);
   if (input.healingByAge !== undefined && typeof input.healingByAge !== "boolean") {
     throw new RangeError(`healingByAge is true or false, not ${JSON.stringify(input.healingByAge)}`);
   }
   const healingByAge = input.healingByAge !== false;
+  // AB9 refit (S3): checked here (a value it does not take throws); read on either path.
+  const durabilityPerPoint = durabilityPerPointRule(input.durabilityPerPoint);
   return rule === "spot"
-    ? { rule, riskOf: spotRiskReader(input.teams), lengthsOf: (p, history) => ({ age: p.bio.age, history, healingByAge }) }
-    : { rule, riskOf: groupRisk, lengthsOf: () => undefined };
+    ? { rule, riskOf: spotRiskReader(input.teams), lengthsOf: (p, history) => ({ age: p.bio.age, history, healingByAge }), durabilityPerPoint }
+    : { rule, riskOf: groupRisk, lengthsOf: () => undefined, durabilityPerPoint };
 }
 
 function copyHistory(history: Readonly<Record<string, readonly PastInjury[]>>): Record<string, PastInjury[]> {
@@ -345,7 +382,7 @@ function hurt(
  */
 export function gameInjuries(input: GameInjuryInput): InjuryResult {
   const rules = input.rules ?? DEFAULT_LEAGUE_RULES;
-  const { rule, riskOf, lengthsOf } = riskReader(input);
+  const { rule, riskOf, lengthsOf, durabilityPerPoint } = riskReader(input);
   const exposure = new Map<string, number>();
   for (const r of input.reports) exposure.set(String(r.player), (exposure.get(String(r.player)) ?? 0) + gameExposure(r.snaps));
   const root = createRng(input.seed, STREAM).fork(`game/${stampToString(input.at)}/${String(input.game)}`);
@@ -356,7 +393,7 @@ export function gameInjuries(input: GameInjuryInput): InjuryResult {
     const snaps = exposure.get(id) ?? 0;
     if (snaps <= 0 || !canBeHurt(p)) return p;
     const risk = riskOf(p);
-    const rate = risk.level * snaps * risk.game * riskFactor(p, history[id], input.at, rules, rule);
+    const rate = risk.level * snaps * risk.game * riskFactor(p, history[id], input.at, rules, rule, durabilityPerPoint);
     const drawn = drawInjury(root.fork(id), rate, "GAME", risk.kinds, lengthsOf(p, history[id]));
     return drawn ? hurt(p, drawn, "GAME", input.at, history, events, input.game) : p;
   });
@@ -371,7 +408,7 @@ export function gameInjuries(input: GameInjuryInput): InjuryResult {
  */
 export function weekInjuries(input: WeekInjuryInput): InjuryResult {
   const { at, rules } = input;
-  const { rule, riskOf, lengthsOf } = riskReader(input);
+  const { rule, riskOf, lengthsOf, durabilityPerPoint } = riskReader(input);
   const root = createRng(input.seed, STREAM).fork(stampToString(at));
   const pr = INJURY_RATES.practice;
   const load = pr.phaseLoad[at.phase];
@@ -385,7 +422,7 @@ export function weekInjuries(input: WeekInjuryInput): InjuryResult {
     const practised = week?.withTeam ? load * Math.max(0, Math.min(1, week.practiced)) : 0;
     let p = player;
     if (practised > 0) {
-      const rate = pr.perWeek * practised * risk.practice * riskFactor(p, history[id], at, rules, rule);
+      const rate = pr.perWeek * practised * risk.practice * riskFactor(p, history[id], at, rules, rule, durabilityPerPoint);
       const drawn = drawInjury(root.fork(`${id}/practice`), rate, "PRACTICE", risk.kinds, lengthsOf(p, history[id]));
       if (drawn) p = hurt(p, drawn, "PRACTICE", at, history, events);
     }

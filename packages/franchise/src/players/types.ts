@@ -126,7 +126,9 @@ export interface PlayerMemory {
    * `injuryRisk` (AB5) is written only as `"spot"`, with injuries on (`steps.ts`). AB6's two tuning
    * options are written only where they act and are not the default: `healingByAge` only as `false`,
    * on the spot path (AB9-T6); `perContact` only above 0, on the spot path with `aging: "ability"`
-   * (AB9-T5). `retirement` (AB8) is written only as `"choice"` (it acts with either switch on).
+   * (AB9-T5). `durabilityPerPoint` (the AB9 refit's step S3) is written only with injuries on (either
+   * path) and only when not the default (0.02). `retirement` (AB8) is written only as `"choice"` (it
+   * acts with either switch on).
    * `growth` (§12.13) is written only as `"curve"`, with development on and `aging: "ability"`.
    */
   switches?: {
@@ -140,6 +142,7 @@ export interface PlayerMemory {
     injuryRisk?: "group" | "spot";
     healingByAge?: boolean;
     perContact?: number;
+    durabilityPerPoint?: number;
     retirement?: "unsigned" | "choice";
     /** ADR-087 §12.14: written only as `true`, with `retirement: "choice"`. */
     freeAgentsRetire?: boolean;

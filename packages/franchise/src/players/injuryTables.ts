@@ -177,7 +177,9 @@ export const INJURY_RATES = {
   },
   /**
    * How true `durability` scales game and practice risk: × exp(-perPoint × (durability - typical)).
-   * CHOSEN: the reports carry no ratings.
+   * CHOSEN: the reports carry no ratings. ADR-087's AB9 refit (step S3) can play a steeper slope x in
+   * its place, with the league's level held (`DURABILITY_SLOPE`, `PlayerStepsConfig.durabilityPerPoint`);
+   * absent, this one, as today.
    */
   durability: {
     /** The rating at which the factor is 1. CHOSEN: the brief's "65 is typical", the generator's mean. */
@@ -219,6 +221,31 @@ export const INJURY_RATES = {
     /** × risk. CHOSEN. */
     factor: 1.3,
   },
+} as const;
+
+/**
+ * ADR-087's AB9 refit (step S3, the tuning arm `--durability-per-point`): a steeper durability slope x
+ * in place of `INJURY_RATES.durability.perPoint` (the refit reads real NFL men as differing about twice
+ * as much in injury-proneness on the log scale), with the league's level held. The body factor is then
+ * exp(-x × (durability - typical) - (x² - perPoint²) × spread² / 2): the second term keeps the mean of
+ * the factor over Normal(typical, spread²), exp(perPoint² × spread² / 2) (1.0292), where it is today, so
+ * only who is hurt moves, not how many. At x = perPoint it is today's factor. Only with
+ * `PlayerStepsConfig.durabilityPerPoint` (`riskFactor`'s `durabilityPerPoint`); absent, today's
+ * factor is computed as it always was and this term is never computed.
+ */
+export const DURABILITY_SLOPE = {
+  /**
+   * The spread (sd) of the generator's durability, whose mix the level is held over: attributes'
+   * made-up profiles, mean 65 (`typical`), sd 12, so spread² / 2 = 72. CHOSEN (the made-up league's
+   * mix stands for every league's).
+   */
+  spread: 12,
+  /**
+   * The steepest slope the option takes, log-risk per point: 10× today's (at the held level 65 → about
+   * 0.06×, 85 → about 0.001×, 45 → about 3.2×). CHOSEN, a guard against a slip of the hand, not a
+   * tuned bound.
+   */
+  max: 0.2,
 } as const;
 
 /**

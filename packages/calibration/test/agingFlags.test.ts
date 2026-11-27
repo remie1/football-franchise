@@ -13,11 +13,12 @@ import { describe, expect, it } from "vitest";
 import { ABILITY_GROUPS, type CalendarStamp, type PlayerState } from "@ff/contracts";
 import { generateDraftClass } from "@ff/attributes";
 import {
-  CURVE_SMARTS_SNAPS, SET_SMARTS_SNAPS, actingRules, agingFromRecord, agingLabel, assertRulesAct, readAgingFlag, sameAging, seasonAging, seasonPlayers, settleAging,
-  type AgingFlags,
+  CURVE_SMARTS_SNAPS, DURABILITY_PER_POINT, SET_SMARTS_SNAPS, actingRules, agingFromRecord, agingLabel, assertRulesAct, readAgingFlag, sameAging, seasonAging,
+  seasonPlayers, settleAging, type AgingFlags, type AgingSwitches,
 } from "../src/season/agingFlags.js";
 import { draftClassOptions, runCapCheck, type CapCheckInput } from "../src/season/capCheck.js";
 import { ABILITY_GROUP_COPY, ABILITY_GROUP_DIGEST, CONTACT_ROLL_SETS, CONTACT_ROLL_SETS_DIGEST, contactOf } from "../src/season/careerAging.js";
+import { armInput, careerFingerprint } from "../src/season/careerCheckRun.js";
 import { ARMS, agingActsOn, agingForArms, armRules, armSwitches, injuryRiskActsOn, retirementActsOn } from "../src/season/playerChecksRun.js";
 import { agingOf, growthCurveOn, runRealSeason } from "../src/season/realSeason.js";
 import { participationFrom } from "../src/season/participation.js";
@@ -825,4 +826,135 @@ describe("AB6's two spot-path options with AB8's retirement (the stack, aging-m7
     expect(() => agingForArms(["development", "injuries"], ALL)).toThrow(/--per-contact acts only on the arm with growth and injuries both on/);
     expect(agingForArms(["off", "both"], ALL)).toBe(ALL);
   });
+});
+
+describe("--durability-per-point (the AB9 refit's step S3): the durability slope, the league's level held", () => {
+  const typed = (...argv: string[]) => { const into: AgingFlags = {}; for (let i = 0; i < argv.length; i++) readAgingFlag(argv[i]!, () => argv[++i]!, into); return into; };
+  const RULES = { aging: "ability", injuryRisk: "spot", retirement: "choice" } as const;
+  const STEEP = { durabilityPerPoint: 0.037 } as const;
+
+  it("holds franchise's default and bound (INJURY_RATES.durability.perPoint, DURABILITY_SLOPE.max, read from its source)", () => {
+    const source = readFileSync(join(__dirname, "..", "..", "franchise", "src", "players", "injuryTables.ts"), "utf8");
+    const perPoint = /\n  durability: \{[\s\S]*?\n    perPoint: ([0-9.]+),/.exec(source)?.[1];
+    const max = /\nexport const DURABILITY_SLOPE = \{[\s\S]*?\n  max: ([0-9.]+),/.exec(source)?.[1];
+    expect(Number(perPoint)).toBe(DURABILITY_PER_POINT.today);
+    expect(Number(max)).toBe(DURABILITY_PER_POINT.max);
+    expect(DURABILITY_PER_POINT).toStrictEqual({ today: 0.02, max: 0.2 });
+  });
+
+  it("reads a plain decimal above 0 and at most 0.2, on either path, and drops 0.02, the default", () => {
+    expect(flags("--durability-per-point", "0.037")).toStrictEqual(STEEP);
+    expect(flags("--durability-per-point", "3.7e-2")).toStrictEqual(STEEP);
+    expect(flags("--ability-rules", "--durability-per-point", "0.037")).toStrictEqual({ ...RULES, ...STEEP });
+    expect(flags("--injury-risk", "spot", "--durability-per-point", ".05")).toStrictEqual({ injuryRisk: "spot", durabilityPerPoint: 0.05 });
+    expect(flags("--aging", "ability", "--durability-per-point", "0.2")).toStrictEqual({ aging: "ability", durabilityPerPoint: 0.2 });
+    // In AB5's, AB6's, S3's and AB8's order, beside AB6's two.
+    const all = flags("--ability-rules", "--no-healing-by-age", "--per-contact", "0.002", "--durability-per-point", "0.037");
+    expect(Object.keys(all)).toStrictEqual(["aging", "injuryRisk", "healingByAge", "perContact", "durabilityPerPoint", "retirement"]);
+    // 0.02 is today's slope: dropped, one name for one set of rules.
+    expect(flags("--durability-per-point", "0.02")).toStrictEqual({});
+    expect(flags("--durability-per-point", "2e-2")).toStrictEqual({});
+    expect(flags("--ability-rules", "--durability-per-point", "0.020")).toStrictEqual(RULES);
+  });
+
+  it("refuses a value it does not take", () => {
+    for (const bad of ["0", "0.0", "-0", "-0.037", "+0.037", "", " ", "x", "NaN", "Infinity", "0x1", "0b1", " 0.037", "0.037 ", "1e", ".", "0.2000001", "0.21", "1", "1e3"]) {
+      expect(() => flags("--durability-per-point", bad), bad).toThrow(/--durability-per-point is log-risk per durability point, a plain decimal above 0 and at most 0.2/);
+    }
+    expect(() => flags("--durability-per-point")).toThrow(/requires a value/);
+  });
+
+  it("is refused by the season command without --injuries (even at 0.02) and with --load, and a save's own carries on", () => {
+    expect(seasonAging(typed("--durability-per-point", "0.037"), { load: false, development: false, injuries: true })).toStrictEqual(STEEP);
+    expect(seasonAging(typed("--ability-rules", "--durability-per-point", "0.037"), { load: false, development: true, injuries: true })).toStrictEqual({ ...RULES, ...STEEP });
+    expect(() => seasonAging(typed("--durability-per-point", "0.037"), { load: false, development: true, injuries: false })).toThrow(/--durability-per-point acts on injuries; add --injuries/);
+    expect(() => seasonAging(typed("--durability-per-point", "0.02"), { load: false, development: true })).toThrow(/--durability-per-point acts on injuries; add --injuries/);
+    expect(seasonAging(typed("--durability-per-point", "0.02"), { load: false, development: false, injuries: true })).toStrictEqual({});
+    expect(() => seasonAging(typed("--durability-per-point", "0.037"), { load: true, development: false, injuries: false })).toThrow(/--load carries on/);
+    // A new league's switches, and a save's own carried on.
+    expect(seasonPlayers({ loaded: false, development: false, injuries: true, aging: STEEP })).toStrictEqual({ development: false, injuries: true, ...STEEP });
+    const saved = { development: true, injuries: true, ...RULES, ...STEEP };
+    expect(seasonPlayers({ loaded: true, saved, development: false, injuries: false, aging: {} })).toStrictEqual(saved);
+    expect(seasonPlayers({ loaded: true, saved: { development: false, injuries: true, ...STEEP }, development: false, injuries: false, aging: {} }))
+      .toStrictEqual({ development: false, injuries: true, ...STEEP });
+  });
+
+  it("names the slope for cache keys and file names (durability<x>, before choice), one name a slope, and nothing at 0.02", () => {
+    expect(agingLabel(STEEP)).toBe("durability0.037");
+    expect(agingLabel({ aging: "ability", ...STEEP })).toBe("ability-durability0.037");
+    expect(agingLabel({ ...RULES, ...STEEP })).toBe("ability-spot-durability0.037-choice");
+    expect(agingLabel({ ...RULES, healingByAge: false, perContact: 0.002, ...STEEP })).toBe("ability-spot-healflat-wear0.002-durability0.037-choice");
+    expect(agingLabel({ durabilityPerPoint: 0.02 })).toBeUndefined();
+    expect(agingLabel({ ...RULES, durabilityPerPoint: 0.02 })).toBe("ability-spot-choice");
+    expect(sameAging(STEEP, {})).toBe(false);
+    expect(sameAging({ ...RULES, ...STEEP }, { ...RULES, durabilityPerPoint: 0.04 })).toBe(false);
+    expect(sameAging({ ...RULES, ...STEEP }, RULES)).toBe(false);
+    expect(sameAging({ ...RULES, durabilityPerPoint: 0.02 }, RULES)).toBe(true);
+    // The career check's build: one fingerprint, so one rows folder and one checkpoint, a slope; 0.02 is the default's.
+    const base = { repoRoot: join(__dirname, "..", "..", ".."), leagueSha256: "a".repeat(64), engineRules: "legacy", callerVersion: "v7" };
+    const fp = (aging?: AgingSwitches) => careerFingerprint({ ...base, ...(aging ? { aging } : {}) }).fingerprint;
+    expect(fp({ durabilityPerPoint: 0.02 })).toBe(fp());
+    expect(fp({ ...RULES, durabilityPerPoint: 0.02 })).toBe(fp(RULES));
+    expect(new Set([fp(), fp(RULES), fp(STEEP), fp({ durabilityPerPoint: 0.04 }), fp({ ...RULES, ...STEEP }), fp({ ...RULES, durabilityPerPoint: 0.04 })]).size).toBe(6);
+  });
+
+  it("is read back from a record, dropped at 0.02, refused when it is not a slope it takes, and handed on by agingOf", () => {
+    expect(agingFromRecord({ development: true, injuries: true, ...RULES, ...STEEP })).toStrictEqual({ ...RULES, ...STEEP });
+    expect(agingFromRecord({ development: false, injuries: true, ...STEEP })).toStrictEqual(STEEP);
+    expect(agingFromRecord({ development: true, injuries: true, ...RULES, durabilityPerPoint: 0.02 })).toStrictEqual(RULES);
+    for (const bad of [0, -0.1, 0.3, "0.037", null, Number.NaN]) {
+      expect(() => agingFromRecord({ ...RULES, durabilityPerPoint: bad }), String(bad)).toThrow(/the save's durabilityPerPoint is .*, not a slope above 0 and at most 0.2/);
+    }
+    expect(agingOf({ development: true, injuries: true, ...RULES, ...STEEP })).toStrictEqual({ ...RULES, ...STEEP });
+    expect(agingOf({ development: false, injuries: true, ...STEEP })).toStrictEqual(STEEP);
+    expect("durabilityPerPoint" in agingOf({ development: true, injuries: true, ...RULES })).toBe(false);
+  });
+
+  it("acts with injuries on (actingRules), is refused where they are off (assertRulesAct), and plays in the arms with injuries on", () => {
+    const all = { ...RULES, ...STEEP } as const;
+    expect(actingRules(all, { development: true, injuries: true })).toStrictEqual(all);
+    expect(actingRules(all, { development: false, injuries: true })).toStrictEqual({ injuryRisk: "spot", ...STEEP, retirement: "choice" });
+    expect(actingRules(all, { development: true, injuries: false })).toStrictEqual({ aging: "ability", retirement: "choice" });
+    expect(actingRules(STEEP, { development: false, injuries: false })).toStrictEqual({});
+    expect(() => assertRulesAct(STEEP, { development: true, injuries: true }, "this run")).not.toThrow();
+    expect(() => assertRulesAct(STEEP, { development: true, injuries: false }, "the development arm")).toThrow(/--durability-per-point acts on injuries, which the development arm has off/);
+    // player-checks: the arms with injuries on, cached under the name of what acts on each.
+    expect(armSwitches("injuries", all)).toStrictEqual({ development: false, injuries: true, injuryRisk: "spot", ...STEEP, retirement: "choice" });
+    expect(armSwitches("both", all)).toStrictEqual({ development: true, injuries: true, ...all });
+    expect(armSwitches("development", all)).toStrictEqual({ development: true, injuries: false, aging: "ability", retirement: "choice" });
+    expect(armSwitches("injuries", STEEP)).toStrictEqual({ development: false, injuries: true, ...STEEP });
+    expect(armSwitches("development", STEEP)).toStrictEqual({ development: true, injuries: false });
+    expect(agingLabel(armRules("injuries", STEEP))).toBe("durability0.037");
+    expect(agingLabel(armRules("both", all))).toBe("ability-spot-durability0.037-choice");
+    expect(agingLabel(armRules("development", all))).toBe("ability-choice");
+    expect(() => agingForArms(["off", "development"], STEEP)).toThrow(/--durability-per-point acts only on the arms with injuries on \(injuries, both\)/);
+    expect(agingForArms(["injuries"], STEEP)).toBe(STEEP);
+    // The career check: every arm with injuries on, refused on the development arm.
+    expect(armInput("both", all).players).toStrictEqual({ development: true, injuries: true, ...all });
+    expect(armInput("form", STEEP).players).toStrictEqual({ development: true, injuries: true, ...STEEP });
+    expect(() => armInput("development", STEEP)).toThrow(/--durability-per-point acts on injuries, which the development arm has off/);
+  });
+
+  it("reaches the players' steps and is recorded in a generated league's memory with injuries on, and not with injuries off", () => {
+    const play = (players: NonNullable<Parameters<typeof runRealSeason>[0]["players"]>) =>
+      runRealSeason({ seed: "slope-made-up", season: 2027, players, stopAfter: campWeek1(2027) }).run.people!.playerMemory!.switches;
+    expect(play({ development: false, injuries: true, ...STEEP })).toStrictEqual({ development: false, injuries: true, ...STEEP });
+    expect(play({ development: true, injuries: false, ...STEEP })).toStrictEqual({ development: true, injuries: false });
+    expect(play({ development: false, injuries: true, durabilityPerPoint: 0.02 })).toStrictEqual({ development: false, injuries: true });
+  }, 300_000);
+
+  it("is recorded beside the other rules in the cap check's walk (the career check's)", () => {
+    const stop = new Error("seen");
+    let seen: SeasonPeople | undefined;
+    const players = { development: true, injuries: true, ...RULES, ...STEEP } as const;
+    try {
+      runCapCheck({
+        seed: "slope-trap", file: file as CapCheckInput["file"], seasons: 1, players,
+        onDay: (_s, _day, people) => { if (people.playerMemory?.switches !== undefined) { seen = people; throw stop; } },
+      });
+    } catch (e) {
+      if (e !== stop) throw e;
+    }
+    expect(seen!.playerMemory!.switches).toStrictEqual(players);
+  }, 300_000);
 });
