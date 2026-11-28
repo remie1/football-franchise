@@ -28,7 +28,7 @@
  * without them.
  */
 import {
-  compareStamps, positionOverall,
+  DEFAULT_LEAGUE_RULES, compareStamps, positionOverall,
   type CalendarStamp, type FranchiseEvent, type PlayerContract, type PlayerId, type PlayerState, type Position, type StaffState,
 } from "@ff/contracts";
 import { buildLeague, buildStaff, capForecast, runSeason, teamCapTotal, type League, type SeasonRun } from "@ff/franchise";
@@ -127,6 +127,12 @@ export interface CapCheckInput {
   readonly squadVeterans?: boolean;
   /** ADR-085 step 13's seasons view, for the league year and the draft (`LeagueYearConfig.aheadSeasons`). Absent or false, as before. */
   readonly aheadSeasons?: boolean;
+  /**
+   * ADR-085 step 15 part 2: injured reserve and the season's signings (`DraftStepsConfig.injuredReserve`),
+   * with the league file's reserve lists on the teams (`StandInOptions.reserve`). Needs `players.injuries`.
+   * Absent or false, as before.
+   */
+  readonly injuredReserve?: boolean;
 }
 
 /** One position group's share of the money. OverTheCap's groups. */
@@ -184,8 +190,61 @@ export interface CapYear {
    * deal, a veteran's deal by its size (`capSplit`, ADR-085 step 14). Absent when the walk did not pass week 1.
    */
   readonly weekOne?: CapSplit;
+  /** ADR-085 step 15 part 2: the walk's own season's injured reserve, with it on (`reserveCounts`); absent off. */
+  readonly reserve?: ReserveCounts;
   /** Real seconds the year took. */
   readonly seconds: number;
+}
+
+/**
+ * ADR-085 step 15 part 2: a season's injured reserve, a team on average (totals over the teams), from
+ * the run's step events. Real, COUNTED from the weekly rosters, 2019-2024 (`reports/injury-rates.md`):
+ * 12.2 put on it after a regular-season game (2-28 a team) and 5.4 on it at the first game.
+ */
+export interface ReserveCounts {
+  /**
+   * On it at the team's first game: the league file's lists (the first walk only: its men count as
+   * placed before the 53 was set), cut-down day's (out for the season) and the moves after it.
+   */
+  readonly atWeekOne: { readonly file: number; readonly cutdown: number; readonly weekBefore: number };
+  /** Put on it after a regular-season game (as the real count: on it at a later game after a game off it). */
+  readonly placedInSeason: number;
+  /** Put on it after the regular season's last game, in the playoffs. */
+  readonly placedInPlayoffs: number;
+  /** Back from it in the season. */
+  readonly returned: number;
+  /** The players' week's moves from cut-down day on: signings (call-ups, the street, emergencies), waiver claims, men let go. */
+  readonly signed: number;
+  readonly claimed: number;
+  readonly released: number;
+}
+
+/**
+ * `ReserveCounts` for a season's run: the list's moves by day (cut-down day's from the cut-down step, the
+ * rest from the players' week), over `teams` teams; `fileListed` is the men on a list when the season began.
+ */
+export function reserveCounts(run: Pick<SeasonRun, "stepEvents">, season: number, cutdown: CalendarStamp, teams: number, fileListed: number): ReserveCounts {
+  const weekOne: CalendarStamp = { season, phase: "REGULAR_SEASON", week: 1, day: 1 };
+  let cut = 0, before = 0, inSeason = 0, playoffs = 0, returned = 0, signed = 0, claimed = 0, released = 0;
+  for (const { step, envelope: { at, event } } of run.stepEvents ?? []) {
+    if (at.season !== season || compareStamps(at, cutdown) < 0) continue;
+    const week = step === "players:week";
+    if (event.type === "RESERVE_PLACED") {
+      if (compareStamps(at, cutdown) === 0) cut++;
+      else if (compareStamps(at, weekOne) < 0) before++;
+      else if (at.phase === "REGULAR_SEASON") inSeason++;
+      else playoffs++;
+    } else if (!week || at.phase === "OFF_EVAL") continue;
+    else if (event.type === "RESERVE_ACTIVATED") returned++;
+    else if (event.type === "CONTRACT_SIGNED") signed++;
+    else if (event.type === "WAIVER_CLAIMED") claimed++;
+    else if (event.type === "PLAYER_RELEASED") released++;
+  }
+  const a = (n: number) => n / Math.max(1, teams);
+  return {
+    atWeekOne: { file: a(fileListed), cutdown: a(cut), weekBefore: a(before) },
+    placedInSeason: a(inSeason), placedInPlayoffs: a(playoffs), returned: a(returned), signed: a(signed), claimed: a(claimed), released: a(released),
+  };
 }
 
 /** The deals `measure` counts as a veteran's (and the 20-season check's reader with it): no rookie deal, tender, tag or practice squad. */
@@ -466,7 +525,9 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
   const switched = input.players?.development === true || input.players?.injuries === true;
   const development = input.players?.development === true;
   const base = buildLeague(input.seed);
-  const { league, rated } = buildStandInLeague(base, input.file, input.players);
+  const reserve = input.injuredReserve === true;
+  if (reserve && input.players?.injuries !== true) throw new Error("cap check: injured reserve needs the players' injuries (--injuries)");
+  const { league, rated } = buildStandInLeague(base, input.file, input.players, reserve ? { reserve: true } : undefined);
   const cap = capForecast(input.seed);
   const first = input.file.season;
   // Switched on, each head coach keeps his depth-chart leanings all walk, as the season command's do;
@@ -552,7 +613,7 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
       draft: {
         rate, makeClass, cap,
         ...(input.streetMarket === true ? { streetMarket: true } : {}), ...(input.squadVeterans === true ? { squadVeterans: true } : {}),
-        ...(input.aheadSeasons === true ? { aheadSeasons: true } : {}),
+        ...(input.aheadSeasons === true ? { aheadSeasons: true } : {}), ...(reserve ? { injuredReserve: true } : {}),
       },
       ...players,
       ...coachingSteps,
@@ -564,7 +625,13 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
     input.onRun?.(season, events, people, { run, before });
     if (switched) people = sweepLimbo(people);
     current = { ...current, teams: people.teams };
-    const year = measure(people, events, season + 1, cap(season + 1), (Date.now() - started) / 1000, lastTeam, { leagueYear: season, cap: cap(season) }, topMinimum(season + 1, cap), weekOnes.get(season));
+    const measured = measure(people, events, season + 1, cap(season + 1), (Date.now() - started) / 1000, lastTeam, { leagueYear: season, cap: cap(season) }, topMinimum(season + 1, cap), weekOnes.get(season));
+    const cutdown = DEFAULT_LEAGUE_RULES.cutdown!;
+    const year: CapYear = reserve ? {
+      ...measured,
+      reserve: reserveCounts(run, season, { season, phase: cutdown.phase as CalendarStamp["phase"], week: cutdown.week, day: cutdown.day },
+        before.teams.length, before.teams.reduce((n, t) => n + (t.reserve?.length ?? 0), 0)),
+    } : measured;
     years.push(year);
     input.onYear?.(year);
     input.onSeasonEnd?.(season, people);

@@ -364,10 +364,10 @@ function wouldStart(grade: number, position: Position, others: readonly number[]
   return others.filter((g) => g > grade).length < Math.max(1, STARTERS[position]);
 }
 
-/** Players' `teamId` set from the rosters: on a roster or practice squad = that team, else none. */
+/** Players' `teamId` set from the teams' lists: on a roster, practice squad or reserve list (ADR-085 step 15 part 2) = that team, else none. */
 function placePlayers(players: readonly PlayerState[], teams: readonly Team[]): PlayerState[] {
   const where = new Map<string, TeamId>();
-  for (const t of teams) for (const id of [...t.roster, ...(t.practiceSquad ?? [])]) where.set(String(id), t.id);
+  for (const t of teams) for (const id of [...t.roster, ...(t.practiceSquad ?? []), ...(t.reserve ?? [])]) where.set(String(id), t.id);
   return players.map((p) => {
     const team = where.get(String(p.bio.id));
     if (team !== undefined) return p.teamId === team ? p : { ...p, teamId: team };

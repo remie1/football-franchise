@@ -41,7 +41,7 @@ import {
 } from "@ff/contracts";
 import type { League } from "../league/buildLeague.js";
 import type { LeaguePeople, DayStep } from "./people.js";
-import { draftSteps, turnYear, type DraftStepsConfig } from "../draft/steps.js";
+import { draftSteps, reserveMoves, turnYear, type DraftStepsConfig } from "../draft/steps.js";
 import { PLAYER_STEP_PREFIX, playerSteps, type PlayerStepsConfig } from "../players/steps.js";
 import { staffSteps, type StaffStepsConfig } from "../staff/steps.js";
 import { meetingSteps, type MeetingStepsConfig } from "../meeting/steps.js";
@@ -215,10 +215,18 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
   const yearConfig = input.leagueYear && (ahead ? { ...input.leagueYear, ahead } : input.leagueYear);
   // ADR-085 step 14: cut-down day prices a man as the league year does, unless the draft brings its own list.
   const priceList = input.draft?.priceList ?? input.leagueYear?.priceList;
-  const draftConfig = input.draft && {
+  const draftBase = input.draft && {
     ...input.draft, ...(sharedCap ? { cap: sharedCap } : {}), ...(ahead ? { ahead } : {}), ...(priceList ? { priceList } : {}),
   };
-  const playersConfig = input.players && input.players.cap === undefined && sharedCap ? { ...input.players, cap: sharedCap } : input.players;
+  const playersBase = input.players && input.players.cap === undefined && sharedCap ? { ...input.players, cap: sharedCap } : input.players;
+  // ADR-085 step 15 part 2: with injured reserve, the week's moves run in the players' week, judged by
+  // the view the cut-down judges by (the draft's own, made here so both read the one view).
+  const reserve = draftBase?.injuredReserve === true;
+  if (reserve && playersBase?.injuries !== true) throw new Error("runSeason: injured reserve (draft.injuredReserve) needs the players' injuries");
+  const draftConfig = reserve && draftBase && !draftBase.ahead
+    ? { ...draftBase, ahead: aheadView(draftBase.rate, draftBase.aheadSeasons === true ? { seasons: true } : {}) } : draftBase;
+  const playersConfig = reserve && draftConfig && playersBase
+    ? { ...playersBase, rosterMoves: reserveMoves(draftConfig, draftConfig.ahead!, playersBase.unfilled) } : playersBase;
   const steps = [
     ...(input.daySteps ?? []), ...(playersConfig ? playerSteps(playersConfig) : []),
     ...(input.meeting ? meetingSteps(input.meeting) : []),

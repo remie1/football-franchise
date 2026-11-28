@@ -5,7 +5,9 @@
  * On a day with games, after them: each game's injuries, drawn at the final whistle (§5.2).
  * On each week's last day (day 7), after that day's games, in this order:
  *   healing → practice and away-from-football injuries → the development week → the depth chart →
- *   emergency signings, so every team with a game next week can field a side for it.
+ *   emergency signings, so every team with a game next week can field a side for it. With injured
+ *   reserve on (ADR-085 step 15 part 2, `rosterMoves`), the week's moves on and off the list and its
+ *   signings come before the depth chart, and make the emergency signings themselves.
  * Every day: unsigned players' patience (§6.1).
  *
  * What each player did this week (`PlayerWeek`) is read once, before the day's new injuries: who was
@@ -58,6 +60,16 @@ export interface PlayerStepsConfig {
    * of their own, so they are priced as the draft's deals are.
    */
   readonly cap?: CapForSeason;
+  /**
+   * ADR-085 step 15 part 2: the week's roster moves (injured reserve and the season's signings, the
+   * draft's `reserveMoves`), on each week's last day after the development week and before the depth
+   * chart, so the chart is set from the 53 the moves leave and a man back from the list plays in the
+   * next game. The moves make the emergency signings themselves, as their last resort, so with them
+   * the signings after the depth chart do not run. Undefined from the moves = nothing to do today.
+   * Absent = no moves, and the emergency signings run as before. `runSeason` sets it from the draft's
+   * `injuredReserve`.
+   */
+  readonly rosterMoves?: (people: LeaguePeople, ctx: DayStepContext) => { people: LeaguePeople; events: FranchiseEvent[] } | undefined;
 }
 
 /** What a resolver hands back beside a result for these steps: the who-played report (P4). */
@@ -101,7 +113,7 @@ function teamsStillPlaying(phase: CalendarPhase, state: SeasonState, today: DayS
  * season; in the playoffs, the field's teams not yet knocked out (every team in the week before the
  * field is set, which is on the playoffs' first day). Nobody in the offseason.
  */
-function teamsPlayingNextWeek(ctx: DayStepContext, teams: readonly Team[]): ReadonlySet<string> {
+export function teamsPlayingNextWeek(ctx: DayStepContext, teams: readonly Team[]): ReadonlySet<string> {
   const next = nextDay(ctx.day, ctx.rules);
   if (next.phase === "REGULAR_SEASON") {
     return new Set(ctx.state.schedule.games
@@ -300,15 +312,21 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
         const grown = developmentWeek({ players, at: ctx.day, rules: ctx.rules, seed: ctx.seed, weeks });
         players = grown.players; events.push(...grown.events);
       }
+      // ADR-085 step 15 part 2: the week's moves on and off injured reserve and its signings, before the chart.
+      let moved: LeaguePeople = { ...people, players };
+      if (config.rosterMoves) {
+        const r = config.rosterMoves(moved, ctx);
+        if (r) { moved = r.people; events.push(...r.events); }
+      }
       const depth = depthChartWeek({
-        at: ctx.day, rules: ctx.rules, seed: ctx.seed, teams: people.teams, players,
-        ...(people.staff ? { staff: people.staff } : {}),
+        at: ctx.day, rules: ctx.rules, seed: ctx.seed, teams: moved.teams, players: moved.players,
+        ...(moved.staff ? { staff: moved.staff } : {}),
         memory: { ...memory, injuries: history }, reports,
         ...(config.ownerTeam ? { ownerTeam: config.ownerTeam } : {}),
       });
       events.push(...depth.events);
-      let next: LeaguePeople = { ...people, teams: depth.teams, players: depth.players, playerMemory: { ...depth.memory, switches } };
-      if (config.unfilled) {
+      let next: LeaguePeople = { ...moved, teams: depth.teams, players: depth.players, playerMemory: { ...depth.memory, switches } };
+      if (config.unfilled && !config.rosterMoves) {
         const signed = emergencySignings(next, ctx.day, config.unfilled, {
           seed: ctx.seed, playing: teamsPlayingNextWeek(ctx, next.teams), rules: ctx.rules, ...(config.cap ? { cap: config.cap } : {}),
         });

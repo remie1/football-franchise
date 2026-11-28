@@ -15,7 +15,7 @@ import { buildLeague, type SeasonRun } from "@ff/franchise";
 import { fieldedStarters } from "../src/season/playerChecks.js";
 import { rosterGroups } from "../src/season/playerChecksRun.js";
 import { DEFAULT_SEASON, runRealSeason, seasonToPlay } from "../src/season/realSeason.js";
-import { buildStandInLeague, forSwitches, readStandInFile, standInPracticeSquads, standInSeason } from "../src/season/standInLeague.js";
+import { buildStandInLeague, forSwitches, readStandInFile, standInPracticeSquads, standInReserve, standInSeason } from "../src/season/standInLeague.js";
 
 const FILE = join(__dirname, "..", "..", "attributes", "leagues", "standin-2026-10-23.json");
 const text = readFileSync(FILE, "utf8");
@@ -307,5 +307,46 @@ describe("the stand-ins' practice squads (ADR-087 §11)", () => {
       const was = [...t.roster, ...t.practiceSquad!, ...street.filter((s) => s.team === t.id).map((s) => s.player)].map(String).sort();
       expect([...now.roster, ...(now.practiceSquad ?? [])].map(String).sort()).toEqual(was);
     }
+  });
+});
+
+describe("the stand-ins' reserve lists (ADR-085 step 15 part 2)", () => {
+  const squads = standInPracticeSquads(file);
+  const lists = new Map(file.league.teams.map((t) => [String(t.id), (t.reserve ?? []).map(String)]));
+
+  it("go on the teams only with injured reserve's option and a player switch on: otherwise no team has one", () => {
+    for (const switches of [undefined, { injuries: true }, { development: true, injuries: true }]) {
+      const { league, rated } = buildStandInLeague(base, file, switches);
+      for (const t of [...league.teams, ...rated.league.teams]) expect("reserve" in t, String(t.id)).toBe(false);
+    }
+    const { league, rated } = buildStandInLeague(base, file, { injuries: true }, { reserve: true });
+    for (const teams of [league.teams, rated.league.teams]) {
+      expect(teams.map((t) => (t.reserve ?? []).map(String))).toEqual(teams.map((t) => lists.get(String(t.id))));
+    }
+    // COUNTED: the file's reserve lists, every team with some.
+    expect(league.teams.reduce((n, t) => n + t.reserve!.length, 0)).toBe(308);
+    expect(() => buildStandInLeague(base, file, undefined, { reserve: true })).toThrow(/need a player switch/);
+  });
+
+  it("are the file's reserve-list players, each on his team, on no roster or practice squad", () => {
+    const team = new Map(file.league.players.map((p) => [String(p.bio.id), String(p.teamId)]));
+    for (const t of file.league.teams) {
+      const elsewhere = new Set([...t.roster, ...squads.get(String(t.id))!].map(String));
+      for (const id of standInReserve(file, squads).get(String(t.id))!) {
+        expect(team.get(String(id))).toBe(String(t.id));
+        expect(elsewhere.has(String(id))).toBe(false);
+      }
+    }
+  });
+
+  it("refuses a list that names a rostered player, another team's, one not in the file, or one listed twice", () => {
+    const listing = (team: string, ids: string[]) => ({ ...file, league: { ...file.league, teams: file.league.teams.map((t) => (String(t.id) === team ? { ...t, reserve: ids as unknown as typeof t.roster } : t)) } });
+    const t01 = file.league.teams.find((t) => String(t.id) === "T01")!;
+    const first = String(t01.reserve![0]);
+    expect(() => standInReserve(listing("T01", [String(t01.roster[0])]), squads)).toThrow(/T01 reserve list names .* on a roster or practice squad/);
+    expect(() => standInReserve(listing("T01", [String(squads.get("T01")![0])]), squads)).toThrow(/T01 reserve list names .* on a roster or practice squad/);
+    expect(() => standInReserve(listing("T01", [lists.get("T02")![0]!]), squads)).toThrow(/T01 reserve list names .* on T02/);
+    expect(() => standInReserve(listing("T01", ["r:nobody"]), squads)).toThrow(/not in the file/);
+    expect(() => standInReserve(listing("T01", [first, first]), squads)).toThrow(/on a reserve list already/);
   });
 });

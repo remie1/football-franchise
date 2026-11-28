@@ -1,5 +1,5 @@
 /**
- * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons]`
+ * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons] [--injured-reserve]`
  *
  * Plays the stand-in league for several seasons with the league year and the draft in the walk
  * (ADR-085 §7) and prints each year's money: how full teams are against the cap, dead money, each
@@ -12,6 +12,8 @@
  * cut-down day: a street market for veterans after the waivers, and veterans on practice squads (off by default).
  * `--ahead-seasons` has teams judge a man at the middles of the seasons ahead on every day, so the market
  * and cut-down day judge the same seasons (step 13's seasons view, `LeagueYearConfig.aheadSeasons`; off by default).
+ * `--injured-reserve` plays step 15's injured reserve and the season's signings, with the league file's
+ * reserve lists (`DraftStepsConfig.injuredReserve`; needs `--injuries`; off by default).
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -30,6 +32,7 @@ function parse(argv: readonly string[]) {
   let streetMarket = false;
   let squadVeterans = false;
   let aheadSeasons = false;
+  let injuredReserve = false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     const next = (): string => {
@@ -48,6 +51,7 @@ function parse(argv: readonly string[]) {
     else if (arg === "--street-market") streetMarket = true;
     else if (arg === "--squad-veterans") squadVeterans = true;
     else if (arg === "--ahead-seasons") aheadSeasons = true;
+    else if (arg === "--injured-reserve") injuredReserve = true;
     else if (arg === "--market-prices") {
       const v = next();
       if (v !== "calendar" && v !== "offers") throw new SyntaxError("--market-prices is calendar or offers");
@@ -57,8 +61,9 @@ function parse(argv: readonly string[]) {
   }
   if (league === undefined) throw new SyntaxError("--league <file> is required (the stand-in league)");
   if (!Number.isInteger(seasons) || seasons < 1) throw new SyntaxError("--seasons must be a whole number, 1 or more");
+  if (injuredReserve && !injuries) throw new SyntaxError("--injured-reserve needs --injuries");
   const players = development || injuries ? { development, injuries } : undefined;
-  return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons };
+  return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, injuredReserve };
 }
 
 const fromCaller = (path: string) => resolve(process.env.INIT_CWD ?? process.cwd(), path);
@@ -81,6 +86,14 @@ function print(y: CapYear): void {
     console.log(`  week 1 of ${w.season}, a team: ${part("big deals (4% of the cap and up)", "big")}, ${part("middle class (0.66% to 4%)", "middle")}   [real 2026 53s: 7.7 men 39.5%, 13.7 men 21.4%]`);
     console.log(`    ${part("above the minimum", "aboveMinimum")}, ${part("minimum", "minimum")}, ${part("rookie", "rookie")}, ${part("tender or tag", "tenderOrTag")}, ${part("practice squad", "practiceSquad")}`);
   }
+  if (y.reserve) {
+    const r = y.reserve;
+    const f = (x: number) => x.toFixed(1);
+    console.log(`  injured reserve in league year ${y.leagueYear - 1}'s season, a team: on it at the first game ${f(r.atWeekOne.file + r.atWeekOne.cutdown + r.atWeekOne.weekBefore)} ` +
+      `(the league file's ${f(r.atWeekOne.file)}, cut-down day's ${f(r.atWeekOne.cutdown)}, after it ${f(r.atWeekOne.weekBefore)}); put on it in the season ${f(r.placedInSeason)}, ` +
+      `in the playoffs ${f(r.placedInPlayoffs)}; back from it ${f(r.returned)}   [real 2019-2024: 5.4 at the first game, 12.2 in the season]`);
+    console.log(`    the season's moves, a team: signed ${f(r.signed)}, claimed off waivers ${f(r.claimed)}, let go ${f(r.released)}`);
+  }
   console.log(`  biggest deals: ${y.topDeals.map((d) => `${d.position} ${m(d.apy)}`).join(", ")}`);
   const c = y.counts;
   console.log(`  signed: ${Object.entries(c.signed).map(([k, n]) => `${k} ${n}`).join(", ")}`);
@@ -94,7 +107,7 @@ const file = readStandInFile(readFileSync(fromCaller(args.league), "utf8"));
 const market = {
   ...(args.marketPrices !== undefined ? { marketPrices: args.marketPrices } : {}), ...(args.veteranTape ? { veteranTape: true } : {}),
   ...(args.streetMarket ? { streetMarket: true } : {}), ...(args.squadVeterans ? { squadVeterans: true } : {}),
-  ...(args.aheadSeasons ? { aheadSeasons: true } : {}),
+  ...(args.aheadSeasons ? { aheadSeasons: true } : {}), ...(args.injuredReserve ? { injuredReserve: true } : {}),
 };
 const years = runCapCheck({ seed: args.seed, file, seasons: args.seasons, onYear: print, weekOneSplit: true, ...(args.players ? { players: args.players } : {}), ...market });
 if (args.out) {

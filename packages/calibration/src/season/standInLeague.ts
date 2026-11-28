@@ -157,20 +157,64 @@ export function standInPracticeSquads(file: Pick<StandInFile, "league">): Map<st
 }
 
 /**
+ * Each team's reserve list in the league file (`Team.reserve`: injured reserve and the other reserve
+ * lists), in the file's order. Every one must be a player in the file, on that team, on no roster,
+ * practice squad or other reserve list.
+ */
+export function standInReserve(file: Pick<StandInFile, "league">, squads: ReadonlyMap<string, readonly PlayerId[]>): Map<string, PlayerId[]> {
+  const players = new Map(file.league.players.map((p) => [String(p.bio.id), p]));
+  const elsewhere = new Set(file.league.teams.flatMap((t) => [...t.roster, ...(squads.get(String(t.id)) ?? [])].map(String)));
+  const seen = new Set<string>();
+  const out = new Map<string, PlayerId[]>();
+  for (const t of file.league.teams) {
+    for (const id of t.reserve ?? []) {
+      const p = players.get(String(id));
+      const why = p === undefined ? "not in the file"
+        : seen.has(String(id)) ? "on a reserve list already"
+        : elsewhere.has(String(id)) ? "on a roster or practice squad"
+        : p.teamId !== t.id ? `on ${String(p.teamId ?? "no team")}`
+        : undefined;
+      if (why !== undefined) throw new Error(`the stand-in league file's ${String(t.id)} reserve list names ${String(id)}, who is ${why}`);
+      seen.add(String(id));
+    }
+    out.set(String(t.id), [...(t.reserve ?? [])]);
+  }
+  return out;
+}
+
+/** What the stand-in league keeps from the file beyond the players' switches. */
+export interface StandInOptions {
+  /**
+   * ADR-085 step 15 part 2: each team's reserve list from the file (`standInReserve`), for a run with
+   * injured reserve on. A walk starts before its cut-down day, so these men count as placed before the
+   * 53 was set: out for the file's season, back on their teams when it ends. Absent or false, no team
+   * has one, as before (the men are on no list, `sweepLimbo`'s limbo).
+   */
+  readonly reserve?: boolean;
+}
+
+/**
  * The franchise league with each team's stand-in identity and squad, and the rated league that plays.
  * With either player switch on, each team also carries its practice squad from the file
  * (`standInPracticeSquads`), whom franchise's emergency signings call up before the street; with
- * both off, no team has one, as before.
+ * both off, no team has one, as before. With `options.reserve` (and a player switch on), each team
+ * carries its reserve list too.
  */
-export function buildStandInLeague(base: League, file: StandInFile, switches?: StandInSwitches): { league: League; rated: StandInLeague } {
+export function buildStandInLeague(base: League, file: StandInFile, switches?: StandInSwitches, options?: StandInOptions): { league: League; rated: StandInLeague } {
   const byId = new Map(file.league.teams.map((t) => [String(t.id), t]));
   const switched = switches?.development === true || switches?.injuries === true;
+  if (options?.reserve === true && !switched) throw new Error("the stand-in league's reserve lists need a player switch (--development or --injuries)");
   const squads = switched ? standInPracticeSquads(file) : undefined;
+  const reserves = options?.reserve === true ? standInReserve(file, squads!) : undefined;
   const teams: Team[] = base.teams.map((t) => {
     const s = byId.get(String(t.id));
     if (s === undefined) throw new Error(`stand-in league file has no team ${String(t.id)}`);
     const practiceSquad = squads?.get(String(t.id));
-    return { ...t, displayName: s.displayName, city: s.city, roster: s.roster, depthChart: s.depthChart, ...(practiceSquad ? { practiceSquad } : {}) };
+    const reserve = reserves?.get(String(t.id));
+    return {
+      ...t, displayName: s.displayName, city: s.city, roster: s.roster, depthChart: s.depthChart,
+      ...(practiceSquad ? { practiceSquad } : {}), ...(reserve && reserve.length > 0 ? { reserve } : {}),
+    };
   });
   const players = file.league.players.map((p) => forSwitches(p, switches));
   if (switches?.development === true) assertGrowthRecords(players);

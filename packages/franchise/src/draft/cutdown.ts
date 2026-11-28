@@ -22,7 +22,7 @@
  * claiming team takes on the rest of his salaries; a practice-squad player signs a squad deal.
  */
 import {
-  compareStamps, type CalendarStamp, type FranchiseEvent, type LeagueRules, type PlayerId, type PlayerState, type Position, type Team, type TeamId,
+  compareStamps, type CalendarStamp, type FranchiseEvent, type LeagueRules, type PlayerContract, type PlayerId, type PlayerState, type Position, type Team, type TeamId,
 } from "@ff/contracts";
 import type { LeaguePeople } from "../season/people.js";
 import { WANTED, type Rate } from "./board.js";
@@ -94,6 +94,37 @@ export function seasonsIn(p: PlayerState, season: number): number {
 
 const isNewer = (p: PlayerState, season: number) => seasonsIn(p, season) < NEWER_PLAYER_SEASONS;
 
+/** Each market group's price of a rating point (`pointPrice`), from the book as it stands (ADR-085 step 14, §3.2). */
+export type PointPrices = ReadonlyMap<(typeof TAG_GROUP)[Position], number>;
+export function pointPrices(
+  contracts: readonly PlayerContract[], players: readonly PlayerState[], season: number, rate: Rate, cap: CapForSeason, priceList?: PriceList,
+): PointPrices {
+  return new Map([...marketCurves(contracts, players, season, rate, cap, priceList)].map(([g, c]) => [g, pointPrice(c)]));
+}
+
+/** §3.2: what cutting him at `at` would save his team this season, in rating points at his market's price of a point, up to `SAVING_MOST`. */
+export function cutSaving(contracts: readonly PlayerContract[], prices: PointPrices, p: PlayerState, team: TeamId, at: CalendarStamp): number {
+  const c = liveContract(contracts, p.bio.id, at);
+  const price = prices.get(TAG_GROUP[p.bio.position]) ?? 0;
+  if (!c || c.team !== team || price <= 0) return 0;
+  const year = transactionYear(at);
+  const now = c.years.find((y) => y.season === year);
+  if (!now) return 0;
+  const saved = capNumber(now) - releasePlayer(c, at).charges.filter((x) => x.season === year).reduce((s, x) => s + x.amount, 0);
+  return Math.min(SAVING_MOST, Math.max(0, saved) / price);
+}
+
+/** A close call leans the way the head coach leans (ADR-087 F3), in rating points. */
+export function leanFor(p: PlayerState, lean: CoachLean | undefined, season: number): number {
+  return (lean === "VETERAN" && p.bio.age >= 27 ? LEAN_POINTS : 0) + (lean === "INCUMBENT" && seasonsIn(p, season) > 0 ? LEAN_POINTS : 0);
+}
+
+/** Step 15: what signing a man off the street costs, his minimum in rating points at his market's price of a point, up to `SAVING_MOST`. */
+export function minimumCost(prices: PointPrices, p: PlayerState, season: number, cap: CapForSeason): number {
+  const price = prices.get(TAG_GROUP[p.bio.position]) ?? 0;
+  return price > 0 ? Math.min(SAVING_MOST, minimumSalary(season, creditedSeasons(p), cap) / price) : 0;
+}
+
 export function runCutdown(people: LeaguePeople, input: CutdownInput): { people: LeaguePeople; events: FranchiseEvent[] } {
   const { season, rules, rate } = input;
   const judge = input.rateFor ?? (() => rate);
@@ -110,21 +141,11 @@ export function runCutdown(people: LeaguePeople, input: CutdownInput): { people:
   const deadMoney = [...(people.deadMoney ?? [])];
   const cut = (player: PlayerId, team: TeamId) => events.push(...release(contracts, deadMoney, player, team, at));
   // §3.2: what each cut would save this season, in rating points at his market's price of a point.
-  const year = transactionYear(at);
-  const prices = new Map([...marketCurves(contracts, people.players, season, rate, cap, input.priceList)].map(([g, c]) => [g, pointPrice(c)]));
-  const savingPoints = (p: PlayerState, team: TeamId): number => {
-    const c = liveContract(contracts, p.bio.id, at);
-    const price = prices.get(TAG_GROUP[p.bio.position]) ?? 0;
-    if (!c || c.team !== team || price <= 0) return 0;
-    const now = c.years.find((y) => y.season === year);
-    if (!now) return 0;
-    const saved = capNumber(now) - releasePlayer(c, at).charges.filter((x) => x.season === year).reduce((s, x) => s + x.amount, 0);
-    return Math.min(SAVING_MOST, Math.max(0, saved) / price);
-  };
+  const prices = pointPrices(contracts, people.players, season, rate, cap, input.priceList);
+  const savingPoints = (p: PlayerState, team: TeamId): number => cutSaving(contracts, prices, p, team, at);
 
   // A close call leans the way the head coach leans (ADR-087 F3).
-  const leanPoints = (p: PlayerState, lean: CoachLean | undefined) =>
-    (lean === "VETERAN" && p.bio.age >= 27 ? LEAN_POINTS : 0) + (lean === "INCUMBENT" && seasonsIn(p, season) > 0 ? LEAN_POINTS : 0);
+  const leanPoints = (p: PlayerState, lean: CoachLean | undefined) => leanFor(p, lean, season);
 
   for (const team of people.teams) {
     const roster = team.roster.map((id) => byId.get(String(id))!);
@@ -207,11 +228,7 @@ export function runCutdown(people: LeaguePeople, input: CutdownInput): { people:
         };
         s = {
           kept: memo((p) => judged(p) - savingPoints(p, team) + leanPoints(p, lean)),
-          street: memo((p) => {
-            const price = prices.get(TAG_GROUP[p.bio.position]) ?? 0;
-            const cost = price > 0 ? Math.min(SAVING_MOST, minimumSalary(season, creditedSeasons(p), cap) / price) : 0;
-            return judged(p) - cost + leanPoints(p, lean);
-          }),
+          street: memo((p) => judged(p) - minimumCost(prices, p, season, cap) + leanPoints(p, lean)),
         };
         scores.set(team, s);
       }

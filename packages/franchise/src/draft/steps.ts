@@ -10,6 +10,10 @@
  *   OFF_DRAFT week 3 day 4     the draft, then the undrafted scramble
  * In the next season's walk:
  *   rules.cutdown              cut-down day: the 53, waivers, practice squads
+ * With injured reserve on (ADR-085 step 15 part 2, `injuredReserve`): cut-down day first puts the men
+ * out for the season on the list; each week's moves on and off it run in the players' week
+ * (`reserveMoves`); and on OFF_EVAL week 1 day 1, before the credited seasons, the list rejoins the
+ * rosters (`reserveSeasonEnd`).
  * Between the two walks, `turnYear`: everyone a year older, last year's practice squads back on the
  * offseason roster on reserve/future deals.
  */
@@ -20,7 +24,7 @@ import {
 } from "@ff/contracts";
 import { earnsCreditedSeason } from "../cap/signings.js";
 import { leagueYear, liveIn } from "../cap/money.js";
-import { isDay, type DayStep, type LeaguePeople } from "../season/people.js";
+import { isDay, type DayStep, type DayStepContext, type LeaguePeople } from "../season/people.js";
 import type { Rate } from "./board.js";
 import { compensatoryPicks, type FreeAgentMove } from "./compensatory.js";
 import { runCutdown, seasonsIn, type CoachLean } from "./cutdown.js";
@@ -29,6 +33,8 @@ import { runDraftDay } from "./draftDay.js";
 import { aheadView, type AheadView } from "../cap/ahead.js";
 import type { PriceList } from "../cap/value.js";
 import { draftOrder, draftPicks, settleConditions } from "./order.js";
+import { placeSeasonEnding, reserveSeasonEnd, reserveWeek } from "./reserve.js";
+import { teamsPlayingNextWeek, type PlayerStepsConfig } from "../players/steps.js";
 
 export const DRAFT_DAYS = {
   order: { phase: "OFF_EVAL", week: 1, day: 1 },
@@ -66,6 +72,13 @@ export interface DraftStepsConfig {
   squadVeterans?: boolean;
   /** ADR-085 step 13's seasons view for the view the draft makes for itself (`LeagueYearConfig.aheadSeasons`; default off). */
   aheadSeasons?: boolean;
+  /**
+   * ADR-085 step 15 part 2: injured reserve and the season's signings (`./reserve.ts`; default off).
+   * Cut-down day puts the men out for the season on the list before the cuts, and the list rejoins the
+   * rosters when the season ends; the week's moves run in the players' week, which `runSeason` gives
+   * them (`reserveMoves`), so it needs the players' injuries.
+   */
+  injuredReserve?: boolean;
 }
 
 export function headCoachEvaluation(team: TeamId, people: LeaguePeople): number {
@@ -77,7 +90,14 @@ export function draftSteps(config: DraftStepsConfig): DayStep[] {
   const scouting = config.scouting ?? headCoachEvaluation;
   const capOf = (rules: LeagueRules) => config.cap ?? flatCap(rules);
   const ahead = config.ahead ?? aheadView(config.rate, config.aheadSeasons === true ? { seasons: true } : {});
+  const reserve = config.injuredReserve === true;
   return [
+    // Injured reserve's season end comes before the draft order's credited seasons: men on it are on
+    // full pay status, so they earn the season as the 53 do.
+    ...(reserve ? [{
+      id: "reserve-season-end",
+      run: (people: LeaguePeople, ctx: DayStepContext) => (isDay(ctx.day, DRAFT_DAYS.order) ? reserveSeasonEnd(people) : undefined),
+    }] : []),
     {
       id: "draft-order",
       run: (people, ctx) => {
@@ -136,24 +156,53 @@ export function draftSteps(config: DraftStepsConfig): DayStep[] {
       run: (people, ctx) => {
         const at = ctx.rules.cutdown ?? DEFAULT_LEAGUE_RULES.cutdown!;
         if (!isDay(ctx.day, at)) return undefined;
+        // Step 15 part 2: the men out for the season go on injured reserve first, off the 53.
+        const placed = reserve ? placeSeasonEnding(people, ctx.day, ctx.rules) : undefined;
+        const before = placed?.people ?? people;
         // ADR-085 step 13: who makes the 53 is judged ahead, through the GM's eyes, as the market judges
         // him; the depth charts stay on today's ratings.
-        ahead.setToday({ at: ctx.day, people, rules: ctx.rules });
-        return runCutdown(people, {
+        ahead.setToday({ at: ctx.day, people: before, rules: ctx.rules });
+        const cut = runCutdown(before, {
           season: ctx.season, rules: ctx.rules, rate: config.rate, rateFor: (t) => ahead.forTeam(t), at: ctx.day, cap: capOf(ctx.rules),
           ...(config.lean ? { lean: config.lean } : {}), ...(config.priceList ? { priceList: config.priceList } : {}),
           ...(config.streetMarket ? { streetMarket: true } : {}), ...(config.squadVeterans ? { squadVeterans: true } : {}),
         });
+        return placed ? { people: cut.people, events: [...placed.events, ...cut.events] } : cut;
       },
     },
   ];
 }
 
 /**
+ * ADR-085 step 15 part 2: the week's moves on and off injured reserve and the season's signings
+ * (`reserveWeek`), as the players' week runs them (`PlayerStepsConfig.rosterMoves`): on each week's
+ * last day, for the teams with a game next week (none: nothing to do), judged by `ahead` (the view
+ * the cut-down judges by, set to today) and priced as the cut-down prices. `unfilled` is the players'
+ * lineup rule, for the side checks and the emergency signings.
+ */
+export function reserveMoves(
+  config: DraftStepsConfig, ahead: AheadView, unfilled?: PlayerStepsConfig["unfilled"],
+): NonNullable<PlayerStepsConfig["rosterMoves"]> {
+  return (people, ctx) => {
+    const playing = teamsPlayingNextWeek(ctx, people.teams);
+    if (playing.size === 0) return undefined;
+    ahead.setToday({ at: ctx.day, people, rules: ctx.rules });
+    return reserveWeek(people, {
+      at: ctx.day, season: ctx.season, rules: ctx.rules, state: ctx.state, seed: ctx.seed, rate: config.rate,
+      rateFor: (t) => ahead.forTeam(t), cap: config.cap ?? flatCap(ctx.rules), playing,
+      ...(config.lean ? { lean: config.lean } : {}), ...(config.priceList ? { priceList: config.priceList } : {}),
+      ...(config.streetMarket ? { streetMarket: true } : {}), ...(unfilled ? { unfilled } : {}),
+    });
+  };
+}
+
+/**
  * Credited seasons (ADR-085 K5): a player on a team's 53 when the season ends is counted on full pay
  * status for every regular-season game his team played; 3+ earns the season. Read from the finished
- * season, so a saved and resumed league credits the same. Simplification until in-season moves and
- * injured reserve exist (ADR-085's market): the 53 at the season's end stands for the whole season.
+ * season, so a saved and resumed league credits the same. Simplification until each man's games on
+ * full pay status are kept: the 53 at the season's end stands for the whole season (with injured
+ * reserve on, its men have rejoined the 53 by then, `reserveSeasonEnd`, so they count as real men on
+ * it, on full pay status, do; a man let go in the season counts for nobody).
  * A player with none kept yet starts from his draft line (`seasonsIn`).
  */
 export function creditSeason(people: LeaguePeople, state: SeasonState, season: number): PlayerState[] {
