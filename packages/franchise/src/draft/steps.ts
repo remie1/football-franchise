@@ -64,6 +64,8 @@ export interface DraftStepsConfig {
   streetMarket?: boolean;
   /** ADR-085 step 15: veterans on practice squads (`CutdownInput.squadVeterans`; default off). */
   squadVeterans?: boolean;
+  /** ADR-085 step 13's seasons view for the view the draft makes for itself (`LeagueYearConfig.aheadSeasons`; default off). */
+  aheadSeasons?: boolean;
 }
 
 export function headCoachEvaluation(team: TeamId, people: LeaguePeople): number {
@@ -74,7 +76,7 @@ export function headCoachEvaluation(team: TeamId, people: LeaguePeople): number 
 export function draftSteps(config: DraftStepsConfig): DayStep[] {
   const scouting = config.scouting ?? headCoachEvaluation;
   const capOf = (rules: LeagueRules) => config.cap ?? flatCap(rules);
-  const ahead = config.ahead ?? aheadView(config.rate);
+  const ahead = config.ahead ?? aheadView(config.rate, config.aheadSeasons === true ? { seasons: true } : {});
   return [
     {
       id: "draft-order",

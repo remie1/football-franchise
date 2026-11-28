@@ -206,9 +206,12 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
   // (ADR-085's forecast). The players' emergency signings take it too when they have no cap of their own.
   const sharedCap = input.draft?.cap ?? input.leagueYear?.cap;
   // ADR-085 step 13: one view ahead for the walk, so the league year and the draft's cut-down judge a man
-  // alike and read his expected path once, when both rate alike and neither brings its own.
+  // alike and read his expected path once, when both rate alike, read the years alike and neither
+  // brings its own.
+  const seasons = input.leagueYear?.aheadSeasons === true;
   const ahead = input.leagueYear && input.draft && input.leagueYear.rate === input.draft.rate && !input.leagueYear.ahead && !input.draft.ahead
-    ? aheadView(input.leagueYear.rate) : undefined;
+    && seasons === (input.draft.aheadSeasons === true)
+    ? aheadView(input.leagueYear.rate, seasons ? { seasons: true } : {}) : undefined;
   const yearConfig = input.leagueYear && (ahead ? { ...input.leagueYear, ahead } : input.leagueYear);
   // ADR-085 step 14: cut-down day prices a man as the league year does, unless the draft brings its own list.
   const priceList = input.draft?.priceList ?? input.leagueYear?.priceList;

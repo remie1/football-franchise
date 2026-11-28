@@ -114,7 +114,7 @@ export {
 export { TYPICAL_PAY_2026 } from "./cap/typicalPay2026.js";
 // ADR-085 step 13: teams judge a man ahead, through their GMs' eyes.
 export {
-  aheadView, decisionSeason, outlookPeriod, gmOf, gmEvaluation, outlookSkill, outlookError, AHEAD, type AheadView, type AheadContext,
+  aheadView, seasonMarks, decisionSeason, outlookPeriod, gmOf, gmEvaluation, outlookSkill, outlookError, AHEAD, type AheadView, type AheadContext, type AheadOptions,
 } from "./cap/ahead.js";
 export {
   needWeights, offerWorth, askingPrice, NON_MONEY_REACH, WINDOW_ASK, BARGAIN_WEEKLY, AGENT_SPREAD,

@@ -125,6 +125,8 @@ export interface CapCheckInput {
   readonly streetMarket?: boolean;
   /** ADR-085 step 15: veterans on practice squads (`DraftStepsConfig.squadVeterans`). Absent or false, as before. */
   readonly squadVeterans?: boolean;
+  /** ADR-085 step 13's seasons view, for the league year and the draft (`LeagueYearConfig.aheadSeasons`). Absent or false, as before. */
+  readonly aheadSeasons?: boolean;
 }
 
 /** One position group's share of the money. OverTheCap's groups. */
@@ -545,10 +547,12 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.marketPrices !== undefined ? { marketPrices: input.marketPrices } : {}),
         ...(input.marketPrices === "offers" ? { priceList: "typical" as const } : {}),
         ...(input.veteranTape === true ? { veteranTape: true } : {}),
+        ...(input.aheadSeasons === true ? { aheadSeasons: true } : {}),
       },
       draft: {
         rate, makeClass, cap,
         ...(input.streetMarket === true ? { streetMarket: true } : {}), ...(input.squadVeterans === true ? { squadVeterans: true } : {}),
+        ...(input.aheadSeasons === true ? { aheadSeasons: true } : {}),
       },
       ...players,
       ...coachingSteps,

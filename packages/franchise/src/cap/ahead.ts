@@ -18,6 +18,14 @@
  *   casualty gates) read a man with a growth record at the age at which the league's men are expected
  *   to change as he is (`ruleAge`), not at his age shifted by his position.
  *
+ * - **Which seasons** (`AheadOptions.seasons`, the spring fix of 2026-11-28, built switched off): by
+ *   default each day looks a year, two and three years from itself, so cut-down day judges a man half a
+ *   year further ahead than the new league year's market did, and a team can cut in August a man it
+ *   signed in March on a darker view of the same man. With `seasons`, every day judges a man at the
+ *   same points: the middle of the regular season the decision is for, and the middles of the two
+ *   after it, so the market and cut-down day judge the same seasons, as a real team plans its roster
+ *   for the coming season. The GM's misjudged pace counts for the time to each point.
+ *
  * A man with no growth record (growth off) and a prospect read as today, under today's rules.
  */
 import {
@@ -25,7 +33,8 @@ import {
   type CalendarStamp, type LeagueRules, type PlayerState, type StaffState, type TeamDirection, type TeamId,
 } from "@ff/contracts";
 import { STARTERS, type Rate } from "../draft/board.js";
-import { expectedOverallPath } from "../players/development.js";
+import { phaseWeeks } from "../calendar/clock.js";
+import { expectedOverallAt, expectedOverallPath, yearWeeks } from "../players/development.js";
 import type { LeaguePeople } from "../season/people.js";
 import { rating } from "../staff/ratings.js";
 import { legacyRuleAge, type ValueAhead } from "./value.js";
@@ -67,6 +76,16 @@ export const AHEAD = {
   fitLeast: 30,
 } as const;
 
+/** How a view ahead reads the years (`aheadView`). */
+export interface AheadOptions {
+  /**
+   * Judge a man at the middle of the regular season the decision is for and the middles of the next two,
+   * on every day, instead of a year, two and three years from the day (the module's note, "Which
+   * seasons"). Absent or false, as before.
+   */
+  readonly seasons?: boolean;
+}
+
 /** What a team sees of a man ahead. */
 export interface AheadView {
   /** The day and the league the view reads from now on: each step that reads it sets them first. Unset, every man reads as today. */
@@ -88,6 +107,28 @@ export interface AheadView {
 /** The season whose roster a decision on this day is for: the offseason's decisions are for the next one. */
 export function decisionSeason(at: CalendarStamp): number {
   return CALENDAR_PHASE_ORDER.indexOf(at.phase) >= CALENDAR_PHASE_ORDER.indexOf("OFF_EVAL") ? at.season + 1 : at.season;
+}
+
+/** A day's week, counted from season 0's camp as the development walk counts weeks (a phase with no weeks takes one). */
+function weekIndex(at: Pick<CalendarStamp, "season" | "phase" | "week">, rules: LeagueRules): number {
+  let n = at.season * yearWeeks(rules);
+  for (const phase of CALENDAR_PHASE_ORDER) {
+    if (phase === at.phase) break;
+    n += phaseWeeks(phase, rules);
+  }
+  return n + Math.max(1, Math.min(at.week, phaseWeeks(at.phase, rules))) - 1;
+}
+
+/**
+ * The seasons view's points (`AheadOptions.seasons`): the weeks the development walk takes from `at`
+ * (its own week included) to the middle week of the regular season the decision on that day is for,
+ * and to the middles of the two after it. 0 or less for a middle already past.
+ */
+export function seasonMarks(at: CalendarStamp, rules: LeagueRules = DEFAULT_LEAGUE_RULES): number[] {
+  const d = decisionSeason(at);
+  const middle = Math.max(1, Math.ceil(phaseWeeks("REGULAR_SEASON", rules) / 2));
+  const today = weekIndex(at, rules);
+  return [0, 1, 2].map((k) => weekIndex({ season: d + k, phase: "REGULAR_SEASON", week: middle }, rules) - today + 1);
 }
 
 /**
@@ -179,10 +220,14 @@ interface TeamRead {
  * league year and the draft's cut-down judge a man alike. A path is read on the first day the walk
  * judges him for a season, so a run saved in the regular season, or between walks, carries on
  * exactly; one saved part-way through the offseason reads it again from the day it carries on.
+ * With `options.seasons`, the walk runs week by week from that first day to the last of the seasons'
+ * points, and a later day reads the change from its own week to each point.
  */
-export function aheadView(base: Rate): AheadView {
+export function aheadView(base: Rate, options: AheadOptions = {}): AheadView {
   let now: AheadContext | undefined;
+  const bySeasons = options.seasons === true;
   const paths = new Map<string, readonly number[]>();
+  const curves = new Map<string, { readonly from: number; readonly change: readonly number[] }>();
   const errors = new Map<string, number>();
   const kept = new Map<string, number>();
   const starters = new WeakMap<object, Set<string>>();
@@ -246,6 +291,33 @@ export function aheadView(base: Rate): AheadView {
     }
     return path;
   };
+  /**
+   * The seasons view: his expected change (truth) from today to each of the seasons' points
+   * (`seasonMarks`; 0 for a point already past) and the years from today to each, from one weekly walk
+   * per man and decision season, from the first day asked.
+   */
+  const seasonPathOf = (p: PlayerState, ctx: AheadContext): { readonly path: readonly number[]; readonly years: readonly number[] } => {
+    const rules = ctx.rules ?? DEFAULT_LEAGUE_RULES;
+    const marks = seasonMarks(ctx.at, rules);
+    const today = weekIndex(ctx.at, rules);
+    const key = `${String(p.bio.id)}|${decisionSeason(ctx.at)}`;
+    let curve = curves.get(key);
+    if (curve === undefined || today < curve.from || today - curve.from + marks[2]! > curve.change.length) {
+      const weeks = Math.max(0, marks[2]!);
+      curve = {
+        from: today,
+        change: expectedOverallAt(p, { at: ctx.at, starter: startersNow(ctx).has(String(p.bio.id)), ...(ctx.rules ? { rules: ctx.rules } : {}) }, Array.from({ length: weeks }, (_, i) => i + 1)),
+      };
+      curves.set(key, curve);
+    }
+    const { change, from } = curve;
+    const after = (weeks: number): number => (weeks <= 0 ? 0 : change[Math.min(weeks, change.length) - 1] ?? 0);
+    const done = after(today - from);
+    return {
+      path: marks.map((m) => (m > 0 ? after(today - from + m) - done : 0)),
+      years: marks.map((m) => Math.max(0, m) / yearWeeks(rules)),
+    };
+  };
   /** The team's GM's error at his yearly change (0 with no GM seated or no team). */
   const errorOf = (team: TeamId | undefined, p: PlayerState, ctx: AheadContext): number => {
     if (team === undefined) return 0;
@@ -291,6 +363,10 @@ export function aheadView(base: Rate): AheadView {
   /** His expected change averaged over the next `years`, as `team`'s GM sees it: the truth plus a misjudged pace. */
   const changeOver = (team: TeamId | undefined, p: PlayerState, years: number, ctx: AheadContext): number => {
     const n = Math.max(1, Math.min(AHEAD.most, Math.round(years)));
+    if (bySeasons) {
+      const s = seasonPathOf(p, ctx);
+      return mean(s.path, n) + errorOf(team, p, ctx) * mean(s.years, n);
+    }
     return mean(pathOf(p, ctx), n) + errorOf(team, p, ctx) * (n + 1) / 2;
   };
   /** The league's line of three-year change against age (ages `fitAges`), for the decision season. */
@@ -300,7 +376,7 @@ export function aheadView(base: Rate): AheadView {
     let n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
     for (const p of ctx.people.players) {
       if (!judgesAhead(p) || p.bio.age < AHEAD.fitAges[0] || p.bio.age > AHEAD.fitAges[1]) continue;
-      const y = mean(pathOf(p, ctx), AHEAD.most);
+      const y = mean(bySeasons ? seasonPathOf(p, ctx).path : pathOf(p, ctx), AHEAD.most);
       n++; sx += p.bio.age; sy += y; sxx += p.bio.age * p.bio.age; sxy += p.bio.age * y;
     }
     const d = n * sxx - sx * sx;

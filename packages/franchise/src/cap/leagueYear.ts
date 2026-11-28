@@ -165,6 +165,12 @@ export interface LeagueYearConfig {
    * (default false) for the joint tuning with the aging work.
    */
   veteranTape?: boolean;
+  /**
+   * Step 13's seasons view (the spring fix, 2026-11-28; `AheadOptions.seasons`): the view this year makes
+   * for itself judges a man at the middles of the seasons ahead, so the market and cut-down day judge
+   * the same seasons. Built switched off (default false) for the joint tuning with the aging work.
+   */
+  aheadSeasons?: boolean;
 }
 
 /** The year's config with its view ahead. */
@@ -379,7 +385,7 @@ export function leagueYearSteps(base: LeagueYearConfig): DayStep[] {
   // man ahead, over the years his team's direction sets, through its GM's eyes, and prices a deal on
   // his expected rating across its years (`aheadView`). A man with no growth record reads as today,
   // under today's rules.
-  const config: YearConfig = { ...base, ahead: base.ahead ?? aheadView(base.rate) };
+  const config: YearConfig = { ...base, ahead: base.ahead ?? aheadView(base.rate, base.aheadSeasons === true ? { seasons: true } : {}) };
   const skillOf = (t: TeamId, people: LeaguePeople) => (config.scouting ?? gmEvaluation)(t, people);
   const steps: DayStep[] = [
     {
