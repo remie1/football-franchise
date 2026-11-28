@@ -1612,23 +1612,28 @@ export function gradeCareerCheck(input: GradeInput): CareerGrade {
 
   // Retirements: by his own choice while signed within a year of a final-week 53, against the
   // reserve/retired list (a lower bound on the real side); every way beside it; each way a season.
-  const retiredCounts = (r: CareerCheckRows, w: readonly [number, number], way: RetirementWay | "any") => {
+  // "ahead" (ADR-087 §12.14): own choice while signed less the men in their deal's last year, the
+  // list's own men (under contract for the coming season); rows written before the split read null (`splitLast`).
+  const retiredCounts = (r: CareerCheckRows, w: readonly [number, number], way: RetirementWay | "any" | "ahead") => {
     const byAge: Record<string, [number, number]> = {};
     for (const c of r.exits?.retiredNextYear ?? []) {
       if (!inWindow(c.y, w)) continue;
       for (const [a, x] of Object.entries(c.byAge)) {
         const t = (byAge[a] ??= [0, 0]);
         t[0] += x.n;
-        t[1] += way === "any" ? x.unsigned + x.ownSigned + x.ownUnsigned : x[way];
+        t[1] += way === "any" ? x.unsigned + x.ownSigned + x.ownUnsigned : way === "ahead" ? x.ownSigned - (x.ownSignedLast ?? 0) : x[way];
       }
     }
     return bandCounts(EXIT_AGE_BANDS, byAge);
   };
+  const splitLast = (r: CareerCheckRows) => (r.exits?.retiredNextYear ?? []).every((c) => Object.values(c.byAge).every((x) => x.ownSignedLast !== undefined));
   const reported: BandRule = { kind: "report" };
   const retireChecks: GradeCheck[] = [];
   for (const b of EXIT_AGE_BANDS) retireChecks.push(gradeCheck(reported, `${b.key}, own choice while signed`, perSeed((r) => shareOrNull(retiredCounts(r, windows.early, "ownSigned").get(b.key))), est(nfl.retiredList.byAge[b.key].share)));
+  for (const b of EXIT_AGE_BANDS) retireChecks.push(gradeCheck(reported, `${b.key}, own choice with a deal for the coming season`, perSeed((r) => (splitLast(r) ? shareOrNull(retiredCounts(r, windows.early, "ahead").get(b.key)) : null)), est(nfl.retiredList.byAge[b.key].share)));
   for (const b of EXIT_AGE_BANDS) retireChecks.push(gradeCheck(reported, `${b.key}, any way`, perSeed((r) => shareOrNull(retiredCounts(r, windows.early, "any").get(b.key))), { value: null, se: null }));
   retireChecks.push(gradeCheck(reported, "every age, own choice while signed", perSeed((r) => allOf(retiredCounts(r, windows.early, "ownSigned"))), est(nfl.retiredList.all.share)));
+  retireChecks.push(gradeCheck(reported, "every age, own choice with a deal for the coming season", perSeed((r) => (splitLast(r) ? allOf(retiredCounts(r, windows.early, "ahead")) : null)), est(nfl.retiredList.all.share)));
   for (const way of RETIREMENT_WAYS) {
     retireChecks.push(gradeCheck(reported, `retirements a season, ${way}`, perSeed((r) => {
       const xs = r.perSeason.filter((s) => inWindow(s.season, windows.early) && s.retirements !== undefined).map((s) => s.retirements[way].n);
@@ -1642,6 +1647,8 @@ export function gradeCareerCheck(input: GradeInput): CareerGrade {
     "Of the men on a final-week 53 in Y (counted like the NFL), the share who retired from that day (after the 53 is read; a retirement at Y's season end is Y's) " +
     "and before Y + 1's, by age in Y: his own choice while signed (a deal of his live when he retired, or ended RETIRED that season), against the real men on a " +
     "final-week 53 placed on the reserve/retired list the next season. " + nfl.retiredList.note +
+    " The real list holds only men under contract for that season, so the rows with a deal for the coming season leave out a man who retires in his deal's last year " +
+    "(ADR-087 §12.14; rows written before the split show none). " +
     " At the defaults no man retires by his own choice, so the sim's own-choice shares are 0; --retirement choice (AB8) lets him. The retirements by age, credited seasons and group, each way, are in the rows (SeasonRow.retirements)."));
 
   // Rookies' ages on the week-8 53s (counted like the NFL): the mean, and the whole-year shares.
