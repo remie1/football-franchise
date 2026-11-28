@@ -24,11 +24,12 @@
  *        item 4: contracts-guardian's second reading (`guardian-2.md`) ruled P20 needed and P21
  *        needed only for "unseen";
  *     5. `pocket-1.s6` is recorded (`POCKET_1_S6_DIGEST`).
- *    In this build it always refuses: AM-13 waits on the owner's three answers and typed yeses, and
- *    `pocket-1.s6` is not recorded. P9 to P12 and P20 are in contracts since the step-6 lift, so item
- *    4 waits on nothing under "seen"; P21 is not, so an "unseen" answer would wait on it too. The
- *    gate reads the package and plays nothing; no cache is made, no record is written and no clock
- *    is read.
+ *    In this build it refuses on item 5 alone: `pocket-1.s6` is not recorded. AM-13 is filed with the
+ *    owner's three answers (HOLD, ZERO_GAIN_ONLY and SEEN; ADR-089 Appendix J, J.11) and the step-6
+ *    view is pinned, so item 3 holds; P9 to P12 and P20 are in contracts since the step-6 lift, so
+ *    item 4 waits on nothing under the owner's "seen" (P21, which only "unseen" needs, was never
+ *    asked). The gate reads the package and plays nothing; no cache is made, no record is written and
+ *    no clock is read.
  *  - **The preflight** (`preflightStep6`), once the gate is open: the filing digests to
  *    `STEP0_FILED_DIGEST`; the amendments file loads whole, its step-3, step-4 and step-5a views
  *    unchanged and its step-6 view pinned; AM-12 maps step 6's guard on the S5 class view with every
@@ -112,10 +113,11 @@ import type { ThrowClassifier } from "./throwClass.js";
 const PKG_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 /**
- * The step-6 view of the amendments file, pinned once AM-13, step 6's readings, is filed (step-6 plan
- * §4.2: then the whole file, AM-1 to AM-13). Unset (null) until then, and the gate refuses while it is.
+ * The step-6 view of the amendments file, pinned since AM-13, step 6's readings, is filed (step-6 plan
+ * §4.2; ADR-089 Appendix J, J.11): the whole file, AM-1 to AM-13, so it equals `AMENDMENTS_DIGEST`
+ * until an entry is filed after it. The gate refused while it was unset (null).
  */
-export const STEP6_AMENDMENTS_PIN: string | null = null;
+export const STEP6_AMENDMENTS_PIN: string | null = "fnv1a:9b4af812";
 
 /** The entries the gate reads: AM-11 files the owner's words on the 5a miss (`rule.gate.step6`), AM-12 is step 6's guard, AM-13 step 6's readings with the owner's answers. */
 export const STEP6_GATE_ENTRY = "AM-11";

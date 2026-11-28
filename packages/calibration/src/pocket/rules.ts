@@ -80,7 +80,8 @@
  *    throwaway rule, the scramble start, the escape cap and its spent case, pursuit, no late horizon
  *    sack, direction, the side-aware catch, the caught escape as contact, the drill and the drill by
  *    side, the deadline pick and the failed-scramble sack), every part on and each of the owner's
- *    three questions at its recommended option (HOLD, ZERO_GAIN_ONLY, SEEN) until the owner answers;
+ *    three questions at its recommended option (HOLD, ZERO_GAIN_ONLY, SEEN), which are the owner's
+ *    answers as AM-13 files them (ADR-089 Appendix J, J.11; a test ties the leaves to them);
  *    every other option is a leaf a bundle may carry (`outsBlockOf`). The block rides only on a
  *    stamped bundle with a block clock and only under `pocket-1.s6`; under that name any subset of
  *    the step-3 to step-6 blocks is a bundle (an arm carries one part alone, or the block with every
@@ -1004,8 +1005,9 @@ export interface OutsOptions {
 
 /**
  * The recommended option of each question (plan §4.3): HOLD, ZERO_GAIN_ONLY and SEEN. Every bundle's
- * and every arm's default leaf while the owner has not answered. A default, never an answer: no
- * record names it as the owner's.
+ * and every arm's default leaf. The owner chose these three (AM-13's `ownersWord.answers`, ADR-089
+ * Appendix J, J.11; a test ties the two), but this constant is a default, never the answer: the
+ * step-6 arms are built under AM-13's answers as filed (`preflightStep6`), not under it.
  */
 export const RECOMMENDED_OUTS_OPTIONS: OutsOptions = Object.freeze({ spentChecklist: "HOLD", scrambleStart: "ZERO_GAIN_ONLY", seen: "SEEN" });
 
@@ -1085,8 +1087,9 @@ export function outsBlockOf(parts: readonly OutsPart[], options: OutsOptions = R
 
 /**
  * `pocket-1.s6`'s outs block (step-6 plan §1.2): every part on, each owner question at its recommended
- * option (HOLD, ZERO_GAIN_ONLY, SEEN). A default, never the owner's answer: AM-13 files the answers,
- * and the bundle-record commit records the bundle on them.
+ * option (HOLD, ZERO_GAIN_ONLY, SEEN). A default, never the owner's answer: AM-13 files the answers
+ * (these three, tied to the block's leaves by a test), and the bundle-record commit records the
+ * bundle on them.
  */
 export const POCKET_1_S6_OUTS: PocketOuts = outsBlockOf(OUTS_PARTS);
 

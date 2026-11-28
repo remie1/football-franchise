@@ -300,8 +300,13 @@ export function freshF5Problems(first: Step6Record, second: Step6Record): readon
   return out;
 }
 
-/** The plan's E9 exception (plan §7.2: "E9 replays 5a's records with the same exception"), not in AM-12's list. */
-export const E9_REPLAY_EXCEPTION = Object.freeze({ arm: "E9", league: "gen" as League, seedSet: 2 as SeedSet, record: "step-6 plan §7.2", how: "re-played, its move from step 5a's record printed beside, never a fault" });
+/**
+ * E9's replay exception, as AM-13 files it (`readings.replays`: "D1 must equal step 4's records and E9
+ * step 5a's, each except the generated league's seed set 2 (I.13), which is re-played and printed
+ * against its record, never a fault"; ADR-089 Appendix J, J.11). It is not in AM-12's guard rule,
+ * which names D1's alone; a test holds this constant to the filed text.
+ */
+export const E9_REPLAY_EXCEPTION = Object.freeze({ arm: "E9", league: "gen" as League, seedSet: 2 as SeedSet, record: "AM-13 readings.replays, ADR-089 Appendix J, J.11", how: "re-played, its move from step 5a's record printed beside, never a fault" });
 
 // --- the grading ------------------------------------------------------------------------------------
 

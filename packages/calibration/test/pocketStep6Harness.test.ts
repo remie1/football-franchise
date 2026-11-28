@@ -1,21 +1,23 @@
 /**
  * ADR-089 STEP 6: THE HARNESS (step-6 plan §3.2, K2; §7, §8.2, §10.3), with nothing played: step 6's
- * gate waits on AM-13 and on `pocket-1.s6`'s record, so every play is a fake returning
- * `s6Synthetic.ts`'s records. P9 to P12 and P20 are in contracts since the lift, so the arms build
- * with the build's flags under the seen answer; P21 is not, so under the unseen one they build only
- * with a test's own petitions (`STEP6_PETITIONS_GRANTED`). The committed amendments file is only read:
- * AM-13 is a stand-in on a copy (`s6StandIn.ts`), carrying the answers a test gives, never a recorded
- * answer.
+ * gate waits on `pocket-1.s6`'s record, so every play is a fake returning `s6Synthetic.ts`'s
+ * records. P9 to P12 and P20 are in contracts since the lift, so the arms build with the build's
+ * flags under the seen answer; P21 is not, so under the unseen one they build only with a test's own
+ * petitions (`STEP6_PETITIONS_GRANTED`). The committed amendments file is only read: AM-13 is filed
+ * with the owner's three answers (J.11) and the committed file opens the preflight under
+ * `STEP6_AMENDMENTS_PIN`; a test that needs other answers or a refusal reads a copy whose AM-13 is a
+ * stand-in (`s6StandIn.ts`), carrying the answers the test gives, never a recorded answer.
  *
  *  1. The gate at this head refuses the run, F5's second fresh play and R-1 before anything plays,
- *     on AM-13 and the bundle's record alone, and makes no cache; then the preflight, the arms' build
- *     (P21 out, under the unseen answer) and a dirty tree refuse in that order;
+ *     on the bundle's record alone, and makes no cache; then the preflight, the arms' build (P21
+ *     out, under the unseen answer) and a dirty tree refuse in that order;
  *     a shortened corpus never reaches the cache or the records (the run takes none, and the cache
  *     refuses a record played on one).
  *  2. The preflight refuses each condition alone, by name: the filing, the amendments file (missing,
  *     unloadable), its step-3, step-4 and step-5a views, the step-6 view's pin, AM-12 (absent, its
  *     class view, its base map), AM-13 (absent, its answers), a choice not yet made; and passes for
- *     every option of the owner's three questions, reading AM-12's guard and AM-13's answers.
+ *     every option of the owner's three questions, reading AM-12's guard and AM-13's answers, and on
+ *     the committed file under its pin, reading the owner's answers as filed.
  *  3. The arms, the plan, the cache, the records: the arms built with the build's flags under the
  *     seen answer, refused under the unseen one without P21, and distinct with every petition; the
  *     plan's targets and shards; the cache refused on a dirty tree; F5's fresh file and its
@@ -83,6 +85,7 @@ import {
   step6GateState,
   step6PetitionsOut,
   step6PinRefusal,
+  STEP6_AMENDMENTS_PIN,
   STEP6_RECORDS,
   STEP6_RECORDS_FINAL,
   step6RecipeOf,
@@ -176,12 +179,12 @@ function runOptions(dir: string, calls: PlayCall[], thirdCalls: SeedSet[], lines
 const NOT_YOURS = "nothing plays";
 
 describe("refused before anything plays, in order: the gate, the preflight, the arms, a dirty tree", () => {
-  it("the gate at this head refuses the run, F5's second fresh play and R-1 on AM-13 and the bundle's record alone, and makes no cache", () => {
+  it("the gate at this head refuses the run, F5's second fresh play and R-1 on the bundle's record alone, and makes no cache", () => {
     const refusal = step6GateRefusal(step6GateState())!;
-    expect(refusal).toMatch(/: it waits for \(3\) .*AM-13.*; \(5\) pocket-1\.s6 recorded \(POCKET_1_S6_DIGEST is unset\)\. Nothing has played and no cache was made$/);
-    // Since the lift no petition is waited on: the seen answer needs none of P21.
+    expect(refusal).toMatch(/: it waits for \(5\) pocket-1\.s6 recorded \(POCKET_1_S6_DIGEST is unset\)\. Nothing has played and no cache was made$/);
+    // Since the lift no petition is waited on: the seen answer needs none of P21. Since AM-13 item 3 holds.
     expect(step6GateState().petitionsOut).toEqual([]);
-    expect(refusal).not.toMatch(/\((1|2|4)\) /);
+    expect(refusal).not.toMatch(/\((1|2|3|4)\) /);
     const dir = freshDir("gate");
     const calls: PlayCall[] = [];
     const { gate: _g, ...noGate } = runOptions(dir, calls, [], []);
@@ -193,11 +196,11 @@ describe("refused before anything plays, in order: the gate, the preflight, the 
     expect(existsSync(join(dir, "cache"))).toBe(false);
   });
 
-  it("with the gate open: the preflight (the view not pinned), then the arms' build (P21 out, under the unseen answer), then a dirty tree", () => {
+  it("with the gate open: the preflight (a copy's view under the committed pin), then the arms' build (P21 out, under the unseen answer), then a dirty tree", () => {
     const dir = freshDir("order");
     const calls: PlayCall[] = [];
     const o = runOptions(dir, calls, [], []);
-    expect(() => runStep6({ ...o, preflight: {} })).toThrow(step6PinRefusal(SI.pin, null));
+    expect(() => runStep6({ ...o, preflight: {} })).toThrow(step6PinRefusal(SI.pin, STEP6_AMENDMENTS_PIN));
     // The build's own flags under AM-13's unseen answer: the arms with the caught escape as contact wait on P21.
     const unseen = standInFile(scratch, { answers: { ...RECOMMENDED_OUTS_OPTIONS, seen: "UNSEEN_IF_UNREGISTERED" } });
     const { petitions: _p, ...noPetitions } = o;
@@ -206,7 +209,7 @@ describe("refused before anything plays, in order: the gate, the preflight, the 
     expect(() => runStep6(unseenRun)).toThrow(NOT_YOURS);
     expect(() => runStep6(unseenRun)).toThrow(/waits on petitions .*\(not yet: P21\)/);
     expect(() => runStep6({ ...o, env: { ...ENV, dirty: true } })).toThrow(STEP6_DIRTY_REFUSAL);
-    expect(() => playStep6Fresh({ seedSet: 1, filedPath: FILED, amendmentsPath: SI.path, env: ENV, gate: OPEN, play: fakePlayer(calls) })).toThrow(step6PinRefusal(SI.pin, null));
+    expect(() => playStep6Fresh({ seedSet: 1, filedPath: FILED, amendmentsPath: SI.path, env: ENV, gate: OPEN, play: fakePlayer(calls) })).toThrow(step6PinRefusal(SI.pin, STEP6_AMENDMENTS_PIN));
     expect(() => runStep6Digests({ filedPath: FILED, amendmentsPath: unseen.path, node: "v22", gate: OPEN, preflight: { pin: unseen.pin } })).toThrow(/\(not yet: P21\)/);
     expect(calls).toEqual([]);
     expect(existsSync(join(dir, "cache"))).toBe(false);
@@ -270,8 +273,15 @@ describe("the preflight (plan §10.3, once the gate is open): each refusal alone
     expect(refusalOf({ edit: edited("AM-12") }, SI.pin)).toBe(step6PinRefusal(standInFile(scratch, { edit: edited("AM-12") }).pin, SI.pin));
   });
 
-  it("the step-6 view's pin: unset (this build), or another", () => {
-    expect(() => preflightStep6(FILED, AMEND)).toThrow(step6PinRefusal(AMENDMENTS_DIGEST, null));
+  it("the step-6 view's pin: the committed file opens under it (AM-13 filed) with the owner's answers as filed; unset, or another, refuses", () => {
+    expect(STEP6_AMENDMENTS_PIN).toBe(AMENDMENTS_DIGEST);
+    const g = preflightStep6(FILED, AMEND).guard;
+    expect(g.digest).toBe(STEP6_AMENDMENTS_PIN);
+    expect([g.guardEntry, g.readingsEntry]).toEqual(["AM-12", "AM-13"]);
+    expect(g.answers).toEqual({ spentChecklist: "HOLD", scrambleStart: "ZERO_GAIN_ONLY", seen: "SEEN" });
+    expect(g.answers).toEqual(RECOMMENDED_OUTS_OPTIONS);
+    // The committed file under no pin, or another, refuses as a copy does.
+    expect(() => preflightStep6(FILED, AMEND, { pin: null })).toThrow(step6PinRefusal(AMENDMENTS_DIGEST, null));
     expect(refusalOf({}, null)).toBe(step6PinRefusal(SI.pin, null));
     expect(refusalOf({}, "fnv1a:00000000")).toBe(step6PinRefusal(SI.pin, "fnv1a:00000000"));
     expect(SI.pin).not.toBe(AMENDMENTS_DIGEST);

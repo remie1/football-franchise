@@ -2,7 +2,7 @@
  * ADR-089 STEP 6: THE GRADING AND THE REPORT on synthetic records (step-6 plan §6.1, §6.2, §7, §8.2,
  * §8.3; `s6Grade.ts`). Nothing plays: every record is `s6Synthetic.ts`'s (a test's own figures on
  * step 5a's committed E9 record), and the guard is AM-12's as the preflight reads it from a copy of the
- * committed amendments file with a stand-in AM-13 (`s6StandIn.ts`; no recorded answer).
+ * committed amendments file whose AM-13 is a stand-in (`s6StandIn.ts`; no recorded answer).
  *
  *  1. The small readers: the verdict words, the band texts, a clause's pass, a difference's SE, a
  *     league's projection and a replay's differing fields, F5's two fresh plays, and the readings off

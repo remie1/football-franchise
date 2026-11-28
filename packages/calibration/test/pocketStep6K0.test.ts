@@ -1,7 +1,8 @@
 /**
  * ADR-089 STEP 6, K0 (step-6 plan §3.1 items 2, 3, 5 and 6; §10.3), before any step-6 arm and with no
  * play change, and the gate's reading of AM-11 and AM-12 once they are filed (ADR-089 Appendix J, J.9
- * and J.10; step-6 plan §10.1 item 2).
+ * and J.10; step-6 plan §10.1 item 2) and of AM-13, step 6's readings with the owner's three answers
+ * (J.11; plan §10.2 commit 16).
  *
  *  1. Step 6's arm ids are named and inert: `STEP6_ARM_IDS` (35 ids) are arms of this build
  *     (`isAnyArmId`, so AM-12's base map validates), `runIdsOf(6)` is D1, F5, E9 and then them, no
@@ -15,10 +16,13 @@
  *  3. `--step 6` is parsed (`parseStep6Args`: the run flags, `--fresh-base`, `--digests`; no
  *     `--after-owner`), and step 6's gate (`step6.ts`) refuses before anything plays, naming every
  *     condition it waits for; on synthetic states it opens only when all five hold, for every option of
- *     each of the owner's three questions, so no answer is privileged. With AM-11 and AM-12 filed it
- *     reads the owner's words on the 5a miss and AM-12's guard from the file, and still waits for
- *     STEP6_AMENDMENTS_PIN and AM-13 and the recorded bundle; since the lift it waits on no petition
- *     (P21 only under an "unseen" answer).
+ *     each of the owner's three questions, so no answer is privileged. With AM-11, AM-12 and AM-13
+ *     filed it reads the owner's words on the 5a miss, AM-12's guard and the owner's three answers
+ *     (HOLD, ZERO_GAIN_ONLY, SEEN) from the file, the step-6 view is pinned (STEP6_AMENDMENTS_PIN),
+ *     and it waits for the recorded bundle alone (item 5); since the lift it waits on no petition (P21
+ *     only under an "unseen" answer). A synthetic open gate reaches the harness, whose preflight
+ *     passes on the committed file, and the arms' plan refuses an arm not in the run before anything
+ *     plays.
  *  4. Step 5b's pin is its view under the played order, the whole file in this build, so
  *     `--step 5b --digests` keeps its preflight; 5b is still held by the owner's Wait.
  */
@@ -246,7 +250,7 @@ describe("--step 6, parsed (plan §3.1 item 5, §9)", () => {
 });
 
 describe("step 6's gate (plan §10.3), refusing before anything plays", () => {
-  it("this build's state: the 5a records are final with no fault or breach and one graded miss, answered in AM-11's gate; AM-12 is step 6's guard; nothing else is on file", () => {
+  it("this build's state: the 5a records are final with no fault or breach and one graded miss, answered in AM-11's gate; AM-12 is step 6's guard; AM-13 holds the owner's three answers and the step-6 view is pinned; the bundle is not recorded", () => {
     const st = step6GateState();
     expect(st.s5aFinal).toBe(true);
     expect(st.s5aRecordProblem).toBeUndefined();
@@ -254,25 +258,24 @@ describe("step 6's gate (plan §10.3), refusing before anything plays", () => {
     expect(st.amendmentsProblem).toBeUndefined();
     expect(st.viewDigest).toBe(amendmentsDigest(amendmentsAtStep(whole(), "6")));
     expect(st.viewDigest).toBe(AMENDMENTS_DIGEST);
-    expect(st.viewPin).toBeNull();
-    expect(STEP6_AMENDMENTS_PIN).toBeNull();
+    expect(STEP6_AMENDMENTS_PIN).toBe("fnv1a:9b4af812");
+    expect(st.viewPin).toBe(STEP6_AMENDMENTS_PIN);
+    expect(st.viewPin).toBe(st.viewDigest);
     expect(st.ownersAnswer).toEqual({ s5aMiss: "s5a.cleanScramble", answeredAt: "2026-11-27T14:28:48Z" });
     expect(st.guard).toBe("AM-12");
-    expect(st.readings).toBeUndefined();
+    // Item 3 reads all three answers from AM-13's ownersWord, as filed.
+    expect(st.readings).toEqual({ answers: { spentChecklist: "HOLD", scrambleStart: "ZERO_GAIN_ONLY", seen: "SEEN" } });
+    expect(step6AnswersProblem(st.readings?.answers)).toBeUndefined();
     expect(st.petitionsOut).toEqual([]);
     expect(st.s6Digest).toBeUndefined();
   });
 
-  it("refuses this build, naming every condition it waits for, in the plan's order", () => {
+  it("refuses this build on the recorded bundle alone (item 5), the other four conditions holding", () => {
     const st = step6GateState();
-    expect(step6GateWaits(st)).toEqual([
-      `(3) the step-6 view of the amendments file (${AMENDMENTS_DIGEST}) pinned: STEP6_AMENDMENTS_PIN is set when AM-13, step 6's readings, is filed`,
-      "(3) AM-13, step 6's readings, filed with the owner's three answers (spentChecklist, scrambleStart, seen) in its ownersWord",
-      "(5) pocket-1.s6 recorded (POCKET_1_S6_DIGEST is unset)",
-    ]);
-    const refusal = step6GateRefusal(st);
-    expect(refusal).toMatch(/^ADR-089 step 6: refused before anything plays \(the gate, plan §10\.3\): it waits for \(3\) the step-6 view of the amendments file \(fnv1a:558a3a72\) pinned/);
-    expect(refusal).toMatch(/; \(5\) pocket-1\.s6 recorded \(POCKET_1_S6_DIGEST is unset\)\. Nothing has played and no cache was made$/);
+    expect(step6GateWaits(st)).toEqual(["(5) pocket-1.s6 recorded (POCKET_1_S6_DIGEST is unset)"]);
+    expect(step6GateRefusal(st)).toBe("ADR-089 step 6: refused before anything plays (the gate, plan §10.3): it waits for (5) pocket-1.s6 recorded (POCKET_1_S6_DIGEST is unset). Nothing has played and no cache was made");
+    // With the bundle recorded the gate would open: nothing else waits.
+    expect(step6GateWaits({ ...st, s6Digest: "fnv1a:s6" })).toEqual([]);
   });
 
   it("opens only when all five conditions hold, for every option of each of the owner's three questions", () => {
@@ -347,23 +350,28 @@ describe("step 6's gate (plan §10.3), refusing before anything plays", () => {
     ]);
   });
 
-  it("reads AM-11's words and AM-12's guard from the committed step-6 view, and AM-13's answers from a stand-in on a copy", () => {
-    const j = JSON.parse(JSON.stringify(whole())) as { entries: Record<string, unknown>[] } & AmendmentsFile;
-    const filed = { ownersAnswer: { s5aMiss: "s5a.cleanScramble", answeredAt: "2026-11-27T14:28:48Z" }, guard: "AM-12" };
-    expect(step6ViewFacts(amendmentsAtStep(j, "6"))).toEqual(filed);
-    // Before AM-11 and AM-12 (the file cut to AM-10) the step-6 view held none of them.
+  it("reads AM-11's words, AM-12's guard and AM-13's answers from the committed step-6 view, and a stand-in AM-13's answers on a copy", () => {
     const filedWhole = whole();
-    const cut: AmendmentsFile = { ...filedWhole, entries: filedWhole.entries.filter((e) => !["AM-11", "AM-12"].includes(e.id)) };
+    const filed = { ownersAnswer: { s5aMiss: "s5a.cleanScramble", answeredAt: "2026-11-27T14:28:48Z" }, guard: "AM-12" };
+    expect(step6ViewFacts(amendmentsAtStep(filedWhole, "6"))).toEqual({ ...filed, readings: { answers: RECOMMENDED } });
+    // Before AM-13 (the file cut to AM-12) the view held AM-11's words and AM-12's guard, and no answers.
+    const before13: AmendmentsFile = { ...filedWhole, entries: filedWhole.entries.filter((e) => e.id !== "AM-13") };
+    expect(step6ViewFacts(amendmentsAtStep(before13, "6"))).toEqual(filed);
+    // Before AM-11 and AM-12 (the file cut to AM-10) the step-6 view held none of them.
+    const cut: AmendmentsFile = { ...filedWhole, entries: filedWhole.entries.filter((e) => !["AM-11", "AM-12", "AM-13"].includes(e.id)) };
     expect(step6ViewFacts(amendmentsAtStep(cut, "6"))).toEqual({});
+    // A stand-in AM-13 in the committed one's place gives its own answers.
+    const j = JSON.parse(JSON.stringify(before13)) as { entries: Record<string, unknown>[] } & AmendmentsFile;
+    const unseen = { ...RECOMMENDED, seen: STEP6_UNSEEN_ANSWER };
     const base = { supersedes: [], untouched: [], defaults: [], adrLines: [946], cites: [], reason: "a stand-in" };
-    j.entries.push({ ...base, id: "AM-13", name: "stand-in", filedBeforeStep: "6", steps: ["6", "5b"], record: "J.11", ownersWord: { ts: "2026-11-28T00:00:00Z", answers: RECOMMENDED }, rule: { readings: {} } });
+    j.entries.push({ ...base, id: "AM-13", name: "stand-in", filedBeforeStep: "6", steps: ["6", "5b"], record: "J.11", ownersWord: { ts: "2026-11-28T00:00:00Z", answers: unseen }, rule: { readings: {} } });
     expect(amendmentsProblems(j, loadFiled(FILED))).toEqual([]);
-    expect(step6ViewFacts(amendmentsAtStep(j, "6"))).toEqual({ ...filed, readings: { answers: RECOMMENDED } });
+    expect(step6ViewFacts(amendmentsAtStep(j, "6"))).toEqual({ ...filed, readings: { answers: unseen } });
     // 5a's view holds none of them.
-    expect(step6ViewFacts(amendmentsAtStep(j, "5a"))).toEqual({});
+    expect(step6ViewFacts(amendmentsAtStep(filedWhole, "5a"))).toEqual({});
   });
 
-  it("step6Command refuses before anything plays, whatever the arguments, and makes no cache; an open gate in this build still plays nothing", async () => {
+  it("step6Command refuses before anything plays, whatever the arguments, and makes no cache; an open gate passes the preflight and still plays nothing when the plan refuses its arms", async () => {
     const cache = join(scratch, "cache");
     const lines: string[] = [];
     const log = (line: string): void => {
@@ -377,11 +385,16 @@ describe("step 6's gate (plan §10.3), refusing before anything plays", () => {
     expect(existsSync(cache)).toBe(false);
     expect(existsSync(join(scratch, "d.json")) || existsSync(join(scratch, "f.json"))).toBe(false);
     expect(lines).toEqual([]);
-    // A synthetic open gate reaches the harness's preflight, which refuses before anything plays: the
-    // step-6 view is not pinned in this build (STEP6_AMENDMENTS_PIN waits on AM-13).
-    await expect(step6Command({ step: 6, cache }, log, OPEN)).rejects.toThrow(step6PinRefusal(amendmentsDigest(amendmentsAtStep(whole(), "6")), null));
-    expect(lines).toEqual(["ADR-089 step 6: the arms: the gate is open"]);
+    // A synthetic open gate reaches the harness: the preflight passes on the committed file (the
+    // step-6 view is pinned since AM-13 is filed), and the arms' plan refuses an arm not in step 6's
+    // run before any arm is built, any cache is made or anything plays.
+    await expect(step6Command({ step: 6, cache, arms: ["Z9" as ArmId] }, log, OPEN)).rejects.toThrow(/^--arms: Z9 is not in step 6's run \(D1, F5, E9, H0, /);
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toBe("ADR-089 step 6: the arms: the gate is open");
+    expect(lines[1]).toMatch(/^pocket step 6: fingerprint \S+; commit \S+/);
     expect(existsSync(cache)).toBe(false);
+    // Before AM-13 the same open gate stopped at the preflight, on the unpinned view.
+    expect(step6PinRefusal(amendmentsDigest(amendmentsAtStep(whole(), "6")), null)).toMatch(/is not pinned \(STEP6_AMENDMENTS_PIN is set when AM-13, step 6's readings, is filed\)$/);
   });
 });
 

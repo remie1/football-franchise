@@ -1,12 +1,14 @@
 /**
  * ADR-089 step 6: STAND-IN AMENDMENTS FILES for the harness's tests (step-6 plan §4.2, §10.3).
  *
- * AM-13, step 6's readings, waits on the owner's three answers, and `STEP6_AMENDMENTS_PIN` waits on
- * AM-13, so no committed file opens step 6's preflight. A test writes a copy of the committed file
- * under its own scratch directory with a stand-in AM-13 (the shape `pocketStep6K0.test.ts` reads,
- * carrying the answers the test gives, never a recorded answer), edits the copy where it reads a
- * refusal, and passes the copy's step-6 view digest as the preflight's pin. The committed file is only
- * read.
+ * AM-13, step 6's readings, is filed with the owner's three answers (ADR-089 Appendix J, J.11), and
+ * `STEP6_AMENDMENTS_PIN` pins the committed file's step-6 view, so the committed file opens step 6's
+ * preflight. A test that needs other answers or a refusal writes a copy of the committed file under
+ * its own scratch directory with the committed AM-13 replaced by a stand-in AM-13 (the shape
+ * `pocketStep6K0.test.ts` reads, carrying the answers the test gives, never a recorded answer) or
+ * with no AM-13 at all, edits the copy where it reads a refusal, and passes the copy's step-6 view
+ * digest as the preflight's pin. The copies are the ones written before AM-13 was filed, byte for
+ * byte. The committed file is only read.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -45,11 +47,13 @@ export function standInAm13(answers: unknown = RECOMMENDED_OUTS_OPTIONS, extra: 
 let written = 0;
 
 /**
- * Writes the committed file with a stand-in AM-13 (unless `am13` is false) under `dir`, edited by
- * `edit`, and returns its path and its step-6 view's digest (the pin a test passes the preflight).
+ * Writes the committed file with its AM-13 replaced by a stand-in AM-13 (or with no AM-13 when `am13`
+ * is false) under `dir`, edited by `edit`, and returns its path and its step-6 view's digest (the pin
+ * a test passes the preflight).
  */
 export function standInFile(dir: string, o: { readonly answers?: OutsOptions | unknown; readonly am13?: boolean; readonly edit?: (j: MutableAmendments) => void; readonly text?: string } = {}): { readonly path: string; readonly pin: string } {
   const j = committedAmendments();
+  j.entries = j.entries.filter((e) => e["id"] !== "AM-13");
   if (o.am13 !== false) j.entries.push(standInAm13(o.answers === undefined ? RECOMMENDED_OUTS_OPTIONS : o.answers));
   o.edit?.(j);
   written += 1;

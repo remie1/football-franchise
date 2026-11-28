@@ -1178,8 +1178,8 @@ SACK:
 
 > **pocket-1.s6 (ADR-089 step 6, built behind the switch; refused until petitions P9 to P12 are in
 > contracts; not measured, not the default): the real throwaway rule.** Under `pocket.outs` with
-> `throwawayRule` on (ADR-089 §4.7, question 9, answered Real rule; the reading AM-13 is to file as
-> `throwawayRule`, not filed yet), a throwaway in the pocket is legal on a tick at or past his drop
+> `throwawayRule` on (ADR-089 §4.7, question 9, answered Real rule; the reading AM-13 files as
+> `throwawayRule`), a throwaway in the pocket is legal on a tick at or past his drop
 > floor (§7.1's step-5a note), when the call has one, on which at least one eligible receiver's
 > route has reached its break: that receiver's rep resolved and the tick at or past his depth
 > class's ready time (QUICK 1.0 s, SHORT 1.5 s, INTERMEDIATE 2.0 s and DEEP 2.5 s; MEASURED,
@@ -1571,7 +1571,7 @@ Each tick held:
 > **pocket-1.s6 (ADR-089 step 6, built behind the switch; refused until petitions P9 to P12 are in
 > contracts; not measured, not the default): the escape cap and the spent case.** Under
 > `pocket.outs` with `escapeCap` he has one escape roll a play, forced or clean (`maxPerPlay` 1;
-> ADR-089 §4.7's "Escape capped at one per play", read as one roll, the reading AM-13 is to file as
+> ADR-089 §4.7's "Escape capped at one per play", read as one roll, the reading AM-13 files as
 > `escapeCap`, CHOSEN): once a `scramble` CHECK is drawn, ESCAPE is offered at no later pick. The
 > forced pick's ranking leaves it out as it leaves out STEP_UP and THROWAWAY when they are not
 > offered, and the clean pick (§7.1's step-5a note) is not offered it. A play that rolls more than
@@ -1579,13 +1579,19 @@ Each tick held:
 >
 > **The spent case** is a clean expiry with his move used or not offered and his one escape spent,
 > so the clean pick has nothing to offer. The design did not foresee it, and every way through it
-> breaks a filed word, so which way is played is the owner's question (step 6's question 1). Each
-> way sits behind `escapeCap.whenSpent`; the recommended one is each bundle's default until they
-> answer, and no answer is recorded here:
+> breaks a filed word, so which way is played was the owner's question (step 6's question 1). Each
+> way sits behind `escapeCap.whenSpent`. The owner answered in their own words (2026-11-27
+> 20:59:04Z): his call by Decision Making, Discipline and Pocket Feel; he throws it away if he
+> feels outside the tackle box, and inside it he waits, looks for a lane or forces one, while the
+> receivers' scramble drill may free a man. Asked when that is built, they chose "At step 7"
+> (21:41:50Z): step 6 has every passer wait, and step 7 builds their full choice once Pocket Feel
+> exists. So `HOLD` is the owner's interim at step 6, filed by AM-13 (ADR-089 Appendix J, J.11) and
+> each bundle's default, with the full choice at step 7; the other ways stay built behind the leaf,
+> and no step-6 arm plays them:
 >
-> - `HOLD` (recommended): no die, no throwaway and no CLOCK_EXPIRED. He publishes `QB_DECISION` HOLD
->   and keeps reading, so a man at the normal bar, or at 30 or more on a later expiry tick (D23's
->   bar, CHOSEN), still gets the ball. These holds are counted apart.
+> - `HOLD` (the owner's interim at step 6): no die, no throwaway and no CLOCK_EXPIRED. He publishes
+>   `QB_DECISION` HOLD and keeps reading, so a man at the normal bar, or at 30 or more on a later
+>   expiry tick (D23's bar, CHOSEN), still gets the ball. These holds are counted apart.
 > - `TODAYS_PATH`: no die, and the path after the pick runs as at 5a, a CLOCK_EXPIRED throwaway
 >   where the throwaway gate allows one (§7.2: the real rule, or without it the 2.0 s gate), else a
 >   hold.
@@ -1682,16 +1688,18 @@ Scramble Resolution:
 > outs.** These rules run only under `pocket.outs` (§7.1's step-6 note), each behind its own part's
 > leaf. The stream shapes not yet in contracts are the engine's stand-ins until the petitions land:
 > the OUT_OF_POCKET cause (P9), `THROWAWAY.outsideTackleBox` (P10), `QB_DECISION.direction` (P11)
-> and the `scramble_drill` CHECK (P12). A reading the design leaves is CHOSEN and is one AM-13 is to
-> file; where a part is the owner's question, the recommended answer is each bundle's default until
-> they answer, and no answer is recorded here.
+> and the `scramble_drill` CHECK (P12). A reading the design leaves is CHOSEN and is one AM-13
+> files; where a part was the owner's question, AM-13 files the owner's answer (ADR-089 Appendix J,
+> J.11), and that answer is each bundle's default.
 >
 > - **Where a failed scramble starts** (`scrambleStart`; the owner's step-6 question 2).
->   `ZERO_GAIN_ONLY` (recommended): a scramble run that gains nothing ends where he is, at minus the
->   card's `dropDepthYards` (5.0 yards shotgun and 7.0 under center, D22; MEASURED, the playbook's
->   cards), and every other run keeps its yards. `EVERY_RUN`: every scramble run starts there, the
->   design's words (ADR-089 §4.6 f and §4.7), so its zone events count from there and a tackle in
->   the first zone can end behind the line. The run's dice do not change. Under `ZERO_GAIN_ONLY` the
+>   `ZERO_GAIN_ONLY`, by the owner's answer "Only no-gain runs" (2026-11-28 16:49:40Z): only a
+>   scramble run that gains nothing is moved back, ending where he is, at minus the card's
+>   `dropDepthYards` (5.0 yards shotgun and 7.0 under center, D22; MEASURED, the playbook's cards),
+>   and every other run keeps its yards. `EVERY_RUN`, played only as information (H2L, HB2L): every
+>   scramble run starts there, the design's words (ADR-089 §4.6 f and §4.7), so its zone events
+>   count from there and a tackle in the first zone can end behind the line. The run's dice do not
+>   change. Under `ZERO_GAIN_ONLY` the
 >   zone events are the run as played (zone 1, 0 yards), and only `RUN_RESOLUTION.yards` takes the
 >   minus 5 or minus 7, as a designed run's tackle for a loss already breaks the zone sum; the debug
 >   printout words it "tackled behind the line". Before step 6 no scramble run loses yards: it
@@ -1765,11 +1773,13 @@ Scramble Resolution:
 >   (`QB_DECISION` HOLD, with no direction), a live catcher's threat goes back by his approach and
 >   is published DELAYED, as step 4's shed, a blocked man stays in his block, and later contacts
 >   follow step 4's rules. A catch that names nobody stays today's sack with no sacker.
-> - **Seen or unseen** (`caughtSeen`; the owner's step-6 question 3). `SEEN` (recommended) keeps
->   every contact seen, as `QB_HIT.seen` reads before step 7, with the design's "unseen if
->   unregistered" acting at step 6 through the 15 alone. `UNSEEN_IF_UNREGISTERED` makes an
->   unregistered blocked man's catch unseen, so it takes the rusher's tilt (BEHIND or NEVER) in
->   place of the quarterback's (PUSH or BLOCKED), and it needs petition P21 first. With equal
+> - **Seen or unseen** (`caughtSeen`; the owner's step-6 question 3). `SEEN`, by the owner's answer
+>   "Seen for now" (2026-11-27 21:00:01Z), until step 7 builds his sight and decides it: every
+>   contact stays seen, as `QB_HIT.seen` reads before step 7, with the design's "unseen if
+>   unregistered" acting at step 6 through the 15 alone. `UNSEEN_IF_UNREGISTERED`, not chosen, makes
+>   an unregistered blocked man's catch unseen, so it takes the rusher's tilt (BEHIND or NEVER) in
+>   place of the quarterback's (PUSH or BLOCKED), and it would need petition P21 first, which was
+>   never asked. With equal
 >   ratings and the boundary at 5 (MEASURED, the step-4 bundle) the rated contest is a sack about 55
 >   times in 100 when the catch is unseen and about 29 when it is seen (INFERRED, the contest's
 >   closed form at the step-4 bundle's tilts).
@@ -1810,7 +1820,7 @@ Scramble Resolution:
 >   direction. THROWAWAY is `QB_DECISION` THROWAWAY and a `THROWAWAY` with cause OUT_OF_POCKET (P9),
 >   `rollRef` the `:deadline` CHECK and `outsideTackleBox` true (P10), at 0 yards with today's
 >   throwaway runoff.
-> - **K9, the run margin** (`deadlinePick.runMargin`; the reading AM-13 is to file as `runMargin`).
+> - **K9, the run margin** (`deadlinePick.runMargin`; the reading AM-13 files as `runMargin`).
 >   The step-0 filing's margin, 10, is the smallest whole margin at which a quarterback at the 70
 >   baseline ranks RUN strictly first at every urgency 0 to 3 (margin + 5u > 8u; MEASURED,
 >   `FILED_RUN_MARGIN` in `calibration/src/pocket/contest.ts`), and the filing re-derives it by the
