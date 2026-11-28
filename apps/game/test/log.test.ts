@@ -326,3 +326,101 @@ describe("the offended team's decision in the play log (ADR-093 F6)", () => {
     expect(readBoxScore(decided)).toEqual(readBoxScore(alone));
   });
 });
+
+// ADR-089 step 6 (P9 to P12 in contracts; plan 2.11 and 2.12): the failed scramble scored as a
+// sack under `PLAY_START.scoring`, and the OUT_OF_POCKET throwaway. Typed as contracts have them.
+describe("ADR-089 step 6 in the play log: the failed-scramble sack and the out-of-pocket throwaway", () => {
+  const MARKER = { scoring: { failedScramble: "SACK" } };
+  const tackle = (playId: string, by: string, margin: number): Loose => ({
+    type: "CHECK",
+    playId,
+    payload: { checkKind: "tackle", actors: ["qb", by], testsAttrs: [], tier: margin < 0 ? "FAIL" : "SUCCESS", margin, roll: { die: "d100", raw: 40, modifiers: [], total: 40, rngLabel: `${playId}/tackle` } },
+  });
+  const start = (playId: string, down: number, extra: object): Loose => ({
+    type: "PLAY_START",
+    playId,
+    payload: {
+      kind: "PASS_PLAY_V1",
+      situation: { down, distance: 10, ballOn: 40, clockSeconds: 700 },
+      offense: { team: "t:01", call: "Spot Option", quarterback: "qb" },
+      defense: { team: "t:00", call: "Cover 1" },
+      ...extra,
+    },
+  });
+  const scramble = (playId: string, carryType: string, yards: number): Loose => ({
+    type: "RUN_RESOLUTION",
+    playId,
+    payload: { carrier: "qb", carryType, yardsBeforeContact: 0, yards },
+  });
+  const done = (playId: string, yards: number): Loose => ({ type: "PLAY_RESULT", playId, payload: { yards, turnover: false, clockRunoff: 5 } });
+
+  const PLAYS: readonly Loose[] = [
+    // a failed scramble of 0 yards, tackled by Dez Edge
+    start("f0", 1, MARKER), scramble("f0", "SCRAMBLE", 0), tackle("f0", "de", -3), done("f0", 0),
+    // minus yards; the last tackle contest he lost is Cal Burke's
+    start("f1", 2, MARKER), scramble("f1", "SCRAMBLE", -4), tackle("f1", "de", -2), tackle("f1", "cb", -1), tackle("f1", "fs", 6), done("f1", -4),
+    // a failed scramble with no lost contest names no one
+    start("f2", 3, MARKER), scramble("f2", "SCRAMBLE", 0), done("f2", 0),
+    // a scramble that gained stays a run, with the marker
+    start("f3", 1, MARKER), scramble("f3", "SCRAMBLE", 5), tackle("f3", "de", -1), done("f3", 5),
+    // no marker: a minus-yard scramble run stays a run, and a 0-yard one too
+    start("n0", 1, {}), scramble("n0", "SCRAMBLE", -3), tackle("n0", "de", -3), done("n0", -3),
+    start("n1", 2, {}), scramble("n1", "SCRAMBLE", 0), tackle("n1", "de", -3), done("n1", 0),
+    // the marker with a marker value this viewer does not know: no sack
+    start("n2", 3, { scoring: { failedScramble: "SOMETHING_NEW" } }), scramble("n2", "SCRAMBLE", 0), done("n2", 0),
+    // a blocked catcher's sack: no throw, no run, no hit and no arrival names no sacker
+    start("b0", 1, MARKER), done("b0", -6),
+    // the throwaway after an escape, and the two older causes
+    start("t0", 1, MARKER), { type: "THROWAWAY", playId: "t0", payload: { cause: "OUT_OF_POCKET", rollRef: "t0/movement/t9:deadline", outsideTackleBox: true } }, done("t0", 0),
+    start("t1", 2, MARKER), { type: "THROWAWAY", playId: "t1", payload: { cause: "CLOCK_EXPIRED", outsideTackleBox: false } }, done("t1", 0),
+    start("t2", 3, {}), { type: "THROWAWAY", playId: "t2", payload: { cause: "POCKET_DURESS", rollRef: "r" } }, done("t2", 0),
+  ];
+
+  function withPlays(file: GameFile, plays: readonly Loose[]): GameFile {
+    const at = file.events.findIndex((e) => e.event.type === "DRIVE_END");
+    const added = plays.map((n) => ({ ...file.events[0]!, event: { ...n, gameId: file.events[0]!.event.gameId } as unknown as MatchEvent }));
+    return { ...file, events: [...file.events.slice(0, at), ...added, ...file.events.slice(at)].map((e, seq) => ({ ...e, seq })) };
+  }
+  const changed = withPlays(FIXTURE, PLAYS);
+  const line = (id: string) => buildPlayLog(changed).drives[0]!.lines.find((l) => l.playId === id)!;
+
+  it("reads the marker defensively, and a game without it reads as before", () => {
+    expect(readSnap({ kind: "PASS_PLAY_V1", scoring: { failedScramble: "SACK" } }).failedScrambleSack).toBe(true);
+    expect([readSnap({ kind: "PASS_PLAY_V1" }), readSnap({ scoring: 3 }), readSnap({ scoring: { failedScramble: "NO" } }), readSnap(null)].map((s) => s.failedScrambleSack)).toEqual([false, false, false, false]);
+    const original = buildPlayLog(FIXTURE).drives.flatMap((d) => d.lines);
+    const kept = buildPlayLog(changed).drives.flatMap((d) => d.lines).filter((l) => original.some((o) => o.playId === l.playId));
+    expect(kept).toEqual(original);
+  });
+
+  it("calls a failed scramble of 0 yards a sack by the run's tackler", () => {
+    expect(line("f0")).toMatchObject({ text: "Ada Quinn sacked by Dez Edge for no gain.", tags: ["sack"] });
+  });
+
+  it("calls a failed scramble of minus yards a sack for the loss, by the last tackle contest he lost", () => {
+    expect(line("f1")).toMatchObject({ text: "Ada Quinn sacked by Cal Burke for a loss of 4.", tags: ["sack"] });
+  });
+
+  it("names no one when no tackle contest was lost", () => {
+    expect(line("f2")).toMatchObject({ text: "Ada Quinn sacked for no gain.", tags: ["sack"] });
+  });
+
+  it("leaves a scramble that gained as a run, with the marker", () => {
+    expect(line("f3")).toMatchObject({ text: "Ada Quinn scrambles for 5 yards.", tags: [] });
+  });
+
+  it("without the marker, a minus-yard or 0-yard scramble run stays a run", () => {
+    expect(line("n0")).toMatchObject({ text: "Ada Quinn scrambles for a loss of 3.", tags: [] });
+    expect(line("n1")).toMatchObject({ text: "Ada Quinn scrambles for no gain.", tags: [] });
+    expect(line("n2")).toMatchObject({ text: "Ada Quinn scrambles for no gain.", tags: [] });
+  });
+
+  it("a blocked catcher's sack with no sacker is a sack by no one", () => {
+    expect(line("b0")).toMatchObject({ text: "Ada Quinn sacked for a loss of 6.", tags: ["sack"] });
+  });
+
+  it("words the OUT_OF_POCKET throwaway on its own, and the older causes as before", () => {
+    expect(line("t0").text).toBe("Ada Quinn throws it away outside the pocket.");
+    expect(line("t1").text).toBe("Ada Quinn throws it away (nobody open).");
+    expect(line("t2").text).toBe("Ada Quinn throws it away.");
+  });
+});

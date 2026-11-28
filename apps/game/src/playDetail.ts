@@ -275,7 +275,9 @@ function hitText(who: (id: string) => string, p: Extract<Ev, { type: "QB_HIT" }>
   const unseen = p.seen === false ? ", unseen" : "";
   const approachWords: Readonly<Record<string, string>> = APPROACH_WORDS;
   const approach = p.approach === undefined ? "" : ` [${approachWords[p.approach] ?? sentenceCase(p.approach).toLowerCase()}]`;
-  return `${what} at ${seconds(p.contactSeconds)}${from}${unseen}${approach}`;
+  // ADR-089 P20: a BLOCKED approach is only a caught escape's; its time is when the escape caught him.
+  const when = p.approach === "BLOCKED" ? "caught on his escape at" : "at";
+  return `${what} ${when} ${seconds(p.contactSeconds)}${from}${unseen}${approach}`;
 }
 
 /** ADR-089 P6: an `arrival_contest` CHECK's second-arrival die (`.../<rusher>:contest2`, a bare d100 against 15). */
@@ -367,7 +369,8 @@ function timelineText(file: GameFile, e: Ev, late: LateBlocks): string | undefin
     case "QB_READ":
       return `Reads ${who(e.payload.target)}: sees ${e.payload.perceivedOpenness} open (really ${e.payload.actualOpenness})`;
     case "QB_DECISION":
-      return `Decides: ${e.payload.choice.toLowerCase().replace("_", " ")}${e.payload.target === undefined ? "" : ` to ${who(e.payload.target)}`}`;
+      // ADR-089 P11: the way he went, in the offense's own frame, when the decision states it.
+      return `Decides: ${e.payload.choice.toLowerCase().replace("_", " ")}${e.payload.target === undefined ? "" : ` to ${who(e.payload.target)}`}${e.payload.direction === undefined ? "" : `, ${e.payload.direction.toLowerCase()}`}`;
     case "QB_PURSUIT":
       return `Out of the pocket; pursuit due by tick ${e.payload.deadlineTick}`;
     case "THROW": {
@@ -378,7 +381,10 @@ function timelineText(file: GameFile, e: Ev, late: LateBlocks): string | undefin
     case "QB_HIT":
       return hitText(who, e.payload);
     case "THROWAWAY":
-      return `Throws it away (${sentenceCase(e.payload.cause).toLowerCase()})`;
+      // ADR-089 P9: after an escape he is outside the tackle box (P10 says so too).
+      return e.payload.cause === "OUT_OF_POCKET" || e.payload.outsideTackleBox === true
+        ? "Throws it away outside the pocket"
+        : `Throws it away (${sentenceCase(e.payload.cause).toLowerCase()})`;
     case "CATCH_RESOLUTION":
       return `${who(e.payload.receiver)}: ${e.payload.caught ? "caught" : "not caught"} (${e.payload.catchType.toLowerCase()})`;
     case "TIPPED_BALL":
@@ -440,7 +446,7 @@ export function buildPlayDetail(file: GameFile, playId: string): PlayDetail {
       dice.push({
         // ADR-089 step 3: a late block's beat and ticks keep their kind and are marked as its.
         // ADR-089 P6: the second-arrival die of an arrival_contest is marked as such.
-        kind: `${sentenceCase(p.checkKind)}${isLateBlockCheck(late, p) ? " (late block)" : isSecondArrival(p) ? " (second arrival)" : ""}`,
+        kind: `${checkKind === "scramble_drill" ? "Scramble drill rep" : sentenceCase(p.checkKind)}${isLateBlockCheck(late, p) ? " (late block)" : isSecondArrival(p) ? " (second arrival)" : ""}`,
         who: p.actors.map((a) => nameOf(file, a)).join(" vs "),
         roll: p.roll === undefined ? missing : sayRoll(p.roll),
         // An opposed roll with no modifiers (a tick's bare d100s) adds nothing to the hover.

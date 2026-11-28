@@ -729,3 +729,54 @@ describe("ADR-089 step 4 on the play detail: QB_HIT, arrival_contest and THROW.r
     for (const playId of ["p1", "p3", "p4", "p5", "x1", "k1"]) expect(buildPlayDetail(changed, playId)).toEqual(buildPlayDetail(FIXTURE, playId));
   });
 });
+
+// ADR-089 step 6 (P9 to P12, P20): the OUT_OF_POCKET throwaway, a decision's direction, the
+// scramble drill's rep and a caught escape's hit, in the play detail.
+describe("ADR-089 step 6 in the play detail", () => {
+  const extra: readonly Loose[] = [
+    { type: "QB_DECISION", playId: "p2", payload: { choice: "SCRAMBLE", direction: "LEFT" } },
+    { type: "QB_DECISION", playId: "p2", payload: { choice: "HOLD", direction: "RIGHT" } },
+    { type: "QB_DECISION", playId: "p2", payload: { choice: "SCRAMBLE" } },
+    {
+      type: "CHECK",
+      playId: "p2",
+      payload: {
+        checkKind: "scramble_drill", actors: ["te", "fs"], testsAttrs: [], tier: "SUCCESS", margin: 6, band: "IN_FRONT", target: 50, rollRef: "p2/movement/t4:scramble",
+        roll: { die: "d100", raw: 56, modifiers: [], total: 56, rngLabel: "p2/movement/t4:drill:te" },
+      },
+    },
+    { type: "QB_HIT", playId: "p2", payload: { qb: "qb", rusher: "de", phase: "SACK", contactSeconds: 3.2, approach: "BLOCKED", from: "BEHIND", seen: true } },
+    { type: "THROWAWAY", playId: "p2", payload: { cause: "OUT_OF_POCKET", rollRef: "p2/movement/t9:deadline", outsideTackleBox: true } },
+    { type: "THROWAWAY", playId: "p2", payload: { cause: "POCKET_DURESS", rollRef: "r", outsideTackleBox: false } },
+  ];
+  const at = FIXTURE.events.findIndex((e) => e.event.type === "PLAY_RESULT" && "playId" in e.event && e.event.playId === "p2");
+  const changed: GameFile = {
+    ...FIXTURE,
+    events: [
+      ...FIXTURE.events.slice(0, at),
+      ...extra.map((n) => ({ ...FIXTURE.events[0]!, event: { ...n, gameId: "g:test" as GameId } as unknown as MatchEvent })),
+      ...FIXTURE.events.slice(at),
+    ].map((e, seq) => ({ ...e, seq })),
+  };
+  const detail = buildPlayDetail(changed, "p2");
+  const before = buildPlayDetail(FIXTURE, "p2");
+
+  it("words a decision's direction, and says nothing where there is none", () => {
+    const decides = detail.timeline.map((t) => t.text).filter((t) => t.startsWith("Decides"));
+    expect(decides).toEqual(["Decides: scramble, left", "Decides: hold, right", "Decides: scramble"]);
+  });
+
+  it("words the OUT_OF_POCKET throwaway on its own, and the older cause as before", () => {
+    const away = detail.timeline.map((t) => t.text).filter((t) => t.startsWith("Throws it away"));
+    expect(away).toEqual(["Throws it away outside the pocket", "Throws it away (pocket duress)"]);
+  });
+
+  it("lists the scramble_drill CHECK as the drill's rep, with the die and the defender's place", () => {
+    const rep = detail.dice.slice(before.dice.length).find((d) => d.kind === "Scramble drill rep");
+    expect(rep).toMatchObject({ kind: "Scramble drill rep", who: "Ty Ellis vs Finn Shaw", roll: "56", against: "needs 50", margin: 6, band: "In front" });
+  });
+
+  it("words a caught escape's hit at the moment the escape caught him", () => {
+    expect(detail.timeline.map((t) => t.text)).toContain("Dez Edge sacks Ada Quinn caught on his escape at 3.20s, from behind [blocked]");
+  });
+});
