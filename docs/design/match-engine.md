@@ -780,17 +780,20 @@ Results per Tick:
 > for shape L at the winning point), the contest boundary still 5. No engine change: it plays the
 > s5a rules above on that clock, under its own stamp.
 >
-> **pocket-1.s6 (ADR-089 step 6, built behind the switch; refused until petitions P9 to P12 are in
-> contracts; not measured, not the default).** One more block, `pocket.outs` (his outs, ADR-089
-> §4.6 e and f and §4.7), one leaf a part, each on or off for an arm, and each of the owner's
-> options behind a leaf. It is overlay only, never in `DEFAULT_TUNABLES`, read on shapes S and L
-> only and refused under `legacy` and on kind T. The engine calls `sim/outs.ts` only when the rules
-> carry it, so `legacy`, every bundle before `pocket-1.s6` and kind T play exactly as before, and a
-> block with every part off plays step 5a's outs. Its rules are written where they act: the
-> throwaway rule in §7.2, the escape cap and the spent case in §8.7, and the rest in §8.8. While P9
-> to P12 are outside contracts every tree carrying the block is refused before a die, and the caught
-> escape as contact is refused while P20 is, so no game writes the stream shapes those notes
-> describe.
+> **pocket-1.s6 (ADR-089 step 6, built behind the switch; refused until `POCKET_1_S6_DIGEST` is
+> recorded; P9 to P12 in contracts since `d9596ce` and P20 since `ce6abaf`, so only the unseen
+> answer is refused, until P21 is; not measured, not the default).** One more block, `pocket.outs`
+> (his outs, ADR-089 §4.6 e and f and §4.7), one leaf a part, each on or off for an arm, and each
+> of the owner's options behind a leaf. It is overlay only, never in `DEFAULT_TUNABLES`, read on
+> shapes S and L only and refused under `legacy` and on kind T. The engine calls `sim/outs.ts` only
+> when the rules carry it, so `legacy`, every bundle before `pocket-1.s6` and kind T play exactly as
+> before, and a block with every part off plays step 5a's outs. Its rules are written where they
+> act: the throwaway rule in §7.2, the escape cap and the spent case in §8.7, and the rest in §8.8.
+> Since the step-6 lift (`3ae42a2`) the engine writes the stream shapes those notes describe, and
+> of step 6's petitions only P21 is not in contracts, so a block carrying the unseen answer
+> (`caughtSeen` `UNSEEN_IF_UNREGISTERED`, §8.8) is refused before a die; P21 was never asked. The
+> name is refused in calibration (`rulesTunables`): no run, export or save names `pocket-1.s6`
+> until its bundle is recorded.
 
 > **KNOWN ISSUE (logged July 2026, Phase 1 slice) — term asymmetry.**
 > The rusher above carries two-to-three attribute terms (`Pass Rush` plus a move
@@ -1176,10 +1179,11 @@ SACK:
 > `POCKET_STATUS`, so it extends ADR-058's band-floor rule; adopting it would need a named amendment
 > of ADR-058, which ADR-089 does not list. It runs as an information arm and is not ruled on.
 
-> **pocket-1.s6 (ADR-089 step 6, built behind the switch; refused until petitions P9 to P12 are in
-> contracts; not measured, not the default): the real throwaway rule.** Under `pocket.outs` with
-> `throwawayRule` on (ADR-089 §4.7, question 9, answered Real rule; the reading AM-13 files as
-> `throwawayRule`), a throwaway in the pocket is legal on a tick at or past his drop
+> **pocket-1.s6 (ADR-089 step 6, built behind the switch; refused until `POCKET_1_S6_DIGEST` is
+> recorded; P9 to P12 in contracts since `d9596ce` and P20 since `ce6abaf`, so only the unseen
+> answer is refused, until P21 is; not measured, not the default): the real throwaway rule.** Under
+> `pocket.outs` with `throwawayRule` on (ADR-089 §4.7, question 9, answered Real rule; the reading
+> AM-13 files as `throwawayRule`), a throwaway in the pocket is legal on a tick at or past his drop
 > floor (§7.1's step-5a note), when the call has one, on which at least one eligible receiver's
 > route has reached its break: that receiver's rep resolved and the tick at or past his depth
 > class's ready time (QUICK 1.0 s, SHORT 1.5 s, INTERMEDIATE 2.0 s and DEEP 2.5 s; MEASURED,
@@ -1192,9 +1196,11 @@ SACK:
 > clean throwaway in the pocket. Out of the pocket a throwaway is legal at §8.8's deadline pick by
 > construction, with no grounding penalty.
 >
-> Every throwaway under the rule or the deadline pick carries `THROWAWAY.outsideTackleBox` (P10):
-> false in the pocket and true out of it, so on every one the flag equals
-> `cause === "OUT_OF_POCKET"` (P9). In the pocket no die, no CHECK and no cause is added: a
+> The engine writes `THROWAWAY.outsideTackleBox` (P10) on every throwaway of a play whose rules
+> carry the throwaway rule or the deadline pick (§8.8), false in the pocket and true out of it, so
+> on every one the flag equals `cause === "OUT_OF_POCKET"` (P9), and leaves it off under a block
+> with neither part, as on an arm that plays another part alone; at `pocket-1.s6`, which carries
+> both, every throwaway has it. In the pocket no die, no CHECK and no cause is added: a
 > POCKET_DURESS throwaway still names its `pocket_movement` CHECK, and a CLOCK_EXPIRED one names
 > none. With the part off, and under `legacy` and every bundle before `pocket-1.s6`, the 2.0 s gate
 > stands.
@@ -1568,14 +1574,15 @@ Each tick held:
 > rep-independent, and the two lost-rep rows meeting at the scale floor from tick 3.5 is **football,
 > not a defect.** Brought rather than tidied, which was the correct handling.
 
-> **pocket-1.s6 (ADR-089 step 6, built behind the switch; refused until petitions P9 to P12 are in
-> contracts; not measured, not the default): the escape cap and the spent case.** Under
-> `pocket.outs` with `escapeCap` he has one escape roll a play, forced or clean (`maxPerPlay` 1;
-> ADR-089 §4.7's "Escape capped at one per play", read as one roll, the reading AM-13 files as
-> `escapeCap`, CHOSEN): once a `scramble` CHECK is drawn, ESCAPE is offered at no later pick. The
-> forced pick's ranking leaves it out as it leaves out STEP_UP and THROWAWAY when they are not
-> offered, and the clean pick (§7.1's step-5a note) is not offered it. A play that rolls more than
-> one escape today draws fewer dice under the cap.
+> **pocket-1.s6 (ADR-089 step 6, built behind the switch; refused until `POCKET_1_S6_DIGEST` is
+> recorded; P9 to P12 in contracts since `d9596ce` and P20 since `ce6abaf`, so only the unseen
+> answer is refused, until P21 is; not measured, not the default): the escape cap and the spent
+> case.** Under `pocket.outs` with `escapeCap` he has one escape roll a play, forced or clean
+> (`maxPerPlay` 1; ADR-089 §4.7's "Escape capped at one per play", read as one roll, the reading
+> AM-13 files as `escapeCap`, CHOSEN): once a `scramble` CHECK is drawn, ESCAPE is offered at no
+> later pick. The forced pick's ranking leaves it out as it leaves out STEP_UP and THROWAWAY when
+> they are not offered, and the clean pick (§7.1's step-5a note) is not offered it. A play that
+> rolls more than one escape today draws fewer dice under the cap.
 >
 > **The spent case** is a clean expiry with his move used or not offered and his one escape spent,
 > so the clean pick has nothing to offer. The design did not foresee it, and every way through it
@@ -1683,14 +1690,12 @@ Scramble Resolution:
 > See `resolve/scramble.ts`'s `pursuitForcesDecision` for the full account, kept rather than smoothed
 > over per this project's standing rule that a wrong premise is reported, not erased.
 
-> **pocket-1.s6 (ADR-089 step 6, built behind the switch; refused until petitions P9 to P12 are in
-> contracts, and the caught escape as contact until P20 is; not measured, not the default): his
-> outs.** These rules run only under `pocket.outs` (§7.1's step-6 note), each behind its own part's
-> leaf. The stream shapes not yet in contracts are the engine's stand-ins until the petitions land:
-> the OUT_OF_POCKET cause (P9), `THROWAWAY.outsideTackleBox` (P10), `QB_DECISION.direction` (P11)
-> and the `scramble_drill` CHECK (P12). A reading the design leaves is CHOSEN and is one AM-13
-> files; where a part was the owner's question, AM-13 files the owner's answer (ADR-089 Appendix J,
-> J.11), and that answer is each bundle's default.
+> **pocket-1.s6 (ADR-089 step 6, built behind the switch; refused until `POCKET_1_S6_DIGEST` is
+> recorded; P9 to P12 in contracts since `d9596ce` and P20 since `ce6abaf`, so only the unseen
+> answer is refused, until P21 is; not measured, not the default): his outs.** These rules run
+> only under `pocket.outs` (§7.1's step-6 note), each behind its own part's leaf. A reading the
+> design leaves is CHOSEN and is one AM-13 files; where a part was the owner's question, AM-13
+> files the owner's answer (ADR-089 Appendix J, J.11), and that answer is each bundle's default.
 >
 > - **Where a failed scramble starts** (`scrambleStart`; the owner's step-6 question 2).
 >   `ZERO_GAIN_ONLY`, by the owner's answer "Only no-gain runs" (2026-11-28 16:49:40Z): only a
@@ -1787,17 +1792,17 @@ Scramble Resolution:
 >   after the pursuit clock and the threat resets and before the SCRAMBLE decision, each eligible
 >   receiver (on a route, his rep resolved) runs one fresh rep against the defender already on him,
 >   in his read order and then card order. A covered man rolls one d100 on
->   `movement/t<tick>:drill:<receiverId>` (the label P18 is to reserve). In man coverage it is his
->   d100 plus his side of his route's own rep (Route Running, Agility and the Route Technician
->   trait), against the defender's side with no die: the d100's mean, 50.5, in place of his die
->   (CHOSEN), plus his Man Coverage, Agility and the Shutdown trait, through the man band table. In
->   zone it is his d100 plus Route Running and the Route Technician trait against the zone rep's own
->   target, through the zone band table. There is no release carry-over either way. The band is
->   where the defender stands after the drill, TRAILING, EVEN or IN_FRONT; a man in a hole is
->   TRAILING with no die. The rep is a `scramble_drill` CHECK (P12): actors the receiver then the
->   defender, `target` the defender's side, `band` the position, `testsAttrs` the ratings read on
->   both sides, `rollRef` the escape's `scramble` CHECK. It moves openness only: two burst steps
->   (CHOSEN) of the route's gain by position, +20, +10 or 0 at the build's 5 a step and burst
+>   `movement/t<tick>:drill:<receiverId>` (reserved by P18, drawn under `pocket.outs`). In man
+>   coverage it is his d100 plus his side of his route's own rep (Route Running, Agility and the
+>   Route Technician trait), against the defender's side with no die: the d100's mean, 50.5, in
+>   place of his die (CHOSEN), plus his Man Coverage, Agility and the Shutdown trait, through the
+>   man band table. In zone it is his d100 plus Route Running and the Route Technician trait against
+>   the zone rep's own target, through the zone band table. There is no release carry-over either
+>   way. The band is where the defender stands after the drill, TRAILING, EVEN or IN_FRONT; a man in
+>   a hole is TRAILING with no die. The rep is a `scramble_drill` CHECK (P12): actors the receiver
+>   then the defender, `target` the defender's side, `band` the position, `testsAttrs` the ratings
+>   read on both sides, `rollRef` the escape's `scramble` CHECK. It moves openness only: two burst
+>   steps (CHOSEN) of the route's gain by position, +20, +10 or 0 at the build's 5 a step and burst
 >   multiples 2, 1 and 0 (MEASURED, `route.opennessGainPerTick` and `route.contestGain`), go onto
 >   the base the scramble's climb starts from, then today's +8 a tick to 85 (MEASURED,
 >   `scramble.opennessGainPerTick` and `scramble.maxOpenness`). No contest position is written, so
@@ -1809,17 +1814,17 @@ Scramble Resolution:
 > - **Run or throw it away at the deadline** (`deadlinePick`; ADR-089 §4.6 f; P9, P10). At the
 >   pursuit deadline, with nobody at the normal bar and no desperation throw taken (none after a
 >   clean break-out, D23 on the run), he picks between RUN and THROWAWAY on one d100, today's
->   `pocket_movement` CHECK on `movement/t<tick>:deadline` (the label P18 is to reserve): the d100
->   plus `round(poise / 5)` plus `round(awareness / 5)` against 50, bands SOUND, RUSHED and PANICKED
->   (MEASURED, the build's `pocketMovement` tunables). It ranks two options of its own at urgency 0,
->   since every threat was reset at his escape: THROWAWAY is today's throwaway appeal, 25 plus
->   `(decisionMaking - 70) / 3` plus `(awareness - 70) / 4`, and RUN is that base plus the run
->   margin plus today's escape terms, `(mobility - 70) / 1.5` plus `(improvisation - 70) / 1.5`,
->   each term rounded (MEASURED, the build's appeals). SOUND takes the first option and any band
->   below it the second; THROWAWAY is first on a tie. RUN is today's deadline run, with no
->   direction. THROWAWAY is `QB_DECISION` THROWAWAY and a `THROWAWAY` with cause OUT_OF_POCKET (P9),
->   `rollRef` the `:deadline` CHECK and `outsideTackleBox` true (P10), at 0 yards with today's
->   throwaway runoff.
+>   `pocket_movement` CHECK on `movement/t<tick>:deadline` (reserved by P18, drawn under
+>   `pocket.outs`): the d100 plus `round(poise / 5)` plus `round(awareness / 5)` against 50, bands
+>   SOUND, RUSHED and PANICKED (MEASURED, the build's `pocketMovement` tunables). It ranks two
+>   options of its own at urgency 0, since every threat was reset at his escape: THROWAWAY is
+>   today's throwaway appeal, 25 plus `(decisionMaking - 70) / 3` plus `(awareness - 70) / 4`, and
+>   RUN is that base plus the run margin plus today's escape terms, `(mobility - 70) / 1.5` plus
+>   `(improvisation - 70) / 1.5`, each term rounded (MEASURED, the build's appeals). SOUND takes the
+>   first option and any band below it the second; THROWAWAY is first on a tie. RUN is today's
+>   deadline run, with no direction. THROWAWAY is `QB_DECISION` THROWAWAY and a `THROWAWAY` with
+>   cause OUT_OF_POCKET (P9), `rollRef` the `:deadline` CHECK and `outsideTackleBox` true (P10), at
+>   0 yards with today's throwaway runoff.
 > - **K9, the run margin** (`deadlinePick.runMargin`; the reading AM-13 files as `runMargin`).
 >   The step-0 filing's margin, 10, is the smallest whole margin at which a quarterback at the 70
 >   baseline ranks RUN strictly first at every urgency 0 to 3 (margin + 5u > 8u; MEASURED,
@@ -1837,13 +1842,13 @@ Scramble Resolution:
 >   each escape he wins. The caught escape's contest draws step 4's `:contest`,
 >   `:contest:<rusherId>` and `:contest2` labels at the escape site, and every label is drawn at
 >   most once a play. The start, the scoring rule, the pursuer, the horizon rule, the direction, the
->   side terms, the lanes and the cap draw nothing. No event kind is added: the four stand-ins above
->   are the engine's until their petitions land, and `PLAY_START.scoring` is the engine's own
->   payload. The debug printout marks the deadline pick's `pocket_movement` line "(deadline: run or
->   throw it away)", read from its die's label alone; prints a SCRAMBLE DRILL section with one row a
->   rep, the direction on the decision that carries it, the OUT_OF_POCKET throwaway, and a caught
->   escape's contact "at the caught escape"; and words a scramble that ends behind the line "tackled
->   behind the line", a sack under the marker.
+>   side terms, the lanes and the cap draw nothing. No event kind is added: P9 to P12 add a cause,
+>   two payload fields and a CHECK kind to events the stream already carries, and
+>   `PLAY_START.scoring` is the engine's own payload. The debug printout marks the deadline pick's
+>   `pocket_movement` line "(deadline: run or throw it away)", read from its die's label alone;
+>   prints a SCRAMBLE DRILL section with one row a rep, the direction on the decision that carries
+>   it, the OUT_OF_POCKET throwaway, and a caught escape's contact "at the caught escape"; and words
+>   a scramble that ends behind the line "tackled behind the line", a sack under the marker.
 
 ---
 

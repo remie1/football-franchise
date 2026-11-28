@@ -29,9 +29,9 @@
  * same way, and so is `sim/freeRunTiming.ts`'s `loopPartnersAtSnap`, the line games' replay the outs
  * read for a looper's side; legacy, every set of steps 1 to 5a and kind T call none, play (with and
  * without a picture) and game, and the block's parts call every one. P-18b at the engine's reach: the s5a
- * bundles with the all-off block, same stamp, give the s5a stream, play by play, and call none (a
- * game waits for the lift: until P9 to P12 are in contracts no game can carry the block, and
- * `simulateGame` has no test seam; the pinned digests' replay is calibration's).
+ * bundles with the all-off block, same stamp, give the s5a stream, play by play, and call none (no
+ * game is played under the block here, though since the lift a game can carry it; the pinned
+ * digests' replay is calibration's).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 

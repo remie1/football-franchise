@@ -3617,15 +3617,17 @@ export interface CleanPocketTunables {
 
 /**
  * ADR-089 step 6 (plan §2.2; an owner question, AM-13 `scrambleStart`): where a scramble run that
- * fails starts. `ZERO_GAIN_ONLY` (recommended): a run that gains nothing ends at minus the card's
- * `dropDepthYards`, and every other run keeps its yards. `EVERY_RUN`: every run starts at minus the
- * drop depth, the design's words (ADR-089:727, :755).
+ * fails starts. `ZERO_GAIN_ONLY` (recommended, and the owner's answer in AM-13's `ownersWord`, each
+ * bundle's leaf): a run that gains nothing ends at minus the card's `dropDepthYards`, and every
+ * other run keeps its yards. `EVERY_RUN`: every run starts at minus the drop depth, the design's
+ * words (ADR-089:727, :755).
  */
 export type ScrambleStart = "ZERO_GAIN_ONLY" | "EVERY_RUN";
 /**
  * ADR-089 step 6 (plan §2.3; an owner question, AM-13 `spentChecklist`, each option's reading in
  * the step-6 filing §4.4): what he does on a clean expiry with his move used or not offered and his
- * one escape spent. `HOLD` (recommended): no die, no throwaway, no CLOCK_EXPIRED, and he keeps
+ * one escape spent. `HOLD` (recommended, and the owner's answer in AM-13's `ownersWord`, their
+ * interim at step 6, each bundle's leaf): no die, no throwaway, no CLOCK_EXPIRED, and he keeps
  * reading. `TODAYS_PATH`: no die, and today's path runs, a CLOCK_EXPIRED throwaway where the
  * throwaway rule allows one, else a hold. `SECOND_ESCAPE`: ESCAPE is offered once more, the one
  * second escape roll a play may have. `BELOW_30`: no movement die, and today's decision roll over the
@@ -3637,7 +3639,8 @@ export type ScrambleStart = "ZERO_GAIN_ONLY" | "EVERY_RUN";
 export type SpentChecklist = "HOLD" | "TODAYS_PATH" | "SECOND_ESCAPE" | "BELOW_30" | "CONTAINED_DOES_NOT_SPEND";
 /**
  * ADR-089 step 6 (plan §2.8; an owner question, AM-13 `caughtAsContact`): `QB_HIT.seen` on a caught
- * escape. `SEEN` (recommended): true, as the contract states for every contact before step 7.
+ * escape. `SEEN` (recommended, and the owner's answer in AM-13's `ownersWord`, each bundle's leaf):
+ * true, as the contract states for every contact before step 7.
  * `UNSEEN_IF_UNREGISTERED`: false when the man who caught him was still in his block and unregistered
  * (ADR-089:772), which needs petition P21's doc first.
  */
@@ -3674,10 +3677,11 @@ export interface DeadlinePickTunables {
 /**
  * ADR-089 step 6 (plan §1.2; `pocket-1` only; absent from DEFAULT_TUNABLES until step 11): the
  * outs, §4.6 e and f and §4.7, each part on or off for an arm, and every owner option behind a leaf.
- * Read by `sim/pocketRules.ts` on shapes S and L only; refused under legacy and on kind T, and,
- * until petitions P9 to P12 are in contracts, refused on every tree (`P9_IN_CONTRACTS` and the rest).
- * An optional object is its part off when absent; a switch is its part on or off. A block with
- * every part off plays step 5a's outs.
+ * Read by `sim/pocketRules.ts` on shapes S and L only; refused under legacy and on kind T. P9 to P12
+ * and P20 are in contracts (`P9_IN_CONTRACTS` and the rest, true since the lift), so no petition
+ * refuses a tree carrying it but one with `caughtSeen` `UNSEEN_IF_UNREGISTERED`, until P21 is in
+ * contracts. An optional object is its part off when absent; a switch is its part on or off. A
+ * block with every part off plays step 5a's outs.
  */
 export interface OutsTunables {
   /** 2.1: the real throwaway rule in the pocket (a route at its break, the drop floor), in place of the 2.0 s gate. */

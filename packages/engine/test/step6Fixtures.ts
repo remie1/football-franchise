@@ -26,7 +26,10 @@ import type { OutsTunables, Tunables } from "../src/tunables.js";
 import { GRANTED } from "./step4Fixtures.js";
 import { S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, restampS5 } from "./step5Fixtures.js";
 
-/** Every part on, the recommended answers, which are the owner's answers (the bundles' defaults until AM-13 files them, never a record). */
+/**
+ * Every part on, the recommended answers, which are the owner's answers in AM-13's `ownersWord` and
+ * each bundle's leaves (a test's block, never a record).
+ */
 export const OUTS_FILED: OutsTunables = Object.freeze({
   throwawayRule: true,
   scrambleStart: "ZERO_GAIN_ONLY",

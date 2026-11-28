@@ -1,15 +1,17 @@
 /**
- * ADR-089 step 6 (the outs; step-6 plan §2; the readings AM-13 is to file before step 6's first arm,
- * not filed yet): THE OUTS, AS PURE FUNCTIONS.
+ * ADR-089 step 6 (the outs; step-6 plan §2; the readings AM-13 filed before step 6's first arm,
+ * ADR-089 Appendix J, J.11): THE OUTS, AS PURE FUNCTIONS.
  *
  * Every function here is called by `sim/passPlay.ts` only behind `rules.outs !== undefined` (the
  * `pocket.outs` block, `sim/pocketRules.ts`), and each only behind its own part's leaf. Only a
- * `pocket-1` bundle of shape S or L can carry the block, and while petitions P9 to P12 are not in
- * contracts every tree carrying it is refused before the first die (`step6Gate`), so tests reach
- * these through `pocketRulesUnder` and `simulatePassPlayWith` with their own petitions set. Under
- * `legacy`, every `pocket-1.s1` to `.s5a` bundle and kind T none of them is called, so their plays
- * run today's code path (P-18's spies, `test/pocketLegacyIsolation.test.ts`); nor is any called
- * under a block with every part off, which plays step 5a's outs (P-18b).
+ * `pocket-1` bundle of shape S or L can carry the block. P9 to P12 have been in contracts since
+ * `d9596ce` and P20 since `ce6abaf`, so from the lift (`3ae42a2`) on no petition refuses a tree
+ * carrying it but one with the unseen answer's leaf (`caughtSeen` `UNSEEN_IF_UNREGISTERED`), which
+ * `step6Gate` refuses before the first die until P21 is in contracts. A test reaches that leaf, or
+ * withholds a petition, through `pocketRulesUnder` and `simulatePassPlayWith` with its own petitions
+ * set. Under `legacy`, every `pocket-1.s1` to `.s5a` bundle and kind T none of them is called, so
+ * their plays run today's code path (P-18's spies, `test/pocketLegacyIsolation.test.ts`); nor is
+ * any called under a block with every part off, which plays step 5a's outs (P-18b).
  *
  * Part by part (the plan's numbers):
  *
@@ -22,18 +24,18 @@
  *   pocket a throwaway is legal at the deadline pick by construction (2.11). Under the rule and
  *   under the deadline pick every throwaway carries `THROWAWAY.outsideTackleBox` (P10), false in the
  *   pocket (the call site).
- * - **2.2 The scramble start** (`scrambleStartYards`, `scrambleRunYards`; AM-13 `scrambleStart`, by
- *   the owner's answer, `ZERO_GAIN_ONLY` recommended and each bundle's default until then): under
- *   `ZERO_GAIN_ONLY` a scramble run that gains nothing ends where he is, at minus the card's
- *   `dropDepthYards` (5.0 shotgun, 7.0 under center, D22), its zone events the run as played; under
- *   `EVERY_RUN` every run starts there. The run's dice do not change.
+ * - **2.2 The scramble start** (`scrambleStartYards`, `scrambleRunYards`; AM-13 `scrambleStart`:
+ *   `ZERO_GAIN_ONLY`, recommended and the owner's answer in AM-13's `ownersWord`, each bundle's
+ *   leaf): under `ZERO_GAIN_ONLY` a scramble run that gains nothing ends where he is, at minus the
+ *   card's `dropDepthYards` (5.0 shotgun, 7.0 under center, D22), its zone events the run as
+ *   played; under `EVERY_RUN` every run starts there. The run's dice do not change.
  * - **2.3 The escape cap and the spent case** (`escapeRollSpends`, `escapeLeft`, `spentBranch`;
- *   AM-13 `escapeCap`, CHOSEN, and `spentChecklist`, by the owner's answer, `HOLD` recommended and
- *   each bundle's default until then): one escape roll a play, forced or clean, so once a `scramble`
- *   CHECK is drawn ESCAPE is offered at no later pick (`rankResponses`' `escapeAvailable` at the
- *   forced pick, the clean pick's `escapeOffered` at the call site). On a clean expiry with his move
- *   used or not offered and his escape spent, the clean pick offers nothing, and the call site runs
- *   the answer's branch.
+ *   AM-13 `escapeCap`, CHOSEN, and `spentChecklist`: `HOLD`, recommended and the owner's answer in
+ *   AM-13's `ownersWord`, their interim at step 6, each bundle's leaf): one escape roll a play,
+ *   forced or clean, so once a `scramble` CHECK is drawn ESCAPE is offered at no later pick
+ *   (`rankResponses`' `escapeAvailable` at the forced pick, the clean pick's `escapeOffered` at the
+ *   call site). On a clean expiry with his move used or not offered and his escape spent, the clean
+ *   pick offers nothing, and the call site runs the answer's branch.
  * - **2.4 Pursuer speed and Mobility's weight** (`cardSidesAtSnap`, `breakSide`, `escapeTermsOf`;
  *   AM-13 `pursuit`, CHOSEN): the escape target gains `round((S - 70) / 5)`, S the highest Speed
  *   among the card rushers on the side he breaks to, live or blocked (0, and nobody read, when that
@@ -62,17 +64,18 @@
  *   nearest live threat there, else today's man. Without the caught escape as contact (2.8) a blocked
  *   man's catch is a sack that names nobody.
  * - **2.8 The caught escape as contact** (`caughtFactsOf`, `caughtContestForm`, `caughtEscapeContest`,
- *   `caughtHitOf`, `caughtShedDelaySeconds`; AM-13 `caughtAsContact`, P20; `caughtSeen` by the owner's answer, `SEEN`
- *   recommended and each bundle's default until then, `UNSEEN_IF_UNREGISTERED` behind P21): a caught
- *   escape that names a man is step 4's contest with him on P6's labels, the rated contest before
- *   the play's first shed and the second arrival after it, with step 4's tilt for the catch's tilt
- *   class; its `QB_HIT` (P7) has phase SACK or SHED, approach BLOCKED only for a blocked catcher, from
- *   his approach (a blocked man's from his alignment), `contactSeconds` the catch tick and `seen` by
- *   the answer. The facts are built at the escape site, never from step 4's `contactFactsOf` or the
- *   contact book, which throw for a man with no approach or no entry. The call site draws the faces
- *   and keeps the label rule (no die when that man's label was drawn on that tick: the catch is his
- *   sack). On a shed a live man's threat goes back by his approach, as step 4's, and a blocked man
- *   stays in his block. A catch that names nobody stays today's sack with no sacker.
+ *   `caughtHitOf`, `caughtShedDelaySeconds`; AM-13 `caughtAsContact`, P20; `caughtSeen`: `SEEN`,
+ *   recommended and the owner's answer in AM-13's `ownersWord`, each bundle's leaf, with
+ *   `UNSEEN_IF_UNREGISTERED` behind P21): a caught escape that names a man is step 4's contest with
+ *   him on P6's labels, the rated contest before the play's first shed and the second arrival after
+ *   it, with step 4's tilt for the catch's tilt class; its `QB_HIT` (P7) has phase SACK or SHED,
+ *   approach BLOCKED only for a blocked catcher, from his approach (a blocked man's from his
+ *   alignment), `contactSeconds` the catch tick and `seen` by the answer. The facts are built at the
+ *   escape site, never from step 4's `contactFactsOf` or the contact book, which throw for a man with
+ *   no approach or no entry. The call site draws the faces and keeps the label rule (no die when
+ *   that man's label was drawn on that tick: the catch is his sack). On a shed a live man's threat
+ *   goes back by his approach, as step 4's, and a blocked man stays in his block. A catch that names
+ *   nobody stays today's sack with no sacker.
  * - **2.9 The drill's fresh rep** (`drillOrder`, `drillDefenderOf`, `drillRepOf`, `drillGainOf`;
  *   AM-13 `drill`, P12): at every escape he wins, clean or forced, each eligible receiver (his rep
  *   resolved) runs a fresh rep against the man on him, in his read order and then card order. A
@@ -217,8 +220,8 @@ export type SpentBranch = "HOLD" | "TODAYS_PATH" | "SECOND_ESCAPE" | "BELOW_30";
  * 2.3 (AM-13 `spentChecklist`, by the owner's answer, the five options of the step-6 filing §4.4):
  * the spent case's branch, after `rolls` escape rolls on the play. Under `SECOND_ESCAPE` the one
  * second escape roll a play may have is offered while the play has drawn no more than the cap's
- * one, and once it is drawn the case holds (CHOSEN: the option names no branch past it, and HOLD
- * keeps the clean pocket's throwaway out as the recommended answer does). Under
+ * one, and once it is drawn the case holds (CHOSEN: the option names no branch past it, and HOLD,
+ * the recommended answer, which the owner chose, keeps the clean pocket's throwaway out). Under
  * `CONTAINED_DOES_NOT_SPEND` the one spent case left, a quarterback shed on a caught escape (2.8),
  * holds, as the option states.
  */
@@ -506,9 +509,10 @@ export type CaughtCatcher =
  * from step 4's (`contactFactsOf` throws for a man with no approach, and a blocked man has no
  * threat). A blocked man: approach BLOCKED, from his alignment (INTERIOR FRONT, EDGE SIDE), never
  * on the free-run clock. A live man: his threat's approach, `contactFrom`'s from, and his clock by
- * `onFreeRunClockAtContact`. `seen` is the owner's answer (`caughtSeen`): SEEN, the recommended,
- * keeps every contact seen, as `QB_HIT.seen` reads before step 7; UNSEEN_IF_UNREGISTERED (P21)
- * makes an unregistered blocked man's catch unseen, so his tilt class is BEHIND_NEVER. No die.
+ * `onFreeRunClockAtContact`. `seen` is the owner's answer (`caughtSeen`): SEEN, recommended and
+ * the one the owner chose, keeps every contact seen, as `QB_HIT.seen` reads before step 7;
+ * UNSEEN_IF_UNREGISTERED (P21) makes an unregistered blocked man's catch unseen, so his tilt class
+ * is BEHIND_NEVER. No die.
  */
 export function caughtFactsOf(caughtSeen: CaughtSeen, catcher: CaughtCatcher): ContactFacts {
   if (catcher.kind === "BLOCKED") {

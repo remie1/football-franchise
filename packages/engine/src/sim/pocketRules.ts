@@ -624,7 +624,10 @@ const OUTS_KEYS = [
   "deadlinePick",
   "failedScrambleSack",
 ] as const;
-/** ADR-089 step 6's closed sets: the owner's three questions, every option built (recommended first). */
+/**
+ * ADR-089 step 6's closed sets: the owner's three questions, every option built (the recommended
+ * option first, which the owner chose in all three, AM-13's `ownersWord`).
+ */
 const SCRAMBLE_STARTS: readonly ScrambleStart[] = ["ZERO_GAIN_ONLY", "EVERY_RUN"];
 const SPENT_CHECKLISTS: readonly SpentChecklist[] = ["HOLD", "TODAYS_PATH", "SECOND_ESCAPE", "BELOW_30", "CONTAINED_DOES_NOT_SPEND"];
 const CAUGHT_SEEN: readonly CaughtSeen[] = ["SEEN", "UNSEEN_IF_UNREGISTERED"];
