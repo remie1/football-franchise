@@ -773,6 +773,36 @@ describe("the owner's aging rulings: the reader's new pieces", () => {
     expect(expiryWindow(2026)).toEqual({ from: stamp(2026, "OFF_EVAL", 1, 1), oneYear: stamp(2027, "OFF_RESET_FA", 1, 1), twoYears: stamp(2028, "OFF_RESET_FA", 1, 1) });
   });
 
+  it("a last-year deal ended RETIRED by his own choice before the league year turns is an expiry, retired before signing (§12.14)", () => {
+    const cap = () => 200e6;
+    const immediate = stamp(2026, "OFF_EVAL", 1, 7);
+    const own = (player: string, team: string, at = "IMMEDIATE"): FranchiseEvent => ({ type: "PLAYER_RETIRED", payload: { player, timing: at, reason: "OWN_CHOICE", team } } as FranchiseEvent);
+    const at25 = stamp(2025, "OFF_RESET_FA", 1, 2);
+    const after = [
+      // R: 3% in his last year (2026), retires at IMMEDIATE: an expiry, retired.
+      dealOf("R", "T01", { seasons: [2026], hit: 6e6, at: at25, ended: { at: immediate, reason: "RETIRED" } }),
+      // M: 3% with a year left (2027): not a deal that runs out.
+      dealOf("M", "T01", { seasons: [2026, 2027], hit: 6e6, at: at25, ended: { at: immediate, reason: "RETIRED" } }),
+      // L: 1% in his last year: under the line.
+      dealOf("L", "T02", { seasons: [2026], hit: 2e6, at: at25, ended: { at: immediate, reason: "RETIRED" } }),
+      // P: 3% in his last year, retired during the regular season (before the window): not counted.
+      dealOf("P", "T02", { seasons: [2026], hit: 6e6, at: at25, ended: { at: stamp(2026, "REGULAR_SEASON", 9, 7), reason: "RETIRED" } }),
+    ];
+    const events = [
+      env(0, stamp(2026, "REGULAR_SEASON", 9, 7), own("P", "T02", "SEASON_END")),
+      env(1, immediate, own("R", "T01")), env(2, immediate, own("M", "T01")), env(3, immediate, own("L", "T02")),
+      // A free agent's own choice names no team: nothing to read.
+      env(4, immediate, { type: "PLAYER_RETIRED", payload: { player: "Z", timing: "IMMEDIATE", reason: "OWN_CHOICE" } } as FranchiseEvent),
+    ];
+    const opened = openExpiries(2026, events, after, (id) => ({ R: 34, M: 33, L: 35, P: 32 } as Record<string, number>)[id], cap, 2026);
+    expect(opened.open.map((x) => x.player)).toEqual(["R"]);
+    expect(opened.open[0]).toMatchObject({ settled: true, record: { y: 2026, a: 34, s: 0.03, w1: 0, w2: 0, o: null, r: 1, e: 0, c: 0, t: 0 } });
+    expect(opened.below).toBe(1);
+    expect(opened.unmatched).toBe(0);
+    // Followed, it stays as it is: settled.
+    expect(followExpiries(opened.open, 2026, events)[0]!.record).toMatchObject({ r: 1, w1: 0, w2: 0 });
+  });
+
   it("retirements each way: the unsigned rule, his own choice while signed, his own choice while unsigned", () => {
     const before = { players: [
       man("U", { age: 30, cs: 5, position: "WR" }), man("S", { age: 33, cs: 10, position: "QB", team: "T01" }),

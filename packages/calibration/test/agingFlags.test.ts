@@ -67,6 +67,23 @@ describe("the aging flags (§12.1)", () => {
     expect(SET_SMARTS_SNAPS).toEqual({ D: 0.45, B: 0.45 });
   });
 
+  it("reads --free-agents-retire (§12.14) with --retirement choice only, keeps it beside retirement, and names it choice-fa", () => {
+    expect(flags("--injury-risk", "spot", "--retirement", "choice", "--free-agents-retire")).toStrictEqual({ injuryRisk: "spot", retirement: "choice", freeAgentsRetire: true });
+    expect(flags("--ability-rules", "--free-agents-retire")).toStrictEqual({ aging: "ability", injuryRisk: "spot", retirement: "choice", freeAgentsRetire: true });
+    expect(() => flags("--free-agents-retire")).toThrow(/add --retirement choice/);
+    expect(() => flags("--retirement", "unsigned", "--free-agents-retire")).toThrow(/add --retirement choice/);
+    expect(agingLabel(flags("--ability-rules", "--free-agents-retire"))).toBe("ability-spot-choice-fa");
+    expect(agingLabel(flags("--retirement", "choice", "--free-agents-retire"))).toBe("choice-fa");
+    expect(sameAging(flags("--ability-rules", "--free-agents-retire"), flags("--ability-rules"))).toBe(false);
+    expect(agingFromRecord({ development: true, injuries: true, retirement: "choice", freeAgentsRetire: true })).toStrictEqual({ retirement: "choice", freeAgentsRetire: true });
+    expect(() => agingFromRecord({ development: true, injuries: true, retirement: "choice", freeAgentsRetire: "yes" })).toThrow(/not true or false/);
+    // It travels with retirement (either switch on), never with the aging options alone.
+    expect(actingRules({ retirement: "choice", freeAgentsRetire: true }, { development: false, injuries: true })).toStrictEqual({ retirement: "choice", freeAgentsRetire: true });
+    expect(actingRules({ retirement: "choice", freeAgentsRetire: true }, { development: false, injuries: false })).toStrictEqual({});
+    expect(agingOf({ injuries: true, retirement: "choice", freeAgentsRetire: true })).toStrictEqual({ retirement: "choice", freeAgentsRetire: true });
+    expect(agingOf({ injuries: true, retirement: "choice" })).toStrictEqual({ retirement: "choice" });
+  });
+
   it("reads --growth (§12.13) on the ability path only, never beside --ability-curves, and names it", () => {
     expect(flags("--aging", "ability", "--growth", "standard")).toStrictEqual({ aging: "ability" });
     expect(flags("--aging", "ability", "--growth", "curve")).toStrictEqual({ aging: "ability", growth: "curve" });

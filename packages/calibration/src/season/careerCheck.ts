@@ -761,6 +761,12 @@ export function cutFileDeal(c: Pick<PlayerContract, "years" | "signedAt">, first
  * opened that has a real year after `season`, and was live at the expiry, is an early extension.
  * `firstSeason` is the walk's first season: a deal signed before it came with the league file
  * (`cutFileDeal`, `ExpiryRecord.t`).
+ *
+ * A man in his deal's last year who retires by his own choice inside the window and before the
+ * deal would have run out (the IMMEDIATE moment, right after the season: ADR-087 §12.4.2, §12.14) is
+ * an expiry too, retired before signing (`r` 1): his deal ends RETIRED, not EXPIRED, but OverTheCap
+ * counts it as a deal that ran out that year, and leaving him out would read the old men who stop as
+ * never having had a deal to run out.
  */
 export function openExpiries(
   season: number, events: readonly FranchiseEventEnvelope[], after: readonly PlayerContract[], ageOf: (id: string) => number | undefined,
@@ -793,6 +799,20 @@ export function openExpiries(
       r: 0, e: next === undefined ? 0 : 1, c: 0, t: cutFileDeal(deal, firstSeason) ? 1 : 0,
     };
     open.push({ player, team, record, settled: next !== undefined });
+  }
+  // A last-year deal ended RETIRED by his own choice before the league year turned (§12.14).
+  for (const { at, event: e } of events) {
+    if (e.type !== "PLAYER_RETIRED" || e.payload.reason !== "OWN_CHOICE" || e.payload.team === undefined) continue;
+    if (compareStamps(at, from) < 0 || leagueYearOf(at) !== season) continue;
+    const player = String(e.payload.player), team = String(e.payload.team);
+    const deal = (byPlayer.get(player) ?? []).find((c) => String(c.team) === team && c.ended?.reason === "RETIRED" && compareStamps(c.ended.at, at) === 0
+      && c.years.filter((y) => !y.voidYear).reduce((m, y) => Math.max(m, y.season), -Infinity) === season);
+    if (deal === undefined) continue;
+    const s = apyOfDeal(deal) / cap(leagueYearOf(deal.signedAt));
+    if (!(s >= EXPIRY_MIN_CAP_SHARE)) { below++; continue; }
+    const age = ageOf(player);
+    const record: ExpiryRecord = { y: season, a: age ?? null, s, k: deal.kind ?? "NONE", w1: 0, w2: 0, o: null, r: 1, e: 0, c: 0, t: cutFileDeal(deal, firstSeason) ? 1 : 0 };
+    open.push({ player, team, record, settled: true });
   }
   return { open, unmatched, below };
 }

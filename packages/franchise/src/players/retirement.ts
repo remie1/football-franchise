@@ -28,6 +28,11 @@
  *   the owner's typed yes (2026-11-14): the fifth franchise reader of truth.
  * - **The draws** come from `createRng(seed, "franchise:retirement").fork("retire/<season>/<timing>")`
  *   and then a fork by player id, so they do not depend on the order men are listed in.
+ * - **Free agents weigh it too** (§12.14, `freeAgents: true`; off by default): a man with no deal
+ *   for the coming season (`noDealAhead`: a free agent, or a signed man in his deal's last year at
+ *   IMMEDIATE) adds `FREE_AGENT_CHANCE.noDealAhead` to his logit at each moment. The real retired list
+ *   holds only men under contract, so it misses the veterans who stop when their deals run out; the
+ *   term is fitted to how often real men whose deals ran out go unsigned and stay out (§12.14).
  * - **Who goes, and how** (`ownRetirements`): a signed man (on a team: its 53, practice squad or
  *   reserve) has his money booked through `draft/money.ts` `retire()` and is taken off his team's
  *   roster, depth chart, practice squad and reserve; a free agent leaves `freeAgents`. Either way he
@@ -114,6 +119,8 @@ export interface RetirementChanceModel {
   readonly lostJob: number;
   readonly moneyAhead: number;
   readonly floor: number;
+  /** + this with no deal for the coming season (§12.14; absent: no such term, today's model). */
+  readonly noDealAhead?: number;
 }
 
 /**
@@ -148,6 +155,13 @@ export const RETIREMENT_CHANCE: RetirementChanceModel = {
   floor: 0.0005,
 };
 
+/**
+ * The model with free agents weighing it too (§12.14, `freeAgents: true`): `RETIREMENT_CHANCE` and
+ * the no-deal-ahead term. GUESS to start (about what the real unsigned shares by age ask for); fitted
+ * in AB9 to the real counts of men whose deals ran out (§12.14).
+ */
+export const FREE_AGENT_CHANCE: RetirementChanceModel = { ...RETIREMENT_CHANCE, noDealAhead: 1.9 };
+
 /** A starter: half his side's snaps or more over the season (CHOSEN, as the career check's reader reads one). */
 export const STARTER_SHARE = 0.5;
 
@@ -165,6 +179,8 @@ export interface RetirementInputs {
   readonly lostJob: boolean;
   /** The cash still owed on his deals with his team ÷ the cap; 0 for a free agent. */
   readonly owed: number;
+  /** He has no deal for the coming season (§12.14): read only with `freeAgents: true`. */
+  readonly noDealAhead?: boolean;
 }
 
 /** The yearly rate a(age) is the logit of: his age band's. */
@@ -181,7 +197,8 @@ export function retirementChance(x: RetirementInputs, c: RetirementChanceModel =
     + c.ratingFall * Math.max(0, x.ratingFall)
     + c.years * Math.max(0, x.credited - c.yearsFrom)
     + (x.lostJob ? c.lostJob : 0)
-    - c.moneyAhead * Math.max(0, x.owed);
+    - c.moneyAhead * Math.max(0, x.owed)
+    + (x.noDealAhead === true && c.noDealAhead !== undefined ? c.noDealAhead : 0);
   return Math.max(c.floor, 1 / (1 + Math.exp(-z)));
 }
 
@@ -341,10 +358,20 @@ export function cashOwed(contracts: readonly PlayerContract[] | undefined, playe
   return owed;
 }
 
-/** One man's inputs at a moment, every one from his own record (§12.4.3). */
+/**
+ * Has he a deal for the coming season (§12.14)? A deal of his with any team, not ended, with a real
+ * (not void) year in the season after the one reviewed. A free agent has none; nor has a signed man
+ * in his deal's last year at IMMEDIATE (before the league year turns, when the deal runs out).
+ */
+export function hasDealAhead(contracts: readonly PlayerContract[] | undefined, player: PlayerId, season: number): boolean {
+  return (contracts ?? []).some((c) => c.ended === undefined && String(c.player) === String(player)
+    && c.years.some((y) => !y.voidYear && y.season > season));
+}
+
+/** One man's inputs at a moment, every one from his own record (§12.4.3; with `freeAgents`, §12.14's too). */
 export function retirementInputs(o: {
   readonly player: PlayerState; readonly memory: PlayerMemory; readonly at: CalendarStamp; readonly season: number;
-  readonly contracts?: readonly PlayerContract[]; readonly cap: CapForSeason;
+  readonly contracts?: readonly PlayerContract[]; readonly cap: CapForSeason; readonly freeAgents?: boolean;
 }): RetirementInputs {
   const { player: p, memory, at, season } = o;
   const id = String(p.bio.id);
@@ -364,6 +391,9 @@ export function retirementInputs(o: {
     credited: seasonsIn(p, season),
     lostJob: startedIn(starts, season - 1) && !startedIn(starts, season),
     owed,
+    // §12.14: a free agent has no deal ahead; a signed man has none when every live deal of his ends
+    // with the season reviewed. A signed man with no deal book at all (a test league) has one.
+    ...(o.freeAgents === true ? { noDealAhead: p.teamId === undefined || (o.contracts !== undefined && !hasDealAhead(o.contracts, p.bio.id, season)) } : {}),
   };
 }
 
@@ -385,6 +415,8 @@ export interface OwnRetirementInput {
   readonly cap: CapForSeason;
   /** Test hook: the chance model's values. */
   readonly chance?: RetirementChanceModel;
+  /** §12.14: free agents weigh it too (the no-deal-ahead term, `FREE_AGENT_CHANCE` unless `chance`). Default off. */
+  readonly freeAgents?: boolean;
 }
 
 export interface OwnRetirementResult {
@@ -419,10 +451,13 @@ export function ownRetirements(input: OwnRetirementInput): OwnRetirementResult {
   }
   const root = createRng(input.seed, RETIREMENT_STREAM).fork(`retire/${at.season}/${timing}`);
   const gone: PlayerState[] = [];
+  const freeAgents = input.freeAgents === true;
+  const model = input.chance ?? (freeAgents ? FREE_AGENT_CHANCE : RETIREMENT_CHANCE);
   for (const p of candidates) {
     const yearly = retirementChance(retirementInputs({
       player: p, memory, at, season, ...(people.contracts ? { contracts: people.contracts } : {}), cap: input.cap,
-    }), input.chance);
+      ...(freeAgents ? { freeAgents } : {}),
+    }), model);
     if (root.fork(String(p.bio.id)).next() < momentChance(yearly, timing)) gone.push(p);
   }
   if (gone.length === 0) {

@@ -94,6 +94,12 @@ export interface PlayerStepsConfig extends AgingOptions {
    */
   readonly retirement?: RetirementRule;
   /**
+   * ADR-087 §12.14: free agents weigh retiring too: with `retirement: "choice"`, a man with no deal for
+   * the coming season adds the no-deal-ahead term (`retirement.ts` `FREE_AGENT_CHANCE`). Default off;
+   * with `retirement: "unsigned"` it throws (there is no own choice to weigh).
+   */
+  readonly freeAgentsRetire?: boolean;
+  /**
    * The season runner's lineup rule (§10): a position this team cannot fill from these available
    * players, or undefined when it can field a side. Absent = every team can always be fielded, and
    * nobody is signed in an emergency.
@@ -390,10 +396,12 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
   const perContact = countContact && injuryRisk === "spot" ? askedWear : 0;
   // AB8: checked here too (a misspelled value throws); it acts with either switch on, so whenever these steps run.
   const retirement = retirementRule(config.retirement);
+  if (config.freeAgentsRetire === true && retirement !== "choice") throw new RangeError('freeAgentsRetire needs retirement: "choice"');
+  const freeAgentsRetire = config.freeAgentsRetire === true;
   const switches = {
     development, injuries, ...agingSwitches(config, development), ...(injuryRisk === "spot" ? { injuryRisk } : {}),
     ...(healingByAge ? {} : { healingByAge: false }), ...(perContact > 0 ? { perContact } : {}),
-    ...(retirement === "choice" ? { retirement } : {}),
+    ...(retirement === "choice" ? { retirement } : {}), ...(freeAgentsRetire ? { freeAgentsRetire } : {}),
   };
   // What the spot path's injury steps take beyond the charts (AB6): the healing switch, only when off.
   const spotRules = healingByAge ? {} : { healingByAge: false };
@@ -491,7 +499,9 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
     run: (people, ctx) => {
       const timing = ownMoment(ctx.day);
       if (timing === undefined) return undefined;
-      const r = ownRetirements({ people, at: ctx.day, timing, seed: ctx.seed, rules: ctx.rules, cap: config.cap ?? flatCap(ctx.rules) });
+      const r = ownRetirements({
+        people, at: ctx.day, timing, seed: ctx.seed, rules: ctx.rules, cap: config.cap ?? flatCap(ctx.rules), ...(freeAgentsRetire ? { freeAgents: true } : {}),
+      });
       return { people: { ...r.people, playerMemory: { ...(r.people.playerMemory ?? emptyMemory()), switches } }, events: r.events };
     },
   };

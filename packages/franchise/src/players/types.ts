@@ -141,6 +141,8 @@ export interface PlayerMemory {
     healingByAge?: boolean;
     perContact?: number;
     retirement?: "unsigned" | "choice";
+    /** ADR-087 §12.14: written only as `true`, with `retirement: "choice"`. */
+    freeAgentsRetire?: boolean;
   };
   /**
    * ADR-087 §12.3.6 (AB6): each man's contact taken so far, by player id (`wear.ts`: by roll sets, game
