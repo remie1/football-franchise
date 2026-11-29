@@ -240,6 +240,22 @@ describe("(e) the edge cases", () => {
     expect(exactShift.withinNoiseOnEveryCell).toBe(false);
   });
 
+  it("exactness is read to 1e-12, not SE === 0: two runs at one ratio that is not a binary fraction are exact", () => {
+    // 7 of 10 on every game of the unmirrored run, 63 of 90 on every game of the mirrored run: the
+    // ratio is 0.7 in exact arithmetic, SE_s is 0, and floating point leaves residuals near 1e-16.
+    const ten = Array.from({ length: 30 }, () => game(10, 7));
+    const ninety = Array.from({ length: 30 }, () => game(90, 63));
+    const r = m5Paired("flat", [...good(1), ...pair(2, ten, ninety)]);
+    const c = r.cells.escape_caught_sacked_rate;
+    expect(c.sets[1]!.status).toBe("exact");
+    expect(c.pooled!.sets).toEqual([1]);
+    expect(c.withinNoise).toBe(true);
+    // The same exact set beside a pooled set that is outside noise: the exact set does not drown it.
+    const far = m5Paired("flat", [...pair(1, noisyGames(30, 3), shiftSacked(noisyGames(30, 4), 0.05)), ...pair(2, ten, ninety)]);
+    expect(far.cells.escape_caught_sacked_rate.sets[1]!.status).toBe("exact");
+    expect(far.cells.escape_caught_sacked_rate.withinNoise).toBe(false);
+  });
+
   it("a cell with no set in the pool is read on its exact sets alone", () => {
     const same = m5Paired("flat", pair(1, u, u));
     expect(same.cells.escape_caught_sacked_rate.pooled).toBeNull();

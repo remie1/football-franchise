@@ -96,9 +96,9 @@ export const AMENDMENTS_PATH = "reports/adr-089-amendments.filed.json";
  * where it is), and step 5a's as it stood at 5a (`STEP5A_AMENDMENTS_PIN`, `fnv1a:3f9478eb`, which
  * AM-11 to AM-14 leave where it is); step 6's view is the whole file (`STEP6_AMENDMENTS_PIN`), and
  * 5b's view, which plays after step 7, holds AM-11 to AM-14 (`STEP5B_AMENDMENTS_PIN`). AM-14 moved
- * the whole file, step 6's view and 5b's from `fnv1a:9b4af812` to `fnv1a:e5c8f184`.
+ * the whole file, step 6's view and 5b's from `fnv1a:9b4af812` to `fnv1a:45436f5a`.
  */
-export const AMENDMENTS_DIGEST = "fnv1a:e5c8f184";
+export const AMENDMENTS_DIGEST = "fnv1a:45436f5a";
 
 /**
  * The file's step-2 view (`amendmentsDigestAtStep(file, "2")`): its entries cut to those filed before

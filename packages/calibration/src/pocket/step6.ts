@@ -123,9 +123,10 @@ const PKG_ROOT = fileURLToPath(new URL("../..", import.meta.url));
  * §4.2; ADR-089 Appendix J, J.11): the whole file, so it equals `AMENDMENTS_DIGEST` until an entry
  * is filed after it. The gate refused while it was unset (null). AM-14, step 6's mirror check (M5-P,
  * Appendix K, K.10), was filed before step 6 after its first arms failed O10's rule, and moved this
- * pin from `fnv1a:9b4af812` (AM-1 to AM-13) to `fnv1a:e5c8f184` (AM-1 to AM-14).
+ * pin from `fnv1a:9b4af812` (AM-1 to AM-13) to `fnv1a:45436f5a` (AM-1 to AM-14, as corrected
+ * before step 6 re-plays).
  */
-export const STEP6_AMENDMENTS_PIN: string | null = "fnv1a:e5c8f184";
+export const STEP6_AMENDMENTS_PIN: string | null = "fnv1a:45436f5a";
 
 /** The entries the gate reads: AM-11 files the owner's words on the 5a miss (`rule.gate.step6`), AM-12 is step 6's guard, AM-13 step 6's readings with the owner's answers. */
 export const STEP6_GATE_ENTRY = "AM-11";

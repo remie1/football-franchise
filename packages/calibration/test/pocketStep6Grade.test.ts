@@ -550,6 +550,26 @@ describe("each fault the grading reads", () => {
     expect(clauseOf(s, "s6.falsifiers").verdict).toBe("FAIL");
   });
 
+  it("a cell M5-P cannot read (no escape in either run of a league) is a build fault, not a pass", () => {
+    const m = scenarioOne();
+    const none = (): M5Game[] => Array.from({ length: 10 }, () => ({ ...emptyM5Game(), s6: { catchesSacked: 0, catchesShed: 0, directions: { LEFT: 0, RIGHT: 0 } } }));
+    for (const arm of ["H0", "H0M"]) {
+      onRecord(m, arm, (r) => {
+        s6Of(r, "flat").m5 = none();
+      });
+    }
+    const s = gradeOf(m);
+    const c = clauseOf(s, "s6.mirror");
+    expect(c.verdict).toBe("FAIL");
+    expect(c.values.slice(-3)).toEqual([
+      "flat escape_caught_sacked_rate is not read by M5-P: no set has a denominator and a paired SE",
+      "flat escape_caught_shed_rate is not read by M5-P: no set has a denominator and a paired SE",
+      "flat escape_direction_share is not read by M5-P: no set has a denominator and a paired SE",
+    ]);
+    expect(c.values.some((v) => v.startsWith("flat escape_caught_sacked_rate: not read, no set in the pool"))).toBe(true);
+    expect(s.outcome.faults).toEqual(["s6.mirror: 3 failing, first: flat escape_caught_sacked_rate is not read by M5-P: no set has a denominator and a paired SE"]);
+  });
+
   it("two runs with different game counts are a build fault (M5-P refuses the pairing), not a crash", () => {
     const m = scenarioOne();
     onRecord(m, "H0M", (r) => {

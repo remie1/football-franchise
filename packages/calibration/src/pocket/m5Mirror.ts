@@ -484,6 +484,11 @@ export function m5RowZ(compared: Readonly<Record<string, unknown>>): Readonly<Re
  * to Sidak's formula to three decimals.
  */
 export const M5P_CUT = 2.631;
+/**
+ * Two residuals, or two ratios, closer than this are equal: the filed "SE_s = 0, d_s = 0" in
+ * floating point.
+ */
+export const M5P_EXACT = 1e-12;
 
 /** M5-P's cells' rows, each on every league the clause reads (AM-14 `rule.mirrorNoise.cells`). */
 export const M5P_ROWS = ["escape_caught_sacked_rate", "escape_caught_shed_rate", "escape_direction_share"] as const satisfies readonly M5S6Row[];
@@ -540,9 +545,10 @@ export interface M5PLeague {
  * The sets in the pool combine by inverse variance, w_s = 1 / SE_s^2, d = sum(w_s d_s) / sum(w_s),
  * SE = 1 / sqrt(sum w_s), z = d / SE; the cell is within noise iff |z| is at most `cut`. Edge cases
  * (CHOSEN, AM-14): a set where either run has no denominator at all, or with fewer than 2 games, is
- * left out of the pool; a set with SE_s = 0 is exact, left out of the pool, and within noise iff
- * d_s = 0; a cell is within noise iff its pool (when it has one) is within the cut and every exact
- * set has d_s = 0; a cell with no set in the pool and no exact set is not read.
+ * left out of the pool; a set whose paired residuals all agree to M5P_EXACT (1e-12; SE_s = 0 in exact
+ * arithmetic) is exact, left out of the pool, and within noise iff |d_s| is at most M5P_EXACT; a
+ * cell is within noise iff its pool (when it has one) is within the cut and every exact set is
+ * within noise; a cell with no set in the pool and no exact set is not read.
  */
 export function m5Paired(league: string, runs: readonly M5Run[], cut: number = M5P_CUT): M5PLeague {
   const mine = runs.filter((r) => r.league === league);
@@ -575,13 +581,18 @@ export function m5Paired(league: string, runs: readonly M5Run[], cut: number = M
       const bu = denU / n;
       const bm = denM / n;
       let ss = 0;
+      let gap = 0;
       for (let i = 0; i < n; i += 1) {
         const eu = ((u[i] as RatioGame).num - ru * (u[i] as RatioGame).den) / bu;
         const em = ((m[i] as RatioGame).num - rm * (m[i] as RatioGame).den) / bm;
         ss += (em - eu) * (em - eu);
+        gap = Math.max(gap, Math.abs(em - eu));
       }
       const se = Math.sqrt(ss / (n * (n - 1)));
-      if (se === 0) return { ...base, se: 0, z: null, status: "exact", why: "SE 0: exact, within noise iff the difference is 0" };
+      // Exact means every paired residual agrees to M5P_EXACT, not SE === 0: two runs at one constant
+      // ratio that is not a binary fraction leave residuals near 1e-16, and a weight of 1e32 would
+      // drown the other set.
+      if (gap <= M5P_EXACT) return { ...base, se: 0, z: null, status: "exact", why: "SE 0 (residuals agree to 1e-12): exact, within noise iff the difference is 0" };
       return { ...base, se, z: base.difference / se, status: "pooled" };
     });
     const inPool = perSet.filter((s) => s.status === "pooled");
@@ -601,7 +612,7 @@ export function m5Paired(league: string, runs: readonly M5Run[], cut: number = M
       sets: perSet,
       pooled,
       read,
-      withinNoise: !read ? null : (pooled === null || Math.abs(pooled.z) <= cut) && exact.every((s) => s.difference === 0),
+      withinNoise: !read ? null : (pooled === null || Math.abs(pooled.z) <= cut) && exact.every((s) => Math.abs(s.difference) <= M5P_EXACT),
     };
   }
   const unread = M5P_ROWS.filter((r) => !cells[r].read).map((r) => `${league} ${r}`);

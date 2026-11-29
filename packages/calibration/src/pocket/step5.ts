@@ -107,10 +107,10 @@ export const STEP5B_WAIT_REFUSAL = `step 5b is held by the owner's word: on 2026
  * keeps working while 5b stays held by the owner's Wait (`STEP5B_OWNER_WAIT`). AM-11 and AM-12, filed
  * before step 6 (ADR-089 Appendix J, J.9 and J.10), moved 5b's view to the whole file, and AM-13,
  * step 6's readings (J.11), moved it again to the whole file; AM-14, step 6's mirror check (Appendix K,
- * K.10), filed before step 6 too, moved it to `fnv1a:e5c8f184`, the whole file; 5a's stays.
+ * K.10), filed before step 6 too, moved it to `fnv1a:45436f5a`, the whole file; 5a's stays.
  */
 export const STEP5A_AMENDMENTS_PIN: string | null = "fnv1a:3f9478eb";
-export const STEP5B_AMENDMENTS_PIN: string | null = "fnv1a:e5c8f184";
+export const STEP5B_AMENDMENTS_PIN: string | null = "fnv1a:45436f5a";
 
 export const STEP5_RUN_IDS: Readonly<Record<Step5Half, readonly ArmId[]>> = Object.freeze({ "5a": STEP5A_RUN_IDS, "5b": STEP5B_RUN_IDS });
 /** The grid's arms (the selection's points, in the filed order). */

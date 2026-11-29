@@ -103,7 +103,7 @@ const PATH = join(PKG, AMENDMENTS_PATH);
 const filing = (): FiledFile => loadFiled(join(PKG, FILED_PATH));
 
 /** The committed file's digest: AM-1 as filed (commit b65ab25, shown to the owner at 200b18b), then AM-2 (G.8), AM-3 (G.9), AM-4 (G.10), AM-5 (G.11), AM-6 (H.8), AM-7 (H.9), AM-8 (I.10), AM-9 (I.11), AM-10 (I.12), AM-11 (J.9), AM-12 (J.10), AM-13 (J.11) and AM-14 (K.10). */
-const PINNED_DIGEST = "fnv1a:e5c8f184";
+const PINNED_DIGEST = "fnv1a:45436f5a";
 /** The file's digest with AM-13 the last entry (AM-1 to AM-13), as it stood before AM-14 was filed. */
 const BEFORE_AM14_DIGEST = "fnv1a:9b4af812";
 /** The file's digest with AM-11 and AM-12 the last entries (AM-1 to AM-12), as it stood before AM-13 was filed. */
@@ -139,7 +139,7 @@ const ENTRY_PINS: Readonly<Record<string, string>> = {
   "AM-11": "fnv1a:41257d77",
   "AM-12": "fnv1a:20b00b24",
   "AM-13": "fnv1a:fb73977f",
-  "AM-14": "fnv1a:1e5071f1",
+  "AM-14": "fnv1a:0b2b560b",
 };
 
 const committed = (): AmendmentsFile => loadAmendments(PATH, filing());
@@ -1397,7 +1397,7 @@ describe("AM-13: step 6's readings with the owner's three answers (ADR-089 Appen
     expect((guardRuleOf(entryOf(committed(), "AM-12")).replayExceptions ?? []).map((x) => x.arm)).toEqual(["D1"]);
   });
 
-  it("moves the file's digest from fnv1a:558a3a72 to fnv1a:9b4af812 (AM-14 then moves it to fnv1a:e5c8f184) and leaves every view of a step already played where it was", () => {
+  it("moves the file's digest from fnv1a:558a3a72 to fnv1a:9b4af812 (AM-14 then moves it to fnv1a:45436f5a) and leaves every view of a step already played where it was", () => {
     const j = copy();
     j.entries = j.entries.slice(0, AM13_AT);
     expect(amendmentsDigest(j as unknown as AmendmentsFile)).toBe(BEFORE_AM13_DIGEST);
@@ -1470,7 +1470,7 @@ describe("AM-14: step 6's mirror check, a paired noise rule (M5-P), filed before
     const j = committed();
     expect(j.entries[AM14_AT]!.id).toBe("AM-14");
     expect(j.entries).toHaveLength(14);
-    expect(stableDigest(am14())).toBe("fnv1a:1e5071f1");
+    expect(stableDigest(am14())).toBe("fnv1a:0b2b560b");
     expect(amendmentsProblems(copy(), filing())).toEqual([]);
   });
 
@@ -1490,16 +1490,16 @@ describe("AM-14: step 6's mirror check, a paired noise rule (M5-P), filed before
     for (const id of [...e.supersedes, ...e.untouched]) expect(clauses.has(id), id).toBe(true);
     expect(clauses.get("acc.mirror")!.step).toBe("acceptance");
     expect(e.supersedes.some((id) => clauses.get(id)!.step === "acceptance")).toBe(false);
-    // C0's lines: the clause's own line, and the two lines the O10 row (:2136, past C0) names as its
-    // sources.
-    expect(e.adrLines).toEqual([979, 983, 1083]);
+    // C0's lines: the lines it amends (the clause's own line and M5's noise rule at :979); it also
+    // cites :983, M9's tolerance, which the O10 row (:2136, past C0) names and which keeps O10.
+    expect(e.adrLines).toEqual([979, 1083]);
     expect(e.cites).toEqual([979, 983, 1083]);
     for (const l of [...e.adrLines, ...e.cites]) expect(l >= 1 && l <= ADR_089_LINES, String(l)).toBe(true);
     expect(clauses.get("s6.mirror")!.adrLine).toBe(1083);
     expect(() => guardRuleOf(e)).toThrow(/^AM-14 supersedes s6\.mirror, not the guard/);
   });
 
-  it("is in the views of step 6 and 5b and in none before, so steps 2, 3, 4 and 5a keep their digests; the whole file, 6's and 5b's pins move to fnv1a:e5c8f184", () => {
+  it("is in the views of step 6 and 5b and in none before, so steps 2, 3, 4 and 5a keep their digests; the whole file, 6's and 5b's pins move to fnv1a:45436f5a", () => {
     const file = committed();
     for (const step of ["6", "7", "5b", "8a"] as const) expect(amendmentsAtStep(file, step).entries.map((x) => x.id), step).toContain("AM-14");
     for (const step of ["0", "1", "2", "3", "4", "5a"] as const) expect(amendmentsAtStep(file, step).entries.map((x) => x.id), step).not.toContain("AM-14");
@@ -1508,19 +1508,19 @@ describe("AM-14: step 6's mirror check, a paired noise rule (M5-P), filed before
     expect(amendmentsDigestAtStep(file, "4")).toBe(STEP4_VIEW_DIGEST);
     expect(amendmentsDigestAtStep(file, "5a")).toBe(STEP5A_VIEW_DIGEST);
     expect(amendmentsDigest({ ...file, entries: file.entries.slice(0, AM14_AT) })).toBe(BEFORE_AM14_DIGEST);
-    expect(amendmentsDigest(file)).toBe("fnv1a:e5c8f184");
-    for (const pin of [AMENDMENTS_DIGEST, STEP6_AMENDMENTS_PIN, STEP5B_AMENDMENTS_PIN]) expect(pin).toBe("fnv1a:e5c8f184");
+    expect(amendmentsDigest(file)).toBe("fnv1a:45436f5a");
+    for (const pin of [AMENDMENTS_DIGEST, STEP6_AMENDMENTS_PIN, STEP5B_AMENDMENTS_PIN]) expect(pin).toBe("fnv1a:45436f5a");
   });
 
   it("files the rule as the Orchestrator ruled it: M5-P on s6.mirror, H0M against H0, six cells, cut 2.631, the owner shown it with no answer yet", () => {
     const r = rule();
     expect(r.shown).toEqual({
-      posted: "2026-11-29T06:58:40Z",
+      posted: "2026-11-29T06:58:38Z",
       where: "the owner's thread, as a decision card",
       question: "Grade step 6's left-right check with a fairer test, written after the old one failed?",
       options: [
         "Fairer test (recommended): step 6 closes on the paired test with both results printed, and later replays of this check use it, set in advance",
-        "New games too: the check is graded only on a fresh flipped pair of games nobody has seen",
+        "New games too: the check is graded only on a fresh flipped pair of games nobody has seen; needs new harness work and holds the records a few hours",
       ],
       answered: null,
     });
@@ -1564,7 +1564,14 @@ describe("AM-14: step 6's mirror check, a paired noise rule (M5-P), filed before
     expect(reason.startsWith("Step 6's first arms (76 arm-sets at 7cff812, fingerprint 58d760f8c6dcc297, 2026-11-29) stopped at the grade on s6.mirror:")).toBe(true);
     expect(reason).toContain("It is filed AFTER that failure, with those plays' data in hand.");
     expect(reason).toContain("A skeptic may reject the rule for its timing; the owner was shown it before the re-play and decides.");
-    expect(reason.endsWith("acc.mirror is an acceptance clause, which no amendment widens (§6.10): it keeps O10's rule and goes to the owner before acceptance, with this entry's evidence; s7.mirror is left to step 7's own entry.")).toBe(true);
+    expect(reason.endsWith("acc.mirror is an acceptance clause, which no amendment widens (§6.10): it keeps O10's rule and goes to the owner before acceptance, with this entry's evidence; s7.mirror is left to step 7's own entry.")).toBe(false);
+    expect(reason).toContain("s7.mirror is left to step 7's own entry. s6.falsifiers' own rule is untouched, but its ledger reads s6.mirror's verdict as this entry grades it");
+    expect(reason.endsWith("this entry amends only M5's half of O10's row.")).toBe(true);
+    // Corrected after the first filing: the split is at the first play that reads a label, and the
+    // heterogeneity figure is Cochran's Q.
+    expect(reason).toContain("a different game from the first play that reads a side label, with or without an escape");
+    expect(reason).not.toContain("draw apart from its first escape");
+    expect(reason).toContain("Cochran's Q over the six cells 15.17, chi-square(6) tail P 0.019");
     expect(reason).not.toContain("\u2014");
     // AM-1 to AM-13 are unchanged: each keeps its own pin.
     for (const [id, pin] of Object.entries(ENTRY_PINS)) if (id !== "AM-14") expect(stableDigest(entryOf(committed(), id)), id).toBe(pin);
