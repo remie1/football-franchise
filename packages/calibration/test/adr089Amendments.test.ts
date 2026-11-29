@@ -1422,7 +1422,10 @@ describe("AM-13: step 6's readings with the owner's three answers (ADR-089 Appen
     const j11At = adr.indexOf("### J.11 Step 6's readings (amendment AM-13)");
     expect(j11At).toBeGreaterThan(j10At);
     expect(adr.slice(j10At, j11At).trimEnd().endsWith("AM-12 is the guard alone; step 6's readings are AM-13's.")).toBe(true);
-    const j11 = adr.slice(j11At);
+    // Step 6's record appended Appendix K after J.11, so J.11 runs up to Appendix K's heading.
+    const kAt = adr.indexOf("\n## Appendix K", j11At);
+    expect(kAt).toBeGreaterThan(j11At);
+    const j11 = adr.slice(j11At, kAt);
     expect(j11.indexOf("\n### ")).toBe(-1);
     expect(j11.indexOf("\n## ")).toBe(-1);
     expect(j11).toContain("its own digest `fnv1a:fb73977f`");
@@ -1435,7 +1438,6 @@ describe("AM-13: step 6's readings with the owner's three answers (ADR-089 Appen
     expect(j11).toContain("is built at step 7 with Pocket Feel");
     expect(j11).toContain(AM13_REPLAYS.slice(0, 120));
     expect(j11.trimEnd().endsWith("AM-13 holds the owner's three answers; the rest is shown.")).toBe(true);
-    expect(adr.endsWith("AM-13 holds the owner's three answers; the rest is shown.\n")).toBe(true);
   });
 });
 
@@ -1636,5 +1638,20 @@ describe("AM-14: step 6's mirror check, a paired noise rule (M5-P), filed before
     expect(reason).not.toContain("\u2014");
     // AM-1 to AM-13 are unchanged: each keeps its own pin.
     for (const [id, pin] of Object.entries(ENTRY_PINS)) if (id !== "AM-14") expect(stableDigest(entryOf(committed(), id)), id).toBe(pin);
+  });
+
+  it("is recorded in ADR-089 Appendix K, K.10, the ADR's last section, after Appendix K's heading: AM-14, the rule M5-P on s6.mirror and its cut 2.631", () => {
+    const adr = adrText();
+    const kAt = adr.indexOf("\n## Appendix K: the step-6 record\n");
+    const k10At = adr.indexOf("### K.10 Step 6's mirror check (amendment AM-14)");
+    expect(kAt).toBeGreaterThan(adr.indexOf("### J.11 Step 6's readings (amendment AM-13)"));
+    expect(k10At).toBeGreaterThan(kAt);
+    const k10 = adr.slice(k10At);
+    expect(k10.indexOf("\n### ")).toBe(-1);
+    expect(k10.indexOf("\n## ")).toBe(-1);
+    for (const s of ["AM-14", "M5-P", "2.631", "s6.mirror"]) expect(k10, s).toContain(s);
+    // The card was unanswered when this record was written, so K.10 holds no answer of the owner's to pin.
+    expect(k10.trimEnd().endsWith("AM-14 waits for the owner's answer; the rest is shown.")).toBe(true);
+    expect(adr.endsWith("AM-14 waits for the owner's answer; the rest is shown.\n")).toBe(true);
   });
 });

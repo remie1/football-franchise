@@ -683,11 +683,13 @@ Results per Tick:
 > spot, over his whole time from the snap), a won rep and a beaten late block the nominal pair, and
 > a free runner on today's set time neither. Legacy, s1 and s2 publish neither.
 >
-> **pocket-1.s4 (ADR-089 step 4, built behind the switch; refused until petitions P6, P7 and P8 are
-> in contracts, not measured, not the default).** Two more blocks: `pocket.contact` (the arrival
-> contest) and `throwExec.motion` (the throwing motion). While any of P6, P7 or P8 is outside
-> contracts, every bundle carrying either is refused before a die, and nothing writes the stream
-> shapes below. The rules: **throw first, FIGHT only.** The throw checks run before contact, as
+> **pocket-1.s4 (ADR-089 step 4, built behind the switch; P6, P7 and P8 in contracts
+> since `3e385e4` and on the stream since the lift `09a269f`; measured at step 4,
+> ADR-089 Appendix I; not the default).** Two more blocks: `pocket.contact` (the arrival
+> contest) and `throwExec.motion` (the throwing motion). Since the lift the engine
+> writes the stream shapes below, and the gate stays: a test that withholds P6, P7 or
+> P8 (`pocketRulesUnder`) still has every bundle carrying either block refused before a
+> die. The rules: **throw first, FIGHT only.** The throw checks run before contact, as
 > today; a throw on a tick with a threat ARRIVED is a hit, `QB_HIT` ARRIVAL (P7), with no contest.
 > The automatic sack (§7.2) becomes the **arrival contest**, under the sack's own condition: the
 > arrived threats resolve in the grid's order (`etaTick`, then the priority alignment, then the
@@ -780,20 +782,21 @@ Results per Tick:
 > for shape L at the winning point), the contest boundary still 5. No engine change: it plays the
 > s5a rules above on that clock, under its own stamp.
 >
-> **pocket-1.s6 (ADR-089 step 6, built behind the switch; refused until `POCKET_1_S6_DIGEST` is
-> recorded; P9 to P12 in contracts since `d9596ce` and P20 since `ce6abaf`, so only the unseen
-> answer is refused, until P21 is; not measured, not the default).** One more block, `pocket.outs`
-> (his outs, ADR-089 §4.6 e and f and §4.7), one leaf a part, each on or off for an arm, and each
-> of the owner's options behind a leaf. It is overlay only, never in `DEFAULT_TUNABLES`, read on
-> shapes S and L only and refused under `legacy` and on kind T. The engine calls `sim/outs.ts` only
-> when the rules carry it, so `legacy`, every bundle before `pocket-1.s6` and kind T play exactly as
-> before, and a block with every part off plays step 5a's outs. Its rules are written where they
-> act: the throwaway rule in §7.2, the escape cap and the spent case in §8.7, and the rest in §8.8.
-> Since the step-6 lift (`3ae42a2`) the engine writes the stream shapes those notes describe, and
-> of step 6's petitions only P21 is not in contracts, so a block carrying the unseen answer
-> (`caughtSeen` `UNSEEN_IF_UNREGISTERED`, §8.8) is refused before a die; P21 was never asked. The
-> name is refused in calibration (`rulesTunables`): no run, export or save names `pocket-1.s6`
-> until its bundle is recorded.
+> **pocket-1.s6 (ADR-089 step 6, built behind the switch; its bundle recorded at `b67e8c3` and
+> measured at step 6, ADR-089 Appendix K; P9 to P12 in contracts since `d9596ce` and P20 since
+> `ce6abaf`, so only the unseen answer is refused, until P21 is; not the default).** One more
+> block, `pocket.outs` (his outs, ADR-089 §4.6 e and f and §4.7), one leaf a part, each on or
+> off for an arm, and each of the owner's options behind a leaf. It is overlay only, never in
+> `DEFAULT_TUNABLES`, read on shapes S and L only and refused under `legacy` and on kind T. The
+> engine calls `sim/outs.ts` only when the rules carry it, so `legacy`, every bundle before
+> `pocket-1.s6` and kind T play exactly as before, and a block with every part off plays step 5a's
+> outs. Its rules are written where they act: the throwaway rule in §7.2, the escape cap and the
+> spent case in §8.7, and the rest in §8.8. Since the step-6 lift (`3ae42a2`) the engine writes the
+> stream shapes those notes describe, and of step 6's petitions only P21 is not in contracts, so a
+> block carrying the unseen answer (`caughtSeen` `UNSEEN_IF_UNREGISTERED`, §8.8) is refused before
+> a die; P21 was never asked. Since its bundle was recorded at `b67e8c3` (`POCKET_1_S6_DIGEST`
+> `fnv1a:63141794`), calibration's `rulesTunables` builds the name, so a run, an export or a save
+> may name `pocket-1.s6`, and a save is stamped `pocket-1.s6@fnv1a:63141794`.
 
 > **KNOWN ISSUE (logged July 2026, Phase 1 slice) — term asymmetry.**
 > The rusher above carries two-to-three attribute terms (`Pass Rush` plus a move
@@ -1179,9 +1182,10 @@ SACK:
 > `POCKET_STATUS`, so it extends ADR-058's band-floor rule; adopting it would need a named amendment
 > of ADR-058, which ADR-089 does not list. It runs as an information arm and is not ruled on.
 
-> **pocket-1.s6 (ADR-089 step 6, built behind the switch; refused until `POCKET_1_S6_DIGEST` is
-> recorded; P9 to P12 in contracts since `d9596ce` and P20 since `ce6abaf`, so only the unseen
-> answer is refused, until P21 is; not measured, not the default): the real throwaway rule.** Under
+> **pocket-1.s6 (ADR-089 step 6, built behind the switch; its bundle recorded
+> at `b67e8c3` and measured at step 6, ADR-089 Appendix K; P9 to P12 in
+> contracts since `d9596ce` and P20 since `ce6abaf`, so only the unseen answer
+> is refused, until P21 is; not the default): the real throwaway rule.** Under
 > `pocket.outs` with `throwawayRule` on (ADR-089 §4.7, question 9, answered Real rule; the reading
 > AM-13 files as `throwawayRule`), a throwaway in the pocket is legal on a tick at or past his drop
 > floor (§7.1's step-5a note), when the call has one, on which at least one eligible receiver's
@@ -1574,9 +1578,10 @@ Each tick held:
 > rep-independent, and the two lost-rep rows meeting at the scale floor from tick 3.5 is **football,
 > not a defect.** Brought rather than tidied, which was the correct handling.
 
-> **pocket-1.s6 (ADR-089 step 6, built behind the switch; refused until `POCKET_1_S6_DIGEST` is
-> recorded; P9 to P12 in contracts since `d9596ce` and P20 since `ce6abaf`, so only the unseen
-> answer is refused, until P21 is; not measured, not the default): the escape cap and the spent
+> **pocket-1.s6 (ADR-089 step 6, built behind the switch; its bundle recorded
+> at `b67e8c3` and measured at step 6, ADR-089 Appendix K; P9 to P12 in
+> contracts since `d9596ce` and P20 since `ce6abaf`, so only the unseen answer
+> is refused, until P21 is; not the default): the escape cap and the spent
 > case.** Under `pocket.outs` with `escapeCap` he has one escape roll a play, forced or clean
 > (`maxPerPlay` 1; ADR-089 §4.7's "Escape capped at one per play", read as one roll, the reading
 > AM-13 files as `escapeCap`, CHOSEN): once a `scramble` CHECK is drawn, ESCAPE is offered at no
@@ -1690,9 +1695,10 @@ Scramble Resolution:
 > See `resolve/scramble.ts`'s `pursuitForcesDecision` for the full account, kept rather than smoothed
 > over per this project's standing rule that a wrong premise is reported, not erased.
 
-> **pocket-1.s6 (ADR-089 step 6, built behind the switch; refused until `POCKET_1_S6_DIGEST` is
-> recorded; P9 to P12 in contracts since `d9596ce` and P20 since `ce6abaf`, so only the unseen
-> answer is refused, until P21 is; not measured, not the default): his outs.** These rules run
+> **pocket-1.s6 (ADR-089 step 6, built behind the switch; its bundle recorded
+> at `b67e8c3` and measured at step 6, ADR-089 Appendix K; P9 to P12 in
+> contracts since `d9596ce` and P20 since `ce6abaf`, so only the unseen answer
+> is refused, until P21 is; not the default): his outs.** These rules run
 > only under `pocket.outs` (§7.1's step-6 note), each behind its own part's leaf. A reading the
 > design leaves is CHOSEN and is one AM-13 files; where a part was the owner's question, AM-13
 > files the owner's answer (ADR-089 Appendix J, J.11), and that answer is each bundle's default.
@@ -1741,8 +1747,12 @@ Scramble Resolution:
 >   one of them with a side is on one side; (2) else away from the nearest live threat with a side,
 >   `simultaneousArrivalPriority` breaking exact ties; (3) else toward the side with fewer card
 >   rushers; (4) else by the parity of the pick's own d100 face, odd LEFT and even RIGHT
->   (mirror-balanced in distribution, CHOSEN in the design). A clean break-out has nothing that set
->   it off and starts at (2). A man's side is his matchup's card side and a looper's his partner's
+>   (mirror-balanced in distribution, CHOSEN in the design). This holds for a uniform
+>   face but not for the faces that reach PARITY, since a clean pick that offers
+>   both the climb and the escape takes the escape only on faces 1 to 25 for a flat
+>   passer, which gives LEFT about 0.7 points of PARITY's decisions on flat (INFERRED;
+>   ADR-089 Appendix K, K.8). A clean break-out has nothing that set it off and starts
+>   at (2). A man's side is his matchup's card side and a looper's his partner's
 >   (D16), read once at the snap and never from the threat. No die. The side is published as
 >   `QB_DECISION.direction` (P11) on the SCRAMBLE of an escape he won and on the HOLD of one he was
 >   contained on, and nowhere else: a caught escape publishes no decision (its contact names the

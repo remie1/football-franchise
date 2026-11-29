@@ -13746,3 +13746,154 @@ Derived by grep at this record's head, not recalled. Each line is `unruled` by t
 - **The floor alone against the guard** (E2's league-wide Z 2.14 flat and 2.08 gen, above the 2.0 line): ⚠ RULED
   information by AM-8, unguarded; the joint build does not cross.
 - **The block clock:** ⛔ NEITHER until step 5b, relocated after step 7, chooses it on the owner's new count.
+
+## 182. ADR-089 step 6: the outs are built behind the switch; default play has not moved; the 5a break-out numbers come back to the owner
+
+- **Form.** A ruling entry (`BACKLOG-ENTRY-TEMPLATE.md`): it records step 6's build behind the `pocket-1` switch,
+  the amendments AM-11 to AM-14 (ADR-089 Appendix J.9 to J.11 and K.10) and the Orchestrator's rulings on the review
+  and on the first play's two build faults, so the four ruling sections follow. ADR-089 Appendix K is the human-read
+  record. Entry 181 is step 5a's. The step-6 plan named this entry 182 (its section 10.4).
+- **What landed (no play change).** The outs block (`engine/src/sim/outs.ts`, called from `sim/passPlay.ts` only
+  when the rules carry `pocket.outs`; ADR-089 Appendix J.11 items 5 to 18): the real throwaway rule in the pocket;
+  the scramble start, only a run that gains nothing moved back (the owner's answer); one escape a play, and on a
+  clean expiry with the escape spent he holds and keeps reading (HOLD, the owner's interim); no late horizon sack
+  after an escape; a scramble run of 0 yards or less scored as a sack, marked on `PLAY_START` and read so by the
+  statline; pursuer speed and Mobility's lighter weight; escape direction by D15's four rules; the side-aware catch;
+  the caught escape as a rated contact, its catcher seen until step 7 (the owner's answer); the drill's fresh rep
+  and the drill by side; and run or throw it away at the deadline. The rules bundle `pocket-1.s6`
+  (`POCKET_1_S6_DIGEST` `fnv1a:63141794`, recorded at `b67e8c3`), with a save stamped
+  `pocket-1.s6@<overlay digest>`; the s6 clean bench and the DEFENSE role in the rating override; 38 arms on both
+  leagues and both seed sets (76 arm-sets) and F5's two second fresh plays; `pocket -- --step 6`; the stream pins
+  `POCKET_1_S6_PINS` (`9bd889f`); the play log's failed-scramble sack and out-of-pocket throwaway (`26e492d`,
+  `d1f1d2f`); and the arms' numbers, `reports/adr-089-step6.md` and `.json` (`102dbac`, final at `4ffd059`).
+  Contracts: P18 (`debfab5`, doc only), P9 to P12 (`d9596ce`) and P20 (`ce6abaf`), under the owner's typed yes of
+  2026-11-28 16:48:24Z; P21 was never asked. All of it is behind the switch, which is OFF: `DEFAULT_TUNABLES` is
+  unchanged (census `fnv1a:365da48d`, digest `fnv1a:395a9ae2`), and the golden pins v1 to v7, the season path, the
+  step-0 filing (`FILED_DIGEST` `fnv1a:9a1c90e9`), `pocket-1.s1` to `pocket-1.s5a` (their pins replay byte for byte)
+  and every CLI file did not move against main `564e2a3`, as the full OFF table at `4ffd059` shows (ADR-089
+  Appendix K.2).
+- **What the arms showed** (graded as filed; nothing re-filed, tuned or re-run; ADR-089 Appendix K.3). The tool's
+  outcome: 0 build faults, 0 guard breaches, 8 graded misses, 0 D6 misses and 0 splits. Passing: the guard under
+  AM-12 (Z 0.74 gen, 0.50 flat), both mobility probes, the pursuer probe, the rescoring's falsifier, the structural
+  clauses, and `s6.mirror` under AM-14 (largest |z| 2.31 against 2.631). Missing, each on both seed sets and as the
+  planning forecast (step-6 plan section 11.3), on gen seed set 1 with set 2 beside: `s6.pressuredThrowaway` (18.22
+  and 15.54 throwaways per 100 pressured dropbacks against 7 to 11) and its falsifier (at most 15); `s6.throwaways`
+  (7.46 and 6.65 per 100 dropbacks against at most 5); `s6.rescoring` (3.88 and 3.14 sacks per 100 dropbacks against
+  0.3 to 1); `s6.failedScrambles` (27.93 and 18.72% of sacks against 5 to 15); `s6.cleanOutOfPocket` (5.63 and 4.92
+  per 100 clean dropbacks against 6 to 16); `s6.contactsInOut` (-63.31 and -63.16 points against -5 to 5); and the
+  ledger, `s6.falsifiers`. Each is a failed prediction for the owner. The Orchestrator's reading of their causes
+  (ADR-089 Appendix K.8 items 2 to 4): the deadline pick throws it away about 3 times in 4; the base was already
+  over the pressured band; the rescoring makes sacks of the many no-gain runs step 5a's break-out added; the escape
+  cap takes away clean escapes won on a repeat roll, against a real rate that counts play action; and the design has
+  no contact on a throw on the run.
+- **The 5a break-out numbers come back to the owner.** With every step-6 part, step 5a's missed `s5a.cleanScramble`
+  reads 2.41 per 100 clean dropbacks on flat and 1.37 on gen on the bench in step 5a's own count (set 2 2.39 and
+  1.25), against E9's 12.96 and 6.89 and the filed 2 to 6, and 0.81 and 0.44 on the box-score count, the count the
+  real 3.92 uses. The 5a verdict stays as filed, a failed prediction. The owner asked to revisit it after step 6
+  (2026-11-27 14:28:48Z), and J.6 item 1's two choices are now theirs: accept the miss as named and go on, or stop
+  for a design change filed before any re-run (ADR-089 Appendix K.5 and K.7 item 1).
+- **The owner's answers, and the open card.** HOLD for the spent case (the owner's words of 2026-11-27 20:59:04Z,
+  then **At step 7** at 21:41:50Z: the owner's own rule, the quarterback's call by Decision Making, Discipline and
+  Pocket Feel, is step 7's to build), **Only no-gain runs** for the scramble start (2026-11-28 16:49:40Z) and **Seen
+  for now** for a catcher he never saw (2026-11-27 21:00:01Z), all filed in AM-13. AM-14's card, "Grade step 6's
+  left-right check with a fairer test, written after the old one failed?" (2026-11-29 06:58:38Z), has no answer yet;
+  work goes on with its recommended option, Fairer test (ADR-089 Appendix K.9 and K.10).
+
+### Implied scope
+
+Derived by grep at this record's head, not recalled. Each line is `unruled` by this entry.
+
+- **The readers of step 6's facts outside `calibration/src/pocket`** (pattern
+  `OUT_OF_POCKET|scramble_drill|outsideTackleBox|failedScramble|pocket-1\.s6|\.outs\b` over each package's `src` and
+  `apps/game/src` at `4ffd059`): the engine's `sim/outs.ts`, `sim/passPlay.ts`, `sim/pocketRules.ts`,
+  `resolve/scramble.ts`, `stats/statline.ts`, `debug/renderPlay.ts`, `events.ts`, `tunables.ts` and `types.ts`;
+  calibration's `metrics/collect.ts` (its fold counts the failed-scramble sack by the marker),
+  `knownTruth/scaleSurface.ts` (the `scramble_drill` row), `export/cli.ts` and `season/main.ts`; and the game's
+  `playLog.ts` and `playDetail.ts`. `narrative`, `franchise`, `attributes` and `playbook` read none. `unruled`.
+- **A failed scramble is a sack in every reader, under the block only** (AM-13 item 7): the statline
+  (`stats/statline.ts:513-514`), calibration's fold (`metrics/collect.ts:1306`) and the play log read the
+  `PLAY_START` marker, which only `pocket.outs.failedScrambleSack` writes, so a season under `pocket-1.s6` counts
+  those runs as sacks and every other build counts as before. `unruled`.
+- **The leaves no step-6 arm grades:** the other spent-case answers, built and not played; the literal scramble
+  start, played as information only (H2L and HB2L); and the unseen catcher, refused before a die until P21.
+  `unruled` until step 7.
+- **The second grading at the winning clock** (step-6 plan section 13.2; AM-13's `secondGrading`): 13 arms and 26
+  arm-sets after the relocated step 5b, its records new files (`reports/adr-089-step6-at-winner.md` and `.json`),
+  its guard on a map that the entry relocating 5b files, AM-15 if nothing else is filed first (ADR-089 Appendix K,
+  K.10 note (g)). `unruled`.
+- **acc.mirror and s7.mirror** keep O10's rule, which cannot judge two runs that are different games at any step
+  (ADR-089 Appendix K, K.10 note (b)); acc.mirror goes to the owner before acceptance, and s7.mirror to step 7's own
+  entry. `unruled`.
+- **PARITY's lean** (`engine/src/sim/outs.ts:320`): about 0.7 points of its decisions to LEFT on flat (INFERRED),
+  from the faces that reach it, not a step-6 fault; a card-relative tie-break is an option for step 7, and
+  `outs.ts:298-299`'s comment goes with it. `unruled`.
+- **P10's doc** (`contracts/src/events.ts:680-688`) is wider than what the engine writes
+  (`engine/src/sim/passPlay.ts:902-908`; Guardian 1); the tighter wording goes with step 7's contracts ask.
+  `unruled`.
+- **`parsePocketArgs`** (`calibration/src/pocket/step0.ts:522-526`) routes by the first `--step` only; ruled a small
+  code fix with a test after step 6 (`orch/review-rulings.md`). `unruled` here.
+
+### Provenance of factual claims
+
+- **Default play unchanged:** MEASURED by the full OFF table at `4ffd059` against main `564e2a3` (`close2/off.md`,
+  2026-11-29 17:57:23Z to 20:19:00Z, 8,497 s of wall time, three lanes and then P-8 alone): 69 rows, 63 exit 0 and
+  the 6 runs of the three known reds exit 1, each the same red at head and base; P-8's `pnpm verify` exit 0 in
+  2,049.1 s, 10,480 tests passed, 0 failed and 118 skipped; the tree, the base copy and the data cache unchanged.
+  Before it, MEASURED twice: the check stage's OFF driver at `756bcf5` (`build/check.md`, 2026-11-28 13:07:28Z to
+  14:24:33Z, every row held but the known red P-5), with `pnpm verify` alone at `b3bd529` in 1,832 s; and the
+  pre-arm subset at `26e492d` (`lift/subset.md`, 21 rows, every one exit 0, P-18b's all-off block on 14 arms
+  "P18B-HOLDS"). ADR-089 Appendix K.2 gives each proof's time.
+- **P-5, `pocketRowsReal` and P-15** are red at head and base alike: P-5 and `pocketRowsReal` on the nflverse
+  ingest's data drift (ADR-089 Appendix J.2), P-15 entry 175's Finding 1. At `4ffd059` each is the same red at head
+  and base, MEASURED: the same exits, failing test, vitest "Failed Tests" block and counts, and the whole normalized
+  logs equal line for line (`close2/off.md` section 3; ADR-089 Appendix K.2).
+- **The pins:** MEASURED by `pocket -- --step 6 --digests` in two processes at `b67e8c3`, byte-identical (sha256
+  `64a2f794…928b`), and a third run in three processes whose merged stripped folds equal R-1's file byte for byte
+  (`rec/record.md`, `rec/pins.md`); `pocketS6Pins` 43 passed on the first 10 games and 43 under `FF_POCKET_ON=1`,
+  all 50.
+- **The arms:** `reports/adr-089-step6.md` (sha256 `533b5700…0a21`) and `.json` (sha256 `c3e7c9da…866a`), stamped
+  commit `cd2b855`, fingerprint `3bcef3895af225ce`, `dirty: false`, amendments `fnv1a:81f0dee9`; three shards in 2 h
+  23 min 42 s, F5's two fresh plays in separate processes (410 s and 415 s), each byte-identical to its shard's, and
+  the grade once in 4 s (`close2/records.md`). Their plays equal the first play's at `7cff812`: 78 of 78 records
+  equal but for their stamps (`close2/records.md` section 14).
+- **AM-14's rule:** its clause false alarm (4.3% to 5.5%) and power (77% to 81% at its stated sizes) MEASURED on the
+  first arms' games by two independent readers (`faults/mirror/mirror.md` section 6, `faults/verify/verify.md` item
+  2); checked independently four times before the re-play (ADR-089 Appendix K, K.10 item 7).
+- **The misses' causes** (ADR-089 Appendix K.8 items 2 to 4): INFERRED from the records' counts.
+
+### Premise ledger
+
+- **AM-11, AM-12 and AM-13** (J.9 to J.11; `e961959` and `0362409`; shown to the owner, not asked): the
+  Orchestrator's, CARRIED AS TESTIMONY until the owner reads them; AM-13's `ownersWord` holds the owner's three
+  answers word for word. Filed before any step-6 arm, CONFIRMED by commit order.
+- **AM-14** (K.10; `41300db`, corrected at `465c938`, `e2175cd` and `cd2b855`): the Orchestrator's, filed after the
+  first arms failed O10's rule, with their data in hand, and before the play of record, CONFIRMED by commit order;
+  CARRIED AS TESTIMONY, put to the owner on a card that has no answer yet. The pins CONFIRMED (`AMENDMENTS_DIGEST`,
+  `STEP6_AMENDMENTS_PIN`, `STEP5B_AMENDMENTS_PIN` and `RESELECT_VIEW_PIN` `fnv1a:81f0dee9`).
+- **The owner's answers** (the typed yes of 2026-11-28 16:48:24Z; HOLD, ZERO_GAIN_ONLY and SEEN): CARRIED AS
+  TESTIMONY. CONFIRMED in the build: the gate reads them from AM-13, and a block carrying the unseen answer is
+  refused before a die.
+- **The CHOSEN values** (K9's run margin 10, the side-aware catch's 10 and 15, the pursuer term's form, M5-P's cut
+  and pooling): CARRIED AS TESTIMONY; never fitted.
+- **The review's rulings** (`orch/review-rulings.md`: Guardian 1 to 3, N1 to N6 and the two committed proofs): the
+  Orchestrator's, CARRIED AS TESTIMONY.
+- **The plan's expectations:** the eight misses (step-6 plan sections 11.3 and 14 item 10) CONFIRMED;
+  `s6.falsifier.pressuredThrowaway` as borderline (about 15.2 and 13.9) REFUTED (18.22 and 15.54, a FAIL on both
+  sets); the revised 5a forecast (on step 5a's count about 2.7 flat and 1.8 gen, on the box score about 1 and 0.5;
+  J.8's note item 5) CONFIRMED within half a point (2.41 and 1.37; 0.81 and 0.44); the arms' time, about 3.6 hours
+  on three shards, REFUTED high (2 h 24 min).
+
+### What remains unjustified
+
+- **The eight graded misses:** ⛔ NEITHER. They go to the owner as failed predictions with both seed sets and both
+  leagues; no band moved and nothing was re-fitted (ADR-089 Appendix K.7 item 2).
+- **The 5a revisit:** ⛔ NEITHER until the owner chooses between J.6 item 1's two choices (K.7 item 1).
+- **AM-14's rule:** ⚠ RULED by the Orchestrator, pending the owner's card (K.7 item 8).
+- **acc.mirror:** ⛔ NEITHER. It keeps O10's rule, which no amendment may supersede, and needs the owner's own change
+  before acceptance (K.7 item 9).
+- **The reported rows over their bounds** (throws on the run, coverage sacks, clean-dropback sacks, the mobility
+  thirds): ⛔ NEITHER. Never graded at step 6 (K.8 items 6, 7 and 11).
+- **PARITY's lean:** ⚠ RULED not a step-6 fault, a reading for the Orchestrator to confirm (K.8 item 1); the
+  tie-break option goes to step 7.
+- **The block clock:** ⛔ NEITHER until step 5b, relocated after step 7, chooses it on the owner's new count; steps 6
+  and 7 play on the interim clock.
