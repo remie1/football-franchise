@@ -554,7 +554,7 @@ export function parsePocketArgs(argv: readonly string[], cwd: string = process.c
       case "--step": {
         const v = value();
         if (v !== "0" && v !== "1" && v !== "2" && v !== "3" && v !== "4") {
-          throw new SyntaxError(`ADR-089: steps 0, 1, 2, 3, 4, 5a, 5b and 6 are built (step 0's measurements and filing, step 1's to step 4's arms, step 5a's and step 5b's, and step 6's gate, which refuses until the step opens); --step ${v} is not`);
+          throw new SyntaxError(`ADR-089: steps 0, 1, 2, 3, 4, 5a, 5b and 6 are built (step 0's measurements and filing, the arms of steps 1 to 4, steps 5a and 5b, and step 6's open gate and arms harness); --step ${v} is not`);
         }
         step = v === "0" ? 0 : v === "1" ? 1 : v === "2" ? 2 : v === "3" ? 3 : 4;
         break;
