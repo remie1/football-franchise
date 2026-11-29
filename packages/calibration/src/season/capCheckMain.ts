@@ -1,5 +1,5 @@
 /**
- * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons] [--injured-reserve]`
+ * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons] [--injured-reserve] [--asks-from-bidders]`
  *
  * Plays the stand-in league for several seasons with the league year and the draft in the walk
  * (ADR-085 §7) and prints each year's money: how full teams are against the cap, dead money, each
@@ -14,6 +14,9 @@
  * and cut-down day judge the same seasons (step 13's seasons view, `LeagueYearConfig.aheadSeasons`; off by default).
  * `--injured-reserve` plays step 15's injured reserve and the season's signings, with the league file's
  * reserve lists (`DraftStepsConfig.injuredReserve`; needs `--injuries`; off by default).
+ * `--asks-from-bidders` has a free agent's ask come down only to what the teams that could sign him
+ * would pay, not to the room of a team that cannot fit him (step 14, `LeagueYearConfig.asksFromBidders`;
+ * needs `--market-prices offers`; off by default).
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -33,6 +36,7 @@ function parse(argv: readonly string[]) {
   let squadVeterans = false;
   let aheadSeasons = false;
   let injuredReserve = false;
+  let asksFromBidders = false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     const next = (): string => {
@@ -52,6 +56,7 @@ function parse(argv: readonly string[]) {
     else if (arg === "--squad-veterans") squadVeterans = true;
     else if (arg === "--ahead-seasons") aheadSeasons = true;
     else if (arg === "--injured-reserve") injuredReserve = true;
+    else if (arg === "--asks-from-bidders") asksFromBidders = true;
     else if (arg === "--market-prices") {
       const v = next();
       if (v !== "calendar" && v !== "offers") throw new SyntaxError("--market-prices is calendar or offers");
@@ -62,8 +67,9 @@ function parse(argv: readonly string[]) {
   if (league === undefined) throw new SyntaxError("--league <file> is required (the stand-in league)");
   if (!Number.isInteger(seasons) || seasons < 1) throw new SyntaxError("--seasons must be a whole number, 1 or more");
   if (injuredReserve && !injuries) throw new SyntaxError("--injured-reserve needs --injuries");
+  if (asksFromBidders && marketPrices !== "offers") throw new SyntaxError("--asks-from-bidders needs --market-prices offers");
   const players = development || injuries ? { development, injuries } : undefined;
-  return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, injuredReserve };
+  return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, injuredReserve, asksFromBidders };
 }
 
 const fromCaller = (path: string) => resolve(process.env.INIT_CWD ?? process.cwd(), path);
@@ -108,6 +114,7 @@ const market = {
   ...(args.marketPrices !== undefined ? { marketPrices: args.marketPrices } : {}), ...(args.veteranTape ? { veteranTape: true } : {}),
   ...(args.streetMarket ? { streetMarket: true } : {}), ...(args.squadVeterans ? { squadVeterans: true } : {}),
   ...(args.aheadSeasons ? { aheadSeasons: true } : {}), ...(args.injuredReserve ? { injuredReserve: true } : {}),
+  ...(args.asksFromBidders ? { asksFromBidders: true } : {}),
 };
 const years = runCapCheck({ seed: args.seed, file, seasons: args.seasons, onYear: print, weekOneSplit: true, ...(args.players ? { players: args.players } : {}), ...market });
 if (args.out) {

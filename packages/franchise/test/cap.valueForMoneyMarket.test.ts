@@ -281,3 +281,82 @@ describe("free agency's prices from the offers (step 14, switched off by default
     expect(JSON.stringify(on(offerSteps, people, VALUE))).toBe(JSON.stringify(on(offerSteps, people, VALUE)));
   });
 });
+
+describe("asks heard only from the teams that could sign him (step 14, switched off)", () => {
+  // The cap doc, "Prices, fixed on the team side" (2026-11-29): with "offers" prices, a man's ask comes
+  // down overnight only to what a team with room for him would pay (`LeagueYearConfig.asksFromBidders`).
+  const offerSteps = leagueYearSteps({ rate, cap, scouting: () => 100, marketPrices: "offers" });
+  const offSteps = leagueYearSteps({ rate, cap, scouting: () => 100, marketPrices: "offers", asksFromBidders: false });
+  const bidSteps = leagueYearSteps({ rate, cap, scouting: () => 100, marketPrices: "offers", asksFromBidders: true });
+  const calendarOn = leagueYearSteps({ rate, cap, scouting: () => 100, asksFromBidders: true });
+  const on = (s: typeof steps, people: LeaguePeople, day: CalendarStamp) => s.find((x) => x.id === "free-agency")!.run(people, ctxAt(day));
+  const paid = (r: ReturnType<typeof on>, id: string): number | undefined => {
+    const e = (r?.events ?? []).find((x) => x.type === "CONTRACT_SIGNED" && String(x.payload.player) === id);
+    return e?.type === "CONTRACT_SIGNED" ? Math.round(e.payload.value! / e.payload.years! / 1000) * 1000 : undefined;
+  };
+  const VALUE: CalendarStamp = { season: 2026, phase: "OFF_RESET_FA", week: 2, day: 1 };
+  const VALUE_NEXT: CalendarStamp = { season: 2026, phase: "OFF_RESET_FA", week: 3, day: 1 };
+  const SUMMER: CalendarStamp = { season: 2026, phase: "OFF_SUMMER", week: 1, day: 1 };
+  const SUMMER_NEXT: CalendarStamp = { season: 2026, phase: "OFF_SUMMER", week: 2, day: 1 };
+  const star = man("star", "WR", 84, 26, 4);
+  const thin = { t: teams[1]!, change: { WR: wr([70, 60, 55]) } };
+  // About $3.3M of room, and receivers on guaranteed money, too dear to cut to make more.
+  const tight = { t: teams[1]!, change: {
+    WR: [70, 60, 55].map((ovr): Seat => ({ position: "WR", ovr, guaranteed: true })),
+    QB: [{ position: "QB", ovr: 66, apy: 133_000_000, years: 1 }, { position: "QB", ovr: 60 }] as Seat[],
+  } };
+  // Three starting receivers better than him: he would be this team's fourth, worth less to it than his ask.
+  const deep = { t: teams[3]!, change: { WR: wr([82, 80, 78, 66, 64, 62]) } };
+  const backup = man("backup", "WR", 76, 27, 5);
+
+  it("off, absent or false, the market is as it was; with the date's prices the switch does nothing", () => {
+    const people = world([thin, { t: teams[2]!, change: { WR: wr([74, 66, 60, 58]) } }, deep], [star, backup, man("vet", "SS", 74, 34, 9)], 2027);
+    const short = world([tight], [star], 2027);
+    for (const w of [people, short]) {
+      for (const d of [VALUE, SUMMER]) {
+        expect(JSON.stringify(on(offSteps, w, d))).toBe(JSON.stringify(on(offerSteps, w, d)));
+        expect(JSON.stringify(on(calendarOn, w, d))).toBe(JSON.stringify(on(steps, w, d)));
+      }
+    }
+  });
+
+  it("on, a team that cannot fit him no longer lowers his ask: he keeps it", () => {
+    const people = world([tight], [star], 2027);
+    // Off, the team short of room sets tomorrow's ask (rule 4).
+    expect(on(offerSteps, people, SUMMER)!.people.freeAgentAsks).toEqual([{ player: star.bio.id, season: 2027, ask: expect.any(Number) }]);
+    // On, no team that could sign him named a price: nobody signs, no ask moves, and the next day is the same.
+    expect(on(bidSteps, people, SUMMER)).toBeUndefined();
+    expect(on(bidSteps, people, SUMMER_NEXT)).toBeUndefined();
+  });
+
+  it("on, a team with room that finds him worth less than it would offer names the pay at which he would be worth his price, and he comes down to it", () => {
+    const people = world([deep], [backup], 2027);
+    // His ask: what a team alone that wants him at it pays (rule 3).
+    const ask = paid(on(offerSteps, world([thin], [backup], 2027), VALUE), "backup")!;
+    expect(ask).toBeDefined();
+    // Off, the deep team passes and tells his agent nothing: his ask stays.
+    expect(on(offerSteps, people, VALUE)).toBeUndefined();
+    const first = on(bidSteps, people, VALUE);
+    expect(signedBy(first, "backup")).toEqual([]);
+    const carried = first!.people.freeAgentAsks!;
+    expect(carried).toEqual([{ player: backup.bio.id, season: 2027, ask: expect.any(Number) }]);
+    const most = carried[0]!.ask;
+    expect(most % 1000).toBe(0);
+    expect(most).toBeLessThan(ask);
+    expect(most).toBeGreaterThanOrEqual(minimumSalary(2027, 5, cap));
+    // At that price he is worth it to the team, and it signs him.
+    const next = on(bidSteps, first!.people, VALUE_NEXT);
+    expect(signedBy(next, "backup")).toEqual([String(deep.t.id)]);
+    expect(paid(next, "backup")!).toBeGreaterThanOrEqual(most);
+    expect(paid(next, "backup")!).toBeLessThan(ask);
+    expect(next!.people.freeAgentAsks).toEqual([]);
+  });
+
+  it("on, same people, day and seed: the same market", () => {
+    const people = world([tight, deep, { t: teams[2]!, change: { WR: wr([74, 66, 60, 58]) } }], [star, backup, man("pricey", "WR", 84, 26, 4)], 2027);
+    for (const d of [VALUE, SUMMER]) {
+      const r = on(bidSteps, people, d);
+      expect(JSON.stringify(on(bidSteps, people, d))).toBe(JSON.stringify(r));
+    }
+  });
+});

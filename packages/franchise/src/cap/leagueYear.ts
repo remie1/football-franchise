@@ -36,7 +36,7 @@ import { BASE_CAP, CASH_FLOOR, MAX_PRORATION_YEARS, POST_JUNE_1_DESIGNATIONS, RF
 import { ROOKIE_SCALE_2026 } from "./rookieScale2026.js";
 import { minimumContract, minimumSalary, tagContract, tagPrice, tenderPrice } from "./signings.js";
 import { REAL_STRUCTURE, ageFactorAt, apyOf, firstYearShareFor, guaranteedShare, marketCurves, realStructure, valuePlayer, veteranContract, type MarketCurves, type PriceList } from "./value.js";
-import { helpOf, pushedOut, valueForMoney } from "./valueForMoney.js";
+import { helpOf, pointPriceAt, pushedOut, valueForMoney } from "./valueForMoney.js";
 import { askingPrice, offerWorth, type MarketWindow } from "./negotiation.js";
 import { floorShortfall, planWithFloor, teamCapPlan, type CapPlan } from "./leaning.js";
 
@@ -171,6 +171,15 @@ export interface LeagueYearConfig {
    * the same seasons. Built switched off (default false) for the joint tuning with the aging work.
    */
   aheadSeasons?: boolean;
+  /**
+   * Free agency's "offers" prices (`marketPrices`), rule 4 heard only from the teams that could sign him
+   * (the cap doc, "Prices, fixed on the team side", 2026-11-29): overnight, a man's ask comes down to the
+   * most a team with room for him would pay, its offer or, when it finds him worth less than it would
+   * offer, the pay at which he would be worth his price. A team that cannot fit him no longer lowers it,
+   * as a real agent hears what teams would pay and does not cut his price for a team with no money. Built
+   * switched off (default false) for the joint tuning with the aging work; "calendar" prices ignore it.
+   */
+  asksFromBidders?: boolean;
 }
 
 /** The year's config with its view ahead. */
@@ -1054,7 +1063,9 @@ function carriedAsks(people: LeaguePeople, season: number): Map<string, number> 
  *        team's room, or that needs a swap, is not made;
  *     4. a man still unsigned at the day's end carries into his next market day the most any team that
  *        wanted him that day would have paid (its offer, or its room when it could not fit him), when
- *        that is less than his ask. His ask never drops inside a day.
+ *        that is less than his ask. His ask never drops inside a day. With `asksFromBidders`, only the
+ *        teams that could sign him count: its offer, or, from a team that found him worth less than it
+ *        would offer, the pay at which he would be worth his price; a team that could not fit him, none.
  */
 function freeAgency(
   people: LeaguePeople, ctx: DayStepContext, config: YearConfig, skillOf: (t: TeamId, p: LeaguePeople) => number,
@@ -1085,6 +1096,8 @@ function freeAgency(
   }
   const moves = [...(people.freeAgentMoves ?? [])];
   const offersPrice = config.marketPrices === "offers";
+  // "offers", rule 4 with `asksFromBidders`: only the teams that could sign him move his ask.
+  const bidders = offersPrice && config.asksFromBidders === true;
   const carried = offersPrice ? carriedAsks(people, season) : new Map<string, number>();
   const asks = new Map(pool.map((p) => {
     const cs = seasonsIn(p, season);
@@ -1103,7 +1116,8 @@ function freeAgency(
   const turnedDown = new Set<string>();
   const graded = new Map<string, number>();
   // "offers", rule 4: the most any team that wanted a man today would pay him, and, of the teams that
-  // could not fit him, the most such a team could (the lesser of its room and its limit).
+  // could not fit him, the most such a team could (the lesser of its room and its limit; not counted
+  // with `asksFromBidders`).
   const wantedAt = new Map<string, number>();
   const shortToday = new Map<string, number>();
   for (let round = 0; round < MARKET.rounds && pool.length > 0; round++) {
@@ -1209,7 +1223,16 @@ function freeAgency(
           seat = k.dead / Math.max(1, contract.years.filter((y) => !y.voidYear).length);
         }
         const value = valueForMoney({ position: pos, here, grade: g, apy: apyOf(contract), floor: dealFloor(contract, cs, config.cap), curve: curves.get(TAG_GROUP[pos]), extraCost: seat });
-        if (!hole && value < 0) continue;
+        if (!hole && value < 0) {
+          // `asksFromBidders`: a team with room that finds him worth less than it would offer still tells
+          // his agent the most it would pay, the pay at which he would be worth his price (value for money
+          // falls a dollar with each dollar of pay, where the market has a price for a point).
+          if (bidders && pointPriceAt(curves.get(TAG_GROUP[pos]), g) > 0) {
+            const most = Math.floor((apyOf(contract) + value) / 1000) * 1000;
+            if (most >= floor) wantedAt.set(String(p.bio.id), Math.max(wantedAt.get(String(p.bio.id)) ?? 0, most));
+          }
+          continue;
+        }
         if (offersPrice) wantedAt.set(String(p.bio.id), Math.max(wantedAt.get(String(p.bio.id)) ?? 0, apy));
         // "calendar": the biggest bargain first. "offers", rule 2: of the men worth their price, the one
         // who would help most first.
@@ -1272,7 +1295,7 @@ function freeAgency(
     const next = new Map(carried);
     for (const id of new Set([...wantedAt.keys(), ...shortToday.keys()])) {
       if (signed.has(id)) continue;
-      const most = Math.max(wantedAt.get(id) ?? 0, shortToday.get(id) ?? 0);
+      const most = Math.max(wantedAt.get(id) ?? 0, bidders ? 0 : shortToday.get(id) ?? 0);
       if (most > 0 && most < asks.get(id)!) next.set(id, Math.floor(most / 1000) * 1000);
     }
     for (const p of pool) {

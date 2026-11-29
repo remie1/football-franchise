@@ -128,6 +128,11 @@ export interface CapCheckInput {
   /** ADR-085 step 13's seasons view, for the league year and the draft (`LeagueYearConfig.aheadSeasons`). Absent or false, as before. */
   readonly aheadSeasons?: boolean;
   /**
+   * ADR-085 step 14, with "offers" prices: a man's ask comes down only to what the teams that could sign
+   * him would pay (`LeagueYearConfig.asksFromBidders`). Absent or false, as before.
+   */
+  readonly asksFromBidders?: boolean;
+  /**
    * ADR-085 step 15 part 2: injured reserve and the season's signings (`DraftStepsConfig.injuredReserve`),
    * with the league file's reserve lists on the teams (`StandInOptions.reserve`). Needs `players.injuries`.
    * Absent or false, as before.
@@ -609,6 +614,7 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.marketPrices === "offers" ? { priceList: "typical" as const } : {}),
         ...(input.veteranTape === true ? { veteranTape: true } : {}),
         ...(input.aheadSeasons === true ? { aheadSeasons: true } : {}),
+        ...(input.asksFromBidders === true ? { asksFromBidders: true } : {}),
       },
       draft: {
         rate, makeClass, cap,
