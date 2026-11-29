@@ -1,16 +1,18 @@
 /**
  * ADR-089 STEP 6: THE HARNESS (step-6 plan §3.2, K2; §7, §8.2, §10.3), with nothing played: step 6's
- * gate waits on `pocket-1.s6`'s record, so every play is a fake returning `s6Synthetic.ts`'s
- * records. P9 to P12 and P20 are in contracts since the lift, so the arms build with the build's
- * flags under the seen answer; P21 is not, so under the unseen one they build only with a test's own
- * petitions (`STEP6_PETITIONS_GRANTED`). The committed amendments file is only read: AM-13 is filed
- * with the owner's three answers (J.11) and the committed file opens the preflight under
- * `STEP6_AMENDMENTS_PIN`; a test that needs other answers or a refusal reads a copy whose AM-13 is a
- * stand-in (`s6StandIn.ts`), carrying the answers the test gives, never a recorded answer.
+ * gate is open since the bundle-record commit recorded `pocket-1.s6`, and every play here is a fake
+ * returning `s6Synthetic.ts`'s records. P9 to P12 and P20 are in contracts since the lift, so the
+ * arms build with the build's flags under the seen answer; P21 is not, so under the unseen one they
+ * build only with a test's own petitions (`STEP6_PETITIONS_GRANTED`). The committed amendments file
+ * is only read: AM-13 is filed with the owner's three answers (J.11) and the committed file opens the
+ * preflight under `STEP6_AMENDMENTS_PIN`; a test that needs other answers or a refusal reads a copy
+ * whose AM-13 is a stand-in (`s6StandIn.ts`), carrying the answers the test gives, never a recorded
+ * answer.
  *
- *  1. The gate at this head refuses the run, F5's second fresh play and R-1 before anything plays,
- *     on the bundle's record alone, and makes no cache; then the preflight, the arms' build (P21
- *     out, under the unseen answer) and a dirty tree refuse in that order;
+ *  1. The gate at this head is open; without the bundle's record (the records seam) it refuses the
+ *     run, F5's second fresh play and R-1 before anything plays, on that record alone, and makes no
+ *     cache; then the preflight, the arms' build (P21 out, under the unseen answer) and a dirty tree
+ *     refuse in that order;
  *     a shortened corpus never reaches the cache or the records (the run takes none, and the cache
  *     refuses a record played on one).
  *  2. The preflight refuses each condition alone, by name: the filing, the amendments file (missing,
@@ -28,7 +30,8 @@
  *  4. The run with fakes: shards, the cache read back, the grade once every target and F5's second
  *     fresh plays are there (or the commands it waits on), the report and the measures, one seed set,
  *     and each refusal of a cached record, of a fresh play and of a committed report from a dirty tree.
- *  5. R-1's stamp, the empty pin scaffold tied to the bundle's record, and the replays' references.
+ *  5. R-1's stamp, the pin scaffold tied to the bundle's record (empty at the bundle-record commit,
+ *     filled in the next), and the replays' references.
  */
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -179,19 +182,19 @@ function runOptions(dir: string, calls: PlayCall[], thirdCalls: SeedSet[], lines
 const NOT_YOURS = "nothing plays";
 
 describe("refused before anything plays, in order: the gate, the preflight, the arms, a dirty tree", () => {
-  it("the gate at this head refuses the run, F5's second fresh play and R-1 on the bundle's record alone, and makes no cache", () => {
-    const refusal = step6GateRefusal(step6GateState())!;
+  it("the gate at this head is open (the bundle is recorded); without the record (the records seam) it refuses the run, F5's second fresh play and R-1 on the bundle's record alone, and makes no cache", () => {
+    expect(step6GateRefusal(step6GateState())).toBeUndefined();
+    const shut: Step6GateState = { ...step6GateState(), s6Digest: undefined };
+    const refusal = step6GateRefusal(shut)!;
     expect(refusal).toMatch(/: it waits for \(5\) pocket-1\.s6 recorded \(POCKET_1_S6_DIGEST is unset\)\. Nothing has played and no cache was made$/);
     // Since the lift no petition is waited on: the seen answer needs none of P21. Since AM-13 item 3 holds.
     expect(step6GateState().petitionsOut).toEqual([]);
     expect(refusal).not.toMatch(/\((1|2|3|4)\) /);
     const dir = freshDir("gate");
     const calls: PlayCall[] = [];
-    const { gate: _g, ...noGate } = runOptions(dir, calls, [], []);
-    void _g;
-    expect(() => runStep6(noGate)).toThrow(refusal);
-    expect(() => playStep6Fresh({ seedSet: 1, filedPath: FILED, amendmentsPath: SI.path, env: ENV, preflight: { pin: SI.pin }, play: fakePlayer(calls) })).toThrow(refusal);
-    expect(() => runStep6Digests({ filedPath: FILED, amendmentsPath: SI.path, node: "v22", preflight: { pin: SI.pin }, petitions: STEP6_PETITIONS_GRANTED })).toThrow(refusal);
+    expect(() => runStep6({ ...runOptions(dir, calls, [], []), gate: shut })).toThrow(refusal);
+    expect(() => playStep6Fresh({ seedSet: 1, filedPath: FILED, amendmentsPath: SI.path, env: ENV, gate: shut, preflight: { pin: SI.pin }, play: fakePlayer(calls) })).toThrow(refusal);
+    expect(() => runStep6Digests({ filedPath: FILED, amendmentsPath: SI.path, node: "v22", gate: shut, preflight: { pin: SI.pin }, petitions: STEP6_PETITIONS_GRANTED })).toThrow(refusal);
     expect(calls).toEqual([]);
     expect(existsSync(join(dir, "cache"))).toBe(false);
   });
@@ -528,10 +531,12 @@ describe("the run with fakes: the cache, the grade, the report and the measures"
       expect(c.thirdOf, c.id).toBe(true);
       expect(c.arm, c.id).toBe((STEP6_ARM_IDS as readonly string[]).includes(c.id) ? c.id : undefined);
     }
-    // The grade: the only fault is S-8' on H0, since pocket-1.s6 is not recorded in this build.
+    // The grade: no fault. S-8' holds on H0 since the bundle-record commit recorded pocket-1.s6 (until
+    // then it was the only fault, H0's overlay digest against an unset POCKET_1_S6_DIGEST).
     const g = second.grade!.sections;
-    expect(POCKET_1_S6_DIGEST).toBeUndefined();
-    expect(g.outcome.faults).toEqual([`S-8': H0's overlay digest ${String(armOf("H0").overlayDigest)} is not POCKET_1_S6_DIGEST undefined`]);
+    expect(POCKET_1_S6_DIGEST).toBe(armOf("H0").overlayDigest);
+    expect(g.outcome.faults).toEqual([]);
+    expect(g.replays).toContain(`S-8': H0's overlay digest ${String(POCKET_1_S6_DIGEST)} equals POCKET_1_S6_DIGEST ${String(POCKET_1_S6_DIGEST)}`);
     expect(g.replays).toContain(`S-8': F5's overlay digest ${String(POCKET_1_S5A_DIGEST)} equals POCKET_1_S5A_DIGEST ${String(POCKET_1_S5A_DIGEST)}`);
     expect(g.replays).toContain("F5 set 1: two fresh plays in separate processes identical");
     expect(g.replays).toContain("D1 set 2 gen: equals its record");
@@ -634,19 +639,28 @@ describe("R-1's stamp, the empty pin scaffold, the references", () => {
     expect(() => runStep6Digests({ filedPath: FILED, amendmentsPath: SI.path, node: "v22", gate: OPEN, preflight: { pin: SI.pin }, petitions: STEP6_PETITIONS_GRANTED, arms: ["F5" as S6PinArmId] })).toThrow(new RangeError("F5 is not a step-6 arm"));
   });
 
-  it("POCKET_1_S6_PINS is null, measured nowhere and stripping nothing, while pocket-1.s6 is unrecorded (its petitions in since the lift, P21 aside)", () => {
-    expect(POCKET_1_S6_PINS).toBeNull();
-    expect(POCKET_1_S6_PINS_MEASURED_AT).toBeNull();
+  it("POCKET_1_S6_PINS, on pocket-1.s6's record: measured nowhere while null (the bundle-record commit), and once filled (the commit after) measured at a named tree with every arm R-1 plays at its stamp; stripping nothing (its petitions in since the lift, P21 aside)", () => {
     expect(POCKET_1_S6_PIN_STRIP).toEqual([]);
     expect(S6_PIN_ARM_IDS).toEqual(["H0", "H1", "H2", "H3", "H4", "H5", "H6", "H7", "H8", "H9", "H10", "H11", "H12", "H13", "H14", "H15", "H2L", "H0M", "HB0", "HB2L"]);
     expect(S6_PIN_ARM_IDS.every((id) => (STEP6_ARM_IDS as readonly string[]).includes(id))).toBe(true);
-    // The tie: the pins are filled only after the bundle-record commit records the digest; the lift set
-    // the flags (P9 to P12 and P20 true, P21 false) and recorded nothing.
-    expect(POCKET_1_S6_DIGEST).toBeUndefined();
+    // The record the pins are filled on: the bundle-record commit recorded the digest, which H0
+    // (pocket-1.s6 itself) carries; the lift set the flags (P9 to P12 and P20 true, P21 false).
+    expect(POCKET_1_S6_DIGEST).toBe("fnv1a:63141794");
+    expect(s6PinStampOf(armOf("H0")).overlayDigest).toBe(POCKET_1_S6_DIGEST);
     expect(step6PetitionsUnder({})).toEqual({ P9: true, P10: true, P11: true, P12: true, P20: true, P21: false });
     expect(step6PetitionsOut()).toEqual([]);
     expect(step6PetitionsOut("UNSEEN_IF_UNREGISTERED")).toEqual(["P21"]);
-    expect(POCKET_1_S6_PINS === null).toBe(POCKET_1_S6_DIGEST === undefined);
+    // The tie: while the pins are null they are measured nowhere; once filled they name the tree they
+    // were measured at and hold every arm R-1 plays, each at the stamp this build gives it.
+    if (POCKET_1_S6_PINS === null) {
+      expect(POCKET_1_S6_PINS_MEASURED_AT).toBeNull();
+    } else {
+      expect(POCKET_1_S6_PINS_MEASURED_AT).toMatch(/^[0-9a-f]{7,40}$/);
+      expect(POCKET_1_S6_PINS.measuredAt).toBe(POCKET_1_S6_PINS_MEASURED_AT);
+      expect([POCKET_1_S6_PINS.rules, POCKET_1_S6_PINS.caller]).toEqual([POCKET_1_S6_RULES, STEP1_CALLER]);
+      expect(Object.keys(POCKET_1_S6_PINS.arms)).toEqual([...S6_PIN_ARM_IDS]);
+      for (const id of S6_PIN_ARM_IDS) expect(POCKET_1_S6_PINS.arms[id].stamp, id).toEqual(s6PinStampOf(armOf(id)));
+    }
   });
 
   it("the replays' references: D1 from step 4's committed records, E9 from step 5a's", () => {

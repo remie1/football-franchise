@@ -1,15 +1,16 @@
 /**
  * ADR-089 step 6: THE SMOKE (step-6 plan 10.1 item 8; check.md S-2 and the Orchestrator's ruling 3).
  *
- * The smoke runs before the bundle is recorded (item 9), and until then the gate's item 5 refuses
- * `pocket -- --step 6`, so the smoke is this test and not a flag of the command (a flag would need a
- * gate bypass). It plays H0, built under AM-13's answers, on the generated league's weeks 1 and 2 of
- * seed set 1 through the harness's own per-arm play-and-fold path (`playStep6Arm`: step 4's record
- * through step 5's play, with step 5's folds and step 6's on every game: the rows, the counts, the
- * proofs S-11 to S-20, S-14 on its agreement arm, M5's games and the movement cross-check). The
- * harness plays both leagues, so the flat league's first 32 games (weeks 1 and 2 of its round robin)
- * come with them. Nothing is written: no cache (`runStep6` takes no corpus, and refuses one) and no
- * record; the record stays in memory.
+ * The smoke ran before the bundle was recorded (item 9), when the gate's item 5 refused
+ * `pocket -- --step 6`, so the smoke is this test and not a flag of the command (a flag would have
+ * needed a gate bypass); since the bundle-record commit it holds S-8' on H0 too (H0's overlay digest
+ * is `POCKET_1_S6_DIGEST`). It plays H0, built under AM-13's answers, on the generated league's
+ * weeks 1 and 2 of seed set 1 through the harness's own per-arm play-and-fold path (`playStep6Arm`:
+ * step 4's record through step 5's play, with step 5's folds and step 6's on every game: the rows,
+ * the counts, the proofs S-11 to S-20, S-14 on its agreement arm, M5's games and the movement
+ * cross-check). The harness plays both leagues, so the flat league's first 32 games (weeks 1 and 2 of
+ * its round robin) come with them. Nothing is written: no cache (`runStep6` takes no corpus, and
+ * refuses one) and no record; the record stays in memory.
  *
  * It holds that no fold threw, that every proof read on both leagues has no fault, that the grade's
  * proofs and fold checks over H0 alone fail nothing (the grade of a partial run, every clause H0 does
@@ -159,6 +160,10 @@ describe.skipIf(waiting.length > 0)(`ADR-089 step 6: the smoke, H0 on the genera
         const g = gradeStep6({ records: new Map([["H0", { 1: record }]]), file, guard, oneSet: 1, s5aDigest: POCKET_1_S5A_DIGEST, s6Digest: POCKET_1_S6_DIGEST });
         const failing = g.sections.proofs.filter((p) => p.verdict === "FAIL").map((p) => `${p.id}: ${p.detail}`);
         expect(failing, failing.join(" | ")).toEqual([]);
+        // S-8' on H0: its overlay digest is the recorded POCKET_1_S6_DIGEST (since the bundle-record commit).
+        expect(record.stamp.overlayDigest).toBe(POCKET_1_S6_DIGEST);
+        expect(g.sections.replays).toContain(`S-8': H0's overlay digest ${String(POCKET_1_S6_DIGEST)} equals POCKET_1_S6_DIGEST ${String(POCKET_1_S6_DIGEST)}`);
+        expect(g.sections.outcome.faults.filter((f) => f.startsWith("S-8'"))).toEqual([]);
         // CF-2: every structural counter of steps 1 to 5 the record carries is 0, but the two UNASSERTED.
         const inherited = inheritedCounters(record);
         expect(Object.keys(inherited).sort()).toEqual([...INHERITED_COUNTERS].sort());

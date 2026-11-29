@@ -9,20 +9,24 @@
  *     earlier step's run list takes one, and `armById` refuses each by name. Since K1 (plan §3.2)
  *     each is defined, and since the lift its petitions are in (P21 aside), so `armById` refuses each
  *     as the step-6 harness's alone (`pocketStep6Arms.test.ts`).
- *  2. The name `pocket-1.s6` is refused: `rulesTunables` refuses it by name, it is not an engine
- *     rules name, and `POCKET_1_S6_DIGEST` is unset. K0 left it unstamped; since K1 (plan §3.2) it is
- *     a stamped name, for the step-6 harness's arms, whose trees `checkStamp` passes since the lift
- *     and refuses while a test withholds a petition (`engineRulesS6.test.ts`).
+ *  2. The name `pocket-1.s6`: K0 left it unstamped and refused by name; since K1 (plan §3.2) it is a
+ *     stamped name, for the step-6 harness's arms, whose trees `checkStamp` passes since the lift and
+ *     refuses while a test withholds a petition (`engineRulesS6.test.ts`); since the bundle-record
+ *     commit (plan §10.1 item 9) `POCKET_1_S6_DIGEST` is recorded, the name is an engine rules name
+ *     and `rulesTunables` builds it. Without the record (the records seam) it is refused by name, as
+ *     it was before that commit.
  *  3. `--step 6` is parsed (`parseStep6Args`: the run flags, `--fresh-base`, `--digests`; no
  *     `--after-owner`), and step 6's gate (`step6.ts`) refuses before anything plays, naming every
  *     condition it waits for; on synthetic states it opens only when all five hold, for every option of
  *     each of the owner's three questions, so no answer is privileged. With AM-11, AM-12 and AM-13
  *     filed it reads the owner's words on the 5a miss, AM-12's guard and the owner's three answers
- *     (HOLD, ZERO_GAIN_ONLY, SEEN) from the file, the step-6 view is pinned (STEP6_AMENDMENTS_PIN),
- *     and it waits for the recorded bundle alone (item 5); since the lift it waits on no petition (P21
- *     only under an "unseen" answer). A synthetic open gate reaches the harness, whose preflight
- *     passes on the committed file, and the arms' plan refuses an arm not in the run before anything
- *     plays.
+ *     (HOLD, ZERO_GAIN_ONLY, SEEN) from the file and the step-6 view is pinned (STEP6_AMENDMENTS_PIN);
+ *     it waited for the recorded bundle alone (item 5) until the bundle-record commit, and since then
+ *     it is open on this build (since the lift it waits on no petition, P21 only under an "unseen"
+ *     answer); without the record (the records seam) it refuses on item 5 alone. This build's open
+ *     gate reaches the harness, whose preflight passes on the committed file, and the arms' plan
+ *     refuses an arm not in the run before anything plays; the command line refuses such an arm
+ *     before the gate.
  *  4. Step 5b's pin is its view under the played order, the whole file in this build, so
  *     `--step 5b --digests` keeps its preflight; 5b is still held by the owner's Wait.
  */
@@ -71,6 +75,7 @@ import {
   RECOMMENDED_OUTS_OPTIONS,
   rulesTunables,
   stampedRulesNamed,
+  step6RulesRefusal,
   type StampedRules,
 } from "../src/pocket/rules.js";
 import { parsePocketArgs, parseStep6Args, pocketCommand, STEP6_AFTER_OWNER_REFUSAL } from "../src/pocket/step0.js";
@@ -193,22 +198,26 @@ describe("step 6's arm ids, named and inert (plan §3.1 item 2, §5)", () => {
   });
 });
 
-describe("the name pocket-1.s6, refused by name until recorded (plan §1.1, §3.1 item 3; stamped since K1, §3.2)", () => {
-  it("rulesTunables refuses it by name; it is not an engine rules name, it is a stamped one since K1, and its digest is unset", () => {
+describe("the name pocket-1.s6, recorded at the bundle-record commit (plan §1.1, §3.1 item 3, §10.1 item 9; stamped since K1, §3.2)", () => {
+  it("rulesTunables builds it at its recorded digest; it is an engine rules name since its record and a stamped one since K1; without the record (the records seam) it is refused by name, as it was before", () => {
     expect(POCKET_1_S6_RULES).toBe("pocket-1.s6");
-    expect(() => rulesTunables(POCKET_1_S6_RULES)).toThrow(EngineRulesError);
-    expect(() => rulesTunables(POCKET_1_S6_RULES)).toThrow(POCKET_1_S6_REFUSAL);
-    expect(POCKET_1_S6_REFUSAL).toMatch(/^pocket-1\.s6 is named but not recorded: it is recorded after step 6's bundle commit/);
-    expect(POCKET_1_S6_DIGEST).toBeUndefined();
-    expect(isEngineRules(POCKET_1_S6_RULES)).toBe(false);
-    // K1 stamps the name (the step-6 harness's arms); a run still cannot name it, and checkStamp
-    // passes its trees since the lift, the unseen answer's leaf aside (engineRulesS6.test.ts).
+    expect(POCKET_1_S6_DIGEST).toBe("fnv1a:63141794");
+    expect(rulesTunables(POCKET_1_S6_RULES).engineRules).toEqual({ name: POCKET_1_S6_RULES, overlayDigest: POCKET_1_S6_DIGEST });
+    expect(isEngineRules(POCKET_1_S6_RULES)).toBe(true);
+    // K1 stamped the name (the step-6 harness's arms); checkStamp passes its trees since the lift, the
+    // unseen answer's leaf aside (engineRulesS6.test.ts); since its record a run may name it too.
     expect(isStampedRules(POCKET_1_S6_RULES)).toBe(true);
-    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a"]);
-    expect(() => engineRulesNamed(POCKET_1_S6_RULES, "--engine-rules")).toThrow(/^--engine-rules: engine rules "pocket-1\.s6" are not in this build/);
+    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s6"]);
+    expect(engineRulesNamed(POCKET_1_S6_RULES, "--engine-rules")).toBe(POCKET_1_S6_RULES);
     expect(stampedRulesNamed(POCKET_1_S6_RULES, "stamp")).toBe(POCKET_1_S6_RULES);
+    // The refusal it had until the bundle-record commit, through the records seam.
+    expect(step6RulesRefusal(POCKET_1_S6_RULES)).toBeUndefined();
+    expect(step6RulesRefusal(POCKET_1_S6_RULES, {})).toBe(POCKET_1_S6_REFUSAL);
+    expect(POCKET_1_S6_REFUSAL).toMatch(/^pocket-1\.s6 is named but not recorded: it is recorded after step 6's bundle commit/);
     // Another unknown name keeps today's words.
+    expect(() => rulesTunables("pocket-1.s7" as unknown as StampedRules)).toThrow(EngineRulesError);
     expect(() => rulesTunables("pocket-1.s7" as unknown as StampedRules)).toThrow(/^no bundle for engine rules pocket-1\.s7$/);
+    expect(() => engineRulesNamed("pocket-1.s7", "--engine-rules")).toThrow(/^--engine-rules: engine rules "pocket-1\.s7" are not in this build/);
   });
 });
 
@@ -250,7 +259,7 @@ describe("--step 6, parsed (plan §3.1 item 5, §9)", () => {
 });
 
 describe("step 6's gate (plan §10.3), refusing before anything plays", () => {
-  it("this build's state: the 5a records are final with no fault or breach and one graded miss, answered in AM-11's gate; AM-12 is step 6's guard; AM-13 holds the owner's three answers and the step-6 view is pinned; the bundle is not recorded", () => {
+  it("this build's state: the 5a records are final with no fault or breach and one graded miss, answered in AM-11's gate; AM-12 is step 6's guard; AM-13 holds the owner's three answers and the step-6 view is pinned; the bundle is recorded", () => {
     const st = step6GateState();
     expect(st.s5aFinal).toBe(true);
     expect(st.s5aRecordProblem).toBeUndefined();
@@ -267,15 +276,18 @@ describe("step 6's gate (plan §10.3), refusing before anything plays", () => {
     expect(st.readings).toEqual({ answers: { spentChecklist: "HOLD", scrambleStart: "ZERO_GAIN_ONLY", seen: "SEEN" } });
     expect(step6AnswersProblem(st.readings?.answers)).toBeUndefined();
     expect(st.petitionsOut).toEqual([]);
-    expect(st.s6Digest).toBeUndefined();
+    // Item 5 reads the recorded literal (the bundle-record commit, plan §10.1 item 9).
+    expect(st.s6Digest).toBe(POCKET_1_S6_DIGEST);
+    expect(st.s6Digest).toBe("fnv1a:63141794");
   });
 
-  it("refuses this build on the recorded bundle alone (item 5), the other four conditions holding", () => {
+  it("opens on this build, every condition holding; without the record (the records seam) it refuses on item 5 alone, as it did before the bundle-record commit", () => {
     const st = step6GateState();
-    expect(step6GateWaits(st)).toEqual(["(5) pocket-1.s6 recorded (POCKET_1_S6_DIGEST is unset)"]);
-    expect(step6GateRefusal(st)).toBe("ADR-089 step 6: refused before anything plays (the gate, plan §10.3): it waits for (5) pocket-1.s6 recorded (POCKET_1_S6_DIGEST is unset). Nothing has played and no cache was made");
-    // With the bundle recorded the gate would open: nothing else waits.
-    expect(step6GateWaits({ ...st, s6Digest: "fnv1a:s6" })).toEqual([]);
+    expect(step6GateWaits(st)).toEqual([]);
+    expect(step6GateRefusal(st)).toBeUndefined();
+    const shut: Step6GateState = { ...st, s6Digest: undefined };
+    expect(step6GateWaits(shut)).toEqual(["(5) pocket-1.s6 recorded (POCKET_1_S6_DIGEST is unset)"]);
+    expect(step6GateRefusal(shut)).toBe("ADR-089 step 6: refused before anything plays (the gate, plan §10.3): it waits for (5) pocket-1.s6 recorded (POCKET_1_S6_DIGEST is unset). Nothing has played and no cache was made");
   });
 
   it("opens only when all five conditions hold, for every option of each of the owner's three questions", () => {
@@ -371,27 +383,37 @@ describe("step 6's gate (plan §10.3), refusing before anything plays", () => {
     expect(step6ViewFacts(amendmentsAtStep(filedWhole, "5a"))).toEqual({});
   });
 
-  it("step6Command refuses before anything plays, whatever the arguments, and makes no cache; an open gate passes the preflight and still plays nothing when the plan refuses its arms", async () => {
+  it("step6Command refuses before anything plays on a gate that waits (the records seam), whatever the arguments, and makes no cache; this build's open gate passes the preflight and still plays nothing when the plan refuses its arms; the command line refuses such an arm before the gate", async () => {
     const cache = join(scratch, "cache");
     const lines: string[] = [];
     const log = (line: string): void => {
       lines.push(line);
     };
-    const refusal = step6GateRefusal(step6GateState())!;
+    // The records seam: this build's state without the record, the gate as it read before the bundle-record commit.
+    const shut: Step6GateState = { ...step6GateState(), s6Digest: undefined };
+    const refusal = step6GateRefusal(shut)!;
+    expect(refusal).toBe("ADR-089 step 6: refused before anything plays (the gate, plan §10.3): it waits for (5) pocket-1.s6 recorded (POCKET_1_S6_DIGEST is unset). Nothing has played and no cache was made");
     for (const args of [parseStep6Args(["--step", "6", "--cache", cache]), parseStep6Args(["--step", "6", "--digests", "--out", join(scratch, "d.json")]), parseStep6Args(["--step", "6", "--fresh-base", "2", "--out", join(scratch, "f.json")])]) {
-      await expect(step6Command(args, log)).rejects.toThrow(refusal);
+      await expect(step6Command(args, log, shut)).rejects.toThrow(refusal);
     }
-    await expect(pocketCommand(["--step", "6", "--cache", cache])).rejects.toThrow(refusal);
+    // The command line parses --arms before the gate is read, so an arm not in step 6's run is refused there.
+    await expect(pocketCommand(["--step", "6", "--arms", "Z9", "--cache", cache])).rejects.toThrow(/^--arms: Z9 is not an arm \(step 6's: D1, F5, E9, H0 to H15, /);
     expect(existsSync(cache)).toBe(false);
     expect(existsSync(join(scratch, "d.json")) || existsSync(join(scratch, "f.json"))).toBe(false);
     expect(lines).toEqual([]);
-    // A synthetic open gate reaches the harness: the preflight passes on the committed file (the
-    // step-6 view is pinned since AM-13 is filed), and the arms' plan refuses an arm not in step 6's
-    // run before any arm is built, any cache is made or anything plays.
-    await expect(step6Command({ step: 6, cache, arms: ["Z9" as ArmId] }, log, OPEN)).rejects.toThrow(/^--arms: Z9 is not in step 6's run \(D1, F5, E9, H0, /);
+    // This build's gate is open, so the harness is reached: the preflight passes on the committed file
+    // (the step-6 view is pinned since AM-13 is filed), and the arms' plan refuses an arm not in step
+    // 6's run before any arm is built, any cache is made or anything plays.
+    expect(step6GateRefusal(step6GateState())).toBeUndefined();
+    await expect(step6Command({ step: 6, cache, arms: ["Z9" as ArmId] }, log)).rejects.toThrow(/^--arms: Z9 is not in step 6's run \(D1, F5, E9, H0, /);
     expect(lines).toHaveLength(2);
     expect(lines[0]).toBe("ADR-089 step 6: the arms: the gate is open");
     expect(lines[1]).toMatch(/^pocket step 6: fingerprint \S+; commit \S+/);
+    expect(existsSync(cache)).toBe(false);
+    // A synthetic open gate does the same.
+    await expect(step6Command({ step: 6, cache, arms: ["Z9" as ArmId] }, log, OPEN)).rejects.toThrow(/^--arms: Z9 is not in step 6's run \(D1, F5, E9, H0, /);
+    expect(lines).toHaveLength(4);
+    expect(lines[2]).toBe("ADR-089 step 6: the arms: the gate is open");
     expect(existsSync(cache)).toBe(false);
     // Before AM-13 the same open gate stopped at the preflight, on the unpinned view.
     expect(step6PinRefusal(amendmentsDigest(amendmentsAtStep(whole(), "6")), null)).toMatch(/is not pinned \(STEP6_AMENDMENTS_PIN is set when AM-13, step 6's readings, is filed\)$/);

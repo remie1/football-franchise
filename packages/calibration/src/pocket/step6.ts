@@ -24,12 +24,13 @@
  *        item 4: contracts-guardian's second reading (`guardian-2.md`) ruled P20 needed and P21
  *        needed only for "unseen";
  *     5. `pocket-1.s6` is recorded (`POCKET_1_S6_DIGEST`).
- *    In this build it refuses on item 5 alone: `pocket-1.s6` is not recorded. AM-13 is filed with the
- *    owner's three answers (HOLD, ZERO_GAIN_ONLY and SEEN; ADR-089 Appendix J, J.11) and the step-6
- *    view is pinned, so item 3 holds; P9 to P12 and P20 are in contracts since the step-6 lift, so
- *    item 4 waits on nothing under the owner's "seen" (P21, which only "unseen" needs, was never
- *    asked). The gate reads the package and plays nothing; no cache is made, no record is written and
- *    no clock is read.
+ *    In this build it is open. Step 6's bundle-record commit (step-6 plan §10.1 item 9) recorded
+ *    `pocket-1.s6` (`POCKET_1_S6_DIGEST`), so item 5 holds; until then the gate refused on item 5
+ *    alone. AM-13 is filed with the owner's three answers (HOLD, ZERO_GAIN_ONLY and SEEN; ADR-089
+ *    Appendix J, J.11) and the step-6 view is pinned, so item 3 holds; P9 to P12 and P20 are in
+ *    contracts since the step-6 lift, so item 4 waits on nothing under the owner's "seen" (P21, which
+ *    only "unseen" needs, was never asked). The gate reads the package and plays nothing; no cache is
+ *    made, no record is written and no clock is read.
  *  - **The preflight** (`preflightStep6`), once the gate is open: the filing digests to
  *    `STEP0_FILED_DIGEST`; the amendments file loads whole, its step-3, step-4 and step-5a views
  *    unchanged and its step-6 view pinned; AM-12 maps step 6's guard on the S5 class view with every
@@ -49,8 +50,9 @@
  *    second process the operator runs when the harness prints its command (`--fresh-base`; library
  *    code never starts a process).
  *  - **R-1** (`--digests`): the golden 50 games a league under the arms R-1 names (`S6_PIN_ARM_IDS`),
- *    with the first-10 folds the suite reads, no cache; R-2's pins (`s6Pins.ts`) are filled from two
- *    processes' byte-identical outputs after the lift.
+ *    with the first-10 folds the suite reads, no cache. R-1 runs at the bundle-record commit, in two
+ *    processes whose outputs must be byte-identical, and R-2's pins (`s6Pins.ts`) are filled from
+ *    them in the next commit.
  *  - **No wall-clock, host or path field** in any record or file, and no clock is read here.
  */
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
@@ -812,8 +814,9 @@ export function s6PinStampOf(arm: Step6Arm): S6PinStamp {
  * R-1: the golden 50 games a league under the arms R-1 names (`S6_PIN_ARM_IDS`), each with its tree,
  * its probes' overrides and its mirror, folded as the step-5 pins fold them (`foldDigests` of each
  * game's `gameDigest` and `gameBytesDigest`, with the same folds over the first 10), no cache. Refused,
- * before anything plays, by the gate, the preflight and the arms' build; R-2 fills `POCKET_1_S6_PINS`
- * from two processes' byte-identical outputs after the lift.
+ * before anything plays, by the gate, the preflight and the arms' build. R-1 runs at the bundle-record
+ * commit, and R-2 fills `POCKET_1_S6_PINS` from two processes' byte-identical outputs in the next
+ * commit.
  */
 export function runStep6Digests(opts: { readonly filedPath: string; readonly amendmentsPath: string; readonly node: string; readonly first?: number; readonly arms?: readonly S6PinArmId[]; readonly log?: (line: string) => void; readonly gate?: Step6GateState; readonly preflight?: PreflightStep6Options; readonly petitions?: StampPetitions }): Step6DigestsResult {
   const gate = step6GateRefusal(opts.gate ?? step6GateState());
@@ -864,10 +867,10 @@ export function closedStep6Writes(args: Pick<Step6Args, "report" | "out">, cwd: 
 }
 
 /**
- * `pocket --step 6`: the gate first, refusing before anything plays (in this build it always refuses,
- * by a refusal naming every condition it waits for); then the writes over committed records and the
- * preflight; then F5's second fresh play (`--fresh-base`), R-1 (`--digests`) or the arms. `gate` is a
- * test's seam (default: this build's state).
+ * `pocket --step 6`: the gate first, refusing before anything plays by a refusal naming every
+ * condition it waits for (in this build it is open: `pocket-1.s6` is recorded); then the writes over
+ * committed records and the preflight; then F5's second fresh play (`--fresh-base`), R-1
+ * (`--digests`) or the arms. `gate` is a test's seam (default: this build's state).
  */
 export async function step6Command(args: Step6Args, log: (line: string) => void, gate: Step6GateState = step6GateState()): Promise<void> {
   const refusal = step6GateRefusal(gate);

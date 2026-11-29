@@ -363,7 +363,8 @@ export function parseStep5Args(half: "5a" | "5b", argv: readonly string[], cwd: 
  * --out <file>` is F5's second fresh play, the second process the operator runs when the harness
  * prints it; `--digests --out <file>` is R-1. Step 6 takes no `--after-owner`: its gate reads the
  * owner's words on the 5a miss from the amendments file (AM-11 `rule.gate.step6`, plan §10.3 item 2).
- * In this build the gate refuses every run before anything plays.
+ * In this build the gate is open (`pocket-1.s6` is recorded since step 6's bundle-record commit), so
+ * each run plays once the gate and the preflight pass.
  */
 export interface Step6Args {
   readonly step: 6;
@@ -1339,7 +1340,7 @@ export async function pocketCommand(argv: readonly string[]): Promise<void> {
     return;
   }
   if (args.step === 6) {
-    // Step 6's gate (step6.ts) is loaded only for step 6; in this build it refuses before anything plays.
+    // Step 6's gate and harness (step6.ts) are loaded only for step 6; the gate is open in this build (pocket-1.s6 recorded).
     const { step6Command } = await import("./step6.js");
     await step6Command(args, log);
     return;

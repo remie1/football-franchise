@@ -22,11 +22,11 @@
  * (the 5a and 5b arms are refused by the gate, plan §9 item 10, until the fit and its literal are
  * recorded; `--step 5` names neither half and is refused);
  * `pnpm --filter @ff/calibration pocket -- --step 6 [--shard i/n] [--report <file.md>] [--out <file.json>]`,
- * `--step 6 --fresh-base 1|2 --out <file.json>` and `--step 6 --digests --out <file.json>` (parsed;
- * step 6's gate, step-6 plan §10.3, refuses each before anything plays in this build).
+ * `--step 6 --fresh-base 1|2 --out <file.json>` and `--step 6 --digests --out <file.json>` (step 6's
+ * gate, step-6 plan §10.3, is open in this build since `pocket-1.s6` is recorded, so each plays).
  * The arguments and step 0 live in `step0.ts`, step 1 in `step1.ts`, step 2 in `step2.ts`, step 3
  * in `step3.ts`, step 4 in `step4.ts`, step 5 in `step5.ts` (the fit in `fit5a.ts`, R-7 in
- * `reselect.ts`), step 6's gate in `step6.ts`, where they are tested.
+ * `reselect.ts`), step 6's gate and harness in `step6.ts`, where they are tested.
  */
 import { pocketCommand } from "./step0.js";
 

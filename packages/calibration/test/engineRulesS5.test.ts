@@ -149,9 +149,10 @@ describe("step 5's names (plan §1.1)", () => {
     expect(POCKET_1_S5A_RULES).toBe("pocket-1.s5a");
     expect(POCKET_1_S5B_RULES).toBe("pocket-1.s5b");
     expect([...STEP5_RULES]).toEqual(["pocket-1.s5a", "pocket-1.s5b"]);
-    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a"]);
-    // Step 6's name is stamped since step 6's calibration commit (step-6 plan §3.2, K1), after 5b's.
-    expect([...STAMPED_RULES]).toEqual([...ENGINE_RULES, "pocket-1.s5b", "pocket-1.s6"]);
+    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s6"]);
+    // Step 6's name is stamped since step 6's calibration commit (step-6 plan §3.2, K1) and in
+    // ENGINE_RULES since step 6's bundle-record commit, so 5b's is the one stamped name a run may not name.
+    expect([...STAMPED_RULES]).toEqual([...ENGINE_RULES, "pocket-1.s5b"]);
     expect(isEngineRules("pocket-1.s5a")).toBe(true);
     expect(isEngineRules("pocket-1.s5b")).toBe(false);
     for (const name of STEP5_RULES) {
@@ -171,11 +172,11 @@ describe("step 5's names (plan §1.1)", () => {
     for (const name of STAMPED_RULES) expect(stampedRulesNamed(name, "w")).toBe(name);
     expect(stampedRulesNamed(undefined, "w")).toBe("legacy");
     expect(() => stampedRulesNamed("pocket-1.s9", "w")).toThrow(
-      'w: engine rules "pocket-1.s9" are not in this build, which has legacy, pocket-1.s1, pocket-1.s2, pocket-1.s3, pocket-1.s4, pocket-1.s5a (ADR-089 §9), and stamps pocket-1.s5b for the step-5 harness and pocket-1.s6 for the step-6 harness',
+      'w: engine rules "pocket-1.s9" are not in this build, which has legacy, pocket-1.s1, pocket-1.s2, pocket-1.s3, pocket-1.s4, pocket-1.s5a, pocket-1.s6 (ADR-089 §9), and stamps pocket-1.s5b for the step-5 harness',
     );
     expect(engineRulesNamed("pocket-1.s5a", "season --engine-rules")).toBe("pocket-1.s5a");
     expect(() => engineRulesNamed("pocket-1.s5b", "season --engine-rules")).toThrow(
-      'season --engine-rules: engine rules "pocket-1.s5b" are not in this build, which has legacy, pocket-1.s1, pocket-1.s2, pocket-1.s3, pocket-1.s4, pocket-1.s5a (ADR-089 §9)',
+      'season --engine-rules: engine rules "pocket-1.s5b" are not in this build, which has legacy, pocket-1.s1, pocket-1.s2, pocket-1.s3, pocket-1.s4, pocket-1.s5a, pocket-1.s6 (ADR-089 §9)',
     );
   });
 });
@@ -261,7 +262,8 @@ describe("the records: pocket-1.s5a recorded at the fit commit, pocket-1.s5b ref
   });
 
   it("moves no default: DEFAULT_TUNABLES and the s1 to s4 bundles carry no clean-pocket key, and their digests stand", () => {
-    for (const t of [DEFAULT_TUNABLES, ...ENGINE_RULES.filter((r) => r !== "legacy" && r !== "pocket-1.s5a").map((r) => rulesTunables(r))]) {
+    // pocket-1.s5a carries the block, and so does pocket-1.s6 (F5's tree plus the outs).
+    for (const t of [DEFAULT_TUNABLES, ...ENGINE_RULES.filter((r) => r !== "legacy" && r !== "pocket-1.s5a" && r !== "pocket-1.s6").map((r) => rulesTunables(r))]) {
       expect("cleanPocket" in t.pocket).toBe(false);
       expect(Object.prototype.hasOwnProperty.call(t.pocket, "cleanPocket")).toBe(false);
     }

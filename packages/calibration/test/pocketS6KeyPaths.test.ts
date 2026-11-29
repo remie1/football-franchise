@@ -7,10 +7,11 @@
  *
  * It plays the same golden games under `pocket-1.s5a` (`rulesTunables`) and under the `pocket-1.s6`
  * bundle, built as the step-6 tests build it: `step6Bundle()` with `POCKET_1_S6_OUTS`, every part on at
- * the recommended answers, which are the answers AM-13 filed, since `rulesTunables` refuses the name
- * until the bundle is recorded. That bundle is `pocket-1.s5a`'s with the outs block, so the two differ
- * by the block alone. On each it collects every payload key path by event type, and for a CHECK by its
- * `checkKind` (an array's items read as `[]`), and holds:
+ * the recommended answers, which are the answers AM-13 filed. It was written while `rulesTunables`
+ * refused the name; since step 6's bundle-record commit `rulesTunables` builds that same tree. That
+ * bundle is `pocket-1.s5a`'s with the outs block, so the two differ by the block alone. On each it
+ * collects every payload key path by event type, and for a CHECK by its `checkKind` (an array's items
+ * read as `[]`), and holds:
  *  - the s6 set minus the s5a set is exactly the additions the granted petitions make (`GRANTED`, each
  *    with its petition, derived from `petitions.md`, plan §1.3 and §2 and `contracts/src/events.ts`):
  *    `QB_DECISION.direction` (P11), `THROWAWAY.outsideTackleBox` (P10), `PLAY_START.payload.scoring` and

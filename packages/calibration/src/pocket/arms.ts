@@ -463,9 +463,9 @@ export const STEP5B_RUN_IDS = [
 export type Step5bRunId = (typeof STEP5B_RUN_IDS)[number];
 
 /**
- * What `--step 6` will play (plan §5.1, §5.2, §7.2), once its harness is built: D1 replayed (step 4's
- * design, the base of F5), F5 played fresh (twice, in separate processes), E9 replayed (the bench's
- * base), then step 6's arms. Named only: step 6's gate refuses `--step 6` in this build.
+ * What `--step 6` plays (plan §5.1, §5.2, §7.2): D1 replayed (step 4's design, the base of F5), F5
+ * played fresh (twice, in separate processes), E9 replayed (the bench's base), then step 6's arms.
+ * Step 6's gate is open in this build, since step 6's bundle-record commit recorded `pocket-1.s6`.
  */
 export const STEP6_RUN_IDS = ["D1", "F5", "E9", ...STEP6_ARM_IDS] as const satisfies readonly ArmId[];
 export type Step6RunId = (typeof STEP6_RUN_IDS)[number];
@@ -545,7 +545,7 @@ export function step5ArmRefusal(id: string, records: Step5Records = recordedStep
 /**
  * Any arm of this build, step 1's to step 4's, step 5's or step 6's (for example AM-1's, AM-3's,
  * AM-6's, AM-8's and AM-12's base maps, whose arms must all be arms of this build). C14 is an arm of
- * this build whether or not P17 is in contracts; a step-6 id is one though nothing in this build plays it.
+ * this build whether or not P17 is in contracts; a step-6 id is one, played only by step 6's harness.
  */
 export function isAnyArmId(id: string): id is ArmId {
   return (ALL_ARM_IDS as readonly string[]).includes(id);
@@ -553,8 +553,8 @@ export function isAnyArmId(id: string): id is ArmId {
 
 /**
  * The steps that have an arm list in this build, in the order of the step ids: steps 1 to 4, step 5's
- * two halves, "5a" and "5b", and step 6 (ADR-089 step 6, plan §3.1 item 2), whose run list is named
- * while its gate refuses `--step 6` (`step6.ts`).
+ * two halves, "5a" and "5b", and step 6 (ADR-089 step 6, plan §3.1 item 2), whose run list `--step 6`
+ * plays (`step6.ts`; its gate open since `pocket-1.s6` is recorded).
  */
 export const ARM_STEPS = [1, 2, 3, 4, "5a", "5b", 6] as const;
 export type ArmStep = (typeof ARM_STEPS)[number];
