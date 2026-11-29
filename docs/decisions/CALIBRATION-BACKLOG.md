@@ -13774,18 +13774,22 @@ Derived by grep at this record's head, not recalled. Each line is `unruled` by t
   Appendix K.2).
 - **What the arms showed** (graded as filed; nothing re-filed, tuned or re-run; ADR-089 Appendix K.3). The tool's
   outcome: 0 build faults, 0 guard breaches, 8 graded misses, 0 D6 misses and 0 splits. Passing: the guard under
-  AM-12 (Z 0.74 gen, 0.50 flat), both mobility probes, the pursuer probe, the rescoring's falsifier, the structural
-  clauses, and `s6.mirror` under AM-14 (largest |z| 2.31 against 2.631). Missing, each on both seed sets and as the
-  planning forecast (step-6 plan section 11.3), on gen seed set 1 with set 2 beside: `s6.pressuredThrowaway` (18.22
-  and 15.54 throwaways per 100 pressured dropbacks against 7 to 11) and its falsifier (at most 15); `s6.throwaways`
-  (7.46 and 6.65 per 100 dropbacks against at most 5); `s6.rescoring` (3.88 and 3.14 sacks per 100 dropbacks against
-  0.3 to 1); `s6.failedScrambles` (27.93 and 18.72% of sacks against 5 to 15); `s6.cleanOutOfPocket` (5.63 and 4.92
-  per 100 clean dropbacks against 6 to 16); `s6.contactsInOut` (-63.31 and -63.16 points against -5 to 5); and the
-  ledger, `s6.falsifiers`. Each is a failed prediction for the owner. The Orchestrator's reading of their causes
-  (ADR-089 Appendix K.8 items 2 to 4): the deadline pick throws it away about 3 times in 4; the base was already
-  over the pressured band; the rescoring makes sacks of the many no-gain runs step 5a's break-out added; the escape
-  cap takes away clean escapes won on a repeat roll, against a real rate that counts play action; and the design has
-  no contact on a throw on the run.
+  AM-12 (Z 0.74 gen, 0.50 flat), both mobility probes, the pursuer probe, the rescoring's falsifier, and six of the
+  eight structural clauses, `s6.mirror` among them under AM-14 (largest |z| 2.31 against 2.631); of the other two,
+  `s6.drillArms` is printed with nothing predicted, and the ledger, `s6.falsifiers`, misses. Missing, each on both
+  seed sets, on gen seed set 1 with set 2 beside: `s6.pressuredThrowaway` (18.22 and 15.54 throwaways per 100
+  pressured dropbacks against 7 to 11) and its falsifier (at most 15); `s6.throwaways` (7.46 and 6.65 per 100
+  dropbacks against at most 5); `s6.rescoring` (3.88 and 3.14 sacks per 100 dropbacks against 0.3 to 1);
+  `s6.failedScrambles` (27.93 and 18.72% of sacks against 5 to 15); `s6.cleanOutOfPocket` (5.63 and 4.92 per 100
+  clean dropbacks against 6 to 16); `s6.contactsInOut` (-63.31 and -63.16 points against -5 to 5); and the ledger,
+  `s6.falsifiers`. The planning named seven of them before the arms (step-6 plan sections 11.3 and 14 item 10): five
+  as likely or nearly certain misses, `s6.cleanOutOfPocket` as likely a FAIL or a PASS (split) and the falsifier as
+  borderline, a possible FAIL (split); it did not name the ledger. Each is a failed prediction for the owner. The
+  Orchestrator's reading of their causes (ADR-089 Appendix K.7 item 2, with K.8 items 2 to 4 and K.3's construct
+  gaps): the deadline pick throws it away about 3 times in 4; the base was already over the pressured band; the
+  rescoring makes sacks of the many no-gain runs step 5a's break-out added; the escape cap takes away clean escapes
+  won on a repeat roll, against a real rate that counts play action; and the design has no contact on a throw on the
+  run.
 - **The 5a break-out numbers come back to the owner.** With every step-6 part, step 5a's missed `s5a.cleanScramble`
   reads 2.41 per 100 clean dropbacks on flat and 1.37 on gen on the bench in step 5a's own count (set 2 2.39 and
   1.25), against E9's 12.96 and 6.89 and the filed 2 to 6, and 0.81 and 0.44 on the box-score count, the count the
@@ -13809,7 +13813,8 @@ Derived by grep at this record's head, not recalled. Each line is `unruled` by t
   `resolve/scramble.ts`, `stats/statline.ts`, `debug/renderPlay.ts`, `events.ts`, `tunables.ts` and `types.ts`;
   calibration's `metrics/collect.ts` (its fold counts the failed-scramble sack by the marker),
   `knownTruth/scaleSurface.ts` (the `scramble_drill` row), `export/cli.ts` and `season/main.ts`; and the game's
-  `playLog.ts` and `playDetail.ts`. `narrative`, `franchise`, `attributes` and `playbook` read none. `unruled`.
+  `playLog.ts` and `playDetail.ts`. The grep also finds contracts' `events.ts`, which defines the fields P9 to P12
+  and P20 added and is not a reader. `narrative`, `franchise`, `attributes` and `playbook` read none. `unruled`.
 - **A failed scramble is a sack in every reader, under the block only** (AM-13 item 7): the statline
   (`stats/statline.ts:513-514`), calibration's fold (`metrics/collect.ts:1306`) and the play log read the
   `PLAY_START` marker, which only `pocket.outs.failedScrambleSack` writes, so a season under `pocket-1.s6` counts
@@ -13859,7 +13864,8 @@ Derived by grep at this record's head, not recalled. Each line is `unruled` by t
 - **AM-14's rule:** its clause false alarm (4.3% to 5.5%) and power (77% to 81% at its stated sizes) MEASURED on the
   first arms' games by two independent readers (`faults/mirror/mirror.md` section 6, `faults/verify/verify.md` item
   2); checked independently four times before the re-play (ADR-089 Appendix K, K.10 item 7).
-- **The misses' causes** (ADR-089 Appendix K.8 items 2 to 4): INFERRED from the records' counts.
+- **The misses' causes** (ADR-089 Appendix K.7 item 2, with K.8 items 2 to 4 and K.3's construct gaps): INFERRED
+  from the records' counts.
 
 ### Premise ledger
 
@@ -13873,15 +13879,21 @@ Derived by grep at this record's head, not recalled. Each line is `unruled` by t
 - **The owner's answers** (the typed yes of 2026-11-28 16:48:24Z; HOLD, ZERO_GAIN_ONLY and SEEN): CARRIED AS
   TESTIMONY. CONFIRMED in the build: the gate reads them from AM-13, and a block carrying the unseen answer is
   refused before a die.
-- **The CHOSEN values** (K9's run margin 10, the side-aware catch's 10 and 15, the pursuer term's form, M5-P's cut
-  and pooling): CARRIED AS TESTIMONY; never fitted.
+- **The CHOSEN values** (the side-aware catch's 10 and 15, the pursuer term's form, M5-P's cut and pooling): CARRIED
+  AS TESTIMONY; never fitted. K9's run margin is not one of them: AM-13 re-derives it by the filed inequality,
+  Δ + 5u > 8u, for a deadline pick that reads urgency 0 alone, so the smallest whole margin is 1 (the step-0
+  filing's 10 is that inequality over urgency 0 to 3, a range step 6's deadline pick does not read); the build's 1
+  equals that derivation, CONFIRMED by a test (`engineRulesS6.test.ts`).
 - **The review's rulings** (`orch/review-rulings.md`: Guardian 1 to 3, N1 to N6 and the two committed proofs): the
   Orchestrator's, CARRIED AS TESTIMONY.
-- **The plan's expectations:** the eight misses (step-6 plan sections 11.3 and 14 item 10) CONFIRMED;
-  `s6.falsifier.pressuredThrowaway` as borderline (about 15.2 and 13.9) REFUTED (18.22 and 15.54, a FAIL on both
-  sets); the revised 5a forecast (on step 5a's count about 2.7 flat and 1.8 gen, on the box score about 1 and 0.5;
-  J.8's note item 5) CONFIRMED within half a point (2.41 and 1.37; 0.81 and 0.44); the arms' time, about 3.6 hours
-  on three shards, REFUTED high (2 h 24 min).
+- **The plan's expectations** (step-6 plan sections 11.3 and 14 item 10, which name seven of the eight misses and
+  not the ledger, `s6.falsifiers`): the five misses it expected (`s6.rescoring` and `s6.contactsInOut` nearly
+  certain; `s6.failedScrambles`, `s6.throwaways` and `s6.pressuredThrowaway` likely) CONFIRMED, each a FAIL on both
+  sets; `s6.cleanOutOfPocket` as likely a FAIL or a PASS (split) CONFIRMED (a FAIL on both sets);
+  `s6.falsifier.pressuredThrowaway` as borderline (about 15.2 and 13.9, a possible FAIL (split)) REFUTED (18.22 and
+  15.54, a FAIL on both sets); the revised 5a forecast (on step 5a's count about 2.7 flat and 1.8 gen, on the box
+  score about 1 and 0.5; J.8's note item 5) CONFIRMED within half a point (2.41 and 1.37; 0.81 and 0.44); the arms'
+  time, about 3.6 hours on three shards, REFUTED high (2 h 24 min).
 
 ### What remains unjustified
 
@@ -13893,7 +13905,7 @@ Derived by grep at this record's head, not recalled. Each line is `unruled` by t
   before acceptance (K.7 item 9).
 - **The reported rows over their bounds** (throws on the run, coverage sacks, clean-dropback sacks, the mobility
   thirds): ⛔ NEITHER. Never graded at step 6 (K.8 items 6, 7 and 11).
-- **PARITY's lean:** ⚠ RULED not a step-6 fault, a reading for the Orchestrator to confirm (K.8 item 1); the
-  tie-break option goes to step 7.
+- **PARITY's lean:** ⛔ NEITHER. K.8 item 1 reads it as not a step-6 fault, a reading for the Orchestrator to confirm
+  or strike before the merge card and not a ruling; the tie-break option goes to step 7.
 - **The block clock:** ⛔ NEITHER until step 5b, relocated after step 7, chooses it on the owner's new count; steps 6
   and 7 play on the interim clock.

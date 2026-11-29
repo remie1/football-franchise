@@ -175,21 +175,22 @@ one escape spent in a clean pocket he holds and keeps reading, until step 7 buil
 that moment with the new rating; only scrambles that gain nothing count as sacks; and a catch by a
 rusher he never saw counts as seen until step 7. The shared types gained what these need, with your
 typed yes (28 November 2026). Default play has still not changed. With the switch on, eight graded
-predictions missed, as the planning expected. He throws the ball away too often: about 7 times in
-100 dropbacks on the made-up league against at most 5, because when time runs out on the run he
-throws it away about 3 times in 4, and about 18 in 100 when pressured against 7 to 11, most of it in
-the pocket, where he already threw it away too often before this step. Scrambles that gain nothing
-make 28% of sacks against 5 to 15, he leaves a clean pocket a little too rarely, and every hit
-outside the pocket is a sack, because a throw on the run cannot draw a hit yet. Step 5a's miss comes
-back to you as you asked: he now breaks out of a clean pocket about 2.4 times in 100 dropbacks on
-the flat-rated test league and 1.4 on the made-up one, down from about 13 and 7, so inside the 2 to
-6 target on the first and under it on the second, and the choice between accepting that miss and
-stopping for a fix is yours again. One check, which plays every game again with every play call
-flipped left for right, got a fairer test after its old one failed: at this step the old test fails
-about 7 times in 10 even when nothing is wrong. You were asked about it on a card (29 November
-2026), and until you answer, work goes on with the fairer test, under which the check passes. Step 6
-goes up as its own pull request with the switch off (numbers in
-`packages/calibration/reports/adr-089-step6.md`; the record is ADR-089 Appendix K).
+predictions missed: the planning had told you to expect five of them and that two more might miss,
+and the eighth is a summary check that fails when any check it gathers fails. He throws the ball
+away too often: about 7 times in 100 dropbacks on the made-up league against at most 5, because when
+time runs out on the run he throws it away about 3 times in 4, and about 18 in 100 when pressured
+against 7 to 11, most of it in the pocket, where he already threw it away too often before this
+step. Scrambles that gain nothing make 28% of sacks against 5 to 15, he leaves a clean pocket a
+little too rarely, and every hit outside the pocket is a sack, because a throw on the run cannot
+draw a hit yet. Step 5a's miss comes back to you as you asked: on the same test bench, he now breaks
+out of a clean pocket about 2.4 times in 100 dropbacks on the flat-rated test league and 1.4 on the
+made-up one, down from about 13 and 7, so inside the 2 to 6 target on the first and under it on the
+second, and the choice between accepting that miss and stopping for a fix is yours again. One check,
+which plays every game again with every play call flipped left for right, got a fairer test after
+its old one failed: at this step the old test fails about 7 times in 10 even when nothing is wrong.
+You were asked about it on a card (29 November 2026), and until you answer, work goes on with the
+fairer test, under which the check passes. Step 6 goes up as its own pull request with the switch
+off (numbers in `packages/calibration/reports/adr-089-step6.md`; the record is ADR-089 Appendix K).
 
 **Next after the pocket fix:** the made-up league intercepts about 6.8% of passes against the
 NFL's 2.3%, because tipped balls go to the fastest reactor and strong passers throw into covered
