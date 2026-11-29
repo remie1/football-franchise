@@ -1,8 +1,9 @@
 /**
- * THE ARMS OF STEPS 1 TO 4, AND STEP 5'S ARM IDS (ADR-089 step 1: plan §7.2 item 2, §9.3,
+ * THE ARMS OF STEPS 1 TO 6 (ADR-089 step 1: plan §7.2 item 2, §9.3,
  * readings O23 to O28, O32, O33; step 2: plan §4.1, §4.2, readings O35 to O47, AM-1's base map;
  * step 3: plan §5.1, §4.2, AM-2's references, AM-3's base map named; step 4: plan §4, the ids, the
- * run list and the base column; step 5: plan §5.1, §5.2, the ids and the run lists only; step 6:
+ * run list and the base column; step 5: plan §5.1, §5.2, the ids, the run lists and the arms E0 to E10
+ * and F1 to F14, built by `buildStep5Arm`; step 6:
  * plan §5, the ids, the run list and the arms, defined, built by `buildStep6Arm` and played by
  * `--step 6`, whose gate is open since `pocket-1.s6` is recorded).
  *
@@ -45,17 +46,21 @@
  *  - **Step 5's arm ids** (ADR-089 step 5, plan §5.1, §5.2, §9 order item 1; AM-8,
  *    `filing.md` §3.1). `STEP5A_ARM_IDS` is E0 to E10 (the clean bench) and `STEP5B_ARM_IDS` F0 to
  *    F14, G1 and G2 (the league); `STEP5A_RUN_IDS` is what `--step 5a` plays and `STEP5B_RUN_IDS`
- *    what `--step 5b` would play (5b: D1 replayed, F1 to F14, then F0, G1 and G2 after the selection). They
+ *    what a graded `--step 5b` would play (5b: D1 replayed, F1 to F14, then F0, G1 and G2 after the
+ *    selection). They
  *    are in `ArmId`, `ALL_ARM_IDS` and `ARM_STEPS` so that AM-8's base maps (E9 on E0; F5 on D1, F0
  *    on F5) and its fresh base (E0) name arms of this build before any step-5 arm runs. Since the
  *    5a fit is recorded, `STEP5_ARM_DEFS` defines E0 to E10 and F1 to F14; F0, G1 and G2 wait on the
  *    5b selection. `armById` refuses an undefined one by name (`step5ArmRefusal` says when it is
  *    defined), and `everyArm()` and the table hold steps 1 to 4's arms only. `--step 5a` plays E0
- *    to E10 (its records are final), and `--step 5b` is refused before anything plays, held by the
- *    owner's Wait until step 7 (`STEP5B_WAIT_REFUSAL`). `--step 6` plays D1, F5 and E9 as its bases.
+ *    to E10 (its records are final), and the graded `--step 5b` is refused before anything plays, held
+ *    by the owner's Wait until step 7 (`STEP5B_WAIT_REFUSAL`); `--step 5b --digests` (R-1) and
+ *    `--step 5b --reselect` are not held (the first plays F1 to F14, E0 and E9). `--step 6` plays D1,
+ *    F5 and E9 as its bases.
  *    Steps 1 to 4's lists, arms and digests are as they were.
- *  - **Step 6's arms, defined and played by step 6's harness** (ADR-089 step 6, plan §3.1 item 2, §3.2 K1, §5; AM-12,
- *    `filing.md` §3.1). `STEP6_ARM_IDS` is H0 to H15, H2L and H0M (the league), HB0, HB2 to HB5, HB7,
+ *  - **Step 6's arms, defined and played by step 6's harness** (ADR-089 step 6, plan §3.1 item 2,
+ *    §3.2 K1, §5; AM-12, `filing.md` §3.1). `STEP6_ARM_IDS` is H0 to H15, H2L and H0M (the league),
+ *    HB0, HB2 to HB5, HB7,
  *    HB9 to HB12, HBN and HB2L (the clean bench) and HF1 to HF5 (the funnel); `STEP6_RUN_IDS` is what
  *    `--step 6` plays: D1 replayed, F5 played fresh, E9 replayed, then the step-6 arms. They are
  *    in `ArmId`, `ALL_ARM_IDS` and `ARM_STEPS` so that AM-12's base map (H0 on F5, F5 on D1) names
@@ -386,9 +391,10 @@ export type Step5aArmId = (typeof STEP5A_ARM_IDS)[number];
  * restamped `pocket-1.s5b`), F1 to F9 (S at theta 7 to 15; F5 is `pocket-1.s5a` itself), F10 to F14
  * (L at R 4 to 8), then G1 and G2 (F0 with C15's band edges and with C11's reading, information,
  * never graded). F1 to F14 are defined (the 5a fit is recorded); F0, G1 and G2 are not defined until
- * the 5b selection is recorded (the selection commit). Step 5b, the command that would play them, is
- * held by the owner's Wait until step 7 (`STEP5B_WAIT_REFUSAL`); of these ids only F5 (which is
- * `pocket-1.s5a`) plays in this build, as step 6's league base under `--step 6`.
+ * the 5b selection is recorded (the selection commit). The graded `--step 5b` run is held by the owner's
+ * Wait until step 7 (`STEP5B_WAIT_REFUSAL`), but F1 to F14 build and play in this build: `--step 5b
+ * --digests` (R-1) plays them with E0 and E9, and F5 (which is `pocket-1.s5a`) is also step 6's league
+ * base under `--step 6`.
  */
 export const STEP5B_ARM_IDS = ["F0", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14", "G1", "G2"] as const;
 export type Step5bArmId = (typeof STEP5B_ARM_IDS)[number];
@@ -460,9 +466,10 @@ export type Step5aRunId = (typeof STEP5A_RUN_IDS)[number];
 /**
  * What `--step 5b` would play (plan §5.2): D1 replayed (step 4's design, the base of F5), the fourteen
  * grid points F1 to F14 (the first pass), then F0, G1 and G2 (the second pass, after the selection;
- * none of them if L wins). The command line refuses `--step 5b` before anything plays: the owner's
- * Wait holds 5b until step 7 (`STEP5B_WAIT_REFUSAL`), and F0, G1 and G2 are not defined until the 5b
- * selection is recorded.
+ * none of them if L wins). The graded run is refused before anything plays, by the gate in `runStep5`:
+ * the owner's Wait holds 5b until step 7 (`STEP5B_WAIT_REFUSAL`), and F0, G1 and G2 are not defined
+ * until the 5b selection is recorded. `--step 5b --digests` and `--reselect` are not graded runs and
+ * are not held.
  */
 export const STEP5B_RUN_IDS = [
   "D1", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14", "F0", "G1", "G2",

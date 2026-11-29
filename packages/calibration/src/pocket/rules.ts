@@ -191,8 +191,8 @@ export type Step6Rules = (typeof STEP6_RULES)[number];
 /**
  * Every rules name this build stamps a bundle with: `ENGINE_RULES`, step 5's two names (plan §1.1)
  * and step 6's (step-6 plan §1.1). `withOverlay`, `checkStamp` and `runOneGame` take any of them, so
- * the step-5 harness's arms are stamped and played, and step 6's are stamped (and refused by
- * `checkStamp` while their petitions are out); a run, an export or a save names only `ENGINE_RULES`
+ * the step-5 harness's arms and step 6's are stamped and played (`checkStamp` refuses only a step-6
+ * arm with the caught escape as contact under the "unseen" answer, which waits on P21); a run, an export or a save names only `ENGINE_RULES`
  * (`engineRulesNamed`, `rulesOfSave`), and `rulesTunables` refuses a step-5 or step-6 name until its
  * bundle is recorded.
  */

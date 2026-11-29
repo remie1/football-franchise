@@ -20,8 +20,9 @@
  * `pnpm --filter @ff/calibration pocket -- --step 5b --reselect --from <file.json>`;
  * `pnpm --filter @ff/calibration pocket -- --step 5b --digests --out <file.json>`
  * (the fit and its literal are recorded, so the 5a gate, plan §9 item 10, passes and 5a plays, its
- * records final; the gate refuses 5b by the owner's Wait until step 7; `--step 5` names neither half
- * and is refused);
+ * records final; the gate refuses the graded 5b run by the owner's Wait until step 7, while `--digests`
+ * plays through the 5a gate and `--reselect` plays nothing; `--step 5` names neither half and is
+ * refused);
  * `pnpm --filter @ff/calibration pocket -- --step 6 [--shard i/n] [--report <file.md>] [--out <file.json>]`,
  * `--step 6 --fresh-base 1|2 --out <file.json>` and `--step 6 --digests --out <file.json>` (step 6's
  * gate, step-6 plan §10.3, is open in this build since `pocket-1.s6` is recorded, so each plays).
