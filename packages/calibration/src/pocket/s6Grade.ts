@@ -804,7 +804,7 @@ export function gradeStep6(x: GradeStep6Inputs): Step6Grade {
     "the cumulative (A0, A14) and accepted-state (A1, A11, from step 3) lines AM-12 carries are reported, never graded, and are not played by this harness",
     "S-14's play-log side is ui-layout's test, added after the lift on the same corpus",
     "S-16's spy count (the drill never writes contestPosition) is the engine's unit proof; the stream does not carry the position",
-    "R-1 (the golden digests) is not played by this harness: it runs at step 6's bundle-record commit (--digests), and R-2's pins (POCKET_1_S6_PINS) are filled from it in the commit after",
+    "R-1 (the golden digests) is not played by this harness: it ran at step 6's bundle-record commit (--digests), and R-2's pins (POCKET_1_S6_PINS) fold with nothing stripped, from a third process whose stripped folds equal R-1's file",
     "the second grading at the winning clock (AM-11 checkTwice) runs after the relocated 5b",
   );
 

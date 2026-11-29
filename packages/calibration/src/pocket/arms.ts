@@ -3,7 +3,8 @@
  * readings O23 to O28, O32, O33; step 2: plan §4.1, §4.2, readings O35 to O47, AM-1's base map;
  * step 3: plan §5.1, §4.2, AM-2's references, AM-3's base map named; step 4: plan §4, the ids, the
  * run list and the base column; step 5: plan §5.1, §5.2, the ids and the run lists only; step 6:
- * plan §5, the ids, the run list and the arms, defined and refused until step 6's gate opens).
+ * plan §5, the ids, the run list and the arms, defined, built by `buildStep6Arm` and played by
+ * `--step 6`, whose gate is open since `pocket-1.s6` is recorded).
  *
  * Step 1 builds both block clocks behind the switch and prices them on the flat league's 496 games
  * and the generated league's 272, at caller v7 (`ADR:941`, §6.1). Step 2 adds must act per rusher,
@@ -41,19 +42,22 @@
  *    refuses it by name, `armRefusal` says why, and `--step 4 --arms Dn` is refused with that reason.
  *    A test builds one with the petitions granted through `buildArm`'s seam. Steps 1 to 3's lists,
  *    arms and digests are as they were.
- *  - **Step 5's arm ids, named and inert** (ADR-089 step 5, plan §5.1, §5.2, §9 order item 1; AM-8,
+ *  - **Step 5's arm ids** (ADR-089 step 5, plan §5.1, §5.2, §9 order item 1; AM-8,
  *    `filing.md` §3.1). `STEP5A_ARM_IDS` is E0 to E10 (the clean bench) and `STEP5B_ARM_IDS` F0 to
- *    F14, G1 and G2 (the league); `STEP5A_RUN_IDS` and `STEP5B_RUN_IDS` are what `--step 5a` and
- *    `--step 5b` will play (5b: D1 replayed, F1 to F14, then F0, G1 and G2 after the selection). They
+ *    F14, G1 and G2 (the league); `STEP5A_RUN_IDS` is what `--step 5a` plays and `STEP5B_RUN_IDS`
+ *    what `--step 5b` would play (5b: D1 replayed, F1 to F14, then F0, G1 and G2 after the selection). They
  *    are in `ArmId`, `ALL_ARM_IDS` and `ARM_STEPS` so that AM-8's base maps (E9 on E0; F5 on D1, F0
- *    on F5) and its fresh base (E0) name arms of this build before any step-5 arm runs. Nothing
- *    defines or plays them yet: `armById` refuses one by name (`step5ArmRefusal` says when it is
- *    defined), `everyArm()` and the table hold steps 1 to 4's arms only, and the command line
- *    refuses `--step 5a` and `--step 5b`. Steps 1 to 4's lists, arms and digests are as they were.
- *  - **Step 6's arms, defined and refused** (ADR-089 step 6, plan §3.1 item 2, §3.2 K1, §5; AM-12,
+ *    on F5) and its fresh base (E0) name arms of this build before any step-5 arm runs. Since the
+ *    5a fit is recorded, `STEP5_ARM_DEFS` defines E0 to E10 and F1 to F14; F0, G1 and G2 wait on the
+ *    5b selection. `armById` refuses an undefined one by name (`step5ArmRefusal` says when it is
+ *    defined), and `everyArm()` and the table hold steps 1 to 4's arms only. `--step 5a` plays E0
+ *    to E10 (its records are final), and `--step 5b` is refused before anything plays, held by the
+ *    owner's Wait until step 7 (`STEP5B_WAIT_REFUSAL`). `--step 6` plays D1, F5 and E9 as its bases.
+ *    Steps 1 to 4's lists, arms and digests are as they were.
+ *  - **Step 6's arms, defined and played by step 6's harness** (ADR-089 step 6, plan §3.1 item 2, §3.2 K1, §5; AM-12,
  *    `filing.md` §3.1). `STEP6_ARM_IDS` is H0 to H15, H2L and H0M (the league), HB0, HB2 to HB5, HB7,
  *    HB9 to HB12, HBN and HB2L (the clean bench) and HF1 to HF5 (the funnel); `STEP6_RUN_IDS` is what
- *    `--step 6` will play: D1 replayed, F5 played fresh, E9 replayed, then the step-6 arms. They are
+ *    `--step 6` plays: D1 replayed, F5 played fresh, E9 replayed, then the step-6 arms. They are
  *    in `ArmId`, `ALL_ARM_IDS` and `ARM_STEPS` so that AM-12's base map (H0 on F5, F5 on D1) names
  *    arms of this build. Since K1, `STEP6_ARM_DEFS` defines each (plan §5.1 to §5.3): its parts of
  *    the outs block, its base, its clauses, the probes' rating overrides, H0M's mirror, and the other
@@ -64,9 +68,9 @@
  *    `buildStep6Arm` builds every arm under the "seen" answer; P21 is not, so under the "unseen" one
  *    `checkStamp` refuses an arm with the caught escape as contact before any game and
  *    `step6ArmRefusal` names it. `armById` refuses every step-6 id by name (`step6HarnessOnly`),
- *    `everyArm()` and the table hold steps 1 to 4's arms only, and step 6's gate (`step6.ts`) refuses
- *    `--step 6` before anything plays. Only the step-6 harness (K2) builds them, under AM-13's
- *    answers, never `armById`.
+ *    and `everyArm()` and the table hold steps 1 to 4's arms only. Step 6's gate (`step6.ts`) is open
+ *    since `pocket-1.s6` is recorded, so `--step 6` plays them. Only the step-6 harness (K2) builds
+ *    them, under AM-13's answers, never `armById`.
  *    Steps 1 to 5's lists, arms and digests are as they were.
  *  - **Step 2's arms** are stamped `pocket-1.s2` with their own overlay digests (O28), whatever their
  *    forcing rule; the re-played bases keep their step-1 stamps and digests. B3 is the design bundle
@@ -381,9 +385,10 @@ export type Step5aArmId = (typeof STEP5A_ARM_IDS)[number];
  * Step 5b's arms on the league (ADR-089 step 5, plan §5.2), in order: F0 (the selection's winner
  * restamped `pocket-1.s5b`), F1 to F9 (S at theta 7 to 15; F5 is `pocket-1.s5a` itself), F10 to F14
  * (L at R 4 to 8), then G1 and G2 (F0 with C15's band edges and with C11's reading, information,
- * never graded). Named, not yet defined (inert): F0, G1 and G2 are defined only once the 5b selection
- * is recorded (the selection commit), F1 to F14 with the step-5 bundles; nothing in this build plays
- * them.
+ * never graded). F1 to F14 are defined (the 5a fit is recorded); F0, G1 and G2 are not defined until
+ * the 5b selection is recorded (the selection commit). Step 5b, the command that would play them, is
+ * held by the owner's Wait until step 7 (`STEP5B_WAIT_REFUSAL`); of these ids only F5 (which is
+ * `pocket-1.s5a`) plays in this build, as step 6's league base under `--step 6`.
  */
 export const STEP5B_ARM_IDS = ["F0", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14", "G1", "G2"] as const;
 export type Step5bArmId = (typeof STEP5B_ARM_IDS)[number];
@@ -395,8 +400,8 @@ export type Step5bArmId = (typeof STEP5B_ARM_IDS)[number];
  * information only) and H0M (H0 mirrored); on the clean bench (base E9) HB0 (step 6's parts), HB2 to
  * HB5, HB7 and HB9 to HB12 (each part alone that can act there), HBN (the parts that cannot act on the
  * bench, a proof) and HB2L (HB0 with the other start); then HF1 to HF5, the funnel's rungs on the bench
- * (plan §5.3). Defined since K1 (`STEP6_ARM_DEFS`, plan §3.2) and refused until step 6's gate opens:
- * nothing in this build plays them.
+ * (plan §5.3). Defined since K1 (`STEP6_ARM_DEFS`, plan §3.2), built by `buildStep6Arm` on their bench
+ * and league bundles, and played by `--step 6` (its gate is open since `pocket-1.s6` is recorded).
  */
 export const STEP6_ARM_IDS = [
   "H0", "H1", "H2", "H3", "H4", "H5", "H6", "H7", "H8", "H9", "H10", "H11", "H12", "H13", "H14", "H15", "H2L", "H0M",
@@ -405,7 +410,7 @@ export const STEP6_ARM_IDS = [
 ] as const;
 export type Step6ArmId = (typeof STEP6_ARM_IDS)[number];
 
-/** Every arm id of this build: step 1's, step 2's, step 3's and step 4's, then step 5's, then step 6's (defined, refused until step 6's gate opens). */
+/** Every arm id of this build: step 1's, step 2's, step 3's and step 4's, then step 5's, then step 6's (defined, played by `--step 6`). */
 export type ArmId = Step1ArmId | Step2ArmId | Step3ArmId | Step4ArmId | Step5aArmId | Step5bArmId | Step6ArmId;
 
 /**
@@ -444,18 +449,20 @@ export const STEP4_ARM_BASES: Readonly<Record<Step4ArmId, ArmId>> = Object.freez
 });
 
 /**
- * What `--step 5a` will play (plan §5.1), once its harness is built: E0 to E10 on the clean bench, both
- * leagues, both seed sets (E0, the base, a second time in a fresh process). Named only: the command
- * line refuses `--step 5a` in this build.
+ * What `--step 5a` plays (plan §5.1): E0 to E10 on the clean bench, both leagues, both seed sets (E0,
+ * the base, a second time in a fresh process). The 5a gate passes (the fit is recorded), and the 5a
+ * records are final (`STEP5A_RECORDS_FINAL`), so the command refuses a `--report` or `--out` that
+ * would write over them.
  */
 export const STEP5A_RUN_IDS = [...STEP5A_ARM_IDS] as const satisfies readonly ArmId[];
 export type Step5aRunId = (typeof STEP5A_RUN_IDS)[number];
 
 /**
- * What `--step 5b` will play (plan §5.2), once its harness is built: D1 replayed (step 4's design, the
- * base of F5), the fourteen grid points F1 to F14 (the first pass), then F0, G1 and G2 (the second
- * pass, after the selection; none of them if L wins). Named only: the command line refuses
- * `--step 5b` in this build.
+ * What `--step 5b` would play (plan §5.2): D1 replayed (step 4's design, the base of F5), the fourteen
+ * grid points F1 to F14 (the first pass), then F0, G1 and G2 (the second pass, after the selection;
+ * none of them if L wins). The command line refuses `--step 5b` before anything plays: the owner's
+ * Wait holds 5b until step 7 (`STEP5B_WAIT_REFUSAL`), and F0, G1 and G2 are not defined until the 5b
+ * selection is recorded.
  */
 export const STEP5B_RUN_IDS = [
   "D1", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14", "F0", "G1", "G2",
@@ -499,17 +506,17 @@ export function isStep4ArmId(id: string): id is Step4ArmId {
   return (STEP4_ARM_IDS as readonly string[]).includes(id);
 }
 
-/** A step-5a arm id, E0 to E10 (named; not yet defined). */
+/** A step-5a arm id, E0 to E10 (all defined since the 5a fit is recorded). */
 export function isStep5aArmId(id: string): id is Step5aArmId {
   return (STEP5A_ARM_IDS as readonly string[]).includes(id);
 }
 
-/** A step-5b arm id, F0 to F14, G1 or G2 (named; not yet defined). */
+/** A step-5b arm id, F0 to F14, G1 or G2 (F1 to F14 defined since the 5a fit is recorded; F0, G1 and G2 not yet defined). */
 export function isStep5bArmId(id: string): id is Step5bArmId {
   return (STEP5B_ARM_IDS as readonly string[]).includes(id);
 }
 
-/** A step-6 arm id, one of `STEP6_ARM_IDS` (defined in `STEP6_ARM_DEFS`; refused until step 6's gate opens). */
+/** A step-6 arm id, one of `STEP6_ARM_IDS` (defined in `STEP6_ARM_DEFS`, built by `buildStep6Arm`, played by `--step 6`). */
 export function isStep6ArmId(id: string): id is Step6ArmId {
   return (STEP6_ARM_IDS as readonly string[]).includes(id);
 }
@@ -1138,8 +1145,8 @@ function build(def: Omit<ArmDef, "id"> & { readonly id: ArmId | ProofOverlayId }
     throw new EngineRulesError(`arm ${def.id}: no arm of this table is stamped ${def.rules}; step 5's arms are built by the step-5 harness`);
   } else if (def.rules !== undefined && isStep6Rules(def.rules)) {
     // ADR-089 step 6 (plan §3.2, K1): step 6's arms are defined apart (`STEP6_ARM_DEFS`), built on
-    // their bench and league bundles by `buildStep6Arm`, and refused until step 6's gate opens; this
-    // table builds none.
+    // their bench and league bundles by `buildStep6Arm`, and played by `--step 6` (its gate is open);
+    // this table builds none.
     throw new EngineRulesError(`arm ${def.id}: no arm of this table is stamped ${def.rules}; step 6's arms are built by the step-6 harness`);
   } else if (def.step3 !== undefined) {
     throw new EngineRulesError(`arm ${def.id}: only a ${POCKET_1_S3_RULES} arm carries step 3's blocks`);
