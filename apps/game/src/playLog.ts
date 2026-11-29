@@ -8,8 +8,11 @@
  *
  *  - a SACK is a dropback with no throw, no throwaway and no carry that lost ground, or (ADR-089
  *    step 6) a SCRAMBLE carry at or below 0 yards on a play whose `PLAY_START.scoring` says
- *    `failedScramble: "SACK"`, read before every other branch; its sacker is the defender in the last
- *    tackle contest the carrier lost, and a game without the marker reads a scramble as it always did;
+ *    `failedScramble: "SACK"`, read after the THROW and THROWAWAY branches and before the scramble
+ *    and sack branches (no play has both a scramble carry and a throw or a throwaway, so it reads
+ *    each play as the statline does, which applies the rule before every branch); its sacker is the
+ *    defender in the last tackle contest the carrier lost, and a game without the marker reads a
+ *    scramble as it always did;
  *  - the sacker is the rusher of the play's `QB_HIT` of phase SACK when it has one (ADR-089 P7, the
  *    man its `arrival_contest` credits), else the last rusher the stream published as ARRIVED (a
  *    coverage sack has none);

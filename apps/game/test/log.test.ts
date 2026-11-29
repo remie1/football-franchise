@@ -383,6 +383,15 @@ describe("ADR-089 step 6 in the play log: the failed-scramble sack and the out-o
   }
   const changed = withPlays(FIXTURE, PLAYS);
   const line = (id: string) => buildPlayLog(changed).drives[0]!.lines.find((l) => l.playId === id)!;
+  /**
+   * A line's ids, the facts the S-14 test compares with the statlines (`sackAgree.test.ts`): its
+   * `sack` and its `carry`, each only when the line has the key, so `toStrictEqual` holds both
+   * which keys are there and every value, an absent sacker included.
+   */
+  const ids = (id: string) => {
+    const l = line(id);
+    return { ...("sack" in l ? { sack: l.sack } : {}), ...("carry" in l ? { carry: l.carry } : {}) };
+  };
 
   it("reads the marker defensively, and a game without it reads as before", () => {
     expect(readSnap({ kind: "PASS_PLAY_V1", scoring: { failedScramble: "SACK" } }).failedScrambleSack).toBe(true);
@@ -394,33 +403,45 @@ describe("ADR-089 step 6 in the play log: the failed-scramble sack and the out-o
 
   it("calls a failed scramble of 0 yards a sack by the run's tackler", () => {
     expect(line("f0")).toMatchObject({ text: "Ada Quinn sacked by Dez Edge for no gain.", tags: ["sack"] });
+    expect(ids("f0")).toStrictEqual({ sack: { passer: "qb", sacker: "de", yards: 0 } });
   });
 
   it("calls a failed scramble of minus yards a sack for the loss, by the last tackle contest he lost", () => {
     expect(line("f1")).toMatchObject({ text: "Ada Quinn sacked by Cal Burke for a loss of 4.", tags: ["sack"] });
+    expect(ids("f1")).toStrictEqual({ sack: { passer: "qb", sacker: "cb", yards: -4 } });
   });
 
   it("names no one when no tackle contest was lost", () => {
     expect(line("f2")).toMatchObject({ text: "Ada Quinn sacked for no gain.", tags: ["sack"] });
+    expect(ids("f2")).toStrictEqual({ sack: { passer: "qb", sacker: undefined, yards: 0 } });
   });
 
   it("leaves a scramble that gained as a run, with the marker", () => {
     expect(line("f3")).toMatchObject({ text: "Ada Quinn scrambles for 5 yards.", tags: [] });
+    expect(ids("f3")).toStrictEqual({ carry: { carrier: "qb", yards: 5 } });
   });
 
   it("without the marker, a minus-yard or 0-yard scramble run stays a run", () => {
     expect(line("n0")).toMatchObject({ text: "Ada Quinn scrambles for a loss of 3.", tags: [] });
     expect(line("n1")).toMatchObject({ text: "Ada Quinn scrambles for no gain.", tags: [] });
     expect(line("n2")).toMatchObject({ text: "Ada Quinn scrambles for no gain.", tags: [] });
+    expect([ids("n0"), ids("n1"), ids("n2")]).toStrictEqual([
+      { carry: { carrier: "qb", yards: -3 } },
+      { carry: { carrier: "qb", yards: 0 } },
+      { carry: { carrier: "qb", yards: 0 } },
+    ]);
   });
 
   it("a blocked catcher's sack with no sacker is a sack by no one", () => {
     expect(line("b0")).toMatchObject({ text: "Ada Quinn sacked for a loss of 6.", tags: ["sack"] });
+    expect(ids("b0")).toStrictEqual({ sack: { passer: "qb", sacker: undefined, yards: -6 } });
   });
 
   it("words the OUT_OF_POCKET throwaway on its own, and the older causes as before", () => {
     expect(line("t0").text).toBe("Ada Quinn throws it away outside the pocket.");
     expect(line("t1").text).toBe("Ada Quinn throws it away (nobody open).");
     expect(line("t2").text).toBe("Ada Quinn throws it away.");
+    // A throwaway is neither a sack nor a rush.
+    expect([ids("t0"), ids("t1"), ids("t2")]).toStrictEqual([{}, {}, {}]);
   });
 });
