@@ -241,6 +241,8 @@ describe("refused before anything plays, in order: the gate, the preflight, the 
     await expect(step6Command({ step: 6, report: join(PKG, "reports/adr-089-step5a.md") }, (l) => lines.push(l), OPEN)).rejects.toThrow(/--report .*adr-089-step5a\.md would write over committed records, which are never edited\. Write elsewhere$/);
     expect(lines).toEqual(["ADR-089 step 6: the arms: the gate is open"]);
     await expect(step6Command({ step: 6, digests: true, out: join(PKG, AMENDMENTS_PATH) }, () => undefined, OPEN)).rejects.toThrow(/would write over committed records/);
+    // Step 6's own records are final (committed at 102dbac), so the graded command refuses them too.
+    await expect(step6Command({ step: 6, report: join(PKG, STEP6_RECORDS[0]), out: join(PKG, STEP6_RECORDS[1]) }, () => undefined, OPEN)).rejects.toThrow(/--report .*adr-089-step6\.md and --out .*adr-089-step6\.json would write over committed records, which are never edited\. Write elsewhere$/);
   });
 });
 
@@ -381,14 +383,17 @@ describe("the arms, the plan, the cache and the records", () => {
     expect(step6FreshCommandOf(1, "/x/F5.set1.fresh.json")).toBe("pnpm --filter @ff/calibration pocket -- --step 6 --fresh-base 1 --out /x/F5.set1.fresh.json");
   });
 
-  it("never writes over the filing, the amendments file or a closed step's records, nor step 6's own once final", () => {
+  it("never writes over the filing, the amendments file or a closed step's records, nor step 6's own, which are final", () => {
     expect(closedStep6Writes({ report: "reports/adr-089-step5a.md", out: "reports/adr-089-step4.json" }, PKG)).toEqual(["--report reports/adr-089-step5a.md", "--out reports/adr-089-step4.json"]);
     expect(closedStep6Writes({ out: "reports/adr-089-step0.filed.json" }, PKG)).toEqual(["--out reports/adr-089-step0.filed.json"]);
     expect(closedStep6Writes({ out: AMENDMENTS_PATH }, PKG)).toEqual([`--out ${AMENDMENTS_PATH}`]);
     expect(STEP6_RECORDS).toEqual(["reports/adr-089-step6.md", "reports/adr-089-step6.json"]);
-    expect(STEP6_RECORDS_FINAL).toBe(false);
-    expect(closedStep6Writes({ report: STEP6_RECORDS[0], out: STEP6_RECORDS[1] }, PKG)).toEqual([]);
+    expect(STEP6_RECORDS_FINAL).toBe(true);
+    // Step 6's records are final (committed at 102dbac): the graded command refuses them by default.
+    expect(closedStep6Writes({ report: STEP6_RECORDS[0], out: STEP6_RECORDS[1] }, PKG)).toEqual([`--report ${STEP6_RECORDS[0]}`, `--out ${STEP6_RECORDS[1]}`]);
     expect(closedStep6Writes({ report: STEP6_RECORDS[0], out: STEP6_RECORDS[1] }, PKG, PKG, true)).toEqual([`--report ${STEP6_RECORDS[0]}`, `--out ${STEP6_RECORDS[1]}`]);
+    // Before they were final, the same paths were open.
+    expect(closedStep6Writes({ report: STEP6_RECORDS[0], out: STEP6_RECORDS[1] }, PKG, PKG, false)).toEqual([]);
     expect(closedStep6Writes({ report: "/tmp/s6.md" }, PKG)).toEqual([]);
   });
 

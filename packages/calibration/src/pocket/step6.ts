@@ -548,9 +548,14 @@ export function planStep6(opts: { readonly arms?: readonly ArmId[]; readonly sha
 
 // --- the references, the cache and the records -------------------------------------------------------------
 
-/** Step 6's records, relative to the package; never written over once final (not yet: step 6 has not played). */
+/**
+ * Step 6's records, relative to the package; never written over once final. They are final: the grade
+ * of step 6's second full play (fingerprint 3bcef3895af225ce, at cd2b855) was committed at 102dbac on
+ * 2026-11-29, so `--report` and `--out` refuse these paths (`closedStep6Writes`).
+ */
 export const STEP6_RECORDS = ["reports/adr-089-step6.md", "reports/adr-089-step6.json"] as const;
-export const STEP6_RECORDS_FINAL: boolean = false;
+/** False until step 6's records were committed (step-6 plan §10.1 item 10). They are committed (102dbac) and final. */
+export const STEP6_RECORDS_FINAL: boolean = true;
 
 /**
  * The replays' references (S-7', plan §7.2), keyed `<arm>.set<n>`: D1 from step 4's committed records
