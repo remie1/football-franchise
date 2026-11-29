@@ -13813,8 +13813,11 @@ Derived by grep at this record's head, not recalled. Each line is `unruled` by t
   `resolve/scramble.ts`, `stats/statline.ts`, `debug/renderPlay.ts`, `events.ts`, `tunables.ts` and `types.ts`;
   calibration's `metrics/collect.ts` (its fold counts the failed-scramble sack by the marker),
   `knownTruth/scaleSurface.ts` (the `scramble_drill` row), `export/cli.ts` and `season/main.ts`; and the game's
-  `playLog.ts` and `playDetail.ts`. The grep also finds contracts' `events.ts`, which defines the fields P9 to P12
-  and P20 added and is not a reader. `narrative`, `franchise`, `attributes` and `playbook` read none. `unruled`.
+  `playLog.ts` and `playDetail.ts`. The grep also finds contracts' `events.ts`, which holds what P9 to P12 and P20
+  added and is not a reader: P9 to P12 (`d9596ce`) added two fields, `THROWAWAY.outsideTackleBox` (P10) and
+  `QB_DECISION.direction` (P11), and two union members, `OUT_OF_POCKET` in `ThrowawayCause` (P9) and
+  `scramble_drill` in `CheckKind` (P12), and P20 (`ce6abaf`) only comment lines on the existing
+  `QB_HIT.contactSeconds`. `narrative`, `franchise`, `attributes` and `playbook` read none. `unruled`.
 - **A failed scramble is a sack in every reader, under the block only** (AM-13 item 7): the statline
   (`stats/statline.ts:513-514`), calibration's fold (`metrics/collect.ts:1306`) and the play log read the
   `PLAY_START` marker, which only `pocket.outs.failedScrambleSack` writes, so a season under `pocket-1.s6` counts
@@ -13829,9 +13832,10 @@ Derived by grep at this record's head, not recalled. Each line is `unruled` by t
 - **acc.mirror and s7.mirror** keep O10's rule, which cannot judge two runs that are different games at any step
   (ADR-089 Appendix K, K.10 note (b)); acc.mirror goes to the owner before acceptance, and s7.mirror to step 7's own
   entry. `unruled`.
-- **PARITY's lean** (`engine/src/sim/outs.ts:320`): about 0.7 points of its decisions to LEFT on flat (INFERRED),
-  from the faces that reach it, not a step-6 fault; a card-relative tie-break is an option for step 7, and
-  `outs.ts:298-299`'s comment goes with it. `unruled`.
+- **PARITY's lean** (`engine/src/sim/outs.ts:320`): about 0.8 points of its breaks to LEFT on flat and about 0.45
+  points of its decisions that name a side (INFERRED; ADR-089 Appendix K, K.8 item 1), from the faces that reach it,
+  not a step-6 fault; a card-relative tie-break is an option for step 7, and `outs.ts:298-299`'s comment goes with
+  it. `unruled`.
 - **P10's doc** (`contracts/src/events.ts:680-688`) is wider than what the engine writes
   (`engine/src/sim/passPlay.ts:902-908`; Guardian 1); the tighter wording goes with step 7's contracts ask.
   `unruled`.
@@ -13905,7 +13909,9 @@ Derived by grep at this record's head, not recalled. Each line is `unruled` by t
   before acceptance (K.7 item 9).
 - **The reported rows over their bounds** (throws on the run, coverage sacks, clean-dropback sacks, the mobility
   thirds): ⛔ NEITHER. Never graded at step 6 (K.8 items 6, 7 and 11).
-- **PARITY's lean:** ⛔ NEITHER. K.8 item 1 reads it as not a step-6 fault, a reading for the Orchestrator to confirm
-  or strike before the merge card and not a ruling; the tie-break option goes to step 7.
+- **PARITY's lean:** its size ✅ DERIVED, from the code and the measured counts: about 0.8 points of PARITY's breaks
+  to LEFT on flat and about 0.45 points of its decisions that name a side (INFERRED; ADR-089 Appendix K, K.8
+  item 1), and not a step-6 fault, K.8 item 1's reading, confirmed by the Orchestrator (2026-11-29) and not a
+  ruling. Keeping a tie-break with that lean: ⛔ NEITHER; it goes to step 7 with the card-relative tie-break option.
 - **The block clock:** ⛔ NEITHER until step 5b, relocated after step 7, chooses it on the owner's new count; steps 6
   and 7 play on the interim clock.

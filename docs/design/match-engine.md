@@ -1750,8 +1750,9 @@ Scramble Resolution:
 >   (mirror-balanced in distribution, CHOSEN in the design). This holds for a uniform
 >   face but not for the faces that reach PARITY, since a clean pick that offers
 >   both the climb and the escape takes the escape only on faces 1 to 25 for a flat
->   passer, which gives LEFT about 0.7 points of PARITY's decisions on flat (INFERRED;
->   ADR-089 Appendix K, K.8). A clean break-out has nothing that set it off and starts
+>   passer, which gives LEFT about 0.8 points of PARITY's breaks on flat and
+>   about 0.45 points of its decisions that name a side (INFERRED; ADR-089
+>   Appendix K, K.8). A clean break-out has nothing that set it off and starts
 >   at (2). A man's side is his matchup's card side and a looper's his partner's
 >   (D16), read once at the snap and never from the threat. No die. The side is published as
 >   `QB_DECISION.direction` (P11) on the SCRAMBLE of an escape he won and on the HOLD of one he was
