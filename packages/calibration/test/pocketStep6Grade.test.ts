@@ -25,6 +25,9 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { CAUSE_SPLIT_UNITS, emptyAccumulator } from "../src/metrics/collect.js";
+import { emptyRowsFold, pocketRows } from "../src/pocket/rows.js";
+import { baseArm, emptyGuardFold, sanitize } from "../src/pocket/step0.js";
 import { STEP6_ARM_DEFS, STEP6_ARM_IDS, STEP6_FUNNEL, STEP6_RUN_IDS, step6ArmDef } from "../src/pocket/arms.js";
 import type { FiledFile } from "../src/pocket/filed.js";
 import { LEAGUES } from "../src/pocket/report.js";
@@ -135,6 +138,53 @@ describe("the small readers (pure)", () => {
     const b = { stamp: 2, report: { flat: 1, gen: 3 }, s5: { flat: 1, gen: 0 } };
     expect(replayFieldsDiffering(a, b, "flat", ["stamp"])).toEqual(["only", "s5"]);
     expect(replayFieldsDiffering(a, b, "gen", ["stamp", "only"])).toEqual(["report"]);
+  });
+
+  it("a both-leagues note keeps only the asked league's half: the other half moving is no difference here (S-7')", () => {
+    const note = (flat: string, gen: string): string => `flat ${flat}; gen ${gen}`;
+    const rec = (n: string) => ({ stamp: 1, report: { rows: [{ id: "first_pressure_origin", values: { flat: 1, gen: 2 }, note: n }] } });
+    const replay = rec(note("COUNTER 3.69%, FREE_RUNNER 69.66%", "COUNTER 3.94%, FREE_RUNNER 64.23%"));
+    const record = rec(note("COUNTER 3.69%, FREE_RUNNER 69.66%", "COUNTER 3.92%, FREE_RUNNER 64.25%"));
+    // The gen half moved: no difference on flat, a difference on gen.
+    expect(replayFieldsDiffering(replay, record, "flat", ["stamp"])).toEqual([]);
+    expect(replayFieldsDiffering(replay, record, "gen", ["stamp"])).toEqual(["report"]);
+    // The flat half moved: still a fault on flat, and none on gen.
+    const flatMoved = rec(note("COUNTER 3.70%, FREE_RUNNER 69.66%", "COUNTER 3.92%, FREE_RUNNER 64.25%"));
+    expect(replayFieldsDiffering(flatMoved, record, "flat", ["stamp"])).toEqual(["report"]);
+    expect(replayFieldsDiffering(flatMoved, record, "gen", ["stamp"])).toEqual([]);
+    // A note with one league "n/a" reads the same way.
+    expect(leagueProjection(note("A 1.00%", "n/a"), "flat")).toBe("A 1.00%");
+    expect(leagueProjection(note("n/a", "A 1.00%"), "gen")).toBe("A 1.00%");
+    expect(leagueProjection(note("n/a", "n/a"), "gen")).toBe("n/a");
+  });
+
+  it("the projection leaves every other string alone, and everything that is not a string as it was", () => {
+    const same = ["flat only", "gen only", "the flat league and the gen league", "flat A; gen", "xflat A; gen B", "flat A; Gen B", "", "same words", "sack_rate", " flat A; gen B"];
+    for (const l of LEAGUES) {
+      expect(same.map((s) => leagueProjection(s, l))).toEqual(same);
+      expect(leagueProjection({ n: 1, z: null, b: true, a: ["flat x; gen"], id: "flat" }, l)).toEqual({ n: 1, z: null, b: true, a: ["flat x; gen"], id: "flat" });
+    }
+    // Inside a flat/gen pair the chosen league's value is projected too.
+    expect(leagueProjection({ flat: "flat A; gen B", gen: "flat C; gen D" }, "gen")).toBe("D");
+  });
+
+  it("step 0's own writer's format, pinned: the note baseArm writes projects to each league's own shares", () => {
+    const empty = () => sanitize(pocketRows(emptyRowsFold())) as Record<string, unknown>;
+    // CAUSE_SPLIT_UNITS units make one tick: the flat league's origins, 30 won reps to 10 counters; the gen league's, 1 free runner to 3 counters.
+    const accumulators = { flat: emptyAccumulator(), gen: emptyAccumulator() };
+    accumulators.flat.play.pocket.firstPressureOrigin = { WON_REP: 30 * CAUSE_SPLIT_UNITS, COUNTER: 10 * CAUSE_SPLIT_UNITS };
+    accumulators.gen.play.pocket.firstPressureOrigin = { FREE_RUNNER: 1 * CAUSE_SPLIT_UNITS, COUNTER: 3 * CAUSE_SPLIT_UNITS };
+    const input = { accumulators, rows: { flat: empty(), gen: empty() }, guard: { flat: emptyGuardFold(), gen: emptyGuardFold() } };
+    const note = baseArm(input).rows.find((r) => r.id === "first_pressure_origin")?.note;
+    // The writer's exact text (step0.ts, `flat ${shares}; gen ${shares}`; shares sorted by name, two decimals).
+    expect(note).toBe("flat COUNTER 25.00%, WON_REP 75.00%; gen COUNTER 75.00%, FREE_RUNNER 25.00%");
+    expect(leagueProjection(note, "flat")).toBe("COUNTER 25.00%, WON_REP 75.00%");
+    expect(leagueProjection(note, "gen")).toBe("COUNTER 75.00%, FREE_RUNNER 25.00%");
+    // A league with no origins writes "n/a" for its half.
+    accumulators.flat.play.pocket.firstPressureOrigin = {};
+    const half = baseArm(input).rows.find((r) => r.id === "first_pressure_origin")?.note;
+    expect(half).toBe("flat n/a; gen COUNTER 75.00%, FREE_RUNNER 25.00%");
+    expect([leagueProjection(half, "flat"), leagueProjection(half, "gen")]).toEqual(["n/a", "COUNTER 75.00%, FREE_RUNNER 25.00%"]);
   });
 
   it("F5's two fresh plays: equal but for the stamp, or the digests and fields that differ", () => {

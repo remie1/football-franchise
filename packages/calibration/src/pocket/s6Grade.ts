@@ -272,9 +272,24 @@ export function sackerShiftOf(r: Step6Record, l: League, cls: string): { readonl
 /** The fields a replay leaves out: the format, the stamp, the clock label, the recipe and step 6's folds (and step 5's, against step 4's record). */
 export const S6_REPLAY_LEFT_OUT = ["format", "stamp", "clock", "step6", "s6"] as const;
 
-/** A record's projection on one league: every object holding both a `flat` and a `gen` key keeps only `league`'s. */
+/**
+ * The one string a record writes naming both leagues: a report row's note, `flat <a>; gen <b>`
+ * (`baseArm`, step0.ts, categorical rows; "n/a" stands for a league with no shares). `[^]` lets a half
+ * hold a newline; the flat half ends at the first "; gen ".
+ */
+const BOTH_LEAGUES_NOTE = /^flat ([^]*?); gen ([^]*)$/;
+
+/**
+ * A record's projection on one league: every object holding both a `flat` and a `gen` key keeps only
+ * `league`'s, and a both-leagues note string keeps only `league`'s half (the other league's half
+ * moving is that league's difference, never this one's). Every other value is left as it is.
+ */
 export function leagueProjection(value: unknown, league: League): unknown {
   if (Array.isArray(value)) return value.map((v) => leagueProjection(v, league));
+  if (typeof value === "string") {
+    const m = BOTH_LEAGUES_NOTE.exec(value);
+    return m === null ? value : (m[league === "flat" ? 1 : 2] ?? value);
+  }
   if (typeof value !== "object" || value === null) return value;
   const o = value as Readonly<Record<string, unknown>>;
   if ("flat" in o && "gen" in o) return leagueProjection(o[league], league);
