@@ -256,6 +256,37 @@ describe("(e) the edge cases", () => {
     expect(far.cells.escape_caught_sacked_rate.withinNoise).toBe(false);
   });
 
+  it("a set is exact only when every paired residual agrees to 1e-12: its largest gap is 3.8e-12 and its SE 2.0e-13, with an escape-free game first and last", () => {
+    // Integer counts, two kinds of game between two escape-free ones (which pair (0, 0) with (0, 0)
+    // and agree exactly). The SE is under 1e-12 yet the largest paired gap is over it, so the set is
+    // pooled, and a rule that read the gap from the first game or the last alone, or exactness from
+    // the SE, would call it exact.
+    const times = (k: number, g: M5Game): M5Game[] => Array.from({ length: k }, () => g);
+    const u = [game(0, 0), ...times(135, game(38, 21)), ...times(161, game(31, 17)), game(0, 0)];
+    const m = [game(0, 0), ...times(135, game(38, 32)), ...times(161, game(37, 31)), game(0, 0)];
+    const s = m5Paired("flat", pair(1, u, m)).cells.escape_caught_sacked_rate.sets[0]!;
+    expect(s.status).toBe("pooled");
+    expect(s.se!).toBeLessThan(1e-12);
+    expect(s.se!).toBeGreaterThan(0);
+  });
+
+  it("a cell with two exact sets is within noise only when every exact set has a difference of 0", () => {
+    const times = (k: number, g: M5Game): M5Game[] => Array.from({ length: k }, () => g);
+    const c = m5Paired("flat", [...pair(1, times(30, game(10, 7)), times(30, game(10, 7))), ...pair(2, times(30, game(10, 7)), times(30, game(10, 8)))]).cells.escape_caught_sacked_rate;
+    expect(c.sets.map((x) => x.status)).toEqual(["exact", "exact"]);
+    expect(c.sets.map((x) => x.difference === 0)).toEqual([true, false]);
+    expect(c.withinNoise).toBe(false);
+  });
+
+  it("an exact set's difference counts as 0 when it is at most 1e-12 in size (fractional counts, which integer counts cannot reach)", () => {
+    const times = (k: number, g: M5Game): M5Game[] => Array.from({ length: k }, () => g);
+    const c = m5Paired("flat", pair(1, times(30, game(10, 7)), times(30, game(10, 7 + 5e-12)))).cells.escape_caught_sacked_rate;
+    expect(c.sets[0]!.status).toBe("exact");
+    expect(Math.abs(c.sets[0]!.difference)).toBeGreaterThan(0);
+    expect(c.sets[0]!.why).toBe("SE 0 (residuals agree to 1e-12): exact, within noise iff the difference is 0");
+    expect(c.withinNoise).toBe(true);
+  });
+
   it("a cell with no set in the pool is read on its exact sets alone", () => {
     const same = m5Paired("flat", pair(1, u, u));
     expect(same.cells.escape_caught_sacked_rate.pooled).toBeNull();

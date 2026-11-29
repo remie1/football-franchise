@@ -23,9 +23,10 @@
  * The difference's own SE, sqrt(SE_u^2 + SE_m^2), is printed beside as information. O10 is the rule step 0
  * filed and every step through step 5a grades under. At step 6 it no longer grades `s6.mirror`: AM-14
  * (ADR-089 Appendix K, K.10) supersedes that clause's reading with `m5Paired` below, because O10 judges
- * the difference of two separately drawn runs with one run's SE, which holds only when a mirrored game
- * nearly repeats its twin (step 0) and not when the outs make it draw apart (step 6). `m5Compare` is
- * unchanged and still printed beside, marked superseded at step 6.
+ * the difference of two separately drawn runs with 2 x one run's SE. No mirrored game repeats its twin,
+ * at step 0 either (the seam turns the calls, not the rosters); that tolerance fails the clause with
+ * nothing wrong about 4 times in 10 at step 0's row correlations and 7 in 10 at step 6's (AM-14's
+ * reason). `m5Compare` is unchanged and still printed beside, marked superseded at step 6.
  *
  * **Step 3's exact free-run mirror row** (ADR-089 step 3, plan §2.7, §2.8; critique 3 N6). Written
  * only for a game with a play whose `PLAY_START.rules` names `pocket-1.s3`, so step 0's M5 and P-7
@@ -45,10 +46,11 @@
  * catches split by the CHECK band (sacked at the roll, shed) and the escape rolls' directions
  * (`QB_DECISION.direction`, P11, on the escape's SCRAMBLE and a contained roll's HOLD) by side.
  * `m5Compare` then adds three rows, each a ratio of per-game sums under O10's noise rule: the catches
- * sacked at the roll and the catches shed, per escape roll, and the direction row, the share of
- * escapes with a side that went LEFT on the unmirrored run and RIGHT on the mirrored one (the mirror
- * swaps every card, so the same escape goes the other way). At step 6 `m5Compare`'s verdict on these three
- * rows is printed, not graded: `s6.mirror` is graded by `m5Paired` (AM-14, M5-P).
+ * sacked at the roll and the catches shed, per escape roll, and the direction row, the share of the
+ * decisions that name a side that named LEFT on the unmirrored run and RIGHT on the mirrored one (the
+ * mirror swaps every card, so a mirror-true engine names the other side as often). At step 6
+ * `m5Compare`'s verdict on these three rows is printed, not graded: `s6.mirror` is graded by
+ * `m5Paired` (AM-14, M5-P).
  */
 import { createRng, type MatchEventEnvelope } from "@ff/contracts";
 import type { Tunables } from "@ff/engine";
@@ -522,7 +524,10 @@ export interface M5PCell {
   readonly pooled: null | { readonly sets: readonly number[]; readonly difference: number; readonly se: number; readonly z: number };
   /** True iff the cell has a reading: some set is in the pool or exact. A cell with none is not read (a build fault). */
   readonly read: boolean;
-  /** Within noise: the pool's |z| is at most the cut, and every exact set has a difference of 0; null when not read. */
+  /**
+   * Within noise: the pool's |z| is at most the cut, and every exact set has a difference at most
+   * M5P_EXACT in size (the rule's d_s = 0); null when not read.
+   */
   readonly withinNoise: boolean | null;
 }
 
@@ -545,10 +550,10 @@ export interface M5PLeague {
  * The sets in the pool combine by inverse variance, w_s = 1 / SE_s^2, d = sum(w_s d_s) / sum(w_s),
  * SE = 1 / sqrt(sum w_s), z = d / SE; the cell is within noise iff |z| is at most `cut`. Edge cases
  * (CHOSEN, AM-14): a set where either run has no denominator at all, or with fewer than 2 games, is
- * left out of the pool; a set whose paired residuals all agree to M5P_EXACT (1e-12; SE_s = 0 in exact
- * arithmetic) is exact, left out of the pool, and within noise iff |d_s| is at most M5P_EXACT; a
- * cell is within noise iff its pool (when it has one) is within the cut and every exact set is
- * within noise; a cell with no set in the pool and no exact set is not read.
+ * left out of the pool; a set whose paired residuals all agree to M5P_EXACT (1e-12, the
+ * floating-point reading of SE_s = 0) is exact, left out of the pool, and within noise iff |d_s| is
+ * at most M5P_EXACT; a cell is within noise iff its pool (when it has one) is within the cut and
+ * every exact set is within noise; a cell with no set in the pool and no exact set is not read.
  */
 export function m5Paired(league: string, runs: readonly M5Run[], cut: number = M5P_CUT): M5PLeague {
   const mine = runs.filter((r) => r.league === league);
@@ -592,7 +597,7 @@ export function m5Paired(league: string, runs: readonly M5Run[], cut: number = M
       // Exact means every paired residual agrees to M5P_EXACT, not SE === 0: two runs at one constant
       // ratio that is not a binary fraction leave residuals near 1e-16, and a weight of 1e32 would
       // drown the other set.
-      if (gap <= M5P_EXACT) return { ...base, se: 0, z: null, status: "exact", why: "SE 0 (residuals agree to 1e-12): exact, within noise iff the difference is 0" };
+      if (gap <= M5P_EXACT) return { ...base, se: 0, z: null, status: "exact", why: `SE 0 (residuals agree to ${String(M5P_EXACT)}): exact, within noise iff the difference is 0` };
       return { ...base, se, z: base.difference / se, status: "pooled" };
     });
     const inPool = perSet.filter((s) => s.status === "pooled");

@@ -13,7 +13,7 @@ import { loadFiled } from "./filed.js";
 import { binCountProblems, nearTiesOf, reselect, reselectionProblems, type RePoint, type Reselection } from "./reselect.js";
 
 /** Step 5b's view of the amendments file, as `step5.ts` pins it (`STEP5B_AMENDMENTS_PIN`; AM-1 to AM-14 since AM-11 to AM-14 were filed before step 6). */
-export const RESELECT_VIEW_PIN = "fnv1a:45436f5a";
+export const RESELECT_VIEW_PIN = "fnv1a:649991dc";
 
 export interface ReselectInput {
   readonly points: readonly RePoint[];
