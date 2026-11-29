@@ -20,7 +20,12 @@
  * (1,000 resamples of the games with replacement, the ratio of sums each time), on the unmirrored
  * run, the larger of the two seed sets; a row is within noise on a set when |mirrored -
  * unmirrored| is at most that. The resampling draws on `createRng("adr-089:m5", <row/league/set>)`.
- * The difference's own SE, sqrt(SE_u^2 + SE_m^2), is printed beside as information.
+ * The difference's own SE, sqrt(SE_u^2 + SE_m^2), is printed beside as information. O10 is the rule step 0
+ * filed and every step through step 5a grades under. At step 6 it no longer grades `s6.mirror`: AM-14
+ * (ADR-089 Appendix K, K.10) supersedes that clause's reading with `m5Paired` below, because O10 judges
+ * the difference of two separately drawn runs with one run's SE, which holds only when a mirrored game
+ * nearly repeats its twin (step 0) and not when the outs make it draw apart (step 6). `m5Compare` is
+ * unchanged and still printed beside, marked superseded at step 6.
  *
  * **Step 3's exact free-run mirror row** (ADR-089 step 3, plan §2.7, §2.8; critique 3 N6). Written
  * only for a game with a play whose `PLAY_START.rules` names `pocket-1.s3`, so step 0's M5 and P-7
@@ -42,7 +47,8 @@
  * `m5Compare` then adds three rows, each a ratio of per-game sums under O10's noise rule: the catches
  * sacked at the roll and the catches shed, per escape roll, and the direction row, the share of
  * escapes with a side that went LEFT on the unmirrored run and RIGHT on the mirrored one (the mirror
- * swaps every card, so the same escape goes the other way).
+ * swaps every card, so the same escape goes the other way). At step 6 `m5Compare`'s verdict on these three
+ * rows is printed, not graded: `s6.mirror` is graded by `m5Paired` (AM-14, M5-P).
  */
 import { createRng, type MatchEventEnvelope } from "@ff/contracts";
 import type { Tunables } from "@ff/engine";
@@ -468,4 +474,136 @@ export function m5RowZ(compared: Readonly<Record<string, unknown>>): Readonly<Re
     }));
   }
   return out;
+}
+
+// --- step 6's paired noise rule (AM-14, M5-P) -------------------------------------------------------
+
+/**
+ * M5-P's cut (AM-14 `rule.mirrorNoise.cut`): Sidak's two-sided level for six cells at 5% for the
+ * clause, 1 - 0.95^(1/6) = 0.0085 per cell, which is |z| 2.631. A test holds it to the filed rule and
+ * to Sidak's formula to three decimals.
+ */
+export const M5P_CUT = 2.631;
+
+/** M5-P's cells' rows, each on every league the clause reads (AM-14 `rule.mirrorNoise.cells`). */
+export const M5P_ROWS = ["escape_caught_sacked_rate", "escape_caught_shed_rate", "escape_direction_share"] as const satisfies readonly M5S6Row[];
+
+/** What M5-P does with one seed set of one cell. */
+export type M5PSetStatus = "pooled" | "exact" | "left out";
+
+/** One seed set of one cell: the paired difference (mirrored minus unmirrored), its paired SE and z. */
+export interface M5PSet {
+  readonly set: number;
+  /** Paired games (game i of the unmirrored run with game i of the mirrored run). */
+  readonly games: number;
+  readonly unmirrored: number;
+  readonly mirrored: number;
+  readonly difference: number;
+  /** The paired game-clustered SE; null when the set is left out before it can be formed. */
+  readonly se: number | null;
+  /** difference / se; null unless the set is in the pool. */
+  readonly z: number | null;
+  readonly status: M5PSetStatus;
+  /** Why a set is left out, or that it is exact. */
+  readonly why?: string;
+}
+
+/** One cell (a row on a league): per-set readings, the pooled reading and the verdict. */
+export interface M5PCell {
+  readonly league: string;
+  readonly row: M5S6Row;
+  readonly sets: readonly M5PSet[];
+  /** The inverse-variance pool of the sets in it; null when none is. */
+  readonly pooled: null | { readonly sets: readonly number[]; readonly difference: number; readonly se: number; readonly z: number };
+  /** True iff the cell has a reading: some set is in the pool or exact. A cell with none is not read (a build fault). */
+  readonly read: boolean;
+  /** Within noise: the pool's |z| is at most the cut, and every exact set has a difference of 0; null when not read. */
+  readonly withinNoise: boolean | null;
+}
+
+export interface M5PLeague {
+  readonly league: string;
+  readonly cut: number;
+  readonly cells: Readonly<Record<M5S6Row, M5PCell>>;
+  /** The cells with no reading, as `row`. */
+  readonly unread: readonly string[];
+  /** True iff all three cells of this league are read and within noise. */
+  readonly withinNoiseOnEveryCell: boolean;
+}
+
+/**
+ * M5-P (AM-14, deviation O10 superseded for `s6.mirror` at step 6): for one league, each step-6 row's
+ * unmirrored run against its mirrored run, game i with game i (both runs play the same corpus in the
+ * same order, so a set whose two runs have different game counts is refused). Per seed set, with
+ * r_u and r_m the two runs' ratios of sums and b_u and b_m their mean denominators, a game's residual
+ * is e_i = (num_i - r den_i) / b; d_s = r_m - r_u and SE_s = sqrt(sum_i (e_m,i - e_u,i)^2 / (n (n - 1))).
+ * The sets in the pool combine by inverse variance, w_s = 1 / SE_s^2, d = sum(w_s d_s) / sum(w_s),
+ * SE = 1 / sqrt(sum w_s), z = d / SE; the cell is within noise iff |z| is at most `cut`. Edge cases
+ * (CHOSEN, AM-14): a set where either run has no denominator at all, or with fewer than 2 games, is
+ * left out of the pool; a set with SE_s = 0 is exact, left out of the pool, and within noise iff
+ * d_s = 0; a cell is within noise iff its pool (when it has one) is within the cut and every exact
+ * set has d_s = 0; a cell with no set in the pool and no exact set is not read.
+ */
+export function m5Paired(league: string, runs: readonly M5Run[], cut: number = M5P_CUT): M5PLeague {
+  const mine = runs.filter((r) => r.league === league);
+  if (mine.length === 0) throw new Error(`m5Paired: no runs for ${league}`);
+  const sets = [...new Set(mine.map((r) => r.set))].sort();
+  const runOf = (set: number, mirrored: boolean): M5Run => {
+    const r = mine.find((x) => x.set === set && x.mirrored === mirrored);
+    if (r === undefined) throw new Error(`m5Paired: no ${mirrored ? "mirrored" : "unmirrored"} run for ${league} set ${String(set)}`);
+    return r;
+  };
+  for (const set of sets) {
+    const u = runOf(set, false).games.length;
+    const m = runOf(set, true).games.length;
+    if (u !== m) throw new Error(`m5Paired: ${league} set ${String(set)} plays ${String(u)} unmirrored and ${String(m)} mirrored games; the pairing needs the same games in the same order`);
+  }
+  const cells = {} as Record<M5S6Row, M5PCell>;
+  for (const row of M5P_ROWS) {
+    const pick = M5_S6_ROWS[row];
+    const perSet: M5PSet[] = sets.map((set): M5PSet => {
+      const u = runOf(set, false).games.map((g) => pick(g, false));
+      const m = runOf(set, true).games.map((g) => pick(g, true));
+      const n = u.length;
+      const ru = ratioOf(u);
+      const rm = ratioOf(m);
+      const base = { set, games: n, unmirrored: ru, mirrored: rm, difference: rm - ru };
+      const denU = u.reduce((a, g) => a + g.den, 0);
+      const denM = m.reduce((a, g) => a + g.den, 0);
+      if (n < 2) return { ...base, se: null, z: null, status: "left out", why: "fewer than 2 games" };
+      if (denU === 0 || denM === 0) return { ...base, se: null, z: null, status: "left out", why: `no denominator in the ${denU === 0 ? "unmirrored" : "mirrored"} run` };
+      const bu = denU / n;
+      const bm = denM / n;
+      let ss = 0;
+      for (let i = 0; i < n; i += 1) {
+        const eu = ((u[i] as RatioGame).num - ru * (u[i] as RatioGame).den) / bu;
+        const em = ((m[i] as RatioGame).num - rm * (m[i] as RatioGame).den) / bm;
+        ss += (em - eu) * (em - eu);
+      }
+      const se = Math.sqrt(ss / (n * (n - 1)));
+      if (se === 0) return { ...base, se: 0, z: null, status: "exact", why: "SE 0: exact, within noise iff the difference is 0" };
+      return { ...base, se, z: base.difference / se, status: "pooled" };
+    });
+    const inPool = perSet.filter((s) => s.status === "pooled");
+    const exact = perSet.filter((s) => s.status === "exact");
+    let pooled: M5PCell["pooled"] = null;
+    if (inPool.length > 0) {
+      const w = inPool.map((s) => 1 / ((s.se as number) * (s.se as number)));
+      const wSum = w.reduce((a, x) => a + x, 0);
+      const d = inPool.reduce((a, s, i) => a + (w[i] as number) * s.difference, 0) / wSum;
+      const se = 1 / Math.sqrt(wSum);
+      pooled = { sets: inPool.map((s) => s.set), difference: d, se, z: d / se };
+    }
+    const read = pooled !== null || exact.length > 0;
+    cells[row] = {
+      league,
+      row,
+      sets: perSet,
+      pooled,
+      read,
+      withinNoise: !read ? null : (pooled === null || Math.abs(pooled.z) <= cut) && exact.every((s) => s.difference === 0),
+    };
+  }
+  const unread = M5P_ROWS.filter((r) => !cells[r].read).map((r) => `${league} ${r}`);
+  return { league, cut, cells, unread, withinNoiseOnEveryCell: M5P_ROWS.every((r) => cells[r].withinNoise === true) };
 }

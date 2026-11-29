@@ -14,7 +14,8 @@
  *    the contacts at the escape site read three ways, the replays (S-7': D1 and E9 against their
  *    records, AM-12's exception for D1 on gen seed set 2 and the plan's for E9; F5's two fresh
  *    plays), S-8' (the overlay digests) and the stream equalities (H12 and H6 against F5, HBN
- *    against E9), M5 (`s6.mirror`, H0M against H0).
+ *    against E9), M5 (`s6.mirror`, H0M against H0, graded by M5-P, AM-14, with O10's table printed
+ *    beside as superseded at step 6 and never a fault).
  *  - **The guard** under AM-12: H0 against F5 and F5 against D1, on the S5 class view, AM-1's
  *    statistic, every split printed; every other arm "unguarded" with its Z.
  *  - **The 5a revisit** in both counts, scoring alone and play alone, part by part, the funnel rung by
@@ -31,7 +32,7 @@ import type { SeedSet } from "./corpus.js";
 import type { BandClause, FiledFile, JsonValue } from "./filed.js";
 import { am1ArmReading, replayExceptionOf, SEED_SETS, skipsEqualDials, type Am1Lines, type GuardSide } from "./guardAm1.js";
 import { sharesPct } from "./m3SackerMix.js";
-import { m5Compare, m5RowZ, M5_S6_ROWS, type M5Run } from "./m5Mirror.js";
+import { m5Compare, m5Paired, m5RowZ, M5_S6_ROWS, M5P_CUT, M5P_ROWS, type M5Run } from "./m5Mirror.js";
 import { LEAGUES, type League } from "./report.js";
 import type { OutsOptions, OutsPart } from "./rules.js";
 import { S6_PROOFS, S6_PROOF_IDS, type S6ProofId, type Step6LeagueFolds } from "./s6Checks.js";
@@ -428,14 +429,14 @@ export function gradeStep6(x: GradeStep6Inputs): Step6Grade {
    * A structural clause read from the proofs (its verdict the proofs'), over the arms of `arms` that
    * played; NOT PLAYED when none did (a proof over no arm passes nothing).
    */
-  const structural = (id: string, arms: readonly string[], problems: readonly string[] | undefined, detail: string): void => {
+  const structural = (id: string, arms: readonly string[], problems: readonly string[] | undefined, detail: string | readonly string[]): void => {
     const c = clauseOf(id);
     if (c === undefined) throw new Error(`ADR-089 step 6: the clause ${id} is not in the filing`);
     const on = arms.filter((a) => records.has(a));
     if (problems === undefined || on.length === 0 || !played(on)) return notPlayed(id, arms);
     const verdict: Step6Verdict = problems.length === 0 ? "PASS" : "FAIL";
     if (verdict === "FAIL") faults.push(`${id}: ${String(problems.length)} failing, first: ${problems[0] ?? ""}`);
-    clauses.push({ id, kind: c.kind, arms: on, filed: c.text, values: [detail, ...problems.slice(0, 5)], verdict });
+    clauses.push({ id, kind: c.kind, arms: on, filed: c.text, values: [...(typeof detail === "string" ? [detail] : detail), ...problems.slice(0, 5)], verdict });
   };
   const levelChange = (arm: string, base: string, f: (r: Step6Record, l: League) => Reading) => (s: SeedSet, l: League): number | null => minus(f(at(arm, s)!, l), f(at(base, s)!, l)).value;
   const onArm = (arm: string, f: (r: Step6Record, l: League) => Reading) => (s: SeedSet, l: League): Reading => f(at(arm, s)!, l);
@@ -568,26 +569,52 @@ export function gradeStep6(x: GradeStep6Inputs): Step6Grade {
     }
   }
 
-  // --- M5 (s6.mirror): H0M against H0 ----------------------------------------------------------------
+  // --- M5 (s6.mirror): H0M against H0, graded by M5-P (AM-14), O10 printed beside ---------------------
   let mirrorProblems: string[] | undefined;
   const mirrorLines: string[] = [];
   if (played(["H0", "H0M"])) {
     mirrorProblems = [];
+    const paired: string[] = [];
+    const o10: string[] = [];
+    let o10Out = 0;
+    let o10Sets = 0;
     for (const l of LEAGUES) {
       const runs: M5Run[] = sets.flatMap((s) => [
         { league: l, set: s, mirrored: false, games: at("H0", s)!.s6[l].m5 ?? [] },
         { league: l, set: s, mirrored: true, games: at("H0M", s)!.s6[l].m5 ?? [] },
       ]);
+      // M5-P grades the clause (AM-14). A pairing it refuses (unequal game counts) is a build fault.
+      try {
+        const p = m5Paired(l, runs);
+        for (const row of M5P_ROWS) {
+          const c = p.cells[row];
+          const perSet = c.sets.map((v) => `set ${String(v.set)} difference ${num(v.difference, 4)} (paired SE ${num(v.se, 4)}, z ${num(v.z)}${v.status === "pooled" ? "" : `; ${v.status}: ${v.why ?? ""}`})`).join("; ");
+          const pool = c.pooled === null ? "no set in the pool" : `pooled difference ${num(c.pooled.difference, 4)} (SE ${num(c.pooled.se, 4)}, z ${num(c.pooled.z)})`;
+          paired.push(`${l} ${row}: ${c.withinNoise === null ? "not read" : c.withinNoise ? "within noise" : "outside noise"}, ${pool}, cut ${num(p.cut, 3)}; ${perSet}`);
+          if (c.withinNoise === null) mirrorProblems.push(`${l} ${row} is not read by M5-P: no set has a denominator and a paired SE`);
+          else if (!c.withinNoise) mirrorProblems.push(`${l} ${row} is outside M5-P's noise (cut ${num(p.cut, 3)})`);
+        }
+      } catch (e) {
+        mirrorProblems.push(`${l}: M5-P refuses the pairing: ${e instanceof Error ? e.message : String(e)}`);
+      }
+      // O10, as step 0 filed it: printed, superseded at step 6, never a fault.
       const table = m5Compare(l, runs);
-      const rows = table["rows"] as Readonly<Record<string, { readonly withinNoiseOnEverySet: boolean; readonly tolerance: number }>>;
+      const rows = table["rows"] as Readonly<Record<string, { readonly withinNoiseOnEverySet: boolean; readonly tolerance: number; readonly sets: readonly { readonly withinNoise: boolean }[] }>>;
       const z = m5RowZ(table);
       for (const row of Object.keys(M5_S6_ROWS)) {
         const cell = rows[row];
         const zs = (z[row] ?? []).map((v) => `set ${String(v.set)} difference ${num(v.difference, 4)} (bootstrap SE ${num(v.seDifference, 4)}, z ${num(v.z)})`).join("; ");
-        mirrorLines.push(`${l} ${row}: ${cell?.withinNoiseOnEverySet === true ? "within noise on every set" : "outside noise"} (tolerance ${num(cell?.tolerance, 4)}); ${zs}`);
-        if (cell?.withinNoiseOnEverySet !== true) mirrorProblems.push(`${l} ${row} is outside M5's noise`);
+        o10.push(`${l} ${row}: ${cell?.withinNoiseOnEverySet === true ? "within noise on every set" : "outside noise"} (tolerance ${num(cell?.tolerance, 4)}); ${zs}`);
+        o10Sets += cell?.sets.length ?? 0;
+        o10Out += (cell?.sets ?? []).filter((v) => !v.withinNoise).length;
       }
     }
+    mirrorLines.push(
+      `M5-P (AM-14: paired by game, game-clustered, the two seed sets pooled by inverse variance, a cell within noise at |z| at most ${num(M5P_CUT, 3)}, Sidak for six cells at 5% for the clause; the verdict of this clause)`,
+      ...paired,
+      `O10 (Appendix E, E.4; 2 x one run's game-clustered SE): superseded at step 6 by AM-14 and never a fault; ${String(o10Out)} of ${String(o10Sets)} row-sets outside noise`,
+      ...o10,
+    );
   }
 
   // --- the clauses ---------------------------------------------------------------------------------------
@@ -684,7 +711,7 @@ export function gradeStep6(x: GradeStep6Inputs): Step6Grade {
   }
   structural("s6.readersAgree", S6_AGREE_ARMS, proofProblems.get("S-14"), "S-14 on every agreement arm, both leagues and sets; the play log's side is added after the lift (ui-layout)");
   structural("s6.oneEscapeClean", ["H0", "H3", "HB0", "HB3", "HF1", "HF2", "HF3", "HF4", "HF5"], proofProblems.get("S-11c"), "S-11c on every arm with the cap");
-  structural("s6.mirror", ["H0", "H0M"], mirrorProblems, mirrorLines.join("; ") || "M5 on direction and catches, H0M against H0");
+  structural("s6.mirror", ["H0", "H0M"], mirrorProblems, mirrorLines.length > 0 ? mirrorLines : "M5-P on direction and catches, H0M against H0");
   // The guard pair H0 against F5 (guard.mix, guard.byClass), from the rows below.
   const guardRows = guardRowsOf(at, guard, sets, oneSet);
   for (const g of guardRows) if (g.role === "graded" && g.verdict === "BREACH") breaches.push(`${g.arm} against ${g.against}, ${g.league}: ${g.breaches.join(", ")}`);

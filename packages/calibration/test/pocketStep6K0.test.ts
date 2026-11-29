@@ -267,7 +267,7 @@ describe("step 6's gate (plan §10.3), refusing before anything plays", () => {
     expect(st.amendmentsProblem).toBeUndefined();
     expect(st.viewDigest).toBe(amendmentsDigest(amendmentsAtStep(whole(), "6")));
     expect(st.viewDigest).toBe(AMENDMENTS_DIGEST);
-    expect(STEP6_AMENDMENTS_PIN).toBe("fnv1a:9b4af812");
+    expect(STEP6_AMENDMENTS_PIN).toBe("fnv1a:e5c8f184");
     expect(st.viewPin).toBe(STEP6_AMENDMENTS_PIN);
     expect(st.viewPin).toBe(st.viewDigest);
     expect(st.ownersAnswer).toEqual({ s5aMiss: "s5a.cleanScramble", answeredAt: "2026-11-27T14:28:48Z" });
@@ -367,10 +367,10 @@ describe("step 6's gate (plan §10.3), refusing before anything plays", () => {
     const filed = { ownersAnswer: { s5aMiss: "s5a.cleanScramble", answeredAt: "2026-11-27T14:28:48Z" }, guard: "AM-12" };
     expect(step6ViewFacts(amendmentsAtStep(filedWhole, "6"))).toEqual({ ...filed, readings: { answers: RECOMMENDED } });
     // Before AM-13 (the file cut to AM-12) the view held AM-11's words and AM-12's guard, and no answers.
-    const before13: AmendmentsFile = { ...filedWhole, entries: filedWhole.entries.filter((e) => e.id !== "AM-13") };
+    const before13: AmendmentsFile = { ...filedWhole, entries: filedWhole.entries.filter((e) => e.id !== "AM-13" && e.id !== "AM-14") };
     expect(step6ViewFacts(amendmentsAtStep(before13, "6"))).toEqual(filed);
     // Before AM-11 and AM-12 (the file cut to AM-10) the step-6 view held none of them.
-    const cut: AmendmentsFile = { ...filedWhole, entries: filedWhole.entries.filter((e) => !["AM-11", "AM-12", "AM-13"].includes(e.id)) };
+    const cut: AmendmentsFile = { ...filedWhole, entries: filedWhole.entries.filter((e) => !["AM-11", "AM-12", "AM-13", "AM-14"].includes(e.id)) };
     expect(step6ViewFacts(amendmentsAtStep(cut, "6"))).toEqual({});
     // A stand-in AM-13 in the committed one's place gives its own answers.
     const j = JSON.parse(JSON.stringify(before13)) as { entries: Record<string, unknown>[] } & AmendmentsFile;

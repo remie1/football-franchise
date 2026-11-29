@@ -776,6 +776,161 @@
           "seedSets": "Bands graded on seed set 1 with set 2 beside; a split is reported. The guard reads both sets, as filed."
         }
       }
+    },
+    {
+      "id": "AM-14",
+      "name": "step 6's mirror check: a paired noise rule for two runs that draw apart (M5-P), filed after step 6's first arms failed O10's rule",
+      "filedBeforeStep": "6",
+      "steps": [
+        "6",
+        "5b"
+      ],
+      "supersedes": [
+        "s6.mirror"
+      ],
+      "untouched": [
+        "s6.falsifiers",
+        "s7.mirror",
+        "acc.mirror"
+      ],
+      "defaults": [],
+      "adrLines": [
+        979,
+        983,
+        1083
+      ],
+      "cites": [
+        979,
+        983,
+        1083
+      ],
+      "record": "ADR-089 Appendix K, K.10",
+      "reason": "Step 6's first arms (76 arm-sets at 7cff812, fingerprint 58d760f8c6dcc297, 2026-11-29) stopped at the grade on s6.mirror: under O10's rule (Appendix E, E.4; m5Mirror.ts) H0M was outside M5's noise against H0 on 4 of its 12 row-sets (MEASURED). O10 judges the difference of two separately drawn runs with 2 x one run's game-clustered SE. That held at step 0, where a mirrored game nearly repeated its unmirrored twin (step 0's 12 live row-sets had a sum of z^2 of 2.13 against 12 expected, INFERRED near copies). Step 6's outs make a mirrored game draw apart from its first escape (the paired per-game correlation is -0.09 to 0.46, MEASURED), and with nothing wrong O10 then fails the clause 70% of the time (paired label swap, 4,000 replicates) to 82% (pooled split, 2,000), MEASURED by two independent readers. The plays show no side lean the rows can see (the pooled LEFT share minus one half is +0.0022, SE 0.0025, MEASURED); the six cells' pooled sum of z^2 is 8.98 (null P 0.18) and the two seed sets disagree (heterogeneity Q 14.3, null P 0.025), the pattern of noise, where a bias would agree across sets (MEASURED). The engine's one absolute side read, PARITY (outs.ts:320), gives LEFT a small structural edge, about 0.7 points of its decisions on flat because the faces that reach it run from face 1 (INFERRED), about 0.4 points of all escapes; its effect on the catch rows is at most about 0.0003 (INFERRED), far below what they can see. A build fault is fixed, never waived (the step-6 plan's stop points); this fault is in the rule, so this entry files a valid one, M5-P: a paired, game-clustered z per row and league, the two seed sets pooled by inverse variance, cut at Sidak's 5% for six cells. It is filed AFTER that failure, with those plays' data in hand. Its cut and its pooling are CHOSEN for a 5% false-alarm rate for the clause (MEASURED 4.3% to 5.5% on these games) and 80% power at stated sizes (MEASURED 77% to 81%), not fitted to the verdict. On the first arms it reads PASS (largest |z| 2.31 against 2.631, MEASURED), as do its per-row-set variant (largest 2.42 against 2.858) and the unpaired pooled form (largest 1.87); O10 reads FAIL (4 of 12). The step-6 record prints both. A skeptic may reject the rule for its timing; the owner was shown it before the re-play and decides. The second grading (AM-13's secondGrading) reads s6.mirror at the winning clock under this rule, filed before those plays. acc.mirror is an acceptance clause, which no amendment widens (§6.10): it keeps O10's rule and goes to the owner before acceptance, with this entry's evidence; s7.mirror is left to step 7's own entry.",
+      "ownersWord": null,
+      "rule": {
+        "shown": {
+          "posted": "2026-11-29T06:58:40Z",
+          "where": "the owner's thread, as a decision card",
+          "question": "Grade step 6's left-right check with a fairer test, written after the old one failed?",
+          "options": [
+            "Fairer test (recommended): step 6 closes on the paired test with both results printed, and later replays of this check use it, set in advance",
+            "New games too: the check is graded only on a fresh flipped pair of games nobody has seen"
+          ],
+          "answered": null
+        },
+        "mirrorNoise": {
+          "name": "M5-P",
+          "clause": "s6.mirror",
+          "arms": {
+            "unmirrored": "H0",
+            "mirrored": "H0M"
+          },
+          "seedSets": [
+            1,
+            2
+          ],
+          "leagues": [
+            "flat",
+            "gen"
+          ],
+          "cells": {
+            "rows": [
+              "escape_caught_sacked_rate",
+              "escape_caught_shed_rate",
+              "escape_direction_share"
+            ],
+            "perLeague": [
+              "flat",
+              "gen"
+            ],
+            "count": 6,
+            "numeratorAndDenominator": "Each row's per-game numerator and denominator are m5Mirror.ts's M5_S6_ROWS: escape_caught_sacked_rate is the escape rolls whose catch sacks him at the roll over the game's escape rolls; escape_caught_shed_rate is the escape rolls whose catch he sheds over the game's escape rolls; escape_direction_share is the escapes that went LEFT in H0 (RIGHT in H0M) over that run's escapes with a side, LEFT plus RIGHT."
+          },
+          "statistic": "For each seed set s, with n paired games, game i of H0 paired with game i of H0M (both runs play the same corpus in the same order; the check refuses when the two runs' game counts differ): r_u and r_m are the two runs' ratios of sums over the set's games, and b_u and b_m their mean denominators; e_u,i = (num_u,i - r_u den_u,i) / b_u and e_m,i = (num_m,i - r_m den_m,i) / b_m; d_s = r_m - r_u; SE_s = sqrt(sum_i (e_m,i - e_u,i)^2 / (n (n - 1))). The sets are pooled by inverse variance: w_s = 1 / SE_s^2, d = sum(w_s d_s) / sum(w_s), SE = 1 / sqrt(sum w_s), z = d / SE.",
+          "edgeCases": [
+            "A set where either run has a zero total denominator in the cell, or fewer than 2 games, is left out of the pool and printed with why.",
+            "A set with SE_s = 0 is exact: it is within noise iff d_s = 0, and it is left out of the pool.",
+            "A cell is within noise iff its pool, when it has one, has |z| at most the cut, and every exact set has d_s = 0. A cell with no set in the pool is read on its exact sets alone.",
+            "A cell with no set in the pool and no exact set is not read, which is a build fault."
+          ],
+          "cut": 2.631,
+          "cutRule": "Sidak for six cells at 5% for the clause: two-sided per-cell level 1 - 0.95^(1/6) = 0.0085",
+          "verdict": "a cell is within noise iff |z| <= cut; the clause passes iff all six cells are within noise",
+          "printedBeside": "the six cells' per-set d, SE and z; O10's table as filed at step 0 (m5Compare), marked superseded at step 6 by AM-14 and never a fault",
+          "firstArms": {
+            "commit": "7cff8122b6be1943cdf130ef9e46149be4e84446",
+            "fingerprint": "58d760f8c6dcc297",
+            "o10": "FAIL, 4 of 12 row-sets outside",
+            "m5p": "PASS, largest |z| 2.31 (flat escape_caught_sacked_rate) against 2.631"
+          },
+          "properties": {
+            "label": "MEASURED on the first arms' games (H0 and H0M, both leagues, both seed sets, 496 flat and 272 generated games a set); each rate is the share of replicates in which some cell read |z| above 2.631",
+            "falseAlarm": [
+              {
+                "null": "paired label swap (each game pair swapped between the labels with probability 1/2)",
+                "rate": 0.055,
+                "replicates": 4000,
+                "seed": 99,
+                "source": "mirror.md section 6, s5.mjs"
+              },
+              {
+                "null": "paired label swap",
+                "rate": 0.048,
+                "replicates": 4000,
+                "seed": 20261129,
+                "source": "mirror.md section 6, s3.mjs"
+              },
+              {
+                "null": "paired label swap",
+                "rate": 0.055,
+                "replicates": 4000,
+                "seed": 31415,
+                "source": "the verifier's null-swap.log"
+              },
+              {
+                "null": "pooled split (each set's 2n games shuffled and split n and n)",
+                "rate": 0.043,
+                "replicates": 2000,
+                "seed": 27182,
+                "source": "the verifier's null-pool.log"
+              }
+            ],
+            "power": {
+              "label": "the share of replicates that read the shifted cell outside the cut, a shift of the stated size added to the mirrored run's numerators under the paired label swap, 1,500 replicates each",
+              "minimumDifference": {
+                "flat escape_caught_sacked_rate": 0.0064,
+                "flat escape_caught_shed_rate": 0.0091,
+                "flat escape_direction_share": 0.0198,
+                "gen escape_caught_sacked_rate": 0.0145,
+                "gen escape_caught_shed_rate": 0.0178,
+                "gen escape_direction_share": 0.0392
+              },
+              "mirrorMd": {
+                "seed": 99,
+                "replicates": 1500,
+                "flat escape_caught_sacked_rate": 0.811,
+                "flat escape_caught_shed_rate": 0.781,
+                "flat escape_direction_share": 0.8,
+                "gen escape_caught_sacked_rate": 0.792,
+                "gen escape_caught_shed_rate": 0.791,
+                "gen escape_direction_share": 0.791
+              },
+              "verifier": {
+                "seed": 5551,
+                "replicates": 1500,
+                "source": "the verifier's power.log",
+                "flat escape_caught_sacked_rate": 0.799,
+                "flat escape_caught_shed_rate": 0.791,
+                "flat escape_direction_share": 0.803,
+                "gen escape_caught_sacked_rate": 0.805,
+                "gen escape_caught_shed_rate": 0.783,
+                "gen escape_direction_share": 0.771
+              }
+            }
+          },
+          "provenance": "CHOSEN after step 6's first arms failed O10's rule, with their data in hand; the cut and the pooling were set for a 5% clause rate and 80% power at stated sizes, not fitted to the verdict"
+        }
+      }
     }
   ]
 }

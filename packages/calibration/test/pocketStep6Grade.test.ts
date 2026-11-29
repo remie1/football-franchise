@@ -61,6 +61,7 @@ import {
   type Step6Guard,
   type Step6Sections,
 } from "../src/pocket/s6Grade.js";
+import { emptyM5Game, type M5Game } from "../src/pocket/m5Mirror.js";
 import { shareSE } from "../src/pocket/step3.js";
 import { preflightStep6 } from "../src/pocket/step6.js";
 import { FILED, standInFile } from "./s6StandIn.js";
@@ -334,7 +335,13 @@ describe("one grading, every verdict word (scenario one)", () => {
     for (const id of ["rows:pocket", "rows:contacts", "rows:crossCheck"]) expect([proofOf(s, id).verdict, proofOf(s, id).detail], id).toEqual(["PASS", "clean"]);
     expect(clauseOf(s, "s6.readersAgree").arms).toEqual(S6_AGREE_ARMS);
     expect(clauseOf(s, "s6.oneEscape").values[0]).toBe("S-11 on every arm with the cap");
-    expect(clauseOf(s, "s6.mirror").values[0]).toMatch(/^flat escape_caught_sacked_rate: within noise on every set \(tolerance 0\.0000\); set 1 difference 0\.0000 /);
+    // M5-P grades the clause (AM-14), its cells first; O10's lines follow under their own heading,
+    // superseded and never a fault.
+    const mirror = clauseOf(s, "s6.mirror").values;
+    expect(mirror[0]).toMatch(/^M5-P \(AM-14: paired by game, game-clustered, the two seed sets pooled by inverse variance, a cell within noise at \|z\| at most 2\.631,/);
+    expect(mirror[1]).toMatch(/^flat escape_caught_sacked_rate: within noise, no set in the pool, cut 2\.631; set 1 difference 0\.0000 \(paired SE 0\.0000, z n\/a; exact: /);
+    expect(mirror.filter((v) => v.startsWith("O10 "))).toEqual(["O10 (Appendix E, E.4; 2 x one run's game-clustered SE): superseded at step 6 by AM-14 and never a fault; 0 of 12 row-sets outside noise"]);
+    expect(mirror.some((v) => /^flat escape_caught_sacked_rate: within noise on every set \(tolerance 0\.0000\); set 1 difference 0\.0000 /.test(v))).toBe(true);
   });
 
   it("the replays equal their records, F5's two fresh plays are identical, S-8' holds and the stream equalities hold", () => {
@@ -486,11 +493,72 @@ describe("each fault the grading reads", () => {
     });
     const s = gradeOf(m);
     expect(clauseOf(s, "s6.mirror").verdict).toBe("FAIL");
-    expect(clauseOf(s, "s6.mirror").values.slice(1)).toEqual(["flat escape_direction_share is outside M5's noise", "gen escape_direction_share is outside M5's noise"]);
-    expect(clauseOf(s, "s6.mirror").values[0]).toContain("flat escape_direction_share: outside noise (tolerance 0.0000); set 1 difference -0.2000");
+    expect(clauseOf(s, "s6.mirror").values.slice(-2)).toEqual(["flat escape_direction_share is outside M5-P's noise (cut 2.631)", "gen escape_direction_share is outside M5-P's noise (cut 2.631)"]);
+    expect(clauseOf(s, "s6.mirror").values.find((v) => v.startsWith("flat escape_direction_share: outside noise, no set in the pool"))).toContain("set 1 difference -0.2000");
+    // O10 is printed beside, with the old line, and its verdict adds no fault of its own.
+    expect(clauseOf(s, "s6.mirror").values.some((v) => v.startsWith("flat escape_direction_share: outside noise (tolerance 0.0000); set 1 difference -0.2000"))).toBe(true);
     expect(clauseOf(s, "s6.falsifiers").verdict).toBe("FAIL");
-    expect(s.outcome.faults).toEqual(["s6.mirror: 2 failing, first: flat escape_direction_share is outside M5's noise"]);
+    expect(s.outcome.faults).toEqual(["s6.mirror: 2 failing, first: flat escape_direction_share is outside M5-P's noise (cut 2.631)"]);
     expect(s.outcome.misses.at(-1)).toBe("s6.falsifiers: s6.mirror");
+  });
+
+  /**
+   * M5 games for the paired rule: 40 games of 10 escapes, the sacked count cycling 1 to 4 (a game's ratio
+   * has an SD of about 0.11, so a run's own SE is about 0.018); `shift` adds one sacked catch to every
+   * second game of the mirrored run (a rate shift of `0.05` on that run) and the other rows are the
+   * synthetic constants (exact on both runs).
+   */
+  const noisyM5 = (shift: number): M5Game[] =>
+    Array.from({ length: 40 }, (_, i) => ({ ...emptyM5Game(), escapes: 10, s6: { catchesSacked: (i % 4) + 1 + (i % 2 === 0 ? shift : 0), catchesShed: 1, directions: { LEFT: 6, RIGHT: 4 } } }));
+  const withShifts = (shiftOf: (s: number) => number): SynthRecords => {
+    const m = scenarioOne();
+    onRecord(m, "H0", (r) => {
+      for (const l of LEAGUES) s6Of(r, l).m5 = noisyM5(0);
+    });
+    onRecord(m, "H0M", (r, s) => {
+      for (const l of LEAGUES) s6Of(r, l).m5 = noisyM5(shiftOf(s)).map((g) => ({ ...g, s6: { ...g.s6!, directions: { LEFT: 4, RIGHT: 6 } } }));
+    });
+    return m;
+  };
+
+  it("M5-P grades s6.mirror, O10 is printed beside: seed sets that draw apart in opposite ways fail O10 on each set and pass M5-P, whose pooled difference is 0, so there is no fault", () => {
+    const s = gradeOf(withShifts((set) => (set === 1 ? 1 : -1)));
+    const c = clauseOf(s, "s6.mirror");
+    // Set 1's mirrored run sacks 0.05 more, set 2's 0.05 less: each set is far outside O10's 2 x SE
+    // (0.036) and the pool is 0.
+    expect(c.verdict).toBe("PASS");
+    expect(s.outcome.faults).toEqual([]);
+    expect(s.outcome.misses).not.toContain("s6.falsifiers: s6.mirror");
+    expect(c.values.some((v) => /^flat escape_caught_sacked_rate: within noise, pooled difference 0\.0000 \(SE 0\.0057, z 0\.00\), cut 2\.631; set 1 difference 0\.0500 \(paired SE 0\.0080, z 6\.\d\d\); set 2 difference -0\.0500 \(paired SE 0\.0080, z -6\.\d\d\)$/.test(v)), c.values.join("\n")).toBe(true);
+    const o10 = c.values.findIndex((v) => v.startsWith("O10 "));
+    expect(c.values[o10]).toBe("O10 (Appendix E, E.4; 2 x one run's game-clustered SE): superseded at step 6 by AM-14 and never a fault; 4 of 12 row-sets outside noise");
+    expect(c.values[o10 + 1]).toMatch(/^flat escape_caught_sacked_rate: outside noise \(tolerance 0\.03\d\d\); set 1 difference 0\.0500 /);
+    // M5-P's lines come before O10's heading, and O10's after it.
+    expect(c.values.findIndex((v) => v.startsWith("M5-P "))).toBe(0);
+    expect(c.values.slice(0, o10).some((v) => v.includes("tolerance"))).toBe(false);
+    expect(clauseOf(s, "s6.falsifiers").verdict).toBe("PASS");
+  });
+
+  it("M5-P fails the clause when the same shift is in both seed sets: a build fault that names the cell and the cut, with O10 printed beside", () => {
+    const s = gradeOf(withShifts(() => 1));
+    const c = clauseOf(s, "s6.mirror");
+    expect(c.verdict).toBe("FAIL");
+    expect(c.values.slice(-2)).toEqual(["flat escape_caught_sacked_rate is outside M5-P's noise (cut 2.631)", "gen escape_caught_sacked_rate is outside M5-P's noise (cut 2.631)"]);
+    expect(s.outcome.faults).toEqual(["s6.mirror: 2 failing, first: flat escape_caught_sacked_rate is outside M5-P's noise (cut 2.631)"]);
+    expect(c.values.find((v) => v.startsWith("flat escape_caught_sacked_rate: outside noise, pooled difference 0.0500"))).toMatch(/z 8\.\d\d\), cut 2\.631/);
+    expect(c.values.some((v) => v.startsWith("O10 ") && v.endsWith("4 of 12 row-sets outside noise"))).toBe(true);
+    expect(clauseOf(s, "s6.falsifiers").verdict).toBe("FAIL");
+  });
+
+  it("two runs with different game counts are a build fault (M5-P refuses the pairing), not a crash", () => {
+    const m = scenarioOne();
+    onRecord(m, "H0M", (r) => {
+      s6Of(r, "flat").m5 = synthM5Games(true).slice(0, 9);
+    });
+    const s = gradeOf(m);
+    const c = clauseOf(s, "s6.mirror");
+    expect(c.verdict).toBe("FAIL");
+    expect(c.values.at(-1)).toBe("flat: M5-P refuses the pairing: m5Paired: flat set 1 plays 10 unmirrored and 9 mirrored games; the pairing needs the same games in the same order");
   });
 
   it("the guard: interceptions tripled on H0 breach AM-12 against F5; equal dials are skipped by AM-12's rule, a probe's and the mirror's never", () => {

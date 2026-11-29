@@ -8,7 +8,7 @@
  * `pocketStep6K0.test.ts` reads, carrying the answers the test gives, never a recorded answer) or
  * with no AM-13 at all, edits the copy where it reads a refusal, and passes the copy's step-6 view
  * digest as the preflight's pin. The copies are the ones written before AM-13 was filed, byte for
- * byte. The committed file is only read.
+ * byte (AM-14, filed after them, is left out of a copy). The committed file is only read.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -53,7 +53,9 @@ let written = 0;
  */
 export function standInFile(dir: string, o: { readonly answers?: OutsOptions | unknown; readonly am13?: boolean; readonly edit?: (j: MutableAmendments) => void; readonly text?: string } = {}): { readonly path: string; readonly pin: string } {
   const j = committedAmendments();
-  j.entries = j.entries.filter((e) => e["id"] !== "AM-13");
+  // The copies are the file as it stood when AM-13 was filed: AM-14 (the mirror check's M5-P, filed after
+  // step 6's first arms failed O10) is cut with AM-13, so the ids still run in order after the stand-in.
+  j.entries = j.entries.filter((e) => e["id"] !== "AM-13" && e["id"] !== "AM-14");
   if (o.am13 !== false) j.entries.push(standInAm13(o.answers === undefined ? RECOMMENDED_OUTS_OPTIONS : o.answers));
   o.edit?.(j);
   written += 1;

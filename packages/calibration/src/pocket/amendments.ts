@@ -88,14 +88,17 @@ export const AMENDMENTS_PATH = "reports/adr-089-amendments.filed.json";
  * I.10), AM-9, step 5a's readings (I.11), and AM-10, step 5b's readings (I.12), all three filed before
  * step 5a, then AM-11, the played order after the owner's Wait (Appendix J, J.9), and AM-12, the
  * guard at step 6 (J.10), both filed before step 6, then AM-13, step 6's readings with the owner's
- * three answers (J.11), filed before step 6's first arm. A reader of the whole file refuses any other
- * file. Step 2's harness reads the file as it stood at step 2 instead (`STEP2_AMENDMENTS_DIGEST`),
+ * three answers (J.11), filed before step 6's first arm, then AM-14, step 6's mirror check (M5-P, a
+ * paired noise rule that supersedes `s6.mirror`'s reading of O10; Appendix K, K.10), filed before
+ * step 6 after its first arms failed O10's rule. A reader of the whole file refuses any other file.
+ * Step 2's harness reads the file as it stood at step 2 instead (`STEP2_AMENDMENTS_DIGEST`),
  * step 4's as it stood at step 4 (`STEP4_AMENDMENTS_PIN`, `fnv1a:e0c05cf0`, which AM-8 onward leave
  * where it is), and step 5a's as it stood at 5a (`STEP5A_AMENDMENTS_PIN`, `fnv1a:3f9478eb`, which
- * AM-11 to AM-13 leave where it is); step 6's view is the whole file (`STEP6_AMENDMENTS_PIN`), and
- * 5b's view, which plays after step 7, holds AM-11 to AM-13 (`STEP5B_AMENDMENTS_PIN`).
+ * AM-11 to AM-14 leave where it is); step 6's view is the whole file (`STEP6_AMENDMENTS_PIN`), and
+ * 5b's view, which plays after step 7, holds AM-11 to AM-14 (`STEP5B_AMENDMENTS_PIN`). AM-14 moved
+ * the whole file, step 6's view and 5b's from `fnv1a:9b4af812` to `fnv1a:e5c8f184`.
  */
-export const AMENDMENTS_DIGEST = "fnv1a:9b4af812";
+export const AMENDMENTS_DIGEST = "fnv1a:e5c8f184";
 
 /**
  * The file's step-2 view (`amendmentsDigestAtStep(file, "2")`): its entries cut to those filed before
