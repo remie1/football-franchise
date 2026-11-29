@@ -1,18 +1,18 @@
 /**
- * THE ARMS OF STEPS 1 TO 6 (ADR-089 step 1: plan §7.2 item 2, §9.3,
- * readings O23 to O28, O32, O33; step 2: plan §4.1, §4.2, readings O35 to O47, AM-1's base map;
- * step 3: plan §5.1, §4.2, AM-2's references, AM-3's base map named; step 4: plan §4, the ids, the
- * run list and the base column; step 5: plan §5.1, §5.2, the ids, the run lists and the arms E0 to E10
- * and F1 to F14, built by `buildStep5Arm`; step 6:
- * plan §5, the ids, the run list and the arms, defined, built by `buildStep6Arm` and played by
- * `--step 6`, whose gate is open since `pocket-1.s6` is recorded).
+ * THE ARMS OF STEPS 1 TO 6 (ADR-089 step 1: plan §7.2 item 2, §9.3, readings O23 to O28, O32, O33;
+ * step 2: plan §4.1, §4.2, readings O35 to O47, AM-1's base map; step 3: plan §5.1, §4.2, AM-2's
+ * references, AM-3's base map named; step 4: plan §4, the ids, the run list, the base column and the
+ * arms D1 to D17; step 5: plan §5.1, §5.2, the ids, the run lists and the arms E0 to E10 and F1 to
+ * F14, built by `buildStep5Arm`; step 6: plan §5, the ids, the run list and the arms, defined, built
+ * by `buildStep6Arm` and played by `--step 6`, whose gate is open since `pocket-1.s6` is recorded).
  *
  * Step 1 builds both block clocks behind the switch and prices them on the flat league's 496 games
  * and the generated league's 272, at caller v7 (`ADR:941`, §6.1). Step 2 adds must act per rusher,
  * the half-second forcing point and the one-second warning, in seven arms B1 to B7 on the same
  * leagues and caller (`ADR:942`, §6.2), and re-plays five step-1 arms as their bases. This module is
  * the arm table: what each arm plays, on which seed set, against which base, and which filed clauses
- * it carries. It plays nothing; `step1.ts` (and step 2's harness) play the arms.
+ * it carries. It plays nothing; each step's harness plays its arms (`step1.ts`, step 2's harness
+ * and so on).
  *
  *  - **Per-step lists** (C2-F4). `ARM_IDS` (`STEP1_RUN_IDS`) is step 1's 17 and is unchanged, so
  *    `--step 1`, `allArms()`, `ARM_DEFS` and `isArmId` are step 1's as they were. `STEP2_ARM_IDS` is
@@ -43,13 +43,13 @@
  *    refuses it by name, `armRefusal` says why, and `--step 4 --arms Dn` is refused with that reason.
  *    A test builds one with the petitions granted through `buildArm`'s seam. Steps 1 to 3's lists,
  *    arms and digests are as they were.
- *  - **Step 5's arm ids** (ADR-089 step 5, plan §5.1, §5.2, §9 order item 1; AM-8,
+ *  - **Step 5's arms** (ADR-089 step 5, plan §5.1, §5.2, §9 order item 1; AM-8,
  *    `filing.md` §3.1). `STEP5A_ARM_IDS` is E0 to E10 (the clean bench) and `STEP5B_ARM_IDS` F0 to
  *    F14, G1 and G2 (the league); `STEP5A_RUN_IDS` is what `--step 5a` plays and `STEP5B_RUN_IDS`
  *    what a graded `--step 5b` would play (5b: D1 replayed, F1 to F14, then F0, G1 and G2 after the
- *    selection). They
- *    are in `ArmId`, `ALL_ARM_IDS` and `ARM_STEPS` so that AM-8's base maps (E9 on E0; F5 on D1, F0
- *    on F5) and its fresh base (E0) name arms of this build before any step-5 arm runs. Since the
+ *    selection). They are in `ArmId`, `ALL_ARM_IDS` and `ARM_STEPS` so that AM-8's base maps (E9 on
+ *    E0; F5 on D1, F0 on F5) and its fresh base (E0) name arms of this build before any step-5 arm
+ *    runs. Since the
  *    5a fit is recorded, `STEP5_ARM_DEFS` defines E0 to E10 and F1 to F14; F0, G1 and G2 wait on the
  *    5b selection. `armById` refuses an undefined one by name (`step5ArmRefusal` says when it is
  *    defined), and `everyArm()` and the table hold steps 1 to 4's arms only. `--step 5a` plays E0
@@ -60,9 +60,9 @@
  *    Steps 1 to 4's lists, arms and digests are as they were.
  *  - **Step 6's arms, defined and played by step 6's harness** (ADR-089 step 6, plan §3.1 item 2,
  *    §3.2 K1, §5; AM-12, `filing.md` §3.1). `STEP6_ARM_IDS` is H0 to H15, H2L and H0M (the league),
- *    HB0, HB2 to HB5, HB7,
- *    HB9 to HB12, HBN and HB2L (the clean bench) and HF1 to HF5 (the funnel); `STEP6_RUN_IDS` is what
- *    `--step 6` plays: D1 replayed, F5 played fresh, E9 replayed, then the step-6 arms. They are
+ *    HB0, HB2 to HB5, HB7, HB9 to HB12, HBN and HB2L (the clean bench) and HF1 to HF5 (the funnel);
+ *    `STEP6_RUN_IDS` is what `--step 6` plays: D1 replayed, F5 played fresh, E9 replayed, then the
+ *    step-6 arms. They are
  *    in `ArmId`, `ALL_ARM_IDS` and `ARM_STEPS` so that AM-12's base map (H0 on F5, F5 on D1) names
  *    arms of this build. Since K1, `STEP6_ARM_DEFS` defines each (plan §5.1 to §5.3): its parts of
  *    the outs block, its base, its clauses, the probes' rating overrides, H0M's mirror, and the other
@@ -467,7 +467,7 @@ export type Step5aRunId = (typeof STEP5A_RUN_IDS)[number];
  * What `--step 5b` would play (plan §5.2): D1 replayed (step 4's design, the base of F5), the fourteen
  * grid points F1 to F14 (the first pass), then F0, G1 and G2 (the second pass, after the selection;
  * none of them if L wins). The graded run is refused before anything plays, by the gate in `runStep5`:
- * the owner's Wait holds 5b until step 7 (`STEP5B_WAIT_REFUSAL`), and F0, G1 and G2 are not defined
+ * the owner's Wait holds 5b until step 7 (`STEP5B_WAIT_REFUSAL`). F0, G1 and G2 are not defined
  * until the 5b selection is recorded. `--step 5b --digests` and `--reselect` are not graded runs and
  * are not held.
  */

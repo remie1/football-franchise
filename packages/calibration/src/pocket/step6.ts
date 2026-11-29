@@ -54,8 +54,9 @@
  *    (`golden.ts`'s `GOLDEN_STRIP`), as the R-1 of steps 4 and 5 did. It ran at the bundle-record
  *    commit, in two processes whose outputs were byte-identical (a re-run of R-1, a re-record before
  *    merge, must meet the same rule). R-2's pins (`s6Pins.ts`) landed in the next commit and fold with
- *    nothing stripped (`POCKET_1_S6_PIN_STRIP`), from a third run at that commit, in three processes
- *    (a third of the arms each), whose merged stripped folds equal R-1's file byte for byte.
+ *    nothing stripped (`POCKET_1_S6_PIN_STRIP`), from a third run at the bundle-record commit, in
+ *    three processes (a third of the arms each), whose merged stripped folds equal R-1's file byte
+ *    for byte.
  *  - **No wall-clock, host or path field** in any record or file, and no clock is read here.
  */
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
@@ -820,8 +821,9 @@ export function s6PinStampOf(arm: Step6Arm): S6PinStamp {
  * with the same folds over the first 10), no cache. Refused, before anything plays, by the gate, the
  * preflight and the arms' build. R-1 ran at the bundle-record commit, in two processes whose outputs
  * were byte-identical (a re-run must meet the same rule). `POCKET_1_S6_PINS` landed in the next commit
- * and fold with nothing stripped (`POCKET_1_S6_PIN_STRIP`), from a third run at that commit, in three
- * processes (a third of the arms each), whose merged stripped folds equal R-1's file byte for byte.
+ * and fold with nothing stripped (`POCKET_1_S6_PIN_STRIP`), from a third run at the bundle-record
+ * commit, in three processes (a third of the arms each), whose merged stripped folds equal R-1's
+ * file byte for byte.
  */
 export function runStep6Digests(opts: { readonly filedPath: string; readonly amendmentsPath: string; readonly node: string; readonly first?: number; readonly arms?: readonly S6PinArmId[]; readonly log?: (line: string) => void; readonly gate?: Step6GateState; readonly preflight?: PreflightStep6Options; readonly petitions?: StampPetitions }): Step6DigestsResult {
   const gate = step6GateRefusal(opts.gate ?? step6GateState());
