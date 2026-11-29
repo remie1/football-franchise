@@ -157,8 +157,10 @@ export const RETIREMENT_CHANCE: RetirementChanceModel = {
 
 /**
  * The model with free agents weighing it too (§12.14, `freeAgents: true`): `RETIREMENT_CHANCE` and
- * the no-deal-ahead term. GUESS to start (about what the real unsigned shares by age ask for); fitted
- * in AB9 to the real counts of men whose deals ran out (§12.14).
+ * the no-deal-ahead term. GUESS, the start value, never fitted: the owner kept the switch off
+ * (2026-11-29), so the term carries no fitted value. Two smaller values measured over 20 seasons
+ * brought older starters' re-signing toward the real counts but took more 31-32 starters out of the
+ * league than real; the rest of the gap is the free-agent market's (§12.14).
  */
 export const FREE_AGENT_CHANCE: RetirementChanceModel = { ...RETIREMENT_CHANCE, noDealAhead: 1.9 };
 

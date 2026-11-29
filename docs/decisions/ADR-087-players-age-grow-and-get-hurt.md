@@ -3029,6 +3029,103 @@ to the owner after the joint 20-season check passes (§12.11 M5).
 - Drawing G1's number in the made-up classes and the stand-in file.
 - Real-league comparison rows on the list-based measures.
 
+### 12.14 Men whose deals run out weigh retiring too (`freeAgentsRetire`)
+
+**Status.** Built switched off, 2026-11-28; the owner chose to keep it off (2026-11-29, decision
+card "Give veterans an extra push to retire when their contracts run out?": "No, keep it off"). This
+section lands the two reader fixes and the term, built off; the a(age) refit below lands with AB9's
+tuning. The cap thread found (step 14's spring checks, counted on OverTheCap and nflverse, 2016-22,
+deals of 1.5% of the cap or more) that our older men whose deals run out are signed again far more
+often than real men, and handed it here on the owner's card tap (2026-11-28 20:53Z, "Hand it to the
+aging work"): own-choice retirement for free agents, and the 33+ starters mix, are this ADR's. No
+contracts edit.
+
+**Why the retired list misses them.** §12.4.5 tunes own-choice retiring to the real reserve/retired
+list (Q6: "with no allowance above the list"). The list holds only men under contract for the season
+it is read in (nfl-careers.md: a man who retires unsigned, or after his release, gets no code). A
+veteran who stops when his deal runs out is never on it, and in our game he only loses the money term
+(§12.4.3), so he almost never stops: of the men 29 and over whose deals ran out, ours retired before
+signing again 2%/5%/13% (29-30/31-32/33+, MEASURED, base below), and everyone else was signed.
+
+**The rule.** One term, `FREE_AGENT_CHANCE.noDealAhead` (franchise `players/retirement.ts`), added to
+his own-choice logit at each moment when he has no deal for the coming regular season: a free agent,
+or a signed man in his deal's last year at IMMEDIATE (`hasDealAhead`). Nothing else changes: a man
+with a deal ahead weighs exactly what he weighed before, so the retired-list fit (§12.4.5) stands for
+the men the list holds. It reads nothing but his deals (R1). Value: 1.9, the start value (GUESS),
+never fitted: the owner kept the term off, so it carries no fitted value. Two smaller values were
+measured as arms (see "The fit").
+
+**The switch.** `PlayersConfig.freeAgentsRetire` (franchise `players/steps.ts`), which needs
+`retirement: "choice"` (it throws otherwise) and is recorded in `PlayerMemory.switches` only when on.
+Calibration takes `--free-agents-retire` on `season`, `career-check` and `player-checks` (refused
+without `--retirement choice` or `--ability-rules`); the rules are named `choice-fa`. Off, every
+output is main's to the byte (tested: franchise `players.freeAgentRetire.test.ts`).
+
+**Two reader fixes** (calibration `season/careerCheck.ts`; they change no game result).
+- *A last-year deal ended by his own retirement counts as an expiry* (`openExpiries`): before the
+  league year turns, retired, never signed again. OverTheCap counts it this way.
+- *The retired list's men are read apart* (`RetirementRead.last`, `retiredNextYear`'s
+  `ownSignedLast`): a man signed when he retired, yet with no deal covering the coming regular season
+  (`comingSeason`), is in his deal's last year; the real list never holds him. The `retired-signed`
+  row adds "own choice with a deal for the coming season" beside "own choice while signed". Rows
+  written before the split show none there.
+
+**The real targets** (REAL, COUNTED by the cap thread; 29-30/31-32/33+):
+
+| | REAL |
+|---|---|
+| Signed again within a league year | .86/.77/.62 |
+| Starters' share of the men whose deals ran out (half his side's snaps in games played, 4+ games, no QB/K/P/LS) | .73/.78/.69 |
+| Signed again, starters | .90/.90/.72 |
+| Signed again, the rest | .81/.64/.61 |
+| Of the unsigned, back on a 53 within two seasons | .11/.04/.04 |
+
+The term is read against the starters' row: a team wants nearly every starter back, so a starter who
+is not signed again mostly chose to stop. The rest's row is mostly teams passing on role players, the
+market's part (the cap thread's seasons view, a switch, off). Guard rails (nfl-careers.md): starters
+gone and back on a 53 by age.
+
+**The fit.** Two parts.
+
+- *a(age), refit on the list's own men.* AB9's a(age) (§12.4.5, tuned on the joint tree with cap
+  step 14) was fitted on "own choice while signed", which counts men in their deal's last year, whom the list never holds. So men with a deal
+  for the coming season retired at about half the list's rate from 29: .004/.015/.013 at
+  29-30/31-32/33+ against the list's .013/.023/.030 (MEASURED against REAL). Refitted offline on each
+  man's inputs at each own moment (4 tune seeds, 12 seasons, about 61,000 man-years),
+  `RETIREMENT_CHANCE.byAge` (25 and under/26-28/29-30/31-32/33+) is .0025/.0074/.0185/.0348/.0495
+  (was .0018/.0047/.0106/.0182/.0202); every other term stands. Over 20 seasons (3 tune seeds,
+  injured reserve on) the men with a deal ahead retire .012/.023/.031 (MEASURED). This is Q6 read the
+  list's way and needs no new ruling. Older starters gone (guard rail) come to .07/.13/.21 against
+  .08/.12/.21 (MEASURED against REAL).
+- *The push for men with no deal ahead: off, the owner's answer.* Measured on the refit (20 seasons,
+  tune seeds; 29-30/31-32/33+):
+
+| | refit, push off | push 0.5 | push 1.0 | REAL |
+|---|---|---|---|---|
+| Signed again within a league year | .98/.93/.84 | .96/.86/.79 | .94/.84/.75 | .86/.77/.62 |
+| Signed again, starters | .97/.93/.85 | .95/.86/.81 | .94/.86/.76 | .90/.90/.72 |
+| Signed again, the rest | .98/.92/.78 | .96/.85/.69 | .92/.80/.71 | .81/.64/.61 |
+| Starters gone | .07/.13/.21 | .07/.15/.20 | .07/.17/.22 | .08/.12/.21 |
+| Back on a 53 the next season | .78/.69/.60 | .77/.68/.59 | .77/.67/.59 | .80/.74/.72 |
+
+  The push brings starters' re-signing toward real but takes 31-32 starters gone and back on a 53
+  further from it. What is left is the free-agent market's: of the men signed again within a league
+  year, the share back with their own team is .32/.25/.20 against the real .32/.32/.46 (MEASURED on
+  the refit, by the cap thread; REAL, COUNTED, OverTheCap 2016-22), so at 33+ other teams sign about
+  twice the real share. That is the cap work's, not this term's; its seasons view, measured as an arm
+  on the refit, keeps more older men in the league but leaves the re-signing rate where it was. The
+  owner kept the term off (2026-11-29).
+- *Where the refit lands.* AB9's a(age) is local tuning on the joint tree with cap step 14 (§12.9,
+  AB9), so the refit lands there with step 14's PR, not here; `RETIREMENT_CHANCE` here keeps the start
+  values (the list's rates).
+
+**The 33+ starters mix.** Starters' share of the men whose deals ran out was .80 at 33+ before
+injured reserve (REAL .69). With the cap thread's injured reserve and the refit it is .73/.74/.71
+(MEASURED, REAL .73/.78/.69). No rule of its own.
+
+**Left for later.**
+- Why other teams sign older free agents about twice as often as real ones (the cap work's).
+
 ## Conjoined mechanisms
 
 Development and injuries are separate mechanisms that both change who plays and how well. Each has
