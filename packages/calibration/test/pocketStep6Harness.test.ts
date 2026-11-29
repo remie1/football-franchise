@@ -30,8 +30,8 @@
  *  4. The run with fakes: shards, the cache read back, the grade once every target and F5's second
  *     fresh plays are there (or the commands it waits on), the report and the measures, one seed set,
  *     and each refusal of a cached record, of a fresh play and of a committed report from a dirty tree.
- *  5. R-1's stamp, the pin scaffold tied to the bundle's record (empty at the bundle-record commit,
- *     filled in the next), and the replays' references.
+ *  5. R-1's stamp, the pins tied to the bundle's record (empty at the bundle-record commit, filled in
+ *     the next, measured at the bundle-record commit), and the replays' references.
  */
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -625,7 +625,7 @@ describe("the run with fakes: the cache, the grade, the report and the measures"
   });
 });
 
-describe("R-1's stamp, the empty pin scaffold, the references", () => {
+describe("R-1's stamp, the filled pins, the references", () => {
   it("R-1 stamps each arm with its ratings' digest and mirror beside its overlay digest; it refuses an id that is not a step-6 arm before anything plays", () => {
     const h0 = s6PinStampOf(armOf("H0"));
     expect(Object.keys(h0)).toEqual(["arm", "rules", "overlayDigest", "tunablesDigest", "patches", "ratingOverridesDigest", "mirror"]);
@@ -639,7 +639,7 @@ describe("R-1's stamp, the empty pin scaffold, the references", () => {
     expect(() => runStep6Digests({ filedPath: FILED, amendmentsPath: SI.path, node: "v22", gate: OPEN, preflight: { pin: SI.pin }, petitions: STEP6_PETITIONS_GRANTED, arms: ["F5" as S6PinArmId] })).toThrow(new RangeError("F5 is not a step-6 arm"));
   });
 
-  it("POCKET_1_S6_PINS, on pocket-1.s6's record: measured nowhere while null (the bundle-record commit), and once filled (the commit after) measured at a named tree with every arm R-1 plays at its stamp; stripping nothing (its petitions in since the lift, P21 aside)", () => {
+  it("POCKET_1_S6_PINS, on pocket-1.s6's record: filled (in the commit after the bundle-record commit) and measured at the bundle-record commit, b67e8c3, with every arm R-1 plays at its stamp; stripping nothing (its petitions in since the lift, P21 aside)", () => {
     expect(POCKET_1_S6_PIN_STRIP).toEqual([]);
     expect(S6_PIN_ARM_IDS).toEqual(["H0", "H1", "H2", "H3", "H4", "H5", "H6", "H7", "H8", "H9", "H10", "H11", "H12", "H13", "H14", "H15", "H2L", "H0M", "HB0", "HB2L"]);
     expect(S6_PIN_ARM_IDS.every((id) => (STEP6_ARM_IDS as readonly string[]).includes(id))).toBe(true);
@@ -650,17 +650,17 @@ describe("R-1's stamp, the empty pin scaffold, the references", () => {
     expect(step6PetitionsUnder({})).toEqual({ P9: true, P10: true, P11: true, P12: true, P20: true, P21: false });
     expect(step6PetitionsOut()).toEqual([]);
     expect(step6PetitionsOut("UNSEEN_IF_UNREGISTERED")).toEqual(["P21"]);
-    // The tie: while the pins are null they are measured nowhere; once filled they name the tree they
-    // were measured at and hold every arm R-1 plays, each at the stamp this build gives it.
-    if (POCKET_1_S6_PINS === null) {
-      expect(POCKET_1_S6_PINS_MEASURED_AT).toBeNull();
-    } else {
-      expect(POCKET_1_S6_PINS_MEASURED_AT).toMatch(/^[0-9a-f]{7,40}$/);
-      expect(POCKET_1_S6_PINS.measuredAt).toBe(POCKET_1_S6_PINS_MEASURED_AT);
-      expect([POCKET_1_S6_PINS.rules, POCKET_1_S6_PINS.caller]).toEqual([POCKET_1_S6_RULES, STEP1_CALLER]);
-      expect(Object.keys(POCKET_1_S6_PINS.arms)).toEqual([...S6_PIN_ARM_IDS]);
-      for (const id of S6_PIN_ARM_IDS) expect(POCKET_1_S6_PINS.arms[id].stamp, id).toEqual(s6PinStampOf(armOf(id)));
-    }
+    // The tie: the pins are filled, name the tree they were measured at (the bundle-record commit,
+    // where R-1 ran), and hold every arm R-1 plays, each at the stamp this build gives it, H0 at the
+    // recorded digest.
+    expect(POCKET_1_S6_PINS).not.toBeNull();
+    expect(POCKET_1_S6_PINS_MEASURED_AT).toMatch(/^[0-9a-f]{7,40}$/);
+    expect(POCKET_1_S6_PINS_MEASURED_AT).toBe("b67e8c3");
+    expect(POCKET_1_S6_PINS.measuredAt).toBe(POCKET_1_S6_PINS_MEASURED_AT);
+    expect([POCKET_1_S6_PINS.rules, POCKET_1_S6_PINS.caller]).toEqual([POCKET_1_S6_RULES, STEP1_CALLER]);
+    expect(Object.keys(POCKET_1_S6_PINS.arms)).toEqual([...S6_PIN_ARM_IDS]);
+    for (const id of S6_PIN_ARM_IDS) expect(POCKET_1_S6_PINS.arms[id].stamp, id).toEqual(s6PinStampOf(armOf(id)));
+    expect(POCKET_1_S6_PINS.arms.H0.stamp.overlayDigest).toBe(POCKET_1_S6_DIGEST);
   });
 
   it("the replays' references: D1 from step 4's committed records, E9 from step 5a's", () => {
