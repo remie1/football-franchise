@@ -23,10 +23,12 @@
  * The difference's own SE, sqrt(SE_u^2 + SE_m^2), is printed beside as information. O10 is the rule step 0
  * filed and every step through step 5a grades under. At step 6 it no longer grades `s6.mirror`: AM-14
  * (ADR-089 Appendix K, K.10) supersedes that clause's reading with `m5Paired` below, because O10 judges
- * the difference of two separately drawn runs with 2 x one run's SE. No mirrored game repeats its twin,
- * at step 0 either (the seam turns the calls, not the rosters); that tolerance fails the clause with
- * nothing wrong about 4 times in 10 at step 0's row correlations and 7 in 10 at step 6's (AM-14's
- * reason). `m5Compare` is unchanged and still printed beside, marked superseded at step 6.
+ * the difference of two separately drawn runs with 2 x one run's SE. A mirrored game does not
+ * repeat its twin, at step 0 either (0 of 496 alike on step 0's flat seed set 1 and 0 of the first
+ * 100 flat games of seed set 1 at step 6; the seam turns the calls, not the rosters); that tolerance
+ * fails the clause with nothing wrong about 4 times in 10 at step 0's row correlations and 7 in 10
+ * at step 6's (AM-14's reason). `m5Compare` is unchanged and still printed beside, marked
+ * superseded at step 6.
  *
  * **Step 3's exact free-run mirror row** (ADR-089 step 3, plan §2.7, §2.8; critique 3 N6). Written
  * only for a game with a play whose `PLAY_START.rules` names `pocket-1.s3`, so step 0's M5 and P-7
@@ -487,7 +489,7 @@ export function m5RowZ(compared: Readonly<Record<string, unknown>>): Readonly<Re
  */
 export const M5P_CUT = 2.631;
 /**
- * Two residuals, or two ratios, closer than this are equal: the filed "SE_s = 0, d_s = 0" in
+ * Two residuals, or two ratios, at most this far apart are equal: the filed "SE_s = 0, d_s = 0" in
  * floating point.
  */
 export const M5P_EXACT = 1e-12;

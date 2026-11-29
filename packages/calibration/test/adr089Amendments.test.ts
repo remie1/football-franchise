@@ -103,7 +103,7 @@ const PATH = join(PKG, AMENDMENTS_PATH);
 const filing = (): FiledFile => loadFiled(join(PKG, FILED_PATH));
 
 /** The committed file's digest: AM-1 as filed (commit b65ab25, shown to the owner at 200b18b), then AM-2 (G.8), AM-3 (G.9), AM-4 (G.10), AM-5 (G.11), AM-6 (H.8), AM-7 (H.9), AM-8 (I.10), AM-9 (I.11), AM-10 (I.12), AM-11 (J.9), AM-12 (J.10), AM-13 (J.11) and AM-14 (K.10). */
-const PINNED_DIGEST = "fnv1a:649991dc";
+const PINNED_DIGEST = "fnv1a:81f0dee9";
 /** The file's digest with AM-13 the last entry (AM-1 to AM-13), as it stood before AM-14 was filed. */
 const BEFORE_AM14_DIGEST = "fnv1a:9b4af812";
 /** The file's digest with AM-11 and AM-12 the last entries (AM-1 to AM-12), as it stood before AM-13 was filed. */
@@ -139,7 +139,7 @@ const ENTRY_PINS: Readonly<Record<string, string>> = {
   "AM-11": "fnv1a:41257d77",
   "AM-12": "fnv1a:20b00b24",
   "AM-13": "fnv1a:fb73977f",
-  "AM-14": "fnv1a:fa2d3411",
+  "AM-14": "fnv1a:bddc377a",
 };
 
 const committed = (): AmendmentsFile => loadAmendments(PATH, filing());
@@ -1397,7 +1397,7 @@ describe("AM-13: step 6's readings with the owner's three answers (ADR-089 Appen
     expect((guardRuleOf(entryOf(committed(), "AM-12")).replayExceptions ?? []).map((x) => x.arm)).toEqual(["D1"]);
   });
 
-  it("moves the file's digest from fnv1a:558a3a72 to fnv1a:9b4af812 (AM-14 then moves it to fnv1a:649991dc) and leaves every view of a step already played where it was", () => {
+  it("moves the file's digest from fnv1a:558a3a72 to fnv1a:9b4af812 (AM-14 then moves it to fnv1a:81f0dee9) and leaves every view of a step already played where it was", () => {
     const j = copy();
     j.entries = j.entries.slice(0, AM13_AT);
     expect(amendmentsDigest(j as unknown as AmendmentsFile)).toBe(BEFORE_AM13_DIGEST);
@@ -1470,7 +1470,7 @@ describe("AM-14: step 6's mirror check, a paired noise rule (M5-P), filed before
     const j = committed();
     expect(j.entries[AM14_AT]!.id).toBe("AM-14");
     expect(j.entries).toHaveLength(14);
-    expect(stableDigest(am14())).toBe("fnv1a:fa2d3411");
+    expect(stableDigest(am14())).toBe("fnv1a:bddc377a");
     expect(amendmentsProblems(copy(), filing())).toEqual([]);
   });
 
@@ -1501,7 +1501,7 @@ describe("AM-14: step 6's mirror check, a paired noise rule (M5-P), filed before
     expect(() => guardRuleOf(e)).toThrow(/^AM-14 supersedes s6\.mirror, not the guard/);
   });
 
-  it("is in the views of step 6 and 5b and in none before, so steps 2, 3, 4 and 5a keep their digests; the whole file, 6's and 5b's pins move to fnv1a:649991dc", () => {
+  it("is in the views of step 6 and 5b and in none before, so steps 2, 3, 4 and 5a keep their digests; the whole file, 6's and 5b's pins move to fnv1a:81f0dee9", () => {
     const file = committed();
     for (const step of ["6", "7", "5b", "8a"] as const) expect(amendmentsAtStep(file, step).entries.map((x) => x.id), step).toContain("AM-14");
     for (const step of ["0", "1", "2", "3", "4", "5a"] as const) expect(amendmentsAtStep(file, step).entries.map((x) => x.id), step).not.toContain("AM-14");
@@ -1510,8 +1510,8 @@ describe("AM-14: step 6's mirror check, a paired noise rule (M5-P), filed before
     expect(amendmentsDigestAtStep(file, "4")).toBe(STEP4_VIEW_DIGEST);
     expect(amendmentsDigestAtStep(file, "5a")).toBe(STEP5A_VIEW_DIGEST);
     expect(amendmentsDigest({ ...file, entries: file.entries.slice(0, AM14_AT) })).toBe(BEFORE_AM14_DIGEST);
-    expect(amendmentsDigest(file)).toBe("fnv1a:649991dc");
-    for (const pin of [AMENDMENTS_DIGEST, STEP6_AMENDMENTS_PIN, STEP5B_AMENDMENTS_PIN]) expect(pin).toBe("fnv1a:649991dc");
+    expect(amendmentsDigest(file)).toBe("fnv1a:81f0dee9");
+    for (const pin of [AMENDMENTS_DIGEST, STEP6_AMENDMENTS_PIN, STEP5B_AMENDMENTS_PIN]) expect(pin).toBe("fnv1a:81f0dee9");
   });
 
   it("files the rule as the Orchestrator ruled it: M5-P on s6.mirror, H0M against H0, six cells, cut 2.631, the owner shown it with no answer yet", () => {
@@ -1588,7 +1588,19 @@ describe("AM-14: step 6's mirror check, a paired noise rule (M5-P), filed before
     expect(String(shown["note"])).toContain("Neither holds as measured (this entry's reason)");
     expect(String(shown["note"])).toContain("its \"largest gap 2.31\" is a z, and its \"4 of 12 rows\" are 4 of 12 row-sets");
     expect(String(shown["note"])).toContain("The correction was posted before any answer.");
-    expect(context).toContain("was set when a flipped game came out about the same as the original");
+    const quotes = [...String(shown["note"]).split(". Neither holds")[0]!.matchAll(/"([^"]+)"/g)].map((q) => q[1]!);
+    expect(quotes).toHaveLength(2);
+    for (const q of quotes) expect(context).toContain(q);
+  });
+
+  it("gives PARITY's edge the cause the engine has, bounds the catch rows at 0.0004, and keeps the seam's header off the retracted account", () => {
+    const reason = String(am14().reason);
+    expect(reason).toContain("13 odd faces, sent LEFT, against 12 even");
+    expect(reason).toContain("at most about 0.0004");
+    expect(reason).not.toContain("the faces 1 to 29 that reach it");
+    expect(reason).not.toContain("at most about 0.0003");
+    const header = readFileSync(join(PKG, "src/pocket/mirror.ts"), "utf8");
+    expect(header).not.toContain("falls inside M5's two-seed-set");
   });
 
   it("names the decisions that name a side in the direction row, and the cut and the pooling for what they were set for; cites the ADR's lines it relies on", () => {
@@ -1608,9 +1620,10 @@ describe("AM-14: step 6's mirror check, a paired noise rule (M5-P), filed before
     expect(reason.endsWith("acc.mirror is an acceptance clause, which no amendment widens (§6.10): it keeps O10's rule and goes to the owner before acceptance, with this entry's evidence; s7.mirror is left to step 7's own entry.")).toBe(false);
     expect(reason).toContain("s7.mirror is left to step 7's own entry. s6.falsifiers' own rule is untouched, but its ledger reads s6.mirror's verdict as this entry grades it");
     expect(reason.endsWith("this entry amends only M5's half of O10's row, and that half only for s6.mirror (acc.mirror and s7.mirror keep it).")).toBe(true);
-    // Re-filed after the second check: a mirrored game is a different game from the first run whose
-    // result changes (at step 0 too), step 6 changed the rows the check reads, and Cochran's Q cannot
-    // argue for or against a bias common to both seed sets.
+    // Re-filed after the independent checks: a mirrored game is a different game from the first play
+    // whose result changes, nearly always a run (at step 0 too); step 6 changed the rows the check
+    // reads, not how closely a mirrored game follows its twin; and Cochran's Q does not move with a
+    // bias common to both seed sets.
     expect(reason).toContain("0 of 496 games alike");
     expect(reason).toContain("from the base engine on a mirrored game is a different game from the first play whose result changes, nearly always a run");
     expect(reason).toContain("What step 6 changed is the rows the check reads, not how closely a mirrored game follows its twin");

@@ -267,7 +267,7 @@ describe("step 6's gate (plan §10.3), refusing before anything plays", () => {
     expect(st.amendmentsProblem).toBeUndefined();
     expect(st.viewDigest).toBe(amendmentsDigest(amendmentsAtStep(whole(), "6")));
     expect(st.viewDigest).toBe(AMENDMENTS_DIGEST);
-    expect(STEP6_AMENDMENTS_PIN).toBe("fnv1a:649991dc");
+    expect(STEP6_AMENDMENTS_PIN).toBe("fnv1a:81f0dee9");
     expect(st.viewPin).toBe(STEP6_AMENDMENTS_PIN);
     expect(st.viewPin).toBe(st.viewDigest);
     expect(st.ownersAnswer).toEqual({ s5aMiss: "s5a.cleanScramble", answeredAt: "2026-11-27T14:28:48Z" });
