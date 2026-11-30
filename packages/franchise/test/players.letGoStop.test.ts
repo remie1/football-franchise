@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   ATTRIBUTE_REGISTRY_V1, DEFAULT_LEAGUE_RULES, createRng, playerId, teamId,
-  type AttributeMap, type CalendarStamp, type ContractEnd, type ContractYear, type PlayerContract, type PlayerState, type Team,
+  type AttributeMap, type CalendarStamp, type ContractEndReason, type ContractYear, type PlayerContract, type PlayerState, type Team,
 } from "@ff/contracts";
 import { playerSteps } from "../src/players/steps.js";
 import { emptyMemory, type SeasonStarts } from "../src/players/types.js";
@@ -37,7 +37,7 @@ function man(id: string, age: number, team: string | null = null): PlayerState {
 const yr = (season: number, capHit: number, extra: Partial<ContractYear> = {}): ContractYear => ({
   season, baseSalary: capHit, signingBonusProration: 0, guarantees: { fullyGuaranteed: false }, capHit, ...extra,
 });
-const endedAt = (reason: ContractEnd["reason"], at: CalendarStamp = momentDay("SLOW")): ContractEnd => ({ at, reason });
+const endedAt = (reason: ContractEndReason, at: CalendarStamp = momentDay("SLOW")): NonNullable<PlayerContract["ended"]> => ({ at, reason });
 /** A deal of his that ran out today (EXPIRED at OFF_RESET_FA) at this share of the cap, unless told otherwise. */
 const ranOut = (p: PlayerState, share = 0.03, extra: Partial<PlayerContract> = {}): PlayerContract => ({
   player: p.bio.id, team: T1, signedAt: { season: Y - 2, phase: "OFF_RESET_FA", week: 1, day: 3 }, kind: "VETERAN", signingBonus: 0,
