@@ -79,6 +79,34 @@ import type { RushPlan } from "./preSnap.js";
 import { assertSnapPictureFor, timeFreeRunners } from "./freeRunTiming.js";
 import { pocketRulesOf, pocketRulesUnder } from "./pocketRules.js";
 import { bumpFor, cleanExpiry, d23Pool, floorSecondsOf, isScreen, mustDecideNow, resetAfterMove, resolveCleanPick } from "./cleanPocket.js";
+import {
+  breakSide,
+  cardSidesAtSnap,
+  caughtContestForm,
+  caughtEscapeContest,
+  caughtFactsOf,
+  caughtHitOf,
+  caughtShedDelaySeconds,
+  DEADLINE_URGENCY,
+  deadlineRanking,
+  drillDefenderOf,
+  drillGainOf,
+  drillOrder,
+  drillRepOf,
+  drillStepsOf,
+  escapeLeft,
+  escapeRollSpends,
+  escapeTermsOf,
+  horizonDeadline,
+  runsPastLastTick,
+  scrambleRunYards,
+  scrambleStartYards,
+  sideCatchOf,
+  sideCatcherOf,
+  spentBranch,
+  throwawayLegalInPocket,
+} from "./outs.js";
+import type { CaughtCatcher, CaughtFaces } from "./outs.js";
 import { ContactBook } from "./contactBook.js";
 import { arrivedInGridOrder, liveAtTick, onFreeRunClockAtContact, onFreeRunClockAtSnap, rebuiltTick, shedDelaySecondsOf } from "./contactTick.js";
 import type { TickStatusInputs } from "./contactTick.js";
@@ -122,7 +150,7 @@ import {
   readCapacityDeltaFor,
   sacksWithoutTarget,
 } from "../resolve/pocket.js";
-import { resolvePocketMovement } from "../resolve/pocketMovement.js";
+import { resolvePocketMovement, rollRankedResponse } from "../resolve/pocketMovement.js";
 import type { PocketMovementOutcome } from "../resolve/pocketMovement.js";
 import { resolvePassRushRep, resolvePassRushTick } from "../resolve/passRush.js";
 import type { PassRushBandLabel, PassRushTickOutcome } from "../resolve/passRush.js";
@@ -465,8 +493,8 @@ export function simulatePassPlay(
 
 /**
  * A test's own set of petitions (`pocketRulesUnder`), so a test can withhold one and see the gate
- * refuse. Before the lift of P6, P7 and P8 it also carried a recorder for the step-4 records; those
- * are on the stream now.
+ * refuse. Before the lifts of P6, P7 and P8 (step 4) and of P9 to P12 (step 6) it also carried a
+ * recorder for those steps' records; they are on the stream now.
  */
 export interface PassPlayUnder {
   readonly petitions: ContractPetitions;
@@ -778,11 +806,17 @@ export function simulatePassPlayWith(
       ballOn: state.ballOn,
       clockSeconds: state.clockSeconds,
     },
-    // ADR-089 §9: the rules and their overlay digest, a fresh copy of the stamp, the last key and
-    // only under `pocket-1` (a legacy payload keeps today's keys in today's order).
+    // ADR-089 §9: the rules and their overlay digest, a fresh copy of the stamp, the last key but
+    // `scoring` and `snap`, and only under `pocket-1` (a legacy payload keeps today's keys in today's
+    // order).
     ...(rules.kind === "LEGACY"
       ? {}
       : { rules: { name: rules.rules.name, overlayDigest: rules.rules.overlayDigest } }),
+    // ADR-089 step 6 (plan §1.3, §2.12; AM-13 `rescoring`): how this play scores a failed scramble,
+    // only when the rules carry `pocket.outs.failedScrambleSack`, after `rules` and before `snap`, so
+    // every other play keeps its keys in their order. Every reader keys the rule on this marker,
+    // never on the rules name; the play's dice and its other events do not change.
+    ...(rules.kind !== "LEGACY" && rules.outs?.failedScrambleSack === true ? { scoring: { failedScramble: "SACK" as const } } : {}),
     // ADR-090 S2 and S5: where every man stands at the snap, copied from the calls as they carried
     // it, after `rules` so a play without one keeps today's keys in today's order. Nothing below
     // reads it at ADR-090 step 1.
@@ -859,6 +893,42 @@ export function simulatePassPlayWith(
   /** He broke out at a clean pick (D23 on the run reads it). */
   let cleanBreakOut = false;
 
+  // ---- ADR-089 step 6: the outs (`sim/outs.ts`) ------------------------------------------------
+  // Every line below that reads the block is reached only when the rules carry it (`outs !==
+  // undefined`), and each part only behind its own leaf, so `legacy`, s1 to s5a and kind T run none
+  // of it and call nothing in `outs.ts`, and a block with every part off plays step 5a's outs.
+  const outs = rules.kind === "LEGACY" ? undefined : rules.outs;
+  /**
+   * 2.1 (P10): `THROWAWAY.outsideTackleBox` on this play's in-pocket throwaways, false, under the
+   * parts that change where a throwaway may come from, the throwaway rule and the deadline pick
+   * (2.11), so on every such play the flag equals `cause === "OUT_OF_POCKET"` (S-15). `undefined`,
+   * so no flag, under every other rule set and under a block whose parts leave the throwaways as
+   * step 5a has them, so the all-off block replays step 5a's stream (P-18b).
+   */
+  const inPocketTackleBox = outs?.throwawayRule === true || outs?.deadlinePick !== undefined ? false : undefined;
+  /**
+   * 2.3 (AM-13 `escapeCap`): the cap, and the play's escape rolls (`scramble` CHECKs) and the rolls
+   * among them that spent the escape (`escapeRollSpends`), both counted only under the cap.
+   */
+  const escapeCap = outs?.escapeCap;
+  let escapeRolls = 0;
+  let escapesSpent = 0;
+  /**
+   * 2.4, 2.6, 2.7 (D16): every card rusher's side at the snap (`cardSidesAtSnap`), read once a play,
+   * only under a part that reads the side he breaks to: pursuit, escape direction, the side-aware
+   * catch. `undefined` otherwise, so no other play runs the line games' replay it reads.
+   */
+  const sidesAtSnap =
+    outs !== undefined && (outs.pursuit !== undefined || outs.direction || outs.sideCatch !== undefined)
+      ? cardSidesAtSnap({
+          tunables,
+          stunts: preSnap.stunts,
+          pickups,
+          lineGames,
+          card: matchups.map((m) => ({ rusher: m.rusher.bio.id, side: m.side })),
+        })
+      : undefined;
+
   /**
    * ADR-007 — every threat transition is published, not inferred. ADR-022: the
    * threat states its own `origin`, so the publisher never has to work out why a
@@ -921,6 +991,12 @@ export function simulatePassPlayWith(
   const motion = rules.kind === "LEGACY" ? undefined : rules.motion;
   /** The play's first shed has happened: every later contact is a second arrival (§4.5 item 6). */
   let shedInPlay = false;
+  /**
+   * ADR-089 step 6 (plan §2.8; under the caught escape as contact only): every contest label drawn on
+   * the play, the rusher's `:contest` or `:contest2` fork, so a caught escape's contest draws no
+   * label twice (R-4). `undefined` under every other rule set, so step 4's contests add nothing.
+   */
+  const contestLabelsDrawn = outs?.caughtAsContact === true ? new Set<string>() : undefined;
   /** Rushers live (not ARRIVED) when the quarterback stepped up on this play: an ARC man is BEHIND. */
   const liveAtStepUp = new Set<string>();
   /** The free runners on the free-run clock at the snap under the arm's own reading (AM-2's key). */
@@ -980,6 +1056,7 @@ export function simulatePassPlayWith(
         const qbDice = tickRng.fork(`${String(qb.bio.id)}:contest:${id}`);
         const rusherFace = dice.d100();
         const quarterbackFace = qbDice.d100();
+        contestLabelsDrawn?.add(dice.label);
         const tilt = tiltOf({ approach, from, seen: true, onFreeRunClock: onFreeRunClockAtContact(freeRunClockMen.has(id), t.origin) }, contact.tilts);
         const r = arrivalContest(m.rusher, qb, tilt, { rusher: rusherFace, quarterback: quarterbackFace, rngLabel: dice.label, quarterbackRngLabel: qbDice.label }, contact.boundary);
         check = {
@@ -996,6 +1073,7 @@ export function simulatePassPlayWith(
       } else {
         const dice = tickRng.fork(`${id}:contest2`);
         const r = secondArrival(dice.d100(), contact.secondArrival.target, dice.label);
+        contestLabelsDrawn?.add(dice.label);
         const margin = r.roll.total - r.target;
         check = {
           checkKind: ARRIVAL_CONTEST_KIND,
@@ -1025,6 +1103,66 @@ export function simulatePassPlayWith(
         book.delayed(before, delayed);
         retireIfBeyondClock(m);
       }
+    }
+    return "SHED";
+  };
+
+  /**
+   * ADR-089 step 6 (plan §2.8; AM-13 `caughtAsContact`, P20, and `caughtSeen`): THE CAUGHT ESCAPE AS
+   * CONTACT, at a CAUGHT_FROM_BEHIND escape roll that named a catcher, under the contact block only.
+   * Step 4's contest code cannot take it (`contestArrivals` takes threats and reads `contactFactsOf`
+   * and the contact book, which throw for a man with no approach or no entry, and a blocked catcher
+   * has neither), so the contact is built here from `sim/outs.ts`'s pure functions, and neither of
+   * those two throw sites is reached. The contest is step 4's by rule on P6's labels, the tilt by
+   * the catch's tilt class. When this man's label was already drawn on this tick (he was shed at the
+   * escape's own tick) no die is drawn and the catch is his sack (AM-13, CHOSEN), so no label repeats.
+   * RUSHER_SACKS is his sack (its QB_HIT SACK credits him); on QB_SHEDS the shed path is
+   * `caughtShedDelaySeconds`'s: a live catcher's threat goes back by approach, DELAYED, as step 4's
+   * shed, with his contact-time entry restarted at the catch (CHOSEN: the book kept his later D21
+   * time, which the catch overtook), and a blocked man is not re-delayed (he has no threat). The
+   * caller holds the tick on a shed.
+   */
+  const caughtContact = (catcher: CaughtCatcher): "SACK" | "SHED" => {
+    if (contact === undefined || book === undefined || outs?.caughtSeen === undefined) {
+      throw new Error("@ff/engine: a caught escape's contact outside the contact block");
+    }
+    const id = String(catcher.kind === "BLOCKED" ? catcher.rusher : catcher.threat.rusher);
+    const m = matchups.find((x) => String(x.rusher.bio.id) === id);
+    if (m === undefined) throw new Error(`@ff/engine: a caught escape's catcher ${id} has no matchup`);
+    const tickRng = rushRng.fork(`t${tick.toFixed(1)}`);
+    const form = caughtContestForm(contact, shedInPlay);
+    const dice = tickRng.fork(form === "RATED" ? `${id}:contest` : `${id}:contest2`);
+    if (contestLabelsDrawn?.has(dice.label) === true) return "SACK";
+    const facts = caughtFactsOf(outs.caughtSeen, catcher);
+    let faces: CaughtFaces;
+    if (form === "RATED") {
+      // Each face on its own fork (ADR-004), the rusher's first, as step 4 draws them.
+      const qbDice = tickRng.fork(`${String(qb.bio.id)}:contest:${id}`);
+      const rusherFace = dice.d100();
+      const quarterbackFace = qbDice.d100();
+      faces = { form, rusher: rusherFace, quarterback: quarterbackFace, rngLabel: dice.label, quarterbackRngLabel: qbDice.label };
+    } else {
+      faces = { form, rusher: dice.d100(), rngLabel: dice.label };
+    }
+    contestLabelsDrawn?.add(dice.label);
+    const check = caughtEscapeContest({ tunables, contact, rusher: m.rusher, qb, facts, faces });
+    log.arrivalContest(check);
+    const phase = check.band === "RUSHER_SACKS" ? "SACK" : "SHED";
+    // `contactSeconds` is this tick: ticks are seconds from the snap (`clock.tickStepSeconds` 0.5,
+    // `clock.maxTick` 6.0; "Times are expressed in seconds"), so no conversion (P20's doc line).
+    log.qbHit(caughtHitOf({ qb: qb.bio.id, rusher: m.rusher.bio.id, phase, tick, rollRef: check.roll.rngLabel, facts }));
+    if (phase === "SACK") return "SACK";
+    shedInPlay = true;
+    const delay = caughtShedDelaySeconds(catcher, contact);
+    const before = m.threat;
+    if (delay !== undefined && before !== undefined) {
+      const delayed = delayThreat(before, delay);
+      m.threat = delayed;
+      m.announcedArrival = false;
+      publishThreat(delayed, "DELAYED");
+      book.startGrid(before);
+      book.delayed(before, delayed);
+      retireIfBeyondClock(m);
     }
     return "SHED";
   };
@@ -1293,7 +1431,12 @@ export function simulatePassPlayWith(
     }
   };
 
-  while (outcome === undefined && tick <= tunables.clock.maxTick) {
+  // ADR-089 step 6 (plan §2.5; AM-13 `horizon`): under the rule the play runs one tick past the last
+  // for a live scramble whose deadline is past it (`runsPastLastTick`); otherwise to the last tick.
+  while (
+    outcome === undefined &&
+    (tick <= tunables.clock.maxTick || (outs?.noLateHorizonSack === true && runsPastLastTick(tunables, tick, scramble?.pursuitAtTick)))
+  ) {
     log.tickStart(tick);
 
     // §7.2 — every input is last tick's: the bands each rusher posted (the doc's
@@ -1892,6 +2035,20 @@ export function simulatePassPlayWith(
     }
 
     const throwawayAvailable = tick >= tunables.qb.throwawayEarliestSeconds;
+    /**
+     * ADR-089 step 6 (plan §2.1; AM-13 `throwawayRule`): whether a throwaway is legal in the pocket,
+     * read where one can be chosen, the forced pick and the CLOCK_EXPIRED path. Under the throwaway
+     * rule it is legal at or past the floor on a tick on which a route has reached its break
+     * (`throwawayLegalInPocket`), in place of the 2.0 s gate, and never on a tick that ran an arrival
+     * contest: a throwaway with a hand on him is the contact choice, step 7's, so at step 6 none
+     * comes on the tick of an `arrival_contest` (S-15's clause as read here; a throwaway on a later
+     * tick stands). The rule is read first, so every reading of it is counted
+     * (R-4's cut). Every other rule set and block keeps today's gate.
+     */
+    const inPocketThrowaway = (): boolean =>
+      outs?.throwawayRule === true
+        ? throwawayLegalInPocket({ tick, floorSeconds, tracks }) && !contestedThisTick
+        : throwawayAvailable;
 
     if (scramble !== undefined) {
       // Outside the pocket the clock is pursuit's, not the rush's. When it runs
@@ -1899,11 +2056,49 @@ export function simulatePassPlayWith(
       // ball carrier, so he goes through §14.4's machinery like any other one.
       // This replaced a flat five yards; it is not a tuned version of it.
       if (tick >= scramble.pursuitAtTick) {
+        // ADR-089 step 6 (plan §2.11; AM-13 `deadlinePick`; P9, P10): RUN OR THROW IT AWAY. Nobody is
+        // at the normal bar and no desperation throw was taken (none after a clean break-out, D23 on
+        // the run), so under the deadline pick he picks between today's run and a throwaway on one
+        // d100, today's `pocket_movement` CHECK on `movement/t<tick>:deadline`, over the ranking at
+        // urgency 0 (`deadlineRanking`: THROWAWAY first on a tie, and any band below SOUND takes the
+        // second). THROWAWAY is an OUT_OF_POCKET throwaway (P9) naming that CHECK, outside the tackle
+        // box (P10), with today's throwaway runoff; RUN is today's run.
+        const deadlinePick = outs?.deadlinePick;
+        if (deadlinePick !== undefined) {
+          const pick = rollRankedResponse({
+            tunables,
+            qb,
+            ranked: deadlineRanking(tunables, deadlinePick, qb),
+            urgency: DEADLINE_URGENCY,
+            movementRng: movementRng.fork(`t${tick.toFixed(1)}:deadline`),
+          });
+          log.check(pick.check);
+          if (pick.response === "THROWAWAY") {
+            // No direction on this decision either (plan §2.6).
+            log.qbDecision("THROWAWAY");
+            log.throwaway("OUT_OF_POCKET", pick.roll.rngLabel, true);
+            outcome = {
+              yards: 0,
+              turnover: false,
+              clockRunoff: tick + tunables.result.clockRunoff.throwaway,
+            };
+            break;
+          }
+        }
+        // ADR-089 step 6 (plan §2.6): this SCRAMBLE never carries a direction, under any part: he is
+        // already running the way his escape's SCRAMBLE stated (the vocabulary test pins it).
         log.qbDecision("SCRAMBLE");
+        // ADR-089 step 6 (plan §2.2; AM-13 `scrambleStart`, by the owner's answer): under the
+        // scramble start every run starts where he is (`EVERY_RUN`), or a run that gains nothing
+        // ends there (`ZERO_GAIN_ONLY`); without it, today's run from the line. The run's dice do
+        // not change.
+        const scrambleStart = outs?.scrambleStart;
+        const startYards = scrambleStart === undefined ? undefined : scrambleStartYards(scrambleStart, calls.offense.dropDepthYards);
         const run = advanceCarrier({
           tunables,
           carrier: qb,
           mode: "RUSH",
+          ...(startYards === undefined ? {} : { startYards }),
           pursuers: buildCarrierPursuers(tunables, recoverySpots, state.quarterback, 0),
           yardsToGoalLine: 100 - state.ballOn,
           carrierRng: carrierRng.fork("scramble"),
@@ -1915,9 +2110,14 @@ export function simulatePassPlayWith(
         // `gap` is absent, because he did not run one; `yardsBeforeContact` is
         // zero, because nothing was blocked for him — §14.3's point of attack is
         // a designed-run mechanic and no part of it ran here (ADR-010 item 2).
-        log.runResolution(state.quarterback, "SCRAMBLE", undefined, 0, run.yards);
+        //
+        // ADR-089 step 6 (plan §2.2): under `ZERO_GAIN_ONLY` a failed scramble's yards are the start
+        // rule's, minus the card's drop, while its zone events stay the run as played (zone 1, 0
+        // yards), as a designed run's tackle for loss breaks the zone sum.
+        const scrambleYards = scrambleStart === undefined ? run.yards : scrambleRunYards(scrambleStart, calls.offense.dropDepthYards, run.yards);
+        log.runResolution(state.quarterback, "SCRAMBLE", undefined, 0, scrambleYards);
         outcome = {
-          yards: run.yards,
+          yards: scrambleYards,
           turnover: false,
           clockRunoff: tick + tunables.result.clockRunoff.scrambleRun,
         };
@@ -1995,17 +2195,30 @@ export function simulatePassPlayWith(
       (cleanPocket.move || cleanPocket.breakOut) &&
       cleanExpiry({ mustDecide, forced, scrambling: scramble !== undefined, publishedStatus, contested: contestedThisTick })
     ) {
-      cleanPick = resolveCleanPick({
-        tunables,
-        qb,
-        tick,
-        threats,
-        climbLane,
-        stepUpsUsed,
-        moveOffered: cleanPocket.move && !cleanMoveUsed,
-        escapeOffered: cleanPocket.breakOut,
-        movementRng,
-      });
+      const pick = { tunables, qb, tick, threats, climbLane, stepUpsUsed, moveOffered: cleanPocket.move && !cleanMoveUsed, movementRng };
+      // ADR-089 step 6 (plan §2.3; AM-13 `escapeCap`): under the cap ESCAPE is offered only while his
+      // one escape is not spent; without it, as at 5a.
+      const escapeOpen = escapeCap === undefined || escapeLeft(escapeCap, escapesSpent);
+      cleanPick = resolveCleanPick({ ...pick, escapeOffered: cleanPocket.breakOut && escapeOpen });
+      // ADR-089 step 6 (plan §2.3; AM-13 `spentChecklist`, by the owner's answer): THE SPENT CASE.
+      // On a clean expiry with his move used or not offered and his escape spent the pick offers
+      // nothing, and the answer's branch runs (`spentBranch`): a second escape offered at the pick,
+      // a throw on today's decision roll to the tick's candidates with no floor (a hold when he has
+      // read nobody), the path below as today, or a hold with no die, no throwaway and no
+      // CLOCK_EXPIRED, after which he keeps reading.
+      if (cleanPick === undefined && escapeCap !== undefined && cleanPocket.breakOut && !escapeOpen) {
+        const branch = spentBranch(escapeCap, escapeRolls);
+        if (branch === "SECOND_ESCAPE") {
+          cleanPick = resolveCleanPick({ ...pick, escapeOffered: true });
+        } else if (branch === "BELOW_30" && candidates.length > 0) {
+          outcome = throwTo(selectTarget(tunables, qb, candidates, qbReadRng.fork(`t${tick.toFixed(1)}:decision`)), outletId);
+          break;
+        } else if (branch !== "TODAYS_PATH") {
+          log.qbDecision("HOLD");
+          tick = Number((tick + tunables.clock.tickStepSeconds).toFixed(1));
+          continue;
+        }
+      }
     }
     if (forced || cleanPick !== undefined) {
       const movement =
@@ -2018,7 +2231,9 @@ export function simulatePassPlayWith(
           // ADR-089 step 3 (E5): FRONT under `pocket-1.s3` with `pocket.climbLane`; INTERIOR otherwise.
           climbLane,
           stepUpsUsed,
-          throwawayAvailable,
+          throwawayAvailable: inPocketThrowaway(),
+          // ADR-089 step 6 (plan §2.3): under the cap no ESCAPE once his one escape is spent.
+          ...(escapeCap === undefined ? {} : { escapeAvailable: escapeLeft(escapeCap, escapesSpent) }),
           movementRng: movementRng.fork(`t${tick.toFixed(1)}:movement`),
         });
       log.check(movement.check);
@@ -2049,6 +2264,42 @@ export function simulatePassPlayWith(
       }
 
       if (movement.response === "ESCAPE") {
+        // ADR-089 step 6 (plan §2.4, §2.6; D15): the side he breaks to, before the roll, only under a
+        // part that reads it, from the tick's threats, the card's sides and the pick that offered
+        // ESCAPE (a clean break-out starts at D15's second rule). No die. Pursuit's terms read it.
+        const broke =
+          outs === undefined || sidesAtSnap === undefined
+            ? undefined
+            : breakSide(tunables, { tick, forced: cleanPick === undefined, threats, sides: sidesAtSnap, pickFace: movement.roll.raw });
+        /** The men the roll names (`threats` is what it is handed: last tick's, as §7.2's inputs are). */
+        const named = new Set(threats.map((t) => String(t.rusher)));
+        const pursuitTerms =
+          outs === undefined || sidesAtSnap === undefined || broke === undefined
+            ? undefined
+            : escapeTermsOf(
+                outs,
+                broke.side,
+                matchups.map((m) => ({ rusher: m.rusher, side: sidesAtSnap.get(String(m.rusher.bio.id)) })),
+              );
+        // ADR-089 step 6 (plan §2.7): under the side-aware catch (which needs direction), the side
+        // term, the blocked men on his side and the unregistered among them, by the band of the pick
+        // that offered ESCAPE. A man is still in his block when the roll does not name him, he has no
+        // threat, and a blocker or a late block is on him. No die.
+        const sideCatch =
+          outs?.sideCatch === undefined || sidesAtSnap === undefined || broke === undefined
+            ? undefined
+            : sideCatchOf(outs.sideCatch, broke.side, {
+                card: matchups.map((m) => ({
+                  rusher: m.rusher.bio.id,
+                  side: sidesAtSnap.get(String(m.rusher.bio.id)),
+                  alignment: m.alignment,
+                  blocked: !named.has(String(m.rusher.bio.id)) && m.threat === undefined && (m.blocker !== undefined || m.late !== undefined),
+                })),
+                threats,
+                sides: sidesAtSnap,
+                band: movement.band,
+              });
+        const terms = sideCatch === undefined ? pursuitTerms : { ...pursuitTerms, sideCatch };
         const escape = resolveScramble({
           tunables,
           qb,
@@ -2060,8 +2311,16 @@ export function simulatePassPlayWith(
           // no urgency term (the clean pick's own rule, `resolveCleanPick`). A forced escape states
           // none and computes its own, as today.
           ...(cleanPick !== undefined ? { urgency: 0 } : {}),
+          // ADR-089 step 6 (plan §2.4, §2.7): Mobility's lighter weight and the pursuer, only under
+          // pursuit; the side term and the blocked men as actors, only under the side-aware catch.
+          ...(terms === undefined ? {} : { terms }),
         });
         log.check(escape.check);
+        // ADR-089 step 6 (plan §2.3): under the cap the roll is counted, and spends the escape by its band.
+        if (escapeCap !== undefined) {
+          escapeRolls += 1;
+          if (escapeRollSpends(escapeCap, escape.band)) escapesSpent += 1;
+        }
         if (escape.sacked) {
           // ADR-007 — the man who got him is PUBLISHED, not left to be inferred.
           //
@@ -2089,11 +2348,22 @@ export function simulatePassPlayWith(
           // man it named already blocked out of the play is a coverage sack, and
           // a coverage sack has no sacker here for the same reason it has none in
           // the NFL.
-          const named = new Set(threats.map((t) => String(t.rusher)));
-          const caught = nearestThreat(
-            liveThreats(matchups).filter((t) => named.has(String(t.rusher))),
-            tunables.arrival.simultaneousArrivalPriority,
-          );
+          //
+          // ADR-089 step 6 (plan §2.7): under the side-aware catch the catcher is, in order, the first
+          // unregistered man on his side, the nearest live threat on his side, or the man above
+          // (`sideCatcherOf`). A blocked man has no threat to publish ARRIVED for, so without the
+          // caught escape as contact (2.8) his catch is a sack that names nobody, as above.
+          const live = liveThreats(matchups).filter((t) => named.has(String(t.rusher)));
+          const catcher =
+            sideCatch === undefined || broke === undefined || sidesAtSnap === undefined
+              ? undefined
+              : sideCatcherOf(tunables, broke.side, sideCatch, live, sidesAtSnap);
+          const caught =
+            catcher === undefined
+              ? nearestThreat(live, tunables.arrival.simultaneousArrivalPriority)
+              : catcher.kind === "LIVE"
+                ? catcher.threat
+                : undefined;
           if (caught !== undefined) {
             const arrival = arrivedAt(caught, tick);
             publishThreat(arrival, "ARRIVED");
@@ -2101,6 +2371,32 @@ export function simulatePassPlayWith(
               if (m.threat !== caught) continue;
               m.threat = arrival;
               m.announcedArrival = true;
+            }
+          }
+          // ADR-089 step 6 (plan §2.8; AM-13 `caughtAsContact`): under the caught escape as contact a
+          // catch that named a man is a contact with him (`caughtContact`): the unregistered blocked
+          // man 2.7 names, or the live man just published ARRIVED. A catch that named nobody stays the
+          // sack above, with no sacker. On a shed the ball is still in his hand in the pocket and he
+          // holds the tick (no direction: a caught escape publishes no decision of its own, 2.6), and
+          // later contacts follow step 4's rules.
+          if (outs?.caughtAsContact === true) {
+            const blockedMan = catcher?.kind === "UNREGISTERED" ? matchups.find((m) => String(m.rusher.bio.id) === String(catcher.rusher)) : undefined;
+            const liveMan = caught === undefined ? undefined : matchups.find((m) => String(m.rusher.bio.id) === String(caught.rusher));
+            const with_: CaughtCatcher | undefined =
+              catcher?.kind === "UNREGISTERED" && blockedMan !== undefined
+                ? { kind: "BLOCKED", rusher: catcher.rusher, alignment: blockedMan.alignment, unregistered: true }
+                : liveMan?.threat !== undefined
+                  ? {
+                      kind: "LIVE",
+                      threat: liveMan.threat,
+                      liveAtStepUp: liveAtStepUp.has(String(liveMan.rusher.bio.id)),
+                      onFreeRunClockAtSnap: freeRunClockMen.has(String(liveMan.rusher.bio.id)),
+                    }
+                  : undefined;
+            if (with_ !== undefined && caughtContact(with_) === "SHED") {
+              log.qbDecision("HOLD");
+              tick = Number((tick + tunables.clock.tickStepSeconds).toFixed(1));
+              continue;
             }
           }
           outcome = sack(tick);
@@ -2111,7 +2407,9 @@ export function simulatePassPlayWith(
           if (cleanPick !== undefined) cleanBreakOut = true;
           scramble = {
             sinceTick: tick,
-            pursuitAtTick: pursuitDeadline(tunables, tick),
+            // ADR-089 step 6 (plan §2.5; AM-13 `horizon`): under the rule the filed deadline, at most a
+            // tick past the last, so no escape runs off the clock into the horizon sack below.
+            pursuitAtTick: outs?.noLateHorizonSack === true ? horizonDeadline(tunables, tick) : pursuitDeadline(tunables, tick),
             escapeRollRef: escape.check.roll.rngLabel,
           };
           // ADR-054 — publish the pursuit clock itself. One publication per
@@ -2136,12 +2434,40 @@ export function simulatePassPlayWith(
           for (const track of tracks) {
             track.scrambleBaseOpenness = currentOpenness(tunables, track, tick, undefined);
           }
-          log.qbDecision("SCRAMBLE");
+          // ADR-089 step 6 (plan §2.9; AM-13 `drill`; P12): THE DRILL'S FRESH REP, after the pursuit
+          // clock and the resets and before the SCRAMBLE decision. Each eligible receiver (on a route,
+          // his rep resolved), in his read order and then card order, gets one rep against the
+          // defender already on him: a covered man one d100 on `movement/t<tick>:drill:<receiverId>`,
+          // recorded on a `scramble_drill` CHECK (P12) that names this escape's `scramble` CHECK; a man
+          // in a hole is TRAILING with no die. His scramble base gains burst steps for where the rep
+          // leaves his defender, before the clamp. Openness only: the track's `contestPosition`, which
+          // the passing-lane and catch rules read, is never written (D25).
+          if (outs?.drill === true) {
+            for (const track of drillOrder(tracks, readOrder)) {
+              const dice =
+                drillDefenderOf(track) === undefined ? undefined : movementRng.fork(`t${tick.toFixed(1)}:drill:${String(track.receiver.bio.id)}`);
+              const rep = drillRepOf({
+                tunables,
+                track,
+                face: dice === undefined ? undefined : { face: dice.d100(), rngLabel: dice.label },
+                rollRef: escape.check.roll.rngLabel,
+              });
+              if (rep.check !== undefined) log.scrambleDrill(rep.check);
+              // 2.10 (AM-13 `drillBySide`; D24): under the side-aware drill the burst steps go by where
+              // his route breaks against the side he broke to (one to the far side); 2.9's two otherwise.
+              const steps = drillStepsOf(outs.drillBySide && broke !== undefined ? broke.side : undefined, track.zone.horizontal);
+              const base = track.scrambleBaseOpenness;
+              if (base !== undefined) track.scrambleBaseOpenness = base + drillGainOf(tunables, rep.position, steps);
+            }
+          }
+          // ADR-089 step 6 (plan §2.6; P11): under direction, the side he broke to, on this
+          // SCRAMBLE and the contained HOLD below only (never the deadline's SCRAMBLE).
+          log.qbDecision("SCRAMBLE", outs?.direction === true && broke !== undefined ? { direction: broke.side } : {});
           tick = Number((tick + tunables.clock.tickStepSeconds).toFixed(1));
           continue;
         }
         // CONTAINED: he tried to get out, got walled in, and lost the tick.
-        log.qbDecision("HOLD");
+        log.qbDecision("HOLD", outs?.direction === true && broke !== undefined ? { direction: broke.side } : {});
         tick = Number((tick + tunables.clock.tickStepSeconds).toFixed(1));
         continue;
       }
@@ -2154,7 +2480,8 @@ export function simulatePassPlayWith(
         // ADR-056 Option C — the ACT, distinct from the decision above. This is
         // the POCKET_DURESS path: the pocket_movement CHECK just logged is the
         // roll that produced it, so its rngLabel travels as `rollRef`.
-        log.throwaway("POCKET_DURESS", movement.check.roll.rngLabel);
+        // ADR-089 step 6 (P10): with `outsideTackleBox` false under the parts that write it.
+        log.throwaway("POCKET_DURESS", movement.check.roll.rngLabel, inPocketTackleBox);
         outcome = {
           yards: 0,
           turnover: false,
@@ -2169,14 +2496,14 @@ export function simulatePassPlayWith(
       continue;
     }
 
-    if (mustDecide && throwawayAvailable) {
+    if (mustDecide && inPocketThrowaway()) {
       // The clock ran out rather than the pocket: no duress, so no movement
       // check. No decision-quality roll runs on a throwaway either — there was
       // nobody to pick between — so no tier (ADR-005), and no THROW event.
       log.qbDecision("THROWAWAY");
       // ADR-056 Option C — the ACT. CLOCK_EXPIRED: no roll ran at all, so
       // `rollRef` is omitted entirely rather than invented (ADR-005).
-      log.throwaway("CLOCK_EXPIRED");
+      log.throwaway("CLOCK_EXPIRED", undefined, inPocketTackleBox);
       outcome = {
         yards: 0,
         turnover: false,

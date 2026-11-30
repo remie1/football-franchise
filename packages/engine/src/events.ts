@@ -18,6 +18,7 @@ import type {
   ResultTier,
   RollDetail,
   RoutePhase,
+  RunSide,
   RushAlignment,
   RushApproach,
   RushThreatState,
@@ -27,7 +28,7 @@ import type {
 } from "@ff/contracts";
 import type { PocketStatusRung } from "./resolve/pocket.js";
 import type { ContestBand } from "./resolve/contact.js";
-import type { AtTheLineRecord, PassPlayStartPayload, RunPlayStartPayload } from "./types.js";
+import type { AtTheLineRecord, ContestPosition, PassPlayStartPayload, RunPlayStartPayload } from "./types.js";
 
 /**
  * ADR-036 — the recovery state of a deflected ball, as ONE value.
@@ -198,6 +199,59 @@ export type QbHitPhase = ContractsQbHitPhase;
 export type QbHitRecord = Extract<MatchEvent, { type: "QB_HIT" }>["payload"];
 
 /**
+ * ADR-089 step 6: WHAT THE OUTS WRITE (petitions P9, P10, P11 and P12, in contracts since the
+ * owner's yes of 2026-11-28): the `OUT_OF_POCKET` throwaway cause (P9),
+ * `THROWAWAY.payload.outsideTackleBox` (P10), `QB_DECISION.payload.direction` (P11) and the
+ * `scramble_drill` CHECK (P12). Before the lift the engine named each in its own stand-in types and
+ * refused to write them; they are now the contracts types, and `throwaway`, `qbDecision` and
+ * `scrambleDrill` push them onto the stream, in the key order the petitions write them. Only rules
+ * carrying `pocket.outs` (`pocket-1` from `pocket-1.s6`) reach any of them. P20 and P21 are doc
+ * lines on `QB_HIT` (a type the stream already carries), so they are gated in `sim/pocketRules.ts`
+ * alone.
+ */
+
+/** The CHECK kind P12 added: the scramble drill's fresh rep. */
+export const SCRAMBLE_DRILL_KIND = "scramble_drill" as const satisfies CheckKind;
+
+/**
+ * A `scramble_drill` CHECK as P12 writes it. `actors` are the receiver, then the defender; `roll` is
+ * the receiver's d100 plus his side of his route's own rep (no release carry-over), on
+ * `.../movement/t<tick>:drill:<receiverId>`; no `opposedRoll`: the defender's side is set with no
+ * die and stated as `target`; `margin` is `roll.total` minus `target` and `tier` its tier; `band` is
+ * where the defender stands after the drill; `rollRef` names the escape's `scramble` CHECK;
+ * `testsAttrs` lists the ratings read on both sides.
+ */
+export interface ScrambleDrillEmission {
+  readonly checkKind: typeof SCRAMBLE_DRILL_KIND;
+  readonly actors: readonly [PlayerId, PlayerId];
+  readonly roll: RollDetail;
+  readonly target: number;
+  readonly tier: ResultTier;
+  readonly band: ContestPosition;
+  readonly margin: number;
+  readonly testsAttrs: readonly AttrId[];
+  readonly rollRef: string;
+}
+
+/**
+ * The CHECK payload a `ScrambleDrillEmission` is, in `checkPayload`'s key order for a CHECK with a
+ * roll (`checkKind`, `actors`, `roll`, `tier`, `margin`, `testsAttrs`, `target`, `band`, `rollRef`).
+ */
+export function scrambleDrillPayload(c: ScrambleDrillEmission): CheckPayload {
+  return {
+    checkKind: c.checkKind,
+    actors: [...c.actors],
+    roll: c.roll,
+    tier: c.tier,
+    margin: c.margin,
+    testsAttrs: [...c.testsAttrs],
+    target: c.target,
+    band: c.band,
+    rollRef: c.rollRef,
+  };
+}
+
+/**
  * A PRE-SNAP check (§5). Its own shape rather than a `CheckEmission`, because
  * `PRESNAP_READ`'s payload is genuinely different: ONE actor, a bare target, no
  * opposed roll.
@@ -215,10 +269,10 @@ export interface PresnapEmission {
   /**
    * Every kind but the foul roll and the officials' two (ADR-093 F4), which are always CHECKs and
    * never a pre-snap read: a `penalty_check` is the CHECK a foul and a flag name, and each
-   * officials' roll names the `penalty_check` it judges. Nor `arrival_contest` (ADR-089 P6), which
-   * happens only after the snap.
+   * officials' roll names the `penalty_check` it judges. Nor `arrival_contest` (ADR-089 P6) or
+   * `scramble_drill` (P12), which happen only after the snap.
    */
-  readonly kind: Exclude<CheckKind, "penalty_check" | "official_sees" | "phantom_flag" | "arrival_contest">;
+  readonly kind: Exclude<CheckKind, "penalty_check" | "official_sees" | "phantom_flag" | "arrival_contest" | "scramble_drill">;
   readonly roll: RollDetail;
   readonly target: number;
   readonly tier: ResultTier;
@@ -503,12 +557,22 @@ export class PlayEventLog {
    */
   qbDecision(
     choice: QbDecisionChoice,
-    options: { readonly target?: PlayerId; readonly tier?: ResultTier } = {},
+    options: {
+      readonly target?: PlayerId;
+      readonly tier?: ResultTier;
+      /**
+       * ADR-089 P11: the side of an escape (step-6 plan §2.6), on the SCRAMBLE of one he won and the
+       * HOLD of one he was contained on; written after `tier`, so a decision without it keeps its
+       * bytes.
+       */
+      readonly direction?: RunSide;
+    } = {},
   ): void {
     const payload = {
       choice,
       ...(options.target === undefined ? {} : { target: options.target }),
       ...(options.tier === undefined ? {} : { tier: options.tier }),
+      ...(options.direction === undefined ? {} : { direction: options.direction }),
     };
     this.push({ type: "QB_DECISION", payload, ...this.base() });
   }
@@ -552,17 +616,31 @@ export class PlayEventLog {
    * ADR-056 Option C — THE ACT, not the decision. `QB_DECISION{choice:"THROWAWAY"}`
    * stays as the decision; this is the ball leaving his hand with no target.
    *
-   * `cause` is required (both emit sites always know which of the two closed
-   * paths they are on). `rollRef` is present only for `POCKET_DURESS`, which has
-   * the `pocket_movement` CHECK behind it; `CLOCK_EXPIRED` has no roll at all
-   * (ADR-005), so it must be omitted, never invented.
+   * `cause` is required (every emit site knows which closed path it is on).
+   * `rollRef` is present for `POCKET_DURESS`, which has the `pocket_movement`
+   * CHECK behind it, and (ADR-089 P9, from step 6) for `OUT_OF_POCKET`, which has
+   * the deadline pick's; `CLOCK_EXPIRED` has no roll at all (ADR-005), so it must
+   * be omitted, never invented.
+   *
+   * ADR-089 P10: `outsideTackleBox`, whether he was outside the tackle box, on
+   * every throwaway of a play whose rules carry step 6's throwaway parts; written
+   * after `rollRef`, so a throwaway without it keeps its bytes.
    */
-  throwaway(cause: ThrowawayCause, rollRef?: string): void {
+  throwaway(cause: ThrowawayCause, rollRef?: string, outsideTackleBox?: boolean): void {
     this.push({
       type: "THROWAWAY",
-      payload: { cause, ...(rollRef === undefined ? {} : { rollRef }) },
+      payload: {
+        cause,
+        ...(rollRef === undefined ? {} : { rollRef }),
+        ...(outsideTackleBox === undefined ? {} : { outsideTackleBox }),
+      },
       ...this.base(),
     });
+  }
+
+  /** ADR-089 P12: a `scramble_drill` CHECK (step-6 plan §2.9). */
+  scrambleDrill(c: ScrambleDrillEmission): void {
+    this.push({ type: "CHECK", payload: scrambleDrillPayload(c), ...this.base() });
   }
 
   /**

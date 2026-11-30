@@ -12,8 +12,12 @@ import { amendmentsAtStep, amendmentsDigest, entryOf, loadAmendments } from "./a
 import { loadFiled } from "./filed.js";
 import { binCountProblems, nearTiesOf, reselect, reselectionProblems, type RePoint, type Reselection } from "./reselect.js";
 
-/** Step 5b's view of the amendments file, as `step5.ts` pins it (`STEP5B_AMENDMENTS_PIN`). */
-export const RESELECT_VIEW_PIN = "fnv1a:3f9478eb";
+/**
+ * Step 5b's view of the amendments file, as `step5.ts` pins it (`STEP5B_AMENDMENTS_PIN`; AM-1 to
+ * AM-14 since AM-11 to AM-14 were filed before step 6). AM-14 was re-filed before step 6 re-plays,
+ * after the independent checks that its record, K.10, names; this is the view at `fnv1a:81f0dee9`.
+ */
+export const RESELECT_VIEW_PIN = "fnv1a:81f0dee9";
 
 export interface ReselectInput {
   readonly points: readonly RePoint[];
