@@ -54,6 +54,7 @@ import type { LeaguePeople } from "../season/people.js";
 import { phaseWeeks } from "../calendar/clock.js";
 import { isAvailable, sameWeek, weekNumber } from "../players/injuries.js";
 import { emergencySignings, type PlayerStepsConfig } from "../players/steps.js";
+import { barredAt, type MedicalRead } from "../cap/medicalRead.js";
 import { WANTED, type Rate } from "./board.js";
 import {
   CLAIM_MARGIN, NEWER_PLAYER_SEASONS, STREET_MARGIN, cutSaving, leanFor, minimumCost, pointPrices, seasonsIn,
@@ -171,6 +172,8 @@ export interface ReserveWeekInput {
   readonly unfilled?: PlayerStepsConfig["unfilled"];
   /** Part 1's street market (`CutdownInput.streetMarket`): the week's swap for vested veterans on the street. Absent = no swap. */
   readonly streetMarket?: boolean;
+  /** ADR-085 step 14's medical read (`LeagueYearConfig.medicalRead`): a man no team's doctors cleared is not signed. Absent = none. */
+  readonly medicalRead?: MedicalRead;
 }
 
 /**
@@ -345,7 +348,9 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
   }
 
   // 3a: open places, one a team a pass in waiver order: the leaver's position first, else anyone.
-  const street = () => [...free].map((id) => byId.get(id)).filter(fit);
+  // Step 14's medical read: a man no team's doctors cleared is not signed off the street.
+  const street = () => [...free].map((id) => byId.get(id)).filter(fit)
+    .filter((p) => !barredAt(p, people.playerMemory, input.medicalRead, at, contracts, rules.weeksPerSeason));
   const want = new Map(order.map((team) => {
     const t = teams.get(String(team))!;
     const places = Math.max(0, limit - t.roster.length);
@@ -439,7 +444,9 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
 
   // 4: ADR-087's emergency signings, the last resort; then the 53-man limit holds.
   if (input.unfilled) {
-    const r = emergencySignings(next, at, input.unfilled, { seed: input.seed, playing: input.playing, cap: input.cap, rules });
+    const r = emergencySignings(next, at, input.unfilled, {
+      seed: input.seed, playing: input.playing, cap: input.cap, rules, ...(input.medicalRead ? { medicalRead: input.medicalRead } : {}),
+    });
     if (r.events.length > 0) {
       events.push(...r.events);
       for (const e of r.events) if (e.type === "CONTRACT_SIGNED") signedToday.add(String(e.payload.player));

@@ -17,6 +17,9 @@
  * `--asks-from-bidders` has a free agent's ask come down only to what the teams that could sign him
  * would pay, not to the room of a team that cannot fit him (step 14, `LeagueYearConfig.asksFromBidders`;
  * needs `--market-prices offers`; off by default).
+ * `--medical-read` has every team's doctors read the same on a man coming off a long injury, so a man
+ * not cleared signs nowhere until the next season ends (step 14, `LeagueYearConfig.medicalRead`; needs
+ * `--injuries`; off by default).
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -37,6 +40,7 @@ function parse(argv: readonly string[]) {
   let aheadSeasons = false;
   let injuredReserve = false;
   let asksFromBidders = false;
+  let medicalRead = false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     const next = (): string => {
@@ -57,6 +61,7 @@ function parse(argv: readonly string[]) {
     else if (arg === "--ahead-seasons") aheadSeasons = true;
     else if (arg === "--injured-reserve") injuredReserve = true;
     else if (arg === "--asks-from-bidders") asksFromBidders = true;
+    else if (arg === "--medical-read") medicalRead = true;
     else if (arg === "--market-prices") {
       const v = next();
       if (v !== "calendar" && v !== "offers") throw new SyntaxError("--market-prices is calendar or offers");
@@ -68,8 +73,9 @@ function parse(argv: readonly string[]) {
   if (!Number.isInteger(seasons) || seasons < 1) throw new SyntaxError("--seasons must be a whole number, 1 or more");
   if (injuredReserve && !injuries) throw new SyntaxError("--injured-reserve needs --injuries");
   if (asksFromBidders && marketPrices !== "offers") throw new SyntaxError("--asks-from-bidders needs --market-prices offers");
+  if (medicalRead && !injuries) throw new SyntaxError("--medical-read needs --injuries");
   const players = development || injuries ? { development, injuries } : undefined;
-  return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, injuredReserve, asksFromBidders };
+  return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, injuredReserve, asksFromBidders, medicalRead };
 }
 
 const fromCaller = (path: string) => resolve(process.env.INIT_CWD ?? process.cwd(), path);
@@ -114,7 +120,7 @@ const market = {
   ...(args.marketPrices !== undefined ? { marketPrices: args.marketPrices } : {}), ...(args.veteranTape ? { veteranTape: true } : {}),
   ...(args.streetMarket ? { streetMarket: true } : {}), ...(args.squadVeterans ? { squadVeterans: true } : {}),
   ...(args.aheadSeasons ? { aheadSeasons: true } : {}), ...(args.injuredReserve ? { injuredReserve: true } : {}),
-  ...(args.asksFromBidders ? { asksFromBidders: true } : {}),
+  ...(args.asksFromBidders ? { asksFromBidders: true } : {}), ...(args.medicalRead ? { medicalRead: true } : {}),
 };
 const years = runCapCheck({ seed: args.seed, file, seasons: args.seasons, onYear: print, weekOneSplit: true, ...(args.players ? { players: args.players } : {}), ...market });
 if (args.out) {

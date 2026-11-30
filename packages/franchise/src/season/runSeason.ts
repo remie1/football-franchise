@@ -215,10 +215,15 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
   const yearConfig = input.leagueYear && (ahead ? { ...input.leagueYear, ahead } : input.leagueYear);
   // ADR-085 step 14: cut-down day prices a man as the league year does, unless the draft brings its own list.
   const priceList = input.draft?.priceList ?? input.leagueYear?.priceList;
+  // ADR-085 step 14: one medical read for every signing path, the league year's, unless a step brings its own.
+  const medicalRead = input.leagueYear?.medicalRead;
+  if (medicalRead && input.players?.injuries !== true) throw new Error("runSeason: the medical read (leagueYear.medicalRead) needs the players' injuries");
   const draftBase = input.draft && {
     ...input.draft, ...(sharedCap ? { cap: sharedCap } : {}), ...(ahead ? { ahead } : {}), ...(priceList ? { priceList } : {}),
+    ...(medicalRead && !input.draft.medicalRead ? { medicalRead } : {}),
   };
-  const playersBase = input.players && input.players.cap === undefined && sharedCap ? { ...input.players, cap: sharedCap } : input.players;
+  const playersCapped = input.players && input.players.cap === undefined && sharedCap ? { ...input.players, cap: sharedCap } : input.players;
+  const playersBase = playersCapped && medicalRead && !playersCapped.medicalRead ? { ...playersCapped, medicalRead } : playersCapped;
   // ADR-085 step 15 part 2: with injured reserve, the week's moves run in the players' week, judged by
   // the view the cut-down judges by (the draft's own, made here so both read the one view).
   const reserve = draftBase?.injuredReserve === true;

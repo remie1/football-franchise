@@ -34,6 +34,7 @@ import { PRACTICE_PHASES, developmentWeek } from "./development.js";
 import { gameInjuries, healWeek, isAvailable, weekInjuries } from "./injuries.js";
 import { emptyMemory, type PlayerMemory, type PlayerWeek } from "./types.js";
 import { unsignedDay } from "./unsigned.js";
+import { barredAt, type MedicalRead } from "../cap/medicalRead.js";
 
 /** Every players' step id starts with this, so a save can tell their events from other steps'. */
 export const PLAYER_STEP_PREFIX = "players:";
@@ -70,6 +71,11 @@ export interface PlayerStepsConfig {
    * `injuredReserve`.
    */
   readonly rosterMoves?: (people: LeaguePeople, ctx: DayStepContext) => { people: LeaguePeople; events: FranchiseEvent[] } | undefined;
+  /**
+   * ADR-085 step 14's medical read (`LeagueYearConfig.medicalRead`; `runSeason` hands the league year's
+   * on): the emergency signings pass over a man no team's doctors cleared. Absent = none.
+   */
+  readonly medicalRead?: MedicalRead;
 }
 
 /** What a resolver hands back beside a result for these steps: the who-played report (P4). */
@@ -209,9 +215,14 @@ export function playerWeeks(people: LeaguePeople, ctx: DayStepContext, reports: 
  */
 export function emergencySignings(
   people: LeaguePeople, at: DayStepContext["day"], unfilled: NonNullable<PlayerStepsConfig["unfilled"]>,
-  opts: { readonly seed: string; readonly playing?: ReadonlySet<string>; readonly cap?: CapForSeason; readonly rules?: LeagueRules },
+  opts: {
+    readonly seed: string; readonly playing?: ReadonlySet<string>; readonly cap?: CapForSeason; readonly rules?: LeagueRules;
+    /** ADR-085 step 14's medical read: a man no team's doctors cleared is not signed off the street. */
+    readonly medicalRead?: MedicalRead;
+  },
 ): { people: LeaguePeople; events: FranchiseEvent[] } {
   const cap = opts.cap ?? flatCap(opts.rules ?? DEFAULT_LEAGUE_RULES);
+  const weeks = (opts.rules ?? DEFAULT_LEAGUE_RULES).weeksPerSeason;
   const byId = new Map(people.players.map((p) => [String(p.bio.id), p]));
   let freeAgents = [...people.freeAgents];
   const contracts = people.contracts ? [...people.contracts] : undefined;
@@ -235,7 +246,8 @@ export function emergencySignings(
       const fit = (id: PlayerId) => { const p = byId.get(String(id)); return p !== undefined && isAvailable(p) && p.bio.draft !== "PROSPECT" ? p : undefined; };
       const listed = (pool: readonly PlayerState[]) => pool.filter((p) => p.bio.position === position);
       const squad = (t.practiceSquad ?? []).map(fit).filter((p): p is PlayerState => p !== undefined);
-      const street = freeAgents.map(fit).filter((p): p is PlayerState => p !== undefined);
+      const street = freeAgents.map(fit).filter((p): p is PlayerState => p !== undefined
+        && !barredAt(p, people.playerMemory, opts.medicalRead, at, contracts ?? people.contracts, weeks));
       // Where to look, in order (`true` = a call-up): the squad, one listed at the position first, then the
       // street the same way. A specialist (K, P, LS) is the exception: a kicker off the street comes before a
       // squad man of another trade, so a hurt kicker brings in a kicker while there is one (ADR-087 §11).
@@ -329,6 +341,7 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
       if (config.unfilled && !config.rosterMoves) {
         const signed = emergencySignings(next, ctx.day, config.unfilled, {
           seed: ctx.seed, playing: teamsPlayingNextWeek(ctx, next.teams), rules: ctx.rules, ...(config.cap ? { cap: config.cap } : {}),
+          ...(config.medicalRead ? { medicalRead: config.medicalRead } : {}),
         });
         next = signed.people; events.push(...signed.events);
       }

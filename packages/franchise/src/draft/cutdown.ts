@@ -31,6 +31,7 @@ import { capNumber, releasePlayer, transactionYear } from "../cap/money.js";
 import { TAG_GROUP } from "../cap/rules.js";
 import { marketCurves, pointPrice, type PriceList } from "../cap/value.js";
 import { minimumSalary } from "../cap/signings.js";
+import { barredAt, type MedicalRead } from "../cap/medicalRead.js";
 
 export type CoachLean = "INCUMBENT" | "VETERAN" | "FORM";
 /** Rating points a coach's lean is worth in a close call. */
@@ -82,6 +83,11 @@ export interface CutdownInput {
   streetMarket?: boolean;
   /** ADR-085 step 15: up to `SQUAD_VETERANS` practice-squad places for men of any experience (switched off by default). */
   squadVeterans?: boolean;
+  /**
+   * ADR-085 step 14's medical read (`LeagueYearConfig.medicalRead`, handed on by the draft's steps;
+   * absent by default): a man no team's doctors cleared is not on the street market or a practice squad.
+   */
+  medicalRead?: MedicalRead;
 }
 
 /** Seasons in the league: credited seasons (ADR-085 K5) when kept, else read from the draft line. */
@@ -201,12 +207,14 @@ export function runCutdown(people: LeaguePeople, input: CutdownInput): { people:
 
   // Step 15: a man fit to play today (no injury, or one he plays through).
   const fitNow = (p: PlayerState) => p.condition.injury === undefined || p.condition.injury.playable;
+  // Step 14's medical read: a man no team's doctors cleared signs nowhere today.
+  const barred = (p: PlayerState) => barredAt(p, people.playerMemory, input.medicalRead, at, contracts, input.rules.weeksPerSeason);
 
   // Step 15, the street market: real teams sign released veterans in the days after the cuts.
   if (input.streetMarket) {
     const street = new Map<string, PlayerState>();
     const onStreet = (p: PlayerState | undefined) => {
-      if (p && !isNewer(p, season) && fitNow(p) && p.bio.draft !== "PROSPECT") street.set(String(p.bio.id), p);
+      if (p && !isNewer(p, season) && fitNow(p) && p.bio.draft !== "PROSPECT" && !barred(p)) street.set(String(p.bio.id), p);
     };
     for (const id of people.freeAgents) onStreet(byId.get(String(id)));
     for (const id of cutFrom.keys()) if (!claimed.has(id)) onStreet(byId.get(id));
@@ -306,7 +314,7 @@ export function runCutdown(people: LeaguePeople, input: CutdownInput): { people:
   }
   const streetVeterans = veterans
     ? people.freeAgents.map((id) => byId.get(String(id))).filter((p): p is PlayerState =>
-      p !== undefined && !claimed.has(String(p.bio.id)) && !isNewer(p, season) && p.bio.draft !== "PROSPECT" && fitNow(p))
+      p !== undefined && !claimed.has(String(p.bio.id)) && !isNewer(p, season) && p.bio.draft !== "PROSPECT" && fitNow(p) && !barred(p))
     : [];
   const pool = [...unsigned.filter((p) => !taken.has(String(p.bio.id)) && (veterans || isNewer(p, season))), ...streetVeterans];
   // Each team takes the best left by its own judgment: the pool in its order, made when it first picks.

@@ -133,6 +133,12 @@ export interface CapCheckInput {
    */
   readonly asksFromBidders?: boolean;
   /**
+   * ADR-085 step 14: the shared medical read on men coming off long injuries, from the walk's seed
+   * (`LeagueYearConfig.medicalRead`, handed to every signing path by `runSeason`). Needs
+   * `players.injuries`. Absent or false, as before.
+   */
+  readonly medicalRead?: boolean;
+  /**
    * ADR-085 step 15 part 2: injured reserve and the season's signings (`DraftStepsConfig.injuredReserve`),
    * with the league file's reserve lists on the teams (`StandInOptions.reserve`). Needs `players.injuries`.
    * Absent or false, as before.
@@ -532,6 +538,7 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
   const base = buildLeague(input.seed);
   const reserve = input.injuredReserve === true;
   if (reserve && input.players?.injuries !== true) throw new Error("cap check: injured reserve needs the players' injuries (--injuries)");
+  if (input.medicalRead === true && input.players?.injuries !== true) throw new Error("cap check: the medical read needs the players' injuries (--injuries)");
   const { league, rated } = buildStandInLeague(base, input.file, input.players, reserve ? { reserve: true } : undefined);
   const cap = capForecast(input.seed);
   const first = input.file.season;
@@ -615,6 +622,7 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.veteranTape === true ? { veteranTape: true } : {}),
         ...(input.aheadSeasons === true ? { aheadSeasons: true } : {}),
         ...(input.asksFromBidders === true ? { asksFromBidders: true } : {}),
+        ...(input.medicalRead === true ? { medicalRead: { seed: input.seed } } : {}),
       },
       draft: {
         rate, makeClass, cap,

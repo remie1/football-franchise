@@ -39,6 +39,7 @@ import { REAL_STRUCTURE, ageFactorAt, apyOf, firstYearShareFor, guaranteedShare,
 import { helpOf, pointPriceAt, pushedOut, valueForMoney } from "./valueForMoney.js";
 import { askingPrice, offerWorth, type MarketWindow } from "./negotiation.js";
 import { floorShortfall, planWithFloor, teamCapPlan, type CapPlan } from "./leaning.js";
+import { barredAt, type MedicalRead } from "./medicalRead.js";
 
 export type CapForSeason = (season: number) => number;
 
@@ -180,6 +181,16 @@ export interface LeagueYearConfig {
    * switched off (default false) for the joint tuning with the aging work; "calendar" prices ignore it.
    */
   asksFromBidders?: boolean;
+  /**
+   * Step 14, the shared medical read (the cap doc's "Health, tried in scratch", 2026-11-30;
+   * `medicalRead.ts`): a man who lost many regular-season weeks to injury in the season just played is
+   * not cleared, by any team, with a chance that grows with the weeks lost, and signs nowhere until the
+   * next season ends unless he has signed some deal since. `runSeason` hands it to the draft's cut-down
+   * and season's signings and to the players' emergency signings, so every signing path reads the same.
+   * It reads the players' injuries. Built switched off (default absent) for the joint tuning with the
+   * aging work.
+   */
+  medicalRead?: MedicalRead;
 }
 
 /** The year's config with its view ahead. */
@@ -552,6 +563,8 @@ function reSign(
     const declined: { p: PlayerState; g: number; percentile: number; prior: number }[] = [];
     for (const { p, g } of expiring) {
       const pos = p.bio.position;
+      // Step 14's medical read: a man its doctors did not clear is not kept (nor tendered or tagged).
+      if (barredAt(p, people.playerMemory, config.medicalRead, at, book.contracts, ctx.rules.weeksPerSeason)) continue;
       if (!makesTheRoster(g, pos, gradesAt(pos))) continue;
       const cs = seasonsIn(p, next);
       // A team does not let its last man at a starting seat walk over next year's room.
@@ -977,7 +990,9 @@ function complianceCheck(
     teams = teams.map((t) => {
       const judge = config.ahead.forTeam(t.id);
       let roster = [...t.roster];
-      const pool = freeAgents.map((id) => byId.get(String(id))).filter((p): p is PlayerState => !!p && !taken.has(String(p.bio.id)));
+      // Step 14's medical read: a man no team's doctors cleared is not signed to fill a roster either.
+      const pool = freeAgents.map((id) => byId.get(String(id))).filter((p): p is PlayerState => !!p && !taken.has(String(p.bio.id))
+        && !barredAt(p, people.playerMemory, config.medicalRead, ctx.day, book.contracts, ctx.rules.weeksPerSeason));
       // First every hole: a position with fewer than its starters (at least one) gets the best free
       // agent there on a minimum deal. Then the roster's shape (ADR-079's wanted number at each
       // position), so that every personnel group can be fielded. A full roster lets its most spare
@@ -1085,7 +1100,9 @@ function freeAgency(
   const plan = (t: TeamId) => plans.get(String(t)) ?? teamCapPlan(t, people.staff);
   const reserve = (t: TeamId) => (beforeDraft ? rookieReserve(t, season, people, ctx.rules, config.cap) : 0) + plan(t).cushion;
   let teams = [...people.teams];
-  let pool = people.freeAgents.map((id) => byId.get(String(id))).filter((p): p is PlayerState => p !== undefined);
+  // Step 14's medical read: a man no team's doctors cleared is not in the market.
+  let pool = people.freeAgents.map((id) => byId.get(String(id)))
+    .filter((p): p is PlayerState => p !== undefined && !barredAt(p, people.playerMemory, config.medicalRead, ctx.day, book.contracts, ctx.rules.weeksPerSeason));
   const lastTeam = new Map<string, TeamId>();
   // Unrestricted free agents: their deal ran out (not a release). Their moves count for comp picks.
   const ranOut = new Map<string, TeamId>();

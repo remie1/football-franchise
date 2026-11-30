@@ -32,6 +32,7 @@ import { endSquadDeal, flatCap, signFuture, type CapForSeason } from "./money.js
 import { runDraftDay } from "./draftDay.js";
 import { aheadView, type AheadView } from "../cap/ahead.js";
 import type { PriceList } from "../cap/value.js";
+import type { MedicalRead } from "../cap/medicalRead.js";
 import { draftOrder, draftPicks, settleConditions } from "./order.js";
 import { placeSeasonEnding, reserveSeasonEnd, reserveWeek } from "./reserve.js";
 import { teamsPlayingNextWeek, type PlayerStepsConfig } from "../players/steps.js";
@@ -79,6 +80,12 @@ export interface DraftStepsConfig {
    * them (`reserveMoves`), so it needs the players' injuries.
    */
   injuredReserve?: boolean;
+  /**
+   * ADR-085 step 14's medical read (`LeagueYearConfig.medicalRead`; `runSeason` hands the league year's
+   * on): cut-down day's street market and practice squads and the season's signings pass over a man no
+   * team's doctors cleared. Absent = none.
+   */
+  medicalRead?: MedicalRead;
 }
 
 export function headCoachEvaluation(team: TeamId, people: LeaguePeople): number {
@@ -166,6 +173,7 @@ export function draftSteps(config: DraftStepsConfig): DayStep[] {
           season: ctx.season, rules: ctx.rules, rate: config.rate, rateFor: (t) => ahead.forTeam(t), at: ctx.day, cap: capOf(ctx.rules),
           ...(config.lean ? { lean: config.lean } : {}), ...(config.priceList ? { priceList: config.priceList } : {}),
           ...(config.streetMarket ? { streetMarket: true } : {}), ...(config.squadVeterans ? { squadVeterans: true } : {}),
+          ...(config.medicalRead ? { medicalRead: config.medicalRead } : {}),
         });
         return placed ? { people: cut.people, events: [...placed.events, ...cut.events] } : cut;
       },
@@ -192,6 +200,7 @@ export function reserveMoves(
       rateFor: (t) => ahead.forTeam(t), cap: config.cap ?? flatCap(ctx.rules), playing,
       ...(config.lean ? { lean: config.lean } : {}), ...(config.priceList ? { priceList: config.priceList } : {}),
       ...(config.streetMarket ? { streetMarket: true } : {}), ...(unfilled ? { unfilled } : {}),
+      ...(config.medicalRead ? { medicalRead: config.medicalRead } : {}),
     });
   };
 }
