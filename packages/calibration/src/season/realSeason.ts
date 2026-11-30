@@ -153,6 +153,7 @@ export function agingOf(s: PlayerSwitches | undefined): AgingSwitches {
     ...(s.perContact === undefined ? {} : { perContact: s.perContact }),
     ...(s.retirement === undefined ? {} : { retirement: s.retirement }),
     ...(s.freeAgentsRetire === undefined ? {} : { freeAgentsRetire: s.freeAgentsRetire }),
+    ...(s.letGoStop === undefined ? {} : { letGoStop: s.letGoStop }),
     ...(s.growth === undefined ? {} : { growth: s.growth }),
   };
 }

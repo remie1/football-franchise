@@ -73,7 +73,7 @@ export function armSwitches(arm: Arm, aging: AgingSwitches = {}): PlayerSwitches
  * play them while the report and caches would carry their name.
  */
 export function agingForArms(arms: readonly string[], aging: AgingSwitches): AgingSwitches {
-  const { injuryRisk, healingByAge: _healing, perContact, retirement, freeAgentsRetire: _free, ...rest } = aging;
+  const { injuryRisk, healingByAge: _healing, perContact, retirement, freeAgentsRetire: _free, letGoStop: _stop, ...rest } = aging;
   const name = agingLabel(rest);
   if (name !== undefined && !arms.some((a) => isArm(a) && agingActsOn(a))) {
     throw new SyntaxError(`the aging options (${name}) act only on the arms with development on (development, both); add one to --arms or drop them`);

@@ -153,7 +153,7 @@ if (standIn === undefined) {
 }
 if (agingName !== undefined) {
   say();
-  const { injuryRisk, retirement, freeAgentsRetire, ...agingPart } = aging;
+  const { injuryRisk, retirement, freeAgentsRetire, letGoStop, ...agingPart } = aging;
   const agingPartName = agingLabel(agingPart);
   if (agingPartName !== undefined) {
     say(`The arms with development on (\`development\`, \`both\`) age the players by ability group, not by position (ADR-087 §12; \`${agingPartName}\`, ` +
@@ -171,6 +171,7 @@ if (agingName !== undefined) {
   if (retirement === "choice") {
     say("The arms with a players' switch on (`development`, `injuries`, `both`) let players retire by their own choice too, at three moments a year " +
       "(ADR-087 §12.4; `--retirement choice`)" + (freeAgentsRetire === true ? ", and a man with no deal ahead weighs it more (§12.14; `--free-agents-retire`)" : "") +
+      (letGoStop === true ? ", and a man whose own team let him go may stop (§12.15; `--let-go-stop`)" : "") +
       "; the `off` arm is as in a default run.");
   }
 }
