@@ -55,12 +55,14 @@ import { phaseWeeks } from "../calendar/clock.js";
 import { isAvailable, sameWeek, weekNumber } from "../players/injuries.js";
 import { emergencySignings, type PlayerStepsConfig } from "../players/steps.js";
 import { barredAt, type MedicalRead } from "../cap/medicalRead.js";
+import { takesMinimum, type LowestPrice } from "../cap/negotiation.js";
+import { minimumSalary } from "../cap/signings.js";
 import { WANTED, type Rate } from "./board.js";
 import {
   CLAIM_MARGIN, NEWER_PLAYER_SEASONS, STREET_MARGIN, cutSaving, leanFor, minimumCost, pointPrices, seasonsIn,
   type CoachLean, type PointPrices,
 } from "./cutdown.js";
-import { claimedDeal, endSquadDeal, release, signStreetVeteran, type CapForSeason } from "./money.js";
+import { claimedDeal, creditedSeasons, endSquadDeal, release, signStreetVeteran, type CapForSeason } from "./money.js";
 import type { PriceList } from "../cap/value.js";
 
 /** REPORTED: a man placed on injured reserve after the 53 is set may come back once he has missed this many of his team's games. */
@@ -174,6 +176,11 @@ export interface ReserveWeekInput {
   readonly streetMarket?: boolean;
   /** ADR-085 step 14's medical read (`LeagueYearConfig.medicalRead`): a man no team's doctors cleared is not signed. Absent = none. */
   readonly medicalRead?: MedicalRead;
+  /**
+   * ADR-085 step 14's small walk-away (`LeagueYearConfig.lowestPrice`): a street man whose least is above
+   * his minimum turns these one-year minimums down, here and in the emergency signings. Absent = none.
+   */
+  readonly lowestPrice?: LowestPrice;
 }
 
 /**
@@ -348,9 +355,12 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
   }
 
   // 3a: open places, one a team a pass in waiver order: the leaver's position first, else anyone.
-  // Step 14's medical read: a man no team's doctors cleared is not signed off the street.
+  // Step 14's medical read: a man no team's doctors cleared is not signed off the street. Its small
+  // walk-away: nor a man whose least is above his minimum (what he earned last, from the day's book).
+  const willing = takesMinimum(input.lowestPrice, people.contracts);
   const street = () => [...free].map((id) => byId.get(id)).filter(fit)
-    .filter((p) => !barredAt(p, people.playerMemory, input.medicalRead, at, contracts, rules.weeksPerSeason));
+    .filter((p) => !barredAt(p, people.playerMemory, input.medicalRead, at, contracts, rules.weeksPerSeason)
+      && willing(p, minimumSalary(season, creditedSeasons(p), input.cap)));
   const want = new Map(order.map((team) => {
     const t = teams.get(String(team))!;
     const places = Math.max(0, limit - t.roster.length);
@@ -446,6 +456,7 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
   if (input.unfilled) {
     const r = emergencySignings(next, at, input.unfilled, {
       seed: input.seed, playing: input.playing, cap: input.cap, rules, ...(input.medicalRead ? { medicalRead: input.medicalRead } : {}),
+      ...(input.lowestPrice ? { lowestPrice: input.lowestPrice } : {}),
     });
     if (r.events.length > 0) {
       events.push(...r.events);

@@ -139,6 +139,12 @@ export interface CapCheckInput {
    */
   readonly medicalRead?: boolean;
   /**
+   * ADR-085 step 14: the small walk-away, the least each man will sign for, from the walk's seed
+   * (`LeagueYearConfig.lowestPrice` with its CHOSEN rule, handed to every signing path by `runSeason`).
+   * Absent or false, as before.
+   */
+  readonly lowestPrice?: boolean;
+  /**
    * ADR-085 step 15 part 2: injured reserve and the season's signings (`DraftStepsConfig.injuredReserve`),
    * with the league file's reserve lists on the teams (`StandInOptions.reserve`). Needs `players.injuries`.
    * Absent or false, as before.
@@ -623,6 +629,7 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.aheadSeasons === true ? { aheadSeasons: true } : {}),
         ...(input.asksFromBidders === true ? { asksFromBidders: true } : {}),
         ...(input.medicalRead === true ? { medicalRead: { seed: input.seed } } : {}),
+        ...(input.lowestPrice === true ? { lowestPrice: { seed: input.seed } } : {}),
       },
       draft: {
         rate, makeClass, cap,

@@ -122,7 +122,8 @@ export {
 } from "./cap/ahead.js";
 export {
   needWeights, offerWorth, askingPrice, NON_MONEY_REACH, WINDOW_ASK, BARGAIN_WEEKLY, AGENT_SPREAD,
-  type NegotiationNeed, type OfferTerms, type MarketWindow,
+  lowestPrice, lastPays, takesMinimum, LOWEST_PRICE,
+  type NegotiationNeed, type OfferTerms, type MarketWindow, type LowestPrice, type LowestPriceRule,
 } from "./cap/negotiation.js";
 export {
   leagueYearSteps, countsForComp, adjustedCap, marketWindow, teamGrade, TAPE_SEASONS, winShareOf, rookieReserve, LEAGUE_YEAR_DAYS, MARKET, type LeagueYearConfig,

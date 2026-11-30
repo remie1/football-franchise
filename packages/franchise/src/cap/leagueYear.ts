@@ -37,7 +37,7 @@ import { ROOKIE_SCALE_2026 } from "./rookieScale2026.js";
 import { minimumContract, minimumSalary, tagContract, tagPrice, tenderPrice } from "./signings.js";
 import { REAL_STRUCTURE, ageFactorAt, apyOf, firstYearShareFor, guaranteedShare, marketCurves, realStructure, valuePlayer, veteranContract, type MarketCurves, type PriceList } from "./value.js";
 import { helpOf, pointPriceAt, pushedOut, valueForMoney } from "./valueForMoney.js";
-import { askingPrice, offerWorth, type MarketWindow } from "./negotiation.js";
+import { askingPrice, lastPays, lowestPrice, offerWorth, takesMinimum, type LowestPrice, type MarketWindow } from "./negotiation.js";
 import { floorShortfall, planWithFloor, teamCapPlan, type CapPlan } from "./leaning.js";
 import { barredAt, type MedicalRead } from "./medicalRead.js";
 
@@ -191,6 +191,16 @@ export interface LeagueYearConfig {
    * aging work.
    */
   medicalRead?: MedicalRead;
+  /**
+   * Step 14, the small walk-away (the cap doc's "A walk-away, tried in scratch", 2026-11-30;
+   * `negotiation.ts`'s `lowestPrice`): past an age, the least a man will sign for is a share of his last
+   * deal's pay a year around a draw of his own, a floor under his ask on re-signing day, at camp
+   * extensions and in free agency; a man whose least is above his minimum also turns down every minimum
+   * deal (the fill after cut-down, cut-down day's street market and practice squads, the season's
+   * signings and the emergency signings, which `runSeason` hands it to). Built switched off (default
+   * absent) for the joint tuning with the aging work.
+   */
+  lowestPrice?: LowestPrice;
 }
 
 /** The year's config with its view ahead. */
@@ -495,6 +505,8 @@ function reSign(
   const byId = new Map(people.players.map((p) => [String(p.bio.id), p]));
   const freeAgents = [...people.freeAgents];
   const curves = marketCurves(book.contracts, people.players, next, config.rate, config.cap, config.priceList);
+  // Step 14's small walk-away: what each man earned on the deal now running out (`lowestPrice`).
+  const pays = config.lowestPrice ? lastPays(book.contracts) : undefined;
   const at = ctx.day;
   const plan = (t: TeamId) => teamCapPlan(t, people.staff);
   const reserveFor = (t: TeamId) => rookieReserve(t, next, people, ctx.rules, config.cap) + plan(t).cushion;
@@ -600,7 +612,9 @@ function reSign(
         // A team does not keep a man worth less to it than his price (step 14, §3.1), unless he is its last
         // man at a starting seat: he goes to the market.
         if (!lastMan && valueForMoney({ position: pos, here: gradesAt(pos), grade: g, apy: apyOf(offer), floor: dealFloor(offer, cs, config.cap), curve: curves.get(TAG_GROUP[pos]) }) < 0) continue;
-        const ask = askingPrice(p, askValue(p, config, curves, minimumSalary(next, cs, config.cap), config.cap(next)), "VALUE", 0, minimumSalary(next, cs, config.cap), ctx.seed, ctx.season);
+        // Step 14's small walk-away: his ask never goes below the least he will sign for (switched off, his minimum).
+        const least = lowestPrice(p, pays?.get(String(p.bio.id)) ?? 0, minimumSalary(next, cs, config.cap), config.lowestPrice);
+        const ask = Math.max(least, askingPrice(p, askValue(p, config, curves, minimumSalary(next, cs, config.cap), config.cap(next)), "VALUE", 0, minimumSalary(next, cs, config.cap), ctx.seed, ctx.season));
         const worth = offerWorth(p, {
           apy: v.apy, guaranteed: guaranteedShare(offer), winShare: winShareOf(team.id, ctx.state),
           starts: wouldStart(g, pos, gradesAt(pos)), ownTeam: true,
@@ -657,6 +671,8 @@ function campExtensions(
   if (book.contracts.length === 0) return undefined;
   const byId = new Map(people.players.map((p) => [String(p.bio.id), p]));
   const curves = marketCurves(book.contracts, people.players, season, config.rate, config.cap, config.priceList);
+  // Step 14's small walk-away: what each man earns on the deal he is on (`lowestPrice`).
+  const pays = config.lowestPrice ? lastPays(book.contracts) : undefined;
   const at = ctx.day;
   for (const team of people.teams) {
     const plan = floorPlan(team.id, season, people.staff, people, book, config.cap);
@@ -714,7 +730,9 @@ function campExtensions(
         b = trial;
       }
       if (!secondYearFits(team.id, offer, { ...b, contracts: b.contracts.map((c, j) => (j === oi ? shortened : c)) }, config.cap, plan, undefined, true)) continue;
-      const ask = askingPrice(p, askValue(p, config, curves, floor, config.cap(season)), "VALUE", 0, floor, ctx.seed, ctx.season);
+      // Step 14's small walk-away: his ask never goes below the least he will sign for (switched off, his minimum).
+      const ask = Math.max(lowestPrice(p, pays?.get(String(p.bio.id)) ?? 0, floor, config.lowestPrice),
+        askingPrice(p, askValue(p, config, curves, floor, config.cap(season)), "VALUE", 0, floor, ctx.seed, ctx.season));
       const worth = offerWorth(p, {
         // He weighs the new deal's own pay, not the bonus money it carries over from his old one.
         apy: apyOf(fresh), guaranteed: guaranteedShare(offer), winShare: winShareOf(team.id, ctx.state),
@@ -987,12 +1005,15 @@ function complianceCheck(
   let teams = people.teams.map((t) => getUnderCap(t, year, ctx, book, byId, freeAgents, config, skillOf(t.id, people), top51, people));
   if (fillTo !== undefined) {
     const taken = new Set<string>();
+    // Step 14's small walk-away: a man whose least is above his minimum turns these minimum deals down.
+    const willing = takesMinimum(config.lowestPrice, people.contracts);
     teams = teams.map((t) => {
       const judge = config.ahead.forTeam(t.id);
       let roster = [...t.roster];
       // Step 14's medical read: a man no team's doctors cleared is not signed to fill a roster either.
       const pool = freeAgents.map((id) => byId.get(String(id))).filter((p): p is PlayerState => !!p && !taken.has(String(p.bio.id))
-        && !barredAt(p, people.playerMemory, config.medicalRead, ctx.day, book.contracts, ctx.rules.weeksPerSeason));
+        && !barredAt(p, people.playerMemory, config.medicalRead, ctx.day, book.contracts, ctx.rules.weeksPerSeason)
+        && willing(p, minimumSalary(year, seasonsIn(p, year), config.cap)));
       // First every hole: a position with fewer than its starters (at least one) gets the best free
       // agent there on a minimum deal. Then the roster's shape (ADR-079's wanted number at each
       // position), so that every personnel group can be fielded. A full roster lets its most spare
@@ -1116,15 +1137,25 @@ function freeAgency(
   // "offers", rule 4 with `asksFromBidders`: only the teams that could sign him move his ask.
   const bidders = offersPrice && config.asksFromBidders === true;
   const carried = offersPrice ? carriedAsks(people, season) : new Map<string, number>();
+  // Step 14's small walk-away: the men whose least is above their minimum (switched off, nobody), and that
+  // least; no ask of theirs goes below it, nor what they carry overnight. Everyone else's market is as before.
+  const pays = config.lowestPrice ? lastPays(book.contracts) : undefined;
+  const least = new Map<string, number>();
+  if (pays) for (const p of pool) {
+    const floor = minimumSalary(season, seasonsIn(p, season), config.cap);
+    const l = lowestPrice(p, pays.get(String(p.bio.id)) ?? 0, floor, config.lowestPrice);
+    if (l > floor) least.set(String(p.bio.id), l);
+  }
   const asks = new Map(pool.map((p) => {
     const cs = seasonsIn(p, season);
     const floor = minimumSalary(season, cs, config.cap);
+    const lowest = Math.max(floor, least.get(String(p.bio.id)) ?? 0);
     const value = askValue(p, config, curves, floor, config.cap(season));
-    if (!offersPrice) return [String(p.bio.id), askingPrice(p, value, market.window, market.weeksIntoBargain, floor, ctx.seed, season)];
+    if (!offersPrice) return [String(p.bio.id), Math.max(lowest, askingPrice(p, value, market.window, market.weeksIntoBargain, floor, ctx.seed, season))];
     // "offers", rule 1: no price by the date; rule 4: the ask he carried, when it is lower.
-    const fresh = askingPrice(p, value, "VALUE", 0, floor, ctx.seed, season);
+    const fresh = Math.max(lowest, askingPrice(p, value, "VALUE", 0, floor, ctx.seed, season));
     const kept = carried.get(String(p.bio.id));
-    return [String(p.bio.id), kept === undefined ? fresh : Math.max(floor, Math.min(fresh, kept))];
+    return [String(p.bio.id), kept === undefined ? fresh : Math.max(lowest, Math.min(fresh, kept))];
   }));
   const signed = new Set<string>();
   // Men let go to make room (step 12): they join the free agents after today's market.
@@ -1313,7 +1344,9 @@ function freeAgency(
     for (const id of new Set([...wantedAt.keys(), ...shortToday.keys()])) {
       if (signed.has(id)) continue;
       const most = Math.max(wantedAt.get(id) ?? 0, bidders ? 0 : shortToday.get(id) ?? 0);
-      if (most > 0 && most < asks.get(id)!) next.set(id, Math.floor(most / 1000) * 1000);
+      // The small walk-away: what he carries never goes below the least he will sign for (for everyone
+      // else, as before: tomorrow's ask is floored at his minimum when it is read).
+      if (most > 0 && most < asks.get(id)!) next.set(id, Math.max(least.get(id) ?? 0, Math.floor(most / 1000) * 1000));
     }
     for (const p of pool) {
       const ask = next.get(String(p.bio.id));

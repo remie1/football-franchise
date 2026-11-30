@@ -33,6 +33,7 @@ import { runDraftDay } from "./draftDay.js";
 import { aheadView, type AheadView } from "../cap/ahead.js";
 import type { PriceList } from "../cap/value.js";
 import type { MedicalRead } from "../cap/medicalRead.js";
+import type { LowestPrice } from "../cap/negotiation.js";
 import { draftOrder, draftPicks, settleConditions } from "./order.js";
 import { placeSeasonEnding, reserveSeasonEnd, reserveWeek } from "./reserve.js";
 import { teamsPlayingNextWeek, type PlayerStepsConfig } from "../players/steps.js";
@@ -86,6 +87,12 @@ export interface DraftStepsConfig {
    * team's doctors cleared. Absent = none.
    */
   medicalRead?: MedicalRead;
+  /**
+   * ADR-085 step 14's small walk-away (`LeagueYearConfig.lowestPrice`; `runSeason` hands the league
+   * year's on): on cut-down day's street market, practice squads and the season's signings, a man whose
+   * least is above his minimum turns their pay down. Absent = none.
+   */
+  lowestPrice?: LowestPrice;
 }
 
 export function headCoachEvaluation(team: TeamId, people: LeaguePeople): number {
@@ -174,6 +181,7 @@ export function draftSteps(config: DraftStepsConfig): DayStep[] {
           ...(config.lean ? { lean: config.lean } : {}), ...(config.priceList ? { priceList: config.priceList } : {}),
           ...(config.streetMarket ? { streetMarket: true } : {}), ...(config.squadVeterans ? { squadVeterans: true } : {}),
           ...(config.medicalRead ? { medicalRead: config.medicalRead } : {}),
+          ...(config.lowestPrice ? { lowestPrice: config.lowestPrice } : {}),
         });
         return placed ? { people: cut.people, events: [...placed.events, ...cut.events] } : cut;
       },
@@ -201,6 +209,7 @@ export function reserveMoves(
       ...(config.lean ? { lean: config.lean } : {}), ...(config.priceList ? { priceList: config.priceList } : {}),
       ...(config.streetMarket ? { streetMarket: true } : {}), ...(unfilled ? { unfilled } : {}),
       ...(config.medicalRead ? { medicalRead: config.medicalRead } : {}),
+      ...(config.lowestPrice ? { lowestPrice: config.lowestPrice } : {}),
     });
   };
 }

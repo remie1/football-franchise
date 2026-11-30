@@ -24,7 +24,7 @@ import {
   type CalendarPhase, type FranchiseEvent, type GameParticipation, type LeagueRules, type PlayerId, type PlayerState, type Position, type SeasonState,
   type StaffState, type Team, type TeamId,
 } from "@ff/contracts";
-import { minimumContract } from "../cap/signings.js";
+import { minimumContract, minimumSalary } from "../cap/signings.js";
 import { flatCap, type CapForSeason } from "../draft/money.js";
 import type { DayStep, DayStepContext, LeaguePeople } from "../season/people.js";
 import { currentJob, seatOf } from "../staff/world.js";
@@ -35,6 +35,7 @@ import { gameInjuries, healWeek, isAvailable, weekInjuries } from "./injuries.js
 import { emptyMemory, type PlayerMemory, type PlayerWeek } from "./types.js";
 import { unsignedDay } from "./unsigned.js";
 import { barredAt, type MedicalRead } from "../cap/medicalRead.js";
+import { takesMinimum, type LowestPrice } from "../cap/negotiation.js";
 
 /** Every players' step id starts with this, so a save can tell their events from other steps'. */
 export const PLAYER_STEP_PREFIX = "players:";
@@ -76,6 +77,12 @@ export interface PlayerStepsConfig {
    * on): the emergency signings pass over a man no team's doctors cleared. Absent = none.
    */
   readonly medicalRead?: MedicalRead;
+  /**
+   * ADR-085 step 14's small walk-away (`LeagueYearConfig.lowestPrice`; `runSeason` hands the league
+   * year's on): a street man whose least is above his minimum turns the emergency signing's one-year
+   * minimum down. Absent = none.
+   */
+  readonly lowestPrice?: LowestPrice;
 }
 
 /** What a resolver hands back beside a result for these steps: the who-played report (P4). */
@@ -219,6 +226,8 @@ export function emergencySignings(
     readonly seed: string; readonly playing?: ReadonlySet<string>; readonly cap?: CapForSeason; readonly rules?: LeagueRules;
     /** ADR-085 step 14's medical read: a man no team's doctors cleared is not signed off the street. */
     readonly medicalRead?: MedicalRead;
+    /** ADR-085 step 14's small walk-away: a street man whose least is above his minimum turns it down. */
+    readonly lowestPrice?: LowestPrice;
   },
 ): { people: LeaguePeople; events: FranchiseEvent[] } {
   const cap = opts.cap ?? flatCap(opts.rules ?? DEFAULT_LEAGUE_RULES);
@@ -226,6 +235,8 @@ export function emergencySignings(
   const byId = new Map(people.players.map((p) => [String(p.bio.id), p]));
   let freeAgents = [...people.freeAgents];
   const contracts = people.contracts ? [...people.contracts] : undefined;
+  // Step 14's small walk-away: what each man earned last, read from the day's book (switched off, none).
+  const willing = takesMinimum(opts.lowestPrice, people.contracts);
   const events: FranchiseEvent[] = [];
   const teams = people.teams.map((team) => {
     if (opts.playing && !opts.playing.has(String(team.id))) return team;
@@ -247,7 +258,8 @@ export function emergencySignings(
       const listed = (pool: readonly PlayerState[]) => pool.filter((p) => p.bio.position === position);
       const squad = (t.practiceSquad ?? []).map(fit).filter((p): p is PlayerState => p !== undefined);
       const street = freeAgents.map(fit).filter((p): p is PlayerState => p !== undefined
-        && !barredAt(p, people.playerMemory, opts.medicalRead, at, contracts ?? people.contracts, weeks));
+        && !barredAt(p, people.playerMemory, opts.medicalRead, at, contracts ?? people.contracts, weeks)
+        && willing(p, minimumSalary(at.season, p.bio.creditedSeasons ?? 0, cap)));
       // Where to look, in order (`true` = a call-up): the squad, one listed at the position first, then the
       // street the same way. A specialist (K, P, LS) is the exception: a kicker off the street comes before a
       // squad man of another trade, so a hurt kicker brings in a kicker while there is one (ADR-087 §11).
@@ -342,6 +354,7 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
         const signed = emergencySignings(next, ctx.day, config.unfilled, {
           seed: ctx.seed, playing: teamsPlayingNextWeek(ctx, next.teams), rules: ctx.rules, ...(config.cap ? { cap: config.cap } : {}),
           ...(config.medicalRead ? { medicalRead: config.medicalRead } : {}),
+          ...(config.lowestPrice ? { lowestPrice: config.lowestPrice } : {}),
         });
         next = signed.people; events.push(...signed.events);
       }
