@@ -3126,6 +3126,77 @@ injured reserve (REAL .69). With the cap thread's injured reserve and the refit 
 **Left for later.**
 - Why other teams sign older free agents about twice as often as real ones (the cap work's).
 
+### 12.15 The stop chance when his own team lets him go (`letGoStop`)
+
+**Status.** Built switched off, 2026-11-30, sized and shown to the owner before any merge. The owner
+handed the rest of the 33-and-over re-signing gap to this ADR (cap thread's decision card, 2026-11-30
+03:12Z, "Hand it to the aging work": check whether our 33+ men decline too slowly, and size a chance
+a man stops when his own team lets him go, to real counts; narrower than §12.14's push, which stays
+off). No contracts edit: the man retires through the own-choice path with today's `OWN_CHOICE` reason.
+
+**The decline check first.** Our men past 33 do not decline too slowly (MEASURED, 3 tune seeds, 20
+seasons, against REAL `NFL_CAREERS`): stayers lose playing time about as fast as real ones at 33 and
+over, and players 34 and over are 2.8% of the 53s against 2.9%. What is off comes earlier: offensive
+linemen, interior defensive linemen and tight ends lose playing time about half as fast as real ones
+from 28 to 32 (AB9's tuning), and quarterbacks 34 and over are too few (7% of QBs against 13%). The
+steeper technique fade (`--technique-knee`) changed ages 28-32 little and made quarterbacks past 33
+fade too fast; it stays off. So the 33+ gap is other teams' demand for men their own team let go:
+ours signed .90/.84/.74 of them (29-30/31-32/33+), REAL .81/.69/.47.
+
+**The rule.** At the SLOW moment (`OFF_RESET_FA`, the day after the new league year, before the
+first free-agent signing), a free agent whose deal (not a practice-squad deal) ended `EXPIRED` or
+`VOIDED` at today's league year, and paid 1.5% of the cap or more a year (cap hits over its real
+years, over the cap of the league year it was signed in: the real counts' own men), stops with the
+chance for his age and role, `LET_GO_STOP` (franchise `players/retirement.ts`). A starter is a man
+who started last season (`startedIn`: half his side's snaps); no position is read. Draws come from
+the retirement stream, forked `stop/<season>` then by player id. Men under 29 never stop this way.
+
+| | 29-30 | 31-32 | 33 and over |
+|---|---|---|---|
+| Starters | .02 | .00 | .10 |
+| Everyone else | .15 | .24 | .20 |
+
+CHOSEN: sized over 20 seasons on 3 tune seeds of the AB9 joint panel (the stand-in league, growth,
+injuries and the ability rules on, with the cap thread's step 14, asks from bidders and its scratch
+medical read), to the REAL counts (COUNTED by the cap thread, OverTheCap 2016-22 with nflverse
+rosters, deals of 1.5% of the cap or more, no K/P/LS). Health is not in the rule: real men coming off
+long injuries stop more often, but those cells hold 3 to 6 men; the team-side medical read covers
+them.
+
+**The switch.** `PlayersConfig.letGoStop` (franchise `players/steps.ts`), which needs
+`retirement: "choice"` (it throws otherwise) and is recorded in `PlayerMemory.switches` only when on.
+Calibration takes `--let-go-stop` on `season`, `career-check` and `player-checks` (refused without
+`--retirement choice` or `--ability-rules`); the rules are named `…-stop`. Off, every output is
+main's to the byte (tested: franchise `players.letGoStop.test.ts`).
+
+**The sizing** (MEASURED, 3 tune seeds, 20 seasons each; 29-30/31-32/33+). Three arms: one chance by
+age alone (.10/.15/.36) took too many older starters out of the league (starters gone .09/.18/.31);
+splitting by role fixed that, but it also reached men on small deals, so too few older men were back
+on a 53; keeping it to deals of 1.5% or more, the group the real counts cover, fixed that.
+
+| | Without it | With it | REAL |
+|---|---|---|---|
+| Signed again within a league year, starters | .95/.90/.82 | .93/.90/.75 | .90/.90/.72 |
+| Signed again, the rest | .87/.82/.71 | .80/.70/.53 | .81/.64/.61 |
+| Starters gone | .06/.13/.21 | .07/.13/.20 | .08/.12/.21 |
+| Of the unsigned, back on a 53 within two seasons | .16/.13/.09 | .12/.07/.04 | .11/.04/.04 |
+| Back on a 53 the next season | .77/.70/.59 | .77/.69/.59 | .80/.74/.72 |
+
+The real role cells are small (starters 39 to 56 men an age band, the rest 13 to 24), so the rest's
+row is direction only. The injury tables do not move (33 and over: .268 of game weeks missed hurt,
+1.57 injuries per snap against the spot's rate), as expected: the rule does not change which men
+reach 33.
+
+**Left for later.**
+- Back on a 53 at 33+ stays .59 with and without it (REAL .72), and our own teams re-sign .18 of
+  their 33+ men whose deals run out (REAL .29): the cap work's own-team gap.
+- Other teams still sign 33+ starters let go by their own team more often than real ones (.73
+  against .59, REAL n 39).
+- If the owner picks the doctors' read at camp and on cut-down day for men under contract (decision
+  card in the aging thread, 2026-11-30), it changes which men reach 33, so these sizes are checked
+  again after it.
+- The sizes are re-checked when AB9's tuning lands with cap step 14.
+
 ## Conjoined mechanisms
 
 Development and injuries are separate mechanisms that both change who plays and how well. Each has
