@@ -100,6 +100,13 @@ export interface PlayerStepsConfig extends AgingOptions {
    */
   readonly freeAgentsRetire?: boolean;
   /**
+   * ADR-087 §12.15: the stop chance when his own team lets him go: with `retirement: "choice"`, a free
+   * agent whose deal of 1.5% of the cap or more ran out today may stop playing that day (`retirement.ts`
+   * `LET_GO_STOP`, SLOW moment only). Default off; with `retirement: "unsigned"` it throws. Works with
+   * or without `freeAgentsRetire`.
+   */
+  readonly letGoStop?: boolean;
+  /**
    * The season runner's lineup rule (§10): a position this team cannot fill from these available
    * players, or undefined when it can field a side. Absent = every team can always be fielded, and
    * nobody is signed in an emergency.
@@ -398,10 +405,13 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
   const retirement = retirementRule(config.retirement);
   if (config.freeAgentsRetire === true && retirement !== "choice") throw new RangeError('freeAgentsRetire needs retirement: "choice"');
   const freeAgentsRetire = config.freeAgentsRetire === true;
+  if (config.letGoStop === true && retirement !== "choice") throw new RangeError('letGoStop needs retirement: "choice"');
+  const letGoStop = config.letGoStop === true;
   const switches = {
     development, injuries, ...agingSwitches(config, development), ...(injuryRisk === "spot" ? { injuryRisk } : {}),
     ...(healingByAge ? {} : { healingByAge: false }), ...(perContact > 0 ? { perContact } : {}),
     ...(retirement === "choice" ? { retirement } : {}), ...(freeAgentsRetire ? { freeAgentsRetire } : {}),
+    ...(letGoStop ? { letGoStop } : {}),
   };
   // What the spot path's injury steps take beyond the charts (AB6): the healing switch, only when off.
   const spotRules = healingByAge ? {} : { healingByAge: false };
@@ -501,6 +511,7 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
       if (timing === undefined) return undefined;
       const r = ownRetirements({
         people, at: ctx.day, timing, seed: ctx.seed, rules: ctx.rules, cap: config.cap ?? flatCap(ctx.rules), ...(freeAgentsRetire ? { freeAgents: true } : {}),
+        ...(letGoStop ? { letGoStop: true } : {}),
       });
       return { people: { ...r.people, playerMemory: { ...(r.people.playerMemory ?? emptyMemory()), switches } }, events: r.events };
     },

@@ -33,6 +33,10 @@
  *   IMMEDIATE) adds `FREE_AGENT_CHANCE.noDealAhead` to his logit at each moment. The real retired list
  *   holds only men under contract, so it misses the veterans who stop when their deals run out; the
  *   term is fitted to how often real men whose deals ran out go unsigned and stay out (§12.14).
+ * - **The stop chance when his own team lets him go** (§12.15, `letGoStop: true`; off by default): at
+ *   SLOW, a free agent whose deal of 1.5% of the cap or more ran out today (ended EXPIRED or VOIDED at
+ *   OFF_RESET_FA of this calendar season) and who is 29 or older may stop, by `LET_GO_STOP`, on his own
+ *   fork of `stop/<season>`. It goes through the same `gone` path: `PLAYER_RETIRED` with `OWN_CHOICE`.
  * - **Who goes, and how** (`ownRetirements`): a signed man (on a team: its 53, practice squad or
  *   reserve) has his money booked through `draft/money.ts` `retire()` and is taken off his team's
  *   roster, depth chart, practice squad and reserve; a free agent leaves `freeAgents`. Either way he
@@ -163,6 +167,17 @@ export const RETIREMENT_CHANCE: RetirementChanceModel = {
  * league than real; the rest of the gap is the free-agent market's (§12.14).
  */
 export const FREE_AGENT_CHANCE: RetirementChanceModel = { ...RETIREMENT_CHANCE, noDealAhead: 1.9 };
+
+/**
+ * The stop chance when his own team lets him go (ADR-087 §12.15, `letGoStop: true`). CHOSEN, sized over
+ * 20 seasons on 3 tuning seeds of the AB9 joint panel (stand-in league, growth, injuries, ability rules,
+ * the cap thread's step 14) to the REAL counts (OverTheCap 2016-22 with nflverse rosters, deals of 1.5%
+ * of the cap or more, no K/P/LS): signed again within a year, starters .90/.90/.72, the rest
+ * .81/.64/.61 (29-30/31-32/33 and over); MEASURED with these sizes .925/.900/.752 and .801/.697/.529;
+ * starters on no team the next season .068/.129/.199 (REAL .081/.116/.212). A starter is `startedIn`
+ * (half his side's snaps) last season; no position is read. Re-checked when AB9's tuning lands.
+ */
+export const LET_GO_STOP = { minCapShare: 0.015, starters: [0.02, 0, 0.1], rest: [0.15, 0.24, 0.2] } as const; // 29-30, 31-32, 33 and over
 
 /** A starter: half his side's snaps or more over the season (CHOSEN, as the career check's reader reads one). */
 export const STARTER_SHARE = 0.5;
@@ -419,6 +434,8 @@ export interface OwnRetirementInput {
   readonly chance?: RetirementChanceModel;
   /** §12.14: free agents weigh it too (the no-deal-ahead term, `FREE_AGENT_CHANCE` unless `chance`). Default off. */
   readonly freeAgents?: boolean;
+  /** §12.15: the stop chance when his own team lets him go (`LET_GO_STOP`), at SLOW only. Default off. */
+  readonly letGoStop?: boolean;
 }
 
 export interface OwnRetirementResult {
@@ -426,6 +443,21 @@ export interface OwnRetirementResult {
   readonly events: FranchiseEvent[];
   /** The dead money booked today (also in `people.deadMoney`). */
   readonly charges: DeadMoneyCharge[];
+}
+
+/**
+ * Did his own team let him go today (§12.15)? A deal of his, not a practice-squad deal, ended EXPIRED or
+ * VOIDED at OFF_RESET_FA of today's calendar season, whose average cap hit over its real years is
+ * `LET_GO_STOP.minCapShare` of the cap (of the league year it was signed in) or more.
+ */
+function letGoToday(contracts: readonly PlayerContract[] | undefined, id: string, at: CalendarStamp, cap: CapForSeason): boolean {
+  return (contracts ?? []).some((c) => {
+    if (String(c.player) !== id || c.kind === "PRACTICE_SQUAD" || c.ended === undefined) return false;
+    if (!(c.ended.reason === "EXPIRED" || c.ended.reason === "VOIDED") || c.ended.at.season !== at.season || c.ended.at.phase !== "OFF_RESET_FA") return false;
+    const real = c.years.filter((y) => !y.voidYear);
+    const apy = real.reduce((t, y) => t + y.capHit, 0) / Math.max(1, real.length);
+    return apy / cap(leagueYear(c.signedAt)) >= LET_GO_STOP.minCapShare;
+  });
 }
 
 /**
@@ -461,6 +493,18 @@ export function ownRetirements(input: OwnRetirementInput): OwnRetirementResult {
       ...(freeAgents ? { freeAgents } : {}),
     }), model);
     if (root.fork(String(p.bio.id)).next() < momentChance(yearly, timing)) gone.push(p);
+  }
+  if (input.letGoStop === true && timing === "SLOW") {
+    const sroot = createRng(input.seed, RETIREMENT_STREAM).fork(`stop/${at.season}`);
+    const already = new Set(gone.map((p) => String(p.bio.id)));
+    for (const p of candidates) {
+      const id = String(p.bio.id);
+      if (already.has(id) || !free.has(id) || !letGoToday(people.contracts, id, at, input.cap)) continue;
+      const age = p.bio.age - (at.season - season);
+      const band: number = age >= 33 ? 2 : age >= 31 ? 1 : age >= 29 ? 0 : -1;
+      const q = band < 0 ? 0 : startedIn(memory.starts?.[id], season) ? LET_GO_STOP.starters[band]! : LET_GO_STOP.rest[band]!;
+      if (q > 0 && sroot.fork(id).next() < q) gone.push(p);
+    }
   }
   if (gone.length === 0) {
     return { people: memory === people.playerMemory ? people : { ...people, playerMemory: memory }, events: [], charges: [] };
