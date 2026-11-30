@@ -1516,7 +1516,7 @@ describe("AM-14: step 6's mirror check, a paired noise rule (M5-P), filed before
     for (const pin of [AMENDMENTS_DIGEST, STEP6_AMENDMENTS_PIN, STEP5B_AMENDMENTS_PIN]) expect(pin).toBe("fnv1a:81f0dee9");
   });
 
-  it("files the rule as the Orchestrator ruled it: M5-P on s6.mirror, H0M against H0, six cells, cut 2.631, the owner shown it with no answer yet", () => {
+  it("files the rule as the Orchestrator ruled it: M5-P on s6.mirror, H0M against H0, six cells, cut 2.631, the owner shown it, with no answer in the entry", () => {
     const r = rule();
     // The card's options, context, reason shown and the correction under it are pinned in the test
     // that follows this one's neighbor ("shows the owner's card as posted").
@@ -1564,7 +1564,7 @@ describe("AM-14: step 6's mirror check, a paired noise rule (M5-P), filed before
     expect(m.properties.falseAlarm.every((f) => f.rate > 0.04 && f.rate < 0.06 && f.replicates >= 2000)).toBe(true);
   });
 
-  it("shows the owner's card as posted, its two options, the correction posted under it and a note on what the card said; the card is unanswered", () => {
+  it("shows the owner's card as posted, its two options, the correction posted under it and a note on what the card said; the entry holds no answer", () => {
     // Copied from the card (posted 2026-11-29T06:58:38Z) and the Orchestrator's reply under it
     // (2026-11-29T10:39:18Z), word for word.
     const context = "Step 6's runs finished. One check plays every game again with every play call flipped left for right, to catch the game favoring one side. Its yardstick was set when a flipped game came out about the same as the original. With step 6's outs the two games draw apart after the first escape, and then the old yardstick fails about 7 times in 10 even with nothing wrong (two separate reviewers measured it). The plays show no lean the check can see; one tie-break rule gives left a sliver, under half a point of escapes, which the record will note. A fairer test compares each game with its own flipped twin. On these runs it passes (largest gap 2.31 against a 2.63 cut), while the old yardstick fails 4 of 12 rows. It was written after the failure, so the record says so and prints both results. The runs replay once more either way, for a fix to a separate check.";
@@ -1614,7 +1614,7 @@ describe("AM-14: step 6's mirror check, a paired noise rule (M5-P), filed before
     expect(e.cites).toEqual([979, 983, 1083, 1084, 1094, 1136, 1162]);
   });
 
-  it("states the reason, the owner's decision and the two clauses it leaves alone; no entry before it changed", () => {
+  it("states the reason, its line that the owner was shown the rule and decides, and the two clauses it leaves alone; no entry before it changed", () => {
     const reason = am14().reason;
     expect(reason.startsWith("Step 6's first arms (76 arm-sets at 7cff812, fingerprint 58d760f8c6dcc297, 2026-11-29) stopped at the grade on two build faults, S-7' first and then s6.mirror:")).toBe(true);
     expect(reason).toContain("It is filed AFTER that failure, with those plays' data in hand.");
@@ -1640,7 +1640,7 @@ describe("AM-14: step 6's mirror check, a paired noise rule (M5-P), filed before
     for (const [id, pin] of Object.entries(ENTRY_PINS)) if (id !== "AM-14") expect(stableDigest(entryOf(committed(), id)), id).toBe(pin);
   });
 
-  it("is recorded in ADR-089 Appendix K, K.10, the ADR's last section, after Appendix K's heading: AM-14, the rule M5-P on s6.mirror and its cut 2.631", () => {
+  it("is recorded in ADR-089 Appendix K, K.10, the ADR's last section, after Appendix K's heading: AM-14, the rule M5-P on s6.mirror and its cut 2.631; K.10's last line stays as written, and the owner's three answers are appended after it", () => {
     const adr = adrText();
     const kAt = adr.indexOf("\n## Appendix K: the step-6 record\n");
     const k10At = adr.indexOf("### K.10 Step 6's mirror check (amendment AM-14)");
@@ -1650,8 +1650,18 @@ describe("AM-14: step 6's mirror check, a paired noise rule (M5-P), filed before
     expect(k10.indexOf("\n### ")).toBe(-1);
     expect(k10.indexOf("\n## ")).toBe(-1);
     for (const s of ["AM-14", "M5-P", "2.631", "s6.mirror"]) expect(k10, s).toContain(s);
-    // The card was unanswered when this record was written, so K.10 holds no answer of the owner's to pin.
-    expect(k10.trimEnd().endsWith("AM-14 waits for the owner's answer; the rest is shown.")).toBe(true);
-    expect(adr.endsWith("AM-14 waits for the owner's answer; the rest is shown.\n")).toBe(true);
+    // K.10 was written before the owner answered, and its last line stays as written. The owner's
+    // answer, Fairer test (2026-11-30 03:14:29Z), is appended after that line with the two answers that
+    // followed it, and never put in the entry (rule.shown.answered stays null).
+    const k10Last = "\nAM-14 waits for the owner's answer; the rest is shown.\n";
+    expect(adr.split(k10Last).length).toBe(2);
+    expect(adr.split("\n").indexOf("AM-14 waits for the owner's answer; the rest is shown.")).toBe(4792);
+    const appended = adr.slice(adr.indexOf(k10Last) + k10Last.length);
+    expect(appended.startsWith("\n*The owner's answers after Appendix K, appended (2026-11-30, after step 6's merge; nothing above is changed).* Lines 1 to 4,793 of this file are unchanged (line 4,793 is K.10's last line).")).toBe(true);
+    expect(appended.trim().split("\n")).toHaveLength(1);
+    expect(appended).toContain("at 2026-11-30 03:14:29Z the owner tapped **Fairer test** on the card \"Grade step 6's left-right check with a fairer test, written after the old one failed?\"");
+    expect(appended).toContain("at 03:17:00Z the owner tapped **Go on**");
+    expect(appended).toContain("at 03:17:23Z the owner tapped **Merge**");
+    expect(adr.endsWith("and questions 5 and 6 of the 2026-11-26 addendum.\n")).toBe(true);
   });
 });

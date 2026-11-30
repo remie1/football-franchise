@@ -6,7 +6,7 @@ rules live in `ARCHITECTURE_CHARTER.md`, and the full working history lives in `
 This page points into both and should stay short. Update the "Where things stand" section when
 a big piece lands.
 
-_Last updated: 29 November 2026._
+_Last updated: 30 November 2026._
 
 ## What the game is
 
@@ -191,6 +191,11 @@ its old one failed: at this step the old test fails about 7 times in 10 even whe
 You were asked about it on a card (29 November 2026), and until you answer, work goes on with the
 fairer test, under which the check passes. Step 6 goes up as its own pull request with the switch
 off (numbers in `packages/calibration/reports/adr-089-step6.md`; the record is ADR-089 Appendix K).
+
+You chose the fairer test for the left-right check, accepted step 6's misses and step 5a's miss as
+it now stands, with step 6's changes as its fix, and chose to merge step 6 with its switch off
+(30 November 2026). Step 7 starts after the new rating (its working name is Pocket Feel) comes to
+you for a yes.
 
 **Next after the pocket fix:** the made-up league intercepts about 6.8% of passes against the
 NFL's 2.3%, because tipped balls go to the fastest reactor and strong passers throw into covered
