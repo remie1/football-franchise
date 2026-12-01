@@ -13,10 +13,11 @@
  *     `--after-owner`), and a second `--step` is refused at every step, steps 0 to 4 included
  *     (ADR-089:4417).
  *  4. Step 7's gate (`step7.ts`) refuses before anything plays, naming every condition it waits for:
- *     in this build items 1 and 3 hold and items 2, 4, 5 and 6 wait. On synthetic states it opens
- *     only when all six hold, for every option of each answer AM-20 and AM-21 file, so no answer is
- *     privileged, and each condition refuses alone, by name; on stand-in files (a step-6 record, a
- *     copy of the amendments file, a stand-in league) it reads what the files hold.
+ *     in this build, since FL1 filed AM-15 to AM-17, items 1 to 3 hold and items 4, 5 and 6 wait.
+ *     On synthetic states it opens only when all six hold, for every option of each answer AM-20 and
+ *     AM-21 file, so no answer is privileged, and each condition refuses alone, by name; on stand-in
+ *     files (a step-6 record, a copy of the amendments file, a stand-in league) it reads what the
+ *     files hold.
  *  5. The pins: `STEP7_AMENDMENTS_PIN` is null until FL3; the views at steps 0 to 6 digest as
  *     before (no entry filed before step 7 is in them); step 5b is still held by the owner's Wait.
  */
@@ -499,7 +500,7 @@ describe("--step 7, parsed, and a second --step refused at every step (plan §3.
 describe("step 7's gate in this build (plan §10.3), refusing before anything plays", () => {
   const st = step7GateState();
 
-  it("reads step 6's final record (no fault, no breach, eight graded misses), P19 with its A2, the step-7 view (AM-1 to AM-14, no step-7 entry), the petitions and the bundle", () => {
+  it("reads step 6's final record (no fault, no breach, eight graded misses), P19 with its A2, the step-7 view (AM-1 to AM-17 since FL1: the Go on with the eight misses as known, AM-16's guard, AM-17's mirror rule), the petitions and the bundle", () => {
     expect(STEP6_RECORDS_FINAL).toBe(true);
     expect(st.s6Final).toBe(true);
     expect(st.s6RecordProblem).toBeUndefined();
@@ -510,22 +511,27 @@ describe("step 7's gate in this build (plan §10.3), refusing before anything pl
     expect(standInProblemOf(join(PKG, STEP7_STANDIN_LEAGUE))).toBeUndefined();
     expect(st.amendmentsProblem).toBeUndefined();
     expect(st.viewDigest).toBe(amendmentsDigest(amendmentsAtStep(whole(), "7")));
-    // Before FL1 the step-7 view is the whole file, which is step 6's view.
-    expect(st.viewDigest).toBe("fnv1a:81f0dee9");
+    // Since FL1 the step-7 view is the whole file, AM-1 to AM-17, and no longer step 6's view, AM-1 to AM-14.
+    expect(st.viewDigest).toBe("fnv1a:d4b6ff39");
+    expect(st.viewDigest).toBe(AMENDMENTS_DIGEST);
+    expect(st.viewDigest).not.toBe(STEP6_AMENDMENTS_PIN);
     expect(st.viewPin).toBeNull();
     expect(STEP7_AMENDMENTS_PIN).toBeNull();
-    expect(st.view).toEqual({ ids: Array.from({ length: 14 }, (_, i) => `AM-${String(i + 1)}`), toFill: [] });
+    expect(st.view).toEqual({
+      ids: Array.from({ length: 17 }, (_, i) => `AM-${String(i + 1)}`),
+      goOn: { ts: GO_ON_AT, words: "Go on", answeredAt: GO_ON_AT, knownMisses: S6_MISSES },
+      guard: "AM-16",
+      mirror: "AM-17",
+      toFill: [],
+    });
     expect(st.petitionsOut).toEqual(["P13", "P14", "P15", "P21", "P22", "P24"]);
     expect(st.bundleAnswers).toBeUndefined();
     expect(st.s7Digest).toBeUndefined();
   });
 
-  it("waits on item 2 (no AM-15), item 4 (the pin, the guard map, the mirror rule, AM-18 to AM-21), item 5 (the petitions and the bundle) and item 6, each by name", () => {
+  it("since FL1 waits on item 4 (the pin and AM-18 to AM-21), item 5 (the petitions and the bundle) and item 6, each by name: items 1 to 3 hold, and AM-15 to AM-17 are read from the file", () => {
     const waits = [
-      "(2) the owner's Go on and step 6's 8 graded misses recorded as known, filed in AM-15 (the step-7 view holds no AM-15)",
-      PIN_WAIT("fnv1a:81f0dee9"),
-      "(4) step 7's guard map, filed as AM-16 (no filed entry maps step 7's guard bases)",
-      "(4) s7.mirror's rule, filed as AM-17 (no filed entry that reads at step 7 supersedes s7.mirror)",
+      PIN_WAIT("fnv1a:d4b6ff39"),
       ...LATER_ENTRY_WAITS,
       PETITIONS_WAIT(["P13", "P14", "P15", "P21", "P22", "P24"]),
       BUNDLE_WAIT,
@@ -771,8 +777,14 @@ describe("what the gate reads, piece by piece (plan §10.3)", () => {
     expect(facts.firstHalf).toEqual({ ownersWord: { ts: "2026-12-02T10:00:00Z", words: "a typed yes (a test's words)" }, answers: { neverRises: "TWO_SE" } });
     expect(facts.secondHalf?.answers).toEqual(SECOND_HALF);
     expect(facts.toFill).toEqual(["AM-21.ownersWord.words"]);
-    // The committed view holds none of them.
-    expect(step7ViewFacts(amendmentsAtStep(whole(), "7"))).toEqual({ ids: whole().entries.map((e) => e.id), toFill: [] });
+    // Since FL1 the committed view holds AM-15's Go on, AM-16 and AM-17, and neither half's readings.
+    expect(step7ViewFacts(amendmentsAtStep(whole(), "7"))).toEqual({
+      ids: whole().entries.map((e) => e.id),
+      goOn: { ts: GO_ON_AT, words: "Go on", answeredAt: GO_ON_AT, knownMisses: S6_MISSES },
+      guard: "AM-16",
+      mirror: "AM-17",
+      toFill: [],
+    });
   });
 
   it("s6RecordProblemOf takes only step 6's two-set grade, with an outcome of lists equal to its grade's", () => {

@@ -124,7 +124,10 @@ const PKG_ROOT = fileURLToPath(new URL("../..", import.meta.url));
  * is filed after it. The gate refused while it was unset (null). AM-14, step 6's mirror check (M5-P,
  * Appendix K, K.10), was filed before step 6 after its first arms failed O10's rule, and moved this
  * pin from `fnv1a:9b4af812` (AM-1 to AM-13) to `fnv1a:81f0dee9` (AM-1 to AM-14, as re-filed
- * before step 6 re-plays, after the independent checks that its record, K.10, names).
+ * before step 6 re-plays, after the independent checks that its record, K.10, names). AM-15 to
+ * AM-17, filed before step 7 (Appendix K, K.11 to K.13), leave it where it is, as AM-18 to AM-21,
+ * filed before step 7 too, will: step 6's view holds no entry filed before a later step, so from
+ * AM-15 on it no longer equals `AMENDMENTS_DIGEST`.
  */
 export const STEP6_AMENDMENTS_PIN: string | null = "fnv1a:81f0dee9";
 

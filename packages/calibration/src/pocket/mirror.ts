@@ -14,9 +14,9 @@
  * PLAYERS KEEP THEIR IDS. The calls are mirrored, not the rosters, so a mirrored game puts each
  * man on the other side of the call, and from the first play whose result this changes, nearly
  * always a run on the flat games measured, it is a different game from its twin (AM-14's reason).
- * M5 judges the two runs within noise by O10's rule (plan §5.4), except `s6.mirror`, which AM-14's
- * paired rule grades (M5-P, `m5Paired` in m5Mirror.ts), and step 3's free-run mirror row exactly
- * (`m5FreeRunMirror`).
+ * M5 judges the two runs within noise by O10's rule (plan §5.4), except `s6.mirror` and `s7.mirror`
+ * (AM-17), which AM-14's paired rule grades (M5-P, `m5Paired` in m5Mirror.ts), and step 3's free-run
+ * mirror row exactly (`m5FreeRunMirror`).
  *
  * ALIASING IS KEPT. The engine reads `shownAssignments === assignments` as "no coverage look"
  * (`engine/src/sim/passPlay.ts:2129`) and playbook reads `shownRush !== rush` as "a front look"

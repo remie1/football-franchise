@@ -949,6 +949,299 @@
           "provenance": "CHOSEN after step 6's first arms failed O10's rule, with their data in hand; the cut was set for a 5% clause rate and the pooling for power (80% at the stated sizes, 3.47 pooled SEs, against 55% to 57% for the per-row-set variant), not fitted to the verdict"
         }
       }
+    },
+    {
+      "id": "AM-15",
+      "name": "step 7's first entry: the owner's Go on, step 6's eight graded misses recorded as known, step 5a's revisit accepted as named, and the step-7 gate",
+      "filedBeforeStep": "7",
+      "steps": [
+        "7"
+      ],
+      "supersedes": [],
+      "untouched": [
+        "s6.pressuredThrowaway",
+        "s6.falsifier.pressuredThrowaway",
+        "s6.throwaways",
+        "s6.rescoring",
+        "s6.failedScrambles",
+        "s6.cleanOutOfPocket",
+        "s6.contactsInOut",
+        "s6.falsifiers",
+        "s5a.cleanScramble"
+      ],
+      "defaults": [
+        "D31"
+      ],
+      "adrLines": [
+        948
+      ],
+      "cites": [
+        947,
+        1075,
+        1079,
+        1080,
+        1081,
+        1082,
+        1083,
+        1084,
+        1582
+      ],
+      "record": "ADR-089 Appendix K, K.11",
+      "reason": "On 2026-11-30 at 03:17:00Z the owner tapped Go on: step 6's changes stand as the fix for step 5a's miss, step 7 starts after the Pocket Feel rating comes to the owner for a yes, and step 7's first entry records step 6's misses as known. This is that entry, filed before any step-7 arm. It records the answer, the eight graded misses of step 6's final record (reports/adr-089-step6.json, grade.outcome.misses, final at 4ffd059) word for word as known, and step 5a's revisit as accepted with its named fix. It moves no band, re-grades nothing and supersedes no clause: a miss stays a failed prediction (D31; AM-13 readings.missAt6). It files the step-7 gate's reading of these words, in the pattern of AM-11's gate for step 6. It does not file AM-11's deferred 5b items (AM-11 readings.deferred): each needs a build carrying step 7's count, which does not exist when this entry is filed, and a guard map must be an entry of its own, read as filed; AM-18 and AM-19 file them together, after that build and before step 7's first arm. The Go on came after Appendix K's step-6 record was final, so it is recorded in the note appended after K.10's last line (2026-11-30), in this entry and in this entry's record, K.11, appended after that note; no line of K.1 to K.10 changes. The owner's typed yes for P19 and the two cards that came with it are recorded here too, because the Go on's card tied step 7's start to P19's coming to the owner for a yes, and the Pocket Feel page then put step 7 after that yes.",
+      "ownersWord": {
+        "ts": "2026-11-30T03:17:00Z",
+        "words": "Go on",
+        "question": {
+          "words": "Accept step 6's misses and the scramble revisit, and go on to step 7?",
+          "option": "Step 6's changes stand as the fix for step 5a's miss; step 7 starts after the Pocket Feel rating comes to you for a yes, and its first entry records these misses as known."
+        },
+        "alsoTapped": [
+          {
+            "ts": "2026-11-30T03:14:29Z",
+            "words": "Fairer test",
+            "question": {
+              "words": "Grade step 6's left-right check with a fairer test, written after the old one failed?",
+              "option": "Step 6 closes on the paired test with both results printed, and later replays of this check use it, set in advance."
+            }
+          },
+          {
+            "ts": "2026-11-30T03:17:23Z",
+            "words": "Merge",
+            "question": {
+              "words": "Merge step 6 into the main game with its switch off?",
+              "option": "I merge it now; the game plays exactly as before, and step 7, when it starts, builds on the main game."
+            }
+          }
+        ],
+        "contractsYes": {
+          "ts": "2026-12-01T14:07:08Z",
+          "words": "Yes, make contracts edit P19"
+        },
+        "cards": {
+          "handOut": {
+            "ts": "2026-12-01T14:01:05Z",
+            "question": "Hand out Pocket Feel: everyone at 50, or from talent plus luck?",
+            "tapped": "From talent",
+            "option": "One rule at every position: around 50, a more talented man a little higher, his own luck the rest, so a talented passer can still judge poorly."
+          },
+          "growth": {
+            "ts": "2026-12-01T14:01:14Z",
+            "question": "Let Pocket Feel grow with experience, or keep it fixed for his career?",
+            "tapped": "Grows",
+            "option": "With growth switched on, it rises with his playing time while he is young and fades late, like Poise and Pocket Patience; a default game, with growth off, plays the same either way."
+          }
+        }
+      },
+      "rule": {
+        "readings": {
+          "goOn": "By the Go on, step 6's changes stand as the fix for step 5a's miss and step 7 goes ahead. The card said step 7 starts after the Pocket Feel rating (P19) comes to the owner for a yes; the owner page that asked for that yes said step 7 starts after the yes and also waits for P19 and the changes that go with it to land. So no step-7 commit lands, and this entry is not filed, before the owner's typed yes for P19 and P19's landing in its petition's order (its F1, then P19 with its A1, F2 and C1, then its A2), A2 included.",
+          "knownMisses": "Step 6's final record graded eight misses, listed in knownMisses word for word as the record writes them: seven graded clauses, and the ledger clause s6.falsifiers, which fails on three of them. Each stays a failed prediction, recorded with both seed sets and both leagues (AM-13 readings.missAt6; D31): nothing is re-fitted, re-run or re-graded, and no band moves. The owner accepted them as known by the Go on. Step 6's planning named seven of these clauses as likely or possible misses before the arms ran; it did not name the eighth, the ledger clause. The record holds no build fault, no guard breach, no D6 miss and no split (grade.outcome).",
+          "s5aRevisit": "Step 5a's verdict on s5a.cleanScramble stays a failed prediction, accepted as named, with step 6's escape cap, caught escape and deadline pick as its named fix (J.6 item 1's first choice; AM-11 and AM-13 readings.s5aRevisit). Step 7 does not report it again.",
+          "fairerTest": "The Fairer test answered AM-14's card after step 6's records were final; AM-14 stands as filed, its ownersWord null. Its card names step 6's check and that check's later replays. Step 7's own mirror check, s7.mirror, is AM-17's.",
+          "merge": "Step 6 merged into main as abe76d4 (pull request #101) with its switch off; step 7 builds on main.",
+          "fiveB": "Left to AM-18 and AM-19, filed together after the build that carries step 7's count and before step 7's first arm: the new count's construct, the selection's build and R-9's twin under it, the second grading's guard map restating AM-8's 5b pairs (which is also 5b's own map), and how AM-10's missSplit names class (iii)'s suppliers once steps 6 and 7 are built.",
+          "p19": "P19 (Pocket Feel) is in contracts before this entry is filed, under the owner's typed yes recorded in ownersWord.contractsYes, with the companion edits its petition names (F1 before it; A1, F2 and C1 with it; A2 after it). How Pocket Feel is handed out and whether it grows are the owner's answers to P19's two cards (ownersWord.cards); step 7 reads the rating as handed out and changes nothing of it. Step 7's probes set it on every quarterback, so they read the same whichever answer card 1 has; on the flat league it is 60 like every rating, and on the generated league it is 50 for everyone or drawn from talent by card 1's answer."
+        },
+        "knownMisses": [
+          "s6.pressuredThrowaway: gen set 1 18.22 against 7 to 11",
+          "s6.falsifier.pressuredThrowaway: gen set 1 18.22 against at most 15",
+          "s6.throwaways: gen set 1 7.46 against at most 5",
+          "s6.rescoring: gen set 1 3.88 against 0.3 to 1",
+          "s6.failedScrambles: gen set 1 27.93 against 5 to 15",
+          "s6.cleanOutOfPocket: gen set 1 5.63 against 6 to 16",
+          "s6.contactsInOut: gen set 1 -63.31 against -5 to 5",
+          "s6.falsifiers: s6.falsifier.pressuredThrowaway, s6.cleanOutOfPocket, s6.contactsInOut"
+        ],
+        "gate": {
+          "step7": {
+            "answeredAt": "2026-11-30T03:17:00Z",
+            "reads": "Step 7's harness opens only when: step 6's records are final (STEP6_RECORDS_FINAL) and hold no build fault and no guard breach; every graded miss in them equals, word for word, an item of knownMisses here, and the owner's Go on is on file, read by its timestamp here and not by a flag; P19 is in contracts (the registry holds pocketFeel) and its A2 has landed (the stand-ins carry Pocket Feel); the step-7 view of this file equals STEP7_AMENDMENTS_PIN, with step 7's guard as AM-16 files it, s7.mirror's rule as AM-17 files it, the relocation's readings and the second grading's guard as AM-18 and AM-19 file them, and step 7's readings as AM-20 and AM-21 file them with the owner's two answers filled (AM-21's on the tackle box and on grounding; AM-20's reading of 'never rises' and AM-21's of the guess on the tick are filed as CHOSEN readings, shown to the owner and read as filed); every step-7 petition an arm reads is in contracts; and pocket-1.s7 is recorded. Step 7 takes no --after-owner."
+          }
+        }
+      }
+    },
+    {
+      "id": "AM-16",
+      "name": "the guard at step 7: the first half (J0) and the full step 7 (JF, pocket-1.s7) each against pocket-1.s6 on the league (H0)",
+      "filedBeforeStep": "7",
+      "steps": [
+        "7"
+      ],
+      "supersedes": [
+        "guard.mix",
+        "guard.byClass"
+      ],
+      "untouched": [
+        "acc.intGuard",
+        "guard.onTheRun.clean",
+        "guard.onTheRun.pressured",
+        "guard.removedClass"
+      ],
+      "defaults": [
+        "D9",
+        "D28"
+      ],
+      "adrLines": [
+        1306,
+        1308
+      ],
+      "cites": [
+        948,
+        1285,
+        1287,
+        1555,
+        1579
+      ],
+      "record": "ADR-089 Appendix K, K.12",
+      "reason": "AM-1 (Appendix F, F.11) reads the guard at steps 2 to 10 against the previous step's arm and requires each later step's map filed as a named entry before that step's arms run; this is step 7's, filed before any step-7 arm. In the played order the previous step is 6, and step 6's design arm H0 (pocket-1.s6 on the league) is held in step 6's final records, so it is replayed, not played fresh, and must equal those records on both leagues and both seed sets; it was played on this tree's history, so no replay exception applies. Step 7 is built in two halves and graded in one view: J0, the build as filed with his guess equal to the truth, and JF, the full step 7 with the owner's middle stage (pocket-1.s7). Both are graded against H0, so the two pairs share H0's draw. JF against J0, each part alone, the probes, the information arms, the mirrored arms and the bench are printed beside, unguarded, each with its Z. Every other rule value is AM-12's, step 5's class view included. With nothing changed this map stops the step by chance about 9% of the time (9.03%; 8.99% and 9.05% on two more seed offsets; INFERRED), computed before filing by AM-12's method: AM-1's statistic, 100,000 trials, H0's step-6 records standing in for all three arms, on the classes step 5's view scores. A breach stops the step and goes to the owner with both seed sets (D9). A breach is not chance alone: step 7 moves real paths into the guard's classes (escapes at the alarm into ON_THE_RUN, holds into the arrival into DESPERATION), so the volumes J0 and JF move in each class are printed beside the guard. How the build is read is AM-20's and AM-21's.",
+      "ownersWord": null,
+      "rule": {
+        "base": "previousStepArm",
+        "pricingBase": "previousStepPricingArm",
+        "bases": {
+          "7": {
+            "J0": "H0",
+            "JF": "H0"
+          }
+        },
+        "laterBases": "filed as a named entry before that step's arms run",
+        "gradedArms": "every arm in the step's map",
+        "replayMustEqualPreviousRecords": true,
+        "skipEqualDials": true,
+        "classView": "S5",
+        "allowance": "filed",
+        "se": "binomialIndependent",
+        "statistic": "pooledZ",
+        "seedSets": [
+          1,
+          2
+        ],
+        "zLeague": 2.0,
+        "zClass": 3.0,
+        "breachIf": "greaterThan",
+        "zSetSE0": 0,
+        "classes": "GUARD_CLASSES",
+        "reportedSplits": {
+          "DESPERATION": [
+            "DIRTY",
+            "CLEAN"
+          ],
+          "PROGRESSION": [
+            "AFTER_CLEAN_MOVE",
+            "OTHER"
+          ],
+          "CLEAN_EXPIRY": [
+            "AFTER_CLEAN_MOVE",
+            "OTHER"
+          ],
+          "ON_THE_RUN": [
+            "CLEAN_BREAKOUT",
+            "PRESSURED"
+          ]
+        },
+        "dirtyPocket": "lastStatusAtOrBeforeRelease",
+        "onCompositionClassBreach": [
+          "DESPERATION",
+          "CHECKDOWN"
+        ],
+        "reportFiledReading": true,
+        "reportMinimumExcess": true,
+        "reportPairedSE": true,
+        "cumulative": {
+          "design": "A0",
+          "pricing": "A14",
+          "graded": false
+        },
+        "acceptedState": {
+          "design": "A1",
+          "pricing": "A11",
+          "fromStep": "3",
+          "graded": false
+        }
+      }
+    },
+    {
+      "id": "AM-17",
+      "name": "step 7's mirror check: s7.mirror read by the paired noise rule (M5-P) on the slide's cells, set before any step-7 arm",
+      "filedBeforeStep": "7",
+      "steps": [
+        "7",
+        "5b"
+      ],
+      "supersedes": [
+        "s7.mirror"
+      ],
+      "untouched": [
+        "s7.falsifiers",
+        "acc.mirror"
+      ],
+      "defaults": [],
+      "adrLines": [
+        1094
+      ],
+      "cites": [
+        934,
+        979,
+        1094,
+        1136,
+        1162,
+        1420
+      ],
+      "record": "ADR-089 Appendix K, K.13",
+      "reason": "s7.mirror (ADR-089:1094) is structural and reads M5 under O10's rule, which judges the difference of two separately drawn runs with 2 x one run's game-clustered SE. A mirrored game is a different game from the first play whose result changes (AM-14), so that rule fails about 7 times in 10 at step 6's correlations with nothing wrong (70.5% under the paired label swap, MEASURED, K.10 item 5), and a structural failure is a build fault that stops the step. K.10 item 10 left s7.mirror to step 7's own entry. This entry sets its rule before any step-7 arm: AM-14's paired, game-clustered statistic (M5-P), unchanged, on step 7's own cells, the slide's direction and the slide-sooner rate on each league, four cells, with a Sidak cut for a 5% clause rate, 2.491 (INFERRED: two-sided per-cell level 1 - 0.95^(1/4) = 0.0127). It is set in advance, as the owner's Fairer test asked of step 6's check and its later replays (recorded in AM-15), and it is shown to the owner, not asked. It reads at step 7 on J0 and J0M and at the second grading on J0W and J0MW. acc.mirror is an acceptance clause, which no amendment may supersede (amendments.ts:549); it keeps O10's rule and needs the owner's own change before acceptance (K.10 item 10). s7.falsifiers' ledger is unchanged.",
+      "ownersWord": null,
+      "rule": {
+        "shown": {
+          "basis": "the owner's Fairer test of 2026-11-30T03:14:29Z on AM-14's card, recorded in AM-15's ownersWord",
+          "answered": null,
+          "context": "Step 7 checks again that the game leans to neither side, now on the slide: which way he slides, and how often a slide toward a man he has not seen brings that man sooner. The old yardstick fails about 7 times in 10 with nothing wrong once mirrored games draw apart, so this check uses the paired test chosen for step 6, set before any step-7 game is played."
+        },
+        "mirrorNoise": {
+          "name": "M5-P",
+          "clause": "s7.mirror",
+          "arms": {
+            "unmirrored": "J0",
+            "mirrored": "J0M"
+          },
+          "secondGrading": {
+            "unmirrored": "J0W",
+            "mirrored": "J0MW"
+          },
+          "seedSets": [
+            1,
+            2
+          ],
+          "leagues": [
+            "flat",
+            "gen"
+          ],
+          "cells": {
+            "rows": [
+              "slide_direction_share",
+              "slide_sooner_rate"
+            ],
+            "perLeague": [
+              "flat",
+              "gen"
+            ],
+            "count": 4,
+            "numeratorAndDenominator": "slide_direction_share is the slides that name a side (a QB_DECISION SLIDE_POCKET with its direction, P11 and P14) that named LEFT in J0 (RIGHT in J0M), over all of that run's slides that name a side, LEFT plus RIGHT; slide_sooner_rate is the slides toward a side holding a live rusher no look had registered, which brought that rusher one tick sooner, over all of that run's slides. Each row's per-game numerator and denominator are read from the stream by m5Mirror.ts's step-7 rows."
+          },
+          "statistic": "For each seed set s, with n paired games, game i of J0 paired with game i of J0M (both runs play the same corpus in the same order; the check refuses when the two runs' game counts differ): r_u and r_m are the two runs' ratios of sums over the set's games, and b_u and b_m their mean denominators; e_u,i = (num_u,i - r_u den_u,i) / b_u and e_m,i = (num_m,i - r_m den_m,i) / b_m; d_s = r_m - r_u; SE_s = sqrt(sum_i (e_m,i - e_u,i)^2 / (n (n - 1))). The sets are pooled by inverse variance: w_s = 1 / SE_s^2, d = sum(w_s d_s) / sum(w_s), SE = 1 / sqrt(sum w_s), z = d / SE.",
+          "edgeCases": [
+            "A set where either run has a zero total denominator in the cell, or fewer than 2 games, is left out of the pool and printed with why.",
+            "A set with SE_s = 0 is exact: it is within noise iff d_s = 0, and it is left out of the pool. In floating point a set is exact when every paired residual e_m,i - e_u,i is at most 1e-12 in size, and d_s is 0 when it is at most 1e-12 in size.",
+            "A cell is within noise iff its pool, when it has one, has |z| at most the cut, and every exact set has d_s = 0. A cell with no set in the pool is read on its exact sets alone.",
+            "A cell with no set in the pool and no exact set is not read, which is a build fault."
+          ],
+          "cut": 2.491,
+          "cutRule": "Sidak for four cells at 5% for the clause: two-sided per-cell level 1 - 0.95^(1/4) = 0.0127",
+          "verdict": "a cell is within noise iff |z| <= cut; the clause passes iff all four cells are within noise",
+          "printedBeside": "the four cells' per-set d, SE and z; O10's table on the same cells (m5Compare), marked superseded by AM-17 and never a fault; and step 6's three escape rows (AM-14's cells) on J0 and J0M under M5-P, each with its z, reported and never a fault",
+          "properties": "measured after the arms on J0 and J0M's games by AM-14's paired label swap (4,000 replicates), the share of replicates in which some cell reads |z| above 2.491, and printed beside; it never changes the verdict",
+          "provenance": "CHOSEN before any step-7 arm: AM-14's statistic and edge cases, the cut set for a 5% clause rate by Sidak on four cells; nothing is fitted to a verdict"
+        }
+      }
     }
   ]
 }

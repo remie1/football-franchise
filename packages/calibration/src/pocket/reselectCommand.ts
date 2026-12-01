@@ -15,9 +15,11 @@ import { binCountProblems, nearTiesOf, reselect, reselectionProblems, type RePoi
 /**
  * Step 5b's view of the amendments file, as `step5.ts` pins it (`STEP5B_AMENDMENTS_PIN`; AM-1 to
  * AM-14 since AM-11 to AM-14 were filed before step 6). AM-14 was re-filed before step 6 re-plays,
- * after the independent checks that its record, K.10, names; this is the view at `fnv1a:81f0dee9`.
+ * after the independent checks that its record, K.10, names; the view was then `fnv1a:81f0dee9`.
+ * AM-15 to AM-17, filed before step 7 (Appendix K, K.11 to K.13), are in it too: this is the view at
+ * `fnv1a:d4b6ff39`, AM-1 to AM-17.
  */
-export const RESELECT_VIEW_PIN = "fnv1a:81f0dee9";
+export const RESELECT_VIEW_PIN = "fnv1a:d4b6ff39";
 
 export interface ReselectInput {
   readonly points: readonly RePoint[];
