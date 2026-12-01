@@ -284,6 +284,119 @@ describe("cut-down day with the medical read (ADR-085 step 14, switched off)", (
   });
 });
 
+// ---------- men under contract: camp and cut-down day (the owner's yes, 2026-12-01) ----------
+
+/** The read for men under contract too, at its strongest. */
+const forcedContract: MedicalRead = { ...forced, underContract: true };
+const LOST = SEASON - 1;
+const EARLY: CalendarStamp = { season: SEASON - 2, phase: "OFF_RESET_FA", week: 2, day: 1 };
+/** `id`'s deal swapped for one signed before the season he lost, through this season, `guaranteed` of its two years fully guaranteed. */
+function signedEarly(people: LeaguePeople, id: string, guaranteed = 0): LeaguePeople {
+  const p = people.players.find((q) => String(q.bio.id) === id)!;
+  const old = people.contracts!.find((c) => String(c.player) === id)!;
+  const cs = p.bio.creditedSeasons ?? 0;
+  const early = veteranContract({
+    player: p.bio.id, team: old.team, season: SEASON - 1, signedAt: EARLY, apy: payOf(rate(p), cs), years: 2, bonusShare: 0,
+    guaranteedYears: guaranteed, minimum: (k) => minimumSalary(SEASON - 1 + k, cs + k),
+  });
+  return { ...people, contracts: [...people.contracts!.filter((c) => String(c.player) !== id), early] };
+}
+const rosterOf = (people: LeaguePeople, team: TeamId) => people.teams.find((t) => t.id === team)!.roster.map(String);
+
+describe("cut-down day for men under contract with the medical read (ADR-085 step 14, switched off)", () => {
+  const cutdown = (people: LeaguePeople, read?: MedicalRead) =>
+    runCutdown(people, { season: SEASON, rules: RULES, rate, streetMarket: true, squadVeterans: true, ...(read ? { medicalRead: read } : {}) });
+  const campBody = (team: TeamId) => [vet(`${String(team)}-camp`, "WR", 50, 1, team)];
+  const best = `${String(t0.id)}-WR0`;
+  /** Each team one over the limit with a camp body; t0's best receiver lost last season on a deal signed before it. */
+  const world = (guaranteed = 0, memory = memoryOf({ [best]: wholeSeason(LOST) })) =>
+    signedEarly(camp([campBody(t0.id), campBody(t1.id)], [], memory), best, guaranteed);
+
+  it("a man his team's doctors did not clear cannot win a place: the cut lets him go, not the camp body, and he signs nowhere", () => {
+    const people = world();
+    const off = cutdown(people);
+    expect(rosterOf(off.people, t0.id)).toContain(best);
+    expect(rosterOf(off.people, t0.id)).not.toContain(`${String(t0.id)}-camp`);
+    const on = cutdown(people, forcedContract);
+    expect(rosterOf(on.people, t0.id)).not.toContain(best);
+    expect(rosterOf(on.people, t0.id)).toContain(`${String(t0.id)}-camp`);
+    expect(on.people.freeAgents.map(String)).toContain(best);
+    expect(signedOf(on.events)).not.toContain(best); // not off the street, not to a squad
+    expect(on.people.teams.flatMap((t) => [...t.roster, ...(t.practiceSquad ?? [])]).map(String)).not.toContain(best);
+  });
+
+  it("the read without its part for men under contract keeps him, as before", () => {
+    const people = world();
+    expect(JSON.stringify(cutdown(people, forced))).toBe(JSON.stringify(cutdown(people)));
+  });
+
+  it("keeps him when cutting him would save nothing this season (his pay this season guaranteed)", () => {
+    const people = world(2);
+    const on = cutdown(people, forcedContract);
+    expect(rosterOf(on.people, t0.id)).toContain(best);
+    expect(rosterOf(on.people, t0.id)).not.toContain(`${String(t0.id)}-camp`);
+  });
+
+  it("keeps him where it keeps every man it has at his position", () => {
+    const qb = `${String(t0.id)}-QB0`;
+    const people = signedEarly(camp([campBody(t0.id), campBody(t1.id)], [], memoryOf({ [qb]: wholeSeason(LOST) })), qb);
+    const on = cutdown(people, forcedContract);
+    expect(rosterOf(on.people, t0.id)).toContain(qb); // the team carries every quarterback it has
+    expect(rosterOf(on.people, t0.id)).not.toContain(`${String(t0.id)}-camp`);
+  });
+
+  it("clears a man who signed a deal since the season he lost (a physical passed), and one hurt only the season before", () => {
+    const since = camp([campBody(t0.id), campBody(t1.id)], [], memoryOf({ [best]: wholeSeason(LOST) })); // camp's deals: signed after that season
+    expect(JSON.stringify(cutdown(since, forcedContract))).toBe(JSON.stringify(cutdown(since)));
+    const older = world(0, memoryOf({ [best]: wholeSeason(LOST - 1) }));
+    expect(JSON.stringify(cutdown(older, forcedContract))).toBe(JSON.stringify(cutdown(older)));
+  });
+
+  it("no team claims a newer man his team's doctors did not clear off waivers, nor takes him on its squad", () => {
+    const young = vet("young-wr", "WR", 80, 2, t0.id);
+    const people = signedEarly(camp([[young], campBody(t1.id)], [], memoryOf({ "young-wr": wholeSeason(LOST) })), "young-wr");
+    // His own team thinks little of him, so it cuts him either way; the other team thinks him worth a claim.
+    const doubts = (team: TeamId) => (team === t0.id ? (p: PlayerState) => (String(p.bio.id) === "young-wr" ? 40 : rate(p)) : rate);
+    const run = (read?: MedicalRead) => runCutdown(people, {
+      season: SEASON, rules: RULES, rate, rateFor: doubts, streetMarket: true, squadVeterans: true, ...(read ? { medicalRead: read } : {}),
+    });
+    const claimsIn = (r: ReturnType<typeof run>) => r.events.filter((e) => e.type === "WAIVER_CLAIMED").map((e) => String((e.payload as { player: unknown }).player));
+    const off = run();
+    expect(claimsIn(off)).toContain("young-wr");
+    expect(rosterOf(off.people, t1.id)).toContain("young-wr");
+    expect(JSON.stringify(run(forced))).toBe(JSON.stringify(off)); // the read for signings alone never stopped a claim
+    const on = run(forcedContract);
+    expect(claimsIn(on)).not.toContain("young-wr");
+    expect(on.people.teams.flatMap((t) => [...t.roster, ...(t.practiceSquad ?? [])]).map(String)).not.toContain("young-wr");
+    expect(on.people.freeAgents.map(String)).toContain("young-wr");
+  });
+
+  it("is one draw: the same men are out on every run", () => {
+    const people = world();
+    expect(JSON.stringify(cutdown(people, forcedContract))).toBe(JSON.stringify(cutdown(people, forcedContract)));
+  });
+});
+
+describe("camp extensions for men under contract with the medical read (ADR-085 step 14, switched off)", () => {
+  const CAMP = { season: 2027, ...LEAGUE_YEAR_DAYS.campExtensions };
+  /** One team; its star receiver in the last year of his deal (signed in 2025's spring, through 2027) lost `lost`. */
+  const starWorld = (lost: number) => yearWorld([{ t: teams[0]!, change: { WR: [{ position: "WR", ovr: 92, years: 2, id: "star" }] as Seat[] } }], [], 2026,
+    memoryOf({ star: wholeSeason(lost) }));
+
+  it("his team does not extend a star its doctors did not clear, and does extend him with the read for men under contract off", () => {
+    const people = starWorld(2026);
+    const off = yearStep("camp-extensions").run(people, ctxAt(CAMP));
+    expect(signedIn(off, "star")).toEqual([String(teams[0]!.id)]);
+    expect(signedIn(yearStep("camp-extensions", forced).run(people, ctxAt(CAMP)), "star")).toEqual([String(teams[0]!.id)]);
+    expect(signedIn(yearStep("camp-extensions", forcedContract).run(people, ctxAt(CAMP)), "star")).toEqual([]);
+  });
+
+  it("extends him when he lost only the season before last", () => {
+    const people = starWorld(2025);
+    expect(signedIn(yearStep("camp-extensions", forcedContract).run(people, ctxAt(CAMP)), "star")).toEqual([String(teams[0]!.id)]);
+  });
+});
+
 describe("the season's signings with the medical read (ADR-085 step 14, switched off)", () => {
   const week = (w: number): CalendarStamp => ({ season: SEASON, phase: "REGULAR_SEASON", week: w, day: 7 });
   const state = { season: SEASON, schedule: { season: SEASON, games: [], byes: [] }, results: [], standings: [] } as unknown as SeasonState;

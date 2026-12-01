@@ -139,6 +139,12 @@ export interface CapCheckInput {
    */
   readonly medicalRead?: boolean;
   /**
+   * ADR-085 step 14: the medical read's part for men under contract (`MedicalRead.underContract`): a man
+   * his team's doctors do not clear is out at camp and cannot win a place on its 53. Needs `medicalRead`.
+   * Absent or false, as before.
+   */
+  readonly medicalReadUnderContract?: boolean;
+  /**
    * ADR-085 step 14: the small walk-away, the least each man will sign for, from the walk's seed
    * (`LeagueYearConfig.lowestPrice` with its CHOSEN rule, handed to every signing path by `runSeason`).
    * Absent or false, as before.
@@ -545,6 +551,7 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
   const reserve = input.injuredReserve === true;
   if (reserve && input.players?.injuries !== true) throw new Error("cap check: injured reserve needs the players' injuries (--injuries)");
   if (input.medicalRead === true && input.players?.injuries !== true) throw new Error("cap check: the medical read needs the players' injuries (--injuries)");
+  if (input.medicalReadUnderContract === true && input.medicalRead !== true) throw new Error("cap check: the medical read's part for men under contract needs the medical read (--medical-read)");
   const { league, rated } = buildStandInLeague(base, input.file, input.players, reserve ? { reserve: true } : undefined);
   const cap = capForecast(input.seed);
   const first = input.file.season;
@@ -628,7 +635,7 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.veteranTape === true ? { veteranTape: true } : {}),
         ...(input.aheadSeasons === true ? { aheadSeasons: true } : {}),
         ...(input.asksFromBidders === true ? { asksFromBidders: true } : {}),
-        ...(input.medicalRead === true ? { medicalRead: { seed: input.seed } } : {}),
+        ...(input.medicalRead === true ? { medicalRead: { seed: input.seed, ...(input.medicalReadUnderContract === true ? { underContract: true } : {}) } } : {}),
         ...(input.lowestPrice === true ? { lowestPrice: { seed: input.seed } } : {}),
       },
       draft: {

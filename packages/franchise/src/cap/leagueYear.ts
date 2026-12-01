@@ -39,7 +39,7 @@ import { REAL_STRUCTURE, ageFactorAt, apyOf, firstYearShareFor, guaranteedShare,
 import { helpOf, pointPriceAt, pushedOut, valueForMoney } from "./valueForMoney.js";
 import { askingPrice, lastPays, lowestPrice, offerWorth, takesMinimum, type LowestPrice, type MarketWindow } from "./negotiation.js";
 import { floorShortfall, planWithFloor, teamCapPlan, type CapPlan } from "./leaning.js";
-import { barredAt, type MedicalRead } from "./medicalRead.js";
+import { barredAt, outAtCamp, type MedicalRead } from "./medicalRead.js";
 
 export type CapForSeason = (season: number) => number;
 
@@ -188,7 +188,9 @@ export interface LeagueYearConfig {
    * next season ends unless he has signed some deal since. `runSeason` hands it to the draft's cut-down
    * and season's signings and to the players' emergency signings, so every signing path reads the same.
    * It reads the players' injuries. Built switched off (default absent) for the joint tuning with the
-   * aging work.
+   * aging work. Its part for men under contract (`underContract`, the owner's yes of 2026-12-01): a man
+   * his team's doctors do not clear is out at camp, is not extended there, and on cut-down day cannot win
+   * a place on its 53 (`medicalRead.ts`, `outAtCamp`).
    */
   medicalRead?: MedicalRead;
   /**
@@ -693,6 +695,8 @@ function campExtensions(
       const cs = seasonsIn(p, season);
       // A drafted player cannot sign a new deal until his third season is over (the real rookie rule).
       if (old.kind === "ROOKIE" && cs < MARKET.rookieExtensionSeasons) return [];
+      // Step 14's medical read for men under contract: no extension for a man its doctors did not clear.
+      if (outAtCamp(p, people.playerMemory, config.medicalRead, at, book.contracts, ctx.rules.weeksPerSeason)) return [];
       if (ageFactorAt(config.ahead.ruleAge(team.id, p) + 2) < MARKET.extendAgeFactor) return [];
       const g = grade(p);
       const floor = minimumSalary(season, cs, config.cap);

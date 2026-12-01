@@ -18,6 +18,16 @@
  *
  * W: the regular-season weeks he was out, from his past injuries (`PlayerMemory.injuries`, past
  * day-to-day), from when each happened to when he healed, or to the season's end while still hurt.
+ *
+ * Men under contract (the owner's yes of 2026-12-01 on the aging work's card, "Yes, before the stop
+ * chance": teams also let go of injury-prone men still under contract, at every age, as real teams do at
+ * camp and on cut-down day; `MedicalRead.underContract`, off by default): the same read, the same draw,
+ * puts a man on a team's roster whom it does not clear out at camp, as a failed physical puts a real man
+ * on the physically-unable list. His team does not extend him at camp, no team claims him off waivers,
+ * and on cut-down day he cannot win a place on its 53, so its usual cut decides: it keeps him only where
+ * it keeps every man it has at his position, when its roster is down to the limit anyway, or when cutting
+ * him would save it nothing this season (his cap number would all stay as dead money), as a real team
+ * keeps a man it would gain nothing by letting go. No release rule of its own and no age term.
  */
 import { createRng, type CalendarStamp, type PlayerContract, type PlayerState } from "@ff/contracts";
 import type { PlayerMemory } from "../players/types.js";
@@ -43,6 +53,11 @@ export interface MedicalRead {
   readonly seed: string;
   /** Default `MEDICAL_READ`. */
   readonly rule?: MedicalReadRule;
+  /**
+   * The read for men under contract too, at camp and on cut-down day (`outAtCamp`; the module's note).
+   * Default off: the read then bars signings only.
+   */
+  readonly underContract?: boolean;
 }
 
 /** Where a stamp falls in `season`'s regular season, in weeks from its start (0 before it, `weeks` after it). */
@@ -102,4 +117,16 @@ export function barredAt(
   if (read === undefined) return false;
   const season = seasonPlayedAt(at);
   return notCleared(p, memory, read, season, weeks) && !signedSince(contracts, String(p.bio.id), season);
+}
+
+/**
+ * Out at camp (`MedicalRead.underContract`): from camp on, a man his team's doctors do not clear on the
+ * read of the season he last played, as `barredAt` reads it (a deal signed since that season ended is a
+ * physical passed). Never with the read, or its part for men under contract, switched off.
+ */
+export function outAtCamp(
+  p: PlayerState, memory: PlayerMemory | undefined, read: MedicalRead | undefined, at: CalendarStamp,
+  contracts: readonly PlayerContract[] | undefined, weeks: number,
+): boolean {
+  return read?.underContract === true && barredAt(p, memory, read, at, contracts, weeks);
 }

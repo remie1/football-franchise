@@ -20,6 +20,12 @@
  *   experience.
  * Money (ADR-085): a cut ends the player's deal and leaves its bonus and guarantees as dead money; a
  * claiming team takes on the rest of his salaries; a practice-squad player signs a squad deal.
+ *
+ * ADR-085 step 14's medical read for men under contract (`MedicalRead.underContract`, switched off): a
+ * man his team's doctors did not clear (`outAtCamp`) cannot win a place on its 53, so the cut lets him go
+ * unless the team keeps every man it has at his position, its roster is down to the limit anyway, or
+ * cutting him would save it nothing this season; no team claims him off waivers or signs him to its
+ * practice squad.
  */
 import {
   compareStamps, type CalendarStamp, type FranchiseEvent, type LeagueRules, type PlayerContract, type PlayerId, type PlayerState, type Position, type Team, type TeamId,
@@ -31,7 +37,7 @@ import { capNumber, releasePlayer, transactionYear } from "../cap/money.js";
 import { TAG_GROUP } from "../cap/rules.js";
 import { marketCurves, pointPrice, type PriceList } from "../cap/value.js";
 import { minimumSalary } from "../cap/signings.js";
-import { barredAt, type MedicalRead } from "../cap/medicalRead.js";
+import { barredAt, outAtCamp, type MedicalRead } from "../cap/medicalRead.js";
 import { takesMinimum, type LowestPrice } from "../cap/negotiation.js";
 
 export type CoachLean = "INCUMBENT" | "VETERAN" | "FORM";
@@ -87,6 +93,8 @@ export interface CutdownInput {
   /**
    * ADR-085 step 14's medical read (`LeagueYearConfig.medicalRead`, handed on by the draft's steps;
    * absent by default): a man no team's doctors cleared is not on the street market or a practice squad.
+   * With its part for men under contract (`underContract`), a man his team did not clear cannot win a
+   * place on its 53 and is claimed by no team (the module's note).
    */
   medicalRead?: MedicalRead;
   /**
@@ -115,16 +123,25 @@ export function pointPrices(
   return new Map([...marketCurves(contracts, players, season, rate, cap, priceList)].map(([g, c]) => [g, pointPrice(c)]));
 }
 
-/** §3.2: what cutting him at `at` would save his team this season, in rating points at his market's price of a point, up to `SAVING_MOST`. */
-export function cutSaving(contracts: readonly PlayerContract[], prices: PointPrices, p: PlayerState, team: TeamId, at: CalendarStamp): number {
+/**
+ * What cutting him at `at` would save his team this season, in dollars: his cap number less the dead money
+ * the cut leaves this season (none or less when it leaves as much or more). 0 when he has no deal with
+ * the team for this season.
+ */
+export function cutSavesThisSeason(contracts: readonly PlayerContract[], p: PlayerState, team: TeamId, at: CalendarStamp): number {
   const c = liveContract(contracts, p.bio.id, at);
-  const price = prices.get(TAG_GROUP[p.bio.position]) ?? 0;
-  if (!c || c.team !== team || price <= 0) return 0;
+  if (!c || c.team !== team) return 0;
   const year = transactionYear(at);
   const now = c.years.find((y) => y.season === year);
   if (!now) return 0;
-  const saved = capNumber(now) - releasePlayer(c, at).charges.filter((x) => x.season === year).reduce((s, x) => s + x.amount, 0);
-  return Math.min(SAVING_MOST, Math.max(0, saved) / price);
+  return capNumber(now) - releasePlayer(c, at).charges.filter((x) => x.season === year).reduce((s, x) => s + x.amount, 0);
+}
+
+/** §3.2: what cutting him at `at` would save his team this season, in rating points at his market's price of a point, up to `SAVING_MOST`. */
+export function cutSaving(contracts: readonly PlayerContract[], prices: PointPrices, p: PlayerState, team: TeamId, at: CalendarStamp): number {
+  const price = prices.get(TAG_GROUP[p.bio.position]) ?? 0;
+  if (price <= 0) return 0;
+  return Math.min(SAVING_MOST, Math.max(0, cutSavesThisSeason(contracts, p, team, at)) / price);
 }
 
 /** A close call leans the way the head coach leans (ADR-087 F3), in rating points. */
@@ -160,6 +177,9 @@ export function runCutdown(people: LeaguePeople, input: CutdownInput): { people:
   // A close call leans the way the head coach leans (ADR-087 F3).
   const leanPoints = (p: PlayerState, lean: CoachLean | undefined) => leanFor(p, lean, season);
 
+  // Step 14's medical read for men under contract: a man his team's doctors did not clear (out at camp)
+  // cannot win a place on its 53, unless cutting him would save it nothing this season.
+  const outNow = (p: PlayerState) => outAtCamp(p, people.playerMemory, input.medicalRead, at, contracts, rules.weeksPerSeason);
   for (const team of people.teams) {
     const roster = team.roster.map((id) => byId.get(String(id))!);
     const lean = input.lean?.(team.id);
@@ -167,16 +187,20 @@ export function runCutdown(people: LeaguePeople, input: CutdownInput): { people:
     const money = new Map(roster.length > limit ? roster.map((p) => [p, savingPoints(p, team.id)]) : []);
     const score = (p: PlayerState) => judged(p) - (money.get(p) ?? 0) + leanPoints(p, lean);
     if (roster.length <= limit) { kept.set(team.id, roster); continue; }
+    const out = new Set(input.medicalRead?.underContract === true
+      ? roster.filter((p) => outNow(p) && cutSavesThisSeason(contracts, p, team.id, at) > 0) : []);
+    const rank = (a: PlayerState, b: PlayerState) =>
+      Number(out.has(a)) - Number(out.has(b)) || score(b) - score(a) || String(a.bio.id).localeCompare(String(b.bio.id));
     const keep: PlayerState[] = [];
     const rest: PlayerState[] = [];
     const byPos = new Map<Position, PlayerState[]>();
     for (const p of roster) byPos.set(p.bio.position, [...(byPos.get(p.bio.position) ?? []), p]);
     for (const [pos, list] of byPos) {
-      list.sort((a, b) => score(b) - score(a) || String(a.bio.id).localeCompare(String(b.bio.id)));
+      list.sort(rank);
       keep.push(...list.slice(0, WANTED[pos]));
       rest.push(...list.slice(WANTED[pos]));
     }
-    rest.sort((a, b) => score(b) - score(a) || String(a.bio.id).localeCompare(String(b.bio.id)));
+    rest.sort(rank);
     while (keep.length < limit && rest.length > 0) keep.push(rest.shift()!);
     kept.set(team.id, keep);
     for (const p of rest) {
@@ -191,6 +215,8 @@ export function runCutdown(people: LeaguePeople, input: CutdownInput): { people:
   const waived = [...cutFrom.keys()].map((id) => byId.get(id)!).filter((p) => isNewer(p, season))
     .sort((a, b) => rate(b) - rate(a) || String(a.bio.id).localeCompare(String(b.bio.id)));
   for (const p of waived) {
+    // Step 14's medical read for men under contract: no team's doctors clear a man his own did not.
+    if (outNow(p)) continue;
     for (const team of order) {
       if (team === cutFrom.get(String(p.bio.id))) continue;
       const roster = kept.get(team)!;
@@ -307,7 +333,9 @@ export function runCutdown(people: LeaguePeople, input: CutdownInput): { people:
   const taken = new Set<string>();
   const veterans = input.squadVeterans === true;
   const vetsOn = new Map(people.teams.map((t) => [t.id, (already.get(t.id) ?? []).filter((p) => !isNewer(p, season)).length]));
-  const squadable = (p: PlayerState, team: TeamId) => (isNewer(p, season) || (veterans && (vetsOn.get(team) ?? 0) < SQUAD_VETERANS)) && takesMinimumNow(p);
+  // Step 14's medical read for men under contract: a man cut today whom his team's doctors did not clear
+  // signs no squad deal either (switched off, nobody is out).
+  const squadable = (p: PlayerState, team: TeamId) => (isNewer(p, season) || (veterans && (vetsOn.get(team) ?? 0) < SQUAD_VETERANS)) && takesMinimumNow(p) && !outNow(p);
   const join = (p: PlayerState, team: TeamId, squad: PlayerState[]) => {
     taken.add(String(p.bio.id));
     squad.push(p);
