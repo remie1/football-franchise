@@ -7,8 +7,9 @@
  *     AM-19's base maps validate), `runIdsOf(7)` is H0 and then step 7's arms, no other step's run
  *     list takes one, no run list takes a second grading's id, and `armById` refuses each by name.
  *  2. The name `pocket-1.s7` is named and refused by name until recorded (`POCKET_1_S7_REFUSAL`):
- *     `pocketStepOf` maps it to 7 and `readsStep7Facts` reads it, but it is neither an engine rules
- *     name nor a stamped one, and `rulesTunables` builds nothing for it.
+ *     `pocketStepOf` maps it to 7 and `readsStep7Facts` reads it, but it is not an engine rules name
+ *     (a stamped one since K1, step-7 plan §3.2, for the step-7 harness's arms), and `rulesTunables`
+ *     builds nothing for it.
  *  3. `--step 7` is parsed (`parseStep7Args`: the run flags and `--digests --out`; no
  *     `--after-owner`), and a second `--step` is refused at every step, steps 0 to 4 included
  *     (ADR-089:4417).
@@ -404,19 +405,19 @@ describe("step 7's arm ids, named and inert (plan §3.1 item 2, §5, §13.2)", (
   });
 });
 
-describe("the name pocket-1.s7, named and refused until recorded (plan §1.1, §3.1 item 2)", () => {
-  it("pocketStepOf maps it to 7 and readsStep7Facts reads it; rulesTunables refuses it by name; it is neither an engine rules name nor a stamped one", () => {
+describe("the name pocket-1.s7, named and refused until recorded (plan §1.1, §3.1 item 2, §3.2 K1)", () => {
+  it("pocketStepOf maps it to 7 and readsStep7Facts reads it; rulesTunables refuses it by name; it is a stamped name since K1, not an engine rules name", () => {
     expect(POCKET_1_S7_RULES).toBe("pocket-1.s7");
     expect(pocketStepOf(POCKET_1_S7_RULES)).toBe(7);
     expect([readsStep6Facts(POCKET_1_S7_RULES), readsStep7Facts(POCKET_1_S7_RULES)]).toEqual([true, true]);
     expect(POCKET_1_S7_DIGEST).toBeUndefined();
-    const e = thrown(() => rulesTunables(POCKET_1_S7_RULES as unknown as StampedRules));
+    const e = thrown(() => rulesTunables(POCKET_1_S7_RULES));
     expect(e).toBeInstanceOf(EngineRulesError);
     expect((e as Error).message).toBe(POCKET_1_S7_REFUSAL);
     expect(POCKET_1_S7_REFUSAL).toBe(
       "pocket-1.s7 is named but not recorded: it is recorded after step 7's bundle commit (its overlay digest POCKET_1_S7_DIGEST, with ENGINE_RULES taking the name), so no run, export or save names it before then (ADR-089 step 7, plan §1.1)",
     );
-    expect([isEngineRules(POCKET_1_S7_RULES), isStampedRules(POCKET_1_S7_RULES)]).toEqual([false, false]);
+    expect([isEngineRules(POCKET_1_S7_RULES), isStampedRules(POCKET_1_S7_RULES)]).toEqual([false, true]);
     expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s6"]);
     expect(() => engineRulesNamed(POCKET_1_S7_RULES, "--engine-rules")).toThrow(/^--engine-rules: engine rules "pocket-1\.s7" are not in this build/);
     // A name past it is refused as any unknown name is.

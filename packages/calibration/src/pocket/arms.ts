@@ -154,6 +154,7 @@ import {
   checkStamp,
   isStep5Rules,
   isStep6Rules,
+  isStep7Rules,
   otherScrambleStart,
   outsBlockOf,
   readSystemDeltaLeaves,
@@ -1252,6 +1253,11 @@ function build(def: Omit<ArmDef, "id"> & { readonly id: ArmId | ProofOverlayId }
     // their bench and league bundles by `buildStep6Arm`, and played by `--step 6` (its gate is open);
     // this table builds none.
     throw new EngineRulesError(`arm ${def.id}: no arm of this table is stamped ${def.rules}; step 6's arms are built by the step-6 harness`);
+  } else if (def.rules !== undefined && isStep7Rules(def.rules)) {
+    // ADR-089 step 7 (step-7 plan §3.2, K1, §5): step 7's arms are defined apart, built on their
+    // bench and league bundles by their own builder, and refused until the step-7 gate opens; this
+    // table builds none.
+    throw new EngineRulesError(`arm ${def.id}: no arm of this table is stamped ${def.rules}; step 7's arms are built by the step-7 harness`);
   } else if (def.step3 !== undefined) {
     throw new EngineRulesError(`arm ${def.id}: only a ${POCKET_1_S3_RULES} arm carries step 3's blocks`);
   } else if (def.rules === undefined || def.rules === POCKET_1_S1_RULES) {

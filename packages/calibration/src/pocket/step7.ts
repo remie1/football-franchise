@@ -31,7 +31,8 @@
  * Items 1 and 3 hold: step 6's records are final with no fault and no breach, and P19 with its A2
  * landed before K0. Item 2 waits until FL1 files AM-15 (the Go on, the known misses). Item 4 waits
  * until AM-16 to AM-21 are filed (FL1 to FL3) and `STEP7_AMENDMENTS_PIN`, null until FL3, pins the
- * view; no step-7 petition is in contracts and there is no step-7 bundle, so item 5 waits; and
+ * view; no step-7 petition is in contracts, and the step-7 bundle (`step7Bundle`, K1) is refused before
+ * it is built while the look target is unmeasured (`POCKET_1_S7_LOOK_TARGET`), so item 5 waits; and
  * `pocket-1.s7` is not recorded, so item 6 waits. The gate reads the package and plays nothing: no
  * cache is made, no record is written and no clock is read.
  */
@@ -43,7 +44,24 @@ import { canonicalise } from "../harness/digest.js";
 import { readStandInFile } from "../season/standInLeague.js";
 import { AMENDMENTS_PATH, amendmentsAtStep, amendmentsDigest, guardFor, loadAmendments, type AmendmentsFile } from "./amendments.js";
 import { FILED_PATH } from "./bands.js";
-import { P21_IN_CONTRACTS, POCKET_1_S7_DIGEST } from "./rules.js";
+import {
+  BOX_RATING_OF,
+  GROUNDING_ANSWERS,
+  GUESS_TICKS,
+  P13_IN_CONTRACTS,
+  P14_IN_CONTRACTS,
+  P15_IN_CONTRACTS,
+  P21_IN_CONTRACTS,
+  P22_IN_CONTRACTS,
+  P23_IN_CONTRACTS,
+  P24_IN_CONTRACTS,
+  POCKET_1_S7_DIGEST,
+  TACKLE_BOX_ANSWERS,
+  recordedStep7Targets,
+  step7DesignBlocks,
+  type FeelOptions,
+  type Step7Targets,
+} from "./rules.js";
 import { STEP6_MEASURES_FORMAT } from "./s6Grade.js";
 import { AFTER_OWNER_FORM, openFiling, type Step7Args } from "./step0.js";
 import { STEP6_RECORDS, STEP6_RECORDS_FINAL } from "./step6.js";
@@ -95,18 +113,27 @@ export const STEP7_FIRST_HALF_ANSWERS = Object.freeze({
  * AM-21's `rule.answers` (the second half's): the owner's two answers, the tackle box (`ONE_RATING`,
  * pocketFeel carries his feel for it, or `TWO_JUDGMENTS`, awareness does) and grounding (`CALL` or
  * `COUNT`), and the guess on the tick, filed as `TO_THE_TENTH` (CHOSEN, shown) with `AT_MOST_HALF`
- * the other option (step-7 `filing.md` §8.2, §8.3).
+ * the other option (step-7 `filing.md` §8.2, §8.3). Since K1 the lists are `rules.ts`'s
+ * (`TACKLE_BOX_ANSWERS`, and the closed sets of the feel block's leaves, `GROUNDING_ANSWERS` and
+ * `GUESS_TICKS`), so the gate's options and the bundles' options are one list each; the check below
+ * stops compiling if the answers and the bundles' `FeelOptions` ever differ (step-7 plan §1.2).
  */
 export const STEP7_SECOND_HALF_ANSWERS = Object.freeze({
-  tackleBox: Object.freeze(["ONE_RATING", "TWO_JUDGMENTS"] as const),
-  grounding: Object.freeze(["CALL", "COUNT"] as const),
-  guessTick: Object.freeze(["TO_THE_TENTH", "AT_MOST_HALF"] as const),
+  tackleBox: TACKLE_BOX_ANSWERS,
+  grounding: GROUNDING_ANSWERS,
+  guessTick: GUESS_TICKS,
 });
 
 export type Step7SecondHalfAnswers = { readonly [Q in keyof typeof STEP7_SECOND_HALF_ANSWERS]: (typeof STEP7_SECOND_HALF_ANSWERS)[Q][number] };
 
-/** The rating each tackle-box answer builds behind `pocket.feel.boxRating` (step-7 `filing.md` §8.3). */
-export const BOX_RATING_OF = Object.freeze({ ONE_RATING: "POCKET_FEEL", TWO_JUDGMENTS: "AWARENESS" } as const);
+/** The owner's answers are the bundles' options, key for key and value for value (compile-time). */
+const _answersAreFeelOptions: Step7SecondHalfAnswers = {} as FeelOptions;
+const _feelOptionsAreAnswers: FeelOptions = {} as Step7SecondHalfAnswers;
+void _answersAreFeelOptions;
+void _feelOptionsAreAnswers;
+
+/** The rating each tackle-box answer builds behind `pocket.feel.boxRating` (step-7 `filing.md` §8.3), `rules.ts`'s since K1. */
+export { BOX_RATING_OF };
 
 /** The step-7 bundle's leaves that AM-21's answers name (`pocket.feel.guessTick`, `.boxRating`, `.grounding`). */
 export interface Step7BundleAnswers {
@@ -149,20 +176,21 @@ export type Step7Petition = (typeof STEP7_PETITIONS)[number] | typeof STEP7_CALL
 export type Step7Petitions = { readonly [P in Step7Petition]?: boolean };
 
 /**
- * Whether each step-7 petition is in contracts in this build: P21 by calibration's restated flag
- * (`P21_IN_CONTRACTS`, false), the rest false. Their flags do not exist yet: the engine's are E1's
- * and calibration's restatements K1's, each false until its petition's lift, so this build holds
- * every one out. `petitions` is a test's own set.
+ * Whether each step-7 petition is in contracts in this build, by calibration's restated flags
+ * (`P13_IN_CONTRACTS` to `P15_IN_CONTRACTS`, `P21_IN_CONTRACTS` and `P22_IN_CONTRACTS` to
+ * `P24_IN_CONTRACTS` in `rules.ts`, K1's; `engineRulesS6.test.ts` and `engineRulesS7.test.ts` tie each
+ * to the engine's): every one false in this build, each until its petition's lift. `petitions` is a
+ * test's own set.
  */
 export function step7PetitionsUnder(petitions: Step7Petitions = {}): Readonly<Record<Step7Petition, boolean>> {
   return {
-    P13: petitions.P13 ?? false,
-    P14: petitions.P14 ?? false,
-    P15: petitions.P15 ?? false,
+    P13: petitions.P13 ?? P13_IN_CONTRACTS,
+    P14: petitions.P14 ?? P14_IN_CONTRACTS,
+    P15: petitions.P15 ?? P15_IN_CONTRACTS,
     P21: petitions.P21 ?? P21_IN_CONTRACTS,
-    P22: petitions.P22 ?? false,
-    P23: petitions.P23 ?? false,
-    P24: petitions.P24 ?? false,
+    P22: petitions.P22 ?? P22_IN_CONTRACTS,
+    P23: petitions.P23 ?? P23_IN_CONTRACTS,
+    P24: petitions.P24 ?? P24_IN_CONTRACTS,
   };
 }
 
@@ -171,6 +199,18 @@ export function step7PetitionsOut(grounding?: unknown, petitions: Step7Petitions
   const under = step7PetitionsUnder(petitions);
   const needed: readonly Step7Petition[] = [...STEP7_PETITIONS, ...(grounding === "CALL" ? [STEP7_CALL_PETITION] : [])];
   return needed.filter((name) => !under[name]);
+}
+
+/**
+ * The step-7 bundle's answer leaves (`pocket.feel.guessTick`, `.boxRating`, `.grounding`), read from the
+ * design blocks `step7Bundle` is built on (`step7DesignBlocks`), or undefined while that bundle is
+ * refused before it is built: in this build, since the look target is unmeasured
+ * (`POCKET_1_S7_LOOK_TARGET`). `targets` is a test's seam (default: this build's recorded targets).
+ */
+export function step7BundleAnswers(targets: Step7Targets = recordedStep7Targets()): Step7BundleAnswers | undefined {
+  if (targets.look === undefined) return undefined;
+  const feel = step7DesignBlocks(targets).feel;
+  return feel === undefined ? undefined : { guessTick: feel.guessTick, boxRating: feel.boxRating, grounding: feel.grounding };
 }
 
 /** What step 7's gate reads (plan §10.3), from the package. */
@@ -195,7 +235,7 @@ export interface Step7GateState {
   readonly view?: Step7ViewFacts;
   /** The step-7 petitions not yet in contracts (`step7PetitionsOut`). */
   readonly petitionsOut: readonly string[];
-  /** The step-7 bundle's answer leaves, when a step-7 bundle is built (K1; none in this build). */
+  /** The step-7 bundle's answer leaves, when the bundle is built (`step7BundleAnswers`; none in this build, the look target unmeasured). */
   readonly bundleAnswers?: Step7BundleAnswers;
   /** `POCKET_1_S7_DIGEST`. */
   readonly s7Digest: string | undefined;
@@ -327,6 +367,7 @@ export function step7GateState(paths: Step7GatePaths = {}): Step7GateState {
     amendmentsProblem = e instanceof Error ? e.message : String(e);
   }
   const facts = view === undefined ? undefined : step7ViewFacts(view);
+  const bundleAnswers = step7BundleAnswers();
   return {
     s6Final: STEP6_RECORDS_FINAL,
     ...(s6Outcome === undefined ? {} : { s6Outcome }),
@@ -338,6 +379,7 @@ export function step7GateState(paths: Step7GatePaths = {}): Step7GateState {
     viewPin: STEP7_AMENDMENTS_PIN,
     ...(facts === undefined ? {} : { view: facts }),
     petitionsOut: step7PetitionsOut(recordOf(facts?.secondHalf?.answers)?.["grounding"]),
+    ...(bundleAnswers === undefined ? {} : { bundleAnswers }),
     s7Digest: POCKET_1_S7_DIGEST,
   };
 }

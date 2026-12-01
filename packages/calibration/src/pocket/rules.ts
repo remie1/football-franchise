@@ -96,6 +96,28 @@
  *    bundle-record commit (step-6 plan §10.1 item 9) recorded its digest (`POCKET_1_S6_DIGEST`) it
  *    is in `ENGINE_RULES`: a run, an export or a save may name it, and `rulesTunables` builds it at
  *    the recorded digest. Before that commit `rulesTunables` refused it by name.
+ *  - **`pocket-1.s7` (step 7; step-7 plan §1.1, §1.2, §3.2 K1)** is built as `pocket-1.s6` is (Half
+ *    and Follows and the 5a fit's three deltas on the base, then the overlay and must act per
+ *    rusher), with two more blocks in its overlay: `pocket.sight` (the first half: registration by
+ *    looks, the alarm and its tables, the sidestep, the slide, D15's tie, the step-up sizing, the
+ *    contact choice and the signs) and `pocket.feel` (the second half: his guess from pocketFeel, his
+ *    feel for the tackle box, the hemmed-in pick and the grounding answer), every part on, and its
+ *    outs block carrying the blocked catcher's `seen` at `UNSEEN_IF_UNREGISTERED`, as a live man's is
+ *    under sight (`POCKET_1_S7_OUTS`). The owner's two answers are leaves (`pocket.feel.boxRating`,
+ *    `pocket.feel.grounding`), and so is AM-21's filed reading of the tick (`pocket.feel.guessTick`):
+ *    the bundle's default is the recommended answers, ONE_RATING and CALL, with the tick to the tenth
+ *    (`RECOMMENDED_FEEL_OPTIONS`), and an arm carries any other option (`feelBlockOf`). The two blocks
+ *    ride only on a stamped bundle on shape S with its push window and the outs block, and only under
+ *    `pocket-1.s7`. The look target and J10's one-roll target are measured later (step-7 plan §9's
+ *    `--look-target`, before the bundle is recorded), so they are named placeholders here
+ *    (`POCKET_1_S7_LOOK_TARGET`, `POCKET_1_S7_ONE_ROLL_TARGET`), never a guessed number: while one is
+ *    unset, every block that reads it is refused before it is built (`sightBlockOf`), the bundle's
+ *    among them (`step7DesignBlocks`). Petitions P13, P14, P15, P22, P23 and P24 are out (false here,
+ *    as the engine's are), and so is P21, so `checkStamp` refuses every tree whose leaves need one, at
+ *    every calibration entry and in `runOneGame`, before any game (`step7Refusal`, after
+ *    `step6Refusal`). The name is stamped (`STAMPED_RULES`, for the step-7 harness's arms) but not in
+ *    `ENGINE_RULES` until its digest is recorded (`POCKET_1_S7_DIGEST`, step-7 plan §10.1 item 12), and
+ *    until then `rulesTunables` refuses it by name.
  *  - **When it is written (O11).** The export file and `season --out` always write `engineRules`, so
  *    they say what played. The identity, the batch provenance and the save write it only when it is
  *    not `legacy`, so a legacy identity and a legacy save stay byte for byte today's. The overlay
@@ -111,7 +133,7 @@
  * Step 0's `playedUnder` tripwire is retired: the engine now takes the rules (in the tunables), so a
  * game of this package is played under the rules it names.
  */
-import { ATTR_SCALE } from "@ff/contracts";
+import { ATTR_SCALE, ATTRIBUTE_REGISTRY_V1, type AttributeRegistry } from "@ff/contracts";
 import { applyTunablePatch, DEFAULT_TUNABLES, type Tunables } from "@ff/engine";
 import { stableDigest } from "../harness/digest.js";
 
@@ -170,11 +192,13 @@ export const POCKET_1_S6_RULES = "pocket-1.s6";
 /**
  * ADR-089 step 7's design bundle (step-7 plan §1.1): `pocket-1.s6` plus the engine blocks
  * `pocket.sight` (the first half, every part on) and `pocket.feel` (the second half, every part on,
- * by the owner's two answers), on step 6's interim clock. Named in this build and nothing more (plan
- * §3.1 item 2): it is not a stamped name (K1 adds it to the `OverlayRules` union with its bundle,
- * plan §1.1), and `rulesTunables` refuses it by name (`POCKET_1_S7_REFUSAL`) until its digest is
- * recorded at step 7's bundle-record commit (plan §10.1 item 12), when `ENGINE_RULES` takes it, so no
- * run, export or save is stamped with a digest that later moves. `pocketStepOf` maps it to 7.
+ * by the owner's two answers), on step 6's interim clock. A stamped name since step 7's calibration
+ * commit (plan §3.2, K1: `STAMPED_RULES`, the `OverlayRules` union), so `withOverlay` builds its
+ * bundle (`step7Bundle`) and its arms; `ENGINE_RULES` takes it only when its digest is recorded, at
+ * step 7's bundle-record commit (plan §10.1 item 12), and until then `rulesTunables` refuses it by
+ * name (`POCKET_1_S7_REFUSAL`), so no run, export or save is stamped with a digest that later moves.
+ * While its petitions are out (P13, P14, P15, P22, P23 and P24) `checkStamp` refuses every tree whose
+ * leaves need one (`step7Refusal`). `pocketStepOf` maps it to 7.
  */
 export const POCKET_1_S7_RULES = "pocket-1.s7";
 
@@ -199,18 +223,24 @@ export const STEP6_RULES = Object.freeze([POCKET_1_S6_RULES] as const);
 
 export type Step6Rules = (typeof STEP6_RULES)[number];
 
-/**
- * Every rules name this build stamps a bundle with: `ENGINE_RULES`, step 5's two names (plan §1.1)
- * and step 6's (step-6 plan §1.1). `withOverlay`, `checkStamp` and `runOneGame` take any of them, so
- * the step-5 harness's arms and step 6's are stamped and played (`checkStamp` refuses only a step-6
- * arm with the caught escape as contact under the "unseen" answer, which waits on P21); a run, an
- * export or a save names only `ENGINE_RULES` (`engineRulesNamed`, `rulesOfSave`), and `rulesTunables`
- * refuses a step-5 or step-6 name until its bundle is recorded.
- */
-export type StampedRules = EngineRules | Step5Rules | Step6Rules;
+/** Step 7's rules name (step-7 plan §1.1). */
+export const STEP7_RULES = Object.freeze([POCKET_1_S7_RULES] as const);
 
-/** `ENGINE_RULES` then step 5's names, then step 6's, each once (a name joins `ENGINE_RULES` when recorded). */
-export const STAMPED_RULES: readonly StampedRules[] = Object.freeze([...new Set<StampedRules>([...ENGINE_RULES, ...STEP5_RULES, ...STEP6_RULES])]);
+export type Step7Rules = (typeof STEP7_RULES)[number];
+
+/**
+ * Every rules name this build stamps a bundle with: `ENGINE_RULES`, step 5's two names (plan §1.1),
+ * step 6's (step-6 plan §1.1) and step 7's (step-7 plan §1.1). `withOverlay`, `checkStamp` and
+ * `runOneGame` take any of them, so the step-5 harness's arms, step 6's and step 7's are stamped
+ * (`checkStamp` refuses a step-6 arm with the caught escape as contact under the "unseen" answer,
+ * which waits on P21, and every step-7 tree whose leaves need a step-7 petition that is out); a run,
+ * an export or a save names only `ENGINE_RULES` (`engineRulesNamed`, `rulesOfSave`), and
+ * `rulesTunables` refuses a step-5, step-6 or step-7 name until its bundle is recorded.
+ */
+export type StampedRules = EngineRules | Step5Rules | Step6Rules | Step7Rules;
+
+/** `ENGINE_RULES` then step 5's names, then step 6's, then step 7's, each once (a name joins `ENGINE_RULES` when recorded). */
+export const STAMPED_RULES: readonly StampedRules[] = Object.freeze([...new Set<StampedRules>([...ENGINE_RULES, ...STEP5_RULES, ...STEP6_RULES, ...STEP7_RULES])]);
 
 /** A rules name that carries an overlay (every stamped name but `legacy`). */
 export type OverlayRules = Exclude<StampedRules, typeof LEGACY_RULES>;
@@ -241,6 +271,11 @@ export function isStep6Rules(name: string): name is Step6Rules {
   return (STEP6_RULES as readonly string[]).includes(name);
 }
 
+/** Whether a name is step 7's (step-7 plan §1.1). */
+export function isStep7Rules(name: string): name is Step7Rules {
+  return (STEP7_RULES as readonly string[]).includes(name);
+}
+
 /**
  * The rules a run names, checked: absent is `DEFAULT_ENGINE_RULES`; a name this build does not have
  * is refused, so nothing is ever stamped with a word ("default", a typo, a later step's bundle) in
@@ -259,10 +294,10 @@ export function engineRulesNamed(name: string | undefined, where: string): Engin
 /**
  * The rules a stamp names, checked (ADR-089 step 5, plan §1.1): absent is `DEFAULT_ENGINE_RULES`, as
  * `engineRulesNamed`; any name this build stamps is taken (`STAMPED_RULES`, step 5's two included,
- * so the step-5 harness's arms play through `runOneGame`, and step 6's, whose trees `checkStamp`
- * refuses while their petitions are out); any other name is refused with `engineRulesNamed`'s
- * words, naming the harness names this build stamps beside them. A run names its rules through
- * `engineRulesNamed`, never this.
+ * so the step-5 harness's arms play through `runOneGame`, and step 6's and step 7's, whose trees
+ * `checkStamp` refuses while their petitions are out); any other name is refused with
+ * `engineRulesNamed`'s words, naming the harness names this build stamps beside them. A run names
+ * its rules through `engineRulesNamed`, never this.
  */
 export function stampedRulesNamed(name: string | undefined, where: string): StampedRules {
   if (name === undefined) return DEFAULT_ENGINE_RULES;
@@ -270,6 +305,7 @@ export function stampedRulesNamed(name: string | undefined, where: string): Stam
     const harness = [
       [STEP5_RULES.filter((n) => !isEngineRules(n)), "the step-5 harness"],
       [STEP6_RULES.filter((n) => !isEngineRules(n)), "the step-6 harness"],
+      [STEP7_RULES.filter((n) => !isEngineRules(n)), "the step-7 harness"],
     ] as const;
     const stamps = harness.filter(([names]) => names.length > 0).map(([names, who]) => `${names.join(" and ")} for ${who}`);
     throw new EngineRulesError(
@@ -309,7 +345,8 @@ export interface PocketStep4Overlay {
  * `blitzPickup.lateBlock` and `pocket.climbLane` (`PocketStep3Overlay`); and from step 4,
  * `pocket.contact` and `throwExec.motion` (`PocketStep4Overlay`); and from step 5,
  * `pocket.cleanPocket` (`PocketStep5Overlay`); and from step 6, `pocket.outs`
- * (`PocketStep6Overlay`). Step 2's forcing block is `withOverlay`'s fourth argument, as it was.
+ * (`PocketStep6Overlay`); and from step 7, `pocket.sight` and `pocket.feel` (`PocketStep7Overlay`).
+ * Step 2's forcing block is `withOverlay`'s fourth argument, as it was.
  */
 /**
  * ADR-089 step 5's block (plan §1.2), typed from the engine's own `Tunables` as the others are (no new
@@ -328,7 +365,18 @@ export interface PocketStep6Overlay {
   readonly pocket?: Pick<Tunables["pocket"], "outs">;
 }
 
-export type PocketOverlay = Pick<Tunables["passRush"], "beatClock" | "repClock" | "approach"> & PocketStep3Overlay & PocketStep4Overlay & PocketStep5Overlay & PocketStep6Overlay;
+/**
+ * ADR-089 step 7's blocks (step-7 plan §1.2), typed from the engine's own `Tunables` as the others are
+ * (no new engine name, so the engine's step-7 types are read through `Tunables` and never imported by
+ * name): `pocket.sight` (the first half: registration, the alarm, the sidestep, the slide, D15's tie,
+ * step-up sizing, the contact choice and the signs, each a leaf) and `pocket.feel` (the second half:
+ * his guess, his feel for the tackle box, the hemmed-in pick and the grounding answer).
+ */
+export interface PocketStep7Overlay {
+  readonly pocket?: Pick<Tunables["pocket"], "sight" | "feel">;
+}
+
+export type PocketOverlay = Pick<Tunables["passRush"], "beatClock" | "repClock" | "approach"> & PocketStep3Overlay & PocketStep4Overlay & PocketStep5Overlay & PocketStep6Overlay & PocketStep7Overlay;
 
 /** The keys an overlay may carry, in `withOverlay`'s order (the check below keeps it whole). */
 const OVERLAY_KEYS = Object.freeze(["beatClock", "repClock", "approach", "blitzPickup", "pocket", "throwExec"] as const satisfies readonly (keyof PocketOverlay)[]);
@@ -338,7 +386,7 @@ void _everyOverlayKeyListed;
 const OVERLAY_PICKUP_KEYS = Object.freeze(["freeRun", "lateBlock"] as const satisfies readonly (keyof NonNullable<PocketStep3Overlay["blitzPickup"]>)[]);
 const _everyPickupKeyListed: readonly (typeof OVERLAY_PICKUP_KEYS)[number][] = [] as readonly (keyof NonNullable<PocketStep3Overlay["blitzPickup"]>)[];
 void _everyPickupKeyListed;
-const OVERLAY_POCKET_KEYS = Object.freeze(["climbLane", "contact", "cleanPocket", "outs"] as const satisfies readonly (keyof NonNullable<PocketOverlay["pocket"]>)[]);
+const OVERLAY_POCKET_KEYS = Object.freeze(["climbLane", "contact", "cleanPocket", "outs", "sight", "feel"] as const satisfies readonly (keyof NonNullable<PocketOverlay["pocket"]>)[]);
 const _everyPocketKeyListed: readonly (typeof OVERLAY_POCKET_KEYS)[number][] = [] as readonly (keyof NonNullable<PocketOverlay["pocket"]>)[];
 void _everyPocketKeyListed;
 /** The step-4 key under the overlay's `throwExec`. */
@@ -528,6 +576,185 @@ export const OUTS_DEADLINE_PICK = Object.freeze({ runMargin: 1 } as const satisf
 const OUTS_BLOCK = "the outs block (pocket.outs)";
 
 /**
+ * ADR-089 step 7's blocks (step-7 plan §1.2), typed from the engine's own `Tunables` (no new engine
+ * name: the engine's stand-in types, `SightTunables`, `FeelTunables` and their parts, are reached
+ * through `Tunables` and never imported by name, so calibration's engine surface does not grow).
+ * `pocket.sight` is the first half, `pocket.feel` the second.
+ */
+export type PocketSight = NonNullable<Tunables["pocket"]["sight"]>;
+export type PocketFeel = NonNullable<Tunables["pocket"]["feel"]>;
+/** The registration (plan §1.2, "What each registration admits"): LOOKS, FIRST_LOOK or ONE_ROLL. */
+export type SightRegistration = NonNullable<PocketSight["registration"]>;
+export type RegistrationKind = SightRegistration["kind"];
+/** Registration by looks (plan §2.1, J1): the look target and its fixed terms, and the information readings. */
+export type LooksRegistration = Extract<SightRegistration, { readonly kind: "LOOKS" }>;
+/** Revision 2's one roll (plan §2.9, J10, information): its own target and late floor. */
+export type OneRollRegistration = Extract<SightRegistration, { readonly kind: "ONE_ROLL" }>;
+/** What a NEVER man's arrival leaves him (plan §2.2): no choice, or the literal reading (J9). */
+export type NeverReading = LooksRegistration["never"];
+/** What the LATE read penalty counts (plan §2.2): the physical status, or registered threats only (J8). */
+export type ReadPenaltyReading = LooksRegistration["readPenalty"];
+/** A live man's `seen` under sight (plan §2.2). */
+export type SightSeen = LooksRegistration["seen"];
+/** The alarm (plan §2.3, J2): its tables by approach and, at the second grading only, its men. */
+export type SightAlarm = NonNullable<PocketSight["alarm"]>;
+export type ApproachTables = SightAlarm["tables"];
+export type AlarmApproach = keyof ApproachTables;
+export type AlarmTableEntry = ApproachTables[AlarmApproach][number];
+export type AlarmOption = AlarmTableEntry["option"];
+export type AlarmMen = NonNullable<SightAlarm["men"]>;
+/** An appeal as the overlay writes it, in the shape the engine's `appealFrom` reads (plan §1.2). */
+export type AppealSpec = AlarmTableEntry["appeal"];
+/** One term of an appeal: `Math.round((rating - 70) / divisor)`, the rating named by its registry id. */
+export type AppealTerm = AppealSpec["terms"][number];
+export type SightSidestep = NonNullable<PocketSight["sidestep"]>;
+export type SightSlide = NonNullable<PocketSight["slide"]>;
+/** D15's tie, for a slide and an escape (plan §2.5). */
+export type TieBreakRule = NonNullable<PocketSight["tieBreak"]>;
+export type StepUpSizing = NonNullable<PocketSight["stepUpSizing"]>;
+export type StepUpWalk = StepUpSizing["walk"];
+export type ContactChoice = NonNullable<PocketSight["contactChoice"]>;
+export type SightSigns = NonNullable<PocketSight["signs"]>;
+/** His guess (plan §2.12, JF1): the truth, or his guess from pocketFeel. */
+export type GuessReading = PocketFeel["guess"];
+/** AM-21's reading of the tick (CHOSEN, shown): to the tenth, or at most half a second. */
+export type GuessTick = NonNullable<PocketFeel["guessTick"]>;
+/** The miss sizes and the wrong-feel chance, by rating (straight lines between, held beyond). */
+export type FeelCurve = NonNullable<PocketFeel["missSize"]>;
+/** His feel for the tackle box (plan §2.13): the truth, or his feel. */
+export type BoxFeelReading = PocketFeel["boxFeel"];
+/** The owner's tackle-box answer as a leaf: pocketFeel (one rating) or awareness (two judgments). */
+export type BoxRating = NonNullable<PocketFeel["boxRating"]>;
+/** The hemmed-in pick (plan §2.14, JF2). */
+export type FeelHemmed = NonNullable<PocketFeel["hemmed"]>;
+export type HemmedDrill = FeelHemmed["drill"];
+/** The owner's grounding answer as a leaf (plan §2.15): CALL or COUNT. */
+export type GroundingAnswer = NonNullable<PocketFeel["grounding"]>;
+
+/** Every key of every member of a union (a key of LOOKS's registration and ONE_ROLL's alike). */
+type KeysOfUnion<T> = T extends unknown ? keyof T : never;
+
+/**
+ * ADR-089 step 7's closed sets (step-7 plan §1.2), restated from the engine (`sim/pocketRules.ts`, off
+ * the barrel, Iron Rule 1), each in the engine's order, the recommended or filed option first. Each
+ * check below stops compiling if the engine's set grows past its list.
+ */
+export const SIGHT_KEYS = Object.freeze(["registration", "alarm", "sidestep", "slide", "tieBreak", "stepUpSizing", "contactChoice", "signs"] as const satisfies readonly (keyof PocketSight)[]);
+const _everySightKeyListed: readonly (typeof SIGHT_KEYS)[number][] = [] as readonly (keyof PocketSight)[];
+void _everySightKeyListed;
+export const FEEL_KEYS = Object.freeze(["guess", "guessTick", "missSize", "boxFeel", "boxRating", "boxChance", "hemmed", "grounding"] as const satisfies readonly (keyof PocketFeel)[]);
+const _everyFeelKeyListed: readonly (typeof FEEL_KEYS)[number][] = [] as readonly (keyof PocketFeel)[];
+void _everyFeelKeyListed;
+export const REGISTRATION_KINDS = Object.freeze(["LOOKS", "FIRST_LOOK", "ONE_ROLL"] as const satisfies readonly RegistrationKind[]);
+const _everyRegistrationListed: readonly (typeof REGISTRATION_KINDS)[number][] = [] as readonly RegistrationKind[];
+void _everyRegistrationListed;
+export const NEVER_READINGS = Object.freeze(["NO_CHOICE", "LITERAL"] as const satisfies readonly NeverReading[]);
+const _everyNeverListed: readonly (typeof NEVER_READINGS)[number][] = [] as readonly NeverReading[];
+void _everyNeverListed;
+export const READ_PENALTY_READINGS = Object.freeze(["PHYSICAL", "REGISTERED_ONLY"] as const satisfies readonly ReadPenaltyReading[]);
+const _everyReadPenaltyListed: readonly (typeof READ_PENALTY_READINGS)[number][] = [] as readonly ReadPenaltyReading[];
+void _everyReadPenaltyListed;
+export const SIGHT_SEEN = Object.freeze(["FROM_SIGHT"] as const satisfies readonly SightSeen[]);
+const _everySightSeenListed: readonly (typeof SIGHT_SEEN)[number][] = [] as readonly SightSeen[];
+void _everySightSeenListed;
+export const ALARM_MEN = Object.freeze(["WON_REP"] as const satisfies readonly AlarmMen[]);
+const _everyAlarmMenListed: readonly (typeof ALARM_MEN)[number][] = [] as readonly AlarmMen[];
+void _everyAlarmMenListed;
+export const TIE_BREAK_RULES = Object.freeze(["SLIDE_SIDE_THEN_FIRST_READ"] as const satisfies readonly TieBreakRule[]);
+const _everyTieBreakListed: readonly (typeof TIE_BREAK_RULES)[number][] = [] as readonly TieBreakRule[];
+void _everyTieBreakListed;
+export const STEP_UP_WALKS = Object.freeze(["ARC_OR_EDGE_NOT_THROUGH"] as const satisfies readonly StepUpWalk[]);
+const _everyStepUpWalkListed: readonly (typeof STEP_UP_WALKS)[number][] = [] as readonly StepUpWalk[];
+void _everyStepUpWalkListed;
+export const GUESS_READINGS = Object.freeze(["TRUTH", "POCKET_FEEL"] as const satisfies readonly GuessReading[]);
+const _everyGuessListed: readonly (typeof GUESS_READINGS)[number][] = [] as readonly GuessReading[];
+void _everyGuessListed;
+/** AM-21's reading of the tick, the filed one (`TO_THE_TENTH`, CHOSEN, shown) first: the gate's `guessTick` options too. */
+export const GUESS_TICKS = Object.freeze(["TO_THE_TENTH", "AT_MOST_HALF"] as const satisfies readonly GuessTick[]);
+const _everyGuessTickListed: readonly (typeof GUESS_TICKS)[number][] = [] as readonly GuessTick[];
+void _everyGuessTickListed;
+export const BOX_FEEL_READINGS = Object.freeze(["TRUTH", "FEEL"] as const satisfies readonly BoxFeelReading[]);
+const _everyBoxFeelListed: readonly (typeof BOX_FEEL_READINGS)[number][] = [] as readonly BoxFeelReading[];
+void _everyBoxFeelListed;
+export const BOX_RATINGS = Object.freeze(["POCKET_FEEL", "AWARENESS"] as const satisfies readonly BoxRating[]);
+const _everyBoxRatingListed: readonly (typeof BOX_RATINGS)[number][] = [] as readonly BoxRating[];
+void _everyBoxRatingListed;
+export const HEMMED_DRILLS = Object.freeze(["POCKET_BUMP"] as const satisfies readonly HemmedDrill[]);
+const _everyHemmedDrillListed: readonly (typeof HEMMED_DRILLS)[number][] = [] as readonly HemmedDrill[];
+void _everyHemmedDrillListed;
+/** The owner's grounding answer, the recommended one (`CALL`) first: the gate's `grounding` options too. */
+export const GROUNDING_ANSWERS = Object.freeze(["CALL", "COUNT"] as const satisfies readonly GroundingAnswer[]);
+const _everyGroundingListed: readonly (typeof GROUNDING_ANSWERS)[number][] = [] as readonly GroundingAnswer[];
+void _everyGroundingListed;
+/** Every leaf a registration may carry, its kind first, LOOKS's in plan §1.2's order, then ONE_ROLL's own. */
+export const REGISTRATION_KEYS = Object.freeze(["kind", "target", "fromTerm", "traitBonus", "closeness", "latePenalty", "never", "readPenalty", "seen", "lateFloor"] as const satisfies readonly KeysOfUnion<SightRegistration>[]);
+const _everyRegistrationKeyListed: readonly (typeof REGISTRATION_KEYS)[number][] = [] as readonly KeysOfUnion<SightRegistration>[];
+void _everyRegistrationKeyListed;
+/**
+ * What each registration admits beside its kind (plan §1.2, "What each registration admits"): LOOKS
+ * every look leaf, ONE_ROLL its own two, FIRST_LOOK none. Each list is tied to its member's keys.
+ */
+export const REGISTRATION_LEAVES = Object.freeze({
+  LOOKS: Object.freeze(["target", "fromTerm", "traitBonus", "closeness", "latePenalty", "never", "readPenalty", "seen"] as const satisfies readonly Exclude<keyof LooksRegistration, "kind">[]),
+  FIRST_LOOK: Object.freeze([] as const),
+  ONE_ROLL: Object.freeze(["target", "lateFloor"] as const satisfies readonly Exclude<keyof OneRollRegistration, "kind">[]),
+} satisfies Readonly<Record<RegistrationKind, readonly string[]>>);
+const _everyLooksLeafListed: readonly (typeof REGISTRATION_LEAVES.LOOKS)[number][] = [] as readonly Exclude<keyof LooksRegistration, "kind">[];
+void _everyLooksLeafListed;
+const _everyOneRollLeafListed: readonly (typeof REGISTRATION_LEAVES.ONE_ROLL)[number][] = [] as readonly Exclude<keyof OneRollRegistration, "kind">[];
+void _everyOneRollLeafListed;
+/** The approaches the alarm's tables are kept by, in the engine's `ApproachTables` order. */
+export const ALARM_APPROACHES = Object.freeze(["PUSH", "ARC", "THROUGH", "FREE"] as const satisfies readonly AlarmApproach[]);
+const _everyApproachListed: readonly (typeof ALARM_APPROACHES)[number][] = [] as readonly AlarmApproach[];
+void _everyApproachListed;
+/** The options each approach's table admits (AM-20 `approachTables`; ADR-089:822-827), in the filed order. */
+export const ALARM_TABLE_OPTIONS: Readonly<Record<AlarmApproach, readonly AlarmOption[]>> = Object.freeze({
+  PUSH: Object.freeze(["HOLD", "SLIDE_POCKET", "ESCAPE"] as const),
+  ARC: Object.freeze(["STEP_UP", "HOLD", "ESCAPE", "SIDESTEP"] as const),
+  THROUGH: Object.freeze(["SLIDE_POCKET", "ESCAPE", "SIDESTEP", "HOLD"] as const),
+  FREE: Object.freeze(["SIDESTEP", "ESCAPE", "HOLD"] as const),
+});
+/** The hemmed-in pick's two lists, three appeals each in declared order (AM-21 `hemmed`). */
+export const HEMMED_LISTS = Object.freeze({
+  outside: Object.freeze(["THROWAWAY", "LANE", "DRILL"] as const),
+  inside: Object.freeze(["DRILL", "LANE", "FORCE"] as const),
+} satisfies Readonly<Record<keyof Pick<FeelHemmed, "outside" | "inside">, readonly string[]>>);
+const APPEAL_KEYS = Object.freeze(["base", "terms", "perUrgencyStep"] as const satisfies readonly (keyof AppealSpec)[]);
+const _everyAppealKeyListed: readonly (typeof APPEAL_KEYS)[number][] = [] as readonly (keyof AppealSpec)[];
+void _everyAppealKeyListed;
+const APPEAL_TERM_KEYS = Object.freeze(["attr", "divisor"] as const satisfies readonly (keyof AppealTerm)[]);
+const _everyAppealTermKeyListed: readonly (typeof APPEAL_TERM_KEYS)[number][] = [] as readonly (keyof AppealTerm)[];
+void _everyAppealTermKeyListed;
+
+/**
+ * The only values step 7's fixed leaves take, the engine's (CHOSEN: AM-4 for the look, AM-20 for the
+ * parts, AM-21 for the feel); the literal types make each a compile-time check too.
+ */
+export const LOOK_FROM_TERM = Object.freeze({ FRONT: 20, SIDE: 0, BEHIND: -30 } as const satisfies LooksRegistration["fromTerm"]);
+export const LOOK_CLOSENESS = Object.freeze({ perStep: 2, steps: 10, gridTenths: 5 } as const satisfies LooksRegistration["closeness"]);
+export const LOOK_LATE_PENALTY = Object.freeze({ readCapacityDelta: -1 } as const satisfies LooksRegistration["latePenalty"]);
+/** The pocketAwareness trait's +10 in every look (CHOSEN; its budget term retires under LOOKS, plan §2.8). */
+export const LOOK_TRAIT_BONUS = 10 satisfies LooksRegistration["traitBonus"];
+/** Revision 2's band edge, J10's late floor (CHOSEN). */
+export const ONE_ROLL_LATE_FLOOR = -30 satisfies OneRollRegistration["lateFloor"];
+export const SIDESTEP_DIALS = Object.freeze({ windowSeconds: 1.0, boundary: 5, delayBaseSeconds: 0.5, speedPivot: 50, speedDivisor: 50 } as const satisfies Omit<SightSidestep, "appeal">);
+export const SLIDE_DIALS = Object.freeze({ throughDelaySeconds: 0.5, pushDelaySeconds: 1.0, soonerTicks: 1 } as const satisfies Omit<SightSlide, "appeal">);
+export const STEP_UP_YARDS_PER_SECOND = 7 satisfies StepUpSizing["yardsPerSecond"];
+export const PUSH_OR_BLOCKED_BONUS = 10 satisfies ContactChoice["pushOrBlockedBonus"];
+export const SIGHT_SIGNS = Object.freeze({ poiseOffHold: true } as const satisfies SightSigns);
+/** The miss sizes and the wrong-feel chance (AM-21 `missSizes`, plan §2.13; CHOSEN). */
+export const FEEL_CURVE = Object.freeze({ at30: 0.33, at50: 0.25, at70: 0.1 } as const satisfies FeelCurve);
+/** The hemmed-in FORCE's raise of the escape target's sum (AM-21 `hemmed`, CHOSEN). */
+export const FORCE_TARGET_RAISE = 10 satisfies FeelHemmed["forceTargetRaise"];
+/** The rating the second half reads, by registry id (petition P19). */
+export const POCKET_FEEL_ID = "pocketFeel";
+
+/** What step 7's blocks are called in a refusal, in the engine's words. */
+const SIGHT_BLOCK = "the sight block (pocket.sight)";
+const FEEL_BLOCK = "the feel block (pocket.feel)";
+const CONTACT_BLOCK = "the contact block (pocket.contact)";
+
+/**
  * Petition P17 (ADR-089 step-3 plan §3.4): the doc text for the late block's rolled tick on shape L.
  * The owner's typed yes (2026-10-31 14:38:53Z) landed it in contracts (c340520), and E4b flipped this
  * constant and the engine's (`P17_IN_CONTRACTS`, `sim/pocketRules.ts`) in one commit, so a late block
@@ -632,8 +859,8 @@ export type Step6Petitions = { readonly [P in Step6Petition]?: boolean };
 /** Every step-6 petition granted, P21 among them: the tests' set for building a step-6 arm under the unseen answer. */
 export const STEP6_PETITIONS_GRANTED: Required<Step6Petitions> = Object.freeze({ P9: true, P10: true, P11: true, P12: true, P20: true, P21: true });
 
-/** The petitions `checkStamp` reads: step 4's and step 6's (one left out reads as its constant). */
-export type StampPetitions = Step4Petitions & Step6Petitions;
+/** The petitions `checkStamp` reads: step 4's, step 6's and step 7's (one left out reads as its constant). */
+export type StampPetitions = Step4Petitions & Step6Petitions & Step7LeafPetitions;
 
 /** Each step-6 petition's state under `petitions` (the constants when none is given), in `STEP6_PETITION_NAMES`' order. */
 export function step6PetitionsUnder(petitions: Step6Petitions = {}): Readonly<Record<Step6Petition, boolean>> {
@@ -651,6 +878,62 @@ export function step6PetitionsUnder(petitions: Step6Petitions = {}): Readonly<Re
 export function step6PetitionsIn(petitions: Step6Petitions = {}): boolean {
   const p = step6PetitionsUnder(petitions);
   return p.P9 && p.P10 && p.P11 && p.P12;
+}
+
+/**
+ * ADR-089 step 7 (step-7 plan §1.2, §10.1 item 5; `petitions.md`): the contract petitions the sight and
+ * feel blocks wait on, restated from the engine (`P13_IN_CONTRACTS` to `P15_IN_CONTRACTS` and
+ * `P22_IN_CONTRACTS` to `P24_IN_CONTRACTS` in `sim/pocketRules.ts`, off the barrel;
+ * `engineRulesS7.test.ts` reads the engine's from its source and fails while they differ). The parts
+ * write:
+ *  - P13: the `pocket_sense` CHECK kind, one look, and the labels its roll accounting writes (the
+ *    alarm's `:alarm`, the contact choice's `:contact`);
+ *  - P14: QB_DECISION SLIDE_POCKET;
+ *  - P15: QB_DECISION SIDESTEP, and the `:dodge` contest;
+ *  - P22: the `pocket_feel` CHECK kind (his guess) and the `box_feel` kind (his feel for the box);
+ *  - P23: the grounding call's FOUL, the officials' roll, the PENALTY_OPTION and the PENALTY, whose
+ *    `rollRef` docs name the CHECK that made the foul (the call only);
+ *  - P24: the hemmed-in pick's drill, its throwaway's cause and its CHECK's `rollRef`, in the docs.
+ * All six are false: the owner has given neither half's typed yes for them. The gate is per leaf, as
+ * the engine's `step7Gate` is (`step7Refusal`): a registration of LOOKS or ONE_ROLL, the alarm or the
+ * contact choice while P13 is out; the slide while P14 is; the sidestep while P15 is; his guess from
+ * pocketFeel or his feel for the tackle box while P22 is; the hemmed-in pick while P24 is; the
+ * grounding call while P23 is. A registration of FIRST_LOOK alone, D15's tie, the step-up sizing, the
+ * signs, the guess and the box feel at the truth and the grounding count wait on none. P21 (above)
+ * stays step 6's check alone, as in the engine. A test grants any of them through its own
+ * `Step7LeafPetitions`; nothing outside a test passes one. At the lift each granted flag turns true
+ * with the engine's, in one commit.
+ */
+export const P13_IN_CONTRACTS = false;
+export const P14_IN_CONTRACTS = false;
+export const P15_IN_CONTRACTS = false;
+export const P22_IN_CONTRACTS = false;
+export const P23_IN_CONTRACTS = false;
+export const P24_IN_CONTRACTS = false;
+
+/** Step 7's petitions with a flag, in the engine's order: the first half's three, then the second half's three. */
+export const STEP7_LEAF_PETITION_NAMES = Object.freeze(["P13", "P14", "P15", "P22", "P23", "P24"] as const);
+export type Step7LeafPetition = (typeof STEP7_LEAF_PETITION_NAMES)[number];
+
+/**
+ * A test's own set of the step-7 petitions (one left out reads as its constant), as `step7Refusal`,
+ * `checkStamp` and the engine's `pocketRulesUnder` take one. No caller outside a test passes one.
+ */
+export type Step7LeafPetitions = { readonly [P in Step7LeafPetition]?: boolean };
+
+/** Every step-7 petition granted: the tests' set for building a step-7 tree past the gate. */
+export const STEP7_LEAF_PETITIONS_GRANTED: Required<Step7LeafPetitions> = Object.freeze({ P13: true, P14: true, P15: true, P22: true, P23: true, P24: true });
+
+/** Each step-7 petition's state under `petitions` (the constants when none is given), in `STEP7_LEAF_PETITION_NAMES`' order. */
+export function step7LeafPetitionsUnder(petitions: Step7LeafPetitions = {}): Readonly<Record<Step7LeafPetition, boolean>> {
+  return Object.freeze({
+    P13: petitions.P13 ?? P13_IN_CONTRACTS,
+    P14: petitions.P14 ?? P14_IN_CONTRACTS,
+    P15: petitions.P15 ?? P15_IN_CONTRACTS,
+    P22: petitions.P22 ?? P22_IN_CONTRACTS,
+    P23: petitions.P23 ?? P23_IN_CONTRACTS,
+    P24: petitions.P24 ?? P24_IN_CONTRACTS,
+  });
 }
 
 /**
@@ -1041,6 +1324,92 @@ export const POCKET_1_S7_REFUSAL =
   "so no run, export or save names it before then (ADR-089 step 7, plan §1.1)";
 
 /**
+ * AM-4's look target (step-7 plan §2.1, AM-20 `target`): the value that puts the EARLY share of FRONT
+ * and SIDE threats nearest 0.90 on H0's streams, generated league, seed set 1, one value for both
+ * leagues (CHOSEN). It is measured after the lift and before `pocket-1.s7` is recorded (plan §9's
+ * `--look-target`), so in this build it is a named placeholder, never a guessed number: while it is
+ * unset no LOOKS registration is built (`sightBlockOf`), so `pocket-1.s7`'s bundle and every arm that
+ * draws looks are refused before they are built.
+ */
+export const POCKET_1_S7_LOOK_TARGET = undefined as number | undefined;
+
+/**
+ * J10's one-roll target (step-7 plan §2.9, AM-20 `target`): revision 2's single roll at its own M7
+ * target, set by the same rule and the same command as the look target. A named placeholder too:
+ * while it is unset no ONE_ROLL registration is built, so J10 is refused before it is built.
+ */
+export const POCKET_1_S7_ONE_ROLL_TARGET = undefined as number | undefined;
+
+/** The two measured targets a sight block reads: `look` for LOOKS, `oneRoll` for ONE_ROLL (each absent while unmeasured). */
+export interface Step7Targets {
+  readonly look?: number;
+  readonly oneRoll?: number;
+}
+
+/**
+ * This build's targets as recorded (`POCKET_1_S7_LOOK_TARGET`, `POCKET_1_S7_ONE_ROLL_TARGET`): none
+ * yet. Every builder reads them by default; a test's own targets are a seam for its unit tests on
+ * fixtures, never a run's.
+ */
+export function recordedStep7Targets(): Step7Targets {
+  return Object.freeze({
+    ...(POCKET_1_S7_LOOK_TARGET === undefined ? {} : { look: POCKET_1_S7_LOOK_TARGET }),
+    ...(POCKET_1_S7_ONE_ROLL_TARGET === undefined ? {} : { oneRoll: POCKET_1_S7_ONE_ROLL_TARGET }),
+  });
+}
+
+/** Why a LOOKS registration is not built while the look target is unmeasured (`sightBlockOf`). */
+export const POCKET_1_S7_LOOK_TARGET_REFUSAL =
+  "the look target (pocket.sight.registration.target under LOOKS) is not measured: M7 sets it on H0's streams after the lift and before pocket-1.s7 is recorded " +
+  "(step-7 plan §9's --look-target), so POCKET_1_S7_LOOK_TARGET is unset and no block with looks is built (ADR-089 step 7, plan §3.2 K1)";
+
+/** Why a ONE_ROLL registration (J10) is not built while its target is unmeasured (`sightBlockOf`). */
+export const POCKET_1_S7_ONE_ROLL_TARGET_REFUSAL =
+  "J10's one-roll target (pocket.sight.registration.target under ONE_ROLL) is not measured: M7 sets it with the look target, after the lift and before pocket-1.s7 is recorded " +
+  "(step-7 plan §9's --look-target), so POCKET_1_S7_ONE_ROLL_TARGET is unset and no one-roll block is built (ADR-089 step 7, plan §3.2 K1)";
+
+/**
+ * The owner's tackle-box answer (step-7 plan §2.13; `filing.md` §8.3): `ONE_RATING`, pocketFeel
+ * carries his feel for the box, or `TWO_JUDGMENTS`, awareness does. The recommended one first: the
+ * gate's `tackleBox` options too (`STEP7_SECOND_HALF_ANSWERS`).
+ */
+export const TACKLE_BOX_ANSWERS = Object.freeze(["ONE_RATING", "TWO_JUDGMENTS"] as const);
+export type TackleBoxAnswer = (typeof TACKLE_BOX_ANSWERS)[number];
+
+/** The rating each tackle-box answer builds behind `pocket.feel.boxRating`. */
+export const BOX_RATING_OF = Object.freeze({ ONE_RATING: "POCKET_FEEL", TWO_JUDGMENTS: "AWARENESS" } as const satisfies Readonly<Record<TackleBoxAnswer, BoxRating>>);
+const _everyBoxRatingBuilt: readonly (typeof BOX_RATING_OF)[TackleBoxAnswer][] = [] as readonly BoxRating[];
+void _everyBoxRatingBuilt;
+
+/**
+ * One option of each of the second half's three answers (step-7 plan §1.2, §4.4; `filing.md` §8.2,
+ * §8.3): the owner's tackle box and grounding, and AM-21's filed reading of the tick (CHOSEN, shown,
+ * not asked). The engine builds every option behind a leaf (`pocket.feel.boxRating`, `.grounding`,
+ * `.guessTick`), so a bundle or an arm is built under any of them (`feelBlockOf`); AM-21's answers
+ * pick the graded one, and `step7.ts`'s gate holds the two equal at compile time.
+ */
+export interface FeelOptions {
+  readonly tackleBox: TackleBoxAnswer;
+  readonly grounding: GroundingAnswer;
+  readonly guessTick: GuessTick;
+}
+
+/**
+ * The recommended answers (step-7 plan §0, §14; the owner's two cards, each with its recommended
+ * option first): ONE_RATING and CALL, with the tick to the tenth as AM-21 files it. The bundle's
+ * default and every arm's, never the owner's answer: AM-21 files the answers, and the bundle is
+ * recorded on them.
+ */
+export const RECOMMENDED_FEEL_OPTIONS: FeelOptions = Object.freeze({ tackleBox: "ONE_RATING", grounding: "CALL", guessTick: "TO_THE_TENTH" });
+
+/** Every combination of the three (2 x 2 x 2 = 8), each list in its order, so the recommended one comes first. */
+export function everyFeelOptions(): readonly FeelOptions[] {
+  const out: FeelOptions[] = [];
+  for (const tackleBox of TACKLE_BOX_ANSWERS) for (const grounding of GROUNDING_ANSWERS) for (const guessTick of GUESS_TICKS) out.push(Object.freeze({ tackleBox, grounding, guessTick }));
+  return Object.freeze(out);
+}
+
+/**
  * One option of each of the owner's three questions (step-6 plan §4.3; `filing.md` §4.4): the spent
  * case (`pocket.outs.escapeCap.whenSpent`), the scramble start (`pocket.outs.scrambleStart`) and a
  * caught escape's `seen` (`pocket.outs.caughtSeen`). The engine builds every option behind a leaf, so
@@ -1159,6 +1528,264 @@ export function step6OverlayWith(outs: PocketOuts): PocketOverlay {
  */
 export const POCKET_1_S6_OVERLAY: PocketOverlay = step6OverlayWith(POCKET_1_S6_OUTS);
 
+// --- step 7's blocks (step-7 plan §1.2, §5) ---------------------------------------------------------
+
+/** One term of an appeal: `Math.round((rating - 70) / divisor)`, the rating by its registry id. */
+const term = (attr: string, divisor: number): AppealTerm => Object.freeze({ attr, divisor });
+/** An appeal: a base, its terms and its urgency slope (the engine's `appealFrom` spec). */
+const appeal = (base: number, terms: readonly AppealTerm[], perUrgencyStep: number): AppealSpec => Object.freeze({ base, terms: Object.freeze([...terms]), perUrgencyStep });
+
+/**
+ * The terms and urgency slope each option of the alarm's and must act's tables keeps (AM-20
+ * `approachTables`: "the base set by the table, the terms and slope as today where the option has
+ * them"). HOLD's, STEP_UP's and ESCAPE's are today's (`DEFAULT_TUNABLES.pocketMovement.appeal`'s
+ * `standIn`, `stepUp` and `escape`, restated, a test ties them); SLIDE_POCKET carries no rating term
+ * and STEP_UP's slope, SIDESTEP no rating term and a slope of 0 (CHOSEN). ESCAPE's no-climb-lane bonus
+ * is not an appeal leaf: it applies as today, read from the tunables.
+ */
+export const TABLE_OPTION_TERMS: Readonly<Record<AlarmOption, { readonly terms: readonly AppealTerm[]; readonly perUrgencyStep: number }>> = Object.freeze({
+  HOLD: Object.freeze({ terms: Object.freeze([term("poise", 2), term("pocketPatience", 2)]), perUrgencyStep: -6 }),
+  STEP_UP: Object.freeze({ terms: Object.freeze([term("awareness", 3), term("pocketPatience", 3)]), perUrgencyStep: -2 }),
+  ESCAPE: Object.freeze({ terms: Object.freeze([term("mobility", 1.5), term("improvisation", 1.5)]), perUrgencyStep: 5 }),
+  SLIDE_POCKET: Object.freeze({ terms: Object.freeze([]), perUrgencyStep: -2 }),
+  SIDESTEP: Object.freeze({ terms: Object.freeze([]), perUrgencyStep: 0 }),
+});
+
+/**
+ * The alarm's and must act's base appeals by approach (AM-20 `approachTables`, CHOSEN, ADR-089:822-827),
+ * each table in its written order, which ties keep: PUSH: HOLD 60, SLIDE_POCKET 45, ESCAPE 20. ARC:
+ * STEP_UP 60, HOLD 45, ESCAPE 25, SIDESTEP 40. THROUGH: SLIDE_POCKET 60, ESCAPE 40, SIDESTEP 40, HOLD 30.
+ * FREE: SIDESTEP 60, ESCAPE 45, HOLD 30.
+ */
+export const FILED_TABLE_BASES: Readonly<Record<AlarmApproach, readonly (readonly [AlarmOption, number])[]>> = Object.freeze({
+  PUSH: Object.freeze([Object.freeze(["HOLD", 60] as const), Object.freeze(["SLIDE_POCKET", 45] as const), Object.freeze(["ESCAPE", 20] as const)]),
+  ARC: Object.freeze([Object.freeze(["STEP_UP", 60] as const), Object.freeze(["HOLD", 45] as const), Object.freeze(["ESCAPE", 25] as const), Object.freeze(["SIDESTEP", 40] as const)]),
+  THROUGH: Object.freeze([Object.freeze(["SLIDE_POCKET", 60] as const), Object.freeze(["ESCAPE", 40] as const), Object.freeze(["SIDESTEP", 40] as const), Object.freeze(["HOLD", 30] as const)]),
+  FREE: Object.freeze([Object.freeze(["SIDESTEP", 60] as const), Object.freeze(["ESCAPE", 45] as const), Object.freeze(["HOLD", 30] as const)]),
+});
+
+/** SIDESTEP's own appeal where no table applies (AM-20 `sidestep`, J3; CHOSEN): base 40, no rating term, slope 0. */
+export const FILED_SIDESTEP_APPEAL: AppealSpec = appeal(40, [], 0);
+/** The slide's own appeal where no table applies (AM-20 `slide`, J4; CHOSEN): base 55, no rating term, slope -2. */
+export const FILED_SLIDE_APPEAL: AppealSpec = appeal(55, [], -2);
+/** FIGHT's appeal at contact (AM-20 `contactChoice`, J6; CHOSEN): base 40, strength and agility at a divisor of 5, slope 0. */
+export const FILED_FIGHT_APPEAL: AppealSpec = appeal(40, [term("strength", 5), term("agility", 5)], 0);
+
+/**
+ * The hemmed-in pick's appeals (AM-21 `hemmed`, JF2; CHOSEN), each list in declared order
+ * (`HEMMED_LISTS`), every slope 0: feeling OUTSIDE, THROWAWAY 68 + decisionMaking/4, LANE 55 +
+ * pocketFeel/2, DRILL 38 + decisionMaking/4; feeling INSIDE, DRILL 55 + decisionMaking/2, LANE 55 +
+ * pocketFeel/2, FORCE 35 - discipline/2 (a divisor of -2).
+ */
+export const FILED_HEMMED_OUTSIDE: readonly AppealSpec[] = Object.freeze([appeal(68, [term("decisionMaking", 4)], 0), appeal(55, [term(POCKET_FEEL_ID, 2)], 0), appeal(38, [term("decisionMaking", 4)], 0)]);
+export const FILED_HEMMED_INSIDE: readonly AppealSpec[] = Object.freeze([appeal(55, [term("decisionMaking", 2)], 0), appeal(55, [term(POCKET_FEEL_ID, 2)], 0), appeal(35, [term("discipline", -2)], 0)]);
+
+/**
+ * The alarm's tables a sight block's parts admit (AM-20 `approachTables`; plan §2.3): the filed
+ * tables, less every SLIDE_POCKET row without the slide part and every SIDESTEP row without the
+ * sidestep part (a table may name an option only with the part that holds its delays). With both
+ * parts they are the filed tables; with neither they are J2's. No table is ever left empty.
+ */
+function alarmTablesFor(slide: boolean, sidestep: boolean): ApproachTables {
+  const rowsOf = (approach: AlarmApproach): readonly AlarmTableEntry[] =>
+    Object.freeze(
+      FILED_TABLE_BASES[approach]
+        .filter(([option]) => (option !== "SLIDE_POCKET" || slide) && (option !== "SIDESTEP" || sidestep))
+        .map(([option, base]) => Object.freeze({ option, appeal: appeal(base, TABLE_OPTION_TERMS[option].terms, TABLE_OPTION_TERMS[option].perUrgencyStep) })),
+    );
+  return Object.freeze({ PUSH: rowsOf("PUSH"), ARC: rowsOf("ARC"), THROUGH: rowsOf("THROUGH"), FREE: rowsOf("FREE") });
+}
+
+/** The filed approach tables (AM-20 `approachTables`), every row: J0's, with the slide and the sidestep. */
+export const FILED_APPROACH_TABLES: ApproachTables = alarmTablesFor(true, true);
+
+/**
+ * A part of the sight block an arm turns on (step-7 plan §2.1 to §2.8, one leaf each), in plan §1.2's
+ * order: the registration, the alarm, the sidestep, the slide, D15's tie, the step-up sizing, the
+ * contact choice and the signs.
+ */
+export const SIGHT_PARTS = SIGHT_KEYS;
+export type SightPart = (typeof SIGHT_PARTS)[number];
+
+/**
+ * The registration and its information readings a sight block is built under (step-7 plan §2.1,
+ * §2.2, §2.9): LOOKS with no choice and the physical read penalty is the design (J0); FIRST_LOOK is
+ * J2's alarm alone, ONE_ROLL J10's; `never` LITERAL is J9's, `readPenalty` REGISTERED_ONLY J8's (both
+ * LOOKS's readings only).
+ */
+export interface SightOptions {
+  readonly registration: RegistrationKind;
+  readonly never: NeverReading;
+  readonly readPenalty: ReadPenaltyReading;
+}
+
+/** The design's registration (plan §1.2): LOOKS, NO_CHOICE, PHYSICAL. */
+export const DESIGN_SIGHT_OPTIONS: SightOptions = Object.freeze({ registration: "LOOKS", never: "NO_CHOICE", readPenalty: "PHYSICAL" });
+
+function registrationOf(options: SightOptions, targets: Step7Targets): SightRegistration {
+  if (!(REGISTRATION_KINDS as readonly string[]).includes(options.registration)) {
+    throw new RangeError(`sightBlockOf: no registration ${String(options.registration)} (${REGISTRATION_KINDS.join(", ")})`);
+  }
+  if (options.registration !== "LOOKS" && (options.never !== DESIGN_SIGHT_OPTIONS.never || options.readPenalty !== DESIGN_SIGHT_OPTIONS.readPenalty)) {
+    throw new RangeError(`sightBlockOf: the readings never and readPenalty are LOOKS's (J8, J9), and the registration ${options.registration} carries neither`);
+  }
+  switch (options.registration) {
+    case "LOOKS":
+      if (targets.look === undefined) throw new EngineRulesError(`sightBlockOf: ${POCKET_1_S7_LOOK_TARGET_REFUSAL}`);
+      return {
+        kind: "LOOKS",
+        target: targets.look,
+        fromTerm: { ...LOOK_FROM_TERM },
+        traitBonus: LOOK_TRAIT_BONUS,
+        closeness: { ...LOOK_CLOSENESS },
+        latePenalty: { ...LOOK_LATE_PENALTY },
+        never: options.never,
+        readPenalty: options.readPenalty,
+        seen: "FROM_SIGHT",
+      };
+    case "FIRST_LOOK":
+      return { kind: "FIRST_LOOK" };
+    case "ONE_ROLL":
+      if (targets.oneRoll === undefined) throw new EngineRulesError(`sightBlockOf: ${POCKET_1_S7_ONE_ROLL_TARGET_REFUSAL}`);
+      return { kind: "ONE_ROLL", target: targets.oneRoll, lateFloor: ONE_ROLL_LATE_FLOOR };
+  }
+}
+
+/**
+ * The sight block `parts` give (step-7 plan §1.2, §5.1): each part's leaf present when the part is
+ * named, at its CHOSEN values (AM-4, AM-20), and absent otherwise; the registration's kind and its
+ * readings from `options` (the design's by default); the alarm's tables less the options whose part
+ * is not named (`alarmTablesFor`). No part is the block with every part off (it plays step 6's sight,
+ * P-18c's all-off case). A LOOKS registration reads the look target and a ONE_ROLL one J10's target
+ * (`targets`, this build's recorded ones by default): while the one it reads is unmeasured the block
+ * is refused before it is built, never built on a guessed number. Each part once, from `SIGHT_PARTS`;
+ * a block the engine refuses (a contact choice with no contact block, say) is refused by
+ * `withOverlay` with the engine's words, not here. Frozen.
+ */
+export function sightBlockOf(parts: readonly SightPart[], options: SightOptions = DESIGN_SIGHT_OPTIONS, targets: Step7Targets = recordedStep7Targets()): PocketSight {
+  const on = new Set<SightPart>();
+  for (const part of parts) {
+    if (!(SIGHT_PARTS as readonly string[]).includes(part)) throw new RangeError(`sightBlockOf: no sight part ${String(part)} (${SIGHT_PARTS.join(", ")})`);
+    if (on.has(part)) throw new RangeError(`sightBlockOf: the part ${part} is named twice`);
+    on.add(part);
+  }
+  const block: PocketSight = {
+    ...(on.has("registration") ? { registration: registrationOf(options, targets) } : {}),
+    ...(on.has("alarm") ? { alarm: { tables: alarmTablesFor(on.has("slide"), on.has("sidestep")) } } : {}),
+    ...(on.has("sidestep") ? { sidestep: { ...SIDESTEP_DIALS, appeal: FILED_SIDESTEP_APPEAL } } : {}),
+    ...(on.has("slide") ? { slide: { ...SLIDE_DIALS, appeal: FILED_SLIDE_APPEAL } } : {}),
+    ...(on.has("tieBreak") ? { tieBreak: TIE_BREAK_RULES[0] } : {}),
+    ...(on.has("stepUpSizing") ? { stepUpSizing: { yardsPerSecond: STEP_UP_YARDS_PER_SECOND, walk: STEP_UP_WALKS[0] } } : {}),
+    ...(on.has("contactChoice") ? { contactChoice: { fight: FILED_FIGHT_APPEAL, pushOrBlockedBonus: PUSH_OR_BLOCKED_BONUS } } : {}),
+    ...(on.has("signs") ? { signs: { ...SIGHT_SIGNS } } : {}),
+  };
+  return deepFreeze(copyData(block));
+}
+
+/**
+ * A part of the feel block an arm turns on (step-7 plan §2.12 to §2.15), in plan §1.2's order: his
+ * guess from pocketFeel (with the tick reading and the miss sizes), his feel for the tackle box (with
+ * the answer's rating and the wrong-feel chance), the hemmed-in pick and the grounding answer. A part
+ * left out is at the truth (the guess, the box feel) or absent (the pick, the grounding).
+ */
+export const FEEL_PARTS = Object.freeze(["guess", "boxFeel", "hemmed", "grounding"] as const);
+export type FeelPart = (typeof FEEL_PARTS)[number];
+
+/**
+ * The feel block `parts` give under `options` (step-7 plan §1.2, §5.3): the guess from pocketFeel with
+ * `options.guessTick` and the miss sizes when the guess is named, else the truth; the feel for the
+ * tackle box with the rating `options.tackleBox` builds (`BOX_RATING_OF`) and the wrong-feel chance
+ * when it is named, else the truth; the hemmed-in pick at AM-21's values when named; and the grounding
+ * answer `options.grounding` when named. No part is the block at the truth (JFE's, and P-18c's). Each
+ * part once, from `FEEL_PARTS`, and each option from its list; a part the engine refuses without
+ * another (the box feel or the grounding without the hemmed-in pick) is refused by `withOverlay` with
+ * the engine's words, not here. Frozen.
+ */
+export function feelBlockOf(parts: readonly FeelPart[], options: FeelOptions = RECOMMENDED_FEEL_OPTIONS): PocketFeel {
+  const on = new Set<FeelPart>();
+  for (const part of parts) {
+    if (!(FEEL_PARTS as readonly string[]).includes(part)) throw new RangeError(`feelBlockOf: no feel part ${String(part)} (${FEEL_PARTS.join(", ")})`);
+    if (on.has(part)) throw new RangeError(`feelBlockOf: the part ${part} is named twice`);
+    on.add(part);
+  }
+  const answer = (value: string, list: readonly string[], question: string): void => {
+    if (!list.includes(value)) throw new RangeError(`feelBlockOf: the ${question} answer ${String(value)} is not one of ${list.join(", ")}`);
+  };
+  answer(options.tackleBox, TACKLE_BOX_ANSWERS, "tackle-box");
+  answer(options.grounding, GROUNDING_ANSWERS, "grounding");
+  answer(options.guessTick, GUESS_TICKS, "tick");
+  const block: PocketFeel = {
+    guess: on.has("guess") ? "POCKET_FEEL" : "TRUTH",
+    ...(on.has("guess") ? { guessTick: options.guessTick, missSize: { ...FEEL_CURVE } } : {}),
+    boxFeel: on.has("boxFeel") ? "FEEL" : "TRUTH",
+    ...(on.has("boxFeel") ? { boxRating: BOX_RATING_OF[options.tackleBox], boxChance: { ...FEEL_CURVE } } : {}),
+    ...(on.has("hemmed") ? { hemmed: { outside: FILED_HEMMED_OUTSIDE, inside: FILED_HEMMED_INSIDE, forceTargetRaise: FORCE_TARGET_RAISE, drill: HEMMED_DRILLS[0] } } : {}),
+    ...(on.has("grounding") ? { grounding: options.grounding } : {}),
+  };
+  return deepFreeze(copyData(block));
+}
+
+/**
+ * `pocket-1.s7`'s outs block (step-7 plan §1.2): `pocket-1.s6`'s, every part on at the recommended
+ * options, with the blocked catcher's `seen` at `UNSEEN_IF_UNREGISTERED`, so a blocked catcher he has
+ * not registered is unseen as a live one is under sight. That leaf needs P21, so every tree carrying
+ * it is refused before any game while P21 is out (`step6Refusal`).
+ */
+export const POCKET_1_S7_OUTS: PocketOuts = outsBlockOf(OUTS_PARTS, Object.freeze({ ...RECOMMENDED_OUTS_OPTIONS, seen: "UNSEEN_IF_UNREGISTERED" }));
+
+/**
+ * `pocket-1.s7`'s sight block (step-7 plan §1.2): every first-half part, LOOKS at the look target, with
+ * no choice and the physical read penalty. `undefined` while the look target is unmeasured
+ * (`POCKET_1_S7_LOOK_TARGET`), so the bundle is refused (`step7DesignBlocks`).
+ */
+export const POCKET_1_S7_SIGHT: PocketSight | undefined = POCKET_1_S7_LOOK_TARGET === undefined ? undefined : sightBlockOf(SIGHT_PARTS);
+
+/**
+ * `pocket-1.s7`'s feel block (step-7 plan §1.2): every second-half part under the recommended answers
+ * (`RECOMMENDED_FEEL_OPTIONS`: ONE_RATING, CALL, the tick to the tenth). A default, never the owner's
+ * answer: AM-21 files the answers, and the bundle is recorded on them.
+ */
+export const POCKET_1_S7_FEEL: PocketFeel = feelBlockOf(FEEL_PARTS);
+
+/**
+ * A step-7 tree's three blocks (step-7 plan §1.1, §5): the outs block (`POCKET_1_S7_OUTS` for every
+ * arm on J0 or JF; `POCKET_1_S6_OUTS` and its SEEN for the part-alone arms on H0's tree), and the sight
+ * and feel blocks when the tree carries them.
+ */
+export interface Step7Blocks {
+  readonly outs: PocketOuts;
+  readonly sight?: PocketSight;
+  readonly feel?: PocketFeel;
+}
+
+/**
+ * `pocket-1.s5a`'s overlay with step 7's blocks in its `pocket` (step-7 plan §1.1): step 6's overlay with
+ * `blocks.outs` for its outs, and `blocks.sight` and `blocks.feel` when given (each added only when
+ * given, never as `undefined`). Frozen; `withOverlay` checks the closed set and the dials.
+ */
+export function step7OverlayWith(blocks: Step7Blocks): PocketOverlay {
+  return deepFreeze({
+    ...POCKET_1_S5A_OVERLAY,
+    pocket: {
+      ...POCKET_1_S5A_OVERLAY.pocket,
+      outs: copyData(blocks.outs),
+      ...(blocks.sight === undefined ? {} : { sight: copyData(blocks.sight) }),
+      ...(blocks.feel === undefined ? {} : { feel: copyData(blocks.feel) }),
+    },
+  });
+}
+
+/**
+ * `pocket-1.s7`'s blocks (step-7 plan §1.1): `POCKET_1_S7_OUTS`, every sight part at the design's
+ * registration and every feel part under `feelOptions` (the recommended answers by default). The look
+ * target is read from `targets` (this build's recorded one by default): while it is unmeasured the
+ * blocks are refused before any is built, so the bundle and every arm built on them are too.
+ */
+export function step7DesignBlocks(targets: Step7Targets = recordedStep7Targets(), feelOptions: FeelOptions = RECOMMENDED_FEEL_OPTIONS): Step7Blocks {
+  if (targets.look === undefined) throw new EngineRulesError(`${POCKET_1_S7_RULES}'s blocks are refused before they are built: ${POCKET_1_S7_LOOK_TARGET_REFUSAL}`);
+  return Object.freeze({ outs: POCKET_1_S7_OUTS, sight: sightBlockOf(SIGHT_PARTS, DESIGN_SIGHT_OPTIONS, targets), feel: feelBlockOf(FEEL_PARTS, feelOptions) });
+}
+
 /** A block clock for a step-5 overlay: shape S's `beatClock` or shape L's `repClock`, one of them. */
 export type Step5Clock = Pick<PocketOverlay, "beatClock"> | Pick<PocketOverlay, "repClock">;
 
@@ -1186,7 +1813,7 @@ export function overlayDigestOf(tunables: Tunables): string {
 
 /**
  * Every `pocket-1` block, by path, in a fixed order: the `passRush` blocks (step 1), `pocket.forcing`
- * (step 2), step 3's three, step 4's two, step 5's one and step 6's one.
+ * (step 2), step 3's three, step 4's two, step 5's one, step 6's one and step 7's two.
  */
 export const POCKET_BLOCKS = Object.freeze([
   "passRush.beatClock",
@@ -1200,6 +1827,8 @@ export const POCKET_BLOCKS = Object.freeze([
   "throwExec.motion",
   "pocket.cleanPocket",
   "pocket.outs",
+  "pocket.sight",
+  "pocket.feel",
 ] as const);
 export type PocketBlock = (typeof POCKET_BLOCKS)[number];
 
@@ -1218,6 +1847,10 @@ export type Step5Block = (typeof STEP5_BLOCKS)[number];
 /** Step 6's block (step-6 plan §1.2), in `POCKET_BLOCKS`' order. */
 export const STEP6_BLOCKS = Object.freeze(["pocket.outs"] as const satisfies readonly PocketBlock[]);
 export type Step6Block = (typeof STEP6_BLOCKS)[number];
+
+/** Step 7's blocks (step-7 plan §1.2), in `POCKET_BLOCKS`' order: the first half's, then the second's. */
+export const STEP7_BLOCKS = Object.freeze(["pocket.sight", "pocket.feel"] as const satisfies readonly PocketBlock[]);
+export type Step7Block = (typeof STEP7_BLOCKS)[number];
 
 /** A block's value in a tunables tree (undefined when absent). */
 function blockValue(tunables: Tunables, block: PocketBlock): unknown {
@@ -1244,6 +1877,10 @@ function blockValue(tunables: Tunables, block: PocketBlock): unknown {
       return tunables.pocket.cleanPocket;
     case "pocket.outs":
       return tunables.pocket.outs;
+    case "pocket.sight":
+      return tunables.pocket.sight;
+    case "pocket.feel":
+      return tunables.pocket.feel;
     default: {
       const unhandled: never = block;
       throw new EngineRulesError(`no pocket-1 block ${String(unhandled)}`);
@@ -1254,8 +1891,9 @@ function blockValue(tunables: Tunables, block: PocketBlock): unknown {
 /**
  * The `pocket-1` blocks a tunables tree carries, by path, in `POCKET_BLOCKS`' order: the `passRush`
  * blocks (step 1), `pocket.forcing` (step 2; plan §1.8, C2-F2), step 3's three (plan §2.1), step
- * 4's two (plan §1.1), step 5's one (plan §1.2) and step 6's one (step-6 plan §1.2), so
- * `withOverlay`, `checkStamp`'s legacy case and the closed sets see every block.
+ * 4's two (plan §1.1), step 5's one (plan §1.2), step 6's one (step-6 plan §1.2) and step 7's two
+ * (step-7 plan §1.2), so `withOverlay`, `checkStamp`'s legacy case and the closed sets see every
+ * block.
  */
 function blocksOf(tunables: Tunables): string[] {
   return POCKET_BLOCKS.filter((block) => blockValue(tunables, block) !== undefined);
@@ -1264,8 +1902,9 @@ function blocksOf(tunables: Tunables): string[] {
 /**
  * Whether a tree is kind T, today's line plus contact (ADR-089 step 4, plan §1.2; arms D3 and D4):
  * stamped `pocket-1.s4`, with the approach card and the contact block, no block clock, no forcing
- * block, no step-3 block, no motion, no clean-pocket block and no outs block (step-6 plan §1.2, as the
- * engine's `isTodaysLinePlusContactTree` gains it). The harness's only: no command line names it.
+ * block, no step-3 block, no motion, no clean-pocket block, no outs block (step-6 plan §1.2, as the
+ * engine's `isTodaysLinePlusContactTree` gains it) and no sight or feel block (step-7 plan §1.2, the
+ * same). The harness's only: no command line names it.
  */
 export function isTodaysLinePlusContact(tunables: Tunables): boolean {
   const { passRush } = tunables;
@@ -1279,7 +1918,9 @@ export function isTodaysLinePlusContact(tunables: Tunables): boolean {
     STEP3_BLOCKS.every((block) => blockValue(tunables, block) === undefined) &&
     tunables.throwExec.motion === undefined &&
     tunables.pocket.cleanPocket === undefined &&
-    tunables.pocket.outs === undefined
+    tunables.pocket.outs === undefined &&
+    tunables.pocket.sight === undefined &&
+    tunables.pocket.feel === undefined
   );
 }
 
@@ -1310,6 +1951,19 @@ function assertKindT(tunables: Tunables, rules: OverlayRules, where: string): vo
         : `${OUTS_BLOCK} without a block clock (passRush.beatClock or passRush.repClock); it is a pocket-1 rule, read on shapes S and L only`,
     );
   }
+  for (const [name, value] of [
+    [SIGHT_BLOCK, tunables.pocket.sight],
+    [FEEL_BLOCK, tunables.pocket.feel],
+  ] as const) {
+    // ADR-089 step 7 (step-7 plan §1.2), with the engine's words: each block is read on shape S with
+    // its push window only, so neither runs with no block clock.
+    if (value === undefined) continue;
+    fail(
+      contact
+        ? `${name} on today's line plus contact (kind T), which has no block clock; it is read on shape S with its push window only`
+        : `${name} without a block clock (passRush.beatClock or passRush.repClock); it is a pocket-1 rule, read on shape S with its push window only`,
+    );
+  }
   if (rules !== POCKET_1_S4_RULES || !contact) {
     if (tunables.throwExec.motion !== undefined) {
       fail("the throwing motion (throwExec.motion) without a block clock (passRush.beatClock or passRush.repClock); today's line plus contact (kind T) runs the contact alone");
@@ -1337,9 +1991,13 @@ function assertKindT(tunables: Tunables, rules: OverlayRules, where: string): vo
  * carries, the clock shape it runs on: the late block on either shape now that petition P17's doc
  * text is in contracts (on shape S only while it is not), as the free-run block and the climb lane
  * run on either shape. From step 4 (plan §1.1, §1.2), both step-4 blocks run on either shape, and
- * with no block clock only kind T is a bundle (`assertKindT`). Checked here too, so a calibration
- * bundle outside them is refused before any game, with this module's error. (Which reading runs a
- * late block is a dial's matter, checked with the dials, after the overlay digest.)
+ * with no block clock only kind T is a bundle (`assertKindT`). From step 7 (step-7 plan §1.2), each of
+ * the sight and feel blocks runs on shape S with its push window only (on shape L a PUSH rusher is a
+ * rep that reported BEATEN before it won), the feel block only with the sight block (his guess is of
+ * a man he has registered), and either only with the outs block (step 7 builds on step 6), each
+ * refused in the engine's order and words. Checked here too, so a calibration bundle outside them is
+ * refused before any game, with this module's error. (Which reading runs a late block is a dial's
+ * matter, checked with the dials, after the overlay digest.)
  */
 function assertClosedSet(tunables: Tunables, rules: OverlayRules, where: string): void {
   const { passRush } = tunables;
@@ -1370,6 +2028,25 @@ function assertClosedSet(tunables: Tunables, rules: OverlayRules, where: string)
       }
     }
   }
+  const step7 = [...(tunables.pocket.sight === undefined ? [] : [SIGHT_BLOCK]), ...(tunables.pocket.feel === undefined ? [] : [FEEL_BLOCK])];
+  for (const name of step7) {
+    if (passRush.repClock !== undefined) {
+      throw new EngineRulesError(
+        `${where}: ${name} on shape L (passRush.repClock), which has no push window: a PUSH rusher there is a rep that reported BEATEN before it won; it is read on shape S with its push window only`,
+      );
+    }
+    if (passRush.beatClock?.pushWindow === undefined) {
+      throw new EngineRulesError(`${where}: ${name} on shape S without the push window (passRush.beatClock.pushWindow); it is read on shape S with its push window only`);
+    }
+  }
+  if (tunables.pocket.feel !== undefined && tunables.pocket.sight === undefined) {
+    throw new EngineRulesError(`${where}: ${FEEL_BLOCK} without ${SIGHT_BLOCK}: his guess is of a man he has registered, so the second half builds on the first`);
+  }
+  if (step7.length > 0 && tunables.pocket.outs === undefined) {
+    throw new EngineRulesError(
+      `${where}: ${step7.join(" and ")} without ${OUTS_BLOCK}: step 7 builds on step 6 (the contact choice reads the in-pocket throwaway rule, the slide the side he breaks to, and the hemmed-in pick takes the spent case's place)`,
+    );
+  }
 }
 
 const finiteNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -1384,7 +2061,8 @@ const finiteNumber = (v: unknown): v is number => typeof v === "number" && Numbe
  * a window's margin range is the card's PUSH range, since §4.0's PUSH row and §4.1.1's window both
  * name "a POWER rep of latent margin 1 to 14", and under S the PUSH reps are counted apart because
  * the window fills their tick (ADR-089:1160). The engine reads the two as separate dials. Then the
- * forcing block's dials (step 2) and step 3's blocks' (`assertStep3Dials`).
+ * forcing block's dials (step 2), step 3's blocks' (`assertStep3Dials`), and step 4's to step 7's
+ * (`assertStep4Dials` to `assertStep7Dials`).
  */
 function assertDials(tunables: Tunables, where: string): void {
   const { beatClock, repClock, approach } = tunables.passRush;
@@ -1422,6 +2100,273 @@ function assertDials(tunables: Tunables, where: string): void {
   assertStep4Dials(tunables, where);
   assertStep5Dials(tunables, where);
   assertStep6Dials(tunables, where);
+  assertStep7Dials(tunables, where);
+}
+
+/**
+ * Step 7's dials (step-7 plan §1.2), checked here as the engine checks them once a play (`checkSight`
+ * and `checkFeel` in `sim/pocketRules.ts`, off the barrel, so restated, Iron Rule 1), in the engine's
+ * order and with its own words. The sight block: a key it does not have refused by name; the
+ * registration's kind from its closed set, each leaf outside it refused by name, every admitted leaf
+ * required, the targets whole, the fixed terms exactly their CHOSEN values and the readings from their
+ * closed sets; the alarm's four tables, each a list of one or more rows, each option one its approach
+ * admits and none twice; each part's leaf exactly its CHOSEN dials; every appeal an `appealFrom` spec
+ * (whole base and slope, each term a rating of the attribute registry with a divisor other than 0);
+ * and a table naming SLIDE_POCKET or SIDESTEP only with that part. The feel block: the guess and the
+ * box feel required, each from its closed set, the tick reading and the miss sizes present exactly
+ * when the guess is from pocketFeel, the box answer and the wrong-feel chance exactly when the box
+ * feel is, the box feel and the grounding answer each only with the hemmed-in pick. Then the engine's
+ * cross-block refusals: the sight block's `seen` and the outs block's `caughtSeen` agree (LOOKS with
+ * UNSEEN_IF_UNREGISTERED only), and the contact choice needs the contact block, with the contest
+ * after the throw. A block with no part (sight) or at the truth (feel) is accepted. First of all, on a
+ * tree carrying a step-7 block, the engine's refusal that comes between the outs block's checks and
+ * the sight block's: the caught escape as contact without the contact block. It is restated here, not
+ * with step 6's dials, so a step-7 tree is refused in the engine's order and words while every step-6
+ * tree keeps the verdict step 6 gave it.
+ */
+function assertStep7Dials(tunables: Tunables, where: string): void {
+  const sight: unknown = tunables.pocket.sight;
+  const feel: unknown = tunables.pocket.feel;
+  if (sight === undefined && feel === undefined) return;
+  const fail = (message: string): never => {
+    throw new EngineRulesError(`${where}: ${message}`);
+  };
+  if (tunables.pocket.outs?.caughtAsContact === true && tunables.pocket.contact === undefined) {
+    fail(
+      `the caught escape as contact (pocket.outs.caughtAsContact) without ${CONTACT_BLOCK}: it is step 4's contest at the escape, with that block's tilts, boundary, second arrival and shed delays`,
+    );
+  }
+  const closedKeys = (block: Readonly<Record<string, unknown>>, keys: readonly string[], label: string, what: string): void => {
+    for (const name of Object.keys(block)) {
+      if (!keys.includes(name)) fail(`${label}.${name} is not a key of ${what} (${keys.join(", ")})`);
+    }
+  };
+  const exactLeaves = (block: Readonly<Record<string, unknown>>, values: Readonly<Record<string, number>>, label: string, source: string): void => {
+    for (const [name, value] of Object.entries(values)) {
+      if (block[name] !== value) fail(`${label}.${name} must be ${String(value)} (${source}), got ${String(block[name])}`);
+    }
+  };
+  const exactObject = (block: unknown, values: Readonly<Record<string, number | boolean>>, label: string, source: string): void => {
+    const names = Object.keys(values);
+    if (!isObject(block)) fail(`${label} must be an object { ${names.join(", ")} }, got ${String(block)}`);
+    const b = block as Readonly<Record<string, unknown>>;
+    for (const name of Object.keys(b)) {
+      if (!names.includes(name)) fail(`${label}.${name} is not a key of ${label} (${names.join(", ")})`);
+    }
+    for (const name of names) {
+      if (b[name] !== values[name]) fail(`${label}.${name} must be ${String(values[name])} (${source}), got ${String(b[name])}`);
+    }
+  };
+  const oneOf = <T extends string>(value: unknown, set: readonly T[], what: string): T => {
+    if (!set.some((v) => v === value)) fail(`${what} is ${String(value)}, which is not one of ${set.join(", ")}`);
+    return value as T;
+  };
+  const wholeNumber = (value: unknown, what: string): void => {
+    if (typeof value !== "number" || !Number.isInteger(value)) fail(`${what} must be a whole number (the d100 margins and the closed forms are whole numbers), got ${String(value)}`);
+  };
+  const wholeAppealNumber = (value: unknown, what: string): void => {
+    if (typeof value !== "number" || !Number.isInteger(value)) {
+      fail(`${what} must be a whole number (every appeal is then whole, so a tie is exact and keeps the written order), got ${String(value)}`);
+    }
+  };
+  const checkAppeal = (spec: unknown, label: string): void => {
+    if (!isObject(spec)) fail(`${label} must be an appeal { base, terms, perUrgencyStep }, got ${String(spec)}`);
+    const a = spec as Readonly<Record<string, unknown>>;
+    closedKeys(a, APPEAL_KEYS, label, "an appeal");
+    wholeAppealNumber(a["base"], `${label}.base`);
+    wholeAppealNumber(a["perUrgencyStep"], `${label}.perUrgencyStep`);
+    const terms = a["terms"];
+    if (!Array.isArray(terms)) fail(`${label}.terms must be a list of terms { attr, divisor }, empty for none, got ${String(terms)}`);
+    (terms as unknown[]).forEach((t, i) => {
+      const at = `${label}.terms[${String(i)}]`;
+      if (!isObject(t)) fail(`${at} must be a term { attr, divisor }, got ${String(t)}`);
+      const x = t as Readonly<Record<string, unknown>>;
+      closedKeys(x, APPEAL_TERM_KEYS, at, "a term");
+      if (typeof x["attr"] !== "string" || !Object.prototype.hasOwnProperty.call(ATTRIBUTE_REGISTRY_V1.attributes, x["attr"])) {
+        fail(`${at}.attr is ${String(x["attr"])}, which is not a rating of the attribute registry (ATTRIBUTE_REGISTRY_V1)`);
+      }
+      if (!finiteNumber(x["divisor"])) fail(`${at}.divisor must be a finite number, got ${String(x["divisor"])}`);
+      if (x["divisor"] === 0) fail(`${at}.divisor must not be 0: a term is Math.round((rating - 70) / divisor)`);
+    });
+  };
+  const checkRegistration = (block: unknown): void => {
+    const label = "pocket.sight.registration";
+    if (!isObject(block)) fail(`${label} must be an object { kind, ... }, got ${String(block)}`);
+    const r = block as Readonly<Record<string, unknown>>;
+    const kind = oneOf(r["kind"], REGISTRATION_KINDS, `the registration (${label}.kind)`);
+    const admitted: readonly string[] = REGISTRATION_LEAVES[kind];
+    for (const name of Object.keys(r)) {
+      if (name === "kind" || admitted.includes(name)) continue;
+      if ((REGISTRATION_KEYS as readonly string[]).includes(name)) {
+        fail(`${label}.${name} is outside the registration ${kind}, which admits ${admitted.length === 0 ? "no leaf beside its kind" : admitted.join(", ")}`);
+      }
+      fail(`${label}.${name} is not a key of a registration (${REGISTRATION_KEYS.join(", ")})`);
+    }
+    const leaf = (name: string): string => `${label}.${name}`;
+    if (kind === "FIRST_LOOK") return;
+    wholeNumber(r["target"], leaf("target"));
+    if (kind === "ONE_ROLL") {
+      if (r["lateFloor"] !== ONE_ROLL_LATE_FLOOR) fail(`${leaf("lateFloor")} must be ${String(ONE_ROLL_LATE_FLOOR)} (revision 2's band edge, CHOSEN), got ${String(r["lateFloor"])}`);
+      return;
+    }
+    exactObject(r["fromTerm"], LOOK_FROM_TERM, leaf("fromTerm"), "CHOSEN, AM-4");
+    if (r["traitBonus"] !== LOOK_TRAIT_BONUS) {
+      fail(`${leaf("traitBonus")} must be ${String(LOOK_TRAIT_BONUS)} (the pocketAwareness trait in every look, CHOSEN), got ${String(r["traitBonus"])}`);
+    }
+    exactObject(r["closeness"], LOOK_CLOSENESS, leaf("closeness"), "CHOSEN, AM-4");
+    exactObject(r["latePenalty"], LOOK_LATE_PENALTY, leaf("latePenalty"), "ADR-089:793, one read fewer");
+    oneOf(r["never"], NEVER_READINGS, `what a NEVER man's arrival leaves him (${leaf("never")})`);
+    oneOf(r["readPenalty"], READ_PENALTY_READINGS, `what the LATE read penalty counts (${leaf("readPenalty")})`);
+    oneOf(r["seen"], SIGHT_SEEN, `a live man's seen (${leaf("seen")})`);
+  };
+  const checkAlarm = (block: unknown): readonly AlarmOption[] => {
+    const label = "pocket.sight.alarm";
+    if (!isObject(block)) fail(`${label} must be an object { tables, men? }, got ${String(block)}`);
+    const a = block as Readonly<Record<string, unknown>>;
+    closedKeys(a, ["tables", "men"], label, "the alarm");
+    const tables = a["tables"];
+    if (!isObject(tables)) fail(`${label}.tables must be an object { ${ALARM_APPROACHES.join(", ")} }, got ${String(tables)}`);
+    const t = tables as Readonly<Record<string, unknown>>;
+    closedKeys(t, ALARM_APPROACHES, `${label}.tables`, "the alarm's tables");
+    const named: AlarmOption[] = [];
+    for (const approach of ALARM_APPROACHES) {
+      const at = `${label}.tables.${approach}`;
+      const rows = t[approach];
+      if (!Array.isArray(rows) || rows.length === 0) fail(`${at} must be a list of one or more rows { option, appeal }, got ${JSON.stringify(rows)}`);
+      const inTable = new Set<AlarmOption>();
+      (rows as unknown[]).forEach((row, i) => {
+        const rowAt = `${at}[${String(i)}]`;
+        if (!isObject(row)) fail(`${rowAt} must be a row { option, appeal }, got ${String(row)}`);
+        const x = row as Readonly<Record<string, unknown>>;
+        closedKeys(x, ["option", "appeal"], rowAt, "a row");
+        const option = oneOf(x["option"], ALARM_TABLE_OPTIONS[approach], `the option of ${rowAt} (the ${approach} table)`);
+        if (inTable.has(option)) fail(`${at} names ${option} twice`);
+        inTable.add(option);
+        named.push(option);
+        checkAppeal(x["appeal"], `${rowAt}.appeal`);
+      });
+    }
+    if (a["men"] !== undefined) oneOf(a["men"], ALARM_MEN, `the alarm's men (${label}.men)`);
+    return named;
+  };
+  const checkHemmed = (block: unknown): void => {
+    const label = "pocket.feel.hemmed";
+    if (!isObject(block)) fail(`${label} must be an object { outside, inside, forceTargetRaise, drill }, got ${String(block)}`);
+    const h = block as Readonly<Record<string, unknown>>;
+    closedKeys(h, ["outside", "inside", "forceTargetRaise", "drill"], label, "the hemmed-in pick");
+    for (const side of ["outside", "inside"] as const) {
+      const list = h[side];
+      const names = HEMMED_LISTS[side];
+      if (!Array.isArray(list) || list.length !== names.length) {
+        fail(`${label}.${side} must be a list of ${String(names.length)} appeals, in the declared order ${names.join(", ")}, got ${JSON.stringify(list)}`);
+      }
+      (list as unknown[]).forEach((spec, i) => checkAppeal(spec, `${label}.${side}[${String(i)}]`));
+    }
+    exactLeaves(h, { forceTargetRaise: FORCE_TARGET_RAISE }, label, "CHOSEN, AM-21 hemmed");
+    oneOf(h["drill"], HEMMED_DRILLS, `the hemmed-in drill (${label}.drill)`);
+  };
+  if (sight !== undefined) {
+    if (!isObject(sight)) fail(`${SIGHT_BLOCK} must be an object, got ${String(sight)}`);
+    const b = sight as Readonly<Record<string, unknown>>;
+    const leaf = (name: string): string => `pocket.sight.${name}`;
+    closedKeys(b, SIGHT_KEYS, "pocket.sight", "the sight block");
+    if (b["registration"] !== undefined) checkRegistration(b["registration"]);
+    const named = b["alarm"] === undefined ? undefined : checkAlarm(b["alarm"]);
+    const sidestep = b["sidestep"];
+    if (sidestep !== undefined) {
+      if (!isObject(sidestep)) fail(`${leaf("sidestep")} must be an object, got ${String(sidestep)}`);
+      const x = sidestep as Readonly<Record<string, unknown>>;
+      closedKeys(x, [...Object.keys(SIDESTEP_DIALS), "appeal"], leaf("sidestep"), "the sidestep");
+      exactLeaves(x, SIDESTEP_DIALS, leaf("sidestep"), "CHOSEN, AM-20 sidestep");
+      checkAppeal(x["appeal"], `${leaf("sidestep")}.appeal`);
+    }
+    const slide = b["slide"];
+    if (slide !== undefined) {
+      if (!isObject(slide)) fail(`${leaf("slide")} must be an object, got ${String(slide)}`);
+      const x = slide as Readonly<Record<string, unknown>>;
+      closedKeys(x, [...Object.keys(SLIDE_DIALS), "appeal"], leaf("slide"), "the slide");
+      exactLeaves(x, SLIDE_DIALS, leaf("slide"), "CHOSEN, AM-20 slide");
+      checkAppeal(x["appeal"], `${leaf("slide")}.appeal`);
+    }
+    if (b["tieBreak"] !== undefined) oneOf(b["tieBreak"], TIE_BREAK_RULES, `D15's tie (${leaf("tieBreak")})`);
+    const sizing = b["stepUpSizing"];
+    if (sizing !== undefined) {
+      if (!isObject(sizing)) fail(`${leaf("stepUpSizing")} must be an object { yardsPerSecond, walk }, got ${String(sizing)}`);
+      const x = sizing as Readonly<Record<string, unknown>>;
+      closedKeys(x, ["yardsPerSecond", "walk"], leaf("stepUpSizing"), "the step-up sizing");
+      exactLeaves(x, { yardsPerSecond: STEP_UP_YARDS_PER_SECOND }, leaf("stepUpSizing"), "CHOSEN, AM-20 stepUp");
+      oneOf(x["walk"], STEP_UP_WALKS, `the step-up's walk (${leaf("stepUpSizing.walk")})`);
+    }
+    const choice = b["contactChoice"];
+    if (choice !== undefined) {
+      if (!isObject(choice)) fail(`${leaf("contactChoice")} must be an object { fight, pushOrBlockedBonus }, got ${String(choice)}`);
+      const x = choice as Readonly<Record<string, unknown>>;
+      closedKeys(x, ["fight", "pushOrBlockedBonus"], leaf("contactChoice"), "the contact choice");
+      checkAppeal(x["fight"], `${leaf("contactChoice")}.fight`);
+      exactLeaves(x, { pushOrBlockedBonus: PUSH_OR_BLOCKED_BONUS }, leaf("contactChoice"), "CHOSEN, AM-20 contactChoice");
+    }
+    if (b["signs"] !== undefined) exactObject(b["signs"], SIGHT_SIGNS, leaf("signs"), "AM-20 signs: poise leaves the hold's appeal");
+    if (named !== undefined) {
+      if (named.includes("SLIDE_POCKET") && b["slide"] === undefined) {
+        fail(`the alarm's tables (${leaf("alarm.tables")}) name SLIDE_POCKET without the slide (${leaf("slide")}): a slide reads its delays there`);
+      }
+      if (named.includes("SIDESTEP") && b["sidestep"] === undefined) {
+        fail(`the alarm's tables (${leaf("alarm.tables")}) name SIDESTEP without the sidestep (${leaf("sidestep")}): a sidestep reads its window, boundary and delay there`);
+      }
+    }
+  }
+  if (feel !== undefined) {
+    if (!isObject(feel)) fail(`${FEEL_BLOCK} must be an object, got ${String(feel)}`);
+    const b = feel as Readonly<Record<string, unknown>>;
+    const leaf = (name: string): string => `pocket.feel.${name}`;
+    closedKeys(b, FEEL_KEYS, "pocket.feel", "the feel block");
+    const guess = oneOf(b["guess"], GUESS_READINGS, `his guess (${leaf("guess")})`);
+    if (guess === "POCKET_FEEL") {
+      oneOf(b["guessTick"], GUESS_TICKS, `the guess's tick reading (${leaf("guessTick")}), required with his guess from pocketFeel,`);
+      exactObject(b["missSize"], FEEL_CURVE, leaf("missSize"), "CHOSEN, AM-21 missSizes");
+    } else {
+      for (const name of ["guessTick", "missSize"] as const) {
+        if (b[name] !== undefined) fail(`${leaf(name)} with his guess at the truth (${leaf("guess")} TRUTH): it is read only by his guess from pocketFeel`);
+      }
+    }
+    const boxFeel = oneOf(b["boxFeel"], BOX_FEEL_READINGS, `his feel for the tackle box (${leaf("boxFeel")})`);
+    if (boxFeel === "FEEL") {
+      oneOf(b["boxRating"], BOX_RATINGS, `the tackle-box answer (${leaf("boxRating")}), required with his feel for the tackle box,`);
+      exactObject(b["boxChance"], FEEL_CURVE, leaf("boxChance"), "CHOSEN, step-7 plan §2.13");
+      if (b["hemmed"] === undefined) fail(`his feel for the tackle box (${leaf("boxFeel")} FEEL) without the hemmed-in pick (${leaf("hemmed")}): it is read only at that pick`);
+    } else {
+      for (const name of ["boxRating", "boxChance"] as const) {
+        if (b[name] !== undefined) fail(`${leaf(name)} with his feel for the tackle box at the truth (${leaf("boxFeel")} TRUTH): it is read only by that feel`);
+      }
+    }
+    if (b["hemmed"] !== undefined) checkHemmed(b["hemmed"]);
+    if (b["grounding"] !== undefined) {
+      oneOf(b["grounding"], GROUNDING_ANSWERS, `the grounding answer (${leaf("grounding")})`);
+      if (b["hemmed"] === undefined) fail(`the grounding answer (${leaf("grounding")}) without the hemmed-in pick (${leaf("hemmed")}): a wrong throwaway is a throwaway at that pick`);
+    }
+  }
+  // The cross-block refusals, in the engine's order (`pocketRulesUnder`, after the blocks' own checks).
+  const s = tunables.pocket.sight;
+  const caughtSeen = tunables.pocket.outs?.caughtSeen;
+  const contact = tunables.pocket.contact;
+  if (s?.registration?.kind === "LOOKS" && caughtSeen === "SEEN") {
+    fail(
+      "the sight block's seen (pocket.sight.registration.seen FROM_SIGHT) with pocket.outs.caughtSeen SEEN: a live man he has not registered is unseen by sight, so a blocked catcher he has not registered must be too (pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED)",
+    );
+  }
+  if (s !== undefined && s.registration?.kind !== "LOOKS" && caughtSeen === "UNSEEN_IF_UNREGISTERED") {
+    fail(
+      "pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED on a tree carrying the sight block without its seen (pocket.sight.registration.seen, registration LOOKS): a blocked catcher he has not registered is unseen only where a live man he has not registered is too",
+    );
+  }
+  if (s?.contactChoice !== undefined && contact === undefined) {
+    fail(`the contact choice (pocket.sight.contactChoice) without ${CONTACT_BLOCK}: it is a pick at that block's contact, before its contest`);
+  }
+  if (s?.contactChoice !== undefined && contact?.order === "CONTEST_BEFORE_THROW") {
+    fail(
+      "the contact choice (pocket.sight.contactChoice) with the contact order CONTEST_BEFORE_THROW (pocket.contact.order, information only): the choice comes after the throw checks and before the contest, which that order runs before the throw checks",
+    );
+  }
 }
 
 /**
@@ -1796,13 +2741,18 @@ function assertForcing(tunables: Tunables, where: string): void {
  * every part off). No name before step 6's carries the outs block (step-6 plan §1.2; `pocket-1.s5b`
  * included, which under the played order plays after step 6 but carries no step-6 part); under
  * `pocket-1.s6` any subset of the step-3 to step-6 blocks is a bundle (an arm carries one part alone,
- * or the block with every part off). (The engine is name-agnostic: it accepts any `pocket-1` name.)
+ * or the block with every part off). No name before step 7's carries a step-7 block (step-7 plan
+ * §1.2; `pocket-1.s5b` included, which plays after step 7 but carries no step-7 part); under
+ * `pocket-1.s7` any subset of the step-3 to step-7 blocks is a bundle (a part-alone arm is H0's tree
+ * with one sight part, P-18c's all-off tree carries both blocks with no part). (The engine is
+ * name-agnostic: it accepts any `pocket-1` name.)
  */
 function assertBlocksUnderName(tunables: Tunables, rules: OverlayRules, where: string): void {
   const step3 = STEP3_BLOCKS.filter((block) => blockValue(tunables, block) !== undefined);
   const step4 = STEP4_BLOCKS.filter((block) => blockValue(tunables, block) !== undefined);
   const step5 = STEP5_BLOCKS.filter((block) => blockValue(tunables, block) !== undefined);
   const step6 = STEP6_BLOCKS.filter((block) => blockValue(tunables, block) !== undefined);
+  const step7 = STEP7_BLOCKS.filter((block) => blockValue(tunables, block) !== undefined);
   const noStep3 = (): void => {
     if (step3.length > 0) {
       throw new EngineRulesError(
@@ -1831,6 +2781,13 @@ function assertBlocksUnderName(tunables: Tunables, rules: OverlayRules, where: s
       );
     }
   };
+  const noStep7 = (): void => {
+    if (step7.length > 0) {
+      throw new EngineRulesError(
+        `${where}: ${rules} carries no step-7 block (${step7.join(", ")}); sight and feel (the looks, the alarm, the slide and his feel for the pocket) are ${POCKET_1_S7_RULES}'s (ADR-089 step 7)`,
+      );
+    }
+  };
   switch (rules) {
     case POCKET_1_S1_RULES:
       if (tunables.pocket.forcing !== undefined) {
@@ -1840,27 +2797,35 @@ function assertBlocksUnderName(tunables: Tunables, rules: OverlayRules, where: s
       noStep4();
       noStep5();
       noStep6();
+      noStep7();
       return;
     case POCKET_1_S2_RULES:
       noStep3();
       noStep4();
       noStep5();
       noStep6();
+      noStep7();
       return;
     case POCKET_1_S3_RULES:
       noStep4();
       noStep5();
       noStep6();
+      noStep7();
       return;
     case POCKET_1_S4_RULES:
       noStep5();
       noStep6();
+      noStep7();
       return;
     case POCKET_1_S5A_RULES:
     case POCKET_1_S5B_RULES:
       noStep6();
+      noStep7();
       return;
     case POCKET_1_S6_RULES:
+      noStep7();
+      return;
+    case POCKET_1_S7_RULES:
       return;
     default: {
       const unhandled: never = rules;
@@ -1890,16 +2855,17 @@ function assertOverlayKeys(node: unknown, allowed: readonly string[], level: str
  * `blitzPickup` and `pocket` as `blitzPickup.freeRun`, `blitzPickup.lateBlock` and `pocket.climbLane`
  * (plan §2.1); and step 4's into `pocket` and `throwExec` as `pocket.contact` and
  * `throwExec.motion` (plan §1.1); and step 5's into `pocket` as `pocket.cleanPocket` (plan §1.2); and
- * step 6's into `pocket` as `pocket.outs` (step-6 plan §1.2). It takes any name this build stamps
- * (`STAMPED_RULES`, step 5's two and step 6's included). Each key is added only when given, never as
- * `undefined`. Stamps the result with `name`
+ * step 6's into `pocket` as `pocket.outs` (step-6 plan §1.2); and step 7's into `pocket` as
+ * `pocket.sight` and `pocket.feel` (step-7 plan §1.2). It takes any name this build stamps
+ * (`STAMPED_RULES`, step 5's two, step 6's and step 7's included). Each key is added only when given,
+ * never as `undefined`. Stamps the result with `name`
  * and its overlay digest (O28), and returns it deep-frozen (N7). The blocks are copied, never frozen
  * in the caller's hands. A forcing block under `pocket-1.s1`, a step-3 block under `pocket-1.s1`
  * or `pocket-1.s2`, a step-4 block under any name before `pocket-1.s4`, the step-5 block under
- * any name before `pocket-1.s5a`, and the step-6 block under any name but `pocket-1.s6`, are refused.
- * A step-6 bundle is built here whatever its petitions, as a step-4 bundle was; `checkStamp` refuses
- * to play one while a petition it needs is out (since the step-6 lift, only P21, which the unseen
- * answer's leaf needs).
+ * any name before `pocket-1.s5a`, the step-6 block under any name before `pocket-1.s6`, and a step-7
+ * block under any name but `pocket-1.s7`, are refused. A step-6 or step-7 bundle is built here
+ * whatever its petitions, as a step-4 bundle was; `checkStamp` refuses to play one while a petition it
+ * needs is out (P21, which the unseen answer's leaf needs, and step 7's six).
  */
 export function withOverlay(base: Tunables, name: OverlayRules, blocks: PocketOverlay, forcing?: PocketForcing): Tunables {
   const where = `withOverlay(${name})`;
@@ -1948,15 +2914,18 @@ export function withOverlay(base: Tunables, name: OverlayRules, blocks: PocketOv
  *    that `overlayDigestOf` recomputes from the tunables actually passed, so a leaf patched after
  *    stamping is refused (in a step-3 block too); no forcing block under `pocket-1.s1`, no
  *    step-3 block under `pocket-1.s1` or `pocket-1.s2`, no step-4 block under any name before
- *    `pocket-1.s4`, no step-5 block under any name before `pocket-1.s5a`, and no step-6 block under
- *    any name but `pocket-1.s6`. A step-5 or step-6 name is taken here (the harnesses' arms are
- *    stamped with it); a run names it only once it is in `ENGINE_RULES`.
+ *    `pocket-1.s4`, no step-5 block under any name before `pocket-1.s5a`, no step-6 block under any
+ *    name before `pocket-1.s6`, and no step-7 block under any name but `pocket-1.s7`. A step-5,
+ *    step-6 or step-7 name is taken here (the harnesses' arms are stamped with it); a run names it
+ *    only once it is in `ENGINE_RULES`.
  *  - and, last, any tree carrying a step-4 block while P6, P7 or P8 is not in contracts
- *    (`step4Refusal`), and any tree carrying the outs block while P9, P10, P11 or P12 is not, or
+ *    (`step4Refusal`); any tree carrying the outs block while P9, P10, P11 or P12 is not, or
  *    the caught escape as contact while P20 is not, or its unseen answer while P21 is not
- *    (`step6Refusal`): refused here, so no calibration game starts under one. `petitions` is a
- *    test's own set (`StampPetitions`: step 4's and step 6's; `arms.ts`'s `buildArm` and
- *    `buildStep6Arm` seams build an arm with it); no caller outside a test passes one.
+ *    (`step6Refusal`); and any tree carrying a step-7 leaf while the petition it waits on (P13, P14,
+ *    P15, P22, P23 or P24, or the registry's pocketFeel) is not (`step7Refusal`): refused here, so no
+ *    calibration game starts under one. `petitions` is a test's own set (`StampPetitions`: step 4's,
+ *    step 6's and step 7's; `arms.ts`'s `buildArm`, `buildStep6Arm` and `buildStep7Arm` seams build
+ *    an arm with it); no caller outside a test passes one.
  * Returns the tunables, for chaining.
  */
 export function checkStamp(tunables: Tunables, rules: StampedRules, where = "checkStamp", petitions: StampPetitions = {}): Tunables {
@@ -1984,9 +2953,68 @@ export function checkStamp(tunables: Tunables, rules: StampedRules, where = "che
   }
   assertBlocksUnderName(tunables, rules, where);
   assertDials(tunables, where);
-  const refusal = step4Refusal(tunables, petitions) ?? step6Refusal(tunables, petitions);
+  const refusal = step4Refusal(tunables, petitions) ?? step6Refusal(tunables, petitions) ?? step7Refusal(tunables, petitions);
   if (refusal !== undefined) throw new EngineRulesError(`${where}: ${refusal}`);
   return tunables;
+}
+
+/**
+ * Why a tree carrying a step-7 block is not played in this build, or `undefined` when it is (ADR-089
+ * step 7, step-7 plan §1.2, §10.1 item 5), in the engine's words (its `step7Gate`, with "before any
+ * game") and order, per leaf: a registration of LOOKS or ONE_ROLL, the alarm or the contact choice
+ * while P13 is out; the slide while P14 is; the sidestep while P15 is; his guess from pocketFeel or
+ * his feel for the tackle box while P22 is; the hemmed-in pick while P24 is; the grounding call while
+ * P23 is; and his guess from pocketFeel, the tackle-box answer pocketFeel or the hemmed-in pick (its
+ * LANE reads the rating) while `registry` has no pocketFeel (P19; this build's registry has it). A
+ * registration of FIRST_LOOK alone, D15's tie, the step-up sizing, the signs, the guess and the box
+ * feel at the truth and the grounding count wait on none, so a tree carrying only those, or a block
+ * with no part, is played once its other gates pass. P21 is `step6Refusal`'s, which `checkStamp`
+ * reads first, as the engine does. `petitions` is a test's own set (one left out reads as its
+ * constant), as the engine's `pocketRulesUnder` takes one; `registry` a test's own registry.
+ */
+export function step7Refusal(tunables: Tunables, petitions: Step7LeafPetitions = {}, registry: AttributeRegistry = ATTRIBUTE_REGISTRY_V1): string | undefined {
+  const sight = tunables.pocket.sight;
+  const feel = tunables.pocket.feel;
+  if (sight === undefined && feel === undefined) return undefined;
+  const p = step7LeafPetitionsUnder(petitions);
+  const refused = (what: string, petition: Step7LeafPetition, why: string): string => `${what} is refused before any game until petition ${petition} is in contracts: ${why}`;
+  const registration = sight?.registration?.kind;
+  if ((registration === "LOOKS" || registration === "ONE_ROLL") && !p.P13) {
+    return refused(`the registration ${registration} (pocket.sight.registration)`, "P13", "each look is a pocket_sense CHECK, a kind contracts does not have yet");
+  }
+  if (sight?.alarm !== undefined && !p.P13) return refused("the alarm (pocket.sight.alarm)", "P13", "its pick is a pocket_movement CHECK on :alarm, a label P13's roll accounting writes");
+  if (sight?.contactChoice !== undefined && !p.P13) {
+    return refused("the contact choice (pocket.sight.contactChoice)", "P13", "its pick is a pocket_movement CHECK on :contact, a label P13's roll accounting writes");
+  }
+  if (sight?.slide !== undefined && !p.P14) return refused("the slide (pocket.sight.slide)", "P14", "it writes QB_DECISION SLIDE_POCKET, a choice contracts does not have yet");
+  if (sight?.sidestep !== undefined && !p.P15) {
+    return refused(
+      "the sidestep (pocket.sight.sidestep)",
+      "P15",
+      "it writes QB_DECISION SIDESTEP, a choice contracts does not have yet, and the :dodge contest, which arrival_contest's doc keeps for it",
+    );
+  }
+  if (feel?.guess === "POCKET_FEEL" && !p.P22) {
+    return refused("his guess from pocketFeel (pocket.feel.guess POCKET_FEEL)", "P22", "each guess is a pocket_feel CHECK, a kind contracts does not have yet");
+  }
+  if (feel?.boxFeel === "FEEL" && !p.P22) return refused("his feel for the tackle box (pocket.feel.boxFeel FEEL)", "P22", "it is a box_feel CHECK, a kind contracts does not have yet");
+  if (feel?.hemmed !== undefined && !p.P24) return refused("the hemmed-in pick (pocket.feel.hemmed)", "P24", "its drill, its throwaway's cause and its CHECK's rollRef are P24's doc text");
+  if (feel?.grounding === "CALL" && !p.P23) {
+    return refused(
+      "the grounding call (pocket.feel.grounding CALL)",
+      "P23",
+      "its FOUL, the officials' roll, the PENALTY_OPTION and the PENALTY name a CHECK that is not a penalty_check, which their rollRef docs do not allow yet",
+    );
+  }
+  const readers = [
+    ...(feel?.guess === "POCKET_FEEL" ? ["his guess from pocketFeel (pocket.feel.guess POCKET_FEEL)"] : []),
+    ...(feel?.boxRating === "POCKET_FEEL" ? ["the tackle-box answer pocketFeel (pocket.feel.boxRating POCKET_FEEL)"] : []),
+    ...(feel?.hemmed !== undefined ? ["the hemmed-in pick (pocket.feel.hemmed), whose LANE reads pocketFeel"] : []),
+  ];
+  if (readers.length > 0 && !Object.prototype.hasOwnProperty.call(registry.attributes, POCKET_FEEL_ID)) {
+    return `${readers.join(" and ")} ${readers.length === 1 ? "is" : "are"} refused before any game while the attribute registry has no pocketFeel rating (petition P19)`;
+  }
+  return undefined;
 }
 
 /**
@@ -2048,10 +3076,10 @@ export function step4Refusal(tunables: Tunables, petitions: Step4Petitions = {})
   );
 }
 
-/** Why a rules name is not played in this build (`step4Refusal`, then `step6Refusal`, of its bundle), or `undefined`. */
+/** Why a rules name is not played in this build (`step4Refusal`, then `step6Refusal`, then `step7Refusal`, of its bundle), or `undefined`. */
 export function rulesRefusal(rules: EngineRules): string | undefined {
   const tunables = rulesTunables(rules);
-  return step4Refusal(tunables) ?? step6Refusal(tunables);
+  return step4Refusal(tunables) ?? step6Refusal(tunables) ?? step7Refusal(tunables);
 }
 
 let designBundle: Tunables | undefined;
@@ -2269,6 +3297,26 @@ function pocket1s6(): Tunables {
 }
 
 /**
+ * A step-7 bundle on `DEFAULT_TUNABLES` (step-7 plan §1.1, §3.2 K1), built exactly as `pocket-1.s6` is
+ * (`step6Bundle`'s pattern): Half and Follows and the 5a fit's three deltas (`POCKET_1_S5A_LEAVES`)
+ * applied to the base by `applyTunablePatch`, then `pocket-1.s5a`'s overlay with the blocks `blocks`
+ * (`step7OverlayWith`: the outs, and the sight and feel blocks when given), through `withOverlay`,
+ * stamped `pocket-1.s7`. With the design blocks (the default, `step7DesignBlocks`: `POCKET_1_S7_OUTS`,
+ * `POCKET_1_S7_SIGHT` and `POCKET_1_S7_FEEL`, the feel block on the owner's recommended answers,
+ * ONE_RATING and CALL) it is `pocket-1.s7` itself; with other blocks it is a step-7 arm's tree. The
+ * default is refused before it is built while the look target is unmeasured
+ * (`POCKET_1_S7_LOOK_TARGET_REFUSAL`): no number is guessed for it. The recipe only: no digest is
+ * checked here, and a tree carrying a leaf whose petition is out is refused by `checkStamp`
+ * (`step7Refusal`, and `step6Refusal` for the unseen blocked catcher while P21 is out).
+ */
+export function step7Bundle(blocks: Step7Blocks = step7DesignBlocks()): Tunables {
+  if (POCKET_1_S5A_LEAVES === undefined) {
+    throw new EngineRulesError(`${POCKET_1_S7_RULES} is ${POCKET_1_S6_RULES}'s bundle with sight and feel, and ${POCKET_1_S5A_RULES}'s fitted deltas (POCKET_1_S5A_LEAVES) are not recorded`);
+  }
+  return withOverlay([...POCKET_1_S2_LEAVES, ...POCKET_1_S5A_LEAVES].reduce(applyTunablePatch, DEFAULT_TUNABLES), POCKET_1_S7_RULES, step7OverlayWith(blocks), POCKET_1_S2_FORCING);
+}
+
+/**
  * What a rules name plays: `legacy` is `DEFAULT_TUNABLES` itself (the same reference, so a legacy
  * run's tunables, digests and stream are today's by construction); `pocket-1.s1`, `pocket-1.s2`,
  * `pocket-1.s3` and `pocket-1.s4` are their design bundles, deep-frozen and stamped (`pocket-1.s4`
@@ -2277,12 +3325,13 @@ function pocket1s6(): Tunables {
  * its bundle is recorded. `pocket-1.s6` is its recorded bundle (step 6's bundle-record commit,
  * step-6 plan §10.1 item 9): `step6Bundle` with `POCKET_1_S6_OUTS`, at `POCKET_1_S6_DIGEST`. Before
  * that commit it was refused by name (`POCKET_1_S6_REFUSAL`, `step6RulesRefusal`) before any bundle
- * was built (step-6 plan §1.1). `pocket-1.s7`, named in this build and not stamped, is refused by
- * name (`POCKET_1_S7_REFUSAL`) on the first line, as `pocket-1.s6` was before its K1 (step-7 plan
- * §1.1, §3.1 item 2): its bundle comes with K1 and is played only once recorded.
+ * was built (step-6 plan §1.1). `pocket-1.s7`, a stamped name since K1 whose bundle is `step7Bundle`,
+ * is refused by name (`POCKET_1_S7_REFUSAL`) on the first line until its digest is recorded at step
+ * 7's bundle-record commit (step-7 plan §1.1, §10.1 item 12), so no run, export or save is stamped
+ * with a digest that later moves.
  */
 export function rulesTunables(rules: StampedRules): Tunables {
-  if ((rules as string) === POCKET_1_S7_RULES) throw new EngineRulesError(POCKET_1_S7_REFUSAL);
+  if (rules === POCKET_1_S7_RULES) throw new EngineRulesError(POCKET_1_S7_REFUSAL);
   if (rules === POCKET_1_S6_RULES) return pocket1s6();
   if (rules === LEGACY_RULES) return DEFAULT_TUNABLES;
   if (rules === POCKET_1_S1_RULES) return pocket1s1();

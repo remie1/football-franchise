@@ -203,7 +203,8 @@ describe("step 6's name (plan §1.1): stamped since K1, in ENGINE_RULES since th
     expect(isStep6Rules(POCKET_1_S6_RULES)).toBe(true);
     expect(isEngineRules(POCKET_1_S6_RULES)).toBe(true);
     expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s6"]);
-    expect([...STAMPED_RULES]).toEqual([...ENGINE_RULES, "pocket-1.s5b"]);
+    // Step 7's name is stamped since step 7's calibration commit (step-7 plan §3.2, K1), after 5b's.
+    expect([...STAMPED_RULES]).toEqual([...ENGINE_RULES, "pocket-1.s5b", "pocket-1.s7"]);
     for (const name of STAMPED_RULES) expect(isStep6Rules(name), name).toBe(name === POCKET_1_S6_RULES);
     expect(isStep5Rules(POCKET_1_S6_RULES)).toBe(false);
     expect(pocketStepOf(POCKET_1_S6_RULES)).toBe(6);
@@ -392,8 +393,9 @@ describe("the bundle (plan §1.1): F5's tree plus the outs block, at its own dig
       expect(t.engineRules?.overlayDigest, name).toBe(engineRulesDigestOf(name));
     }
     expect([...STEP6_BLOCKS]).toEqual(["pocket.outs"]);
-    expect([...POCKET_BLOCKS].slice(-1)).toEqual([...STEP6_BLOCKS]);
-    expect([...POCKET_BLOCKS].slice(-2, -1)).toEqual([...STEP5_BLOCKS]);
+    // Step 7's two blocks (step-7 plan §1.2) follow step 6's one.
+    expect([...POCKET_BLOCKS].slice(-3, -2)).toEqual([...STEP6_BLOCKS]);
+    expect([...POCKET_BLOCKS].slice(-4, -3)).toEqual([...STEP5_BLOCKS]);
   });
 });
 
