@@ -23,6 +23,9 @@
  * the players' steps emitted, and their memory, and `readSave` hands back the league's people to carry
  * on with, so a loaded season plays on exactly as a straight one would.
  *
+ * Ratings list (P19 F1): a save whose `registrySchemaVersion` is behind loads, each player's ratings carried
+ * up the chain in `ratingsMigration.ts` and every added rating he still lacks stored as 50; a newer one is refused.
+ *
  * Officials (ADR-093 F7): given the season's crews (`SeasonRun.officiating`), a save keeps the
  * league's 17 crews and every game of the season given a crew so far, this game week's included.
  * `readSave` checks the crews whenever the save has them, a save with no season included, and checks
@@ -45,6 +48,7 @@ import { assertValidStamp, seasonStart } from "../calendar/clock.js";
 import { runSeason, type GameResolver, type SeasonRun } from "../season/runSeason.js";
 import { crewsProblem, type SeasonOfficiating } from "../officials/crews.js";
 import type { OfficiatingInput } from "../officials/season.js";
+import { RATING_MIGRATIONS, migratePlayers, migrationSteps } from "./ratingsMigration.js";
 
 export interface MakeSaveInput {
   league: League;
@@ -163,7 +167,7 @@ export function readSave(input: unknown): LoadedSave {
   if (!isObject(raw) || !isObject(raw.world) || !isObject(raw.calendar) || !isObject(raw.leagueRules)) {
     return refuse("it is not a save file");
   }
-  const save = raw as unknown as SaveFile;
+  let save = raw as unknown as SaveFile;
 
   if (save.formatVersion !== SAVE_FORMAT_VERSION) {
     refuse(save.formatVersion > SAVE_FORMAT_VERSION
@@ -178,14 +182,23 @@ export function readSave(input: unknown): LoadedSave {
     || (save.playedWith.engineRules !== undefined && (typeof save.playedWith.engineRules !== "string" || save.playedWith.engineRules === "")))) {
     refuse("its note of what played the games is damaged");
   }
-  const w = save.world;
+  let w = save.world;
   for (const k of ["teams", "players", "staff", "contracts", "perceptions"] as const) {
     if (!Array.isArray(w[k])) refuse(`its ${k} list is missing`);
   }
   const current = ATTRIBUTE_REGISTRY_V1.schemaVersion;
-  if (save.registrySchemaVersion > current) refuse(`its ratings list is version ${save.registrySchemaVersion}, newer than this game's ${current}`);
-  if (save.registrySchemaVersion < current && w.players.length > 0) {
-    refuse(`its ratings list is version ${save.registrySchemaVersion} and moving players' ratings to ${current} is not built yet`);
+  const version = save.registrySchemaVersion;
+  if (version === undefined) refuse("it has no ratings list version");
+  if (!Number.isInteger(version) || version < 1) refuse(`its ratings list version (${JSON.stringify(version)}) is not a whole number from 1 up`);
+  if (version > current) refuse(`its ratings list is version ${version}, newer than this game's ${current}`);
+  if (version < current) {
+    // A behind list: carry every player's ratings up the chain (P19 F1). Nothing is changed in the
+    // caller's object: the save handed back is a copy with the players, and the version, moved on.
+    let steps;
+    try { steps = migrationSteps(version, current, RATING_MIGRATIONS); } catch (e) { return refuse(`its ratings list is version ${version} and ${(e as Error).message}`); }
+    if (w.players.some((p) => !isObject(p) || !isObject(p.attributes) || !isObject(p.attributes.values))) refuse("a player's ratings are damaged");
+    save = { ...save, registrySchemaVersion: current, world: { ...w, players: migratePlayers(w.players, steps) } };
+    w = save.world;
   }
 
   const rules = save.leagueRules;
