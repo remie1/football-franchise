@@ -3,7 +3,8 @@
  *
  * M5's guard asks whether play is symmetric: with LEFT and RIGHT swapped on every card, escape
  * direction and catches (and, from step 7, the slide direction) must mirror within noise. So a
- * mirrored game is played from the same calls with every side they state swapped, and nothing else:
+ * mirrored game is played by the same callers, each call they make passed on with every side it
+ * states swapped (and the snap picture drawn with it, below), and nothing else. The sides are:
  *
  *  - every `RunSide`-typed field: a slide's `slideSide`, `RunBlockAssignment.side`, a run's
  *    `designedSide`, `RunFit.side`, `RushAssignment.side` and `ShownRusher.side`;
@@ -12,9 +13,10 @@
  *
  * PLAYERS KEEP THEIR IDS. The calls are mirrored, not the rosters, so a mirrored game puts each
  * man on the other side of the call, and from the first play whose result this changes, nearly
- * always a run, it is a different game from its twin (AM-14's reason). M5 judges the two runs
- * within noise by O10's rule (plan §5.4), except `s6.mirror`, which AM-14's paired rule grades
- * (M5-P, `m5Paired` in m5Mirror.ts).
+ * always a run on the flat games measured, it is a different game from its twin (AM-14's reason).
+ * M5 judges the two runs within noise by O10's rule (plan §5.4), except `s6.mirror`, which AM-14's
+ * paired rule grades (M5-P, `m5Paired` in m5Mirror.ts), and step 3's free-run mirror row exactly
+ * (`m5FreeRunMirror`).
  *
  * ALIASING IS KEPT. The engine reads `shownAssignments === assignments` as "no coverage look"
  * (`engine/src/sim/passPlay.ts:2129`) and playbook reads `shownRush !== rush` as "a front look"

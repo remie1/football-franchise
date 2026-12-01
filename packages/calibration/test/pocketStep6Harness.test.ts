@@ -279,14 +279,16 @@ describe("the preflight (plan §10.3, once the gate is open): each refusal alone
   });
 
   it("the step-6 view's pin: the committed file opens under it (AM-13 filed) with the owner's answers as filed; unset, or another, refuses", () => {
-    expect(STEP6_AMENDMENTS_PIN).toBe(AMENDMENTS_DIGEST);
+    // Step 6's view, pinned since AM-14; an entry filed before step 7 is outside it, so the pin is
+    // read, not the whole file's digest.
+    expect(STEP6_AMENDMENTS_PIN).toBe("fnv1a:81f0dee9");
     const g = preflightStep6(FILED, AMEND).guard;
     expect(g.digest).toBe(STEP6_AMENDMENTS_PIN);
     expect([g.guardEntry, g.readingsEntry]).toEqual(["AM-12", "AM-13"]);
     expect(g.answers).toEqual({ spentChecklist: "HOLD", scrambleStart: "ZERO_GAIN_ONLY", seen: "SEEN" });
     expect(g.answers).toEqual(RECOMMENDED_OUTS_OPTIONS);
     // The committed file under no pin, or another, refuses as a copy does.
-    expect(() => preflightStep6(FILED, AMEND, { pin: null })).toThrow(step6PinRefusal(AMENDMENTS_DIGEST, null));
+    expect(() => preflightStep6(FILED, AMEND, { pin: null })).toThrow(step6PinRefusal(STEP6_AMENDMENTS_PIN!, null));
     expect(refusalOf({}, null)).toBe(step6PinRefusal(SI.pin, null));
     expect(refusalOf({}, "fnv1a:00000000")).toBe(step6PinRefusal(SI.pin, "fnv1a:00000000"));
     expect(SI.pin).not.toBe(AMENDMENTS_DIGEST);

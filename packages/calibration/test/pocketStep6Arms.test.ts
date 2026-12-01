@@ -393,7 +393,7 @@ describe("the petitions (plan §1.2): in since the lift, P21 aside (this build's
     expect(() => step6ArmsWith(UNSEEN)).toThrow(`arms: ${step6ArmRefusal("H0", {}, UNSEEN)!}: nothing plays it`);
     const built = [...everyArm(), ...step5Arms()].map((a) => a.id);
     expect(built.filter((id) => (STEP6_ARM_IDS as readonly string[]).includes(id))).toEqual([]);
-    expect(ALL_ARM_IDS.slice(-35)).toEqual([...STEP6_ARM_IDS]);
+    expect(ALL_ARM_IDS.slice(85, 120)).toEqual([...STEP6_ARM_IDS]);
     expect(step6HarnessOnly("H0")).toBe("H0 is one of step 6's arms, built only by the step-6 harness under the owner's three answers as AM-13 files them (buildStep6Arm), never by armById");
   });
 

@@ -1623,9 +1623,9 @@ describe("AM-14: step 6's mirror check, a paired noise rule (M5-P), filed before
     expect(reason).toContain("s7.mirror is left to step 7's own entry. s6.falsifiers' own rule is untouched, but its ledger reads s6.mirror's verdict as this entry grades it");
     expect(reason.endsWith("this entry amends only M5's half of O10's row, and that half only for s6.mirror (acc.mirror and s7.mirror keep it).")).toBe(true);
     // Re-filed after the independent checks: a mirrored game is a different game from the first play
-    // whose result changes, nearly always a run (at step 0 too); step 6 changed the rows the check
-    // reads, not how closely a mirrored game follows its twin; and Cochran's Q does not move with a
-    // bias common to both seed sets.
+    // whose result changes, nearly always a run on the flat games measured (at step 0 too); step 6
+    // changed the rows the check reads, not how closely a mirrored game follows its twin; and
+    // Cochran's Q does not move with a bias common to both seed sets.
     expect(reason).toContain("0 of 496 games alike");
     expect(reason).toContain("from the base engine on a mirrored game is a different game from the first play whose result changes, nearly always a run");
     expect(reason).toContain("What step 6 changed is the rows the check reads, not how closely a mirrored game follows its twin");

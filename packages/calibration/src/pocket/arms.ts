@@ -77,6 +77,18 @@
  *    since `pocket-1.s6` is recorded, so `--step 6` plays them. Only the step-6 harness (K2) builds
  *    them, under AM-13's answers, never `armById`.
  *    Steps 1 to 5's lists, arms and digests are as they were.
+ *  - **Step 7's arm ids, named and inert** (ADR-089 step 7, step-7 plan §3.1 item 2, §5; AM-16 and
+ *    AM-19, `filing.md` §3 and §6). `STEP7_ARM_IDS` is J0 and J0M, J1 to J27 (the league), JB0, JBH,
+ *    JBP and JBPH (the never-finds-a-receiver bench), and JF, JFE, JFT, JF1 to JF9, JFM, JF10 and
+ *    JF11 (the second half); `STEP7_RUN_IDS` is what `--step 7` will play: H0 replayed (step 6's
+ *    design arm, the base of J0 and JF), then the step-7 arms. `STEP7_SECOND_GRADING_IDS` (J0W, J0MW,
+ *    JFW, J2W, J2RW, J10W, J11W to J27W, JF4W to JF9W, JF10W, JF11W and H0W; plan §13.2) are played
+ *    by the relocated 5b's command, under its own plan, so no run list of this build takes them.
+ *    Both lists are in `ArmId` and `ALL_ARM_IDS`, and 7 is in `ARM_STEPS`, so that AM-16's base map
+ *    and AM-19's name arms of this build. None is defined yet: `armById` refuses each by name
+ *    (`step7ArmRefusal`), K1 (plan §3.2) defines step 7's arms, and nothing plays one before step 7's
+ *    gate opens (`step7.ts`, plan §10.3).
+ *    Steps 1 to 6's lists, arms and digests are as they were.
  *  - **Step 2's arms** are stamped `pocket-1.s2` with their own overlay digests (O28), whatever their
  *    forcing rule; the re-played bases keep their step-1 stamps and digests. B3 is the design bundle
  *    itself, `rulesTunables("pocket-1.s2")`. Each B arm's base is AM-1's step-2 map (B1, B2, B3, B4,
@@ -416,8 +428,46 @@ export const STEP6_ARM_IDS = [
 ] as const;
 export type Step6ArmId = (typeof STEP6_ARM_IDS)[number];
 
-/** Every arm id of this build: step 1's, step 2's, step 3's and step 4's, then step 5's, then step 6's (defined, played by `--step 6`). */
-export type ArmId = Step1ArmId | Step2ArmId | Step3ArmId | Step4ArmId | Step5aArmId | Step5bArmId | Step6ArmId;
+/**
+ * Step 7's arms (ADR-089 step 7, step-7 plan §3.1 item 2, §5), in order: on the league (base H0
+ * unless the plan marks another) J0 (the first half, every part) and J0M (J0 mirrored), J1 to J7
+ * (each first-half part alone), J8 to J10 (the information arms) and J11 to J27 (the probes); on the
+ * never-finds-a-receiver bench JB0, JBH, JBP and JBPH (plan §5.2); then the second half (base J0
+ * unless marked): JF (`pocket-1.s7`, both halves), JFE and JFT (the equality checks), JF1 to JF9, JFM
+ * (JF mirrored), and JF10 and JF11 (under two judgments only; plan §5.3). There is no JX: the X3
+ * guard is a shadow check on J0's own streams (plan §6.6). Named and inert in this build: none is
+ * defined (`step7ArmRefusal`), K1 defines them (plan §3.2), and nothing plays one before step 7's
+ * gate opens (`step7.ts`, plan §10.3).
+ */
+export const STEP7_ARM_IDS = [
+  "J0", "J0M", "J1", "J2", "J3", "J4", "J5", "J6", "J7", "J8", "J9", "J10",
+  "J11", "J12", "J13", "J14", "J15", "J16", "J17", "J18", "J19", "J20", "J21", "J22", "J23", "J24", "J25", "J26", "J27",
+  "JB0", "JBH", "JBP", "JBPH",
+  "JF", "JFE", "JFT", "JF1", "JF2", "JF3", "JF4", "JF5", "JF6", "JF7", "JF8", "JF9", "JFM", "JF10", "JF11",
+] as const;
+export type Step7ArmId = (typeof STEP7_ARM_IDS)[number];
+
+/**
+ * Step 7's second grading's arms (step-7 plan §3.1 item 2, §13.2; AM-11 `checkTwice`, AM-18
+ * `secondGrading`, AM-19), at the winning clock: J0W, J0MW and JFW; J2W and J2RW (`missSplit`'s
+ * supplier, J2W beside it); J10W, the one-roll arm; the probes a graded reading reads, J11W to J27W,
+ * JF4W to JF9W, and JF10W and JF11W under two judgments; and H0W in H0's place. They are read with
+ * the relocated 5b's record, played by 5b's command under its own plan, so no run list of this
+ * build takes them; they are arms of this build only so that AM-19's map names arms (`isAnyArmId`).
+ */
+export const STEP7_SECOND_GRADING_IDS = [
+  "J0W", "J0MW", "JFW", "J2W", "J2RW", "J10W",
+  "J11W", "J12W", "J13W", "J14W", "J15W", "J16W", "J17W", "J18W", "J19W", "J20W", "J21W", "J22W", "J23W", "J24W", "J25W", "J26W", "J27W",
+  "JF4W", "JF5W", "JF6W", "JF7W", "JF8W", "JF9W", "JF10W", "JF11W",
+  "H0W",
+] as const;
+export type Step7SecondGradingId = (typeof STEP7_SECOND_GRADING_IDS)[number];
+
+/**
+ * Every arm id of this build: step 1's, step 2's, step 3's and step 4's, then step 5's, then step 6's
+ * (defined, played by `--step 6`), then step 7's and its second grading's (named, inert).
+ */
+export type ArmId = Step1ArmId | Step2ArmId | Step3ArmId | Step4ArmId | Step5aArmId | Step5bArmId | Step6ArmId | Step7ArmId | Step7SecondGradingId;
 
 /**
  * What `--step 2` plays (plan §4.1, §4.6): the five re-played step-1 arms, A0 and A14 for AM-1's
@@ -484,8 +534,23 @@ export type Step5bRunId = (typeof STEP5B_RUN_IDS)[number];
 export const STEP6_RUN_IDS = ["D1", "F5", "E9", ...STEP6_ARM_IDS] as const satisfies readonly ArmId[];
 export type Step6RunId = (typeof STEP6_RUN_IDS)[number];
 
-/** Every arm id of this build, step 1's then step 2's then step 3's then step 4's, then step 5a's and 5b's, then step 6's (defined, never built by this table). */
-export const ALL_ARM_IDS: readonly ArmId[] = Object.freeze([...ARM_IDS, ...STEP2_ARM_IDS, ...STEP3_ARM_IDS, ...STEP4_ARM_IDS, ...STEP5A_ARM_IDS, ...STEP5B_ARM_IDS, ...STEP6_ARM_IDS]);
+/**
+ * What `--step 7` will play (step-7 plan §5, §5.4, §7.2): H0 replayed (step 6's design arm, the base
+ * of every first-half comparison and the guard base of J0 and JF, played and not read from the cache,
+ * so its replay proves step 6's records still hold), then step 7's arms. Step 7's gate refuses before
+ * anything plays in this build (`step7.ts`, plan §10.3), so nothing plays it yet.
+ */
+export const STEP7_RUN_IDS = ["H0", ...STEP7_ARM_IDS] as const satisfies readonly ArmId[];
+export type Step7RunId = (typeof STEP7_RUN_IDS)[number];
+
+/**
+ * Every arm id of this build, step 1's then step 2's then step 3's then step 4's, then step 5a's and
+ * 5b's, then step 6's (defined, never built by this table), then step 7's and its second grading's
+ * (named, inert).
+ */
+export const ALL_ARM_IDS: readonly ArmId[] = Object.freeze([
+  ...ARM_IDS, ...STEP2_ARM_IDS, ...STEP3_ARM_IDS, ...STEP4_ARM_IDS, ...STEP5A_ARM_IDS, ...STEP5B_ARM_IDS, ...STEP6_ARM_IDS, ...STEP7_ARM_IDS, ...STEP7_SECOND_GRADING_IDS,
+]);
 
 /**
  * The arms this build defines: steps 1 to 4's, in order (`everyArm()`, the table). Step 4's are
@@ -528,6 +593,33 @@ export function isStep6ArmId(id: string): id is Step6ArmId {
   return (STEP6_ARM_IDS as readonly string[]).includes(id);
 }
 
+/** A step-7 arm id, one of `STEP7_ARM_IDS` (named, not yet defined: `step7ArmRefusal`). */
+export function isStep7ArmId(id: string): id is Step7ArmId {
+  return (STEP7_ARM_IDS as readonly string[]).includes(id);
+}
+
+/** An id of step 7's second grading, one of `STEP7_SECOND_GRADING_IDS` (named, not yet defined: `step7ArmRefusal`). */
+export function isStep7SecondGradingId(id: string): id is Step7SecondGradingId {
+  return (STEP7_SECOND_GRADING_IDS as readonly string[]).includes(id);
+}
+
+/**
+ * Why a step-7 id names no arm in this build, or `undefined` for any other id (ADR-089 step 7,
+ * step-7 plan §3.1 item 2, §5, §13.2). Every step-7 arm and every arm of its second grading is named
+ * and none is defined: step 7's are defined with step 7's bundle (plan §3.2, K1) and refused until
+ * step 7's gate opens; the second grading's are played by the relocated 5b's command, under its own
+ * plan (§13.2, §13.3).
+ */
+export function step7ArmRefusal(id: string): string | undefined {
+  if (isStep7ArmId(id)) {
+    return `${id} is one of step 7's arms, named in this build but not yet defined (ADR-089 step 7, plan §5): defined with step 7's bundle (plan §3.2, K1), and nothing plays it before step 7's gate opens (step7.ts, plan §10.3)`;
+  }
+  if (isStep7SecondGradingId(id)) {
+    return `${id} is one of step 7's second grading's arms, named in this build but not yet defined (ADR-089 step 7, plan §13.2): played at the winning clock by the relocated 5b's command, under its own plan`;
+  }
+  return undefined;
+}
+
 /** The step-5 arms whose definitions wait on a record: E1, E9 and E10 on the 5a fit; F0, G1 and G2 on the 5b selection (plan §4, arms.ts row). */
 export const STEP5_DEFINED_AT_FIT: readonly Step5aArmId[] = Object.freeze(["E1", "E9", "E10"] as const);
 export const STEP5_DEFINED_AT_SELECTION: readonly Step5bArmId[] = Object.freeze(["F0", "G1", "G2"] as const);
@@ -557,9 +649,11 @@ export function step5ArmRefusal(id: string, records: Step5Records = recordedStep
 }
 
 /**
- * Any arm of this build, step 1's to step 4's, step 5's or step 6's (for example AM-1's, AM-3's,
- * AM-6's, AM-8's and AM-12's base maps, whose arms must all be arms of this build). C14 is an arm of
- * this build whether or not P17 is in contracts; a step-6 id is one, played only by step 6's harness.
+ * Any arm of this build, step 1's to step 4's, step 5's, step 6's or step 7's (for example AM-1's,
+ * AM-3's, AM-6's, AM-8's and AM-12's base maps, and AM-16's and AM-19's, whose arms must all be arms
+ * of this build). C14 is an arm of this build whether or not P17 is in contracts; a step-6 id is one,
+ * played only by step 6's harness; a step-7 id or an id of step 7's second grading is one, named and
+ * not yet defined.
  */
 export function isAnyArmId(id: string): id is ArmId {
   return (ALL_ARM_IDS as readonly string[]).includes(id);
@@ -567,10 +661,11 @@ export function isAnyArmId(id: string): id is ArmId {
 
 /**
  * The steps that have an arm list in this build, in the order of the step ids: steps 1 to 4, step 5's
- * two halves, "5a" and "5b", and step 6 (ADR-089 step 6, plan §3.1 item 2), whose run list `--step 6`
- * plays (`step6.ts`; its gate open since `pocket-1.s6` is recorded).
+ * two halves, "5a" and "5b", step 6 (ADR-089 step 6, plan §3.1 item 2), whose run list `--step 6`
+ * plays (`step6.ts`; its gate open since `pocket-1.s6` is recorded), and step 7 (step-7 plan §3.1
+ * item 2), whose run list `--step 7` takes and whose gate refuses before anything plays (`step7.ts`).
  */
-export const ARM_STEPS = [1, 2, 3, 4, "5a", "5b", 6] as const;
+export const ARM_STEPS = [1, 2, 3, 4, "5a", "5b", 6, 7] as const;
 export type ArmStep = (typeof ARM_STEPS)[number];
 
 /** A step's run list: `--arms` at that step takes these ids and no others (C2-F4). */
@@ -590,6 +685,8 @@ export function runIdsOf(step: ArmStep): readonly ArmId[] {
       return STEP5B_RUN_IDS;
     case 6:
       return STEP6_RUN_IDS;
+    case 7:
+      return STEP7_RUN_IDS;
     default: {
       const never: never = step;
       throw new Error(`arms: no run list for step ${String(never)}`);
@@ -1271,13 +1368,16 @@ export function everyArm(): readonly Arm[] {
  * (`armRefusal`), a step-5 id this build names but does not define (`step5ArmRefusal`), and every
  * step-6 id: while a petition its tree waits on is out, by `step6ArmRefusal`'s words, and after, by
  * `step6HarnessOnly`'s (only the step-6 harness builds a step-6 arm, under the owner's answers,
- * `buildStep6Arm`).
+ * `buildStep6Arm`). Every step-7 id and every id of step 7's second grading, named and not yet
+ * defined, by `step7ArmRefusal`'s words.
  */
 export function armById(id: ArmId): Arm {
   if (isStep6ArmId(id)) {
     const refusal = step6ArmRefusal(id);
     throw new EngineRulesError(`arms: ${refusal ?? step6HarnessOnly(id)}: nothing plays it`);
   }
+  const inert7 = step7ArmRefusal(id);
+  if (inert7 !== undefined) throw new Error(`arms: ${inert7}: nothing plays it`);
   const arm = armTable().arms.get(id) ?? ((isStep5aArmId(id) || isStep5bArmId(id)) && step5ArmRefusal(id) === undefined ? step5Table().arms.get(id) : undefined);
   if (arm === undefined) {
     const inert = step5ArmRefusal(id);

@@ -21,8 +21,9 @@
  * whole result as JSON. Paths resolve from the working directory, the package folder when pnpm runs
  * the script (as `injuries/main.ts` resolves its `--out`).
  *
- * Steps 0, 1, 2, 3 and 4 are built: any other `--step` is refused, as is any flag this command does not
- * know and any flag of another step. `--step 1` (its flags parsed here, `Step1Args`) runs
+ * Steps 0, 1, 2, 3 and 4 are parsed here (steps 5a, 5b, 6 and 7 by their own parsers, below): any
+ * other `--step` is refused, as is a second `--step`, any flag this command does not know and any flag
+ * of another step. `--step 1` (its flags parsed here, `Step1Args`) runs
  * `step1.ts`'s `step1Command`, loaded only then; `--step 2` (`Step2Args`) runs `step2.ts`'s
  * `step2Command`, loaded only then, and its `--arms` takes step 2's run list only; `--step 3`
  * (`Step3Args`) runs `step3.ts`'s `step3Command`, loaded only then, its `--arms` takes step 3's run
@@ -479,6 +480,114 @@ export function parseStep6Args(argv: readonly string[], cwd: string = process.cw
   };
 }
 
+/**
+ * Step 7's arguments (`step7.ts`; ADR-089 step-7 plan §3.1 item 3, §9). Paths are absolute. `--arms`
+ * takes step 7's run list (`STEP7_RUN_IDS`: H0 and the step-7 arms; the second grading's ids play
+ * inside the relocated 5b's command, plan §9 and §13.2); `--digests --out <file>` is R-1. Step 7
+ * takes no `--after-owner`: its gate reads the owner's Go on from the amendments file (AM-15's
+ * `rule.gate.step7`, plan §10.3 item 2). The two measuring flags of plan §9 (`--look-target` and
+ * `--hemmed-share`) come with the stage that builds them, so this build refuses them as it refuses
+ * any flag it does not know. In this build the gate is shut, so a parsed run plays nothing:
+ * `step7Command` refuses, naming every condition the gate still waits for.
+ */
+export interface Step7Args {
+  readonly step: 7;
+  readonly arms?: readonly ArmId[];
+  readonly shard?: { readonly index: number; readonly count: number };
+  readonly cache?: string;
+  readonly seedSet?: SeedSet;
+  readonly report?: string;
+  readonly out?: string;
+  /** R-1 (plan §8.2). */
+  readonly digests?: true;
+}
+
+const STEP7_USAGE =
+  "pocket -- --step 7 [--arms H0,J1] [--shard i/n] [--cache <dir>] [--seed-set 1|2] [--report <file.md>] [--out <file.json>], " +
+  "or pocket -- --step 7 --digests --out <file.json>";
+
+/** Why step 7 takes no `--after-owner` (plan §10.3 item 2). */
+export const STEP7_AFTER_OWNER_REFUSAL =
+  "--after-owner: step 7 takes no --after-owner; its gate reads the owner's Go on from the amendments file (AM-15's rule.gate.step7), not a flag (ADR-089 step 7, plan §10.3)";
+
+/** Reads `--step 7`'s arguments (plan §9); throws `SyntaxError` on any flag of another step, and on a second `--step`. */
+export function parseStep7Args(argv: readonly string[], cwd: string = process.cwd()): Step7Args {
+  const seen: string[] = [];
+  let arms: ArmId[] | undefined;
+  let shard: { index: number; count: number } | undefined;
+  let cache: string | undefined;
+  let seedSet: SeedSet | undefined;
+  let report: string | undefined;
+  let out: string | undefined;
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i] as string;
+    const value = (): string => {
+      const v = argv[i + 1];
+      if (v === undefined || v.startsWith("--")) throw new SyntaxError(`${arg} requires a value`);
+      i += 1;
+      return v;
+    };
+    if (arg === "--") continue;
+    if (arg === "--after-owner") throw new SyntaxError(STEP7_AFTER_OWNER_REFUSAL);
+    if (arg !== "--step") seen.push(arg);
+    switch (arg) {
+      case "--step":
+        if (argv.indexOf("--step") !== i) throw new SyntaxError("--step is given twice");
+        value();
+        break;
+      case "--arms": {
+        const list = value().split(",").map((a) => a.trim());
+        if (list.includes("")) throw new SyntaxError(`--arms: an empty arm is not an arm (${list.join(",")})`);
+        if (new Set(list).size !== list.length) throw new SyntaxError(`--arms names an arm twice: ${list.join(",")}`);
+        for (const a of list) if (!isRunIdOf(7, a)) throw new SyntaxError(`--arms: ${a} is not an arm (${ARMS_NAMED[7]})`);
+        arms = list as ArmId[];
+        break;
+      }
+      case "--shard": {
+        const v = value();
+        const m = /^([1-9][0-9]*)\/([1-9][0-9]*)$/.exec(v);
+        if (m === null || Number(m[1]) > Number(m[2])) throw new SyntaxError(`--shard takes i/n with 1 <= i <= n; ${v} is not`);
+        shard = { index: Number(m[1]), count: Number(m[2]) };
+        break;
+      }
+      case "--cache":
+        cache = resolve(cwd, value());
+        break;
+      case "--seed-set": {
+        const v = value();
+        if (v !== "1" && v !== "2") throw new SyntaxError(`--seed-set takes 1 or 2; ${v} is not`);
+        seedSet = v === "1" ? 1 : 2;
+        break;
+      }
+      case "--report":
+        report = resolve(cwd, value());
+        break;
+      case "--out":
+        out = resolve(cwd, value());
+        break;
+      case "--digests":
+        break;
+      default:
+        throw new SyntaxError(`unknown argument ${arg} (${STEP7_USAGE})`);
+    }
+  }
+  if (seen.includes("--digests")) {
+    const others = [...new Set(seen.filter((f) => f !== "--digests" && f !== "--out"))];
+    if (others.length > 0) throw new SyntaxError(`--digests plays only the golden 50 a league under the step-7 arms (R-1); it takes --out (not ${others.join(", ")})`);
+    if (out === undefined) throw new SyntaxError("--digests writes its folds to --out <file>");
+    return { step: 7, digests: true, out };
+  }
+  return {
+    step: 7,
+    ...(arms === undefined ? {} : { arms }),
+    ...(shard === undefined ? {} : { shard }),
+    ...(cache === undefined ? {} : { cache }),
+    ...(seedSet === undefined ? {} : { seedSet }),
+    ...(report === undefined ? {} : { report }),
+    ...(out === undefined ? {} : { out }),
+  };
+}
+
 const STEP0_USAGE = "pocket -- --step 0 [--write-filed <path>] [--out <path>]";
 const STEP1_USAGE = "pocket -- --step 1 [--arms A1,A2] [--shard i/n] [--cache <dir>] [--seed-set 1|2] [--report <file.md>] [--out <file.json>], or pocket -- --step 1 --digests --out <file.json>";
 const STEP2_USAGE =
@@ -493,7 +602,8 @@ const STEP4_USAGE =
 
 /**
  * Each step's `--arms` list, as its refusal names it (step 3's with its arm ids, plan §5.1; step 4's,
- * plan §4; step 5's halves named with their ids, step-5 plan §5.1 and §5.2; step 6's, step-6 plan §5).
+ * plan §4; step 5's halves named with their ids, step-5 plan §5.1 and §5.2; step 6's, step-6 plan §5;
+ * step 7's, step-7 plan §3.1 item 2 and §5).
  */
 const ARMS_NAMED: Readonly<Record<ArmStep, string>> = {
   1: "A0 to A15, A0b",
@@ -503,6 +613,7 @@ const ARMS_NAMED: Readonly<Record<ArmStep, string>> = {
   "5a": "step 5a's: E0 to E10",
   "5b": "step 5b's: D1, F1 to F14, F0, G1, G2",
   6: "step 6's: D1, F5, E9, H0 to H15, H2L, H0M, HB0, HB2 to HB5, HB7, HB9 to HB12, HBN, HB2L, HF1 to HF5",
+  7: "step 7's: H0, J0, J0M, J1 to J27, JB0, JBH, JBP, JBPH, JF, JFE, JFT, JF1 to JF9, JFM, JF10, JF11",
 };
 
 function usageOf(step: 0 | 1 | 2 | 3 | 4 | undefined): string {
@@ -511,19 +622,22 @@ function usageOf(step: 0 | 1 | 2 | 3 | 4 | undefined): string {
 
 /**
  * Reads the command's arguments; paths resolve against `cwd` (the package folder under pnpm).
- * Throws `SyntaxError` on anything else: an unknown flag, a step other than 0, 1, 2, 3, 4, 5a, 5b and
- * 6 (`--step 5a`, `5b` and `6` have their own parsers, `parseStep5Args` and `parseStep6Args`), or a
- * flag of another step. `--arms` is checked against the step's own list (`runIdsOf`), whatever order
- * `--step` and `--arms` come in; at steps 3 and 4 an arm whose petition is not in contracts is
- * refused with its reason (`armRefusal`: none at step 3 since P17, E4b; every D arm at step 4 until
- * P6, P7 and P8 are in contracts). `--part1` is step 3's and step 4's flag.
+ * Throws `SyntaxError` on anything else: an unknown flag, a step other than 0, 1, 2, 3, 4, 5a, 5b, 6
+ * and 7 (`--step 5a`, `5b`, `6` and `7` have their own parsers, `parseStep5Args`, `parseStep6Args`
+ * and `parseStep7Args`), a second `--step` (every parser refuses it, steps 0 to 4 here since step 7's
+ * K0, ADR-089:4417; the first `--step` routes, so a second would otherwise be read as another step's
+ * flag or not at all), or a flag of another step. `--arms` is checked against the step's own list
+ * (`runIdsOf`), whatever order `--step` and `--arms` come in; at steps 3 and 4 an arm whose petition
+ * is not in contracts is refused with its reason (`armRefusal`: none at step 3 since P17, E4b; every
+ * D arm at step 4 until P6, P7 and P8 are in contracts). `--part1` is step 3's and step 4's flag.
  */
-export function parsePocketArgs(argv: readonly string[], cwd: string = process.cwd()): PocketArgs | Step1Args | Step2Args | Step3Args | Step4Args | Step5Args | Step6Args {
+export function parsePocketArgs(argv: readonly string[], cwd: string = process.cwd()): PocketArgs | Step1Args | Step2Args | Step3Args | Step4Args | Step5Args | Step6Args | Step7Args {
   const stepAt = argv.indexOf("--step");
   const stepValue = stepAt < 0 ? undefined : argv[stepAt + 1];
   if (stepValue === "5") throw new SyntaxError(STEP5_SPLIT_REFUSAL);
   if (stepValue === "5a" || stepValue === "5b") return parseStep5Args(stepValue, argv, cwd);
   if (stepValue === "6") return parseStep6Args(argv, cwd);
+  if (stepValue === "7") return parseStep7Args(argv, cwd);
   let step: 0 | 1 | 2 | 3 | 4 | undefined;
   let writeFiled: string | undefined;
   let out: string | undefined;
@@ -552,9 +666,12 @@ export function parsePocketArgs(argv: readonly string[], cwd: string = process.c
       case "--":
         break;
       case "--step": {
+        if (argv.indexOf("--step") !== i) throw new SyntaxError("--step is given twice");
         const v = value();
         if (v !== "0" && v !== "1" && v !== "2" && v !== "3" && v !== "4") {
-          throw new SyntaxError(`ADR-089: steps 0, 1, 2, 3, 4, 5a, 5b and 6 are built (step 0's measurements and filing, the arms of steps 1 to 4, steps 5a and 5b, and step 6's open gate and arms harness); --step ${v} is not`);
+          throw new SyntaxError(
+            `ADR-089: steps 0, 1, 2, 3, 4, 5a, 5b, 6 and 7 are built (step 0's measurements and filing, the arms of steps 1 to 4, steps 5a and 5b, step 6's open gate and arms harness, and step 7's gate); --step ${v} is not`,
+          );
         }
         step = v === "0" ? 0 : v === "1" ? 1 : v === "2" ? 2 : v === "3" ? 3 : 4;
         break;
@@ -1343,6 +1460,12 @@ export async function pocketCommand(argv: readonly string[]): Promise<void> {
     // Step 6's gate and harness (step6.ts) are loaded only for step 6; the gate is open in this build (pocket-1.s6 recorded).
     const { step6Command } = await import("./step6.js");
     await step6Command(args, log);
+    return;
+  }
+  if (args.step === 7) {
+    // Step 7's gate (step7.ts) is loaded only for step 7; it refuses in this build, naming what it waits for.
+    const { step7Command } = await import("./step7.js");
+    await step7Command(args, log);
     return;
   }
   if (args.step === 1) {

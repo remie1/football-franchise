@@ -168,6 +168,17 @@ export const POCKET_1_S5B_RULES = "pocket-1.s5b";
 export const POCKET_1_S6_RULES = "pocket-1.s6";
 
 /**
+ * ADR-089 step 7's design bundle (step-7 plan §1.1): `pocket-1.s6` plus the engine blocks
+ * `pocket.sight` (the first half, every part on) and `pocket.feel` (the second half, every part on,
+ * by the owner's two answers), on step 6's interim clock. Named in this build and nothing more (plan
+ * §3.1 item 2): it is not a stamped name (K1 adds it to the `OverlayRules` union with its bundle,
+ * plan §1.1), and `rulesTunables` refuses it by name (`POCKET_1_S7_REFUSAL`) until its digest is
+ * recorded at step 7's bundle-record commit (plan §10.1 item 12), when `ENGINE_RULES` takes it, so no
+ * run, export or save is stamped with a digest that later moves. `pocketStepOf` maps it to 7.
+ */
+export const POCKET_1_S7_RULES = "pocket-1.s7";
+
+/**
  * Every engine rules bundle a run, an export or a save may name. `pocket-1.s4` is named and built,
  * and refused before any game while its petitions are out (`rulesRefusal`). Step 5's names join
  * once their bundles are recorded (plan §1.1): `pocket-1.s5a` joined at the fit commit, and
@@ -648,11 +659,13 @@ export function step6PetitionsIn(petitions: Step6Petitions = {}): boolean {
  * `pocket-1.s5b`, are both step 5 (each carries step 4's blocks and step 5's). `pocket-1.s6` is step 6
  * (step-6 plan §1.1: step 5a's blocks and `pocket.outs`). Under the played order (AM-11) the relocated
  * `pocket-1.s5b` plays after step 6, and it still maps to 5: it is s5a's parts at the winning clock and
- * carries no step-6 part. `legacy`, an absent name and any other name are `undefined`. A name reads
- * as its step whether or not its bundle is recorded yet (the harness stamps its arms with it before
+ * carries no step-6 part. `pocket-1.s7` is step 7 (step-7 plan §1.1: step 6's blocks, `pocket.sight`
+ * and `pocket.feel`), and the relocated `pocket-1.s5b`, played after step 7 too, carries no step-7
+ * part either. `legacy`, an absent name and any other name are `undefined`. A name reads as its step
+ * whether or not its bundle is recorded yet (the harness stamps its arms with it before
  * `ENGINE_RULES` takes it).
  */
-export function pocketStepOf(name: string | undefined): 1 | 2 | 3 | 4 | 5 | 6 | undefined {
+export function pocketStepOf(name: string | undefined): 1 | 2 | 3 | 4 | 5 | 6 | 7 | undefined {
   switch (name) {
     case POCKET_1_S1_RULES:
       return 1;
@@ -667,6 +680,8 @@ export function pocketStepOf(name: string | undefined): 1 | 2 | 3 | 4 | 5 | 6 | 
       return 5;
     case POCKET_1_S6_RULES:
       return 6;
+    case POCKET_1_S7_RULES:
+      return 7;
     default:
       return undefined;
   }
@@ -699,10 +714,22 @@ export function readsStep4Facts(name: string | undefined): boolean {
  * failed-scramble marker, the real throwaway rule's restatements): `pocket-1.s6` and every later
  * step's name. On `legacy`, `pocket-1.s1` to `pocket-1.s4`, `pocket-1.s5a` and `pocket-1.s5b` it is
  * false, so every reader of their streams reads as before. A step-6 arm's stream carries s6, and since
- * the bundle-record commit so may a run's, an export's or a save's.
+ * the bundle-record commit so may a run's, an export's or a save's. `pocket-1.s7`, which carries step
+ * 6's blocks, reads them too.
  */
 export function readsStep6Facts(name: string | undefined): boolean {
   return (pocketStepOf(name) ?? 0) >= 6;
+}
+
+/**
+ * Whether a play's `PLAY_START.rules` name is read with step 7's readers (step-7 plan §1.1, §3.2: the
+ * looks, the alarm, the slide, the dodge, his guess and his feel for the tackle box): `pocket-1.s7`
+ * and every later step's name. On `legacy`, `pocket-1.s1` to `pocket-1.s6` and the relocated
+ * `pocket-1.s5b` it is false, so every reader of their streams reads as before. No stream carries s7
+ * in this build: the name is refused until its bundle is recorded (`POCKET_1_S7_REFUSAL`).
+ */
+export function readsStep7Facts(name: string | undefined): boolean {
+  return (pocketStepOf(name) ?? 0) >= 7;
 }
 
 /** Freeze a plain-data tree in place, every depth, and return the same reference. */
@@ -1000,6 +1027,18 @@ export const POCKET_1_S6_DIGEST = "fnv1a:63141794" as string | undefined;
 export const POCKET_1_S6_REFUSAL =
   `${POCKET_1_S6_RULES} is named but not recorded: it is recorded after step 6's bundle commit (its overlay digest POCKET_1_S6_DIGEST, with ENGINE_RULES taking the name), ` +
   "so no run, export or save names it before then (ADR-089 step 6, plan §1.1)";
+
+/**
+ * `pocket-1.s7`'s overlay digest (O28; step-7 plan §1.1): recorded at step 7's bundle-record commit
+ * (plan §10.1 item 12), after the owner's yeses, the lift and FL3 (AM-20 and AM-21). Unset in this
+ * build, so `rulesTunables` refuses the name and step 7's gate (`step7.ts`, plan §10.3 item 6) waits.
+ */
+export const POCKET_1_S7_DIGEST = undefined as string | undefined;
+
+/** Why `pocket-1.s7` plays nothing before its bundle is recorded (step-7 plan §1.1): `rulesTunables` refuses it by name. */
+export const POCKET_1_S7_REFUSAL =
+  `${POCKET_1_S7_RULES} is named but not recorded: it is recorded after step 7's bundle commit (its overlay digest POCKET_1_S7_DIGEST, with ENGINE_RULES taking the name), ` +
+  "so no run, export or save names it before then (ADR-089 step 7, plan §1.1)";
 
 /**
  * One option of each of the owner's three questions (step-6 plan §4.3; `filing.md` §4.4): the spent
@@ -2238,9 +2277,12 @@ function pocket1s6(): Tunables {
  * its bundle is recorded. `pocket-1.s6` is its recorded bundle (step 6's bundle-record commit,
  * step-6 plan §10.1 item 9): `step6Bundle` with `POCKET_1_S6_OUTS`, at `POCKET_1_S6_DIGEST`. Before
  * that commit it was refused by name (`POCKET_1_S6_REFUSAL`, `step6RulesRefusal`) before any bundle
- * was built (step-6 plan §1.1).
+ * was built (step-6 plan §1.1). `pocket-1.s7`, named in this build and not stamped, is refused by
+ * name (`POCKET_1_S7_REFUSAL`) on the first line, as `pocket-1.s6` was before its K1 (step-7 plan
+ * §1.1, §3.1 item 2): its bundle comes with K1 and is played only once recorded.
  */
 export function rulesTunables(rules: StampedRules): Tunables {
+  if ((rules as string) === POCKET_1_S7_RULES) throw new EngineRulesError(POCKET_1_S7_REFUSAL);
   if (rules === POCKET_1_S6_RULES) return pocket1s6();
   if (rules === LEGACY_RULES) return DEFAULT_TUNABLES;
   if (rules === POCKET_1_S1_RULES) return pocket1s1();
