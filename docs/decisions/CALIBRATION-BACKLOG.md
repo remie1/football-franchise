@@ -13915,3 +13915,13 @@ Derived by grep at this record's head, not recalled. Each line is `unruled` by t
   ruling. Keeping a tie-break with that lean: ⛔ NEITHER; it goes to step 7 with the card-relative tie-break option.
 - **The block clock:** ⛔ NEITHER until step 5b, relocated after step 7, chooses it on the owner's new count; steps 6
   and 7 play on the interim clock.
+
+*Appended after step 6's merge (2026-11-30; nothing above is changed).* The owner answered AM-14's card and the two
+cards at step 6's close (ADR-089, the note appended after Appendix K's last line). **AM-14's rule:** ⚠ RULED by the
+Orchestrator and chosen by the owner, **Fairer test** (2026-11-30 03:14:29Z), after the records were final; it is
+the option they were graded under, so nothing in them changes. **The eight graded misses and the 5a revisit:**
+⚠ RULED by the owner, **Go on** (03:17:00Z): the misses stand as graded, and step 7's first entry, filed before its
+first arm, records them as known; the 5a verdict stays a failed prediction, accepted as named, with step 6's escape
+cap, caught escape and deadline pick as its named fix. **The merge:** the owner tapped **Merge** (03:17:23Z), and
+step 6 merged into main as `abe76d4` (pull request #101). The 5a bullet's "are now theirs" should read "came back to
+the owner".
