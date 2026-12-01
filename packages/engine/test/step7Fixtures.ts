@@ -1,0 +1,243 @@
+/**
+ * ADR-089 step 7: THE STEP-7 TEST BLOCKS AND THE STEP-7 RECORDER (step-7 plan §1.2, §1.3, §10.1
+ * item 5), built by hand for the engine's tests.
+ *
+ * `SIGHT_FILED` is every first-half part on, as arm J0 carries them: registration by looks (at a
+ * stand-in look target; M7 sets the real one on H0's streams before the bundle is recorded), the
+ * alarm with AM-20's four tables, SIDESTEP, the slide and D15's tie, the step-up sizing, the contact
+ * choice and the signs. `FEEL_FILED` is every second-half part on, by the recommended answers (one
+ * rating, pocketFeel; Call it) and AM-21's filed tick reading (TO_THE_TENTH): JF's block.
+ * `FEEL_TRUTH` is the guess and the box feel at the truth with no part (JFE's block, and P-18c's
+ * beside an empty sight block). Each appeal is an `appealFrom` spec at AM-20's or AM-21's base, with
+ * today's terms and urgency slopes where the option has them (`pocketMovement.appeal`); the values are
+ * the arms' (CHOSEN in AM-20 and AM-21), which the engine checks for shape, not value.
+ *
+ * `S7_TUNABLES` is the step-6 test bundle on the design's shape (it needs the snap picture),
+ * restamped `pocket-1.s7`: H0's tree. `S7W_TUNABLES` is shape S with the push window and no step-3
+ * block, restamped `pocket-1.s7`, which plays the fixtures with no picture. `J0_TUNABLES` adds the
+ * sight block and `caughtSeen` UNSEEN_IF_UNREGISTERED to `S7W_TUNABLES`, `JF_TUNABLES` the feel block,
+ * and `ALL_OFF_S7_TUNABLES` is P-18c's tree (an empty sight block, the feel at the truth, SEEN kept).
+ * `withStep7` adds a key to `pocket` only when given, never as `undefined`, as `withOuts` does.
+ *
+ * P13, P14, P15, P21, P22, P23 and P24 are not in contracts, so the build refuses every tree carrying
+ * a gated leaf before the first die; `GRANTED_S7` grants every petition, step 7's included, so a test
+ * reaches the blocks through `pocketRulesUnder` or `simulatePassPlayWith`. The step-7 records the
+ * stream cannot carry yet (a `pocket_sense` CHECK, a SLIDE_POCKET or SIDESTEP decision, a
+ * `pocket_feel` or `box_feel` CHECK) go to a `Step7Recorder` handed in through
+ * `simulatePassPlayWith`'s `under`; `recorder7()` keeps them in order with where each stands.
+ */
+import type { MatchEventEnvelope } from "@ff/contracts";
+import type {
+  BoxFeelPayload,
+  PocketFeelPayload,
+  PocketSensePayload,
+  QbDecisionRecordS7,
+  Step7Position,
+  Step7Recorder,
+} from "../src/events.js";
+import { simulatePassPlayWith } from "../src/sim/passPlay.js";
+import type { ContractPetitions } from "../src/sim/pocketRules.js";
+import type { MatchGameState, PlayCalls } from "../src/types.js";
+import type {
+  AlarmOption,
+  AlarmTableEntry,
+  AppealSpecTunables,
+  ApproachTables,
+  ContactChoiceTunables,
+  FeelCurve,
+  FeelTunables,
+  FirstLookRegistration,
+  HemmedTunables,
+  LooksRegistration,
+  OneRollRegistration,
+  OutsTunables,
+  SidestepTunables,
+  SightTunables,
+  SlideTunables,
+  Tunables,
+} from "../src/tunables.js";
+import { BEAT_CLOCK_WITH_WINDOW } from "./pocketTunables.js";
+import { restampS5 } from "./step5Fixtures.js";
+import { GRANTED_S6, OUTS_FILED, S6S_TUNABLES, S6_TUNABLES, withOuts } from "./step6Fixtures.js";
+
+/** An `appealFrom` spec: `base`, each `[attr, divisor]` term, then `perUrgencyStep` times the urgency. */
+export function appeal(base: number, terms: readonly (readonly [string, number])[], perUrgencyStep: number): AppealSpecTunables {
+  return Object.freeze({ base, terms: Object.freeze(terms.map(([attr, divisor]) => Object.freeze({ attr, divisor }))), perUrgencyStep });
+}
+
+/** Today's terms and slopes (`pocketMovement.appeal`): HOLD is today's stand-in, STEP_UP and ESCAPE today's. */
+const HOLD_TERMS = [["poise", 2], ["pocketPatience", 2]] as const;
+const STEP_UP_TERMS = [["awareness", 3], ["pocketPatience", 3]] as const;
+const ESCAPE_TERMS = [["mobility", 1.5], ["improvisation", 1.5]] as const;
+const hold = (base: number): AppealSpecTunables => appeal(base, HOLD_TERMS, -6);
+const stepUp = (base: number): AppealSpecTunables => appeal(base, STEP_UP_TERMS, -2);
+const escape = (base: number): AppealSpecTunables => appeal(base, ESCAPE_TERMS, 5);
+/** SLIDE_POCKET: no rating term and STEP_UP's slope; SIDESTEP: no rating term and a slope of 0 (AM-20). */
+const slidePocket = (base: number): AppealSpecTunables => appeal(base, [], -2);
+const sidestepAppeal = (base: number): AppealSpecTunables => appeal(base, [], 0);
+const row = (option: AlarmOption, spec: AppealSpecTunables): AlarmTableEntry => Object.freeze({ option, appeal: spec });
+
+/** AM-20 `approachTables` (ADR-089:822-827): each approach's options in the written order, at the table's bases. */
+export const ALARM_TABLES_FILED: ApproachTables = Object.freeze({
+  PUSH: Object.freeze([row("HOLD", hold(60)), row("SLIDE_POCKET", slidePocket(45)), row("ESCAPE", escape(20))]),
+  ARC: Object.freeze([row("STEP_UP", stepUp(60)), row("HOLD", hold(45)), row("ESCAPE", escape(25)), row("SIDESTEP", sidestepAppeal(40))]),
+  THROUGH: Object.freeze([row("SLIDE_POCKET", slidePocket(60)), row("ESCAPE", escape(40)), row("SIDESTEP", sidestepAppeal(40)), row("HOLD", hold(30))]),
+  FREE: Object.freeze([row("SIDESTEP", sidestepAppeal(60)), row("ESCAPE", escape(45)), row("HOLD", hold(30))]),
+});
+
+/** Arm J2's tables: the filed ones without SLIDE_POCKET and SIDESTEP (plan §2.3). */
+export const ALARM_TABLES_J2: ApproachTables = Object.freeze({
+  PUSH: Object.freeze(ALARM_TABLES_FILED.PUSH.filter((r) => r.option !== "SLIDE_POCKET" && r.option !== "SIDESTEP")),
+  ARC: Object.freeze(ALARM_TABLES_FILED.ARC.filter((r) => r.option !== "SLIDE_POCKET" && r.option !== "SIDESTEP")),
+  THROUGH: Object.freeze(ALARM_TABLES_FILED.THROUGH.filter((r) => r.option !== "SLIDE_POCKET" && r.option !== "SIDESTEP")),
+  FREE: Object.freeze(ALARM_TABLES_FILED.FREE.filter((r) => r.option !== "SLIDE_POCKET" && r.option !== "SIDESTEP")),
+});
+
+/** A stand-in look target for the tests, not M7's (K.16 records the real one before the bundle is recorded). */
+export const TEST_LOOK_TARGET = 36;
+
+/** Registration by looks, every look leaf at AM-4's value, the recommended readings (arm J1, and J0's). */
+export const LOOKS_FILED: LooksRegistration = Object.freeze({
+  kind: "LOOKS",
+  target: TEST_LOOK_TARGET,
+  fromTerm: Object.freeze({ FRONT: 20, SIDE: 0, BEHIND: -30 }),
+  traitBonus: 10,
+  closeness: Object.freeze({ perStep: 2, steps: 10, gridTenths: 5 }),
+  latePenalty: Object.freeze({ readCapacityDelta: -1 }),
+  never: "NO_CHOICE",
+  readPenalty: "PHYSICAL",
+  seen: "FROM_SIGHT",
+});
+
+/** Arm J2's registration, "alarm alone": nothing beside its kind. */
+export const FIRST_LOOK: FirstLookRegistration = Object.freeze({ kind: "FIRST_LOOK" });
+
+/** Arm J10's registration: revision 2's one roll, at a stand-in target. */
+export const ONE_ROLL_FILED: OneRollRegistration = Object.freeze({ kind: "ONE_ROLL", target: TEST_LOOK_TARGET, lateFloor: -30 });
+
+/** AM-20 `sidestep`: its window, boundary and delay, and its own appeal where no table applies (base 40, slope 0). */
+export const SIDESTEP_FILED: SidestepTunables = Object.freeze({
+  windowSeconds: 1.0,
+  boundary: 5,
+  delayBaseSeconds: 0.5,
+  speedPivot: 50,
+  speedDivisor: 50,
+  appeal: sidestepAppeal(40),
+});
+
+/** AM-20 `slide`: its two delays, slide-sooner's tick, and its own appeal where no table applies (base 55, slope -2). */
+export const SLIDE_FILED: SlideTunables = Object.freeze({ throughDelaySeconds: 0.5, pushDelaySeconds: 1.0, soonerTicks: 1, appeal: slidePocket(55) });
+
+/** AM-20 `contactChoice`: FIGHT at base 40 with strength and agility at a divisor of 5, slope 0, plus 10 against a PUSH or BLOCKED man. */
+export const CONTACT_CHOICE_FILED: ContactChoiceTunables = Object.freeze({
+  fight: appeal(40, [["strength", 5], ["agility", 5]], 0),
+  pushOrBlockedBonus: 10,
+});
+
+/** Every first-half part on: J0's block. */
+export const SIGHT_FILED: SightTunables = Object.freeze({
+  registration: LOOKS_FILED,
+  alarm: Object.freeze({ tables: ALARM_TABLES_FILED }),
+  sidestep: SIDESTEP_FILED,
+  slide: SLIDE_FILED,
+  tieBreak: "SLIDE_SIDE_THEN_FIRST_READ",
+  stepUpSizing: Object.freeze({ yardsPerSecond: 7, walk: "ARC_OR_EDGE_NOT_THROUGH" }),
+  contactChoice: CONTACT_CHOICE_FILED,
+  signs: Object.freeze({ poiseOffHold: true }),
+});
+
+/**
+ * AM-21 `hemmed`: feeling outside, THROWAWAY 68 + decisionMaking/4, LANE 55 + pocketFeel/2, DRILL
+ * 38 + decisionMaking/4; feeling inside, DRILL 55 + decisionMaking/2, LANE 55 + pocketFeel/2, FORCE
+ * 35 + discipline/-2. The pick is at urgency 0, so each slope is 0 here.
+ */
+export const HEMMED_FILED: HemmedTunables = Object.freeze({
+  outside: Object.freeze([appeal(68, [["decisionMaking", 4]], 0), appeal(55, [["pocketFeel", 2]], 0), appeal(38, [["decisionMaking", 4]], 0)]),
+  inside: Object.freeze([appeal(55, [["decisionMaking", 2]], 0), appeal(55, [["pocketFeel", 2]], 0), appeal(35, [["discipline", -2]], 0)]),
+  forceTargetRaise: 10,
+  drill: "POCKET_BUMP",
+});
+
+/** AM-21's sizes by pocketFeel: 0.33 at 30, 0.25 at 50, 0.10 at 70. */
+export const FEEL_CURVE: FeelCurve = Object.freeze({ at30: 0.33, at50: 0.25, at70: 0.1 } as const);
+
+/** Every second-half part on, by the recommended answers and AM-21's filed tick reading: JF's block. */
+export const FEEL_FILED: FeelTunables = Object.freeze({
+  guess: "POCKET_FEEL",
+  guessTick: "TO_THE_TENTH",
+  missSize: FEEL_CURVE,
+  boxFeel: "FEEL",
+  boxRating: "POCKET_FEEL",
+  boxChance: FEEL_CURVE,
+  hemmed: HEMMED_FILED,
+  grounding: "CALL",
+});
+
+/** The guess and the box feel at the truth, no part: JFE's block (and P-18c's). */
+export const FEEL_TRUTH: FeelTunables = Object.freeze({ guess: "TRUTH", boxFeel: "TRUTH" });
+
+/** Step 6's filed block with the blocked catcher unseen when unregistered, as J0 carries it. */
+export const OUTS_UNSEEN: OutsTunables = Object.freeze({ ...OUTS_FILED, caughtSeen: "UNSEEN_IF_UNREGISTERED" });
+
+/** `base` with `pocket.sight` and `pocket.feel` set when given (never as `undefined`). Nothing is checked here (refusal tests cast at the call site). */
+export function withStep7(base: Tunables, blocks: { readonly sight?: unknown; readonly feel?: unknown }): Tunables {
+  return {
+    ...base,
+    pocket: {
+      ...base.pocket,
+      ...(blocks.sight === undefined ? {} : { sight: blocks.sight as SightTunables }),
+      ...(blocks.feel === undefined ? {} : { feel: blocks.feel as FeelTunables }),
+    },
+  };
+}
+
+/** `base` with its beat clock given the push window (step 1's, PUSH 1 to 14 for 1.0 s). */
+export function withPushWindow(base: Tunables): Tunables {
+  return { ...base, passRush: { ...base.passRush, beatClock: BEAT_CLOCK_WITH_WINDOW } };
+}
+
+/** H0's tree on the design's shape (the s3 bundle with every later block, the filed outs block), restamped `pocket-1.s7`. Needs the picture. */
+export const S7_TUNABLES: Tunables = restampS5(S6_TUNABLES, "fnv1a:7f700001", "pocket-1.s7");
+/** Shape S with the push window, both step-4 blocks, the clean-pocket block and the filed outs block, restamped `pocket-1.s7` (no picture needed). */
+export const S7W_TUNABLES: Tunables = restampS5(withPushWindow(S6S_TUNABLES), "fnv1a:7f700002", "pocket-1.s7");
+/** J0 on `S7W_TUNABLES`: the sight block, every part on, and the blocked catcher unseen when unregistered. */
+export const J0_TUNABLES: Tunables = withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED });
+/** JF on `S7W_TUNABLES`: J0 plus the feel block, every part on. */
+export const JF_TUNABLES: Tunables = withStep7(J0_TUNABLES, { feel: FEEL_FILED });
+/** P-18c's tree: an empty sight block, the feel at the truth, step 6's SEEN kept. */
+export const ALL_OFF_S7_TUNABLES: Tunables = withStep7(S7W_TUNABLES, { sight: {}, feel: FEEL_TRUTH });
+
+/** Every petition granted, step 7's P13, P14, P15, P22, P23 and P24 included (and step 6's P21). */
+export const GRANTED_S7: ContractPetitions = Object.freeze({ ...GRANTED_S6, P13: true, P14: true, P15: true, P22: true, P23: true, P24: true });
+
+/** One record a `Step7Recorder` took, with where it stands. */
+export type Step7Record =
+  | { readonly kind: "pocketSense"; readonly payload: PocketSensePayload; readonly at: Step7Position }
+  | { readonly kind: "decision"; readonly payload: QbDecisionRecordS7; readonly at: Step7Position }
+  | { readonly kind: "pocketFeel"; readonly payload: PocketFeelPayload; readonly at: Step7Position }
+  | { readonly kind: "boxFeel"; readonly payload: BoxFeelPayload; readonly at: Step7Position };
+
+/** A recorder that keeps every step-7 record in order. */
+export function recorder7(): Step7Recorder & { readonly records: Step7Record[] } {
+  const records: Step7Record[] = [];
+  return {
+    records,
+    pocketSense: (payload, at) => records.push({ kind: "pocketSense", payload, at }),
+    decision: (payload, at) => records.push({ kind: "decision", payload, at }),
+    pocketFeel: (payload, at) => records.push({ kind: "pocketFeel", payload, at }),
+    boxFeel: (payload, at) => records.push({ kind: "boxFeel", payload, at }),
+  };
+}
+
+/** One pass play under step 7's petitions, its stream and the step-7 records beside it. */
+export interface Step7Play {
+  readonly events: readonly MatchEventEnvelope[];
+  readonly records: readonly Step7Record[];
+}
+
+/** One pass play through the seam (`simulatePassPlayWith`), with a step-7 recorder and the given petitions (every one by default). */
+export function playS7(state: MatchGameState, calls: PlayCalls, seed: string, tunables: Tunables, petitions: ContractPetitions = GRANTED_S7): Step7Play {
+  const r = recorder7();
+  const { events } = simulatePassPlayWith(state, calls, seed, tunables, { petitions, step7Recorder: r });
+  return { events, records: r.records };
+}
