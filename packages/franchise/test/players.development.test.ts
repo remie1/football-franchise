@@ -12,6 +12,7 @@ import {
   WORKOUT_SHARES,
 } from "../src/players/developmentTables.js";
 import type { PlayerWeek } from "../src/players/types.js";
+import { developmentYearOutput } from "./oldTableScenario.js";
 
 // ADR-087 D2: the development week, on hand-made players walked through whole calendar years.
 
@@ -138,7 +139,41 @@ describe("the rating groups (§2.3)", () => {
     // calibration's careerCheck.ts keeps a copy of this table (domains import only contracts) pinned by
     // the same digest, so a change here fails one side or the other until both move.
     expect(createHash("sha256").update(JSON.stringify(GROUP_MEMBERS)).digest("hex"))
+      .toBe("4493d46e918918f5389de33f1379e5bef450b8a4f2259a2168cb7fd1a7f5ba51");
+  });
+
+  it("is the old table, digest and all, once Pocket Feel is taken out (the old pin babfb713ab73)", () => {
+    const strip = (ids: readonly string[]) => ids.filter((id) => id !== "pocketFeel");
+    const old = Object.fromEntries(Object.entries(GROUP_MEMBERS).map(([g, ids]) => [g, strip(ids)]));
+    expect(createHash("sha256").update(JSON.stringify(old)).digest("hex"))
       .toBe("babfb713ab7386800c90ef202988d3013ca3943f7ae69f2f2bde6de6e672e416");
+  });
+
+  it("gives the old table's output for one development year, byte for byte, once Pocket Feel's value, carry entry and event lines are taken off (hash recorded at 332f407 and the same at d72eea4, before Pocket Feel)", () => {
+    // The scenario (oldTableScenario.ts) is built by both trees. Pocket Feel put anywhere that shifts another
+    // rating's draw, or any other change to the weekly numbers, changes this hash.
+    expect(createHash("sha256").update(developmentYearOutput()).digest("hex"))
+      .toBe("5f5fd56fffe3abe747ebe9d0cba63140a3f22cbda4623cfbf0883fbf3bfce42b");
+  });
+
+  it("handles a man who lacks the rating as one who has it, apart from Pocket Feel: a year with it stored and a year without it leave every other rating, carry and event line alike (both runs use the new table, so this does not show the old output: see the test above)", () => {
+    const withIt = makePlayer("pf", "QB", 24, { seasons: 2 });
+    const values = Object.fromEntries(Object.entries(withIt.attributes.values).filter(([k]) => k !== "pocketFeel"));
+    const without = { ...withIt, attributes: { ...withIt.attributes, values } };
+    const a = runYear([withIt], teamWeek("STARTER"));
+    const b = runYear([without], teamWeek("STARTER"));
+    // Each rating-change event with Pocket Feel's own line taken out; an event left empty goes.
+    const otherEvents = (events: FranchiseEvent[]) => events
+      .map((e) => (e.type === "RATINGS_CHANGED" ? { ...e, payload: { ...e.payload, changes: e.payload.changes.filter((c: { attr: string }) => c.attr !== "pocketFeel") } } : e))
+      .filter((e) => e.type !== "RATINGS_CHANGED" || e.payload.changes.length > 0);
+    const rest = (r: YearRun) => {
+      const p = r.players[0]!;
+      const carry = Object.fromEntries(Object.entries(p.attributes.development!.carry).filter(([k]) => k !== "pocketFeel"));
+      const vals = Object.fromEntries(Object.entries(p.attributes.values).filter(([k]) => k !== "pocketFeel"));
+      return JSON.stringify({ vals, carry, body: p.attributes.development!.body, snaps: p.attributes.development!.snaps, events: otherEvents(r.events) });
+    };
+    expect(rest(a)).toBe(rest(b));
+    expect(a.players[0]!.attributes.values["pocketFeel"]).not.toBe(60);
   });
 });
 

@@ -43,7 +43,7 @@ describe("the ability groups (§12.2.1)", () => {
     const named = Object.values(ABILITY_GROUP_COPY).flat();
     expect(new Set(named).size).toBe(named.length);
     expect([...REGISTRY].sort()).toEqual(named.filter((x) => x !== "disguise").sort());
-    expect(REGISTRY).toHaveLength(57);
+    expect(REGISTRY).toHaveLength(58);
     expect(REGISTRY).not.toContain("disguise");
     expect(ABILITY_GROUP_COPY.FIXED).toEqual(["volatility", "discipline"]);
     expect(ABILITY_GROUP_OF.elusiveness).toBe("QUICKNESS");
@@ -75,7 +75,7 @@ describe("the ability groups (§12.2.1)", () => {
     // Volatility is FIXED: neither read nor a 99.
     expect(pic.at99).toMatchObject({ read: 8, total: 3, byGroup: expect.objectContaining({ SPEED: 1, STRENGTH: 1, SMARTS: 1, QUICKNESS: 0 }), byAge: { "24": 3 } });
     expect(pic.at99.byRating).toMatchObject({ speed: 1, strength: 1, awareness: 1, agility: 0 });
-    expect(Object.keys(pic.at99.byRating)).toHaveLength(56);
+    expect(Object.keys(pic.at99.byRating)).toHaveLength(57);
     expect(pic.body).toEqual({ "24": [1, 4.4, 6.9, 38, 15] });
   });
 });

@@ -57,7 +57,7 @@ const FRONT: PositionGroup[] = ["OL","DL"];
 
 /** v0 registry, populated from match-engine.md §4. */
 export const ATTRIBUTE_REGISTRY_V1: AttributeRegistry = {
-  schemaVersion: 4,
+  schemaVersion: 5,
   attributes: Object.fromEntries([
     // Universal
     A("speed","Speed",ALL,"physical"),
@@ -128,6 +128,10 @@ export const ATTRIBUTE_REGISTRY_V1: AttributeRegistry = {
     // ADR-068 step 2 / ADR-072. The quarterback's leash reads it first; pre-snap penalties later.
     // `introducedIn` is the schema version that added it (contracts.md §2): 4, not the helper's 1.
     { ...A("discipline","Discipline",ALL,"mental","Stays inside his coach's instructions when his own read says otherwise (ADR-072)"), introducedIn: 4 },
+    // ADR-089 P19 (backlog 100). Step 7 reads it first: his own guess of the time a rusher he has
+    // spotted needs to reach him (his clock).
+    // `introducedIn` is the schema version that added it (contracts.md §2): 5, not the helper's 1.
+    { ...A("pocketFeel","Pocket Feel",ALL,"mental","Judges how long a rusher he has spotted needs to reach him (ADR-089)"), introducedIn: 5 },
   ].map((d) => [d.id as unknown as string, d])),
 };
 
@@ -251,6 +255,20 @@ export const MIGRATION_V3_TO_V4: RegistryMigration = {
   fromVersion: 3,
   toVersion: 4,
   ops: [{ op: "add", attr: ATTRIBUTE_REGISTRY_V1.attributes["discipline"]! }],
+};
+
+/**
+ * ADR-089 P19 (backlog 100): adds `pocketFeel`, every position, `mental`: how long a rusher he has
+ * spotted needs to reach him. Step 7 is its first reader.
+ *
+ * NO `defaultFrom`, as `MIGRATION_V3_TO_V4`. Nothing in the tree measures it, and seeding it from
+ * `pocketPatience`, `poise` or `awareness` would tie them together by construction. A map without it
+ * reads `getAttr`'s 50, league average.
+ */
+export const MIGRATION_V4_TO_V5: RegistryMigration = {
+  fromVersion: 4,
+  toVersion: 5,
+  ops: [{ op: "add", attr: ATTRIBUTE_REGISTRY_V1.attributes["pocketFeel"]! }],
 };
 
 /** Coach attributes live in a separate namespace (Spec #11 §3). */

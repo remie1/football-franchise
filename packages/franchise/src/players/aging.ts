@@ -210,7 +210,7 @@ export const ABILITY_GROUP_MEMBERS: Readonly<Record<AbilityGroup | "FIXED", read
   KICKING: ["kickAccuracy", "puntHangTime"],
   SMARTS: [
     "awareness", "reaction", "decisionMaking", "pocketPatience", "poise",
-    "playRecognition", "instincts", "vision", "patience", "footballIQ", "gapDiscipline",
+    "playRecognition", "instincts", "vision", "patience", "footballIQ", "gapDiscipline", "pocketFeel",
   ],
   FIXED: ["volatility", "discipline"],
 };

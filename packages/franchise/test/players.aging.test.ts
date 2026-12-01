@@ -27,6 +27,7 @@ import { currentJob, seatOf } from "../src/staff/world.js";
 import { makeSave, readSave, runSeason } from "../src/index.js";
 import { PLAYER_STEP_PREFIX } from "../src/players/steps.js";
 import { SEASON as WORLD_SEASON, league, resolve, startingPeople } from "./playersWorld.js";
+import { abilityYearOutput } from "./oldTableScenario.js";
 
 // ADR-087 §12.2 (step AB3): the ability path behind `aging: "ability"`, and the default path untouched.
 
@@ -126,7 +127,35 @@ describe("the ability groups (§12.2.1)", () => {
     // calibration's careerAging.ts keeps `ABILITY_GROUP_COPY`, pinned by the same digest; calibration's
     // test reads this literal from this file, so a change here fails one side or the other until both move.
     expect(createHash("sha256").update(JSON.stringify(ABILITY_GROUP_MEMBERS)).digest("hex"))
+      .toBe("14393505749f3bce4dc1ab58187c18759c70f467c4446a7cecd790188c28b3ff");
+  });
+
+  it("is the old table, digest and all, once Pocket Feel is taken out (the old pin 35bf298a23dd)", () => {
+    const old = Object.fromEntries(Object.entries(ABILITY_GROUP_MEMBERS).map(([g, ids]) => [g, ids.filter((id) => id !== "pocketFeel")]));
+    expect(createHash("sha256").update(JSON.stringify(old)).digest("hex"))
       .toBe("35bf298a23dde171f8f7accdcc39be5233f7b33c44b1191f80a7d81716cb24df");
+  });
+
+  it("gives the old table's output for one ability-path year, byte for byte, once Pocket Feel's value, carry entry and event lines are taken off (hash recorded at 332f407 and the same at d72eea4, before Pocket Feel)", () => {
+    // The scenario (oldTableScenario.ts) is built by both trees. Pocket Feel put anywhere that shifts another
+    // rating's draw, or any other change to the weekly numbers, changes this hash.
+    expect(createHash("sha256").update(abilityYearOutput()).digest("hex"))
+      .toBe("6fa80b05986de666ba33942eb4d51f9ed5ff9d8a87a65fbcb9e73ff7e2e6cbd4");
+  });
+
+  it("handles a man who lacks the rating as one who has it on the ability path, apart from Pocket Feel: a year with it stored and a year without it leave every other rating and fraction alike (both runs use the new table, so this does not show the old output: see the test above)", () => {
+    const withIt = makePlayer("pf", "QB", 24, { seasons: 2 });
+    const values = Object.fromEntries(Object.entries(withIt.attributes.values).filter(([k]) => k !== "pocketFeel"));
+    const without = { ...withIt, attributes: { ...withIt.attributes, values } };
+    const a = runYear(withIt, teamWeek("STARTER"), ABILITY);
+    const b = runYear(without, teamWeek("STARTER"), ABILITY);
+    const rest = (p: PlayerState) => JSON.stringify({
+      vals: Object.fromEntries(Object.entries(p.attributes.values).filter(([k]) => k !== "pocketFeel")),
+      carry: Object.fromEntries(Object.entries(p.attributes.development!.carry).filter(([k]) => k !== "pocketFeel")),
+      body: p.attributes.development!.body,
+    });
+    expect(rest(a)).toBe(rest(b));
+    expect(a.attributes.values["pocketFeel"]).not.toBe(60);
   });
 
   it("lets elusiveness and yac follow the body (quickness .6 and speed .3; .4 and .4), on top of main's followers", () => {

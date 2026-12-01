@@ -37,7 +37,7 @@ import {
 import { physicalRatings, type Measurements } from "./derive.js";
 import { drawRookieAge, ROOKIE_AGE_ON_53, withDevelopment, type AgingOption } from "./development.js";
 import { drawName } from "./names.js";
-import { PHYSICAL, PROFILES, TIERS, isDrawnAtCore, UNIVERSAL, type Tier } from "./profiles.js";
+import { PHYSICAL, POCKET_FEEL, PROFILES, TIERS, isDrawnAtCore, UNIVERSAL, type Tier } from "./profiles.js";
 import { BODY, POSITION_ORDER, ROSTER_SHAPE, type Dist } from "./shape.js";
 
 /**
@@ -132,18 +132,29 @@ const ACTIVE: readonly string[] = Object.values(ATTRIBUTE_REGISTRY_V1.attributes
   .filter((a) => a.status === "active")
   .map((a) => String(a.id));
 
+/**
+ * Pocket Feel (ADR-089 P19, card 1 "From talent"): one rule at every position, on its own fork so the
+ * loop in `rateAttributes` draws exactly what it drew before the rating existed. A fork reads only the
+ * seed and the label path and takes no draw from its parent (contracts `rng.ts`).
+ */
+export function pocketFeelRating(rng: Rng, talent: number): number {
+  return tierRating(rng.fork(POCKET_FEEL.id), POCKET_FEEL.tier, talent);
+}
+
 /** Every active rating for one player at one position. */
 export function rateAttributes(rng: Rng, position: Position, talent: number, m: Measurements): AttributeMap {
   const profile = PROFILES[position];
   const physical = physicalRatings(m, () => gauss(rng));
   const out: AttributeMap = {};
   for (const id of ACTIVE) {
+    if (id === POCKET_FEEL.id) continue; // its own value, after the loop
     if ((PHYSICAL as readonly string[]).includes(id)) out[id] = physical[id]!;
     else if (id in UNIVERSAL) out[id] = tierRating(rng, UNIVERSAL[id]!, talent);
     else if (isDrawnAtCore(position, id)) out[id] = tierRating(rng, TIERS.core, talent);
     else if (profile.secondary.includes(id)) out[id] = tierRating(rng, TIERS.secondary, talent);
     else out[id] = tierRating(rng, TIERS.rest, talent);
   }
+  out[POCKET_FEEL.id] = pocketFeelRating(rng, talent);
   return out;
 }
 

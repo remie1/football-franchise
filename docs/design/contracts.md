@@ -79,6 +79,8 @@ export interface RegistryMigration {
 }
 ```
 
+**Schema history.** The chain of migrations lives in `registry.ts` (`MIGRATION_V1_TO_V2` onward); an `add` with no `defaultFrom` changes no map, so a player who lacks the rating reads `getAttr`'s 50. A version bump moves `SaveFile.registrySchemaVersion` (§9), never `SAVE_FORMAT_VERSION` (ADR-072).
+
 ### Measurement scales and position profiles (ADR-087 P5)
 
 ADR-079 pins body ratings to measurements on one scale and gives each position the ratings it is built around. The generator, the draft's class maker, the stand-in importer and franchise (aging, the weekly depth chart, draft boards, cut-down day) all need the same numbers, so they live in `measures.ts`, as data with small readers beside `getAttr` (the §10 amendment below says why):

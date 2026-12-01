@@ -81,5 +81,12 @@ export const UNIVERSAL: Readonly<Record<string, Tier>> = {
   volatility: { mean: 50, sd: 15, load: 0 },
 };
 
+/**
+ * Pocket Feel (ADR-089 P19), kept OUT of `UNIVERSAL` so `rateAttributes`' loop never draws it: it is drawn
+ * after the loop on its own fork (`generate.ts` `pocketFeelRating`). Card 1 "From talent": mean 50, sd 12,
+ * load 0.5 on talent. The numbers are CHOSEN by judgment, not fitted. The same tier at every position.
+ */
+export const POCKET_FEEL = { id: "pocketFeel", tier: { mean: 50, sd: 12, load: 0.5 } } as const satisfies { id: string; tier: Tier };
+
 /** Physical ratings, derived from measurements rather than drawn from a tier. */
 export const PHYSICAL = ["speed", "acceleration", "agility", "strength", "jumping", "mobility"] as const;
