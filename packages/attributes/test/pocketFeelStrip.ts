@@ -33,3 +33,11 @@ export function pin<T extends { players: readonly PlayerState[] }>(
   expect(hashOf(x)).toBe(now);
   expect(hashOf(stripFeel(x))).toBe(old);
 }
+
+/**
+ * A stand-in league file (or any file shape holding `league.players`) with `pocketFeel` taken off every man's
+ * ratings (A2). The key is last in each map, so what is left is the file before A2, to the byte.
+ */
+export function withoutPocketFeelFile<F extends { league: { players: readonly PlayerState[] } }>(file: F): F {
+  return { ...file, league: { ...file.league, players: withoutPocketFeel(file.league.players) } };
+}

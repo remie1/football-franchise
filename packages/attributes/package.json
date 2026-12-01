@@ -11,7 +11,8 @@
     "standin-development": "vite-node src/importer/real/developMain.ts --",
     "standin-officials": "vite-node src/importer/real/officialsMain.ts --",
     "standin-contracts": "vite-node src/importer/real/contractsMain.ts --",
-    "standin-injuries": "vite-node src/importer/real/injuriesMain.ts --"
+    "standin-injuries": "vite-node src/importer/real/injuriesMain.ts --",
+    "standin-pocket-feel": "vite-node src/importer/real/pocketFeelMain.ts --"
   },
   "dependencies": {
     "@ff/contracts": "workspace:*",

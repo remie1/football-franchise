@@ -43,7 +43,20 @@ function withoutShifts(p: PlayerState): PlayerState {
  * file, read by `readStandInFile`), by the sha256 of their JSON: only a new snapshot of the league
  * may change this. It makes "as before" independent of `forSwitches`, the function under test.
  */
-const PLAYERS_BEFORE_RECORDS_SHA256 = "b080396cca79b579bc1a4e1d0547c046f89d14f4e9256c9095a9dbcd09844450";
+const PLAYERS_BEFORE_RECORDS_SHA256 = "49dec08290c8a3e35bb78505a9acb12d152541e4ae72155514b2b728e3b73bbb";
+/**
+ * ADR-089 P19 (A2): the value above before the file's players gained `pocketFeel` (last in each rating map).
+ * `pinBeforeRecords` asserts the new value and that taking the key off every player gives this old one.
+ */
+const OLD_PLAYERS_BEFORE_RECORDS_SHA256 = "b080396cca79b579bc1a4e1d0547c046f89d14f4e9256c9095a9dbcd09844450";
+const withoutPocketFeel = (ps: readonly PlayerState[]): PlayerState[] => ps.map((p) => {
+  const { pocketFeel: _f, ...values } = p.attributes.values;
+  return { ...p, attributes: { ...p.attributes, values } };
+});
+function pinBeforeRecords(players: readonly PlayerState[]): void {
+  expect(sha256(json(players))).toBe(PLAYERS_BEFORE_RECORDS_SHA256);
+  expect(sha256(json(withoutPocketFeel(players)))).toBe(OLD_PLAYERS_BEFORE_RECORDS_SHA256);
+}
 
 describe("the stand-in league file's records, read by switch", () => {
   it("has them: a growth record for everyone and today's injuries", () => {
@@ -53,8 +66,8 @@ describe("the stand-in league file's records, read by switch", () => {
   });
 
   it("leaves out exactly the records: the players read with both switches off are the file's before them", () => {
-    expect(sha256(json(before.league.players))).toBe(PLAYERS_BEFORE_RECORDS_SHA256);
-    expect(sha256(json(buildStandInLeague(base, file).rated.league.players))).toBe(PLAYERS_BEFORE_RECORDS_SHA256);
+    pinBeforeRecords(before.league.players);
+    pinBeforeRecords(buildStandInLeague(base, file).rated.league.players);
   });
 
   it("refuses records of a version the loader does not know, which could reach a switched-off run", () => {

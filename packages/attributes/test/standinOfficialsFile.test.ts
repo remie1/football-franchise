@@ -15,6 +15,7 @@ import {
   crewsProblem, officiatingMethod, serializeLeagueFile, withoutPastInjuries,
   type LeagueFileLike, type StandInOfficiating,
 } from "../src/importer/real/index.js";
+import { withoutPocketFeelFile } from "./pocketFeelStrip.js";
 
 const FILE = join(__dirname, "..", "leagues", "standin-2026-10-23.json");
 const text = readFileSync(FILE, "utf8");
@@ -30,7 +31,12 @@ const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
  * main's d9102480… to e5cd6230…, and the block itself is main's to the byte. ADR-087 AB7: read with AB7's
  * additions taken off (`withoutPastInjuries`), so it holds before and after the custody run puts them in.
  */
-const FILE_BEFORE_OFFICIALS_SHA256 = "e5cd62309b8186fe6607d25292df3945c081abdc8c2f8d26c234c9cc7474c2d5";
+const OLD_FILE_BEFORE_OFFICIALS_SHA256 = "e5cd62309b8186fe6607d25292df3945c081abdc8c2f8d26c234c9cc7474c2d5";
+/**
+ * ADR-089 P19, A2: the file gained `pocketFeel` in every man's ratings, so the pin was re-recorded; taking the
+ * key off every man gives `OLD_FILE_BEFORE_OFFICIALS_SHA256` back, to the byte (the test below proves it).
+ */
+const FILE_BEFORE_OFFICIALS_SHA256 = "ffd198c36f42e76579d407d1c0289f51176dec41c8ce79ecb6cfee91709e14dc";
 
 describe("the committed league file's copied crews (ADR-093 step 1b)", () => {
   it("are 17 crews o:01 to o:17 in id order, with 17 made-up referees and five whole leans each, every family averaging 50", () => {
@@ -70,6 +76,7 @@ describe("the committed league file's copied crews (ADR-093 step 1b)", () => {
   it("are all the step added: taking the block off gives back the file before it, to the byte", () => {
     const { officiating: _o, ...before } = withoutPastInjuries(JSON.parse(text) as LeagueFileLike);
     expect(sha256(serializeLeagueFile(before))).toBe(FILE_BEFORE_OFFICIALS_SHA256);
+    expect(sha256(serializeLeagueFile(withoutPocketFeelFile(before as LeagueFileLike)))).toBe(OLD_FILE_BEFORE_OFFICIALS_SHA256);
   });
 
   it("record their numbers consistently: each family's τ RMS is the root of its seasons' mean τ², and the written leans' SD is the one recorded", () => {
