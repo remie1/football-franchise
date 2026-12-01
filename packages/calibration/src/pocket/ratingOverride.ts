@@ -31,9 +31,23 @@
  * term reads any card rusher, blitzers included, so a role of the rushers alone would miss a blitzing
  * linebacker or corner; H15's raised Speed also speeds the free-run clock and coverage, which its
  * report prints beside (plan §5.1).
+ *
+ * **The trait grant** is ADR-089 step 7's (step-7 plan §3.2 K1, §5.1: arm J24 gives every
+ * quarterback the trait pocketAwareness), the override's second kind. A `TraitGrant` names a trait by its
+ * `TRAIT_REGISTRY_V1` id (Iron Rule 5, as an attribute is named by its registry id) and a target of
+ * the same form; every man it reaches holds the trait in `attributes.traits`, the set the engine
+ * reads (a quarterback's pocketAwareness is read today by one term of his time budget; under step 7's
+ * LOOKS registration that term retires and the trait's bonus enters every look in its place, plan
+ * 2.8). It is granted only to a man whose position group the trait's registry entry names
+ * (pocketAwareness is the quarterback's), and refused by name otherwise; a man who already holds it
+ * keeps the state he has. It is plain data like a rating change, so a list mixing both kinds is
+ * applied in order and stamped by the same key and digest (`ratingOverridesKey`,
+ * `ratingOverridesDigest`); a list of rating changes alone keys and digests exactly as before, so
+ * every recorded digest (step 4's probes, step 6's H13 to H15) stands. The two kinds are told apart
+ * by the grant's `trait` field: an override carrying both a trait and an attribute is refused.
  */
-import { getAttr, setAttr } from "@ff/contracts";
-import type { PlayerState } from "@ff/contracts";
+import { getAttr, POSITION_GROUP, setAttr, TRAIT_REGISTRY_V1 } from "@ff/contracts";
+import type { PlayerState, TraitDefinition } from "@ff/contracts";
 import type { GameSnapshot, TeamSnapshot } from "@ff/engine";
 import { canonicalise } from "../harness/digest.js";
 import { registryAttr } from "./freeRun.js";
@@ -57,11 +71,23 @@ export interface RatingOverride {
   readonly change: OverrideChange;
 }
 
-/** Refuses an override that is not plain, whole and on the registry, by name. */
-export function checkRatingOverride(o: RatingOverride): void {
-  const where = `rating override ${canonicalise(o)}`;
-  registryAttr(o.attr);
-  const t = o.target;
+/** ADR-089 step 7 (arm J24): every man the target reaches holds `trait`, a `TRAIT_REGISTRY_V1` id. */
+export interface TraitGrant {
+  /** A registry trait id (`TRAIT_REGISTRY_V1`), refused if the registry does not declare it. */
+  readonly trait: string;
+  readonly target: OverrideTarget;
+}
+
+/** One override of either kind: a rating change or a trait grant (told apart by the grant's `trait`). */
+export type PlayerOverride = RatingOverride | TraitGrant;
+
+/** Whether an override is a trait grant (it carries `trait`; a rating change never does). */
+export function isTraitGrant(o: PlayerOverride): o is TraitGrant {
+  return "trait" in o;
+}
+
+/** Refuses a target that is not a known role on a known side (with a whole slot, at least 0) or a named man. */
+function checkTarget(t: OverrideTarget, where: string): void {
   if (t.kind === "ROLE") {
     if (!(OVERRIDE_ROLES as readonly string[]).includes(t.role)) throw new RangeError(`${where}: no role ${String(t.role)} (${OVERRIDE_ROLES.join(", ")})`);
     if (!(OVERRIDE_SIDES as readonly string[]).includes(t.side)) throw new RangeError(`${where}: no side ${String(t.side)} (${OVERRIDE_SIDES.join(", ")})`);
@@ -69,12 +95,41 @@ export function checkRatingOverride(o: RatingOverride): void {
   } else if (t.kind === "PLAYER") {
     if (typeof t.player !== "string" || t.player.length === 0) throw new RangeError(`${where}: a named man needs his player id`);
   } else throw new RangeError(`${where}: a target is a ROLE or a PLAYER`);
+}
+
+/** Refuses an override that is not plain, whole and on the registry, by name. */
+export function checkRatingOverride(o: RatingOverride): void {
+  const where = `rating override ${canonicalise(o)}`;
+  registryAttr(o.attr);
+  checkTarget(o.target, where);
   const c = o.change;
   if (c.op === "SET") {
     if (!Number.isInteger(c.value) || c.value < 0 || c.value > 99) throw new RangeError(`${where}: SET takes a whole rating, 0 to 99`);
   } else if (c.op === "ADD") {
     if (!Number.isInteger(c.delta) || c.delta === 0) throw new RangeError(`${where}: ADD takes a whole, non-zero delta`);
   } else throw new RangeError(`${where}: a change is SET or ADD`);
+}
+
+/** The registry's entry for a trait id, refused by name when `TRAIT_REGISTRY_V1` does not declare it. */
+function registryTrait(trait: string, where: string): TraitDefinition {
+  const def = typeof trait === "string" ? TRAIT_REGISTRY_V1[trait] : undefined;
+  if (def === undefined) throw new RangeError(`${where}: "${String(trait)}" is not a trait of TRAIT_REGISTRY_V1`);
+  return def;
+}
+
+/** Refuses a trait grant that is not plain or not on the registry, or that carries a rating change too, by name. */
+export function checkTraitGrant(o: TraitGrant): void {
+  const where = `trait grant ${canonicalise(o)}`;
+  const extra = o as Partial<Record<"attr" | "change", unknown>>;
+  if (extra.attr !== undefined || extra.change !== undefined) throw new RangeError(`${where}: a trait grant names a trait and a target only, never a rating change`);
+  registryTrait(o.trait, where);
+  checkTarget(o.target, where);
+}
+
+/** Refuses an override of either kind that its own check refuses (`checkRatingOverride`, `checkTraitGrant`). */
+export function checkPlayerOverride(o: PlayerOverride): void {
+  if (isTraitGrant(o)) checkTraitGrant(o);
+  else checkRatingOverride(o);
 }
 
 function roleOf(team: TeamSnapshot, role: OverrideRole): readonly string[] {
@@ -96,9 +151,9 @@ function roleOf(team: TeamSnapshot, role: OverrideRole): readonly string[] {
   }
 }
 
-/** The player ids one override reaches in a snapshot, home's first, each once, in a fixed order. */
-export function ratingOverrideTargets(snapshot: GameSnapshot, o: RatingOverride): readonly string[] {
-  checkRatingOverride(o);
+/** The player ids one override (of either kind) reaches in a snapshot, home's first, each once, in a fixed order. */
+export function ratingOverrideTargets(snapshot: GameSnapshot, o: PlayerOverride): readonly string[] {
+  checkPlayerOverride(o);
   const t = o.target;
   if (t.kind === "PLAYER") return snapshot.home.players[t.player] !== undefined || snapshot.away.players[t.player] !== undefined ? [t.player] : [];
   const teams = t.side === "HOME" ? [snapshot.home] : t.side === "AWAY" ? [snapshot.away] : [snapshot.home, snapshot.away];
@@ -111,7 +166,23 @@ export function ratingOverrideTargets(snapshot: GameSnapshot, o: RatingOverride)
   return out;
 }
 
-function changed(p: PlayerState, o: RatingOverride): PlayerState {
+/**
+ * A man with the trait granted: the same state when he already holds it, else a new state whose
+ * `attributes.traits` is his set with the trait added (a new set; his own is never touched). Refused
+ * by name when his position group is not one the trait's registry entry names.
+ */
+function granted(p: PlayerState, o: TraitGrant): PlayerState {
+  const def = registryTrait(o.trait, `trait grant ${canonicalise(o)}`);
+  const group = POSITION_GROUP[p.bio.position];
+  if (!def.positionGroups.includes(group)) {
+    throw new RangeError(`trait grant ${canonicalise(o)}: ${String(p.bio.id)} plays ${p.bio.position} (${group}), and ${o.trait} is held only in ${def.positionGroups.join(", ")}`);
+  }
+  if (p.attributes.traits.has(o.trait)) return p;
+  return { ...p, attributes: { ...p.attributes, traits: new Set([...p.attributes.traits, o.trait]) } };
+}
+
+function changed(p: PlayerState, o: PlayerOverride): PlayerState {
+  if (isTraitGrant(o)) return granted(p, o);
   const id = registryAttr(o.attr);
   const values = p.attributes.values;
   const next = o.change.op === "SET" ? o.change.value : getAttr(values, id) + o.change.delta;
@@ -119,11 +190,11 @@ function changed(p: PlayerState, o: RatingOverride): PlayerState {
 }
 
 /**
- * The snapshot with every override applied in order (a later one sees an earlier one's value). Pure:
- * the given snapshot is not touched, and only the reached men's states are new objects. No override
- * returns the given snapshot itself.
+ * The snapshot with every override applied in order (a later one sees an earlier one's value), rating
+ * changes and trait grants alike. Pure: the given snapshot is not touched, and only the reached men's
+ * states are new objects. No override returns the given snapshot itself.
  */
-export function applyRatingOverrides(snapshot: GameSnapshot, overrides: readonly RatingOverride[] | undefined): GameSnapshot {
+export function applyRatingOverrides(snapshot: GameSnapshot, overrides: readonly PlayerOverride[] | undefined): GameSnapshot {
   if (overrides === undefined || overrides.length === 0) return snapshot;
   const home: Record<string, PlayerState> = { ...snapshot.home.players };
   const away: Record<string, PlayerState> = { ...snapshot.away.players };
@@ -138,21 +209,24 @@ export function applyRatingOverrides(snapshot: GameSnapshot, overrides: readonly
 }
 
 /** Every player an override list reaches in a snapshot, each once (the probes' "raised men"). */
-export function ratingOverridesReach(snapshot: GameSnapshot, overrides: readonly RatingOverride[] | undefined): ReadonlySet<string> {
+export function ratingOverridesReach(snapshot: GameSnapshot, overrides: readonly PlayerOverride[] | undefined): ReadonlySet<string> {
   const out = new Set<string>();
   for (const o of overrides ?? []) for (const id of ratingOverrideTargets(snapshot, o)) out.add(id);
   return out;
 }
 
-/** The overrides' canonical text, for a stamp ("none" for none). */
-export function ratingOverridesKey(overrides: readonly RatingOverride[] | undefined): string {
+/**
+ * The overrides' canonical text, for a stamp ("none" for none). A rating change's text is as it always
+ * was, and a trait grant's names its trait and target, so a list without a grant keys as before.
+ */
+export function ratingOverridesKey(overrides: readonly PlayerOverride[] | undefined): string {
   if (overrides === undefined || overrides.length === 0) return "none";
-  for (const o of overrides) checkRatingOverride(o);
+  for (const o of overrides) checkPlayerOverride(o);
   return canonicalise(overrides);
 }
 
-/** The overrides' digest, for a cache key ("none" for none). */
-export function ratingOverridesDigest(overrides: readonly RatingOverride[] | undefined): string {
+/** The overrides' digest, for a cache key ("none" for none): of either kind, as `ratingOverridesKey` keys them. */
+export function ratingOverridesDigest(overrides: readonly PlayerOverride[] | undefined): string {
   const key = ratingOverridesKey(overrides);
   return key === "none" ? key : fnv1a(key);
 }

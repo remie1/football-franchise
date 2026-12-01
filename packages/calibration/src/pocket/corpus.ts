@@ -32,7 +32,7 @@ import { generateSeeds } from "../harness/seeds.js";
 import { buildFlatLeague } from "../league/flat.js";
 import { indexLeague, type LeagueIndex } from "../league/snapshot.js";
 import type { SimGameObservation } from "../metrics/collect.js";
-import type { RatingOverride } from "./ratingOverride.js";
+import type { PlayerOverride } from "./ratingOverride.js";
 import { buildGeneratedLeague } from "../season/generatedLeague.js";
 import { runRealSeason } from "../season/realSeason.js";
 import type { GoldenLeague } from "./golden.js";
@@ -96,8 +96,8 @@ export interface CorpusOptions {
   /** ADR-089 M5 measurement arms only — see `RunGameInput.mirror`. */
   readonly mirror?: boolean;
   readonly callerVersion?: CallerVersion;
-  /** ADR-089 step-4 probes only: see `RunGameInput.ratings`. Absent, every game is today's. */
-  readonly ratings?: readonly RatingOverride[];
+  /** ADR-089 step-4 probes only (a trait grant since step 7): see `RunGameInput.ratings`. Absent, every game is today's. */
+  readonly ratings?: readonly PlayerOverride[];
 }
 
 export interface CorpusRun {
@@ -106,7 +106,7 @@ export interface CorpusRun {
 }
 
 /** `runOneGame`'s optional fields, written only where given. */
-function gameFields(opts: CorpusOptions): { readonly tunables?: Tunables; readonly mirror?: boolean; readonly callerVersion?: CallerVersion; readonly ratings?: readonly RatingOverride[] } {
+function gameFields(opts: CorpusOptions): { readonly tunables?: Tunables; readonly mirror?: boolean; readonly callerVersion?: CallerVersion; readonly ratings?: readonly PlayerOverride[] } {
   return {
     ...(opts.tunables === undefined ? {} : { tunables: opts.tunables }),
     ...(opts.mirror === undefined ? {} : { mirror: opts.mirror }),
@@ -164,6 +164,21 @@ export function flatBaseline(set: SeedSet, visit: CorpusVisitor, opts: CorpusOpt
   if (fixtures.length !== def.games) throw new Error(`flatBaseline: ${String(fixtures.length)} fixtures, expected ${String(def.games)}`);
   const seeds = generateSeeds(def.seedBatch[set], fixtures.length).seeds;
   return playFixtures("flat-baseline", index, limited(fixtures, opts.first), seeds, visit, opts, set);
+}
+
+/**
+ * The flat league's round-robin fixtures (`CORPORA.flatBaseline`) and seed set `set`'s seeds,
+ * unplayed (ADR-089 step 7, step-7 plan §3.2 K1): game for game what `flatBaseline(set)` plays, for a
+ * bench that plays the games itself (the never-finds-a-receiver bench captures its plays from them,
+ * `noReceiverBench.ts`).
+ */
+export function flatBaselineFixtures(set: SeedSet): { readonly index: LeagueIndex; readonly fixtures: readonly GameFixture[]; readonly seeds: readonly string[] } {
+  const def = CORPORA.flatBaseline;
+  const index = indexLeague(buildFlatLeague({ teams: def.teams }));
+  const fixtures = buildFixtures(index, def.schedule);
+  if (fixtures.length !== def.games) throw new Error(`flatBaselineFixtures: ${String(fixtures.length)} fixtures, expected ${String(def.games)}`);
+  const seeds = generateSeeds(def.seedBatch[set], fixtures.length).seeds;
+  return { index, fixtures, seeds };
 }
 
 /**

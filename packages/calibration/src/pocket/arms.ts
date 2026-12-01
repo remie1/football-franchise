@@ -77,17 +77,28 @@
  *    since `pocket-1.s6` is recorded, so `--step 6` plays them. Only the step-6 harness (K2) builds
  *    them, under AM-13's answers, never `armById`.
  *    Steps 1 to 5's lists, arms and digests are as they were.
- *  - **Step 7's arm ids, named and inert** (ADR-089 step 7, step-7 plan §3.1 item 2, §5; AM-16 and
- *    AM-19, `filing.md` §3 and §6). `STEP7_ARM_IDS` is J0 and J0M, J1 to J27 (the league), JB0, JBH,
- *    JBP and JBPH (the never-finds-a-receiver bench), and JF, JFE, JFT, JF1 to JF9, JFM, JF10 and
- *    JF11 (the second half); `STEP7_RUN_IDS` is what `--step 7` will play: H0 replayed (step 6's
- *    design arm, the base of J0 and JF), then the step-7 arms. `STEP7_SECOND_GRADING_IDS` (J0W, J0MW,
- *    JFW, J2W, J2RW, J10W, J11W to J27W, JF4W to JF9W, JF10W, JF11W and H0W; plan §13.2) are played
- *    by the relocated 5b's command, under its own plan, so no run list of this build takes them.
- *    Both lists are in `ArmId` and `ALL_ARM_IDS`, and 7 is in `ARM_STEPS`, so that AM-16's base map
- *    and AM-19's name arms of this build. None is defined yet: `armById` refuses each by name
- *    (`step7ArmRefusal`), K1 (plan §3.2) defines step 7's arms, and nothing plays one before step 7's
- *    gate opens (`step7.ts`, plan §10.3).
+ *  - **Step 7's arms, defined and refused until step 7's gate opens** (ADR-089 step 7, step-7 plan
+ *    §3.1 item 2, §3.2 K1, §5; AM-16 and AM-19, `filing.md` §3 and §6). `STEP7_ARM_IDS` is J0 and
+ *    J0M, J1 to J27 (the league), JB0, JBH, JBP and JBPH (the never-finds-a-receiver bench), and JF,
+ *    JFE, JFT, JF1 to JF9, JFM, JF10 and JF11 (the second half); `STEP7_RUN_IDS` is every id
+ *    `--step 7` can play: H0 replayed (step 6's design arm, the base of J0 and JF), then the step-7
+ *    arms, of which the owner's answers play 46, 45, 48 or 47 (with H0, plan §5.4's 47, 46, 49 and
+ *    48; `step7RunIdsUnder`).
+ *    `STEP7_SECOND_GRADING_IDS` (J0W, J0MW, JFW, J2W, J2RW, J10W, J11W to J27W, JF4W to JF9W, JF10W,
+ *    JF11W and H0W; plan §13.2) are played by the relocated 5b's command, under its own plan, so no
+ *    run list of this build takes them. Both lists are in `ArmId` and `ALL_ARM_IDS`, and 7 is in
+ *    `ARM_STEPS`, so that AM-16's base map and AM-19's name arms of this build. Since K1,
+ *    `STEP7_ARM_DEFS` defines each step-7 arm (plan §5.1 to §5.3): its outs block, its sight and feel
+ *    parts, its registration's readings, the answers it is played under, its base, its clauses, the
+ *    probes' overrides (`STEP7_PROBE_RATINGS`, J24's trait grant among them), J0M's and JFM's mirror
+ *    and the bench's passer; `buildStep7Arm` builds one on F5's tree (`step7Bundle`) or on the
+ *    never-finds-a-receiver bench (`noReceiverBenchTunables`), stamped `pocket-1.s7` (JBH and JBPH,
+ *    H0's parts on the bench, `pocket-1.s6`). Each arm whose tree draws a look waits on the look
+ *    target and J10 on its one-roll target, both unmeasured in this build (plan §9's
+ *    `--look-target`), and each waits on the step-7 petitions its leaves need (P13, P14, P15, P21,
+ *    P22, P23, P24; `step7ArmPetitions`), none in contracts: `step7ArmRefusal` names what is missing
+ *    and `buildStep7Arm` refuses by it. `armById` refuses every step-7 id by name, and nothing plays
+ *    one before step 7's gate opens (`step7.ts`, plan §10.3).
  *    Steps 1 to 6's lists, arms and digests are as they were.
  *  - **Step 2's arms** are stamped `pocket-1.s2` with their own overlay digests (O28), whatever their
  *    forcing rule; the re-played bases keep their step-1 stamps and digests. B3 is the design bundle
@@ -124,10 +135,15 @@
 import { applyTunablePatch, DEFAULT_TUNABLES, type Tunables } from "@ff/engine";
 import { stableDigest } from "../harness/digest.js";
 import type { SeedSet } from "./corpus.js";
+import { noReceiverBenchTunables, type BenchPasser } from "./noReceiverBench.js";
 import { cleanBenchTunablesS5, cleanBenchTunablesS6, CLEAN_BENCH_PARTS, type CleanBenchPart, type CleanBenchParts } from "./oneThreatBench.js";
-import { ratingOverridesDigest, type RatingOverride } from "./ratingOverride.js";
+import { ratingOverridesDigest, type PlayerOverride, type RatingOverride } from "./ratingOverride.js";
 import {
+  DESIGN_SIGHT_OPTIONS,
   EngineRulesError,
+  FEEL_PARTS,
+  GROUNDING_ANSWERS,
+  GUESS_TICKS,
   LEGACY_RULES,
   OUTS_PARTS,
   P17_IN_CONTRACTS,
@@ -147,26 +163,41 @@ import {
   POCKET_1_S5A_RULES,
   POCKET_1_S5B_OVERLAY,
   POCKET_1_S5B_RULES,
+  POCKET_1_S6_OUTS,
   POCKET_1_S6_RULES,
+  POCKET_1_S7_LOOK_TARGET_REFUSAL,
+  POCKET_1_S7_ONE_ROLL_TARGET_REFUSAL,
+  POCKET_1_S7_OUTS,
+  POCKET_1_S7_RULES,
   READ_SYSTEMS,
+  RECOMMENDED_FEEL_OPTIONS,
   RECOMMENDED_OUTS_OPTIONS,
+  SIGHT_PARTS,
   STEP6_PETITION_NAMES,
+  TACKLE_BOX_ANSWERS,
   checkStamp,
+  feelBlockOf,
   isStep5Rules,
   isStep6Rules,
   isStep7Rules,
   otherScrambleStart,
   outsBlockOf,
   readSystemDeltaLeaves,
+  recordedStep7Targets,
+  sightBlockOf,
   step5Bundle,
   step5OverlayAt,
   step6Bundle,
   step6PetitionsUnder,
+  step7Bundle,
+  step7LeafPetitionsUnder,
   overlayDigestOf,
   step4PetitionsIn,
   rulesTunables,
   withOverlay,
   type EngineRules,
+  type FeelOptions,
+  type FeelPart,
   type ForcingRule,
   type FreeRunOrigin,
   type FreeRunPicture,
@@ -181,6 +212,8 @@ import {
   type PocketMotion,
   type PocketOverlay,
   type ReadSystemOffsets,
+  type SightOptions,
+  type SightPart,
   type StampPetitions,
   type StampedRules,
   type Step4Petitions,
@@ -188,6 +221,10 @@ import {
   type Step6Petition,
   type Step6Petitions,
   type Step6Rules,
+  type Step7Blocks,
+  type Step7LeafPetition,
+  type Step7Rules,
+  type Step7Targets,
 } from "./rules.js";
 
 /** Freeze a plain-data tree in place, every depth, and return the same reference. */
@@ -436,9 +473,9 @@ export type Step6ArmId = (typeof STEP6_ARM_IDS)[number];
  * never-finds-a-receiver bench JB0, JBH, JBP and JBPH (plan §5.2); then the second half (base J0
  * unless marked): JF (`pocket-1.s7`, both halves), JFE and JFT (the equality checks), JF1 to JF9, JFM
  * (JF mirrored), and JF10 and JF11 (under two judgments only; plan §5.3). There is no JX: the X3
- * guard is a shadow check on J0's own streams (plan §6.6). Named and inert in this build: none is
- * defined (`step7ArmRefusal`), K1 defines them (plan §3.2), and nothing plays one before step 7's
- * gate opens (`step7.ts`, plan §10.3).
+ * guard is a shadow check on J0's own streams (plan §6.6). Defined since K1 (`STEP7_ARM_DEFS`, plan
+ * §3.2), built by `buildStep7Arm` once the targets and petitions their trees need are in
+ * (`step7ArmRefusal`), and played by nothing before step 7's gate opens (`step7.ts`, plan §10.3).
  */
 export const STEP7_ARM_IDS = [
   "J0", "J0M", "J1", "J2", "J3", "J4", "J5", "J6", "J7", "J8", "J9", "J10",
@@ -466,7 +503,8 @@ export type Step7SecondGradingId = (typeof STEP7_SECOND_GRADING_IDS)[number];
 
 /**
  * Every arm id of this build: step 1's, step 2's, step 3's and step 4's, then step 5's, then step 6's
- * (defined, played by `--step 6`), then step 7's and its second grading's (named, inert).
+ * (defined, played by `--step 6`), then step 7's (defined, played by nothing before step 7's gate
+ * opens) and its second grading's (named, not yet defined).
  */
 export type ArmId = Step1ArmId | Step2ArmId | Step3ArmId | Step4ArmId | Step5aArmId | Step5bArmId | Step6ArmId | Step7ArmId | Step7SecondGradingId;
 
@@ -539,15 +577,17 @@ export type Step6RunId = (typeof STEP6_RUN_IDS)[number];
  * What `--step 7` will play (step-7 plan §5, §5.4, §7.2): H0 replayed (step 6's design arm, the base
  * of every first-half comparison and the guard base of J0 and JF, played and not read from the cache,
  * so its replay proves step 6's records still hold), then step 7's arms. Step 7's gate refuses before
- * anything plays in this build (`step7.ts`, plan §10.3), so nothing plays it yet.
+ * anything plays in this build (`step7.ts`, plan §10.3), so nothing plays it yet. The arms the owner's
+ * answers play are `step7RunIdsUnder`'s (JF3 under the call only, JF10 and JF11 under two judgments
+ * only; plan §5.4).
  */
 export const STEP7_RUN_IDS = ["H0", ...STEP7_ARM_IDS] as const satisfies readonly ArmId[];
 export type Step7RunId = (typeof STEP7_RUN_IDS)[number];
 
 /**
  * Every arm id of this build, step 1's then step 2's then step 3's then step 4's, then step 5a's and
- * 5b's, then step 6's (defined, never built by this table), then step 7's and its second grading's
- * (named, inert).
+ * 5b's, then step 6's (defined, never built by this table), then step 7's (defined, never built by
+ * this table) and its second grading's (named, not yet defined).
  */
 export const ALL_ARM_IDS: readonly ArmId[] = Object.freeze([
   ...ARM_IDS, ...STEP2_ARM_IDS, ...STEP3_ARM_IDS, ...STEP4_ARM_IDS, ...STEP5A_ARM_IDS, ...STEP5B_ARM_IDS, ...STEP6_ARM_IDS, ...STEP7_ARM_IDS, ...STEP7_SECOND_GRADING_IDS,
@@ -594,7 +634,7 @@ export function isStep6ArmId(id: string): id is Step6ArmId {
   return (STEP6_ARM_IDS as readonly string[]).includes(id);
 }
 
-/** A step-7 arm id, one of `STEP7_ARM_IDS` (named, not yet defined: `step7ArmRefusal`). */
+/** A step-7 arm id, one of `STEP7_ARM_IDS` (defined since K1 in `STEP7_ARM_DEFS`, built by `buildStep7Arm`, played by nothing before step 7's gate opens). */
 export function isStep7ArmId(id: string): id is Step7ArmId {
   return (STEP7_ARM_IDS as readonly string[]).includes(id);
 }
@@ -602,23 +642,6 @@ export function isStep7ArmId(id: string): id is Step7ArmId {
 /** An id of step 7's second grading, one of `STEP7_SECOND_GRADING_IDS` (named, not yet defined: `step7ArmRefusal`). */
 export function isStep7SecondGradingId(id: string): id is Step7SecondGradingId {
   return (STEP7_SECOND_GRADING_IDS as readonly string[]).includes(id);
-}
-
-/**
- * Why a step-7 id names no arm in this build, or `undefined` for any other id (ADR-089 step 7,
- * step-7 plan §3.1 item 2, §5, §13.2). Every step-7 arm and every arm of its second grading is named
- * and none is defined: step 7's are defined with step 7's bundle (plan §3.2, K1) and refused until
- * step 7's gate opens; the second grading's are played by the relocated 5b's command, under its own
- * plan (§13.2, §13.3).
- */
-export function step7ArmRefusal(id: string): string | undefined {
-  if (isStep7ArmId(id)) {
-    return `${id} is one of step 7's arms, named in this build but not yet defined (ADR-089 step 7, plan §5): defined with step 7's bundle (plan §3.2, K1), and nothing plays it before step 7's gate opens (step7.ts, plan §10.3)`;
-  }
-  if (isStep7SecondGradingId(id)) {
-    return `${id} is one of step 7's second grading's arms, named in this build but not yet defined (ADR-089 step 7, plan §13.2): played at the winning clock by the relocated 5b's command, under its own plan`;
-  }
-  return undefined;
 }
 
 /** The step-5 arms whose definitions wait on a record: E1, E9 and E10 on the 5a fit; F0, G1 and G2 on the 5b selection (plan §4, arms.ts row). */
@@ -1374,14 +1397,17 @@ export function everyArm(): readonly Arm[] {
  * (`armRefusal`), a step-5 id this build names but does not define (`step5ArmRefusal`), and every
  * step-6 id: while a petition its tree waits on is out, by `step6ArmRefusal`'s words, and after, by
  * `step6HarnessOnly`'s (only the step-6 harness builds a step-6 arm, under the owner's answers,
- * `buildStep6Arm`). Every step-7 id and every id of step 7's second grading, named and not yet
- * defined, by `step7ArmRefusal`'s words.
+ * `buildStep6Arm`). Every step-7 arm too, defined since K1: while a target or a petition its tree
+ * needs is missing (or the answers do not play it), by `step7ArmRefusal`'s words, and after, by
+ * `step7HarnessOnly`'s (only `buildStep7Arm` builds a step-7 arm). Every id of step 7's second
+ * grading, named and not yet defined, by `step7ArmRefusal`'s words.
  */
 export function armById(id: ArmId): Arm {
   if (isStep6ArmId(id)) {
     const refusal = step6ArmRefusal(id);
     throw new EngineRulesError(`arms: ${refusal ?? step6HarnessOnly(id)}: nothing plays it`);
   }
+  if (isStep7ArmId(id)) throw new EngineRulesError(`arms: ${step7ArmRefusal(id) ?? step7HarnessOnly(id)}: nothing plays it`);
   const inert7 = step7ArmRefusal(id);
   if (inert7 !== undefined) throw new Error(`arms: ${inert7}: nothing plays it`);
   const arm = armTable().arms.get(id) ?? ((isStep5aArmId(id) || isStep5bArmId(id)) && step5ArmRefusal(id) === undefined ? step5Table().arms.get(id) : undefined);
@@ -2002,6 +2028,542 @@ export function step6ArmsWith(options: OutsOptions = RECOMMENDED_OUTS_OPTIONS, p
       throw new Error(
         `arms: ${arm.id} and ${seen.id} have the same rules ${arm.rules}, the same dials ${arm.digest}, the same ratings ${arm.ratingOverridesDigest} and the same mirror; ` +
           "every step-6 arm is distinct by (rules name, dials, ratings, mirror) (O28 as amended at step 5, with the probes and the mirror)",
+      );
+    }
+  }
+  return arms;
+}
+
+// --- step 7 (ADR-089 step 7, step-7 plan §3.2 K1, §5) ----------------------------------------------
+
+/**
+ * How a step-7 arm's tunables are built (step-7 plan §5):
+ *  - `league`: `step7Bundle` on the arm's blocks: F5's tree (`pocket-1.s5a` on the league, S theta 11
+ *    with the push window, the 5a fit's deltas) with the outs block and the sight and feel blocks its
+ *    parts give, stamped `pocket-1.s7`;
+ *  - `bench`: `noReceiverBenchTunables` on the arm's blocks, the never-finds-a-receiver bench
+ *    (`noReceiverBench.ts`, plan §3.2, §5.2): H0's parts (JBH and JBPH, stamped `pocket-1.s6`) or
+ *    J0's (JB0 and JBP, stamped `pocket-1.s7`), each with the bench's passer (`passer`).
+ * `outs` names the outs block: `S7` is `POCKET_1_S7_OUTS` (every part, a blocked catcher he has not
+ * registered unseen: J0's, and every tree whose registration is LOOKS, the only one the engine takes
+ * that answer with) and `S6` is `POCKET_1_S6_OUTS` (every part, seen: H0's, and every tree whose
+ * sight block has no LOOKS registration, which the engine refuses with the unseen answer). `sight` and
+ * `feel` are the parts each block turns on, in `SIGHT_PARTS`' and `FEEL_PARTS`' order: no `sight` is
+ * a tree without the sight block (H0's parts), no `feel` a tree without the feel block, and an empty
+ * `feel` the block at the truth (JFE). `sightOptions` is the registration and its readings when they
+ * are not the design's (J2's FIRST_LOOK, J8's and J9's readings, J10's ONE_ROLL); `feelAnswers` the
+ * answers the arm plays in place of the ones it is built under (JF3 counts a wrong throwaway, never
+ * calls it); `onlyUnder` the answers under which the arm is played at all (JF3 under CALL, JF10 and
+ * JF11 under TWO_JUDGMENTS; AM-21 `arms`). `ratings` patches the league rosters before play, both
+ * leagues (the probes, J24's trait grant included); `mirror` plays the game with LEFT and RIGHT
+ * swapped on every call both callers make (J0M, JFM; `RunGameInput.mirror`).
+ */
+export interface Step7Recipe {
+  readonly kind: "league" | "bench";
+  readonly outs: "S6" | "S7";
+  readonly sight?: readonly SightPart[];
+  readonly sightOptions?: SightOptions;
+  readonly feel?: readonly FeelPart[];
+  readonly feelAnswers?: Partial<FeelOptions>;
+  readonly onlyUnder?: Partial<FeelOptions>;
+  readonly ratings?: readonly PlayerOverride[];
+  readonly mirror?: true;
+  readonly passer?: BenchPasser;
+}
+
+/**
+ * A step-7 arm's definition: stamped `pocket-1.s7`, but JBH and JBPH, H0's parts on the bench, stamped
+ * `pocket-1.s6`. `base` is the arm plan §5 reads it against: AM-16's map for J0 and JF (both on H0),
+ * the plan's otherwise; none on JBH and JBPH, the bench's step-6 readings, as step 5's bench E0 has
+ * none.
+ */
+export interface Step7ArmDef extends Omit<ArmDef, "id" | "rules" | "waitsOn"> {
+  readonly id: Step7ArmId;
+  readonly rules: Step6Rules | Step7Rules;
+  readonly step7: Step7Recipe;
+}
+
+/** A built step-7 arm: an `Arm` with its recipe, the answers its feel block was built under, its ratings' digest, its mirror and the bench's passer. */
+export interface Step7Arm extends Arm {
+  readonly id: Step7ArmId;
+  readonly rules: Step6Rules | Step7Rules;
+  readonly step7: Step7Recipe;
+  /** The owner's answers the feel block was built under, as played (JF3's grounding counted); absent on a tree without the feel block. */
+  readonly feelOptions?: FeelOptions;
+  /** `ratingOverridesDigest(step7.ratings)`: "none" but on the probes, whose records carry it (plan §5). */
+  readonly ratingOverridesDigest: string;
+  /** Whether the arm is played mirrored (J0M, JFM). */
+  readonly mirror: boolean;
+  /** The bench's passer (JB0, JBH, JBP, JBPH); absent on the league. */
+  readonly passer?: BenchPasser;
+}
+
+const QB_BOTH = Object.freeze({ kind: "ROLE", role: "QB", side: "BOTH" } as const);
+const DEFENSE_BOTH = Object.freeze({ kind: "ROLE", role: "DEFENSE", side: "BOTH" } as const);
+/** Every quarterback's rating `attr` (a registry id) set to `value`, both sides: step 6's form (`STEP6_PROBE_RATINGS`). */
+const qbSet = (attr: string, value: number): RatingOverride => ({ attr, target: QB_BOTH, change: { op: "SET", value } });
+
+/** The step-7 arms that patch the rosters (plan §5.1, §5.3). */
+export const STEP7_PROBE_IDS = [
+  "J11", "J12", "J13", "J14", "J15", "J16", "J17", "J18", "J19", "J20", "J21", "J22", "J23", "J24", "J25", "J26", "J27",
+  "JF4", "JF5", "JF6", "JF7", "JF8", "JF9", "JF10", "JF11",
+] as const satisfies readonly Step7ArmId[];
+export type Step7ProbeId = (typeof STEP7_PROBE_IDS)[number];
+
+/**
+ * The step-7 probes' overrides (plan §5.1, §5.3; AM-20 and AM-21 `arms`), each in step 6's SET form
+ * (`STEP6_PROBE_RATINGS`): every quarterback both sides (role QB, side BOTH; CHOSEN at step 6) with
+ * one rating set, each pair at the filed values (50 and 90; 30 and 70 for pocketFeel and discipline,
+ * the thirds' values, AM-21 `probes`): awareness (J11, J12), pocketPatience (J13, J14), agility
+ * (J15, J16), strength (J17, J18), poise (J19, J20), mobility and improvisation together (J21, J22),
+ * decisionMaking (J25, J26; JF6, JF7 on JF's tree), pocketFeel (JF4, JF5), discipline (JF8, JF9) and,
+ * under two judgments only, awareness on JF's tree (JF10, JF11). Every defender's agility, the whole
+ * defense both sides (role DEFENSE, step 6's; critique 3 item 7), set to 50 (J23) and to 90 (J27). J24
+ * grants every quarterback the trait pocketAwareness, the override's trait-grant kind
+ * (`ratingOverride.ts`): the only arm where the trait is held (plan §2.8).
+ */
+export const STEP7_PROBE_RATINGS: Readonly<Record<Step7ProbeId, readonly PlayerOverride[]>> = deepFreeze({
+  J11: [qbSet("awareness", 50)],
+  J12: [qbSet("awareness", 90)],
+  J13: [qbSet("pocketPatience", 50)],
+  J14: [qbSet("pocketPatience", 90)],
+  J15: [qbSet("agility", 50)],
+  J16: [qbSet("agility", 90)],
+  J17: [qbSet("strength", 50)],
+  J18: [qbSet("strength", 90)],
+  J19: [qbSet("poise", 50)],
+  J20: [qbSet("poise", 90)],
+  J21: [qbSet("mobility", 50), qbSet("improvisation", 50)],
+  J22: [qbSet("mobility", 90), qbSet("improvisation", 90)],
+  J23: [{ attr: "agility", target: DEFENSE_BOTH, change: { op: "SET", value: 50 } }],
+  J24: [{ trait: "pocketAwareness", target: QB_BOTH }],
+  J25: [qbSet("decisionMaking", 50)],
+  J26: [qbSet("decisionMaking", 90)],
+  J27: [{ attr: "agility", target: DEFENSE_BOTH, change: { op: "SET", value: 90 } }],
+  JF4: [qbSet("pocketFeel", 30)],
+  JF5: [qbSet("pocketFeel", 70)],
+  JF6: [qbSet("decisionMaking", 50)],
+  JF7: [qbSet("decisionMaking", 90)],
+  JF8: [qbSet("discipline", 30)],
+  JF9: [qbSet("discipline", 70)],
+  JF10: [qbSet("awareness", 50)],
+  JF11: [qbSet("awareness", 90)],
+} satisfies Record<Step7ProbeId, readonly PlayerOverride[]>);
+
+/** Step 7's clauses in the filing's order (`bands.ts`), the order each arm names them in. */
+const S7_CLAUSE_ORDER = [
+  "s7.bench.gap", "s7.bench.interior", "s7.bench.edgeFree", "s7.awarenessProbe.p2s", "s7.awarenessProbe.clean", "s7.patienceProbe.pressure",
+  "s7.patienceProbe.p2s", "s7.pressure", "s7.sack", "s7.hitOrSack", "s7.pressuredReachingHit", "s7.agilityProbe.sacks", "s7.agilityProbe.sidestep",
+  "s7.strengthProbe", "s7.earlyShare", "s7.sidestepWon", "s7.alarmMix", "s7.contactBranches", "s7.intByClass", "s7.oneSlide",
+  "s7.sidestepEligibility", "s7.mirror", "s7.informationArms", "s7.ratingProbes", "s7.stepUpSack", "s7.x3", "s7.falsifiers",
+] as const;
+type Step7Clause = (typeof S7_CLAUSE_ORDER)[number];
+
+/**
+ * The structural clause each sight part carries (plan §6.1's arm-read column; AM-20 `clauseArms`:
+ * "every arm carrying the part"): the alarm's mix (M4), the contact choice's branches (M6), the
+ * slide's one-a-play proof, SIDESTEP's eligibility and the no-sack-after-a-step-up proof.
+ */
+const S7_PART_CLAUSE: Readonly<Partial<Record<SightPart, Step7Clause>>> = Object.freeze({
+  alarm: "s7.alarmMix",
+  sidestep: "s7.sidestepEligibility",
+  slide: "s7.oneSlide",
+  stepUpSizing: "s7.stepUpSack",
+  contactChoice: "s7.contactBranches",
+});
+
+/** Clauses in the filing's order, each once. */
+const inS7Order = (ids: readonly Step7Clause[]): Step7Clause[] => S7_CLAUSE_ORDER.filter((id) => ids.includes(id));
+
+/** J0's graded and structural clauses, its parts' included (plan §6.1: "the step-7 build"), then the guard (AM-16). */
+const S7_J0_GRADED: readonly Step7Clause[] = ["s7.pressure", "s7.sack", "s7.hitOrSack", "s7.earlyShare", "s7.intByClass", "s7.x3", "s7.falsifiers"];
+/** J0's reported clauses, in the filing's order. */
+const S7_J0_REPORTED: readonly Step7Clause[] = ["s7.pressuredReachingHit", "s7.sidestepWon"];
+
+/** J0's tree: every first-half part on the league, LOOKS as designed, the blocked catcher unseen if unregistered. */
+const J0_TREE: Step7Recipe = { kind: "league", outs: "S7", sight: SIGHT_PARTS };
+/** JF's tree: J0's with every second-half part, under the answers the arm is built under. */
+const JF_TREE: Step7Recipe = { ...J0_TREE, feel: FEEL_PARTS };
+/** A part alone on H0's tree, seen (no LOOKS registration takes the unseen answer). */
+const alone = (sight: readonly SightPart[], sightOptions?: SightOptions): Step7Recipe => ({ kind: "league", outs: "S6", sight, ...(sightOptions === undefined ? {} : { sightOptions }) });
+
+/** One step-7 arm's row: its rules, id, what it plays, its role, its recipe, its base, its own clauses and whether it carries the guard. */
+type Step7Row = [
+  rules: Step6Rules | Step7Rules, id: Step7ArmId, what: string, role: string, recipe: Step7Recipe, base: ArmId | undefined,
+  graded?: readonly Step7Clause[], reported?: readonly Step7Clause[], guard?: boolean,
+];
+
+/** A step-7 arm: its own clauses with the structural clause of each sight part it carries, in the filing's order, the guard last; parts in their lists' order. */
+const s7Arm = (...[rules, id, what, role, recipe, base, graded = [], reported = [], guard = false]: Step7Row): Step7ArmDef => {
+  const carried = (recipe.sight ?? []).flatMap((p) => S7_PART_CLAUSE[p] ?? []);
+  const step7: Step7Recipe = {
+    ...recipe,
+    ...(recipe.sight === undefined ? {} : { sight: SIGHT_PARTS.filter((p) => recipe.sight!.includes(p)) }),
+    ...(recipe.feel === undefined ? {} : { feel: FEEL_PARTS.filter((p) => recipe.feel!.includes(p)) }),
+  };
+  return {
+    ...S5_COMMON,
+    id,
+    what,
+    role,
+    rules,
+    ...(base === undefined ? {} : { base }),
+    graded: [...inS7Order([...graded, ...carried]), ...(guard ? GUARD : [])],
+    reported: inS7Order(reported),
+    step7,
+  };
+};
+const S7R = POCKET_1_S7_RULES as Step7Rules;
+const S6R = POCKET_1_S6_RULES as Step6Rules;
+/** A step-7 league arm (stamped `pocket-1.s7`). */
+const s7League = (...row: Step7Row extends [unknown, ...infer R] ? R : never): Step7ArmDef => s7Arm(S7R, ...row);
+/** A probe on `tree`, its overrides `STEP7_PROBE_RATINGS[id]`. */
+const s7Probe = (id: Step7ProbeId, what: string, role: string, tree: Step7Recipe, base: ArmId, graded: readonly Step7Clause[] = [], onlyUnder?: Partial<FeelOptions>): Step7ArmDef =>
+  s7League(id, what, role, { ...tree, ratings: STEP7_PROBE_RATINGS[id], ...(onlyUnder === undefined ? {} : { onlyUnder }) }, base, graded);
+
+const FIRST_LOOK: SightOptions = Object.freeze({ ...DESIGN_SIGHT_OPTIONS, registration: "FIRST_LOOK" });
+const ONE_ROLL: SightOptions = Object.freeze({ ...DESIGN_SIGHT_OPTIONS, registration: "ONE_ROLL" });
+
+/**
+ * Step 7's arms (plan §5.1 to §5.3; AM-20 and AM-21 `arms`), row by row, in `STEP7_ARM_IDS`' order.
+ * On the league, each stamped `pocket-1.s7`: J0 (H0 plus the sight block, every first-half part, the
+ * blocked catcher unseen if unregistered; on H0, AM-16) and J0M (J0 mirrored); J1 to J7, each part
+ * alone on H0's tree (J1 the looks, on the unseen answer the looks' seen needs; J2 the alarm with the
+ * FIRST_LOOK registration; J3 to J7 SIDESTEP, the slide, the step-up sizing, the contact choice and
+ * the signs, each on the seen answer, since the engine takes the unseen one only with LOOKS); J8 and
+ * J9, J0 with its two readings (the registered-only read penalty, the literal no choice); J10, J0's
+ * parts with the one roll (and the seen answer, for the same reason); the probes J11 to J27 on J0
+ * (`STEP7_PROBE_RATINGS`, each upper arm on its lower one, J24 and the lower arms on J0). On the
+ * never-finds-a-receiver bench: JB0 and JBP (J0's parts, stamped `pocket-1.s7`) and JBH and JBPH (H0's
+ * parts, stamped `pocket-1.s6`), with the flat-60 passer and the poised one. The second half, each on
+ * J0's tree plus the feel block: JF (every part under the answers it is built under; on H0, AM-16),
+ * JFE (the block at the truth), JFT (the hemmed-in pick and the grounding answer), JF1 (the guess
+ * alone), JF2 (the box feel, the hemmed-in pick and the grounding answer), JF3 (JF counting the wrong
+ * throwaway, CALL only), the probes JF4 to JF9 on JF, JFM (JF mirrored) and JF10 and JF11 (two
+ * judgments only). Each arm's clauses are plan §6.1's arm-read column, as step 6's are: a graded or
+ * structural clause read on the arm in `graded`, a reported one and `s7.informationArms` (run and
+ * printed, nothing predicted, as `s6.drillArms` at step 6) in `reported`; the structural clause of
+ * each sight part (`S7_PART_CLAUSE`) on every arm carrying the part, the bench's included (AM-20
+ * `clauseArms`); `s7.intByClass` on J0 and JF, the guarded arms (plan §6.1), and the guard on those
+ * two only (AM-16). Built by `buildStep7Arm`, never by `build` or `armById`; refused while a target or
+ * a petition its tree needs is missing (`step7ArmRefusal`), and played by nothing before step 7's gate
+ * opens (`step7.ts`, plan §10.3).
+ */
+export const STEP7_ARM_DEFS: readonly Step7ArmDef[] = deepFreeze([
+  s7League(
+    "J0", "H0 plus the sight block with every first-half part, LOOKS as designed, and the blocked catcher unseen if unregistered (plan §5.1)",
+    "the first half's design arm: every filed s7 clause on the step-7 build; the guard pair J0 against H0 (AM-16); X3 on its own streams",
+    J0_TREE, "H0", S7_J0_GRADED, S7_J0_REPORTED, true,
+  ),
+  s7League("J0M", "J0 mirrored (mirror: true)", "s7.mirror reads J0M against J0 (AM-17)", { ...J0_TREE, mirror: true }, "J0", ["s7.mirror"]),
+  s7League(
+    "J1", "H0 plus sense alone: registration by looks with the LATE read penalty, NEVER's no choice and seen from sight, the blocked catcher unseen if unregistered (plan §2.1, §2.2, §2.8)",
+    "alone; beside s7.earlyShare", { kind: "league", outs: "S7", sight: ["registration"] }, "H0",
+  ),
+  s7League(
+    "J2", "H0 plus the alarm alone: registration FIRST_LOOK, its tables without SLIDE_POCKET and SIDESTEP (plan §2.3)",
+    "alone; M4 and D36's folds", alone(["registration", "alarm"], FIRST_LOOK), "H0",
+  ),
+  s7League("J3", "H0 plus SIDESTEP alone, in must act's list at its own appeal (plan §2.4)", "alone; its won share beside s7.sidestepWon", alone(["sidestep"]), "H0"),
+  s7League("J4", "H0 plus the slide alone, in must act's list at its own appeal and as the clean pick's MOVE with the climb lane shut (plan §2.5)", "alone", alone(["slide"]), "H0"),
+  s7League("J5", "H0 plus the step-up sizing and its walk alone (plan §2.6)", "alone", alone(["stepUpSizing"]), "H0"),
+  s7League("J6", "H0 plus the contact choice alone (plan §2.7)", "alone; the FIGHT share by strength and agility third", alone(["contactChoice"]), "H0"),
+  s7League("J7", "H0 plus the rating signs alone: poise out of HOLD's appeal (plan §2.8)", "alone", alone(["signs"]), "H0"),
+  s7League(
+    "J8", "J0 with the read penalty counting only registered threats, the status kept physical (plan §2.2)", "information (s7.informationArms)",
+    { ...J0_TREE, sightOptions: Object.freeze({ ...DESIGN_SIGHT_OPTIONS, readPenalty: "REGISTERED_ONLY" }) }, "J0", [], ["s7.informationArms"],
+  ),
+  s7League(
+    "J9", "J0 with the literal no choice: no desperation throw on a NEVER man's arrival tick (plan §2.2)", "information (s7.informationArms)",
+    { ...J0_TREE, sightOptions: Object.freeze({ ...DESIGN_SIGHT_OPTIONS, never: "LITERAL" }) }, "J0", [], ["s7.informationArms"],
+  ),
+  s7League(
+    "J10", "J0's parts with ONE_ROLL_D20 at its own M7 target, the blocked catcher seen (the engine takes the unseen answer only with LOOKS; plan §2.9)",
+    "information, never graded; beside s7.pressure, s7.sack and s7.hitOrSack, read first on a miss (AM-20 missAt7)", alone(SIGHT_PARTS, ONE_ROLL), "J0", [], ["s7.informationArms"],
+  ),
+  s7Probe("J11", "J0 with every quarterback's awareness 50", "probe; the base of the awareness probe", J0_TREE, "J0"),
+  s7Probe("J12", "J0 with every quarterback's awareness 90", "probe; s7.awarenessProbe.* and s7.ratingProbes read J12 against J11", J0_TREE, "J11", ["s7.awarenessProbe.p2s", "s7.awarenessProbe.clean", "s7.ratingProbes"]),
+  s7Probe("J13", "J0 with every quarterback's pocketPatience 50", "probe; the base of the patience probe", J0_TREE, "J0"),
+  s7Probe("J14", "J0 with every quarterback's pocketPatience 90", "probe; s7.patienceProbe.* read J14 against J13", J0_TREE, "J13", ["s7.patienceProbe.pressure", "s7.patienceProbe.p2s"]),
+  s7Probe("J15", "J0 with every quarterback's agility 50", "probe; the base of the agility probe", J0_TREE, "J0"),
+  s7Probe("J16", "J0 with every quarterback's agility 90", "probe; s7.agilityProbe.* and s7.ratingProbes read J16 against J15", J0_TREE, "J15", ["s7.agilityProbe.sacks", "s7.agilityProbe.sidestep", "s7.ratingProbes"]),
+  s7Probe("J17", "J0 with every quarterback's strength 50", "probe; the base of the strength probe", J0_TREE, "J0"),
+  s7Probe("J18", "J0 with every quarterback's strength 90", "probe; s7.strengthProbe and s7.ratingProbes read J18 against J17", J0_TREE, "J17", ["s7.strengthProbe", "s7.ratingProbes"]),
+  s7Probe("J19", "J0 with every quarterback's poise 50", "probe; the base of the poise probe", J0_TREE, "J0"),
+  s7Probe("J20", "J0 with every quarterback's poise 90", "probe; s7.ratingProbes reads J20 against J19", J0_TREE, "J19", ["s7.ratingProbes"]),
+  s7Probe("J21", "J0 with every quarterback's mobility and improvisation 50", "probe (AM-20): the base of the mobility probe", J0_TREE, "J0"),
+  s7Probe("J22", "J0 with every quarterback's mobility and improvisation 90", "probe (AM-20): sacks per dropback never rise, J22 against J21", J0_TREE, "J21"),
+  s7Probe("J23", "J0 with every defender's agility 50 (role DEFENSE)", "probe (AM-20): the base of the defenders' agility probe", J0_TREE, "J0"),
+  s7Probe("J24", "J0 with every quarterback given the trait pocketAwareness (a trait grant)", "probe (AM-20): the EARLY share rises and sacks never rise, J24 against J0", J0_TREE, "J0"),
+  s7Probe("J25", "J0 with every quarterback's decisionMaking 50", "probe (AM-20): the base of the decisionMaking probe", J0_TREE, "J0"),
+  s7Probe("J26", "J0 with every quarterback's decisionMaking 90", "probe (AM-20): the THROWAWAY share of contact picks rises and sacks never rise, J26 against J25", J0_TREE, "J25"),
+  s7Probe("J27", "J0 with every defender's agility 90 (role DEFENSE)", "probe (AM-20): SIDESTEP's won share falls, J27 against J23", J0_TREE, "J23"),
+  s7Arm(S7R, "JB0", "J0's parts on the never-finds-a-receiver bench, the flat-60 passer (plan §5.2)", "s7.bench.gap, JBH beside", { kind: "bench", outs: "S7", sight: SIGHT_PARTS, passer: "FLAT" }, "JBH", ["s7.bench.gap"]),
+  s7Arm(S6R, "JBH", "H0's parts on the never-finds-a-receiver bench, the flat-60 passer (plan §5.2)", "beside s7.bench.gap: the step-6 reading the gap is measured from", { kind: "bench", outs: "S6", passer: "FLAT" }, undefined),
+  s7Arm(
+    S7R, "JBP", "J0's parts on the never-finds-a-receiver bench, the poised passer (TECH:74; plan §5.2)", "s7.bench.interior; s7.bench.edgeFree against JBPH",
+    { kind: "bench", outs: "S7", sight: SIGHT_PARTS, passer: "POISED" }, "JBPH", ["s7.bench.interior"], ["s7.bench.edgeFree"],
+  ),
+  s7Arm(S6R, "JBPH", "H0's parts on the never-finds-a-receiver bench, the poised passer (plan §5.2)", "beside s7.bench.edgeFree: TECH:74's passer on step 6's build", { kind: "bench", outs: "S6", passer: "POISED" }, undefined),
+  s7League(
+    "JF", "J0 plus the feel block with every second-half part, under the owner's answers (plan §5.3)",
+    "the second half's design arm: AM-21's rows, JF against J0; the guard pair JF against H0 (AM-16); every s7 row printed, JF minus J0 beside",
+    JF_TREE, "H0", ["s7.intByClass"], [], true,
+  ),
+  s7League("JFE", "J0 plus the feel block at the truth: the guess and the box feel at the truth, no hemmed-in pick, no call (plan §5.3)", "structural: J0's streams byte for byte but for PLAY_START.rules (plan §2.16)", { ...J0_TREE, feel: [] }, "J0"),
+  s7League(
+    "JFT", "J0 plus the hemmed-in pick and the grounding answer, the guess and the box feel at the truth (plan §5.3)",
+    "structural: equal to J0 game by game up to that game's first hemmed-in tick (plan §2.16)", { ...J0_TREE, feel: ["hemmed", "grounding"] }, "J0",
+  ),
+  s7League("JF1", "J0 plus the guess alone (plan §2.12)", "reported: the guess's own effect", { ...J0_TREE, feel: ["guess"] }, "J0"),
+  s7League(
+    "JF2", "J0 plus the box feel, the hemmed-in pick and the grounding answer, the guess at the truth (plan §2.13 to §2.15)",
+    "reported: hemmed-in plays by branch and how each ends", { ...J0_TREE, feel: ["boxFeel", "hemmed", "grounding"] }, "J0",
+  ),
+  s7League(
+    "JF3", "JF with a wrong throwaway counted and not called (CALL only; plan §5.3)", "information: the call's own effect on the down and the spot",
+    { ...JF_TREE, feelAnswers: Object.freeze({ grounding: "COUNT" }), onlyUnder: Object.freeze({ grounding: "CALL" }) }, "JF",
+  ),
+  s7Probe("JF4", "JF with every quarterback's pocketFeel 30", "probe (AM-21): the base of the pocketFeel probe", JF_TREE, "JF"),
+  s7Probe("JF5", "JF with every quarterback's pocketFeel 70", "probe (AM-21), JF5 against JF4", JF_TREE, "JF4"),
+  s7Probe("JF6", "JF with every quarterback's decisionMaking 50", "probe (AM-21): the base of the decisionMaking probe", JF_TREE, "JF"),
+  s7Probe("JF7", "JF with every quarterback's decisionMaking 90", "probe (AM-21), JF7 against JF6", JF_TREE, "JF6"),
+  s7Probe("JF8", "JF with every quarterback's discipline 30", "probe (AM-21): the base of the discipline probe", JF_TREE, "JF"),
+  s7Probe("JF9", "JF with every quarterback's discipline 70", "probe (AM-21), JF9 against JF8", JF_TREE, "JF8"),
+  s7League("JFM", "JF mirrored (mirror: true)", "reported: the M5-P cells and step 6's escape rows on JF, never a fault", { ...JF_TREE, mirror: true }, "JF"),
+  s7Probe("JF10", "JF with every quarterback's awareness 50 (two judgments only)", "probe (AM-21): the base of the box-feel probe", JF_TREE, "JF", [], Object.freeze({ tackleBox: "TWO_JUDGMENTS" })),
+  s7Probe("JF11", "JF with every quarterback's awareness 90 (two judgments only)", "probe (AM-21): the box-feel row, JF11 against JF10", JF_TREE, "JF10", [], Object.freeze({ tackleBox: "TWO_JUDGMENTS" })),
+] satisfies readonly Step7ArmDef[]);
+
+/** Step 7's definition of an arm, or `undefined` for any other id. */
+export function step7ArmDef(id: string): Step7ArmDef | undefined {
+  return STEP7_ARM_DEFS.find((d) => d.id === id);
+}
+
+/** Refuses answers that are not one option of each of the three questions, by name. */
+function checkFeelOptions(options: FeelOptions, where: string): void {
+  const one = (value: string, list: readonly string[], question: string): void => {
+    if (!list.includes(value)) throw new RangeError(`${where}: the ${question} answer ${String(value)} is not one of ${list.join(", ")}`);
+  };
+  one(options.tackleBox, TACKLE_BOX_ANSWERS, "tackle-box");
+  one(options.grounding, GROUNDING_ANSWERS, "grounding");
+  one(options.guessTick, GUESS_TICKS, "tick");
+}
+
+/** Whether a step-7 arm is played under `options` (its `onlyUnder`, if any, holds). */
+function playedUnder(def: Step7ArmDef, options: FeelOptions): boolean {
+  const under = def.step7.onlyUnder;
+  return under === undefined || Object.entries(under).every(([k, v]) => options[k as keyof FeelOptions] === v);
+}
+
+/**
+ * The step-7 arms played under the owner's answers `options` (the recommended ones by default), in
+ * `STEP7_ARM_IDS`' order: every arm but JF3 under COUNT and JF10 and JF11 under one rating (plan
+ * §5.4; AM-21 `arms`). With H0 (`step7RunIdsUnder`) that is 47 under the recommended answers, 46 under
+ * one rating and the count, 49 under two judgments and the call, 48 under two judgments and the count.
+ */
+export function step7ArmIdsUnder(options: FeelOptions = RECOMMENDED_FEEL_OPTIONS): readonly Step7ArmId[] {
+  checkFeelOptions(options, "step7ArmIdsUnder");
+  return Object.freeze(STEP7_ARM_DEFS.filter((d) => playedUnder(d, options)).map((d) => d.id));
+}
+
+/** What step 7 plays under `options`: H0 replayed (step 6's design arm, the base of J0 and JF), then `step7ArmIdsUnder(options)` (plan §5.4). */
+export function step7RunIdsUnder(options: FeelOptions = RECOMMENDED_FEEL_OPTIONS): readonly Step7RunId[] {
+  return Object.freeze(["H0" as const, ...step7ArmIdsUnder(options)]);
+}
+
+/** The step-7 petitions an arm's tree can wait on, in number order; P9 to P12 and P20, which every outs block reads, are in contracts since the step-6 lift. */
+export const STEP7_ARM_PETITION_NAMES = Object.freeze(["P13", "P14", "P15", "P21", "P22", "P23", "P24"] as const satisfies readonly (Step6Petition | Step7LeafPetition)[]);
+export type Step7ArmPetition = (typeof STEP7_ARM_PETITION_NAMES)[number];
+
+/** What each petition step 7's arms wait on puts in contracts (step-7 `petitions.md` §2, §3). */
+const STEP7_PETITION_SUBJECTS: Readonly<Record<Step7ArmPetition, string>> = Object.freeze({
+  P13: "the pocket_sense CHECK, one look",
+  P14: "QB_DECISION SLIDE_POCKET",
+  P15: "QB_DECISION SIDESTEP and the :dodge contest",
+  P21: "QB_HIT.seen unseen on a catch from a block",
+  P22: "the pocket_feel and box_feel CHECKs",
+  P23: "the grounding call for a wrong throwaway",
+  P24: "the hemmed-in pick",
+});
+
+/** The sight block's registration an arm turns on, or `undefined` when it carries none. */
+function registrationOfArm(r: Step7Recipe): SightOptions["registration"] | undefined {
+  return r.sight?.includes("registration") === true ? (r.sightOptions ?? DESIGN_SIGHT_OPTIONS).registration : undefined;
+}
+
+/** The answers an arm's feel block is built under: `options` with the arm's own (`feelAnswers`) in their place. */
+function feelAnswersOf(r: Step7Recipe, options: FeelOptions): FeelOptions {
+  return Object.freeze({ ...options, ...(r.feelAnswers ?? {}) });
+}
+
+/**
+ * The measured targets a step-7 arm's tree reads (plan §2.1, §2.9; `sightBlockOf`): the look target
+ * under LOOKS, J10's one-roll target under ONE_ROLL, none otherwise. `undefined` for an id that is not
+ * a step-7 arm.
+ */
+export function step7ArmTargets(id: string): readonly (keyof Step7Targets)[] | undefined {
+  const def = step7ArmDef(id);
+  if (def === undefined) return undefined;
+  const registration = registrationOfArm(def.step7);
+  return registration === "LOOKS" ? ["look"] : registration === "ONE_ROLL" ? ["oneRoll"] : [];
+}
+
+/**
+ * The step-7 petitions a step-7 arm's tree waits on under `options`, in number order (plan §1.2;
+ * `checkStamp`'s `step6Refusal` and `step7Refusal`): P13 for a registration of LOOKS or ONE_ROLL, the
+ * alarm or the contact choice; P14 for the slide; P15 for SIDESTEP; P21 for the unseen blocked catcher
+ * (the `S7` outs block); P22 for the guess from pocketFeel or the feel for the tackle box; P23 for the
+ * grounding answer when it is the call; P24 for the hemmed-in pick. `undefined` for an id that is not
+ * a step-7 arm.
+ */
+export function step7ArmPetitions(id: string, options: FeelOptions = RECOMMENDED_FEEL_OPTIONS): readonly Step7ArmPetition[] | undefined {
+  const def = step7ArmDef(id);
+  if (def === undefined) return undefined;
+  const r = def.step7;
+  const sight = new Set<SightPart>(r.sight ?? []);
+  const feel = new Set<FeelPart>(r.feel ?? []);
+  const registration = registrationOfArm(r);
+  const needs: Readonly<Record<Step7ArmPetition, boolean>> = {
+    P13: registration === "LOOKS" || registration === "ONE_ROLL" || sight.has("alarm") || sight.has("contactChoice"),
+    P14: sight.has("slide"),
+    P15: sight.has("sidestep"),
+    P21: r.outs === "S7",
+    P22: feel.has("guess") || feel.has("boxFeel"),
+    P23: feel.has("grounding") && feelAnswersOf(r, options).grounding === "CALL",
+    P24: feel.has("hemmed"),
+  };
+  return STEP7_ARM_PETITION_NAMES.filter((p) => needs[p]);
+}
+
+/** The answers as words: "ONE_RATING, CALL and TO_THE_TENTH", or one answer alone. */
+const answersText = (options: Partial<FeelOptions>): string => andList(Object.values(options).map(String));
+
+/**
+ * Why a step-7 id names no arm that can be built, or `undefined` when it can (and for any other id).
+ * For a step-7 arm (plan §5, defined since K1), in this order: it is not played under the owner's
+ * answers `options` (JF3 under COUNT, JF10 and JF11 under one rating; AM-21 `arms`); a target its tree
+ * reads is unmeasured (`step7ArmTargets`: the look target, J10's one-roll target; plan §9's
+ * `--look-target` measures both after the lift), so its blocks are refused before they are built; or
+ * a petition its tree waits on (`step7ArmPetitions`) is not in contracts, so `checkStamp` refuses it
+ * before any game. With this build's targets (none) and flags (every step-7 petition out), every arm
+ * that draws a look or reads a gated leaf is refused; J5, J7, JBH and JBPH, whose trees need neither,
+ * build, and only `buildStep7Arm` builds them. Even then nothing plays a step-7 arm before step 7's
+ * gate opens (`step7.ts`, plan §10.3). An id of step 7's second grading names no arm of this build:
+ * those are played by the relocated 5b's command, under its own plan (§13.2, §13.3). `petitions` and
+ * `targets` are a test's own sets (default: the flags and this build's recorded targets).
+ */
+export function step7ArmRefusal(id: string, petitions: StampPetitions = {}, options: FeelOptions = RECOMMENDED_FEEL_OPTIONS, targets: Step7Targets = recordedStep7Targets()): string | undefined {
+  if (isStep7SecondGradingId(id)) {
+    return `${id} is one of step 7's second grading's arms, named in this build but not yet defined (ADR-089 step 7, plan §13.2): played at the winning clock by the relocated 5b's command, under its own plan`;
+  }
+  const def = step7ArmDef(id);
+  if (def === undefined) return undefined;
+  checkFeelOptions(options, `step7ArmRefusal ${id}`);
+  const head = `${id} is one of step 7's arms, defined in this build (ADR-089 step 7, plan §5)`;
+  const tail = "nothing plays it before step 7's gate opens (step7.ts, plan §10.3)";
+  const under = def.step7.onlyUnder;
+  if (under !== undefined && !playedUnder(def, options)) {
+    return `${head}, played only under the owner's answer ${answersText(under)} (AM-21 arms), not under ${answersText(options)}; ${tail}`;
+  }
+  const unset = step7ArmTargets(id)!.filter((t) => targets[t] === undefined);
+  if (unset.length > 0) {
+    const why = unset.map((t) => (t === "look" ? POCKET_1_S7_LOOK_TARGET_REFUSAL : POCKET_1_S7_ONE_ROLL_TARGET_REFUSAL));
+    return `${head}, and its blocks are refused before they are built: ${why.join("; ")}; ${tail}`;
+  }
+  const needed = step7ArmPetitions(id, options)!;
+  const under6 = step6PetitionsUnder(petitions);
+  const under7 = step7LeafPetitionsUnder(petitions);
+  const missing = needed.filter((p) => !(p === "P21" ? under6.P21 : under7[p]));
+  if (missing.length === 0) return undefined;
+  const one = needed.length === 1;
+  return (
+    `${head}, and waits on ${one ? "petition" : "petitions"} ${andList(needed)} (${andList(needed.map((p) => STEP7_PETITION_SUBJECTS[p]))}): ` +
+    `its tree is refused before any game until the owner's typed yes to ${one ? "it" : "each"} and contracts-guardian's review land ${one ? "its" : "their"} text in contracts (not yet: ${missing.join(", ")}); ${tail}`
+  );
+}
+
+/** What `armById` says of a step-7 arm that `step7ArmRefusal` does not refuse: only `buildStep7Arm` builds one. */
+export function step7HarnessOnly(id: Step7ArmId): string {
+  return `${id} is one of step 7's arms, built only by buildStep7Arm (the step-7 harness's builder, under the owner's answers as AM-21 files them), never by armById`;
+}
+
+/** The blocks a step-7 arm's recipe gives: its outs block, and its sight and feel blocks when it carries them (`feel` the answers the feel block is built under). */
+function step7BlocksOf(r: Step7Recipe, feel: FeelOptions | undefined, targets: Step7Targets): Step7Blocks {
+  return Object.freeze({
+    outs: r.outs === "S7" ? POCKET_1_S7_OUTS : POCKET_1_S6_OUTS,
+    ...(r.sight === undefined ? {} : { sight: sightBlockOf(r.sight, r.sightOptions ?? DESIGN_SIGHT_OPTIONS, targets) }),
+    ...(r.feel === undefined || feel === undefined ? {} : { feel: feelBlockOf(r.feel, feel) }),
+  });
+}
+
+/**
+ * Builds one step-7 arm from its definition (plan §5): a league arm by `step7Bundle` on its blocks
+ * (F5's tree with the outs block and its sight and feel blocks), a bench arm by
+ * `noReceiverBenchTunables` on its blocks, under `options` (the owner's answers; the recommended ones
+ * by default) with the arm's own answers in their place (JF3), each sight block on `targets` (this
+ * build's recorded ones by default); checked by `checkStamp` under the arm's rules with `petitions`.
+ * Refused first by `step7ArmRefusal`: in this build, every arm whose tree draws a look or reads a
+ * gated leaf. Exported as the step-7 harness's and the tests' seam: a test builds an arm on its own
+ * targets with its own petitions, never a run.
+ */
+export function buildStep7Arm(def: Step7ArmDef, options: FeelOptions = RECOMMENDED_FEEL_OPTIONS, targets: Step7Targets = recordedStep7Targets(), petitions: StampPetitions = {}): Step7Arm {
+  const refusal = step7ArmRefusal(def.id, petitions, options, targets);
+  if (refusal !== undefined) throw new EngineRulesError(`arms: ${refusal}: nothing plays it`);
+  const r = def.step7;
+  const played = r.feel === undefined ? undefined : feelAnswersOf(r, options);
+  const blocks = step7BlocksOf(r, played, targets);
+  let tunables: Tunables;
+  if (r.kind === "league") tunables = step7Bundle(blocks);
+  else {
+    if (r.passer === undefined) throw new Error(`arms: ${def.id} is a bench arm with no passer`);
+    tunables = noReceiverBenchTunables(def.rules, blocks);
+  }
+  checkStamp(tunables, def.rules, `arm ${def.id}`, petitions);
+  const digest = overlayDigestOf(tunables);
+  const stamped = tunables.engineRules?.overlayDigest;
+  return Object.freeze({
+    ...def,
+    tunables,
+    digest,
+    ...(stamped === undefined ? {} : { overlayDigest: stamped }),
+    tunablesDigest: stableDigest(tunables),
+    patches: Object.freeze([...(POCKET_1_S5A_LEAVES ?? [])]),
+    ...(played === undefined ? {} : { feelOptions: played }),
+    ratingOverridesDigest: ratingOverridesDigest(r.ratings),
+    mirror: r.mirror === true,
+    ...(r.passer === undefined ? {} : { passer: r.passer }),
+  });
+}
+
+/** An arm's identity at step 7: step 6's key with the bench's passer (an arm of steps 1 to 6 has none). */
+function step7KeyOf(a: Arm): string {
+  const s7 = a as Arm & Partial<Pick<Step7Arm, "ratingOverridesDigest" | "mirror" | "passer">>;
+  return `${step6KeyOf(a)} ${s7.passer ?? "no passer"}`;
+}
+
+/**
+ * Every step-7 arm played under `options` (`step7ArmIdsUnder`), built on `targets` with `petitions`,
+ * in `STEP7_ARM_DEFS`' order, checked distinct by (rules name, dials, rating overrides, mirror,
+ * passer) among themselves and against `others` (O28 as amended at step 5 and keyed at step 6, with
+ * the bench's passer: JBH and JBPH play one tree, as JB0 and JBP do). In this build it refuses (the
+ * targets are unmeasured and the petitions out); a test builds it on its own targets and petitions.
+ */
+export function step7ArmsWith(
+  options: FeelOptions = RECOMMENDED_FEEL_OPTIONS,
+  targets: Step7Targets = recordedStep7Targets(),
+  petitions: StampPetitions = {},
+  others: readonly Arm[] = [],
+): ReadonlyMap<Step7ArmId, Step7Arm> {
+  const arms = new Map<Step7ArmId, Step7Arm>();
+  for (const id of step7ArmIdsUnder(options)) arms.set(id, buildStep7Arm(step7ArmDef(id)!, options, targets, petitions));
+  const all = [...others, ...arms.values()];
+  for (const arm of arms.values()) {
+    const seen = all.find((a) => a !== arm && step7KeyOf(a) === step7KeyOf(arm));
+    if (seen !== undefined) {
+      throw new Error(
+        `arms: ${arm.id} and ${seen.id} have the same rules ${arm.rules}, the same dials ${arm.digest}, the same ratings ${arm.ratingOverridesDigest}, the same mirror and the same passer; ` +
+          "every step-7 arm is distinct by (rules name, dials, ratings, mirror, passer) (O28 as amended at step 5, with the probes, the mirror and the bench's passer)",
       );
     }
   }

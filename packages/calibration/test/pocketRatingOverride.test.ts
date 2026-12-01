@@ -7,14 +7,36 @@
  * scale), and that a corpus game played with it is deterministic and differs from today's, while a
  * game played without it is today's byte for byte (the pin tests hold the same on the whole golden
  * corpora: `goldenDigests`, `pocketS1Pins`, `pocketS2Pins`, `pocketS3Pins`).
+ *
+ * The trait grant (ADR-089 step 7, step-7 plan §3.2 K1, §5.1: arm J24) is the override's second kind:
+ * it gives the men it names a trait by its `TRAIT_REGISTRY_V1` id, only in the position groups the
+ * registry names for it. These tests hold that it is pure, reaches exactly the men it names, is
+ * refused off the registry, mixed with a rating change or outside the trait's groups, keys and
+ * digests with the rating changes (whose digests stand: step 6's H13 to H15), and that a corpus game
+ * played with it is deterministic and moved (the engine reads the trait today).
  */
-import { getAttr } from "@ff/contracts";
+import { getAttr, POSITION_GROUP } from "@ff/contracts";
 import { describe, expect, it } from "vitest";
+import { canonicalise } from "../src/harness/digest.js";
 import { buildFixture } from "../src/harness/schedule.js";
+import { STEP6_PROBE_RATINGS, STEP7_PROBE_RATINGS } from "../src/pocket/arms.js";
 import { registryAttr } from "../src/pocket/freeRun.js";
 import { genSeason, goldenFixtures, goldenGames } from "../src/pocket/corpus.js";
 import { gameBytesDigest } from "../src/pocket/golden.js";
-import { applyRatingOverrides, checkRatingOverride, ratingOverridesDigest, ratingOverridesKey, ratingOverridesReach, ratingOverrideTargets, type RatingOverride } from "../src/pocket/ratingOverride.js";
+import {
+  applyRatingOverrides,
+  checkPlayerOverride,
+  checkRatingOverride,
+  checkTraitGrant,
+  isTraitGrant,
+  ratingOverridesDigest,
+  ratingOverridesKey,
+  ratingOverridesReach,
+  ratingOverrideTargets,
+  type PlayerOverride,
+  type RatingOverride,
+  type TraitGrant,
+} from "../src/pocket/ratingOverride.js";
 import { STEP1_CALLER } from "../src/pocket/step1.js";
 
 const GOLDEN = goldenFixtures("flat");
@@ -160,4 +182,93 @@ describe("the season path carries the override (the gen probe plays the generate
     expect(moved).not.toEqual(today);
     expect(week1(accuracy20)).toEqual(moved);
   }, 120_000);
+});
+
+describe("the trait grant (ADR-089 step 7, plan §3.2 K1, §5.1: J24 gives every quarterback the trait pocketAwareness)", () => {
+  const grant: TraitGrant = { trait: "pocketAwareness", target: { kind: "ROLE", role: "QB", side: "BOTH" } };
+  const qbs = [String(snap.home.offense.quarterback), String(snap.away.offense.quarterback)];
+  const stateOf = (s: typeof snap, id: string) => (s.home.players[id] ?? s.away.players[id])!;
+
+  it("grants the trait to exactly the men it names, a new trait set for each, and touches nothing else, the snapshot it was given included", () => {
+    expect(isTraitGrant(grant)).toBe(true);
+    expect(isTraitGrant({ attr: "awareness", target: grant.target, change: { op: "SET", value: 90 } })).toBe(false);
+    expect(() => checkTraitGrant(grant)).not.toThrow();
+    expect(() => checkPlayerOverride(grant)).not.toThrow();
+    const traitsBefore = new Map([...Object.entries(snap.home.players), ...Object.entries(snap.away.players)].map(([id, p]) => [id, [...p.attributes.traits]]));
+    for (const id of qbs) expect(stateOf(snap, id).attributes.traits.has("pocketAwareness"), id).toBe(false);
+    expect(ratingOverrideTargets(snap, grant)).toEqual(qbs);
+    const after = applyRatingOverrides(snap, [grant]);
+    for (const id of qbs) {
+      const was = stateOf(snap, id);
+      const now = stateOf(after, id);
+      expect(now.attributes.traits.has("pocketAwareness"), id).toBe(true);
+      expect([...now.attributes.traits].sort(), id).toEqual([...was.attributes.traits, "pocketAwareness"].sort());
+      expect(now.attributes.traits, id).not.toBe(was.attributes.traits);
+      // His ratings are the same object: a grant changes no rating.
+      expect(now.attributes.values, id).toBe(was.attributes.values);
+    }
+    for (const side of ["home", "away"] as const) {
+      for (const id of Object.keys(snap[side].players).filter((p) => !qbs.includes(p))) expect(after[side].players[id], id).toBe(snap[side].players[id]);
+    }
+    // The snapshot it was given is untouched (its trait sets included, which JSON does not show).
+    for (const [id, traits] of traitsBefore) expect([...stateOf(snap, id).attributes.traits], id).toEqual(traits);
+    expect([...ratingOverridesReach(snap, [grant])]).toEqual(qbs);
+  });
+
+  it("refuses a trait off the registry, a grant carrying a rating change, a bad target and a man outside the trait's position group, by name", () => {
+    expect(() => checkTraitGrant({ ...grant, trait: "pocketAwarenes" })).toThrow(/"pocketAwarenes" is not a trait of TRAIT_REGISTRY_V1/);
+    const mixed = { ...grant, attr: "awareness", change: { op: "SET", value: 90 } } as unknown as PlayerOverride;
+    expect(isTraitGrant(mixed)).toBe(true);
+    expect(() => checkPlayerOverride(mixed)).toThrow(/a trait grant names a trait and a target only, never a rating change/);
+    expect(() => applyRatingOverrides(snap, [mixed])).toThrow(/never a rating change/);
+    expect(() => checkTraitGrant({ ...grant, target: { kind: "ROLE", role: "OFFENSE" as never, side: "BOTH" } })).toThrow("no role OFFENSE (ALL, QB, EDGE, INTERIOR, RUSHER, DEFENSE)");
+    expect(() => checkTraitGrant({ ...grant, target: { kind: "ROLE", role: "QB", side: "BOTH", slot: -1 } })).toThrow(/slot/);
+    const end = String(snap.home.defense.edges[0]);
+    const p = stateOf(snap, end);
+    const group = POSITION_GROUP[p.bio.position];
+    expect(group).not.toBe("QB");
+    expect(() => applyRatingOverrides(snap, [{ ...grant, target: { kind: "PLAYER", player: end } }])).toThrow(
+      `trait grant ${canonicalise({ ...grant, target: { kind: "PLAYER", player: end } })}: ${end} plays ${p.bio.position} (${group}), and pocketAwareness is held only in QB`,
+    );
+    expect(() => applyRatingOverrides(snap, [{ trait: "pocketAwareness", target: { kind: "ROLE", role: "ALL", side: "HOME" } }])).toThrow(/is held only in QB/);
+  });
+
+  it("a man who holds it keeps the state he has; a list mixing both kinds applies in order", () => {
+    const once = applyRatingOverrides(snap, [grant]);
+    const twice = applyRatingOverrides(once, [grant]);
+    for (const id of qbs) expect(stateOf(twice, id), id).toBe(stateOf(once, id));
+    const both = applyRatingOverrides(snap, [{ attr: "awareness", target: grant.target, change: { op: "SET", value: 90 } }, grant]);
+    for (const id of qbs) {
+      expect(getAttr(stateOf(both, id).attributes.values, registryAttr("awareness")), id).toBe(90);
+      expect(stateOf(both, id).attributes.traits.has("pocketAwareness"), id).toBe(true);
+    }
+  });
+
+  it("keys and digests with the rating changes: J24's digest pinned, and step 6's probes' digests stand", () => {
+    expect(ratingOverridesKey([grant])).toBe(canonicalise([grant]));
+    expect(ratingOverridesKey([grant])).toBe('[{"target":{"kind":"ROLE","role":"QB","side":"BOTH"},"trait":"pocketAwareness"}]');
+    expect(STEP7_PROBE_RATINGS.J24).toEqual([grant]);
+    // CHOSEN pin, computed at K1: the digest J24's records carry (plan §5).
+    expect(ratingOverridesDigest(STEP7_PROBE_RATINGS.J24)).toBe("fnv1a:ca16be70");
+    expect(ratingOverridesDigest([{ trait: "pocketAwareness", target: { side: "BOTH", role: "QB", kind: "ROLE" } }])).toBe("fnv1a:ca16be70");
+    expect(ratingOverridesDigest([{ ...grant, target: { kind: "ROLE", role: "QB", side: "HOME" } }])).not.toBe("fnv1a:ca16be70");
+    // A list of rating changes alone keys and digests as before the grant was added (step 6's records carry these).
+    expect(ratingOverridesDigest(STEP6_PROBE_RATINGS.H13)).toBe("fnv1a:d269dbf1");
+    expect(ratingOverridesDigest(STEP6_PROBE_RATINGS.H14)).toBe("fnv1a:8d25ace0");
+    expect(ratingOverridesDigest(STEP6_PROBE_RATINGS.H15)).toBe("fnv1a:ff85dad7");
+  });
+
+  it("a corpus game with the grant: the engine reads the trait (golden flat games 0 and 1 move), and the same grant gives the same games", () => {
+    const digests = (ratings?: readonly PlayerOverride[]): string[] => {
+      const out: string[] = [];
+      goldenGames("flat", (o) => out.push(gameBytesDigest(o.events)), { callerVersion: STEP1_CALLER, first: 2, ...(ratings === undefined ? {} : { ratings }) });
+      return out;
+    };
+    const today = digests();
+    const granted = digests([grant]);
+    expect(granted).toHaveLength(2);
+    expect(granted[0]).not.toBe(today[0]);
+    expect(granted[1]).not.toBe(today[1]);
+    expect(digests([grant])).toEqual(granted);
+  }, 60_000);
 });

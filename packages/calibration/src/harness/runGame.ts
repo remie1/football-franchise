@@ -15,7 +15,7 @@ import { frozenCallerPair, type FrozenCallerDiagnostics } from "../caller/frozen
 import type { FittedTendencies } from "../caller/tendencies.js";
 import type { SimGameObservation } from "../metrics/collect.js";
 import { mirrorCaller } from "../pocket/mirror.js";
-import { applyRatingOverrides, type RatingOverride } from "../pocket/ratingOverride.js";
+import { applyRatingOverrides, type PlayerOverride } from "../pocket/ratingOverride.js";
 import { checkStamp, LEGACY_RULES, stampedRulesNamed } from "../pocket/rules.js";
 import type { BuiltFixture } from "./schedule.js";
 
@@ -57,10 +57,11 @@ export interface RunGameInput {
   readonly mirror?: boolean;
   /**
    * ADR-089 step-4 probes only (`pocket/ratingOverride.ts`): attributes set or raised on chosen men,
-   * by registry id, before the game is played. Plain data, so a worker can be handed it. Absent or
-   * empty, the snapshot is the one built, untouched, and the game is today's.
+   * by registry id, before the game is played, and since step 7 a trait granted the same way (arm
+   * J24). Plain data, so a worker can be handed it. Absent or empty, the snapshot is the one built,
+   * untouched, and the game is today's.
    */
-  readonly ratings?: readonly RatingOverride[];
+  readonly ratings?: readonly PlayerOverride[];
 }
 
 export interface RunGameOutput {

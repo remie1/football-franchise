@@ -6,6 +6,8 @@
  *     (`STEP7_SECOND_GRADING_IDS`, 32 ids) are arms of this build (`isAnyArmId`, so AM-16's and
  *     AM-19's base maps validate), `runIdsOf(7)` is H0 and then step 7's arms, no other step's run
  *     list takes one, no run list takes a second grading's id, and `armById` refuses each by name.
+ *     Step 7's arms are defined since K1 (plan §3.2; pocketStep7Arms.test.ts): `armById` still
+ *     refuses each, by its refusal or as the step-7 harness's alone.
  *  2. The name `pocket-1.s7` is named and refused by name until recorded (`POCKET_1_S7_REFUSAL`):
  *     `pocketStepOf` maps it to 7 and `readsStep7Facts` reads it, but it is not an engine rules name
  *     (a stamped one since K1, step-7 plan §3.2, for the step-7 harness's arms), and `rulesTunables`
@@ -53,6 +55,7 @@ import {
   step5ArmRefusal,
   step6ArmRefusal,
   step7ArmRefusal,
+  step7HarnessOnly,
   STEP6_RUN_IDS,
   STEP7_ARM_IDS,
   STEP7_RUN_IDS,
@@ -340,12 +343,16 @@ describe("step 7's arm ids, named and inert (plan §3.1 item 2, §5, §13.2)", (
       expect([isStep7ArmId(id), isStep7SecondGradingId(id)], id).toEqual([true, false]);
       expect(isRunIdOf(7, id), id).toBe(true);
       for (const s of others) expect(isRunIdOf(s, id), `${id} at ${String(s)}`).toBe(false);
-      expect(step7ArmRefusal(id), id).toBe(
-        `${id} is one of step 7's arms, named in this build but not yet defined (ADR-089 step 7, plan §5): defined with step 7's bundle (plan §3.2, K1), and nothing plays it before step 7's gate opens (step7.ts, plan §10.3)`,
-      );
+      // Defined since K1 (pocketStep7Arms.test.ts reads each refusal's words): refused, or built only by the step-7 harness's builder.
+      const refusal = step7ArmRefusal(id);
+      expect(refusal === undefined, id).toBe(["J5", "J7", "JBH", "JBPH"].includes(id));
+      if (refusal !== undefined) {
+        expect(refusal.startsWith(`${id} is one of step 7's arms, defined in this build (ADR-089 step 7, plan §5), `), id).toBe(true);
+        expect(refusal.endsWith("; nothing plays it before step 7's gate opens (step7.ts, plan §10.3)"), id).toBe(true);
+      }
       const e = thrown(() => armById(id));
-      expect(e, id).toBeInstanceOf(Error);
-      expect((e as Error).message, id).toBe(`arms: ${step7ArmRefusal(id)!}: nothing plays it`);
+      expect(e, id).toBeInstanceOf(EngineRulesError);
+      expect((e as Error).message, id).toBe(`arms: ${refusal ?? step7HarnessOnly(id)}: nothing plays it`);
       expect([armRefusal(id), step5ArmRefusal(id), step6ArmRefusal(id)], id).toEqual([undefined, undefined, undefined]);
       expect(defined.includes(id), id).toBe(false);
     }
