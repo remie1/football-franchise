@@ -18,9 +18,13 @@
  *    his approach's delay, keeping the threat's own rollRef, right after its SLIDE_POCKET decision; a
  *    slide reaches no blocked man; slide-sooner only toward an unregistered loose rusher (under the
  *    looks; none without them); the bull rusher's DELAYED after a slide before his beat, published at
- *    his creation, his beat CHECK unchanged; the clean slide's restart and bump; J4 is H0 until a
- *    SLIDE_POCKET is offered; D15's tie in play, and `pocket-1.s6` and the part-alone arms with none; the
- *    gate; the same stream twice (rule 4).
+ *    his creation on the beat tick his `pass_rush_beat` CHECK states, the slide's tick below it, his
+ *    beat CHECK unchanged; a slide's own publications delay and reset only the man it is off, at most
+ *    one DELAYED; the clean slide's restart and bump; J4 is H0 until a SLIDE_POCKET is offered; D15's
+ *    tie in play, read from the card (its slide side as run, after a made adjustment, as the pickups read
+ *    it; his first read's route side), with cards carrying a slide protection so that SLIDE_SIDE decides,
+ *    and the same cards mirrored (every side and lane swapped), where every side but a parity one swaps;
+ *    `pocket-1.s6` and the part-alone arms with no tie; the gate; the same stream twice (rule 4).
  *
  * Ratings are named by registry id (awareness, poise). The counts each test asserts a floor for are
  * MEASURED on these seeds when the test was written (the stage note, part-2.5.md, gives them).
@@ -34,6 +38,7 @@ const H = vi.hoisted(() => ({
   breaks: [] as unknown[],
   resets: [] as unknown[],
   bumps: [] as unknown[],
+  pickups: [] as unknown[],
 }));
 
 vi.mock("../src/sim/sight.js", async (importOriginal) => {
@@ -80,6 +85,17 @@ vi.mock("../src/sim/cleanPocket.js", async (importOriginal) => {
     }),
   };
 });
+vi.mock("../src/sim/preSnap.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/sim/preSnap.js")>();
+  return {
+    ...real,
+    // The pickups' slide side: the card's protection as run, after a made adjustment (passPlay.ts's pickups).
+    resolvePickups: vi.fn((...a: Parameters<typeof real.resolvePickups>) => {
+      H.pickups.push({ slideSide: a[0].slideSide });
+      return real.resolvePickups(...a);
+    }),
+  };
+});
 vi.mock("../src/resolve/pocketMovement.js", async (importOriginal) => {
   const real = await importOriginal<typeof import("../src/resolve/pocketMovement.js")>();
   return {
@@ -102,16 +118,18 @@ import type { MatchEventEnvelope } from "@ff/contracts";
 import { PetitionNotInContractsError } from "../src/events.js";
 import type { Step7Position, Step7Recorder, ThreatApproach } from "../src/events.js";
 import { simulatePassPlay } from "../src/index.js";
+import { beatTickOf, breakingTimeSeconds } from "../src/resolve/beatClock.js";
 import { appealFrom, climbLaneOpen, rankResponses } from "../src/resolve/pocketMovement.js";
 import type { ResponseAppeal } from "../src/resolve/pocketMovement.js";
 import type { RushThreat } from "../src/resolve/rushThreat.js";
+import { routeZone } from "../src/resolve/zone.js";
 import { breakSide } from "../src/sim/outs.js";
 import type { BreakRule, BreakSideFacts, BreakTie } from "../src/sim/outs.js";
 import { simulatePassPlayWith } from "../src/sim/passPlay.js";
 import { rankApproachTable, rankCleanSlide, rankWithSidestep, rankWithSlide, routeSideOf, slideDelaySeconds, slideOpen, slideSooner } from "../src/sim/sight.js";
 import type { SightBook, SightResponseAppeal } from "../src/sim/sight.js";
 import type { AlarmTableEntry, Tunables } from "../src/tunables.js";
-import type { MatchGameState, PlayCalls, RunSide } from "../src/types.js";
+import type { HorizontalZone, MatchGameState, PlayCalls, RunSide } from "../src/types.js";
 import { buildScenario, makePlayer } from "./fixtures.js";
 import { PASS_FIXTURES, buildBullRushScenario } from "./pocketTunables.js";
 import { frontWithPicture, withPicture } from "./snapFixtures.js";
@@ -146,6 +164,7 @@ afterEach(() => {
   H.breaks.length = 0;
   H.resets.length = 0;
   H.bumps.length = 0;
+  H.pickups.length = 0;
 });
 
 // --- the corpus ---------------------------------------------------------------------------------------
@@ -241,6 +260,8 @@ interface Played {
   readonly seq: readonly Seen[];
   readonly resets: readonly { readonly tick: number }[];
   readonly bumps: readonly { readonly tick: number; readonly bump: number | undefined }[];
+  /** The pickups' slide side, read once a play (the card's protection as run). */
+  readonly pickups: readonly { readonly slideSide: RunSide | undefined }[];
 }
 
 /** One play under step 7's petitions, its alignments declared, with D15's facts and the book read at each slide. */
@@ -250,6 +271,7 @@ function played(arm: Arm, fixture: string, build: Build, seed: string): Played {
   H.breaks.length = 0;
   H.resets.length = 0;
   H.bumps.length = 0;
+  H.pickups.length = 0;
   const { state, calls } = build();
   const declared = withDeclaredAlignments(state, calls, arm.tunables);
   const men = declared.defense.rush.map((r) => r.rusher);
@@ -283,6 +305,7 @@ function played(arm: Arm, fixture: string, build: Build, seed: string): Played {
     seq: [...(H.seq as Seen[])],
     resets: [...(H.resets as { tick: number }[])],
     bumps: [...(H.bumps as { tick: number; bump: number | undefined }[])],
+    pickups: [...(H.pickups as { slideSide: RunSide | undefined }[])],
   };
 }
 
@@ -312,11 +335,115 @@ const SOONER_ARMS: readonly Arm[] = [
   },
 ];
 
+/**
+ * D15's tie read from the card (the side review's side-1 and readings-1): cards with a SLIDE protection.
+ * The first is called RIGHT with two extras from the left, so a made adjustment checks it LEFT
+ * (pressureRead.test.ts's "a checked slide moves who the slide takes"): the tie must read the side as
+ * run. The second is called RIGHT and checked with one extra who states no side, so its men stand one a
+ * side, nothing is checked, and SLIDE_SIDE decides its ties in play. On the front a made check needs an
+ * extra who finds a body on the side the check goes to, so the men are uneven on a checked card and
+ * FEWER, or an earlier rule, decides there first (MEASURED, part-half-checks-again.md).
+ */
+const SLIDE_CARDS: Fixtures = [
+  [
+    "front +2 from the left, a slide called right and checked",
+    () => {
+      const f = frontWithPicture({ extras: 2, extraSides: ["LEFT", "LEFT"], slide: { side: "RIGHT", check: true } });
+      return { state: f.scenario.state, calls: f.calls };
+    },
+  ],
+  [
+    "front +1 with no side, a slide called right and checked",
+    () => {
+      const f = frontWithPicture({ extras: 1, extraSides: ["UNSIDED"], slide: { side: "RIGHT", check: true } });
+      return { state: f.scenario.state, calls: f.calls };
+    },
+  ],
+];
+const LANE_MIRROR: Readonly<Record<HorizontalZone, HorizontalZone>> = { LW: "RW", LH: "RH", C: "C", RH: "LH", RW: "LW" };
+const SIDE_MIRROR: Readonly<Record<RunSide, RunSide>> = { LEFT: "RIGHT", RIGHT: "LEFT" };
+/**
+ * `calls` mirrored: every side and lane on the card swapped (the rush and the shown rush, the slide side,
+ * every route's break lane as run and its hot lane, every zone's lane, shown and played) and the snap
+ * picture reflected about the ball, so the coverage is the same coverage seen from the other side
+ * (pocketS6.direction.test.ts's `mirrored` swaps the first three). No die.
+ */
+function mirroredCard(tunables: Tunables, calls: PlayCalls): PlayCalls {
+  const lane = <Z extends { readonly horizontal: HorizontalZone }>(z: Z): Z => ({ ...z, horizontal: LANE_MIRROR[z.horizontal] });
+  const sided = <X extends { readonly side?: RunSide }>(x: X): X => (x.side === undefined ? x : { ...x, side: SIDE_MIRROR[x.side] });
+  const zoned = <A extends PlayCalls["defense"]["assignments"][number]>(a: A): A => (a.kind === "ZONE" ? { ...a, zone: lane(a.zone) } : a);
+  const scheme = calls.offense.protectionScheme;
+  const snap = calls.snap;
+  const reflect = <S extends { readonly x: number }>(spot: S, ballX: number): S => ({ ...spot, x: 2 * ballX - spot.x });
+  return {
+    ...calls,
+    offense: {
+      ...calls.offense,
+      routes: calls.offense.routes.map((r) => ({
+        ...r,
+        breakZone: lane(routeZone(tunables, r)),
+        ...(r.hot === undefined ? {} : { hot: { ...r.hot, ...(r.hot.breakZone === undefined ? {} : { breakZone: lane(r.hot.breakZone) }) } }),
+      })),
+      ...(scheme?.kind === "SLIDE" ? { protectionScheme: { ...scheme, slideSide: SIDE_MIRROR[scheme.slideSide] } } : {}),
+    },
+    defense: {
+      ...calls.defense,
+      rush: calls.defense.rush.map(sided),
+      shownRush: calls.defense.shownRush.map(sided),
+      assignments: calls.defense.assignments.map(zoned),
+      shownAssignments: calls.defense.shownAssignments.map(zoned),
+    },
+    ...(snap === undefined
+      ? {}
+      : { snap: { ...snap, offense: snap.offense.map((x) => reflect(x, snap.ballX)), defense: snap.defense.map((x) => reflect(x, snap.ballX)) } }),
+  };
+}
+/** A stream with every side and lane swapped, PLAY_START aside: the mirrored play's stream read back on the card's own sides. */
+const SWAPPED: Readonly<Record<string, string>> = { LEFT: "RIGHT", RIGHT: "LEFT", LW: "RW", RW: "LW", LH: "RH", RH: "LH" };
+const sidesSwapped = (events: readonly MatchEventEnvelope[]): string[] =>
+  events.slice(1).map((e) => JSON.stringify(e).replace(/"(LEFT|RIGHT|LW|RW|LH|RH)"/g, (_m, k: string) => `"${SWAPPED[k]!}"`));
+/** His first read's route side, read off PLAY_START (the routes he ran and the read order he worked). */
+function firstReadSideOf(tunables: Tunables, events: readonly MatchEventEnvelope[]): RunSide | undefined {
+  const start = events[0];
+  if (start?.event.type !== "PLAY_START") throw new Error("a play that does not start with PLAY_START");
+  const offense = (start.event.payload as { readonly offense: { readonly readOrder: readonly string[]; readonly routes: PlayCalls["offense"]["routes"] } }).offense;
+  const route = offense.routes.find((r) => String(r.receiver) === String(offense.readOrder[0]));
+  return route === undefined ? undefined : routeSideOf(routeZone(tunables, route).horizontal);
+}
+
 let corpusCache: readonly Played[] | undefined;
 /** Every arm's plays, once. */
 function corpus(): readonly Played[] {
   corpusCache ??= ARMS.flatMap((arm) => arm.fixtures.flatMap(([fixture, build]) => Array.from({ length: SEEDS }, (_, i) => played(arm, fixture, build, `slide-${i}`))));
   return corpusCache;
+}
+/** The tie block's arm. */
+const TIE_ARM: Arm = ARMS.find((x) => x.kind === "TIE")!;
+/** `build` with its card mirrored (`mirroredCard`) on the tie block's tree. */
+const mirroredBuild =
+  (build: Build): Build =>
+  () => {
+    const { state, calls } = build();
+    return { state, calls: mirroredCard(TIE_ARM.tunables, calls) };
+  };
+interface TiePlays {
+  /** The tie block's plays on the slide cards. */
+  readonly cards: readonly Played[];
+  /** Every tie play (the corpus's and the slide cards') beside the same card mirrored, on the same seed. */
+  readonly pairs: readonly { readonly card: Played; readonly mirror: Played }[];
+}
+let tieCache: TiePlays | undefined;
+/** The tie block's own plays, once. */
+function tiePlays(): TiePlays {
+  if (tieCache === undefined) {
+    const cards = SLIDE_CARDS.flatMap(([fixture, build]) => Array.from({ length: SEEDS }, (_, i) => played(TIE_ARM, fixture, build, `slide-${i}`)));
+    const pairs = [...corpus().filter((p) => p.arm === TIE_ARM), ...cards].map((card) => ({
+      card,
+      mirror: played(TIE_ARM, `${card.fixture}, mirrored`, mirroredBuild(card.build), card.seed),
+    }));
+    tieCache = { cards, pairs };
+  }
+  return tieCache;
 }
 const slidesOf = (p: Played): readonly Slide[] => p.slides;
 
@@ -633,7 +760,7 @@ describe("ADR-089 step 7, 2.5: SLIDE_POCKET in play (J4, J2RW, under the looks, 
     expect(withThreats).toBeGreaterThan(10);
   });
 
-  it("the man it is off: DELAYED by his approach's delay (PUSH 1.0 s, THROUGH 0.5 s) right after the SLIDE_POCKET decision, keeping the threat's own rollRef; a slide reaches no blocked man", () => {
+  it("the man it is off: DELAYED by his approach's delay (PUSH 1.0 s, THROUGH 0.5 s) right after the SLIDE_POCKET decision, keeping the threat's own rollRef; the slide delays and resets no other man, with at most one DELAYED; a slide reaches no blocked man, and is off a man with no record only before his beat", () => {
     const seen = { push: 0, through: 0, pending: 0, clean: 0 };
     for (const p of corpus()) {
       for (const s of slidesOf(p)) {
@@ -645,16 +772,23 @@ describe("ADR-089 step 7, 2.5: SLIDE_POCKET in play (J4, J2RW, under the looks, 
           expect(["TRAVELLING", "DELAYED"], `${p.where} ${pub.rusher}`).toContain(before?.state);
         }
         const off = s.side.facts.setOffBy === undefined ? undefined : String(s.side.facts.setOffBy);
+        // effects-2: the slide's own publications delay and reset only the man it is off, at most once
+        // (slide-sooner's TRAVELLING aside, below).
+        expect(run.filter((x) => (x.state === "DELAYED" || x.state === "RESET") && x.rusher !== off), p.where).toEqual([]);
+        expect(run.filter((x) => x.state === "DELAYED").length, p.where).toBeLessThanOrEqual(1);
         if (off === undefined) {
-          // A clean slide is off no man: nothing DELAYED.
-          expect(run.filter((x) => x.state === "DELAYED"), p.where).toEqual([]);
+          // A clean slide is off no man: nothing DELAYED, nothing reset.
+          expect(run.filter((x) => x.state === "DELAYED" || x.state === "RESET"), p.where).toEqual([]);
           seen.clean += 1;
           continue;
         }
         const before = lastBefore(p.events, startIndex, off);
         const live = before !== undefined && (before.state === "TRAVELLING" || before.state === "DELAYED");
         if (!live) {
-          // Before his beat (a bull rusher with no threat yet): nothing for him here.
+          // Before his beat (a bull rusher with no record yet; the side review's readings-2): nothing for him
+          // here. A man whose record was reset or retired is never one the slide owes (passPlay.ts owes the
+          // push only when the slide's tick is before his beat tick).
+          expect(before, p.where).toBeUndefined();
           expect(run.filter((x) => x.rusher === off), p.where).toEqual([]);
           seen.pending += 1;
           continue;
@@ -712,9 +846,10 @@ describe("ADR-089 step 7, 2.5: SLIDE_POCKET in play (J4, J2RW, under the looks, 
     expect(sooner).toBeGreaterThan(0);
   });
 
-  it("a bull rusher slid off before his beat: his push DELAYED is published at his creation, right after his TRAVELLING and keeping its rollRef, after the SLIDE_POCKET decision; his pass_rush_beat CHECK is the play's without the slide", () => {
+  it("a bull rusher slid off before his beat: the slide's tick is below the beat tick his pass_rush_beat CHECK states, and his push DELAYED is published at his creation on that tick, right after his TRAVELLING and keeping its rollRef, after the SLIDE_POCKET decision", () => {
     let served = 0;
     let compared = 0;
+    let beatsChecked = 0;
     let pushAlarms = 0;
     let offeredBefore = 0;
     // The bull rusher's alarm at his push window, before his beat (J2RW's block on shape S): its own seeds.
@@ -750,12 +885,22 @@ describe("ADR-089 step 7, 2.5: SLIDE_POCKET in play (J4, J2RW, under the looks, 
         expect(next.event.payload.rollRef, p.where).toBe(travelling.rollRef);
         expect(next.event.payload.etaTick, p.where).toBe(Number((travelling.etaTick + SLIDE_FILED.pushDelaySeconds).toFixed(1)));
         served += 1;
-        // His beat CHECK: one, before the slide, and the very CHECK the play without the slide wrote.
+        // His beat CHECK: one, before the slide. The beat tick it states (his breaking time from the
+        // CHECK's margin and uniform, as calibration recomputes it) is his creation's tick, and the slide
+        // came before it (the side review's effects-1 and readings-2).
         const beats = (events: readonly MatchEventEnvelope[]) =>
           events.filter((e) => e.event.type === "CHECK" && e.event.payload.checkKind === "pass_rush_beat" && String(e.event.payload.actors[0]) === off);
         const mine = beats(p.events);
         expect(mine.length, p.where).toBe(1);
         expect(mine[0]!.seq, p.where).toBeLessThan(s.at.seq);
+        const check = mine[0]!.event;
+        if (check.type !== "CHECK" || check.payload.margin === undefined || check.payload.roll === undefined) throw new Error(`${p.where}: a beat CHECK with no margin or roll`);
+        const beatTick = beatTickOf(p.arm.tunables, breakingTimeSeconds(p.arm.tunables.passRush.beatClock!, check.payload.margin, check.payload.roll.raw));
+        expect(beatTick, p.where).toBeDefined();
+        expect(travelling.tick, p.where).toBe(beatTick);
+        expect(s.at.tick!, p.where).toBeLessThan(beatTick!);
+        beatsChecked += 1;
+        // The guard against a rewritten CHECK: the play without the slide wrote the very same one.
         const { state, calls } = p.build();
         const declared = withDeclaredAlignments(state, calls, p.arm.base);
         const without = beats(simulatePassPlayWith(state, declared, p.seed, p.arm.base, { petitions: GRANTED_S7, step7Recorder: recorder7() }).events);
@@ -766,11 +911,13 @@ describe("ADR-089 step 7, 2.5: SLIDE_POCKET in play (J4, J2RW, under the looks, 
       }
     }
     // MEASURED on these seeds (part-2.5.md): 41 alarms before their man's threat, the slide offered at all 41;
-    // 3 bull rushers served at creation, all 3 beats compared.
+    // 3 bull rushers served at creation, all 3 beats compared; and (2026-12-02, half-checks-again) all 3 created
+    // on the beat tick their CHECK states, each slide below it.
     expect(pushAlarms).toBeGreaterThan(0);
     expect(offeredBefore).toBeGreaterThan(0);
     expect(served).toBeGreaterThan(0);
     expect(compared).toBeGreaterThan(0);
+    expect(beatsChecked).toBe(served);
   });
 
   it("the clean slide: its :clean pick ranks MOVE as the slide (rankCleanSlide), its decision is off no man, and it restarts his reads and bumps the windows as a clean climb does", () => {
@@ -836,14 +983,19 @@ describe("ADR-089 step 7, 2.5: SLIDE_POCKET in play (J4, J2RW, under the looks, 
     expect(same).toBeGreaterThan(50);
   });
 
-  it("D15's tie in play: under the tieBreak leaf every slide and every escape reads the play's one tie (the card's slide side as run, his first read's route side); pocket-1.s6 and the part-alone arms carry none, so parity decides their ties", () => {
+  it("D15's tie in play: under the tieBreak leaf every slide and every escape reads the play's one tie, read from the card: its slide side as run (after a made adjustment, as the pickups read it; none with no slide protection) and his first read's route side; pocket-1.s6 and the part-alone arms carry none, so parity decides their ties", () => {
+    /** The play's tie as the card gives it: the pickups' slide side, and the side his first read's route breaks to. */
+    const fromCard = (p: Played): BreakTie => {
+      // The pickups are rolled once a play, on the protection as run.
+      expect(p.pickups.length, p.where).toBe(1);
+      return { slideSide: p.pickups[0]!.slideSide, firstReadSide: firstReadSideOf(p.arm.tunables, p.events) };
+    };
     const rules = { tie: new Map<string, number>(), none: new Map<string, number>() };
     for (const p of corpus()) {
-      const ties = new Set(p.breaks.map((b) => JSON.stringify(b.facts.tie ?? null)));
       if (p.arm.kind === "TIE") {
-        expect(ties.size, p.where).toBeLessThanOrEqual(1);
+        const tie = fromCard(p);
         for (const b of p.breaks) {
-          expect(b.facts.tie, p.where).toBeDefined();
+          expect(b.facts.tie, p.where).toEqual(tie);
           if (b.result.rule === "PARITY") {
             expect(b.facts.tie?.slideSide, p.where).toBeUndefined();
             expect(b.facts.tie?.firstReadSide, p.where).toBeUndefined();
@@ -859,8 +1011,19 @@ describe("ADR-089 step 7, 2.5: SLIDE_POCKET in play (J4, J2RW, under the looks, 
     }
     // MEASURED on these seeds (part-2.5.md): with the tie 162 PARITY, 18 FIRST_READ, 137 SET_OFF; without it
     // 1,472 PARITY, 629 SET_OFF.
+    // MEASURED again (2026-12-02, half-checks-again): with the tie 161 PARITY, 18 FIRST_READ, 137 SET_OFF;
+    // without it 1,489 PARITY, 623 SET_OFF.
     expect((rules.tie.get("SLIDE_SIDE") ?? 0) + (rules.tie.get("FIRST_READ") ?? 0)).toBeGreaterThan(0);
     expect(rules.none.get("PARITY") ?? 0).toBeGreaterThan(0);
+    // The slide cards and every mirrored card read their tie from their own card too (MEASURED, 2026-12-02,
+    // half-checks-again: 500 breaks).
+    let read = 0;
+    for (const p of [...tiePlays().cards, ...tiePlays().pairs.map((x) => x.mirror)]) {
+      const tie = fromCard(p);
+      for (const b of p.breaks) expect(b.facts.tie, p.where).toEqual(tie);
+      read += p.breaks.length;
+    }
+    expect(read).toBeGreaterThan(0);
     // pocket-1.s6's own tree and a part-alone arm (J3) read no tie either.
     for (const t of [S7_TUNABLES, J3_TUNABLES]) {
       for (let i = 0; i < 20; i++) {
@@ -871,6 +1034,80 @@ describe("ADR-089 step 7, 2.5: SLIDE_POCKET in play (J4, J2RW, under the looks, 
         for (const b of H.breaks as BreakCall[]) expect(b.facts.tie).toBeUndefined();
       }
     }
+  });
+
+  it("D15's tie on cards with a slide protection: the tie's slide side is the card's as run, the side a made adjustment checks it to (a slide called right and checked left), and SLIDE_SIDE decides ties in play toward the side as run", () => {
+    const moved = { breaks: 0, plays: 0 };
+    let asCalled = 0;
+    let decided = 0;
+    for (const p of tiePlays().cards) {
+      const scheme = p.build().calls.offense.protectionScheme;
+      const called = scheme?.kind === "SLIDE" ? scheme.slideSide : undefined;
+      expect(called, p.where).toBeDefined();
+      const run = p.pickups[0]?.slideSide;
+      expect(run, p.where).toBeDefined();
+      if (run === called) asCalled += 1;
+      else {
+        moved.plays += 1;
+        moved.breaks += p.breaks.length;
+      }
+      for (const b of p.breaks) {
+        expect(b.facts.tie?.slideSide, p.where).toBe(run);
+        if (b.result.rule !== "SLIDE_SIDE") continue;
+        expect(b.result.side, p.where).toBe(run);
+        decided += 1;
+      }
+    }
+    // MEASURED on these seeds (2026-12-02, half-checks-again): 34 plays checked to the other side (36 breaks
+    // read the moved side), 86 run as called; SLIDE_SIDE decided 24 ties, none on a checked card (SLIDE_CARDS).
+    expect(moved.plays).toBeGreaterThan(0);
+    expect(moved.breaks).toBeGreaterThan(0);
+    expect(asCalled).toBeGreaterThan(0);
+    expect(decided).toBeGreaterThan(0);
+  });
+
+  it("D15's tie on the mirrored card (every side and lane on the card swapped, the snap picture reflected): the tie and the card's sides swap, a SLIDE_SIDE, FIRST_READ, SET_OFF, NEAREST or FEWER side swaps and a parity side does not; until a parity break the play is the card's with its sides swapped, and with none the whole stream and every record are", () => {
+    const flip = (s: RunSide | undefined): RunSide | undefined => (s === undefined ? undefined : AWAY[s]);
+    const swapped = (x: unknown): string => JSON.stringify(x).replace(/"(LEFT|RIGHT|LW|RW|LH|RH)"/g, (_m, k: string) => `"${SWAPPED[k]!}"`);
+    const rules = new Map<string, number>();
+    let whole = 0;
+    let cut = 0;
+    for (const { card: a, mirror: b } of tiePlays().pairs) {
+      expect(b.pickups[0]?.slideSide, b.where).toBe(flip(a.pickups[0]?.slideSide));
+      let parity = false;
+      for (const [i, x] of a.breaks.entries()) {
+        const y = b.breaks[i];
+        expect(y, `${b.where} break ${i}`).toBeDefined();
+        if (y === undefined) break;
+        expect(y.facts.tie, b.where).toEqual({ slideSide: flip(x.facts.tie?.slideSide), firstReadSide: flip(x.facts.tie?.firstReadSide) });
+        expect([...y.facts.sides], b.where).toEqual([...x.facts.sides].map(([k, v]) => [k, flip(v)]));
+        expect(y.result.rule, b.where).toBe(x.result.rule);
+        rules.set(x.result.rule, (rules.get(x.result.rule) ?? 0) + 1);
+        if (x.result.rule === "PARITY") {
+          // Parity reads the pick's face, not the card: the same side on both, so the plays may part here.
+          expect(y.result.side, b.where).toBe(x.result.side);
+          parity = true;
+          break;
+        }
+        expect(y.result.side, b.where).toBe(AWAY[x.result.side]);
+      }
+      if (parity) {
+        cut += 1;
+        continue;
+      }
+      expect(b.breaks.length, b.where).toBe(a.breaks.length);
+      expect(sidesSwapped(b.events), b.where).toEqual(a.events.slice(1).map((e) => JSON.stringify(e)));
+      expect(b.records.map(swapped), b.where).toEqual(a.records.map((r) => JSON.stringify(r)));
+      whole += 1;
+    }
+    // MEASURED on these seeds (2026-12-02, half-checks-again): 960 pairs; before a play's first parity break 204
+    // SET_OFF, 24 SLIDE_SIDE, 18 FIRST_READ and 1 NEAREST sides swapped and 110 PARITY sides kept; 850 plays
+    // swapped whole, 110 cut at a parity break.
+    expect(rules.get("SLIDE_SIDE") ?? 0).toBeGreaterThan(0);
+    expect(rules.get("FIRST_READ") ?? 0).toBeGreaterThan(0);
+    expect(rules.get("PARITY") ?? 0).toBeGreaterThan(0);
+    expect(whole).toBeGreaterThan(0);
+    expect(cut).toBeGreaterThan(0);
   });
 
   it("the gate: with P14 out a slide tree is refused before the first die; granted with no recorder, a SLIDE_POCKET decision is refused by name", () => {

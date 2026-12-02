@@ -1229,9 +1229,10 @@ export function simulatePassPlayWith(
   /** ADR-089 step 7 (plan §2.5): he has slid the pocket on this play (once a play, in all); written under the slide leaf only. */
   let slideUsed = false;
   /**
-   * ADR-089 step 7 (plan §2.5; critique 2 item 5): a slide off a bull rusher before his beat, his
-   * threat not built yet: the push DELAYED it owes him, applied when his threat is created and
-   * published there, so his `pass_rush_beat` CHECK still states the real beat. Empty without the slide.
+   * ADR-089 step 7 (plan §2.5; critique 2 item 5): a slide off a bull rusher before his beat (the slide's
+   * tick before his beat tick), his threat not built yet: the push DELAYED it owes him, applied when his
+   * threat is created and published there, so his `pass_rush_beat` CHECK still states the real beat. At or
+   * after his beat a slide owes him nothing. Empty without the slide.
    */
   const slidePending = new Map<string, number>();
   /**
@@ -2795,8 +2796,11 @@ export function simulatePassPlayWith(
             if (book !== undefined) book.delayed(before, m.threat);
             publishThreat(m.threat, "DELAYED");
             retireIfBeyondClock(m);
-          } else if (off.approach === "PUSH") {
-            // Before his beat: the push DELAYED is served when his threat is created (`serveSlideOwed`).
+          } else if (off.approach === "PUSH" && m.beat?.tick !== undefined && tick < m.beat.tick) {
+            // Before his beat (the slide's tick before his beat tick, `m.beat`): the push DELAYED is
+            // served when his threat is created (`serveSlideOwed`). At or after his beat with no live
+            // threat (retired at its creation, or reset on this tick), the slide owes him nothing: it
+            // reaches no man it cannot delay (plan §2.5; ADR:832; the side review's readings-2).
             slidePending.set(String(m.rusher.bio.id), seconds);
           }
         }

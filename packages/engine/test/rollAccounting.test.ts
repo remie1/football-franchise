@@ -1739,7 +1739,9 @@ describe("ADR-004 roll accounting", () => {
    *      base's: the slide draws no die (its side is D15's rule on the pick's face, its delays and slide-sooner
    *      none);
    *  40. AM-20 `slide`, live: at most one SLIDE_POCKET decision a play, in all, its record right after its pick's
-   *      `pocket_movement` CHECK on the same tick, then only its own `RUSH_THREAT` publications;
+   *      `pocket_movement` CHECK on the same tick, then only its own `RUSH_THREAT` publications, and the event that
+   *      ends them is one the tick order allows after a pick: the next TICK, the same tick's next `:alarm`
+   *      `pocket_movement` CHECK, or the play's end;
    *  41. no RollDetail twice in a play, nor in a game-shaped run, under the slide; no later part's label but
    *      `:alarm` and `:dodge`;
    *  42. 2.6's step-up sized by the drop (arm J5 on H0's tree, its block on step 7's tree in shotgun and under center,
@@ -2241,8 +2243,9 @@ describe("ADR-004 roll accounting", () => {
       expect(parted).toBeGreaterThan(5);
     });
 
-    it("AM-20 `slide`: at most one SLIDE_POCKET decision a play, its record right after its pick's CHECK on the same tick, then only its own publications (40)", () => {
+    it("AM-20 `slide`: at most one SLIDE_POCKET decision a play, its record right after its pick's CHECK on the same tick, then only its own publications, ended by the next TICK, the same tick's next :alarm pick or the play's end (40)", () => {
       let slides = 0;
+      const ends = new Map<string, number>();
       for (const { name, arm, fixtures } of SLIDE_ARMS) {
         for (const [fixture, build] of fixtures) {
           for (let i = 0; i < SEEDS; i++) {
@@ -2261,15 +2264,33 @@ describe("ADR-004 roll accounting", () => {
               // What its record stands before, up to the next event that is not a RUSH_THREAT, is its own
               // publications (the man it is off DELAYED, slide-sooner's TRAVELLING): no CHECK of its own.
               const after = play.events.filter((e) => e.seq >= d.at.seq);
-              const run = after.slice(0, Math.max(0, after.findIndex((e) => e.event.type !== "RUSH_THREAT")));
+              const stop = after.findIndex((e) => e.event.type !== "RUSH_THREAT");
+              const run = stop === -1 ? after : after.slice(0, stop);
               for (const e of run) expect(e.event.type === "RUSH_THREAT" ? ["DELAYED", "TRAVELLING", "RESET"] : [], where).toContain(e.event.type === "RUSH_THREAT" ? e.event.payload.state : "");
+              // The event that ends them is one the tick order allows after a pick: the next TICK, the same
+              // tick's next `:alarm` pick (another man's alarm on this tick), or the play's end.
+              const next = stop === -1 ? undefined : after[stop]!.event;
+              const end =
+                next === undefined || next.type === "PLAY_RESULT"
+                  ? "the play's end"
+                  : next.type === "TICK" && next.payload.tick > (d.at.tick ?? Infinity)
+                    ? "the next TICK"
+                    : next.type === "CHECK" &&
+                        next.payload.checkKind === "pocket_movement" &&
+                        ALARM_LABEL.exec(next.payload.roll?.rngLabel ?? "")?.[1] === (d.at.tick ?? -1).toFixed(1)
+                      ? "the same tick's :alarm pick"
+                      : `${next.type} (not allowed)`;
+              expect(["the next TICK", "the same tick's :alarm pick", "the play's end"], where).toContain(end);
+              ends.set(end, (ends.get(end) ?? 0) + 1);
               slides += 1;
             }
           }
         }
       }
-      // MEASURED on these seeds (part-2.5.md): 23 slides.
+      // MEASURED on these seeds (part-2.5.md): 23 slides. (2026-12-02, half-checks-again) every one ended by the
+      // next TICK.
       expect(slides).toBeGreaterThan(5);
+      expect(ends.get("the next TICK") ?? 0).toBeGreaterThan(5);
     });
 
     it("no RollDetail twice in a play, nor in a game-shaped run, under the slide; no later part's label but :alarm and :dodge (41)", () => {
