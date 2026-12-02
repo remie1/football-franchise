@@ -641,6 +641,8 @@ interface RusherSight {
   alarmByPush: boolean;
   /** 2.3: a won rep created a threat of his (the line battle's or a late block's, `noteCreation`): `men: WON_REP` reads it. */
   wonRep: boolean;
+  /** The tick of his latest threat's creation (`noteCreation`), so an alarm due on that tick falls on the next one. */
+  createdAt: number | undefined;
 }
 
 /** What the book is built from, once a play. */
@@ -706,6 +708,7 @@ export class SightBook implements SightView {
         alarmAt: undefined,
         alarmByPush: false,
         wonRep: false,
+        createdAt: undefined,
       };
       this.men.set(key, s);
     }
@@ -829,7 +832,9 @@ export class SightBook implements SightView {
    * the clock retired at once): a beat look for him unless he is registered, drawn after the line
    * battle (`beatLooks`). 2.3: a won rep created his threat (`men: WON_REP` reads it); a registered
    * man draws no look (critique 2 item 15), and an alarm of his that waits for his next threat falls
-   * on the tick after this one, when the new threat joins the list.
+   * on the tick after this one, when the new threat joins the list. The tick is kept, so an alarm of
+   * his due on this very tick, whose list does not hold the new threat yet, falls on the next tick
+   * too (`alarmsDue`), not lost.
    */
   noteCreation(threat: RushThreat, tick: number): void {
     if (this.createdTick !== undefined && Math.abs(this.createdTick - tick) >= TICK_EPSILON) {
@@ -838,6 +843,7 @@ export class SightBook implements SightView {
     this.createdTick = tick;
     const s = this.man(threat.rusher);
     s.wonRep = true;
+    s.createdAt = tick;
     if (s.registered) {
       if (s.alarm === "PENDING" && s.alarmAt === undefined) s.alarmAt = Number((tick + this.args.tunables.clock.tickStepSeconds).toFixed(1));
       return;
@@ -895,7 +901,9 @@ export class SightBook implements SightView {
    * 2.3: the alarms due on `tick`, in D36's order (`d36Order`): each pending alarm due by now whose man
    * is on the pick's `list` (with his record there), and each bull rusher's set by his push window, his
    * threat on the list or not. A man due and off the list (his threat retired or reset) waits for his
-   * next threat (`noteCreation`). `alignmentOf` gives a man's alignment when he has no record on the list.
+   * next threat (`noteCreation`); when this tick's line battle has created it already, the list does
+   * not hold it until the next tick, so his alarm falls then (the side review of 2.3, moments-1).
+   * `alignmentOf` gives a man's alignment when he has no record on the list.
    */
   alarmsDue(tick: number, list: readonly RushThreat[], alignmentOf: (rusher: PlayerId) => RushAlignment): AlarmDue[] {
     const due: AlarmDue[] = [];
@@ -903,7 +911,8 @@ export class SightBook implements SightView {
       if (s.alarm !== "PENDING" || s.alarmAt === undefined || s.alarmAt > tick + TICK_EPSILON) continue;
       const threat = list.find((t) => String(t.rusher) === String(s.rusher));
       if (threat === undefined && !s.alarmByPush) {
-        s.alarmAt = undefined;
+        const createdNow = s.createdAt !== undefined && Math.abs(s.createdAt - tick) < TICK_EPSILON;
+        s.alarmAt = createdNow ? Number((tick + this.args.tunables.clock.tickStepSeconds).toFixed(1)) : undefined;
         continue;
       }
       const approach = threat === undefined ? "PUSH" : threat.approach;
