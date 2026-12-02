@@ -193,8 +193,9 @@ export type QbHitPhase = ContractsQbHitPhase;
 /**
  * A `QB_HIT` payload as P7 writes it, in its key order. `rollRef` is the `arrival_contest` CHECK
  * behind a SHED or a SACK (absent on ARRIVAL and THROWING); `approach`, `from` and `seen` are on
- * every hit under `pocket-1` (`seen` true until ADR-089 step 7). `contactSeconds` is D21's contact
- * time, seconds from the snap (`sim/contactBook.ts`).
+ * every hit under `pocket-1` (`seen` true on every hit without ADR-089 step 7's sight; under it,
+ * false for a man he had not registered, plan §2.2). `contactSeconds` is D21's contact time, seconds
+ * from the snap (`sim/contactBook.ts`).
  */
 export type QbHitRecord = Extract<MatchEvent, { type: "QB_HIT" }>["payload"];
 

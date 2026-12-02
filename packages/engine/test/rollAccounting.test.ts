@@ -65,10 +65,10 @@ import { timeBudgetSeconds } from "../src/resolve/qbRead.js";
 import { S4_TUNABLES } from "./step4Fixtures.js";
 import { CLEAN_POCKET_FILED, DROP_FLOOR_FILED, S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, cleanParts, onCleanBench, restampS5, withCleanPocket } from "./step5Fixtures.js";
 import { throwawayLegalInPocket } from "../src/sim/outs.js";
-import type { OutsTunables } from "../src/tunables.js";
+import type { LooksRegistration, OutsTunables } from "../src/tunables.js";
 import { OUTS_FILED, outsParts, playS6, withOuts } from "./step6Fixtures.js";
 import type { Step6Play } from "./step6Fixtures.js";
-import { J1_TUNABLES, OUTS_UNSEEN, S7W_TUNABLES, S7_TUNABLES, SIGHT_LOOKS, playS7, withDeclaredAlignments, withStep7 } from "./step7Fixtures.js";
+import { J1_TUNABLES, LOOKS_FILED, OUTS_UNSEEN, S7W_TUNABLES, S7_TUNABLES, SIGHT_LOOKS, playS7, withDeclaredAlignments, withStep7 } from "./step7Fixtures.js";
 import type { Step7Play } from "./step7Fixtures.js";
 import {
   RUN_SCHEMES,
@@ -1647,12 +1647,19 @@ describe("ADR-004 roll accounting", () => {
   });
 
   /**
-   * ADR-089 step 7 (R-4, plan §8.2), for the parts built so far (2.1, the looks):
+   * ADR-089 step 7 (R-4, plan §8.2), for the parts built so far (2.1, the looks; 2.2, their readers):
    *  30. a look is one `pocket_sense` CHECK on the play's own `sight` fork (`<play>/sight/t<tick>/<rusherId>:sense` or
-   *      `:return`), so a play with the looks draws the base's stream dice exactly, roll for roll, and its records add
-   *      that one family and nothing else (until 2.2's readers land, the stream is the base's stream);
+   *      `:return`), so a play with the looks draws the base's stream dice roll for roll up to its cut, and its records
+   *      add that one family and nothing else. The cut is the base's first roll on or after the tick of the play's
+   *      first look that does not register him EARLY (MISSED or LATE): until then every man on his list was
+   *      registered EARLY before he joined it, so every reader reads the list it read before step 7 and no LATE man
+   *      sets must act; a play with no such look draws them all;
    *  31. no RollDetail twice in a play, the records' rolls counted with the stream's, nor in a game-shaped run of plays
-   *      numbered 1 to N as a game numbers them; no `:alarm`, `:feel`, `:contact` or `:dodge` label yet.
+   *      numbered 1 to N as a game numbers them; no `:alarm`, `:feel`, `:contact` or `:dodge` label yet;
+   *  32. 2.2's readers (must act's registered part, the LATE read penalty, the picks' list, the escape roll's terms
+   *      and catcher, seen at contact, and the information arms J8 and J9) draw no die of their own: after each cut no
+   *      stream family is new over the base's (the carrier's labels left out and the rush bucket's men read as one,
+   *      as step 6's pairing reads them), and some plays part from the base after their cut.
    */
   describe("step 7 (R-4)", () => {
     const SEEDS = 20;
@@ -1661,6 +1668,24 @@ describe("ADR-004 roll accounting", () => {
     const streamRolls = (play: Step7Play): [string, number][] => allRolls(play.events).map((r) => [r.roll.rngLabel, r.roll.raw]);
     const recordRolls = (play: Step7Play): [string, number][] =>
       play.records.flatMap((r) => (r.kind === "pocketSense" ? [[r.payload.roll.rngLabel, r.payload.roll.raw] as [string, number]] : []));
+    const kind = (f: string): string => f.replace(/\/rush\/t#\/[^/:]+/, "/rush/t#/*").replace(/:contest:[^/:]+$/, ":contest:*");
+    const ticked = (events: readonly MatchEventEnvelope[]) => {
+      const tickOfSeq = new Map(events.map((e) => [e.seq, (e.event as { tick?: number }).tick]));
+      return allRolls(events).map((r) => ({ label: r.roll.rngLabel, raw: r.roll.raw, tick: tickOfSeq.get(r.seq) }));
+    };
+    /** The tick of the play's first look that does not register him EARLY (its label's), if any. */
+    const cutTickOf = (play: Step7Play): number | undefined => {
+      const first = play.records.find((r) => r.kind === "pocketSense" && r.payload.band !== "EARLY");
+      if (first?.kind !== "pocketSense") return undefined;
+      return Number(/\/sight\/t(\d+\.\d)\//.exec(first.payload.roll.rngLabel)![1]);
+    };
+    /** R-4's cut: the base's first roll on or after that tick (the base's whole stream when it has none there). */
+    const cutOf = (play: Step7Play, base: ReturnType<typeof ticked>): number | undefined => {
+      const t = cutTickOf(play);
+      if (t === undefined) return undefined;
+      const k = base.findIndex((r) => (r.tick ?? 0) >= t - 1e-9);
+      return k < 0 ? base.length : k;
+    };
     const pictured = PASS_FIXTURES.map(([name, build]) => [
       `${name}, pictured`,
       () => {
@@ -1668,21 +1693,27 @@ describe("ADR-004 roll accounting", () => {
         return { state, calls: withPicture(state, calls) };
       },
     ] as const);
+    const h0Fixtures: readonly (readonly [string, () => { state: Parameters<typeof simulatePassPlay>[0]; calls: Parameters<typeof simulatePassPlay>[1] }])[] = [
+      ...pictured,
+      ["front +2", () => {
+        const f = frontWithPicture({ extras: 2 });
+        return { state: f.scenario.state, calls: f.calls };
+      }],
+    ];
+    /** H0's tree with the looks at `over` on the filed registration: no look registers at a target of 1000. */
+    const h0Looks = (over: Partial<LooksRegistration>): Tunables =>
+      withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: { registration: { ...LOOKS_FILED, ...over } } });
     const ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: readonly (readonly [string, () => { state: Parameters<typeof simulatePassPlay>[0]; calls: Parameters<typeof simulatePassPlay>[1] }])[] }[] = [
       { name: "J1 on step 7's tree", arm: J1_TUNABLES, base: withOuts(S7W_TUNABLES, OUTS_UNSEEN), fixtures: PASS_FIXTURES },
-      {
-        name: "J1 on H0's tree",
-        arm: withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_LOOKS }),
-        base: withOuts(S7_TUNABLES, OUTS_UNSEEN),
-        fixtures: [...pictured, ["front +2", () => {
-          const f = frontWithPicture({ extras: 2 });
-          return { state: f.scenario.state, calls: f.calls };
-        }]],
-      },
+      { name: "J1 on H0's tree", arm: withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_LOOKS }), base: withOuts(S7_TUNABLES, OUTS_UNSEEN), fixtures: h0Fixtures },
+      { name: "J1 on H0's tree, no look registers", arm: h0Looks({ target: 1000 }), base: withOuts(S7_TUNABLES, OUTS_UNSEEN), fixtures: h0Fixtures },
+      { name: "J8 on H0's tree, no look registers", arm: h0Looks({ target: 1000, readPenalty: "REGISTERED_ONLY" }), base: withOuts(S7_TUNABLES, OUTS_UNSEEN), fixtures: h0Fixtures },
+      { name: "J9 on H0's tree, no look registers", arm: h0Looks({ target: 1000, never: "LITERAL" }), base: withOuts(S7_TUNABLES, OUTS_UNSEEN), fixtures: h0Fixtures },
     ];
 
-    it("the looks draw the base's stream dice roll for roll, and add only their own family on the sight fork (30)", () => {
+    it("the looks draw the base's stream dice roll for roll up to their cut, and add only their own family on the sight fork (30)", () => {
       let looks = 0;
+      let cutPlays = 0;
       for (const { name, arm, base, fixtures } of ARMS) {
         for (const [fixture, build] of fixtures) {
           for (let i = 0; i < SEEDS; i++) {
@@ -1692,7 +1723,12 @@ describe("ADR-004 roll accounting", () => {
             const withLooks = playS7(state, declared, seed, arm);
             const without = playS7(state, declared, seed, base);
             const where = `${name} ${fixture} ${i}`;
-            expect(streamRolls(withLooks), where).toEqual(streamRolls(without));
+            const armRolls = ticked(withLooks.events);
+            const baseRolls = ticked(without.events);
+            const cut = cutOf(withLooks, baseRolls);
+            if (cut !== undefined) cutPlays += 1;
+            const n = cut ?? Math.max(armRolls.length, baseRolls.length);
+            expect(armRolls.slice(0, n).map((r) => [r.label, r.raw]), where).toEqual(baseRolls.slice(0, n).map((r) => [r.label, r.raw]));
             expect(without.records, where).toEqual([]);
             const added = recordRolls(withLooks);
             expect(added.length, where).toBe(withLooks.records.length);
@@ -1705,6 +1741,37 @@ describe("ADR-004 roll accounting", () => {
         }
       }
       expect(looks).toBeGreaterThan(100);
+      expect(cutPlays).toBeGreaterThan(20);
+    });
+
+    it("the readers draw no die of their own: after each cut no stream family is new over the base's, and some plays part from the base (32)", () => {
+      let parted = 0;
+      for (const { name, arm, base, fixtures } of ARMS) {
+        const baseKinds = new Set<string>();
+        const armFamilies = new Set<string>();
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < SEEDS; i++) {
+            const { state, calls } = build();
+            const declared = withDeclaredAlignments(state, calls, arm);
+            const seed = `paired-s7-${fixture}-${i}`;
+            const withLooks = playS7(state, declared, seed, arm);
+            const armRolls = ticked(withLooks.events);
+            const baseRolls = ticked(playS7(state, declared, seed, base).events);
+            for (const r of baseRolls) baseKinds.add(kind(family(r.label)));
+            for (const r of armRolls) armFamilies.add(family(r.label));
+            const same = JSON.stringify(armRolls.map((r) => [r.label, r.raw])) === JSON.stringify(baseRolls.map((r) => [r.label, r.raw]));
+            // A play that parts from the base has a cut: the readers act only on a man not registered EARLY.
+            if (!same) {
+              expect(cutTickOf(withLooks), `${name} ${fixture} ${i}`).toBeDefined();
+              parted += 1;
+            }
+          }
+        }
+        const added = [...armFamilies].filter((f) => !f.includes("/carrier/") && !baseKinds.has(kind(f)));
+        expect(added, `${name}: ${JSON.stringify(added)}`).toEqual([]);
+      }
+      // MEASURED on these seeds: see the stage note (part-2.2.md).
+      expect(parted).toBeGreaterThan(20);
     });
 
     it("no RollDetail twice in a play, the looks counted, nor in a game-shaped run; no later part's label yet (31)", () => {

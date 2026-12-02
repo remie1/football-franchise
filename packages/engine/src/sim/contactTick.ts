@@ -17,7 +17,8 @@
  *    STEP_UP puts behind him;
  *  - `rebuiltTick`: §4.5 item 6's rebuild, after any shed in the tick: the threat list, its minimum
  *    time to arrival, the pocket status on it and what forces him (the move branch's gate), so the
- *    move branch reads the threats as they now stand (fixing the stale list of today's tick).
+ *    move branch reads the threats as they now stand (fixing the stale list of today's tick). Under
+ *    step 7's sight (`sim/sight.ts`, 2.2) must act's first minimum is over the men he has registered.
  */
 import type { PlayerId } from "@ff/contracts";
 import { forcesDecision, mustActThreat, pocketStatusFor } from "../resolve/pocket.js";
@@ -99,7 +100,9 @@ export interface RebuiltTick<T extends ArrivalClock> {
  * The tick after a shed (§4.5 item 6): the live threats as they now stand, and the status and
  * forcing they give. The counter and band-floor inputs stay the tick's own (the shed moved threats,
  * not pressure); the status is the one the move branch reads and is not published again (a tick has
- * one `POCKET_STATUS`).
+ * one `POCKET_STATUS`). ADR-089 step 7 (plan §2.2): with `sees` (his sight, under the book only) must
+ * act's first minimum is the nearest registered threat's and the second every threat's, as at the
+ * tick's own must act; left out, every threat counts as registered and both are `minTta`, as before.
  */
 export function rebuiltTick<T extends ArrivalClock>(args: {
   readonly tunables: Tunables;
@@ -107,11 +110,14 @@ export function rebuiltTick<T extends ArrivalClock>(args: {
   readonly tick: number;
   readonly status: TickStatusInputs;
   readonly forcing: PocketForcing;
+  readonly sees?: (rusher: PlayerId) => boolean;
 }): RebuiltTick<T> {
   const threats = [...args.live];
   const minTta = minTimeToArrival(threats, args.tick);
   const pocket = pocketStatusFor(args.tunables, args.status.highest, args.status.previousBands, minTta);
-  const forced = args.forcing === "PER_RUSHER" ? mustActThreat(args.tunables, minTta, minTta) : forcesDecision(args.tunables, pocket);
+  const sees = args.sees;
+  const minTtaRegistered = sees === undefined ? minTta : minTimeToArrival(threats.filter((t) => sees(t.rusher)), args.tick);
+  const forced = args.forcing === "PER_RUSHER" ? mustActThreat(args.tunables, minTtaRegistered, minTta) : forcesDecision(args.tunables, pocket);
   return { threats, minTta, pocket, forced };
 }
 

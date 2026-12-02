@@ -408,6 +408,12 @@ export interface SideCatchFacts {
   readonly sides: ReadonlyMap<string, RunSide | undefined>;
   /** The band of the movement roll that offered ESCAPE (the forced `:movement` pick or the `:clean` pick). */
   readonly band: PocketMovementBandLabel;
+  /**
+   * ADR-089 step 7 (plan §2.2): his sight, under the LOOKS registration only (`SightBook.sees`): a
+   * live threat he has not registered is an unregistered man, not a live threat. Left out, every live
+   * threat is registered, as before step 7.
+   */
+  readonly sees?: (rusher: PlayerId) => boolean;
 }
 
 /** The side-aware catch at one escape roll: the roll's side term and actors, and who can catch him unseen. */
@@ -418,26 +424,48 @@ export interface SideCatchTerms {
   readonly blocked: readonly PlayerId[];
   /** Of them, the men he had not checked, in card order (the catcher's first pick, `sideCatcherOf`). */
   readonly unregistered: readonly PlayerId[];
+  /**
+   * ADR-089 step 7 (plan §2.2): the live threats on the side he has not registered, in the list's
+   * order, present only with his sight (`SideCatchFacts.sees`); the catcher's first pick then.
+   */
+  readonly unregisteredLive?: readonly PlayerId[];
 }
 
 /**
  * 2.7 (ADR-089 §4.7, ADR:764-771; the 10 and 15 CHOSEN in the design): the side-aware catch at an
- * escape to `side`. Every live threat is registered until step 7, so the unregistered men are the
- * card rushers on the side still in their blocks whom he had not checked, by the band of the
- * movement roll that offered the escape: SOUND checked them all, RUSHED only the men in front
- * (INTERIOR, the card's rule for a man without an arc; INFERRED, AM-13), so the EDGE men are
- * unregistered, and PANICKED none, so every one is. The term takes the place of the EDGE term on
- * the target. A man whose card states no side is on neither side. No die.
+ * escape to `side`. Without his sight (every bundle before step 7) every live threat is registered,
+ * so the unregistered men are the card rushers on the side still in their blocks whom he had not
+ * checked, by the band of the movement roll that offered the escape: SOUND checked them all, RUSHED
+ * only the men in front (INTERIOR, the card's rule for a man without an arc; INFERRED, AM-13), so
+ * the EDGE men are unregistered, and PANICKED none, so every one is. The term takes the place of
+ * the EDGE term on the target. A man whose card states no side is on neither side. No die.
+ *
+ * ADR-089 step 7 (plan §2.2; ADR:767): with his sight (`f.sees`) a live threat on the side counts
+ * `perLiveThreat` when he has registered him and `perUnregistered` when he has not, beside the
+ * blocked men he had not checked, so no man is in both terms; the live men he has not registered
+ * are listed for the catcher (`unregisteredLive`).
  */
 export function sideCatchOf(sideCatch: SideCatchTunables, side: RunSide, f: SideCatchFacts): SideCatchTerms {
   const onSide = (rusher: PlayerId): boolean => f.sides.get(String(rusher)) === side;
-  const live = f.threats.filter((t) => onSide(t.rusher)).length;
   const blocked = f.card.filter((m) => m.blocked && onSide(m.rusher));
   const unregistered = blocked.filter((m) => unregisteredUnder(f.band, m.alignment));
+  const sees = f.sees;
+  if (sees === undefined) {
+    const live = f.threats.filter((t) => onSide(t.rusher)).length;
+    return {
+      term: sideCatch.perLiveThreat * live + sideCatch.perUnregistered * unregistered.length,
+      blocked: blocked.map((m) => m.rusher),
+      unregistered: unregistered.map((m) => m.rusher),
+    };
+  }
+  const liveOnSide = f.threats.filter((t) => onSide(t.rusher));
+  const seenLive = liveOnSide.filter((t) => sees(t.rusher));
+  const unseenLive = liveOnSide.filter((t) => !sees(t.rusher));
   return {
-    term: sideCatch.perLiveThreat * live + sideCatch.perUnregistered * unregistered.length,
+    term: sideCatch.perLiveThreat * seenLive.length + sideCatch.perUnregistered * (unseenLive.length + unregistered.length),
     blocked: blocked.map((m) => m.rusher),
     unregistered: unregistered.map((m) => m.rusher),
+    unregisteredLive: unseenLive.map((t) => t.rusher),
   };
 }
 
@@ -467,6 +495,11 @@ export type SideCatcher<T extends ArrivalClock> =
  * today's rule, the nearest live threat the roll named on either side (`nearestThreat`, its ties by
  * `arrival.simultaneousArrivalPriority`); else nobody (a coverage sack). `live` is the call site's
  * pool, the roll's named threats still live (a man the tick's battle RESET is not in it). No die.
+ *
+ * ADR-089 step 7 (plan §2.2; ADR:772): with his sight (`terms.unregisteredLive` present) the order
+ * is an unregistered live man on the side by nearest arrival (ties by the same priority), then an
+ * unregistered blocked man there in card order (a blocked man has no arrival time; CHOSEN for the
+ * order between the two), then the nearest registered threat there, then today's rule.
  */
 export function sideCatcherOf<T extends ArrivalClock>(
   tunables: Tunables,
@@ -475,9 +508,17 @@ export function sideCatcherOf<T extends ArrivalClock>(
   live: readonly T[],
   sides: ReadonlyMap<string, RunSide | undefined>,
 ): SideCatcher<T> {
+  const priority = tunables.arrival.simultaneousArrivalPriority;
+  if (terms.unregisteredLive !== undefined) {
+    const unseen = new Set(terms.unregisteredLive.map((r) => String(r)));
+    const nearestUnseen = nearestThreat(
+      live.filter((t) => unseen.has(String(t.rusher)) && sides.get(String(t.rusher)) === side),
+      priority,
+    );
+    if (nearestUnseen !== undefined) return { kind: "LIVE", threat: nearestUnseen };
+  }
   const first = terms.unregistered[0];
   if (first !== undefined) return { kind: "UNREGISTERED", rusher: first };
-  const priority = tunables.arrival.simultaneousArrivalPriority;
   const threat = nearestThreat(live.filter((t) => sides.get(String(t.rusher)) === side), priority) ?? nearestThreat(live, priority);
   return threat === undefined ? { kind: "NONE" } : { kind: "LIVE", threat };
 }
@@ -502,6 +543,11 @@ export type CaughtCatcher =
       readonly liveAtStepUp: boolean;
       /** His record at the snap put him on the free-run clock under the arm's reading (AM-2's key). */
       readonly onFreeRunClockAtSnap: boolean;
+      /**
+       * ADR-089 step 7 (plan §2.2; AM-20 `seen`): whether he had registered this man at the catch,
+       * stated only under his sight; left out (every bundle before step 7, a part alone), seen.
+       */
+      readonly seen?: boolean;
     };
 
 /**
@@ -509,10 +555,11 @@ export type CaughtCatcher =
  * from step 4's (`contactFactsOf` throws for a man with no approach, and a blocked man has no
  * threat). A blocked man: approach BLOCKED, from his alignment (INTERIOR FRONT, EDGE SIDE), never
  * on the free-run clock. A live man: his threat's approach, `contactFrom`'s from, and his clock by
- * `onFreeRunClockAtContact`. `seen` is the owner's answer (`caughtSeen`): SEEN, recommended and
- * the one the owner chose, keeps every contact seen, as `QB_HIT.seen` reads before step 7;
- * UNSEEN_IF_UNREGISTERED (P21) makes an unregistered blocked man's catch unseen, so his tilt class
- * is BEHIND_NEVER. No die.
+ * `onFreeRunClockAtContact`. A blocked man's `seen` is the owner's answer (`caughtSeen`): SEEN,
+ * recommended and the one the owner chose, keeps every contact seen, as `QB_HIT.seen` reads before
+ * step 7; UNSEEN_IF_UNREGISTERED (P21) makes an unregistered blocked man's catch unseen, so his tilt
+ * class is BEHIND_NEVER. A live man's `seen` is his registration under step 7's sight (plan §2.2;
+ * `CaughtCatcher.seen`), so a man he never registered tilts BEHIND_NEVER; without it, seen. No die.
  */
 export function caughtFactsOf(caughtSeen: CaughtSeen, catcher: CaughtCatcher): ContactFacts {
   if (catcher.kind === "BLOCKED") {
@@ -528,7 +575,7 @@ export function caughtFactsOf(caughtSeen: CaughtSeen, catcher: CaughtCatcher): C
   return {
     approach: threat.approach,
     from: contactFrom({ approach: threat.approach, alignment: threat.alignment, liveAtStepUp: catcher.liveAtStepUp }),
-    seen: true,
+    seen: catcher.seen ?? true,
     onFreeRunClock: onFreeRunClockAtContact(catcher.onFreeRunClockAtSnap, threat.origin),
   };
 }

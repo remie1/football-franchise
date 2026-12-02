@@ -34,11 +34,11 @@
  * digests' replay is calibration's).
  *
  * ADR-089 step 7 (P-18; step-7 plan §8.1): the exports of `sim/sight.ts` the pass play reads
- * (`assertStep7Built`, `SightBook` and `pushRegistrationTick`; the module's other functions are
- * reached only through the book, inside the module) are wrapped the same way; legacy, every set of
- * steps 1 to 6 and kind T call none, play (with and without a picture) and game; the all-off block
- * (an empty sight block, the feel at the truth) calls none and plays the step-6 stream; arm J1's
- * block calls all three.
+ * (`assertStep7Built`, `SightBook`, `pushRegistrationTick` and 2.2's `sightReadsOf`; the module's
+ * other functions are reached only through the book, inside the module) are wrapped the same way;
+ * legacy, every set of steps 1 to 6 and kind T call none, play (with and without a picture) and
+ * game; the all-off block (an empty sight block, the feel at the truth) calls none and plays the
+ * step-6 stream; arm J1's block calls all four.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -145,13 +145,19 @@ vi.mock("../src/sim/outs.js", async (importOriginal) => {
 vi.mock("../src/sim/sight.js", async (importOriginal) => {
   const real = await importOriginal<typeof import("../src/sim/sight.js")>();
   const SightBook = vi.fn((args: import("../src/sim/sight.js").SightBookArgs) => new real.SightBook(args));
-  return { ...real, SightBook, assertStep7Built: vi.fn(real.assertStep7Built), pushRegistrationTick: vi.fn(real.pushRegistrationTick) };
+  return {
+    ...real,
+    SightBook,
+    assertStep7Built: vi.fn(real.assertStep7Built),
+    pushRegistrationTick: vi.fn(real.pushRegistrationTick),
+    sightReadsOf: vi.fn(real.sightReadsOf),
+  };
 });
 
 import { playerId } from "@ff/contracts";
 import * as cleanPocketModule from "../src/sim/cleanPocket.js";
 import * as sightModule from "../src/sim/sight.js";
-import { SightBook, assertStep7Built, pushRegistrationTick } from "../src/sim/sight.js";
+import { SightBook, assertStep7Built, pushRegistrationTick, sightReadsOf } from "../src/sim/sight.js";
 import * as outsModule from "../src/sim/outs.js";
 import { simulateGame, simulatePassPlay } from "../src/index.js";
 import { PlayEventLog } from "../src/events.js";
@@ -226,6 +232,7 @@ const STEP7_SPY_TABLE = [
   ["assertStep7Built", assertStep7Built],
   ["SightBook", SightBook],
   ["pushRegistrationTick", pushRegistrationTick],
+  ["sightReadsOf", sightReadsOf],
 ] as const;
 const STEP7_SPIES = STEP7_SPY_TABLE.map(([, f]) => vi.mocked(f as unknown as (...args: never[]) => unknown));
 
@@ -783,7 +790,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     callers: { home: withLineUp(fixture.inputs.callers.home), away: withLineUp(fixture.inputs.callers.away) },
   });
 
-  it("the module's function exports are plan 2.1's, and the pass play reads three of them", () => {
+  it("the module's function exports are plans 2.1's and 2.2's, and the pass play reads four of them", () => {
     const fns = Object.entries(sightModule as Record<string, unknown>).flatMap(([name, f]) => (typeof f === "function" ? [name] : [])).sort((a, b) => a.localeCompare(b));
     expect(fns).toEqual([
       "assertStep7Built",
@@ -796,6 +803,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
       "pushRegistrationTick",
       "remainingTenths",
       "SightBook",
+      "sightReadsOf",
       "Step7PartNotBuiltError",
     ]);
   });
@@ -841,7 +849,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     expect(named()).toEqual(zero());
   });
 
-  it("the spies are wired: arm J1's block calls all three (the bull rusher's registration reads his window)", () => {
+  it("the spies are wired: arm J1's block calls all four (the bull rusher's registration reads his window; the readers read his sight each tick in the pocket)", () => {
     for (const [, build] of [...PASS_FIXTURES, ["bull rush", buildBullRushScenario] as const]) {
       for (let i = 0; i < 30; i++) {
         const { state, calls } = build();

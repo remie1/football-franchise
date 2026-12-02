@@ -22,9 +22,10 @@
  *    the contact block or under CONTEST_BEFORE_THROW.
  * 7. The log: each stand-in refused by name without a recorder, recorded where the stream will carry
  *    it with one, in the petitions' key order; the recorder reaches the play's log through
- *    `simulatePassPlayWith`'s `under`: granted, J1's looks reach it while the stream is the play
- *    without the block (until 2.2's readers), J0 and JF are refused at the play's start by the first
- *    part not built yet, and the all-off tree is the step-6 tree.
+ *    `simulatePassPlayWith`'s `under`: granted, J1's looks reach it, and a play whose every look
+ *    registers him EARLY is the play without the block (2.2's readers move the stream only through a
+ *    man he has not registered or registered LATE), J0 and JF are refused at the play's start by the
+ *    first part not built yet, and the all-off tree is the step-6 tree.
  * 8. The stand-in types are the petitions' text, so the lift is a type swap (type-level, `tsc` runs
  *    here).
  */
@@ -998,8 +999,9 @@ describe("ADR-089 step 7: the log refuses what P13, P14, P15 and P22 add, unless
     expect(pocketFeelPayload(feel).testsAttrs).toEqual(["pocketFeel"]);
   });
 
-  it("the recorder reaches the play's log through simulatePassPlayWith's under; granted, J1's looks reach it and the stream is the play without the block; J0 and JF are refused at the start", () => {
+  it("the recorder reaches the play's log through simulatePassPlayWith's under; granted, J1's looks reach it, and where every look registers him EARLY the stream is the play without the block; J0 and JF are refused at the start", () => {
     let looks = 0;
+    let early = 0;
     for (const [fixture, build] of [
       ["base", buildScenario],
       ["bull rush", buildBullRushScenario],
@@ -1008,10 +1010,14 @@ describe("ADR-089 step 7: the log refuses what P13, P14, P15 and P22 add, unless
       const declared = withDeclaredAlignments(state, calls, J1_TUNABLES);
       for (const seed of ["s7-e1-a", "s7-e1-b", "s7-e1-c", "s7-e1-d"]) {
         const without = JSON.stringify(simulatePassPlayWith(state, declared, seed, S7W_UNSEEN, { petitions: GRANTED_S7 }).events);
-        // 2.1 built: J1's looks are records only, so far.
+        // 2.1 and 2.2 built: J1's looks are records, and they move the stream only through a man he has not
+        // registered or registered LATE (the readers); a play whose every look registers him EARLY is unmoved.
         const j1 = playS7(state, declared, seed, J1_TUNABLES);
-        expect(JSON.stringify(j1.events), `${fixture} ${seed}`).toBe(without);
         expect(j1.records.every((r) => r.kind === "pocketSense"), `${fixture} ${seed}`).toBe(true);
+        if (j1.records.every((r) => r.kind === "pocketSense" && r.payload.band === "EARLY")) {
+          expect(JSON.stringify(j1.events), `${fixture} ${seed}`).toBe(without);
+          early += 1;
+        }
         looks += j1.records.length;
         // J0 and JF carry parts not built yet: refused when the play starts, the recorder untouched.
         for (const t of [J0_TUNABLES, JF_TUNABLES]) {
@@ -1029,6 +1035,7 @@ describe("ADR-089 step 7: the log refuses what P13, P14, P15 and P22 add, unless
       }
     }
     expect(looks).toBeGreaterThan(0);
+    expect(early).toBeGreaterThan(0);
   });
 });
 

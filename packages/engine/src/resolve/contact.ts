@@ -15,9 +15,10 @@
  *  - `tiltClassOf` and `tiltOf`: the strongest class first (CHOSEN, AM-7): BEHIND or NEVER over a
  *    seen PUSH or BLOCKED over the free-run clock. Each contact is of one class, so the classes
  *    split the contacts; an arm with a class's tilt off plays that class untilted (it never falls
- *    through to a weaker class's tilt). At step 4 NEVER cannot arise (seen is true before step 7),
- *    a BLOCKED man makes no contact before step 6, and BEHIND (ARC only) cannot meet a man on the
- *    free-run clock, so the precedence is held by unit tests only.
+ *    through to a weaker class's tilt). At step 4 NEVER cannot arise (seen is true on every contact
+ *    until step 7's sight, plan §2.2, where a man he never registered makes it), a BLOCKED man
+ *    makes no contact before step 6, and BEHIND (ARC only) cannot meet a man on the free-run clock,
+ *    so at step 4 the precedence is held by unit tests only.
  *  - `contactFrom`: FRONT or SIDE as §4.0's card gives them (`resolve/approach.ts`'s `fromOf`, which
  *    does not change), and BEHIND for an ARC man who was live (not ARRIVED) when the quarterback
  *    stepped up on this play, from that STEP_UP on (CHOSEN, AM-7).
@@ -68,7 +69,10 @@ export interface ContactFacts {
   /** His approach on the card, as on his `RUSH_THREAT` (BLOCKED only on a caught escape, from step 6). */
   readonly approach: RushApproach;
   readonly from: ContactFromClass;
-  /** Whether the quarterback had seen him: true on every contact before ADR-089 step 7. */
+  /**
+   * Whether the quarterback had seen him: true on every contact without ADR-089 step 7's sight; under
+   * it (plan §2.2), whether he had registered the man (a blocked catcher: step 6's `caughtSeen` leaf).
+   */
   readonly seen: boolean;
   /**
    * He is on the free-run clock under the arm's own reading (AM-2's key: D19's three origins by

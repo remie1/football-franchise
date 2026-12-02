@@ -39,6 +39,24 @@
  * X3 (AM-4 `rule.x3`): a look's margin reads his awareness, the trait, the threat's from-class and his
  * remaining time, and nothing else. The look is handed the tick's whole context, the defense's call
  * and its disguise among it, and reads none of it (`test/pocketSight.test.ts` permutes them).
+ *
+ * 2.2, REGISTRATION'S READERS (AM-20 `latePenalty`, `never`, `readPenalty`, `seen`; ADR:486-499,
+ * :651-652, :793). Under the book a reader of the tick's threats reads the men he has registered
+ * (`SightBook.sees`: registered by a look or his push window, and not since come round behind
+ * unregistered), by the truth of their times: must act's first minimum (`mustActThreat`, both call
+ * sites), so a LATE man sets must act on the tick he is registered and a man never registered sets it
+ * only by his arrival; the pick's urgency, its climb lane and `noClimbLaneBonus` (`rankResponses`);
+ * the escape roll's side term (10 a registered live threat on the side, 15 a man he has not
+ * registered there, live or blocked, so no man is in both); and the catcher's order (`sim/outs.ts`).
+ * Before the reads (plan §2's tick order, step 3), `sightReadsOf` gives must act's registered part,
+ * the LATE read penalty (one read fewer on must act's own tick when the threat that sets it is LATE;
+ * the throw bars are never touched), the status the read penalty reads (the published one, or arm
+ * J8's over registered threats) and arm J9's literal reading (no desperation throw on the tick a man
+ * he has not registered arrives). A live man's contact is seen when he is registered at it, so a man
+ * never registered tilts BEHIND_NEVER and his `QB_HIT.seen` is false; a catcher still in his block
+ * gets no look and keeps step 6's leaf (`pocket.outs.caughtSeen`). Without the book (no LOOKS
+ * registration: the part-alone arms, the all-off tree, every bundle before step 7) every threat
+ * counts as registered and none of this runs. No die is drawn here.
  */
 import type { PlayerId, PlayerState, Rng, RollModifier } from "@ff/contracts";
 import { getAttr } from "@ff/contracts";
@@ -48,10 +66,15 @@ import type { PlayEventLog, PocketSenseBand, PocketSenseEmission } from "../even
 import { fromOf } from "../resolve/approach.js";
 import { pushWindowApplies, pushWindowTicks } from "../resolve/beatClock.js";
 import type { BeatBands, ClockGrid, PushWindow } from "../resolve/beatClock.js";
-import type { RushThreat } from "../resolve/rushThreat.js";
+import { pocketStatusFor } from "../resolve/pocket.js";
+import type { PocketStatusRung } from "../resolve/pocket.js";
+import { minTimeToArrival, nearestThreat, timeToArrival } from "../resolve/rushThreat.js";
+import type { ArrivalClock, RushThreat } from "../resolve/rushThreat.js";
 import { actorAttrModifier, compact, flatModifier, rollD100, tierFor, traitModifier } from "../rolls.js";
 import type { FeelTunables, LookCloseness, LooksRegistration, SightTunables, Tunables } from "../tunables.js";
 import type { DefensivePlayCall, RushMove } from "../types.js";
+import type { TickStatusInputs } from "./contactTick.js";
+import type { PocketForcing } from "./pocketRules.js";
 
 // --- a part not built yet ---------------------------------------------------------------------
 
@@ -65,7 +88,9 @@ export class Step7PartNotBuiltError extends Error {
 
 /**
  * Refuses, when the play starts, every step-7 leaf whose part has not landed (CHOSEN: a part that is
- * not built must not play as if it were off). Built so far: the registration by looks (2.1).
+ * not built must not play as if it were off). Built so far: the registration by looks (2.1) and its
+ * readers (2.2: the LOOKS registration's `latePenalty`, `never`, `readPenalty` and `seen`, each read
+ * in play, arms J8 and J9 among them). Every part named below is still refused by name.
  */
 export function assertStep7Built(sight: SightTunables | undefined, feel: FeelTunables | undefined): void {
   if (sight !== undefined) {
@@ -240,10 +265,100 @@ export function pushRegistrationTick(
   return ticks.reduce((first, w) => Math.min(first, w.tick), Number.POSITIVE_INFINITY);
 }
 
-// --- the book: his sight, rusher by rusher -----------------------------------------------------
+// --- 2.2, registration's readers ---------------------------------------------------------------
 
 /** A registered man's grade: the first registering look's band (or EARLY for a bull rusher's window). */
 export type SightGrade = "EARLY" | "LATE";
+
+/** What a reader asks of his sight (the book answers it; a test may hand in its own). */
+export interface SightView {
+  /** Whether he has registered this man now: by a look or his push window, and not since come round behind unregistered. */
+  sees(rusher: PlayerId): boolean;
+  /** The grade he registered this man with (the first registering look's), `undefined` before any. */
+  gradeOf(rusher: PlayerId): SightGrade | undefined;
+}
+
+/** What `sightReadsOf` reads on one tick in the pocket. */
+export interface SightReadsArgs<T extends ArrivalClock> {
+  readonly tunables: Tunables;
+  readonly registration: LooksRegistration;
+  /** `pocket.forcing`: the LATE read penalty needs a threat that sets must act, which only `PER_RUSHER` has. */
+  readonly forcing: PocketForcing;
+  readonly tick: number;
+  /** The tick's threat list, as `POCKET_STATUS` read it (the list must act reads after the reads). */
+  readonly threats: readonly T[];
+  readonly sight: SightView;
+  /** Must act stood when the last tick ended, so this tick is not must act's own tick. */
+  readonly mustActStood: boolean;
+  /** The status the tick published. */
+  readonly published: PocketStatusRung;
+  /** The counter and band-floor inputs that status was set from (`TickStatusInputs`). */
+  readonly statusInputs: TickStatusInputs;
+}
+
+/** What the readers read on one tick under the book, all of it known before the reads. */
+export interface SightReads<T extends ArrivalClock> {
+  /** The tick's threats he has registered, in list order. */
+  readonly registered: readonly T[];
+  /** Must act's first minimum (`mustActThreat`): the nearest registered threat's time to arrival, `undefined` when he has registered none. */
+  readonly minTtaRegistered: number | undefined;
+  /**
+   * The threat that sets must act by the half second: the nearest registered threat within
+   * `arrival.collapsingWithinSeconds` (one already arrived among them), ties in the grid's order
+   * (`nearestThreat`); `undefined` when none is, so must act stands, if at all, by an arrival he did
+   * not register or by the count.
+   */
+  readonly setter: T | undefined;
+  /** The read capacity's change from the LATE read penalty on this tick: 0, or `latePenalty.readCapacityDelta`. */
+  readonly lateDelta: number;
+  /** The status the read penalty reads: the published one (PHYSICAL), or the one over registered threats (REGISTERED_ONLY, arm J8). */
+  readonly readStatus: PocketStatusRung;
+  /** Arm J9 (`never` LITERAL): a man he has not registered arrives on this tick, so no desperation throw is taken on it. */
+  readonly noDesperationThrow: boolean;
+}
+
+/**
+ * 2.2: WHAT THE READERS READ ON ONE TICK IN THE POCKET, before the reads (plan §2's tick order, step
+ * 3), so a LATE man registered by a look at the top of tick t costs one read on tick t's reads. No die.
+ *
+ *  - Must act's registered part: the threats he has registered, their nearest time to arrival (the
+ *    first minimum `mustActThreat` takes) and the threat that sets must act by the half second. It is
+ *    read on the list must act reads after the reads, and the reads change neither that list nor his
+ *    registration, so the tick's must act takes its first minimum from here (the rebuild after a
+ *    shed takes its own, `sim/contactTick.ts`).
+ *  - The LATE read penalty (ADR:793; AM-20 `latePenalty`), CHOSEN as read here: on must act's own tick
+ *    (must act did not stand when the last tick ended, under `PER_RUSHER`), when the threat that sets
+ *    it is LATE, his read capacity is `latePenalty.readCapacityDelta` lower (one read), through the
+ *    pocket's own read-penalty mechanism. None when an EARLY man sets it, when only an arrival he did
+ *    not register or the count sets it, on the later ticks it stands, or when the threat that sets it
+ *    after a shed is one only the rebuild sees (`sim/contactTick.ts`): that tick's reads are already
+ *    spent, and on the next tick must act stood when the last tick ended, so it never carries one.
+ *  - The status the read penalty reads (AM-20 `readPenalty`): the published status under PHYSICAL;
+ *    under REGISTERED_ONLY (arm J8, information only) a second status with the tick's own counter and
+ *    band floor and the arrival floor over registered threats, while `POCKET_STATUS` stays physical.
+ *  - AM-20 `never`: under NO_CHOICE a man he never registered still sets must act by his arrival and
+ *    a throw on that tick stands; under LITERAL (arm J9, information only) no desperation throw is
+ *    taken on a tick on which a man he has not registered arrives.
+ */
+export function sightReadsOf<T extends ArrivalClock>(args: SightReadsArgs<T>): SightReads<T> {
+  const { tunables, registration, tick, sight } = args;
+  const registered = args.threats.filter((t) => sight.sees(t.rusher));
+  const minTtaRegistered = minTimeToArrival(registered, tick);
+  const setter = nearestThreat(
+    registered.filter((t) => timeToArrival(t, tick) <= tunables.arrival.collapsingWithinSeconds),
+    tunables.arrival.simultaneousArrivalPriority,
+  );
+  const mustActsTick = args.forcing === "PER_RUSHER" && !args.mustActStood;
+  const lateDelta = mustActsTick && setter !== undefined && sight.gradeOf(setter.rusher) === "LATE" ? registration.latePenalty.readCapacityDelta : 0;
+  const readStatus =
+    registration.readPenalty === "REGISTERED_ONLY"
+      ? pocketStatusFor(tunables, args.statusInputs.highest, args.statusInputs.previousBands, minTtaRegistered)
+      : args.published;
+  const noDesperationThrow = registration.never === "LITERAL" && args.threats.some((t) => t.etaTick <= tick && !sight.sees(t.rusher));
+  return { registered, minTtaRegistered, setter, lateDelta, readStatus, noDesperationThrow };
+}
+
+// --- the book: his sight, rusher by rusher -----------------------------------------------------
 
 /** What he knows of one rusher (AM-4 `rule.looks.rusherNotRecord`: sight belongs to the rusher, not to a threat record). */
 interface RusherSight {
@@ -284,7 +399,7 @@ function byNearest(tick: number): (a: RushThreat, b: RushThreat) => number {
  * delays. Every look asserts that the card declared the rusher's alignment, so no look reads a
  * position label (ADR-096's standing ruling, nothing by position).
  */
-export class SightBook {
+export class SightBook implements SightView {
   private readonly men = new Map<string, RusherSight>();
   private readonly declared: ReadonlySet<string>;
   private created: RushThreat[] = [];
@@ -312,6 +427,19 @@ export class SightBook {
   /** His grade: the first registering look's band, kept after a return; `undefined` before any. */
   gradeOf(rusher: PlayerId): SightGrade | undefined {
     return this.men.get(String(rusher))?.grade;
+  }
+
+  /**
+   * 2.2: whether the readers count him as registered now (`isRegistered`): the one question every
+   * reader of a threat asks of the book, so a play's readers and its looks are told apart.
+   */
+  sees(rusher: PlayerId): boolean {
+    return this.isRegistered(rusher);
+  }
+
+  /** 2.2: the threats he has registered now, in list order (what a reader of the tick's threats reads under the book). */
+  registeredOf<T extends { readonly rusher: PlayerId }>(threats: readonly T[]): T[] {
+    return threats.filter((t) => this.sees(t.rusher));
   }
 
   /** His grade as a contact reads it: NEVER when he is not registered at that moment (AM-4 `rule.grade.NEVER`). */

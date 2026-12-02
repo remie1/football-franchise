@@ -820,11 +820,17 @@ describe("ADR-089 step 7, plan §2.1: the looks, restated from the stream", () =
         const looks = looksOf(play);
         const pushed = new Map(pushes);
         expect(pushed.size, `push-${i}`).toBe(pushes.length);
-        // Every bull rusher's record a won rep creates: registered at the window's first report before it (1.0 s, else 0.5 s,
-        // before his beat, none before the play's first tick), else looked at on his creation's tick like anyone.
+        // Every bull rusher's first record, the one a won rep creates: registered at the window's first report before it
+        // (1.0 s, else 0.5 s, before his beat, none before the play's first tick), else looked at on his creation's tick
+        // like anyone. A later record of his replaces a live one or follows a reset (a step-up's picks bring both under
+        // 2.2's readers), and is no creation of a man the window has not yet reported (engine-2's reading 5).
+        const recorded = new Set<string>();
         for (const e of play.events) {
-          if (e.event.type !== "RUSH_THREAT" || e.event.payload.state !== "TRAVELLING" || e.event.payload.approach !== "PUSH" || e.event.payload.origin !== "WON_REP") continue;
+          if (e.event.type !== "RUSH_THREAT") continue;
           const r = String(e.event.payload.rusher);
+          if (recorded.has(r)) continue;
+          recorded.add(r);
+          if (e.event.payload.state !== "TRAVELLING" || e.event.payload.approach !== "PUSH" || e.event.payload.origin !== "WON_REP") continue;
           const s = (e.event as { tick?: number }).tick!;
           const w = s - 1.0 >= 0.5 - EPS ? s - 1.0 : s - 0.5 >= 0.5 - EPS ? s - 0.5 : undefined;
           if (w === undefined) {
@@ -982,12 +988,21 @@ describe("ADR-089 step 7, plan §2.1: the roll audit (AM-4 rollAudit)", () => {
 
 // --- 5. switched off, and the parts not built yet -------------------------------------------------
 
-describe("ADR-089 step 7, plan §2.1: before the readers (2.2), the looks change no stream; a part not built is refused", () => {
-  it("granted, a play with the looks is the play without the sight block, event for event, its looks in the recorder only", () => {
+describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only through a man he has not registered or registered LATE; a part not built is refused", () => {
+  it("granted, a play whose every look registers him EARLY is the play without the sight block, event for event, its looks in the recorder only; where a look misses, the readers move the stream", () => {
     let looks = 0;
+    let same = 0;
+    let moved = 0;
+    const s7w = withOuts(S7W_TUNABLES, OUTS_UNSEEN);
+    const h0 = withOuts(S7_TUNABLES, OUTS_UNSEEN);
+    const fronts: readonly (readonly [string, () => { state: MatchGameState; calls: PlayCalls }])[] = [["front +2", () => toPlay(frontWithPicture({ extras: 2 }))]];
     const pairs: readonly (readonly [Tunables, Tunables, readonly (readonly [string, () => { state: MatchGameState; calls: PlayCalls }])[]])[] = [
-      [J1_TUNABLES, withOuts(S7W_TUNABLES, OUTS_UNSEEN), PASS_FIXTURES],
-      [J1_H0, withOuts(S7_TUNABLES, OUTS_UNSEEN), [["front +2", () => toPlay(frontWithPicture({ extras: 2 }))]]],
+      [j1At(ALWAYS), s7w, PASS_FIXTURES],
+      [withStep7(h0, { sight: { registration: looksAt(ALWAYS) } }), h0, fronts],
+      [J1_TUNABLES, s7w, PASS_FIXTURES],
+      [J1_H0, h0, fronts],
+      [j1At(NEVER_REGISTERS), s7w, PASS_FIXTURES],
+      [withStep7(h0, { sight: { registration: looksAt(NEVER_REGISTERS) } }), h0, fronts],
     ];
     for (const [arm, base, scenarios] of pairs) {
       for (const [fixture, build] of scenarios) {
@@ -998,13 +1013,22 @@ describe("ADR-089 step 7, plan §2.1: before the readers (2.2), the looks change
           const withLooks = playS7(state, declared, seed, arm);
           const without = playS7(state, declared, seed, base);
           expect(without.records).toEqual([]);
-          expect(JSON.stringify(withLooks.events), `${fixture} ${i}`).toBe(JSON.stringify(without.events));
-          looks += looksOf(withLooks).length;
+          const all = looksOf(withLooks);
+          looks += all.length;
+          const equal = JSON.stringify(withLooks.events) === JSON.stringify(without.events);
+          // Every man on his list registered EARLY before he joins it (the snap's looks, a creation's beat look, a
+          // :return at once): every reader reads the list it read before step 7, and no LATE man sets must act.
+          if (all.every((l) => l.payload.band === "EARLY")) {
+            expect(equal, `${fixture} ${i}`).toBe(true);
+            same += 1;
+          } else if (!equal) moved += 1;
         }
       }
     }
-    // MEASURED: 202 looks on these seeds.
+    // MEASURED on these seeds: see the stage note (part-2.2.md).
     expect(looks).toBeGreaterThan(150);
+    expect(same).toBeGreaterThan(100);
+    expect(moved).toBeGreaterThan(20);
   });
 
   it("without step 7's recorder a look is refused by P13's name; under the build's own petitions the gate refuses J1's tree first", () => {
@@ -1030,10 +1054,16 @@ describe("ADR-089 step 7, plan §2.1: before the readers (2.2), the looks change
     expect(refused).toBeGreaterThan(5);
   });
 
-  it("assertStep7Built: no block, an empty sight block, the feel at the truth and the looks pass; each part not built is named", () => {
+  it("assertStep7Built: no block, an empty sight block, the feel at the truth, the looks and their readers' leaves (arms J8 and J9) pass; each part not built is named", () => {
     expect(() => assertStep7Built(undefined, undefined)).not.toThrow();
     expect(() => assertStep7Built({}, FEEL_TRUTH)).not.toThrow();
     expect(() => assertStep7Built(SIGHT_LOOKS, FEEL_TRUTH)).not.toThrow();
+    // 2.2 reads the LOOKS registration's own leaves, so J8's and J9's readings play (they were never refused:
+    // they are required fields of the registration, engine-2's reading 2).
+    for (const registration of [{ ...LOOKS_FILED, readPenalty: "REGISTERED_ONLY" as const }, { ...LOOKS_FILED, never: "LITERAL" as const }]) {
+      expect(() => assertStep7Built({ registration }, FEEL_TRUTH)).not.toThrow();
+      expect(() => assertStep7Built({ registration, alarm: J0_TUNABLES.pocket.sight!.alarm! }, FEEL_TRUTH)).toThrow("pocket.sight.alarm is not built yet (step-7 plan §2.3)");
+    }
     const sight: readonly (readonly [SightTunables, string])[] = [
       [{ registration: FIRST_LOOK }, "the registration FIRST_LOOK (pocket.sight.registration) is not built yet (step-7 plan §2.3, arm J2)"],
       [{ registration: ONE_ROLL_FILED }, "the registration ONE_ROLL (pocket.sight.registration) is not built yet (step-7 plan §2.9, arm J10)"],

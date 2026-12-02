@@ -257,10 +257,15 @@ export function forcesDecision(tunables: Tunables, status: PocketStatusRung): bo
  *
  * Two minima, because "an unseen rusher does not force at half a second; his arrival does"
  * (ADR-089 §4.3): `minTtaRegistered` is the nearest registered threat's time to arrival and
- * `minTtaAll` every threat's, `undefined` when there is none. **Until step 7 builds sight, every
- * threat counts as registered**, so the caller passes the same `minTimeToArrival(threats, tick)`
- * twice. At step 7 the first becomes the minimum over registered threats (a LATE threat from the
- * first tick he is within 0.5 s, a NEVER threat never) while the second stays every threat's.
+ * `minTtaAll` every threat's, `undefined` when there is none. Under step 7's sight (`pocket.sight`
+ * with the LOOKS registration; `sim/sight.ts`, step-7 plan §2.2) the first is the minimum over the
+ * threats he has registered, at both call sites (`sim/passPlay.ts`'s tick and `sim/contactTick.ts`'s
+ * rebuild after a shed), while the second stays every threat's. A LATE man is one a look registered
+ * with half a second or less left (AM-4), so he sets must act as soon as he is registered and on the
+ * tick's list (on the tick of the look, for a look at the top of a tick); a man no look has
+ * registered never sets it at the half second, and his arrival still does, through the second.
+ * Without the book (every bundle before step 7, the part-alone arms, the all-off tree) every threat
+ * counts as registered, so the caller passes the same `minTimeToArrival(threats, tick)` twice.
  *
  * Pure, and it draws no die.
  */
