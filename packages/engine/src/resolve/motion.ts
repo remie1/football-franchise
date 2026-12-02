@@ -11,6 +11,8 @@
  * The race (D21, filed at step 0, never chosen by a fit): a rusher not ARRIVED on the grid at the
  * decision tick hits him inside the motion when his continuous contact time is at most `t + rho`,
  * compared in whole milliseconds (`Math.round(x * 1000)`, so float noise never decides a boundary).
+ * Under ADR-089 step 7's step-up sized by the drop, and only there, a man whose contact time is at or
+ * before `t` races no throw (`throwingHit`'s `afterTick`).
  * His contact time (`contactSecondsOf`):
  *  - a free runner: his free-run time in tenths, his `etaTick` as the clock set it (§4.4.6);
  *  - a won rep under shape S, and a late block under S: the breaking time (`T_j`, or the late beat's
@@ -126,13 +128,25 @@ export interface RaceEntrant {
  * The one `QB_HIT` THROWING of a throw (plan §2.1, AM-7): among the rushers not ARRIVED at the
  * decision tick, those whose contact time is at most `decisionSeconds + rhoSeconds` in whole
  * milliseconds; the earliest, ties in the grid order. `undefined` when nobody reaches him.
+ *
+ * `afterTick` (ADR-089 step 7, the race's bound, behind the sizing leaf): when true, a man not yet
+ * ARRIVED whose contact time is at or before `decisionSeconds`, in whole milliseconds, races no throw
+ * on that tick, so a THROWING hit's contact comes after its tick, as contracts' `QB_HIT` states. The
+ * pass play sets it only when the sight block carries the step-up sized by the drop (plan §2.6,
+ * `stepUpSizing`), whose walk can move a man off the half-second grid (0.7 s in shotgun, AM-20,
+ * CHOSEN). Without it the race is step 4's, line for line, and every earlier stream replays: the bound
+ * on every rule set moved `POCKET_1_S5A_PINS`' F2 and F4 on the gen league, each by one THROWING hit
+ * whose contact fell in its tick's own millisecond (MEASURED, `pocketS6AllOff` under `FF_POCKET_ON=1`;
+ * the step-7 build's part-2.8.md).
  */
 export function throwingHit<T extends RaceEntrant>(
   entrants: readonly T[],
   decisionSeconds: number,
   rhoSeconds: number,
   priority: RushAlignment,
+  options: { readonly afterTick?: boolean } = {},
 ): T | undefined {
+  const decided = options.afterTick === true ? toMilliseconds(decisionSeconds) : undefined;
   const leaves = toMilliseconds(decisionSeconds + rhoSeconds);
   let best: T | undefined;
   let bestMs = 0;
@@ -140,6 +154,7 @@ export function throwingHit<T extends RaceEntrant>(
     if (e.arrived) continue;
     const ms = toMilliseconds(e.contactSeconds);
     if (ms > leaves) continue;
+    if (decided !== undefined && ms <= decided) continue;
     if (best === undefined || ms < bestMs || (ms === bestMs && gridCompare(e, best, priority) < 0)) {
       best = e;
       bestMs = ms;

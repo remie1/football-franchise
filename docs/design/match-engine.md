@@ -713,14 +713,20 @@ Results per Tick:
 > as `THROW.releaseSeconds` (P8) on every aimed throw (no throwaway, no motion after an escape). The
 > earliest rusher not ARRIVED whose contact time is at or before the release, compared in whole
 > milliseconds, is `QB_HIT` THROWING, and the throw takes the IMMEDIATE accuracy row with today's
-> poise refund; the ball still goes. A rusher's contact time (D21) is his free-run time; or the
-> breaking time (shape S's beat, or shape L's crossing of RUSHER_WINS_REP's margin between the
-> tick before the win and the win's) plus his travel; plus every DELAYED wait he served. Every
-> `QB_HIT` carries his approach, where he came from (FRONT, SIDE or BEHIND), `seen` and his
-> contact time. Kind T, today's line plus contact (the stamp, the approach card and the contact
-> block and nothing else), plays today's stem and count read and reads every contact time on the
-> published half-second grid. The only new dice are `:contest` (the rusher's and the quarterback's
-> `:contest:<rusherId>`) and `:contest2`.
+> poise refund; the ball still goes. Under ADR-089 step 7's step-up sized by the drop
+> (`stepUpSizing`), and only there, a man not yet ARRIVED whose contact time is at or before the
+> decision tick, in whole milliseconds, races no throw on that tick: the sizing's walk (0.7 s in
+> shotgun, AM-20, CHOSEN) can move a man off the half-second grid. Without the leaf the race is the
+> one above, so every earlier stream replays (MEASURED: on every rule set the bound moved
+> `POCKET_1_S5A_PINS`' F2 and F4 on the gen league, each by one hit whose contact fell in its tick's
+> own millisecond). A rusher's contact time (D21) is his free-run time; or the breaking time (shape
+> S's beat, or shape L's crossing of RUSHER_WINS_REP's margin between the tick before the win and
+> the win's) plus his travel; plus every DELAYED wait he served. Every `QB_HIT` carries his
+> approach, where he came from (FRONT, SIDE or BEHIND), `seen` and his contact time. Kind T, today's
+> line plus contact (the stamp, the approach card and the contact block and nothing else), plays
+> today's stem and count read and reads every contact time on the published half-second grid. The
+> only new dice are `:contest` (the rusher's and the quarterback's `:contest:<rusherId>`) and
+> `:contest2`.
 >
 > **pocket-1.s5a (ADR-089 step 5a, built behind the switch; not measured, not the default).** One
 > more block, `pocket.cleanPocket` (his count's clean-pocket checklist and the drop floor, §4.6; AM-9's

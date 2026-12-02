@@ -151,6 +151,46 @@ describe("ADR-089 step 4 — the race, in whole milliseconds", () => {
     expect(throwingHit([], 1.5, 0.3, "EDGE")).toBeUndefined();
   });
 
+  it("with afterTick (ADR-089 step 7's bound, the sizing leaf's): a man not ARRIVED whose contact is at or before the decision tick, in whole milliseconds, races no throw on that tick; a millisecond after it he races", () => {
+    // Decided at 2.5 s, as a man the shotgun's 0.7 s walk moved to an arrival at 2.7 s can be met.
+    const at = (contactSeconds: number): string | undefined => {
+      const hit = throwingHit([entrant("de1", contactSeconds, { etaTick: 3.0, alignment: "EDGE" })], 2.5, rho(70, MOTION_FILED), "EDGE", { afterTick: true });
+      return hit === undefined ? undefined : String(hit.rusher);
+    };
+    expect(at(2.5)).toBeUndefined();
+    expect(at(2.499)).toBeUndefined();
+    expect(at(2.501)).toBe("de1");
+    // Float noise below half a millisecond rounds to the tick's own millisecond, so it is skipped too.
+    expect(at(2.5004)).toBeUndefined();
+    expect(at(2.4996)).toBeUndefined();
+    // A skipped man never shadows a later one: the earliest of those after the tick is the hit.
+    const pick = throwingHit(
+      [entrant("de1", 2.4, { etaTick: 3.0, alignment: "EDGE" }), entrant("dt1", 2.5, { etaTick: 3.0 }), entrant("dt2", 2.62, { etaTick: 3.0 })],
+      2.5,
+      rho(70, MOTION_FILED),
+      "EDGE",
+      { afterTick: true },
+    );
+    expect(pick === undefined ? undefined : String(pick.rusher)).toBe("dt2");
+    // Decided at 1.5 s, with the boundary tests' own numbers: a contact at 1.5 s is no hit, one at 1.501 s is.
+    expect(throwingHit([entrant("de1", 1.5)], 1.5, 0.3, "EDGE", { afterTick: true })).toBeUndefined();
+    expect(throwingHit([entrant("de1", 1.501)], 1.5, 0.3, "EDGE", { afterTick: true })?.rusher).toBe("de1");
+  });
+
+  it("without afterTick (every tree without ADR-089 step 7's sizing, every rule set before it) the race is step 4's: a man not ARRIVED whose contact is at or before the decision tick is the hit, the earliest of all", () => {
+    expect(throwingHit([entrant("de1", 1.5)], 1.5, 0.3, "EDGE")?.rusher).toBe("de1");
+    expect(throwingHit([entrant("de1", 1.45)], 1.5, 0.3, "EDGE")?.rusher).toBe("de1");
+    expect(throwingHit([entrant("de1", 1.45)], 1.5, 0.3, "EDGE", {})?.rusher).toBe("de1");
+    expect(throwingHit([entrant("de1", 1.45)], 1.5, 0.3, "EDGE", { afterTick: false })?.rusher).toBe("de1");
+    const pick = throwingHit(
+      [entrant("de1", 2.4, { etaTick: 3.0, alignment: "EDGE" }), entrant("dt1", 2.5, { etaTick: 3.0 }), entrant("dt2", 2.62, { etaTick: 3.0 })],
+      2.5,
+      rho(70, MOTION_FILED),
+      "EDGE",
+    );
+    expect(pick === undefined ? undefined : String(pick.rusher)).toBe("de1");
+  });
+
   it("one hit a throw: the earliest contact; ties in the grid order", () => {
     const pick = (entrants: readonly RaceEntrant[], priority: "EDGE" | "INTERIOR" = "EDGE"): string | undefined => {
       const hit = throwingHit(entrants, 1.5, 0.3, priority);

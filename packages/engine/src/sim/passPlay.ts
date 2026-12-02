@@ -2329,7 +2329,11 @@ export function simulatePassPlayWith(
             contactSeconds: book.contactSeconds(t.rusher),
             arrived: t.etaTick <= tick || arrivedIds.has(String(t.rusher)),
           }));
-          const hit = throwingHit(entrants, tick, r, tunables.arrival.simultaneousArrivalPriority);
+          // ADR-089 step 7 (the race's bound, behind the sizing leaf): under the step-up sized by the
+          // drop (`stepUpRules`) a man the walk moved off the half-second grid can have his contact at
+          // or before this tick while the grid has not ARRIVED him; he races no throw on it. Without
+          // the leaf the race is step 4's, line for line.
+          const hit = throwingHit(entrants, tick, r, tunables.arrival.simultaneousArrivalPriority, stepUpRules === undefined ? {} : { afterTick: true });
           if (hit !== undefined) {
             log.qbHit(qbHitOf(hit.threat, "THROWING"));
             throwPenalty = accuracyPenaltyForPocket(tunables, "IMMEDIATE");
