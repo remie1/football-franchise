@@ -3197,6 +3197,66 @@ reach 33.
   again after it.
 - The sizes are re-checked when AB9's tuning lands with cap step 14.
 
+### 12.16 The push to retire after injuries (`hurtRetire`)
+
+**Status.** Built switched off, 2026-12-02, sized and shown to the owner before any merge. Our older
+players get hurt too often (MEASURED, 3 tune seeds: at 33 and over about 1.5 injuries per snap
+against the spot's rate, REAL .93), and the owner chose to try the players' side next (decision card
+in the aging thread, 2026-12-02 04:12Z, "Hurt veterans retire more"). No contracts edit: the man
+retires through the own-choice path with today's `OWN_CHOICE` reason.
+
+**What came before it.** Real teams and players move on from older men who get hurt: regulars hurt
+once leave 1.24/1.28/1.48 times as often as healthy ones (29-30/31-32/33 and over), hurt twice or more
+1.21/1.42/1.19 (COUNTED, nflverse 2013-23). Ours did not: .90/.79/.80 and .90/.82/.79, with the
+doctors' read for men under contract and the stop chance on. Test runs on the teams' side (teams
+weighing a man's injury record four times as heavily) barely moved the injury load (1.47 to 1.42 at
+33 and over); the strongest players'-side test (every injury pushing hard, totals held by age band
+only) moved it to 1.39 but put too many older starters out of the league (33 and over, .33 gone
+against a real .21). The reason: the same player's injuries rise with age about as real ones do
+(29-30 to 33 and over, 1.59 times; REAL 1.66), so the gap is who is left, and real careers sort
+injury-prone players out season by season from their first years.
+
+**The rule.** At each own-choice moment, a player 29 or older (his age in the season reviewed) who
+had an injury that cost him a week or more (not day-to-day) in the regular season of the league year
+reviewed is more likely to retire, and a healthy player his age less. Within each age band (29-30,
+31-32, 33 and over) and role (free agent; signed and started the season reviewed, `startedIn`; signed
+and did not), `HURT_RETIRE.logit` (1.5) is added to the log-odds of each hurt man's moment chance,
+then one shift is taken off everyone in the group so its mean chance is today's. So the same number
+retire in each band and role as today: a hurt man retires in place of a healthy one, and the AB9 age
+table still gives the real retired-list rates. With `letGoStop` on, the stop chance of the let-go
+men is pushed the same way, by age band and starter or not. Draws are today's (same forks); no
+position is read.
+
+**The sizing** (MEASURED, 3 tune seeds, 14 seasons, 2029-39, on the AB9 joint panel with the read for
+men under contract and the stop chance; 33 and over unless named).
+
+| | Without it | Logit 3.0 | Logit 1.5 (CHOSEN) | REAL |
+|---|---|---|---|---|
+| Regulars hurt once leave, against healthy ones (29-30 / 31-32 / 33+) | .90/.79/.80 | .92/1.00/.95 | .96/.93/1.04 | 1.24/1.28/1.48 |
+| Regulars hurt twice or more (29-30 / 31-32 / 33+) | .90/.82/.79 | .91/.89/1.10 | .76/.87/1.06 | 1.21/1.42/1.19 |
+| Injuries per snap against the spot's rate | 1.47 | 1.49 | 1.49 | .93 |
+| Starters gone the next season | .241 | .271 | .250 | .212 |
+| Starters signed again within a year | .722 | .654 | .688 | .72 |
+| The rest signed again within a year | .637 | .481 | .561 | .61 |
+
+CHOSEN: 1.5, the largest push that keeps the re-signing and starters-gone shares within the runs'
+noise (about .03); 3.0 cost older men their next deal. A hurt man's retirement odds are about 4.5
+times a healthy man's of his age and role, in line with the most common reason real players retire,
+cumulative injuries and health (REPORTED by the owner, 2026-11-29; not counted).
+
+**What it does not do.** Kept inside the real retirement totals it closes only a small part of the
+gap in who leaves after injuries, and the injury load does not move. The rest is our teams letting
+healthy older regulars go too often (33 and over leave .46 a season, REAL .30), the own-team 33+ gap
+the owner left for the joint tuning (2026-11-30). A hurt starter losing his job to the backup who
+played well is the other real path, with the snap sharing after the pocket fix.
+
+**The switch.** `PlayersConfig.hurtRetire` (franchise `players/steps.ts`), which needs
+`retirement: "choice"` (it throws otherwise) and is recorded in `PlayerMemory.switches` only when on.
+Calibration takes `--hurt-retire` on `season`, `career-check` and `player-checks` (refused without
+`--retirement choice` or `--ability-rules`); the rules are named `…-hurt`. Off, every output is
+main's to the byte (tested: franchise `players.hurtRetire.test.ts`). Re-checked when AB9's tuning
+lands with cap step 14.
+
 ## Conjoined mechanisms
 
 Development and injuries are separate mechanisms that both change who plays and how well. Each has
