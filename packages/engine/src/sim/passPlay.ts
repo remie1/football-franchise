@@ -116,6 +116,7 @@ import {
   dodgeDelaySeconds,
   holdAppealUnderSigns,
   mustActSetter,
+  ONE_ROLL_READERS,
   pushRegistrationTick,
   rankApproachTable,
   rankCleanSlide,
@@ -134,7 +135,7 @@ import {
   stepUpNextTick,
   stepUpWalkOf,
 } from "./sight.js";
-import type { AlarmDue, ContactResponse, SightReads, SightResponse, SightResponseAppeal } from "./sight.js";
+import type { AlarmDue, ContactResponse, SightReadings, SightReads, SightResponse, SightResponseAppeal } from "./sight.js";
 import { arrivedInGridOrder, liveAtTick, onFreeRunClockAtContact, onFreeRunClockAtSnap, rebuiltTick, shedDelaySecondsOf } from "./contactTick.js";
 import type { TickStatusInputs } from "./contactTick.js";
 import { arrivalContest, contactFrom, dodgeContest, secondArrival, tiltOf } from "../resolve/contact.js";
@@ -644,6 +645,13 @@ export function simulatePassPlayWith(
   if (sightOn) assertStep7Built(sightRules, feelRules);
   const looks = sightOn && sightRules?.registration?.kind === "LOOKS" ? sightRules.registration : undefined;
   /**
+   * 2.9 (plan §2.9; arm J10, information): revision 2's one roll, when the sight block's registration is
+   * ONE_ROLL. The book rolls once a threat, at its creation (`SightBook`), and 2.2's readers read it with
+   * revision 2's own readings (`ONE_ROLL_READERS`), so a man the roll left below the late floor is
+   * NEVER, as under the looks. The trait's budget term stays (AM-20 retires it under LOOKS only).
+   */
+  const oneRoll = sightOn && sightRules?.registration?.kind === "ONE_ROLL" ? sightRules.registration : undefined;
+  /**
    * 2.3 (plan §2.3; AM-20 `alarm`): the alarm, its tables and its men, when the sight block carries it.
    * Under it the book is built whatever the registration: with LOOKS its looks register each man; with
    * FIRST_LOOK (arm J2) or none, each man is registered by his first look's moment, with no die and no
@@ -698,11 +706,11 @@ export function simulatePassPlayWith(
    */
   const signsRules = sightOn ? sightRules?.signs : undefined;
   const sightBook =
-    looks === undefined && alarmRules === undefined && sidestepRules === undefined
+    looks === undefined && oneRoll === undefined && alarmRules === undefined && sidestepRules === undefined
       ? undefined
       : new SightBook({
           tunables,
-          registration: looks,
+          registration: looks ?? oneRoll,
           ...(alarmRules === undefined ? {} : { alarm: alarmRules }),
           qb,
           sightRng: playRng.fork("sight"),
@@ -710,11 +718,13 @@ export function simulatePassPlayWith(
           log,
         });
   /**
-   * 2.2's readers read the book under LOOKS only (plan §2, "How a part alone reads sight"): under
-   * FIRST_LOOK, or under the alarm with no registration, every threat counts as registered from his
-   * creation, as on H0, so must act, the read penalty, `seen` and the escape's terms read as at step 6.
+   * 2.2's readers read the book under LOOKS, and under ONE_ROLL (2.9), only (plan §2, "How a part alone
+   * reads sight"): under FIRST_LOOK, or under the alarm with no registration, every threat counts as
+   * registered from his creation, as on H0, so must act, the read penalty, `seen` and the escape's
+   * terms read as at step 6. `readings` are the LOOKS registration's own, or revision 2's under ONE_ROLL.
    */
-  const readBook = looks === undefined ? undefined : sightBook;
+  const readBook = looks === undefined && oneRoll === undefined ? undefined : sightBook;
+  const readings: SightReadings | undefined = looks ?? (oneRoll === undefined ? undefined : ONE_ROLL_READERS);
   /**
    * ADR-089 step 7 (plan §2.2; AM-20 `latePenalty`): must act stood when the last tick ended (that
    * tick's own value, or the rebuild's after a shed; false on a tick out of the pocket), so a tick on
@@ -1174,8 +1184,6 @@ export function simulatePassPlayWith(
     if (book !== undefined) book.startFreeRunner(m.threat);
     retireIfBeyondClock(m);
   }
-  // ADR-089 step 7 (plan §2.1): the snap looks, at t0.0, for every threat on the list at the snap.
-  if (sightBook !== undefined) sightBook.snapLooks(liveThreats(matchups));
 
   // ---- ADR-089 step 4: contact by approach and the throwing motion (plan §2.2) ---------------
   // Every line below that does anything is reached only when the rules carry a step-4 block
@@ -1222,9 +1230,12 @@ export function simulatePassPlayWith(
   const contestLabelsDrawn = outs?.caughtAsContact === true ? new Set<string>() : undefined;
   /** Rushers live (not ARRIVED) when the quarterback stepped up on this play: an ARC man is BEHIND. */
   const liveAtStepUp = new Set<string>();
-  /** The free runners on the free-run clock at the snap under the arm's own reading (AM-2's key). */
+  /**
+   * The free runners on the free-run clock at the snap under the arm's own reading (AM-2's key); under
+   * ONE_ROLL (2.9) also the men whose alarm D20 times, so it is read then with no step-4 block too.
+   */
   const freeRunClockMen = new Set<string>();
-  if (book !== undefined && rules.kind !== "LEGACY") {
+  if ((book !== undefined || oneRoll !== undefined) && rules.kind !== "LEGACY") {
     for (const plan of plansAtSnap) {
       if (plan.free === undefined) continue;
       const m = matchups.find((x) => x.rusher.bio.id === plan.rusher.bio.id);
@@ -1232,6 +1243,10 @@ export function simulatePassPlayWith(
       if (onFreeRunClockAtSnap(plan.free, rules.freeRun !== undefined)) freeRunClockMen.add(String(plan.rusher.bio.id));
     }
   }
+  // ADR-089 step 7 (plan §2.1): the snap looks, at t0.0, for every threat on the list at the snap (no
+  // event or die comes between the snap's threats and here). 2.9: under ONE_ROLL the snap's one rolls,
+  // and the free-run set times a free runner's alarm (D20).
+  if (sightBook !== undefined) sightBook.snapLooks(liveThreats(matchups), freeRunClockMen);
   /** How a hit came: his approach on the card and where from (§4.0); every threat under pocket-1 is labeled. */
   const contactFactsOf = (t: RushThreat): { readonly approach: ThreatApproach; readonly from: ContactFromClass } => {
     if (t.approach === undefined) throw new Error(`@ff/engine: a contact by ${String(t.rusher)} whose threat carries no approach`);
@@ -2153,9 +2168,9 @@ export function simulatePassPlayWith(
     // this tick, known before the reads: must act's registered part, the LATE read penalty and the
     // status the read penalty reads (`sightReadsOf`). Without the book none of it runs.
     const sightReads: SightReads<RushThreat> | undefined =
-      readBook === undefined || looks === undefined || pocket === undefined || statusInputs === undefined
+      readBook === undefined || readings === undefined || pocket === undefined || statusInputs === undefined
         ? undefined
-        : sightReadsOf({ tunables, registration: looks, forcing, tick, threats, sight: readBook, mustActStood, published: pocket, statusInputs });
+        : sightReadsOf({ tunables, registration: readings, forcing, tick, threats, sight: readBook, mustActStood, published: pocket, statusInputs });
     // ADR-055 §6 point 3 — pursuit's own read-capacity constant, not
     // `pocket.readCapacityDelta` borrowed through a rung it no longer has.
     // ADR-089 step 7 (plan §2.2): under the book the pocket's delta is read from the status the read

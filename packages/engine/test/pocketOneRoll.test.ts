@@ -1,0 +1,1443 @@
+/**
+ * ADR-089 step 7, PART 2.9 (step-7 plan §2.9; revision 2's sight, ADR:780-800; AM-4's information arm,
+ * ADR:3121-3136; D20's moment, ADR:368): THE ONE ROLL, behind `pocket.sight` with the registration
+ * ONE_ROLL (arm J10, information; `SIGHT_ONE_ROLL`, the one roll alone, is a test block). P13 is not in
+ * contracts, so every play here goes through the pass play's petitions argument (`playS7`, step 7's
+ * petitions granted) and each roll goes to the step-7 recorder.
+ *
+ * 1. The roll as arithmetic: the margin restated from M7's constants (restated here, since the engine's
+ *    tests import nothing of calibration's: awareness over 5, the pocketAwareness trait +10, the from
+ *    term FRONT +20, SIDE 0, BEHIND -30, the late floor -30) at every awareness, trait, from-class, face
+ *    and three targets, with no closeness term; the band's edges (0 EARLY, -1 and -30 LATE, -31
+ *    MISSED); the EARLY share never falling as awareness rises, FRONT over SIDE over BEHIND, the trait
+ *    never lowering it; X3 (A46): the CHECK reads his awareness, the trait and the from-class and
+ *    nothing else (the call, its disguise and his other ratings permuted; his remaining time moves only
+ *    the tenths the book reads); its named modifiers, a zero term left off.
+ * 2. The book under ONE_ROLL, seam by seam: one roll a threat at its creation (the snap's, a line
+ *    battle's or a late block's), none at the top of a tick, none for a registered man, none on or
+ *    after his arrival, no fork label twice; LATE registered from the first tick he is within half a
+ *    second (at once when the roll comes that close; an arrived man's included), never before; MISSED
+ *    left unregistered, NEVER at contact, until a later threat of his rolls again; a bull rusher EARLY
+ *    with no roll and no CHECK; `:return` with BEHIND, even after a `:sense` on the same tick, a LATE
+ *    wait dropped at a return; the refusals.
+ * 3. D20's moment in the book (with the alarm): a snap registration's on the first tick, a creation's
+ *    one step after it, a bull rusher's one step after his window's first report, none for LATE, none
+ *    after a return; a man on the free-run clock at the snap, seen EARLY there, on the first tick his
+ *    own remaining time is within 1.0 s, waiting while he is farther out or off the list, and on a new
+ *    threat's moment when a won rep creates one first; under the looks the free-run set is not read.
+ * 4. The readers' readings under ONE_ROLL (`ONE_ROLL_READERS`, revision 2's table): one read fewer when
+ *    a LATE man sets must act on its own tick, the read penalty on the published status, a throw on a
+ *    NEVER man's arrival tick standing.
+ * 5. In play: every roll of every play restated from the stream, at its seam, in order, with its terms
+ *    and band (the one roll alone on step 7's tree and on H0's, at several targets, with the step-up
+ *    delay, the shed delay, the fast beat and half-second travel), each LATE wait registered on its
+ *    tick (read through a pass-through spy), each live hit's `seen` by his registration and each
+ *    blocked catcher's SEEN (step 6's leaf, the one ONE_ROLL takes, a man never registered included);
+ *    the readers read `ONE_ROLL_READERS`, a LATE setter's read penalty in play; D20's moment in play on
+ *    J10's trees, against J0's under the looks; J10's whole tree with the one roll's terms on every
+ *    roll and no `:contact` for a man he never registered; a play whose every roll registers him EARLY
+ *    is its base's, event for event (the trait's budget term kept); the same seed, the same stream
+ *    (rule 4); the gate refuses J10 by P13 under the build's own petitions, before any event.
+ *
+ * Ratings are named by registry id (awareness). The counts each test asserts a floor for are MEASURED on
+ * these seeds when the test was written (the stage note, part-2.9.md, gives them).
+ */
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+/** What the pass play asked of the book and the readers, in the order it asked (pass-through spies; nothing changed). */
+const H = vi.hoisted(() => ({
+  log: [] as LogEntry[],
+}));
+
+vi.mock("../src/sim/sight.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/sim/sight.js")>();
+  const SightBook = vi.fn((args: import("../src/sim/sight.js").SightBookArgs) => {
+    const book = new real.SightBook(args);
+    /** The men a snap set an alarm for with no tick yet (D20's free runners), until it fires, folds, drops or moves. */
+    const d20 = new Set<string>();
+    const snapLooks = book.snapLooks.bind(book);
+    book.snapLooks = (threats, freeRunClock) => {
+      snapLooks(threats, freeRunClock);
+      for (const t of threats) {
+        const rusher = String(t.rusher);
+        const pending = book.alarmOf(t.rusher) === "PENDING";
+        const at = book.alarmDueAt(t.rusher);
+        if (pending && at === undefined) d20.add(rusher);
+        H.log.push({ kind: "snap", rusher, eta: t.etaTick, freeRun: freeRunClock?.has(rusher) === true, grade: book.gradeOf(t.rusher), pending, at });
+      }
+    };
+    const topOfTickLooks = book.topOfTickLooks.bind(book);
+    book.topOfTickLooks = (tick, threats) => {
+      const before = new Set(threats.filter((t) => book.isRegistered(t.rusher)).map((t) => String(t.rusher)));
+      topOfTickLooks(tick, threats);
+      H.log.push({
+        kind: "top",
+        tick,
+        list: threats.map((t) => ({ rusher: String(t.rusher), eta: t.etaTick })),
+        promoted: threats.filter((t) => !before.has(String(t.rusher)) && book.isRegistered(t.rusher)).map((t) => String(t.rusher)),
+      });
+    };
+    const noteCreation = book.noteCreation.bind(book);
+    book.noteCreation = (threat, tick) => {
+      const rusher = String(threat.rusher);
+      noteCreation(threat, tick);
+      const at = book.alarmDueAt(threat.rusher);
+      if (d20.has(rusher) && at !== undefined) {
+        d20.delete(rusher);
+        H.log.push({ kind: "moved", tick, rusher, at });
+      }
+    };
+    const registerPush = book.registerPush.bind(book);
+    book.registerPush = (rusher, tick) => {
+      registerPush(rusher, tick);
+      H.log.push({ kind: "push", rusher: String(rusher), tick });
+    };
+    const cameRoundBehind = book.cameRoundBehind.bind(book);
+    book.cameRoundBehind = (tick, men) => {
+      cameRoundBehind(tick, men);
+      for (const m of men) d20.delete(String(m.rusher));
+      H.log.push({ kind: "return", tick, men: men.map((m) => String(m.rusher)) });
+    };
+    const alarmsDue = book.alarmsDue.bind(book);
+    book.alarmsDue = (tick, list, alignmentOf) => {
+      const waiting = [...d20].filter((r) => book.alarmOf(r as never) === "PENDING" && book.alarmDueAt(r as never) === undefined);
+      const due = alarmsDue(tick, list, alignmentOf);
+      for (const rusher of waiting) {
+        const t = list.find((x) => String(x.rusher) === rusher);
+        H.log.push({ kind: "d20", tick, rusher, r10: t === undefined ? undefined : real.remainingTenths(t.etaTick, tick), due: due.some((d) => String(d.rusher) === rusher) });
+      }
+      return due;
+    };
+    const fire = book.fire.bind(book);
+    book.fire = (rusher) => {
+      fire(rusher);
+      d20.delete(String(rusher));
+      H.log.push({ kind: "end", rusher: String(rusher), how: "fire" });
+    };
+    const fold = book.fold.bind(book);
+    book.fold = (rusher) => {
+      fold(rusher);
+      d20.delete(String(rusher));
+      H.log.push({ kind: "end", rusher: String(rusher), how: "fold" });
+    };
+    const dropAlarms = book.dropAlarms.bind(book);
+    book.dropAlarms = () => {
+      dropAlarms();
+      d20.clear();
+    };
+    return book;
+  });
+  return {
+    ...real,
+    SightBook,
+    sightReadsOf: vi.fn((args: Parameters<typeof real.sightReadsOf>[0]) => {
+      const result = real.sightReadsOf(args);
+      H.log.push({
+        kind: "reads",
+        tick: args.tick,
+        registration: args.registration,
+        forcing: args.forcing,
+        mustActStood: args.mustActStood,
+        lateDelta: result.lateDelta,
+        setterGrade: result.setter === undefined ? undefined : args.sight.gradeOf(result.setter.rusher),
+        samePublished: result.readStatus === args.published,
+        noDesperationThrow: result.noDesperationThrow,
+      });
+      return result;
+    }),
+  };
+});
+
+import { createRng, getAttr, playerId } from "@ff/contracts";
+import type { MatchEventEnvelope, PlayerState, RollModifier } from "@ff/contracts";
+import { ATTR, TRAIT } from "../src/attrs.js";
+import type { PlayEventLog, PocketSenseBand, PocketSenseEmission, PocketSensePayload, ThreatApproach } from "../src/events.js";
+import { simulatePassPlay } from "../src/index.js";
+import type { RushThreat } from "../src/resolve/rushThreat.js";
+import { tierFor } from "../src/rolls.js";
+import { simulatePassPlayWith } from "../src/sim/passPlay.js";
+import {
+  FREE_RUN_ALARM_WITHIN_TENTHS,
+  LATE_WITHIN_TENTHS,
+  ONE_ROLL_READERS,
+  ONE_ROLL_TERMS,
+  SightBook,
+  drawOneRoll,
+  lookRng,
+  oneRollBand,
+  oneRollMarginAt,
+  sightReadsOf,
+} from "../src/sim/sight.js";
+import type { LookFrom, LookLabel, OneRollContext } from "../src/sim/sight.js";
+import { applyTunablePatch } from "../src/tunables.js";
+import type { AlarmTunables, BeatClockTunables, LooksRegistration, OneRollRegistration, Tunables } from "../src/tunables.js";
+import type { DefensivePlayCall, MatchGameState, PlayCalls, RushAlignment } from "../src/types.js";
+import { buildScenario, makePlayer } from "./fixtures.js";
+import { BEAT_CLOCK_WITH_WINDOW, PASS_FIXTURES, buildBullRushScenario } from "./pocketTunables.js";
+import { frontWithPicture, withPicture } from "./snapFixtures.js";
+import { withOuts } from "./step6Fixtures.js";
+import {
+  GRANTED_S7,
+  J0_TUNABLES,
+  J10_H0_TUNABLES,
+  J10_TUNABLES,
+  LOOKS_FILED,
+  ONE_ROLL_FILED,
+  OUTS_UNSEEN,
+  S7W_TUNABLES,
+  S7_TUNABLES,
+  SIGHT_FILED,
+  SIGHT_J10,
+  SIGHT_ONE_ROLL,
+  playS7,
+  recorder7,
+  withDeclaredAlignments,
+  withStep7,
+} from "./step7Fixtures.js";
+import type { Step7Play, Step7Record } from "./step7Fixtures.js";
+
+/** One thing the spies saw. */
+type LogEntry =
+  | { readonly kind: "snap"; readonly rusher: string; readonly eta: number; readonly freeRun: boolean; readonly grade: string | undefined; readonly pending: boolean; readonly at: number | undefined }
+  | { readonly kind: "top"; readonly tick: number; readonly list: readonly { readonly rusher: string; readonly eta: number }[]; readonly promoted: readonly string[] }
+  | { readonly kind: "moved"; readonly tick: number; readonly rusher: string; readonly at: number }
+  | { readonly kind: "push"; readonly rusher: string; readonly tick: number }
+  | { readonly kind: "return"; readonly tick: number; readonly men: readonly string[] }
+  | { readonly kind: "d20"; readonly tick: number; readonly rusher: string; readonly r10: number | undefined; readonly due: boolean }
+  | { readonly kind: "end"; readonly rusher: string; readonly how: "fire" | "fold" }
+  | {
+      readonly kind: "reads";
+      readonly tick: number;
+      readonly registration: unknown;
+      readonly forcing: string;
+      readonly mustActStood: boolean;
+      readonly lateDelta: number;
+      readonly setterGrade: string | undefined;
+      readonly samePublished: boolean;
+      readonly noDesperationThrow: boolean;
+    };
+
+afterEach(() => {
+  H.log.length = 0;
+});
+
+const EPS = 1e-9;
+/**
+ * M7's constants (calibration's `m7Sight.ts` `SIGHT_CONSTANTS`), restated: the engine's tests import nothing of
+ * calibration's. The one roll is revision 2's (ADR:782-792): awareness over 5 (rounded as the five-point
+ * modifier), the pocketAwareness trait +10, the from term, and the late floor.
+ */
+const M7 = { awarenessDivisor: 5, traitBonus: 10, fromTerm: { FRONT: 20, SIDE: 0, BEHIND: -30 }, lateFloor: -30 } as const;
+/** Revision 2's margin, restated from M7's constants. */
+const marginOf = (face: number, awareness: number, trait: boolean, from: LookFrom, target: number): number =>
+  face + Math.round(awareness / M7.awarenessDivisor) + (trait ? M7.traitBonus : 0) + M7.fromTerm[from] - target;
+/** Revision 2's band, restated: EARLY at 0 or more, LATE down to the floor, MISSED (NEVER) below it. */
+const bandOf = (margin: number): PocketSenseBand => (margin >= 0 ? "EARLY" : margin >= M7.lateFloor ? "LATE" : "MISSED");
+/** §4.0's from-class, restated: ARC from the side, THROUGH from the front, FREE and PUSH by the declared alignment. */
+const fromClassOf = (approach: string | undefined, alignment: string): "FRONT" | "SIDE" => {
+  if (approach === "ARC") return "SIDE";
+  if (approach === "THROUGH") return "FRONT";
+  if (approach === "FREE" || approach === "PUSH") return alignment === "EDGE" ? "SIDE" : "FRONT";
+  throw new Error(`a threat with no approach (${String(approach)})`);
+};
+const FROMS = ["FRONT", "SIDE", "BEHIND"] as const;
+const ALWAYS = -1000;
+const NEVER_REGISTERS = 1000;
+/** The one roll at another target (the target is the one dial M7 sets; the floor is revision 2's). */
+const oneRollAt = (target: number): OneRollRegistration => ({ ...ONE_ROLL_FILED, target });
+/** The one roll alone on step 7's tree (shape S with the push window), at `target`. */
+const s7wAt = (target: number): Tunables => withStep7(S7W_TUNABLES, { sight: { registration: oneRollAt(target) } });
+/** The one roll alone on H0's tree (the picture's), at `target`. */
+const h0At = (target: number): Tunables => withStep7(S7_TUNABLES, { sight: { registration: oneRollAt(target) } });
+/** A tree with every EDGE threat put back `seconds` at a step-up, so an ARC man comes round behind with time left. */
+const withStepUpDelay = (t: Tunables, seconds: number): Tunables =>
+  applyTunablePatch(t, {
+    tunableId: "pocketMovement.stepUp.edgeThreatDelaySeconds",
+    currentValue: t.pocketMovement.stepUp.edgeThreatDelaySeconds,
+    proposedValue: seconds,
+    evidence: "unit test",
+    expectedEffect: "a man who comes round behind keeps time for his :return roll",
+  });
+/** A tree whose shed puts the man back `seconds`. */
+const withShedDelay = (t: Tunables, seconds: number): Tunables => ({ ...t, pocket: { ...t.pocket, contact: { ...t.pocket.contact!, shedDelaySeconds: seconds } } });
+/** A tree whose beat clock breaks fast (theta 1 s, the push window kept), so a block is beaten on the play's first tick. */
+const withFastBeat = (t: Tunables): Tunables => ({
+  ...t,
+  passRush: { ...t.passRush, beatClock: { ...BEAT_CLOCK_WITH_WINDOW, thetaSeconds: 1 } as BeatClockTunables },
+});
+/** A tree whose won reps and beaten late blocks all travel half a second, so a creation's roll comes within the half second. */
+const withShortTravel = (t: Tunables): Tunables =>
+  ["arrival.minTravelSeconds", "arrival.maxTravelSeconds"].reduce(
+    (tree, tunableId) =>
+      applyTunablePatch(tree, {
+        tunableId,
+        currentValue: tunableId === "arrival.minTravelSeconds" ? tree.arrival.minTravelSeconds : tree.arrival.maxTravelSeconds,
+        proposedValue: 0.5,
+        evidence: "unit test",
+        expectedEffect: "a creation's roll comes within the half second",
+      }),
+    t,
+  );
+/** A play's sight fork for a unit test: a root named for the test, forked `sight` as the play's generator is. */
+const sightFork = (root: string): OneRollContext["sightRng"] => createRng("pocket-sight-unit", root).fork("sight");
+/** The face a roll at (tick, rusher, label) draws on the book's fork: a pure function of the label. */
+const faceAt = (tick: number, rusher: string, label: LookLabel): number => lookRng(sightFork("book"), tick, playerId(rusher), label).d100();
+/** The fixtures' qb1: awareness 82 (16 on the roll) and the pocketAwareness trait (10). */
+const QB1_TERMS = 26;
+
+// --- 1. the roll, as arithmetic ------------------------------------------------------------------------
+
+describe("ADR-089 step 7, plan §2.9: the one roll as arithmetic", () => {
+  it("the margin is revision 2's on every point (M7's constants restated): the face, awareness over 5, the trait's 10 and the from term, less the target; no closeness term", () => {
+    expect(ONE_ROLL_TERMS).toEqual({ traitBonus: M7.traitBonus, fromTerm: M7.fromTerm });
+    expect(ONE_ROLL_FILED.lateFloor).toBe(M7.lateFloor);
+    // The terms are the looks' own values (AM-4 kept revision 2's), which the overlay's ONE_ROLL does not carry.
+    expect(ONE_ROLL_TERMS).toEqual({ traitBonus: LOOKS_FILED.traitBonus, fromTerm: LOOKS_FILED.fromTerm });
+    expect(Object.isFrozen(ONE_ROLL_TERMS) && Object.isFrozen(ONE_ROLL_TERMS.fromTerm)).toBe(true);
+    const wrong: string[] = [];
+    let points = 0;
+    for (const target of [0, 36, 53]) {
+      const registration = oneRollAt(target);
+      for (let awareness = 0; awareness <= 100; awareness++) {
+        for (const trait of [false, true]) {
+          for (const from of FROMS) {
+            for (let face = 1; face <= 100; face++) {
+              const margin = oneRollMarginAt(registration, { awareness, trait, from, face });
+              const want = marginOf(face, awareness, trait, from, target);
+              if (margin !== want || oneRollBand(registration, margin) !== bandOf(want)) wrong.push(`${target} ${awareness} ${String(trait)} ${from} ${face}: ${margin}`);
+              points += 1;
+            }
+          }
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(points).toBe(3 * 101 * 2 * 3 * 100);
+  });
+
+  it("the band's edges: EARLY at 0, LATE at -1 and at the floor -30, MISSED (NEVER) at -31; his remaining time does not enter", () => {
+    const reg = ONE_ROLL_FILED;
+    expect(oneRollBand(reg, 0)).toBe("EARLY");
+    expect(oneRollBand(reg, 75)).toBe("EARLY");
+    expect(oneRollBand(reg, -1)).toBe("LATE");
+    expect(oneRollBand(reg, -30)).toBe("LATE");
+    expect(oneRollBand(reg, -31)).toBe("MISSED");
+    expect(oneRollBand(reg, -200)).toBe("MISSED");
+    // The floor is read from the registration.
+    expect(oneRollBand({ ...reg, lateFloor: -10 } as unknown as OneRollRegistration, -11)).toBe("MISSED");
+  });
+
+  it("the EARLY share never falls as awareness rises, is highest FRONT and lowest BEHIND, and the trait never lowers it; the stand-in target's shares for qb1, exact", () => {
+    const shares = (target: number, awareness: number, trait: boolean, from: LookFrom): { EARLY: number; LATE: number; MISSED: number } => {
+      const n = { EARLY: 0, LATE: 0, MISSED: 0 };
+      for (let face = 1; face <= 100; face++) n[oneRollBand(oneRollAt(target), oneRollMarginAt(oneRollAt(target), { awareness, trait, from, face }))] += 1;
+      return n;
+    };
+    let pairs = 0;
+    for (const target of [0, 36, 53, 90]) {
+      for (const trait of [false, true]) {
+        for (const from of FROMS) {
+          for (let awareness = 1; awareness <= 100; awareness++) {
+            expect(shares(target, awareness, trait, from).EARLY).toBeGreaterThanOrEqual(shares(target, awareness - 1, trait, from).EARLY);
+            pairs += 1;
+          }
+        }
+        for (let awareness = 0; awareness <= 100; awareness += 10) {
+          const [front, side, behind] = FROMS.map((from) => shares(target, awareness, trait, from));
+          expect(front!.EARLY).toBeGreaterThanOrEqual(side!.EARLY);
+          expect(side!.EARLY).toBeGreaterThanOrEqual(behind!.EARLY);
+          if (trait) for (const from of FROMS) expect(shares(target, awareness, true, from).EARLY).toBeGreaterThanOrEqual(shares(target, awareness, false, from).EARLY);
+        }
+      }
+    }
+    expect(pairs).toBe(4 * 2 * 3 * 100);
+    // qb1 at the stand-in target 36 (CHOSEN for the tests; M7 sets the real one): FRONT is face + 10, every face EARLY;
+    // SIDE face - 10, faces 10 to 100 EARLY and 1 to 9 LATE; BEHIND face - 40, faces 40 to 100 EARLY, 10 to 39 LATE and
+    // 1 to 9 MISSED.
+    expect(shares(36, 82, true, "FRONT")).toEqual({ EARLY: 100, LATE: 0, MISSED: 0 });
+    expect(shares(36, 82, true, "SIDE")).toEqual({ EARLY: 91, LATE: 9, MISSED: 0 });
+    expect(shares(36, 82, true, "BEHIND")).toEqual({ EARLY: 61, LATE: 30, MISSED: 9 });
+  });
+
+  it("X3 (A46): the roll reads his awareness, the trait and the from-class; the call, its disguise and his other ratings change nothing, and his remaining time only the tenths the book reads", () => {
+    const base = buildScenario();
+    const front = frontWithPicture({ extras: 2 });
+    const calls: DefensivePlayCall[] = [base.calls.defense, front.calls.defense, ...PASS_FIXTURES.map(([, b]) => b().calls.defense)];
+    const permuted: DefensivePlayCall[] = [];
+    for (const d of calls) {
+      for (const rush of [d.rush, [...d.rush].reverse()]) {
+        for (const blitzDisguise of [undefined, "STANDARD", "ZONE_BLITZ", "ZERO"] as const) {
+          for (const coverageDisguise of [undefined, "ROTATED", "LATE_ROTATION"] as const) {
+            permuted.push({
+              ...d,
+              rush,
+              shownRush: [...rush].reverse(),
+              assignments: [...d.assignments].reverse(),
+              ...(blitzDisguise === undefined ? {} : { blitzDisguise }),
+              ...(coverageDisguise === undefined ? {} : { coverageDisguise }),
+            });
+          }
+        }
+      }
+    }
+    expect(permuted.length).toBeGreaterThan(200);
+    const qbOf = (awareness: number, trait: boolean, others: number): PlayerState =>
+      makePlayer("qbx", "Roll Test", "QB", { awareness, poise: others, decisionMaking: others, accuracy: others, footballIQ: others, pocketFeel: others }, trait ? ["pocketAwareness"] : []);
+    let rolls = 0;
+    for (const awareness of [0, 2, 3, 37, 50, 82, 99]) {
+      for (const trait of [false, true]) {
+        for (const from of FROMS) {
+          for (const [tick, eta] of [[0, 0.5], [0.5, 0.6], [1.0, 1.5], [1.5, 2.6], [0, 12.0]] as const) {
+            for (const label of ["sense", "return"] as const) {
+              const ctxFor = (defense: DefensivePlayCall, others: number, etaTick: number): OneRollContext => ({
+                tunables: J10_TUNABLES,
+                registration: ONE_ROLL_FILED,
+                qb: qbOf(awareness, trait, others),
+                rusher: playerId("dl-x"),
+                from,
+                tick,
+                etaTick,
+                label,
+                sightRng: sightFork(`x3-${awareness}-${String(trait)}`),
+                defense,
+              });
+              const first = drawOneRoll(ctxFor(base.calls.defense, 60, eta));
+              rolls += 1;
+              const face = first.check.roll.raw;
+              expect(first.check.margin).toBe(oneRollMarginAt(ONE_ROLL_FILED, { awareness, trait, from, face }));
+              expect(first.check.margin).toBe(marginOf(face, awareness, trait, from, ONE_ROLL_FILED.target));
+              expect(first.check.band).toBe(bandOf(first.check.margin));
+              expect(first.r10).toBe(Math.round((eta - tick) * 10));
+              expect(first.check.roll.rngLabel).toBe(`x3-${awareness}-${String(trait)}/sight/t${tick.toFixed(1)}/dl-x:${label}`);
+              const want = JSON.stringify(first.check);
+              for (const [n, defense] of permuted.entries()) {
+                if (n % 9 !== awareness % 9) continue;
+                expect(JSON.stringify(drawOneRoll(ctxFor(defense, 60, eta)).check), `call ${n}`).toBe(want);
+              }
+              for (const others of [1, 30, 99]) expect(JSON.stringify(drawOneRoll(ctxFor(base.calls.defense, others, eta)).check), `others ${others}`).toBe(want);
+              // His remaining time: the CHECK is the same at any arrival; only the tenths the book reads move.
+              for (const later of [eta + 0.5, eta + 3.0]) {
+                const moved = drawOneRoll(ctxFor(base.calls.defense, 60, later));
+                expect(JSON.stringify(moved.check)).toBe(want);
+                expect(moved.r10).toBe(Math.round((later - tick) * 10));
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(rolls).toBe(7 * 2 * 3 * 5 * 2);
+  });
+
+  it("X3: the CHECK carries each term as a named modifier, a zero term left off and no closeness term, against the target", () => {
+    const qb = makePlayer("qbx", "Roll Test", "QB", { awareness: 82 }, ["pocketAwareness"]);
+    const ctx = (from: LookFrom, tick: number, eta: number, who: PlayerState = qb): OneRollContext => ({
+      tunables: J10_TUNABLES,
+      registration: ONE_ROLL_FILED,
+      qb: who,
+      rusher: playerId("dl-x"),
+      from,
+      tick,
+      etaTick: eta,
+      label: "sense",
+      sightRng: sightFork("terms"),
+      defense: buildScenario().calls.defense,
+    });
+    const front = drawOneRoll(ctx("FRONT", 1.0, 1.4)).check;
+    expect(front.roll.modifiers).toEqual([
+      { source: "QB awareness (one roll)", attr: ATTR.awareness, value: 16 },
+      { source: "Trait: pocketAwareness (one roll)", trait: TRAIT.pocketAwareness, value: 10 },
+      { source: "from FRONT (one roll)", value: 20 },
+    ]);
+    expect(front).toMatchObject({ checkKind: "pocket_sense", actors: [qb.bio.id, playerId("dl-x")], target: 36, testsAttrs: [ATTR.awareness] });
+    expect(front.roll.die).toBe("d100");
+    expect(front.roll.total).toBe(front.roll.raw + 46);
+    expect(front.margin).toBe(front.roll.total - 36);
+    expect(front.tier).toBe(tierFor(J10_TUNABLES, front.margin));
+    // SIDE's term is zero and left off, as every roll's zero modifiers are; no closeness at any remaining time.
+    for (const eta of [1.1, 1.5, 3.0, 9.0]) {
+      expect(drawOneRoll(ctx("SIDE", 1.0, eta)).check.roll.modifiers.map((m) => m.source)).toEqual(["QB awareness (one roll)", "Trait: pocketAwareness (one roll)"]);
+    }
+    expect(drawOneRoll(ctx("BEHIND", 0.5, 3.0)).check.roll.modifiers.map((m) => [m.source, m.value])).toEqual([
+      ["QB awareness (one roll)", 16],
+      ["Trait: pocketAwareness (one roll)", 10],
+      ["from BEHIND (one roll)", -30],
+    ]);
+    // Awareness 2 is 0 on the roll and no trait: SIDE's roll has no modifier at all.
+    const plain = makePlayer("qby", "Roll Test", "QB", { awareness: 2 }, []);
+    expect(drawOneRoll(ctx("SIDE", 1.0, 2.0, plain)).check.roll.modifiers).toEqual([]);
+  });
+});
+
+// --- 2. the book ------------------------------------------------------------------------------------------
+
+/** A log that keeps the rolls a book writes (the book writes nothing else). */
+function stubLog(): { readonly log: PlayEventLog; readonly rolls: PocketSenseEmission[] } {
+  const rolls: PocketSenseEmission[] = [];
+  return { log: { pocketSense: (c: PocketSenseEmission) => void rolls.push(c) } as unknown as PlayEventLog, rolls };
+}
+function threat(rusher: string, etaTick: number, approach: ThreatApproach | undefined, alignment: RushAlignment = "EDGE"): RushThreat {
+  return { rusher: playerId(rusher), alignment, wonAtTick: 0, etaTick, rollRef: `ref-${rusher}`, origin: "WON_REP", ...(approach === undefined ? {} : { approach }) };
+}
+const DECLARED = [
+  ["a", "EDGE"],
+  ["b", "INTERIOR"],
+  ["c", "EDGE"],
+  ["d", "INTERIOR"],
+] as const;
+/**
+ * A book under ONE_ROLL at `target`, on a card that declares the given rushers' alignments, with the alarm when
+ * given; another registration when given (`null` for none, FIRST_LOOK's book).
+ */
+function oneRollBook(
+  target: number,
+  declared: readonly (readonly [string, RushAlignment | undefined])[] = DECLARED,
+  alarm?: AlarmTunables,
+  other?: OneRollRegistration | LooksRegistration | null,
+): { readonly book: SightBook; readonly rolls: PocketSenseEmission[] } {
+  const registration = other === undefined ? oneRollAt(target) : (other ?? undefined);
+  const { log, rolls } = stubLog();
+  const base = buildScenario();
+  const rush = declared.map(([id, alignment]) => ({ rusher: playerId(id), move: "SPEED" as const, ...(alignment === undefined ? {} : { alignment }) }));
+  const defense: DefensivePlayCall = { ...base.calls.defense, rush, shownRush: rush };
+  const qb = base.state.players[String(base.state.quarterback)]!;
+  const book = new SightBook({ tunables: J10_TUNABLES, registration, ...(alarm === undefined ? {} : { alarm }), qb, sightRng: sightFork("book"), defense, log });
+  return { book, rolls };
+}
+const who = (rolls: readonly PocketSenseEmission[]): string[] => rolls.map((c) => c.roll.rngLabel.slice("book/".length));
+const fromOfRoll = (c: PocketSenseEmission): string | undefined => c.roll.modifiers.find((m) => m.source.startsWith("from"))?.source;
+const p = (id: string) => playerId(id);
+
+describe("ADR-089 step 7, plan §2.9: the book under ONE_ROLL, seam by seam", () => {
+  it("qb1's terms are 26 on every roll (awareness 82 is 16, the trait 10), so a test sets a band by the face its label draws", () => {
+    const qb = buildScenario().state.players[String(buildScenario().state.quarterback)]!;
+    expect(Math.round(getAttr(qb.attributes.values, ATTR.awareness) / 5) + (qb.attributes.traits.has(TRAIT.pocketAwareness as unknown as string) ? 10 : 0)).toBe(QB1_TERMS);
+    const { book, rolls } = oneRollBook(36);
+    book.snapLooks([threat("a", 2.0, "FREE")]);
+    expect(rolls[0]!.roll.raw).toBe(faceAt(0, "a", "sense"));
+    expect(rolls[0]!.margin).toBe(faceAt(0, "a", "sense") + QB1_TERMS - 36);
+  });
+
+  it("the snap: one roll a threat on the list at t0.0, nearest first, then by the rusher's id, each a :sense CHECK; none at the top of a tick, for any man", () => {
+    const { book, rolls } = oneRollBook(NEVER_REGISTERS);
+    const list = [threat("d", 2.0, "FREE", "INTERIOR"), threat("c", 1.5, "FREE"), threat("b", 1.5, "FREE", "INTERIOR"), threat("a", 3.0, "FREE")];
+    book.snapLooks(list);
+    expect(who(rolls)).toEqual(["sight/t0.0/b:sense", "sight/t0.0/c:sense", "sight/t0.0/d:sense", "sight/t0.0/a:sense"]);
+    expect(rolls.map(fromOfRoll)).toEqual(["from FRONT (one roll)", undefined, "from FRONT (one roll)", undefined]);
+    expect(rolls.every((c) => c.band === "MISSED")).toBe(true);
+    // No top-of-tick roll: every man is unregistered, live and far out, tick after tick.
+    for (const tick of [0.5, 1.0]) book.topOfTickLooks(tick, list);
+    expect(rolls.length).toBe(4);
+    for (const r of ["a", "b", "c", "d"]) {
+      expect(book.isRegistered(p(r))).toBe(false);
+      expect(book.gradeAtContact(p(r))).toBe("NEVER");
+      expect(book.looksAt(p(r))).toBe(1);
+    }
+  });
+
+  it("memory: a registered man draws no roll at a later creation; a MISSED man rolls again at his next; none on or after his arrival; no fork label twice", () => {
+    const seen = oneRollBook(ALWAYS);
+    seen.book.snapLooks([threat("a", 2.0, "FREE")]);
+    expect(seen.book.gradeOf(p("a"))).toBe("EARLY");
+    seen.book.noteCreation(threat("a", 3.0, "ARC"), 1.0);
+    seen.book.beatLooks(1.0);
+    expect(seen.rolls.length).toBe(1);
+    expect(seen.book.gradeAtContact(p("a"))).toBe("EARLY");
+    const { book, rolls } = oneRollBook(NEVER_REGISTERS);
+    book.snapLooks([threat("b", 1.0, "THROUGH", "INTERIOR")]);
+    // His threat is shed and retired; a later won rep creates a new one: a new roll.
+    book.noteCreation(threat("b", 3.0, "THROUGH", "INTERIOR"), 1.5);
+    book.beatLooks(1.5);
+    expect(who(rolls)).toEqual(["sight/t0.0/b:sense", "sight/t1.5/b:sense"]);
+    expect(book.gradeAtContact(p("b"))).toBe("NEVER");
+    // A threat created on its own arrival tick: no roll.
+    book.noteCreation(threat("c", 2.0, "ARC"), 2.0);
+    book.beatLooks(2.0);
+    expect(rolls.length).toBe(2);
+    // Two creations of one man on one tick (his first record retired at once): one roll, no label twice.
+    book.noteCreation(threat("d", 3.0, "FREE", "INTERIOR"), 2.5);
+    book.noteCreation(threat("d", 3.5, "FREE", "INTERIOR"), 2.5);
+    book.beatLooks(2.5);
+    expect(who(rolls).slice(2)).toEqual(["sight/t2.5/d:sense"]);
+    // The line battle's rolls come out by remaining time, then id.
+    book.noteCreation(threat("c", 4.0, "ARC"), 3.0);
+    book.noteCreation(threat("a", 4.0, "ARC"), 3.0);
+    book.noteCreation(threat("b", 3.5, "THROUGH", "INTERIOR"), 3.0);
+    book.beatLooks(3.0);
+    expect(who(rolls).slice(3)).toEqual(["sight/t3.0/b:sense", "sight/t3.0/a:sense", "sight/t3.0/c:sense"]);
+  });
+
+  it("LATE: registered at the top of the first tick he is within half a second, never before, with no roll; at once when the roll comes that close; an arrived man's too", () => {
+    // a, FREE on the EDGE (SIDE, 0): a margin of -10 at the snap, 2.0 s out.
+    const lateA = faceAt(0, "a", "sense") + QB1_TERMS + 10;
+    const { book, rolls } = oneRollBook(lateA);
+    book.snapLooks([threat("a", 2.0, "FREE")]);
+    expect(rolls.map((c) => [c.band, c.margin])).toEqual([["LATE", -10]]);
+    expect(book.isRegistered(p("a"))).toBe(false);
+    for (const tick of [0.5, 1.0]) {
+      book.topOfTickLooks(tick, [threat("a", 2.0, "FREE")]);
+      expect(book.isRegistered(p("a")), `${tick}`).toBe(false);
+    }
+    book.topOfTickLooks(1.5, [threat("a", 2.0, "FREE")]);
+    expect(book.isRegistered(p("a"))).toBe(true);
+    expect(book.gradeOf(p("a"))).toBe("LATE");
+    expect(book.gradeAtContact(p("a"))).toBe("LATE");
+    expect(rolls.length).toBe(1);
+    // A LATE man off the list on his half-second tick is registered on the first tick his threat is on it, arrived or not.
+    const lateB = faceAt(0, "b", "sense") + QB1_TERMS + 20 + 1;
+    const off = oneRollBook(lateB);
+    off.book.snapLooks([threat("b", 1.0, "THROUGH", "INTERIOR")]);
+    expect(off.rolls.map((c) => [c.band, c.margin])).toEqual([["LATE", -1]]);
+    off.book.topOfTickLooks(0.5, []);
+    expect(off.book.isRegistered(p("b"))).toBe(false);
+    off.book.topOfTickLooks(1.0, [threat("b", 1.0, "THROUGH", "INTERIOR")]);
+    expect(off.book.gradeOf(p("b"))).toBe("LATE");
+    // A roll at the floor (-30), half a second out at a creation: LATE and registered at once.
+    const lateC = faceAt(1.0, "c", "sense") + QB1_TERMS + 0 + 30;
+    const near = oneRollBook(lateC);
+    near.book.noteCreation(threat("c", 1.5, "ARC"), 1.0);
+    near.book.beatLooks(1.0);
+    expect(near.rolls.map((c) => [c.band, c.margin])).toEqual([["LATE", -30]]);
+    expect(near.book.gradeOf(p("c"))).toBe("LATE");
+    // One below the floor: MISSED, and he stays unregistered on every later tick.
+    const missed = oneRollBook(lateC + 1);
+    missed.book.noteCreation(threat("c", 1.5, "ARC"), 1.0);
+    missed.book.beatLooks(1.0);
+    expect(missed.rolls.map((c) => [c.band, c.margin])).toEqual([["MISSED", -31]]);
+    for (const tick of [1.5, 2.0]) missed.book.topOfTickLooks(tick, [threat("c", 1.5, "ARC")]);
+    expect(missed.book.gradeAtContact(p("c"))).toBe("NEVER");
+  });
+
+  it("came round behind: unregistered, his :return rolls with BEHIND on his new remaining time, even after a :sense on the same tick; none when retired, none twice on a tick; a LATE wait goes with his sight", () => {
+    const { book, rolls } = oneRollBook(NEVER_REGISTERS);
+    book.noteCreation(threat("a", 3.0, "ARC"), 1.0);
+    book.beatLooks(1.0);
+    book.cameRoundBehind(1.0, [{ rusher: p("a"), threat: threat("a", 3.5, "ARC") }]);
+    expect(who(rolls)).toEqual(["sight/t1.0/a:sense", "sight/t1.0/a:return"]);
+    expect(rolls[1]!.roll.modifiers.map((m) => [m.source, m.value])).toEqual([
+      ["QB awareness (one roll)", 16],
+      ["Trait: pocketAwareness (one roll)", 10],
+      ["from BEHIND (one roll)", -30],
+    ]);
+    // A second move on the tick draws no second :return; a retired threat draws none.
+    book.cameRoundBehind(1.0, [{ rusher: p("a"), threat: threat("a", 4.0, "ARC") }]);
+    book.cameRoundBehind(1.5, [{ rusher: p("a"), threat: undefined }]);
+    expect(rolls.length).toBe(2);
+    // His next creation rolls with BEHIND.
+    book.noteCreation(threat("a", 4.0, "ARC"), 2.0);
+    book.beatLooks(2.0);
+    expect(who(rolls).slice(2)).toEqual(["sight/t2.0/a:sense"]);
+    expect(fromOfRoll(rolls[2]!)).toBe("from BEHIND (one roll)");
+    // Registered again by an EARLY :return: his grade stays his first registration's.
+    const back = oneRollBook(ALWAYS);
+    back.book.snapLooks([threat("c", 2.0, "ARC")]);
+    back.book.cameRoundBehind(0.5, [{ rusher: p("c"), threat: threat("c", 3.0, "ARC") }]);
+    expect(back.rolls.map((c) => c.band)).toEqual(["EARLY", "EARLY"]);
+    expect(back.book.isRegistered(p("c"))).toBe(true);
+    // A LATE wait goes with his sight: he comes round behind before his half second, his threat retired, and his
+    // new threat within half a second registers nothing.
+    const lateC = faceAt(0, "c", "sense") + QB1_TERMS + 10;
+    const lost = oneRollBook(lateC);
+    lost.book.snapLooks([threat("c", 2.0, "ARC")]);
+    expect(lost.rolls.map((c) => c.band)).toEqual(["LATE"]);
+    lost.book.cameRoundBehind(0.5, [{ rusher: p("c"), threat: undefined }]);
+    lost.book.topOfTickLooks(1.5, [threat("c", 2.0, "ARC")]);
+    expect(lost.book.isRegistered(p("c"))).toBe(false);
+    expect(lost.book.gradeAtContact(p("c"))).toBe("NEVER");
+  });
+
+  it("a bull rusher (PUSH) is EARLY with no roll and no CHECK: at his push window's first report, at his creation when the window reports none, on the list at the snap", () => {
+    const { book, rolls } = oneRollBook(NEVER_REGISTERS);
+    book.registerPush(p("c"), 1.0);
+    expect(book.gradeOf(p("c"))).toBe("EARLY");
+    book.noteCreation(threat("c", 3.0, "PUSH"), 2.0);
+    book.noteCreation(threat("a", 3.0, "PUSH"), 2.0);
+    book.beatLooks(2.0);
+    expect(rolls).toEqual([]);
+    expect(book.gradeOf(p("a"))).toBe("EARLY");
+    expect(book.isRegistered(p("a"))).toBe(true);
+    const snap = oneRollBook(NEVER_REGISTERS);
+    snap.book.snapLooks([threat("b", 2.0, "PUSH", "INTERIOR"), threat("d", 2.0, "FREE", "INTERIOR")]);
+    expect(who(snap.rolls)).toEqual(["sight/t0.0/d:sense"]);
+    expect(snap.book.gradeOf(p("b"))).toBe("EARLY");
+    expect(snap.book.looksAt(p("b"))).toBe(0);
+  });
+
+  it("refuses a roll at a man whose alignment the card does not declare (a bull rusher's registration too), and a threat with no approach", () => {
+    const { book } = oneRollBook(NEVER_REGISTERS, [["a", "EDGE"], ["b", undefined]]);
+    expect(() => book.snapLooks([threat("b", 2.0, "FREE")])).toThrow("whose alignment the card does not declare");
+    expect(() => book.snapLooks([threat("b", 2.0, "PUSH")])).toThrow("whose alignment the card does not declare");
+    expect(() => book.snapLooks([threat("a", 2.0, undefined)])).toThrow("whose threat carries no approach");
+  });
+});
+
+// --- 3. D20's moment, in the book ---------------------------------------------------------------------------
+
+describe("ADR-089 step 7, plan §2.9: D20's moment in the book (ADR:368)", () => {
+  const ALARM: AlarmTunables = SIGHT_J10.alarm!;
+  const align = (): RushAlignment => "EDGE";
+  const due = (book: SightBook, tick: number, list: readonly RushThreat[]): string[] => book.alarmsDue(tick, list, align).map((d) => String(d.rusher));
+
+  it("a snap registration's alarm on the first tick, a creation's one step after it, a bull rusher's one step after his window's first report; none for a LATE man, none after a return", () => {
+    const { book } = oneRollBook(ALWAYS, DECLARED, ALARM);
+    book.snapLooks([threat("a", 2.0, "FREE")]);
+    expect(book.alarmDueAt(p("a"))).toBe(0.5);
+    book.noteCreation(threat("b", 3.0, "THROUGH", "INTERIOR"), 1.0);
+    book.beatLooks(1.0);
+    expect(book.alarmDueAt(p("b"))).toBe(1.5);
+    book.registerPush(p("c"), 1.5);
+    expect(book.alarmDueAt(p("c"))).toBe(2.0);
+    // Registered again by an EARLY :return: no alarm of his own after it.
+    const back = oneRollBook(ALWAYS, DECLARED, ALARM);
+    back.book.snapLooks([threat("d", 1.0, "THROUGH", "INTERIOR")]);
+    back.book.cameRoundBehind(0.5, [{ rusher: p("d"), threat: threat("d", 2.0, "THROUGH", "INTERIOR") }]);
+    expect(back.book.alarmOf(p("d"))).toBe("DROPPED");
+    expect(back.book.isRegistered(p("d"))).toBe(true);
+    expect(due(back.book, 1.0, [threat("d", 2.0, "THROUGH", "INTERIOR")])).toEqual([]);
+    // A LATE man, registered at his half second: no alarm.
+    const lateA = faceAt(0, "a", "sense") + QB1_TERMS + 10;
+    const late = oneRollBook(lateA, DECLARED, ALARM);
+    late.book.snapLooks([threat("a", 2.0, "FREE")]);
+    late.book.topOfTickLooks(1.5, [threat("a", 2.0, "FREE")]);
+    expect(late.book.gradeOf(p("a"))).toBe("LATE");
+    expect(late.book.alarmOf(p("a"))).toBeUndefined();
+  });
+
+  it("a man on the free-run clock at the snap, seen EARLY there: no tick yet; his alarm is due on the first tick his own remaining time is within 1.0 s, never at the snap, waiting while he is farther out or off the list", () => {
+    expect(FREE_RUN_ALARM_WITHIN_TENTHS).toBe(10);
+    const { book } = oneRollBook(ALWAYS, DECLARED, ALARM);
+    const a = threat("a", 2.5, "FREE");
+    const b = threat("b", 2.5, "FREE", "INTERIOR");
+    book.snapLooks([a, b], new Set(["a"]));
+    expect(book.alarmOf(p("a"))).toBe("PENDING");
+    expect(book.alarmDueAt(p("a"))).toBeUndefined();
+    expect(book.alarmDueAt(p("b"))).toBe(0.5);
+    expect(due(book, 0.5, [a, b])).toEqual(["b"]);
+    book.fire(p("b"));
+    expect(due(book, 1.0, [a, b])).toEqual([]);
+    expect(due(book, 1.5, [])).toEqual([]);
+    expect(due(book, 1.5, [b])).toEqual([]);
+    expect(due(book, 1.5, [a, b])).toEqual(["a"]);
+    book.fold(p("a"));
+    expect(book.alarmOf(p("a"))).toBe("FOLDED");
+    // Within 1.0 s by whole tenths: at 1.1 s out he waits, at 1.0 s he is due, and so is a man already closer.
+    for (const [eta, tick, want] of [[2.1, 1.0, false], [2.0, 1.0, true], [1.2, 1.0, true]] as const) {
+      const one = oneRollBook(ALWAYS, DECLARED, ALARM);
+      one.book.snapLooks([threat("c", eta, "FREE")], new Set(["c"]));
+      expect(due(one.book, tick, [threat("c", eta, "FREE")]), `${eta} at ${tick}`).toEqual(want ? ["c"] : []);
+    }
+    // A free runner who comes round behind before it: his alarm is dropped.
+    const ret = oneRollBook(ALWAYS, DECLARED, ALARM);
+    ret.book.snapLooks([threat("c", 3.0, "ARC")], new Set(["c"]));
+    ret.book.cameRoundBehind(0.5, [{ rusher: p("c"), threat: threat("c", 2.0, "ARC") }]);
+    expect(ret.book.alarmOf(p("c"))).toBe("DROPPED");
+    expect(due(ret.book, 1.0, [threat("c", 2.0, "ARC")])).toEqual([]);
+  });
+
+  it("a won rep that creates a new threat for a free runner still waiting moves his alarm to that threat's moment, one step after its tick", () => {
+    const { book } = oneRollBook(ALWAYS, DECLARED, ALARM);
+    book.snapLooks([threat("a", 3.0, "FREE")], new Set(["a"]));
+    expect(book.alarmDueAt(p("a"))).toBeUndefined();
+    book.noteCreation(threat("a", 3.0, "ARC"), 1.0);
+    book.beatLooks(1.0);
+    expect(book.alarmDueAt(p("a"))).toBe(1.5);
+    expect(due(book, 1.5, [threat("a", 3.0, "ARC")])).toEqual(["a"]);
+  });
+
+  it("under the looks and under FIRST_LOOK the free-run set is not read: a snap registration's alarm is on the first tick", () => {
+    const looks = oneRollBook(ALWAYS, DECLARED, ALARM, { ...LOOKS_FILED, target: ALWAYS });
+    looks.book.snapLooks([threat("a", 2.5, "FREE")], new Set(["a"]));
+    expect(looks.book.alarmDueAt(p("a"))).toBe(0.5);
+    const first = oneRollBook(ALWAYS, DECLARED, ALARM, null);
+    first.book.snapLooks([threat("a", 2.5, "FREE")], new Set(["a"]));
+    expect(first.book.alarmDueAt(p("a"))).toBe(0.5);
+  });
+});
+
+// --- 4. the readers' readings ---------------------------------------------------------------------------------
+
+describe("ADR-089 step 7, plan §2.9: the readers' readings under ONE_ROLL (revision 2's table, ADR:788-792)", () => {
+  it("ONE_ROLL_READERS: one read fewer for a LATE setter, NO_CHOICE, PHYSICAL, frozen; the overlay's ONE_ROLL carries its target and its floor only", () => {
+    expect(ONE_ROLL_READERS).toEqual({ latePenalty: { readCapacityDelta: -1 }, never: "NO_CHOICE", readPenalty: "PHYSICAL" });
+    expect(Object.isFrozen(ONE_ROLL_READERS) && Object.isFrozen(ONE_ROLL_READERS.latePenalty)).toBe(true);
+    expect(Object.keys(ONE_ROLL_FILED).sort()).toEqual(["kind", "lateFloor", "target"]);
+    // They are the looks' recommended readings, so arms J8 and J9 stay readings of the looks only.
+    expect(ONE_ROLL_READERS).toEqual({ latePenalty: LOOKS_FILED.latePenalty, never: LOOKS_FILED.never, readPenalty: LOOKS_FILED.readPenalty });
+  });
+
+  it("sightReadsOf over the one roll's book: a LATE man registered at the top of the tick sets must act and costs one read on its own tick; an EARLY setter none; the published status read; a throw on a NEVER man's arrival tick stands", () => {
+    const T = J10_TUNABLES;
+    expect(T.arrival.collapsingWithinSeconds, "a, half a second out at 1.5, is within must act's window").toBeGreaterThanOrEqual(0.5);
+    const lateA = faceAt(0, "a", "sense") + QB1_TERMS + 10;
+    const { book } = oneRollBook(lateA);
+    const a = threat("a", 2.0, "FREE");
+    const b = threat("b", 1.5, "THROUGH", "INTERIOR");
+    book.snapLooks([a]);
+    book.topOfTickLooks(1.5, [a]);
+    const reads = (over: { readonly threats: readonly RushThreat[]; readonly mustActStood?: boolean }) =>
+      sightReadsOf({
+        tunables: T,
+        registration: ONE_ROLL_READERS,
+        forcing: "PER_RUSHER",
+        tick: 1.5,
+        threats: over.threats,
+        sight: book,
+        mustActStood: over.mustActStood ?? false,
+        published: "IMMEDIATE",
+        statusInputs: { highest: 0, previousBands: [] },
+      });
+    // b, never rolled for, arrives on the tick unregistered: he sets nothing, and the throw stands (NO_CHOICE).
+    const late = reads({ threats: [a, b] });
+    expect(late.registered.map((t) => String(t.rusher))).toEqual(["a"]);
+    expect(String(late.setter?.rusher)).toBe("a");
+    expect(late.lateDelta).toBe(-1);
+    expect(late.readStatus).toBe("IMMEDIATE");
+    expect(late.noDesperationThrow).toBe(false);
+    expect(reads({ threats: [a, b], mustActStood: true }).lateDelta).toBe(0);
+    const early = oneRollBook(ALWAYS);
+    early.book.snapLooks([a]);
+    expect(sightReadsOf({ tunables: T, registration: ONE_ROLL_READERS, forcing: "PER_RUSHER", tick: 1.5, threats: [a], sight: early.book, mustActStood: false, published: "CLEAN", statusInputs: { highest: 0, previousBands: [] } }).lateDelta).toBe(0);
+  });
+});
+
+// --- 5. in play ---------------------------------------------------------------------------------------------
+
+type Seam = "snap" | "beat" | "return";
+interface Due {
+  readonly seam: Seam;
+  readonly rusher: string;
+  readonly tick: number;
+  readonly label: LookLabel;
+  readonly from: LookFrom;
+  readonly r10: number;
+  readonly approach: string | undefined;
+  readonly origin: string;
+}
+interface Tracked {
+  readonly eta: number;
+  readonly approach: string | undefined;
+  readonly alignment: string;
+  readonly origin: string;
+}
+/** What a corpus reached, to show no seam's test is empty. */
+type Coverage = Record<string, number>;
+const bump = (c: Coverage, k: string, by = 1): void => {
+  c[k] = (c[k] ?? 0) + by;
+};
+const isLineBattle = (e: MatchEventEnvelope): boolean =>
+  e.event.type === "RUSH_THREAT" || (e.event.type === "CHECK" && ["pass_rush_tick", "pass_rush_rep", "pass_rush_beat"].includes(e.event.payload.checkKind));
+const rollsOf = (play: Step7Play): Extract<Step7Record, { kind: "pocketSense" }>[] => play.records.flatMap((r) => (r.kind === "pocketSense" ? [r] : []));
+
+/** One play under `tunables`, every rusher's alignment declared, with what the spies saw on it. */
+function playLogged(state: MatchGameState, calls: PlayCalls, seed: string, tunables: Tunables): { readonly play: Step7Play; readonly calls: PlayCalls; readonly log: readonly LogEntry[] } {
+  H.log.length = 0;
+  const declared = withDeclaredAlignments(state, calls, tunables);
+  const play = playS7(state, declared, seed, tunables);
+  const log = [...H.log];
+  H.log.length = 0;
+  return { play, calls: declared, log };
+}
+
+/**
+ * One play's rolls, restated from its stream: the threats each publication leaves, the snap's list, the
+ * line battle's creations (a TRAVELLING for a man with no record; a record retired at once is none), and
+ * each STEP_UP's ARC men; registration from the rolls' own bands, the bull rushers' window reports and
+ * the LATE waits registered at the top of a tick on the list the book was handed (the spies' `top`).
+ * Compares every roll, whole, at its seam; every live hit's `seen` with his registration then, and every
+ * blocked catcher's with SEEN; and returns what the play reached.
+ */
+function restateOneRoll(
+  play: Step7Play,
+  args: { readonly state: MatchGameState; readonly calls: PlayCalls; readonly tunables: Tunables; readonly log: readonly LogEntry[]; readonly where: string },
+  coverage: Coverage,
+): void {
+  const { events } = play;
+  const rolls = rollsOf(play);
+  const where = args.where;
+  expect(play.records.length, where).toBe(rolls.length);
+  const reg = args.tunables.pocket.sight?.registration;
+  if (reg?.kind !== "ONE_ROLL") throw new Error("restateOneRoll: not a tree with the one roll");
+  const qb = args.state.players[String(args.state.quarterback)]!;
+  const declared = new Map(args.calls.defense.rush.map((r) => [String(r.rusher), r.alignment]));
+  const awarenessMod = Math.round(getAttr(qb.attributes.values, ATTR.awareness) / M7.awarenessDivisor);
+  const hasTrait = qb.attributes.traits.has(TRAIT.pocketAwareness as unknown as string);
+  const rushLabel = events.flatMap((e) => (e.event.type === "CHECK" && e.event.payload.roll !== undefined && e.event.payload.roll.rngLabel.includes("/rush/") ? [e.event.payload.roll.rngLabel] : []))[0];
+  const prefix = rushLabel === undefined ? undefined : rushLabel.slice(0, rushLabel.indexOf("/rush/"));
+  const pushes = args.log.flatMap((e) => (e.kind === "push" ? [e] : []));
+  const tops = new Map<string, Extract<LogEntry, { kind: "top" }>>();
+  for (const e of args.log) {
+    if (e.kind !== "top") continue;
+    expect(tops.has(e.tick.toFixed(1)), `${where}: one top of tick ${e.tick}`).toBe(false);
+    tops.set(e.tick.toFixed(1), e);
+  }
+
+  const threats = new Map<string, Tracked>();
+  const registered = new Set<string>();
+  const grade = new Map<string, "EARLY" | "LATE">();
+  const behind = new Set<string>();
+  const pending = new Set<string>();
+  const missed = new Set<string>();
+  const drawn = new Set<string>();
+  let next = 0;
+
+  const register = (r: string, band: "EARLY" | "LATE"): void => {
+    registered.add(r);
+    if (!grade.has(r)) grade.set(r, band);
+  };
+  const dueOf = (seam: Seam, rusher: string, tick: number, label: LookLabel): Due => {
+    const th = threats.get(rusher)!;
+    expect(declared.get(rusher), `${where}: ${rusher}'s alignment declared`).toBe(th.alignment);
+    return {
+      seam,
+      rusher,
+      tick,
+      label,
+      from: behind.has(rusher) ? "BEHIND" : fromClassOf(th.approach, th.alignment),
+      r10: Math.round((th.eta - tick) * 10),
+      origin: th.origin,
+      approach: th.approach,
+    };
+  };
+  const order = (a: Due, b: Due): number => a.r10 - b.r10 || a.rusher.localeCompare(b.rusher);
+  const seam = (dues: Due[], seq: number, atTick: number | undefined): void => {
+    dues.sort(order);
+    const rolling: Due[] = [];
+    for (const d of dues) {
+      if (d.label === "sense" && d.approach === "PUSH") {
+        // A bull rusher's threat: EARLY with no roll and no CHECK (revision 2; M7 rolls none for him).
+        pending.delete(d.rusher);
+        register(d.rusher, "EARLY");
+        bump(coverage, `PUSH at its ${d.seam}, no roll`);
+        continue;
+      }
+      const key = `t${d.tick.toFixed(1)}/${d.rusher}:${d.label}`;
+      if (drawn.has(key)) {
+        bump(coverage, "a label drawn already");
+        continue;
+      }
+      if (d.label === "return" && drawn.has(`t${d.tick.toFixed(1)}/${d.rusher}:sense`)) bump(coverage, "return on his :sense tick");
+      drawn.add(key);
+      rolling.push(d);
+    }
+    const got: typeof rolls = [];
+    while (next < rolls.length && rolls[next]!.at.seq === seq) got.push(rolls[next++]!);
+    const rollPrefix = got[0]?.payload.roll.rngLabel.slice(0, got[0].payload.roll.rngLabel.indexOf("/sight/"));
+    const want = rolling.map((d, k) => {
+      const raw = got[k]?.payload.roll.raw ?? 0;
+      const modifiers: RollModifier[] = [
+        { source: `${qb.bio.position} awareness (one roll)`, attr: ATTR.awareness, value: awarenessMod },
+        ...(hasTrait ? [{ source: "Trait: pocketAwareness (one roll)", trait: TRAIT.pocketAwareness, value: M7.traitBonus }] : []),
+        { source: `from ${d.from} (one roll)`, value: M7.fromTerm[d.from] },
+      ].filter((m) => m.value !== 0);
+      const total = raw + modifiers.reduce((s, m) => s + m.value, 0);
+      const margin = total - reg.target;
+      const payload: PocketSensePayload = {
+        checkKind: "pocket_sense",
+        actors: [qb.bio.id, playerId(d.rusher)],
+        roll: { die: "d100", raw, modifiers, total, rngLabel: `${prefix ?? rollPrefix ?? "?"}/sight/t${d.tick.toFixed(1)}/${d.rusher}:${d.label}` },
+        tier: tierFor(args.tunables, margin),
+        margin,
+        testsAttrs: [ATTR.awareness],
+        target: reg.target,
+        band: bandOf(margin),
+      };
+      return { kind: "pocketSense", payload, at: { seq, tick: atTick } };
+    });
+    expect(got, `${where} at seq ${seq}`).toEqual(want);
+    for (const [k, d] of rolling.entries()) {
+      const band = got[k]!.payload.band;
+      expect(got[k]!.payload.roll.raw).toBeGreaterThanOrEqual(1);
+      expect(got[k]!.payload.roll.raw).toBeLessThanOrEqual(100);
+      if (missed.has(d.rusher)) bump(coverage, "MISSED, then rolled again");
+      pending.delete(d.rusher);
+      if (band === "EARLY") register(d.rusher, "EARLY");
+      else if (band === "LATE") {
+        if (d.r10 <= LATE_WITHIN_TENTHS) {
+          register(d.rusher, "LATE");
+          bump(coverage, "LATE at once");
+        } else {
+          pending.add(d.rusher);
+          bump(coverage, "LATE waits");
+        }
+      } else missed.add(d.rusher);
+      bump(coverage, `rolls ${d.seam}`);
+      bump(coverage, `band ${band}`);
+      bump(coverage, `from ${d.from}`);
+      if (d.seam === "beat") bump(coverage, `beat ${d.origin === "WON_REP" ? "won rep" : "late block"}`);
+      if (d.from === "BEHIND" && d.label === "sense") bump(coverage, "sense BEHIND");
+    }
+    if (rolling.length >= 2) bump(coverage, `batch ${rolling[0]!.seam}`);
+  };
+  const apply = (e: MatchEventEnvelope): void => {
+    if (e.event.type === "QB_HIT" && e.event.payload.seen !== undefined) {
+      const r = String(e.event.payload.rusher);
+      if (e.event.payload.approach === "BLOCKED") {
+        // Step 6's leaf, SEEN, the one ONE_ROLL takes (E1's pair rule): a blocked catcher is seen, registered or not.
+        expect(e.event.payload.seen, `${where}: blocked ${r}`).toBe(true);
+        bump(coverage, "hit by a blocked catcher, seen");
+      } else {
+        expect(e.event.payload.seen, `${where}: ${r} at seq ${e.seq}`).toBe(registered.has(r));
+        bump(coverage, e.event.payload.seen ? `hit seen ${grade.get(r)}` : "hit unseen");
+      }
+    }
+    if (e.event.type !== "RUSH_THREAT") return;
+    const pl = e.event.payload;
+    const r = String(pl.rusher);
+    if (pl.state === "RESET") threats.delete(r);
+    else threats.set(r, { eta: pl.etaTick, approach: pl.approach, alignment: pl.alignment, origin: pl.origin });
+  };
+
+  let i = 0;
+  let lastSnap: number | undefined;
+  while (i < events.length && events[i]!.event.type !== "TICK") {
+    if (events[i]!.event.type === "RUSH_THREAT") lastSnap = events[i]!.seq;
+    apply(events[i]!);
+    i += 1;
+  }
+  if (lastSnap !== undefined) {
+    seam([...threats.keys()].filter((r) => threats.get(r)!.eta > EPS).map((r) => dueOf("snap", r, 0, "sense")), lastSnap + 1, undefined);
+  }
+  while (i < events.length) {
+    const tickEvent = events[i]!;
+    if (tickEvent.event.type !== "TICK") throw new Error(`${where}: expected a TICK at ${String(tickEvent.seq)}`);
+    const t = tickEvent.event.payload.tick;
+    let end = i + 1;
+    while (end < events.length && events[end]!.event.type !== "TICK") end += 1;
+    // The top of the tick: no roll; each LATE wait on the list the book was handed, within half a second (arrived
+    // or not), registered LATE.
+    const top = tops.get(t.toFixed(1));
+    const promote = (top?.list ?? []).filter((x) => pending.has(x.rusher) && !registered.has(x.rusher) && Math.round((x.eta - t) * 10) <= LATE_WITHIN_TENTHS);
+    expect([...(top?.promoted ?? [])].sort(), `${where} at ${t}`).toEqual(promote.map((x) => x.rusher).sort());
+    for (const x of promote) {
+      pending.delete(x.rusher);
+      register(x.rusher, "LATE");
+      bump(coverage, x.eta <= t + EPS ? "LATE registered on his arrival tick" : "LATE registered at his half second");
+    }
+    seam([], tickEvent.seq + 1, t);
+    i += 1;
+    while (i < end && events[i]!.event.type !== "POCKET_STATUS") apply(events[i++]!);
+    if (i < end) {
+      let last = events[i]!.seq;
+      i += 1;
+      for (const push of pushes) {
+        if (Math.abs(push.tick - t) > EPS) continue;
+        if (!registered.has(push.rusher)) bump(coverage, "PUSH registered at his window");
+        pending.delete(push.rusher);
+        register(push.rusher, "EARLY");
+      }
+      const created: string[] = [];
+      while (i < end && isLineBattle(events[i]!)) {
+        const e = events[i]!;
+        if (e.event.type === "RUSH_THREAT") {
+          const r = String(e.event.payload.rusher);
+          const state = e.event.payload.state;
+          if (state === "TRAVELLING" && !threats.has(r)) created.push(r);
+          if (state === "RESET" && created.includes(r)) {
+            created.splice(created.indexOf(r), 1);
+            bump(coverage, "created and retired at once");
+          }
+        }
+        apply(e);
+        last = e.seq;
+        i += 1;
+      }
+      if (created.some((r) => registered.has(r))) bump(coverage, "created registered, no roll");
+      seam(
+        created.filter((r) => threats.has(r) && !registered.has(r) && threats.get(r)!.eta > t + EPS).map((r) => dueOf("beat", r, t, "sense")),
+        last + 1,
+        t,
+      );
+    }
+    while (i < end) {
+      const e = events[i]!;
+      if (e.event.type === "QB_DECISION" && e.event.payload.choice === "STEP_UP") {
+        const round = [...threats.keys()].filter((r) => threats.get(r)!.approach === "ARC" && threats.get(r)!.eta > t + EPS);
+        for (const r of round) {
+          registered.delete(r);
+          behind.add(r);
+          pending.delete(r);
+        }
+        if (round.length > 0) bump(coverage, "step-ups with an ARC man");
+        let last = e.seq;
+        i += 1;
+        while (i < end && events[i]!.event.type === "RUSH_THREAT") {
+          apply(events[i]!);
+          last = events[i]!.seq;
+          i += 1;
+        }
+        const live = round.filter((r) => threats.has(r) && threats.get(r)!.eta > t + EPS);
+        bump(coverage, "no return, retired", round.length - live.length);
+        seam(live.map((r) => dueOf("return", r, t, "return")), last + 1, t);
+        continue;
+      }
+      apply(e);
+      i += 1;
+    }
+  }
+  expect(next, `${where}: every roll restated`).toBe(rolls.length);
+  bump(coverage, "plays");
+}
+
+const toPlay = (f: ReturnType<typeof frontWithPicture>): { state: MatchGameState; calls: PlayCalls } => ({ state: f.scenario.state, calls: f.calls });
+/** The front with two extras, both declared on the EDGE and pictured there. */
+function edgeBlitzer(): { state: MatchGameState; calls: PlayCalls } {
+  const f = frontWithPicture({ extras: 2 });
+  const edge = <R extends { readonly rusher: DefensivePlayCall["rush"][number]["rusher"] }>(r: R): R => (String(r.rusher).startsWith("blz") ? { ...r, alignment: "EDGE" as const } : r);
+  const calls: PlayCalls = { ...f.calls, defense: { ...f.calls.defense, rush: f.calls.defense.rush.map(edge), shownRush: f.calls.defense.shownRush.map(edge) } };
+  return { state: f.scenario.state, calls: withPicture(f.scenario.state, calls) };
+}
+type Scenarios = readonly (readonly [string, () => { state: MatchGameState; calls: PlayCalls }])[];
+const FRONTS: Scenarios = [
+  ["front", () => toPlay(frontWithPicture())],
+  ["front +2", () => toPlay(frontWithPicture({ extras: 2 }))],
+  ["front +2, a stunt", () => toPlay(frontWithPicture({ extras: 2, stunts: [{ penetrator: playerId("dt1"), looper: playerId("de1"), complexity: "T_E" }] }))],
+  ["front +2, the extras on the edge", edgeBlitzer],
+];
+const PICTURED: Scenarios = PASS_FIXTURES.map(([name, build]) => [
+  `${name}, pictured`,
+  () => {
+    const { state, calls } = build();
+    return { state, calls: withPicture(state, calls) };
+  },
+] as const);
+
+/**
+ * The one roll alone: step 7's tree at four targets, H0's tree (its fronts), the step-up delay, the shed delay, the
+ * fast beat, and half-second travel (a creation's roll within the half second).
+ */
+function corpora(): readonly { readonly name: string; readonly tunables: Tunables; readonly scenarios: Scenarios; readonly seeds: number }[] {
+  return [
+    { name: "the one roll", tunables: s7wAt(ONE_ROLL_FILED.target), scenarios: PASS_FIXTURES, seeds: 12 },
+    { name: "the one roll at 60", tunables: s7wAt(60), scenarios: PASS_FIXTURES, seeds: 12 },
+    { name: "every roll EARLY", tunables: s7wAt(ALWAYS), scenarios: PASS_FIXTURES, seeds: 4 },
+    { name: "every roll MISSED", tunables: s7wAt(NEVER_REGISTERS), scenarios: PASS_FIXTURES, seeds: 10 },
+    { name: "on H0's tree", tunables: h0At(ONE_ROLL_FILED.target), scenarios: FRONTS, seeds: 25 },
+    { name: "on H0's tree at 60", tunables: h0At(60), scenarios: FRONTS, seeds: 25 },
+    { name: "on H0's tree, every roll MISSED", tunables: h0At(NEVER_REGISTERS), scenarios: [...FRONTS, ...PICTURED], seeds: 10 },
+    { name: "a 2 s step-up delay", tunables: withStepUpDelay(s7wAt(ONE_ROLL_FILED.target), 2.0), scenarios: PASS_FIXTURES, seeds: 10 },
+    { name: "a 2 s step-up delay at 60", tunables: withStepUpDelay(s7wAt(60), 2.0), scenarios: PASS_FIXTURES, seeds: 10 },
+    { name: "on H0's tree, a 2 s step-up delay at 60", tunables: withStepUpDelay(h0At(60), 2.0), scenarios: FRONTS, seeds: 20 },
+    { name: "on H0's tree, a 1.5 s shed delay, every roll MISSED", tunables: withShedDelay(h0At(NEVER_REGISTERS), 1.5), scenarios: FRONTS, seeds: 20 },
+    { name: "the fast beat", tunables: withFastBeat(s7wAt(ONE_ROLL_FILED.target)), scenarios: [["bull rush", buildBullRushScenario], ["base", () => buildScenario()]], seeds: 60 },
+    { name: "half-second travel at 60", tunables: withShortTravel(s7wAt(60)), scenarios: PASS_FIXTURES, seeds: 10 },
+    { name: "on H0's tree, half-second travel at 60", tunables: withShortTravel(h0At(60)), scenarios: FRONTS, seeds: 20 },
+  ];
+}
+
+describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the stream", () => {
+  it("every roll of every play is revision 2's: at the snap, at a creation and at a step-up's :return, in order, with its terms and band; each LATE wait registered on its tick; each hit's seen by his registration", () => {
+    const coverage: Coverage = {};
+    for (const { name, tunables, scenarios, seeds } of corpora()) {
+      for (const [fixture, build] of scenarios) {
+        for (let i = 0; i < seeds; i++) {
+          const { state, calls } = build();
+          const where = `${name}, ${fixture}, ${i}`;
+          const { play, calls: declared, log } = playLogged(state, calls, `one-roll-${name}-${fixture}-${i}`, tunables);
+          restateOneRoll(play, { state, calls: declared, tunables, log, where }, coverage);
+        }
+      }
+    }
+    // MEASURED on these seeds: see the stage note (part-2.9.md).
+    for (const k of [
+      "rolls snap",
+      "rolls beat",
+      "rolls return",
+      "band EARLY",
+      "band LATE",
+      "band MISSED",
+      "from FRONT",
+      "from SIDE",
+      "from BEHIND",
+      "sense BEHIND",
+      "beat won rep",
+      "beat late block",
+      "batch snap",
+      "batch beat",
+      "LATE at once",
+      "LATE waits",
+      "LATE registered at his half second",
+      "PUSH registered at his window",
+      "PUSH at its beat, no roll",
+      "created registered, no roll",
+      "MISSED, then rolled again",
+      "step-ups with an ARC man",
+      "hit seen EARLY",
+      "hit seen LATE",
+      "hit unseen",
+      "LATE registered on his arrival tick",
+      "return on his :sense tick",
+      "no return, retired",
+      "created and retired at once",
+    ]) {
+      expect(coverage[k] ?? 0, `${k}: ${JSON.stringify(coverage)}`).toBeGreaterThan(0);
+    }
+    expect(coverage["a label drawn already"] ?? 0).toBe(0);
+  });
+
+  it("the readers read revision 2's readings: ONE_ROLL_READERS on every tick, the published status, no throw held back; one read fewer exactly when a LATE man sets must act on its own tick", () => {
+    let reads = 0;
+    let penalties = 0;
+    for (const { tunables, scenarios, seeds } of [
+      { tunables: s7wAt(60), scenarios: PASS_FIXTURES, seeds: 12 },
+      { tunables: h0At(60), scenarios: FRONTS, seeds: 25 },
+      { tunables: J10_H0_TUNABLES, scenarios: FRONTS, seeds: 10 },
+    ]) {
+      for (const [fixture, build] of scenarios) {
+        for (let i = 0; i < seeds; i++) {
+          const { state, calls } = build();
+          const { log } = playLogged(state, calls, `one-roll-reads-${fixture}-${i}`, tunables);
+          for (const e of log) {
+            if (e.kind !== "reads") continue;
+            reads += 1;
+            expect(e.registration).toBe(ONE_ROLL_READERS);
+            expect(e.samePublished).toBe(true);
+            expect(e.noDesperationThrow).toBe(false);
+            const want = e.forcing === "PER_RUSHER" && !e.mustActStood && e.setterGrade === "LATE" ? -1 : 0;
+            expect(e.lateDelta, `${fixture} ${i} at ${e.tick}`).toBe(want);
+            if (e.lateDelta === -1) penalties += 1;
+          }
+        }
+      }
+    }
+    // MEASURED on these seeds: see the stage note (part-2.9.md).
+    // 1378 reads and 18 penalties.
+    expect(reads).toBeGreaterThan(600);
+    expect(penalties).toBeGreaterThan(8);
+  });
+
+  it("D20's moment in play: a free runner seen EARLY at the snap has his alarm on the first tick within 1.0 s, never at the snap; every other snap alarm on the first tick; under the looks every snap alarm on the first tick", () => {
+    const counts = { d20: 0, waited: 0, due: 0, moved: 0, ended: 0, firstTick: 0, looksFree: 0 };
+    for (const [tunables, scenarios, seeds] of [
+      [J10_H0_TUNABLES, [...FRONTS, ...PICTURED], 30],
+      [J10_TUNABLES, PASS_FIXTURES, 30],
+    ] as const) {
+      for (const [fixture, build] of scenarios) {
+        for (let i = 0; i < seeds; i++) {
+          const { state, calls } = build();
+          const where = `${fixture} ${i}`;
+          const { log } = playLogged(state, calls, `one-roll-d20-${fixture}-${i}`, tunables);
+          const waiting = new Set<string>();
+          for (const e of log) {
+            if (e.kind === "snap" && e.pending) {
+              expect(e.grade, where).toBe("EARLY");
+              if (e.freeRun) {
+                expect(e.at, `${where}: ${e.rusher}`).toBeUndefined();
+                waiting.add(e.rusher);
+                counts.d20 += 1;
+              } else {
+                expect(e.at, `${where}: ${e.rusher}`).toBe(0.5);
+                counts.firstTick += 1;
+              }
+            }
+            if (e.kind === "d20") {
+              expect(waiting.has(e.rusher), `${where}: ${e.rusher}`).toBe(true);
+              expect(e.due, `${where}: ${e.rusher} at ${e.tick}, ${String(e.r10)} tenths`).toBe(e.r10 !== undefined && e.r10 <= FREE_RUN_ALARM_WITHIN_TENTHS);
+              if (e.due) counts.due += 1;
+              else counts.waited += 1;
+            }
+            if (e.kind === "moved") {
+              expect(waiting.has(e.rusher), where).toBe(true);
+              expect(e.at, where).toBe(Number((e.tick + 0.5).toFixed(1)));
+              counts.moved += 1;
+            }
+            if (e.kind === "end" && waiting.has(e.rusher)) {
+              waiting.delete(e.rusher);
+              counts.ended += 1;
+            }
+          }
+        }
+      }
+    }
+    // Under the looks (J0's block on H0's tree) the free-run set is not read: every snap alarm is on the first tick.
+    const j0h0 = withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED });
+    for (const [fixture, build] of FRONTS) {
+      for (let i = 0; i < 30; i++) {
+        const { state, calls } = build();
+        const { log } = playLogged(state, calls, `one-roll-d20-${fixture}-${i}`, j0h0);
+        for (const e of log) {
+          if (e.kind !== "snap" || !e.pending) continue;
+          expect(e.at).toBe(0.5);
+          if (e.freeRun) counts.looksFree += 1;
+        }
+      }
+    }
+    // MEASURED on these seeds: see the stage note (part-2.9.md).
+    // 199 free runners waiting, 160 readings waited and 223 due (a man due again when an earlier alarm's pick keeps
+    // the tick going), 187 ended, 3 other snap alarms on the first tick, 99 free runners under the looks; no won rep
+    // moved a waiting free runner's alarm in play (the book's test holds that seam).
+    expect(counts.d20, JSON.stringify(counts)).toBeGreaterThan(100);
+    expect(counts.due, JSON.stringify(counts)).toBeGreaterThan(100);
+    expect(counts.waited, JSON.stringify(counts)).toBeGreaterThan(80);
+    expect(counts.ended, JSON.stringify(counts)).toBeGreaterThan(90);
+    expect(counts.firstTick, JSON.stringify(counts)).toBeGreaterThan(0);
+    expect(counts.looksFree, JSON.stringify(counts)).toBeGreaterThan(50);
+  });
+
+  it("J10's whole tree: every roll carries the one roll's terms and labels, and a man he never registered gets no :contact pick at his hit", () => {
+    const CONTACT = /\/movement\/t(\d+\.\d)\/([^/:]+):contact$/;
+    let rolls = 0;
+    let unseen = 0;
+    let picks = 0;
+    for (const [tunables, scenarios, seeds] of [
+      [J10_TUNABLES, PASS_FIXTURES, 12],
+      [J10_H0_TUNABLES, [...FRONTS, ...PICTURED], 8],
+      [withStep7(S7_TUNABLES, { sight: { ...SIGHT_J10, registration: oneRollAt(70) } }), FRONTS, 20],
+      [withStep7(S7_TUNABLES, { sight: { ...SIGHT_J10, registration: oneRollAt(NEVER_REGISTERS) } }), [...FRONTS, ...PICTURED], 10],
+    ] as const) {
+      for (const [fixture, build] of scenarios) {
+        for (let i = 0; i < seeds; i++) {
+          const { state, calls } = build();
+          const where = `${fixture} ${i}`;
+          const { play } = playLogged(state, calls, `one-roll-j10-${fixture}-${i}`, tunables);
+          for (const r of rollsOf(play)) {
+            expect(r.payload.roll.rngLabel, where).toMatch(/\/sight\/t\d+\.\d\/[^/:]+:(sense|return)$/);
+            for (const m of r.payload.roll.modifiers) expect(m.source, where).toMatch(/\(one roll\)$/);
+            expect(r.payload.target, where).toBe(tunables.pocket.sight!.registration!.kind === "ONE_ROLL" ? (tunables.pocket.sight!.registration as OneRollRegistration).target : -1);
+            rolls += 1;
+          }
+          const contacts = play.events.flatMap((e) => {
+            const m = e.event.type === "CHECK" && e.event.payload.roll !== undefined ? CONTACT.exec(e.event.payload.roll.rngLabel) : null;
+            return m === null ? [] : [`${m[1]}/${m[2]}`];
+          });
+          picks += contacts.length;
+          for (const e of play.events) {
+            if (e.event.type !== "QB_HIT" || e.event.payload.seen !== false) continue;
+            const tick = (e.event as { tick?: number }).tick!;
+            expect(contacts, `${where}: ${String(e.event.payload.rusher)} at ${tick}`).not.toContain(`${tick.toFixed(1)}/${String(e.event.payload.rusher)}`);
+            unseen += 1;
+          }
+        }
+      }
+    }
+    // MEASURED on these seeds: see the stage note (part-2.9.md).
+    // 323 rolls, 47 unseen hits and 20 :contact picks.
+    expect(rolls).toBeGreaterThan(160);
+    expect(unseen).toBeGreaterThan(20);
+    expect(picks).toBeGreaterThan(10);
+  });
+
+  it("J10 keeps step 6's SEEN (E1's pair rule): every blocked catcher's hit is seen, a man the one roll never registered included", () => {
+    let blocked = 0;
+    let neverRegistered = 0;
+    for (const [tunables, scenarios, seeds] of [
+      [J10_H0_TUNABLES, [...FRONTS, ...PICTURED], 60],
+      [J10_TUNABLES, PASS_FIXTURES, 60],
+      [s7wAt(ONE_ROLL_FILED.target), PASS_FIXTURES, 60],
+      [h0At(ONE_ROLL_FILED.target), [...FRONTS, ...PICTURED], 60],
+    ] as const) {
+      expect(tunables.pocket.outs?.caughtSeen).toBe("SEEN");
+      for (const [fixture, build] of scenarios) {
+        for (let i = 0; i < seeds; i++) {
+          const { state, calls } = build();
+          const { play, log } = playLogged(state, calls, `one-roll-blocked-${fixture}-${i}`, tunables);
+          for (const e of play.events) {
+            if (e.event.type !== "QB_HIT" || e.event.payload.approach !== "BLOCKED") continue;
+            const r = String(e.event.payload.rusher);
+            expect(e.event.payload.seen, `${fixture} ${i}: ${r}`).toBe(true);
+            blocked += 1;
+            // No roll of his registered him before the hit, and no push window reported him: he was never registered.
+            const rolled = rollsOf(play).some((x) => String(x.payload.actors[1]) === r && x.at.seq < e.seq && x.payload.band !== "MISSED");
+            const pushed = log.some((x) => x.kind === "push" && x.rusher === r);
+            if (!rolled && !pushed) neverRegistered += 1;
+          }
+        }
+      }
+    }
+    // MEASURED on these seeds: see the stage note (part-2.9.md); 19 blocked catchers' hits, all 19 by a man never registered.
+    expect(blocked).toBeGreaterThan(8);
+    expect(neverRegistered).toBeGreaterThan(8);
+  });
+
+  it("a play whose every roll registers him EARLY is its base's, event for event (the trait's budget term kept), its rolls in the recorder only; where a roll is LATE or MISSED, the readers move the stream", () => {
+    let same = 0;
+    let moved = 0;
+    const pairs: readonly (readonly [Tunables, Tunables, Scenarios])[] = [
+      [s7wAt(ALWAYS), S7W_TUNABLES, PASS_FIXTURES],
+      [s7wAt(ONE_ROLL_FILED.target), S7W_TUNABLES, PASS_FIXTURES],
+      [s7wAt(60), S7W_TUNABLES, PASS_FIXTURES],
+      [h0At(ALWAYS), S7_TUNABLES, FRONTS],
+      [h0At(ONE_ROLL_FILED.target), S7_TUNABLES, FRONTS],
+      [h0At(60), S7_TUNABLES, FRONTS],
+      [s7wAt(NEVER_REGISTERS), S7W_TUNABLES, PASS_FIXTURES],
+      [h0At(NEVER_REGISTERS), S7_TUNABLES, FRONTS],
+    ];
+    for (const [arm, base, scenarios] of pairs) {
+      for (const [fixture, build] of scenarios) {
+        for (let i = 0; i < 15; i++) {
+          const { state, calls } = build();
+          const declared = withDeclaredAlignments(state, calls, arm);
+          const seed = `one-roll-same-${fixture}-${i}`;
+          const withRoll = playS7(state, declared, seed, arm);
+          const without = playS7(state, declared, seed, base);
+          expect(without.records).toEqual([]);
+          const equal = JSON.stringify(withRoll.events) === JSON.stringify(without.events);
+          if (rollsOf(withRoll).every((r) => r.payload.band === "EARLY")) {
+            expect(equal, `${fixture} ${i}`).toBe(true);
+            same += 1;
+          } else if (!equal) moved += 1;
+        }
+      }
+    }
+    // MEASURED on these seeds: see the stage note (part-2.9.md).
+    // 900 plays the same and 73 moved.
+    expect(same).toBeGreaterThan(450);
+    expect(moved).toBeGreaterThan(35);
+  });
+
+  it("rule 4 (determinism): the same seed gives the same stream and the same rolls, in the same order, under the one roll alone and J10", () => {
+    for (const { name, tunables, scenarios } of [...corpora(), { name: "J10", tunables: J10_TUNABLES, scenarios: PASS_FIXTURES }, { name: "J10 on H0's tree", tunables: J10_H0_TUNABLES, scenarios: FRONTS }]) {
+      for (const [fixture, build] of scenarios) {
+        for (let i = 0; i < 2; i++) {
+          const a = build();
+          const b = build();
+          const seed = `again-${name}-${fixture}-${i}`;
+          const first = playS7(a.state, withDeclaredAlignments(a.state, a.calls, tunables), seed, tunables);
+          const second = playS7(b.state, withDeclaredAlignments(b.state, b.calls, tunables), seed, tunables);
+          expect(JSON.stringify(second.events), `${name} ${fixture} ${i}`).toBe(JSON.stringify(first.events));
+          expect(JSON.stringify(second.records), `${name} ${fixture} ${i}`).toBe(JSON.stringify(first.records));
+        }
+      }
+    }
+  });
+
+  it("the gate: under the build's own petitions, and under step 7's with P13 withheld, J10 and the one roll alone are refused by P13 before any event, the recorder untouched; granted with no recorder a roll is refused by P13's name; J10 keeps step 6's SEEN", () => {
+    const { state, calls } = buildScenario();
+    for (const t of [J10_TUNABLES, J10_H0_TUNABLES, withStep7(S7W_TUNABLES, { sight: SIGHT_ONE_ROLL })]) {
+      const declared = withDeclaredAlignments(state, t === J10_H0_TUNABLES ? withPicture(state, calls) : calls, t);
+      const r = recorder7();
+      expect(() => simulatePassPlayWith(state, declared, "one-roll-gate", t, { petitions: { ...GRANTED_S7, P13: false }, step7Recorder: r })).toThrow(
+        "the registration ONE_ROLL (pocket.sight.registration) is refused until petition P13 is in contracts",
+      );
+      expect(() => simulatePassPlay(state, declared, "one-roll-gate", t)).toThrow("the registration ONE_ROLL (pocket.sight.registration) is refused until petition P13 is in contracts");
+      expect(r.records).toEqual([]);
+    }
+    let refused = 0;
+    let played = 0;
+    for (const [fixture, build] of PASS_FIXTURES) {
+      for (let i = 0; i < 4; i++) {
+        const b = build();
+        const d = withDeclaredAlignments(b.state, b.calls, J10_TUNABLES);
+        const seed = `one-roll-no-recorder-${fixture}-${i}`;
+        const rolled = rollsOf(playS7(b.state, d, seed, J10_TUNABLES)).length > 0;
+        const play = (): unknown => simulatePassPlayWith(b.state, d, seed, J10_TUNABLES, { petitions: GRANTED_S7 });
+        if (rolled) {
+          expect(play, `${fixture} ${i}`).toThrow("@ff/engine: a pocket_sense CHECK cannot be written: petition P13 is not in contracts (ADR-089 step 7)");
+          refused += 1;
+        } else {
+          played += 1;
+        }
+      }
+    }
+    // MEASURED on these seeds: 11 refused and 41 played with no roll.
+    expect(refused).toBeGreaterThan(5);
+    expect(played).toBeGreaterThan(20);
+    // E1's pair rule: under any registration but the looks the blocked catcher is step 6's SEEN; J10's tree keeps it.
+    expect(J10_TUNABLES.pocket.outs?.caughtSeen).toBe("SEEN");
+    expect(J0_TUNABLES.pocket.outs?.caughtSeen).toBe("UNSEEN_IF_UNREGISTERED");
+    const unseen = withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_J10 });
+    expect(() => playS7(state, withDeclaredAlignments(state, calls, unseen), "one-roll-pair", unseen)).toThrow(
+      "pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED on a tree carrying the sight block without its seen",
+    );
+    expect(played + refused).toBe(PASS_FIXTURES.length * 4);
+  });
+});

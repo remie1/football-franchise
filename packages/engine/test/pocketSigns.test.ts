@@ -14,8 +14,8 @@
  *    pick's die.
  * 2. The trait counted once: the pocketAwareness trait's 0.5 s budget term is left out under the LOOKS
  *    registration only (`traitTerm: false`); `legacy`, every bundle of steps 1 to 6, FIRST_LOOK (arm J2),
- *    a sight block with no registration (the part-alone arms J3 to J7) and the all-off tree keep it, one
- *    budget a play. Under the looks a play whose every look registers him EARLY is its base's with the
+ *    a sight block with no registration (the part-alone arms J3 to J7), the one roll (2.9: alone and arm
+ *    J10, whose registration is not the looks) and the all-off tree keep it, one budget a play. Under the looks a play whose every look registers him EARLY is its base's with the
  *    term at 0 (`withoutTraitBudget`), and some such plays part from the base that keeps it. The
  *    calibration half of the plan's "one test across both packages" is calibration's (its restatement,
  *    `calibration/src/pocket/s2Stream.ts`; plan §3.2).
@@ -111,6 +111,8 @@ import {
   J6W_TUNABLES,
   J7W_TUNABLES,
   J7_TUNABLES,
+  J10_H0_TUNABLES,
+  J10_TUNABLES,
   LOOKS_FILED,
   OUTS_UNSEEN,
   S7W_TUNABLES,
@@ -118,6 +120,7 @@ import {
   SIGHT_FILED,
   SIGHT_J0_BUILT,
   SIGHT_J7,
+  SIGHT_ONE_ROLL,
   playS7,
   withDeclaredAlignments,
   withQbRatings,
@@ -297,7 +300,7 @@ describe("ADR-089 step 7, 2.8: the trait counted once: its budget term is left o
     }
   });
 
-  it("in play: legacy, every bundle of steps 1 to 6, FIRST_LOOK (J2), no registration (J3 to J7 alone) and the all-off tree keep the term; J1 and J0 (the LOOKS registration) leave it out; one budget a play", () => {
+  it("in play: legacy, every bundle of steps 1 to 6, FIRST_LOOK (J2), no registration (J3 to J7 alone), the one roll (alone and J10) and the all-off tree keep the term; J1 and J0 (the LOOKS registration) leave it out; one budget a play", () => {
     const keep: readonly (readonly [string, Tunables, boolean])[] = [
       ...RULE_SETS.map(({ name, tunables }) => [name, tunables, false] as const),
       ["s4", S4_TUNABLES, false],
@@ -317,6 +320,9 @@ describe("ADR-089 step 7, 2.8: the trait counted once: its budget term is left o
       ["J6's block", J6W_TUNABLES, true],
       ["J7's block", J7W_TUNABLES, true],
       ["J7", J7_TUNABLES, true],
+      ["the one roll alone", withStep7(S7W_TUNABLES, { sight: SIGHT_ONE_ROLL }), true],
+      ["J10", J10_TUNABLES, true],
+      ["J10 on H0's tree", J10_H0_TUNABLES, true],
     ];
     const drop: readonly (readonly [string, Tunables])[] = [
       ["J1", J1_TUNABLES],

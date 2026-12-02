@@ -47,7 +47,10 @@
  * J3's the sidestep's, arm J4's block with the slide's trees the slide's six, arm J5's the step-up's
  * four, arm J6's the contact choice's two (SIDESTEP's appeal at contact beside the sidestep), and arm
  * J7's the signs' one (today's STAND_IN at must act; a table's HOLD row under the signs is ranked inside
- * the module, so it is not counted).
+ * the module, so it is not counted). 2.9's one roll adds no function the pass play reads:
+ * `ONE_ROLL_READERS` is a constant it reads, and `drawOneRoll`, `oneRollMarginAt` and `oneRollBand` are
+ * reached through the book; arm J10's block builds one book a play, and its readers and its parts read
+ * as theirs do.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -236,6 +239,7 @@ import {
   J5_TUNABLES,
   J6_TUNABLES,
   J7_TUNABLES,
+  J10_H0_TUNABLES,
   LOOKS_FILED,
   OUTS_UNSEEN,
   S7W_TUNABLES,
@@ -890,7 +894,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     callers: { home: withLineUp(fixture.inputs.callers.home), away: withLineUp(fixture.inputs.callers.away) },
   });
 
-  it("the module's function exports are plans 2.1's to 2.8's, and the pass play reads twenty-four of them, with the dodge's contest beside them", () => {
+  it("the module's function exports are plans 2.1's to 2.9's, and the pass play reads twenty-four of them, with the dodge's contest beside them", () => {
     const fns = Object.entries(sightModule as Record<string, unknown>).flatMap(([name, f]) => (typeof f === "function" ? [name] : [])).sort((a, b) => a.localeCompare(b));
     expect(fns).toEqual([
       "afterMoves",
@@ -902,12 +906,15 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
       "d36Order",
       "dodgeDelaySeconds",
       "drawLook",
+      "drawOneRoll",
       "holdAppealUnderSigns",
       "lookBand",
       "lookMarginAt",
       "lookPointOf",
       "lookRng",
       "mustActSetter",
+      "oneRollBand",
+      "oneRollMarginAt",
       "pushRegistrationTick",
       "rankApproachTable",
       "rankCleanSlide",
@@ -998,7 +1005,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     expect(named()).toEqual(zero());
   });
 
-  it("the spies are wired: arm J1's block calls 2.1's and 2.2's four (the bull rusher's registration reads his window; the readers read his sight each tick in the pocket), arm J2's the alarm's three, arm J3's the sidestep's four, arm J4's block with the slide's trees the slide's six, arm J5's the step-up's four (the next tick under the looks at a hard target), arm J6's the contact choice's two (and SIDESTEP's appeal at contact beside the sidestep), arm J7's the signs' one (today's STAND_IN at must act)", () => {
+  it("the spies are wired: arm J1's block calls 2.1's and 2.2's four (the bull rusher's registration reads his window; the readers read his sight each tick in the pocket), arm J2's the alarm's three, arm J3's the sidestep's four, arm J4's block with the slide's trees the slide's six, arm J5's the step-up's four (the next tick under the looks at a hard target), arm J6's the contact choice's two (and SIDESTEP's appeal at contact beside the sidestep), arm J7's the signs' one (today's STAND_IN at must act), arm J10's block one book a play, its readers and its parts", () => {
     for (const [, build] of [...PASS_FIXTURES, ["bull rush", buildBullRushScenario] as const]) {
       for (let i = 0; i < 30; i++) {
         const { state, calls } = build();
@@ -1157,6 +1164,20 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     expect(signed["assertStep7Built"]).toBe(appealed["assertStep7Built"]! + PASS_FIXTURES.length * 30);
     for (const [name] of STEP7_SPY_TABLE) {
       if (name !== "holdAppealUnderSigns" && name !== "assertStep7Built") expect(signed[name], name).toBe(appealed[name]);
+    }
+    // J10 on H0's tree (the one roll under every first-half part): the gate and one book a play (the one roll inside
+    // it), the readers each tick in the pocket, and the parts it carries as they read under the looks.
+    for (const [, build] of PASS_FIXTURES) {
+      for (let i = 0; i < 30; i++) {
+        const { state, calls } = build();
+        const pictured = withPicture(state, calls);
+        playS7(state, withDeclaredAlignments(state, pictured, J10_H0_TUNABLES), `isolation-s7-one-roll-${i}`, J10_H0_TUNABLES);
+      }
+    }
+    const rolled = named();
+    for (const name of ["assertStep7Built", "SightBook"]) expect(rolled[name], name).toBe(signed[name]! + PASS_FIXTURES.length * 30);
+    for (const name of ["sightReadsOf", "rankApproachTable", "mustActSetter", "stepUpDelaySeconds", "rankContactChoice"]) {
+      expect(rolled[name], name).toBeGreaterThan(signed[name]!);
     }
   });
 });

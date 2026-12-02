@@ -41,7 +41,11 @@
  * `SIGHT_LOOKS_STEP_UP` is a test block with no arm, the looks with the step-up sizing (a step-up
  * brings an unregistered THROUGH man to the next tick only under the looks). `SIGHT_J7` is arm J7's
  * (the rating signs alone), `J7_TUNABLES` on H0's tree and `J7W_TUNABLES` on `S7W_TUNABLES`;
- * `SIGHT_J0_BUILT` is J0's block without the signs, the tree the signs are paired against. A look
+ * `SIGHT_J0_BUILT` is J0's block without the signs, the tree the signs are paired against.
+ * `SIGHT_ONE_ROLL` is revision 2's one roll alone (a test block, no arm) and `SIGHT_J10` arm J10's block
+ * (J0's parts with the registration ONE_ROLL, plan §2.9), `J10_TUNABLES` on `S7W_TUNABLES` and
+ * `J10_H0_TUNABLES` on H0's tree, each with step 6's SEEN kept (the engine takes the unseen answer
+ * only with the looks), at the stand-in target `TEST_LOOK_TARGET`. A look
  * asserts that the card declared the alignment it reads (step-7 plan §2.1), and the hand-built
  * fixtures leave it out, so `withDeclaredAlignments` declares on each rusher the alignment the engine
  * resolves for him anyway: the same play.
@@ -380,6 +384,15 @@ export const SIGHT_J0_BUILT_NO_CHOICE: SightTunables = Object.freeze({
   tieBreak: "SLIDE_SIDE_THEN_FIRST_READ" as const,
   stepUpSizing: STEP_UP_SIZING_FILED,
 });
+
+/** A test block, no arm: revision 2's one roll alone (plan §2.9), no other part. */
+export const SIGHT_ONE_ROLL: SightTunables = Object.freeze({ registration: ONE_ROLL_FILED });
+/** Arm J10's block (plan §2.9): J0's parts with the registration ONE_ROLL, at the stand-in target. */
+export const SIGHT_J10: SightTunables = Object.freeze({ ...SIGHT_FILED, registration: ONE_ROLL_FILED });
+/** J10 on `S7W_TUNABLES` (no picture): step 6's SEEN kept, as ONE_ROLL takes no unseen answer. */
+export const J10_TUNABLES: Tunables = withStep7(S7W_TUNABLES, { sight: SIGHT_J10 });
+/** J10 on H0's tree (`S7_TUNABLES`; needs the picture): the free-run block's clock and the late blocks. */
+export const J10_H0_TUNABLES: Tunables = withStep7(S7_TUNABLES, { sight: SIGHT_J10 });
 
 /** Every petition granted, step 7's P13, P14, P15, P22, P23 and P24 included (and step 6's P21). */
 export const GRANTED_S7: ContractPetitions = Object.freeze({ ...GRANTED_S6, P13: true, P14: true, P15: true, P22: true, P23: true, P24: true });
