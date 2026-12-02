@@ -108,11 +108,22 @@ import {
 } from "./outs.js";
 import type { CaughtCatcher, CaughtFaces } from "./outs.js";
 import { ContactBook } from "./contactBook.js";
-import { afterMoves, assertStep7Built, mustActSetter, pushRegistrationTick, rankApproachTable, SightBook, sightReadsOf } from "./sight.js";
-import type { AlarmDue, SightReads } from "./sight.js";
+import {
+  afterMoves,
+  assertStep7Built,
+  dodgeDelaySeconds,
+  mustActSetter,
+  pushRegistrationTick,
+  rankApproachTable,
+  rankWithSidestep,
+  SightBook,
+  sidestepOpen,
+  sightReadsOf,
+} from "./sight.js";
+import type { AlarmDue, SightReads, SightResponse } from "./sight.js";
 import { arrivedInGridOrder, liveAtTick, onFreeRunClockAtContact, onFreeRunClockAtSnap, rebuiltTick, shedDelaySecondsOf } from "./contactTick.js";
 import type { TickStatusInputs } from "./contactTick.js";
-import { arrivalContest, contactFrom, secondArrival, tiltOf } from "../resolve/contact.js";
+import { arrivalContest, contactFrom, dodgeContest, secondArrival, tiltOf } from "../resolve/contact.js";
 import type { ContactFromClass } from "../resolve/contact.js";
 import { rho, throwingHit, toMilliseconds } from "../resolve/motion.js";
 import type { ContractPetitions, PocketRules } from "./pocketRules.js";
@@ -152,7 +163,7 @@ import {
   readCapacityDeltaFor,
   sacksWithoutTarget,
 } from "../resolve/pocket.js";
-import { resolvePocketMovement, rollRankedResponse } from "../resolve/pocketMovement.js";
+import { appealFrom, rankResponses, resolvePocketMovement, rollRankedResponse } from "../resolve/pocketMovement.js";
 import type { PocketMovementOutcome } from "../resolve/pocketMovement.js";
 import { resolvePassRushRep, resolvePassRushTick } from "../resolve/passRush.js";
 import type { PassRushBandLabel, PassRushTickOutcome } from "../resolve/passRush.js";
@@ -436,6 +447,11 @@ interface PickAt {
   readonly registered: readonly RushThreat[];
   /** The man whose alarm made the pick: an escape goes away from him first (`breakSide`'s SET_OFF). */
   readonly setOffBy?: PlayerId;
+  /**
+   * 2.4: the man a SIDESTEP in the pick's list is against (the alarm's own man, or the man who set
+   * must act), his record on `list`; left out when the list offered no SIDESTEP.
+   */
+  readonly against?: RushThreat;
 }
 
 /**
@@ -613,8 +629,19 @@ export function simulatePassPlayWith(
    * CHECK (`SightBook`).
    */
   const alarmRules = sightOn ? sightRules?.alarm : undefined;
+  /**
+   * 2.4 (plan §2.4; AM-20 `sidestep`): SIDESTEP, when the sight block carries it. It reads his sight
+   * (a man registered EARLY), so the book is built under it too: with no registration (arm J3,
+   * SIDESTEP alone) each man is registered by his first look's moment, as under FIRST_LOOK, so a man
+   * created more than half a second out is EARLY (plan §2, "How a part alone reads sight"). A lost
+   * dodge is the contact block's contact, so the leaf is refused here without that block, before a die.
+   */
+  const sidestepRules = sightOn ? sightRules?.sidestep : undefined;
+  if (sidestepRules !== undefined && (rules.kind === "LEGACY" || rules.contact === undefined)) {
+    throw new Error("@ff/engine: the sidestep (pocket.sight.sidestep) without the contact block (pocket.contact): a lost dodge is that block's contact");
+  }
   const sightBook =
-    looks === undefined && alarmRules === undefined
+    looks === undefined && alarmRules === undefined && sidestepRules === undefined
       ? undefined
       : new SightBook({
           tunables,
@@ -1062,6 +1089,13 @@ export function simulatePassPlayWith(
   const motion = rules.kind === "LEGACY" ? undefined : rules.motion;
   /** The play's first shed has happened: every later contact is a second arrival (§4.5 item 6). */
   let shedInPlay = false;
+  /** ADR-089 step 7 (plan §2.4): he has sidestepped on this play (once a play); written under the sidestep leaf only. */
+  let sidestepUsed = false;
+  /**
+   * ADR-089 step 7 (plan §2.4; ADR:375): the men he won a SIDESTEP against, each from BEHIND at every
+   * later contact. Empty under every rule set without the sidestep leaf, so no `from` changes there.
+   */
+  const dodgedMen = new Set<string>();
   /**
    * ADR-089 step 6 (plan §2.8; under the caught escape as contact only): every contest label drawn on
    * the play, the rusher's `:contest` or `:contest2` fork, so a caught escape's contest draws no
@@ -1085,7 +1119,12 @@ export function simulatePassPlayWith(
     if (t.approach === undefined) throw new Error(`@ff/engine: a contact by ${String(t.rusher)} whose threat carries no approach`);
     return {
       approach: t.approach,
-      from: contactFrom({ approach: t.approach, alignment: t.alignment, liveAtStepUp: liveAtStepUp.has(String(t.rusher)) }),
+      from: contactFrom({
+        approach: t.approach,
+        alignment: t.alignment,
+        liveAtStepUp: liveAtStepUp.has(String(t.rusher)),
+        ...(dodgedMen.has(String(t.rusher)) ? { dodged: true } : {}),
+      }),
     };
   };
   /**
@@ -1242,6 +1281,68 @@ export function simulatePassPlayWith(
       retireIfBeyondClock(m);
     }
     return "SHED";
+  };
+
+  /**
+   * ADR-089 step 7 (plan §2.4; AM-20 `sidestep`; P15): A SIDESTEP AGAINST `against`, under the sidestep
+   * leaf only, after the pick that chose it. His decision first (`QB_DECISION` SIDESTEP, P15's stand-in,
+   * which goes to the step-7 recorder), then one `arrival_contest` CHECK on the stream on
+   * `rush/t<tick>/<rusherId>:dodge`, the rusher's face drawn first and the quarterback's on
+   * `<quarterbackId>:dodge:<rusherId>` (`dodgeContest`), against the leaf's boundary. The dodge acts on
+   * his record as it stands now, as a step-up and a catch do. QB_DODGES: his threat is DELAYED by
+   * `dodgeDelaySeconds`, published DELAYED naming the `:dodge` CHECK (P15.5) while the record he keeps
+   * carries his own `rollRef`, so no later publication of his names it (F-04); his contact time moves
+   * with it; from now on he comes from BEHIND; and he comes round behind him (`cameRoundBehind`: he is
+   * unregistered and gets his `:return` look). No QB_HIT, and a won dodge is not a shed. RUSHER_CONNECTS:
+   * contact on this tick with no contact choice, so he is brought forward to this tick and published
+   * ARRIVED (his contact time restarted at it, as a caught escape's is), then the contact block's
+   * contest takes him (`contestArrivals`: rated on `:contest`, or the second arrival after the play's
+   * first shed, §4.5 item 6), SACK or SHED. The caller has marked the tick contested and ends it.
+   */
+  const sidestepAgainst = (against: RushThreat): "DODGED" | "SACK" | "SHED" => {
+    if (sidestepRules === undefined || contact === undefined || book === undefined || sightBook === undefined) {
+      throw new Error("@ff/engine: a sidestep outside the sidestep leaf and the contact block");
+    }
+    const id = String(against.rusher);
+    const m = matchups.find((x) => String(x.rusher.bio.id) === id);
+    const before = m?.threat;
+    if (m === undefined || before === undefined) throw new Error(`@ff/engine: a sidestep against ${id}, who has no live threat`);
+    sidestepUsed = true;
+    log.qbDecision("SIDESTEP");
+    const tickRng = rushRng.fork(`t${tick.toFixed(1)}`);
+    const dice = tickRng.fork(`${id}:dodge`);
+    const qbDice = tickRng.fork(`${String(qb.bio.id)}:dodge:${id}`);
+    const rusherFace = dice.d100();
+    const quarterbackFace = qbDice.d100();
+    const r = dodgeContest(m.rusher, qb, { rusher: rusherFace, quarterback: quarterbackFace, rngLabel: dice.label, quarterbackRngLabel: qbDice.label }, sidestepRules.boundary);
+    log.arrivalContest({
+      checkKind: ARRIVAL_CONTEST_KIND,
+      actors: [against.rusher, qb.bio.id],
+      roll: r.rusherRoll,
+      opposedRoll: r.quarterbackRoll,
+      target: r.boundary,
+      tier: tierFor(tunables, r.margin),
+      band: r.band,
+      margin: r.margin,
+      testsAttrs: r.testsAttrs,
+    });
+    if (r.band === "QB_DODGES") {
+      const delayed = delayThreat(before, dodgeDelaySeconds(sidestepRules, getAttr(m.rusher.attributes.values, ATTR.speed), tunables.clock.tickStepSeconds));
+      m.threat = delayed;
+      m.announcedArrival = false;
+      publishThreat({ ...delayed, rollRef: r.rusherRoll.rngLabel }, "DELAYED");
+      book.delayed(before, delayed);
+      dodgedMen.add(id);
+      retireIfBeyondClock(m);
+      sightBook.cameRoundBehind(tick, [{ rusher: m.rusher.bio.id, threat: m.threat }]);
+      return "DODGED";
+    }
+    const arrival = arrivedAt(before, tick);
+    publishThreat(arrival, "ARRIVED");
+    m.threat = arrival;
+    m.announcedArrival = true;
+    book.startGrid(arrival);
+    return contestArrivals([arrival]);
   };
 
   /**
@@ -2349,7 +2450,7 @@ export function simulatePassPlayWith(
      * and the caller ends the tick. `at.clean` is a clean pick (5a's `:clean`): its STEP_UP restarts his
      * reads, its escape is at urgency 0 and starts at D15's second rule.
      */
-    const respond = (movement: PocketMovementOutcome, at: PickAt): PickEnd => {
+    const respond = (movement: PocketMovementOutcome<SightResponse>, at: PickAt): PickEnd => {
       if (movement.response === "STEP_UP") {
         climb();
         // ADR-089 step 5a (item d): after the climb, a clean move restarts his reads at the first
@@ -2520,6 +2621,8 @@ export function simulatePassPlayWith(
                       // ADR-089 step 7 (plan §2.2; AM-20 `seen`): a live catcher is seen when he had
                       // registered him; a blocked one keeps step 6's leaf (`caughtSeen`).
                       ...(readBook === undefined ? {} : { seen: seenAtContact(liveMan.rusher.bio.id) }),
+                      // ADR-089 step 7 (plan §2.4): a man he won a SIDESTEP against comes from BEHIND.
+                      ...(dodgedMen.has(String(liveMan.rusher.bio.id)) ? { dodged: true } : {}),
                     }
                   : undefined;
             if (with_ !== undefined && caughtContact(with_) === "SHED") {
@@ -2616,16 +2719,49 @@ export function simulatePassPlayWith(
         return "ENDED";
       }
 
+      if (movement.response === "SIDESTEP") {
+        // ADR-089 step 7 (plan §2.4): the dodge, against the man the pick's list offered it against;
+        // its contest is this tick's (`contestedThisTick`). A lost dodge's sack ends the play; a won
+        // dodge, or a lost one he shed, leaves him in the pocket, and the caller ends the tick.
+        if (at.against === undefined) throw new Error("@ff/engine: a SIDESTEP picked with no man to sidestep");
+        contestedThisTick = true;
+        if (sidestepAgainst(at.against) === "SACK") {
+          outcome = sack(tick);
+          return "ENDED";
+        }
+        return "IN_POCKET";
+      }
+
       // STAND_IN: he feels it, resets his feet, and keeps reading.
       log.qbDecision("HOLD");
       return "IN_POCKET";
     };
     /**
+     * 2.4 (plan §2.4; AM-20 `sidestep`): the man a SIDESTEP in a pick's list is against: `t` (the
+     * alarm's own man, or the man who set must act) when a SIDESTEP is open against him (`sidestepOpen`,
+     * on the pick's list, by the truth of his time) and his threat is still live now (a man this tick's
+     * line battle reset is not dodged, as the escape's catch drops him); `undefined` otherwise, and
+     * always without the sidestep leaf. No die.
+     */
+    const sidestepTarget = (t: RushThreat | undefined): RushThreat | undefined => {
+      if (sidestepRules === undefined || sightBook === undefined || t === undefined) return undefined;
+      if (!sidestepOpen({ sidestep: sidestepRules, sight: sightBook, threat: t, tick, used: sidestepUsed, contested: contestedThisTick })) return undefined;
+      const m = matchups.find((x) => String(x.rusher.bio.id) === String(t.rusher));
+      return m?.threat === undefined ? undefined : t;
+    };
+    /**
      * 2.3 (AM-20 `approachTables`; ADR:822-827): a pick ranked over an approach's table at `urgency`, on
      * the threats he has registered (`read`), with today's climb lane, throwaway rule and escape cap.
+     * 2.4: its SIDESTEP row only against `against`, the man `sidestepTarget` gives.
      */
-    const tablePick = (table: readonly AlarmTableEntry[], urgency: number, read: readonly RushThreat[], dice: Rng): PocketMovementOutcome =>
-      rollRankedResponse({
+    const tablePick = (
+      table: readonly AlarmTableEntry[],
+      urgency: number,
+      read: readonly RushThreat[],
+      dice: Rng,
+      against: RushThreat | undefined,
+    ): PocketMovementOutcome<SightResponse> =>
+      rollRankedResponse<SightResponse>({
         tunables,
         qb,
         ranked: rankApproachTable({
@@ -2638,6 +2774,7 @@ export function simulatePassPlayWith(
           stepUpsUsed,
           throwawayAvailable: inPocketThrowaway(),
           ...(escapeCap === undefined ? {} : { escapeAvailable: escapeLeft(escapeCap, escapesSpent) }),
+          ...(against?.approach === undefined ? {} : { sidestepAgainst: against.approach }),
         }),
         urgency,
         movementRng: dice,
@@ -2650,7 +2787,8 @@ export function simulatePassPlayWith(
      * them (`afterMoves`), and the order and the men due read again on it. A pick that leaves the
      * pocket or ends the play drops every alarm left (M4 counts them). One escape roll a tick (its
      * `t<tick>:scramble` label is the tick's, CHOSEN): after one that kept him in the pocket the alarms
-     * left wait for the next tick's picks.
+     * left wait for the next tick's picks. 2.4: a SIDESTEP row is against the alarm's own man, and after a
+     * SIDESTEP pick the alarms left wait too (its contest is the tick's, CHOSEN).
      */
     const soundAlarms = (first: readonly AlarmDue[]): PickEnd => {
       if (alarmRules === undefined || sightBook === undefined) throw new Error("@ff/engine: an alarm outside the alarm block");
@@ -2659,16 +2797,17 @@ export function simulatePassPlayWith(
       let due: readonly AlarmDue[] = first;
       for (let a = due[0]; a !== undefined; a = due[0]) {
         const registered = readBook === undefined ? list : readBook.registeredOf(list);
-        const pick = tablePick(alarmRules.tables[a.approach], 0, registered, movementRng.fork(`t${tick.toFixed(1)}`).fork(`${String(a.rusher)}:alarm`));
+        const against = sidestepTarget(a.threat);
+        const pick = tablePick(alarmRules.tables[a.approach], 0, registered, movementRng.fork(`t${tick.toFixed(1)}`).fork(`${String(a.rusher)}:alarm`), against);
         sightBook.fire(a.rusher);
         log.check(pick.check);
         const before = records();
-        const end = respond(pick, { clean: false, list, registered, setOffBy: a.rusher });
+        const end = respond(pick, { clean: false, list, registered, setOffBy: a.rusher, ...(against === undefined ? {} : { against }) });
         if (end !== "IN_POCKET") {
           sightBook.dropAlarms();
           return end;
         }
-        if (pick.response === "ESCAPE") return end;
+        if (pick.response === "ESCAPE" || pick.response === "SIDESTEP") return end;
         list = afterMoves(list, before, records());
         due = sightBook.alarmsDue(tick, list, alignmentOf);
       }
@@ -2676,13 +2815,12 @@ export function simulatePassPlayWith(
     };
     /**
      * 2.3 (plan §2.3, "Must act"; AM-20 `approachTables`): under the alarm, must act's pick reads the
-     * table of the registered threat that set it (`mustActSetter`: the nearest within the half second,
-     * ties EDGE, then the rusher's id), at must act's urgency; with no registered man setting it (his
-     * arrival unregistered, a rebuild after a shed, or the count) today's appeals.
+     * table of the registered threat that set it (`setter`, `mustActSetter`: the nearest within the half
+     * second, ties EDGE, then the rusher's id), at must act's urgency; with no registered man setting it
+     * (his arrival unregistered, a rebuild after a shed, or the count) today's appeals.
      */
-    const mustActTable = (): readonly AlarmTableEntry[] | undefined => {
+    const mustActTable = (setter: RushThreat | undefined): readonly AlarmTableEntry[] | undefined => {
       if (alarmRules === undefined) return undefined;
-      const setter = mustActSetter(tunables, pickThreats, tick);
       if (setter === undefined) return undefined;
       if (setter.approach === undefined) throw new Error(`@ff/engine: must act set by ${String(setter.rusher)}, whose threat carries no approach`);
       return alarmRules.tables[setter.approach];
@@ -2736,26 +2874,47 @@ export function simulatePassPlayWith(
       }
     }
     if (forced || cleanPick !== undefined) {
-      const table = cleanPick === undefined ? mustActTable() : undefined;
-      const movement =
+      // ADR-089 step 7 (plan §2.3, §2.4): the man who set must act, under the alarm (his table) or the
+      // sidestep (a SIDESTEP in must act's list is against him); never read at a clean pick.
+      const setter =
+        cleanPick === undefined && (alarmRules !== undefined || sidestepRules !== undefined) ? mustActSetter(tunables, pickThreats, tick) : undefined;
+      const table = cleanPick === undefined ? mustActTable(setter) : undefined;
+      const against = cleanPick === undefined ? sidestepTarget(setter) : undefined;
+      /**
+       * 2.4 (AM-20 `sidestep`, arm J3): where no table applies, a SIDESTEP open against the man who set
+       * must act joins today's list at its own appeal (`rankWithSidestep`), on today's die; with none
+       * open, today's pick as it was. The throwaway rule is read here only, where today's list reads it.
+       */
+      const ownList = (dice: Rng): PocketMovementOutcome<SightResponse> => {
+        const pickArgs = {
+          tunables,
+          qb,
+          tick,
+          threats: pickThreats,
+          // ADR-089 step 3 (E5): FRONT under `pocket-1.s3` with `pocket.climbLane`; INTERIOR otherwise.
+          climbLane,
+          stepUpsUsed,
+          throwawayAvailable: inPocketThrowaway(),
+          // ADR-089 step 6 (plan §2.3): under the cap no ESCAPE once his one escape is spent.
+          ...(escapeCap === undefined ? {} : { escapeAvailable: escapeLeft(escapeCap, escapesSpent) }),
+        };
+        if (against === undefined || sidestepRules === undefined) return resolvePocketMovement({ ...pickArgs, movementRng: dice });
+        const today = rankResponses(pickArgs);
+        return rollRankedResponse<SightResponse>({
+          tunables,
+          qb,
+          ranked: rankWithSidestep(today.ranked, appealFrom(tunables, qb, sidestepRules.appeal, today.urgency)),
+          urgency: today.urgency,
+          movementRng: dice,
+        });
+      };
+      const movement: PocketMovementOutcome<SightResponse> =
         cleanPick ??
         (table === undefined
-          ? resolvePocketMovement({
-              tunables,
-              qb,
-              tick,
-              threats: pickThreats,
-              // ADR-089 step 3 (E5): FRONT under `pocket-1.s3` with `pocket.climbLane`; INTERIOR otherwise.
-              climbLane,
-              stepUpsUsed,
-              throwawayAvailable: inPocketThrowaway(),
-              // ADR-089 step 6 (plan §2.3): under the cap no ESCAPE once his one escape is spent.
-              ...(escapeCap === undefined ? {} : { escapeAvailable: escapeLeft(escapeCap, escapesSpent) }),
-              movementRng: movementRng.fork(`t${tick.toFixed(1)}:movement`),
-            })
-          : tablePick(table, urgencySteps(tunables, minTimeToArrival(pickThreats, tick)), pickThreats, movementRng.fork(`t${tick.toFixed(1)}:movement`)));
+          ? ownList(movementRng.fork(`t${tick.toFixed(1)}:movement`))
+          : tablePick(table, urgencySteps(tunables, minTimeToArrival(pickThreats, tick)), pickThreats, movementRng.fork(`t${tick.toFixed(1)}:movement`), against));
       log.check(movement.check);
-      const end = respond(movement, { clean: cleanPick !== undefined, list: threats, registered: pickThreats });
+      const end = respond(movement, { clean: cleanPick !== undefined, list: threats, registered: pickThreats, ...(against === undefined ? {} : { against }) });
       // ADR-089 step 7 (plan §2.3): under the alarm a pick that leaves the pocket or ends the play
       // drops every alarm still pending, as an alarm's own pick does (M4 counts them). No die.
       if (end !== "IN_POCKET" && alarmRules !== undefined) sightBook?.dropAlarms();

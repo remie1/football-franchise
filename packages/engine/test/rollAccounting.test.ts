@@ -68,7 +68,25 @@ import { throwawayLegalInPocket } from "../src/sim/outs.js";
 import type { LooksRegistration, OutsTunables } from "../src/tunables.js";
 import { OUTS_FILED, outsParts, playS6, withOuts } from "./step6Fixtures.js";
 import type { Step6Play } from "./step6Fixtures.js";
-import { ALARM_TABLES_J2, J1_TUNABLES, J2W_TUNABLES, J2_TUNABLES, LOOKS_FILED, OUTS_UNSEEN, S7W_TUNABLES, S7_TUNABLES, SIGHT_LOOKS, playS7, withDeclaredAlignments, withStep7 } from "./step7Fixtures.js";
+import {
+  ALARM_TABLES_J2,
+  J1_TUNABLES,
+  J2SW_TUNABLES,
+  J2S_TUNABLES,
+  J2W_TUNABLES,
+  J2_TUNABLES,
+  J3W_TUNABLES,
+  J3_TUNABLES,
+  LOOKS_FILED,
+  OUTS_UNSEEN,
+  S7W_TUNABLES,
+  S7_TUNABLES,
+  SIDESTEP_FILED,
+  SIGHT_LOOKS,
+  playS7,
+  withDeclaredAlignments,
+  withStep7,
+} from "./step7Fixtures.js";
 import { buildBullRushScenario } from "./pocketTunables.js";
 import type { Step7Play } from "./step7Fixtures.js";
 import {
@@ -1648,7 +1666,8 @@ describe("ADR-004 roll accounting", () => {
   });
 
   /**
-   * ADR-089 step 7 (R-4, plan §8.2), for the parts built so far (2.1, the looks; 2.2, their readers; 2.3, the alarm):
+   * ADR-089 step 7 (R-4, plan §8.2), for the parts built so far (2.1, the looks; 2.2, their readers; 2.3, the alarm;
+   * 2.4, SIDESTEP):
    *  30. a look is one `pocket_sense` CHECK on the play's own `sight` fork (`<play>/sight/t<tick>/<rusherId>:sense` or
    *      `:return`), so a play with the looks draws the base's stream dice roll for roll up to its cut, and its records
    *      add that one family and nothing else. The cut is the base's first roll on or after the tick of the play's
@@ -1670,7 +1689,18 @@ describe("ADR-004 roll accounting", () => {
    *      over the base's, and FIRST_LOOK's registration draws none (no `pocket_sense` record);
    *  34. AM-4's roll audit items 5 and 6, live: no `:alarm` on a tick that draws must act's `:movement` (the alarm
    *      counts as fired, folded into must act's one pick), and at most one `:alarm` a rusher a play;
-   *  35. no RollDetail twice in a play, nor in a game-shaped run, under the alarm; no later part's label but `:alarm`.
+   *  35. no RollDetail twice in a play, nor in a game-shaped run, under the alarm; no later part's label but `:alarm`;
+   *  36. 2.4's sidestep (arm J3 on H0's tree, its block on step 7's tree, the alarm's SIDESTEP rows on both, the
+   *      sidestep under the looks), each against its tree without it: a SIDESTEP is offered only in a pick's list,
+   *      so the play draws its base's stream dice roll for roll up to the first `:alarm` or `:movement` roll, that
+   *      die included (the same label and face; only the list it reads may differ); after it the dodge's two are the
+   *      only stream families new over the base's, the rusher's `<play>/rush/t<tick>/<rusherId>:dodge` and the
+   *      quarterback's `<play>/rush/t<tick>/<quarterbackId>:dodge:<rusherId>`, on the play's own rush fork;
+   *  37. AM-20 `sidestep`, live: at most one `:dodge` a play, its quarterback's face right after the rusher's on the
+   *      same tick and naming him, and no arrival contest (`:contest`, `:contest2`, a caught escape's) drawn before it
+   *      on its tick;
+   *  38. no RollDetail twice in a play, nor in a game-shaped run, under the sidestep; no later part's label but
+   *      `:alarm` and `:dodge`.
    */
   describe("step 7 (R-4)", () => {
     const SEEDS = 20;
@@ -1937,6 +1967,133 @@ describe("ADR-004 roll accounting", () => {
       }
       expect(plays).toBeGreaterThan(50);
       expect(alarms).toBeGreaterThan(20);
+    });
+
+    // 2.4, SIDESTEP: the rusher's face on `rush/t<tick>/<rusherId>:dodge`, the quarterback's beside it on
+    // `rush/t<tick>/<quarterbackId>:dodge:<rusherId>` (plan §2.4, §2.11).
+    const DODGE_LABEL = /\/rush\/t(\d+\.\d)\/([^/:]+):dodge$/;
+    const QB_DODGE_LABEL = /\/rush\/t(\d+\.\d)\/([^/:]+):dodge:([^/:]+)$/;
+    const dodgeKind = (f: string): string => kind(f).replace(/:dodge:[^/:]+$/, ":dodge:*");
+    const SIDESTEP_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures }[] = [
+      { name: "J3 on H0's tree", arm: J3_TUNABLES, base: S7_TUNABLES, fixtures: h0Fixtures },
+      { name: "J3's block on step 7's tree", arm: J3W_TUNABLES, base: S7W_TUNABLES, fixtures: bullRush },
+      { name: "the alarm's SIDESTEP rows on H0's tree", arm: J2S_TUNABLES, base: J2_TUNABLES, fixtures: h0Fixtures },
+      { name: "the alarm's SIDESTEP rows on step 7's tree", arm: J2SW_TUNABLES, base: J2W_TUNABLES, fixtures: bullRush },
+      {
+        name: "the sidestep under the looks on H0's tree",
+        arm: withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: { registration: LOOKS_FILED, sidestep: SIDESTEP_FILED } }),
+        base: withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_LOOKS }),
+        fixtures: h0Fixtures,
+      },
+    ];
+
+    it("the sidestep draws the base's stream dice roll for roll up to the first pick it can act at, that pick's die included, and adds only its own two families (36)", () => {
+      let dodges = 0;
+      let cutAtPick = 0;
+      let parted = 0;
+      for (const { name, arm, base, fixtures } of SIDESTEP_ARMS) {
+        const baseKinds = new Set<string>();
+        const armFamilies = new Set<string>();
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < SEEDS; i++) {
+            const { state, calls } = build();
+            const declared = withDeclaredAlignments(state, calls, arm);
+            const seed = `paired-s7-sidestep-${fixture}-${i}`;
+            const withSidestep = playS7(state, declared, seed, arm);
+            const without = playS7(state, declared, seed, base);
+            const where = `${name} ${fixture} ${i}`;
+            const armRolls = ticked(withSidestep.events);
+            const baseRolls = ticked(without.events);
+            // A SIDESTEP is offered only in a pick's list (must act's or an alarm's): up to that pick,
+            // and its die (the same label and face; only the list it reads may differ), the base's dice.
+            const first = armRolls.findIndex((r) => ALARM_LABEL.test(r.label) || MUST_ACT_LABEL.test(r.label));
+            const n = first < 0 ? Math.max(armRolls.length, baseRolls.length) : first + 1;
+            expect(armRolls.slice(0, n).map((r) => [r.label, r.raw]), where).toEqual(baseRolls.slice(0, n).map((r) => [r.label, r.raw]));
+            if (first >= 0) cutAtPick += 1;
+            // No :dodge before a pick, and each on the play's own rush fork.
+            const rush = armRolls.find((x) => x.label.includes("/rush/"))?.label;
+            armRolls.forEach((r, k) => {
+              if (!DODGE_LABEL.test(r.label) && !QB_DODGE_LABEL.test(r.label)) return;
+              expect(first >= 0 && k > first, where).toBe(true);
+              expect(r.label.slice(0, r.label.indexOf("/rush/")), where).toBe(rush?.slice(0, rush.indexOf("/rush/")));
+              if (DODGE_LABEL.test(r.label)) dodges += 1;
+            });
+            if (JSON.stringify(armRolls.map((r) => [r.label, r.raw])) !== JSON.stringify(baseRolls.map((r) => [r.label, r.raw]))) parted += 1;
+            for (const r of baseRolls) baseKinds.add(dodgeKind(family(r.label)));
+            for (const r of armRolls) armFamilies.add(dodgeKind(family(r.label)));
+          }
+        }
+        const added = [...armFamilies].filter((f) => !f.includes("/carrier/") && !baseKinds.has(f));
+        expect(added.map((f) => f.slice(f.indexOf("/rush/"))).sort(), `${name}: ${JSON.stringify(added)}`).toEqual(added.length === 0 ? [] : ["/rush/t#/*:dodge", "/rush/t#/*:dodge:*"]);
+      }
+      // MEASURED on these seeds (part-2.4.md): 124 dodges, 255 plays cut at a pick's die, 140 plays part.
+      expect(dodges).toBeGreaterThan(50);
+      expect(cutAtPick).toBeGreaterThan(50);
+      expect(parted).toBeGreaterThan(20);
+    });
+
+    it("AM-20 `sidestep`: at most one :dodge a play, its two faces together, the quarterback's labelled with the rusher's id, and no arrival contest before it on its tick (37)", () => {
+      let dodges = 0;
+      for (const { name, arm, fixtures } of SIDESTEP_ARMS) {
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < SEEDS; i++) {
+            const { state, calls } = build();
+            const play = playS7(state, withDeclaredAlignments(state, calls, arm), `audit-s7-sidestep-${fixture}-${i}`, arm);
+            const where = `${name} ${fixture} ${i}`;
+            const labels = allRolls(play.events).map((r) => r.roll.rngLabel);
+            const faces = labels.flatMap((l, k) => (DODGE_LABEL.test(l) ? [k] : []));
+            // Once a play.
+            expect(faces.length, where).toBeLessThanOrEqual(1);
+            expect(labels.filter((l) => QB_DODGE_LABEL.test(l)).length, where).toBe(faces.length);
+            for (const k of faces) {
+              const [, tick, rusher] = DODGE_LABEL.exec(labels[k]!)!;
+              const qb = QB_DODGE_LABEL.exec(labels[k + 1] ?? "");
+              expect([qb?.[1], qb?.[3]], where).toEqual([tick, rusher]);
+              expect(qb?.[2], where).not.toBe(rusher);
+              // One contest a tick: no :contest, :contest2 or caught escape's contest drawn before it on its tick.
+              const onTick = new RegExp(`/rush/t${tick!.replace(".", "\\.")}/[^/]+:contest`);
+              expect(labels.slice(0, k).filter((l) => onTick.test(l)), where).toEqual([]);
+              dodges += 1;
+            }
+          }
+        }
+      }
+      // MEASURED: 124.
+      expect(dodges).toBeGreaterThan(50);
+    });
+
+    it("no RollDetail twice in a play, nor in a game-shaped run, under the sidestep; no later part's label but :alarm and :dodge (38)", () => {
+      const ROUNDS = 8;
+      const NOT_YET = /:feel(:|$)|:box(:|$)|:contact(:|$)|:hemmed(:|$)/;
+      let plays = 0;
+      let faces = 0;
+      for (const { name, arm, fixtures } of SIDESTEP_ARMS) {
+        const inGame = new Map<string, string>();
+        let playNumber = 0;
+        let gameId: Parameters<typeof simulatePassPlay>[0]["gameId"] | undefined;
+        for (let round = 0; round < ROUNDS; round++) {
+          for (const [fixture, build] of fixtures) {
+            const { state, calls } = build();
+            gameId ??= state.gameId;
+            playNumber += 1;
+            const at = { ...state, gameId, playNumber };
+            const where = `${name} play ${playNumber} (${fixture})`;
+            const play = playS7(at, withDeclaredAlignments(at, calls, arm), "s7-whole-step-sidestep", arm);
+            const labels = [...streamRolls(play), ...recordRolls(play)].map(([l]) => l);
+            expect(new Set(labels).size, where).toBe(labels.length);
+            for (const l of labels) {
+              expect(inGame.get(l), `${where}: ${l} first drawn at ${inGame.get(l) ?? "-"}`).toBeUndefined();
+              inGame.set(l, where);
+              expect(NOT_YET.test(l), `${where}: ${l}`).toBe(false);
+              if (DODGE_LABEL.test(l) || QB_DODGE_LABEL.test(l)) faces += 1;
+            }
+            plays += 1;
+          }
+        }
+      }
+      // MEASURED: 560 plays, 88 dodge faces (44 dodges).
+      expect(plays).toBeGreaterThan(50);
+      expect(faces).toBeGreaterThan(20);
     });
   });
 });

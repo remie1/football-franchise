@@ -1,0 +1,818 @@
+/**
+ * ADR-089 step 7, PART 2.4 (step-7 plan §2.4; ADR:834 as changed at ADR:3038, :860; AM-20 `sidestep`
+ * and `approachTables`; R18; P15; contracts-guardian's F-04 in check2/guardian3.md): SIDESTEP, "MAKE
+ * HIM MISS", behind `pocket.sight` with the sidestep (arm J3, SIDESTEP alone; the alarm's SIDESTEP rows
+ * on a test block, `SIGHT_J2S`, until the slide lands; the sidestep under the looks for the `:return`).
+ *
+ * 1. Its parts, as pure arithmetic: the window (`sidestepOpen`: once a play, never on a contested tick,
+ *    FREE, ARC or THROUGH, registered EARLY, 0 < r10 <= 10); the delay by speed (`dodgeDelaySeconds`:
+ *    it never falls as speed rises, AM-20 `probes`, on the half-second grid); must act's list with
+ *    SIDESTEP (`rankWithSidestep`: base 40, no rating term, slope 0, a tie after today's three and
+ *    before THROWAWAY); the tables' SIDESTEP rows (only against an eligible man, ARC's only with the
+ *    climb lane shut); the contest (`dodgeContest`: its terms, its boundary, no tilt, the won share
+ *    65.14% at ratings 60 over every face pair); a dodged man's contact class (BEHIND).
+ * 2. In play, read off the stream and the step-7 recorder, the book and the picks through pass-through
+ *    spies (nothing changed): `proof:sidestep-eligibility` (every SIDESTEP against a registered EARLY
+ *    FREE, ARC or THROUGH man within 1.0 s, once a play, never after a contest on its tick); the
+ *    QB_DECISION SIDESTEP and then the `:dodge` CHECK; whom it is against (must act's setter, the
+ *    alarm's own man); a win (DELAYED by the speed's delay naming the `:dodge` CHECK, no QB_HIT, not a
+ *    shed, BEHIND at his later contact, unregistered and looked for again with `:return`); F-04's two
+ *    readings; a loss (ARRIVED at the dodge tick before the `:contest`, contact on that tick with no
+ *    contact choice, M6's contact man the QB_HIT's); J3 is H0 until a SIDESTEP is offered; the gate,
+ *    the contact block, the renderer and the same stream twice (rule 4).
+ *
+ * Ratings are named by registry id (agility, awareness, speed). The counts each test asserts a floor
+ * for are MEASURED on these seeds when the test was written (the stage note, part-2.4.md, gives them).
+ */
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+/** What the pass play asked of the parts, in the order it asked (pass-through spies; nothing changed). */
+const H = vi.hoisted(() => ({
+  seq: [] as unknown[],
+  books: [] as unknown[],
+}));
+
+vi.mock("../src/sim/sight.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/sim/sight.js")>();
+  const SightBook = vi.fn((args: import("../src/sim/sight.js").SightBookArgs) => {
+    const book = new real.SightBook(args);
+    H.books.push(book);
+    return book;
+  });
+  return {
+    ...real,
+    SightBook,
+    mustActSetter: vi.fn((...a: Parameters<typeof real.mustActSetter>) => {
+      const result = real.mustActSetter(...a);
+      H.seq.push({ kind: "setter", tick: a[2], rusher: result === undefined ? undefined : String(result.rusher) });
+      return result;
+    }),
+  };
+});
+vi.mock("../src/resolve/pocketMovement.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/resolve/pocketMovement.js")>();
+  return {
+    ...real,
+    rollRankedResponse: vi.fn((args: Parameters<typeof real.rollRankedResponse>[0]) => {
+      const result = real.rollRankedResponse(args);
+      H.seq.push({ kind: "pick", label: result.roll.rngLabel, urgency: args.urgency, ranked: args.ranked, response: result.response });
+      return result;
+    }),
+    resolvePocketMovement: vi.fn((args: Parameters<typeof real.resolvePocketMovement>[0]) => {
+      const result = real.resolvePocketMovement(args);
+      H.seq.push({ kind: "today", label: result.roll.rngLabel, response: result.response });
+      return result;
+    }),
+  };
+});
+
+import { getAttr, playerId } from "@ff/contracts";
+import type { MatchEventEnvelope, PlayerId, PlayerState } from "@ff/contracts";
+import { ATTR } from "../src/attrs.js";
+import { renderPlay } from "../src/debug/renderPlay.js";
+import { PetitionNotInContractsError } from "../src/events.js";
+import type { Step7Recorder, ThreatApproach } from "../src/events.js";
+import { simulatePassPlay } from "../src/index.js";
+import { contactFrom, dodgeContest } from "../src/resolve/contact.js";
+import { appealFrom } from "../src/resolve/pocketMovement.js";
+import type { ClimbLaneThreat, ResponseAppeal } from "../src/resolve/pocketMovement.js";
+import { caughtFactsOf } from "../src/sim/outs.js";
+import { simulatePassPlayWith } from "../src/sim/passPlay.js";
+import { dodgeDelaySeconds, rankApproachTable, rankWithSidestep, sidestepOpen } from "../src/sim/sight.js";
+import type { SightBook, SightGrade, SightView } from "../src/sim/sight.js";
+import type { AlarmTableEntry, Tunables } from "../src/tunables.js";
+import type { MatchGameState, PlayCalls } from "../src/types.js";
+import { buildScenario, makePlayer } from "./fixtures.js";
+import { PASS_FIXTURES, buildBullRushScenario } from "./pocketTunables.js";
+import { frontWithPicture, withPicture } from "./snapFixtures.js";
+import { OUTS_OFF, withOuts } from "./step6Fixtures.js";
+import {
+  ALARM_TABLES_FILED,
+  ALARM_TABLES_J2S,
+  GRANTED_S7,
+  J2SW_TUNABLES,
+  J2S_TUNABLES,
+  J2W_TUNABLES,
+  J2_TUNABLES,
+  J3W_TUNABLES,
+  J3_TUNABLES,
+  LOOKS_FILED,
+  OUTS_UNSEEN,
+  S7W_TUNABLES,
+  S7_TUNABLES,
+  SIDESTEP_FILED,
+  SIGHT_LOOKS,
+  recorder7,
+  withDeclaredAlignments,
+  withStep7,
+} from "./step7Fixtures.js";
+import type { Step7Record } from "./step7Fixtures.js";
+
+afterEach(() => {
+  H.seq.length = 0;
+  H.books.length = 0;
+});
+
+// --- the corpus ---------------------------------------------------------------------------------------
+
+type Fixtures = readonly (readonly [string, () => { readonly state: MatchGameState; readonly calls: PlayCalls }])[];
+const pictured = PASS_FIXTURES.map(([name, build]) => [
+  `${name}, pictured`,
+  () => {
+    const { state, calls } = build();
+    return { state, calls: withPicture(state, calls) };
+  },
+] as const);
+/** H0's fixtures (H0's tree needs the snap picture). */
+const H0_FIXTURES: Fixtures = [
+  ...pictured,
+  [
+    "front +2",
+    () => {
+      const f = frontWithPicture({ extras: 2 });
+      return { state: f.scenario.state, calls: f.calls };
+    },
+  ],
+  [
+    "front +2, a stunt",
+    () => {
+      const f = frontWithPicture({ extras: 2, stunts: [{ penetrator: playerId("dt1"), looper: playerId("de1"), complexity: "T_E" }] });
+      return { state: f.scenario.state, calls: f.calls };
+    },
+  ],
+];
+/** Shape S with the push window (no picture): the fixtures and the bull rusher. */
+const S_FIXTURES: Fixtures = [...PASS_FIXTURES, ["bull rush", buildBullRushScenario]];
+
+/** The sidestep under the looks on H0's tree (a test block, no arm): a won dodge's `:return` look is a record. */
+const LS_TUNABLES: Tunables = withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: { registration: LOOKS_FILED, sidestep: SIDESTEP_FILED } });
+
+interface Arm {
+  readonly name: string;
+  readonly tunables: Tunables;
+  /** The same tree without the sidestep. */
+  readonly base: Tunables;
+  readonly fixtures: Fixtures;
+  readonly kind: "J3" | "ALARM" | "LOOKS";
+}
+const ARMS: readonly Arm[] = [
+  { name: "J3 on H0's tree", tunables: J3_TUNABLES, base: S7_TUNABLES, fixtures: H0_FIXTURES, kind: "J3" },
+  { name: "J3's block on shape S", tunables: J3W_TUNABLES, base: S7W_TUNABLES, fixtures: S_FIXTURES, kind: "J3" },
+  { name: "the alarm's SIDESTEP rows on H0's tree", tunables: J2S_TUNABLES, base: J2_TUNABLES, fixtures: H0_FIXTURES, kind: "ALARM" },
+  { name: "the alarm's SIDESTEP rows on shape S", tunables: J2SW_TUNABLES, base: J2W_TUNABLES, fixtures: S_FIXTURES, kind: "ALARM" },
+  {
+    name: "the sidestep under the looks on H0's tree",
+    tunables: LS_TUNABLES,
+    base: withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_LOOKS }),
+    fixtures: H0_FIXTURES,
+    kind: "LOOKS",
+  },
+];
+const SEEDS = 40;
+
+/** What the book said of a man at a moment: registered now, and his grade. */
+interface ManSeen {
+  readonly sees: boolean;
+  readonly grade: SightGrade | undefined;
+}
+interface Seen {
+  readonly kind: string;
+  readonly label?: string;
+  readonly tick?: number;
+  readonly rusher?: string;
+  readonly urgency?: number;
+  readonly ranked?: readonly { readonly response: string; readonly appeal: number }[];
+  readonly response?: string;
+}
+interface Played {
+  readonly arm: Arm;
+  readonly where: string;
+  readonly seed: string;
+  readonly state: MatchGameState;
+  readonly calls: PlayCalls;
+  readonly events: readonly MatchEventEnvelope[];
+  readonly records: readonly Step7Record[];
+  /** At each SIDESTEP decision, what the book said of every card rusher. */
+  readonly atDecision: readonly ReadonlyMap<string, ManSeen>[];
+  /** At each `:return` look's record, whether the book saw him then. */
+  readonly atReturn: readonly { readonly label: string; readonly sees: boolean }[];
+  readonly seq: readonly Seen[];
+}
+
+/** One play under step 7's petitions, its alignments declared, with the book read at each SIDESTEP decision and `:return` look. */
+function played(arm: Arm, fixture: string, build: () => { readonly state: MatchGameState; readonly calls: PlayCalls }, seed: string): Played {
+  H.seq.length = 0;
+  H.books.length = 0;
+  const { state, calls } = build();
+  const declared = withDeclaredAlignments(state, calls, arm.tunables);
+  const men = declared.defense.rush.map((r) => r.rusher);
+  const r = recorder7();
+  const atDecision: ReadonlyMap<string, ManSeen>[] = [];
+  const atReturn: { label: string; sees: boolean }[] = [];
+  const book = (): SightBook => H.books.at(-1) as SightBook;
+  const recorder: Step7Recorder = {
+    ...r,
+    decision: (payload, at) => {
+      r.decision(payload, at);
+      atDecision.push(new Map(men.map((m) => [String(m), { sees: book().sees(m), grade: book().gradeOf(m) }])));
+    },
+    pocketSense: (payload, at) => {
+      r.pocketSense(payload, at);
+      if (payload.roll.rngLabel.endsWith(":return")) atReturn.push({ label: payload.roll.rngLabel, sees: book().sees(payload.actors[1]!) });
+    },
+  };
+  const { events } = simulatePassPlayWith(state, declared, seed, arm.tunables, { petitions: GRANTED_S7, step7Recorder: recorder });
+  return { arm, where: `${arm.name} ${fixture} ${seed}`, seed, state, calls: declared, events, records: [...r.records], atDecision, atReturn, seq: [...(H.seq as Seen[])] };
+}
+
+let corpusCache: readonly Played[] | undefined;
+/** Every arm's plays, once (about 3,000 plays). */
+function corpus(): readonly Played[] {
+  corpusCache ??= ARMS.flatMap((arm) => arm.fixtures.flatMap(([fixture, build]) => Array.from({ length: SEEDS }, (_, i) => played(arm, fixture, build, `sidestep-${i}`))));
+  return corpusCache;
+}
+
+// --- reading the stream -------------------------------------------------------------------------------
+
+/** Each event's tick (an event without one stands on the last TICK's). */
+function ticksOf(events: readonly MatchEventEnvelope[]): number[] {
+  let tick = 0;
+  return events.map((e) => {
+    if (e.event.type === "TICK") tick = e.event.payload.tick;
+    return (e.event as { tick?: number }).tick ?? tick;
+  });
+}
+
+interface Dodge {
+  readonly index: number;
+  readonly seq: number;
+  readonly tick: number;
+  readonly rusher: string;
+  readonly qb: string;
+  readonly label: string;
+  readonly qbLabel: string;
+  readonly band: string;
+  readonly margin: number;
+  readonly target: number | undefined;
+}
+const DODGE = /\/rush\/t(\d+\.\d)\/([^/:]+):dodge$/;
+
+/** Every `:dodge` CHECK of the play, in stream order. */
+function dodgesOf(events: readonly MatchEventEnvelope[]): Dodge[] {
+  const ticks = ticksOf(events);
+  return events.flatMap((e, index) => {
+    if (e.event.type !== "CHECK" || e.event.payload.checkKind !== "arrival_contest") return [];
+    const p = e.event.payload;
+    if (p.roll === undefined || !DODGE.test(p.roll.rngLabel)) return [];
+    return [
+      {
+        index,
+        seq: e.seq,
+        tick: ticks[index]!,
+        rusher: String(p.actors[0]),
+        qb: String(p.actors[1]),
+        label: p.roll.rngLabel,
+        qbLabel: p.opposedRoll?.rngLabel ?? "",
+        band: String(p.band),
+        margin: p.margin ?? Number.NaN,
+        target: p.target,
+      },
+    ];
+  });
+}
+
+interface Publication {
+  readonly index: number;
+  readonly tick: number;
+  readonly rusher: string;
+  readonly state: string;
+  readonly etaTick: number;
+  readonly rollRef: string;
+  readonly approach: ThreatApproach | undefined;
+}
+function publicationsOf(events: readonly MatchEventEnvelope[]): Publication[] {
+  const ticks = ticksOf(events);
+  return events.flatMap((e, index) =>
+    e.event.type === "RUSH_THREAT"
+      ? [
+          {
+            index,
+            tick: ticks[index]!,
+            rusher: String(e.event.payload.rusher),
+            state: e.event.payload.state,
+            etaTick: e.event.payload.etaTick,
+            rollRef: e.event.payload.rollRef,
+            approach: e.event.payload.approach as ThreatApproach | undefined,
+          },
+        ]
+      : [],
+  );
+}
+/** His last publication before `index`: his record as it stood. */
+const lastBefore = (events: readonly MatchEventEnvelope[], index: number, rusher: string): Publication | undefined =>
+  publicationsOf(events)
+    .filter((p) => p.index < index && p.rusher === rusher)
+    .at(-1);
+
+/** The contests of the play (the dodge's excluded), with their ticks. */
+function contestsOf(events: readonly MatchEventEnvelope[]): { readonly index: number; readonly tick: number; readonly rusher: string; readonly label: string }[] {
+  const ticks = ticksOf(events);
+  return events.flatMap((e, index) =>
+    e.event.type === "CHECK" && e.event.payload.checkKind === "arrival_contest" && e.event.payload.roll !== undefined && !DODGE.test(e.event.payload.roll.rngLabel)
+      ? [{ index, tick: ticks[index]!, rusher: String(e.event.payload.actors[0]), label: e.event.payload.roll.rngLabel }]
+      : [],
+  );
+}
+
+const QB = buildScenario().state.players["qb1"]!;
+const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-9;
+
+// --- 1. the parts ---------------------------------------------------------------------------------------
+
+describe("ADR-089 step 7, 2.4: the sidestep's parts, as pure arithmetic", () => {
+  const view = (grade: SightGrade | undefined, sees = true): SightView => ({ sees: () => sees, gradeOf: () => grade });
+  const open = (over: Partial<Parameters<typeof sidestepOpen>[0]> & { readonly approach?: ThreatApproach | undefined; readonly etaTick?: number }): boolean =>
+    sidestepOpen({
+      sidestep: SIDESTEP_FILED,
+      sight: over.sight ?? view("EARLY"),
+      threat: { rusher: playerId("de1"), etaTick: over.etaTick ?? 2.0, ...("approach" in over ? (over.approach === undefined ? {} : { approach: over.approach }) : { approach: "FREE" as const }) },
+      tick: over.tick ?? 1.0,
+      used: over.used ?? false,
+      contested: over.contested ?? false,
+    });
+
+  it("sidestepOpen: once a play, never on a contested tick, against a FREE, ARC or THROUGH man he has registered EARLY, with 0 < r10 <= 10 on his true time (proof:sidestep-eligibility's rule)", () => {
+    expect(open({})).toBe(true);
+    for (const approach of ["FREE", "ARC", "THROUGH"] as const) expect(open({ approach }), approach).toBe(true);
+    // A PUSH man is in his block; a threat with no approach is no pocket-1 threat.
+    expect(open({ approach: "PUSH" })).toBe(false);
+    expect(open({ approach: undefined })).toBe(false);
+    // Registered EARLY now: not seen (never registered, or come round behind), LATE, or no grade yet.
+    expect(open({ sight: view("EARLY", false) })).toBe(false);
+    expect(open({ sight: view("LATE") })).toBe(false);
+    expect(open({ sight: view(undefined) })).toBe(false);
+    // The window, in whole tenths: 1.0 s or less and not yet there.
+    expect(open({ etaTick: 2.0, tick: 1.0 })).toBe(true);
+    expect(open({ etaTick: 2.1, tick: 1.0 })).toBe(false);
+    expect(open({ etaTick: 1.1, tick: 1.0 })).toBe(true);
+    expect(open({ etaTick: 1.0, tick: 1.0 })).toBe(false);
+    expect(open({ etaTick: 0.5, tick: 1.0 })).toBe(false);
+    // Floating error in a time held to tenths moves no edge.
+    expect(open({ etaTick: 0.1 + 0.2 + 1.7, tick: 1.0 })).toBe(true);
+    // Once a play; one contest a tick.
+    expect(open({ used: true })).toBe(false);
+    expect(open({ contested: true })).toBe(false);
+  });
+
+  it("dodgeDelaySeconds: 0.5 + max(0, (speed - 50)/50) s rounded up to the half-second grid; it never falls as speed rises (AM-20 probes)", () => {
+    let last = 0;
+    for (let speed = 0; speed <= 100; speed++) {
+      const d = dodgeDelaySeconds(SIDESTEP_FILED, speed, 0.5);
+      expect(d, `speed ${speed}`).toBeGreaterThanOrEqual(last);
+      expect(d, `speed ${speed}`).toBe(speed <= 50 ? 0.5 : speed <= 75 ? 1.0 : 1.5);
+      expect(Number.isInteger(d * 2), `speed ${speed}`).toBe(true);
+      // The formula's own value, rounded up to the grid (the float form, away from its edges).
+      expect(d, `speed ${speed}`).toBe(Math.ceil((0.5 + Math.max(0, (speed - 50) / 50)) * 2 - 1e-9) / 2);
+      last = d;
+    }
+    // On a finer grid it rounds up to that grid instead (the tick step is the grid).
+    expect(dodgeDelaySeconds(SIDESTEP_FILED, 51, 0.1)).toBe(0.6);
+    expect(dodgeDelaySeconds(SIDESTEP_FILED, 75, 0.1)).toBe(1.0);
+    expect(dodgeDelaySeconds(SIDESTEP_FILED, 50, 0.1)).toBe(0.5);
+  });
+
+  it("rankWithSidestep: SIDESTEP at its own appeal (base 40, no rating term, slope 0) joins today's list; a tie keeps today's order with SIDESTEP after ESCAPE and before THROWAWAY", () => {
+    // J3's appeal is 40 for any quarterback at any urgency.
+    const passers: readonly PlayerState[] = [QB, makePlayer("qbx", "Low", "QB", { awareness: 20, decisionMaking: 20, poise: 20, agility: 20 }), makePlayer("qby", "High", "QB", { awareness: 95, decisionMaking: 95, poise: 95, agility: 95 })];
+    for (const qb of passers) for (const urgency of [0, 1, 2, 3, 4]) expect(appealFrom(J3_TUNABLES, qb, SIDESTEP_FILED.appeal, urgency)).toBe(40);
+    const today: ResponseAppeal[] = [
+      { response: "STAND_IN", appeal: 40 },
+      { response: "ESCAPE", appeal: 40 },
+      { response: "THROWAWAY", appeal: 40 },
+    ];
+    expect(rankWithSidestep(today, 40).map((r) => r.response)).toEqual(["STAND_IN", "ESCAPE", "SIDESTEP", "THROWAWAY"]);
+    expect(rankWithSidestep(today, 41).map((r) => r.response)).toEqual(["SIDESTEP", "STAND_IN", "ESCAPE", "THROWAWAY"]);
+    expect(rankWithSidestep(today, 39).map((r) => r.response)).toEqual(["STAND_IN", "ESCAPE", "THROWAWAY", "SIDESTEP"]);
+    const stepped: ResponseAppeal[] = [
+      { response: "STEP_UP", appeal: 55 },
+      { response: "STAND_IN", appeal: 40 },
+    ];
+    expect(rankWithSidestep(stepped, 40)).toEqual([
+      { response: "STEP_UP", appeal: 55 },
+      { response: "STAND_IN", appeal: 40 },
+      { response: "SIDESTEP", appeal: 40 },
+    ]);
+    // Today's list is not changed in place.
+    expect(today.map((r) => r.response)).toEqual(["STAND_IN", "ESCAPE", "THROWAWAY"]);
+  });
+
+  it("the tables' SIDESTEP rows: only against a man he may sidestep (his approach the table's), ARC's only with the climb lane shut, at the row's base and slope 0", () => {
+    const tableArgs = (table: readonly AlarmTableEntry[], over: { readonly stepUpsUsed?: number; readonly sidestepAgainst?: ThreatApproach; readonly urgency?: number; readonly threats?: readonly ClimbLaneThreat[] } = {}) => ({
+      tunables: J2S_TUNABLES,
+      qb: QB,
+      table,
+      urgency: over.urgency ?? 0,
+      threats: over.threats ?? [],
+      climbLane: "INTERIOR" as const,
+      stepUpsUsed: over.stepUpsUsed ?? 0,
+      throwawayAvailable: true,
+      ...(over.sidestepAgainst === undefined ? {} : { sidestepAgainst: over.sidestepAgainst }),
+    });
+    const responses = (args: Parameters<typeof rankApproachTable>[0]): string[] => rankApproachTable(args).map((r) => r.response);
+    const appealOf = (args: Parameters<typeof rankApproachTable>[0], response: string): number | undefined => rankApproachTable(args).find((r) => r.response === response)?.appeal;
+    const shut = J2S_TUNABLES.pocketMovement.stepUp.maxPerPlay;
+    // FREE: SIDESTEP 60 first at the alarm (urgency 0), and at must act's urgency too (slope 0).
+    expect(responses(tableArgs(ALARM_TABLES_J2S.FREE, { sidestepAgainst: "FREE" }))[0]).toBe("SIDESTEP");
+    for (const urgency of [0, 2, 4]) expect(appealOf(tableArgs(ALARM_TABLES_J2S.FREE, { sidestepAgainst: "FREE", urgency }), "SIDESTEP")).toBe(60);
+    expect(responses(tableArgs(ALARM_TABLES_J2S.FREE))).not.toContain("SIDESTEP");
+    // THROUGH: SIDESTEP 40 against an eligible man, none without one.
+    expect(appealOf(tableArgs(ALARM_TABLES_J2S.THROUGH, { sidestepAgainst: "THROUGH" }), "SIDESTEP")).toBe(40);
+    expect(responses(tableArgs(ALARM_TABLES_J2S.THROUGH))).not.toContain("SIDESTEP");
+    // ARC: STEP_UP with the lane open and no SIDESTEP; SIDESTEP 40 with it shut (AM-20: "SIDESTEP 40 when the lane is shut").
+    expect(responses(tableArgs(ALARM_TABLES_J2S.ARC, { sidestepAgainst: "ARC" }))).toContain("STEP_UP");
+    expect(responses(tableArgs(ALARM_TABLES_J2S.ARC, { sidestepAgainst: "ARC" }))).not.toContain("SIDESTEP");
+    expect(responses(tableArgs(ALARM_TABLES_J2S.ARC, { sidestepAgainst: "ARC", stepUpsUsed: shut }))).toContain("SIDESTEP");
+    expect(responses(tableArgs(ALARM_TABLES_J2S.ARC, { sidestepAgainst: "ARC", stepUpsUsed: shut }))).not.toContain("STEP_UP");
+    expect(appealOf(tableArgs(ALARM_TABLES_J2S.ARC, { sidestepAgainst: "ARC", stepUpsUsed: shut }), "SIDESTEP")).toBe(40);
+    // A tie keeps the table's written order, and THROWAWAY (today's spec, in no table) comes after the rows it ties.
+    const thrown = appealFrom(J2S_TUNABLES, QB, J2S_TUNABLES.pocketMovement.appeal.throwaway, 0);
+    const flat = (option: AlarmTableEntry["option"]): AlarmTableEntry => ({ option, appeal: { base: thrown, terms: [], perUrgencyStep: 0 } });
+    expect(responses(tableArgs([flat("HOLD"), flat("SIDESTEP"), flat("ESCAPE")], { sidestepAgainst: "FREE" }))).toEqual(["STAND_IN", "SIDESTEP", "ESCAPE", "THROWAWAY"]);
+    expect(responses(tableArgs([flat("SIDESTEP"), flat("HOLD")], { sidestepAgainst: "THROUGH" }))).toEqual(["SIDESTEP", "STAND_IN", "THROWAWAY"]);
+    // PUSH names no SIDESTEP (the dials refuse one there), and the filed tables' SLIDE_POCKET waits for 2.5.
+    expect(ALARM_TABLES_FILED.PUSH.map((r) => r.option)).not.toContain("SIDESTEP");
+    expect(() => rankApproachTable(tableArgs(ALARM_TABLES_FILED.THROUGH, { sidestepAgainst: "THROUGH" }))).toThrow("an approach table names SLIDE_POCKET, whose part is not built yet (step-7 plan §2.5)");
+  });
+
+  it("dodgeContest: the rusher's d100 + agility/5 against the quarterback's d100 + agility/5 + awareness/5, no tilt, RUSHER_CONNECTS at the boundary or more; at ratings 60 the quarterback wins 65.14% of the face pairs", () => {
+    const rusher = makePlayer("de1", "Rusher", "DE", { agility: 60, speed: 90, tackling: 90, strength: 90 });
+    const qb = makePlayer("qb1", "Passer", "QB", { agility: 60, awareness: 60, strength: 20, speed: 20 });
+    const rolls = (r: number, q: number) => ({ rusher: r, quarterback: q, rngLabel: "g/rush/t1.0/de1:dodge", quarterbackRngLabel: "g/rush/t1.0/qb1:dodge:de1" });
+    const one = dodgeContest(rusher, qb, rolls(50, 40), 5);
+    expect(one.rusherRoll.modifiers.map((m) => [m.source, m.attr, m.value])).toEqual([["DE Agility", ATTR.agility, 12]]);
+    expect(one.quarterbackRoll.modifiers.map((m) => [m.source, m.attr, m.value])).toEqual([
+      ["QB Agility", ATTR.agility, 12],
+      ["QB Awareness", ATTR.awareness, 12],
+    ]);
+    expect([one.rusherRoll.total, one.quarterbackRoll.total, one.margin, one.boundary]).toEqual([62, 64, -2, 5]);
+    expect(one.band).toBe("QB_DODGES");
+    expect(one.testsAttrs).toEqual([ATTR.agility, ATTR.awareness]);
+    expect([one.rusherRoll.rngLabel, one.quarterbackRoll.rngLabel]).toEqual(["g/rush/t1.0/de1:dodge", "g/rush/t1.0/qb1:dodge:de1"]);
+    // The boundary: 5 or more connects, 4 does not.
+    expect(dodgeContest(rusher, qb, rolls(57, 40), 5).band).toBe("RUSHER_CONNECTS");
+    expect(dodgeContest(rusher, qb, rolls(56, 40), 5).band).toBe("QB_DODGES");
+    // Neither man's speed, tackling or strength enters (no tilt, no contact terms).
+    const plain = makePlayer("de1", "Rusher", "DE", { agility: 60, speed: 10, tackling: 10, strength: 10 });
+    expect(dodgeContest(plain, qb, rolls(50, 40), 5)).toEqual(one);
+    // Every face pair at ratings 60: 3,486 of 10,000 connect.
+    let connects = 0;
+    for (let r = 1; r <= 100; r++) for (let q = 1; q <= 100; q++) if (dodgeContest(rusher, qb, rolls(r, q), 5).band === "RUSHER_CONNECTS") connects += 1;
+    expect(connects).toBe(3486);
+    expect((10000 - connects) / 100).toBe(65.14);
+    // The two faces never share a label.
+    expect(() => dodgeContest(rusher, qb, { rusher: 1, quarterback: 1, rngLabel: "x", quarterbackRngLabel: "x" }, 5)).toThrow("a dodge's two faces share the label x");
+  });
+
+  it("contactFrom: a man he dodged comes from BEHIND, whatever his approach and alignment; the caught escape's live catcher too; left out, as before", () => {
+    for (const approach of ["FREE", "ARC", "THROUGH", "PUSH"] as const) {
+      for (const alignment of ["EDGE", "INTERIOR"] as const) {
+        expect(contactFrom({ approach, alignment, liveAtStepUp: false, dodged: true })).toBe("BEHIND");
+        expect(contactFrom({ approach, alignment, liveAtStepUp: false })).toBe(contactFrom({ approach, alignment, liveAtStepUp: false, dodged: false }));
+      }
+    }
+    expect(contactFrom({ approach: "FREE", alignment: "EDGE", liveAtStepUp: false })).not.toBe("BEHIND");
+    const threat = { rusher: playerId("de1"), alignment: "EDGE" as const, wonAtTick: 0, etaTick: 2, rollRef: "r", origin: "UNBLOCKED" as const, approach: "FREE" as const };
+    const live = { kind: "LIVE" as const, threat, liveAtStepUp: false, onFreeRunClockAtSnap: false };
+    expect(caughtFactsOf("SEEN", { ...live, dodged: true }).from).toBe("BEHIND");
+    expect(caughtFactsOf("SEEN", live).from).toBe(contactFrom({ approach: "FREE", alignment: "EDGE", liveAtStepUp: false }));
+  });
+});
+
+// --- 2. in play -----------------------------------------------------------------------------------------
+
+describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the looks)", () => {
+  it("proof:sidestep-eligibility: every SIDESTEP is against a man he has registered EARLY, FREE, ARC or THROUGH, within 1.0 s and not yet there, once a play, never after a contest on its tick", () => {
+    const perArm = new Map<string, number>();
+    for (const p of corpus()) {
+      const dodges = dodgesOf(p.events);
+      const decisions = p.records.filter((r) => r.kind === "decision" && r.payload.choice === "SIDESTEP");
+      expect(decisions.length, p.where).toBe(dodges.length);
+      expect(dodges.length, p.where).toBeLessThanOrEqual(1);
+      const contests = contestsOf(p.events);
+      dodges.forEach((d, k) => {
+        expect(p.atDecision[k]?.get(d.rusher), p.where).toEqual({ sees: true, grade: "EARLY" });
+        const record = lastBefore(p.events, d.index, d.rusher);
+        expect(record, p.where).toBeDefined();
+        expect(["FREE", "ARC", "THROUGH"], p.where).toContain(record!.approach);
+        expect(["TRAVELLING", "DELAYED"], p.where).toContain(record!.state);
+        const r10 = Math.round((record!.etaTick - d.tick) * 10);
+        expect(r10 > 0 && r10 <= 10, `${p.where}: r10 ${r10}`).toBe(true);
+        expect(contests.filter((c) => near(c.tick, d.tick) && c.index < d.index), p.where).toEqual([]);
+        // No escape roll and no other pick's contest before it on its tick either.
+        const before = p.events.slice(0, d.index).filter((e, i) => near(ticksOf(p.events)[i]!, d.tick) && e.event.type === "CHECK" && e.event.payload.checkKind === "scramble");
+        expect(before, p.where).toEqual([]);
+      });
+      perArm.set(p.arm.name, (perArm.get(p.arm.name) ?? 0) + dodges.length);
+    }
+    // MEASURED on these seeds (part-2.4.md): 122, 50, 20, 36 and 122 dodges, arm by arm in ARMS's order.
+    for (const arm of ARMS) expect(perArm.get(arm.name) ?? 0, arm.name).toBeGreaterThan(5);
+  });
+
+  it("each SIDESTEP is its QB_DECISION, on the recorder with no target, then its :dodge CHECK on the same tick, on the tick's rush fork: the rusher's label and the quarterback's beside it", () => {
+    let n = 0;
+    for (const p of corpus()) {
+      const decisions = p.records.filter((r) => r.kind === "decision" && r.payload.choice === "SIDESTEP");
+      dodgesOf(p.events).forEach((d, k) => {
+        const decision = decisions[k]!;
+        expect(decision.payload, p.where).toEqual({ choice: "SIDESTEP" });
+        // The record stands just before the CHECK: the seq the CHECK took, and its tick.
+        expect(decision.at, p.where).toEqual({ seq: d.seq, tick: d.tick });
+        const prefix = d.label.slice(0, d.label.indexOf("/rush/"));
+        expect(d.label, p.where).toBe(`${prefix}/rush/t${d.tick.toFixed(1)}/${d.rusher}:dodge`);
+        expect(d.qbLabel, p.where).toBe(`${prefix}/rush/t${d.tick.toFixed(1)}/${d.qb}:dodge:${d.rusher}`);
+        // The quarterback is the pick's own (the pocket_movement CHECK just before it).
+        const pick = p.events[d.index - 1]!;
+        expect(pick.event.type === "CHECK" ? pick.event.payload.actors.map(String) : [], p.where).toEqual([d.qb]);
+        expect(d.target, p.where).toBe(SIDESTEP_FILED.boundary);
+        expect(d.band, p.where).toBe(d.margin >= SIDESTEP_FILED.boundary ? "RUSHER_CONNECTS" : "QB_DODGES");
+        // The rush dice of the play share the dodge's prefix.
+        const rush = p.events.flatMap((e) => (e.event.type === "CHECK" && e.event.payload.roll?.rngLabel.includes("/rush/") === true ? [e.event.payload.roll.rngLabel] : []))[0];
+        expect(rush?.slice(0, rush.indexOf("/rush/")), p.where).toBe(prefix);
+        n += 1;
+      });
+    }
+    // MEASURED: 350.
+    expect(n).toBeGreaterThan(100);
+  });
+
+  it("whom it is against: at must act the man who set it (mustActSetter); at an alarm the alarm's own man, and the tick's alarms end with it", () => {
+    let atMustAct = 0;
+    let atAlarm = 0;
+    for (const p of corpus()) {
+      for (const d of dodgesOf(p.events)) {
+        // The pick that chose it is the CHECK right before it.
+        const pick = p.events[d.index - 1]!;
+        expect(pick.event.type === "CHECK" && pick.event.payload.checkKind === "pocket_movement", p.where).toBe(true);
+        if (pick.event.type !== "CHECK") continue;
+        const label = pick.event.payload.roll?.rngLabel ?? "";
+        const alarm = /\/movement\/t(\d+\.\d)\/([^/:]+):alarm$/.exec(label);
+        if (alarm !== null) {
+          expect(alarm[2], p.where).toBe(d.rusher);
+          const later = p.events.slice(d.index + 1).filter((e, i) => near(ticksOf(p.events)[d.index + 1 + i]!, d.tick) && e.event.type === "CHECK" && e.event.payload.roll?.rngLabel.endsWith(":alarm") === true);
+          expect(later, p.where).toEqual([]);
+          atAlarm += 1;
+        } else {
+          expect(label, p.where).toMatch(/\/movement\/t\d+\.\d:movement$/);
+          const setter = p.seq.filter((s) => s.kind === "setter" && near(s.tick!, d.tick)).at(-1);
+          expect(setter?.rusher, p.where).toBe(d.rusher);
+          atMustAct += 1;
+        }
+      }
+    }
+    // MEASURED (part-2.4.md): 345 at must act, 5 at an alarm (the alarm fires early, so its man is
+    // seldom within the window then).
+    expect(atMustAct).toBeGreaterThan(50);
+    expect(atAlarm).toBeGreaterThan(2);
+  });
+
+  it("a won dodge: DELAYED by the speed's delay naming the :dodge CHECK, no QB_HIT, not a shed (the next contest before any shed is rated), and from BEHIND at his later contact", () => {
+    let won = 0;
+    let rated = 0;
+    let behind = 0;
+    for (const p of corpus()) {
+      const contests = contestsOf(p.events);
+      for (const d of dodgesOf(p.events)) {
+        if (d.band !== "QB_DODGES") continue;
+        won += 1;
+        const was = lastBefore(p.events, d.index, d.rusher)!;
+        const next = p.events[d.index + 1]!;
+        expect(next.event.type, p.where).toBe("RUSH_THREAT");
+        if (next.event.type !== "RUSH_THREAT") continue;
+        expect([String(next.event.payload.rusher), next.event.payload.state, next.event.payload.rollRef], p.where).toEqual([d.rusher, "DELAYED", d.label]);
+        const speed = getAttr(p.state.players[d.rusher]!.attributes.values, ATTR.speed);
+        expect(Number((next.event.payload.etaTick - was.etaTick).toFixed(1)), p.where).toBe(dodgeDelaySeconds(SIDESTEP_FILED, speed, J3_TUNABLES.clock.tickStepSeconds));
+        const ticks = ticksOf(p.events);
+        expect(p.events.filter((e, i) => e.event.type === "QB_HIT" && near(ticks[i]!, d.tick)), p.where).toEqual([]);
+        // Not a shed: the play's first contest after the dodge, with no shed before it, is the rated one.
+        const after = contests.find((c) => c.index > d.index);
+        const shedBefore = after !== undefined && p.events.slice(0, after.index).some((e) => e.event.type === "QB_HIT" && e.event.payload.phase === "SHED");
+        if (after !== undefined && !shedBefore) {
+          expect(after.label, p.where).toMatch(/:contest$/);
+          rated += 1;
+        }
+        for (const e of p.events.slice(d.index + 1)) {
+          if (e.event.type === "QB_HIT" && String(e.event.payload.rusher) === d.rusher) {
+            expect(e.event.payload.from, p.where).toBe("BEHIND");
+            behind += 1;
+          }
+        }
+      }
+    }
+    // MEASURED (part-2.4.md): 251 won, 17 with a rated contest next, 36 later contacts from BEHIND.
+    expect(won).toBeGreaterThan(50);
+    expect(rated).toBeGreaterThan(5);
+    expect(behind).toBeGreaterThan(2);
+  });
+
+  it("a won dodge under the looks: he comes round behind unregistered and is looked for again, his :return look on the dodge tick from BEHIND (or none when he had a look on that tick), then a :sense look from BEHIND each later tick until one registers him", () => {
+    let returns = 0;
+    let lookedAlready = 0;
+    let senses = 0;
+    for (const p of corpus().filter((x) => x.arm.kind === "LOOKS")) {
+      for (const d of dodgesOf(p.events)) {
+        if (d.band !== "QB_DODGES") continue;
+        const label = `/sight/t${d.tick.toFixed(1)}/${d.rusher}:return`;
+        const look = p.records.find((r) => r.kind === "pocketSense" && r.payload.roll.rngLabel.endsWith(label));
+        if (look?.kind === "pocketSense") {
+          expect(look.payload.roll.modifiers, p.where).toContainEqual({ source: "from BEHIND (look)", value: LOOKS_FILED.fromTerm.BEHIND });
+          expect(look.at.tick, p.where).toBe(d.tick);
+          expect(look.at.seq, p.where).toBeGreaterThan(d.seq);
+          // Unregistered when the look is drawn: the book did not see him then.
+          expect(p.atReturn.find((x) => x.label.endsWith(label))?.sees, p.where).toBe(false);
+          returns += 1;
+        } else {
+          // AM-4 `rule.looks.return`: no :return when he had a look on this tick already.
+          expect(p.records.some((r) => r.kind === "pocketSense" && r.payload.roll.rngLabel.includes(`/sight/t${d.tick.toFixed(1)}/${d.rusher}:`)), p.where).toBe(true);
+          lookedAlready += 1;
+        }
+        // His later looks are :sense looks, one a tick and each from BEHIND, until one registers him.
+        const later = p.records.flatMap((r) =>
+          r.kind === "pocketSense" && String(r.payload.actors[1]) === d.rusher && r.at.tick !== undefined && r.at.tick > d.tick
+            ? [{ tick: r.at.tick, label: r.payload.roll.rngLabel, modifiers: r.payload.roll.modifiers }]
+            : [],
+        );
+        later.forEach((r, k) => {
+          expect(r.label, p.where).toMatch(new RegExp(`/sight/t${r.tick.toFixed(1).replace(".", "\\.")}/${d.rusher}:sense$`));
+          expect(r.modifiers, p.where).toContainEqual({ source: "from BEHIND (look)", value: LOOKS_FILED.fromTerm.BEHIND });
+          if (k > 0) expect(r.tick, p.where).toBeGreaterThan(later[k - 1]!.tick);
+          senses += 1;
+        });
+      }
+    }
+    // MEASURED (part-2.4.md): 89 :return looks and 73 later :sense looks; a look already drawn on the
+    // dodge tick was not reached.
+    expect(returns).toBeGreaterThan(5);
+    expect(returns + lookedAlready).toBeGreaterThan(5);
+    expect(senses).toBeGreaterThan(20);
+  });
+
+  it("F-04: a DELAYED that is not after a won dodge keeps the threat's own rollRef, and the dodged man's publications after the dodge's DELAYED never name the :dodge CHECK", () => {
+    let dodgeDelayed = 0;
+    let otherDelayed = 0;
+    let afterDodge = 0;
+    for (const p of corpus()) {
+      const dodges = new Map(dodgesOf(p.events).map((d) => [d.index, d]));
+      const own = new Map<string, string>();
+      const dodged = new Map<string, string>();
+      p.events.forEach((e, i) => {
+        if (e.event.type !== "RUSH_THREAT") return;
+        const rusher = String(e.event.payload.rusher);
+        const { state, rollRef } = e.event.payload;
+        const dodge = dodges.get(i - 1);
+        if (state === "DELAYED" && dodge !== undefined && dodge.rusher === rusher && dodge.band === "QB_DODGES") {
+          expect(rollRef, p.where).toBe(dodge.label);
+          dodged.set(rusher, dodge.label);
+          dodgeDelayed += 1;
+          return;
+        }
+        const label = dodged.get(rusher);
+        if (label !== undefined) {
+          expect(rollRef, p.where).not.toBe(label);
+          afterDodge += 1;
+        }
+        if (state === "DELAYED") {
+          expect(rollRef, p.where).toBe(own.get(rusher));
+          otherDelayed += 1;
+        }
+        own.set(rusher, rollRef);
+      });
+    }
+    // MEASURED (part-2.4.md): 251 DELAYED after a won dodge, 104 others, 11 later publications of a dodged man.
+    expect(dodgeDelayed).toBeGreaterThan(50);
+    expect(otherDelayed).toBeGreaterThan(50);
+    expect(afterDodge).toBeGreaterThan(5);
+  });
+
+  it("a lost dodge: ARRIVED at the dodge tick before the :contest, contact on that tick with no contact choice, his contact time that tick; M6's contact man is the QB_HIT's", () => {
+    let lost = 0;
+    let sacks = 0;
+    let sheds = 0;
+    for (const p of corpus()) {
+      for (const d of dodgesOf(p.events)) {
+        if (d.band !== "RUSHER_CONNECTS") continue;
+        lost += 1;
+        const ticks = ticksOf(p.events);
+        const [arrived, contest, hit] = [p.events[d.index + 1]!, p.events[d.index + 2]!, p.events[d.index + 3]!];
+        expect(arrived.event.type === "RUSH_THREAT" && [String(arrived.event.payload.rusher), arrived.event.payload.state, arrived.event.payload.etaTick], p.where).toEqual([d.rusher, "ARRIVED", d.tick]);
+        expect(near(ticks[d.index + 1]!, d.tick) && near(ticks[d.index + 2]!, d.tick), p.where).toBe(true);
+        expect(contest.event.type === "CHECK" && contest.event.payload.checkKind, p.where).toBe("arrival_contest");
+        if (contest.event.type !== "CHECK" || hit.event.type !== "QB_HIT") throw new Error(`${p.where}: no contest and hit after a lost dodge`);
+        const shedBefore = p.events.slice(0, d.index).some((e) => e.event.type === "QB_HIT" && e.event.payload.phase === "SHED");
+        const prefix = d.label.slice(0, d.label.indexOf("/rush/"));
+        expect(contest.event.payload.roll?.rngLabel, p.where).toBe(`${prefix}/rush/t${d.tick.toFixed(1)}/${d.rusher}:${shedBefore ? "contest2" : "contest"}`);
+        expect([String(hit.event.payload.rusher), hit.event.payload.rollRef, hit.event.payload.contactSeconds], p.where).toEqual([d.rusher, contest.event.payload.roll?.rngLabel, d.tick]);
+        // No contact choice: no pick between the dodge and the hit, and no :contact label in the play.
+        expect(p.events.slice(d.index + 1, d.index + 4).some((e) => e.event.type === "CHECK" && e.event.payload.checkKind === "pocket_movement"), p.where).toBe(false);
+        expect(p.events.some((e) => e.event.type === "CHECK" && e.event.payload.roll?.rngLabel.endsWith(":contact") === true), p.where).toBe(false);
+        if (hit.event.payload.phase === "SACK") {
+          // M6 (`m6Contact.contactOf`): the credited man is the last ARRIVED on the sack's tick.
+          const lastArrived = p.events.filter((e, i) => e.event.type === "RUSH_THREAT" && e.event.payload.state === "ARRIVED" && near(ticks[i]!, d.tick)).at(-1);
+          expect(lastArrived?.event.type === "RUSH_THREAT" ? String(lastArrived.event.payload.rusher) : undefined, p.where).toBe(d.rusher);
+          sacks += 1;
+        } else {
+          sheds += 1;
+        }
+      }
+    }
+    // MEASURED (part-2.4.md): 99 lost, 68 sacks and 31 sheds; one of the 99 met :contest2 (a shed before it).
+    expect(lost).toBeGreaterThan(30);
+    expect(sacks).toBeGreaterThan(20);
+    expect(sheds).toBeGreaterThan(2);
+  });
+
+  it("J3 alone: must act's list is today's with SIDESTEP at 40 on today's die when one is open, today's pick otherwise, and a play that offers it at no pick is H0's play", () => {
+    let offered = 0;
+    let unoffered = 0;
+    for (const p of corpus().filter((x) => x.arm.kind === "J3")) {
+      // J3 draws no look and writes no record but its decision.
+      expect(p.records.every((r) => r.kind === "decision"), p.where).toBe(true);
+      const picks = p.seq.filter((s) => s.kind === "pick" && /:movement$/.test(s.label ?? ""));
+      for (const pick of picks) {
+        const sidestep = pick.ranked!.filter((r) => r.response === "SIDESTEP");
+        expect(sidestep, p.where).toEqual([{ response: "SIDESTEP", appeal: 40 }]);
+        const rest = pick.ranked!.filter((r) => r.response !== "SIDESTEP").map((r) => r.response);
+        for (const r of rest) expect(["STAND_IN", "STEP_UP", "ESCAPE", "THROWAWAY"], p.where).toContain(r);
+        // The list is ranked, and a tie puts SIDESTEP after today's three and before THROWAWAY.
+        const order = ["STAND_IN", "STEP_UP", "ESCAPE", "SIDESTEP", "THROWAWAY"];
+        for (let k = 1; k < pick.ranked!.length; k++) {
+          const [a, b] = [pick.ranked![k - 1]!, pick.ranked![k]!];
+          expect(a.appeal > b.appeal || (a.appeal === b.appeal && order.indexOf(a.response) < order.indexOf(b.response)), p.where).toBe(true);
+        }
+      }
+      if (picks.length === 0) {
+        const { state, calls } = { state: p.state, calls: p.calls };
+        const base = simulatePassPlayWith(state, calls, p.seed, p.arm.base, { petitions: GRANTED_S7 });
+        expect(JSON.stringify(p.events), p.where).toBe(JSON.stringify(base.events));
+        unoffered += 1;
+      } else offered += 1;
+    }
+    // MEASURED (part-2.4.md): 211 plays offered it, 949 did not.
+    expect(offered).toBeGreaterThan(50);
+    expect(unoffered).toBeGreaterThan(500);
+  });
+
+  it("the gate: with P15 out a sidestep tree is refused before the first die; granted with no recorder, the SIDESTEP decision is refused by name", () => {
+    const { state, calls } = buildScenario();
+    const declared = withDeclaredAlignments(state, calls, J3W_TUNABLES);
+    expect(() => simulatePassPlay(state, declared, "gate", J3W_TUNABLES)).toThrow(
+      "the sidestep (pocket.sight.sidestep) is refused until petition P15 is in contracts: it writes QB_DECISION SIDESTEP, a choice contracts does not have yet, and the :dodge contest, which arrival_contest's doc keeps for it",
+    );
+    const r = recorder7();
+    expect(() => simulatePassPlayWith(state, declared, "gate", J3W_TUNABLES, { petitions: { ...GRANTED_S7, P15: false }, step7Recorder: r })).toThrow("until petition P15 is in contracts");
+    expect(r.records).toEqual([]);
+    // Granted, a play that picks SIDESTEP with no recorder to take its decision is refused there.
+    const p = corpus().find((x) => x.arm.kind === "J3" && dodgesOf(x.events).length > 0)!;
+    const play = (): unknown => simulatePassPlayWith(p.state, p.calls, p.seed, p.arm.tunables, { petitions: GRANTED_S7 });
+    expect(play).toThrow(PetitionNotInContractsError);
+    expect(play).toThrow("QB_DECISION SIDESTEP cannot be written: petition P15 is not in contracts (ADR-089 step 7)");
+  });
+
+  it("a sidestep without the contact block is refused when the play starts, before any record: a lost dodge is that block's contact", () => {
+    const { contact: _contact, ...rest } = J3W_TUNABLES.pocket;
+    const noContact: Tunables = { ...J3W_TUNABLES, pocket: { ...rest, outs: OUTS_OFF } };
+    const { state, calls } = buildScenario();
+    const r = recorder7();
+    expect(() => simulatePassPlayWith(state, withDeclaredAlignments(state, calls, noContact), "no-contact", noContact, { petitions: GRANTED_S7, step7Recorder: r })).toThrow(
+      "@ff/engine: the sidestep (pocket.sight.sidestep) without the contact block (pocket.contact): a lost dodge is that block's contact",
+    );
+    expect(r.records).toEqual([]);
+  });
+
+  it("the renderer names the dodge and the margin he connects at", () => {
+    const names = (id: PlayerId): string => `#${String(id)}`;
+    for (const band of ["QB_DODGES", "RUSHER_CONNECTS"]) {
+      const p = corpus().find((x) => dodgesOf(x.events).some((d) => d.band === band))!;
+      const d = dodgesOf(p.events).find((x) => x.band === band)!;
+      const text = renderPlay(p.events, names);
+      expect(text, band).toContain(`Tick ${d.tick.toFixed(1)}: dodge (SIDESTEP) (#${d.rusher})`);
+      expect(text, band).toContain(`(connects at +${SIDESTEP_FILED.boundary} or more)`);
+      expect(text, band).toContain(`Result: ${band} (${d.margin >= 0 ? "+" : ""}${d.margin})`);
+    }
+  });
+
+  it("the same stream and the same records twice (rule 4)", () => {
+    let plays = 0;
+    for (const p of corpus().filter((_, i) => i % 7 === 0)) {
+      const again = played(p.arm, "again", () => ({ state: p.state, calls: p.calls }), p.seed);
+      expect(JSON.stringify(again.events), p.where).toBe(JSON.stringify(p.events));
+      expect(JSON.stringify(again.records), p.where).toBe(JSON.stringify(p.records));
+      plays += 1;
+    }
+    // MEASURED: 418.
+    expect(plays).toBeGreaterThan(300);
+    // Another seed is another play: the dice move.
+    const p = corpus().find((x) => dodgesOf(x.events).length > 0)!;
+    const other = played(p.arm, "other", () => ({ state: p.state, calls: p.calls }), `${p.seed}-other`);
+    expect(JSON.stringify(other.events)).not.toBe(JSON.stringify(p.events));
+  });
+});

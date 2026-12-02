@@ -139,14 +139,13 @@ import { createRng, playerId } from "@ff/contracts";
 import type { MatchEventEnvelope, PlayerId } from "@ff/contracts";
 import type { PlayEventLog, ThreatApproach } from "../src/events.js";
 import { appealFrom, climbLaneOpen } from "../src/resolve/pocketMovement.js";
-import type { ResponseAppeal } from "../src/resolve/pocketMovement.js";
 import { minTimeToArrival, urgencySteps } from "../src/resolve/rushThreat.js";
 import type { RushThreat } from "../src/resolve/rushThreat.js";
 import { simulatePassPlayWith } from "../src/sim/passPlay.js";
 import { breakSide } from "../src/sim/outs.js";
 import type { BreakSideFacts } from "../src/sim/outs.js";
 import { SightBook, afterMoves, alarmMomentOf, d36Order, mustActSetter, pushRegistrationTick, rankApproachTable } from "../src/sim/sight.js";
-import type { AlarmDue, AlarmState, ApproachTableArgs } from "../src/sim/sight.js";
+import type { AlarmDue, AlarmState, ApproachTableArgs, SightResponseAppeal } from "../src/sim/sight.js";
 import type { AlarmTableEntry, AlarmTunables, ApproachTables, Tunables } from "../src/tunables.js";
 import type { DefensivePlayCall, MatchGameState, PlayCalls, RushAlignment, RunSide } from "../src/types.js";
 import { buildScenario } from "./fixtures.js";
@@ -188,7 +187,7 @@ type Seen =
   | { readonly kind: "drop" }
   | { readonly kind: "set"; readonly by: string; readonly tick: number; readonly rusher: string; readonly at: number | undefined }
   | { readonly kind: "return"; readonly tick: number; readonly men: readonly string[] }
-  | { readonly kind: "table"; readonly args: ApproachTableArgs; readonly result: readonly ResponseAppeal[] }
+  | { readonly kind: "table"; readonly args: ApproachTableArgs; readonly result: readonly SightResponseAppeal[] }
   | { readonly kind: "setter"; readonly tick: number; readonly result: RushThreat | undefined }
   | { readonly kind: "pick"; readonly label: string; readonly urgency: number; readonly ranked: unknown; readonly response: string }
   | { readonly kind: "today"; readonly tick: number; readonly label: string; readonly response: string }
@@ -521,11 +520,11 @@ describe("ADR-089 step 7, plan §2.3: the tables, must act's setter, D36's order
     // The appeals move with urgency by each option's slope: HOLD -6, ESCAPE +5, STEP_UP -2 (today's).
     const at0 = rankApproachTable(args(ALARM_TABLES_J2.ARC));
     const at2 = rankApproachTable(args(ALARM_TABLES_J2.ARC, { urgency: 2 }));
-    const appealOf = (r: readonly ResponseAppeal[], x: string): number => r.find((e) => e.response === x)!.appeal;
+    const appealOf = (r: readonly SightResponseAppeal[], x: string): number => r.find((e) => e.response === x)!.appeal;
     expect([appealOf(at2, "STAND_IN") - appealOf(at0, "STAND_IN"), appealOf(at2, "ESCAPE") - appealOf(at0, "ESCAPE"), appealOf(at2, "STEP_UP") - appealOf(at0, "STEP_UP")]).toEqual([-12, 10, -4]);
   });
 
-  it("ties keep the table's written order, THROWAWAY last at today's spec; a spent escape is not offered; SLIDE_POCKET and SIDESTEP are refused; an empty list is refused", () => {
+  it("ties keep the table's written order, THROWAWAY last at today's spec; a spent escape is not offered; SLIDE_POCKET is refused (2.5) and SIDESTEP offered only against an eligible man (2.4); an empty list is refused", () => {
     const even = appeal(50, [], 0);
     const hold = { option: "HOLD" as const, appeal: even };
     const escape = { option: "ESCAPE" as const, appeal: even };
@@ -540,9 +539,13 @@ describe("ADR-089 step 7, plan §2.3: the tables, must act's setter, D36's order
     expect(withThrow.find((r) => r.response === "THROWAWAY")?.appeal).toBe(appealFrom(T, QB, T.pocketMovement.appeal.throwaway, 0));
     expect(rankApproachTable(args(ALARM_TABLES_J2.FREE, { escapeAvailable: false })).map((r) => r.response)).toEqual(["STAND_IN"]);
     expect(rankApproachTable(args(ALARM_TABLES_J2.FREE, { escapeAvailable: true })).map((r) => r.response).sort()).toEqual(["ESCAPE", "STAND_IN"]);
-    for (const option of ["SLIDE_POCKET", "SIDESTEP"] as const) {
-      expect(() => rankApproachTable(args([hold, { option, appeal: even }]))).toThrow(`an approach table names ${option}, whose part is not built yet`);
-    }
+    expect(() => rankApproachTable(args([hold, { option: "SLIDE_POCKET", appeal: even }]))).toThrow(
+      "an approach table names SLIDE_POCKET, whose part is not built yet (step-7 plan §2.5)",
+    );
+    // Since 2.4 a SIDESTEP row is not refused: with no eligible man (`sidestepAgainst` left out) it is not offered.
+    const sidestepRow = { option: "SIDESTEP" as const, appeal: even };
+    expect(rankApproachTable(args([hold, sidestepRow])).map((r) => r.response)).toEqual(["STAND_IN"]);
+    expect(rankApproachTable(args([hold, sidestepRow], { sidestepAgainst: "FREE" })).map((r) => r.response)).toEqual(["STAND_IN", "SIDESTEP"]);
     expect(() => rankApproachTable(args([{ option: "STEP_UP", appeal: even }], { threats: [threat("b", 2.0, "THROUGH", "INTERIOR")] }))).toThrow("an approach table with no option open");
   });
 

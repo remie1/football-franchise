@@ -630,6 +630,10 @@ function renderScrambleDrill(events: readonly MatchEventEnvelope[], name: NameLo
  * CAUGHT_FROM_BEHIND escape roll, on its tick (no other CHECK between them; only the catcher's
  * ARRIVED may come between), and its row says so. Before step 6 a caught escape ended the play at
  * once, so no earlier stream has such a contest.
+ *
+ * ADR-089 step 7 (plan §2.4; P15): a SIDESTEP's dodge is an `arrival_contest` CHECK on its own
+ * `:dodge` label, read by that label; its row says so and gives the margin he connects at
+ * (RUSHER_CONNECTS) instead of the one he sacks at. Before step 7 no stream has one.
  */
 function renderContact(events: readonly MatchEventEnvelope[], name: NameLookup): string[] {
   const out: string[] = [];
@@ -652,16 +656,17 @@ function renderContact(events: readonly MatchEventEnvelope[], name: NameLookup):
       const opposed = payload["opposedRoll"] as RollDetail | undefined;
       const rusher = actors[0];
       const second = opposed === undefined;
+      const dodge = roll.rngLabel.endsWith(":dodge");
       const atCatch = caughtAt !== undefined && caughtAt === tick ? " at the caught escape" : "";
       caughtAt = undefined;
       out.push(
-        `  ├─ Tick ${tickLabel(tick)}: ${second ? "second arrival" : "arrival contest"}${atCatch}` +
+        `  ├─ Tick ${tickLabel(tick)}: ${second ? "second arrival" : dodge ? "dodge (SIDESTEP)" : "arrival contest"}${atCatch}` +
           (rusher === undefined ? "" : ` (${name(rusher)})`),
       );
       if (second) out.push(`  │    ${formatRoll(roll)} vs. target ${String(payload["target"])}`);
       else {
         out.push(`  │    Rusher: ${formatRoll(roll)}`);
-        out.push(`  │    QB:     ${formatRoll(opposed)} (sacks at ${signed(payload["target"] as number)} or more)`);
+        out.push(`  │    QB:     ${formatRoll(opposed)} (${dodge ? "connects" : "sacks"} at ${signed(payload["target"] as number)} or more)`);
       }
       out.push(`  │    Result: ${String(payload["band"])} (${signed(payload["margin"] as number)})`);
       out.push("  │");

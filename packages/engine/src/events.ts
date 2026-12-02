@@ -27,7 +27,7 @@ import type {
   ThrowType,
 } from "@ff/contracts";
 import type { PocketStatusRung } from "./resolve/pocket.js";
-import type { ContestBand } from "./resolve/contact.js";
+import type { ContestBand, DodgeBand } from "./resolve/contact.js";
 import type { AtTheLineRecord, ContestPosition, PassPlayStartPayload, RunPlayStartPayload } from "./types.js";
 
 /**
@@ -161,15 +161,36 @@ export interface ArrivalContestEmission {
   readonly testsAttrs: readonly AttrId[];
 }
 
+/**
+ * ADR-089 step 7 (plan §2.4; P15): a SIDESTEP's `arrival_contest` CHECK on `:dodge`. `actors` are the
+ * rusher, then the quarterback; `roll` is the rusher's d100 plus agility/5 on
+ * `.../rush/t<tick>/<rusherId>:dodge`, `opposedRoll` the quarterback's d100 plus agility/5 and
+ * awareness/5 on `.../rush/t<tick>/<quarterbackId>:dodge:<rusherId>`; `margin` is the first total minus
+ * the second and `target` the boundary b; `band` RUSHER_CONNECTS at b or more, else QB_DODGES. An
+ * existing kind on an existing type, so it goes on the stream; only a sidestep leaf draws one, and
+ * `sim/pocketRules.ts` refuses that leaf while P15 is out (its `QB_DECISION` SIDESTEP is the stand-in).
+ */
+export interface DodgeContestEmission {
+  readonly checkKind: typeof ARRIVAL_CONTEST_KIND;
+  readonly actors: readonly [PlayerId, PlayerId];
+  readonly roll: RollDetail;
+  readonly opposedRoll: RollDetail;
+  readonly target: number;
+  readonly tier: ResultTier;
+  readonly band: DodgeBand;
+  readonly margin: number;
+  readonly testsAttrs: readonly AttrId[];
+}
+
 /** The contracts CHECK payload. */
 export type CheckPayload = Extract<MatchEvent, { type: "CHECK" }>["payload"];
 
 /**
- * The CHECK payload an `ArrivalContestEmission` is, in `checkPayload`'s key order for a CHECK with a
- * roll (`checkKind`, `actors`, `roll`, `tier`, `margin`, `testsAttrs`, `target`, `opposedRoll`,
- * `band`); no `rollRef` (a contact derives from no earlier roll).
+ * The CHECK payload an `ArrivalContestEmission` (or a dodge's, step 7) is, in `checkPayload`'s key
+ * order for a CHECK with a roll (`checkKind`, `actors`, `roll`, `tier`, `margin`, `testsAttrs`,
+ * `target`, `opposedRoll`, `band`); no `rollRef` (a contact derives from no earlier roll).
  */
-export function arrivalContestPayload(c: ArrivalContestEmission): CheckPayload {
+export function arrivalContestPayload(c: ArrivalContestEmission | DodgeContestEmission): CheckPayload {
   return {
     checkKind: c.checkKind,
     actors: [...c.actors],
@@ -844,8 +865,8 @@ export class PlayEventLog {
     });
   }
 
-  /** ADR-089 P6: an `arrival_contest` CHECK. */
-  arrivalContest(c: ArrivalContestEmission): void {
+  /** ADR-089 P6: an `arrival_contest` CHECK (from step 7 also a SIDESTEP's `:dodge`, plan §2.4). */
+  arrivalContest(c: ArrivalContestEmission | DodgeContestEmission): void {
     this.push({ type: "CHECK", payload: arrivalContestPayload(c), ...this.base() });
   }
 

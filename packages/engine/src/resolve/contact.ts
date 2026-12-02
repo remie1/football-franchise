@@ -21,7 +21,11 @@
  *    so at step 4 the precedence is held by unit tests only.
  *  - `contactFrom`: FRONT or SIDE as §4.0's card gives them (`resolve/approach.ts`'s `fromOf`, which
  *    does not change), and BEHIND for an ARC man who was live (not ARRIVED) when the quarterback
- *    stepped up on this play, from that STEP_UP on (CHOSEN, AM-7).
+ *    stepped up on this play, from that STEP_UP on (CHOSEN, AM-7); from ADR-089 step 7 also for a man
+ *    the quarterback dodged earlier on this play (a won SIDESTEP, plan §2.4; P7's `ContactFrom` doc).
+ *  - `dodgeContest` (ADR-089 step 7, plan §2.4; P15): a SIDESTEP's `:dodge`, the rusher's d100 +
+ *    agility/5 against the quarterback's d100 + agility/5 + awareness/5, no tilt, banded
+ *    RUSHER_CONNECTS at the boundary or more, else QB_DODGES. Drawn only under `pocket.sight.sidestep`.
  *  - `inGridOrder`: the order contacts on a held ball resolve in, the half-second grid's
  *    (`resolve/rushThreat.ts`'s `nearestThreat`): `etaTick`, then the priority alignment, then the
  *    lower PlayerId.
@@ -208,7 +212,57 @@ export function secondArrival(face: number, target: number, rngLabel: string): S
   return { roll, target, band: roll.total > target ? "RUSHER_SACKS" : "QB_SHEDS", testsAttrs: [] };
 }
 
-/** What `contactFrom` reads of a threat: his approach, his alignment, and his part in a STEP_UP. */
+/**
+ * ADR-089 step 7 (plan §2.4; P15): the `:dodge` use of the `arrival_contest` CHECK has its own two
+ * bands: the rusher gets his hands on him (RUSHER_CONNECTS, contact on this tick), or the
+ * quarterback makes him miss (QB_DODGES). A free string in contracts, as `ContestBand` is.
+ */
+export type DodgeBand = "RUSHER_CONNECTS" | "QB_DODGES";
+
+/** A SIDESTEP's dodge, as the `arrival_contest` CHECK on `:dodge` will state it (P15). */
+export interface DodgeContestResult {
+  /** `roll`: the rusher's d100 plus agility/5. */
+  readonly rusherRoll: RollDetail;
+  /** `opposedRoll`: the quarterback's d100 plus agility/5 and awareness/5. */
+  readonly quarterbackRoll: RollDetail;
+  /** The rusher's total minus the quarterback's. */
+  readonly margin: number;
+  /** `target`: the boundary b (`pocket.sight.sidestep.boundary`). */
+  readonly boundary: number;
+  readonly band: DodgeBand;
+  /** The ratings read, each once, in this order: agility (both men's), then the quarterback's awareness. */
+  readonly testsAttrs: readonly AttrId[];
+}
+
+/**
+ * ADR-089 step 7, THE DODGE (plan §2.4; AM-20 `sidestep`; ADR-089:834; P15): a sibling of
+ * `arrivalContest`, not a reuse, because the terms differ. The rusher rolls d100 + agility/5 on his
+ * `:dodge` label, the quarterback d100 + agility/5 + awareness/5 on his own (`.../<quarterbackId>:dodge:<rusherId>`),
+ * each rating read through `getAttr` by its registry id. No approach tilt enters. The margin is the
+ * rusher's total minus the quarterback's; the boundary or more is RUSHER_CONNECTS, less QB_DODGES.
+ * With every rating 60 and the boundary 5 the rusher connects on 3,486 of the 10,000 face pairs, so
+ * the quarterback wins 65.14% (INFERRED, exact over the faces; AM-20 `sidestep` files 65.1%).
+ */
+export function dodgeContest(rusher: PlayerState, quarterback: PlayerState, rolls: ContestRolls, boundary: number): DodgeContestResult {
+  const rusherRoll = d100Detail(rolls.rusher, compact([actorAttrModifier(rusher, "Agility", ATTR.agility)]), rolls.rngLabel);
+  if (rolls.quarterbackRngLabel === rolls.rngLabel) throw new Error(`@ff/engine: a dodge's two faces share the label ${rolls.rngLabel}`);
+  const quarterbackRoll = d100Detail(
+    rolls.quarterback,
+    compact([actorAttrModifier(quarterback, "Agility", ATTR.agility), actorAttrModifier(quarterback, "Awareness", ATTR.awareness)]),
+    rolls.quarterbackRngLabel,
+  );
+  const margin = rusherRoll.total - quarterbackRoll.total;
+  return {
+    rusherRoll,
+    quarterbackRoll,
+    margin,
+    boundary,
+    band: margin >= boundary ? "RUSHER_CONNECTS" : "QB_DODGES",
+    testsAttrs: [ATTR.agility, ATTR.awareness],
+  };
+}
+
+/** What `contactFrom` reads of a threat: his approach, his alignment, and his part in a STEP_UP or a dodge. */
 export interface ContactFromFacts {
   readonly approach: ThreatApproach;
   readonly alignment: RushAlignment;
@@ -217,10 +271,19 @@ export interface ContactFromFacts {
    * STEP_UP's tick or before this contact).
    */
   readonly liveAtStepUp: boolean;
+  /**
+   * ADR-089 step 7 (plan §2.4; P7's `ContactFrom` doc): the quarterback made him miss earlier on this
+   * play (a won SIDESTEP), so he comes back from BEHIND. Left out, he was not dodged.
+   */
+  readonly dodged?: boolean;
 }
 
-/** P7's `from`: BEHIND for an ARC man live at a STEP_UP on this play; else the card's FRONT or SIDE. */
+/**
+ * P7's `from`: BEHIND for a man the quarterback dodged earlier on this play (step 7) and for an ARC
+ * man live at a STEP_UP on this play; else the card's FRONT or SIDE.
+ */
 export function contactFrom(facts: ContactFromFacts): ContactFromClass {
+  if (facts.dodged === true) return "BEHIND";
   if (facts.approach === "ARC" && facts.liveAtStepUp) return "BEHIND";
   return fromOf(facts.approach, facts.alignment);
 }

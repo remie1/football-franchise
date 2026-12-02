@@ -1020,12 +1020,12 @@ describe("ADR-089 step 7: the log refuses what P13, P14, P15 and P22 add, unless
         }
         looks += j1.records.length;
         // J0 and JF carry parts not built yet: refused when the play starts, the recorder untouched.
-        // Since 2.3 the first of them is the sidestep (their alarm plays; its tables name SIDESTEP).
+        // Since 2.4 the first of them is the slide (their alarm and sidestep play; the tables name SLIDE_POCKET).
         for (const t of [J0_TUNABLES, JF_TUNABLES]) {
           const r = recorder7();
           const play = (): unknown => simulatePassPlayWith(state, declared, seed, t, { petitions: GRANTED_S7, step7Recorder: r });
           expect(play, `${fixture} ${seed}`).toThrow(Step7PartNotBuiltError);
-          expect(play, `${fixture} ${seed}`).toThrow("pocket.sight.sidestep is not built yet (step-7 plan §2.4)");
+          expect(play, `${fixture} ${seed}`).toThrow("pocket.sight.slide is not built yet (step-7 plan §2.5)");
           expect(r.records).toEqual([]);
         }
         // P-18c's tree under the build's own petitions is the step-6 tree under the same stamp.

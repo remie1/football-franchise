@@ -19,7 +19,8 @@
  * 4. The roll audit (AM-4 `rollAudit`), its six items: these trees carry no alarm, so the alarm's two
  *    (items 5 and 6) hold here as no `:alarm` at all; `pocketAlarm.test.ts` has them under the alarm.
  * 5. A tree carrying a part not built yet is refused when the play starts; since 2.3 FIRST_LOOK and
- *    the alarm play (`pocketAlarm.test.ts`), and J0, JF and J2RW wait for the sidestep (2.4).
+ *    the alarm play (`pocketAlarm.test.ts`), since 2.4 the sidestep (`pocketSidestep.test.ts`), and
+ *    J0, JF and J2RW wait for the slide (2.5).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRng, getAttr, playerId } from "@ff/contracts";
@@ -56,6 +57,7 @@ import { withOuts } from "./step6Fixtures.js";
 import {
   ALARM_TABLES_FILED,
   ALARM_TABLES_J2,
+  ALARM_TABLES_J2S,
   CONTACT_CHOICE_FILED,
   FEEL_FILED,
   FEEL_TRUTH,
@@ -1058,7 +1060,7 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
     expect(refused).toBeGreaterThan(5);
   });
 
-  it("assertStep7Built: no block, an empty sight block, the feel at the truth, the looks and their readers' leaves (arms J8 and J9), FIRST_LOOK and the alarm (arm J2, its men, under the looks or none) pass; each part not built is named", () => {
+  it("assertStep7Built: no block, an empty sight block, the feel at the truth, the looks and their readers' leaves (arms J8 and J9), FIRST_LOOK and the alarm (arm J2, its men, under the looks or none) and the sidestep (arm J3, alone or with the alarm) pass; each part not built is named", () => {
     expect(() => assertStep7Built(undefined, undefined)).not.toThrow();
     expect(() => assertStep7Built({}, FEEL_TRUTH)).not.toThrow();
     expect(() => assertStep7Built(SIGHT_LOOKS, FEEL_TRUTH)).not.toThrow();
@@ -1075,16 +1077,19 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
       { registration: LOOKS_FILED, alarm: { tables: ALARM_TABLES_J2 } },
       { alarm: { tables: ALARM_TABLES_J2 } },
       { registration: FIRST_LOOK, alarm: { tables: ALARM_TABLES_J2, men: "WON_REP" } },
+      // 2.4: the sidestep alone (arm J3), under the looks, and with the alarm whose tables name SIDESTEP.
+      { sidestep: SIDESTEP_FILED },
+      { registration: LOOKS_FILED, sidestep: SIDESTEP_FILED },
+      { registration: FIRST_LOOK, alarm: { tables: ALARM_TABLES_J2S }, sidestep: SIDESTEP_FILED },
     ];
     for (const block of built) expect(() => assertStep7Built(block, FEEL_TRUTH), JSON.stringify(block)).not.toThrow();
     // J2RW's own block: its full tables name SLIDE_POCKET and SIDESTEP, so it carries both parts (the dials refuse the
-    // tables without them) and is refused by the first, the sidestep, as J0 and JF are.
+    // tables without them) and is refused by the slide, as J0 and JF are (since 2.4 the sidestep plays).
     const j2rw: SightTunables = { registration: FIRST_LOOK, alarm: { tables: ALARM_TABLES_FILED, men: "WON_REP" }, sidestep: SIDESTEP_FILED, slide: SLIDE_FILED };
-    expect(() => assertStep7Built(j2rw, FEEL_TRUTH)).toThrow("pocket.sight.sidestep is not built yet (step-7 plan §2.4)");
-    expect(() => assertStep7Built(J0_TUNABLES.pocket.sight!, FEEL_TRUTH)).toThrow("pocket.sight.sidestep is not built yet (step-7 plan §2.4)");
+    expect(() => assertStep7Built(j2rw, FEEL_TRUTH)).toThrow("pocket.sight.slide is not built yet (step-7 plan §2.5)");
+    expect(() => assertStep7Built(J0_TUNABLES.pocket.sight!, FEEL_TRUTH)).toThrow("pocket.sight.slide is not built yet (step-7 plan §2.5)");
     const sight: readonly (readonly [SightTunables, string])[] = [
       [{ registration: ONE_ROLL_FILED }, "the registration ONE_ROLL (pocket.sight.registration) is not built yet (step-7 plan §2.9, arm J10)"],
-      [{ registration: LOOKS_FILED, sidestep: SIDESTEP_FILED }, "pocket.sight.sidestep is not built yet (step-7 plan §2.4)"],
       [{ registration: LOOKS_FILED, slide: SLIDE_FILED }, "pocket.sight.slide is not built yet (step-7 plan §2.5)"],
       [{ tieBreak: "SLIDE_SIDE_THEN_FIRST_READ" }, "pocket.sight.tieBreak is not built yet (step-7 plan §2.5)"],
       [{ stepUpSizing: { yardsPerSecond: 7, walk: "ARC_OR_EDGE_NOT_THROUGH" } }, "pocket.sight.stepUpSizing is not built yet (step-7 plan §2.6)"],

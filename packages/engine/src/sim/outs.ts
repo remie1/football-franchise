@@ -565,6 +565,11 @@ export type CaughtCatcher =
        * stated only under his sight; left out (every bundle before step 7, a part alone), seen.
        */
       readonly seen?: boolean;
+      /**
+       * ADR-089 step 7 (plan §2.4; ADR:375): the quarterback won a SIDESTEP against him earlier in the
+       * play, so he comes from BEHIND; stated only under the sidestep (left out, no dodge).
+       */
+      readonly dodged?: boolean;
     };
 
 /**
@@ -591,7 +596,12 @@ export function caughtFactsOf(caughtSeen: CaughtSeen, catcher: CaughtCatcher): C
   if (threat.approach === undefined) throw new Error(`@ff/engine: a caught escape by ${String(threat.rusher)} whose threat carries no approach`);
   return {
     approach: threat.approach,
-    from: contactFrom({ approach: threat.approach, alignment: threat.alignment, liveAtStepUp: catcher.liveAtStepUp }),
+    from: contactFrom({
+      approach: threat.approach,
+      alignment: threat.alignment,
+      liveAtStepUp: catcher.liveAtStepUp,
+      ...(catcher.dodged === true ? { dodged: true } : {}),
+    }),
     seen: catcher.seen ?? true,
     onFreeRunClock: onFreeRunClockAtContact(catcher.onFreeRunClockAtSnap, threat.origin),
   };

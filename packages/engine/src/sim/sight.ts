@@ -75,6 +75,18 @@
  * (`afterMoves`). Under FIRST_LOOK (arm J2), and with no registration, the book registers each man by
  * his first look's moment, with no die and no CHECK, EARLY with more than half a second left; 2.2's
  * readers stay the looks' own (`sim/passPlay.ts` hands them the book only under LOOKS).
+ *
+ * 2.4, SIDESTEP, "MAKE HIM MISS" (AM-20 `sidestep`; P15; ADR:834 as changed at ADR:3038). Once a play,
+ * against a man he has registered with the grade EARLY whose approach is FREE, ARC or THROUGH and who
+ * is within 1.0 s and not yet there (`sidestepOpen`), never on a tick that already ran a contest. It
+ * is offered where the alarm's table names it (ARC's row only with the climb lane shut,
+ * `rankApproachTable`), at the alarm against the alarm's own man and at must act against the man who
+ * set it; where no table applies (arm J3's must act) at its own appeal, beside today's four
+ * (`rankWithSidestep`). The dodge itself is `resolve/contact.ts`'s `dodgeContest`, drawn and played
+ * by `sim/passPlay.ts`; a won dodge delays him by `dodgeDelaySeconds` and he comes round behind
+ * (`SightBook.cameRoundBehind`). With SIDESTEP alone (no registration, no alarm) the book registers
+ * each man by his first look's moment, as under FIRST_LOOK, so a man created more than half a second
+ * out is EARLY (plan §2, "How a part alone reads sight").
  */
 import type { PlayerId, PlayerState, Rng, RollModifier } from "@ff/contracts";
 import { getAttr } from "@ff/contracts";
@@ -91,7 +103,17 @@ import type { ClimbLaneRule, ClimbLaneThreat, PocketResponse, ResponseAppeal } f
 import { minTimeToArrival, nearestThreat, timeToArrival } from "../resolve/rushThreat.js";
 import type { ArrivalClock, RushThreat } from "../resolve/rushThreat.js";
 import { actorAttrModifier, compact, flatModifier, rollD100, tierFor, traitModifier } from "../rolls.js";
-import type { AlarmOption, AlarmTableEntry, AlarmTunables, FeelTunables, LookCloseness, LooksRegistration, SightTunables, Tunables } from "../tunables.js";
+import type {
+  AlarmOption,
+  AlarmTableEntry,
+  AlarmTunables,
+  FeelTunables,
+  LookCloseness,
+  LooksRegistration,
+  SidestepTunables,
+  SightTunables,
+  Tunables,
+} from "../tunables.js";
 import type { DefensivePlayCall, RushAlignment, RushMove } from "../types.js";
 import type { TickStatusInputs } from "./contactTick.js";
 import type { PocketForcing } from "./pocketRules.js";
@@ -110,17 +132,16 @@ export class Step7PartNotBuiltError extends Error {
  * Refuses, when the play starts, every step-7 leaf whose part has not landed (CHOSEN: a part that is
  * not built must not play as if it were off). Built so far: the registration by looks (2.1), its
  * readers (2.2: the LOOKS registration's `latePenalty`, `never`, `readPenalty` and `seen`, each read
- * in play, arms J8 and J9 among them), and the alarm with its list and D36 (2.3: `alarm`, its tables
- * and its `men`, under LOOKS, under FIRST_LOOK, arm J2, or with no registration). Every part named
- * below is still refused by name, so J0, JF and J2RW (whose tables name SLIDE_POCKET and SIDESTEP)
- * wait for 2.4 and 2.5.
+ * in play, arms J8 and J9 among them), the alarm with its list and D36 (2.3: `alarm`, its tables and
+ * its `men`, under LOOKS, under FIRST_LOOK, arm J2, or with no registration), and SIDESTEP (2.4:
+ * `sidestep`, alone as arm J3, or in the alarm's tables). Every part named below is still refused by
+ * name, so J0, JF and J2RW (whose tables name SLIDE_POCKET) wait for 2.5.
  */
 export function assertStep7Built(sight: SightTunables | undefined, feel: FeelTunables | undefined): void {
   if (sight !== undefined) {
     const kind = sight.registration?.kind;
     if (kind === "ONE_ROLL") throw new Step7PartNotBuiltError("the registration ONE_ROLL (pocket.sight.registration)", "§2.9, arm J10");
     const parts: readonly (readonly [keyof SightTunables, string])[] = [
-      ["sidestep", "§2.4"],
       ["slide", "§2.5"],
       ["tieBreak", "§2.5"],
       ["stepUpSizing", "§2.6"],
@@ -454,8 +475,17 @@ export function d36Order(priority: RushAlignment): (a: AlarmDue, b: AlarmDue) =>
   };
 }
 
-/** 2.3: the response each built option of a table plays as (HOLD is today's stand-in, ESCAPE today's escape). */
-const TABLE_RESPONSE: Readonly<Partial<Record<AlarmOption, PocketResponse>>> = { HOLD: "STAND_IN", STEP_UP: "STEP_UP", ESCAPE: "ESCAPE" };
+/** 2.4: a response a step-7 pick can take: today's four, and SIDESTEP (P15). */
+export type SightResponse = PocketResponse | "SIDESTEP";
+
+/** 2.4: one response of a step-7 pick, scored; ordered best first, his preference list. */
+export interface SightResponseAppeal {
+  readonly response: SightResponse;
+  readonly appeal: number;
+}
+
+/** 2.3 and 2.4: the response each built option of a table plays as (HOLD is today's stand-in, ESCAPE today's escape). */
+const TABLE_RESPONSE: Readonly<Partial<Record<AlarmOption, SightResponse>>> = { HOLD: "STAND_IN", STEP_UP: "STEP_UP", ESCAPE: "ESCAPE", SIDESTEP: "SIDESTEP" };
 
 /** What `rankApproachTable` ranks over. */
 export interface ApproachTableArgs {
@@ -473,6 +503,12 @@ export interface ApproachTableArgs {
   readonly throwawayAvailable: boolean;
   /** False when the play's one escape is spent (`pocket.outs.escapeCap`); left out, ESCAPE is offered. */
   readonly escapeAvailable?: boolean;
+  /**
+   * 2.4: the approach of the man a SIDESTEP would be against, the alarm's own man or the man who set
+   * must act, when he is eligible (`sidestepOpen`); it is the table's own approach. Left out, a
+   * SIDESTEP row is not offered.
+   */
+  readonly sidestepAgainst?: ThreatApproach;
 }
 
 /**
@@ -480,17 +516,20 @@ export interface ApproachTableArgs {
  * Each row's appeal is its own `appealFrom` spec at `urgency`; STEP_UP only with the climb lane open;
  * ESCAPE only while his escape is not spent, with `noClimbLaneBonus` when the lane is shut, as today
  * (the tables replace bases only); THROWAWAY at today's spec, appended last, where the throwaway rule
- * allows it. Ties keep the written order, THROWAWAY last (a stable sort). SLIDE_POCKET and SIDESTEP
- * are parts 2.5 and 2.4, refused before a play starts, so a table naming one never reaches here.
+ * allows it. Ties keep the written order, THROWAWAY last (a stable sort). 2.4: SIDESTEP only against a
+ * man he is eligible to sidestep (`sidestepAgainst`), and in ARC's table only with the climb lane
+ * shut (AM-20: "SIDESTEP 40 when the lane is shut"). SLIDE_POCKET is part 2.5, refused before a play
+ * starts, so a table naming it never reaches here.
  */
-export function rankApproachTable(a: ApproachTableArgs): ResponseAppeal[] {
+export function rankApproachTable(a: ApproachTableArgs): SightResponseAppeal[] {
   const movement = a.tunables.pocketMovement;
   const canClimb = climbLaneOpen(a.tunables, a.threats, a.stepUpsUsed, a.climbLane);
-  const scored: ResponseAppeal[] = [];
+  const scored: SightResponseAppeal[] = [];
   for (const row of a.table) {
     const response = TABLE_RESPONSE[row.option];
-    if (response === undefined) throw new Error(`@ff/engine: an approach table names ${row.option}, whose part is not built yet (step-7 plan §2.4, §2.5)`);
+    if (response === undefined) throw new Error(`@ff/engine: an approach table names ${row.option}, whose part is not built yet (step-7 plan §2.5)`);
     if (response === "STEP_UP" && !canClimb) continue;
+    if (response === "SIDESTEP" && (a.sidestepAgainst === undefined || (a.sidestepAgainst === "ARC" && canClimb))) continue;
     if (response === "ESCAPE" && a.escapeAvailable === false) continue;
     let appeal = appealFrom(a.tunables, a.qb, row.appeal, a.urgency);
     if (response === "ESCAPE" && !canClimb) appeal += movement.appeal.escape.noClimbLaneBonus;
@@ -520,6 +559,68 @@ export function afterMoves<T extends { readonly rusher: PlayerId }>(
   });
 }
 
+// --- 2.4, SIDESTEP ----------------------------------------------------------------------------------
+
+/** The approaches a SIDESTEP can be against (AM-20 `sidestep`): a man not in a block, PUSH excluded. */
+const SIDESTEP_APPROACHES: ReadonlySet<ThreatApproach> = new Set<ThreatApproach>(["FREE", "ARC", "THROUGH"]);
+
+/** What `sidestepOpen` reads. */
+export interface SidestepOpenArgs {
+  readonly sidestep: SidestepTunables;
+  /** His sight: the book (by looks, or by the first look's moment with no registration). */
+  readonly sight: SightView;
+  /** The man a SIDESTEP would be against, as the pick's list holds him. */
+  readonly threat: { readonly rusher: PlayerId; readonly etaTick: number; readonly approach?: ThreatApproach };
+  readonly tick: number;
+  /** He has sidestepped already on this play (once a play). */
+  readonly used: boolean;
+  /** An arrival contest ran on this tick (the contact site, or a dodge already drawn). */
+  readonly contested: boolean;
+}
+
+/**
+ * 2.4 (AM-20 `sidestep`; ADR:834; R18): whether a SIDESTEP is open against this man now. Once a play;
+ * never on a tick that already ran a contest (CHOSEN: one contest a tick, so no label is drawn twice);
+ * his approach FREE, ARC or THROUGH; registered now, with the grade EARLY (the first registering
+ * look's, kept after a return); and within the window and not yet there, 0 < r10 <= 10 in whole
+ * tenths of his true time (2.12's guess is not built). No die.
+ */
+export function sidestepOpen(a: SidestepOpenArgs): boolean {
+  if (a.used || a.contested) return false;
+  const approach = a.threat.approach;
+  if (approach === undefined || !SIDESTEP_APPROACHES.has(approach)) return false;
+  if (!a.sight.sees(a.threat.rusher) || a.sight.gradeOf(a.threat.rusher) !== "EARLY") return false;
+  const r10 = remainingTenths(a.threat.etaTick, a.tick);
+  return r10 > 0 && r10 <= Math.round(a.sidestep.windowSeconds * 10);
+}
+
+/**
+ * 2.4 (AM-20 `sidestep`; ADR:834, CHOSEN): how long a won dodge delays him, 0.5 + max(0, (speed - 50)
+ * / 50) s, rounded up to the tick grid (`clock.tickStepSeconds`, half a second): 0.5 s at speed 50 or
+ * less, 1.0 s from 51 to 75, 1.5 s from 76 to 100. In whole tenths times the divisor, so no floating
+ * error moves a grid point. It never falls as speed rises (AM-20 `probes`).
+ */
+export function dodgeDelaySeconds(sidestep: SidestepTunables, speed: number, tickStepSeconds: number): number {
+  const divisor = sidestep.speedDivisor;
+  const scaled = Math.round(sidestep.delayBaseSeconds * 10) * divisor + 10 * Math.max(0, speed - sidestep.speedPivot);
+  const stepTenths = Math.round(tickStepSeconds * 10);
+  return (Math.ceil(scaled / (stepTenths * divisor)) * stepTenths) / 10;
+}
+
+/** 2.4: the order a tie keeps in must act's list with SIDESTEP: today's (`pocketMovement.appeal`), SIDESTEP before THROWAWAY (CHOSEN). */
+const SIDESTEP_TIE_ORDER: readonly SightResponse[] = ["STAND_IN", "STEP_UP", "ESCAPE", "SIDESTEP", "THROWAWAY"];
+
+/**
+ * 2.4 (AM-20 `sidestep`, arm J3): must act's list where no table applies, with SIDESTEP at `appeal`
+ * (its own, base 40, no rating term, slope 0) beside today's ranked list. Best first; a tie keeps
+ * today's order with SIDESTEP before THROWAWAY, so today's four keep their places among themselves.
+ */
+export function rankWithSidestep(ranked: readonly ResponseAppeal[], appeal: number): SightResponseAppeal[] {
+  const order = (r: SightResponse): number => SIDESTEP_TIE_ORDER.indexOf(r);
+  const all: SightResponseAppeal[] = [...ranked, { response: "SIDESTEP", appeal }];
+  return all.sort((x, y) => y.appeal - x.appeal || order(x.response) - order(y.response));
+}
+
 // --- the book: his sight, rusher by rusher -----------------------------------------------------
 
 /** What he knows of one rusher (AM-4 `rule.looks.rusherNotRecord`: sight belongs to the rusher, not to a threat record). */
@@ -547,7 +648,7 @@ export interface SightBookArgs {
   readonly tunables: Tunables;
   /**
    * The looks (2.1). `undefined` registers each man by his first look's moment, with no die and no
-   * CHECK (2.3: FIRST_LOOK, arm J2, and the alarm with no registration).
+   * CHECK (2.3: FIRST_LOOK, arm J2, and the alarm with no registration; 2.4: SIDESTEP alone, arm J3).
    */
   readonly registration: LooksRegistration | undefined;
   /** 2.3: the alarm, when the rules carry it. */
@@ -760,11 +861,11 @@ export class SightBook implements SightView {
   }
 
   /**
-   * Men who came round behind him at a move on `tick` (a step-up under an ARC man): each is
-   * unregistered, every later look of his carries BEHIND, and he gets one `:return` look now on his
-   * new remaining time unless he had a look on this tick already (AM-4 `rule.looks.return`). Each
-   * comes with his threat after the move's delays, or none when the clock retired it (no look then).
-   * 2.3: an alarm of his still pending is dropped (none after a return).
+   * Men who came round behind him at a move on `tick` (a step-up under an ARC man, or 2.4's won
+   * dodge, ADR:3038): each is unregistered, every later look of his carries BEHIND, and he gets one
+   * `:return` look now on his new remaining time unless he had a look on this tick already (AM-4
+   * `rule.looks.return`). Each comes with his threat after the move's delays, or none when the clock
+   * retired it (no look then). 2.3: an alarm of his still pending is dropped (none after a return).
    */
   cameRoundBehind(tick: number, men: readonly { readonly rusher: PlayerId; readonly threat: RushThreat | undefined }[]): void {
     for (const { rusher } of men) {

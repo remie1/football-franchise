@@ -96,6 +96,8 @@ vi.mock("../src/resolve/contact.js", async (importOriginal) => {
     secondArrival: vi.fn(real.secondArrival),
     contactFrom: vi.fn(real.contactFrom),
     tiltOf: vi.fn(real.tiltOf),
+    // ADR-089 step 7, 2.4 (P-18): the dodge's contest.
+    dodgeContest: vi.fn(real.dodgeContest),
   };
 });
 vi.mock("../src/resolve/motion.js", async (importOriginal) => {
@@ -155,17 +157,31 @@ vi.mock("../src/sim/sight.js", async (importOriginal) => {
     rankApproachTable: vi.fn(real.rankApproachTable),
     mustActSetter: vi.fn(real.mustActSetter),
     afterMoves: vi.fn(real.afterMoves),
+    sidestepOpen: vi.fn(real.sidestepOpen),
+    dodgeDelaySeconds: vi.fn(real.dodgeDelaySeconds),
+    rankWithSidestep: vi.fn(real.rankWithSidestep),
   };
 });
 
 import { playerId } from "@ff/contracts";
 import * as cleanPocketModule from "../src/sim/cleanPocket.js";
 import * as sightModule from "../src/sim/sight.js";
-import { SightBook, afterMoves, assertStep7Built, mustActSetter, pushRegistrationTick, rankApproachTable, sightReadsOf } from "../src/sim/sight.js";
+import {
+  SightBook,
+  afterMoves,
+  assertStep7Built,
+  dodgeDelaySeconds,
+  mustActSetter,
+  pushRegistrationTick,
+  rankApproachTable,
+  rankWithSidestep,
+  sidestepOpen,
+  sightReadsOf,
+} from "../src/sim/sight.js";
 import * as outsModule from "../src/sim/outs.js";
 import { simulateGame, simulatePassPlay } from "../src/index.js";
 import { PlayEventLog } from "../src/events.js";
-import { arrivalContest, contactFrom, secondArrival, tiltOf } from "../src/resolve/contact.js";
+import { arrivalContest, contactFrom, dodgeContest, secondArrival, tiltOf } from "../src/resolve/contact.js";
 import { contactSecondsOf, rho, throwingHit } from "../src/resolve/motion.js";
 import { ContactBook } from "../src/sim/contactBook.js";
 import { arrivedInGridOrder, onFreeRunClockAtSnap, rebuiltTick } from "../src/sim/contactTick.js";
@@ -174,7 +190,7 @@ import { PASS_FIXTURES } from "./pocketTunables.js";
 import { S4C_TUNABLES, S4L_TUNABLES, S4M_TUNABLES, S4S_TUNABLES, S4_TUNABLES, T_TUNABLES, playStep4 } from "./step4Fixtures.js";
 import { CLEAN_POCKET_OFF, S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, onCleanBench, withCleanPocket } from "./step5Fixtures.js";
 import { OUTS_FILED, OUTS_OFF, S6L_TUNABLES, S6S_TUNABLES, S6_TUNABLES, outsParts, playS6, withOuts } from "./step6Fixtures.js";
-import { ALL_OFF_S7_TUNABLES, J1_TUNABLES, J2_TUNABLES, S7W_TUNABLES, playS7, withDeclaredAlignments } from "./step7Fixtures.js";
+import { ALL_OFF_S7_TUNABLES, J1_TUNABLES, J2_TUNABLES, J3_TUNABLES, S7W_TUNABLES, playS7, withDeclaredAlignments } from "./step7Fixtures.js";
 import { drawBeat, resolveBeatTick } from "../src/resolve/beatClock.js";
 import { fromOf, threatApproachOf, threatSideOf, withApproach } from "../src/resolve/approach.js";
 import { freeRunClock } from "../src/resolve/freeRun.js";
@@ -231,7 +247,7 @@ const STEP6_SPY_TABLE: readonly (readonly [string, (...args: never[]) => unknown
   .sort(([a], [b]) => a.localeCompare(b));
 const STEP6_SPIES = STEP6_SPY_TABLE.map(([, f]) => vi.mocked(f));
 
-/** ADR-089 step 7 (P-18): the sight module's exports the pass play reads, by name. */
+/** ADR-089 step 7 (P-18): the sight module's exports the pass play reads, and the dodge's contest, by name. */
 const STEP7_SPY_TABLE = [
   ["assertStep7Built", assertStep7Built],
   ["SightBook", SightBook],
@@ -240,6 +256,10 @@ const STEP7_SPY_TABLE = [
   ["rankApproachTable", rankApproachTable],
   ["mustActSetter", mustActSetter],
   ["afterMoves", afterMoves],
+  ["sidestepOpen", sidestepOpen],
+  ["dodgeDelaySeconds", dodgeDelaySeconds],
+  ["rankWithSidestep", rankWithSidestep],
+  ["dodgeContest", dodgeContest],
 ] as const;
 const STEP7_SPIES = STEP7_SPY_TABLE.map(([, f]) => vi.mocked(f as unknown as (...args: never[]) => unknown));
 
@@ -797,7 +817,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     callers: { home: withLineUp(fixture.inputs.callers.home), away: withLineUp(fixture.inputs.callers.away) },
   });
 
-  it("the module's function exports are plans 2.1's, 2.2's and 2.3's, and the pass play reads seven of them", () => {
+  it("the module's function exports are plans 2.1's to 2.4's, and the pass play reads ten of them, with the dodge's contest beside them", () => {
     const fns = Object.entries(sightModule as Record<string, unknown>).flatMap(([name, f]) => (typeof f === "function" ? [name] : [])).sort((a, b) => a.localeCompare(b));
     expect(fns).toEqual([
       "afterMoves",
@@ -805,6 +825,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
       "assertStep7Built",
       "closenessTerm",
       "d36Order",
+      "dodgeDelaySeconds",
       "drawLook",
       "lookBand",
       "lookMarginAt",
@@ -813,14 +834,26 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
       "mustActSetter",
       "pushRegistrationTick",
       "rankApproachTable",
+      "rankWithSidestep",
       "remainingTenths",
+      "sidestepOpen",
       "SightBook",
       "sightReadsOf",
       "Step7PartNotBuiltError",
     ]);
-    expect(STEP7_SPY_TABLE.map(([name]) => name).sort((a, b) => a.localeCompare(b))).toEqual(
-      ["afterMoves", "assertStep7Built", "mustActSetter", "pushRegistrationTick", "rankApproachTable", "SightBook", "sightReadsOf"],
-    );
+    expect(STEP7_SPY_TABLE.map(([name]) => name).sort((a, b) => a.localeCompare(b))).toEqual([
+      "afterMoves",
+      "assertStep7Built",
+      "dodgeContest",
+      "dodgeDelaySeconds",
+      "mustActSetter",
+      "pushRegistrationTick",
+      "rankApproachTable",
+      "rankWithSidestep",
+      "sidestepOpen",
+      "SightBook",
+      "sightReadsOf",
+    ]);
   });
 
   it("legacy, every s1 to s6 set and T call none of them, play (with and without a picture) and game", () => {
@@ -864,17 +897,18 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     expect(named()).toEqual(zero());
   });
 
-  it("the spies are wired: arm J1's block calls 2.1's and 2.2's four (the bull rusher's registration reads his window; the readers read his sight each tick in the pocket), arm J2's the alarm's three", () => {
+  it("the spies are wired: arm J1's block calls 2.1's and 2.2's four (the bull rusher's registration reads his window; the readers read his sight each tick in the pocket), arm J2's the alarm's three, arm J3's the sidestep's four", () => {
     for (const [, build] of [...PASS_FIXTURES, ["bull rush", buildBullRushScenario] as const]) {
       for (let i = 0; i < 30; i++) {
         const { state, calls } = build();
         playS7(state, withDeclaredAlignments(state, calls, J1_TUNABLES), `isolation-s7-on-${i}`, J1_TUNABLES);
       }
     }
+    const SIDESTEP = ["sidestepOpen", "dodgeDelaySeconds", "rankWithSidestep", "dodgeContest"];
     const looks = named();
     for (const name of ["assertStep7Built", "SightBook", "pushRegistrationTick", "sightReadsOf"]) expect(looks[name], name).toBeGreaterThan(0);
-    // J1 carries no alarm: no table, no setter's table, no list after an alarm's moves.
-    for (const name of ["rankApproachTable", "mustActSetter", "afterMoves"]) expect(looks[name], name).toBe(0);
+    // J1 carries no alarm and no sidestep: no table, no setter's table, no list after an alarm's moves, no dodge.
+    for (const name of ["rankApproachTable", "mustActSetter", "afterMoves", ...SIDESTEP]) expect(looks[name], name).toBe(0);
     // J2 on H0's tree (it needs the picture): the table at each alarm and at must act, must act's setter, the list after an alarm's moves.
     for (const [, build] of PASS_FIXTURES) {
       for (let i = 0; i < 30; i++) {
@@ -884,6 +918,22 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
       }
     }
     const plays = named();
-    for (const [name] of STEP7_SPY_TABLE) expect(plays[name], name).toBeGreaterThan(name === "pushRegistrationTick" || name === "sightReadsOf" ? 0 : looks[name]!);
+    for (const [name] of STEP7_SPY_TABLE) {
+      if (SIDESTEP.includes(name)) expect(plays[name], name).toBe(0);
+      else expect(plays[name], name).toBeGreaterThan(name === "pushRegistrationTick" || name === "sightReadsOf" ? 0 : looks[name]!);
+    }
+    // J3 on H0's tree: the window at must act, must act's list with SIDESTEP, the contest, and a won dodge's delay.
+    for (const [, build] of PASS_FIXTURES) {
+      for (let i = 0; i < 30; i++) {
+        const { state, calls } = build();
+        const pictured = withPicture(state, calls);
+        playS7(state, withDeclaredAlignments(state, pictured, J3_TUNABLES), `isolation-s7-sidestep-${i}`, J3_TUNABLES);
+      }
+    }
+    const dodged = named();
+    for (const name of SIDESTEP) expect(dodged[name], name).toBeGreaterThan(0);
+    // J3 has no alarm: the setter is read at must act, and no alarm's table or list.
+    expect(dodged["mustActSetter"]).toBeGreaterThan(plays["mustActSetter"]!);
+    for (const name of ["rankApproachTable", "afterMoves"]) expect(dodged[name], name).toBe(plays[name]);
   });
 });
