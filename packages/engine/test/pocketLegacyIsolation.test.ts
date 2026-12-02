@@ -33,24 +33,32 @@
  * game is played under the block here, though since the lift a game can carry it; the pinned
  * digests' replay is calibration's).
  *
- * ADR-089 step 7 (P-18; step-7 plan §8.1): the exports of `sim/sight.ts` the pass play reads
- * (`assertStep7Built`, `SightBook`, `pushRegistrationTick`, 2.2's `sightReadsOf`, 2.3's
- * `rankApproachTable`, `mustActSetter` and `afterMoves`, 2.4's `sidestepOpen`, `dodgeDelaySeconds` and
- * `rankWithSidestep`, 2.5's `slideOpen`, `slideDelaySeconds`, `rankWithSlide`, `rankCleanSlide`,
- * `slideSooner` and `routeSideOf`, 2.6's `stepUpDelaySeconds`, `stepUpWalkOf`, `stepUpDelayed` and
- * `stepUpNextTick`, 2.7's `rankContactChoice`, `contactThrowawayOpen` and `contactSidestepAppeal`, and
- * 2.8's `holdAppealUnderSigns`; the module's other functions are reached only through the book or those,
- * inside the module) are
- * wrapped the same way; legacy, every set of steps 1 to 6 and kind T call none, play (with and without a
- * picture) and game; the all-off block (an empty sight block, the feel at the truth) calls none and
- * plays the step-6 stream; arm J1's block calls 2.1's and 2.2's four, arm J2's the alarm's three, arm
- * J3's the sidestep's, arm J4's block with the slide's trees the slide's six, arm J5's the step-up's
- * four, arm J6's the contact choice's two (SIDESTEP's appeal at contact beside the sidestep), and arm
- * J7's the signs' one (today's STAND_IN at must act; a table's HOLD row under the signs is ranked inside
- * the module, so it is not counted). 2.9's one roll adds no function the pass play reads:
- * `ONE_ROLL_READERS` is a constant it reads, and `drawOneRoll`, `oneRollMarginAt` and `oneRollBand` are
- * reached through the book; arm J10's block builds one book a play, and its readers and its parts read
- * as theirs do.
+ * ADR-089 step 7 (P-18; step-7 plan §8.1; the half-checks stage's dice-3): every function export of
+ * `sim/sight.ts` is wrapped the same way but the refusal's error class (`Step7PartNotBuiltError`, kept as it is
+ * so the gate's refusal stays one of its instances). The pass play reads twenty-four of them
+ * (`assertStep7Built`, `SightBook`, `pushRegistrationTick`, 2.2's `sightReadsOf`, 2.3's `rankApproachTable`,
+ * `mustActSetter` and `afterMoves`, 2.4's `sidestepOpen`, `dodgeDelaySeconds` and `rankWithSidestep`, 2.5's
+ * `slideOpen`, `slideDelaySeconds`, `rankWithSlide`, `rankCleanSlide`, `slideSooner` and `routeSideOf`, 2.6's
+ * `stepUpDelaySeconds`, `stepUpWalkOf`, `stepUpDelayed` and `stepUpNextTick`, 2.7's `rankContactChoice`,
+ * `contactThrowawayOpen` and `contactSidestepAppeal`, and 2.8's `holdAppealUnderSigns`); legacy, every set of
+ * steps 1 to 6 and kind T call none of the module's function exports, play (with and without a picture) and
+ * game; the all-off block (an empty sight block, the feel at the truth) calls none and plays the step-6 stream;
+ * arm J1's block calls 2.1's and 2.2's four, arm J2's the alarm's three, arm J3's the sidestep's, arm J4's block
+ * with the slide's trees the slide's six, arm J5's the step-up's four, arm J6's the contact choice's two
+ * (SIDESTEP's appeal at contact beside the sidestep), and arm J7's the signs' one (today's STAND_IN at must act;
+ * a table's HOLD row under the signs is ranked inside the module, so it is not counted). 2.9's one roll adds no
+ * function the pass play reads: `ONE_ROLL_READERS` is a constant it reads; `drawOneRoll` and `oneRollBand` are
+ * reached through the book; `oneRollMarginAt` is a restatement for tests that no source calls, as `lookMarginAt`
+ * and `lookPointOf` are; arm J10's block builds one book a play, and its readers and its parts read as theirs do.
+ * A pass-through counts only a call made from outside the module: a call the book or an export makes inside
+ * `sim/sight.ts` (`drawLook`, `lookBand`, `lookRng`, `closenessTerm`, `remainingTenths`, `drawOneRoll`,
+ * `oneRollBand`, `alarmMomentOf` and `d36Order`) binds to the module's own function, never to its spy. These
+ * spies reach those calls two ways: where every counted export and the book stay at no call (legacy, steps 1 to
+ * 6, T, the all-off block), nothing inside the module runs, since each of them runs only inside a counted call;
+ * and where the book is built, their work is counted from the play (each look record one `drawLook`, each
+ * one-roll record one `drawOneRoll` carrying `oneRollBand`'s band for its margin, each `:alarm` CHECK an alarm
+ * the book timed with `alarmMomentOf` at a registration and listed in `d36Order`'s order), while their own spies
+ * stay at no call: the pass play calls none of them.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -154,8 +162,8 @@ vi.mock("../src/sim/outs.js", async (importOriginal) => {
   );
 });
 
-// ADR-089 step 7 (P-18): the sight module's exports the pass play reads, counted (the book through a
-// constructing pass-through, as the contact-time book above); the refusal's error class is kept as it is.
+// ADR-089 step 7 (P-18): every function export of the sight module, counted (the book through a constructing
+// pass-through, as the contact-time book above); the refusal's error class is kept as it is.
 vi.mock("../src/sim/sight.js", async (importOriginal) => {
   const real = await importOriginal<typeof import("../src/sim/sight.js")>();
   const SightBook = vi.fn((args: import("../src/sim/sight.js").SightBookArgs) => new real.SightBook(args));
@@ -185,6 +193,19 @@ vi.mock("../src/sim/sight.js", async (importOriginal) => {
     contactThrowawayOpen: vi.fn(real.contactThrowawayOpen),
     contactSidestepAppeal: vi.fn(real.contactSidestepAppeal),
     holdAppealUnderSigns: vi.fn(real.holdAppealUnderSigns),
+    // dice-3: the module's other function exports, reached only inside it or by no source (the header says how).
+    alarmMomentOf: vi.fn(real.alarmMomentOf),
+    closenessTerm: vi.fn(real.closenessTerm),
+    d36Order: vi.fn(real.d36Order),
+    drawLook: vi.fn(real.drawLook),
+    drawOneRoll: vi.fn(real.drawOneRoll),
+    lookBand: vi.fn(real.lookBand),
+    lookMarginAt: vi.fn(real.lookMarginAt),
+    lookPointOf: vi.fn(real.lookPointOf),
+    lookRng: vi.fn(real.lookRng),
+    oneRollBand: vi.fn(real.oneRollBand),
+    oneRollMarginAt: vi.fn(real.oneRollMarginAt),
+    remainingTenths: vi.fn(real.remainingTenths),
   };
 });
 
@@ -194,18 +215,30 @@ import * as sightModule from "../src/sim/sight.js";
 import {
   SightBook,
   afterMoves,
+  alarmMomentOf,
   assertStep7Built,
+  closenessTerm,
   contactSidestepAppeal,
   contactThrowawayOpen,
+  d36Order,
   dodgeDelaySeconds,
+  drawLook,
+  drawOneRoll,
   holdAppealUnderSigns,
+  lookBand,
+  lookMarginAt,
+  lookPointOf,
+  lookRng,
   mustActSetter,
+  oneRollBand,
+  oneRollMarginAt,
   pushRegistrationTick,
   rankApproachTable,
   rankCleanSlide,
   rankContactChoice,
   rankWithSidestep,
   rankWithSlide,
+  remainingTenths,
   routeSideOf,
   sidestepOpen,
   sightReadsOf,
@@ -260,7 +293,7 @@ import { drawLateBeat, lateThreatOf, resolveLateBeatTick, resolveLateTickL } fro
 import { counterExcludes, mustActThreat } from "../src/resolve/pocket.js";
 import { assertSnapPictureFor, loopPartnersAtSnap, timeFreeRunners } from "../src/sim/freeRunTiming.js";
 import { DEFAULT_TUNABLES } from "../src/tunables.js";
-import type { Tunables } from "../src/tunables.js";
+import type { OneRollRegistration, Tunables } from "../src/tunables.js";
 import { buildGameFixture } from "./gameFixtures.js";
 import { buildFrontScenario, buildLopsidedRushScenario, buildScenario, buildScramblerScenario } from "./fixtures.js";
 import { L5_TUNABLES, RULE_SETS, S2N_TUNABLES, S2_TUNABLES, S3L8_TUNABLES, S3L_TUNABLES, S3_TUNABLES, SW_TUNABLES, buildBullRushScenario, isStep3 } from "./pocketTunables.js";
@@ -339,6 +372,25 @@ const STEP7_SPY_TABLE = [
   ["holdAppealUnderSigns", holdAppealUnderSigns],
 ] as const;
 const STEP7_SPIES = STEP7_SPY_TABLE.map(([, f]) => vi.mocked(f as unknown as (...args: never[]) => unknown));
+/**
+ * ADR-089 step 7 (P-18, dice-3): the module's other function exports, by name: reached only inside the module (the
+ * book's draws and alarms) or by no source (the restatements for tests). The pass play calls none of them.
+ */
+const STEP7_INNER_SPY_TABLE = [
+  ["alarmMomentOf", alarmMomentOf],
+  ["closenessTerm", closenessTerm],
+  ["d36Order", d36Order],
+  ["drawLook", drawLook],
+  ["drawOneRoll", drawOneRoll],
+  ["lookBand", lookBand],
+  ["lookMarginAt", lookMarginAt],
+  ["lookPointOf", lookPointOf],
+  ["lookRng", lookRng],
+  ["oneRollBand", oneRollBand],
+  ["oneRollMarginAt", oneRollMarginAt],
+  ["remainingTenths", remainingTenths],
+] as const;
+const STEP7_INNER_SPIES = STEP7_INNER_SPY_TABLE.map(([, f]) => vi.mocked(f as unknown as (...args: never[]) => unknown));
 
 afterEach(() => {
   vi.mocked(drawBeat).mockClear();
@@ -352,6 +404,7 @@ afterEach(() => {
   for (const spy of STEP5_SPIES) spy.mockClear();
   for (const spy of STEP6_SPIES) spy.mockClear();
   for (const spy of STEP7_SPIES) spy.mockClear();
+  for (const spy of STEP7_INNER_SPIES) spy.mockClear();
   vi.mocked(loopPartnersAtSnap).mockClear();
   vi.restoreAllMocks();
 });
@@ -887,14 +940,15 @@ describe("ADR-089 step 6: no rule set before step 6 runs an outs function (P-18)
  * ADR-089 step 7 (P-18; step-7 plan §8.1): no rule set before step 7 reaches the sight module.
  */
 describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)", () => {
-  const named = (): Record<string, number> => Object.fromEntries(STEP7_SPY_TABLE.map(([name, f]) => [name, vi.mocked(f as unknown as (...args: never[]) => unknown).mock.calls.length]));
-  const zero = (): Record<string, number> => Object.fromEntries(STEP7_SPY_TABLE.map(([name]) => [name, 0]));
+  const ALL = [...STEP7_SPY_TABLE, ...STEP7_INNER_SPY_TABLE];
+  const named = (): Record<string, number> => Object.fromEntries(ALL.map(([name, f]) => [name, vi.mocked(f as unknown as (...args: never[]) => unknown).mock.calls.length]));
+  const zero = (): Record<string, number> => Object.fromEntries(ALL.map(([name]) => [name, 0]));
   const pictured = (fixture: ReturnType<typeof buildGameFixture>) => ({
     ...fixture.inputs,
     callers: { home: withLineUp(fixture.inputs.callers.home), away: withLineUp(fixture.inputs.callers.away) },
   });
 
-  it("the module's function exports are plans 2.1's to 2.9's, and the pass play reads twenty-four of them, with the dodge's contest beside them", () => {
+  it("the module's function exports are plans 2.1's to 2.9's, and the pass play reads twenty-four of them, with the dodge's contest beside them; every one but the refusal's error class is wrapped (dice-3)", () => {
     const fns = Object.entries(sightModule as Record<string, unknown>).flatMap(([name, f]) => (typeof f === "function" ? [name] : [])).sort((a, b) => a.localeCompare(b));
     expect(fns).toEqual([
       "afterMoves",
@@ -962,6 +1016,8 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
       "stepUpNextTick",
       "stepUpWalkOf",
     ]);
+    const wrapped = [...STEP7_SPY_TABLE.map(([name]) => name).filter((name) => name !== "dodgeContest"), ...STEP7_INNER_SPY_TABLE.map(([name]) => name)];
+    expect(wrapped.sort((a, b) => a.localeCompare(b))).toEqual(fns.filter((name) => name !== "Step7PartNotBuiltError"));
   });
 
   it("legacy, every s1 to s6 set and T call none of them, play (with and without a picture) and game", () => {
@@ -1179,5 +1235,47 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     for (const name of ["sightReadsOf", "rankApproachTable", "mustActSetter", "stepUpDelaySeconds", "rankContactChoice"]) {
       expect(rolled[name], name).toBeGreaterThan(signed[name]!);
     }
+  });
+
+  it("the module's other function exports are reached through the book (dice-3, walled-1): the pass play calls none of them, and their work is counted from the play: each look record one drawLook, each one-roll record one drawOneRoll with oneRollBand's band for its margin, each :alarm CHECK an alarm the book timed and listed", () => {
+    let looks = 0;
+    let rolls = 0;
+    let alarms = 0;
+    const oneRolls: { readonly registration: OneRollRegistration; readonly margin: number; readonly band: string }[] = [];
+    // J1 (the looks, on step 7's tree), J2 (the alarm under FIRST_LOOK, on H0's tree) and J10 on H0's tree (the one roll).
+    const trees = [
+      [J1_TUNABLES, false],
+      [J2_TUNABLES, true],
+      [J10_H0_TUNABLES, true],
+    ] as const;
+    for (const [tunables, picture] of trees) {
+      const registration = tunables.pocket.sight?.registration;
+      for (const [fixture, build] of PASS_FIXTURES) {
+        for (let i = 0; i < 10; i++) {
+          const { state, calls } = build();
+          const played = picture ? withPicture(state, calls) : calls;
+          const play = playS7(state, withDeclaredAlignments(state, played, tunables), `isolation-s7-inner-${fixture}-${i}`, tunables);
+          for (const r of play.records) {
+            if (r.kind !== "pocketSense") continue;
+            if (registration?.kind === "ONE_ROLL") {
+              rolls += 1;
+              oneRolls.push({ registration, margin: r.payload.margin, band: r.payload.band });
+            } else looks += 1;
+          }
+          for (const e of play.events) if (e.event.type === "CHECK" && e.event.payload.roll?.rngLabel.endsWith(":alarm") === true) alarms += 1;
+        }
+      }
+    }
+    const counted = named();
+    expect(counted["SightBook"]).toBeGreaterThan(0);
+    for (const [name] of STEP7_INNER_SPY_TABLE) expect(counted[name], name).toBe(0);
+    // Each one-roll record's band is oneRollBand's for its margin under its tree's own registration (called here, by
+    // the test, after the count).
+    for (const r of oneRolls) expect(oneRollBand(r.registration, r.margin)).toBe(r.band);
+    // MEASURED on these seeds at 376928a: 390 books (one a play), 30 look records, 31 one-roll records (25 EARLY, 4
+    // LATE, 2 MISSED) and 26 `:alarm` CHECKs.
+    expect(looks).toBeGreaterThan(0);
+    expect(rolls).toBeGreaterThan(0);
+    expect(alarms).toBeGreaterThan(0);
   });
 });

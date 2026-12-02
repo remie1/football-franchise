@@ -27,6 +27,21 @@ import { S4C_TUNABLES, S4M_TUNABLES, S4S_TUNABLES, T_TUNABLES } from "./step4Fix
 import { S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, onCleanBench, tickOfEvent } from "./step5Fixtures.js";
 import { OUTS_FILED, outsParts, playS6, withOuts } from "./step6Fixtures.js";
 import {
+  J0_TUNABLES,
+  J10_H0_TUNABLES,
+  J10_TUNABLES,
+  ONE_ROLL_FILED,
+  OUTS_UNSEEN,
+  S7W_TUNABLES,
+  S7_TUNABLES,
+  SIGHT_FILED,
+  SIGHT_J10,
+  playS7,
+  withDeclaredAlignments,
+  withStep7,
+} from "./step7Fixtures.js";
+import { buildBullRushScenario } from "./pocketTunables.js";
+import {
   buildMixedCoverageScenario,
   buildScenario,
   buildScramblerScenario,
@@ -999,5 +1014,76 @@ describe("ADR-089 step 6 (P11): where QB_DECISION.direction is, and the deadline
     expect(Object.keys(afterPick).sort()).toEqual(["SCRAMBLE", "THROWAWAY"]);
     expect(afterPick["SCRAMBLE"]).toBeGreaterThan(5);
     expect(afterPick["THROWAWAY"]).toBeGreaterThan(5);
+  });
+});
+
+/**
+ * ADR-089 step 7, the first half (plan §2.11, "the word list gains the new words"; the half-checks stage): under
+ * J0's and J10's trees (each on step 7's tree and on H0's) and J10's block at a one-roll target of 100, each against
+ * itself without the sight block (on three times the seeds, so a word an earlier step writes rarely is in it), the
+ * stream's new words are the first half's own and no others: the dodge's two bands on its arrival contest (2.4,
+ * QB_DODGES and RUSHER_CONNECTS) and a live hit's `seen` false (2.2, a man the quarterback's sight had not registered).
+ * A blocked man's hit unseen is step 6's word (P21's UNSEEN_IF_UNREGISTERED leaf), so J0's base, which keeps that
+ * leaf, writes it too. The stand-ins' words, the `pocket_sense` CHECK (P13) and the SIDESTEP and SLIDE_POCKET
+ * decisions (P14, P15), reach the recorder only while their flags are false.
+ */
+describe("ADR-089 step 7, the first half: the stream's new words, and the stand-ins' kept in the recorder", () => {
+  it("under J0's and J10's trees and J10's block at target 100, every word of the stream is its base's or one of the first half's, each drawn; pocket_sense, SIDESTEP and SLIDE_POCKET reach the recorder only", () => {
+    const words = (events: readonly MatchEventEnvelope[], into: Set<string>): void => {
+      for (const { event } of events) {
+        into.add(`type:${event.type}`);
+        into.add(`keys:${event.type}:${Object.keys(event.payload as object).join(",")}`);
+        if (event.type === "CHECK") into.add(`check:${event.payload.checkKind}`);
+        if (event.type === "CHECK" && event.payload.band !== undefined) into.add(`band:${event.payload.checkKind}:${event.payload.band}`);
+        if (event.type === "QB_DECISION") into.add(`choice:${event.payload.choice}`);
+        if (event.type === "THROWAWAY") into.add(`cause:${event.payload.cause}`);
+        if (event.type === "POCKET_STATUS") into.add(`status:${event.payload.status}`);
+        if (event.type === "RUSH_THREAT") into.add(`threat:${event.payload.state}:${event.payload.origin}`);
+        if (event.type === "QB_HIT" && event.payload.seen !== undefined) into.add(`seen:${event.payload.seen}:${event.payload.approach === "BLOCKED" ? "blocked" : "live"}`);
+      }
+    };
+    const FIRST_HALF = ["band:arrival_contest:QB_DODGES", "band:arrival_contest:RUSHER_CONNECTS", "seen:false:live"] as const;
+    // Each tree against itself without the sight block (J0's keeps its outs block, the blocked catcher unseen when
+    // unregistered: that leaf's `seen` false on a blocked man's hit is step 6's word, P21, so it is its base's). J10's
+    // block at a one-roll target of 100 (CHOSEN, as the one roll's own tests play it) leaves men unregistered at
+    // contact, so a live hit's `seen` false is drawn.
+    const trees = [
+      ["J0", J0_TUNABLES, withOuts(S7W_TUNABLES, OUTS_UNSEEN), false],
+      ["J0's block on H0's tree", withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED }), withOuts(S7_TUNABLES, OUTS_UNSEEN), true],
+      ["J10", J10_TUNABLES, S7W_TUNABLES, false],
+      ["J10 on H0's tree", J10_H0_TUNABLES, S7_TUNABLES, true],
+      ["J10's block at target 100", withStep7(S7W_TUNABLES, { sight: { ...SIGHT_J10, registration: { ...ONE_ROLL_FILED, target: 100 } } }), S7W_TUNABLES, false],
+    ] as const;
+    const fresh = new Set<string>();
+    const recorded = new Set<string>();
+    for (const [name, tunables, without, picture] of trees) {
+      const base = new Set<string>();
+      const arm = new Set<string>();
+      for (const [fixture, build] of picture ? PASS_FIXTURES : [...PASS_FIXTURES, ["bull rush", buildBullRushScenario] as const]) {
+        for (let i = 0; i < 20; i++) {
+          const { state, calls } = build();
+          const declared = withDeclaredAlignments(state, picture ? withPicture(state, calls) : calls, tunables);
+          const play = playS7(state, declared, `vocabulary-s7-${fixture}-${i}`, tunables);
+          words(play.events, arm);
+          for (const r of play.records) recorded.add(r.kind === "pocketSense" ? `check:${r.payload.checkKind}` : r.kind === "decision" ? `choice:${r.payload.choice}` : `feel:${r.kind}`);
+        }
+        // The base on three times the seeds, so a word an earlier step writes rarely (a contested catch's band) is in it.
+        for (let i = 0; i < 60; i++) {
+          const { state, calls } = build();
+          const declared = withDeclaredAlignments(state, picture ? withPicture(state, calls) : calls, without);
+          words(playS7(state, declared, `vocabulary-s7-${fixture}-${i}`, without).events, base);
+        }
+      }
+      for (const w of [...arm].filter((x) => !base.has(x))) {
+        expect(FIRST_HALF as readonly string[], `${name}: ${w}`).toContain(w);
+        fresh.add(w);
+      }
+      for (const w of ["check:pocket_sense", "choice:SIDESTEP", "choice:SLIDE_POCKET"]) expect(arm.has(w) || base.has(w), `${name}: ${w}`).toBe(false);
+    }
+    // MEASURED on these seeds at 376928a: the stream's words over each tree's base, taken together, are exactly these
+    // three; the dodge's two bands on every tree, and a live hit unseen only at target 100 (at the filed targets no
+    // live hit on these seeds was unseen).
+    expect([...fresh].sort()).toEqual([...FIRST_HALF].sort());
+    expect([...recorded].sort()).toEqual(["check:pocket_sense", "choice:SIDESTEP", "choice:SLIDE_POCKET"]);
   });
 });

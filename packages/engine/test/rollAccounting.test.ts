@@ -1775,7 +1775,11 @@ describe("ADR-004 roll accounting", () => {
    *      die: after the cut no stream family is new over the base's, and a play that parts from the base has a cut;
    *  49. no RollDetail twice in a play, the records' rolls counted with the stream's, nor in a game-shaped run, under
    *      the one roll alone and J10's whole tree on step 7's tree and on H0's; no later part's label but `:alarm`,
-   *      `:dodge` and `:contact`.
+   *      `:dodge` and `:contact`;
+   *  50. the whole first half (J0's and J10's, each on step 7's tree and on H0's), each against its tree without the
+   *      sight block: every roll family it draws that its base does not (a scramble's carrier families aside) is one
+   *      of plan 2.11's six first-half families (`/sight/t#/<id>:sense` and `:return`, `/movement/t#/<id>:alarm` and
+   *      `:contact`, `/rush/t#/<id>:dodge` and `/rush/t#/<qb>:dodge:<id>`), and each of the six is drawn.
    */
   describe("step 7 (R-4)", () => {
     const SEEDS = 20;
@@ -2776,6 +2780,54 @@ describe("ADR-004 roll accounting", () => {
       // MEASURED on these seeds (part-half-checks.md, ruling E): 448 plays, 162 rolls (171 at 8507bd5, part-2.9.md).
       expect(plays).toBe(ROUNDS * arms.reduce((n, a) => n + a.fixtures.length, 0));
       expect(rolls).toBeGreaterThan(80);
+    });
+
+    it("under the whole first half, J0's and J10's on step 7's tree and on H0's, every roll family over its tree's without the sight block is one of plan 2.11's six, and each of the six is drawn (50)", () => {
+      // Families with every player's id as `*`: a family the base did not happen to draw for one man (a checkdown
+      // read of another receiver, once the plays part) is not new.
+      const SIX: readonly (readonly [string, RegExp])[] = [
+        ["/sight/t#/<id>:sense", /\/sight\/t#\/\*:sense$/],
+        ["/sight/t#/<id>:return", /\/sight\/t#\/\*:return$/],
+        ["/movement/t#/<id>:alarm", /\/movement\/t#\/\*:alarm$/],
+        ["/movement/t#/<id>:contact", /\/movement\/t#\/\*:contact$/],
+        ["/rush/t#/<id>:dodge", /\/rush\/t#\/\*:dodge$/],
+        ["/rush/t#/<qb>:dodge:<id>", /\/rush\/t#\/\*:dodge:\*$/],
+      ];
+      const anonymous = (ids: readonly string[]) => {
+        for (const x of ids) expect(x).toMatch(/^[a-z0-9-]+$/i);
+        const id = new RegExp(`(?<=[/:])(${[...ids].sort((a, b) => b.length - a.length).join("|")})(?=[/:]|$)`, "g");
+        return (f: string): string => f.replace(id, "*");
+      };
+      const drawn = new Map<string, number>(SIX.map(([six]) => [six, 0]));
+      const WHOLE: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures }[] = [
+        { name: "J0 on step 7's tree", arm: J0_TUNABLES, base: withOuts(S7W_TUNABLES, OUTS_UNSEEN), fixtures: bullRush },
+        { name: "J0's block on H0's tree", arm: underLooks(S7_TUNABLES, SIGHT_FILED), base: withOuts(S7_TUNABLES, OUTS_UNSEEN), fixtures: h0Fixtures },
+        { name: "J10 on step 7's tree", arm: J10_TUNABLES, base: S7W_TUNABLES, fixtures: bullRush },
+        { name: "J10 on H0's tree", arm: J10_H0_TUNABLES, base: S7_TUNABLES, fixtures: h0Fixtures },
+      ];
+      for (const { name, arm, base, fixtures } of WHOLE) {
+        const baseKinds = new Set<string>();
+        const armFamilies = new Set<string>();
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < SEEDS; i++) {
+            const { state, calls } = build();
+            const anon = anonymous(Object.keys(state.players));
+            const declared = withDeclaredAlignments(state, calls, arm);
+            const seed = `whole-half-s7-${fixture}-${i}`;
+            const play = playS7(state, declared, seed, arm);
+            for (const [label] of [...streamRolls(play), ...recordRolls(play)]) armFamilies.add(anon(family(label)));
+            for (const [label] of streamRolls(playS7(state, declared, seed, base))) baseKinds.add(anon(family(label)));
+          }
+        }
+        for (const f of armFamilies) {
+          if (f.includes("/carrier/") || baseKinds.has(f)) continue;
+          const six = SIX.find(([, re]) => re.test(f));
+          expect(six, `${name}: ${f}`).toBeDefined();
+          drawn.set(six![0], drawn.get(six![0])! + 1);
+        }
+      }
+      // MEASURED on these seeds at 376928a: each of the six is new over its base on all four trees.
+      for (const [six, n] of drawn) expect(n, six).toBeGreaterThan(0);
     });
   });
 });
