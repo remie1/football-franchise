@@ -2287,10 +2287,12 @@ export const TUNABLES = {
     /**
      * INTERPRETATION (Appendix B Pocket Awareness "+10 to sensing pressure"):
      * the trait raises the pressure counter at which the QB is forced to act,
-     * expressed as an extra half-tick of time budget. ADR-089 step 7 (plan §2.8):
-     * under the LOOKS registration (`pocket.sight.registration`) the term is left
-     * out and the trait's +10 enters every look instead (`LooksRegistration.traitBonus`,
-     * 10 as `traits.pocketAwareness` is), so it is counted once.
+     * expressed as an extra half-tick of time budget. ADR-089 step 7 (plan §2.8;
+     * ruling E): wherever the sight registration's die carries the trait's +10
+     * (`pocket.sight.registration`: every look under LOOKS, `LooksRegistration.traitBonus`;
+     * the one roll under ONE_ROLL, `ONE_ROLL_TERMS.traitBonus`; each 10 as
+     * `traitBonuses.pocketAwareness` is), the term is left out, so it is counted once.
+     * FIRST_LOOK, a sight block with no registration, `legacy` and steps 1 to 6 keep it.
      */
     pressureSensing: { pocketAwarenessBudgetSeconds: 0.5 },
     /** §8.5 decision quality. */
@@ -3775,7 +3777,7 @@ export interface LooksRegistration {
   /** AM-4's look target, set by M7 on H0's streams before the bundle is recorded (a whole number). */
   readonly target: number;
   readonly fromTerm: LookFromTerm;
-  /** The pocketAwareness trait in every look (its budget term retires with looks, plan §2.8). */
+  /** The pocketAwareness trait in every look (its budget term leaves under LOOKS, plan §2.8, and under ONE_ROLL, ruling E). */
   readonly traitBonus: 10;
   readonly closeness: LookCloseness;
   readonly latePenalty: LatePenaltyTunables;
@@ -3789,7 +3791,10 @@ export interface FirstLookRegistration {
   readonly kind: "FIRST_LOOK";
 }
 
-/** Arm J10 (information): revision 2's single roll at its own M7 target, D20's moment. */
+/**
+ * Arm J10 (information): revision 2's single roll at its own M7 target, D20's moment. The roll carries the
+ * pocketAwareness trait's +10, so the trait's budget term leaves under it, as under LOOKS (ruling E).
+ */
 export interface OneRollRegistration {
   readonly kind: "ONE_ROLL";
   /** J10's own target, set by M7 as the look target is (a whole number). */

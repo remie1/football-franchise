@@ -137,10 +137,11 @@
  * +20 at poise 30, +10 at 50, +5 at 60, 0 at 70 and -10 at 90 (INFERRED, critique 2 item 1). The
  * pick's die keeps its poise term, pocketPatience stays in HOLD (question 11's named exception), and the
  * picks that rank no HOLD (the contact choice's FIGHT, the clean pick, the deadline pick) are
- * untouched. No die of its own: the pick's die decides. The trait counted once rides on the LOOKS
- * registration, not on this leaf: its +10 enters every look (2.1), so under LOOKS `sim/passPlay.ts`
- * leaves out its 0.5 s budget term (`resolve/qbRead.ts`'s `timeBudgetSeconds`); every other tree
- * keeps it.
+ * untouched. No die of its own: the pick's die decides. The trait counted once rides on the
+ * registration's die, not on this leaf: its +10 enters every look under LOOKS (2.1) and the one roll
+ * under ONE_ROLL (2.9), so under either `sim/passPlay.ts` leaves out its 0.5 s budget term
+ * (`traitInSight`, `resolve/qbRead.ts`'s `timeBudgetSeconds`; ruling E); FIRST_LOOK, a sight block with
+ * no registration, `legacy` and steps 1 to 6 keep it.
  *
  * 2.9, THE ONE ROLL (arm J10, information; revision 2's sight, ADR:782-800, kept by AM-4 as its
  * information arm, ADR:3121-3136, with D20's moment, ADR:368). Under the registration ONE_ROLL a
@@ -167,8 +168,9 @@
  * first tick, one registered at a creation on the tick his threat enters the list (s + 0.5), a bull
  * rusher on the first status tick after his window's first report, and a man on the free-run clock at
  * the snap (D19's three origins, `onFreeRunClockAtSnap`) seen EARLY there on the first tick his own
- * remaining time is within 1.0 s (`FREE_RUN_ALARM_WITHIN_TENTHS`), never at the snap. The trait's
- * budget term stays under ONE_ROLL (AM-20 retires it under the LOOKS registration only).
+ * remaining time is within 1.0 s (`FREE_RUN_ALARM_WITHIN_TENTHS`), never at the snap. The one roll
+ * carries the trait's +10, so the trait's budget term leaves under ONE_ROLL as under LOOKS, and the
+ * trait counts once (ADR:806-808; ruling E; `sim/passPlay.ts`'s `traitInSight`).
  */
 import type { AttrId, ContactFrom, HorizontalZone, PlayerId, PlayerState, Rng, RollModifier, RushApproach } from "@ff/contracts";
 import { getAttr } from "@ff/contracts";

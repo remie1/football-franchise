@@ -12,11 +12,13 @@
  *    pocketPatience's term, the base and the urgency slope stay; every other option keeps its appeal
  *    (STEP_UP, ESCAPE, THROWAWAY, SIDESTEP, SLIDE_POCKET, the contact choice's FIGHT); poise stays on the
  *    pick's die.
- * 2. The trait counted once: the pocketAwareness trait's 0.5 s budget term is left out under the LOOKS
- *    registration only (`traitTerm: false`); `legacy`, every bundle of steps 1 to 6, FIRST_LOOK (arm J2),
- *    a sight block with no registration (the part-alone arms J3 to J7), the one roll (2.9: alone and arm
- *    J10, whose registration is not the looks) and the all-off tree keep it, one budget a play. Under the looks a play whose every look registers him EARLY is its base's with the
- *    term at 0 (`withoutTraitBudget`), and some such plays part from the base that keeps it. The
+ * 2. The trait counted once: the pocketAwareness trait's 0.5 s budget term is left out wherever the sight
+ *    registration's die carries the trait's +10 (`traitTerm: false`): the LOOKS registration and the one
+ *    roll (ONE_ROLL, 2.9: alone and arm J10; ruling E). `legacy`, every bundle of steps 1 to 6, FIRST_LOOK
+ *    (arm J2), a sight block with no registration (the part-alone arms J3 to J7) and the all-off tree keep
+ *    it, one budget a play. Under either registration a play whose every look or roll registers him EARLY
+ *    is its base's with the term at 0 (`withoutTraitBudget`), and some such plays part from the base that
+ *    keeps it. The
  *    calibration half of the plan's "one test across both packages" is calibration's (its restatement,
  *    `calibration/src/pocket/s2Stream.ts`; plan §3.2).
  * 3. In play: under the signs every must-act list carries the signs' stand-in and every table pick the
@@ -284,7 +286,7 @@ describe("ADR-089 step 7, 2.8: under the signs poise leaves HOLD's appeal, and n
 
 // --- 2. the trait counted once -------------------------------------------------------------------------
 
-describe("ADR-089 step 7, 2.8: the trait counted once: its budget term is left out under the LOOKS registration only", () => {
+describe("ADR-089 step 7, 2.8: the trait counted once: its budget term is left out under the LOOKS and ONE_ROLL registrations, whose die carries the trait", () => {
   it("timeBudgetSeconds: for a passer who holds the trait the term is 0.5 s in every read system, and traitTerm false leaves it out; for one who does not, nothing moves", () => {
     const holder = flatQb(70, true);
     const not = flatQb(70);
@@ -300,7 +302,7 @@ describe("ADR-089 step 7, 2.8: the trait counted once: its budget term is left o
     }
   });
 
-  it("in play: legacy, every bundle of steps 1 to 6, FIRST_LOOK (J2), no registration (J3 to J7 alone), the one roll (alone and J10) and the all-off tree keep the term; J1 and J0 (the LOOKS registration) leave it out; one budget a play", () => {
+  it("in play: legacy, every bundle of steps 1 to 6, FIRST_LOOK (J2), no registration (J3 to J7 alone) and the all-off tree keep the term; J1 and J0 (the LOOKS registration) and the one roll (alone and J10, ONE_ROLL) leave it out; one budget a play", () => {
     const keep: readonly (readonly [string, Tunables, boolean])[] = [
       ...RULE_SETS.map(({ name, tunables }) => [name, tunables, false] as const),
       ["s4", S4_TUNABLES, false],
@@ -320,9 +322,6 @@ describe("ADR-089 step 7, 2.8: the trait counted once: its budget term is left o
       ["J6's block", J6W_TUNABLES, true],
       ["J7's block", J7W_TUNABLES, true],
       ["J7", J7_TUNABLES, true],
-      ["the one roll alone", withStep7(S7W_TUNABLES, { sight: SIGHT_ONE_ROLL }), true],
-      ["J10", J10_TUNABLES, true],
-      ["J10 on H0's tree", J10_H0_TUNABLES, true],
     ];
     const drop: readonly (readonly [string, Tunables])[] = [
       ["J1", J1_TUNABLES],
@@ -330,6 +329,10 @@ describe("ADR-089 step 7, 2.8: the trait counted once: its budget term is left o
       ["J0", J0_TUNABLES],
       ["J0's block on H0's tree", underLooks(S7_TUNABLES, SIGHT_FILED)],
       ["the looks with the alarm", underLooks(S7W_TUNABLES, { registration: LOOKS_FILED, alarm: { tables: ALARM_TABLES_J2 } })],
+      ["the one roll alone", withStep7(S7W_TUNABLES, { sight: SIGHT_ONE_ROLL })],
+      ["the one roll alone on H0's tree", withStep7(S7_TUNABLES, { sight: SIGHT_ONE_ROLL })],
+      ["J10", J10_TUNABLES],
+      ["J10 on H0's tree", J10_H0_TUNABLES],
     ];
     const play = (t: Tunables, step7: boolean, seed: string): void => {
       for (const [, build] of PASS_FIXTURES) {
@@ -386,6 +389,34 @@ describe("ADR-089 step 7, 2.8: the trait counted once: its budget term is left o
     // keeps the term.
     expect(early).toBeGreaterThan(200);
     expect(parted).toBeGreaterThan(50);
+  });
+
+  it("in play: under the one roll (ONE_ROLL, ruling E) a play whose every roll registers him EARLY is its base's with the term at 0, event for event, and some such plays part from the base that keeps it", () => {
+    const base = S7W_TUNABLES;
+    const baseAtZero = withoutTraitBudget(base);
+    const oneRoll = withStep7(S7W_TUNABLES, { sight: SIGHT_ONE_ROLL });
+    let early = 0;
+    let rolled = 0;
+    let parted = 0;
+    for (const [fixture, build] of S_FIXTURES) {
+      for (let i = 0; i < 30; i++) {
+        const { state, calls } = build();
+        const declared = withDeclaredAlignments(state, calls, oneRoll);
+        const seed = `trait-once-one-roll-${fixture}-${i}`;
+        const play = playS7(state, declared, seed, oneRoll);
+        if (!play.records.every((r) => r.kind === "pocketSense" && r.payload.band === "EARLY")) continue;
+        const stream = JSON.stringify(play.events);
+        expect(stream, `${fixture} ${i}`).toBe(JSON.stringify(playS7(state, declared, seed, baseAtZero).events));
+        if (stream !== JSON.stringify(playS7(state, declared, seed, base).events)) parted += 1;
+        early += 1;
+        if (play.records.length > 0) rolled += 1;
+      }
+    }
+    // MEASURED on these seeds (part-half-checks.md): 413 plays with every roll EARLY (80 of them with a roll, the
+    // rest with none), 140 of them parted from the base that keeps the term.
+    expect(early).toBeGreaterThan(200);
+    expect(rolled).toBeGreaterThan(40);
+    expect(parted).toBeGreaterThan(70);
   });
 });
 

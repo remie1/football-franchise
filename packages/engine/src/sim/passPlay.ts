@@ -648,9 +648,19 @@ export function simulatePassPlayWith(
    * 2.9 (plan §2.9; arm J10, information): revision 2's one roll, when the sight block's registration is
    * ONE_ROLL. The book rolls once a threat, at its creation (`SightBook`), and 2.2's readers read it with
    * revision 2's own readings (`ONE_ROLL_READERS`), so a man the roll left below the late floor is
-   * NEVER, as under the looks. The trait's budget term stays (AM-20 retires it under LOOKS only).
+   * NEVER, as under the looks. The one roll carries the trait's +10, so the trait's budget term leaves,
+   * as under the looks (`traitInSight`, below; ruling E).
    */
   const oneRoll = sightOn && sightRules?.registration?.kind === "ONE_ROLL" ? sightRules.registration : undefined;
+  /**
+   * ADR-089 step 7, the trait counted once (ADR:806-808; AM-4 keeps it, ADR:3002 and :3078; ruling E):
+   * wherever the sight registration's die carries the pocketAwareness trait's +10 (every look under
+   * LOOKS, the one roll under ONE_ROLL), its 0.5 s budget term leaves (at the budget below), so the trait
+   * counts once on every tree. FIRST_LOOK (arm J2, no die), a sight block with no registration (J3 to J7
+   * alone, P-18c's tree), `legacy` and every bundle of steps 1 to 6 keep it. A registration makes
+   * `sightOn` true, so this holds exactly when `looks` or `oneRoll` is set.
+   */
+  const traitInSight = sightRules?.registration?.kind === "LOOKS" || sightRules?.registration?.kind === "ONE_ROLL";
   /**
    * 2.3 (plan §2.3; AM-20 `alarm`): the alarm, its tables and its men, when the sight block carries it.
    * Under it the book is built whatever the registration: with LOOKS its looks register each man; with
@@ -702,7 +712,8 @@ export function simulatePassPlayWith(
    * HOLD's appeal wherever HOLD is ranked, today's list's STAND_IN (`ownList`) and a table's HOLD row
    * (`tablePick`), through `holdAppealUnderSigns`. No book and no die of its own: alone (arm J7) the
    * picks run on today's dice with HOLD's appeal moved. Without it every HOLD appeal is as filed. The
-   * trait counted once is the LOOKS registration's (`looks`, at the budget below), not this leaf's.
+   * trait counted once is the registration's (`traitInSight`, LOOKS or ONE_ROLL, at the budget below),
+   * not this leaf's.
    */
   const signsRules = sightOn ? sightRules?.signs : undefined;
   const sightBook =
@@ -772,11 +783,12 @@ export function simulatePassPlayWith(
   const system = calls.offense.readSystem;
   // ADR-089 step 5a (item d): a `let` only so that a clean move can restate it (`resetAfterMove`,
   // under `pocket.cleanPocket` only); every other rule set never writes it after this line.
-  // ADR-089 step 7 (plan §2.8; AM-20 `signs`; ADR:808): THE TRAIT COUNTED ONCE. Under the LOOKS
-  // registration the pocketAwareness trait's +10 is in every look (`sim/sight.ts`), so its 0.5 s budget
-  // term is left out here; every other rule set (`legacy`, every bundle of steps 1 to 6, FIRST_LOOK's
-  // arm J2, no registration, every part-alone arm) keeps it, as today.
-  let budgetSeconds = timeBudgetSeconds(tunables, qb, system, looks === undefined ? {} : { traitTerm: false });
+  // ADR-089 step 7 (plan §2.8; ADR:806-808; ruling E): THE TRAIT COUNTED ONCE. Wherever the sight
+  // registration's die carries the pocketAwareness trait's +10 (every look under LOOKS, the one roll under
+  // ONE_ROLL; `sim/sight.ts`), its 0.5 s budget term is left out here (`traitInSight`); every other rule
+  // set (`legacy`, every bundle of steps 1 to 6, FIRST_LOOK's arm J2, a sight block with no registration)
+  // keeps it, as today.
+  let budgetSeconds = timeBudgetSeconds(tunables, qb, system, traitInSight ? { traitTerm: false } : {});
   const maxReads = maxReadsFor(tunables, system);
   const throwThreshold = throwThresholdFor(tunables, system);
   // ---- ADR-068 step 1 / ADR-070 §3: the coverage read ---------------------------------

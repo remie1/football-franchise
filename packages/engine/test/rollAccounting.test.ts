@@ -1696,8 +1696,8 @@ describe("ADR-004 roll accounting", () => {
    * 2.4, SIDESTEP; 2.5, SLIDE_POCKET and slide-sooner; 2.6, the step-up sized by the drop; 2.7, the ranked contact
    * choice; 2.8, the rating signs and the trait counted once; 2.9, the one roll). Since 2.8 a tree with the looks
    * leaves the pocketAwareness trait's budget term out, so a base without the looks that one is paired with leaves it
-   * out too (`withoutTraitBudget`; the fixtures' qb1 holds the trait); the one roll keeps it, so its bases are the
-   * trees as they are:
+   * out too (`withoutTraitBudget`; the fixtures' qb1 holds the trait); since ruling E the one roll leaves it out as
+   * well (its roll carries the trait's +10), so its bases leave it out too:
    *  30. a look is one `pocket_sense` CHECK on the play's own `sight` fork (`<play>/sight/t<tick>/<rusherId>:sense` or
    *      `:return`), so a play with the looks draws the base's stream dice roll for roll up to its cut, and its records
    *      add that one family and nothing else. The cut is the base's first roll on or after the tick of the play's
@@ -2680,11 +2680,14 @@ describe("ADR-004 roll accounting", () => {
     /** The one roll alone at `target` on `tree` (the stand-in target when none is given). */
     const oneRollOn = (tree: Tunables, target?: number): Tunables =>
       withStep7(tree, { sight: target === undefined ? SIGHT_ONE_ROLL : { registration: { ...ONE_ROLL_FILED, target } } });
+    /** The one roll's bases: the trees with the trait's budget term at 0, as the one roll leaves it out (ruling E). */
+    const S7W_AT_ZERO = withoutTraitBudget(S7W_TUNABLES);
+    const H0_AT_ZERO = withoutTraitBudget(S7_TUNABLES);
     const ONE_ROLL_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures }[] = [
-      { name: "the one roll on step 7's tree", arm: oneRollOn(S7W_TUNABLES), base: S7W_TUNABLES, fixtures: bullRush },
-      { name: "the one roll at 60 on step 7's tree", arm: oneRollOn(S7W_TUNABLES, 60), base: S7W_TUNABLES, fixtures: bullRush },
-      { name: "the one roll on H0's tree", arm: oneRollOn(S7_TUNABLES), base: S7_TUNABLES, fixtures: h0Fixtures },
-      { name: "the one roll on H0's tree, none registers", arm: oneRollOn(S7_TUNABLES, 1000), base: S7_TUNABLES, fixtures: h0Fixtures },
+      { name: "the one roll on step 7's tree", arm: oneRollOn(S7W_TUNABLES), base: S7W_AT_ZERO, fixtures: bullRush },
+      { name: "the one roll at 60 on step 7's tree", arm: oneRollOn(S7W_TUNABLES, 60), base: S7W_AT_ZERO, fixtures: bullRush },
+      { name: "the one roll on H0's tree", arm: oneRollOn(S7_TUNABLES), base: H0_AT_ZERO, fixtures: h0Fixtures },
+      { name: "the one roll on H0's tree, none registers", arm: oneRollOn(S7_TUNABLES, 1000), base: H0_AT_ZERO, fixtures: h0Fixtures },
     ];
 
     it("the one roll draws the base's stream dice roll for roll up to its cut, adds only its own family on the sight fork, and its readers draw none (48)", () => {
@@ -2728,7 +2731,8 @@ describe("ADR-004 roll accounting", () => {
         const added = [...armFamilies].filter((f) => !f.includes("/carrier/") && !baseKinds.has(kind(f)));
         expect(added, `${name}: ${JSON.stringify(added)}`).toEqual([]);
       }
-      // MEASURED on these seeds (part-2.9.md): 356 rolls, 101 plays with a cut, 50 parted from the base.
+      // MEASURED on these seeds (part-half-checks.md, ruling E): 344 rolls, 100 plays with a cut, 49 parted from the
+      // base (356, 101 and 50 at 8507bd5, part-2.9.md, the bases keeping the term).
       expect(rolls).toBeGreaterThan(150);
       expect(cutPlays).toBeGreaterThan(50);
       expect(parted).toBeGreaterThan(25);
@@ -2742,7 +2746,7 @@ describe("ADR-004 roll accounting", () => {
       const arms: readonly { readonly name: string; readonly arm: Tunables; readonly fixtures: typeof h0Fixtures }[] = [
         { name: "J10 on step 7's tree", arm: J10_TUNABLES, fixtures: bullRush },
         { name: "J10 on H0's tree", arm: J10_H0_TUNABLES, fixtures: h0Fixtures },
-        ...ONE_ROLL_ARMS.filter((a) => a.base === S7W_TUNABLES),
+        ...ONE_ROLL_ARMS.filter((a) => a.base === S7W_AT_ZERO),
       ];
       for (const { name, arm, fixtures } of arms) {
         const inGame = new Map<string, string>();
@@ -2769,7 +2773,7 @@ describe("ADR-004 roll accounting", () => {
           }
         }
       }
-      // MEASURED on these seeds (part-2.9.md): 448 plays, 171 rolls.
+      // MEASURED on these seeds (part-half-checks.md, ruling E): 448 plays, 162 rolls (171 at 8507bd5, part-2.9.md).
       expect(plays).toBe(ROUNDS * arms.reduce((n, a) => n + a.fixtures.length, 0));
       expect(rolls).toBeGreaterThan(80);
     });

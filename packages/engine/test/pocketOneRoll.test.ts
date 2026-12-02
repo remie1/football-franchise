@@ -36,7 +36,7 @@
  *    the readers read `ONE_ROLL_READERS`, a LATE setter's read penalty in play; D20's moment in play on
  *    J10's trees, against J0's under the looks; J10's whole tree with the one roll's terms on every
  *    roll and no `:contact` for a man he never registered; a play whose every roll registers him EARLY
- *    is its base's, event for event (the trait's budget term kept); the same seed, the same stream
+ *    is its base's with the trait's budget term at 0 (ruling E), event for event; the same seed, the same stream
  *    (rule 4); the gate refuses J10 by P13 under the build's own petitions, before any event.
  *
  * Ratings are named by registry id (awareness). The counts each test asserts a floor for are MEASURED on
@@ -193,6 +193,7 @@ import {
   recorder7,
   withDeclaredAlignments,
   withStep7,
+  withoutTraitBudget,
 } from "./step7Fixtures.js";
 import type { Step7Play, Step7Record } from "./step7Fixtures.js";
 
@@ -1137,7 +1138,7 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
         }
       }
     }
-    // MEASURED on these seeds: see the stage note (part-2.9.md).
+    // MEASURED on these seeds: see the stage notes (part-2.9.md; part-half-checks.md since ruling E).
     for (const k of [
       "rolls snap",
       "rolls beat",
@@ -1199,7 +1200,7 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
         }
       }
     }
-    // MEASURED on these seeds: see the stage note (part-2.9.md).
+    // MEASURED on these seeds: see the stage notes (part-2.9.md; part-half-checks.md since ruling E).
     // 1378 reads and 18 penalties.
     expect(reads).toBeGreaterThan(600);
     expect(penalties).toBeGreaterThan(8);
@@ -1261,7 +1262,7 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
         }
       }
     }
-    // MEASURED on these seeds: see the stage note (part-2.9.md).
+    // MEASURED on these seeds: see the stage notes (part-2.9.md; part-half-checks.md since ruling E).
     // 199 free runners waiting, 160 readings waited and 223 due (a man due again when an earlier alarm's pick keeps
     // the tick going), 187 ended, 3 other snap alarms on the first tick, 99 free runners under the looks; no won rep
     // moved a waiting free runner's alarm in play (the book's test holds that seam).
@@ -1309,7 +1310,7 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
         }
       }
     }
-    // MEASURED on these seeds: see the stage note (part-2.9.md).
+    // MEASURED on these seeds: see the stage notes (part-2.9.md; part-half-checks.md since ruling E).
     // 323 rolls, 47 unseen hits and 20 :contact picks.
     expect(rolls).toBeGreaterThan(160);
     expect(unseen).toBeGreaterThan(20);
@@ -1343,13 +1344,15 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
         }
       }
     }
-    // MEASURED on these seeds: see the stage note (part-2.9.md); 19 blocked catchers' hits, all 19 by a man never registered.
+    // MEASURED on these seeds: see the stage notes (part-2.9.md; part-half-checks.md since ruling E); 17 blocked
+    // catchers' hits, all 17 by a man never registered (19 and 19 at 8507bd5, the term kept).
     expect(blocked).toBeGreaterThan(8);
     expect(neverRegistered).toBeGreaterThan(8);
   });
 
-  it("a play whose every roll registers him EARLY is its base's, event for event (the trait's budget term kept), its rolls in the recorder only; where a roll is LATE or MISSED, the readers move the stream", () => {
-    let same = 0;
+  it("a play whose every roll registers him EARLY is its base's with the trait's budget term at 0, event for event, its rolls in the recorder only, the plays with a roll counted apart from those with none; where a roll is LATE or MISSED, the readers move the stream", () => {
+    let sameRolled = 0;
+    let noRoll = 0;
     let moved = 0;
     const pairs: readonly (readonly [Tunables, Tunables, Scenarios])[] = [
       [s7wAt(ALWAYS), S7W_TUNABLES, PASS_FIXTURES],
@@ -1362,25 +1365,32 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
       [h0At(NEVER_REGISTERS), S7_TUNABLES, FRONTS],
     ];
     for (const [arm, base, scenarios] of pairs) {
+      // Ruling E: the one roll carries the trait's +10, so its budget term leaves under ONE_ROLL; the base
+      // it is paired with leaves it out too (the fixtures' qb1 holds the trait).
+      const baseAtZero = withoutTraitBudget(base);
       for (const [fixture, build] of scenarios) {
         for (let i = 0; i < 15; i++) {
           const { state, calls } = build();
           const declared = withDeclaredAlignments(state, calls, arm);
           const seed = `one-roll-same-${fixture}-${i}`;
           const withRoll = playS7(state, declared, seed, arm);
-          const without = playS7(state, declared, seed, base);
+          const without = playS7(state, declared, seed, baseAtZero);
           expect(without.records).toEqual([]);
           const equal = JSON.stringify(withRoll.events) === JSON.stringify(without.events);
-          if (rollsOf(withRoll).every((r) => r.payload.band === "EARLY")) {
+          const rolls = rollsOf(withRoll);
+          if (rolls.every((r) => r.payload.band === "EARLY")) {
             expect(equal, `${fixture} ${i}`).toBe(true);
-            same += 1;
+            // A play with no roll is all-EARLY at every target, so it is counted apart (R8's tests-3).
+            if (rolls.length === 0) noRoll += 1;
+            else sameRolled += 1;
           } else if (!equal) moved += 1;
         }
       }
     }
-    // MEASURED on these seeds: see the stage note (part-2.9.md).
-    // 900 plays the same and 73 moved.
-    expect(same).toBeGreaterThan(450);
+    // MEASURED on these seeds (part-half-checks.md, ruling E): 246 plays with a roll, every roll EARLY, and 656
+    // with no roll, each its base's with the term at 0; 72 moved. At 8507bd5, the term kept on both sides: 900
+    // the same, the plays with no roll among them, and 73 moved. The floor on the plays with a roll is that count.
+    expect(sameRolled).toBeGreaterThanOrEqual(246);
     expect(moved).toBeGreaterThan(35);
   });
 

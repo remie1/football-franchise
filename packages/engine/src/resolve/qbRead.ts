@@ -182,10 +182,12 @@ export function maxReadsFor(tunables: Tunables, system: ReadSystem): number {
  * working a four-man progression at half a read per tick has not finished
  * looking when a half-field passer is already out of the play.
  *
- * ADR-089 step 7 (plan §2.8, the trait counted once): `traitTerm: false` leaves
- * out the pocketAwareness trait's budget term, as the pass play asks under the
- * LOOKS registration only, where the trait's +10 enters every look instead.
- * Left out, the term is in, as every other caller and rule set has it.
+ * ADR-089 step 7 (plan §2.8, the trait counted once; ruling E): `traitTerm: false`
+ * leaves out the pocketAwareness trait's budget term, as the pass play asks
+ * wherever the sight registration's die carries the trait's +10 instead (every
+ * look under LOOKS, the one roll under ONE_ROLL). Left out, the term is in, as
+ * every other caller and rule set has it (FIRST_LOOK, a sight block with no
+ * registration, `legacy` and steps 1 to 6).
  */
 export function timeBudgetSeconds(
   tunables: Tunables,
