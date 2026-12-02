@@ -1084,7 +1084,7 @@ export interface ContactThrowawayFacts {
  * 2.7 (AM-20 `contactChoice`): THROWAWAY with a hand on him is offered only where the in-pocket rule
  * allows it, never against a man on the free-run clock (D19) and never from BEHIND. Never on a caught
  * escape either: that contact is the escape's own (`caughtContact`), and no contact choice is read
- * there. No die.
+ * there (CHOSEN, the Orchestrator's ruling A; the build's FL3 readings, item 41). No die.
  */
 export function contactThrowawayOpen(f: ContactThrowawayFacts): boolean {
   return f.legal && !f.onFreeRunClock && f.from !== "BEHIND";

@@ -2434,7 +2434,8 @@ describe("ADR-004 roll accounting", () => {
     /**
      * The seq of the contact site's first act: a `:contact` pick, or a contest of the contact site (a `:contest`
      * or `:contest2` CHECK neither after a `scramble` CHECK on its tick, a caught escape's, nor after his own
-     * `:dodge` on it, a lost dodge's).
+     * `:dodge` on it, a lost dodge's). A `:contact` CHECK after its tick's `scramble` CHECK is no contact
+     * site's act but a fault (a caught escape takes no contact choice, the Orchestrator's ruling A), so it fails.
      */
     const contactActSeq = (events: readonly MatchEventEnvelope[]): number | undefined => {
       let tick = 0;
@@ -2445,7 +2446,10 @@ describe("ADR-004 roll accounting", () => {
         if (e.event.type !== "CHECK") continue;
         const label = e.event.payload.roll?.rngLabel ?? "";
         if (e.event.payload.checkKind === "scramble") escapes.add(tick);
-        if (CONTACT_LABEL.test(label)) return e.seq;
+        if (CONTACT_LABEL.test(label)) {
+          if (escapes.has(tick)) throw new Error(`${label}: a :contact CHECK after its tick's scramble CHECK`);
+          return e.seq;
+        }
         const dodge = DODGE_LABEL.exec(label);
         if (dodge !== null) dodges.add(`${dodge[1]}/${dodge[2]}`);
         const contest = /\/rush\/t(\d+\.\d)\/([^/:]+):(contest|contest2)$/.exec(label);
@@ -2503,6 +2507,7 @@ describe("ADR-004 roll accounting", () => {
       const NOT_YET = /:feel(:|$)|:box(:|$)|:hemmed(:|$)/;
       let plays = 0;
       let picks = 0;
+      let scrambles = 0;
       for (const { name, arm, fixtures } of CONTACT_ARMS) {
         const inGame = new Map<string, string>();
         let playNumber = 0;
@@ -2527,9 +2532,16 @@ describe("ADR-004 roll accounting", () => {
             const rushPrefix = labels.find((l) => l.includes("/rush/"))?.split("/rush/")[0];
             const arrivedAt = new Set<string>();
             const picked = new Set<string>();
+            // Every :contact CHECK on a tick with a scramble CHECK comes before it (a caught escape takes no
+            // contact choice, the Orchestrator's ruling A).
+            const escapes = new Set<number>();
             let tick = 0;
             for (const e of play.events) {
               if (e.event.type === "TICK") tick = e.event.payload.tick;
+              if (e.event.type === "CHECK" && e.event.payload.checkKind === "scramble") {
+                escapes.add(tick);
+                scrambles += 1;
+              }
               if (e.event.type === "RUSH_THREAT") {
                 const key = `${tick.toFixed(1)}/${String(e.event.payload.rusher)}`;
                 if (e.event.payload.state === "ARRIVED") arrivedAt.add(key);
@@ -2539,6 +2551,7 @@ describe("ADR-004 roll accounting", () => {
               const m = CONTACT_LABEL.exec(label);
               if (m === null || e.event.type !== "CHECK") continue;
               expect([e.event.payload.checkKind, Number(m[1])], where).toEqual(["pocket_movement", tick]);
+              expect(escapes.has(tick), `${where}: ${label} after its tick's scramble CHECK`).toBe(false);
               if (rushPrefix !== undefined) expect(label.split("/movement/")[0], where).toBe(rushPrefix);
               expect(arrivedAt.has(`${m[1]}/${m[2]}`), `${where}: ${label}`).toBe(true);
               expect(picked.has(`${m[1]}/${m[2]}`), `${where}: ${label} twice`).toBe(false);
@@ -2549,9 +2562,11 @@ describe("ADR-004 roll accounting", () => {
           }
         }
       }
-      // MEASURED on these seeds (part-2.7.md): 560 plays, 19 :contact picks.
+      // MEASURED on these seeds (part-2.7.md): 560 plays, 19 :contact picks (20 at part 2.9); 128 scramble
+      // CHECKs (part-2.9.md).
       expect(plays).toBeGreaterThan(250);
       expect(picks).toBeGreaterThan(8);
+      expect(scrambles).toBeGreaterThan(60);
     });
 
     /** A pick that ranks HOLD: an alarm's (`:alarm`) or must act's (`:movement`); the clean, deadline and contact picks rank none. */

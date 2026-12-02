@@ -2929,7 +2929,9 @@ export function simulatePassPlayWith(
           // man 2.7 names, or the live man just published ARRIVED. A catch that named nobody stays the
           // sack above, with no sacker. On a shed the ball is still in his hand in the pocket and he
           // holds the tick (no direction: a caught escape publishes no decision of its own, 2.6), and
-          // later contacts follow step 4's rules.
+          // later contacts follow step 4's rules. Under step 7's contact choice (plan §2.7) this contact
+          // takes no contact choice: no `:contact` pick, no SIDESTEP and no decision before its contest
+          // (CHOSEN, the Orchestrator's ruling A; the build's FL3 readings, item 41).
           if (outs?.caughtAsContact === true) {
             const blockedMan = catcher?.kind === "UNREGISTERED" ? matchups.find((m) => String(m.rusher.bio.id) === String(catcher.rusher)) : undefined;
             const liveMan = caught === undefined ? undefined : matchups.find((m) => String(m.rusher.bio.id) === String(caught.rusher));

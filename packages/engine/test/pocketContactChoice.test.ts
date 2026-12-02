@@ -619,6 +619,23 @@ function pocketThrowawaysOf(p: Played): { readonly index: number; readonly tick:
   );
 }
 
+/**
+ * Each caught escape (2.8 of step 6): a `scramble` CHECK banded CAUGHT_FROM_BEHIND, the events after it on
+ * its tick up to the first `arrival_contest` CHECK or QB_HIT, and that contest's index when one is drawn
+ * (none when the catch named nobody, or when the catcher's label was drawn already on the tick).
+ */
+function caughtEscapesOf(p: Played): { readonly index: number; readonly tick: number; readonly between: readonly MatchEventEnvelope[]; readonly contest: number | undefined }[] {
+  return p.events.flatMap((e, index) => {
+    const c = checkOf(e);
+    if (c?.checkKind !== "scramble" || c.band !== "CAUGHT_FROM_BEHIND") return [];
+    const tick = p.ticks[index]!;
+    let end = index + 1;
+    while (end < p.events.length && near(p.ticks[end]!, tick) && checkOf(p.events[end])?.checkKind !== "arrival_contest" && p.events[end]!.event.type !== "QB_HIT") end += 1;
+    const contest = end < p.events.length && near(p.ticks[end]!, tick) && checkOf(p.events[end])?.checkKind === "arrival_contest" ? end : undefined;
+    return [{ index, tick, between: p.events.slice(index + 1, end), contest }];
+  });
+}
+
 /** The quarterback of the play's state. */
 function qbOf(p: Played, id: string): PlayerState {
   const qb = p.state.players[id];
@@ -659,7 +676,7 @@ function throwawaysWithArrived(p: Played): number[] {
 // --- 2. in play ---------------------------------------------------------------------------------------------
 
 describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sidestep or the looks alone, and with every part built so far)", () => {
-  it("each option is offered only by its rule: FIGHT always; THROWAWAY where the in-pocket rule allows it (read just before, the bar lifted), never on the free-run clock, never from BEHIND; SIDESTEP only where 2.4's eligibility holds at contact, at his table's row or the leaf's own appeal, never without the sidestep", () => {
+  it("each option is offered only by its rule: FIGHT always; THROWAWAY where the in-pocket rule allows it (read just before, the bar lifted), never on the free-run clock, never from BEHIND; SIDESTEP only where 2.4's eligibility holds at contact, at his table's row or the leaf's own appeal, never without the sidestep; never on a caught escape", () => {
     const n = { picks: 0, throwawayOffered: 0, illegal: 0, freeRunClock: 0, behind: 0, sidestepOffered: 0, sidestepShut: 0, push: 0 };
     for (const p of corpus()) {
       for (const pick of picksOf(p)) {
@@ -716,8 +733,57 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
         }
       }
     }
+    // Never on a caught escape (the Orchestrator's ruling A on the side review's offer-1, site-2 and tests-4;
+    // the build's FL3 readings, item 41): a caught escape's contact is the escape's own contest, drawn at
+    // once. Between the scramble CHECK banded CAUGHT_FROM_BEHIND and that contest stands nothing but a live
+    // catcher's ARRIVED: no :contact CHECK, no :dodge, no QB_DECISION. Under the sidestep no SIDESTEP and no
+    // :dodge follows on its tick, also for a catcher who would meet sidestepOpen's other inputs at contact
+    // (live and seen, his approach FREE, ARC or THROUGH, no dodge yet in the play, no contest yet on the tick).
+    const caught = { total: 0, liveSeen: 0, liveUnseen: 0, blockedSeen: 0, blockedUnseen: 0, noContest: 0, liveSeenOnJ6: 0, sidestepArms: 0, wouldMeetSidestep: 0 };
+    for (const p of corpus()) {
+      for (const c of caughtEscapesOf(p)) {
+        caught.total += 1;
+        // No CHECK and no decision after the escape roll on its tick before his contest, and at most one threat
+        // published, the catcher's ARRIVED (with no contest, a catch that named nobody, the play's end follows).
+        expect(c.between.filter((e) => e.event.type === "CHECK" || e.event.type === "QB_DECISION").map((e) => e.seq), p.where).toEqual([]);
+        const threats = c.between.flatMap((e) => (e.event.type === "RUSH_THREAT" ? [e.event.payload] : []));
+        expect(threats.map((t) => t.state), p.where).toEqual(threats.length === 0 ? [] : ["ARRIVED"]);
+        const live = threats[0];
+        if (c.contest === undefined) {
+          caught.noContest += 1;
+        } else {
+          expect(c.between.length, p.where).toBe(threats.length);
+          const hit = hitAfter(p, c.contest);
+          const contest = checkOf(p.events[c.contest]);
+          expect(hit?.rollRef, p.where).toBe(contest?.roll?.rngLabel);
+          if (live !== undefined) expect(manOf(contest?.roll?.rngLabel)?.rusher, p.where).toBe(String(live.rusher));
+          const key = `${live === undefined ? "blocked" : "live"}${hit?.seen === false ? "Unseen" : "Seen"}` as "liveSeen" | "liveUnseen" | "blockedSeen" | "blockedUnseen";
+          caught[key] += 1;
+          if (key === "liveSeen" && p.arm.name === "J6 on H0's tree") caught.liveSeenOnJ6 += 1;
+        }
+        if (p.arm.sidestep === "NONE") continue;
+        caught.sidestepArms += 1;
+        const rest = p.events.slice(c.index + 1).filter((_, i) => near(p.ticks[c.index + 1 + i]!, c.tick));
+        expect(rest.filter((e) => manOf(checkOf(e)?.roll?.rngLabel)?.name === "dodge").map((e) => e.seq), p.where).toEqual([]);
+        expect(p.records.filter((r) => r.kind === "decision" && r.payload.choice === "SIDESTEP" && rest.some((e) => e.seq === r.at.seq)), p.where).toEqual([]);
+        const dodgedBefore = p.events.slice(0, c.index).some((e) => manOf(checkOf(e)?.roll?.rngLabel)?.name === "dodge");
+        const contestedBefore = p.events.slice(0, c.index).some((e, i) => checkOf(e)?.checkKind === "arrival_contest" && near(p.ticks[i]!, c.tick));
+        const seen = c.contest !== undefined && hitAfter(p, c.contest)?.seen !== false;
+        if (live !== undefined && seen && live.approach !== undefined && live.approach !== "PUSH" && !dodgedBefore && !contestedBefore) caught.wouldMeetSidestep += 1;
+      }
+    }
     // MEASURED: 622 picks; THROWAWAY offered 94, shut 437 by the rule, 85 by the free-run clock, 6 from BEHIND;
-    // SIDESTEP offered 89, shut 143; 18 against a PUSH man.
+    // SIDESTEP offered 89, shut 143; 18 against a PUSH man (when 2.7 was written). Caught escapes (at part
+    // 2.9): 341, a live catcher seen 154 (69 on J6's arm) and unseen 7, a blocked catcher seen 43 and unseen
+    // 13, no contest 124 (a catch that named nobody, or his label drawn already); 206 under the sidestep, 77
+    // of them by a catcher who would meet sidestepOpen's other inputs at contact.
+    expect(caught.total).toBeGreaterThan(170);
+    expect(caught.liveSeen).toBeGreaterThan(75);
+    expect(caught.liveSeenOnJ6).toBeGreaterThan(30);
+    expect(caught.liveUnseen).toBeGreaterThan(2);
+    expect(caught.blockedSeen).toBeGreaterThan(20);
+    expect(caught.blockedUnseen).toBeGreaterThan(6);
+    expect(caught.wouldMeetSidestep).toBeGreaterThan(35);
     expect(n.picks).toBeGreaterThan(300);
     expect(n.throwawayOffered).toBeGreaterThan(45);
     expect(n.illegal).toBeGreaterThan(200);
