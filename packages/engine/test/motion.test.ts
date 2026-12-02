@@ -151,18 +151,22 @@ describe("ADR-089 step 4 — the race, in whole milliseconds", () => {
     expect(throwingHit([], 1.5, 0.3, "EDGE")).toBeUndefined();
   });
 
-  it("with afterTick (ADR-089 step 7's bound, the sizing leaf's): a man not ARRIVED whose contact is at or before the decision tick, in whole milliseconds, races no throw on that tick; a millisecond after it he races", () => {
+  it("with afterTick (ADR-089 step 7's bound, the sizing leaf's, ruling D): a man not ARRIVED whose contact is at or before the decision tick, compared in seconds, races no throw on that tick; any contact after the tick races, even inside the tick's own millisecond", () => {
     // Decided at 2.5 s, as a man the shotgun's 0.7 s walk moved to an arrival at 2.7 s can be met.
-    const at = (contactSeconds: number): string | undefined => {
-      const hit = throwingHit([entrant("de1", contactSeconds, { etaTick: 3.0, alignment: "EDGE" })], 2.5, rho(70, MOTION_FILED), "EDGE", { afterTick: true });
+    const at = (contactSeconds: number, decided = 2.5): string | undefined => {
+      const hit = throwingHit([entrant("de1", contactSeconds, { etaTick: 3.0, alignment: "EDGE" })], decided, rho(70, MOTION_FILED), "EDGE", { afterTick: true });
       return hit === undefined ? undefined : String(hit.rusher);
     };
     expect(at(2.5)).toBeUndefined();
     expect(at(2.499)).toBeUndefined();
-    expect(at(2.501)).toBe("de1");
-    // Float noise below half a millisecond rounds to the tick's own millisecond, so it is skipped too.
-    expect(at(2.5004)).toBeUndefined();
     expect(at(2.4996)).toBeUndefined();
+    // After the tick in seconds he races, whole milliseconds or not: 0.4 ms after a tick is real time.
+    expect(at(2.5004)).toBe("de1");
+    expect(at(2.501)).toBe("de1");
+    // POCKET_1_S5A_PINS' F4 gen man (MEASURED, the step-7 build's part-2.8.md): contact 46 microseconds
+    // after the tick 3.0, etaTick 3.5, decided at 3.0. He races, as on every tree without the leaf.
+    const f4 = throwingHit([entrant("de1", 3.0000462222282493, { etaTick: 3.5, alignment: "EDGE" })], 3.0, rho(70, MOTION_FILED), "EDGE", { afterTick: true });
+    expect(f4 === undefined ? undefined : String(f4.rusher)).toBe("de1");
     // A skipped man never shadows a later one: the earliest of those after the tick is the hit.
     const pick = throwingHit(
       [entrant("de1", 2.4, { etaTick: 3.0, alignment: "EDGE" }), entrant("dt1", 2.5, { etaTick: 3.0 }), entrant("dt2", 2.62, { etaTick: 3.0 })],
@@ -177,7 +181,7 @@ describe("ADR-089 step 4 — the race, in whole milliseconds", () => {
     expect(throwingHit([entrant("de1", 1.501)], 1.5, 0.3, "EDGE", { afterTick: true })?.rusher).toBe("de1");
   });
 
-  it("without afterTick (every tree without ADR-089 step 7's sizing, every rule set before it) the race is step 4's: a man not ARRIVED whose contact is at or before the decision tick is the hit, the earliest of all", () => {
+  it("without afterTick (every tree without ADR-089 step 7's sizing leaf, every rule set before it) the race is step 4's: a man not ARRIVED whose contact is at or before the decision tick is the hit, the earliest of all; on the filed delays no tree without the sizing meets such a man (contactBook.test.ts, the clocks)", () => {
     expect(throwingHit([entrant("de1", 1.5)], 1.5, 0.3, "EDGE")?.rusher).toBe("de1");
     expect(throwingHit([entrant("de1", 1.45)], 1.5, 0.3, "EDGE")?.rusher).toBe("de1");
     expect(throwingHit([entrant("de1", 1.45)], 1.5, 0.3, "EDGE", {})?.rusher).toBe("de1");

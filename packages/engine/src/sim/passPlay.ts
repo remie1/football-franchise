@@ -2338,7 +2338,9 @@ export function simulatePassPlayWith(
       // grid's order, no contest (either step-4 block). Under the motion block the release is the
       // decision tick plus rho(release), and the earliest rusher not ARRIVED whose D21 contact time
       // is at or before it (whole milliseconds) is `QB_HIT` THROWING; the ball still goes, on the
-      // IMMEDIATE accuracy row with today's poise refund. One of each at most per throw.
+      // IMMEDIATE accuracy row with today's poise refund. One of each at most per throw. Under step
+      // 7's sizing leaf, and only there, a man whose contact is at or before the decision tick,
+      // compared in seconds, races no throw (`throwingHit`'s `afterTick`, below).
       let throwPenalty = accuracyPenalty;
       let releaseAt: number | undefined;
       if (book !== undefined) {
@@ -2359,10 +2361,11 @@ export function simulatePassPlayWith(
             contactSeconds: book.contactSeconds(t.rusher),
             arrived: t.etaTick <= tick || arrivedIds.has(String(t.rusher)),
           }));
-          // ADR-089 step 7 (the race's bound, behind the sizing leaf): under the step-up sized by the
-          // drop (`stepUpRules`) a man the walk moved off the half-second grid can have his contact at
-          // or before this tick while the grid has not ARRIVED him; he races no throw on it. Without
-          // the leaf the race is step 4's, line for line.
+          // ADR-089 step 7 (the race's bound, behind the sizing leaf; ruling D): under the step-up
+          // sized by the drop (`stepUpRules`) a man the walk moved off the half-second grid can have
+          // his contact at or before this tick, compared in seconds, while the grid has not ARRIVED
+          // him; he races no throw on it. The release stays in whole milliseconds. Without the leaf
+          // the race is step 4's, line for line.
           const hit = throwingHit(entrants, tick, r, tunables.arrival.simultaneousArrivalPriority, stepUpRules === undefined ? {} : { afterTick: true });
           if (hit !== undefined) {
             log.qbHit(qbHitOf(hit.threat, "THROWING"));

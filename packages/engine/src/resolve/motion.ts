@@ -10,9 +10,10 @@
  *
  * The race (D21, filed at step 0, never chosen by a fit): a rusher not ARRIVED on the grid at the
  * decision tick hits him inside the motion when his continuous contact time is at most `t + rho`,
- * compared in whole milliseconds (`Math.round(x * 1000)`, so float noise never decides a boundary).
- * Under ADR-089 step 7's step-up sized by the drop, and only there, a man whose contact time is at or
- * before `t` races no throw (`throwingHit`'s `afterTick`).
+ * compared in whole milliseconds (`Math.round(x * 1000)`, so float noise never decides the release's
+ * boundary). Under ADR-089 step 7's step-up sized by the drop, and only there, a man not yet ARRIVED
+ * whose contact time is at or before `t`, compared in seconds, races no throw (`throwingHit`'s
+ * `afterTick`).
  * His contact time (`contactSecondsOf`):
  *  - a free runner: his free-run time in tenths, his `etaTick` as the clock set it (§4.4.6);
  *  - a won rep under shape S, and a late block under S: the breaking time (`T_j`, or the late beat's
@@ -129,15 +130,24 @@ export interface RaceEntrant {
  * decision tick, those whose contact time is at most `decisionSeconds + rhoSeconds` in whole
  * milliseconds; the earliest, ties in the grid order. `undefined` when nobody reaches him.
  *
- * `afterTick` (ADR-089 step 7, the race's bound, behind the sizing leaf): when true, a man not yet
- * ARRIVED whose contact time is at or before `decisionSeconds`, in whole milliseconds, races no throw
- * on that tick, so a THROWING hit's contact comes after its tick, as contracts' `QB_HIT` states. The
- * pass play sets it only when the sight block carries the step-up sized by the drop (plan §2.6,
- * `stepUpSizing`), whose walk can move a man off the half-second grid (0.7 s in shotgun, AM-20,
- * CHOSEN). Without it the race is step 4's, line for line, and every earlier stream replays: the bound
- * on every rule set moved `POCKET_1_S5A_PINS`' F2 and F4 on the gen league, each by one THROWING hit
- * whose contact fell in its tick's own millisecond (MEASURED, `pocketS6AllOff` under `FF_POCKET_ON=1`;
- * the step-7 build's part-2.8.md).
+ * `afterTick` (ADR-089 step 7, the race's bound, behind the sizing leaf; the Orchestrator's ruling D,
+ * CHOSEN, open to the owner at FL3): when true, a man not yet ARRIVED whose contact time is at or
+ * before `decisionSeconds`, compared in seconds, races no throw on that tick, so a THROWING hit's
+ * contact comes after its tick, as contracts' `QB_HIT` states it of `contactSeconds` as published. The
+ * release stays in whole milliseconds, the contract's only millisecond comparison (`THROW`'s
+ * `releaseSeconds`; ADR:3628), and "float noise never decides a boundary" is said of the release only.
+ * Why seconds: a contact time is continuous (a beat inside its tick plus his travel; a free runner's in
+ * tenths), and the bound in whole milliseconds also took away men the walk never moved, whose contact
+ * falls in the tick's own millisecond though after it (0.46 ms and 0.046 ms after the tick 3.0 on
+ * `POCKET_1_S5A_PINS`' F2 and F4 gen, MEASURED, the step-7 build's part-2.8.md). Why only there: every
+ * contact sits at his etaTick or in (etaTick - 0.5, etaTick], so on the filed delays only the walk of
+ * the step-up sized by the drop (plan §2.6, `stepUpSizing`; 0.7 s in shotgun, AM-20, CHOSEN) puts a
+ * man not ARRIVED at or before a tick. The one tie: a beat drawn at the snap with u = 1 lands exactly
+ * on a tick; the bound skips him under the leaf, and elsewhere step 4's race writes him THROWING at his
+ * own tick, as it has since step 4. The pass play sets the option only under the sizing leaf, so
+ * without it the race is step 4's, line for line, and every earlier stream replays (the bound in whole
+ * milliseconds, on every rule set, moved those two pinned hits, MEASURED, `pocketS6AllOff` under
+ * `FF_POCKET_ON=1`).
  */
 export function throwingHit<T extends RaceEntrant>(
   entrants: readonly T[],
@@ -146,7 +156,7 @@ export function throwingHit<T extends RaceEntrant>(
   priority: RushAlignment,
   options: { readonly afterTick?: boolean } = {},
 ): T | undefined {
-  const decided = options.afterTick === true ? toMilliseconds(decisionSeconds) : undefined;
+  const decided = options.afterTick === true ? decisionSeconds : undefined;
   const leaves = toMilliseconds(decisionSeconds + rhoSeconds);
   let best: T | undefined;
   let bestMs = 0;
@@ -154,7 +164,7 @@ export function throwingHit<T extends RaceEntrant>(
     if (e.arrived) continue;
     const ms = toMilliseconds(e.contactSeconds);
     if (ms > leaves) continue;
-    if (decided !== undefined && ms <= decided) continue;
+    if (decided !== undefined && e.contactSeconds <= decided) continue;
     if (best === undefined || ms < bestMs || (ms === bestMs && gridCompare(e, best, priority) < 0)) {
       best = e;
       bestMs = ms;
