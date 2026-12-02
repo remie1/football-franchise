@@ -19,18 +19,36 @@
  *    CHECK, the play's last act; SIDESTEP as 2.4's dodge, a loss his contest with no second ARRIVED;
  *    every arrived man in the grid's order, and two men arriving on one tick under each choice; no
  *    `:contact` for a NEVER man; a lost dodge gets no contact choice (the side review's outcomes-4, the
- *    Orchestrator's item 11); the bar on a throwaway on a contest tick lifts on the leaf only; M6's
- *    branches; the arm is its base up to the contact site; the gate and the refusals; the same stream
- *    twice (rule 4).
+ *    Orchestrator's item 11); SIDESTEP's two play-state inputs at contact (`used`, `contested`) are the
+ *    play's own, derived from the stream (the side review's site-1 and tests-1, the Orchestrator's item
+ *    22); the bar on a throwaway on a contest tick lifts on the leaf only; M6's branches; throw first
+ *    under the leaf; the arm is its base up to the contact site; the gate and the refusals; the same
+ *    stream twice (rule 4).
  *
  * Ratings are named by registry id (strength, agility, decisionMaking, awareness). The counts each test
- * asserts a floor for are MEASURED on these seeds when the test was written (the stage note,
- * part-2.7.md, gives them).
+ * asserts a floor for are MEASURED on these seeds when the test was written (the stage notes,
+ * part-2.7.md and, for the side review's items 22 and 23, part-2.9.md, give them).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-/** What the pass play asked of the contact choice's parts, in the order it asked (pass-through spies; nothing changed). */
-const H = vi.hoisted(() => ({ seq: [] as unknown[] }));
+/**
+ * What the pass play asked of the contact choice's parts, in the order it asked (pass-through spies;
+ * nothing changed), and the play's event log, so a read of the in-pocket rule knows where it stands in
+ * the stream (the seq the next event will carry).
+ */
+const H = vi.hoisted(() => ({ seq: [] as unknown[], log: undefined as { readonly nextSeq: number } | undefined }));
+
+vi.mock("../src/events.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/events.js")>();
+  /** The play's own log, unchanged, kept where the spies can read its next seq. */
+  class SpiedLog extends real.PlayEventLog {
+    constructor(...args: ConstructorParameters<typeof real.PlayEventLog>) {
+      super(...args);
+      H.log = this;
+    }
+  }
+  return { ...real, PlayEventLog: SpiedLog };
+});
 
 vi.mock("../src/sim/sight.js", async (importOriginal) => {
   const real = await importOriginal<typeof import("../src/sim/sight.js")>();
@@ -83,7 +101,7 @@ vi.mock("../src/sim/outs.js", async (importOriginal) => {
     ...real,
     throwawayLegalInPocket: vi.fn((f: Parameters<typeof real.throwawayLegalInPocket>[0]) => {
       const legal = real.throwawayLegalInPocket(f);
-      H.seq.push({ kind: "legal", tick: f.tick, legal });
+      H.seq.push({ kind: "legal", tick: f.tick, legal, seq: H.log?.nextSeq ?? -1 });
       return legal;
     }),
   };
@@ -91,6 +109,7 @@ vi.mock("../src/sim/outs.js", async (importOriginal) => {
 
 import { playerId } from "@ff/contracts";
 import type { ContactFrom, MatchEvent, MatchEventEnvelope, PlayerState } from "@ff/contracts";
+import { ATTR } from "../src/attrs.js";
 import { simulatePassPlay } from "../src/index.js";
 import type { ThreatApproach } from "../src/events.js";
 import { appealFrom } from "../src/resolve/pocketMovement.js";
@@ -346,6 +365,8 @@ interface LegalRead {
   readonly kind: "legal";
   readonly tick: number;
   readonly legal: boolean;
+  /** Where the read stands in the stream: the seq of the next event, so every event with a lower seq came before it. */
+  readonly seq: number;
 }
 interface ThrowawayCall {
   readonly kind: "throwaway";
@@ -449,20 +470,26 @@ function corpus(): readonly Played[] {
 
 /**
  * Two men arriving on one tick are rare in the corpus with the first man throwing it away or
- * sidestepping, so the grid's test also reads more seeds (160 to 799) of the two fixtures where men
- * arrive together most (front +2 and the bull rusher), under the choice alone and beside the sidestep
- * on step 7's tree.
+ * sidestepping, so the grid's test also reads more seeds of the two fixtures where men arrive together
+ * most (front +2 and the bull rusher), from seed 160: to 799 under the choice alone and for the bull
+ * rusher beside the sidestep on step 7's tree, and to 5,499 for front +2 there, where the first of two men
+ * dodging at contact, losing and then shedding him comes (the side review's tests-2: none before seed
+ * 2,517, MEASURED).
  */
-const TWO_MEN_ARMS = new Set(["J6's block on step 7's tree", "the choice and the sidestep on step 7's tree"]);
-const TWO_MEN_FIXTURES = new Set(["front +2", "bull rush"]);
-const TWO_MEN_SEEDS = 800;
+const TWO_MEN: readonly (readonly [arm: string, fixture: string, seeds: number])[] = [
+  ["J6's block on step 7's tree", "front +2", 800],
+  ["J6's block on step 7's tree", "bull rush", 800],
+  ["the choice and the sidestep on step 7's tree", "front +2", 5500],
+  ["the choice and the sidestep on step 7's tree", "bull rush", 800],
+];
 let twoMenCache: readonly Played[] | undefined;
 function twoMenCorpus(): readonly Played[] {
-  twoMenCache ??= ARMS.filter((arm) => TWO_MEN_ARMS.has(arm.name)).flatMap((arm) =>
-    arm.fixtures
-      .filter(([fixture]) => TWO_MEN_FIXTURES.has(fixture))
-      .flatMap(([fixture, build]) => Array.from({ length: TWO_MEN_SEEDS - SEEDS }, (_, i) => played(arm, fixture, build, `contact-${SEEDS + i}`))),
-  );
+  twoMenCache ??= TWO_MEN.flatMap(([name, fixture, seeds]) => {
+    const arm = ARMS.find((x) => x.name === name);
+    const build = arm?.fixtures.find(([f]) => f === fixture)?.[1];
+    if (arm === undefined || build === undefined) throw new Error(`no ${fixture} under ${name}`);
+    return Array.from({ length: seeds - SEEDS }, (_, i) => played(arm, fixture, build, `contact-${SEEDS + i}`));
+  });
   return twoMenCache;
 }
 
@@ -601,6 +628,34 @@ function qbOf(p: Played, id: string): PlayerState {
 
 const LABEL_PREFIX = (label: string): string => label.slice(0, label.indexOf("/movement/"));
 
+/**
+ * The contact site's contests: each `:contest` or `:contest2` CHECK with no `scramble` CHECK and no
+ * `:dodge` before it on its tick (a caught escape's contest and a lost dodge's are drawn at a pick, after
+ * the contact site), with the seq it carries.
+ */
+function contactSiteContestsOf(p: Played): { readonly i: number; readonly tick: number; readonly seq: number }[] {
+  const found: { readonly i: number; readonly tick: number; readonly seq: number }[] = [];
+  const after = new Set<number>();
+  p.events.forEach((e, i) => {
+    const c = checkOf(e);
+    if (c === undefined) return;
+    const tick = p.ticks[i]!;
+    const name = manOf(c.roll?.rngLabel)?.name;
+    if (c.checkKind === "scramble" || name === "dodge") after.add(Math.round(tick * 10));
+    if (c.checkKind === "arrival_contest" && (name === "contest" || name === "contest2") && !after.has(Math.round(tick * 10))) found.push({ i, tick, seq: e.seq });
+  });
+  return found;
+}
+
+/** M6's step-4 fold: each QB_DECISION THROWAWAY (its index) while some rusher's latest published state is ARRIVED. */
+function throwawaysWithArrived(p: Played): number[] {
+  const latest = new Map<string, string>();
+  return p.events.flatMap((e, i) => {
+    if (e.event.type === "RUSH_THREAT") latest.set(String(e.event.payload.rusher), e.event.payload.state);
+    return e.event.type === "QB_DECISION" && e.event.payload.choice === "THROWAWAY" && [...latest.values()].includes("ARRIVED") ? [i] : [];
+  });
+}
+
 // --- 2. in play ---------------------------------------------------------------------------------------------
 
 describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sidestep or the looks alone, and with every part built so far)", () => {
@@ -673,27 +728,37 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
     expect(n.push).toBeGreaterThan(8);
   });
 
-  it("the pick is today's ranked pick: one pocket_movement CHECK on movement/t<tick>/<rusherId>:contact, the quarterback its one actor, today's target and terms, its band naming the rank on the list (clamped to its length)", () => {
+  it("the pick is today's ranked pick: one pocket_movement CHECK on movement/t<tick>/<rusherId>:contact, the quarterback its one actor, today's target and terms (on every pick, the arm's own pocketMovement.checkTerms by registry id), its band naming the rank on the list (clamped to its length)", () => {
     const today = J6_TUNABLES.pocketMovement;
     const takeRank = new Map<string, number>(today.bands.map((b) => [b.label, b.takeRank]));
-    let n = 0;
+    // A term's registry id, as the pick writes it in testsAttrs (pocketMovement.ts's attrIdOf, restated).
+    const termIds = (t: Tunables): unknown[] => t.pocketMovement.checkTerms.map((term) => (ATTR as Readonly<Record<string, unknown>>)[term.attr]);
+    const n = { picks: 0, beside: 0 };
     for (const p of corpus()) {
+      const terms = termIds(p.arm.tunables);
+      // Every arm here keeps today's terms (poise and awareness), J6's own.
+      expect(terms, p.where).toEqual(termIds(J6_TUNABLES));
       const movement = p.events.flatMap((e) => (checkOf(e)?.checkKind === "pocket_movement" && /:movement$/.test(checkOf(e)?.roll?.rngLabel ?? "") ? [checkOf(e)!] : []));
       for (const pick of picksOf(p)) {
         expect(pick.label, p.where).toBe(`${LABEL_PREFIX(pick.label)}/movement/t${pick.tick.toFixed(1)}/${pick.rusher}:contact`);
         expect(pick.check.actors.map(String), p.where).toEqual([pick.qb]);
         expect(pick.check.target, p.where).toBe(today.target);
-        // Today's terms: the same as must act's own pick on this play, where it has one.
-        if (movement[0] !== undefined) expect(pick.check.testsAttrs, p.where).toEqual(movement[0].testsAttrs);
+        // Today's terms on every pick; and the same as must act's own pick on this play, where it has one.
+        expect(pick.check.testsAttrs, p.where).toEqual(terms);
+        if (movement[0] !== undefined) {
+          expect(pick.check.testsAttrs, p.where).toEqual(movement[0].testsAttrs);
+          n.beside += 1;
+        }
         const rank = takeRank.get(String(pick.check.band));
         if (rank === undefined) throw new Error(`${p.where}: a band ${String(pick.check.band)} not on today's table`);
         const ranked = pick.calls.rank.ranked;
         expect(pick.response, p.where).toBe(ranked[Math.min(rank, ranked.length - 1)]!.response);
-        n += 1;
+        n.picks += 1;
       }
     }
-    // MEASURED: 622.
-    expect(n).toBeGreaterThan(300);
+    // MEASURED: 606 picks (622 when 2.7 was written), 577 of them on a play with must act's own pick.
+    expect(n.picks).toBeGreaterThan(300);
+    expect(n.beside).toBeGreaterThan(280);
   });
 
   it("FIGHT is published as HOLD, then his contest (:contest, or :contest2 after the play's first shed) on the tick's rush fork and the QB_HIT naming it, SHED or SACK, seen, from where THROWAWAY's rule read it", () => {
@@ -793,8 +858,11 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
     expect(n.lost).toBeGreaterThan(10);
   });
 
-  it("every arrived man in the grid's order at the contact site, until a sack or a throwaway ends the play; two men arriving on one tick under each choice: after FIGHT, a shed lets the next man act; after THROWAWAY nobody does; after SIDESTEP, a won dodge or a shed lets him", () => {
+  it("every arrived man in the grid's order at the contact site, until a sack or a throwaway ends the play; two men arriving on one tick under each choice: after FIGHT, a shed lets the next man act; after THROWAWAY nobody does; after SIDESTEP, a won dodge or a shed lets him; the next man acting is counted by the first man's choice (the side review's tests-2)", () => {
     const n = { ticks: 0, twoMen: 0, firstFight: 0, firstThrowaway: 0, firstSidestep: 0, firstNever: 0, ended: 0 };
+    // The second man acting, by the first man's choice: FIGHT then a shed, a won dodge, or a lost dodge then
+    // a shed (after THROWAWAY nobody acts, asserted below).
+    const next = { afterFight: 0, afterWonDodge: 0, afterLostDodgeShed: 0 };
     for (const p of [...corpus(), ...twoMenCorpus()]) {
       const acts = actsOf(p);
       const picks = new Map(picksOf(p).map((x) => [x.index, x]));
@@ -828,18 +896,23 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
         } else if (lead.response === "FIGHT") {
           n.firstFight += 1;
           expect(second, p.where).toBe(hitAfter(p, lead.index + 2)?.phase === "SHED");
+          if (second) next.afterFight += 1;
         } else if (lead.response === "THROWAWAY") {
           n.firstThrowaway += 1;
           expect(second, p.where).toBe(false);
         } else {
           n.firstSidestep += 1;
           const dodge = checkOf(p.events[lead.index + 1]);
-          expect(second, p.where).toBe(dodge?.band === "QB_DODGES" || hitAfter(p, lead.index + 2)?.phase === "SHED");
+          const won = dodge?.band === "QB_DODGES";
+          expect(second, p.where).toBe(won || hitAfter(p, lead.index + 2)?.phase === "SHED");
+          if (second && won) next.afterWonDodge += 1;
+          if (second && !won) next.afterLostDodgeShed += 1;
         }
       }
     }
-    // MEASURED: 1,510 contact ticks, 223 ended before every arrived man acted; 317 with two men or more arrived,
-    // the first man's FIGHT 291, THROWAWAY 14, SIDESTEP 5, no choice (NEVER) 7.
+    // MEASURED: 3,257 contact ticks, 280 ended before every arrived man acted; 404 with two men or more
+    // arrived, the first man's FIGHT 351, THROWAWAY 12, SIDESTEP 35, no choice (NEVER) 6; the next man acted
+    // after FIGHT 98 times, after a won dodge 21 and after a lost dodge then a shed 5.
     expect(n.ticks).toBeGreaterThan(750);
     expect(n.ended).toBeGreaterThan(110);
     expect(n.twoMen).toBeGreaterThan(150);
@@ -847,6 +920,9 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
     expect(n.firstThrowaway).toBeGreaterThan(6);
     expect(n.firstSidestep).toBeGreaterThan(2);
     expect(n.firstNever).toBeGreaterThan(3);
+    expect(next.afterFight).toBeGreaterThan(48);
+    expect(next.afterWonDodge).toBeGreaterThan(10);
+    expect(next.afterLostDodgeShed).toBeGreaterThan(2);
   });
 
   it("no :contact for a NEVER man: his contest comes with no pick, unseen (QB_HIT seen false), and only under the looks; every man with a pick is seen at his hit", () => {
@@ -902,27 +978,74 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
     expect(n.lostAtContact).toBeGreaterThan(12);
   });
 
-  it("the bar on a throwaway on a contest tick lifts on the contactChoice leaf only: with it a throwaway can follow a contest or a dodge drawn on its tick (at the contact site, or later on the tick after a shed); without it (each arm's base, step 6's bar) none does", () => {
-    const n = { legalAfterContest: 0, offeredAfterContest: 0, atContactAfterContest: 0, laterAfterContest: 0, base: 0, barredInBase: 0, basePlays: 0 };
+  it("SIDESTEP's two play-state inputs at the contact site are the play's own (the side review's site-1 and tests-1): used exactly when a :dodge CHECK stands earlier in the play, contested exactly when an arrival_contest CHECK (:contest, :contest2 or :dodge) stands before the pick on its tick; at most one :dodge a play, and no arrival_contest before a :dodge on its tick", () => {
+    const n = { picks: 0, used: 0, contested: 0, usedAlone: 0, contestedAlone: 0, dodges: 0, contactDodges: 0 };
+    for (const p of [...corpus(), ...twoMenCorpus()].filter((x) => x.arm.sidestep !== "NONE")) {
+      // Every arrival_contest CHECK of the play (a contest or a dodge), in stream order.
+      const drawn = p.events.flatMap((e, i) => {
+        const c = checkOf(e);
+        return c?.checkKind === "arrival_contest" ? [{ i, tick: p.ticks[i]!, name: manOf(c.roll?.rngLabel)?.name }] : [];
+      });
+      const dodges = drawn.filter((c) => c.name === "dodge");
+      // AM-20 `sidestep` (R-4 item 37's two clauses, here on the leaf's arms): once a play, and never after
+      // a contest or a dodge drawn on its tick.
+      expect(dodges.length, p.where).toBeLessThanOrEqual(1);
+      for (const d of dodges) {
+        expect(drawn.filter((c) => c.i < d.i && near(c.tick, d.tick)), p.where).toEqual([]);
+        n.dodges += 1;
+        if (manOf(checkOf(p.events[d.i - 1])?.roll?.rngLabel)?.name === "contact") n.contactDodges += 1;
+      }
+      for (const pick of picksOf(p)) {
+        const ss = pick.calls.sidestepOpen;
+        if (ss === undefined) throw new Error(`${p.where}: no SIDESTEP asked at contact under the sidestep`);
+        n.picks += 1;
+        // The site's two inputs, from the stream alone.
+        const used = dodges.some((d) => d.i < pick.index);
+        const contested = drawn.some((c) => c.i < pick.index && near(c.tick, pick.tick));
+        expect([ss.used, ss.contested], p.where).toEqual([used, contested]);
+        // Each shut case by its cause; "alone" where every other condition of 2.4's eligibility holds, so
+        // that cause alone shuts SIDESTEP for him.
+        const otherwise = ss.approach !== undefined && ss.approach !== "PUSH" && ss.sees && ss.grade === "EARLY";
+        if (used) n.used += 1;
+        if (contested) n.contested += 1;
+        if (used && !contested && otherwise) n.usedAlone += 1;
+        if (contested && !used && otherwise) n.contestedAlone += 1;
+        if (used || contested) expect(ss.open, p.where).toBe(false);
+      }
+    }
+    // MEASURED: 2,355 picks under the sidestep; SIDESTEP shut by used 2,092 (2,054 by that alone) and by
+    // contested 36 (3 by that alone); 6,320 :dodge CHECKs, 171 of them at contact.
+    expect(n.picks).toBeGreaterThan(1100);
+    expect(n.used).toBeGreaterThan(1000);
+    expect(n.usedAlone).toBeGreaterThan(1000);
+    expect(n.contested).toBeGreaterThan(15);
+    expect(n.contestedAlone).toBeGreaterThan(0);
+    expect(n.contactDodges).toBeGreaterThan(80);
+  });
+
+  it("the bar on a throwaway on a contest tick lifts on the contactChoice leaf only: with it a throwaway can follow a contest or a dodge drawn on its tick (at the contact site, or later on the tick after a shed); without it (each arm's base, step 6's bar) none does, and a read the bar turned down is a legal read after a contact-site contest on its tick", () => {
+    const n = { legalAfterContest: 0, laterAfterContest: 0, base: 0, barredInBase: 0, basePlays: 0, baseWithArrived: 0 };
     // A contest or a dodge drawn on the tick (each is an `arrival_contest` CHECK, and each sets the bar).
     const drawnOf = (p: Played): { readonly i: number; readonly tick: number }[] =>
       p.events.flatMap((e, i) => (checkOf(e)?.checkKind === "arrival_contest" ? [{ i, tick: p.ticks[i]! }] : []));
     for (const p of [...corpus(), ...twoMenCorpus()]) {
       const drawn = drawnOf(p);
-      // At the contact site: THROWAWAY's rule read legal (and THROWAWAY offered) after a contest or a dodge drawn on his tick.
+      // At the contact site, THROWAWAY's rule read legal after a contest or a dodge drawn on his tick. The
+      // proof that the leaf lifts the bar there is the each-option test's check that THROWAWAY's `legal` is
+      // the rule's own read just before it: these reads are where that check bites. (None of them was
+      // offered and no throwaway with a hand on him followed a contest on its tick on these seeds, the
+      // free-run clock or BEHIND shutting it, MEASURED; that is the seeds', not a rule, so neither is held.)
       for (const pick of picksOf(p)) {
         if (!drawn.some((c) => near(c.tick, pick.tick) && c.i < pick.index)) continue;
         if (pick.calls.throwaway.legal) n.legalAfterContest += 1;
-        if (pick.calls.throwaway.open) n.offeredAfterContest += 1;
       }
-      for (const t of pocketThrowawaysOf(p)) {
-        if (!drawn.some((c) => near(c.tick, t.tick) && c.i < t.index)) continue;
-        if (manOf(t.rollRef)?.name === "contact") n.atContactAfterContest += 1;
-        else n.laterAfterContest += 1;
-      }
+      for (const t of pocketThrowawaysOf(p)) if (drawn.some((c) => near(c.tick, t.tick) && c.i < t.index) && manOf(t.rollRef)?.name !== "contact") n.laterAfterContest += 1;
     }
-    // Each arm's base: the same plays without the leaf keep step 6's bar. Every read of the rule comes after
-    // the contact site on its tick, so a legal read on a tick with a contest drawn is one the bar turned down.
+    // Each arm's base: the same plays without the leaf keep step 6's bar. In the base every read of the rule
+    // is at a pick or CLOCK_EXPIRED, after the contact site on its tick. A read the bar turned down is one the
+    // rule calls legal with a contact-site contest before it on its tick, by stream position (the read's
+    // seq); a caught escape's contest (after a scramble CHECK) and a :dodge or a lost dodge's contest at a
+    // pick are drawn after that pick's reads, so none of them counts.
     for (const arm of ARMS) {
       for (const [fixture, build] of arm.fixtures) {
         for (let i = 0; i < SEEDS; i += 4) {
@@ -930,55 +1053,79 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
           n.basePlays += 1;
           const drawn = drawnOf(b);
           for (const t of pocketThrowawaysOf(b)) if (drawn.some((c) => near(c.tick, t.tick) && c.i < t.index)) n.base += 1;
-          for (const read of b.legal) if (read.legal && drawn.some((c) => near(c.tick, read.tick))) n.barredInBase += 1;
+          const site = contactSiteContestsOf(b);
+          for (const read of b.legal) {
+            expect(read.seq, b.where).toBeGreaterThan(0);
+            if (read.legal && site.some((c) => near(c.tick, read.tick) && c.seq < read.seq)) n.barredInBase += 1;
+          }
+          // M6's step-4 fold on the base: no THROWAWAY decision while a man stands ARRIVED before step 7's leaf.
+          n.baseWithArrived += throwawaysWithArrived(b).length;
           expect(b.calls, b.where).toEqual([]);
         }
       }
     }
-    // MEASURED: with the leaf, 1 read legal at the contact site after a contest on its tick (none offered: the
-    // free-run clock or BEHIND shut it) and 45 throwaways later on such a tick; in the bases (4,640 plays),
-    // none, and 31 legal reads the bar turned down.
+    // MEASURED: with the leaf, 2 reads legal at the contact site after a contest on its tick and 46 throwaways
+    // later on such a tick; in the bases (4,640 plays), none, no THROWAWAY decision while a man stood ARRIVED,
+    // and 21 legal reads the bar turned down (26 counted the old way, any contest on the tick whatever its
+    // place; 31 when 2.7 was written).
     expect(n.base).toBe(0);
+    expect(n.baseWithArrived).toBe(0);
     expect(n.legalAfterContest).toBeGreaterThan(0);
     expect(n.laterAfterContest).toBeGreaterThan(20);
-    expect(n.barredInBase).toBeGreaterThan(15);
+    expect(n.barredInBase).toBeGreaterThan(10);
   });
 
-  it("M6's branches: every man at the contact site ends in one branch (FIGHT, a throwaway with a hand on him, SIDESTEP, or no choice for a NEVER man); every throwaway with a hand on him has a receiver past his break (M6's bound, its rule restated, the engine reading no calibration code); THROWAWAY decisions while a man stands ARRIVED, none before step 7, come with the leaf only", () => {
-    const n = { contacts: 0, FIGHT: 0, THROWAWAY: 0, SIDESTEP: 0, NEVER: 0, fightSacks: 0, withArrived: 0, broken: 0 };
+  it("M6's branches: every man at the contact site ends in one branch (FIGHT, a throwaway with a hand on him, SIDESTEP, or no choice for a NEVER man); every throwaway with a hand on him has a receiver past his break (M6's bound, its rule restated, the engine reading no calibration code); THROWAWAY decisions while a man stands ARRIVED, none before step 7 (each arm's base, held in the bar's test), come with the leaf only, each right after a :contact pick", () => {
+    const n = { contacts: 0, FIGHT: 0, THROWAWAY: 0, SIDESTEP: 0, NEVER: 0, fightSacks: 0, withArrived: 0 };
     for (const p of corpus()) {
       const picks = new Map(picksOf(p).map((x) => [x.index, x]));
       for (const act of actsOf(p)) {
         n.contacts += 1;
         const pick = picks.get(act.index);
         if (pick === undefined) {
+          // No choice (NEVER): his contest, and the QB_HIT naming it.
+          const contest = checkOf(p.events[act.index]);
+          expect([hitAfter(p, act.index)?.rusher, hitAfter(p, act.index)?.rollRef], p.where).toEqual([act.rusher, contest?.roll?.rngLabel]);
           n.NEVER += 1;
           continue;
         }
         n[pick.response] += 1;
         if (pick.response === "FIGHT" && hitAfter(p, pick.index + 2)?.phase === "SACK") n.fightSacks += 1;
-        if (pick.response === "THROWAWAY") {
-          expect(brokenReceiverAt(p, pick.tick), p.where).toBe(true);
-          n.broken += 1;
-        }
+        if (pick.response === "THROWAWAY") expect(brokenReceiverAt(p, pick.tick), p.where).toBe(true);
       }
-      // M6's step-4 fold: a THROWAWAY decision while some rusher's latest published state is ARRIVED.
-      const latest = new Map<string, string>();
-      p.events.forEach((e) => {
-        if (e.event.type === "RUSH_THREAT") latest.set(String(e.event.payload.rusher), e.event.payload.state);
-        if (e.event.type === "QB_DECISION" && e.event.payload.choice === "THROWAWAY" && [...latest.values()].includes("ARRIVED")) n.withArrived += 1;
-      });
+      // M6's step-4 fold: a THROWAWAY decision while some rusher's latest published state is ARRIVED. On the
+      // leaf each is a throwaway with a hand on him, right after his :contact pick.
+      for (const k of throwawaysWithArrived(p)) {
+        expect(picks.get(k - 1)?.response, p.where).toBe("THROWAWAY");
+        n.withArrived += 1;
+      }
     }
-    expect(n.contacts).toBe(n.FIGHT + n.THROWAWAY + n.SIDESTEP + n.NEVER);
-    expect(n.THROWAWAY).toBe(n.broken);
-    expect(n.withArrived).toBeGreaterThanOrEqual(n.THROWAWAY);
-    // MEASURED: 650 men at the contact site: FIGHT 493 (335 of them sacks), THROWAWAY 81, SIDESTEP 48, NEVER 28;
-    // 81 THROWAWAY decisions with a man ARRIVED.
+    // And each throwaway with a hand on him is one of them: his man stands ARRIVED when he lets it go.
+    expect(n.withArrived).toBe(n.THROWAWAY);
+    // MEASURED: 626 men at the contact site (650 when 2.7 was written): FIGHT 493 (335 of them sacks),
+    // THROWAWAY 68, SIDESTEP 45, NEVER 20; 68 THROWAWAY decisions with a man ARRIVED.
     expect(n.FIGHT).toBeGreaterThan(240);
     expect(n.fightSacks).toBeGreaterThan(160);
     expect(n.THROWAWAY).toBeGreaterThan(40);
     expect(n.SIDESTEP).toBeGreaterThan(24);
     expect(n.NEVER).toBeGreaterThan(14);
+  });
+
+  it("throw first under the leaf (contactWiring's step-4 check, carried onto this corpus): every QB_HIT ARRIVAL with no rollRef after a QB_DECISION THROW or CHECKDOWN on its tick has no :contact CHECK before it on that tick", () => {
+    let n = 0;
+    for (const p of corpus()) {
+      p.events.forEach((e, k) => {
+        if (e.event.type !== "QB_HIT" || e.event.payload.phase !== "ARRIVAL" || e.event.payload.rollRef !== undefined) return;
+        const tick = p.ticks[k]!;
+        const onTick = p.events.slice(0, k).filter((_, i) => near(p.ticks[i]!, tick));
+        const thrown = onTick.some((x) => x.event.type === "QB_DECISION" && (x.event.payload.choice === "THROW" || x.event.payload.choice === "CHECKDOWN"));
+        if (!thrown) return;
+        n += 1;
+        expect(onTick.filter((x) => manOf(checkOf(x)?.roll?.rngLabel)?.name === "contact").map((x) => x.seq), p.where).toEqual([]);
+      });
+    }
+    // MEASURED: 688.
+    expect(n).toBeGreaterThan(340);
   });
 
   it("the arm is its base up to the contact site: each arm is the same tree without the leaf up to the contact site's first act (without the looks, its first :contact), and a play with no contact act is its base's whole play", () => {
