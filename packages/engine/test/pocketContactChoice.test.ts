@@ -24,6 +24,10 @@
  *    22); the bar on a throwaway on a contest tick lifts on the leaf only; M6's branches; throw first
  *    under the leaf; the arm is its base up to the contact site; the gate and the refusals; the same
  *    stream twice (rule 4).
+ * 3. A man dodged at the contact site (the Orchestrator's ruling B, item 27): he stays live, DELAYED and
+ *    unregistered, so a pick can follow on the tick and a caught escape can name him, on the contest label
+ *    not yet drawn for him; a lost dodge he shed, caught on the same tick; a won dodge is not a shed for
+ *    the catch's label; the rest of the tick after a won dodge at contact and after a dodge at a pick.
  *
  * Ratings are named by registry id (strength, agility, decisionMaking, awareness). The counts each test
  * asserts a floor for are MEASURED on these seeds when the test was written (the stage notes,
@@ -142,6 +146,7 @@ import {
   SIGHT_J0_BUILT_NO_CHOICE,
   recorder7,
   withDeclaredAlignments,
+  withQbRatings,
   withStep7,
 } from "./step7Fixtures.js";
 import type { Step7Record } from "./step7Fixtures.js";
@@ -673,6 +678,85 @@ function throwawaysWithArrived(p: Played): number[] {
   });
 }
 
+/**
+ * Item 22's two inputs at each `:contact` pick of a play under the sidestep, read from the stream alone
+ * and asserted equal to what the contact site passed (`used`: a `:dodge` CHECK earlier in the play;
+ * `contested`: an `arrival_contest` CHECK, a contest or a dodge, before the pick on its tick, so SIDESTEP
+ * is shut), and AM-20 `sidestep`'s two clauses (R-4 item 37's): at most one `:dodge` a play, and none
+ * after an `arrival_contest` on its tick. Returns what it read, for the counts.
+ */
+function sidestepInputsHold(p: Played): { readonly picks: readonly { readonly ss: SidestepOpenCall; readonly used: boolean; readonly contested: boolean }[]; readonly dodges: number; readonly contactDodges: number } {
+  // Every arrival_contest CHECK of the play (a contest or a dodge), in stream order.
+  const drawn = p.events.flatMap((e, i) => {
+    const c = checkOf(e);
+    return c?.checkKind === "arrival_contest" ? [{ i, tick: p.ticks[i]!, name: manOf(c.roll?.rngLabel)?.name }] : [];
+  });
+  const dodges = drawn.filter((c) => c.name === "dodge");
+  expect(dodges.length, p.where).toBeLessThanOrEqual(1);
+  for (const d of dodges) expect(drawn.filter((c) => c.i < d.i && near(c.tick, d.tick)), p.where).toEqual([]);
+  const picks = picksOf(p).map((pick) => {
+    const ss = pick.calls.sidestepOpen;
+    if (ss === undefined) throw new Error(`${p.where}: no SIDESTEP asked at contact under the sidestep`);
+    // The site's two inputs, from the stream alone.
+    const used = dodges.some((d) => d.i < pick.index);
+    const contested = drawn.some((c) => c.i < pick.index && near(c.tick, pick.tick));
+    expect([ss.used, ss.contested], p.where).toEqual([used, contested]);
+    if (used || contested) expect(ss.open, p.where).toBe(false);
+    return { ss, used, contested };
+  });
+  const contactDodges = dodges.filter((d) => manOf(checkOf(p.events[d.i - 1])?.roll?.rngLabel)?.name === "contact").length;
+  return { picks, dodges: dodges.length, contactDodges };
+}
+
+/** Every roll label anywhere in a play's events and step-7 records (each `rngLabel`, a roll's or its opposed roll's). */
+function labelsOf(p: Played): string[] {
+  const out: string[] = [];
+  const walk = (x: unknown): void => {
+    if (Array.isArray(x)) for (const y of x) walk(y);
+    else if (x !== null && typeof x === "object") {
+      for (const [k, v] of Object.entries(x)) {
+        if (k === "rngLabel" && typeof v === "string") out.push(v);
+        else walk(v);
+      }
+    }
+  };
+  for (const e of p.events) walk(e.event.payload);
+  for (const r of p.records) walk(r.payload);
+  return out;
+}
+
+/**
+ * R-4 item 45's rules, restated on one play (rollAccounting.test.ts plays its own corpus): no roll label
+ * twice, the records' rolls counted with the stream's; each `:contact` pick on its event's tick against a
+ * man ARRIVED then, at most one a rusher a tick, never after its tick's `scramble` CHECK (a caught escape
+ * takes no contact choice, ruling A).
+ */
+function rollsAndContactPicksHold(p: Played): void {
+  const labels = labelsOf(p);
+  expect(new Set(labels).size, p.where).toBe(labels.length);
+  const arrivedAt = new Set<string>();
+  const picked = new Set<string>();
+  const escapes = new Set<number>();
+  p.events.forEach((e, i) => {
+    const tick = p.ticks[i]!;
+    if (e.event.type === "RUSH_THREAT") {
+      const key = `${tick.toFixed(1)}/${String(e.event.payload.rusher)}`;
+      if (e.event.payload.state === "ARRIVED") arrivedAt.add(key);
+      else arrivedAt.delete(key);
+    }
+    const c = checkOf(e);
+    if (c?.checkKind === "scramble") escapes.add(Math.round(tick * 10));
+    const man = manOf(c?.roll?.rngLabel);
+    if (c?.checkKind !== "pocket_movement" || man?.name !== "contact") return;
+    const key = `${man.tick.toFixed(1)}/${man.rusher}`;
+    expect(near(man.tick, tick), p.where).toBe(true);
+    expect(escapes.has(Math.round(tick * 10)), `${p.where}: ${key} after its tick's scramble CHECK`).toBe(false);
+    expect(arrivedAt.has(key), `${p.where}: ${key} not ARRIVED`).toBe(true);
+    expect(picked.has(key), `${p.where}: ${key} twice`).toBe(false);
+    picked.add(key);
+  });
+}
+
 // --- 2. in play ---------------------------------------------------------------------------------------------
 
 describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sidestep or the looks alone, and with every part built so far)", () => {
@@ -1047,28 +1131,11 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
   it("SIDESTEP's two play-state inputs at the contact site are the play's own (the side review's site-1 and tests-1): used exactly when a :dodge CHECK stands earlier in the play, contested exactly when an arrival_contest CHECK (:contest, :contest2 or :dodge) stands before the pick on its tick; at most one :dodge a play, and no arrival_contest before a :dodge on its tick", () => {
     const n = { picks: 0, used: 0, contested: 0, usedAlone: 0, contestedAlone: 0, dodges: 0, contactDodges: 0 };
     for (const p of [...corpus(), ...twoMenCorpus()].filter((x) => x.arm.sidestep !== "NONE")) {
-      // Every arrival_contest CHECK of the play (a contest or a dodge), in stream order.
-      const drawn = p.events.flatMap((e, i) => {
-        const c = checkOf(e);
-        return c?.checkKind === "arrival_contest" ? [{ i, tick: p.ticks[i]!, name: manOf(c.roll?.rngLabel)?.name }] : [];
-      });
-      const dodges = drawn.filter((c) => c.name === "dodge");
-      // AM-20 `sidestep` (R-4 item 37's two clauses, here on the leaf's arms): once a play, and never after
-      // a contest or a dodge drawn on its tick.
-      expect(dodges.length, p.where).toBeLessThanOrEqual(1);
-      for (const d of dodges) {
-        expect(drawn.filter((c) => c.i < d.i && near(c.tick, d.tick)), p.where).toEqual([]);
-        n.dodges += 1;
-        if (manOf(checkOf(p.events[d.i - 1])?.roll?.rngLabel)?.name === "contact") n.contactDodges += 1;
-      }
-      for (const pick of picksOf(p)) {
-        const ss = pick.calls.sidestepOpen;
-        if (ss === undefined) throw new Error(`${p.where}: no SIDESTEP asked at contact under the sidestep`);
+      const read = sidestepInputsHold(p);
+      n.dodges += read.dodges;
+      n.contactDodges += read.contactDodges;
+      for (const { ss, used, contested } of read.picks) {
         n.picks += 1;
-        // The site's two inputs, from the stream alone.
-        const used = dodges.some((d) => d.i < pick.index);
-        const contested = drawn.some((c) => c.i < pick.index && near(c.tick, pick.tick));
-        expect([ss.used, ss.contested], p.where).toEqual([used, contested]);
         // Each shut case by its cause; "alone" where every other condition of 2.4's eligibility holds, so
         // that cause alone shuts SIDESTEP for him.
         const otherwise = ss.approach !== undefined && ss.approach !== "PUSH" && ss.sees && ss.grade === "EARLY";
@@ -1076,7 +1143,6 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
         if (contested) n.contested += 1;
         if (used && !contested && otherwise) n.usedAlone += 1;
         if (contested && !used && otherwise) n.contestedAlone += 1;
-        if (used || contested) expect(ss.open, p.where).toBe(false);
       }
     }
     // MEASURED: 2,355 picks under the sidestep; SIDESTEP shut by used 2,092 (2,054 by that alone) and by
@@ -1265,5 +1331,216 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
         }
       }
     }
+  });
+});
+
+// --- 3. a man dodged at the contact site (the Orchestrator's ruling B) ------------------------------------------
+
+/**
+ * Ruling B's case, a man dodged at the contact site who catches the same tick's escape, is rare. A scan of
+ * seeds 0 to 2,999 on the arms with the sidestep and the choice (on H0's tree and step 7's, without and
+ * with the looks, each fixture, at the fixtures' own passers and at one with agility and awareness 95)
+ * reached it on one play, step 7's tree with the sidestep and the choice, the base fixture at
+ * contact-2132 (zone and overlapping zone play the same play there); a passer with mobility 20,
+ * improvisation 20 and agility 90 reached it once more, on the bull rusher at contact-2869; no arm with
+ * the looks reached it. A catch by a man dodged on an earlier tick came most on front +2 under every
+ * built part on step 7's tree (8 of its 18 plays in that scan, MEASURED, part-2.9.md). So these tests
+ * play those three, to seed 2,999, beside the corpus and the two-men corpus (from seed 160 where the
+ * corpus plays the same arm and fixture).
+ */
+const DODGE_CATCH: readonly (readonly [arm: string, fixture: string, ratings: Partial<Record<keyof typeof ATTR, number>> | undefined, from: number])[] = [
+  ["the choice and the sidestep on step 7's tree", "base", undefined, SEEDS],
+  ["the choice and the sidestep on step 7's tree", "bull rush", { mobility: 20, improvisation: 20, agility: 90 }, 0],
+  ["every built part on step 7's tree", "front +2", undefined, SEEDS],
+];
+const DODGE_CATCH_SEEDS = 3000;
+let dodgeCatchCache: readonly Played[] | undefined;
+function dodgeCatchCorpus(): readonly Played[] {
+  dodgeCatchCache ??= DODGE_CATCH.flatMap(([name, fixture, ratings, from]) => {
+    const arm = ARMS.find((x) => x.name === name);
+    const build = arm?.fixtures.find(([f]) => f === fixture)?.[1];
+    if (arm === undefined || build === undefined) throw new Error(`no ${fixture} under ${name}`);
+    const rated: Played["build"] = () => {
+      const { state, calls } = build();
+      return { state: ratings === undefined ? state : withQbRatings(state, ratings), calls };
+    };
+    const label = ratings === undefined ? fixture : `${fixture}, a passer rated ${JSON.stringify(ratings)}`;
+    return Array.from({ length: DODGE_CATCH_SEEDS - from }, (_, i) => played(arm, label, rated, `contact-${from + i}`));
+  });
+  return dodgeCatchCache;
+}
+
+/** Every play of the three corpora on an arm with the sidestep and the choice (J0 and its family, where ruling B's case can come). */
+const withSidestep = (): readonly Played[] => [...corpus(), ...twoMenCorpus(), ...dodgeCatchCorpus()].filter((x) => x.arm.sidestep !== "NONE");
+
+/** A contact-site `:dodge` (right after the same man's `:contact` pick on its tick) and a caught escape later on that tick: where each stands. */
+interface DodgeThenCaught {
+  readonly rusher: string;
+  readonly tick: number;
+  readonly dodge: number;
+  readonly won: boolean;
+  readonly scramble: number;
+}
+function dodgesThenCaught(p: Played): DodgeThenCaught[] {
+  return p.events.flatMap((e, dodge) => {
+    const c = checkOf(e);
+    const man = manOf(c?.roll?.rngLabel);
+    if (c?.checkKind !== "arrival_contest" || man?.name !== "dodge") return [];
+    const pick = manOf(checkOf(p.events[dodge - 1])?.roll?.rngLabel);
+    if (pick?.name !== "contact" || pick.rusher !== man.rusher) return [];
+    const tick = p.ticks[dodge]!;
+    const scramble = p.events.findIndex((x, j) => j > dodge && near(p.ticks[j]!, tick) && checkOf(x)?.checkKind === "scramble" && checkOf(x)?.band === "CAUGHT_FROM_BEHIND");
+    return scramble < 0 ? [] : [{ rusher: man.rusher, tick, dodge, won: c.band === "QB_DODGES", scramble }];
+  });
+}
+
+/** Whether a QB_HIT SHED (anyone's) stands before `index` in the play: the play's first shed turns `:contest` into `:contest2`. */
+const shedBefore = (p: Played, index: number): boolean => p.events.slice(0, index).some((e) => e.event.type === "QB_HIT" && e.event.payload.phase === "SHED");
+
+/** The first of his events of a type after `from` on `tick` (-1 when none). */
+function hisNext(p: Played, from: number, tick: number, rusher: string, match: (e: MatchEventEnvelope) => boolean): number {
+  return p.events.findIndex((e, j) => j > from && near(p.ticks[j]!, tick) && match(e) && String((e.event.payload as { rusher?: unknown }).rusher) === rusher);
+}
+
+describe("ADR-089 step 7, 2.7: a man dodged at the contact site (the Orchestrator's ruling B: he stays live, DELAYED and unregistered, and the tick goes on)", () => {
+  it("a man dodged at the contact site can catch that tick's escape: DELAYED naming the :dodge, no QB_HIT for him before the escape, a pick (:movement or :alarm) and its scramble CHECK, then his ARRIVED and his contest on the label not yet drawn for him (:contest before the play's first shed, :contest2 after), from BEHIND, seen as his registration after his :return look, then his sack or a shed that holds the tick; item 22's inputs and R-4 item 45's rules hold on those plays", () => {
+    const n = { seen: 0, unseen: 0, sacks: 0, sheds: 0 };
+    for (const p of withSidestep()) {
+      for (const d of dodgesThenCaught(p).filter((x) => x.won)) {
+        const arrived = hisNext(p, d.scramble, d.tick, d.rusher, (e) => e.event.type === "RUSH_THREAT" && e.event.payload.state === "ARRIVED");
+        // The catch named another man, or nobody.
+        if (arrived < 0) continue;
+        const where = `${p.where} t${d.tick}`;
+        const dodgeLabel = checkOf(p.events[d.dodge])?.roll?.rngLabel;
+        // He stays live, DELAYED by the dodge (its rollRef the :dodge CHECK's label), and no hand is on him before the escape.
+        const delayed = hisNext(p, d.dodge, d.tick, d.rusher, (e) => e.event.type === "RUSH_THREAT" && e.event.payload.state === "DELAYED");
+        expect(delayed > d.dodge && delayed < d.scramble, where).toBe(true);
+        const delayedEvent = p.events[delayed]!.event;
+        expect(delayedEvent.type === "RUSH_THREAT" ? delayedEvent.payload.rollRef : undefined, where).toBe(dodgeLabel);
+        expect(p.events.slice(d.dodge + 1, d.scramble).filter((e) => e.event.type === "QB_HIT" && String(e.event.payload.rusher) === d.rusher), where).toEqual([]);
+        // A pick after the DELAYED, and its escape: an ESCAPE publishes no QB_DECISION (QbDecisionChoice has no
+        // ESCAPE), its scramble CHECK is the act, so nothing stands between the pick and the scramble CHECK.
+        const pick = p.events.reduce((last, e, j) => (j < d.scramble && checkOf(e)?.checkKind === "pocket_movement" ? j : last), -1);
+        expect(pick > delayed, where).toBe(true);
+        expect(checkOf(p.events[pick])?.roll?.rngLabel, where).toMatch(/\/movement\/t\d+\.\d(\/[^/:]+)?:(movement|alarm)$/);
+        expect(p.events.slice(pick + 1, d.scramble).filter((e) => e.event.type === "CHECK" || e.event.type === "QB_DECISION"), where).toEqual([]);
+        // His catch: ARRIVED, then the contest label not yet drawn for him on the tick (a won :dodge is no contest
+        // label and no shed): :contest before the play's first shed, :contest2 after.
+        const contest = arrived + 1;
+        const c = checkOf(p.events[contest]);
+        const man = manOf(c?.roll?.rngLabel);
+        expect([c?.checkKind, man?.rusher, man?.tick], where).toEqual(["arrival_contest", d.rusher, Number(d.tick.toFixed(1))]);
+        expect(man?.name, where).toBe(shedBefore(p, contest) ? "contest2" : "contest");
+        const drawnBefore = p.events.slice(0, contest).filter((e, j) => near(p.ticks[j]!, d.tick) && manOf(checkOf(e)?.roll?.rngLabel)?.rusher === d.rusher && manOf(checkOf(e)?.roll?.rngLabel)?.name === man?.name);
+        expect(drawnBefore, where).toEqual([]);
+        // From BEHIND (a man he dodged), seen as his registration after his :return look (every man is seen where no book reads sight).
+        const hit = hitAfter(p, contest);
+        expect([hit?.rusher, hit?.from, hit?.rollRef], where).toEqual([d.rusher, "BEHIND", c?.roll?.rngLabel]);
+        const registered =
+          !p.arm.looks ||
+          p.records.some((r) => r.kind === "pocketSense" && r.payload.roll.rngLabel.endsWith(`/t${d.tick.toFixed(1)}/${d.rusher}:return`) && r.payload.band !== "MISSED");
+        expect(hit?.seen, where).toBe(registered);
+        if (registered) n.seen += 1;
+        else n.unseen += 1;
+        // Then his sack, or a shed: QB_DECISION HOLD and no further pick on the tick.
+        if (hit?.phase === "SHED") {
+          n.sheds += 1;
+          const next = p.events[contest + 2];
+          expect(next?.event.type === "QB_DECISION" ? next.event.payload.choice : next?.event.type, where).toBe("HOLD");
+          expect(p.events.filter((e, j) => j > contest && near(p.ticks[j]!, d.tick) && checkOf(e)?.checkKind === "pocket_movement"), where).toEqual([]);
+        } else {
+          expect(hit?.phase, where).toBe("SACK");
+          n.sacks += 1;
+        }
+        // Item 22's label checks and R-4 item 45 on the play.
+        sidestepInputsHold(p);
+        rollsAndContactPicksHold(p);
+      }
+    }
+    // MEASURED: 2 plays (the base fixture at contact-2132 and the rated passer on the bull rusher at
+    // contact-2869), both seen, both his sack; none unseen and no shed (no arm with the looks reached the
+    // case, part-2.9.md).
+    expect(n.seen + n.unseen).toBeGreaterThan(0);
+  });
+
+  it("a lost dodge at the contact site, his contest shed and the rebuild, then a caught escape naming him on that tick: his catch draws :contest2 when that label is not yet drawn for him on the tick, else no CHECK and the play ends in his sack (AM-13, ADR:4277); item 22's inputs and R-4 item 45's rules hold on those plays", () => {
+    let n = 0;
+    for (const p of withSidestep()) {
+      for (const d of dodgesThenCaught(p).filter((x) => !x.won)) {
+        // His loss is his contest, right after the dodge; here shed.
+        const lost = d.dodge + 1;
+        if (hitAfter(p, lost)?.phase !== "SHED" || hitAfter(p, lost)?.rusher !== d.rusher) continue;
+        const after = p.events.slice(d.scramble + 1).filter((_, j) => near(p.ticks[d.scramble + 1 + j]!, d.tick));
+        const named = after.some((e) => (e.event.type === "RUSH_THREAT" || e.event.type === "QB_HIT") && String(e.event.payload.rusher) === d.rusher);
+        if (!named) continue;
+        const where = `${p.where} t${d.tick}`;
+        const lostName = manOf(checkOf(p.events[lost])?.roll?.rngLabel)?.name;
+        const contest = after.find((e) => checkOf(e)?.checkKind === "arrival_contest");
+        if (lostName === "contest") {
+          expect(manOf(checkOf(contest)?.roll?.rngLabel), where).toMatchObject({ rusher: d.rusher, name: "contest2" });
+        } else {
+          expect(contest, where).toBeUndefined();
+          expect(after.filter((e) => e.event.type === "CHECK"), where).toEqual([]);
+          expect(after.some((e) => e.event.type === "QB_HIT" && String(e.event.payload.rusher) === d.rusher && e.event.payload.phase === "SACK"), where).toBe(true);
+        }
+        sidestepInputsHold(p);
+        rollsAndContactPicksHold(p);
+        n += 1;
+      }
+    }
+    // MEASURED: 0, so no floor (the Orchestrator's item 27 asks one only where the fixture reaches it): no
+    // play of the three corpora reached this case, nor the scan of seeds 0 to 2,999 on every arm with the
+    // sidestep and the choice (part-2.9.md). Its rule stands here for the case when it comes.
+    void n;
+  });
+
+  it("a won dodge is not a shed for the catch: every caught escape's contest for a man with an earlier QB_DODGES :dodge in the play is on :contest, unless a QB_HIT SHED stands earlier in the play", () => {
+    const n = { contest: 0, contest2: 0 };
+    for (const p of withSidestep()) {
+      for (const escape of caughtEscapesOf(p)) {
+        if (escape.contest === undefined) continue;
+        const man = manOf(checkOf(p.events[escape.contest])?.roll?.rngLabel);
+        const dodgedBefore = p.events
+          .slice(0, escape.index)
+          .some((e) => checkOf(e)?.band === "QB_DODGES" && manOf(checkOf(e)?.roll?.rngLabel)?.name === "dodge" && manOf(checkOf(e)?.roll?.rngLabel)?.rusher === man?.rusher);
+        if (!dodgedBefore) continue;
+        const expected = shedBefore(p, escape.contest) ? "contest2" : "contest";
+        expect(man?.name, `${p.where} t${escape.tick}`).toBe(expected);
+        n[expected] += 1;
+      }
+    }
+    // MEASURED: 10, all on :contest: 8 by a man dodged on an earlier tick (front +2 under every built part
+    // on step 7's tree) and 2 on the dodge's own tick (the case above); none after a shed.
+    expect(n.contest).toBeGreaterThan(4);
+  });
+
+  it("the rest of the tick: when the contact site's only act was a won dodge, a pick can follow after his DELAYED (readings item 26 as built); after a dodge drawn at a pick (an alarm or must act), no other pick on its tick", () => {
+    const n = { wonAlone: 0, pickAfter: 0, atPick: 0 };
+    for (const p of withSidestep()) {
+      const acts = actsOf(p);
+      for (const act of acts) {
+        if (act.kind !== "PICK" || acts.filter((a) => near(a.tick, act.tick)).length !== 1) continue;
+        const dodge = act.index + 1;
+        if (manOf(checkOf(p.events[dodge])?.roll?.rngLabel)?.name !== "dodge" || checkOf(p.events[dodge])?.band !== "QB_DODGES") continue;
+        n.wonAlone += 1;
+        const delayed = hisNext(p, dodge, act.tick, act.rusher, (e) => e.event.type === "RUSH_THREAT" && e.event.payload.state === "DELAYED");
+        expect(delayed, p.where).toBeGreaterThan(dodge);
+        const picks = p.events.flatMap((e, j) => (j > dodge && near(p.ticks[j]!, act.tick) && checkOf(e)?.checkKind === "pocket_movement" ? [j] : []));
+        for (const j of picks) expect(j, p.where).toBeGreaterThan(delayed);
+        if (picks.length > 0) n.pickAfter += 1;
+      }
+      p.events.forEach((e, i) => {
+        if (manOf(checkOf(e)?.roll?.rngLabel)?.name !== "dodge") return;
+        const pick = checkOf(p.events[i - 1])?.roll?.rngLabel ?? "";
+        if (!/:(movement|alarm)$/.test(pick)) return;
+        n.atPick += 1;
+        const tick = p.ticks[i]!;
+        expect(p.events.filter((x, j) => j > i && near(p.ticks[j]!, tick) && checkOf(x)?.checkKind === "pocket_movement"), p.where).toEqual([]);
+      });
+    }
+    // MEASURED: 92 ticks whose contact site's only act was a won dodge, 27 of them with a pick after it;
+    // 8,897 dodges at a pick.
+    expect(n.pickAfter).toBeGreaterThan(10);
+    expect(n.atPick).toBeGreaterThan(3000);
   });
 });

@@ -2128,7 +2128,8 @@ describe("ADR-004 roll accounting", () => {
               const qb = QB_DODGE_LABEL.exec(labels[k + 1] ?? "");
               expect([qb?.[1], qb?.[3]], where).toEqual([tick, rusher]);
               expect(qb?.[2], where).not.toBe(rusher);
-              // One contest a tick: no :contest, :contest2 or caught escape's contest drawn before it on its tick.
+              // No SIDESTEP after a contest drawn on its tick: no :contest, :contest2 or caught escape's contest
+              // drawn before it on its tick.
               const onTick = new RegExp(`/rush/t${tick!.replace(".", "\\.")}/[^/]+:contest`);
               expect(labels.slice(0, k).filter((l) => onTick.test(l)), where).toEqual([]);
               dodges += 1;

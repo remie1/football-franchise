@@ -782,10 +782,10 @@ export interface SidestepOpenArgs {
 
 /**
  * 2.4 (AM-20 `sidestep`; ADR:834; R18): whether a SIDESTEP is open against this man now. Once a play;
- * never on a tick that already ran a contest (CHOSEN: one contest a tick, so no label is drawn twice);
- * his approach FREE, ARC or THROUGH; registered now, with the grade EARLY (the first registering
- * look's, kept after a return); and within the window and not yet there, 0 < r10 <= 10 in whole
- * tenths of his true time (2.12's guess is not built). No die.
+ * never on a tick that already ran a contest (CHOSEN: no SIDESTEP after a contest drawn on its tick, so
+ * no label is drawn twice); his approach FREE, ARC or THROUGH; registered now, with the grade EARLY (the
+ * first registering look's, kept after a return); and within the window and not yet there,
+ * 0 < r10 <= 10 in whole tenths of his true time (2.12's guess is not built). No die.
  *
  * 2.7 (AM-20 `contactChoice`: "SIDESTEP where eligible"): at contact (`atContact`) the same rule but
  * the window, which he has reached: he is there, and the contact choice offers SIDESTEP to a man at

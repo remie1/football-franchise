@@ -1365,6 +1365,8 @@ export function simulatePassPlayWith(
    * those two throw sites is reached. The contest is step 4's by rule on P6's labels, the tilt by
    * the catch's tilt class. When this man's label was already drawn on this tick (he was shed at the
    * escape's own tick) no die is drawn and the catch is his sack (AM-13, CHOSEN), so no label repeats.
+   * A won `:dodge` draws no contest label, so a man dodged at the contact site who catches the tick's
+   * escape draws his `:contest`, or `:contest2` after the play's first shed (readings item 42).
    * RUSHER_SACKS is his sack (its QB_HIT SACK credits him); on QB_SHEDS the shed path is
    * `caughtShedDelaySeconds`'s: a live catcher's threat goes back by approach, DELAYED, as step 4's
    * shed, with his contact-time entry restarted at the catch (CHOSEN: the book kept his later D21
@@ -2583,15 +2585,18 @@ export function simulatePassPlayWith(
      * `movement/t<tick>/<rusherId>:contact` and its `pocket_movement` CHECK, today's ranked pick at the
      * arrival's urgency (3 at the filed clock) over FIGHT, THROWAWAY where the in-pocket rule allows it
      * with a hand on him (`contactThrowawayOpen`) and SIDESTEP where he is eligible (`sidestepOpen` at
-     * contact, at `contactSidestepAppeal`; never after a contest or a dodge drawn for a man before him,
-     * 2.4's one contest a tick). FIGHT: `QB_DECISION` HOLD (ADR:1236; no FIGHT choice, P25 not filed),
-     * then his contest (`contestArrivals`: `:contest`, or `:contest2` after the play's first shed),
-     * tilted by how he came. THROWAWAY: `QB_DECISION` THROWAWAY, `QB_HIT` ARRIVAL (P7: a throwaway with
-     * a hand on him), then the act, POCKET_DURESS naming the `:contact` CHECK, with today's throwaway
-     * runoff; the ball is gone, so the loop ends. SIDESTEP: 2.4's dodge (`sidestepAgainst`), a win
-     * ending his contact (the loop goes on to the next man), a loss his contest. A NEVER man gets no
-     * pick, only his contest (plan §2.2). A sack ends the play; otherwise the caller rebuilds and the
-     * move branch runs, as today. Under the leaf only: without it the contact site is today's one loop.
+     * contact, at `contactSidestepAppeal`; never after a contest or a dodge drawn on the tick for a man
+     * before him (no SIDESTEP after a contest on its tick, so no label is drawn twice)). FIGHT:
+     * `QB_DECISION` HOLD (ADR:1236; no FIGHT choice, P25 not filed), then his contest
+     * (`contestArrivals`: `:contest`, or `:contest2` after the play's first shed), tilted by how he
+     * came. THROWAWAY: `QB_DECISION` THROWAWAY, `QB_HIT` ARRIVAL (P7: a throwaway with a hand on him),
+     * then the act, POCKET_DURESS naming the `:contact` CHECK, with today's throwaway runoff; the ball
+     * is gone, so the loop ends. SIDESTEP: 2.4's dodge (`sidestepAgainst`), a loss his contest, a win
+     * ending his contact (the loop goes on to the next man); the man dodged stays live, DELAYED and
+     * unregistered, so the rebuild and the picks read him, and a caught escape later on the tick can
+     * name him, on a contest label not yet drawn for him (readings item 42). A NEVER man gets no pick,
+     * only his contest (plan §2.2). A sack ends the play; otherwise the caller rebuilds and the move
+     * branch runs, as today. Under the leaf only: without it the contact site is today's one loop.
      */
     const contactSite = (arrived: readonly RushThreat[]): "SACK" | "SHED" | "ENDED" => {
       if (contactRules === undefined) throw new Error("@ff/engine: a contact choice outside the contactChoice leaf");

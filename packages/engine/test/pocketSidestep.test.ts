@@ -385,7 +385,7 @@ describe("ADR-089 step 7, 2.4: the sidestep's parts, as pure arithmetic", () => 
     expect(open({ etaTick: 0.5, tick: 1.0 })).toBe(false);
     // Floating error in a time held to tenths moves no edge.
     expect(open({ etaTick: 0.1 + 0.2 + 1.7, tick: 1.0 })).toBe(true);
-    // Once a play; one contest a tick.
+    // Once a play; never after a contest drawn on its tick.
     expect(open({ used: true })).toBe(false);
     expect(open({ contested: true })).toBe(false);
   });
