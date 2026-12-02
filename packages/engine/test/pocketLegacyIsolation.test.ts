@@ -34,11 +34,12 @@
  * digests' replay is calibration's).
  *
  * ADR-089 step 7 (P-18; step-7 plan §8.1): the exports of `sim/sight.ts` the pass play reads
- * (`assertStep7Built`, `SightBook`, `pushRegistrationTick` and 2.2's `sightReadsOf`; the module's
- * other functions are reached only through the book, inside the module) are wrapped the same way;
- * legacy, every set of steps 1 to 6 and kind T call none, play (with and without a picture) and
- * game; the all-off block (an empty sight block, the feel at the truth) calls none and plays the
- * step-6 stream; arm J1's block calls all four.
+ * (`assertStep7Built`, `SightBook`, `pushRegistrationTick`, 2.2's `sightReadsOf`, and 2.3's
+ * `rankApproachTable`, `mustActSetter` and `afterMoves`; the module's other functions are reached only
+ * through the book or those, inside the module) are wrapped the same way; legacy, every set of steps
+ * 1 to 6 and kind T call none, play (with and without a picture) and game; the all-off block (an
+ * empty sight block, the feel at the truth) calls none and plays the step-6 stream; arm J1's block
+ * calls 2.1's and 2.2's four and arm J2's the alarm's three.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -151,13 +152,16 @@ vi.mock("../src/sim/sight.js", async (importOriginal) => {
     assertStep7Built: vi.fn(real.assertStep7Built),
     pushRegistrationTick: vi.fn(real.pushRegistrationTick),
     sightReadsOf: vi.fn(real.sightReadsOf),
+    rankApproachTable: vi.fn(real.rankApproachTable),
+    mustActSetter: vi.fn(real.mustActSetter),
+    afterMoves: vi.fn(real.afterMoves),
   };
 });
 
 import { playerId } from "@ff/contracts";
 import * as cleanPocketModule from "../src/sim/cleanPocket.js";
 import * as sightModule from "../src/sim/sight.js";
-import { SightBook, assertStep7Built, pushRegistrationTick, sightReadsOf } from "../src/sim/sight.js";
+import { SightBook, afterMoves, assertStep7Built, mustActSetter, pushRegistrationTick, rankApproachTable, sightReadsOf } from "../src/sim/sight.js";
 import * as outsModule from "../src/sim/outs.js";
 import { simulateGame, simulatePassPlay } from "../src/index.js";
 import { PlayEventLog } from "../src/events.js";
@@ -170,7 +174,7 @@ import { PASS_FIXTURES } from "./pocketTunables.js";
 import { S4C_TUNABLES, S4L_TUNABLES, S4M_TUNABLES, S4S_TUNABLES, S4_TUNABLES, T_TUNABLES, playStep4 } from "./step4Fixtures.js";
 import { CLEAN_POCKET_OFF, S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, onCleanBench, withCleanPocket } from "./step5Fixtures.js";
 import { OUTS_FILED, OUTS_OFF, S6L_TUNABLES, S6S_TUNABLES, S6_TUNABLES, outsParts, playS6, withOuts } from "./step6Fixtures.js";
-import { ALL_OFF_S7_TUNABLES, J1_TUNABLES, S7W_TUNABLES, playS7, withDeclaredAlignments } from "./step7Fixtures.js";
+import { ALL_OFF_S7_TUNABLES, J1_TUNABLES, J2_TUNABLES, S7W_TUNABLES, playS7, withDeclaredAlignments } from "./step7Fixtures.js";
 import { drawBeat, resolveBeatTick } from "../src/resolve/beatClock.js";
 import { fromOf, threatApproachOf, threatSideOf, withApproach } from "../src/resolve/approach.js";
 import { freeRunClock } from "../src/resolve/freeRun.js";
@@ -233,6 +237,9 @@ const STEP7_SPY_TABLE = [
   ["SightBook", SightBook],
   ["pushRegistrationTick", pushRegistrationTick],
   ["sightReadsOf", sightReadsOf],
+  ["rankApproachTable", rankApproachTable],
+  ["mustActSetter", mustActSetter],
+  ["afterMoves", afterMoves],
 ] as const;
 const STEP7_SPIES = STEP7_SPY_TABLE.map(([, f]) => vi.mocked(f as unknown as (...args: never[]) => unknown));
 
@@ -790,22 +797,30 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     callers: { home: withLineUp(fixture.inputs.callers.home), away: withLineUp(fixture.inputs.callers.away) },
   });
 
-  it("the module's function exports are plans 2.1's and 2.2's, and the pass play reads four of them", () => {
+  it("the module's function exports are plans 2.1's, 2.2's and 2.3's, and the pass play reads seven of them", () => {
     const fns = Object.entries(sightModule as Record<string, unknown>).flatMap(([name, f]) => (typeof f === "function" ? [name] : [])).sort((a, b) => a.localeCompare(b));
     expect(fns).toEqual([
+      "afterMoves",
+      "alarmMomentOf",
       "assertStep7Built",
       "closenessTerm",
+      "d36Order",
       "drawLook",
       "lookBand",
       "lookMarginAt",
       "lookPointOf",
       "lookRng",
+      "mustActSetter",
       "pushRegistrationTick",
+      "rankApproachTable",
       "remainingTenths",
       "SightBook",
       "sightReadsOf",
       "Step7PartNotBuiltError",
     ]);
+    expect(STEP7_SPY_TABLE.map(([name]) => name).sort((a, b) => a.localeCompare(b))).toEqual(
+      ["afterMoves", "assertStep7Built", "mustActSetter", "pushRegistrationTick", "rankApproachTable", "SightBook", "sightReadsOf"],
+    );
   });
 
   it("legacy, every s1 to s6 set and T call none of them, play (with and without a picture) and game", () => {
@@ -849,14 +864,26 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     expect(named()).toEqual(zero());
   });
 
-  it("the spies are wired: arm J1's block calls all four (the bull rusher's registration reads his window; the readers read his sight each tick in the pocket)", () => {
+  it("the spies are wired: arm J1's block calls 2.1's and 2.2's four (the bull rusher's registration reads his window; the readers read his sight each tick in the pocket), arm J2's the alarm's three", () => {
     for (const [, build] of [...PASS_FIXTURES, ["bull rush", buildBullRushScenario] as const]) {
       for (let i = 0; i < 30; i++) {
         const { state, calls } = build();
         playS7(state, withDeclaredAlignments(state, calls, J1_TUNABLES), `isolation-s7-on-${i}`, J1_TUNABLES);
       }
     }
+    const looks = named();
+    for (const name of ["assertStep7Built", "SightBook", "pushRegistrationTick", "sightReadsOf"]) expect(looks[name], name).toBeGreaterThan(0);
+    // J1 carries no alarm: no table, no setter's table, no list after an alarm's moves.
+    for (const name of ["rankApproachTable", "mustActSetter", "afterMoves"]) expect(looks[name], name).toBe(0);
+    // J2 on H0's tree (it needs the picture): the table at each alarm and at must act, must act's setter, the list after an alarm's moves.
+    for (const [, build] of PASS_FIXTURES) {
+      for (let i = 0; i < 30; i++) {
+        const { state, calls } = build();
+        const pictured = withPicture(state, calls);
+        playS7(state, withDeclaredAlignments(state, pictured, J2_TUNABLES), `isolation-s7-alarm-${i}`, J2_TUNABLES);
+      }
+    }
     const plays = named();
-    for (const [name] of STEP7_SPY_TABLE) expect(plays[name], name).toBeGreaterThan(0);
+    for (const [name] of STEP7_SPY_TABLE) expect(plays[name], name).toBeGreaterThan(name === "pushRegistrationTick" || name === "sightReadsOf" ? 0 : looks[name]!);
   });
 });

@@ -689,11 +689,12 @@ describe("ADR-089 step 7, plan §2.2: in play, each reader reads what the rule g
         }
       }
     }
-    // MEASURED on these seeds: see the stage note (part-2.2.md). Two things are not reached in play
-    // here and are held by the unit tests above: an escape toward a live man he has not registered
-    // (the side is `breakSide`'s, which reads every live threat until 2.3's alarm, so no escape on
-    // these fixtures went to a side with a live man), and so a live catcher he had not seen; and a
-    // must act first set by the rebuild (a shed follows an arrival, which has set it).
+    // MEASURED on these seeds: see the stage notes (part-2.2.md, part-2.3.md). Two things are not
+    // reached in play here and are held by the unit tests above: an escape toward a live man he has
+    // not registered (the side is `breakSide`'s; since 2.3 it reads the men he has registered, and
+    // still no escape on these fixtures went to a side with a live man he had not), and so a live
+    // catcher he had not seen; and a must act first set by the rebuild (a shed follows an arrival,
+    // which has set it).
     for (const k of [
       "ticks with a man he has not registered on the list",
       "LATE penalties",

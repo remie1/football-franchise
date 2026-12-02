@@ -68,7 +68,8 @@ import { throwawayLegalInPocket } from "../src/sim/outs.js";
 import type { LooksRegistration, OutsTunables } from "../src/tunables.js";
 import { OUTS_FILED, outsParts, playS6, withOuts } from "./step6Fixtures.js";
 import type { Step6Play } from "./step6Fixtures.js";
-import { J1_TUNABLES, LOOKS_FILED, OUTS_UNSEEN, S7W_TUNABLES, S7_TUNABLES, SIGHT_LOOKS, playS7, withDeclaredAlignments, withStep7 } from "./step7Fixtures.js";
+import { ALARM_TABLES_J2, J1_TUNABLES, J2W_TUNABLES, J2_TUNABLES, LOOKS_FILED, OUTS_UNSEEN, S7W_TUNABLES, S7_TUNABLES, SIGHT_LOOKS, playS7, withDeclaredAlignments, withStep7 } from "./step7Fixtures.js";
+import { buildBullRushScenario } from "./pocketTunables.js";
 import type { Step7Play } from "./step7Fixtures.js";
 import {
   RUN_SCHEMES,
@@ -1647,7 +1648,7 @@ describe("ADR-004 roll accounting", () => {
   });
 
   /**
-   * ADR-089 step 7 (R-4, plan §8.2), for the parts built so far (2.1, the looks; 2.2, their readers):
+   * ADR-089 step 7 (R-4, plan §8.2), for the parts built so far (2.1, the looks; 2.2, their readers; 2.3, the alarm):
    *  30. a look is one `pocket_sense` CHECK on the play's own `sight` fork (`<play>/sight/t<tick>/<rusherId>:sense` or
    *      `:return`), so a play with the looks draws the base's stream dice roll for roll up to its cut, and its records
    *      add that one family and nothing else. The cut is the base's first roll on or after the tick of the play's
@@ -1655,11 +1656,21 @@ describe("ADR-004 roll accounting", () => {
    *      registered EARLY before he joined it, so every reader reads the list it read before step 7 and no LATE man
    *      sets must act; a play with no such look draws them all;
    *  31. no RollDetail twice in a play, the records' rolls counted with the stream's, nor in a game-shaped run of plays
-   *      numbered 1 to N as a game numbers them; no `:alarm`, `:feel`, `:contact` or `:dodge` label yet;
+   *      numbered 1 to N as a game numbers them; no `:alarm` on these arms, which carry none, and no `:feel`,
+   *      `:contact` or `:dodge` label yet;
    *  32. 2.2's readers (must act's registered part, the LATE read penalty, the picks' list, the escape roll's terms
    *      and catcher, seen at contact, and the information arms J8 and J9) draw no die of their own: after each cut no
    *      stream family is new over the base's (the carrier's labels left out and the rush bucket's men read as one,
    *      as step 6's pairing reads them), and some plays part from the base after their cut.
+   *  33. 2.3's alarm (arm J2 on H0's tree, its block on step 7's tree, the alarm under the looks): an alarm's pick is
+   *      one `pocket_movement` CHECK, one d100 on `<play>/movement/t<tick>/<rusherId>:alarm`, and must act's pick
+   *      over his setter's table draws today's `t<tick>:movement` die, so a play with the alarm draws its base's
+   *      stream dice roll for roll up to its cut, the first `:alarm` or `:movement` roll (under the looks, or their
+   *      own cut if it comes first), must act's own die included; after it the alarm's is the one stream family new
+   *      over the base's, and FIRST_LOOK's registration draws none (no `pocket_sense` record);
+   *  34. AM-4's roll audit items 5 and 6, live: no `:alarm` on a tick that draws must act's `:movement` (the alarm
+   *      counts as fired, folded into must act's one pick), and at most one `:alarm` a rusher a play;
+   *  35. no RollDetail twice in a play, nor in a game-shaped run, under the alarm; no later part's label but `:alarm`.
    */
   describe("step 7 (R-4)", () => {
     const SEEDS = 20;
@@ -1804,6 +1815,128 @@ describe("ADR-004 roll accounting", () => {
       }
       expect(plays).toBeGreaterThan(50);
       expect(looks).toBeGreaterThan(50);
+    });
+
+    const ALARM_LABEL = /\/movement\/t(\d+\.\d)\/([^/:]+):alarm$/;
+    const MUST_ACT_LABEL = /\/movement\/t(\d+\.\d):movement$/;
+    const alarmFamily = (f: string): string => f.replace(/\/movement\/t#\/[^/:]+:alarm$/, "/movement/t#/*:alarm");
+    const bullRush = [...PASS_FIXTURES, ["bull rush", buildBullRushScenario] as const];
+    const ALARM_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures; readonly looks: boolean }[] = [
+      { name: "J2 on H0's tree", arm: J2_TUNABLES, base: S7_TUNABLES, fixtures: h0Fixtures, looks: false },
+      { name: "J2's block on step 7's tree", arm: J2W_TUNABLES, base: S7W_TUNABLES, fixtures: bullRush, looks: false },
+      {
+        name: "the alarm under the looks on H0's tree",
+        arm: withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: { registration: LOOKS_FILED, alarm: { tables: ALARM_TABLES_J2 } } }),
+        base: withOuts(S7_TUNABLES, OUTS_UNSEEN),
+        fixtures: h0Fixtures,
+        looks: true,
+      },
+    ];
+
+    it("the alarm draws the base's stream dice roll for roll up to its cut, must act's die included, and adds only its own family (33)", () => {
+      let alarms = 0;
+      let cutAtMustAct = 0;
+      let parted = 0;
+      for (const { name, arm, base, fixtures, looks } of ALARM_ARMS) {
+        const baseKinds = new Set<string>();
+        const armFamilies = new Set<string>();
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < SEEDS; i++) {
+            const { state, calls } = build();
+            const declared = withDeclaredAlignments(state, calls, arm);
+            const seed = `paired-s7-alarm-${fixture}-${i}`;
+            const withAlarm = playS7(state, declared, seed, arm);
+            const without = playS7(state, declared, seed, base);
+            const where = `${name} ${fixture} ${i}`;
+            const armRolls = ticked(withAlarm.events);
+            const baseRolls = ticked(without.events);
+            if (!looks) expect(withAlarm.records, where).toEqual([]);
+            const first = armRolls.findIndex((r) => ALARM_LABEL.test(r.label) || MUST_ACT_LABEL.test(r.label));
+            const looksCut = looks ? cutOf(withAlarm, baseRolls) : undefined;
+            const n = Math.min(first < 0 ? Infinity : first, looksCut ?? Infinity, Math.max(armRolls.length, baseRolls.length));
+            expect(armRolls.slice(0, n).map((r) => [r.label, r.raw]), where).toEqual(baseRolls.slice(0, n).map((r) => [r.label, r.raw]));
+            // Must act's pick over the table draws today's die: the base's label and face at the same place.
+            if (first >= 0 && first === n && MUST_ACT_LABEL.test(armRolls[first]!.label)) {
+              expect([baseRolls[first]?.label, baseRolls[first]?.raw], where).toEqual([armRolls[first]!.label, armRolls[first]!.raw]);
+              cutAtMustAct += 1;
+            }
+            // Each :alarm hangs off the play's own movement fork: the same play prefix as its rush dice.
+            const rush = armRolls.find((x) => x.label.includes("/rush/"))?.label;
+            for (const r of armRolls) if (ALARM_LABEL.test(r.label)) {
+              alarms += 1;
+              expect(r.label.slice(0, r.label.indexOf("/movement/")), where).toBe(rush?.slice(0, rush.indexOf("/rush/")));
+            }
+            if (JSON.stringify(armRolls.map((r) => [r.label, r.raw])) !== JSON.stringify(baseRolls.map((r) => [r.label, r.raw]))) parted += 1;
+            for (const r of baseRolls) baseKinds.add(kind(family(r.label)));
+            for (const r of armRolls) armFamilies.add(alarmFamily(family(r.label)));
+          }
+        }
+        const added = [...armFamilies].filter((f) => !f.includes("/carrier/") && !baseKinds.has(kind(f)));
+        expect(added.map((f) => f.slice(f.indexOf("/movement/"))), `${name}: ${JSON.stringify(added)}`).toEqual(added.length === 0 ? [] : ["/movement/t#/*:alarm"]);
+      }
+      // MEASURED on these seeds: see the stage note (part-2.3.md).
+      expect(alarms).toBeGreaterThan(50);
+      expect(cutAtMustAct).toBeGreaterThan(5);
+      expect(parted).toBeGreaterThan(20);
+    });
+
+    it("AM-4's items 5 and 6: no :alarm on must act's tick, at most one :alarm a rusher a play (34)", () => {
+      let alarms = 0;
+      let mustActs = 0;
+      for (const { name, arm, fixtures } of ALARM_ARMS) {
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < SEEDS; i++) {
+            const { state, calls } = build();
+            const play = playS7(state, withDeclaredAlignments(state, calls, arm), `audit-s7-alarm-${fixture}-${i}`, arm);
+            const where = `${name} ${fixture} ${i}`;
+            const labels = allRolls(play.events).map((r) => r.roll.rngLabel);
+            const alarmed = labels.flatMap((l) => (ALARM_LABEL.test(l) ? [ALARM_LABEL.exec(l)!] : []));
+            const mustActTicks = new Set(labels.flatMap((l) => (MUST_ACT_LABEL.test(l) ? [MUST_ACT_LABEL.exec(l)![1]!] : [])));
+            // (5) No :alarm CHECK on the tick must act draws its pick: the alarm there counts as fired.
+            for (const m of alarmed) expect(mustActTicks.has(m[1]!), `${where}: ${m[0]}`).toBe(false);
+            // (6) At most one :alarm a rusher a play.
+            const men = alarmed.map((m) => m[2]!);
+            expect(new Set(men).size, where).toBe(men.length);
+            alarms += alarmed.length;
+            mustActs += mustActTicks.size;
+          }
+        }
+      }
+      expect(alarms).toBeGreaterThan(50);
+      expect(mustActs).toBeGreaterThan(50);
+    });
+
+    it("no RollDetail twice in a play, nor in a game-shaped run, under the alarm; no later part's label but :alarm (35)", () => {
+      const ROUNDS = 8;
+      const NOT_YET = /:feel(:|$)|:box(:|$)|:contact(:|$)|:dodge(:|$)|:hemmed(:|$)/;
+      let plays = 0;
+      let alarms = 0;
+      for (const { name, arm, fixtures } of ALARM_ARMS) {
+        const inGame = new Map<string, string>();
+        let playNumber = 0;
+        let gameId: Parameters<typeof simulatePassPlay>[0]["gameId"] | undefined;
+        for (let round = 0; round < ROUNDS; round++) {
+          for (const [fixture, build] of fixtures) {
+            const { state, calls } = build();
+            gameId ??= state.gameId;
+            playNumber += 1;
+            const at = { ...state, gameId, playNumber };
+            const where = `${name} play ${playNumber} (${fixture})`;
+            const play = playS7(at, withDeclaredAlignments(at, calls, arm), "s7-whole-step-alarm", arm);
+            const labels = [...streamRolls(play), ...recordRolls(play)].map(([l]) => l);
+            expect(new Set(labels).size, where).toBe(labels.length);
+            for (const l of labels) {
+              expect(inGame.get(l), `${where}: ${l} first drawn at ${inGame.get(l) ?? "-"}`).toBeUndefined();
+              inGame.set(l, where);
+              expect(NOT_YET.test(l), `${where}: ${l}`).toBe(false);
+              if (ALARM_LABEL.test(l)) alarms += 1;
+            }
+            plays += 1;
+          }
+        }
+      }
+      expect(plays).toBeGreaterThan(50);
+      expect(alarms).toBeGreaterThan(20);
     });
   });
 });

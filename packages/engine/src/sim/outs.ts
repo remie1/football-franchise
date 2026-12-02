@@ -275,14 +275,23 @@ export type BreakRule = "SET_OFF" | "NEAREST" | "FEWER" | "PARITY";
 /** What `breakSide` reads at an escape roll, every value the tick's own. */
 export interface BreakSideFacts {
   readonly tick: number;
-  /** The pick that offered ESCAPE was forced (`:movement`); false for a clean break-out (`:clean`). */
+  /** The pick that offered ESCAPE was forced (`:movement`, or step 7's `:alarm`); false for a clean break-out (`:clean`). */
   readonly forced: boolean;
-  /** The tick's live threats, the list the escape roll is handed. */
+  /**
+   * The tick's live threats, the list the escape roll is handed; under step 7's sight (step-7 plan
+   * §2.3) the ones among them he has registered.
+   */
   readonly threats: readonly ArrivalClock[];
   /** Every card rusher's side (`cardSidesAtSnap`). */
   readonly sides: ReadonlyMap<string, RunSide | undefined>;
   /** The d100 face of the pick that offered ESCAPE (its `pocket_movement` CHECK's `raw`). */
   readonly pickFace: number;
+  /**
+   * ADR-089 step 7 (step-7 plan §2.3; critique 2 item 11): the man whose alarm offered ESCAPE. Given,
+   * SET_OFF is his side alone (away from it when the card states one), in place of the threats
+   * inside must act's half second; left out at every other pick, as before step 7.
+   */
+  readonly setOffBy?: PlayerId;
 }
 
 const AWAY: Readonly<Record<RunSide, RunSide>> = { LEFT: "RIGHT", RIGHT: "LEFT" };
@@ -298,11 +307,19 @@ const AWAY: Readonly<Record<RunSide, RunSide>> = { LEFT: "RIGHT", RIGHT: "LEFT" 
  *  4. PARITY: by the parity of the pick's own d100 face, odd LEFT and even RIGHT (no new die; mirror
  *     balanced in distribution, CHOSEN in the design).
  * A clean break-out has nothing that set it off and starts at rule 2. Sides are `sides`' (D16).
+ *
+ * ADR-089 step 7 (step-7 plan §2.3; ADR-089:763): at an alarm SET_OFF is the alarm's own man
+ * (`setOffBy`), away from his side when the card states one, else rule 2 decides. Under his sight
+ * the caller hands in the threats he has registered, so SET_OFF at must act and NEAREST read only
+ * those ("Ties go away from the nearest registered threat").
  */
 export function breakSide(tunables: Tunables, f: BreakSideFacts): { readonly side: RunSide; readonly rule: BreakRule } {
   const sideOf = (t: ArrivalClock): RunSide | undefined => f.sides.get(String(t.rusher));
   const sided = f.threats.filter((t) => sideOf(t) !== undefined);
-  if (f.forced) {
+  if (f.setOffBy !== undefined) {
+    const own = f.sides.get(String(f.setOffBy));
+    if (own !== undefined) return { side: AWAY[own], rule: "SET_OFF" };
+  } else if (f.forced) {
     const setOff = new Set(sided.filter((t) => timeToArrival(t, f.tick) <= tunables.arrival.collapsingWithinSeconds).map(sideOf));
     const [only] = [...setOff];
     if (setOff.size === 1 && only !== undefined) return { side: AWAY[only], rule: "SET_OFF" };

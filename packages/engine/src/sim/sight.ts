@@ -57,22 +57,42 @@
  * gets no look and keeps step 6's leaf (`pocket.outs.caughtSeen`). Without the book (no LOOKS
  * registration: the part-alone arms, the all-off tree, every bundle before step 7) every threat
  * counts as registered and none of this runs. No die is drawn here.
+ *
+ * 2.3, THE ALARM, ITS LIST AND D36 (AM-4's alarm; AM-20 `approachTables`; ADR:814-827, :3006-3020).
+ * A man registered EARLY sets off one alarm a play, at the first decision after the look that
+ * registers him (`alarmMomentOf`): the snap look's on his first tick (`clock.firstTick`; the owner's
+ * "Yes, at the snap"), a beat look's on the tick he enters the list (s + 0.5), a top-of-tick look's on
+ * that tick, and a bull rusher's on the first status tick after his push window's first report (w +
+ * 0.5, so t_b - 0.5 when t_b is 1.5 s or later, else t_b), whether or not his threat is built yet. None
+ * for a man registered LATE, none for a registration after he came round behind (a pending alarm is
+ * dropped there), and under `men: WON_REP` (arm J2RW) none for a man whose registering threat no won
+ * rep created. An alarm due while his man is off the tick's list (his threat retired or reset) waits
+ * for his next threat and falls on the tick after the line battle creates it (critique 2 item 15). At
+ * the picks (plan §2's tick order, step 6, after the throw checks), on a forced tick every alarm due
+ * folds into must act's one pick (D36: counted fired, no `:alarm` CHECK); otherwise the alarms due
+ * are picked one at a time in D36's order (`d36Order`), each on `movement/t<tick>/<rusherId>:alarm`
+ * over his approach's table at urgency 0 (`rankApproachTable`), each seeing the moves before it
+ * (`afterMoves`). Under FIRST_LOOK (arm J2), and with no registration, the book registers each man by
+ * his first look's moment, with no die and no CHECK, EARLY with more than half a second left; 2.2's
+ * readers stay the looks' own (`sim/passPlay.ts` hands them the book only under LOOKS).
  */
 import type { PlayerId, PlayerState, Rng, RollModifier } from "@ff/contracts";
 import { getAttr } from "@ff/contracts";
 import { ATTR, TRAIT } from "../attrs.js";
 import { POCKET_SENSE_KIND } from "../events.js";
-import type { PlayEventLog, PocketSenseBand, PocketSenseEmission } from "../events.js";
+import type { PlayEventLog, PocketSenseBand, PocketSenseEmission, ThreatApproach } from "../events.js";
 import { fromOf } from "../resolve/approach.js";
 import { pushWindowApplies, pushWindowTicks } from "../resolve/beatClock.js";
 import type { BeatBands, ClockGrid, PushWindow } from "../resolve/beatClock.js";
 import { pocketStatusFor } from "../resolve/pocket.js";
 import type { PocketStatusRung } from "../resolve/pocket.js";
+import { appealFrom, climbLaneOpen } from "../resolve/pocketMovement.js";
+import type { ClimbLaneRule, ClimbLaneThreat, PocketResponse, ResponseAppeal } from "../resolve/pocketMovement.js";
 import { minTimeToArrival, nearestThreat, timeToArrival } from "../resolve/rushThreat.js";
 import type { ArrivalClock, RushThreat } from "../resolve/rushThreat.js";
 import { actorAttrModifier, compact, flatModifier, rollD100, tierFor, traitModifier } from "../rolls.js";
-import type { FeelTunables, LookCloseness, LooksRegistration, SightTunables, Tunables } from "../tunables.js";
-import type { DefensivePlayCall, RushMove } from "../types.js";
+import type { AlarmOption, AlarmTableEntry, AlarmTunables, FeelTunables, LookCloseness, LooksRegistration, SightTunables, Tunables } from "../tunables.js";
+import type { DefensivePlayCall, RushAlignment, RushMove } from "../types.js";
 import type { TickStatusInputs } from "./contactTick.js";
 import type { PocketForcing } from "./pocketRules.js";
 
@@ -88,17 +108,18 @@ export class Step7PartNotBuiltError extends Error {
 
 /**
  * Refuses, when the play starts, every step-7 leaf whose part has not landed (CHOSEN: a part that is
- * not built must not play as if it were off). Built so far: the registration by looks (2.1) and its
+ * not built must not play as if it were off). Built so far: the registration by looks (2.1), its
  * readers (2.2: the LOOKS registration's `latePenalty`, `never`, `readPenalty` and `seen`, each read
- * in play, arms J8 and J9 among them). Every part named below is still refused by name.
+ * in play, arms J8 and J9 among them), and the alarm with its list and D36 (2.3: `alarm`, its tables
+ * and its `men`, under LOOKS, under FIRST_LOOK, arm J2, or with no registration). Every part named
+ * below is still refused by name, so J0, JF and J2RW (whose tables name SLIDE_POCKET and SIDESTEP)
+ * wait for 2.4 and 2.5.
  */
 export function assertStep7Built(sight: SightTunables | undefined, feel: FeelTunables | undefined): void {
   if (sight !== undefined) {
     const kind = sight.registration?.kind;
-    if (kind === "FIRST_LOOK") throw new Step7PartNotBuiltError("the registration FIRST_LOOK (pocket.sight.registration)", "§2.3, arm J2");
     if (kind === "ONE_ROLL") throw new Step7PartNotBuiltError("the registration ONE_ROLL (pocket.sight.registration)", "§2.9, arm J10");
     const parts: readonly (readonly [keyof SightTunables, string])[] = [
-      ["alarm", "§2.3"],
       ["sidestep", "§2.4"],
       ["slide", "§2.5"],
       ["tieBreak", "§2.5"],
@@ -344,10 +365,7 @@ export function sightReadsOf<T extends ArrivalClock>(args: SightReadsArgs<T>): S
   const { tunables, registration, tick, sight } = args;
   const registered = args.threats.filter((t) => sight.sees(t.rusher));
   const minTtaRegistered = minTimeToArrival(registered, tick);
-  const setter = nearestThreat(
-    registered.filter((t) => timeToArrival(t, tick) <= tunables.arrival.collapsingWithinSeconds),
-    tunables.arrival.simultaneousArrivalPriority,
-  );
+  const setter = mustActSetter(tunables, registered, tick);
   const mustActsTick = args.forcing === "PER_RUSHER" && !args.mustActStood;
   const lateDelta = mustActsTick && setter !== undefined && sight.gradeOf(setter.rusher) === "LATE" ? registration.latePenalty.readCapacityDelta : 0;
   const readStatus =
@@ -358,10 +376,155 @@ export function sightReadsOf<T extends ArrivalClock>(args: SightReadsArgs<T>): S
   return { registered, minTtaRegistered, setter, lateDelta, readStatus, noDesperationThrow };
 }
 
+/**
+ * 2.2 and 2.3: the threat that sets must act by the half second among `registered`: the nearest within
+ * `arrival.collapsingWithinSeconds` (one already arrived among them), ties in the grid's order
+ * (`nearestThreat`: EDGE, then the rusher's id); `undefined` when none is. The LATE read penalty reads
+ * his grade (`sightReadsOf`); under the alarm must act's pick reads his approach's table.
+ */
+export function mustActSetter<T extends ArrivalClock>(tunables: Tunables, registered: readonly T[], tick: number): T | undefined {
+  return nearestThreat(
+    registered.filter((t) => timeToArrival(t, tick) <= tunables.arrival.collapsingWithinSeconds),
+    tunables.arrival.simultaneousArrivalPriority,
+  );
+}
+
+// --- 2.3, the alarm ---------------------------------------------------------------------------------
+
+/** 2.3: the seam that registered a man, which sets his alarm's moment (AM-4's alarm). */
+export type RegisteredBy = "SNAP" | "BEAT" | "TICK" | "PUSH" | "RETURN";
+
+/** 2.3: the clock an alarm's moment reads (`tunables.clock`). */
+export interface AlarmClock {
+  readonly firstTick: number;
+  readonly tickStepSeconds: number;
+}
+
+/**
+ * 2.3: the tick on which a man registered EARLY on `tick` by `by` has his alarm, the first decision
+ * after the look that registers him (AM-4; ADR:3006-3013): the snap look's on his first tick; a beat
+ * look's on the tick he enters the list, one step later; a top-of-tick look's on that tick; a bull
+ * rusher's on the first status tick after his push window's first report, one step later. A look
+ * after he came round behind sets off none (`undefined`).
+ */
+export function alarmMomentOf(by: RegisteredBy, tick: number, clock: AlarmClock): number | undefined {
+  switch (by) {
+    case "SNAP":
+      return clock.firstTick;
+    case "BEAT":
+    case "PUSH":
+      return Number((tick + clock.tickStepSeconds).toFixed(1));
+    case "TICK":
+      return tick;
+    case "RETURN":
+      return undefined;
+  }
+}
+
+/**
+ * 2.3: what became of a man's alarm: PENDING until its pick; FIRED by its own pick; FOLDED into must
+ * act's pick on the tick it fell on (D36: counted fired, no `:alarm` CHECK); DROPPED when he came round
+ * behind before it, or a pick left the pocket or ended the play first (M4 counts these).
+ */
+export type AlarmState = "PENDING" | "FIRED" | "FOLDED" | "DROPPED";
+
+/** 2.3: one alarm due at a pick. */
+export interface AlarmDue {
+  readonly rusher: PlayerId;
+  /** His record on the pick's list; `undefined` for a bull rusher whose threat is not on it yet. */
+  readonly threat: RushThreat | undefined;
+  /** The table his pick reads: his threat's approach, PUSH for a bull rusher with none on the list. */
+  readonly approach: ThreatApproach;
+  /** His threat's alignment, or his matchup's when he has none on the list (D36's tie). */
+  readonly alignment: RushAlignment;
+}
+
+/**
+ * D36's order for alarms that share a tick (ADR-089 §15.3): the nearest `etaTick` first (a bull
+ * rusher with no threat on the list after every man with one), then `priority`'s alignment
+ * (`arrival.simultaneousArrivalPriority`, EDGE), then the rusher's id, as `nearestThreat` orders a tie.
+ */
+export function d36Order(priority: RushAlignment): (a: AlarmDue, b: AlarmDue) => number {
+  return (a, b) => {
+    const ea = a.threat?.etaTick ?? Number.POSITIVE_INFINITY;
+    const eb = b.threat?.etaTick ?? Number.POSITIVE_INFINITY;
+    if (ea !== eb) return ea < eb ? -1 : 1;
+    if (a.alignment !== b.alignment) return a.alignment === priority ? -1 : b.alignment === priority ? 1 : 0;
+    return String(a.rusher).localeCompare(String(b.rusher));
+  };
+}
+
+/** 2.3: the response each built option of a table plays as (HOLD is today's stand-in, ESCAPE today's escape). */
+const TABLE_RESPONSE: Readonly<Partial<Record<AlarmOption, PocketResponse>>> = { HOLD: "STAND_IN", STEP_UP: "STEP_UP", ESCAPE: "ESCAPE" };
+
+/** What `rankApproachTable` ranks over. */
+export interface ApproachTableArgs {
+  readonly tunables: Tunables;
+  readonly qb: PlayerState;
+  /** The approach's table (`pocket.sight.alarm.tables`), in its written order. */
+  readonly table: readonly AlarmTableEntry[];
+  /** The urgency each appeal is computed at: 0 at the alarm, must act's at must act. */
+  readonly urgency: number;
+  /** The threats he has registered, as the climb lane reads them. */
+  readonly threats: readonly ClimbLaneThreat[];
+  readonly climbLane: ClimbLaneRule;
+  readonly stepUpsUsed: number;
+  /** Where the throwaway rule allows one: THROWAWAY comes last in the list at today's spec. */
+  readonly throwawayAvailable: boolean;
+  /** False when the play's one escape is spent (`pocket.outs.escapeCap`); left out, ESCAPE is offered. */
+  readonly escapeAvailable?: boolean;
+}
+
+/**
+ * 2.3 (AM-20 `approachTables`; ADR-089:822-827): a table's options as his preference list, best first.
+ * Each row's appeal is its own `appealFrom` spec at `urgency`; STEP_UP only with the climb lane open;
+ * ESCAPE only while his escape is not spent, with `noClimbLaneBonus` when the lane is shut, as today
+ * (the tables replace bases only); THROWAWAY at today's spec, appended last, where the throwaway rule
+ * allows it. Ties keep the written order, THROWAWAY last (a stable sort). SLIDE_POCKET and SIDESTEP
+ * are parts 2.5 and 2.4, refused before a play starts, so a table naming one never reaches here.
+ */
+export function rankApproachTable(a: ApproachTableArgs): ResponseAppeal[] {
+  const movement = a.tunables.pocketMovement;
+  const canClimb = climbLaneOpen(a.tunables, a.threats, a.stepUpsUsed, a.climbLane);
+  const scored: ResponseAppeal[] = [];
+  for (const row of a.table) {
+    const response = TABLE_RESPONSE[row.option];
+    if (response === undefined) throw new Error(`@ff/engine: an approach table names ${row.option}, whose part is not built yet (step-7 plan §2.4, §2.5)`);
+    if (response === "STEP_UP" && !canClimb) continue;
+    if (response === "ESCAPE" && a.escapeAvailable === false) continue;
+    let appeal = appealFrom(a.tunables, a.qb, row.appeal, a.urgency);
+    if (response === "ESCAPE" && !canClimb) appeal += movement.appeal.escape.noClimbLaneBonus;
+    scored.push({ response, appeal });
+  }
+  if (a.throwawayAvailable) scored.push({ response: "THROWAWAY", appeal: appealFrom(a.tunables, a.qb, movement.appeal.throwaway, a.urgency) });
+  if (scored.length === 0) throw new Error("@ff/engine: an approach table with no option open (every filed table names HOLD)");
+  return [...scored].sort((x, y) => y.appeal - x.appeal);
+}
+
+/**
+ * 2.3: the pick's list after a pick's moves (D36: each pick sees the moves before it): each man's
+ * record as the move left it, or none when it retired him, and every man the move did not touch as
+ * the list held him. `before` and `now` are every card rusher's record keyed by id, before and after
+ * the pick; no man joins the list here.
+ */
+export function afterMoves<T extends { readonly rusher: PlayerId }>(
+  list: readonly T[],
+  before: ReadonlyMap<string, T | undefined>,
+  now: ReadonlyMap<string, T | undefined>,
+): T[] {
+  return list.flatMap((t) => {
+    const key = String(t.rusher);
+    const is = now.get(key);
+    if (is === before.get(key)) return [t];
+    return is === undefined ? [] : [is];
+  });
+}
+
 // --- the book: his sight, rusher by rusher -----------------------------------------------------
 
 /** What he knows of one rusher (AM-4 `rule.looks.rusherNotRecord`: sight belongs to the rusher, not to a threat record). */
 interface RusherSight {
+  readonly rusher: PlayerId;
   registered: boolean;
   grade: SightGrade | undefined;
   registeredTick: number | undefined;
@@ -369,12 +532,26 @@ interface RusherSight {
   lastLookTick: number | undefined;
   /** He came round behind him: every later look carries the BEHIND term. */
   behind: boolean;
+  /** 2.3: his alarm, once one is set (none for a man registered LATE, after a return, or outside `men`). */
+  alarm: AlarmState | undefined;
+  /** 2.3: the tick his pending alarm is due; `undefined` while it waits for his next threat. */
+  alarmAt: number | undefined;
+  /** 2.3: set by his push window, so it falls at its moment whether or not his threat is on the list. */
+  alarmByPush: boolean;
+  /** 2.3: a won rep created a threat of his (the line battle's or a late block's, `noteCreation`): `men: WON_REP` reads it. */
+  wonRep: boolean;
 }
 
 /** What the book is built from, once a play. */
 export interface SightBookArgs {
   readonly tunables: Tunables;
-  readonly registration: LooksRegistration;
+  /**
+   * The looks (2.1). `undefined` registers each man by his first look's moment, with no die and no
+   * CHECK (2.3: FIRST_LOOK, arm J2, and the alarm with no registration).
+   */
+  readonly registration: LooksRegistration | undefined;
+  /** 2.3: the alarm, when the rules carry it. */
+  readonly alarm?: AlarmTunables;
   readonly qb: PlayerState;
   readonly sightRng: Rng;
   /** The play's call as played (the look's context; never read by a look). */
@@ -397,7 +574,10 @@ function byNearest(tick: number): (a: RushThreat, b: RushThreat) => number {
  * after the tick's threat list is built; the beat looks after the line battle; a bull rusher's
  * registration at his window's report in the line battle; the `:return` looks after a step-up's
  * delays. Every look asserts that the card declared the rusher's alignment, so no look reads a
- * position label (ADR-096's standing ruling, nothing by position).
+ * position label (ADR-096's standing ruling, nothing by position). 2.3: each EARLY registration sets
+ * his alarm's moment, and the picks ask the book which alarms are due (`alarmsDue`) and record what
+ * became of each (`fire`, `fold`, `dropAlarms`). With no registration of looks (FIRST_LOOK, or none,
+ * under the alarm) a look is the moment alone: it registers him with no die, no CHECK and no from-class.
  */
 export class SightBook implements SightView {
   private readonly men = new Map<string, RusherSight>();
@@ -413,7 +593,19 @@ export class SightBook implements SightView {
     const key = String(rusher);
     let s = this.men.get(key);
     if (s === undefined) {
-      s = { registered: false, grade: undefined, registeredTick: undefined, looks: 0, lastLookTick: undefined, behind: false };
+      s = {
+        rusher,
+        registered: false,
+        grade: undefined,
+        registeredTick: undefined,
+        looks: 0,
+        lastLookTick: undefined,
+        behind: false,
+        alarm: undefined,
+        alarmAt: undefined,
+        alarmByPush: false,
+        wonRep: false,
+      };
       this.men.set(key, s);
     }
     return s;
@@ -453,23 +645,37 @@ export class SightBook implements SightView {
     return this.men.get(String(rusher))?.looks ?? 0;
   }
 
+  /** Every look, a moment's included, is at a man whose alignment the card declares (step-7 plan §2.1: no step-7 rule reads a position label). */
+  private assertDeclared(rusher: PlayerId): void {
+    if (!this.declared.has(String(rusher))) {
+      throw new Error(`@ff/engine: a look at ${String(rusher)}, whose alignment the card does not declare (step-7 plan §2.1: no step-7 rule reads a position label)`);
+    }
+  }
+
   /** The from-class a look reads: BEHIND once he came round behind, else §4.0's by approach and the declared alignment. */
   private fromOfThreat(t: RushThreat, s: RusherSight): LookFrom {
-    if (!this.declared.has(String(t.rusher))) {
-      throw new Error(`@ff/engine: a look at ${String(t.rusher)}, whose alignment the card does not declare (step-7 plan §2.1: no step-7 rule reads a position label)`);
-    }
+    this.assertDeclared(t.rusher);
     if (s.behind) return "BEHIND";
     if (t.approach === undefined) throw new Error(`@ff/engine: a look at ${String(t.rusher)}, whose threat carries no approach`);
     return fromOf(t.approach, t.alignment);
   }
 
-  private look(t: RushThreat, tick: number, label: LookLabel): void {
+  private look(t: RushThreat, tick: number, label: LookLabel, by: RegisteredBy): void {
     const s = this.man(t.rusher);
     if (s.lastLookTick !== undefined && Math.abs(s.lastLookTick - tick) < TICK_EPSILON) return;
     if (t.etaTick <= tick + TICK_EPSILON) return;
+    const registration = this.args.registration;
+    if (registration === undefined) {
+      // 2.3 (FIRST_LOOK, and no registration, under the alarm): the look's moment registers him, EARLY
+      // with more than half a second left, with no die and no CHECK.
+      this.assertDeclared(t.rusher);
+      s.lastLookTick = tick;
+      this.register(s, remainingTenths(t.etaTick, tick) > LATE_WITHIN_TENTHS ? "EARLY" : "LATE", tick, by);
+      return;
+    }
     const look = drawLook({
       tunables: this.args.tunables,
-      registration: this.args.registration,
+      registration,
       qb: this.args.qb,
       rusher: t.rusher,
       from: this.fromOfThreat(t, s),
@@ -482,37 +688,59 @@ export class SightBook implements SightView {
     s.looks += 1;
     s.lastLookTick = tick;
     this.args.log.pocketSense(look.check);
-    if (look.registers) this.register(s, look.check.band === "EARLY" ? "EARLY" : "LATE", tick);
+    if (look.registers) this.register(s, look.check.band === "EARLY" ? "EARLY" : "LATE", tick, by);
   }
 
-  private register(s: RusherSight, band: SightGrade, tick: number): void {
+  /**
+   * Registers him; on his first registration, his grade and its tick. 2.3: a first registration EARLY,
+   * before he ever came round behind, sets his alarm at its moment (`alarmMomentOf`); under `men:
+   * WON_REP` (arm J2RW) only when a won rep created his threat, the line battle's or a late block's (a
+   * bull rusher's push window is a won rep's), so no man on the list at the snap, a free runner, has one.
+   */
+  private register(s: RusherSight, band: SightGrade, tick: number, by: RegisteredBy): void {
+    const first = s.grade === undefined;
     s.registered = true;
     if (s.grade === undefined) s.grade = band;
     if (s.registeredTick === undefined) s.registeredTick = tick;
+    const alarm = this.args.alarm;
+    if (alarm === undefined || !first || band !== "EARLY" || s.behind) return;
+    if (alarm.men === "WON_REP" && by !== "PUSH" && !s.wonRep) return;
+    const at = alarmMomentOf(by, tick, this.args.tunables.clock);
+    if (at === undefined) return;
+    s.alarm = "PENDING";
+    s.alarmAt = at;
+    s.alarmByPush = by === "PUSH";
   }
 
   /** The snap looks, at t0.0, for every threat on the list at the snap, nearest first (AM-4 `rule.looks.snap`). */
   snapLooks(threats: readonly RushThreat[]): void {
-    for (const t of [...threats].sort(byNearest(SNAP_LOOK_TICK))) this.look(t, SNAP_LOOK_TICK, "sense");
+    for (const t of [...threats].sort(byNearest(SNAP_LOOK_TICK))) this.look(t, SNAP_LOOK_TICK, "sense", "SNAP");
   }
 
   /** The top-of-tick looks: each live man not yet registered whose arrival is still ahead, nearest first (AM-4 `rule.looks.ticks`). */
   topOfTickLooks(tick: number, threats: readonly RushThreat[]): void {
     const due = threats.filter((t) => !this.isRegistered(t.rusher) && t.etaTick > tick + TICK_EPSILON);
-    for (const t of due.sort(byNearest(tick))) this.look(t, tick, "sense");
+    for (const t of due.sort(byNearest(tick))) this.look(t, tick, "sense", "TICK");
   }
 
   /**
    * A threat the line battle of `tick` created (not a record that replaced his live one, and not one
    * the clock retired at once): a beat look for him unless he is registered, drawn after the line
-   * battle (`beatLooks`).
+   * battle (`beatLooks`). 2.3: a won rep created his threat (`men: WON_REP` reads it); a registered
+   * man draws no look (critique 2 item 15), and an alarm of his that waits for his next threat falls
+   * on the tick after this one, when the new threat joins the list.
    */
   noteCreation(threat: RushThreat, tick: number): void {
     if (this.createdTick !== undefined && Math.abs(this.createdTick - tick) >= TICK_EPSILON) {
       throw new Error("@ff/engine: a beat look left over from an earlier line battle");
     }
     this.createdTick = tick;
-    if (this.isRegistered(threat.rusher)) return;
+    const s = this.man(threat.rusher);
+    s.wonRep = true;
+    if (s.registered) {
+      if (s.alarm === "PENDING" && s.alarmAt === undefined) s.alarmAt = Number((tick + this.args.tunables.clock.tickStepSeconds).toFixed(1));
+      return;
+    }
     this.created.push(threat);
   }
 
@@ -521,14 +749,14 @@ export class SightBook implements SightView {
     const created = this.created;
     this.created = [];
     this.createdTick = undefined;
-    for (const t of created.sort(byNearest(tick))) this.look(t, tick, "sense");
+    for (const t of created.sort(byNearest(tick))) this.look(t, tick, "sense", "BEAT");
   }
 
   /** A bull rusher's registration at his push window's first report: EARLY, with no look and no die (AM-4 `noLook.PUSH`). */
   registerPush(rusher: PlayerId, tick: number): void {
     const s = this.man(rusher);
     if (s.registered) return;
-    this.register(s, "EARLY", tick);
+    this.register(s, "EARLY", tick, "PUSH");
   }
 
   /**
@@ -536,14 +764,77 @@ export class SightBook implements SightView {
    * unregistered, every later look of his carries BEHIND, and he gets one `:return` look now on his
    * new remaining time unless he had a look on this tick already (AM-4 `rule.looks.return`). Each
    * comes with his threat after the move's delays, or none when the clock retired it (no look then).
+   * 2.3: an alarm of his still pending is dropped (none after a return).
    */
   cameRoundBehind(tick: number, men: readonly { readonly rusher: PlayerId; readonly threat: RushThreat | undefined }[]): void {
     for (const { rusher } of men) {
       const s = this.man(rusher);
       s.registered = false;
       s.behind = true;
+      if (s.alarm === "PENDING") this.endAlarm(s, "DROPPED");
     }
     const live = men.flatMap((m) => (m.threat === undefined ? [] : [m.threat]));
-    for (const t of live.sort(byNearest(tick))) this.look(t, tick, "return");
+    for (const t of live.sort(byNearest(tick))) this.look(t, tick, "return", "RETURN");
+  }
+
+  // --- 2.3, the alarm ---------------------------------------------------------------------------
+
+  /** 2.3: what became of his alarm; `undefined` when none was set. */
+  alarmOf(rusher: PlayerId): AlarmState | undefined {
+    return this.men.get(String(rusher))?.alarm;
+  }
+
+  /** 2.3: the tick his pending alarm is due, `undefined` when none is pending or it waits for his next threat. */
+  alarmDueAt(rusher: PlayerId): number | undefined {
+    const s = this.men.get(String(rusher));
+    return s?.alarm === "PENDING" ? s.alarmAt : undefined;
+  }
+
+  /**
+   * 2.3: the alarms due on `tick`, in D36's order (`d36Order`): each pending alarm due by now whose man
+   * is on the pick's `list` (with his record there), and each bull rusher's set by his push window, his
+   * threat on the list or not. A man due and off the list (his threat retired or reset) waits for his
+   * next threat (`noteCreation`). `alignmentOf` gives a man's alignment when he has no record on the list.
+   */
+  alarmsDue(tick: number, list: readonly RushThreat[], alignmentOf: (rusher: PlayerId) => RushAlignment): AlarmDue[] {
+    const due: AlarmDue[] = [];
+    for (const s of this.men.values()) {
+      if (s.alarm !== "PENDING" || s.alarmAt === undefined || s.alarmAt > tick + TICK_EPSILON) continue;
+      const threat = list.find((t) => String(t.rusher) === String(s.rusher));
+      if (threat === undefined && !s.alarmByPush) {
+        s.alarmAt = undefined;
+        continue;
+      }
+      const approach = threat === undefined ? "PUSH" : threat.approach;
+      if (approach === undefined) throw new Error(`@ff/engine: an alarm for ${String(s.rusher)}, whose threat carries no approach`);
+      due.push({ rusher: s.rusher, threat, approach, alignment: threat === undefined ? alignmentOf(s.rusher) : threat.alignment });
+    }
+    return due.sort(d36Order(this.args.tunables.arrival.simultaneousArrivalPriority));
+  }
+
+  /** 2.3: his alarm fired, by its own pick on `movement/t<tick>/<rusherId>:alarm`. */
+  fire(rusher: PlayerId): void {
+    this.endAlarm(this.pending(rusher), "FIRED");
+  }
+
+  /** 2.3 (D36): his alarm fell on must act's tick: counted fired, with no pick of its own and no CHECK. */
+  fold(rusher: PlayerId): void {
+    this.endAlarm(this.pending(rusher), "FOLDED");
+  }
+
+  /** 2.3: every alarm still pending dropped, after a pick that left the pocket or ended the play (M4 counts them). */
+  dropAlarms(): void {
+    for (const s of this.men.values()) if (s.alarm === "PENDING") this.endAlarm(s, "DROPPED");
+  }
+
+  private pending(rusher: PlayerId): RusherSight {
+    const s = this.men.get(String(rusher));
+    if (s?.alarm !== "PENDING") throw new Error(`@ff/engine: no alarm pending for ${String(rusher)}`);
+    return s;
+  }
+
+  private endAlarm(s: RusherSight, state: Exclude<AlarmState, "PENDING">): void {
+    s.alarm = state;
+    s.alarmAt = undefined;
   }
 }

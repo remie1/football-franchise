@@ -52,7 +52,7 @@ import { ARRIVAL_CONTEST_KIND, PlayEventLog } from "../events.js";
 import type { ArrivalContestEmission, QbHitRecord, Step7Recorder, ThreatApproach } from "../events.js";
 import { clamp, flatModifier, tierFor } from "../rolls.js";
 import { TUNABLES } from "../tunables.js";
-import type { LateBlockTunables, Tunables } from "../tunables.js";
+import type { AlarmTableEntry, LateBlockTunables, Tunables } from "../tunables.js";
 import type {
   ContestPosition,
   CoverageAssignment,
@@ -108,8 +108,8 @@ import {
 } from "./outs.js";
 import type { CaughtCatcher, CaughtFaces } from "./outs.js";
 import { ContactBook } from "./contactBook.js";
-import { assertStep7Built, pushRegistrationTick, SightBook, sightReadsOf } from "./sight.js";
-import type { SightReads } from "./sight.js";
+import { afterMoves, assertStep7Built, mustActSetter, pushRegistrationTick, rankApproachTable, SightBook, sightReadsOf } from "./sight.js";
+import type { AlarmDue, SightReads } from "./sight.js";
 import { arrivedInGridOrder, liveAtTick, onFreeRunClockAtContact, onFreeRunClockAtSnap, rebuiltTick, shedDelaySecondsOf } from "./contactTick.js";
 import type { TickStatusInputs } from "./contactTick.js";
 import { arrivalContest, contactFrom, secondArrival, tiltOf } from "../resolve/contact.js";
@@ -201,6 +201,7 @@ import {
   startsThreat,
   threatFromWonRep,
   threatGeometryOf,
+  urgencySteps,
   winMinMargin,
 } from "../resolve/rushThreat.js";
 import {
@@ -420,6 +421,24 @@ interface ScrambleState {
 }
 
 /**
+ * Where a pick's response left him (ADR-089 step 7, plan §2.3): still in the pocket, out of it (an
+ * escape), or with the play over (a sack, a throwaway). The caller ends the tick.
+ */
+type PickEnd = "IN_POCKET" | "LEFT" | "ENDED";
+
+/** What a pick's response reads besides the pick itself (ADR-089 step 7, plan §2.3). */
+interface PickAt {
+  /** A clean pick (step 5a's `:clean`): its STEP_UP restarts his reads, its escape is at urgency 0 and starts at D15's second rule. */
+  readonly clean: boolean;
+  /** The threat list the pick read: the tick's, or at an alarm the list after the moves before it (D36). Its escape roll is handed it. */
+  readonly list: readonly RushThreat[];
+  /** The men of `list` he has registered (all of it without the book): the side he breaks to reads them (`breakSide`). */
+  readonly registered: readonly RushThreat[];
+  /** The man whose alarm made the pick: an escape goes away from him first (`breakSide`'s SET_OFF). */
+  readonly setOffBy?: PlayerId;
+}
+
+/**
  * How this receiver is being played. Man is a person; zone is a CELL, which may
  * or may not have somebody standing in it — and "may not" is the whole point of
  * attacking a zone.
@@ -587,10 +606,31 @@ export function simulatePassPlayWith(
       (feelRules.guess !== "TRUTH" || feelRules.boxFeel !== "TRUTH" || feelRules.hemmed !== undefined || feelRules.grounding !== undefined));
   if (sightOn) assertStep7Built(sightRules, feelRules);
   const looks = sightOn && sightRules?.registration?.kind === "LOOKS" ? sightRules.registration : undefined;
+  /**
+   * 2.3 (plan §2.3; AM-20 `alarm`): the alarm, its tables and its men, when the sight block carries it.
+   * Under it the book is built whatever the registration: with LOOKS its looks register each man; with
+   * FIRST_LOOK (arm J2) or none, each man is registered by his first look's moment, with no die and no
+   * CHECK (`SightBook`).
+   */
+  const alarmRules = sightOn ? sightRules?.alarm : undefined;
   const sightBook =
-    looks === undefined
+    looks === undefined && alarmRules === undefined
       ? undefined
-      : new SightBook({ tunables, registration: looks, qb, sightRng: playRng.fork("sight"), defense: calls.defense, log });
+      : new SightBook({
+          tunables,
+          registration: looks,
+          ...(alarmRules === undefined ? {} : { alarm: alarmRules }),
+          qb,
+          sightRng: playRng.fork("sight"),
+          defense: calls.defense,
+          log,
+        });
+  /**
+   * 2.2's readers read the book under LOOKS only (plan §2, "How a part alone reads sight"): under
+   * FIRST_LOOK, or under the alarm with no registration, every threat counts as registered from his
+   * creation, as on H0, so must act, the read penalty, `seen` and the escape's terms read as at step 6.
+   */
+  const readBook = looks === undefined ? undefined : sightBook;
   /**
    * ADR-089 step 7 (plan §2.2; AM-20 `latePenalty`): must act stood when the last tick ended (that
    * tick's own value, or the rebuild's after a shed; false on a tick out of the pocket), so a tick on
@@ -1053,7 +1093,7 @@ export function simulatePassPlayWith(
    * came (`SightBook.gradeAtContact`, NEVER when he is not registered at that moment), read by
    * `QB_HIT.seen` and by the contest's tilt; without the book every contact is seen, as before step 7.
    */
-  const seenAtContact = (rusher: PlayerId): boolean => sightBook === undefined || sightBook.gradeAtContact(rusher) !== "NEVER";
+  const seenAtContact = (rusher: PlayerId): boolean => readBook === undefined || readBook.gradeAtContact(rusher) !== "NEVER";
   /** A `QB_HIT` (P7) for this threat: approach, from and seen on every hit; `rollRef` on a SHED or a SACK. */
   const qbHitOf = (t: RushThreat, phase: QbHitRecord["phase"], rollRef?: string): QbHitRecord => {
     if (book === undefined) throw new Error("@ff/engine: a QB_HIT outside a step-4 block");
@@ -1478,6 +1518,13 @@ export function simulatePassPlayWith(
     if (sightBook !== undefined) sightBook.cameRoundBehind(tick, roundBehind.map((m) => ({ rusher: m.rusher.bio.id, threat: m.threat })));
   };
 
+  /** ADR-089 step 7 (plan §2.3): a card rusher's alignment, D36's tie for a bull rusher whose alarm comes with no threat on the list. */
+  const alignmentOf = (rusher: PlayerId): RushAlignment => {
+    const m = matchups.find((x) => String(x.rusher.bio.id) === String(rusher));
+    if (m === undefined) throw new Error(`@ff/engine: an alarm for ${String(rusher)}, who is no card rusher`);
+    return m.alignment;
+  };
+
   // ADR-089 step 6 (plan §2.5; AM-13 `horizon`): under the rule the play runs one tick past the last
   // for a live scramble whose deadline is past it (`runsPastLastTick`); otherwise to the last tick.
   while (
@@ -1829,9 +1876,9 @@ export function simulatePassPlayWith(
     // this tick, known before the reads: must act's registered part, the LATE read penalty and the
     // status the read penalty reads (`sightReadsOf`). Without the book none of it runs.
     const sightReads: SightReads<RushThreat> | undefined =
-      sightBook === undefined || looks === undefined || pocket === undefined || statusInputs === undefined
+      readBook === undefined || looks === undefined || pocket === undefined || statusInputs === undefined
         ? undefined
-        : sightReadsOf({ tunables, registration: looks, forcing, tick, threats, sight: sightBook, mustActStood, published: pocket, statusInputs });
+        : sightReadsOf({ tunables, registration: looks, forcing, tick, threats, sight: readBook, mustActStood, published: pocket, statusInputs });
     // ADR-055 §6 point 3 — pursuit's own read-capacity constant, not
     // `pocket.readCapacityDelta` borrowed through a rung it no longer has.
     // ADR-089 step 7 (plan §2.2): under the book the pocket's delta is read from the status the read
@@ -1921,7 +1968,7 @@ export function simulatePassPlayWith(
       (forcing === "PER_RUSHER"
         ? mustActThreat(tunables, sightReads === undefined ? minTta : sightReads.minTtaRegistered, minTta)
         : forcesDecision(tunables, pocket));
-    if (sightBook !== undefined) mustActStood = forced;
+    if (readBook !== undefined) mustActStood = forced;
     // ADR-055 §6 point 4 — pursuit's own condition, not `pocket.forcesDecision`'s
     // list membership borrowed through a rung pursuit no longer has. See
     // `resolve/scramble.ts`'s `pursuitForcesDecision` for the derivation.
@@ -1965,13 +2012,13 @@ export function simulatePassPlayWith(
         tick,
         status: statusInputs,
         forcing,
-        ...(sightBook === undefined ? {} : { sees: (rusher: PlayerId) => sightBook.sees(rusher) }),
+        ...(readBook === undefined ? {} : { sees: (rusher: PlayerId) => readBook.sees(rusher) }),
       });
       threats = r.threats;
       minTta = r.minTta;
       pocket = r.pocket;
       forced = r.forced;
-      if (sightBook !== undefined) mustActStood = forced;
+      if (readBook !== undefined) mustActStood = forced;
       mustDecide =
         cleanPocket === undefined
           ? forced || tick >= budgetSeconds || readsUsed >= maxReads
@@ -2293,64 +2340,23 @@ export function simulatePassPlayWith(
     // ADR-089 step 7 (plan §2.2; critique 2 item 10): under the book the picks read the threats he has
     // registered, by the truth of their times: the urgency, the climb lane (shut by a registered FRONT
     // threat only) and `noClimbLaneBonus` (`rankResponses`). Without it, the tick's list, as today.
-    const pickThreats = sightBook === undefined ? threats : sightBook.registeredOf(threats);
-    let cleanPick: PocketMovementOutcome | undefined;
-    if (
-      !forced &&
-      cleanPocket !== undefined &&
-      (cleanPocket.move || cleanPocket.breakOut) &&
-      cleanExpiry({ mustDecide, forced, scrambling: scramble !== undefined, publishedStatus, contested: contestedThisTick })
-    ) {
-      const pick = { tunables, qb, tick, threats: pickThreats, climbLane, stepUpsUsed, moveOffered: cleanPocket.move && !cleanMoveUsed, movementRng };
-      // ADR-089 step 6 (plan §2.3; AM-13 `escapeCap`): under the cap ESCAPE is offered only while his
-      // one escape is not spent; without it, as at 5a.
-      const escapeOpen = escapeCap === undefined || escapeLeft(escapeCap, escapesSpent);
-      cleanPick = resolveCleanPick({ ...pick, escapeOffered: cleanPocket.breakOut && escapeOpen });
-      // ADR-089 step 6 (plan §2.3; AM-13 `spentChecklist`, by the owner's answer): THE SPENT CASE.
-      // On a clean expiry with his move used or not offered and his escape spent the pick offers
-      // nothing, and the answer's branch runs (`spentBranch`): a second escape offered at the pick,
-      // a throw on today's decision roll to the tick's candidates with no floor (a hold when he has
-      // read nobody), the path below as today, or a hold with no die, no throwaway and no
-      // CLOCK_EXPIRED, after which he keeps reading.
-      if (cleanPick === undefined && escapeCap !== undefined && cleanPocket.breakOut && !escapeOpen) {
-        const branch = spentBranch(escapeCap, escapeRolls);
-        if (branch === "SECOND_ESCAPE") {
-          cleanPick = resolveCleanPick({ ...pick, escapeOffered: true });
-        } else if (branch === "BELOW_30" && candidates.length > 0) {
-          outcome = throwTo(selectTarget(tunables, qb, candidates, qbReadRng.fork(`t${tick.toFixed(1)}:decision`)), outletId);
-          break;
-        } else if (branch !== "TODAYS_PATH") {
-          log.qbDecision("HOLD");
-          tick = Number((tick + tunables.clock.tickStepSeconds).toFixed(1));
-          continue;
-        }
-      }
-    }
-    if (forced || cleanPick !== undefined) {
-      const movement =
-        cleanPick ??
-        resolvePocketMovement({
-          tunables,
-          qb,
-          tick,
-          threats: pickThreats,
-          // ADR-089 step 3 (E5): FRONT under `pocket-1.s3` with `pocket.climbLane`; INTERIOR otherwise.
-          climbLane,
-          stepUpsUsed,
-          throwawayAvailable: inPocketThrowaway(),
-          // ADR-089 step 6 (plan §2.3): under the cap no ESCAPE once his one escape is spent.
-          ...(escapeCap === undefined ? {} : { escapeAvailable: escapeLeft(escapeCap, escapesSpent) }),
-          movementRng: movementRng.fork(`t${tick.toFixed(1)}:movement`),
-        });
-      log.check(movement.check);
-
+    const pickThreats = readBook === undefined ? threats : readBook.registeredOf(threats);
+    /**
+     * A pick's response, played: today's lines for STEP_UP, ESCAPE, THROWAWAY and STAND_IN, factored
+     * (ADR-089 step 7, plan §2.3) so that must act's pick, the clean pick and an alarm's run the same
+     * lines, each in the order it always had. It never advances the tick: it says where the response
+     * left him, in the pocket, out of it (an escape), or with the play over (a sack or a throwaway),
+     * and the caller ends the tick. `at.clean` is a clean pick (5a's `:clean`): its STEP_UP restarts his
+     * reads, its escape is at urgency 0 and starts at D15's second rule.
+     */
+    const respond = (movement: PocketMovementOutcome, at: PickAt): PickEnd => {
       if (movement.response === "STEP_UP") {
         climb();
         // ADR-089 step 5a (item d): after the climb, a clean move restarts his reads at the first
         // read, restates his count as the move tick plus a tick step plus the reset (D33), and gives
         // each read-order receiver past his break his window bump (D25), openness only. None of it
         // draws a die. A forced climb does none of it.
-        if (cleanPick !== undefined && cleanPocket !== undefined) {
+        if (at.clean && cleanPocket !== undefined) {
           cleanMoveUsed = true;
           const after = resetAfterMove(tunables, tick, cleanPocket.resetSeconds);
           readPointer = after.readPointer;
@@ -2365,20 +2371,28 @@ export function simulatePassPlayWith(
             }
           }
         }
-        tick = Number((tick + tunables.clock.tickStepSeconds).toFixed(1));
-        continue;
+        return "IN_POCKET";
       }
 
       if (movement.response === "ESCAPE") {
         // ADR-089 step 6 (plan §2.4, §2.6; D15): the side he breaks to, before the roll, only under a
         // part that reads it, from the tick's threats, the card's sides and the pick that offered
         // ESCAPE (a clean break-out starts at D15's second rule). No die. Pursuit's terms read it.
+        // ADR-089 step 7 (plan §2.3; critique 2 item 11): under the book from the threats he has
+        // registered, and at an alarm away from the alarm's own man first.
         const broke =
           outs === undefined || sidesAtSnap === undefined
             ? undefined
-            : breakSide(tunables, { tick, forced: cleanPick === undefined, threats, sides: sidesAtSnap, pickFace: movement.roll.raw });
-        /** The men the roll names (`threats` is what it is handed: last tick's, as §7.2's inputs are). */
-        const named = new Set(threats.map((t) => String(t.rusher)));
+            : breakSide(tunables, {
+                tick,
+                forced: !at.clean,
+                threats: at.registered,
+                sides: sidesAtSnap,
+                pickFace: movement.roll.raw,
+                ...(at.setOffBy === undefined ? {} : { setOffBy: at.setOffBy }),
+              });
+        /** The men the roll names (`at.list` is what it is handed: last tick's, as §7.2's inputs are). */
+        const named = new Set(at.list.map((t) => String(t.rusher)));
         const pursuitTerms =
           outs === undefined || sidesAtSnap === undefined || broke === undefined
             ? undefined
@@ -2401,25 +2415,26 @@ export function simulatePassPlayWith(
                   alignment: m.alignment,
                   blocked: !named.has(String(m.rusher.bio.id)) && m.threat === undefined && (m.blocker !== undefined || m.late !== undefined),
                 })),
-                threats,
+                threats: at.list,
                 sides: sidesAtSnap,
                 band: movement.band,
                 // ADR-089 step 7 (plan §2.2): under the book a live threat he has not registered is
                 // an unregistered man (15), not a live one (10), so no man is in both terms.
-                ...(sightBook === undefined ? {} : { sees: (rusher: PlayerId) => sightBook.sees(rusher) }),
+                ...(readBook === undefined ? {} : { sees: (rusher: PlayerId) => readBook.sees(rusher) }),
               });
         const terms = sideCatch === undefined ? pursuitTerms : { ...pursuitTerms, sideCatch };
         const escape = resolveScramble({
           tunables,
           qb,
           tick,
-          threats,
+          threats: at.list,
           scrambleRng: movementRng.fork(`t${tick.toFixed(1)}:scramble`),
           // ADR-089 step 5a (§4.6 "the break-out at urgency 0"; AM-9 `breakOut`): a break-out at a
           // clean pick is on a tick that published CLEAN, an unhurried tick, so its target carries
           // no urgency term (the clean pick's own rule, `resolveCleanPick`). A forced escape states
-          // none and computes its own, as today.
-          ...(cleanPick !== undefined ? { urgency: 0 } : {}),
+          // none and computes its own, as today, and so does an escape at an alarm (ADR-089 step 7,
+          // CHOSEN: the alarm's urgency 0 is its appeals', ADR:820, not the roll's).
+          ...(at.clean ? { urgency: 0 } : {}),
           // ADR-089 step 6 (plan §2.4, §2.7): Mobility's lighter weight and the pursuer, only under
           // pursuit; the side term and the blocked men as actors, only under the side-aware catch.
           ...(terms === undefined ? {} : { terms }),
@@ -2443,7 +2458,7 @@ export function simulatePassPlayWith(
           // tick because the quarterback closed the last of the distance himself.
           //
           // The pool is an intersection and both halves are load-bearing.
-          // `threats` is what `resolveScramble` was handed, so every man in it is
+          // `at.list` is what `resolveScramble` was handed, so every man in it is
           // an ACTOR of the check that just caught the quarterback — the
           // attribution is justified by a roll the stream already carries, never
           // by a name the roll did not mention, which is also why a rusher who
@@ -2504,21 +2519,20 @@ export function simulatePassPlayWith(
                       onFreeRunClockAtSnap: freeRunClockMen.has(String(liveMan.rusher.bio.id)),
                       // ADR-089 step 7 (plan §2.2; AM-20 `seen`): a live catcher is seen when he had
                       // registered him; a blocked one keeps step 6's leaf (`caughtSeen`).
-                      ...(sightBook === undefined ? {} : { seen: seenAtContact(liveMan.rusher.bio.id) }),
+                      ...(readBook === undefined ? {} : { seen: seenAtContact(liveMan.rusher.bio.id) }),
                     }
                   : undefined;
             if (with_ !== undefined && caughtContact(with_) === "SHED") {
               log.qbDecision("HOLD");
-              tick = Number((tick + tunables.clock.tickStepSeconds).toFixed(1));
-              continue;
+              return "IN_POCKET";
             }
           }
           outcome = sack(tick);
-          break;
+          return "ENDED";
         }
         if (escape.escaped) {
           // ADR-089 step 5a (D23 on the run): a break-out at a clean pick.
-          if (cleanPick !== undefined) cleanBreakOut = true;
+          if (at.clean) cleanBreakOut = true;
           scramble = {
             sinceTick: tick,
             // ADR-089 step 6 (plan §2.5; AM-13 `horizon`): under the rule the filed deadline, at most a
@@ -2577,13 +2591,11 @@ export function simulatePassPlayWith(
           // ADR-089 step 6 (plan §2.6; P11): under direction, the side he broke to, on this
           // SCRAMBLE and the contained HOLD below only (never the deadline's SCRAMBLE).
           log.qbDecision("SCRAMBLE", outs?.direction === true && broke !== undefined ? { direction: broke.side } : {});
-          tick = Number((tick + tunables.clock.tickStepSeconds).toFixed(1));
-          continue;
+          return "LEFT";
         }
         // CONTAINED: he tried to get out, got walled in, and lost the tick.
         log.qbDecision("HOLD", outs?.direction === true && broke !== undefined ? { direction: broke.side } : {});
-        tick = Number((tick + tunables.clock.tickStepSeconds).toFixed(1));
-        continue;
+        return "IN_POCKET";
       }
 
       if (movement.response === "THROWAWAY") {
@@ -2601,11 +2613,153 @@ export function simulatePassPlayWith(
           turnover: false,
           clockRunoff: tick + tunables.result.clockRunoff.throwaway,
         };
-        break;
+        return "ENDED";
       }
 
       // STAND_IN: he feels it, resets his feet, and keeps reading.
       log.qbDecision("HOLD");
+      return "IN_POCKET";
+    };
+    /**
+     * 2.3 (AM-20 `approachTables`; ADR:822-827): a pick ranked over an approach's table at `urgency`, on
+     * the threats he has registered (`read`), with today's climb lane, throwaway rule and escape cap.
+     */
+    const tablePick = (table: readonly AlarmTableEntry[], urgency: number, read: readonly RushThreat[], dice: Rng): PocketMovementOutcome =>
+      rollRankedResponse({
+        tunables,
+        qb,
+        ranked: rankApproachTable({
+          tunables,
+          qb,
+          table,
+          urgency,
+          threats: read,
+          climbLane,
+          stepUpsUsed,
+          throwawayAvailable: inPocketThrowaway(),
+          ...(escapeCap === undefined ? {} : { escapeAvailable: escapeLeft(escapeCap, escapesSpent) }),
+        }),
+        urgency,
+        movementRng: dice,
+      });
+    /**
+     * 2.3 (D36): the alarms due on a tick that is not forced, in D36's order, each one d100 on
+     * `movement/t<tick>/<rusherId>:alarm` over his approach's table at urgency 0 (ADR:820), its
+     * `pocket_movement` CHECK, then the response, as must act's would play it; an escape goes away from
+     * the alarm's own man (`breakSide`'s SET_OFF). Each pick sees the moves before it: the list after
+     * them (`afterMoves`), and the order and the men due read again on it. A pick that leaves the
+     * pocket or ends the play drops every alarm left (M4 counts them). One escape roll a tick (its
+     * `t<tick>:scramble` label is the tick's, CHOSEN): after one that kept him in the pocket the alarms
+     * left wait for the next tick's picks.
+     */
+    const soundAlarms = (first: readonly AlarmDue[]): PickEnd => {
+      if (alarmRules === undefined || sightBook === undefined) throw new Error("@ff/engine: an alarm outside the alarm block");
+      const records = (): Map<string, RushThreat | undefined> => new Map(matchups.map((m) => [String(m.rusher.bio.id), m.threat]));
+      let list: readonly RushThreat[] = threats;
+      let due: readonly AlarmDue[] = first;
+      for (let a = due[0]; a !== undefined; a = due[0]) {
+        const registered = readBook === undefined ? list : readBook.registeredOf(list);
+        const pick = tablePick(alarmRules.tables[a.approach], 0, registered, movementRng.fork(`t${tick.toFixed(1)}`).fork(`${String(a.rusher)}:alarm`));
+        sightBook.fire(a.rusher);
+        log.check(pick.check);
+        const before = records();
+        const end = respond(pick, { clean: false, list, registered, setOffBy: a.rusher });
+        if (end !== "IN_POCKET") {
+          sightBook.dropAlarms();
+          return end;
+        }
+        if (pick.response === "ESCAPE") return end;
+        list = afterMoves(list, before, records());
+        due = sightBook.alarmsDue(tick, list, alignmentOf);
+      }
+      return "IN_POCKET";
+    };
+    /**
+     * 2.3 (plan §2.3, "Must act"; AM-20 `approachTables`): under the alarm, must act's pick reads the
+     * table of the registered threat that set it (`mustActSetter`: the nearest within the half second,
+     * ties EDGE, then the rusher's id), at must act's urgency; with no registered man setting it (his
+     * arrival unregistered, a rebuild after a shed, or the count) today's appeals.
+     */
+    const mustActTable = (): readonly AlarmTableEntry[] | undefined => {
+      if (alarmRules === undefined) return undefined;
+      const setter = mustActSetter(tunables, pickThreats, tick);
+      if (setter === undefined) return undefined;
+      if (setter.approach === undefined) throw new Error(`@ff/engine: must act set by ${String(setter.rusher)}, whose threat carries no approach`);
+      return alarmRules.tables[setter.approach];
+    };
+
+    // ADR-089 step 7 (plan §2.3; §2's tick order, step 6; D36): THE ALARMS DUE ON THIS TICK, after the
+    // throw checks and the contact site, under the alarm only (`sim/sight.ts`). On a forced tick each
+    // folds into must act's one pick below (counted fired, no `:alarm` CHECK). Otherwise they are
+    // picked one at a time (`soundAlarms`), and after any alarm pick the tick ends, with no clean pick
+    // and no CLOCK_EXPIRED, as a movement HOLD ends it; the throw checks have already run.
+    if (alarmRules !== undefined && sightBook !== undefined) {
+      const due = sightBook.alarmsDue(tick, threats, alignmentOf);
+      if (forced) {
+        for (const a of due) sightBook.fold(a.rusher);
+      } else if (due.length > 0) {
+        if (soundAlarms(due) === "ENDED") break;
+        tick = Number((tick + tunables.clock.tickStepSeconds).toFixed(1));
+        continue;
+      }
+    }
+    let cleanPick: PocketMovementOutcome | undefined;
+    if (
+      !forced &&
+      cleanPocket !== undefined &&
+      (cleanPocket.move || cleanPocket.breakOut) &&
+      cleanExpiry({ mustDecide, forced, scrambling: scramble !== undefined, publishedStatus, contested: contestedThisTick })
+    ) {
+      const pick = { tunables, qb, tick, threats: pickThreats, climbLane, stepUpsUsed, moveOffered: cleanPocket.move && !cleanMoveUsed, movementRng };
+      // ADR-089 step 6 (plan §2.3; AM-13 `escapeCap`): under the cap ESCAPE is offered only while his
+      // one escape is not spent; without it, as at 5a.
+      const escapeOpen = escapeCap === undefined || escapeLeft(escapeCap, escapesSpent);
+      cleanPick = resolveCleanPick({ ...pick, escapeOffered: cleanPocket.breakOut && escapeOpen });
+      // ADR-089 step 6 (plan §2.3; AM-13 `spentChecklist`, by the owner's answer): THE SPENT CASE.
+      // On a clean expiry with his move used or not offered and his escape spent the pick offers
+      // nothing, and the answer's branch runs (`spentBranch`): a second escape offered at the pick,
+      // a throw on today's decision roll to the tick's candidates with no floor (a hold when he has
+      // read nobody), the path below as today, or a hold with no die, no throwaway and no
+      // CLOCK_EXPIRED, after which he keeps reading.
+      if (cleanPick === undefined && escapeCap !== undefined && cleanPocket.breakOut && !escapeOpen) {
+        const branch = spentBranch(escapeCap, escapeRolls);
+        if (branch === "SECOND_ESCAPE") {
+          cleanPick = resolveCleanPick({ ...pick, escapeOffered: true });
+        } else if (branch === "BELOW_30" && candidates.length > 0) {
+          outcome = throwTo(selectTarget(tunables, qb, candidates, qbReadRng.fork(`t${tick.toFixed(1)}:decision`)), outletId);
+          break;
+        } else if (branch !== "TODAYS_PATH") {
+          log.qbDecision("HOLD");
+          tick = Number((tick + tunables.clock.tickStepSeconds).toFixed(1));
+          continue;
+        }
+      }
+    }
+    if (forced || cleanPick !== undefined) {
+      const table = cleanPick === undefined ? mustActTable() : undefined;
+      const movement =
+        cleanPick ??
+        (table === undefined
+          ? resolvePocketMovement({
+              tunables,
+              qb,
+              tick,
+              threats: pickThreats,
+              // ADR-089 step 3 (E5): FRONT under `pocket-1.s3` with `pocket.climbLane`; INTERIOR otherwise.
+              climbLane,
+              stepUpsUsed,
+              throwawayAvailable: inPocketThrowaway(),
+              // ADR-089 step 6 (plan §2.3): under the cap no ESCAPE once his one escape is spent.
+              ...(escapeCap === undefined ? {} : { escapeAvailable: escapeLeft(escapeCap, escapesSpent) }),
+              movementRng: movementRng.fork(`t${tick.toFixed(1)}:movement`),
+            })
+          : tablePick(table, urgencySteps(tunables, minTimeToArrival(pickThreats, tick)), pickThreats, movementRng.fork(`t${tick.toFixed(1)}:movement`)));
+      log.check(movement.check);
+      const end = respond(movement, { clean: cleanPick !== undefined, list: threats, registered: pickThreats });
+      // ADR-089 step 7 (plan §2.3): under the alarm a pick that leaves the pocket or ends the play
+      // drops every alarm still pending, as an alarm's own pick does (M4 counts them). No die.
+      if (end !== "IN_POCKET" && alarmRules !== undefined) sightBook?.dropAlarms();
+      if (end === "ENDED") break;
       tick = Number((tick + tunables.clock.tickStepSeconds).toFixed(1));
       continue;
     }

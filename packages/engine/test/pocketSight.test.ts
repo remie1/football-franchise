@@ -16,9 +16,10 @@
  *    trees that reach each seam (late blocks, step-ups, records replaced, the fast beat), at its
  *    seam, in the rule's order and with the rule's terms; a PUSH man's registration at his window's
  *    first report; the same stream and records on a second run (rule 4, determinism).
- * 4. The roll audit (AM-4 `rollAudit`), its six items.
- * 5. Until the readers land (2.2) a play with the looks is the play without them, the looks in the
- *    recorder only; a tree carrying a part not built yet is refused when the play starts.
+ * 4. The roll audit (AM-4 `rollAudit`), its six items: these trees carry no alarm, so the alarm's two
+ *    (items 5 and 6) hold here as no `:alarm` at all; `pocketAlarm.test.ts` has them under the alarm.
+ * 5. A tree carrying a part not built yet is refused when the play starts; since 2.3 FIRST_LOOK and
+ *    the alarm play (`pocketAlarm.test.ts`), and J0, JF and J2RW wait for the sidestep (2.4).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRng, getAttr, playerId } from "@ff/contracts";
@@ -53,6 +54,8 @@ import { BEAT_CLOCK_WITH_WINDOW, PASS_FIXTURES, PUSH_WINDOW, buildBullRushScenar
 import { frontWithPicture, withPicture } from "./snapFixtures.js";
 import { withOuts } from "./step6Fixtures.js";
 import {
+  ALARM_TABLES_FILED,
+  ALARM_TABLES_J2,
   CONTACT_CHOICE_FILED,
   FEEL_FILED,
   FEEL_TRUTH,
@@ -886,7 +889,7 @@ describe("ADR-089 step 7, plan §2.1: the looks, restated from the stream", () =
 // --- 4. the roll audit --------------------------------------------------------------------------------
 
 describe("ADR-089 step 7, plan §2.1: the roll audit (AM-4 rollAudit)", () => {
-  it("each look is one pocket_sense CHECK, and the six filed items hold on every play (the alarm's two, items 5 and 6, before 2.3: no :alarm at all)", () => {
+  it("each look is one pocket_sense CHECK, and the six filed items hold on every play (the alarm's two, items 5 and 6: these trees carry no alarm, so no :alarm at all)", () => {
     const counts = { looks: 0, plays: 0, returns: 0, pushes: 0, senseAfterStepUp: 0, outOfPocketTicks: 0 };
     for (const { name, tunables, scenarios, seeds } of corpora()) {
       for (const [fixture, build] of scenarios) {
@@ -971,7 +974,8 @@ describe("ADR-089 step 7, plan §2.1: the roll audit (AM-4 rollAudit)", () => {
           }
           atSeq((play.events.at(-1)?.seq ?? -1) + 1);
           expect(k, where).toBe(parsed.length);
-          // (5) and (6), the alarm's: no :alarm label anywhere before 2.3 builds it.
+          // (5) and (6), the alarm's: these trees carry no alarm block, so no :alarm label anywhere (pocketAlarm.test.ts
+          // holds both under the alarm).
           expect(JSON.stringify(play), where).not.toContain(":alarm");
         }
       }
@@ -1054,20 +1058,32 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
     expect(refused).toBeGreaterThan(5);
   });
 
-  it("assertStep7Built: no block, an empty sight block, the feel at the truth, the looks and their readers' leaves (arms J8 and J9) pass; each part not built is named", () => {
+  it("assertStep7Built: no block, an empty sight block, the feel at the truth, the looks and their readers' leaves (arms J8 and J9), FIRST_LOOK and the alarm (arm J2, its men, under the looks or none) pass; each part not built is named", () => {
     expect(() => assertStep7Built(undefined, undefined)).not.toThrow();
     expect(() => assertStep7Built({}, FEEL_TRUTH)).not.toThrow();
     expect(() => assertStep7Built(SIGHT_LOOKS, FEEL_TRUTH)).not.toThrow();
     // 2.2 reads the LOOKS registration's own leaves, so J8's and J9's readings play (they were never refused:
-    // they are required fields of the registration, engine-2's reading 2).
+    // they are required fields of the registration, engine-2's reading 2), with the alarm since 2.3.
     for (const registration of [{ ...LOOKS_FILED, readPenalty: "REGISTERED_ONLY" as const }, { ...LOOKS_FILED, never: "LITERAL" as const }]) {
       expect(() => assertStep7Built({ registration }, FEEL_TRUTH)).not.toThrow();
-      expect(() => assertStep7Built({ registration, alarm: J0_TUNABLES.pocket.sight!.alarm! }, FEEL_TRUTH)).toThrow("pocket.sight.alarm is not built yet (step-7 plan §2.3)");
+      expect(() => assertStep7Built({ registration, alarm: { tables: ALARM_TABLES_J2 } }, FEEL_TRUTH)).not.toThrow();
     }
+    // 2.3: FIRST_LOOK alone, the alarm under it (arm J2), under the looks and with no registration, and its men (J2RW's leaf).
+    const built: readonly SightTunables[] = [
+      { registration: FIRST_LOOK },
+      { registration: FIRST_LOOK, alarm: { tables: ALARM_TABLES_J2 } },
+      { registration: LOOKS_FILED, alarm: { tables: ALARM_TABLES_J2 } },
+      { alarm: { tables: ALARM_TABLES_J2 } },
+      { registration: FIRST_LOOK, alarm: { tables: ALARM_TABLES_J2, men: "WON_REP" } },
+    ];
+    for (const block of built) expect(() => assertStep7Built(block, FEEL_TRUTH), JSON.stringify(block)).not.toThrow();
+    // J2RW's own block: its full tables name SLIDE_POCKET and SIDESTEP, so it carries both parts (the dials refuse the
+    // tables without them) and is refused by the first, the sidestep, as J0 and JF are.
+    const j2rw: SightTunables = { registration: FIRST_LOOK, alarm: { tables: ALARM_TABLES_FILED, men: "WON_REP" }, sidestep: SIDESTEP_FILED, slide: SLIDE_FILED };
+    expect(() => assertStep7Built(j2rw, FEEL_TRUTH)).toThrow("pocket.sight.sidestep is not built yet (step-7 plan §2.4)");
+    expect(() => assertStep7Built(J0_TUNABLES.pocket.sight!, FEEL_TRUTH)).toThrow("pocket.sight.sidestep is not built yet (step-7 plan §2.4)");
     const sight: readonly (readonly [SightTunables, string])[] = [
-      [{ registration: FIRST_LOOK }, "the registration FIRST_LOOK (pocket.sight.registration) is not built yet (step-7 plan §2.3, arm J2)"],
       [{ registration: ONE_ROLL_FILED }, "the registration ONE_ROLL (pocket.sight.registration) is not built yet (step-7 plan §2.9, arm J10)"],
-      [{ registration: LOOKS_FILED, alarm: J0_TUNABLES.pocket.sight!.alarm! }, "pocket.sight.alarm is not built yet (step-7 plan §2.3)"],
       [{ registration: LOOKS_FILED, sidestep: SIDESTEP_FILED }, "pocket.sight.sidestep is not built yet (step-7 plan §2.4)"],
       [{ registration: LOOKS_FILED, slide: SLIDE_FILED }, "pocket.sight.slide is not built yet (step-7 plan §2.5)"],
       [{ tieBreak: "SLIDE_SIDE_THEN_FIRST_READ" }, "pocket.sight.tieBreak is not built yet (step-7 plan §2.5)"],
@@ -1094,7 +1110,7 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
     const notBuilt: readonly (readonly [string, Tunables])[] = [
       ["J0", J0_TUNABLES],
       ["JF", JF_TUNABLES],
-      ["FIRST_LOOK", withStep7(S7W_TUNABLES, { sight: { registration: FIRST_LOOK } })],
+      ["J2RW", withStep7(S7W_TUNABLES, { sight: { registration: FIRST_LOOK, alarm: { tables: ALARM_TABLES_FILED, men: "WON_REP" }, sidestep: SIDESTEP_FILED, slide: SLIDE_FILED } })],
       ["ONE_ROLL", withStep7(S7W_TUNABLES, { sight: { registration: ONE_ROLL_FILED } })],
       ["signs", withStep7(S7W_TUNABLES, { sight: { signs: { poiseOffHold: true } } })],
       ["the feel's hemmed-in pick", withStep7(S7W_TUNABLES, { sight: {}, feel: { guess: "TRUTH", boxFeel: "TRUTH", hemmed: HEMMED_FILED } })],
@@ -1105,7 +1121,11 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
       expect(r.records, name).toEqual([]);
     }
     // An ungated part is refused with the build's own petitions too: a game could carry it, so it must not play as if it were off.
-    expect(() => simulatePassPlay(state, declared, "not-built", withStep7(S7W_TUNABLES, { sight: { registration: FIRST_LOOK } }))).toThrow(Step7PartNotBuiltError);
+    expect(() => simulatePassPlay(state, declared, "not-built", withStep7(S7W_TUNABLES, { sight: { stepUpSizing: { yardsPerSecond: 7, walk: "ARC_OR_EDGE_NOT_THROUGH" } } }))).toThrow(
+      "pocket.sight.stepUpSizing is not built yet",
+    );
+    // Since 2.3 FIRST_LOOK alone, ungated, plays under the build's own petitions: with no alarm nothing reads its book.
+    expect(() => simulatePassPlay(state, declared, "not-built", withStep7(S7W_TUNABLES, { sight: { registration: FIRST_LOOK } }))).not.toThrow();
     expect(() => simulatePassPlay(state, declared, "not-built", withStep7(S7W_TUNABLES, { sight: { tieBreak: "SLIDE_SIDE_THEN_FIRST_READ" } }))).toThrow(
       "pocket.sight.tieBreak is not built yet",
     );

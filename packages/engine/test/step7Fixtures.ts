@@ -27,9 +27,11 @@
  * `simulatePassPlayWith`'s `under`; `recorder7()` keeps them in order with where each stands.
  *
  * `SIGHT_LOOKS` is the registration by looks alone (arm J1's block) and `J1_TUNABLES` carries it on
- * `S7W_TUNABLES`. A look asserts that the card declared the alignment it reads (step-7 plan §2.1), and
- * the hand-built fixtures leave it out, so `withDeclaredAlignments` declares on each rusher the
- * alignment the engine resolves for him anyway: the same play.
+ * `S7W_TUNABLES`; `SIGHT_J2` is arm J2's (FIRST_LOOK and the alarm at J2's tables), `J2_TUNABLES` on
+ * H0's tree and `J2W_TUNABLES` on `S7W_TUNABLES`, and `SIGHT_J2_WON_REP` adds J2RW's `men`. A look
+ * asserts that the card declared the alignment it reads (step-7 plan §2.1), and the hand-built
+ * fixtures leave it out, so `withDeclaredAlignments` declares on each rusher the alignment the engine
+ * resolves for him anyway: the same play.
  */
 import type { MatchEventEnvelope } from "@ff/contracts";
 import type {
@@ -216,6 +218,17 @@ export const J0_TUNABLES: Tunables = withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEE
 export const JF_TUNABLES: Tunables = withStep7(J0_TUNABLES, { feel: FEEL_FILED });
 /** P-18c's tree: an empty sight block, the feel at the truth, step 6's SEEN kept. */
 export const ALL_OFF_S7_TUNABLES: Tunables = withStep7(S7W_TUNABLES, { sight: {}, feel: FEEL_TRUTH });
+/** Arm J2's block ("alarm alone", plan §2.3): FIRST_LOOK and the alarm at J2's tables, every man and no other part. */
+export const SIGHT_J2: SightTunables = Object.freeze({ registration: FIRST_LOOK, alarm: Object.freeze({ tables: ALARM_TABLES_J2 }) });
+/** J2 on H0's tree (`S7_TUNABLES`, PER_RUSHER forcing; needs the picture): SEEN kept, as J2 carries no looks. */
+export const J2_TUNABLES: Tunables = withStep7(S7_TUNABLES, { sight: SIGHT_J2 });
+/** J2's block on `S7W_TUNABLES` (shape S with the push window, no picture): the bull rusher's alarm at his window. */
+export const J2W_TUNABLES: Tunables = withStep7(S7W_TUNABLES, { sight: SIGHT_J2 });
+/**
+ * J2's block with J2RW's leaf, `men: WON_REP`, at J2's tables: J2RW's own full tables name SLIDE_POCKET and
+ * SIDESTEP, refused until 2.4 and 2.5 land, so its men are tested on J2's (plan §2.3, "Its test").
+ */
+export const SIGHT_J2_WON_REP: SightTunables = Object.freeze({ registration: FIRST_LOOK, alarm: Object.freeze({ tables: ALARM_TABLES_J2, men: "WON_REP" as const }) });
 
 /** Every petition granted, step 7's P13, P14, P15, P22, P23 and P24 included (and step 6's P21). */
 export const GRANTED_S7: ContractPetitions = Object.freeze({ ...GRANTED_S6, P13: true, P14: true, P15: true, P22: true, P23: true, P24: true });
