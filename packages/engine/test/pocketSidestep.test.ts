@@ -16,13 +16,17 @@
  *    FREE, ARC or THROUGH man within 1.0 s, once a play, never after a contest on its tick); the
  *    QB_DECISION SIDESTEP and then the `:dodge` CHECK; whom it is against (must act's setter, the
  *    alarm's own man); a win (DELAYED by the speed's delay naming the `:dodge` CHECK, no QB_HIT, not a
- *    shed, BEHIND at his later contact, unregistered and looked for again with `:return`); F-04's two
- *    readings; a loss (ARRIVED at the dodge tick before the `:contest`, contact on that tick with no
+ *    shed, BEHIND at his later contact, unregistered and looked for again with `:return`, or not when he
+ *    had a look on that tick or the delay retired him past the clock); a man he dodged comes from BEHIND
+ *    at the climb lane (the next pick offers STEP_UP when no other FRONT threat shuts it; ADR-089 step 7
+ *    plan §2.6, the side review's outcomes-2) and at a caught escape (one fixture play; outcomes-3);
+ *    F-04's two readings; a loss (ARRIVED at the dodge tick before the `:contest`, contact on that tick with no
  *    contact choice, M6's contact man the QB_HIT's); J3 is H0 until a SIDESTEP is offered; the gate,
  *    the contact block, the renderer and the same stream twice (rule 4).
  *
  * Ratings are named by registry id (agility, awareness, speed). The counts each test asserts a floor
- * for are MEASURED on these seeds when the test was written (the stage note, part-2.4.md, gives them).
+ * for are MEASURED on these seeds when the test was written (the stage notes, part-2.4.md and, for the
+ * climb lane, the caught escape and the missing `:return`, part-2.6.md, give them).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -51,6 +55,15 @@ vi.mock("../src/sim/sight.js", async (importOriginal) => {
 });
 vi.mock("../src/resolve/pocketMovement.js", async (importOriginal) => {
   const real = await importOriginal<typeof import("../src/resolve/pocketMovement.js")>();
+  /** What a pick's ranking read at the climb lane, and what it offered (the side review's outcomes-2). */
+  const lane = (args: Parameters<typeof real.rankResponses>[0], ranked: readonly { readonly response: string }[]) => ({
+    kind: "lane",
+    tick: args.tick,
+    climbLane: String(args.climbLane),
+    stepUpsUsed: args.stepUpsUsed,
+    threats: args.threats.map((t) => ({ rusher: String(t.rusher), approach: t.approach, alignment: t.alignment, behind: t.behind === true })),
+    offered: ranked.map((r) => r.response),
+  });
   return {
     ...real,
     rollRankedResponse: vi.fn((args: Parameters<typeof real.rollRankedResponse>[0]) => {
@@ -58,7 +71,14 @@ vi.mock("../src/resolve/pocketMovement.js", async (importOriginal) => {
       H.seq.push({ kind: "pick", label: result.roll.rngLabel, urgency: args.urgency, ranked: args.ranked, response: result.response });
       return result;
     }),
+    rankResponses: vi.fn((args: Parameters<typeof real.rankResponses>[0]) => {
+      const result = real.rankResponses(args);
+      H.seq.push(lane(args, result.ranked));
+      return result;
+    }),
     resolvePocketMovement: vi.fn((args: Parameters<typeof real.resolvePocketMovement>[0]) => {
+      // Today's pick ranks inside the module; the same ranking, read again (no die), is what it offered.
+      H.seq.push(lane(args, real.rankResponses(args).ranked));
       const result = real.resolvePocketMovement(args);
       H.seq.push({ kind: "today", label: result.roll.rngLabel, response: result.response });
       return result;
@@ -73,6 +93,7 @@ import { renderPlay } from "../src/debug/renderPlay.js";
 import { PetitionNotInContractsError } from "../src/events.js";
 import type { Step7Recorder, ThreatApproach } from "../src/events.js";
 import { simulatePassPlay } from "../src/index.js";
+import { fromOf } from "../src/resolve/approach.js";
 import { contactFrom, dodgeContest } from "../src/resolve/contact.js";
 import { appealFrom } from "../src/resolve/pocketMovement.js";
 import type { ClimbLaneThreat, ResponseAppeal } from "../src/resolve/pocketMovement.js";
@@ -81,7 +102,7 @@ import { simulatePassPlayWith } from "../src/sim/passPlay.js";
 import { dodgeDelaySeconds, rankApproachTable, rankWithSidestep, sidestepOpen } from "../src/sim/sight.js";
 import type { SightBook, SightGrade, SightView } from "../src/sim/sight.js";
 import type { AlarmTableEntry, Tunables } from "../src/tunables.js";
-import type { MatchGameState, PlayCalls } from "../src/types.js";
+import type { MatchGameState, PlayCalls, RushAlignment } from "../src/types.js";
 import { buildScenario, makePlayer } from "./fixtures.js";
 import { PASS_FIXTURES, buildBullRushScenario } from "./pocketTunables.js";
 import { frontWithPicture, withPicture } from "./snapFixtures.js";
@@ -183,6 +204,11 @@ interface Seen {
   readonly urgency?: number;
   readonly ranked?: readonly { readonly response: string; readonly appeal: number }[];
   readonly response?: string;
+  /** A "lane" entry: the climb lane rule the ranking read, the step-ups used, its threats (a man he dodged marked behind) and what it offered. */
+  readonly climbLane?: string;
+  readonly stepUpsUsed?: number;
+  readonly threats?: readonly { readonly rusher: string; readonly approach: ThreatApproach | undefined; readonly alignment: RushAlignment; readonly behind: boolean }[];
+  readonly offered?: readonly string[];
 }
 interface Played {
   readonly arm: Arm;
@@ -616,9 +642,10 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
     expect(behind).toBeGreaterThan(2);
   });
 
-  it("a won dodge under the looks: he comes round behind unregistered and is looked for again, his :return look on the dodge tick from BEHIND (or none when he had a look on that tick), then a :sense look from BEHIND each later tick until one registers him", () => {
+  it("a won dodge under the looks: he comes round behind unregistered and is looked for again, his :return look on the dodge tick from BEHIND (or none, when he had a look on that tick already or the dodge's delay carried him past clock.maxTick and retired him), then a :sense look from BEHIND each later tick until one registers him", () => {
     let returns = 0;
     let lookedAlready = 0;
+    let retired = 0;
     let senses = 0;
     for (const p of corpus().filter((x) => x.arm.kind === "LOOKS")) {
       for (const d of dodgesOf(p.events)) {
@@ -633,9 +660,21 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
           expect(p.atReturn.find((x) => x.label.endsWith(label))?.sees, p.where).toBe(false);
           returns += 1;
         } else {
-          // AM-4 `rule.looks.return`: no :return when he had a look on this tick already.
-          expect(p.records.some((r) => r.kind === "pocketSense" && r.payload.roll.rngLabel.includes(`/sight/t${d.tick.toFixed(1)}/${d.rusher}:`)), p.where).toBe(true);
-          lookedAlready += 1;
+          // No :return, for one of two causes. AM-4 `rule.looks.return`: he had a look on this tick already.
+          // Or the dodge's delay carried his arrival past clock.maxTick: he is retired right after the
+          // dodge's DELAYED (RESET, before he could come round behind), so there is no one to look for.
+          const looked = p.records.some((r) => r.kind === "pocketSense" && r.payload.roll.rngLabel.includes(`/sight/t${d.tick.toFixed(1)}/${d.rusher}:`));
+          const [delayed, after] = [p.events[d.index + 1], p.events[d.index + 2]];
+          const pastClock =
+            delayed?.event.type === "RUSH_THREAT" &&
+            delayed.event.payload.state === "DELAYED" &&
+            delayed.event.payload.etaTick > p.arm.tunables.clock.maxTick &&
+            after?.event.type === "RUSH_THREAT" &&
+            String(after.event.payload.rusher) === d.rusher &&
+            after.event.payload.state === "RESET";
+          expect(looked || pastClock, p.where).toBe(true);
+          if (looked) lookedAlready += 1;
+          else retired += 1;
         }
         // His later looks are :sense looks, one a tick and each from BEHIND, until one registers him.
         const later = p.records.flatMap((r) =>
@@ -651,11 +690,84 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
         });
       }
     }
-    // MEASURED (part-2.4.md): 89 :return looks and 73 later :sense looks; a look already drawn on the
-    // dodge tick was not reached.
+    // MEASURED (part-2.4.md): 89 :return looks and 73 later :sense looks; neither cause of a missing
+    // :return was reached on these seeds (part-2.6.md).
     expect(returns).toBeGreaterThan(5);
-    expect(returns + lookedAlready).toBeGreaterThan(5);
     expect(senses).toBeGreaterThan(20);
+  });
+
+  it("a man he dodged comes from BEHIND at the climb lane (the side review's outcomes-2): after a won dodge against a man who is FRONT on the card, the next pick that reads him marks him BEHIND, and under FRONT offers STEP_UP when no other FRONT threat is live and a step-up is left; under INTERIOR, today's lane by alignment, the mark is not read", () => {
+    const max = J3_TUNABLES.pocketMovement.stepUp.maxPerPlay;
+    let marked = 0;
+    let offered = 0;
+    let shutByOther = 0;
+    let interior = 0;
+    for (const p of corpus()) {
+      const lanes = p.seq.filter((s) => s.kind === "lane");
+      for (const d of dodgesOf(p.events)) {
+        if (d.band !== "QB_DODGES") continue;
+        const next = lanes.find((l) => l.tick! > d.tick + 1e-9 && l.threats!.some((t) => t.rusher === d.rusher));
+        if (next === undefined) continue;
+        const man = next.threats!.find((t) => t.rusher === d.rusher)!;
+        expect(man.behind, p.where).toBe(true);
+        if (man.approach === undefined || fromOf(man.approach, man.alignment) !== "FRONT") continue;
+        marked += 1;
+        if (next.climbLane === "INTERIOR") {
+          // Today's rule reads alignment only: a dodged INTERIOR man still shuts it, a dodged EDGE man never did.
+          const shut = next.threats!.some((t) => t.alignment === "INTERIOR") || next.stepUpsUsed! >= max;
+          expect(next.offered!.includes("STEP_UP"), p.where).toBe(!shut);
+          interior += 1;
+          continue;
+        }
+        const otherFront = next.threats!.some((t) => t.rusher !== d.rusher && !t.behind && t.approach !== undefined && fromOf(t.approach, t.alignment) === "FRONT");
+        if (otherFront || next.stepUpsUsed! >= max) {
+          expect(next.offered!.includes("STEP_UP"), p.where).toBe(false);
+          shutByOther += 1;
+        } else {
+          expect(next.offered!.includes("STEP_UP"), p.where).toBe(true);
+          offered += 1;
+        }
+      }
+    }
+    // MEASURED (part-2.6.md): 32 FRONT men read after a won dodge, 12 picks offering STEP_UP, 6 shut by another
+    // FRONT man or the cap, 14 under INTERIOR.
+    expect(marked).toBeGreaterThan(15);
+    expect(offered).toBeGreaterThan(5);
+    expect(shutByOther + interior).toBeGreaterThan(5);
+  });
+
+  it("a man he dodged who catches his escape comes from BEHIND (the side review's outcomes-3): every QB_HIT by a man he dodged, on a tick where a scramble CHECK caught him, states BEHIND; one fixture play makes it happen", () => {
+    // The corpus has none on its seeds (MEASURED): a dodged man is delayed, so another is nearer when he
+    // escapes. The fixture play: J3's block on shape S, the bull rusher, seed sidestep-1056, the first such
+    // play in 1,500 seeds a fixture on the three sidestep trees (MEASURED, part-2.6.md): he wins a dodge,
+    // escapes, and the man he dodged catches him.
+    const j3w = ARMS.find((a) => a.kind === "J3" && a.tunables === J3W_TUNABLES)!;
+    const fixture = played(j3w, "bull rush", buildBullRushScenario, "sidestep-1056");
+    let caught = 0;
+    let inFixture = 0;
+    for (const p of [...corpus(), fixture]) {
+      const won = dodgesOf(p.events).filter((d) => d.band === "QB_DODGES");
+      if (won.length === 0) continue;
+      const ticks = ticksOf(p.events);
+      p.events.forEach((e, i) => {
+        if (e.event.type !== "QB_HIT") return;
+        const rusher = String(e.event.payload.rusher);
+        const d = won.find((x) => x.rusher === rusher && x.index < i);
+        if (d === undefined) return;
+        // The catch: a scramble CHECK on this tick, after the dodge, that caught him (CAUGHT_FROM_BEHIND, then his ARRIVED).
+        const k = p.events.findIndex(
+          (c, j) => j > d.index && j < i && near(ticks[j]!, ticks[i]!) && c.event.type === "CHECK" && c.event.payload.checkKind === "scramble" && c.event.payload.band === "CAUGHT_FROM_BEHIND",
+        );
+        if (k < 0) return;
+        if (!p.events.slice(k + 1, i).some((x) => x.event.type === "RUSH_THREAT" && String(x.event.payload.rusher) === rusher && x.event.payload.state === "ARRIVED")) return;
+        expect(e.event.payload.from, p.where).toBe("BEHIND");
+        caught += 1;
+        if (p === fixture) inFixture += 1;
+      });
+    }
+    // MEASURED (part-2.6.md): 1, the fixture play's.
+    expect(inFixture).toBeGreaterThan(0);
+    expect(caught).toBeGreaterThanOrEqual(inFixture);
   });
 
   it("F-04: a DELAYED that is not after a won dodge keeps the threat's own rollRef, and the dodged man's publications after the dodge's DELAYED never name the :dodge CHECK", () => {

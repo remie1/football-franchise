@@ -72,6 +72,12 @@ export type ClimbLaneRule = "INTERIOR" | ClimbLaneTunables;
  */
 export interface ClimbLaneThreat extends ArrivalClock {
   readonly approach?: ThreatApproach;
+  /**
+   * ADR-089 step 7 (plan §2.6 with §2.4; ADR:375): he won a SIDESTEP against this man on this play,
+   * so the man comes from BEHIND and shuts no FRONT lane. Set only under the sidestep leaf, for the
+   * men he dodged (`sim/passPlay.ts`); absent everywhere else, so no other lane reading moves.
+   */
+  readonly behind?: boolean;
 }
 
 export interface PocketMovementArgs {
@@ -151,6 +157,9 @@ export function appealFrom(
  * first way reads the threat's from-class instead of its alignment, so an EDGE man coming THROUGH
  * (a looper the line never touched, a twist's penetrator) closes the lane too, and an INTERIOR man
  * coming round the SIDE (ARC) does not. Under INTERIOR, today's rule, unchanged.
+ *
+ * ADR-089 step 7 (plan §2.6; ADR:375, :833): under FRONT a man he dodged (`behind`) comes from BEHIND
+ * and shuts no lane, whatever his approach; INTERIOR reads alignment only and does not read it.
  */
 export function climbLaneOpen(
   tunables: Tunables,
@@ -166,7 +175,7 @@ export function climbLaneOpen(
         `@ff/engine: the climb lane rule FRONT (pocket.climbLane) read ${String(t.rusher)}'s threat with no approach; every pocket-1 threat carries one (P4)`,
       );
     }
-    return fromOf(t.approach, t.alignment) === "FRONT";
+    return t.behind !== true && fromOf(t.approach, t.alignment) === "FRONT";
   });
 }
 

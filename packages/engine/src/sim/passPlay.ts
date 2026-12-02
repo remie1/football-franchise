@@ -1152,6 +1152,14 @@ export function simulatePassPlayWith(
    * later contact. Empty under every rule set without the sidestep leaf, so no `from` changes there.
    */
   const dodgedMen = new Set<string>();
+  /**
+   * ADR-089 step 7 (plan §2.6 with §2.4; ADR:375, :833; the side review's outcomes-2): a man he dodged
+   * comes from BEHIND, so on the list a pick reads he is marked `behind` and shuts no FRONT climb lane
+   * (`climbLaneOpen`), whatever his approach. With no won dodge (every rule set without the sidestep
+   * leaf, and every play with no won dodge under it) the list itself, untouched. No die.
+   */
+  const markBehind = (list: readonly RushThreat[]): readonly RushThreat[] =>
+    dodgedMen.size === 0 ? list : list.map((t) => (dodgedMen.has(String(t.rusher)) ? { ...t, behind: true } : t));
   /** ADR-089 step 7 (plan §2.5): he has slid the pocket on this play (once a play, in all); written under the slide leaf only. */
   let slideUsed = false;
   /**
@@ -2507,7 +2515,8 @@ export function simulatePassPlayWith(
     // ADR-089 step 7 (plan §2.2; critique 2 item 10): under the book the picks read the threats he has
     // registered, by the truth of their times: the urgency, the climb lane (shut by a registered FRONT
     // threat only) and `noClimbLaneBonus` (`rankResponses`). Without it, the tick's list, as today.
-    const pickThreats = readBook === undefined ? threats : readBook.registeredOf(threats);
+    // ADR-089 step 7 (plan §2.6): a man he dodged is marked BEHIND on it (`markBehind`).
+    const pickThreats = markBehind(readBook === undefined ? threats : readBook.registeredOf(threats));
     /**
      * A pick's response, played: today's lines for STEP_UP, ESCAPE, THROWAWAY and STAND_IN, factored
      * (ADR-089 step 7, plan §2.3) so that must act's pick, the clean pick and an alarm's run the same
@@ -2942,7 +2951,7 @@ export function simulatePassPlayWith(
       let list: readonly RushThreat[] = threats;
       let due: readonly AlarmDue[] = first;
       for (let a = due[0]; a !== undefined; a = due[0]) {
-        const registered = readBook === undefined ? list : readBook.registeredOf(list);
+        const registered = markBehind(readBook === undefined ? list : readBook.registeredOf(list));
         const against = sidestepTarget(a.threat);
         const table = alarmRules.tables[a.approach];
         // 2.5: a SLIDE_POCKET row is off the alarm's own man, whose side D15 slides away from first.
