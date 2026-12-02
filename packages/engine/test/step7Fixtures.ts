@@ -36,7 +36,10 @@
  * the filed tables with its men, the slide and the sidestep they name), on H0's tree and on
  * `S7W_TUNABLES`; `SIGHT_SLIDE_TIE` is a test block with no arm (the filed tables for every man, the
  * slide, the sidestep and D15's tie), and `SIGHT_LOOKS_SLIDE` the looks with the slide (slide-sooner
- * arises only under the looks). A look
+ * arises only under the looks). `SIGHT_J5` is arm J5's (the step-up sized by the drop alone,
+ * `STEP_UP_SIZING_FILED`), `J5_TUNABLES` on H0's tree and `J5W_TUNABLES` on `S7W_TUNABLES`;
+ * `SIGHT_LOOKS_STEP_UP` is a test block with no arm, the looks with the step-up sizing (a step-up
+ * brings an unregistered THROUGH man to the next tick only under the looks). A look
  * asserts that the card declared the alignment it reads (step-7 plan §2.1), and the hand-built
  * fixtures leave it out, so `withDeclaredAlignments` declares on each rusher the alignment the engine
  * resolves for him anyway: the same play.
@@ -70,6 +73,7 @@ import type {
   SidestepTunables,
   SightTunables,
   SlideTunables,
+  StepUpSizingTunables,
   Tunables,
 } from "../src/tunables.js";
 import { BEAT_CLOCK_WITH_WINDOW } from "./pocketTunables.js";
@@ -161,6 +165,9 @@ export const CONTACT_CHOICE_FILED: ContactChoiceTunables = Object.freeze({
   pushOrBlockedBonus: 10,
 });
 
+/** AM-20 `stepUp`: the step-up's delay sized by the drop at 7 yards a second, with the walk ARC_OR_EDGE_NOT_THROUGH. */
+export const STEP_UP_SIZING_FILED: StepUpSizingTunables = Object.freeze({ yardsPerSecond: 7, walk: "ARC_OR_EDGE_NOT_THROUGH" });
+
 /** Every first-half part on: J0's block. */
 export const SIGHT_FILED: SightTunables = Object.freeze({
   registration: LOOKS_FILED,
@@ -168,7 +175,7 @@ export const SIGHT_FILED: SightTunables = Object.freeze({
   sidestep: SIDESTEP_FILED,
   slide: SLIDE_FILED,
   tieBreak: "SLIDE_SIDE_THEN_FIRST_READ",
-  stepUpSizing: Object.freeze({ yardsPerSecond: 7, walk: "ARC_OR_EDGE_NOT_THROUGH" }),
+  stepUpSizing: STEP_UP_SIZING_FILED,
   contactChoice: CONTACT_CHOICE_FILED,
   signs: Object.freeze({ poiseOffHold: true }),
 });
@@ -290,6 +297,14 @@ export const SIGHT_SLIDE_TIE: SightTunables = Object.freeze({
 });
 /** A test block, no arm: the registration by looks and the slide, so a slide can bring on a man no look has registered. */
 export const SIGHT_LOOKS_SLIDE: SightTunables = Object.freeze({ registration: LOOKS_FILED, slide: SLIDE_FILED });
+/** Arm J5's block: the step-up sized by the drop, alone. */
+export const SIGHT_J5: SightTunables = Object.freeze({ stepUpSizing: STEP_UP_SIZING_FILED });
+/** J5 on H0's tree (the step-up sized by the drop alone). Needs the picture. */
+export const J5_TUNABLES: Tunables = withStep7(S7_TUNABLES, { sight: SIGHT_J5 });
+/** J5's block on `S7W_TUNABLES`. */
+export const J5W_TUNABLES: Tunables = withStep7(S7W_TUNABLES, { sight: SIGHT_J5 });
+/** A test block, no arm: the registration by looks and the step-up sizing, so a step-up can meet a THROUGH man no look has registered. */
+export const SIGHT_LOOKS_STEP_UP: SightTunables = Object.freeze({ registration: LOOKS_FILED, stepUpSizing: STEP_UP_SIZING_FILED });
 
 /** Every petition granted, step 7's P13, P14, P15, P22, P23 and P24 included (and step 6's P21). */
 export const GRANTED_S7: ContractPetitions = Object.freeze({ ...GRANTED_S6, P13: true, P14: true, P15: true, P22: true, P23: true, P24: true });

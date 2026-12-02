@@ -20,8 +20,9 @@
  *    has no breaking time): his published `etaTick`, for every man;
  *  - every DELAYED wait he serves after that adds its seconds: the threat's `etaTick` after the
  *    delay minus before it (a step-up, a recovering blocker, a shed, a slide), as published;
- *  - ADR-089 step 7 (step-7 plan §2.5, slide-sooner): every arrival a slide brings sooner takes its
- *    seconds off: the threat's `etaTick` before minus after, as re-published TRAVELLING.
+ *  - ADR-089 step 7 (step-7 plan §2.5, slide-sooner; §2.6, a step-up's next tick): every arrival a
+ *    slide, or a step-up into a THROUGH man he has not registered, brings sooner takes its seconds
+ *    off: the threat's `etaTick` before minus after, as re-published TRAVELLING.
  * A new threat for the same man (a later win that replaced his threat) starts his entry again.
  *
  * Pure bookkeeping: no die, no clock read, no event.
@@ -38,7 +39,11 @@ interface ContactEntry {
   readonly clock: ContactClock;
   /** Every DELAYED wait served since the entry began, in seconds (0 or more). */
   delayedSeconds: number;
-  /** ADR-089 step 7 (2.5): every slide-sooner taken since the entry began, in seconds (0 or more; 0 under every rule set without the slide). */
+  /**
+   * ADR-089 step 7 (2.5, 2.6): every arrival brought sooner since the entry began (a slide-sooner, a
+   * step-up's next tick), in seconds (0 or more; 0 under every rule set without the slide or the
+   * step-up leaf).
+   */
   soonerSeconds: number;
 }
 
@@ -118,25 +123,26 @@ export class ContactBook {
   }
 
   /**
-   * ADR-089 step 7 (step-7 plan §2.5): a slide-sooner, re-published TRAVELLING: the seconds his
-   * `etaTick` came forward are taken off his contact time.
+   * ADR-089 step 7 (step-7 plan §2.5, §2.6): an arrival brought sooner (a slide-sooner, or a step-up
+   * into a THROUGH man he has not registered), re-published TRAVELLING: the seconds his `etaTick`
+   * came forward are taken off his contact time.
    */
   sooner(before: ArrivalClock, after: ArrivalClock): void {
     const entry = this.entries.get(String(before.rusher));
     if (entry === undefined) {
-      throw new Error(`@ff/engine: a slide-sooner threat of ${String(before.rusher)} has no contact-time entry`);
+      throw new Error(`@ff/engine: a threat of ${String(before.rusher)} brought sooner has no contact-time entry`);
     }
     const seconds = Number((before.etaTick - after.etaTick).toFixed(1));
     if (!(seconds > 0)) {
-      throw new Error(`@ff/engine: a slide-sooner threat of ${String(before.rusher)} did not come sooner (${String(seconds)} s)`);
+      throw new Error(`@ff/engine: a threat of ${String(before.rusher)} brought sooner did not come sooner (${String(seconds)} s)`);
     }
     entry.soonerSeconds = Number((entry.soonerSeconds + seconds).toFixed(1));
   }
 
   /**
-   * His contact time now (D21), in seconds from the snap, less any slide-sooner (step 7; none under
-   * every other rule set, so the time is `contactSecondsOf`'s exactly). Throws when he has no entry (an
-   * engine fault).
+   * His contact time now (D21), in seconds from the snap, less any arrival brought sooner (step 7: a
+   * slide-sooner or a step-up's next tick; none under every other rule set, so the time is
+   * `contactSecondsOf`'s exactly). Throws when he has no entry (an engine fault).
    */
   contactSeconds(rusher: PlayerId): number {
     const entry = this.entries.get(String(rusher));

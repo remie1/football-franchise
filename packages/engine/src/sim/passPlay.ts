@@ -52,7 +52,7 @@ import { ARRIVAL_CONTEST_KIND, PlayEventLog } from "../events.js";
 import type { ArrivalContestEmission, QbHitRecord, Step7Recorder, ThreatApproach } from "../events.js";
 import { clamp, flatModifier, tierFor } from "../rolls.js";
 import { TUNABLES } from "../tunables.js";
-import type { AlarmTableEntry, LateBlockTunables, Tunables } from "../tunables.js";
+import type { AlarmTableEntry, LateBlockTunables, StepUpSizingTunables, Tunables } from "../tunables.js";
 import type {
   ContestPosition,
   CoverageAssignment,
@@ -125,6 +125,10 @@ import {
   slideDelaySeconds,
   slideOpen,
   slideSooner,
+  stepUpDelayed,
+  stepUpDelaySeconds,
+  stepUpNextTick,
+  stepUpWalkOf,
 } from "./sight.js";
 import type { AlarmDue, SightReads, SightResponse, SightResponseAppeal } from "./sight.js";
 import { arrivedInGridOrder, liveAtTick, onFreeRunClockAtContact, onFreeRunClockAtSnap, rebuiltTick, shedDelaySecondsOf } from "./contactTick.js";
@@ -661,6 +665,15 @@ export function simulatePassPlayWith(
    */
   const slideRules = sightOn ? sightRules?.slide : undefined;
   const tieRule = sightOn ? sightRules?.tieBreak : undefined;
+  /**
+   * 2.6 (plan §2.6; AM-20 `stepUp`; D22): the step-up sized by the drop, when the sight block carries
+   * it. The delay is the card's drop over 7 yards a second, read once a play (`stepUpDelaySeconds`),
+   * and the walk (`stepUpWalkOf`, in `climb`) reads each live man's approach. It builds no book of its
+   * own: alone (arm J5) every threat counts as registered, so no step-up brings a man to the next tick
+   * (plan §2, "How a part alone reads sight"). Without it the climb is today's, line for line.
+   */
+  const stepUpRules = sightOn ? sightRules?.stepUpSizing : undefined;
+  const stepUpDelay = stepUpRules === undefined ? undefined : stepUpDelaySeconds(stepUpRules, calls.offense.dropDepthYards);
   const sightBook =
     looks === undefined && alarmRules === undefined && sidestepRules === undefined
       ? undefined
@@ -1153,6 +1166,12 @@ export function simulatePassPlayWith(
    */
   const dodgedMen = new Set<string>();
   /**
+   * ADR-089 step 7 (plan §2.6): the tick each man's latest threat was created on (a record that
+   * replaces his live one is not a creation), so a step-up never walks a threat its own tick's line
+   * battle created. Written under the step-up leaf only; empty under every other rule set.
+   */
+  const createdOnTick = new Map<string, number>();
+  /**
    * ADR-089 step 7 (plan §2.6 with §2.4; ADR:375, :833; the side review's outcomes-2): a man he dodged
    * comes from BEHIND, so on the list a pick reads he is marked `behind` and shuts no FRONT climb lane
    * (`climbLaneOpen`), whatever his approach. With no won dodge (every rule set without the sidestep
@@ -1619,6 +1638,8 @@ export function simulatePassPlayWith(
         // ADR-089 step 7 (plan §2.1): a beaten late block's threat is a creation, looked at on this
         // tick; a record that replaced his live one is not (his registration stands).
         if (sightBook !== undefined && before === undefined && m.threat !== undefined) sightBook.noteCreation(m.threat, tick);
+        // ADR-089 step 7 (plan §2.6): a step-up on this tick does not walk it.
+        if (stepUpRules !== undefined && before === undefined && m.threat !== undefined) createdOnTick.set(String(m.rusher.bio.id), tick);
       }
     } else if (clearsThreat(tunables, rush.band)) {
       if (before !== undefined) {
@@ -1648,11 +1669,53 @@ export function simulatePassPlayWith(
   };
 
   /**
+   * ADR-089 step 7 (plan §2.6; AM-20 `stepUp`; ADR:833): the step-up's walk under `stepUpSizing`, man
+   * by man in card order, each threat read as it stands at the step-up. A man whose threat is not live
+   * (`liveAtTick`), or whose threat this tick's line battle created, is not walked. DELAY (every ARC
+   * man, and every other EDGE man who is not THROUGH): the sized delay, cut to end at the clock's last
+   * tick so that no one is retired (`stepUpDelayed`), published DELAYED keeping the threat's own
+   * `rollRef`, his contact time moved with it, and his pressure reset as today. NEXT_TICK (a THROUGH
+   * man he has not registered, so under the looks only; `stepUpNextTick`): one tick from now,
+   * re-published TRAVELLING, his contact time sooner by the same seconds. NONE: left as he is. A
+   * record the walk leaves where it was is not published again. No die.
+   */
+  const walkSized = (sizing: StepUpSizingTunables, seconds: number): void => {
+    for (const m of matchups) {
+      const id = String(m.rusher.bio.id);
+      const before = m.threat;
+      if (before === undefined || !liveAtTick(before, tick) || createdOnTick.get(id) === tick) continue;
+      const walk = stepUpWalkOf(sizing, {
+        approach: before.approach,
+        alignment: before.alignment,
+        registered: readBook === undefined || readBook.sees(m.rusher.bio.id),
+        behind: dodgedMen.has(id),
+      });
+      if (walk === "DELAY") {
+        const after = stepUpDelayed(before, seconds, tunables.clock.maxTick);
+        if (after !== before) {
+          m.threat = after;
+          m.announcedArrival = false;
+          if (book !== undefined) book.delayed(before, after);
+          publishThreat(after, "DELAYED");
+        }
+        if (tunables.pocketMovement.stepUp.resetsEdgePressure) m.pressure = 0;
+      } else if (walk === "NEXT_TICK") {
+        const after = stepUpNextTick(before, tick, tunables.clock.tickStepSeconds);
+        if (after === before) continue;
+        m.threat = after;
+        if (book !== undefined) book.sooner(before, after);
+        publishThreat(after, "TRAVELLING");
+      }
+    }
+  };
+
+  /**
    * §7.2's climb, today's in full, factored so that the forced pick's STEP_UP and ADR-089 step 5a's
    * clean MOVE run the same lines (plan §2.1 item d): the step-up counted, `QB_DECISION` STEP_UP
    * published before its consequences, every rusher live at it marked for D21 (a step-4 block), and
    * every EDGE threat delayed by `stepUp.edgeThreatDelaySeconds`, published DELAYED, time-retired if
-   * pushed past the clock, and his edge pressure reset. The caller advances the tick.
+   * pushed past the clock, and his edge pressure reset; under the step-up leaf (ADR-089 step 7, plan
+   * §2.6) the sized walk (`walkSized`) in place of that last loop. The caller advances the tick.
    */
   const climb = (): void => {
     stepUpsUsed += 1;
@@ -1670,21 +1733,26 @@ export function simulatePassPlayWith(
         if (liveAtTick(m.threat, tick)) liveAtStepUp.add(String(m.rusher.bio.id));
       }
     }
-    for (const m of matchups) {
-      if (m.threat === undefined || m.threat.alignment !== "EDGE") continue;
-      const beforeStepUp = m.threat;
-      m.threat = delayThreat(m.threat, tunables.pocketMovement.stepUp.edgeThreatDelaySeconds);
-      m.announcedArrival = false;
-      // ADR-089 step 4: the step-up's wait joins his contact time (D21).
-      if (book !== undefined) book.delayed(beforeStepUp, m.threat);
-      // ADR-007 — the climb is exactly the adjustment the printout used to
-      // have to disclaim. The arrival it publishes here is the real one.
-      publishThreat(m.threat, "DELAYED");
-      // §7.2 TIME RETIREMENT — a step-up's own push-back can be what tips
-      // an edge threat's ETA past the play's own clock.
-      retireIfBeyondClock(m);
-      // A rusher run past by a climbing quarterback starts his rep over.
-      if (tunables.pocketMovement.stepUp.resetsEdgePressure) m.pressure = 0;
+    // ADR-089 step 7 (plan §2.6): under the step-up leaf the sized walk (`walkSized`); otherwise today's.
+    if (stepUpRules !== undefined && stepUpDelay !== undefined) {
+      walkSized(stepUpRules, stepUpDelay);
+    } else {
+      for (const m of matchups) {
+        if (m.threat === undefined || m.threat.alignment !== "EDGE") continue;
+        const beforeStepUp = m.threat;
+        m.threat = delayThreat(m.threat, tunables.pocketMovement.stepUp.edgeThreatDelaySeconds);
+        m.announcedArrival = false;
+        // ADR-089 step 4: the step-up's wait joins his contact time (D21).
+        if (book !== undefined) book.delayed(beforeStepUp, m.threat);
+        // ADR-007: the climb is exactly the adjustment the printout used to
+        // have to disclaim. The arrival it publishes here is the real one.
+        publishThreat(m.threat, "DELAYED");
+        // §7.2 TIME RETIREMENT: a step-up's own push-back can be what tips
+        // an edge threat's ETA past the play's own clock.
+        retireIfBeyondClock(m);
+        // A rusher run past by a climbing quarterback starts his rep over.
+        if (tunables.pocketMovement.stepUp.resetsEdgePressure) m.pressure = 0;
+      }
     }
     // ADR-089 step 7: each man who came round behind is unregistered and gets his `:return` look on
     // his new remaining time, after the step-up's delays.
@@ -1940,6 +2008,8 @@ export function simulatePassPlayWith(
             // ADR-089 step 7 (plan §2.1): a won rep's threat is a creation, looked at on this tick;
             // a record that replaced his live one is not (his registration stands).
             if (sightBook !== undefined && before === undefined && m.threat !== undefined) sightBook.noteCreation(m.threat, tick);
+            // ADR-089 step 7 (plan §2.6): a step-up on this tick does not walk it.
+            if (stepUpRules !== undefined && before === undefined && m.threat !== undefined) createdOnTick.set(String(m.rusher.bio.id), tick);
           }
         } else if (clearsThreat(tunables, rush.band)) {
           if (before !== undefined) {

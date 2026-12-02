@@ -83,6 +83,8 @@ import {
   J3_TUNABLES,
   J4W_TUNABLES,
   J4_TUNABLES,
+  J5W_TUNABLES,
+  J5_TUNABLES,
   LOOKS_FILED,
   OUTS_UNSEEN,
   S7W_TUNABLES,
@@ -90,6 +92,8 @@ import {
   SIDESTEP_FILED,
   SIGHT_LOOKS,
   SIGHT_LOOKS_SLIDE,
+  SIGHT_LOOKS_STEP_UP,
+  STEP_UP_SIZING_FILED,
   playS7,
   withDeclaredAlignments,
   withStep7,
@@ -1674,7 +1678,7 @@ describe("ADR-004 roll accounting", () => {
 
   /**
    * ADR-089 step 7 (R-4, plan §8.2), for the parts built so far (2.1, the looks; 2.2, their readers; 2.3, the alarm;
-   * 2.4, SIDESTEP; 2.5, SLIDE_POCKET and slide-sooner):
+   * 2.4, SIDESTEP; 2.5, SLIDE_POCKET and slide-sooner; 2.6, the step-up sized by the drop):
    *  30. a look is one `pocket_sense` CHECK on the play's own `sight` fork (`<play>/sight/t<tick>/<rusherId>:sense` or
    *      `:return`), so a play with the looks draws the base's stream dice roll for roll up to its cut, and its records
    *      add that one family and nothing else. The cut is the base's first roll on or after the tick of the play's
@@ -1718,7 +1722,14 @@ describe("ADR-004 roll accounting", () => {
    *  40. AM-20 `slide`, live: at most one SLIDE_POCKET decision a play, in all, its record right after its pick's
    *      `pocket_movement` CHECK on the same tick, then only its own `RUSH_THREAT` publications;
    *  41. no RollDetail twice in a play, nor in a game-shaped run, under the slide; no later part's label but
-   *      `:alarm` and `:dodge`.
+   *      `:alarm` and `:dodge`;
+   *  42. 2.6's step-up sized by the drop (arm J5 on H0's tree, its block on step 7's tree in shotgun and under center,
+   *      the sizing under the looks, the sizing with the sidestep), each against its tree without it: the walk draws
+   *      no die (its size is the card's drop; its table reads the threat's approach and alignment, the book and the
+   *      dodges), so the play draws its base's stream dice roll for roll before its first STEP_UP decision; after it
+   *      no stream family is new over the base's, and some plays part from the base after it;
+   *  43. no RollDetail twice in a play, the records' rolls counted with the stream's, nor in a game-shaped run, under
+   *      the sizing; no later part's label but `:alarm` and `:dodge`.
    */
   describe("step 7 (R-4)", () => {
     const SEEDS = 20;
@@ -2239,6 +2250,114 @@ describe("ADR-004 roll accounting", () => {
       // MEASURED on these seeds (part-2.5.md): 560 plays, 11 slides.
       expect(plays).toBeGreaterThan(50);
       expect(slides).toBeGreaterThan(0);
+    });
+
+    // 2.6, the step-up sized by the drop: no die of its own; it acts only at a STEP_UP (plan §2.6, §2.11).
+    const underCenter = (fixtures: typeof h0Fixtures): typeof h0Fixtures =>
+      fixtures.map(
+        ([name, build]) =>
+          [
+            `${name}, under center`,
+            () => {
+              const { state, calls } = build();
+              return { state, calls: { ...calls, offense: { ...calls.offense, dropDepthYards: 7.0 } } };
+            },
+          ] as const,
+      );
+    const STEP_UP_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures }[] = [
+      { name: "J5 on H0's tree", arm: J5_TUNABLES, base: S7_TUNABLES, fixtures: h0Fixtures },
+      { name: "J5's block on step 7's tree", arm: J5W_TUNABLES, base: S7W_TUNABLES, fixtures: bullRush },
+      { name: "J5's block on step 7's tree, under center", arm: J5W_TUNABLES, base: S7W_TUNABLES, fixtures: underCenter(bullRush) },
+      {
+        name: "the sizing under the looks on H0's tree",
+        arm: withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_LOOKS_STEP_UP }),
+        base: withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_LOOKS }),
+        fixtures: h0Fixtures,
+      },
+      {
+        name: "the sizing with the sidestep on step 7's tree",
+        arm: withStep7(S7W_TUNABLES, { sight: { sidestep: SIDESTEP_FILED, stepUpSizing: STEP_UP_SIZING_FILED } }),
+        base: J3W_TUNABLES,
+        fixtures: bullRush,
+      },
+    ];
+    const isStepUp = (e: MatchEventEnvelope): boolean => e.event.type === "QB_DECISION" && e.event.payload.choice === "STEP_UP";
+
+    it("the step-up's sizing draws the base's stream dice roll for roll before its first STEP_UP, and adds no family after it (42)", () => {
+      let stepUps = 0;
+      let cut = 0;
+      let parted = 0;
+      for (const { name, arm, base, fixtures } of STEP_UP_ARMS) {
+        const baseKinds = new Set<string>();
+        const armFamilies = new Set<string>();
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < SEEDS; i++) {
+            const { state, calls } = build();
+            const declared = withDeclaredAlignments(state, calls, arm);
+            const seed = `paired-s7-step-up-${fixture}-${i}`;
+            const sized = playS7(state, declared, seed, arm);
+            const without = playS7(state, declared, seed, base);
+            const where = `${name} ${fixture} ${i}`;
+            const rolls = (events: readonly MatchEventEnvelope[]) => allRolls(events).map((r) => ({ label: r.roll.rngLabel, raw: r.roll.raw, seq: r.seq }));
+            const armRolls = rolls(sized.events);
+            const baseRolls = rolls(without.events);
+            const first = sized.events.find(isStepUp);
+            stepUps += sized.events.filter(isStepUp).length;
+            if (first === undefined) {
+              expect(armRolls.map((r) => [r.label, r.raw]), where).toEqual(baseRolls.map((r) => [r.label, r.raw]));
+            } else {
+              // The base stood at the same STEP_UP (the streams are one up to it), so the rolls before it are the same.
+              expect(without.events.find((e) => e.seq === first.seq)?.event, where).toEqual(first.event);
+              const before = (list: typeof armRolls) => list.filter((r) => r.seq < first.seq).map((r) => [r.label, r.raw]);
+              expect(before(armRolls), where).toEqual(before(baseRolls));
+              cut += 1;
+            }
+            if (JSON.stringify(armRolls.map((r) => [r.label, r.raw])) !== JSON.stringify(baseRolls.map((r) => [r.label, r.raw]))) parted += 1;
+            for (const r of baseRolls) baseKinds.add(dodgeKind(family(r.label)));
+            for (const r of armRolls) armFamilies.add(dodgeKind(family(r.label)));
+          }
+        }
+        const added = [...armFamilies].filter((f) => !f.includes("/carrier/") && !baseKinds.has(f));
+        expect(added, `${name}: ${JSON.stringify(added)}`).toEqual([]);
+      }
+      // MEASURED on these seeds (part-2.6.md): 246 step-ups, 230 plays cut at one, 13 parted.
+      expect(stepUps).toBeGreaterThan(120);
+      expect(cut).toBeGreaterThan(100);
+      expect(parted).toBeGreaterThan(5);
+    });
+
+    it("no RollDetail twice in a play, the looks counted, nor in a game-shaped run, under the sizing; no later part's label but :alarm and :dodge (43)", () => {
+      const ROUNDS = 8;
+      const NOT_YET = /:feel(:|$)|:box(:|$)|:contact(:|$)|:hemmed(:|$)/;
+      let plays = 0;
+      let stepUps = 0;
+      for (const { name, arm, fixtures } of STEP_UP_ARMS) {
+        const inGame = new Map<string, string>();
+        let playNumber = 0;
+        let gameId: Parameters<typeof simulatePassPlay>[0]["gameId"] | undefined;
+        for (let round = 0; round < ROUNDS; round++) {
+          for (const [fixture, build] of fixtures) {
+            const { state, calls } = build();
+            gameId ??= state.gameId;
+            playNumber += 1;
+            const at = { ...state, gameId, playNumber };
+            const where = `${name} play ${playNumber} (${fixture})`;
+            const play = playS7(at, withDeclaredAlignments(at, calls, arm), "s7-whole-step-step-up", arm);
+            const labels = [...streamRolls(play), ...recordRolls(play)].map(([l]) => l);
+            expect(new Set(labels).size, where).toBe(labels.length);
+            for (const l of labels) {
+              expect(inGame.get(l), `${where}: ${l} first drawn at ${inGame.get(l) ?? "-"}`).toBeUndefined();
+              inGame.set(l, where);
+              expect(NOT_YET.test(l), `${where}: ${l}`).toBe(false);
+            }
+            stepUps += play.events.filter(isStepUp).length;
+            plays += 1;
+          }
+        }
+      }
+      // MEASURED on these seeds (part-2.6.md): 560 plays, 107 step-ups.
+      expect(plays).toBeGreaterThan(250);
+      expect(stepUps).toBeGreaterThan(50);
     });
   });
 });

@@ -168,6 +168,10 @@ vi.mock("../src/sim/sight.js", async (importOriginal) => {
     rankCleanSlide: vi.fn(real.rankCleanSlide),
     slideSooner: vi.fn(real.slideSooner),
     routeSideOf: vi.fn(real.routeSideOf),
+    stepUpDelaySeconds: vi.fn(real.stepUpDelaySeconds),
+    stepUpWalkOf: vi.fn(real.stepUpWalkOf),
+    stepUpDelayed: vi.fn(real.stepUpDelayed),
+    stepUpNextTick: vi.fn(real.stepUpNextTick),
   };
 });
 
@@ -191,6 +195,10 @@ import {
   slideDelaySeconds,
   slideOpen,
   slideSooner,
+  stepUpDelaySeconds,
+  stepUpDelayed,
+  stepUpNextTick,
+  stepUpWalkOf,
 } from "../src/sim/sight.js";
 import * as outsModule from "../src/sim/outs.js";
 import { simulateGame, simulatePassPlay } from "../src/index.js";
@@ -210,11 +218,13 @@ import {
   J2_TUNABLES,
   J3_TUNABLES,
   J4_TUNABLES,
+  J5_TUNABLES,
   LOOKS_FILED,
   OUTS_UNSEEN,
   S7W_TUNABLES,
   S7_TUNABLES,
   SIGHT_LOOKS_SLIDE,
+  SIGHT_LOOKS_STEP_UP,
   SIGHT_SLIDE_TIE,
   playS7,
   withDeclaredAlignments,
@@ -296,6 +306,10 @@ const STEP7_SPY_TABLE = [
   ["rankCleanSlide", rankCleanSlide],
   ["slideSooner", slideSooner],
   ["routeSideOf", routeSideOf],
+  ["stepUpDelaySeconds", stepUpDelaySeconds],
+  ["stepUpWalkOf", stepUpWalkOf],
+  ["stepUpDelayed", stepUpDelayed],
+  ["stepUpNextTick", stepUpNextTick],
 ] as const;
 const STEP7_SPIES = STEP7_SPY_TABLE.map(([, f]) => vi.mocked(f as unknown as (...args: never[]) => unknown));
 
@@ -853,7 +867,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     callers: { home: withLineUp(fixture.inputs.callers.home), away: withLineUp(fixture.inputs.callers.away) },
   });
 
-  it("the module's function exports are plans 2.1's to 2.5's, and the pass play reads sixteen of them, with the dodge's contest beside them", () => {
+  it("the module's function exports are plans 2.1's to 2.6's, and the pass play reads twenty of them, with the dodge's contest beside them", () => {
     const fns = Object.entries(sightModule as Record<string, unknown>).flatMap(([name, f]) => (typeof f === "function" ? [name] : [])).sort((a, b) => a.localeCompare(b));
     expect(fns).toEqual([
       "afterMoves",
@@ -882,6 +896,10 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
       "slideOpen",
       "slideSooner",
       "Step7PartNotBuiltError",
+      "stepUpDelayed",
+      "stepUpDelaySeconds",
+      "stepUpNextTick",
+      "stepUpWalkOf",
     ]);
     expect(STEP7_SPY_TABLE.map(([name]) => name).sort((a, b) => a.localeCompare(b))).toEqual([
       "afterMoves",
@@ -901,6 +919,10 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
       "slideDelaySeconds",
       "slideOpen",
       "slideSooner",
+      "stepUpDelayed",
+      "stepUpDelaySeconds",
+      "stepUpNextTick",
+      "stepUpWalkOf",
     ]);
   });
 
@@ -945,7 +967,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     expect(named()).toEqual(zero());
   });
 
-  it("the spies are wired: arm J1's block calls 2.1's and 2.2's four (the bull rusher's registration reads his window; the readers read his sight each tick in the pocket), arm J2's the alarm's three, arm J3's the sidestep's four, arm J4's block with the slide's trees the slide's six", () => {
+  it("the spies are wired: arm J1's block calls 2.1's and 2.2's four (the bull rusher's registration reads his window; the readers read his sight each tick in the pocket), arm J2's the alarm's three, arm J3's the sidestep's four, arm J4's block with the slide's trees the slide's six, arm J5's the step-up's four (the next tick under the looks at a hard target)", () => {
     for (const [, build] of [...PASS_FIXTURES, ["bull rush", buildBullRushScenario] as const]) {
       for (let i = 0; i < 30; i++) {
         const { state, calls } = build();
@@ -954,10 +976,12 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     }
     const SIDESTEP = ["sidestepOpen", "dodgeDelaySeconds", "rankWithSidestep", "dodgeContest"];
     const SLIDE = ["slideOpen", "slideDelaySeconds", "rankWithSlide", "rankCleanSlide", "slideSooner", "routeSideOf"];
+    const STEP_UP = ["stepUpDelaySeconds", "stepUpWalkOf", "stepUpDelayed", "stepUpNextTick"];
     const looks = named();
     for (const name of ["assertStep7Built", "SightBook", "pushRegistrationTick", "sightReadsOf"]) expect(looks[name], name).toBeGreaterThan(0);
-    // J1 carries no alarm, no sidestep and no slide: no table, no setter's table, no list after an alarm's moves, no dodge, no slide.
-    for (const name of ["rankApproachTable", "mustActSetter", "afterMoves", ...SIDESTEP, ...SLIDE]) expect(looks[name], name).toBe(0);
+    // J1 carries no alarm, no sidestep, no slide and no sizing: no table, no setter's table, no list after an alarm's
+    // moves, no dodge, no slide, no sized walk.
+    for (const name of ["rankApproachTable", "mustActSetter", "afterMoves", ...SIDESTEP, ...SLIDE, ...STEP_UP]) expect(looks[name], name).toBe(0);
     // J2 on H0's tree (it needs the picture): the table at each alarm and at must act, must act's setter, the list after an alarm's moves.
     for (const [, build] of PASS_FIXTURES) {
       for (let i = 0; i < 30; i++) {
@@ -968,7 +992,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     }
     const plays = named();
     for (const [name] of STEP7_SPY_TABLE) {
-      if (SIDESTEP.includes(name) || SLIDE.includes(name)) expect(plays[name], name).toBe(0);
+      if (SIDESTEP.includes(name) || SLIDE.includes(name) || STEP_UP.includes(name)) expect(plays[name], name).toBe(0);
       else expect(plays[name], name).toBeGreaterThan(name === "pushRegistrationTick" || name === "sightReadsOf" ? 0 : looks[name]!);
     }
     // J3 on H0's tree: the window at must act, must act's list with SIDESTEP, the contest, and a won dodge's delay.
@@ -984,7 +1008,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     // J3 has no alarm: the setter is read at must act, and no alarm's table or list; and no slide.
     expect(dodged["mustActSetter"]).toBeGreaterThan(plays["mustActSetter"]!);
     for (const name of ["rankApproachTable", "afterMoves"]) expect(dodged[name], name).toBe(plays[name]);
-    for (const name of SLIDE) expect(dodged[name], name).toBe(0);
+    for (const name of [...SLIDE, ...STEP_UP]) expect(dodged[name], name).toBe(0);
     // J4 on H0's tree, alone and with no climbs (the clean slide): the window, the delay at must act, must act's list
     // with SLIDE_POCKET, the clean slide's list. J4 carries no sidestep, no looks and no tie: no dodge, no man
     // brought sooner, no first read's side.
@@ -1001,7 +1025,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     }
     const slid = named();
     for (const name of ["slideOpen", "slideDelaySeconds", "rankWithSlide", "rankCleanSlide"]) expect(slid[name], name).toBeGreaterThan(0);
-    for (const name of ["slideSooner", "routeSideOf", ...SIDESTEP]) expect(slid[name], name).toBe(dodged[name]);
+    for (const name of ["slideSooner", "routeSideOf", ...SIDESTEP, ...STEP_UP]) expect(slid[name], name).toBe(dodged[name]);
     // The tie block (the alarm, the sidestep and the slide with D15's tie) reads his first read's side once a play.
     for (const [, build] of PASS_FIXTURES) {
       for (let i = 0; i < 30; i++) {
@@ -1028,5 +1052,31 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     const sooner = named();
     expect(sooner["slideSooner"]).toBeGreaterThan(0);
     expect(sooner["routeSideOf"]).toBe(tied["routeSideOf"]);
+    for (const name of STEP_UP) expect(sooner[name], name).toBe(0);
+    // J5 on H0's tree: the size once a play (the card's drop), the walk's table at each step-up for each man it reads,
+    // a walked man's delay; J5 carries no looks, so every man counts as registered and none comes to the next tick.
+    for (const [, build] of PASS_FIXTURES) {
+      for (let i = 0; i < 30; i++) {
+        const { state, calls } = build();
+        const pictured = withPicture(state, calls);
+        playS7(state, withDeclaredAlignments(state, pictured, J5_TUNABLES), `isolation-s7-step-up-${i}`, J5_TUNABLES);
+      }
+    }
+    const sized = named();
+    expect(sized["stepUpDelaySeconds"]).toBe(PASS_FIXTURES.length * 30);
+    for (const name of ["stepUpWalkOf", "stepUpDelayed"]) expect(sized[name], name).toBeGreaterThan(0);
+    expect(sized["stepUpNextTick"]).toBe(0);
+    for (const name of [...SIDESTEP, ...SLIDE]) expect(sized[name], name).toBe(sooner[name]);
+    // The looks at a hard target with the sizing on step 7's tree (its climb lane by alignment): a THROUGH man no look
+    // has registered comes to the next tick (seeds until one does: with pocketStepUp.test.ts's seeds the first is the
+    // scrambler's step-up-18, and on H0's tree none in 40 seeds a fixture, MEASURED).
+    const hardStepUp = withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: { ...SIGHT_LOOKS_STEP_UP, registration: { ...LOOKS_FILED, target: 100 } } });
+    for (let i = 0; i < 300 && vi.mocked(stepUpNextTick).mock.calls.length === 0; i++) {
+      for (const [, build] of PASS_FIXTURES) {
+        const { state, calls } = build();
+        playS7(state, withDeclaredAlignments(state, calls, hardStepUp), `step-up-${i}`, hardStepUp);
+      }
+    }
+    expect(named()["stepUpNextTick"]).toBeGreaterThan(0);
   });
 });

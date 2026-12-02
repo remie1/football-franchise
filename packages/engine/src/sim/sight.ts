@@ -1,5 +1,5 @@
 /**
- * ADR-089 step 7, the first half (step-7 plan §2.1 to §2.3): HIS SIGHT, under `pocket.sight` only.
+ * ADR-089 step 7, the first half (step-7 plan §2.1 to §2.6): HIS SIGHT, under `pocket.sight` only.
  *
  * Every function here is reached only when the play's rules carry the sight block with a part on
  * (`sim/passPlay.ts` builds a `SightBook` then and only then), so `legacy`, every bundle of steps 1
@@ -104,6 +104,18 @@
  * tie, toward the card's slide side, else toward his first read's route side (`routeSideOf`), else
  * the parity of the pick's face; without the leaf (`pocket-1.s6`, every part-alone arm) parity, as
  * built. No die of its own: the pick's die decides, and the side is a rule.
+ *
+ * 2.6, THE STEP-UP SIZED BY THE DROP (AM-20 `stepUp`; ADR:833, :843; D22). Under `stepUpSizing` a
+ * step-up's delay is the card's drop over 7 yards a second, to the nearest tenth (`stepUpDelaySeconds`:
+ * 1.0 s under center, 0.7 s in shotgun), and its walk (`stepUpWalkOf`) reads each live man's approach,
+ * not only his alignment: every ARC man and every other EDGE man who is not THROUGH is DELAYED (an ARC
+ * man climbed under still comes round behind and has his pressure reset, as today); a THROUGH man he
+ * has not registered comes to the next tick (`stepUpNextTick`, re-published TRAVELLING, so it arises
+ * only under the looks); a registered THROUGH man, a THROUGH man he dodged and an INTERIOR man who is
+ * neither ARC nor THROUGH are not walked. A delay that would push an arrival past the clock's last tick
+ * is cut to end there (`stepUpDelayed`), so the walk retires no one; a threat created on the step-up's
+ * own tick is not walked. Each DELAYED keeps the threat's own `rollRef`. No die; without the leaf the
+ * climb is today's, every EDGE threat delayed by `edgeThreatDelaySeconds`.
  */
 import type { HorizontalZone, PlayerId, PlayerState, Rng, RollModifier } from "@ff/contracts";
 import { getAttr } from "@ff/contracts";
@@ -130,6 +142,7 @@ import type {
   SidestepTunables,
   SightTunables,
   SlideTunables,
+  StepUpSizingTunables,
   Tunables,
 } from "../tunables.js";
 import type { DefensivePlayCall, RunSide, RushAlignment, RushMove } from "../types.js";
@@ -155,15 +168,15 @@ export class Step7PartNotBuiltError extends Error {
  * in play, arms J8 and J9 among them), the alarm with its list and D36 (2.3: `alarm`, its tables and
  * its `men`, under LOOKS, under FIRST_LOOK, arm J2, or with no registration), SIDESTEP (2.4:
  * `sidestep`, alone as arm J3, or in the alarm's tables), and SLIDE_POCKET with D15's tie (2.5:
- * `slide`, alone as arm J4, or in the alarm's tables; `tieBreak`), so J2RW plays. Every part named
- * below is still refused by name, so J0 and JF wait for 2.6 (their `stepUpSizing`).
+ * `slide`, alone as arm J4, or in the alarm's tables; `tieBreak`), so J2RW plays, and the step-up
+ * sized by the drop (2.6: `stepUpSizing`, alone as arm J5). Every part named below is still refused
+ * by name, so J0 and JF wait for 2.7 (their `contactChoice`).
  */
 export function assertStep7Built(sight: SightTunables | undefined, feel: FeelTunables | undefined): void {
   if (sight !== undefined) {
     const kind = sight.registration?.kind;
     if (kind === "ONE_ROLL") throw new Step7PartNotBuiltError("the registration ONE_ROLL (pocket.sight.registration)", "§2.9, arm J10");
     const parts: readonly (readonly [keyof SightTunables, string])[] = [
-      ["stepUpSizing", "§2.6"],
       ["contactChoice", "§2.7"],
       ["signs", "§2.8"],
     ];
@@ -766,6 +779,79 @@ export function routeSideOf(lane: HorizontalZone): RunSide | undefined {
   if (lane === "LW" || lane === "LH") return "LEFT";
   if (lane === "RH" || lane === "RW") return "RIGHT";
   return undefined;
+}
+
+// --- 2.6, the step-up sized by the drop -----------------------------------------------------------
+
+/**
+ * 2.6 (AM-20 `stepUp`; ADR:833, :843; D22): how long a step-up delays a man it walks: the card's
+ * `dropDepthYards` over `yardsPerSecond` (7), in seconds to the nearest tenth, so 1.0 s under center
+ * (7.0 yards, today's constant `pocketMovement.stepUp.edgeThreatDelaySeconds`) and 0.7 s in shotgun
+ * (5.0 yards). Read once a play, from the card. A drop that is not a finite number of yards, 0 or
+ * more, is an engine fault. No die.
+ */
+export function stepUpDelaySeconds(sizing: StepUpSizingTunables, dropDepthYards: number): number {
+  if (!Number.isFinite(dropDepthYards) || dropDepthYards < 0) {
+    throw new Error(`@ff/engine: a step-up sized by a drop of ${String(dropDepthYards)} yards`);
+  }
+  return Math.round((dropDepthYards * 10) / sizing.yardsPerSecond) / 10;
+}
+
+/** 2.6: what a step-up does to one live man: DELAYED by the sized delay, brought to the next tick, or left alone. */
+export type StepUpWalkKind = "DELAY" | "NEXT_TICK" | "NONE";
+
+/** What `stepUpWalkOf` reads of one live man at a step-up. */
+export interface StepUpMan {
+  /** His approach on the card (`undefined` only for a threat no rule labels). */
+  readonly approach: ThreatApproach | undefined;
+  readonly alignment: RushAlignment;
+  /** He has registered him: under the looks the book's `sees`; with no looks every threat counts as registered. */
+  readonly registered: boolean;
+  /** He won a SIDESTEP against this man on this play, so the man comes from BEHIND (ADR:375). */
+  readonly behind: boolean;
+}
+
+/**
+ * 2.6 (AM-20 `stepUp`, the walk ARC_OR_EDGE_NOT_THROUGH; plan §2.6; critique 2 item 7): what a step-up
+ * does to one live man. DELAY: every ARC man, INTERIOR ARC men included (ADR:833, "An ARC he climbs
+ * under is DELAYED as today"), and every other EDGE man who is not THROUGH (EDGE FREE and EDGE PUSH,
+ * as today). NEXT_TICK: a THROUGH man he has not registered, EDGE or INTERIOR (ADR:833, "stepping up
+ * into an unregistered THROUGH brings that rusher to the next tick"), so it arises only under the
+ * looks. NONE: a registered THROUGH man (he shuts the FRONT lane, so a step-up meets him only under
+ * the INTERIOR lane, by alignment), a THROUGH man he dodged (from BEHIND, so the climb is not into
+ * him), and an INTERIOR man who is neither ARC nor THROUGH, as today. A threat with no approach is
+ * walked by its alignment, as today (none arises under the sight block, whose trees label every
+ * threat). No die.
+ */
+export function stepUpWalkOf(sizing: StepUpSizingTunables, man: StepUpMan): StepUpWalkKind {
+  switch (sizing.walk) {
+    case "ARC_OR_EDGE_NOT_THROUGH":
+      if (man.approach === undefined) return man.alignment === "EDGE" ? "DELAY" : "NONE";
+      if (man.approach === "ARC") return "DELAY";
+      if (man.approach === "THROUGH") return man.registered || man.behind ? "NONE" : "NEXT_TICK";
+      return man.alignment === "EDGE" ? "DELAY" : "NONE";
+  }
+}
+
+/**
+ * 2.6 (plan §2.6): a walked man's threat after the sized delay, cut to end at `maxTick` (the play's
+ * last tick, `clock.maxTick`) when the delay would push his arrival past it, so no threat is retired
+ * by a step-up's walk (`retireIfBeyondClock` stays for every other delay). The same record when the
+ * delay, or the cut, leaves his arrival where it was. No die.
+ */
+export function stepUpDelayed(threat: RushThreat, seconds: number, maxTick: number): RushThreat {
+  const eta = Math.min(maxTick, Number((threat.etaTick + seconds).toFixed(1)));
+  return eta > threat.etaTick ? { ...threat, etaTick: eta } : threat;
+}
+
+/**
+ * 2.6 (ADR:833; plan §2.6): a THROUGH man he has not registered, stepped into at `tick`, comes to the
+ * next tick: his arrival is `tick` plus one tick step when that is sooner than his own; otherwise the
+ * same record. No die.
+ */
+export function stepUpNextTick(threat: RushThreat, tick: number, tickStepSeconds: number): RushThreat {
+  const next = Number((tick + tickStepSeconds).toFixed(1));
+  return next < threat.etaTick ? { ...threat, etaTick: next } : threat;
 }
 
 // --- the book: his sight, rusher by rusher -----------------------------------------------------
