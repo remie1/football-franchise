@@ -2,7 +2,7 @@
  * `pnpm --filter @ff/calibration season -- --seed <seed> [--season 2027] [--caller v5] [--engine-rules <name>] [--out <file>]`
  *   `[--rosters generated|flat|standin] [--league <file>] [--team-sd <n>] [--stop-after <week> | playoffs:<week>] [--save <file>]`
  *   `[--development] [--injuries] [--aging position|ability] [--ability-curves D|B] [--technique-knee] [--smarts-snaps <n>] [--growth standard|curve]`
- *   `[--injury-risk group|spot] [--no-healing-by-age] [--per-contact <n>] [--retirement unsigned|choice] [--free-agents-retire] [--let-go-stop] [--ability-rules]`
+ *   `[--injury-risk group|spot] [--no-healing-by-age] [--per-contact <n>] [--retirement unsigned|choice] [--free-agents-retire] [--let-go-stop] [--hurt-retire] [--ability-rules]`
  * `pnpm --filter @ff/calibration season -- --load <file> [--caller v5] [--stop-after …] [--save <file>]`
  *
  * Plays a whole season (272 games plus the playoffs) through the real sim, prints the final

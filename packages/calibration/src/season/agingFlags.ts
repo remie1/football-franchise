@@ -67,6 +67,8 @@ export interface AgingSwitches {
   readonly freeAgentsRetire?: boolean;
   /** §12.15: `true` lets a man whose own team lets him go stop at the slow moment; kept only as `true`, and only with `retirement: "choice"`. */
   readonly letGoStop?: boolean;
+  /** §12.16: `true` pushes a man 29 or older hurt this season toward retiring, a healthy one less; kept only as `true`, and only with `retirement: "choice"`. */
+  readonly hurtRetire?: boolean;
   /** §12.13: `"standard"` (the default) or `"curve"`; kept only as `"curve"`. An aging option: acts with development on, on the ability path. */
   readonly growth?: "standard" | "curve";
 }
@@ -125,6 +127,7 @@ export function readAgingFlag(arg: string, next: () => string, into: AgingFlags)
     into.retirement = v;
   } else if (arg === "--free-agents-retire") into.freeAgentsRetire = true;
   else if (arg === "--let-go-stop") into.letGoStop = true;
+  else if (arg === "--hurt-retire") into.hurtRetire = true;
   else if (arg === "--growth") {
     const v = next();
     if (v !== "standard" && v !== "curve") throw new SyntaxError(`--growth is standard or curve, not ${JSON.stringify(v)}`);
@@ -159,6 +162,8 @@ export function settleAging(flags: AgingFlags): AgingSwitches {
   if (flags.freeAgentsRetire === true && retirement !== "choice") throw new SyntaxError("--free-agents-retire weighs his own choice; add --retirement choice (or --ability-rules)");
   // §12.15: the stop chance when his own team lets him go is his own choice too.
   if (flags.letGoStop === true && retirement !== "choice") throw new SyntaxError("--let-go-stop weighs his own choice; add --retirement choice (or --ability-rules)");
+  // §12.16: the push to retire after injuries is his own choice too.
+  if (flags.hurtRetire === true && retirement !== "choice") throw new SyntaxError("--hurt-retire weighs his own choice; add --retirement choice (or --ability-rules)");
   const aging = flags.abilityRules === true ? "ability" : flags.aging;
   const tuning = [
     flags.abilityCurves !== undefined ? "--ability-curves" : undefined,
@@ -186,7 +191,7 @@ export function settleAging(flags: AgingFlags): AgingSwitches {
       ...(flags.healingByAge === false ? { healingByAge: false } : {}),
       ...(flags.perContact !== undefined && flags.perContact > 0 ? { perContact: flags.perContact } : {}),
     } : {}),
-    ...(retirement === "choice" ? { retirement: "choice" as const, ...(flags.freeAgentsRetire === true ? { freeAgentsRetire: true } : {}), ...(flags.letGoStop === true ? { letGoStop: true } : {}) } : {}),
+    ...(retirement === "choice" ? { retirement: "choice" as const, ...(flags.freeAgentsRetire === true ? { freeAgentsRetire: true } : {}), ...(flags.letGoStop === true ? { letGoStop: true } : {}), ...(flags.hurtRetire === true ? { hurtRetire: true } : {}) } : {}),
   };
   if (aging !== "ability") return others;
   return {
@@ -206,13 +211,13 @@ export function settleAging(flags: AgingFlags): AgingSwitches {
  * `PlayerMemory.switches`.
  */
 export function actingRules(o: AgingSwitches, on: { readonly development: boolean; readonly injuries: boolean }): AgingSwitches {
-  const { injuryRisk, healingByAge, perContact, retirement, freeAgentsRetire, letGoStop, ...aging } = o;
+  const { injuryRisk, healingByAge, perContact, retirement, freeAgentsRetire, letGoStop, hurtRetire, ...aging } = o;
   return {
     ...(on.development ? aging : {}),
     ...(on.injuries && injuryRisk !== undefined ? { injuryRisk } : {}),
     ...(on.injuries && healingByAge !== undefined ? { healingByAge } : {}),
     ...(on.development && on.injuries && perContact !== undefined ? { perContact } : {}),
-    ...((on.development || on.injuries) && retirement !== undefined ? { retirement, ...(freeAgentsRetire === true ? { freeAgentsRetire } : {}), ...(letGoStop === true ? { letGoStop } : {}) } : {}),
+    ...((on.development || on.injuries) && retirement !== undefined ? { retirement, ...(freeAgentsRetire === true ? { freeAgentsRetire } : {}), ...(letGoStop === true ? { letGoStop } : {}), ...(hurtRetire === true ? { hurtRetire } : {}) } : {}),
   };
 }
 
@@ -273,7 +278,7 @@ export function seasonPlayers(o: {
  * `ability-knee`, `ability-smarts0.225` and their joins, then `spot` for `injuryRisk: "spot"` (AB5:
  * `spot` alone, `ability-spot`, `ability-B-spot`), then on the spot path AB6's `healflat` (back and
  * rib healing flat with age, `healingByAge: false`) and `wear<n>` (`perContact` n): `spot-healflat`,
- * `ability-spot-wear0.002`; then `choice` for `retirement: "choice"`, `choice-fa` with §12.14's `freeAgentsRetire`, and `-stop` after it with §12.15's `letGoStop` (`choice-stop`, `choice-fa-stop`, `ability-spot-choice-stop`) (AB8: `choice` alone,
+ * `ability-spot-wear0.002`; then `choice` for `retirement: "choice"`, `choice-fa` with §12.14's `freeAgentsRetire`, and `-stop` after it with §12.15's `letGoStop` (`choice-stop`, `choice-fa-stop`, `ability-spot-choice-stop`), and `-hurt` after that with §12.16's `hurtRetire` (`choice-hurt`, `choice-fa-stop-hurt`, `ability-spot-choice-stop-hurt`) (AB8: `choice` alone,
  * `spot-choice`, `ability-spot-choice`, `ability-spot-healflat-wear0.002-choice`); undefined at the
  * defaults. It names the rules, not the flags typed: a smarts-snaps value equal to the set's own
  * (`SET_SMARTS_SNAPS`) adds nothing, nor does a `perContact` of 0.
@@ -282,7 +287,7 @@ export function agingLabel(o: AgingSwitches): string | undefined {
   const spot = o.injuryRisk === "spot"
     ? ["spot", o.healingByAge === false ? "healflat" : "", o.perContact !== undefined && o.perContact > 0 ? `wear${o.perContact}` : ""].filter(Boolean).join("-")
     : "";
-  const rest = [spot, o.retirement === "choice" ? (o.freeAgentsRetire === true ? "choice-fa" : "choice") + (o.letGoStop === true ? "-stop" : "") : ""].filter(Boolean);
+  const rest = [spot, o.retirement === "choice" ? (o.freeAgentsRetire === true ? "choice-fa" : "choice") + (o.letGoStop === true ? "-stop" : "") + (o.hurtRetire === true ? "-hurt" : "") : ""].filter(Boolean);
   if (o.aging !== "ability") return rest.length === 0 ? undefined : rest.join("-");
   const smarts = o.smartsSnaps !== undefined && o.smartsSnaps !== setSmartsSnaps(o);
   return ["ability", o.growth === "curve" ? "curve" : "", o.abilityCurves === "B" ? "B" : "", o.techniqueKnee === true ? "knee" : "", smarts ? `smarts${o.smartsSnaps}` : "", ...rest]
@@ -297,9 +302,10 @@ export function agingLabel(o: AgingSwitches): string | undefined {
  */
 export function agingFromRecord(switches: Readonly<Record<string, unknown>> | undefined): AgingSwitches {
   if (switches === undefined) return {};
-  const { aging, abilityCurves, techniqueKnee, smartsSnaps, injuryRisk, healingByAge, perContact, retirement, growth, freeAgentsRetire, letGoStop } = switches;
+  const { aging, abilityCurves, techniqueKnee, smartsSnaps, injuryRisk, healingByAge, perContact, retirement, growth, freeAgentsRetire, letGoStop, hurtRetire } = switches;
   if (freeAgentsRetire !== undefined && typeof freeAgentsRetire !== "boolean") throw new Error(`the save's freeAgentsRetire is ${JSON.stringify(freeAgentsRetire)}, not true or false`);
   if (letGoStop !== undefined && typeof letGoStop !== "boolean") throw new Error(`the save's letGoStop is ${JSON.stringify(letGoStop)}, not true or false`);
+  if (hurtRetire !== undefined && typeof hurtRetire !== "boolean") throw new Error(`the save's hurtRetire is ${JSON.stringify(hurtRetire)}, not true or false`);
   if (growth !== undefined && growth !== "standard" && growth !== "curve") throw new Error(`the save's growth is ${JSON.stringify(growth)}, which this version does not know`);
   if (injuryRisk !== undefined && injuryRisk !== "group" && injuryRisk !== "spot") throw new Error(`the save's injuryRisk is ${JSON.stringify(injuryRisk)}, which this version does not know`);
   if (retirement !== undefined && retirement !== "unsigned" && retirement !== "choice") throw new Error(`the save's retirement is ${JSON.stringify(retirement)}, which this version does not know`);
@@ -324,6 +330,7 @@ export function agingFromRecord(switches: Readonly<Record<string, unknown>> | un
     ...(retirement === undefined ? {} : { retirement }),
     ...(freeAgentsRetire === true ? { freeAgentsRetire: true } : {}),
     ...(letGoStop === true ? { letGoStop: true } : {}),
+    ...(hurtRetire === true ? { hurtRetire: true } : {}),
     ...(growth === undefined ? {} : { growth }),
   });
 }
