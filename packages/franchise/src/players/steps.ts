@@ -107,6 +107,13 @@ export interface PlayerStepsConfig extends AgingOptions {
    */
   readonly letGoStop?: boolean;
   /**
+   * ADR-087 §12.16: the push to retire after injuries: with `retirement: "choice"`, a man 29 or over hurt
+   * in the season reviewed (not day-to-day, in the regular season) has his moment chance pushed up by
+   * `retirement.ts` `HURT_RETIRE`, the group's mean held by age band and role. Default off; with
+   * `retirement: "unsigned"` it throws. Works with or without `letGoStop`, where it also pushes the stop chance.
+   */
+  readonly hurtRetire?: boolean;
+  /**
    * The season runner's lineup rule (§10): a position this team cannot fill from these available
    * players, or undefined when it can field a side. Absent = every team can always be fielded, and
    * nobody is signed in an emergency.
@@ -407,11 +414,13 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
   const freeAgentsRetire = config.freeAgentsRetire === true;
   if (config.letGoStop === true && retirement !== "choice") throw new RangeError('letGoStop needs retirement: "choice"');
   const letGoStop = config.letGoStop === true;
+  if (config.hurtRetire === true && retirement !== "choice") throw new RangeError('hurtRetire needs retirement: "choice"');
+  const hurtRetire = config.hurtRetire === true;
   const switches = {
     development, injuries, ...agingSwitches(config, development), ...(injuryRisk === "spot" ? { injuryRisk } : {}),
     ...(healingByAge ? {} : { healingByAge: false }), ...(perContact > 0 ? { perContact } : {}),
     ...(retirement === "choice" ? { retirement } : {}), ...(freeAgentsRetire ? { freeAgentsRetire } : {}),
-    ...(letGoStop ? { letGoStop } : {}),
+    ...(letGoStop ? { letGoStop } : {}), ...(hurtRetire ? { hurtRetire } : {}),
   };
   // What the spot path's injury steps take beyond the charts (AB6): the healing switch, only when off.
   const spotRules = healingByAge ? {} : { healingByAge: false };
@@ -511,7 +520,7 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
       if (timing === undefined) return undefined;
       const r = ownRetirements({
         people, at: ctx.day, timing, seed: ctx.seed, rules: ctx.rules, cap: config.cap ?? flatCap(ctx.rules), ...(freeAgentsRetire ? { freeAgents: true } : {}),
-        ...(letGoStop ? { letGoStop: true } : {}),
+        ...(letGoStop ? { letGoStop: true } : {}), ...(hurtRetire ? { hurtRetire: true } : {}),
       });
       return { people: { ...r.people, playerMemory: { ...(r.people.playerMemory ?? emptyMemory()), switches } }, events: r.events };
     },
