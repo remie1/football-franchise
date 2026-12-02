@@ -554,10 +554,14 @@ export function ownRetirements(input: OwnRetirementInput): OwnRetirementResult {
     ...(freeAgents ? { freeAgents } : {}),
   }), model), timing);
   const hurtOf = (p: PlayerState): boolean => hurtThisSeason(memory.injuries[String(p.bio.id)], season, at);
-  const bandOf = (p: PlayerState): number => {
+  // The age bands (29-30, 31-32, 33 and over; -1 under `from`): the stop chance's own are fixed at 29 (§12.15),
+  // the push's start at `HURT_RETIRE.fromAge` (§12.16), so changing one never moves the other.
+  const bandFrom = (p: PlayerState, from: number): number => {
     const age = p.bio.age - (at.season - season);
-    return age >= 33 ? 2 : age >= 31 ? 1 : age >= HURT_RETIRE.fromAge ? 0 : -1;
+    return age < from ? -1 : age >= 33 ? 2 : age >= 31 ? 1 : 0;
   };
+  const bandOf = (p: PlayerState): number => bandFrom(p, HURT_RETIRE.fromAge);
+  const stopBandOf = (p: PlayerState): number => bandFrom(p, 29);
   if (input.hurtRetire === true) {
     const chances = pushGroups(candidates.map((p) => {
       const band = bandOf(p);
@@ -578,10 +582,10 @@ export function ownRetirements(input: OwnRetirementInput): OwnRetirementResult {
     for (const p of candidates) {
       const id = String(p.bio.id);
       if (already.has(id) || !free.has(id) || !letGoToday(people.contracts, id, at, input.cap)) continue;
-      const band: number = bandOf(p);
+      const band: number = stopBandOf(p);
       const starter = startedIn(memory.starts?.[id], season);
       const q = band < 0 ? 0 : starter ? LET_GO_STOP.starters[band]! : LET_GO_STOP.rest[band]!;
-      stops.push({ p, key: `${band}/${starter ? "starter" : "other"}`, chance: q, hurt: input.hurtRetire === true && band >= 0 && hurtOf(p) });
+      stops.push({ p, key: `${band}/${starter ? "starter" : "other"}`, chance: q, hurt: input.hurtRetire === true && bandOf(p) >= 0 && hurtOf(p) });
     }
     const qs = input.hurtRetire === true ? pushGroups(stops) : stops.map((s) => s.chance);
     stops.forEach((s, i) => { if (qs[i]! > 0 && sroot.fork(String(s.p.bio.id)).next() < qs[i]!) gone.push(s.p); });
