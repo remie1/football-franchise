@@ -1,7 +1,8 @@
 /**
  * ADR-089 step 7: the switch learns the sight and feel blocks (`sim/pocketRules.ts`; step-7 plan
- * §1.2, §1.3, §10.1 item 5). No part's behavior yet: the blocks parse and gate, nothing reads them
- * in play.
+ * §1.2, §1.3, §10.1 item 5). The blocks parse and gate here; the parts' behavior is tested in each
+ * part's own file (2.1's looks in `pocketSight.test.ts`), and a play carrying a part not built yet
+ * is refused when it starts (`sim/sight.ts`, `assertStep7Built`).
  *
  * 1. Absent from DEFAULT_TUNABLES, not even as `undefined` keys, and from every bundle of steps 1 to
  *    6, each of which reads `sight` and `feel` undefined, alike with step 7's petitions or without.
@@ -21,7 +22,9 @@
  *    the contact block or under CONTEST_BEFORE_THROW.
  * 7. The log: each stand-in refused by name without a recorder, recorded where the stream will carry
  *    it with one, in the petitions' key order; the recorder reaches the play's log through
- *    `simulatePassPlayWith`'s `under`, and a granted play with either block is the play without it.
+ *    `simulatePassPlayWith`'s `under`: granted, J1's looks reach it while the stream is the play
+ *    without the block (until 2.2's readers), J0 and JF are refused at the play's start by the first
+ *    part not built yet, and the all-off tree is the step-6 tree.
  * 8. The stand-in types are the petitions' text, so the lift is a type swap (type-level, `tsc` runs
  *    here).
  */
@@ -54,6 +57,7 @@ import type {
   Step7Choice,
 } from "../src/events.js";
 import { simulatePassPlayWith } from "../src/sim/passPlay.js";
+import { Step7PartNotBuiltError } from "../src/sim/sight.js";
 import {
   P13_IN_CONTRACTS,
   P14_IN_CONTRACTS,
@@ -89,6 +93,7 @@ import {
   GRANTED_S7,
   HEMMED_FILED,
   J0_TUNABLES,
+  J1_TUNABLES,
   JF_TUNABLES,
   LOOKS_FILED,
   ONE_ROLL_FILED,
@@ -101,6 +106,7 @@ import {
   appeal,
   playS7,
   recorder7,
+  withDeclaredAlignments,
   withPushWindow,
   withStep7,
 } from "./step7Fixtures.js";
@@ -992,19 +998,28 @@ describe("ADR-089 step 7: the log refuses what P13, P14, P15 and P22 add, unless
     expect(pocketFeelPayload(feel).testsAttrs).toEqual(["pocketFeel"]);
   });
 
-  it("the recorder reaches the play's log through simulatePassPlayWith's under; granted, a play with either block is the play without it, and writes no step-7 record yet", () => {
+  it("the recorder reaches the play's log through simulatePassPlayWith's under; granted, J1's looks reach it and the stream is the play without the block; J0 and JF are refused at the start", () => {
+    let looks = 0;
     for (const [fixture, build] of [
       ["base", buildScenario],
       ["bull rush", buildBullRushScenario],
     ] as const) {
       const { state, calls } = build();
+      const declared = withDeclaredAlignments(state, calls, J1_TUNABLES);
       for (const seed of ["s7-e1-a", "s7-e1-b", "s7-e1-c", "s7-e1-d"]) {
-        const without = JSON.stringify(simulatePassPlayWith(state, calls, seed, S7W_UNSEEN, { petitions: GRANTED_S7 }).events);
+        const without = JSON.stringify(simulatePassPlayWith(state, declared, seed, S7W_UNSEEN, { petitions: GRANTED_S7 }).events);
+        // 2.1 built: J1's looks are records only, so far.
+        const j1 = playS7(state, declared, seed, J1_TUNABLES);
+        expect(JSON.stringify(j1.events), `${fixture} ${seed}`).toBe(without);
+        expect(j1.records.every((r) => r.kind === "pocketSense"), `${fixture} ${seed}`).toBe(true);
+        looks += j1.records.length;
+        // J0 and JF carry parts not built yet: refused when the play starts, the recorder untouched.
         for (const t of [J0_TUNABLES, JF_TUNABLES]) {
-          const play = playS7(state, calls, seed, t);
-          expect(play.events.length, `${fixture} ${seed}`).toBeGreaterThan(0);
-          expect(play.records, `${fixture} ${seed}`).toEqual([]);
-          expect(JSON.stringify(play.events), `${fixture} ${seed}`).toBe(without);
+          const r = recorder7();
+          const play = (): unknown => simulatePassPlayWith(state, declared, seed, t, { petitions: GRANTED_S7, step7Recorder: r });
+          expect(play, `${fixture} ${seed}`).toThrow(Step7PartNotBuiltError);
+          expect(play, `${fixture} ${seed}`).toThrow("pocket.sight.alarm is not built yet (step-7 plan §2.3)");
+          expect(r.records).toEqual([]);
         }
         // P-18c's tree under the build's own petitions is the step-6 tree under the same stamp.
         expect(JSON.stringify(simulatePassPlay(state, calls, seed, ALL_OFF_S7_TUNABLES)), `${fixture} ${seed}`).toBe(
@@ -1013,6 +1028,7 @@ describe("ADR-089 step 7: the log refuses what P13, P14, P15 and P22 add, unless
         expect(playS7(state, calls, seed, ALL_OFF_S7_TUNABLES).records).toEqual([]);
       }
     }
+    expect(looks).toBeGreaterThan(0);
   });
 });
 

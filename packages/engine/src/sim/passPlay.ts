@@ -108,6 +108,7 @@ import {
 } from "./outs.js";
 import type { CaughtCatcher, CaughtFaces } from "./outs.js";
 import { ContactBook } from "./contactBook.js";
+import { assertStep7Built, pushRegistrationTick, SightBook } from "./sight.js";
 import { arrivedInGridOrder, liveAtTick, onFreeRunClockAtContact, onFreeRunClockAtSnap, rebuiltTick, shedDelaySecondsOf } from "./contactTick.js";
 import type { TickStatusInputs } from "./contactTick.js";
 import { arrivalContest, contactFrom, secondArrival, tiltOf } from "../resolve/contact.js";
@@ -154,7 +155,7 @@ import { resolvePocketMovement, rollRankedResponse } from "../resolve/pocketMove
 import type { PocketMovementOutcome } from "../resolve/pocketMovement.js";
 import { resolvePassRushRep, resolvePassRushTick } from "../resolve/passRush.js";
 import type { PassRushBandLabel, PassRushTickOutcome } from "../resolve/passRush.js";
-import { drawBeat, resolveBeatTick } from "../resolve/beatClock.js";
+import { beatBandsOf, clockGridOf, drawBeat, pushWindowOf, resolveBeatTick } from "../resolve/beatClock.js";
 import type { BeatTickOutcome } from "../resolve/beatClock.js";
 import {
   drawLateBeat,
@@ -571,6 +572,24 @@ export function simulatePassPlayWith(
   const tipRng = playRng.fork("tip");
   // §13/§14 — everything that happens once somebody has the ball in his hands.
   const carrierRng = playRng.fork("carrier");
+  // ADR-089 step 7 (step-7 plan §2; `sim/sight.ts`): HIS SIGHT, a book of who he has registered and
+  // how, built only when the rules carry the sight block with a part on (or the feel block with one);
+  // a part not built yet refuses the play here, before any event. Its looks draw on the tenth fork,
+  // `sight` (CHOSEN, AM-20 `labels`), so no existing draw moves. `legacy`, every bundle of steps 1 to
+  // 6, kind T, shape L and P-18c's all-off tree (an empty sight block, the feel at the truth) build
+  // none and call nothing in `sim/sight.ts`.
+  const sightRules = rules.kind === "LEGACY" ? undefined : rules.sight;
+  const feelRules = rules.kind === "LEGACY" ? undefined : rules.feel;
+  const sightOn =
+    (sightRules !== undefined && Object.keys(sightRules).length > 0) ||
+    (feelRules !== undefined &&
+      (feelRules.guess !== "TRUTH" || feelRules.boxFeel !== "TRUTH" || feelRules.hemmed !== undefined || feelRules.grounding !== undefined));
+  if (sightOn) assertStep7Built(sightRules, feelRules);
+  const looks = sightOn && sightRules?.registration?.kind === "LOOKS" ? sightRules.registration : undefined;
+  const sightBook =
+    looks === undefined
+      ? undefined
+      : new SightBook({ tunables, registration: looks, qb, sightRng: playRng.fork("sight"), defense: calls.defense, log });
 
   // ---- §5 PRE-SNAP ---------------------------------------------------------
   // Resolved BEFORE PLAY_START is logged, because it decides what PLAY_START has
@@ -985,6 +1004,8 @@ export function simulatePassPlayWith(
     if (book !== undefined) book.startFreeRunner(m.threat);
     retireIfBeyondClock(m);
   }
+  // ADR-089 step 7 (plan §2.1): the snap looks, at t0.0, for every threat on the list at the snap.
+  if (sightBook !== undefined) sightBook.snapLooks(liveThreats(matchups));
 
   // ---- ADR-089 step 4: contact by approach and the throwing motion (plan §2.2) ---------------
   // Every line below that does anything is reached only when the rules carry a step-4 block
@@ -1369,6 +1390,9 @@ export function simulatePassPlayWith(
           }
         }
         retireIfBeyondClock(m);
+        // ADR-089 step 7 (plan §2.1): a beaten late block's threat is a creation, looked at on this
+        // tick; a record that replaced his live one is not (his registration stands).
+        if (sightBook !== undefined && before === undefined && m.threat !== undefined) sightBook.noteCreation(m.threat, tick);
       }
     } else if (clearsThreat(tunables, rush.band)) {
       if (before !== undefined) {
@@ -1409,6 +1433,10 @@ export function simulatePassPlayWith(
     // The decision is published BEFORE its consequences, so the stream reads
     // as cause then effect: he climbed, and these arrivals moved because of it.
     log.qbDecision("STEP_UP");
+    // ADR-089 step 7 (plan §2.1; AM-4 `rule.looks.return`): every ARC man live at this step-up comes
+    // round behind him, under the sight block only.
+    const roundBehind =
+      sightBook === undefined ? [] : matchups.filter((m) => liveAtTick(m.threat, tick) && m.threat?.approach === "ARC");
     // ADR-089 step 4 (plan §2.1 `contactFrom`): every rusher live (not ARRIVED) at this STEP_UP
     // comes from BEHIND if his approach is ARC, from this STEP_UP on.
     if (book !== undefined) {
@@ -1432,6 +1460,9 @@ export function simulatePassPlayWith(
       // A rusher run past by a climbing quarterback starts his rep over.
       if (tunables.pocketMovement.stepUp.resetsEdgePressure) m.pressure = 0;
     }
+    // ADR-089 step 7: each man who came round behind is unregistered and gets his `:return` look on
+    // his new remaining time, after the step-up's delays.
+    if (sightBook !== undefined) sightBook.cameRoundBehind(tick, roundBehind.map((m) => ({ rusher: m.rusher.bio.id, threat: m.threat })));
   };
 
   // ADR-089 step 6 (plan §2.5; AM-13 `horizon`): under the rule the play runs one tick past the last
@@ -1450,6 +1481,9 @@ export function simulatePassPlayWith(
     // ADR-089 step 4: a `let` only so that a shed in the tick can rebuild it (§4.5 item 6, under the
     // contact block only); every other rule set never writes it after this line.
     let threats = activeThreats(matchups, scramble);
+    // ADR-089 step 7 (plan §2's tick order, step 1): the top-of-tick looks, right after the tick's
+    // threat list is built (empty while he scrambles, so no look then).
+    if (sightBook !== undefined) sightBook.topOfTickLooks(tick, threats);
     /** ADR-089 step 4: the arrival contest ran on this tick (CONTEST_BEFORE_THROW's site). */
     let contestedThisTick = false;
 
@@ -1577,6 +1611,18 @@ export function simulatePassPlayWith(
           tickRollRef = jittered.check.roll.rngLabel;
         }
         log.check(rush.check);
+        // ADR-089 step 7 (plan §2.1; AM-4 `noLook.PUSH`): a bull rusher is registered EARLY at his push
+        // window's first report, with no look and no die, when the rep his approach will read is PUSH.
+        if (sightBook !== undefined && rules.kind === "S" && labelThreat !== undefined) {
+          const at = pushRegistrationTick(pushWindowOf(rules.beatClock), m.beat?.tick, { margin: rep.margin, move: m.move }, beatBandsOf(tunables), clockGridOf(tunables));
+          if (
+            at !== undefined &&
+            Math.abs(at - tick) < 1e-9 &&
+            labelThreat({ origin: "WON_REP", alignment: m.alignment, move: m.move, repMargin: rep.margin }, m.rusher.bio.id) === "PUSH"
+          ) {
+            sightBook.registerPush(m.rusher.bio.id, tick);
+          }
+        }
         // ADR-089 §4.0, shape L: PUSH is a POWER rep in the PUSH range that reported BEATEN before it won (F1 option (b)).
         if (rules.kind === "L" && rush.band === "BLOCKER_BEATEN") m.beatenSeen = true;
         m.pressure = advancePressure(m.pressure, rush);
@@ -1656,6 +1702,9 @@ export function simulatePassPlayWith(
             // §7.2 TIME RETIREMENT — a whole-life ETA beyond `clock.maxTick`
             // never becomes a live threat, however decisively the rep was won.
             retireIfBeyondClock(m);
+            // ADR-089 step 7 (plan §2.1): a won rep's threat is a creation, looked at on this tick;
+            // a record that replaced his live one is not (his registration stands).
+            if (sightBook !== undefined && before === undefined && m.threat !== undefined) sightBook.noteCreation(m.threat, tick);
           }
         } else if (clearsThreat(tunables, rush.band)) {
           if (before !== undefined) {
@@ -1693,6 +1742,9 @@ export function simulatePassPlayWith(
         // ADR-089 step 4: m(t - 0.5) for the next tick's crossing time, under a step-4 block only.
         if (book !== undefined) m.previousMargin = rush.margin;
       }
+      // ADR-089 step 7 (plan §2's tick order, step 2): the line battle's beat looks, drawn where each
+      // threat was created and written here, by remaining time and then the rusher's id.
+      if (sightBook !== undefined) sightBook.beatLooks(tick);
     }
 
     // ---- §9.1/§9.2/§9.3/§9.4 routes ----------------------------------------

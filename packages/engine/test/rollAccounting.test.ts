@@ -68,6 +68,8 @@ import { throwawayLegalInPocket } from "../src/sim/outs.js";
 import type { OutsTunables } from "../src/tunables.js";
 import { OUTS_FILED, outsParts, playS6, withOuts } from "./step6Fixtures.js";
 import type { Step6Play } from "./step6Fixtures.js";
+import { J1_TUNABLES, OUTS_UNSEEN, S7W_TUNABLES, S7_TUNABLES, SIGHT_LOOKS, playS7, withDeclaredAlignments, withStep7 } from "./step7Fixtures.js";
+import type { Step7Play } from "./step7Fixtures.js";
 import {
   RUN_SCHEMES,
   buildDeflectionScenario,
@@ -1641,6 +1643,100 @@ describe("ADR-004 roll accounting", () => {
       expect(seen.drills).toBeGreaterThan(50);
       expect(seen.deadlines).toBeGreaterThan(20);
       expect(seen.caughtContests).toBeGreaterThan(2);
+    });
+  });
+
+  /**
+   * ADR-089 step 7 (R-4, plan §8.2), for the parts built so far (2.1, the looks):
+   *  30. a look is one `pocket_sense` CHECK on the play's own `sight` fork (`<play>/sight/t<tick>/<rusherId>:sense` or
+   *      `:return`), so a play with the looks draws the base's stream dice exactly, roll for roll, and its records add
+   *      that one family and nothing else (until 2.2's readers land, the stream is the base's stream);
+   *  31. no RollDetail twice in a play, the records' rolls counted with the stream's, nor in a game-shaped run of plays
+   *      numbered 1 to N as a game numbers them; no `:alarm`, `:feel`, `:contact` or `:dodge` label yet.
+   */
+  describe("step 7 (R-4)", () => {
+    const SEEDS = 20;
+    const LOOK = /\/sight\/t\d+\.\d\/[^/:]+:(sense|return)$/;
+    const LATER = /:alarm(:|$)|:feel(:|$)|:box(:|$)|:contact(:|$)|:dodge(:|$)|:hemmed(:|$)/;
+    const streamRolls = (play: Step7Play): [string, number][] => allRolls(play.events).map((r) => [r.roll.rngLabel, r.roll.raw]);
+    const recordRolls = (play: Step7Play): [string, number][] =>
+      play.records.flatMap((r) => (r.kind === "pocketSense" ? [[r.payload.roll.rngLabel, r.payload.roll.raw] as [string, number]] : []));
+    const pictured = PASS_FIXTURES.map(([name, build]) => [
+      `${name}, pictured`,
+      () => {
+        const { state, calls } = build();
+        return { state, calls: withPicture(state, calls) };
+      },
+    ] as const);
+    const ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: readonly (readonly [string, () => { state: Parameters<typeof simulatePassPlay>[0]; calls: Parameters<typeof simulatePassPlay>[1] }])[] }[] = [
+      { name: "J1 on step 7's tree", arm: J1_TUNABLES, base: withOuts(S7W_TUNABLES, OUTS_UNSEEN), fixtures: PASS_FIXTURES },
+      {
+        name: "J1 on H0's tree",
+        arm: withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_LOOKS }),
+        base: withOuts(S7_TUNABLES, OUTS_UNSEEN),
+        fixtures: [...pictured, ["front +2", () => {
+          const f = frontWithPicture({ extras: 2 });
+          return { state: f.scenario.state, calls: f.calls };
+        }]],
+      },
+    ];
+
+    it("the looks draw the base's stream dice roll for roll, and add only their own family on the sight fork (30)", () => {
+      let looks = 0;
+      for (const { name, arm, base, fixtures } of ARMS) {
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < SEEDS; i++) {
+            const { state, calls } = build();
+            const declared = withDeclaredAlignments(state, calls, arm);
+            const seed = `paired-s7-${fixture}-${i}`;
+            const withLooks = playS7(state, declared, seed, arm);
+            const without = playS7(state, declared, seed, base);
+            const where = `${name} ${fixture} ${i}`;
+            expect(streamRolls(withLooks), where).toEqual(streamRolls(without));
+            expect(without.records, where).toEqual([]);
+            const added = recordRolls(withLooks);
+            expect(added.length, where).toBe(withLooks.records.length);
+            for (const [label] of added) expect(label, where).toMatch(LOOK);
+            // The look's label is the play's own: the stream's rush labels share its prefix.
+            const rush = streamRolls(withLooks).find(([l]) => l.includes("/rush/"))?.[0];
+            if (rush !== undefined) for (const [label] of added) expect(label.slice(0, label.indexOf("/sight/")), where).toBe(rush.slice(0, rush.indexOf("/rush/")));
+            looks += added.length;
+          }
+        }
+      }
+      expect(looks).toBeGreaterThan(100);
+    });
+
+    it("no RollDetail twice in a play, the looks counted, nor in a game-shaped run; no later part's label yet (31)", () => {
+      const ROUNDS = 8;
+      let plays = 0;
+      let looks = 0;
+      for (const { name, arm, fixtures } of ARMS) {
+        const inGame = new Map<string, string>();
+        let playNumber = 0;
+        let gameId: Parameters<typeof simulatePassPlay>[0]["gameId"] | undefined;
+        for (let round = 0; round < ROUNDS; round++) {
+          for (const [fixture, build] of fixtures) {
+            const { state, calls } = build();
+            gameId ??= state.gameId;
+            playNumber += 1;
+            const at = { ...state, gameId, playNumber };
+            const where = `${name} play ${playNumber} (${fixture})`;
+            const play = playS7(at, withDeclaredAlignments(at, calls, arm), "s7-whole-step", arm);
+            const labels = [...streamRolls(play), ...recordRolls(play)].map(([l]) => l);
+            expect(new Set(labels).size, where).toBe(labels.length);
+            for (const l of labels) {
+              expect(inGame.get(l), `${where}: ${l} first drawn at ${inGame.get(l) ?? "-"}`).toBeUndefined();
+              inGame.set(l, where);
+              expect(LATER.test(l), `${where}: ${l}`).toBe(false);
+            }
+            plays += 1;
+            looks += recordRolls(play).length;
+          }
+        }
+      }
+      expect(plays).toBeGreaterThan(50);
+      expect(looks).toBeGreaterThan(50);
     });
   });
 });

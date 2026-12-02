@@ -32,6 +32,13 @@
  * bundles with the all-off block, same stamp, give the s5a stream, play by play, and call none (no
  * game is played under the block here, though since the lift a game can carry it; the pinned
  * digests' replay is calibration's).
+ *
+ * ADR-089 step 7 (P-18; step-7 plan §8.1): the exports of `sim/sight.ts` the pass play reads
+ * (`assertStep7Built`, `SightBook` and `pushRegistrationTick`; the module's other functions are
+ * reached only through the book, inside the module) are wrapped the same way; legacy, every set of
+ * steps 1 to 6 and kind T call none, play (with and without a picture) and game; the all-off block
+ * (an empty sight block, the feel at the truth) calls none and plays the step-6 stream; arm J1's
+ * block calls all three.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -133,8 +140,18 @@ vi.mock("../src/sim/outs.js", async (importOriginal) => {
   );
 });
 
+// ADR-089 step 7 (P-18): the sight module's exports the pass play reads, counted (the book through a
+// constructing pass-through, as the contact-time book above); the refusal's error class is kept as it is.
+vi.mock("../src/sim/sight.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/sim/sight.js")>();
+  const SightBook = vi.fn((args: import("../src/sim/sight.js").SightBookArgs) => new real.SightBook(args));
+  return { ...real, SightBook, assertStep7Built: vi.fn(real.assertStep7Built), pushRegistrationTick: vi.fn(real.pushRegistrationTick) };
+});
+
 import { playerId } from "@ff/contracts";
 import * as cleanPocketModule from "../src/sim/cleanPocket.js";
+import * as sightModule from "../src/sim/sight.js";
+import { SightBook, assertStep7Built, pushRegistrationTick } from "../src/sim/sight.js";
 import * as outsModule from "../src/sim/outs.js";
 import { simulateGame, simulatePassPlay } from "../src/index.js";
 import { PlayEventLog } from "../src/events.js";
@@ -146,7 +163,8 @@ import { playsLegacyRules, playsTodaysLine } from "../src/sim/pocketRules.js";
 import { PASS_FIXTURES } from "./pocketTunables.js";
 import { S4C_TUNABLES, S4L_TUNABLES, S4M_TUNABLES, S4S_TUNABLES, S4_TUNABLES, T_TUNABLES, playStep4 } from "./step4Fixtures.js";
 import { CLEAN_POCKET_OFF, S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, onCleanBench, withCleanPocket } from "./step5Fixtures.js";
-import { OUTS_FILED, OUTS_OFF, outsParts, playS6, withOuts } from "./step6Fixtures.js";
+import { OUTS_FILED, OUTS_OFF, S6L_TUNABLES, S6S_TUNABLES, S6_TUNABLES, outsParts, playS6, withOuts } from "./step6Fixtures.js";
+import { ALL_OFF_S7_TUNABLES, J1_TUNABLES, S7W_TUNABLES, playS7, withDeclaredAlignments } from "./step7Fixtures.js";
 import { drawBeat, resolveBeatTick } from "../src/resolve/beatClock.js";
 import { fromOf, threatApproachOf, threatSideOf, withApproach } from "../src/resolve/approach.js";
 import { freeRunClock } from "../src/resolve/freeRun.js";
@@ -203,6 +221,14 @@ const STEP6_SPY_TABLE: readonly (readonly [string, (...args: never[]) => unknown
   .sort(([a], [b]) => a.localeCompare(b));
 const STEP6_SPIES = STEP6_SPY_TABLE.map(([, f]) => vi.mocked(f));
 
+/** ADR-089 step 7 (P-18): the sight module's exports the pass play reads, by name. */
+const STEP7_SPY_TABLE = [
+  ["assertStep7Built", assertStep7Built],
+  ["SightBook", SightBook],
+  ["pushRegistrationTick", pushRegistrationTick],
+] as const;
+const STEP7_SPIES = STEP7_SPY_TABLE.map(([, f]) => vi.mocked(f as unknown as (...args: never[]) => unknown));
+
 afterEach(() => {
   vi.mocked(drawBeat).mockClear();
   vi.mocked(resolveBeatTick).mockClear();
@@ -214,6 +240,7 @@ afterEach(() => {
   for (const spy of STEP4_SPIES) spy.mockClear();
   for (const spy of STEP5_SPIES) spy.mockClear();
   for (const spy of STEP6_SPIES) spy.mockClear();
+  for (const spy of STEP7_SPIES) spy.mockClear();
   vi.mocked(loopPartnersAtSnap).mockClear();
   vi.restoreAllMocks();
 });
@@ -742,5 +769,86 @@ describe("ADR-089 step 6: no rule set before step 6 runs an outs function (P-18)
     }
     expect(named()).toEqual(zero());
     expect(vi.mocked(loopPartnersAtSnap)).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * ADR-089 step 7 (P-18; step-7 plan §8.1): no rule set before step 7 reaches the sight module.
+ */
+describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)", () => {
+  const named = (): Record<string, number> => Object.fromEntries(STEP7_SPY_TABLE.map(([name, f]) => [name, vi.mocked(f as unknown as (...args: never[]) => unknown).mock.calls.length]));
+  const zero = (): Record<string, number> => Object.fromEntries(STEP7_SPY_TABLE.map(([name]) => [name, 0]));
+  const pictured = (fixture: ReturnType<typeof buildGameFixture>) => ({
+    ...fixture.inputs,
+    callers: { home: withLineUp(fixture.inputs.callers.home), away: withLineUp(fixture.inputs.callers.away) },
+  });
+
+  it("the module's function exports are plan 2.1's, and the pass play reads three of them", () => {
+    const fns = Object.entries(sightModule as Record<string, unknown>).flatMap(([name, f]) => (typeof f === "function" ? [name] : [])).sort((a, b) => a.localeCompare(b));
+    expect(fns).toEqual([
+      "assertStep7Built",
+      "closenessTerm",
+      "drawLook",
+      "lookBand",
+      "lookMarginAt",
+      "lookPointOf",
+      "lookRng",
+      "pushRegistrationTick",
+      "remainingTenths",
+      "SightBook",
+      "Step7PartNotBuiltError",
+    ]);
+  });
+
+  it("legacy, every s1 to s6 set and T call none of them, play (with and without a picture) and game", () => {
+    const sets = [
+      { name: "default", tunables: DEFAULT_TUNABLES },
+      ...RULE_SETS,
+      ...[S4_TUNABLES, S4S_TUNABLES, S4L_TUNABLES, S4C_TUNABLES, S4M_TUNABLES, T_TUNABLES].map((t) => ({ name: t.engineRules?.name ?? "T", tunables: t })),
+      ...[S5_TUNABLES, S5S_TUNABLES, S5L_TUNABLES, onCleanBench(S5S_TUNABLES)].map((t) => ({ name: t.engineRules?.name ?? "s5", tunables: t })),
+      ...[S6_TUNABLES, S6S_TUNABLES, S6L_TUNABLES].map((t) => ({ name: t.engineRules?.name ?? "s6", tunables: t })),
+    ];
+    for (const { name, tunables } of sets) {
+      expect("sight" in tunables.pocket || "feel" in tunables.pocket, name).toBe(false);
+      for (const [, build] of PASS_FIXTURES) {
+        for (let i = 0; i < 8; i++) {
+          const { state, calls } = build();
+          if (!isStep3(name) && tunables !== S4_TUNABLES && tunables !== S5_TUNABLES && tunables !== S6_TUNABLES) simulatePassPlay(state, calls, `isolation-s7-${i}`, tunables);
+          simulatePassPlay(state, withPicture(state, calls), `isolation-s7-${i}`, tunables);
+        }
+      }
+    }
+    const fixture = buildGameFixture({ seed: "isolation-s7-game" });
+    simulateGame(fixture.state, fixture.inputs, fixture.seed);
+    for (const t of [S2_TUNABLES, S3_TUNABLES, S4_TUNABLES, T_TUNABLES, S5_TUNABLES, S6_TUNABLES, S6S_TUNABLES]) simulateGame(fixture.state, pictured(fixture), fixture.seed, t);
+    expect(named()).toEqual(zero());
+  });
+
+  it("the all-off block (an empty sight block, the feel at the truth) calls none of them and plays step 6's stream", () => {
+    let plays = 0;
+    for (const [fixture, build] of PASS_FIXTURES) {
+      for (let i = 0; i < 10; i++) {
+        const a = build();
+        const b = build();
+        const seed = `p18c-s7-${fixture}-${i}`;
+        const without = simulatePassPlay(a.state, a.calls, seed, S7W_TUNABLES);
+        const withOff = simulatePassPlay(b.state, b.calls, seed, ALL_OFF_S7_TUNABLES);
+        expect(JSON.stringify(withOff.events), seed).toBe(JSON.stringify(without.events));
+        plays += 1;
+      }
+    }
+    expect(plays).toBe(PASS_FIXTURES.length * 10);
+    expect(named()).toEqual(zero());
+  });
+
+  it("the spies are wired: arm J1's block calls all three (the bull rusher's registration reads his window)", () => {
+    for (const [, build] of [...PASS_FIXTURES, ["bull rush", buildBullRushScenario] as const]) {
+      for (let i = 0; i < 30; i++) {
+        const { state, calls } = build();
+        playS7(state, withDeclaredAlignments(state, calls, J1_TUNABLES), `isolation-s7-on-${i}`, J1_TUNABLES);
+      }
+    }
+    const plays = named();
+    for (const [name] of STEP7_SPY_TABLE) expect(plays[name], name).toBeGreaterThan(0);
   });
 });

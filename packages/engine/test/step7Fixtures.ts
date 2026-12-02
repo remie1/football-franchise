@@ -25,6 +25,11 @@
  * stream cannot carry yet (a `pocket_sense` CHECK, a SLIDE_POCKET or SIDESTEP decision, a
  * `pocket_feel` or `box_feel` CHECK) go to a `Step7Recorder` handed in through
  * `simulatePassPlayWith`'s `under`; `recorder7()` keeps them in order with where each stands.
+ *
+ * `SIGHT_LOOKS` is the registration by looks alone (arm J1's block) and `J1_TUNABLES` carries it on
+ * `S7W_TUNABLES`. A look asserts that the card declared the alignment it reads (step-7 plan §2.1), and
+ * the hand-built fixtures leave it out, so `withDeclaredAlignments` declares on each rusher the
+ * alignment the engine resolves for him anyway: the same play.
  */
 import type { MatchEventEnvelope } from "@ff/contracts";
 import type {
@@ -37,6 +42,7 @@ import type {
 } from "../src/events.js";
 import { simulatePassPlayWith } from "../src/sim/passPlay.js";
 import type { ContractPetitions } from "../src/sim/pocketRules.js";
+import { rushAlignmentFor } from "../src/resolve/rushThreat.js";
 import type { MatchGameState, PlayCalls } from "../src/types.js";
 import type {
   AlarmOption,
@@ -200,6 +206,10 @@ export function withPushWindow(base: Tunables): Tunables {
 export const S7_TUNABLES: Tunables = restampS5(S6_TUNABLES, "fnv1a:7f700001", "pocket-1.s7");
 /** Shape S with the push window, both step-4 blocks, the clean-pocket block and the filed outs block, restamped `pocket-1.s7` (no picture needed). */
 export const S7W_TUNABLES: Tunables = restampS5(withPushWindow(S6S_TUNABLES), "fnv1a:7f700002", "pocket-1.s7");
+/** Arm J1's block: the registration by looks, every reader leaf at its recommended reading, and no other part. */
+export const SIGHT_LOOKS: SightTunables = Object.freeze({ registration: LOOKS_FILED });
+/** J1 on `S7W_TUNABLES`: the looks alone, and the blocked catcher unseen when unregistered (a tree with looks needs it). */
+export const J1_TUNABLES: Tunables = withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_LOOKS });
 /** J0 on `S7W_TUNABLES`: the sight block, every part on, and the blocked catcher unseen when unregistered. */
 export const J0_TUNABLES: Tunables = withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED });
 /** JF on `S7W_TUNABLES`: J0 plus the feel block, every part on. */
@@ -240,4 +250,21 @@ export function playS7(state: MatchGameState, calls: PlayCalls, seed: string, tu
   const r = recorder7();
   const { events } = simulatePassPlayWith(state, calls, seed, tunables, { petitions, step7Recorder: r });
   return { events, records: r.records };
+}
+
+/**
+ * `calls` with every rusher's alignment declared, on the played rush and the shown rush alike: each
+ * the one the engine resolves for him when the card leaves it out (`rushAlignmentFor`), so the play
+ * is the same play, and the shown rush keeps its identity with the played one when it had it. Draw
+ * any picture before this (a picture places an undeclared lineman by its own rule).
+ */
+export function withDeclaredAlignments(state: Pick<MatchGameState, "players">, calls: PlayCalls, tunables: Tunables): PlayCalls {
+  const declared = <R extends PlayCalls["defense"]["shownRush"][number]>(r: R): R => {
+    const player = state.players[String(r.rusher)];
+    if (player === undefined) throw new Error(`fixture: no player ${String(r.rusher)}`);
+    return { ...r, alignment: rushAlignmentFor(tunables, player.bio.position, r.alignment) };
+  };
+  const rush = calls.defense.rush.map(declared);
+  const shownRush = calls.defense.shownRush === calls.defense.rush ? rush : calls.defense.shownRush.map(declared);
+  return { ...calls, defense: { ...calls.defense, rush, shownRush } };
 }
