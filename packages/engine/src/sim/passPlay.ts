@@ -682,8 +682,8 @@ export function simulatePassPlayWith(
   /**
    * 2.5 (plan §2.5; AM-20 `slide`; P14): SLIDE_POCKET and slide-sooner, when the sight block carries
    * the slide. It builds no book of its own: alone (arm J4) every threat counts as registered from his
-   * creation, so no slide brings a man sooner (plan §2, "How a part alone reads sight"); under the looks
-   * the book says whom he has not registered. D15's tie (`tieBreak`, arms J0 and JF) is read at a slide
+   * creation, so no slide brings a man sooner (plan §2, "How a part alone reads sight"); under a
+   * registration that rolls (LOOKS or ONE_ROLL) the book says whom he has not registered. D15's tie (`tieBreak`, arms J0 and JF) is read at a slide
    * and at an escape alike; without it PARITY decides a tie, as built.
    */
   const slideRules = sightOn ? sightRules?.slide : undefined;
@@ -701,8 +701,8 @@ export function simulatePassPlayWith(
    * 2.7 (plan §2.7; AM-20 `contactChoice`; D14): the ranked contact choice, when the sight block carries
    * it, at the contact site (`contactSite`). It builds no book of its own: alone (arm J6) every man
    * counts as registered, so every man at contact has a choice, and no SIDESTEP is offered without the
-   * sidestep (plan §2, "How a part alone reads sight"); under the looks a man he has not registered at
-   * contact (NEVER) has none. `pocketRulesOf` refuses it without the contact block and under the
+   * sidestep (plan §2, "How a part alone reads sight"); under a registration that rolls (LOOKS or
+   * ONE_ROLL) a man he has not registered at contact (NEVER) has none. `pocketRulesOf` refuses it without the contact block and under the
    * information order CONTEST_BEFORE_THROW. Without it the contact site is today's one loop, and step
    * 6's bar on a throwaway on a contest tick stands (`inPocketThrowaway`).
    */
@@ -1736,7 +1736,8 @@ export function simulatePassPlayWith(
    * man, and every other EDGE man who is not THROUGH): the sized delay, cut to end at the clock's last
    * tick so that no one is retired (`stepUpDelayed`), published DELAYED keeping the threat's own
    * `rollRef`, his contact time moved with it, and his pressure reset as today. NEXT_TICK (a THROUGH
-   * man he has not registered, so under the looks only; `stepUpNextTick`): one tick from now,
+   * man he has not registered, so under a registration that rolls only, LOOKS or ONE_ROLL;
+   * `stepUpNextTick`): one tick from now,
    * re-published TRAVELLING, his contact time sooner by the same seconds. NONE: left as he is. A
    * record the walk leaves where it was is not published again. No die.
    */
@@ -2799,8 +2800,9 @@ export function simulatePassPlayWith(
             slidePending.set(String(m.rusher.bio.id), seconds);
           }
         }
-        // Slide-sooner: each live man on that side no look has registered (under the looks only; with
-        // no looks every threat counts as registered), one tick sooner, re-published TRAVELLING.
+        // Slide-sooner: each live man on that side he has not registered (under a registration that rolls
+        // only, LOOKS or ONE_ROLL; without one every threat counts as registered), one tick sooner,
+        // re-published TRAVELLING.
         if (readBook !== undefined && sidesAtSnap !== undefined) {
           for (const m of matchups) {
             if (m.threat === undefined || m.threat.etaTick <= tick || readBook.sees(m.rusher.bio.id)) continue;

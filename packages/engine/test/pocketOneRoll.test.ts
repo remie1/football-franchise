@@ -19,28 +19,32 @@
  *    second (at once when the roll comes that close; an arrived man's included), never before; MISSED
  *    left unregistered, NEVER at contact, until a later threat of his rolls again; a bull rusher EARLY
  *    with no roll and no CHECK; `:return` with BEHIND, even after a `:sense` on the same tick, a LATE
- *    wait dropped at a return; the refusals.
+ *    wait dropped at a return; a registration after a return sets his grade anew (late-1: EARLY at the
+ *    snap then a LATE `:return`, registered at his half second, LATE, one read fewer when he sets must
+ *    act; LATE then an EARLY `:return`, EARLY, so SIDESTEP's grade test passes); the refusals.
  * 3. D20's moment in the book (with the alarm): a snap registration's on the first tick, a creation's
  *    one step after it, a bull rusher's one step after his window's first report, none for LATE, none
  *    after a return; a man on the free-run clock at the snap, seen EARLY there, on the first tick his
  *    own remaining time is within 1.0 s, waiting while he is farther out or off the list, and on a new
  *    threat's moment when a won rep creates one first; under the looks the free-run set is not read.
- * 4. The readers' readings under ONE_ROLL (`ONE_ROLL_READERS`, revision 2's table): one read fewer when
+ * 4. The readers' readings under ONE_ROLL (`ONE_ROLL_READERS`, the design's own readings): one read fewer when
  *    a LATE man sets must act on its own tick, the read penalty on the published status, a throw on a
  *    NEVER man's arrival tick standing.
  * 5. In play: every roll of every play restated from the stream, at its seam, in order, with its terms
  *    and band (the one roll alone on step 7's tree and on H0's, at several targets, with the step-up
  *    delay, the shed delay, the fast beat and half-second travel), each LATE wait registered on its
- *    tick (read through a pass-through spy), each live hit's `seen` by his registration and each
- *    blocked catcher's SEEN (step 6's leaf, the one ONE_ROLL takes, a man never registered included);
- *    the readers read `ONE_ROLL_READERS`, a LATE setter's read penalty in play; D20's moment in play on
- *    J10's trees, against J0's under the looks; J10's whole tree with the one roll's terms on every
- *    roll and no `:contact` for a man he never registered; a play whose every roll registers him EARLY
+ *    tick (read through a pass-through spy), a won dodge's `:return` as a step-up's, each live hit's
+ *    `seen` by his registration and each blocked catcher's SEEN (step 6's leaf, the one ONE_ROLL takes, a
+ *    man never registered included); the readers read `ONE_ROLL_READERS`, a LATE setter's read penalty in
+ *    play, his grade taken from that restatement (late-1); D20's moment in play on J10's trees, against
+ *    J0's under the looks; J10's whole tree with the one roll's terms on every roll, no `:contact` for a
+ *    man he never registered, and slide-sooner and the step-up's NEXT_TICK walk reaching men the one roll
+ *    has not registered (roll-4); a play whose every roll registers him EARLY
  *    is its base's with the trait's budget term at 0 (ruling E), event for event; the same seed, the same stream
  *    (rule 4); the gate refuses J10 by P13 under the build's own petitions, before any event.
  *
  * Ratings are named by registry id (awareness). The counts each test asserts a floor for are MEASURED on
- * these seeds when the test was written (the stage note, part-2.9.md, gives them).
+ * these seeds (the stage notes, part-2.9.md and part-half-checks.md, give them).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -139,6 +143,7 @@ vi.mock("../src/sim/sight.js", async (importOriginal) => {
         forcing: args.forcing,
         mustActStood: args.mustActStood,
         lateDelta: result.lateDelta,
+        setter: result.setter === undefined ? undefined : String(result.setter.rusher),
         setterGrade: result.setter === undefined ? undefined : args.sight.gradeOf(result.setter.rusher),
         samePublished: result.readStatus === args.published,
         noDesperationThrow: result.noDesperationThrow,
@@ -166,6 +171,7 @@ import {
   lookRng,
   oneRollBand,
   oneRollMarginAt,
+  sidestepOpen,
   sightReadsOf,
 } from "../src/sim/sight.js";
 import type { LookFrom, LookLabel, OneRollContext } from "../src/sim/sight.js";
@@ -186,6 +192,7 @@ import {
   OUTS_UNSEEN,
   S7W_TUNABLES,
   S7_TUNABLES,
+  SIDESTEP_FILED,
   SIGHT_FILED,
   SIGHT_J10,
   SIGHT_ONE_ROLL,
@@ -213,6 +220,7 @@ type LogEntry =
       readonly forcing: string;
       readonly mustActStood: boolean;
       readonly lateDelta: number;
+      readonly setter: string | undefined;
       readonly setterGrade: string | undefined;
       readonly samePublished: boolean;
       readonly noDesperationThrow: boolean;
@@ -225,7 +233,7 @@ afterEach(() => {
 const EPS = 1e-9;
 /**
  * M7's constants (calibration's `m7Sight.ts` `SIGHT_CONSTANTS`), restated: the engine's tests import nothing of
- * calibration's. The one roll is revision 2's (ADR:782-792): awareness over 5 (rounded as the five-point
+ * calibration's. The one roll is revision 2's (ADR:781-794): awareness over 5 (rounded as the five-point
  * modifier), the pocketAwareness trait +10, the from term, and the late floor.
  */
 const M7 = { awarenessDivisor: 5, traitBonus: 10, fromTerm: { FRONT: 20, SIDE: 0, BEHIND: -30 }, lateFloor: -30 } as const;
@@ -629,12 +637,6 @@ describe("ADR-089 step 7, plan §2.9: the book under ONE_ROLL, seam by seam", ()
     book.beatLooks(2.0);
     expect(who(rolls).slice(2)).toEqual(["sight/t2.0/a:sense"]);
     expect(fromOfRoll(rolls[2]!)).toBe("from BEHIND (one roll)");
-    // Registered again by an EARLY :return: his grade stays his first registration's.
-    const back = oneRollBook(ALWAYS);
-    back.book.snapLooks([threat("c", 2.0, "ARC")]);
-    back.book.cameRoundBehind(0.5, [{ rusher: p("c"), threat: threat("c", 3.0, "ARC") }]);
-    expect(back.rolls.map((c) => c.band)).toEqual(["EARLY", "EARLY"]);
-    expect(back.book.isRegistered(p("c"))).toBe(true);
     // A LATE wait goes with his sight: he comes round behind before his half second, his threat retired, and his
     // new threat within half a second registers nothing.
     const lateC = faceAt(0, "c", "sense") + QB1_TERMS + 10;
@@ -645,6 +647,64 @@ describe("ADR-089 step 7, plan §2.9: the book under ONE_ROLL, seam by seam", ()
     lost.book.topOfTickLooks(1.5, [threat("c", 2.0, "ARC")]);
     expect(lost.book.isRegistered(p("c"))).toBe(false);
     expect(lost.book.gradeAtContact(p("c"))).toBe("NEVER");
+  });
+
+  it("late-1: a registration after a return sets his grade anew under ONE_ROLL (revision 2 re-rolls his sight there, ADR:798): EARLY then a LATE :return is LATE at his half second, one read fewer when he sets must act; LATE then an EARLY :return is EARLY, so SIDESTEP's grade test passes; no second alarm", () => {
+    const T = J10_TUNABLES;
+    // EARLY at the snap (a's :sense, SIDE, margin 9), then round behind at 1.0 with 2.0 s left: his :return
+    // (BEHIND) is LATE (margin -10), so he waits, unregistered, and is registered LATE at his half second.
+    const one = oneRollBook(90);
+    one.book.snapLooks([threat("a", 3.0, "ARC")]);
+    expect(one.book.gradeOf(p("a"))).toBe("EARLY");
+    one.book.cameRoundBehind(1.0, [{ rusher: p("a"), threat: threat("a", 3.0, "ARC") }]);
+    expect(one.rolls.map((c) => [c.band, c.margin])).toEqual([
+      ["EARLY", 9],
+      ["LATE", -10],
+    ]);
+    expect(fromOfRoll(one.rolls[1]!)).toBe("from BEHIND (one roll)");
+    one.book.topOfTickLooks(2.0, [threat("a", 3.0, "ARC")]);
+    expect(one.book.isRegistered(p("a"))).toBe(false);
+    one.book.topOfTickLooks(2.5, [threat("a", 3.0, "ARC")]);
+    expect(one.book.isRegistered(p("a"))).toBe(true);
+    expect(one.book.gradeOf(p("a"))).toBe("LATE");
+    expect(one.book.gradeAtContact(p("a"))).toBe("LATE");
+    // He sets must act at 2.5, its own tick: one read fewer (the LATE read, ADR:793).
+    expect(T.arrival.collapsingWithinSeconds, "a, half a second out at 2.5, is within must act's window").toBeGreaterThanOrEqual(0.5);
+    const reads = sightReadsOf({
+      tunables: T,
+      registration: ONE_ROLL_READERS,
+      forcing: "PER_RUSHER",
+      tick: 2.5,
+      threats: [threat("a", 3.0, "ARC")],
+      sight: one.book,
+      mustActStood: false,
+      published: "IMMEDIATE",
+      statusInputs: { highest: 0, previousBands: [] },
+    });
+    expect(String(reads.setter?.rusher)).toBe("a");
+    expect(reads.lateDelta).toBe(-1);
+    // LATE at the snap (d's :sense, SIDE, margin -10), registered at his half second (1.0), then round behind at
+    // 1.0 with 2.0 s left: his :return (BEHIND, margin 37) is EARLY, so his grade is EARLY and SIDESTEP is open
+    // against him within the window; with the alarm, no second alarm (none after a return).
+    const ALARM: AlarmTunables = SIGHT_J10.alarm!;
+    for (const alarm of [undefined, ALARM]) {
+      const two = oneRollBook(50, DECLARED, alarm);
+      two.book.snapLooks([threat("d", 1.5, "ARC", "INTERIOR")]);
+      two.book.topOfTickLooks(1.0, [threat("d", 1.5, "ARC", "INTERIOR")]);
+      expect(two.book.gradeOf(p("d"))).toBe("LATE");
+      two.book.cameRoundBehind(1.0, [{ rusher: p("d"), threat: threat("d", 3.0, "ARC", "INTERIOR") }]);
+      expect(two.rolls.map((c) => [c.band, c.margin])).toEqual([
+        ["LATE", -10],
+        ["EARLY", 37],
+      ]);
+      expect(two.book.isRegistered(p("d"))).toBe(true);
+      expect(two.book.gradeOf(p("d"))).toBe("EARLY");
+      const open = (tick: number): boolean =>
+        sidestepOpen({ sidestep: SIDESTEP_FILED, sight: two.book, threat: { rusher: p("d"), etaTick: 3.0, approach: "ARC" }, tick, used: false, contested: false });
+      expect(open(2.0)).toBe(true);
+      expect(open(1.5), "outside the window").toBe(false);
+      if (alarm !== undefined) expect(two.book.alarmDueAt(p("d"))).toBeUndefined();
+    }
   });
 
   it("a bull rusher (PUSH) is EARLY with no roll and no CHECK: at his push window's first report, at his creation when the window reports none, on the list at the snap", () => {
@@ -757,7 +817,7 @@ describe("ADR-089 step 7, plan §2.9: D20's moment in the book (ADR:368)", () =>
 
 // --- 4. the readers' readings ---------------------------------------------------------------------------------
 
-describe("ADR-089 step 7, plan §2.9: the readers' readings under ONE_ROLL (revision 2's table, ADR:788-792)", () => {
+describe("ADR-089 step 7, plan §2.9: the readers' readings under ONE_ROLL (the design's own readings: ADR:793, :652, :490 and :499)", () => {
   it("ONE_ROLL_READERS: one read fewer for a LATE setter, NO_CHOICE, PHYSICAL, frozen; the overlay's ONE_ROLL carries its target and its floor only", () => {
     expect(ONE_ROLL_READERS).toEqual({ latePenalty: { readCapacityDelta: -1 }, never: "NO_CHOICE", readPenalty: "PHYSICAL" });
     expect(Object.isFrozen(ONE_ROLL_READERS) && Object.isFrozen(ONE_ROLL_READERS.latePenalty)).toBe(true);
@@ -829,6 +889,49 @@ const isLineBattle = (e: MatchEventEnvelope): boolean =>
   e.event.type === "RUSH_THREAT" || (e.event.type === "CHECK" && ["pass_rush_tick", "pass_rush_rep", "pass_rush_beat"].includes(e.event.payload.checkKind));
 const rollsOf = (play: Step7Play): Extract<Step7Record, { kind: "pocketSense" }>[] => play.records.flatMap((r) => (r.kind === "pocketSense" ? [r] : []));
 
+/** The step-up's two climbs used from the snap: the climb lane shut with no threat, so a clean MOVE is a slide. */
+function noClimbs(t: Tunables): Tunables {
+  // The tunables' type holds the literal 2 (they are `as const`); 0 is a test value, hence the cast.
+  return { ...t, pocketMovement: { ...t.pocketMovement, stepUp: { ...t.pocketMovement.stepUp, maxPerPlay: 0 } } } as unknown as Tunables;
+}
+
+/** A man a SLIDE_POCKET or a STEP_UP brought sooner, read from the play (`soonerMoves`). */
+interface SoonerMove {
+  readonly by: "SLIDE_POCKET" | "STEP_UP";
+  readonly rusher: string;
+  /** A roll of his since his last return (or since the snap) was EARLY. */
+  readonly earlyBefore: boolean;
+  readonly approach: string | undefined;
+}
+/**
+ * R8's roll-4: each man a SLIDE_POCKET (a recorder decision while P14 is out) or a STEP_UP brought sooner: a
+ * TRAVELLING re-published with an earlier arrival than his last, after that tick's decision and before its next.
+ */
+function soonerMoves(play: Step7Play): SoonerMove[] {
+  const decisions = play.records.flatMap((r) => (r.kind === "decision" ? [r] : []));
+  const rolls = rollsOf(play);
+  const etaOf = new Map<string, number>();
+  const out: SoonerMove[] = [];
+  let after: "SLIDE_POCKET" | "STEP_UP" | undefined;
+  for (const e of play.events) {
+    for (const d of decisions) if (d.at.seq === e.seq) after = d.payload.choice === "SLIDE_POCKET" ? "SLIDE_POCKET" : undefined;
+    if (e.event.type === "TICK") after = undefined;
+    else if (e.event.type === "QB_DECISION") after = e.event.payload.choice === "STEP_UP" ? "STEP_UP" : undefined;
+    else if (e.event.type === "RUSH_THREAT") {
+      const r = String(e.event.payload.rusher);
+      const was = etaOf.get(r);
+      if (after !== undefined && e.event.payload.state === "TRAVELLING" && was !== undefined && e.event.payload.etaTick < was - EPS) {
+        const his = rolls.filter((x) => x.at.seq <= e.seq && String(x.payload.actors[1]) === r);
+        const lastReturn = his.map((x) => x.payload.roll.rngLabel.endsWith(":return")).lastIndexOf(true);
+        out.push({ by: after, rusher: r, earlyBefore: his.slice(Math.max(0, lastReturn)).some((x) => x.payload.band === "EARLY"), approach: e.event.payload.approach });
+      }
+      if (e.event.payload.state === "RESET") etaOf.delete(r);
+      else etaOf.set(r, e.event.payload.etaTick);
+    }
+  }
+  return out;
+}
+
 /** One play under `tunables`, every rusher's alignment declared, with what the spies saw on it. */
 function playLogged(state: MatchGameState, calls: PlayCalls, seed: string, tunables: Tunables): { readonly play: Step7Play; readonly calls: PlayCalls; readonly log: readonly LogEntry[] } {
   H.log.length = 0;
@@ -841,21 +944,41 @@ function playLogged(state: MatchGameState, calls: PlayCalls, seed: string, tunab
 
 /**
  * One play's rolls, restated from its stream: the threats each publication leaves, the snap's list, the
- * line battle's creations (a TRAVELLING for a man with no record; a record retired at once is none), and
- * each STEP_UP's ARC men; registration from the rolls' own bands, the bull rushers' window reports and
- * the LATE waits registered at the top of a tick on the list the book was handed (the spies' `top`).
- * Compares every roll, whole, at its seam; every live hit's `seen` with his registration then, and every
- * blocked catcher's with SEEN; and returns what the play reached.
+ * line battle's creations (a TRAVELLING for a man with no record; a record retired at once is none), each
+ * STEP_UP's ARC men and each won dodge's man (a `:dodge` CHECK the quarterback won, 2.4); registration
+ * from the rolls' own bands, the bull rushers' window reports and the LATE waits registered at the top of
+ * a tick on the list the book was handed (the spies' `top`), and his grade from the registration that
+ * stands, set anew by a registration after a return (late-1). Compares every roll, whole, at its seam;
+ * every live hit's `seen` with his registration then, and every blocked catcher's with SEEN; and returns
+ * what the play reached, and, in `reads` when given, what stood at each tick's reads (after the tick's
+ * line battle and its rolls, before its picks: plan §2's tick order, step 3).
  */
+interface AtReads {
+  readonly registered: ReadonlySet<string>;
+  readonly grade: ReadonlyMap<string, "EARLY" | "LATE">;
+  /** The men whose grade now is not their first registration's: set anew after a return (late-1). */
+  readonly regraded: ReadonlySet<string>;
+}
+/** A `:dodge` CHECK the quarterback won (2.4): his man comes round behind and rolls on `:return`. */
+const isWonDodge = (e: MatchEventEnvelope): boolean =>
+  e.event.type === "CHECK" &&
+  e.event.payload.checkKind === "arrival_contest" &&
+  e.event.payload.roll !== undefined &&
+  e.event.payload.roll.rngLabel.endsWith(":dodge") &&
+  e.event.payload.band === "QB_DODGES";
 function restateOneRoll(
   play: Step7Play,
   args: { readonly state: MatchGameState; readonly calls: PlayCalls; readonly tunables: Tunables; readonly log: readonly LogEntry[]; readonly where: string },
   coverage: Coverage,
+  reads?: Map<string, AtReads>,
 ): void {
   const { events } = play;
   const rolls = rollsOf(play);
   const where = args.where;
-  expect(play.records.length, where).toBe(rolls.length);
+  // The recorder holds the rolls and, on a tree with the sidestep or the slide, their decisions (P14's and P15's stand-ins).
+  const decisions = play.records.filter((r) => r.kind === "decision");
+  if (args.tunables.pocket.sight?.sidestep === undefined && args.tunables.pocket.sight?.slide === undefined) expect(decisions, where).toEqual([]);
+  expect(play.records.length, where).toBe(rolls.length + decisions.length);
   const reg = args.tunables.pocket.sight?.registration;
   if (reg?.kind !== "ONE_ROLL") throw new Error("restateOneRoll: not a tree with the one roll");
   const qb = args.state.players[String(args.state.quarterback)]!;
@@ -875,6 +998,7 @@ function restateOneRoll(
   const threats = new Map<string, Tracked>();
   const registered = new Set<string>();
   const grade = new Map<string, "EARLY" | "LATE">();
+  const firstGrade = new Map<string, "EARLY" | "LATE">();
   const behind = new Set<string>();
   const pending = new Set<string>();
   const missed = new Set<string>();
@@ -883,7 +1007,10 @@ function restateOneRoll(
 
   const register = (r: string, band: "EARLY" | "LATE"): void => {
     registered.add(r);
-    if (!grade.has(r)) grade.set(r, band);
+    // late-1: his grade is his first registration's, but a registration after he came round behind sets it
+    // anew (revision 2 re-rolls his sight at the return, ADR:798; its LATE row is one rule, ADR:793).
+    if (!grade.has(r) || behind.has(r)) grade.set(r, band);
+    if (!firstGrade.has(r)) firstGrade.set(r, band);
   };
   const dueOf = (seam: Seam, rusher: string, tick: number, label: LookLabel): Due => {
     const th = threats.get(rusher)!;
@@ -1048,6 +1175,11 @@ function restateOneRoll(
         last + 1,
         t,
       );
+      reads?.set(t.toFixed(1), {
+        registered: new Set(registered),
+        grade: new Map(grade),
+        regraded: new Set([...grade].filter(([r, g]) => firstGrade.get(r) !== g).map(([r]) => r)),
+      });
     }
     while (i < end) {
       const e = events[i]!;
@@ -1069,6 +1201,26 @@ function restateOneRoll(
         const live = round.filter((r) => threats.has(r) && threats.get(r)!.eta > t + EPS);
         bump(coverage, "no return, retired", round.length - live.length);
         seam(live.map((r) => dueOf("return", r, t, "return")), last + 1, t);
+        continue;
+      }
+      if (isWonDodge(e)) {
+        // 2.4: a won dodge puts his man round behind; his DELAYED (and a retirement past the clock) follow the
+        // CHECK, then his `:return` (BEHIND), as a step-up's.
+        const r = String(e.event.type === "CHECK" ? e.event.payload.actors[0] : "");
+        registered.delete(r);
+        behind.add(r);
+        pending.delete(r);
+        bump(coverage, "won dodges");
+        let last = e.seq;
+        i += 1;
+        while (i < end && events[i]!.event.type === "RUSH_THREAT") {
+          apply(events[i]!);
+          last = events[i]!.seq;
+          i += 1;
+        }
+        const live = threats.has(r) && threats.get(r)!.eta > t + EPS;
+        if (!live) bump(coverage, "won dodge, retired");
+        seam(live ? [dueOf("return", r, t, "return")] : [], last + 1, t);
         continue;
       }
       apply(e);
@@ -1175,9 +1327,11 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
     expect(coverage["a label drawn already"] ?? 0).toBe(0);
   });
 
-  it("the readers read revision 2's readings: ONE_ROLL_READERS on every tick, the published status, no throw held back; one read fewer exactly when a LATE man sets must act on its own tick", () => {
+  it("the readers read the design's readings: ONE_ROLL_READERS on every tick, the published status, no throw held back; one read fewer exactly when a LATE man sets must act on its own tick, his grade restated from the stream (set anew after a return, late-1)", () => {
     let reads = 0;
     let penalties = 0;
+    let regraded = 0;
+    const coverage: Coverage = {};
     for (const { tunables, scenarios, seeds } of [
       { tunables: s7wAt(60), scenarios: PASS_FIXTURES, seeds: 12 },
       { tunables: h0At(60), scenarios: FRONTS, seeds: 25 },
@@ -1186,24 +1340,36 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
       for (const [fixture, build] of scenarios) {
         for (let i = 0; i < seeds; i++) {
           const { state, calls } = build();
-          const { log } = playLogged(state, calls, `one-roll-reads-${fixture}-${i}`, tunables);
+          const where = `${fixture} ${i}`;
+          const { play, calls: declared, log } = playLogged(state, calls, `one-roll-reads-${fixture}-${i}`, tunables);
+          // The want comes from the restatement's grades, never the book's own (late-1): what stood at each reads.
+          const atReads = new Map<string, AtReads>();
+          restateOneRoll(play, { state, calls: declared, tunables, log, where }, coverage, atReads);
           for (const e of log) {
             if (e.kind !== "reads") continue;
             reads += 1;
             expect(e.registration).toBe(ONE_ROLL_READERS);
             expect(e.samePublished).toBe(true);
             expect(e.noDesperationThrow).toBe(false);
-            const want = e.forcing === "PER_RUSHER" && !e.mustActStood && e.setterGrade === "LATE" ? -1 : 0;
-            expect(e.lateDelta, `${fixture} ${i} at ${e.tick}`).toBe(want);
+            const at = atReads.get(e.tick.toFixed(1));
+            if (at === undefined) throw new Error(`${where}: no restatement at ${e.tick}'s reads`);
+            const grade = e.setter === undefined ? undefined : at.grade.get(e.setter);
+            if (e.setter !== undefined) expect(at.registered.has(e.setter), `${where} at ${e.tick}: ${e.setter} registered`).toBe(true);
+            expect(e.setterGrade, `${where} at ${e.tick}: the book's grade, the restatement's`).toBe(grade);
+            const want = e.forcing === "PER_RUSHER" && !e.mustActStood && grade === "LATE" ? -1 : 0;
+            expect(e.lateDelta, `${where} at ${e.tick}`).toBe(want);
             if (e.lateDelta === -1) penalties += 1;
+            if (e.setter !== undefined && at.regraded.has(e.setter)) regraded += 1;
           }
         }
       }
     }
-    // MEASURED on these seeds: see the stage notes (part-2.9.md; part-half-checks.md since ruling E).
-    // 1378 reads and 18 penalties.
+    // MEASURED on these seeds: see the stage notes (part-2.9.md; part-half-checks.md since ruling E). 1341 reads
+    // and 18 penalties since ruling E (1378 and 18 at 8507bd5); late-1 moves neither, since no setter on these
+    // seeds has his grade set anew. The restatement follows 22 won dodges on J10's tree.
     expect(reads).toBeGreaterThan(600);
     expect(penalties).toBeGreaterThan(8);
+    expect(coverage["won dodges"] ?? 0).toBeGreaterThan(10);
   });
 
   it("D20's moment in play: a free runner seen EARLY at the snap has his alarm on the first tick within 1.0 s, never at the snap; every other snap alarm on the first tick; under the looks every snap alarm on the first tick", () => {
@@ -1274,11 +1440,26 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
     expect(counts.looksFree, JSON.stringify(counts)).toBeGreaterThan(50);
   });
 
-  it("J10's whole tree: every roll carries the one roll's terms and labels, and a man he never registered gets no :contact pick at his hit", () => {
+  it("J10's whole tree: every roll carries the one roll's terms and labels, a man he never registered gets no :contact pick at his hit, and slide-sooner and the step-up's NEXT_TICK walk reach men the one roll has not registered", () => {
     const CONTACT = /\/movement\/t(\d+\.\d)\/([^/:]+):contact$/;
     let rolls = 0;
     let unseen = 0;
     let picks = 0;
+    // R8's roll-4: since 8507bd5 the readers read the book under ONE_ROLL too (sim/passPlay.ts's readBook), so
+    // slide-sooner and the step-up walk's NEXT_TICK reach a man the one roll has not registered. Each is counted
+    // from the play (`soonerMoves`), so a build that gated either to the looks fails here.
+    let slideSooner = 0;
+    let nextTick = 0;
+    const tally = (play: Step7Play, where: string): void => {
+      for (const m of soonerMoves(play)) {
+        // A man brought sooner is one the one roll has not registered: no EARLY roll of his since his last return
+        // (an EARLY roll registers him at once), and no bull rusher (EARLY with no roll).
+        expect(m.earlyBefore, `${where}: ${m.rusher}`).toBe(false);
+        expect(m.approach, `${where}: ${m.rusher}`).not.toBe("PUSH");
+        if (m.by === "SLIDE_POCKET") slideSooner += 1;
+        else nextTick += 1;
+      }
+    };
     for (const [tunables, scenarios, seeds] of [
       [J10_TUNABLES, PASS_FIXTURES, 12],
       [J10_H0_TUNABLES, [...FRONTS, ...PICTURED], 8],
@@ -1301,6 +1482,7 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
             return m === null ? [] : [`${m[1]}/${m[2]}`];
           });
           picks += contacts.length;
+          tally(play, where);
           for (const e of play.events) {
             if (e.event.type !== "QB_HIT" || e.event.payload.seen !== false) continue;
             const tick = (e.event as { tick?: number }).tick!;
@@ -1310,11 +1492,31 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
         }
       }
     }
-    // MEASURED on these seeds: see the stage notes (part-2.9.md; part-half-checks.md since ruling E).
-    // 323 rolls, 47 unseen hits and 20 :contact picks.
+    // J10's own corpus above brings no man sooner (MEASURED: its 4 slides and 65 step-ups move no man the one roll
+    // has not registered), so J10's block is played on two trees that do: H0's with the climbs used up and no man
+    // registered (a clean expiry slides with men live on its side), and step 7's at target 100 (a step-up meets a
+    // THROUGH man the one roll has not registered).
+    const front = FRONTS.find(([name]) => name === "front")!;
+    const pictured = (name: string) => PICTURED.find(([n]) => n === `${name}, pictured`)!;
+    for (const [tunables, scenarios, seeds] of [
+      [noClimbs(withStep7(S7_TUNABLES, { sight: { ...SIGHT_J10, registration: oneRollAt(NEVER_REGISTERS) } })), [front, pictured("front")], 400],
+      [withStep7(S7W_TUNABLES, { sight: { ...SIGHT_J10, registration: oneRollAt(100) } }), [PASS_FIXTURES.find(([name]) => name === "front +2")!, pictured("front +2")], 40],
+    ] as const) {
+      for (const [fixture, build] of scenarios) {
+        for (let i = 0; i < seeds; i++) {
+          const { state, calls } = build();
+          tally(playLogged(state, calls, `one-roll-j10-${fixture}-${i}`, tunables).play, `${fixture} ${i}`);
+        }
+      }
+    }
+    // MEASURED on these seeds: see the stage notes (part-2.9.md; part-half-checks.md since ruling E). 315 rolls,
+    // 47 unseen hits and 20 :contact picks since ruling E (323, 47 and 20 at 8507bd5), late-1 moving none; 3
+    // slide-sooner moves and 8 NEXT_TICK walks, all on the two trees after J10's own corpus.
     expect(rolls).toBeGreaterThan(160);
     expect(unseen).toBeGreaterThan(20);
     expect(picks).toBeGreaterThan(10);
+    expect(slideSooner).toBeGreaterThan(0);
+    expect(nextTick).toBeGreaterThan(0);
   });
 
   it("J10 keeps step 6's SEEN (E1's pair rule): every blocked catcher's hit is seen, a man the one roll never registered included", () => {

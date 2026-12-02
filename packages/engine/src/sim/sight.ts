@@ -54,9 +54,9 @@
  * J8's over registered threats) and arm J9's literal reading (no desperation throw on the tick a man
  * he has not registered arrives). A live man's contact is seen when he is registered at it, so a man
  * never registered tilts BEHIND_NEVER and his `QB_HIT.seen` is false; a catcher still in his block
- * gets no look and keeps step 6's leaf (`pocket.outs.caughtSeen`). Without the book (no LOOKS
- * registration: the part-alone arms, the all-off tree, every bundle before step 7) every threat
- * counts as registered and none of this runs. No die is drawn here.
+ * gets no look and keeps step 6's leaf (`pocket.outs.caughtSeen`). Without a registration that rolls
+ * (LOOKS or ONE_ROLL; so on the part-alone arms, the all-off tree and every bundle before step 7) every
+ * threat counts as registered and none of this runs. No die is drawn here.
  *
  * 2.3, THE ALARM, ITS LIST AND D36 (AM-4's alarm; AM-20 `approachTables`; ADR:814-827, :3006-3020).
  * A man registered EARLY sets off one alarm a play, at the first decision after the look that
@@ -74,7 +74,8 @@
  * over his approach's table at urgency 0 (`rankApproachTable`), each seeing the moves before it
  * (`afterMoves`). Under FIRST_LOOK (arm J2), and with no registration, the book registers each man by
  * his first look's moment, with no die and no CHECK, EARLY with more than half a second left; 2.2's
- * readers stay the looks' own (`sim/passPlay.ts` hands them the book only under LOOKS).
+ * readers read the book only under a registration that rolls (LOOKS or ONE_ROLL; `sim/passPlay.ts`'s
+ * `readBook`).
  *
  * 2.4, SIDESTEP, "MAKE HIM MISS" (AM-20 `sidestep`; P15; ADR:834 as changed at ADR:3038). Once a play,
  * against a man he has registered with the grade EARLY whose approach is FREE, ARC or THROUGH and who
@@ -98,8 +99,9 @@
  * slope, beside today's list when the man who set must act is PUSH or THROUGH and the climb lane is
  * shut (`rankWithSlide`). Its side is D15's (`breakSide`), read as at an alarm, away from the man it is
  * off first; it is never toward a registered live threat on that side (`slideOpen`: not offered when
- * D15 could send it there). Slide-sooner: each live man on that side no look has registered arrives
- * one tick sooner, never before the next tick (`slideSooner`), so it arises only under the looks. A
+ * D15 could send it there). Slide-sooner: each live man on that side he has not registered arrives
+ * one tick sooner, never before the next tick (`slideSooner`), so it arises only under a registration
+ * that rolls (LOOKS or ONE_ROLL). A
  * slide reaches no blocked man. D15's tie, the `tieBreak` leaf (arms J0 and JF): where D15's rules
  * tie, toward the card's slide side, else toward his first read's route side (`routeSideOf`), else
  * the parity of the pick's face; without the leaf (`pocket-1.s6`, every part-alone arm) parity, as
@@ -111,7 +113,8 @@
  * not only his alignment: every ARC man and every other EDGE man who is not THROUGH is DELAYED (an ARC
  * man climbed under still comes round behind and has his pressure reset, as today); a THROUGH man he
  * has not registered comes to the next tick (`stepUpNextTick`, re-published TRAVELLING, so it arises
- * only under the looks); a registered THROUGH man, a THROUGH man he dodged and an INTERIOR man who is
+ * only under a registration that rolls, LOOKS or ONE_ROLL); a registered THROUGH man, a THROUGH man he
+ * dodged and an INTERIOR man who is
  * neither ARC nor THROUGH are not walked. A delay that would push an arrival past the clock's last tick
  * is cut to end there (`stepUpDelayed`), so the walk retires no one; a threat created on the step-up's
  * own tick is not walked. Each DELAYED keeps the threat's own `rollRef`. No die; without the leaf the
@@ -120,7 +123,7 @@
  * 2.7, THE RANKED CONTACT CHOICE (AM-20 `contactChoice`; D14; ADR:651-659; question 9, Real rule).
  * Under `contactChoice` the contact site (plan §2's tick order, step 5, after the throw checks and
  * before the picks; engine finding F6, D-p) takes each arrived man in the grid's order. A man with a
- * choice (registered, not NEVER; on a tree without the looks every man) gets one `pocket_movement`
+ * choice (registered, not NEVER; on a tree without a registration that rolls every man) gets one `pocket_movement`
  * CHECK on `movement/t<tick>/<rusherId>:contact`, today's ranked pick at the arrival's urgency, 3, over
  * `rankContactChoice`'s list: FIGHT, THROWAWAY where `contactThrowawayOpen` allows it, SIDESTEP where
  * he is eligible (`sidestepOpen` at contact, at `contactSidestepAppeal`). FIGHT is published as HOLD
@@ -143,7 +146,7 @@
  * (`traitInSight`, `resolve/qbRead.ts`'s `timeBudgetSeconds`; ruling E); FIRST_LOOK, a sight block with
  * no registration, `legacy` and steps 1 to 6 keep it.
  *
- * 2.9, THE ONE ROLL (arm J10, information; revision 2's sight, ADR:782-800, kept by AM-4 as its
+ * 2.9, THE ONE ROLL (arm J10, information; revision 2's sight, ADR:781-800, kept by AM-4 as its
  * information arm, ADR:3121-3136, with D20's moment, ADR:368). Under the registration ONE_ROLL a
  * threat gets one d100 on the sight fork when it is created, on the looks' labels (`:sense`, or
  * `:return` for a man who came round behind him), written as one `pocket_sense` CHECK (P13). Its margin
@@ -163,8 +166,11 @@
  * for a registered man (memory), none on or after his arrival, none for a man still in his block, and no
  * fork label twice in a play. A bull rusher (PUSH) is registered EARLY with no roll and no CHECK: at his
  * push window's first report, as under the looks, or at his creation when the window reports none.
- * 2.2's readers read the book with revision 2's readings (`ONE_ROLL_READERS`: one read fewer for LATE,
- * NO_CHOICE, PHYSICAL). The alarm (2.3) comes at D20's moment: a man registered EARLY at the snap on his
+ * His grade is the band of the registration that stands: a registration after he came round behind
+ * sets it anew (revision 2 re-rolls his sight at the return, ADR:798, and its LATE row is one rule,
+ * ADR:793), where the looks keep the first registering look's grade (AM-4, ADR:2976). 2.2's readers
+ * read the book with the design's own readings (`ONE_ROLL_READERS`: one read fewer for LATE, NO_CHOICE,
+ * PHYSICAL), since ONE_ROLL carries no reader leaves. The alarm (2.3) comes at D20's moment: a man registered EARLY at the snap on his
  * first tick, one registered at a creation on the tick his threat enters the list (s + 0.5), a bull
  * rusher on the first status tick after his window's first report, and a man on the free-run clock at
  * the snap (D19's three origins, `onFreeRunClockAtSnap`) seen EARLY there on the first tick his own
@@ -375,7 +381,7 @@ export function lookPointOf(ctx: LookContext, face: number): LookPoint {
 // --- 2.9, the one roll (arm J10) ------------------------------------------------------------------
 
 /**
- * 2.9: revision 2's terms for the one roll (ADR:782-784, "terms CHOSEN"): the pocketAwareness trait's
+ * 2.9: revision 2's terms for the one roll (ADR:784-785, "terms CHOSEN"): the pocketAwareness trait's
  * +10 (its specified bonus, `tunables.ts:185`) and the from term, FRONT +20, SIDE 0, BEHIND -30. The
  * overlay's ONE_ROLL carries only its target and its late floor, so the terms are kept here; they are
  * the looks' own values (`LooksRegistration`, whose type holds them).
@@ -394,7 +400,7 @@ export function oneRollMarginAt(registration: OneRollRegistration, p: OneRollPoi
 }
 
 /**
- * 2.9: the one roll's band from its margin (revision 2's table, ADR:788-792): EARLY at 0 or more; LATE
+ * 2.9: the one roll's band from its margin (revision 2's table, ADR:790-794): EARLY at 0 or more; LATE
  * from the late floor (-30) to below 0, a man registered from the first tick he is within half a
  * second (`SightBook`); MISSED below the floor, NEVER for this threat. His remaining time does not enter.
  */
@@ -472,14 +478,17 @@ export function pushRegistrationTick(
 
 // --- 2.2, registration's readers ---------------------------------------------------------------
 
-/** A registered man's grade: the first registering look's band (or EARLY for a bull rusher's window). */
+/**
+ * A registered man's grade: the first registering look's band (or EARLY for a bull rusher's window),
+ * kept after a return; under ONE_ROLL the band of his registration after a return, set anew (late-1).
+ */
 export type SightGrade = "EARLY" | "LATE";
 
 /** What a reader asks of his sight (the book answers it; a test may hand in its own). */
 export interface SightView {
   /** Whether he has registered this man now: by a look or his push window, and not since come round behind unregistered. */
   sees(rusher: PlayerId): boolean;
-  /** The grade he registered this man with (the first registering look's), `undefined` before any. */
+  /** The grade he registered this man with (`SightGrade`: the first registering look's, under ONE_ROLL set anew after a return), `undefined` before any. */
   gradeOf(rusher: PlayerId): SightGrade | undefined;
 }
 
@@ -487,11 +496,12 @@ export interface SightView {
 export type SightReadings = Pick<LooksRegistration, "latePenalty" | "never" | "readPenalty">;
 
 /**
- * 2.9: the readers' readings under ONE_ROLL (revision 2's table, ADR:788-792; the overlay's ONE_ROLL
- * carries none): a LATE man who sets must act costs one read on its tick (the pocket's own read
- * penalty, the throw bars untouched); a NEVER man makes him act only by his arrival and a throw on that
- * tick stands (NO_CHOICE; arm J9's LITERAL is a reading of the looks); the read penalty reads the
- * published status (PHYSICAL; arm J8's REGISTERED_ONLY is a reading of the looks).
+ * 2.9: the readers' readings under ONE_ROLL, the design's own readings, taken because ONE_ROLL carries
+ * no reader leaves (plan.md:93 and :117): a LATE man who sets must act costs one read on its tick
+ * (ADR:793; the pocket's own read penalty, the throw bars untouched); a NEVER man makes him act only by
+ * his arrival and a throw on that tick stands (NO_CHOICE, ADR:652; LITERAL is arm J9's reading of the
+ * looks); the read penalty reads the published status (PHYSICAL, ADR:490 and :499; REGISTERED_ONLY is
+ * arm J8's reading of the looks).
  */
 export const ONE_ROLL_READERS: SightReadings = Object.freeze<SightReadings>({
   latePenalty: Object.freeze({ readCapacityDelta: -1 as const }),
@@ -786,7 +796,8 @@ export interface SidestepOpenArgs {
  * 2.4 (AM-20 `sidestep`; ADR:834; R18): whether a SIDESTEP is open against this man now. Once a play;
  * never on a tick that already ran a contest (CHOSEN: no SIDESTEP after a contest drawn on its tick, so
  * no label is drawn twice); his approach FREE, ARC or THROUGH; registered now, with the grade EARLY (the
- * first registering look's, kept after a return); and within the window and not yet there,
+ * first registering look's, kept after a return; under ONE_ROLL his registration's after a return,
+ * `SightBook.gradeOf`); and within the window and not yet there,
  * 0 < r10 <= 10 in whole tenths of his true time (2.12's guess is not built). No die.
  *
  * 2.7 (AM-20 `contactChoice`: "SIDESTEP where eligible"): at contact (`atContact`) the same rule but
@@ -926,7 +937,8 @@ export function rankCleanSlide(a: CleanSlideArgs): SightResponseAppeal[] {
 }
 
 /**
- * 2.5 (AM-20 `slide`, slide-sooner; plan §2.5): a live man no look has registered, on the side he
+ * 2.5 (AM-20 `slide`, slide-sooner; plan §2.5): a live man he has not registered (under a registration
+ * that rolls, LOOKS or ONE_ROLL), on the side he
  * slides to, arrives `soonerTicks` ticks sooner (0.5 s), never before the next tick (CHOSEN: a man the
  * slide brings on reaches him at the next tick's arrivals at the earliest). The same record when the
  * floor leaves his arrival where it was. No die.
@@ -972,7 +984,10 @@ export interface StepUpMan {
   /** His approach on the card (`undefined` only for a threat no rule labels). */
   readonly approach: ThreatApproach | undefined;
   readonly alignment: RushAlignment;
-  /** He has registered him: under the looks the book's `sees`; with no looks every threat counts as registered. */
+  /**
+   * He has registered him: under a registration that rolls (LOOKS or ONE_ROLL) the book's `sees`;
+   * without one every threat counts as registered.
+   */
   readonly registered: boolean;
   /** He won a SIDESTEP against this man on this play, so the man comes from BEHIND (ADR:375). */
   readonly behind: boolean;
@@ -983,8 +998,8 @@ export interface StepUpMan {
  * does to one live man. DELAY: every ARC man, INTERIOR ARC men included (ADR:833, "An ARC he climbs
  * under is DELAYED as today"), and every other EDGE man who is not THROUGH (EDGE FREE and EDGE PUSH,
  * as today). NEXT_TICK: a THROUGH man he has not registered, EDGE or INTERIOR (ADR:833, "stepping up
- * into an unregistered THROUGH brings that rusher to the next tick"), so it arises only under the
- * looks. NONE: a registered THROUGH man (he shuts the FRONT lane, so a step-up meets him only under
+ * into an unregistered THROUGH brings that rusher to the next tick"), so it arises only under a
+ * registration that rolls (LOOKS or ONE_ROLL). NONE: a registered THROUGH man (he shuts the FRONT lane, so a step-up meets him only under
  * the INTERIOR lane, by alignment), a THROUGH man he dodged (from BEHIND, so the climb is not into
  * him), and an INTERIOR man who is neither ARC nor THROUGH, as today. A threat with no approach is
  * walked by its alignment, as today (none arises under the sight block, whose trees label every
@@ -1252,7 +1267,14 @@ export class SightBook implements SightView {
     return this.men.get(String(rusher))?.registered === true;
   }
 
-  /** His grade: the first registering look's band, kept after a return; `undefined` before any. */
+  /**
+   * His grade; `undefined` before any registration. Under LOOKS and FIRST_LOOK (and with no
+   * registration) the first registering look's band, kept after a return (AM-4's first-look grade,
+   * ADR:2976; plan.md:166). Under ONE_ROLL a registration after a return sets it anew (late-1): revision
+   * 2 re-rolls his sight at the return (ADR:798, :834), its LATE row is one rule with two halves
+   * (ADR:793), and J10 runs revision 2 as filed (ADR:3121); so the re-roll's band is the one the LATE
+   * read penalty (`sightReadsOf`) and SIDESTEP's grade test (`sidestepOpen`) read.
+   */
   gradeOf(rusher: PlayerId): SightGrade | undefined {
     return this.men.get(String(rusher))?.grade;
   }
@@ -1375,7 +1397,8 @@ export class SightBook implements SightView {
   }
 
   /**
-   * Registers him; on his first registration, his grade and its tick. 2.3: a first registration EARLY,
+   * Registers him; on his first registration, his grade and its tick; under ONE_ROLL a registration
+   * after he came round behind sets his grade anew (late-1, `gradeOf`). 2.3: a first registration EARLY,
    * before he ever came round behind, sets his alarm at its moment (`alarmMomentOf`); under `men:
    * WON_REP` (arm J2RW) only when a won rep created his threat, the line battle's or a late block's (a
    * bull rusher's push window is a won rep's), so no man on the list at the snap, a free runner, has one.
@@ -1383,7 +1406,7 @@ export class SightBook implements SightView {
   private register(s: RusherSight, band: SightGrade, tick: number, by: RegisteredBy): void {
     const first = s.grade === undefined;
     s.registered = true;
-    if (s.grade === undefined) s.grade = band;
+    if (s.grade === undefined || (this.args.registration?.kind === "ONE_ROLL" && s.behind)) s.grade = band;
     if (s.registeredTick === undefined) s.registeredTick = tick;
     const alarm = this.args.alarm;
     if (alarm === undefined || !first || band !== "EARLY" || s.behind) return;
