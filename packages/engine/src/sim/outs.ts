@@ -269,8 +269,21 @@ export function cardSidesAtSnap(a: LineGamesReplayInput & { readonly card: reado
   );
 }
 
-/** Which of D15's rules set the side (step-6 plan §2.6). */
-export type BreakRule = "SET_OFF" | "NEAREST" | "FEWER" | "PARITY";
+/**
+ * Which of D15's rules set the side (step-6 plan §2.6); under step 7's tie leaf (step-7 plan §2.5) the
+ * card's slide side (SLIDE_SIDE) or his first read's route side (FIRST_READ) before PARITY.
+ */
+export type BreakRule = "SET_OFF" | "NEAREST" | "FEWER" | "SLIDE_SIDE" | "FIRST_READ" | "PARITY";
+
+/**
+ * ADR-089 step 7 (step-7 plan §2.5; AM-20 `slide`; the `tieBreak` leaf, arms J0 and JF): what D15's
+ * tie reads where its rules tie, each `undefined` when there is none: the card's slide protection
+ * side as run (after the adjustments), and the side his first read's route breaks to.
+ */
+export interface BreakTie {
+  readonly slideSide: RunSide | undefined;
+  readonly firstReadSide: RunSide | undefined;
+}
 
 /** What `breakSide` reads at an escape roll, every value the tick's own. */
 export interface BreakSideFacts {
@@ -289,9 +302,15 @@ export interface BreakSideFacts {
   /**
    * ADR-089 step 7 (step-7 plan §2.3; critique 2 item 11): the man whose alarm offered ESCAPE. Given,
    * SET_OFF is his side alone (away from it when the card states one), in place of the threats
-   * inside must act's half second; left out at every other pick, as before step 7.
+   * inside must act's half second; left out at every other pick, as before step 7. 2.5: at a slide,
+   * the man the slide is off (the alarm's own man, or the man who set must act).
    */
   readonly setOffBy?: PlayerId;
+  /**
+   * ADR-089 step 7 (step-7 plan §2.5): D15's tie under the `tieBreak` leaf, for a slide and an escape;
+   * left out (`pocket-1.s6`, every part-alone arm), PARITY decides a tie, as built.
+   */
+  readonly tie?: BreakTie;
 }
 
 const AWAY: Readonly<Record<RunSide, RunSide>> = { LEFT: "RIGHT", RIGHT: "LEFT" };
@@ -304,14 +323,21 @@ const AWAY: Readonly<Record<RunSide, RunSide>> = { LEFT: "RIGHT", RIGHT: "LEFT" 
  *  2. NEAREST: away from the nearest live threat with a side (`nearestThreat`, its ties by
  *     `arrival.simultaneousArrivalPriority`, then the lower id);
  *  3. FEWER: toward the side with fewer card rushers;
- *  4. PARITY: by the parity of the pick's own d100 face, odd LEFT and even RIGHT (no new die; mirror
- *     balanced in distribution, CHOSEN in the design).
+ *  4. PARITY: by the parity of the pick's own d100 face, odd LEFT and even RIGHT (no new die, CHOSEN in
+ *     the design). It is even for a uniform face, not for the faces that reach it: a clean pick that
+ *     offers the climb, ranked first, and the escape takes the escape only on its RUSHED and PANICKED
+ *     faces, 1 to 25 for a passer whose poise and awareness are 60, which hold 13 odd faces to 12, so
+ *     PARITY gives LEFT about 0.8 points of its breaks on flat (INFERRED, ADR-089 K.8 item 1).
  * A clean break-out has nothing that set it off and starts at rule 2. Sides are `sides`' (D16).
  *
  * ADR-089 step 7 (step-7 plan §2.3; ADR-089:763): at an alarm SET_OFF is the alarm's own man
  * (`setOffBy`), away from his side when the card states one, else rule 2 decides. Under his sight
  * the caller hands in the threats he has registered, so SET_OFF at must act and NEAREST read only
- * those ("Ties go away from the nearest registered threat").
+ * those ("Ties go away from the nearest registered threat"). 2.5: a slide's side is the same rule,
+ * read as at an alarm, its SET_OFF the man the slide is off. Under the `tieBreak` leaf (`tie`), where
+ * the rules tie, toward the card's slide side when the card has a slide protection (SLIDE_SIDE), else
+ * toward the side his first read's route breaks to when it breaks to one (FIRST_READ), else PARITY;
+ * each but PARITY turns with the card under the mirror (CHOSEN, AM-20 `slide`).
  */
 export function breakSide(tunables: Tunables, f: BreakSideFacts): { readonly side: RunSide; readonly rule: BreakRule } {
   const sideOf = (t: ArrivalClock): RunSide | undefined => f.sides.get(String(t.rusher));
@@ -334,6 +360,8 @@ export function breakSide(tunables: Tunables, f: BreakSideFacts): { readonly sid
     else if (side === "RIGHT") right += 1;
   }
   if (left !== right) return { side: left < right ? "LEFT" : "RIGHT", rule: "FEWER" };
+  if (f.tie?.slideSide !== undefined) return { side: f.tie.slideSide, rule: "SLIDE_SIDE" };
+  if (f.tie?.firstReadSide !== undefined) return { side: f.tie.firstReadSide, rule: "FIRST_READ" };
   return { side: f.pickFace % 2 === 1 ? "LEFT" : "RIGHT", rule: "PARITY" };
 }
 

@@ -7,12 +7,15 @@
  * the DELAYED waits it adds, a new threat restarting a man's entry, and its engine faults. The play
  * wiring that fills it runs only behind the step-4 gates (`sim/pocketRules.ts`), and is held by
  * `contactWiring.test.ts`.
+ *
+ * ADR-089 step 7 (step-7 plan §2.5): a slide-sooner takes the seconds a man's arrival came forward off
+ * his contact time (`ContactBook.sooner`); the last block holds that arithmetic and its engine faults.
  */
 import { describe, expect, it } from "vitest";
 import { ATTRIBUTE_REGISTRY_V1, getAttr, playerId } from "@ff/contracts";
 import type { PlayerId } from "@ff/contracts";
 import { ATTR } from "../src/attrs.js";
-import { crossingSeconds } from "../src/resolve/motion.js";
+import { contactSecondsOf, crossingSeconds } from "../src/resolve/motion.js";
 import type { ArrivalClock } from "../src/resolve/rushThreat.js";
 import { winMinMargin } from "../src/resolve/rushThreat.js";
 import { ContactBook, travelOf } from "../src/sim/contactBook.js";
@@ -106,5 +109,50 @@ describe("ADR-089 step 4 — the release attribute", () => {
     expect(def?.positionGroups).toEqual(["QB"]);
     expect(ATTR.release).not.toBe(ATTR.releaseWR);
     expect(getAttr({ release: 82 }, ATTR.release)).toBe(82);
+  });
+});
+
+describe("ADR-089 step 7: a slide-sooner in the contact book (plan §2.5)", () => {
+  it("a slide-sooner takes what his etaTick came forward off his contact time; they add up, after a wait too; a new threat restarts his entry", () => {
+    const b = new ContactBook("CONTINUOUS");
+    const t = threat("de1", 1.5, 3.5);
+    b.startWonRepS(t, 1.23);
+    expect(b.contactSeconds(id("de1"))).toBeCloseTo(3.23, 12);
+    const sooner = { ...t, etaTick: 3.0 };
+    b.sooner(t, sooner);
+    expect(b.contactSeconds(id("de1"))).toBeCloseTo(2.73, 12);
+    // A wait served after it adds as before; a second slide-sooner takes its own half second off.
+    const shed = { ...sooner, etaTick: 4.0 };
+    b.delayed(sooner, shed);
+    expect(b.contactSeconds(id("de1"))).toBeCloseTo(3.73, 12);
+    b.sooner(shed, { ...shed, etaTick: 3.5 });
+    expect(b.contactSeconds(id("de1"))).toBeCloseTo(3.23, 12);
+    // A free runner on the grid reading: his etaTick, less what the slide brought forward.
+    const g = new ContactBook("GRID");
+    const lb = threat("lb1", 0, 2.5);
+    g.startFreeRunner(lb);
+    g.sooner(lb, { ...lb, etaTick: 2.0 });
+    expect(g.contactSeconds(id("lb1"))).toBeCloseTo(2.0, 12);
+    // A new threat for the same man starts his entry again, with nothing taken off.
+    b.startWonRepS(threat("de1", 3.0, 3.5), 2.9);
+    expect(b.contactSeconds(id("de1"))).toBeCloseTo(3.4, 12);
+  });
+
+  it("with no slide-sooner his contact time is contactSecondsOf's to the last bit, as under every rule set without the slide", () => {
+    const b = new ContactBook("CONTINUOUS");
+    const t = threat("de1", 1.5, 2.5);
+    b.startWonRepS(t, 1.23);
+    b.delayed(t, { ...t, etaTick: 3.0 });
+    expect(b.contactSeconds(id("de1"))).toBe(contactSecondsOf(b.clockOf(id("de1"))!, 0.5));
+  });
+
+  it("engine faults: a slide-sooner with no entry, one that leaves him where he was, one that moves him later", () => {
+    const b = new ContactBook("CONTINUOUS");
+    expect(() => b.sooner(threat("nobody", 0, 2), threat("nobody", 0, 1.5))).toThrow(/has no contact-time entry/);
+    b.startFreeRunner(threat("lb1", 0, 1.7));
+    expect(() => b.sooner(threat("lb1", 0, 1.7), threat("lb1", 0, 1.7))).toThrow(/did not come sooner/);
+    expect(() => b.sooner(threat("lb1", 0, 1.7), threat("lb1", 0, 2.2))).toThrow(/did not come sooner/);
+    // A refused slide-sooner takes nothing off.
+    expect(b.contactSeconds(id("lb1"))).toBe(1.7);
   });
 });

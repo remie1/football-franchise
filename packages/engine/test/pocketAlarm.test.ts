@@ -588,7 +588,7 @@ describe("ADR-089 step 7, plan §2.3: the tables, must act's setter, D36's order
     expect([appealOf(at2, "STAND_IN") - appealOf(at0, "STAND_IN"), appealOf(at2, "ESCAPE") - appealOf(at0, "ESCAPE"), appealOf(at2, "STEP_UP") - appealOf(at0, "STEP_UP")]).toEqual([-12, 10, -4]);
   });
 
-  it("ties keep the table's written order, THROWAWAY last at today's spec; a spent escape is not offered; SLIDE_POCKET is refused (2.5) and SIDESTEP offered only against an eligible man (2.4); an empty list is refused", () => {
+  it("ties keep the table's written order, THROWAWAY last at today's spec; a spent escape is not offered; SLIDE_POCKET offered only when a slide is open (2.5) and SIDESTEP only against an eligible man (2.4); an empty list is refused", () => {
     const even = appeal(50, [], 0);
     const hold = { option: "HOLD" as const, appeal: even };
     const escape = { option: "ESCAPE" as const, appeal: even };
@@ -603,9 +603,12 @@ describe("ADR-089 step 7, plan §2.3: the tables, must act's setter, D36's order
     expect(withThrow.find((r) => r.response === "THROWAWAY")?.appeal).toBe(appealFrom(T, QB, T.pocketMovement.appeal.throwaway, 0));
     expect(rankApproachTable(args(ALARM_TABLES_J2.FREE, { escapeAvailable: false })).map((r) => r.response)).toEqual(["STAND_IN"]);
     expect(rankApproachTable(args(ALARM_TABLES_J2.FREE, { escapeAvailable: true })).map((r) => r.response).sort()).toEqual(["ESCAPE", "STAND_IN"]);
-    expect(() => rankApproachTable(args([hold, { option: "SLIDE_POCKET", appeal: even }]))).toThrow(
-      "an approach table names SLIDE_POCKET, whose part is not built yet (step-7 plan §2.5)",
-    );
+    // Since 2.5 a SLIDE_POCKET row is not refused: with no slide open (`slideOffered` left out) it is not offered.
+    const slideRow = { option: "SLIDE_POCKET" as const, appeal: even };
+    expect(rankApproachTable(args([hold, slideRow])).map((r) => r.response)).toEqual(["STAND_IN"]);
+    expect(rankApproachTable(args([hold, slideRow], { slideOffered: false })).map((r) => r.response)).toEqual(["STAND_IN"]);
+    expect(rankApproachTable(args([hold, slideRow], { slideOffered: true })).map((r) => r.response)).toEqual(["STAND_IN", "SLIDE_POCKET"]);
+    expect(rankApproachTable(args([slideRow, hold], { slideOffered: true })).map((r) => r.response)).toEqual(["SLIDE_POCKET", "STAND_IN"]);
     // Since 2.4 a SIDESTEP row is not refused: with no eligible man (`sidestepAgainst` left out) it is not offered.
     const sidestepRow = { option: "SIDESTEP" as const, appeal: even };
     expect(rankApproachTable(args([hold, sidestepRow])).map((r) => r.response)).toEqual(["STAND_IN"]);

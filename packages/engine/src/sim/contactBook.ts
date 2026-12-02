@@ -19,7 +19,9 @@
  *  - the half-second reading (`throwExec.motion.reading` GRID, D14) and kind T (today's clock, which
  *    has no breaking time): his published `etaTick`, for every man;
  *  - every DELAYED wait he serves after that adds its seconds: the threat's `etaTick` after the
- *    delay minus before it (a step-up, a recovering blocker, a shed), as published.
+ *    delay minus before it (a step-up, a recovering blocker, a shed, a slide), as published;
+ *  - ADR-089 step 7 (step-7 plan §2.5, slide-sooner): every arrival a slide brings sooner takes its
+ *    seconds off: the threat's `etaTick` before minus after, as re-published TRAVELLING.
  * A new threat for the same man (a later win that replaced his threat) starts his entry again.
  *
  * Pure bookkeeping: no die, no clock read, no event.
@@ -36,6 +38,8 @@ interface ContactEntry {
   readonly clock: ContactClock;
   /** Every DELAYED wait served since the entry began, in seconds (0 or more). */
   delayedSeconds: number;
+  /** ADR-089 step 7 (2.5): every slide-sooner taken since the entry began, in seconds (0 or more; 0 under every rule set without the slide). */
+  soonerSeconds: number;
 }
 
 /** The travel a threat built from a win carries: its arrival minus the tick it was won, in tenths. */
@@ -113,11 +117,32 @@ export class ContactBook {
     entry.delayedSeconds = Number((entry.delayedSeconds + seconds).toFixed(1));
   }
 
-  /** His contact time now (D21), in seconds from the snap. Throws when he has no entry (an engine fault). */
+  /**
+   * ADR-089 step 7 (step-7 plan §2.5): a slide-sooner, re-published TRAVELLING: the seconds his
+   * `etaTick` came forward are taken off his contact time.
+   */
+  sooner(before: ArrivalClock, after: ArrivalClock): void {
+    const entry = this.entries.get(String(before.rusher));
+    if (entry === undefined) {
+      throw new Error(`@ff/engine: a slide-sooner threat of ${String(before.rusher)} has no contact-time entry`);
+    }
+    const seconds = Number((before.etaTick - after.etaTick).toFixed(1));
+    if (!(seconds > 0)) {
+      throw new Error(`@ff/engine: a slide-sooner threat of ${String(before.rusher)} did not come sooner (${String(seconds)} s)`);
+    }
+    entry.soonerSeconds = Number((entry.soonerSeconds + seconds).toFixed(1));
+  }
+
+  /**
+   * His contact time now (D21), in seconds from the snap, less any slide-sooner (step 7; none under
+   * every other rule set, so the time is `contactSecondsOf`'s exactly). Throws when he has no entry (an
+   * engine fault).
+   */
   contactSeconds(rusher: PlayerId): number {
     const entry = this.entries.get(String(rusher));
     if (entry === undefined) throw new Error(`@ff/engine: the rusher ${String(rusher)} has no contact-time entry`);
-    return contactSecondsOf(entry.clock, entry.delayedSeconds);
+    const seconds = contactSecondsOf(entry.clock, entry.delayedSeconds);
+    return entry.soonerSeconds === 0 ? seconds : seconds - entry.soonerSeconds;
   }
 
   /** His entry's clock, for tests and the renderer of a debug line; `undefined` when he has none. */
@@ -126,6 +151,6 @@ export class ContactBook {
   }
 
   private begin(rusher: PlayerId, clock: ContactClock): void {
-    this.entries.set(String(rusher), { clock, delayedSeconds: 0 });
+    this.entries.set(String(rusher), { clock, delayedSeconds: 0, soonerSeconds: 0 });
   }
 }

@@ -439,9 +439,11 @@ describe("ADR-089 step 7, 2.4: the sidestep's parts, as pure arithmetic", () => 
     const flat = (option: AlarmTableEntry["option"]): AlarmTableEntry => ({ option, appeal: { base: thrown, terms: [], perUrgencyStep: 0 } });
     expect(responses(tableArgs([flat("HOLD"), flat("SIDESTEP"), flat("ESCAPE")], { sidestepAgainst: "FREE" }))).toEqual(["STAND_IN", "SIDESTEP", "ESCAPE", "THROWAWAY"]);
     expect(responses(tableArgs([flat("SIDESTEP"), flat("HOLD")], { sidestepAgainst: "THROUGH" }))).toEqual(["SIDESTEP", "STAND_IN", "THROWAWAY"]);
-    // PUSH names no SIDESTEP (the dials refuse one there), and the filed tables' SLIDE_POCKET waits for 2.5.
+    // PUSH names no SIDESTEP (the dials refuse one there). Since 2.5 the filed tables' SLIDE_POCKET row is
+    // offered only when the pass play says a slide is open (`slideOffered`), so the sidestep's rows read the same.
     expect(ALARM_TABLES_FILED.PUSH.map((r) => r.option)).not.toContain("SIDESTEP");
-    expect(() => rankApproachTable(tableArgs(ALARM_TABLES_FILED.THROUGH, { sidestepAgainst: "THROUGH" }))).toThrow("an approach table names SLIDE_POCKET, whose part is not built yet (step-7 plan §2.5)");
+    expect(responses(tableArgs(ALARM_TABLES_FILED.THROUGH, { sidestepAgainst: "THROUGH" }))).not.toContain("SLIDE_POCKET");
+    expect(appealOf(tableArgs(ALARM_TABLES_FILED.THROUGH, { sidestepAgainst: "THROUGH" }), "SIDESTEP")).toBe(40);
   });
 
   it("dodgeContest: the rusher's d100 + agility/5 against the quarterback's d100 + agility/5 + awareness/5, no tilt, RUSHER_CONNECTS at the boundary or more; at ratings 60 the quarterback wins 65.14% of the face pairs", () => {

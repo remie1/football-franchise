@@ -34,12 +34,14 @@
  * digests' replay is calibration's).
  *
  * ADR-089 step 7 (P-18; step-7 plan §8.1): the exports of `sim/sight.ts` the pass play reads
- * (`assertStep7Built`, `SightBook`, `pushRegistrationTick`, 2.2's `sightReadsOf`, and 2.3's
- * `rankApproachTable`, `mustActSetter` and `afterMoves`; the module's other functions are reached only
- * through the book or those, inside the module) are wrapped the same way; legacy, every set of steps
- * 1 to 6 and kind T call none, play (with and without a picture) and game; the all-off block (an
- * empty sight block, the feel at the truth) calls none and plays the step-6 stream; arm J1's block
- * calls 2.1's and 2.2's four and arm J2's the alarm's three.
+ * (`assertStep7Built`, `SightBook`, `pushRegistrationTick`, 2.2's `sightReadsOf`, 2.3's
+ * `rankApproachTable`, `mustActSetter` and `afterMoves`, 2.4's `sidestepOpen`, `dodgeDelaySeconds` and
+ * `rankWithSidestep`, and 2.5's `slideOpen`, `slideDelaySeconds`, `rankWithSlide`, `rankCleanSlide`,
+ * `slideSooner` and `routeSideOf`; the module's other functions are reached only through the book or
+ * those, inside the module) are wrapped the same way; legacy, every set of steps 1 to 6 and kind T call
+ * none, play (with and without a picture) and game; the all-off block (an empty sight block, the feel
+ * at the truth) calls none and plays the step-6 stream; arm J1's block calls 2.1's and 2.2's four, arm
+ * J2's the alarm's three, arm J3's the sidestep's, and arm J4's block with the slide's trees the slide's six.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -160,6 +162,12 @@ vi.mock("../src/sim/sight.js", async (importOriginal) => {
     sidestepOpen: vi.fn(real.sidestepOpen),
     dodgeDelaySeconds: vi.fn(real.dodgeDelaySeconds),
     rankWithSidestep: vi.fn(real.rankWithSidestep),
+    slideOpen: vi.fn(real.slideOpen),
+    slideDelaySeconds: vi.fn(real.slideDelaySeconds),
+    rankWithSlide: vi.fn(real.rankWithSlide),
+    rankCleanSlide: vi.fn(real.rankCleanSlide),
+    slideSooner: vi.fn(real.slideSooner),
+    routeSideOf: vi.fn(real.routeSideOf),
   };
 });
 
@@ -174,9 +182,15 @@ import {
   mustActSetter,
   pushRegistrationTick,
   rankApproachTable,
+  rankCleanSlide,
   rankWithSidestep,
+  rankWithSlide,
+  routeSideOf,
   sidestepOpen,
   sightReadsOf,
+  slideDelaySeconds,
+  slideOpen,
+  slideSooner,
 } from "../src/sim/sight.js";
 import * as outsModule from "../src/sim/outs.js";
 import { simulateGame, simulatePassPlay } from "../src/index.js";
@@ -190,7 +204,22 @@ import { PASS_FIXTURES } from "./pocketTunables.js";
 import { S4C_TUNABLES, S4L_TUNABLES, S4M_TUNABLES, S4S_TUNABLES, S4_TUNABLES, T_TUNABLES, playStep4 } from "./step4Fixtures.js";
 import { CLEAN_POCKET_OFF, S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, onCleanBench, withCleanPocket } from "./step5Fixtures.js";
 import { OUTS_FILED, OUTS_OFF, S6L_TUNABLES, S6S_TUNABLES, S6_TUNABLES, outsParts, playS6, withOuts } from "./step6Fixtures.js";
-import { ALL_OFF_S7_TUNABLES, J1_TUNABLES, J2_TUNABLES, J3_TUNABLES, S7W_TUNABLES, playS7, withDeclaredAlignments } from "./step7Fixtures.js";
+import {
+  ALL_OFF_S7_TUNABLES,
+  J1_TUNABLES,
+  J2_TUNABLES,
+  J3_TUNABLES,
+  J4_TUNABLES,
+  LOOKS_FILED,
+  OUTS_UNSEEN,
+  S7W_TUNABLES,
+  S7_TUNABLES,
+  SIGHT_LOOKS_SLIDE,
+  SIGHT_SLIDE_TIE,
+  playS7,
+  withDeclaredAlignments,
+  withStep7,
+} from "./step7Fixtures.js";
 import { drawBeat, resolveBeatTick } from "../src/resolve/beatClock.js";
 import { fromOf, threatApproachOf, threatSideOf, withApproach } from "../src/resolve/approach.js";
 import { freeRunClock } from "../src/resolve/freeRun.js";
@@ -198,6 +227,7 @@ import { drawLateBeat, lateThreatOf, resolveLateBeatTick, resolveLateTickL } fro
 import { counterExcludes, mustActThreat } from "../src/resolve/pocket.js";
 import { assertSnapPictureFor, loopPartnersAtSnap, timeFreeRunners } from "../src/sim/freeRunTiming.js";
 import { DEFAULT_TUNABLES } from "../src/tunables.js";
+import type { Tunables } from "../src/tunables.js";
 import { buildGameFixture } from "./gameFixtures.js";
 import { buildFrontScenario, buildLopsidedRushScenario, buildScenario, buildScramblerScenario } from "./fixtures.js";
 import { L5_TUNABLES, RULE_SETS, S2N_TUNABLES, S2_TUNABLES, S3L8_TUNABLES, S3L_TUNABLES, S3_TUNABLES, SW_TUNABLES, buildBullRushScenario, isStep3 } from "./pocketTunables.js";
@@ -260,6 +290,12 @@ const STEP7_SPY_TABLE = [
   ["dodgeDelaySeconds", dodgeDelaySeconds],
   ["rankWithSidestep", rankWithSidestep],
   ["dodgeContest", dodgeContest],
+  ["slideOpen", slideOpen],
+  ["slideDelaySeconds", slideDelaySeconds],
+  ["rankWithSlide", rankWithSlide],
+  ["rankCleanSlide", rankCleanSlide],
+  ["slideSooner", slideSooner],
+  ["routeSideOf", routeSideOf],
 ] as const;
 const STEP7_SPIES = STEP7_SPY_TABLE.map(([, f]) => vi.mocked(f as unknown as (...args: never[]) => unknown));
 
@@ -817,7 +853,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     callers: { home: withLineUp(fixture.inputs.callers.home), away: withLineUp(fixture.inputs.callers.away) },
   });
 
-  it("the module's function exports are plans 2.1's to 2.4's, and the pass play reads ten of them, with the dodge's contest beside them", () => {
+  it("the module's function exports are plans 2.1's to 2.5's, and the pass play reads sixteen of them, with the dodge's contest beside them", () => {
     const fns = Object.entries(sightModule as Record<string, unknown>).flatMap(([name, f]) => (typeof f === "function" ? [name] : [])).sort((a, b) => a.localeCompare(b));
     expect(fns).toEqual([
       "afterMoves",
@@ -834,11 +870,17 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
       "mustActSetter",
       "pushRegistrationTick",
       "rankApproachTable",
+      "rankCleanSlide",
       "rankWithSidestep",
+      "rankWithSlide",
       "remainingTenths",
+      "routeSideOf",
       "sidestepOpen",
       "SightBook",
       "sightReadsOf",
+      "slideDelaySeconds",
+      "slideOpen",
+      "slideSooner",
       "Step7PartNotBuiltError",
     ]);
     expect(STEP7_SPY_TABLE.map(([name]) => name).sort((a, b) => a.localeCompare(b))).toEqual([
@@ -849,10 +891,16 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
       "mustActSetter",
       "pushRegistrationTick",
       "rankApproachTable",
+      "rankCleanSlide",
       "rankWithSidestep",
+      "rankWithSlide",
+      "routeSideOf",
       "sidestepOpen",
       "SightBook",
       "sightReadsOf",
+      "slideDelaySeconds",
+      "slideOpen",
+      "slideSooner",
     ]);
   });
 
@@ -897,7 +945,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     expect(named()).toEqual(zero());
   });
 
-  it("the spies are wired: arm J1's block calls 2.1's and 2.2's four (the bull rusher's registration reads his window; the readers read his sight each tick in the pocket), arm J2's the alarm's three, arm J3's the sidestep's four", () => {
+  it("the spies are wired: arm J1's block calls 2.1's and 2.2's four (the bull rusher's registration reads his window; the readers read his sight each tick in the pocket), arm J2's the alarm's three, arm J3's the sidestep's four, arm J4's block with the slide's trees the slide's six", () => {
     for (const [, build] of [...PASS_FIXTURES, ["bull rush", buildBullRushScenario] as const]) {
       for (let i = 0; i < 30; i++) {
         const { state, calls } = build();
@@ -905,10 +953,11 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
       }
     }
     const SIDESTEP = ["sidestepOpen", "dodgeDelaySeconds", "rankWithSidestep", "dodgeContest"];
+    const SLIDE = ["slideOpen", "slideDelaySeconds", "rankWithSlide", "rankCleanSlide", "slideSooner", "routeSideOf"];
     const looks = named();
     for (const name of ["assertStep7Built", "SightBook", "pushRegistrationTick", "sightReadsOf"]) expect(looks[name], name).toBeGreaterThan(0);
-    // J1 carries no alarm and no sidestep: no table, no setter's table, no list after an alarm's moves, no dodge.
-    for (const name of ["rankApproachTable", "mustActSetter", "afterMoves", ...SIDESTEP]) expect(looks[name], name).toBe(0);
+    // J1 carries no alarm, no sidestep and no slide: no table, no setter's table, no list after an alarm's moves, no dodge, no slide.
+    for (const name of ["rankApproachTable", "mustActSetter", "afterMoves", ...SIDESTEP, ...SLIDE]) expect(looks[name], name).toBe(0);
     // J2 on H0's tree (it needs the picture): the table at each alarm and at must act, must act's setter, the list after an alarm's moves.
     for (const [, build] of PASS_FIXTURES) {
       for (let i = 0; i < 30; i++) {
@@ -919,7 +968,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     }
     const plays = named();
     for (const [name] of STEP7_SPY_TABLE) {
-      if (SIDESTEP.includes(name)) expect(plays[name], name).toBe(0);
+      if (SIDESTEP.includes(name) || SLIDE.includes(name)) expect(plays[name], name).toBe(0);
       else expect(plays[name], name).toBeGreaterThan(name === "pushRegistrationTick" || name === "sightReadsOf" ? 0 : looks[name]!);
     }
     // J3 on H0's tree: the window at must act, must act's list with SIDESTEP, the contest, and a won dodge's delay.
@@ -932,8 +981,52 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     }
     const dodged = named();
     for (const name of SIDESTEP) expect(dodged[name], name).toBeGreaterThan(0);
-    // J3 has no alarm: the setter is read at must act, and no alarm's table or list.
+    // J3 has no alarm: the setter is read at must act, and no alarm's table or list; and no slide.
     expect(dodged["mustActSetter"]).toBeGreaterThan(plays["mustActSetter"]!);
     for (const name of ["rankApproachTable", "afterMoves"]) expect(dodged[name], name).toBe(plays[name]);
+    for (const name of SLIDE) expect(dodged[name], name).toBe(0);
+    // J4 on H0's tree, alone and with no climbs (the clean slide): the window, the delay at must act, must act's list
+    // with SLIDE_POCKET, the clean slide's list. J4 carries no sidestep, no looks and no tie: no dodge, no man
+    // brought sooner, no first read's side.
+    // The tunables' type holds the literal 2 (they are `as const`); 0 is a test value, hence the cast.
+    const noClimbs = (t: Tunables): Tunables => ({ ...t, pocketMovement: { ...t.pocketMovement, stepUp: { ...t.pocketMovement.stepUp, maxPerPlay: 0 } } }) as unknown as Tunables;
+    for (const t of [J4_TUNABLES, noClimbs(J4_TUNABLES)]) {
+      for (const [, build] of PASS_FIXTURES) {
+        for (let i = 0; i < 30; i++) {
+          const { state, calls } = build();
+          const pictured = withPicture(state, calls);
+          playS7(state, withDeclaredAlignments(state, pictured, t), `isolation-s7-slide-${i}`, t);
+        }
+      }
+    }
+    const slid = named();
+    for (const name of ["slideOpen", "slideDelaySeconds", "rankWithSlide", "rankCleanSlide"]) expect(slid[name], name).toBeGreaterThan(0);
+    for (const name of ["slideSooner", "routeSideOf", ...SIDESTEP]) expect(slid[name], name).toBe(dodged[name]);
+    // The tie block (the alarm, the sidestep and the slide with D15's tie) reads his first read's side once a play.
+    for (const [, build] of PASS_FIXTURES) {
+      for (let i = 0; i < 30; i++) {
+        const { state, calls } = build();
+        const pictured = withPicture(state, calls);
+        const t = withStep7(S7_TUNABLES, { sight: SIGHT_SLIDE_TIE });
+        playS7(state, withDeclaredAlignments(state, pictured, t), `isolation-s7-tie-${i}`, t);
+      }
+    }
+    const tied = named();
+    expect(tied["routeSideOf"]).toBe(slid["routeSideOf"]! + PASS_FIXTURES.length * 30);
+    expect(tied["slideSooner"]).toBe(slid["slideSooner"]);
+    // The looks at a hard target with the slide and no climbs bring a man sooner (seeds until one does:
+    // slide-sooner is rare, and with pocketSlide.test.ts's seeds the first on the front fixture is
+    // slide-sooner-82, MEASURED).
+    const hard = noClimbs(withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: { ...SIGHT_LOOKS_SLIDE, registration: { ...LOOKS_FILED, target: 100 } } }));
+    const sided = PASS_FIXTURES.filter(([name]) => name.startsWith("front") || name.startsWith("lopsided rush"));
+    for (let i = 0; i < 300 && vi.mocked(slideSooner).mock.calls.length === 0; i++) {
+      for (const [, build] of sided) {
+        const { state, calls } = build();
+        playS7(state, withDeclaredAlignments(state, calls, hard), `slide-sooner-${i}`, hard);
+      }
+    }
+    const sooner = named();
+    expect(sooner["slideSooner"]).toBeGreaterThan(0);
+    expect(sooner["routeSideOf"]).toBe(tied["routeSideOf"]);
   });
 });

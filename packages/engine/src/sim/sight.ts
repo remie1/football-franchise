@@ -87,8 +87,25 @@
  * (`SightBook.cameRoundBehind`). With SIDESTEP alone (no registration, no alarm) the book registers
  * each man by his first look's moment, as under FIRST_LOOK, so a man created more than half a second
  * out is EARLY (plan §2, "How a part alone reads sight").
+ *
+ * 2.5, SLIDE_POCKET AND SLIDE-SOONER (AM-20 `slide`; P14, P11; ADR:832, :845, :773). Once a play in
+ * all, he slides the pocket: off a bull rush (the PUSH man DELAYED 1.0 s; before his beat, when his
+ * threat is created), off a man straight through (the THROUGH man DELAYED 0.5 s), or on a clean
+ * expiry with no threat, the clean pick's MOVE when the climb lane is shut (`rankCleanSlide`). Each
+ * DELAYED keeps the threat's own `rollRef` (`slideDelaySeconds` sizes it). It is offered where the
+ * alarm's table names it (PUSH's and THROUGH's rows), against the alarm's own man or the man who set
+ * must act, and where no table applies (arm J4's must act) at its own appeal, base 55 with STEP_UP's
+ * slope, beside today's list when the man who set must act is PUSH or THROUGH and the climb lane is
+ * shut (`rankWithSlide`). Its side is D15's (`breakSide`), read as at an alarm, away from the man it is
+ * off first; it is never toward a registered live threat on that side (`slideOpen`: not offered when
+ * D15 could send it there). Slide-sooner: each live man on that side no look has registered arrives
+ * one tick sooner, never before the next tick (`slideSooner`), so it arises only under the looks. A
+ * slide reaches no blocked man. D15's tie, the `tieBreak` leaf (arms J0 and JF): where D15's rules
+ * tie, toward the card's slide side, else toward his first read's route side (`routeSideOf`), else
+ * the parity of the pick's face; without the leaf (`pocket-1.s6`, every part-alone arm) parity, as
+ * built. No die of its own: the pick's die decides, and the side is a rule.
  */
-import type { PlayerId, PlayerState, Rng, RollModifier } from "@ff/contracts";
+import type { HorizontalZone, PlayerId, PlayerState, Rng, RollModifier } from "@ff/contracts";
 import { getAttr } from "@ff/contracts";
 import { ATTR, TRAIT } from "../attrs.js";
 import { POCKET_SENSE_KIND } from "../events.js";
@@ -98,7 +115,7 @@ import { pushWindowApplies, pushWindowTicks } from "../resolve/beatClock.js";
 import type { BeatBands, ClockGrid, PushWindow } from "../resolve/beatClock.js";
 import { pocketStatusFor } from "../resolve/pocket.js";
 import type { PocketStatusRung } from "../resolve/pocket.js";
-import { appealFrom, climbLaneOpen } from "../resolve/pocketMovement.js";
+import { appealFrom, climbLaneOpen, rankResponses } from "../resolve/pocketMovement.js";
 import type { ClimbLaneRule, ClimbLaneThreat, PocketResponse, ResponseAppeal } from "../resolve/pocketMovement.js";
 import { minTimeToArrival, nearestThreat, timeToArrival } from "../resolve/rushThreat.js";
 import type { ArrivalClock, RushThreat } from "../resolve/rushThreat.js";
@@ -112,10 +129,13 @@ import type {
   LooksRegistration,
   SidestepTunables,
   SightTunables,
+  SlideTunables,
   Tunables,
 } from "../tunables.js";
-import type { DefensivePlayCall, RushAlignment, RushMove } from "../types.js";
+import type { DefensivePlayCall, RunSide, RushAlignment, RushMove } from "../types.js";
 import type { TickStatusInputs } from "./contactTick.js";
+import { breakSide } from "./outs.js";
+import type { BreakSideFacts } from "./outs.js";
 import type { PocketForcing } from "./pocketRules.js";
 
 // --- a part not built yet ---------------------------------------------------------------------
@@ -133,17 +153,16 @@ export class Step7PartNotBuiltError extends Error {
  * not built must not play as if it were off). Built so far: the registration by looks (2.1), its
  * readers (2.2: the LOOKS registration's `latePenalty`, `never`, `readPenalty` and `seen`, each read
  * in play, arms J8 and J9 among them), the alarm with its list and D36 (2.3: `alarm`, its tables and
- * its `men`, under LOOKS, under FIRST_LOOK, arm J2, or with no registration), and SIDESTEP (2.4:
- * `sidestep`, alone as arm J3, or in the alarm's tables). Every part named below is still refused by
- * name, so J0, JF and J2RW (whose tables name SLIDE_POCKET) wait for 2.5.
+ * its `men`, under LOOKS, under FIRST_LOOK, arm J2, or with no registration), SIDESTEP (2.4:
+ * `sidestep`, alone as arm J3, or in the alarm's tables), and SLIDE_POCKET with D15's tie (2.5:
+ * `slide`, alone as arm J4, or in the alarm's tables; `tieBreak`), so J2RW plays. Every part named
+ * below is still refused by name, so J0 and JF wait for 2.6 (their `stepUpSizing`).
  */
 export function assertStep7Built(sight: SightTunables | undefined, feel: FeelTunables | undefined): void {
   if (sight !== undefined) {
     const kind = sight.registration?.kind;
     if (kind === "ONE_ROLL") throw new Step7PartNotBuiltError("the registration ONE_ROLL (pocket.sight.registration)", "§2.9, arm J10");
     const parts: readonly (readonly [keyof SightTunables, string])[] = [
-      ["slide", "§2.5"],
-      ["tieBreak", "§2.5"],
       ["stepUpSizing", "§2.6"],
       ["contactChoice", "§2.7"],
       ["signs", "§2.8"],
@@ -475,8 +494,8 @@ export function d36Order(priority: RushAlignment): (a: AlarmDue, b: AlarmDue) =>
   };
 }
 
-/** 2.4: a response a step-7 pick can take: today's four, and SIDESTEP (P15). */
-export type SightResponse = PocketResponse | "SIDESTEP";
+/** 2.4 and 2.5: a response a step-7 pick can take: today's four, SIDESTEP (P15) and SLIDE_POCKET (P14). */
+export type SightResponse = PocketResponse | "SIDESTEP" | "SLIDE_POCKET";
 
 /** 2.4: one response of a step-7 pick, scored; ordered best first, his preference list. */
 export interface SightResponseAppeal {
@@ -484,8 +503,14 @@ export interface SightResponseAppeal {
   readonly appeal: number;
 }
 
-/** 2.3 and 2.4: the response each built option of a table plays as (HOLD is today's stand-in, ESCAPE today's escape). */
-const TABLE_RESPONSE: Readonly<Partial<Record<AlarmOption, SightResponse>>> = { HOLD: "STAND_IN", STEP_UP: "STEP_UP", ESCAPE: "ESCAPE", SIDESTEP: "SIDESTEP" };
+/** 2.3 to 2.5: the response each option of a table plays as (HOLD is today's stand-in, ESCAPE today's escape). */
+const TABLE_RESPONSE: Readonly<Record<AlarmOption, SightResponse>> = {
+  HOLD: "STAND_IN",
+  STEP_UP: "STEP_UP",
+  SLIDE_POCKET: "SLIDE_POCKET",
+  ESCAPE: "ESCAPE",
+  SIDESTEP: "SIDESTEP",
+};
 
 /** What `rankApproachTable` ranks over. */
 export interface ApproachTableArgs {
@@ -509,6 +534,11 @@ export interface ApproachTableArgs {
    * SIDESTEP row is not offered.
    */
   readonly sidestepAgainst?: ThreatApproach;
+  /**
+   * 2.5: true when a SLIDE_POCKET is open off the man the pick reads (`slideOpen`: once a play in
+   * all, and never toward a registered live threat). Left out, a SLIDE_POCKET row is not offered.
+   */
+  readonly slideOffered?: boolean;
 }
 
 /**
@@ -518,8 +548,8 @@ export interface ApproachTableArgs {
  * (the tables replace bases only); THROWAWAY at today's spec, appended last, where the throwaway rule
  * allows it. Ties keep the written order, THROWAWAY last (a stable sort). 2.4: SIDESTEP only against a
  * man he is eligible to sidestep (`sidestepAgainst`), and in ARC's table only with the climb lane
- * shut (AM-20: "SIDESTEP 40 when the lane is shut"). SLIDE_POCKET is part 2.5, refused before a play
- * starts, so a table naming it never reaches here.
+ * shut (AM-20: "SIDESTEP 40 when the lane is shut"). 2.5: SLIDE_POCKET only when a slide is open
+ * (`slideOffered`), at its row's base and slope -2, with no rating term.
  */
 export function rankApproachTable(a: ApproachTableArgs): SightResponseAppeal[] {
   const movement = a.tunables.pocketMovement;
@@ -527,8 +557,8 @@ export function rankApproachTable(a: ApproachTableArgs): SightResponseAppeal[] {
   const scored: SightResponseAppeal[] = [];
   for (const row of a.table) {
     const response = TABLE_RESPONSE[row.option];
-    if (response === undefined) throw new Error(`@ff/engine: an approach table names ${row.option}, whose part is not built yet (step-7 plan §2.5)`);
     if (response === "STEP_UP" && !canClimb) continue;
+    if (response === "SLIDE_POCKET" && a.slideOffered !== true) continue;
     if (response === "SIDESTEP" && (a.sidestepAgainst === undefined || (a.sidestepAgainst === "ARC" && canClimb))) continue;
     if (response === "ESCAPE" && a.escapeAvailable === false) continue;
     let appeal = appealFrom(a.tunables, a.qb, row.appeal, a.urgency);
@@ -607,8 +637,18 @@ export function dodgeDelaySeconds(sidestep: SidestepTunables, speed: number, tic
   return (Math.ceil(scaled / (stepTenths * divisor)) * stepTenths) / 10;
 }
 
-/** 2.4: the order a tie keeps in must act's list with SIDESTEP: today's (`pocketMovement.appeal`), SIDESTEP before THROWAWAY (CHOSEN). */
-const SIDESTEP_TIE_ORDER: readonly SightResponse[] = ["STAND_IN", "STEP_UP", "ESCAPE", "SIDESTEP", "THROWAWAY"];
+/**
+ * 2.4 and 2.5: the order a tie keeps in a list where no table applies: today's (`pocketMovement.appeal`),
+ * SLIDE_POCKET in STEP_UP's place, the move it stands in for when the climb lane is shut (the two are
+ * never offered together), and SIDESTEP before THROWAWAY (CHOSEN).
+ */
+const OWN_TIE_ORDER: readonly SightResponse[] = ["STAND_IN", "STEP_UP", "SLIDE_POCKET", "ESCAPE", "SIDESTEP", "THROWAWAY"];
+
+/** Best first; a tie keeps `OWN_TIE_ORDER`, so today's four keep their places among themselves. */
+function rankOwn(all: SightResponseAppeal[]): SightResponseAppeal[] {
+  const order = (r: SightResponse): number => OWN_TIE_ORDER.indexOf(r);
+  return all.sort((x, y) => y.appeal - x.appeal || order(x.response) - order(y.response));
+}
 
 /**
  * 2.4 (AM-20 `sidestep`, arm J3): must act's list where no table applies, with SIDESTEP at `appeal`
@@ -616,9 +656,116 @@ const SIDESTEP_TIE_ORDER: readonly SightResponse[] = ["STAND_IN", "STEP_UP", "ES
  * today's order with SIDESTEP before THROWAWAY, so today's four keep their places among themselves.
  */
 export function rankWithSidestep(ranked: readonly ResponseAppeal[], appeal: number): SightResponseAppeal[] {
-  const order = (r: SightResponse): number => SIDESTEP_TIE_ORDER.indexOf(r);
-  const all: SightResponseAppeal[] = [...ranked, { response: "SIDESTEP", appeal }];
-  return all.sort((x, y) => y.appeal - x.appeal || order(x.response) - order(y.response));
+  return rankOwn([...ranked, { response: "SIDESTEP", appeal }]);
+}
+
+// --- 2.5, SLIDE_POCKET and slide-sooner -----------------------------------------------------------
+
+/**
+ * 2.5 (AM-20 `slide`; ADR:832, :845): how long a slide off a man delays him: off a bull rush (PUSH)
+ * the push DELAYED `pushDelaySeconds` (1.0 s), off a man straight through (THROUGH)
+ * `throughDelaySeconds` (0.5 s); `undefined` for any other approach, which no slide is off (no table
+ * names SLIDE_POCKET for ARC or FREE, and arm J4's must act offers it only off PUSH or THROUGH).
+ */
+export function slideDelaySeconds(slide: SlideTunables, approach: ThreatApproach): number | undefined {
+  if (approach === "PUSH") return slide.pushDelaySeconds;
+  if (approach === "THROUGH") return slide.throughDelaySeconds;
+  return undefined;
+}
+
+/**
+ * 2.5 (AM-20 `slide`, arm J4): must act's list where no table applies, with SLIDE_POCKET at `appeal`
+ * (its own, base 55, no rating term, STEP_UP's slope -2) beside the list it joins (today's, or today's
+ * with SIDESTEP). Best first; a tie puts SLIDE_POCKET in STEP_UP's place (`OWN_TIE_ORDER`), so the
+ * others keep their places among themselves. The caller offers it only with the climb lane shut.
+ */
+export function rankWithSlide(ranked: readonly SightResponseAppeal[], appeal: number): SightResponseAppeal[] {
+  return rankOwn([...ranked, { response: "SLIDE_POCKET", appeal }]);
+}
+
+/** What `slideOpen` reads. */
+export interface SlideOpenArgs {
+  readonly tunables: Tunables;
+  /** He has slid already on this play (once a play, in all). */
+  readonly used: boolean;
+  /**
+   * D15's facts for this slide (`breakSide`), every one but the pick's face: the registered threats on
+   * the pick's list, the card's sides, the man the slide is off as `setOffBy` (none at a clean pick)
+   * and the tie when the leaf is on.
+   */
+  readonly facts: Omit<BreakSideFacts, "pickFace">;
+}
+
+/**
+ * 2.5 (AM-20 `slide`; plan §2.5, "Never toward a registered live threat on that side"): whether a
+ * SLIDE_POCKET is open now. Once a play in all; and offered only when every side D15 could send it to
+ * holds no registered threat of the pick's list (by the card's sides): the side is D15's, read before
+ * the die for both parities of the face, since only PARITY reads it, and PARITY is reached only when
+ * no registered threat on the list has a side. No die.
+ */
+export function slideOpen(a: SlideOpenArgs): boolean {
+  if (a.used) return false;
+  const reachable = new Set([1, 2].map((face) => breakSide(a.tunables, { ...a.facts, pickFace: face }).side));
+  return ![...reachable].some((side) => a.facts.threats.some((t) => a.facts.sides.get(String(t.rusher)) === side));
+}
+
+/** What `rankCleanSlide` reads: the clean pick's own facts (`resolveCleanPick`'s). */
+export interface CleanSlideArgs {
+  readonly tunables: Tunables;
+  readonly qb: PlayerState;
+  readonly tick: number;
+  /** The pick's list, empty (the clean slide is a use with no threat). */
+  readonly threats: readonly ClimbLaneThreat[];
+  readonly climbLane: ClimbLaneRule;
+  readonly stepUpsUsed: number;
+  /** ESCAPE is offered beside it (the clean pick's break-out, his escape not spent). */
+  readonly escapeOffered: boolean;
+}
+
+/**
+ * 2.5 (AM-20 `slide`; plan §2.5, "On a clean expiry with no threat"; ADR:724): the clean pick's list
+ * when its MOVE is a slide (the climb lane shut, no threat on the pick's list, the clean MOVE unused):
+ * SLIDE_POCKET at MOVE's appeal, today's step-up spec at urgency 0, and ESCAPE at today's appeal
+ * (`rankResponses` at urgency 0, so with `noClimbLaneBonus`, the lane being shut) when offered. Best
+ * first; a tie puts SLIDE_POCKET in STEP_UP's place (`OWN_TIE_ORDER`). The caller draws the clean
+ * pick's die over it. No die here.
+ */
+export function rankCleanSlide(a: CleanSlideArgs): SightResponseAppeal[] {
+  const { ranked } = rankResponses({
+    tunables: a.tunables,
+    qb: a.qb,
+    tick: a.tick,
+    threats: a.threats,
+    climbLane: a.climbLane,
+    stepUpsUsed: a.stepUpsUsed,
+    throwawayAvailable: false,
+    urgency: 0,
+  });
+  const escape: SightResponseAppeal[] = a.escapeOffered ? ranked.filter((r) => r.response === "ESCAPE") : [];
+  return rankOwn([...escape, { response: "SLIDE_POCKET", appeal: appealFrom(a.tunables, a.qb, a.tunables.pocketMovement.appeal.stepUp, 0) }]);
+}
+
+/**
+ * 2.5 (AM-20 `slide`, slide-sooner; plan §2.5): a live man no look has registered, on the side he
+ * slides to, arrives `soonerTicks` ticks sooner (0.5 s), never before the next tick (CHOSEN: a man the
+ * slide brings on reaches him at the next tick's arrivals at the earliest). The same record when the
+ * floor leaves his arrival where it was. No die.
+ */
+export function slideSooner(threat: RushThreat, tick: number, slide: SlideTunables, tickStepSeconds: number): RushThreat {
+  const floor = Number((tick + tickStepSeconds).toFixed(1));
+  const eta = Math.max(floor, Number((threat.etaTick - slide.soonerTicks * tickStepSeconds).toFixed(1)));
+  return eta < threat.etaTick ? { ...threat, etaTick: eta } : threat;
+}
+
+/**
+ * 2.5 (D15's tie, the `tieBreak` leaf; plan §2.5): the side a route breaks to, by its break lane (LW
+ * or LH LEFT, RH or RW RIGHT, in the offense's frame as 2.10's drill reads it); `undefined` for the
+ * middle (C), which breaks to no side.
+ */
+export function routeSideOf(lane: HorizontalZone): RunSide | undefined {
+  if (lane === "LW" || lane === "LH") return "LEFT";
+  if (lane === "RH" || lane === "RW") return "RIGHT";
+  return undefined;
 }
 
 // --- the book: his sight, rusher by rusher -----------------------------------------------------

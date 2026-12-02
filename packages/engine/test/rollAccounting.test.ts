@@ -70,19 +70,26 @@ import { OUTS_FILED, outsParts, playS6, withOuts } from "./step6Fixtures.js";
 import type { Step6Play } from "./step6Fixtures.js";
 import {
   ALARM_TABLES_J2,
+  ALARM_TABLES_J2S,
+  FIRST_LOOK,
   J1_TUNABLES,
+  J2RWW_TUNABLES,
+  J2RW_TUNABLES,
   J2SW_TUNABLES,
   J2S_TUNABLES,
   J2W_TUNABLES,
   J2_TUNABLES,
   J3W_TUNABLES,
   J3_TUNABLES,
+  J4W_TUNABLES,
+  J4_TUNABLES,
   LOOKS_FILED,
   OUTS_UNSEEN,
   S7W_TUNABLES,
   S7_TUNABLES,
   SIDESTEP_FILED,
   SIGHT_LOOKS,
+  SIGHT_LOOKS_SLIDE,
   playS7,
   withDeclaredAlignments,
   withStep7,
@@ -1667,7 +1674,7 @@ describe("ADR-004 roll accounting", () => {
 
   /**
    * ADR-089 step 7 (R-4, plan §8.2), for the parts built so far (2.1, the looks; 2.2, their readers; 2.3, the alarm;
-   * 2.4, SIDESTEP):
+   * 2.4, SIDESTEP; 2.5, SLIDE_POCKET and slide-sooner):
    *  30. a look is one `pocket_sense` CHECK on the play's own `sight` fork (`<play>/sight/t<tick>/<rusherId>:sense` or
    *      `:return`), so a play with the looks draws the base's stream dice roll for roll up to its cut, and its records
    *      add that one family and nothing else. The cut is the base's first roll on or after the tick of the play's
@@ -1700,6 +1707,17 @@ describe("ADR-004 roll accounting", () => {
    *      same tick and naming him, and no arrival contest (`:contest`, `:contest2`, a caught escape's) drawn before it
    *      on its tick;
    *  38. no RollDetail twice in a play, nor in a game-shaped run, under the sidestep; no later part's label but
+   *      `:alarm` and `:dodge`;
+   *  39. 2.5's slide (arm J4 on H0's tree, its block on step 7's tree, J2RW's block on both, the slide under the
+   *      looks), each against its tree without it (J2RW's: the tables without SLIDE_POCKET): a SLIDE_POCKET is
+   *      offered only in a pick's list (an alarm's, must act's, or the clean pick's MOVE), so the play draws its
+   *      base's stream dice roll for roll up to the first `:alarm`, `:movement` or `:clean` roll, that die included
+   *      (the same label and face; only the list it reads may differ); after it no stream family is new over the
+   *      base's: the slide draws no die (its side is D15's rule on the pick's face, its delays and slide-sooner
+   *      none);
+   *  40. AM-20 `slide`, live: at most one SLIDE_POCKET decision a play, in all, its record right after its pick's
+   *      `pocket_movement` CHECK on the same tick, then only its own `RUSH_THREAT` publications;
+   *  41. no RollDetail twice in a play, nor in a game-shaped run, under the slide; no later part's label but
    *      `:alarm` and `:dodge`.
    */
   describe("step 7 (R-4)", () => {
@@ -2094,6 +2112,133 @@ describe("ADR-004 roll accounting", () => {
       // MEASURED: 560 plays, 88 dodge faces (44 dodges).
       expect(plays).toBeGreaterThan(50);
       expect(faces).toBeGreaterThan(20);
+    });
+
+    // 2.5, SLIDE_POCKET: no die of its own; its pick is an alarm's, must act's or the clean pick's (plan §2.5).
+    const CLEAN_LABEL = /\/movement\/t(\d+\.\d):clean$/;
+    const SLIDE_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures }[] = [
+      { name: "J4 on H0's tree", arm: J4_TUNABLES, base: S7_TUNABLES, fixtures: h0Fixtures },
+      { name: "J4's block on step 7's tree", arm: J4W_TUNABLES, base: S7W_TUNABLES, fixtures: bullRush },
+      {
+        name: "J2RW on H0's tree",
+        arm: J2RW_TUNABLES,
+        base: withStep7(S7_TUNABLES, { sight: { registration: FIRST_LOOK, alarm: { tables: ALARM_TABLES_J2S, men: "WON_REP" }, sidestep: SIDESTEP_FILED } }),
+        fixtures: h0Fixtures,
+      },
+      {
+        name: "J2RW's block on step 7's tree",
+        arm: J2RWW_TUNABLES,
+        base: withStep7(S7W_TUNABLES, { sight: { registration: FIRST_LOOK, alarm: { tables: ALARM_TABLES_J2S, men: "WON_REP" }, sidestep: SIDESTEP_FILED } }),
+        fixtures: bullRush,
+      },
+      {
+        name: "the slide under the looks on H0's tree",
+        arm: withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_LOOKS_SLIDE }),
+        base: withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_LOOKS }),
+        fixtures: h0Fixtures,
+      },
+    ];
+    const isPick = (label: string): boolean => ALARM_LABEL.test(label) || MUST_ACT_LABEL.test(label) || CLEAN_LABEL.test(label);
+
+    it("the slide draws the base's stream dice roll for roll up to the first pick it can act at, that pick's die included, and adds no family (39)", () => {
+      let slides = 0;
+      let cutAtPick = 0;
+      let parted = 0;
+      for (const { name, arm, base, fixtures } of SLIDE_ARMS) {
+        const baseKinds = new Set<string>();
+        const armFamilies = new Set<string>();
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < SEEDS; i++) {
+            const { state, calls } = build();
+            const declared = withDeclaredAlignments(state, calls, arm);
+            const seed = `paired-s7-slide-${fixture}-${i}`;
+            const withSlide = playS7(state, declared, seed, arm);
+            const without = playS7(state, declared, seed, base);
+            const where = `${name} ${fixture} ${i}`;
+            const armRolls = ticked(withSlide.events);
+            const baseRolls = ticked(without.events);
+            const first = armRolls.findIndex((r) => isPick(r.label));
+            const n = first < 0 ? Math.max(armRolls.length, baseRolls.length) : first + 1;
+            expect(armRolls.slice(0, n).map((r) => [r.label, r.raw]), where).toEqual(baseRolls.slice(0, n).map((r) => [r.label, r.raw]));
+            if (first >= 0) cutAtPick += 1;
+            slides += withSlide.records.filter((r) => r.kind === "decision" && r.payload.choice === "SLIDE_POCKET").length;
+            if (JSON.stringify(armRolls.map((r) => [r.label, r.raw])) !== JSON.stringify(baseRolls.map((r) => [r.label, r.raw]))) parted += 1;
+            for (const r of baseRolls) baseKinds.add(dodgeKind(family(r.label)));
+            for (const r of armRolls) armFamilies.add(dodgeKind(family(r.label)));
+          }
+        }
+        const added = [...armFamilies].filter((f) => !f.includes("/carrier/") && !baseKinds.has(f));
+        expect(added, `${name}: ${JSON.stringify(added)}`).toEqual([]);
+      }
+      // MEASURED on these seeds (part-2.5.md): 23 slides, 495 plays cut at a pick, 19 parted.
+      expect(slides).toBeGreaterThan(5);
+      expect(cutAtPick).toBeGreaterThan(50);
+      expect(parted).toBeGreaterThan(5);
+    });
+
+    it("AM-20 `slide`: at most one SLIDE_POCKET decision a play, its record right after its pick's CHECK on the same tick, then only its own publications (40)", () => {
+      let slides = 0;
+      for (const { name, arm, fixtures } of SLIDE_ARMS) {
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < SEEDS; i++) {
+            const { state, calls } = build();
+            const play = playS7(state, withDeclaredAlignments(state, calls, arm), `audit-s7-slide-${fixture}-${i}`, arm);
+            const where = `${name} ${fixture} ${i}`;
+            const decisions = play.records.filter((r) => r.kind === "decision" && r.payload.choice === "SLIDE_POCKET");
+            expect(decisions.length, where).toBeLessThanOrEqual(1);
+            for (const d of decisions) {
+              const pick = play.events.find((e) => e.seq === d.at.seq - 1);
+              expect(pick?.event.type === "CHECK" && pick.event.payload.checkKind === "pocket_movement", where).toBe(true);
+              if (pick?.event.type !== "CHECK") continue;
+              const label = pick.event.payload.roll?.rngLabel ?? "";
+              expect(isPick(label), `${where}: ${label}`).toBe(true);
+              expect(label, where).toContain(`/t${(d.at.tick ?? -1).toFixed(1)}`);
+              // What its record stands before, up to the next event that is not a RUSH_THREAT, is its own
+              // publications (the man it is off DELAYED, slide-sooner's TRAVELLING): no CHECK of its own.
+              const after = play.events.filter((e) => e.seq >= d.at.seq);
+              const run = after.slice(0, Math.max(0, after.findIndex((e) => e.event.type !== "RUSH_THREAT")));
+              for (const e of run) expect(e.event.type === "RUSH_THREAT" ? ["DELAYED", "TRAVELLING", "RESET"] : [], where).toContain(e.event.type === "RUSH_THREAT" ? e.event.payload.state : "");
+              slides += 1;
+            }
+          }
+        }
+      }
+      // MEASURED on these seeds (part-2.5.md): 23 slides.
+      expect(slides).toBeGreaterThan(5);
+    });
+
+    it("no RollDetail twice in a play, nor in a game-shaped run, under the slide; no later part's label but :alarm and :dodge (41)", () => {
+      const ROUNDS = 8;
+      const NOT_YET = /:feel(:|$)|:box(:|$)|:contact(:|$)|:hemmed(:|$)/;
+      let plays = 0;
+      let slides = 0;
+      for (const { name, arm, fixtures } of SLIDE_ARMS) {
+        const inGame = new Map<string, string>();
+        let playNumber = 0;
+        let gameId: Parameters<typeof simulatePassPlay>[0]["gameId"] | undefined;
+        for (let round = 0; round < ROUNDS; round++) {
+          for (const [fixture, build] of fixtures) {
+            const { state, calls } = build();
+            gameId ??= state.gameId;
+            playNumber += 1;
+            const at = { ...state, gameId, playNumber };
+            const where = `${name} play ${playNumber} (${fixture})`;
+            const play = playS7(at, withDeclaredAlignments(at, calls, arm), "s7-whole-step-slide", arm);
+            const labels = [...streamRolls(play), ...recordRolls(play)].map(([l]) => l);
+            expect(new Set(labels).size, where).toBe(labels.length);
+            for (const l of labels) {
+              expect(inGame.get(l), `${where}: ${l} first drawn at ${inGame.get(l) ?? "-"}`).toBeUndefined();
+              inGame.set(l, where);
+              expect(NOT_YET.test(l), `${where}: ${l}`).toBe(false);
+            }
+            slides += play.records.filter((r) => r.kind === "decision" && r.payload.choice === "SLIDE_POCKET").length;
+            plays += 1;
+          }
+        }
+      }
+      // MEASURED on these seeds (part-2.5.md): 560 plays, 11 slides.
+      expect(plays).toBeGreaterThan(50);
+      expect(slides).toBeGreaterThan(0);
     });
   });
 });

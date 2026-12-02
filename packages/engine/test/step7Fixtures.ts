@@ -31,7 +31,12 @@
  * H0's tree and `J2W_TUNABLES` on `S7W_TUNABLES`, and `SIGHT_J2_WON_REP` adds J2RW's `men`. `SIGHT_J3`
  * is arm J3's (SIDESTEP alone), `J3_TUNABLES` on H0's tree and `J3W_TUNABLES` on `S7W_TUNABLES`;
  * `SIGHT_J2S` is a test block with no arm (J2's with the tables' SIDESTEP rows and the sidestep), so the
- * alarm's SIDESTEP plays before the slide lands. A look
+ * alarm's SIDESTEP plays with no slide. `SIGHT_J4` is arm J4's (the slide alone), `J4_TUNABLES` on H0's
+ * tree and `J4W_TUNABLES` on `S7W_TUNABLES`; `SIGHT_J2RW` is J2RW's own block (FIRST_LOOK, the alarm at
+ * the filed tables with its men, the slide and the sidestep they name), on H0's tree and on
+ * `S7W_TUNABLES`; `SIGHT_SLIDE_TIE` is a test block with no arm (the filed tables for every man, the
+ * slide, the sidestep and D15's tie), and `SIGHT_LOOKS_SLIDE` the looks with the slide (slide-sooner
+ * arises only under the looks). A look
  * asserts that the card declared the alignment it reads (step-7 plan §2.1), and the hand-built
  * fixtures leave it out, so `withDeclaredAlignments` declares on each rusher the alignment the engine
  * resolves for him anyway: the same play.
@@ -239,8 +244,8 @@ export const J2_TUNABLES: Tunables = withStep7(S7_TUNABLES, { sight: SIGHT_J2 })
 /** J2's block on `S7W_TUNABLES` (shape S with the push window, no picture): the bull rusher's alarm at his window. */
 export const J2W_TUNABLES: Tunables = withStep7(S7W_TUNABLES, { sight: SIGHT_J2 });
 /**
- * J2's block with J2RW's leaf, `men: WON_REP`, at J2's tables: J2RW's own full tables name SLIDE_POCKET,
- * refused until 2.5 lands, so its men are tested on J2's (plan §2.3, "Its test").
+ * J2's block with J2RW's leaf, `men: WON_REP`, at J2's tables (plan §2.3, "Its test"): its men tested on
+ * J2's tables, as they were before the slide landed; J2RW's own block is `SIGHT_J2RW` (2.5).
  */
 export const SIGHT_J2_WON_REP: SightTunables = Object.freeze({ registration: FIRST_LOOK, alarm: Object.freeze({ tables: ALARM_TABLES_J2, men: "WON_REP" as const }) });
 /**
@@ -258,6 +263,33 @@ export const SIGHT_J2S: SightTunables = Object.freeze({ registration: FIRST_LOOK
 export const J2S_TUNABLES: Tunables = withStep7(S7_TUNABLES, { sight: SIGHT_J2S });
 /** `SIGHT_J2S` on `S7W_TUNABLES` (no picture). */
 export const J2SW_TUNABLES: Tunables = withStep7(S7W_TUNABLES, { sight: SIGHT_J2S });
+/** Arm J4's block ("slide alone", plan §2.5): the slide and no other part. */
+export const SIGHT_J4: SightTunables = Object.freeze({ slide: SLIDE_FILED });
+/** J4 on H0's tree (`S7_TUNABLES`, PER_RUSHER forcing; needs the picture): SEEN kept, as J4 carries no looks. */
+export const J4_TUNABLES: Tunables = withStep7(S7_TUNABLES, { sight: SIGHT_J4 });
+/** J4's block on `S7W_TUNABLES` (shape S with the push window, no picture). */
+export const J4W_TUNABLES: Tunables = withStep7(S7W_TUNABLES, { sight: SIGHT_J4 });
+/** J2RW's own block (plans §2.3 to §2.5): FIRST_LOOK, the alarm at the filed tables with its men WON_REP, and the slide and the sidestep they name. */
+export const SIGHT_J2RW: SightTunables = Object.freeze({
+  registration: FIRST_LOOK,
+  alarm: Object.freeze({ tables: ALARM_TABLES_FILED, men: "WON_REP" as const }),
+  sidestep: SIDESTEP_FILED,
+  slide: SLIDE_FILED,
+});
+/** J2RW on H0's tree (needs the picture). */
+export const J2RW_TUNABLES: Tunables = withStep7(S7_TUNABLES, { sight: SIGHT_J2RW });
+/** J2RW's block on `S7W_TUNABLES` (no picture): the bull rusher's alarm at his window, before his beat. */
+export const J2RWW_TUNABLES: Tunables = withStep7(S7W_TUNABLES, { sight: SIGHT_J2RW });
+/** A test block, no arm: FIRST_LOOK, the alarm at the filed tables for every man, the slide, the sidestep and D15's tie. */
+export const SIGHT_SLIDE_TIE: SightTunables = Object.freeze({
+  registration: FIRST_LOOK,
+  alarm: Object.freeze({ tables: ALARM_TABLES_FILED }),
+  sidestep: SIDESTEP_FILED,
+  slide: SLIDE_FILED,
+  tieBreak: "SLIDE_SIDE_THEN_FIRST_READ" as const,
+});
+/** A test block, no arm: the registration by looks and the slide, so a slide can bring on a man no look has registered. */
+export const SIGHT_LOOKS_SLIDE: SightTunables = Object.freeze({ registration: LOOKS_FILED, slide: SLIDE_FILED });
 
 /** Every petition granted, step 7's P13, P14, P15, P22, P23 and P24 included (and step 6's P21). */
 export const GRANTED_S7: ContractPetitions = Object.freeze({ ...GRANTED_S6, P13: true, P14: true, P15: true, P22: true, P23: true, P24: true });
