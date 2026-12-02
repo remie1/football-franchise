@@ -826,10 +826,16 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
         expect(contest.event.payload.roll?.rngLabel, p.where).toBe(`${prefix}/rush/t${d.tick.toFixed(1)}/${d.rusher}:${shedBefore ? "contest2" : "contest"}`);
         expect([String(hit.event.payload.rusher), hit.event.payload.rollRef, hit.event.payload.contactSeconds], p.where).toEqual([d.rusher, contest.event.payload.roll?.rngLabel, d.tick]);
         // No contact choice: no pick between the dodge and the hit, and no :contact label in the play.
+        // Its limit (the side review's outcomes-4): no arm of this corpus carries the contactChoice leaf,
+        // so these two clauses hold whatever a lost dodge does at contact; the leaf's own test of a lost
+        // dodge, with the contact choice and the sidestep both on, is in pocketContactChoice.test.ts.
         expect(p.events.slice(d.index + 1, d.index + 4).some((e) => e.event.type === "CHECK" && e.event.payload.checkKind === "pocket_movement"), p.where).toBe(false);
         expect(p.events.some((e) => e.event.type === "CHECK" && e.event.payload.roll?.rngLabel.endsWith(":contact") === true), p.where).toBe(false);
         if (hit.event.payload.phase === "SACK") {
-          // M6 (`m6Contact.contactOf`): the credited man is the last ARRIVED on the sack's tick.
+          // M6 (`m6Contact.contactOf`): the credited man is the last ARRIVED on the sack's tick. Its limit
+          // (outcomes-4): the clause restates contactOf's rule rather than running it, since engine tests
+          // import no calibration code (Iron Rule 1); calibration's own test of contactOf is the
+          // Orchestrator's to place.
           const lastArrived = p.events.filter((e, i) => e.event.type === "RUSH_THREAT" && e.event.payload.state === "ARRIVED" && near(ticks[i]!, d.tick)).at(-1);
           expect(lastArrived?.event.type === "RUSH_THREAT" ? String(lastArrived.event.payload.rusher) : undefined, p.where).toBe(d.rusher);
           sacks += 1;

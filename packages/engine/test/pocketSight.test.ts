@@ -21,7 +21,8 @@
  * 5. A tree carrying a part not built yet is refused when the play starts; since 2.3 FIRST_LOOK and
  *    the alarm play (`pocketAlarm.test.ts`), since 2.4 the sidestep (`pocketSidestep.test.ts`), since
  *    2.5 the slide and D15's tie (`pocketSlide.test.ts`), so J2RW plays, since 2.6 the step-up's
- *    sizing (`pocketStepUp.test.ts`), and J0 and JF wait for the contact choice (2.7).
+ *    sizing (`pocketStepUp.test.ts`), since 2.7 the contact choice (`pocketContactChoice.test.ts`),
+ *    and J0 and JF wait for the signs (2.8).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRng, getAttr, playerId } from "@ff/contracts";
@@ -1062,7 +1063,7 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
     expect(refused).toBeGreaterThan(5);
   });
 
-  it("assertStep7Built: no block, an empty sight block, the feel at the truth, the looks and their readers' leaves (arms J8 and J9), FIRST_LOOK and the alarm (arm J2, its men, under the looks or none), the sidestep (arm J3, alone or with the alarm) and the slide with D15's tie (arm J4, J2RW's block) pass; each part not built is named", () => {
+  it("assertStep7Built: no block, an empty sight block, the feel at the truth, the looks and their readers' leaves (arms J8 and J9), FIRST_LOOK and the alarm (arm J2, its men, under the looks or none), the sidestep (arm J3, alone or with the alarm), the slide with D15's tie (arm J4, J2RW's block), the step-up's sizing (arm J5) and the contact choice (arm J6) pass; each part not built is named", () => {
     expect(() => assertStep7Built(undefined, undefined)).not.toThrow();
     expect(() => assertStep7Built({}, FEEL_TRUTH)).not.toThrow();
     expect(() => assertStep7Built(SIGHT_LOOKS, FEEL_TRUTH)).not.toThrow();
@@ -1101,14 +1102,26 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
         tieBreak: "SLIDE_SIDE_THEN_FIRST_READ",
         stepUpSizing: STEP_UP_SIZING_FILED,
       },
+      // 2.7: the contact choice alone (arm J6), under the looks, and with every part built before it.
+      { contactChoice: CONTACT_CHOICE_FILED },
+      { registration: LOOKS_FILED, contactChoice: CONTACT_CHOICE_FILED },
+      {
+        registration: LOOKS_FILED,
+        alarm: { tables: ALARM_TABLES_FILED },
+        sidestep: SIDESTEP_FILED,
+        slide: SLIDE_FILED,
+        tieBreak: "SLIDE_SIDE_THEN_FIRST_READ",
+        stepUpSizing: STEP_UP_SIZING_FILED,
+        contactChoice: CONTACT_CHOICE_FILED,
+      },
     ];
     for (const block of built) expect(() => assertStep7Built(block, FEEL_TRUTH), JSON.stringify(block)).not.toThrow();
-    // J0's block carries every first-half part: since 2.6 the first not built is the contact choice (2.7).
-    expect(() => assertStep7Built(J0_TUNABLES.pocket.sight!, FEEL_TRUTH)).toThrow("pocket.sight.contactChoice is not built yet (step-7 plan §2.7)");
+    // J0's block carries every first-half part: since 2.7 the first not built is the signs (2.8).
+    expect(() => assertStep7Built(J0_TUNABLES.pocket.sight!, FEEL_TRUTH)).toThrow("pocket.sight.signs is not built yet (step-7 plan §2.8)");
     const sight: readonly (readonly [SightTunables, string])[] = [
       [{ registration: ONE_ROLL_FILED }, "the registration ONE_ROLL (pocket.sight.registration) is not built yet (step-7 plan §2.9, arm J10)"],
-      [{ contactChoice: CONTACT_CHOICE_FILED }, "pocket.sight.contactChoice is not built yet (step-7 plan §2.7)"],
       [{ signs: { poiseOffHold: true } }, "pocket.sight.signs is not built yet (step-7 plan §2.8)"],
+      [{ contactChoice: CONTACT_CHOICE_FILED, signs: { poiseOffHold: true } }, "pocket.sight.signs is not built yet (step-7 plan §2.8)"],
     ];
     for (const [block, words] of sight) {
       expect(() => assertStep7Built(block, undefined), words).toThrow(Step7PartNotBuiltError);
@@ -1140,6 +1153,12 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
     }
     // An ungated part is refused with the build's own petitions too: a game could carry it, so it must not play as if it were off.
     expect(() => simulatePassPlay(state, declared, "not-built", withStep7(S7W_TUNABLES, { sight: { signs: { poiseOffHold: true } } }))).toThrow("pocket.sight.signs is not built yet");
+    // Since 2.7 the contact choice alone plays under its petitions granted, and the gate refuses it by P13 under the build's own.
+    const j6 = withStep7(S7W_TUNABLES, { sight: { contactChoice: CONTACT_CHOICE_FILED } });
+    expect(() => simulatePassPlayWith(state, declared, "not-built", j6, { petitions: GRANTED_S7, step7Recorder: recorder7() })).not.toThrow();
+    expect(() => simulatePassPlay(state, declared, "not-built", j6)).toThrow(
+      "the contact choice (pocket.sight.contactChoice) is refused until petition P13 is in contracts",
+    );
     // Since 2.6 the step-up's sizing alone, ungated (it writes nothing contracts lacks), plays under the build's own petitions.
     expect(() => simulatePassPlay(state, declared, "not-built", withStep7(S7W_TUNABLES, { sight: { stepUpSizing: STEP_UP_SIZING_FILED } }))).not.toThrow();
     // Since 2.3 FIRST_LOOK alone, ungated, plays under the build's own petitions: with no alarm nothing reads its book.

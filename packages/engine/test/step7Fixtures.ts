@@ -305,6 +305,36 @@ export const J5_TUNABLES: Tunables = withStep7(S7_TUNABLES, { sight: SIGHT_J5 })
 export const J5W_TUNABLES: Tunables = withStep7(S7W_TUNABLES, { sight: SIGHT_J5 });
 /** A test block, no arm: the registration by looks and the step-up sizing, so a step-up can meet a THROUGH man no look has registered. */
 export const SIGHT_LOOKS_STEP_UP: SightTunables = Object.freeze({ registration: LOOKS_FILED, stepUpSizing: STEP_UP_SIZING_FILED });
+/** Arm J6's block: the ranked contact choice, alone. */
+export const SIGHT_J6: SightTunables = Object.freeze({ contactChoice: CONTACT_CHOICE_FILED });
+/** J6 on H0's tree (the contact choice alone). Needs the picture. */
+export const J6_TUNABLES: Tunables = withStep7(S7_TUNABLES, { sight: SIGHT_J6 });
+/** J6's block on `S7W_TUNABLES`. */
+export const J6W_TUNABLES: Tunables = withStep7(S7W_TUNABLES, { sight: SIGHT_J6 });
+/**
+ * A test block, no arm: J0's block as built so far, every first-half part but the signs (2.8): the
+ * contact choice meets the looks (a NEVER man has no choice), the alarm's tables (SIDESTEP at its table
+ * base), the sidestep, the slide with D15's tie and the step-up sizing. On a tree with
+ * `pocket.outs.caughtSeen` UNSEEN_IF_UNREGISTERED, as the looks need.
+ */
+export const SIGHT_J0_BUILT: SightTunables = Object.freeze({
+  registration: LOOKS_FILED,
+  alarm: Object.freeze({ tables: ALARM_TABLES_FILED }),
+  sidestep: SIDESTEP_FILED,
+  slide: SLIDE_FILED,
+  tieBreak: "SLIDE_SIDE_THEN_FIRST_READ" as const,
+  stepUpSizing: STEP_UP_SIZING_FILED,
+  contactChoice: CONTACT_CHOICE_FILED,
+});
+/** `SIGHT_J0_BUILT` without the contact choice: the tree the choice is paired against. */
+export const SIGHT_J0_BUILT_NO_CHOICE: SightTunables = Object.freeze({
+  registration: LOOKS_FILED,
+  alarm: Object.freeze({ tables: ALARM_TABLES_FILED }),
+  sidestep: SIDESTEP_FILED,
+  slide: SLIDE_FILED,
+  tieBreak: "SLIDE_SIDE_THEN_FIRST_READ" as const,
+  stepUpSizing: STEP_UP_SIZING_FILED,
+});
 
 /** Every petition granted, step 7's P13, P14, P15, P22, P23 and P24 included (and step 6's P21). */
 export const GRANTED_S7: ContractPetitions = Object.freeze({ ...GRANTED_S6, P13: true, P14: true, P15: true, P22: true, P23: true, P24: true });

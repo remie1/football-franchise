@@ -1,0 +1,1056 @@
+/**
+ * ADR-089 step 7, PART 2.7 (step-7 plan §2.7 and §2's tick order, step 5; D14, ADR:651-659; AM-20
+ * `contactChoice`; engine finding F6, D-p): THE RANKED CONTACT CHOICE, behind `pocket.sight` with
+ * `contactChoice`: arm J6, the choice alone, on H0's tree and as a block on step 7's tree; the choice
+ * beside the sidestep alone (SIDESTEP at the leaf's own appeal) and beside the looks alone (a man he has
+ * not registered at contact has no choice); and every part built so far with it, under the looks, where
+ * SIDESTEP is offered at its table's row, at the stand-in look target and at a hard one.
+ *
+ * 1. Its parts, as pure arithmetic: the list (`rankContactChoice`: FIGHT always, THROWAWAY and SIDESTEP
+ *    where offered, best first, a tie in that order; §2.19's contact rows at flat ratings; the PUSH or
+ *    BLOCKED bonus; FIGHT's slope 0); when THROWAWAY is offered (`contactThrowawayOpen`: the in-pocket
+ *    rule, never on the free-run clock, never from BEHIND); SIDESTEP's appeal at contact
+ *    (`contactSidestepAppeal`: his approach's table row under the alarm, the leaf's own without it); and
+ *    SIDESTEP's eligibility at contact (`sidestepOpen` with `atContact`: contact meets the window).
+ * 2. In play, read off the stream and the parts' calls through pass-through spies (nothing changed): each
+ *    option offered only by its rule; the pick is today's ranked pick at urgency 3, one `pocket_movement`
+ *    CHECK on `movement/t<tick>/<rusherId>:contact`; FIGHT as HOLD then his contest and its QB_HIT; a
+ *    throwaway with a hand on him as QB_HIT ARRIVAL then THROWAWAY POCKET_DURESS naming the `:contact`
+ *    CHECK, the play's last act; SIDESTEP as 2.4's dodge, a loss his contest with no second ARRIVED;
+ *    every arrived man in the grid's order, and two men arriving on one tick under each choice; no
+ *    `:contact` for a NEVER man; a lost dodge gets no contact choice (the side review's outcomes-4, the
+ *    Orchestrator's item 11); the bar on a throwaway on a contest tick lifts on the leaf only; M6's
+ *    branches; the arm is its base up to the contact site; the gate and the refusals; the same stream
+ *    twice (rule 4).
+ *
+ * Ratings are named by registry id (strength, agility, decisionMaking, awareness). The counts each test
+ * asserts a floor for are MEASURED on these seeds when the test was written (the stage note,
+ * part-2.7.md, gives them).
+ */
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+/** What the pass play asked of the contact choice's parts, in the order it asked (pass-through spies; nothing changed). */
+const H = vi.hoisted(() => ({ seq: [] as unknown[] }));
+
+vi.mock("../src/sim/sight.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/sim/sight.js")>();
+  return {
+    ...real,
+    rankContactChoice: vi.fn((a: Parameters<typeof real.rankContactChoice>[0]) => {
+      const ranked = real.rankContactChoice(a);
+      H.seq.push({
+        kind: "rank",
+        qb: String(a.qb.bio.id),
+        approach: a.approach,
+        urgency: a.urgency,
+        throwawayOffered: a.throwawayOffered,
+        sidestepAppeal: a.sidestepAppeal,
+        ranked: ranked.map((x) => ({ response: x.response, appeal: x.appeal })),
+      });
+      return ranked;
+    }),
+    contactThrowawayOpen: vi.fn((f: Parameters<typeof real.contactThrowawayOpen>[0]) => {
+      const open = real.contactThrowawayOpen(f);
+      H.seq.push({ kind: "throwaway", legal: f.legal, onFreeRunClock: f.onFreeRunClock, from: f.from, open });
+      return open;
+    }),
+    contactSidestepAppeal: vi.fn((a: Parameters<typeof real.contactSidestepAppeal>[0]) => {
+      const appeal = real.contactSidestepAppeal(a);
+      H.seq.push({ kind: "sidestepAppeal", approach: a.approach, tables: a.tables !== undefined, appeal });
+      return appeal;
+    }),
+    sidestepOpen: vi.fn((a: Parameters<typeof real.sidestepOpen>[0]) => {
+      const open = real.sidestepOpen(a);
+      H.seq.push({
+        kind: "sidestepOpen",
+        rusher: String(a.threat.rusher),
+        tick: a.tick,
+        atContact: a.atContact === true,
+        used: a.used,
+        contested: a.contested,
+        approach: a.threat.approach,
+        sees: a.sight.sees(a.threat.rusher),
+        grade: a.sight.gradeOf(a.threat.rusher),
+        open,
+      });
+      return open;
+    }),
+  };
+});
+vi.mock("../src/sim/outs.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/sim/outs.js")>();
+  return {
+    ...real,
+    throwawayLegalInPocket: vi.fn((f: Parameters<typeof real.throwawayLegalInPocket>[0]) => {
+      const legal = real.throwawayLegalInPocket(f);
+      H.seq.push({ kind: "legal", tick: f.tick, legal });
+      return legal;
+    }),
+  };
+});
+
+import { playerId } from "@ff/contracts";
+import type { ContactFrom, MatchEvent, MatchEventEnvelope, PlayerState } from "@ff/contracts";
+import { simulatePassPlay } from "../src/index.js";
+import type { ThreatApproach } from "../src/events.js";
+import { appealFrom } from "../src/resolve/pocketMovement.js";
+import { PocketRulesError } from "../src/sim/pocketRules.js";
+import { simulatePassPlayWith } from "../src/sim/passPlay.js";
+import { contactSidestepAppeal, contactThrowawayOpen, rankContactChoice, sidestepOpen } from "../src/sim/sight.js";
+import type { ContactResponse, SidestepOpenArgs, SightGrade, SightView } from "../src/sim/sight.js";
+import type { SightTunables, Tunables } from "../src/tunables.js";
+import type { MatchGameState, PlayCalls, RushAlignment } from "../src/types.js";
+import { buildScenario, makePlayer } from "./fixtures.js";
+import { PASS_FIXTURES, SW_TUNABLES, buildBullRushScenario } from "./pocketTunables.js";
+import { frontWithPicture, withPicture } from "./snapFixtures.js";
+import { CONTACT_FILED, withStep4 } from "./step4Fixtures.js";
+import { restampS5 } from "./step5Fixtures.js";
+import { OUTS_FILED, withOuts } from "./step6Fixtures.js";
+import {
+  ALARM_TABLES_FILED,
+  CONTACT_CHOICE_FILED,
+  GRANTED_S7,
+  J3W_TUNABLES,
+  J3_TUNABLES,
+  J6W_TUNABLES,
+  J6_TUNABLES,
+  LOOKS_FILED,
+  OUTS_UNSEEN,
+  S7W_TUNABLES,
+  S7_TUNABLES,
+  SIDESTEP_FILED,
+  SIGHT_J0_BUILT,
+  SIGHT_J0_BUILT_NO_CHOICE,
+  recorder7,
+  withDeclaredAlignments,
+  withStep7,
+} from "./step7Fixtures.js";
+import type { Step7Record } from "./step7Fixtures.js";
+
+afterEach(() => {
+  H.seq.length = 0;
+});
+
+// --- 1. the parts ---------------------------------------------------------------------------------------
+
+describe("ADR-089 step 7, 2.7: the contact choice's parts, as pure arithmetic", () => {
+  const T = J6_TUNABLES;
+  /** A passer with every rating the list reads (strength, agility, decisionMaking, awareness) at `v`. */
+  const flat = (v: number, more: Readonly<Record<string, number>> = {}): PlayerState =>
+    makePlayer(`qb${v}`, "Flat", "QB", { strength: v, agility: v, decisionMaking: v, awareness: v, ...more });
+  const list = (qb: PlayerState, approach: ThreatApproach | "BLOCKED", throwawayOffered: boolean, sidestep?: number, urgency = 3): string[] =>
+    rankContactChoice({
+      tunables: T,
+      qb,
+      choice: CONTACT_CHOICE_FILED,
+      approach,
+      urgency,
+      throwawayOffered,
+      ...(sidestep === undefined ? {} : { sidestepAppeal: sidestep }),
+    }).map((x) => `${x.response} ${x.appeal}`);
+
+  it("rankContactChoice: §2.19's contact rows at flat ratings 30, 50, 60, 70 and 90 at urgency 3 (INFERRED there): a FREE man with no throwaway against the free-run clock, a THROUGH or ARC man, a PUSH or BLOCKED man", () => {
+    const rows: Readonly<Record<string, readonly string[]>> = {
+      FREE: ["SIDESTEP 60, FIGHT 24", "SIDESTEP 60, FIGHT 32", "SIDESTEP 60, FIGHT 36", "SIDESTEP 60, FIGHT 40", "SIDESTEP 60, FIGHT 48"],
+      THROUGH: [
+        "SIDESTEP 40, THROWAWAY 26, FIGHT 24",
+        "SIDESTEP 40, THROWAWAY 37, FIGHT 32",
+        "THROWAWAY 44, SIDESTEP 40, FIGHT 36",
+        "THROWAWAY 49, FIGHT 40, SIDESTEP 40",
+        "THROWAWAY 61, FIGHT 48, SIDESTEP 40",
+      ],
+      PUSH: ["FIGHT 34, THROWAWAY 26", "FIGHT 42, THROWAWAY 37", "FIGHT 46, THROWAWAY 44", "FIGHT 50, THROWAWAY 49", "THROWAWAY 61, FIGHT 58"],
+    };
+    [30, 50, 60, 70, 90].forEach((v, k) => {
+      expect(list(flat(v), "FREE", false, 60).join(", "), `FREE at ${v}`).toBe(rows["FREE"]![k]);
+      for (const approach of ["THROUGH", "ARC"] as const) expect(list(flat(v), approach, true, 40).join(", "), `${approach} at ${v}`).toBe(rows["THROUGH"]![k]);
+      for (const approach of ["PUSH", "BLOCKED"] as const) expect(list(flat(v), approach, true).join(", "), `${approach} at ${v}`).toBe(rows["PUSH"]![k]);
+    });
+    // FIGHT's appeal is the leaf's own (base 40, strength/5 and agility/5) and THROWAWAY's today's, each as appealFrom computes it.
+    for (const v of [30, 55, 81]) {
+      const qb = flat(v, { strength: v + 7, agility: v - 9 });
+      const ranked = rankContactChoice({ tunables: T, qb, choice: CONTACT_CHOICE_FILED, approach: "ARC", urgency: 3, throwawayOffered: true });
+      expect(ranked.find((x) => x.response === "FIGHT")?.appeal).toBe(appealFrom(T, qb, CONTACT_CHOICE_FILED.fight, 3));
+      expect(ranked.find((x) => x.response === "THROWAWAY")?.appeal).toBe(appealFrom(T, qb, T.pocketMovement.appeal.throwaway, 3));
+    }
+  });
+
+  it("rankContactChoice: a tie keeps FIGHT, THROWAWAY, SIDESTEP; FIGHT is always on the list, THROWAWAY and SIDESTEP only when offered; FIGHT's slope is 0 and THROWAWAY's today's 8 a step", () => {
+    // strength 90 and agility 95 at flat 70: FIGHT 40 + 4 + 5 = 49, THROWAWAY 49, SIDESTEP set to 49 beside them.
+    expect(list(flat(70, { strength: 90, agility: 95 }), "THROUGH", true, 49)).toEqual(["FIGHT 49", "THROWAWAY 49", "SIDESTEP 49"]);
+    expect(list(flat(70), "THROUGH", true, 49)).toEqual(["THROWAWAY 49", "SIDESTEP 49", "FIGHT 40"]);
+    expect(list(flat(70), "THROUGH", false, 40)).toEqual(["FIGHT 40", "SIDESTEP 40"]);
+    expect(list(flat(70), "THROUGH", false)).toEqual(["FIGHT 40"]);
+    expect(list(flat(70), "PUSH", false)).toEqual(["FIGHT 50"]);
+    expect(list(flat(70), "FREE", false)).toEqual(["FIGHT 40"]);
+    for (const [urgency, expected] of [
+      [0, ["FIGHT 40", "THROWAWAY 25"]],
+      [1, ["FIGHT 40", "THROWAWAY 33"]],
+      [2, ["THROWAWAY 41", "FIGHT 40"]],
+      [3, ["THROWAWAY 49", "FIGHT 40"]],
+      [4, ["THROWAWAY 57", "FIGHT 40"]],
+    ] as const) {
+      expect(list(flat(70), "ARC", true, undefined, urgency), `urgency ${urgency}`).toEqual(expected);
+    }
+  });
+
+  it("contactThrowawayOpen: THROWAWAY with a hand on him only where the in-pocket rule allows it, never against a man on the free-run clock (D19), never from BEHIND", () => {
+    let open = 0;
+    for (const legal of [true, false]) {
+      for (const onFreeRunClock of [true, false]) {
+        for (const from of ["FRONT", "SIDE", "BEHIND"] as const satisfies readonly ContactFrom[]) {
+          const offered = contactThrowawayOpen({ legal, onFreeRunClock, from });
+          expect(offered, `${legal} ${onFreeRunClock} ${from}`).toBe(legal && !onFreeRunClock && from !== "BEHIND");
+          if (offered) open += 1;
+        }
+      }
+    }
+    // Two of the twelve: legal, off the free-run clock, from the FRONT or the SIDE.
+    expect(open).toBe(2);
+  });
+
+  it("contactSidestepAppeal: under the alarm his approach's table row (FREE 60, ARC 40, THROUGH 40; none for a PUSH man); without it the leaf's own, base 40 and slope 0, at every urgency", () => {
+    const qb = flat(60);
+    const at = (approach: ThreatApproach, urgency: number, tables?: typeof ALARM_TABLES_FILED): number | undefined =>
+      contactSidestepAppeal({ tunables: J6_TUNABLES, qb, sidestep: SIDESTEP_FILED, ...(tables === undefined ? {} : { tables }), approach, urgency });
+    expect((["FREE", "ARC", "THROUGH", "PUSH"] as const).map((a) => at(a, 3, ALARM_TABLES_FILED))).toEqual([60, 40, 40, undefined]);
+    for (const urgency of [0, 1, 2, 3, 4]) for (const a of ["FREE", "ARC", "THROUGH"] as const) expect(at(a, urgency), `${a} ${urgency}`).toBe(40);
+  });
+
+  it("sidestepOpen at contact: contact meets the window, so a man there registered EARLY, FREE, ARC or THROUGH, is open; never once he has sidestepped, never after a contest or a dodge drawn on the tick, never a PUSH man or one with no approach, never a man unregistered or registered LATE", () => {
+    const view = (sees: boolean, grade: SightGrade | undefined): SightView => ({ sees: () => sees, gradeOf: () => grade });
+    const there = (approach?: ThreatApproach): SidestepOpenArgs["threat"] => ({ rusher: playerId("de1"), etaTick: 2.0, ...(approach === undefined ? {} : { approach }) });
+    const open = (over: Partial<SidestepOpenArgs>): boolean =>
+      sidestepOpen({ sidestep: SIDESTEP_FILED, sight: view(true, "EARLY"), threat: there("FREE"), tick: 2.0, used: false, contested: false, atContact: true, ...over });
+    for (const approach of ["FREE", "ARC", "THROUGH"] as const) {
+      expect(open({ threat: there(approach) }), approach).toBe(true);
+      // Before contact the same man, 0 s out, is outside the window (0 < r10 <= 10).
+      expect(open({ threat: there(approach), atContact: false }), approach).toBe(false);
+      expect(open({ threat: there(approach), used: true }), approach).toBe(false);
+      expect(open({ threat: there(approach), contested: true }), approach).toBe(false);
+      expect(open({ threat: there(approach), sight: view(true, "LATE") }), approach).toBe(false);
+      expect(open({ threat: there(approach), sight: view(false, "EARLY") }), approach).toBe(false);
+    }
+    expect(open({ threat: there("PUSH") })).toBe(false);
+    expect(open({ threat: there() })).toBe(false);
+  });
+});
+
+// --- the corpus -----------------------------------------------------------------------------------------
+
+type Fixtures = readonly (readonly [string, () => { readonly state: MatchGameState; readonly calls: PlayCalls }])[];
+const pictured: Fixtures = PASS_FIXTURES.map(([name, build]) => [
+  `${name}, pictured`,
+  () => {
+    const { state, calls } = build();
+    return { state, calls: withPicture(state, calls) };
+  },
+] as const);
+/** H0's fixtures (H0's tree needs the snap picture). */
+const H0_FIXTURES: Fixtures = [
+  ...pictured,
+  [
+    "front +2",
+    () => {
+      const f = frontWithPicture({ extras: 2 });
+      return { state: f.scenario.state, calls: f.calls };
+    },
+  ],
+  [
+    "front +2, a stunt",
+    () => {
+      const f = frontWithPicture({ extras: 2, stunts: [{ penetrator: playerId("dt1"), looper: playerId("de1"), complexity: "T_E" }] });
+      return { state: f.scenario.state, calls: f.calls };
+    },
+  ],
+];
+/** Shape S with the push window (no picture): the fixtures and the bull rusher. */
+const S_FIXTURES: Fixtures = [...PASS_FIXTURES, ["bull rush", buildBullRushScenario]];
+
+/** The looks at a hard stand-in target (100, a test value), so that looks miss and men arrive unregistered (NEVER). */
+const HARD: SightTunables["registration"] = { ...LOOKS_FILED, target: 100 };
+/** A sight block on a tree with `caughtSeen` UNSEEN_IF_UNREGISTERED, as the looks need. */
+const underLooks = (tree: Tunables, sight: SightTunables): Tunables => withStep7(withOuts(tree, OUTS_UNSEEN), { sight });
+
+/** The choice beside the sidestep alone (J3's block, no looks and no alarm): SIDESTEP at the leaf's own appeal. */
+const WITH_SIDESTEP: SightTunables = { sidestep: SIDESTEP_FILED, contactChoice: CONTACT_CHOICE_FILED };
+/** The choice beside the looks alone (J1's block): a man not registered at contact has no choice, and no SIDESTEP. */
+const WITH_LOOKS: SightTunables = { registration: LOOKS_FILED, contactChoice: CONTACT_CHOICE_FILED };
+
+interface Arm {
+  readonly name: string;
+  readonly tunables: Tunables;
+  /** The same tree without the contact choice. */
+  readonly base: Tunables;
+  readonly fixtures: Fixtures;
+  /** Under the looks: a man not registered at contact (NEVER) has no choice. Without them every man has one. */
+  readonly looks: boolean;
+  /** SIDESTEP at contact: never (NONE), at the leaf's own appeal (OWN, the sidestep alone), or at his table's row (TABLES, under the alarm). */
+  readonly sidestep: "NONE" | "OWN" | "TABLES";
+}
+const ARMS: readonly Arm[] = [
+  { name: "J6 on H0's tree", tunables: J6_TUNABLES, base: S7_TUNABLES, fixtures: H0_FIXTURES, looks: false, sidestep: "NONE" },
+  { name: "J6's block on step 7's tree", tunables: J6W_TUNABLES, base: S7W_TUNABLES, fixtures: S_FIXTURES, looks: false, sidestep: "NONE" },
+  {
+    name: "the choice and the sidestep on H0's tree",
+    tunables: withStep7(S7_TUNABLES, { sight: WITH_SIDESTEP }),
+    base: J3_TUNABLES,
+    fixtures: H0_FIXTURES,
+    looks: false,
+    sidestep: "OWN",
+  },
+  {
+    name: "the choice and the sidestep on step 7's tree",
+    tunables: withStep7(S7W_TUNABLES, { sight: WITH_SIDESTEP }),
+    base: J3W_TUNABLES,
+    fixtures: S_FIXTURES,
+    looks: false,
+    sidestep: "OWN",
+  },
+  {
+    name: "the choice and the looks on step 7's tree",
+    tunables: underLooks(S7W_TUNABLES, WITH_LOOKS),
+    base: underLooks(S7W_TUNABLES, { registration: LOOKS_FILED }),
+    fixtures: S_FIXTURES,
+    looks: true,
+    sidestep: "NONE",
+  },
+  {
+    name: "every built part on H0's tree",
+    tunables: underLooks(S7_TUNABLES, SIGHT_J0_BUILT),
+    base: underLooks(S7_TUNABLES, SIGHT_J0_BUILT_NO_CHOICE),
+    fixtures: H0_FIXTURES,
+    looks: true,
+    sidestep: "TABLES",
+  },
+  {
+    name: "every built part on step 7's tree",
+    tunables: underLooks(S7W_TUNABLES, SIGHT_J0_BUILT),
+    base: underLooks(S7W_TUNABLES, SIGHT_J0_BUILT_NO_CHOICE),
+    fixtures: S_FIXTURES,
+    looks: true,
+    sidestep: "TABLES",
+  },
+  {
+    name: "every built part at a hard look target on H0's tree",
+    tunables: underLooks(S7_TUNABLES, { ...SIGHT_J0_BUILT, registration: HARD }),
+    base: underLooks(S7_TUNABLES, { ...SIGHT_J0_BUILT_NO_CHOICE, registration: HARD }),
+    fixtures: H0_FIXTURES,
+    looks: true,
+    sidestep: "TABLES",
+  },
+];
+const SEEDS = 160;
+
+interface LegalRead {
+  readonly kind: "legal";
+  readonly tick: number;
+  readonly legal: boolean;
+}
+interface ThrowawayCall {
+  readonly kind: "throwaway";
+  readonly legal: boolean;
+  readonly onFreeRunClock: boolean;
+  readonly from: ContactFrom;
+  readonly open: boolean;
+}
+interface SidestepOpenCall {
+  readonly kind: "sidestepOpen";
+  readonly rusher: string;
+  readonly tick: number;
+  readonly atContact: boolean;
+  readonly used: boolean;
+  readonly contested: boolean;
+  readonly approach: ThreatApproach | undefined;
+  readonly sees: boolean;
+  readonly grade: SightGrade | undefined;
+  readonly open: boolean;
+}
+interface SidestepAppealCall {
+  readonly kind: "sidestepAppeal";
+  readonly approach: ThreatApproach;
+  readonly tables: boolean;
+  readonly appeal: number | undefined;
+}
+interface RankCall {
+  readonly kind: "rank";
+  readonly qb: string;
+  readonly approach: ThreatApproach | "BLOCKED";
+  readonly urgency: number;
+  readonly throwawayOffered: boolean;
+  readonly sidestepAppeal: number | undefined;
+  readonly ranked: readonly { readonly response: ContactResponse; readonly appeal: number }[];
+}
+type Entry = LegalRead | ThrowawayCall | SidestepOpenCall | SidestepAppealCall | RankCall;
+
+/** What the contact site asked for one man, in its order: the rule's read, THROWAWAY's, SIDESTEP's (where the sidestep is on) and the list. */
+interface ContactCalls {
+  readonly legal: LegalRead;
+  readonly throwaway: ThrowawayCall;
+  readonly sidestepOpen: SidestepOpenCall | undefined;
+  readonly sidestepAppeal: SidestepAppealCall | undefined;
+  readonly rank: RankCall;
+}
+
+/** The spies' entries cut into one group a man at the contact site, closed by his list. */
+function contactCallsOf(seq: readonly Entry[]): { readonly groups: readonly ContactCalls[]; readonly legal: readonly LegalRead[] } {
+  const groups: ContactCalls[] = [];
+  let open: { legal?: LegalRead; throwaway?: ThrowawayCall; sidestepOpen?: SidestepOpenCall; sidestepAppeal?: SidestepAppealCall } = {};
+  seq.forEach((e, k) => {
+    if (e.kind === "throwaway") {
+      const before = seq[k - 1];
+      if (before?.kind !== "legal") throw new Error("a contact's THROWAWAY asked with no read of the in-pocket rule just before it");
+      open = { legal: before, throwaway: e };
+    } else if (e.kind === "sidestepOpen" && e.atContact) {
+      open = { ...open, sidestepOpen: e };
+    } else if (e.kind === "sidestepAppeal") {
+      open = { ...open, sidestepAppeal: e };
+    } else if (e.kind === "rank") {
+      if (open.legal === undefined || open.throwaway === undefined) throw new Error("a contact list with no THROWAWAY asked before it");
+      groups.push({ legal: open.legal, throwaway: open.throwaway, sidestepOpen: open.sidestepOpen, sidestepAppeal: open.sidestepAppeal, rank: e });
+      open = {};
+    }
+  });
+  return { groups, legal: seq.filter((e): e is LegalRead => e.kind === "legal") };
+}
+
+interface Played {
+  readonly arm: Arm;
+  readonly fixture: string;
+  readonly build: () => { readonly state: MatchGameState; readonly calls: PlayCalls };
+  readonly where: string;
+  readonly seed: string;
+  readonly state: MatchGameState;
+  readonly events: readonly MatchEventEnvelope[];
+  readonly ticks: readonly number[];
+  readonly records: readonly Step7Record[];
+  readonly calls: readonly ContactCalls[];
+  readonly legal: readonly LegalRead[];
+}
+
+/** One play under step 7's petitions, its alignments declared, with what its contact site asked. */
+function played(arm: Arm, fixture: string, build: Played["build"], seed: string, tunables: Tunables = arm.tunables): Played {
+  H.seq.length = 0;
+  const { state, calls } = build();
+  const declared = withDeclaredAlignments(state, calls, tunables);
+  const r = recorder7();
+  const { events } = simulatePassPlayWith(state, declared, seed, tunables, { petitions: GRANTED_S7, step7Recorder: r });
+  const { groups, legal } = contactCallsOf(H.seq as Entry[]);
+  H.seq.length = 0;
+  return { arm, fixture, build, where: `${arm.name} ${fixture} ${seed}`, seed, state, events, ticks: ticksOf(events), records: [...r.records], calls: groups, legal };
+}
+
+let corpusCache: readonly Played[] | undefined;
+/** Every arm's plays, once (18,560 plays). */
+function corpus(): readonly Played[] {
+  corpusCache ??= ARMS.flatMap((arm) => arm.fixtures.flatMap(([fixture, build]) => Array.from({ length: SEEDS }, (_, i) => played(arm, fixture, build, `contact-${i}`))));
+  return corpusCache;
+}
+
+/**
+ * Two men arriving on one tick are rare in the corpus with the first man throwing it away or
+ * sidestepping, so the grid's test also reads more seeds (160 to 799) of the two fixtures where men
+ * arrive together most (front +2 and the bull rusher), under the choice alone and beside the sidestep
+ * on step 7's tree.
+ */
+const TWO_MEN_ARMS = new Set(["J6's block on step 7's tree", "the choice and the sidestep on step 7's tree"]);
+const TWO_MEN_FIXTURES = new Set(["front +2", "bull rush"]);
+const TWO_MEN_SEEDS = 800;
+let twoMenCache: readonly Played[] | undefined;
+function twoMenCorpus(): readonly Played[] {
+  twoMenCache ??= ARMS.filter((arm) => TWO_MEN_ARMS.has(arm.name)).flatMap((arm) =>
+    arm.fixtures
+      .filter(([fixture]) => TWO_MEN_FIXTURES.has(fixture))
+      .flatMap(([fixture, build]) => Array.from({ length: TWO_MEN_SEEDS - SEEDS }, (_, i) => played(arm, fixture, build, `contact-${SEEDS + i}`))),
+  );
+  return twoMenCache;
+}
+
+// --- reading the stream -----------------------------------------------------------------------------------
+
+/** Each event's tick (an event without one stands on the last TICK's). */
+function ticksOf(events: readonly MatchEventEnvelope[]): number[] {
+  let tick = 0;
+  return events.map((e) => {
+    if (e.event.type === "TICK") tick = e.event.payload.tick;
+    return (e.event as { tick?: number }).tick ?? tick;
+  });
+}
+const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-9;
+type CheckPayload = Extract<MatchEvent, { type: "CHECK" }>["payload"];
+const checkOf = (e: MatchEventEnvelope | undefined): CheckPayload | undefined => (e?.event.type === "CHECK" ? e.event.payload : undefined);
+/** The man and the name a rusher's label carries (`.../t<tick>/<rusherId>:<name>`). */
+const MAN = /\/t(\d+\.\d)\/([^/:]+):([a-z0-9]+)$/;
+function manOf(label: string | undefined): { readonly tick: number; readonly rusher: string; readonly name: string } | undefined {
+  const m = MAN.exec(label ?? "");
+  return m === null ? undefined : { tick: Number(m[1]), rusher: m[2]!, name: m[3]! };
+}
+
+interface Pick {
+  readonly index: number;
+  readonly seq: number;
+  readonly tick: number;
+  readonly rusher: string;
+  readonly qb: string;
+  readonly label: string;
+  readonly check: CheckPayload;
+  readonly response: ContactResponse;
+  readonly calls: ContactCalls;
+}
+
+/** Every `:contact` pick of the play, with what followed it and what its contact site asked for him. */
+function picksOf(p: Played): Pick[] {
+  const found = p.events.flatMap((e, index) => {
+    const c = checkOf(e);
+    const man = manOf(c?.roll?.rngLabel);
+    return c?.checkKind === "pocket_movement" && man?.name === "contact" ? [{ index, e, c, man }] : [];
+  });
+  if (found.length !== p.calls.length) throw new Error(`${p.where}: ${found.length} :contact picks against ${p.calls.length} lists asked`);
+  return found.map(({ index, e, c, man }, k) => {
+    const next = p.events[index + 1];
+    let response: ContactResponse;
+    if (next?.event.type === "QB_DECISION" && next.event.payload.choice === "HOLD") response = "FIGHT";
+    else if (next?.event.type === "QB_DECISION" && next.event.payload.choice === "THROWAWAY") response = "THROWAWAY";
+    else if (manOf(checkOf(next)?.roll?.rngLabel)?.name === "dodge" && p.records.some((r) => r.kind === "decision" && r.payload.choice === "SIDESTEP" && r.at.seq === next?.seq)) {
+      response = "SIDESTEP";
+    } else throw new Error(`${p.where}: a :contact pick followed by ${next?.event.type ?? "nothing"}`);
+    return { index, seq: e.seq, tick: p.ticks[index]!, rusher: man.rusher, qb: String(c.actors[0]), label: c.roll!.rngLabel, check: c, response, calls: p.calls[k]! };
+  });
+}
+
+/** A man's latest RUSH_THREAT before `index`. */
+function threatBefore(p: Played, index: number, rusher: string): { readonly approach?: ThreatApproach; readonly alignment: RushAlignment; readonly etaTick: number; readonly state: string; readonly origin: string } | undefined {
+  for (let i = index - 1; i >= 0; i--) {
+    const e = p.events[i]!;
+    if (e.event.type === "RUSH_THREAT" && String(e.event.payload.rusher) === rusher) return e.event.payload;
+  }
+  return undefined;
+}
+
+/** An act at the contact site: a man's `:contact` pick, or the contest of a man with no choice (NEVER). */
+interface Act {
+  readonly index: number;
+  readonly tick: number;
+  readonly rusher: string;
+  readonly kind: "PICK" | "CONTEST";
+}
+
+/**
+ * The contact site's acts, in stream order. A contest on a tick after a `scramble` CHECK on it is the
+ * escape's (a caught escape, 2.8 of step 6), one after his own `:dodge` on the tick is the dodge's loss,
+ * and one after his own `:contact` pick on the tick is that pick's FIGHT, so none of them is an act of
+ * its own.
+ */
+function actsOf(p: Played): Act[] {
+  const acts: Act[] = [];
+  const escapes = new Set<number>();
+  const before = new Set<string>();
+  p.events.forEach((e, index) => {
+    const c = checkOf(e);
+    if (c === undefined) return;
+    const tick = p.ticks[index]!;
+    if (c.checkKind === "scramble") escapes.add(tick);
+    const man = manOf(c.roll?.rngLabel);
+    if (man === undefined) return;
+    const his = `${tick}/${man.rusher}`;
+    if (c.checkKind === "pocket_movement" && man.name === "contact") acts.push({ index, tick, rusher: man.rusher, kind: "PICK" });
+    if (c.checkKind === "arrival_contest" && (man.name === "contest" || man.name === "contest2") && !escapes.has(tick) && !before.has(his)) {
+      acts.push({ index, tick, rusher: man.rusher, kind: "CONTEST" });
+    }
+    if (man.name === "dodge" || man.name === "contact") before.add(his);
+  });
+  return acts;
+}
+
+/** The QB_HIT a contest names (the event right after it). */
+function hitAfter(p: Played, index: number): { readonly rusher: string; readonly phase: string; readonly seen?: boolean; readonly from?: ContactFrom; readonly rollRef?: string } | undefined {
+  const next = p.events[index + 1];
+  return next?.event.type === "QB_HIT" ? { ...next.event.payload, rusher: String(next.event.payload.rusher) } : undefined;
+}
+
+/** The grid's order (§4.5 items 4 to 6): etaTick, then the priority alignment, then the rusher's id. */
+function gridCompare(a: { readonly etaTick: number; readonly alignment: RushAlignment; readonly rusher: string }, b: typeof a): number {
+  const priority = J6_TUNABLES.arrival.simultaneousArrivalPriority;
+  if (!near(a.etaTick, b.etaTick)) return a.etaTick - b.etaTick;
+  if (a.alignment !== b.alignment) return a.alignment === priority ? -1 : b.alignment === priority ? 1 : 0;
+  return a.rusher.localeCompare(b.rusher);
+}
+
+/** M6's broken receiver (`m6Contact.brokenReceiverAt`, restated: the engine reads no calibration code): a route's latest phase at or before the tick is OPEN, SETTLED or DECAYING. */
+function brokenReceiverAt(p: Played, tick: number): boolean {
+  const latest = new Map<string, string>();
+  p.events.forEach((e, i) => {
+    if (e.event.type === "ROUTE_STATUS" && p.ticks[i]! <= tick + 1e-9) latest.set(String(e.event.payload.receiver), e.event.payload.phase);
+  });
+  return [...latest.values()].some((phase) => phase === "OPEN" || phase === "SETTLED" || phase === "DECAYING");
+}
+
+/** The in-pocket throwaways (POCKET_DURESS or CLOCK_EXPIRED), each with its index and tick. */
+function pocketThrowawaysOf(p: Played): { readonly index: number; readonly tick: number; readonly rollRef: string | undefined }[] {
+  return p.events.flatMap((e, index) =>
+    e.event.type === "THROWAWAY" && e.event.payload.cause !== "OUT_OF_POCKET" ? [{ index, tick: p.ticks[index]!, rollRef: e.event.payload.rollRef }] : [],
+  );
+}
+
+/** The quarterback of the play's state. */
+function qbOf(p: Played, id: string): PlayerState {
+  const qb = p.state.players[id];
+  if (qb === undefined) throw new Error(`${p.where}: no player ${id}`);
+  return qb;
+}
+
+const LABEL_PREFIX = (label: string): string => label.slice(0, label.indexOf("/movement/"));
+
+// --- 2. in play ---------------------------------------------------------------------------------------------
+
+describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sidestep or the looks alone, and with every part built so far)", () => {
+  it("each option is offered only by its rule: FIGHT always; THROWAWAY where the in-pocket rule allows it (read just before, the bar lifted), never on the free-run clock, never from BEHIND; SIDESTEP only where 2.4's eligibility holds at contact, at his table's row or the leaf's own appeal, never without the sidestep", () => {
+    const n = { picks: 0, throwawayOffered: 0, illegal: 0, freeRunClock: 0, behind: 0, sidestepOffered: 0, sidestepShut: 0, push: 0 };
+    for (const p of corpus()) {
+      for (const pick of picksOf(p)) {
+        n.picks += 1;
+        const { legal, throwaway, sidestepOpen: ss, sidestepAppeal, rank } = pick.calls;
+        const responses = rank.ranked.map((x) => x.response);
+        expect(new Set(responses).size, p.where).toBe(responses.length);
+        expect(responses, p.where).toContain("FIGHT");
+        // The rule's own read, on the pick's tick, is THROWAWAY's `legal`: with the leaf on, the bar on a contest tick is lifted.
+        expect(near(legal.tick, pick.tick), p.where).toBe(true);
+        expect(throwaway.legal, p.where).toBe(legal.legal);
+        expect(throwaway.open, p.where).toBe(throwaway.legal && !throwaway.onFreeRunClock && throwaway.from !== "BEHIND");
+        expect(responses.includes("THROWAWAY"), p.where).toBe(throwaway.open);
+        expect(rank.throwawayOffered, p.where).toBe(throwaway.open);
+        if (throwaway.open) n.throwawayOffered += 1;
+        else if (!throwaway.legal) n.illegal += 1;
+        else if (throwaway.onFreeRunClock) n.freeRunClock += 1;
+        else n.behind += 1;
+        // His approach is his threat's; a man on the free-run clock came by no won rep.
+        const threat = threatBefore(p, pick.index, pick.rusher);
+        expect(threat?.state, p.where).toBe("ARRIVED");
+        expect(rank.approach, p.where).toBe(threat?.approach);
+        if (throwaway.onFreeRunClock) expect(threat?.origin, p.where).not.toBe("WON_REP");
+        if (rank.approach === "PUSH") n.push += 1;
+        // The list's appeals: FIGHT the leaf's own (plus 10 against a PUSH man), THROWAWAY today's, at urgency 3.
+        expect(rank.urgency, p.where).toBe(3);
+        const qb = qbOf(p, pick.qb);
+        const bonus = rank.approach === "PUSH" || rank.approach === "BLOCKED" ? CONTACT_CHOICE_FILED.pushOrBlockedBonus : 0;
+        expect(rank.ranked.find((x) => x.response === "FIGHT")?.appeal, p.where).toBe(appealFrom(p.arm.tunables, qb, CONTACT_CHOICE_FILED.fight, 3) + bonus);
+        if (throwaway.open) expect(rank.ranked.find((x) => x.response === "THROWAWAY")?.appeal, p.where).toBe(appealFrom(p.arm.tunables, qb, p.arm.tunables.pocketMovement.appeal.throwaway, 3));
+        // SIDESTEP: asked only where the sidestep is on, for this man, at contact.
+        if (p.arm.sidestep === "NONE") {
+          expect(ss, p.where).toBeUndefined();
+          expect(sidestepAppeal, p.where).toBeUndefined();
+          expect(responses, p.where).not.toContain("SIDESTEP");
+          continue;
+        }
+        if (ss === undefined) throw new Error(`${p.where}: no SIDESTEP asked at contact under the sidestep`);
+        expect([ss.rusher, near(ss.tick, pick.tick), ss.atContact], p.where).toEqual([pick.rusher, true, true]);
+        expect(ss.open, p.where).toBe(!ss.used && !ss.contested && ss.approach !== undefined && ss.approach !== "PUSH" && ss.sees && ss.grade === "EARLY");
+        if (ss.open) {
+          if (sidestepAppeal === undefined) throw new Error(`${p.where}: SIDESTEP open with no appeal asked`);
+          // Under the alarm, his approach's table row: FREE 60, ARC and THROUGH 40 (AM-20 approachTables);
+          // beside the sidestep alone, the leaf's own (base 40, slope 0).
+          if (p.arm.sidestep === "TABLES") expect([sidestepAppeal.tables, sidestepAppeal.appeal], p.where).toEqual([true, ss.approach === "FREE" ? 60 : 40]);
+          else expect([sidestepAppeal.tables, sidestepAppeal.appeal], p.where).toEqual([false, appealFrom(p.arm.tunables, qb, SIDESTEP_FILED.appeal, 3)]);
+          expect(rank.sidestepAppeal, p.where).toBe(sidestepAppeal.appeal);
+          expect(rank.ranked.find((x) => x.response === "SIDESTEP")?.appeal, p.where).toBe(sidestepAppeal.appeal);
+          n.sidestepOffered += 1;
+        } else {
+          expect(sidestepAppeal, p.where).toBeUndefined();
+          expect(responses, p.where).not.toContain("SIDESTEP");
+          n.sidestepShut += 1;
+        }
+      }
+    }
+    // MEASURED: 622 picks; THROWAWAY offered 94, shut 437 by the rule, 85 by the free-run clock, 6 from BEHIND;
+    // SIDESTEP offered 89, shut 143; 18 against a PUSH man.
+    expect(n.picks).toBeGreaterThan(300);
+    expect(n.throwawayOffered).toBeGreaterThan(45);
+    expect(n.illegal).toBeGreaterThan(200);
+    expect(n.freeRunClock).toBeGreaterThan(40);
+    expect(n.behind).toBeGreaterThan(2);
+    expect(n.sidestepOffered).toBeGreaterThan(40);
+    expect(n.sidestepShut).toBeGreaterThan(70);
+    expect(n.push).toBeGreaterThan(8);
+  });
+
+  it("the pick is today's ranked pick: one pocket_movement CHECK on movement/t<tick>/<rusherId>:contact, the quarterback its one actor, today's target and terms, its band naming the rank on the list (clamped to its length)", () => {
+    const today = J6_TUNABLES.pocketMovement;
+    const takeRank = new Map<string, number>(today.bands.map((b) => [b.label, b.takeRank]));
+    let n = 0;
+    for (const p of corpus()) {
+      const movement = p.events.flatMap((e) => (checkOf(e)?.checkKind === "pocket_movement" && /:movement$/.test(checkOf(e)?.roll?.rngLabel ?? "") ? [checkOf(e)!] : []));
+      for (const pick of picksOf(p)) {
+        expect(pick.label, p.where).toBe(`${LABEL_PREFIX(pick.label)}/movement/t${pick.tick.toFixed(1)}/${pick.rusher}:contact`);
+        expect(pick.check.actors.map(String), p.where).toEqual([pick.qb]);
+        expect(pick.check.target, p.where).toBe(today.target);
+        // Today's terms: the same as must act's own pick on this play, where it has one.
+        if (movement[0] !== undefined) expect(pick.check.testsAttrs, p.where).toEqual(movement[0].testsAttrs);
+        const rank = takeRank.get(String(pick.check.band));
+        if (rank === undefined) throw new Error(`${p.where}: a band ${String(pick.check.band)} not on today's table`);
+        const ranked = pick.calls.rank.ranked;
+        expect(pick.response, p.where).toBe(ranked[Math.min(rank, ranked.length - 1)]!.response);
+        n += 1;
+      }
+    }
+    // MEASURED: 622.
+    expect(n).toBeGreaterThan(300);
+  });
+
+  it("FIGHT is published as HOLD, then his contest (:contest, or :contest2 after the play's first shed) on the tick's rush fork and the QB_HIT naming it, SHED or SACK, seen, from where THROWAWAY's rule read it", () => {
+    const n = { fight: 0, shed: 0, sack: 0 };
+    for (const p of corpus()) {
+      for (const pick of picksOf(p).filter((x) => x.response === "FIGHT")) {
+        n.fight += 1;
+        const decision = p.events[pick.index + 1]!;
+        expect(decision.event.type === "QB_DECISION" ? decision.event.payload : undefined, p.where).toEqual({ choice: "HOLD" });
+        const contest = checkOf(p.events[pick.index + 2]);
+        const shedBefore = p.events.slice(0, pick.index).some((e) => e.event.type === "QB_HIT" && e.event.payload.phase === "SHED");
+        const rush = `${LABEL_PREFIX(pick.label)}/rush/t${pick.tick.toFixed(1)}/${pick.rusher}`;
+        expect([contest?.checkKind, contest?.roll?.rngLabel, contest?.actors.map(String)], p.where).toEqual([
+          "arrival_contest",
+          `${rush}:${shedBefore ? "contest2" : "contest"}`,
+          [pick.rusher, pick.qb],
+        ]);
+        const hit = hitAfter(p, pick.index + 2);
+        expect([hit?.rusher, hit?.rollRef, hit?.seen, hit?.from], p.where).toEqual([pick.rusher, contest?.roll?.rngLabel, true, pick.calls.throwaway.from]);
+        expect(["SHED", "SACK"], p.where).toContain(hit?.phase);
+        if (hit?.phase === "SACK") n.sack += 1;
+        else n.shed += 1;
+      }
+    }
+    // MEASURED: 493 FIGHTs, 158 shed, 335 sacks.
+    expect(n.fight).toBeGreaterThan(240);
+    expect(n.shed).toBeGreaterThan(75);
+    expect(n.sack).toBeGreaterThan(160);
+  });
+
+  it("a throwaway with a hand on him: QB_DECISION THROWAWAY, QB_HIT ARRIVAL for him (no rollRef, seen), then THROWAWAY POCKET_DURESS naming the :contact CHECK, in the tackle box; the play's last act, on a tick the in-pocket rule allows it", () => {
+    let n = 0;
+    for (const p of corpus()) {
+      for (const pick of picksOf(p).filter((x) => x.response === "THROWAWAY")) {
+        n += 1;
+        const [decision, hit, act] = [p.events[pick.index + 1]!, p.events[pick.index + 2]!, p.events[pick.index + 3]!];
+        expect(decision.event.type === "QB_DECISION" ? decision.event.payload : undefined, p.where).toEqual({ choice: "THROWAWAY" });
+        if (hit.event.type !== "QB_HIT") throw new Error(`${p.where}: no QB_HIT after a throwaway with a hand on him`);
+        const h = hit.event.payload;
+        expect([String(h.qb), String(h.rusher), h.phase, h.rollRef, h.seen, h.from, h.approach], p.where).toEqual([
+          pick.qb,
+          pick.rusher,
+          "ARRIVAL",
+          undefined,
+          true,
+          pick.calls.throwaway.from,
+          pick.calls.rank.approach,
+        ]);
+        expect(act.event.type === "THROWAWAY" ? act.event.payload : undefined, p.where).toEqual({ cause: "POCKET_DURESS", rollRef: pick.label, outsideTackleBox: false });
+        expect(pick.calls.legal.legal, p.where).toBe(true);
+        // The ball is gone: no CHECK, decision, hit or threat after it.
+        const after = p.events.slice(pick.index + 4).filter((e) => ["CHECK", "QB_DECISION", "QB_HIT", "RUSH_THREAT", "THROWAWAY", "PASS"].includes(e.event.type));
+        expect(after.map((e) => e.event.type), p.where).toEqual([]);
+      }
+    }
+    // MEASURED: 81.
+    expect(n).toBeGreaterThan(40);
+  });
+
+  it("SIDESTEP at contact is 2.4's dodge: the decision on the recorder, then its :dodge CHECK; a win DELAYED naming it, and the contact site goes on; a loss his contest, with no second ARRIVED for him and no pick between", () => {
+    const n = { sidestep: 0, won: 0, lost: 0 };
+    for (const p of corpus()) {
+      for (const pick of picksOf(p).filter((x) => x.response === "SIDESTEP")) {
+        n.sidestep += 1;
+        const dodge = checkOf(p.events[pick.index + 1]);
+        const rush = `${LABEL_PREFIX(pick.label)}/rush/t${pick.tick.toFixed(1)}`;
+        expect([dodge?.checkKind, dodge?.roll?.rngLabel, dodge?.opposedRoll?.rngLabel], p.where).toEqual([
+          "arrival_contest",
+          `${rush}/${pick.rusher}:dodge`,
+          `${rush}/${pick.qb}:dodge:${pick.rusher}`,
+        ]);
+        const next = p.events[pick.index + 2]!;
+        if (dodge?.band === "QB_DODGES") {
+          n.won += 1;
+          expect(next.event.type === "RUSH_THREAT" ? [String(next.event.payload.rusher), next.event.payload.state, next.event.payload.rollRef] : [], p.where).toEqual([
+            pick.rusher,
+            "DELAYED",
+            dodge.roll?.rngLabel,
+          ]);
+          continue;
+        }
+        n.lost += 1;
+        expect(dodge?.band, p.where).toBe("RUSHER_CONNECTS");
+        // He is there already: his contest comes next, with no RUSH_THREAT for him and no pick between.
+        const contest = checkOf(next);
+        expect([contest?.checkKind, manOf(contest?.roll?.rngLabel)?.rusher, ["contest", "contest2"].includes(manOf(contest?.roll?.rngLabel)?.name ?? "")], p.where).toEqual([
+          "arrival_contest",
+          pick.rusher,
+          true,
+        ]);
+        expect(hitAfter(p, pick.index + 2)?.rollRef, p.where).toBe(contest?.roll?.rngLabel);
+      }
+    }
+    // MEASURED: 48 SIDESTEPs at contact, 23 won, 25 lost.
+    expect(n.sidestep).toBeGreaterThan(24);
+    expect(n.won).toBeGreaterThan(10);
+    expect(n.lost).toBeGreaterThan(10);
+  });
+
+  it("every arrived man in the grid's order at the contact site, until a sack or a throwaway ends the play; two men arriving on one tick under each choice: after FIGHT, a shed lets the next man act; after THROWAWAY nobody does; after SIDESTEP, a won dodge or a shed lets him", () => {
+    const n = { ticks: 0, twoMen: 0, firstFight: 0, firstThrowaway: 0, firstSidestep: 0, firstNever: 0, ended: 0 };
+    for (const p of [...corpus(), ...twoMenCorpus()]) {
+      const acts = actsOf(p);
+      const picks = new Map(picksOf(p).map((x) => [x.index, x]));
+      const ticks = [...new Set(acts.map((a) => a.tick))];
+      for (const tick of ticks) {
+        n.ticks += 1;
+        const here = acts.filter((a) => near(a.tick, tick));
+        expect(new Set(here.map((a) => a.rusher)).size, p.where).toBe(here.length);
+        // The men ARRIVED when the contact site began, in the grid's order.
+        const first = here[0]!.index;
+        const men = new Map<string, { etaTick: number; alignment: RushAlignment; rusher: string; state: string }>();
+        p.events.slice(0, first).forEach((e) => {
+          if (e.event.type === "RUSH_THREAT") men.set(String(e.event.payload.rusher), { ...e.event.payload, rusher: String(e.event.payload.rusher) });
+        });
+        const arrived = [...men.values()].filter((m) => m.state === "ARRIVED" && m.etaTick <= tick + 1e-9).sort(gridCompare);
+        expect(here.map((a) => a.rusher), p.where).toEqual(arrived.slice(0, here.length).map((m) => m.rusher));
+        if (here.length < arrived.length) {
+          // The play ended at the last man who acted: his sack or his throwaway.
+          const last = here.at(-1)!;
+          const ended = p.events.slice(last.index).some((e) => (e.event.type === "QB_HIT" && e.event.payload.phase === "SACK") || e.event.type === "THROWAWAY");
+          expect(ended, p.where).toBe(true);
+          n.ended += 1;
+        }
+        if (arrived.length < 2) continue;
+        n.twoMen += 1;
+        const lead = picks.get(here[0]!.index);
+        const second = here.length > 1;
+        if (lead === undefined) {
+          n.firstNever += 1;
+          expect(second, p.where).toBe(hitAfter(p, here[0]!.index)?.phase === "SHED");
+        } else if (lead.response === "FIGHT") {
+          n.firstFight += 1;
+          expect(second, p.where).toBe(hitAfter(p, lead.index + 2)?.phase === "SHED");
+        } else if (lead.response === "THROWAWAY") {
+          n.firstThrowaway += 1;
+          expect(second, p.where).toBe(false);
+        } else {
+          n.firstSidestep += 1;
+          const dodge = checkOf(p.events[lead.index + 1]);
+          expect(second, p.where).toBe(dodge?.band === "QB_DODGES" || hitAfter(p, lead.index + 2)?.phase === "SHED");
+        }
+      }
+    }
+    // MEASURED: 1,510 contact ticks, 223 ended before every arrived man acted; 317 with two men or more arrived,
+    // the first man's FIGHT 291, THROWAWAY 14, SIDESTEP 5, no choice (NEVER) 7.
+    expect(n.ticks).toBeGreaterThan(750);
+    expect(n.ended).toBeGreaterThan(110);
+    expect(n.twoMen).toBeGreaterThan(150);
+    expect(n.firstFight).toBeGreaterThan(140);
+    expect(n.firstThrowaway).toBeGreaterThan(6);
+    expect(n.firstSidestep).toBeGreaterThan(2);
+    expect(n.firstNever).toBeGreaterThan(3);
+  });
+
+  it("no :contact for a NEVER man: his contest comes with no pick, unseen (QB_HIT seen false), and only under the looks; every man with a pick is seen at his hit", () => {
+    const n = { never: 0 };
+    for (const p of corpus()) {
+      const picks = picksOf(p);
+      for (const act of actsOf(p)) {
+        const hit = hitAfter(p, act.index);
+        if (act.kind === "PICK") continue;
+        // A contest with no pick of his own on its tick.
+        expect(picks.some((x) => x.rusher === act.rusher && near(x.tick, act.tick)), p.where).toBe(false);
+        expect(p.arm.looks, `${p.where}: a contest with no choice without the looks`).toBe(true);
+        expect(hit?.seen, p.where).toBe(false);
+        n.never += 1;
+      }
+      for (const pick of picks) {
+        const hits = p.events.slice(pick.index).filter((e, i) => e.event.type === "QB_HIT" && String(e.event.payload.rusher) === pick.rusher && near(p.ticks[pick.index + i]!, pick.tick));
+        for (const h of hits) expect(h.event.type === "QB_HIT" ? h.event.payload.seen : undefined, p.where).toBe(true);
+      }
+    }
+    // MEASURED: 28.
+    expect(n.never).toBeGreaterThan(14);
+  });
+
+  it("a lost dodge gets no contact choice (the side review's outcomes-4), with the contact choice and the sidestep both on: at the alarm or must act and at contact, his contest follows the dodge with no pick between and no :contact for him after it on its tick", () => {
+    const n = { lostAtPicks: 0, lostAtContact: 0 };
+    for (const p of corpus().filter((x) => x.arm.sidestep !== "NONE")) {
+      p.events.forEach((e, index) => {
+        const c = checkOf(e);
+        const man = manOf(c?.roll?.rngLabel);
+        if (c?.checkKind !== "arrival_contest" || man?.name !== "dodge" || c.band !== "RUSHER_CONNECTS") return;
+        const tick = p.ticks[index]!;
+        const atContact = manOf(checkOf(p.events[index - 1])?.roll?.rngLabel)?.name === "contact";
+        if (atContact) n.lostAtContact += 1;
+        else n.lostAtPicks += 1;
+        // The contest: next at contact (he is there already); after his ARRIVED at the alarm or must act.
+        const at = atContact ? index + 1 : index + 2;
+        if (!atContact) {
+          const arrived = p.events[index + 1]!;
+          expect(arrived.event.type === "RUSH_THREAT" ? [String(arrived.event.payload.rusher), arrived.event.payload.state] : [], p.where).toEqual([man.rusher, "ARRIVED"]);
+        }
+        const contest = checkOf(p.events[at]);
+        expect([contest?.checkKind, manOf(contest?.roll?.rngLabel)?.rusher], p.where).toEqual(["arrival_contest", man.rusher]);
+        expect(hitAfter(p, at)?.rollRef, p.where).toBe(contest?.roll?.rngLabel);
+        // No pick between the dodge and the hit, and no :contact for him after the dodge on its tick.
+        expect(p.events.slice(index + 1, at + 2).some((x) => checkOf(x)?.checkKind === "pocket_movement"), p.where).toBe(false);
+        const later = p.events.slice(index + 1).filter((x, i) => near(p.ticks[index + 1 + i]!, tick) && manOf(checkOf(x)?.roll?.rngLabel)?.name === "contact" && manOf(checkOf(x)?.roll?.rngLabel)?.rusher === man.rusher);
+        expect(later, p.where).toEqual([]);
+      });
+    }
+    // MEASURED: 384 lost at the alarm or must act, 25 at contact.
+    expect(n.lostAtPicks).toBeGreaterThan(190);
+    expect(n.lostAtContact).toBeGreaterThan(12);
+  });
+
+  it("the bar on a throwaway on a contest tick lifts on the contactChoice leaf only: with it a throwaway can follow a contest or a dodge drawn on its tick (at the contact site, or later on the tick after a shed); without it (each arm's base, step 6's bar) none does", () => {
+    const n = { legalAfterContest: 0, offeredAfterContest: 0, atContactAfterContest: 0, laterAfterContest: 0, base: 0, barredInBase: 0, basePlays: 0 };
+    // A contest or a dodge drawn on the tick (each is an `arrival_contest` CHECK, and each sets the bar).
+    const drawnOf = (p: Played): { readonly i: number; readonly tick: number }[] =>
+      p.events.flatMap((e, i) => (checkOf(e)?.checkKind === "arrival_contest" ? [{ i, tick: p.ticks[i]! }] : []));
+    for (const p of [...corpus(), ...twoMenCorpus()]) {
+      const drawn = drawnOf(p);
+      // At the contact site: THROWAWAY's rule read legal (and THROWAWAY offered) after a contest or a dodge drawn on his tick.
+      for (const pick of picksOf(p)) {
+        if (!drawn.some((c) => near(c.tick, pick.tick) && c.i < pick.index)) continue;
+        if (pick.calls.throwaway.legal) n.legalAfterContest += 1;
+        if (pick.calls.throwaway.open) n.offeredAfterContest += 1;
+      }
+      for (const t of pocketThrowawaysOf(p)) {
+        if (!drawn.some((c) => near(c.tick, t.tick) && c.i < t.index)) continue;
+        if (manOf(t.rollRef)?.name === "contact") n.atContactAfterContest += 1;
+        else n.laterAfterContest += 1;
+      }
+    }
+    // Each arm's base: the same plays without the leaf keep step 6's bar. Every read of the rule comes after
+    // the contact site on its tick, so a legal read on a tick with a contest drawn is one the bar turned down.
+    for (const arm of ARMS) {
+      for (const [fixture, build] of arm.fixtures) {
+        for (let i = 0; i < SEEDS; i += 4) {
+          const b = played(arm, fixture, build, `contact-${i}`, arm.base);
+          n.basePlays += 1;
+          const drawn = drawnOf(b);
+          for (const t of pocketThrowawaysOf(b)) if (drawn.some((c) => near(c.tick, t.tick) && c.i < t.index)) n.base += 1;
+          for (const read of b.legal) if (read.legal && drawn.some((c) => near(c.tick, read.tick))) n.barredInBase += 1;
+          expect(b.calls, b.where).toEqual([]);
+        }
+      }
+    }
+    // MEASURED: with the leaf, 1 read legal at the contact site after a contest on its tick (none offered: the
+    // free-run clock or BEHIND shut it) and 45 throwaways later on such a tick; in the bases (4,640 plays),
+    // none, and 31 legal reads the bar turned down.
+    expect(n.base).toBe(0);
+    expect(n.legalAfterContest).toBeGreaterThan(0);
+    expect(n.laterAfterContest).toBeGreaterThan(20);
+    expect(n.barredInBase).toBeGreaterThan(15);
+  });
+
+  it("M6's branches: every man at the contact site ends in one branch (FIGHT, a throwaway with a hand on him, SIDESTEP, or no choice for a NEVER man); every throwaway with a hand on him has a receiver past his break (M6's bound, its rule restated, the engine reading no calibration code); THROWAWAY decisions while a man stands ARRIVED, none before step 7, come with the leaf only", () => {
+    const n = { contacts: 0, FIGHT: 0, THROWAWAY: 0, SIDESTEP: 0, NEVER: 0, fightSacks: 0, withArrived: 0, broken: 0 };
+    for (const p of corpus()) {
+      const picks = new Map(picksOf(p).map((x) => [x.index, x]));
+      for (const act of actsOf(p)) {
+        n.contacts += 1;
+        const pick = picks.get(act.index);
+        if (pick === undefined) {
+          n.NEVER += 1;
+          continue;
+        }
+        n[pick.response] += 1;
+        if (pick.response === "FIGHT" && hitAfter(p, pick.index + 2)?.phase === "SACK") n.fightSacks += 1;
+        if (pick.response === "THROWAWAY") {
+          expect(brokenReceiverAt(p, pick.tick), p.where).toBe(true);
+          n.broken += 1;
+        }
+      }
+      // M6's step-4 fold: a THROWAWAY decision while some rusher's latest published state is ARRIVED.
+      const latest = new Map<string, string>();
+      p.events.forEach((e) => {
+        if (e.event.type === "RUSH_THREAT") latest.set(String(e.event.payload.rusher), e.event.payload.state);
+        if (e.event.type === "QB_DECISION" && e.event.payload.choice === "THROWAWAY" && [...latest.values()].includes("ARRIVED")) n.withArrived += 1;
+      });
+    }
+    expect(n.contacts).toBe(n.FIGHT + n.THROWAWAY + n.SIDESTEP + n.NEVER);
+    expect(n.THROWAWAY).toBe(n.broken);
+    expect(n.withArrived).toBeGreaterThanOrEqual(n.THROWAWAY);
+    // MEASURED: 650 men at the contact site: FIGHT 493 (335 of them sacks), THROWAWAY 81, SIDESTEP 48, NEVER 28;
+    // 81 THROWAWAY decisions with a man ARRIVED.
+    expect(n.FIGHT).toBeGreaterThan(240);
+    expect(n.fightSacks).toBeGreaterThan(160);
+    expect(n.THROWAWAY).toBeGreaterThan(40);
+    expect(n.SIDESTEP).toBeGreaterThan(24);
+    expect(n.NEVER).toBeGreaterThan(14);
+  });
+
+  it("the arm is its base up to the contact site: each arm is the same tree without the leaf up to the contact site's first act (without the looks, its first :contact), and a play with no contact act is its base's whole play", () => {
+    const n = { whole: 0, prefix: 0, parted: 0 };
+    for (const p of corpus()) {
+      const b = played(p.arm, p.fixture, p.build, p.seed, p.arm.base);
+      const first = actsOf(p)[0];
+      if (first === undefined) {
+        expect(JSON.stringify(p.events), p.where).toBe(JSON.stringify(b.events));
+        expect(JSON.stringify(p.records), p.where).toBe(JSON.stringify(b.records));
+        n.whole += 1;
+        continue;
+      }
+      // Without the looks every man has a choice: the contact site's first act is a pick.
+      if (!p.arm.looks) expect(first.kind, p.where).toBe("PICK");
+      expect(JSON.stringify(p.events.slice(0, first.index)), p.where).toBe(JSON.stringify(b.events.slice(0, first.index)));
+      const upTo = (records: readonly Step7Record[]) => records.filter((x) => x.at.seq < p.events[first.index]!.seq);
+      expect(JSON.stringify(upTo(p.records)), p.where).toBe(JSON.stringify(upTo(b.records)));
+      n.prefix += 1;
+      if (JSON.stringify(p.events) !== JSON.stringify(b.events)) n.parted += 1;
+    }
+    // MEASURED: 17,976 plays with no contact act, 584 with one, 564 of them parted after it.
+    expect(n.whole).toBeGreaterThan(9000);
+    expect(n.prefix).toBeGreaterThan(290);
+    expect(n.parted).toBeGreaterThan(280);
+  });
+
+  it("the gate: J6 waits for P13 (refused under the build's own petitions and with P13 withheld, before any event, its recorder untouched); the leaf is refused without the contact block and under the contact order CONTEST_BEFORE_THROW when the play starts, whatever the petitions", () => {
+    const { state, calls } = buildScenario();
+    for (const t of [J6W_TUNABLES, withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_J0_BUILT })]) {
+      const declared = withDeclaredAlignments(state, calls, t);
+      expect(() => simulatePassPlay(state, declared, "gate", t)).toThrow(/refused until petition P(13|14|15|21) is in contracts/);
+      const r = recorder7();
+      expect(() => simulatePassPlayWith(state, declared, "gate", t, { petitions: { ...GRANTED_S7, P13: false }, step7Recorder: r })).toThrow(
+        /the (registration LOOKS|alarm|contact choice) \(pocket\.sight\.[a-zA-Z]+\) is refused until petition P13 is in contracts/,
+      );
+      expect(r.records).toEqual([]);
+    }
+    const declared = withDeclaredAlignments(state, calls, J6W_TUNABLES);
+    expect(() => simulatePassPlay(state, declared, "gate", J6W_TUNABLES)).toThrow(
+      "the contact choice (pocket.sight.contactChoice) is refused until petition P13 is in contracts: its pick is a pocket_movement CHECK on :contact, a label P13's roll accounting writes",
+    );
+    // Without the contact block, and under CONTEST_BEFORE_THROW: refused whatever the petitions.
+    const noCaught: Record<string, unknown> = { ...OUTS_FILED, caughtAsContact: false };
+    delete noCaught["caughtSeen"];
+    const noContact = withStep7(withOuts(restampS5(SW_TUNABLES, "fnv1a:7f700006", "pocket-1.s7"), noCaught), { sight: { contactChoice: CONTACT_CHOICE_FILED } });
+    const before = withStep7(withStep4(S7W_TUNABLES, { contact: { ...CONTACT_FILED, order: "CONTEST_BEFORE_THROW" } }), { sight: { contactChoice: CONTACT_CHOICE_FILED } });
+    for (const [t, words] of [
+      [noContact, "the contact choice (pocket.sight.contactChoice) without the contact block (pocket.contact)"],
+      [before, "the contact choice (pocket.sight.contactChoice) with the contact order CONTEST_BEFORE_THROW (pocket.contact.order, information only)"],
+    ] as const) {
+      const d = withDeclaredAlignments(state, calls, t);
+      const r = recorder7();
+      for (const play of [() => simulatePassPlay(state, d, "gate", t), () => simulatePassPlayWith(state, d, "gate", t, { petitions: GRANTED_S7, step7Recorder: r })]) {
+        expect(play).toThrow(PocketRulesError);
+        expect(play).toThrow(words);
+      }
+      expect(r.records).toEqual([]);
+    }
+  });
+
+  it("the same stream and the same records twice (rule 4)", () => {
+    for (const arm of ARMS) {
+      for (const [fixture, build] of arm.fixtures.slice(0, 5)) {
+        for (const seed of ["twice-a", "twice-b", "contact-7"]) {
+          const a = played(arm, fixture, build, seed);
+          const b = played(arm, fixture, build, seed);
+          expect(JSON.stringify(b.events), a.where).toBe(JSON.stringify(a.events));
+          expect(JSON.stringify(b.records), a.where).toBe(JSON.stringify(a.records));
+          expect(JSON.stringify(b.calls), a.where).toBe(JSON.stringify(a.calls));
+        }
+      }
+    }
+  });
+});

@@ -71,6 +71,7 @@ import type { Step6Play } from "./step6Fixtures.js";
 import {
   ALARM_TABLES_J2,
   ALARM_TABLES_J2S,
+  CONTACT_CHOICE_FILED,
   FIRST_LOOK,
   J1_TUNABLES,
   J2RWW_TUNABLES,
@@ -85,11 +86,15 @@ import {
   J4_TUNABLES,
   J5W_TUNABLES,
   J5_TUNABLES,
+  J6W_TUNABLES,
+  J6_TUNABLES,
   LOOKS_FILED,
   OUTS_UNSEEN,
   S7W_TUNABLES,
   S7_TUNABLES,
   SIDESTEP_FILED,
+  SIGHT_J0_BUILT,
+  SIGHT_J0_BUILT_NO_CHOICE,
   SIGHT_LOOKS,
   SIGHT_LOOKS_SLIDE,
   SIGHT_LOOKS_STEP_UP,
@@ -1678,7 +1683,8 @@ describe("ADR-004 roll accounting", () => {
 
   /**
    * ADR-089 step 7 (R-4, plan §8.2), for the parts built so far (2.1, the looks; 2.2, their readers; 2.3, the alarm;
-   * 2.4, SIDESTEP; 2.5, SLIDE_POCKET and slide-sooner; 2.6, the step-up sized by the drop):
+   * 2.4, SIDESTEP; 2.5, SLIDE_POCKET and slide-sooner; 2.6, the step-up sized by the drop; 2.7, the ranked contact
+   * choice):
    *  30. a look is one `pocket_sense` CHECK on the play's own `sight` fork (`<play>/sight/t<tick>/<rusherId>:sense` or
    *      `:return`), so a play with the looks draws the base's stream dice roll for roll up to its cut, and its records
    *      add that one family and nothing else. The cut is the base's first roll on or after the tick of the play's
@@ -1729,7 +1735,16 @@ describe("ADR-004 roll accounting", () => {
    *      dodges), so the play draws its base's stream dice roll for roll before its first STEP_UP decision; after it
    *      no stream family is new over the base's, and some plays part from the base after it;
    *  43. no RollDetail twice in a play, the records' rolls counted with the stream's, nor in a game-shaped run, under
-   *      the sizing; no later part's label but `:alarm` and `:dodge`.
+   *      the sizing; no later part's label but `:alarm` and `:dodge`;
+   *  44. 2.7's contact choice (arm J6 on H0's tree, its block on step 7's tree, the choice beside the sidestep, every
+   *      part built so far with it under the looks, at the stand-in look target and at a hard one), each against its
+   *      tree without it: the choice acts only at the contact site, so the play draws its base's stream dice roll for
+   *      roll before the contact site's first act (his `:contact` pick, or under the looks a NEVER man's contest,
+   *      which is the base's own); after it `:contact`, one d100 on `<play>/movement/t<tick>/<rusherId>:contact`,
+   *      is the one stream family new over the base's;
+   *  45. no RollDetail twice in a play, the records' rolls counted with the stream's, nor in a game-shaped run, under
+   *      the contact choice; at most one `:contact` a rusher a tick, on the play's own movement fork, on a tick he
+   *      stands ARRIVED; no later part's label but `:alarm`, `:dodge` and `:contact`.
    */
   describe("step 7 (R-4)", () => {
     const SEEDS = 20;
@@ -2358,6 +2373,151 @@ describe("ADR-004 roll accounting", () => {
       // MEASURED on these seeds (part-2.6.md): 560 plays, 107 step-ups.
       expect(plays).toBeGreaterThan(250);
       expect(stepUps).toBeGreaterThan(50);
+    });
+
+    // 2.7, the ranked contact choice: one d100 a man at the contact site, on `movement/t<tick>/<rusherId>:contact`
+    // (plan §2.7, §2.11); a NEVER man (under the looks) gets none, only his contest.
+    const CONTACT_LABEL = /\/movement\/t(\d+\.\d)\/([^/:]+):contact$/;
+    const contactKind = (f: string): string => dodgeKind(f).replace(/\/movement\/t#\/[^/:]+:contact$/, "/movement/t#/*:contact");
+    const underLooks = (tree: Tunables, sight: Parameters<typeof withStep7>[1]["sight"]): Tunables => withStep7(withOuts(tree, OUTS_UNSEEN), { sight });
+    const CONTACT_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures }[] = [
+      { name: "J6 on H0's tree", arm: J6_TUNABLES, base: S7_TUNABLES, fixtures: h0Fixtures },
+      { name: "J6's block on step 7's tree", arm: J6W_TUNABLES, base: S7W_TUNABLES, fixtures: bullRush },
+      {
+        name: "the choice with the sidestep on step 7's tree",
+        arm: withStep7(S7W_TUNABLES, { sight: { sidestep: SIDESTEP_FILED, contactChoice: CONTACT_CHOICE_FILED } }),
+        base: J3W_TUNABLES,
+        fixtures: bullRush,
+      },
+      { name: "every built part under the looks on step 7's tree", arm: underLooks(S7W_TUNABLES, SIGHT_J0_BUILT), base: underLooks(S7W_TUNABLES, SIGHT_J0_BUILT_NO_CHOICE), fixtures: bullRush },
+      {
+        name: "every built part under the looks at a hard target on H0's tree",
+        arm: underLooks(S7_TUNABLES, { ...SIGHT_J0_BUILT, registration: { ...LOOKS_FILED, target: 100 } }),
+        base: underLooks(S7_TUNABLES, { ...SIGHT_J0_BUILT_NO_CHOICE, registration: { ...LOOKS_FILED, target: 100 } }),
+        fixtures: h0Fixtures,
+      },
+    ];
+    /**
+     * The seq of the contact site's first act: a `:contact` pick, or a contest of the contact site (a `:contest`
+     * or `:contest2` CHECK neither after a `scramble` CHECK on its tick, a caught escape's, nor after his own
+     * `:dodge` on it, a lost dodge's).
+     */
+    const contactActSeq = (events: readonly MatchEventEnvelope[]): number | undefined => {
+      let tick = 0;
+      const escapes = new Set<number>();
+      const dodges = new Set<string>();
+      for (const e of events) {
+        if (e.event.type === "TICK") tick = e.event.payload.tick;
+        if (e.event.type !== "CHECK") continue;
+        const label = e.event.payload.roll?.rngLabel ?? "";
+        if (e.event.payload.checkKind === "scramble") escapes.add(tick);
+        if (CONTACT_LABEL.test(label)) return e.seq;
+        const dodge = DODGE_LABEL.exec(label);
+        if (dodge !== null) dodges.add(`${dodge[1]}/${dodge[2]}`);
+        const contest = /\/rush\/t(\d+\.\d)\/([^/:]+):(contest|contest2)$/.exec(label);
+        if (e.event.payload.checkKind === "arrival_contest" && contest !== null && !escapes.has(tick) && !dodges.has(`${contest[1]}/${contest[2]}`)) return e.seq;
+      }
+      return undefined;
+    };
+
+    it("the contact choice draws the base's stream dice roll for roll before the contact site's first act, and adds only :contact after it (44)", () => {
+      let picks = 0;
+      let cut = 0;
+      let parted = 0;
+      for (const { name, arm, base, fixtures } of CONTACT_ARMS) {
+        const baseKinds = new Set<string>();
+        const armFamilies = new Set<string>();
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < SEEDS; i++) {
+            const { state, calls } = build();
+            const declared = withDeclaredAlignments(state, calls, arm);
+            const seed = `paired-s7-contact-${fixture}-${i}`;
+            const chosen = playS7(state, declared, seed, arm);
+            const without = playS7(state, declared, seed, base);
+            const where = `${name} ${fixture} ${i}`;
+            const rolls = (events: readonly MatchEventEnvelope[]) => allRolls(events).map((r) => ({ label: r.roll.rngLabel, raw: r.roll.raw, seq: r.seq }));
+            const armRolls = rolls(chosen.events);
+            const baseRolls = rolls(without.events);
+            const first = contactActSeq(chosen.events);
+            picks += armRolls.filter((r) => CONTACT_LABEL.test(r.label)).length;
+            if (first === undefined) {
+              expect(armRolls.map((r) => [r.label, r.raw]), where).toEqual(baseRolls.map((r) => [r.label, r.raw]));
+            } else {
+              const before = (list: typeof armRolls) => list.filter((r) => r.seq < first).map((r) => [r.label, r.raw]);
+              expect(before(armRolls), where).toEqual(before(baseRolls));
+              cut += 1;
+            }
+            if (JSON.stringify(armRolls.map((r) => [r.label, r.raw])) !== JSON.stringify(baseRolls.map((r) => [r.label, r.raw]))) parted += 1;
+            for (const r of baseRolls) baseKinds.add(contactKind(family(r.label)));
+            for (const r of armRolls) armFamilies.add(contactKind(family(r.label)));
+          }
+        }
+        const added = [...armFamilies].filter((f) => !f.includes("/carrier/") && !baseKinds.has(f));
+        expect(
+          added.every((f) => f.endsWith("/movement/t#/*:contact")),
+          `${name}: ${JSON.stringify(added)}`,
+        ).toBe(true);
+      }
+      // MEASURED on these seeds (part-2.7.md): 39 :contact picks, 33 plays cut at the contact site, all 33 parted.
+      expect(picks).toBeGreaterThan(18);
+      expect(cut).toBeGreaterThan(15);
+      expect(parted).toBeGreaterThan(15);
+    });
+
+    it("no RollDetail twice in a play, the looks counted, nor in a game-shaped run, under the contact choice; at most one :contact a rusher a tick, on his ARRIVED tick; no later part's label but :alarm, :dodge and :contact (45)", () => {
+      const ROUNDS = 8;
+      const NOT_YET = /:feel(:|$)|:box(:|$)|:hemmed(:|$)/;
+      let plays = 0;
+      let picks = 0;
+      for (const { name, arm, fixtures } of CONTACT_ARMS) {
+        const inGame = new Map<string, string>();
+        let playNumber = 0;
+        let gameId: Parameters<typeof simulatePassPlay>[0]["gameId"] | undefined;
+        for (let round = 0; round < ROUNDS; round++) {
+          for (const [fixture, build] of fixtures) {
+            const { state, calls } = build();
+            gameId ??= state.gameId;
+            playNumber += 1;
+            const at = { ...state, gameId, playNumber };
+            const where = `${name} play ${playNumber} (${fixture})`;
+            const play = playS7(at, withDeclaredAlignments(at, calls, arm), "s7-whole-step-contact", arm);
+            const labels = [...streamRolls(play), ...recordRolls(play)].map(([l]) => l);
+            expect(new Set(labels).size, where).toBe(labels.length);
+            for (const l of labels) {
+              expect(inGame.get(l), `${where}: ${l} first drawn at ${inGame.get(l) ?? "-"}`).toBeUndefined();
+              inGame.set(l, where);
+              expect(NOT_YET.test(l), `${where}: ${l}`).toBe(false);
+            }
+            // Each :contact on the play's own movement fork (the prefix its rush fork's labels carry), on its
+            // event's tick, against a man ARRIVED then; at most one a rusher a tick.
+            const rushPrefix = labels.find((l) => l.includes("/rush/"))?.split("/rush/")[0];
+            const arrivedAt = new Set<string>();
+            const picked = new Set<string>();
+            let tick = 0;
+            for (const e of play.events) {
+              if (e.event.type === "TICK") tick = e.event.payload.tick;
+              if (e.event.type === "RUSH_THREAT") {
+                const key = `${tick.toFixed(1)}/${String(e.event.payload.rusher)}`;
+                if (e.event.payload.state === "ARRIVED") arrivedAt.add(key);
+                else arrivedAt.delete(key);
+              }
+              const label = e.event.type === "CHECK" ? (e.event.payload.roll?.rngLabel ?? "") : "";
+              const m = CONTACT_LABEL.exec(label);
+              if (m === null || e.event.type !== "CHECK") continue;
+              expect([e.event.payload.checkKind, Number(m[1])], where).toEqual(["pocket_movement", tick]);
+              if (rushPrefix !== undefined) expect(label.split("/movement/")[0], where).toBe(rushPrefix);
+              expect(arrivedAt.has(`${m[1]}/${m[2]}`), `${where}: ${label}`).toBe(true);
+              expect(picked.has(`${m[1]}/${m[2]}`), `${where}: ${label} twice`).toBe(false);
+              picked.add(`${m[1]}/${m[2]}`);
+              picks += 1;
+            }
+            plays += 1;
+          }
+        }
+      }
+      // MEASURED on these seeds (part-2.7.md): 560 plays, 19 :contact picks.
+      expect(plays).toBeGreaterThan(250);
+      expect(picks).toBeGreaterThan(8);
     });
   });
 });

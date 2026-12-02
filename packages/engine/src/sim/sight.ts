@@ -1,5 +1,5 @@
 /**
- * ADR-089 step 7, the first half (step-7 plan §2.1 to §2.6): HIS SIGHT, under `pocket.sight` only.
+ * ADR-089 step 7, the first half (step-7 plan §2.1 to §2.7): HIS SIGHT, under `pocket.sight` only.
  *
  * Every function here is reached only when the play's rules carry the sight block with a part on
  * (`sim/passPlay.ts` builds a `SightBook` then and only then), so `legacy`, every bundle of steps 1
@@ -116,8 +116,21 @@
  * is cut to end there (`stepUpDelayed`), so the walk retires no one; a threat created on the step-up's
  * own tick is not walked. Each DELAYED keeps the threat's own `rollRef`. No die; without the leaf the
  * climb is today's, every EDGE threat delayed by `edgeThreatDelaySeconds`.
+ *
+ * 2.7, THE RANKED CONTACT CHOICE (AM-20 `contactChoice`; D14; ADR:651-659; question 9, Real rule).
+ * Under `contactChoice` the contact site (plan §2's tick order, step 5, after the throw checks and
+ * before the picks; engine finding F6, D-p) takes each arrived man in the grid's order. A man with a
+ * choice (registered, not NEVER; on a tree without the looks every man) gets one `pocket_movement`
+ * CHECK on `movement/t<tick>/<rusherId>:contact`, today's ranked pick at the arrival's urgency, 3, over
+ * `rankContactChoice`'s list: FIGHT, THROWAWAY where `contactThrowawayOpen` allows it, SIDESTEP where
+ * he is eligible (`sidestepOpen` at contact, at `contactSidestepAppeal`). FIGHT is published as HOLD
+ * and his contest follows (`:contest`, or `:contest2` after the play's first shed); THROWAWAY with a
+ * hand on him is `QB_HIT` ARRIVAL and the ball goes, so the loop ends; SIDESTEP is 2.4's dodge, a win
+ * ending his contact, a loss his contest with no second choice. A NEVER man gets no pick, only his
+ * contest. After the loop, today's rebuild and the move branch. On the leaf step 6's bar on a
+ * throwaway on a contest tick lifts. Without the leaf the contact site is today's one loop.
  */
-import type { HorizontalZone, PlayerId, PlayerState, Rng, RollModifier } from "@ff/contracts";
+import type { ContactFrom, HorizontalZone, PlayerId, PlayerState, Rng, RollModifier, RushApproach } from "@ff/contracts";
 import { getAttr } from "@ff/contracts";
 import { ATTR, TRAIT } from "../attrs.js";
 import { POCKET_SENSE_KIND } from "../events.js";
@@ -136,6 +149,8 @@ import type {
   AlarmOption,
   AlarmTableEntry,
   AlarmTunables,
+  ApproachTables,
+  ContactChoiceTunables,
   FeelTunables,
   LookCloseness,
   LooksRegistration,
@@ -167,19 +182,17 @@ export class Step7PartNotBuiltError extends Error {
  * readers (2.2: the LOOKS registration's `latePenalty`, `never`, `readPenalty` and `seen`, each read
  * in play, arms J8 and J9 among them), the alarm with its list and D36 (2.3: `alarm`, its tables and
  * its `men`, under LOOKS, under FIRST_LOOK, arm J2, or with no registration), SIDESTEP (2.4:
- * `sidestep`, alone as arm J3, or in the alarm's tables), and SLIDE_POCKET with D15's tie (2.5:
- * `slide`, alone as arm J4, or in the alarm's tables; `tieBreak`), so J2RW plays, and the step-up
- * sized by the drop (2.6: `stepUpSizing`, alone as arm J5). Every part named below is still refused
- * by name, so J0 and JF wait for 2.7 (their `contactChoice`).
+ * `sidestep`, alone as arm J3, or in the alarm's tables), SLIDE_POCKET with D15's tie (2.5: `slide`,
+ * alone as arm J4, or in the alarm's tables; `tieBreak`), so J2RW plays, the step-up sized
+ * by the drop (2.6: `stepUpSizing`, alone as arm J5), and the ranked contact choice (2.7:
+ * `contactChoice`, alone as arm J6). Every part named below is still refused by name, so J0 and JF
+ * wait for 2.8 (their `signs`).
  */
 export function assertStep7Built(sight: SightTunables | undefined, feel: FeelTunables | undefined): void {
   if (sight !== undefined) {
     const kind = sight.registration?.kind;
     if (kind === "ONE_ROLL") throw new Step7PartNotBuiltError("the registration ONE_ROLL (pocket.sight.registration)", "§2.9, arm J10");
-    const parts: readonly (readonly [keyof SightTunables, string])[] = [
-      ["contactChoice", "§2.7"],
-      ["signs", "§2.8"],
-    ];
+    const parts: readonly (readonly [keyof SightTunables, string])[] = [["signs", "§2.8"]];
     for (const [leaf, section] of parts) {
       if (sight[leaf] !== undefined) throw new Step7PartNotBuiltError(`pocket.sight.${leaf}`, section);
     }
@@ -619,6 +632,11 @@ export interface SidestepOpenArgs {
   readonly used: boolean;
   /** An arrival contest ran on this tick (the contact site, or a dodge already drawn). */
   readonly contested: boolean;
+  /**
+   * 2.7: read at the contact site, for the man there (his `:contact` pick), where `contested` is the
+   * loop's own (a contest or a dodge drawn there for a man before him); left out, at a pick before contact.
+   */
+  readonly atContact?: boolean;
 }
 
 /**
@@ -627,12 +645,18 @@ export interface SidestepOpenArgs {
  * his approach FREE, ARC or THROUGH; registered now, with the grade EARLY (the first registering
  * look's, kept after a return); and within the window and not yet there, 0 < r10 <= 10 in whole
  * tenths of his true time (2.12's guess is not built). No die.
+ *
+ * 2.7 (AM-20 `contactChoice`: "SIDESTEP where eligible"): at contact (`atContact`) the same rule but
+ * the window, which he has reached: he is there, and the contact choice offers SIDESTEP to a man at
+ * contact (plan §2.7 and §2.19's contact rows), so "within 1.0 s and not yet there", the rule for a
+ * pick before contact, is not read there (CHOSEN).
  */
 export function sidestepOpen(a: SidestepOpenArgs): boolean {
   if (a.used || a.contested) return false;
   const approach = a.threat.approach;
   if (approach === undefined || !SIDESTEP_APPROACHES.has(approach)) return false;
   if (!a.sight.sees(a.threat.rusher) || a.sight.gradeOf(a.threat.rusher) !== "EARLY") return false;
+  if (a.atContact === true) return true;
   const r10 = remainingTenths(a.threat.etaTick, a.tick);
   return r10 > 0 && r10 <= Math.round(a.sidestep.windowSeconds * 10);
 }
@@ -852,6 +876,103 @@ export function stepUpDelayed(threat: RushThreat, seconds: number, maxTick: numb
 export function stepUpNextTick(threat: RushThreat, tick: number, tickStepSeconds: number): RushThreat {
   const next = Number((tick + tickStepSeconds).toFixed(1));
   return next < threat.etaTick ? { ...threat, etaTick: next } : threat;
+}
+
+// --- 2.7, the ranked contact choice --------------------------------------------------------------
+
+/** 2.7: what he does with a hand on him: FIGHT (published as HOLD, ADR:1236), THROWAWAY, or SIDESTEP (P15). */
+export type ContactResponse = "FIGHT" | "THROWAWAY" | "SIDESTEP";
+
+/** 2.7: one response of the `:contact` pick, scored; ordered best first, his preference list. */
+export interface ContactResponseAppeal {
+  readonly response: ContactResponse;
+  readonly appeal: number;
+}
+
+/** AM-20 `contactChoice`: "ties in that order", FIGHT, THROWAWAY, SIDESTEP. */
+const CONTACT_TIE_ORDER: readonly ContactResponse[] = ["FIGHT", "THROWAWAY", "SIDESTEP"];
+
+/** What `rankContactChoice` ranks over. */
+export interface ContactChoiceArgs {
+  readonly tunables: Tunables;
+  readonly qb: PlayerState;
+  readonly choice: ContactChoiceTunables;
+  /** How the man at contact came (§4.0's card): FIGHT's bonus is against a PUSH or BLOCKED man. */
+  readonly approach: RushApproach;
+  /** The arrival's urgency (`urgencySteps` at his remaining time, 0 or less): 3 at the filed clock. */
+  readonly urgency: number;
+  /** THROWAWAY is offered (`contactThrowawayOpen`). */
+  readonly throwawayOffered: boolean;
+  /** SIDESTEP's appeal where it is offered (`sidestepOpen` at contact, then `contactSidestepAppeal`); left out, it is not. */
+  readonly sidestepAppeal?: number;
+}
+
+/**
+ * 2.7 (AM-20 `contactChoice`; D14; ADR:651-659): the `:contact` pick's list, best first. FIGHT always,
+ * its own appeal (`choice.fight` at the urgency, base 40 + strength/5 + agility/5 with slope 0 as
+ * filed) plus `pushOrBlockedBonus` against a PUSH or BLOCKED man; THROWAWAY where it is offered, at
+ * today's spec (`pocketMovement.appeal.throwaway`, 25 + decisionMaking/3 + awareness/4 + 8 x urgency;
+ * the situation term is 0 until step 8b builds it, D35); SIDESTEP where he is eligible, at the appeal
+ * given. The throw is not an option: the throw checks ran before the contact site (ADR:651; critique 2
+ * item 20). Ties keep FIGHT, THROWAWAY, SIDESTEP. No die: the caller's one d100 picks from it
+ * (`rollRankedResponse`).
+ */
+export function rankContactChoice(a: ContactChoiceArgs): ContactResponseAppeal[] {
+  const bonus = a.approach === "PUSH" || a.approach === "BLOCKED" ? a.choice.pushOrBlockedBonus : 0;
+  const scored: ContactResponseAppeal[] = [{ response: "FIGHT", appeal: appealFrom(a.tunables, a.qb, a.choice.fight, a.urgency) + bonus }];
+  if (a.throwawayOffered) scored.push({ response: "THROWAWAY", appeal: appealFrom(a.tunables, a.qb, a.tunables.pocketMovement.appeal.throwaway, a.urgency) });
+  if (a.sidestepAppeal !== undefined) scored.push({ response: "SIDESTEP", appeal: a.sidestepAppeal });
+  const order = (r: ContactResponse): number => CONTACT_TIE_ORDER.indexOf(r);
+  return scored.sort((x, y) => y.appeal - x.appeal || order(x.response) - order(y.response));
+}
+
+/** What `contactThrowawayOpen` reads, every fact the contact's own. */
+export interface ContactThrowawayFacts {
+  /**
+   * The in-pocket throwaway rule on this tick (`throwawayLegalInPocket` under `pocket.outs.throwawayRule`,
+   * today's gate otherwise), with step 6's bar on a contest tick lifted, as it is on the leaf.
+   */
+  readonly legal: boolean;
+  /** He is on the free-run clock at contact (`onFreeRunClockAtContact`; D19). */
+  readonly onFreeRunClock: boolean;
+  /** Where he came from (`QB_HIT.from`): BEHIND after a step-up under an ARC man or a won dodge. */
+  readonly from: ContactFrom;
+}
+
+/**
+ * 2.7 (AM-20 `contactChoice`): THROWAWAY with a hand on him is offered only where the in-pocket rule
+ * allows it, never against a man on the free-run clock (D19) and never from BEHIND. Never on a caught
+ * escape either: that contact is the escape's own (`caughtContact`), and no contact choice is read
+ * there. No die.
+ */
+export function contactThrowawayOpen(f: ContactThrowawayFacts): boolean {
+  return f.legal && !f.onFreeRunClock && f.from !== "BEHIND";
+}
+
+/** What `contactSidestepAppeal` reads. */
+export interface ContactSidestepArgs {
+  readonly tunables: Tunables;
+  readonly qb: PlayerState;
+  readonly sidestep: SidestepTunables;
+  /** The alarm's tables, when the sight block carries the alarm; left out, no table applies. */
+  readonly tables?: ApproachTables;
+  /** The approach of the man at contact (he is FREE, ARC or THROUGH when `sidestepOpen` lets him be dodged). */
+  readonly approach: ThreatApproach;
+  readonly urgency: number;
+}
+
+/**
+ * 2.7 (AM-20 `contactChoice`: "SIDESTEP's: its man's table base"): SIDESTEP's appeal at contact, for a man
+ * `sidestepOpen` has found eligible. Under the alarm, the base of his approach's SIDESTEP row (the
+ * filed rows carry no rating term and a slope of 0, so the base is the row's appeal: FREE 60, ARC and
+ * THROUGH 40, with no climb-lane condition at contact); `undefined` when his table names no SIDESTEP
+ * (CHOSEN: the tables decide where SIDESTEP is offered, at an alarm, at must act and at contact
+ * alike). Where no table applies (the sidestep without the alarm), the sidestep's own appeal at the
+ * urgency (base 40, no rating term, slope 0). No die.
+ */
+export function contactSidestepAppeal(a: ContactSidestepArgs): number | undefined {
+  if (a.tables === undefined) return appealFrom(a.tunables, a.qb, a.sidestep.appeal, a.urgency);
+  return a.tables[a.approach].find((row) => row.option === "SIDESTEP")?.appeal.base;
 }
 
 // --- the book: his sight, rusher by rusher -----------------------------------------------------

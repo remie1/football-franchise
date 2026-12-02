@@ -111,11 +111,14 @@ import { ContactBook } from "./contactBook.js";
 import {
   afterMoves,
   assertStep7Built,
+  contactSidestepAppeal,
+  contactThrowawayOpen,
   dodgeDelaySeconds,
   mustActSetter,
   pushRegistrationTick,
   rankApproachTable,
   rankCleanSlide,
+  rankContactChoice,
   rankWithSidestep,
   rankWithSlide,
   routeSideOf,
@@ -130,7 +133,7 @@ import {
   stepUpNextTick,
   stepUpWalkOf,
 } from "./sight.js";
-import type { AlarmDue, SightReads, SightResponse, SightResponseAppeal } from "./sight.js";
+import type { AlarmDue, ContactResponse, SightReads, SightResponse, SightResponseAppeal } from "./sight.js";
 import { arrivedInGridOrder, liveAtTick, onFreeRunClockAtContact, onFreeRunClockAtSnap, rebuiltTick, shedDelaySecondsOf } from "./contactTick.js";
 import type { TickStatusInputs } from "./contactTick.js";
 import { arrivalContest, contactFrom, dodgeContest, secondArrival, tiltOf } from "../resolve/contact.js";
@@ -222,6 +225,7 @@ import {
   startsThreat,
   threatFromWonRep,
   threatGeometryOf,
+  timeToArrival,
   urgencySteps,
   winMinMargin,
 } from "../resolve/rushThreat.js";
@@ -674,6 +678,16 @@ export function simulatePassPlayWith(
    */
   const stepUpRules = sightOn ? sightRules?.stepUpSizing : undefined;
   const stepUpDelay = stepUpRules === undefined ? undefined : stepUpDelaySeconds(stepUpRules, calls.offense.dropDepthYards);
+  /**
+   * 2.7 (plan §2.7; AM-20 `contactChoice`; D14): the ranked contact choice, when the sight block carries
+   * it, at the contact site (`contactSite`). It builds no book of its own: alone (arm J6) every man
+   * counts as registered, so every man at contact has a choice, and no SIDESTEP is offered without the
+   * sidestep (plan §2, "How a part alone reads sight"); under the looks a man he has not registered at
+   * contact (NEVER) has none. `pocketRulesOf` refuses it without the contact block and under the
+   * information order CONTEST_BEFORE_THROW. Without it the contact site is today's one loop, and step
+   * 6's bar on a throwaway on a contest tick stands (`inPocketThrowaway`).
+   */
+  const contactRules = sightOn ? sightRules?.contactChoice : undefined;
   const sightBook =
     looks === undefined && alarmRules === undefined && sidestepRules === undefined
       ? undefined
@@ -1389,6 +1403,10 @@ export function simulatePassPlayWith(
    * ARRIVED (his contact time restarted at it, as a caught escape's is), then the contact block's
    * contest takes him (`contestArrivals`: rated on `:contest`, or the second arrival after the play's
    * first shed, §4.5 item 6), SACK or SHED. The caller has marked the tick contested and ends it.
+   * 2.7 (plan §2.7, D-p): at the contact site the dodge is against a man who is there already,
+   * published ARRIVED at the top of the tick with his contact time standing, so a loss is his contest
+   * alone, with no second ARRIVED and no restarted contact time; the contact site goes on to the next
+   * man after a win or a shed.
    */
   const sidestepAgainst = (against: RushThreat): "DODGED" | "SACK" | "SHED" => {
     if (sidestepRules === undefined || contact === undefined || book === undefined || sightBook === undefined) {
@@ -1428,6 +1446,7 @@ export function simulatePassPlayWith(
       sightBook.cameRoundBehind(tick, [{ rusher: m.rusher.bio.id, threat: m.threat }]);
       return "DODGED";
     }
+    if (before.etaTick <= tick) return contestArrivals([before]);
     const arrival = arrivedAt(before, tick);
     publishThreat(arrival, "ARRIVED");
     m.threat = arrival;
@@ -2438,10 +2457,12 @@ export function simulatePassPlayWith(
      * comes on the tick of an `arrival_contest` (S-15's clause as read here; a throwaway on a later
      * tick stands). The rule is read first, so every reading of it is counted
      * (R-4's cut). Every other rule set and block keeps today's gate.
+     * ADR-089 step 7 (plan §2.7; AM-20 `contactChoice`): on the contact choice's leaf that bar lifts,
+     * wherever the rule is read (the contact site's THROWAWAY, the picks after a shed, CLOCK_EXPIRED).
      */
     const inPocketThrowaway = (): boolean =>
       outs?.throwawayRule === true
-        ? throwawayLegalInPocket({ tick, floorSeconds, tracks }) && !contestedThisTick
+        ? throwawayLegalInPocket({ tick, floorSeconds, tracks }) && (contactRules !== undefined || !contestedThisTick)
         : throwawayAvailable;
 
     if (scramble !== undefined) {
@@ -2522,6 +2543,73 @@ export function simulatePassPlayWith(
       continue;
     }
 
+    /**
+     * ADR-089 step 7 (plan §2.7; §2's tick order, step 5; AM-20 `contactChoice` and `tick`; engine
+     * finding F6, D-p): THE CONTACT SITE UNDER THE CONTACT CHOICE, after the throw checks and before
+     * the picks, each arrived man in the grid's order. A man with a choice (`seenAtContact`: registered,
+     * not NEVER; every man where no book reads sight) gets his `:contact` pick: one d100 on
+     * `movement/t<tick>/<rusherId>:contact` and its `pocket_movement` CHECK, today's ranked pick at the
+     * arrival's urgency (3 at the filed clock) over FIGHT, THROWAWAY where the in-pocket rule allows it
+     * with a hand on him (`contactThrowawayOpen`) and SIDESTEP where he is eligible (`sidestepOpen` at
+     * contact, at `contactSidestepAppeal`; never after a contest or a dodge drawn for a man before him,
+     * 2.4's one contest a tick). FIGHT: `QB_DECISION` HOLD (ADR:1236; no FIGHT choice, P25 not filed),
+     * then his contest (`contestArrivals`: `:contest`, or `:contest2` after the play's first shed),
+     * tilted by how he came. THROWAWAY: `QB_DECISION` THROWAWAY, `QB_HIT` ARRIVAL (P7: a throwaway with
+     * a hand on him), then the act, POCKET_DURESS naming the `:contact` CHECK, with today's throwaway
+     * runoff; the ball is gone, so the loop ends. SIDESTEP: 2.4's dodge (`sidestepAgainst`), a win
+     * ending his contact (the loop goes on to the next man), a loss his contest. A NEVER man gets no
+     * pick, only his contest (plan §2.2). A sack ends the play; otherwise the caller rebuilds and the
+     * move branch runs, as today. Under the leaf only: without it the contact site is today's one loop.
+     */
+    const contactSite = (arrived: readonly RushThreat[]): "SACK" | "SHED" | "ENDED" => {
+      if (contactRules === undefined) throw new Error("@ff/engine: a contact choice outside the contactChoice leaf");
+      let drawn = false;
+      for (const t of arrived) {
+        if (!seenAtContact(t.rusher)) {
+          drawn = true;
+          if (contestArrivals([t]) === "SACK") return "SACK";
+          continue;
+        }
+        const id = String(t.rusher);
+        const { approach, from } = contactFactsOf(t);
+        const urgency = urgencySteps(tunables, timeToArrival(t, tick));
+        const throwawayOffered = contactThrowawayOpen({
+          legal: inPocketThrowaway(),
+          onFreeRunClock: onFreeRunClockAtContact(freeRunClockMen.has(id), t.origin),
+          from,
+        });
+        const sidestepAppeal =
+          sidestepRules !== undefined &&
+          sightBook !== undefined &&
+          sidestepOpen({ sidestep: sidestepRules, sight: sightBook, threat: t, tick, used: sidestepUsed, contested: drawn, atContact: true })
+            ? contactSidestepAppeal({ tunables, qb, sidestep: sidestepRules, ...(alarmRules === undefined ? {} : { tables: alarmRules.tables }), approach, urgency })
+            : undefined;
+        const pick = rollRankedResponse<ContactResponse>({
+          tunables,
+          qb,
+          ranked: rankContactChoice({ tunables, qb, choice: contactRules, approach, urgency, throwawayOffered, ...(sidestepAppeal === undefined ? {} : { sidestepAppeal }) }),
+          urgency,
+          movementRng: movementRng.fork(`t${tick.toFixed(1)}`).fork(`${id}:contact`),
+        });
+        log.check(pick.check);
+        if (pick.response === "THROWAWAY") {
+          log.qbDecision("THROWAWAY");
+          log.qbHit(qbHitOf(t, "ARRIVAL"));
+          log.throwaway("POCKET_DURESS", pick.check.roll.rngLabel, inPocketTackleBox);
+          outcome = { yards: 0, turnover: false, clockRunoff: tick + tunables.result.clockRunoff.throwaway };
+          return "ENDED";
+        }
+        drawn = true;
+        if (pick.response === "SIDESTEP") {
+          if (sidestepAgainst(t) === "SACK") return "SACK";
+          continue;
+        }
+        log.qbDecision("HOLD");
+        if (contestArrivals([t]) === "SACK") return "SACK";
+      }
+      return "SHED";
+    };
+
     // §7.2 SACK — "rusher reaches QB before ball released". That is a PHYSICAL
     // EVENT (a rusher's distance has closed to zero), not the `IMMEDIATE`
     // label — `hasArrived` tests `minTta <= tunables.arrival.immediateWithinSeconds`,
@@ -2555,13 +2643,18 @@ export function simulatePassPlayWith(
       }
       // ADR-089 step 4 (§4.5 item 2; plan §2.2 items 2 to 6) — the contest replaces the automatic
       // sack: the arrived threats in the grid's order, FIGHT only. RUSHER_SACKS is the sack; every
-      // shed is followed by the rebuild before the move branch.
+      // shed is followed by the rebuild before the move branch. ADR-089 step 7 (plan §2.7): under the
+      // contact choice each man's `:contact` pick comes first (`contactSite`), and a throwaway with a
+      // hand on him ends the play; without it, today's one loop.
       if (!contestedThisTick) {
         contestedThisTick = true;
-        if (contestArrivals(arrivedInGridOrder(threats, tick, tunables)) === "SACK") {
+        const arrived = arrivedInGridOrder(threats, tick, tunables);
+        const end = contactRules === undefined ? contestArrivals(arrived) : contactSite(arrived);
+        if (end === "SACK") {
           outcome = sack(tick);
           break;
         }
+        if (end === "ENDED") break;
         rebuildAfterShed();
       }
     }
