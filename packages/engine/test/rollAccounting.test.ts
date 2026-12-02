@@ -73,6 +73,7 @@ import {
   ALARM_TABLES_J2S,
   CONTACT_CHOICE_FILED,
   FIRST_LOOK,
+  J0_TUNABLES,
   J1_TUNABLES,
   J2RWW_TUNABLES,
   J2RW_TUNABLES,
@@ -88,11 +89,14 @@ import {
   J5_TUNABLES,
   J6W_TUNABLES,
   J6_TUNABLES,
+  J7W_TUNABLES,
+  J7_TUNABLES,
   LOOKS_FILED,
   OUTS_UNSEEN,
   S7W_TUNABLES,
   S7_TUNABLES,
   SIDESTEP_FILED,
+  SIGHT_FILED,
   SIGHT_J0_BUILT,
   SIGHT_J0_BUILT_NO_CHOICE,
   SIGHT_LOOKS,
@@ -101,7 +105,9 @@ import {
   STEP_UP_SIZING_FILED,
   playS7,
   withDeclaredAlignments,
+  withQbRatings,
   withStep7,
+  withoutTraitBudget,
 } from "./step7Fixtures.js";
 import { buildBullRushScenario } from "./pocketTunables.js";
 import type { Step7Play } from "./step7Fixtures.js";
@@ -1684,7 +1690,9 @@ describe("ADR-004 roll accounting", () => {
   /**
    * ADR-089 step 7 (R-4, plan §8.2), for the parts built so far (2.1, the looks; 2.2, their readers; 2.3, the alarm;
    * 2.4, SIDESTEP; 2.5, SLIDE_POCKET and slide-sooner; 2.6, the step-up sized by the drop; 2.7, the ranked contact
-   * choice):
+   * choice; 2.8, the rating signs and the trait counted once). Since 2.8 a tree with the looks leaves the
+   * pocketAwareness trait's budget term out, so a base without the looks that one is paired with leaves it out too
+   * (`withoutTraitBudget`; the fixtures' qb1 holds the trait):
    *  30. a look is one `pocket_sense` CHECK on the play's own `sight` fork (`<play>/sight/t<tick>/<rusherId>:sense` or
    *      `:return`), so a play with the looks draws the base's stream dice roll for roll up to its cut, and its records
    *      add that one family and nothing else. The cut is the base's first roll on or after the tick of the play's
@@ -1744,7 +1752,16 @@ describe("ADR-004 roll accounting", () => {
    *      is the one stream family new over the base's;
    *  45. no RollDetail twice in a play, the records' rolls counted with the stream's, nor in a game-shaped run, under
    *      the contact choice; at most one `:contact` a rusher a tick, on the play's own movement fork, on a tick he
-   *      stands ARRIVED; no later part's label but `:alarm`, `:dodge` and `:contact`.
+   *      stands ARRIVED; no later part's label but `:alarm`, `:dodge` and `:contact`;
+   *  46. 2.8's signs (arm J7 on H0's tree, its block on step 7's tree at qb1's poise and at poise 30, J0 on step 7's
+   *      tree and J0's block on H0's tree), each against its tree without them: the signs draw no die (they move
+   *      HOLD's appeal on a pick's list; poise stays on that pick's die), so the play draws its base's stream dice
+   *      roll for roll up to the first pick that ranks HOLD (an `:alarm` or a `:movement` roll; the clean pick, the
+   *      deadline pick and the contact choice rank none), that die included (the same label and face; only the
+   *      list it reads may differ); after it no stream family is new over the base's; at poise 70 the signs move no
+   *      appeal, and the play is its base's, event for event, its records too;
+   *  47. no RollDetail twice in a play, the records' rolls counted with the stream's, nor in a game-shaped run, under
+   *      J0's whole first half and under J7; no later part's label but `:alarm`, `:dodge` and `:contact`.
    */
   describe("step 7 (R-4)", () => {
     const SEEDS = 20;
@@ -1788,12 +1805,15 @@ describe("ADR-004 roll accounting", () => {
     /** H0's tree with the looks at `over` on the filed registration: no look registers at a target of 1000. */
     const h0Looks = (over: Partial<LooksRegistration>): Tunables =>
       withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: { registration: { ...LOOKS_FILED, ...over } } });
+    /** The bases without the looks, the pocketAwareness trait's budget term at 0 as the looks leave it (2.8). */
+    const S7W_BASE = withoutTraitBudget(withOuts(S7W_TUNABLES, OUTS_UNSEEN));
+    const H0_BASE = withoutTraitBudget(withOuts(S7_TUNABLES, OUTS_UNSEEN));
     const ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: readonly (readonly [string, () => { state: Parameters<typeof simulatePassPlay>[0]; calls: Parameters<typeof simulatePassPlay>[1] }])[] }[] = [
-      { name: "J1 on step 7's tree", arm: J1_TUNABLES, base: withOuts(S7W_TUNABLES, OUTS_UNSEEN), fixtures: PASS_FIXTURES },
-      { name: "J1 on H0's tree", arm: withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_LOOKS }), base: withOuts(S7_TUNABLES, OUTS_UNSEEN), fixtures: h0Fixtures },
-      { name: "J1 on H0's tree, no look registers", arm: h0Looks({ target: 1000 }), base: withOuts(S7_TUNABLES, OUTS_UNSEEN), fixtures: h0Fixtures },
-      { name: "J8 on H0's tree, no look registers", arm: h0Looks({ target: 1000, readPenalty: "REGISTERED_ONLY" }), base: withOuts(S7_TUNABLES, OUTS_UNSEEN), fixtures: h0Fixtures },
-      { name: "J9 on H0's tree, no look registers", arm: h0Looks({ target: 1000, never: "LITERAL" }), base: withOuts(S7_TUNABLES, OUTS_UNSEEN), fixtures: h0Fixtures },
+      { name: "J1 on step 7's tree", arm: J1_TUNABLES, base: S7W_BASE, fixtures: PASS_FIXTURES },
+      { name: "J1 on H0's tree", arm: withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_LOOKS }), base: H0_BASE, fixtures: h0Fixtures },
+      { name: "J1 on H0's tree, no look registers", arm: h0Looks({ target: 1000 }), base: H0_BASE, fixtures: h0Fixtures },
+      { name: "J8 on H0's tree, no look registers", arm: h0Looks({ target: 1000, readPenalty: "REGISTERED_ONLY" }), base: H0_BASE, fixtures: h0Fixtures },
+      { name: "J9 on H0's tree, no look registers", arm: h0Looks({ target: 1000, never: "LITERAL" }), base: H0_BASE, fixtures: h0Fixtures },
     ];
 
     it("the looks draw the base's stream dice roll for roll up to their cut, and add only their own family on the sight fork (30)", () => {
@@ -1901,7 +1921,7 @@ describe("ADR-004 roll accounting", () => {
       {
         name: "the alarm under the looks on H0's tree",
         arm: withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: { registration: LOOKS_FILED, alarm: { tables: ALARM_TABLES_J2 } } }),
-        base: withOuts(S7_TUNABLES, OUTS_UNSEEN),
+        base: H0_BASE,
         fixtures: h0Fixtures,
         looks: true,
       },
@@ -2518,6 +2538,113 @@ describe("ADR-004 roll accounting", () => {
       // MEASURED on these seeds (part-2.7.md): 560 plays, 19 :contact picks.
       expect(plays).toBeGreaterThan(250);
       expect(picks).toBeGreaterThan(8);
+    });
+
+    /** A pick that ranks HOLD: an alarm's (`:alarm`) or must act's (`:movement`); the clean, deadline and contact picks rank none. */
+    const HOLD_PICK = /\/movement\/t\d+\.\d(:movement|\/[^/:]+:alarm)$/;
+    /** The fixtures with qb1's poise at `poise` (a test value). */
+    const atPoise = (fixtures: typeof h0Fixtures, poise: number): typeof h0Fixtures =>
+      fixtures.map(([fixture, build]) => [
+        `${fixture}, poise ${poise}`,
+        () => {
+          const { state, calls } = build();
+          return { state: withQbRatings(state, { poise }), calls };
+        },
+      ] as const);
+    const SIGNS_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures; readonly flat: boolean }[] = [
+      { name: "J7 on H0's tree", arm: J7_TUNABLES, base: S7_TUNABLES, fixtures: h0Fixtures, flat: false },
+      { name: "J7's block on step 7's tree", arm: J7W_TUNABLES, base: S7W_TUNABLES, fixtures: bullRush, flat: false },
+      { name: "J7's block on step 7's tree, poise 30", arm: J7W_TUNABLES, base: S7W_TUNABLES, fixtures: atPoise(bullRush, 30), flat: false },
+      { name: "J0 on step 7's tree", arm: J0_TUNABLES, base: underLooks(S7W_TUNABLES, SIGHT_J0_BUILT), fixtures: bullRush, flat: false },
+      { name: "J0's block on H0's tree", arm: underLooks(S7_TUNABLES, SIGHT_FILED), base: underLooks(S7_TUNABLES, SIGHT_J0_BUILT), fixtures: h0Fixtures, flat: false },
+      { name: "J7 on H0's tree, poise 70", arm: J7_TUNABLES, base: S7_TUNABLES, fixtures: atPoise(h0Fixtures, 70), flat: true },
+      { name: "J0 on step 7's tree, poise 70", arm: J0_TUNABLES, base: underLooks(S7W_TUNABLES, SIGHT_J0_BUILT), fixtures: atPoise(bullRush, 70), flat: true },
+    ];
+    const signsKind = (f: string): string => contactKind(alarmFamily(f));
+
+    it("the signs draw the base's stream dice roll for roll up to the first pick that ranks HOLD, that die included, and add no family after it; at poise 70 the play is its base's (46)", () => {
+      let holdPicks = 0;
+      let cut = 0;
+      let parted = 0;
+      let flat = 0;
+      for (const { name, arm, base, fixtures, flat: atSeventy } of SIGNS_ARMS) {
+        const baseKinds = new Set<string>();
+        const armFamilies = new Set<string>();
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < SEEDS; i++) {
+            const { state, calls } = build();
+            const declared = withDeclaredAlignments(state, calls, arm);
+            const seed = `paired-s7-signs-${fixture}-${i}`;
+            const signed = playS7(state, declared, seed, arm);
+            const without = playS7(state, declared, seed, base);
+            const where = `${name} ${fixture} ${i}`;
+            if (atSeventy) {
+              expect(JSON.stringify(signed.events), where).toBe(JSON.stringify(without.events));
+              expect(signed.records, where).toEqual(without.records);
+              flat += 1;
+              continue;
+            }
+            const armRolls = allRolls(signed.events).map((r) => [r.roll.rngLabel, r.roll.raw] as const);
+            const baseRolls = allRolls(without.events).map((r) => [r.roll.rngLabel, r.roll.raw] as const);
+            const first = armRolls.findIndex(([label]) => HOLD_PICK.test(label));
+            holdPicks += armRolls.filter(([label]) => HOLD_PICK.test(label)).length;
+            if (first < 0) {
+              // No pick ranked HOLD: the signs never acted, and the play is its base's, its records too.
+              expect(armRolls, where).toEqual(baseRolls);
+              expect(signed.records, where).toEqual(without.records);
+            } else {
+              expect(armRolls.slice(0, first + 1), where).toEqual(baseRolls.slice(0, first + 1));
+              cut += 1;
+            }
+            if (JSON.stringify(armRolls) !== JSON.stringify(baseRolls)) parted += 1;
+            for (const [label] of baseRolls) baseKinds.add(signsKind(family(label)));
+            for (const [label] of armRolls) armFamilies.add(signsKind(family(label)));
+          }
+        }
+        const added = [...armFamilies].filter((f) => !f.includes("/carrier/") && !baseKinds.has(f));
+        expect(added, `${name}: ${JSON.stringify(added)}`).toEqual([]);
+      }
+      // MEASURED on these seeds (part-2.8.md): 313 picks that rank HOLD, 212 plays cut at their first, 27 parted from
+      // the base; 560 plays at poise 70, each its base's.
+      expect(holdPicks).toBeGreaterThan(150);
+      expect(cut).toBeGreaterThan(100);
+      expect(parted).toBeGreaterThan(10);
+      expect(flat).toBe(SEEDS * (h0Fixtures.length + bullRush.length));
+    });
+
+    it("no RollDetail twice in a play, the looks counted, nor in a game-shaped run, under J0's whole first half and under J7; no later part's label but :alarm, :dodge and :contact (47)", () => {
+      const ROUNDS = 8;
+      const NOT_YET = /:feel(:|$)|:box(:|$)|:hemmed(:|$)/;
+      let plays = 0;
+      let looks = 0;
+      const arms = SIGNS_ARMS.filter((a) => !a.flat);
+      for (const { name, arm, fixtures } of arms) {
+        const inGame = new Map<string, string>();
+        let playNumber = 0;
+        let gameId: Parameters<typeof simulatePassPlay>[0]["gameId"] | undefined;
+        for (let round = 0; round < ROUNDS; round++) {
+          for (const [fixture, build] of fixtures) {
+            const { state, calls } = build();
+            gameId ??= state.gameId;
+            playNumber += 1;
+            const at = { ...state, gameId, playNumber };
+            const where = `${name} play ${playNumber} (${fixture})`;
+            const play = playS7(at, withDeclaredAlignments(at, calls, arm), "s7-whole-step-signs", arm);
+            const labels = [...streamRolls(play), ...recordRolls(play)].map(([l]) => l);
+            expect(new Set(labels).size, where).toBe(labels.length);
+            for (const l of labels) {
+              expect(inGame.get(l), `${where}: ${l} first drawn at ${inGame.get(l) ?? "-"}`).toBeUndefined();
+              inGame.set(l, where);
+              expect(NOT_YET.test(l), `${where}: ${l}`).toBe(false);
+            }
+            plays += 1;
+            looks += recordRolls(play).length;
+          }
+        }
+      }
+      // MEASURED on these seeds (part-2.8.md): 560 plays, 85 looks.
+      expect(plays).toBe(ROUNDS * arms.reduce((n, a) => n + a.fixtures.length, 0));
+      expect(looks).toBeGreaterThan(40);
     });
   });
 });

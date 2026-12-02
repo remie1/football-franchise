@@ -2287,7 +2287,10 @@ export const TUNABLES = {
     /**
      * INTERPRETATION (Appendix B Pocket Awareness "+10 to sensing pressure"):
      * the trait raises the pressure counter at which the QB is forced to act,
-     * expressed as an extra half-tick of time budget.
+     * expressed as an extra half-tick of time budget. ADR-089 step 7 (plan §2.8):
+     * under the LOOKS registration (`pocket.sight.registration`) the term is left
+     * out and the trait's +10 enters every look instead (`LooksRegistration.traitBonus`,
+     * 10 as `traits.pocketAwareness` is), so it is counted once.
      */
     pressureSensing: { pocketAwarenessBudgetSeconds: 0.5 },
     /** §8.5 decision quality. */

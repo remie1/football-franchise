@@ -129,8 +129,20 @@
  * ending his contact, a loss his contest with no second choice. A NEVER man gets no pick, only his
  * contest. After the loop, today's rebuild and the move branch. On the leaf step 6's bar on a
  * throwaway on a contest tick lifts. Without the leaf the contact site is today's one loop.
+ *
+ * 2.8, THE RATING SIGNS AND THE TRAIT COUNTED ONCE (AM-20 `signs`; ADR:808, :849-855; question 11,
+ * Yes). Under `signs` poise is accuracy under pressure and leaves HOLD's appeal: wherever HOLD is
+ * ranked (today's list's STAND_IN at must act, and a table's HOLD row at the alarm and at must act)
+ * its spec loses its poise term (`holdAppealUnderSigns`), so HOLD moves by -round((poise - 70)/2):
+ * +20 at poise 30, +10 at 50, +5 at 60, 0 at 70 and -10 at 90 (INFERRED, critique 2 item 1). The
+ * pick's die keeps its poise term, pocketPatience stays in HOLD (question 11's named exception), and the
+ * picks that rank no HOLD (the contact choice's FIGHT, the clean pick, the deadline pick) are
+ * untouched. No die of its own: the pick's die decides. The trait counted once rides on the LOOKS
+ * registration, not on this leaf: its +10 enters every look (2.1), so under LOOKS `sim/passPlay.ts`
+ * leaves out its 0.5 s budget term (`resolve/qbRead.ts`'s `timeBudgetSeconds`); every other tree
+ * keeps it.
  */
-import type { ContactFrom, HorizontalZone, PlayerId, PlayerState, Rng, RollModifier, RushApproach } from "@ff/contracts";
+import type { AttrId, ContactFrom, HorizontalZone, PlayerId, PlayerState, Rng, RollModifier, RushApproach } from "@ff/contracts";
 import { getAttr } from "@ff/contracts";
 import { ATTR, TRAIT } from "../attrs.js";
 import { POCKET_SENSE_KIND } from "../events.js";
@@ -141,7 +153,7 @@ import type { BeatBands, ClockGrid, PushWindow } from "../resolve/beatClock.js";
 import { pocketStatusFor } from "../resolve/pocket.js";
 import type { PocketStatusRung } from "../resolve/pocket.js";
 import { appealFrom, climbLaneOpen, rankResponses } from "../resolve/pocketMovement.js";
-import type { ClimbLaneRule, ClimbLaneThreat, PocketResponse, ResponseAppeal } from "../resolve/pocketMovement.js";
+import type { AppealSpec, ClimbLaneRule, ClimbLaneThreat, PocketResponse, ResponseAppeal } from "../resolve/pocketMovement.js";
 import { minTimeToArrival, nearestThreat, timeToArrival } from "../resolve/rushThreat.js";
 import type { ArrivalClock, RushThreat } from "../resolve/rushThreat.js";
 import { actorAttrModifier, compact, flatModifier, rollD100, tierFor, traitModifier } from "../rolls.js";
@@ -156,6 +168,7 @@ import type {
   LooksRegistration,
   SidestepTunables,
   SightTunables,
+  SignsTunables,
   SlideTunables,
   StepUpSizingTunables,
   Tunables,
@@ -184,18 +197,15 @@ export class Step7PartNotBuiltError extends Error {
  * its `men`, under LOOKS, under FIRST_LOOK, arm J2, or with no registration), SIDESTEP (2.4:
  * `sidestep`, alone as arm J3, or in the alarm's tables), SLIDE_POCKET with D15's tie (2.5: `slide`,
  * alone as arm J4, or in the alarm's tables; `tieBreak`), so J2RW plays, the step-up sized
- * by the drop (2.6: `stepUpSizing`, alone as arm J5), and the ranked contact choice (2.7:
- * `contactChoice`, alone as arm J6). Every part named below is still refused by name, so J0 and JF
- * wait for 2.8 (their `signs`).
+ * by the drop (2.6: `stepUpSizing`, alone as arm J5), the ranked contact choice (2.7:
+ * `contactChoice`, alone as arm J6) and the rating signs (2.8: `signs`, alone as arm J7), so J0
+ * plays. Every part named below is still refused by name: the registration ONE_ROLL (2.9, arm J10)
+ * and the feel's parts, so JF waits for its guess (2.12).
  */
 export function assertStep7Built(sight: SightTunables | undefined, feel: FeelTunables | undefined): void {
   if (sight !== undefined) {
     const kind = sight.registration?.kind;
     if (kind === "ONE_ROLL") throw new Step7PartNotBuiltError("the registration ONE_ROLL (pocket.sight.registration)", "§2.9, arm J10");
-    const parts: readonly (readonly [keyof SightTunables, string])[] = [["signs", "§2.8"]];
-    for (const [leaf, section] of parts) {
-      if (sight[leaf] !== undefined) throw new Step7PartNotBuiltError(`pocket.sight.${leaf}`, section);
-    }
   }
   if (feel !== undefined) {
     if (feel.guess !== "TRUTH") throw new Step7PartNotBuiltError("his guess (pocket.feel.guess POCKET_FEEL)", "§2.12");
@@ -565,6 +575,11 @@ export interface ApproachTableArgs {
    * all, and never toward a registered live threat). Left out, a SLIDE_POCKET row is not offered.
    */
   readonly slideOffered?: boolean;
+  /**
+   * 2.8 (AM-20 `signs`): the rating signs, when the play's sight block carries them: a HOLD row's
+   * appeal is its spec without the poise term (`holdAppealUnderSigns`). Left out, each row's own spec.
+   */
+  readonly signs?: SignsTunables;
 }
 
 /**
@@ -575,7 +590,9 @@ export interface ApproachTableArgs {
  * allows it. Ties keep the written order, THROWAWAY last (a stable sort). 2.4: SIDESTEP only against a
  * man he is eligible to sidestep (`sidestepAgainst`), and in ARC's table only with the climb lane
  * shut (AM-20: "SIDESTEP 40 when the lane is shut"). 2.5: SLIDE_POCKET only when a slide is open
- * (`slideOffered`), at its row's base and slope -2, with no rating term.
+ * (`slideOffered`), at its row's base and slope -2, with no rating term. 2.8: under the signs
+ * (`signs`) a HOLD row's poise term leaves its appeal (`holdAppealUnderSigns`); every other row as
+ * filed.
  */
 export function rankApproachTable(a: ApproachTableArgs): SightResponseAppeal[] {
   const movement = a.tunables.pocketMovement;
@@ -587,7 +604,8 @@ export function rankApproachTable(a: ApproachTableArgs): SightResponseAppeal[] {
     if (response === "SLIDE_POCKET" && a.slideOffered !== true) continue;
     if (response === "SIDESTEP" && (a.sidestepAgainst === undefined || (a.sidestepAgainst === "ARC" && canClimb))) continue;
     if (response === "ESCAPE" && a.escapeAvailable === false) continue;
-    let appeal = appealFrom(a.tunables, a.qb, row.appeal, a.urgency);
+    const spec: AppealSpec = response === "STAND_IN" && a.signs !== undefined ? holdAppealUnderSigns(row.appeal) : row.appeal;
+    let appeal = appealFrom(a.tunables, a.qb, spec, a.urgency);
     if (response === "ESCAPE" && !canClimb) appeal += movement.appeal.escape.noClimbLaneBonus;
     scored.push({ response, appeal });
   }
@@ -973,6 +991,23 @@ export interface ContactSidestepArgs {
 export function contactSidestepAppeal(a: ContactSidestepArgs): number | undefined {
   if (a.tables === undefined) return appealFrom(a.tunables, a.qb, a.sidestep.appeal, a.urgency);
   return a.tables[a.approach].find((row) => row.option === "SIDESTEP")?.appeal.base;
+}
+
+// --- 2.8, the rating signs -------------------------------------------------------------------------
+
+/**
+ * 2.8 (AM-20 `signs`; plan §2.8; ADR:849-855, "Poise is accuracy under pressure and no longer raises
+ * the stand-in appeal"): HOLD's appeal under the signs, its spec with every term on the poise rating
+ * taken out (read by registry id). The base, the urgency slope and every other term stay, the
+ * pocketPatience term among them (question 11's named exception), so HOLD moves by
+ * -round((poise - 70)/2) at a divisor of 2: +20 at poise 30, +10 at 50, +5 at 60, 0 at 70 and -10 at
+ * 90 (INFERRED, critique 2 item 1). The same spec when it has no poise term. The caller hands it
+ * today's stand-in (`pocketMovement.appeal.standIn`, today's list's STAND_IN) or a table's HOLD row
+ * (`rankApproachTable`). No die.
+ */
+export function holdAppealUnderSigns(spec: AppealSpec): AppealSpec {
+  const terms = spec.terms.filter((term) => (ATTR as Readonly<Record<string, AttrId>>)[term.attr] !== ATTR.poise);
+  return terms.length === spec.terms.length ? spec : { base: spec.base, terms, perUrgencyStep: spec.perUrgencyStep };
 }
 
 // --- the book: his sight, rusher by rusher -----------------------------------------------------

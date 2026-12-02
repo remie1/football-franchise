@@ -136,6 +136,7 @@ import {
   recorder7,
   withDeclaredAlignments,
   withStep7,
+  withTraitSecondsBack,
 } from "./step7Fixtures.js";
 import type { Step7Record } from "./step7Fixtures.js";
 
@@ -288,14 +289,23 @@ function played(arm: Arm, fixture: string, build: Build, seed: string): Played {
 /**
  * Slide-sooner's own plays: the looks at the hard target with the slide and no climbs (so clean slides come
  * with no man registered and others live), on the fixtures whose card gives each man a side, many seeds.
+ * Each carries the trait's half second back on the budget's base seconds (`withTraitSecondsBack`, a test
+ * value): 2.8 leaves the pocketAwareness trait's budget term out under the looks, the fixtures' qb1 holds
+ * the trait, and without the half second none of these seeds brings a man sooner (MEASURED, part-2.8.md).
  */
 const sided = (name: string): boolean => name.startsWith("front") || name.startsWith("lopsided rush");
 const SOONER_FIXTURES: Fixtures = H0_FIXTURES.filter(([name]) => sided(name));
 const SOONER_ARMS: readonly Arm[] = [
-  { name: "the looks at a hard target with the slide and no climbs, pictured", tunables: noClimbs(HARD_LOOKS_SLIDE_TUNABLES), base: noClimbs(S7_TUNABLES), fixtures: SOONER_FIXTURES, kind: "LOOKS" },
+  {
+    name: "the looks at a hard target with the slide and no climbs, pictured",
+    tunables: withTraitSecondsBack(noClimbs(HARD_LOOKS_SLIDE_TUNABLES)),
+    base: noClimbs(S7_TUNABLES),
+    fixtures: SOONER_FIXTURES,
+    kind: "LOOKS",
+  },
   {
     name: "the looks at a hard target with the slide and no climbs on shape S",
-    tunables: noClimbs(withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: { ...SIGHT_LOOKS_SLIDE, registration: { ...LOOKS_FILED, target: 100 } } })),
+    tunables: withTraitSecondsBack(noClimbs(withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: { ...SIGHT_LOOKS_SLIDE, registration: { ...LOOKS_FILED, target: 100 } } }))),
     base: noClimbs(S7W_TUNABLES),
     fixtures: PASS_FIXTURES.filter(([name]) => sided(name)),
     kind: "LOOKS",
@@ -697,7 +707,8 @@ describe("ADR-089 step 7, 2.5: SLIDE_POCKET in play (J4, J2RW, under the looks, 
         }
       }
     }
-    // MEASURED on these seeds (part-2.5.md): 4 men brought sooner, all in SOONER_ARMS's plays.
+    // MEASURED on these seeds (part-2.5.md): 4 men brought sooner, all in SOONER_ARMS's plays; the same 4 with the
+    // trait's half second back since 2.8, and none without it (part-2.8.md).
     expect(sooner).toBeGreaterThan(0);
   });
 

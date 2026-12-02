@@ -114,6 +114,7 @@ import {
   contactSidestepAppeal,
   contactThrowawayOpen,
   dodgeDelaySeconds,
+  holdAppealUnderSigns,
   mustActSetter,
   pushRegistrationTick,
   rankApproachTable,
@@ -688,6 +689,14 @@ export function simulatePassPlayWith(
    * 6's bar on a throwaway on a contest tick stands (`inPocketThrowaway`).
    */
   const contactRules = sightOn ? sightRules?.contactChoice : undefined;
+  /**
+   * 2.8 (plan §2.8; AM-20 `signs`): the rating signs, when the sight block carries them: poise leaves
+   * HOLD's appeal wherever HOLD is ranked, today's list's STAND_IN (`ownList`) and a table's HOLD row
+   * (`tablePick`), through `holdAppealUnderSigns`. No book and no die of its own: alone (arm J7) the
+   * picks run on today's dice with HOLD's appeal moved. Without it every HOLD appeal is as filed. The
+   * trait counted once is the LOOKS registration's (`looks`, at the budget below), not this leaf's.
+   */
+  const signsRules = sightOn ? sightRules?.signs : undefined;
   const sightBook =
     looks === undefined && alarmRules === undefined && sidestepRules === undefined
       ? undefined
@@ -753,7 +762,11 @@ export function simulatePassPlayWith(
   const system = calls.offense.readSystem;
   // ADR-089 step 5a (item d): a `let` only so that a clean move can restate it (`resetAfterMove`,
   // under `pocket.cleanPocket` only); every other rule set never writes it after this line.
-  let budgetSeconds = timeBudgetSeconds(tunables, qb, system);
+  // ADR-089 step 7 (plan §2.8; AM-20 `signs`; ADR:808): THE TRAIT COUNTED ONCE. Under the LOOKS
+  // registration the pocketAwareness trait's +10 is in every look (`sim/sight.ts`), so its 0.5 s budget
+  // term is left out here; every other rule set (`legacy`, every bundle of steps 1 to 6, FIRST_LOOK's
+  // arm J2, no registration, every part-alone arm) keeps it, as today.
+  let budgetSeconds = timeBudgetSeconds(tunables, qb, system, looks === undefined ? {} : { traitTerm: false });
   const maxReads = maxReadsFor(tunables, system);
   const throwThreshold = throwThresholdFor(tunables, system);
   // ---- ADR-068 step 1 / ADR-070 §3: the coverage read ---------------------------------
@@ -3070,7 +3083,8 @@ export function simulatePassPlayWith(
      * 2.3 (AM-20 `approachTables`; ADR:822-827): a pick ranked over an approach's table at `urgency`, on
      * the threats he has registered (`read`), with today's climb lane, throwaway rule and escape cap.
      * 2.4: its SIDESTEP row only against `against`, the man `sidestepTarget` gives. 2.5: its
-     * SLIDE_POCKET row only when `slide` (a slide open off the man the pick reads).
+     * SLIDE_POCKET row only when `slide` (a slide open off the man the pick reads). 2.8: under the
+     * signs its HOLD row without the poise term.
      */
     const tablePick = (
       table: readonly AlarmTableEntry[],
@@ -3095,6 +3109,7 @@ export function simulatePassPlayWith(
           ...(escapeCap === undefined ? {} : { escapeAvailable: escapeLeft(escapeCap, escapesSpent) }),
           ...(against?.approach === undefined ? {} : { sidestepAgainst: against.approach }),
           ...(slide ? { slideOffered: true } : {}),
+          ...(signsRules === undefined ? {} : { signs: signsRules }),
         }),
         urgency,
         movementRng: dice,
@@ -3252,7 +3267,7 @@ export function simulatePassPlayWith(
        * must act joins today's list at its own appeal (`rankWithSidestep`), on today's die; 2.5 (AM-20
        * `slide`, arm J4): so does a SLIDE_POCKET open off him, at its own appeal (`rankWithSlide`); with
        * neither open, today's pick as it was. The throwaway rule is read here only, where today's list
-       * reads it.
+       * reads it. 2.8 (AM-20 `signs`, arm J7): under the signs today's STAND_IN loses its poise term.
        */
       const ownList = (dice: Rng): PocketMovementOutcome<SightResponse> => {
         const pickArgs = {
@@ -3266,6 +3281,8 @@ export function simulatePassPlayWith(
           throwawayAvailable: inPocketThrowaway(),
           // ADR-089 step 6 (plan §2.3): under the cap no ESCAPE once his one escape is spent.
           ...(escapeCap === undefined ? {} : { escapeAvailable: escapeLeft(escapeCap, escapesSpent) }),
+          // ADR-089 step 7 (plan §2.8): under the signs STAND_IN's appeal without the poise term.
+          ...(signsRules === undefined ? {} : { standIn: holdAppealUnderSigns(tunables.pocketMovement.appeal.standIn) }),
         };
         const sidestepAppeal = against === undefined || sidestepRules === undefined ? undefined : sidestepRules.appeal;
         const slideAppeal = slideOff === undefined || slideRules === undefined ? undefined : slideRules.appeal;

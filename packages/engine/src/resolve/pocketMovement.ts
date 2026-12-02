@@ -98,6 +98,12 @@ export interface PocketMovementArgs {
    * leave it, ESCAPE is offered as today.
    */
   readonly escapeAvailable?: boolean;
+  /**
+   * ADR-089 step 7 (plan §2.8, AM-20 `signs`): STAND_IN's appeal when the caller states it (the
+   * `signs` leaf's, `sim/sight.ts`'s `holdAppealUnderSigns`: poise out of its terms). Left out, as
+   * every rule set but that leaf leaves it, `pocketMovement.appeal.standIn` as today.
+   */
+  readonly standIn?: AppealSpec;
   readonly movementRng: Rng;
 }
 
@@ -197,6 +203,8 @@ export function rankResponses(args: {
    * leaves it, it is the tick's own, from the nearest threat's time to arrival, as today.
    */
   readonly urgency?: number;
+  /** ADR-089 step 7 (plan §2.8): STAND_IN's appeal when the caller states it (the `signs` leaf's); left out, today's. */
+  readonly standIn?: AppealSpec;
 }): { readonly ranked: readonly ResponseAppeal[]; readonly urgency: number } {
   const { tunables } = args;
   const t = tunables.pocketMovement;
@@ -209,7 +217,7 @@ export function rankResponses(args: {
     if (response === "STEP_UP" && !canClimb) continue;
     if (response === "THROWAWAY" && !args.throwawayAvailable) continue;
     if (response === "ESCAPE" && args.escapeAvailable === false) continue;
-    const spec: AppealSpec = t.appeal[key];
+    const spec: AppealSpec = response === "STAND_IN" && args.standIn !== undefined ? args.standIn : t.appeal[key];
     let appeal = appealFrom(tunables, args.qb, spec, urgency);
     // The bonus that makes interior pressure hurt: with the climb lane gone,
     // leaving is the only way to buy space, so a mobile QB reaches for it.

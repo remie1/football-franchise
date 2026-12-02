@@ -22,7 +22,10 @@
  *    the alarm play (`pocketAlarm.test.ts`), since 2.4 the sidestep (`pocketSidestep.test.ts`), since
  *    2.5 the slide and D15's tie (`pocketSlide.test.ts`), so J2RW plays, since 2.6 the step-up's
  *    sizing (`pocketStepUp.test.ts`), since 2.7 the contact choice (`pocketContactChoice.test.ts`),
- *    and J0 and JF wait for the signs (2.8).
+ *    since 2.8 the signs (`pocketSigns.test.ts`), so J0 plays, and JF waits for his guess (2.12).
+ *    Since 2.8 a tree with the looks leaves the pocketAwareness trait's budget term out (the trait
+ *    counted once), so a base without the looks is paired with it with the term at 0 too
+ *    (`withoutTraitBudget`: the fixtures' qb1 holds the trait).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRng, getAttr, playerId } from "@ff/contracts";
@@ -82,6 +85,7 @@ import {
   recorder7,
   withDeclaredAlignments,
   withStep7,
+  withoutTraitBudget,
 } from "./step7Fixtures.js";
 import type { Step7Play, Step7Record } from "./step7Fixtures.js";
 
@@ -1002,16 +1006,19 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
     let looks = 0;
     let same = 0;
     let moved = 0;
-    const s7w = withOuts(S7W_TUNABLES, OUTS_UNSEEN);
     const h0 = withOuts(S7_TUNABLES, OUTS_UNSEEN);
+    // The bases leave the pocketAwareness trait's budget term out: since 2.8 the looks do (the trait counted
+    // once), and qb1 holds the trait, so a base with the term would stand him in the pocket half a second longer.
+    const s7wBase = withoutTraitBudget(withOuts(S7W_TUNABLES, OUTS_UNSEEN));
+    const h0Base = withoutTraitBudget(h0);
     const fronts: readonly (readonly [string, () => { state: MatchGameState; calls: PlayCalls }])[] = [["front +2", () => toPlay(frontWithPicture({ extras: 2 }))]];
     const pairs: readonly (readonly [Tunables, Tunables, readonly (readonly [string, () => { state: MatchGameState; calls: PlayCalls }])[]])[] = [
-      [j1At(ALWAYS), s7w, PASS_FIXTURES],
-      [withStep7(h0, { sight: { registration: looksAt(ALWAYS) } }), h0, fronts],
-      [J1_TUNABLES, s7w, PASS_FIXTURES],
-      [J1_H0, h0, fronts],
-      [j1At(NEVER_REGISTERS), s7w, PASS_FIXTURES],
-      [withStep7(h0, { sight: { registration: looksAt(NEVER_REGISTERS) } }), h0, fronts],
+      [j1At(ALWAYS), s7wBase, PASS_FIXTURES],
+      [withStep7(h0, { sight: { registration: looksAt(ALWAYS) } }), h0Base, fronts],
+      [J1_TUNABLES, s7wBase, PASS_FIXTURES],
+      [J1_H0, h0Base, fronts],
+      [j1At(NEVER_REGISTERS), s7wBase, PASS_FIXTURES],
+      [withStep7(h0, { sight: { registration: looksAt(NEVER_REGISTERS) } }), h0Base, fronts],
     ];
     for (const [arm, base, scenarios] of pairs) {
       for (const [fixture, build] of scenarios) {
@@ -1063,7 +1070,7 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
     expect(refused).toBeGreaterThan(5);
   });
 
-  it("assertStep7Built: no block, an empty sight block, the feel at the truth, the looks and their readers' leaves (arms J8 and J9), FIRST_LOOK and the alarm (arm J2, its men, under the looks or none), the sidestep (arm J3, alone or with the alarm), the slide with D15's tie (arm J4, J2RW's block), the step-up's sizing (arm J5) and the contact choice (arm J6) pass; each part not built is named", () => {
+  it("assertStep7Built: no block, an empty sight block, the feel at the truth, the looks and their readers' leaves (arms J8 and J9), FIRST_LOOK and the alarm (arm J2, its men, under the looks or none), the sidestep (arm J3, alone or with the alarm), the slide with D15's tie (arm J4, J2RW's block), the step-up's sizing (arm J5), the contact choice (arm J6) and the signs (arm J7, and J0's whole block) pass; each part not built is named", () => {
     expect(() => assertStep7Built(undefined, undefined)).not.toThrow();
     expect(() => assertStep7Built({}, FEEL_TRUTH)).not.toThrow();
     expect(() => assertStep7Built(SIGHT_LOOKS, FEEL_TRUTH)).not.toThrow();
@@ -1114,14 +1121,18 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
         stepUpSizing: STEP_UP_SIZING_FILED,
         contactChoice: CONTACT_CHOICE_FILED,
       },
+      // 2.8: the signs alone (arm J7), under the looks, beside the contact choice, and J0's whole block (every
+      // first-half part).
+      { signs: { poiseOffHold: true } },
+      { registration: LOOKS_FILED, signs: { poiseOffHold: true } },
+      { contactChoice: CONTACT_CHOICE_FILED, signs: { poiseOffHold: true } },
+      J0_TUNABLES.pocket.sight!,
     ];
     for (const block of built) expect(() => assertStep7Built(block, FEEL_TRUTH), JSON.stringify(block)).not.toThrow();
-    // J0's block carries every first-half part: since 2.7 the first not built is the signs (2.8).
-    expect(() => assertStep7Built(J0_TUNABLES.pocket.sight!, FEEL_TRUTH)).toThrow("pocket.sight.signs is not built yet (step-7 plan §2.8)");
+    // ONE_ROLL (2.9) is refused by name, with the signs or without them.
     const sight: readonly (readonly [SightTunables, string])[] = [
       [{ registration: ONE_ROLL_FILED }, "the registration ONE_ROLL (pocket.sight.registration) is not built yet (step-7 plan §2.9, arm J10)"],
-      [{ signs: { poiseOffHold: true } }, "pocket.sight.signs is not built yet (step-7 plan §2.8)"],
-      [{ contactChoice: CONTACT_CHOICE_FILED, signs: { poiseOffHold: true } }, "pocket.sight.signs is not built yet (step-7 plan §2.8)"],
+      [{ registration: ONE_ROLL_FILED, signs: { poiseOffHold: true } }, "the registration ONE_ROLL (pocket.sight.registration) is not built yet (step-7 plan §2.9, arm J10)"],
     ];
     for (const [block, words] of sight) {
       expect(() => assertStep7Built(block, undefined), words).toThrow(Step7PartNotBuiltError);
@@ -1134,16 +1145,16 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
       [{ guess: "TRUTH", boxFeel: "TRUTH", hemmed: HEMMED_FILED, grounding: "COUNT" } as FeelTunables, "the hemmed-in pick (pocket.feel.hemmed) is not built yet (step-7 plan §2.14)"],
     ];
     for (const [block, words] of feel) expect(() => assertStep7Built({}, block), words).toThrow(words);
+    // JF's tree: J0's block, which now passes, with the feel, whose first part not built is his guess (2.12).
+    expect(() => assertStep7Built(JF_TUNABLES.pocket.sight!, JF_TUNABLES.pocket.feel!)).toThrow("his guess (pocket.feel.guess POCKET_FEEL) is not built yet (step-7 plan §2.12)");
   });
 
   it("a play under a tree carrying a part not built yet is refused when it starts, before any event, its recorder untouched; the gate's own refusals come first", () => {
     const { state, calls } = buildScenario();
     const declared = withDeclaredAlignments(state, calls, J1_TUNABLES);
     const notBuilt: readonly (readonly [string, Tunables])[] = [
-      ["J0", J0_TUNABLES],
       ["JF", JF_TUNABLES],
       ["ONE_ROLL", withStep7(S7W_TUNABLES, { sight: { registration: ONE_ROLL_FILED } })],
-      ["signs", withStep7(S7W_TUNABLES, { sight: { signs: { poiseOffHold: true } } })],
       ["the feel's hemmed-in pick", withStep7(S7W_TUNABLES, { sight: {}, feel: { guess: "TRUTH", boxFeel: "TRUTH", hemmed: HEMMED_FILED } })],
     ];
     for (const [name, t] of notBuilt) {
@@ -1151,8 +1162,15 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
       expect(() => simulatePassPlayWith(state, declared, "not-built", t, { petitions: GRANTED_S7, step7Recorder: r }), name).toThrow(Step7PartNotBuiltError);
       expect(r.records, name).toEqual([]);
     }
-    // An ungated part is refused with the build's own petitions too: a game could carry it, so it must not play as if it were off.
-    expect(() => simulatePassPlay(state, declared, "not-built", withStep7(S7W_TUNABLES, { sight: { signs: { poiseOffHold: true } } }))).toThrow("pocket.sight.signs is not built yet");
+    // Since 2.8 every part not built is gated: under the build's own petitions the gate refuses it first, by its
+    // petition (ONE_ROLL's looks by P13), so no game carries it as if it were off.
+    expect(() => simulatePassPlay(state, declared, "not-built", withStep7(S7W_TUNABLES, { sight: { registration: ONE_ROLL_FILED } }))).toThrow(
+      "the registration ONE_ROLL (pocket.sight.registration) is refused until petition P13 is in contracts",
+    );
+    // Since 2.8 the signs alone (arm J7), ungated (they write nothing contracts lacks), play under the build's own
+    // petitions, and J0's tree plays under its own petitions granted.
+    expect(() => simulatePassPlay(state, declared, "not-built", withStep7(S7W_TUNABLES, { sight: { signs: { poiseOffHold: true } } }))).not.toThrow();
+    expect(() => simulatePassPlayWith(state, withDeclaredAlignments(state, calls, J0_TUNABLES), "not-built", J0_TUNABLES, { petitions: GRANTED_S7, step7Recorder: recorder7() })).not.toThrow();
     // Since 2.7 the contact choice alone plays under its petitions granted, and the gate refuses it by P13 under the build's own.
     const j6 = withStep7(S7W_TUNABLES, { sight: { contactChoice: CONTACT_CHOICE_FILED } });
     expect(() => simulatePassPlayWith(state, declared, "not-built", j6, { petitions: GRANTED_S7, step7Recorder: recorder7() })).not.toThrow();

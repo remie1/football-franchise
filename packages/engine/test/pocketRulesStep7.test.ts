@@ -24,8 +24,10 @@
  *    it with one, in the petitions' key order; the recorder reaches the play's log through
  *    `simulatePassPlayWith`'s `under`: granted, J1's looks reach it, and a play whose every look
  *    registers him EARLY is the play without the block (2.2's readers move the stream only through a
- *    man he has not registered or registered LATE), J0 and JF are refused at the play's start by the
- *    first part not built yet, and the all-off tree is the step-6 tree.
+ *    man he has not registered or registered LATE; the block's base with the pocketAwareness trait's
+ *    budget term at 0, as the looks leave it out since 2.8), J0 plays since 2.8 and JF is refused at
+ *    the play's start by the first part not built yet (his guess, 2.12), and the all-off tree is the
+ *    step-6 tree.
  * 8. The stand-in types are the petitions' text, so the lift is a type swap (type-level, `tsc` runs
  *    here).
  */
@@ -110,6 +112,7 @@ import {
   withDeclaredAlignments,
   withPushWindow,
   withStep7,
+  withoutTraitBudget,
 } from "./step7Fixtures.js";
 
 const OLDER_SETS: readonly { readonly name: string; readonly tunables: Tunables }[] = [
@@ -999,9 +1002,10 @@ describe("ADR-089 step 7: the log refuses what P13, P14, P15 and P22 add, unless
     expect(pocketFeelPayload(feel).testsAttrs).toEqual(["pocketFeel"]);
   });
 
-  it("the recorder reaches the play's log through simulatePassPlayWith's under; granted, J1's looks reach it, and where every look registers him EARLY the stream is the play without the block; J0 and JF are refused at the start", () => {
+  it("the recorder reaches the play's log through simulatePassPlayWith's under; granted, J1's looks reach it, and where every look registers him EARLY the stream is the play without the block; J0 plays and JF is refused at the start", () => {
     let looks = 0;
     let early = 0;
+    let j0Records = 0;
     for (const [fixture, build] of [
       ["base", buildScenario],
       ["bull rush", buildBullRushScenario],
@@ -1009,7 +1013,8 @@ describe("ADR-089 step 7: the log refuses what P13, P14, P15 and P22 add, unless
       const { state, calls } = build();
       const declared = withDeclaredAlignments(state, calls, J1_TUNABLES);
       for (const seed of ["s7-e1-a", "s7-e1-b", "s7-e1-c", "s7-e1-d"]) {
-        const without = JSON.stringify(simulatePassPlayWith(state, declared, seed, S7W_UNSEEN, { petitions: GRANTED_S7 }).events);
+        // The base leaves the pocketAwareness trait's budget term out, as the looks do since 2.8 (qb1 holds the trait).
+        const without = JSON.stringify(simulatePassPlayWith(state, declared, seed, withoutTraitBudget(S7W_UNSEEN), { petitions: GRANTED_S7 }).events);
         // 2.1 and 2.2 built: J1's looks are records, and they move the stream only through a man he has not
         // registered or registered LATE (the readers); a play whose every look registers him EARLY is unmoved.
         const j1 = playS7(state, declared, seed, J1_TUNABLES);
@@ -1019,15 +1024,15 @@ describe("ADR-089 step 7: the log refuses what P13, P14, P15 and P22 add, unless
           early += 1;
         }
         looks += j1.records.length;
-        // J0 and JF carry parts not built yet: refused when the play starts, the recorder untouched.
-        // Since 2.7 the first of them is the signs (their alarm, sidestep, slide, tie, step-up's sizing and contact choice play).
-        for (const t of [J0_TUNABLES, JF_TUNABLES]) {
-          const r = recorder7();
-          const play = (): unknown => simulatePassPlayWith(state, declared, seed, t, { petitions: GRANTED_S7, step7Recorder: r });
-          expect(play, `${fixture} ${seed}`).toThrow(Step7PartNotBuiltError);
-          expect(play, `${fixture} ${seed}`).toThrow("pocket.sight.signs is not built yet (step-7 plan §2.8)");
-          expect(r.records).toEqual([]);
-        }
+        // Since 2.8 J0's every part is built: it plays, granted, its looks in its recorder. JF carries the feel,
+        // whose first part not built is his guess: refused when the play starts, the recorder untouched.
+        const j0 = playS7(state, withDeclaredAlignments(state, calls, J0_TUNABLES), seed, J0_TUNABLES);
+        j0Records += j0.records.length;
+        const r = recorder7();
+        const play = (): unknown => simulatePassPlayWith(state, declared, seed, JF_TUNABLES, { petitions: GRANTED_S7, step7Recorder: r });
+        expect(play, `${fixture} ${seed}`).toThrow(Step7PartNotBuiltError);
+        expect(play, `${fixture} ${seed}`).toThrow("his guess (pocket.feel.guess POCKET_FEEL) is not built yet (step-7 plan §2.12)");
+        expect(r.records).toEqual([]);
         // P-18c's tree under the build's own petitions is the step-6 tree under the same stamp.
         expect(JSON.stringify(simulatePassPlay(state, calls, seed, ALL_OFF_S7_TUNABLES)), `${fixture} ${seed}`).toBe(
           JSON.stringify(simulatePassPlay(state, calls, seed, S7W_TUNABLES)),
@@ -1037,6 +1042,9 @@ describe("ADR-089 step 7: the log refuses what P13, P14, P15 and P22 add, unless
     }
     expect(looks).toBeGreaterThan(0);
     expect(early).toBeGreaterThan(0);
+    // MEASURED on these eight plays: 12 records under J0. Two of the plays (base s7-e1-d, bull rush s7-e1-c)
+    // draw no look under J0 or J1, so the count is over the plays, not a play.
+    expect(j0Records).toBeGreaterThan(0);
   });
 });
 

@@ -39,12 +39,16 @@
  * arises only under the looks). `SIGHT_J5` is arm J5's (the step-up sized by the drop alone,
  * `STEP_UP_SIZING_FILED`), `J5_TUNABLES` on H0's tree and `J5W_TUNABLES` on `S7W_TUNABLES`;
  * `SIGHT_LOOKS_STEP_UP` is a test block with no arm, the looks with the step-up sizing (a step-up
- * brings an unregistered THROUGH man to the next tick only under the looks). A look
+ * brings an unregistered THROUGH man to the next tick only under the looks). `SIGHT_J7` is arm J7's
+ * (the rating signs alone), `J7_TUNABLES` on H0's tree and `J7W_TUNABLES` on `S7W_TUNABLES`;
+ * `SIGHT_J0_BUILT` is J0's block without the signs, the tree the signs are paired against. A look
  * asserts that the card declared the alignment it reads (step-7 plan §2.1), and the hand-built
  * fixtures leave it out, so `withDeclaredAlignments` declares on each rusher the alignment the engine
  * resolves for him anyway: the same play.
  */
-import type { MatchEventEnvelope } from "@ff/contracts";
+import { setAttr } from "@ff/contracts";
+import type { MatchEventEnvelope, PlayerState } from "@ff/contracts";
+import { ATTR } from "../src/attrs.js";
 import type {
   BoxFeelPayload,
   PocketFeelPayload,
@@ -225,6 +229,40 @@ export function withStep7(base: Tunables, blocks: { readonly sight?: unknown; re
   };
 }
 
+/**
+ * `base` with the pocketAwareness trait's budget term at 0 s: the budget a tree with the LOOKS
+ * registration plays (2.8, the trait counted once: its +10 is in every look instead), so a tree without
+ * the looks can be paired with one with them, budget for budget, for a passer who holds the trait (the
+ * fixtures' qb1 does).
+ */
+export function withoutTraitBudget(base: Tunables): Tunables {
+  // The tunables' type holds the literal 0.5 (they are `as const`); 0 is a test value, hence the cast.
+  return { ...base, qb: { ...base.qb, pressureSensing: { ...base.qb.pressureSensing, pocketAwarenessBudgetSeconds: 0 } } } as unknown as Tunables;
+}
+
+/**
+ * `base` with the pocketAwareness trait's budget term added to the budget's base seconds (a test value):
+ * under the LOOKS registration (2.8, the term left out) a passer who holds the trait (the fixtures' qb1
+ * does) then stands in the pocket as long as he did before 2.8, for the tests whose rare plays were
+ * measured then (slide-sooner, pocketSlide.test.ts and P-18's wired test).
+ */
+export function withTraitSecondsBack(base: Tunables): Tunables {
+  const baseSeconds = base.qb.timeBudget.baseSeconds + base.qb.pressureSensing.pocketAwarenessBudgetSeconds;
+  // The tunables' type holds the literal 2.5 (they are `as const`); the sum is a test value, hence the cast.
+  return { ...base, qb: { ...base.qb, timeBudget: { ...base.qb.timeBudget, baseSeconds } } } as unknown as Tunables;
+}
+
+/** `state` with its quarterback's ratings changed (test values), each by its registry id. */
+export function withQbRatings(state: MatchGameState, values: Partial<Readonly<Record<keyof typeof ATTR, number>>>): MatchGameState {
+  const id = String(state.quarterback);
+  const qb = state.players[id];
+  if (qb === undefined) throw new Error("withQbRatings: the state has no quarterback");
+  let map = qb.attributes.values;
+  for (const [key, value] of Object.entries(values) as [keyof typeof ATTR, number][]) map = setAttr(map, ATTR[key], value);
+  const players: Record<string, PlayerState> = { ...state.players, [id]: { ...qb, attributes: { ...qb.attributes, values: map } } };
+  return { ...state, players };
+}
+
 /** `base` with its beat clock given the push window (step 1's, PUSH 1 to 14 for 1.0 s). */
 export function withPushWindow(base: Tunables): Tunables {
   return { ...base, passRush: { ...base.passRush, beatClock: BEAT_CLOCK_WITH_WINDOW } };
@@ -311,11 +349,18 @@ export const SIGHT_J6: SightTunables = Object.freeze({ contactChoice: CONTACT_CH
 export const J6_TUNABLES: Tunables = withStep7(S7_TUNABLES, { sight: SIGHT_J6 });
 /** J6's block on `S7W_TUNABLES`. */
 export const J6W_TUNABLES: Tunables = withStep7(S7W_TUNABLES, { sight: SIGHT_J6 });
+/** Arm J7's block: the rating signs, alone (poise leaves HOLD's appeal). */
+export const SIGHT_J7: SightTunables = Object.freeze({ signs: Object.freeze({ poiseOffHold: true as const }) });
+/** J7 on H0's tree (the signs alone). Needs the picture. */
+export const J7_TUNABLES: Tunables = withStep7(S7_TUNABLES, { sight: SIGHT_J7 });
+/** J7's block on `S7W_TUNABLES`. */
+export const J7W_TUNABLES: Tunables = withStep7(S7W_TUNABLES, { sight: SIGHT_J7 });
 /**
- * A test block, no arm: J0's block as built so far, every first-half part but the signs (2.8): the
- * contact choice meets the looks (a NEVER man has no choice), the alarm's tables (SIDESTEP at its table
- * base), the sidestep, the slide with D15's tie and the step-up sizing. On a tree with
- * `pocket.outs.caughtSeen` UNSEEN_IF_UNREGISTERED, as the looks need.
+ * A test block, no arm: J0's block without the signs (2.8), every other first-half part: the contact
+ * choice meets the looks (a NEVER man has no choice), the alarm's tables (SIDESTEP at its table base),
+ * the sidestep, the slide with D15's tie and the step-up sizing. Since 2.8 J0 itself plays; this block
+ * is the tree the signs are paired against. On a tree with `pocket.outs.caughtSeen`
+ * UNSEEN_IF_UNREGISTERED, as the looks need.
  */
 export const SIGHT_J0_BUILT: SightTunables = Object.freeze({
   registration: LOOKS_FILED,
