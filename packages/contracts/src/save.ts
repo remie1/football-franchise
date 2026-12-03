@@ -7,6 +7,7 @@ import type { FranchiseEventEnvelope } from "./events.js";
 import type { RelationshipView } from "./relationships.js";
 import type { OfficiatingCrew } from "./officials.js";
 import type { StaffMeeting } from "./meeting.js";
+import type { CallKind, Duty, DutyHolder, FranchiseMode, NewFranchise } from "./host.js";
 
 export const SAVE_FORMAT_VERSION = 1;
 
@@ -91,6 +92,25 @@ export interface SaveFile {
    * `legacy`, loads as `legacy`.
    */
   playedWith?: { caller: string; engineRules?: string };
+  /**
+   * ADR-098 H4: the player's franchise, as the game host keeps it. Absent in saves written by the
+   * command line, which have no player. `duties` says who holds each job; in the training season
+   * (Spec #13) `unlocked` lists the jobs already handed over, and `flags` are the story's own marks.
+   */
+  campaign?: {
+    mode: FranchiseMode;
+    team: NewFranchise["team"];
+    coachName: string;
+    seats: NewFranchise["seats"];
+    duties: { duty: Duty; holder: DutyHolder }[];
+    unlocked: Duty[];
+    flags: Record<string, string | number | boolean>;
+  };
+  /**
+   * ADR-098 H4: every call the player made, by game and play, so replaying a game from its seed and
+   * these answers gives the same events (ADR-098 §6.2, Iron Rule 4). Absent: no calls made.
+   */
+  calls?: { game: GameId; play: number; kind: CallKind; choice: string }[];
   /** Reserved for fantasy mode (Spec #10 §4 watch item) — petitioned in before v1 freeze. */
   leagueContext?: unknown;
 }

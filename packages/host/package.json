@@ -1,0 +1,20 @@
+{
+  "name": "@ff/host",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.test.json"
+  },
+  "dependencies": {
+    "@ff/calibration": "workspace:*",
+    "@ff/contracts": "workspace:*",
+    "@ff/franchise": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.21.5"
+  }
+}
