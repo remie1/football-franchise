@@ -671,6 +671,26 @@ describe("the dials (plan §1.2): refused here first, and by the engine, with th
     ["an empty table", (p) => void (p.sight.alarm.tables.PUSH = []), "pocket.sight.alarm.tables.PUSH must be a list of one or more rows"],
     ["an option its approach does not admit", (p) => void p.sight.alarm.tables.PUSH.push(row("STEP_UP")), "(the PUSH table) is STEP_UP, which is not one of HOLD, SLIDE_POCKET, ESCAPE"],
     ["an option named twice", (p) => void p.sight.alarm.tables.PUSH.push(row("HOLD")), "pocket.sight.alarm.tables.PUSH names HOLD twice"],
+    // HOLD is always there (ADR-089:831). Both validators read a table's HOLD after its rows and before the
+    // next table, so they give any tree the same first refusal; the cases after this one hold that order.
+    [
+      "a table without HOLD",
+      (p) => void (p.sight.alarm.tables.ARC = p.sight.alarm.tables.ARC.filter((r: { option: AlarmOption }) => r.option !== "HOLD")),
+      "pocket.sight.alarm.tables.ARC must name HOLD: HOLD is always there (ADR-089:831), the pick's option when no other is open",
+    ],
+    [
+      "a table without HOLD and a bad row in it: the row first",
+      (p) => void (p.sight.alarm.tables.PUSH = [row("STEP_UP")]),
+      "the option of pocket.sight.alarm.tables.PUSH[0] (the PUSH table) is STEP_UP, which is not one of HOLD, SLIDE_POCKET, ESCAPE",
+    ],
+    [
+      "a table without HOLD and a bad row in a later table: the HOLD first",
+      (p) => {
+        p.sight.alarm.tables.PUSH = p.sight.alarm.tables.PUSH.filter((r: { option: AlarmOption }) => r.option !== "HOLD");
+        p.sight.alarm.tables.ARC.push(row("SLIDE_POCKET"));
+      },
+      "pocket.sight.alarm.tables.PUSH must name HOLD",
+    ],
     ["a base that is not whole", (p) => void (p.sight.alarm.tables.PUSH[0].appeal.base = 60.5), "pocket.sight.alarm.tables.PUSH[0].appeal.base must be a whole number"],
     ["a term's rating not in the registry", (p) => void (p.sight.alarm.tables.PUSH[0].appeal.terms[0].attr = "nerve"), "is nerve, which is not a rating of the attribute registry (ATTRIBUTE_REGISTRY_V1)"],
     ["a term's divisor 0", (p) => void (p.sight.alarm.tables.PUSH[0].appeal.terms[0].divisor = 0), "pocket.sight.alarm.tables.PUSH[0].appeal.terms[0].divisor must not be 0"],

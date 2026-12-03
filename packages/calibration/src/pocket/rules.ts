@@ -592,7 +592,7 @@ export type LooksRegistration = Extract<SightRegistration, { readonly kind: "LOO
 export type OneRollRegistration = Extract<SightRegistration, { readonly kind: "ONE_ROLL" }>;
 /** What a NEVER man's arrival leaves him (plan §2.2): no choice, or the literal reading (J9). */
 export type NeverReading = LooksRegistration["never"];
-/** What the LATE read penalty counts (plan §2.2): the physical status, or registered threats only (J8). */
+/** The status the pocket's read penalty reads (plan §2.2): the physical status, or registered threats only (J8). */
 export type ReadPenaltyReading = LooksRegistration["readPenalty"];
 /** A live man's `seen` under sight (plan §2.2). */
 export type SightSeen = LooksRegistration["seen"];
@@ -2140,20 +2140,20 @@ function assertDials(tunables: Tunables, where: string): void {
  * registration's kind from its closed set, each leaf outside it refused by name, every admitted leaf
  * required, the targets whole, the fixed terms exactly their CHOSEN values and the readings from their
  * closed sets; the alarm's four tables, each a list of one or more rows, each option one its approach
- * admits and none twice; each part's leaf exactly its CHOSEN dials; every appeal an `appealFrom` spec
- * (whole base and slope, each term a rating of the attribute registry with a divisor other than 0);
- * and a table naming SLIDE_POCKET or SIDESTEP only with that part. The feel block: the guess and the
- * box feel required, each from its closed set, the tick reading and the miss sizes present exactly
- * when the guess is from pocketFeel, the box answer and the wrong-feel chance exactly when the box
- * feel is, the box feel and the grounding answer each only with the hemmed-in pick. Then the engine's
- * cross-block refusals: the sight block's `seen` and the outs block's `caughtSeen` agree by registration
- * (ruling G): SEEN with neither LOOKS nor ONE_ROLL, and UNSEEN_IF_UNREGISTERED only with a registration
- * that rolls (LOOKS or ONE_ROLL); and the contact choice needs the contact block, with the contest
- * after the throw. A block with no part (sight) or at the truth (feel) is accepted. First of all, on a
- * tree carrying a step-7 block, the engine's refusal that comes between the outs block's checks and
- * the sight block's: the caught escape as contact without the contact block. It is restated here, not
- * with step 6's dials, so a step-7 tree is refused in the engine's order and words while every step-6
- * tree keeps the verdict step 6 gave it.
+ * admits and none twice, and each names HOLD; each part's leaf exactly its CHOSEN dials; every appeal an
+ * `appealFrom` spec (whole base and slope, each term a rating of the attribute registry with a divisor
+ * other than 0); and a table naming SLIDE_POCKET or SIDESTEP only with that part. The feel block: the
+ * guess and the box feel required, each from its closed set, the tick reading and the miss sizes present
+ * exactly when the guess is from pocketFeel, the box answer and the wrong-feel chance exactly when the
+ * box feel is, the box feel and the grounding answer each only with the hemmed-in pick. Then the
+ * engine's cross-block refusals: the sight block's `seen` and the outs block's `caughtSeen` agree by
+ * registration (ruling G): SEEN with neither LOOKS nor ONE_ROLL, and UNSEEN_IF_UNREGISTERED only with a
+ * registration that rolls (LOOKS or ONE_ROLL); and the contact choice needs the contact block, with the
+ * contest after the throw. A block with no part (sight) or at the truth (feel) is accepted. First of
+ * all, on a tree carrying a step-7 block, the engine's refusal that comes between the outs block's
+ * checks and the sight block's: the caught escape as contact without the contact block. It is restated
+ * here, not with step 6's dials, so a step-7 tree is refused in the engine's order and words while every
+ * step-6 tree keeps the verdict step 6 gave it.
  */
 function assertStep7Dials(tunables: Tunables, where: string): void {
   const sight: unknown = tunables.pocket.sight;
@@ -2247,7 +2247,7 @@ function assertStep7Dials(tunables: Tunables, where: string): void {
     exactObject(r["closeness"], LOOK_CLOSENESS, leaf("closeness"), "CHOSEN, AM-4");
     exactObject(r["latePenalty"], LOOK_LATE_PENALTY, leaf("latePenalty"), "ADR-089:793, one read fewer");
     oneOf(r["never"], NEVER_READINGS, `what a NEVER man's arrival leaves him (${leaf("never")})`);
-    oneOf(r["readPenalty"], READ_PENALTY_READINGS, `what the LATE read penalty counts (${leaf("readPenalty")})`);
+    oneOf(r["readPenalty"], READ_PENALTY_READINGS, `the status the pocket's read penalty reads (${leaf("readPenalty")})`);
     oneOf(r["seen"], SIGHT_SEEN, `a live man's seen (${leaf("seen")})`);
   };
   const checkAlarm = (block: unknown): readonly AlarmOption[] => {
@@ -2276,6 +2276,7 @@ function assertStep7Dials(tunables: Tunables, where: string): void {
         named.push(option);
         checkAppeal(x["appeal"], `${rowAt}.appeal`);
       });
+      if (!inTable.has("HOLD")) fail(`${at} must name HOLD: HOLD is always there (ADR-089:831), the pick's option when no other is open`);
     }
     if (a["men"] !== undefined) oneOf(a["men"], ALARM_MEN, `the alarm's men (${label}.men)`);
     return named;

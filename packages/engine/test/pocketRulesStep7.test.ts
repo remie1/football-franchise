@@ -663,7 +663,7 @@ describe("ADR-089 step 7: the blocks' dials", () => {
       "@ff/engine: what a NEVER man's arrival leaves him (pocket.sight.registration.never) is NONE, which is not one of NO_CHOICE, LITERAL",
     );
     expect(looks({ readPenalty: "ALL" })).toBe(
-      "@ff/engine: what the LATE read penalty counts (pocket.sight.registration.readPenalty) is ALL, which is not one of PHYSICAL, REGISTERED_ONLY",
+      "@ff/engine: the status the pocket's read penalty reads (pocket.sight.registration.readPenalty) is ALL, which is not one of PHYSICAL, REGISTERED_ONLY",
     );
     expect(without("seen")).toBe("@ff/engine: a live man's seen (pocket.sight.registration.seen) is undefined, which is not one of FROM_SIGHT");
     const oneRoll = (patch: Readonly<Record<string, unknown>>): string => sightRefusal({ registration: { ...ONE_ROLL_FILED, ...patch } });
@@ -675,7 +675,7 @@ describe("ADR-089 step 7: the blocks' dials", () => {
     }
   });
 
-  it("the alarm: four tables, each a list of one or more rows its approach admits, none twice; men from its closed set", () => {
+  it("the alarm: four tables, each a list of one or more rows its approach admits, none twice and HOLD among them; men from its closed set", () => {
     const withSlideAndSidestep = { slide: SLIDE_FILED, sidestep: SIDESTEP_FILED };
     const tables = (patch: Readonly<Record<string, unknown>>): string =>
       sightRefusal({ registration: FIRST_LOOK, alarm: { tables: { ...ALARM_TABLES_FILED, ...patch } }, ...withSlideAndSidestep });
@@ -686,6 +686,15 @@ describe("ADR-089 step 7: the blocks' dials", () => {
       "@ff/engine: the option of pocket.sight.alarm.tables.FREE[0] (the FREE table) is SLIDE_POCKET, which is not one of SIDESTEP, ESCAPE, HOLD",
     );
     expect(tables({ ARC: [...ALARM_TABLES_FILED.ARC, ALARM_TABLES_FILED.ARC[1]] })).toBe("@ff/engine: pocket.sight.alarm.tables.ARC names HOLD twice");
+    // HOLD is always there (ADR-089:831): a table whose rows are each good but none is HOLD is refused once
+    // its rows are read, with several options (ARC's without HOLD) or with one (FREE's ESCAPE alone).
+    expect(tables({ ARC: ALARM_TABLES_FILED.ARC.filter((r) => r.option !== "HOLD") })).toBe(
+      "@ff/engine: pocket.sight.alarm.tables.ARC must name HOLD: HOLD is always there (ADR-089:831), the pick's option when no other is open",
+    );
+    expect(ALARM_TABLES_FILED.FREE[1]?.option).toBe("ESCAPE");
+    expect(tables({ FREE: [ALARM_TABLES_FILED.FREE[1]] })).toBe(
+      "@ff/engine: pocket.sight.alarm.tables.FREE must name HOLD: HOLD is always there (ADR-089:831), the pick's option when no other is open",
+    );
     expect(tables({ THROUGH: [] })).toBe("@ff/engine: pocket.sight.alarm.tables.THROUGH must be a list of one or more rows { option, appeal }, got []");
     const { FREE: _free, ...threeTables } = ALARM_TABLES_FILED;
     expect(sightRefusal({ registration: FIRST_LOOK, alarm: { tables: threeTables }, ...withSlideAndSidestep })).toBe(
@@ -702,7 +711,7 @@ describe("ADR-089 step 7: the blocks' dials", () => {
     );
     expect(sightRefusal({ alarm: true })).toBe("@ff/engine: pocket.sight.alarm must be an object { tables, men? }, got true");
     expect(sightRefusal({ alarm: {} })).toBe("@ff/engine: pocket.sight.alarm.tables must be an object { PUSH, ARC, THROUGH, FREE }, got undefined");
-    // A table may hold fewer options than its approach admits (J2's), in any order the arm writes.
+    // A table may hold fewer options than its approach admits (J2's), HOLD among them, in any order the arm writes.
     const reordered = { ...ALARM_TABLES_J2, ARC: [...ALARM_TABLES_J2.ARC].reverse() };
     expect(sightRead({ alarm: { tables: reordered } })?.alarm?.tables.ARC.map((r) => r.option)).toEqual(["ESCAPE", "HOLD", "STEP_UP"]);
   });

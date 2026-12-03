@@ -1132,14 +1132,14 @@ function checkRegistration(block: unknown): void {
   exactObject(block.closeness, LOOK_CLOSENESS, leaf("closeness"), "CHOSEN, AM-4");
   exactObject(block.latePenalty, LATE_PENALTY, leaf("latePenalty"), "ADR-089:793, one read fewer");
   oneOf(block.never, NEVER_READINGS, `what a NEVER man's arrival leaves him (${leaf("never")})`);
-  oneOf(block.readPenalty, READ_PENALTY_READINGS, `what the LATE read penalty counts (${leaf("readPenalty")})`);
+  oneOf(block.readPenalty, READ_PENALTY_READINGS, `the status the pocket's read penalty reads (${leaf("readPenalty")})`);
   oneOf(block.seen, SIGHT_SEEN, `a live man's seen (${leaf("seen")})`);
 }
 
 /**
  * ADR-089 step 7: the alarm (plan §2.3). Its four tables, one per approach, each a list of one or
  * more rows { option, appeal } in the order ties keep, each option one its approach admits and none
- * twice; `men` from its closed set.
+ * twice, and each names HOLD (ADR-089:831); `men` from its closed set.
  */
 function checkAlarm(block: unknown): AlarmTunables {
   const label = "pocket.sight.alarm";
@@ -1166,6 +1166,7 @@ function checkAlarm(block: unknown): AlarmTunables {
       named.add(option);
       checkAppeal(row.appeal, `${rowAt}.appeal`);
     });
+    if (!named.has("HOLD")) throw new PocketRulesError(`${at} must name HOLD: HOLD is always there (ADR-089:831), the pick's option when no other is open`);
   }
   if (block.men !== undefined) oneOf(block.men, ALARM_MEN, `the alarm's men (${label}.men)`);
   return block as unknown as AlarmTunables;
