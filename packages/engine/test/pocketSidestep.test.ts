@@ -14,15 +14,20 @@
  * 2. In play, read off the stream and the step-7 recorder, the book and the picks through pass-through
  *    spies (nothing changed): `proof:sidestep-eligibility` (every SIDESTEP against a registered EARLY
  *    FREE, ARC or THROUGH man within 1.0 s, once a play, never after a contest on its tick); the
- *    QB_DECISION SIDESTEP and then the `:dodge` CHECK; whom it is against (must act's setter, the
- *    alarm's own man); a win (DELAYED by the speed's delay naming the `:dodge` CHECK, no QB_HIT, not a
- *    shed, BEHIND at his later contact, unregistered and looked for again with `:return`, or not when he
- *    had a look on that tick or the delay retired him past the clock); a man he dodged comes from BEHIND
- *    at the climb lane (the next pick offers STEP_UP when no other FRONT threat shuts it; ADR-089 step 7
+ *    QB_DECISION SIDESTEP and then the `:dodge` CHECK (its margin the rusher's total less the
+ *    quarterback's, testing agility and awareness); whom it is against (must act's setter, the alarm's
+ *    own man); the offer both ways (at every must act or alarm pick, SIDESTEP is offered exactly when
+ *    the window is open against the pick's man; R3's window-1); a win (DELAYED by the speed's delay
+ *    naming the `:dodge` CHECK, no QB_HIT, not a shed, BEHIND at his later contact, unregistered and
+ *    looked for again with `:return`, or not when he had a look on that tick or the delay retired him
+ *    past the clock); a man he dodged comes from BEHIND at the climb lane at every later pick that reads
+ *    him, a table's at must act or at an alarm too (the lane the table read, STEP_UP offered and
+ *    ESCAPE's lane bonus as the lane says; one fixture play holds the alarm's own list; ADR-089 step 7
  *    plan §2.6, the side review's outcomes-2) and at a caught escape (one fixture play; outcomes-3);
- *    F-04's two readings; a loss (ARRIVED at the dodge tick before the `:contest`, contact on that tick with no
- *    contact choice, M6's contact man the QB_HIT's); J3 is H0 until a SIDESTEP is offered; the gate,
- *    the contact block, the renderer and the same stream twice (rule 4).
+ *    F-04's two readings; a loss (ARRIVED at the dodge tick before the `:contest`, contact on that tick
+ *    with no contact choice, M6's contact man the QB_HIT's); J3 is H0 until a SIDESTEP is offered, and
+ *    where one is, today's three keep the appeals and the order of the tick's own urgency (R3's
+ *    window-2); the gate, the contact block, the renderer and the same stream twice (rule 4).
  *
  * Ratings are named by registry id (agility, awareness, speed). The counts each test asserts a floor
  * for are MEASURED on these seeds when the test was written (the stage notes, part-2.4.md and, for the
@@ -35,27 +40,69 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const H = vi.hoisted(() => ({
   seq: [] as unknown[],
   books: [] as unknown[],
+  /** The play's card rushers, whom the spies read the book for. */
+  men: [] as string[],
 }));
 
 vi.mock("../src/sim/sight.js", async (importOriginal) => {
   const real = await importOriginal<typeof import("../src/sim/sight.js")>();
+  const pm = await import("../src/resolve/pocketMovement.js");
   const SightBook = vi.fn((args: import("../src/sim/sight.js").SightBookArgs) => {
     const book = new real.SightBook(args);
     H.books.push(book);
     return book;
   });
+  /** What the play's book says of each card rusher now: registered now, and his grade. */
+  const view = (): Record<string, { readonly sees: boolean; readonly grade: string | undefined }> => {
+    const book = H.books.at(-1) as InstanceType<typeof real.SightBook> | undefined;
+    return Object.fromEntries(
+      H.men.map((m) => {
+        const id = m as import("@ff/contracts").PlayerId;
+        return [m, { sees: book?.sees(id) ?? false, grade: book?.gradeOf(id) }];
+      }),
+    );
+  };
   return {
     ...real,
     SightBook,
     mustActSetter: vi.fn((...a: Parameters<typeof real.mustActSetter>) => {
       const result = real.mustActSetter(...a);
-      H.seq.push({ kind: "setter", tick: a[2], rusher: result === undefined ? undefined : String(result.rusher) });
+      H.seq.push({
+        kind: "setter",
+        tick: a[2],
+        rusher: result === undefined ? undefined : String(result.rusher),
+        // His record as must act read it, and the book's word on every man then (the two-way offer test).
+        ...(result === undefined ? {} : { etaTick: result.etaTick, approach: (result as { readonly approach?: unknown }).approach }),
+        view: view(),
+      });
+      return result;
+    }),
+    // A table pick (the alarm's, or must act's where a table applies) reads the climb lane here, not
+    // through rankResponses: what it read, what it offered, and the book's word on every man then. Its
+    // tick and whether it is an alarm's are the next pick's (`played`).
+    rankApproachTable: vi.fn((args: Parameters<typeof real.rankApproachTable>[0]) => {
+      const result = real.rankApproachTable(args);
+      const escapeRow = args.table.find((r) => r.option === "ESCAPE");
+      const escape = result.find((r) => r.response === "ESCAPE");
+      H.seq.push({
+        kind: "lane",
+        table: args.table.map((r) => r.option),
+        climbLane: String(args.climbLane),
+        stepUpsUsed: args.stepUpsUsed,
+        threats: args.threats.map((t) => ({ rusher: String(t.rusher), approach: t.approach, alignment: t.alignment, behind: t.behind === true, etaTick: t.etaTick })),
+        offered: result.map((r) => r.response),
+        laneOpen: pm.climbLaneOpen(args.tunables, args.threats, args.stepUpsUsed, args.climbLane),
+        // ESCAPE's appeal less its row's own: the lane's bonus, when it is shut.
+        ...(escape === undefined || escapeRow === undefined ? {} : { escapeBonus: escape.appeal - pm.appealFrom(args.tunables, args.qb, escapeRow.appeal, args.urgency) }),
+        view: view(),
+      });
       return result;
     }),
   };
 });
 vi.mock("../src/resolve/pocketMovement.js", async (importOriginal) => {
   const real = await importOriginal<typeof import("../src/resolve/pocketMovement.js")>();
+  const rt = await import("../src/resolve/rushThreat.js");
   /** What a pick's ranking read at the climb lane, and what it offered (the side review's outcomes-2). */
   const lane = (args: Parameters<typeof real.rankResponses>[0], ranked: readonly { readonly response: string }[]) => ({
     kind: "lane",
@@ -74,7 +121,9 @@ vi.mock("../src/resolve/pocketMovement.js", async (importOriginal) => {
     }),
     rankResponses: vi.fn((args: Parameters<typeof real.rankResponses>[0]) => {
       const result = real.rankResponses(args);
-      H.seq.push(lane(args, result.ranked));
+      // Today's ranking with its appeals and urgency, and the tick's own urgency (the nearest threat's
+      // time to arrival), which a forced pick's appeals are computed at.
+      H.seq.push({ ...lane(args, result.ranked), today: result.ranked, todayUrgency: result.urgency, ownUrgency: rt.urgencySteps(args.tunables, rt.minTimeToArrival(args.threats, args.tick)) });
       return result;
     }),
     resolvePocketMovement: vi.fn((args: Parameters<typeof real.resolvePocketMovement>[0]) => {
@@ -208,8 +257,22 @@ interface Seen {
   /** A "lane" entry: the climb lane rule the ranking read, the step-ups used, its threats (a man he dodged marked behind) and what it offered. */
   readonly climbLane?: string;
   readonly stepUpsUsed?: number;
-  readonly threats?: readonly { readonly rusher: string; readonly approach: ThreatApproach | undefined; readonly alignment: RushAlignment; readonly behind: boolean }[];
+  readonly threats?: readonly { readonly rusher: string; readonly approach: ThreatApproach | undefined; readonly alignment: RushAlignment; readonly behind: boolean; readonly etaTick?: number }[];
   readonly offered?: readonly string[];
+  /** A table pick's "lane" entry: the table's options in its order, the lane as it read it, ESCAPE's lane bonus, and whether it is an alarm's. */
+  readonly table?: readonly string[];
+  readonly laneOpen?: boolean;
+  readonly escapeBonus?: number;
+  readonly atAlarm?: boolean;
+  /** A today's-list "lane" entry: its ranking, the urgency it was computed at, and the tick's own urgency. */
+  readonly today?: readonly { readonly response: string; readonly appeal: number }[];
+  readonly todayUrgency?: number;
+  readonly ownUrgency?: number;
+  /** A "setter" entry: his record as must act read it. */
+  readonly etaTick?: number;
+  readonly approach?: ThreatApproach;
+  /** At a "setter" or table entry: the book's word on every card rusher then. */
+  readonly view?: Readonly<Record<string, { readonly sees: boolean; readonly grade: string | undefined }>>;
 }
 interface Played {
   readonly arm: Arm;
@@ -233,6 +296,7 @@ function played(arm: Arm, fixture: string, build: () => { readonly state: MatchG
   const { state, calls } = build();
   const declared = withDeclaredAlignments(state, calls, arm.tunables);
   const men = declared.defense.rush.map((r) => r.rusher);
+  H.men = men.map(String);
   const r = recorder7();
   const atDecision: ReadonlyMap<string, ManSeen>[] = [];
   const atReturn: { label: string; sees: boolean }[] = [];
@@ -249,7 +313,22 @@ function played(arm: Arm, fixture: string, build: () => { readonly state: MatchG
     },
   };
   const { events } = simulatePassPlayWith(state, declared, seed, arm.tunables, { petitions: GRANTED_S7, step7Recorder: recorder });
-  return { arm, where: `${arm.name} ${fixture} ${seed}`, seed, state, calls: declared, events, records: [...r.records], atDecision, atReturn, seq: [...(H.seq as Seen[])] };
+  return { arm, where: `${arm.name} ${fixture} ${seed}`, seed, state, calls: declared, events, records: [...r.records], atDecision, atReturn, seq: withTablePicks(H.seq as Seen[]) };
+}
+
+/**
+ * A table entry carries no tick (rankApproachTable is told none): it is the pick's right after it,
+ * whose die the table is ranked for (`movement/t<tick>/<rusher>:alarm` at an alarm,
+ * `movement/t<tick>:movement` at must act), and an alarm's when that label ends `:alarm`.
+ */
+function withTablePicks(seq: readonly Seen[]): Seen[] {
+  return seq.map((s, k) => {
+    if (s.kind !== "lane" || s.table === undefined) return s;
+    const pick = seq[k + 1];
+    const at = /\/movement\/t(\d+\.\d)(?:\/[^/:]+)?:(alarm|movement)$/.exec(pick?.kind === "pick" ? (pick.label ?? "") : "");
+    if (at === null) throw new Error(`a table entry with no pick right after it: ${pick?.label ?? pick?.kind ?? "none"}`);
+    return { ...s, tick: Number(at[1]), atAlarm: at[2] === "alarm" };
+  });
 }
 
 let corpusCache: readonly Played[] | undefined;
@@ -281,6 +360,9 @@ interface Dodge {
   readonly band: string;
   readonly margin: number;
   readonly target: number | undefined;
+  /** The two faces' totals (the rusher's, the quarterback's) and the ratings the CHECK says it tests. */
+  readonly totals: readonly [number, number | undefined];
+  readonly testsAttrs: readonly unknown[] | undefined;
 }
 const DODGE = /\/rush\/t(\d+\.\d)\/([^/:]+):dodge$/;
 
@@ -303,6 +385,8 @@ function dodgesOf(events: readonly MatchEventEnvelope[]): Dodge[] {
         band: String(p.band),
         margin: p.margin ?? Number.NaN,
         target: p.target,
+        totals: [p.roll.total, p.opposedRoll?.total],
+        testsAttrs: p.testsAttrs,
       },
     ];
   });
@@ -548,7 +632,7 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
     for (const arm of ARMS) expect(perArm.get(arm.name) ?? 0, arm.name).toBeGreaterThan(5);
   });
 
-  it("each SIDESTEP is its QB_DECISION, on the recorder with no target, then its :dodge CHECK on the same tick, on the tick's rush fork: the rusher's label and the quarterback's beside it", () => {
+  it("each SIDESTEP is its QB_DECISION, on the recorder with no target, then its :dodge CHECK on the same tick, on the tick's rush fork: the rusher's label and the quarterback's beside it, its margin the rusher's total less the quarterback's, testing agility and awareness", () => {
     let n = 0;
     for (const p of corpus()) {
       const decisions = p.records.filter((r) => r.kind === "decision" && r.payload.choice === "SIDESTEP");
@@ -565,6 +649,11 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
         expect(pick.event.type === "CHECK" ? pick.event.payload.actors.map(String) : [], p.where).toEqual([d.qb]);
         expect(d.target, p.where).toBe(SIDESTEP_FILED.boundary);
         expect(d.band, p.where).toBe(d.margin >= SIDESTEP_FILED.boundary ? "RUSHER_CONNECTS" : "QB_DODGES");
+        // The CHECK is the contest's own (P15's doc): its margin is the rusher's total less the
+        // quarterback's, and it tests agility and awareness, as dodgeContest's unit test holds.
+        expect(d.totals[1], p.where).toBeDefined();
+        expect(d.margin, p.where).toBe(d.totals[0] - d.totals[1]!);
+        expect(d.testsAttrs, p.where).toEqual([ATTR.agility, ATTR.awareness]);
         // The rush dice of the play share the dodge's prefix.
         const rush = p.events.flatMap((e) => (e.event.type === "CHECK" && e.event.payload.roll?.rngLabel.includes("/rush/") === true ? [e.event.payload.roll.rngLabel] : []))[0];
         expect(rush?.slice(0, rush.indexOf("/rush/")), p.where).toBe(prefix);
@@ -603,6 +692,60 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
     // alarm fires early, so its man is seldom within the window then).
     expect(atMustAct).toBeGreaterThan(50);
     expect(atAlarm).toBeGreaterThan(2);
+  });
+
+  it("the offer both ways (R3's window-1): at every must act pick and every alarm pick SIDESTEP is in the list exactly when it is open against the pick's man (registered EARLY now, FREE, ARC or THROUGH, 0 < r10 <= 10, his threat live, no dodge earlier in the play, no contest earlier on its tick), and in a table only where the table names it, ARC's only with the climb lane shut", () => {
+    const windowTenths = Math.round(SIDESTEP_FILED.windowSeconds * 10);
+    const tally = { mustAct: { offered: 0, not: 0 }, alarm: { offered: 0, not: 0 } };
+    const wrong: string[] = [];
+    for (const p of corpus()) {
+      const dodges = dodgesOf(p.events);
+      const contests = contestsOf(p.events);
+      /** The stream index of a pick's pocket_movement CHECK. */
+      const checkAt = (label: string): number => p.events.findIndex((e) => e.event.type === "CHECK" && e.event.payload.roll?.rngLabel === label);
+      /** sidestepOpen's rules, read off the play for `man` at the pick whose CHECK is at `at`, and his threat still live. */
+      const open = (man: string, approach: ThreatApproach | undefined, etaTick: number | undefined, seen: { readonly sees: boolean; readonly grade: string | undefined } | undefined, tick: number, at: number): boolean => {
+        if (dodges.some((d) => d.index < at)) return false;
+        if (contests.some((c) => near(c.tick, tick) && c.index < at)) return false;
+        if (approach === undefined || !["FREE", "ARC", "THROUGH"].includes(approach)) return false;
+        if (seen?.sees !== true || seen.grade !== "EARLY") return false;
+        const r10 = Math.round((etaTick! - tick) * 10);
+        if (r10 <= 0 || r10 > windowTenths) return false;
+        return lastBefore(p.events, at, man)?.state !== "RESET";
+      };
+      p.seq.forEach((s, k) => {
+        if (s.kind === "setter") {
+          // Must act: the pick right after it, a die over a list ("pick") or today's own ("today"),
+          // with the table it read when one applies (the alarm's arms, a registered man setting it).
+          const rest = p.seq.slice(k + 1);
+          const j = rest.findIndex((x) => x.kind === "pick" || x.kind === "today");
+          const picked = rest[j]!;
+          const table = rest.slice(0, j).find((x) => x.kind === "lane" && x.table !== undefined);
+          const is = s.rusher !== undefined && open(s.rusher, s.approach, s.etaTick, s.view?.[s.rusher], s.tick!, checkAt(picked.label!));
+          const named = table === undefined || (table.table!.includes("SIDESTEP") && !(s.approach === "ARC" && table.laneOpen === true));
+          const offered = picked.kind === "pick" && picked.ranked!.some((r) => r.response === "SIDESTEP");
+          if (offered !== (is && named)) wrong.push(`${p.where} t${s.tick!.toFixed(1)} must act ${s.rusher ?? "(no setter)"}: offered ${offered}`);
+          tally.mustAct[offered ? "offered" : "not"] += 1;
+        } else if (s.kind === "lane" && s.atAlarm === true) {
+          // An alarm: its table entry, then its die, whose label names the alarm's own man.
+          const picked = p.seq[k + 1]!;
+          const man = /\/movement\/t\d+\.\d\/([^/:]+):alarm$/.exec(picked.label!)![1]!;
+          const threat = s.threats!.find((t) => t.rusher === man);
+          const is = threat !== undefined && open(man, threat.approach, threat.etaTick, s.view?.[man], s.tick!, checkAt(picked.label!));
+          const named = s.table!.includes("SIDESTEP") && !(threat?.approach === "ARC" && s.laneOpen === true);
+          const offered = picked.ranked!.some((r) => r.response === "SIDESTEP");
+          if (offered !== (is && named)) wrong.push(`${p.where} t${s.tick!.toFixed(1)} alarm ${man}: offered ${offered}`);
+          tally.alarm[offered ? "offered" : "not"] += 1;
+        }
+      });
+    }
+    expect(wrong).toEqual([]);
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-b/measure/e6-sidestep-2.log): 528 must act picks, 465
+    // offering SIDESTEP and 63 not; 151 alarm picks, 8 offering it and 143 not.
+    expect(tally.mustAct.offered).toBeGreaterThan(230);
+    expect(tally.mustAct.not).toBeGreaterThan(30);
+    expect(tally.alarm.offered).toBeGreaterThan(3);
+    expect(tally.alarm.not).toBeGreaterThan(70);
   });
 
   it("a won dodge: DELAYED by the speed's delay naming the :dodge CHECK, no QB_HIT, not a shed (the next contest before any shed is rated), and from BEHIND at his later contact", () => {
@@ -699,44 +842,77 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
     expect(senses).toBeGreaterThan(20);
   });
 
-  it("a man he dodged comes from BEHIND at the climb lane (the side review's outcomes-2): after a won dodge against a man who is FRONT on the card, the next pick that reads him marks him BEHIND, and under FRONT offers STEP_UP when no other FRONT threat is live and a step-up is left; under INTERIOR, today's lane by alignment, the mark is not read", () => {
-    const max = J3_TUNABLES.pocketMovement.stepUp.maxPerPlay;
-    let marked = 0;
-    let offered = 0;
-    let shutByOther = 0;
+  it("a man he dodged comes from BEHIND at the climb lane (the side review's outcomes-2): every pick after a won dodge that reads him, today's list or a table's at an alarm or at must act, marks him BEHIND; for a man FRONT on the card, under FRONT the lane is open when no other unmarked FRONT threat is live and a step-up is left, STEP_UP is offered exactly then (a table's only when it names STEP_UP) and a table's ESCAPE takes the lane's bonus exactly when it is shut; under INTERIOR, today's lane by alignment, the mark is not read; every man marked BEHIND on any list had a won dodge on an earlier tick; one fixture play holds the alarm's list", () => {
+    // The fixture play: the alarm's SIDESTEP rows on H0's tree, front +2 with a stunt, seed sidestep-1794.
+    // The corpus has no alarm's table that reads a man he dodged; a scan of the alarm's two blocks on seeds
+    // sidestep-40 to sidestep-2999 found 34 in 82,880 plays (MEASURED, 2026-12-03,
+    // step7/fix410/build/logs/eng-b/mutant/e6-scan-alarm.log). In this one he wins a dodge against the
+    // blitzer blz1 (FREE, INTERIOR, so FRONT on the card) at 1.5 s, and at 2.0 s de1's ARC alarm reads blz1
+    // marked BEHIND (MEASURED, the same log): the FRONT lane is open, its table offers STEP_UP, and ESCAPE
+    // takes no lane bonus (the alarm's own list, passPlay's soundAlarms).
+    const j2s = ARMS.find((a) => a.kind === "ALARM" && a.tunables === J2S_TUNABLES)!;
+    const stunt = j2s.fixtures.find(([name]) => name === "front +2, a stunt")!;
+    const fixture = played(j2s, stunt[0], stunt[1], "sidestep-1794");
+    let reads = 0;
+    let open = 0;
+    let shut = 0;
     let interior = 0;
-    for (const p of corpus()) {
+    let alarmTableReads = 0;
+    let mustActTableReads = 0;
+    let marks = 0;
+    for (const p of [...corpus(), fixture]) {
+      const movement = p.arm.tunables.pocketMovement;
       const lanes = p.seq.filter((s) => s.kind === "lane");
-      for (const d of dodgesOf(p.events)) {
-        if (d.band !== "QB_DODGES") continue;
-        const next = lanes.find((l) => l.tick! > d.tick + 1e-9 && l.threats!.some((t) => t.rusher === d.rusher));
-        if (next === undefined) continue;
-        const man = next.threats!.find((t) => t.rusher === d.rusher)!;
-        expect(man.behind, p.where).toBe(true);
-        if (man.approach === undefined || fromOf(man.approach, man.alignment) !== "FRONT") continue;
-        marked += 1;
-        if (next.climbLane === "INTERIOR") {
-          // Today's rule reads alignment only: a dodged INTERIOR man still shuts it, a dodged EDGE man never did.
-          const shut = next.threats!.some((t) => t.alignment === "INTERIOR") || next.stepUpsUsed! >= max;
-          expect(next.offered!.includes("STEP_UP"), p.where).toBe(!shut);
-          interior += 1;
-          continue;
+      const won = dodgesOf(p.events).filter((d) => d.band === "QB_DODGES");
+      // No list marks a man he has not dodged: every mark on any pick's list is a man he won a dodge
+      // against on an earlier tick of the play (so a play with no won dodge marks no one).
+      for (const l of lanes) {
+        for (const t of l.threats!) {
+          if (!t.behind) continue;
+          expect(won.some((d) => d.rusher === t.rusher && d.tick < l.tick! - 1e-9), `${p.where} t${l.tick!.toFixed(1)}: ${t.rusher} marked`).toBe(true);
+          marks += 1;
         }
-        const otherFront = next.threats!.some((t) => t.rusher !== d.rusher && !t.behind && t.approach !== undefined && fromOf(t.approach, t.alignment) === "FRONT");
-        if (otherFront || next.stepUpsUsed! >= max) {
-          expect(next.offered!.includes("STEP_UP"), p.where).toBe(false);
-          shutByOther += 1;
-        } else {
-          expect(next.offered!.includes("STEP_UP"), p.where).toBe(true);
-          offered += 1;
+      }
+      for (const d of won) {
+        for (const l of lanes.filter((x) => x.tick! > d.tick + 1e-9 && x.threats!.some((t) => t.rusher === d.rusher))) {
+          const man = l.threats!.find((t) => t.rusher === d.rusher)!;
+          // The mark lasts the play: every later pick that reads him reads him BEHIND.
+          expect(man.behind, p.where).toBe(true);
+          if (man.approach === undefined || fromOf(man.approach, man.alignment) !== "FRONT") continue;
+          reads += 1;
+          const left = l.stepUpsUsed! < movement.stepUp.maxPerPlay;
+          // Today's INTERIOR rule reads alignment only: a dodged INTERIOR man still shuts it, a dodged EDGE
+          // man never did. FRONT skips the marked man: the lane is open unless another, unmarked FRONT man is live.
+          const lane =
+            l.climbLane === "INTERIOR"
+              ? left && !l.threats!.some((t) => t.alignment === "INTERIOR")
+              : left && !l.threats!.some((t) => t.rusher !== d.rusher && !t.behind && t.approach !== undefined && fromOf(t.approach, t.alignment) === "FRONT");
+          // Today's list always names STEP_UP; of the tables, only ARC's does.
+          const namesStepUp = l.table === undefined || l.table.includes("STEP_UP");
+          expect(l.offered!.includes("STEP_UP"), p.where).toBe(namesStepUp && lane);
+          if (l.table !== undefined) {
+            expect(l.laneOpen, p.where).toBe(lane);
+            if (l.escapeBonus !== undefined) expect(l.escapeBonus, p.where).toBeCloseTo(lane ? 0 : movement.appeal.escape.noClimbLaneBonus, 9);
+            if (l.atAlarm === true) alarmTableReads += 1;
+            else mustActTableReads += 1;
+          }
+          if (l.climbLane === "INTERIOR") interior += 1;
+          else if (lane) open += 1;
+          else shut += 1;
         }
       }
     }
-    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 27 FRONT men read after a won
-    // dodge, 9 picks offering STEP_UP, 6 shut by another FRONT man or the cap, 12 under INTERIOR.
-    expect(marked).toBeGreaterThan(13);
-    expect(offered).toBeGreaterThan(4);
-    expect(shutByOther + interior).toBeGreaterThan(5);
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-b/measure/e6-sidestep-2.log): 46 picks read a man he dodged
+    // who is FRONT on the card (45 in the corpus, 1 the fixture's), 12 with the FRONT lane open, 9 with it shut by
+    // another FRONT man or the cap, 25 under INTERIOR; 14 were table picks, 13 at must act and 1 at an alarm (the
+    // fixture's; the corpus has none); 46 men marked BEHIND on all lists, each a man he had dodged.
+    expect(reads).toBeGreaterThan(22);
+    expect(open).toBeGreaterThan(5);
+    expect(shut).toBeGreaterThan(4);
+    expect(interior).toBeGreaterThan(12);
+    expect(mustActTableReads).toBeGreaterThan(6);
+    expect(alarmTableReads).toBeGreaterThan(0);
+    expect(marks).toBeGreaterThan(22);
   });
 
   it("a man he dodged who catches his escape comes from BEHIND (the side review's outcomes-3): every QB_HIT by a man he dodged, on a tick where a scramble CHECK caught him, states BEHIND; one fixture play makes it happen", () => {
@@ -768,9 +944,9 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
         if (p === fixture) inFixture += 1;
       });
     }
-    // MEASURED (part-2.6.md): 1, the fixture play's.
-    expect(inFixture).toBeGreaterThan(0);
-    expect(caught).toBeGreaterThanOrEqual(inFixture);
+    // MEASURED (part-2.6.md; 2026-12-03, step7/fix410/build/logs/eng-b/measure/e6-sidestep-2.log): 1, the fixture
+    // play's; the corpus none, which no floor holds, so only the fixture's floor below holds the case.
+    expect(inFixture, `${caught} caught in all`).toBeGreaterThan(0);
   });
 
   it("F-04: a DELAYED that is not after a won dodge keeps the threat's own rollRef, and the dodged man's publications after the dodge's DELAYED never name the :dodge CHECK", () => {
@@ -854,9 +1030,10 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
     expect(sheds).toBeGreaterThan(2);
   });
 
-  it("J3 alone: must act's list is today's with SIDESTEP at 40 on today's die when one is open, today's pick otherwise, and a play that offers it at no pick is H0's play", () => {
+  it("J3 alone: must act's list is today's, its appeals and order at the tick's own urgency, with SIDESTEP at 40 on today's die at that urgency when one is open, today's pick otherwise, and a play that offers it at no pick is H0's play", () => {
     let offered = 0;
     let unoffered = 0;
+    let urgent = 0;
     for (const p of corpus().filter((x) => x.arm.kind === "J3")) {
       // J3 draws no look and writes no record but its decision.
       expect(p.records.every((r) => r.kind === "decision"), p.where).toBe(true);
@@ -872,6 +1049,15 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
           const [a, b] = [pick.ranked![k - 1]!, pick.ranked![k]!];
           expect(a.appeal > b.appeal || (a.appeal === b.appeal && order.indexOf(a.response) < order.indexOf(b.response)), p.where).toBe(true);
         }
+        // R3's window-2: the rest is today's ranking on this tick, appeals and order (the rankResponses
+        // call just before the die), at the tick's own urgency (the nearest threat's time to arrival,
+        // as a forced pick reads it), and the pick's urgency is that one.
+        const today = p.seq[p.seq.indexOf(pick) - 1];
+        expect(today?.kind === "lane" && today.today !== undefined, p.where).toBe(true);
+        expect(pick.ranked!.filter((r) => r.response !== "SIDESTEP"), p.where).toEqual(today!.today);
+        expect(today!.todayUrgency, p.where).toBe(today!.ownUrgency);
+        expect(pick.urgency, p.where).toBe(today!.ownUrgency);
+        if (pick.urgency! > 0) urgent += 1;
       }
       if (picks.length === 0) {
         const { state, calls } = { state: p.state, calls: p.calls };
@@ -883,6 +1069,9 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
     // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 206 plays offered it, 914 did not.
     expect(offered).toBeGreaterThan(50);
     expect(unoffered).toBeGreaterThan(500);
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-b/measure/e6-sidestep-2.log): 213 picks offered it, all 213
+    // at an urgency above 0, where a list ranked at urgency 0 would not be the tick's own.
+    expect(urgent).toBeGreaterThan(100);
   });
 
   it("the gate: with P15 out a sidestep tree is refused before the first die; granted with no recorder, the SIDESTEP decision is refused by name", () => {
