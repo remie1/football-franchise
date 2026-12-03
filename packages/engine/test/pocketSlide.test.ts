@@ -1221,9 +1221,9 @@ describe("ADR-089 step 7, 2.5: SLIDE_POCKET in play (J4, J2RW, under the looks, 
     const pictured = withPicture(state, calls);
     for (const t of [J4_TUNABLES, J2RW_TUNABLES]) {
       expect(() => simulatePassPlayWith(state, pictured, "gate", t, { petitions: { ...GRANTED_S7, P14: false }, step7Recorder: recorder7() })).toThrow(
-        "the slide (pocket.sight.slide) is refused until petition P14 is in contracts",
+        "the slide (pocket.sight.slide) is refused until petition P14 is lifted",
       );
-      expect(() => simulatePassPlay(state, pictured, "gate", t)).toThrow(/refused until petition P1[345] is in contracts/);
+      expect(() => simulatePassPlay(state, pictured, "gate", t)).toThrow(/refused until petition P1[345] is lifted/);
     }
     const p = corpus().find((x) => x.arm.kind === "J4" && x.slides.length > 0)!;
     expect(p).toBeDefined();
@@ -1231,7 +1231,7 @@ describe("ADR-089 step 7, 2.5: SLIDE_POCKET in play (J4, J2RW, under the looks, 
     const declared = withDeclaredAlignments(built.state, built.calls, p.arm.tunables);
     const play = (): unknown => simulatePassPlayWith(built.state, declared, p.seed, p.arm.tunables, { petitions: GRANTED_S7 });
     expect(play).toThrow(PetitionNotInContractsError);
-    expect(play).toThrow("QB_DECISION SLIDE_POCKET cannot be written: petition P14 is not in contracts");
+    expect(play).toThrow("QB_DECISION SLIDE_POCKET cannot be written: petition P14 is not lifted");
   });
 
   it("the same stream and the same records twice (rule 4)", () => {

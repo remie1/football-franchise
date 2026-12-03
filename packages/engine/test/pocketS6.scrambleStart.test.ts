@@ -1,7 +1,7 @@
 /**
  * ADR-089 step 6, PART 2.2 (step-6 plan §2.2; AM-13 `scrambleStart`, an owner question): THE
- * SCRAMBLE START, both leaves built, `ZERO_GAIN_ONLY` the bundles' default (the owner has not
- * answered; nothing here is a record).
+ * SCRAMBLE START, both leaves built, `ZERO_GAIN_ONLY` the bundles' default (the owner's answer,
+ * filed in AM-13; nothing here is a record).
  *
  * 1. The helpers' table: `ZERO_GAIN_ONLY` moves a run that gains nothing (0 yards or fewer) to minus
  *    the card's `dropDepthYards` (5.0 shotgun, 7.0 under center, D22) and keeps every other run's

@@ -1,7 +1,7 @@
 /**
  * ADR-089 step 7, plan §2.1: SIGHT BY LOOKS (`sim/sight.ts` and its call sites in
  * `sim/passPlay.ts`), reached only when the play's rules carry the sight block with the
- * registration by looks. P13 is not in contracts, so every play here goes through the pass play's
+ * registration by looks. P13 is not lifted, so every play here goes through the pass play's
  * petitions argument (`playS7`, step 7's petitions granted) and its looks go to the step-7 recorder.
  *
  * 1. One look as arithmetic: the closeness term a whole number on every r10 (A20), his remaining
@@ -1113,7 +1113,7 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
     const { state, calls } = buildScenario();
     const declared = withDeclaredAlignments(state, calls, J1_TUNABLES);
     // The build's petitions: J1's tree carries the blocked catcher unseen, which the gate refuses by P21 before any die.
-    expect(() => simulatePassPlay(state, declared, "no-recorder", J1_TUNABLES)).toThrow(/refused until petition P21 is in contracts/);
+    expect(() => simulatePassPlay(state, declared, "no-recorder", J1_TUNABLES)).toThrow(/refused until petition P21 is lifted/);
     // Granted, with no recorder: a play that looks is refused at its first look by P13's name; one that never looks plays.
     let refused = 0;
     for (const [fixture, build] of PASS_FIXTURES) {
@@ -1124,7 +1124,7 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
         const looked = playS7(b.state, d, seed, J1_TUNABLES).records.length > 0;
         const play = (): unknown => simulatePassPlayWith(b.state, d, seed, J1_TUNABLES, { petitions: GRANTED_S7 });
         if (looked) {
-          expect(play, `${fixture} ${i}`).toThrow("@ff/engine: a pocket_sense CHECK cannot be written: petition P13 is not in contracts (ADR-089 step 7)");
+          expect(play, `${fixture} ${i}`).toThrow("@ff/engine: a pocket_sense CHECK cannot be written: petition P13 is not lifted (ADR-089 step 7)");
           refused += 1;
         } else expect(play, `${fixture} ${i}`).not.toThrow();
       }
@@ -1234,9 +1234,9 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
     // under the build's own petitions the gate refuses it, step 6's P21 first (every ONE_ROLL tree is on J0's outs
     // block, ruling G), then P13, so no game carries it as if it were off.
     const oneRoll = withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: { registration: ONE_ROLL_FILED } });
-    expect(() => simulatePassPlay(state, declared, "not-built", oneRoll)).toThrow("pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused until petition P21 is in contracts");
+    expect(() => simulatePassPlay(state, declared, "not-built", oneRoll)).toThrow("pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused until petition P21 is lifted");
     expect(() => simulatePassPlayWith(state, declared, "not-built", oneRoll, { petitions: { ...GRANTED_S7, P13: false }, step7Recorder: recorder7() })).toThrow(
-      "the registration ONE_ROLL (pocket.sight.registration) is refused until petition P13 is in contracts",
+      "the registration ONE_ROLL (pocket.sight.registration) is refused until petition P13 is lifted",
     );
     const j10 = withDeclaredAlignments(state, calls, J10_TUNABLES);
     expect(() => simulatePassPlayWith(state, j10, "not-built", J10_TUNABLES, { petitions: GRANTED_S7, step7Recorder: recorder7() })).not.toThrow();
@@ -1249,7 +1249,7 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
     const j6 = withStep7(S7W_TUNABLES, { sight: { contactChoice: CONTACT_CHOICE_FILED } });
     expect(() => simulatePassPlayWith(state, declared, "not-built", j6, { petitions: GRANTED_S7, step7Recorder: recorder7() })).not.toThrow();
     expect(() => simulatePassPlay(state, declared, "not-built", j6)).toThrow(
-      "the contact choice (pocket.sight.contactChoice) is refused until petition P13 is in contracts",
+      "the contact choice (pocket.sight.contactChoice) is refused until petition P13 is lifted",
     );
     // Since 2.6 the step-up's sizing alone, ungated (it writes nothing contracts lacks), plays under the build's own petitions.
     expect(() => simulatePassPlay(state, declared, "not-built", withStep7(S7W_TUNABLES, { sight: { stepUpSizing: STEP_UP_SIZING_FILED } }))).not.toThrow();
@@ -1262,7 +1262,7 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
     expect(() => simulatePassPlayWith(state, declared, "not-built", j2rw, { petitions: GRANTED_S7, step7Recorder: recorder7() })).not.toThrow();
     // A gated part under the build's petitions: the gate refuses it first, by its petition.
     expect(() => simulatePassPlay(state, declared, "not-built", withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: { registration: LOOKS_FILED, slide: SLIDE_FILED } }))).toThrow(
-      /refused until petition P(13|14|21) is in contracts/,
+      /refused until petition P(13|14|21) is lifted/,
     );
   });
 });

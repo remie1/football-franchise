@@ -199,7 +199,7 @@ const andList = (items: readonly string[]): string => (items.length <= 1 ? items
 /** The refusal's words for an arm waiting on `needed`, `missing` of them out. */
 const refusalWords = (id: string, needed: readonly Step6Petition[], missing: readonly Step6Petition[]): string =>
   `${id} is one of step 6's arms, defined in this build (ADR-089 step 6, plan §5), and waits on petitions ${andList(needed)} (${andList(needed.map((p) => SUBJECTS[p]))}): ` +
-  `its outs block is refused before any game until the owner's typed yes to each and contracts-guardian's review land their text in contracts (not yet: ${missing.join(", ")}); ` +
+  `its outs block is refused before any game until each is lifted (not yet: ${missing.join(", ")}); ` +
   "nothing plays it before step 6's gate opens (step6.ts, plan §10.3)";
 
 /** The tree an arm's recipe gives, rebuilt here from the public bundle makers (no check). */

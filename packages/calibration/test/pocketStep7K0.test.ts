@@ -140,7 +140,7 @@ const S6_MISSES: readonly string[] = [
   "s6.falsifiers: s6.falsifier.pressuredThrowaway, s6.cleanOutOfPocket, s6.contactsInOut",
 ];
 
-/** Every step-7 petition in contracts: a test's own set (none is, in this build). */
+/** Every step-7 petition lifted: a test's own set (none is, in this build). */
 const ALL_IN: Step7Petitions = { P13: true, P14: true, P15: true, P21: true, P22: true, P23: true, P24: true };
 
 /** One option of each of AM-21's questions; the gate privileges none. */
@@ -173,7 +173,7 @@ const OPEN: Step7GateState = {
   s7Digest: "fnv1a:s7",
 };
 
-const PETITIONS_WAIT = (out: readonly string[]): string => `(5) ${out.join(", ")} in contracts (each after the owner's typed yes and contracts-guardian's review, then the lift)`;
+const PETITIONS_WAIT = (out: readonly string[]): string => `(5) ${out.join(", ")} lifted (each after the owner's typed yes, contracts-guardian's review and its contracts commit)`;
 const BUNDLE_WAIT = "(5) the step-7 bundle (plan §3.2, K1), whose answer leaves (guessTick, boxRating, grounding) equal AM-21's answers";
 const RECORD_WAIT = "(6) pocket-1.s7 recorded (POCKET_1_S7_DIGEST is unset)";
 const PIN_WAIT = (digest: string): string => `(4) the step-7 view of the amendments file (${digest}) pinned: STEP7_AMENDMENTS_PIN is set when AM-20 and AM-21, step 7's readings, are filed (FL3)`;
@@ -581,7 +581,7 @@ describe("step 7's gate on synthetic states (plan §10.3): it opens only when al
             const open: Step7GateState = { ...OPEN, view, bundleAnswers: bundleAnswersOf(answers) };
             expect(step7GateWaits(open), tag).toEqual([]);
             expect(step7GateRefusal(open), tag).toBeUndefined();
-            // With this build's petitions (none in contracts), the answers name their own.
+            // With this build's petitions (none lifted), the answers name their own.
             const out = step7PetitionsOut(grounding);
             expect(out, tag).toEqual(grounding === "CALL" ? [...STEP7_PETITIONS, "P23"] : [...STEP7_PETITIONS]);
             expect(step7GateWaits({ ...open, petitionsOut: out }), tag).toEqual([PETITIONS_WAIT(out)]);
@@ -753,7 +753,7 @@ describe("what the gate reads, piece by piece (plan §10.3)", () => {
     );
   });
 
-  it("the petitions: none of step 7's is in contracts in this build (P21 by calibration's restated flag); P23 is needed only under grounding CALL", () => {
+  it("the petitions: none of step 7's is lifted in this build (P21 by calibration's restated flag); P23 is needed only under grounding CALL", () => {
     expect(P21_IN_CONTRACTS).toBe(false);
     expect(STEP7_PETITIONS).toEqual(["P13", "P14", "P15", "P21", "P22", "P24"]);
     expect(step7PetitionsUnder()).toEqual({ P13: false, P14: false, P15: false, P21: false, P22: false, P23: false, P24: false });

@@ -3,9 +3,8 @@
  *
  * On a stream with contact the sack goes to `actors[0]` of the play's last `arrival_contest` CHECK
  * in band RUSHER_SACKS, never to a man the quarterback shed earlier in the play; with no such CHECK
- * the legacy rule (the last rusher published ARRIVED) credits it, unchanged. No stream carries the
- * CHECK before P6 is in contracts, so these streams are today's legacy games with contests spliced
- * in, in the shape `PlayEventLog.arrivalContest` hands its recorder.
+ * the legacy rule (the last rusher published ARRIVED) credits it, unchanged. These streams are legacy games with contests spliced
+ * in, in the shape `PlayEventLog.arrivalContest` writes on the stream.
  */
 import { describe, expect, it } from "vitest";
 import type { PlayerId } from "@ff/contracts";

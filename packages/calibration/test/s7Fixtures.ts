@@ -2,7 +2,7 @@
  * ADR-089 step 7: CONSTRUCTED STEP-7 STREAMS for the readers' tests (step-7 plan §3.2 K2, the first
  * half), and the arms' trees the tests read them with.
  *
- * No game plays a step-7 arm in this build (P13, P14 and P15 are out of contracts, and plan §10.1 item
+ * No game plays a step-7 arm in this build (P13, P14 and P15 are not lifted, and plan §10.1 item
  * 11 plays no step-7 arm before FL3's commit), so the readers' unit tests read plays built here, each in
  * the shape the engine writes behind its petitions (`engine/src/sim/sight.ts`'s `drawLook` and
  * `drawOneRoll`, `sim/passPlay.ts`'s `soundAlarms`, `sidestepAgainst` and `contactSite`):

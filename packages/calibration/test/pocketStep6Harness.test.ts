@@ -2,7 +2,7 @@
  * ADR-089 STEP 6: THE HARNESS (step-6 plan §3.2, K2; §7, §8.2, §10.3), with nothing played: step 6's
  * gate is open since the bundle-record commit recorded `pocket-1.s6`, and every play here is a fake
  * returning `s6Synthetic.ts`'s records. P9 to P12 and P20 are in contracts since the lift, so the
- * arms build with the build's flags under the seen answer; P21 is not, so under the unseen one they
+ * arms build with the build's flags under the seen answer; P21 is not lifted, so under the unseen one they
  * build only with a test's own petitions (`STEP6_PETITIONS_GRANTED`). The committed amendments file
  * is only read: AM-13 is filed with the owner's three answers (J.11) and the committed file opens the
  * preflight under `STEP6_AMENDMENTS_PIN`; a test that needs other answers or a refusal reads a copy

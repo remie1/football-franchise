@@ -69,7 +69,7 @@ const GATE = (missing: string): string =>
 const P20_GATE =
   "@ff/engine: the caught escape as contact (pocket.outs.caughtAsContact) is refused until petition P20 is in contracts: its QB_HIT's contactSeconds is the time the escape caught him, a reading QB_HIT.contactSeconds' doc does not list yet";
 const P21_GATE =
-  "@ff/engine: pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused until petition P21 is in contracts: QB_HIT.seen is true on every contact before ADR-089 step 7 until its doc allows a catch from a block to be unseen";
+  "@ff/engine: pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused until petition P21 is lifted: its QB_HIT.seen false on a catch from a block is P21's doc text";
 const NO_CONTACT =
   "@ff/engine: the caught escape as contact (pocket.outs.caughtAsContact) without the contact block (pocket.contact): it is step 4's contest at the escape, with that block's tilts, boundary, second arrival and shed delays";
 
@@ -117,7 +117,7 @@ describe("ADR-089 step 6: the outs block is absent by default", () => {
   });
 });
 
-describe("ADR-089 step 6: the petitions are in contracts (P21 aside), and the gate is joint", () => {
+describe("ADR-089 step 6: the petitions are lifted (P21 aside), and the gate is joint", () => {
   it("P9, P10, P11, P12 and P20 are true and P21 false, each declared once as a literal (the form calibration's tie test reads)", () => {
     expect([P9_IN_CONTRACTS, P10_IN_CONTRACTS, P11_IN_CONTRACTS, P12_IN_CONTRACTS, P20_IN_CONTRACTS, P21_IN_CONTRACTS]).toEqual([true, true, true, true, true, false]);
     const source = readFileSync(fileURLToPath(new URL("../src/sim/pocketRules.ts", import.meta.url)), "utf8");
@@ -205,7 +205,7 @@ describe("ADR-089 step 6: the petitions are in contracts (P21 aside), and the ga
   });
 
   it("P21 is withheld in the build: the unseen answer is refused by name under the build's own petitions, and a play under it throws before any event", () => {
-    // The owner answered "Seen for now", so P21 was never asked; the leaf stays refused by name.
+    // P21's text is in contracts since 3dfccc1, but its flag waits on step 7's lift; the leaf stays refused by name.
     expect(P21_IN_CONTRACTS).toBe(false);
     for (const base of [S5S_TUNABLES, S5L_TUNABLES]) {
       const unseen = withOuts(base, { ...OUTS_FILED, caughtSeen: "UNSEEN_IF_UNREGISTERED" });

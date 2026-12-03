@@ -19,7 +19,7 @@
  *        `STEP6_AMENDMENTS_PIN`, its guard (`guardFor(view, "6")`) is AM-12's, and AM-13, step 6's
  *        readings, is filed with the owner's three answers in its `ownersWord.answers` (`filing.md`
  *        §4.3), each one of the options the engine builds behind a leaf (`STEP6_ANSWER_OPTIONS`);
- *     4. the contract petitions step 6 waits on are in contracts: P9 to P12 and P20, and P21 when the
+ *     4. the contract petitions step 6 waits on are lifted: P9 to P12 and P20, and P21 when the
  *        owner answers "unseen" (`step6PetitionsOut`). P20 and P21 are a named addition to the plan's
  *        item 4: contracts-guardian's second reading (`guardian-2.md`) ruled P20 needed and P21
  *        needed only for "unseen";
@@ -29,7 +29,7 @@
  *    alone. AM-13 is filed with the owner's three answers (HOLD, ZERO_GAIN_ONLY and SEEN; ADR-089
  *    Appendix J, J.11) and the step-6 view is pinned, so item 3 holds; P9 to P12 and P20 are in
  *    contracts since the step-6 lift, so item 4 waits on nothing under the owner's "seen" (P21, which
- *    only "unseen" needs, was never asked). The gate reads the package and plays nothing; no cache is
+ *    only "unseen" needs, waits on step 7's lift). The gate reads the package and plays nothing; no cache is
  *    made, no record is written and no clock is read.
  *  - **The preflight** (`preflightStep6`), once the gate is open: the filing digests to
  *    `STEP0_FILED_DIGEST`; the amendments file loads whole, its step-3, step-4 and step-5a views
@@ -194,13 +194,13 @@ export const STEP6_PETITIONS = Object.freeze(["P9", "P10", "P11", "P12", "P20"] 
 export const STEP6_UNSEEN_PETITION = "P21" as const satisfies Step6Petition;
 
 /**
- * The step-6 petitions not yet in contracts, given the owner's `seen` answer when there is one, in
+ * The step-6 petitions not yet lifted, given the owner's `seen` answer when there is one, in
  * `STEP6_PETITIONS`' order with P21 last. It reads calibration's restated flags (`rules.ts`:
  * `P9_IN_CONTRACTS` to `P12_IN_CONTRACTS`, `P20_IN_CONTRACTS` and `P21_IN_CONTRACTS`, tied to the
  * engine's by a test), through `step6PetitionsUnder`. P9 to P12 and P20 are in contracts since the
  * step-6 lift, which set the engine's flags and these together (plan §10.1 items 3 to 6), so this
- * build returns nothing under "seen" and P21 alone under "unseen": P21 waits on the owner's typed
- * yes and its contracts commit, then its own lift. `petitions` is a test's own set (default: the
+ * build returns nothing under "seen" and P21 alone under "unseen": P21 waits on its own lift, at
+ * step 7. `petitions` is a test's own set (default: the
  * flags).
  */
 export function step6PetitionsOut(seen?: unknown, petitions: Step6Petitions = {}): readonly Step6Petition[] {
@@ -229,7 +229,7 @@ export interface Step6GateState {
   readonly guard?: string;
   /** AM-13's `ownersWord.answers` in the step-6 view, as filed, when AM-13 is in the view. */
   readonly readings?: { readonly answers: unknown };
-  /** The step-6 petitions not yet in contracts (`step6PetitionsOut`). */
+  /** The step-6 petitions not yet lifted (`step6PetitionsOut`). */
   readonly petitionsOut: readonly string[];
   /** `POCKET_1_S6_DIGEST`. */
   readonly s6Digest: string | undefined;
@@ -325,8 +325,8 @@ export function step6GateWaits(st: Step6GateState): readonly string[] {
       if (problem !== undefined) waits.push(`(3) the owner's three answers in ${STEP6_READINGS_ENTRY}: ${problem}`);
     }
   }
-  // 4. The step-6 petitions in contracts.
-  if (st.petitionsOut.length > 0) waits.push(`(4) ${st.petitionsOut.join(", ")} in contracts (each after the owner's typed yes and contracts-guardian's review, then the lift)`);
+  // 4. The step-6 petitions lifted.
+  if (st.petitionsOut.length > 0) waits.push(`(4) ${st.petitionsOut.join(", ")} lifted (each after the owner's typed yes, contracts-guardian's review and its contracts commit)`);
   // 5. pocket-1.s6 recorded.
   if (st.s6Digest === undefined) waits.push("(5) pocket-1.s6 recorded (POCKET_1_S6_DIGEST is unset)");
   return waits;
@@ -679,7 +679,7 @@ export interface Step6RunResult {
 
 /**
  * Every step-6 arm built under AM-13's answers, before anything plays (`step6ArmsWith`: each refused
- * while a petition its tree waits on is out of contracts, and all distinct by rules name, dials,
+ * while a petition its tree waits on is not lifted, and all distinct by rules name, dials,
  * ratings and mirror, among themselves and against D1, F5 and E9).
  */
 export function buildStep6Arms(answers: OutsOptions, petitions: StampPetitions = {}): ReadonlyMap<Step6ArmId, Step6Arm> {

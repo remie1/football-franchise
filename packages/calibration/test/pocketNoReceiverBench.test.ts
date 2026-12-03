@@ -277,10 +277,10 @@ describe("the tunables (plan §5.2): H0's parts and J0's on the bench", () => {
     expect(t.engineRules?.overlayDigest).not.toBe(H0_PARTS().engineRules?.overlayDigest);
     // P21 first (the blocked catcher unseen), then the registration's, the slide's and the sidestep's.
     expect(() => checkStamp(t, POCKET_1_S7_RULES, "JB0")).toThrow(EngineRulesError);
-    expect(() => checkStamp(t, POCKET_1_S7_RULES, "JB0")).toThrow(/^JB0: pocket\.outs\.caughtSeen UNSEEN_IF_UNREGISTERED is refused before any game until petition P21 is in contracts: /);
+    expect(() => checkStamp(t, POCKET_1_S7_RULES, "JB0")).toThrow(/^JB0: pocket\.outs\.caughtSeen UNSEEN_IF_UNREGISTERED is refused before any game until petition P21 is lifted: /);
     expect(checkStamp(t, POCKET_1_S7_RULES, "JB0", GRANTED)).toBe(t);
     for (const p of ["P21", "P13", "P14", "P15"] as const) {
-      expect(() => checkStamp(t, POCKET_1_S7_RULES, "JB0", { ...GRANTED, [p]: false }), p).toThrow(new RegExp(`until petition ${p} is in contracts`));
+      expect(() => checkStamp(t, POCKET_1_S7_RULES, "JB0", { ...GRANTED, [p]: false }), p).toThrow(new RegExp(`until petition ${p} is lifted`));
     }
     for (const p of ["P22", "P23", "P24"] as const) expect(checkStamp(t, POCKET_1_S7_RULES, "JB0", { ...GRANTED, [p]: false }), p).toBe(t);
   });
@@ -373,8 +373,8 @@ describe("the replays (plan §5.2), on a two-team fixture game's plays", () => {
     const p = plays()[0]!;
     const call = noReceiverCalls(p.play.calls as PlayCalls, "INTERIOR")!;
     const words =
-      "@ff/engine: pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused until petition P21 is in contracts: " +
-      "QB_HIT.seen is true on every contact before ADR-089 step 7 until its doc allows a catch from a block to be unseen";
+      "@ff/engine: pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused until petition P21 is lifted: " +
+      "its QB_HIT.seen false on a catch from a block is P21's doc text";
     for (const run of [() => simulatePlay(p.play.state, call.calls, p.seed, J0_PARTS()), () => replayNoReceiver(p, "EDGE", "POISED", J0_PARTS())]) {
       const e = thrown(run);
       expect(e.name).toBe("PocketRulesError");

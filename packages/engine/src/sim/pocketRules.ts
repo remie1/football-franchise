@@ -57,9 +57,9 @@
  * kind, `T` ("today's line plus contact", arms D3 and D4 only), is a stamped bundle with the
  * approach card and the contact block and nothing else: no block clock, no forcing, no step-3 block
  * and no motion. Any other bundle with a step-4 block and no block clock is refused, and so is
- * either block without its stamp. Until petitions P6, P7 and P8 are in contracts (the three
- * constants below, all false), every bundle carrying a step-4 block is refused before the first
- * die, as P5 and P17 refused s2 and s3 before their lifts; nothing writes a `QB_HIT`, an
+ * either block without its stamp. Until petitions P6, P7 and P8 were lifted at step 4 (the three
+ * constants below, true since), every bundle carrying a step-4 block was refused before the first
+ * die, as P5 and P17 refused s2 and s3 before their lifts; nothing wrote a `QB_HIT`, an
  * `arrival_contest` CHECK or `THROW.releaseSeconds` before then. `PLAY_START.rules` keeps its two
  * keys: the step-4 blocks, and kind T, are named by the overlay digest.
  *
@@ -102,9 +102,10 @@
  * live man's by registration (ruling G): under a registration that rolls (LOOKS or ONE_ROLL) a live
  * man he has not registered is unseen, so `pocket.outs.caughtSeen` SEEN is refused with either, and
  * UNSEEN_IF_UNREGISTERED on a tree carrying the sight block with any other registration (FIRST_LOOK,
- * or none). Petitions P13, P14, P15, P22, P23 and P24 are not in
- * contracts (the six constants below, all false), nor are the one roll's doc-only P13r and P21r
- * (ruling F; two more constants, false), and `step7Gate` refuses each leaf that waits on
+ * or none). Petitions P13, P14, P15, P22, P23 and P24 are out
+ * (the six constants below, all false; their text is in contracts since 3dfccc1 and 995805a), and so are
+ * the one roll's doc-only P13r and P21r (ruling F; two more constants, false; their text is not),
+ * and `step7Gate` refuses each leaf that waits on
  * one, per leaf, before the first die, and every leaf that reads pocketFeel while the registry has
  * no such rating (P19 has landed, so that check passes). The sight block's parts (plan §2.1 to §2.9)
  * are built and read in play only when `rules.sight` is present, never on the stamp's name; the feel
@@ -379,9 +380,9 @@ export const P8_IN_CONTRACTS = true;
  * `guardian-2.md`), two doc-only petitions gate one leaf each, the same way: P20
  * (`QB_HIT.contactSeconds` on a caught escape, the time of the escape's `scramble` CHECK in seconds
  * from the snap) gates the caught escape as contact (`pocket.outs.caughtAsContact`) and is true, by
- * the same yes (`ce6abaf`); P21 (`QB_HIT.seen` false on a catch from a block, asked only if the owner
- * answers "unseen") gates `pocket.outs.caughtSeen` `UNSEEN_IF_UNREGISTERED` and stays false: the owner
- * answered "Seen for now", so P21 was never asked, and that leaf is still refused by name. A test
+ * the same yes (`ce6abaf`); P21 (`QB_HIT.seen` false on a catch from a block) gates `pocket.outs.caughtSeen` `UNSEEN_IF_UNREGISTERED` and stays false until step 7's lift:
+ * step 6 never asked it (the owner answered "Seen for now"); step 7's first half did, and its text
+ * is in contracts since 3dfccc1, but that leaf is still refused by name. A test
  * withholds or grants any of them through `pocketRulesUnder` with its own petitions. They flipped in
  * the same commit as calibration's own (restated there, `engineRulesS6.test.ts` ties the two).
  */
@@ -404,8 +405,10 @@ export const P21_IN_CONTRACTS = false;
  *    the officials' rolls, a `PENALTY_OPTION` and a `PENALTY` name the CHECK that made the foul;
  *  - P24: the hemmed-in pick: the drill there, its throwaway's cause and the `rollRef` its
  *    `pocket_movement` CHECK carries, in the docs.
- * All six are false: the owner has given neither the first half's typed yes (P13, P14, P15 and P21)
- * nor the second half's. `step7Gate` refuses each leaf that waits on one, per leaf, before the first
+ * All six are false until step 7's lift, though the owner's typed yeses for both halves put their
+ * text, and P21's, in contracts (3dfccc1, 995805a). Each constant is a petition's flag, not its text: "in
+ * contracts" means the text, and a petition is lifted, or in, once its flag is true, and out until
+ * then. `step7Gate` refuses each leaf that waits on one, per leaf, before the first
  * die, so no game reaches what they add; a test grants any of them through `pocketRulesUnder` (or
  * the pass play's own petitions) with its own set. P21 (above) stays the only check on the unseen
  * answer. P10r and P19r are doc only and gate no code. At the lift the granted flags turn true with
@@ -433,7 +436,7 @@ export const P13R_IN_CONTRACTS = false;
 export const P21R_IN_CONTRACTS = false;
 
 /**
- * Which petitions are in contracts: the constants above, or a test's own set. P6, P7 and P8 may be
+ * Which petitions are lifted: the constants above, or a test's own set. P6, P7 and P8 may be
  * left out, and then read as their constants (so a test that gives only P5 and P17 sees the build's
  * step-4 gate); so may step 6's P9 to P12, P20 and P21, and step 7's P13, P14, P15 and P22 to P24,
  * and the one roll's P13r and P21r (ruling F).
@@ -1705,8 +1708,8 @@ function step4Gate(blocks: readonly { readonly name: string }[], petitions: Cont
  * naming the petitions that are missing; every part off too, since the gate is on the block. Beside
  * it, the caught escape as contact is refused while P20 is out (its `QB_HIT.contactSeconds` is the
  * time the escape caught him, a reading the field's doc lists only with P20), and the unseen answer
- * while P21 is out (`QB_HIT.seen` is true on every contact before step 7 until its doc allows a catch
- * from a block to be unseen); P21 is out in the build. A petition a test leaves out reads as its
+ * while P21 is out (its `QB_HIT.seen` false on a catch from a block is P21's doc
+ * text); P21 is out in the build. A petition a test leaves out reads as its
  * constant.
  */
 function step6Gate(outs: OutsTunables, petitions: ContractPetitions): void {
@@ -1732,7 +1735,7 @@ function step6Gate(outs: OutsTunables, petitions: ContractPetitions): void {
   }
   if (outs.caughtSeen === "UNSEEN_IF_UNREGISTERED" && !(petitions.P21 ?? P21_IN_CONTRACTS)) {
     throw new PocketRulesError(
-      "pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused until petition P21 is in contracts: QB_HIT.seen is true on every contact before ADR-089 step 7 until its doc allows a catch from a block to be unseen",
+      "pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused until petition P21 is lifted: its QB_HIT.seen false on a catch from a block is P21's doc text",
     );
   }
 }
@@ -1771,7 +1774,7 @@ export function step7Gate(
   registry: AttributeRegistry = ATTRIBUTE_REGISTRY_V1,
 ): void {
   const refuse = (what: string, petition: string, why: string): never => {
-    throw new PocketRulesError(`${what} is refused until petition ${petition} is in contracts: ${why}`);
+    throw new PocketRulesError(`${what} is refused until petition ${petition} is lifted: ${why}`);
   };
   const p13 = petitions.P13 ?? P13_IN_CONTRACTS;
   const p14 = petitions.P14 ?? P14_IN_CONTRACTS;
@@ -1783,7 +1786,7 @@ export function step7Gate(
   const p21r = petitions.P21r ?? P21R_IN_CONTRACTS;
   const registration = sight?.registration?.kind;
   if ((registration === "LOOKS" || registration === "ONE_ROLL") && !p13) {
-    refuse(`the registration ${registration} (pocket.sight.registration)`, "P13", "each look is a pocket_sense CHECK, a kind contracts does not have yet");
+    refuse(`the registration ${registration} (pocket.sight.registration)`, "P13", "each look is a pocket_sense CHECK, the kind P13 adds");
   }
   // Ruling F: the one roll's own words wait on P13r and P21r, after P13's check.
   if (registration === "ONE_ROLL" && !p13r) {
@@ -1807,16 +1810,16 @@ export function step7Gate(
     refuse("the contact choice (pocket.sight.contactChoice)", "P13", "its pick is a pocket_movement CHECK on :contact, a label P13's roll accounting writes");
   }
   if (sight?.slide !== undefined && !p14) {
-    refuse("the slide (pocket.sight.slide)", "P14", "it writes QB_DECISION SLIDE_POCKET, a choice contracts does not have yet");
+    refuse("the slide (pocket.sight.slide)", "P14", "it writes QB_DECISION SLIDE_POCKET, the choice P14 adds");
   }
   if (sight?.sidestep !== undefined && !p15) {
-    refuse("the sidestep (pocket.sight.sidestep)", "P15", "it writes QB_DECISION SIDESTEP, a choice contracts does not have yet, and the :dodge contest, which arrival_contest's doc keeps for it");
+    refuse("the sidestep (pocket.sight.sidestep)", "P15", "it writes QB_DECISION SIDESTEP, the choice P15 adds, and the :dodge contest, which arrival_contest's doc keeps for it");
   }
   if (feel?.guess === "POCKET_FEEL" && !p22) {
-    refuse("his guess from pocketFeel (pocket.feel.guess POCKET_FEEL)", "P22", "each guess is a pocket_feel CHECK, a kind contracts does not have yet");
+    refuse("his guess from pocketFeel (pocket.feel.guess POCKET_FEEL)", "P22", "each guess is a pocket_feel CHECK, a kind P22 adds");
   }
   if (feel?.boxFeel === "FEEL" && !p22) {
-    refuse("his feel for the tackle box (pocket.feel.boxFeel FEEL)", "P22", "it is a box_feel CHECK, a kind contracts does not have yet");
+    refuse("his feel for the tackle box (pocket.feel.boxFeel FEEL)", "P22", "it is a box_feel CHECK, a kind P22 adds");
   }
   if (feel?.hemmed !== undefined && !p24) {
     refuse("the hemmed-in pick (pocket.feel.hemmed)", "P24", "its drill, its throwaway's cause and its CHECK's rollRef are P24's doc text");
@@ -1825,7 +1828,7 @@ export function step7Gate(
     refuse(
       "the grounding call (pocket.feel.grounding CALL)",
       "P23",
-      "its FOUL, the officials' roll, the PENALTY_OPTION and the PENALTY name a CHECK that is not a penalty_check, which their rollRef docs do not allow yet",
+      "its FOUL, the officials' roll, the PENALTY_OPTION and the PENALTY name a CHECK that is not a penalty_check, which their rollRef docs allow only with P23",
     );
   }
   const readers = pocketFeelReaders(feel);

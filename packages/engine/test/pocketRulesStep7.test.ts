@@ -142,27 +142,27 @@ const FEEL_BLOCK = "the feel block (pocket.feel)";
 const ON_SHAPE_S_ONLY = "it is read on shape S with its push window only";
 
 /** A step-7 gate refusal, as `step7Gate` words it. */
-const gate = (what: string, petition: string, why: string): string => `@ff/engine: ${what} is refused until petition ${petition} is in contracts: ${why}`;
-const LOOKS_GATE = gate("the registration LOOKS (pocket.sight.registration)", "P13", "each look is a pocket_sense CHECK, a kind contracts does not have yet");
-const ONE_ROLL_GATE = gate("the registration ONE_ROLL (pocket.sight.registration)", "P13", "each look is a pocket_sense CHECK, a kind contracts does not have yet");
+const gate = (what: string, petition: string, why: string): string => `@ff/engine: ${what} is refused until petition ${petition} is lifted: ${why}`;
+const LOOKS_GATE = gate("the registration LOOKS (pocket.sight.registration)", "P13", "each look is a pocket_sense CHECK, the kind P13 adds");
+const ONE_ROLL_GATE = gate("the registration ONE_ROLL (pocket.sight.registration)", "P13", "each look is a pocket_sense CHECK, the kind P13 adds");
 const ALARM_GATE = gate("the alarm (pocket.sight.alarm)", "P13", "its pick is a pocket_movement CHECK on :alarm, a label P13's roll accounting writes");
 const CONTACT_CHOICE_GATE = gate("the contact choice (pocket.sight.contactChoice)", "P13", "its pick is a pocket_movement CHECK on :contact, a label P13's roll accounting writes");
-const SLIDE_GATE = gate("the slide (pocket.sight.slide)", "P14", "it writes QB_DECISION SLIDE_POCKET, a choice contracts does not have yet");
+const SLIDE_GATE = gate("the slide (pocket.sight.slide)", "P14", "it writes QB_DECISION SLIDE_POCKET, the choice P14 adds");
 const SIDESTEP_GATE = gate(
   "the sidestep (pocket.sight.sidestep)",
   "P15",
-  "it writes QB_DECISION SIDESTEP, a choice contracts does not have yet, and the :dodge contest, which arrival_contest's doc keeps for it",
+  "it writes QB_DECISION SIDESTEP, the choice P15 adds, and the :dodge contest, which arrival_contest's doc keeps for it",
 );
-const GUESS_GATE = gate("his guess from pocketFeel (pocket.feel.guess POCKET_FEEL)", "P22", "each guess is a pocket_feel CHECK, a kind contracts does not have yet");
-const BOX_FEEL_GATE = gate("his feel for the tackle box (pocket.feel.boxFeel FEEL)", "P22", "it is a box_feel CHECK, a kind contracts does not have yet");
+const GUESS_GATE = gate("his guess from pocketFeel (pocket.feel.guess POCKET_FEEL)", "P22", "each guess is a pocket_feel CHECK, a kind P22 adds");
+const BOX_FEEL_GATE = gate("his feel for the tackle box (pocket.feel.boxFeel FEEL)", "P22", "it is a box_feel CHECK, a kind P22 adds");
 const HEMMED_GATE = gate("the hemmed-in pick (pocket.feel.hemmed)", "P24", "its drill, its throwaway's cause and its CHECK's rollRef are P24's doc text");
 const GROUNDING_GATE = gate(
   "the grounding call (pocket.feel.grounding CALL)",
   "P23",
-  "its FOUL, the officials' roll, the PENALTY_OPTION and the PENALTY name a CHECK that is not a penalty_check, which their rollRef docs do not allow yet",
+  "its FOUL, the officials' roll, the PENALTY_OPTION and the PENALTY name a CHECK that is not a penalty_check, which their rollRef docs allow only with P23",
 );
 const P21_GATE =
-  "@ff/engine: pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused until petition P21 is in contracts: QB_HIT.seen is true on every contact before ADR-089 step 7 until its doc allows a catch from a block to be unseen";
+  "@ff/engine: pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused until petition P21 is lifted: its QB_HIT.seen false on a catch from a block is P21's doc text";
 
 function refusalUnder(tunables: Tunables, petitions: ContractPetitions | undefined = undefined): string {
   try {
@@ -233,7 +233,7 @@ describe("ADR-089 step 7: the sight and feel blocks are absent by default", () =
   });
 });
 
-describe("ADR-089 step 7: the petitions are not in contracts, each read per leaf", () => {
+describe("ADR-089 step 7: the petitions are not lifted, each read per leaf", () => {
   it("P13, P14, P15, P22, P23 and P24 are false, each declared once as a literal, beside P21 and the one roll's P13r and P21r (ruling F), still false", () => {
     expect([P13_IN_CONTRACTS, P14_IN_CONTRACTS, P15_IN_CONTRACTS, P22_IN_CONTRACTS, P23_IN_CONTRACTS, P24_IN_CONTRACTS, P21_IN_CONTRACTS, P13R_IN_CONTRACTS, P21R_IN_CONTRACTS]).toEqual([
       false,
@@ -473,7 +473,7 @@ describe("ADR-089 step 7: the gate, per leaf, before the first die", () => {
       const { [petition]: _left, ...without } = GRANTED_S7;
       expect(refusalUnder(tunables, without), leaf).toBe(message);
       // The build withholds every one of them: refused by name before the first die.
-      expect(refusalUnder(tunables), leaf).toMatch(/is refused until petition P\d+ is in contracts: /);
+      expect(refusalUnder(tunables), leaf).toMatch(/is refused until petition P\d+ is lifted: /);
       const r = shapeS(tunables);
       expect(r.sight, leaf).toBe(tunables.pocket.sight);
       expect(r.feel, leaf).toBe(tunables.pocket.feel);
@@ -1010,7 +1010,7 @@ describe("ADR-089 step 7: the log refuses what P13, P14, P15 and P22 add, unless
     const { log: l } = log(false);
     const refused = (f: () => void, petition: string, what: string): void => {
       expect(f).toThrow(PetitionNotInContractsError);
-      expect(f).toThrow(`@ff/engine: ${what} cannot be written: petition ${petition} is not in contracts (ADR-089 step 7)`);
+      expect(f).toThrow(`@ff/engine: ${what} cannot be written: petition ${petition} is not lifted (ADR-089 step 7)`);
     };
     refused(() => l.pocketSense(sense), "P13", "a pocket_sense CHECK");
     refused(() => l.qbDecision("SLIDE_POCKET", { direction: "LEFT" }), "P14", "QB_DECISION SLIDE_POCKET");
@@ -1134,7 +1134,7 @@ describe("ADR-089 step 7: the stand-in types are the petitions' text, so the lif
   const r = "dl1" as PlayerId;
   const roll: RollDetail = { die: "d100", raw: 50, modifiers: [], total: 50, rngLabel: "g/sight/t0.0/dl1:sense" };
 
-  it("P13 and P22: the three kinds are the petitions' words, beside today's kinds, and none is a contracts kind yet", () => {
+  it("P13 and P22: the three kinds are the petitions' words, beside the kinds before step 7, and contracts kinds since 3dfccc1 and 995805a", () => {
     expect([POCKET_SENSE_KIND, POCKET_FEEL_KIND, BOX_FEEL_KIND]).toEqual(["pocket_sense", "pocket_feel", "box_feel"]);
     const kinds: CheckKindS7[] = [POCKET_SENSE_KIND, POCKET_FEEL_KIND, BOX_FEEL_KIND, "pocket_movement", "arrival_contest"];
     const today: CheckKind = "pocket_movement";
@@ -1157,7 +1157,7 @@ describe("ADR-089 step 7: the stand-in types are the petitions' text, so the lif
     expect([sense.length, feel.length, box.length, never, late]).toEqual([3, 3, 2, "NEVER", "LATE"]);
   });
 
-  it("P14 and P15: SLIDE_POCKET and SIDESTEP widen today's six; not SLIDE (the play cards' protection), and no FIGHT (published as HOLD)", () => {
+  it("P14 and P15: SLIDE_POCKET and SIDESTEP widen the six before step 7; not SLIDE (the play cards' protection), and no FIGHT (published as HOLD)", () => {
     const choices: QbDecisionChoiceS7[] = ["THROW", "HOLD", "STEP_UP", "SCRAMBLE", "THROWAWAY", "CHECKDOWN", "SLIDE_POCKET", "SIDESTEP"];
     const added: Step7Choice[] = ["SLIDE_POCKET", "SIDESTEP"];
     // @ts-expect-error HOLD is today's choice, on the stream already

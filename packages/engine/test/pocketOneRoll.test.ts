@@ -1,8 +1,8 @@
 /**
  * ADR-089 step 7, PART 2.9 (step-7 plan §2.9; revision 2's sight, ADR:781-800; AM-4's information arm,
  * ADR:3121-3136; D20's moment, ADR:368): THE ONE ROLL, behind `pocket.sight` with the registration
- * ONE_ROLL (arm J10, information; `SIGHT_ONE_ROLL`, the one roll alone, is a test block). P13 is not in
- * contracts, so every play here goes through the pass play's petitions argument (`playS7`, step 7's
+ * ONE_ROLL (arm J10, information; `SIGHT_ONE_ROLL`, the one roll alone, is a test block). P13 is not
+ * lifted, so every play here goes through the pass play's petitions argument (`playS7`, step 7's
  * petitions granted) and each roll goes to the step-7 recorder.
  *
  * 1. The roll as arithmetic: the margin restated from M7's constants (restated here, since the engine's
@@ -1759,9 +1759,9 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
       const declared = withDeclaredAlignments(state, t === J10_H0_TUNABLES ? withPicture(state, calls) : calls, t);
       const r = recorder7();
       expect(() => simulatePassPlayWith(state, declared, "one-roll-gate", t, { petitions: { ...GRANTED_S7, P13: false }, step7Recorder: r })).toThrow(
-        "the registration ONE_ROLL (pocket.sight.registration) is refused until petition P13 is in contracts",
+        "the registration ONE_ROLL (pocket.sight.registration) is refused until petition P13 is lifted",
       );
-      expect(() => simulatePassPlay(state, declared, "one-roll-gate", t)).toThrow("pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused until petition P21 is in contracts");
+      expect(() => simulatePassPlay(state, declared, "one-roll-gate", t)).toThrow("pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused until petition P21 is lifted");
       expect(r.records).toEqual([]);
     }
     let refused = 0;
@@ -1776,7 +1776,7 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
         const rolled = rollsOf(run).length > 0;
         const play = (): unknown => simulatePassPlayWith(b.state, d, seed, J10_TUNABLES, { petitions: GRANTED_S7 });
         if (rolled) {
-          expect(play, `${fixture} ${i}`).toThrow("@ff/engine: a pocket_sense CHECK cannot be written: petition P13 is not in contracts (ADR-089 step 7)");
+          expect(play, `${fixture} ${i}`).toThrow("@ff/engine: a pocket_sense CHECK cannot be written: petition P13 is not lifted (ADR-089 step 7)");
           refused += 1;
         } else {
           // No roll: with no record either the play is played whole with no recorder; a play whose first record
@@ -1787,7 +1787,7 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
             played += 1;
           } else {
             expect(first.kind, `${fixture} ${i}`).toBe("decision");
-            if (first.kind === "decision") expect(play, `${fixture} ${i}`).toThrow("petition " + (first.payload.choice === "SLIDE_POCKET" ? "P14" : "P15") + " is not in contracts");
+            if (first.kind === "decision") expect(play, `${fixture} ${i}`).toThrow("petition " + (first.payload.choice === "SLIDE_POCKET" ? "P14" : "P15") + " is not lifted");
             decided += 1;
           }
         }

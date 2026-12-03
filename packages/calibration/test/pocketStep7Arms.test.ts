@@ -18,7 +18,7 @@
  *  4. The clauses: each arm names exactly the clauses plan §6.1 and AM-20 `clauseArms` read on it, a
  *     graded or structural one in `graded`, a reported one and `s7.informationArms` in `reported`, in
  *     the filing's order; every s7 clause is read on some arm; the guard on J0 and JF only (AM-16).
- *  5. The refusals: this build has no measured target and no step-7 petition, so every arm whose tree
+ *  5. The refusals: this build has no measured target and no step-7 petition lifted, so every arm whose tree
  *     draws a look or reads a gated leaf is refused by name (the answers first, then the targets, then
  *     the petitions); J5, J7, JBH and JBPH build; `armById` refuses every one as the step-7 harness's;
  *     and each arm's petition list is exactly what `checkStamp` refuses its tree on.
@@ -182,7 +182,7 @@ const TAIL = "nothing plays it before step 7's gate opens (step7.ts, plan §10.3
 /** The refusal's words for an arm waiting on `needed`, `missing` of them out. */
 const waits = (id: string, needed: readonly string[], missing: readonly string[]): string =>
   `${head(id)}, and waits on ${needed.length === 1 ? "petition" : "petitions"} ${andList(needed)} (${andList(needed.map((p) => SUBJECTS[p]!))}): ` +
-  `its tree is refused before any game until the owner's typed yes to ${needed.length === 1 ? "it" : "each"} and contracts-guardian's review land ${needed.length === 1 ? "its" : "their"} text in contracts (not yet: ${missing.join(", ")}); ${TAIL}`;
+  `its tree is refused before any game until ${needed.length === 1 ? "the petition" : "each"} is lifted (not yet: ${missing.join(", ")}); ${TAIL}`;
 const unmeasured = (id: string, target: "look" | "oneRoll"): string =>
   `${head(id)}, and its blocks are refused before they are built: ${target === "look" ? POCKET_1_S7_LOOK_TARGET_REFUSAL : POCKET_1_S7_ONE_ROLL_TARGET_REFUSAL}; ${TAIL}`;
 const notUnder = (id: string, answer: string, options: string): string => `${head(id)}, played only under the owner's answer ${answer} (AM-21 arms), not under ${options}; ${TAIL}`;
@@ -438,7 +438,7 @@ describe("the clauses each arm reads (plan §6.1's arm-read column; AM-20 clause
   });
 });
 
-describe("the refusals in this build: no target measured, no step-7 petition in contracts", () => {
+describe("the refusals in this build: no target measured, no step-7 petition lifted", () => {
   it("J10 is J0 with the registration ONE_ROLL and nothing else, J0's outs block included, so it waits on J0's petitions (ruling G) and the one roll's P13r and P21r (ruling F)", () => {
     expect(def("J10").step7).toEqual({ ...def("J0").step7, sightOptions: { ...DESIGN_SIGHT_OPTIONS, registration: "ONE_ROLL" } });
     expect(def("J10").step7.outs).toBe("S7");
@@ -490,7 +490,7 @@ describe("the refusals in this build: no target measured, no step-7 petition in 
     // FIRST_LOOK reads no target: J2 waits on P13 alone.
     expect(step7ArmRefusal("J2", {}, RECOMMENDED, {})).toBe(waits("J2", ["P13"], ["P13"]));
     expect(step7ArmRefusal("J2", {}, RECOMMENDED, {})).toContain(", and waits on petition P13 (");
-    expect(step7ArmRefusal("J2", {}, RECOMMENDED, {})).toContain(" typed yes to it and contracts-guardian's review land its text in contracts (not yet: P13); ");
+    expect(step7ArmRefusal("J2", {}, RECOMMENDED, {})).toContain(" until the petition is lifted (not yet: P13); ");
     expect(step7ArmRefusal("J1", {}, RECOMMENDED, { look: 50 })).toContain(", and waits on petitions P13 and P21 (");
     for (const id of ["H0", "F5", "E9", "D1", "A0", "J28", ""]) expect(step7ArmRefusal(id), id).toBeUndefined();
     expect(() => step7ArmRefusal("J0", {}, { ...RECOMMENDED, guessTick: "SOMETIMES" as FeelOptions["guessTick"] })).toThrow("step7ArmRefusal J0: the tick answer SOMETIMES is not one of TO_THE_TENTH, AT_MOST_HALF");
@@ -532,7 +532,7 @@ describe("the refusals in this build: no target measured, no step-7 petition in 
           const withheld = { ...GRANTED, [p]: false };
           const run = (): unknown => checkStamp(tree, rules, id, withheld);
           if (needed.includes(p)) {
-            expect(run, `${id} without ${p}`).toThrow(new RegExp(`\\bpetition ${p} is in contracts\\b`));
+            expect(run, `${id} without ${p}`).toThrow(new RegExp(`\\bpetition ${p} is lifted\\b`));
             expect(step7ArmRefusal(id, withheld, options, TEST_TARGETS), `${id} without ${p}`).toBe(waits(id, needed, [p]));
             expect(() => buildStep7Arm(def(id), options, TEST_TARGETS, withheld), `${id} without ${p}`).toThrow(`arms: ${waits(id, needed, [p])}: nothing plays it`);
           } else {

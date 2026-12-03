@@ -1299,16 +1299,16 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
     const { state, calls } = buildScenario();
     for (const t of [J6W_TUNABLES, withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_J0_BUILT })]) {
       const declared = withDeclaredAlignments(state, calls, t);
-      expect(() => simulatePassPlay(state, declared, "gate", t)).toThrow(/refused until petition P(13|14|15|21) is in contracts/);
+      expect(() => simulatePassPlay(state, declared, "gate", t)).toThrow(/refused until petition P(13|14|15|21) is lifted/);
       const r = recorder7();
       expect(() => simulatePassPlayWith(state, declared, "gate", t, { petitions: { ...GRANTED_S7, P13: false }, step7Recorder: r })).toThrow(
-        /the (registration LOOKS|alarm|contact choice) \(pocket\.sight\.[a-zA-Z]+\) is refused until petition P13 is in contracts/,
+        /the (registration LOOKS|alarm|contact choice) \(pocket\.sight\.[a-zA-Z]+\) is refused until petition P13 is lifted/,
       );
       expect(r.records).toEqual([]);
     }
     const declared = withDeclaredAlignments(state, calls, J6W_TUNABLES);
     expect(() => simulatePassPlay(state, declared, "gate", J6W_TUNABLES)).toThrow(
-      "the contact choice (pocket.sight.contactChoice) is refused until petition P13 is in contracts: its pick is a pocket_movement CHECK on :contact, a label P13's roll accounting writes",
+      "the contact choice (pocket.sight.contactChoice) is refused until petition P13 is lifted: its pick is a pocket_movement CHECK on :contact, a label P13's roll accounting writes",
     );
     // Without the contact block, and under CONTEST_BEFORE_THROW: refused whatever the petitions.
     const noCaught: Record<string, unknown> = { ...OUTS_FILED, caughtAsContact: false };

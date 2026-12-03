@@ -25,7 +25,7 @@
  *    and J10), each above 0 until the lift writes in its MEASURED count.
  *
  * No step-7 arm plays before FL3's commit (step-7 plan §10.1 item 11: smoke and tests included), and
- * none of these can before the lift: P13, P14, P15 and P21 in contracts (P13r and P21r too for J10)
+ * none of these can before the lift: P13, P14, P15 and P21 lifted (P13r and P21r too for J10)
  * and the look target measured (`step7ArmRefusal`). Each case is skipped with the refusal that holds
  * it. This file was never run before the lift, in a scratch copy or anywhere else.
  */

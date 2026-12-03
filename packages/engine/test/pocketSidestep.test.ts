@@ -1079,16 +1079,16 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
     const { state, calls } = buildScenario();
     const declared = withDeclaredAlignments(state, calls, J3W_TUNABLES);
     expect(() => simulatePassPlay(state, declared, "gate", J3W_TUNABLES)).toThrow(
-      "the sidestep (pocket.sight.sidestep) is refused until petition P15 is in contracts: it writes QB_DECISION SIDESTEP, a choice contracts does not have yet, and the :dodge contest, which arrival_contest's doc keeps for it",
+      "the sidestep (pocket.sight.sidestep) is refused until petition P15 is lifted: it writes QB_DECISION SIDESTEP, the choice P15 adds, and the :dodge contest, which arrival_contest's doc keeps for it",
     );
     const r = recorder7();
-    expect(() => simulatePassPlayWith(state, declared, "gate", J3W_TUNABLES, { petitions: { ...GRANTED_S7, P15: false }, step7Recorder: r })).toThrow("until petition P15 is in contracts");
+    expect(() => simulatePassPlayWith(state, declared, "gate", J3W_TUNABLES, { petitions: { ...GRANTED_S7, P15: false }, step7Recorder: r })).toThrow("until petition P15 is lifted");
     expect(r.records).toEqual([]);
     // Granted, a play that picks SIDESTEP with no recorder to take its decision is refused there.
     const p = corpus().find((x) => x.arm.kind === "J3" && dodgesOf(x.events).length > 0)!;
     const play = (): unknown => simulatePassPlayWith(p.state, p.calls, p.seed, p.arm.tunables, { petitions: GRANTED_S7 });
     expect(play).toThrow(PetitionNotInContractsError);
-    expect(play).toThrow("QB_DECISION SIDESTEP cannot be written: petition P15 is not in contracts (ADR-089 step 7)");
+    expect(play).toThrow("QB_DECISION SIDESTEP cannot be written: petition P15 is not lifted (ADR-089 step 7)");
   });
 
   it("a sidestep without the contact block is refused when the play starts, before any record: a lost dodge is that block's contact", () => {

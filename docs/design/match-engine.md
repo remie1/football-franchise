@@ -794,7 +794,7 @@ Results per Tick:
 >
 > **pocket-1.s6 (ADR-089 step 6, built behind the switch; its bundle recorded at `b67e8c3` and
 > measured at step 6, ADR-089 Appendix K; P9 to P12 in contracts since `d9596ce` and P20 since
-> `ce6abaf`, so only the unseen answer is refused, until P21 is; not the default).** One more
+> `ce6abaf`, so only the unseen answer is refused, until P21 is lifted; not the default).** One more
 > block, `pocket.outs` (his outs, ADR-089 §4.6 e and f and §4.7), one leaf a part, each on or
 > off for an arm, and each of the owner's options behind a leaf. It is overlay only, never in
 > `DEFAULT_TUNABLES`, read on shapes S and L only and refused under `legacy` and on kind T. The
@@ -802,9 +802,9 @@ Results per Tick:
 > `pocket-1.s6` and kind T play exactly as before, and a block with every part off plays step 5a's
 > outs. Its rules are written where they act: the throwaway rule in §7.2, the escape cap and the
 > spent case in §8.7, and the rest in §8.8. Since the step-6 lift (`3ae42a2`) the engine writes the
-> stream shapes those notes describe, and of step 6's petitions only P21 is not in contracts, so a
+> stream shapes those notes describe, and of step 6's petitions only P21 is not lifted, so a
 > block carrying the unseen answer (`caughtSeen` `UNSEEN_IF_UNREGISTERED`, §8.8) is refused before
-> a die; P21 was never asked. Since its bundle was recorded at `b67e8c3` (`POCKET_1_S6_DIGEST`
+> a die; step 7's first half asked P21, and its text is in contracts since 3dfccc1. Since its bundle was recorded at `b67e8c3` (`POCKET_1_S6_DIGEST`
 > `fnv1a:63141794`), calibration's `rulesTunables` builds the name, so a run, an export or a save
 > may name `pocket-1.s6`, and a save is stamped `pocket-1.s6@fnv1a:63141794`.
 
@@ -1195,7 +1195,7 @@ SACK:
 > **pocket-1.s6 (ADR-089 step 6, built behind the switch; its bundle recorded
 > at `b67e8c3` and measured at step 6, ADR-089 Appendix K; P9 to P12 in
 > contracts since `d9596ce` and P20 since `ce6abaf`, so only the unseen answer
-> is refused, until P21 is; not the default): the real throwaway rule.** Under
+> is refused, until P21 is lifted; not the default): the real throwaway rule.** Under
 > `pocket.outs` with `throwawayRule` on (ADR-089 §4.7, question 9, answered Real rule; the reading
 > AM-13 files as `throwawayRule`), a throwaway in the pocket is legal on a tick at or past his drop
 > floor (§7.1's step-5a note), when the call has one, on which at least one eligible receiver's
@@ -1591,7 +1591,7 @@ Each tick held:
 > **pocket-1.s6 (ADR-089 step 6, built behind the switch; its bundle recorded
 > at `b67e8c3` and measured at step 6, ADR-089 Appendix K; P9 to P12 in
 > contracts since `d9596ce` and P20 since `ce6abaf`, so only the unseen answer
-> is refused, until P21 is; not the default): the escape cap and the spent
+> is refused, until P21 is lifted; not the default): the escape cap and the spent
 > case.** Under `pocket.outs` with `escapeCap` he has one escape roll a play, forced or clean
 > (`maxPerPlay` 1; ADR-089 §4.7's "Escape capped at one per play", read as one roll, the reading
 > AM-13 files as `escapeCap`, CHOSEN): once a `scramble` CHECK is drawn, ESCAPE is offered at no
@@ -1708,7 +1708,7 @@ Scramble Resolution:
 > **pocket-1.s6 (ADR-089 step 6, built behind the switch; its bundle recorded
 > at `b67e8c3` and measured at step 6, ADR-089 Appendix K; P9 to P12 in
 > contracts since `d9596ce` and P20 since `ce6abaf`, so only the unseen answer
-> is refused, until P21 is; not the default): his outs.** These rules run
+> is refused, until P21 is lifted; not the default): his outs.** These rules run
 > only under `pocket.outs` (§7.1's step-6 note), each behind its own part's leaf. A reading the
 > design leaves is CHOSEN and is one AM-13 files; where a part was the owner's question, AM-13
 > files the owner's answer (ADR-089 Appendix J, J.11), and that answer is each bundle's default.
@@ -1804,8 +1804,8 @@ Scramble Resolution:
 >   contact stays seen, as `QB_HIT.seen` reads before step 7, with the design's "unseen if
 >   unregistered" acting at step 6 through the 15 alone. `UNSEEN_IF_UNREGISTERED`, not chosen, makes
 >   an unregistered blocked man's catch unseen, so it takes the rusher's tilt (BEHIND or NEVER) in
->   place of the quarterback's (PUSH or BLOCKED), and it would need petition P21 first, which was
->   never asked. With equal
+>   place of the quarterback's (PUSH or BLOCKED), and it waits on petition P21's lift (its text is in
+>   contracts since 3dfccc1). With equal
 >   ratings and the boundary at 5 (MEASURED, the step-4 bundle) the rated contest is a sack about 55
 >   times in 100 when the catch is unseen and about 29 when it is seen (INFERRED, the contest's
 >   closed form at the step-4 bundle's tilts).

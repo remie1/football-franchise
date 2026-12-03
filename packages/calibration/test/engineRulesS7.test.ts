@@ -843,27 +843,27 @@ describe("the dials (plan §1.2): refused here first, and by the engine, with th
 });
 
 describe("the gate (plan §1.2, §10.1 item 5): every step-7 leaf waits on its petition, as the engine's step7Gate", () => {
-  const refused = (what: string, petition: string, why: string): string => `${what} is refused before any game until petition ${petition} is in contracts: ${why}`;
-  const P13_REGISTRATION = (kind: string) => refused(`the registration ${kind} (pocket.sight.registration)`, "P13", "each look is a pocket_sense CHECK, a kind contracts does not have yet");
+  const refused = (what: string, petition: string, why: string): string => `${what} is refused before any game until petition ${petition} is lifted: ${why}`;
+  const P13_REGISTRATION = (kind: string) => refused(`the registration ${kind} (pocket.sight.registration)`, "P13", "each look is a pocket_sense CHECK, the kind P13 adds");
   const P13_ALARM = refused("the alarm (pocket.sight.alarm)", "P13", "its pick is a pocket_movement CHECK on :alarm, a label P13's roll accounting writes");
   const P13_CONTACT = refused("the contact choice (pocket.sight.contactChoice)", "P13", "its pick is a pocket_movement CHECK on :contact, a label P13's roll accounting writes");
-  const P14_SLIDE = refused("the slide (pocket.sight.slide)", "P14", "it writes QB_DECISION SLIDE_POCKET, a choice contracts does not have yet");
+  const P14_SLIDE = refused("the slide (pocket.sight.slide)", "P14", "it writes QB_DECISION SLIDE_POCKET, the choice P14 adds");
   const P15_SIDESTEP = refused(
     "the sidestep (pocket.sight.sidestep)",
     "P15",
-    "it writes QB_DECISION SIDESTEP, a choice contracts does not have yet, and the :dodge contest, which arrival_contest's doc keeps for it",
+    "it writes QB_DECISION SIDESTEP, the choice P15 adds, and the :dodge contest, which arrival_contest's doc keeps for it",
   );
-  const P22_GUESS = refused("his guess from pocketFeel (pocket.feel.guess POCKET_FEEL)", "P22", "each guess is a pocket_feel CHECK, a kind contracts does not have yet");
-  const P22_BOX = refused("his feel for the tackle box (pocket.feel.boxFeel FEEL)", "P22", "it is a box_feel CHECK, a kind contracts does not have yet");
+  const P22_GUESS = refused("his guess from pocketFeel (pocket.feel.guess POCKET_FEEL)", "P22", "each guess is a pocket_feel CHECK, a kind P22 adds");
+  const P22_BOX = refused("his feel for the tackle box (pocket.feel.boxFeel FEEL)", "P22", "it is a box_feel CHECK, a kind P22 adds");
   const P24_HEMMED = refused("the hemmed-in pick (pocket.feel.hemmed)", "P24", "its drill, its throwaway's cause and its CHECK's rollRef are P24's doc text");
   const P23_CALL = refused(
     "the grounding call (pocket.feel.grounding CALL)",
     "P23",
-    "its FOUL, the officials' roll, the PENALTY_OPTION and the PENALTY name a CHECK that is not a penalty_check, which their rollRef docs do not allow yet",
+    "its FOUL, the officials' roll, the PENALTY_OPTION and the PENALTY name a CHECK that is not a penalty_check, which their rollRef docs allow only with P23",
   );
   const P21_WORDS =
-    "pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused before any game until petition P21 is in contracts: " +
-    "QB_HIT.seen is true on every contact before ADR-089 step 7 until its doc allows a catch from a block to be unseen";
+    "pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused before any game until petition P21 is lifted: " +
+    "its QB_HIT.seen false on a catch from a block is P21's doc text";
   const none = sightBlockOf([]);
   // Each tree carries one part (or the design), with what it needs; the first refusal is its petition's.
   const gated: [string, () => Tunables, string][] = [
@@ -1030,7 +1030,7 @@ describe("the flags (plan §1.2, §10.1 item 5; ruling F): calibration's eight (
     P13r: P13R_IN_CONTRACTS,
     P21r: P21R_IN_CONTRACTS,
   };
-  /** The build's state: no step-7 petition is in contracts (the owner's typed yes for neither half has landed them, nor for the one roll's two). */
+  /** The build's state: no step-7 petition is lifted (the text of the six is in contracts since 3dfccc1 and 995805a, not that of the one roll's two). */
   const BUILD: Readonly<Record<Name, boolean>> = { P13: false, P14: false, P15: false, P22: false, P23: false, P24: false, P13r: false, P21r: false };
   const EIGHT: readonly Name[] = [...STEP7_LEAF_PETITION_NAMES, ...STEP7_ONE_ROLL_PETITION_NAMES];
 
@@ -1043,7 +1043,7 @@ describe("the flags (plan §1.2, §10.1 item 5; ruling F): calibration's eight (
       const declared = (src: string): string[] => [...src.matchAll(new RegExp(`^export const ${name.toUpperCase()}_IN_CONTRACTS = (true|false);$`, "gm"))].map((x) => x[1]!);
       expect(declared(ownSource), `calibration declares ${name}_IN_CONTRACTS once, as a literal`).toHaveLength(1);
       expect(String(ours[name])).toBe(declared(ownSource)[0]);
-      // The build's state, not a rule: none of the eight in contracts.
+      // The build's state, not a rule: none of the eight lifted.
       expect(ours[name], name).toBe(BUILD[name]);
     }
   });

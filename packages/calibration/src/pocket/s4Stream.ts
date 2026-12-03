@@ -7,10 +7,9 @@
  * `pocketStep4Stream.test.ts` runs them on streams built by hand. They read only plays whose
  * `PLAY_START.rules` names `pocket-1.s4` or a later step's bundle (`readsStep4Facts`, step 5's names
  * included; step-5 plan §1.3): on a legacy, s1, s2 or s3 play they count the play and read
- * nothing more, so no earlier stream is judged by them. Until petitions P6, P7 and P8 are in
- * contracts no stream carries an `arrival_contest` CHECK, a `QB_HIT` or `THROW.releaseSeconds`, so
- * every event the folds read past the stamp is read structurally (the contracts union does not name
- * them yet), and only hand-built streams reach them.
+ * nothing more, so no earlier stream is judged by them. Before petitions P6, P7 and P8 were in
+ * contracts no stream carried an `arrival_contest` CHECK, a `QB_HIT` or `THROW.releaseSeconds`;
+ * every event the folds read past the stamp is still read structurally.
  *
  * What one league's fold holds (M3's sacker mix and M6's contact report are not repeated here):
  *

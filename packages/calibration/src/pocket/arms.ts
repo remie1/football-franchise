@@ -70,7 +70,7 @@
  *    (`cleanBenchTunablesS6`) under the owner's three answers (the recommended options by default),
  *    stamped `pocket-1.s6`. Each waits on petitions P9 to P12 (and P20 with the caught escape as
  *    contact, P21 for its unseen answer). P9 to P12 and P20 are in contracts since the step-6 lift, so
- *    `buildStep6Arm` builds every arm under the "seen" answer; P21 is not, so under the "unseen" one
+ *    `buildStep6Arm` builds every arm under the "seen" answer; P21 is not lifted, so under the "unseen" one
  *    `checkStamp` refuses an arm with the caught escape as contact before any game and
  *    `step6ArmRefusal` names it. `armById` refuses every step-6 id by name (`step6HarnessOnly`),
  *    and `everyArm()` and the table hold steps 1 to 4's arms only. Step 6's gate (`step6.ts`) is open
@@ -96,7 +96,7 @@
  *    H0's parts on the bench, `pocket-1.s6`). Each arm whose tree draws a look waits on the look
  *    target and J10 on its one-roll target, both unmeasured in this build (plan §9's
  *    `--look-target`), and each waits on the step-7 petitions its leaves need (P13, P14, P15, P21,
- *    P22, P23, P24; `step7ArmPetitions`), none in contracts: `step7ArmRefusal` names what is missing
+ *    P22, P23, P24; `step7ArmPetitions`), none lifted: `step7ArmRefusal` names what is missing
  *    and `buildStep7Arm` refuses by it. `armById` refuses every step-7 id by name, and nothing plays
  *    one before step 7's gate opens (`step7.ts`, plan §10.3).
  *    Steps 1 to 6's lists, arms and digests are as they were.
@@ -1943,11 +1943,11 @@ export function step6ArmPetitions(id: string, options: OutsOptions = RECOMMENDED
 
 /**
  * Why a step-6 arm cannot be built, or `undefined` when it can (and for any other id): a petition its
- * tree waits on (`step6ArmPetitions`) is not in contracts, so `checkStamp` refuses its outs block
+ * tree waits on (`step6ArmPetitions`) is not lifted, so `checkStamp` refuses its outs block
  * before any game (ADR-089 step 6, plan §1.2). Every step-6 arm is defined in this build (plan §5).
  * P9 to P12 and P20 are in contracts since the step-6 lift, so with the flags none waits under the
  * "seen" answer; under the "unseen" one an arm with the caught escape as contact waits on P21, which
- * waits on the owner's typed yes and its contracts commit, then its lift. Even with every petition
+ * waits on step 7's lift. Even with every petition
  * in, nothing plays a step-6 arm before step 6's gate opens
  * (`step6.ts`, plan §10.3), and only the step-6 harness builds one (`buildStep6Arm`), never `armById`.
  * `petitions` is a test's own set and `options` the owner-question options (default: the flags, the
@@ -1961,7 +1961,7 @@ export function step6ArmRefusal(id: string, petitions: Step6Petitions = {}, opti
   if (missing.length === 0) return undefined;
   return (
     `${id} is one of step 6's arms, defined in this build (ADR-089 step 6, plan §5), and waits on petitions ${andList(needed)} (${andList(needed.map((p) => STEP6_PETITION_SUBJECTS[p]))}): ` +
-    `its outs block is refused before any game until the owner's typed yes to each and contracts-guardian's review land their text in contracts (not yet: ${missing.join(", ")}); ` +
+    `its outs block is refused before any game until each is lifted (not yet: ${missing.join(", ")}); ` +
     "nothing plays it before step 6's gate opens (step6.ts, plan §10.3)"
   );
 }
@@ -2015,7 +2015,7 @@ function step6KeyOf(a: Arm): string {
  * (rules name, dials, rating overrides, mirror) among themselves and against `others` (O28 as amended
  * at step 5, keyed also by the probes' overrides and H0M's mirror: H13 to H15 and H0M play H0's dials,
  * on patched rosters or mirrored, plan §5.1 and §8.2 R-1). With this build's flags it builds every arm
- * under the "seen" answer and refuses under the "unseen" one (P21 is not in contracts); the step-6
+ * under the "seen" answer and refuses under the "unseen" one (P21 is not lifted); the step-6
  * harness builds it under AM-13's answers, and the tests with their own petitions.
  */
 export function step6ArmsWith(options: OutsOptions = RECOMMENDED_OUTS_OPTIONS, petitions: StampPetitions = {}, others: readonly Arm[] = []): ReadonlyMap<Step6ArmId, Step6Arm> {
@@ -2456,7 +2456,7 @@ const answersText = (options: Partial<FeelOptions>): string => andList(Object.va
  * answers `options` (JF3 under COUNT, JF10 and JF11 under one rating; AM-21 `arms`); a target its tree
  * reads is unmeasured (`step7ArmTargets`: the look target, J10's one-roll target; plan §9's
  * `--look-target` measures both after the lift), so its blocks are refused before they are built; or
- * a petition its tree waits on (`step7ArmPetitions`) is not in contracts, so `checkStamp` refuses it
+ * a petition its tree waits on (`step7ArmPetitions`) is not lifted, so `checkStamp` refuses it
  * before any game. With this build's targets (none) and flags (every step-7 petition out), every arm
  * that draws a look or reads a gated leaf is refused; J5, J7, JBH and JBPH, whose trees need neither,
  * build, and only `buildStep7Arm` builds them. Even then nothing plays a step-7 arm before step 7's
@@ -2490,7 +2490,7 @@ export function step7ArmRefusal(id: string, petitions: StampPetitions = {}, opti
   const one = needed.length === 1;
   return (
     `${head}, and waits on ${one ? "petition" : "petitions"} ${andList(needed)} (${andList(needed.map((p) => STEP7_PETITION_SUBJECTS[p]))}): ` +
-    `its tree is refused before any game until the owner's typed yes to ${one ? "it" : "each"} and contracts-guardian's review land ${one ? "its" : "their"} text in contracts (not yet: ${missing.join(", ")}); ${tail}`
+    `its tree is refused before any game until ${one ? "the petition" : "each"} is lifted (not yet: ${missing.join(", ")}); ${tail}`
   );
 }
 

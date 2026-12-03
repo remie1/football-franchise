@@ -871,8 +871,8 @@ function renderThrow(events: readonly MatchEventEnvelope[], name: NameLookup): s
       (placement === undefined ? "" : ` — ${bandOf(placement.payload)} placement`),
     "  │",
   ];
-  // ADR-089 step 4 (P8): the release time, under the throwing motion only; read structurally until
-  // P8 is in contracts, and absent from every stream today.
+  // ADR-089 step 4 (P8): the release time, under the throwing motion only; read structurally, as before P8 was in
+  // contracts.
   const releaseSeconds = (thrown.payload as { releaseSeconds?: unknown }).releaseSeconds;
   if (typeof releaseSeconds === "number") out.push(`  ├─ Released at ${String(releaseSeconds)} s`, "  │");
 

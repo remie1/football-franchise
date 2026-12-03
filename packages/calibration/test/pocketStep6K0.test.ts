@@ -307,7 +307,7 @@ describe("step 6's gate (plan §10.3), refusing before anything plays", () => {
           const out = step6PetitionsOut(seen);
           expect(out, seen).toEqual(seen === STEP6_UNSEEN_ANSWER ? ["P21"] : []);
           expect(step6GateWaits({ ...OPEN, readings: { answers }, petitionsOut: out })).toEqual(
-            out.length === 0 ? [] : [`(4) ${out.join(", ")} in contracts (each after the owner's typed yes and contracts-guardian's review, then the lift)`],
+            out.length === 0 ? [] : [`(4) ${out.join(", ")} lifted (each after the owner's typed yes, contracts-guardian's review and its contracts commit)`],
           );
           combos += 1;
         }
@@ -351,7 +351,7 @@ describe("step 6's gate (plan §10.3), refusing before anything plays", () => {
     expect(waitsOf({ ...OPEN, guard: "AM-1" })).toEqual(["(3) step 6's guard as AM-12 files it: the view's guard at step 6 is AM-1's"]);
     const { readings: _r, ...noReadings } = OPEN;
     expect(waitsOf(noReadings)).toEqual(["(3) AM-13, step 6's readings, filed with the owner's three answers (spentChecklist, scrambleStart, seen) in its ownersWord"]);
-    expect(waitsOf({ ...OPEN, petitionsOut: ["P12"] })).toEqual(["(4) P12 in contracts (each after the owner's typed yes and contracts-guardian's review, then the lift)"]);
+    expect(waitsOf({ ...OPEN, petitionsOut: ["P12"] })).toEqual(["(4) P12 lifted (each after the owner's typed yes, contracts-guardian's review and its contracts commit)"]);
     expect(waitsOf({ ...OPEN, s6Digest: undefined })).toEqual(["(5) pocket-1.s6 recorded (POCKET_1_S6_DIGEST is unset)"]);
   });
 

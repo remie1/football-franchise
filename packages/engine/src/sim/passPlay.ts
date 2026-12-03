@@ -555,7 +555,7 @@ export function simulatePassPlay(
  * A test's own set of petitions (`pocketRulesUnder`), so a test can withhold one and see the gate
  * refuse. Before the lifts of P6, P7 and P8 (step 4) and of P9 to P12 (step 6) it also carried a
  * recorder for those steps' records; they are on the stream now. ADR-089 step 7: until P13, P14,
- * P15 and P22 are in contracts it carries a recorder for the step-7 records (`Step7Recorder`,
+ * P15 and P22 are lifted it carries a recorder for the step-7 records (`Step7Recorder`,
  * `events.ts`), which the play's log hands them to.
  */
 export interface PassPlayUnder {
@@ -566,7 +566,7 @@ export interface PassPlayUnder {
 /**
  * `simulatePassPlay` with an optional test seam. ENGINE-INTERNAL: not in the barrel, and every game
  * and every caller of the barrel plays `simulatePassPlay`, which passes `undefined` and so reads the
- * petitions in contracts (`pocketRulesOf`). Only a test in `engine/test` passes `under`.
+ * petitions' flags (`pocketRulesOf`). Only a test in `engine/test` passes `under`.
  */
 export function simulatePassPlayWith(
   state: MatchGameState,

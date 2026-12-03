@@ -28,7 +28,7 @@
  *    `m2 = !s3`); the cross-check's deadline picks are read without the replay.
  *
  * It runs since the lift (P9 to P12 and P20 in contracts), and it is skipped, as the smoke is
- * (`pocketStep6Smoke.test.ts`), while a petition the step-6 games wait on is out of contracts: the
+ * (`pocketStep6Smoke.test.ts`), while a petition the step-6 games wait on is not lifted: the
  * smoke's list, `step6PetitionsOut` under AM-13's `seen` answer once AM-13 is filed and the
  * recommended one until then (P21 on an UNSEEN answer). Before the lift it was run in a scratch copy
  * with the gates flipped and the log writing the step-6 records onto the stream

@@ -7,7 +7,7 @@
  * `pocket-1` bundle of shape S or L can carry the block. P9 to P12 have been in contracts since
  * `d9596ce` and P20 since `ce6abaf`, so from the lift (`3ae42a2`) on no petition refuses a tree
  * carrying it but one with the unseen answer's leaf (`caughtSeen` `UNSEEN_IF_UNREGISTERED`), which
- * `step6Gate` refuses before the first die until P21 is in contracts. A test reaches that leaf, or
+ * `step6Gate` refuses before the first die until P21 is lifted. A test reaches that leaf, or
  * withholds a petition, through `pocketRulesUnder` and `simulatePassPlayWith` with its own petitions
  * set. Under `legacy`, every `pocket-1.s1` to `.s5a` bundle and kind T none of them is called, so
  * their plays run today's code path (P-18's spies, `test/pocketLegacyIsolation.test.ts`); nor is

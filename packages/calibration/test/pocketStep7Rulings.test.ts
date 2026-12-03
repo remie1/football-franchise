@@ -353,7 +353,7 @@ describe("ruling E's played half on H0 (term in; its stamp is recorded, so it pl
 
 const TERM_OUT = ["J0", "J1"] as const;
 const TERM_IN = ["J2", "J7"] as const;
-describe.skipIf(!P13_IN_CONTRACTS)(`ruling E's played half on step-7 trees (turns on at the lift${P13_IN_CONTRACTS ? "" : "; skipped while P13 is out of contracts"})`, () => {
+describe.skipIf(!P13_IN_CONTRACTS)(`ruling E's played half on step-7 trees (turns on at the lift${P13_IN_CONTRACTS ? "" : "; skipped while P13 is out"})`, () => {
   for (const id of [...TERM_OUT, ...TERM_IN]) {
     it(`${id}: a holder's plays raise no must-act exception read with the arm's own tunables, and the count part forces some of his acts`, () => {
       const t = step7TreeOf(id);
@@ -393,7 +393,7 @@ describe.skipIf(!P13_IN_CONTRACTS)(`ruling E's played half on step-7 trees (turn
   }
 });
 describe.skipIf(!P13_IN_CONTRACTS || !P13R_IN_CONTRACTS || !P21R_IN_CONTRACTS)(
-  `ruling E's played half on J10 (turns on at the lift${P13_IN_CONTRACTS && P13R_IN_CONTRACTS && P21R_IN_CONTRACTS ? "" : "; skipped while P13, P13r or P21r is out of contracts"})`,
+  `ruling E's played half on J10 (turns on at the lift${P13_IN_CONTRACTS && P13R_IN_CONTRACTS && P21R_IN_CONTRACTS ? "" : "; skipped while P13, P13r or P21r is out"})`,
   () => {
     it("J10: a holder's plays raise no must-act exception read with J10's own tunables (term out), and its negative control under H0's raises", () => {
       const J10 = step7TreeOf("J10");

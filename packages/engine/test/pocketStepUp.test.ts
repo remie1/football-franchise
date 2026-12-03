@@ -1117,10 +1117,10 @@ describe("ADR-089 step 7, 2.6: the step-up sized by the drop in play (J5, its bl
     const { state, calls } = buildScenario();
     const declared = withDeclaredAlignments(state, withPicture(state, calls), LOOKS_ARM.tunables);
     // The build's own petitions: the looks' tree carries the blocked catcher unseen, which the gate refuses by P21 before P13.
-    expect(() => simulatePassPlay(state, declared, "gate", LOOKS_ARM.tunables)).toThrow(/refused until petition P21 is in contracts/);
+    expect(() => simulatePassPlay(state, declared, "gate", LOOKS_ARM.tunables)).toThrow(/refused until petition P21 is lifted/);
     const r = recorder7();
     expect(() => simulatePassPlayWith(state, declared, "gate", LOOKS_ARM.tunables, { petitions: { ...GRANTED_S7, P13: false }, step7Recorder: r })).toThrow(
-      "the registration LOOKS (pocket.sight.registration) is refused until petition P13 is in contracts",
+      "the registration LOOKS (pocket.sight.registration) is refused until petition P13 is lifted",
     );
     expect(r.records).toEqual([]);
   });

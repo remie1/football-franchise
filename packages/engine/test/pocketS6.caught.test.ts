@@ -632,7 +632,7 @@ describe("ADR-089 step 6, 2.8: the leaves behind their petitions", () => {
     // The build's own petitions: P20 is in, so SEEN plays; P21 is out, so the unseen leaf is refused by name.
     expect(simulatePassPlay(f.scenario.state, f.calls, "s6-caught-gate", withOuts(S5S_TUNABLES, H8)).events.length).toBeGreaterThan(0);
     expect(() => simulatePassPlay(f.scenario.state, f.calls, "s6-caught-gate", withOuts(S5S_TUNABLES, H7H8_UNSEEN))).toThrow(
-      "pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused until petition P21 is in contracts",
+      "pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused until petition P21 is lifted",
     );
   });
 });

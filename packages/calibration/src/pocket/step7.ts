@@ -24,14 +24,14 @@
  *     any option opens the gate, so none is privileged, and the readings filed as CHOSEN, AM-20's
  *     `neverRises` and AM-21's `guessTick`, may be overruled before they are filed); no value in the
  *     view still begins "TO FILL";
- *  5. every step-7 petition an arm reads is in contracts (P13, P14, P15 and P21, the first half's; P22
+ *  5. every step-7 petition an arm reads is lifted (P13, P14, P15 and P21, the first half's; P22
  *     and P24, the second's; and P23 when AM-21's grounding is CALL; `step7PetitionsOut`), and the
  *     step-7 bundle's answer leaves (`guessTick`, `boxRating`, `grounding`) equal AM-21's answers;
  *  6. `pocket-1.s7` is recorded (`POCKET_1_S7_DIGEST`).
- * Items 1 and 3 hold: step 6's records are final with no fault and no breach, and P19 with its A2
- * landed before K0. Item 2 waits until FL1 files AM-15 (the Go on, the known misses). Item 4 waits
- * until AM-16 to AM-21 are filed (FL1 to FL3) and `STEP7_AMENDMENTS_PIN`, null until FL3, pins the
- * view; no step-7 petition is in contracts, and the step-7 bundle (`step7Bundle`, K1) is refused before
+ * Items 1 to 3 hold: step 6's records are final with no fault and no breach, P19 with its A2
+ * landed before K0, and FL1 filed AM-15 (the Go on, the known misses). Item 4 waits until AM-18 to
+ * AM-21 are filed (FL2, FL3) and `STEP7_AMENDMENTS_PIN`, null until FL3, pins the
+ * view; no step-7 petition is lifted, and the step-7 bundle (`step7Bundle`, K1) is refused before
  * it is built while the look target is unmeasured (`POCKET_1_S7_LOOK_TARGET`), so item 5 waits; and
  * `pocket-1.s7` is not recorded, so item 6 waits. The gate reads the package and plays nothing: no
  * cache is made, no record is written and no clock is read.
@@ -176,7 +176,7 @@ export type Step7Petition = (typeof STEP7_PETITIONS)[number] | typeof STEP7_CALL
 export type Step7Petitions = { readonly [P in Step7Petition]?: boolean };
 
 /**
- * Whether each step-7 petition is in contracts in this build, by calibration's restated flags
+ * Whether each step-7 petition is lifted in this build, by calibration's restated flags
  * (`P13_IN_CONTRACTS` to `P15_IN_CONTRACTS`, `P21_IN_CONTRACTS` and `P22_IN_CONTRACTS` to
  * `P24_IN_CONTRACTS` in `rules.ts`, K1's): every one false in this build, each until its petition's
  * lift. `engineRulesS6.test.ts` ties P21 to the engine's by reading its source (step 6's tie);
@@ -195,7 +195,7 @@ export function step7PetitionsUnder(petitions: Step7Petitions = {}): Readonly<Re
   };
 }
 
-/** The step-7 petitions not yet in contracts, given AM-21's grounding answer when there is one, in `STEP7_PETITIONS`' order with P23 last. */
+/** The step-7 petitions not yet lifted, given AM-21's grounding answer when there is one, in `STEP7_PETITIONS`' order with P23 last. */
 export function step7PetitionsOut(grounding?: unknown, petitions: Step7Petitions = {}): readonly Step7Petition[] {
   const under = step7PetitionsUnder(petitions);
   const needed: readonly Step7Petition[] = [...STEP7_PETITIONS, ...(grounding === "CALL" ? [STEP7_CALL_PETITION] : [])];
@@ -234,7 +234,7 @@ export interface Step7GateState {
   readonly viewPin: string | null;
   /** The step-7 view's facts, when the file loads (`step7ViewFacts`). */
   readonly view?: Step7ViewFacts;
-  /** The step-7 petitions not yet in contracts (`step7PetitionsOut`). */
+  /** The step-7 petitions not yet lifted (`step7PetitionsOut`). */
   readonly petitionsOut: readonly string[];
   /** The step-7 bundle's answer leaves, when the bundle is built (`step7BundleAnswers`; none in this build, the look target unmeasured). */
   readonly bundleAnswers?: Step7BundleAnswers;
@@ -462,8 +462,8 @@ export function step7GateWaits(st: Step7GateState): readonly string[] {
     }
     if (v.toFill.length > 0) waits.push(`(4) every value the filings leave to fill, filled: ${v.toFill.join(", ")} still begin${v.toFill.length === 1 ? "s" : ""} "${TO_FILL}"`);
   }
-  // 5. The step-7 petitions in contracts, and the bundle's answer leaves equal to AM-21's answers.
-  if (st.petitionsOut.length > 0) waits.push(`(5) ${st.petitionsOut.join(", ")} in contracts (each after the owner's typed yes and contracts-guardian's review, then the lift)`);
+  // 5. The step-7 petitions lifted, and the bundle's answer leaves equal to AM-21's answers.
+  if (st.petitionsOut.length > 0) waits.push(`(5) ${st.petitionsOut.join(", ")} lifted (each after the owner's typed yes, contracts-guardian's review and its contracts commit)`);
   if (st.bundleAnswers === undefined) waits.push("(5) the step-7 bundle (plan §3.2, K1), whose answer leaves (guessTick, boxRating, grounding) equal AM-21's answers");
   else {
     const answers = v?.secondHalf?.answers;

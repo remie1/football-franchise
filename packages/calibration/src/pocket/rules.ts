@@ -57,10 +57,10 @@
  *    and D4): the approach card and the contact block and nothing else (no forcing block, no
  *    step-3 block, no motion), stamped `pocket-1.s4` at its own overlay digest. Kind T is the
  *    harness's only: the command line names rules, and `pocket-1.s4` names the design bundle.
- *    Until petitions P6, P7 and P8 are in contracts (`P6_IN_CONTRACTS`, `P7_IN_CONTRACTS`,
- *    `P8_IN_CONTRACTS`, all false, as the engine's are), `checkStamp` refuses every tree carrying a
- *    step-4 block, at every calibration entry and in `runOneGame`, before any game; the engine
- *    refuses the same trees before its first die. `withOverlay` and `rulesTunables` still build
+ *    Until step 4's lift turned `P6_IN_CONTRACTS`, `P7_IN_CONTRACTS` and `P8_IN_CONTRACTS` true, as
+ *    the engine's, `checkStamp` refused every tree carrying a step-4 block, at every calibration
+ *    entry and in `runOneGame`, before any game; the engine refused the same trees before its first
+ *    die. `withOverlay` and `rulesTunables` still build
  *    them, so the bundle's digest is recorded and its save name is `pocket-1.s4@<digest>`.
  *  - **`pocket-1.s5a` and `pocket-1.s5b` (step 5, §4.6, §6.5; plan §1.1, §1.2)** are built as
  *    `pocket-1.s4` is, with one more block in the overlay, `pocket.cleanPocket` (his count's
@@ -89,7 +89,7 @@
  *    the step-3 to step-6 blocks is a bundle (an arm carries one part alone, or the block with every
  *    part off). Petitions P9, P10, P11 and P12 are in contracts since the step-6 lift (and P20, which
  *    the caught escape as contact needs), true here as the engine's are; P21, which its unseen answer
- *    needs, is not, so `checkStamp` refuses a tree carrying `caughtSeen` `UNSEEN_IF_UNREGISTERED`, at
+ *    needs, is not lifted, so `checkStamp` refuses a tree carrying `caughtSeen` `UNSEEN_IF_UNREGISTERED`, at
  *    every calibration entry and in `runOneGame`, before any game (`step6Refusal`), and the engine
  *    refuses the same trees before its first die. `withOverlay` and `step6Bundle` build every tree.
  *    The name is stamped (`STAMPED_RULES`, for the step-6 harness's arms), and since step 6's
@@ -838,9 +838,9 @@ export function step4PetitionsIn(petitions: Step4Petitions = {}): boolean {
  * reading, `guardian-2.md`), two doc-only petitions gate one leaf each, the same way: P20
  * (`QB_HIT.contactSeconds` on a caught escape, ruled needed) gates the caught escape as contact
  * (`pocket.outs.caughtAsContact`) and is true, by the same yes; P21 (`QB_HIT.seen` false on a catch
- * from a block, asked only if the owner answers "unseen") gates `pocket.outs.caughtSeen`
- * `UNSEEN_IF_UNREGISTERED` and stays false: the owner answered "Seen for now", so P21 was never
- * asked, and that leaf is still refused by name. A test withholds or grants any of them through its
+ * from a block) gates `pocket.outs.caughtSeen` `UNSEEN_IF_UNREGISTERED` and stays false until step
+ * 7's lift: step 6 never asked it (the owner answered "Seen for now"); step 7's first half did, and
+ * its text is in contracts since 3dfccc1, but that leaf is still refused by name. A test withholds or grants any of them through its
  * own `Step6Petitions`; nothing outside a test passes one. They flipped in the same commit as the
  * engine's.
  */
@@ -901,7 +901,10 @@ export function step6PetitionsIn(petitions: Step6Petitions = {}): boolean {
  *  - P23: the grounding call's FOUL, the officials' roll, the PENALTY_OPTION and the PENALTY, whose
  *    `rollRef` docs name the CHECK that made the foul (the call only);
  *  - P24: the hemmed-in pick's drill, its throwaway's cause and its CHECK's `rollRef`, in the docs.
- * All six are false: the owner has given neither half's typed yes for them. The gate is per leaf, as
+ * All six are false until step 7's lift, though the owner's typed yeses for both halves put their
+ * text, and P21's, in contracts (3dfccc1, 995805a). Each constant is a petition's flag, not its text: "in
+ * contracts" means the text, and a petition is lifted, or in, once its flag is true, and out until
+ * then. The gate is per leaf, as
  * the engine's `step7Gate` is (`step7Refusal`): a registration of LOOKS or ONE_ROLL, the alarm or the
  * contact choice while P13 is out; the slide while P14 is; the sidestep while P15 is; his guess from
  * pocketFeel or his feel for the tackle box while P22 is; the hemmed-in pick while P24 is; the
@@ -2962,12 +2965,12 @@ export function withOverlay(base: Tunables, name: OverlayRules, blocks: PocketOv
  *    name before `pocket-1.s6`, and no step-7 block under any name but `pocket-1.s7`. A step-5,
  *    step-6 or step-7 name is taken here (the harnesses' arms are stamped with it); a run names it
  *    only once it is in `ENGINE_RULES`.
- *  - and, last, any tree carrying a step-4 block while P6, P7 or P8 is not in contracts
+ *  - and, last, any tree carrying a step-4 block while P6, P7 or P8 is not lifted
  *    (`step4Refusal`); any tree carrying the outs block while P9, P10, P11 or P12 is not, or
  *    the caught escape as contact while P20 is not, or its unseen answer while P21 is not
  *    (`step6Refusal`); and any tree carrying a step-7 leaf while the petition it waits on (P13, P14,
- *    P15, P22, P23 or P24, or the registry's pocketFeel) is not (`step7Refusal`): refused here, so no
- *    calibration game starts under one. `petitions` is a test's own set (`StampPetitions`: step 4's,
+ *    P15, P22, P23 or P24) is not, or a leaf that reads pocketFeel while the registry has none
+ *    (`step7Refusal`): refused here, so no calibration game starts under one. `petitions` is a test's own set (`StampPetitions`: step 4's,
  *    step 6's and step 7's; `arms.ts`'s `buildArm`, `buildStep6Arm` and `buildStep7Arm` seams build
  *    an arm with it); no caller outside a test passes one.
  * Returns the tunables, for chaining.
@@ -3022,10 +3025,10 @@ export function step7Refusal(tunables: Tunables, petitions: Step7LeafPetitions =
   const feel = tunables.pocket.feel;
   if (sight === undefined && feel === undefined) return undefined;
   const p = step7LeafPetitionsUnder(petitions);
-  const refused = (what: string, petition: Step7LeafPetition, why: string): string => `${what} is refused before any game until petition ${petition} is in contracts: ${why}`;
+  const refused = (what: string, petition: Step7LeafPetition, why: string): string => `${what} is refused before any game until petition ${petition} is lifted: ${why}`;
   const registration = sight?.registration?.kind;
   if ((registration === "LOOKS" || registration === "ONE_ROLL") && !p.P13) {
-    return refused(`the registration ${registration} (pocket.sight.registration)`, "P13", "each look is a pocket_sense CHECK, a kind contracts does not have yet");
+    return refused(`the registration ${registration} (pocket.sight.registration)`, "P13", "each look is a pocket_sense CHECK, the kind P13 adds");
   }
   // Ruling F: the one roll's own words wait on P13r and P21r, after P13's check (the engine's order).
   if (registration === "ONE_ROLL" && !p.P13r) {
@@ -3046,24 +3049,24 @@ export function step7Refusal(tunables: Tunables, petitions: Step7LeafPetitions =
   if (sight?.contactChoice !== undefined && !p.P13) {
     return refused("the contact choice (pocket.sight.contactChoice)", "P13", "its pick is a pocket_movement CHECK on :contact, a label P13's roll accounting writes");
   }
-  if (sight?.slide !== undefined && !p.P14) return refused("the slide (pocket.sight.slide)", "P14", "it writes QB_DECISION SLIDE_POCKET, a choice contracts does not have yet");
+  if (sight?.slide !== undefined && !p.P14) return refused("the slide (pocket.sight.slide)", "P14", "it writes QB_DECISION SLIDE_POCKET, the choice P14 adds");
   if (sight?.sidestep !== undefined && !p.P15) {
     return refused(
       "the sidestep (pocket.sight.sidestep)",
       "P15",
-      "it writes QB_DECISION SIDESTEP, a choice contracts does not have yet, and the :dodge contest, which arrival_contest's doc keeps for it",
+      "it writes QB_DECISION SIDESTEP, the choice P15 adds, and the :dodge contest, which arrival_contest's doc keeps for it",
     );
   }
   if (feel?.guess === "POCKET_FEEL" && !p.P22) {
-    return refused("his guess from pocketFeel (pocket.feel.guess POCKET_FEEL)", "P22", "each guess is a pocket_feel CHECK, a kind contracts does not have yet");
+    return refused("his guess from pocketFeel (pocket.feel.guess POCKET_FEEL)", "P22", "each guess is a pocket_feel CHECK, a kind P22 adds");
   }
-  if (feel?.boxFeel === "FEEL" && !p.P22) return refused("his feel for the tackle box (pocket.feel.boxFeel FEEL)", "P22", "it is a box_feel CHECK, a kind contracts does not have yet");
+  if (feel?.boxFeel === "FEEL" && !p.P22) return refused("his feel for the tackle box (pocket.feel.boxFeel FEEL)", "P22", "it is a box_feel CHECK, a kind P22 adds");
   if (feel?.hemmed !== undefined && !p.P24) return refused("the hemmed-in pick (pocket.feel.hemmed)", "P24", "its drill, its throwaway's cause and its CHECK's rollRef are P24's doc text");
   if (feel?.grounding === "CALL" && !p.P23) {
     return refused(
       "the grounding call (pocket.feel.grounding CALL)",
       "P23",
-      "its FOUL, the officials' roll, the PENALTY_OPTION and the PENALTY name a CHECK that is not a penalty_check, which their rollRef docs do not allow yet",
+      "its FOUL, the officials' roll, the PENALTY_OPTION and the PENALTY name a CHECK that is not a penalty_check, which their rollRef docs allow only with P23",
     );
   }
   const readers = [
@@ -3104,8 +3107,8 @@ export function step6Refusal(tunables: Tunables, petitions: Step6Petitions = {})
   }
   if (outs.caughtSeen === "UNSEEN_IF_UNREGISTERED" && !p.P21) {
     return (
-      "pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused before any game until petition P21 is in contracts: " +
-      "QB_HIT.seen is true on every contact before ADR-089 step 7 until its doc allows a catch from a block to be unseen"
+      "pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused before any game until petition P21 is lifted: " +
+      "its QB_HIT.seen false on a catch from a block is P21's doc text"
     );
   }
   return undefined;
@@ -3205,8 +3208,7 @@ function pocket1s3(): Tunables {
  * `pocket-1.s4` on `DEFAULT_TUNABLES` (plan §1.1), built exactly as `pocket-1.s3` is: Half and Follows
  * applied to the base by `applyTunablePatch`, then `POCKET_1_S4_OVERLAY` (`pocket-1.s3`'s blocks and
  * step 4's two) and must act per rusher through `withOverlay`; built once, its digest checked
- * against the recorded literal (K24). It is built while P6, P7 and P8 are out; `checkStamp` refuses
- * to play it.
+ * against the recorded literal (K24). `checkStamp` refused to play it until step 4's lift.
  */
 function pocket1s4(): Tunables {
   if (stepFourBundle !== undefined) return stepFourBundle;

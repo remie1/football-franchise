@@ -1,7 +1,7 @@
 /**
  * ADR-089 step 6, PART 2.3 (step-6 plan §2.3; AM-13 `escapeCap`, CHOSEN, and `spentChecklist`, an
  * owner question): THE ESCAPE CAP AND THE SPENT CASE, every option built, `HOLD` the bundles'
- * default (the owner has not answered; nothing here is a record).
+ * default (the owner's answer, filed in AM-13; nothing here is a record).
  *
  * 1. The helpers' table: every escape roll spends the escape but a CONTAINED one under
  *    `CONTAINED_DOES_NOT_SPEND`; ESCAPE is left while no roll has spent it; the spent case's branch
@@ -87,7 +87,7 @@ interface Played {
   readonly rolls: readonly number[];
 }
 
-/** `recorded`: the block publishes records the stream cannot carry yet (the direction, P11), so they are not held to none. */
+/** `recorded`: the block writes step-6 records on the stream (the direction, P11), so they are not held to none. */
 function play(base: Tunables, picture: boolean, scenario: ReturnType<(typeof PASS_FIXTURES)[number][1]>, seed: string, block: unknown, recorded = false): Played {
   pickSpy.mockClear();
   branchSpy.mockClear();

@@ -15,7 +15,7 @@
  * whose band the arm's table reads as a catch (as `s6Stream.ts` reads it). This
  * module reads them from one play's events in stream order, so every step-7 reader asks the same
  * questions the same way (the engine's shapes: `engine/src/sim/sight.ts`, `sim/passPlay.ts`'s
- * `sidestepAgainst` and `contactSite`). Until P13, P14 and P15 are in contracts no stream carries
+ * `sidestepAgainst` and `contactSite`). Until P13, P14 and P15 are lifted no stream carries
  * them, so every step-7 record is read structurally and only constructed streams reach this module
  * before the lift (`pocketStep7Readers.test.ts`; the played readings wait in `pocketStep7Lifted.test.ts`).
  *
@@ -68,7 +68,7 @@ import { escapeBandOutcomeOf } from "./s6Stream.js";
 import { fromNamedOnRoll, fromReadOnRoll } from "./s7Restated.js";
 import { playsOf } from "./throwClass.js";
 
-/** P13's CHECK kind (the engine's `POCKET_SENSE_KIND`; not in contracts' `CheckKind` until the lift). */
+/** P13's CHECK kind (the engine's `POCKET_SENSE_KIND`; in contracts' `CheckKind` since 3dfccc1, on a stream only from the lift). */
 export const POCKET_SENSE_KIND = "pocket_sense";
 /** Restated from `engine/src/sim/sight.ts`'s `LATE_WITHIN_TENTHS`: EARLY is more than half a second left, in whole tenths. */
 export const S7_LATE_WITHIN_TENTHS = 5;

@@ -1146,7 +1146,7 @@ describe("ADR-089 step 7, plan §2.3: the alarm in play (arm J2)", () => {
     const declared = withDeclaredAlignments(state, calls, J2_TUNABLES);
     const r = recorder7();
     expect(() => simulatePassPlayWith(state, declared, "gate", J2_TUNABLES, { petitions: { ...GRANTED_S7, P13: false }, step7Recorder: r })).toThrow(
-      /refused until petition P13 is in contracts/,
+      /refused until petition P13 is lifted/,
     );
     expect(r.records).toEqual([]);
     const firstLookAlone = withStep7(S7_TUNABLES, { sight: { registration: FIRST_LOOK } });

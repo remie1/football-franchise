@@ -3647,7 +3647,7 @@ export type SpentChecklist = "HOLD" | "TODAYS_PATH" | "SECOND_ESCAPE" | "BELOW_3
  * escape. `SEEN` (recommended, and the owner's answer in AM-13's `ownersWord`, each bundle's leaf):
  * true, as the contract states for every contact before step 7.
  * `UNSEEN_IF_UNREGISTERED`: false when the man who caught him was still in his block and unregistered
- * (ADR-089:772), which needs petition P21's doc first.
+ * (ADR-089:772), which waits on petition P21's lift.
  */
 export type CaughtSeen = "SEEN" | "UNSEEN_IF_UNREGISTERED";
 /** ADR-089 step 6 (plan §2.3): one escape roll a play (ADR-089:756, CHOSEN reading in AM-13), and the spent case's branch. */
@@ -3684,8 +3684,8 @@ export interface DeadlinePickTunables {
  * outs, §4.6 e and f and §4.7, each part on or off for an arm, and every owner option behind a leaf.
  * Read by `sim/pocketRules.ts` on shapes S and L only; refused under legacy and on kind T. P9 to P12
  * and P20 are in contracts (`P9_IN_CONTRACTS` and the rest, true since the lift), so no petition
- * refuses a tree carrying it but one with `caughtSeen` `UNSEEN_IF_UNREGISTERED`, until P21 is in
- * contracts. An optional object is its part off when absent; a switch is its part on or off. A
+ * refuses a tree carrying it but one with `caughtSeen` `UNSEEN_IF_UNREGISTERED`, until P21 is
+ * lifted. An optional object is its part off when absent; a switch is its part on or off. A
  * block with every part off plays step 5a's outs.
  */
 export interface OutsTunables {
@@ -3721,8 +3721,8 @@ export interface OutsTunables {
 //
 // Overlay only, never in DEFAULT_TUNABLES. `sim/pocketRules.ts` reads both on shape S with its push
 // window only, and refuses each leaf before the first die while the petition it waits on (P13, P14,
-// P15, P22, P23, P24, the one roll's P13r and P21r, and the registry's pocketFeel for the leaves that
-// read it) is not in contracts. The sight block's parts are built and read in play behind their leaves
+// P15, P22, P23, P24, the one roll's P13r and P21r) is not lifted, and each leaf that reads
+// pocketFeel while the registry has none. The sight block's parts are built and read in play behind their leaves
 // (plan §2.1 to §2.9; `sim/sight.ts`, `sim/passPlay.ts`); the feel block's parts are not built yet, so
 // `assertStep7Built` refuses each one a tree turns on, by name, when the play starts (plan §2.12 to
 // §2.15). Every literal below is CHOSEN, as AM-4, AM-20 and AM-21 file it; each comment names its

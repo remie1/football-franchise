@@ -19,10 +19,10 @@
  * and `ALL_OFF_S7_TUNABLES` is P-18c's tree (an empty sight block, the feel at the truth, SEEN kept).
  * `withStep7` adds a key to `pocket` only when given, never as `undefined`, as `withOuts` does.
  *
- * P13, P14, P15, P21, P22, P23 and P24 are not in contracts, so the build refuses every tree carrying
+ * P13, P14, P15, P21, P22, P23 and P24 are not lifted, so the build refuses every tree carrying
  * a gated leaf before the first die; `GRANTED_S7` grants every petition, step 7's included, so a test
  * reaches the blocks through `pocketRulesUnder` or `simulatePassPlayWith`. The step-7 records the
- * stream cannot carry yet (a `pocket_sense` CHECK, a SLIDE_POCKET or SIDESTEP decision, a
+ * log keeps off the stream until the lift (a `pocket_sense` CHECK, a SLIDE_POCKET or SIDESTEP decision, a
  * `pocket_feel` or `box_feel` CHECK) go to a `Step7Recorder` handed in through
  * `simulatePassPlayWith`'s `under`; `recorder7()` keeps them in order with where each stands.
  *

@@ -25,7 +25,7 @@
  *     carrying the block while any of P9 to P12 is withheld, every part off included and the
  *     recorded `pocket-1.s6` too, naming the missing ones, and the caught escape as contact while P20
  *     is; a tree with no block, under every other engine rules name, is never read. P21 is out in
- *     this build (the owner answered "Seen for now"), so the unseen answer is refused by name, here,
+ *     this build until step 7's lift, so the unseen answer is refused by name, here,
  *     through the engine's barrel with its own words, and in `runOneGame` before any play.
  *  7. The flags: calibration's six (P9 to P12, P20, P21) are the engine's, each declared once as a
  *     literal: P9 to P12 and P20 true, P21 false; the gate's reading of them (`step6PetitionsOut`).
@@ -159,12 +159,12 @@ const P20_WORDS =
   "the caught escape as contact (pocket.outs.caughtAsContact) is refused before any game until petition P20 is in contracts: " +
   "its QB_HIT's contactSeconds is the time the escape caught him, a reading QB_HIT.contactSeconds' doc does not list yet (ADR-089 step 6)";
 const P21_WORDS =
-  "pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused before any game until petition P21 is in contracts: " +
-  "QB_HIT.seen is true on every contact before ADR-089 step 7 until its doc allows a catch from a block to be unseen";
+  "pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused before any game until petition P21 is lifted: " +
+  "its QB_HIT.seen false on a catch from a block is P21's doc text";
 /** The engine's words for the same refusal (its `step6Gate`). */
 const ENGINE_P21_WORDS =
-  "pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused until petition P21 is in contracts: " +
-  "QB_HIT.seen is true on every contact before ADR-089 step 7 until its doc allows a catch from a block to be unseen";
+  "pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused until petition P21 is lifted: " +
+  "its QB_HIT.seen false on a catch from a block is P21's doc text";
 /** The four petitions the block waits on, withheld: a test's own set, to see the joint gate refuse. */
 const WITHHELD = { P9: false, P10: false, P11: false, P12: false } as const;
 /** The bundle at the unseen answer, every other option recommended. */
@@ -529,7 +529,7 @@ describe("the block's dials (plan §1.2): refused here first, and by the engine,
   }, 180_000);
 });
 
-describe("the gate (plan §1.2, §10.1; guardian-2.md): open since P9 to P12 and P20 are in contracts, P21 aside", () => {
+describe("the gate (plan §1.2, §10.1; guardian-2.md): open since P9 to P12 and P20 are lifted, P21 aside", () => {
   it("checkStamp passes every tree carrying the block under the seen answer; withheld, it refuses every one, every part off included, naming the missing ones", () => {
     for (const t of [step6Bundle(), step6Bundle(outsBlockOf([])), cleanBenchTunablesS6(OUTS_PARTS)]) {
       expect(checkStamp(t, POCKET_1_S6_RULES, "runBatch"), t.engineRules!.overlayDigest).toBe(t);
@@ -606,7 +606,7 @@ describe("the flags (plan §1.2; guardian-2.md): calibration's six are the engin
     P20: P20_IN_CONTRACTS,
     P21: P21_IN_CONTRACTS,
   };
-  /** The build's state: the owner's typed yes put P9 to P12 and P20 in contracts; P21 was never asked ("Seen for now"). */
+  /** The build's state: the owner's typed yes put P9 to P12 and P20 in contracts; P21's text is in contracts since 3dfccc1, but it stays out until step 7's lift. */
   const BUILD: Readonly<Record<(typeof STEP6_PETITION_NAMES)[number], boolean>> = { P9: true, P10: true, P11: true, P12: true, P20: true, P21: false };
 
   it("each is declared once as a literal, here and in the engine, and they agree (the lift turned P9 to P12 and P20 true together)", () => {
@@ -619,7 +619,7 @@ describe("the flags (plan §1.2; guardian-2.md): calibration's six are the engin
       expect(declared(ownSource), `calibration declares ${name}_IN_CONTRACTS once, as a literal`).toHaveLength(1);
       expect(ours[name], `calibration's ${name}_IN_CONTRACTS (src/pocket/rules.ts) differs from the engine's (sim/pocketRules.ts)`).toBe(declared(engineSource)[0] === "true");
       expect(String(ours[name])).toBe(declared(ownSource)[0]);
-      // The build's state, not a rule: P9 to P12 and P20 in contracts, P21 not.
+      // The build's state, not a rule: P9 to P12 and P20 lifted, P21 not.
       expect(ours[name], name).toBe(BUILD[name]);
     }
   });
