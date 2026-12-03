@@ -302,18 +302,34 @@ export interface ThrowawayRuleFacts {
 const RULE_TOLERANCE = 1e-9;
 
 /**
+ * ADR-089 step 7 (plan §2.7; AM-20 `contactChoice`; the Orchestrator's ruling C): whether the arm's
+ * tree lifts step 6's bar on an in-pocket throwaway on a tick that ran an `arrival_contest`. True
+ * exactly when its sight block carries the contact choice (`pocket.sight.contactChoice`, the engine's
+ * `contactRules`): there a throwaway with a hand on him is the contact choice's THROWAWAY, and the
+ * picks after a shed and the CLOCK_EXPIRED path read the rule with the bar lifted (`sim/passPlay.ts`'s
+ * `inPocketThrowaway`). Read from the arm's own tunables (K14), never from the stamp or the stream, so
+ * every tree of steps 1 to 6, `legacy` and every step-7 tree without the leaf keep the bar.
+ */
+export function contactChoiceLiftsBar(tunables: Tunables): boolean {
+  return tunables.pocket.sight?.contactChoice !== undefined;
+}
+
+/**
  * ADR-089 step 6 (plan §2.1; AM-13 `throwawayRule`): the real throwaway rule, restated from the stream
  * where a reader restated the 2.0 s gate. A throwaway in the pocket is legal on a tick at or past the
  * play's drop floor (0 where the call has none) on which some receiver's route has reached its break
  * (his latest `ROUTE_STATUS` at or before the tick is OPEN, SETTLED or DECAYING: the phase leaves
  * DEVELOPING at his ready time, and his rep is resolved there, which is the engine's
- * `throwawayLegalInPocket`), and never on a tick that ran an `arrival_contest` (a throwaway with a hand
- * on him is step 7's contact choice). The engine reads it at the forced pick and on the CLOCK_EXPIRED
- * path. No die.
+ * `throwawayLegalInPocket`), and, on a tree without the contact choice, never on a tick that ran an
+ * `arrival_contest`. The engine reads it at the forced pick and on the CLOCK_EXPIRED path. No die.
+ * ADR-089 step 7 (ruling C): `tunables` is the arm's own (K14), required, with no default; on a tree
+ * whose sight block carries the contact choice (`contactChoiceLiftsBar`) the contest-tick bar lifts,
+ * as the engine's does on that leaf (a throwaway with a hand on him is the contact choice's
+ * THROWAWAY), and the floor and a route at its break are still required.
  */
-export function throwawayLegalAt(d: ThrowawayRuleFacts, tick: number, floorSeconds: number): boolean {
+export function throwawayLegalAt(d: ThrowawayRuleFacts, tick: number, floorSeconds: number, tunables: Tunables): boolean {
   if (tick < floorSeconds - RULE_TOLERANCE) return false;
-  if (d.checks.some((c) => c.checkKind === "arrival_contest" && Math.abs(c.tick - tick) < RULE_TOLERANCE)) return false;
+  if (!contactChoiceLiftsBar(tunables) && d.checks.some((c) => c.checkKind === "arrival_contest" && Math.abs(c.tick - tick) < RULE_TOLERANCE)) return false;
   const latest = new Map<string, string>();
   for (const r of d.routes) if (r.tick <= tick + RULE_TOLERANCE) latest.set(r.receiver, r.phase);
   for (const phase of latest.values()) if (BREAK_PHASES.includes(phase)) return true;
@@ -322,11 +338,12 @@ export function throwawayLegalAt(d: ThrowawayRuleFacts, tick: number, floorSecon
 
 /**
  * Whether a throwaway was legal in the pocket on `tick` under the arm's rules: the real rule's
- * restatement under `pocket.outs.throwawayRule`, the 2.0 s gate (`qb.throwawayEarliestSeconds`) under
+ * restatement under `pocket.outs.throwawayRule` (with the arm's own tunables, so the contact choice's
+ * leaf lifts the contest-tick bar, ruling C), the 2.0 s gate (`qb.throwawayEarliestSeconds`) under
  * every other tree, as every earlier reader reads it.
  */
 export function throwawayAvailableAt(tunables: Tunables, d: ThrowawayRuleFacts, tick: number, floorSeconds: number): boolean {
-  return outsOf(tunables)?.throwawayRule === true ? throwawayLegalAt(d, tick, floorSeconds) : tick >= tunables.qb.throwawayEarliestSeconds;
+  return outsOf(tunables)?.throwawayRule === true ? throwawayLegalAt(d, tick, floorSeconds, tunables) : tick >= tunables.qb.throwawayEarliestSeconds;
 }
 
 /**

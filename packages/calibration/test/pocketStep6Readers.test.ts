@@ -183,12 +183,13 @@ describe("s6Stream: the real throwaway rule's restatement (2.1), held where the 
     checks: [{ tick: 2, checkKind: "arrival_contest" }],
   };
   it("needs a route at its break, the floor, and no arrival contest on the tick", () => {
-    expect(throwawayLegalAt(facts, 1, 0)).toBe(false);
-    expect(throwawayLegalAt(facts, 1.5, 0)).toBe(true);
-    expect(throwawayLegalAt(facts, 1.5, 1.8)).toBe(false);
-    expect(throwawayLegalAt(facts, 2, 0)).toBe(false);
-    expect(throwawayLegalAt(facts, 3, 0)).toBe(true);
-    expect(throwawayLegalAt({ routes: [], checks: [] }, 5, 0)).toBe(false);
+    // H0's tree (step 6's, no sight block): the arm's own tunables, which every caller now passes (step 7, ruling C).
+    expect(throwawayLegalAt(facts, 1, 0, H0)).toBe(false);
+    expect(throwawayLegalAt(facts, 1.5, 0, H0)).toBe(true);
+    expect(throwawayLegalAt(facts, 1.5, 1.8, H0)).toBe(false);
+    expect(throwawayLegalAt(facts, 2, 0, H0)).toBe(false);
+    expect(throwawayLegalAt(facts, 3, 0, H0)).toBe(true);
+    expect(throwawayLegalAt({ routes: [], checks: [] }, 5, 0, H0)).toBe(false);
   });
   it("reads the rule under throwawayRule and the 2.0 s gate on every other tree", () => {
     expect(throwawayAvailableAt(H0, facts, 1.5, 0)).toBe(true);

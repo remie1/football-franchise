@@ -72,7 +72,7 @@ export const S6_PROOFS = Object.freeze({
   "S-12": { parts: ["noLateHorizonSack"], clause: "s6.horizonSacks", what: "with the part, no horizon sack after an escape, and a play past the clock's last tick only on a live scramble up to its deadline; without it, no play past the last tick" },
   "S-13": { parts: ["scrambleStart"], clause: "s6.behindLine", what: "a scramble run's yards and zone events by the start rule (ZERO_GAIN_ONLY: a run of 0 or less ends at minus the drop, its zone events summing to 0; EVERY_RUN: no run past minus the drop, a run of 0 or less summing its zones to its yards plus the drop); without the part no run ends behind the line" },
   "S-14": { parts: [], clause: "s6.readersAgree", what: "the dropback reader, the step-6 reading, the sacker mix, the statline and the metrics fold count the same sacks and credit the same man" },
-  "S-15": { parts: ["throwawayRule", "deadlinePick"], clause: undefined, what: "P10's flag on every throwaway of a play that reads a position (true only out of the pocket) and on no other; OUT_OF_POCKET only from the deadline pick on its tick; under the real rule every in-pocket throwaway on a tick the rule allows" },
+  "S-15": { parts: ["throwawayRule", "deadlinePick"], clause: undefined, what: "P10's flag on every throwaway of a play that reads a position (true only out of the pocket) and on no other; OUT_OF_POCKET only from the deadline pick on its tick; under the real rule every in-pocket throwaway on a tick the rule allows (on a step-7 tree with the contact choice, a tick that ran an arrival contest included, ruling C)" },
   "S-16": { parts: ["drill"], clause: undefined, what: "every scramble_drill CHECK after an ESCAPED roll on its tick, on its roll, once per receiver, with the rep's ratings; none without the part" },
   "S-17": { parts: ["direction"], clause: undefined, what: "the first decision after each roll on its tick: ESCAPED a SCRAMBLE with its side, CONTAINED a HOLD with its side, a catch no side; no other decision names a side, and none without the part" },
   "S-18": { parts: ["deadlinePick"], clause: undefined, what: "the deadline pick at the pursuit's deadline, at most one a play, THROWAWAY (OUT_OF_POCKET naming it) or RUN (a SCRAMBLE run on its tick), no THROW on its tick, its band and choice the restated ranking's; none without the part" },
@@ -482,7 +482,7 @@ export function checkS6Play(L: Step6LeagueFolds, tunables: Tunables, d: Dropback
       else if (pick === undefined) fault(L, "S-15", `${where} t${String(t.tick)}: an OUT_OF_POCKET throwaway with no deadline pick on its tick before it`);
       else if (t.payload["rollRef"] !== rngLabelOf(pick)) fault(L, "S-15", `${where} t${String(t.tick)}: an OUT_OF_POCKET throwaway naming ${String(t.payload["rollRef"])}, not its pick ${String(rngLabelOf(pick))}`);
     } else if (parts.has("throwawayRule") && (cause === "POCKET_DURESS" || cause === "CLOCK_EXPIRED")) {
-      if (!throwawayLegalAt(d, t.tick, x5?.floorSeconds ?? 0)) fault(L, "S-15", `${where} t${String(t.tick)}: a ${cause} throwaway the real rule does not allow (floor ${String(x5?.floorSeconds ?? 0)} s)`);
+      if (!throwawayLegalAt(d, t.tick, x5?.floorSeconds ?? 0, tunables)) fault(L, "S-15", `${where} t${String(t.tick)}: a ${cause} throwaway the real rule does not allow (floor ${String(x5?.floorSeconds ?? 0)} s)`);
     }
   }
 

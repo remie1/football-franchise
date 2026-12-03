@@ -93,7 +93,7 @@ import { RELEASE_BINS, releaseBinOf } from "../metrics/collect.js";
 import { cleanCountAt, cleanPocketOf, firstReadRouteOf, isCleanPickLabel, restatedFloorSeconds, type FirstReadRoute } from "./cleanPick.js";
 import type { ThrowClass } from "./constructs.js";
 import { registryAttr } from "./freeRun.js";
-import { isDeadlinePickLabel, OUT_OF_POCKET, outsOf, spentRollsBefore, throwawayLegalAt } from "./s6Stream.js";
+import { contactChoiceLiftsBar, isDeadlinePickLabel, OUT_OF_POCKET, outsOf, spentRollsBefore, throwawayLegalAt } from "./s6Stream.js";
 import { perRusherPickOf, readS7Play, registeredAt, type PerRusherPick, type S7Play } from "./s7Stream.js";
 import { emptyM2StreamFold, foldM2StreamGame, forcingRuleOf, m2StreamSummary, type M2ForcingRule, type M2StreamFold } from "./m2ForcingSource.js";
 import { playersOfSnapshot } from "./m6Contact.js";
@@ -446,7 +446,10 @@ const emptyCell = (): ForcedActCell => ({ acts: 0, threatPart: 0, statusPart: 0,
  * not hold either. A CLOCK_EXPIRED is reached only past the gate, with `forced` false and the
  * count part true. A witness that breaks this is a self-check exception: a fold fault on any arm.
  * Under the arm's `pocket.outs.throwawayRule` (step 6, 2.1) the gate is the real throwaway rule,
- * read by its restatement (`throwawayLegalAt`) in place of the 2.0 s.
+ * read by its restatement (`throwawayLegalAt`, with the arm's own tunables) in place of the 2.0 s;
+ * on a step-7 tree whose sight block carries the contact choice that restatement lifts step 6's bar
+ * on a tick that ran an `arrival_contest` (`contactChoiceLiftsBar`; ruling C), as the engine does
+ * there, so a POCKET_DURESS or CLOCK_EXPIRED throwaway after a shed on its tick is legal on the leaf.
  */
 export interface MustActWitnessFold extends S2CheckFold {
   /** Closing HOLDs read (a pocket HOLD with no `pocket_movement` CHECK on its tick): the rule part must not hold. */
@@ -476,8 +479,9 @@ export interface MustActWitnessFold extends S2CheckFold {
   spentHolds?: number;
   /**
    * Step 6 only, under `pocket.outs.throwawayRule`: in-pocket throwaways (POCKET_DURESS and
-   * CLOCK_EXPIRED) read against the real rule's restatement (`throwawayLegalAt`): each must sit on a
-   * tick the restatement allows, which tests it against the engine's `throwawayLegalInPocket`.
+   * CLOCK_EXPIRED) read against the real rule's restatement (`throwawayLegalAt`, with the arm's own
+   * tunables, so on the contact choice's leaf the contest-tick bar is lifted; ruling C): each must
+   * sit on a tick the restatement allows, which tests it against the engine's `throwawayLegalInPocket`.
    */
   ruleThrowaways?: number;
 }
@@ -722,7 +726,10 @@ export function mustActCheck(fold: MustActFold, play: S2Play, ctx: S2Context): v
     }
     if (outs?.throwawayRule === true && (act.kind === "CLOCK_EXPIRED" || act.kind === "POCKET_DURESS")) {
       w.ruleThrowaways = (w.ruleThrowaways ?? 0) + 1;
-      if (!throwawayLegalAt(play.dropback, act.tick, floorSeconds)) fail(w, atPlay(play, act.tick), `witness: a ${act.kind} throwaway on a tick the real throwaway rule's restatement does not allow (floor ${String(floorSeconds)} s, no route at its break, or an arrival contest on the tick): the restatement is too narrow`);
+      if (!throwawayLegalAt(play.dropback, act.tick, floorSeconds, ctx.tunables)) {
+        const bar = contactChoiceLiftsBar(ctx.tunables) ? "the contact choice lifts the arrival contest's bar" : "or an arrival contest on the tick";
+        fail(w, atPlay(play, act.tick), `witness: a ${act.kind} throwaway on a tick the real throwaway rule's restatement does not allow (floor ${String(floorSeconds)} s, no route at its break, ${bar}): the restatement is too narrow`);
+      }
     }
     const ok = GATED.has(act.kind) ? rulePart : rulePart || count;
     if (ok) continue;
@@ -773,9 +780,10 @@ export function mustActCheck(fold: MustActFold, play: S2Play, ctx: S2Context): v
     }
     // Step 6 (2.1): under the real throwaway rule the engine throws it away on the clock only where the
     // rule allows one; every other tree keeps the 2.0 s gate.
-    if (outs?.throwawayRule === true ? !throwawayLegalAt(play.dropback, h.tick, floorSeconds) : h.tick < earliest - TOLERANCE) continue;
+    if (outs?.throwawayRule === true ? !throwawayLegalAt(play.dropback, h.tick, floorSeconds, ctx.tunables) : h.tick < earliest - TOLERANCE) continue;
     w.countHolds += 1;
-    if (count && outs?.throwawayRule === true) fail(w, atPlay(play, h.tick), `witness: a closing HOLD on a tick the real throwaway rule's restatement allows (a route at its break, at or past the floor ${String(floorSeconds)} s, no arrival contest on it) whose restated count part holds (${countText(reads)}): the engine would have thrown it away on the clock, so the restatement is too generous`);
+    const contestText = contactChoiceLiftsBar(ctx.tunables) ? "an arrival contest on it allowed, the contact choice lifting the bar" : "no arrival contest on it";
+    if (count && outs?.throwawayRule === true) fail(w, atPlay(play, h.tick), `witness: a closing HOLD on a tick the real throwaway rule's restatement allows (a route at its break, at or past the floor ${String(floorSeconds)} s, ${contestText}) whose restated count part holds (${countText(reads)}): the engine would have thrown it away on the clock, so the restatement is too generous`);
     else if (count) fail(w, atPlay(play, h.tick), `witness: a closing HOLD at or past throwawayEarliestSeconds (${String(earliest)} s) on a tick whose restated count part holds (${countText(reads)}): the engine would have thrown it away on the clock, so the restatement is too generous`);
   }
 }
