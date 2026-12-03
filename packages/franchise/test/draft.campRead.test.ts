@@ -23,6 +23,7 @@ const RULES = { ...DEFAULT_LEAGUE_RULES, rosterLimit: 53 };
 const [t0, t1] = buildLeague("world-1").teams as [Team, Team];
 const rate: Rate = (p) => p.attributes.values["ovr"] ?? 50;
 const SPRING = "walk/2027";
+const DAY = "walk/2028";
 const week = (w: number): CalendarStamp => ({ season: SEASON, phase: "REGULAR_SEASON", week: w, day: 7 });
 
 type Draft = PlayerState["bio"]["draft"];
@@ -108,14 +109,14 @@ describe("the camp read (step 14, switched off by default)", () => {
   const staffless: Pick<LeaguePeople, "staff"> = {};
 
   it("sees a man drafted this season through the team's board draw, with its draft evaluator's spread", () => {
-    const view = campRate(t0.id, base, staffless, SEASON, read, 35);
+    const view = campRate(t0.id, base, staffless, SEASON, read, 35, DAY);
     expect(view(pick)).toBe(base(pick) + boardError(t0.id, pick.bio.id, 35, SPRING, SEASON));
     expect(view(pick)).not.toBe(base(pick));
   });
 
   it("sees everyone else, undrafted rookies too, through the team's spring grade, with its GM's spread", () => {
     const people: Pick<LeaguePeople, "staff"> = { staff: [headCoach(t0.id, 90)] };
-    const view = campRate(t0.id, base, people, SEASON, read, 35);
+    const view = campRate(t0.id, base, people, SEASON, read, 35, DAY);
     for (const p of [udfa, second, vet]) {
       expect(view(p)).toBe(base(p) + marketError(t0.id, p, gmEvaluation(t0.id, people), SPRING, SEASON - 1, false));
     }
@@ -123,15 +124,15 @@ describe("the camp read (step 14, switched off by default)", () => {
   });
 
   it("shrinks the spring's error by his tape when the spring's grades did", () => {
-    const off = campRate(t0.id, base, staffless, SEASON, read, 50);
-    const on = campRate(t0.id, base, staffless, SEASON, { ...read, tape: true }, 50);
+    const off = campRate(t0.id, base, staffless, SEASON, read, 50, DAY);
+    const on = campRate(t0.id, base, staffless, SEASON, { ...read, tape: true }, 50, DAY);
     expect(on(vet) - base(vet)).toBeCloseTo((off(vet) - base(vet)) / 1.5, 12); // five credited seasons: sqrt(1 + 5/4)
     expect(on(udfa)).toBe(off(udfa)); // a rookie has no tape
     expect(on(pick)).toBe(off(pick)); // the board's draw has none
   });
 
   it("is the same for the same team, man and spring, and differs by team and by spring", () => {
-    const view = (team: TeamId, springSeed: string) => campRate(team, base, staffless, SEASON, { springSeed }, 50);
+    const view = (team: TeamId, springSeed: string) => campRate(team, base, staffless, SEASON, { springSeed }, 50, DAY);
     for (const p of [pick, udfa, vet]) {
       expect(view(t0.id, SPRING)(p)).toBe(view(t0.id, SPRING)(p));
       expect(view(t1.id, SPRING)(p)).not.toBe(view(t0.id, SPRING)(p));
@@ -139,16 +140,47 @@ describe("the camp read (step 14, switched off by default)", () => {
     }
   });
 
+  it("sees a man it signed in free agency this league year through the grade it signed him on", () => {
+    const people = { staff: [headCoach(t0.id, 80)], contracts: [] as PlayerContract[] };
+    const skill = gmEvaluation(t0.id, people);
+    const sign = (p: PlayerState, signedAt: CalendarStamp, kind: PlayerContract["kind"] = "VETERAN", team: TeamId = t0.id, ended = false): PlayerContract =>
+      ({ ...deal(p, team), signedAt, kind, ...(ended ? { ended: { at: CUTDOWN, reason: "RELEASED" as const } } : {}) });
+    const spring = veteran("spring", "CB", 70);
+    const atCamp = veteran("at-camp", "CB", 68);
+    const lastYear = veteran("last-year", "CB", 66);
+    const kept = veteran("kept", "CB", 65);
+    const elsewhere = veteran("elsewhere", "CB", 64);
+    const gone = veteran("gone", "CB", 63);
+    people.contracts.push(
+      sign(spring, SIGNED),
+      sign(atCamp, { season: SEASON, phase: "TRAINING_CAMP", week: 1, day: 3 }),
+      sign(lastYear, { season: SEASON - 2, phase: "OFF_RESET_FA", week: 2, day: 1 }),
+      sign(kept, SIGNED, "EXTENSION"),
+      sign(elsewhere, SIGNED, "VETERAN", t1.id),
+      sign(gone, SIGNED, "VETERAN", t0.id, true),
+    );
+    for (const tape of [false, true]) {
+      const view = campRate(t0.id, base, people, SEASON, { ...read, tape }, 35, DAY);
+      // A spring signing: free agency's draw for this league year on the spring's run seed.
+      expect(view(spring)).toBe(base(spring) + marketError(t0.id, spring, skill, SPRING, SEASON, tape));
+      // One at camp: this league year's draw on the season's own run seed.
+      expect(view(atCamp)).toBe(base(atCamp) + marketError(t0.id, atCamp, skill, DAY, SEASON, tape));
+      // An older signing, a re-signing, another team's signing and an ended deal: the spring's re-signing draw.
+      for (const p of [lastYear, kept, elsewhere, gone]) expect(view(p)).toBe(base(p) + marketError(t0.id, p, skill, SPRING, SEASON - 1, tape));
+    }
+    expect(marketError(t0.id, spring, skill, SPRING, SEASON)).not.toBe(marketError(t0.id, spring, skill, SPRING, SEASON - 1));
+  });
+
   it("each team's views for a day: absent, the view ahead as it was; on, the camp read, made once a team", () => {
     const people = league();
     const ahead = aheadView(rate);
     ahead.setToday({ at: CUTDOWN, people, rules: RULES });
-    const off = campViews(undefined, ahead, people, SEASON, headCoachEvaluation);
-    const on = campViews(read, ahead, people, SEASON, headCoachEvaluation);
+    const off = campViews(undefined, ahead, people, SEASON, headCoachEvaluation, DAY);
+    const on = campViews(read, ahead, people, SEASON, headCoachEvaluation, DAY);
     expect(on(t0.id)).toBe(on(t0.id));
     for (const p of people.players.slice(0, 10)) {
       expect(off(t0.id)(p)).toBe(ahead.forTeam(t0.id)(p));
-      expect(on(t0.id)(p)).toBe(campRate(t0.id, ahead.forTeam(t0.id), people, SEASON, read, headCoachEvaluation(t0.id, people))(p));
+      expect(on(t0.id)(p)).toBe(campRate(t0.id, ahead.forTeam(t0.id), people, SEASON, read, headCoachEvaluation(t0.id, people), DAY)(p));
     }
   });
 });
@@ -179,7 +211,7 @@ describe("cut-down day and the season's moves with the camp read", () => {
       ahead.setToday({ at: CUTDOWN, people, rules: RULES });
       const on = cutdownStep(read).run(people, ctx)!;
       expect(JSON.stringify(on)).toBe(JSON.stringify(runCutdown(people, {
-        season: SEASON, rules: RULES, rate, rateFor: campViews(read, ahead, people, SEASON, headCoachEvaluation), at: CUTDOWN, cap: flatCap(RULES),
+        season: SEASON, rules: RULES, rate, rateFor: campViews(read, ahead, people, SEASON, headCoachEvaluation, ctx.seed), at: CUTDOWN, cap: flatCap(RULES),
       })));
       expect(on.people.teams[0]!.roster).toHaveLength(53);
       const off = cutdownStep().run(people, ctx)!;
@@ -200,7 +232,7 @@ describe("cut-down day and the season's moves with the camp read", () => {
       ahead.setToday({ at: day.day, people: hurt, rules: RULES });
       const expected = reserveWeek(hurt, {
         at: day.day, season: SEASON, rules: RULES, state: day.state, seed: day.seed, rate,
-        rateFor: campViews(read, ahead, hurt, SEASON, headCoachEvaluation), cap: flatCap(RULES), playing: teamsPlayingNextWeek(day, hurt.teams),
+        rateFor: campViews(read, ahead, hurt, SEASON, headCoachEvaluation, day.seed), cap: flatCap(RULES), playing: teamsPlayingNextWeek(day, hurt.teams),
       });
       expect(JSON.stringify(moved)).toBe(JSON.stringify(expected));
       expect(moved?.events.some((e) => e.type === "RESERVE_PLACED")).toBe(true);

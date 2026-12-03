@@ -187,7 +187,7 @@ export function draftSteps(config: DraftStepsConfig): DayStep[] {
         // him; the depth charts stay on today's ratings.
         ahead.setToday({ at: ctx.day, people: before, rules: ctx.rules });
         const cut = runCutdown(before, {
-          season: ctx.season, rules: ctx.rules, rate: config.rate, rateFor: campViews(config.campRead, ahead, before, ctx.season, scouting),
+          season: ctx.season, rules: ctx.rules, rate: config.rate, rateFor: campViews(config.campRead, ahead, before, ctx.season, scouting, ctx.seed),
           at: ctx.day, cap: capOf(ctx.rules),
           ...(config.lean ? { lean: config.lean } : {}), ...(config.priceList ? { priceList: config.priceList } : {}),
           ...(config.streetMarket ? { streetMarket: true } : {}), ...(config.squadVeterans ? { squadVeterans: true } : {}),
@@ -216,7 +216,7 @@ export function reserveMoves(
     ahead.setToday({ at: ctx.day, people, rules: ctx.rules });
     return reserveWeek(people, {
       at: ctx.day, season: ctx.season, rules: ctx.rules, state: ctx.state, seed: ctx.seed, rate: config.rate,
-      rateFor: campViews(config.campRead, ahead, people, ctx.season, config.scouting ?? headCoachEvaluation),
+      rateFor: campViews(config.campRead, ahead, people, ctx.season, config.scouting ?? headCoachEvaluation, ctx.seed),
       cap: config.cap ?? flatCap(ctx.rules), playing,
       ...(config.lean ? { lean: config.lean } : {}), ...(config.priceList ? { priceList: config.priceList } : {}),
       ...(config.streetMarket ? { streetMarket: true } : {}), ...(unfilled ? { unfilled } : {}),
