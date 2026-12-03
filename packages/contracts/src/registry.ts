@@ -130,8 +130,10 @@ export const ATTRIBUTE_REGISTRY_V1: AttributeRegistry = {
     { ...A("discipline","Discipline",ALL,"mental","Stays inside his coach's instructions when his own read says otherwise (ADR-072)"), introducedIn: 4 },
     // ADR-089 P19 (backlog 100). Step 7 reads it first: his own guess of the time a rusher he has
     // spotted needs to reach him (his clock).
+    // ADR-089 P19r: it also carries his feel for whether he is outside the tackle box at the
+    // hemmed-in pick (the owner's One rating answer, ADR-089 step 7).
     // `introducedIn` is the schema version that added it (contracts.md §2): 5, not the helper's 1.
-    { ...A("pocketFeel","Pocket Feel",ALL,"mental","Judges how long a rusher he has spotted needs to reach him (ADR-089)"), introducedIn: 5 },
+    { ...A("pocketFeel","Pocket Feel",ALL,"mental","Judges how long a spotted rusher needs to reach him, and whether he is outside the tackle box (ADR-089)"), introducedIn: 5 },
   ].map((d) => [d.id as unknown as string, d])),
 };
 

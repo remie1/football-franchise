@@ -518,11 +518,12 @@ export interface PresnapEmission {
   readonly actor: PlayerId;
   /**
    * Every kind but the foul roll and the officials' two (ADR-093 F4), which are always CHECKs and
-   * never a pre-snap read: a `penalty_check` is the CHECK a foul and a flag name, and each
-   * officials' roll names the `penalty_check` it judges. Nor `arrival_contest` (ADR-089 P6),
-   * `scramble_drill` (P12) or `pocket_sense` (P13), which happen only at or after the snap.
+   * never a pre-snap read: a `penalty_check` is a CHECK a foul and a flag name, and each
+   * officials' roll names the CHECK it judges (ADR-089 P23). Nor `arrival_contest` (ADR-089 P6),
+   * `scramble_drill` (P12), `pocket_sense` (P13), `pocket_feel` or `box_feel` (P22), which happen
+   * only at or after the snap.
    */
-  readonly kind: Exclude<CheckKind, "penalty_check" | "official_sees" | "phantom_flag" | "arrival_contest" | "scramble_drill" | "pocket_sense">;
+  readonly kind: Exclude<CheckKind, "penalty_check" | "official_sees" | "phantom_flag" | "arrival_contest" | "scramble_drill" | "pocket_sense" | "pocket_feel" | "box_feel">;
   readonly roll: RollDetail;
   readonly target: number;
   readonly tier: ResultTier;

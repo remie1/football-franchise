@@ -297,3 +297,33 @@ describe("ADR-089 P15: SIDESTEP and the :dodge contest", () => {
     expect(contest.band).toBe("QB_DODGES");
   });
 });
+
+describe("ADR-089 P22: the pocket_feel and box_feel CHECKs", () => {
+  const r = "dl1" as PlayerId;
+  it("his guess: one d100, margin 100 x his miss, banded LONG, SHORT or EXACT, naming the look", () => {
+    const feel: CheckPayload = {
+      checkKind: "pocket_feel", actors: [p, r], tier, margin: -17, band: "SHORT",
+      roll: { ...d100, raw: 24, total: 24, rngLabel: "g/sight/t1.5/dl1:feel" },
+      testsAttrs: [attrId("pocketFeel")],
+      rollRef: "g/sight/t1.5/dl1:sense",
+    };
+    expect("target" in feel).toBe(false);
+  });
+
+  it("his feel for the box: its own kind, one d100 against 100 x his wrong-feel chance, banded OUTSIDE or INSIDE", () => {
+    const box: CheckPayload = {
+      checkKind: "box_feel", actors: [p], tier, margin: -8, target: 25, band: "OUTSIDE",
+      roll: { ...d100, raw: 17, total: 17, rngLabel: "g/movement/t4.5:box" },
+      testsAttrs: [attrId("pocketFeel")],
+    };
+    expect([box.band, "rollRef" in box]).toEqual(["OUTSIDE", false]);
+  });
+
+  it("a PRESNAP_READ is never a pocket_feel or a box_feel", () => {
+    // @ts-expect-error his guess happens only after the snap
+    const feel: PresnapPayload = { actor: p, kind: "pocket_feel", roll: d100, target: 50, tier };
+    // @ts-expect-error his feel for the box happens only after the snap
+    const box: PresnapPayload = { actor: p, kind: "box_feel", roll: d100, target: 50, tier };
+    expect([feel.tier, box.tier]).toEqual([tier, tier]);
+  });
+});

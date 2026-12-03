@@ -522,6 +522,20 @@ export const SURFACE: Record<CheckKind, CheckDescriptor> = {
       "pocket-1 only (from pocket-1.s7); a look: his d100 plus his awareness, the trait, the direction and the closeness " +
       "terms (their dials the rules' own, AM-20) against the league's one sight target; band EARLY, LATE or MISSED",
   },
+  pocket_feel: {
+    form: "UNIMPLEMENTED",
+    docRef: "ADR-089 step 7 (AM-21)",
+    note:
+      "pocket-1 only (from pocket-1.s7); his guess of a registered rusher's time: one d100, no modifier, his miss " +
+      "round(100 x s x z) / 100 for his Pocket Feel's s; band LONG, SHORT or EXACT",
+  },
+  box_feel: {
+    form: "UNIMPLEMENTED",
+    docRef: "ADR-089 step 7 (AM-21)",
+    note:
+      "pocket-1 only (from pocket-1.s7); his feel for the tackle box at the hemmed-in pick: one d100 against 100 x his " +
+      "wrong-feel chance; band OUTSIDE or INSIDE",
+  },
 
   passing_lane: {
     form: "TARGET",

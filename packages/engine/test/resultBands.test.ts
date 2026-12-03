@@ -115,12 +115,14 @@ const STEP6_BANDED: readonly string[] = [
 ];
 
 /**
- * ADR-089 P13: BANDED (EARLY, LATE or MISSED), but drawn only under `pocket-1` from
- * `pocket-1.s7`, so the legacy, shape-S, step-4 and step-6 sweeps never see it; the step-7 sweep,
- * which lands with the step-7 gate, must.
+ * ADR-089 P13 and P22: BANDED (EARLY, LATE or MISSED; LONG, SHORT or EXACT; OUTSIDE or INSIDE), but
+ * drawn only under `pocket-1` from `pocket-1.s7`, so the legacy, shape-S, step-4 and step-6 sweeps
+ * never see them; the step-7 sweep, which lands with the step-7 gate, must.
  */
 const STEP7_BANDED: readonly string[] = [
   "pocket_sense",         // ADR-089 §4.8 (AM-4) EARLY / LATE / MISSED
+  "pocket_feel",          // ADR-089 step 7 (AM-21) LONG / SHORT / EXACT
+  "box_feel",             // ADR-089 step 7 (AM-21) OUTSIDE / INSIDE
 ];
 
 /** The step-4 bundles play only once P6, P7 and P8 are all in contracts (the engine's gate is joint). */

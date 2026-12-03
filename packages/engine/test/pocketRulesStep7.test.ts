@@ -1140,7 +1140,6 @@ describe("ADR-089 step 7: the stand-in types are the petitions' text, so the lif
     const today: CheckKind = "pocket_movement";
     const widened: CheckKindS7 = today;
     const look: CheckKind = POCKET_SENSE_KIND;
-    // @ts-expect-error a guess is not a contracts CheckKind until P22 lands (the lift deletes this line)
     const guess: CheckKind = POCKET_FEEL_KIND;
     // @ts-expect-error a tackle-box feel is not one kind with the guess: two kinds (contracts-guardian's c6)
     const oneKind: CheckKindS7 = "pocket_guess";
