@@ -395,8 +395,8 @@ export const J10_TUNABLES: Tunables = withStep7(withOuts(S7W_TUNABLES, OUTS_UNSE
 /** J10 on H0's tree (`S7_TUNABLES`; needs the picture): the free-run block's clock and the late blocks, on J0's outs block (ruling G). */
 export const J10_H0_TUNABLES: Tunables = withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_J10 });
 
-/** Every petition granted, step 7's P13, P14, P15, P22, P23 and P24 included (and step 6's P21). */
-export const GRANTED_S7: ContractPetitions = Object.freeze({ ...GRANTED_S6, P13: true, P14: true, P15: true, P22: true, P23: true, P24: true });
+/** Every petition granted, step 7's P13, P14, P15, P22, P23 and P24 and the one roll's P13r and P21r (ruling F) included (and step 6's P21). */
+export const GRANTED_S7: ContractPetitions = Object.freeze({ ...GRANTED_S6, P13: true, P14: true, P15: true, P22: true, P23: true, P24: true, P13r: true, P21r: true });
 
 /** One record a `Step7Recorder` took, with where it stands. */
 export type Step7Record =

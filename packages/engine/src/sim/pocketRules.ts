@@ -103,7 +103,8 @@
  * man he has not registered is unseen, so `pocket.outs.caughtSeen` SEEN is refused with either, and
  * UNSEEN_IF_UNREGISTERED on a tree carrying the sight block with any other registration (FIRST_LOOK,
  * or none). Petitions P13, P14, P15, P22, P23 and P24 are not in
- * contracts (the six constants below, all false), and `step7Gate` refuses each leaf that waits on
+ * contracts (the six constants below, all false), nor are the one roll's doc-only P13r and P21r
+ * (ruling F; two more constants, false), and `step7Gate` refuses each leaf that waits on
  * one, per leaf, before the first die, and every leaf that reads pocketFeel while the registry has
  * no such rating (P19 has landed, so that check passes). Nothing reads either block in play yet: the
  * parts are built behind them in later commits, each only when `rules.sight` (or `rules.feel`) is
@@ -415,9 +416,24 @@ export const P23_IN_CONTRACTS = false;
 export const P24_IN_CONTRACTS = false;
 
 /**
+ * ADR-089 step 7, ruling F (side review R8): two doc-only petitions that write the one roll's words into
+ * contracts, as code constants, both false:
+ *  - P13r: the one roll's `pocket_sense` CHECK (the kind's doc, the roll-accounting note and the spec
+ *    row): one roll a threat at its own target, banded by its margin alone, with no time term;
+ *  - P21r: `QB_HIT.seen`'s live clause, "sight by looks or the one roll".
+ * Like P20 and P21, a doc-only petition that lets the stream carry something new gates code:
+ * `step7Gate` refuses a registration of ONE_ROLL while either is out, right after P13's check (so with
+ * P13 out the words stay P13's). They land only on the owner's typed yes, after the build; a test
+ * grants them with its own set (`GRANTED_S7` does).
+ */
+export const P13R_IN_CONTRACTS = false;
+export const P21R_IN_CONTRACTS = false;
+
+/**
  * Which petitions are in contracts: the constants above, or a test's own set. P6, P7 and P8 may be
  * left out, and then read as their constants (so a test that gives only P5 and P17 sees the build's
- * step-4 gate); so may step 6's P9 to P12, P20 and P21, and step 7's P13, P14, P15 and P22 to P24.
+ * step-4 gate); so may step 6's P9 to P12, P20 and P21, and step 7's P13, P14, P15 and P22 to P24,
+ * and the one roll's P13r and P21r (ruling F).
  */
 export interface ContractPetitions {
   readonly P5: boolean;
@@ -437,6 +453,8 @@ export interface ContractPetitions {
   readonly P22?: boolean;
   readonly P23?: boolean;
   readonly P24?: boolean;
+  readonly P13r?: boolean;
+  readonly P21r?: boolean;
 }
 
 const IN_CONTRACTS: ContractPetitions = Object.freeze({
@@ -457,6 +475,8 @@ const IN_CONTRACTS: ContractPetitions = Object.freeze({
   P22: P22_IN_CONTRACTS,
   P23: P23_IN_CONTRACTS,
   P24: P24_IN_CONTRACTS,
+  P13r: P13R_IN_CONTRACTS,
+  P21r: P21R_IN_CONTRACTS,
 });
 
 const LEGACY: PocketRules = Object.freeze({ kind: "LEGACY" });
@@ -1732,7 +1752,10 @@ function pocketFeelReaders(feel: FeelTunables | undefined): readonly string[] {
  * pocketFeel or his feel for the tackle box while P22 is out (the `pocket_feel` and `box_feel`
  * CHECKs); the hemmed-in pick while P24 is out; the grounding call (CALL) while P23 is out; and his
  * guess from pocketFeel, the tackle-box answer pocketFeel or the hemmed-in pick (its LANE reads the
- * rating) while the registry has no pocketFeel (P19). A registration of FIRST_LOOK alone, D15's tie,
+ * rating) while the registry has no pocketFeel (P19). Right after P13's registration check it refuses
+ * a registration of ONE_ROLL while P13r is out (its `pocket_sense` CHECK in the one roll's own words),
+ * then while P21r is out (`QB_HIT.seen`'s live clause, "sight by looks or the one roll"): ruling F's
+ * two doc-only petitions, which gate code as P20 and P21 do. A registration of FIRST_LOOK alone, D15's tie,
  * the step-up sizing, the signs, the guess and the box feel at the truth and the grounding count are
  * gated by none. P21 stays step 6's check alone (`step6Gate`). A petition a test leaves out reads as
  * its constant; a test hands its own registry to see the P19 check refuse.
@@ -1752,9 +1775,26 @@ export function step7Gate(
   const p22 = petitions.P22 ?? P22_IN_CONTRACTS;
   const p23 = petitions.P23 ?? P23_IN_CONTRACTS;
   const p24 = petitions.P24 ?? P24_IN_CONTRACTS;
+  const p13r = petitions.P13r ?? P13R_IN_CONTRACTS;
+  const p21r = petitions.P21r ?? P21R_IN_CONTRACTS;
   const registration = sight?.registration?.kind;
   if ((registration === "LOOKS" || registration === "ONE_ROLL") && !p13) {
     refuse(`the registration ${registration} (pocket.sight.registration)`, "P13", "each look is a pocket_sense CHECK, a kind contracts does not have yet");
+  }
+  // Ruling F: the one roll's own words wait on P13r and P21r, after P13's check.
+  if (registration === "ONE_ROLL" && !p13r) {
+    refuse(
+      "the registration ONE_ROLL (pocket.sight.registration)",
+      "P13r",
+      "its pocket_sense CHECK is the one roll at its own target, banded by its margin alone with no time term, which P13's words for the kind (one look a tick) do not describe yet",
+    );
+  }
+  if (registration === "ONE_ROLL" && !p21r) {
+    refuse(
+      "the registration ONE_ROLL (pocket.sight.registration)",
+      "P21r",
+      "a live man the one roll has not registered is unseen at his hit, which QB_HIT.seen's doc with P21 allows only under sight by looks",
+    );
   }
   if (sight?.alarm !== undefined && !p13) {
     refuse("the alarm (pocket.sight.alarm)", "P13", "its pick is a pocket_movement CHECK on :alarm, a label P13's roll accounting writes");

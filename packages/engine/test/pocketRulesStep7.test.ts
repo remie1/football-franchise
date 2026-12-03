@@ -69,6 +69,8 @@ import {
   P22_IN_CONTRACTS,
   P23_IN_CONTRACTS,
   P24_IN_CONTRACTS,
+  P13R_IN_CONTRACTS,
+  P21R_IN_CONTRACTS,
   PocketRulesError,
   playsLegacyRules,
   playsTodaysLine,
@@ -231,8 +233,10 @@ describe("ADR-089 step 7: the sight and feel blocks are absent by default", () =
 });
 
 describe("ADR-089 step 7: the petitions are not in contracts, each read per leaf", () => {
-  it("P13, P14, P15, P22, P23 and P24 are false, each declared once as a literal (the form calibration's tie test reads), beside P21, still false", () => {
-    expect([P13_IN_CONTRACTS, P14_IN_CONTRACTS, P15_IN_CONTRACTS, P22_IN_CONTRACTS, P23_IN_CONTRACTS, P24_IN_CONTRACTS, P21_IN_CONTRACTS]).toEqual([
+  it("P13, P14, P15, P22, P23 and P24 are false, each declared once as a literal (the form calibration's tie test reads), beside P21 and the one roll's P13r and P21r (ruling F), still false", () => {
+    expect([P13_IN_CONTRACTS, P14_IN_CONTRACTS, P15_IN_CONTRACTS, P22_IN_CONTRACTS, P23_IN_CONTRACTS, P24_IN_CONTRACTS, P21_IN_CONTRACTS, P13R_IN_CONTRACTS, P21R_IN_CONTRACTS]).toEqual([
+      false,
+      false,
       false,
       false,
       false,
@@ -242,10 +246,50 @@ describe("ADR-089 step 7: the petitions are not in contracts, each read per leaf
       false,
     ]);
     const source = readFileSync(fileURLToPath(new URL("../src/sim/pocketRules.ts", import.meta.url)), "utf8");
-    for (const name of ["P13", "P14", "P15", "P22", "P23", "P24", "P21"]) {
+    for (const name of ["P13", "P14", "P15", "P22", "P23", "P24", "P21", "P13R", "P21R"]) {
       const declared = [...source.matchAll(new RegExp(`^export const ${name}_IN_CONTRACTS = (true|false);$`, "gm"))].map((x) => x[1]);
       expect(declared, name).toEqual(["false"]);
     }
+  });
+
+  it("ruling F: a ONE_ROLL registration waits on P13, then on the one roll's doc-only P13r, then on P21r, each withheld alone refusing it by name before any event; LOOKS and FIRST_LOOK reach neither", () => {
+    const tree = sightTree({ registration: ONE_ROLL_FILED });
+    const P13R_GATE = gate(
+      "the registration ONE_ROLL (pocket.sight.registration)",
+      "P13r",
+      "its pocket_sense CHECK is the one roll at its own target, banded by its margin alone with no time term, which P13's words for the kind (one look a tick) do not describe yet",
+    );
+    const P21R_GATE = gate(
+      "the registration ONE_ROLL (pocket.sight.registration)",
+      "P21r",
+      "a live man the one roll has not registered is unseen at his hit, which QB_HIT.seen's doc with P21 allows only under sight by looks",
+    );
+    // Each withheld alone, every other granted.
+    expect(refusalUnder(tree, { ...GRANTED_S7, P13: false })).toBe(ONE_ROLL_GATE);
+    expect(refusalUnder(tree, { ...GRANTED_S7, P13r: false })).toBe(P13R_GATE);
+    expect(refusalUnder(tree, { ...GRANTED_S7, P21r: false })).toBe(P21R_GATE);
+    // Left out, each reads as its constant (false), in the same order.
+    const { P13r: _p13r, ...withoutP13r } = GRANTED_S7;
+    const { P21r: _p21r, ...withoutP21r } = GRANTED_S7;
+    expect(refusalUnder(tree, withoutP13r)).toBe(P13R_GATE);
+    expect(refusalUnder(tree, withoutP21r)).toBe(P21R_GATE);
+    // The order: P13 out, P13's words; P13 in and P13r out, P13r's; both in and P21r out, P21r's.
+    expect(refusalUnder(tree, { ...GRANTED_S7, P13: false, P13r: false, P21r: false })).toBe(ONE_ROLL_GATE);
+    expect(refusalUnder(tree, { ...GRANTED_S7, P13r: false, P21r: false })).toBe(P13R_GATE);
+    // Under the build's own petitions step 6's P21 comes first (the tree is on J0's outs block, ruling G).
+    expect(refusalUnder(tree)).toBe(P21_GATE);
+    expect(shapeS(tree).sight?.registration).toBe(ONE_ROLL_FILED);
+    // LOOKS and FIRST_LOOK reach neither: with both out they are read.
+    for (const registration of [LOOKS_FILED, FIRST_LOOK]) {
+      expect(shapeS(sightTree({ registration }), { ...GRANTED_S7, P13r: false, P21r: false }).sight?.registration).toBe(registration);
+    }
+    // A play withholding P13r alone is refused before any event, its recorder untouched.
+    const { state, calls } = buildScenario();
+    const r = recorder7();
+    expect(() =>
+      simulatePassPlayWith(state, withDeclaredAlignments(state, calls, J10_TUNABLES), "one-roll-p13r", J10_TUNABLES, { petitions: { ...GRANTED_S7, P13r: false }, step7Recorder: r }),
+    ).toThrow(P13R_GATE.slice("@ff/engine: ".length));
+    expect(r.records).toEqual([]);
   });
 
   it("a set that leaves step 7's petitions out reads them as their constants: step 6's granted set refuses every gated leaf, each by its own petition", () => {

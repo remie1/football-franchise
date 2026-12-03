@@ -215,7 +215,8 @@ export type QbHitPhase = ContractsQbHitPhase;
  * A `QB_HIT` payload as P7 writes it, in its key order. `rollRef` is the `arrival_contest` CHECK
  * behind a SHED or a SACK (absent on ARRIVAL and THROWING); `approach`, `from` and `seen` are on
  * every hit under `pocket-1` (`seen` true on every hit without ADR-089 step 7's sight; under it,
- * false for a man he had not registered, plan §2.2). `contactSeconds` is D21's contact time, seconds
+ * false for a man he had not registered, plan §2.2; under the one roll that live clause is P21r's,
+ * "sight by looks or the one roll", and waits on it, ruling F). `contactSeconds` is D21's contact time, seconds
  * from the snap (`sim/contactBook.ts`).
  */
 export type QbHitRecord = Extract<MatchEvent, { type: "QB_HIT" }>["payload"];
@@ -315,7 +316,11 @@ export type QbDecisionChoiceS7 = QbDecisionChoice | "SLIDE_POCKET" | "SIDESTEP";
 /** The choices P14 and P15 add, the ones the stream cannot carry yet. */
 export type Step7Choice = Exclude<QbDecisionChoiceS7, QbDecisionChoice>;
 
-/** P13's bands: a look registers him EARLY (more than half a second left) or LATE, or it is MISSED. NEVER is no band (`QB_HIT.seen` false). */
+/**
+ * P13's bands: a look registers him EARLY (more than half a second left) or LATE, or it is MISSED. NEVER is no
+ * band (`QB_HIT.seen` false). Under ONE_ROLL the band is its margin's alone, in P13r's words, which it waits on
+ * (ruling F): EARLY at 0 or more, LATE from -30 to -1, MISSED below.
+ */
 export type PocketSenseBand = "EARLY" | "LATE" | "MISSED";
 /** P22's bands for his guess: LONG (he thinks he has more time than he has), SHORT, or EXACT. */
 export type PocketFeelBand = "LONG" | "SHORT" | "EXACT";
@@ -327,7 +332,9 @@ export type BoxFeelBand = "OUTSIDE" | "INSIDE";
  * `:return` for a man who came round behind him). `actors` are the quarterback, then the rusher;
  * `roll` is his d100 plus his awareness, the pocketAwareness trait, the from term and the closeness
  * term; `target` the league's one sight target; `margin` is `roll.total` minus `target` and `tier`
- * its tier; `band` decides; `testsAttrs` [awareness]; no `opposedRoll` and no `rollRef`.
+ * its tier; `band` decides; `testsAttrs` [awareness]; no `opposedRoll` and no `rollRef`. Under ONE_ROLL it
+ * is one roll a threat, at the one roll's own target, with no closeness term: P13r's words, which it
+ * waits on (ruling F).
  */
 export interface PocketSenseEmission {
   readonly checkKind: typeof POCKET_SENSE_KIND;

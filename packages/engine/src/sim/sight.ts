@@ -149,7 +149,8 @@
  * 2.9, THE ONE ROLL (arm J10, information; revision 2's sight, ADR:781-800, kept by AM-4 as its
  * information arm, ADR:3121-3136, with D20's moment, ADR:368). Under the registration ONE_ROLL a
  * threat gets one d100 on the sight fork when it is created, on the looks' labels (`:sense`, or
- * `:return` for a man who came round behind him), written as one `pocket_sense` CHECK (P13). Its margin
+ * `:return` for a man who came round behind him), written as one `pocket_sense` CHECK (P13's kind, in
+ * P13r's words, which the one roll waits on; ruling F). Its margin
  * is
  *
  *   face + round(awareness / 5) + 10 with the pocketAwareness trait + the from term - target,
@@ -158,14 +159,15 @@
  * closeness term. At 0 or more the CHECK is EARLY and registers him at once; from the late floor (-30)
  * to below 0 it is LATE, and he is registered LATE from the first tick his remaining time is within
  * half a second (at the top of that tick, before the reads, or at once when the roll comes that close);
- * below the floor it is MISSED and he stays unregistered, NEVER at contact (2.2), unless a later
+ * below the floor it is MISSED and he stays unregistered, NEVER at contact (2.2; that live clause of
+ * `QB_HIT.seen` is P21r's words under the one roll, which it waits on), unless a later
  * threat of his rolls again. The rolls come at the snap (t0.0, each threat on the list), where the line
  * battle or a late block creates a threat for a man he has not registered (emitted after the line
  * battle, in 2.1's order), and at a move that puts him round behind (`:return`, BEHIND, drawn even when
  * his creation's roll fell on that tick: another label, another die). None at the top of a tick, none
  * for a registered man (memory), none on or after his arrival, none for a man still in his block, and no
  * fork label twice in a play. A bull rusher (PUSH) is registered EARLY with no roll and no CHECK: at his
- * push window's first report, as under the looks, or at his creation when the window reports none.
+ * push window's first report, or at the snap or at his threat's creation if that comes first.
  * His grade is the band of the registration that stands: a registration after he came round behind
  * sets it anew (revision 2 re-rolls his sight at the return, ADR:798, and its LATE row is one rule,
  * ADR:793), where the looks keep the first registering look's grade (AM-4, ADR:2976). 2.2's readers
