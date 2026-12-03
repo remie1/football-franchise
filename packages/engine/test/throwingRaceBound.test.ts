@@ -17,13 +17,14 @@
  *
  * 1. It changes no earlier stream: on the step-4 to step-6 fixture corpora (each step's design with the
  *    snap picture, shape S and shape L; step 4's motion alone) and on step 7's trees without the sizing
- *    (each built part alone on H0's tree and as a block on step 7's tree, the looks, the looks at a hard
- *    target, and every built part but the sizing together), every throw's race runs without the bound.
- *    On the seeds played here these fixtures meet no man not ARRIVED at a throw with his contact at or
- *    before its tick in seconds (0, MEASURED). A man in the tick's own millisecond and after it in
- *    seconds races, as he always has: such men are counted apart (printed, MEASURED), and two fixture
- *    plays that meet one are played by their own suites' seeds (build/probe2: R-4 items 27 and 28's
- *    part-alone arms on s5a, and pocketSlide's slide-sooner arms).
+ *    (each built part alone on H0's tree and as a block on the shape-S test tree, S7W, which reads the
+ *    INTERIOR lane; the looks; the looks at a hard target; and every built part but the sizing
+ *    together), every throw's race runs without the bound. On the seeds played here these fixtures meet
+ *    no man not ARRIVED at a throw with his contact at or before its tick in seconds (0, MEASURED). A
+ *    man in the tick's own millisecond and after it in seconds races, as he always has: such men are
+ *    counted apart (printed, MEASURED), and two fixture plays that meet one are played by their own
+ *    suites' seeds (build/probe2: R-4 items 27 and 28's part-alone arms on s5a, and pocketSlide's
+ *    slide-sooner arms).
  * 2. On J5's, J0's and J10's shotgun plays and on every step-7 tree with the sizing every throw's race
  *    runs with the bound: every THROWING hit's contact is after its tick in seconds and at or before its
  *    THROW's `releaseSeconds` in whole milliseconds; every man the bound skips is a man the walk moved;
@@ -225,25 +226,25 @@ const EARLIER: readonly Tree[] = [
 /** Step 7's trees without the sizing. */
 const UNSIZED: readonly Tree[] = [
   step7("H0's tree", S7_TUNABLES, H0_FIXTURES),
-  step7("step 7's tree", S7W_TUNABLES, plain),
+  step7("the shape-S test tree", S7W_TUNABLES, plain),
   step7("J1, the looks", J1_TUNABLES, plain),
   step7("the looks on H0's tree", sighted(S7_TUNABLES, SIGHT_LOOKS), H0_FIXTURES),
   step7("the looks at a hard target on H0's tree", sighted(S7_TUNABLES, { registration: HARD }), H0_FIXTURES),
-  step7("the looks at a hard target with the sidestep on step 7's tree", sighted(S7W_TUNABLES, { registration: HARD, sidestep: SIDESTEP_FILED }), plain),
+  step7("the looks at a hard target with the sidestep on the shape-S test tree", sighted(S7W_TUNABLES, { registration: HARD, sidestep: SIDESTEP_FILED }), plain),
   step7("J2", J2_TUNABLES, H0_FIXTURES),
-  step7("J2's block on step 7's tree", J2W_TUNABLES, plain),
+  step7("J2's block on the shape-S test tree", J2W_TUNABLES, plain),
   step7("J3", J3_TUNABLES, H0_FIXTURES),
-  step7("J3's block on step 7's tree", J3W_TUNABLES, plain),
+  step7("J3's block on the shape-S test tree", J3W_TUNABLES, plain),
   step7("the alarm with the sidestep", J2S_TUNABLES, H0_FIXTURES),
-  step7("the alarm with the sidestep on step 7's tree", J2SW_TUNABLES, plain),
+  step7("the alarm with the sidestep on the shape-S test tree", J2SW_TUNABLES, plain),
   step7("J4", J4_TUNABLES, H0_FIXTURES),
-  step7("J4's block on step 7's tree", J4W_TUNABLES, plain),
+  step7("J4's block on the shape-S test tree", J4W_TUNABLES, plain),
   step7("the alarm with the won rep and the slide", J2RW_TUNABLES, H0_FIXTURES),
-  step7("the alarm with the won rep and the slide on step 7's tree", J2RWW_TUNABLES, plain),
+  step7("the alarm with the won rep and the slide on the shape-S test tree", J2RWW_TUNABLES, plain),
   step7("J6", J6_TUNABLES, H0_FIXTURES),
-  step7("J6's block on step 7's tree", J6W_TUNABLES, plain),
+  step7("J6's block on the shape-S test tree", J6W_TUNABLES, plain),
   step7("J7", J7_TUNABLES, H0_FIXTURES),
-  step7("J7's block on step 7's tree", J7W_TUNABLES, plain),
+  step7("J7's block on the shape-S test tree", J7W_TUNABLES, plain),
   step7("every built part but the sizing", sighted(S7W_TUNABLES, withoutSizing(SIGHT_J0_BUILT)), plain),
 ];
 /** J5's shotgun plays (every hand-built card drops 5.0 yards). */
@@ -251,12 +252,12 @@ const J5_SHOTGUN = step7("J5, shotgun", J5_TUNABLES, H0_FIXTURES);
 /** Every step-7 tree with the sizing, shotgun. */
 const SIZED: readonly Tree[] = [
   J5_SHOTGUN,
-  step7("J5's block on step 7's tree, shotgun", J5W_TUNABLES, plain),
+  step7("J5's block on the shape-S test tree, shotgun", J5W_TUNABLES, plain),
   step7("the looks with the sizing on H0's tree", sighted(S7_TUNABLES, SIGHT_LOOKS_STEP_UP), H0_FIXTURES),
   step7("the looks at a hard target with the sizing on H0's tree", sighted(S7_TUNABLES, { ...SIGHT_LOOKS_STEP_UP, registration: HARD }), H0_FIXTURES),
-  step7("the looks at a hard target with the sizing on step 7's tree", sighted(S7W_TUNABLES, { ...SIGHT_LOOKS_STEP_UP, registration: HARD }), plain),
+  step7("the looks at a hard target with the sizing on the shape-S test tree", sighted(S7W_TUNABLES, { ...SIGHT_LOOKS_STEP_UP, registration: HARD }), plain),
   step7(
-    "the looks at a hard target with the sizing and the sidestep on step 7's tree",
+    "the looks at a hard target with the sizing and the sidestep on the shape-S test tree",
     sighted(S7W_TUNABLES, { ...SIGHT_LOOKS_STEP_UP, registration: HARD, sidestep: SIDESTEP_FILED }),
     plain,
   ),
@@ -276,7 +277,7 @@ const SIZED: readonly Tree[] = [
  */
 const lopsided = (fixtures: Fixtures): Fixtures => fixtures.filter(([name]) => name.startsWith("lopsided rush"));
 const J5_LOPSIDED = step7("J5, shotgun, the lopsided rush", J5_TUNABLES, lopsided(H0_FIXTURES));
-const J5W_LOPSIDED = step7("J5's block on step 7's tree, shotgun, the lopsided rush", J5W_TUNABLES, lopsided(plain));
+const J5W_LOPSIDED = step7("J5's block on the shape-S test tree, shotgun, the lopsided rush", J5W_TUNABLES, lopsided(plain));
 const BOUND: readonly Tree[] = [J5_LOPSIDED, J5W_LOPSIDED];
 const BOUND_SEEDS = 100;
 /** The same sized trees under center (a 7.0-yard drop, 1.0 s: on the grid). */
@@ -308,8 +309,8 @@ const BLITZER_TWIST: Fixtures = [
  * the throwaway rule alone, blz0 at 2.0004770656010766 s at the tick 2.0. `pocketSlide.test.ts`'s
  * slide-sooner arms (the looks at a hard target with the slide and no climbs, the trait's half second
  * back; every sided fixture, as the seed names no fixture): de-wreck at 2.0003988592197337 s at the tick
- * 2.0 on the arm on step 7's tree (MEASURED, build/probe2/spy.txt; the arm on H0's tree meets no such
- * man at this seed, MEASURED).
+ * 2.0 on the arm on the shape-S test tree (MEASURED, build/probe2/spy.txt; the arm on H0's tree meets no
+ * such man at this seed, MEASURED).
  */
 const PROBE2_S5A_SEED = "paired-s6-the throwaway rule-front +2, a blitzer's twist-10";
 const PROBE2_SLIDE_SEED = "slide-sooner-83";
@@ -317,7 +318,7 @@ const PROBE2: readonly (readonly [Tree, string])[] = [
   [earlier("s5a's design", S5_TUNABLES, BLITZER_TWIST), PROBE2_S5A_SEED],
   [earlier("s5a's design with the throwaway rule alone", withOuts(S5_TUNABLES, outsParts({ throwawayRule: true })), BLITZER_TWIST), PROBE2_S5A_SEED],
   [step7("slide-sooner's arm on H0's tree", withTraitSecondsBack(noClimbs(sighted(S7_TUNABLES, { ...SIGHT_LOOKS_SLIDE, registration: HARD }))), sided(H0_FIXTURES)), PROBE2_SLIDE_SEED],
-  [step7("slide-sooner's arm on step 7's tree", withTraitSecondsBack(noClimbs(sighted(S7W_TUNABLES, { ...SIGHT_LOOKS_SLIDE, registration: HARD }))), sided(plain)), PROBE2_SLIDE_SEED],
+  [step7("slide-sooner's arm on the shape-S test tree", withTraitSecondsBack(noClimbs(sighted(S7W_TUNABLES, { ...SIGHT_LOOKS_SLIDE, registration: HARD }))), sided(plain)), PROBE2_SLIDE_SEED],
 ];
 
 const EARLIER_SEEDS = 30;
@@ -429,7 +430,8 @@ describe("ADR-089 step 7: the race's bound rides on the sizing leaf, so no earli
         }
       }
     }
-    // MEASURED: blz0 on s5a's tree and on its arm (one man each), de-wreck on the slide-sooner arm on step 7's tree: 3 men.
+    // MEASURED: blz0 on s5a's tree and on its arm (one man each), de-wreck on the slide-sooner arm on
+    // the shape-S test tree: 3 men.
     expect([...met].sort()).toEqual(["blz0 2.0004770656010766 at 2", "de-wreck 2.0003988592197337 at 2"]);
     expect(after).toBeGreaterThanOrEqual(2);
   });
@@ -486,8 +488,8 @@ describe("ADR-089 step 7: the race's bound on the trees with the sizing", () => 
     // MEASURED (part-half-checks.md; re-read 2026-12-03 in logs/part-half-checks-again/run4/STEP7.log): at 40
     // seeds no throw on the sized trees skips a man (J0's 370 throws, J10's 370 and J10's 391 on H0's tree, 393
     // before ruling G, among them), and none meets a man in the tick's millisecond after
-    // it; at 100 seeds J5's lopsided rush skips one man on 2 throws (floored at 1) and its block on step 7's
-    // tree one on 1, each with no THROWING hit after.
+    // it; at 100 seeds J5's lopsided rush skips one man on 2 throws (floored at 1) and its block on
+    // the shape-S test tree one on 1, each with no THROWING hit after.
     expect(counts.get(J5_LOPSIDED.name)!.withSkip).toBeGreaterThanOrEqual(1);
     expect(counts.get(J5W_LOPSIDED.name)!.withSkip).toBeGreaterThanOrEqual(1);
   });

@@ -10,7 +10,8 @@
  *    SIDESTEP (`rankWithSidestep`: base 40, no rating term, slope 0, a tie after today's three and
  *    before THROWAWAY); the tables' SIDESTEP rows (only against an eligible man, ARC's only with the
  *    climb lane shut); the contest (`dodgeContest`: its terms, its boundary, no tilt, the won share
- *    65.14% at ratings 60 over every face pair); a dodged man's contact class (BEHIND).
+ *    65.14% at ratings 60 over every face pair (INFERRED: every face pair counted, as :581-585 does));
+ *    a dodged man's contact class (BEHIND).
  * 2. In play, read off the stream and the step-7 recorder, the book and the picks through pass-through
  *    spies (nothing changed): `proof:sidestep-eligibility` (every SIDESTEP against a registered EARLY
  *    FREE, ARC or THROUGH man within 1.0 s, once a play, never after a contest on its tick); the
@@ -332,7 +333,7 @@ function withTablePicks(seq: readonly Seen[]): Seen[] {
 }
 
 let corpusCache: readonly Played[] | undefined;
-/** Every arm's plays, once (about 3,000 plays). */
+/** Every arm's plays, once (2,840 plays: SEEDS, 40 a fixture, CHOSEN; the plays INFERRED by arithmetic). */
 function corpus(): readonly Played[] {
   corpusCache ??= ARMS.flatMap((arm) => arm.fixtures.flatMap(([fixture, build]) => Array.from({ length: SEEDS }, (_, i) => played(arm, fixture, build, `sidestep-${i}`))));
   return corpusCache;
@@ -577,7 +578,7 @@ describe("ADR-089 step 7, 2.4: the sidestep's parts, as pure arithmetic", () => 
     // Neither man's speed, tackling or strength enters (no tilt, no contact terms).
     const plain = makePlayer("de1", "Rusher", "DE", { agility: 60, speed: 10, tackling: 10, strength: 10 });
     expect(dodgeContest(plain, qb, rolls(50, 40), 5)).toEqual(one);
-    // Every face pair at ratings 60: 3,486 of 10,000 connect.
+    // Every face pair at ratings 60: 3,486 of 10,000 connect (INFERRED: every pair counted; the assert at :584 holds it).
     let connects = 0;
     for (let r = 1; r <= 100; r++) for (let q = 1; q <= 100; q++) if (dodgeContest(rusher, qb, rolls(r, q), 5).band === "RUSHER_CONNECTS") connects += 1;
     expect(connects).toBe(3486);

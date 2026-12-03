@@ -19,8 +19,8 @@
  *    `pocket-1.s6`, the all-off block or a part played alone (P-18c); the check refuses a ONE_ROLL tree, whose
  *    readers read the book with revision 2's readings (held in `pocketOneRoll.test.ts`).
  * 7. In play, what the stream shows: a NEVER contact is unseen and tilts BEHIND_NEVER; a bull rusher's
- *    hit is seen; a tree with no looks keeps every live man's hit seen; J8 and J9 move the stream only
- *    from a tick on which their reading differs.
+ *    hit is seen; a tree with no registration that rolls (LOOKS or ONE_ROLL) keeps every live man's
+ *    hit seen; J8 and J9 move the stream only from a tick on which their reading differs.
  *
  * The refused pairs of `sight.seen` and `caughtSeen` are held in `pocketRulesStep7.test.ts` (E1, the
  * blocked catcher's seen is step 6's leaf). Ratings are named by registry id (awareness).
@@ -922,7 +922,7 @@ describe("ADR-089 step 7, plan §2.2: in play, what the stream shows", () => {
     expect(seen).toBeGreaterThan(10);
   });
 
-  it("a tree with no looks keeps every live man's hit seen: the all-off block, pocket-1.s6, shape S without the sight block, and each part played alone on H0's tree (J2's alarm with FIRST_LOOK, J3 to J7), whose blocked catchers are seen too (step 6's SEEN), and on each part's plays no reader reads his sight", () => {
+  it("a tree with no registration that rolls (LOOKS or ONE_ROLL) keeps every live man's hit seen: the all-off block, pocket-1.s6, shape S without the sight block, and each part played alone on H0's tree (J2's alarm with FIRST_LOOK, J3 to J7), whose blocked catchers are seen too (step 6's SEEN), and on each part's plays no reader reads his sight", () => {
     let hits = 0;
     for (const [tunables, fixtures] of [
       [ALL_OFF_S7_TUNABLES, PASS_FIXTURES],

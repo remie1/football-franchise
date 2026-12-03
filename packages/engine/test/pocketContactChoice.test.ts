@@ -1,10 +1,11 @@
 /**
  * ADR-089 step 7, PART 2.7 (step-7 plan §2.7 and §2's tick order, step 5; D14, ADR:651-659; AM-20
  * `contactChoice`; engine finding F6, D-p): THE RANKED CONTACT CHOICE, behind `pocket.sight` with
- * `contactChoice`: arm J6, the choice alone, on H0's tree and as a block on step 7's tree; the choice
- * beside the sidestep alone (SIDESTEP at the leaf's own appeal) and beside the looks alone (a man he has
- * not registered at contact has no choice); and every part built so far with it, under the looks, where
- * SIDESTEP is offered at its table's row, at the stand-in look target and at a hard one.
+ * `contactChoice`: arm J6, the choice alone, on H0's tree and as a block on the shape-S test tree, S7W,
+ * which reads the INTERIOR lane; the choice beside the sidestep alone (SIDESTEP at the leaf's own
+ * appeal) and beside the looks alone (a man he has not registered at contact has no choice); and every
+ * part built so far with it, under the looks, where SIDESTEP is offered at its table's row, at the
+ * stand-in look target and at a hard one.
  *
  * 1. Its parts, as pure arithmetic: the list (`rankContactChoice`: FIGHT always, THROWAWAY and SIDESTEP
  *    where offered, best first, a tie in that order; §2.19's contact rows at flat ratings; the PUSH or
@@ -308,14 +309,14 @@ interface Arm {
   /** The same tree without the contact choice. */
   readonly base: Tunables;
   readonly fixtures: Fixtures;
-  /** Under the looks: a man not registered at contact (NEVER) has no choice. Without them every man has one. */
+  /** Under a registration that rolls (this corpus's only one is the looks): a man not registered at contact (NEVER) has no choice. Without one every man has one. */
   readonly looks: boolean;
   /** SIDESTEP at contact: never (NONE), at the leaf's own appeal (OWN, the sidestep alone), or at his table's row (TABLES, under the alarm). */
   readonly sidestep: "NONE" | "OWN" | "TABLES";
 }
 const ARMS: readonly Arm[] = [
   { name: "J6 on H0's tree", tunables: J6_TUNABLES, base: S7_TUNABLES, fixtures: H0_FIXTURES, looks: false, sidestep: "NONE" },
-  { name: "J6's block on step 7's tree", tunables: J6W_TUNABLES, base: S7W_TUNABLES, fixtures: S_FIXTURES, looks: false, sidestep: "NONE" },
+  { name: "J6's block on the shape-S test tree", tunables: J6W_TUNABLES, base: S7W_TUNABLES, fixtures: S_FIXTURES, looks: false, sidestep: "NONE" },
   {
     name: "the choice and the sidestep on H0's tree",
     tunables: withStep7(S7_TUNABLES, { sight: WITH_SIDESTEP }),
@@ -325,7 +326,7 @@ const ARMS: readonly Arm[] = [
     sidestep: "OWN",
   },
   {
-    name: "the choice and the sidestep on step 7's tree",
+    name: "the choice and the sidestep on the shape-S test tree",
     tunables: withStep7(S7W_TUNABLES, { sight: WITH_SIDESTEP }),
     base: J3W_TUNABLES,
     fixtures: S_FIXTURES,
@@ -333,7 +334,7 @@ const ARMS: readonly Arm[] = [
     sidestep: "OWN",
   },
   {
-    name: "the choice and the looks on step 7's tree",
+    name: "the choice and the looks on the shape-S test tree",
     tunables: underLooks(S7W_TUNABLES, WITH_LOOKS),
     base: underLooks(S7W_TUNABLES, { registration: LOOKS_FILED }),
     fixtures: S_FIXTURES,
@@ -349,7 +350,7 @@ const ARMS: readonly Arm[] = [
     sidestep: "TABLES",
   },
   {
-    name: "every built part on step 7's tree",
+    name: "every built part on the shape-S test tree",
     tunables: underLooks(S7W_TUNABLES, SIGHT_J0_BUILT),
     base: underLooks(S7W_TUNABLES, SIGHT_J0_BUILT_NO_CHOICE),
     fixtures: S_FIXTURES,
@@ -478,15 +479,15 @@ function corpus(): readonly Played[] {
  * Two men arriving on one tick are rare in the corpus with the first man throwing it away or
  * sidestepping, so the grid's test also reads more seeds of the two fixtures where men arrive together
  * most (front +2 and the bull rusher), from seed 160: to 799 under the choice alone and for the bull
- * rusher beside the sidestep on step 7's tree, and to 5,499 for front +2 there, where the first of two men
- * dodging at contact, losing and then shedding him comes (the side review's tests-2: none before seed
- * 2,517, MEASURED).
+ * rusher beside the sidestep on the shape-S test tree, and to 5,499 for front +2 there, where the first of
+ * two men dodging at contact, losing and then shedding him comes (the side review's tests-2: none before
+ * seed 2,517, MEASURED).
  */
 const TWO_MEN: readonly (readonly [arm: string, fixture: string, seeds: number])[] = [
-  ["J6's block on step 7's tree", "front +2", 800],
-  ["J6's block on step 7's tree", "bull rush", 800],
-  ["the choice and the sidestep on step 7's tree", "front +2", 5500],
-  ["the choice and the sidestep on step 7's tree", "bull rush", 800],
+  ["J6's block on the shape-S test tree", "front +2", 800],
+  ["J6's block on the shape-S test tree", "bull rush", 800],
+  ["the choice and the sidestep on the shape-S test tree", "front +2", 5500],
+  ["the choice and the sidestep on the shape-S test tree", "bull rush", 800],
 ];
 let twoMenCache: readonly Played[] | undefined;
 function twoMenCorpus(): readonly Played[] {
@@ -1267,7 +1268,7 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
     expect(n).toBeGreaterThan(340);
   });
 
-  it("the arm is its base up to the contact site: each arm is the same tree without the leaf up to the contact site's first act (without the looks, its first :contact), and a play with no contact act is its base's whole play", () => {
+  it("the arm is its base up to the contact site: each arm is the same tree without the leaf up to the contact site's first act (without a registration that rolls, its first :contact), and a play with no contact act is its base's whole play", () => {
     const n = { whole: 0, prefix: 0, parted: 0 };
     for (const p of corpus()) {
       const b = played(p.arm, p.fixture, p.build, p.seed, p.arm.base);
@@ -1278,7 +1279,8 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
         n.whole += 1;
         continue;
       }
-      // Without the looks every man has a choice: the contact site's first act is a pick.
+      // Without a registration that rolls every man has a choice: the contact site's first act is a pick. This corpus
+      // has no ONE_ROLL arm, so the branch holds only while that stays so.
       if (!p.arm.looks) expect(first.kind, p.where).toBe("PICK");
       expect(JSON.stringify(p.events.slice(0, first.index)), p.where).toBe(JSON.stringify(b.events.slice(0, first.index)));
       const upTo = (records: readonly Step7Record[]) => records.filter((x) => x.at.seq < p.events[first.index]!.seq);
@@ -1346,20 +1348,20 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
 
 /**
  * Ruling B's case, a man dodged at the contact site who catches the same tick's escape, is rare. A scan of
- * seeds 0 to 2,999 on the arms with the sidestep and the choice (on H0's tree and step 7's, without and
- * with the looks, each fixture, at the fixtures' own passers and at one with agility and awareness 95)
- * reached it on one play, step 7's tree with the sidestep and the choice, the base fixture at
- * contact-2132 (zone and overlapping zone play the same play there); a passer with mobility 20,
+ * seeds 0 to 2,999 on the arms with the sidestep and the choice (on H0's tree and the shape-S test tree,
+ * without and with the looks, each fixture, at the fixtures' own passers and at one with agility and
+ * awareness 95) reached it on one play, the shape-S test tree with the sidestep and the choice, the base
+ * fixture at contact-2132 (zone and overlapping zone play the same play there); a passer with mobility 20,
  * improvisation 20 and agility 90 reached it once more, on the bull rusher at contact-2869; no arm with
  * the looks reached it. A catch by a man dodged on an earlier tick came most on front +2 under every
- * built part on step 7's tree (8 of its 18 plays in that scan, MEASURED, part-2.9.md). So these tests
- * play those three, to seed 2,999, beside the corpus and the two-men corpus (from seed 160 where the
- * corpus plays the same arm and fixture).
+ * built part on the shape-S test tree (8 of the 15 in that scan, of 18 catches by a man dodged before,
+ * MEASURED, part-2.9.md). So these tests play those three, to seed 2,999, beside the corpus and the
+ * two-men corpus (from seed 160 where the corpus plays the same arm and fixture).
  */
 const DODGE_CATCH: readonly (readonly [arm: string, fixture: string, ratings: Partial<Record<keyof typeof ATTR, number>> | undefined, from: number])[] = [
-  ["the choice and the sidestep on step 7's tree", "base", undefined, SEEDS],
-  ["the choice and the sidestep on step 7's tree", "bull rush", { mobility: 20, improvisation: 20, agility: 90 }, 0],
-  ["every built part on step 7's tree", "front +2", undefined, SEEDS],
+  ["the choice and the sidestep on the shape-S test tree", "base", undefined, SEEDS],
+  ["the choice and the sidestep on the shape-S test tree", "bull rush", { mobility: 20, improvisation: 20, agility: 90 }, 0],
+  ["every built part on the shape-S test tree", "front +2", undefined, SEEDS],
 ];
 const DODGE_CATCH_SEEDS = 3000;
 let dodgeCatchCache: readonly Played[] | undefined;
@@ -1519,8 +1521,8 @@ describe("ADR-089 step 7, 2.7: a man dodged at the contact site (the Orchestrato
       }
     }
     // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 10, all on :contest: 8 by a man
-    // dodged on an earlier tick (front +2 under every built part on step 7's tree) and 2 on the dodge's own tick
-    // (the case above); none after a shed.
+    // dodged on an earlier tick (front +2 under every built part on the shape-S test tree) and 2 on the dodge's
+    // own tick (the case above); none after a shed.
     expect(n.contest).toBeGreaterThan(4);
   });
 

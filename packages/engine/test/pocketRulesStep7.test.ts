@@ -234,7 +234,7 @@ describe("ADR-089 step 7: the sight and feel blocks are absent by default", () =
 });
 
 describe("ADR-089 step 7: the petitions are not in contracts, each read per leaf", () => {
-  it("P13, P14, P15, P22, P23 and P24 are false, each declared once as a literal (the form calibration's tie test reads), beside P21 and the one roll's P13r and P21r (ruling F), still false", () => {
+  it("P13, P14, P15, P22, P23 and P24 are false, each declared once as a literal, beside P21 and the one roll's P13r and P21r (ruling F), still false", () => {
     expect([P13_IN_CONTRACTS, P14_IN_CONTRACTS, P15_IN_CONTRACTS, P22_IN_CONTRACTS, P23_IN_CONTRACTS, P24_IN_CONTRACTS, P21_IN_CONTRACTS, P13R_IN_CONTRACTS, P21R_IN_CONTRACTS]).toEqual([
       false,
       false,
@@ -936,7 +936,7 @@ describe("ADR-089 step 7: the refusals across blocks", () => {
     expect(shapeS(withStep7(withOuts(S7W_TUNABLES, noCaught), { sight: { registration: LOOKS_FILED } })).sight?.registration).toBe(LOOKS_FILED);
   });
 
-  it("ruling G: J10 is J0 with ONE_ROLL_FILED in LOOKS_FILED's place and nothing else, J0's outs block included, on step 7's tree and on H0's", () => {
+  it("ruling G: J10 is J0 with ONE_ROLL_FILED in LOOKS_FILED's place and nothing else, J0's outs block included, on the shape-S test tree, S7W, which reads the INTERIOR lane, and on H0's", () => {
     expect(J0_TUNABLES.pocket.sight?.registration).toBe(LOOKS_FILED);
     expect(J10_TUNABLES).toEqual(withStep7(J0_TUNABLES, { sight: { ...J0_TUNABLES.pocket.sight!, registration: ONE_ROLL_FILED } }));
     const j0OnH0 = withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED });
@@ -1083,7 +1083,7 @@ describe("ADR-089 step 7: the log refuses what P13, P14, P15 and P22 add, unless
     expect(pocketFeelPayload(feel).testsAttrs).toEqual(["pocketFeel"]);
   });
 
-  it("the recorder reaches the play's log through simulatePassPlayWith's under; granted, J1's looks reach it, and where every look registers him EARLY the stream is the play without the block; J0 plays and JF is refused at the start", () => {
+  it("the recorder reaches the play's log through simulatePassPlayWith's under; granted, J1's looks reach it, and where every look registers him EARLY the stream is the play without the block with the trait's budget term at 0; J0 plays and JF is refused at the start", () => {
     let looks = 0;
     let early = 0;
     let j0Records = 0;

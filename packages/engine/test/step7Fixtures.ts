@@ -249,9 +249,10 @@ export function withoutTraitBudget(base: Tunables): Tunables {
 
 /**
  * `base` with the pocketAwareness trait's budget term added to the budget's base seconds (a test value):
- * under the LOOKS registration (2.8, the term left out) a passer who holds the trait (the fixtures' qb1
- * does) then stands in the pocket as long as he did before 2.8, for the tests whose rare plays were
- * measured then (slide-sooner, pocketSlide.test.ts and P-18's wired test).
+ * under a registration that rolls (LOOKS or ONE_ROLL; 2.8 and ruling E, the term left out) a passer who
+ * holds the trait (the fixtures' qb1 does) then stands in the pocket as long as he did before 2.8, for
+ * the tests whose rare plays were measured then (slide-sooner, pocketSlide.test.ts and P-18's wired
+ * test, each on a LOOKS tree).
  */
 export function withTraitSecondsBack(base: Tunables): Tunables {
   const baseSeconds = base.qb.timeBudget.baseSeconds + base.qb.pressureSensing.pocketAwarenessBudgetSeconds;
@@ -291,7 +292,7 @@ export const JF_TUNABLES: Tunables = withStep7(J0_TUNABLES, { feel: FEEL_FILED }
 export const ALL_OFF_S7_TUNABLES: Tunables = withStep7(S7W_TUNABLES, { sight: {}, feel: FEEL_TRUTH });
 /** Arm J2's block ("alarm alone", plan §2.3): FIRST_LOOK and the alarm at J2's tables, every man and no other part. */
 export const SIGHT_J2: SightTunables = Object.freeze({ registration: FIRST_LOOK, alarm: Object.freeze({ tables: ALARM_TABLES_J2 }) });
-/** J2 on H0's tree (`S7_TUNABLES`, PER_RUSHER forcing; needs the picture): SEEN kept, as J2 carries no looks. */
+/** J2 on H0's tree (`S7_TUNABLES`, PER_RUSHER forcing; needs the picture): SEEN kept, as J2 carries no registration that rolls. */
 export const J2_TUNABLES: Tunables = withStep7(S7_TUNABLES, { sight: SIGHT_J2 });
 /** J2's block on `S7W_TUNABLES` (shape S with the push window, no picture): the bull rusher's alarm at his window. */
 export const J2W_TUNABLES: Tunables = withStep7(S7W_TUNABLES, { sight: SIGHT_J2 });
@@ -305,7 +306,7 @@ export const SIGHT_J2_WON_REP: SightTunables = Object.freeze({ registration: FIR
  * man is registered by his first look's moment, EARLY when it comes more than half a second out.
  */
 export const SIGHT_J3: SightTunables = Object.freeze({ sidestep: SIDESTEP_FILED });
-/** J3 on H0's tree (`S7_TUNABLES`, PER_RUSHER forcing; needs the picture): SEEN kept, as J3 carries no looks. */
+/** J3 on H0's tree (`S7_TUNABLES`, PER_RUSHER forcing; needs the picture): SEEN kept, as J3 carries no registration that rolls. */
 export const J3_TUNABLES: Tunables = withStep7(S7_TUNABLES, { sight: SIGHT_J3 });
 /** J3's block on `S7W_TUNABLES` (shape S with the push window, no picture). */
 export const J3W_TUNABLES: Tunables = withStep7(S7W_TUNABLES, { sight: SIGHT_J3 });
@@ -317,7 +318,7 @@ export const J2S_TUNABLES: Tunables = withStep7(S7_TUNABLES, { sight: SIGHT_J2S 
 export const J2SW_TUNABLES: Tunables = withStep7(S7W_TUNABLES, { sight: SIGHT_J2S });
 /** Arm J4's block ("slide alone", plan §2.5): the slide and no other part. */
 export const SIGHT_J4: SightTunables = Object.freeze({ slide: SLIDE_FILED });
-/** J4 on H0's tree (`S7_TUNABLES`, PER_RUSHER forcing; needs the picture): SEEN kept, as J4 carries no looks. */
+/** J4 on H0's tree (`S7_TUNABLES`, PER_RUSHER forcing; needs the picture): SEEN kept, as J4 carries no registration that rolls. */
 export const J4_TUNABLES: Tunables = withStep7(S7_TUNABLES, { sight: SIGHT_J4 });
 /** J4's block on `S7W_TUNABLES` (shape S with the push window, no picture). */
 export const J4W_TUNABLES: Tunables = withStep7(S7W_TUNABLES, { sight: SIGHT_J4 });

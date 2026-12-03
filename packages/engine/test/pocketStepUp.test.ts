@@ -187,7 +187,7 @@ describe("ADR-089 step 7, 2.6: the step-up sized by the drop, as pure arithmetic
     expect(buildScenario().calls.offense.dropDepthYards).toBe(5.0);
   });
 
-  it("stepUpWalkOf: every pair of approach and alignment, registered or not, dodged or not, as the plan words it (every ARC man DELAYED, INTERIOR ARC included; every other EDGE man who is not THROUGH DELAYED; a THROUGH man he has not registered to the next tick; an INTERIOR man neither ARC nor THROUGH not walked), but for the build's own reading: a THROUGH man he dodged, who comes from behind him and whom the plan's words bring to the next tick, is left where he is (ADR:833 and :375)", () => {
+  it("stepUpWalkOf: every pair of approach and alignment, registered or not, dodged or not, as the plan words it (every ARC man DELAYED, INTERIOR ARC included; every other EDGE man who is not THROUGH DELAYED; a THROUGH man he has not registered to the next tick; an INTERIOR man neither ARC nor THROUGH not walked), but for the build's own reading: a THROUGH man he dodged and has not registered again, whom the plan's words bring to the next tick, is left where he is, since he comes from behind him (ADR:833 and :375)", () => {
     // [approach, alignment, registered, not registered], a man he has not dodged.
     const TABLE: readonly (readonly [ThreatApproach, RushAlignment, Kind, Kind])[] = [
       ["ARC", "EDGE", "DELAY", "DELAY"],
@@ -298,7 +298,7 @@ interface Arm {
   /** The same tree without the sizing. */
   readonly base: Tunables;
   readonly fixtures: Fixtures;
-  /** Registration by looks: the walk reads the book; without it every threat counts as registered. */
+  /** A registration that rolls (in this corpus only the looks; it has no ONE_ROLL arm): the walk reads the book; without one every threat counts as registered. */
   readonly looks: boolean;
   /** The climb lane the tree reads (`pocket.climbLane`): FRONT on H0's tree (as on every filed step-7 arm), INTERIOR (today's, by alignment) on the shape-S test tree. */
   readonly lane: "FRONT" | "INTERIOR";
@@ -474,7 +474,7 @@ const CUT_ARMS: readonly Arm[] = [
 ];
 const CUT_SEEDS = 200;
 let cutCache: readonly Played[] | undefined;
-/** The cut corpus's plays, once (1,200 plays). */
+/** The cut corpus's plays, once (1,200 plays: CUT_SEEDS, 200 a fixture, CHOSEN; INFERRED arithmetic). */
 function cutCorpus(): readonly Played[] {
   cutCache ??= CUT_ARMS.flatMap((arm) => arm.fixtures.flatMap(([fixture, build]) => Array.from({ length: CUT_SEEDS }, (_, i) => played(arm, fixture, build, `step-up-${i}`))));
   return cutCache;

@@ -18,17 +18,18 @@
  *    spies (nothing changed): `proof:one-slide`; its side is D15's read as at an alarm and is the
  *    decision's direction; never toward a registered live threat; the man it is off DELAYED by his
  *    approach's delay, keeping the threat's own rollRef, right after its SLIDE_POCKET decision; a slide
- *    reaches no blocked man; slide-sooner only toward an unregistered loose rusher (under the looks; none
- *    without them); the bull rusher's DELAYED after a slide before his beat, published at his creation on
- *    the beat tick his `pass_rush_beat` CHECK states, the slide's tick below it, his beat CHECK
- *    unchanged, the owed rule asked (a pass-through spy) off each man with no live threat and owing only
- *    that push (R10's slide-1), and a man whose record was reset or retired owed nothing (R10's slide-2);
- *    a slide's own publications delay and reset only the man it is off, at most one DELAYED; the clean
- *    slide's restart and bump; J4 is H0 until a SLIDE_POCKET is offered; D15's tie in play, read from the
- *    card (its slide side as run, after a made adjustment, as the pickups read it; his first read's route
- *    side), with cards carrying a slide protection so that SLIDE_SIDE decides, and the same cards
- *    mirrored (every side and lane swapped), where every side but a parity one swaps; `pocket-1.s6` and
- *    the part-alone arms with no tie; the gate; the same stream twice (rule 4).
+ *    reaches no blocked man; slide-sooner only toward an unregistered loose rusher (under a registration
+ *    that rolls, in this corpus the looks; none without one); the bull rusher's DELAYED after a slide
+ *    before his beat, published at his creation on the beat tick his `pass_rush_beat` CHECK states, the
+ *    slide's tick below it, his beat CHECK unchanged, the owed rule asked (a pass-through spy) off each
+ *    man with no live threat and owing only that push (R10's slide-1), and a man whose record was reset
+ *    or retired owed nothing (R10's slide-2); a slide's own publications delay and reset only the man it
+ *    is off, at most one DELAYED; the clean slide's restart and bump; J4 is H0 until a SLIDE_POCKET is
+ *    offered; D15's tie in play, read from the card (its slide side as run, after a made adjustment, as
+ *    the pickups read it; his first read's route side), with cards carrying a slide protection so that
+ *    SLIDE_SIDE decides, and the same cards mirrored (every side and lane swapped), where every side but
+ *    a parity one swaps; `pocket-1.s6` and the part-alone arms with no tie; the gate; the same stream
+ *    twice (rule 4).
  *
  * Ratings are named by registry id (awareness, poise). The counts each test asserts a floor for are
  * MEASURED on these seeds when the test was written (the stage note, part-2.5.md, gives them; the man
@@ -363,13 +364,17 @@ const SOONER_ARMS: readonly Arm[] = [
  * D15's tie read from the card (the side review's side-1 and readings-1): cards with a SLIDE protection.
  * The first is called RIGHT with two extras from the left, so a made adjustment checks it LEFT
  * (pressureRead.test.ts's "a checked slide moves who the slide takes"): the tie must read the side as
- * run. The second is called RIGHT and checked with one extra who states no side, so its men stand one a
- * side, nothing is checked, and SLIDE_SIDE decides its ties in play. On the front a made check needs an
- * extra who finds a body on the side the check goes to, so the men are uneven on a checked card and
- * FEWER, or an earlier rule, decides there first (INFERRED from the code: a made check needs a strict
- * majority of the sided extras, pressureRead.ts about :264, and FEWER comes before SLIDE_SIDE, outs.ts
- * about :362-363; the card search, which found no front card where a made check moves the side and
- * SLIDE_SIDE still decides, kept no log).
+ * run. The second is called RIGHT and checked with one extra who states no side, so no side holds the
+ * strict majority a check needs and nothing is checked; its named men stand one a side, so FEWER ties
+ * and SLIDE_SIDE decides its ties in play. On the front these cards use (frontWithPicture's, whose named
+ * men de1 and dt1 stand one a side) with no line game, a made check needs an extra who finds a body on
+ * the side the check goes to, so the men are uneven on a checked card and FEWER, or an earlier rule,
+ * decides there first (INFERRED from the code: a made check needs a strict majority of the sided men in
+ * the picture's slide set, the extras in the TRUE picture, pressureRead.ts:161-176 and :262-264, where
+ * COUNT adds ghosts and LOOK uses moved men plus ghosts; FEWER counts every card rusher and comes before
+ * SLIDE_SIDE, outs.ts:358-363; a looper counts on his partner's side for FEWER, outs.ts:266, so a line
+ * game can even the sides; the card search, which tried no line game and found no front card where a
+ * made check moves the side and SLIDE_SIDE still decides, kept no log).
  */
 const SLIDE_CARDS: Fixtures = [
   [
@@ -446,8 +451,9 @@ function corpus(): readonly Played[] {
 }
 let bullCache: readonly Played[] | undefined;
 /**
- * The bull rusher's own plays, once: J2RW's block on shape S on the bull rush, 400 seeds. His alarm comes at his
- * push window, before his beat, so a slide there is off a man with no threat yet, the case the slide owes.
+ * The bull rusher's own plays, once: J2RW's block on shape S on the bull rush, 400 seeds (CHOSEN). His alarm
+ * comes at his push window, before his beat, so a slide there is off a man with no threat yet, the case the
+ * slide owes.
  */
 function bullPlays(): readonly Played[] {
   if (bullCache === undefined) {
@@ -1155,10 +1161,11 @@ describe("ADR-089 step 7, 2.5: SLIDE_POCKET in play (J4, J2RW, under the looks, 
     // MEASURED on these seeds (2026-12-02, half-checks-again, logs/part-half-checks-again/item14-slide-2.log):
     // 34 plays checked to the other side (36 breaks read the moved side), 86 run as called; SLIDE_SIDE decided
     // 24 ties. None on a checked card, the 34 checked plays all the first card's and the 24 ties all the
-    // second's: INFERRED from the code, not split in the log (the second card's extra states no side, so its
-    // sided men stand one a side and never make the strict majority a check needs, pressureRead.ts about :264;
-    // the first card's men stand 3 on the left to 1 on the right, so FEWER decides before SLIDE_SIDE there,
-    // outs.ts about :362-363).
+    // second's: INFERRED from the code, not split in the log (the check counts only the slide set's sided
+    // extras, and the second card's one extra states no side, so no side holds a strict majority,
+    // pressureRead.ts:262-264; its named men, de1 on the left and dt1 on the right, stand one a side, so FEWER
+    // ties there, outs.ts:358-362; the first card's men stand 3 on the left to 1 on the right, so FEWER, or an
+    // earlier rule, decides before SLIDE_SIDE there, outs.ts:358-363).
     expect(moved.plays).toBeGreaterThan(0);
     expect(moved.breaks).toBeGreaterThan(0);
     expect(asCalled).toBeGreaterThan(0);

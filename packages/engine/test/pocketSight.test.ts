@@ -1064,7 +1064,7 @@ describe("ADR-089 step 7, plan §2.1: the roll audit (AM-4 rollAudit)", () => {
 // --- 5. switched off, and the parts not built yet -------------------------------------------------
 
 describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only through a man he has not registered or registered LATE; a part not built is refused", () => {
-  it("granted, a play whose every look registers him EARLY is the play without the sight block, event for event, its looks in the recorder only; where a look misses, the readers move the stream", () => {
+  it("granted, a play whose every look registers him EARLY is the play without the sight block with the trait's budget term at 0, event for event, its looks in the recorder only; where a look misses, the readers move the stream", () => {
     let looks = 0;
     let same = 0;
     let moved = 0;

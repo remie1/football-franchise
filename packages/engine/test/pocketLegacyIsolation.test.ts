@@ -47,7 +47,8 @@
  * arm J1's block calls 2.1's and 2.2's four, arm J2's the alarm's three, arm J3's the sidestep's, arm J4's block
  * with the slide's trees the slide's six (the seventh, the owed rule, is read only at a slide off a man with no
  * live threat: at none of J4's, every one at must act or clean, and at the bull rusher's alarm before his beat
- * on J2RW's block), arm J5's the step-up's four, arm J6's the contact choice's two
+ * on J2RW's block), arm J5's the step-up's four (the next tick under the looks at a hard target), arm J6's the
+ * contact choice's two
  * (SIDESTEP's appeal at contact beside the sidestep), and arm J7's the signs' one (today's STAND_IN at must act;
  * a table's HOLD row under the signs is ranked inside the module, so it is not counted). 2.9's one roll adds no
  * function the pass play reads: `ONE_ROLL_READERS` is a constant it reads; `drawOneRoll` and `oneRollBand` are
@@ -1164,7 +1165,8 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     expect(sooner["routeSideOf"]).toBe(tied["routeSideOf"]);
     for (const name of [...STEP_UP, ...CONTACT, ...SIGNS]) expect(sooner[name], name).toBe(0);
     // J5 on H0's tree: the size once a play (the card's drop), the walk's table at each step-up for each man it reads,
-    // a walked man's delay; J5 carries no looks, so every man counts as registered and none comes to the next tick.
+    // a walked man's delay; J5 carries no registration that rolls, so every man counts as registered and none comes to
+    // the next tick.
     for (const [, build] of PASS_FIXTURES) {
       for (let i = 0; i < 30; i++) {
         const { state, calls } = build();
@@ -1177,9 +1179,10 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     for (const name of ["stepUpWalkOf", "stepUpDelayed"]) expect(sized[name], name).toBeGreaterThan(0);
     expect(sized["stepUpNextTick"]).toBe(0);
     for (const name of [...SIDESTEP, ...SLIDE, ...CONTACT, ...SIGNS]) expect(sized[name], name).toBe(sooner[name]);
-    // The looks at a hard target with the sizing on step 7's tree (its climb lane by alignment): a THROUGH man no look
-    // has registered comes to the next tick (seeds until one does: with pocketStepUp.test.ts's seeds the first is the
-    // scrambler's step-up-18, and on H0's tree none in 40 seeds a fixture, MEASURED).
+    // The looks at a hard target with the sizing on the shape-S test tree, S7W, which reads the INTERIOR lane (its
+    // climb lane by alignment): a THROUGH man no look has registered comes to the next tick (seeds until one does:
+    // with pocketStepUp.test.ts's seeds the first is the scrambler's step-up-18, and on H0's tree none in 40 seeds a
+    // fixture, MEASURED).
     const hardStepUp = withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: { ...SIGHT_LOOKS_STEP_UP, registration: { ...LOOKS_FILED, target: 100 } } });
     for (let i = 0; i < 300 && vi.mocked(stepUpNextTick).mock.calls.length === 0; i++) {
       for (const [, build] of PASS_FIXTURES) {
@@ -1204,9 +1207,9 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     expect(chosen["contactThrowawayOpen"]).toBe(chosen["rankContactChoice"]);
     expect(chosen["contactSidestepAppeal"]).toBe(0);
     for (const name of [...SIDESTEP, ...SLIDE, ...STEP_UP, ...SIGNS]) expect(chosen[name], name).toBe(stepped[name]);
-    // The choice beside the sidestep on step 7's tree: SIDESTEP's appeal at contact where 2.4's eligibility holds
-    // (seeds until one does: a man is mostly dodged at must act before he arrives; with pocketContactChoice.test.ts's
-    // seeds the first is contact-20, MEASURED).
+    // The choice beside the sidestep on the shape-S test tree: SIDESTEP's appeal at contact where 2.4's eligibility
+    // holds (seeds until one does: a man is mostly dodged at must act before he arrives; with
+    // pocketContactChoice.test.ts's seeds the first is contact-20, MEASURED).
     const besideSidestep = withStep7(S7W_TUNABLES, { sight: { sidestep: SIDESTEP_FILED, contactChoice: CONTACT_CHOICE_FILED } });
     for (let i = 0; i < 300 && vi.mocked(contactSidestepAppeal).mock.calls.length === 0; i++) {
       for (const [, build] of PASS_FIXTURES) {
@@ -1263,7 +1266,8 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     let rolls = 0;
     let alarms = 0;
     const oneRolls: { readonly registration: OneRollRegistration; readonly margin: number; readonly band: string }[] = [];
-    // J1 (the looks, on step 7's tree), J2 (the alarm under FIRST_LOOK, on H0's tree) and J10 on H0's tree (the one roll).
+    // J1 (the looks, on the shape-S test tree), J2 (the alarm under FIRST_LOOK, on H0's tree) and J10 on H0's tree (the
+    // one roll).
     const trees = [
       [J1_TUNABLES, false],
       [J2_TUNABLES, true],

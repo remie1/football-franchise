@@ -31,22 +31,22 @@
  *    a LATE man sets must act on its own tick, the read penalty on the published status, a throw on a
  *    NEVER man's arrival tick standing.
  * 5. In play: every roll of every play restated from the stream, at its seam, in order, with its terms
- *    and band (the one roll alone on step 7's tree and on H0's, at several targets, with the step-up
- *    delay, the shed delay, the fast beat and half-second travel), each LATE wait registered on its
- *    tick (read through a pass-through spy), a won dodge's `:return` as a step-up's, each live hit's
- *    `seen` by his registration and each blocked catcher's hit unseen (ruling G: every ONE_ROLL tree is on
- *    step 6's UNSEEN_IF_UNREGISTERED, as J0 is, and a named blocked catcher is unregistered, his rated contest
- *    tilting BEHIND_NEVER); the readers read `ONE_ROLL_READERS`, a LATE setter's read penalty in
- *    play, his grade taken from that restatement (late-1); D20's moment in play on J10's trees (a free
- *    runner first due on the first tick within 1.0 s, his `:alarm` or its fold on that tick, or later only
- *    after a carry, read on the stream), against J0's under the looks; J10's whole tree with the one roll's
- *    terms on every roll, no `:contact` for a man he never registered, and slide-sooner and the step-up's
- *    NEXT_TICK walk reaching men the one roll has not registered (roll-4); a play whose every roll registers
- *    him EARLY is its base's with the trait's budget term at 0 (ruling E), event for event; the same seed,
- *    the same stream (rule 4); the gate refuses J10 before any event, by step 6's P21 first under the build's
- *    own petitions and by P13 with P21 granted; granted with no recorder, a roll is refused by P13's name, a
- *    decision with no roll by P14's or P15's, and a play with neither is played whole; J10's block on step
- *    6's SEEN is refused (ruling G).
+ *    and band (the one roll alone on the shape-S test tree, S7W, which reads the INTERIOR lane, and on H0's,
+ *    at several targets, with the step-up delay, the shed delay, the fast beat and half-second travel), each
+ *    LATE wait registered on its tick (read through a pass-through spy), a won dodge's `:return` as a
+ *    step-up's, each live hit's `seen` by his registration and each blocked catcher's hit unseen (ruling G:
+ *    every ONE_ROLL tree is on step 6's UNSEEN_IF_UNREGISTERED, as J0 is, and a named blocked catcher is
+ *    unregistered, his rated contest tilting BEHIND_NEVER); the readers read `ONE_ROLL_READERS`, a LATE
+ *    setter's read penalty in play, his grade taken from that restatement (late-1); D20's moment in play on
+ *    J10's trees (a free runner first due on the first tick within 1.0 s, his `:alarm` or its fold on that
+ *    tick, or later only after a carry, read on the stream), against J0's under the looks; J10's whole tree
+ *    with the one roll's terms on every roll, no `:contact` for a man he never registered, and slide-sooner
+ *    and the step-up's NEXT_TICK walk reaching men the one roll has not registered (roll-4); a play whose
+ *    every roll registers him EARLY is its base's with the trait's budget term at 0 (ruling E), event for
+ *    event; the same seed, the same stream (rule 4); the gate refuses J10 before any event, by step 6's P21
+ *    first under the build's own petitions and by P13 with P21 granted; granted with no recorder, a roll is
+ *    refused by P13's name, a decision with no roll by P14's or P15's, and a play with neither is played
+ *    whole; J10's block on step 6's SEEN is refused (ruling G).
  *
  * Ratings are named by registry id (awareness). The counts each test asserts a floor for are MEASURED on
  * these seeds (the stage notes, part-2.9.md, part-half-checks.md and part-half-checks-again.md, give them).
@@ -264,10 +264,10 @@ const ALWAYS = -1000;
 const NEVER_REGISTERS = 1000;
 /** The one roll at another target (the target is the one dial M7 sets; the floor is revision 2's). */
 const oneRollAt = (target: number): OneRollRegistration => ({ ...ONE_ROLL_FILED, target });
-/** Step 7's tree and H0's on step 6's UNSEEN_IF_UNREGISTERED, the outs block every ONE_ROLL tree carries (ruling G: J10 is J0 with ONE_ROLL). */
+/** The shape-S test tree (S7W) and H0's on step 6's UNSEEN_IF_UNREGISTERED, the outs block every ONE_ROLL tree carries (ruling G: J10 is J0 with ONE_ROLL). */
 const S7W_UNSEEN = withOuts(S7W_TUNABLES, OUTS_UNSEEN);
 const H0_UNSEEN = withOuts(S7_TUNABLES, OUTS_UNSEEN);
-/** The one roll alone on step 7's tree (shape S with the push window), at `target`. */
+/** The one roll alone on the shape-S test tree (shape S with the push window), at `target`. */
 const s7wAt = (target: number): Tunables => withStep7(S7W_UNSEEN, { sight: { registration: oneRollAt(target) } });
 /** The one roll alone on H0's tree (the picture's), at `target`. */
 const h0At = (target: number): Tunables => withStep7(H0_UNSEEN, { sight: { registration: oneRollAt(target) } });
@@ -1283,8 +1283,8 @@ const PICTURED: Scenarios = PASS_FIXTURES.map(([name, build]) => [
 ] as const);
 
 /**
- * The one roll alone: step 7's tree at four targets, H0's tree (its fronts), the step-up delay, the shed delay, the
- * fast beat, and half-second travel (a creation's roll within the half second).
+ * The one roll alone: the shape-S test tree at four targets, H0's tree (its fronts), the step-up delay, the shed
+ * delay, the fast beat, and half-second travel (a creation's roll within the half second).
  */
 function corpora(): readonly { readonly name: string; readonly tunables: Tunables; readonly scenarios: Scenarios; readonly seeds: number }[] {
   return [
@@ -1406,9 +1406,9 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
     let regradedOwnTick = 0;
     let dodges = 0;
     const coverage: Coverage = {};
-    // J10's tree on the ruling G test's plays (its label) at twice its seeds, and J10's block on H0's tree with the
-    // pictured fronts on the readers test's label: the first meets setters set anew after must act stood, the second
-    // on must act's own tick.
+    // J10's tree on the ruling G test's plays (its label) at twice its seeds, and J10's block on H0's tree with H0's fronts
+    // and the pass fixtures, all pictured (FRONTS and PICTURED), on the readers test's label: the first meets setters set
+    // anew after must act stood, the second (on its pictured pass fixtures) on must act's own tick.
     for (const { tunables, scenarios, seeds, label } of [
       { tunables: J10_TUNABLES, scenarios: PASS_FIXTURES, seeds: 120, label: "one-roll-blocked" },
       { tunables: J10_H0_TUNABLES, scenarios: [...FRONTS, ...PICTURED], seeds: 80, label: "one-roll-reads" },
@@ -1614,10 +1614,13 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
         }
       }
     }
-    // J10's own corpus above brings no man sooner (MEASURED: its 4 slides and 65 step-ups move no man the one roll
-    // has not registered), so J10's block is played on two trees that do: H0's with the climbs used up and no man
-    // registered (a clean expiry slides with men live on its side), and step 7's at target 100 (a step-up meets a
-    // THROUGH man the one roll has not registered).
+    // J10's own corpus above brings no man sooner (MEASURED on its 542 plays: 4 slides and 65 step-ups at 7a02023
+    // and after 35G, logs/part-half-checks-again/corpus-before.jsonl and corpus-after.jsonl; none of them moves a
+    // man the one roll has not registered, logs/half-checks/late1-after.log "roll4-main 0 0", from before 35G,
+    // with the test's own totals, 3 and 8, unchanged in both corpus logs), so J10's block is played on two trees
+    // that do: H0's with the climbs used up and no man registered (a clean expiry slides with men live on its
+    // side), and the shape-S test tree at target 100 (a step-up meets a THROUGH man the one roll has not
+    // registered).
     const front = FRONTS.find(([name]) => name === "front")!;
     const pictured = (name: string) => PICTURED.find(([n]) => n === `${name}, pictured`)!;
     for (const [tunables, scenarios, seeds] of [

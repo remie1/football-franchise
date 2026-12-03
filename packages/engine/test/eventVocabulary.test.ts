@@ -1018,13 +1018,13 @@ describe("ADR-089 step 6 (P11): where QB_DECISION.direction is, and the deadline
 
 /**
  * ADR-089 step 7, the first half (plan §2.11, "the word list gains the new words"; the half-checks stage): under
- * J0's and J10's trees (each on step 7's tree and on H0's) and J10's block at a one-roll target of 100, each against
- * itself without the sight block (on three times the seeds, so a word an earlier step writes rarely is in it), the
- * stream's new words are the first half's own and no others: the dodge's two bands on its arrival contest (2.4,
- * QB_DODGES and RUSHER_CONNECTS) and a live hit's `seen` false (2.2, a man the quarterback's sight had not registered).
- * A blocked man's hit unseen is step 6's word (P21's UNSEEN_IF_UNREGISTERED leaf), so J0's base, which keeps that
- * leaf, writes it too. The stand-ins' words, the `pocket_sense` CHECK (P13) and the SIDESTEP and SLIDE_POCKET
- * decisions (P14, P15), reach the recorder only while their flags are false.
+ * J0's and J10's trees (each on the shape-S test tree, S7W, which reads the INTERIOR lane, and on H0's) and J10's block
+ * at a one-roll target of 100, each against itself without the sight block (on three times the seeds, so a word an
+ * earlier step writes rarely is in it), the stream's new words are the first half's own and no others: the dodge's two
+ * bands on its arrival contest (2.4, QB_DODGES and RUSHER_CONNECTS) and a live hit's `seen` false (2.2, a man the
+ * quarterback's sight had not registered). A blocked man's hit unseen is step 6's word (P21's UNSEEN_IF_UNREGISTERED
+ * leaf), so J0's base, which keeps that leaf, writes it too. The stand-ins' words, the `pocket_sense` CHECK (P13) and
+ * the SIDESTEP and SLIDE_POCKET decisions (P14, P15), reach the recorder only while their flags are false.
  */
 describe("ADR-089 step 7, the first half: the stream's new words, and the stand-ins' kept in the recorder", () => {
   it("under J0's and J10's trees and J10's block at target 100, every word of the stream is its base's or one of the first half's, each drawn; pocket_sense, SIDESTEP and SLIDE_POCKET reach the recorder only", () => {
