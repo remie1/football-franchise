@@ -867,6 +867,18 @@ export function slideDelaySeconds(slide: SlideTunables, approach: ThreatApproach
 }
 
 /**
+ * 2.5 (plan §2.5; ADR:832; the side review's readings-2, held by R10's slide-1): whether a slide off a man
+ * with no live threat owes him its delay, served when his threat is created (`serveSlideOwed` in
+ * `sim/passPlay.ts`): only off a bull rush (PUSH), and only when the slide's tick is before his beat tick
+ * (`beatTick`, the tick his `pass_rush_beat` CHECK states). At or after his beat (his threat retired at its
+ * creation, or reset), with no beat drawn, or off any other approach, the slide owes him nothing: it
+ * reaches no man it cannot delay. No die.
+ */
+export function slideOwedAtCreation(approach: ThreatApproach, slideTick: number, beatTick: number | undefined): boolean {
+  return approach === "PUSH" && beatTick !== undefined && slideTick < beatTick;
+}
+
+/**
  * 2.5 (AM-20 `slide`, arm J4): must act's list where no table applies, with SLIDE_POCKET at `appeal`
  * (its own, base 55, no rating term, STEP_UP's slope -2) beside the list it joins (today's, or today's
  * with SIDESTEP). Best first; a tie puts SLIDE_POCKET in STEP_UP's place (`OWN_TIE_ORDER`), so the

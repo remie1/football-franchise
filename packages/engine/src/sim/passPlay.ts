@@ -129,6 +129,7 @@ import {
   sightReadsOf,
   slideDelaySeconds,
   slideOpen,
+  slideOwedAtCreation,
   slideSooner,
   stepUpDelayed,
   stepUpDelaySeconds,
@@ -2796,11 +2797,12 @@ export function simulatePassPlayWith(
             if (book !== undefined) book.delayed(before, m.threat);
             publishThreat(m.threat, "DELAYED");
             retireIfBeyondClock(m);
-          } else if (off.approach === "PUSH" && m.beat?.tick !== undefined && tick < m.beat.tick) {
+          } else if (slideOwedAtCreation(off.approach, tick, m.beat?.tick)) {
             // Before his beat (the slide's tick before his beat tick, `m.beat`): the push DELAYED is
             // served when his threat is created (`serveSlideOwed`). At or after his beat with no live
             // threat (retired at its creation, or reset on this tick), the slide owes him nothing: it
-            // reaches no man it cannot delay (plan §2.5; ADR:832; the side review's readings-2).
+            // reaches no man it cannot delay (plan §2.5; ADR:832; the side review's readings-2; the
+            // rule is `slideOwedAtCreation`'s, R10's slide-1).
             slidePending.set(String(m.rusher.bio.id), seconds);
           }
         }

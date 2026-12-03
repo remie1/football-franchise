@@ -35,16 +35,19 @@
  *
  * ADR-089 step 7 (P-18; step-7 plan §8.1; the half-checks stage's dice-3): every function export of
  * `sim/sight.ts` is wrapped the same way but the refusal's error class (`Step7PartNotBuiltError`, kept as it is
- * so the gate's refusal stays one of its instances). The pass play reads twenty-four of them
+ * so the gate's refusal stays one of its instances). The pass play reads twenty-five of them
  * (`assertStep7Built`, `SightBook`, `pushRegistrationTick`, 2.2's `sightReadsOf`, 2.3's `rankApproachTable`,
  * `mustActSetter` and `afterMoves`, 2.4's `sidestepOpen`, `dodgeDelaySeconds` and `rankWithSidestep`, 2.5's
- * `slideOpen`, `slideDelaySeconds`, `rankWithSlide`, `rankCleanSlide`, `slideSooner` and `routeSideOf`, 2.6's
+ * `slideOpen`, `slideDelaySeconds`, `slideOwedAtCreation`, `rankWithSlide`, `rankCleanSlide`, `slideSooner` and
+ * `routeSideOf`, 2.6's
  * `stepUpDelaySeconds`, `stepUpWalkOf`, `stepUpDelayed` and `stepUpNextTick`, 2.7's `rankContactChoice`,
  * `contactThrowawayOpen` and `contactSidestepAppeal`, and 2.8's `holdAppealUnderSigns`); legacy, every set of
  * steps 1 to 6 and kind T call none of the module's function exports, play (with and without a picture) and
  * game; the all-off block (an empty sight block, the feel at the truth) calls none and plays the step-6 stream;
  * arm J1's block calls 2.1's and 2.2's four, arm J2's the alarm's three, arm J3's the sidestep's, arm J4's block
- * with the slide's trees the slide's six, arm J5's the step-up's four, arm J6's the contact choice's two
+ * with the slide's trees the slide's six (the seventh, the owed rule, is read only at a slide off a man with no
+ * live threat: at none of J4's, every one at must act or clean, and at the bull rusher's alarm before his beat
+ * on J2RW's block), arm J5's the step-up's four, arm J6's the contact choice's two
  * (SIDESTEP's appeal at contact beside the sidestep), and arm J7's the signs' one (today's STAND_IN at must act;
  * a table's HOLD row under the signs is ranked inside the module, so it is not counted). 2.9's one roll adds no
  * function the pass play reads: `ONE_ROLL_READERS` is a constant it reads; `drawOneRoll` and `oneRollBand` are
@@ -181,6 +184,7 @@ vi.mock("../src/sim/sight.js", async (importOriginal) => {
     rankWithSidestep: vi.fn(real.rankWithSidestep),
     slideOpen: vi.fn(real.slideOpen),
     slideDelaySeconds: vi.fn(real.slideDelaySeconds),
+    slideOwedAtCreation: vi.fn(real.slideOwedAtCreation),
     rankWithSlide: vi.fn(real.rankWithSlide),
     rankCleanSlide: vi.fn(real.rankCleanSlide),
     slideSooner: vi.fn(real.slideSooner),
@@ -244,6 +248,7 @@ import {
   sightReadsOf,
   slideDelaySeconds,
   slideOpen,
+  slideOwedAtCreation,
   slideSooner,
   stepUpDelaySeconds,
   stepUpDelayed,
@@ -267,6 +272,7 @@ import {
   CONTACT_CHOICE_FILED,
   J1_TUNABLES,
   J2_TUNABLES,
+  J2RWW_TUNABLES,
   J3_TUNABLES,
   J4_TUNABLES,
   J5_TUNABLES,
@@ -358,6 +364,7 @@ const STEP7_SPY_TABLE = [
   ["dodgeContest", dodgeContest],
   ["slideOpen", slideOpen],
   ["slideDelaySeconds", slideDelaySeconds],
+  ["slideOwedAtCreation", slideOwedAtCreation],
   ["rankWithSlide", rankWithSlide],
   ["rankCleanSlide", rankCleanSlide],
   ["slideSooner", slideSooner],
@@ -948,7 +955,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     callers: { home: withLineUp(fixture.inputs.callers.home), away: withLineUp(fixture.inputs.callers.away) },
   });
 
-  it("the module's function exports are plans 2.1's to 2.9's, and the pass play reads twenty-four of them, with the dodge's contest beside them; every one but the refusal's error class is wrapped (dice-3)", () => {
+  it("the module's function exports are plans 2.1's to 2.9's, and the pass play reads twenty-five of them, with the dodge's contest beside them; every one but the refusal's error class is wrapped (dice-3)", () => {
     const fns = Object.entries(sightModule as Record<string, unknown>).flatMap(([name, f]) => (typeof f === "function" ? [name] : [])).sort((a, b) => a.localeCompare(b));
     expect(fns).toEqual([
       "afterMoves",
@@ -982,6 +989,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
       "sightReadsOf",
       "slideDelaySeconds",
       "slideOpen",
+      "slideOwedAtCreation",
       "slideSooner",
       "Step7PartNotBuiltError",
       "stepUpDelayed",
@@ -1010,6 +1018,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
       "sightReadsOf",
       "slideDelaySeconds",
       "slideOpen",
+      "slideOwedAtCreation",
       "slideSooner",
       "stepUpDelayed",
       "stepUpDelaySeconds",
@@ -1061,7 +1070,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     expect(named()).toEqual(zero());
   });
 
-  it("the spies are wired: arm J1's block calls 2.1's and 2.2's four (the bull rusher's registration reads his window; the readers read his sight each tick in the pocket), arm J2's the alarm's three, arm J3's the sidestep's four, arm J4's block with the slide's trees the slide's six, arm J5's the step-up's four (the next tick under the looks at a hard target), arm J6's the contact choice's two (and SIDESTEP's appeal at contact beside the sidestep), arm J7's the signs' one (today's STAND_IN at must act), arm J10's block one book a play, its readers and its parts", () => {
+  it("the spies are wired: arm J1's block calls 2.1's and 2.2's four (the bull rusher's registration reads his window; the readers read his sight each tick in the pocket), arm J2's the alarm's three, arm J3's the sidestep's four, arm J4's block with the slide's trees the slide's six (and the owed rule at none of its slides; J2RW's block reads it at the bull rusher's alarm before his beat), arm J5's the step-up's four (the next tick under the looks at a hard target), arm J6's the contact choice's two (and SIDESTEP's appeal at contact beside the sidestep), arm J7's the signs' one (today's STAND_IN at must act), arm J10's block one book a play, its readers and its parts", () => {
     for (const [, build] of [...PASS_FIXTURES, ["bull rush", buildBullRushScenario] as const]) {
       for (let i = 0; i < 30; i++) {
         const { state, calls } = build();
@@ -1069,7 +1078,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
       }
     }
     const SIDESTEP = ["sidestepOpen", "dodgeDelaySeconds", "rankWithSidestep", "dodgeContest"];
-    const SLIDE = ["slideOpen", "slideDelaySeconds", "rankWithSlide", "rankCleanSlide", "slideSooner", "routeSideOf"];
+    const SLIDE = ["slideOpen", "slideDelaySeconds", "slideOwedAtCreation", "rankWithSlide", "rankCleanSlide", "slideSooner", "routeSideOf"];
     const STEP_UP = ["stepUpDelaySeconds", "stepUpWalkOf", "stepUpDelayed", "stepUpNextTick"];
     const CONTACT = ["rankContactChoice", "contactThrowawayOpen", "contactSidestepAppeal"];
     const SIGNS = ["holdAppealUnderSigns"];
@@ -1121,6 +1130,9 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     }
     const slid = named();
     for (const name of ["slideOpen", "slideDelaySeconds", "rankWithSlide", "rankCleanSlide"]) expect(slid[name], name).toBeGreaterThan(0);
+    // R10's slide-1: the owed rule is read only at a slide off a man with no live threat; J4 has no alarm, so each of
+    // its slides is at must act, off the setter, whose threat is live, or clean, off no man.
+    expect(slid["slideOwedAtCreation"]).toBe(0);
     for (const name of ["slideSooner", "routeSideOf", ...SIDESTEP, ...STEP_UP, ...CONTACT, ...SIGNS]) expect(slid[name], name).toBe(dodged[name]);
     // The tie block (the alarm, the sidestep and the slide with D15's tie) reads his first read's side once a play.
     for (const [, build] of PASS_FIXTURES) {
@@ -1235,6 +1247,15 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     for (const name of ["sightReadsOf", "rankApproachTable", "mustActSetter", "stepUpDelaySeconds", "rankContactChoice"]) {
       expect(rolled[name], name).toBeGreaterThan(signed[name]!);
     }
+    // R10's slide-1: J2RW's block on the bull rush (no picture) sounds his alarm at his push window, before his beat,
+    // so a slide there is off a man with no threat yet and reads the owed rule (seeds until one does: on
+    // pocketSlide.test.ts's bull seeds the first is slide-bull-86, and J10's block above met one too, each owed;
+    // MEASURED 2026-12-03, logs/part-half-checks-again/third/p18-a3.log).
+    for (let i = 0; i < 400 && vi.mocked(slideOwedAtCreation).mock.calls.length === rolled["slideOwedAtCreation"]; i++) {
+      const { state, calls } = buildBullRushScenario();
+      playS7(state, withDeclaredAlignments(state, calls, J2RWW_TUNABLES), `slide-bull-${i}`, J2RWW_TUNABLES);
+    }
+    expect(named()["slideOwedAtCreation"]).toBeGreaterThan(rolled["slideOwedAtCreation"]!);
   });
 
   it("twelve function exports the pass play never calls (dice-3, walled-1): the nine the book calls are reached through it and their work is counted from the play (each look record one drawLook, each one-roll record one drawOneRoll with oneRollBand's band for its margin, each :alarm CHECK an alarm the book timed and listed); the three restatements (lookMarginAt, lookPointOf, oneRollMarginAt) are called by no source", () => {
