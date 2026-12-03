@@ -113,8 +113,8 @@ describe("buildPlayDetail", () => {
 
 // ADR-089 §9: the pocket fix's new kinds (a `pass_rush_beat` CHECK, P2; `QB_HIT`, P7; the
 // `SLIDE_POCKET` and `SIDESTEP` choices, P14 and P15) render rather than crash. Built loosely, as a
-// newer engine's file would carry them: the contracts did not have them at step 0, and still do not
-// have P14 or P15 (P7 is in since step 4, and its hit has its own timeline line). The beat here is step 0's stand-in, on a d100, kept as the check that a CHECK
+// newer engine's file would carry them: the contracts did not have them at step 0, and have P14's
+// and P15's choices only since 3dfccc1 (P7 is in since step 4, and its hit has its own timeline line). The beat here is step 0's stand-in, on a d100, kept as the check that a CHECK
 // is worded from its own fields; the beat as P2 has it, on a uniform, is typed at the end of this
 // file with the dieless tick and the approach (ADR-089 step 1, V-b). A roll-less `pass_rush_tick`
 // CHECK (P3) is built loosely too, below: the dice row reads the roll through P3's guard (ADR-089
