@@ -366,7 +366,10 @@ const SOONER_ARMS: readonly Arm[] = [
  * run. The second is called RIGHT and checked with one extra who states no side, so its men stand one a
  * side, nothing is checked, and SLIDE_SIDE decides its ties in play. On the front a made check needs an
  * extra who finds a body on the side the check goes to, so the men are uneven on a checked card and
- * FEWER, or an earlier rule, decides there first (MEASURED, part-half-checks-again.md).
+ * FEWER, or an earlier rule, decides there first (INFERRED from the code: a made check needs a strict
+ * majority of the sided extras, pressureRead.ts about :264, and FEWER comes before SLIDE_SIDE, outs.ts
+ * about :362-363; the card search, which found no front card where a made check moves the side and
+ * SLIDE_SIDE still decides, kept no log).
  */
 const SLIDE_CARDS: Fixtures = [
   [
@@ -1149,8 +1152,13 @@ describe("ADR-089 step 7, 2.5: SLIDE_POCKET in play (J4, J2RW, under the looks, 
         decided += 1;
       }
     }
-    // MEASURED on these seeds (2026-12-02, half-checks-again): 34 plays checked to the other side (36 breaks
-    // read the moved side), 86 run as called; SLIDE_SIDE decided 24 ties, none on a checked card (SLIDE_CARDS).
+    // MEASURED on these seeds (2026-12-02, half-checks-again, logs/part-half-checks-again/item14-slide-2.log):
+    // 34 plays checked to the other side (36 breaks read the moved side), 86 run as called; SLIDE_SIDE decided
+    // 24 ties. None on a checked card, the 34 checked plays all the first card's and the 24 ties all the
+    // second's: INFERRED from the code, not split in the log (the second card's extra states no side, so its
+    // sided men stand one a side and never make the strict majority a check needs, pressureRead.ts about :264;
+    // the first card's men stand 3 on the left to 1 on the right, so FEWER decides before SLIDE_SIDE there,
+    // outs.ts about :362-363).
     expect(moved.plays).toBeGreaterThan(0);
     expect(moved.breaks).toBeGreaterThan(0);
     expect(asCalled).toBeGreaterThan(0);

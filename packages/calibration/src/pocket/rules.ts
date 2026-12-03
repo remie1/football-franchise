@@ -2116,8 +2116,9 @@ function assertDials(tunables: Tunables, where: string): void {
  * box feel required, each from its closed set, the tick reading and the miss sizes present exactly
  * when the guess is from pocketFeel, the box answer and the wrong-feel chance exactly when the box
  * feel is, the box feel and the grounding answer each only with the hemmed-in pick. Then the engine's
- * cross-block refusals: the sight block's `seen` and the outs block's `caughtSeen` agree (LOOKS with
- * UNSEEN_IF_UNREGISTERED only), and the contact choice needs the contact block, with the contest
+ * cross-block refusals: the sight block's `seen` and the outs block's `caughtSeen` agree by registration
+ * (ruling G): SEEN with neither LOOKS nor ONE_ROLL, and UNSEEN_IF_UNREGISTERED only with a registration
+ * that rolls (LOOKS or ONE_ROLL); and the contact choice needs the contact block, with the contest
  * after the throw. A block with no part (sight) or at the truth (feel) is accepted. First of all, on a
  * tree carrying a step-7 block, the engine's refusal that comes between the outs block's checks and
  * the sight block's: the caught escape as contact without the contact block. It is restated here, not

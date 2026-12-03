@@ -1,9 +1,11 @@
 /**
  * ADR-089 step 7, PART 2.6 (step-7 plan §2.6; ADR:833, :843, :1096; D22; AM-20 `stepUp`; critique 2 item
  * 7): THE STEP-UP SIZED BY THE DROP, behind `pocket.sight` with `stepUpSizing` (arm J5, the sizing alone,
- * on H0's tree and as a block on step 7's tree; the sizing under the looks, where a step-up can meet a
- * THROUGH man he has not registered; the looks at a hard stand-in target with the sizing, alone and with
- * the sidestep).
+ * on H0's tree and as a block on the shape-S test tree, S7W, which reads the INTERIOR lane; the sizing
+ * under the looks, where a step-up can meet a THROUGH man he has not registered; the looks at a hard
+ * stand-in target with the sizing, alone and with the sidestep). pocket-1.s7 and every filed step-7 arm
+ * run H0's tree with the FRONT lane (calibration's `step7OverlayWith` spreads the s5a overlay's
+ * `climbLane` FRONT).
  *
  * 1. Its parts, as pure arithmetic: the size (`stepUpDelaySeconds`: the card's drop over 7 yards a second,
  *    to the tenth, so 0.7 s at 5.0 yards and 1.0 s at 7.0, today's constant); the walk (`stepUpWalkOf`:
@@ -17,9 +19,11 @@
  *    retires a man (with a corpus of its own, the two fixtures whose late threats reach the clock);
  *    no walk on the creation tick; every pair of approach and alignment met at a step-up
  *    walked or not as the table says (the rare pairs reached by turning the approach card's answers in
- *    a test, `threatApproachOf` spied); STEP_UP only with the climb lane open; an ARC man climbed under
- *    comes back from BEHIND with his pressure reset; `proof:no-sack-after-step-up` (`s7.stepUpSack`),
- *    the walk's half; J5 is H0 up to its first STEP_UP; the gate; the same stream twice (rule 4).
+ *    a test, `threatApproachOf` spied; INTERIOR ARC only so, as no row of the approach card gives an
+ *    INTERIOR man ARC, approach.ts about :60 and :84); STEP_UP only with the climb lane open; an ARC
+ *    man climbed under comes back from BEHIND with his pressure reset; `proof:no-sack-after-step-up`
+ *    (`s7.stepUpSack`), the walk's half; J5 is H0 up to its first STEP_UP; the gate; the same stream
+ *    twice (rule 4).
  *
  * The counts each test asserts a floor for are MEASURED on these seeds when the test was written (the
  * stage note, part-2.6.md, gives them).
@@ -160,7 +164,7 @@ describe("ADR-089 step 7, 2.6: the step-up sized by the drop, as pure arithmetic
     expect(buildScenario().calls.offense.dropDepthYards).toBe(5.0);
   });
 
-  it("stepUpWalkOf: every pair of approach and alignment, registered or not, dodged or not, as the plan words it (every ARC man DELAYED, INTERIOR ARC included; every other EDGE man who is not THROUGH DELAYED; a THROUGH man he has not registered to the next tick unless he dodged him; an INTERIOR man neither ARC nor THROUGH not walked)", () => {
+  it("stepUpWalkOf: every pair of approach and alignment, registered or not, dodged or not, as the plan words it (every ARC man DELAYED, INTERIOR ARC included; every other EDGE man who is not THROUGH DELAYED; a THROUGH man he has not registered to the next tick; an INTERIOR man neither ARC nor THROUGH not walked), but for the build's own reading: a THROUGH man he dodged, who comes from behind him and whom the plan's words bring to the next tick, is left where he is (ADR:833 and :375)", () => {
     // [approach, alignment, registered, not registered], a man he has not dodged.
     const TABLE: readonly (readonly [ThreatApproach, RushAlignment, Kind, Kind])[] = [
       ["ARC", "EDGE", "DELAY", "DELAY"],
@@ -273,14 +277,14 @@ interface Arm {
   readonly fixtures: Fixtures;
   /** Registration by looks: the walk reads the book; without it every threat counts as registered. */
   readonly looks: boolean;
-  /** The climb lane the tree reads (`pocket.climbLane`): FRONT on H0's tree, INTERIOR (today's, by alignment) on step 7's. */
+  /** The climb lane the tree reads (`pocket.climbLane`): FRONT on H0's tree (as on every filed step-7 arm), INTERIOR (today's, by alignment) on the shape-S test tree. */
   readonly lane: "FRONT" | "INTERIOR";
 }
 /** The looks at a hard stand-in target (100, a test value), so that looks miss and men run on unregistered. */
 const HARD = { ...LOOKS_FILED, target: 100 };
 const sighted = (tree: Tunables, sight: object): Tunables => withStep7(withOuts(tree, OUTS_UNSEEN), { sight });
 const J5_ARM: Arm = { name: "J5 on H0's tree", tunables: J5_TUNABLES, base: S7_TUNABLES, fixtures: H0_FIXTURES, looks: false, lane: "FRONT" };
-const J5W_ARM: Arm = { name: "J5's block on step 7's tree", tunables: J5W_TUNABLES, base: S7W_TUNABLES, fixtures: S_FIXTURES, looks: false, lane: "INTERIOR" };
+const J5W_ARM: Arm = { name: "J5's block on the shape-S test tree (INTERIOR lane)", tunables: J5W_TUNABLES, base: S7W_TUNABLES, fixtures: S_FIXTURES, looks: false, lane: "INTERIOR" };
 const LOOKS_ARM: Arm = {
   name: "the looks with the sizing on H0's tree",
   tunables: sighted(S7_TUNABLES, SIGHT_LOOKS_STEP_UP),
@@ -298,7 +302,7 @@ const HARD_ARM: Arm = {
   lane: "FRONT",
 };
 const HARD_W_ARM: Arm = {
-  name: "the looks at a hard target with the sizing on step 7's tree",
+  name: "the looks at a hard target with the sizing on the shape-S test tree (INTERIOR lane)",
   tunables: sighted(S7W_TUNABLES, { ...SIGHT_LOOKS_STEP_UP, registration: HARD }),
   base: sighted(S7W_TUNABLES, { registration: HARD }),
   fixtures: S_FIXTURES,
@@ -306,7 +310,7 @@ const HARD_W_ARM: Arm = {
   lane: "INTERIOR",
 };
 const HARD_W_SS_ARM: Arm = {
-  name: "the looks at a hard target with the sizing and the sidestep on step 7's tree",
+  name: "the looks at a hard target with the sizing and the sidestep on the shape-S test tree (INTERIOR lane)",
   tunables: sighted(S7W_TUNABLES, { ...SIGHT_LOOKS_STEP_UP, registration: HARD, sidestep: SIDESTEP_FILED }),
   base: sighted(S7W_TUNABLES, { registration: HARD, sidestep: SIDESTEP_FILED }),
   fixtures: S_FIXTURES,
@@ -315,7 +319,7 @@ const HARD_W_SS_ARM: Arm = {
 };
 const UNDER_CENTER: readonly Arm[] = [
   { ...J5_ARM, name: "J5 on H0's tree, under center", fixtures: atDrop(H0_FIXTURES, 7.0) },
-  { ...J5W_ARM, name: "J5's block on step 7's tree, under center", fixtures: atDrop(S_FIXTURES, 7.0) },
+  { ...J5W_ARM, name: "J5's block on the shape-S test tree (INTERIOR lane), under center", fixtures: atDrop(S_FIXTURES, 7.0) },
 ];
 /** The arms played as built. */
 const ARMS: readonly Arm[] = [J5_ARM, J5W_ARM, LOOKS_ARM, HARD_ARM, HARD_W_ARM, HARD_W_SS_ARM, ...UNDER_CENTER];
@@ -398,15 +402,15 @@ function relabelled(): readonly Played[] {
 }
 /**
  * The clock's cut is rare on the fixtures: an arrival must stand within one size of clock.maxTick when he
- * steps up, which the bull rusher's and the stalled pocket's late threats on step 7's tree reach (none on
- * H0's tree in 200 seeds a fixture, MEASURED). These two fixtures, on step 7's tree, shotgun and under
- * center, the sizing alone and under the looks at the hard target, 200 seeds each.
+ * steps up, which the bull rusher's and the stalled pocket's late threats on the shape-S test tree reach
+ * (none on H0's tree in 200 seeds a fixture, MEASURED). These two fixtures, on the shape-S test tree,
+ * shotgun and under center, the sizing alone and under the looks at the hard target, 200 seeds each.
  */
 const CUT_FIXTURES: Fixtures = S_FIXTURES.filter(([name]) => name === "bull rush" || name === "stalled pocket");
 const CUT_ARMS: readonly Arm[] = [
   { ...J5W_ARM, fixtures: CUT_FIXTURES },
-  { ...J5W_ARM, name: "J5's block on step 7's tree, under center", fixtures: atDrop(CUT_FIXTURES, 7.0) },
-  { ...HARD_W_ARM, name: "the looks at a hard target with the sizing on step 7's tree, under center", fixtures: atDrop(CUT_FIXTURES, 7.0) },
+  { ...J5W_ARM, name: "J5's block on the shape-S test tree (INTERIOR lane), under center", fixtures: atDrop(CUT_FIXTURES, 7.0) },
+  { ...HARD_W_ARM, name: "the looks at a hard target with the sizing on the shape-S test tree (INTERIOR lane), under center", fixtures: atDrop(CUT_FIXTURES, 7.0) },
 ];
 const CUT_SEEDS = 200;
 let cutCache: readonly Played[] | undefined;
@@ -625,7 +629,7 @@ function horizonSack(events: readonly MatchEventEnvelope[], t: Tunables): boolea
 
 // --- 2. in play ---------------------------------------------------------------------------------------
 
-describe("ADR-089 step 7, 2.6: the step-up sized by the drop in play (J5, its block on step 7's tree, under the looks)", () => {
+describe("ADR-089 step 7, 2.6: the step-up sized by the drop in play (J5, its block on the shape-S test tree, under the looks)", () => {
   it("at each STEP_UP every man live at it whose threat its tick did not create is walked once by the plan's table, and the run right after the decision is the walk's own publications, man for man, and nothing else", () => {
     const counts = { plays: 0, climbs: 0, read: 0, moved: 0, delayed: 0, nextTick: 0, none: 0 };
     for (const p of [...natural(), ...relabelled()]) {
@@ -728,7 +732,7 @@ describe("ADR-089 step 7, 2.6: the step-up sized by the drop in play (J5, its bl
     expect(delayedToday).toBeGreaterThan(0);
   });
 
-  it("every pair of approach and alignment met at a step-up is walked or not as the plan's table says, the rare pairs reached by turning the approach card's answers; a registered man who shuts the lane is never met", () => {
+  it("every pair of approach and alignment met at a step-up is walked or not as the plan's table says, the rare pairs reached by turning the approach card's answers (INTERIOR ARC only so: no row of the approach card gives an INTERIOR man ARC); a registered man who shuts the lane is never met", () => {
     const cells = new Map<string, number>();
     for (const p of [...natural(), ...relabelled()]) {
       for (const w of walksOf(p)) {
@@ -752,7 +756,10 @@ describe("ADR-089 step 7, 2.6: the step-up sized by the drop in play (J5, its bl
       "INTERIOR PUSH unregistered NONE",
       "INTERIOR THROUGH unregistered dodged NONE",
     ];
-    // MEASURED: every one met, the rarest (EDGE FREE either way, EDGE THROUGH unregistered) 2 to 4 times.
+    // MEASURED: every one met, the rarest (EDGE FREE either way, EDGE THROUGH unregistered) 2 to 4 times; a dodged
+    // THROUGH man he has not registered again, left where he is (the build's reading, readings item 19), 3 times,
+    // 2 as built and 1 turned, all on the hard looks with the sidestep (2026-12-03, logs/part-half-checks-again/
+    // third/walk1-cells.log).
     for (const cell of MET) expect(cells.get(cell) ?? 0, cell).toBeGreaterThan(0);
     // A registered INTERIOR man who is not ARC shuts the lane under both rules (FRONT by his from-class,
     // INTERIOR by his alignment), so no step-up meets him.
@@ -844,7 +851,7 @@ describe("ADR-089 step 7, 2.6: the step-up sized by the drop in play (J5, its bl
     expect(walkedToClock).toBeGreaterThan(5);
   });
 
-  it("J5 is H0 up to its first STEP_UP, event for event, and its block on step 7's tree that tree, and the looks with the sizing the looks alone, records included; a play with no STEP_UP is its base's whole", () => {
+  it("J5 is H0 up to its first STEP_UP, event for event, and its block on the shape-S test tree that tree, and the looks with the sizing the looks alone, records included; a play with no STEP_UP is its base's whole", () => {
     let whole = 0;
     let prefix = 0;
     let parted = 0;

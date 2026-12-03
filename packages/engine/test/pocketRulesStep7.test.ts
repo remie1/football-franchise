@@ -6,8 +6,9 @@
  *
  * 1. Absent from DEFAULT_TUNABLES, not even as `undefined` keys, and from every bundle of steps 1 to
  *    6, each of which reads `sight` and `feel` undefined, alike with step 7's petitions or without.
- * 2. The petitions: P13, P14, P15, P22, P23 and P24 are false beside P21 (false), each declared once
- *    as a literal; a set that leaves them out reads them as those constants.
+ * 2. The petitions: P13, P14, P15, P22, P23 and P24 are false beside P21 and the one roll's P13r and
+ *    P21r (ruling F), all false, each declared once as a literal; a set that leaves them out reads them
+ *    as those constants.
  * 3. The refusals by kind, each named: under legacy (`playsLegacyRules` false for a tree carrying
  *    either block), on kind T (`playsTodaysLine` false too), on shape L, on shape S without the push
  *    window, without the stamp; the feel block without the sight block; either without the outs

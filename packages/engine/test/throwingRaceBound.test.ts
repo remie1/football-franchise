@@ -267,9 +267,10 @@ const SIZED: readonly Tree[] = [
   step7("J10 on H0's tree, shotgun", J10_H0_TUNABLES, H0_FIXTURES),
 ];
 /**
- * The fixture seeds added for the bound: the corpus above meets no man it skips (0 throws of 4,212 at 40
- * seeds, 0 of 3,079 on the eight sized trees older than J0's and J10's, MEASURED, part-half-checks.md; 3,102
- * on those eight when part 2.8 measured them, readings item 29), and
+ * The fixture seeds added for the bound: the corpus above meets no man it skips (0 throws of 4,210 at 40
+ * seeds (4,212 before ruling G), 0 of 3,079 on the eight sized trees older than J0's and J10's, MEASURED,
+ * part-half-checks.md, re-read 2026-12-03 in logs/part-half-checks-again/run4/STEP7.log; 3,102 on those
+ * eight when part 2.8 measured them, readings item 29), and
  * 400 seeds of every fixture meet one on 1 to 3 throws a tree, the lopsided rush's edge man on two of them
  * (MEASURED, part-2.8.md). So J5's trees play the lopsided rush at 100 seeds of their own.
  */
@@ -482,8 +483,9 @@ describe("ADR-089 step 7: the race's bound on the trees with the sizing", () => 
       counts.set(tree.name, c);
       console.log(`[race bound, sized] ${tree.name}: ${c.throws} throws, ${c.withSkip} with a skip, ${c.skippedMen} men skipped, ${c.hitAfter} hit after, ${c.sameMsAfter} in the tick's millisecond after it`);
     }
-    // MEASURED (part-half-checks.md): at 40 seeds no throw on the sized trees skips a man (J0's 370 throws,
-    // J10's 370 and J10's 393 on H0's tree among them), and none meets a man in the tick's millisecond after
+    // MEASURED (part-half-checks.md; re-read 2026-12-03 in logs/part-half-checks-again/run4/STEP7.log): at 40
+    // seeds no throw on the sized trees skips a man (J0's 370 throws, J10's 370 and J10's 391 on H0's tree, 393
+    // before ruling G, among them), and none meets a man in the tick's millisecond after
     // it; at 100 seeds J5's lopsided rush skips one man on 2 throws (floored at 1) and its block on step 7's
     // tree one on 1, each with no THROWING hit after.
     expect(counts.get(J5_LOPSIDED.name)!.withSkip).toBeGreaterThanOrEqual(1);

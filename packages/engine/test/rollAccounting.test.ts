@@ -2287,8 +2287,9 @@ describe("ADR-004 roll accounting", () => {
           }
         }
       }
-      // MEASURED on these seeds (part-2.5.md): 23 slides. (2026-12-02, half-checks-again) every one ended by the
-      // next TICK.
+      // MEASURED on these seeds (2026-12-03, half-checks-again's third run, logs/part-half-checks-again/third/
+      // ra40-ends.log): 22 slides, every one ended by the next TICK (23 slides when part 2.5 measured them,
+      // part-2.5.md).
       expect(slides).toBeGreaterThan(5);
       expect(ends.get("the next TICK") ?? 0).toBeGreaterThan(5);
     });
