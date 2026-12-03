@@ -3721,10 +3721,12 @@ export interface OutsTunables {
 //
 // Overlay only, never in DEFAULT_TUNABLES. `sim/pocketRules.ts` reads both on shape S with its push
 // window only, and refuses each leaf before the first die while the petition it waits on (P13, P14,
-// P15, P22, P23, P24, and the registry's pocketFeel for the leaves that read it) is not in contracts.
-// Nothing reads them in play yet: the parts are built behind them in later commits (plan §2). Every
-// literal below is CHOSEN, as AM-4, AM-20 and AM-21 file it; each comment names its part (plan §2.x)
-// and its arm.
+// P15, P22, P23, P24, the one roll's P13r and P21r, and the registry's pocketFeel for the leaves that
+// read it) is not in contracts. The sight block's parts are built and read in play behind their leaves
+// (plan §2.1 to §2.9; `sim/sight.ts`, `sim/passPlay.ts`); the feel block's parts are not built yet, so
+// `assertStep7Built` refuses each one a tree turns on, by name, when the play starts (plan §2.12 to
+// §2.15). Every literal below is CHOSEN, as AM-4, AM-20 and AM-21 file it; each comment names its
+// part (plan §2.x) and its arm.
 
 /** ADR-089 step 7 (plan §1.2): one term of an appeal, `Math.round((rating - 70) / divisor)`, the rating named by registry id. */
 export interface AppealTermTunables {
@@ -3911,7 +3913,7 @@ export interface FeelCurve {
 
 /** 2.13 (AM-21 `boxFeel`; P22): his feel for the tackle box at the hemmed-in pick; `TRUTH` is no feel. */
 export type BoxFeelReading = "TRUTH" | "FEEL";
-/** 2.13: the owner's tackle-box answer, the rating his feel for the box reads (One rating: pocketFeel; Two judgments: awareness). */
+/** 2.13: the owner's tackle-box answer, the rating the quarterback's feel for the box reads (One rating: pocketFeel; Two judgments: awareness). */
 export type BoxRating = "POCKET_FEEL" | "AWARENESS";
 /** 2.14: where the hemmed-in drill's burst steps land (a pocket-side term, plan §2.14). */
 export type HemmedDrill = "POCKET_BUMP";

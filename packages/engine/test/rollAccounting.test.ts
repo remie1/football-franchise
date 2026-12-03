@@ -2116,7 +2116,7 @@ describe("ADR-004 roll accounting", () => {
       expect(parted).toBeGreaterThan(20);
     });
 
-    it("AM-20 `sidestep`: at most one :dodge a play, its two faces together, the quarterback's labelled with the rusher's id, and no arrival contest before it on its tick (37)", () => {
+    it("AM-20 `sidestep`: at most one :dodge a play, its two faces together, the quarterback's labeled with the rusher's id, and no arrival contest before it on its tick (37)", () => {
       let dodges = 0;
       for (const { name, arm, fixtures } of SIDESTEP_ARMS) {
         for (const [fixture, build] of fixtures) {
