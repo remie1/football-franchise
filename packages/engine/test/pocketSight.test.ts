@@ -864,6 +864,9 @@ describe("ADR-089 step 7, plan §2.1: the looks, restated from the stream", () =
         // And every registration names a POWER man whose rep the window covers, on a tick of the play's line battle.
         for (const [r, w] of pushes) {
           expect(calls.defense.rush.find((x) => String(x.rusher) === r)?.move).toBe("POWER");
+          // His first record is the PUSH the window registered him for (a play that ends before his beat has none).
+          const first = play.events.find((e) => e.event.type === "RUSH_THREAT" && String(e.event.payload.rusher) === r && e.event.payload.state === "TRAVELLING");
+          if (first?.event.type === "RUSH_THREAT") expect(first.event.payload.approach, `push-${i} ${r}`).toBe("PUSH");
           const rep = play.events.find((e) => e.event.type === "CHECK" && e.event.payload.checkKind === "pass_rush_rep" && String(e.event.payload.actors[0]) === r);
           const margin = rep?.event.type === "CHECK" ? rep.event.payload.margin : undefined;
           expect(margin !== undefined && margin >= PUSH_WINDOW.minMargin && margin <= PUSH_WINDOW.maxMargin, `push-${i} ${r} ${String(margin)}`).toBe(true);
@@ -876,9 +879,65 @@ describe("ADR-089 step 7, plan §2.1: the looks, restated from the stream", () =
         }
       }
     }
-    // MEASURED: 133 registrations at the window and 48 looks at a creation on these seeds.
-    expect(registeredAtWindow).toBeGreaterThan(100);
+    // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/e3-draft.log): 128 registrations at
+    // the window, each man's first record a PUSH, and 48 looks at a creation (the line gave 133 and 48 before; the move
+    // was not traced).
+    expect(registeredAtWindow).toBeGreaterThan(60);
     expect(lookedAtCreation).toBeGreaterThan(20);
+  });
+
+  it("a stunt's POWER penetrator is THROUGH, so his push window never registers him: he is looked at on the tick he is created, like anyone (the window's PUSH label held)", () => {
+    // The window reads only his move and his rep's margin, and a stunt's penetrator keeps his move, so the window covers
+    // a POWER penetrator whose rep is in its range. His won rep is THROUGH (approach.ts), and the label check at the
+    // window (passPlay.ts, the label `=== "PUSH"`) is all that keeps him off its registration (R1 dice-1).
+    const SEEDS = 300; // CHOSEN
+    const stunt = (): { state: MatchGameState; calls: PlayCalls } => {
+      const { state, calls } = buildBullRushScenario();
+      return { state, calls: { ...calls, defense: { ...calls.defense, stunts: [{ penetrator: playerId("dl-b"), looper: playerId("dl-a"), complexity: "T_E" }] } } };
+    };
+    let lookedAtCreation = 0;
+    let unlabeledWouldRegister = 0;
+    for (const [name, tunables] of [["J1", J1_TUNABLES], ["J1, the fast beat", withFastBeat(J1_TUNABLES)]] as const) {
+      for (let i = 0; i < SEEDS; i++) {
+        const { state, calls } = stunt();
+        const where = `${name}, stunt-push-${i}`;
+        const { play, pushes } = playLooked(state, calls, `stunt-push-${i}`, tunables);
+        expect(pushes.map(([r]) => r), where).not.toContain("dl-b");
+        const records = play.events.filter((e) => e.event.type === "RUSH_THREAT" && String(e.event.payload.rusher) === "dl-b" && e.event.payload.state === "TRAVELLING");
+        for (const e of records) if (e.event.type === "RUSH_THREAT") expect(e.event.payload.approach, where).toBe("THROUGH");
+        // His first look, if any, is on the tick his first record is created, the line battle's look at a new threat.
+        const at = looksOf(play).find((l) => l.payload.actors[1] === "dl-b");
+        if (at !== undefined) {
+          const s = (records[0]?.event as { tick?: number } | undefined)?.tick;
+          expect(s, where).toBeDefined();
+          expect(at.payload.roll.rngLabel.endsWith(`/sight/t${s!.toFixed(1)}/dl-b:sense`), `${where}: ${at.payload.roll.rngLabel}`).toBe(true);
+          lookedAtCreation += 1;
+        }
+        // The plays where the window, without the label check, would register him: his rep in the window's range, his
+        // beat drawn, and his line battle reporting on the window's first report (restated as the test above restates
+        // it).
+        const checkOf = (checkKind: string): MatchEventEnvelope | undefined =>
+          play.events.find((e) => e.event.type === "CHECK" && e.event.payload.checkKind === checkKind && String(e.event.payload.actors[0]) === "dl-b");
+        const rep = checkOf("pass_rush_rep");
+        const margin = rep?.event.type === "CHECK" ? rep.event.payload.margin : undefined;
+        const beat = checkOf("pass_rush_beat");
+        const u = beat?.event.type === "CHECK" ? beat.event.payload.roll?.raw : undefined;
+        if (margin === undefined || margin < PUSH_WINDOW.minMargin || margin > PUSH_WINDOW.maxMargin || u === undefined) continue;
+        const b = beatTickOf(tunables, breakingTimeSeconds(tunables.passRush.beatClock!, margin, u));
+        if (b === undefined) continue;
+        const w = b - 1.0 >= 0.5 - EPS ? b - 1.0 : b - 0.5 >= 0.5 - EPS ? b - 0.5 : undefined;
+        if (w === undefined) continue;
+        const reported = play.events.some(
+          (e) => e.event.type === "CHECK" && e.event.payload.checkKind === "pass_rush_tick" && String(e.event.payload.actors[0]) === "dl-b" && Math.abs(((e.event as { tick?: number }).tick ?? -1) - w) < EPS,
+        );
+        if (reported) unlabeledWouldRegister += 1;
+      }
+    }
+    // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/e3-draft.log): 335 looks at
+    // his creation (46 under J1, 289 under the fast beat; each record of his a won rep), and 33 plays where the window
+    // without the label check would register him (6 and 27).
+    expect(lookedAtCreation).toBeGreaterThan(160);
+    expect(unlabeledWouldRegister).toBeGreaterThan(15);
   });
 
   it("rule 4 (determinism): the same seed gives the same stream and the same looks, in the same order", () => {

@@ -1800,11 +1800,11 @@ describe("ADR-004 roll accounting", () => {
       if (first?.kind !== "pocketSense") return undefined;
       return Number(/\/sight\/t(\d+\.\d)\//.exec(first.payload.roll.rngLabel)![1]);
     };
-    /** R-4's cut: the base's first roll on or after that tick (the base's whole stream when it has none there). */
+    /** R-4's cut: the base's first roll on or after that tick, a roll before the first TICK (no tick) falling before it (the base's whole stream when it has none there). */
     const cutOf = (play: Step7Play, base: ReturnType<typeof ticked>): number | undefined => {
       const t = cutTickOf(play);
       if (t === undefined) return undefined;
-      const k = base.findIndex((r) => (r.tick ?? 0) >= t - 1e-9);
+      const k = base.findIndex((r) => (r.tick ?? -1) >= t - 1e-9);
       return k < 0 ? base.length : k;
     };
     const pictured = PASS_FIXTURES.map(([name, build]) => [
@@ -1838,6 +1838,7 @@ describe("ADR-004 roll accounting", () => {
     it("the looks draw the base's stream dice roll for roll up to their cut, and add only their own family on the sight fork (30)", () => {
       let looks = 0;
       let cutPlays = 0;
+      let snapCompared = 0;
       for (const { name, arm, base, fixtures } of ARMS) {
         for (const [fixture, build] of fixtures) {
           for (let i = 0; i < SEEDS; i++) {
@@ -1851,6 +1852,8 @@ describe("ADR-004 roll accounting", () => {
             const baseRolls = ticked(without.events);
             const cut = cutOf(withLooks, baseRolls);
             if (cut !== undefined) cutPlays += 1;
+            // A play cut at the snap still compares every roll before its first tick.
+            if (cut !== undefined && cut > 0 && cutTickOf(withLooks) === 0) snapCompared += 1;
             const n = cut ?? Math.max(armRolls.length, baseRolls.length);
             expect(armRolls.slice(0, n).map((r) => [r.label, r.raw]), where).toEqual(baseRolls.slice(0, n).map((r) => [r.label, r.raw]));
             expect(without.records, where).toEqual([]);
@@ -1864,8 +1867,11 @@ describe("ADR-004 roll accounting", () => {
           }
         }
       }
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/e3-draft.log): 1,100 looks,
+      // 236 plays with a cut, 126 of them cut at the snap (398 rolls compared before their first tick).
       expect(looks).toBeGreaterThan(100);
       expect(cutPlays).toBeGreaterThan(20);
+      expect(snapCompared).toBeGreaterThan(60);
     });
 
     it("the readers draw no die of their own: after each cut no stream family is new over the base's, and some plays part from the base (32)", () => {
@@ -1951,6 +1957,7 @@ describe("ADR-004 roll accounting", () => {
       let alarms = 0;
       let cutAtMustAct = 0;
       let parted = 0;
+      let snapCompared = 0;
       for (const { name, arm, base, fixtures, looks } of ALARM_ARMS) {
         const baseKinds = new Set<string>();
         const armFamilies = new Set<string>();
@@ -1969,6 +1976,8 @@ describe("ADR-004 roll accounting", () => {
             const looksCut = looks ? cutOf(withAlarm, baseRolls) : undefined;
             const n = Math.min(first < 0 ? Infinity : first, looksCut ?? Infinity, Math.max(armRolls.length, baseRolls.length));
             expect(armRolls.slice(0, n).map((r) => [r.label, r.raw]), where).toEqual(baseRolls.slice(0, n).map((r) => [r.label, r.raw]));
+            // A play the looks cut at the snap still compares every roll before its first tick.
+            if (looksCut !== undefined && n > 0 && cutTickOf(withAlarm) === 0) snapCompared += 1;
             // Must act's pick over the table draws today's die: the base's label and face at the same place.
             if (first >= 0 && first === n && MUST_ACT_LABEL.test(armRolls[first]!.label)) {
               expect([baseRolls[first]?.label, baseRolls[first]?.raw], where).toEqual([armRolls[first]!.label, armRolls[first]!.raw]);
@@ -1990,9 +1999,12 @@ describe("ADR-004 roll accounting", () => {
       }
       // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 121 :alarm rolls, 46
       // plays cut at must act's die, 151 plays part.
+      // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/e3-draft.log): 6 plays the looks cut at the
+      // snap (20 rolls compared before their first tick).
       expect(alarms).toBeGreaterThan(50);
       expect(cutAtMustAct).toBeGreaterThan(5);
       expect(parted).toBeGreaterThan(20);
+      expect(snapCompared).toBeGreaterThan(0);
     });
 
     it("AM-4's items 5 and 6: no :alarm on must act's tick, at most one :alarm a rusher a play (34)", () => {
@@ -2759,6 +2771,7 @@ describe("ADR-004 roll accounting", () => {
       let rolls = 0;
       let cutPlays = 0;
       let parted = 0;
+      let snapCompared = 0;
       for (const { name, arm, base, fixtures } of ONE_ROLL_ARMS) {
         const baseKinds = new Set<string>();
         const armFamilies = new Set<string>();
@@ -2774,6 +2787,8 @@ describe("ADR-004 roll accounting", () => {
             const baseRolls = ticked(without.events);
             const cut = cutOf(rolled, baseRolls);
             if (cut !== undefined) cutPlays += 1;
+            // A play cut at the snap still compares every roll before its first tick.
+            if (cut !== undefined && cut > 0 && cutTickOf(rolled) === 0) snapCompared += 1;
             const n = cut ?? Math.max(armRolls.length, baseRolls.length);
             expect(armRolls.slice(0, n).map((r) => [r.label, r.raw]), where).toEqual(baseRolls.slice(0, n).map((r) => [r.label, r.raw]));
             expect(without.records, where).toEqual([]);
@@ -2798,9 +2813,12 @@ describe("ADR-004 roll accounting", () => {
       }
       // MEASURED on these seeds under ruling E (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 336
       // rolls, 99 plays with a cut, 49 parted from the base.
+      // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/e3-draft.log): 46 of the plays with a cut are
+      // cut at the snap (148 rolls compared before their first tick).
       expect(rolls).toBeGreaterThan(150);
       expect(cutPlays).toBeGreaterThan(50);
       expect(parted).toBeGreaterThan(25);
+      expect(snapCompared).toBeGreaterThan(20);
     });
 
     it("no RollDetail twice in a play, the rolls counted, nor in a game-shaped run, under the one roll alone and J10's whole tree; no later part's label but :alarm, :dodge and :contact (49)", () => {
