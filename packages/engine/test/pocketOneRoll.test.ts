@@ -954,7 +954,7 @@ function playLogged(state: MatchGameState, calls: PlayCalls, seed: string, tunab
  * from the rolls' own bands, the bull rushers' window reports and the LATE waits registered at the top of
  * a tick on the list the book was handed (the spies' `top`), and his grade from the registration that
  * stands, set anew by a registration after a return (late-1). Compares every roll, whole, at its seam;
- * every live hit's `seen` with his registration then, and every blocked catcher's with SEEN; and returns
+ * every live hit's `seen` with his registration then, and every blocked catcher's unseen (ruling G); and returns
  * what the play reached, and, in `reads` when given, what stood at each tick's reads (after the tick's
  * line battle and its rolls, before its picks: plan §2's tick order, step 3).
  */
@@ -1337,7 +1337,6 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
   it("the readers read the design's readings: ONE_ROLL_READERS on every tick, the published status, no throw held back; one read fewer exactly when a LATE man sets must act on its own tick, his grade restated from the stream (set anew after a return, late-1)", () => {
     let reads = 0;
     let penalties = 0;
-    let regraded = 0;
     const coverage: Coverage = {};
     for (const { tunables, scenarios, seeds } of [
       { tunables: s7wAt(60), scenarios: PASS_FIXTURES, seeds: 12 },
@@ -1366,17 +1365,69 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
             const want = e.forcing === "PER_RUSHER" && !e.mustActStood && grade === "LATE" ? -1 : 0;
             expect(e.lateDelta, `${where} at ${e.tick}`).toBe(want);
             if (e.lateDelta === -1) penalties += 1;
-            if (e.setter !== undefined && at.regraded.has(e.setter)) regraded += 1;
           }
         }
       }
     }
     // MEASURED on these seeds: see the stage notes (part-2.9.md; part-half-checks.md since ruling E). 1341 reads
     // and 18 penalties since ruling E (1378 and 18 at 8507bd5); late-1 moves neither, since no setter on these
-    // seeds has his grade set anew. The restatement follows 22 won dodges on J10's tree.
+    // seeds has his grade set anew (the next test plays seeds that have one). The restatement follows 22 won dodges
+    // on J10's tree.
     expect(reads).toBeGreaterThan(600);
     expect(penalties).toBeGreaterThan(8);
     expect(coverage["won dodges"] ?? 0).toBeGreaterThan(10);
+  });
+
+  it("late-1 in play: on J10's trees a setter whose grade a registration after a return set anew is met at must act, and the book's grade there is the restatement's (one read fewer on must act's own tick when it is LATE); every :dodge contest is against a man the restatement holds EARLY at its tick (SIDESTEP's grade test)", () => {
+    const DODGE = /\/rush\/t(\d+\.\d)\/([^/:]+):dodge$/;
+    let regraded = 0;
+    let regradedOwnTick = 0;
+    let dodges = 0;
+    const coverage: Coverage = {};
+    // J10's tree on the ruling G test's plays (its label) at twice its seeds, and J10's block on H0's tree with the
+    // pictured fronts on the readers test's label: the first meets setters set anew after must act stood, the second
+    // on must act's own tick.
+    for (const { tunables, scenarios, seeds, label } of [
+      { tunables: J10_TUNABLES, scenarios: PASS_FIXTURES, seeds: 120, label: "one-roll-blocked" },
+      { tunables: J10_H0_TUNABLES, scenarios: [...FRONTS, ...PICTURED], seeds: 80, label: "one-roll-reads" },
+    ] as const) {
+      for (const [fixture, build] of scenarios) {
+        for (let i = 0; i < seeds; i++) {
+          const { state, calls } = build();
+          const where = `${label} ${fixture} ${i}`;
+          const { play, calls: declared, log } = playLogged(state, calls, `${label}-${fixture}-${i}`, tunables);
+          const atReads = new Map<string, AtReads>();
+          restateOneRoll(play, { state, calls: declared, tunables, log, where }, coverage, atReads);
+          for (const e of log) {
+            if (e.kind !== "reads" || e.setter === undefined) continue;
+            const at = atReads.get(e.tick.toFixed(1));
+            if (at === undefined) throw new Error(`${where}: no restatement at ${e.tick}'s reads`);
+            const grade = at.grade.get(e.setter);
+            expect(at.registered.has(e.setter), `${where} at ${e.tick}: ${e.setter} registered`).toBe(true);
+            expect(e.setterGrade, `${where} at ${e.tick}: the book's grade, the restatement's`).toBe(grade);
+            expect(e.lateDelta, `${where} at ${e.tick}`).toBe(e.forcing === "PER_RUSHER" && !e.mustActStood && grade === "LATE" ? -1 : 0);
+            if (!at.regraded.has(e.setter)) continue;
+            regraded += 1;
+            if (!e.mustActStood) regradedOwnTick += 1;
+          }
+          for (const e of play.events) {
+            const m = e.event.type === "CHECK" && e.event.payload.checkKind === "arrival_contest" && e.event.payload.roll !== undefined ? DODGE.exec(e.event.payload.roll.rngLabel) : null;
+            if (m === null) continue;
+            const at = atReads.get(m[1]!);
+            if (at === undefined) throw new Error(`${where}: no restatement at ${m[1]}'s :dodge`);
+            expect(at.grade.get(m[2]!), `${where} at ${m[1]}: ${m[2]} dodged`).toBe("EARLY");
+            dodges += 1;
+          }
+        }
+      }
+    }
+    // MEASURED on these seeds (part-half-checks-again.md, late1-1): 12 reads whose setter's grade was set anew, each
+    // EARLY then LATE after a return, 4 of them on must act's own tick (one read fewer each); 394 :dodge contests,
+    // none against a man set anew. With the late-1 line reverted (sight.ts's `register`) the book keeps EARLY for
+    // all 12, and on J10's "bull rush" seed 17 SIDESTEP dodges a man the restatement holds LATE, so this test fails.
+    expect(regraded).toBeGreaterThan(6);
+    expect(regradedOwnTick).toBeGreaterThan(1);
+    expect(dodges).toBeGreaterThan(150);
   });
 
   it("D20's moment in play: a free runner seen EARLY at the snap has his alarm on the first tick within 1.0 s, never at the snap; every other snap alarm on the first tick; under the looks every snap alarm on the first tick", () => {
