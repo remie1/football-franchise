@@ -162,6 +162,12 @@ import { frontWithPicture, withPicture } from "./snapFixtures.js";
 import { S6_TUNABLES, withOuts } from "./step6Fixtures.js";
 import {
   ALL_OFF_S7_TUNABLES,
+  J2_TUNABLES,
+  J3_TUNABLES,
+  J4_TUNABLES,
+  J5_TUNABLES,
+  J6_TUNABLES,
+  J7_TUNABLES,
   LOOKS_FILED,
   OUTS_UNSEEN,
   S7W_TUNABLES,
@@ -859,7 +865,7 @@ describe("ADR-089 step 7, plan §2.2: in play, what the stream shows", () => {
     expect(seen).toBeGreaterThan(10);
   });
 
-  it("a tree with no looks keeps every live man's hit seen: the all-off block, pocket-1.s6, and shape S without the sight block", () => {
+  it("a tree with no looks keeps every live man's hit seen: the all-off block, pocket-1.s6, shape S without the sight block, and each part played alone on H0's tree (J2's alarm with FIRST_LOOK, J3 to J7), whose blocked catchers are seen too (step 6's SEEN)", () => {
     let hits = 0;
     for (const [tunables, fixtures] of [
       [ALL_OFF_S7_TUNABLES, PASS_FIXTURES],
@@ -878,7 +884,39 @@ describe("ADR-089 step 7, plan §2.2: in play, what the stream shows", () => {
         }
       }
     }
+    // R1's readers-5 (plan §2.2, "a part played alone keeps seen true"): each part-alone arm on H0's tree takes the
+    // part-alone path (a sight block that is not empty, with no registration that rolls), so no reader reads his
+    // sight, and its outs block is step 6's SEEN (35G's pair rule refuses UNSEEN_IF_UNREGISTERED there).
+    let alone = 0;
+    let aloneBlocked = 0;
+    for (const [name, tunables] of [
+      ["J2", J2_TUNABLES],
+      ["J3", J3_TUNABLES],
+      ["J4", J4_TUNABLES],
+      ["J5", J5_TUNABLES],
+      ["J6", J6_TUNABLES],
+      ["J7", J7_TUNABLES],
+    ] as const) {
+      expect(Object.keys(tunables.pocket.sight ?? {}).length, name).toBeGreaterThan(0);
+      expect(["LOOKS", "ONE_ROLL"], name).not.toContain(tunables.pocket.sight?.registration?.kind);
+      expect(tunables.pocket.outs?.caughtSeen, name).toBe("SEEN");
+      for (const [fixture, build] of H0_FIXTURES) {
+        for (let i = 0; i < 12; i++) {
+          const { state, calls } = build();
+          const play = playS7(state, withDeclaredAlignments(state, calls, tunables), `alone-${fixture}-${i}`, tunables);
+          for (const { hit } of hitsOf(play)) {
+            expect(hit.seen, `${name}: ${fixture} ${i}`).toBe(true);
+            if (hit.approach === "BLOCKED") aloneBlocked += 1;
+            else alone += 1;
+          }
+        }
+      }
+    }
+    // MEASURED on these seeds (part-half-checks-again.md, readers-5): 157 live men's hits and 1 blocked catcher's on
+    // the part-alone trees, each seen (60 live men's hits on the three trees above).
     expect(hits).toBeGreaterThan(50);
+    expect(alone).toBeGreaterThan(80);
+    expect(aloneBlocked).toBeGreaterThan(0);
   });
 
   it("J8 and J9 move the stream only from a tick on which their reading differs: the same play under PHYSICAL and NO_CHOICE up to that tick, and on J9's tick the play that keeps the choice throws", () => {
