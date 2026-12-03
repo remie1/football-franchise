@@ -108,12 +108,23 @@ vi.mock("../src/sim/outs.js", async (importOriginal) => {
     sideCatchOf: vi.fn((...a: Parameters<typeof real.sideCatchOf>) => {
       const result = real.sideCatchOf(...a);
       const sees = a[2].sees;
-      H.log.push({ fn: "sideCatchOf", args: a, result, snap: sees === undefined ? undefined : a[2].threats.map((t) => sees(t.rusher)) });
+      // His sight from the book, as the other spies read it, beside what the escape roll was handed.
+      const book = H.book;
+      H.log.push({
+        fn: "sideCatchOf",
+        args: a,
+        result,
+        snap: {
+          book: book === undefined ? undefined : a[2].threats.map((t) => book.sees(t.rusher)),
+          handed: sees === undefined ? undefined : a[2].threats.map((t) => sees(t.rusher)),
+        },
+      });
       return result;
     }),
     sideCatcherOf: vi.fn((...a: Parameters<typeof real.sideCatcherOf>) => {
       const result = real.sideCatcherOf(...a);
-      H.log.push({ fn: "sideCatcherOf", args: a, result });
+      const book = H.book;
+      H.log.push({ fn: "sideCatcherOf", args: a, result, snap: book === undefined ? undefined : a[3].map((t) => book.sees(t.rusher)) });
       return result;
     }),
     caughtFactsOf: vi.fn((...a: Parameters<typeof real.caughtFactsOf>) => {
@@ -134,7 +145,7 @@ import { climbLaneOpen, rankResponses } from "../src/resolve/pocketMovement.js";
 import { readCapacityPerTick } from "../src/resolve/qbRead.js";
 import type { ClimbLaneThreat } from "../src/resolve/pocketMovement.js";
 import { tiltClassOf } from "../src/resolve/contact.js";
-import { minTimeToArrival } from "../src/resolve/rushThreat.js";
+import { minTimeToArrival, nearestThreat } from "../src/resolve/rushThreat.js";
 import type { ArrivalClock, RushThreat } from "../src/resolve/rushThreat.js";
 import { rebuiltTick } from "../src/sim/contactTick.js";
 import type { RebuiltTick } from "../src/sim/contactTick.js";
@@ -627,7 +638,11 @@ function checkReaders(tunables: Tunables, where: string, reached: Record<string,
         const f = e.args[2] as { sees?: unknown; threats: readonly ArrivalClock[] };
         expect(typeof f.sees, where).toBe("function");
         const terms = e.result as SideCatchTerms;
-        const snap = e.snap as boolean[];
+        // His sight is the book's: what the escape roll was handed agrees with it on every threat (R1's readers-1).
+        const { book, handed } = e.snap as { book?: boolean[]; handed?: boolean[] };
+        if (book === undefined) throw new Error(`${where}: an escape roll under the looks before any reads`);
+        expect(handed, where).toEqual(book);
+        const snap = book;
         const side = e.args[1] as RunSide;
         const sides = (e.args[2] as { sides: ReadonlyMap<string, RunSide | undefined> }).sides;
         const onSide = f.threats.map((t) => sides.get(String(t.rusher)) === side);
@@ -638,6 +653,31 @@ function checkReaders(tunables: Tunables, where: string, reached: Record<string,
         expect(terms.term, where).toBe(sc.perLiveThreat * seenLive + sc.perUnregistered * (unseenLive.length + terms.unregistered.length));
         if (unseenLive.length > 0) bump("escape rolls with a live man he has not registered on his side");
         bump("escape rolls");
+        break;
+      }
+      case "sideCatcherOf": {
+        // The catcher's order, from the book: a live man on his side he has not registered (nearest arrival
+        // first), then a blocked man there he has not registered (card order), then the nearest threat there,
+        // then today's rule (the nearest live threat).
+        const [tun, side, terms, live, sides] = e.args as [Tunables, RunSide, SideCatchTerms, readonly ArrivalClock[], ReadonlyMap<string, RunSide | undefined>];
+        const book = e.snap as boolean[] | undefined;
+        if (book === undefined) throw new Error(`${where}: a catcher under the looks before any reads`);
+        const priority = tun.arrival.simultaneousArrivalPriority;
+        const onSide = live.filter((t) => sides.get(String(t.rusher)) === side);
+        const unseen = nearestThreat(live.filter((t, k) => sides.get(String(t.rusher)) === side && !book[k]), priority);
+        const blocked = terms.unregistered[0];
+        const nearest = nearestThreat(onSide, priority) ?? nearestThreat(live, priority);
+        const want =
+          unseen !== undefined
+            ? { kind: "LIVE", threat: unseen }
+            : blocked !== undefined
+              ? { kind: "UNREGISTERED", rusher: blocked }
+              : nearest !== undefined
+                ? { kind: "LIVE", threat: nearest }
+                : { kind: "NONE" };
+        expect(e.result, where).toEqual(want);
+        bump(unseen !== undefined ? "catchers: a live man he has not registered on his side" : `catchers: ${want.kind}`);
+        bump("catchers");
         break;
       }
       case "caughtFactsOf": {
@@ -656,7 +696,7 @@ function checkReaders(tunables: Tunables, where: string, reached: Record<string,
 }
 
 describe("ADR-089 step 7, plan §2.2: in play, each reader reads what the rule gives it, and none runs under pocket-1.s6 (P-18c)", () => {
-  it("under the switch: must act, the LATE penalty, the read status, the rebuild, the picks, the escape roll's terms and the live catcher, call by call", () => {
+  it("under the switch: must act, the LATE penalty, the read status, the rebuild, the picks, the escape roll's terms, the catcher's order and the live catcher, call by call, an escape toward a live man he has not registered and a live catcher unseen among them", () => {
     const reached: Record<string, number> = {};
     // A LATE man sets must act within half a second, so the published status is COLLAPSING or worse
     // there and a passer at the half-field rate is already at `qb.minReadsPerTick`: the penalty costs
@@ -669,7 +709,7 @@ describe("ADR-089 step 7, plan §2.2: in play, each reader reads what the rule g
       ["J1 on H0's tree", J1_H0, 12],
       ["J1 on H0's tree, no look registers", h0With(looksAt(NEVER_REGISTERS)), 8],
       ["J1 on H0's tree, every look registers", h0With(looksAt(ALWAYS)), 6],
-      ["J1 on H0's tree, a hard target", h0With(looksAt(70)), 10],
+      ["J1 on H0's tree, a hard target", h0With(looksAt(70)), 60],
       ["J8 on H0's tree", J8_H0, 4],
       ["J8 on H0's tree, no look registers", h0With(looksAt(NEVER_REGISTERS, { readPenalty: "REGISTERED_ONLY" })), 6],
       ["J9 on H0's tree", J9_H0, 4],
@@ -689,12 +729,12 @@ describe("ADR-089 step 7, plan §2.2: in play, each reader reads what the rule g
         }
       }
     }
-    // MEASURED on these seeds: see the stage notes (part-2.2.md, part-2.3.md). Two things are not
-    // reached in play here and are held by the unit tests above: an escape toward a live man he has
-    // not registered (the side is `breakSide`'s; since 2.3 it reads the men he has registered, and
-    // still no escape on these fixtures went to a side with a live man he had not), and so a live
-    // catcher he had not seen; and a must act first set by the rebuild (a shed follows an arrival,
-    // which has set it).
+    // MEASURED on these seeds: see the stage notes (part-2.2.md, part-2.3.md; part-half-checks-again.md since R1's
+    // readers-1). The hard target on 60 seeds reaches what 10 did not: an escape toward a live man he has not
+    // registered ("front +2, pictured", seeds 42 and 47; `breakSide` reads only the men he has registered since 2.3,
+    // so a man he has not can stand on the side he breaks to) and a live catcher he had not seen (seed 47). One
+    // thing is not reached in play here and is held by the unit tests above: a must act first set by the rebuild
+    // (a shed follows an arrival, which has set it).
     for (const k of [
       "ticks with a man he has not registered on the list",
       "LATE penalties",
@@ -708,7 +748,11 @@ describe("ADR-089 step 7, plan §2.2: in play, each reader reads what the rule g
       "picks",
       "picks with a man he has not registered on the list",
       "escape rolls",
+      "escape rolls with a live man he has not registered on his side",
+      "catchers",
+      "catchers: a live man he has not registered on his side",
       "live catchers seen",
+      "live catchers unseen",
     ]) {
       expect(reached[k] ?? 0, `${k}: ${JSON.stringify(reached)}`).toBeGreaterThan(0);
     }
