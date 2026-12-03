@@ -810,13 +810,15 @@ describe("ADR-089 step 7, 2.5: SLIDE_POCKET in play (J4, J2RW, under the looks, 
     expect(seen.push + seen.pending).toBeGreaterThan(0);
   });
 
-  it("slide-sooner: under the looks each man brought sooner is live, on the side he slides to, one no look has registered, one tick sooner and never before the next tick; without the looks no slide brings anyone sooner", () => {
+  it("slide-sooner: under the looks each man brought sooner is live, on the side he slides to, one no look has registered, one tick sooner and never before the next tick; without a registration that rolls no slide brings anyone sooner", () => {
     let sooner = 0;
     const own = SOONER_ARMS.flatMap((arm) => arm.fixtures.flatMap(([fixture, build]) => Array.from({ length: 300 }, (_, i) => played(arm, fixture, build, `slide-sooner-${i}`))));
     for (const p of [...corpus(), ...own]) {
       for (const s of slidesOf(p)) {
         const run = runAfter(p.events, s.at);
         const brought = run.filter((x) => x.state === "TRAVELLING");
+        // Slide-sooner needs a registration that rolls (LOOKS or ONE_ROLL). This corpus has no ONE_ROLL arm, so
+        // every arm that is not LOOKS has none; the branch holds only while that stays so.
         if (p.arm.kind !== "LOOKS") {
           expect(brought, p.where).toEqual([]);
           continue;

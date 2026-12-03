@@ -1075,7 +1075,7 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
     expect(next.afterLostDodgeShed).toBeGreaterThan(2);
   });
 
-  it("no :contact for a NEVER man: his contest comes with no pick, unseen (QB_HIT seen false), and only under the looks; every man with a pick is seen at his hit", () => {
+  it("no :contact for a NEVER man: his contest comes with no pick, unseen (QB_HIT seen false), and only under a registration that rolls (this corpus's one is the looks); every man with a pick is seen at his hit", () => {
     const n = { never: 0 };
     for (const p of corpus()) {
       const picks = picksOf(p);
@@ -1084,7 +1084,8 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
         if (act.kind === "PICK") continue;
         // A contest with no pick of his own on its tick.
         expect(picks.some((x) => x.rusher === act.rusher && near(x.tick, act.tick)), p.where).toBe(false);
-        expect(p.arm.looks, `${p.where}: a contest with no choice without the looks`).toBe(true);
+        // A man he has not registered needs a registration that rolls; this corpus has no ONE_ROLL arm, so here it is the looks.
+        expect(p.arm.looks, `${p.where}: a contest with no choice without a registration that rolls`).toBe(true);
         expect(hit?.seen, p.where).toBe(false);
         n.never += 1;
       }

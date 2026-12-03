@@ -257,15 +257,19 @@ export function forcesDecision(tunables: Tunables, status: PocketStatusRung): bo
  *
  * Two minima, because "an unseen rusher does not force at half a second; his arrival does"
  * (ADR-089 §4.3): `minTtaRegistered` is the nearest registered threat's time to arrival and
- * `minTtaAll` every threat's, `undefined` when there is none. Under step 7's sight (`pocket.sight`
- * with the LOOKS registration; `sim/sight.ts`, step-7 plan §2.2) the first is the minimum over the
- * threats he has registered, at both call sites (`sim/passPlay.ts`'s tick and `sim/contactTick.ts`'s
- * rebuild after a shed), while the second stays every threat's. A LATE man is one a look registered
- * with half a second or less left (AM-4), so he sets must act as soon as he is registered and on the
- * tick's list (on the tick of the look, for a look at the top of a tick); a man no look has
- * registered never sets it at the half second, and his arrival still does, through the second.
- * Without the book (every bundle before step 7, the part-alone arms, the all-off tree) every threat
- * counts as registered, so the caller passes the same `minTimeToArrival(threats, tick)` twice.
+ * `minTtaAll` every threat's, `undefined` when there is none. Under step 7's sight with a
+ * registration that rolls (`pocket.sight` with LOOKS or ONE_ROLL; `sim/sight.ts`, step-7 plan §2.2
+ * and §2.9) the first is the minimum over the threats he has registered at that moment, at both call
+ * sites (`sim/passPlay.ts`'s tick and `sim/contactTick.ts`'s rebuild after a shed), while the second
+ * stays every threat's. A LATE man is one registered with half a second or less left (by a look under
+ * LOOKS, AM-4; under ONE_ROLL by the roll's LATE band, registered from his half second), so he sets
+ * must act as soon as he is registered and on the tick's list (under LOOKS on the tick of the look,
+ * for a look at the top of a tick); a man he has not registered at that moment (no look, no roll and
+ * no push window has registered him, or he came round behind and nothing has registered him again)
+ * never sets it at the half second, and his arrival still does, through the second. Without a
+ * registration that rolls (every bundle before step 7, FIRST_LOOK, the part-alone arms, the all-off
+ * tree) every threat counts as registered, so the caller passes the same
+ * `minTimeToArrival(threats, tick)` twice.
  *
  * Pure, and it draws no die.
  */

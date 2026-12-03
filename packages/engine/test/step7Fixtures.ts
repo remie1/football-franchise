@@ -36,10 +36,12 @@
  * the filed tables with its men, the slide and the sidestep they name), on H0's tree and on
  * `S7W_TUNABLES`; `SIGHT_SLIDE_TIE` is a test block with no arm (the filed tables for every man, the
  * slide, the sidestep and D15's tie), and `SIGHT_LOOKS_SLIDE` the looks with the slide (slide-sooner
- * arises only under the looks). `SIGHT_J5` is arm J5's (the step-up sized by the drop alone,
+ * arises only under a registration that rolls, LOOKS or ONE_ROLL). `SIGHT_J5` is arm J5's (the step-up
+ * sized by the drop alone,
  * `STEP_UP_SIZING_FILED`), `J5_TUNABLES` on H0's tree and `J5W_TUNABLES` on `S7W_TUNABLES`;
  * `SIGHT_LOOKS_STEP_UP` is a test block with no arm, the looks with the step-up sizing (a step-up
- * brings an unregistered THROUGH man to the next tick only under the looks). `SIGHT_J7` is arm J7's
+ * brings an unregistered THROUGH man to the next tick only under a registration that rolls, LOOKS or
+ * ONE_ROLL). `SIGHT_J7` is arm J7's
  * (the rating signs alone), `J7_TUNABLES` on H0's tree and `J7W_TUNABLES` on `S7W_TUNABLES`;
  * `SIGHT_J0_BUILT` is J0's block without the signs, the tree the signs are paired against.
  * `SIGHT_ONE_ROLL` is revision 2's one roll alone (a test block, no arm) and `SIGHT_J10` arm J10's block
