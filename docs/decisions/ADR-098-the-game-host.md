@@ -202,6 +202,7 @@ unchanged.
   spec leans.
 - 2026-12-03 15:32Z, the owner (card): §3, both from one codebase.
 - 2026-12-03 15:32Z, the owner (typed): "Yes for X1, H1 to H4".
+- 2026-12-03 19:46Z, the owner (typed): "Yes, make H5."
 
 ## Build record
 
@@ -220,3 +221,22 @@ unchanged.
   R5); growth, injuries and mood off; `legacy` rules. Contract numbers stay off the roster view until
   franchise hands a cap hit. The new-franchise screen needs the league's teams before a franchise
   exists; a command for that is a small contracts addition to put to the owner at S2.
+- **H5** (`5df26c3`): `LIST_TEAMS { seed }` answered by `TEAMS`, the seed's teams with conference and
+  division, before any franchise exists; the host builds the league from the seed and keeps nothing.
+- **S2** (`apps/game/src/shell/`, `apps/game/worker/hostWorker.ts`): the host runs in a module worker;
+  the screens send commands and draw the replies, importing only `@ff/contracts`. The start screen
+  (Continue from the autosave, New franchise, Load a save file, Settings, the game viewer and news as
+  a side door); Settings (this computer's: autosave, tips, text size, look, reduced motion, the dice
+  view; kept in local storage); the five new-franchise steps; the building: the desk bar with
+  Advance, your desk (next and last game, who does what with the training campaign's locks), and the
+  schedule, standings, roster and depth chart windows. Saves stay in IndexedDB (about 3.6 MB each)
+  and download as a file. The dev and preview servers send the cross-origin isolation headers S4's
+  caller needs. The old viewer is `ViewerApp`, reached from the start screen or `?game`/`?news`.
+  Tests: `apps/game/test/shell.test.ts` (the client's command pairing, the words, settings,
+  grouping teams); driven in Chromium from start to week 3 and back to Continue, desktop and phone
+  width, no console errors and no sideways scroll.
+- **Limits of S2, named:** nothing can be changed yet: the depth chart is view-only (user depth
+  charts need franchise to keep them, since made-up squads are rebuilt from the seed), and play-calling
+  shows as opened to you but stays with the staff until S4. The coach is a name only (age, background
+  and personality are not in the contracts). Scores run high because the engine is still being tuned
+  (the pocket fix).
