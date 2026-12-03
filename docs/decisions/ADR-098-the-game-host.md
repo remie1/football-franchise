@@ -4,8 +4,8 @@
 - **Proposed by:** Orchestrator, for a new package `packages/host` (`@ff/host`), `apps/game`
   (`ui-layout`), `contracts` (the host's messages) and `calibration` (one inert hook, §6.3).
   Thread "Plan the game interface and first-season tutorial".
-- **Status:** proposed. The owner ruled the plan's questions on 2026-12-03 02:34Z (§2). Open: how
-  the game ships (§3, a decision card in the thread); the import exception X1 (§5) and contracts
+- **Status:** proposed. The owner ruled the plan's questions on 2026-12-03 02:34Z (§2). Ruled since: how the game
+  ships (§3: both, from one codebase). Open: the import exception X1 (§5) and contracts
   edits H1-H4 (§7) each wait for the owner's typed yes. Nothing is built.
 - **Proposal doc (plain words, as put to the owner):**
   https://claude.ai/artifact/CsePiySZL6XU9YiZYGmT9o
@@ -51,22 +51,27 @@ screens what they may show. That is the game host.
 | Q5 Mock-up or straight to building | **Straight to this ADR and the game host** |
 | Spec #8's open questions 1-3 | **The spec's leans**: dense tables with roomy story scenes; a handful of rooms first; the debug view as a hidden switch |
 
-## 3. How the game ships (open: decision card)
+## 3. How the game ships (ruled 2026-12-03 15:32Z: both, from one codebase)
 
-Three options were put to the owner. My pick is (a).
+The owner wants a Steam release (which needs an installed desktop program), the widest reach
+(a free browser version that sports media can link or embed), and later a free weekly online mode
+played with other managers, as a funnel to the full game. Ruled: **one codebase, shipped two ways.**
 
-- **(a) Electron desktop app.** The host runs in a Node process inside the app. It reuses today's
-  season code as it is (`node:fs` included), reads the league file from disk and writes real save
-  files. Least porting.
-- **(b) Tauri desktop app.** A smaller download, but the host must run inside the page (no Node),
-  so everything it reads must first be made browser-safe; builds need Rust.
-- **(c) Browser tab now, desktop later.** The July plan. Same porting as (b); saves go through
-  browser storage or downloads.
+- **The host is browser-safe.** It runs in a web worker in a page, with no `node:` imports. Files
+  come in as text (the league file, a save) and go out as text; reading and writing disk stays in
+  the shells around it. Only the command-line entry points (`season/main.ts` and the other
+  `*Main.ts` files) touch the disk today, so the season code the host calls is expected to need
+  little or no change; S1 checks it with a browser-bundle build in CI.
+- **Browser build:** the Vite page plus the host's worker. Saves go to browser storage, with
+  download and upload of a save file.
+- **Desktop build (Steam):** the same page and worker inside a desktop wrapper (Electron, Tauri or
+  NW.js, chosen at S5), which adds real save files and the store's features. Desktop-only extras
+  (heavy local voices) can be added there later.
+- **Online mode (later, unruled):** a server runs the same host in Node; determinism (§4) means
+  every manager sees the same games from the same seed and recorded choices.
 
-**The rest of this ADR holds under all three.** The host speaks only messages (§4), so where it
-runs is a transport choice. Under (a) the development setup is the same Node host reached from the
-Vite dev page over a local socket, so the owner can try screens in a browser before any installer
-exists.
+The options put earlier (Electron with a Node host; Tauri; browser now, desktop later) are replaced
+by this ruling.
 
 ## 4. The design: the screens send commands, the host sends views
 
@@ -107,8 +112,8 @@ as Charter Amendment 15:
   `FourthDownRequest`, `CoinTossRequest` (types only).
 
 Held by a surface test in `host/test/`, as `calibration/test/attributesSurface.test.ts` holds
-calibration's. Nothing imports `host` except `apps/game`'s shell process under (a), and that only
-starts it and passes messages; it imports no host code into the screens.
+calibration's. Nothing imports `host` except the worker entry that `apps/game` starts; the screens import no
+host code and only pass messages.
 
 **Later (unruled, after the pocket fix):** move the season runner and the CPU caller out of
 calibration into a package of their own, so the host reads no measuring package. Not now: moving
@@ -124,10 +129,11 @@ from the player. The engine cannot tell the difference, so nothing in it changes
 
 ### 6.2 How the game waits for you
 
-The engine's question is synchronous, so the game runs in a worker thread. When the user's team
-needs a call, the human caller posts a prompt to the screen and the worker sleeps
-(`Atomics.wait` on a shared buffer) until the screen's `CALL` answer arrives. Node worker threads
-support this directly; a page needs cross-origin isolation, which the app's own server sets.
+The engine's question is synchronous, so the game runs in a worker. When the user's team needs a
+call, the human caller posts a prompt to the screen and the worker sleeps (`Atomics.wait` on a
+shared buffer) until the screen's `CALL` answer arrives. A page needs cross-origin isolation for
+this (two response headers, which our own pages and the desktop wrapper set); Node worker threads
+support it directly.
 
 - **The prompt** shows the situation and **the coordinator's call** (the CPU caller's answer to the
   same request, made with the same seeded `rng`, so asking does not move any other roll), plus the
@@ -165,7 +171,7 @@ not reading the tree.
 | S2 | Dev transport and the shell screens: start, settings, new franchise, hub with Advance, schedule, standings, roster, depth chart (plain office look) | H2 |
 | S3 | Gameday from the schedule: today's viewer, restyled to the broadcast look | none |
 | S4 | The human caller and the clipboard screen (§6) | H3, H4, §6.3 |
-| S5 | The desktop package, if §3 rules (a) or (b) | §3 |
+| S5 | The desktop package for Steam (wrapper chosen then) | none |
 | S6 | Training campaign part 1: Harlan, the unlocks, camp to the trade deadline; press conference and player-talk screens | its own ADR or a Spec #13 revision |
 
 ## Conjoined mechanisms
@@ -193,4 +199,5 @@ unchanged.
 - 2026-12-03 02:34Z, the owner: Q2 keep the story; Q3 play-calling in week 1, built at the same time
   if it can be; Q4 plain screens first; Q5 straight to this ADR and the host; Spec #8 Q1-Q3 as the
   spec leans.
-- Open: §3 (card), X1 (typed yes), H1-H4 (typed yes).
+- 2026-12-03 15:32Z, the owner (card): §3, both from one codebase.
+- Open: X1 (typed yes), H1-H4 (typed yes).
