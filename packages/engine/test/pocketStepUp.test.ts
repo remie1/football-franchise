@@ -2,7 +2,8 @@
  * ADR-089 step 7, PART 2.6 (step-7 plan §2.6; ADR:833, :843, :1096; D22; AM-20 `stepUp`; critique 2 item
  * 7): THE STEP-UP SIZED BY THE DROP, behind `pocket.sight` with `stepUpSizing` (arm J5, the sizing alone,
  * on H0's tree and as a block on the shape-S test tree, S7W, which reads the INTERIOR lane; the sizing
- * under the looks, where a step-up can meet a THROUGH man he has not registered; the looks at a hard
+ * under the looks, where a step-up can meet a THROUGH man he has not registered, alone and with the
+ * sidestep on H0's tree, where a man he dodged comes from BEHIND and shuts no lane; the looks at a hard
  * stand-in target with the sizing, alone and with the sidestep). pocket-1.s7 and every filed step-7 arm
  * run H0's tree with the FRONT lane (calibration's `step7OverlayWith` spreads the s5a overlay's
  * `climbLane` FRONT).
@@ -12,21 +13,24 @@
  *    every pair of approach and alignment, registered or not, dodged or not, against the plan's own
  *    words); the cut at the clock (`stepUpDelayed`); the next tick (`stepUpNextTick`). The FRONT lane
  *    and a man he dodged (`climbLaneOpen` with `behind`) are in `climbLaneFront.test.ts`.
- * 2. In play, read off the stream, the walk's calls and the book through pass-through spies (nothing
- *    changed): at each STEP_UP every man live at it whose threat its own tick did not create is walked
+ * 2. In play, read off the stream, the walk's calls, the pressure updates and the book through
+ *    pass-through spies (nothing changed but a test's step-up size in one corpus, `stepUpDelaySeconds`
+ *    spied): at each STEP_UP every man live at it whose threat its own tick did not create is walked
  *    once, by the plan's table, and the run of RUSH_THREATs right after the decision is the walk's own,
  *    man for man, and nothing else; the size by the card's drop; the cut at the clock, so no step-up
- *    retires a man (with a corpus of its own, the two fixtures whose late threats reach the clock);
- *    no walk on the creation tick; every pair of approach and alignment met at a step-up
+ *    retires a man (with a corpus of its own, the two fixtures whose late threats reach the clock, also
+ *    played at a size no card gives); no walk on the creation tick, and the look a created ARC man gets
+ *    under the looks; every pair of approach and alignment met at a step-up
  *    walked or not as the table says (the rare pairs reached by turning the approach card's answers in
  *    a test, `threatApproachOf` spied; INTERIOR ARC only so, as no row of the approach card gives an
  *    INTERIOR man ARC, approach.ts about :60 and :84); STEP_UP only with the climb lane open; an ARC
- *    man climbed under comes back from BEHIND with his pressure reset; `proof:no-sack-after-step-up`
+ *    man climbed under comes back from BEHIND; the walk resets the pressure of every man it DELAYs and
+ *    of no other, and with the reset off a play parts only after it; `proof:no-sack-after-step-up`
  *    (`s7.stepUpSack`), the walk's half; J5 is H0 up to its first STEP_UP; the gate; the same stream
  *    twice (rule 4).
  *
- * The counts each test asserts a floor for are MEASURED on these seeds when the test was written (the
- * stage note, part-2.6.md, gives them).
+ * The counts each test asserts a floor for are MEASURED on these seeds (first in the stage note,
+ * part-2.6.md); each count's comment gives the date and the kept log it was last measured in.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -37,6 +41,10 @@ const H = vi.hoisted(() => ({
   /** The card's rushers of the play being played, whom the book is asked about at each walk. */
   men: [] as unknown[],
   relabel: undefined as undefined | ((natural: string, alignment: string) => string),
+  /** The pressure updates and the walk's calls, in the order the pass play made them (`{ kind: "pressure" }` and `{ kind: "walk" }`). */
+  timeline: [] as unknown[],
+  /** A test's step-up size in seconds in place of the card's (`stepUpDelaySeconds`), for the corpus played at a size no card gives (`sizedCorpus`). */
+  size: undefined as undefined | number,
 }));
 
 vi.mock("../src/sim/sight.js", async (importOriginal) => {
@@ -54,6 +62,19 @@ vi.mock("../src/sim/sight.js", async (importOriginal) => {
       const book = H.books.at(-1) as import("../src/sim/sight.js").SightBook | undefined;
       const sees = book === undefined ? undefined : new Map(H.men.map((m) => [String(m), book.sees(m as import("@ff/contracts").PlayerId)]));
       H.walks.push({ man: a[1], result, sees });
+      H.timeline.push({ kind: "walk" });
+      return result;
+    }),
+    stepUpDelaySeconds: vi.fn((...a: Parameters<typeof real.stepUpDelaySeconds>) => H.size ?? real.stepUpDelaySeconds(...a)),
+  };
+});
+vi.mock("../src/resolve/pocket.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/resolve/pocket.js")>();
+  return {
+    ...real,
+    advancePressure: vi.fn((current: number, update: Parameters<typeof real.advancePressure>[1]) => {
+      const result = real.advancePressure(current, update);
+      H.timeline.push({ kind: "pressure", rusher: String((update as unknown as { check: { actors: readonly unknown[] } }).check.actors[0]), current, result });
       return result;
     }),
   };
@@ -71,13 +92,13 @@ vi.mock("../src/resolve/approach.js", async (importOriginal) => {
 
 import { playerId } from "@ff/contracts";
 import type { MatchEventEnvelope } from "@ff/contracts";
-import type { ThreatApproach } from "../src/events.js";
+import type { Step7Recorder, ThreatApproach } from "../src/events.js";
 import { simulatePassPlay } from "../src/index.js";
 import { fromOf } from "../src/resolve/approach.js";
 import type { RushThreat } from "../src/resolve/rushThreat.js";
 import { simulatePassPlayWith } from "../src/sim/passPlay.js";
 import { stepUpDelaySeconds, stepUpDelayed, stepUpNextTick, stepUpWalkOf } from "../src/sim/sight.js";
-import type { StepUpMan, StepUpWalkKind } from "../src/sim/sight.js";
+import type { SightBook, StepUpMan, StepUpWalkKind } from "../src/sim/sight.js";
 import { DEFAULT_TUNABLES } from "../src/tunables.js";
 import type { Tunables } from "../src/tunables.js";
 import type { MatchGameState, PlayCalls, RushAlignment } from "../src/types.js";
@@ -108,6 +129,8 @@ afterEach(() => {
   H.walks.length = 0;
   H.men = [];
   H.relabel = undefined;
+  H.timeline.length = 0;
+  H.size = undefined;
 });
 
 type Kind = StepUpWalkKind;
@@ -317,14 +340,27 @@ const HARD_W_SS_ARM: Arm = {
   looks: true,
   lane: "INTERIOR",
 };
+/**
+ * The looks (LOOKS_FILED, at the stand-in target) with the sizing and the sidestep on H0's tree: the FRONT lane,
+ * where a man he dodged comes from BEHIND and shuts no lane, so a step-up can meet him registered or not (the
+ * side review of 2.6, walk-6).
+ */
+const SS_ARM: Arm = {
+  name: "the looks with the sizing and the sidestep on H0's tree",
+  tunables: sighted(S7_TUNABLES, { ...SIGHT_LOOKS_STEP_UP, sidestep: SIDESTEP_FILED }),
+  base: sighted(S7_TUNABLES, { ...SIGHT_LOOKS, sidestep: SIDESTEP_FILED }),
+  fixtures: H0_FIXTURES,
+  looks: true,
+  lane: "FRONT",
+};
 const UNDER_CENTER: readonly Arm[] = [
   { ...J5_ARM, name: "J5 on H0's tree, under center", fixtures: atDrop(H0_FIXTURES, 7.0) },
   { ...J5W_ARM, name: "J5's block on the shape-S test tree (INTERIOR lane), under center", fixtures: atDrop(S_FIXTURES, 7.0) },
 ];
 /** The arms played as built. */
-const ARMS: readonly Arm[] = [J5_ARM, J5W_ARM, LOOKS_ARM, HARD_ARM, HARD_W_ARM, HARD_W_SS_ARM, ...UNDER_CENTER];
+const ARMS: readonly Arm[] = [J5_ARM, J5W_ARM, LOOKS_ARM, HARD_ARM, HARD_W_ARM, HARD_W_SS_ARM, SS_ARM, ...UNDER_CENTER];
 /** The arms played again with the approach card's answers turned (`relabelFor`). */
-const RELABELLED: readonly Arm[] = [J5_ARM, J5W_ARM, HARD_ARM, HARD_W_ARM, HARD_W_SS_ARM];
+const RELABELED: readonly Arm[] = [J5_ARM, J5W_ARM, HARD_ARM, HARD_W_ARM, HARD_W_SS_ARM, SS_ARM];
 const SEEDS = 40;
 
 /** One `stepUpWalkOf` call: the man as the walk read him, its answer, and whom the book saw then. */
@@ -333,6 +369,8 @@ interface WalkCall {
   readonly result: Kind;
   readonly sees: ReadonlyMap<string, boolean> | undefined;
 }
+/** One entry of the play's timeline: a pressure update (`advancePressure`, the man's counter before and after) or one walk call. */
+type TimelineEntry = { readonly kind: "pressure"; readonly rusher: string; readonly current: number; readonly result: number } | { readonly kind: "walk" };
 interface Played {
   readonly arm: Arm;
   readonly where: string;
@@ -340,10 +378,15 @@ interface Played {
   readonly seed: string;
   readonly build: Build;
   readonly drop: number;
-  readonly relabelled: boolean;
+  /** A test's step-up size (`H.size`) the play was played at, in place of the card's; undefined for the card's own. */
+  readonly size: number | undefined;
+  readonly relabeled: boolean;
   readonly events: readonly MatchEventEnvelope[];
   readonly records: readonly Step7Record[];
   readonly walks: readonly WalkCall[];
+  readonly timeline: readonly TimelineEntry[];
+  /** At each `:return` look's record, whether the book saw him then. */
+  readonly atReturn: readonly { readonly label: string; readonly sees: boolean }[];
 }
 
 const APPROACHES: readonly ThreatApproach[] = ["ARC", "THROUGH", "FREE", "PUSH"];
@@ -358,28 +401,45 @@ const relabelFor =
   (natural: string, alignment: string): string =>
     APPROACHES[(i + APPROACHES.indexOf(natural as ThreatApproach) + (alignment === "EDGE" ? 0 : 2)) % APPROACHES.length]!;
 
-/** One play under step 7's petitions, its alignments declared, the walk's calls and the book read at each. */
+/**
+ * One play under step 7's petitions, its alignments declared, the walk's calls and the book read at each, the
+ * pressure updates and walk calls in order, and the book read at each `:return` look. `H.size`, when a test sets
+ * it, stands in for the card's step-up size.
+ */
 function played(arm: Arm, fixture: string, build: Build, seed: string, relabel?: number): Played {
   H.books.length = 0;
   H.walks.length = 0;
+  H.timeline.length = 0;
   const { state, calls } = build();
   const declared = withDeclaredAlignments(state, calls, arm.tunables);
   H.men = declared.defense.rush.map((r) => r.rusher);
   H.relabel = relabel === undefined ? undefined : relabelFor(relabel);
   const r = recorder7();
+  const atReturn: { label: string; sees: boolean }[] = [];
+  const recorder: Step7Recorder = {
+    ...r,
+    pocketSense: (payload, at) => {
+      r.pocketSense(payload, at);
+      if (payload.roll.rngLabel.endsWith(":return")) atReturn.push({ label: payload.roll.rngLabel, sees: (H.books.at(-1) as SightBook).sees(payload.actors[1]!) });
+    },
+  };
+  const size = H.size;
   try {
-    const { events } = simulatePassPlayWith(state, declared, seed, arm.tunables, { petitions: GRANTED_S7, step7Recorder: r });
+    const { events } = simulatePassPlayWith(state, declared, seed, arm.tunables, { petitions: GRANTED_S7, step7Recorder: recorder });
     return {
       arm,
-      where: `${arm.name} ${fixture} ${seed}${relabel === undefined ? "" : ", relabelled"}`,
+      where: `${arm.name} ${fixture} ${seed}${relabel === undefined ? "" : ", relabeled"}${size === undefined ? "" : `, sized ${size.toFixed(1)} s`}`,
       fixture,
       seed,
       build,
       drop: declared.offense.dropDepthYards,
-      relabelled: relabel !== undefined,
+      size,
+      relabeled: relabel !== undefined,
       events,
       records: [...r.records],
       walks: [...(H.walks as WalkCall[])],
+      timeline: [...(H.timeline as TimelineEntry[])],
+      atReturn,
     };
   } finally {
     H.relabel = undefined;
@@ -387,18 +447,18 @@ function played(arm: Arm, fixture: string, build: Build, seed: string, relabel?:
 }
 
 let naturalCache: readonly Played[] | undefined;
-/** Every arm's plays as built, once (about 4,300 plays). */
+/** Every arm's plays as built, once (4,880 plays: SEEDS, 40 a fixture, CHOSEN; the plays INFERRED by arithmetic). */
 function natural(): readonly Played[] {
   naturalCache ??= ARMS.flatMap((arm) => arm.fixtures.flatMap(([fixture, build]) => Array.from({ length: SEEDS }, (_, i) => played(arm, fixture, build, `step-up-${i}`))));
   return naturalCache;
 }
-let relabelledCache: readonly Played[] | undefined;
-/** The relabelled arms' plays, once (about 2,700 plays; the fixture's name is in the seed, so the turns fall on different plays fixture by fixture). */
-function relabelled(): readonly Played[] {
-  relabelledCache ??= RELABELLED.flatMap((arm) =>
+let relabeledCache: readonly Played[] | undefined;
+/** The relabeled arms' plays, once (3,240 plays: SEEDS, 40 a fixture, CHOSEN; the plays INFERRED by arithmetic; the fixture's name is in the seed, so the turns fall on different plays fixture by fixture). */
+function relabeled(): readonly Played[] {
+  relabeledCache ??= RELABELED.flatMap((arm) =>
     arm.fixtures.flatMap(([fixture, build]) => Array.from({ length: SEEDS }, (_, i) => played(arm, fixture, build, `step-up-turned-${fixture}-${i}`, i))),
   );
-  return relabelledCache;
+  return relabeledCache;
 }
 /**
  * The clock's cut is rare on the fixtures: an arrival must stand within one size of clock.maxTick when he
@@ -419,8 +479,33 @@ function cutCorpus(): readonly Played[] {
   cutCache ??= CUT_ARMS.flatMap((arm) => arm.fixtures.flatMap(([fixture, build]) => Array.from({ length: CUT_SEEDS }, (_, i) => played(arm, fixture, build, `step-up-${i}`))));
   return cutCache;
 }
+/**
+ * A step-up size no card gives (6.0 s, CHOSEN, a test value; `stepUpDelaySeconds` spied), so that every DELAY
+ * is cut to end at clock.maxTick (the side review of 2.6, size-3). It was chosen so that a second step-up
+ * would meet men the first had carried to the clock, and it meets none (MEASURED, 2026-12-03): 0 on these
+ * plays (step7/fix410/build/logs/eng-b/measure/e5-stepup-2.log), and 0 on J5's fixtures on H0's tree, the
+ * fallback, and on five more of this file's arms, at 6.0 s and 200 seeds a fixture
+ * (step7/fix410/build/logs/eng-b/mutant/e5-scan-size.log). In the eight plays with two step-ups read in
+ * step7/fix410/build/logs/eng-b/mutant/e5-scan-size2.log, every man the first step-up carried to the clock
+ * won a rep before the second, and that rep's sooner arrival replaced the clock's (`soonerThreat`). The cut
+ * test meets its man already at the clock on a relabeled play at the card's size.
+ */
+const TEST_SIZE = 6.0;
+let sizedCache: readonly Played[] | undefined;
+/** The cut corpus's arms and fixtures played at `TEST_SIZE`, once (1,200 plays: CUT_SEEDS, 200 a fixture, CHOSEN; INFERRED arithmetic). */
+function sizedCorpus(): readonly Played[] {
+  if (sizedCache === undefined) {
+    H.size = TEST_SIZE;
+    try {
+      sizedCache = CUT_ARMS.flatMap((arm) => arm.fixtures.flatMap(([fixture, build]) => Array.from({ length: CUT_SEEDS }, (_, i) => played(arm, fixture, build, `step-up-${i}`))));
+    } finally {
+      H.size = undefined;
+    }
+  }
+  return sizedCache;
+}
 const baseCache = new Map<string, readonly MatchEventEnvelope[]>();
-/** The same play on the arm's tree without the sizing (as built, never relabelled). */
+/** The same play on the arm's tree without the sizing (as built, never relabeled). */
 function baseOf(p: Played): readonly MatchEventEnvelope[] {
   let events = baseCache.get(p.where);
   if (events === undefined) {
@@ -549,12 +634,13 @@ interface Walked {
  * Every STEP_UP of a play under the sizing, checked man by man against the plan's table: the walk read each
  * man live at it whose threat its tick did not create, once (its calls, in any order, are those men with
  * their registration as the book stood and their dodges), and the run right after the decision is the
- * walk's publications and nothing else: a DELAY by the card's size, cut to end at clock.maxTick (published
- * DELAYED unless the cut leaves him where he was), a NEXT_TICK to the tick after (published TRAVELLING unless
- * he is already due by then), each keeping the threat's own rollRef. Returns the men walked.
+ * walk's publications and nothing else: a DELAY by the card's size (or the test's, `p.size`), cut to end at
+ * clock.maxTick (published DELAYED unless the cut leaves him where he was), a NEXT_TICK to the tick after
+ * (published TRAVELLING unless he is already due by then), each keeping the threat's own rollRef. Returns the
+ * men walked.
  */
 function walksOf(p: Played): Walked[] {
-  const size = SIZE_BY_DROP.get(p.drop);
+  const size = p.size ?? SIZE_BY_DROP.get(p.drop);
   if (size === undefined) throw new Error(`${p.where}: a drop of ${p.drop} yards the plan does not name`);
   const maxTick = p.arm.tunables.clock.maxTick;
   const step = p.arm.tunables.clock.tickStepSeconds;
@@ -632,7 +718,7 @@ function horizonSack(events: readonly MatchEventEnvelope[], t: Tunables): boolea
 describe("ADR-089 step 7, 2.6: the step-up sized by the drop in play (J5, its block on the shape-S test tree, under the looks)", () => {
   it("at each STEP_UP every man live at it whose threat its tick did not create is walked once by the plan's table, and the run right after the decision is the walk's own publications, man for man, and nothing else", () => {
     const counts = { plays: 0, climbs: 0, read: 0, moved: 0, delayed: 0, nextTick: 0, none: 0 };
-    for (const p of [...natural(), ...relabelled()]) {
+    for (const p of [...natural(), ...relabeled()]) {
       counts.plays += 1;
       counts.climbs += climbsOf(p.events).length;
       for (const w of walksOf(p)) {
@@ -645,12 +731,13 @@ describe("ADR-089 step 7, 2.6: the step-up sized by the drop in play (J5, its bl
       // The sizing alone writes no step-7 record (no look, no SLIDE_POCKET, no SIDESTEP).
       if (!p.arm.looks) expect(p.records, p.where).toEqual([]);
     }
-    // MEASURED: 7,000 plays, 1,138 STEP_UPs, 249 men read, 181 moved (162 DELAY, 30 NEXT_TICK, 57 NONE).
-    expect(counts.climbs).toBeGreaterThan(500);
-    expect(counts.moved).toBeGreaterThan(90);
-    expect(counts.delayed).toBeGreaterThan(80);
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-b/measure/e5-stepup-2.log): 8,120 plays, 1,498 STEP_UPs, 302
+    // men read, 222 moved (204 DELAY, 30 NEXT_TICK, 68 NONE).
+    expect(counts.climbs).toBeGreaterThan(700);
+    expect(counts.moved).toBeGreaterThan(110);
+    expect(counts.delayed).toBeGreaterThan(100);
     expect(counts.nextTick).toBeGreaterThan(15);
-    expect(counts.none).toBeGreaterThan(25);
+    expect(counts.none).toBeGreaterThan(30);
   });
 
   it("the size by the drop: a walked man is DELAYED 0.7 s on a shotgun card (5.0 yards) and 1.0 s under center (7.0 yards), unless the clock cuts it; without the leaf every EDGE threat is DELAYED 1.0 s whatever the card", () => {
@@ -678,20 +765,24 @@ describe("ADR-089 step 7, 2.6: the step-up sized by the drop in play (J5, its bl
         }
       }
     }
-    // MEASURED: 44 at 0.7 s, 15 at 1.0 s; 14 of today's.
-    expect(bySize.get("5:0.7") ?? 0).toBeGreaterThan(20);
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-b/measure/e5-stepup-2.log): 54 at 0.7 s, 15 at 1.0 s; 14 of
+    // today's.
+    expect(bySize.get("5:0.7") ?? 0).toBeGreaterThan(25);
     expect(bySize.get("7:1") ?? 0).toBeGreaterThan(7);
     expect(today).toBeGreaterThan(7);
   });
 
-  it("the cut at the clock: a walk that would carry an arrival past clock.maxTick ends it there, and no step-up retires a man under the leaf (no RESET in any step-up's run); today's walk carries men past it and retires them", () => {
+  it("the cut at the clock: a walk that would carry an arrival past clock.maxTick ends it there, at the card's size and at a test's 6.0 s, a man it meets already at the clock is left where he is and not published, and no step-up retires a man under the leaf (no RESET in any step-up's run); today's walk carries men past it and retires them", () => {
     let cut = 0;
+    let cutAtTestSize = 0;
     let atClock = 0;
     let resetsUnderLeaf = 0;
-    for (const p of [...natural(), ...relabelled(), ...cutCorpus()]) {
+    for (const p of [...natural(), ...relabeled(), ...cutCorpus(), ...sizedCorpus()]) {
       for (const w of walksOf(p)) {
         if (!w.cut) continue;
-        cut += 1;
+        if (p.size === undefined) cut += 1;
+        else cutAtTestSize += 1;
+        // walksOf has held that a man already at the clock is not published (no DELAYED that moves nothing).
         if (w.published === undefined) atClock += 1;
         else expect(w.published.etaTick, p.where).toBe(p.arm.tunables.clock.maxTick);
       }
@@ -706,14 +797,20 @@ describe("ADR-089 step 7, 2.6: the step-up sized by the drop in play (J5, its bl
     // Today's walk on the cut corpus's plays: an EDGE man carried past the clock is retired right there (RESET).
     let retiredToday = 0;
     for (const p of cutCorpus()) for (const climb of climbsOf(baseOf(p))) retiredToday += climb.run.filter((x) => x.state === "RESET").length;
-    // MEASURED: 12 cut (none already at the clock), 15 retired by today's walk.
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-b/measure/e5-stepup-2.log): 10 cut at the card's size,
+    // 9 in the cut corpus and 1 on a relabeled play of the looks with the sizing and the sidestep on H0's tree,
+    // already at the clock (an EDGE man, FREE as turned, whom his won rep on the tick before had timed at the
+    // clock; the walk's DELAY left him there); 79 cut at the test's 6.0 s, none already at the clock (see
+    // `TEST_SIZE`); 11 retired by today's walk.
     expect(cut).toBeGreaterThan(5);
+    expect(cutAtTestSize).toBeGreaterThan(40);
+    expect(atClock).toBeGreaterThan(0);
     expect(retiredToday).toBeGreaterThan(5);
   });
 
   it("no walk on the creation tick: a man whose threat the step-up's own tick created is neither read by the walk nor published by it; today's walk delays such an EDGE man", () => {
     let created = 0;
-    for (const p of [...natural(), ...relabelled()]) {
+    for (const p of [...natural(), ...relabeled()]) {
       for (const climb of climbsOf(p.events)) {
         created += climb.created.length;
         for (const man of climb.created) expect(climb.run.some((x) => x.rusher === man.rusher), `${p.where}: ${man.rusher}`).toBe(false);
@@ -727,17 +824,63 @@ describe("ADR-089 step 7, 2.6: the step-up sized by the drop in play (J5, its bl
         for (const man of climb.created) if (man.alignment === "EDGE" && climb.run.some((x) => x.rusher === man.rusher && x.state === "DELAYED")) delayedToday += 1;
       }
     }
-    // MEASURED: 40 created on a step-up's tick, 2 of them delayed by today's walk.
-    expect(created).toBeGreaterThan(20);
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-b/measure/e5-stepup-2.log): 73 created on a step-up's tick, 2
+    // delayed by today's walk.
+    expect(created).toBeGreaterThan(35);
     expect(delayedToday).toBeGreaterThan(0);
+  });
+
+  it("an ARC man the step-up's own tick created is not walked, but under the looks he still comes round behind: his :return look on the step-up's tick, after the decision, from BEHIND, unregistered when it is drawn; or none, when he had his BEAT look on that tick already (AM-4 rule.looks.return)", () => {
+    let returns = 0;
+    let lookedAlready = 0;
+    for (const p of [...natural(), ...relabeled()]) {
+      if (!p.arm.looks) continue;
+      for (const climb of climbsOf(p.events)) {
+        for (const man of climb.created) {
+          if (man.approach !== "ARC") continue;
+          const at = `${p.where} STEP_UP t${climb.tick.toFixed(1)}: ${man.rusher}`;
+          const label = `/sight/t${climb.tick.toFixed(1)}/${man.rusher}:return`;
+          const look = p.records.find((r) => r.kind === "pocketSense" && r.payload.roll.rngLabel.endsWith(label));
+          if (look?.kind === "pocketSense") {
+            expect(look.at.tick, at).toBe(climb.tick);
+            expect(look.at.seq, at).toBeGreaterThan(climb.seq);
+            expect(look.payload.roll.modifiers, at).toContainEqual({ source: "from BEHIND (look)", value: LOOKS_FILED.fromTerm.BEHIND });
+            // Unregistered when the look is drawn: the book did not see him then.
+            expect(p.atReturn.find((x) => x.label.endsWith(label))?.sees, at).toBe(false);
+            returns += 1;
+          } else {
+            // No :return: he had a look on this tick already, the BEAT look the line battle that created him drew,
+            // before the step-up (a man registered before his creation draws none, and then gets his :return).
+            const beat = p.records.find((r) => r.kind === "pocketSense" && r.payload.roll.rngLabel.endsWith(`/sight/t${climb.tick.toFixed(1)}/${man.rusher}:sense`));
+            expect(beat, at).toBeDefined();
+            expect(beat!.at.seq, at).toBeLessThan(climb.seq);
+            lookedAlready += 1;
+          }
+        }
+      }
+    }
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-b/measure/e5-stepup-2.log): 34 had their BEAT look on the
+    // step-up's tick already, on every looks arm (4 on the looks with the sizing, 6 on the hard looks on H0's
+    // tree, 8 on each of the three arms with the sidestep or on the shape-S test tree, as built and turned), and
+    // none drew a :return look, so the first branch is met on no play here and `returns` is not floored. A
+    // :return look needs a man the book had registered before his threat was created (registered on an earlier
+    // threat, reset, and winning again on the step-up's tick: a registered man draws no BEAT look), and these
+    // seeds meet none (MEASURED, 2026-12-03, step7/fix410/build/logs/eng-b/mutant/e5-scan-return2.log: no man
+    // won a rep again after a RESET on a step-up's tick in 12,300 plays of the looks with the sizing on both
+    // trees and with the sidestep, 300 seeds a fixture, every other one relabeled; 13 to 18 an arm did on other
+    // ticks).
+    expect(lookedAlready, `${returns} :return looks`).toBeGreaterThan(15);
   });
 
   it("every pair of approach and alignment met at a step-up is walked or not as the plan's table says, the rare pairs reached by turning the approach card's answers (INTERIOR ARC only so: no row of the approach card gives an INTERIOR man ARC); a registered man who shuts the lane is never met", () => {
     const cells = new Map<string, number>();
-    for (const p of [...natural(), ...relabelled()]) {
+    /** The same cells on the looks with the sizing and the sidestep on H0's tree alone (`SS_ARM`), as built and turned. */
+    const onSidestepFront = new Map<string, number>();
+    for (const p of [...natural(), ...relabeled()]) {
       for (const w of walksOf(p)) {
         const key = `${w.man.alignment} ${w.man.approach ?? "-"} ${w.registered ? "registered" : "unregistered"}${w.man.behind ? " dodged" : ""} ${w.kind}`;
         cells.set(key, (cells.get(key) ?? 0) + 1);
+        if (p.arm === SS_ARM) onSidestepFront.set(key, (onSidestepFront.get(key) ?? 0) + 1);
       }
     }
     const MET = [
@@ -756,19 +899,35 @@ describe("ADR-089 step 7, 2.6: the step-up sized by the drop in play (J5, its bl
       "INTERIOR PUSH unregistered NONE",
       "INTERIOR THROUGH unregistered dodged NONE",
     ];
-    // MEASURED: every one met, the rarest (EDGE FREE either way, EDGE THROUGH unregistered) 2 to 4 times; a dodged
-    // THROUGH man he has not registered again, left where he is (the build's reading, readings item 19), 3 times,
-    // 2 as built and 1 turned, all on the hard looks with the sidestep (2026-12-03, logs/part-half-checks-again/
-    // third/walk1-cells.log).
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-b/measure/e5-stepup-2.log): every one met, the rarest
+    // (EDGE FREE either way, EDGE PUSH and EDGE THROUGH unregistered, INTERIOR PUSH unregistered) 2 to 4 times; a
+    // dodged THROUGH man he has not registered again, left where he is (the build's reading, readings item 19),
+    // 3 times, 2 as built and 1 turned, all on the hard looks with the sidestep on the shape-S test tree.
     for (const cell of MET) expect(cells.get(cell) ?? 0, cell).toBeGreaterThan(0);
     // A registered INTERIOR man who is not ARC shuts the lane under both rules (FRONT by his from-class,
     // INTERIOR by his alignment), so no step-up meets him.
     for (const cell of cells.keys()) expect(/^INTERIOR (THROUGH|FREE|PUSH) registered (DELAY|NEXT_TICK|NONE)$/.test(cell), cell).toBe(false);
+    // On H0's tree with the sidestep (the FRONT lane) a man he dodged comes from BEHIND and shuts no lane, so a
+    // step-up can meet him registered or not; the walk leaves a THROUGH man he dodged where he is, and an INTERIOR
+    // man who is neither ARC nor THROUGH too. The six dodged cells that lane opens, one by one, on the looks with
+    // the sizing and the sidestep on H0's tree (MEASURED, 2026-12-03,
+    // step7/fix410/build/logs/eng-b/measure/e5-stepup-2.log):
+    // - INTERIOR THROUGH registered dodged NONE: 8 (7 as built, 1 turned), floored below;
+    // - INTERIOR FREE registered dodged NONE: 3 (all turned), floored below;
+    // - EDGE THROUGH registered dodged NONE: not met on this arm (met once, turned, on the hard looks with the
+    //   sidestep on the shape-S test tree);
+    // - INTERIOR PUSH registered dodged NONE: not met on this arm;
+    // - EDGE THROUGH unregistered dodged NONE: not met on this arm;
+    // - INTERIOR THROUGH unregistered dodged NONE: not met on this arm (met 3 times on the hard looks with the
+    //   sidestep on the shape-S test tree, in MET above).
+    for (const cell of ["INTERIOR THROUGH registered dodged NONE", "INTERIOR FREE registered dodged NONE"]) {
+      expect(onSidestepFront.get(cell) ?? 0, `${SS_ARM.name}: ${cell}`).toBeGreaterThan(0);
+    }
   });
 
   it("STEP_UP only with the climb lane open: under FRONT no registered FRONT threat among the men it reads (a man he dodged comes from BEHIND and shuts none), under INTERIOR no registered INTERIOR threat", () => {
     let read = 0;
-    for (const p of [...natural(), ...relabelled()]) {
+    for (const p of [...natural(), ...relabeled()]) {
       for (const w of walksOf(p)) {
         if (!w.registered) continue;
         read += 1;
@@ -779,13 +938,13 @@ describe("ADR-089 step 7, 2.6: the step-up sized by the drop in play (J5, its bl
         }
       }
     }
-    // MEASURED: 120.
-    expect(read).toBeGreaterThan(50);
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-b/measure/e5-stepup-2.log): 167.
+    expect(read).toBeGreaterThan(80);
   });
 
   it("an ARC man climbed under comes back from BEHIND: every later QB_HIT by a man the walk DELAYED as ARC states from BEHIND", () => {
     let hits = 0;
-    for (const p of [...natural(), ...relabelled()]) {
+    for (const p of [...natural(), ...relabeled()]) {
       const walked = walksOf(p).filter((w) => w.kind === "DELAY" && w.man.approach === "ARC");
       for (const hit of QB_HITS(p.events)) {
         const w = walked.find((x) => x.man.rusher === hit.rusher && x.climb.index < hit.index);
@@ -794,8 +953,68 @@ describe("ADR-089 step 7, 2.6: the step-up sized by the drop in play (J5, its bl
         hits += 1;
       }
     }
-    // MEASURED: 15.
-    expect(hits).toBeGreaterThan(5);
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-b/measure/e5-stepup-2.log): 18.
+    expect(hits).toBeGreaterThan(8);
+  });
+
+  it("the walk resets the pressure of every man it DELAYs, and of no other, on every arm the file plays", () => {
+    // The play's timeline holds each pressure update (advancePressure: the man's counter before and after) and
+    // each walk call, in the order the pass play made them. A model of every man's counter follows it: each
+    // update must start from the model's value; when a step-up's walk calls are in, a man the walk DELAYED has
+    // his counter set to 0 (stepUp.resetsEdgePressure), and a man it brought to the next tick or left alone
+    // keeps his. A walked man counts once his next update has checked the model, and only if his counter was
+    // above 0 at the walk (else a reset and no reset read the same).
+    const counts = { DELAY: 0, NEXT_TICK: 0, NONE: 0, interiorArcDelay: 0, delayNotMoved: 0 };
+    for (const p of [...natural(), ...relabeled(), ...cutCorpus(), ...sizedCorpus()]) {
+      const resets = p.arm.tunables.pocketMovement.stepUp.resetsEdgePressure;
+      const walked = walksOf(p);
+      const groups = climbsOf(p.events)
+        .map((c) => walked.filter((w) => w.climb.index === c.index))
+        .filter((g) => g.length > 0);
+      let g = 0;
+      let k = 0;
+      const running = new Map<string, number>();
+      const pending = new Map<string, { readonly kind: Kind; readonly before: number; readonly interiorArc: boolean; readonly moved: boolean }>();
+      for (const e of p.timeline) {
+        if (e.kind === "walk") {
+          const group = groups[g];
+          if (group === undefined) throw new Error(`${p.where}: a walk call no STEP_UP accounts for`);
+          if (k === 0) {
+            for (const w of group) {
+              const before = running.get(w.man.rusher) ?? 0;
+              if (w.kind === "DELAY" && resets) running.set(w.man.rusher, 0);
+              pending.set(w.man.rusher, { kind: w.kind, before, interiorArc: w.man.alignment === "INTERIOR" && w.man.approach === "ARC", moved: w.published !== undefined });
+            }
+          }
+          k += 1;
+          if (k === group.length) {
+            g += 1;
+            k = 0;
+          }
+          continue;
+        }
+        expect(e.current, `${p.where}: ${e.rusher}'s pressure`).toBe(running.get(e.rusher) ?? 0);
+        running.set(e.rusher, e.result);
+        const q = pending.get(e.rusher);
+        if (q === undefined) continue;
+        pending.delete(e.rusher);
+        if (!(q.before > 0)) continue;
+        counts[q.kind] += 1;
+        if (q.kind === "DELAY" && q.interiorArc) counts.interiorArcDelay += 1;
+        if (q.kind === "DELAY" && !q.moved) counts.delayNotMoved += 1;
+      }
+      expect(g, `${p.where}: every step-up's walk calls on the timeline`).toBe(groups.length);
+    }
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-b/measure/e5-stepup-2.log): with his counter above 0 at the
+    // walk, 276 DELAYed (146 as built, 51 turned, 13 of those INTERIOR ARC, and 79 at the test's 6.0 s), 18 brought
+    // to the next tick and 33 left alone. 1 DELAY moved nothing and still reset him: the man already at the clock
+    // in the cut test, on a relabeled play at the card's size. The 6.0 s corpus has none, as it meets no man
+    // already at the clock (see `TEST_SIZE`).
+    expect(counts.DELAY).toBeGreaterThan(130);
+    expect(counts.NEXT_TICK).toBeGreaterThan(8);
+    expect(counts.NONE).toBeGreaterThan(15);
+    expect(counts.interiorArcDelay).toBeGreaterThan(6);
+    expect(counts.delayNotMoved).toBeGreaterThan(0);
   });
 
   it("his pressure is reset when the walk delays him (stepUp.resetsEdgePressure, as today): with the reset off a play is the same up to its first step-up that walked a man, and some plays part after it", () => {
@@ -818,7 +1037,7 @@ describe("ADR-089 step 7, 2.6: the step-up sized by the drop in play (J5, its bl
       expect(JSON.stringify(q.events.slice(0, upTo)), p.where).toBe(JSON.stringify(p.events.slice(0, upTo)));
       if (JSON.stringify(q.events) !== JSON.stringify(p.events)) parted += 1;
     }
-    // MEASURED: 555 the same, 3 parted.
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-b/measure/e5-stepup-2.log): 555 the same, 3 parted.
     expect(same).toBeGreaterThan(250);
     expect(parted).toBeGreaterThan(0);
   });
@@ -843,12 +1062,13 @@ describe("ADR-089 step 7, 2.6: the step-up sized by the drop in play (J5, its bl
       if (baseSack) sacksBase += 1;
       if (leafSack && !baseSack) notInBase += 1;
     }
-    // MEASURED: 168 under the leaf, 178 in the base, none the base lacks; 12 walked to the clock. The base's own
-    // are why the clause cannot be read as no such sack at all on H0's tree (the stage note, part-2.6.md).
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-b/measure/e5-stepup-2.log): 174 under the leaf, 181 in the
+    // base, none the base lacks; 9 walked to the clock. The base's own are why the clause cannot be read as no
+    // such sack at all on H0's tree (the stage note, part-2.6.md).
     expect(notInBase).toBe(0);
     expect(sacksLeaf).toBeLessThanOrEqual(sacksBase);
-    expect(sacksBase).toBeGreaterThan(50);
-    expect(walkedToClock).toBeGreaterThan(5);
+    expect(sacksBase).toBeGreaterThan(90);
+    expect(walkedToClock).toBeGreaterThan(4);
   });
 
   it("J5 is H0 up to its first STEP_UP, event for event, and its block on the shape-S test tree that tree, and the looks with the sizing the looks alone, records included; a play with no STEP_UP is its base's whole", () => {
@@ -878,10 +1098,11 @@ describe("ADR-089 step 7, 2.6: the step-up sized by the drop in play (J5, its bl
       const upTo = (records: readonly Step7Record[]) => (first === undefined ? records : records.filter((x) => x.at.seq <= first.seq));
       expect(JSON.stringify(upTo(p.records)), p.where).toBe(JSON.stringify(upTo(r.records)));
     }
-    // MEASURED: 1,414 whole, 226 to the first STEP_UP, 19 of them parted after it.
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-b/measure/e5-stepup-2.log): 1,392 whole, 248 to the first
+    // STEP_UP, 20 of them parted after it.
     expect(whole).toBeGreaterThan(700);
-    expect(prefix).toBeGreaterThan(100);
-    expect(parted).toBeGreaterThan(8);
+    expect(prefix).toBeGreaterThan(120);
+    expect(parted).toBeGreaterThan(10);
   });
 
   it("the gate: the sizing alone asks for no petition (J5 and its block play through simulatePassPlay, with no recorder, the same stream); under the looks it waits for P13, as the looks do (P21 first under the build's own petitions)", () => {
@@ -905,7 +1126,7 @@ describe("ADR-089 step 7, 2.6: the step-up sized by the drop in play (J5, its bl
   });
 
   it("the same stream and the same records twice (rule 4)", () => {
-    for (const arm of [...ARMS, ...RELABELLED]) {
+    for (const arm of [...ARMS, ...RELABELED]) {
       for (const [fixture, build] of arm.fixtures.slice(0, 4)) {
         for (const [seed, turn] of [["twice-a", undefined], ["twice-b", 3]] as const) {
           const a = played(arm, fixture, build, seed, turn);
