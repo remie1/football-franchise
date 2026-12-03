@@ -52,6 +52,7 @@ describe("scale surface", () => {
         "pass_rush_rep",
         "penalty_check",
         "phantom_flag",
+        "pocket_sense",
         "punt",
         "qb_read",
         "route_break",
@@ -60,7 +61,7 @@ describe("scale surface", () => {
         "unseen_defender",
       ].sort(),
     );
-    expect(Object.keys(SURFACE)).toHaveLength(57);
+    expect(Object.keys(SURFACE)).toHaveLength(58);
   });
 
   it("resolves every derived term source against the committed tree", () => {
@@ -99,6 +100,6 @@ describe("scale surface", () => {
     // Not an assertion — the report the backlog's Phase 3 deliverable asks for, emitted where a
     // reader of a CI log will see it rather than filed somewhere that rots.
     console.log(`\n${renderScaleSurface(sweepScaleSurface())}\n`);
-    expect(sweepScaleSurface()).toHaveLength(57);
+    expect(sweepScaleSurface()).toHaveLength(58);
   });
 });

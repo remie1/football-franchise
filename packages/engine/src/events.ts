@@ -318,7 +318,7 @@ export type CheckKindS7 = CheckKind | typeof POCKET_SENSE_KIND | typeof POCKET_F
 export type QbDecisionChoiceS7 = QbDecisionChoice | "SLIDE_POCKET" | "SIDESTEP";
 
 /** The choices P14 and P15 add, the ones the stream cannot carry yet. */
-export type Step7Choice = Exclude<QbDecisionChoiceS7, QbDecisionChoice>;
+export type Step7Choice = "SLIDE_POCKET" | "SIDESTEP";
 
 /**
  * P13's bands: a look registers him EARLY (more than half a second left) or LATE, or it is MISSED. NEVER is no
@@ -519,10 +519,10 @@ export interface PresnapEmission {
   /**
    * Every kind but the foul roll and the officials' two (ADR-093 F4), which are always CHECKs and
    * never a pre-snap read: a `penalty_check` is the CHECK a foul and a flag name, and each
-   * officials' roll names the `penalty_check` it judges. Nor `arrival_contest` (ADR-089 P6) or
-   * `scramble_drill` (P12), which happen only after the snap.
+   * officials' roll names the `penalty_check` it judges. Nor `arrival_contest` (ADR-089 P6),
+   * `scramble_drill` (P12) or `pocket_sense` (P13), which happen only at or after the snap.
    */
-  readonly kind: Exclude<CheckKind, "penalty_check" | "official_sees" | "phantom_flag" | "arrival_contest" | "scramble_drill">;
+  readonly kind: Exclude<CheckKind, "penalty_check" | "official_sees" | "phantom_flag" | "arrival_contest" | "scramble_drill" | "pocket_sense">;
   readonly roll: RollDetail;
   readonly target: number;
   readonly tier: ResultTier;

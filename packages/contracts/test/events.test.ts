@@ -1,5 +1,5 @@
 /**
- * ADR-089 P2 to P12 and P17: what the edits allow and what they still refuse.
+ * ADR-089's petitions, from P2 on: what the edits allow and what they still refuse.
  *
  * The cases are type-level: the `@ts-expect-error` lines fail `pnpm --filter @ff/contracts
  * typecheck` (part of `pnpm verify`) if the edit is loosened or lost. The runtime asserts only
@@ -247,5 +247,53 @@ describe("ADR-089 P12: the scramble_drill CHECK", () => {
     // @ts-expect-error scramble_drill happens only after the snap
     const drill: PresnapPayload = { actor: p, kind: "scramble_drill", roll: d100, target: 50, tier };
     expect(drill.tier).toBe(tier);
+  });
+});
+
+describe("ADR-089 P13: the pocket_sense CHECK", () => {
+  const r = "dl1" as PlayerId;
+  it("one look: his d100 and its terms against the league's target, banded EARLY, LATE or MISSED", () => {
+    const look: CheckPayload = {
+      checkKind: "pocket_sense", actors: [p, r], tier, margin: 12, target: 50, band: "EARLY",
+      roll: { ...d100, raw: 31, total: 62, rngLabel: "g/sight/t1.5/dl1:sense" },
+      testsAttrs: [attrId("awareness")],
+    };
+    expect("opposedRoll" in look).toBe(false);
+    expect("rollRef" in look).toBe(false);
+  });
+
+  it("a PRESNAP_READ is never a pocket_sense", () => {
+    // @ts-expect-error a look happens only at or after the snap
+    const look: PresnapPayload = { actor: p, kind: "pocket_sense", roll: d100, target: 50, tier };
+    expect(look.tier).toBe(tier);
+  });
+});
+
+describe("ADR-089 P14: SLIDE_POCKET", () => {
+  it("a slide is his choice (its side, `direction`, is held by the engine's tests, not this type); the play cards' SLIDE is not a choice", () => {
+    const slide: DecisionPayload = { choice: "SLIDE_POCKET", direction: "LEFT" };
+    // @ts-expect-error SLIDE is the play cards' slide protection, not his choice
+    const cards: DecisionPayload = { choice: "SLIDE" };
+    expect([slide, cards].map((d) => d.choice)).toEqual(["SLIDE_POCKET", "SLIDE"]);
+  });
+});
+
+describe("ADR-089 P15: SIDESTEP and the :dodge contest", () => {
+  const r = "dl1" as PlayerId;
+  it("a sidestep is his choice; FIGHT is not (it is published as HOLD)", () => {
+    const dodge: DecisionPayload = { choice: "SIDESTEP" };
+    // @ts-expect-error FIGHT is not a choice (ADR-089 §7: published as HOLD)
+    const fight: DecisionPayload = { choice: "FIGHT" };
+    expect([dodge, fight].map((d) => d.choice)).toEqual(["SIDESTEP", "FIGHT"]);
+  });
+
+  it("the dodge is an opposed arrival_contest on :dodge, banded RUSHER_CONNECTS or QB_DODGES", () => {
+    const contest: CheckPayload = {
+      checkKind: "arrival_contest", actors: [r, p], tier, margin: -3, target: 5, band: "QB_DODGES",
+      roll: { ...d100, raw: 40, total: 52, rngLabel: "g/rush/t2.0/dl1:dodge" },
+      opposedRoll: { ...d100, raw: 39, total: 55, rngLabel: "g/rush/t2.0/p1:dodge:dl1" },
+      testsAttrs: ["agility", "awareness"].map(attrId),
+    };
+    expect(contest.band).toBe("QB_DODGES");
   });
 });

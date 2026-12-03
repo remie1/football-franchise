@@ -1139,7 +1139,6 @@ describe("ADR-089 step 7: the stand-in types are the petitions' text, so the lif
     const kinds: CheckKindS7[] = [POCKET_SENSE_KIND, POCKET_FEEL_KIND, BOX_FEEL_KIND, "pocket_movement", "arrival_contest"];
     const today: CheckKind = "pocket_movement";
     const widened: CheckKindS7 = today;
-    // @ts-expect-error a look is not a contracts CheckKind until P13 lands (the lift deletes this line)
     const look: CheckKind = POCKET_SENSE_KIND;
     // @ts-expect-error a guess is not a contracts CheckKind until P22 lands (the lift deletes this line)
     const guess: CheckKind = POCKET_FEEL_KIND;
@@ -1168,7 +1167,6 @@ describe("ADR-089 step 7: the stand-in types are the petitions' text, so the lif
     const slide: QbDecisionChoiceS7 = "SLIDE";
     // @ts-expect-error FIGHT is published as HOLD (no P25)
     const fight: QbDecisionChoiceS7 = "FIGHT";
-    // @ts-expect-error SLIDE_POCKET is not a contracts choice until P14 lands (the lift deletes this line)
     const notYet: QbDecisionChoice = "SLIDE_POCKET";
     const record: QbDecisionRecordS7 = { choice: "SIDESTEP", target: r };
     // @ts-expect-error a step-7 record carries a step-7 choice

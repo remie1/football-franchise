@@ -515,6 +515,13 @@ export const SURFACE: Record<CheckKind, CheckDescriptor> = {
       "pocket-1 only (from pocket-1.s4); OPPOSED d100 + tackling/5 + speed/5 against d100 + strength/5 + agility/5 at b = 5, " +
       "each face on its own label, at most one tilt; :contest2 one d100 against 15, sacks at 16 or more",
   },
+  pocket_sense: {
+    form: "UNIMPLEMENTED",
+    docRef: "ADR-089 §4.8 (AM-4)",
+    note:
+      "pocket-1 only (from pocket-1.s7); a look: his d100 plus his awareness, the trait, the direction and the closeness " +
+      "terms (their dials the rules' own, AM-20) against the league's one sight target; band EARLY, LATE or MISSED",
+  },
 
   passing_lane: {
     form: "TARGET",
