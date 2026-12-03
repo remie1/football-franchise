@@ -652,7 +652,6 @@ describe("the dials (plan §1.2): refused here first, and by the engine, with th
       "the one roll's late floor -20",
       (p) => {
         p.sight.registration = { kind: "ONE_ROLL", target: 45, lateFloor: -20 };
-        p.outs.caughtSeen = "SEEN";
       },
       "pocket.sight.registration.lateFloor must be -30",
     ],
@@ -660,7 +659,6 @@ describe("the dials (plan §1.2): refused here first, and by the engine, with th
       "the one roll with a look leaf",
       (p) => {
         p.sight.registration = { kind: "ONE_ROLL", target: 45, lateFloor: -30, fromTerm: { ...LOOK_FROM_TERM } };
-        p.outs.caughtSeen = "SEEN";
       },
       "pocket.sight.registration.fromTerm is outside the registration ONE_ROLL, which admits target, lateFloor",
     ],
@@ -729,6 +727,14 @@ describe("the dials (plan §1.2): refused here first, and by the engine, with th
     ],
     ["LOOKS with the blocked catcher seen", (p) => void (p.outs.caughtSeen = "SEEN"), "the sight block's seen (pocket.sight.registration.seen FROM_SIGHT) with pocket.outs.caughtSeen SEEN"],
     ["FIRST_LOOK with the blocked catcher unseen", (p) => void (p.sight.registration = { kind: "FIRST_LOOK" }), "pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED on a tree carrying the sight block without its seen"],
+    [
+      "ONE_ROLL with the blocked catcher seen",
+      (p) => {
+        p.sight.registration = { kind: "ONE_ROLL", target: 45, lateFloor: -30 };
+        p.outs.caughtSeen = "SEEN";
+      },
+      "the one roll (pocket.sight.registration ONE_ROLL) with pocket.outs.caughtSeen SEEN: a live man the one roll has not registered is unseen",
+    ],
     // The engine's refusal between the outs block's checks and the sight block's: no contact block
     // with the caught escape as contact on is refused for that, before the contact choice is read.
     ["no contact block, the caught escape as contact on", (p) => void delete p.contact, "the caught escape as contact (pocket.outs.caughtAsContact) without the contact block (pocket.contact)"],
@@ -817,7 +823,7 @@ describe("the gate (plan §1.2, §10.1 item 5): every step-7 leaf waits on its p
   const gated: [string, () => Tunables, string][] = [
     ["J2's registration of FIRST_LOOK and the alarm", () => tree(sightBlockOf(["registration", "alarm"], FIRST_LOOK)), P13_ALARM],
     ["J6's contact choice", () => tree(sightBlockOf(["contactChoice"])), P13_CONTACT],
-    ["J10's one roll", () => tree(sightBlockOf(["registration"], { ...DESIGN_SIGHT_OPTIONS, registration: "ONE_ROLL" }, TEST_TARGETS)), P13_REGISTRATION("ONE_ROLL")],
+    ["J10's one roll, the blocked catcher unseen (step 6's P21 first)", () => tree(sightBlockOf(["registration"], { ...DESIGN_SIGHT_OPTIONS, registration: "ONE_ROLL" }, TEST_TARGETS), undefined, POCKET_1_S7_OUTS), P21_WORDS],
     ["J4's slide", () => tree(sightBlockOf(["slide"])), P14_SLIDE],
     ["J3's sidestep", () => tree(sightBlockOf(["sidestep"])), P15_SIDESTEP],
     ["his guess from pocketFeel", () => tree(none, feelBlockOf(["guess"])), P22_GUESS],
@@ -837,8 +843,9 @@ describe("the gate (plan §1.2, §10.1 item 5): every step-7 leaf waits on its p
       expect(checkStamp(t, S7, "runBatch", GRANTED), label).toBe(t);
       expect(step7Refusal(t, STEP7_LEAF_PETITIONS_GRANTED), label).toBeUndefined();
     }
-    // With P21 granted, J1's looks and the design wait on P13 for their registration.
+    // With P21 granted, J1's looks, J10's one roll and the design wait on P13 for their registration.
     expect(step7Refusal(tree(sightBlockOf(["registration"], DESIGN_SIGHT_OPTIONS, TEST_TARGETS), undefined, POCKET_1_S7_OUTS))).toBe(P13_REGISTRATION("LOOKS"));
+    expect(step7Refusal(tree(sightBlockOf(["registration"], { ...DESIGN_SIGHT_OPTIONS, registration: "ONE_ROLL" }, TEST_TARGETS), undefined, POCKET_1_S7_OUTS))).toBe(P13_REGISTRATION("ONE_ROLL"));
     expect(() => checkStamp(step7Bundle(DESIGN), S7, "w", { P21: true })).toThrow(`w: ${P13_REGISTRATION("LOOKS")}`);
     // The order within the gate: P13's leaves, then P14's, P15's, P22's, P24's and P23's, one petition at a time.
     const design = step7Bundle(DESIGN);

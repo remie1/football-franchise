@@ -329,8 +329,8 @@ describe("ADR-089 step 7, 2.8: the trait counted once: its budget term is left o
       ["J0", J0_TUNABLES],
       ["J0's block on H0's tree", underLooks(S7_TUNABLES, SIGHT_FILED)],
       ["the looks with the alarm", underLooks(S7W_TUNABLES, { registration: LOOKS_FILED, alarm: { tables: ALARM_TABLES_J2 } })],
-      ["the one roll alone", withStep7(S7W_TUNABLES, { sight: SIGHT_ONE_ROLL })],
-      ["the one roll alone on H0's tree", withStep7(S7_TUNABLES, { sight: SIGHT_ONE_ROLL })],
+      ["the one roll alone", withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_ONE_ROLL })],
+      ["the one roll alone on H0's tree", withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_ONE_ROLL })],
       ["J10", J10_TUNABLES],
       ["J10 on H0's tree", J10_H0_TUNABLES],
     ];
@@ -392,9 +392,10 @@ describe("ADR-089 step 7, 2.8: the trait counted once: its budget term is left o
   });
 
   it("in play: under the one roll (ONE_ROLL, ruling E) a play whose every roll registers him EARLY is its base's with the term at 0, event for event, and some such plays part from the base that keeps it", () => {
-    const base = S7W_TUNABLES;
+    // Ruling G: the one roll on J0's outs block, as every ONE_ROLL tree is, and its base on the same block.
+    const base = withOuts(S7W_TUNABLES, OUTS_UNSEEN);
     const baseAtZero = withoutTraitBudget(base);
-    const oneRoll = withStep7(S7W_TUNABLES, { sight: SIGHT_ONE_ROLL });
+    const oneRoll = withStep7(base, { sight: SIGHT_ONE_ROLL });
     let early = 0;
     let rolled = 0;
     let parted = 0;

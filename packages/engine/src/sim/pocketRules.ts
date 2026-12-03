@@ -98,9 +98,11 @@
  * a rep that reported BEATEN before it won), on shape S without the push window, and without the
  * stamp. The feel block without the sight block is refused (his guess is of a man he has
  * registered), and so is either block without the outs block (step 7 builds on step 6). Each leaf is
- * refused outside its registration, and the blocked catcher's `seen` stays step 6's leaf: the sight
- * block's `seen` with `pocket.outs.caughtSeen` SEEN is refused, and so is UNSEEN_IF_UNREGISTERED on
- * a tree carrying the sight block without it. Petitions P13, P14, P15, P22, P23 and P24 are not in
+ * refused outside its registration, and the blocked catcher's `seen` (step 6's leaf) agrees with a
+ * live man's by registration (ruling G): under a registration that rolls (LOOKS or ONE_ROLL) a live
+ * man he has not registered is unseen, so `pocket.outs.caughtSeen` SEEN is refused with either, and
+ * UNSEEN_IF_UNREGISTERED on a tree carrying the sight block with any other registration (FIRST_LOOK,
+ * or none). Petitions P13, P14, P15, P22, P23 and P24 are not in
  * contracts (the six constants below, all false), and `step7Gate` refuses each leaf that waits on
  * one, per leaf, before the first die, and every leaf that reads pocketFeel while the registry has
  * no such rating (P19 has landed, so that check passes). Nothing reads either block in play yet: the
@@ -1553,16 +1555,23 @@ export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetition
   }
   const sight = sightBlock === undefined ? undefined : checkSight(sightBlock);
   const feel = feelBlock === undefined ? undefined : checkFeel(feelBlock);
-  // ADR-089 step 7 (plan §1.2): the blocked catcher's seen is step 6's leaf and a live man's the sight
-  // block's, so the two agree: under sight a man he has not registered is unseen, blocked or live.
+  // ADR-089 step 7 (plan §1.2; ruling G): the blocked catcher's seen is step 6's leaf and a live man's his
+  // registration's, so the two agree by registration. Under a registration that rolls (LOOKS or ONE_ROLL) a
+  // man he has not registered is unseen, blocked or live, so SEEN is refused with either; under any other
+  // (FIRST_LOOK, or a sight block with none) every man is seen, so UNSEEN_IF_UNREGISTERED is refused there.
   if (sight?.registration?.kind === "LOOKS" && outs?.caughtSeen === "SEEN") {
     throw new PocketRulesError(
       "the sight block's seen (pocket.sight.registration.seen FROM_SIGHT) with pocket.outs.caughtSeen SEEN: a live man he has not registered is unseen by sight, so a blocked catcher he has not registered must be too (pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED)",
     );
   }
-  if (sight !== undefined && sight.registration?.kind !== "LOOKS" && outs?.caughtSeen === "UNSEEN_IF_UNREGISTERED") {
+  if (sight?.registration?.kind === "ONE_ROLL" && outs?.caughtSeen === "SEEN") {
     throw new PocketRulesError(
-      "pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED on a tree carrying the sight block without its seen (pocket.sight.registration.seen, registration LOOKS): a blocked catcher he has not registered is unseen only where a live man he has not registered is too",
+      "the one roll (pocket.sight.registration ONE_ROLL) with pocket.outs.caughtSeen SEEN: a live man the one roll has not registered is unseen, so a blocked catcher he has not registered must be too (pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED)",
+    );
+  }
+  if (sight !== undefined && sight.registration?.kind !== "LOOKS" && sight.registration?.kind !== "ONE_ROLL" && outs?.caughtSeen === "UNSEEN_IF_UNREGISTERED") {
+    throw new PocketRulesError(
+      "pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED on a tree carrying the sight block without its seen (a registration that rolls, LOOKS or ONE_ROLL): a blocked catcher he has not registered is unseen only where a live man he has not registered is too",
     );
   }
   // ADR-089 step 7 (plan §2.7): the contact choice is a pick at step 4's contact, after the throw checks.

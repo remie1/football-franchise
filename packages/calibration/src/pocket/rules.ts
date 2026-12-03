@@ -2349,14 +2349,21 @@ function assertStep7Dials(tunables: Tunables, where: string): void {
   const s = tunables.pocket.sight;
   const caughtSeen = tunables.pocket.outs?.caughtSeen;
   const contact = tunables.pocket.contact;
+  // The pair rule by registration (ruling G): SEEN is refused with a registration that rolls (LOOKS or ONE_ROLL),
+  // and UNSEEN_IF_UNREGISTERED on a sight tree whose registration does not roll (FIRST_LOOK, or none).
   if (s?.registration?.kind === "LOOKS" && caughtSeen === "SEEN") {
     fail(
       "the sight block's seen (pocket.sight.registration.seen FROM_SIGHT) with pocket.outs.caughtSeen SEEN: a live man he has not registered is unseen by sight, so a blocked catcher he has not registered must be too (pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED)",
     );
   }
-  if (s !== undefined && s.registration?.kind !== "LOOKS" && caughtSeen === "UNSEEN_IF_UNREGISTERED") {
+  if (s?.registration?.kind === "ONE_ROLL" && caughtSeen === "SEEN") {
     fail(
-      "pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED on a tree carrying the sight block without its seen (pocket.sight.registration.seen, registration LOOKS): a blocked catcher he has not registered is unseen only where a live man he has not registered is too",
+      "the one roll (pocket.sight.registration ONE_ROLL) with pocket.outs.caughtSeen SEEN: a live man the one roll has not registered is unseen, so a blocked catcher he has not registered must be too (pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED)",
+    );
+  }
+  if (s !== undefined && s.registration?.kind !== "LOOKS" && s.registration?.kind !== "ONE_ROLL" && caughtSeen === "UNSEEN_IF_UNREGISTERED") {
+    fail(
+      "pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED on a tree carrying the sight block without its seen (a registration that rolls, LOOKS or ONE_ROLL): a blocked catcher he has not registered is unseen only where a live man he has not registered is too",
     );
   }
   if (s?.contactChoice !== undefined && contact === undefined) {

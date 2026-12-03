@@ -34,17 +34,19 @@
  *    and band (the one roll alone on step 7's tree and on H0's, at several targets, with the step-up
  *    delay, the shed delay, the fast beat and half-second travel), each LATE wait registered on its
  *    tick (read through a pass-through spy), a won dodge's `:return` as a step-up's, each live hit's
- *    `seen` by his registration and each blocked catcher's SEEN (step 6's leaf, the one ONE_ROLL takes, a
- *    man never registered included); the readers read `ONE_ROLL_READERS`, a LATE setter's read penalty in
+ *    `seen` by his registration and each blocked catcher's hit unseen (ruling G: every ONE_ROLL tree is on
+ *    step 6's UNSEEN_IF_UNREGISTERED, as J0 is, and a named blocked catcher is unregistered, his rated contest
+ *    tilting BEHIND_NEVER); the readers read `ONE_ROLL_READERS`, a LATE setter's read penalty in
  *    play, his grade taken from that restatement (late-1); D20's moment in play on J10's trees, against
  *    J0's under the looks; J10's whole tree with the one roll's terms on every roll, no `:contact` for a
  *    man he never registered, and slide-sooner and the step-up's NEXT_TICK walk reaching men the one roll
  *    has not registered (roll-4); a play whose every roll registers him EARLY
  *    is its base's with the trait's budget term at 0 (ruling E), event for event; the same seed, the same stream
- *    (rule 4); the gate refuses J10 by P13 under the build's own petitions, before any event.
+ *    (rule 4); the gate refuses J10 before any event, by step 6's P21 first under the build's own petitions
+ *    and by P13 with P21 granted, and J10's block on step 6's SEEN is refused (ruling G).
  *
  * Ratings are named by registry id (awareness). The counts each test asserts a floor for are MEASURED on
- * these seeds (the stage notes, part-2.9.md and part-half-checks.md, give them).
+ * these seeds (the stage notes, part-2.9.md, part-half-checks.md and part-half-checks-again.md, give them).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -254,10 +256,13 @@ const ALWAYS = -1000;
 const NEVER_REGISTERS = 1000;
 /** The one roll at another target (the target is the one dial M7 sets; the floor is revision 2's). */
 const oneRollAt = (target: number): OneRollRegistration => ({ ...ONE_ROLL_FILED, target });
+/** Step 7's tree and H0's on step 6's UNSEEN_IF_UNREGISTERED, the outs block every ONE_ROLL tree carries (ruling G: J10 is J0 with ONE_ROLL). */
+const S7W_UNSEEN = withOuts(S7W_TUNABLES, OUTS_UNSEEN);
+const H0_UNSEEN = withOuts(S7_TUNABLES, OUTS_UNSEEN);
 /** The one roll alone on step 7's tree (shape S with the push window), at `target`. */
-const s7wAt = (target: number): Tunables => withStep7(S7W_TUNABLES, { sight: { registration: oneRollAt(target) } });
+const s7wAt = (target: number): Tunables => withStep7(S7W_UNSEEN, { sight: { registration: oneRollAt(target) } });
 /** The one roll alone on H0's tree (the picture's), at `target`. */
-const h0At = (target: number): Tunables => withStep7(S7_TUNABLES, { sight: { registration: oneRollAt(target) } });
+const h0At = (target: number): Tunables => withStep7(H0_UNSEEN, { sight: { registration: oneRollAt(target) } });
 /** A tree with every EDGE threat put back `seconds` at a step-up, so an ARC man comes round behind with time left. */
 const withStepUpDelay = (t: Tunables, seconds: number): Tunables =>
   applyTunablePatch(t, {
@@ -1100,9 +1105,10 @@ function restateOneRoll(
     if (e.event.type === "QB_HIT" && e.event.payload.seen !== undefined) {
       const r = String(e.event.payload.rusher);
       if (e.event.payload.approach === "BLOCKED") {
-        // Step 6's leaf, SEEN, the one ONE_ROLL takes (E1's pair rule): a blocked catcher is seen, registered or not.
-        expect(e.event.payload.seen, `${where}: blocked ${r}`).toBe(true);
-        bump(coverage, "hit by a blocked catcher, seen");
+        // Ruling G: every ONE_ROLL tree is on step 6's UNSEEN_IF_UNREGISTERED, as J0 is, and a named blocked catcher
+        // is unregistered (passPlay.ts builds him so), so his hit is unseen.
+        expect(e.event.payload.seen, `${where}: blocked ${r}`).toBe(false);
+        bump(coverage, "hit by a blocked catcher, unseen");
       } else {
         expect(e.event.payload.seen, `${where}: ${r} at seq ${e.seq}`).toBe(registered.has(r));
         bump(coverage, e.event.payload.seen ? `hit seen ${grade.get(r)}` : "hit unseen");
@@ -1290,7 +1296,8 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
         }
       }
     }
-    // MEASURED on these seeds: see the stage notes (part-2.9.md; part-half-checks.md since ruling E).
+    // MEASURED on these seeds: see the stage notes (part-2.9.md; part-half-checks.md since ruling E). Since ruling G
+    // (part-half-checks-again.md) the 2 hits by a blocked catcher are unseen (seen before it); no other count moved.
     for (const k of [
       "rolls snap",
       "rolls beat",
@@ -1428,10 +1435,11 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
         }
       }
     }
-    // MEASURED on these seeds: see the stage notes (part-2.9.md; part-half-checks.md since ruling E).
-    // 199 free runners waiting, 160 readings waited and 223 due (a man due again when an earlier alarm's pick keeps
-    // the tick going), 187 ended, 3 other snap alarms on the first tick, 99 free runners under the looks; no won rep
-    // moved a waiting free runner's alarm in play (the book's test holds that seam).
+    // MEASURED on these seeds: see the stage notes (part-2.9.md; part-half-checks.md since ruling E;
+    // part-half-checks-again.md since ruling G). 199 free runners waiting, 160 readings waited and 221 due (a man due
+    // again when an earlier alarm's pick keeps the tick going), 185 ended (223 due and 187 ended before ruling G), 3
+    // other snap alarms on the first tick, 99 free runners under the looks; no won rep moved a waiting free runner's
+    // alarm in play (the book's test holds that seam).
     expect(counts.d20, JSON.stringify(counts)).toBeGreaterThan(100);
     expect(counts.due, JSON.stringify(counts)).toBeGreaterThan(100);
     expect(counts.waited, JSON.stringify(counts)).toBeGreaterThan(80);
@@ -1463,8 +1471,8 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
     for (const [tunables, scenarios, seeds] of [
       [J10_TUNABLES, PASS_FIXTURES, 12],
       [J10_H0_TUNABLES, [...FRONTS, ...PICTURED], 8],
-      [withStep7(S7_TUNABLES, { sight: { ...SIGHT_J10, registration: oneRollAt(70) } }), FRONTS, 20],
-      [withStep7(S7_TUNABLES, { sight: { ...SIGHT_J10, registration: oneRollAt(NEVER_REGISTERS) } }), [...FRONTS, ...PICTURED], 10],
+      [withStep7(H0_UNSEEN, { sight: { ...SIGHT_J10, registration: oneRollAt(70) } }), FRONTS, 20],
+      [withStep7(H0_UNSEEN, { sight: { ...SIGHT_J10, registration: oneRollAt(NEVER_REGISTERS) } }), [...FRONTS, ...PICTURED], 10],
     ] as const) {
       for (const [fixture, build] of scenarios) {
         for (let i = 0; i < seeds; i++) {
@@ -1499,8 +1507,8 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
     const front = FRONTS.find(([name]) => name === "front")!;
     const pictured = (name: string) => PICTURED.find(([n]) => n === `${name}, pictured`)!;
     for (const [tunables, scenarios, seeds] of [
-      [noClimbs(withStep7(S7_TUNABLES, { sight: { ...SIGHT_J10, registration: oneRollAt(NEVER_REGISTERS) } })), [front, pictured("front")], 400],
-      [withStep7(S7W_TUNABLES, { sight: { ...SIGHT_J10, registration: oneRollAt(100) } }), [PASS_FIXTURES.find(([name]) => name === "front +2")!, pictured("front +2")], 40],
+      [noClimbs(withStep7(H0_UNSEEN, { sight: { ...SIGHT_J10, registration: oneRollAt(NEVER_REGISTERS) } })), [front, pictured("front")], 400],
+      [withStep7(S7W_UNSEEN, { sight: { ...SIGHT_J10, registration: oneRollAt(100) } }), [PASS_FIXTURES.find(([name]) => name === "front +2")!, pictured("front +2")], 40],
     ] as const) {
       for (const [fixture, build] of scenarios) {
         for (let i = 0; i < seeds; i++) {
@@ -1519,16 +1527,19 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
     expect(nextTick).toBeGreaterThan(0);
   });
 
-  it("J10 keeps step 6's SEEN (E1's pair rule): every blocked catcher's hit is seen, a man the one roll never registered included", () => {
+  it("ruling G: every blocked catcher's hit on a ONE_ROLL tree is unseen (seen false) and his rated contest tilts BEHIND_NEVER, the quarterback's agility dropped, a man the one roll never registered included", () => {
+    const TILT = "Approach tilt (BEHIND or never seen)";
     let blocked = 0;
     let neverRegistered = 0;
+    let tilted = 0;
     for (const [tunables, scenarios, seeds] of [
       [J10_H0_TUNABLES, [...FRONTS, ...PICTURED], 60],
       [J10_TUNABLES, PASS_FIXTURES, 60],
       [s7wAt(ONE_ROLL_FILED.target), PASS_FIXTURES, 60],
       [h0At(ONE_ROLL_FILED.target), [...FRONTS, ...PICTURED], 60],
     ] as const) {
-      expect(tunables.pocket.outs?.caughtSeen).toBe("SEEN");
+      expect(tunables.pocket.outs?.caughtSeen).toBe("UNSEEN_IF_UNREGISTERED");
+      expect(tunables.pocket.contact?.tilts.behindNever.on).toBe(true);
       for (const [fixture, build] of scenarios) {
         for (let i = 0; i < seeds; i++) {
           const { state, calls } = build();
@@ -1536,8 +1547,18 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
           for (const e of play.events) {
             if (e.event.type !== "QB_HIT" || e.event.payload.approach !== "BLOCKED") continue;
             const r = String(e.event.payload.rusher);
-            expect(e.event.payload.seen, `${fixture} ${i}: ${r}`).toBe(true);
+            const where = `${fixture} ${i}: ${r}`;
+            expect(e.event.payload.seen, where).toBe(false);
             blocked += 1;
+            // His rated contest takes the BEHIND_NEVER tilt and drops the quarterback's agility; the second arrival
+            // reads no rating and no tilt.
+            const rollRef = e.event.payload.rollRef;
+            const c = play.events.find((x) => x.event.type === "CHECK" && x.event.payload.checkKind === "arrival_contest" && x.event.payload.roll?.rngLabel === rollRef);
+            if (c?.event.type === "CHECK" && c.event.payload.opposedRoll !== undefined) {
+              expect(c.event.payload.roll?.modifiers.find((m) => m.source === TILT)?.value, where).toBe(tunables.pocket.contact!.tilts.behindNever.rusherBonus);
+              expect(c.event.payload.opposedRoll.modifiers.map((m) => m.source), where).not.toContain("Agility");
+              tilted += 1;
+            }
             // No roll of his registered him before the hit, and no push window reported him: he was never registered.
             const rolled = rollsOf(play).some((x) => String(x.payload.actors[1]) === r && x.at.seq < e.seq && x.payload.band !== "MISSED");
             const pushed = log.some((x) => x.kind === "push" && x.rusher === r);
@@ -1546,25 +1567,27 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
         }
       }
     }
-    // MEASURED on these seeds: see the stage notes (part-2.9.md; part-half-checks.md since ruling E); 17 blocked
-    // catchers' hits, all 17 by a man never registered (19 and 19 at 8507bd5, the term kept).
+    // MEASURED on these seeds (part-half-checks-again.md, ruling G): 17 blocked catchers' hits, all 17 by a man never
+    // registered, each unseen, and 17 rated contests tilted BEHIND_NEVER (17 and 17 before ruling G, each seen).
     expect(blocked).toBeGreaterThan(8);
     expect(neverRegistered).toBeGreaterThan(8);
+    expect(tilted).toBeGreaterThan(8);
   });
 
   it("a play whose every roll registers him EARLY is its base's with the trait's budget term at 0, event for event, its rolls in the recorder only, the plays with a roll counted apart from those with none; where a roll is LATE or MISSED, the readers move the stream", () => {
     let sameRolled = 0;
     let noRoll = 0;
     let moved = 0;
+    // Ruling G: each base on its arm's outs block (UNSEEN_IF_UNREGISTERED), so a pair differs only in the registration.
     const pairs: readonly (readonly [Tunables, Tunables, Scenarios])[] = [
-      [s7wAt(ALWAYS), S7W_TUNABLES, PASS_FIXTURES],
-      [s7wAt(ONE_ROLL_FILED.target), S7W_TUNABLES, PASS_FIXTURES],
-      [s7wAt(60), S7W_TUNABLES, PASS_FIXTURES],
-      [h0At(ALWAYS), S7_TUNABLES, FRONTS],
-      [h0At(ONE_ROLL_FILED.target), S7_TUNABLES, FRONTS],
-      [h0At(60), S7_TUNABLES, FRONTS],
-      [s7wAt(NEVER_REGISTERS), S7W_TUNABLES, PASS_FIXTURES],
-      [h0At(NEVER_REGISTERS), S7_TUNABLES, FRONTS],
+      [s7wAt(ALWAYS), S7W_UNSEEN, PASS_FIXTURES],
+      [s7wAt(ONE_ROLL_FILED.target), S7W_UNSEEN, PASS_FIXTURES],
+      [s7wAt(60), S7W_UNSEEN, PASS_FIXTURES],
+      [h0At(ALWAYS), H0_UNSEEN, FRONTS],
+      [h0At(ONE_ROLL_FILED.target), H0_UNSEEN, FRONTS],
+      [h0At(60), H0_UNSEEN, FRONTS],
+      [s7wAt(NEVER_REGISTERS), S7W_UNSEEN, PASS_FIXTURES],
+      [h0At(NEVER_REGISTERS), H0_UNSEEN, FRONTS],
     ];
     for (const [arm, base, scenarios] of pairs) {
       // Ruling E: the one roll carries the trait's +10, so its budget term leaves under ONE_ROLL; the base
@@ -1589,10 +1612,11 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
         }
       }
     }
-    // MEASURED on these seeds (part-half-checks.md, ruling E): 246 plays with a roll, every roll EARLY, and 656
-    // with no roll, each its base's with the term at 0; 72 moved. At 8507bd5, the term kept on both sides: 900
-    // the same, the plays with no roll among them, and 73 moved. The floor on the plays with a roll is that count.
-    expect(sameRolled).toBeGreaterThanOrEqual(246);
+    // MEASURED on these seeds (part-half-checks-again.md, ruling G: each pair on J0's outs block): 240 plays with a
+    // roll, every roll EARLY, and 664 with no roll, each its base's with the term at 0; 70 moved. Under ruling E on
+    // step 6's SEEN (part-half-checks.md): 246, 656 and 72. At 8507bd5, the term kept on both sides: 900 the same,
+    // the plays with no roll among them, and 73 moved. The floor on the plays with a roll is that count.
+    expect(sameRolled).toBeGreaterThanOrEqual(240);
     expect(moved).toBeGreaterThan(35);
   });
 
@@ -1612,15 +1636,15 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
     }
   });
 
-  it("the gate: under the build's own petitions, and under step 7's with P13 withheld, J10 and the one roll alone are refused by P13 before any event, the recorder untouched; granted with no recorder a roll is refused by P13's name; J10 keeps step 6's SEEN", () => {
+  it("the gate: J10 and the one roll alone are refused before any event, the recorder untouched, by step 6's P21 first under the build's own petitions (their outs block J0's, ruling G) and by P13 under step 7's with P13 withheld; granted with no recorder a roll is refused by P13's name; J10 is on J0's UNSEEN_IF_UNREGISTERED and its block on SEEN is refused", () => {
     const { state, calls } = buildScenario();
-    for (const t of [J10_TUNABLES, J10_H0_TUNABLES, withStep7(S7W_TUNABLES, { sight: SIGHT_ONE_ROLL })]) {
+    for (const t of [J10_TUNABLES, J10_H0_TUNABLES, withStep7(S7W_UNSEEN, { sight: SIGHT_ONE_ROLL })]) {
       const declared = withDeclaredAlignments(state, t === J10_H0_TUNABLES ? withPicture(state, calls) : calls, t);
       const r = recorder7();
       expect(() => simulatePassPlayWith(state, declared, "one-roll-gate", t, { petitions: { ...GRANTED_S7, P13: false }, step7Recorder: r })).toThrow(
         "the registration ONE_ROLL (pocket.sight.registration) is refused until petition P13 is in contracts",
       );
-      expect(() => simulatePassPlay(state, declared, "one-roll-gate", t)).toThrow("the registration ONE_ROLL (pocket.sight.registration) is refused until petition P13 is in contracts");
+      expect(() => simulatePassPlay(state, declared, "one-roll-gate", t)).toThrow("pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused until petition P21 is in contracts");
       expect(r.records).toEqual([]);
     }
     let refused = 0;
@@ -1643,12 +1667,13 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
     // MEASURED on these seeds: 11 refused and 41 played with no roll.
     expect(refused).toBeGreaterThan(5);
     expect(played).toBeGreaterThan(20);
-    // E1's pair rule: under any registration but the looks the blocked catcher is step 6's SEEN; J10's tree keeps it.
-    expect(J10_TUNABLES.pocket.outs?.caughtSeen).toBe("SEEN");
+    // Ruling G: J10 is J0 with ONE_ROLL, J0's outs block included; its block on step 6's SEEN is refused by the pair rule.
+    expect(J10_TUNABLES.pocket.outs?.caughtSeen).toBe("UNSEEN_IF_UNREGISTERED");
+    expect(J10_H0_TUNABLES.pocket.outs?.caughtSeen).toBe("UNSEEN_IF_UNREGISTERED");
     expect(J0_TUNABLES.pocket.outs?.caughtSeen).toBe("UNSEEN_IF_UNREGISTERED");
-    const unseen = withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_J10 });
-    expect(() => playS7(state, withDeclaredAlignments(state, calls, unseen), "one-roll-pair", unseen)).toThrow(
-      "pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED on a tree carrying the sight block without its seen",
+    const seen = withStep7(S7W_TUNABLES, { sight: SIGHT_J10 });
+    expect(() => playS7(state, withDeclaredAlignments(state, calls, seen), "one-roll-pair", seen)).toThrow(
+      "the one roll (pocket.sight.registration ONE_ROLL) with pocket.outs.caughtSeen SEEN: a live man the one roll has not registered is unseen",
     );
     expect(played + refused).toBe(PASS_FIXTURES.length * 4);
   });

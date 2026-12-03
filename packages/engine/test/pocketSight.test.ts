@@ -1164,7 +1164,7 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
     const notBuilt: readonly (readonly [string, Tunables])[] = [
       ["JF", JF_TUNABLES],
       ["the feel's hemmed-in pick", withStep7(S7W_TUNABLES, { sight: {}, feel: { guess: "TRUTH", boxFeel: "TRUTH", hemmed: HEMMED_FILED } })],
-      ["J10's block with the feel's guess", withStep7(S7W_TUNABLES, { sight: SIGHT_J10, feel: FEEL_FILED })],
+      ["J10's block with the feel's guess", withStep7(J10_TUNABLES, { feel: FEEL_FILED })],
     ];
     for (const [name, t] of notBuilt) {
       const r = recorder7();
@@ -1172,13 +1172,16 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
       expect(r.records, name).toEqual([]);
     }
     // Since 2.9 the one roll plays under its petitions granted, J10's whole tree too (`pocketOneRoll.test.ts`), and
-    // under the build's own petitions the gate refuses it by P13, so no game carries it as if it were off.
-    expect(() => simulatePassPlay(state, declared, "not-built", withStep7(S7W_TUNABLES, { sight: { registration: ONE_ROLL_FILED } }))).toThrow(
+    // under the build's own petitions the gate refuses it, step 6's P21 first (every ONE_ROLL tree is on J0's outs
+    // block, ruling G), then P13, so no game carries it as if it were off.
+    const oneRoll = withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: { registration: ONE_ROLL_FILED } });
+    expect(() => simulatePassPlay(state, declared, "not-built", oneRoll)).toThrow("pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused until petition P21 is in contracts");
+    expect(() => simulatePassPlayWith(state, declared, "not-built", oneRoll, { petitions: { ...GRANTED_S7, P13: false }, step7Recorder: recorder7() })).toThrow(
       "the registration ONE_ROLL (pocket.sight.registration) is refused until petition P13 is in contracts",
     );
     const j10 = withDeclaredAlignments(state, calls, J10_TUNABLES);
     expect(() => simulatePassPlayWith(state, j10, "not-built", J10_TUNABLES, { petitions: GRANTED_S7, step7Recorder: recorder7() })).not.toThrow();
-    expect(() => simulatePassPlayWith(state, declared, "not-built", withStep7(S7W_TUNABLES, { sight: { registration: ONE_ROLL_FILED } }), { petitions: GRANTED_S7, step7Recorder: recorder7() })).not.toThrow();
+    expect(() => simulatePassPlayWith(state, declared, "not-built", oneRoll, { petitions: GRANTED_S7, step7Recorder: recorder7() })).not.toThrow();
     // Since 2.8 the signs alone (arm J7), ungated (they write nothing contracts lacks), play under the build's own
     // petitions, and J0's tree plays under its own petitions granted.
     expect(() => simulatePassPlay(state, declared, "not-built", withStep7(S7W_TUNABLES, { sight: { signs: { poiseOffHold: true } } }))).not.toThrow();

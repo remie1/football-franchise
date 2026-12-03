@@ -1043,16 +1043,17 @@ describe("ADR-089 step 7, the first half: the stream's new words, and the stand-
       }
     };
     const FIRST_HALF = ["band:arrival_contest:QB_DODGES", "band:arrival_contest:RUSHER_CONNECTS", "seen:false:live"] as const;
-    // Each tree against itself without the sight block (J0's keeps its outs block, the blocked catcher unseen when
-    // unregistered: that leaf's `seen` false on a blocked man's hit is step 6's word, P21, so it is its base's). J10's
+    // Each tree against itself without the sight block (J0's and J10's keep their outs block, J10's J0's since ruling
+    // G, the blocked catcher unseen when unregistered: that leaf's `seen` false on a blocked man's hit is step 6's
+    // word, P21, so it is its base's). J10's
     // block at a one-roll target of 100 (CHOSEN, as the one roll's own tests play it) leaves men unregistered at
     // contact, so a live hit's `seen` false is drawn.
     const trees = [
       ["J0", J0_TUNABLES, withOuts(S7W_TUNABLES, OUTS_UNSEEN), false],
       ["J0's block on H0's tree", withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED }), withOuts(S7_TUNABLES, OUTS_UNSEEN), true],
-      ["J10", J10_TUNABLES, S7W_TUNABLES, false],
-      ["J10 on H0's tree", J10_H0_TUNABLES, S7_TUNABLES, true],
-      ["J10's block at target 100", withStep7(S7W_TUNABLES, { sight: { ...SIGHT_J10, registration: { ...ONE_ROLL_FILED, target: 100 } } }), S7W_TUNABLES, false],
+      ["J10", J10_TUNABLES, withOuts(S7W_TUNABLES, OUTS_UNSEEN), false],
+      ["J10 on H0's tree", J10_H0_TUNABLES, withOuts(S7_TUNABLES, OUTS_UNSEEN), true],
+      ["J10's block at target 100", withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: { ...SIGHT_J10, registration: { ...ONE_ROLL_FILED, target: 100 } } }), withOuts(S7W_TUNABLES, OUTS_UNSEEN), false],
     ] as const;
     const fresh = new Set<string>();
     const recorded = new Set<string>();

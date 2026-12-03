@@ -2702,12 +2702,12 @@ describe("ADR-004 roll accounting", () => {
       expect(looks).toBeGreaterThan(40);
     });
 
-    /** The one roll alone at `target` on `tree` (the stand-in target when none is given). */
+    /** The one roll alone at `target` on `tree` (the stand-in target when none is given), on J0's outs block as every ONE_ROLL tree is (ruling G). */
     const oneRollOn = (tree: Tunables, target?: number): Tunables =>
-      withStep7(tree, { sight: target === undefined ? SIGHT_ONE_ROLL : { registration: { ...ONE_ROLL_FILED, target } } });
-    /** The one roll's bases: the trees with the trait's budget term at 0, as the one roll leaves it out (ruling E). */
-    const S7W_AT_ZERO = withoutTraitBudget(S7W_TUNABLES);
-    const H0_AT_ZERO = withoutTraitBudget(S7_TUNABLES);
+      withStep7(withOuts(tree, OUTS_UNSEEN), { sight: target === undefined ? SIGHT_ONE_ROLL : { registration: { ...ONE_ROLL_FILED, target } } });
+    /** The one roll's bases: the trees with the trait's budget term at 0, as the one roll leaves it out (ruling E), on its outs block (ruling G). */
+    const S7W_AT_ZERO = withoutTraitBudget(withOuts(S7W_TUNABLES, OUTS_UNSEEN));
+    const H0_AT_ZERO = withoutTraitBudget(withOuts(S7_TUNABLES, OUTS_UNSEEN));
     const ONE_ROLL_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures }[] = [
       { name: "the one roll on step 7's tree", arm: oneRollOn(S7W_TUNABLES), base: S7W_AT_ZERO, fixtures: bullRush },
       { name: "the one roll at 60 on step 7's tree", arm: oneRollOn(S7W_TUNABLES, 60), base: S7W_AT_ZERO, fixtures: bullRush },
@@ -2798,7 +2798,8 @@ describe("ADR-004 roll accounting", () => {
           }
         }
       }
-      // MEASURED on these seeds (part-half-checks.md, ruling E): 448 plays, 162 rolls (171 at 8507bd5, part-2.9.md).
+      // MEASURED on these seeds (part-half-checks-again.md, ruling G): 448 plays, 161 rolls (162 under ruling E,
+      // part-half-checks.md; 171 at 8507bd5, part-2.9.md).
       expect(plays).toBe(ROUNDS * arms.reduce((n, a) => n + a.fixtures.length, 0));
       expect(rolls).toBeGreaterThan(80);
     });
@@ -2823,8 +2824,8 @@ describe("ADR-004 roll accounting", () => {
       const WHOLE: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures }[] = [
         { name: "J0 on step 7's tree", arm: J0_TUNABLES, base: withOuts(S7W_TUNABLES, OUTS_UNSEEN), fixtures: bullRush },
         { name: "J0's block on H0's tree", arm: underLooks(S7_TUNABLES, SIGHT_FILED), base: withOuts(S7_TUNABLES, OUTS_UNSEEN), fixtures: h0Fixtures },
-        { name: "J10 on step 7's tree", arm: J10_TUNABLES, base: S7W_TUNABLES, fixtures: bullRush },
-        { name: "J10 on H0's tree", arm: J10_H0_TUNABLES, base: S7_TUNABLES, fixtures: h0Fixtures },
+        { name: "J10 on step 7's tree", arm: J10_TUNABLES, base: withOuts(S7W_TUNABLES, OUTS_UNSEEN), fixtures: bullRush },
+        { name: "J10 on H0's tree", arm: J10_H0_TUNABLES, base: withOuts(S7_TUNABLES, OUTS_UNSEEN), fixtures: h0Fixtures },
       ];
       for (const { name, arm, base, fixtures } of WHOLE) {
         const baseKinds = new Set<string>();

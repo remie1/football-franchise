@@ -96,6 +96,8 @@ import {
   GRANTED_S7,
   HEMMED_FILED,
   J0_TUNABLES,
+  J10_H0_TUNABLES,
+  J10_TUNABLES,
   J1_TUNABLES,
   JF_TUNABLES,
   LOOKS_FILED,
@@ -105,6 +107,7 @@ import {
   S7_TUNABLES,
   SIDESTEP_FILED,
   SIGHT_FILED,
+  SIGHT_J10,
   SLIDE_FILED,
   appeal,
   playS7,
@@ -187,11 +190,13 @@ function shapeS(tunables: Tunables, petitions: ContractPetitions = GRANTED_S7): 
   return r;
 }
 
-/** `S7W_TUNABLES` with step 6's blocked catcher unseen when unregistered, as a tree with sight by looks needs. */
+/** `S7W_TUNABLES` with step 6's blocked catcher unseen when unregistered, as a tree with a registration that rolls (LOOKS or ONE_ROLL) needs (ruling G). */
 const S7W_UNSEEN = withOuts(S7W_TUNABLES, OUTS_UNSEEN);
 /** A sight block on `S7W_TUNABLES`, the outs block's `caughtSeen` the one its registration needs. */
-const sightTree = (sight: unknown): Tunables =>
-  withStep7((sight as SightTunables | undefined)?.registration?.kind === "LOOKS" ? S7W_UNSEEN : S7W_TUNABLES, { sight });
+const sightTree = (sight: unknown): Tunables => {
+  const kind = (sight as SightTunables | undefined)?.registration?.kind;
+  return withStep7(kind === "LOOKS" || kind === "ONE_ROLL" ? S7W_UNSEEN : S7W_TUNABLES, { sight });
+};
 /** A feel block on `S7W_TUNABLES` beside an empty sight block. */
 const feelTree = (feel: unknown): Tunables => withStep7(S7W_TUNABLES, { sight: {}, feel });
 
@@ -836,21 +841,33 @@ describe("ADR-089 step 7: the blocks' dials", () => {
 });
 
 describe("ADR-089 step 7: the refusals across blocks", () => {
-  it("the blocked catcher's seen is step 6's leaf: the sight block's seen with caughtSeen SEEN is refused, and so is UNSEEN_IF_UNREGISTERED on a sight tree without that seen", () => {
+  it("the blocked catcher's seen agrees with a live man's by registration (ruling G): SEEN is refused with a registration that rolls (LOOKS or ONE_ROLL), and UNSEEN_IF_UNREGISTERED on a sight tree whose registration does not roll (FIRST_LOOK, or none)", () => {
     const seenWithSeen =
       "@ff/engine: the sight block's seen (pocket.sight.registration.seen FROM_SIGHT) with pocket.outs.caughtSeen SEEN: a live man he has not registered is unseen by sight, so a blocked catcher he has not registered must be too (pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED)";
+    const oneRollWithSeen =
+      "@ff/engine: the one roll (pocket.sight.registration ONE_ROLL) with pocket.outs.caughtSeen SEEN: a live man the one roll has not registered is unseen, so a blocked catcher he has not registered must be too (pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED)";
     const unseenWithout =
-      "@ff/engine: pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED on a tree carrying the sight block without its seen (pocket.sight.registration.seen, registration LOOKS): a blocked catcher he has not registered is unseen only where a live man he has not registered is too";
+      "@ff/engine: pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED on a tree carrying the sight block without its seen (a registration that rolls, LOOKS or ONE_ROLL): a blocked catcher he has not registered is unseen only where a live man he has not registered is too";
     for (const petitions of [undefined, GRANTED_S7]) {
       expect(refusalUnder(withStep7(S7W_TUNABLES, { sight: SIGHT_FILED }), petitions)).toBe(seenWithSeen);
       expect(refusalUnder(withStep7(S7W_TUNABLES, { sight: { registration: LOOKS_FILED } }), petitions)).toBe(seenWithSeen);
-      for (const sight of [{}, { registration: FIRST_LOOK }, { registration: ONE_ROLL_FILED }, { signs: { poiseOffHold: true } }]) {
+      expect(refusalUnder(withStep7(S7W_TUNABLES, { sight: SIGHT_J10 }), petitions)).toBe(oneRollWithSeen);
+      expect(refusalUnder(withStep7(S7W_TUNABLES, { sight: { registration: ONE_ROLL_FILED } }), petitions)).toBe(oneRollWithSeen);
+      for (const sight of [{}, { registration: FIRST_LOOK }, { signs: { poiseOffHold: true } }]) {
         expect(refusalUnder(withStep7(S7W_UNSEEN, { sight }), petitions)).toBe(unseenWithout);
       }
     }
-    // Each answer with its own registration is read: looks with UNSEEN (J1, J0), the rest with SEEN (J2 to J7, J10, P-18c).
-    expect(shapeS(withStep7(S7W_UNSEEN, { sight: { registration: LOOKS_FILED } })).outs?.caughtSeen).toBe("UNSEEN_IF_UNREGISTERED");
-    for (const sight of [{}, { registration: FIRST_LOOK }, { registration: ONE_ROLL_FILED }]) {
+    // Each answer with its own registration is read: a registration that rolls with UNSEEN (J1, J0, J10), the rest
+    // with SEEN (J2 to J7, P-18c).
+    for (const registration of [LOOKS_FILED, ONE_ROLL_FILED]) {
+      expect(shapeS(withStep7(S7W_UNSEEN, { sight: { registration } })).outs?.caughtSeen).toBe("UNSEEN_IF_UNREGISTERED");
+    }
+    // ONE_ROLL on UNSEEN passes the pair rule: with P21 granted and P13 out it reaches the gate, and under step 7's
+    // petitions J10's tree plays.
+    expect(refusalUnder(withStep7(S7W_UNSEEN, { sight: { registration: ONE_ROLL_FILED } }), GRANTED_S6)).toBe(ONE_ROLL_GATE);
+    const { state, calls } = buildScenario();
+    expect(() => playS7(state, withDeclaredAlignments(state, calls, J10_TUNABLES), "pair-one-roll", J10_TUNABLES)).not.toThrow();
+    for (const sight of [{}, { registration: FIRST_LOOK }]) {
       expect(shapeS(withStep7(S7W_TUNABLES, { sight })).outs?.caughtSeen).toBe("SEEN");
     }
     // A tree with no sight block keeps step 6's answers both ways (P21 gates the unseen one).
@@ -860,6 +877,13 @@ describe("ADR-089 step 7: the refusals across blocks", () => {
     const noCaught: Record<string, unknown> = { ...OUTS_FILED, caughtAsContact: false };
     delete noCaught["caughtSeen"];
     expect(shapeS(withStep7(withOuts(S7W_TUNABLES, noCaught), { sight: { registration: LOOKS_FILED } })).sight?.registration).toBe(LOOKS_FILED);
+  });
+
+  it("ruling G: J10 is J0 with ONE_ROLL_FILED in LOOKS_FILED's place and nothing else, J0's outs block included, on step 7's tree and on H0's", () => {
+    expect(J0_TUNABLES.pocket.sight?.registration).toBe(LOOKS_FILED);
+    expect(J10_TUNABLES).toEqual(withStep7(J0_TUNABLES, { sight: { ...J0_TUNABLES.pocket.sight!, registration: ONE_ROLL_FILED } }));
+    const j0OnH0 = withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED });
+    expect(J10_H0_TUNABLES).toEqual(withStep7(j0OnH0, { sight: { ...SIGHT_FILED, registration: ONE_ROLL_FILED } }));
   });
 
   it("the contact choice is a pick at step 4's contact: refused without the contact block, and under the contact order CONTEST_BEFORE_THROW", () => {

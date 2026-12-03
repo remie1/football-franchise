@@ -2045,9 +2045,10 @@ export function step6ArmsWith(options: OutsOptions = RECOMMENDED_OUTS_OPTIONS, p
  *    (`noReceiverBench.ts`, plan §3.2, §5.2): H0's parts (JBH and JBPH, stamped `pocket-1.s6`) or
  *    J0's (JB0 and JBP, stamped `pocket-1.s7`), each with the bench's passer (`passer`).
  * `outs` names the outs block: `S7` is `POCKET_1_S7_OUTS` (every part, a blocked catcher he has not
- * registered unseen: J0's, and every tree whose registration is LOOKS, the only one the engine takes
- * that answer with) and `S6` is `POCKET_1_S6_OUTS` (every part, seen: H0's, and every tree whose
- * sight block has no LOOKS registration, which the engine refuses with the unseen answer). `sight` and
+ * registered unseen: J0's, and every tree with a registration that rolls (LOOKS or ONE_ROLL), the only
+ * ones the engine takes that answer with, ruling G) and `S6` is `POCKET_1_S6_OUTS` (every part, seen:
+ * H0's, and every tree whose sight block has no registration that rolls (LOOKS or ONE_ROLL), which the
+ * engine refuses with the unseen answer). `sight` and
  * `feel` are the parts each block turns on, in `SIGHT_PARTS`' and `FEEL_PARTS`' order: no `sight` is
  * a tree without the sight block (H0's parts), no `feel` a tree without the feel block, and an empty
  * `feel` the block at the truth (JFE). `sightOptions` is the registration and its readings when they
@@ -2184,7 +2185,7 @@ const S7_J0_REPORTED: readonly Step7Clause[] = ["s7.pressuredReachingHit", "s7.s
 const J0_TREE: Step7Recipe = { kind: "league", outs: "S7", sight: SIGHT_PARTS };
 /** JF's tree: J0's with every second-half part, under the answers the arm is built under. */
 const JF_TREE: Step7Recipe = { ...J0_TREE, feel: FEEL_PARTS };
-/** A part alone on H0's tree, seen (no LOOKS registration takes the unseen answer). */
+/** A part alone on H0's tree, seen (the engine takes the unseen answer only with a registration that rolls, LOOKS or ONE_ROLL). */
 const alone = (sight: readonly SightPart[], sightOptions?: SightOptions): Step7Recipe => ({ kind: "league", outs: "S6", sight, ...(sightOptions === undefined ? {} : { sightOptions }) });
 
 /** One step-7 arm's row: its rules, id, what it plays, its role, its recipe, its base, its own clauses and whether it carries the guard. */
@@ -2230,9 +2231,10 @@ const ONE_ROLL: SightOptions = Object.freeze({ ...DESIGN_SIGHT_OPTIONS, registra
  * blocked catcher unseen if unregistered; on H0, AM-16) and J0M (J0 mirrored); J1 to J7, each part
  * alone on H0's tree (J1 the looks, on the unseen answer the looks' seen needs; J2 the alarm with the
  * FIRST_LOOK registration; J3 to J7 SIDESTEP, the slide, the step-up sizing, the contact choice and
- * the signs, each on the seen answer, since the engine takes the unseen one only with LOOKS); J8 and
- * J9, J0 with its two readings (the registered-only read penalty, the literal no choice); J10, J0's
- * parts with the one roll (and the seen answer, for the same reason); the probes J11 to J27 on J0
+ * the signs, each on the seen answer, since the engine takes the unseen one only with a registration
+ * that rolls (LOOKS or ONE_ROLL)); J8 and J9, J0 with its two readings (the registered-only read
+ * penalty, the literal no choice); J10, J0 with the one roll (the blocked catcher unseen if
+ * unregistered, as J0, ruling G); the probes J11 to J27 on J0
  * (`STEP7_PROBE_RATINGS`, each upper arm on its lower one, J24 and the lower arms on J0). On the
  * never-finds-a-receiver bench: JB0 and JBP (J0's parts, stamped `pocket-1.s7`) and JBH and JBPH (H0's
  * parts, stamped `pocket-1.s6`), with the flat-60 passer and the poised one. The second half, each on
@@ -2278,8 +2280,8 @@ export const STEP7_ARM_DEFS: readonly Step7ArmDef[] = deepFreeze([
     { ...J0_TREE, sightOptions: Object.freeze({ ...DESIGN_SIGHT_OPTIONS, never: "LITERAL" }) }, "J0", [], ["s7.informationArms"],
   ),
   s7League(
-    "J10", "J0's parts with ONE_ROLL_D20 at its own M7 target, the blocked catcher seen (the engine takes the unseen answer only with LOOKS; plan §2.9)",
-    "information, never graded; beside s7.pressure, s7.sack and s7.hitOrSack, read first on a miss (AM-20 missAt7)", alone(SIGHT_PARTS, ONE_ROLL), "J0", [], ["s7.informationArms"],
+    "J10", "J0's parts with ONE_ROLL_D20 at its own M7 target (plan §2.9), the blocked catcher unseen if unregistered, as J0 (ruling G)",
+    "information, never graded; beside s7.pressure, s7.sack and s7.hitOrSack, read first on a miss (AM-20 missAt7)", { ...J0_TREE, sightOptions: ONE_ROLL }, "J0", [], ["s7.informationArms"],
   ),
   s7Probe("J11", "J0 with every quarterback's awareness 50", "probe; the base of the awareness probe", J0_TREE, "J0"),
   s7Probe("J12", "J0 with every quarterback's awareness 90", "probe; s7.awarenessProbe.* and s7.ratingProbes read J12 against J11", J0_TREE, "J11", ["s7.awarenessProbe.p2s", "s7.awarenessProbe.clean", "s7.ratingProbes"]),

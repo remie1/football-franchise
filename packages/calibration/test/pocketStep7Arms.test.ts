@@ -123,8 +123,8 @@ const FEEL: Readonly<Partial<Record<Step7ArmId, readonly FeelPart[]>>> = {
   JF: FEEL_PARTS, JFE: [], JFT: ["hemmed", "grounding"], JF1: ["guess"], JF2: ["boxFeel", "hemmed", "grounding"], JF3: FEEL_PARTS,
   JF4: FEEL_PARTS, JF5: FEEL_PARTS, JF6: FEEL_PARTS, JF7: FEEL_PARTS, JF8: FEEL_PARTS, JF9: FEEL_PARTS, JFM: FEEL_PARTS, JF10: FEEL_PARTS, JF11: FEEL_PARTS,
 };
-/** The arms on step 6's outs block (seen): every tree whose sight block has no LOOKS registration, and H0's parts on the bench. */
-const ON_S6_OUTS: readonly Step7ArmId[] = ["J2", "J3", "J4", "J5", "J6", "J7", "J10", "JBH", "JBPH"];
+/** The arms on step 6's outs block (seen): every tree whose sight block has no registration that rolls (LOOKS or ONE_ROLL; ruling G), and H0's parts on the bench. */
+const ON_S6_OUTS: readonly Step7ArmId[] = ["J2", "J3", "J4", "J5", "J6", "J7", "JBH", "JBPH"];
 /** The registration and readings where they are not the design's. */
 const SIGHT_OPTIONS: Readonly<Partial<Record<Step7ArmId, SightOptions>>> = {
   J2: { ...DESIGN_SIGHT_OPTIONS, registration: "FIRST_LOOK" },
@@ -151,7 +151,7 @@ const ONLY_UNDER: Readonly<Partial<Record<Step7ArmId, Partial<FeelOptions>>>> = 
 const J0_FOUR = ["P13", "P14", "P15", "P21"] as const;
 const JF_ALL = [...J0_FOUR, "P22", "P23", "P24"] as const;
 const PETITIONS: Readonly<Record<Step7ArmId, readonly string[]>> = {
-  J0: J0_FOUR, J0M: J0_FOUR, J1: ["P13", "P21"], J2: ["P13"], J3: ["P15"], J4: ["P14"], J5: [], J6: ["P13"], J7: [], J8: J0_FOUR, J9: J0_FOUR, J10: ["P13", "P14", "P15"],
+  J0: J0_FOUR, J0M: J0_FOUR, J1: ["P13", "P21"], J2: ["P13"], J3: ["P15"], J4: ["P14"], J5: [], J6: ["P13"], J7: [], J8: J0_FOUR, J9: J0_FOUR, J10: J0_FOUR,
   J11: J0_FOUR, J12: J0_FOUR, J13: J0_FOUR, J14: J0_FOUR, J15: J0_FOUR, J16: J0_FOUR, J17: J0_FOUR, J18: J0_FOUR, J19: J0_FOUR, J20: J0_FOUR,
   J21: J0_FOUR, J22: J0_FOUR, J23: J0_FOUR, J24: J0_FOUR, J25: J0_FOUR, J26: J0_FOUR, J27: J0_FOUR,
   JB0: J0_FOUR, JBH: [], JBP: J0_FOUR, JBPH: [],
@@ -256,8 +256,8 @@ describe("step 7's arm table (plan §5.1 to §5.3; AM-20 and AM-21 arms)", () =>
     }
     // Each part alone on H0's tree, in plan §2's order (J2 the alarm, with the registration it needs).
     expect((["J1", "J2", "J3", "J4", "J5", "J6", "J7"] as const).map((id) => SIGHT[id]![SIGHT[id]!.length - 1])).toEqual(["registration", "alarm", "sidestep", "slide", "stepUpSizing", "contactChoice", "signs"]);
-    // The LOOKS registration takes the blocked catcher unseen; every other tree keeps step 6's seen.
-    for (const d of STEP7_ARM_DEFS) expect(d.step7.outs === "S7", d.id).toBe(targetsOf(d.id).includes("look"));
+    // A registration that rolls (LOOKS or ONE_ROLL) takes the blocked catcher unseen (ruling G); every other tree keeps step 6's seen.
+    for (const d of STEP7_ARM_DEFS) expect(d.step7.outs === "S7", d.id).toBe(targetsOf(d.id).includes("look") || targetsOf(d.id).includes("oneRoll"));
   });
 
   it("the probes: each pair's rating on every quarterback both sides at the filed values, every defender's agility on J23 and J27, the trait pocketAwareness granted on J24", () => {
@@ -432,6 +432,12 @@ describe("the clauses each arm reads (plan §6.1's arm-read column; AM-20 clause
 });
 
 describe("the refusals in this build: no target measured, no step-7 petition in contracts", () => {
+  it("J10 is J0 with the registration ONE_ROLL and nothing else, J0's outs block included, so it waits on J0's petitions (ruling G)", () => {
+    expect(def("J10").step7).toEqual({ ...def("J0").step7, sightOptions: { ...DESIGN_SIGHT_OPTIONS, registration: "ONE_ROLL" } });
+    expect(def("J10").step7.outs).toBe("S7");
+    expect(step7ArmPetitions("J10")).toEqual(step7ArmPetitions("J0"));
+  });
+
   it("each arm's targets and petitions: the look target under LOOKS, J10's one-roll target, the petitions its leaves wait on (P23 only with the call)", () => {
     for (const id of STEP7_ARM_IDS) {
       expect(step7ArmTargets(id), id).toEqual(targetsOf(id));
