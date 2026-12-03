@@ -5,8 +5,9 @@
   (`ui-layout`), `contracts` (the host's messages) and `calibration` (one inert hook, §6.3).
   Thread "Plan the game interface and first-season tutorial".
 - **Status:** proposed. The owner ruled the plan's questions on 2026-12-03 02:34Z (§2). Ruled since: how the game
-  ships (§3: both, from one codebase). Open: the import exception X1 (§5) and contracts
-  edits H1-H4 (§7) each wait for the owner's typed yes. Nothing is built.
+  ships (§3: both, from one codebase). The owner typed the yes for X1 and H1-H4
+  on 2026-12-03 15:32Z ("Yes for X1, H1 to H4"). Built: H1-H4, X1 (Charter Amendment 15) and step
+  S1 (see "Build record").
 - **Proposal doc (plain words, as put to the owner):**
   https://claude.ai/artifact/CsePiySZL6XU9YiZYGmT9o
 
@@ -200,4 +201,22 @@ unchanged.
   if it can be; Q4 plain screens first; Q5 straight to this ADR and the host; Spec #8 Q1-Q3 as the
   spec leans.
 - 2026-12-03 15:32Z, the owner (card): §3, both from one codebase.
-- Open: X1 (typed yes), H1-H4 (typed yes).
+- 2026-12-03 15:32Z, the owner (typed): "Yes for X1, H1 to H4".
+
+## Build record
+
+- **H1-H4** (`contracts/src/host.ts`, `SaveFile.campaign?` and `SaveFile.calls?`), test `contracts/test/host.test.ts`.
+- **X1**: Charter Amendment 15; `@ff/calibration/host` (`calibration/src/host.ts`, re-exports only,
+  and an `exports` map in calibration's `package.json`); held by `host/test/surface.test.ts`.
+- **S1**: `packages/host`. `NEW_FRANCHISE`, `ADVANCE` (to the end of the next week, regular season
+  then playoffs, through the championship), `SAVE`, `LOAD` and the five views; `SET` and `CALL`
+  answer "later" until S2 and S4. Each week carries on from an in-memory save, as the season
+  command's `--stop-after` and `--load` do. Tests: three weeks played one at a time give the same
+  results and calendar as one `runRealSeason` to the same day; the same seed and commands give the
+  same save byte for byte; a loaded save carries on with the same games; no view carries a rating;
+  the host bundles for the browser with no `node:` import. A whole season to the champion took
+  about 34 seconds here (2 seconds a week).
+- **Limits of S1, named:** the made-up league only (the stand-in league cannot be saved yet, ADR-088
+  R5); growth, injuries and mood off; `legacy` rules. Contract numbers stay off the roster view until
+  franchise hands a cap hit. The new-franchise screen needs the league's teams before a franchise
+  exists; a command for that is a small contracts addition to put to the owner at S2.
