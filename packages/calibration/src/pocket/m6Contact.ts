@@ -188,7 +188,7 @@ export type ContactKind = "NO_TARGET_ARRIVAL" | "CAUGHT_ESCAPE" | "SACK_WITHOUT_
 export interface Contact {
   readonly kind: ContactKind;
   readonly tick: number;
-  /** The credited contact man (the last ARRIVED at the tick, the statline's rule), if any. */
+  /** The credited contact man (the last ARRIVED at the tick: step 0's rule, and the statline's when no contest sacked him; the statline credits a contest's sacker first, so on a contest sack the two can differ), if any. */
   readonly rusher: string | undefined;
   readonly sameTickArrivals: number;
   readonly brokenReceiver: boolean;
@@ -698,6 +698,12 @@ export function s7ContactsOf(play: S7Play): { readonly contacts: readonly S7Cont
     if (other !== undefined && other !== named) problems.push(`${where(tick)}: ${what} names ${other}, the contact's own record names ${named}`);
   };
   const hitAfter = (index: number, tick: number) => play.hits.find((h) => h.index > index && same(h.tick, tick));
+  /** A contest's two checks against the man the contact names: its first actor, and the `QB_HIT` that names it (FIGHT's, and both SIDESTEP_LOST paths', R14 sight-4). */
+  const creditContest = (tick: number, named: string, c: S7Play["contests"][number]): void => {
+    checkCredit(tick, named, c.rusher, "the contest's first actor");
+    const hit = hitAfter(c.index, tick);
+    if (hit?.rollRef === c.rngLabel) checkCredit(tick, named, hit.rusher, "the contest's QB_HIT");
+  };
   let dodgesWonOff = 0;
   let dodgesLostOff = 0;
   // The contact site's picks first, then the dodges chosen elsewhere, then every contest left.
@@ -711,9 +717,7 @@ export function s7ContactsOf(play: S7Play): { readonly contacts: readonly S7Cont
         continue;
       }
       consumed.add(c.index);
-      checkCredit(p.tick, p.rusher, c.rusher, "the contest's first actor");
-      const hit = hitAfter(c.index, p.tick);
-      if (hit?.rollRef === c.rngLabel) checkCredit(p.tick, p.rusher, hit.rusher, "the contest's QB_HIT");
+      creditContest(p.tick, p.rusher, c);
       contacts.push({ ...base, branch: "FIGHT", band: c.band, sacked: c.band === "RUSHER_SACKS" });
     } else if (p.choice === "THROWAWAY") {
       const hit = play.hits.find((h) => h.index > p.index && same(h.tick, p.tick) && h.phase === "ARRIVAL" && h.rollRef === undefined);
@@ -737,8 +741,10 @@ export function s7ContactsOf(play: S7Play): { readonly contacts: readonly S7Cont
         continue;
       }
       const c = contestAfter(d.rusher, d.index, d.tick);
-      if (c !== undefined) consumed.add(c.index);
-      else problems.push(`${where(p.tick)}: a lost dodge at ${p.rusher}'s contact pick with no contest of his after it`);
+      if (c !== undefined) {
+        consumed.add(c.index);
+        creditContest(p.tick, p.rusher, c);
+      } else problems.push(`${where(p.tick)}: a lost dodge at ${p.rusher}'s contact pick with no contest of his after it`);
       contacts.push({ ...base, branch: "SIDESTEP_LOST", band: c?.band, sacked: c?.band === "RUSHER_SACKS" });
     } else {
       problems.push(`${where(p.tick)}: ${p.rusher}'s contact pick is followed by ${String(p.choice)}, which is no contact choice`);
@@ -758,14 +764,13 @@ export function s7ContactsOf(play: S7Play): { readonly contacts: readonly S7Cont
       continue;
     }
     consumed.add(c.index);
+    creditContest(d.tick, d.rusher, c);
     contacts.push({ index: d.index, tick: d.tick, rusher: d.rusher, branch: "SIDESTEP_LOST", site, band: c.band, pickBand: undefined, sacked: c.band === "RUSHER_SACKS", lastArrived: lastArrivedBefore(d.index, d.tick) });
   }
   for (const c of play.contests) {
     if (consumed.has(c.index)) continue;
     const rusher = contestRusherOf(c);
-    checkCredit(c.tick, rusher, c.rusher, "the contest's first actor");
-    const hit = hitAfter(c.index, c.tick);
-    if (hit?.rollRef === c.rngLabel) checkCredit(c.tick, rusher, hit.rusher, "the contest's QB_HIT");
+    creditContest(c.tick, rusher, c);
     const branch: S7ContactBranch = c.caughtEscape ? "CAUGHT_ESCAPE" : registeredAt(play, rusher, c.index) ? "CONTEST_ONLY" : "NEVER";
     contacts.push({ index: c.index, tick: c.tick, rusher, branch, site: c.caughtEscape ? "ESCAPE" : "CONTACT", band: c.band, pickBand: undefined, sacked: c.band === "RUSHER_SACKS", lastArrived: lastArrivedBefore(c.index, c.tick) });
   }

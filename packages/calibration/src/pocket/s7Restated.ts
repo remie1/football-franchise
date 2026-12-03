@@ -178,6 +178,22 @@ export function fromNamedOnRoll(from: LookFrom): LookFrom | undefined {
   return LOOK_CONSTANTS.fromTerm[from] === 0 ? undefined : from;
 }
 
+/**
+ * The from-class a look's roll was drawn at, read back from what it names (`fromNamedOnRoll`'s inverse):
+ * a roll that names a class was drawn at it, and a roll that names none was drawn at the one class whose
+ * from term is 0, SIDE (R14 stream-1). It throws when that reading is not one class: when no class or two
+ * classes leave a roll unnamed (a from term of 0 moved to FRONT or BEHIND, or SIDE's moved off 0), a
+ * reader could no longer tell the class from the roll, so it fails rather than guess.
+ */
+export function fromReadOnRoll(named: LookFrom | undefined): LookFrom {
+  const read = LOOK_GRID.from.filter((c) => fromNamedOnRoll(c) === named);
+  if (read.length !== 1) {
+    const what = named === undefined ? "no from-class" : `from ${named}`;
+    throw new Error(`fromReadOnRoll: a roll naming ${what} reads back as ${read.length === 0 ? "no class" : read.join(" or ")}: only the one class whose from term is 0 (SIDE) may go unnamed`);
+  }
+  return read[0]!;
+}
+
 // --- the look scheduler's inputs ------------------------------------------------------------------------
 
 /** One fact the scheduler reads, in stream order, with its event's index in the play's slice and the tick it falls on. */

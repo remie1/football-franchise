@@ -113,11 +113,11 @@
  *    (`POCKET_1_S7_LOOK_TARGET`, `POCKET_1_S7_ONE_ROLL_TARGET`), never a guessed number: while one is
  *    unset, every block that reads it is refused before it is built (`sightBlockOf`), the bundle's
  *    among them (`step7DesignBlocks`). Petitions P13, P14, P15, P22, P23 and P24 are out (false here,
- *    as the engine's are), and so is P21, so `checkStamp` refuses every tree whose leaves need one, at
- *    every calibration entry and in `runOneGame`, before any game (`step7Refusal`, after
- *    `step6Refusal`). The name is stamped (`STAMPED_RULES`, for the step-7 harness's arms) but not in
- *    `ENGINE_RULES` until its digest is recorded (`POCKET_1_S7_DIGEST`, step-7 plan §10.1 item 12), and
- *    until then `rulesTunables` refuses it by name.
+ *    as the engine's are), and so is P21 and, for a ONE_ROLL tree, P13r and P21r, so `checkStamp`
+ *    refuses every tree whose leaves need one, at every calibration entry and in `runOneGame`, before
+ *    any game (`step7Refusal`, after `step6Refusal`). The name is stamped (`STAMPED_RULES`, for the
+ *    step-7 harness's arms) but not in `ENGINE_RULES` until its digest is recorded (`POCKET_1_S7_DIGEST`,
+ *    step-7 plan §10.1 item 12), and until then `rulesTunables` refuses it by name.
  *  - **When it is written (O11).** The export file and `season --out` always write `engineRules`, so
  *    they say what played. The identity, the batch provenance and the save write it only when it is
  *    not `legacy`, so a legacy identity and a legacy save stay byte for byte today's. The overlay

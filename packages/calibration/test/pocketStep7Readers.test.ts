@@ -8,16 +8,25 @@
  *    ((1)(b)); a throwaway with a hand on him is its own branch, apart from an in-pocket throwaway with
  *    no man on him ((1)(c)); NEVER contacts, contests with no choice and the caught escape apart; the
  *    FIGHT share by the passer's strength third and agility third; step 4's every-contact-is-FIGHT
- *    fold counts a step-7 play apart and reads it no further.
+ *    fold counts a step-7 play apart and reads it no further; a lost dodge whose contest or its
+ *    `QB_HIT` names another man is a fault on both of SIDESTEP_LOST's paths (R14 sight-4).
  *  - **M4** (`m4AlarmMix.ts`): the alarms man by man, FIRED, FOLDED, dropped after a pick that left
- *    the pocket, dropped when he came round behind, not reached; a bull rusher with no threat classed
- *    PUSH by his rep.
- *  - **M5** (`m5Mirror.ts`): the slides by side, the slides that brought a man sooner, the parity ties
- *    apart; AM-17's M5-P on the slide's two rows at the cut 2.491; O10's table printed beside.
+ *    the pocket (an escape, a throwaway, a contest that ends the play), dropped when he came round
+ *    behind, not reached; each seam and its moment: the snap's, the line battle's, a top-of-tick
+ *    look's (its own tick), a bull rusher's push window (one tick step after its first report, classed
+ *    by his later PUSH threat), the one roll's free runner seen at the snap (D20), and under FIRST_LOOK
+ *    his first threat that stood (R14 stream-2, stream-3, stream-5, stream-6); a bull rusher with no
+ *    threat classed PUSH by his rep.
+ *  - **M5** (`m5Mirror.ts`): the slides by side, the slides that brought a man sooner (his card side
+ *    the slide's, unregistered at the slide, re-published before the tick's next pick or decision;
+ *    R14 stream-4), the parity ties apart (a clean slide on an even card, stream-7); AM-17's M5-P on
+ *    the slide's two rows at the cut 2.491; O10's table printed beside.
  *  - **M7 by looks** (`m7Sight.ts`, AM-4 `rule.M7`): the exact chance of one look against the 100
  *    faces, the looks to his etaTick, a threat's EARLY, LATE and NEVER, the target and its band, the
- *    fold on a step-6 stream (the construct H0 reads) and on a step-7 stream (the returns and the
- *    stream's own sight beside it).
+ *    fold on a step-6 stream (the construct H0 reads) and on a step-7 stream (the returns, and the
+ *    stream's own sight beside it: the `:sense` looks against their restated chances with the
+ *    `:return` looks apart, sight-1; the first forcing tick and the plays missed there, sight-2); a
+ *    SIDE look, whose roll names no from-class, restated with no mismatch (stream-1).
  *  - **s4**: a `:dodge` is no contest, and a man dodged comes from BEHIND at his later contact.
  *  - **s2's must act** (`s2Stream.ts`, the other readers of registered): the threat part's first
  *    minimum over the men he had registered and its second over every live man; the alarm's and the
@@ -73,13 +82,18 @@ import { emptyLateBlockFold, lateBlockCheck } from "../src/pocket/s3Stream.js";
 import { dialsOf, lateBeatLabelOf, lateReportedMarginS, s1PlaysOf, tierOf } from "../src/pocket/s1Stream.js";
 import { emptyS4Fold, foldS4Game, s4PlaysOf } from "../src/pocket/s4Stream.js";
 import { firstRollRefView, lateBlockCheckS7 } from "../src/pocket/s7LateMan.js";
-import { readS7Play, s7PlaysOf, type S7Play } from "../src/pocket/s7Stream.js";
+import { fromReadOnRoll } from "../src/pocket/s7Restated.js";
+import { readS7Play, registrationOf, retiredAtCreation, s7PlaysOf, type S7Play } from "../src/pocket/s7Stream.js";
 import { dropbacksOf, playsOf, readDropback } from "../src/pocket/throwClass.js";
 import { check, constructedGame, decision, ev, onePlay, pursuit, roll, scrambleRun, status, thrown, throwaway, tick, type Body, type PlaySpec } from "./s6Fixtures.js";
 import { contest, contestLabel, dodgeLabel, escapeRoll, fight, handOnHimThrowaway, hit7, look, mustActPick, pick, S7, sidestep, step6TreeOf, step7TreeOf, threat7, tl } from "./s7Fixtures.js";
 
 const J0 = step7TreeOf("J0");
+/** J2: the alarm alone, registration FIRST_LOOK. */
+const J2 = step7TreeOf("J2");
 const J6 = step7TreeOf("J6");
+/** J10: J0's parts with ONE_ROLL. */
+const J10 = step7TreeOf("J10");
 const H0 = step6TreeOf("H0");
 
 /** One constructed step-7 play read with `tunables`. */
@@ -206,6 +220,25 @@ describe("M6 on step-7 streams (FOR CAL-2 (1)): the contact choice, man by man",
       contactPickChoices: { SIDESTEP: 1 },
       dodgesOffContact: { won: 0, lost: 2 },
     });
+  });
+
+  it("sight-4: a lost dodge whose contest and its QB_HIT name another man is a fault, at the contact pick and off it (both of SIDESTEP_LOST's paths)", () => {
+    for (const [site, t] of [["ALARM", 0.5], ["MUST_ACT", 1.5], ["CONTACT", 2]] as const) {
+      const spec = lostDodge(site, t);
+      const label = contestLabel("de1", t);
+      // The same play with the contest's first actor and its QB_HIT naming dt1, its label still de1's.
+      const body = spec.body.map((b): Body => {
+        const p = b.payload as Readonly<Record<string, unknown>>;
+        if (b.type === "CHECK" && p["checkKind"] === "arrival_contest" && (p["roll"] as { readonly rngLabel: string }).rngLabel === label) return ev("CHECK", { ...p, actors: ["dt1", "qb"] });
+        if (b.type === "QB_HIT" && p["rollRef"] === label) return ev("QB_HIT", { ...p, rusher: "dt1" });
+        return b;
+      });
+      const r = s7ContactsOf(s7Of({ ...spec, body }));
+      expect(r.contacts.map((c) => [c.rusher, c.branch, c.site]), site).toEqual([["de1", "SIDESTEP_LOST", site]]);
+      const text = r.problems.join(" | ");
+      expect(text, site).toContain("the contest's first actor names dt1, the contact's own record names de1");
+      expect(text, site).toContain("the contest's QB_HIT names dt1, the contact's own record names de1");
+    }
   });
 
   it("a won dodge at the contact is a contact (SIDESTEP_WON); a won dodge at an alarm is none, counted apart", () => {
@@ -347,23 +380,31 @@ describe("M6 on step-7 streams (FOR CAL-2 (1)): the contact choice, man by man",
 // --- M4 ---------------------------------------------------------------------------------------------------
 
 describe("M4 on step-7 streams: the alarms man by man (plan §3.2 K2 M4)", () => {
+  // de1 seen EARLY at the snap, his alarm sounded on its moment, the first tick; de2, a free runner,
+  // missed at the snap and at the top of 0.5 and 1.0, then seen EARLY at the top of 1.5 (the TICK seam,
+  // whose moment is its own tick), where de1 within C forces must act and his alarm folds into it.
   const fired: PlaySpec = {
     body: [
-      threat7("de1", "TRAVELLING", 2.5),
+      threat7("de1", "TRAVELLING", 2),
+      threat7("de2", "TRAVELLING", 3, { origin: "UNBLOCKED", approach: "FREE" }),
       look("de1", 0, "EARLY"),
+      look("de2", 0, "MISSED"),
       tick(0.5),
+      look("de2", 0.5, "MISSED"),
       status("CLEAN"),
       pick("alarm", "de1", 0.5),
-      decision("STEP_UP"),
+      decision("HOLD"),
       tick(1),
-      threat7("de2", "TRAVELLING", 3, { approach: "FREE" }),
-      look("de2", 1, "EARLY"),
+      look("de2", 1, "MISSED"),
       status("PRESSURE"),
       tick(1.5),
+      look("de2", 1.5, "EARLY"),
       status("COLLAPSING"),
       mustActPick(1.5),
       decision("HOLD"),
       tick(2),
+      threat7("de1", "ARRIVED", 2),
+      status("IMMEDIATE"),
       thrown("wr1"),
     ],
   };
@@ -383,29 +424,42 @@ describe("M4 on step-7 streams: the alarms man by man (plan §3.2 K2 M4)", () =>
       scrambleRun(4),
     ],
   };
+  // de1 and de2 created on 0.5 and seen EARLY there (the line battle's seam, due 1.0); on 1.0 dt1, a
+  // THROUGH man, is created and seen EARLY (due 1.5), then de1's alarm (the sooner etaTick, D36) picks
+  // STEP_UP: the walk puts both ARC men behind him, DELAYED, each with his `:return` look, and de2's
+  // pending alarm drops there; the throw on 1.5 comes before dt1's alarm.
   const behind: PlaySpec = {
     body: [
       tick(0.5),
       status("CLEAN"),
+      threat7("de1", "TRAVELLING", 3),
+      threat7("de2", "TRAVELLING", 3.5),
+      look("de1", 0.5, "EARLY"),
+      look("de2", 0.5, "EARLY"),
       tick(1),
-      threat7("dt1", "TRAVELLING", 3, { alignment: "INTERIOR" }),
-      look("dt1", 1, "EARLY"),
-      threat7("de2", "TRAVELLING", 3, { approach: "THROUGH" }),
-      look("de2", 1, "EARLY"),
       status("CLEAN"),
-      cleanPick(1),
+      threat7("dt1", "TRAVELLING", 4, { alignment: "INTERIOR", approach: "THROUGH" }),
+      look("dt1", 1, "EARLY"),
+      pick("alarm", "de1", 1),
       decision("STEP_UP"),
+      threat7("de1", "DELAYED", 3.5),
+      threat7("de2", "DELAYED", 4),
+      look("de1", 1, "EARLY", { label: "return" }),
+      look("de2", 1, "MISSED", { label: "return" }),
+      tick(1.5),
+      look("de2", 1.5, "MISSED"),
+      status("CLEAN"),
       thrown("wr1"),
     ],
   };
 
-  it("FIRED by its :alarm CHECK, FOLDED into must act's pick on its moment, by the seam that registered him", () => {
+  it("FIRED by its :alarm CHECK, FOLDED into must act's pick on its moment, by the seam that registered him (a top-of-tick look's moment is its own tick, stream-6)", () => {
     const play = s7Of(fired);
     const r = s7AlarmsOf(onePlay({ rules: S7, ...fired }), play, J0);
     expect(r.problems).toEqual([]);
     expect(r.alarms.map((a) => [a.rusher, a.seam, a.moment, a.fate, a.tick, a.approach, a.band, a.choice])).toEqual([
-      ["de1", "SNAP", 0.5, "FIRED", 0.5, "ARC", "SOUND", "STEP_UP"],
-      ["de2", "BEAT", 1.5, "FOLDED", 1.5, "FREE", undefined, undefined],
+      ["de1", "SNAP", 0.5, "FIRED", 0.5, "ARC", "SOUND", "HOLD"],
+      ["de2", "TICK", 1.5, "FOLDED", 1.5, "FREE", undefined, undefined],
     ]);
   });
 
@@ -419,9 +473,10 @@ describe("M4 on step-7 streams: the alarms man by man (plan §3.2 K2 M4)", () =>
     expect(e.alarms[0]!.choice).toBe("ESCAPE");
     const b = s7AlarmsOf(onePlay({ rules: S7, ...behind }), s7Of(behind), J0);
     expect(b.problems).toEqual([]);
-    expect(b.alarms.map((a) => [a.rusher, a.seam, a.fate, a.tick])).toEqual([
-      ["de2", "BEAT", "NOT_REACHED", undefined],
-      ["dt1", "BEAT", "DROPPED_BEHIND", 1],
+    expect(b.alarms.map((a) => [a.rusher, a.seam, a.moment, a.fate, a.tick, a.approach, a.choice])).toEqual([
+      ["de1", "BEAT", 1, "FIRED", 1, "ARC", "STEP_UP"],
+      ["de2", "BEAT", 1, "DROPPED_BEHIND", 1, "ARC", undefined],
+      ["dt1", "BEAT", 1.5, "NOT_REACHED", undefined, "THROUGH", undefined],
     ]);
   });
 
@@ -430,19 +485,242 @@ describe("M4 on step-7 streams: the alarms man by man (plan §3.2 K2 M4)", () =>
     foldM4Step7Game(fold, constructedGame("g", [fired, escaped, behind].map((s) => ({ rules: S7, ...s }))), J0);
     expect(m4Step7Summary(fold)).toMatchObject({
       s7Dropbacks: 3,
-      alarms: 6,
-      fired: 2,
+      alarms: 7,
+      fired: 3,
       folded: 1,
-      onMustActTickPct: 33.33,
+      onMustActTickPct: 25,
       droppedAfterAPickThatLeftThePocket: 1,
       droppedCameRoundBehind: 1,
       notReached: 1,
-      firedByApproachBand: { "ARC/SOUND": 2 },
-      firedByChoice: { STEP_UP: 1, ESCAPE: 1 },
+      firedByApproachBand: { "ARC/SOUND": 3 },
+      firedByChoice: { HOLD: 1, ESCAPE: 1, STEP_UP: 1 },
       foldedByApproach: { FREE: 1 },
-      registeredBy: { SNAP: 2, BEAT: 1 },
+      registeredBy: { SNAP: 2, TICK: 1, BEAT: 1 },
       pushByRep: 0,
       problemCount: 0,
+    });
+  });
+
+  /** The card of a play with a bull rusher: de1 on the left edge, dt1 a POWER rusher at the left B gap. */
+  const PUSH_RUSH = [
+    { rusher: "de1", move: "SPEED", alignment: "EDGE", side: "LEFT" },
+    { rusher: "dt1", move: "POWER", alignment: "INTERIOR", side: "LEFT", gap: "B" },
+  ];
+  /** dt1's rep, won inside J0's push band: his threat, when published, is PUSH. */
+  const pushRep = (): Body => ev("CHECK", { checkKind: "pass_rush_rep", actors: ["dt1", "lg"], roll: roll("g:play:1/rush/dt1:rep"), tier: "TIE", margin: pushMarginOf(J0).min, testsAttrs: [] });
+  /** M4's alarms on the one play of `spec`, read with `tunables` on `rush` (the fixtures' card unless given). */
+  const alarmsOn = (spec: PlaySpec, tunables: Tunables, rush?: readonly Readonly<Record<string, unknown>>[]) => {
+    const [slice] = playsOf(gameWithRush([{ rules: S7, ...spec }], rush));
+    return s7AlarmsOf(slice!.events, readS7Play(slice!.events, tunables)!, tunables);
+  };
+
+  it("stream-2: a bull rusher's alarm falls one tick step after his push window's first report, before his PUSH threat is published (2.0); folded into must act there, or fired and classed by that later threat", () => {
+    // The window's ticks for a threat created on 2.0 are 1.0 and 1.5: he is registered on 1.0, his alarm due on 1.5.
+    const folded: PlaySpec = {
+      yards: -7,
+      body: [
+        pushRep(),
+        threat7("de1", "TRAVELLING", 2),
+        look("de1", 0, "MISSED"),
+        tick(0.5),
+        look("de1", 0.5, "MISSED"),
+        status("CLEAN"),
+        tick(1),
+        look("de1", 1, "MISSED"),
+        status("PRESSURE"),
+        tick(1.5),
+        look("de1", 1.5, "LATE"),
+        status("COLLAPSING"),
+        mustActPick(1.5),
+        decision("HOLD"),
+        tick(2),
+        threat7("de1", "ARRIVED", 2),
+        status("IMMEDIATE"),
+        threat7("dt1", "TRAVELLING", 3, { alignment: "INTERIOR", approach: "PUSH" }),
+        ...fight("de1", 2, true),
+      ],
+    };
+    const f = alarmsOn(folded, J0, PUSH_RUSH);
+    expect(f.problems).toEqual([]);
+    expect(f.alarms.map((a) => [a.rusher, a.seam, a.moment, a.fate, a.tick, a.approach, a.band, a.choice, a.pushByRep])).toEqual([["dt1", "PUSH", 1.5, "FOLDED", 1.5, "PUSH", undefined, undefined, false]]);
+    const fired: PlaySpec = {
+      body: [
+        pushRep(),
+        tick(0.5),
+        status("CLEAN"),
+        tick(1),
+        status("CLEAN"),
+        tick(1.5),
+        status("CLEAN"),
+        pick("alarm", "dt1", 1.5),
+        decision("HOLD"),
+        tick(2),
+        status("CLEAN"),
+        threat7("dt1", "TRAVELLING", 3, { alignment: "INTERIOR", approach: "PUSH" }),
+        thrown("wr1"),
+      ],
+    };
+    const r = alarmsOn(fired, J0, PUSH_RUSH);
+    expect(r.problems).toEqual([]);
+    expect(r.alarms.map((a) => [a.rusher, a.seam, a.moment, a.fate, a.tick, a.approach, a.band, a.choice, a.pushByRep])).toEqual([["dt1", "PUSH", 1.5, "FIRED", 1.5, "PUSH", "SOUND", "HOLD", false]]);
+  });
+
+  it("stream-3: a PUSH threat published on 0.5 has no push window in the play: under LOOKS a LATE beat look registers him LATE and sets no alarm; under the one roll and under FIRST_LOOK his creation sets it, due on 1.0", () => {
+    const late: PlaySpec = { body: [tick(0.5), status("CLEAN"), threat7("dt1", "TRAVELLING", 1, { alignment: "INTERIOR", approach: "PUSH" }), look("dt1", 0.5, "LATE"), thrown("wr1")] };
+    expect(registrationOf(s7Of(late), "dt1").map((s) => [s.registered, s.grade, s.cause])).toEqual([[true, "LATE", "LOOK"]]);
+    expect(alarmsOn(late, J0)).toEqual({ alarms: [], problems: [] });
+    const created: PlaySpec = {
+      body: [
+        tick(0.5),
+        status("CLEAN"),
+        threat7("dt1", "TRAVELLING", 2, { alignment: "INTERIOR", approach: "PUSH" }),
+        tick(1),
+        status("PRESSURE"),
+        pick("alarm", "dt1", 1),
+        decision("HOLD"),
+        tick(1.5),
+        thrown("wr1"),
+      ],
+    };
+    // Under ONE_ROLL his `:sense` on a PUSH threat draws no CHECK and registers him EARLY at his creation.
+    expect(registrationOf(s7Of(created, J10), "dt1").map((s) => [s.tick, s.grade, s.cause])).toEqual([[0.5, "EARLY", "PUSH_SENSE"]]);
+    for (const [name, tree] of [["J10", J10], ["J2", J2]] as const) {
+      const r = alarmsOn(created, tree);
+      expect(r.problems, name).toEqual([]);
+      expect(r.alarms.map((a) => [a.rusher, a.seam, a.moment, a.fate, a.tick, a.approach, a.band, a.choice]), name).toEqual([["dt1", "BEAT", 1, "FIRED", 1, "PUSH", "SOUND", "HOLD"]]);
+    }
+  });
+
+  it("stream-5: under FIRST_LOOK a creation the clock retires at once (TRAVELLING, then RESET) stood on no list and sets no alarm", () => {
+    const spec: PlaySpec = {
+      body: [tick(0.5), status("CLEAN"), tick(1), status("CLEAN"), threat7("de1", "TRAVELLING", 7), threat7("de1", "RESET", 7), tick(1.5), thrown("wr1")],
+    };
+    const play = s7Of(spec, J2);
+    expect(retiredAtCreation(play, play.threats[0]!.index)).toBe(true);
+    expect(alarmsOn(spec, J2)).toEqual({ alarms: [], problems: [] });
+  });
+
+  describe("stream-6: the cases each seam and drop meets", () => {
+    it("D20: under the one roll a free runner seen EARLY at the snap is due on the first tick his remaining time is within 1.0 s, and folds there", () => {
+      const spec: PlaySpec = {
+        body: [
+          threat7("de1", "TRAVELLING", 2, { origin: "UNBLOCKED", approach: "FREE" }),
+          threat7("de2", "TRAVELLING", 1, { origin: "UNBLOCKED", approach: "FREE" }),
+          look("de1", 0, "EARLY"),
+          look("de2", 0, "EARLY"),
+          tick(0.5),
+          status("COLLAPSING"),
+          mustActPick(0.5),
+          decision("HOLD"),
+          tick(1),
+          threat7("de2", "ARRIVED", 1, { origin: "UNBLOCKED", approach: "FREE" }),
+          status("IMMEDIATE"),
+          ...fight("de2", 1, false, { approach: "FREE" }),
+          threat7("de2", "DELAYED", 2, { origin: "UNBLOCKED", approach: "FREE" }),
+          mustActPick(1),
+          decision("HOLD"),
+          tick(1.5),
+          status("COLLAPSING"),
+          thrown("wr1"),
+        ],
+      };
+      const r = alarmsOn(spec, J10);
+      expect(r.problems).toEqual([]);
+      expect(r.alarms.map((a) => [a.rusher, a.seam, a.moment, a.fate, a.tick, a.approach])).toEqual([
+        ["de1", "D20", undefined, "FOLDED", 1, "FREE"],
+        ["de2", "D20", undefined, "FOLDED", 0.5, "FREE"],
+      ]);
+    });
+
+    it("FIRST_LOOK: his first threat at the snap is due on the first tick and at a creation one tick step on; a creation with half a second left (LATE) sets none", () => {
+      const spec: PlaySpec = {
+        body: [
+          threat7("de1", "TRAVELLING", 3, { origin: "UNBLOCKED", approach: "FREE" }),
+          tick(0.5),
+          status("CLEAN"),
+          threat7("dt1", "TRAVELLING", 3, { alignment: "INTERIOR", approach: "THROUGH" }),
+          pick("alarm", "de1", 0.5),
+          decision("HOLD"),
+          tick(1),
+          status("CLEAN"),
+          threat7("de2", "TRAVELLING", 1.5),
+          pick("alarm", "dt1", 1),
+          decision("HOLD"),
+          tick(1.5),
+          threat7("de2", "ARRIVED", 1.5),
+          status("IMMEDIATE"),
+          thrown("wr1"),
+        ],
+      };
+      const r = alarmsOn(spec, J2);
+      expect(r.problems).toEqual([]);
+      expect(r.alarms.map((a) => [a.rusher, a.seam, a.moment, a.fate, a.tick, a.approach, a.choice])).toEqual([
+        ["de1", "SNAP", 0.5, "FIRED", 0.5, "FREE", "HOLD"],
+        ["dt1", "BEAT", 1, "FIRED", 1, "THROUGH", "HOLD"],
+      ]);
+    });
+
+    it("DROPPED_PICK: a throwaway at the contact pick, and a contest that ends the play after the contact pick, drop an alarm due on that tick", () => {
+      const throwaway: PlaySpec = {
+        body: [
+          tick(0.5),
+          status("CLEAN"),
+          threat7("de1", "TRAVELLING", 3),
+          threat7("de2", "TRAVELLING", 1, { approach: "THROUGH" }),
+          look("de1", 0.5, "EARLY"),
+          look("de2", 0.5, "LATE"),
+          tick(1),
+          threat7("de2", "ARRIVED", 1, { approach: "THROUGH" }),
+          status("IMMEDIATE"),
+          ...handOnHimThrowaway("de2", 1),
+        ],
+      };
+      const t = alarmsOn(throwaway, J0);
+      expect(t.problems).toEqual([]);
+      expect(t.alarms.map((a) => [a.rusher, a.seam, a.moment, a.fate, a.tick])).toEqual([["de1", "BEAT", 1, "DROPPED_PICK", 1]]);
+      const sacked: PlaySpec = {
+        yards: -7,
+        body: [
+          tick(0.5),
+          status("CLEAN"),
+          tick(1),
+          status("CLEAN"),
+          threat7("de2", "TRAVELLING", 3, { approach: "THROUGH" }),
+          threat7("de1", "TRAVELLING", 1.5),
+          look("de2", 1, "EARLY"),
+          look("de1", 1, "LATE"),
+          tick(1.5),
+          threat7("de1", "ARRIVED", 1.5),
+          status("IMMEDIATE"),
+          ...fight("de1", 1.5, true),
+        ],
+      };
+      const s = alarmsOn(sacked, J0);
+      expect(s.problems).toEqual([]);
+      expect(s.alarms.map((a) => [a.rusher, a.seam, a.moment, a.fate, a.tick])).toEqual([["de2", "BEAT", 1.5, "DROPPED_PICK", 1.5]]);
+    });
+
+    it("DROPPED_BEHIND: a won dodge before must act's pick drops his due alarm (a record order the engine does not write on these trees: C is one tick step, so must act is forced, and folds it, the tick before he arrives)", () => {
+      const spec: PlaySpec = {
+        body: [
+          threat7("de1", "TRAVELLING", 1),
+          look("de1", 0, "EARLY"),
+          tick(0.5),
+          status("COLLAPSING"),
+          tick(1),
+          threat7("de1", "ARRIVED", 1),
+          status("IMMEDIATE"),
+          ...sidestep("de1", 1, true, { pickBody: pick("contact", "de1", 1), delayedEta: 2, returnBand: "LATE" }),
+          mustActPick(1),
+          decision("HOLD"),
+          tick(1.5),
+          status("COLLAPSING"),
+          thrown("wr1"),
+        ],
+      };
+      const r = alarmsOn(spec, J0);
+      expect(r.problems).toEqual([]);
+      expect(r.alarms.map((a) => [a.rusher, a.seam, a.moment, a.fate, a.tick])).toEqual([["de1", "SNAP", 0.5, "DROPPED_BEHIND", 1]]);
     });
   });
 
@@ -501,37 +779,116 @@ describe("M5 on step-7 streams: the slide's rows under AM-17 (M5-P, cut 2.491)",
     { rusher: "de1", move: "SPEED", alignment: "EDGE", side: "LEFT" },
     { rusher: "de2", move: "SPEED", alignment: "EDGE", side: "RIGHT" },
   ];
-  const slide = (side: string, o: { readonly clean?: boolean } = {}): PlaySpec => ({
+  /**
+   * A slide to `side` on 1.0 off the clean pick (or must act's pick), de1 and de2 unregistered, and,
+   * with `sooner`, that man re-published sooner straight after it (slide-sooner, on the slide's side).
+   */
+  const slide = (side: string, o: { readonly clean?: boolean; readonly sooner?: string; readonly registered?: string } = {}): PlaySpec => ({
     rules: S7,
     body: [
       threat7("de1", "TRAVELLING", 3),
+      threat7("de2", "TRAVELLING", 3),
+      ...(o.registered === undefined ? [] : [look(o.registered, 0, "EARLY")]),
       tick(0.5),
       status("CLEAN"),
       tick(1),
+      status("CLEAN"),
       o.clean === false ? mustActPick(1) : cleanPick(1),
       decision("SLIDE_POCKET", { direction: side }),
-      threat7("de1", "TRAVELLING", 2.5),
+      ...(o.sooner === undefined ? [] : [threat7(o.sooner, "TRAVELLING", 2.5)]),
       tick(1.5),
       thrown("wr1"),
     ],
   });
+  /** The slides of the one play of `spec` on `rush` (BALANCED unless given). */
+  const slidesOf = (spec: PlaySpec, rush: readonly Readonly<Record<string, unknown>>[] = BALANCED) => {
+    const [slice] = playsOf(gameWithRush([spec], rush));
+    return s7Slides(readS7Play(slice!.events, J0)!, readDropback(slice!)!);
+  };
 
-  it("s7Slides: the side it names, the men it brought sooner, clean or not, and a parity tie only on a clean slide with no registered man and an even card", () => {
-    const events = gameWithRush([slide("LEFT")], BALANCED);
-    const [slice] = playsOf(events);
-    const s7 = readS7Play(slice!.events, J0)!;
-    const d = readDropback(slice!)!;
-    expect(s7Slides(s7, d).map((x) => [x.direction, x.clean, x.sooner, x.parityTie])).toEqual([["LEFT", true, ["de1"], true]]);
+  it("s7Slides: the side it names, the men it brought sooner, clean or not, and a parity tie only on a clean slide on an even card", () => {
+    expect(slidesOf(slide("LEFT", { sooner: "de1" })).map((x) => [x.direction, x.clean, x.sooner, x.parityTie])).toEqual([["LEFT", true, ["de1"], true]]);
     // The fixtures' card has two men on the left and one on the right: no tie.
     const [uneven] = playsOf(constructedGame("g", [slide("LEFT")]));
     expect(s7Slides(readS7Play(uneven!.events, J0)!, readDropback(uneven!)!).map((x) => x.parityTie)).toEqual([false]);
-    const [notClean] = playsOf(gameWithRush([slide("RIGHT", { clean: false })], BALANCED));
-    expect(s7Slides(readS7Play(notClean!.events, J0)!, readDropback(notClean!)!).map((x) => [x.clean, x.parityTie])).toEqual([[false, false]]);
+    expect(slidesOf(slide("RIGHT", { clean: false, sooner: "de2" })).map((x) => [x.clean, x.sooner, x.parityTie])).toEqual([[false, ["de2"], false]]);
+  });
+
+  it("stream-4: a man counts sooner only when his card side is the slide's, he was unregistered at the slide, and his record falls before the tick's next pick or decision", () => {
+    // A RIGHT slide that re-publishes a LEFT man sooner (a record the engine does not write: its
+    // slide-sooner reads only the men on the slide's side): not counted.
+    expect(slidesOf(slide("RIGHT", { sooner: "de1" })).map((x) => x.sooner)).toEqual([[]]);
+    // A man he had registered at the slide (seen EARLY at the snap; again a record the engine does not write): not counted.
+    expect(slidesOf(slide("LEFT", { clean: false, sooner: "de1", registered: "de1" })).map((x) => x.sooner)).toEqual([[]]);
+    // de2's alarm on 1.0 slides LEFT, off him; de1's alarm, re-read on the same tick, picks STEP_UP and
+    // its walk brings dt1, an unregistered THROUGH man, to 1.5. dt1's record follows the next pick, so
+    // it is the step-up's, not the slide's, with dt1 on the right; and again with dt1 on the left (a
+    // record order the engine does not write: its slide would have brought him sooner first).
+    for (const dtSide of ["RIGHT", "LEFT"]) {
+      const rush = [
+        { rusher: "de1", move: "SPEED", alignment: "EDGE", side: "LEFT" },
+        { rusher: "de2", move: "SPEED", alignment: "EDGE", side: "RIGHT" },
+        { rusher: "dt1", move: "BULL", alignment: "INTERIOR", side: dtSide, gap: "B" },
+      ];
+      const spec: PlaySpec = {
+        rules: S7,
+        body: [
+          tick(0.5),
+          status("CLEAN"),
+          threat7("de1", "TRAVELLING", 3),
+          threat7("de2", "TRAVELLING", 2.5, { approach: "THROUGH" }),
+          threat7("dt1", "TRAVELLING", 3.5, { alignment: "INTERIOR", approach: "THROUGH" }),
+          look("de1", 0.5, "EARLY"),
+          look("de2", 0.5, "EARLY"),
+          look("dt1", 0.5, "MISSED"),
+          tick(1),
+          look("dt1", 1, "MISSED"),
+          status("CLEAN"),
+          pick("alarm", "de2", 1),
+          decision("SLIDE_POCKET", { direction: "LEFT" }),
+          threat7("de2", "DELAYED", 3, { approach: "THROUGH" }),
+          pick("alarm", "de1", 1),
+          decision("STEP_UP"),
+          threat7("de1", "DELAYED", 3.5),
+          threat7("dt1", "TRAVELLING", 1.5, { alignment: "INTERIOR", approach: "THROUGH" }),
+          look("de1", 1, "EARLY", { label: "return" }),
+          tick(1.5),
+          threat7("dt1", "ARRIVED", 1.5, { alignment: "INTERIOR", approach: "THROUGH" }),
+          status("IMMEDIATE"),
+          thrown("wr1"),
+        ],
+      };
+      expect(slidesOf(spec, rush).map((x) => [x.direction, x.sooner]), dtSide).toEqual([["LEFT", []]]);
+    }
+  });
+
+  it("stream-7: a parity tie reads only the slide's own condition and the card; a man created and registered on the slide's tick, before the pick, is not on the pick's list", () => {
+    const spec: PlaySpec = {
+      rules: S7,
+      body: [
+        threat7("de1", "TRAVELLING", 3),
+        look("de1", 0, "MISSED"),
+        tick(0.5),
+        look("de1", 0.5, "MISSED"),
+        status("CLEAN"),
+        tick(1),
+        look("de1", 1, "MISSED"),
+        status("CLEAN"),
+        threat7("de2", "TRAVELLING", 3),
+        look("de2", 1, "EARLY"),
+        cleanPick(1),
+        decision("SLIDE_POCKET", { direction: "LEFT" }),
+        threat7("de1", "TRAVELLING", 2.5),
+        tick(1.5),
+        thrown("wr1"),
+      ],
+    };
+    expect(slidesOf(spec).map((x) => [x.direction, x.clean, x.sooner, x.parityTie])).toEqual([["LEFT", true, ["de1"], true]]);
   });
 
   it("m5GameOf writes s7 only on a game with a step-7 play; every earlier game reads as before", () => {
-    const g = m5GameOf(gameWithRush([slide("LEFT"), slide("RIGHT", { clean: false })], BALANCED), J0);
-    expect(g.s7).toEqual({ slides: 2, directions: { LEFT: 1, RIGHT: 1 }, sooner: 2, cleanSlides: 1, parityTies: { LEFT: 1 } });
+    const g = m5GameOf(gameWithRush([slide("LEFT", { sooner: "de1" }), slide("RIGHT", { clean: false })], BALANCED), J0);
+    expect(g.s7).toEqual({ slides: 2, directions: { LEFT: 1, RIGHT: 1 }, sooner: 1, cleanSlides: 1, parityTies: { LEFT: 1 } });
     const s6 = m5GameOf(constructedGame("g", [{ rules: "pocket-1.s6", body: slide("LEFT").body }]), H0);
     expect(s6.s7).toBeUndefined();
   });
@@ -606,24 +963,24 @@ const snapshotWith = (qb: PlayerState): GameSnapshot => ({ home: { players: { qb
 const MOD = 12;
 const SNAP = snapshotWith(qbWith(60));
 
-/** A look drawn as the engine writes it under LOOKS: the face, the named terms and the margin and band the restatement gives. */
+/**
+ * A look drawn as the engine writes it under LOOKS (`engine/src/sim/sight.ts`'s `drawLook`): the face,
+ * the named terms with the engine's sources ("QB awareness (look)", `from <class> (look)`, "closeness
+ * (look)"), each term of 0 left out as `engine/src/rolls.ts`'s `compact` leaves it out (so a SIDE look
+ * names no from-class, R14 stream-1), and the margin and band the restatement gives.
+ */
 function senseLook(rusher: string, t: number, r10: number, face: number, from: SenseFrom, o: { readonly label?: "sense" | "return"; readonly target?: number; readonly marginOff?: number } = {}): Body {
   const target = o.target ?? 50;
   const margin = lookMarginOf(face, MOD, from, r10, target) + (o.marginOff ?? 0);
+  const modifiers = [
+    { source: "QB awareness (look)", attr: AWARENESS, value: MOD },
+    { source: `from ${from} (look)`, value: LOOK_CONSTANTS.fromTerm[from] },
+    { source: "closeness (look)", value: lookClosenessOf(r10) },
+  ].filter((m) => m.value !== 0);
   return ev("CHECK", {
     checkKind: "pocket_sense",
     actors: ["qb", rusher],
-    roll: {
-      die: "d100",
-      raw: face,
-      modifiers: [
-        { source: "awareness (look)", value: MOD },
-        { source: `from ${from} (look)`, value: LOOK_CONSTANTS.fromTerm[from] },
-        { source: "closeness (look)", value: lookClosenessOf(r10) },
-      ],
-      total: face + MOD + LOOK_CONSTANTS.fromTerm[from] + lookClosenessOf(r10),
-      rngLabel: `g:play:1/sight/${tl(t)}/${rusher}:${o.label ?? "sense"}`,
-    },
+    roll: { die: "d100", raw: face, modifiers, total: face + modifiers.reduce((a, m) => a + m.value, 0), rngLabel: `g:play:1/sight/${tl(t)}/${rusher}:${o.label ?? "sense"}` },
     target,
     tier: "TIE",
     band: lookBandOf(margin, r10),
@@ -725,21 +1082,25 @@ describe("M7 by looks: the fold on a step-6 stream (the construct H0 reads) and 
     expect([...fold.all.keys()].sort()).toEqual(["26|FRONT|10,5", "26|SIDE|25,20,15,10,5"]);
   });
 
-  // de1 SIDE at the snap, seen EARLY on his snap look; dt1 FRONT at 1.0, MISSED on his beat look and seen
-  // LATE at the top of 1.5; de2 SIDE at 1.0 with half a second left, MISSED, and on him at 1.5 unseen.
+  // de1 SIDE at the snap, seen EARLY on his snap look; his alarm on 0.5 picks STEP_UP, the walk puts him
+  // behind, DELAYED, and his `:return` look (BEHIND) sees him EARLY again. dt1 FRONT at 1.0, MISSED on
+  // his beat look and seen LATE at the top of 1.5; de2 SIDE at 1.0 with half a second left, MISSED, on
+  // him at 1.5 unseen and shed, DELAYED, and MISSED again at the top of 2.0.
   const s7Body = (o: { readonly marginOff?: number } = {}): Body[] => [
-    threat7("de1", "TRAVELLING", 2.5),
-    senseLook("de1", 0, 25, 80, "SIDE", o),
+    threat7("de1", "TRAVELLING", 2),
+    senseLook("de1", 0, 20, 80, "SIDE", o),
     tick(0.5),
     status("CLEAN"),
     pick("alarm", "de1", 0.5),
-    decision("HOLD"),
+    decision("STEP_UP"),
+    threat7("de1", "DELAYED", 2.5),
+    senseLook("de1", 0.5, 20, 95, "BEHIND", { label: "return" }),
     tick(1),
+    status("CLEAN"),
     threat7("dt1", "TRAVELLING", 2, { alignment: "INTERIOR", approach: "THROUGH" }),
     threat7("de2", "TRAVELLING", 1.5),
     senseLook("de2", 1, 5, 5, "SIDE"),
     senseLook("dt1", 1, 10, 10, "FRONT"),
-    status("PRESSURE"),
     tick(1.5),
     senseLook("dt1", 1.5, 5, 20, "FRONT"),
     threat7("de2", "ARRIVED", 1.5),
@@ -750,10 +1111,13 @@ describe("M7 by looks: the fold on a step-6 stream (the construct H0 reads) and 
     mustActPick(1.5),
     decision("HOLD"),
     tick(2),
+    senseLook("de2", 2, 5, 1, "SIDE"),
+    threat7("dt1", "ARRIVED", 2, { alignment: "INTERIOR", approach: "THROUGH" }),
+    status("IMMEDIATE"),
     thrown("wr1"),
   ];
 
-  it("the stream's own sight beside the construct: grades, looks by kind, the looks against their restated chances, the first forcing tick, alarms before must act", () => {
+  it("the stream's own sight beside the construct: grades, looks by kind, the :sense looks against their restated chances with the :return looks apart (sight-1), the first forcing tick, alarms before must act", () => {
     const fold = emptyM7LooksFold();
     foldM7LooksGame(fold, constructedGame("g", [{ rules: S7, body: s7Body() }]), SNAP, J0);
     const r = fold.realized!;
@@ -761,15 +1125,91 @@ describe("M7 by looks: the fold on a step-6 stream (the construct H0 reads) and 
     expect(r.grades).toEqual({ EARLY: 1, LATE: 1, NEVER_AT_CONTACT: 1, NONE: 0, ALREADY: 0 });
     expect(r.gradesByFrom.FRONT).toMatchObject({ LATE: 1 });
     expect(r.gradesByFrom.SIDE).toMatchObject({ EARLY: 1, NEVER_AT_CONTACT: 1 });
-    expect(r.looksByKind).toEqual({ SNAP: 1, BEAT: 2, TOP_OF_TICK: 1, RETURN: 0 });
-    const chances = [lookChance(MOD, "SIDE", 25, 50), lookChance(MOD, "SIDE", 5, 50), lookChance(MOD, "FRONT", 10, 50), lookChance(MOD, "FRONT", 5, 50)];
-    expect(r.looks.n).toBe(4);
+    expect(r.looksByKind).toEqual({ SNAP: 1, BEAT: 2, TOP_OF_TICK: 2, RETURN: 1 });
+    const chances = [lookChance(MOD, "SIDE", 20, 50), lookChance(MOD, "SIDE", 5, 50), lookChance(MOD, "FRONT", 10, 50), lookChance(MOD, "FRONT", 5, 50), lookChance(MOD, "SIDE", 5, 50)];
+    expect(r.looks.n).toBe(5);
     expect(r.looks.registered).toBe(2);
     expect(r.looks.expected).toBeCloseTo(chances.reduce((a, b) => a + b, 0), 12);
+    expect(r.returnLooks.n).toBe(1);
+    expect(r.returnLooks.registered).toBe(1);
+    expect(r.returnLooks.expected).toBeCloseTo(lookChance(MOD, "BEHIND", 20, 50), 12);
     expect(r.restatementMismatches).toBe(0);
-    expect(r.firstForcing).toEqual({ live: 3, unregistered: 1 });
+    expect(r.firstForcing).toEqual({ reached: 1, missed: 0 });
     expect(r.alarms).toEqual({ all: 1, beforeMustAct: 1 });
-    expect(m7LooksSummary(fold)).toMatchObject({ realized: { plays: 1, missAtFirstForcingTick: { live: 3, unregistered: 1 }, alarmBeforeMustAct: { all: 1, beforeMustAct: 1, share: 1 } } });
+    expect(m7LooksSummary(fold)).toMatchObject({
+      realized: {
+        plays: 1,
+        registrationsOverLooks: { looks: 5, registered: 2 },
+        returnLooksApart: { looks: 1, registered: 1 },
+        missAtFirstForcingTick: { reached: 1, missed: 0, share: 0, per100Dropbacks: 0 },
+        alarmBeforeMustAct: { all: 1, beforeMustAct: 1, share: 1 },
+      },
+    });
+  });
+
+  it("sight-2: the first forcing tick is the first status with a live man within C; the play is missed there when no man he had registered is within C and none has arrived", () => {
+    // A free runner missed at the snap and on 0.5 (0.5 s left): the first forcing tick, missed; he
+    // sacks him on 1.0 unseen.
+    const miss: Body[] = [
+      threat7("de1", "TRAVELLING", 1, { origin: "UNBLOCKED", approach: "FREE" }),
+      senseLook("de1", 0, 10, 10, "SIDE"),
+      tick(0.5),
+      senseLook("de1", 0.5, 5, 10, "SIDE"),
+      status("COLLAPSING"),
+      tick(1),
+      threat7("de1", "ARRIVED", 1, { origin: "UNBLOCKED", approach: "FREE" }),
+      status("IMMEDIATE"),
+      contest("de1", 1, true),
+      hit7("de1", 1, "SACK", { rollRef: contestLabel("de1", 1), seen: false, approach: "FREE" }),
+    ];
+    // The same runner seen LATE at the top of 0.5: forced there, not missed; must act throws it away.
+    const seen: Body[] = [
+      threat7("de1", "TRAVELLING", 1, { origin: "UNBLOCKED", approach: "FREE" }),
+      senseLook("de1", 0, 10, 10, "SIDE"),
+      tick(0.5),
+      senseLook("de1", 0.5, 5, 30, "SIDE"),
+      status("COLLAPSING"),
+      mustActPick(0.5),
+      decision("THROWAWAY"),
+      throwaway("POCKET_DURESS", { rollRef: `g:play:1/movement/${tl(0.5)}:movement`, outsideTackleBox: false }),
+    ];
+    const one = (body: readonly Body[], yards = 0): M7LooksFold["realized"] => {
+      const fold = emptyM7LooksFold();
+      foldM7LooksGame(fold, constructedGame("g", [{ rules: S7, yards, body }]), SNAP, J0);
+      expect(fold.problems).toEqual([]);
+      return fold.realized;
+    };
+    expect(one(miss, -6)!.firstForcing).toEqual({ reached: 1, missed: 1 });
+    expect(one(seen)!.firstForcing).toEqual({ reached: 1, missed: 0 });
+    const fold = emptyM7LooksFold();
+    for (const [body, yards] of [[s7Body(), 0], [miss, -6], [seen, 0]] as const) foldM7LooksGame(fold, constructedGame("g", [{ rules: S7, yards, body }]), SNAP, J0);
+    expect(fold.problems).toEqual([]);
+    expect(m7LooksSummary(fold)).toMatchObject({ realized: { plays: 3, missAtFirstForcingTick: { reached: 3, missed: 1, share: 0.3333, per100Dropbacks: 33.3333 } } });
+  });
+
+  it("stream-1: a SIDE look's roll names no from-class (its term of 0 is left out); it reads back SIDE and M7 restates it with no mismatch; a roll that names SIDE reads back no class, and M7 counts it", () => {
+    expect([fromReadOnRoll(undefined), fromReadOnRoll("FRONT"), fromReadOnRoll("BEHIND")]).toEqual(["SIDE", "FRONT", "BEHIND"]);
+    expect(() => fromReadOnRoll("SIDE")).toThrow(/only the one class whose from term is 0 \(SIDE\) may go unnamed/);
+    const body: Body[] = [threat7("de1", "TRAVELLING", 2.5), senseLook("de1", 0, 25, 80, "SIDE"), tick(0.5), status("CLEAN"), thrown("wr1")];
+    const roll0 = (body[1]!.payload as { readonly roll: { readonly modifiers: readonly { readonly source: string }[] } }).roll;
+    expect(roll0.modifiers.map((m) => m.source)).toEqual(["QB awareness (look)", "closeness (look)"]);
+    const [l] = s7Of({ body }).looks;
+    expect([l!.from, l!.fromClass]).toEqual([undefined, "SIDE"]);
+    const fold = emptyM7LooksFold();
+    foldM7LooksGame(fold, constructedGame("g", [{ rules: S7, body }]), SNAP, J0);
+    expect(fold.problems).toEqual([]);
+    expect(fold.realized!.restatementMismatches).toBe(0);
+    // A roll that names SIDE (its term moved off 0) is read as no class at the restated terms: M7 counts the
+    // look as one it cannot restate, as X3 counts it a fault of its from-class (pocketS7X3.test.ts), and
+    // neither fold stops.
+    const named = ev("CHECK", { ...(body[1]!.payload as object), roll: { ...roll0, modifiers: [...roll0.modifiers, { source: "from SIDE (look)", value: 5 }] } });
+    const namedBody = [body[0]!, named, ...body.slice(2)];
+    const [n] = s7Of({ body: namedBody }).looks;
+    expect([n!.from, n!.fromClass]).toEqual(["SIDE", undefined]);
+    const refused = emptyM7LooksFold();
+    foldM7LooksGame(refused, constructedGame("g", [{ rules: S7, body: namedBody }]), SNAP, J0);
+    expect(refused.realized!.restatementMismatches).toBe(1);
+    expect(refused.problems).toEqual(["g:play:1 t0.0: de1's look has no threat, from-class, target or face to restate"]);
   });
 
   it("a drawn look whose margin the restatement does not give is a fault", () => {

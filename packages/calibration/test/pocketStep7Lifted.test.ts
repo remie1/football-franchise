@@ -18,7 +18,11 @@
  *    comes from BEHIND);
  *  - **M5:** every slide names a side, and a parity tie only on a clean slide;
  *  - step 2's folds read the streams with no problem, but its arrival falsifier, which holds only
- *    before step 4's contact (as `pocketStep6Lifted.test.ts` leaves it out).
+ *    before step 4's contact (as `pocketStep6Lifted.test.ts` leaves it out);
+ *  - **the floors** (R14 sight-3 and sight-5): the looks on a LOOKS arm, J0's slides and contact
+ *    sacks, the late blocks where step 3's late block plays, the contacts credited to a man other than
+ *    the last ARRIVED on their tick (J0 and J6, the sacks among them printed) and the lost dodges (J0
+ *    and J10), each above 0 until the lift writes in its MEASURED count.
  *
  * No step-7 arm plays before FL3's commit (step-7 plan §10.1 item 11: smoke and tests included), and
  * none of these can before the lift: P13, P14, P15 and P21 in contracts (P13r and P21r too for J10)
@@ -67,7 +71,7 @@ describe("ADR-089 step 7: on played step-7 games the first half's readers agree 
         const arm = buildStep7Arm(step7ArmDef(id)!);
         const { tunables } = arm;
         const kind = registrationKindOf(tunables);
-        const tally = { plays: 0, contacts: 0, contactSacks: 0, alarms: 0, looks: 0, slides: 0, lateBlocks: 0 };
+        const tally = { plays: 0, contacts: 0, contactSacks: 0, alarms: 0, looks: 0, slides: 0, lateBlocks: 0, creditNotLastArrived: 0, creditNotLastArrivedSacks: 0, sidestepLost: 0 };
         for (const league of GOLDEN_LEAGUES) {
           goldenGames(
             league,
@@ -86,6 +90,14 @@ describe("ADR-089 step 7: on played step-7 games the first half's readers agree 
                 const c = s7ContactsOf(s7!);
                 expect(c.problems, `${where} ${slice.playId}: M6's records`).toEqual([]);
                 foldM6Step7Play(m6, s7!);
+                for (const x of c.contacts) {
+                  // The two men (R14 sight-3): a contact credited to a man other than the last ARRIVED on its tick, a tick with none ARRIVED apart.
+                  if (x.lastArrived !== undefined && x.lastArrived !== x.rusher) {
+                    tally.creditNotLastArrived += 1;
+                    if (x.sacked) tally.creditNotLastArrivedSacks += 1;
+                  }
+                  if (x.branch === "SIDESTEP_LOST") tally.sidestepLost += 1;
+                }
                 for (const s of s7Slides(s7!, d)) {
                   tally.slides += 1;
                   expect(s.direction === "LEFT" || s.direction === "RIGHT", `${where} ${slice.playId}: a slide names its side`).toBe(true);
@@ -153,6 +165,18 @@ describe("ADR-089 step 7: on played step-7 games the first half's readers agree 
         expect(tally.plays).toBeGreaterThan(0);
         if (id !== "J6") expect(tally.alarms, `${id} draws the alarm`).toBeGreaterThan(0);
         if (id !== "J2") expect(tally.contacts, `${id} reads the contact choice`).toBeGreaterThan(0);
+        // Not vacuous (R14 sight-3 and sight-5). Each floor is above 0 until the lift; the lift measures each
+        // count on these games and writes it here, MEASURED with its kept log, the floor at about half of it.
+        if (kind === "LOOKS") expect(tally.looks, `${id} draws looks`).toBeGreaterThan(0);
+        if (id === "J0") {
+          expect(tally.slides, "J0 slides").toBeGreaterThan(0);
+          expect(tally.contactSacks, "J0 sacks at a contact").toBeGreaterThan(0);
+        }
+        if (tunables.blitzPickup.lateBlock !== undefined) expect(tally.lateBlocks, `${id} plays step 3's late block`).toBeGreaterThan(0);
+        // The two men's credit (R14 sight-3; m6-contactof-reader): on J0 and J6, each contact's credit read against the last ARRIVED.
+        if (id === "J0" || id === "J6") expect(tally.creditNotLastArrived, `${id} credits a contact to a man other than the last ARRIVED`).toBeGreaterThan(0);
+        // The lost dodge (R14 sight-3; i11-outcomes-4-cal): on J0 and J10, not J6, whose tree has no sidestep block (arms.ts's J6 row).
+        if (id === "J0" || id === "J10") expect(tally.sidestepLost, `${id} loses a dodge`).toBeGreaterThan(0);
       },
       1_800_000,
     );

@@ -58,9 +58,11 @@
  * only for a game with a play stamped `pocket-1.s7` or later (`readS7Play`, with the arm's own
  * tunables), so every earlier M5 stays byte-identical: such a game's `M5Game` carries `s7`, the slides
  * (`QB_DECISION` SLIDE_POCKET, P14) by the side they name (P11), the slides that brought a man sooner
- * (slide-sooner: a man he had not registered, on the side he slid to, re-published TRAVELLING one tick
- * sooner on the slide's tick), the clean slides (the clean pick's MOVE), and, counted apart, the
- * slides D15's tie may have left to the pick's parity (critique 3 item 11; `parityTieOf`). AM-17's
+ * (slide-sooner: a man he had not registered at the slide, whose card side is the side he slid to,
+ * re-published TRAVELLING with an earlier etaTick after the slide's decision and before the tick's next
+ * pick or decision, so never a man a later pick on the tick moved; R14 stream-4), the clean slides (the
+ * clean pick's MOVE), and, counted apart, the slides D15's tie may have left to the pick's parity
+ * (critique 3 item 11; `parityTieOf`). AM-17's
  * two rows, `slide_direction_share` and `slide_sooner_rate` (`M5_S7_ROWS`), are graded by
  * `m5PairedS7` (M5-P with the cut 2.491 on four cells); `m5Compare` prints them beside under O10,
  * superseded by AM-17 and never a fault.
@@ -292,7 +294,12 @@ export interface S7Slide {
   readonly direction: string | undefined;
   /** The pick that chose it: the clean pick's MOVE (`:clean`). */
   readonly clean: boolean;
-  /** The men it brought sooner: re-published TRAVELLING on its tick, after it, with an earlier etaTick than his last. */
+  /**
+   * The men it brought sooner (R14 stream-4): each re-published TRAVELLING with an earlier etaTick than
+   * his last, after the slide's decision and before the tick's next `pocket_movement` pick or
+   * `QB_DECISION`, whose card side (`PLAY_START.defense.rush`) is the side it names and whom he had not
+   * registered at the slide (the engine's slide-sooner reads only those men).
+   */
   readonly sooner: readonly string[];
   /** D15's tie may have gone to the pick's parity (`parityTieOf`). */
   readonly parityTie: boolean;
@@ -301,50 +308,49 @@ export interface S7Slide {
 /**
  * Whether a slide's side may have been the pick's parity (critique 3 item 11), restated from the
  * stream as far as it shows D15's facts (`engine/src/sim/outs.ts`'s `breakSide`): a clean slide (off
- * no man, so no SET_OFF), no live threat he had registered on a side at the pick (so no NEAREST),
- * and as many card rushers on the LEFT as on the RIGHT (so no FEWER). On J0 and JF the `tieBreak`
- * leaf puts the card's slide side and the first read's side before parity, which the stream does not
- * carry, so there this counts the ties those two rules met as well: an upper bound of the parity
- * ties, printed apart and never in a row.
+ * no man, so no SET_OFF; and the engine offers the clean slide only with no threat he had registered on
+ * the pick's list, so no NEAREST: the slide's own condition rules it out, R14 stream-7) and as many card
+ * rushers on the LEFT as on the RIGHT (so no FEWER). No man the stream shows registered at the slide is
+ * read: the pick's list is the one built at the top of the tick, so a man created and registered on the
+ * slide's tick before the pick is not on it. On J0 and JF the `tieBreak` leaf puts the card's slide
+ * side and the first read's side before parity, which the stream does not carry, so there this counts
+ * the ties those two rules met as well: an upper bound of the parity ties, printed apart and never in
+ * a row.
  */
-export function parityTieOf(play: S7Play, d: Dropback, slide: { readonly index: number; readonly clean: boolean }): boolean {
+export function parityTieOf(d: Dropback, slide: { readonly clean: boolean }): boolean {
   if (!slide.clean) return false;
-  const sides = new Map<string, string>();
   let left = 0;
   let right = 0;
   for (const r of d.start.rush) {
-    if (r.side === undefined) continue;
-    sides.set(r.rusher, r.side);
     if (r.side === "LEFT") left += 1;
     else if (r.side === "RIGHT") right += 1;
   }
-  if (left !== right) return false;
-  const latest = new Map<string, string>();
-  for (const t of play.threats) if (t.index < slide.index) latest.set(t.rusher, t.state);
-  for (const [rusher, state] of latest) {
-    if (state === "RESET" || !sides.has(rusher)) continue;
-    if (registeredAt(play, rusher, slide.index)) return false;
-  }
-  return true;
+  return left === right;
 }
 
 /** A play's slides, in stream order. */
 export function s7Slides(play: S7Play, d: Dropback): readonly S7Slide[] {
   const out: S7Slide[] = [];
   const same = (a: number, b: number): boolean => Math.abs(a - b) < 1e-9;
+  const cardSide = new Map(d.start.rush.filter((r) => r.side !== undefined).map((r) => [r.rusher, r.side]));
   for (const x of play.decisions) {
     if (x.choice !== "SLIDE_POCKET") continue;
     const pick = [...play.movements].reverse().find((m) => m.index < x.index && same(m.tick, x.tick));
     const clean = pick !== undefined && isCleanPickLabel(pick.rngLabel);
+    // The slide's own records end at the tick's next pick or decision (a later alarm's STEP_UP re-publishes
+    // men of its own), else at the next tick.
     const nextTick = play.ticks.findIndex((t, i) => i > x.index && !same(t, x.tick));
-    const end = nextTick < 0 ? Number.POSITIVE_INFINITY : nextTick;
+    const nextPick = play.movements.find((m) => m.index > x.index)?.index;
+    const nextDecision = play.decisions.find((y) => y.index > x.index)?.index;
+    const end = Math.min(nextTick < 0 ? Number.POSITIVE_INFINITY : nextTick, nextPick ?? Number.POSITIVE_INFINITY, nextDecision ?? Number.POSITIVE_INFINITY);
     const sooner: string[] = [];
     for (const t of play.threats) {
       if (t.index <= x.index || t.index >= end || t.state !== "TRAVELLING") continue;
+      if (x.direction === undefined || cardSide.get(t.rusher) !== x.direction || registeredAt(play, t.rusher, x.index)) continue;
       const before = [...play.threats].reverse().find((b) => b.index < t.index && b.rusher === t.rusher);
       if (before !== undefined && t.etaTick < before.etaTick - 1e-9 && !sooner.includes(t.rusher)) sooner.push(t.rusher);
     }
-    out.push({ index: x.index, tick: x.tick, direction: x.direction, clean, sooner, parityTie: parityTieOf(play, d, { index: x.index, clean }) });
+    out.push({ index: x.index, tick: x.tick, direction: x.direction, clean, sooner, parityTie: parityTieOf(d, { clean }) });
   }
   return out;
 }

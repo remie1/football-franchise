@@ -49,7 +49,7 @@ import { registryAttr } from "./freeRun.js";
 import { isMustActPickLabel, s7AlarmsOf } from "./m4AlarmMix.js";
 import { playersOfSnapshot } from "./m6Contact.js";
 import { LOOK_CONSTANTS, lookBandOf, lookClosenessOf, lookMarginOf } from "./s7Restated.js";
-import { readS7Play, registeredAt, registrationOf, remainingTenthsOf, type S7Play } from "./s7Stream.js";
+import { liveBefore, readS7Play, registeredAt, registrationOf, remainingTenthsOf, s7ThreatPartsAt, type S7Play } from "./s7Stream.js";
 import { playsOf, readDropback } from "./throwClass.js";
 
 export type SenseFrom = "FRONT" | "SIDE" | "BEHIND";
@@ -301,16 +301,23 @@ export interface M7Realized {
   plays: number;
   grades: Record<RealizedGrade, number>;
   gradesByFrom: Record<FromClass, Record<RealizedGrade, number>>;
-  /** Over the `:sense` and `:return` CHECKs drawn: how many, how many registered him, and the sum and variance of their restated chances. */
+  /** Over the `:sense` CHECKs drawn (a man's looks before any return): how many, how many registered him, and the sum and variance of their restated chances (R14 sight-1). */
   looks: { n: number; registered: number; expected: number; variance: number };
+  /** The same over the `:return` CHECKs, counted apart (each look's margin and band is restated either way). */
+  returnLooks: { n: number; registered: number; expected: number; variance: number };
   looksByKind: Record<LookKind, number>;
   /** Drawn looks per FRONT and SIDE creation, by the threat's origin. */
   looksByOrigin: Map<string, { threats: number; looks: number }>;
   /** Drawn looks whose margin or band the restatement does not give (each a fault, with its text in `problems`). */
   restatementMismatches: number;
-  /** The men live at the play's first forcing tick (must act's first own pick) and, of them, those he had not registered. */
-  firstForcing: { live: number; unregistered: number };
-  /** M4's alarms (`s7AlarmsOf`): all, and those fired before the play's first forcing tick (or on a play with none). */
+  /**
+   * The play's first forcing tick (R14 sight-2): the first status at which the nearest live man is within
+   * C, must act's threat part with every man registered (`s7Stream.ts`'s `s7ThreatPartsAt`, `everyMan`).
+   * `reached` counts the plays that come to one, `missed` those where the part his registration reads
+   * does not hold there (no man he had registered within C, and none arrived).
+   */
+  firstForcing: { reached: number; missed: number };
+  /** M4's alarms (`s7AlarmsOf`): all, and those fired before must act's first own pick (or on a play with none). */
   alarms: { all: number; beforeMustAct: number };
 }
 
@@ -361,10 +368,11 @@ function emptyRealized(): M7Realized {
     grades: emptyGrades(),
     gradesByFrom: { FRONT: emptyGrades(), SIDE: emptyGrades() },
     looks: { n: 0, registered: 0, expected: 0, variance: 0 },
+    returnLooks: { n: 0, registered: 0, expected: 0, variance: 0 },
     looksByKind: { SNAP: 0, BEAT: 0, TOP_OF_TICK: 0, RETURN: 0 },
     looksByOrigin: new Map(),
     restatementMismatches: 0,
-    firstForcing: { live: 0, unregistered: 0 },
+    firstForcing: { reached: 0, missed: 0 },
     alarms: { all: 0, beforeMustAct: 0 },
   };
 }
@@ -670,38 +678,50 @@ function foldRealized(fold: M7LooksFold, events: readonly MatchEventEnvelope[], 
     o.looks += looks;
     r.looksByOrigin.set(c.pub.origin, o);
   }
-  // Each drawn look against its restated chance, and its margin and band against the restatement.
+  // Each drawn look's margin and band against the restatement, at the from-class it was drawn at (a SIDE
+  // look's roll names none, R14 stream-1); the `:sense` looks against their restated chances, and the
+  // `:return` looks apart (R14 sight-1).
   for (const l of play.looks) {
     r.looksByKind[lookKindOf(play, l, firstTick)] += 1;
     const pub = [...play.threats].reverse().find((t) => t.rusher === l.rusher && t.index < l.index && t.state !== "RESET");
-    if (pub === undefined || l.from === undefined || l.target === undefined || l.face === undefined) {
+    if (pub === undefined || l.fromClass === undefined || l.target === undefined || l.face === undefined) {
       r.restatementMismatches += 1;
-      problem(fold, `${play.playId} t${l.tick.toFixed(1)}: ${l.rusher}'s look has no threat, from term, target or face to restate`);
+      problem(fold, `${play.playId} t${l.tick.toFixed(1)}: ${l.rusher}'s look has no threat, from-class, target or face to restate`);
       continue;
     }
     const r10 = remainingTenthsOf(pub.etaTick, l.tick);
-    const p = lookChance(modifier, l.from, r10, l.target);
-    r.looks.n += 1;
-    r.looks.expected += p;
-    r.looks.variance += p * (1 - p);
-    if (l.band !== "MISSED") r.looks.registered += 1;
-    const margin = lookMarginOf(l.face, modifier, l.from, r10, l.target);
+    const p = lookChance(modifier, l.fromClass, r10, l.target);
+    const counted = l.label === "sense" ? r.looks : r.returnLooks;
+    counted.n += 1;
+    counted.expected += p;
+    counted.variance += p * (1 - p);
+    if (l.band !== "MISSED") counted.registered += 1;
+    const margin = lookMarginOf(l.face, modifier, l.fromClass, r10, l.target);
     if (margin !== l.margin || lookBandOf(margin, r10) !== l.band) {
       r.restatementMismatches += 1;
       problem(fold, `${play.playId} t${l.tick.toFixed(1)}: ${l.rusher}'s look reads margin ${String(l.margin)} ${l.band}, restated ${String(margin)} ${lookBandOf(margin, r10)}`);
     }
   }
-  // The first forcing tick: must act's first own pick.
-  const forcing = play.movements.find((m) => isMustActPickLabel(m.rngLabel));
-  if (forcing !== undefined) {
-    for (const c of creations) {
-      if (c.pub.index > forcing.index || c.end < forcing.index) continue;
-      const pub = [...play.threats].reverse().find((t) => t.rusher === c.pub.rusher && t.index < forcing.index);
-      if (pub === undefined || pub.state === "RESET") continue;
-      r.firstForcing.live += 1;
-      if (!registeredAt(play, c.pub.rusher, forcing.index)) r.firstForcing.unregistered += 1;
-    }
+  // The first forcing tick (R14 sight-2): the first status, one a tick and none after an escape, at which
+  // the nearest live man is within C; missed when the threat part his registration reads does not hold.
+  const C = tunables.arrival.collapsingWithinSeconds;
+  const statusTicks = new Set<number>();
+  for (let i = 0; i < events.length; i++) {
+    const type = events[i]!.event.type;
+    if (type === "QB_PURSUIT") break;
+    if (type !== "POCKET_STATUS") continue;
+    const t = play.ticks[i] ?? 0;
+    const key = Math.round(t * 10);
+    if (statusTicks.has(key)) continue;
+    statusTicks.add(key);
+    const parts = s7ThreatPartsAt(play, liveBefore(play, i), t, i, C);
+    if (!parts.everyMan) continue;
+    r.firstForcing.reached += 1;
+    if (!parts.registered) r.firstForcing.missed += 1;
+    break;
   }
+  // Must act's first own pick: the alarms fired before it.
+  const forcing = play.movements.find((m) => isMustActPickLabel(m.rngLabel));
   const { alarms, problems } = s7AlarmsOf(events, play, tunables);
   for (const text of problems) problem(fold, text);
   for (const a of alarms) {
@@ -778,9 +798,10 @@ export function m7LooksSummary(fold: M7LooksFold, target?: number): Readonly<Rec
             gradesByFrom: r.gradesByFrom,
             shareInsideThePlay: graded === 0 ? null : { EARLY: r4(r.grades.EARLY / graded), LATE: r4(r.grades.LATE / graded), NEVER_AT_CONTACT: r4(r.grades.NEVER_AT_CONTACT / graded), NONE: r4(r.grades.NONE / graded) },
             registrationsOverLooks: { looks: r.looks.n, registered: r.looks.registered, expected: r4(r.looks.expected), z: r.looks.variance === 0 ? null : r4((r.looks.registered - r.looks.expected) / Math.sqrt(r.looks.variance)) },
+            returnLooksApart: { looks: r.returnLooks.n, registered: r.returnLooks.registered, expected: r4(r.returnLooks.expected) },
             looksByKind: r.looksByKind,
             looksByOrigin: Object.fromEntries([...r.looksByOrigin].map(([k, v]) => [k, { ...v, perThreat: v.threats === 0 ? 0 : r4(v.looks / v.threats) }])),
-            missAtFirstForcingTick: r.firstForcing,
+            missAtFirstForcingTick: { reached: r.firstForcing.reached, missed: r.firstForcing.missed, share: r.firstForcing.reached === 0 ? null : r4(r.firstForcing.missed / r.firstForcing.reached), per100Dropbacks: r.plays === 0 ? null : r4((100 * r.firstForcing.missed) / r.plays) },
             alarmBeforeMustAct: { ...r.alarms, share: r.alarms.all === 0 ? null : r4(r.alarms.beforeMustAct / r.alarms.all) },
             restatementMismatches: r.restatementMismatches,
           },

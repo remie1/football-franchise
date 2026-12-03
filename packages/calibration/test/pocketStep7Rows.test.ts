@@ -91,6 +91,61 @@ const PLAYS = {
   deadlineThrowaway: { body: [...OPEN, tick(1), status("CLEAN"), ...cleanEscape, tick(6), deadlinePick(6), decision("THROWAWAY"), throwaway("OUT_OF_POCKET", { rollRef: "g:play:1/movement/t6.0:deadline", outsideTackleBox: true })] },
   hitOnly: atContact("de1", [thrown("wr1"), hit7("de1", 1.5, "THROWING")]),
   nothing: { body: [...OPEN, tick(1), status("CLEAN"), thrown("wr1")] },
+  // rows-1: a STEP_UP off the clean pick at 1.0 s, then must act's STEP_UP at 1.5 s: after the clean pick no
+  // reaction counts in (a) (AM-18 newCount), so not pressured, though the pocket collapsed.
+  cleanStepUpThenMustAct: {
+    body: [...OPEN, tick(1), status("CLEAN"), threat7("de1", "TRAVELLING", 2), cleanPick(1), decision("STEP_UP"), tick(1.5), status("COLLAPSING"), mustActPick(1.5), decision("STEP_UP"), tick(2), thrown("wr1")],
+  },
+  // rows-2: a FIGHT at the contact ending in a shed (its QB_HIT), then must act's escape and a run, no throw:
+  // pressured on (a) and (b), and no hit-or-sack (a hit counts only on a play that ends in a pass attempt).
+  contactFightShedEscape: {
+    yards: 5,
+    body: [
+      ...atContact("dt1", []).body,
+      ...fight("dt1", 1.5, false),
+      threat7("dt1", "DELAYED", 2.5),
+      mustActPick(1.5),
+      escapeRoll(1.5, "ESCAPED"),
+      pursuit(1.5, 6, "g:play:1/movement/t1.5:scramble"),
+      decision("SCRAMBLE", { direction: "LEFT" }),
+      scrambleRun(5),
+    ],
+  },
+  // rows-3: a HOLD at the alarm on CLEAN, a CLEAN status after it and a throw: no reaction, not flushed.
+  alarmHoldOnCleanThenThrow: atAlarm("CLEAN", [decision("HOLD"), tick(1.5), status("CLEAN"), thrown("wr1")]),
+  // rows-3: the first alarm's SLIDE_POCKET on PRESSURE, then a CLEAN status and a second alarm's ESCAPE on
+  // CLEAN with no status after: the first alarm reaction did not come on CLEAN, so not flushed.
+  alarmSlideThenEscapeOnClean: atAlarm(
+    "PRESSURE",
+    [
+      decision("SLIDE_POCKET", { direction: "LEFT" }),
+      threat7("de1", "DELAYED", 3),
+      threat7("de2", "TRAVELLING", 3),
+      tick(1.5),
+      status("CLEAN"),
+      pick("alarm", "de2", 1.5),
+      escapeRoll(1.5, "ESCAPED"),
+      pursuit(1.5, 6, "g:play:1/movement/t1.5:scramble"),
+      decision("SCRAMBLE", { direction: "LEFT" }),
+      scrambleRun(6),
+    ],
+    { yards: 6 },
+  ),
+  // rows-4 (CHOSEN): must act's STEP_UP on PRESSURE is his first reaction; an alarm's ESCAPE on a CLEAN
+  // status after it is not his first, so not flushed.
+  mustActThenAlarmEscapeOnClean: {
+    yards: 6,
+    body: [
+      ...atMustAct([decision("STEP_UP"), threat7("de1", "DELAYED", 3), threat7("de2", "TRAVELLING", 3)]).body,
+      tick(1.5),
+      status("CLEAN"),
+      pick("alarm", "de2", 1.5),
+      escapeRoll(1.5, "ESCAPED"),
+      pursuit(1.5, 6, "g:play:1/movement/t1.5:scramble"),
+      decision("SCRAMBLE", { direction: "LEFT" }),
+      scrambleRun(6),
+    ],
+  },
 } satisfies Readonly<Record<string, PlaySpec>>;
 type PlayName = keyof typeof PLAYS;
 
@@ -132,6 +187,11 @@ describe("the new count on constructed step-7 streams (plan 2.10; AM-18 newCount
     deadlineThrowaway: [[], false, false, false, false, false, false],
     hitOnly: [[], true, false, true, true, false, true],
     nothing: [[], false, false, false, false, false, false],
+    cleanStepUpThenMustAct: [[], false, false, false, true, false, false],
+    contactFightShedEscape: [["MUST_ACT/ESCAPE"], true, false, true, true, false, false],
+    alarmHoldOnCleanThenThrow: [[], false, false, false, false, false, false],
+    alarmSlideThenEscapeOnClean: [["ALARM/SLIDE_POCKET", "ALARM/ESCAPE"], false, false, true, true, false, false],
+    mustActThenAlarmEscapeOnClean: [["MUST_ACT/STEP_UP", "ALARM/ESCAPE"], false, false, true, true, false, false],
   };
 
   for (const [name, expected] of Object.entries(EXPECTED) as [PlayName, (typeof EXPECTED)[PlayName]][]) {
@@ -143,37 +203,50 @@ describe("the new count on constructed step-7 streams (plan 2.10; AM-18 newCount
 
   it("the fold: the union of its branches, each branch on its own, the two counts crossed, the hit-or-sack share on the three counts", () => {
     const fold = foldOf(Object.values(PLAYS));
-    expect(fold.dropbacks).toBe(18);
-    expect(fold.s7Dropbacks).toBe(18);
-    expect(fold.newCount).toEqual({ pressured: 14, hitOrSack: 5 });
-    expect(fold.physical).toEqual({ pressured: 13, hitOrSack: 4 });
-    expect(fold.physicalOrFlushed).toEqual({ pressured: 15, hitOrSack: 4 });
-    expect(fold.branches).toEqual({ a: 10, b: 4, c: 2 });
-    expect(fold.aBySite).toEqual({ ALARM: 5, MUST_ACT: 3, CONTACT: 2 });
+    expect(fold.dropbacks).toBe(23);
+    expect(fold.s7Dropbacks).toBe(23);
+    expect(fold.newCount).toEqual({ pressured: 17, hitOrSack: 5 });
+    expect(fold.physical).toEqual({ pressured: 17, hitOrSack: 4 });
+    expect(fold.physicalOrFlushed).toEqual({ pressured: 19, hitOrSack: 4 });
+    expect(fold.branches).toEqual({ a: 13, b: 5, c: 2 });
+    expect(fold.aBySite).toEqual({ ALARM: 7, MUST_ACT: 5, CONTACT: 2 });
     expect(fold.reactions).toEqual({
-      "MUST_ACT/STEP_UP": 1,
-      "MUST_ACT/ESCAPE": 1,
+      "MUST_ACT/STEP_UP": 2,
+      "MUST_ACT/ESCAPE": 2,
       "MUST_ACT/THROWAWAY": 1,
-      "ALARM/SLIDE_POCKET": 1,
+      "ALARM/SLIDE_POCKET": 2,
       "ALARM/SIDESTEP": 1,
-      "ALARM/ESCAPE": 1,
+      "ALARM/ESCAPE": 3,
       "ALARM/STEP_UP": 2,
       "CONTACT/THROWAWAY": 1,
       "CONTACT/SIDESTEP": 1,
     });
-    expect(fold.crossTab).toEqual({ both: 11, newOnly: 3, physicalOnly: 2, neither: 2 });
+    expect(fold.crossTab).toEqual({ both: 14, newOnly: 3, physicalOnly: 3, neither: 3 });
     expect(fold.flushed).toBe(2);
     const rows = s7Rows(fold);
     const hit = rows["row:pressured_reaching_hit_or_sack"] as Readonly<Record<string, { readonly pct: number | null; readonly hitOrSack: number; readonly pressured: number }>>;
-    expect(hit["rusherGotClose"]).toEqual({ pct: (100 * 4) / 13, hitOrSack: 4, pressured: 13 });
-    expect(hit["rusherGotCloseOrFlushed"]).toEqual({ pct: (100 * 4) / 15, hitOrSack: 4, pressured: 15 });
-    expect(hit["pressured"]).toEqual({ pct: (100 * 5) / 14, hitOrSack: 5, pressured: 14 });
+    expect(hit["rusherGotClose"]).toEqual({ pct: (100 * 4) / 17, hitOrSack: 4, pressured: 17 });
+    expect(hit["rusherGotCloseOrFlushed"]).toEqual({ pct: (100 * 4) / 19, hitOrSack: 4, pressured: 19 });
+    expect(hit["pressured"]).toEqual({ pct: (100 * 5) / 17, hitOrSack: 5, pressured: 17 });
     expect(hit["real"]).toBe(S7_ROWS_BESIDE.pressuredReachingHit);
-    expect(rows["newCount"]).toMatchObject({ pressured: { per100: (100 * 14) / 18, n: 14 }, rusherGotClose: { per100: (100 * 13) / 18, n: 13 }, dropbacks: 18 });
-    expect(rows["flushed"]).toMatchObject({ per100: (100 * 2) / 18, n: 2, rusherGotCloseOrFlushed: { per100: (100 * 15) / 18, n: 15 } });
-    expect(rows["ownOutputs"]).toMatchObject({ contactPicks: { fightPct: 50, throwawayPct: 25, sidestepPct: 25, byChoice: { FIGHT: 2, SIDESTEP: 1, THROWAWAY: 1 }, picks: 4 } });
-    expect(fold.picks.n).toBe(18);
-    expect(Object.fromEntries(Object.entries(fold.picks.byKind).map(([k, c]) => [k, c.n]))).toEqual({ MUST_ACT: 4, ALARM: 7, CONTACT: 4, CLEAN: 2, DEADLINE: 1 });
+    expect(rows["newCount"]).toMatchObject({ pressured: { per100: (100 * 17) / 23, n: 17 }, rusherGotClose: { per100: (100 * 17) / 23, n: 17 }, dropbacks: 23 });
+    expect(rows["flushed"]).toMatchObject({ per100: (100 * 2) / 23, n: 2, rusherGotCloseOrFlushed: { per100: (100 * 19) / 23, n: 19 } });
+    expect(rows["ownOutputs"]).toMatchObject({ contactPicks: { fightPct: 60, throwawayPct: 20, sidestepPct: 20, byChoice: { FIGHT: 3, SIDESTEP: 1, THROWAWAY: 1 }, picks: 5 } });
+    expect(fold.picks.n).toBe(27);
+    expect(Object.fromEntries(Object.entries(fold.picks.byKind).map(([k, c]) => [k, c.n]))).toEqual({ MUST_ACT: 7, ALARM: 11, CONTACT: 5, CLEAN: 3, DEADLINE: 1 });
+  });
+
+  it("rows-1: no pick after the first clean, deadline or hemmed-in pick counts in (a); an alarm's pick after one can still be his first reaction, so it may flush him (rows-4's reading)", () => {
+    expect(countOf(PLAYS.cleanStepUpThenMustAct)).toMatchObject({ reactions: [], pressured: false, physical: true });
+    const hemmed = (t: number): Body => check("pocket_movement", `g:play:1/movement/${tl(t)}:hemmed`, { band: "SOUND" });
+    const afterHemmed: PlaySpec = { body: [...OPEN, tick(1), status("PRESSURE"), hemmed(1), decision("HOLD"), tick(1.5), status("COLLAPSING"), mustActPick(1.5), decision("STEP_UP"), tick(2), thrown("wr1")] };
+    expect(countOf(afterHemmed)).toMatchObject({ reactions: [], pressured: false });
+    // The same must act's STEP_UP with no pick before it is (a).
+    const alone: PlaySpec = { body: [...OPEN, tick(1), status("PRESSURE"), tick(1.5), status("COLLAPSING"), mustActPick(1.5), decision("STEP_UP"), tick(2), thrown("wr1")] };
+    expect(countOf(alone).reactions.map((r) => `${r.site}/${r.response}`)).toEqual(["MUST_ACT/STEP_UP"]);
+    // A STEP_UP off the clean pick, then an alarm's SLIDE_POCKET on CLEAN with no status after: flushed, not pressured.
+    const flushedAfterClean: PlaySpec = { body: [...OPEN, tick(1), status("CLEAN"), cleanPick(1), decision("STEP_UP"), tick(1.5), status("CLEAN"), pick("alarm", "de1", 1.5), decision("SLIDE_POCKET", { direction: "LEFT" }), tick(2), thrown("wr1")] };
+    expect(countOf(flushedAfterClean)).toMatchObject({ reactions: [], pressured: false, flushed: true });
   });
 
   it("flushed: the first alarm pick other than HOLD on a CLEAN status with no non-CLEAN status after it; a HOLD at the alarm is no reaction and flushes nothing", () => {
@@ -187,6 +260,12 @@ describe("the new count on constructed step-7 streams (plan 2.10; AM-18 newCount
     expect(countOf(PLAYS.alarmHold).flushed).toBe(false);
     // Must act's own pick is no alarm.
     expect(countOf(atMustAct([decision("STEP_UP"), tick(1.5), status("CLEAN"), thrown("wr1")])).flushed).toBe(false);
+    // rows-3: a HOLD at the alarm on CLEAN with only CLEAN after it is no reaction, so nothing is flushed.
+    expect(countOf(PLAYS.alarmHoldOnCleanThenThrow).flushed).toBe(false);
+    // rows-3: the first alarm reaction came on PRESSURE; a later one on CLEAN is not the first.
+    expect(countOf(PLAYS.alarmSlideThenEscapeOnClean).flushed).toBe(false);
+    // rows-4 (CHOSEN): his first reaction was must act's, so an alarm's ESCAPE on CLEAN after it flushes nothing.
+    expect(countOf(PLAYS.mustActThenAlarmEscapeOnClean).flushed).toBe(false);
   });
 
   it("reads any stamp's stream for the count; the step-7 outputs (dodges, contact picks) read a step-7 play only", () => {
@@ -243,6 +322,8 @@ describe("each new read's own output (AM-20 probes)", () => {
       bySite: { ALARM: { pct: 100, won: 3, dodges: 3 }, CONTACT: { pct: 100, won: 1, dodges: 1 }, MUST_ACT: { pct: 0, won: 0, dodges: 1 } },
       standIn: S7_ROWS_BESIDE.sidestepWon,
     });
+    // rows-7: the stand-in's figure is labeled as what it is.
+    expect(S7_ROWS_BESIDE.sidestepWon).toEqual({ pct: 65.2, label: "MEASURED by the design's stand-in (ADR-089:860): SIDESTEP's won share" });
   });
 
   it("the won dodge's delay by the rusher's speed third: a rusher in no third apart, a dodge with no threat before it counted missing, and one group without thirds", () => {
@@ -309,12 +390,12 @@ describe("the bench row and the rows due by step 7", () => {
     lastDecisionMix: {},
   });
 
-  it("row:never_finds_receiver_bench: the interior and edge sack rates by arm and the interior rate over the edge's, null when the edge's is 0", () => {
+  it("row:never_finds_receiver_bench: the interior and edge sack rates by arm, each with the free rusher's mean time left at the snap (rows-5), and the interior rate over the edge's, null when the edge's is 0", () => {
     const r = s7BenchRow({ JBP: [row("INTERIOR", "POISED", 45), row("EDGE", "POISED", 0)], JB0: [row("INTERIOR", "FLAT", 60), row("EDGE", "FLAT", 20)] })["row:never_finds_receiver_bench"] as {
       readonly byArm: Readonly<Record<string, unknown>>;
     };
     expect(Object.keys(r.byArm)).toEqual(["JB0", "JBP"]);
-    expect(r.byArm["JB0"]).toEqual({ passer: "FLAT", interior: { sacksPct: 60, plays: 100, notExact: 0 }, edge: { sacksPct: 20, plays: 100, notExact: 0 }, gap: 3 });
+    expect(r.byArm["JB0"]).toEqual({ passer: "FLAT", interior: { sacksPct: 60, plays: 100, notExact: 0, leftAtSnapMean: 2 }, edge: { sacksPct: 20, plays: 100, notExact: 0, leftAtSnapMean: 2 }, gap: 3 });
     expect(r.byArm["JBP"]).toMatchObject({ passer: "POISED", gap: null });
   });
 
@@ -330,6 +411,8 @@ describe("the bench row and the rows due by step 7", () => {
 
 /** Must act's own pick label (`movement/t<tick>:movement`), written here apart from the readers'. */
 const MUST_ACT_LABEL = /\/movement\/t\d+(\.\d+)?:movement$/;
+/** The clean, deadline and hemmed-in picks' labels, after the first of which no pick counts in (a). */
+const CUT_LABEL = /\/movement\/t\d+(\.\d+)?:(clean|deadline|hemmed)$/;
 /** The decisions that react to a rusher; ESCAPE is read from its escape roll (a `scramble` CHECK). */
 const REACTION_DECISIONS: ReadonlySet<string> = new Set(["STEP_UP", "SLIDE_POCKET", "SIDESTEP", "THROWAWAY"]);
 const GAMES = 10;
@@ -354,8 +437,10 @@ describe("the new count on H0's played games (plan 2.10: with no alarm it is (a)
               const picks = d.checks.filter((c) => c.checkKind === "pocket_movement");
               // One pick a tick on this build, so a tick names the pick that a decision or an escape roll on it answers.
               expect(new Set(picks.map((c) => c.tick)).size, play.playId).toBe(picks.length);
+              // AM-18 newCount (rows-1): no pick after the first clean, deadline or hemmed-in pick counts in (a).
+              const cutAt = picks.find((c) => CUT_LABEL.test(c.rngLabel))?.tick ?? Number.POSITIVE_INFINITY;
               const a = picks
-                .filter((c) => MUST_ACT_LABEL.test(c.rngLabel))
+                .filter((c) => MUST_ACT_LABEL.test(c.rngLabel) && c.tick < cutAt)
                 .some((c) => d.decisions.some((x) => x.tick === c.tick && REACTION_DECISIONS.has(x.choice)) || d.checks.some((x) => x.checkKind === "scramble" && x.tick === c.tick));
               const b = play.events.some((e) => e.event.type === "QB_HIT");
               const c = d.sacked;

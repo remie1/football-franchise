@@ -97,7 +97,7 @@ import { cleanCountAt, cleanPocketOf, firstReadRouteOf, isCleanPickLabel, restat
 import type { ThrowClass } from "./constructs.js";
 import { registryAttr } from "./freeRun.js";
 import { contactChoiceLiftsBar, isDeadlinePickLabel, OUT_OF_POCKET, outsOf, spentRollsBefore, throwawayLegalAt } from "./s6Stream.js";
-import { perRusherPickOf, readS7Play, registeredAt, type PerRusherPick, type S7Play } from "./s7Stream.js";
+import { liveBefore, perRusherPickOf, readS7Play, s7ThreatPartsAt, type PerRusherPick, type S7Play } from "./s7Stream.js";
 import { emptyM2StreamFold, foldM2StreamGame, forcingRuleOf, m2StreamSummary, type M2ForcingRule, type M2StreamFold } from "./m2ForcingSource.js";
 import { playersOfSnapshot } from "./m6Contact.js";
 import { emptyGuardFold, foldGuardGame } from "./step0.js";
@@ -642,24 +642,12 @@ function s7ThreatPartAt(sight: S7Play, s: StatusTick, t: number, index: number |
   const rebuilt = index !== undefined && [...sight.contests, ...sight.dodges].some((c) => c.index < index && c.index > s.index && Math.abs(c.tick - t) < TOLERANCE);
   const at = rebuilt ? index : s.index;
   const live: readonly { readonly rusher: string; readonly etaTick: number }[] = rebuilt ? rebuiltLiveAt(sight, index) : s.live;
-  let minAll: number | undefined;
-  let minRegistered: number | undefined;
-  for (const x of live) {
-    const tta = round1(x.etaTick - t);
-    if (minAll === undefined || tta < minAll) minAll = tta;
-    if (registeredAt(sight, x.rusher, at) && (minRegistered === undefined || tta < minRegistered)) minRegistered = tta;
-  }
-  return (minRegistered !== undefined && minRegistered <= C) || (minAll !== undefined && minAll <= 0);
+  return s7ThreatPartsAt(sight, live, t, at, C).registered;
 }
 
 /** The live list rebuilt just before event `index`: each rusher's latest publication before it, RESET removed. */
 function rebuiltLiveAt(sight: S7Play, index: number): readonly { readonly rusher: string; readonly etaTick: number }[] {
-  const latest = new Map<string, { readonly rusher: string; readonly etaTick: number; readonly state: string }>();
-  for (const x of sight.threats) {
-    if (x.index >= index) break;
-    latest.set(x.rusher, x);
-  }
-  return [...latest.values()].filter((x) => x.state !== "RESET");
+  return liveBefore(sight, index);
 }
 
 export function mustActPartsOf(play: S2Play, ctx: S2Context): {

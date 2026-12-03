@@ -18,8 +18,10 @@
  *    (actors the rusher then the quarterback, the quarterback's face on `<qbId>:dodge:<rusherId>`),
  *    QB_DODGES with his threat published DELAYED naming the `:dodge` CHECK, then his `:return` look,
  *    or RUSHER_CONNECTS with his contest after it;
- *  - a contest on `rush/t<tick>/<rusherId>:contest` (`:contest2` after the play's first shed) and its
- *    `QB_HIT` naming it.
+ *  - a contest on `rush/t<tick>/<rusherId>:contest` (`passPlay.ts`'s `contestArrivals`), the
+ *    quarterback's face on `<qbId>:contest:<rusherId>` as its `opposedRoll` and the boundary as its
+ *    target, or on `:contest2` after the play's first shed, one die against its target with no
+ *    `opposedRoll`; and its `QB_HIT` naming it.
  *
  * Every tick in a step-7 label is written to the tenth, as the engine writes it (`t2.0`).
  */
@@ -132,10 +134,35 @@ export function dodge(rusher: string, t: number, won: boolean): Body {
   });
 }
 
-/** A contact contest on `:contest` (or `:contest2`): RUSHER_SACKS when `sacks`, else QB_SHEDS. */
+/** The boundary a rated contest's fixture states as its target, and the second arrival's target: the test's own values (CHOSEN). */
+const CONTEST_BOUNDARY = 0;
+const SECOND_ARRIVAL_TARGET = 15;
+
+/**
+ * A contact contest in the engine's two forms (`engine/src/sim/passPlay.ts`'s `contestArrivals`),
+ * RUSHER_SACKS when `sacks`, else QB_SHEDS: on `:contest` the rated contest, the rusher's face with the
+ * quarterback's on `<qbId>:contest:<rusherId>` as its `opposedRoll`, the boundary as its target and
+ * the rusher's total less the quarterback's as its margin (a sack when the margin reaches the
+ * boundary); on `:contest2` the second arrival, one die against its target, no `opposedRoll`, its
+ * margin the total less the target (a sack above it). The margins are the test's own (CHOSEN).
+ */
 export function contest(rusher: string, t: number, sacks: boolean, second = false): Body {
   const margin = sacks ? 5 : -5;
-  return ev("CHECK", { checkKind: "arrival_contest", actors: [rusher, "qb"], roll: roll(contestLabel(rusher, t, second), 50 + margin), tier: "TIE", band: sacks ? "RUSHER_SACKS" : "QB_SHEDS", margin, testsAttrs: [] });
+  const band = sacks ? "RUSHER_SACKS" : "QB_SHEDS";
+  if (second) {
+    return ev("CHECK", { checkKind: "arrival_contest", actors: [rusher, "qb"], roll: roll(contestLabel(rusher, t, true), SECOND_ARRIVAL_TARGET + margin), target: SECOND_ARRIVAL_TARGET, tier: "TIE", band, margin, testsAttrs: [] });
+  }
+  return ev("CHECK", {
+    checkKind: "arrival_contest",
+    actors: [rusher, "qb"],
+    roll: roll(contestLabel(rusher, t), 50 + CONTEST_BOUNDARY + margin),
+    opposedRoll: roll(`g:play:1/rush/${tl(t)}/qb:contest:${rusher}`, 50),
+    target: CONTEST_BOUNDARY,
+    tier: "TIE",
+    band,
+    margin,
+    testsAttrs: [],
+  });
 }
 
 export interface Threat7Options {

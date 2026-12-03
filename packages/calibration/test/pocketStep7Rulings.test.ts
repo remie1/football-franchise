@@ -6,7 +6,9 @@
  *  - **Ruling C** (FOR CAL-2 (2)(e)): on a tree whose sight block carries the contact choice (J6, J0)
  *    the throwaway rule's restatement lifts step 6's contest-tick bar (`contactChoiceLiftsBar`), in
  *    `throwawayLegalAt`, `throwawayAvailableAt`, S-15 and both must-act witnesses; off the leaf (H1,
- *    J3, P-18c's tree) the bar stands as at step 6; the floor and a route at its break stay required.
+ *    J3, P-18c's tree) the bar stands as at step 6; the floor and a route at its break stay required,
+ *    on the leaf in each of those readers and a closing HOLD (R14 rulings-2: S-15 with a step-5 floor
+ *    past the tick, both witnesses in the leaf's words).
  *  - **Ruling E** (FOR CAL-2 (3)(d)): the source-text tie to the engine's `traitInSight`, and the played
  *    half: s2's must-act self-check and witnesses on a holder's plays, each arm read with its own
  *    tunables. H0's game plays now (its stamp is recorded); J0's, J1's, J2's, J7's and J10's wait on the
@@ -36,6 +38,7 @@ import { forcingRuleOf } from "../src/pocket/m2ForcingSource.js";
 import { applyRatingOverrides } from "../src/pocket/ratingOverride.js";
 import { P13_IN_CONTRACTS, P13R_IN_CONTRACTS, P21R_IN_CONTRACTS } from "../src/pocket/rules.js";
 import { emptyMustActFold, forcedActsOf, mustActCheck, mustActPartsOf, readS2Play, s2ContextOf, s2PlaysOf, traitInSight, type S2Context } from "../src/pocket/s2Stream.js";
+import type { S5Dropback } from "../src/pocket/s5Stream.js";
 import { checkS6Play, emptyStep6LeagueFolds, indexed, type Step6LeagueFolds } from "../src/pocket/s6Checks.js";
 import { contactChoiceLiftsBar, outsOf, readS6Play, throwawayAvailableAt, throwawayLegalAt } from "../src/pocket/s6Stream.js";
 import { gradeAt, readS7Play, registeredAt, registeredBy, registrationKindOf, registrationOf, type S7Play } from "../src/pocket/s7Stream.js";
@@ -76,14 +79,18 @@ function ctxOf(tunables: Tunables, qb: PlayerState = qbOf(false)): S2Context {
   };
 }
 
-/** One play through `checkS6Play` under `tunables` (`pocketStep6Proofs.test.ts`'s reading, with no step-5 reading). */
-function proofsOn(spec: PlaySpec, tunables: Tunables): Step6LeagueFolds {
+/**
+ * One play through `checkS6Play` under `tunables` (`pocketStep6Proofs.test.ts`'s reading): with no step-5
+ * reading, or, given `floorSeconds`, one that carries only that floor (no clean expiry, no pick).
+ */
+function proofsOn(spec: PlaySpec, tunables: Tunables, floorSeconds?: number): Step6LeagueFolds {
   const L = emptyStep6LeagueFolds();
   const events = onePlay(spec);
   const d = dropbacksOf(constructedGame("g", [spec]))[0];
   const s6 = readS6Play(events, tunables);
   if (d === undefined || s6 === undefined) throw new Error("the play is not a step-6 dropback");
-  checkS6Play(L, tunables, d, s6, undefined, indexed(events), {});
+  const x5 = floorSeconds === undefined ? undefined : ({ playId: d.playId, floorSeconds, cleanExpiries: [], picks: [] } as unknown as S5Dropback);
+  checkS6Play(L, tunables, d, s6, x5, indexed(events), {});
   return L;
 }
 const why = (L: Step6LeagueFolds, proof: string): string => (L.faults[proof]?.first ?? []).join(" | ");
@@ -121,7 +128,7 @@ const duress = (tunables: Tunables, o: { readonly route?: boolean } = {}): PlayS
 /** The clock's throwaway after the shed (de1 put back 2.0 s, so must act's threat part does not hold). */
 const clock = (o: { readonly route?: boolean } = {}): PlaySpec => shedThen([decision("THROWAWAY"), throwaway("CLOCK_EXPIRED", { outsideTackleBox: false })], { after: T + 2, ...o });
 /** A closing HOLD after the shed (no pick on the tick; de1 put back 2.0 s). */
-const hold = (): PlaySpec => shedThen([decision("HOLD")], { after: T + 2 });
+const hold = (o: { readonly route?: boolean } = {}): PlaySpec => shedThen([decision("HOLD")], { after: T + 2, ...o });
 
 /** The must-act fold on one constructed play under `tunables`. */
 function mustActOn(spec: PlaySpec, tunables: Tunables): ReturnType<typeof emptyMustActFold> {
@@ -214,6 +221,29 @@ describe("ruling C (FOR CAL-2 (2)(e)): the contact choice's leaf lifts step 6's 
       const h = mustActOn(hold(), t);
       expect([h.witness.holds, h.witness.countHolds], id).toEqual([1, 0]);
       expect(h.witness.problems.filter((p) => /whose restated count part holds/.test(p)), id).toEqual([]);
+    }
+  });
+
+  it("on the leaf (R14 rulings-2), the lift leaves the floor and a route at its break required: both witnesses, a closing HOLD, S-15 and throwawayAvailableAt", () => {
+    for (const [id, t] of ON) {
+      // Both witnesses with no route at its break: each one too-narrow problem, in the leaf's words, never the bar's.
+      for (const spec of [duress(t, { route: false }), clock({ route: false })]) {
+        const f = mustActOn(spec, t);
+        expect(f.witness.ruleThrowaways, id).toBe(1);
+        expect(f.witness.problems.length, `${id}: ${f.witness.problems.join(" | ")}`).toBe(1);
+        expect(f.witness.problems[0], id).toMatch(/throwaway on a tick the real throwaway rule's restatement does not allow \(floor 0 s, no route at its break, the contact choice lifts the arrival contest's bar\): the restatement is too narrow$/);
+      }
+      // A closing HOLD with no route at its break: the rule does not allow the tick, so the count part is not read.
+      const h = mustActOn(hold({ route: false }), t);
+      expect([h.witness.holds, h.witness.countHolds], id).toEqual([1, 0]);
+      expect(h.witness.problems, id).toEqual([]);
+      // S-15 with the step-5 reading's floor past the tick: the rule refuses both throwaways, the bar's lift notwithstanding.
+      expect(why(proofsOn(duress(t), t, T + 0.5), "S-15"), id).toBe(`g:play:1 t${String(T)}: a POCKET_DURESS throwaway the real rule does not allow (floor ${String(T + 0.5)} s)`);
+      expect(why(proofsOn(clock(), t, T + 0.5), "S-15"), id).toBe(`g:play:1 t${String(T)}: a CLOCK_EXPIRED throwaway the real rule does not allow (floor ${String(T + 0.5)} s)`);
+      expect(why(proofsOn(duress(t), t, T), "S-15"), `${id}: the floor at the tick`).toBe("");
+      // throwawayAvailableAt on a tick that ran a contest: a floor past the tick, and no route at its break.
+      expect(throwawayAvailableAt(t, facts, 2, 2.5), `${id}: the floor`).toBe(false);
+      expect(throwawayAvailableAt(t, { ...facts, routes: [{ tick: 0.5, receiver: "wr1", phase: "DEVELOPING" }] }, 2, 0), `${id}: no route at its break`).toBe(false);
     }
   });
 });

@@ -15,16 +15,22 @@
  *    (`readDropback`'s). HOLD is no reaction (at a contact it is FIGHT, which counts through the
  *    `QB_HIT` after it), and a throw, a checkdown or a desperation throw at must act is none either
  *    (none is a pick's response). The clean pick (`:clean`), the deadline pick (`:deadline`) and the
- *    second half's hemmed-in pick (`:hemmed`) are no reaction to a rusher. On a build with no alarm
- *    (D1, F5, F0, H0) the same fold reads (a) at must act only. The second half's bail (2.12) is
- *    tagged and counted apart when that half lands; no first-half stream carries one. The count is
- *    printed "pressured", beside the physical count, "rusher got close": the rows' pocket
- *    (`rows.ts`'s `rowPocketOf`, the worst status up to the escape; step 6's `physicalPressured`).
- *  - **Flushed before the pocket turned** (AM-20 `flushed`; plan §6.2): per 100 dropbacks, those whose
- *    first reaction to a rusher, an `:alarm` pick other than HOLD (AM-20's words), came on a CLEAN
- *    status (the last `POCKET_STATUS` before the pick) and that show no non-CLEAN status after it;
- *    beside it the physical count with each flushed dropback counted as pressured ("rusher got close,
- *    or flushed"). The two bracket the count had he stayed. It moves no band.
+ *    second half's hemmed-in pick (`:hemmed`) are no reaction to a rusher, so a dropback with one counts
+ *    only through (b), (c) or a reaction before it (AM-18 `newCount`'s words): no pick after the first
+ *    of them counts in (a) (R14 rows-1). On a build with no alarm (D1, F5, F0, H0) the same fold reads
+ *    (a) at must act only. The second half's bail (2.12) is tagged and counted apart when that half
+ *    lands; no first-half stream carries one. The count is printed "pressured", beside the physical
+ *    count, "rusher got close": the rows' pocket (`rows.ts`'s `rowPocketOf`, the worst status up to the
+ *    escape; step 6's `physicalPressured`).
+ *  - **Flushed before the pocket turned** (AM-20 `flushed`; plan §6.2): per 100 dropbacks, read as
+ *    CHOSEN by the Orchestrator (R14 rows-4): AM-20 flushed's "first reaction to a rusher" is his first
+ *    reaction at any site (plan 2.10's reactions: the alarm, must act and the contact), and the
+ *    dropback is flushed when that first reaction is an `:alarm` pick other than HOLD on a CLEAN status
+ *    (the last `POCKET_STATUS` before the pick) and no non-CLEAN status follows it. A HOLD is no
+ *    reaction, and the clean, deadline and hemmed-in picks react to no rusher, so an alarm's reaction
+ *    after one of them can still be his first, though (a) no longer counts it. Beside it the physical
+ *    count with each flushed dropback counted as pressured ("rusher got close, or flushed"). The two
+ *    bracket the count had he stayed. It moves no band.
  *  - **`row:pressured_reaching_hit_or_sack`** (`s7.pressuredReachingHit`): of the pressured
  *    dropbacks, those reaching a hit-or-sack by the registered row's rule (`hit_or_sack_rate`,
  *    `metrics/collect.ts`: a sack, or a `QB_HIT` on a play that ends in a pass attempt, throwaways
@@ -81,6 +87,11 @@ export function reactionSiteOf(rngLabel: string): NewCountSite | undefined {
 /** A pick's kind for the SOUND share: the new count's sites, the clean pick, the deadline pick, or any other. */
 export type PickKind = NewCountSite | "CLEAN" | "DEADLINE" | "OTHER";
 
+/** The second half's hemmed-in pick (`movement/t<tick>:hemmed`): no reaction to a rusher, and a cut for the new count's (a) as the clean and deadline picks are. */
+export function isHemmedPickLabel(rngLabel: string): boolean {
+  return /\/movement\/t\d+(\.\d+)?:hemmed$/.test(rngLabel);
+}
+
 export function pickKindOf(rngLabel: string): PickKind {
   const site = reactionSiteOf(rngLabel);
   if (site !== undefined) return site;
@@ -90,7 +101,7 @@ export function pickKindOf(rngLabel: string): PickKind {
 
 /** One dropback, as the new count and the flushed row read it. */
 export interface NewCountPlay {
-  /** Every pick that reacts to a rusher, in stream order. */
+  /** Every pick that reacts to a rusher before the first clean, deadline or hemmed-in pick, in stream order (AM-18: none after one counts in (a)). */
   readonly reactions: readonly { readonly index: number; readonly tick: number; readonly site: NewCountSite; readonly response: NewCountReaction }[];
   /** (b): a `QB_HIT` of any phase on the play. */
   readonly hit: boolean;
@@ -122,8 +133,15 @@ export function newCountOf(events: readonly MatchEventEnvelope[], d: Dropback): 
   let tick = 0;
   let hit = false;
   let status: string | undefined;
-  /** The first `:alarm` pick other than HOLD: the status it came on, and whether a non-CLEAN status follows it. */
+  /**
+   * His first reaction to a rusher at any site, when it is an `:alarm` pick other than HOLD (R14 rows-4):
+   * the status it came on, and whether a non-CLEAN status follows it.
+   */
   let firstAlarm: { readonly onStatus: string | undefined; turned: boolean } | undefined;
+  /** A pick at any site has reacted to a rusher, so no later pick is his first reaction. */
+  let reacted = false;
+  /** The first clean, deadline or hemmed-in pick has come: no later reaction counts in (a) (AM-18 `newCount`, R14 rows-1). */
+  let cut = false;
   events.forEach(({ event }, index) => {
     const e = event as Ev;
     const p = recOf(e.payload);
@@ -141,12 +159,19 @@ export function newCountOf(events: readonly MatchEventEnvelope[], d: Dropback): 
       case "CHECK": {
         if (p["checkKind"] !== "pocket_movement") return;
         const label = String(recOf(p["roll"])["rngLabel"] ?? "");
-        picks.push({ kind: pickKindOf(label), band: p["band"] === undefined ? undefined : String(p["band"]) });
+        const kind = pickKindOf(label);
+        picks.push({ kind, band: p["band"] === undefined ? undefined : String(p["band"]) });
+        if (kind === "CLEAN" || kind === "DEADLINE" || isHemmedPickLabel(label)) {
+          cut = true;
+          return;
+        }
         const site = reactionSiteOf(label);
         if (site === undefined) return;
         const response = pickResponseAt(events, index);
-        if (site === "ALARM" && firstAlarm === undefined && response !== undefined && response !== "HOLD") firstAlarm = { onStatus: status, turned: false };
-        if (isReaction(response)) reactions.push({ index, tick, site, response });
+        if (site === "ALARM" && firstAlarm === undefined && !reacted && response !== undefined && response !== "HOLD") firstAlarm = { onStatus: status, turned: false };
+        if (!isReaction(response)) return;
+        reacted = true;
+        if (!cut) reactions.push({ index, tick, site, response });
         return;
       }
       default:
@@ -309,7 +334,7 @@ const sorted = <T>(r: Readonly<Record<string, T>>): Record<string, T> => Object.
 /** The REAL and stand-in figures printed beside. */
 export const S7_ROWS_BESIDE = Object.freeze({
   pressuredReachingHit: Object.freeze({ pct: 48.8, label: "REAL: hit-or-sack per charted pressure (ADR-089:207, maps/gaps.md:51); the sim's pressured is printed on three counts beside it" }),
-  sidestepWon: Object.freeze({ pct: 65.2, label: "stand-in: SIDESTEP's won share as the design's stand-in measured it (ADR-089:860), reported" }),
+  sidestepWon: Object.freeze({ pct: 65.2, label: "MEASURED by the design's stand-in (ADR-089:860): SIDESTEP's won share" }),
 });
 
 /** The rows, keyed by their `FUTURE_ROWS` ids where they have one; every figure labeled. */
@@ -337,14 +362,14 @@ export function s7Rows(fold: S7RowsFold): Readonly<Record<string, unknown>> {
       branches: { ...fold.branches, aBySite: { ...fold.aBySite }, reactions: sorted(fold.reactions) },
       crossTab: { ...fold.crossTab },
       dropbacks: fold.dropbacks,
-      reading: "MEASURED: the new count (AM-18 newCount, read as Plus contact): (a) a pick that reacts to a rusher at an :alarm, must act's :movement or a :contact pick, (b) a QB_HIT, (c) a sack; each branch counted on its own beside the union, printed beside the physical count; on a build with no alarm (a) reads must act only",
+      reading: "MEASURED: the new count (AM-18 newCount, read as Plus contact): (a) a pick that reacts to a rusher at an :alarm, must act's :movement or a :contact pick, before any clean, deadline or hemmed-in pick, (b) a QB_HIT, (c) a sack; each branch counted on its own beside the union, printed beside the physical count; on a build with no alarm (a) reads must act only",
     },
     flushed: {
       per100: pct(fold.flushed, fold.dropbacks),
       n: fold.flushed,
       rusherGotCloseOrFlushed: { per100: pct(fold.physicalOrFlushed.pressured, fold.dropbacks), n: fold.physicalOrFlushed.pressured },
       dropbacks: fold.dropbacks,
-      reading: "MEASURED: flushed before the pocket turned (AM-20 flushed): the first :alarm pick other than HOLD came on a CLEAN status and no non-CLEAN status follows it; reported on every arm, it moves no band",
+      reading: "MEASURED: flushed before the pocket turned (AM-20 flushed, read as CHOSEN): his first reaction to a rusher at any site (the alarm, must act and the contact) is an :alarm pick other than HOLD on a CLEAN status, and no non-CLEAN status follows it; reported on every arm, it moves no band",
     },
     ownOutputs: {
       contactPicks: {
@@ -380,7 +405,7 @@ export function s7Rows(fold: S7RowsFold): Readonly<Record<string, unknown>> {
  */
 export function s7BenchRow(byArm: Readonly<Record<string, readonly NoReceiverRow[]>>): Readonly<Record<string, unknown>> {
   const at = (rows: readonly NoReceiverRow[], a: BenchAlignment): NoReceiverRow | undefined => rows.find((r) => r.alignment === a);
-  const cell = (r: NoReceiverRow | undefined): Record<string, unknown> | null => (r === undefined ? null : { sacksPct: r.sacksPct, plays: r.plays, notExact: r.notExact });
+  const cell = (r: NoReceiverRow | undefined): Record<string, unknown> | null => (r === undefined ? null : { sacksPct: r.sacksPct, plays: r.plays, notExact: r.notExact, leftAtSnapMean: r.leftAtSnapMean });
   return {
     "row:never_finds_receiver_bench": {
       byArm: Object.fromEntries(
@@ -390,7 +415,7 @@ export function s7BenchRow(byArm: Readonly<Record<string, readonly NoReceiverRow
           return [arm, { passer: rows[0]?.passer ?? null, interior: cell(interior), edge: cell(edge), gap: interior === undefined || edge === undefined || edge.sacksPct === 0 ? null : interior.sacksPct / edge.sacksPct }];
         }),
       ),
-      reading: "MEASURED on the bench's replays (TECH:113): interior and edge sack rates by arm, and the interior rate over the edge's (null when the edge's is 0); s7.bench.gap reads JB0 with JBH beside, s7.bench.interior JBP, s7.bench.edgeFree JBP against JBPH",
+      reading: "MEASURED on the bench's replays (TECH:113): interior and edge sack rates by arm, each with the free rusher's mean time left at the snap (AM-20 bench), and the interior rate over the edge's (null when the edge's is 0); s7.bench.gap reads JB0 with JBH beside, s7.bench.interior JBP, s7.bench.edgeFree JBP against JBPH",
     },
   };
 }

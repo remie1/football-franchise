@@ -6,9 +6,9 @@
  *     but JBH and JBPH (H0's parts on the bench, `pocket-1.s6`), on the league or the
  *     never-finds-a-receiver bench, each on plan §5's base (AM-16's H0 for J0 and JF), each with plan
  *     §5's parts of the sight and feel blocks, its outs block (step 7's, the blocked catcher unseen if
- *     unregistered, on every tree with the LOOKS registration; step 6's, seen, on the others), its
- *     registration and readings, the answers it plays or is played under, and its ratings, mirror and
- *     passer.
+ *     unregistered, on every tree with a registration that rolls (LOOKS or ONE_ROLL; ruling G); step
+ *     6's, seen, on the others), its registration and readings, the answers it plays or is played
+ *     under, and its ratings, mirror and passer.
  *  2. The probes: `STEP7_PROBE_RATINGS` sets each pair's rating on every quarterback both sides (every
  *     defender's agility on J23 and J27) and grants J24 the trait pocketAwareness; each override is
  *     checked and reaches exactly the men it names on a league snapshot.
