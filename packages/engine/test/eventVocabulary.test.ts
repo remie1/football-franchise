@@ -40,7 +40,6 @@ import {
   withDeclaredAlignments,
   withStep7,
 } from "./step7Fixtures.js";
-import { buildBullRushScenario } from "./pocketTunables.js";
 import {
   buildMixedCoverageScenario,
   buildScenario,
@@ -1060,7 +1059,7 @@ describe("ADR-089 step 7, the first half: the stream's new words, and the stand-
     for (const [name, tunables, without, picture] of trees) {
       const base = new Set<string>();
       const arm = new Set<string>();
-      for (const [fixture, build] of picture ? PASS_FIXTURES : [...PASS_FIXTURES, ["bull rush", buildBullRushScenario] as const]) {
+      for (const [fixture, build] of PASS_FIXTURES) {
         for (let i = 0; i < 20; i++) {
           const { state, calls } = build();
           const declared = withDeclaredAlignments(state, picture ? withPicture(state, calls) : calls, tunables);

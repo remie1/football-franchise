@@ -30,8 +30,9 @@
  *    the catch's label; the rest of the tick after a won dodge at contact and after a dodge at a pick.
  *
  * Ratings are named by registry id (strength, agility, decisionMaking, awareness). The counts each test
- * asserts a floor for are MEASURED on these seeds when the test was written (the stage notes,
- * part-2.7.md and, for the side review's items 22 and 23, part-2.9.md, give them).
+ * asserts a floor for are MEASURED on these seeds: when the test was written (the stage notes,
+ * part-2.7.md and, for the side review's items 22 and 23, part-2.9.md, give them), and again on
+ * 2026-12-03, once the bull rush was played once a round, not twice (each line gives its log).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -124,7 +125,7 @@ import type { ContactResponse, SidestepOpenArgs, SightGrade, SightView } from ".
 import type { SightTunables, Tunables } from "../src/tunables.js";
 import type { MatchGameState, PlayCalls, RushAlignment } from "../src/types.js";
 import { buildScenario, makePlayer } from "./fixtures.js";
-import { PASS_FIXTURES, SW_TUNABLES, buildBullRushScenario } from "./pocketTunables.js";
+import { PASS_FIXTURES, SW_TUNABLES } from "./pocketTunables.js";
 import { frontWithPicture, withPicture } from "./snapFixtures.js";
 import { CONTACT_FILED, withStep4 } from "./step4Fixtures.js";
 import { restampS5 } from "./step5Fixtures.js";
@@ -288,8 +289,8 @@ const H0_FIXTURES: Fixtures = [
     },
   ],
 ];
-/** Shape S with the push window (no picture): the fixtures and the bull rusher. */
-const S_FIXTURES: Fixtures = [...PASS_FIXTURES, ["bull rush", buildBullRushScenario]];
+/** Shape S with the push window (no picture): the pass fixtures, which end with the bull rusher. */
+const S_FIXTURES: Fixtures = PASS_FIXTURES;
 
 /** The looks at a hard stand-in target (100, a test value), so that looks miss and men arrive unregistered (NEVER). */
 const HARD: SightTunables["registration"] = { ...LOOKS_FILED, target: 100 };
@@ -467,7 +468,7 @@ function played(arm: Arm, fixture: string, build: Played["build"], seed: string,
 }
 
 let corpusCache: readonly Played[] | undefined;
-/** Every arm's plays, once (18,560 plays). */
+/** Every arm's plays, once (17,920 plays: SEEDS 160 a fixture, CHOSEN; the plays INFERRED by arithmetic over the arms' fixtures). */
 function corpus(): readonly Played[] {
   corpusCache ??= ARMS.flatMap((arm) => arm.fixtures.flatMap(([fixture, build]) => Array.from({ length: SEEDS }, (_, i) => played(arm, fixture, build, `contact-${i}`))));
   return corpusCache;
@@ -856,11 +857,11 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
         if (live !== undefined && seen && live.approach !== undefined && live.approach !== "PUSH" && !dodgedBefore && !contestedBefore) caught.wouldMeetSidestep += 1;
       }
     }
-    // MEASURED: 622 picks; THROWAWAY offered 94, shut 437 by the rule, 85 by the free-run clock, 6 from BEHIND;
-    // SIDESTEP offered 89, shut 143; 18 against a PUSH man (when 2.7 was written). Caught escapes (at part
-    // 2.9): 341, a live catcher seen 154 (69 on J6's arm) and unseen 7, a blocked catcher seen 43 and unseen
-    // 13, no contest 124 (a catch that named nobody, or his label drawn already); 206 under the sidestep, 77
-    // of them by a catcher who would meet sidestepOpen's other inputs at contact.
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 581 picks; THROWAWAY offered 65,
+    // shut 428 by the rule, 85 by the free-run clock, 3 from BEHIND; SIDESTEP offered 73, shut 134; 12 against a
+    // PUSH man. Caught escapes: 318, a live catcher seen 151 (69 on J6's arm) and unseen 7, a blocked catcher
+    // seen 43 and unseen 13, no contest 104 (a catch that named nobody, or his label drawn already); 193 under
+    // the sidestep, 74 of them by a catcher who would meet sidestepOpen's other inputs at contact.
     expect(caught.total).toBeGreaterThan(170);
     expect(caught.liveSeen).toBeGreaterThan(75);
     expect(caught.liveSeenOnJ6).toBeGreaterThan(30);
@@ -869,13 +870,13 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
     expect(caught.blockedUnseen).toBeGreaterThan(6);
     expect(caught.wouldMeetSidestep).toBeGreaterThan(35);
     expect(n.picks).toBeGreaterThan(300);
-    expect(n.throwawayOffered).toBeGreaterThan(45);
+    expect(n.throwawayOffered).toBeGreaterThan(30);
     expect(n.illegal).toBeGreaterThan(200);
     expect(n.freeRunClock).toBeGreaterThan(40);
-    expect(n.behind).toBeGreaterThan(2);
+    expect(n.behind).toBeGreaterThan(1);
     expect(n.sidestepOffered).toBeGreaterThan(40);
     expect(n.sidestepShut).toBeGreaterThan(70);
-    expect(n.push).toBeGreaterThan(8);
+    expect(n.push).toBeGreaterThan(5);
   });
 
   it("the pick is today's ranked pick: one pocket_movement CHECK on movement/t<tick>/<rusherId>:contact, the quarterback its one actor, today's target and terms (on every pick, the arm's own pocketMovement.checkTerms by registry id), its band naming the rank on the list (clamped to its length)", () => {
@@ -906,7 +907,8 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
         n.picks += 1;
       }
     }
-    // MEASURED: 606 picks (622 when 2.7 was written), 577 of them on a play with must act's own pick.
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 581 picks, 552 of them on a play
+    // with must act's own pick.
     expect(n.picks).toBeGreaterThan(300);
     expect(n.beside).toBeGreaterThan(280);
   });
@@ -933,7 +935,7 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
         else n.shed += 1;
       }
     }
-    // MEASURED: 493 FIGHTs, 158 shed, 335 sacks.
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 483 FIGHTs, 151 shed, 332 sacks.
     expect(n.fight).toBeGreaterThan(240);
     expect(n.shed).toBeGreaterThan(75);
     expect(n.sack).toBeGreaterThan(160);
@@ -964,8 +966,8 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
         expect(after.map((e) => e.event.type), p.where).toEqual([]);
       }
     }
-    // MEASURED: 81.
-    expect(n).toBeGreaterThan(40);
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 54.
+    expect(n).toBeGreaterThan(25);
   });
 
   it("SIDESTEP at contact is 2.4's dodge: the decision on the recorder, then its :dodge CHECK; a win DELAYED naming it, and the contact site goes on; a loss his contest, with no second ARRIVED for him and no pick between", () => {
@@ -1002,7 +1004,8 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
         expect(hitAfter(p, pick.index + 2)?.rollRef, p.where).toBe(contest?.roll?.rngLabel);
       }
     }
-    // MEASURED: 48 SIDESTEPs at contact, 23 won, 25 lost.
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 44 SIDESTEPs at contact, 22 won,
+    // 22 lost.
     expect(n.sidestep).toBeGreaterThan(24);
     expect(n.won).toBeGreaterThan(10);
     expect(n.lost).toBeGreaterThan(10);
@@ -1060,9 +1063,10 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
         }
       }
     }
-    // MEASURED: 3,257 contact ticks, 280 ended before every arrived man acted; 404 with two men or more
-    // arrived, the first man's FIGHT 351, THROWAWAY 12, SIDESTEP 35, no choice (NEVER) 6; the next man acted
-    // after FIGHT 98 times, after a won dodge 21 and after a lost dodge then a shed 5.
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 3,233 contact ticks, 278 ended
+    // before every arrived man acted; 400 with two men or more arrived, the first man's FIGHT 348, THROWAWAY 11,
+    // SIDESTEP 35, no choice (NEVER) 6; the next man acted after FIGHT 96 times, after a won dodge 21 and after a
+    // lost dodge then a shed 5.
     expect(n.ticks).toBeGreaterThan(750);
     expect(n.ended).toBeGreaterThan(110);
     expect(n.twoMen).toBeGreaterThan(150);
@@ -1094,8 +1098,8 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
         for (const h of hits) expect(h.event.type === "QB_HIT" ? h.event.payload.seen : undefined, p.where).toBe(true);
       }
     }
-    // MEASURED: 28.
-    expect(n.never).toBeGreaterThan(14);
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 19.
+    expect(n.never).toBeGreaterThan(9);
   });
 
   it("a lost dodge gets no contact choice (the side review's outcomes-4), with the contact choice and the sidestep both on: at the alarm or must act and at contact, his contest follows the dodge with no pick between and no :contact for him after it on its tick", () => {
@@ -1124,7 +1128,8 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
         expect(later, p.where).toEqual([]);
       });
     }
-    // MEASURED: 384 lost at the alarm or must act, 25 at contact.
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 379 lost at the alarm or must act,
+    // 22 at contact.
     expect(n.lostAtPicks).toBeGreaterThan(190);
     expect(n.lostAtContact).toBeGreaterThan(12);
   });
@@ -1146,8 +1151,9 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
         if (contested && !used && otherwise) n.contestedAlone += 1;
       }
     }
-    // MEASURED: 2,355 picks under the sidestep; SIDESTEP shut by used 2,092 (2,054 by that alone) and by
-    // contested 36 (3 by that alone); 6,320 :dodge CHECKs, 171 of them at contact.
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 2,346 picks under the sidestep;
+    // SIDESTEP shut by used 2,090 (2,052 by that alone) and by contested 36 (3 by that alone); 6,307 :dodge CHECKs,
+    // 170 of them at contact.
     expect(n.picks).toBeGreaterThan(1100);
     expect(n.used).toBeGreaterThan(1000);
     expect(n.usedAlone).toBeGreaterThan(1000);
@@ -1197,15 +1203,15 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
         }
       }
     }
-    // MEASURED: with the leaf, 2 reads legal at the contact site after a contest on its tick and 46 throwaways
-    // later on such a tick; in the bases (4,640 plays), none, no THROWAWAY decision while a man stood ARRIVED,
-    // and 21 legal reads the bar turned down (26 counted the old way, any contest on the tick whatever its
-    // place; 31 when 2.7 was written).
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): with the leaf, 2 reads legal at the
+    // contact site after a contest on its tick and 46 throwaways later on such a tick; in the bases (4,480 plays),
+    // none, no THROWAWAY decision while a man stood ARRIVED, and 18 legal reads the bar turned down (part-2.7.md
+    // and readings-for-fl3.md item 27 give the earlier counts and the way they were counted).
     expect(n.base).toBe(0);
     expect(n.baseWithArrived).toBe(0);
     expect(n.legalAfterContest).toBeGreaterThan(0);
     expect(n.laterAfterContest).toBeGreaterThan(20);
-    expect(n.barredInBase).toBeGreaterThan(10);
+    expect(n.barredInBase).toBeGreaterThan(8);
   });
 
   it("M6's branches: every man at the contact site ends in one branch (FIGHT, a throwaway with a hand on him, SIDESTEP, or no choice for a NEVER man); every throwaway with a hand on him has a receiver past his break (M6's bound, its rule restated, the engine reading no calibration code); THROWAWAY decisions while a man stands ARRIVED, none before step 7 (each arm's base, held in the bar's test), come with the leaf only, each right after a :contact pick", () => {
@@ -1235,13 +1241,13 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
     }
     // And each throwaway with a hand on him is one of them: his man stands ARRIVED when he lets it go.
     expect(n.withArrived).toBe(n.THROWAWAY);
-    // MEASURED: 626 men at the contact site (650 when 2.7 was written): FIGHT 493 (335 of them sacks),
-    // THROWAWAY 68, SIDESTEP 45, NEVER 20; 68 THROWAWAY decisions with a man ARRIVED.
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 600 men at the contact site: FIGHT
+    // 483 (332 of them sacks), THROWAWAY 54, SIDESTEP 44, NEVER 19; 54 THROWAWAY decisions with a man ARRIVED.
     expect(n.FIGHT).toBeGreaterThan(240);
     expect(n.fightSacks).toBeGreaterThan(160);
-    expect(n.THROWAWAY).toBeGreaterThan(40);
+    expect(n.THROWAWAY).toBeGreaterThan(25);
     expect(n.SIDESTEP).toBeGreaterThan(24);
-    expect(n.NEVER).toBeGreaterThan(14);
+    expect(n.NEVER).toBeGreaterThan(9);
   });
 
   it("throw first under the leaf (contactWiring's step-4 check, carried onto this corpus): every QB_HIT ARRIVAL with no rollRef after a QB_DECISION THROW or CHECKDOWN on its tick has no :contact CHECK before it on that tick", () => {
@@ -1257,7 +1263,7 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
         expect(onTick.filter((x) => manOf(checkOf(x)?.roll?.rngLabel)?.name === "contact").map((x) => x.seq), p.where).toEqual([]);
       });
     }
-    // MEASURED: 688.
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 678.
     expect(n).toBeGreaterThan(340);
   });
 
@@ -1280,7 +1286,8 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
       n.prefix += 1;
       if (JSON.stringify(p.events) !== JSON.stringify(b.events)) n.parted += 1;
     }
-    // MEASURED: 17,976 plays with no contact act, 584 with one, 564 of them parted after it.
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 17,376 plays with no contact act,
+    // 544 with one, 529 of them parted after it.
     expect(n.whole).toBeGreaterThan(9000);
     expect(n.prefix).toBeGreaterThan(290);
     expect(n.parted).toBeGreaterThan(280);
@@ -1458,9 +1465,9 @@ describe("ADR-089 step 7, 2.7: a man dodged at the contact site (the Orchestrato
         rollsAndContactPicksHold(p);
       }
     }
-    // MEASURED: 2 plays (the base fixture at contact-2132 and the rated passer on the bull rusher at
-    // contact-2869), both seen, both his sack; none unseen and no shed (no arm with the looks reached the
-    // case, part-2.9.md).
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 2 plays (the base fixture at
+    // contact-2132 and the rated passer on the bull rusher at contact-2869), both seen, both his sack; none unseen
+    // and no shed (no arm with the looks reached the case, as at part-2.9.md).
     expect(n.seen + n.unseen).toBeGreaterThan(0);
   });
 
@@ -1489,9 +1496,10 @@ describe("ADR-089 step 7, 2.7: a man dodged at the contact site (the Orchestrato
         n += 1;
       }
     }
-    // MEASURED: 0, so no floor (the Orchestrator's item 27 asks one only where the fixture reaches it): no
-    // play of the three corpora reached this case, nor the scan of seeds 0 to 2,999 on every arm with the
-    // sidestep and the choice (part-2.9.md). Its rule stands here for the case when it comes.
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 0, so no floor (the Orchestrator's
+    // item 27 asks one only where the fixture reaches it): no play of the three corpora reached this case, nor the
+    // scan of seeds 0 to 2,999 on every arm with the sidestep and the choice (part-2.9.md). Its rule stands here for
+    // the case when it comes.
     void n;
   });
 
@@ -1510,8 +1518,9 @@ describe("ADR-089 step 7, 2.7: a man dodged at the contact site (the Orchestrato
         n[expected] += 1;
       }
     }
-    // MEASURED: 10, all on :contest: 8 by a man dodged on an earlier tick (front +2 under every built part
-    // on step 7's tree) and 2 on the dodge's own tick (the case above); none after a shed.
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 10, all on :contest: 8 by a man
+    // dodged on an earlier tick (front +2 under every built part on step 7's tree) and 2 on the dodge's own tick
+    // (the case above); none after a shed.
     expect(n.contest).toBeGreaterThan(4);
   });
 
@@ -1539,8 +1548,8 @@ describe("ADR-089 step 7, 2.7: a man dodged at the contact site (the Orchestrato
         expect(p.events.filter((x, j) => j > i && near(p.ticks[j]!, tick) && checkOf(x)?.checkKind === "pocket_movement"), p.where).toEqual([]);
       });
     }
-    // MEASURED: 92 ticks whose contact site's only act was a won dodge, 27 of them with a pick after it;
-    // 8,897 dodges at a pick.
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 91 ticks whose contact site's only
+    // act was a won dodge, 26 of them with a pick after it; 8,885 dodges at a pick.
     expect(n.pickAfter).toBeGreaterThan(10);
     expect(n.atPick).toBeGreaterThan(3000);
   });

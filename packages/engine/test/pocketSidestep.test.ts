@@ -26,7 +26,8 @@
  *
  * Ratings are named by registry id (agility, awareness, speed). The counts each test asserts a floor
  * for are MEASURED on these seeds when the test was written (the stage notes, part-2.4.md and, for the
- * climb lane, the caught escape and the missing `:return`, part-2.6.md, give them).
+ * climb lane, the caught escape and the missing `:return`, part-2.6.md, give them); a line that gives a
+ * date was measured again then, once the bull rush was played once a round, not twice.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -162,8 +163,8 @@ const H0_FIXTURES: Fixtures = [
     },
   ],
 ];
-/** Shape S with the push window (no picture): the fixtures and the bull rusher. */
-const S_FIXTURES: Fixtures = [...PASS_FIXTURES, ["bull rush", buildBullRushScenario]];
+/** Shape S with the push window (no picture): the pass fixtures, which end with the bull rusher. */
+const S_FIXTURES: Fixtures = PASS_FIXTURES;
 
 /** The sidestep under the looks on H0's tree (a test block, no arm): a won dodge's `:return` look is a record. */
 const LS_TUNABLES: Tunables = withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: { registration: LOOKS_FILED, sidestep: SIDESTEP_FILED } });
@@ -542,7 +543,8 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
       });
       perArm.set(p.arm.name, (perArm.get(p.arm.name) ?? 0) + dodges.length);
     }
-    // MEASURED on these seeds (part-2.4.md): 122, 50, 20, 36 and 122 dodges, arm by arm in ARMS's order.
+    // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 122, 48, 20, 36 and
+    // 122 dodges, arm by arm in ARMS's order.
     for (const arm of ARMS) expect(perArm.get(arm.name) ?? 0, arm.name).toBeGreaterThan(5);
   });
 
@@ -569,7 +571,7 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
         n += 1;
       });
     }
-    // MEASURED: 350.
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 348.
     expect(n).toBeGreaterThan(100);
   });
 
@@ -597,8 +599,8 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
         }
       }
     }
-    // MEASURED (part-2.4.md): 345 at must act, 5 at an alarm (the alarm fires early, so its man is
-    // seldom within the window then).
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 343 at must act, 5 at an alarm (the
+    // alarm fires early, so its man is seldom within the window then).
     expect(atMustAct).toBeGreaterThan(50);
     expect(atAlarm).toBeGreaterThan(2);
   });
@@ -636,7 +638,8 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
         }
       }
     }
-    // MEASURED (part-2.4.md): 251 won, 17 with a rated contest next, 36 later contacts from BEHIND.
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 249 won, 20 with a rated contest
+    // next, 25 later contacts from BEHIND.
     expect(won).toBeGreaterThan(50);
     expect(rated).toBeGreaterThan(5);
     expect(behind).toBeGreaterThan(2);
@@ -729,10 +732,10 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
         }
       }
     }
-    // MEASURED (part-2.6.md): 32 FRONT men read after a won dodge, 12 picks offering STEP_UP, 6 shut by another
-    // FRONT man or the cap, 14 under INTERIOR.
-    expect(marked).toBeGreaterThan(15);
-    expect(offered).toBeGreaterThan(5);
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 27 FRONT men read after a won
+    // dodge, 9 picks offering STEP_UP, 6 shut by another FRONT man or the cap, 12 under INTERIOR.
+    expect(marked).toBeGreaterThan(13);
+    expect(offered).toBeGreaterThan(4);
     expect(shutByOther + interior).toBeGreaterThan(5);
   });
 
@@ -801,7 +804,8 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
         own.set(rusher, rollRef);
       });
     }
-    // MEASURED (part-2.4.md): 251 DELAYED after a won dodge, 104 others, 11 later publications of a dodged man.
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 249 DELAYED after a won dodge, 99
+    // others, 18 later publications of a dodged man.
     expect(dodgeDelayed).toBeGreaterThan(50);
     expect(otherDelayed).toBeGreaterThan(50);
     expect(afterDodge).toBeGreaterThan(5);
@@ -876,7 +880,7 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
         unoffered += 1;
       } else offered += 1;
     }
-    // MEASURED (part-2.4.md): 211 plays offered it, 949 did not.
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 206 plays offered it, 914 did not.
     expect(offered).toBeGreaterThan(50);
     expect(unoffered).toBeGreaterThan(500);
   });
@@ -928,7 +932,7 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
       expect(JSON.stringify(again.records), p.where).toBe(JSON.stringify(p.records));
       plays += 1;
     }
-    // MEASURED: 418.
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 406.
     expect(plays).toBeGreaterThan(300);
     // Another seed is another play: the dice move.
     const p = corpus().find((x) => dodgesOf(x.events).length > 0)!;

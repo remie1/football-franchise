@@ -181,7 +181,7 @@ import type { AlarmDue, AlarmState, ApproachTableArgs, SightResponseAppeal } fro
 import type { AlarmTableEntry, AlarmTunables, ApproachTables, Tunables } from "../src/tunables.js";
 import type { DefensivePlayCall, MatchGameState, PlayCalls, RushAlignment, RunSide } from "../src/types.js";
 import { buildScenario } from "./fixtures.js";
-import { PASS_FIXTURES, PUSH_WINDOW, buildBullRushScenario } from "./pocketTunables.js";
+import { PASS_FIXTURES, PUSH_WINDOW } from "./pocketTunables.js";
 import { frontWithPicture, withPicture } from "./snapFixtures.js";
 import { withOuts } from "./step6Fixtures.js";
 import {
@@ -317,11 +317,8 @@ const H0_FIXTURES: readonly (readonly [string, () => { readonly state: MatchGame
     },
   ],
 ];
-/** Shape S with the push window (no picture): the fixtures and the bull rusher. */
-const S_FIXTURES: readonly (readonly [string, () => { readonly state: MatchGameState; readonly calls: PlayCalls }])[] = [
-  ...PASS_FIXTURES,
-  ["bull rush", buildBullRushScenario],
-];
+/** Shape S with the push window (no picture): the pass fixtures, which end with the bull rusher. */
+const S_FIXTURES: readonly (readonly [string, () => { readonly state: MatchGameState; readonly calls: PlayCalls }])[] = PASS_FIXTURES;
 /** The alarm under the looks (their readers on) on H0's tree, at `target`: the stand-in target, or 1000, where no look registers. */
 const laTunables = (target: number): Tunables =>
   withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: { registration: { ...LOOKS_FILED, target }, alarm: { tables: ALARM_TABLES_J2 } } });

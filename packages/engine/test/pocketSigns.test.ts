@@ -92,7 +92,7 @@ import { DEFAULT_TUNABLES } from "../src/tunables.js";
 import type { AlarmTableEntry, SightTunables, Tunables } from "../src/tunables.js";
 import type { MatchGameState, PlayCalls } from "../src/types.js";
 import { buildScenario, makePlayer } from "./fixtures.js";
-import { PASS_FIXTURES, RULE_SETS, buildBullRushScenario } from "./pocketTunables.js";
+import { PASS_FIXTURES, RULE_SETS } from "./pocketTunables.js";
 import { frontWithPicture, withPicture } from "./snapFixtures.js";
 import { S4S_TUNABLES, S4_TUNABLES } from "./step4Fixtures.js";
 import { S5S_TUNABLES, S5_TUNABLES } from "./step5Fixtures.js";
@@ -108,9 +108,13 @@ import {
   J2W_TUNABLES,
   J2_TUNABLES,
   J3W_TUNABLES,
+  J3_TUNABLES,
   J4W_TUNABLES,
+  J4_TUNABLES,
   J5W_TUNABLES,
+  J5_TUNABLES,
   J6W_TUNABLES,
+  J6_TUNABLES,
   J7W_TUNABLES,
   J7_TUNABLES,
   J10_H0_TUNABLES,
@@ -184,8 +188,8 @@ const H0_FIXTURES: readonly (readonly [string, Build])[] = [
     },
   ],
 ];
-/** Shape S's fixtures: the pass fixtures and the bull rusher. */
-const S_FIXTURES: readonly (readonly [string, Build])[] = [...PASS_FIXTURES, ["bull rush", buildBullRushScenario]];
+/** Shape S's fixtures: the pass fixtures, which end with the bull rusher. */
+const S_FIXTURES: readonly (readonly [string, Build])[] = PASS_FIXTURES;
 /** The fixtures with qb1's poise at `poise` (a test value). */
 const atPoise = (fixtures: readonly (readonly [string, Build])[], poise: number): readonly (readonly [string, Build])[] =>
   fixtures.map(([name, build]) => [
@@ -321,6 +325,10 @@ describe("ADR-089 step 7, 2.8: the trait counted once: its budget term is left o
       ["J5's block", J5W_TUNABLES, true],
       ["J6's block", J6W_TUNABLES, true],
       ["J7's block", J7W_TUNABLES, true],
+      ["J3", J3_TUNABLES, true],
+      ["J4", J4_TUNABLES, true],
+      ["J5", J5_TUNABLES, true],
+      ["J6", J6_TUNABLES, true],
       ["J7", J7_TUNABLES, true],
     ];
     const drop: readonly (readonly [string, Tunables])[] = [
@@ -385,8 +393,8 @@ describe("ADR-089 step 7, 2.8: the trait counted once: its budget term is left o
         early += 1;
       }
     }
-    // MEASURED on these seeds (part-2.8.md): 406 plays with every look EARLY, 138 of them parted from the base that
-    // keeps the term.
+    // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/e2-signs.log): 380 plays with every
+    // look EARLY, 115 of them parted from the base that keeps the term.
     expect(early).toBeGreaterThan(200);
     expect(parted).toBeGreaterThan(50);
   });
@@ -413,11 +421,11 @@ describe("ADR-089 step 7, 2.8: the trait counted once: its budget term is left o
         if (play.records.length > 0) rolled += 1;
       }
     }
-    // MEASURED on these seeds (part-half-checks.md): 413 plays with every roll EARLY (80 of them with a roll, the
-    // rest with none), 140 of them parted from the base that keeps the term.
+    // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/e2-signs.log): 385 plays with every
+    // roll EARLY (73 of them with a roll, the rest with none), 118 of them parted from the base that keeps the term.
     expect(early).toBeGreaterThan(200);
     expect(rolled).toBeGreaterThan(40);
-    expect(parted).toBeGreaterThan(70);
+    expect(parted).toBeGreaterThan(55);
   });
 });
 
@@ -492,8 +500,8 @@ describe("ADR-089 step 7, 2.8: the signs in play (J7, J7's block, J0)", () => {
         }
       }
     }
-    // MEASURED on these seeds (part-2.8.md): 212 must-act lists and 102 table picks under the signs, every one of them
-    // moved (no passer here stands at poise 70), and 724 clean lists.
+    // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/e2-signs.log): 189 must-act lists and
+    // 92 table picks under the signs, every one of them moved (no passer here stands at poise 70), and 611 clean lists.
     expect(seen.lists).toBeGreaterThan(100);
     expect(seen.tables).toBeGreaterThan(50);
     expect(seen.clean).toBeGreaterThan(300);
@@ -512,7 +520,6 @@ describe("ADR-089 step 7, 2.8: the signs in play (J7, J7's block, J0)", () => {
           for (const e of play.events) {
             if (e.event.type !== "CHECK" || e.event.payload.checkKind !== "pocket_movement") continue;
             const label = e.event.payload.roll?.rngLabel ?? "";
-            if (!/:(movement|alarm)$/.test(label)) continue;
             expect(e.event.payload.testsAttrs, `${name} ${fixture} ${i} ${label}`).toEqual([ATTR.poise, ATTR.awareness]);
             expect(e.event.payload.roll?.modifiers.some((m) => m.attr === ATTR.poise), `${name} ${fixture} ${i} ${label}`).toBe(true);
             checks += 1;
@@ -520,8 +527,9 @@ describe("ADR-089 step 7, 2.8: the signs in play (J7, J7's block, J0)", () => {
         }
       }
     }
-    // MEASURED on these seeds (part-2.8.md): 96 picks that rank HOLD.
-    expect(checks).toBeGreaterThan(40);
+    // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/e2-signs.log): 261 pocket_movement
+    // checks (71 :movement, 16 :alarm, 125 :clean, 44 :deadline and 5 :contact).
+    expect(checks).toBeGreaterThan(130);
   });
 
   it("at poise 70 the signs move no appeal: J7 is H0's play, J7's block shape S's and J0 its block without the signs, event for event, its records too; at poise 30 and 90 some plays part", () => {
@@ -530,12 +538,15 @@ describe("ADR-089 step 7, 2.8: the signs in play (J7, J7's block, J0)", () => {
       ["J7's block", J7W_TUNABLES, S7W_TUNABLES, S_FIXTURES],
       ["J0", J0_TUNABLES, underLooks(S7W_TUNABLES, SIGHT_J0_BUILT), S_FIXTURES],
     ];
-    const parted: Record<number, number> = { 30: 0, 90: 0 };
+    // 40 seeds (CHOSEN): on the first 10, J7 parted from H0's play at poise 30 on none (MEASURED, 2026-12-03,
+    // step7/fix410/build/logs/eng-a/measure/after-e2.log).
+    const seeds = 40;
+    const parted = new Map<string, number>();
     let same = 0;
     for (const [name, arm, base, fixtures] of pairs) {
       for (const poise of [70, 30, 90]) {
         for (const [fixture, build] of atPoise(fixtures, poise)) {
-          for (let i = 0; i < 10; i++) {
+          for (let i = 0; i < seeds; i++) {
             const { state, calls } = build();
             const declared = withDeclaredAlignments(state, calls, arm);
             const seed = `signs-poise-${fixture}-${i}`;
@@ -546,15 +557,27 @@ describe("ADR-089 step 7, 2.8: the signs in play (J7, J7's block, J0)", () => {
               expect(equal, `${name} ${fixture} ${i}`).toBe(true);
               expect(signed.records, `${name} ${fixture} ${i}`).toEqual(without.records);
               same += 1;
-            } else if (!equal) parted[poise]! += 1;
+            } else if (!equal) {
+              const key = name + "@" + poise;
+              parted.set(key, (parted.get(key) ?? 0) + 1);
+            }
           }
         }
       }
     }
-    // MEASURED on these seeds (part-2.8.md): 420 plays at poise 70, each its base's; 17 parted at poise 30, 20 at 90.
-    expect(same).toBe(10 * (H0_FIXTURES.length + 2 * S_FIXTURES.length));
-    expect(parted[30]).toBeGreaterThan(5);
-    expect(parted[90]).toBeGreaterThan(5);
+    // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/e2-signs.log): 1,600 plays at poise
+    // 70, each its base's; parted at poise 30: J7 6, J7's block 50, J0 14 (70 in all); at 90: J7 80, J7's block 4,
+    // J0 1 (85 in all).
+    expect(same).toBe(seeds * (H0_FIXTURES.length + 2 * S_FIXTURES.length));
+    for (const [poise, floor] of [
+      [30, 35],
+      [90, 40],
+    ] as const) {
+      const pooled = pairs.reduce((n, [name]) => n + (parted.get(name + "@" + poise) ?? 0), 0);
+      expect(pooled, JSON.stringify([...parted])).toBeGreaterThan(floor);
+      // A pooled count would pass a poise at which J7 parts on none, so J7 has a floor of its own.
+      expect(parted.get("J7@" + poise) ?? 0, JSON.stringify([...parted])).toBeGreaterThan(0);
+    }
   });
 
   it("same seed, same stream (rule 4): J7, J7's block and J0, the records too", () => {
@@ -574,11 +597,26 @@ describe("ADR-089 step 7, 2.8: the signs in play (J7, J7's block, J0)", () => {
     }
   });
 
-  it("the signs alone are ungated: J7's block plays under the build's own petitions and is its granted play, event for event", () => {
+  it("the signs alone are ungated: J7's block plays under the build's own petitions and is its granted play, event for event, each must-act list it ranks carrying the signs' stand-in", () => {
     const { state, calls } = buildScenario();
-    for (let i = 0; i < 5; i++) {
+    let signed = 0;
+    // 60 seeds (CHOSEN): on the first 5, the build's own play ranked no must-act list (MEASURED, 2026-12-03,
+    // step7/fix410/build/logs/eng-a/measure/after-e2.log).
+    for (let i = 0; i < 60; i++) {
+      H.lists.length = 0;
+      H.tables.length = 0;
       const own = simulatePassPlay(state, calls, `signs-own-${i}`, J7W_TUNABLES).events;
+      // The build's own play reads the signs: each must-act list it ranks (the clean pick's aside) carries their stand-in.
+      for (const { via, args } of H.lists) {
+        const a = args as ListArgs;
+        if (via === "rank" && a.urgency === 0) continue;
+        expect(a.standIn, String(i)).toEqual(SIGNED_STAND_IN);
+        signed += 1;
+      }
       expect(JSON.stringify(own)).toBe(JSON.stringify(playS7(state, calls, `signs-own-${i}`, J7W_TUNABLES).events));
     }
+    // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/e2-signs.log): 3 must-act lists, each
+    // with the signs' stand-in.
+    expect(signed).toBeGreaterThan(0);
   });
 });

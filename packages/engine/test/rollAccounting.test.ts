@@ -113,7 +113,6 @@ import {
   withStep7,
   withoutTraitBudget,
 } from "./step7Fixtures.js";
-import { buildBullRushScenario } from "./pocketTunables.js";
 import type { Step7Play } from "./step7Fixtures.js";
 import {
   RUN_SCHEMES,
@@ -1934,7 +1933,8 @@ describe("ADR-004 roll accounting", () => {
     const ALARM_LABEL = /\/movement\/t(\d+\.\d)\/([^/:]+):alarm$/;
     const MUST_ACT_LABEL = /\/movement\/t(\d+\.\d):movement$/;
     const alarmFamily = (f: string): string => f.replace(/\/movement\/t#\/[^/:]+:alarm$/, "/movement/t#/*:alarm");
-    const bullRush = [...PASS_FIXTURES, ["bull rush", buildBullRushScenario] as const];
+    /** Step 7's tree's fixtures (no picture): the pass fixtures, which end with the bull rusher. */
+    const bullRush = PASS_FIXTURES;
     const ALARM_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures; readonly looks: boolean }[] = [
       { name: "J2 on H0's tree", arm: J2_TUNABLES, base: S7_TUNABLES, fixtures: h0Fixtures, looks: false },
       { name: "J2's block on step 7's tree", arm: J2W_TUNABLES, base: S7W_TUNABLES, fixtures: bullRush, looks: false },
@@ -1988,7 +1988,8 @@ describe("ADR-004 roll accounting", () => {
         const added = [...armFamilies].filter((f) => !f.includes("/carrier/") && !baseKinds.has(kind(f)));
         expect(added.map((f) => f.slice(f.indexOf("/movement/"))), `${name}: ${JSON.stringify(added)}`).toEqual(added.length === 0 ? [] : ["/movement/t#/*:alarm"]);
       }
-      // MEASURED on these seeds: see the stage note (part-2.3.md).
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 121 :alarm rolls, 46
+      // plays cut at must act's die, 151 plays part.
       expect(alarms).toBeGreaterThan(50);
       expect(cutAtMustAct).toBeGreaterThan(5);
       expect(parted).toBeGreaterThan(20);
@@ -2016,6 +2017,8 @@ describe("ADR-004 roll accounting", () => {
           }
         }
       }
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 122 :alarm rolls, 93
+      // must-act picks.
       expect(alarms).toBeGreaterThan(50);
       expect(mustActs).toBeGreaterThan(50);
     });
@@ -2049,6 +2052,8 @@ describe("ADR-004 roll accounting", () => {
           }
         }
       }
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 328 plays, 44 :alarm
+      // rolls.
       expect(plays).toBeGreaterThan(50);
       expect(alarms).toBeGreaterThan(20);
     });
@@ -2075,6 +2080,7 @@ describe("ADR-004 roll accounting", () => {
       let dodges = 0;
       let cutAtPick = 0;
       let parted = 0;
+      const dodgesBy = new Map<string, number>();
       for (const { name, arm, base, fixtures } of SIDESTEP_ARMS) {
         const baseKinds = new Set<string>();
         const armFamilies = new Set<string>();
@@ -2100,7 +2106,10 @@ describe("ADR-004 roll accounting", () => {
               if (!DODGE_LABEL.test(r.label) && !QB_DODGE_LABEL.test(r.label)) return;
               expect(first >= 0 && k > first, where).toBe(true);
               expect(r.label.slice(0, r.label.indexOf("/rush/")), where).toBe(rush?.slice(0, rush.indexOf("/rush/")));
-              if (DODGE_LABEL.test(r.label)) dodges += 1;
+              if (DODGE_LABEL.test(r.label)) {
+                dodges += 1;
+                dodgesBy.set(name, (dodgesBy.get(name) ?? 0) + 1);
+              }
             });
             if (JSON.stringify(armRolls.map((r) => [r.label, r.raw])) !== JSON.stringify(baseRolls.map((r) => [r.label, r.raw]))) parted += 1;
             for (const r of baseRolls) baseKinds.add(dodgeKind(family(r.label)));
@@ -2110,14 +2119,25 @@ describe("ADR-004 roll accounting", () => {
         const added = [...armFamilies].filter((f) => !f.includes("/carrier/") && !baseKinds.has(f));
         expect(added.map((f) => f.slice(f.indexOf("/rush/"))).sort(), `${name}: ${JSON.stringify(added)}`).toEqual(added.length === 0 ? [] : ["/rush/t#/*:dodge", "/rush/t#/*:dodge:*"]);
       }
-      // MEASURED on these seeds (part-2.4.md): 124 dodges, 255 plays cut at a pick's die, 140 plays part.
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 122 dodges (38, 24, 4,
+      // 18 and 38, arm by arm in SIDESTEP_ARMS's order), 240 plays cut at a pick's die, 138 plays part. Each arm has a
+      // floor of its own at about half its count: a pooled count would pass an arm that drew none.
       expect(dodges).toBeGreaterThan(50);
+      const floors: Readonly<Record<string, number>> = {
+        "J3 on H0's tree": 18,
+        "J3's block on step 7's tree": 11,
+        "the alarm's SIDESTEP rows on H0's tree": 1,
+        "the alarm's SIDESTEP rows on step 7's tree": 8,
+        "the sidestep under the looks on H0's tree": 18,
+      };
+      for (const { name } of SIDESTEP_ARMS) expect(dodgesBy.get(name) ?? 0, name).toBeGreaterThan(floors[name]!);
       expect(cutAtPick).toBeGreaterThan(50);
       expect(parted).toBeGreaterThan(20);
     });
 
     it("AM-20 `sidestep`: at most one :dodge a play, its two faces together, the quarterback's labeled with the rusher's id, and no arrival contest before it on its tick (37)", () => {
       let dodges = 0;
+      const dodgesBy = new Map<string, number>();
       for (const { name, arm, fixtures } of SIDESTEP_ARMS) {
         for (const [fixture, build] of fixtures) {
           for (let i = 0; i < SEEDS; i++) {
@@ -2139,12 +2159,22 @@ describe("ADR-004 roll accounting", () => {
               const onTick = new RegExp(`/rush/t${tick!.replace(".", "\\.")}/[^/]+:contest`);
               expect(labels.slice(0, k).filter((l) => onTick.test(l)), where).toEqual([]);
               dodges += 1;
+              dodgesBy.set(name, (dodgesBy.get(name) ?? 0) + 1);
             }
           }
         }
       }
-      // MEASURED: 124.
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 123 dodges (36, 23, 9,
+      // 19 and 36, arm by arm in SIDESTEP_ARMS's order), each arm with a floor of its own at about half its count.
       expect(dodges).toBeGreaterThan(50);
+      const floors: Readonly<Record<string, number>> = {
+        "J3 on H0's tree": 17,
+        "J3's block on step 7's tree": 11,
+        "the alarm's SIDESTEP rows on H0's tree": 4,
+        "the alarm's SIDESTEP rows on step 7's tree": 9,
+        "the sidestep under the looks on H0's tree": 17,
+      };
+      for (const { name } of SIDESTEP_ARMS) expect(dodgesBy.get(name) ?? 0, name).toBeGreaterThan(floors[name]!);
     });
 
     it("no RollDetail twice in a play, nor in a game-shaped run, under the sidestep; no later part's label but :alarm and :dodge (38)", () => {
@@ -2176,7 +2206,8 @@ describe("ADR-004 roll accounting", () => {
           }
         }
       }
-      // MEASURED: 560 plays, 88 dodge faces (44 dodges).
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 544 plays, 92 dodge
+      // faces (46 dodges).
       expect(plays).toBeGreaterThan(50);
       expect(faces).toBeGreaterThan(20);
     });
@@ -2237,7 +2268,8 @@ describe("ADR-004 roll accounting", () => {
         const added = [...armFamilies].filter((f) => !f.includes("/carrier/") && !baseKinds.has(f));
         expect(added, `${name}: ${JSON.stringify(added)}`).toEqual([]);
       }
-      // MEASURED on these seeds (part-2.5.md): 23 slides, 495 plays cut at a pick, 19 parted.
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 18 slides, 462 plays
+      // cut at a pick, 14 parted.
       expect(slides).toBeGreaterThan(5);
       expect(cutAtPick).toBeGreaterThan(50);
       expect(parted).toBeGreaterThan(5);
@@ -2287,9 +2319,10 @@ describe("ADR-004 roll accounting", () => {
           }
         }
       }
-      // MEASURED on these seeds (2026-12-03, half-checks-again's third run, logs/part-half-checks-again/third/
-      // ra40-ends.log): 22 slides, every one ended by the next TICK (23 slides when part 2.5 measured them,
-      // part-2.5.md).
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 20 slides, every one
+      // ended by the next TICK (22 at half-checks-again's third run, logs/part-half-checks-again/third/ra40-ends.log,
+      // with the bull rush played twice a round; 23 when part 2.5 measured them, part-2.5.md; the move from 23 to 22
+      // predates item 14 and was not traced).
       expect(slides).toBeGreaterThan(5);
       expect(ends.get("the next TICK") ?? 0).toBeGreaterThan(5);
     });
@@ -2323,7 +2356,7 @@ describe("ADR-004 roll accounting", () => {
           }
         }
       }
-      // MEASURED on these seeds (part-2.5.md): 560 plays, 11 slides.
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 544 plays, 12 slides.
       expect(plays).toBeGreaterThan(50);
       expect(slides).toBeGreaterThan(0);
     });
@@ -2396,10 +2429,11 @@ describe("ADR-004 roll accounting", () => {
         const added = [...armFamilies].filter((f) => !f.includes("/carrier/") && !baseKinds.has(f));
         expect(added, `${name}: ${JSON.stringify(added)}`).toEqual([]);
       }
-      // MEASURED on these seeds (part-2.6.md): 246 step-ups, 230 plays cut at one, 13 parted.
-      expect(stepUps).toBeGreaterThan(120);
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 215 step-ups, 206 plays
+      // cut at one, 7 parted.
+      expect(stepUps).toBeGreaterThan(100);
       expect(cut).toBeGreaterThan(100);
-      expect(parted).toBeGreaterThan(5);
+      expect(parted).toBeGreaterThan(3);
     });
 
     it("no RollDetail twice in a play, the looks counted, nor in a game-shaped run, under the sizing; no later part's label but :alarm and :dodge (43)", () => {
@@ -2431,9 +2465,9 @@ describe("ADR-004 roll accounting", () => {
           }
         }
       }
-      // MEASURED on these seeds (part-2.6.md): 560 plays, 107 step-ups.
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 536 plays, 89 step-ups.
       expect(plays).toBeGreaterThan(250);
-      expect(stepUps).toBeGreaterThan(50);
+      expect(stepUps).toBeGreaterThan(40);
     });
 
     // 2.7, the ranked contact choice: one d100 a man at the contact site, on `movement/t<tick>/<rusherId>:contact`
@@ -2523,7 +2557,8 @@ describe("ADR-004 roll accounting", () => {
           `${name}: ${JSON.stringify(added)}`,
         ).toBe(true);
       }
-      // MEASURED on these seeds (part-2.7.md): 39 :contact picks, 33 plays cut at the contact site, all 33 parted.
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 37 :contact picks, 32
+      // plays cut at the contact site, all 32 parted.
       expect(picks).toBeGreaterThan(18);
       expect(cut).toBeGreaterThan(15);
       expect(parted).toBeGreaterThan(15);
@@ -2589,8 +2624,8 @@ describe("ADR-004 roll accounting", () => {
           }
         }
       }
-      // MEASURED on these seeds (part-2.7.md): 560 plays, 19 :contact picks (20 at part 2.9); 128 scramble
-      // CHECKs (part-2.9.md).
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 536 plays, 20 :contact
+      // picks, 115 scramble CHECKs.
       expect(plays).toBeGreaterThan(250);
       expect(picks).toBeGreaterThan(8);
       expect(scrambles).toBeGreaterThan(60);
@@ -2609,6 +2644,7 @@ describe("ADR-004 roll accounting", () => {
       ] as const);
     const SIGNS_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures; readonly flat: boolean }[] = [
       { name: "J7 on H0's tree", arm: J7_TUNABLES, base: S7_TUNABLES, fixtures: h0Fixtures, flat: false },
+      { name: "J7 on H0's tree, poise 30", arm: J7_TUNABLES, base: S7_TUNABLES, fixtures: atPoise(h0Fixtures, 30), flat: false },
       { name: "J7's block on step 7's tree", arm: J7W_TUNABLES, base: S7W_TUNABLES, fixtures: bullRush, flat: false },
       { name: "J7's block on step 7's tree, poise 30", arm: J7W_TUNABLES, base: S7W_TUNABLES, fixtures: atPoise(bullRush, 30), flat: false },
       { name: "J0 on step 7's tree", arm: J0_TUNABLES, base: underLooks(S7W_TUNABLES, SIGHT_J0_BUILT), fixtures: bullRush, flat: false },
@@ -2621,7 +2657,7 @@ describe("ADR-004 roll accounting", () => {
     it("the signs draw the base's stream dice roll for roll up to the first pick that ranks HOLD, that die included, and add no family after it; at poise 70 the play is its base's (46)", () => {
       let holdPicks = 0;
       let cut = 0;
-      let parted = 0;
+      const parted = new Map<string, number>();
       let flat = 0;
       for (const { name, arm, base, fixtures, flat: atSeventy } of SIGNS_ARMS) {
         const baseKinds = new Set<string>();
@@ -2652,7 +2688,7 @@ describe("ADR-004 roll accounting", () => {
               expect(armRolls.slice(0, first + 1), where).toEqual(baseRolls.slice(0, first + 1));
               cut += 1;
             }
-            if (JSON.stringify(armRolls) !== JSON.stringify(baseRolls)) parted += 1;
+            if (JSON.stringify(armRolls) !== JSON.stringify(baseRolls)) parted.set(name, (parted.get(name) ?? 0) + 1);
             for (const [label] of baseRolls) baseKinds.add(signsKind(family(label)));
             for (const [label] of armRolls) armFamilies.add(signsKind(family(label)));
           }
@@ -2660,11 +2696,14 @@ describe("ADR-004 roll accounting", () => {
         const added = [...armFamilies].filter((f) => !f.includes("/carrier/") && !baseKinds.has(f));
         expect(added, `${name}: ${JSON.stringify(added)}`).toEqual([]);
       }
-      // MEASURED on these seeds (part-2.8.md): 313 picks that rank HOLD, 212 plays cut at their first, 27 parted from
-      // the base; 560 plays at poise 70, each its base's.
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 339 picks that rank HOLD,
+      // 247 plays cut at their first; parted from the base, 2 plays of J7 on H0's tree at poise 30 and 24 of J7's block
+      // on step 7's tree at poise 30 (26 in all), none on the other rows; 540 plays at poise 70, each its base's.
       expect(holdPicks).toBeGreaterThan(150);
       expect(cut).toBeGreaterThan(100);
-      expect(parted).toBeGreaterThan(10);
+      const pooled = [...parted.values()].reduce((a, b) => a + b, 0);
+      expect(pooled, JSON.stringify([...parted])).toBeGreaterThan(10);
+      expect(parted.get("J7 on H0's tree, poise 30") ?? 0, JSON.stringify([...parted])).toBeGreaterThan(0);
       expect(flat).toBe(SEEDS * (h0Fixtures.length + bullRush.length));
     });
 
@@ -2698,7 +2737,7 @@ describe("ADR-004 roll accounting", () => {
           }
         }
       }
-      // MEASURED on these seeds (part-2.8.md): 560 plays, 85 looks.
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 648 plays, 93 looks.
       expect(plays).toBe(ROUNDS * arms.reduce((n, a) => n + a.fixtures.length, 0));
       expect(looks).toBeGreaterThan(40);
     });
@@ -2757,8 +2796,8 @@ describe("ADR-004 roll accounting", () => {
         const added = [...armFamilies].filter((f) => !f.includes("/carrier/") && !baseKinds.has(kind(f)));
         expect(added, `${name}: ${JSON.stringify(added)}`).toEqual([]);
       }
-      // MEASURED on these seeds (part-half-checks.md, ruling E): 344 rolls, 100 plays with a cut, 49 parted from the
-      // base (356, 101 and 50 at 8507bd5, part-2.9.md, the bases keeping the term).
+      // MEASURED on these seeds under ruling E (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 336
+      // rolls, 99 plays with a cut, 49 parted from the base.
       expect(rolls).toBeGreaterThan(150);
       expect(cutPlays).toBeGreaterThan(50);
       expect(parted).toBeGreaterThan(25);
@@ -2799,8 +2838,8 @@ describe("ADR-004 roll accounting", () => {
           }
         }
       }
-      // MEASURED on these seeds (part-half-checks-again.md, ruling G): 448 plays, 161 rolls (162 under ruling E,
-      // part-half-checks.md; 171 at 8507bd5, part-2.9.md).
+      // MEASURED on these seeds under ruling G (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 424
+      // plays, 160 rolls.
       expect(plays).toBe(ROUNDS * arms.reduce((n, a) => n + a.fixtures.length, 0));
       expect(rolls).toBeGreaterThan(80);
     });
@@ -2821,7 +2860,8 @@ describe("ADR-004 roll accounting", () => {
         const id = new RegExp(`(?<=[/:])(${[...ids].sort((a, b) => b.length - a.length).join("|")})(?=[/:]|$)`, "g");
         return (f: string): string => f.replace(id, "*");
       };
-      const drawn = new Map<string, number>(SIX.map(([six]) => [six, 0]));
+      /** Each of the six's new families tree by tree, keyed `<tree>: <family>`: a pooled count would pass a tree that drew none of one. */
+      const drawn = new Map<string, number>();
       const WHOLE: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures }[] = [
         { name: "J0 on step 7's tree", arm: J0_TUNABLES, base: withOuts(S7W_TUNABLES, OUTS_UNSEEN), fixtures: bullRush },
         { name: "J0's block on H0's tree", arm: underLooks(S7_TUNABLES, SIGHT_FILED), base: withOuts(S7_TUNABLES, OUTS_UNSEEN), fixtures: h0Fixtures },
@@ -2846,11 +2886,13 @@ describe("ADR-004 roll accounting", () => {
           if (f.includes("/carrier/") || baseKinds.has(f)) continue;
           const six = SIX.find(([, re]) => re.test(f));
           expect(six, `${name}: ${f}`).toBeDefined();
-          drawn.set(six![0], drawn.get(six![0])! + 1);
+          const key = `${name}: ${six![0]}`;
+          drawn.set(key, (drawn.get(key) ?? 0) + 1);
         }
       }
-      // MEASURED on these seeds at 376928a: each of the six is new over its base on all four trees.
-      for (const [six, n] of drawn) expect(n, six).toBeGreaterThan(0);
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): each of the six is new
+      // over its base on each of the four trees, so each tree has a floor of its own for each.
+      for (const { name } of WHOLE) for (const [six] of SIX) expect(drawn.get(`${name}: ${six}`) ?? 0, `${name}: ${six}`).toBeGreaterThan(0);
     });
   });
 });

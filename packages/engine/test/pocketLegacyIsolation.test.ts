@@ -1071,7 +1071,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
   });
 
   it("the spies are wired: arm J1's block calls 2.1's and 2.2's four (the bull rusher's registration reads his window; the readers read his sight each tick in the pocket), arm J2's the alarm's three, arm J3's the sidestep's four, arm J4's block with the slide's trees the slide's six (and the owed rule at none of its slides; J2RW's block reads it at the bull rusher's alarm before his beat), arm J5's the step-up's four (the next tick under the looks at a hard target), arm J6's the contact choice's two (and SIDESTEP's appeal at contact beside the sidestep), arm J7's the signs' one (today's STAND_IN at must act), arm J10's block one book a play, its readers and its parts", () => {
-    for (const [, build] of [...PASS_FIXTURES, ["bull rush", buildBullRushScenario] as const]) {
+    for (const [, build] of PASS_FIXTURES) {
       for (let i = 0; i < 30; i++) {
         const { state, calls } = build();
         playS7(state, withDeclaredAlignments(state, calls, J1_TUNABLES), `isolation-s7-on-${i}`, J1_TUNABLES);
@@ -1209,7 +1209,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     // seeds the first is contact-20, MEASURED).
     const besideSidestep = withStep7(S7W_TUNABLES, { sight: { sidestep: SIDESTEP_FILED, contactChoice: CONTACT_CHOICE_FILED } });
     for (let i = 0; i < 300 && vi.mocked(contactSidestepAppeal).mock.calls.length === 0; i++) {
-      for (const [, build] of [...PASS_FIXTURES, ["bull rush", buildBullRushScenario] as const]) {
+      for (const [, build] of PASS_FIXTURES) {
         const { state, calls } = build();
         playS7(state, withDeclaredAlignments(state, calls, besideSidestep), `contact-${i}`, besideSidestep);
       }
