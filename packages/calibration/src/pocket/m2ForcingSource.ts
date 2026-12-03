@@ -689,8 +689,11 @@ export function forcingRuleOf(tunables: Tunables): M2ForcingRule {
  * The arm's own forced decision on a replayed dropback, by its forcing rule: under step 1's rule
  * and the narrower counter, the first tick whose status is in `pocket.forcesDecision`
  * (`forcedDecisionOf`); under PER_RUSHER, the first tick with must act's threat part, a threat
- * within `arrival.collapsingWithinSeconds` or one arrived (§4.3; every threat counts as registered
- * until step 7). The count part (his budget, his reads) is not M2's: M2 asks what the pocket forces.
+ * within `arrival.collapsingWithinSeconds` or one arrived (§4.3). Every threat counts as registered
+ * here: the replay holds no looks, and M2 is step 2's measure, never read on a step-7 stream. Under
+ * `pocket-1.s7` must act counts only the men he has registered, which the step-7 readers read from
+ * the stream's looks (`s2Stream.ts`'s must-act reader, through `s7Stream.ts`'s `registeredAt`). The
+ * count part (his budget, his reads) is not M2's: M2 asks what the pocket forces.
  */
 export function forcedDecisionByRule(r: ArmReplay, tunables: Tunables): ForcedDecision | undefined {
   if (forcingRuleOf(tunables) !== "PER_RUSHER") return forcedDecisionOf(r, tunables);

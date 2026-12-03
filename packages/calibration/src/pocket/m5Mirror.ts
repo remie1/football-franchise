@@ -53,13 +53,26 @@
  * mirror swaps every card, so a mirror-true engine names the other side as often). At step 6
  * `m5Compare`'s verdict on these three rows is printed, not graded: `s6.mirror` is graded by
  * `m5Paired` (AM-14, M5-P).
+ *
+ * **Step 7's rows** (ADR-089 step 7, plan §3.2 K2 M5; AM-17 `s7.mirror`, J0M against J0). Written
+ * only for a game with a play stamped `pocket-1.s7` or later (`readS7Play`, with the arm's own
+ * tunables), so every earlier M5 stays byte-identical: such a game's `M5Game` carries `s7`, the slides
+ * (`QB_DECISION` SLIDE_POCKET, P14) by the side they name (P11), the slides that brought a man sooner
+ * (slide-sooner: a man he had not registered, on the side he slid to, re-published TRAVELLING one tick
+ * sooner on the slide's tick), the clean slides (the clean pick's MOVE), and, counted apart, the
+ * slides D15's tie may have left to the pick's parity (critique 3 item 11; `parityTieOf`). AM-17's
+ * two rows, `slide_direction_share` and `slide_sooner_rate` (`M5_S7_ROWS`), are graded by
+ * `m5PairedS7` (M5-P with the cut 2.491 on four cells); `m5Compare` prints them beside under O10,
+ * superseded by AM-17 and never a fault.
  */
 import { createRng, type MatchEventEnvelope } from "@ff/contracts";
 import type { Tunables } from "@ff/engine";
 import { centerOfPlayStart, clockKeyOf, onClockUnder, touchOfCheck, type Touch } from "./freeRunKey.js";
 import { readsStep3Facts, rulesOnPlayStart } from "./rules.js";
+import { isCleanPickLabel } from "./cleanPick.js";
 import { readS6Play } from "./s6Stream.js";
-import { dropbacksOf, playsOf } from "./throwClass.js";
+import { readS7Play, registeredAt, type S7Play } from "./s7Stream.js";
+import { dropbacksOf, playsOf, readDropback, type Dropback } from "./throwClass.js";
 
 export const M5_RNG_LABEL = "adr-089:m5";
 export const BOOTSTRAP_RESAMPLES = 1000;
@@ -192,6 +205,21 @@ export interface M5Game {
   freeRun?: FreeRunMirrorPlay[];
   /** Step 6 only: present on a game with a play stamped `pocket-1.s6` or later, absent on every other. */
   s6?: M5GameS6;
+  /** Step 7 only: present on a game with a play stamped `pocket-1.s7` or later, absent on every other. */
+  s7?: M5GameS7;
+}
+
+/**
+ * A game's step-7 facts for M5 (AM-17's cells): the slides, the slides by the side they name, the
+ * slides that brought a man sooner, the clean slides, and the slides D15's tie may have left to the
+ * pick's parity, by the side they name (counted apart, never in a row).
+ */
+export interface M5GameS7 {
+  slides: number;
+  directions: Record<string, number>;
+  sooner: number;
+  cleanSlides: number;
+  parityTies: Record<string, number>;
 }
 
 /** A game's step-6 facts for M5: the catches by the CHECK band, and the escapes' directions by side. */
@@ -240,7 +268,85 @@ export function m5GameOf(events: readonly MatchEventEnvelope[], tunables: Tunabl
     // Every decision that names a side: the escape's SCRAMBLE and a contained roll's HOLD (2.6).
     for (const x of s6.directions) f.directions[x.direction] = (f.directions[x.direction] ?? 0) + 1;
   }
+  for (const play of playsOf(events)) {
+    const s7 = readS7Play(play.events, tunables);
+    const d = s7 === undefined ? undefined : readDropback(play);
+    if (s7 === undefined || d === undefined) continue;
+    const f = (g.s7 ??= { slides: 0, directions: {}, sooner: 0, cleanSlides: 0, parityTies: {} });
+    for (const x of s7Slides(s7, d)) {
+      f.slides += 1;
+      if (x.direction !== undefined) f.directions[x.direction] = (f.directions[x.direction] ?? 0) + 1;
+      if (x.sooner.length > 0) f.sooner += 1;
+      if (x.clean) f.cleanSlides += 1;
+      if (x.parityTie && x.direction !== undefined) f.parityTies[x.direction] = (f.parityTies[x.direction] ?? 0) + 1;
+    }
+  }
   return g;
+}
+
+/** One slide as M5 reads it (2.5; P14, P11). */
+export interface S7Slide {
+  readonly index: number;
+  readonly tick: number;
+  /** The side the `QB_DECISION` SLIDE_POCKET names, if any. */
+  readonly direction: string | undefined;
+  /** The pick that chose it: the clean pick's MOVE (`:clean`). */
+  readonly clean: boolean;
+  /** The men it brought sooner: re-published TRAVELLING on its tick, after it, with an earlier etaTick than his last. */
+  readonly sooner: readonly string[];
+  /** D15's tie may have gone to the pick's parity (`parityTieOf`). */
+  readonly parityTie: boolean;
+}
+
+/**
+ * Whether a slide's side may have been the pick's parity (critique 3 item 11), restated from the
+ * stream as far as it shows D15's facts (`engine/src/sim/outs.ts`'s `breakSide`): a clean slide (off
+ * no man, so no SET_OFF), no live threat he had registered on a side at the pick (so no NEAREST),
+ * and as many card rushers on the LEFT as on the RIGHT (so no FEWER). On J0 and JF the `tieBreak`
+ * leaf puts the card's slide side and the first read's side before parity, which the stream does not
+ * carry, so there this counts the ties those two rules met as well: an upper bound of the parity
+ * ties, printed apart and never in a row.
+ */
+export function parityTieOf(play: S7Play, d: Dropback, slide: { readonly index: number; readonly clean: boolean }): boolean {
+  if (!slide.clean) return false;
+  const sides = new Map<string, string>();
+  let left = 0;
+  let right = 0;
+  for (const r of d.start.rush) {
+    if (r.side === undefined) continue;
+    sides.set(r.rusher, r.side);
+    if (r.side === "LEFT") left += 1;
+    else if (r.side === "RIGHT") right += 1;
+  }
+  if (left !== right) return false;
+  const latest = new Map<string, string>();
+  for (const t of play.threats) if (t.index < slide.index) latest.set(t.rusher, t.state);
+  for (const [rusher, state] of latest) {
+    if (state === "RESET" || !sides.has(rusher)) continue;
+    if (registeredAt(play, rusher, slide.index)) return false;
+  }
+  return true;
+}
+
+/** A play's slides, in stream order. */
+export function s7Slides(play: S7Play, d: Dropback): readonly S7Slide[] {
+  const out: S7Slide[] = [];
+  const same = (a: number, b: number): boolean => Math.abs(a - b) < 1e-9;
+  for (const x of play.decisions) {
+    if (x.choice !== "SLIDE_POCKET") continue;
+    const pick = [...play.movements].reverse().find((m) => m.index < x.index && same(m.tick, x.tick));
+    const clean = pick !== undefined && isCleanPickLabel(pick.rngLabel);
+    const nextTick = play.ticks.findIndex((t, i) => i > x.index && !same(t, x.tick));
+    const end = nextTick < 0 ? Number.POSITIVE_INFINITY : nextTick;
+    const sooner: string[] = [];
+    for (const t of play.threats) {
+      if (t.index <= x.index || t.index >= end || t.state !== "TRAVELLING") continue;
+      const before = [...play.threats].reverse().find((b) => b.index < t.index && b.rusher === t.rusher);
+      if (before !== undefined && t.etaTick < before.etaTick - 1e-9 && !sooner.includes(t.rusher)) sooner.push(t.rusher);
+    }
+    out.push({ index: x.index, tick: x.tick, direction: x.direction, clean, sooner, parityTie: parityTieOf(play, d, { index: x.index, clean }) });
+  }
+  return out;
 }
 
 /** The s3 plays of a game with a snap picture, as the free-run mirror reads them (empty with none). */
@@ -378,6 +484,20 @@ export const M5_S6_ROWS = {
 } as const;
 export type M5S6Row = keyof typeof M5_S6_ROWS;
 
+/**
+ * Step 7's rows (AM-17 `s7.mirror`'s cells), compared only when some game carries `s7`. The direction
+ * row reads LEFT on the unmirrored run and RIGHT on the mirrored one, as step 6's escape row does;
+ * the sooner row is the slides that brought a man sooner over all the run's slides.
+ */
+export const M5_S7_ROWS = {
+  slide_direction_share: (g: M5Game, mirrored: boolean): RatioGame => {
+    const d = g.s7?.directions ?? {};
+    return { num: d[mirrored ? "RIGHT" : "LEFT"] ?? 0, den: (d["LEFT"] ?? 0) + (d["RIGHT"] ?? 0) };
+  },
+  slide_sooner_rate: (g: M5Game): RatioGame => ({ num: g.s7?.sooner ?? 0, den: g.s7?.slides ?? 0 }),
+} as const;
+export type M5S7Row = keyof typeof M5_S7_ROWS;
+
 export interface M5Run {
   readonly league: string;
   readonly set: number;
@@ -386,7 +506,7 @@ export interface M5Run {
 }
 
 function totals(games: readonly M5Game[]): Record<string, unknown> {
-  const sum = (k: keyof Omit<M5Game, "bands" | "freeRun" | "s6">): number => games.reduce((a, g) => a + g[k], 0);
+  const sum = (k: keyof Omit<M5Game, "bands" | "freeRun" | "s6" | "s7">): number => games.reduce((a, g) => a + g[k], 0);
   const bands: Record<string, number> = {};
   for (const g of games) for (const [k, v] of Object.entries(g.bands)) bands[k] = (bands[k] ?? 0) + v;
   return {
@@ -417,9 +537,11 @@ export function m5Compare(league: string, runs: readonly M5Run[]): Readonly<Reco
   };
   const rows: Record<string, unknown> = {};
   const s6 = mine.some((r) => r.games.some((g) => g.s6 !== undefined));
+  const s7 = mine.some((r) => r.games.some((g) => g.s7 !== undefined));
   const picks: [string, (g: M5Game, mirrored: boolean) => RatioGame][] = [
     ...(Object.keys(M5_ROWS) as M5Row[]).map((row): [string, (g: M5Game, mirrored: boolean) => RatioGame] => [row, (g) => M5_ROWS[row](g)]),
     ...(s6 ? (Object.keys(M5_S6_ROWS) as M5S6Row[]).map((row): [string, (g: M5Game, mirrored: boolean) => RatioGame] => [row, M5_S6_ROWS[row]]) : []),
+    ...(s7 ? (Object.keys(M5_S7_ROWS) as M5S7Row[]).map((row): [string, (g: M5Game, mirrored: boolean) => RatioGame] => [row, M5_S7_ROWS[row]]) : []),
   ];
   for (const [row, pick] of picks) {
     const perSet = sets.map((set) => {
@@ -441,9 +563,17 @@ export function m5Compare(league: string, runs: readonly M5Run[]): Readonly<Reco
     league,
     rows,
     totals: Object.fromEntries(mine.map((r) => [`set${String(r.set)}/${r.mirrored ? "mirrored" : "unmirrored"}`, totals(r.games)])),
-    // Kept word for word on every run before step 6 (step 0's M5 and P-7 are byte-identical); an s6
-    // run reads the direction from the stream (P11, a step-6 petition) in the rows above.
-    escapeDirection: s6 ? "read from QB_DECISION.direction (P11): rows escape_direction_share, escape_caught_sacked_rate, escape_caught_shed_rate" : "not on today's stream (QB_DECISION.direction is P11, step 7)",
+    // Kept word for word on every run before step 6 (step 0's M5 and P-7 are byte-identical). Its "step
+    // 7" is stale: P11 is a step-6 petition (ADR:1225), on the stream from step 6, as the s6 text says;
+    // step 0's filed record holds the old words, so they stay for the runs before step 6. An s6 run reads
+    // the direction from the stream in the rows above, and an s7 run reads the slide's too (P14).
+    escapeDirection: s7
+      ? "read from QB_DECISION.direction (P11, from step 6): rows escape_direction_share, escape_caught_sacked_rate, escape_caught_shed_rate; the slide's side (P14, step 7): rows slide_direction_share, slide_sooner_rate"
+      : s6
+        ? "read from QB_DECISION.direction (P11): rows escape_direction_share, escape_caught_sacked_rate, escape_caught_shed_rate"
+        : "not on today's stream (QB_DECISION.direction is P11, step 7)",
+    // Step 7 only: AM-17 grades the slide's two rows by M5-P (`m5PairedS7`); O10's verdict on them above is printed, never a fault.
+    ...(s7 ? { s7Rows: "slide_direction_share and slide_sooner_rate under O10 are superseded by AM-17 (M5-P, cut 2.491) and never a fault", s7ParityTies: parityTiesOf(mine) } : {}),
     // Step 3 only (an s3 stream): the exact free-run mirror row, per set.
     ...(s3 ? { freeRunMirror: Object.fromEntries(sets.map((set) => [`set${String(set)}`, m5FreeRunMirror(runOf(set, false).games, runOf(set, true).games)])) } : {}),
   };
@@ -518,9 +648,9 @@ export interface M5PSet {
 }
 
 /** One cell (a row on a league): per-set readings, the pooled reading and the verdict. */
-export interface M5PCell {
+export interface M5PCell<R extends string = M5S6Row> {
   readonly league: string;
-  readonly row: M5S6Row;
+  readonly row: R;
   readonly sets: readonly M5PSet[];
   /** The inverse-variance pool of the sets in it; null when none is. */
   readonly pooled: null | { readonly sets: readonly number[]; readonly difference: number; readonly se: number; readonly z: number };
@@ -533,13 +663,13 @@ export interface M5PCell {
   readonly withinNoise: boolean | null;
 }
 
-export interface M5PLeague {
+export interface M5PLeague<R extends string = M5S6Row> {
   readonly league: string;
   readonly cut: number;
-  readonly cells: Readonly<Record<M5S6Row, M5PCell>>;
+  readonly cells: Readonly<Record<R, M5PCell<R>>>;
   /** The cells with no reading, as `row`. */
   readonly unread: readonly string[];
-  /** True iff all three cells of this league are read and within noise. */
+  /** True iff every cell of this league (step 6's three, step 7's two) is read and within noise. */
   readonly withinNoiseOnEveryCell: boolean;
 }
 
@@ -558,6 +688,20 @@ export interface M5PLeague {
  * every exact set is within noise; a cell with no set in the pool and no exact set is not read.
  */
 export function m5Paired(league: string, runs: readonly M5Run[], cut: number = M5P_CUT): M5PLeague {
+  return m5PairedOn(league, runs, M5P_ROWS, (row) => M5_S6_ROWS[row], cut);
+}
+
+/**
+ * M5-P on step 7's cells (AM-17, `s7.mirror`, J0M against J0): AM-14's statistic and edge cases,
+ * unchanged (`m5PairedOn`), on the slide's two rows (`M5_S7_ROWS`) on each league, four cells, at the
+ * cut 2.491 (Sidak for four cells at 5% for the clause, `M5P_S7_CUT`).
+ */
+export function m5PairedS7(league: string, runs: readonly M5Run[], cut: number = M5P_S7_CUT): M5PLeague<M5S7Row> {
+  return m5PairedOn(league, runs, M5P_S7_ROWS, (row) => M5_S7_ROWS[row], cut);
+}
+
+/** M5-P (AM-14's statistic, as `m5Paired` says) on any rows: one cell a row on this league. */
+export function m5PairedOn<R extends string>(league: string, runs: readonly M5Run[], rows: readonly R[], pickOf: (row: R) => (g: M5Game, mirrored: boolean) => RatioGame, cut: number): M5PLeague<R> {
   const mine = runs.filter((r) => r.league === league);
   if (mine.length === 0) throw new Error(`m5Paired: no runs for ${league}`);
   const sets = [...new Set(mine.map((r) => r.set))].sort();
@@ -571,9 +715,9 @@ export function m5Paired(league: string, runs: readonly M5Run[], cut: number = M
     const m = runOf(set, true).games.length;
     if (u !== m) throw new Error(`m5Paired: ${league} set ${String(set)} plays ${String(u)} unmirrored and ${String(m)} mirrored games; the pairing needs the same games in the same order`);
   }
-  const cells = {} as Record<M5S6Row, M5PCell>;
-  for (const row of M5P_ROWS) {
-    const pick = M5_S6_ROWS[row];
+  const cells = {} as Record<R, M5PCell<R>>;
+  for (const row of rows) {
+    const pick = pickOf(row);
     const perSet: M5PSet[] = sets.map((set): M5PSet => {
       const u = runOf(set, false).games.map((g) => pick(g, false));
       const m = runOf(set, true).games.map((g) => pick(g, true));
@@ -622,6 +766,32 @@ export function m5Paired(league: string, runs: readonly M5Run[], cut: number = M
       withinNoise: !read ? null : (pooled === null || Math.abs(pooled.z) <= cut) && exact.every((s) => Math.abs(s.difference) <= M5P_EXACT),
     };
   }
-  const unread = M5P_ROWS.filter((r) => !cells[r].read).map((r) => `${league} ${r}`);
-  return { league, cut, cells, unread, withinNoiseOnEveryCell: M5P_ROWS.every((r) => cells[r].withinNoise === true) };
+  const unread = rows.filter((r) => !cells[r].read).map((r) => `${league} ${r}`);
+  return { league, cut, cells, unread, withinNoiseOnEveryCell: rows.every((r) => cells[r].withinNoise === true) };
+}
+
+/**
+ * AM-17's cut for `s7.mirror` (`rule.mirrorNoise.cut`): Sidak's two-sided level for four cells at 5%
+ * for the clause, 1 - 0.95^(1/4) = 0.0127 per cell, which is |z| 2.491 (INFERRED in AM-17; a test holds
+ * it to the filed rule and to Sidak's formula to three decimals).
+ */
+export const M5P_S7_CUT = 2.491;
+
+/** AM-17's cells' rows, each on every league the clause reads (`rule.mirrorNoise.cells`). */
+export const M5P_S7_ROWS = ["slide_direction_share", "slide_sooner_rate"] as const satisfies readonly M5S7Row[];
+
+/** The slides D15's tie may have left to the pick's parity, by the side they name, per run (printed apart, never in a row; `parityTieOf`). */
+export function parityTiesOf(runs: readonly M5Run[]): Readonly<Record<string, { readonly slides: number; readonly cleanSlides: number; readonly parityTies: Readonly<Record<string, number>> }>> {
+  const out: Record<string, { slides: number; cleanSlides: number; parityTies: Record<string, number> }> = {};
+  for (const r of runs) {
+    const key = `set${String(r.set)}/${r.mirrored ? "mirrored" : "unmirrored"}`;
+    const cell = (out[key] ??= { slides: 0, cleanSlides: 0, parityTies: {} });
+    for (const g of r.games) {
+      if (g.s7 === undefined) continue;
+      cell.slides += g.s7.slides;
+      cell.cleanSlides += g.s7.cleanSlides;
+      for (const [side, n] of Object.entries(g.s7.parityTies)) cell.parityTies[side] = (cell.parityTies[side] ?? 0) + n;
+    }
+  }
+  return out;
 }

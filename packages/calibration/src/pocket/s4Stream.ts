@@ -32,8 +32,9 @@
  *    pass attempt (throwaways included), each dropback once. A sack's own `QB_HIT` SACK adds nothing:
  *    a sack play has no pass attempt, and the sack is counted as the sack.
  *  - **`from` cross-check:** the from-class the stream rebuilds for each contact (§4.0's card, BEHIND
- *    for an ARC man live at a STEP_UP; `contactFromOf`) against the `from` its `QB_HIT` carries. The
- *    hit is what the folds read; the rebuild is a check only, and a disagreement is a problem.
+ *    for an ARC man live at a STEP_UP or, from step 7, a man dodged earlier on the play;
+ *    `contactFromOf`) against the `from` its `QB_HIT` carries. The hit is what the folds read; the
+ *    rebuild is a check only, and a disagreement is a problem. A step-7 dodge (`:dodge`) is no contest.
  *  - **The hit curve on raw seconds:** aimed throws and aimed throws hit (any `QB_HIT`), by
  *    `releaseBinOf(THROW.releaseSeconds)` (the decision tick when absent).
  *  - **C-1** (plan §2.4): the stand-in's dropbacks (a sack, or an ARRIVED threat before the release on
@@ -65,6 +66,7 @@ import type { ThrowClass } from "./constructs.js";
 import { centerOfPlayStart, clockKeyOf, clockOriginOf, onClockUnder, touchOfCheck, type ClockKey, type Touch } from "./freeRunKey.js";
 import { readsStep4Facts, rulesOnPlayStart } from "./rules.js";
 import { readS6Play, type S6Play } from "./s6Stream.js";
+import { rusherOfLabel } from "./s7Stream.js";
 import { attemptWeightedSlope, BIN_MIDPOINTS } from "./selection.js";
 import { playsOf, readDropback, throwClassOf, type Dropback, type PlaySlice } from "./throwClass.js";
 
@@ -185,12 +187,16 @@ function tiltsOn(roll: unknown): TiltClass[] {
 
 /**
  * The class of a contact as the engine's `tiltClassOf` reads it (CHOSEN, AM-7): from BEHIND (an ARC
- * man live when the quarterback stepped up) or never seen (`seen` is true before step 7); else a seen
- * PUSH or BLOCKED man; else a man on the free-run clock under AM-2's key (his first threat's origin
- * and the CHECK his record names; never a WON_REP threat); else none.
+ * man live when the quarterback stepped up, or, from step 7, a man he dodged earlier on the play) or
+ * never seen; else a seen PUSH or BLOCKED man; else a man on the free-run clock under AM-2's key (his
+ * first threat's origin and the CHECK his record names; never a WON_REP threat); else none. This is
+ * the rebuild a stream with no `QB_HIT` naming the contest needs; `seen` is true there (every stream
+ * without a hit is from before step 7). On a step-7 stream every contest has its hit, and `seen` is
+ * the hit's own, set from whether he had registered the man when the contact came (P21; the step-7
+ * readers read registration from the stream's looks, `s7Stream.ts`'s `registeredAt`).
  */
-export function contactClassOf(facts: { readonly approach: RushApproach; readonly liveAtStepUp: boolean; readonly seen: boolean; readonly onFreeRunClock: boolean }): TiltClass {
-  if ((facts.approach === "ARC" && facts.liveAtStepUp) || !facts.seen) return "BEHIND_NEVER";
+export function contactClassOf(facts: { readonly approach: RushApproach; readonly liveAtStepUp: boolean; readonly seen: boolean; readonly onFreeRunClock: boolean; readonly dodged?: boolean }): TiltClass {
+  if (facts.dodged === true || (facts.approach === "ARC" && facts.liveAtStepUp) || !facts.seen) return "BEHIND_NEVER";
   if (facts.approach === "PUSH" || facts.approach === "BLOCKED") return "PUSH_BLOCKED";
   if (facts.onFreeRunClock) return "FREE_RUN";
   return "NONE";
@@ -210,8 +216,13 @@ export function hitClassOf(facts: { readonly approach: RushApproach; readonly fr
 
 const isApproach = (v: unknown): v is RushApproach => v === "FREE" || v === "ARC" || v === "THROUGH" || v === "PUSH" || v === "BLOCKED";
 
-/** The from-class the stream gives a contact (P7's `from`): BEHIND for an ARC man live at a STEP_UP, else §4.0's card. */
-export function contactFromOf(approach: RushApproach, alignment: RushAlignment, liveAtStepUp: boolean): string | undefined {
+/**
+ * The from-class the stream gives a contact (P7's `from`, the engine's `contactFrom`): BEHIND for a man
+ * he dodged earlier on the play (a won `:dodge`, step 7) and for an ARC man live at a STEP_UP, else
+ * §4.0's card. No stream before step 7 carries a `:dodge`.
+ */
+export function contactFromOf(approach: RushApproach, alignment: RushAlignment, liveAtStepUp: boolean, dodged = false): string | undefined {
+  if (dodged) return "BEHIND";
   if (approach === "ARC" && liveAtStepUp) return "BEHIND";
   if (approach === "BLOCKED") return undefined;
   return fromOfApproach(approach, alignment);
@@ -231,6 +242,7 @@ export function readS4Play(slice: PlaySlice, key: ClockKey): S4Play | undefined 
   const first = new Map<string, { readonly origin: string; readonly rollRef: string }>();
   const touches = new Map<string, Touch>();
   const liveAtStepUp = new Set<string>();
+  const dodged = new Set<string>();
   const raw: (Omit<ContestAt, "cls" | "hit"> & { readonly approach: RushApproach | undefined; readonly onClock: boolean; readonly rebuilt: TiltClass | undefined })[] = [];
   const hits: QbHitAt[] = [];
   for (const { event } of slice.events) {
@@ -276,14 +288,21 @@ export function readS4Play(slice: PlaySlice, key: ClockKey): S4Play | undefined 
         const actors = Array.isArray(payload?.["actors"]) ? (payload["actors"] as readonly unknown[]).map(String) : [];
         const rusher = actors[0] ?? "";
         const label = str(obj(payload?.["roll"])?.["rngLabel"]) ?? "";
+        // ADR-089 step 7 (plan §2.4): a SIDESTEP's dodge (`:dodge`) is no contest; a won one sends him
+        // round behind him, so a later contact of his comes from BEHIND (the engine's `contactFrom`).
+        // A lost one's contest is his `:contest` after it. No earlier stream carries the label.
+        if (rusherOfLabel(label, "dodge") !== undefined) {
+          if (str(payload?.["band"]) === "QB_DODGES") dodged.add(rusher);
+          break;
+        }
         const tilts = [...tiltsOn(payload?.["roll"]), ...tiltsOn(payload?.["opposedRoll"])];
         const t = latest.get(rusher);
         const f = first.get(rusher);
         const onClock = f !== undefined && t !== undefined && t.origin !== "WON_REP" && onClockUnder(key, f.origin, touches.get(f.rollRef));
         const approach = t !== undefined && isApproach(t.approach) ? t.approach : undefined;
         const live = liveAtStepUp.has(rusher);
-        const rebuilt = approach === undefined ? undefined : contactClassOf({ approach, liveAtStepUp: live, seen: true, onFreeRunClock: onClock });
-        const derivedFrom = approach === undefined || t === undefined ? undefined : contactFromOf(approach, t.alignment, live);
+        const rebuilt = approach === undefined ? undefined : contactClassOf({ approach, liveAtStepUp: live, seen: true, onFreeRunClock: onClock, dodged: dodged.has(rusher) });
+        const derivedFrom = approach === undefined || t === undefined ? undefined : contactFromOf(approach, t.alignment, live, dodged.has(rusher));
         const firstTouch = f === undefined ? undefined : touches.get(f.rollRef);
         const labelFree = f !== undefined && (clockOriginOf(f.origin) === "UNBLOCKED" || (f.origin === "STUNT_LOOPER" && firstTouch?.band === "LOOPER_FREE"));
         raw.push({
