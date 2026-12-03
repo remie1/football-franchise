@@ -20,6 +20,9 @@ importers:
       '@ff/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@ff/host':
+        specifier: workspace:*
+        version: link:../../packages/host
       react:
         specifier: ^18.3.0
         version: 18.3.1
