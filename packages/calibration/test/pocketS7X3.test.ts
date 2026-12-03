@@ -2,10 +2,16 @@
  * ADR-089 step 7, plan §3.2 ("The X3 shadow reader") and §8.2 S-22 (`s7.x3`, `proof:x3-permutation`):
  * X3 (`src/pocket/s7X3.ts`) on constructed J0 plays, and its binding to J0.
  *
- * The plays are built in the shape the engine writes behind its petitions (`s7Fixtures.ts`), each look a
- * `pocket_sense` CHECK whose margin and band are the restated look function's at its face (awareness 50,
- * no trait, the test target 50, J0's tree on the test's targets; faces 100 and 1, CHOSEN, as
- * `pocketS7Restated.test.ts` uses them), so a clean game passes both checks as played and permuted.
+ * The plays are built in the fields X3 reads: the threats, ticks, decisions and dodges in the engine's
+ * shape (`s7Fixtures.ts`), and each look a `pocket_sense` CHECK carrying the face, margin, band and
+ * target X3 compares, the from-class its roll names, and its label's tick, rusher and label. What X3
+ * does not read is not in the engine's shape: a look's awareness modifier is named "awareness (look)"
+ * with no attribute (the engine writes "QB awareness (look)" with its attribute), its tier is TIE
+ * whatever its margin, every look's label names play 1, and every block carries the one rush `RUSH_A`
+ * whatever the play's own rushers. Each look's margin and band are the restated look function's at its
+ * face (awareness 50, no trait, the test target 50, J0's tree on the test's targets; faces 100 and 1,
+ * CHOSEN, as `pocketS7Restated.test.ts` uses them), so a clean game passes both checks as played and
+ * permuted.
  * Each failing fixture changes one thing and fails the check that reads it, in both runs; a mutant
  * restatement that reads the call or its disguise fails the permuted run alone, which shows that the
  * permutation reaches what it guards. One legacy game on a four-team flat league (DEFAULT_TUNABLES, no
@@ -36,9 +42,12 @@ import {
   X3_CLAUSE,
   X3_DISGUISE_KEYS,
   X3_FAULT_KEYS,
+  X3_HELD_KEYS,
   X3_PROOF,
+  x3LineOf,
   x3Refusal,
   x3VerdictOf,
+  type DefensePermutation,
   type X3Fold,
   type X3Options,
   type X3Restatement,
@@ -68,7 +77,11 @@ interface DrawnOptions {
   readonly named?: LookFrom | null;
 }
 
-/** A look as the engine draws it: its modifiers as `sight.ts` names them, its margin and band the restated look's at `face`. */
+/**
+ * A look built in the fields X3 reads (see the header): its face, margin, band and target, the from-class
+ * its roll names, and its label's tick, rusher and label; its margin and band the restated look's at
+ * `face`. Its awareness modifier is not named as the engine names it, and its tier is TIE.
+ */
 function drawn(rusher: string, t: number, label: LookLabel, from: LookFrom, r10: number, face: number, o: DrawnOptions = {}): Body {
   const at = lookAt({ awareness: 50, trait: false, from, r10, face }, TARGET);
   const named = o.named === undefined ? fromNamedOnRoll(from) : (o.named ?? undefined);
@@ -196,6 +209,12 @@ const CALL_2: Readonly<Record<string, unknown>> = {
 };
 /** CALL_1's call under another disguise. */
 const CALL_3: Readonly<Record<string, unknown>> = { ...CALL_1, shownAssignments: [{ defender: "cb1", kind: "ZONE", zone: "DEEP_HALF_L" }], blitzDisguise: "DELAYED", coverageDisguise: "ROTATED" };
+/** CALL_1 with another assignment: another call of the same concept, under the same disguise. */
+const SAME_CONCEPT: Readonly<Record<string, unknown>> = { ...CALL_1, assignments: [{ defender: "cb1", kind: "MAN", target: "wr2" }] };
+/** CALL_1 with another shown assignment: the same call under another disguise with the same disguise rows. */
+const SAME_ROWS: Readonly<Record<string, unknown>> = { ...CALL_1, shownAssignments: [{ defender: "cb1", kind: "ZONE", zone: "DEEP_HALF_L" }] };
+/** Both: the same concept and the same disguise rows, another part of each. */
+const SAME_PART: Readonly<Record<string, unknown>> = { ...SAME_CONCEPT, shownAssignments: SAME_ROWS["shownAssignments"] };
 /** The other defense's call (team B). */
 const CALL_B: Readonly<Record<string, unknown>> = { ...CALL_2, team: "B", call: "Cover 4" };
 const DEFENSES: readonly unknown[] = [CALL_1, CALL_2, CALL_3, CALL_B];
@@ -235,6 +254,13 @@ function swapLooks(body: readonly Body[], a: string, b: string): Body[] {
   return out;
 }
 const withPayload = (b: Body, extra: Readonly<Record<string, unknown>>): Body => ev(b.type, { ...(b.payload as Record<string, unknown>), ...extra });
+/** `b` with its roll's face (`raw`) removed. */
+function withoutFace(b: Body): Body {
+  const payload = b.payload as Record<string, unknown>;
+  const roll: Record<string, unknown> = { ...(payload["roll"] as Record<string, unknown>) };
+  delete roll["raw"];
+  return ev(b.type, { ...payload, roll });
+}
 const marginOf = (b: Body): number => (b.payload as { readonly margin: number }).margin;
 /** The four plays with play `i` (0-based) replaced. */
 const playsWith = (i: number, body: readonly Body[]): (readonly Body[])[] => BODIES.map((b, j) => (j === i ? body : b));
@@ -298,15 +324,43 @@ describe("ADR-089 step 7, S-22: X3 answers s7.x3 on J0's own streams, and on no 
 });
 
 describe("ADR-089 step 7, S-22: the permutation of the call and its disguise (AM-20 x3, CHOSEN)", () => {
-  it("takes the first other call of the same defense that differs, and the first other disguise that differs, each on its own; the team and any other key stay", () => {
+  it("takes the first of the same defense's other calls with another concept, and the first other disguise with another disguise row, each on its own; the held keys, the team and any other key stay as played", () => {
     const p = permutedDefenseOf({ ...CALL_1, extra: 7 }, [CALL_3, CALL_B, CALL_2]);
     expect([p.call, p.disguise]).toEqual(["OTHER", "OTHER"]);
     const d = p.defense as Record<string, unknown>;
-    // CALL_3 carries CALL_1's call and CALL_B is the other defense's, so the call is CALL_2's; CALL_3's disguise is the first that differs.
+    // CALL_3 carries CALL_1's call and CALL_B is the other defense's, so the call is CALL_2's; CALL_3's disguise rows are the first that differ.
     for (const k of X3_CALL_KEYS) expect(d[k], k).toEqual(CALL_2[k]);
     for (const k of X3_DISGUISE_KEYS) expect(d[k], k).toEqual(CALL_3[k]);
+    for (const k of X3_HELD_KEYS) expect(d[k], k).toEqual(CALL_1[k]);
     expect(d["team"]).toBe("A");
     expect(d["extra"]).toBe(7);
+  });
+
+  it("takes another concept over a call of the same concept placed before it, and another disguise row over a disguise with the same rows placed before it; with only those, takes the first as another part only", () => {
+    const part = (p: { readonly defense: unknown }, keys: readonly string[]): Record<string, unknown> => Object.fromEntries(keys.map((k) => [k, (p.defense as Record<string, unknown>)[k]]));
+    const ofBlock = (b: Readonly<Record<string, unknown>>, keys: readonly string[]): Record<string, unknown> => Object.fromEntries(keys.map((k) => [k, b[k]]));
+    const conceptFirst = permutedDefenseOf(CALL_1, [SAME_CONCEPT, CALL_2]);
+    expect(conceptFirst.call).toBe("OTHER");
+    expect(part(conceptFirst, X3_CALL_KEYS)).toEqual(ofBlock(CALL_2, X3_CALL_KEYS));
+    const conceptOnly = permutedDefenseOf(CALL_1, [SAME_CONCEPT]);
+    expect([conceptOnly.call, conceptOnly.disguise]).toEqual(["OTHER_PART", "SYNTHETIC"]);
+    expect(part(conceptOnly, X3_CALL_KEYS)).toEqual(ofBlock(SAME_CONCEPT, X3_CALL_KEYS));
+    const rowsFirst = permutedDefenseOf(CALL_1, [SAME_ROWS, CALL_3]);
+    expect(rowsFirst.disguise).toBe("OTHER");
+    expect(part(rowsFirst, X3_DISGUISE_KEYS)).toEqual(ofBlock(CALL_3, X3_DISGUISE_KEYS));
+    const rowsOnly = permutedDefenseOf(CALL_1, [SAME_ROWS]);
+    expect([rowsOnly.call, rowsOnly.disguise]).toEqual(["SYNTHETIC", "OTHER_PART"]);
+    expect(part(rowsOnly, X3_DISGUISE_KEYS)).toEqual(ofBlock(SAME_ROWS, X3_DISGUISE_KEYS));
+  });
+
+  it("takes no block that differs from the play's only in personnel or what the protection left unaccounted as another call or disguise, and keeps both as played whatever it takes", () => {
+    const heldOnly = permutedDefenseOf(CALL_1, [{ ...CALL_1, personnel: "Dime" }, { ...CALL_1, unaccountedRushers: [] }]);
+    expect([heldOnly.call, heldOnly.disguise]).toEqual(["SYNTHETIC", "SYNTHETIC"]);
+    const otherPersonnel = permutedDefenseOf(CALL_1, [{ ...CALL_2, personnel: "Dime", unaccountedRushers: ["w"] }]);
+    expect([otherPersonnel.call, otherPersonnel.disguise]).toEqual(["OTHER", "OTHER"]);
+    for (const p of [heldOnly, otherPersonnel, permutedDefenseOf(CALL_1, [])]) {
+      for (const k of X3_HELD_KEYS) expect((p.defense as Record<string, unknown>)[k], k).toEqual(CALL_1[k]);
+    }
   });
 
   it("makes one up from the play's own when the game holds no other: every value changed, a marker where nothing would change", () => {
@@ -321,6 +375,7 @@ describe("ADR-089 step 7, S-22: the permutation of the call and its disguise (AM
       if (empty) expect(d[k], k).toEqual([]);
       else expect(d[k], k).not.toEqual(CALL_1[k]);
     }
+    for (const k of X3_HELD_KEYS) expect(d[k], k).toEqual(CALL_1[k]);
     expect(permutedDefenseOf({ team: "A" }, []).defense).toEqual({ team: "A", call: "x3 synthetic call", blitzDisguise: "x3 synthetic disguise" });
     expect(permutedDefenseOf(undefined, []).defense).toEqual({ call: "x3 synthetic call", blitzDisguise: "x3 synthetic disguise" });
   });
@@ -341,13 +396,16 @@ describe("ADR-089 step 7, S-22: the permutation of the call and its disguise (AM
     expect(startOf(play)["defense"]).toEqual(CALL_1);
   });
 
-  it("names every key of the defense block the engine writes as the call, the disguise or the team (a legacy game on a four-team flat league), and finds another call and disguise in that game for its pass plays; X3 reads none of its plays", () => {
+  it("names every key of the defense block the engine writes as the call, the disguise, a held key or the team (a legacy game on a four-team flat league), and finds another concept and another disguise row in that game for each of its pass plays, the held keys as played; X3 reads none of its plays", () => {
     const { events, players } = legacyGame();
     const blocks = passBlocks(events);
-    expect(blocks.length).toBeGreaterThan(20);
-    expect([...new Set(blocks.flatMap((b) => Object.keys(b)))].sort()).toEqual(["team", ...X3_CALL_KEYS, ...X3_DISGUISE_KEYS].sort());
+    // MEASURED: 96 pass blocks, every one OTHER for both parts, the held keys as played on every one (fb8e741's tree plus #410's
+    // cal-b edits, 2026-12-03, kept log step7/fix410/build/logs/cal-b/x3-legacy-tiers.log); the floor holds about half.
+    expect(blocks.length).toBeGreaterThanOrEqual(48);
+    expect([...new Set(blocks.flatMap((b) => Object.keys(b)))].sort()).toEqual(["team", ...X3_CALL_KEYS, ...X3_HELD_KEYS, ...X3_DISGUISE_KEYS].sort());
     const sources = blocks.map((b, i) => {
       const p = permutedDefenseOf(b, [...blocks.slice(i + 1), ...blocks.slice(0, i)]);
+      for (const k of X3_HELD_KEYS) expect((p.defense as Record<string, unknown>)[k], k).toEqual(b[k]);
       return `${p.call}/${p.disguise}`;
     });
     expect(sources.filter((s) => s !== "OTHER/OTHER")).toEqual([]);
@@ -367,8 +425,51 @@ describe("ADR-089 step 7, S-22: the fold on constructed J0 plays", () => {
     expect(f.byLabel).toEqual({ sense: 14, return: 2 });
     expect(f.byFrom).toEqual({ FRONT: 4, SIDE: 6, BEHIND: 6 });
     expect(f.byCause).toEqual({ SNAP: 2, TICK: 8, BEAT: 4, RETURN: 2 });
-    // Team A's three plays find another call and disguise in the game; team B's one play finds none and gets made-up ones.
-    expect(f.permuted).toEqual({ otherCall: 3, syntheticCall: 1, otherDisguise: 3, syntheticDisguise: 1 });
+    // Team A's three plays find another concept and another disguise row in the game; team B's one play finds none and gets made-up ones.
+    expect(f.permuted).toEqual({ call: { OTHER: 3, OTHER_PART: 0, SYNTHETIC: 1 }, disguise: { OTHER: 3, OTHER_PART: 0, SYNTHETIC: 1 } });
+  });
+
+  it("counts each play's permuted call and disguise by tier, and the X3 line prints the counts, with a FAIL's problems after it", () => {
+    expect(x3LineOf(foldOf(gameOf()))).toBe(
+      "X3 (s7.x3, J0): PASS; 1 game(s), 4 play(s), 16 look(s), 16 scheduled; permuted calls: another concept 3, another part only 0, made up 1; permuted disguises: another disguise row 3, another part only 0, made up 1",
+    );
+    // Team A's blocks are CALL_1 twice and SAME_PART, so each of its plays finds another part only.
+    const tiers = foldOf(gameOf(BODIES, [CALL_1, SAME_PART, CALL_1, CALL_B]));
+    expect(tiers.permuted).toEqual({ call: { OTHER: 0, OTHER_PART: 3, SYNTHETIC: 1 }, disguise: { OTHER: 0, OTHER_PART: 3, SYNTHETIC: 1 } });
+    expect(x3VerdictOf(tiers)).toEqual({ verdict: "PASS", problems: [] });
+    expect(x3LineOf(tiers)).toMatch(/; permuted calls: another concept 0, another part only 3, made up 1; permuted disguises: another disguise row 0, another part only 3, made up 1$/);
+    const failing = foldOf(gameOf(playsWith(0, editLook(STEP_UP, "t0.5/r1:sense", (b) => [withPayload(b, { margin: marginOf(b) + 1 })]))));
+    const lines = x3LineOf(failing).split("\n");
+    expect(lines[0]).toMatch(/^X3 \(s7\.x3, J0\): FAIL; 1 game\(s\), 4 play\(s\), 16 look\(s\), 16 scheduled; permuted calls: /);
+    expect(lines.slice(1)).toEqual(x3VerdictOf(failing).problems.map((p) => `  ${p}`));
+    expect(lines).toHaveLength(3);
+  });
+
+  it("gives each play the blocks of its own kind, in the game's play order after it and round to its start, and leaves a play of another kind out", () => {
+    const seen: (readonly unknown[])[] = [];
+    const recording: DefensePermutation = (defense, others) => {
+      seen.push(others);
+      return permutedDefenseOf(defense, others);
+    };
+    const inOrder = [
+      [CALL_2, CALL_3, CALL_B],
+      [CALL_3, CALL_B, CALL_1],
+      [CALL_B, CALL_1, CALL_2],
+      [CALL_1, CALL_2, CALL_3],
+    ];
+    foldOf(gameOf(), { options: { permute: recording } });
+    expect(seen[1]).toEqual([CALL_3, CALL_B, CALL_1]);
+    expect(seen).toEqual(inOrder);
+    // A run play between plays 2 and 3 whose block differs from every other block: no pass play is given it.
+    seen.length = 0;
+    const run = gameOf([STEP_UP, DODGE, [tick(0.5)], PURSUIT, PUSH], [CALL_1, CALL_2, { ...CALL_2, call: "Run Blitz" }, CALL_3, CALL_B]).map((e) =>
+      e.event.type === "PLAY_START" && (e.event as { readonly playId?: unknown }).playId === "g:play:3"
+        ? ({ ...e, event: { ...e.event, payload: { ...(e.event.payload as Record<string, unknown>), kind: "RUN_PLAY_V1" } } } as MatchEventEnvelope)
+        : e,
+    );
+    expect(foldOf(run, { options: { permute: recording } })).toMatchObject({ plays: 4, looks: 16 });
+    expect(seen[1]).toEqual([CALL_3, CALL_B, CALL_1]);
+    expect(seen).toEqual(inOrder);
   });
 
   it("is plain data, and the same game folded twice counts everything twice", () => {
@@ -397,6 +498,7 @@ describe("ADR-089 step 7, S-22: the fold on constructed J0 plays", () => {
     ["a look the scheduler does not give (at a man registered EARLY)", playsWith(1, editLook(DODGE, "t1.0/a:sense", (b) => [b, drawn("w", 1.0, "sense", "SIDE", 5, MISS)])), DEFENSES, BOTH, /w@t1\.0:sense: the restated scheduler gives no look at its key/],
     ["two looks out of order", playsWith(0, swapLooks(STEP_UP, "t0.5/w:sense", "t0.5/r1:sense")), DEFENSES, SCHEDULE, /drawn 9 look\(s\) \[fr@t0\.0:sense, r1@t0\.5:sense, w@t0\.5:sense/],
     ["a :return drawn as a :sense", playsWith(1, editLook(DODGE, "t1.5/w:return", () => [drawn("w", 1.5, "sense", "BEHIND", 5, MISS)])), DEFENSES, BOTH, /w@t1\.5:sense: the restated scheduler gives no look at its key/],
+    ["a look whose roll carries no face (its raw removed)", playsWith(0, editLook(STEP_UP, "t0.5/w:sense", (b) => [withoutFace(b)])), DEFENSES, ONE_LOOK, /g:play:1 w@t0\.5:sense: its roll carries no face/],
   ];
   it.each(failing)("fails on %s, as played and permuted alike", (_name, bodies, defenses, expected, text) => {
     const f = foldOf(gameOf(bodies, defenses));
@@ -459,7 +561,7 @@ describe("ADR-089 step 7, S-22: the fold on constructed J0 plays", () => {
       const f = foldOf(gameOf(), { options: { permute: () => ({ defense: block, call: "OTHER", disguise: "OTHER" }) } });
       expect(x3VerdictOf(f).verdict, name).toBe("PASS");
       expect({ ...f, permuted: base.permuted }, name).toEqual(base);
-      expect(f.permuted, name).toEqual({ otherCall: 4, syntheticCall: 0, otherDisguise: 4, syntheticDisguise: 0 });
+      expect(f.permuted, name).toEqual({ call: { OTHER: 4, OTHER_PART: 0, SYNTHETIC: 0 }, disguise: { OTHER: 4, OTHER_PART: 0, SYNTHETIC: 0 } });
     }
   });
 
@@ -507,6 +609,6 @@ describe("ADR-089 step 7, S-22: X3 on a game J0 plays (lifts with P13, P14, P15 
     }
     expect(x3VerdictOf(fold)).toEqual({ verdict: "PASS", problems: [] });
     expect(fold.looks).toBeGreaterThan(0);
-    expect([...new Set(passBlocks(events).flatMap((b) => Object.keys(b)))].sort()).toEqual(["team", ...X3_CALL_KEYS, ...X3_DISGUISE_KEYS].sort());
+    expect([...new Set(passBlocks(events).flatMap((b) => Object.keys(b)))].sort()).toEqual(["team", ...X3_CALL_KEYS, ...X3_HELD_KEYS, ...X3_DISGUISE_KEYS].sort());
   });
 });

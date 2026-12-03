@@ -888,9 +888,11 @@ export function step6PetitionsIn(petitions: Step6Petitions = {}): boolean {
 /**
  * ADR-089 step 7 (step-7 plan §1.2, §10.1 item 5; `petitions.md`): the contract petitions the sight and
  * feel blocks wait on, restated from the engine (`P13_IN_CONTRACTS` to `P15_IN_CONTRACTS` and
- * `P22_IN_CONTRACTS` to `P24_IN_CONTRACTS` in `sim/pocketRules.ts`, off the barrel;
- * `engineRulesS7.test.ts` reads the engine's from its source and fails while they differ). The parts
- * write:
+ * `P22_IN_CONTRACTS` to `P24_IN_CONTRACTS` in `sim/pocketRules.ts`, off the barrel). The engine pins
+ * its flags false in its own test (`packages/engine/test/pocketRulesStep7.test.ts`), and
+ * `engineRulesS7.test.ts` reads only these and ties the two by behavior through the barrel: each
+ * gated tree gets the same first refusal in both packages at their own flags, or both play it. No
+ * calibration test reads engine source (ADR-012, plan 3.2). The parts write:
  *  - P13: the `pocket_sense` CHECK kind, one look, and the labels its roll accounting writes (the
  *    alarm's `:alarm`, the contact choice's `:contact`);
  *  - P14: QB_DECISION SLIDE_POCKET;
@@ -919,8 +921,11 @@ export const P24_IN_CONTRACTS = false;
 /**
  * ADR-089 step 7, the Orchestrator's ruling F (side review R8): the two doc-only petitions that write
  * the one roll's words into contracts, restated from the engine (`P13R_IN_CONTRACTS` and
- * `P21R_IN_CONTRACTS` in `sim/pocketRules.ts`, off the barrel; `engineRulesS7.test.ts` reads the
- * engine's from its source and fails while they differ), both false:
+ * `P21R_IN_CONTRACTS` in `sim/pocketRules.ts`, off the barrel), both false. The engine pins its two
+ * flags and their words in its own test (`pocketRulesStep7.test.ts`, P13R_GATE and P21R_GATE);
+ * `engineRulesS7.test.ts` ties P13r's by behavior through the barrel (J10, once P21 and P13 are in),
+ * reading no engine source. P21r's flag and words are held by each package's own pin alone until
+ * P13r lands without P21r, since the gate checks P13r first:
  *  - P13r: the one roll's `pocket_sense` CHECK (the kind's doc, the roll-accounting note and the spec
  *    row): one roll a threat at its own target, banded by its margin alone, with no time term;
  *  - P21r: `QB_HIT.seen`'s live clause, "sight by looks or the one roll".

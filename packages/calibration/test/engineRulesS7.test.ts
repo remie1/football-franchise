@@ -33,8 +33,15 @@
  *     pocketFeel and his feel for the tackle box on P22, the hemmed-in pick on P24, the grounding
  *     call on P23, and every reader of pocketFeel on the registry (P19); step 6's P21 first. Here,
  *     through the engine's barrel in its words, and in `runOneGame` before any play.
- *  8. The flags: calibration's six (P13, P14, P15, P22, P23, P24) are the engine's, each declared once
- *     as a literal, all false (`engineRulesS6.test.ts`'s flag test is the pattern); the gate reads them.
+ *  8. The flags: calibration's eight (P13, P14, P15, P22, P23, P24 and the one roll's P13r and P21r),
+ *     each declared once as a literal in calibration's rules.ts, all false; the gate reads them.
+ *     Calibration reads only its own rules.ts. The engine pins its flags false in its own test
+ *     (packages/engine/test/pocketRulesStep7.test.ts), and the barrel plays tie them by behavior: item
+ *     7's, and the test that the engine and calibration give each gated tree the same first refusal at
+ *     their own flags, or both play it, which reaches P23 through the grounding tree once P24 is in and
+ *     P13r through J10 once P21 and P13 are in. P21r's flag and its words are held by each package's own
+ *     pin alone until P13r lands without P21r (the gate checks P13r first). No calibration test reads
+ *     engine source (ADR-012, plan 3.2).
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -229,6 +236,22 @@ function playThroughEngine(tunables: Tunables): unknown {
 /** The same fixture through `runOneGame`, which checks the stamp before any play. */
 function playThroughRunOneGame(tunables: Tunables): unknown {
   return runOneGame({ built: buildFixture(pairIndex, pairFixture), seed: "adr-089:s7-refusals", tendencies: FROZEN_TENDENCIES, fourthDown: FROZEN_FOURTH_DOWN, tunables });
+}
+
+/**
+ * The refusal a play meets: the engine's PocketRulesError (read by its `name`, never imported) or
+ * calibration's EngineRulesError, by name and message; `undefined` when the game plays through. Any
+ * other error is thrown on, so a game that fails for another reason fails the test.
+ */
+function refusalOf(run: () => unknown): { readonly name: string; readonly message: string } | undefined {
+  try {
+    run();
+    return undefined;
+  } catch (e) {
+    const err = e as Error;
+    if (err.name === "PocketRulesError" || err.name === "EngineRulesError") return { name: err.name, message: err.message };
+    throw e;
+  }
 }
 
 /** The error a thunk throws (fails the test if it throws none). */
@@ -884,7 +907,7 @@ describe("the gate (plan §1.2, §10.1 item 5): every step-7 leaf waits on its p
     for (const [petitions, words] of order) expect(step7Refusal(design, petitions), JSON.stringify(petitions)).toBe(words);
   });
 
-  it("refuses a registration of ONE_ROLL while P13r or P21r is out (ruling F), right after P13's check, in the engine's words with \"before any game\"", () => {
+  it("refuses a registration of ONE_ROLL while P13r or P21r is out (ruling F), right after P13's check, with \"before any game\" (the engine pins its own words in its own test)", () => {
     const P13R_ONE_ROLL = refused(
       "the registration ONE_ROLL (pocket.sight.registration)",
       "P13r",
@@ -910,14 +933,10 @@ describe("the gate (plan §1.2, §10.1 item 5): every step-7 leaf waits on its p
     // A registration of LOOKS (J1) and the design wait on neither.
     expect(step7Refusal(tree(sightBlockOf(["registration"], DESIGN_SIGHT_OPTIONS, TEST_TARGETS), undefined, POCKET_1_S7_OUTS), { P13: true, P13r: false, P21r: false })).toBeUndefined();
     expect(step7Refusal(step7Bundle(DESIGN), { ...STEP7_LEAF_PETITIONS_GRANTED, P13r: false, P21r: false })).toBeUndefined();
-    // The engine's step7Gate says the same words, read from its source (its refusal drops "before any game").
-    const engineSource = readFileSync(fileURLToPath(new URL("../../engine/src/sim/pocketRules.ts", import.meta.url)), "utf8").replace(/\s+/g, " ");
-    for (const words of [P13R_ONE_ROLL, P21R_ONE_ROLL]) {
-      const why = words.slice(words.indexOf("is in contracts: ") + "is in contracts: ".length);
-      expect(engineSource, why).toContain(`"${why}"`);
-    }
-    expect(engineSource.indexOf('"P13r"')).toBeGreaterThan(engineSource.indexOf("each look is a pocket_sense CHECK"));
-    expect(engineSource.indexOf('"P21r"')).toBeGreaterThan(engineSource.indexOf('"P13r"'));
+    // The engine's words are pinned in its own test (pocketRulesStep7.test.ts, P13R_GATE and P21R_GATE).
+    // Once P21 and P13 are in and P13r is not, the barrel play of J10 in the test of the same first
+    // refusal below compares P13r's by behavior; P21r's are held by each package's own pin alone until
+    // P13r lands without P21r (the gate checks P13r first). No engine source is read (ADR-012, plan 3.2).
   });
 
   it("waits on none for a registration of FIRST_LOOK alone, D15's tie, the step-up sizing, the signs, a block with no part, the feel at the truth and the grounding count", () => {
@@ -969,9 +988,37 @@ describe("the gate (plan §1.2, §10.1 item 5): every step-7 leaf waits on its p
       expect(() => playThroughRunOneGame(make()), label).toThrow(`runOneGame: ${words}`);
     }
   }, 120_000);
+
+  it("the engine and calibration give each gated tree the same first refusal at their own flags, or both play it", () => {
+    // Each package at its own flags, with no flag's value named here: calibration's first refusal
+    // (step 6's gate, then step 7's) against the engine's through its barrel (`simulateGame`) and
+    // `runOneGame`'s. A flag that differs between the packages shows as a refusal in one of them; no
+    // engine source is read (ADR-012, plan 3.2). At the build state every tree is refused in both (the
+    // test above holds the words). It needs no edit at the lift: it reaches P23 through the grounding
+    // tree once P24 is in, and P13r through J10 once P21 and P13 are in. P21r's flag and its words are
+    // held by each package's own pin alone until P13r lands without P21r (the gate checks P13r first).
+    for (const [label, make] of gated) {
+      const t = make();
+      const ours = step6Refusal(t) ?? step7Refusal(t);
+      const engine = refusalOf(() => playThroughEngine(t));
+      const run = refusalOf(() => playThroughRunOneGame(t));
+      if (ours === undefined) {
+        expect(engine, `${label}: calibration passes it, so the engine plays it`).toBeUndefined();
+        expect(run, `${label}: calibration passes it, so runOneGame plays it`).toBeUndefined();
+      } else {
+        expect(engine, label).toEqual({ name: "PocketRulesError", message: `@ff/engine: ${engineWordsOf(ours)}` });
+        expect(run, label).toEqual({ name: "EngineRulesError", message: `runOneGame: ${ours}` });
+      }
+    }
+  }, 300_000);
 });
 
-describe("the flags (plan §1.2, §10.1 item 5; ruling F): calibration's eight (the six and the one roll's P13r and P21r) are the engine's, all false", () => {
+describe("the flags (plan §1.2, §10.1 item 5; ruling F): calibration's eight (the six and the one roll's P13r and P21r), read from its own rules.ts, all false", () => {
+  // Calibration reads only its own rules.ts. The engine pins its flags false in its own test
+  // (packages/engine/test/pocketRulesStep7.test.ts), and the barrel plays tie them by behavior (the gate's
+  // describe above: each gated tree's first refusal is the same in both packages at their own flags, or
+  // both play it). P21r's flag and its words are held by each package's own pin alone until P13r lands
+  // without P21r. No calibration test reads engine source (ADR-012, plan 3.2).
   type Name = (typeof STEP7_LEAF_PETITION_NAMES)[number] | (typeof STEP7_ONE_ROLL_PETITION_NAMES)[number];
   const ours: Readonly<Record<Name, boolean>> = {
     P13: P13_IN_CONTRACTS,
@@ -987,17 +1034,14 @@ describe("the flags (plan §1.2, §10.1 item 5; ruling F): calibration's eight (
   const BUILD: Readonly<Record<Name, boolean>> = { P13: false, P14: false, P15: false, P22: false, P23: false, P24: false, P13r: false, P21r: false };
   const EIGHT: readonly Name[] = [...STEP7_LEAF_PETITION_NAMES, ...STEP7_ONE_ROLL_PETITION_NAMES];
 
-  it("each is declared once as a literal, here and in the engine, and they agree (each turns true with the engine's, in one commit, at its lift)", () => {
-    const engineSource = readFileSync(fileURLToPath(new URL("../../engine/src/sim/pocketRules.ts", import.meta.url)), "utf8");
+  it("each is declared once as a literal in calibration's rules.ts, and all eight are false", () => {
     const ownSource = readFileSync(fileURLToPath(new URL("../src/pocket/rules.ts", import.meta.url)), "utf8");
     expect([...STEP7_LEAF_PETITION_NAMES]).toEqual(["P13", "P14", "P15", "P22", "P23", "P24"]);
     expect([...STEP7_ONE_ROLL_PETITION_NAMES]).toEqual(["P13r", "P21r"]);
     for (const name of EIGHT) {
       // The constant's name is the petition's upper-cased: P13r's is P13R_IN_CONTRACTS.
       const declared = (src: string): string[] => [...src.matchAll(new RegExp(`^export const ${name.toUpperCase()}_IN_CONTRACTS = (true|false);$`, "gm"))].map((x) => x[1]!);
-      expect(declared(engineSource), `the engine declares ${name}_IN_CONTRACTS once, as a literal`).toHaveLength(1);
       expect(declared(ownSource), `calibration declares ${name}_IN_CONTRACTS once, as a literal`).toHaveLength(1);
-      expect(ours[name], `calibration's ${name}_IN_CONTRACTS (src/pocket/rules.ts) differs from the engine's (sim/pocketRules.ts)`).toBe(declared(engineSource)[0] === "true");
       expect(String(ours[name])).toBe(declared(ownSource)[0]);
       // The build's state, not a rule: none of the eight in contracts.
       expect(ours[name], name).toBe(BUILD[name]);

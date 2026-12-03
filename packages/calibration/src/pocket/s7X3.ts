@@ -10,11 +10,11 @@
  * play's unshown call and disguise (`PLAY_START.defense`) permuted, and each run makes S-22's two checks:
  *
  *  - **the margin and band**: every `:sense` and `:return` look's margin and band, recomputed through
- *    the restated look function (`lookAt`) from that look's inputs (his awareness and the
- *    pocketAwareness trait from the roster, through the registry; the rusher's from-class and remaining
- *    time from the stream, as the restated scheduler reads them at the look's key; the die's face from
- *    the CHECK), equal the drawn CHECK's. With them, the CHECK's target is the look target J0's overlay
- *    files (`s7Restated.ts`'s check B), the look's point lies inside the grid the pinned digest covers
+ *    the restated look function (`lookAt`) at the look target J0's overlay files, from that look's inputs
+ *    (his awareness and the pocketAwareness trait from the roster, through the registry; the rusher's
+ *    from-class and remaining time from the stream, as the restated scheduler reads them at the look's
+ *    key; the die's face from the CHECK), equal the drawn CHECK's. With them, the CHECK's target is that
+ *    filed target (`s7Restated.ts`'s check B), the look's point lies inside the grid the pinned digest covers
  *    (its check A), and the from-class the roll names is the restated one (`fromNamedOnRoll`: a SIDE
  *    look's roll names none);
  *  - **the schedule**: the looks the restated scheduler gives (which rushers are looked at, on which
@@ -28,24 +28,46 @@
  * the engine's, the permuted run gives what the run as played gives. A permuted run that differs says a
  * restatement has come to read the call or its disguise, and the guard fails.
  *
- * **The permutation** (CHOSEN, AM-20 `x3`: "the call replaced by another of the defense's calls and the
- * disguise by another"). The call is `PLAY_START.defense`'s `X3_CALL_KEYS` (its names, its coverage and
- * the rush it plays, and what the protection left unaccounted); the disguise is its `X3_DISGUISE_KEYS`
- * (what the offense is shown of the coverage and the rush, and the two disguise rows); `team` and any
- * other key stay. The other call is the first, in the game's play order after this play and round to
- * its start, of the same defense's other plays of the same kind whose call differs; the other disguise
- * is found the same way on its own, so the two may come from different plays. Where the game holds no
- * such play, a synthetic one is made from the play's own (`syntheticOf`: every text with " (x3)" added,
- * every number plus 1, every flag turned over, every list reversed; with "x3 synthetic call" or "x3
- * synthetic disguise" written in when that changes nothing), so the permuted block always differs. The
- * fold counts which kind each play got.
+ * **The permutation** (CHOSEN; the owner may overrule it at FL3). Four texts govern it:
+ *
+ *  - ADR-089:2997: revision 1's guard "on the unshown played rush in the manner of ADR-077's", which holds
+ *    the read "unchanged when the real rush is permuted with the same personnel and protection";
+ *  - ADR-089:2998: "Here it permutes what he cannot see, the call's identity and its disguise, with the
+ *    rushers, their alignments and their published times held fixed.";
+ *  - AM-4 `rule.x3`: "the unshown played rush (its call and disguise) permuted with personnel and
+ *    protection held fixed";
+ *  - AM-20 `x3`: "the call replaced by another of the defense's calls and the disguise by another".
+ *
+ * Read together, X3 permutes two parts of `PLAY_START.defense` and holds everything else as played:
+ *
+ *  - **the call** is its `X3_CALL_KEYS`: the concept (`call`), the front, the coverage, the assignments,
+ *    the tags, the rush it plays and its stunts;
+ *  - **the disguise** is its `X3_DISGUISE_KEYS`: what the offense is shown of the coverage and the rush,
+ *    and the two disguise rows (`blitzDisguise`, `coverageDisguise`);
+ *  - **held in the block**: the defense's personnel and what the protection left unaccounted
+ *    (`X3_HELD_KEYS`, the "personnel and protection" ADR-077's guard and AM-4 hold fixed), `team`, and
+ *    any other key, each as played;
+ *  - **held in the stream**: the rushers, their alignments and their published times are the threats
+ *    the stream publishes (ADR-089:2998), and the permutation never touches them: `withDefense` replaces
+ *    `PLAY_START.defense` alone.
+ *
+ * The other call is looked for among the same defense's other plays of the same kind, in the game's play
+ * order after this play and round to its start, in three tiers: the first whose concept differs
+ * (`OTHER`); failing that, the first whose call differs at all (`OTHER_PART`: the same concept, another
+ * front, coverage, assignment, tag, rush or stunt); failing that, one made from the play's own
+ * (`SYNTHETIC`: `syntheticOf`, every text with " (x3)" added, every number plus 1, every flag turned
+ * over, every list reversed, with "x3 synthetic call" written in when that changes nothing). The other
+ * disguise is looked for the same way on its own, its first tier another disguise row (`blitzDisguise`
+ * or `coverageDisguise` differs) and its marker "x3 synthetic disguise", so the two may come from
+ * different plays. So what X3 permutes always differs from the play's own. The fold counts each play's
+ * call and disguise by tier, and `x3LineOf` prints the counts.
  *
  * **Bound to J0.** The fold is opened only for an arm whose graded clauses carry `s7.x3` (J0 alone among
  * the step-7 arms) and only with tunables whose registration is by looks (LOOKS), and every game is
  * folded with the arm's own tunables (K14), whose look target is the one the fold holds the CHECKs to.
  *
  * **The fold** is plain data, so an arm's record carries it: the games, the plays and the looks read,
- * the looks scheduled, the permutations by kind, the looks by label, from-class and cause, and each
+ * the looks scheduled, the permutations by tier, the looks by label, from-class and cause, and each
  * check's faults (the count and the first three, as step 6's proofs keep them, `s6Checks.ts`). A play is
  * read when its `PLAY_START.rules` reads step 7's facts and it is a pass play (`readS7Play`); a play
  * whose restatement refuses it is a fault of both checks in that run. `x3VerdictOf` reads a fold: FAIL
@@ -77,13 +99,25 @@ import { playsOf } from "./throwClass.js";
 export const X3_CLAUSE = "s7.x3";
 export const X3_PROOF = "proof:x3-permutation";
 
-/** The keys of `PLAY_START.defense` that are the call as played (CHOSEN, AM-20 `x3`). */
-export const X3_CALL_KEYS = Object.freeze(["call", "personnel", "front", "coverage", "assignments", "tags", "rush", "unaccountedRushers", "stunts"] as const);
-/** The keys of `PLAY_START.defense` that are its disguise (CHOSEN, AM-20 `x3`). */
+/** The keys of `PLAY_START.defense` that are the call as played, which X3 permutes (CHOSEN, see the header). */
+export const X3_CALL_KEYS = Object.freeze(["call", "front", "coverage", "assignments", "tags", "rush", "stunts"] as const);
+/** The keys of `PLAY_START.defense` that are its disguise, which X3 permutes (CHOSEN, see the header). */
 export const X3_DISGUISE_KEYS = Object.freeze(["shownAssignments", "shownRush", "blitzDisguise", "coverageDisguise"] as const);
+/** The keys of `PLAY_START.defense` X3 holds as played: the defense's personnel and what the protection left unaccounted (CHOSEN, see the header). */
+export const X3_HELD_KEYS = Object.freeze(["personnel", "unaccountedRushers"] as const);
+/** The call's first tier: another concept. */
+export const X3_CONCEPT_KEYS = Object.freeze(["call"] as const);
+/** The disguise's first tier: another disguise row. */
+export const X3_DISGUISE_ROW_KEYS = Object.freeze(["blitzDisguise", "coverageDisguise"] as const);
 
-/** Where a permuted part came from: another of the defense's plays in the game, or made from the play's own. */
-export type X3Source = "OTHER" | "SYNTHETIC";
+/**
+ * Where a permuted part came from (see the header): another of the defense's plays whose concept (for the
+ * call) or disguise row (for the disguise) differs (`OTHER`); another play whose part differs with the
+ * concept or the rows the same (`OTHER_PART`); or made from the play's own (`SYNTHETIC`).
+ */
+export type X3Source = "OTHER" | "OTHER_PART" | "SYNTHETIC";
+/** The tiers in the order X3 looks: the first that holds a part is taken. */
+export const X3_SOURCES: readonly X3Source[] = Object.freeze(["OTHER", "OTHER_PART", "SYNTHETIC"] as const);
 
 /** A play's defense block with its call and disguise permuted, and where each came from. */
 export interface PermutedDefense {
@@ -122,24 +156,26 @@ export function syntheticOf(part: Readonly<Record<string, unknown>>, marker: rea
 }
 
 /**
- * The permutation X3 runs (see the header): the call replaced by the first other call of the same
- * defense in `others` that differs from the play's, the disguise by the first other disguise that
- * differs, each made up (`syntheticOf`) when none does. A new block; `defense` is not touched.
+ * The permutation X3 runs (see the header): the call replaced by the first of the same defense's blocks
+ * in `others` whose concept differs, else the first whose call differs at all, else one made from the
+ * play's own (`syntheticOf`); the disguise the same way on its own, its first tier another disguise row.
+ * The held keys, `team` and any other key stay as played. A new block; `defense` is not touched.
  */
 export function permutedDefenseOf(defense: unknown, others: readonly unknown[]): PermutedDefense {
   const block = obj(defense) ?? {};
   const team = block["team"];
   const same = others.map(obj).filter((o): o is Rec => o !== undefined && o["team"] === team);
-  const pick = (keys: readonly string[], marker: readonly [string, string]): { readonly part: Record<string, unknown>; readonly source: X3Source } => {
+  const pick = (keys: readonly string[], firstTier: readonly string[], marker: readonly [string, string]): { readonly part: Record<string, unknown>; readonly source: X3Source } => {
     const mine = partOf(block, keys);
-    for (const o of same) {
-      const theirs = partOf(o, keys);
-      if (!sameJson(theirs, mine)) return { part: theirs, source: "OTHER" };
-    }
+    const differing = same.map((o) => partOf(o, keys)).filter((theirs) => !sameJson(theirs, mine));
+    const other = differing.find((theirs) => !sameJson(partOf(theirs, firstTier), partOf(mine, firstTier)));
+    if (other !== undefined) return { part: other, source: "OTHER" };
+    const part = differing[0];
+    if (part !== undefined) return { part, source: "OTHER_PART" };
     return { part: syntheticOf(mine, marker), source: "SYNTHETIC" };
   };
-  const call = pick(X3_CALL_KEYS, ["call", "x3 synthetic call"]);
-  const disguise = pick(X3_DISGUISE_KEYS, ["blitzDisguise", "x3 synthetic disguise"]);
+  const call = pick(X3_CALL_KEYS, X3_CONCEPT_KEYS, ["call", "x3 synthetic call"]);
+  const disguise = pick(X3_DISGUISE_KEYS, X3_DISGUISE_ROW_KEYS, ["blitzDisguise", "x3 synthetic disguise"]);
   const permutedKeys = new Set<string>([...X3_CALL_KEYS, ...X3_DISGUISE_KEYS]);
   const rest = Object.fromEntries(Object.entries(block).filter(([k]) => !permutedKeys.has(k)));
   return { defense: { ...rest, ...call.part, ...disguise.part }, call: call.source, disguise: disguise.source };
@@ -182,8 +218,8 @@ export interface X3Fold {
   looks: number;
   /** The looks the restated scheduler gave, as played. */
   scheduled: number;
-  /** Where each play's permuted call and disguise came from. */
-  permuted: { otherCall: number; syntheticCall: number; otherDisguise: number; syntheticDisguise: number };
+  /** Each play's permuted call and disguise by where it came from (`X3Source`: another concept or disguise row, another part only, made up). */
+  permuted: { call: Record<X3Source, number>; disguise: Record<X3Source, number> };
   /** The drawn looks the restated scheduler gave too (as played), by label, from-class and cause. */
   byLabel: Record<LookLabel, number>;
   byFrom: Record<LookFrom, number>;
@@ -227,7 +263,7 @@ export function emptyX3Fold(arm: X3Arm, tunables: Tunables): X3Fold {
     plays: 0,
     looks: 0,
     scheduled: 0,
-    permuted: { otherCall: 0, syntheticCall: 0, otherDisguise: 0, syntheticDisguise: 0 },
+    permuted: { call: { OTHER: 0, OTHER_PART: 0, SYNTHETIC: 0 }, disguise: { OTHER: 0, OTHER_PART: 0, SYNTHETIC: 0 } },
     byLabel: { sense: 0, return: 0 },
     byFrom: { FRONT: 0, SIDE: 0, BEHIND: 0 },
     byCause: { SNAP: 0, TICK: 0, BEAT: 0, RETURN: 0 },
@@ -262,7 +298,12 @@ function brief(keys: readonly string[], n = 12): string {
 const keyOf = (l: { readonly rusher: string; readonly tick: number; readonly label: LookLabel }): string => lookKeyOf(l.rusher, l.tick, l.label);
 const pointText = (p: LookPoint): string => `awareness ${String(p.awareness)}, trait ${p.trait ? "on" : "off"}, ${p.from}, r10 ${String(p.r10)}, face ${String(p.face)}`;
 
-/** What is wrong with one drawn look against the restated look at its key (empty when nothing is). */
+/**
+ * What is wrong with one drawn look against the restated look at its key (empty when nothing is). The
+ * margin and band are recomputed at `target`, the look target the overlay files (check B), which the
+ * restatement's own reading equals: `foldX3Game` holds the tunables' look target to the fold's, and the
+ * restated scheduler refuses a play read with none.
+ */
 function lookProblems(d: S7Look, g: ScheduledLook | undefined, inputs: LookScheduleInputs, target: number): string[] {
   if (g === undefined) return ["the restated scheduler gives no look at its key"];
   const problems: string[] = [];
@@ -270,11 +311,8 @@ function lookProblems(d: S7Look, g: ScheduledLook | undefined, inputs: LookSched
   else {
     const point: LookPoint = { awareness: inputs.awareness, trait: inputs.trait, from: g.from, r10: g.r10, face: d.face };
     if (!inLookGrid(point)) problems.push(`its point (${pointText(point)}) lies outside the grid the pinned digest covers`);
-    if (inputs.target === undefined) problems.push("the restatement read no look target");
-    else {
-      const at = lookAt(point, inputs.target);
-      if (at.margin !== d.margin || at.band !== d.band) problems.push(`drawn margin ${String(d.margin)} ${d.band}, restated ${String(at.margin)} ${at.band} (${pointText(point)})`);
-    }
+    const at = lookAt(point, target);
+    if (at.margin !== d.margin || at.band !== d.band) problems.push(`drawn margin ${String(d.margin)} ${d.band}, restated ${String(at.margin)} ${at.band} (${pointText(point)})`);
   }
   if (d.target !== target) problems.push(`its target ${String(d.target)}, the overlay's filed ${String(target)}`);
   const named = fromNamedOnRoll(g.from);
@@ -360,10 +398,8 @@ export function foldX3Game(fold: X3Fold, events: readonly MatchEventEnvelope[], 
     const start = starts[i];
     const others = [...starts.slice(i + 1), ...starts.slice(0, i)].filter((s): s is Rec => s !== undefined && s["kind"] === start?.["kind"]).map((s) => s["defense"]);
     const p = permute(start?.["defense"], others);
-    if (p.call === "OTHER") fold.permuted.otherCall += 1;
-    else fold.permuted.syntheticCall += 1;
-    if (p.disguise === "OTHER") fold.permuted.otherDisguise += 1;
-    else fold.permuted.syntheticDisguise += 1;
+    fold.permuted.call[p.call] += 1;
+    fold.permuted.disguise[p.disguise] += 1;
     checkRun(play, withDefense(slice.events, p.defense), faces, players, tunables, restate, fold.target, fold.faults.marginPermuted, fold.faults.schedulePermuted);
   });
 }
@@ -378,4 +414,24 @@ export function x3VerdictOf(fold: X3Fold): { readonly verdict: X3Verdict; readon
   });
   if (problems.length > 0) return { verdict: "FAIL", problems };
   return { verdict: fold.looks > 0 ? "PASS" : "NOT READ", problems: [] };
+}
+
+/** The words the X3 line gives each tier (`X3Source`), for the call and for the disguise. */
+const TIER_WORDS: Readonly<Record<"call" | "disguise", Readonly<Record<X3Source, string>>>> = Object.freeze({
+  call: Object.freeze({ OTHER: "another concept", OTHER_PART: "another part only", SYNTHETIC: "made up" }),
+  disguise: Object.freeze({ OTHER: "another disguise row", OTHER_PART: "another part only", SYNTHETIC: "made up" }),
+});
+
+/**
+ * The X3 line a report prints for one fold: its verdict, what it read, and each play's permuted call and
+ * disguise by tier (see the header); a FAIL's problems follow, one to a line. Workflow 2's harness prints
+ * it with J0's arm record (step-7 plan 10.2 commit 11).
+ */
+export function x3LineOf(fold: X3Fold): string {
+  const { verdict, problems } = x3VerdictOf(fold);
+  const tiers = (part: "call" | "disguise"): string => X3_SOURCES.map((s) => `${TIER_WORDS[part][s]} ${String(fold.permuted[part][s])}`).join(", ");
+  const line =
+    `X3 (${X3_CLAUSE}, ${fold.arm}): ${verdict}; ${String(fold.games)} game(s), ${String(fold.plays)} play(s), ${String(fold.looks)} look(s), ${String(fold.scheduled)} scheduled; ` +
+    `permuted calls: ${tiers("call")}; permuted disguises: ${tiers("disguise")}`;
+  return [line, ...problems.map((p) => `  ${p}`)].join("\n");
 }

@@ -178,9 +178,10 @@ export type Step7Petitions = { readonly [P in Step7Petition]?: boolean };
 /**
  * Whether each step-7 petition is in contracts in this build, by calibration's restated flags
  * (`P13_IN_CONTRACTS` to `P15_IN_CONTRACTS`, `P21_IN_CONTRACTS` and `P22_IN_CONTRACTS` to
- * `P24_IN_CONTRACTS` in `rules.ts`, K1's; `engineRulesS6.test.ts` and `engineRulesS7.test.ts` tie each
- * to the engine's): every one false in this build, each until its petition's lift. `petitions` is a
- * test's own set.
+ * `P24_IN_CONTRACTS` in `rules.ts`, K1's): every one false in this build, each until its petition's
+ * lift. `engineRulesS6.test.ts` ties P21 to the engine's by reading its source (step 6's tie);
+ * `engineRulesS7.test.ts` ties the step-7 flags by behavior through the barrel and reads no engine
+ * source. `petitions` is a test's own set.
  */
 export function step7PetitionsUnder(petitions: Step7Petitions = {}): Readonly<Record<Step7Petition, boolean>> {
   return {

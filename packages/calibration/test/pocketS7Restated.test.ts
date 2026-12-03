@@ -1,13 +1,15 @@
 /**
  * ADR-089 step 7, step-7 plan §3.2 ("The restatements", "The X3 shadow reader"; G2-02, D-b; M4 and
  * V-03, D-g): unit tests of calibration's restated look margin and band and its restated look scheduler
- * (`src/pocket/s7Restated.ts`), on constructed plays in the shape the engine writes behind its
- * petitions (`s7Fixtures.ts`). The schedule's rules are AM-4's (`rule.looks`): the snap looks, the
- * top-of-tick looks, the beat looks, a bull rusher's push window, the returns at a step-up and at a won
- * dodge, one look a rusher a tick, none on or after his arrival, none while he scrambles, nearest first
- * and then the rusher's id. One test holds the scheduler's inputs free of the defense's call and
- * disguise (`PLAY_START.defense`): read as played, removed, replaced, or a block that throws on any
- * read, the inputs and the schedule are the same (plan §8.2 S-22's unit test).
+ * (`src/pocket/s7Restated.ts`), on constructed plays, most in the shape the engine writes behind its
+ * petitions (`s7Fixtures.ts`): a case built beyond the engine's shapes says so in its title, and so does a
+ * case built in an engine shape to show a clause the others cannot. The schedule's rules are AM-4's
+ * (`rule.looks`): the snap looks, the top-of-tick looks, the beat looks, a bull rusher's push window,
+ * the returns at a step-up and at a won dodge, one look a rusher a tick, none on or after his arrival,
+ * none while he scrambles, nearest first and then the rusher's id. One test holds the scheduler's
+ * inputs free of the defense's call and disguise (`PLAY_START.defense`): read as played, removed,
+ * replaced, or a block that throws on any read, the inputs and the schedule are the same (plan §8.2
+ * S-22's unit test).
  *
  * The faces are a test's own: 100 registers him on every look these plays draw (r10 at most 20), 1
  * misses on every one (CHOSEN; each band below is worked from AM-4's terms at awareness 50, no trait,
@@ -35,7 +37,7 @@ import {
 } from "../src/pocket/s7Restated.js";
 import { remainingTenthsOf } from "../src/pocket/s7Stream.js";
 import { decision, onePlay, pursuit, tick, type Body } from "./s6Fixtures.js";
-import { S7, sidestep, step7TreeOf, threat7 } from "./s7Fixtures.js";
+import { contest, contestLabel, dodge, hit7, pick, S7, sidestep, step7TreeOf, threat7 } from "./s7Fixtures.js";
 
 const J0 = step7TreeOf("J0");
 const AWARENESS = registryAttr("awareness") as unknown as string;
@@ -150,7 +152,10 @@ describe("ADR-089 step 7, plan §3.2: the restated look scheduler (AM-4 `rule.lo
     for (const l of looks) expect(l.margin).toBe(lookAt({ awareness: 50, trait: false, from: l.from, r10: l.r10, face: l.face! }, 50).margin);
   });
 
-  it("the beat looks: a threat the line battle created, read with the slide's owed DELAYED that follows it, nearest first; none when the clock retired it at once, none for a record that replaced a live one", () => {
+  it("the beat looks, on shapes beyond the engine's (an ARC man served a slide's owed DELAYED under a movement rollRef; a live man republished with a later arrival): a threat the line battle created, read with the publications of his that follow it at once, nearest first; none when the clock retired it at once; a later record of a live man is read as his threat", () => {
+    // Beyond the engine's shapes: the engine owes a slide's DELAYED at creation only to a PUSH man, under his own
+    // rollRef (the next test but one), and every TRAVELLING it republishes for a live man is sooner. A record that
+    // replaced a live one is shown in an engine shape below; here g's has his look on the tick already.
     const events = play([
       tick(0.5),
       threat7("e", "TRAVELLING", 2.0, { approach: "ARC", alignment: "EDGE" }),
@@ -170,6 +175,31 @@ describe("ADR-089 step 7, plan §3.2: the restated look scheduler (AM-4 `rule.lo
     ]);
   });
 
+  it("none for a record that replaced a live one (an engine shape): an unregistered PUSH man who arrived and shed is republished TRAVELLING one tick sooner by a slide on that tick, and draws no beat look there", () => {
+    const P = { approach: "PUSH", alignment: "EDGE", origin: "WON_REP" } as const;
+    const events = play([
+      tick(0.5),
+      // Created on the first tick, so the push window does not register him; his looks miss.
+      threat7("p", "TRAVELLING", 1.5, P),
+      tick(1.0),
+      tick(1.5),
+      threat7("p", "ARRIVED", 1.5, P),
+      // Unregistered, he takes no contact choice: his contest at once (no pick, no decision), and he sheds.
+      contest("p", 1.5, false),
+      hit7("p", 1.5, "SHED", { rollRef: contestLabel("p", 1.5), approach: "PUSH", seen: false }),
+      // A PUSH man's shed is 1.0 s (CHOSEN, the engine's `pushShedDelaySeconds` through `shedDelaySecondsOf`,
+      // contactTick.ts:44-46), under his own rollRef.
+      threat7("p", "DELAYED", 2.5, P),
+      // The move branch's slide (its pick left out: the scheduler reads none) brings the live, unregistered man to the
+      // next tick (`slideSooner`, passPlay.ts:2814-2821, sight.ts:961-963): a republished record, not a creation.
+      decision("SLIDE_POCKET"),
+      threat7("p", "TRAVELLING", 2.0, P),
+      tick(2.0),
+    ]);
+    // Without `s.live === undefined` the republication is taken for a creation and draws "p@t1.5:sense BEAT SIDE r5 MISSED".
+    expect(brief(scheduleOf(events))).toEqual(["p@t0.5:sense BEAT SIDE r10 MISSED", "p@t1.0:sense TICK SIDE r5 MISSED"]);
+  });
+
   it("a bull rusher's push window: with the window on the overlay a PUSH from a won rep created a tick step after the first tick is registered with no look; created on the first tick, or with no window, he is looked at", () => {
     const late = play([tick(0.5), tick(1.0), threat7("p", "TRAVELLING", 2.0, { approach: "PUSH", alignment: "INTERIOR", origin: "WON_REP" }), tick(1.5), tick(2.0)]);
     expect(J0.passRush.beatClock?.pushWindow).toBeDefined();
@@ -179,7 +209,29 @@ describe("ADR-089 step 7, plan §3.2: the restated look scheduler (AM-4 `rule.lo
     expect(brief(scheduleOf(first))).toEqual(["p@t0.5:sense BEAT SIDE r10 MISSED", "p@t1.0:sense TICK SIDE r5 MISSED"]);
   });
 
-  it("the returns at a step-up: each ARC man whose arrival is still ahead comes round behind, unregistered, with one :return look after the walk unless he had a look on the tick; BEHIND from then on; a THROUGH man and an arrived man do not", () => {
+  it("a bull rusher's owed slide delay (an engine shape, under J0): a PUSH man from a won rep created after the first tick, his owed DELAYED at once under his own rollRef, is registered by the push window with no beat look; with no window, his beat look reads the owed arrival", () => {
+    const P = { approach: "PUSH", alignment: "INTERIOR", origin: "WON_REP" } as const;
+    const events = play([
+      tick(0.5),
+      tick(1.0),
+      // His push window's alarm and the slide it raised, before his beat (the slide's own pick read by no fact).
+      pick("alarm", "p", 1.0),
+      decision("SLIDE_POCKET"),
+      tick(1.5),
+      // His beat: the threat, and at once the slide's owed DELAYED under his own rollRef (threat7's default).
+      threat7("p", "TRAVELLING", 2.5, P),
+      threat7("p", "DELAYED", 3.0, P),
+      tick(2.0),
+      tick(2.5),
+    ]);
+    expect(J0.passRush.beatClock?.pushWindow).toBeDefined();
+    expect(brief(scheduleOf(events))).toEqual([]);
+    expect(brief(scheduleOf(events, [], withoutPushWindow(J0)))).toEqual(["p@t1.5:sense BEAT FRONT r15 MISSED", "p@t2.0:sense TICK FRONT r10 MISSED", "p@t2.5:sense TICK FRONT r5 MISSED"]);
+  });
+
+  it("the returns at a step-up: each ARC man whose arrival is still ahead comes round behind, unregistered, with one :return look after the walk unless he had a look on the tick; BEHIND from then on; a THROUGH man does not", () => {
+    // r4's ARRIVED before a STEP_UP on the same tick is beyond the engine's shapes (its move branch runs only when nobody
+    // has arrived, passPlay.ts:2717-2718), and his arrival bars his look there anyway, so the title claims nothing of him.
     const events = play([
       tick(0.5),
       threat7("r1", "TRAVELLING", 2.0, { approach: "ARC", alignment: "EDGE" }),
@@ -211,7 +263,7 @@ describe("ADR-089 step 7, plan §3.2: the restated look scheduler (AM-4 `rule.lo
     expect(brief(scheduleOf(events, ["n@t1.0:sense"]))).toEqual(["n@t1.0:sense BEAT SIDE r10 EARLY", "n@t1.5:sense TICK BEHIND r5 MISSED"]);
   });
 
-  it("a won dodge's return, on his threat as the dodge's DELAYED leaves it; a lost dodge has none", () => {
+  it("a won dodge's return, on his threat as the dodge's DELAYED leaves it; a lost dodge that ends in his sack draws no :return", () => {
     const won = play([tick(0.5), threat7("w", "TRAVELLING", 1.5, { approach: "ARC", alignment: "EDGE" }), tick(1.0), tick(1.5), ...sidestep("w", 1.5, true, { delayedEta: 2.0 }), tick(2.0)]);
     expect(brief(scheduleOf(won, ["w@t0.5:sense"]))).toEqual(["w@t0.5:sense BEAT SIDE r10 EARLY", "w@t1.5:return RETURN BEHIND r5 MISSED"]);
     const lost = play([tick(0.5), threat7("l", "TRAVELLING", 1.5, { approach: "THROUGH", alignment: "INTERIOR" }), tick(1.0), tick(1.5), ...sidestep("l", 1.5, false)]);
@@ -219,7 +271,40 @@ describe("ADR-089 step 7, plan §3.2: the restated look scheduler (AM-4 `rule.lo
     expect(lookScheduleInputsOf(lost, PLAYERS, J0).facts.filter((f) => f.kind === "DODGE")).toEqual([expect.objectContaining({ kind: "DODGE", rusher: "l", won: false, tick: 1.5 })]);
   });
 
-  it("no look once he has escaped (QB_PURSUIT), even for a man whose threat still stands", () => {
+  it("a lost dodge keeps his registration (an engine shape): a FREE man on the EDGE registered EARLY loses a dodge at his arrival and sheds, a step-up walks him, and he draws no look from BEHIND on the next tick", () => {
+    const F = { approach: "FREE", alignment: "EDGE", origin: "UNBLOCKED" } as const;
+    const events = play([
+      threat7("f", "TRAVELLING", 1.5, F),
+      tick(0.5),
+      tick(1.0),
+      tick(1.5),
+      threat7("f", "ARRIVED", 1.5, F),
+      // The contact site: his `:contact` pick, SIDESTEP, the dodge lost, then his contest (no return: the engine's
+      // lost branch calls no cameRoundBehind, passPlay.ts:1493-1499), and he sheds.
+      pick("contact", "f", 1.5),
+      decision("SIDESTEP"),
+      dodge("f", 1.5, false),
+      contest("f", 1.5, false),
+      hit7("f", 1.5, "SHED", { rollRef: contestLabel("f", 1.5), approach: "FREE" }),
+      // The shed's DELAYED, 0.5 s on (CHOSEN, the engine's `shedDelaySeconds` through `shedDelaySecondsOf`,
+      // contactTick.ts:44-46), under his own rollRef.
+      threat7("f", "DELAYED", 2.0, F),
+      // The move branch follows the shed's rebuild on the tick (its pick left out: the scheduler reads none): the
+      // step-up walks a FREE man on the EDGE (DELAY, `stepUpWalkOf`, sight.ts:1028), 0.7 s in shotgun (CHOSEN: AM-20's
+      // 7 yards a second over the shotgun's 5-yard drop, `stepUpDelaySeconds`), and brings no FREE man round.
+      decision("STEP_UP"),
+      threat7("f", "DELAYED", 2.7, F),
+      tick(2.0),
+    ]);
+    // Without `if (f.won)` the lost dodge unregisters him and he draws "f@t2.0:sense TICK BEHIND r7 MISSED".
+    expect(brief(scheduleOf(events, ["f@t0.0:sense"]))).toEqual(["f@t0.0:sense SNAP SIDE r15 EARLY"]);
+    expect(lookScheduleInputsOf(events, PLAYERS, J0).facts.filter((f) => f.kind === "DODGE" || f.kind === "STEP_UP")).toEqual([
+      expect.objectContaining({ kind: "DODGE", rusher: "f", won: false, tick: 1.5 }),
+      expect.objectContaining({ kind: "STEP_UP", tick: 1.5 }),
+    ]);
+  });
+
+  it("no look once he has escaped (QB_PURSUIT), even for a man whose threat still stands (a shape beyond the engine's, which publishes a RESET for every live threat right after QB_PURSUIT; this test alone reaches the scrambling guard)", () => {
     const events = play([tick(0.5), threat7("s", "TRAVELLING", 2.5, { approach: "ARC", alignment: "EDGE" }), tick(1.0), pursuit(1.0, 3.0, "g:play:1/movement/t1.0:scramble"), tick(1.5), tick(2.0)]);
     expect(brief(scheduleOf(events))).toEqual(["s@t0.5:sense BEAT SIDE r20 MISSED", "s@t1.0:sense TICK SIDE r15 MISSED"]);
   });

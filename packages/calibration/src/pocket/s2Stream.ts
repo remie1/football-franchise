@@ -618,11 +618,13 @@ export function cleanMoveTicksOf(play: S2Play): readonly number[] {
  */
 /**
  * ADR-089 step 7 (plan §3.2 K2, "the other readers of registered"): a step-7 play's facts for must
- * act's threat part, read only on a tree with a sight block (K14) and only on a stream whose
- * `PLAY_START.rules` reads step 7's facts (`readS7Play`); `undefined` on every other play, so every
- * earlier tree and stream reads `threatPartAt` exactly as before.
+ * act's threat part and for the clean pick's climb lane (`s5Stream.ts`'s `readS5Dropback`), read from
+ * the play's own events (`playEvents`) with the arm's own tunables (K14). Callers read it only on a
+ * tree with a sight block; it is `undefined` on a play `readS2Play` did not read and on a stream whose
+ * `PLAY_START.rules` does not read step 7's facts (`readS7Play`), so every earlier tree and stream
+ * reads `threatPartAt` and the climb lane exactly as before.
  */
-function s7SightOf(play: S2Play, tunables: Tunables): S7Play | undefined {
+export function s7SightOf(play: S2Play, tunables: Tunables): S7Play | undefined {
   const events = playEvents.get(play);
   return events === undefined ? undefined : readS7Play(events, tunables);
 }

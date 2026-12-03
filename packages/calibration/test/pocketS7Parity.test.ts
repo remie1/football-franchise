@@ -16,12 +16,15 @@
  * whole; this file's own copy of the hash is held to `golden.ts`'s on the reference vectors and on a
  * split string, and the grid's first line (the short fixed string) has its digest asserted.
  *
- * The look margin and band (plan §2.1, AM-4 `rule.margin`; `s7Restated.ts`'s `lookAt`, which M7 by
- * looks and X3 read): inputs his awareness 0 to 99, the pocketAwareness trait `off` then `on`, the
- * from-class FRONT, SIDE, BEHIND, his remaining time r10 0 to 120 in whole tenths, and the face 1 to
+ * The look margin and band (plan §2.1, AM-4 `rule.margin`; `s7Restated.ts`'s `lookAt`, which X3 and
+ * the restated scheduler read): inputs his awareness 0 to 99, the pocketAwareness trait `off` then `on`,
+ * the from-class FRONT, SIDE, BEHIND, his remaining time r10 0 to 120 in whole tenths, and the face 1 to
  * 100; outputs the margin and the band; the target 50 for every point (the plan's test target; one
  * value, so it is not written on the lines), the other terms as filed. 100 x 2 x 3 x 121 x 100 =
- * 7,260,000 lines (`LOOK_GRID`).
+ * 7,260,000 lines (`LOOK_GRID`, whose bounds and target are CHOSEN, plan §3.2). M7 by looks reads
+ * `lookMarginOf` and `lookBandOf`, the two parts `lookAt` is built from, with M7's own `senseModifier`
+ * in place of `lookAt`'s modifier (`lookModifierOf`); this file's case "a look's modifier is the one
+ * roll's" holds the two modifiers equal at every awareness the grid covers, the trait off and on.
  *
  * The look scheduler has no closed input grid, so it is tied by X3 on every J0 play (`s7X3.ts`) and by
  * the fixture test at the end of this file: seed set 1's first game on the generated league, played

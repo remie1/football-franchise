@@ -9,20 +9,24 @@
  *    J3, P-18c's tree) the bar stands as at step 6; the floor and a route at its break stay required,
  *    on the leaf in each of those readers and a closing HOLD (R14 rulings-2: S-15 with a step-5 floor
  *    past the tick, both witnesses in the leaf's words).
- *  - **Ruling E** (FOR CAL-2 (3)(d)): the source-text tie to the engine's `traitInSight`, and the played
- *    half: s2's must-act self-check and witnesses on a holder's plays, each arm read with its own
- *    tunables. H0's game plays now (its stamp is recorded); J0's, J1's, J2's, J7's and J10's wait on the
- *    lift by name (`P13_IN_CONTRACTS`, and for J10 `P13R_IN_CONTRACTS` and `P21R_IN_CONTRACTS`).
- *    Ruling E's unit tests (FOR CAL-2 (3)(c)) sit beside step 2's budget tests in
- *    `pocketStep2Stream.test.ts`.
+ *  - **Ruling E** (FOR CAL-2 (3)(d); #410's Step 0 (h) item 5): calibration's `traitInSight` names
+ *    LOOKS and ONE_ROLL (true on J0, J1 and J10, false on H0, J2, J7, J3 and P-18c). The engine's half
+ *    is pinned in its own test (`pocketSigns.test.ts`, whose :351 and :359 hold every direction). The
+ *    played half, s2's must-act self-check and witnesses on a holder's plays, each arm read with its own
+ *    tunables, ties the two by behavior from the lift on, in the direction its negative control shows
+ *    (the engine dropping the term where calibration keeps it). No engine source is read. H0's game
+ *    plays now (its stamp is recorded) but does not exercise `traitInSight`: H0 has no sight block, so
+ *    both packages keep the term there by construction. Its inverse control shows the witnesses catch
+ *    the other direction (a reader dropping the term the engine keeps raises the closing-hold witness);
+ *    J2's and J7's turn on at the lift. J0's, J1's, J2's, J7's and J10's plays wait on the lift by name
+ *    (`P13_IN_CONTRACTS`, and for J10 `P13R_IN_CONTRACTS` and `P21R_IN_CONTRACTS`). Ruling E's unit
+ *    tests (FOR CAL-2 (3)(c)) sit beside step 2's budget tests in `pocketStep2Stream.test.ts`.
  *  - **Rulings F and G** (FOR CAL-2 (4)(d)): `registeredAt` under ONE_ROLL, LOOKS, FIRST_LOOK and a bull
  *    rusher's push, and S-19's seen for a live catcher on a step-7 tree (FOR CAL-2 (4)(c)).
  *
  * No step-7 arm is played: the J trees are built on the test's own targets and petitions and only read
  * constructed streams (step-7 plan §10.1 item 11).
  */
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { traitId, type MatchEventEnvelope, type PlayerState } from "@ff/contracts";
 import type { GameSnapshot, Tunables } from "@ff/engine";
 import { describe, expect, it } from "vitest";
@@ -248,19 +252,14 @@ describe("ruling C (FOR CAL-2 (2)(e)): the contact choice's leaf lifts step 6's 
   });
 });
 
-// --- ruling E: the source-text tie and the played half ---------------------------------------------------
+// --- ruling E: calibration's traitInSight and the played half --------------------------------------------
 
-describe("ruling E (FOR CAL-2 (3)(d)): the trait counted once, tied to the engine's traitInSight", () => {
-  it("the engine's passPlay.ts holds traitInSight as exactly LOOKS or ONE_ROLL and leaves the trait's term out of timeBudgetSeconds by it", () => {
-    const source = readFileSync(fileURLToPath(new URL("../../engine/src/sim/passPlay.ts", import.meta.url)), "utf8");
-    const defined = [...source.matchAll(/^\s*const traitInSight = (.+);$/gm)].map((m) => m[1]!);
-    expect(defined, "traitInSight is declared once").toHaveLength(1);
-    const kinds = [...defined[0]!.matchAll(/registration\?\.kind === "([A-Z_]+)"/g)].map((m) => m[1]);
-    expect(kinds).toEqual(["LOOKS", "ONE_ROLL"]);
-    expect(defined[0]).toMatch(/^sightRules\?\.registration\?\.kind === "LOOKS" \|\| sightRules\?\.registration\?\.kind === "ONE_ROLL"$/);
-    const budgetCalls = [...source.matchAll(/timeBudgetSeconds\(tunables, qb, system(.*)\);$/gm)].map((m) => m[1]);
-    expect(budgetCalls).toEqual([", traitInSight ? { traitTerm: false } : {}"]);
-    // Calibration's restatement names the same two kinds (`s2Stream.ts`'s traitInSight).
+describe("ruling E (FOR CAL-2 (3)(d)): the trait counted once; calibration's traitInSight names LOOKS and ONE_ROLL, and the engine pins its own half", () => {
+  it("calibration's traitInSight is true on J0, J1 and J10 and false on H0, J2, J7, J3 and P-18c", () => {
+    // Calibration's half alone (`s2Stream.ts`'s traitInSight). The engine's half is pinned in its own test
+    // (pocketSigns.test.ts, :351 and :359: the term kept on every tree that keeps it, dropped on every tree that
+    // drops it); the played half below ties the two by behavior from the lift on. No engine source is read
+    // (ADR-012, plan 3.2; #410's Step 0 (h)).
     expect([J0, step7TreeOf("J1"), step7TreeOf("J10")].map(traitInSight)).toEqual([true, true, true]);
     expect([H0, step7TreeOf("J2"), step7TreeOf("J7"), J3, P18C_TREE].map(traitInSight)).toEqual([false, false, false, false, false]);
   });
@@ -281,8 +280,16 @@ function holderGame(tunables: Tunables, seed: string): { readonly events: readon
   return { events: out.observation.events, snapshot: applyRatingOverrides(built.snapshot, ratings) };
 }
 
-/** s2's must-act fold (its self-check and its witnesses) on a holder's game read with `reader`'s tunables, and the forced acts the count part alone explains. */
-function holderReading(events: readonly MatchEventEnvelope[], snapshot: GameSnapshot, reader: Tunables): { readonly exceptions: readonly string[]; readonly countForced: number } {
+/**
+ * s2's must-act fold (its self-check and its witnesses) on a holder's game read with `reader`'s tunables, and the
+ * forced acts the count part alone explains. `exceptions` is the fold's sample (at most `S2_PROBLEM_SAMPLE` lines
+ * from the self-check and as many from the witnesses); `selfCheckCount` and `witnessCount` are their full counts.
+ */
+function holderReading(
+  events: readonly MatchEventEnvelope[],
+  snapshot: GameSnapshot,
+  reader: Tunables,
+): { readonly exceptions: readonly string[]; readonly selfCheckCount: number; readonly witnessCount: number; readonly countForced: number } {
   const fold = emptyMustActFold();
   const ctx = s2ContextOf(reader, snapshot);
   let countForced = 0;
@@ -296,11 +303,15 @@ function holderReading(events: readonly MatchEventEnvelope[], snapshot: GameSnap
       if (p.count && !p.rulePart) countForced += 1;
     }
   }
-  return { exceptions: [...fold.problems, ...fold.witness.problems], countForced };
+  return { exceptions: [...fold.problems, ...fold.witness.problems], selfCheckCount: fold.problemCount, witnessCount: fold.witness.problemCount, countForced };
 }
 
 const SEEDS = ["ruling-e-1", "ruling-e-2"] as const;
 
+// H0's play does not exercise traitInSight: H0 has no sight block, so both packages keep the trait's term on it by
+// construction, whatever either one's traitInSight says of LOOKS and ONE_ROLL. It shows that s2's reading of the term
+// matches the engine's on a holder's plays, and (the inverse control) that the closing-hold witness catches a reader
+// dropping the term the engine keeps, the direction the step-7 negative control below does not show.
 describe("ruling E's played half on H0 (term in; its stamp is recorded, so it plays now)", () => {
   it("a holder's plays raise no must-act exception read with H0's own tunables, and the count part forces some of his acts (floor MEASURED here)", () => {
     let countForced = 0;
@@ -313,6 +324,30 @@ describe("ruling E's played half on H0 (term in; its stamp is recorded, so it pl
     // MEASURED at this build (72141b3's tree plus this stage's readers): 59 on the two seeds above, printed; held above 0 so the reading is not vacuous.
     console.log(`ruling E, H0: ${String(countForced)} holder's acts forced by the count part alone on ${String(SEEDS.length)} fixture games`);
     expect(countForced).toBeGreaterThan(0);
+  });
+
+  it("the inverse control: the same streams read on the snapshot without J24's grant (the term dropped alone) raise the closing-hold witness, and nothing else", () => {
+    // The reader that drops the term alone: H0's own tunables on the game's snapshot without J24's grant. The grant
+    // is the only difference between the two snapshots (it gives both starting quarterbacks the trait; no man on the
+    // flat league holds it without it), and s2's must-act reading reads the trait only in the budget's term
+    // (`restatedBudgetSeconds`), so this is the reading calibration would make if its traitInSight held the term out
+    // where the engine keeps it. The engine held where its own count part did not hold; the shorter budget makes the
+    // reader's hold there, so the closing-hold witness speaks ("too generous").
+    let witnesses = 0;
+    for (const seed of SEEDS) {
+      const built = pairFixture();
+      const { events } = holderGame(H0, seed);
+      const r = holderReading(events, built.snapshot, H0);
+      // Nothing else: the self-check raises nothing, and every line of the witnesses' sample is this kind.
+      expect(r.selfCheckCount, seed).toBe(0);
+      for (const e of r.exceptions) expect(e, seed).toMatch(/witness: a closing HOLD on a tick the real throwaway rule's restatement allows \(.*\) whose restated count part holds \(.*\): the engine would have thrown it away on the clock, so the restatement is too generous$/);
+      witnesses += r.witnessCount;
+    }
+    // MEASURED: 58 on the two seeds above (32 and 26), the witnesses' full count, every sampled line of this kind (the
+    // sample holds at most `S2_PROBLEM_SAMPLE` lines a seed, so it reads 20 and 20), on fb8e741's tree plus #410's
+    // cal-b edits (2026-12-03, kept log step7/fix410/build/logs/cal-b/ruling-e-inverse-h0-full.log); the floor holds
+    // about half.
+    expect(witnesses).toBeGreaterThanOrEqual(29);
   });
 });
 
@@ -341,6 +376,21 @@ describe.skipIf(!P13_IN_CONTRACTS)(`ruling E's played half on step-7 trees (turn
     });
     expect(exceptions.length).toBeGreaterThan(0);
   });
+  for (const id of TERM_IN) {
+    it(`the inverse control: ${id}'s holder streams read with ${id}'s own tunables on the snapshot without J24's grant (the term dropped alone) raise the closing-hold witness`, () => {
+      // H0's inverse control, on a term-in step-7 tree: the reading calibration would make if its traitInSight
+      // held the term out where the engine keeps it. MEASURED on H0 (58 on these seeds, the witnesses' full count,
+      // kept log step7/fix410/build/logs/cal-b/ruling-e-inverse-h0-full.log); this tree's count is measured at the
+      // lift's first run as H0's is read (`witnessCount`, not the sample) and its floor stated here then; until it
+      // is, above 0.
+      const t = step7TreeOf(id);
+      const witnesses = SEEDS.flatMap((seed) => {
+        const { events } = holderGame(t, seed);
+        return holderReading(events, pairFixture().snapshot, t).exceptions.filter((e) => /witness: a closing HOLD .* whose restated count part holds .*: the engine would have thrown it away on the clock, so the restatement is too generous$/.test(e));
+      });
+      expect(witnesses.length, id).toBeGreaterThan(0);
+    });
+  }
 });
 describe.skipIf(!P13_IN_CONTRACTS || !P13R_IN_CONTRACTS || !P21R_IN_CONTRACTS)(
   `ruling E's played half on J10 (turns on at the lift${P13_IN_CONTRACTS && P13R_IN_CONTRACTS && P21R_IN_CONTRACTS ? "" : "; skipped while P13, P13r or P21r is out of contracts"})`,

@@ -13,10 +13,11 @@
  * here, from these functions, by `test/pocketS7Parity.test.ts`, and in the engine, from its own
  * functions, by `engine/test/feelDigest.test.ts`. Each test pins the same digest literal beside the same
  * line count, so a drift fails the side that drifted, and no calibration test imports an engine function
- * or reads engine source. The look scheduler has no closed input grid (its inputs are a play's threats,
- * path and reads), so it is tied by X3 itself on every J0 play and by the fixture test in
- * `test/pocketS7Parity.test.ts`, which plays a game under J0's overlay and holds every look this
- * scheduler gives to the CHECK drawn (rusher, tick, label and count).
+ * outside ADR-012's named surface or reads engine source. The look scheduler has no closed input grid
+ * (its inputs are a play's threats, path and reads), so it is tied, once J0 plays after the lift and FL3,
+ * by X3 on every J0 play and by the fixture test in `test/pocketS7Parity.test.ts`, which plays a game
+ * under J0's overlay and holds every look this scheduler gives to the CHECK drawn (rusher, tick, label
+ * and count).
  *
  * **The digest form** (CHOSEN, plan §3.2): FNV-1a over the text's UTF-16 code units, printed `fnv1a:`
  * and eight hex digits, as `golden.ts`'s `fnv1a` computes it. The text is one line a point, each ended
