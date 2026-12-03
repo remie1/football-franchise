@@ -9,12 +9,15 @@ describe("the game host's messages (ADR-098)", () => {
   it("H1: commands and replies survive the trip between screen and host as JSON", () => {
     const commands: HostCommand[] = [
       { kind: "NEW_FRANCHISE", franchise: { seed: "s1", mode: "TRAINING", team, coachName: "Pat Doe", seats: ["COACH", "GM"] } },
+      { kind: "LIST_TEAMS", seed: "s1" },
       { kind: "ADVANCE" },
       { kind: "VIEW", window: "STANDINGS" },
       { kind: "SET", choice: { kind: "DEPTH_CHART", position: "QB", order: ["p1" as PlayerId, "p2" as PlayerId] } },
       { kind: "CALL", answer: { game, play: 3, kind: "OFFENSE", choice: "c7" } },
     ];
     expect(JSON.parse(JSON.stringify(commands))).toEqual(commands);
+    const teams: HostReply = { kind: "TEAMS", seed: "s1", teams: [{ team, name: "Baltimore Phantoms", city: "Baltimore", division: "North", conference: "Atlantic" }] };
+    expect(JSON.parse(JSON.stringify(teams))).toEqual(teams);
     const err: HostReply = { kind: "ERROR", message: "Start or load a franchise first." };
     expect(JSON.parse(JSON.stringify(err))).toEqual(err);
   });
