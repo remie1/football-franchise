@@ -14,7 +14,10 @@
  *    (step 6's leaf), and the BEHIND_NEVER tilt.
  * 5. The picks read the registered threats (`rankResponses`, `climbLaneOpen`).
  * 6. In play, the wiring, read through pass-through spies: every reader under the switch reads what the
- *    rule gives it, and none of it runs under `pocket-1.s6` (P-18c).
+ *    rule gives it (the escape roll his sight on every man on the card, on J0's block a man he graded and has
+ *    not registered now among them, and the catcher the roll's own terms), and none of it runs under
+ *    `pocket-1.s6`, the all-off block or a part played alone (P-18c); the check refuses a ONE_ROLL tree, whose
+ *    readers read the book with revision 2's readings (held in `pocketOneRoll.test.ts`).
  * 7. In play, what the stream shows: a NEVER contact is unseen and tilts BEHIND_NEVER; a bull rusher's
  *    hit is seen; a tree with no looks keeps every live man's hit seen; J8 and J9 move the stream only
  *    from a tick on which their reading differs.
@@ -108,7 +111,9 @@ vi.mock("../src/sim/outs.js", async (importOriginal) => {
     sideCatchOf: vi.fn((...a: Parameters<typeof real.sideCatchOf>) => {
       const result = real.sideCatchOf(...a);
       const sees = a[2].sees;
-      // His sight from the book, as the other spies read it, beside what the escape roll was handed.
+      // His sight from the book, as the other spies read it, beside what the escape roll was handed: on the
+      // roll's own threats, and on every man on the card (R11's readers-1), with the men on the card he graded
+      // and has not registered now (a man who came round behind and was not registered again).
       const book = H.book;
       H.log.push({
         fn: "sideCatchOf",
@@ -117,6 +122,9 @@ vi.mock("../src/sim/outs.js", async (importOriginal) => {
         snap: {
           book: book === undefined ? undefined : a[2].threats.map((t) => book.sees(t.rusher)),
           handed: sees === undefined ? undefined : a[2].threats.map((t) => sees(t.rusher)),
+          cardBook: book === undefined ? undefined : a[2].card.map((m) => book.sees(m.rusher)),
+          cardHanded: sees === undefined ? undefined : a[2].card.map((m) => sees(m.rusher)),
+          gradedUnseen: book === undefined ? undefined : a[2].card.filter((m) => book.gradeOf(m.rusher) !== undefined && !book.sees(m.rusher)).map((m) => String(m.rusher)),
         },
       });
       return result;
@@ -168,10 +176,13 @@ import {
   J5_TUNABLES,
   J6_TUNABLES,
   J7_TUNABLES,
+  J10_H0_TUNABLES,
+  J10_TUNABLES,
   LOOKS_FILED,
   OUTS_UNSEEN,
   S7W_TUNABLES,
   S7_TUNABLES,
+  SIGHT_FILED,
   playS7,
   withDeclaredAlignments,
   withStep7,
@@ -196,6 +207,8 @@ const J8_H0 = h0With(looksAt(LOOKS_FILED.target, { readPenalty: "REGISTERED_ONLY
 const J9_H0 = h0With(looksAt(LOOKS_FILED.target, { never: "LITERAL" }));
 /** Shape S with the push window (must act by the status), J1's looks at `target`. */
 const s7wAt = (target: number): Tunables => withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: { registration: looksAt(target) } });
+/** J0's whole block on shape S, its own tree, with J1's looks at `target`. */
+const j0At = (target: number): Tunables => withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: { ...SIGHT_FILED, registration: looksAt(target) } });
 const withFastBeat = (t: Tunables): Tunables => ({ ...t, passRush: { ...t.passRush, beatClock: { ...BEAT_CLOCK_WITH_WINDOW, thetaSeconds: 1 } as BeatClockTunables } });
 /**
  * The quarterback at decisionMaking 95: one read over the half-field rate a tick, so a read penalty
@@ -537,6 +550,10 @@ function checkReaders(tunables: Tunables, where: string, reached: Record<string,
   };
   const perRusher = tunables.pocket.forcing !== undefined && (tunables.pocket.forcing as { rule?: string }).rule === "PER_RUSHER";
   const registration = tunables.pocket.sight?.registration;
+  // Under ONE_ROLL the readers read the book too (passPlay's `readBook`), with revision 2's readings, which
+  // this check does not restate: a ONE_ROLL tree (J10's, and the one roll alone) would be read as a tree with no
+  // book, so it is refused here (the one roll's own readers are held in pocketOneRoll.test.ts).
+  if (registration?.kind === "ONE_ROLL") throw new Error(where + ": checkReaders has no ONE_ROLL case");
   if (registration?.kind !== "LOOKS") {
     // No book: no reader of his sight runs, and every reader reads what it read before step 7.
     expect(callsOf("sightReadsOf"), where).toEqual([]);
@@ -553,6 +570,8 @@ function checkReaders(tunables: Tunables, where: string, reached: Record<string,
   let readsArgs: SightReadsArgs<RushThreat> | undefined;
   let stage: "none" | "reads" | "capacity" | "mustAct" = "none";
   let tickForced: boolean | undefined;
+  /** The play's last escape roll's terms, which its catcher is handed (R11's readers-2). */
+  let lastSideCatch: SideCatchTerms | undefined;
   for (const e of [...H.log]) {
     switch (e.fn) {
       case "sightReadsOf": {
@@ -644,10 +663,22 @@ function checkReaders(tunables: Tunables, where: string, reached: Record<string,
         const f = e.args[2] as { sees?: unknown; threats: readonly ArrivalClock[] };
         expect(typeof f.sees, where).toBe("function");
         const terms = e.result as SideCatchTerms;
-        // His sight is the book's: what the escape roll was handed agrees with it on every threat (R1's readers-1).
-        const { book, handed } = e.snap as { book?: boolean[]; handed?: boolean[] };
-        if (book === undefined) throw new Error(`${where}: an escape roll under the looks before any reads`);
+        // His sight is the book's: what the escape roll was handed agrees with it on every threat (R1's readers-1),
+        // and on every man on the card (R11's readers-1), so a function that parts from the book only for a man
+        // he graded and has not registered now (one who came round behind) fails here, on the list or off it.
+        const { book, handed, cardBook, cardHanded, gradedUnseen } = e.snap as {
+          book?: boolean[];
+          handed?: boolean[];
+          cardBook?: boolean[];
+          cardHanded?: boolean[];
+          gradedUnseen?: string[];
+        };
+        if (book === undefined || cardBook === undefined || gradedUnseen === undefined) throw new Error(`${where}: an escape roll under the looks before any reads`);
         expect(handed, where).toEqual(book);
+        expect(cardHanded, where).toEqual(cardBook);
+        if (gradedUnseen.length > 0) bump("escape rolls with a man on the card he graded and has not registered now");
+        if (f.threats.some((t) => gradedUnseen.includes(String(t.rusher)))) bump("escape rolls listing a man he graded and has not registered now");
+        lastSideCatch = terms;
         const snap = book;
         const side = e.args[1] as RunSide;
         const sides = (e.args[2] as { sides: ReadonlyMap<string, RunSide | undefined> }).sides;
@@ -668,6 +699,9 @@ function checkReaders(tunables: Tunables, where: string, reached: Record<string,
         const [tun, side, terms, live, sides] = e.args as [Tunables, RunSide, SideCatchTerms, readonly ArrivalClock[], ReadonlyMap<string, RunSide | undefined>];
         const book = e.snap as boolean[] | undefined;
         if (book === undefined) throw new Error(`${where}: a catcher under the looks before any reads`);
+        // The catcher is handed the escape roll's own terms, his sight among them (R11's readers-2).
+        expect(e.args[2], where).toBe(lastSideCatch);
+        bump("catchers handed the escape roll's own terms");
         const priority = tun.arrival.simultaneousArrivalPriority;
         const onSide = live.filter((t) => sides.get(String(t.rusher)) === side);
         const unseen = nearestThreat(live.filter((t, k) => sides.get(String(t.rusher)) === side && !book[k]), priority);
@@ -702,7 +736,7 @@ function checkReaders(tunables: Tunables, where: string, reached: Record<string,
 }
 
 describe("ADR-089 step 7, plan §2.2: in play, each reader reads what the rule gives it, and none runs under pocket-1.s6 (P-18c)", () => {
-  it("under the switch: must act, the LATE penalty, the read status, the rebuild, the picks, the escape roll's terms, the catcher's order and the live catcher, call by call, an escape toward a live man he has not registered and a live catcher unseen among them", () => {
+  it("under the switch: must act, the LATE penalty, the read status, the rebuild, the picks, the escape roll's terms, the catcher's order and the live catcher, call by call, an escape toward a live man he has not registered, an escape roll that lists a man he graded and has not registered now (J0's block) and a live catcher unseen among them", () => {
     const reached: Record<string, number> = {};
     // A LATE man sets must act within half a second, so the published status is COLLAPSING or worse
     // there and a passer at the half-field rate is already at `qb.minReadsPerTick`: the penalty costs
@@ -722,6 +756,10 @@ describe("ADR-089 step 7, plan §2.2: in play, each reader reads what the rule g
       ["J9 on H0's tree, no look registers", h0With(looksAt(NEVER_REGISTERS, { never: "LITERAL" })), 6],
       ["J1 on shape S", s7wAt(LOOKS_FILED.target), 4],
       ["J1 on H0's tree, a hard target, a concept read at decisionMaking 95", h0With(looksAt(70)), 16, sharpConcept],
+      // R11's readers-1: under the alarm a STEP_UP pick sends a live ARC man round behind, his :return look can
+      // miss at a hard target, and the next alarm's pick on the same tick can be an ESCAPE, so an escape roll
+      // meets a man he graded and has not registered now (no J1 arm above meets one).
+      ["J0 on shape S, a hard target", j0At(70), 20],
     ];
     for (const [name, tunables, seeds, passer] of arms) {
       for (const [fixture, build] of H0_FIXTURES) {
@@ -741,6 +779,12 @@ describe("ADR-089 step 7, plan §2.2: in play, each reader reads what the rule g
     // so a man he has not can stand on the side he breaks to) and a live catcher he had not seen (seed 47). One
     // thing is not reached in play here and is held by the unit tests above: a must act first set by the rebuild
     // (a shed follows an arrival, which has set it).
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-b/measure/e8-readers-2.log): J0's block at a hard target
+    // meets 8 escape rolls that list a man he graded and has not registered now, each on the card too; the J1 arms
+    // meet none (none in 16,860 plays of theirs, step7/fix410/build/logs/eng-b/mutant/e8-scan-graded-1.log). All 73
+    // catchers are handed the escape roll's own terms (R11's readers-2). On these seeds step 6's order (no list of the
+    // live unregistered) names the same man for all 73, so the order step 7 added decides no catcher here; the unit
+    // test above holds it.
     for (const k of [
       "ticks with a man he has not registered on the list",
       "LATE penalties",
@@ -755,12 +799,25 @@ describe("ADR-089 step 7, plan §2.2: in play, each reader reads what the rule g
       "picks with a man he has not registered on the list",
       "escape rolls",
       "escape rolls with a live man he has not registered on his side",
+      "escape rolls with a man on the card he graded and has not registered now",
+      "escape rolls listing a man he graded and has not registered now",
       "catchers",
+      "catchers handed the escape roll's own terms",
       "catchers: a live man he has not registered on his side",
       "live catchers seen",
       "live catchers unseen",
     ]) {
       expect(reached[k] ?? 0, `${k}: ${JSON.stringify(reached)}`).toBeGreaterThan(0);
+    }
+  });
+
+  it("checkReaders has no ONE_ROLL case: J10's trees, whose readers read the book with revision 2's readings, are refused, not read as trees with no book", () => {
+    for (const [name, tunables] of [
+      ["J10", J10_TUNABLES],
+      ["J10 on H0's tree", J10_H0_TUNABLES],
+    ] as const) {
+      expect(tunables.pocket.sight?.registration?.kind, name).toBe("ONE_ROLL");
+      expect(() => checkReaders(tunables, name, {}), name).toThrow(`${name}: checkReaders has no ONE_ROLL case`);
     }
   });
 
@@ -865,7 +922,7 @@ describe("ADR-089 step 7, plan §2.2: in play, what the stream shows", () => {
     expect(seen).toBeGreaterThan(10);
   });
 
-  it("a tree with no looks keeps every live man's hit seen: the all-off block, pocket-1.s6, shape S without the sight block, and each part played alone on H0's tree (J2's alarm with FIRST_LOOK, J3 to J7), whose blocked catchers are seen too (step 6's SEEN)", () => {
+  it("a tree with no looks keeps every live man's hit seen: the all-off block, pocket-1.s6, shape S without the sight block, and each part played alone on H0's tree (J2's alarm with FIRST_LOOK, J3 to J7), whose blocked catchers are seen too (step 6's SEEN), and on each part's plays no reader reads his sight", () => {
     let hits = 0;
     for (const [tunables, fixtures] of [
       [ALL_OFF_S7_TUNABLES, PASS_FIXTURES],
@@ -886,9 +943,14 @@ describe("ADR-089 step 7, plan §2.2: in play, what the stream shows", () => {
     }
     // R1's readers-5 (plan §2.2, "a part played alone keeps seen true"): each part-alone arm on H0's tree takes the
     // part-alone path (a sight block that is not empty, with no registration that rolls), so no reader reads his
-    // sight, and its outs block is step 6's SEEN (35G's pair rule refuses UNSEEN_IF_UNREGISTERED there).
+    // sight, and its outs block is step 6's SEEN (35G's pair rule refuses UNSEEN_IF_UNREGISTERED there). R11's
+    // readers-3: each play is run through checkReaders' no-book branch too (no `sightReadsOf`, and the rebuild, the
+    // escape roll and a caught live catcher handed no sight), which a reader of the book on these trees fails.
     let alone = 0;
     let aloneBlocked = 0;
+    const reachedAlone: Record<string, number> = {};
+    let aloneEscapes = 0;
+    const perTree: Record<string, { live: number; blocked: number }> = {};
     for (const [name, tunables] of [
       ["J2", J2_TUNABLES],
       ["J3", J3_TUNABLES],
@@ -900,23 +962,41 @@ describe("ADR-089 step 7, plan §2.2: in play, what the stream shows", () => {
       expect(Object.keys(tunables.pocket.sight ?? {}).length, name).toBeGreaterThan(0);
       expect(["LOOKS", "ONE_ROLL"], name).not.toContain(tunables.pocket.sight?.registration?.kind);
       expect(tunables.pocket.outs?.caughtSeen, name).toBe("SEEN");
+      const tree = (perTree[name] = { live: 0, blocked: 0 });
       for (const [fixture, build] of H0_FIXTURES) {
         for (let i = 0; i < 12; i++) {
           const { state, calls } = build();
+          H.log.length = 0;
+          H.book = undefined;
+          H.list = [];
           const play = playS7(state, withDeclaredAlignments(state, calls, tunables), `alone-${fixture}-${i}`, tunables);
+          // No reader reads his sight: checkReaders' no-book branch, call by call (R11's readers-3).
+          checkReaders(tunables, `${name}, ${fixture}, ${i}`, reachedAlone);
+          if (callsOf("sideCatchOf").length > 0) aloneEscapes += 1;
           for (const { hit } of hitsOf(play)) {
             expect(hit.seen, `${name}: ${fixture} ${i}`).toBe(true);
-            if (hit.approach === "BLOCKED") aloneBlocked += 1;
-            else alone += 1;
+            if (hit.approach === "BLOCKED") {
+              aloneBlocked += 1;
+              tree.blocked += 1;
+            } else {
+              alone += 1;
+              tree.live += 1;
+            }
           }
         }
       }
     }
-    // MEASURED on these seeds (part-half-checks-again.md, readers-5): 157 live men's hits and 1 blocked catcher's on
-    // the part-alone trees, each seen (60 live men's hits on the three trees above).
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-b/measure/e8-readers-2.log): 157 live men's hits and 1
+    // blocked catcher's on the part-alone trees, each seen (60 live men's hits on the three trees above); by tree,
+    // J2 19, J3 36, J4 25, J5 26, J6 25 and J7 26; the blocked catcher's is J3's, "front +2, pictured" seed 3 (de1).
+    // 281 part-alone plays make an escape roll (a `sideCatchOf` call), each through the no-book branch.
     expect(hits).toBeGreaterThan(50);
     expect(alone).toBeGreaterThan(80);
     expect(aloneBlocked).toBeGreaterThan(0);
+    expect(aloneEscapes).toBeGreaterThan(0);
+    // Each tree's live men's hits (R11's readers-4), floored at about half its count above.
+    const ALONE_FLOORS = { J2: 9, J3: 18, J4: 12, J5: 13, J6: 12, J7: 13 } as const;
+    for (const [name, floor] of Object.entries(ALONE_FLOORS)) expect(perTree[name]?.live ?? 0, `${name}: ${JSON.stringify(perTree)}`).toBeGreaterThan(floor);
   });
 
   it("J8 and J9 move the stream only from a tick on which their reading differs: the same play under PHYSICAL and NO_CHOICE up to that tick, and on J9's tick the play that keeps the choice throws", () => {
