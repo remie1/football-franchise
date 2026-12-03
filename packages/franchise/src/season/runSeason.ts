@@ -46,7 +46,7 @@ import { PLAYER_STEP_PREFIX, playerSteps, type PlayerStepsConfig } from "../play
 import { staffSteps, type StaffStepsConfig } from "../staff/steps.js";
 import { meetingSteps, type MeetingStepsConfig } from "../meeting/steps.js";
 import { leagueYearSteps, type LeagueYearConfig } from "../cap/leagueYear.js";
-import { aheadView } from "../cap/ahead.js";
+import { aheadOptionsOf, aheadView } from "../cap/ahead.js";
 import { advance, nextDay, phaseWeeks, seasonStart, DAYS_PER_WEEK, type ClockWorld } from "../calendar/clock.js";
 import { buildSchedule } from "../schedule/buildSchedule.js";
 import { computeStandings } from "../standings/computeStandings.js";
@@ -209,9 +209,10 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
   // alike and read his expected path once, when both rate alike, read the years alike and neither
   // brings its own.
   const seasons = input.leagueYear?.aheadSeasons === true;
+  const rookieDeals = input.leagueYear?.aheadRookieDeals === true;
   const ahead = input.leagueYear && input.draft && input.leagueYear.rate === input.draft.rate && !input.leagueYear.ahead && !input.draft.ahead
-    && seasons === (input.draft.aheadSeasons === true)
-    ? aheadView(input.leagueYear.rate, seasons ? { seasons: true } : {}) : undefined;
+    && seasons === (input.draft.aheadSeasons === true) && rookieDeals === (input.draft.aheadRookieDeals === true)
+    ? aheadView(input.leagueYear.rate, aheadOptionsOf(input.leagueYear)) : undefined;
   const yearConfig = input.leagueYear && (ahead ? { ...input.leagueYear, ahead } : input.leagueYear);
   // ADR-085 step 14: cut-down day prices a man as the league year does, unless the draft brings its own list.
   const priceList = input.draft?.priceList ?? input.leagueYear?.priceList;
@@ -233,7 +234,7 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
   const reserve = draftBase?.injuredReserve === true;
   if (reserve && playersBase?.injuries !== true) throw new Error("runSeason: injured reserve (draft.injuredReserve) needs the players' injuries");
   const draftConfig = reserve && draftBase && !draftBase.ahead
-    ? { ...draftBase, ahead: aheadView(draftBase.rate, draftBase.aheadSeasons === true ? { seasons: true } : {}) } : draftBase;
+    ? { ...draftBase, ahead: aheadView(draftBase.rate, aheadOptionsOf(draftBase)) } : draftBase;
   const playersConfig = reserve && draftConfig && playersBase
     ? { ...playersBase, rosterMoves: reserveMoves(draftConfig, draftConfig.ahead!, playersBase.unfilled) } : playersBase;
   const steps = [

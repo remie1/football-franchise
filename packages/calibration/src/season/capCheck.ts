@@ -128,6 +128,12 @@ export interface CapCheckInput {
   /** ADR-085 step 13's seasons view, for the league year and the draft (`LeagueYearConfig.aheadSeasons`). Absent or false, as before. */
   readonly aheadSeasons?: boolean;
   /**
+   * ADR-085 step 13's view for a man on his rookie deal, for the league year and the draft
+   * (`LeagueYearConfig.aheadRookieDeals`): every team judges him over the seasons his rookie deal has
+   * left when that is longer than its usual years (three at most). Absent or false, as before.
+   */
+  readonly aheadRookieDeals?: boolean;
+  /**
    * ADR-085 step 14, with "offers" prices: a man's ask comes down only to what the teams that could sign
    * him would pay (`LeagueYearConfig.asksFromBidders`). Absent or false, as before.
    */
@@ -634,6 +640,7 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.marketPrices === "offers" ? { priceList: "typical" as const } : {}),
         ...(input.veteranTape === true ? { veteranTape: true } : {}),
         ...(input.aheadSeasons === true ? { aheadSeasons: true } : {}),
+        ...(input.aheadRookieDeals === true ? { aheadRookieDeals: true } : {}),
         ...(input.asksFromBidders === true ? { asksFromBidders: true } : {}),
         ...(input.medicalRead === true ? { medicalRead: { seed: input.seed, ...(input.medicalReadUnderContract === true ? { underContract: true } : {}) } } : {}),
         ...(input.lowestPrice === true ? { lowestPrice: { seed: input.seed } } : {}),
@@ -642,6 +649,7 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         rate, makeClass, cap,
         ...(input.streetMarket === true ? { streetMarket: true } : {}), ...(input.squadVeterans === true ? { squadVeterans: true } : {}),
         ...(input.aheadSeasons === true ? { aheadSeasons: true } : {}), ...(reserve ? { injuredReserve: true } : {}),
+        ...(input.aheadRookieDeals === true ? { aheadRookieDeals: true } : {}),
       },
       ...players,
       ...coachingSteps,

@@ -26,11 +26,18 @@
  *   after it, so the market and cut-down day judge the same seasons, as a real team plans its roster
  *   for the coming season. The GM's misjudged pace counts for the time to each point.
  *
+ * - **A man on his rookie deal** (`AheadOptions.rookieDeals`, built switched off on 2026-12-03 for the
+ *   joint tuning with the aging work; ADR-085's open item on how far ahead cut-down day judges a pick):
+ *   every team judges him over the seasons his rookie deal has left, from the season the decision is
+ *   for, when that is longer than its usual years (still three at most), as a real team plans a pick
+ *   over the years it holds him at rookie pay. A pick at his first camp is judged on three years by every
+ *   team, a contender's too. No age and no position: his own deal.
+ *
  * A man with no growth record (growth off) and a prospect read as today, under today's rules.
  */
 import {
   CALENDAR_PHASE_ORDER, DEFAULT_LEAGUE_RULES, compareStamps, createRng,
-  type CalendarStamp, type LeagueRules, type PlayerState, type StaffState, type TeamDirection, type TeamId,
+  type CalendarStamp, type LeagueRules, type PlayerContract, type PlayerState, type StaffState, type TeamDirection, type TeamId,
 } from "@ff/contracts";
 import { STARTERS, type Rate } from "../draft/board.js";
 import { phaseWeeks } from "../calendar/clock.js";
@@ -42,7 +49,7 @@ import { legacyRuleAge, type ValueAhead } from "./value.js";
 /** Today and the league as it stands, for `AheadView.setToday`. */
 export interface AheadContext {
   readonly at: CalendarStamp;
-  readonly people: Pick<LeaguePeople, "teams" | "players" | "staff">;
+  readonly people: Pick<LeaguePeople, "teams" | "players" | "staff" | "contracts">;
   readonly rules?: LeagueRules;
 }
 
@@ -84,6 +91,33 @@ export interface AheadOptions {
    * seasons"). Absent or false, as before.
    */
   readonly seasons?: boolean;
+  /**
+   * Judge a man on his rookie deal over the seasons it has left, when that is longer than the team's
+   * usual years (three at most; the module's note, "A man on his rookie deal"). Reads the contracts of
+   * the league the view is given. Absent or false, as before.
+   */
+  readonly rookieDeals?: boolean;
+}
+
+/** The view's options from a config's switches (`aheadSeasons`, `aheadRookieDeals`); none set, none. */
+export function aheadOptionsOf(config: { readonly aheadSeasons?: boolean; readonly aheadRookieDeals?: boolean }): AheadOptions {
+  return {
+    ...(config.aheadSeasons === true ? { seasons: true } : {}),
+    ...(config.aheadRookieDeals === true ? { rookieDeals: true } : {}),
+  };
+}
+
+/**
+ * The seasons his live rookie deal has left from the season a decision on `at` is for, that one
+ * included (`decisionSeason`); 0 when he is on no rookie deal (drafted or undrafted, kind "ROOKIE").
+ */
+export function rookieYearsLeft(contracts: readonly PlayerContract[] | undefined, p: PlayerState, at: CalendarStamp): number {
+  const season = decisionSeason(at);
+  const id = String(p.bio.id);
+  const left = (c: PlayerContract) => c.years.filter((y) => y.season >= season && y.voidYear !== true).length;
+  let most = 0;
+  for (const c of contracts ?? []) if (String(c.player) === id && c.kind === "ROOKIE" && !c.ended) most = Math.max(most, left(c));
+  return most;
 }
 
 /** What a team sees of a man ahead. */
@@ -226,6 +260,7 @@ interface TeamRead {
 export function aheadView(base: Rate, options: AheadOptions = {}): AheadView {
   let now: AheadContext | undefined;
   const bySeasons = options.seasons === true;
+  const byRookieDeals = options.rookieDeals === true;
   const paths = new Map<string, readonly number[]>();
   const curves = new Map<string, { readonly from: number; readonly change: readonly number[] }>();
   const errors = new Map<string, number>();
@@ -348,7 +383,9 @@ export function aheadView(base: Rate, options: AheadOptions = {}): AheadView {
   /**
    * Years ahead `team` judges him on: its starters' years, a year more for a backup: a man on its roster
    * who does not start, or a newcomer who would not start for it today. No team (his own view of his
-   * worth): the middle years, a year more for a man on a roster who does not start.
+   * worth): the middle years, a year more for a man on a roster who does not start. With
+   * `options.rookieDeals`, a man on his rookie deal is judged over the seasons it has left when that is
+   * longer (three at most).
    */
   const yearsFor = (team: TeamId | undefined, p: PlayerState, ctx: AheadContext): number => {
     const t = team === undefined ? undefined : teamRead(ctx, team);
@@ -358,7 +395,8 @@ export function aheadView(base: Rate, options: AheadOptions = {}): AheadView {
       : t === undefined ? false
       : t.roster.has(id) ? !startersNow(ctx).has(id)
       : !wouldStart(t, p);
-    return Math.min(AHEAD.most, own + (backup ? AHEAD.backupExtra : 0));
+    const usual = Math.min(AHEAD.most, own + (backup ? AHEAD.backupExtra : 0));
+    return byRookieDeals ? Math.max(usual, Math.min(AHEAD.most, rookieYearsLeft(ctx.people.contracts, p, ctx.at))) : usual;
   };
   /** His expected change averaged over the next `years`, as `team`'s GM sees it: the truth plus a misjudged pace. */
   const changeOver = (team: TeamId | undefined, p: PlayerState, years: number, ctx: AheadContext): number => {

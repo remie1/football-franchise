@@ -1,5 +1,5 @@
 /**
- * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price]`
+ * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons] [--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price]`
  *
  * Plays the stand-in league for several seasons with the league year and the draft in the walk
  * (ADR-085 §7) and prints each year's money: how full teams are against the cap, dead money, each
@@ -12,6 +12,8 @@
  * cut-down day: a street market for veterans after the waivers, and veterans on practice squads (off by default).
  * `--ahead-seasons` has teams judge a man at the middles of the seasons ahead on every day, so the market
  * and cut-down day judge the same seasons (step 13's seasons view, `LeagueYearConfig.aheadSeasons`; off by default).
+ * `--ahead-rookie-deals` has every team judge a man on his rookie deal over the seasons it has left when that
+ * is longer than its usual years, three at most (step 13's view, `LeagueYearConfig.aheadRookieDeals`; off by default).
  * `--injured-reserve` plays step 15's injured reserve and the season's signings, with the league file's
  * reserve lists (`DraftStepsConfig.injuredReserve`; needs `--injuries`; off by default).
  * `--asks-from-bidders` has a free agent's ask come down only to what the teams that could sign him
@@ -43,6 +45,7 @@ function parse(argv: readonly string[]) {
   let streetMarket = false;
   let squadVeterans = false;
   let aheadSeasons = false;
+  let aheadRookieDeals = false;
   let injuredReserve = false;
   let asksFromBidders = false;
   let medicalRead = false;
@@ -66,6 +69,7 @@ function parse(argv: readonly string[]) {
     else if (arg === "--street-market") streetMarket = true;
     else if (arg === "--squad-veterans") squadVeterans = true;
     else if (arg === "--ahead-seasons") aheadSeasons = true;
+    else if (arg === "--ahead-rookie-deals") aheadRookieDeals = true;
     else if (arg === "--injured-reserve") injuredReserve = true;
     else if (arg === "--asks-from-bidders") asksFromBidders = true;
     else if (arg === "--medical-read") medicalRead = true;
@@ -85,7 +89,7 @@ function parse(argv: readonly string[]) {
   if (medicalRead && !injuries) throw new SyntaxError("--medical-read needs --injuries");
   if (medicalReadUnderContract && !medicalRead) throw new SyntaxError("--medical-read-contract needs --medical-read");
   const players = development || injuries ? { development, injuries } : undefined;
-  return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, injuredReserve, asksFromBidders, medicalRead, medicalReadUnderContract, lowestPrice };
+  return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, aheadRookieDeals, injuredReserve, asksFromBidders, medicalRead, medicalReadUnderContract, lowestPrice };
 }
 
 const fromCaller = (path: string) => resolve(process.env.INIT_CWD ?? process.cwd(), path);
@@ -129,7 +133,8 @@ const file = readStandInFile(readFileSync(fromCaller(args.league), "utf8"));
 const market = {
   ...(args.marketPrices !== undefined ? { marketPrices: args.marketPrices } : {}), ...(args.veteranTape ? { veteranTape: true } : {}),
   ...(args.streetMarket ? { streetMarket: true } : {}), ...(args.squadVeterans ? { squadVeterans: true } : {}),
-  ...(args.aheadSeasons ? { aheadSeasons: true } : {}), ...(args.injuredReserve ? { injuredReserve: true } : {}),
+  ...(args.aheadSeasons ? { aheadSeasons: true } : {}), ...(args.aheadRookieDeals ? { aheadRookieDeals: true } : {}),
+  ...(args.injuredReserve ? { injuredReserve: true } : {}),
   ...(args.asksFromBidders ? { asksFromBidders: true } : {}), ...(args.medicalRead ? { medicalRead: true } : {}),
   ...(args.medicalReadUnderContract ? { medicalReadUnderContract: true } : {}),
   ...(args.lowestPrice ? { lowestPrice: true } : {}),

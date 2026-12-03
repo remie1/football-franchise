@@ -30,7 +30,7 @@ import { compensatoryPicks, type FreeAgentMove } from "./compensatory.js";
 import { runCutdown, seasonsIn, type CoachLean } from "./cutdown.js";
 import { endSquadDeal, flatCap, signFuture, type CapForSeason } from "./money.js";
 import { runDraftDay } from "./draftDay.js";
-import { aheadView, type AheadView } from "../cap/ahead.js";
+import { aheadOptionsOf, aheadView, type AheadView } from "../cap/ahead.js";
 import type { PriceList } from "../cap/value.js";
 import type { MedicalRead } from "../cap/medicalRead.js";
 import type { LowestPrice } from "../cap/negotiation.js";
@@ -74,6 +74,8 @@ export interface DraftStepsConfig {
   squadVeterans?: boolean;
   /** ADR-085 step 13's seasons view for the view the draft makes for itself (`LeagueYearConfig.aheadSeasons`; default off). */
   aheadSeasons?: boolean;
+  /** ADR-085 step 13's view for a man on his rookie deal, for the view the draft makes for itself (`LeagueYearConfig.aheadRookieDeals`; default off). */
+  aheadRookieDeals?: boolean;
   /**
    * ADR-085 step 15 part 2: injured reserve and the season's signings (`./reserve.ts`; default off).
    * Cut-down day puts the men out for the season on the list before the cuts, and the list rejoins the
@@ -103,7 +105,7 @@ export function headCoachEvaluation(team: TeamId, people: LeaguePeople): number 
 export function draftSteps(config: DraftStepsConfig): DayStep[] {
   const scouting = config.scouting ?? headCoachEvaluation;
   const capOf = (rules: LeagueRules) => config.cap ?? flatCap(rules);
-  const ahead = config.ahead ?? aheadView(config.rate, config.aheadSeasons === true ? { seasons: true } : {});
+  const ahead = config.ahead ?? aheadView(config.rate, aheadOptionsOf(config));
   const reserve = config.injuredReserve === true;
   return [
     // Injured reserve's season end comes before the draft order's credited seasons: men on it are on

@@ -30,7 +30,7 @@ import { isDay, type DayStep, type DayStepContext, type LeaguePeople } from "../
 import { BOARD_ERROR, POSITION_VALUE, STARTERS, WANTED, needAt, type Rate } from "../draft/board.js";
 import { seasonsIn } from "../draft/cutdown.js";
 import { DRAFT_DAYS } from "../draft/steps.js";
-import { aheadView, gmEvaluation, type AheadView } from "./ahead.js";
+import { aheadOptionsOf, aheadView, gmEvaluation, type AheadView } from "./ahead.js";
 import { capNumber, designatedIn, expireContract, isAfterJune1, liveIn, prorate, proration, releasePlayer, restructure, teamCapTotal, withCapHits } from "./money.js";
 import { BASE_CAP, CASH_FLOOR, MAX_PRORATION_YEARS, POST_JUNE_1_DESIGNATIONS, RFA_SEASONS, TAG_GROUP, type TenderLevel } from "./rules.js";
 import { ROOKIE_SCALE_2026 } from "./rookieScale2026.js";
@@ -172,6 +172,13 @@ export interface LeagueYearConfig {
    * the same seasons. Built switched off (default false) for the joint tuning with the aging work.
    */
   aheadSeasons?: boolean;
+  /**
+   * Step 13's view for a man on his rookie deal (2026-12-03; `AheadOptions.rookieDeals`): every team
+   * judges him over the seasons his rookie deal has left when that is longer than its usual years (three
+   * at most), so cut-down day and the market weigh a pick over the years his team holds him at rookie
+   * pay. Built switched off (default false) for the joint tuning with the aging work.
+   */
+  aheadRookieDeals?: boolean;
   /**
    * Free agency's "offers" prices (`marketPrices`), rule 4 heard only from the teams that could sign him
    * (the cap doc, "Prices, fixed on the team side", 2026-11-29): overnight, a man's ask comes down to the
@@ -417,7 +424,7 @@ export function leagueYearSteps(base: LeagueYearConfig): DayStep[] {
   // man ahead, over the years his team's direction sets, through its GM's eyes, and prices a deal on
   // his expected rating across its years (`aheadView`). A man with no growth record reads as today,
   // under today's rules.
-  const config: YearConfig = { ...base, ahead: base.ahead ?? aheadView(base.rate, base.aheadSeasons === true ? { seasons: true } : {}) };
+  const config: YearConfig = { ...base, ahead: base.ahead ?? aheadView(base.rate, aheadOptionsOf(base)) };
   const skillOf = (t: TeamId, people: LeaguePeople) => (config.scouting ?? gmEvaluation)(t, people);
   const steps: DayStep[] = [
     {
