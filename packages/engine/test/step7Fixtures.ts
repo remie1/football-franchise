@@ -237,10 +237,10 @@ export function withStep7(base: Tunables, blocks: { readonly sight?: unknown; re
 }
 
 /**
- * `base` with the pocketAwareness trait's budget term at 0 s: the budget a tree with the LOOKS
- * registration plays (2.8, the trait counted once: its +10 is in every look instead), so a tree without
- * the looks can be paired with one with them, budget for budget, for a passer who holds the trait (the
- * fixtures' qb1 does).
+ * `base` with the pocketAwareness trait's budget term at 0 s: the budget a tree with the LOOKS or
+ * ONE_ROLL registration plays (2.8 and ruling E, the trait counted once: its +10 is in every look, or in
+ * the one roll, instead), so a tree without the registration can be paired with one with it, budget for
+ * budget, for a passer who holds the trait (the fixtures' qb1 does).
  */
 export function withoutTraitBudget(base: Tunables): Tunables {
   // The tunables' type holds the literal 0.5 (they are `as const`); 0 is a test value, hence the cast.

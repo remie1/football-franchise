@@ -717,7 +717,9 @@ Results per Tick:
 > (`stepUpSizing`), and only there, a man not yet ARRIVED whose contact time is at or before the
 > decision tick, compared in seconds, races no throw on that tick: the sizing's walk (0.7 s in
 > shotgun, AM-20, CHOSEN) can move a man off the half-second grid, and on the filed delays nothing
-> else puts a man not ARRIVED at or before a tick. The release stays in whole milliseconds, the
+> else puts a man not ARRIVED at or before a tick, but a beat drawn at the snap with u = 1, which
+> lands exactly on a tick: the bound skips him under the leaf, and elsewhere step 4's race writes him
+> THROWING at his own tick, as it has since step 4. The release stays in whole milliseconds, the
 > contract's only millisecond comparison. Without the leaf the race is the one above, so every
 > earlier stream replays (MEASURED: compared in whole milliseconds on every rule set, the bound moved
 > `POCKET_1_S5A_PINS`' F2 and F4 on the gen league, each by one hit whose contact fell in its tick's

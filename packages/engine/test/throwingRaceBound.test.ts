@@ -268,7 +268,8 @@ const SIZED: readonly Tree[] = [
 ];
 /**
  * The fixture seeds added for the bound: the corpus above meets no man it skips (0 throws of 4,212 at 40
- * seeds, MEASURED, part-half-checks.md; 0 of 3,079 before J0's and J10's trees joined, part-2.8.md), and
+ * seeds, 0 of 3,079 on the eight sized trees older than J0's and J10's, MEASURED, part-half-checks.md; 3,102
+ * on those eight when part 2.8 measured them, readings item 29), and
  * 400 seeds of every fixture meet one on 1 to 3 throws a tree, the lopsided rush's edge man on two of them
  * (MEASURED, part-2.8.md). So J5's trees play the lopsided rush at 100 seeds of their own.
  */

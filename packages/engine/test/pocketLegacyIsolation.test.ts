@@ -1237,7 +1237,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     }
   });
 
-  it("the module's other function exports are reached through the book (dice-3, walled-1): the pass play calls none of them, and their work is counted from the play: each look record one drawLook, each one-roll record one drawOneRoll with oneRollBand's band for its margin, each :alarm CHECK an alarm the book timed and listed", () => {
+  it("twelve function exports the pass play never calls (dice-3, walled-1): the nine the book calls are reached through it and their work is counted from the play (each look record one drawLook, each one-roll record one drawOneRoll with oneRollBand's band for its margin, each :alarm CHECK an alarm the book timed and listed); the three restatements (lookMarginAt, lookPointOf, oneRollMarginAt) are called by no source", () => {
     let looks = 0;
     let rolls = 0;
     let alarms = 0;

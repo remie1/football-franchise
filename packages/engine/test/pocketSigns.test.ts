@@ -1,9 +1,9 @@
 /**
- * ADR-089 step 7, plan §2.8: THE RATING SIGNS AND THE TRAIT COUNTED ONCE (arms J7 and J1; AM-20
+ * ADR-089 step 7, plan §2.8: THE RATING SIGNS AND THE TRAIT COUNTED ONCE (arms J7, J1 and J10; AM-20
  * `signs`; ADR:808, :849-855; question 11, Yes): `sim/sight.ts`'s `holdAppealUnderSigns` and its call
  * sites in `sim/passPlay.ts` (today's list at must act, and a table's HOLD row at the alarm and at must
- * act), and `resolve/qbRead.ts`'s `timeBudgetSeconds` with the trait's term left out under the LOOKS
- * registration. A step-7 tree plays here through the pass play's petitions argument (`playS7`, step 7's
+ * act), and `resolve/qbRead.ts`'s `timeBudgetSeconds` with the trait's term left out wherever the sight
+ * registration's die carries the trait's +10 (LOOKS and ONE_ROLL). A step-7 tree plays here through the pass play's petitions argument (`playS7`, step 7's
  * petitions granted); the signs alone are ungated.
  *
  * 1. The arithmetic: under the signs poise leaves HOLD's appeal and nothing else, so HOLD moves by

@@ -181,7 +181,7 @@ describe("ADR-089 step 4 — the race, in whole milliseconds", () => {
     expect(throwingHit([entrant("de1", 1.501)], 1.5, 0.3, "EDGE", { afterTick: true })?.rusher).toBe("de1");
   });
 
-  it("without afterTick (every tree without ADR-089 step 7's sizing leaf, every rule set before it) the race is step 4's: a man not ARRIVED whose contact is at or before the decision tick is the hit, the earliest of all; on the filed delays no tree without the sizing meets such a man (contactBook.test.ts, the clocks)", () => {
+  it("without afterTick (every tree without ADR-089 step 7's sizing leaf, every rule set before it) the race is step 4's: a man not ARRIVED whose contact is at or before the decision tick is the hit, the earliest of all; on the filed delays no tree without the sizing meets such a man (contactClocks.test.ts)", () => {
     expect(throwingHit([entrant("de1", 1.5)], 1.5, 0.3, "EDGE")?.rusher).toBe("de1");
     expect(throwingHit([entrant("de1", 1.45)], 1.5, 0.3, "EDGE")?.rusher).toBe("de1");
     expect(throwingHit([entrant("de1", 1.45)], 1.5, 0.3, "EDGE", {})?.rusher).toBe("de1");

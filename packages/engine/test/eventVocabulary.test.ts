@@ -1082,8 +1082,8 @@ describe("ADR-089 step 7, the first half: the stream's new words, and the stand-
       for (const w of ["check:pocket_sense", "choice:SIDESTEP", "choice:SLIDE_POCKET"]) expect(arm.has(w) || base.has(w), `${name}: ${w}`).toBe(false);
     }
     // MEASURED on these seeds at 376928a: the stream's words over each tree's base, taken together, are exactly these
-    // three; the dodge's two bands on every tree, and a live hit unseen only at target 100 (at the filed targets no
-    // live hit on these seeds was unseen).
+    // three; the dodge's two bands on every tree, and a live hit unseen only at target 100 (at the fixtures' stand-in
+    // target, TEST_LOOK_TARGET 36, no live hit on these seeds was unseen).
     expect([...fresh].sort()).toEqual([...FIRST_HALF].sort());
     expect([...recorded].sort()).toEqual(["check:pocket_sense", "choice:SIDESTEP", "choice:SLIDE_POCKET"]);
   });

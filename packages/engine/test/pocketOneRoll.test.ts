@@ -1,5 +1,5 @@
 /**
- * ADR-089 step 7, PART 2.9 (step-7 plan §2.9; revision 2's sight, ADR:780-800; AM-4's information arm,
+ * ADR-089 step 7, PART 2.9 (step-7 plan §2.9; revision 2's sight, ADR:781-800; AM-4's information arm,
  * ADR:3121-3136; D20's moment, ADR:368): THE ONE ROLL, behind `pocket.sight` with the registration
  * ONE_ROLL (arm J10, information; `SIGHT_ONE_ROLL`, the one roll alone, is a test block). P13 is not in
  * contracts, so every play here goes through the pass play's petitions argument (`playS7`, step 7's
