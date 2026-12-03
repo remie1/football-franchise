@@ -91,10 +91,12 @@ import {
   ONE_ROLL_LATE_FLOOR,
   overlayDigestOf,
   P13_IN_CONTRACTS,
+  P13R_IN_CONTRACTS,
   P14_IN_CONTRACTS,
   P15_IN_CONTRACTS,
   P22_IN_CONTRACTS,
   P23_IN_CONTRACTS,
+  P21R_IN_CONTRACTS,
   P24_IN_CONTRACTS,
   POCKET_1_S1_OVERLAY,
   POCKET_1_S2_FORCING,
@@ -149,6 +151,7 @@ import {
   STEP7_BLOCKS,
   STEP7_LEAF_PETITION_NAMES,
   STEP7_LEAF_PETITIONS_GRANTED,
+  STEP7_ONE_ROLL_PETITION_NAMES,
   STEP7_RULES,
   STEP_UP_WALKS,
   STEP_UP_YARDS_PER_SECOND,
@@ -861,6 +864,42 @@ describe("the gate (plan §1.2, §10.1 item 5): every step-7 leaf waits on its p
     for (const [petitions, words] of order) expect(step7Refusal(design, petitions), JSON.stringify(petitions)).toBe(words);
   });
 
+  it("refuses a registration of ONE_ROLL while P13r or P21r is out (ruling F), right after P13's check, in the engine's words with \"before any game\"", () => {
+    const P13R_ONE_ROLL = refused(
+      "the registration ONE_ROLL (pocket.sight.registration)",
+      "P13r",
+      "its pocket_sense CHECK is the one roll at its own target, banded by its margin alone with no time term, which P13's words for the kind (one look a tick) do not describe yet",
+    );
+    const P21R_ONE_ROLL = refused(
+      "the registration ONE_ROLL (pocket.sight.registration)",
+      "P21r",
+      "a live man the one roll has not registered is unseen at his hit, which QB_HIT.seen's doc with P21 allows only under sight by looks",
+    );
+    const j10 = tree(sightBlockOf(["registration"], { ...DESIGN_SIGHT_OPTIONS, registration: "ONE_ROLL" }, TEST_TARGETS), undefined, POCKET_1_S7_OUTS);
+    // P13 first (with P13 out the words stay P13's), then P13r, then P21r, then none.
+    expect(step7Refusal(j10)).toBe(P13_REGISTRATION("ONE_ROLL"));
+    expect(step7Refusal(j10, { P13r: true, P21r: true })).toBe(P13_REGISTRATION("ONE_ROLL"));
+    expect(step7Refusal(j10, { P13: true })).toBe(P13R_ONE_ROLL);
+    expect(step7Refusal(j10, { P13: true, P21r: true })).toBe(P13R_ONE_ROLL);
+    expect(step7Refusal(j10, { P13: true, P13r: true })).toBe(P21R_ONE_ROLL);
+    expect(step7Refusal(j10, { P13: true, P13r: true, P21r: true })).toBeUndefined();
+    // checkStamp reads step 6's P21 first, then these.
+    expect(() => checkStamp(j10, S7, "w", { ...GRANTED, P13r: false })).toThrow(`w: ${P13R_ONE_ROLL}`);
+    expect(() => checkStamp(j10, S7, "w", { ...GRANTED, P21r: false })).toThrow(`w: ${P21R_ONE_ROLL}`);
+    expect(checkStamp(j10, S7, "w", GRANTED)).toBe(j10);
+    // A registration of LOOKS (J1) and the design wait on neither.
+    expect(step7Refusal(tree(sightBlockOf(["registration"], DESIGN_SIGHT_OPTIONS, TEST_TARGETS), undefined, POCKET_1_S7_OUTS), { P13: true, P13r: false, P21r: false })).toBeUndefined();
+    expect(step7Refusal(step7Bundle(DESIGN), { ...STEP7_LEAF_PETITIONS_GRANTED, P13r: false, P21r: false })).toBeUndefined();
+    // The engine's step7Gate says the same words, read from its source (its refusal drops "before any game").
+    const engineSource = readFileSync(fileURLToPath(new URL("../../engine/src/sim/pocketRules.ts", import.meta.url)), "utf8").replace(/\s+/g, " ");
+    for (const words of [P13R_ONE_ROLL, P21R_ONE_ROLL]) {
+      const why = words.slice(words.indexOf("is in contracts: ") + "is in contracts: ".length);
+      expect(engineSource, why).toContain(`"${why}"`);
+    }
+    expect(engineSource.indexOf('"P13r"')).toBeGreaterThan(engineSource.indexOf("each look is a pocket_sense CHECK"));
+    expect(engineSource.indexOf('"P21r"')).toBeGreaterThan(engineSource.indexOf('"P13r"'));
+  });
+
   it("waits on none for a registration of FIRST_LOOK alone, D15's tie, the step-up sizing, the signs, a block with no part, the feel at the truth and the grounding count", () => {
     const free: [string, Tunables][] = [
       ["FIRST_LOOK alone", tree(sightBlockOf(["registration"], FIRST_LOOK))],
@@ -912,29 +951,35 @@ describe("the gate (plan §1.2, §10.1 item 5): every step-7 leaf waits on its p
   }, 120_000);
 });
 
-describe("the flags (plan §1.2, §10.1 item 5): calibration's six are the engine's, all false", () => {
-  const ours: Readonly<Record<(typeof STEP7_LEAF_PETITION_NAMES)[number], boolean>> = {
+describe("the flags (plan §1.2, §10.1 item 5; ruling F): calibration's eight (the six and the one roll's P13r and P21r) are the engine's, all false", () => {
+  type Name = (typeof STEP7_LEAF_PETITION_NAMES)[number] | (typeof STEP7_ONE_ROLL_PETITION_NAMES)[number];
+  const ours: Readonly<Record<Name, boolean>> = {
     P13: P13_IN_CONTRACTS,
     P14: P14_IN_CONTRACTS,
     P15: P15_IN_CONTRACTS,
     P22: P22_IN_CONTRACTS,
     P23: P23_IN_CONTRACTS,
     P24: P24_IN_CONTRACTS,
+    P13r: P13R_IN_CONTRACTS,
+    P21r: P21R_IN_CONTRACTS,
   };
-  /** The build's state: no step-7 petition is in contracts (the owner's typed yes for neither half has landed them). */
-  const BUILD: Readonly<Record<(typeof STEP7_LEAF_PETITION_NAMES)[number], boolean>> = { P13: false, P14: false, P15: false, P22: false, P23: false, P24: false };
+  /** The build's state: no step-7 petition is in contracts (the owner's typed yes for neither half has landed them, nor for the one roll's two). */
+  const BUILD: Readonly<Record<Name, boolean>> = { P13: false, P14: false, P15: false, P22: false, P23: false, P24: false, P13r: false, P21r: false };
+  const EIGHT: readonly Name[] = [...STEP7_LEAF_PETITION_NAMES, ...STEP7_ONE_ROLL_PETITION_NAMES];
 
   it("each is declared once as a literal, here and in the engine, and they agree (each turns true with the engine's, in one commit, at its lift)", () => {
     const engineSource = readFileSync(fileURLToPath(new URL("../../engine/src/sim/pocketRules.ts", import.meta.url)), "utf8");
     const ownSource = readFileSync(fileURLToPath(new URL("../src/pocket/rules.ts", import.meta.url)), "utf8");
     expect([...STEP7_LEAF_PETITION_NAMES]).toEqual(["P13", "P14", "P15", "P22", "P23", "P24"]);
-    for (const name of STEP7_LEAF_PETITION_NAMES) {
-      const declared = (src: string): string[] => [...src.matchAll(new RegExp(`^export const ${name}_IN_CONTRACTS = (true|false);$`, "gm"))].map((x) => x[1]!);
+    expect([...STEP7_ONE_ROLL_PETITION_NAMES]).toEqual(["P13r", "P21r"]);
+    for (const name of EIGHT) {
+      // The constant's name is the petition's upper-cased: P13r's is P13R_IN_CONTRACTS.
+      const declared = (src: string): string[] => [...src.matchAll(new RegExp(`^export const ${name.toUpperCase()}_IN_CONTRACTS = (true|false);$`, "gm"))].map((x) => x[1]!);
       expect(declared(engineSource), `the engine declares ${name}_IN_CONTRACTS once, as a literal`).toHaveLength(1);
       expect(declared(ownSource), `calibration declares ${name}_IN_CONTRACTS once, as a literal`).toHaveLength(1);
       expect(ours[name], `calibration's ${name}_IN_CONTRACTS (src/pocket/rules.ts) differs from the engine's (sim/pocketRules.ts)`).toBe(declared(engineSource)[0] === "true");
       expect(String(ours[name])).toBe(declared(ownSource)[0]);
-      // The build's state, not a rule: none of the six in contracts.
+      // The build's state, not a rule: none of the eight in contracts.
       expect(ours[name], name).toBe(BUILD[name]);
     }
   });
@@ -943,9 +988,13 @@ describe("the flags (plan §1.2, §10.1 item 5): calibration's six are the engin
     expect(step7LeafPetitionsUnder()).toEqual(ours);
     expect(step7LeafPetitionsUnder()).toEqual(BUILD);
     expect(step7LeafPetitionsUnder({ P14: true })).toEqual({ ...BUILD, P14: true });
+    expect(step7LeafPetitionsUnder({ P13r: true })).toEqual({ ...BUILD, P13r: true });
+    expect(Object.keys(STEP7_LEAF_PETITIONS_GRANTED)).toEqual(EIGHT);
     expect(step7LeafPetitionsUnder(STEP7_LEAF_PETITIONS_GRANTED)).toEqual(STEP7_LEAF_PETITIONS_GRANTED);
     expect(Object.isFrozen(step7LeafPetitionsUnder())).toBe(true);
-    expect(step7PetitionsUnder()).toEqual({ ...BUILD, P21: false });
-    expect(step7PetitionsUnder({ P22: true })).toEqual({ ...BUILD, P21: false, P22: true });
+    // The gate's reader (step7.ts) reads the six with P21; the one roll's two are the arms' and checkStamp's (ruling F), not the gate's list.
+    const { P13r: _p13r, P21r: _p21r, ...six } = BUILD;
+    expect(step7PetitionsUnder()).toEqual({ ...six, P21: false });
+    expect(step7PetitionsUnder({ P22: true })).toEqual({ ...six, P21: false, P22: true });
   });
 });

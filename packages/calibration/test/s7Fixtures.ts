@@ -43,7 +43,7 @@ import { check, ev, qbHit, roll, type Body } from "./s6Fixtures.js";
 
 /** A test's own targets (the `Step7Targets` seam), never a measurement: the trees that draw a look are built on them in tests only, and no run reads them. */
 export const S7_TEST_TARGETS: Step7Targets = Object.freeze({ look: 50, oneRoll: 45 });
-/** Every petition `checkStamp` reads, granted (P21 among them): a test's own set. */
+/** Every petition `checkStamp` reads, granted (P21, P13r and P21r among them): a test's own set. */
 export const S7_GRANTED: StampPetitions = Object.freeze({ ...STEP6_PETITIONS_GRANTED, ...STEP7_LEAF_PETITIONS_GRANTED });
 
 const step7Trees = new Map<string, Tunables>();

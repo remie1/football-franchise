@@ -1,7 +1,7 @@
 /**
- * ADR-089 step 7: THE ORCHESTRATOR'S RULINGS C AND E ON CALIBRATION'S READERS (FOR CAL-2 (2) and (3),
- * restated at 72141b3), tested on constructed step-7 streams (`s7Fixtures.ts`) and on fixture games
- * played through the ADR-012 surface.
+ * ADR-089 step 7: THE ORCHESTRATOR'S RULINGS C, E, F AND G ON CALIBRATION'S READERS (FOR CAL-2 (2), (3)
+ * and (4), restated at 72141b3), tested on constructed step-7 streams (`s7Fixtures.ts`) and on fixture
+ * games played through the ADR-012 surface.
  *
  *  - **Ruling C** (FOR CAL-2 (2)(e)): on a tree whose sight block carries the contact choice (J6, J0)
  *    the throwaway rule's restatement lifts step 6's contest-tick bar (`contactChoiceLiftsBar`), in
@@ -10,9 +10,11 @@
  *  - **Ruling E** (FOR CAL-2 (3)(d)): the source-text tie to the engine's `traitInSight`, and the played
  *    half: s2's must-act self-check and witnesses on a holder's plays, each arm read with its own
  *    tunables. H0's game plays now (its stamp is recorded); J0's, J1's, J2's, J7's and J10's wait on the
- *    lift by name (`P13_IN_CONTRACTS`).
+ *    lift by name (`P13_IN_CONTRACTS`, and for J10 `P13R_IN_CONTRACTS` and `P21R_IN_CONTRACTS`).
  *    Ruling E's unit tests (FOR CAL-2 (3)(c)) sit beside step 2's budget tests in
  *    `pocketStep2Stream.test.ts`.
+ *  - **Rulings F and G** (FOR CAL-2 (4)(d)): `registeredAt` under ONE_ROLL, LOOKS, FIRST_LOOK and a bull
+ *    rusher's push, and S-19's seen for a live catcher on a step-7 tree (FOR CAL-2 (4)(c)).
  *
  * No step-7 arm is played: the J trees are built on the test's own targets and petitions and only read
  * constructed streams (step-7 plan §10.1 item 11).
@@ -32,13 +34,14 @@ import { cleanPocketOf, restatedFloorSeconds } from "../src/pocket/cleanPick.js"
 import { registryAttr } from "../src/pocket/freeRun.js";
 import { forcingRuleOf } from "../src/pocket/m2ForcingSource.js";
 import { applyRatingOverrides } from "../src/pocket/ratingOverride.js";
-import { P13_IN_CONTRACTS } from "../src/pocket/rules.js";
+import { P13_IN_CONTRACTS, P13R_IN_CONTRACTS, P21R_IN_CONTRACTS } from "../src/pocket/rules.js";
 import { emptyMustActFold, forcedActsOf, mustActCheck, mustActPartsOf, readS2Play, s2ContextOf, s2PlaysOf, traitInSight, type S2Context } from "../src/pocket/s2Stream.js";
 import { checkS6Play, emptyStep6LeagueFolds, indexed, type Step6LeagueFolds } from "../src/pocket/s6Checks.js";
 import { contactChoiceLiftsBar, outsOf, readS6Play, throwawayAvailableAt, throwawayLegalAt } from "../src/pocket/s6Stream.js";
+import { gradeAt, readS7Play, registeredAt, registeredBy, registrationKindOf, registrationOf, type S7Play } from "../src/pocket/s7Stream.js";
 import { STEP1_CALLER } from "../src/pocket/step1.js";
 import { dropbacksOf } from "../src/pocket/throwClass.js";
-import { constructedGame, decision, onePlay, route, status, throwaway, tick, type Body, type PlaySpec } from "./s6Fixtures.js";
+import { check, constructedGame, decision, onePlay, qbHit, route, status, throwaway, tick, type Body, type PlaySpec } from "./s6Fixtures.js";
 import { contest, contestLabel, hit7, look, mustActPick, P18C_TREE, S7, step6TreeOf, step7TreeOf, threat7, tl } from "./s7Fixtures.js";
 
 const H0 = step6TreeOf("H0");
@@ -309,8 +312,8 @@ describe.skipIf(!P13_IN_CONTRACTS)(`ruling E's played half on step-7 trees (turn
     expect(exceptions.length).toBeGreaterThan(0);
   });
 });
-describe.skipIf(!P13_IN_CONTRACTS)(
-  `ruling E's played half on J10 (turns on at the lift${P13_IN_CONTRACTS ? "" : "; skipped while P13 is out of contracts"})`,
+describe.skipIf(!P13_IN_CONTRACTS || !P13R_IN_CONTRACTS || !P21R_IN_CONTRACTS)(
+  `ruling E's played half on J10 (turns on at the lift${P13_IN_CONTRACTS && P13R_IN_CONTRACTS && P21R_IN_CONTRACTS ? "" : "; skipped while P13, P13r or P21r is out of contracts"})`,
   () => {
     it("J10: a holder's plays raise no must-act exception read with J10's own tunables (term out), and its negative control under H0's raises", () => {
       const J10 = step7TreeOf("J10");
@@ -329,3 +332,174 @@ describe.skipIf(!P13_IN_CONTRACTS)(
     });
   },
 );
+
+// --- rulings F and G: registered at a tick ---------------------------------------------------------------
+
+/** One constructed step-7 play's facts under `tunables`, and the index of the first event matching `pred` at or after `from`. */
+function s7Of(body: readonly Body[], tunables: Tunables): { readonly play: S7Play; readonly at: (pred: (type: string, payload: Readonly<Record<string, unknown>>) => boolean, from?: number) => number } {
+  const events = onePlay({ rules: S7, body });
+  const play = readS7Play(events, tunables);
+  if (play === undefined) throw new Error("not a step-7 pass play");
+  const at = (pred: (type: string, payload: Readonly<Record<string, unknown>>) => boolean, from = 0): number => {
+    const i = events.findIndex((e, j) => j >= from && pred(e.event.type, (e.event as { readonly payload: Readonly<Record<string, unknown>> }).payload));
+    if (i < 0) throw new Error("no such event");
+    return i;
+  };
+  return { play, at };
+}
+const isTick = (t: number) => (type: string, p: Readonly<Record<string, unknown>>): boolean => type === "TICK" && p["tick"] === t;
+const isLook = (rusher: string) => (type: string, p: Readonly<Record<string, unknown>>): boolean => type === "CHECK" && p["checkKind"] === "pocket_sense" && (p["actors"] as readonly string[])[1] === rusher;
+const END = 1e9;
+
+describe("rulings F and G (FOR CAL-2 (4)(b), (4)(d)): registeredAt, keyed on the arm's own registration kind", () => {
+  const J10 = step7TreeOf("J10");
+  const J1 = step7TreeOf("J1");
+  const J2 = step7TreeOf("J2");
+
+  it("reads the kind from the arm's tunables, never the stamp: ONE_ROLL on J10, LOOKS on J1 and J0, FIRST_LOOK on J2, none on J3, no block on H0", () => {
+    expect([J10, J1, J0, J2, J3, H0].map(registrationKindOf)).toEqual(["ONE_ROLL", "LOOKS", "LOOKS", "FIRST_LOOK", "NONE", undefined]);
+  });
+
+  it("ONE_ROLL: an EARLY man from his roll; a LATE man within half a second at once; a LATE man farther out at the top of his first tick within it; a MISSED man never", () => {
+    const body = [
+      tick(1),
+      threat7("e1", "TRAVELLING", 3),
+      look("e1", 1, "EARLY"),
+      threat7("l1", "TRAVELLING", 1.5),
+      look("l1", 1, "LATE"),
+      threat7("l2", "TRAVELLING", 3),
+      look("l2", 1, "LATE"),
+      threat7("m1", "TRAVELLING", 3),
+      look("m1", 1, "MISSED"),
+      status("CLEAN"),
+      tick(2),
+      status("PRESSURE"),
+      tick(2.5),
+      status("COLLAPSING"),
+      tick(3),
+      threat7("e1", "ARRIVED", 3),
+      status("IMMEDIATE"),
+    ];
+    const { play, at } = s7Of(body, J10);
+    const rollOf = (r: string): number => at(isLook(r));
+    // EARLY: registered from his roll, not before it.
+    expect([registeredAt(play, "e1", rollOf("e1")), registeredAt(play, "e1", rollOf("e1") + 1)]).toEqual([false, true]);
+    expect(gradeAt(play, "e1", END)).toBe("EARLY");
+    // LATE within half a second (r10 5) on his threat as published on the roll's tick: registered at the roll.
+    expect([registeredAt(play, "l1", rollOf("l1")), registeredAt(play, "l1", rollOf("l1") + 1)]).toEqual([false, true]);
+    expect(registeredBy(play, "l1", END)?.cause).toBe("ROLL");
+    // LATE with 2.0 s left: pending through tick 2.0 (r10 10), registered right after the TICK of 2.5 (r10 5).
+    expect(registeredAt(play, "l2", at(isTick(2.5)))).toBe(false);
+    expect(registeredAt(play, "l2", at(isTick(2.5)) + 1)).toBe(true);
+    expect(registrationOf(play, "l2").map((s) => [s.tick, s.cause, s.grade])).toEqual([[2.5, "PENDING_LATE", "LATE"]]);
+    expect(registeredBy(play, "l2", END)).toMatchObject({ cause: "PENDING_LATE", look: { rusher: "l2", band: "LATE" } });
+    // MISSED: never registered, NEVER at any contact.
+    expect([registeredAt(play, "m1", END), gradeAt(play, "m1", END)]).toEqual([false, "NEVER"]);
+    // A man with no roll is no man he registered.
+    expect(registeredAt(play, "nobody", END)).toBe(false);
+  });
+
+  it("ONE_ROLL: a later roll of a MISSED man registers him; a pending LATE does not register while he scrambles", () => {
+    const after = [
+      tick(1),
+      threat7("m1", "TRAVELLING", 3),
+      look("m1", 1, "MISSED"),
+      status("CLEAN"),
+      tick(2),
+      threat7("m1", "DELAYED", 3, { rollRef: "g:play:1/rush/t2.0/m1:dodge" }),
+      look("m1", 2, "EARLY", { label: "return" }),
+      status("CLEAN"),
+    ];
+    const r = s7Of(after, J10);
+    expect(registeredAt(r.play, "m1", r.at(isTick(2)))).toBe(false);
+    expect([registeredAt(r.play, "m1", END), gradeAt(r.play, "m1", END)]).toEqual([true, "EARLY"]);
+    const scrambling = [tick(1), threat7("l2", "TRAVELLING", 3), look("l2", 1, "LATE"), status("CLEAN"), check("scramble", "g:play:1/movement/t1.5:scramble", { band: "ESCAPED", margin: 10 }), { type: "QB_PURSUIT", payload: { sinceTick: 1.5, deadlineTick: 6, rollRef: "g:play:1/movement/t1.5:scramble" } }, tick(2.5), tick(3)];
+    const s = s7Of(scrambling, J10);
+    expect(registeredAt(s.play, "l2", END)).toBe(false);
+  });
+
+  it("LOOKS: a man looked at EARLY or LATE is registered from the look; one never looked at, or only MISSED, is not", () => {
+    const body = [tick(1), threat7("a", "TRAVELLING", 3), threat7("b", "TRAVELLING", 3), threat7("c", "TRAVELLING", 3), look("a", 1, "LATE"), look("c", 1, "MISSED"), status("CLEAN"), tick(1.5), status("CLEAN")];
+    for (const t of [J1, J0]) {
+      const { play, at } = s7Of(body, t);
+      expect([registeredAt(play, "a", at(isLook("a"))), registeredAt(play, "a", END), gradeAt(play, "a", END)]).toEqual([false, true, "LATE"]);
+      expect([registeredAt(play, "b", END), gradeAt(play, "b", END)]).toEqual([false, "NEVER"]);
+      expect([registeredAt(play, "c", END), gradeAt(play, "c", END)]).toEqual([false, "NEVER"]);
+    }
+  });
+
+  it("a bull rusher (noLook.PUSH): registered EARLY from his PUSH threat's first publication with no CHECK, under both kinds", () => {
+    const body = [tick(1), threat7("dt1", "TRAVELLING", 3, { approach: "PUSH", alignment: "INTERIOR" }), status("CLEAN")];
+    for (const t of [J10, J0]) {
+      const { play, at } = s7Of(body, t);
+      const pub = at((type) => type === "RUSH_THREAT");
+      expect([registeredAt(play, "dt1", pub - 1), registeredAt(play, "dt1", pub), gradeAt(play, "dt1", END), registeredBy(play, "dt1", END)?.cause]).toEqual([false, true, "EARLY", "PUSH"]);
+    }
+  });
+
+  it("FIRST_LOOK and a sight block with no registration: every man counts registered, with no grade", () => {
+    const body = [tick(1), threat7("a", "TRAVELLING", 3), status("CLEAN")];
+    for (const t of [J2, J3, P18C_TREE]) {
+      const { play } = s7Of(body, t);
+      expect([registeredAt(play, "a", 0), registeredAt(play, "anyone", END), gradeAt(play, "a", END)]).toEqual([true, true, undefined]);
+    }
+  });
+});
+
+// --- ruling G: S-19's seen for a live catcher on a step-7 tree ----------------------------------------------
+
+/** A caught escape at 1.5 s by de1, ARRIVED (a live catcher), shed; de1 looked at EARLY at 1.0 s when `looked`; his hit carries `seen`. */
+function liveCatch(o: { readonly looked: boolean; readonly seen: boolean }): PlaySpec {
+  return {
+    rules: S7,
+    body: [
+      tick(1),
+      threat7("de1", "TRAVELLING", 1.5),
+      ...(o.looked ? [look("de1", 1, "EARLY")] : []),
+      status("PRESSURE"),
+      tick(1.5),
+      status("COLLAPSING"),
+      mustActPick(1.5),
+      check("scramble", "g:play:1/movement/t1.5:scramble", { band: "CAUGHT_FROM_BEHIND", margin: -30 }),
+      threat7("de1", "ARRIVED", 1.5),
+      check("arrival_contest", contestLabel("de1", 1.5), { band: "QB_SHEDS", actors: ["de1", "qb"], margin: 3 }),
+      qbHit({ rusher: "de1", rollRef: contestLabel("de1", 1.5), phase: "SHED", approach: "ARC", from: "FRONT", seen: o.seen, contactSeconds: 1.5 }),
+      threat7("de1", "DELAYED", 2),
+      decision("HOLD"),
+    ],
+  };
+}
+
+describe("ruling G (FOR CAL-2 (4)(c)): S-19's seen for a live catcher is his registration at the hit on a step-7 tree that rolls", () => {
+  it("on J0 (LOOKS): seen true when he had registered him, false when not; the other answer faults with the reading's words", () => {
+    expect(why(proofsOn(liveCatch({ looked: true, seen: true }), J0), "S-19")).toBe("");
+    expect(why(proofsOn(liveCatch({ looked: false, seen: false }), J0), "S-19")).toBe("");
+    expect(why(proofsOn(liveCatch({ looked: false, seen: true }), J0), "S-19")).toBe("g:play:1 t1.5: QB_HIT seen true, his registration at the hit gives false");
+    expect(why(proofsOn(liveCatch({ looked: true, seen: false }), J0), "S-19")).toBe("g:play:1 t1.5: QB_HIT seen false, his registration at the hit gives true");
+  });
+
+  it("step 6's rule (seen true for every live catcher) would fault J0's unregistered catcher: it still reads so on step 6's tree and on FIRST_LOOK's", () => {
+    expect(why(proofsOn(liveCatch({ looked: false, seen: false }), H0), "S-19")).toMatch(/^g:play:1 t1\.5: QB_HIT seen false, the answer \w+ gives true$/);
+    expect(why(proofsOn(liveCatch({ looked: false, seen: true }), step7TreeOf("J2")), "S-19")).toBe("");
+    expect(why(proofsOn(liveCatch({ looked: false, seen: false }), step7TreeOf("J2")), "S-19")).toMatch(/QB_HIT seen false, the answer \w+ gives true$/);
+  });
+
+  it("a blocked catcher keeps step 6's answer on J0 (UNSEEN_IF_UNREGISTERED: seen false)", () => {
+    expect(outsOf(J0)?.caughtSeen).toBe("UNSEEN_IF_UNREGISTERED");
+    const blocked = (seen: boolean): PlaySpec => ({
+      rules: S7,
+      body: [
+        tick(1.5),
+        threat7("de2", "TRAVELLING", 3),
+        status("COLLAPSING"),
+        mustActPick(1.5),
+        check("scramble", "g:play:1/movement/t1.5:scramble", { band: "CAUGHT_FROM_BEHIND", margin: -25 }),
+        check("arrival_contest", contestLabel("de1", 1.5), { band: "RUSHER_SACKS", actors: ["de1", "qb"], margin: -5 }),
+        qbHit({ rusher: "de1", rollRef: contestLabel("de1", 1.5), phase: "SACK", approach: "BLOCKED", from: "SIDE", seen, contactSeconds: 1.5 }),
+      ],
+      yards: -6,
+    });
+    expect(why(proofsOn(blocked(false), J0), "S-19")).toBe("");
+    expect(why(proofsOn(blocked(true), J0), "S-19")).toBe("g:play:1 t1.5: QB_HIT seen true, the answer UNSEEN_IF_UNREGISTERED gives false");
+  });
+});

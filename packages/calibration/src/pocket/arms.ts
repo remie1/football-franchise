@@ -2374,16 +2374,22 @@ export function step7RunIdsUnder(options: FeelOptions = RECOMMENDED_FEEL_OPTIONS
   return Object.freeze(["H0" as const, ...step7ArmIdsUnder(options)]);
 }
 
-/** The step-7 petitions an arm's tree can wait on, in number order; P9 to P12 and P20, which every outs block reads, are in contracts since the step-6 lift. */
-export const STEP7_ARM_PETITION_NAMES = Object.freeze(["P13", "P14", "P15", "P21", "P22", "P23", "P24"] as const satisfies readonly (Step6Petition | Step7LeafPetition)[]);
+/**
+ * The step-7 petitions an arm's tree can wait on, in number order, each doc-only petition of ruling F
+ * after the petition it amends (P13r after P13, P21r after P21); P9 to P12 and P20, which every outs
+ * block reads, are in contracts since the step-6 lift.
+ */
+export const STEP7_ARM_PETITION_NAMES = Object.freeze(["P13", "P13r", "P14", "P15", "P21", "P21r", "P22", "P23", "P24"] as const satisfies readonly (Step6Petition | Step7LeafPetition)[]);
 export type Step7ArmPetition = (typeof STEP7_ARM_PETITION_NAMES)[number];
 
 /** What each petition step 7's arms wait on puts in contracts (step-7 `petitions.md` §2, §3). */
 const STEP7_PETITION_SUBJECTS: Readonly<Record<Step7ArmPetition, string>> = Object.freeze({
   P13: "the pocket_sense CHECK, one look",
+  P13r: "the one roll's pocket_sense CHECK, one roll at its own target with no time term",
   P14: "QB_DECISION SLIDE_POCKET",
   P15: "QB_DECISION SIDESTEP and the :dodge contest",
   P21: "QB_HIT.seen unseen on a catch from a block",
+  P21r: "QB_HIT.seen unseen on a live man the one roll has not registered",
   P22: "the pocket_feel and box_feel CHECKs",
   P23: "the grounding call for a wrong throwaway",
   P24: "the hemmed-in pick",
@@ -2414,10 +2420,11 @@ export function step7ArmTargets(id: string): readonly (keyof Step7Targets)[] | u
 /**
  * The step-7 petitions a step-7 arm's tree waits on under `options`, in number order (plan §1.2;
  * `checkStamp`'s `step6Refusal` and `step7Refusal`): P13 for a registration of LOOKS or ONE_ROLL, the
- * alarm or the contact choice; P14 for the slide; P15 for SIDESTEP; P21 for the unseen blocked catcher
- * (the `S7` outs block); P22 for the guess from pocketFeel or the feel for the tackle box; P23 for the
- * grounding answer when it is the call; P24 for the hemmed-in pick. `undefined` for an id that is not
- * a step-7 arm.
+ * alarm or the contact choice; P13r and P21r, the one roll's doc-only petitions (ruling F), for a
+ * registration of ONE_ROLL (J10); P14 for the slide; P15 for SIDESTEP; P21 for the unseen blocked
+ * catcher (the `S7` outs block); P22 for the guess from pocketFeel or the feel for the tackle box; P23
+ * for the grounding answer when it is the call; P24 for the hemmed-in pick. `undefined` for an id that
+ * is not a step-7 arm.
  */
 export function step7ArmPetitions(id: string, options: FeelOptions = RECOMMENDED_FEEL_OPTIONS): readonly Step7ArmPetition[] | undefined {
   const def = step7ArmDef(id);
@@ -2428,9 +2435,11 @@ export function step7ArmPetitions(id: string, options: FeelOptions = RECOMMENDED
   const registration = registrationOfArm(r);
   const needs: Readonly<Record<Step7ArmPetition, boolean>> = {
     P13: registration === "LOOKS" || registration === "ONE_ROLL" || sight.has("alarm") || sight.has("contactChoice"),
+    P13r: registration === "ONE_ROLL",
     P14: sight.has("slide"),
     P15: sight.has("sidestep"),
     P21: r.outs === "S7",
+    P21r: registration === "ONE_ROLL",
     P22: feel.has("guess") || feel.has("boxFeel"),
     P23: feel.has("grounding") && feelAnswersOf(r, options).grounding === "CALL",
     P24: feel.has("hemmed"),

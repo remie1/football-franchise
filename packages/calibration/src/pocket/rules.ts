@@ -916,20 +916,43 @@ export const P22_IN_CONTRACTS = false;
 export const P23_IN_CONTRACTS = false;
 export const P24_IN_CONTRACTS = false;
 
+/**
+ * ADR-089 step 7, the Orchestrator's ruling F (side review R8): the two doc-only petitions that write
+ * the one roll's words into contracts, restated from the engine (`P13R_IN_CONTRACTS` and
+ * `P21R_IN_CONTRACTS` in `sim/pocketRules.ts`, off the barrel; `engineRulesS7.test.ts` reads the
+ * engine's from its source and fails while they differ), both false:
+ *  - P13r: the one roll's `pocket_sense` CHECK (the kind's doc, the roll-accounting note and the spec
+ *    row): one roll a threat at its own target, banded by its margin alone, with no time term;
+ *  - P21r: `QB_HIT.seen`'s live clause, "sight by looks or the one roll".
+ * Like P20 and P21, a doc-only petition that lets the stream carry something new gates code:
+ * `step7Refusal` refuses a registration of ONE_ROLL while either is out, right after P13's check (so
+ * with P13 out the words stay P13's), in the engine's words with "before any game". They land only
+ * on the owner's typed yes, after the build; a test grants them with its own set
+ * (`STEP7_LEAF_PETITIONS_GRANTED` does). At the lift each turns true with the engine's, in one commit.
+ */
+export const P13R_IN_CONTRACTS = false;
+export const P21R_IN_CONTRACTS = false;
+
 /** Step 7's petitions with a flag, in the engine's order: the first half's three, then the second half's three. */
 export const STEP7_LEAF_PETITION_NAMES = Object.freeze(["P13", "P14", "P15", "P22", "P23", "P24"] as const);
-export type Step7LeafPetition = (typeof STEP7_LEAF_PETITION_NAMES)[number];
+/** The one roll's two doc-only petitions (ruling F), which gate a registration of ONE_ROLL after P13. */
+export const STEP7_ONE_ROLL_PETITION_NAMES = Object.freeze(["P13r", "P21r"] as const);
+export type Step7LeafPetition = (typeof STEP7_LEAF_PETITION_NAMES)[number] | (typeof STEP7_ONE_ROLL_PETITION_NAMES)[number];
 
 /**
- * A test's own set of the step-7 petitions (one left out reads as its constant), as `step7Refusal`,
- * `checkStamp` and the engine's `pocketRulesUnder` take one. No caller outside a test passes one.
+ * A test's own set of the step-7 petitions, the one roll's two among them (one left out reads as its
+ * constant), as `step7Refusal`, `checkStamp` and the engine's `pocketRulesUnder` take one. No caller
+ * outside a test passes one.
  */
 export type Step7LeafPetitions = { readonly [P in Step7LeafPetition]?: boolean };
 
-/** Every step-7 petition granted: the tests' set for building a step-7 tree past the gate. */
-export const STEP7_LEAF_PETITIONS_GRANTED: Required<Step7LeafPetitions> = Object.freeze({ P13: true, P14: true, P15: true, P22: true, P23: true, P24: true });
+/** Every step-7 petition granted, the one roll's two among them: the tests' set for building a step-7 tree past the gate. */
+export const STEP7_LEAF_PETITIONS_GRANTED: Required<Step7LeafPetitions> = Object.freeze({ P13: true, P14: true, P15: true, P22: true, P23: true, P24: true, P13r: true, P21r: true });
 
-/** Each step-7 petition's state under `petitions` (the constants when none is given), in `STEP7_LEAF_PETITION_NAMES`' order. */
+/**
+ * Each step-7 petition's state under `petitions` (the constants when none is given), in
+ * `STEP7_LEAF_PETITION_NAMES`' order, then the one roll's two (`STEP7_ONE_ROLL_PETITION_NAMES`).
+ */
 export function step7LeafPetitionsUnder(petitions: Step7LeafPetitions = {}): Readonly<Record<Step7LeafPetition, boolean>> {
   return Object.freeze({
     P13: petitions.P13 ?? P13_IN_CONTRACTS,
@@ -938,6 +961,8 @@ export function step7LeafPetitionsUnder(petitions: Step7LeafPetitions = {}): Rea
     P22: petitions.P22 ?? P22_IN_CONTRACTS,
     P23: petitions.P23 ?? P23_IN_CONTRACTS,
     P24: petitions.P24 ?? P24_IN_CONTRACTS,
+    P13r: petitions.P13r ?? P13R_IN_CONTRACTS,
+    P21r: petitions.P21r ?? P21R_IN_CONTRACTS,
   });
 }
 
@@ -2974,8 +2999,9 @@ export function checkStamp(tunables: Tunables, rules: StampedRules, where = "che
 /**
  * Why a tree carrying a step-7 block is not played in this build, or `undefined` when it is (ADR-089
  * step 7, step-7 plan §1.2, §10.1 item 5), in the engine's words (its `step7Gate`, with "before any
- * game") and order, per leaf: a registration of LOOKS or ONE_ROLL, the alarm or the contact choice
- * while P13 is out; the slide while P14 is; the sidestep while P15 is; his guess from pocketFeel or
+ * game") and order, per leaf: a registration of LOOKS or ONE_ROLL while P13 is out, then a
+ * registration of ONE_ROLL while P13r is out and while P21r is (ruling F, the one roll's doc-only
+ * petitions); the alarm or the contact choice while P13 is out; the slide while P14 is; the sidestep while P15 is; his guess from pocketFeel or
  * his feel for the tackle box while P22 is; the hemmed-in pick while P24 is; the grounding call while
  * P23 is; and his guess from pocketFeel, the tackle-box answer pocketFeel or the hemmed-in pick (its
  * LANE reads the rating) while `registry` has no pocketFeel (P19; this build's registry has it). A
@@ -2994,6 +3020,21 @@ export function step7Refusal(tunables: Tunables, petitions: Step7LeafPetitions =
   const registration = sight?.registration?.kind;
   if ((registration === "LOOKS" || registration === "ONE_ROLL") && !p.P13) {
     return refused(`the registration ${registration} (pocket.sight.registration)`, "P13", "each look is a pocket_sense CHECK, a kind contracts does not have yet");
+  }
+  // Ruling F: the one roll's own words wait on P13r and P21r, after P13's check (the engine's order).
+  if (registration === "ONE_ROLL" && !p.P13r) {
+    return refused(
+      "the registration ONE_ROLL (pocket.sight.registration)",
+      "P13r",
+      "its pocket_sense CHECK is the one roll at its own target, banded by its margin alone with no time term, which P13's words for the kind (one look a tick) do not describe yet",
+    );
+  }
+  if (registration === "ONE_ROLL" && !p.P21r) {
+    return refused(
+      "the registration ONE_ROLL (pocket.sight.registration)",
+      "P21r",
+      "a live man the one roll has not registered is unseen at his hit, which QB_HIT.seen's doc with P21 allows only under sight by looks",
+    );
   }
   if (sight?.alarm !== undefined && !p.P13) return refused("the alarm (pocket.sight.alarm)", "P13", "its pick is a pocket_movement CHECK on :alarm, a label P13's roll accounting writes");
   if (sight?.contactChoice !== undefined && !p.P13) {

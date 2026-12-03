@@ -52,6 +52,7 @@ import { rowPocketOf, type RowPocket } from "./rows.js";
 import type { S5CleanExpiry, S5Dropback } from "./s5Stream.js";
 import { emptyS6RowsFold, foldS6RowsDropback, type S6RowsFold, type ThirdOf } from "./s6Rows.js";
 import { isDeadlinePickLabel, OUT_OF_POCKET, outsOf, readS6Play, SCRAMBLE_DRILL_KIND, throwawayLegalAt, type OutsTunables, type S6Play } from "./s6Stream.js";
+import { readS7Play, registeredAt, registrationRolls } from "./s7Stream.js";
 import { isAimed, playsOf, readDropback, type Dropback, type ThrowClassifier } from "./throwClass.js";
 
 const TOL = 1e-9;
@@ -76,7 +77,7 @@ export const S6_PROOFS = Object.freeze({
   "S-16": { parts: ["drill"], clause: undefined, what: "every scramble_drill CHECK after an ESCAPED roll on its tick, on its roll, once per receiver, with the rep's ratings; none without the part" },
   "S-17": { parts: ["direction"], clause: undefined, what: "the first decision after each roll on its tick: ESCAPED a SCRAMBLE with its side, CONTAINED a HOLD with its side, a catch no side; no other decision names a side, and none without the part" },
   "S-18": { parts: ["deadlinePick"], clause: undefined, what: "the deadline pick at the pursuit's deadline, at most one a play, THROWAWAY (OUT_OF_POCKET naming it) or RUN (a SCRAMBLE run on its tick), no THROW on its tick, its band and choice the restated ranking's; none without the part" },
-  "S-19": { parts: ["caughtAsContact"], clause: undefined, what: "a caught escape's contest has its QB_HIT (its roll, its phase, the roll's tick, BLOCKED for a man not ARRIVED, seen by the answer); without the part no contest or QB_HIT follows a catch" },
+  "S-19": { parts: ["caughtAsContact"], clause: undefined, what: "a caught escape's contest has its QB_HIT (its roll, its phase, the roll's tick, BLOCKED for a man not ARRIVED, seen by the answer; on a step-7 tree whose registration rolls, a live catcher seen exactly when he had registered him at his hit, FOR CAL-2 (4)(c)); without the part no contest or QB_HIT follows a catch" },
   "S-20": { parts: ["escapeCap"], clause: undefined, what: "a clean expiry with his escape spent that D23's throw does not take first (a throw to a man at the expiry bar or more) runs the answer's branch (HOLD: a hold; TODAYS_PATH: a throwaway, a hold or nothing; SECOND_ESCAPE: an escape while one is left, then a hold; BELOW_30: a throw or a hold); one with his escape open neither holds nor throws away" },
 } as const satisfies Readonly<Record<string, { readonly parts: readonly OutsPart[]; readonly clause: string | undefined; readonly what: string }>>);
 export type S6ProofId = keyof typeof S6_PROOFS;
@@ -244,6 +245,11 @@ export function indexed(events: readonly MatchEventEnvelope[]): readonly Indexed
     if (event.type === "TICK") tick = event.payload.tick;
     return { index, tick, type: event.type, payload: obj((event as { readonly payload?: unknown }).payload) ?? {} };
   });
+}
+
+/** One play's indexed events as envelopes again (each `index` kept), for a reader that takes the stream (`readS7Play`). */
+function envelopesOf(xs: readonly Indexed[], playId: string): readonly MatchEventEnvelope[] {
+  return xs.map((x) => ({ event: { playId, type: x.type, payload: x.payload } }) as unknown as MatchEventEnvelope);
 }
 
 /** The events after `i` on its own tick, in order (the next TICK ends them). */
@@ -602,8 +608,13 @@ export function checkS6Play(L: Step6LeagueFolds, tunables: Tunables, d: Dropback
     if (hit.payload["phase"] !== phase) fault(L, "S-19", `${at}: QB_HIT phase ${String(hit.payload["phase"])} on a ${e.outcome} roll`);
     if (typeof hit.payload["contactSeconds"] !== "number" || !same(hit.payload["contactSeconds"], e.tick)) fault(L, "S-19", `${at}: QB_HIT contactSeconds ${String(hit.payload["contactSeconds"])}, not the roll's tick`);
     if ((hit.payload["approach"] === "BLOCKED") !== blocked) fault(L, "S-19", `${at}: QB_HIT approach ${String(hit.payload["approach"])} for a catcher ${blocked ? "not ARRIVED (in his block)" : "ARRIVED"}`);
-    const seenWant = outs?.caughtSeen === "UNSEEN_IF_UNREGISTERED" ? !blocked : true;
-    if (hit.payload["seen"] !== seenWant) fault(L, "S-19", `${at}: QB_HIT seen ${String(hit.payload["seen"])}, the answer ${String(outs?.caughtSeen ?? "SEEN")} gives ${String(seenWant)}`);
+    // Step 7 (FOR CAL-2 (4)(c), rulings F and G): under a registration that rolls (LOOKS or ONE_ROLL, the
+    // arm's own tunables) a live catcher is seen exactly when he had registered him at his hit
+    // (`registeredAt`); a blocked catcher keeps step 6's answer, unseen under UNSEEN_IF_UNREGISTERED.
+    const s7 = !blocked && catcher !== undefined && registrationRolls(tunables) ? readS7Play(envelopesOf(xs, d.playId), tunables) : undefined;
+    const seenWant = blocked ? outs?.caughtSeen !== "UNSEEN_IF_UNREGISTERED" : s7 === undefined || catcher === undefined ? true : registeredAt(s7, catcher, hit.index);
+    const seenWhy = s7 === undefined ? `the answer ${String(outs?.caughtSeen ?? "SEEN")} gives ${String(seenWant)}` : `his registration at the hit gives ${String(seenWant)}`;
+    if (hit.payload["seen"] !== seenWant) fault(L, "S-19", `${at}: QB_HIT seen ${String(hit.payload["seen"])}, ${seenWhy}`);
   }
 
   // S-20: the spent case at a clean expiry.
