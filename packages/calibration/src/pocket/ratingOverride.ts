@@ -36,9 +36,11 @@
  * quarterback the trait pocketAwareness), the override's second kind. A `TraitGrant` names a trait by its
  * `TRAIT_REGISTRY_V1` id (Iron Rule 5, as an attribute is named by its registry id) and a target of
  * the same form; every man it reaches holds the trait in `attributes.traits`, the set the engine
- * reads (a quarterback's pocketAwareness is read today by one term of his time budget; under step 7's
- * LOOKS registration that term retires and the trait's bonus enters every look in its place, plan
- * 2.8). It is granted only to a man whose position group the trait's registry entry names
+ * reads (a quarterback's pocketAwareness is read today by one term of his time budget,
+ * `timeBudgetSeconds`; under step 7's LOOKS and ONE_ROLL registrations the engine passes it
+ * `traitTerm: false`, so that term leaves and the trait's +10 enters every look or the one roll in
+ * its place, plan 2.8 and ruling E, restated by `s2Stream.ts`'s `traitInSight`). It is granted only
+ * to a man whose position group the trait's registry entry names
  * (pocketAwareness is the quarterback's), and refused by name otherwise; a man who already holds it
  * keeps the state he has. It is plain data like a rating change, so a list mixing both kinds is
  * applied in order and stamped by the same key and digest (`ratingOverridesKey`,

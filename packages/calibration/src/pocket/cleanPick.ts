@@ -104,7 +104,11 @@ const TOLERANCE = 1e-9;
 export interface CleanCountInputs {
   readonly tunables: Tunables;
   readonly block: CleanPocketBlock;
-  /** `resolve/qbRead.ts`'s `timeBudgetSeconds`, restated (`s2Stream.ts`'s `restatedBudgetSeconds`). */
+  /**
+   * `resolve/qbRead.ts`'s `timeBudgetSeconds`, restated (`s2Stream.ts`'s `restatedBudgetSeconds`), its
+   * `traitTerm` option read from the arm's own tree: the pocketAwareness trait's 0.5 s term is out
+   * where the sight registration is LOOKS or ONE_ROLL (`traitInSight`; ADR-089 step 7, ruling E).
+   */
   readonly baseBudget: number;
   readonly maxReads: number;
   readonly floorSeconds: number;

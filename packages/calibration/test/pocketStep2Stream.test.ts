@@ -15,7 +15,7 @@
  * stdout, so the log of the run is the proof's record.
  */
 import { attrId, traitId, type MatchEventEnvelope, type PlayerState } from "@ff/contracts";
-import type { Tunables } from "@ff/engine";
+import { DEFAULT_TUNABLES, type Tunables } from "@ff/engine";
 import { describe, expect, it } from "vitest";
 import { armById, mechanismsOf, STEP2_RUN_IDS, type ArmId } from "../src/pocket/arms.js";
 import { goldenGames } from "../src/pocket/corpus.js";
@@ -46,6 +46,7 @@ import {
   readKindOf,
   readS2Play,
   restatedBudgetSeconds,
+  traitInSight,
   restatedMaxReads,
   s2Cases,
   s2ContextOf,
@@ -60,6 +61,7 @@ import {
   type S2Play,
 } from "../src/pocket/s2Stream.js";
 import { emptyGuardFold, foldGuardGame } from "../src/pocket/step0.js";
+import { step6TreeOf, step7TreeOf } from "./s7Fixtures.js";
 
 const ON = process.env["FF_POCKET_ON"] === "1";
 const FIRST = ON ? 50 : 5;
@@ -218,6 +220,54 @@ describe("the count part, restated from resolve/qbRead.ts's timeBudgetSeconds", 
   it("reads the arm's own dials (K14): another budget base moves it", () => {
     const longer = { ...B3, qb: { ...B3.qb, timeBudget: { ...B3.qb.timeBudget, baseSeconds: 3.5 } } } as unknown as Tunables;
     expect(restatedBudgetSeconds(longer, qbOf(70), "HALF_FIELD")).toBeCloseTo(3.0, 12);
+  });
+
+  it("ADR-089 step 7, ruling E (FOR CAL-2 (3)(c)): the trait's term leaves the budget exactly where the arm's registration rolls (LOOKS, ONE_ROLL), every read system", () => {
+    // Legacy's tree, step 6's H0 and step 7's J trees, built on the test's own targets and petitions (never played).
+    const kept: readonly (readonly [string, Tunables])[] = [
+      ["legacy", DEFAULT_TUNABLES],
+      ["H0", step6TreeOf("H0")],
+      ["J2", step7TreeOf("J2")],
+      ["J7", step7TreeOf("J7")],
+      ["J3", step7TreeOf("J3")],
+    ];
+    const out: readonly (readonly [string, Tunables])[] = [
+      ["J1", step7TreeOf("J1")],
+      ["J0", step7TreeOf("J0")],
+      ["J10", step7TreeOf("J10")],
+    ];
+    const H0 = step6TreeOf("H0");
+    const systems = Object.keys(H0.qb.readSystem);
+    expect(systems.length).toBeGreaterThan(0);
+    for (const [id, t] of kept) {
+      expect(traitInSight(t), id).toBe(false);
+      for (const system of Object.keys(t.qb.readSystem)) {
+        const holder = restatedBudgetSeconds(t, qbOf(70, true), system);
+        const non = restatedBudgetSeconds(t, qbOf(70), system);
+        expect(holder - non, `${id} ${system}: the trait's term kept`).toBeCloseTo(t.qb.pressureSensing.pocketAwarenessBudgetSeconds, 12);
+        expect(t.qb.pressureSensing.pocketAwarenessBudgetSeconds, id).toBe(0.5);
+      }
+    }
+    for (const [id, t] of out) {
+      expect(traitInSight(t), id).toBe(true);
+      // The J trees carry H0's dials (step 6's overlay under the sight block), so each is read against H0 system by system.
+      expect(Object.keys(t.qb.readSystem), id).toEqual(systems);
+      for (const system of systems) {
+        const holder = restatedBudgetSeconds(t, qbOf(70, true), system);
+        const non = restatedBudgetSeconds(t, qbOf(70), system);
+        expect(holder, `${id} ${system}: a holder's budget, the term out`).toBeCloseTo(non, 12);
+        expect(holder, `${id} ${system}: 0.5 s shorter than a holder's on H0`).toBeCloseTo(restatedBudgetSeconds(H0, qbOf(70, true), system) - 0.5, 12);
+        expect(non, `${id} ${system}: a non-holder's budget is H0's`).toBeCloseTo(restatedBudgetSeconds(H0, qbOf(70), system), 12);
+        for (const [kid, k] of kept.slice(1)) expect(non, `${id} ${system}: a non-holder's budget is ${kid}'s`).toBeCloseTo(restatedBudgetSeconds(k, qbOf(70), system), 12);
+      }
+    }
+    // Against legacy the term is the only part ruling E moves: a holder's budget under J1 is legacy's less 0.5 s plus
+    // the read system's delta that step 5a's fit moved on every pocket-1 tree (H0's minus legacy's), and a non-holder's
+    // differs from legacy's by that delta alone.
+    for (const system of systems) {
+      const delta = restatedBudgetSeconds(H0, qbOf(70), system) - restatedBudgetSeconds(DEFAULT_TUNABLES, qbOf(70), system);
+      expect(restatedBudgetSeconds(step7TreeOf("J1"), qbOf(70, true), system), system).toBeCloseTo(restatedBudgetSeconds(DEFAULT_TUNABLES, qbOf(70, true), system) - 0.5 + delta, 12);
+    }
   });
 });
 

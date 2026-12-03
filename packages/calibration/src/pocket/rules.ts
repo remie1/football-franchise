@@ -733,7 +733,12 @@ void _everyAppealTermKeyListed;
 export const LOOK_FROM_TERM = Object.freeze({ FRONT: 20, SIDE: 0, BEHIND: -30 } as const satisfies LooksRegistration["fromTerm"]);
 export const LOOK_CLOSENESS = Object.freeze({ perStep: 2, steps: 10, gridTenths: 5 } as const satisfies LooksRegistration["closeness"]);
 export const LOOK_LATE_PENALTY = Object.freeze({ readCapacityDelta: -1 } as const satisfies LooksRegistration["latePenalty"]);
-/** The pocketAwareness trait's +10 in every look (CHOSEN; its budget term retires under LOOKS, plan §2.8). */
+/**
+ * The pocketAwareness trait's +10 in every look (CHOSEN). Where the registration's die carries it (every
+ * look under LOOKS, the one roll under ONE_ROLL), its 0.5 s budget term leaves: the engine passes
+ * `timeBudgetSeconds` its `traitTerm: false` option there, and `s2Stream.ts`'s `traitInSight` restates
+ * the rule from the arm's own tree (plan §2.8; ruling E), so the trait counts once on every tree.
+ */
 export const LOOK_TRAIT_BONUS = 10 satisfies LooksRegistration["traitBonus"];
 /** Revision 2's band edge, J10's late floor (CHOSEN). */
 export const ONE_ROLL_LATE_FLOOR = -30 satisfies OneRollRegistration["lateFloor"];

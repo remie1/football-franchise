@@ -36,11 +36,14 @@
  * **The parts of must act** on a tick (`ADR:485-490`): the threat part, a live threat within the
  * arm's own `arrival.collapsingWithinSeconds` (C, K14) or one arrived; the count part, the tick at
  * or past the quarterback's budget or his progression reads (`QB_READ`s labelled `t<tick>:r<i>:`)
- * at `maxReads`. The budget is restated from `resolve/qbRead.ts`'s `timeBudgetSeconds` (lines
- * 185-196, in its own order of operations): `qb.timeBudget.baseSeconds + (pocketPatience -
- * baseline) / divisor + (the pocketAwareness trait ? pressureSensing.pocketAwarenessBudgetSeconds :
- * 0) + readSystem[system].budgetDeltaSeconds`, with the quarterback from the game's snapshot (his
- * attributes read by their registry ids, Iron Rule 5) and the read system from `PLAY_START`.
+ * at `maxReads`. The budget is restated from `resolve/qbRead.ts`'s `timeBudgetSeconds` (in its own
+ * order of operations): `qb.timeBudget.baseSeconds + (pocketPatience - baseline) / divisor + (the
+ * pocketAwareness trait, its term kept ? pressureSensing.pocketAwarenessBudgetSeconds : 0) +
+ * readSystem[system].budgetDeltaSeconds`, with the quarterback from the game's snapshot (his
+ * attributes read by their registry ids, Iron Rule 5) and the read system from `PLAY_START`. The
+ * trait's term is kept unless the arm's own sight block counts the trait in sight (`traitInSight`:
+ * a registration of LOOKS or ONE_ROLL, ADR-089 step 7, ruling E), where the engine passes
+ * `timeBudgetSeconds` its `traitTerm: false` option and the term leaves, so the trait counts once.
  *
  * The checks:
  *
@@ -150,11 +153,30 @@ function readSystemRow(tunables: Tunables, readSystem: string): ReadSystemRow {
   return row;
 }
 
-/** `resolve/qbRead.ts`'s `timeBudgetSeconds` (lines 185-196), restated in its own order of operations. */
+/**
+ * ADR-089 step 7 (plan §2.8; ADR:806-808; the Orchestrator's ruling E): whether the arm's tree counts
+ * the pocketAwareness trait in sight, so its 0.5 s budget term leaves the restated budget. True exactly
+ * when `pocket.sight.registration.kind` is LOOKS or ONE_ROLL, the registrations whose die carries the
+ * trait's +10 (every look, the one roll), as the engine's `traitInSight` (`sim/passPlay.ts`) holds it
+ * at the budget it hands `timeBudgetSeconds` with `traitTerm: false`. FIRST_LOOK (arm J2, no die), a
+ * sight block with no registration (J3 to J7 alone, P-18c's tree), `legacy` and every bundle of
+ * steps 1 to 6 keep the term. Read from the arm's own tunables (K14), never the stamp or the stream.
+ */
+export function traitInSight(tunables: Tunables): boolean {
+  const kind = tunables.pocket.sight?.registration?.kind;
+  return kind === "LOOKS" || kind === "ONE_ROLL";
+}
+
+/**
+ * `resolve/qbRead.ts`'s `timeBudgetSeconds`, restated in its own order of operations, its `traitTerm`
+ * option read from the arm's own tree: the pocketAwareness trait's term is left out exactly when
+ * `traitInSight(tunables)` (ruling E), so must act's count part and the clean count's base budget
+ * (`cleanPick.ts`), which both read this one value, count the trait once on every tree.
+ */
 export function restatedBudgetSeconds(tunables: Tunables, qb: PlayerState, readSystem: string): number {
   const t = tunables.qb;
   const patience = getAttr(qb.attributes.values, POCKET_PATIENCE);
-  const sensing = qb.attributes.traits.has(POCKET_AWARENESS as unknown as string) ? t.pressureSensing.pocketAwarenessBudgetSeconds : 0;
+  const sensing = !traitInSight(tunables) && qb.attributes.traits.has(POCKET_AWARENESS as unknown as string) ? t.pressureSensing.pocketAwarenessBudgetSeconds : 0;
   return t.timeBudget.baseSeconds + (patience - t.timeBudget.baseline) / t.timeBudget.divisor + sensing + readSystemRow(tunables, readSystem).budgetDeltaSeconds;
 }
 
