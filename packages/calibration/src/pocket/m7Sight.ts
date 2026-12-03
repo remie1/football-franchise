@@ -48,6 +48,7 @@ import { approachesOfPlay, fromOfApproach, type FromClass } from "./approach.js"
 import { registryAttr } from "./freeRun.js";
 import { isMustActPickLabel, s7AlarmsOf } from "./m4AlarmMix.js";
 import { playersOfSnapshot } from "./m6Contact.js";
+import { LOOK_CONSTANTS, lookBandOf, lookClosenessOf, lookMarginOf } from "./s7Restated.js";
 import { readS7Play, registeredAt, registrationOf, remainingTenthsOf, type S7Play } from "./s7Stream.js";
 import { playsOf, readDropback } from "./throwClass.js";
 
@@ -221,34 +222,15 @@ export function m7Summary(fold: M7Fold): Readonly<Record<string, unknown>> {
 // --- M7 BY LOOKS (ADR-089 step 7; AM-4 `rule.M7`; step-7 plan §3.2 K2) ------------------------------------
 
 /**
- * AM-4's look terms (CHOSEN, filed in AM-4 `rule.margin`): awareness/5 and the trait's 10 as the one
- * roll's (`senseModifier`), the from term, and the closeness term `perStep x (steps - g)`, g his
- * remaining tenths rounded up to the half second; a look registers him at a margin of 0 or more, EARLY
- * with more than half a second left (r10 above 5). Looks fall every half second.
+ * AM-4's look terms and a look's margin and band (CHOSEN, filed in AM-4 `rule.margin`) are calibration's
+ * restatements in `s7Restated.ts` (step-7 plan §3.2, tied to the engine's by the pinned digest in
+ * `test/pocketS7Parity.test.ts`), re-exported here for M7 by looks: the from term, the closeness term
+ * `perStep x (steps - g)`, g his remaining tenths rounded up to the half second, a look registering him
+ * at a margin of 0 or more, EARLY with more than half a second left (r10 above 5), and looks every half
+ * second. A look's modifier is the one roll's (`senseModifier`: awareness/5 and the trait's 10, the same
+ * numbers as `s7Restated.ts`'s `lookModifierOf`, held equal by that test).
  */
-export const LOOK_CONSTANTS = Object.freeze({
-  fromTerm: SIGHT_CONSTANTS["sight.fromTerm"],
-  closeness: Object.freeze({ perStep: 2, steps: 10, gridTenths: 5 }),
-  lateWithinTenths: 5,
-  stepTenths: 5,
-});
-
-/** The closeness term at his remaining tenths (AM-4 `rule.margin.closeness.integerForm`: 2 x (10 - g)). */
-export function lookClosenessOf(r10: number): number {
-  const c = LOOK_CONSTANTS.closeness;
-  return c.perStep * (c.steps - Math.ceil(r10 / c.gridTenths) * c.gridTenths);
-}
-
-/** A look's margin, restated (AM-4 `rule.margin`): the face, his sense modifier, the from term and the closeness term, less the target. */
-export function lookMarginOf(face: number, modifier: number, from: SenseFrom, r10: number, target: number): number {
-  return face + modifier + LOOK_CONSTANTS.fromTerm[from] + lookClosenessOf(r10) - target;
-}
-
-/** A look's band from its margin and his remaining tenths: MISSED below 0, EARLY above half a second, LATE within it. */
-export function lookBandOf(margin: number, r10: number): "EARLY" | "LATE" | "MISSED" {
-  if (margin < 0) return "MISSED";
-  return r10 > LOOK_CONSTANTS.lateWithinTenths ? "EARLY" : "LATE";
-}
+export { LOOK_CONSTANTS, lookBandOf, lookClosenessOf, lookMarginOf } from "./s7Restated.js";
 
 /** The share of the 100 faces on which one look registers him (a margin of 0 or more), exact. */
 export function lookChance(modifier: number, from: SenseFrom, r10: number, target: number): number {
