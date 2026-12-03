@@ -27,8 +27,9 @@ import {
   type SeasonState, type StaffState, type Team, type TeamId,
 } from "@ff/contracts";
 import { isDay, type DayStep, type DayStepContext, type LeaguePeople } from "../season/people.js";
-import { BOARD_ERROR, POSITION_VALUE, STARTERS, WANTED, needAt, type Rate } from "../draft/board.js";
+import { POSITION_VALUE, STARTERS, WANTED, needAt, type Rate } from "../draft/board.js";
 import { seasonsIn } from "../draft/cutdown.js";
+import { marketError } from "./grades.js";
 import { DRAFT_DAYS } from "../draft/steps.js";
 import { aheadOptionsOf, aheadView, gmEvaluation, type AheadView } from "./ahead.js";
 import { capNumber, designatedIn, expireContract, isAfterJune1, liveIn, prorate, proration, releasePlayer, restructure, teamCapTotal, withCapHits } from "./money.js";
@@ -219,27 +220,16 @@ interface YearConfig extends LeagueYearConfig {
 
 // ---------- shared helpers ----------
 
-function normal(u1: number, u2: number): number {
-  return Math.sqrt(-2 * Math.log(1 - u1)) * Math.cos(2 * Math.PI * u2);
-}
+/** Scouting by tape (`LeagueYearConfig.veteranTape`; `grades.ts`). */
+export { TAPE_SEASONS } from "./grades.js";
 
 /**
- * Scouting by tape (`LeagueYearConfig.veteranTape`): a team's error grading a man is divided by
- * sqrt(1 + seasons / TAPE_SEASONS), his seasons in the league (`seasonsIn`). CHOSEN: 4, so a man with
- * four seasons is graded with about 0.71 of a rookie's error and one with twelve with half. Sized on one
- * seed (2037-40) and over 20 seasons on the four tuning seeds (the cap doc, 2026-11-28).
- */
-export const TAPE_SEASONS = 4;
-
-/**
- * A team's grade of a player this offseason: the truth plus its evaluator's error (as the draft board).
- * With `tape`, the error shrinks with his seasons in the league (`TAPE_SEASONS`); the draw is the same.
+ * A team's grade of a player this offseason: the truth plus its evaluator's error (as the draft board;
+ * `marketError`, the draw the camp read makes too). With `tape`, the error shrinks with his seasons in
+ * the league (`TAPE_SEASONS`); the draw is the same.
  */
 export function teamGrade(team: TeamId, p: PlayerState, skill: number, rate: Rate, seed: string, season: number, tape = false): number {
-  const sd = BOARD_ERROR.min + BOARD_ERROR.span * (1 - Math.max(0, Math.min(100, skill)) / 100);
-  const rng = createRng(seed, `market/${season}/${String(team)}/${String(p.bio.id)}`);
-  const error = sd * normal(rng.next(), rng.next());
-  return rate(p) + (tape ? error / Math.sqrt(1 + seasonsIn(p, season) / TAPE_SEASONS) : error);
+  return rate(p) + marketError(team, p, skill, seed, season, tape);
 }
 
 /** A team's win share in a finished season, 0..1 (0.5 when unknown). */

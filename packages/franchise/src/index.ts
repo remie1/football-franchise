@@ -97,11 +97,12 @@ export {
   type FreeAgentMove, type CompValue,
 } from "./draft/compensatory.js";
 export {
-  buildBoard, consensusBoard, choose, needAt, boardValue,
+  buildBoard, boardError, gradeSd, consensusBoard, choose, needAt, boardValue,
   BOARD_ERROR, CONSENSUS_ERROR, POSITION_VALUE, REPLACEMENT_GRADE, STARTERS, WANTED, CHOICE,
   type Rate, type Board, type ChooseInput,
 } from "./draft/board.js";
 export { runDraftDay, UDFA, type DraftDayInput, type DraftDayResult } from "./draft/draftDay.js";
+export { campRate, campViews, type CampRead } from "./draft/campRead.js";
 export { runCutdown, seasonsIn, LEAN_POINTS, NEWER_PLAYER_SEASONS, CLAIM_MARGIN, SAVING_MOST, STREET_MARGIN, SQUAD_VETERANS, type CoachLean, type CutdownInput } from "./draft/cutdown.js";
 export {
   draftSteps, turnYear, creditSeason, peopleFromSave, waiverOrderFrom, movesFromPeople, averagePerYear, headCoachEvaluation, reserveMoves, DRAFT_DAYS, type DraftStepsConfig, type TurnYearOptions,
@@ -128,6 +129,7 @@ export {
 export {
   leagueYearSteps, countsForComp, adjustedCap, marketWindow, teamGrade, TAPE_SEASONS, winShareOf, rookieReserve, LEAGUE_YEAR_DAYS, MARKET, type LeagueYearConfig,
 } from "./cap/leagueYear.js";
+export { marketError } from "./cap/grades.js";
 export { capForecast } from "./cap/forecast.js";
 export { CAP_LEANING, capLeaning, capPlan, floorShortfall, planWithFloor, presidentOf, teamCapPlan, type CapPlan } from "./cap/leaning.js";
 // ADR-087: players age, grow and get hurt (off unless runSeason's `players` switches them on).

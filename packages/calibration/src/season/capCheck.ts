@@ -157,6 +157,12 @@ export interface CapCheckInput {
    */
   readonly lowestPrice?: boolean;
   /**
+   * ADR-085 step 14's camp read (`DraftStepsConfig.campRead`): from camp on, cut-down day and the season's
+   * moves see each man as the team's scouts last graded him, with the spring's draws, made in the season
+   * before's run (`${seed}/${season - 1}`), shrunk by his tape when `veteranTape` is on. Absent or false, as before.
+   */
+  readonly campRead?: boolean;
+  /**
    * ADR-085 step 15 part 2: injured reserve and the season's signings (`DraftStepsConfig.injuredReserve`),
    * with the league file's reserve lists on the teams (`StandInOptions.reserve`). Needs `players.injuries`.
    * Absent or false, as before.
@@ -650,6 +656,8 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.streetMarket === true ? { streetMarket: true } : {}), ...(input.squadVeterans === true ? { squadVeterans: true } : {}),
         ...(input.aheadSeasons === true ? { aheadSeasons: true } : {}), ...(reserve ? { injuredReserve: true } : {}),
         ...(input.aheadRookieDeals === true ? { aheadRookieDeals: true } : {}),
+        // The camp read's draws are the spring's, made in the season before's run.
+        ...(input.campRead === true ? { campRead: { springSeed: `${input.seed}/${season - 1}`, ...(input.veteranTape === true ? { tape: true } : {}) } } : {}),
       },
       ...players,
       ...coachingSteps,

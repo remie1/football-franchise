@@ -36,6 +36,7 @@ import type { MedicalRead } from "../cap/medicalRead.js";
 import type { LowestPrice } from "../cap/negotiation.js";
 import { draftOrder, draftPicks, settleConditions } from "./order.js";
 import { placeSeasonEnding, reserveSeasonEnd, reserveWeek } from "./reserve.js";
+import { campViews, type CampRead } from "./campRead.js";
 import { teamsPlayingNextWeek, type PlayerStepsConfig } from "../players/steps.js";
 
 export const DRAFT_DAYS = {
@@ -95,6 +96,13 @@ export interface DraftStepsConfig {
    * least is above his minimum turns their pay down. Absent = none.
    */
   lowestPrice?: LowestPrice;
+  /**
+   * ADR-085 step 14's camp read (`./campRead.ts`; default absent): from camp on, cut-down day and the
+   * season's moves see each man as the team's scouts last graded him (its draft board's draw for a man
+   * drafted this season, its spring's grade for the rest) on top of the view ahead, instead of his true
+   * rating. The caller hands in the spring's seed.
+   */
+  campRead?: CampRead;
 }
 
 export function headCoachEvaluation(team: TeamId, people: LeaguePeople): number {
@@ -179,7 +187,8 @@ export function draftSteps(config: DraftStepsConfig): DayStep[] {
         // him; the depth charts stay on today's ratings.
         ahead.setToday({ at: ctx.day, people: before, rules: ctx.rules });
         const cut = runCutdown(before, {
-          season: ctx.season, rules: ctx.rules, rate: config.rate, rateFor: (t) => ahead.forTeam(t), at: ctx.day, cap: capOf(ctx.rules),
+          season: ctx.season, rules: ctx.rules, rate: config.rate, rateFor: campViews(config.campRead, ahead, before, ctx.season, scouting),
+          at: ctx.day, cap: capOf(ctx.rules),
           ...(config.lean ? { lean: config.lean } : {}), ...(config.priceList ? { priceList: config.priceList } : {}),
           ...(config.streetMarket ? { streetMarket: true } : {}), ...(config.squadVeterans ? { squadVeterans: true } : {}),
           ...(config.medicalRead ? { medicalRead: config.medicalRead } : {}),
@@ -195,8 +204,8 @@ export function draftSteps(config: DraftStepsConfig): DayStep[] {
  * ADR-085 step 15 part 2: the week's moves on and off injured reserve and the season's signings
  * (`reserveWeek`), as the players' week runs them (`PlayerStepsConfig.rosterMoves`): on each week's
  * last day, for the teams with a game next week (none: nothing to do), judged by `ahead` (the view
- * the cut-down judges by, set to today) and priced as the cut-down prices. `unfilled` is the players'
- * lineup rule, for the side checks and the emergency signings.
+ * the cut-down judges by, set to today, through the camp read when it is on) and priced as the cut-down
+ * prices. `unfilled` is the players' lineup rule, for the side checks and the emergency signings.
  */
 export function reserveMoves(
   config: DraftStepsConfig, ahead: AheadView, unfilled?: PlayerStepsConfig["unfilled"],
@@ -207,7 +216,8 @@ export function reserveMoves(
     ahead.setToday({ at: ctx.day, people, rules: ctx.rules });
     return reserveWeek(people, {
       at: ctx.day, season: ctx.season, rules: ctx.rules, state: ctx.state, seed: ctx.seed, rate: config.rate,
-      rateFor: (t) => ahead.forTeam(t), cap: config.cap ?? flatCap(ctx.rules), playing,
+      rateFor: campViews(config.campRead, ahead, people, ctx.season, config.scouting ?? headCoachEvaluation),
+      cap: config.cap ?? flatCap(ctx.rules), playing,
       ...(config.lean ? { lean: config.lean } : {}), ...(config.priceList ? { priceList: config.priceList } : {}),
       ...(config.streetMarket ? { streetMarket: true } : {}), ...(unfilled ? { unfilled } : {}),
       ...(config.medicalRead ? { medicalRead: config.medicalRead } : {}),
