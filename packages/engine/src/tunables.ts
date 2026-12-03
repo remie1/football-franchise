@@ -3768,7 +3768,7 @@ export interface LatePenaltyTunables {
 
 /** 2.2: what a NEVER man's arrival leaves him; `LITERAL` (no desperation throw on that tick) is arm J9, information only. */
 export type NeverReading = "NO_CHOICE" | "LITERAL";
-/** 2.2: what the LATE read penalty counts; `REGISTERED_ONLY` (the status kept physical) is arm J8, information only. */
+/** 2.2: the status the pocket's read penalty reads; `REGISTERED_ONLY` (a second status over registered threats, the published one kept physical) is arm J8, information only. */
 export type ReadPenaltyReading = "PHYSICAL" | "REGISTERED_ONLY";
 /** 2.2 (AM-20 `seen`): `QB_HIT.seen` for a live man from his registration; a blocked catcher's is `pocket.outs.caughtSeen`. */
 export type SightSeen = "FROM_SIGHT";

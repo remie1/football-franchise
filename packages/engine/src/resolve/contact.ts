@@ -3,8 +3,9 @@
  *
  * Pure functions with no generator of their own: the caller draws the dice on the play's fork
  * labels (`.../rush/t<tick>/<rusherId>:contest` for the play's first contact, `:contest2` after the
- * play's first shed; plan §2.2 item 3) and hands the faces in, so every function here is a closed
- * form of its inputs and is tested as one.
+ * play's first shed; plan §2.2 item 3; `.../rush/t<tick>/<rusherId>:dodge` and
+ * `.../rush/t<tick>/<quarterbackId>:dodge:<rusherId>` for a SIDESTEP's dodge, plan §2.4) and hands
+ * the faces in, so every function here is a closed form of its inputs and is tested as one.
  *
  *  - `arrivalContest`: the hit, default D11. The rusher rolls d100 + tackling/5 + speed/5, the
  *    quarterback d100 + strength/5 + agility/5, each rating read through `getAttr` by its registry
@@ -74,8 +75,9 @@ export interface ContactFacts {
   readonly approach: RushApproach;
   readonly from: ContactFromClass;
   /**
-   * Whether the quarterback had seen him: true on every contact without ADR-089 step 7's sight; under
-   * it (plan §2.2), whether he had registered the man (a blocked catcher: step 6's `caughtSeen` leaf).
+   * Whether the quarterback had seen him: true on every contact without ADR-089 step 7's sight,
+   * except a blocked catcher under step 6's `caughtSeen` UNSEEN_IF_UNREGISTERED (P21); under it (plan
+   * §2.2), whether he had registered the man (a blocked catcher: step 6's `caughtSeen` leaf).
    */
   readonly seen: boolean;
   /**
@@ -110,15 +112,16 @@ export function tiltOf(facts: ContactFacts, tilts: ContactTiltsTunables): Contac
   }
 }
 
-/** The two d100 faces of one rated contest, drawn by the caller on the contest's fork label. */
+/** The two d100 faces of one rated contest or of a SIDESTEP's dodge (`dodgeContest`), drawn by the caller on its fork labels. */
 export interface ContestRolls {
   readonly rusher: number;
   readonly quarterback: number;
-  /** The fork label the rusher's face was drawn on (`.../rush/t<tick>/<rusherId>:contest`). */
+  /** The fork label the rusher's face was drawn on (`.../rush/t<tick>/<rusherId>:contest`, or `:dodge` for `dodgeContest`). */
   readonly rngLabel: string;
   /**
    * The fork label the quarterback's face was drawn on, its own (`.../rush/t<tick>/<quarterbackId>:contest:<rusherId>`,
-   * AM-5's pattern): ADR-004's audit key is one label a roll, so the two faces never share one.
+   * or `.../rush/t<tick>/<quarterbackId>:dodge:<rusherId>` for `dodgeContest`, AM-5's pattern):
+   * ADR-004's audit key is one label a roll, so the two faces never share one.
    */
   readonly quarterbackRngLabel: string;
 }

@@ -2,11 +2,14 @@
  * ADR-089 step 7, the first half (step-7 plan §2.1 to §2.9): HIS SIGHT, under `pocket.sight` only.
  *
  * Every function here is reached only when the play's rules carry the sight block with a part on
- * (`sim/passPlay.ts` builds a `SightBook` then and only then), so `legacy`, every bundle of steps 1
+ * (`sim/passPlay.ts` builds a `SightBook` under LOOKS, ONE_ROLL, the alarm or SIDESTEP only;
+ * FIRST_LOOK alone builds none, and the slide, the tie, the step-up sizing, the contact choice and
+ * the signs alone build none and call only their own functions), so `legacy`, every bundle of steps 1
  * to 6, kind T, shape L and P-18c's all-off tree (an empty sight block, the feel at the truth) call
  * nothing in this file. The parts the plan names land commit by commit; a tree carrying a part that
  * has not landed yet is refused when the play starts (`assertStep7Built`), never played as if the
- * part were off.
+ * part were off. `assertStep7Built` is also reached on a tree with only the feel block, which it
+ * refuses (§2.12 to §2.15).
  *
  * 2.1, SIGHT BY LOOKS (AM-4; the owner's word of 2026-10-31T01:44:06Z: "there should be multiple
  * awareness rolls. Yes, at the snap. But at other points along the way."). A look is one d100 on the
@@ -42,10 +45,11 @@
  *
  * 2.2, REGISTRATION'S READERS (AM-20 `latePenalty`, `never`, `readPenalty`, `seen`; ADR:486-499,
  * :651-652, :793). Under the book a reader of the tick's threats reads the men he has registered
- * (`SightBook.sees`: registered by a look or his push window, and not since come round behind
- * unregistered), by the truth of their times: must act's first minimum (`mustActThreat`, both call
- * sites), so a LATE man sets must act on the tick he is registered and a man never registered sets it
- * only by his arrival; the pick's urgency, its climb lane and `noClimbLaneBonus` (`rankResponses`);
+ * (`SightBook.sees`: registered by a look, by the one roll (a LATE roll's man from his half second; a
+ * bull rusher EARLY at his creation with no roll) or by his push window, and not since come round
+ * behind unregistered), by the truth of their times: must act's first minimum (`mustActThreat`, both
+ * call sites), so a LATE man sets must act on the tick he is registered and a man never registered sets
+ * it only by his arrival; the pick's urgency, its climb lane and `noClimbLaneBonus` (`rankResponses`);
  * the escape roll's side term (10 a registered live threat on the side, 15 a man he has not
  * registered there, live or blocked, so no man is in both); and the catcher's order (`sim/outs.ts`).
  * Before the reads (plan §2's tick order, step 3), `sightReadsOf` gives must act's registered part,
@@ -63,7 +67,8 @@
  * registers him (`alarmMomentOf`): the snap look's on his first tick (`clock.firstTick`; the owner's
  * "Yes, at the snap"), a beat look's on the tick he enters the list (s + 0.5), a top-of-tick look's on
  * that tick, and a bull rusher's on the first status tick after his push window's first report (w +
- * 0.5, so t_b - 0.5 when t_b is 1.5 s or later, else t_b), whether or not his threat is built yet. None
+ * 0.5, so t_b - 0.5 when t_b is 1.5 s or later, else t_b; at t_b 0.5 the window reports nothing, so a
+ * beat look's moment, 1.0, applies), whether or not his threat is built yet. None
  * for a man registered LATE, none for a registration after he came round behind (a pending alarm is
  * dropped there), and under `men: WON_REP` (arm J2RW) none for a man whose registering threat no won
  * rep created. An alarm due while his man is off the tick's list (his threat retired or reset) waits
@@ -79,7 +84,9 @@
  *
  * 2.4, SIDESTEP, "MAKE HIM MISS" (AM-20 `sidestep`; P15; ADR:834 as changed at ADR:3038). Once a play,
  * against a man he has registered with the grade EARLY whose approach is FREE, ARC or THROUGH and who
- * is within 1.0 s and not yet there (`sidestepOpen`), never on a tick that already ran a contest. It
+ * is within 1.0 s (AM-20 `sidestep`, filing.md:871; for a pick before contact the build reads it as
+ * 0 < r10 <= 10, not yet there, readings item 9; at contact, 2.7, plan.md:201, no window test)
+ * (`sidestepOpen`), never on a tick that already ran a contest. It
  * is offered where the alarm's table names it (ARC's row only with the climb lane shut,
  * `rankApproachTable`), at the alarm against the alarm's own man and at must act against the man who
  * set it; where no table applies (arm J3's must act) at its own appeal, beside today's four
@@ -488,7 +495,7 @@ export type SightGrade = "EARLY" | "LATE";
 
 /** What a reader asks of his sight (the book answers it; a test may hand in its own). */
 export interface SightView {
-  /** Whether he has registered this man now: by a look or his push window, and not since come round behind unregistered. */
+  /** Whether he has registered this man now: by a look, by the one roll (a LATE roll's man from his half second) or by his push window, and not since come round behind unregistered. */
   sees(rusher: PlayerId): boolean;
   /** The grade he registered this man with (`SightGrade`: the first registering look's, under ONE_ROLL set anew after a return), `undefined` before any. */
   gradeOf(rusher: PlayerId): SightGrade | undefined;
@@ -522,7 +529,7 @@ export interface SightReadsArgs<T extends ArrivalClock> {
   /** The tick's threat list, as `POCKET_STATUS` read it (the list must act reads after the reads). */
   readonly threats: readonly T[];
   readonly sight: SightView;
-  /** Must act stood when the last tick ended, so this tick is not must act's own tick. */
+  /** Must act's threat part stood when the last tick ended, so this tick is not must act's own tick (a count already standing does not make it stand). */
   readonly mustActStood: boolean;
   /** The status the tick published. */
   readonly published: PocketStatusRung;
@@ -560,13 +567,15 @@ export interface SightReads<T extends ArrivalClock> {
  *    read on the list must act reads after the reads, and the reads change neither that list nor his
  *    registration, so the tick's must act takes its first minimum from here (the rebuild after a
  *    shed takes its own, `sim/contactTick.ts`).
- *  - The LATE read penalty (ADR:793; AM-20 `latePenalty`), CHOSEN as read here: on must act's own tick
- *    (must act did not stand when the last tick ended, under `PER_RUSHER`), when the threat that sets
- *    it is LATE, his read capacity is `latePenalty.readCapacityDelta` lower (one read), through the
- *    pocket's own read-penalty mechanism. None when an EARLY man sets it, when only an arrival he did
- *    not register or the count sets it, on the later ticks it stands, or when the threat that sets it
- *    after a shed is one only the rebuild sees (`sim/contactTick.ts`): that tick's reads are already
- *    spent, and on the next tick must act stood when the last tick ended, so it never carries one.
+ *  - The LATE read penalty (ADR:793; AM-20 `latePenalty`), CHOSEN as read here: on must act's own
+ *    tick (the first tick its threat part stands, the move branch's gate, ADR:489: its threat part
+ *    did not stand when the last tick ended, under `PER_RUSHER`; a count already standing does not
+ *    stop the penalty), when the threat that sets it is LATE, his read capacity is
+ *    `latePenalty.readCapacityDelta` lower (one read), through the pocket's own read-penalty
+ *    mechanism. None when an EARLY man sets it, when only an arrival he did not register, or only the
+ *    count, sets it, on the later ticks its threat part stands, or when the threat that sets it after
+ *    a shed is one only the rebuild sees (`sim/contactTick.ts`): that tick's reads are already spent,
+ *    and on the next tick its threat part stood when the last tick ended, so it never carries one.
  *  - The status the read penalty reads (AM-20 `readPenalty`): the published status under PHYSICAL;
  *    under REGISTERED_ONLY (arm J8, information only) a second status with the tick's own counter and
  *    band floor and the arrival floor over registered threats, while `POCKET_STATUS` stays physical.
@@ -747,6 +756,7 @@ export function rankApproachTable(a: ApproachTableArgs): SightResponseAppeal[] {
     scored.push({ response, appeal });
   }
   if (a.throwawayAvailable) scored.push({ response: "THROWAWAY", appeal: appealFrom(a.tunables, a.qb, movement.appeal.throwaway, a.urgency) });
+  // Never reached on a tree `pocketRulesOf` takes: `checkAlarm` (sim/pocketRules.ts) refuses a table that names no HOLD (ADR-089:831), and the loop above never skips HOLD's row.
   if (scored.length === 0) throw new Error("@ff/engine: an approach table with no option open (every filed table names HOLD)");
   return [...scored].sort((x, y) => y.appeal - x.appeal);
 }
@@ -778,7 +788,7 @@ const SIDESTEP_APPROACHES: ReadonlySet<ThreatApproach> = new Set<ThreatApproach>
 /** What `sidestepOpen` reads. */
 export interface SidestepOpenArgs {
   readonly sidestep: SidestepTunables;
-  /** His sight: the book (by looks, or by the first look's moment with no registration). */
+  /** His sight: the book (by looks, by the one roll, or by the first look's moment under FIRST_LOOK or with no registration; a bull rusher by his push window). */
   readonly sight: SightView;
   /** The man a SIDESTEP would be against, as the pick's list holds him. */
   readonly threat: { readonly rusher: PlayerId; readonly etaTick: number; readonly approach?: ThreatApproach };
@@ -799,13 +809,14 @@ export interface SidestepOpenArgs {
  * never on a tick that already ran a contest (CHOSEN: no SIDESTEP after a contest drawn on its tick, so
  * no label is drawn twice); his approach FREE, ARC or THROUGH; registered now, with the grade EARLY (the
  * first registering look's, kept after a return; under ONE_ROLL his registration's after a return,
- * `SightBook.gradeOf`); and within the window and not yet there,
- * 0 < r10 <= 10 in whole tenths of his true time (2.12's guess is not built). No die.
+ * `SightBook.gradeOf`); and within 1.0 s (AM-20 `sidestep`, filing.md:871), which for a pick before
+ * contact the build reads as 0 < r10 <= 10 in whole tenths of his true time, not yet there (readings
+ * item 9; 2.12's guess is not built). No die.
  *
- * 2.7 (AM-20 `contactChoice`: "SIDESTEP where eligible"): at contact (`atContact`) the same rule but
- * the window, which he has reached: he is there, and the contact choice offers SIDESTEP to a man at
- * contact (plan §2.7 and §2.19's contact rows), so "within 1.0 s and not yet there", the rule for a
- * pick before contact, is not read there (CHOSEN).
+ * 2.7 (AM-20 `contactChoice`: "SIDESTEP where eligible"; plan.md:201 offers SIDESTEP "at contact
+ * (2.7)"): at contact (`atContact`) the same rule but the r10 test: a man at contact is within 1.0 s,
+ * and the 0 < r10 window (not yet there) is the build's reading for a pick before contact (readings
+ * item 9), so skipping that test at contact is the build's choice (CHOSEN).
  */
 export function sidestepOpen(a: SidestepOpenArgs): boolean {
   if (a.used || a.contested) return false;
@@ -1015,9 +1026,9 @@ export interface StepUpMan {
  * into an unregistered THROUGH brings that rusher to the next tick"), so it arises only under a
  * registration that rolls (LOOKS or ONE_ROLL). NONE: a registered THROUGH man (he shuts the FRONT lane, so a step-up meets him only under
  * the INTERIOR lane, by alignment), a THROUGH man he dodged (from BEHIND, so the climb is not into
- * him), and an INTERIOR man who is neither ARC nor THROUGH, as today. A threat with no approach is
- * walked by its alignment, as today (none arises under the sight block, whose trees label every
- * threat). No die.
+ * him; the build's reading, CHOSEN, readings item 19), and an INTERIOR man who is neither ARC nor
+ * THROUGH, as today. A threat with no approach is walked by its alignment, as today (none arises
+ * under the sight block, whose trees label every threat). No die.
  */
 export function stepUpWalkOf(sizing: StepUpSizingTunables, man: StepUpMan): StepUpWalkKind {
   switch (sizing.walk) {
@@ -1184,7 +1195,7 @@ interface RusherSight {
   alarmByPush: boolean;
   /** 2.3: a won rep created a threat of his (the line battle's or a late block's, `noteCreation`): `men: WON_REP` reads it. */
   wonRep: boolean;
-  /** The tick of his latest threat's creation (`noteCreation`), so an alarm due on that tick falls on the next one. */
+  /** The tick of his latest threat's creation (`noteCreation`), so an alarm due on that tick whose man is not on the pick's list yet falls on the next one (`alarmsDue`). */
   createdAt: number | undefined;
   /** 2.9: a one roll put him LATE more than half a second out: he is registered LATE on the first tick he is within it. */
   pendingLate: boolean;
@@ -1276,7 +1287,7 @@ export class SightBook implements SightView {
     return s;
   }
 
-  /** Whether a look has registered him (or his push window), and he has not since come round behind unregistered. */
+  /** Whether a look, the one roll (a LATE roll's man from his half second) or his push window has registered him, and he has not since come round behind unregistered. */
   isRegistered(rusher: PlayerId): boolean {
     return this.men.get(String(rusher))?.registered === true;
   }

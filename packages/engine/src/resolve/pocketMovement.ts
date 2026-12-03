@@ -19,7 +19,9 @@
  * recognisable:
  *
  *   - a statue with high poise stands in and throws (standIn appeal is poise
- *     and patience; escape appeal is mobility he does not have);
+ *     and patience, though under pocket.sight.signs, plan section 2.8, poise
+ *     leaves this appeal and stays on the die: sim/sight.ts's holdAppealUnderSigns;
+ *     escape appeal is mobility he does not have);
  *   - a mobile quarterback escapes — but only when the climb lane is gone,
  *     which is exactly what interior penetration takes away;
  *   - a panicky one is pushed off index 0 by a bad roll and bails into a worse

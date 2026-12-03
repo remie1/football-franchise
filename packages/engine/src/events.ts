@@ -214,8 +214,12 @@ export type QbHitPhase = ContractsQbHitPhase;
 /**
  * A `QB_HIT` payload as P7 writes it, in its key order. `rollRef` is the `arrival_contest` CHECK
  * behind a SHED or a SACK (absent on ARRIVAL and THROWING); `approach`, `from` and `seen` are on
- * every hit under `pocket-1` (`seen` true on every hit without ADR-089 step 7's sight; under it,
- * false for a man he had not registered, plan §2.2; under the one roll that live clause is P21r's,
+ * every hit under `pocket-1` (`seen` true on every hit without ADR-089 step 7's sight (a registration
+ * that rolls, LOOKS or ONE_ROLL), except a blocked catcher he had not registered under step 6's
+ * `caughtSeen` UNSEEN_IF_UNREGISTERED (P21; only a tree with no sight block carries it); under it,
+ * false for any man he had not registered, plan §2.2: a live man by his registration, a blocked
+ * catcher by that leaf, which the sight holds to UNSEEN_IF_UNREGISTERED (ruling G); under the one
+ * roll that live clause is P21r's,
  * "sight by looks or the one roll", and waits on it, ruling F). `contactSeconds` is D21's contact time, seconds
  * from the snap (`sim/contactBook.ts`).
  */

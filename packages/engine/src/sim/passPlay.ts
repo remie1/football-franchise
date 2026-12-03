@@ -738,9 +738,11 @@ export function simulatePassPlayWith(
   const readBook = looks === undefined && oneRoll === undefined ? undefined : sightBook;
   const readings: SightReadings | undefined = looks ?? (oneRoll === undefined ? undefined : ONE_ROLL_READERS);
   /**
-   * ADR-089 step 7 (plan §2.2; AM-20 `latePenalty`): must act stood when the last tick ended (that
-   * tick's own value, or the rebuild's after a shed; false on a tick out of the pocket), so a tick on
-   * which it stands while this is false is must act's own tick. Read and written under the book only.
+   * ADR-089 step 7 (plan §2.2; AM-20 `latePenalty`): must act's threat part stood when the last tick
+   * ended (that tick's own value; after a shed at the contact site, the rebuild's; a shed at a pick,
+   * a caught escape's or a lost dodge's, runs no rebuild, so the tick's own value stands; false on a
+   * tick out of the pocket), so a tick on which it stands while this is false is must act's own tick;
+   * a count already standing does not stop it. Read and written under `readBook` only.
    */
   let mustActStood = false;
 
@@ -1738,9 +1740,12 @@ export function simulatePassPlayWith(
    * man, and every other EDGE man who is not THROUGH): the sized delay, cut to end at the clock's last
    * tick so that no one is retired (`stepUpDelayed`), published DELAYED keeping the threat's own
    * `rollRef`, his contact time moved with it, and his pressure reset as today. NEXT_TICK (a THROUGH
-   * man he has not registered, so under a registration that rolls only, LOOKS or ONE_ROLL;
-   * `stepUpNextTick`): one tick from now,
-   * re-published TRAVELLING, his contact time sooner by the same seconds. NONE: left as he is. A
+   * man he has neither registered nor dodged, so under a registration that rolls only, LOOKS or
+   * ONE_ROLL; `stepUpNextTick`): one tick from now, re-published TRAVELLING, his contact time sooner by
+   * the same seconds. NONE: left as he is: a registered THROUGH man, an INTERIOR man neither ARC nor
+   * THROUGH, and a THROUGH man he dodged (`dodgedMen`), who comes from behind him (ADR:375), even when
+   * no look has registered him again: the build's reading (CHOSEN, readings item 19), where AM-20
+   * `stepUp` (filing.md:869) and plan.md:226 bring every unregistered THROUGH man to the next tick. A
    * record the walk leaves where it was is not published again. No die.
    */
   const walkSized = (sizing: StepUpSizingTunables, seconds: number): void => {
