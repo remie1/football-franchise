@@ -277,6 +277,9 @@ describe("ADR-089 step 7: the petitions are not in contracts, each read per leaf
     // The order: P13 out, P13's words; P13 in and P13r out, P13r's; both in and P21r out, P21r's.
     expect(refusalUnder(tree, { ...GRANTED_S7, P13: false, P13r: false, P21r: false })).toBe(ONE_ROLL_GATE);
     expect(refusalUnder(tree, { ...GRANTED_S7, P13r: false, P21r: false })).toBe(P13R_GATE);
+    // Right after P13's check, before the later leaves: on J10's whole block, with the slide's and the sidestep's petitions out too, P13r's words, then P21r's.
+    expect(refusalUnder(J10_TUNABLES, { ...GRANTED_S7, P13r: false, P14: false, P15: false })).toBe(P13R_GATE);
+    expect(refusalUnder(J10_TUNABLES, { ...GRANTED_S7, P21r: false, P14: false, P15: false })).toBe(P21R_GATE);
     // Under the build's own petitions step 6's P21 comes first (the tree is on J0's outs block, ruling G).
     expect(refusalUnder(tree)).toBe(P21_GATE);
     expect(shapeS(tree).sight?.registration).toBe(ONE_ROLL_FILED);
