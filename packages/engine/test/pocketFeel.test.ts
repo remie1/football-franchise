@@ -38,17 +38,27 @@
  *    his pocketFeel, read by registry id; JF1 with every miss 0 plays J0 event for event under both
  *    readings (the owner's "checked to play exactly like the first half when the guess equals the truth",
  *    J.8 item 4, ADR:4204); J0 with the feel at the truth is J0, with no `:feel`; some JF1 plays part from
- *    J0; the same seed, the same stream (rule 4); refused by P22 when it is withheld and by name under
- *    ONE_ROLL (W12(a)), FIRST_LOOK and no registration, the recorder untouched.
+ *    J0; the same seed, the same stream (rule 4), `:feel` CHECKs among them; refused by P22 when it is
+ *    withheld and by name under ONE_ROLL (W12(a)), FIRST_LOOK and no registration, the recorder untouched.
+ * 7. Must act reads his guess, shown in play at both sites (R19 tests-1), on H0's tree (c10 5, PER_RUSHER;
+ *    on the shape-S tree must act never reads it): plan 2.12's test, holding into a registered man's arrival
+ *    falls from pocketFeel 30 to 70 under TO_THE_TENTH where J0 has none; and a pin of each site, with every
+ *    man's miss fixed through the seam, the plays that first part from J0 at the tick's own must act and at
+ *    the rebuild after a contact (`rebuiltTick`). Each pin fails when its site alone reads the truth: the
+ *    two mutants' diffs and their failing logs are kept under `step7/build/logs/part-2.13/mutants/`.
  *
  * Ratings are named by registry id (pocketFeel). The counts each test asserts a floor for are MEASURED on
- * these seeds and books (2026-12-05, `step7/build/logs/part-2.12/measure/run3/measure.log`; the step-7
- * build note part-2.12 keeps the counting command).
+ * these seeds and books (2026-12-05, `step7/build/logs/part-2.12/measure/run3/measure.log`, and for section
+ * 7 and the determinism test `step7/build/logs/part-2.13/measure/run2/measure.log`; the step-7 build notes
+ * part-2.12 and part-2.13 keep the counting commands).
  */
 import { describe, expect, it, vi } from "vitest";
 
-/** 2.12's zero-miss check: while `zero` is set, every `:feel` draw keeps its die and label and reports a miss of 0. */
-const H = vi.hoisted(() => ({ zero: false }));
+/**
+ * 2.12's zero-miss check and section 7's fixed miss: while `zero` is set, every `:feel` draw keeps its die and
+ * label and reports a miss of 0; while `fixed` is set, it reports that miss on every man, with P22's band for it.
+ */
+const H = vi.hoisted(() => ({ zero: false, fixed: undefined as number | undefined }));
 
 vi.mock("../src/sim/feel.js", async (importOriginal) => {
   const real = await importOriginal<typeof import("../src/sim/feel.js")>();
@@ -56,7 +66,8 @@ vi.mock("../src/sim/feel.js", async (importOriginal) => {
     ...real,
     drawFeel: (ctx: import("../src/sim/feel.js").FeelContext) => {
       const check = real.drawFeel(ctx);
-      return H.zero ? { ...check, margin: 0, band: "EXACT" as const } : check;
+      if (H.zero) return { ...check, margin: 0, band: "EXACT" as const };
+      return H.fixed === undefined ? check : { ...check, margin: H.fixed, band: real.feelBand(H.fixed) };
     },
   };
 });
@@ -416,10 +427,15 @@ describe("ADR-089 step 7, 2.12: the integer test, in whole tenths, never a float
       for (const [t10, e] of ties) {
         expect(guessWithin("AT_MOST_HALF", t10, e, bound)).toBe(true);
         expect(guessWithin("AT_MOST_HALF", t10, e + 1, bound)).toBe(false);
-        // The integer test decides each; what a float build would say is not read.
-        expect(typeof floatGuessAtMost(t10, e, bound)).toBe("boolean");
       }
+      // The integer test decides each tie, and a float build happens to agree at all eleven: no AT_MOST_HALF tie
+      // is float-decided (2.5 x (1 - 0.8) is 0.4999999999999999 and 5 x (1 - 0.8) is 0.9999999999999998, each
+      // within its bound, as the integer test says).
+      const floatDecided = ties.filter(([t10, e]) => floatGuessAtMost(t10, e, bound) !== guessWithin("AT_MOST_HALF", t10, e, bound));
+      expect(floatDecided).toEqual([]);
     }
+    expect(2.5 * (1 - 0.8)).toBe(0.4999999999999999);
+    expect(5 * (1 - 0.8)).toBe(0.9999999999999998);
   });
 
   it("the two readings part exactly where the product is above 100 x the bound and his guess to the tenth is not", () => {
@@ -1116,7 +1132,8 @@ describe("ADR-089 step 7, 2.12: his guess in play (arm JF1)", () => {
     expect(parted.AT_MOST_HALF).toBeGreaterThan(0);
   });
 
-  it("the same seed gives the same stream and the same records (rule 4)", () => {
+  it("the same seed gives the same stream and the same records (rule 4), with :feel CHECKs among them", () => {
+    let felt = 0;
     for (const tree of TREES) {
       for (const [fixture, build] of tree.fixtures.slice(0, 6)) {
         for (let i = 0; i < 3; i++) {
@@ -1127,9 +1144,12 @@ describe("ADR-089 step 7, 2.12: his guess in play (arm JF1)", () => {
           const b = playS7(state, declared, seed, tree.jf1);
           expect(same(a.events, b.events)).toBe(true);
           expect(JSON.stringify(a.records)).toBe(JSON.stringify(b.records));
+          felt += feelsOf(a.records).length;
         }
       }
     }
+    // MEASURED on these 36 pairs (`step7/build/logs/part-2.13/measure/run2/measure.log`): 5 `:feel` CHECKs.
+    expect(felt).toBeGreaterThan(0);
   });
 
   it("refused before the first die: by P22 when it is withheld, by the gate under the build's own petitions, and by name under ONE_ROLL (W12(a)), FIRST_LOOK and no registration, the recorder untouched", () => {
@@ -1163,5 +1183,211 @@ describe("ADR-089 step 7, 2.12: his guess in play (arm JF1)", () => {
     expect(playUnder(withStep7(S7W_TUNABLES, { feel: FEEL_GUESS }))).toThrow(PocketRulesError);
     expect(playUnder(withStep7(S7W_TUNABLES, { feel: FEEL_GUESS }))).toThrow("the feel block (pocket.feel) without the sight block (pocket.sight)");
     expect(r.records).toEqual([]);
+  });
+});
+
+// --- 7. must act reads his guess, at both sites (R19 tests-1) -------------------------------------------
+
+/**
+ * Seeds a fixture for section 7, on H0's tree (CHOSEN). On J0's block a hold into the arrival is rare: an alarm
+ * due on a tick moves him whatever his guess (folded into must act's pick, or sounding as its own pick), so a
+ * hold needs a tick with no alarm due, a man he has registered inside the half second, and a miss long enough
+ * to put that man outside it. Section 6's 20 seeds a fixture find too few.
+ */
+const MUST_ACT_SEEDS = 400;
+/** Must act's half second in whole tenths on H0's tree, read from the tree by the guess's own rule (c10). */
+const H0_C10 = guessRuleOf(H0_JF1, "TO_THE_TENTH", () => 0).halfTenths;
+
+/** Each event's tick: the last TICK's at or before it (0 before the first). */
+function ticksOf(events: readonly MatchEventEnvelope[]): readonly number[] {
+  let tick = 0;
+  return events.map((e) => {
+    if (e.event.type === "TICK") tick = e.event.payload.tick;
+    return tick;
+  });
+}
+/** He acts: a `pocket_movement` CHECK (must act's pick, an alarm's, a contact's choice) or a decision other than HOLD. */
+const actsOn = (e: MatchEventEnvelope | undefined): boolean =>
+  e !== undefined &&
+  ((e.event.type === "QB_DECISION" && e.event.payload.choice !== "HOLD") || (e.event.type === "CHECK" && e.event.payload.checkKind === "pocket_movement"));
+/** Must act's pick on `tick`: the `pocket_movement` CHECK on `t<tick>:movement`. */
+const movementPickOn = (e: MatchEventEnvelope | undefined, tick: number): boolean =>
+  e !== undefined &&
+  e.event.type === "CHECK" &&
+  e.event.payload.checkKind === "pocket_movement" &&
+  e.event.payload.roll.rngLabel.endsWith(`/t${tick.toFixed(1)}:movement`);
+/** Whether he acts on `tick` in a stream. */
+const actsOnTick = (events: readonly MatchEventEnvelope[], tick: number): boolean => {
+  const ticks = ticksOf(events);
+  return events.some((e, k) => ticks[k] === tick && actsOn(e));
+};
+/** The first index at which two streams differ, -1 when they are the same. */
+function firstPart(a: readonly MatchEventEnvelope[], b: readonly MatchEventEnvelope[]): number {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) if (JSON.stringify(a[i]) !== JSON.stringify(b[i])) return i;
+  return -1;
+}
+
+/** A tick on which he held into a registered man's arrival, and the man. */
+interface HoldIntoArrival {
+  readonly tick: number;
+  readonly rusher: string;
+}
+/**
+ * The ticks in the pocket on which he holds into a registered man's arrival: he takes no action on the tick
+ * (its decision is HOLD), a man he has registered by then (the `:feel` for that man drawn before that
+ * decision, and the last look at that man before it not a miss, since a man who came round behind is
+ * unregistered until a look registers him again) has a true time left within must act's half second,
+ * 0 < t10 <= c10 by that man's latest `RUSH_THREAT` before the decision, and that man arrives before the
+ * quarterback next acts. Read by the truth, must act would have moved him on that tick.
+ */
+function holdsIntoArrival(play: Step7Play, c10: number): readonly HoldIntoArrival[] {
+  const events = play.events;
+  const ticks = ticksOf(events);
+  const feltAt = new Map<string, number>();
+  for (const r of play.records) if (r.kind === "pocketFeel" && !feltAt.has(String(r.payload.actors[1]))) feltAt.set(String(r.payload.actors[1]), r.at.seq);
+  const holds: HoldIntoArrival[] = [];
+  for (const tick of events.flatMap((e) => (e.event.type === "TICK" ? [e.event.payload.tick] : []))) {
+    const first = ticks.indexOf(tick);
+    // Out of the pocket from his pursuit or scramble on.
+    if (events.slice(0, first).some((e) => e.event.type === "QB_PURSUIT" || (e.event.type === "QB_DECISION" && e.event.payload.choice === "SCRAMBLE"))) break;
+    if (events.some((e, k) => ticks[k] === tick && actsOn(e))) continue;
+    const at = events.findIndex((e, k) => ticks[k] === tick && e.event.type === "QB_DECISION");
+    if (at === -1) continue;
+    const decisionSeq = events[at]!.seq;
+    const latest = new Map<string, MatchEventEnvelope>();
+    for (const e of events.slice(0, at)) if (e.event.type === "RUSH_THREAT") latest.set(String(e.event.payload.rusher), e);
+    for (const [rusher, e] of latest) {
+      if (e.event.type !== "RUSH_THREAT" || e.event.payload.state === "ARRIVED" || e.event.payload.state === "RESET") continue;
+      const felt = feltAt.get(rusher);
+      if (felt === undefined || felt > decisionSeq) continue;
+      const lastLook = play.records.filter((r) => r.kind === "pocketSense" && String(r.payload.actors[1]) === rusher && r.at.seq <= decisionSeq).at(-1);
+      if (lastLook?.kind === "pocketSense" && lastLook.payload.band === "MISSED") continue;
+      const t10 = trueTenths(e.event.payload.etaTick, tick);
+      if (t10 <= 0 || t10 > c10) continue;
+      for (const x of events.slice(at + 1)) {
+        if (actsOn(x)) break;
+        if (x.event.type === "RUSH_THREAT" && String(x.event.payload.rusher) === rusher && x.event.payload.state === "ARRIVED") {
+          holds.push({ tick, rusher });
+          break;
+        }
+      }
+    }
+  }
+  return holds;
+}
+
+/**
+ * Plan 2.12's test (plan.md:286, :293), counted once: fixture plays on H0's tree at pocketFeel 30 and 70, J0 and
+ * JF1 on the same seed. `j0` counts J0's plays with a hold into the arrival; `jf1` at each rating counts JF1's plays
+ * with one on a tick on which J0, on the same seed, acts (so J0 acted before that arrival).
+ */
+let holdCountsMemo: { readonly j0: number; readonly jf1: Readonly<Record<30 | 70, number>>; readonly plays: number } | undefined;
+function holdCounts(): NonNullable<typeof holdCountsMemo> {
+  if (holdCountsMemo !== undefined) return holdCountsMemo;
+  let j0Holds = 0;
+  let plays = 0;
+  const jf1 = { 30: 0, 70: 0 };
+  for (const [fixture, build] of H0_FIXTURES) {
+    for (let i = 0; i < MUST_ACT_SEEDS; i++) {
+      const seed = `s7-feel-${fixture}-${i}`;
+      for (const rating of [30, 70] as const) {
+        const { state, calls } = build();
+        const s = withQbRatings(state, { pocketFeel: rating });
+        const j0 = playS7(s, withDeclaredAlignments(s, calls, H0_J0), seed, H0_J0);
+        const jf = playS7(s, withDeclaredAlignments(s, calls, H0_JF1), seed, H0_JF1);
+        plays += 1;
+        if (holdsIntoArrival(j0, H0_C10).length > 0) j0Holds += 1;
+        if (holdsIntoArrival(jf, H0_C10).some((h) => actsOnTick(j0.events, h.tick))) jf1[rating] += 1;
+      }
+    }
+  }
+  holdCountsMemo = { j0: j0Holds, jf1, plays };
+  return holdCountsMemo;
+}
+
+/** Where a play under a fixed miss first parts from J0 on the same seed, when it parts at must act's pick. */
+type PinSite = "TICK_HOLD" | "TICK_ACT" | "REBUILD_HOLD" | "REBUILD_ACT";
+/**
+ * The site at which `jf` first parts from `j0`: on a tick, at must act's pick (J0 picks and `jf` does not, a
+ * HOLD; or the other way, an ACT), at the tick's own must act when no contact came before it on that tick, at
+ * the rebuild after a contact (`sim/contactTick.ts`'s `rebuiltTick`, after an `arrival_contest` CHECK on that
+ * tick) otherwise; `undefined` when the plays are the same or part anywhere else.
+ */
+function pinSite(j0: Step7Play, jf: Step7Play): PinSite | undefined {
+  const parted = firstPart(j0.events, jf.events);
+  if (parted === -1) return undefined;
+  const ticks = ticksOf(j0.events);
+  const tick = ticks[parted] ?? ticksOf(jf.events)[parted]!;
+  const j0Picks = movementPickOn(j0.events[parted], tick);
+  if (j0Picks === movementPickOn(jf.events[parted], tick)) return undefined;
+  const afterContact = j0.events.slice(0, parted).some((e, k) => ticks[k] === tick && e.event.type === "CHECK" && e.event.payload.checkKind === "arrival_contest");
+  return `${afterContact ? "REBUILD" : "TICK"}_${j0Picks ? "HOLD" : "ACT"}`;
+}
+
+/**
+ * Every man's miss fixed through the seam, counted once on the fixtures' own quarterbacks: +85 holds him where
+ * the truth acts (a man at a true 0.3 to 0.5 s, t10 3 to 5, he guesses at 0.6 to 0.9 s, g10 6 to 9, above c10 5),
+ * -85 moves him where the truth holds (every man he guesses within it out to a true 3.6 s, t10 36, g10 5). Each
+ * count is the plays whose first part from J0 is at that site.
+ */
+let pinCountsMemo: Readonly<Record<PinSite, number>> | undefined;
+function pinCounts(): Readonly<Record<PinSite, number>> {
+  if (pinCountsMemo !== undefined) return pinCountsMemo;
+  const counts: Record<PinSite, number> = { TICK_HOLD: 0, TICK_ACT: 0, REBUILD_HOLD: 0, REBUILD_ACT: 0 };
+  try {
+    for (const [fixture, build] of H0_FIXTURES) {
+      for (let i = 0; i < MUST_ACT_SEEDS; i++) {
+        const seed = `s7-feel-${fixture}-${i}`;
+        const { state, calls } = build();
+        const j0 = playS7(state, withDeclaredAlignments(state, calls, H0_J0), seed, H0_J0);
+        for (const [fixed, sites] of [[85, ["TICK_HOLD", "REBUILD_HOLD"]], [-85, ["TICK_ACT", "REBUILD_ACT"]]] as const) {
+          H.fixed = fixed;
+          const jf = playS7(state, withDeclaredAlignments(state, calls, H0_JF1), seed, H0_JF1);
+          H.fixed = undefined;
+          const site = pinSite(j0, jf);
+          if (site !== undefined && (sites as readonly PinSite[]).includes(site)) counts[site] += 1;
+        }
+      }
+    }
+  } finally {
+    H.fixed = undefined;
+  }
+  pinCountsMemo = counts;
+  return pinCountsMemo;
+}
+
+describe("ADR-089 step 7, 2.12: must act reads his guess, at the tick and at the rebuild after a contact (R19 tests-1)", () => {
+  it("H0's tree: must act's half second is c10 5, read from the tree and whole, under PER_RUSHER, his guess read to the tenth", () => {
+    expect(H0_C10).toBe(5);
+    expect(H0_C10).toBe(10 * H0_JF1.arrival.collapsingWithinSeconds);
+    expect(H0_JF1.pocket.forcing).toEqual({ rule: "PER_RUSHER" });
+    expect(H0_JF1.pocket.feel?.guessTick).toBe("TO_THE_TENTH");
+    expect(H0_JF1.pocket.feel?.missSize).toEqual(FEEL_CURVE);
+  });
+
+  it("holding into the arrival falls as pocketFeel rises under TO_THE_TENTH, where J0 has none (plan 2.12's test, on H0's tree)", { timeout: 600_000 }, () => {
+    const counts = holdCounts();
+    expect(counts.plays).toBe(2 * MUST_ACT_SEEDS * H0_FIXTURES.length);
+    // MEASURED on these plays (`step7/build/logs/part-2.13/measure/run2/measure.log`): J0 0 of 11,200 (5,600
+    // at each rating); JF1 9 of 5,600 at pocketFeel 30 and 4 of 5,600 at 70.
+    expect(counts.j0).toBe(0);
+    expect(counts.jf1[70]).toBeGreaterThan(0);
+    expect(counts.jf1[30]).toBeGreaterThan(counts.jf1[70]);
+  });
+
+  it("the tick's must act reads his guess: with every miss +85 some plays first part from J0 by holding where J0 picks, with -85 by picking where J0 holds, no contact before on that tick", { timeout: 600_000 }, () => {
+    const counts = pinCounts();
+    // MEASURED on these plays (`step7/build/logs/part-2.13/measure/run2/measure.log`): 135 holds and 891 picks,
+    // each of 5,600; with the tick's must act read by the truth (mustActThreat on the registered minimum,
+    // `step7/build/logs/part-2.13/mutants/`), none.
+    expect(counts.TICK_HOLD).toBeGreaterThan(0);
+    expect(counts.TICK_ACT).toBeGreaterThan(0);
+  });
+
+  it("the rebuild after a contact reads his guess: with every miss +85 or -85 some plays first part from J0 at must act's pick right after a contact on that tick", { timeout: 600_000 }, () => {
+    const counts = pinCounts();
+    // MEASURED on these plays (`step7/build/logs/part-2.13/measure/run2/measure.log`): 3 holds and 1 pick, each
+    // of 5,600; with the rebuild handed no guess (`step7/build/logs/part-2.13/mutants/`), none.
+    expect(counts.REBUILD_HOLD + counts.REBUILD_ACT).toBeGreaterThan(0);
   });
 });

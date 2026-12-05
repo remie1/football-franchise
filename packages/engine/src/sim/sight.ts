@@ -9,8 +9,8 @@
  * nothing in this file. The parts the plan names land commit by commit; a tree carrying a part that
  * has not landed yet is refused when the play starts (`assertStep7Built`), never played as if the
  * part were off. `assertStep7Built` is also reached on a tree with only the feel block and a part of
- * it off the truth: his guess (§2.12) plays under the registration LOOKS and is refused under any
- * other, and the feel's other parts are refused (§2.13 to §2.15).
+ * it off the truth, which it refuses: his guess plays only under the registration LOOKS (§2.12),
+ * which such a tree does not carry, and the feel's other parts are not built (§2.13 to §2.15).
  *
  * 2.1, SIGHT BY LOOKS (AM-4; the owner's word of 2026-10-31T01:44:06Z: "there should be multiple
  * awareness rolls. Yes, at the snap. But at other points along the way."). A look is one d100 on the
@@ -576,7 +576,11 @@ export interface SightReadsArgs<T extends ArrivalClock> {
 export interface SightReads<T extends ArrivalClock> {
   /** The tick's threats he has registered, in list order. */
   readonly registered: readonly T[];
-  /** Must act's first minimum (`mustActThreat`): the nearest registered threat's time to arrival, `undefined` when he has registered none. */
+  /**
+   * Must act's first minimum (`mustActThreat`): the nearest registered threat's time to arrival, `undefined` when he
+   * has registered none. 2.12: under his guess neither must-act site reads it; both read `registered` by his guess
+   * (`sim/feel.ts`'s `mustActByGuess`, in whole tenths by the integer test), every threat's minimum unchanged.
+   */
   readonly minTtaRegistered: number | undefined;
   /**
    * The threat that sets must act by the half second: the nearest registered threat within
@@ -602,7 +606,10 @@ export interface SightReads<T extends ArrivalClock> {
  *    first minimum `mustActThreat` takes) and the threat that sets must act by the half second. It is
  *    read on the list must act reads after the reads, and the reads change neither that list nor his
  *    registration, so the tick's must act takes its first minimum from here (the rebuild after a
- *    shed takes its own, `sim/contactTick.ts`).
+ *    shed takes its own, `sim/contactTick.ts`). 2.12: under his guess the tick's must act reads the
+ *    threats he has registered by his guess instead (`sim/feel.ts`'s `mustActByGuess`, in whole tenths
+ *    by the integer test), and so does the rebuild on its own list; neither reads the first minimum,
+ *    and the second, every threat's, is unchanged.
  *  - The LATE read penalty (ADR:793; AM-20 `latePenalty`), CHOSEN as read here: on must act's own
  *    tick (the first tick its threat part stands, the move branch's gate, ADR:489: its threat part
  *    did not stand when the last tick ended, under `PER_RUSHER`; a count already standing does not

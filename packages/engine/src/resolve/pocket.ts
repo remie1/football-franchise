@@ -261,14 +261,20 @@ export function forcesDecision(tunables: Tunables, status: PocketStatusRung): bo
  * registration that rolls (`pocket.sight` with LOOKS or ONE_ROLL; `sim/sight.ts`, step-7 plan §2.2
  * and §2.9) the first is the minimum over the threats he has registered at that moment, at both call
  * sites (`sim/passPlay.ts`'s tick and `sim/contactTick.ts`'s rebuild after a shed), while the second
- * stays every threat's. A LATE man is one registered with half a second or less left (by a look under
- * LOOKS, AM-4; under ONE_ROLL by the roll's LATE band, registered from his half second), so he sets
- * must act as soon as he is registered and on the tick's list (under LOOKS on the tick of the look,
- * for a look at the top of a tick); a man he has not registered at that moment (no look, no roll and
- * no push window has registered him, or he came round behind and nothing has registered him again)
- * never sets it at the half second, and his arrival still does, through the second. Without a
- * registration that rolls (every bundle before step 7, FIRST_LOOK, the part-alone arms, the all-off
- * tree) every threat counts as registered, so the caller passes the same
+ * stays every threat's. Under his guess from pocketFeel (`pocket.feel.guess` POCKET_FEEL, step-7 plan
+ * §2.12, which plays only under LOOKS) neither call site calls this function: both call `sim/feel.ts`'s
+ * `mustActByGuess`, which reads the first part by his guess of each registered man's time left, in
+ * whole tenths by the integer test (his guess within c10, 10 x `arrival.collapsingWithinSeconds`), and
+ * the second part as here, every threat's minimum unchanged ("his arrival does"). A LATE man is one
+ * registered with half a second or less left (by a look under LOOKS, AM-4; under ONE_ROLL by the
+ * roll's LATE band, registered from his half second), so, read by the truth, he sets must act as soon
+ * as he is registered and on the tick's list (under LOOKS on the tick of the look, for a look at the
+ * top of a tick); under his guess a LATE man he guesses above the half second does not, until he
+ * guesses that man within it or the man arrives. A man he has not registered at that moment (no
+ * look, no roll and no push window has registered him, or he came round behind and nothing has
+ * registered him again) never sets it at the half second, and his arrival still does, through the
+ * second. Without a registration that rolls (every bundle before step 7, FIRST_LOOK, the part-alone
+ * arms, the all-off tree) every threat counts as registered, so the caller passes the same
  * `minTimeToArrival(threats, tick)` twice.
  *
  * Pure, and it draws no die.
