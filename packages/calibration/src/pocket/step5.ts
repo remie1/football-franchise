@@ -114,10 +114,12 @@ export const STEP5B_WAIT_REFUSAL = `step 5b is held by the owner's word: on 2026
  * K.10), filed before step 6 too, moved it to `fnv1a:81f0dee9`, the whole file (AM-14 as re-filed
  * before step 6 re-plays, after the independent checks that its record, K.10, names); AM-15 to
  * AM-17, step 7's first entry, its guard and its mirror check (Appendix K, K.11 to K.13), filed
- * before step 7, moved it to `fnv1a:d4b6ff39`, the whole file (AM-1 to AM-17); 5a's stays.
+ * before step 7, moved it to `fnv1a:d4b6ff39`, the whole file (AM-1 to AM-17); AM-18 and AM-19, the
+ * relocated 5b's readings and its guard (K.14 and K.15), filed before step 7 too, moved it to
+ * `fnv1a:b20024b5`, the whole file (AM-1 to AM-19), in which 5b's guard is AM-19's; 5a's stays.
  */
 export const STEP5A_AMENDMENTS_PIN: string | null = "fnv1a:3f9478eb";
-export const STEP5B_AMENDMENTS_PIN: string | null = "fnv1a:d4b6ff39";
+export const STEP5B_AMENDMENTS_PIN: string | null = "fnv1a:b20024b5";
 
 export const STEP5_RUN_IDS: Readonly<Record<Step5Half, readonly ArmId[]>> = Object.freeze({ "5a": STEP5A_RUN_IDS, "5b": STEP5B_RUN_IDS });
 /** The grid's arms (the selection's points, in the filed order). */

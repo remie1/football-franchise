@@ -29,9 +29,9 @@
  *     step-7 bundle's answer leaves (`guessTick`, `boxRating`, `grounding`) equal AM-21's answers;
  *  6. `pocket-1.s7` is recorded (`POCKET_1_S7_DIGEST`).
  * Items 1 to 3 hold: step 6's records are final with no fault and no breach, P19 with its A2
- * landed before K0, and FL1 filed AM-15 (the Go on, the known misses). Item 4 waits until AM-18 to
- * AM-21 are filed (FL2, FL3) and `STEP7_AMENDMENTS_PIN`, null until FL3, pins the
- * view; no step-7 petition is lifted, and the step-7 bundle (`step7Bundle`, K1) is refused before
+ * landed before K0, and FL1 filed AM-15 (the Go on, the known misses). FL2 filed AM-18 and AM-19, so
+ * item 4 waits until AM-20 and AM-21 are filed (FL3) and `STEP7_AMENDMENTS_PIN`, null until FL3, pins
+ * the view; no step-7 petition is lifted, and the step-7 bundle (`step7Bundle`, K1) is refused before
  * it is built while the look target is unmeasured (`POCKET_1_S7_LOOK_TARGET`), so item 5 waits; and
  * `pocket-1.s7` is not recorded, so item 6 waits. The gate reads the package and plays nothing: no
  * cache is made, no record is written and no clock is read.

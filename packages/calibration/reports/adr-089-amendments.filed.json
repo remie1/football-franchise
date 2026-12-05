@@ -1242,6 +1242,184 @@
           "provenance": "CHOSEN before any step-7 arm: AM-14's statistic and edge cases, the cut set for a 5% clause rate by Sidak on four cells; nothing is fitted to a verdict"
         }
       }
+    },
+    {
+      "id": "AM-18",
+      "name": "the relocated 5b's readings, filed before step 7's first arm: the new count's construct (Plus contact), the selection's build on step 7's full build and R-9's twin under it, step 7's second grading, and class (iii)'s suppliers in AM-10's missSplit",
+      "filedBeforeStep": "7",
+      "steps": [
+        "7",
+        "5b"
+      ],
+      "supersedes": [],
+      "untouched": [
+        "s5b.pressure",
+        "s5b.release",
+        "s7.pressure",
+        "s7.pressuredReachingHit",
+        "s10.dial.blockClock",
+        "mr.class.supply",
+        "mr.class.timing",
+        "acc.pressuredCurve.bins",
+        "acc.pressuredCurve.rms"
+      ],
+      "defaults": [
+        "D1",
+        "D13"
+      ],
+      "adrLines": [
+        946,
+        948
+      ],
+      "cites": [
+        179,
+        1061,
+        1063,
+        1128,
+        1184,
+        1552,
+        1564,
+        1582
+      ],
+      "record": "ADR-089 Appendix K, K.14",
+      "reason": "AM-11 (readings.deferred) leaves five things to the entry that relocates 5b, filed before step 7's first arm, because none exists before a build carries step 7's count: the new count's construct; the selection's build and R-9's twin under it; the second grading's guard map, restating AM-8's 5b pairs; 5b's own guard map if it needs restating; and how AM-10's missSplit names class (iii)'s suppliers once steps 6 and 7 are built. This entry files the first, the second and the fifth, with step 7's second grading, after the build that carries the count and before any step-7 arm. The two guard maps are one map, filed as AM-19 in the same commit, because a guard entry is read as filed and changes only by a new guard entry, while these readings stay amendable: a named departure from AM-11's 'the entry that relocates 5b', which is AM-18 with AM-19. J.9 item 8 names the relocating entry AM-14, an id the mirror rule took (K.10 note (g)). The count is the owner's (Wait, 2026-11-26 21:56:54Z): did he react to a rusher, get hit or get sacked, read as Plus contact until the owner answers the Q1 card. It moves no band and supersedes no clause: rows filed on the physical count stay physical (AM-11 readings.rowRule).",
+      "ownersWord": null,
+      "rule": {
+        "readings": {
+          "newCount": "The owner's count of a pressured dropback, read as Plus contact while the Q1 card is open: a dropback is pressured when on it (a) he made a pick that reacts to a rusher and is neither HOLD nor a throw, that is STEP_UP, SLIDE_POCKET, SIDESTEP, ESCAPE (the SCRAMBLE of an escape, won or contained) or THROWAWAY, at an :alarm, a must-act :movement or a :contact pick; or (b) a QB_HIT of any phase names him, read as contact while question 6 of the 2026-11-26 addendum is open; or (c) he was sacked, a failed scramble scored as a sack included. FIGHT is published as HOLD and counts through the QB_HIT that follows it. A HOLD at the alarm is no reaction (he keeps reading), and neither is a throw, a checkdown or a desperation throw at must act (he changed nothing). The clean pick (:clean), the deadline pick (:deadline) and the hemmed-in pick (:hemmed) are not reactions to a rusher, so a dropback with one counts only through (b), (c) or a reaction before it. A must-act pick set off by his guess while the true time left was more than half a second (a bail, step 7's second half) counts, and is tagged and counted apart while question 5 of that addendum is open. Under Plus contact a throwaway or an escape forced at must act is pressured by definition (AM-11). The count is printed as 'pressured'; the physical count stays 'rusher got close'.",
+          "reader": "One fold over each play's stream (calibration): the label of each pocket_movement CHECK (:alarm, :movement, :contact), the QB_DECISION that follows it, every QB_HIT and the play's sack; nothing else. On builds with no alarm (D1, F5, F0, H0) the same fold reads (a) at must act only, with (b) and (c), so the count is printed beside on every arm, with the physical count beside it.",
+          "rows": "The relocated 5b's selection curve and step 10's rerun and fits read the new count (AM-11 readings.rowRule; AM-10 selectionCurve and step10 as AM-11 amended them). Rows filed on the physical count stay physical with the new count beside: s5b.pressure, s5b.release, s7.pressure, s7.pressuredReachingHit, the probes' pressure rows and every acceptance row, which the owner rules on at the end. The row 'flushed before the pocket turned' (AM-20 readings.flushed) is printed beside each.",
+          "selectionBuild": "5b plays where AM-11 put it, after step 7's records are final and before step 8a. Its first pass is played on step 7's full build: N1 to N14 are F1 to F14's clock dials, each with every part of pocket-1.s7 on (JF's tree at that clock), caller v7, both leagues and both seed sets, because the count is the owner's and the owner's middle stage reacts on the quarterback's guess. The interim point's dials are F5's, which are N5's, so N5's streams must equal JF's re-played at 5b's commit (a fault if not), and that replay must equal JF's step-7 record (readings.secondGrading), so an engine change between the two commits shows as a fault on JF's replay. M7 by looks is printed at every grid point, so a drift of s7.earlyShare's share shows before the second grading. The curve is the pressured-by-release curve on the new count against the real curve (ADR-089:179; D1, as AM-10 and AM-11 read it), seed set 1 deciding on the generated league (AM-10 selectionLeague and selectionSeeds). The same curve on the physical count at every grid point, and the first half's curve at the interim point (J0), are printed beside and decide nothing. AM-10's s5b.arm stands: F0 is the winner's dials restamped pocket-1.s5b, s5a's parts at the winning clock with no step-6 or step-7 part (AM-11 readings.relocated5b).",
+          "twin": "R-9's twin (AM-10 secondProcess) under this build: the full relocated 5b at the selection commit re-plays the first pass, N1 to N14 and JF's replay, 30 arm-sets, with no cache at a new source fingerprint and must give identical bin counts; a function written from the filed selectionRule, AM-10 and this entry, not importing the selection code, recomputes the winner exactly and every loss on both curves to 1e-12, both separation flags and the curve used.",
+          "secondGrading": "At the second grading (AM-11 checkTwice), read with the relocated 5b's record: every s7 clause is read exactly as at step 7, by AM-20's readings, on the count it read at step 7, with the new count beside, and s7.mirror by AM-17. AM-4's rule, whose steps do not list 5b, is read there by this entry: s7.earlyShare on step 7's look target, held and not re-set, with M7 by looks on J0W's streams and the target M7 would set at the winner printed beside. The arms are played at the winning clock: J0W (J0's parts at the winner), J0MW, JFW (pocket-1.s7's parts at the winner), J10W (the one-roll arm, for AM-20's reading order), the probe arms a graded reading of AM-20 or AM-21 reads (J11W to J27W, JF4W to JF9W, and JF10W and JF11W under TWO_JUDGMENTS), J2RW (the alarm and its full tables only for men whose threat a won rep created, ARC, THROUGH and PUSH, FREE men left to must act; for missSplit) and J2W (the alarm alone, printed beside it), against H0W (step 6's build at the winner, AM-13 readings.secondGrading) in H0's place. The never-finds-a-receiver bench is not re-played: its rusher is free, so the block clock cannot act there (INFERRED). J0, JF and H0 are re-played at the same commit and must equal step 7's and step 6's records, compared on each record's own keys, with stamp, format, the report text and every field the record lacks left out (AM-20 readings.replays); a fold that differs between the two is a reader change, not the clock. A graded clause, or a graded reading of AM-20 or AM-21, whose verdict on gen seed set 1 goes from PASS to FAIL is a new miss and goes to the owner before step 8a; FAIL to PASS, a split that appears or goes away, and any structural failure (a build fault) are printed and told. When the winner's overlay digest equals F5's, step 7's records stand as its second grading and the record says so. Its records are reports/adr-089-step7-at-winner.md and .json, never step 7's own.",
+          "guardMap": "AM-19, filed with this entry in the same commit: the second grading's guard, holding AM-8's 5b pairs restated, which is also 5b's own map.",
+          "missSplit": "AM-10's missSplit names class (iii)'s suppliers as built by rule.amends below: the first three measured at the winning clock, the fourth a forecast."
+        },
+        "amends": [
+          {
+            "entry": "AM-10",
+            "path": "rule.readings.missSplit",
+            "was": "Class (iii)'s suppliers, in order: step 6's rescoring, step 6's deadline checklist, step 7's won-rep half of the alarm, step 8b.",
+            "becomes": "Class (iii)'s suppliers, in order: step 6's rescoring, step 6's deadline checklist, step 7's won-rep half of the alarm, step 8b. Once steps 6 and 7 are built (AM-18), the first three are read as measured at the winning clock, each in sacks per 100 dropbacks on the generated league's seed set 1 with set 2 beside: step 6's rescoring as H12W minus F0 and its deadline checklist, read as the deadline pick, as H11W minus F0 (AM-13's secondGrading plays H7 to H15 at the winning clock; W names an arm played there), and step 7's won-rep half of the alarm as J2RW minus H0W (J2RW: the alarm and its full tables only for men whose threat a won rep created, ARC, THROUGH and PUSH, FREE men left to must act; played at the winner, 2 arm-sets, INFERRED); step 8b's stays a forecast, named and not measured at 5b."
+          }
+        ]
+      }
+    },
+    {
+      "id": "AM-19",
+      "name": "the guard at the relocated 5b: AM-8's 5b pairs restated, with step 6's and step 7's builds at the winning clock",
+      "filedBeforeStep": "7",
+      "steps": [
+        "5b"
+      ],
+      "supersedes": [
+        "guard.mix",
+        "guard.byClass"
+      ],
+      "untouched": [
+        "acc.intGuard",
+        "guard.onTheRun.clean",
+        "guard.onTheRun.pressured",
+        "guard.removedClass"
+      ],
+      "defaults": [
+        "D9",
+        "D28"
+      ],
+      "adrLines": [
+        1306,
+        1308
+      ],
+      "cites": [
+        946,
+        947,
+        948,
+        1063,
+        1287
+      ],
+      "record": "ADR-089 Appendix K, K.15",
+      "reason": "AM-11 (readings.checkTwice) and AM-13 (readings.secondGrading) read the guard again at the second grading, each step's build at the winner against its base there, on a map filed by the entry that relocates 5b, restating AM-8's 5b pairs; guardFor reads the last guard entry that maps a step, so this map must hold AM-8's pairs or they are lost. This is that map, filed with AM-18 before step 7's first arm, reading at 5b only. It holds five pairs: AM-8's two, F5 against D1 and F0 against F5, restated as filed; step 6's build at the winner (H0W) against F0; and step 7's first half (J0W) and full build (JFW) at the winner, each against H0W, as step 7 grades J0 and JF against H0 (AM-16). F0 and H0W have no record and are played fresh, twice in separate processes with identical stream digests; D1 replays step 4's records with the gen set-2 exception (Appendix I, I.13), and F5 replays step 6's records, where F5 against D1 passed. With nothing changed this map stops the work by chance about 18% of the time (18.2% given that pass; 18.3% and 18.1% on two more seed offsets; INFERRED by AM-12's method on H0's step-6 records as stand-ins); a map without J0W's pair, J0W printed beside unguarded, would stop it about 14% of the time (14.5%, 14.4% and 14.3%), and the owner is shown both. Every other rule value is AM-12's. When the winner's overlay digest equals F5's, F0 against F5 is skipped (skipEqualDials) and the other three pairs are step 6's and step 7's own pairs, H0 against F5 and J0 and JF against H0, whose records stand as the second grading (AM-11 checkTwice). A breach stops the work before step 8a and goes to the owner with both seed sets (D9).",
+      "ownersWord": null,
+      "rule": {
+        "base": "previousStepArm",
+        "pricingBase": "previousStepPricingArm",
+        "bases": {
+          "5b": {
+            "F5": "D1",
+            "F0": "F5",
+            "H0W": "F0",
+            "J0W": "H0W",
+            "JFW": "H0W"
+          }
+        },
+        "laterBases": "filed as a named entry before that step's arms run",
+        "gradedArms": "every arm in the step's map",
+        "replayMustEqualPreviousRecords": true,
+        "freshBases": {
+          "F0": "no record holds s5a's parts at the winning clock: played fresh and twice in separate processes, identical stream digests required, both sets, both leagues; its dials are the winner's restamped pocket-1.s5b (AM-10 s5b.arm)",
+          "H0W": "no record holds step 6's build at the winning clock: played fresh and twice in separate processes, identical stream digests required, both sets, both leagues; its tree is pocket-1.s6's parts at the winner's clock dials (AM-13 readings.secondGrading)"
+        },
+        "replayExceptions": [
+          {
+            "arm": "D1",
+            "league": "gen",
+            "seedSet": 2,
+            "record": "ADR-089 Appendix I, I.13",
+            "how": "dated history on trees with AB-L: re-played, its move from step 4's record printed beside, never a fault; the pair F5 against D1 reads the re-played D1 on that set"
+          }
+        ],
+        "skipEqualDials": true,
+        "classView": "S5",
+        "allowance": "filed",
+        "se": "binomialIndependent",
+        "statistic": "pooledZ",
+        "seedSets": [
+          1,
+          2
+        ],
+        "zLeague": 2.0,
+        "zClass": 3.0,
+        "breachIf": "greaterThan",
+        "zSetSE0": 0,
+        "classes": "GUARD_CLASSES",
+        "reportedSplits": {
+          "DESPERATION": [
+            "DIRTY",
+            "CLEAN"
+          ],
+          "PROGRESSION": [
+            "AFTER_CLEAN_MOVE",
+            "OTHER"
+          ],
+          "CLEAN_EXPIRY": [
+            "AFTER_CLEAN_MOVE",
+            "OTHER"
+          ],
+          "ON_THE_RUN": [
+            "CLEAN_BREAKOUT",
+            "PRESSURED"
+          ]
+        },
+        "dirtyPocket": "lastStatusAtOrBeforeRelease",
+        "onCompositionClassBreach": [
+          "DESPERATION",
+          "CHECKDOWN"
+        ],
+        "reportFiledReading": true,
+        "reportMinimumExcess": true,
+        "reportPairedSE": true,
+        "cumulative": {
+          "design": "A0",
+          "pricing": "A14",
+          "graded": false
+        },
+        "acceptedState": {
+          "design": "A1",
+          "pricing": "A11",
+          "fromStep": "3",
+          "graded": false
+        }
+      }
     }
   ]
 }

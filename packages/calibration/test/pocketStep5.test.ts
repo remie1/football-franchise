@@ -100,7 +100,7 @@ describe("step 5's pins, preflight and gate", () => {
     expect(closedStep5Writes({ report: "reports/adr-089-step5b.md", out: "reports/adr-089-step5b.json" }, PKG)).toEqual([]);
   });
 
-  it("the preflight reads AM-8 on the S5 view with E0 fresh, and AM-9 or AM-10; a wrong pin is refused", () => {
+  it("the preflight reads AM-8 on the S5 view with E0 fresh and AM-9 at 5a, and since FL2 AM-19's guard with F0 and H0W fresh and AM-10 at 5b; a wrong pin is refused", () => {
     const a = preflightStep5("5a", FILED, AMEND).guard;
     expect(a.am8).toBe("AM-8");
     expect(a.readings).toBe("AM-9");
@@ -108,13 +108,16 @@ describe("step 5's pins, preflight and gate", () => {
     expect(a.freshBases).toEqual(["E0"]);
     expect(a.skipEqualDials).toBe(true);
     expect(a.secondGrading).toEqual([]);
+    // AM-19 (FL2) is the guard at 5b: AM-8's two pairs restated, and three of step 7's second grading's,
+    // which a graded 5b run refuses by name (AM-8's map until FL2).
     const b = preflightStep5("5b", FILED, AMEND).guard;
-    expect(b.am8).toBe("AM-8");
+    expect(b.am8).toBe("AM-19");
     expect(b.readings).toBe("AM-10");
-    expect(b.bases).toEqual({ F5: "D1", F0: "F5" });
-    expect(b.secondGrading).toEqual([]);
+    expect(b.bases).toEqual({ F5: "D1", F0: "F5", H0W: "F0", J0W: "H0W", JFW: "H0W" });
+    expect(b.freshBases).toEqual(["F0", "H0W"]);
+    expect(b.secondGrading).toEqual(["H0W", "J0W", "JFW"]);
     expect(step5SecondGradingRefusal(a)).toBeUndefined();
-    expect(step5SecondGradingRefusal(b)).toBeUndefined();
+    expect(step5SecondGradingRefusal(b)).toMatch(/^ADR-089 step 5b: refused before anything plays: AM-19's step-5b map pairs step 7's second grading's arms H0W, J0W and JFW, /);
     expect(() => preflightStep5("5a", FILED, AMEND, { pin: "fnv1a:00000000" })).toThrow(/^ADR-089 step 5a: refused before anything plays: the half's view of the amendments file digests to fnv1a:3f9478eb, not the pin fnv1a:00000000/);
     expect(() => preflightStep5("5b", FILED, AMEND, { pin: null })).toThrow(/is not pinned/);
   });
@@ -292,7 +295,7 @@ describe("the 5b preflight reads AM-19's map (step-7 plan §10.1 item 6, filing.
     const j = fl2StandIn();
     expect(amendmentsProblems(j, loadFiled(FILED))).toEqual([]);
     const { path, pin } = standInFile(j);
-    // The stand-in's 5b view is not the committed one, so FL2 moves STEP5B_AMENDMENTS_PIN.
+    // The stand-in's AM-18 and AM-19 are not the committed ones, so its 5b view is not the pinned one.
     expect(pin).not.toBe(STEP5B_AMENDMENTS_PIN);
     expect(messageOf(() => preflightStep5("5b", FILED, path))).toMatch(/^ADR-089 step 5b: refused before anything plays: the half's view of the amendments file digests to fnv1a:[0-9a-f]{8}, not the pin /);
     const b = preflightStep5("5b", FILED, path, { pin }).guard;

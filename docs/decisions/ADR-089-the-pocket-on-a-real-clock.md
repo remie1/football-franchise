@@ -4832,3 +4832,31 @@ AM-16 is the guard alone; step 7's readings are AM-20's and AM-21's.
 5. **`acc.mirror` keeps O10.** It is an acceptance clause, which no amendment may supersede (`amendments.ts:549`), and needs the owner's own change before acceptance (K.10 item 10). `s7.falsifiers` is untouched.
 
 AM-17 is set in advance and shown; nothing in it is asked.
+
+### K.14 The relocated 5b's readings (amendment AM-18)
+
+*Filed before step 7's first arm, with AM-19 (K.15) in the same commit, once the build carried step 7's count (E2's `b7742ab` to `8507bd5` and K2's `3abd862`, gate shut). The machine entry is AM-18 in `reports/adr-089-amendments.filed.json` (its own digest `fnv1a:6bbc01eb`; with AM-19 the file's digest moves from `fnv1a:d4b6ff39` to `fnv1a:b20024b5`, the new `AMENDMENTS_DIGEST`, with 5b's view and `RESELECT_VIEW_PIN`; step 6's view stays `fnv1a:81f0dee9`); this is its human record. Nothing above is changed.*
+
+1. **The relocating entry.** AM-11 left five items to "the entry that relocates 5b"; that entry is AM-18 with AM-19, filed in one commit, a named departure, because a guard map must be an entry of its own.
+2. **The new count** (`newCount`, `reader`, `rows`): the owner's count of a pressured dropback (did the quarterback react to a rusher, get hit or get sacked), read as Plus contact while the Q1 card is open. A HOLD at the alarm is no reaction; the clean pick, the deadline pick and the hemmed-in pick are not reactions to a rusher; a bail counts and is tagged apart; FIGHT counts through the `QB_HIT` that follows it. Rows filed on the physical count stay physical, with the new count and the row "flushed before the pocket turned" beside (AM-11's row rule).
+3. **The selection's build** (`selectionBuild`): N1 to N14, F1 to F14's clock dials with every part of `pocket-1.s7` on; N5's streams must equal JF's re-played at 5b's commit, and that replay must equal JF's step-7 record; M7 by looks is printed at every grid point. F0 stays AM-10's.
+4. **R-9's twin** (`twin`): the first pass and JF's replay, 30 arm-sets, with no cache at a new source fingerprint; the winner recomputed from the filed rules.
+5. **Step 7's second grading** (`secondGrading`): every s7 clause read as at step 7, and AM-4's rule read there by name (`s7.earlyShare` on step 7's look target, held, with the target M7 would set at the winner beside), on J0W, J0MW, JFW, J10W, the probe arms (J11W to J27W, JF4W to JF9W, and JF10W and JF11W under TWO_JUDGMENTS), J2RW (the alarm and its full tables only for men whose threat a won rep created) and J2W (the alarm alone, printed beside it), against H0W; replays compared on each record's own keys; a graded clause, or a graded reading of AM-20 or AM-21, whose verdict on gen seed set 1 goes from PASS to FAIL there is a new miss and goes to the owner before step 8a; new record files, never step 7's own.
+6. **Class (iii)'s suppliers** (`rule.amends`, AM-10's `missSplit`): measured at the winning clock as H12W minus F0 (step 6's rescoring), H11W minus F0 (its deadline checklist, read as the deadline pick) and J2RW minus H0W (step 7's won-rep half of the alarm); step 8b's stays a forecast.
+7. **Untouched**: nine rows its count touches in meaning, not in band; D1 and D13.
+
+AM-18 is shown; the count reads Plus contact until the owner answers the Q1 card.
+
+### K.15 The guard at the relocated 5b (amendment AM-19)
+
+*Filed with AM-18 (K.14) in the same commit, before step 7's first arm, after the owner was shown both chances below (2026-12-01 14:09:01Z, on the step-7 owner page linked in the thread). The machine entry is AM-19 in `reports/adr-089-amendments.filed.json` (its own digest `fnv1a:31b0669b`; the file's digest as K.14 gives it); this is its human record. Nothing above is changed. AM-19 reads at 5b only.*
+
+1. **The map: five pairs.** AM-8's F5 against D1 and F0 against F5, restated as filed; H0W against F0; J0W and JFW each against H0W.
+2. **Fresh bases.** F0 and H0W, each played twice in separate processes with identical stream digests on both seed sets and both leagues.
+3. **The replays.** D1 replays step 4's records with AM-12's exception on the generated league's seed set 2 (I.13); F5 replays step 6's, where F5 against D1 passed.
+4. **When the winner is F5's clock**, F0 against F5 is skipped and the other pairs' step-6 and step-7 records stand as the second grading.
+5. **The odds** (INFERRED, I.10's method on H0's step-6 records): about 18% given the F5 pass (18.2%, 18.3% and 18.1%); without J0W's pair, about 14% (14.5%, 14.4% and 14.3%). The owner was shown both.
+6. **A breach** stops the work before step 8a and goes to the owner with both seed sets (D9).
+7. **The 5b preflight** reads the three second-grading pairs from their own table (`fd92776`), the arms refused until the second grading's harness is built with the relocated 5b's plan.
+
+AM-19 is the guard alone; the owner was shown both chances.

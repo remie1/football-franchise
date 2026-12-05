@@ -28,7 +28,8 @@
  *     refuses an arm not in the run before anything plays; the command line refuses such an arm
  *     before the gate.
  *  4. Step 5b's pin is its view under the played order, the whole file in this build, so
- *     `--step 5b --digests` keeps its preflight; 5b is still held by the owner's Wait.
+ *     `--step 5b --digests` keeps its preflight, whose guard is AM-19's since FL2 (AM-8's until
+ *     then); 5b is still held by the owner's Wait.
  */
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -426,14 +427,16 @@ describe("step 6's gate (plan §10.3), refusing before anything plays", () => {
 });
 
 describe("step 5b under the played order (plan §3.1 item 6)", () => {
-  it("5b's pin is its view, which holds every entry filed before step 6 (the whole file in this build); its preflight passes; it is still held by the owner's Wait", () => {
+  it("5b's pin is its view, which holds every entry filed before step 6 and step 7 (the whole file in this build); its preflight passes on AM-19's guard; it is still held by the owner's Wait", () => {
     const file = whole();
     expect(amendmentsDigest(amendmentsAtStep(file, "5b"))).toBe(STEP5B_AMENDMENTS_PIN);
     expect(STEP5B_AMENDMENTS_PIN).toBe(AMENDMENTS_DIGEST);
     expect(STEP5A_AMENDMENTS_PIN).toBe("fnv1a:3f9478eb");
     const b = preflightStep5("5b", FILED, AMEND).guard;
-    expect([b.am8, b.readings]).toEqual(["AM-8", "AM-10"]);
-    expect(b.bases).toEqual({ F5: "D1", F0: "F5" });
+    // Since FL2 the guard at 5b is AM-19's: AM-8's two pairs restated, and three of step 7's
+    // second grading's (AM-8's until then).
+    expect([b.am8, b.readings]).toEqual(["AM-19", "AM-10"]);
+    expect(b.bases).toEqual({ F5: "D1", F0: "F5", H0W: "F0", J0W: "H0W", JFW: "H0W" });
     expect(step5GateRefusal("5b", step5GateState())).toBe(`ADR-089 step 5b: refused before anything plays (the gate, plan §9 item 10): ${STEP5B_WAIT_REFUSAL}. Nothing has played and no cache was made`);
     expect(step5GateRefusal("5a", step5GateState())).toBeUndefined();
   });
