@@ -18,10 +18,13 @@
  *  - `rebuiltTick`: §4.5 item 6's rebuild, after any shed in the tick: the threat list, its minimum
  *    time to arrival, the pocket status on it and what forces him (the move branch's gate), so the
  *    move branch reads the threats as they now stand (fixing the stale list of today's tick). Under
- *    step 7's sight (`sim/sight.ts`, 2.2) must act's first minimum is over the men he has registered.
+ *    step 7's sight (`sim/sight.ts`, 2.2) must act's first minimum is over the men he has registered,
+ *    and under his guess (`sim/feel.ts`, 2.12) it reads his guess of them.
  */
 import type { PlayerId } from "@ff/contracts";
 import { forcesDecision, mustActThreat, pocketStatusFor } from "../resolve/pocket.js";
+import { mustActByGuess } from "./feel.js";
+import type { GuessRule } from "./feel.js";
 import type { PocketStatusRung } from "../resolve/pocket.js";
 import { inGridOrder } from "../resolve/contact.js";
 import type { ArrivalClock, RushThreat } from "../resolve/rushThreat.js";
@@ -103,6 +106,9 @@ export interface RebuiltTick<T extends ArrivalClock> {
  * one `POCKET_STATUS`). ADR-089 step 7 (plan §2.2): with `sees` (his sight, under the book only) must
  * act's first minimum is the nearest registered threat's and the second every threat's, as at the
  * tick's own must act; left out, every threat counts as registered and both are `minTta`, as before.
+ * 2.12: with `guess` too (his guess, under the feel block's guess from pocketFeel only) the first part
+ * reads his guess of each registered man by the integer test in whole tenths (`mustActByGuess`), as at
+ * the tick's own must act; his arrival still forces by the truth.
  */
 export function rebuiltTick<T extends ArrivalClock>(args: {
   readonly tunables: Tunables;
@@ -111,11 +117,17 @@ export function rebuiltTick<T extends ArrivalClock>(args: {
   readonly status: TickStatusInputs;
   readonly forcing: PocketForcing;
   readonly sees?: (rusher: PlayerId) => boolean;
+  readonly guess?: GuessRule;
 }): RebuiltTick<T> {
   const threats = [...args.live];
   const minTta = minTimeToArrival(threats, args.tick);
   const pocket = pocketStatusFor(args.tunables, args.status.highest, args.status.previousBands, minTta);
   const sees = args.sees;
+  const guess = args.guess;
+  if (guess !== undefined && sees === undefined) throw new Error("@ff/engine: a rebuild reading his guess without his sight (step-7 plan §2.12: the guess reads the men he has registered)");
+  if (args.forcing === "PER_RUSHER" && guess !== undefined && sees !== undefined) {
+    return { threats, minTta, pocket, forced: mustActByGuess(guess, threats.filter((t) => sees(t.rusher)), minTta, args.tick) };
+  }
   const minTtaRegistered = sees === undefined ? minTta : minTimeToArrival(threats.filter((t) => sees(t.rusher)), args.tick);
   const forced = args.forcing === "PER_RUSHER" ? mustActThreat(args.tunables, minTtaRegistered, minTta) : forcesDecision(args.tunables, pocket);
   return { threats, minTta, pocket, forced };

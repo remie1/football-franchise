@@ -48,7 +48,10 @@
  * (J0's parts with the registration ONE_ROLL, plan §2.9), `J10_TUNABLES` on `S7W_TUNABLES` and
  * `J10_H0_TUNABLES` on H0's tree, each with the blocked catcher unseen when unregistered, as J0 (ruling
  * G: J10 is J0 with ONE_ROLL, and a registration that rolls takes only the unseen answer), at the
- * stand-in target `TEST_LOOK_TARGET`. A look
+ * stand-in target `TEST_LOOK_TARGET`. `FEEL_GUESS` is arm JF1's feel block (his guess from pocketFeel
+ * alone, at AM-21's filed tick reading TO_THE_TENTH and its miss sizes, the box feel at the truth; plan
+ * §2.12), `FEEL_GUESS_HALF` the same at the other tick reading (AT_MOST_HALF), and `JF1_TUNABLES` J0 with
+ * `FEEL_GUESS` ("J0 plus the guess alone"). A look
  * asserts that the card declared the alignment it reads (step-7 plan §2.1), and the hand-built
  * fixtures leave it out, so `withDeclaredAlignments` declares on each rusher the alignment the engine
  * resolves for him anyway: the same play.
@@ -221,6 +224,12 @@ export const FEEL_FILED: FeelTunables = Object.freeze({
 /** The guess and the box feel at the truth, no part: JFE's block (and P-18c's). */
 export const FEEL_TRUTH: FeelTunables = Object.freeze({ guess: "TRUTH", boxFeel: "TRUTH" });
 
+/** Arm JF1's block (plan §2.12): his guess from pocketFeel alone, at AM-21's filed tick reading and miss sizes, the box feel at the truth. */
+export const FEEL_GUESS: FeelTunables = Object.freeze({ guess: "POCKET_FEEL", guessTick: "TO_THE_TENTH", missSize: FEEL_CURVE, boxFeel: "TRUTH" });
+
+/** `FEEL_GUESS` at the other tick reading, "at most half a second" (AT_MOST_HALF; plan §2.12): a test block, no arm. */
+export const FEEL_GUESS_HALF: FeelTunables = Object.freeze({ ...FEEL_GUESS, guessTick: "AT_MOST_HALF" });
+
 /** Step 6's filed block with the blocked catcher unseen when unregistered, as J0 carries it. */
 export const OUTS_UNSEEN: OutsTunables = Object.freeze({ ...OUTS_FILED, caughtSeen: "UNSEEN_IF_UNREGISTERED" });
 
@@ -288,6 +297,8 @@ export const J1_TUNABLES: Tunables = withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEE
 export const J0_TUNABLES: Tunables = withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED });
 /** JF on `S7W_TUNABLES`: J0 plus the feel block, every part on. */
 export const JF_TUNABLES: Tunables = withStep7(J0_TUNABLES, { feel: FEEL_FILED });
+/** JF1 on `S7W_TUNABLES` (plan §2.12): J0 plus his guess alone (`FEEL_GUESS`). */
+export const JF1_TUNABLES: Tunables = withStep7(J0_TUNABLES, { feel: FEEL_GUESS });
 /** P-18c's tree: an empty sight block, the feel at the truth, step 6's SEEN kept. */
 export const ALL_OFF_S7_TUNABLES: Tunables = withStep7(S7W_TUNABLES, { sight: {}, feel: FEEL_TRUTH });
 /** Arm J2's block ("alarm alone", plan §2.3): FIRST_LOOK and the alarm at J2's tables, every man and no other part. */

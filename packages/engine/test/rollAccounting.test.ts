@@ -72,6 +72,8 @@ import {
   ALARM_TABLES_J2,
   ALARM_TABLES_J2S,
   CONTACT_CHOICE_FILED,
+  FEEL_GUESS,
+  FEEL_GUESS_HALF,
   FIRST_LOOK,
   J0_TUNABLES,
   J1_TUNABLES,
@@ -93,6 +95,7 @@ import {
   J7_TUNABLES,
   J10_H0_TUNABLES,
   J10_TUNABLES,
+  JF1_TUNABLES,
   LOOKS_FILED,
   ONE_ROLL_FILED,
   OUTS_UNSEEN,
@@ -1784,14 +1787,26 @@ describe("ADR-004 roll accounting", () => {
    *      aside) is one of plan 2.11's six first-half families (`/sight/t#/<id>:sense` and `:return`,
    *      `/movement/t#/<id>:alarm` and `:contact`, `/rush/t#/<id>:dodge` and `/rush/t#/<qb>:dodge:<id>`), and each
    *      of the six is drawn.
+   *  51. 2.12's guess (arm JF1 on the shape-S test tree and J0's block with his guess on H0's tree, each at both tick
+   *      readings), each against its tree's J0: his miss for a man is one `pocket_feel` CHECK on the play's own
+   *      `sight` fork (`<play>/sight/t<tick>/<rusherId>:feel`), drawn at the man's first registration, at most one a
+   *      rusher a play, its record right after the `pocket_sense` record of the look that registers him and naming
+   *      it (a bull rusher registered at his push window has a `:feel` that names none, and no look registered him
+   *      before it), so the play draws its base's stream dice roll for roll up to its cut (the base's first roll on
+   *      or after the tick of the play's first `:feel`), its records before that `:feel` are its base's, its records
+   *      add that one family to the looks', and its readers draw no die: no stream family is new over the base's (a
+   *      scramble's carrier families aside), and some plays part from the base after their cut; no RollDetail twice in
+   *      a play, the records' rolls (the looks and the misses) counted with the stream's, nor in a game-shaped run,
+   *      under his guess on each tree; no later part's label but `:alarm`, `:dodge`, `:contact` and `:feel`.
    */
   describe("step 7 (R-4)", () => {
     const SEEDS = 20;
     const LOOK = /\/sight\/t\d+\.\d\/[^/:]+:(sense|return)$/;
     const LATER = /:alarm(:|$)|:feel(:|$)|:box(:|$)|:contact(:|$)|:dodge(:|$)|:hemmed(:|$)/;
     const streamRolls = (play: Step7Play): [string, number][] => allRolls(play.events).map((r) => [r.roll.rngLabel, r.roll.raw]);
+    /** Every roll the step-7 records carry: the looks' (`pocket_sense`) and, since 2.12, his misses' (`pocket_feel`) and the box feel's (`box_feel`); a decision record carries none. */
     const recordRolls = (play: Step7Play): [string, number][] =>
-      play.records.flatMap((r) => (r.kind === "pocketSense" ? [[r.payload.roll.rngLabel, r.payload.roll.raw] as [string, number]] : []));
+      play.records.flatMap((r) => (r.kind === "decision" ? [] : [[r.payload.roll.rngLabel, r.payload.roll.raw] as [string, number]]));
     const kind = (f: string): string => f.replace(/\/rush\/t#\/[^/:]+/, "/rush/t#/*").replace(/:contest:[^/:]+$/, ":contest:*");
     const ticked = (events: readonly MatchEventEnvelope[]) => {
       const tickOfSeq = new Map(events.map((e) => [e.seq, (e.event as { tick?: number }).tick]));
@@ -2865,6 +2880,13 @@ describe("ADR-004 roll accounting", () => {
       expect(rolls).toBeGreaterThan(80);
     });
 
+    /** A family with every one of `ids` (the play's players) written `*` (items 50 and 51). */
+    const anonymous = (ids: readonly string[]) => {
+      for (const x of ids) expect(x).toMatch(/^[a-z0-9-]+$/i);
+      const id = new RegExp(`(?<=[/:])(${[...ids].sort((a, b) => b.length - a.length).join("|")})(?=[/:]|$)`, "g");
+      return (f: string): string => f.replace(id, "*");
+    };
+
     it("under the whole first half, J0's and J10's on the shape-S test tree and on H0's, every roll family over its tree's without the sight block is one of plan 2.11's six, and each of the six is drawn (50)", () => {
       // Families with every player's id as `*`: a family the base did not happen to draw for one man (a checkdown
       // read of another receiver, once the plays part) is not new.
@@ -2876,11 +2898,6 @@ describe("ADR-004 roll accounting", () => {
         ["/rush/t#/<id>:dodge", /\/rush\/t#\/\*:dodge$/],
         ["/rush/t#/<qb>:dodge:<id>", /\/rush\/t#\/\*:dodge:\*$/],
       ];
-      const anonymous = (ids: readonly string[]) => {
-        for (const x of ids) expect(x).toMatch(/^[a-z0-9-]+$/i);
-        const id = new RegExp(`(?<=[/:])(${[...ids].sort((a, b) => b.length - a.length).join("|")})(?=[/:]|$)`, "g");
-        return (f: string): string => f.replace(id, "*");
-      };
       /** Each of the six's new families tree by tree, keyed `<tree>: <family>`: a pooled count would pass a tree that drew none of one. */
       const drawn = new Map<string, number>();
       const WHOLE: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures }[] = [
@@ -2914,6 +2931,147 @@ describe("ADR-004 roll accounting", () => {
       // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): each of the six is new
       // over its base on each of the four trees, so each tree has a floor of its own for each.
       for (const { name } of WHOLE) for (const [six] of SIX) expect(drawn.get(`${name}: ${six}`) ?? 0, `${name}: ${six}`).toBeGreaterThan(0);
+    });
+
+    const FEEL = /\/sight\/t\d+\.\d\/[^/:]+:feel$/;
+    /** J0's block on H0's tree, the base of his guess there (the shape-S test tree's is J0 itself). */
+    const H0_J0 = underLooks(S7_TUNABLES, SIGHT_FILED);
+    /** 2.12's arms, each at both tick readings, each against its tree's J0 (the same tree without his guess). */
+    const GUESS_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures }[] = [
+      { name: "JF1 on the shape-S test tree", arm: JF1_TUNABLES, base: J0_TUNABLES, fixtures: bullRush },
+      { name: "JF1 on the shape-S test tree, AT_MOST_HALF", arm: withStep7(J0_TUNABLES, { feel: FEEL_GUESS_HALF }), base: J0_TUNABLES, fixtures: bullRush },
+      { name: "J0's block with his guess on H0's tree", arm: withStep7(H0_J0, { feel: FEEL_GUESS }), base: H0_J0, fixtures: h0Fixtures },
+      { name: "J0's block with his guess on H0's tree, AT_MOST_HALF", arm: withStep7(H0_J0, { feel: FEEL_GUESS_HALF }), base: H0_J0, fixtures: h0Fixtures },
+    ];
+    /** The tick of the play's first `:feel` (its label's), if any. */
+    const feelTickOf = (play: Step7Play): number | undefined => {
+      const first = play.records.find((r) => r.kind === "pocketFeel");
+      if (first?.kind !== "pocketFeel") return undefined;
+      return Number(/\/sight\/t(\d+\.\d)\//.exec(first.payload.roll.rngLabel)![1]);
+    };
+
+    it("his guess draws the base's stream dice roll for roll up to its cut, its records the base's before the first :feel; each :feel one record on the sight fork right after the look that registers its man, at most one a rusher a play; no stream family is new, and some plays part after their cut (51)", () => {
+      let feels = 0;
+      let pushes = 0;
+      let cutPlays = 0;
+      let snapCompared = 0;
+      const parted = new Map<string, number>();
+      for (const { name, arm, base, fixtures } of GUESS_ARMS) {
+        const baseFamilies = new Set<string>();
+        const armFamilies = new Set<string>();
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < SEEDS; i++) {
+            const { state, calls } = build();
+            const anon = anonymous(Object.keys(state.players));
+            const declared = withDeclaredAlignments(state, calls, arm);
+            const seed = `paired-s7-feel-${fixture}-${i}`;
+            const guessed = playS7(state, declared, seed, arm);
+            const without = playS7(state, declared, seed, base);
+            const where = `${name} ${fixture} ${i}`;
+            const armRolls = ticked(guessed.events);
+            const baseRolls = ticked(without.events);
+            // R-4's cut: the base's first roll on or after the first :feel's tick (a roll before the first TICK falls before it).
+            const t = feelTickOf(guessed);
+            const k = t === undefined ? undefined : baseRolls.findIndex((r) => (r.tick ?? -1) >= t - 1e-9);
+            const cut = k === undefined ? undefined : k < 0 ? baseRolls.length : k;
+            if (cut !== undefined) cutPlays += 1;
+            // A play cut at the snap still compares every roll before its first tick.
+            if (cut !== undefined && cut > 0 && t === 0) snapCompared += 1;
+            const n = cut ?? Math.max(armRolls.length, baseRolls.length);
+            expect(armRolls.slice(0, n).map((r) => [r.label, r.raw]), where).toEqual(baseRolls.slice(0, n).map((r) => [r.label, r.raw]));
+            // Its records before the first :feel are the base's (all of them when it draws none).
+            const first = guessed.records.findIndex((r) => r.kind === "pocketFeel");
+            if (first < 0) expect(guessed.records, where).toEqual(without.records);
+            else expect(guessed.records.slice(0, first), where).toEqual(without.records.slice(0, first));
+            // Each :feel: one record on the sight fork, one a rusher a play, right after the look that registers him.
+            const felt = new Set<string>();
+            guessed.records.forEach((r, j) => {
+              if (r.kind !== "pocketFeel") return;
+              const who = String(r.payload.actors[1]);
+              expect(felt.has(who), `${where}: a second :feel for ${who}`).toBe(false);
+              felt.add(who);
+              expect(r.payload.roll.rngLabel, where).toMatch(FEEL);
+              expect(r.payload.roll.rngLabel.endsWith(`/${who}:feel`), where).toBe(true);
+              const before = guessed.records[j - 1];
+              if (r.payload.rollRef === undefined) {
+                // A bull rusher registered at his push window: no look registered him before it.
+                pushes += 1;
+                const looked = guessed.records.slice(0, j).some((s) => s.kind === "pocketSense" && s.payload.band !== "MISSED" && String(s.payload.actors[1]) === who);
+                expect(looked, `${where}: ${who}`).toBe(false);
+              } else {
+                expect(before?.kind, where).toBe("pocketSense");
+                if (before?.kind !== "pocketSense") return;
+                expect(before.payload.roll.rngLabel, where).toBe(r.payload.rollRef);
+                expect(String(before.payload.actors[1]), where).toBe(who);
+                expect(before.at, where).toEqual(r.at);
+              }
+              feels += 1;
+            });
+            // The records add the looks' family and this one, on the play's own sight fork; the stream draws no :feel.
+            const added = recordRolls(guessed);
+            for (const [label] of added) expect(LOOK.test(label) || FEEL.test(label), `${where}: ${label}`).toBe(true);
+            const rush = streamRolls(guessed).find(([l]) => l.includes("/rush/"))?.[0];
+            if (rush !== undefined) for (const [label] of added) expect(label.slice(0, label.indexOf("/sight/")), where).toBe(rush.slice(0, rush.indexOf("/rush/")));
+            for (const r of armRolls) expect(FEEL.test(r.label), `${where}: ${r.label}`).toBe(false);
+            // A play that parts from the base has a cut: no reader reads his guess before his first miss is drawn.
+            if (JSON.stringify(armRolls.map((r) => [r.label, r.raw])) !== JSON.stringify(baseRolls.map((r) => [r.label, r.raw]))) {
+              expect(t, where).toBeDefined();
+              parted.set(name, (parted.get(name) ?? 0) + 1);
+            }
+            for (const r of baseRolls) baseFamilies.add(anon(family(r.label)));
+            for (const r of armRolls) armFamilies.add(anon(family(r.label)));
+          }
+        }
+        // His readers draw no die: no stream family of the arm's is new over the base's (a scramble's carrier families aside).
+        const newFamilies = [...armFamilies].filter((f) => !f.includes("/carrier/") && !baseFamilies.has(f));
+        expect(newFamilies, `${name}: ${JSON.stringify(newFamilies)}`).toEqual([]);
+      }
+      // MEASURED on these seeds (2026-12-05, step7/build/logs/part-2.12/measure/r4-2/measure.log): 299 `:feel` records,
+      // 16 of them at a push window; 234 plays with a cut, 114 of them cut at the snap (348 rolls compared before their
+      // first tick); 10, 10, 30 and 27 plays parted from the base, arm by arm in the order above.
+      expect(feels).toBeGreaterThan(150);
+      expect(pushes).toBeGreaterThan(5);
+      expect(cutPlays).toBeGreaterThan(100);
+      expect(snapCompared).toBeGreaterThan(50);
+      for (const { name } of GUESS_ARMS) expect(parted.get(name) ?? 0, name).toBeGreaterThan(4);
+    });
+
+    it("no RollDetail twice in a play, the looks and the misses counted, nor in a game-shaped run, under his guess on each tree; no later part's label but :alarm, :dodge, :contact and :feel (51)", () => {
+      const ROUNDS = 8;
+      const NOT_YET = /:box(:|$)|:hemmed(:|$)/;
+      let plays = 0;
+      let feels = 0;
+      for (const { name, arm, fixtures } of GUESS_ARMS) {
+        const inGame = new Map<string, string>();
+        let playNumber = 0;
+        let gameId: Parameters<typeof simulatePassPlay>[0]["gameId"] | undefined;
+        for (let round = 0; round < ROUNDS; round++) {
+          for (const [fixture, build] of fixtures) {
+            const { state, calls } = build();
+            gameId ??= state.gameId;
+            playNumber += 1;
+            const at = { ...state, gameId, playNumber };
+            const where = `${name} play ${playNumber} (${fixture})`;
+            const play = playS7(at, withDeclaredAlignments(at, calls, arm), "s7-whole-step-feel", arm);
+            const records = recordRolls(play);
+            const labels = [...streamRolls(play), ...records].map(([l]) => l);
+            expect(new Set(labels).size, where).toBe(labels.length);
+            for (const l of labels) {
+              expect(inGame.get(l), `${where}: ${l} first drawn at ${inGame.get(l) ?? "-"}`).toBeUndefined();
+              inGame.set(l, where);
+              expect(NOT_YET.test(l), `${where}: ${l}`).toBe(false);
+            }
+            for (const [l] of records) expect(LOOK.test(l) || FEEL.test(l), `${where}: ${l}`).toBe(true);
+            for (const [l] of streamRolls(play)) expect(FEEL.test(l), `${where}: ${l}`).toBe(false);
+            plays += 1;
+            feels += records.filter(([l]) => FEEL.test(l)).length;
+          }
+        }
+      }
+      // MEASURED on these seeds (2026-12-05, step7/build/logs/part-2.12/measure/r4-2/measure.log): 432 plays, 106 `:feel`
+      // records.
+      expect(plays).toBe(ROUNDS * GUESS_ARMS.reduce((n, a) => n + a.fixtures.length, 0));
+      expect(feels).toBeGreaterThan(50);
     });
   });
 });

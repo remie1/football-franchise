@@ -108,10 +108,12 @@
  * and `step7Gate` refuses each leaf that waits on
  * one, per leaf, before the first die, and every leaf that reads pocketFeel while the registry has
  * no such rating (P19 has landed, so that check passes). The sight block's parts (plan §2.1 to §2.9)
- * are built and read in play only when `rules.sight` is present, never on the stamp's name; the feel
- * block's parts (plan §2.12 to §2.15) are not built yet, so `sim/sight.ts`'s `assertStep7Built`
- * refuses each one a tree turns on, by name, when the play starts. `PLAY_START.rules` keeps its two
- * keys: the blocks are named by the overlay digest.
+ * are built and read in play only when `rules.sight` is present, never on the stamp's name, and the
+ * feel block's guess (plan §2.12) only when `rules.feel` carries it, under the registration LOOKS; the
+ * feel block's other parts (plan §2.13 to §2.15) are not built yet, so `sim/sight.ts`'s
+ * `assertStep7Built` refuses each one a tree turns on, by name, when the play starts, and his guess
+ * under any other registration. `PLAY_START.rules` keeps its two keys: the blocks are named by the
+ * overlay digest.
  */
 import { ATTRIBUTE_REGISTRY_V1, ATTR_SCALE } from "@ff/contracts";
 import type { AttributeRegistry } from "@ff/contracts";
@@ -248,8 +250,9 @@ export interface PocketStep6Rules {
  * ADR-089 step 7: the rules' step-7 part, on shape S with its push window. Each block is the
  * tunables' own object, or `undefined` when the bundle does not carry it (steps 1 to 6's bundles
  * carry neither, and their plays run exactly as before). The pass play reads `sight` (plan §2.1 to
- * §2.9); a part of `feel` other than the truth is refused by `assertStep7Built` until the second half
- * builds it (plan §2.12 to §2.15).
+ * §2.9) and the guess of `feel` (plan §2.12, under the registration LOOKS); any other part of `feel`
+ * off the truth is refused by `assertStep7Built` until the second half builds it (plan §2.13 to
+ * §2.15), and so is the guess under any other registration.
  */
 export interface PocketStep7Rules {
   /** The first half (plan §2.1 to §2.9), each part behind its leaf; `undefined` is step 6's sight (every threat registered at his creation). */

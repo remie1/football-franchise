@@ -26,8 +26,9 @@
  *    `simulatePassPlayWith`'s `under`: granted, J1's looks reach it, and a play whose every look
  *    registers him EARLY is the play without the block (2.2's readers move the stream only through a
  *    man he has not registered or registered LATE; the block's base with the pocketAwareness trait's
- *    budget term at 0, as the looks leave it out since 2.8), J0 plays since 2.8 and JF is refused at
- *    the play's start by the first part not built yet (his guess, 2.12), and the all-off tree is the
+ *    budget term at 0, as the looks leave it out since 2.8), J0 plays since 2.8, JF1 (J0 with his
+ *    guess) since 2.12, its `:feel` CHECKs in its recorder, and JF is refused at the play's start by
+ *    the first part not built yet (his feel for the tackle box, 2.13), and the all-off tree is the
  *    step-6 tree.
  * 8. The stand-in types are the petitions' text, so the lift is a type swap (type-level, `tsc` runs
  *    here).
@@ -102,6 +103,7 @@ import {
   J10_H0_TUNABLES,
   J10_TUNABLES,
   J1_TUNABLES,
+  JF1_TUNABLES,
   JF_TUNABLES,
   LOOKS_FILED,
   ONE_ROLL_FILED,
@@ -1083,10 +1085,11 @@ describe("ADR-089 step 7: the log refuses what P13, P14, P15 and P22 add, unless
     expect(pocketFeelPayload(feel).testsAttrs).toEqual(["pocketFeel"]);
   });
 
-  it("the recorder reaches the play's log through simulatePassPlayWith's under; granted, J1's looks reach it, and where every look registers him EARLY the stream is the play without the block with the trait's budget term at 0; J0 plays and JF is refused at the start", () => {
+  it("the recorder reaches the play's log through simulatePassPlayWith's under; granted, J1's looks reach it, and where every look registers him EARLY the stream is the play without the block with the trait's budget term at 0; J0 and JF1 play and JF is refused at the start", () => {
     let looks = 0;
     let early = 0;
     let j0Records = 0;
+    let jf1Feels = 0;
     for (const [fixture, build] of [
       ["base", buildScenario],
       ["bull rush", buildBullRushScenario],
@@ -1105,14 +1108,18 @@ describe("ADR-089 step 7: the log refuses what P13, P14, P15 and P22 add, unless
           early += 1;
         }
         looks += j1.records.length;
-        // Since 2.8 J0's every part is built: it plays, granted, its looks in its recorder. JF carries the feel,
-        // whose first part not built is his guess: refused when the play starts, the recorder untouched.
+        // Since 2.8 J0's every part is built: it plays, granted, its looks in its recorder. Since 2.12 JF1 (J0 with his
+        // guess) plays too, its `:feel` CHECKs beside the looks. JF carries the feel, whose first part not built is his
+        // feel for the tackle box (2.13): refused when the play starts, the recorder untouched.
         const j0 = playS7(state, withDeclaredAlignments(state, calls, J0_TUNABLES), seed, J0_TUNABLES);
         j0Records += j0.records.length;
+        const jf1 = playS7(state, withDeclaredAlignments(state, calls, JF1_TUNABLES), seed, JF1_TUNABLES);
+        expect(jf1.records.some((r) => r.kind === "boxFeel"), `${fixture} ${seed}`).toBe(false);
+        jf1Feels += jf1.records.filter((r) => r.kind === "pocketFeel").length;
         const r = recorder7();
         const play = (): unknown => simulatePassPlayWith(state, declared, seed, JF_TUNABLES, { petitions: GRANTED_S7, step7Recorder: r });
         expect(play, `${fixture} ${seed}`).toThrow(Step7PartNotBuiltError);
-        expect(play, `${fixture} ${seed}`).toThrow("his guess (pocket.feel.guess POCKET_FEEL) is not built yet (step-7 plan §2.12)");
+        expect(play, `${fixture} ${seed}`).toThrow("his feel for the tackle box (pocket.feel.boxFeel FEEL) is not built yet (step-7 plan §2.13)");
         expect(r.records).toEqual([]);
         // P-18c's tree under the build's own petitions is the step-6 tree under the same stamp.
         expect(JSON.stringify(simulatePassPlay(state, calls, seed, ALL_OFF_S7_TUNABLES)), `${fixture} ${seed}`).toBe(
@@ -1126,6 +1133,9 @@ describe("ADR-089 step 7: the log refuses what P13, P14, P15 and P22 add, unless
     // MEASURED on these eight plays: 12 records under J0. Two of the plays (base s7-e1-d, bull rush s7-e1-c)
     // draw no look under J0 or J1, so the count is over the plays, not a play.
     expect(j0Records).toBeGreaterThan(0);
+    // MEASURED on these eight plays: 6 `:feel` CHECKs under JF1
+    // (`step7/build/logs/part-2.12/measure/run3/measure.log`).
+    expect(jf1Feels).toBeGreaterThan(0);
   });
 });
 

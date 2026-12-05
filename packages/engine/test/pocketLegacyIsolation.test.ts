@@ -63,6 +63,20 @@
  * one-roll record one `drawOneRoll` carrying `oneRollBand`'s band for its margin, each `:alarm` CHECK an alarm
  * the book timed with `alarmMomentOf` at a registration and listed in `d36Order`'s order), while their own spies
  * stay at no call: the pass play calls none of them.
+ *
+ * ADR-089 step 7, 2.12 (P-18; step-7 plan §8.1): every function export of `sim/feel.ts`, his guess's module, is
+ * wrapped the same way, twenty in all. The pass play reads nine of them from outside the module: the dials once a play
+ * (`guessDialsOf`), the book's rule once a book (`guessRuleOf`) and its draw once a `:feel` record (`drawFeel`), must
+ * act's part at its two call sites (`mustActByGuess`) and the man who sets it (`mustActSetterByGuess`), the SIDESTEP
+ * window and its bound in tenths (`guessesWithin`, `wholeTenths`), D36's order (`guessOrderKey`) and D15's SET_OFF and
+ * NEAREST (`guessesWithin`, `nearestByGuess`). The other eleven (`feelRng`, `missAt`, `missSizeAt`, `roundHalfAway`
+ * and `feelBand` under the draw; `trueTenths`, `guessWithin`, `guessKey`, `guessTenths`, `guessProduct` and
+ * `floorDiv100` under the readers) are reached only inside the module, so their spies stay at no call and their work
+ * is counted from the play: each `:feel` record's margin is `missAt`'s for his pocketFeel and its face, its band
+ * `feelBand`'s. Legacy, every set of steps 1 to 6, kind T, the all-off block and the whole first half (J0 and J10 on
+ * both trees, J1 to J7, J0 with the feel at the truth) call none of the twenty, play (with and without a picture) and
+ * game; his guess on both trees, at both tick readings, calls the nine, but on the shape-S test tree, whose must act
+ * is step 1's status, never must act's part.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -214,8 +228,19 @@ vi.mock("../src/sim/sight.js", async (importOriginal) => {
   };
 });
 
-import { playerId } from "@ff/contracts";
+// ADR-089 step 7, 2.12 (P-18): every function export of the feel module (his guess), counted.
+vi.mock("../src/sim/feel.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/sim/feel.js")>();
+  return Object.fromEntries(
+    Object.entries(real).map(([name, value]) => [name, typeof value === "function" ? vi.fn(value as (...args: never[]) => unknown) : value]),
+  );
+});
+
+import { getAttr, playerId } from "@ff/contracts";
+import { ATTR } from "../src/attrs.js";
 import * as cleanPocketModule from "../src/sim/cleanPocket.js";
+import * as feelModule from "../src/sim/feel.js";
+import { feelBand, missAt } from "../src/sim/feel.js";
 import * as sightModule from "../src/sim/sight.js";
 import {
   SightBook,
@@ -271,6 +296,11 @@ import { OUTS_FILED, OUTS_OFF, S6L_TUNABLES, S6S_TUNABLES, S6_TUNABLES, outsPart
 import {
   ALL_OFF_S7_TUNABLES,
   CONTACT_CHOICE_FILED,
+  FEEL_CURVE,
+  FEEL_GUESS,
+  FEEL_GUESS_HALF,
+  FEEL_TRUTH,
+  J0_TUNABLES,
   J1_TUNABLES,
   J2_TUNABLES,
   J2RWW_TUNABLES,
@@ -280,11 +310,14 @@ import {
   J6_TUNABLES,
   J7_TUNABLES,
   J10_H0_TUNABLES,
+  J10_TUNABLES,
+  JF1_TUNABLES,
   LOOKS_FILED,
   OUTS_UNSEEN,
   S7W_TUNABLES,
   S7_TUNABLES,
   SIDESTEP_FILED,
+  SIGHT_FILED,
   SIGHT_LOOKS_SLIDE,
   SIGHT_LOOKS_STEP_UP,
   SIGHT_SLIDE_TIE,
@@ -400,6 +433,24 @@ const STEP7_INNER_SPY_TABLE = [
 ] as const;
 const STEP7_INNER_SPIES = STEP7_INNER_SPY_TABLE.map(([, f]) => vi.mocked(f as unknown as (...args: never[]) => unknown));
 
+/** ADR-089 step 7, 2.12 (P-18): every export of `sim/feel.ts` that is a function, by name. */
+const FEEL_SPY_TABLE: readonly (readonly [string, (...args: never[]) => unknown])[] = Object.entries(feelModule as Record<string, unknown>)
+  .flatMap(([name, f]) => (typeof f === "function" ? [[name, f as (...args: never[]) => unknown] as const] : []))
+  .sort(([a], [b]) => a.localeCompare(b));
+const FEEL_SPIES = FEEL_SPY_TABLE.map(([, f]) => vi.mocked(f));
+/** The nine the pass play reads from outside the module (`sim/sight.ts`, `sim/passPlay.ts`, `sim/contactTick.ts`, `sim/outs.ts`). */
+const FEEL_READ: readonly string[] = [
+  "drawFeel",
+  "guessDialsOf",
+  "guessOrderKey",
+  "guessRuleOf",
+  "guessesWithin",
+  "mustActByGuess",
+  "mustActSetterByGuess",
+  "nearestByGuess",
+  "wholeTenths",
+];
+
 afterEach(() => {
   vi.mocked(drawBeat).mockClear();
   vi.mocked(resolveBeatTick).mockClear();
@@ -413,6 +464,7 @@ afterEach(() => {
   for (const spy of STEP6_SPIES) spy.mockClear();
   for (const spy of STEP7_SPIES) spy.mockClear();
   for (const spy of STEP7_INNER_SPIES) spy.mockClear();
+  for (const spy of FEEL_SPIES) spy.mockClear();
   vi.mocked(loopPartnersAtSnap).mockClear();
   vi.restoreAllMocks();
 });
@@ -1302,5 +1354,145 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     expect(looks).toBeGreaterThan(0);
     expect(rolls).toBeGreaterThan(0);
     expect(alarms).toBeGreaterThan(0);
+  });
+});
+
+describe("ADR-089 step 7, 2.12: no rule set without his guess runs a feel function (P-18)", () => {
+  const named = (): Record<string, number> => Object.fromEntries(FEEL_SPY_TABLE.map(([name, f]) => [name, vi.mocked(f).mock.calls.length]));
+  const zero = (): Record<string, number> => Object.fromEntries(FEEL_SPY_TABLE.map(([name]) => [name, 0]));
+  const pictured = (fixture: ReturnType<typeof buildGameFixture>) => ({
+    ...fixture.inputs,
+    callers: { home: withLineUp(fixture.inputs.callers.home), away: withLineUp(fixture.inputs.callers.away) },
+  });
+  /** J0's block on H0's tree (it needs the picture). */
+  const H0_J0 = withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED });
+
+  it("the module's function exports are plan 2.12's twenty, every one wrapped, and the pass play reads nine of them", () => {
+    expect(FEEL_SPY_TABLE.map(([name]) => name)).toEqual([
+      "drawFeel",
+      "feelBand",
+      "feelRng",
+      "floorDiv100",
+      "guessDialsOf",
+      "guessesWithin",
+      "guessKey",
+      "guessOrderKey",
+      "guessProduct",
+      "guessRuleOf",
+      "guessTenths",
+      "guessWithin",
+      "missAt",
+      "missSizeAt",
+      "mustActByGuess",
+      "mustActSetterByGuess",
+      "nearestByGuess",
+      "roundHalfAway",
+      "trueTenths",
+      "wholeTenths",
+    ]);
+    for (const [name, f] of FEEL_SPY_TABLE) expect(vi.isMockFunction(f), name).toBe(true);
+    for (const name of FEEL_READ) expect(FEEL_SPY_TABLE.some(([n]) => n === name), name).toBe(true);
+    expect(FEEL_READ).toHaveLength(9);
+  });
+
+  it("legacy, every s1 to s6 set, T, the all-off block and the whole first half (J0 and J10 on both trees, J1 to J7, J0 with the feel at the truth) call none of them, play (with and without a picture) and game", () => {
+    const sets = [
+      { name: "default", tunables: DEFAULT_TUNABLES },
+      ...RULE_SETS,
+      ...[S4_TUNABLES, S4S_TUNABLES, S4L_TUNABLES, S4C_TUNABLES, S4M_TUNABLES, T_TUNABLES].map((t) => ({ name: t.engineRules?.name ?? "T", tunables: t })),
+      ...[S5_TUNABLES, S5S_TUNABLES, S5L_TUNABLES, onCleanBench(S5S_TUNABLES)].map((t) => ({ name: t.engineRules?.name ?? "s5", tunables: t })),
+      ...[S6_TUNABLES, S6S_TUNABLES, S6L_TUNABLES].map((t) => ({ name: t.engineRules?.name ?? "s6", tunables: t })),
+    ];
+    for (const { name, tunables } of sets) {
+      expect("feel" in tunables.pocket, name).toBe(false);
+      for (const [, build] of PASS_FIXTURES) {
+        for (let i = 0; i < 8; i++) {
+          const { state, calls } = build();
+          if (!isStep3(name) && tunables !== S4_TUNABLES && tunables !== S5_TUNABLES && tunables !== S6_TUNABLES) simulatePassPlay(state, calls, `isolation-feel-${i}`, tunables);
+          simulatePassPlay(state, withPicture(state, calls), `isolation-feel-${i}`, tunables);
+        }
+      }
+    }
+    const fixture = buildGameFixture({ seed: "isolation-feel-game" });
+    simulateGame(fixture.state, fixture.inputs, fixture.seed);
+    for (const t of [S2_TUNABLES, S3_TUNABLES, S4_TUNABLES, T_TUNABLES, S5_TUNABLES, S6_TUNABLES, S6S_TUNABLES]) simulateGame(fixture.state, pictured(fixture), fixture.seed, t);
+    expect(named()).toEqual(zero());
+    // The all-off block and the whole first half, each through the seam with step 7's petitions (H0's tree needs the picture).
+    const firstHalf: readonly (readonly [Tunables, boolean])[] = [
+      [ALL_OFF_S7_TUNABLES, false],
+      [J0_TUNABLES, false],
+      [withStep7(J0_TUNABLES, { feel: FEEL_TRUTH }), false],
+      [H0_J0, true],
+      [J1_TUNABLES, false],
+      [J2_TUNABLES, true],
+      [J3_TUNABLES, true],
+      [J4_TUNABLES, true],
+      [J5_TUNABLES, true],
+      [J6_TUNABLES, true],
+      [J7_TUNABLES, true],
+      [J10_TUNABLES, false],
+      [J10_H0_TUNABLES, true],
+    ];
+    let plays = 0;
+    for (const [tunables, picture] of firstHalf) {
+      expect(tunables.pocket.feel?.guess ?? "TRUTH").toBe("TRUTH");
+      for (const [fixture, build] of PASS_FIXTURES) {
+        for (let i = 0; i < 4; i++) {
+          const { state, calls } = build();
+          const played = picture ? withPicture(state, calls) : calls;
+          playS7(state, withDeclaredAlignments(state, played, tunables), `isolation-feel-first-half-${fixture}-${i}`, tunables);
+          plays += 1;
+        }
+      }
+    }
+    expect(plays).toBe(firstHalf.length * PASS_FIXTURES.length * 4);
+    expect(named()).toEqual(zero());
+  });
+
+  it("the spies are wired: his guess on both trees, at both tick readings, reads the nine (the dials and the book's rule once a play, one draw a :feel record, must act's setter, the window and its bound, D36's order, D15's NEAREST, and must act's part on H0's tree only, the shape-S test tree's must act being step 1's status); the other eleven are reached only inside the module, their work counted from the play", () => {
+    const arms = [
+      { name: "JF1 on the shape-S test tree", tunables: JF1_TUNABLES, picture: false, mustActPart: false },
+      { name: "JF1 on the shape-S test tree, AT_MOST_HALF", tunables: withStep7(J0_TUNABLES, { feel: FEEL_GUESS_HALF }), picture: false, mustActPart: false },
+      { name: "J0's block with his guess on H0's tree", tunables: withStep7(H0_J0, { feel: FEEL_GUESS }), picture: true, mustActPart: true },
+      { name: "J0's block with his guess on H0's tree, AT_MOST_HALF", tunables: withStep7(H0_J0, { feel: FEEL_GUESS_HALF }), picture: true, mustActPart: true },
+    ];
+    const feels: { readonly rating: number; readonly face: number; readonly margin: number; readonly band: string }[] = [];
+    for (const { name, tunables, picture, mustActPart } of arms) {
+      const before = named();
+      let plays = 0;
+      let drawn = 0;
+      for (const [fixture, build] of PASS_FIXTURES) {
+        for (let i = 0; i < 10; i++) {
+          const { state, calls } = build();
+          const played = picture ? withPicture(state, calls) : calls;
+          const play = playS7(state, withDeclaredAlignments(state, played, tunables), `isolation-s7-feel-${fixture}-${i}`, tunables);
+          const rating = getAttr(state.players[String(state.quarterback)]!.attributes.values, ATTR.pocketFeel);
+          for (const r of play.records) {
+            if (r.kind !== "pocketFeel") continue;
+            drawn += 1;
+            feels.push({ rating, face: r.payload.roll.raw, margin: r.payload.margin, band: r.payload.band });
+          }
+          plays += 1;
+        }
+      }
+      const after = named();
+      const calls = (n: string): number => after[n]! - before[n]!;
+      expect(calls("guessDialsOf"), name).toBe(plays);
+      expect(calls("guessRuleOf"), name).toBe(plays);
+      expect(calls("drawFeel"), name).toBe(drawn);
+      for (const n of ["mustActSetterByGuess", "guessesWithin", "wholeTenths", "guessOrderKey", "nearestByGuess"]) expect(calls(n), `${name}: ${n}`).toBeGreaterThan(0);
+      if (mustActPart) expect(calls("mustActByGuess"), name).toBeGreaterThan(0);
+      else expect(calls("mustActByGuess"), name).toBe(0);
+      for (const [n] of FEEL_SPY_TABLE) if (!FEEL_READ.includes(n)) expect(calls(n), `${name}: ${n}`).toBe(0);
+    }
+    // Called here, by the test, after the count: each :feel record's margin is missAt's for his pocketFeel and its
+    // face, its band feelBand's.
+    for (const f of feels) {
+      expect(missAt(FEEL_CURVE, f.rating, f.face)).toBe(f.margin);
+      expect(feelBand(f.margin)).toBe(f.band);
+    }
+    // MEASURED on these seeds (2026-12-05, step7/build/logs/part-2.12/measure/p18-2/measure.log, its first four
+    // lines): 142 `:feel` records; D36's order key read 4, 4, 2 and 2 times, arm by arm in the order above.
+    expect(feels.length).toBeGreaterThan(70);
   });
 });

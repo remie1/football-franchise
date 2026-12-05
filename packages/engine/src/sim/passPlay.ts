@@ -138,6 +138,8 @@ import {
 } from "./sight.js";
 import type { AlarmDue, ContactResponse, SightReadings, SightReads, SightResponse, SightResponseAppeal } from "./sight.js";
 import { arrivedInGridOrder, liveAtTick, onFreeRunClockAtContact, onFreeRunClockAtSnap, rebuiltTick, shedDelaySecondsOf } from "./contactTick.js";
+import { guessDialsOf, mustActByGuess } from "./feel.js";
+import type { GuessDials } from "./feel.js";
 import type { TickStatusInputs } from "./contactTick.js";
 import { arrivalContest, contactFrom, dodgeContest, secondArrival, tiltOf } from "../resolve/contact.js";
 import type { ContactFromClass } from "../resolve/contact.js";
@@ -717,6 +719,15 @@ export function simulatePassPlayWith(
    * not this leaf's.
    */
   const signsRules = sightOn ? sightRules?.signs : undefined;
+  /**
+   * 2.12 (plan §2.12; AM-21 `guess`; P22): his guess, when the feel block's guess is from pocketFeel,
+   * played under LOOKS only (`assertStep7Built` refuses it under any other registration, so the book is
+   * built). The book draws his miss for a man at the look that registers him and gives the readers his
+   * guess (`SightBook.guess`, `sim/feel.ts`): must act's registered part at both call sites, the man who
+   * sets it, the SIDESTEP window, D36's order and D15's SET_OFF and NEAREST, each by the integer test in
+   * whole tenths. With the guess at the truth there are no dials, no `:feel` and no rule.
+   */
+  const guessDials: GuessDials | undefined = sightOn && feelRules?.guess === "POCKET_FEEL" ? guessDialsOf(feelRules) : undefined;
   const sightBook =
     looks === undefined && oneRoll === undefined && alarmRules === undefined && sidestepRules === undefined
       ? undefined
@@ -724,11 +735,15 @@ export function simulatePassPlayWith(
           tunables,
           registration: looks ?? oneRoll,
           ...(alarmRules === undefined ? {} : { alarm: alarmRules }),
+          ...(guessDials === undefined ? {} : { feel: guessDials }),
           qb,
           sightRng: playRng.fork("sight"),
           defense: calls.defense,
           log,
         });
+  if (guessDials !== undefined && sightBook?.guess === undefined) throw new Error("@ff/engine: his guess with no book to draw it (step-7 plan §2.12: it plays under the looks)");
+  /** 2.12: how the readers read his guess on this play; `undefined` without the guess, so every reader reads the truth. */
+  const guessRule = sightBook?.guess;
   /**
    * 2.2's readers read the book under LOOKS, and under ONE_ROLL (2.9), only (plan §2, "How a part alone
    * reads sight"): under FIRST_LOOK, or under the alarm with no registration, every threat counts as
@@ -2192,7 +2207,18 @@ export function simulatePassPlayWith(
     const sightReads: SightReads<RushThreat> | undefined =
       readBook === undefined || readings === undefined || pocket === undefined || statusInputs === undefined
         ? undefined
-        : sightReadsOf({ tunables, registration: readings, forcing, tick, threats, sight: readBook, mustActStood, published: pocket, statusInputs });
+        : sightReadsOf({
+            tunables,
+            registration: readings,
+            forcing,
+            tick,
+            threats,
+            sight: readBook,
+            mustActStood,
+            published: pocket,
+            statusInputs,
+            ...(guessRule === undefined ? {} : { guess: guessRule }),
+          });
     // ADR-055 §6 point 3 — pursuit's own read-capacity constant, not
     // `pocket.readCapacityDelta` borrowed through a rung it no longer has.
     // ADR-089 step 7 (plan §2.2): under the book the pocket's delta is read from the status the read
@@ -2276,11 +2302,14 @@ export function simulatePassPlayWith(
     // as registered, so both minima are `minTta`; under it (plan §2.2) the first is the nearest
     // registered threat's (`sightReads`, computed before the reads on this same list), so a man he
     // has not registered sets it only by his arrival. The counter and the band floor alone no
-    // longer force.
+    // longer force. 2.12: under his guess the first part reads his guess of each registered man by the
+    // integer test in whole tenths (`mustActByGuess`); his arrival still forces by the truth.
     let forced: boolean =
       pocket !== undefined &&
       (forcing === "PER_RUSHER"
-        ? mustActThreat(tunables, sightReads === undefined ? minTta : sightReads.minTtaRegistered, minTta)
+        ? sightReads !== undefined && guessRule !== undefined
+          ? mustActByGuess(guessRule, sightReads.registered, minTta, tick)
+          : mustActThreat(tunables, sightReads === undefined ? minTta : sightReads.minTtaRegistered, minTta)
         : forcesDecision(tunables, pocket));
     if (readBook !== undefined) mustActStood = forced;
     // ADR-055 §6 point 4 — pursuit's own condition, not `pocket.forcesDecision`'s
@@ -2319,7 +2348,8 @@ export function simulatePassPlayWith(
       }
       // ADR-089 step 7 (plan §2.2): under the book must act's first minimum is over the men he has
       // registered, as at the tick's own must act; a must act first set here carries no LATE penalty
-      // (this tick's reads are spent, and on the next tick it stood when this one ended).
+      // (this tick's reads are spent, and on the next tick it stood when this one ended). 2.12: under
+      // his guess it reads his guess of them, as at the tick's own must act.
       const r = rebuiltTick({
         tunables,
         live: activeThreats(matchups, scramble),
@@ -2327,6 +2357,7 @@ export function simulatePassPlayWith(
         status: statusInputs,
         forcing,
         ...(readBook === undefined ? {} : { sees: (rusher: PlayerId) => readBook.sees(rusher) }),
+        ...(guessRule === undefined ? {} : { guess: guessRule }),
       });
       threats = r.threats;
       minTta = r.minTta;
@@ -2848,6 +2879,8 @@ export function simulatePassPlayWith(
                 ...(at.setOffBy === undefined ? {} : { setOffBy: at.setOffBy }),
                 // ADR-089 step 7 (plan §2.5): D15's tie, under the `tieBreak` leaf only.
                 ...(breakTie === undefined ? {} : { tie: breakTie }),
+                // ADR-089 step 7 (plan §2.12): SET_OFF's men inside the half second and NEAREST by his guess, under it only.
+                ...(guessRule === undefined ? {} : { guess: guessRule }),
               });
         /** The men the roll names (`at.list` is what it is handed: last tick's, as §7.2's inputs are). */
         const named = new Set(at.list.map((t) => String(t.rusher)));
@@ -3098,20 +3131,33 @@ export function simulatePassPlayWith(
     /**
      * 2.4 (plan §2.4; AM-20 `sidestep`): the man a SIDESTEP in a pick's list is against: `t` (the
      * alarm's own man, or the man who set must act) when a SIDESTEP is open against him (`sidestepOpen`,
-     * on the pick's list, by the truth of his time) and his threat is still live now (a man this tick's
-     * line battle reset is not dodged, as the escape's catch drops him); `undefined` otherwise, and
-     * always without the sidestep leaf. No die.
+     * on the pick's list, by the truth of his time; 2.12: its 1.0 s window by his guess) and his threat
+     * is still live now (a man this tick's line battle reset is not dodged, as the escape's catch drops
+     * him); `undefined` otherwise, and always without the sidestep leaf. No die.
      */
     const sidestepTarget = (t: RushThreat | undefined): RushThreat | undefined => {
       if (sidestepRules === undefined || sightBook === undefined || t === undefined) return undefined;
-      if (!sidestepOpen({ sidestep: sidestepRules, sight: sightBook, threat: t, tick, used: sidestepUsed, contested: contestedThisTick })) return undefined;
+      if (
+        !sidestepOpen({
+          sidestep: sidestepRules,
+          sight: sightBook,
+          threat: t,
+          tick,
+          used: sidestepUsed,
+          contested: contestedThisTick,
+          ...(guessRule === undefined ? {} : { guess: guessRule }),
+        })
+      ) {
+        return undefined;
+      }
       const m = matchups.find((x) => String(x.rusher.bio.id) === String(t.rusher));
       return m?.threat === undefined ? undefined : t;
     };
     /**
      * 2.5 (plan §2.5): D15's facts for a slide, every one but the pick's face, read as at an alarm: the
      * registered threats of the pick's list, the card's sides, the man the slide is off as its SET_OFF
-     * (none at a clean pick, whose slide starts at D15's second rule), and the tie under its leaf.
+     * (none at a clean pick, whose slide starts at D15's second rule), and the tie under its leaf. 2.12:
+     * and his guess, by which SET_OFF's men inside the half second and NEAREST are read.
      */
     const slideFacts = (clean: boolean, registered: readonly RushThreat[], off: PlayerId | undefined): Omit<BreakSideFacts, "pickFace"> => {
       if (sidesAtSnap === undefined) throw new Error("@ff/engine: a slide with no card sides");
@@ -3122,6 +3168,7 @@ export function simulatePassPlayWith(
         sides: sidesAtSnap,
         ...(off === undefined ? {} : { setOffBy: off }),
         ...(breakTie === undefined ? {} : { tie: breakTie }),
+        ...(guessRule === undefined ? {} : { guess: guessRule }),
       };
     };
     /** 2.5: whether a SLIDE_POCKET is open now off `off` (`slideOpen`); always false without the slide leaf. No die. */
@@ -3294,7 +3341,7 @@ export function simulatePassPlayWith(
       // off him); never read at a clean pick.
       const setter =
         cleanPick === undefined && (alarmRules !== undefined || sidestepRules !== undefined || slideRules !== undefined)
-          ? mustActSetter(tunables, pickThreats, tick)
+          ? mustActSetter(tunables, pickThreats, tick, guessRule)
           : undefined;
       const table = cleanPick === undefined ? mustActTable(setter) : undefined;
       const against = cleanPick === undefined ? sidestepTarget(setter) : undefined;

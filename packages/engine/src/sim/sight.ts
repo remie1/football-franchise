@@ -8,8 +8,9 @@
  * to 6, kind T, shape L and P-18c's all-off tree (an empty sight block, the feel at the truth) call
  * nothing in this file. The parts the plan names land commit by commit; a tree carrying a part that
  * has not landed yet is refused when the play starts (`assertStep7Built`), never played as if the
- * part were off. `assertStep7Built` is also reached on a tree with only the feel block, which it
- * refuses (§2.12 to §2.15).
+ * part were off. `assertStep7Built` is also reached on a tree with only the feel block and a part of
+ * it off the truth: his guess (§2.12) plays under the registration LOOKS and is refused under any
+ * other, and the feel's other parts are refused (§2.13 to §2.15).
  *
  * 2.1, SIGHT BY LOOKS (AM-4; the owner's word of 2026-10-31T01:44:06Z: "there should be multiple
  * awareness rolls. Yes, at the snap. But at other points along the way."). A look is one d100 on the
@@ -186,6 +187,17 @@
  * remaining time is within 1.0 s (`FREE_RUN_ALARM_WITHIN_TENTHS`), never at the snap. The one roll
  * carries the trait's +10, so the trait's budget term leaves under ONE_ROLL as under LOOKS, and the
  * trait counts once (ADR:806-808; ruling E; `sim/passPlay.ts`'s `traitInSight`).
+ *
+ * 2.12, HIS GUESS (AM-21 `guess`; P22; `sim/feel.ts`). Under the feel block's guess from pocketFeel,
+ * played under LOOKS only, the book draws his miss for a man once a play, at the look that registers
+ * him (`sight/t<tick>/<rusherId>:feel`, its `pocket_feel` CHECK right after that look's `pocket_sense`
+ * CHECK, which it names by `rollRef`), or at a bull rusher's push window's first report (no `rollRef`);
+ * a man registered again after he came round behind keeps his first miss. From the draw on, the
+ * readers of his guess read it by the integer test in whole tenths (`GuessRule`): must act's registered
+ * part and the man who sets it (`mustActSetter`, `sightReadsOf`), the SIDESTEP window (`sidestepOpen`),
+ * D36's order (`d36Order`, `alarmsDue`) and D15's SET_OFF and NEAREST (`breakSide`, through its facts).
+ * The looks themselves, their bands and every other reader read the truth. With the guess at the truth
+ * the book draws no `:feel` and builds no rule, and every reader reads as before.
  */
 import type { AttrId, ContactFrom, HorizontalZone, PlayerId, PlayerState, Rng, RollModifier, RushApproach } from "@ff/contracts";
 import { getAttr } from "@ff/contracts";
@@ -222,6 +234,8 @@ import type {
 } from "../tunables.js";
 import type { DefensivePlayCall, RunSide, RushAlignment, RushMove } from "../types.js";
 import type { TickStatusInputs } from "./contactTick.js";
+import { drawFeel, guessOrderKey, guessRuleOf, guessesWithin, mustActSetterByGuess, wholeTenths } from "./feel.js";
+import type { GuessDials, GuessRule } from "./feel.js";
 import { breakSide } from "./outs.js";
 import type { BreakSideFacts } from "./outs.js";
 import type { PocketForcing } from "./pocketRules.js";
@@ -247,14 +261,33 @@ export class Step7PartNotBuiltError extends Error {
  * by the drop (2.6: `stepUpSizing`, alone as arm J5), the ranked contact choice (2.7:
  * `contactChoice`, alone as arm J6) and the rating signs (2.8: `signs`, alone as arm J7), so J0
  * plays, and the registration ONE_ROLL (2.9: revision 2's one roll, arm J10). Since 2.9 every part
- * of the sight block is built, so `sight` refuses nothing; it stays an argument so the play's one call
- * reads both blocks. Every part named below is still refused by name: the feel's parts, so JF waits
- * for its guess (2.12).
+ * of the sight block is built, so `sight` refuses nothing by itself; it stays an argument so the play's
+ * one call reads both blocks, and his guess reads its registration. His guess from pocketFeel (2.12,
+ * arm JF1; `sim/feel.ts`) plays under the registration LOOKS. It is refused by name under ONE_ROLL
+ * (W12(a)): P22's `pocket_feel` CHECK names the look that registered a man (its `rollRef`), written for
+ * the looks, and no petition writes its rollRef for the one roll yet; and under FIRST_LOOK or with no
+ * registration, where no look and no `pocket_sense` CHECK registers him. Every part named below it is
+ * still refused by name: the feel's other parts, so JF waits for his feel for the tackle box (2.13).
  */
 export function assertStep7Built(sight: SightTunables | undefined, feel: FeelTunables | undefined): void {
   if (sight === undefined && feel === undefined) return;
   if (feel !== undefined) {
-    if (feel.guess !== "TRUTH") throw new Step7PartNotBuiltError("his guess (pocket.feel.guess POCKET_FEEL)", "§2.12");
+    if (feel.guess !== "TRUTH") {
+      const registration = sight?.registration?.kind;
+      if (registration === "ONE_ROLL") {
+        throw new Step7PartNotBuiltError(
+          "his guess under the registration ONE_ROLL (pocket.feel.guess POCKET_FEEL with pocket.sight.registration ONE_ROLL; P22's pocket_feel CHECK names the look that registered a man, and no petition writes its rollRef for the one roll yet)",
+          "§2.12",
+        );
+      }
+      if (registration !== "LOOKS") {
+        const without = registration === undefined ? "no pocket.sight.registration" : `pocket.sight.registration ${registration}`;
+        throw new Step7PartNotBuiltError(
+          `his guess without the looks (pocket.feel.guess POCKET_FEEL with ${without}; his miss is drawn at the look that registers a man, a pocket_sense CHECK)`,
+          "§2.12",
+        );
+      }
+    }
     if (feel.boxFeel !== "TRUTH") throw new Step7PartNotBuiltError("his feel for the tackle box (pocket.feel.boxFeel FEEL)", "§2.13");
     if (feel.hemmed !== undefined) throw new Step7PartNotBuiltError("the hemmed-in pick (pocket.feel.hemmed)", "§2.14");
     if (feel.grounding !== undefined) throw new Step7PartNotBuiltError("the grounding answer (pocket.feel.grounding)", "§2.15");
@@ -535,6 +568,8 @@ export interface SightReadsArgs<T extends ArrivalClock> {
   readonly published: PocketStatusRung;
   /** The counter and band-floor inputs that status was set from (`TickStatusInputs`). */
   readonly statusInputs: TickStatusInputs;
+  /** 2.12: his guess (`SightBook.guess`), under the feel block's guess from pocketFeel only: the man who sets must act is read by it. */
+  readonly guess?: GuessRule;
 }
 
 /** What the readers read on one tick under the book, all of it known before the reads. */
@@ -547,7 +582,8 @@ export interface SightReads<T extends ArrivalClock> {
    * The threat that sets must act by the half second: the nearest registered threat within
    * `arrival.collapsingWithinSeconds` (one already arrived among them), ties in the grid's order
    * (`nearestThreat`); `undefined` when none is, so must act stands, if at all, by an arrival he did
-   * not register or by the count.
+   * not register or by the count. 2.12: under his guess, the nearest by his guess among the men he
+   * guesses within it (`mustActSetter`).
    */
   readonly setter: T | undefined;
   /** The read capacity's change from the LATE read penalty on this tick: 0, or `latePenalty.readCapacityDelta`. */
@@ -587,7 +623,7 @@ export function sightReadsOf<T extends ArrivalClock>(args: SightReadsArgs<T>): S
   const { tunables, registration, tick, sight } = args;
   const registered = args.threats.filter((t) => sight.sees(t.rusher));
   const minTtaRegistered = minTimeToArrival(registered, tick);
-  const setter = mustActSetter(tunables, registered, tick);
+  const setter = mustActSetter(tunables, registered, tick, args.guess);
   const mustActsTick = args.forcing === "PER_RUSHER" && !args.mustActStood;
   const lateDelta = mustActsTick && setter !== undefined && sight.gradeOf(setter.rusher) === "LATE" ? registration.latePenalty.readCapacityDelta : 0;
   const readStatus =
@@ -602,9 +638,13 @@ export function sightReadsOf<T extends ArrivalClock>(args: SightReadsArgs<T>): S
  * 2.2 and 2.3: the threat that sets must act by the half second among `registered`: the nearest within
  * `arrival.collapsingWithinSeconds` (one already arrived among them), ties in the grid's order
  * (`nearestThreat`: EDGE, then the rusher's id); `undefined` when none is. The LATE read penalty reads
- * his grade (`sightReadsOf`); under the alarm must act's pick reads his approach's table.
+ * his grade (`sightReadsOf`); under the alarm must act's pick reads his approach's table. 2.12: under
+ * his guess (`guess`, the feel block's guess from pocketFeel only), the nearest by his guess among the
+ * men he guesses within the half second, by the integer test in whole tenths, an equal guess going to
+ * EDGE, then the rusher's id (`mustActSetterByGuess`).
  */
-export function mustActSetter<T extends ArrivalClock>(tunables: Tunables, registered: readonly T[], tick: number): T | undefined {
+export function mustActSetter<T extends ArrivalClock>(tunables: Tunables, registered: readonly T[], tick: number, guess?: GuessRule): T | undefined {
+  if (guess !== undefined) return mustActSetterByGuess(guess, registered, tick, tunables.arrival.simultaneousArrivalPriority);
   return nearestThreat(
     registered.filter((t) => timeToArrival(t, tick) <= tunables.arrival.collapsingWithinSeconds),
     tunables.arrival.simultaneousArrivalPriority,
@@ -665,11 +705,15 @@ export interface AlarmDue {
  * D36's order for alarms that share a tick (ADR-089 §15.3): the nearest `etaTick` first (a bull
  * rusher with no threat on the list after every man with one), then `priority`'s alignment
  * (`arrival.simultaneousArrivalPriority`, EDGE), then the rusher's id, as `nearestThreat` orders a tie.
+ * 2.12: under his guess (`guess`, with the pick's tick), the nearest by his guess first (`guessOrderKey`:
+ * g10 under TO_THE_TENTH, the product under AT_MOST_HALF), then the same ties.
  */
-export function d36Order(priority: RushAlignment): (a: AlarmDue, b: AlarmDue) => number {
+export function d36Order(priority: RushAlignment, guess?: { readonly rule: GuessRule; readonly tick: number }): (a: AlarmDue, b: AlarmDue) => number {
+  const nearness = (d: AlarmDue): number =>
+    d.threat === undefined ? Number.POSITIVE_INFINITY : guess === undefined ? d.threat.etaTick : guessOrderKey(guess.rule, d.threat, guess.tick);
   return (a, b) => {
-    const ea = a.threat?.etaTick ?? Number.POSITIVE_INFINITY;
-    const eb = b.threat?.etaTick ?? Number.POSITIVE_INFINITY;
+    const ea = nearness(a);
+    const eb = nearness(b);
     if (ea !== eb) return ea < eb ? -1 : 1;
     if (a.alignment !== b.alignment) return a.alignment === priority ? -1 : b.alignment === priority ? 1 : 0;
     return String(a.rusher).localeCompare(String(b.rusher));
@@ -802,6 +846,8 @@ export interface SidestepOpenArgs {
    * loop's own (a contest or a dodge drawn there for a man before him); left out, at a pick before contact.
    */
   readonly atContact?: boolean;
+  /** 2.12: his guess (`SightBook.guess`), under the feel block's guess from pocketFeel only: the 1.0 s window is read by it. */
+  readonly guess?: GuessRule;
 }
 
 /**
@@ -811,7 +857,9 @@ export interface SidestepOpenArgs {
  * first registering look's, kept after a return; under ONE_ROLL his registration's after a return,
  * `SightBook.gradeOf`); and within 1.0 s (AM-20 `sidestep`, filing.md:871), which for a pick before
  * contact the build reads as 0 < r10 <= 10 in whole tenths of his true time, not yet there (readings
- * item 9; 2.12's guess is not built). No die.
+ * item 9). 2.12: under his guess the 1.0 s bound reads his guess by the integer test (g10 <= 10 under
+ * TO_THE_TENTH, t10 x (100 + E) <= 1000 under AT_MOST_HALF, the window asserted whole in tenths), and
+ * "not yet there", 0 < r10, stays the truth: the arrival is physical. No die.
  *
  * 2.7 (AM-20 `contactChoice`: "SIDESTEP where eligible"; plan.md:201 offers SIDESTEP "at contact
  * (2.7)"): at contact (`atContact`) the same rule but the r10 test: a man at contact is within 1.0 s,
@@ -825,6 +873,7 @@ export function sidestepOpen(a: SidestepOpenArgs): boolean {
   if (!a.sight.sees(a.threat.rusher) || a.sight.gradeOf(a.threat.rusher) !== "EARLY") return false;
   if (a.atContact === true) return true;
   const r10 = remainingTenths(a.threat.etaTick, a.tick);
+  if (a.guess !== undefined) return r10 > 0 && guessesWithin(a.guess, a.threat, a.tick, wholeTenths(a.sidestep.windowSeconds, "pocket.sight.sidestep.windowSeconds"));
   return r10 > 0 && r10 <= Math.round(a.sidestep.windowSeconds * 10);
 }
 
@@ -1204,6 +1253,8 @@ interface RusherSight {
    * many tenths (a man on the free-run clock seen EARLY at the snap), `alarmAt` unset; `undefined` otherwise.
    */
   alarmWithinTenths: number | undefined;
+  /** 2.12: his miss E for this man, drawn once at his first registration under the guess (`sim/feel.ts`); `undefined` before, and always without the guess. */
+  miss: number | undefined;
 }
 
 /** What the book is built from, once a play. */
@@ -1217,6 +1268,12 @@ export interface SightBookArgs {
   readonly registration: LooksRegistration | OneRollRegistration | undefined;
   /** 2.3: the alarm, when the rules carry it. */
   readonly alarm?: AlarmTunables;
+  /**
+   * 2.12: his guess's dials, under the feel block's guess from pocketFeel only (played under LOOKS
+   * only, `assertStep7Built`): the book draws his miss for a man at his first registration and reads
+   * his guess by it (`guess`). Left out, no `:feel` is drawn and every reader reads the truth.
+   */
+  readonly feel?: GuessDials;
   readonly qb: PlayerState;
   readonly sightRng: Rng;
   /** The play's call as played (the look's context; never read by a look). */
@@ -1257,9 +1314,16 @@ export class SightBook implements SightView {
   private freeRunClock: ReadonlySet<string> = new Set<string>();
   /** 2.9: every fork label a one roll has drawn on this play, so none is drawn twice. */
   private readonly drawn = new Set<string>();
+  /**
+   * 2.12: how the readers read his guess on this play (`sim/feel.ts`'s `GuessRule`, his miss for each
+   * man from this book's draws), under the feel block's guess from pocketFeel only; `undefined`
+   * otherwise, so every reader reads the truth.
+   */
+  readonly guess: GuessRule | undefined;
 
   constructor(private readonly args: SightBookArgs) {
     this.declared = new Set(args.defense.rush.flatMap((r) => (r.alignment === undefined ? [] : [String(r.rusher)])));
+    this.guess = args.feel === undefined ? undefined : guessRuleOf(args.tunables, args.feel.guessTick, (rusher) => this.missOf(rusher));
   }
 
   private man(rusher: PlayerId): RusherSight {
@@ -1281,6 +1345,7 @@ export class SightBook implements SightView {
         createdAt: undefined,
         pendingLate: false,
         alarmWithinTenths: undefined,
+        miss: undefined,
       };
       this.men.set(key, s);
     }
@@ -1326,6 +1391,11 @@ export class SightBook implements SightView {
   /** How many looks he has had this play. */
   looksAt(rusher: PlayerId): number {
     return this.men.get(String(rusher))?.looks ?? 0;
+  }
+
+  /** 2.12: his miss E for this man (the margin of his `:feel` CHECK); `undefined` before his first registration, and always without the guess. */
+  missOf(rusher: PlayerId): number | undefined {
+    return this.men.get(String(rusher))?.miss;
   }
 
   /** Every look, a moment's included, is at a man whose alignment the card declares (step-7 plan §2.1: no step-7 rule reads a position label). */
@@ -1375,7 +1445,7 @@ export class SightBook implements SightView {
     s.looks += 1;
     s.lastLookTick = tick;
     this.args.log.pocketSense(look.check);
-    if (look.registers) this.register(s, look.check.band === "EARLY" ? "EARLY" : "LATE", tick, by);
+    if (look.registers) this.register(s, look.check.band === "EARLY" ? "EARLY" : "LATE", tick, by, look.check.roll.rngLabel);
   }
 
   /**
@@ -1427,12 +1497,30 @@ export class SightBook implements SightView {
    * before he ever came round behind, sets his alarm at its moment (`alarmMomentOf`); under `men:
    * WON_REP` (arm J2RW) only when a won rep created his threat, the line battle's or a late block's (a
    * bull rusher's push window is a won rep's), so no man on the list at the snap, a free runner, has one.
+   * 2.12: under the guess, his first registration draws his miss for him (`drawFeel`, on
+   * `sight/t<tick>/<rusherId>:feel`), its `pocket_feel` CHECK right after the registering look's
+   * `pocket_sense` CHECK, named by `rollRef` (`lookRef`; none for a bull rusher's push window); a man
+   * registered again after he came round behind keeps it.
    */
-  private register(s: RusherSight, band: SightGrade, tick: number, by: RegisteredBy): void {
+  private register(s: RusherSight, band: SightGrade, tick: number, by: RegisteredBy, lookRef?: string): void {
     const first = s.grade === undefined;
     s.registered = true;
     if (s.grade === undefined || (this.args.registration?.kind === "ONE_ROLL" && s.behind)) s.grade = band;
     if (s.registeredTick === undefined) s.registeredTick = tick;
+    const feel = this.args.feel;
+    if (feel !== undefined && s.miss === undefined) {
+      const check = drawFeel({
+        tunables: this.args.tunables,
+        missSize: feel.missSize,
+        qb: this.args.qb,
+        rusher: s.rusher,
+        tick,
+        sightRng: this.args.sightRng,
+        ...(lookRef === undefined ? {} : { rollRef: lookRef }),
+      });
+      s.miss = check.margin;
+      this.args.log.pocketFeel(check);
+    }
     const alarm = this.args.alarm;
     if (alarm === undefined || !first || band !== "EARLY" || s.behind) return;
     if (alarm.men === "WON_REP" && by !== "PUSH" && !s.wonRep) return;
@@ -1595,7 +1683,7 @@ export class SightBook implements SightView {
       if (approach === undefined) throw new Error(`@ff/engine: an alarm for ${String(s.rusher)}, whose threat carries no approach`);
       due.push({ rusher: s.rusher, threat, approach, alignment: threat === undefined ? alignmentOf(s.rusher) : threat.alignment });
     }
-    return due.sort(d36Order(this.args.tunables.arrival.simultaneousArrivalPriority));
+    return due.sort(d36Order(this.args.tunables.arrival.simultaneousArrivalPriority, this.guess === undefined ? undefined : { rule: this.guess, tick }));
   }
 
   /** 2.3: his alarm fired, by its own pick on `movement/t<tick>/<rusherId>:alarm`. */

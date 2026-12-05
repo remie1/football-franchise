@@ -125,6 +125,8 @@ import { D100_MEAN, bandFor, sumModifiers, tierFor } from "../rolls.js";
 import type { CaughtSeen, ContactTunables, DeadlinePickTunables, EscapeCapTunables, OutsTunables, ScrambleStart, SideCatchTunables, Tunables } from "../tunables.js";
 import type { ContestPosition, RunSide, RushAlignment } from "../types.js";
 import { onFreeRunClockAtContact, shedDelaySecondsOf } from "./contactTick.js";
+import { guessesWithin, nearestByGuess } from "./feel.js";
+import type { GuessRule } from "./feel.js";
 import { loopPartnersAtSnap } from "./freeRunTiming.js";
 import type { LineGamesReplayInput } from "./freeRunTiming.js";
 
@@ -311,6 +313,13 @@ export interface BreakSideFacts {
    * left out (`pocket-1.s6`, every part-alone arm), PARITY decides a tie, as built.
    */
   readonly tie?: BreakTie;
+  /**
+   * ADR-089 step 7 (step-7 plan §2.12): his guess (`sim/feel.ts`'s `GuessRule`), under the feel block's
+   * guess from pocketFeel only: SET_OFF's men inside must act's half second and NEAREST read it, by the
+   * integer test in whole tenths; left out, both read the truth, as before. Every man in `threats` is
+   * one he has registered, so each has his miss drawn.
+   */
+  readonly guess?: GuessRule;
 }
 
 const AWAY: Readonly<Record<RunSide, RunSide>> = { LEFT: "RIGHT", RIGHT: "LEFT" };
@@ -337,7 +346,10 @@ const AWAY: Readonly<Record<RunSide, RunSide>> = { LEFT: "RIGHT", RIGHT: "LEFT" 
  * read as at an alarm, its SET_OFF the man the slide is off. Under the `tieBreak` leaf (`tie`), where
  * the rules tie, toward the card's slide side when the card has a slide protection (SLIDE_SIDE), else
  * toward the side his first read's route breaks to when it breaks to one (FIRST_READ), else PARITY;
- * each but PARITY turns with the card under the mirror (CHOSEN, AM-20 `slide`).
+ * each but PARITY turns with the card under the mirror (CHOSEN, AM-20 `slide`). 2.12: under his guess
+ * (`guess`), SET_OFF's men inside the half second are the men he guesses within it (`guessesWithin` at
+ * c10) and NEAREST is the man he guesses nearest (`nearestByGuess`, an equal guess going to EDGE, then
+ * the rusher's id), each by the integer test in whole tenths (plan §2.12).
  */
 export function breakSide(tunables: Tunables, f: BreakSideFacts): { readonly side: RunSide; readonly rule: BreakRule } {
   const sideOf = (t: ArrivalClock): RunSide | undefined => f.sides.get(String(t.rusher));
@@ -346,11 +358,15 @@ export function breakSide(tunables: Tunables, f: BreakSideFacts): { readonly sid
     const own = f.sides.get(String(f.setOffBy));
     if (own !== undefined) return { side: AWAY[own], rule: "SET_OFF" };
   } else if (f.forced) {
-    const setOff = new Set(sided.filter((t) => timeToArrival(t, f.tick) <= tunables.arrival.collapsingWithinSeconds).map(sideOf));
+    const guess = f.guess;
+    const inside = (t: ArrivalClock): boolean =>
+      guess === undefined ? timeToArrival(t, f.tick) <= tunables.arrival.collapsingWithinSeconds : guessesWithin(guess, t, f.tick, guess.halfTenths);
+    const setOff = new Set(sided.filter(inside).map(sideOf));
     const [only] = [...setOff];
     if (setOff.size === 1 && only !== undefined) return { side: AWAY[only], rule: "SET_OFF" };
   }
-  const nearest = nearestThreat(sided, tunables.arrival.simultaneousArrivalPriority);
+  const priority = tunables.arrival.simultaneousArrivalPriority;
+  const nearest = f.guess === undefined ? nearestThreat(sided, priority) : nearestByGuess(f.guess, sided, f.tick, priority);
   const nearestSide = nearest === undefined ? undefined : sideOf(nearest);
   if (nearestSide !== undefined) return { side: AWAY[nearestSide], rule: "NEAREST" };
   let left = 0;

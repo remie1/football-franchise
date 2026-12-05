@@ -76,6 +76,12 @@ export const ATTR = {
   release: resolveAttr("release"),
   mobility: resolveAttr("mobility"),
   improvisation: resolveAttr("improvisation"),
+  /**
+   * ADR-089 step 7 (P19; step-7 plan §2.12): how long a rusher he has registered needs to reach him
+   * (registry `pocketFeel`, every position), first read by his guess (`sim/feel.ts`, under
+   * `pocket.feel.guess` POCKET_FEEL only), the size of his miss; nothing else reads it yet.
+   */
+  pocketFeel: resolveAttr("pocketFeel"),
   // OL
   passBlock: resolveAttr("passBlock"),
   footwork: resolveAttr("footwork"),
