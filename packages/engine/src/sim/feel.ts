@@ -59,9 +59,9 @@
  *
  * 2.13, HIS FEEL FOR THE TACKLE BOX (AM-21 `boxFeel`; P22's `box_feel`, in contracts since 995805a). It is
  * read at one place only, the hemmed-in pick (plan §2.14, arm JF2: his climb used or not offered, his one
- * escape spent, nobody open on a clean expiry), which is not built yet: so these functions have no call
- * site, `pocketRulesOf` refuses his feel for the box without the hemmed-in pick (`pocket.feel.hemmed`), and
- * `assertStep7Built` refuses the hemmed-in pick by name (§2.14), so no play reaches them. His true spot
+ * escape spent, nobody open on a clean expiry; `sim/passPlay.ts` with `sim/hemmed.ts`), where `boxFeelAt`
+ * is called once a play, before the pick, and `pocketRulesOf` refuses his feel for the box without the
+ * hemmed-in pick (`pocket.feel.hemmed`). His true spot
  * there is inside the box (CHOSEN, AM-21: as step 6 records every in-pocket throwaway, `outsideTackleBox`
  * false), so feeling outside is always a wrong feel. With his feel for the box (`pocket.feel.boxFeel`
  * FEEL), one d100 on the play's movement fork, labeled `movement/t<tick>:box` (`boxRng`), face f, is his
@@ -455,7 +455,7 @@ export interface BoxFeelRead {
 /**
  * His feel for the box at the hemmed-in pick (plan §2.13): at the truth (`boxFeel` TRUTH) no `:box` is drawn
  * and he feels INSIDE, his true spot there; with his feel for the box, one draw (`drawBoxFeel`), whose band
- * he feels. No call site until the hemmed-in pick is built (plan §2.14).
+ * he feels. Called once a play, at the hemmed-in pick, before its CHECK (`sim/passPlay.ts`, plan §2.14).
  */
 export function boxFeelAt(feel: FeelTunables, at: Omit<BoxFeelContext, "dials">): BoxFeelRead {
   if (feel.boxFeel === "TRUTH") return { band: "INSIDE" };

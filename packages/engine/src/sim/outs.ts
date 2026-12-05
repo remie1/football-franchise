@@ -782,7 +782,8 @@ export interface DrillTrack {
  * 2.9 (AM-13 `drill`): the receivers the drill takes at an escape he won, in its order: every
  * eligible receiver (on a route, his rep resolved) in his read order, then the rest in card order
  * (the routes as run). Each rep is on its own label, so the order moves no die; it is the order of
- * the CHECKs.
+ * the CHECKs. ADR-089 step 7 (2.14): the hemmed-in pick's DRILL takes them in the same order, the
+ * covered men only (`sim/passPlay.ts`).
  */
 export function drillOrder<T extends DrillTrack>(tracks: readonly T[], readOrder: readonly PlayerId[]): T[] {
   const rankOf = (t: T): number => {
@@ -840,15 +841,16 @@ const DRILL_ZONE_ATTRS: readonly AttrId[] = [ATTR.routeRunning, ATTR.zoneCoverag
  * IN_FRONT, and the CHECK's `band` is that word. The CHECK (`scramble_drill`, P12): actors the
  * receiver then the defender; `roll` his d100 with its modifiers; no `opposedRoll`; `target` the
  * defender's side; `margin` and its `tier`; `testsAttrs` the ratings read on both sides, as the
- * coverage rep's own CHECK lists them; `rollRef` the escape's `scramble` CHECK. No die is drawn
- * here, and nothing here writes the receiver's track.
+ * coverage rep's own CHECK lists them; `rollRef` the escape's `scramble` CHECK (ADR-089 step 7, 2.14:
+ * at the hemmed-in pick's DRILL, that pick's `:hemmed` CHECK). No die is drawn here, and nothing here
+ * writes the receiver's track.
  */
 export function drillRepOf(a: {
   readonly tunables: Tunables;
   readonly track: DrillTrack;
   /** The face, for a covered receiver only. */
   readonly face: DrillFace | undefined;
-  /** The escape's `scramble` CHECK. */
+  /** The escape's `scramble` CHECK, or at the hemmed-in pick's DRILL its `:hemmed` CHECK (2.14). */
   readonly rollRef: string;
 }): DrillRep {
   const { tunables, track } = a;
@@ -893,7 +895,8 @@ export const DRILL_BURST_STEPS = 2;
  * steps for his position after the drill, `route.opennessGainPerTick` (5) times the position's burst
  * multiple (TRAILING 2, EVEN 1, IN_FRONT 0) a step, as the window bump (`bumpFor`) reads one step.
  * Two steps are +20, +10 or 0; one is +10, +5 or 0. Then today's gain a tick and its cap
- * (`scrambleOpennessAt`). Openness only: his contest position is never written (D25).
+ * (`scrambleOpennessAt`). Openness only: his contest position is never written (D25). ADR-089 step 7
+ * (2.14): at the hemmed-in pick's DRILL the same steps, 2.9's two, go to his pocket-side `drillBump`.
  */
 export function drillGainOf(tunables: Tunables, position: ContestPosition, steps: number): number {
   return steps * tunables.route.opennessGainPerTick * tunables.route.contestGain.byContest[position].burst;

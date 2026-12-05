@@ -9,10 +9,10 @@
  * nothing in this file. The parts the plan names land commit by commit; a tree carrying a part that
  * has not landed yet is refused when the play starts (`assertStep7Built`), never played as if the
  * part were off. `assertStep7Built` is also reached on a tree with only the feel block and a part of
- * it off the truth, which it refuses: his guess plays only under the registration LOOKS (§2.12),
- * which such a tree does not carry, his feel for the tackle box (§2.13) is read only at the hemmed-in
- * pick, which such a tree must carry beside it, and the feel's other parts are not built (§2.14 and
- * §2.15).
+ * it off the truth: his guess plays only under the registration LOOKS (§2.12), which such a tree does
+ * not carry, so it refuses that; his feel for the tackle box (§2.13) is read only at the hemmed-in
+ * pick (§2.14, `sim/hemmed.ts`), which such a tree must carry beside it and which plays; and the
+ * grounding answer (§2.15) is not built, so it refuses that by name.
  *
  * 2.1, SIGHT BY LOOKS (AM-4; the owner's word of 2026-10-31T01:44:06Z: "there should be multiple
  * awareness rolls. Yes, at the snap. But at other points along the way."). A look is one d100 on the
@@ -270,9 +270,10 @@ export class Step7PartNotBuiltError extends Error {
  * the looks, and no petition writes its rollRef for the one roll yet; and under FIRST_LOOK or with no
  * registration, where no look and no `pocket_sense` CHECK registers him. His feel for the tackle box
  * (2.13; `sim/feel.ts`'s `boxFeelAt`), under either tackle-box answer, is not refused here: it is read
- * only at the hemmed-in pick, which `pocketRulesOf` requires beside it and which is not built, so no
- * play reaches it. Every part named below it is still refused by name: the hemmed-in pick (2.14) and
- * the grounding answer (2.15), so JF waits for the hemmed-in pick.
+ * only at the hemmed-in pick, which `pocketRulesOf` requires beside it. The hemmed-in pick (2.14;
+ * `sim/hemmed.ts`) plays, under either feel for the box, with the drill at a hemmed-in try. The one
+ * part named below it is still refused by name: the grounding answer (2.15), so JF and JF2, which
+ * carry the call, wait for it.
  */
 export function assertStep7Built(sight: SightTunables | undefined, feel: FeelTunables | undefined): void {
   if (sight === undefined && feel === undefined) return;
@@ -293,7 +294,6 @@ export function assertStep7Built(sight: SightTunables | undefined, feel: FeelTun
         );
       }
     }
-    if (feel.hemmed !== undefined) throw new Step7PartNotBuiltError("the hemmed-in pick (pocket.feel.hemmed)", "§2.14");
     if (feel.grounding !== undefined) throw new Step7PartNotBuiltError("the grounding answer (pocket.feel.grounding)", "§2.15");
   }
 }

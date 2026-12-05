@@ -1,10 +1,12 @@
 /**
  * ADR-089 step 7, PART 2.13 (step-7 plan §2.13; AM-21 `boxFeel`; P22's `box_feel`, in contracts since
  * 995805a): HIS FEEL FOR THE TACKLE BOX, behind `pocket.feel` with his feel for the box on
- * (`pocket.feel.boxFeel` FEEL). Its one reader is the hemmed-in pick (plan §2.14), which is not built, so the
- * functions tested here (`sim/feel.ts`) have no call site and each test calls them directly. That no play
- * reaches them is shown by P-18 (`pocketLegacyIsolation.test.ts`: JF, and J0 with his feel for the box and
- * the hemmed-in pick, refused by name at §2.14 with the spies untouched); the `:box` family by R-4 item 52
+ * (`pocket.feel.boxFeel` FEEL). Its one reader is the hemmed-in pick (plan §2.14; `sim/passPlay.ts` with
+ * `sim/hemmed.ts`, tested in `pocketHemmed.test.ts`), which calls `boxFeelAt` once a pick; each test here calls
+ * the functions (`sim/feel.ts`) directly. That a play reaches them only there is shown by P-18
+ * (`pocketLegacyIsolation.test.ts`: `boxFeelAt` called once a pick on each hemmed-in tree and the other six
+ * never, each `box_feel` record's target, band and rating theirs; JF, which carries the grounding answer,
+ * refused by name at §2.15 with the spies untouched); the `:box` family by R-4 items 52 and 53
  * (`rollAccounting.test.ts`); the feel block's own refusals by `pocketRulesStep7.test.ts` and
  * `pocketSight.test.ts`.
  *

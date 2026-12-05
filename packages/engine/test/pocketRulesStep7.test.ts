@@ -28,8 +28,9 @@
  *    man he has not registered or registered LATE; the block's base with the pocketAwareness trait's
  *    budget term at 0, as the looks leave it out since 2.8), J0 plays since 2.8, JF1 (J0 with his
  *    guess) since 2.12, its `:feel` CHECKs in its recorder, and JF is refused at the play's start by
- *    the first part not built yet (the hemmed-in pick, 2.14; his feel for the tackle box is built since
- *    2.13 and read only there), and the all-off tree is the step-6 tree.
+ *    the one part not built yet (the grounding answer, 2.15; his feel for the tackle box is built since
+ *    2.13 and read only at the hemmed-in pick, built since 2.14), and the all-off tree is the step-6
+ *    tree.
  * 8. The stand-in types are the petitions' text, so the lift is a type swap (type-level, `tsc` runs
  *    here).
  */
@@ -1109,9 +1110,9 @@ describe("ADR-089 step 7: the log refuses what P13, P14, P15 and P22 add, unless
         }
         looks += j1.records.length;
         // Since 2.8 J0's every part is built: it plays, granted, its looks in its recorder. Since 2.12 JF1 (J0 with his
-        // guess) plays too, its `:feel` CHECKs beside the looks. JF carries the feel, whose feel for the tackle box is
-        // built since 2.13 and read only at the hemmed-in pick, its first part not built (2.14): refused when the play
-        // starts, the recorder untouched.
+        // guess) plays too, its `:feel` CHECKs beside the looks. JF carries the feel, whose feel for the tackle box (built
+        // since 2.13) is read only at the hemmed-in pick (built since 2.14), and the grounding answer, its one part not
+        // built (2.15): refused when the play starts, the recorder untouched.
         const j0 = playS7(state, withDeclaredAlignments(state, calls, J0_TUNABLES), seed, J0_TUNABLES);
         j0Records += j0.records.length;
         const jf1 = playS7(state, withDeclaredAlignments(state, calls, JF1_TUNABLES), seed, JF1_TUNABLES);
@@ -1120,7 +1121,7 @@ describe("ADR-089 step 7: the log refuses what P13, P14, P15 and P22 add, unless
         const r = recorder7();
         const play = (): unknown => simulatePassPlayWith(state, declared, seed, JF_TUNABLES, { petitions: GRANTED_S7, step7Recorder: r });
         expect(play, `${fixture} ${seed}`).toThrow(Step7PartNotBuiltError);
-        expect(play, `${fixture} ${seed}`).toThrow("the hemmed-in pick (pocket.feel.hemmed) is not built yet (step-7 plan §2.14)");
+        expect(play, `${fixture} ${seed}`).toThrow("the grounding answer (pocket.feel.grounding) is not built yet (step-7 plan §2.15)");
         expect(r.records).toEqual([]);
         // P-18c's tree under the build's own petitions is the step-6 tree under the same stamp.
         expect(JSON.stringify(simulatePassPlay(state, calls, seed, ALL_OFF_S7_TUNABLES)), `${fixture} ${seed}`).toBe(

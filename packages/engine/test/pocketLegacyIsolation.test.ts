@@ -67,12 +67,12 @@
  * ADR-089 step 7, 2.12 and 2.13 (P-18; step-7 plan §8.1): every function export of `sim/feel.ts`, the feel's module,
  * is wrapped the same way, twenty-seven in all: 2.12's twenty (his guess) and 2.13's seven (his feel for the tackle
  * box: `boxBand`, `boxDialsOf`, `boxFeelAt`, `boxLineTwentieths`, `boxRatingAttr`, `boxRng` and `drawBoxFeel`). Of
- * the seven, `boxFeelAt` is the one export a call site will read, at the hemmed-in pick (plan §2.14), which is not
- * built, so it has no call site yet and a tree that turns his feel for the box on (it must carry the hemmed-in pick)
- * is refused at the play's start before any feel function runs; the other six are reached only inside the module
- * (`drawBoxFeel` and `boxDialsOf` inside `boxFeelAt`; `boxRatingAttr`, `boxLineTwentieths`, `boxRng` and `boxBand`
- * inside `drawBoxFeel`), so their spies stay at no call and their work is counted from each `box_feel` record once
- * one is drawn. The pass play reads nine of 2.12's twenty from outside the module: the dials once a play
+ * the seven, `boxFeelAt` is the one export a call site reads: the hemmed-in pick (plan §2.14), once a pick, under
+ * either tackle-box answer and at the truth; the other six are reached only inside the module (`drawBoxFeel` and
+ * `boxDialsOf` inside `boxFeelAt`; `boxRatingAttr`, `boxLineTwentieths`, `boxRng` and `boxBand` inside
+ * `drawBoxFeel`), so their spies stay at no call and their work is counted from each `box_feel` record: its target,
+ * band and rating are `boxLineTwentieths`', `boxBand`'s and `boxRatingAttr`'s for his rating and its face. The pass
+ * play reads nine of 2.12's twenty from outside the module: the dials once a play
  * (`guessDialsOf`), the book's rule once a book (`guessRuleOf`) and its draw once a `:feel` record (`drawFeel`), must
  * act's part at its two call sites (`mustActByGuess`) and the man who sets it (`mustActSetterByGuess`), the SIDESTEP
  * window and its bound in tenths (`guessesWithin`, `wholeTenths`), D36's order (`guessOrderKey`) and D15's SET_OFF and
@@ -84,6 +84,13 @@
  * both trees, J1 to J7, J0 with the feel at the truth) call none of the twenty-seven, play (with and without a picture)
  * and game; his guess on both trees, at both tick readings, calls the nine, but on the shape-S test tree, whose must
  * act is step 1's status, never must act's part, and none of 2.13's seven.
+ *
+ * ADR-089 step 7, 2.14 (P-18): every function export of `sim/hemmed.ts`, the hemmed-in pick's module, is wrapped the
+ * same way, three in all, and the pass play reads each: `hemmedRanking` and `hemmedRng` once a pick (beside
+ * `boxFeelAt`), and `laneRunOpen` only on a play whose pick took LANE, on the later ticks his run waits for his lane.
+ * Legacy, every set of steps 1 to 6, kind T, the all-off block, the whole first half and his guess (JF1's block on both
+ * trees) call none of the three; JF, which carries the grounding answer beside the hemmed-in pick (plan §2.15, not
+ * built), is refused at the play's start before any feel or hemmed-in function runs.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -244,11 +251,21 @@ vi.mock("../src/sim/feel.js", async (importOriginal) => {
   );
 });
 
+// ADR-089 step 7, 2.14 (P-18): every function export of the hemmed-in pick's module, counted.
+vi.mock("../src/sim/hemmed.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/sim/hemmed.js")>();
+  return Object.fromEntries(
+    Object.entries(real).map(([name, value]) => [name, typeof value === "function" ? vi.fn(value as (...args: never[]) => unknown) : value]),
+  );
+});
+
 import { getAttr, playerId } from "@ff/contracts";
 import { ATTR } from "../src/attrs.js";
 import * as cleanPocketModule from "../src/sim/cleanPocket.js";
 import * as feelModule from "../src/sim/feel.js";
-import { feelBand, missAt } from "../src/sim/feel.js";
+import { boxBand, boxLineTwentieths, boxRatingAttr, feelBand, missAt } from "../src/sim/feel.js";
+import * as hemmedModule from "../src/sim/hemmed.js";
+import type { HemmedAppeal } from "../src/sim/hemmed.js";
 import { Step7PartNotBuiltError } from "../src/sim/sight.js";
 import * as sightModule from "../src/sim/sight.js";
 import {
@@ -334,6 +351,7 @@ import {
   SIGHT_SLIDE_TIE,
   playS7,
   withDeclaredAlignments,
+  withQbRatings,
   withStep7,
   withTraitSecondsBack,
 } from "./step7Fixtures.js";
@@ -344,7 +362,7 @@ import { drawLateBeat, lateThreatOf, resolveLateBeatTick, resolveLateTickL } fro
 import { counterExcludes, mustActThreat } from "../src/resolve/pocket.js";
 import { assertSnapPictureFor, loopPartnersAtSnap, timeFreeRunners } from "../src/sim/freeRunTiming.js";
 import { DEFAULT_TUNABLES } from "../src/tunables.js";
-import type { OneRollRegistration, Tunables } from "../src/tunables.js";
+import type { BoxRating, FeelTunables, OneRollRegistration, Tunables } from "../src/tunables.js";
 import { buildGameFixture } from "./gameFixtures.js";
 import { buildFrontScenario, buildLopsidedRushScenario, buildScenario, buildScramblerScenario } from "./fixtures.js";
 import { L5_TUNABLES, RULE_SETS, S2N_TUNABLES, S2_TUNABLES, S3L8_TUNABLES, S3L_TUNABLES, S3_TUNABLES, SW_TUNABLES, buildBullRushScenario, isStep3 } from "./pocketTunables.js";
@@ -450,12 +468,16 @@ const FEEL_SPY_TABLE: readonly (readonly [string, (...args: never[]) => unknown]
   .sort(([a], [b]) => a.localeCompare(b));
 const FEEL_SPIES = FEEL_SPY_TABLE.map(([, f]) => vi.mocked(f));
 /**
- * 2.13's seven: his feel for the tackle box. `boxFeelAt` is the one a call site will read, at the hemmed-in pick (plan
- * §2.14), which is not built, so it has no call site yet; the other six are reached only inside the module.
+ * 2.13's seven: his feel for the tackle box. `boxFeelAt` is the one a call site reads, at the hemmed-in pick (plan
+ * §2.14); the other six are reached only inside the module.
  */
 const BOX_FEEL_FUNCTIONS: readonly string[] = ["boxBand", "boxDialsOf", "boxFeelAt", "boxLineTwentieths", "boxRatingAttr", "boxRng", "drawBoxFeel"];
-/** The nine the pass play reads from outside the module (`sim/sight.ts`, `sim/passPlay.ts`, `sim/contactTick.ts`, `sim/outs.ts`). */
+/**
+ * The ten the pass play reads from outside the module (`sim/sight.ts`, `sim/passPlay.ts`, `sim/contactTick.ts`,
+ * `sim/outs.ts`): 2.12's nine and 2.13's `boxFeelAt`.
+ */
 const FEEL_READ: readonly string[] = [
+  "boxFeelAt",
   "drawFeel",
   "guessDialsOf",
   "guessOrderKey",
@@ -466,6 +488,11 @@ const FEEL_READ: readonly string[] = [
   "nearestByGuess",
   "wholeTenths",
 ];
+/** ADR-089 step 7, 2.14 (P-18): every export of `sim/hemmed.ts` that is a function, by name. */
+const HEMMED_SPY_TABLE: readonly (readonly [string, (...args: never[]) => unknown])[] = Object.entries(hemmedModule as Record<string, unknown>)
+  .flatMap(([name, f]) => (typeof f === "function" ? [[name, f as (...args: never[]) => unknown] as const] : []))
+  .sort(([a], [b]) => a.localeCompare(b));
+const HEMMED_SPIES = HEMMED_SPY_TABLE.map(([, f]) => vi.mocked(f));
 
 afterEach(() => {
   vi.mocked(drawBeat).mockClear();
@@ -481,6 +508,7 @@ afterEach(() => {
   for (const spy of STEP7_SPIES) spy.mockClear();
   for (const spy of STEP7_INNER_SPIES) spy.mockClear();
   for (const spy of FEEL_SPIES) spy.mockClear();
+  for (const spy of HEMMED_SPIES) spy.mockClear();
   vi.mocked(loopPartnersAtSnap).mockClear();
   vi.restoreAllMocks();
 });
@@ -1376,6 +1404,8 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
 describe("ADR-089 step 7, 2.12: no rule set without his guess runs a feel function (P-18)", () => {
   const named = (): Record<string, number> => Object.fromEntries(FEEL_SPY_TABLE.map(([name, f]) => [name, vi.mocked(f).mock.calls.length]));
   const zero = (): Record<string, number> => Object.fromEntries(FEEL_SPY_TABLE.map(([name]) => [name, 0]));
+  const hemmedNamed = (): Record<string, number> => Object.fromEntries(HEMMED_SPY_TABLE.map(([name, f]) => [name, vi.mocked(f).mock.calls.length]));
+  const hemmedZero = (): Record<string, number> => Object.fromEntries(HEMMED_SPY_TABLE.map(([name]) => [name, 0]));
   const pictured = (fixture: ReturnType<typeof buildGameFixture>) => ({
     ...fixture.inputs,
     callers: { home: withLineUp(fixture.inputs.callers.home), away: withLineUp(fixture.inputs.callers.away) },
@@ -1383,7 +1413,7 @@ describe("ADR-089 step 7, 2.12: no rule set without his guess runs a feel functi
   /** J0's block on H0's tree (it needs the picture). */
   const H0_J0 = withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED });
 
-  it("the module's function exports are plan 2.12's twenty and 2.13's seven, every one wrapped, and the pass play reads nine of them, none of 2.13's", () => {
+  it("the module's function exports are plan 2.12's twenty and 2.13's seven, every one wrapped, and the pass play reads ten of them: nine of 2.12's and, of 2.13's, boxFeelAt alone", () => {
     expect(FEEL_SPY_TABLE.map(([name]) => name)).toEqual([
       "boxBand",
       "boxDialsOf",
@@ -1415,40 +1445,14 @@ describe("ADR-089 step 7, 2.12: no rule set without his guess runs a feel functi
     ]);
     for (const [name, f] of FEEL_SPY_TABLE) expect(vi.isMockFunction(f), name).toBe(true);
     for (const name of FEEL_READ) expect(FEEL_SPY_TABLE.some(([n]) => n === name), name).toBe(true);
-    expect(FEEL_READ).toHaveLength(9);
+    expect(FEEL_READ).toHaveLength(10);
     for (const name of BOX_FEEL_FUNCTIONS) {
       expect(FEEL_SPY_TABLE.some(([n]) => n === name), name).toBe(true);
-      expect(FEEL_READ.includes(name), name).toBe(false);
+      expect(FEEL_READ.includes(name), name).toBe(name === "boxFeelAt");
     }
   });
 
-  it("2.13: his feel for the tackle box has no call site: a tree that turns it on (JF, and J0's block with the box feel and the hemmed-in pick it needs, under either tackle-box answer) is refused at the play's start, by the hemmed-in pick, before any feel function runs", () => {
-    const trees: readonly (readonly [string, Tunables])[] = [
-      ["JF", JF_TUNABLES],
-      ...(["POCKET_FEEL", "AWARENESS"] as const).map(
-        (boxRating) =>
-          [
-            `J0's block with the box feel (${boxRating}) and the hemmed-in pick`,
-            withStep7(J0_TUNABLES, { feel: { guess: "TRUTH", boxFeel: "FEEL", boxRating, boxChance: FEEL_CURVE, hemmed: HEMMED_FILED } }),
-          ] as const,
-      ),
-    ];
-    const before = named();
-    let refused = 0;
-    for (const [name, tunables] of trees) {
-      for (const [fixture, build] of PASS_FIXTURES) {
-        const { state, calls } = build();
-        const play = (): unknown => playS7(state, withDeclaredAlignments(state, calls, tunables), `isolation-box-${fixture}`, tunables);
-        expect(play, `${name} (${fixture})`).toThrow(Step7PartNotBuiltError);
-        expect(play, `${name} (${fixture})`).toThrow("the hemmed-in pick (pocket.feel.hemmed) is not built yet (step-7 plan §2.14)");
-        refused += 1;
-      }
-    }
-    expect(refused).toBe(trees.length * PASS_FIXTURES.length);
-    expect(named()).toEqual(before);
-  });
-
-  it("legacy, every s1 to s6 set, T, the all-off block and the whole first half (J0 and J10 on both trees, J1 to J7, J0 with the feel at the truth) call none of them, play (with and without a picture) and game", () => {
+  it("legacy, every s1 to s6 set, T, the all-off block and the whole first half (J0 and J10 on both trees, J1 to J7, J0 with the feel at the truth) call none of them, nor any of the hemmed-in module's three, play (with and without a picture) and game", () => {
     const sets = [
       { name: "default", tunables: DEFAULT_TUNABLES },
       ...RULE_SETS,
@@ -1470,6 +1474,7 @@ describe("ADR-089 step 7, 2.12: no rule set without his guess runs a feel functi
     simulateGame(fixture.state, fixture.inputs, fixture.seed);
     for (const t of [S2_TUNABLES, S3_TUNABLES, S4_TUNABLES, T_TUNABLES, S5_TUNABLES, S6_TUNABLES, S6S_TUNABLES]) simulateGame(fixture.state, pictured(fixture), fixture.seed, t);
     expect(named()).toEqual(zero());
+    expect(hemmedNamed()).toEqual(hemmedZero());
     // The all-off block and the whole first half, each through the seam with step 7's petitions (H0's tree needs the picture).
     const firstHalf: readonly (readonly [Tunables, boolean])[] = [
       [ALL_OFF_S7_TUNABLES, false],
@@ -1500,9 +1505,10 @@ describe("ADR-089 step 7, 2.12: no rule set without his guess runs a feel functi
     }
     expect(plays).toBe(firstHalf.length * PASS_FIXTURES.length * 4);
     expect(named()).toEqual(zero());
+    expect(hemmedNamed()).toEqual(hemmedZero());
   });
 
-  it("the spies are wired: his guess on both trees, at both tick readings, reads the nine (the dials and the book's rule once a play, one draw a :feel record, must act's setter, the window and its bound, D36's order, D15's NEAREST, and must act's part on H0's tree only, the shape-S test tree's must act being step 1's status); the other eleven are reached only inside the module, their work counted from the play, and 2.13's seven by no play", () => {
+  it("the spies are wired: his guess on both trees, at both tick readings, reads the nine (the dials and the book's rule once a play, one draw a :feel record, must act's setter, the window and its bound, D36's order, D15's NEAREST, and must act's part on H0's tree only, the shape-S test tree's must act being step 1's status); the other eleven are reached only inside the module, their work counted from the play, and 2.13's seven and the hemmed-in module's three by no play", () => {
     const arms = [
       { name: "JF1 on the shape-S test tree", tunables: JF1_TUNABLES, picture: false, mustActPart: false },
       { name: "JF1 on the shape-S test tree, AT_MOST_HALF", tunables: withStep7(J0_TUNABLES, { feel: FEEL_GUESS_HALF }), picture: false, mustActPart: false },
@@ -1539,6 +1545,7 @@ describe("ADR-089 step 7, 2.12: no rule set without his guess runs a feel functi
       for (const [n] of FEEL_SPY_TABLE) if (!FEEL_READ.includes(n)) expect(calls(n), `${name}: ${n}`).toBe(0);
       for (const n of BOX_FEEL_FUNCTIONS) expect(calls(n), `${name}: ${n}`).toBe(0);
     }
+    expect(hemmedNamed()).toEqual(hemmedZero());
     // Called here, by the test, after the count: each :feel record's margin is missAt's for his pocketFeel and its
     // face, its band feelBand's.
     for (const f of feels) {
@@ -1548,5 +1555,121 @@ describe("ADR-089 step 7, 2.12: no rule set without his guess runs a feel functi
     // MEASURED on these seeds (2026-12-05, step7/build/logs/part-2.12/measure/p18-2/measure.log, its first four
     // lines): 142 `:feel` records; D36's order key read 4, 4, 2 and 2 times, arm by arm in the order above.
     expect(feels.length).toBeGreaterThan(70);
+  });
+});
+
+describe("ADR-089 step 7, 2.13 and 2.14: his feel for the box and the hemmed-in pick, read only at the pick (P-18)", () => {
+  const feelNamed = (): Record<string, number> => Object.fromEntries(FEEL_SPY_TABLE.map(([name, f]) => [name, vi.mocked(f).mock.calls.length]));
+  const hemmedNamed = (): Record<string, number> => Object.fromEntries(HEMMED_SPY_TABLE.map(([name, f]) => [name, vi.mocked(f).mock.calls.length]));
+  /** J0's block on H0's tree (it needs the picture). */
+  const H0_J0 = withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED });
+  /** JF2's block without the call (the grounding answer, plan §2.15, is not built): his feel for the box under `boxRating`. */
+  const jf2 = (boxRating: BoxRating): FeelTunables => ({ guess: "TRUTH", boxFeel: "FEEL", boxRating, boxChance: FEEL_CURVE, hemmed: HEMMED_FILED });
+  /** JFT's block without the call: the guess and his feel for the box at the truth, the hemmed-in pick. */
+  const JFT_NO_CALL: FeelTunables = { guess: "TRUTH", boxFeel: "TRUTH", hemmed: HEMMED_FILED };
+  /** Ratings (test values) that rank LANE first on both lists: OUTSIDE LANE 65, THROWAWAY 58, DRILL 28; INSIDE LANE 65, DRILL 35, FORCE 25. */
+  const LANE_FIRST = { decisionMaking: 30, pocketFeel: 90, discipline: 90 } as const;
+
+  it("the hemmed-in module's function exports are three, hemmedRanking, hemmedRng and laneRunOpen, every one wrapped", () => {
+    expect(HEMMED_SPY_TABLE.map(([name]) => name)).toEqual(["hemmedRanking", "hemmedRng", "laneRunOpen"]);
+    for (const [name, f] of HEMMED_SPY_TABLE) expect(vi.isMockFunction(f), name).toBe(true);
+  });
+
+  it("JF, which carries the grounding answer beside the hemmed-in pick, is refused at the play's start, before any feel or hemmed-in function runs", () => {
+    let refused = 0;
+    for (const [fixture, build] of PASS_FIXTURES) {
+      const { state, calls } = build();
+      const play = (): unknown => playS7(state, withDeclaredAlignments(state, calls, JF_TUNABLES), `isolation-box-${fixture}`, JF_TUNABLES);
+      expect(play, fixture).toThrow(Step7PartNotBuiltError);
+      expect(play, fixture).toThrow("the grounding answer (pocket.feel.grounding) is not built yet (step-7 plan §2.15)");
+      refused += 1;
+    }
+    expect(refused).toBe(PASS_FIXTURES.length);
+    for (const [name, n] of Object.entries({ ...feelNamed(), ...hemmedNamed() })) expect(n, name).toBe(0);
+  });
+
+  it("the spies are wired: on each hemmed-in tree boxFeelAt, hemmedRanking and hemmedRng are called once a pick and the box feel's inner six never, each box_feel record's target, band and rating being boxLineTwentieths', boxBand's and boxRatingAttr's; laneRunOpen only on a play whose pick took LANE, and on some of the plays rated to take it", { timeout: 300_000 }, () => {
+    const SEEDS = 40;
+    const trees: readonly { readonly name: string; readonly tunables: Tunables; readonly picture: boolean; readonly box: BoxRating | undefined; readonly ratings?: typeof LANE_FIRST }[] = [
+      { name: "JF2 without the call, One rating, on the shape-S test tree", tunables: withStep7(J0_TUNABLES, { feel: jf2("POCKET_FEEL") }), picture: false, box: "POCKET_FEEL" },
+      { name: "JF2 without the call, Two judgments, on the shape-S test tree", tunables: withStep7(J0_TUNABLES, { feel: jf2("AWARENESS") }), picture: false, box: "AWARENESS" },
+      { name: "JFT without the call on the shape-S test tree", tunables: withStep7(J0_TUNABLES, { feel: JFT_NO_CALL }), picture: false, box: undefined },
+      { name: "JF2 without the call, One rating, on H0's tree", tunables: withStep7(H0_J0, { feel: jf2("POCKET_FEEL") }), picture: true, box: "POCKET_FEEL" },
+      { name: "JF2 without the call, One rating, on the shape-S test tree, rated LANE first", tunables: withStep7(J0_TUNABLES, { feel: jf2("POCKET_FEEL") }), picture: false, box: "POCKET_FEEL", ratings: LANE_FIRST },
+    ];
+    const LANE_TREE = trees[4]!.name;
+    const boxes: { readonly box: BoxRating; readonly values: Record<string, number | undefined>; readonly face: number; readonly target: number; readonly band: string; readonly attrs: readonly unknown[] }[] = [];
+    const picksOf = new Map<string, number>();
+    const lanePicks = new Map<string, number>();
+    const laneReads = new Map<string, number>();
+    for (const tree of trees) {
+      const take = new Map<string, number>(tree.tunables.pocketMovement.bands.map((b) => [b.label, b.takeRank]));
+      let picks = 0;
+      let records = 0;
+      const before = { ...feelNamed(), ...hemmedNamed() };
+      for (const [fixture, build] of PASS_FIXTURES) {
+        for (let i = 0; i < SEEDS; i++) {
+          const built = build();
+          const state = tree.ratings === undefined ? built.state : withQbRatings(built.state, tree.ratings);
+          const played = tree.picture ? withPicture(state, built.calls) : built.calls;
+          const where = `${tree.name} ${fixture} ${i}`;
+          const ranked = vi.mocked(hemmedModule.hemmedRanking).mock.results.length;
+          const read = vi.mocked(hemmedModule.laneRunOpen).mock.calls.length;
+          const play = playS7(state, withDeclaredAlignments(state, played, tree.tunables), `isolation-s7-hemmed-${fixture}-${i}`, tree.tunables);
+          const reads = vi.mocked(hemmedModule.laneRunOpen).mock.calls.length - read;
+          const results = vi.mocked(hemmedModule.hemmedRanking).mock.results.slice(ranked);
+          const picked = play.events.flatMap((e) => (e.event.type === "CHECK" && /:hemmed$/.test(e.event.payload.roll?.rngLabel ?? "") ? [e.event.payload] : []));
+          expect(picked.length, where).toBeLessThanOrEqual(1);
+          expect(results.length, where).toBe(picked.length);
+          const pick = picked[0];
+          if (pick === undefined) {
+            expect(reads, where).toBe(0);
+          } else {
+            picks += 1;
+            // The option the pick took: its band's rank (counted from 0, SOUND 0, RUSHED 1, PANICKED 2) on the
+            // list the ranking returned to the play.
+            const list = results[0]?.value as readonly HemmedAppeal[];
+            const rank = take.get(pick.band ?? "");
+            const option = rank === undefined ? undefined : list[rank]?.response;
+            expect(option, where).toBeDefined();
+            if (option === "LANE") {
+              lanePicks.set(tree.name, (lanePicks.get(tree.name) ?? 0) + 1);
+              laneReads.set(tree.name, (laneReads.get(tree.name) ?? 0) + reads);
+            } else {
+              expect(reads, where).toBe(0);
+            }
+          }
+          const qb = state.players[String(state.quarterback)]!;
+          for (const r of play.records) {
+            if (r.kind !== "boxFeel") continue;
+            records += 1;
+            boxes.push({ box: tree.box!, values: qb.attributes.values, face: r.payload.roll.raw, target: r.payload.target, band: r.payload.band, attrs: r.payload.testsAttrs });
+          }
+        }
+      }
+      const after = { ...feelNamed(), ...hemmedNamed() };
+      const calls = (n: string): number => after[n]! - before[n]!;
+      expect(calls("boxFeelAt"), tree.name).toBe(picks);
+      expect(calls("hemmedRanking"), tree.name).toBe(picks);
+      expect(calls("hemmedRng"), tree.name).toBe(picks);
+      for (const n of BOX_FEEL_FUNCTIONS) if (n !== "boxFeelAt") expect(calls(n), `${tree.name}: ${n}`).toBe(0);
+      expect(records, tree.name).toBe(tree.box === undefined ? 0 : picks);
+      picksOf.set(tree.name, picks);
+    }
+    // Called here, by the test, after the count: each box_feel record's target is the line in twentieths over 20 for
+    // the rating its tackle-box answer names, its band the integer test's on its face, its rating that answer's.
+    for (const b of boxes) {
+      const attr = boxRatingAttr(b.box);
+      const line = boxLineTwentieths(FEEL_CURVE, getAttr(b.values, attr));
+      expect(b.attrs).toEqual([attr]);
+      expect(b.target * 20).toBe(line);
+      expect(b.band).toBe(boxBand(b.face, line));
+    }
+    // MEASURED on these seeds (2026-12-05, step7/build/logs/part-2.14/measure/p18-2/measure.log): 13 picks on each
+    // of the five trees, 52 box_feel records (13 on each tree but JFT's), LANE taken by 1 pick on each of the first
+    // four trees and by 12 of the 13 on the tree rated LANE first, where laneRunOpen was called 10 times.
+    for (const { name } of trees) expect(picksOf.get(name) ?? 0, name).toBeGreaterThan(0);
+    expect(lanePicks.get(LANE_TREE) ?? 0).toBeGreaterThan(0);
+    expect(laneReads.get(LANE_TREE) ?? 0).toBeGreaterThan(0);
   });
 });

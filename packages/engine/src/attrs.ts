@@ -81,7 +81,8 @@ export const ATTR = {
    * (registry `pocketFeel`, every position), first read by his guess (`sim/feel.ts`, under
    * `pocket.feel.guess` POCKET_FEEL only), the size of his miss, and since 2.13 by his feel for the
    * tackle box under the answer One rating (`pocket.feel.boxRating` POCKET_FEEL), his wrong-feel chance,
-   * whose function has no call site until the hemmed-in pick (plan §2.14); nothing else reads it yet.
+   * read at the hemmed-in pick (plan §2.14), whose LANE appeal reads the rating too, by the id its filed
+   * term names (AM-21 `hemmed`); nothing else reads it yet.
    */
   pocketFeel: resolveAttr("pocketFeel"),
   // OL

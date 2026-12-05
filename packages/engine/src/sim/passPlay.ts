@@ -89,6 +89,7 @@ import {
   caughtShedDelaySeconds,
   DEADLINE_URGENCY,
   deadlineRanking,
+  DRILL_BURST_STEPS,
   drillDefenderOf,
   drillGainOf,
   drillOrder,
@@ -138,8 +139,10 @@ import {
 } from "./sight.js";
 import type { AlarmDue, ContactResponse, SightReadings, SightReads, SightResponse, SightResponseAppeal } from "./sight.js";
 import { arrivedInGridOrder, liveAtTick, onFreeRunClockAtContact, onFreeRunClockAtSnap, rebuiltTick, shedDelaySecondsOf } from "./contactTick.js";
-import { guessDialsOf, mustActByGuess } from "./feel.js";
+import { boxFeelAt, guessDialsOf, mustActByGuess } from "./feel.js";
 import type { GuessDials } from "./feel.js";
+import { HEMMED_URGENCY, hemmedRanking, hemmedRng, laneRunOpen } from "./hemmed.js";
+import type { HemmedOption } from "./hemmed.js";
 import type { TickStatusInputs } from "./contactTick.js";
 import { arrivalContest, contactFrom, dodgeContest, secondArrival, tiltOf } from "../resolve/contact.js";
 import type { ContactFromClass } from "../resolve/contact.js";
@@ -477,6 +480,13 @@ interface PickAt {
    * the clean pick, whose slide is off no man.
    */
   readonly slideOff?: { readonly rusher: PlayerId; readonly approach: ThreatApproach };
+  /**
+   * 2.14 (plan §2.14; AM-21 `hemmed`): an escape the hemmed-in pick chose, FORCE at the pick or LANE's run on a
+   * later tick, his second of the play. No man set it off, so its side starts at D15's second rule; its roll is
+   * at urgency 0 when its tick published CLEAN (`calm`, as a clean break-out's), and FORCE's target carries the
+   * raise; it is counted apart from the cap's rolls (`hemmedEscapes`) and never spends or reads the cap's escape.
+   */
+  readonly hemmed?: { readonly option: "LANE" | "FORCE"; readonly calm: boolean };
 }
 
 /**
@@ -525,6 +535,14 @@ interface ReceiverTrack {
    * (+10) or EVEN (+5). It never touches `contestPosition`.
    */
   bump?: number;
+  /**
+   * ADR-089 step 7, 2.14 (plan §2.14; AM-21 `hemmed`, its `drill` POCKET_BUMP): the burst steps his drill rep at
+   * the hemmed-in pick's DRILL gave him (`drillGainOf` with 2.9's two steps, no side: +20 TRAILING, +10 EVEN,
+   * none for IN_FRONT), added beside the window bump to his base inside the decayed openness, before the clamp,
+   * for the rest of the play. Set only there, on a covered receiver whose rep gained; openness only (D25's
+   * pattern): it never touches `contestPosition`. The escape drill's gain stays on `scrambleBaseOpenness`.
+   */
+  drillBump?: number;
 }
 
 function requirePlayer(state: MatchGameState, id: PlayerId): PlayerState {
@@ -1110,6 +1128,17 @@ export function simulatePassPlayWith(
   const escapeCap = outs?.escapeCap;
   let escapeRolls = 0;
   let escapesSpent = 0;
+  /**
+   * ADR-089 step 7, 2.14 (plan §2.14; AM-21 `hemmed`; P24): the hemmed-in pick, when the feel block carries it
+   * (`sim/hemmed.ts`). It takes the spent case's place once a play (`hemmedPicked`), on its first clean expiry,
+   * so it needs the cap; without the cap there is no spent case and nothing reads it. `hemmedEscapes` counts the
+   * escapes it chose (FORCE, or LANE's run), apart from the cap's rolls, and `laneWaiting` holds a LANE pick
+   * while his run waits for his lane. Under every other rule set none of the three moves.
+   */
+  const hemmedRules = sightOn ? feelRules?.hemmed : undefined;
+  let hemmedPicked = false;
+  let hemmedEscapes = 0;
+  let laneWaiting: PocketMovementOutcome<HemmedOption> | undefined;
   /**
    * 2.4, 2.6, 2.7 (D16): every card rusher's side at the snap (`cardSidesAtSnap`), read once a play,
    * only under a part that reads the side he breaks to: pursuit, escape direction, the side-aware
@@ -2801,7 +2830,7 @@ export function simulatePassPlayWith(
         }
       }
     };
-    const respond = (movement: PocketMovementOutcome<SightResponse>, at: PickAt): PickEnd => {
+    const respond = (movement: Pick<PocketMovementOutcome<SightResponse>, "response" | "roll" | "band" | "check">, at: PickAt): PickEnd => {
       if (movement.response === "STEP_UP") {
         climb();
         cleanMoveRestart(at);
@@ -2866,13 +2895,14 @@ export function simulatePassPlayWith(
         // part that reads it, from the tick's threats, the card's sides and the pick that offered
         // ESCAPE (a clean break-out starts at D15's second rule). No die. Pursuit's terms read it.
         // ADR-089 step 7 (plan §2.3; critique 2 item 11): under the book from the threats he has
-        // registered, and at an alarm away from the alarm's own man first.
+        // registered, and at an alarm away from the alarm's own man first. 2.14: an escape the hemmed-in
+        // pick chose was set off by no man, so it starts at the second rule, as a clean break-out does.
         const broke =
           outs === undefined || sidesAtSnap === undefined
             ? undefined
             : breakSide(tunables, {
                 tick,
-                forced: !at.clean,
+                forced: !at.clean && at.hemmed === undefined,
                 threats: at.registered,
                 sides: sidesAtSnap,
                 pickFace: movement.roll.raw,
@@ -2913,7 +2943,9 @@ export function simulatePassPlayWith(
                 // an unregistered man (15), not a live one (10), so no man is in both terms.
                 ...(readBook === undefined ? {} : { sees: (rusher: PlayerId) => readBook.sees(rusher) }),
               });
-        const terms = sideCatch === undefined ? pursuitTerms : { ...pursuitTerms, sideCatch };
+        const outsTerms = sideCatch === undefined ? pursuitTerms : { ...pursuitTerms, sideCatch };
+        // ADR-089 step 7, 2.14 (AM-21 `hemmed`): a FORCE's raised target, on the hemmed-in pick's FORCE only.
+        const terms = at.hemmed?.option === "FORCE" && hemmedRules !== undefined ? { ...outsTerms, forceRaise: hemmedRules.forceTargetRaise } : outsTerms;
         const escape = resolveScramble({
           tunables,
           qb,
@@ -2924,15 +2956,20 @@ export function simulatePassPlayWith(
           // clean pick is on a tick that published CLEAN, an unhurried tick, so its target carries
           // no urgency term (the clean pick's own rule, `resolveCleanPick`). A forced escape states
           // none and computes its own, as today, and so does an escape at an alarm (ADR-089 step 7,
-          // CHOSEN: the alarm's urgency 0 is its appeals', ADR:820, not the roll's).
-          ...(at.clean ? { urgency: 0 } : {}),
+          // CHOSEN: the alarm's urgency 0 is its appeals', ADR:820, not the roll's). 2.14: an escape the
+          // hemmed-in pick chose is at urgency 0 on a tick that published CLEAN, by the same rule (CHOSEN).
+          ...(at.clean || at.hemmed?.calm === true ? { urgency: 0 } : {}),
           // ADR-089 step 6 (plan §2.4, §2.7): Mobility's lighter weight and the pursuer, only under
           // pursuit; the side term and the blocked men as actors, only under the side-aware catch.
           ...(terms === undefined ? {} : { terms }),
         });
         log.check(escape.check);
         // ADR-089 step 6 (plan §2.3): under the cap the roll is counted, and spends the escape by its band.
-        if (escapeCap !== undefined) {
+        // ADR-089 step 7, 2.14 (plan §2.14): an escape the hemmed-in pick chose is his second of the play, a named
+        // departure from one escape a play: it bypasses the cap and is counted apart (AM-21 `untouched`).
+        if (at.hemmed !== undefined) {
+          hemmedEscapes += 1;
+        } else if (escapeCap !== undefined) {
           escapeRolls += 1;
           if (escapeRollSpends(escapeCap, escape.band)) escapesSpent += 1;
         }
@@ -3129,6 +3166,55 @@ export function simulatePassPlayWith(
       return "IN_POCKET";
     };
     /**
+     * ADR-089 step 7, 2.14 (plan §2.14; AM-21 `hemmed`; P24): what the hemmed-in pick's option does on its
+     * tick, after its CHECK. No die but the drill's and the escape roll's.
+     *  - THROWAWAY ends the play: `QB_DECISION` THROWAWAY, then the throwaway with cause POCKET_DURESS naming
+     *    the `:hemmed` CHECK and `outsideTackleBox` false (his true spot is inside the box, plan §2.13), with
+     *    today's throwaway runoff.
+     *  - DRILL: each eligible receiver with a defender on him (`drillOrder`, `drillDefenderOf`: on a route,
+     *    his rep resolved, in his read order and then card order) gets one rep against that defender, one
+     *    d100 on `movement/t<tick>:drill:<receiverId>` recorded on a `scramble_drill` CHECK naming the
+     *    `:hemmed` CHECK (step 6's helpers), and the burst steps for where it leaves his defender (2.9's two,
+     *    no side: +20 TRAILING, +10 EVEN, none IN_FRONT) go to his `drillBump`, read in the pocket. A man with
+     *    nobody on him gets no rep and no steps (CHOSEN: the plan gives the rep to the covered men only, and
+     *    the escape drill's man in a hole is TRAILING because he is on the run). Then `QB_DECISION` HOLD.
+     *  - LANE: `QB_DECISION` HOLD, and his run waits for his lane (`laneWaiting`, run below the alarms).
+     *  - FORCE: the escape roll now (`respond`'s ESCAPE), its target raised by `forceTargetRaise`.
+     */
+    const hemmedRespond = (pick: PocketMovementOutcome<HemmedOption>): PickEnd => {
+      switch (pick.response) {
+        case "THROWAWAY":
+          log.qbDecision("THROWAWAY");
+          log.throwaway("POCKET_DURESS", pick.check.roll.rngLabel, false);
+          outcome = {
+            yards: 0,
+            turnover: false,
+            clockRunoff: tick + tunables.result.clockRunoff.throwaway,
+          };
+          return "ENDED";
+        case "DRILL":
+          for (const track of drillOrder(tracks, readOrder)) {
+            if (drillDefenderOf(track) === undefined) continue;
+            const dice = movementRng.fork(`t${tick.toFixed(1)}:drill:${String(track.receiver.bio.id)}`);
+            const rep = drillRepOf({ tunables, track, face: { face: dice.d100(), rngLabel: dice.label }, rollRef: pick.check.roll.rngLabel });
+            if (rep.check !== undefined) log.scrambleDrill(rep.check);
+            const gain = drillGainOf(tunables, rep.position, DRILL_BURST_STEPS);
+            if (gain !== 0) track.drillBump = gain;
+          }
+          log.qbDecision("HOLD");
+          return "IN_POCKET";
+        case "LANE":
+          laneWaiting = pick;
+          log.qbDecision("HOLD");
+          return "IN_POCKET";
+        case "FORCE":
+          return respond(
+            { response: "ESCAPE", roll: pick.roll, band: pick.band, check: pick.check },
+            { clean: false, list: threats, registered: pickThreats, hemmed: { option: "FORCE", calm: publishedStatus === "CLEAN" } },
+          );
+      }
+    };
+    /**
      * 2.4 (plan §2.4; AM-20 `sidestep`): the man a SIDESTEP in a pick's list is against: `t` (the
      * alarm's own man, or the man who set must act) when a SIDESTEP is open against him (`sidestepOpen`,
      * on the pick's list, by the truth of his time; 2.12: its 1.0 s window by his guess) and his threat
@@ -3285,6 +3371,27 @@ export function simulatePassPlayWith(
         continue;
       }
     }
+    // ADR-089 step 7, 2.14 (plan §2.14; AM-21 `hemmed`): LANE'S RUN, at the movement branch's place, on the first
+    // tick after the hemmed-in pick chose LANE on which no registered FRONT threat is live (`laneRunOpen`: the
+    // threat part of the climb-lane rule, without its step-up count). On a forced tick must act's pick runs
+    // instead and the run waits (dropped there if that pick leaves the pocket or ends the play); after the
+    // alarms' picks the tick has already ended; and on a tick that ran a contest it waits too (CHOSEN: the
+    // contest is the tick's, as the clean pick waits for a tick with none, `cleanExpiry`). On every tick it
+    // waits the path below runs as it would. The run is the escape roll as built (`respond`'s ESCAPE) on the
+    // `:hemmed` pick's face and band, at urgency 0 when the tick published CLEAN, his second escape of the
+    // play, counted apart. The tick ends after it.
+    if (laneWaiting !== undefined && !forced && !contestedThisTick && laneRunOpen(pickThreats, climbLane)) {
+      const lane = laneWaiting;
+      laneWaiting = undefined;
+      const end = respond(
+        { response: "ESCAPE", roll: lane.roll, band: lane.band, check: lane.check },
+        { clean: false, list: threats, registered: pickThreats, hemmed: { option: "LANE", calm: publishedStatus === "CLEAN" } },
+      );
+      if (end !== "IN_POCKET" && alarmRules !== undefined) sightBook?.dropAlarms();
+      if (end === "ENDED") break;
+      tick = Number((tick + tunables.clock.tickStepSeconds).toFixed(1));
+      continue;
+    }
     let cleanPick: PocketMovementOutcome<SightResponse> | undefined;
     if (
       !forced &&
@@ -3322,7 +3429,36 @@ export function simulatePassPlayWith(
       // read nobody), the path below as today, or a hold with no die, no throwaway and no
       // CLOCK_EXPIRED, after which he keeps reading.
       if (cleanPick === undefined && escapeCap !== undefined && cleanPocket.breakOut && !escapeOpen) {
-        const branch = spentBranch(escapeCap, escapeRolls);
+        // ADR-089 step 7, 2.14 (plan §2.14; AM-21 `hemmed`; P24): THE HEMMED-IN PICK, in the spent case's place
+        // on the play's first such tick, under the hemmed-in leaf only. A clean expiry needs him in the pocket
+        // (`cleanExpiry`), so his one escape was contained or shed, never won. His feel for the box first
+        // (`boxFeelAt`: its `box_feel` CHECK on `:box`, to the step-7 recorder; at the truth no die and he
+        // feels INSIDE), then one `pocket_movement` CHECK on `:hemmed` at urgency 0 over the list for what he
+        // feels (`hemmedRanking`), naming the `:box` CHECK when one was drawn and none at the truth, then its
+        // option (`hemmedRespond`). The tick ends after it, as after a movement pick, and a pick that leaves
+        // the pocket or ends the play drops the alarms left, as must act's does.
+        if (hemmedRules !== undefined && feelRules !== undefined && !hemmedPicked) {
+          hemmedPicked = true;
+          const felt = boxFeelAt(feelRules, { tunables, qb, tick, movementRng });
+          if (felt.check !== undefined) log.boxFeel(felt.check);
+          const hemmed = rollRankedResponse<HemmedOption>({
+            tunables,
+            qb,
+            ranked: hemmedRanking(tunables, qb, hemmedRules, felt.band),
+            urgency: HEMMED_URGENCY,
+            movementRng: hemmedRng(movementRng, tick),
+          });
+          log.check(felt.check === undefined ? hemmed.check : { ...hemmed.check, rollRef: felt.check.roll.rngLabel });
+          const end = hemmedRespond(hemmed);
+          if (end !== "IN_POCKET" && alarmRules !== undefined) sightBook?.dropAlarms();
+          if (end === "ENDED") break;
+          tick = Number((tick + tunables.clock.tickStepSeconds).toFixed(1));
+          continue;
+        }
+        // 2.14: on a later tick the spent case runs as answered; the escapes the hemmed-in pick chose are
+        // rolls the play drew too (`hemmedEscapes`), and LANE's run while it waits one it will draw (CHOSEN),
+        // so under SECOND_ESCAPE a second escape is never a third (both 0 without the leaf).
+        const branch = spentBranch(escapeCap, escapeRolls + hemmedEscapes + (laneWaiting === undefined ? 0 : 1));
         if (branch === "SECOND_ESCAPE") {
           cleanPick = resolveCleanPick({ ...pick, escapeOffered: true });
         } else if (branch === "BELOW_30" && candidates.length > 0) {
@@ -3413,6 +3549,8 @@ export function simulatePassPlayWith(
       // ADR-089 step 7 (plan §2.3): under the alarm a pick that leaves the pocket or ends the play
       // drops every alarm still pending, as an alarm's own pick does (M4 counts them). No die.
       if (end !== "IN_POCKET" && alarmRules !== undefined) sightBook?.dropAlarms();
+      // 2.14 (plan §2.14): and drops LANE's waiting run, which yielded to it (never set without the leaf).
+      if (end !== "IN_POCKET") laneWaiting = undefined;
       if (end === "ENDED") break;
       tick = Number((tick + tunables.clock.tickStepSeconds).toFixed(1));
       continue;
@@ -3922,6 +4060,9 @@ function decayedOpenness(tunables: Tunables, track: ReceiverTrack, tick: number)
   // track carries one (never an unconditional `+ 0`). A misread's believed track copies it, so the
   // misread delta cancels it.
   if (track.bump !== undefined) base += track.bump;
+  // ADR-089 step 7, 2.14: the hemmed-in drill's burst steps, beside it and the same way (only when the track
+  // carries them; a misread's believed track copies them too).
+  if (track.drillBump !== undefined) base += track.drillBump;
   // ADR-048 — the rep CONDITIONS the gain, so both curves take the contest
   // position the break point wrote onto the track. `contestPosition` is set in
   // the same assignment as `baseOpenness` at every one of the three break-point

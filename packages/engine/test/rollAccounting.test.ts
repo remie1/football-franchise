@@ -1802,13 +1802,25 @@ describe("ADR-004 roll accounting", () => {
    *      scramble's carrier families aside), and some plays part from the base after their cut; no RollDetail twice in
    *      a play, the records' rolls (the looks and the misses) counted with the stream's, nor in a game-shaped run,
    *      under his guess on each tree; no later part's label but `:alarm`, `:dodge`, `:contact` and `:feel`.
-   *  52. 2.13's feel for the tackle box (`/movement/t#:box`) draws no die on any tree yet: its one reader, the
-   *      hemmed-in pick (plan §2.14), is not built, and a tree that turns it on must carry that pick, so it is
-   *      refused at the play's start, before any die (items 31 to 51 hold `:box` among the labels not yet drawn).
-   *      Drawn by hand on a play's own movement fork, its die is one d100 with no modifier on
-   *      `<play>/movement/t<tick>:box`, one a tick (either tackle-box answer draws the same die; only the rating it
-   *      is read against moves), the same seed giving the same face, in a family no label drawn on the step-7 trees
-   *      (2.12's arms and their J0s) shares; at the truth no die at all.
+   *  52. 2.13's feel for the tackle box (`/movement/t#:box`): drawn by hand on a play's own movement fork, its die
+   *      is one d100 with no modifier on `<play>/movement/t<tick>:box`, one a tick (either tackle-box answer draws
+   *      the same die; only the rating it is read against moves), the same seed giving the same face, in a family no
+   *      label drawn on 2.12's trees (its arms and their J0s) shares; at the truth no die at all. In play it is
+   *      drawn only at its one reader, the hemmed-in pick (item 53), so a tree that turns it on (and must carry that
+   *      pick) plays, and every `:box` it draws is a record on the tick of a `:hemmed` CHECK; JF, which carries the
+   *      grounding answer beside them (plan §2.15, not built), is still refused at the play's start, before any die.
+   *  53. 2.14's hemmed-in pick (JF2's block without the call under each tackle-box answer and JFT's without the
+   *      call, each against its tree's J0, and JF's without the call against its tree's JF1, on the shape-S test
+   *      tree and on H0's tree): the pick is one `pocket_movement` CHECK in the stream on
+   *      `<play>/movement/t<tick>:hemmed`, at most one a play, and the box feel it reads one `box_feel` record on
+   *      `<play>/movement/t<tick>:box`, at most one a play, standing just before the pick on its tick and named by
+   *      its rollRef (under JFT none, and the pick names none), so the play draws its base's stream dice roll for
+   *      roll up to the `:hemmed` die, its records standing before the pick are its base's, and a play with no pick
+   *      is its base's roll for roll and record for record; after the pick no stream family is new over the base's
+   *      but `/movement/t#:hemmed` and the drill's `/movement/t#:drill:<id>` (step 6's family; a scramble's carrier
+   *      families aside), and no record family but `/movement/t#:box`; no RollDetail twice in a play, the records'
+   *      rolls counted with the stream's, nor in a game-shaped run, on each tree; no label of a part not built (the
+   *      officials' `:hemmed/officials`, plan §2.15).
    */
   describe("step 7 (R-4)", () => {
     const SEEDS = 20;
@@ -3086,22 +3098,30 @@ describe("ADR-004 roll accounting", () => {
     });
 
     const BOX = /\/movement\/t\d+\.\d:box$/;
-    it("his feel for the tackle box draws no die yet, a tree that turns it on refused before any die; drawn by hand on a play's own movement fork, one d100 on <play>/movement/t<tick>:box, one a tick, the same face for the same seed, a family no label on the step-7 trees shares; at the truth none (52)", () => {
+    it("his feel for the tackle box: drawn by hand on a play's own movement fork, one d100 on <play>/movement/t<tick>:box, one a tick, the same face for the same seed, a family no label on 2.12's trees shares; at the truth none; in play only at the hemmed-in pick, so a tree that turns it on plays, and JF, which carries the grounding answer, is refused before any die (52)", () => {
       const withBox = (boxRating: "POCKET_FEEL" | "AWARENESS"): FeelTunables => ({ guess: "TRUTH", boxFeel: "FEEL", boxRating, boxChance: FEEL_CURVE, hemmed: HEMMED_FILED });
-      // A tree that turns it on carries the hemmed-in pick, its one reader, which is not built: refused at the start.
-      const boxTrees: readonly (readonly [string, Tunables])[] = [
-        ["JF", JF_TUNABLES],
-        ["J0 with the box feel (POCKET_FEEL)", withStep7(J0_TUNABLES, { feel: withBox("POCKET_FEEL") })],
-        ["J0 with the box feel (AWARENESS)", withStep7(J0_TUNABLES, { feel: withBox("AWARENESS") })],
-      ];
-      for (const [name, t] of boxTrees) {
+      // JF carries the grounding answer beside the hemmed-in pick, and the answer is not built: refused at the start.
+      for (const [fixture, build] of bullRush) {
+        const { state, calls } = build();
+        expect(() => playS7(state, withDeclaredAlignments(state, calls, JF_TUNABLES), `s7-box-${fixture}`, JF_TUNABLES), `JF (${fixture})`).toThrow(
+          "the grounding answer (pocket.feel.grounding) is not built yet (step-7 plan §2.15)",
+        );
+      }
+      // A tree with the box feel and the hemmed-in pick, its one reader, plays (item 53 counts its dice): every :box is
+      // a record, on the tick of a :hemmed CHECK, and none is in the stream.
+      let played = 0;
+      for (const boxRating of ["POCKET_FEEL", "AWARENESS"] as const) {
+        const t = withStep7(J0_TUNABLES, { feel: withBox(boxRating) });
         for (const [fixture, build] of bullRush) {
           const { state, calls } = build();
-          expect(() => playS7(state, withDeclaredAlignments(state, calls, t), `s7-box-${fixture}`, t), `${name} (${fixture})`).toThrow(
-            "the hemmed-in pick (pocket.feel.hemmed) is not built yet (step-7 plan §2.14)",
-          );
+          const play = playS7(state, withDeclaredAlignments(state, calls, t), `s7-box-${fixture}`, t);
+          const stream = streamRolls(play).map(([l]) => l);
+          for (const l of stream) expect(BOX.test(l), l).toBe(false);
+          for (const [l] of recordRolls(play)) if (BOX.test(l)) expect(stream.includes(l.replace(/:box$/, ":hemmed")), l).toBe(true);
+          played += 1;
         }
       }
+      expect(played).toBe(2 * bullRush.length);
       // By hand, on the movement fork the pass play makes for a play (`sim/passPlay.ts`): game, play, then `movement`.
       const { state } = bullRush[0]![1]();
       const qb = state.players[String(state.quarterback)]!;
@@ -3147,6 +3167,159 @@ describe("ADR-004 roll accounting", () => {
         },
       });
       expect(boxFeelAt({ guess: "TRUTH", boxFeel: "TRUTH" }, { tunables: J0_TUNABLES, qb, tick: 1.0, movementRng: untouched })).toEqual({ band: "INSIDE" });
+    });
+
+    const HEMMED = /\/movement\/t\d+\.\d:hemmed$/;
+    /** JF2's block without the call: the guess at the truth, his feel for the box under `boxRating`, the pick. */
+    const jf2 = (boxRating: "POCKET_FEEL" | "AWARENESS"): FeelTunables => ({ guess: "TRUTH", boxFeel: "FEEL", boxRating, boxChance: FEEL_CURVE, hemmed: HEMMED_FILED });
+    /** JF's block without the call: his guess (JF1's), his feel for the box by pocketFeel, the hemmed-in pick. */
+    const JF_NO_CALL: FeelTunables = { ...FEEL_GUESS, boxFeel: "FEEL", boxRating: "POCKET_FEEL", boxChance: FEEL_CURVE, hemmed: HEMMED_FILED };
+    /** JFT's block without the call: the guess and his feel for the box at the truth, the hemmed-in pick. */
+    const JFT_NO_CALL: FeelTunables = { guess: "TRUTH", boxFeel: "TRUTH", hemmed: HEMMED_FILED };
+    /**
+     * 2.14's trees (item 53): each feel block with the hemmed-in pick and without the call (the grounding answer, plan
+     * §2.15, is not built), on each tree, each against the tree it plays like before its pick; `box` when it draws the
+     * box feel.
+     */
+    const HEMMED_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures; readonly box: boolean }[] = (
+      [
+        ["the shape-S test tree", J0_TUNABLES, JF1_TUNABLES, bullRush],
+        ["H0's tree", H0_J0, withStep7(H0_J0, { feel: FEEL_GUESS }), h0Fixtures],
+      ] as const
+    ).flatMap(([on, j0, jf1, fixtures]) => [
+      { name: `JF2 without the call, One rating, on ${on}`, arm: withStep7(j0, { feel: jf2("POCKET_FEEL") }), base: j0, fixtures, box: true },
+      { name: `JF2 without the call, Two judgments, on ${on}`, arm: withStep7(j0, { feel: jf2("AWARENESS") }), base: j0, fixtures, box: true },
+      { name: `JF without the call on ${on}`, arm: withStep7(j0, { feel: JF_NO_CALL }), base: jf1, fixtures, box: true },
+      { name: `JFT without the call on ${on}`, arm: withStep7(j0, { feel: JFT_NO_CALL }), base: j0, fixtures, box: false },
+    ]);
+    /**
+     * Seeds a fixture for item 53's pairing (CHOSEN: the pick comes on 16 of 520 plays a tree on the shape-S test tree
+     * and on 10 of 560 on H0's, MEASURED below).
+     */
+    const HEMMED_SEEDS = 40;
+
+    it("the hemmed-in pick draws its base's stream dice roll for roll up to its :hemmed die, its records the base's before it; one :hemmed CHECK in the stream and one :box record a play at most, the :box on the pick's tick just before it and named by it (none under JFT); a play with no pick is its base's; after the pick no stream family is new but :hemmed and the drill's, no record family but :box, and some plays go on otherwise (53)", { timeout: 600_000 }, () => {
+      const picks = new Map<string, number>();
+      const boxes = new Map<string, number>();
+      const changed = new Map<string, number>();
+      const fresh = new Map<string, number>();
+      const add = (m: Map<string, number>, key: string): void => {
+        m.set(key, (m.get(key) ?? 0) + 1);
+      };
+      for (const { name, arm, base, fixtures, box } of HEMMED_ARMS) {
+        const baseFamilies = new Set<string>();
+        const armFamilies = new Set<string>();
+        const baseRecordFamilies = new Set<string>();
+        const armRecordFamilies = new Set<string>();
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < HEMMED_SEEDS; i++) {
+            const { state, calls } = build();
+            const anon = anonymous(Object.keys(state.players));
+            const declared = withDeclaredAlignments(state, calls, arm);
+            const seed = `paired-s7-hemmed-${fixture}-${i}`;
+            const hemmed = playS7(state, declared, seed, arm);
+            const without = playS7(state, declared, seed, base);
+            const where = `${name} ${fixture} ${i}`;
+            const armRolls = streamRolls(hemmed);
+            const baseRolls = streamRolls(without);
+            const boxRecords = hemmed.records.filter((r) => r.kind === "boxFeel");
+            // The pick's die is in the stream, the box feel's in the records, each at most once a play.
+            expect(armRolls.filter(([l]) => HEMMED.test(l)).length, where).toBeLessThanOrEqual(1);
+            expect(boxRecords.length, where).toBeLessThanOrEqual(1);
+            for (const [l] of armRolls) expect(BOX.test(l), `${where}: ${l}`).toBe(false);
+            for (const [l] of recordRolls(hemmed)) expect(HEMMED.test(l), `${where}: ${l}`).toBe(false);
+            const pick = allRolls(hemmed.events).find((r) => HEMMED.test(r.roll.rngLabel));
+            if (pick === undefined) {
+              // No pick: the play is its base's, roll for roll and record for record.
+              expect(armRolls, where).toEqual(baseRolls);
+              expect(hemmed.records, where).toEqual(without.records);
+              expect(boxRecords.length, where).toBe(0);
+            } else {
+              add(picks, name);
+              const k = armRolls.findIndex(([l]) => HEMMED.test(l));
+              expect(armRolls.slice(0, k), where).toEqual(baseRolls.slice(0, k));
+              const e = hemmed.events.find((x) => x.seq === pick.seq);
+              if (e?.event.type !== "CHECK") throw new Error(`${where}: the :hemmed die is not on a CHECK`);
+              expect(e.event.payload.checkKind, where).toBe("pocket_movement");
+              const tick = (e.event as { tick?: number }).tick;
+              // The records standing before the pick are the base's.
+              const before = (records: Step7Play["records"]) => records.filter((r) => r.at.seq < pick.seq);
+              expect(before(hemmed.records), where).toEqual(before(without.records));
+              if (box) {
+                expect(boxRecords.length, where).toBe(1);
+                const r = boxRecords[0];
+                if (r?.kind !== "boxFeel") throw new Error(`${where}: no box_feel record`);
+                expect(r.payload.roll.rngLabel, where).toBe(pick.roll.rngLabel.replace(/:hemmed$/, ":box"));
+                expect(e.event.payload.rollRef, where).toBe(r.payload.roll.rngLabel);
+                expect(r.at, where).toEqual({ seq: pick.seq, tick });
+                add(boxes, name);
+              } else {
+                expect(boxRecords.length, where).toBe(0);
+                expect(e.event.payload.rollRef, where).toBeUndefined();
+              }
+              // The pick changes the play beyond its own die on some plays (its option's dice, or the base's spent case's).
+              if (JSON.stringify(armRolls.filter(([l]) => !HEMMED.test(l))) !== JSON.stringify(baseRolls)) add(changed, name);
+            }
+            for (const [l] of baseRolls) baseFamilies.add(anon(family(l)));
+            for (const [l] of armRolls) armFamilies.add(anon(family(l)));
+            for (const [l] of recordRolls(without)) baseRecordFamilies.add(anon(family(l)));
+            for (const [l] of recordRolls(hemmed)) armRecordFamilies.add(anon(family(l)));
+          }
+        }
+        // After the pick no stream family of the arm's is new over the base's but the pick's and the drill's (a
+        // scramble's carrier families aside), and no record family but the box feel's.
+        for (const f of [...armFamilies].filter((x) => !x.includes("/carrier/") && !baseFamilies.has(x))) {
+          expect(/\/movement\/t#:hemmed$/.test(f) || /\/movement\/t#:drill:\*$/.test(f), `${name}: ${f}`).toBe(true);
+          add(fresh, `${name}: ${f.slice(f.indexOf("/movement/"))}`);
+        }
+        const newRecordFamilies = [...armRecordFamilies].filter((x) => !baseRecordFamilies.has(x));
+        expect(newRecordFamilies.map((f) => f.slice(f.indexOf("/movement/"))), name).toEqual(box ? ["/movement/t#:box"] : []);
+      }
+      // MEASURED on these seeds (2026-12-05, step7/build/logs/part-2.14/measure/r4-2/measure.log): 16 picks on each tree
+      // on the shape-S test tree (520 plays each) and 10 on each on H0's (560 plays each), each with its `:box` record
+      // but under JFT; the pick changed the play beyond its own die on 14, 15, 14 and 16 of them and on 9, 9, 9 and 10,
+      // tree by tree in the order above; the one new family on each tree is the pick's (the drill's is in each base's).
+      for (const { name, box } of HEMMED_ARMS) {
+        expect(picks.get(name) ?? 0, name).toBeGreaterThan(0);
+        expect(fresh.get(`${name}: /movement/t#:hemmed`) ?? 0, name).toBe(1);
+        if (box) expect(boxes.get(name) ?? 0, name).toBe(picks.get(name) ?? 0);
+        expect(changed.get(name) ?? 0, name).toBeGreaterThan(0);
+      }
+    });
+
+    it("no RollDetail twice in a play, the records' rolls counted with the stream's, nor in a game-shaped run, under the hemmed-in pick on each tree; no label of a part not built, the officials' :hemmed/officials (53)", { timeout: 600_000 }, () => {
+      const ROUNDS = 8;
+      const NOT_BUILT = /:hemmed\/officials(:|$)/;
+      let plays = 0;
+      let picked = 0;
+      for (const { name, arm, fixtures } of HEMMED_ARMS) {
+        const inGame = new Map<string, string>();
+        let playNumber = 0;
+        let gameId: Parameters<typeof simulatePassPlay>[0]["gameId"] | undefined;
+        for (let round = 0; round < ROUNDS; round++) {
+          for (const [fixture, build] of fixtures) {
+            const { state, calls } = build();
+            gameId ??= state.gameId;
+            playNumber += 1;
+            const at = { ...state, gameId, playNumber };
+            const where = `${name} play ${playNumber} (${fixture})`;
+            const play = playS7(at, withDeclaredAlignments(at, calls, arm), "s7-whole-step-hemmed", arm);
+            const labels = [...streamRolls(play), ...recordRolls(play)].map(([l]) => l);
+            expect(new Set(labels).size, where).toBe(labels.length);
+            for (const l of labels) {
+              expect(inGame.get(l), `${where}: ${l} first drawn at ${inGame.get(l) ?? "-"}`).toBeUndefined();
+              inGame.set(l, where);
+              expect(NOT_BUILT.test(l), `${where}: ${l}`).toBe(false);
+            }
+            plays += 1;
+            if (labels.some((l) => HEMMED.test(l))) picked += 1;
+          }
+        }
+      }
+      // MEASURED on these seeds (2026-12-05, step7/build/logs/part-2.14/measure/r4-2/measure.log): 864 plays, 20 of them
+      // with a pick.
+      expect(plays).toBe(ROUNDS * HEMMED_ARMS.reduce((n, a) => n + a.fixtures.length, 0));
+      expect(picked).toBeGreaterThan(0);
     });
   });
 });
