@@ -339,7 +339,8 @@ export interface MatchGameState {
   /**
    * ADR-089 step 7, 2.15 (plan §2.15; D-o (a)): the officials' context for the grounding call, set by the game loop
    * only when the rules carry the feel block's grounding answer CALL, and built only when called, at the play's
-   * first wrong throwaway (`sim/grounding.ts`), so no officials' function runs on any other play or rules set.
+   * first wrong throwaway (`sim/grounding.ts`), so neither `officiatingGameOf` nor `judgeCommittedFoul` runs on any
+   * other play or rules set (`crewOnRecord` still writes the crew on GAME_START, when the game is handed one).
    * Absent (every other rules set, the bench, a harness): D-o (a)'s defaults (`defaultGroundingOfficials`).
    */
   readonly officials?: () => GroundingOfficials;

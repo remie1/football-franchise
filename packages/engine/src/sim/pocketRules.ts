@@ -251,8 +251,9 @@ export interface PocketStep6Rules {
  * tunables' own object, or `undefined` when the bundle does not carry it (steps 1 to 6's bundles
  * carry neither, and their plays run exactly as before). The pass play reads `sight` (plan §2.1 to
  * §2.9), the guess of `feel` (plan §2.12, under the registration LOOKS) and its hemmed-in pick (plan
- * §2.14), at which his feel for the tackle box (plan §2.13) is read and the grounding answer (plan §2.15)
- * is called; `assertStep7Built` refuses the guess under any other registration.
+ * §2.14), at which his feel for the tackle box (plan §2.13) is read and, under the grounding answer CALL
+ * (plan §2.15), a wrong throwaway at it is called; `assertStep7Built` refuses the guess under any other
+ * registration.
  */
 export interface PocketStep7Rules {
   /** The first half (plan §2.1 to §2.9), each part behind its leaf; `undefined` is step 6's sight (every threat registered at his creation). */

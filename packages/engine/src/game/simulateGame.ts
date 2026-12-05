@@ -197,8 +197,9 @@ export function simulateGame(
   };
   const callerOf = (team: TeamId) => (team === s.home ? inputs.callers.home : inputs.callers.away);
   // ADR-089 step 7, 2.15 (plan §2.15; D-o, D-m): the grounding call's context and its clock, only when the rules
-  // carry the feel block's grounding answer CALL; under every other rules set neither is read and no officials'
-  // function runs. The context is a thunk, built only when the pass play calls a wrong throwaway.
+  // carry the feel block's grounding answer CALL; under every other rules set neither is read, and neither
+  // officiatingGameOf nor judgeCommittedFoul runs (crewOnRecord still writes the crew on GAME_START). The context is
+  // a thunk, built only when the pass play calls a wrong throwaway.
   const callsGrounding = tunables.pocket.feel?.grounding === "CALL";
   const groundingOfficialsAt =
     (period: number, offenseScore: number, defenseScore: number) =>
@@ -760,6 +761,7 @@ export function simulateGame(
           events: played.events,
           tunables,
           period: s.period,
+          snapSeconds: s.clockSeconds,
           secondsLeft: Math.max(0, s.clockSeconds - outcome.clockRunoff),
           snapSpot: spotBeforeSnap,
           down: s.down,

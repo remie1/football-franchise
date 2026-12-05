@@ -7,18 +7,26 @@
  *     seen chance (95 in 100, CHOSEN by ADR-093:198, so target 6), refusing a generator whose label is not the CHECK
  *     it names.
  *  2. Where he threw it, the rulebook's clock, its enforcement on a set of spots (the end zone included) as
- *     `applyPlayOutcome` marks it off, and the defense's choice after the two-minute warning (the runoff, the clock).
+ *     `applyPlayOutcome` marks it off, and the defense's choice after the two-minute warning (the runoff, the clock),
+ *     the warning read at the snap (ADR-093:286): a down that crosses 2:00 comes before it.
  *  3. Plays through the engine-internal seam (P23 granted): a FOUL comes only at a THROWAWAY at the hemmed-in pick
- *     on a tick on which no eligible receiver's route has reached its break; FOUL, the officials' CHECK, then on a
- *     flag the PENALTY_OPTION and the PENALTY, all after the pick's CHECK and before PLAY_RESULT, each naming that
- *     CHECK; the FOUL on the pick's tick at the spot handed to the rulebook; no FOUL under COUNT, whose stream is
- *     CALL's with the call's events taken out, nor at the truth (JFT); determinism.
+ *     on a tick on which no eligible receiver's route has reached its break, the in-pocket rule handed the pick's
+ *     tick, the play's drop floor and every route the play runs; FOUL, the officials' CHECK, then on a flag the
+ *     PENALTY_OPTION and the PENALTY, all after the pick's CHECK and before PLAY_RESULT, each naming that CHECK; the
+ *     FOUL on the pick's tick at the spot handed to the rulebook; a call on a play snapped at his own 5 with a 7-yard
+ *     drop is a safety; no FOUL and no other event of the call under COUNT, whose stream is CALL's with the call's
+ *     events taken out, nor any FOUL at the truth (JFT); determinism.
  *  4. The game loop's reading of a play (`groundingAfterPlay`) and its refusals of a stream that is not the
  *     rulebook's.
- *  5. Games through the play seam (P23 granted): the officials' context on every snap under CALL only, a thunk
- *     built only at a wrong throwaway; the enforced spot, down and distance, and the clock, at the next snap.
+ *  5. Games through the play seam (P23 granted): the officials' context on every snap under CALL only (none under
+ *     the default rules, s6 with the picture, T, J0 or COUNT), a thunk built only at a wrong throwaway; the enforced
+ *     spot, down and distance, and the clock, at the next snap, the devices acting on the late snaps of the second
+ *     and fourth periods: the defense's runoff with the clock on the ready signal, ACCEPT_NO_RUNOFF's stopped clock,
+ *     and a down that crosses 2:00 with neither; and a game seamed to a call at the offense's own 5: the defense's
+ *     safety, the free kick and the defense's next snap.
  * Devices (test only, `G`): the hemmed-in pick's ranking forced to one response, and the in-pocket rule's answer at
- * the pick's THROWAWAY forced to "no route at its break", each recorded beside what the engine itself said.
+ * the pick's THROWAWAY forced to "no route at its break", each recorded beside what the engine itself said and what
+ * it was handed; in a game, the snaps the two act on, each such pass played again on further seeds until a flag.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -30,9 +38,29 @@ const G = vi.hoisted(() => ({
   last: undefined as string | undefined,
   seam: false,
   under: undefined as import("../src/sim/passPlay.js").PassPlayUnder | undefined,
+  /**
+   * A test device (games only): the snaps the two devices act on, read with the situation the offense's caller was
+   * last handed; on each such pass the play is played again on further seeds (`<seed>~1`, `<seed>~2`, ...) until
+   * the officials flag a call, at most `tries` seeds, and the first flagged play (else the last) is the game's. On
+   * every other snap neither device acts. Undefined: both act on every snap, each on its own seed.
+   */
+  snap: undefined as
+    | ((state: import("../src/types.js").MatchGameState, calls: import("../src/types.js").PlayCalls, situation: import("../src/game/types.js").DecisionSituation | undefined) => boolean)
+    | undefined,
+  tries: 300,
+  /** The situation the offense's caller was last handed (the watched callers, `watched`). */
+  situation: undefined as import("../src/game/types.js").DecisionSituation | undefined,
+  /** The FOULs on the seeds the snap device played and did not keep: each built one officials' context. */
+  discarded: 0,
   picks: [] as { readonly label: string; readonly tick: number }[],
-  legal: [] as { readonly tick: number; readonly own: boolean; readonly said: boolean }[],
-  played: [] as { readonly state: import("../src/types.js").MatchGameState; readonly events: readonly import("@ff/contracts").MatchEventEnvelope[] }[],
+  /** The in-pocket rule at the pick: what it was handed (the tick, the drop floor, each route's receiver) and said. */
+  legal: [] as { readonly tick: number; readonly floor: number; readonly tracks: readonly string[]; readonly own: boolean; readonly said: boolean }[],
+  played: [] as {
+    readonly state: import("../src/types.js").MatchGameState;
+    readonly events: readonly import("@ff/contracts").MatchEventEnvelope[];
+    /** The snap device acted on this snap. */
+    readonly forced: boolean;
+  }[],
 }));
 
 vi.mock("../src/sim/hemmed.js", async (importOriginal) => {
@@ -65,7 +93,8 @@ vi.mock("../src/sim/outs.js", async (importOriginal) => {
       if (!G.armed) return own;
       G.armed = false;
       const said = G.noRoute ? false : own;
-      G.legal.push({ tick: a[0].tick, own, said });
+      const tracks = a[0].tracks.map((t) => String((t as unknown as { readonly assignment: { readonly receiver: unknown } }).assignment.receiver));
+      G.legal.push({ tick: a[0].tick, floor: a[0].floorSeconds, tracks, own, said });
       return said;
     },
   };
@@ -81,12 +110,38 @@ vi.mock("../src/sim/play.js", async (importOriginal) => {
     ...real,
     simulatePlay: (...a: Parameters<typeof real.simulatePlay>) => {
       if (!G.seam) return real.simulatePlay(...a);
-      G.armed = false;
-      G.last = undefined;
+      const [state, called, seed, tunables] = a;
+      const once = (s: string) => {
+        G.armed = false;
+        G.last = undefined;
+        return called.offense.kind === "RUN" ? real.simulatePlay(state, called, s, tunables) : simulatePassPlayWith(state, called as import("../src/types.js").PlayCalls, s, tunables!, G.under!);
+      };
+      const isFoul = (e: import("@ff/contracts").MatchEventEnvelope): boolean => e.event.type === "FOUL";
+      const flagged = (r: ReturnType<typeof once>): boolean => r.events.some((e) => e.event.type === "FOUL" && e.event.payload.flagged);
       // Every snap is recorded, so two records in a row are two snaps in a row; a pass goes through the seam.
-      const result = a[1].offense.kind === "RUN" ? real.simulatePlay(...a) : simulatePassPlayWith(a[0], a[1] as import("../src/types.js").PlayCalls, a[2], a[3]!, G.under!);
-      G.played.push({ state: a[0], events: result.events });
-      return result;
+      if (G.snap === undefined) {
+        const result = once(seed);
+        G.played.push({ state, events: result.events, forced: called.offense.kind !== "RUN" });
+        return result;
+      }
+      const forced = called.offense.kind !== "RUN" && G.snap(state, called as import("../src/types.js").PlayCalls, G.situation);
+      const devices = { only: G.only, noRoute: G.noRoute };
+      if (!forced) {
+        G.only = undefined;
+        G.noRoute = false;
+      }
+      try {
+        let result = once(seed);
+        for (let k = 1; forced && k < G.tries && !flagged(result); k++) {
+          G.discarded += result.events.filter(isFoul).length;
+          result = once(`${seed}~${k}`);
+        }
+        G.played.push({ state, events: result.events, forced });
+        return result;
+      } finally {
+        G.only = devices.only;
+        G.noRoute = devices.noRoute;
+      }
     },
   };
 });
@@ -101,8 +156,14 @@ import { applyPlayOutcome } from "../src/sim/outcome.js";
 import { simulatePassPlayWith } from "../src/sim/passPlay.js";
 import { DEFAULT_TUNABLES } from "../src/tunables.js";
 import type { Tunables } from "../src/tunables.js";
+import type { PlayCaller } from "../src/game/types.js";
+import type { MatchGameState, PlayCalls } from "../src/types.js";
 import { buildGameFixture } from "./gameFixtures.js";
 import { PASS_FIXTURES } from "./pocketTunables.js";
+import { withLineUp } from "./snapFixtures.js";
+import { T_TUNABLES } from "./step4Fixtures.js";
+import { floorOfPlay } from "./step5Fixtures.js";
+import { S6_TUNABLES } from "./step6Fixtures.js";
 import { FEEL_FILED, GRANTED_S7, HEMMED_FILED, J0_TUNABLES, JF_TUNABLES, recorder7, withDeclaredAlignments, withStep7 } from "./step7Fixtures.js";
 
 afterEach(() => {
@@ -111,6 +172,9 @@ afterEach(() => {
   G.armed = false;
   G.last = undefined;
   G.seam = false;
+  G.snap = undefined;
+  G.situation = undefined;
+  G.discarded = 0;
   G.picks.length = 0;
   G.legal.length = 0;
   G.played.length = 0;
@@ -145,13 +209,26 @@ const isCall = (e: Env): boolean =>
 const strip = (events: readonly Env[]): readonly unknown[] =>
   events.filter((e) => !isCall(e)).map((e) => (ev(e).type === "PLAY_START" ? { ...ev(e), payload: { ...ev(e).payload, rules: undefined } } : ev(e)));
 const playResultRunoff = (events: readonly Env[]): number => ev(events[typeAt(events, "PLAY_RESULT")]!).payload["clockRunoff"] as number;
+/** Every route the play runs, by receiver, as its PLAY_START carries them (the eligible receivers, kept-in men aside). */
+const routesOf = (events: readonly Env[]): string[] =>
+  ((ev(events[typeAt(events, "PLAY_START")]!).payload["offense"] as { readonly routes: readonly { readonly receiver: unknown }[] }).routes ?? []).map((r) => String(r.receiver));
+/** A caller that tells the snap device the situation it is handed before each offensive call. */
+const watched = (caller: PlayCaller): PlayCaller => ({
+  ...caller,
+  callOffense(request, rng) {
+    G.situation = request.situation;
+    return caller.callOffense(request, rng);
+  },
+});
 
-function play(tunables: Tunables, fixture: string, build: (typeof PASS_FIXTURES)[number][1], i: number) {
+type Reshape = (built: { readonly state: MatchGameState; readonly calls: PlayCalls }) => { readonly state: MatchGameState; readonly calls: PlayCalls };
+
+function play(tunables: Tunables, fixture: string, build: (typeof PASS_FIXTURES)[number][1], i: number, reshape: Reshape = (b) => b) {
   G.armed = false;
   G.last = undefined;
   const picks = G.picks.length;
   const legal = G.legal.length;
-  const { state, calls } = build();
+  const { state, calls } = reshape(build());
   const declared = withDeclaredAlignments(state, calls, tunables);
   const result = simulatePassPlayWith(state, declared, `grounding-${fixture}-${i}`, tunables, { petitions: GRANTED_S7, step7Recorder: recorder7() });
   return { state, calls: declared, result, picks: G.picks.slice(picks), legal: G.legal.slice(legal) };
@@ -188,11 +265,12 @@ describe("ADR-089 step 7, 2.15: the officials' roll and the rulebook's call", ()
     ).toThrow();
   });
 
-  it("where he threw it is the line less his drop; the rulebook's clock from the game's facts, refusing a period or seconds it cannot read", () => {
+  it("where he threw it is the line less his drop; the rulebook's clock from the game's facts, the two-minute warning read at the snap, refusing a period or seconds it cannot read", () => {
     expect(groundingSpot(50, 7)).toBe(43);
     expect(groundingSpot(5, 7)).toBe(-2);
     const two = DEFAULT_TUNABLES.game.twoMinuteSeconds;
-    const clock = (period: number, secondsLeft: number, scoreDifference = 0) => groundingClock({ tunables: DEFAULT_TUNABLES, period, secondsLeft, scoreDifference });
+    const clock = (period: number, secondsLeft: number, scoreDifference = 0, snapSeconds = secondsLeft) =>
+      groundingClock({ tunables: DEFAULT_TUNABLES, period, snapSeconds, secondsLeft, scoreDifference });
     expect(clock(1, 600)).toEqual({ period: 1, secondsLeft: 600, afterTwoMinuteWarning: false, expiredDuringDown: false, withoutFlags: "ON_SNAP", timeoutsLeft: { A: 0, B: 0 }, scoreDifferenceA: 0 });
     for (const period of [2, 4, 5, 6]) expect(clock(period, two).afterTwoMinuteWarning, String(period)).toBe(true);
     for (const period of [1, 3]) expect(clock(period, two).afterTwoMinuteWarning, String(period)).toBe(false);
@@ -200,7 +278,19 @@ describe("ADR-089 step 7, 2.15: the officials' roll and the rulebook's call", ()
     expect(clock(6, 30).period).toBe(5);
     expect(clock(2, 0).expiredDuringDown).toBe(true);
     expect(clock(4, 30, -7).scoreDifferenceA).toBe(-7);
+    // The warning comes at the end of the last down snapped before 2:00 (ADR-093:286, Rule 3-41): a down snapped at
+    // 2:05 that ends at 1:57 comes before it; a down snapped at 2:00 or less comes after it. The seconds left and time
+    // running out stay the down's end.
+    for (const period of [2, 4, 5]) {
+      expect(clock(period, two - 3, 0, two + 5).afterTwoMinuteWarning, String(period)).toBe(false);
+      expect(clock(period, two - 8, 0, two).afterTwoMinuteWarning, String(period)).toBe(true);
+      expect(clock(period, two - 8, 0, two - 1).afterTwoMinuteWarning, String(period)).toBe(true);
+    }
+    expect(clock(4, two - 3, 0, two + 5).secondsLeft).toBe(two - 3);
+    expect(clock(2, 0, 0, 4).expiredDuringDown).toBe(true);
+    expect(clock(2, 0, 0, 4).afterTwoMinuteWarning).toBe(true);
     for (const [period, seconds] of [[0, 30], [1.5, 30], [1, -1], [1, Number.NaN]] as const) expect(() => clock(period, seconds)).toThrow(GroundingError);
+    for (const snap of [-1, Number.NaN]) expect(() => clock(4, 30, 0, snap)).toThrow(GroundingError);
   });
 
   it("the rulebook's enforcement on a set of spots, the end zone included, as applyPlayOutcome marks it off: loss of down and 10 yards from the previous spot, cut to half the distance, or the spot of the pass when that is worse; a safety from the end zone", () => {
@@ -217,7 +307,7 @@ describe("ADR-089 step 7, 2.15: the officials' roll and the rulebook's call", ()
       [7, 7, "SAFETY"],
       [3, 7, "SAFETY"],
     ];
-    const clock = groundingClock({ tunables: DEFAULT_TUNABLES, period: 1, secondsLeft: 600, scoreDifference: 0 });
+    const clock = groundingClock({ tunables: DEFAULT_TUNABLES, period: 1, snapSeconds: 605, secondsLeft: 600, scoreDifference: 0 });
     for (const [snapSpot, drop, marked] of table) {
       for (const down of [1, 2, 3, 4]) {
         const { option, record } = groundingOption({ snapSpot, down, distance: 10, yardLine: groundingSpot(snapSpot, drop), rollRef: "r", clock });
@@ -244,9 +334,9 @@ describe("ADR-089 step 7, 2.15: the officials' roll and the rulebook's call", ()
     expect(() => groundingOption({ snapSpot: 50, down: 5, distance: 10, yardLine: 43, rollRef: "r", clock })).toThrow(GroundingError);
   });
 
-  it("the defense's choice after the two-minute warning: leading, the 10-second runoff and the clock on the ready signal; trailing, no runoff and the clock on the snap; before the warning only the flag; inside 10 seconds of the half, the runoff that ends it", () => {
-    const at = (period: number, secondsLeft: number, scoreDifference: number) =>
-      groundingOption({ snapSpot: 50, down: 2, distance: 10, yardLine: 43, rollRef: "r", clock: groundingClock({ tunables: DEFAULT_TUNABLES, period, secondsLeft, scoreDifference }) }).option;
+  it("the defense's choice after the two-minute warning: leading, the 10-second runoff and the clock on the ready signal; trailing, no runoff and the clock on the snap; before the warning only the flag, on a down that crosses 2:00 too; inside 10 seconds of the half, the runoff that ends it", () => {
+    const at = (period: number, secondsLeft: number, scoreDifference: number, snapSeconds = secondsLeft) =>
+      groundingOption({ snapSpot: 50, down: 2, distance: 10, yardLine: 43, rollRef: "r", clock: groundingClock({ tunables: DEFAULT_TUNABLES, period, snapSeconds, secondsLeft, scoreDifference }) }).option;
     const offenseTrailing = at(4, 100, -7);
     expect(offenseTrailing.id).toBe("r=ACCEPT");
     expect([offenseTrailing.result.clock?.runoff, offenseTrailing.result.clock?.gameClockStarts]).toEqual([10, "ON_READY"]);
@@ -261,6 +351,17 @@ describe("ADR-089 step 7, 2.15: the officials' roll and the rulebook's call", ()
       expect(half.id, String(scoreDifference)).toBe("r=ACCEPT");
       expect(half.result.clock?.runoff, String(scoreDifference)).toBe(10);
     }
+    // A down snapped at 2:05 that ends at 1:57 comes before the warning (ADR-093:286): the flag alone, whoever leads,
+    // and the clock on the snap; the same down snapped at 2:00 has the warning behind it.
+    const two = DEFAULT_TUNABLES.game.twoMinuteSeconds;
+    for (const scoreDifference of [-7, 7]) {
+      const crossing = at(4, two - 3, scoreDifference, two + 5);
+      expect(crossing.id, String(scoreDifference)).toBe("r=ACCEPT");
+      expect([crossing.result.clock?.runoff, crossing.result.clock?.gameClockStarts], String(scoreDifference)).toEqual([0, "ON_SNAP"]);
+    }
+    expect(at(4, two - 8, -7, two).id).toBe("r=ACCEPT");
+    expect(at(4, two - 8, -7, two).result.clock?.runoff).toBe(10);
+    expect(at(4, two - 8, 7, two).id).toBe("r=ACCEPT_NO_RUNOFF");
   });
 });
 
@@ -310,7 +411,7 @@ describe("ADR-089 step 7, 2.15: the call in play (engine-internal seam, P23 gran
           expect(penalty.payload).toMatchObject({ kind: "INTENTIONAL_GROUNDING", player: p.state.quarterback, team: p.state.offenseTeam, rollRef, outcome: "ENFORCED" });
           expect(resultAt).toBe(foulAt + 4);
           // The rulebook's own reading of the stream, which refuses a choice or an enforcement that is not its own.
-          const after = groundingAfterPlay({ events, tunables: JF_TUNABLES, period: 1, secondsLeft: Math.max(0, p.state.clockSeconds - playResultRunoff(events)), snapSpot: p.state.ballOn, down: p.state.down, distance: p.state.distance, scoreDifference: 0 });
+          const after = groundingAfterPlay({ events, tunables: JF_TUNABLES, period: 1, snapSeconds: p.state.clockSeconds, secondsLeft: Math.max(0, p.state.clockSeconds - playResultRunoff(events)), snapSpot: p.state.ballOn, down: p.state.down, distance: p.state.distance, scoreDifference: 0 });
           const enforcement = penalty.payload["enforcement"] as { readonly safety: boolean; readonly yards: number };
           expect(after).toEqual({ safety: enforcement.safety, runoff: 0, clockStopped: true });
           const next = p.result.newState;
@@ -326,22 +427,33 @@ describe("ADR-089 step 7, 2.15: the call in play (engine-internal seam, P23 gran
     expect(called).toBeGreaterThan(0);
   });
 
-  it("a THROWAWAY at the pick is called exactly when the in-pocket rule says no route has reached its break; a pick that takes LANE is never called; JF's own plays call only at the pick", { timeout: 300_000 }, () => {
+  it("a THROWAWAY at the pick is called exactly when the in-pocket rule says no route has reached its break, the rule handed the pick's tick, the play's drop floor and every route the play runs; a pick that takes LANE is never called; JF's own plays call only at the pick", { timeout: 300_000 }, () => {
     G.only = "THROWAWAY";
     let throwaways = 0;
     let wrong = 0;
+    let floored = 0;
+    const dropFloor = JF_TUNABLES.pocket.cleanPocket?.dropFloor;
     for (const [fixture, build] of PASS_FIXTURES) {
       for (let i = 0; i < SEEDS; i++) {
+        const where = `${fixture} ${i}`;
         const p = play(JF_TUNABLES, fixture, build, i);
         if (pickAt(p.result.events) < 0) continue;
-        expect(p.legal, `${fixture} ${i}`).toHaveLength(1);
-        expect(p.legal[0]!.said).toBe(p.legal[0]!.own);
-        expect(fouls(p.result.events).length, `${fixture} ${i}`).toBe(p.legal[0]!.own ? 0 : 1);
+        expect(p.legal, where).toHaveLength(1);
+        const rule = p.legal[0]!;
+        expect(rule.said).toBe(rule.own);
+        expect(fouls(p.result.events).length, where).toBe(rule.own ? 0 : 1);
+        // What the call site hands the rule, against facts read here: the pick's own tick (from its fork), the drop
+        // floor the tunables give the play's first read (0 with no floor in the block), and every route the play runs.
+        expect(rule.tick, where).toBe(p.picks[0]!.tick);
+        expect(rule.floor, where).toBe(dropFloor === undefined ? 0 : floorOfPlay(p.result.events, dropFloor));
+        expect([...rule.tracks].sort(), where).toEqual(routesOf(p.result.events).sort());
+        expect(rule.tracks.length, where).toBeGreaterThan(0);
+        if (rule.floor > 0) floored += 1;
         throwaways += 1;
-        if (!p.legal[0]!.own) wrong += 1;
+        if (!rule.own) wrong += 1;
       }
     }
-    console.log(`2.15 THROWAWAY at the pick (no device on the rule): ${throwaways} throwaways, ${wrong} with no route at its break`);
+    console.log(`2.15 THROWAWAY at the pick (no device on the rule): ${throwaways} throwaways, ${wrong} with no route at its break, ${floored} with a drop floor above 0`);
     expect(throwaways).toBeGreaterThan(0);
     G.only = "LANE";
     G.noRoute = true;
@@ -362,7 +474,7 @@ describe("ADR-089 step 7, 2.15: the call in play (engine-internal seam, P23 gran
     }
   });
 
-  it("no FOUL under COUNT, whose stream is CALL's with the call's events taken out (PLAY_START's rules aside), nor at the truth (JFT), where the pick offers no THROWAWAY; the same seed gives the same play", { timeout: 300_000 }, () => {
+  it("no FOUL and no other event of the call under COUNT, whose stream is CALL's with the call's events taken out (PLAY_START's rules aside), nor any FOUL at the truth (JFT), where the pick offers no THROWAWAY; the same seed gives the same play", { timeout: 300_000 }, () => {
     G.only = "THROWAWAY";
     G.noRoute = true;
     let compared = 0;
@@ -371,6 +483,8 @@ describe("ADR-089 step 7, 2.15: the call in play (engine-internal seam, P23 gran
         const call = play(JF_TUNABLES, fixture, build, i);
         const count = play(JF_COUNT, fixture, build, i);
         expect(fouls(count.result.events), `${fixture} ${i}`).toHaveLength(0);
+        // strip drops the call's events from both sides, so COUNT is held to have none of its own.
+        expect(count.result.events.some(isCall), `${fixture} ${i}`).toBe(false);
         expect(strip(count.result.events), `${fixture} ${i}`).toEqual(strip(call.result.events));
         if (fouls(call.result.events).length > 0) compared += 1;
         if (i < 10) expect(JSON.stringify(play(JF_TUNABLES, fixture, build, i).result), `${fixture} ${i}`).toBe(JSON.stringify(call.result));
@@ -382,6 +496,43 @@ describe("ADR-089 step 7, 2.15: the call in play (engine-internal seam, P23 gran
     for (const [fixture, build] of PASS_FIXTURES) {
       for (let i = 0; i < SEEDS; i++) expect(fouls(play(JFT_CALL, fixture, build, i).result.events), `${fixture} ${i}`).toHaveLength(0);
     }
+  });
+
+  it("a call on a play snapped at his own 5 with a 7-yard drop: FOUL.yardLine -2, a safety in the PENALTY's enforcement and in the game loop's reading, and the new state at 0 on the same down", { timeout: 300_000 }, () => {
+    G.only = "THROWAWAY";
+    G.noRoute = true;
+    const atTheFive: Reshape = ({ state, calls }) => ({ state: { ...state, ballOn: 5 }, calls: { ...calls, offense: { ...calls.offense, dropDepthYards: 7 } } });
+    let safeties = 0;
+    for (const [fixture, build] of PASS_FIXTURES) {
+      for (let i = 0; i < SEEDS; i++) {
+        const where = `${fixture} ${i}`;
+        const p = play(JF_TUNABLES, fixture, build, i, atTheFive);
+        const events = p.result.events;
+        const foul = fouls(events)[0];
+        if (foul === undefined) continue;
+        expect([p.state.ballOn, p.calls.offense.dropDepthYards], where).toEqual([5, 7]);
+        expect(foul.payload["yardLine"], where).toBe(-2);
+        if (foul.payload["flagged"] !== true) continue;
+        const penalty = ev(events[typeAt(events, "PENALTY")]!);
+        expect(penalty.payload, where).toMatchObject({ outcome: "ENFORCED", enforcement: { safety: true } });
+        const after = groundingAfterPlay({
+          events,
+          tunables: JF_TUNABLES,
+          period: 1,
+          snapSeconds: p.state.clockSeconds,
+          secondsLeft: Math.max(0, p.state.clockSeconds - playResultRunoff(events)),
+          snapSpot: p.state.ballOn,
+          down: p.state.down,
+          distance: p.state.distance,
+          scoreDifference: 0,
+        });
+        expect(after?.safety, where).toBe(true);
+        expect([p.result.newState.ballOn, p.result.newState.down], where).toEqual([0, p.state.down]);
+        safeties += 1;
+      }
+    }
+    console.log(`2.15 calls at his own 5 with a 7-yard drop: ${safeties} flagged safeties`);
+    expect(safeties).toBeGreaterThan(0);
   });
 
   it("the game loop's reading: the safety, the runoff and the clock from a flagged stream; nothing with no FOUL or no flag; refused when the stream is not the rulebook's", { timeout: 300_000 }, () => {
@@ -400,8 +551,8 @@ describe("ADR-089 step 7, 2.15: the call in play (engine-internal seam, P23 gran
     if (found === undefined || plain === undefined) throw new Error("no flagged play and no plain play on these seeds");
     const { state, result } = found;
     const events = result.events;
-    const read = (e: readonly Env[], period = 1, secondsLeft = Math.max(0, state.clockSeconds - playResultRunoff(events)), scoreDifference = 0) =>
-      groundingAfterPlay({ events: e, tunables: JF_TUNABLES, period, secondsLeft, snapSpot: state.ballOn, down: state.down, distance: state.distance, scoreDifference });
+    const read = (e: readonly Env[], period = 1, secondsLeft = Math.max(0, state.clockSeconds - playResultRunoff(events)), scoreDifference = 0, snapSeconds = secondsLeft) =>
+      groundingAfterPlay({ events: e, tunables: JF_TUNABLES, period, snapSeconds, secondsLeft, snapSpot: state.ballOn, down: state.down, distance: state.distance, scoreDifference });
     const penalty = ev(events[typeAt(events, "PENALTY")]!);
     const safety = (penalty.payload["enforcement"] as { readonly safety: boolean }).safety;
     expect(read(events)).toEqual({ safety, runoff: 0, clockStopped: true });
@@ -409,6 +560,10 @@ describe("ADR-089 step 7, 2.15: the call in play (engine-internal seam, P23 gran
     // on the ready signal), and not with it leading (ACCEPT_NO_RUNOFF).
     expect(read(events, 4, 100, -7)).toEqual({ safety, runoff: 10, clockStopped: false });
     expect(() => read(events, 4, 100, 7)).toThrow(GroundingError);
+    // The warning read at the snap: a down snapped at 2:05 that ends at 1:55 is before it, so the stream's ACCEPT is
+    // the flag alone whoever leads (no runoff, the clock on the snap).
+    const two = JF_TUNABLES.game.twoMinuteSeconds;
+    for (const scoreDifference of [-7, 7]) expect(read(events, 4, two - 5, scoreDifference, two + 5), String(scoreDifference)).toEqual({ safety, runoff: 0, clockStopped: true });
     expect(read(plain.result.events)).toBeUndefined();
     const map = (type: string, f: (payload: Record<string, unknown>) => Record<string, unknown>): readonly Env[] =>
       events.map((e) => (ev(e).type === type ? ({ ...e, event: { ...e.event, payload: f(ev(e).payload) } } as unknown as Env) : e));
@@ -424,47 +579,75 @@ describe("ADR-089 step 7, 2.15: the call in play (engine-internal seam, P23 gran
 });
 
 describe("ADR-089 step 7, 2.15: the call in a game (the play seam, P23 granted)", () => {
-  it("the officials' context rides on every snap under CALL only, a thunk built only at a wrong throwaway; at the next snap the enforced spot, down and distance, and the clock the rulebook gives", { timeout: 600_000 }, () => {
+  it("the officials' context rides on every snap under CALL only, a thunk built only at a wrong throwaway; at the next snap the enforced spot, down and distance, and the clock the rulebook gives, the warning read at the snap: with the devices on late snaps of the second and fourth periods, the defense's runoff with the clock on the ready signal, ACCEPT_NO_RUNOFF's stopped clock, and a down that crosses 2:00 with neither", { timeout: 600_000 }, () => {
     G.under = { petitions: GRANTED_S7, step7Recorder: recorder7() };
     G.seam = true;
     const contextsBuilt = (): number => vi.mocked(officiatingGameOf).mock.calls.length;
-    // Under J0 and under COUNT no snap carries the context.
-    for (const tunables of [J0_TUNABLES, JF_COUNT]) {
+    // Under the default rules, s6 (with the picture, as P-18 plays it), T (with the picture), J0 and COUNT no snap
+    // carries the context.
+    const off = buildGameFixture({ seed: "grounding-game-off" });
+    const pictured = { ...off.inputs, callers: { home: withLineUp(off.inputs.callers.home), away: withLineUp(off.inputs.callers.away) } };
+    for (const [name, tunables, inputs] of [
+      ["default", DEFAULT_TUNABLES, off.inputs],
+      ["s6", S6_TUNABLES, pictured],
+      ["T", T_TUNABLES, pictured],
+      ["J0", J0_TUNABLES, off.inputs],
+      ["COUNT", JF_COUNT, off.inputs],
+    ] as const) {
       G.played.length = 0;
-      const fixture = buildGameFixture({ seed: "grounding-game-off" });
-      simulateGame(fixture.state, fixture.inputs, fixture.seed, tunables);
-      expect(G.played.length).toBeGreaterThan(0);
-      for (const p of G.played) expect(p.state.officials).toBeUndefined();
+      simulateGame(off.state, inputs, off.seed, tunables);
+      expect(G.played.length, name).toBeGreaterThan(0);
+      for (const p of G.played) expect(p.state.officials, name).toBeUndefined();
     }
     G.only = "THROWAWAY";
     G.noRoute = true;
     const game = JF_TUNABLES.game;
+    const two = game.twoMinuteSeconds;
+    // The devices act only on the snaps of the second and fourth periods with at most 2:10 and more than 0:30 left
+    // (test values: a down snapped there may cross 2:00, and the next snap is then most often in the same period).
+    G.snap = (_state, _calls, situation) =>
+      situation !== undefined && (situation.period === 2 || situation.period === 4) && situation.clockSeconds <= two + 10 && situation.clockSeconds > 30;
     let called = 0;
     let checked = 0;
+    let withRunoff = 0;
+    let noRunoff = 0;
+    let crossed = 0;
     for (let g = 0; g < 6; g++) {
       const seed = `grounding-game-${g}`;
       G.played.length = 0;
+      G.discarded = 0;
       const before = contextsBuilt();
       const fixture = buildGameFixture({ seed });
-      const first = simulateGame(fixture.state, fixture.inputs, fixture.seed, JF_TUNABLES);
+      const inputs = { ...fixture.inputs, callers: { home: watched(fixture.inputs.callers.home), away: watched(fixture.inputs.callers.away) } };
+      const first = simulateGame(fixture.state, inputs, fixture.seed, JF_TUNABLES);
       const built = contextsBuilt() - before;
       const played = [...G.played];
       const gameFouls = played.reduce((n, p) => n + fouls(p.events).length, 0);
-      expect(built, seed).toBe(gameFouls);
+      // One context for each FOUL, on the plays the game kept and on the seeds the device played and did not keep.
+      expect(built, seed).toBe(gameFouls + G.discarded);
       for (const p of played) expect(typeof p.state.officials, seed).toBe("function");
+      for (const p of played) if (!p.forced) expect(p.events.some((e) => ev(e).type === "FOUL" && pickAt(p.events) < 0), seed).toBe(false);
       G.played.length = 0;
       const again = buildGameFixture({ seed });
-      expect(JSON.stringify(simulateGame(again.state, again.inputs, again.seed, JF_TUNABLES).events), seed).toBe(JSON.stringify(first.events));
+      const againInputs = { ...again.inputs, callers: { home: watched(again.inputs.callers.home), away: watched(again.inputs.callers.away) } };
+      expect(JSON.stringify(simulateGame(again.state, againInputs, again.seed, JF_TUNABLES).events), seed).toBe(JSON.stringify(first.events));
       for (let i = 0; i + 1 < played.length; i++) {
         const a = played[i]!;
         const b = played[i + 1]!;
         const foul = fouls(a.events)[0];
         if (foul === undefined || foul.payload["flagged"] !== true) continue;
         const enforcement = ev(a.events[typeAt(a.events, "PENALTY")]!).payload["enforcement"] as { readonly safety: boolean; readonly yards: number };
+        const choice = ev(a.events.find((e) => ev(e).type === "COACH_DECISION" && ev(e).payload["kind"] === "PENALTY_OPTION")!).payload["choice"];
+        // Read after the equality above: each read builds a context.
         const situation = a.state.officials!().situation;
         const left = Math.max(0, a.state.clockSeconds - playResultRunoff(a.events));
-        const after = groundingAfterPlay({ events: a.events, tunables: JF_TUNABLES, period: situation.period, secondsLeft: left, snapSpot: a.state.ballOn, down: a.state.down, distance: a.state.distance, scoreDifference: situation.offenseScore - situation.defenseScore });
+        const after = groundingAfterPlay({ events: a.events, tunables: JF_TUNABLES, period: situation.period, snapSeconds: a.state.clockSeconds, secondsLeft: left, snapSpot: a.state.ballOn, down: a.state.down, distance: a.state.distance, scoreDifference: situation.offenseScore - situation.defenseScore });
         if (after === undefined) throw new Error("a flagged call the game loop does not read");
+        const late = situation.period === 2 || situation.period === 4;
+        if (late && a.state.clockSeconds > two) {
+          // Snapped before 2:00: before the warning, the flag alone (ADR-093:286), however the down ended.
+          expect([choice, after.runoff, after.clockStopped], seed).toEqual(["ACCEPT", 0, true]);
+        }
         const runoffLeft = Math.max(0, left - after.runoff);
         const huddle = after.clockStopped ? 0 : runoffLeft <= game.twoMinuteSeconds ? game.twoMinuteHuddleSeconds : game.huddleSeconds;
         // When the period runs out before the next snap, that snap may be another period's (a half's kickoff).
@@ -480,10 +663,79 @@ describe("ADR-089 step 7, 2.15: the call in a game (the play seam, P23 granted)"
         expect(b.state.offenseTeam, seed).toBe(a.state.offenseTeam);
         expect([b.state.ballOn, b.state.down, b.state.distance], seed).toEqual([a.state.ballOn - enforcement.yards, a.state.down + 1, a.state.distance + enforcement.yards]);
         expect(b.state.clockSeconds, seed).toBe(runoffLeft - huddle);
+        if (!late) continue;
+        if (a.state.clockSeconds <= two && choice === "ACCEPT") {
+          // After the warning with the defense taking the runoff: 10 seconds off and the clock on the ready signal,
+          // so the huddle runs off too.
+          expect([after.runoff, after.clockStopped], seed).toEqual([10, false]);
+          expect(b.state.clockSeconds, seed).toBe(left - 10 - game.twoMinuteHuddleSeconds);
+          withRunoff += 1;
+        } else if (a.state.clockSeconds <= two) {
+          // After the warning with the defense trailing in the fourth period: no runoff, the clock on the snap, no huddle.
+          expect([choice, after.runoff, after.clockStopped], seed).toEqual(["ACCEPT_NO_RUNOFF", 0, true]);
+          expect(b.state.clockSeconds, seed).toBe(left);
+          noRunoff += 1;
+        } else if (left <= two) {
+          // Snapped at 2:01 or more and ended at 2:00 or less: before the warning, no runoff, the clock on the snap.
+          expect(b.state.clockSeconds, seed).toBe(left);
+          crossed += 1;
+        }
       }
       called += gameFouls;
     }
-    console.log(`2.15 games through the seam: ${called} calls, ${checked} flagged calls checked at the next snap`);
+    console.log(`2.15 games through the seam: ${called} calls, ${checked} flagged calls checked at the next snap, ${withRunoff} with the runoff, ${noRunoff} ACCEPT_NO_RUNOFF, ${crossed} across 2:00`);
     expect(checked).toBeGreaterThan(0);
+    expect(withRunoff).toBeGreaterThan(0);
+    expect(noRunoff).toBeGreaterThan(0);
+    expect(crossed).toBeGreaterThan(0);
+  });
+
+  it("a game seamed to a call at the offense's own 5 (touchbacks at the 5, a test value): the defense's SAFETY, the free kick from the free-kick line by the team scored on, and the next snap the defense's", { timeout: 600_000 }, () => {
+    G.under = { petitions: GRANTED_S7, step7Recorder: recorder7() };
+    G.seam = true;
+    G.only = "THROWAWAY";
+    G.noRoute = true;
+    const ST = JF_TUNABLES.game.specialTeams;
+    const tunables = { ...JF_TUNABLES, game: { ...JF_TUNABLES.game, specialTeams: { ...ST, kickoff: { ...ST.kickoff, touchbackYardLine: 5 } } } } as unknown as Tunables;
+    let safeties = 0;
+    for (let g = 0; g < 6 && safeties === 0; g++) {
+      const seed = `grounding-safety-${g}`;
+      // The devices act on the first pass snapped at the offense's own 7 or nearer with a drop that reaches his goal line.
+      let done = false;
+      G.snap = (state, calls) => {
+        if (done || state.ballOn > 7 || calls.offense.dropDepthYards < state.ballOn) return false;
+        done = true;
+        return true;
+      };
+      G.played.length = 0;
+      const fixture = buildGameFixture({ seed });
+      const result = simulateGame(fixture.state, fixture.inputs, fixture.seed, tunables);
+      const played = [...G.played];
+      const at = played.findIndex((p) => p.forced);
+      if (at < 0) continue;
+      const a = played[at]!;
+      const foul = fouls(a.events)[0];
+      if (foul === undefined || foul.payload["flagged"] !== true) continue;
+      expect(foul.payload["yardLine"], seed).toBeLessThanOrEqual(0);
+      expect(ev(a.events[typeAt(a.events, "PENALTY")]!).payload, seed).toMatchObject({ outcome: "ENFORCED", enforcement: { safety: true } });
+      // The game's own events after the play: the defense's SAFETY, the free kick by the team scored on from the
+      // free-kick line, and the drive it starts, the defense's.
+      const resultId = ev(a.events[typeAt(a.events, "PLAY_RESULT")]!).playId;
+      const from = result.events.findIndex((e) => ev(e).type === "PLAY_RESULT" && ev(e).playId === resultId);
+      expect(from, seed).toBeGreaterThan(0);
+      const rest = result.events.slice(from + 1).map(ev);
+      const score = rest.find((e) => e.type === "SCORE");
+      expect(score?.payload, seed).toMatchObject({ team: a.state.defenseTeam, kind: "SAFETY", points: JF_TUNABLES.game.points.safety });
+      const kick = rest.find((e) => e.type === "KICKOFF");
+      expect(kick?.payload, seed).toMatchObject({ team: a.state.offenseTeam, fromYardLine: ST.kickoff.freeKickAfterSafetyYardLine });
+      const drive = rest.find((e) => e.type === "DRIVE_START");
+      expect(drive?.payload, seed).toMatchObject({ offense: a.state.defenseTeam, cause: "FREE_KICK_AFTER_SAFETY" });
+      expect(rest.indexOf(score!)).toBeLessThan(rest.indexOf(kick!));
+      expect(rest.indexOf(kick!)).toBeLessThan(rest.indexOf(drive!));
+      const b = played[at + 1];
+      expect(b?.state.offenseTeam, seed).toBe(a.state.defenseTeam);
+      safeties += 1;
+    }
+    expect(safeties).toBeGreaterThan(0);
   });
 });

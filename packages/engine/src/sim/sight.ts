@@ -273,7 +273,7 @@ export class Step7PartNotBuiltError extends Error {
  * only at the hemmed-in pick, which `pocketRulesOf` requires beside it. The hemmed-in pick (2.14;
  * `sim/hemmed.ts`) plays, under either feel for the box, with the drill at a hemmed-in try, and so
  * does the grounding answer (2.15, `sim/grounding.ts`) under either answer: CALL calls a wrong
- * throwaway at that pick, and COUNT writes nothing. Nothing in the feel block is refused here.
+ * throwaway at that pick, and COUNT writes nothing. Nothing else in the feel block is refused here.
  */
 export function assertStep7Built(sight: SightTunables | undefined, feel: FeelTunables | undefined): void {
   if (sight === undefined && feel === undefined) return;

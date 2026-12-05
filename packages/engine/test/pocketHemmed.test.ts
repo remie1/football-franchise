@@ -42,10 +42,11 @@
  *
  * Wrappers (`vi.mock`) count the pick's functions and the spent case, read the tick from the alarm book's read
  * (made once a tick before LANE's run and the clean pick), record the list the alarm book's `registeredOf` was
- * given and the men it returned, and carry the test devices; with no device set every wrapper returns the module's
- * own answer. The counts each test asserts as more than none are MEASURED on these plays by the counting copy of
- * this file (`step7/build/part-2.14/measure/zzMeasureHemmed.test.ts`, and for R21's counts
- * `step7/build/part-2.15/measure/zzMeasureHemmed.test.ts`), each log named where its count is asserted. Ratings are
+ * given and the men it returned, record each man the drill asks who is on him, and carry the test devices; with no
+ * device set every wrapper returns the module's own answer. The counts each test asserts as more than none are
+ * MEASURED on these plays by the counting copy of this file (`step7/build/part-2.14/measure/zzMeasureHemmed.test.ts`,
+ * for R21's counts `step7/build/part-2.15/measure/zzMeasureHemmed.test.ts`, and for R22's
+ * `step7/build/part-2.16/measure/zzMeasureHemmed.test.ts`), each log named where its count is asserted. Ratings are
  * named by registry id. The ratings, seeds and forced options are test values.
  */
 import { describe, expect, it, vi } from "vitest";
@@ -61,6 +62,11 @@ const H = vi.hoisted(() => ({
   noGain: false,
   /** A test device (R21 options-4): the drill finds nobody on any receiver (`drillDefenderOf` answers none). */
   nobodyOn: false,
+  /**
+   * Each man the drill asked `drillDefenderOf` of (R22 r21-3): the tick the play was on, the receiver, and whether
+   * it found nobody on him. The hemmed-in DRILL asks it of each man in the drill's order on the pick's tick.
+   */
+  drillAsked: [] as { readonly tick: number; readonly receiver: string; readonly none: boolean }[],
   /**
    * A test device (R21 options-1): on every tick after the hemmed-in pick's, the readers count nobody (NONE) or every
    * man (ALL) as registered (the alarm book's `sees`); the looks themselves are untouched.
@@ -155,7 +161,11 @@ vi.mock("../src/sim/outs.js", async (importOriginal) => {
   return {
     ...real,
     drillGainOf: (...a: Parameters<typeof real.drillGainOf>) => (H.noGain ? 0 : real.drillGainOf(...a)),
-    drillDefenderOf: (...a: Parameters<typeof real.drillDefenderOf>) => (H.nobodyOn ? undefined : real.drillDefenderOf(...a)),
+    drillDefenderOf: (...a: Parameters<typeof real.drillDefenderOf>) => {
+      const defender = H.nobodyOn ? undefined : real.drillDefenderOf(...a);
+      H.drillAsked.push({ tick: H.tick, receiver: String(a[0].receiver.bio.id), none: defender === undefined });
+      return defender;
+    },
     spentBranch: (...a: Parameters<typeof real.spentBranch>) => {
       const branch = real.spentBranch(...a);
       H.spent.push({ rolls: a[1], branch, tick: H.tick });
@@ -343,6 +353,7 @@ interface Played extends Step7Play {
   readonly spent: typeof H.spent;
   readonly boxes: typeof H.boxes;
   readonly scrambles: typeof H.scrambles;
+  readonly drillAsked: typeof H.drillAsked;
 }
 
 /** One play under `tunables` with the devices set, and what the wrappers saw. */
@@ -364,13 +375,14 @@ function play(tunables: Tunables, build: Build, seed: string, devices: Devices =
   H.spent = [];
   H.boxes = [];
   H.scrambles = [];
+  H.drillAsked = [];
   try {
     const built = build();
     const state = ratings === undefined ? built.state : withQbRatings(built.state, ratings);
     const qb = state.players[String(state.quarterback)];
     if (qb === undefined) throw new Error("the state has no quarterback");
     const p = playS7(state, withDeclaredAlignments(state, built.calls, tunables), seed, tunables);
-    return { ...p, qb, ranks: H.ranks, forks: H.forks, lanes: H.lanes, spent: H.spent, boxes: H.boxes, scrambles: H.scrambles };
+    return { ...p, qb, ranks: H.ranks, forks: H.forks, lanes: H.lanes, spent: H.spent, boxes: H.boxes, scrambles: H.scrambles, drillAsked: H.drillAsked };
   } finally {
     H.only = undefined;
     H.shutFor = undefined;
@@ -1267,6 +1279,12 @@ describe("ADR-089 step 7, 2.14: each option of the hemmed-in pick, forced on eve
       const flat = play(tunables, h.build, h.seed, { only: "DRILL", noGain: true });
       const pick = mustPick(real.events, where);
       const { reps } = showsOption(real, pick, "DRILL", where);
+      // R22 r21-3: the men in the drill's order on the pick's tick, each asked who is on him: one rep each man with a
+      // defender, in that order, and none for a man with nobody on him; counted, and apart those with nobody on him.
+      const asked = real.drillAsked.filter((x) => Math.abs(x.tick - pick.tick) < 1e-9);
+      expect(reps.map((r) => String(r.actors[0])), where).toEqual(asked.filter((x) => !x.none).map((x) => x.receiver));
+      count(`${label}: in the drill's order`, asked.length);
+      count(`${label}: in the drill's order, nobody on him`, asked.filter((x) => x.none).length);
       // One play through the HOLD: the gain moves no die and nothing on its tick.
       const hold = pick.index + reps.length + 1;
       expect(normalized(real.events.slice(0, hold + 1)), where).toBe(normalized(flat.events.slice(0, hold + 1)));
@@ -1320,9 +1338,12 @@ describe("ADR-089 step 7, 2.14: each option of the hemmed-in pick, forced on eve
     expect(sum("exact TRAILING") + sum("at the floor TRAILING")).toBeGreaterThan(0);
     expect(sum("exact EVEN") + sum("at the floor EVEN")).toBeGreaterThan(0);
     // MEASURED on these plays (`step7/build/logs/part-2.15/measure/run4/measure.log`), over both trees: a route receiver with no rep read the same at the
-    // next read in both plays 8 times, 6 on J0's tree and 2 on H0's, each with no coverage CHECK before the pick. No
-    // man in the drill's order has nobody on him on these plays, so the mutant that gives such a man TRAILING's steps
-    // passes this test (`step7/build/logs/part-2.15/mutants/run1/drill-plus20/run.log`); the next test's device fails it.
+    // next read in both plays 8 times, 6 on J0's tree and 2 on H0's, each with no coverage CHECK before the pick.
+    // MEASURED on these plays (`step7/build/logs/part-2.16/measure/run1/measure.log`; R22 r21-3): 522 men in the drill's
+    // order on J0's tree and 532 on H0's, a rep each, and none with nobody on him, so the mutant that gives such a man
+    // TRAILING's steps passes this test (`step7/build/logs/part-2.15/mutants/run1/drill-plus20/run.log`); the next
+    // test's device fails it.
+    expect(sum("in the drill's order")).toBeGreaterThan(0);
     expect(sum("no rep, the same")).toBeGreaterThan(0);
     expect(sum("no rep, no coverage CHECK before the pick, the same")).toBeGreaterThan(0);
   });

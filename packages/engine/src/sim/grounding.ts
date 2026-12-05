@@ -67,8 +67,11 @@ export function groundingSpot(ballOn: number, dropDepthYards: number): number {
  *  - the period, every overtime period read as the rulebook's 5, regular-season overtime, which has the fourth
  *    period's timing (CHOSEN; the game's later playoff periods are not told apart);
  *  - the seconds left after the play's own runoff, never below 0, and time ran out in the down when they are 0;
- *  - the two-minute warning passed in the second and fourth periods and overtime when the seconds left are at most
- *    `game.twoMinuteSeconds`, as the game's situation reads it (CHOSEN; the game stops no clock for the warning);
+ *  - the two-minute warning passed in the second and fourth periods and overtime when the down was snapped with at
+ *    most `game.twoMinuteSeconds` left (`snapSeconds`, the game clock at the snap, read for the warning alone): the
+ *    warning comes at the end of the last down snapped before 2:00 (ADR-093:286, Rule 3-41), so a down that crosses
+ *    2:00 comes before it, and its flag takes no runoff (4-7-1 Item 1 applies only after the warning); the game's
+ *    situation reads the warning at the snap too (`twoMinute`; the game stops no clock for the warning);
  *  - without the flag the clock would wait for the snap: the play is an incomplete pass (4-3-2);
  *  - no timeouts on either side: the game models none (CHOSEN; only 4-7-3, on the defense's fouls, reads them);
  *  - the offense's points less the defense's, which only the rulebook's choice reads.
@@ -76,17 +79,19 @@ export function groundingSpot(ballOn: number, dropDepthYards: number): number {
 export function groundingClock(a: {
   readonly tunables: Tunables;
   readonly period: number;
+  readonly snapSeconds: number;
   readonly secondsLeft: number;
   readonly scoreDifference: number;
 }): RulebookClock {
   if (!Number.isInteger(a.period) || a.period < 1) throw new GroundingError(`a period is a whole number from 1, not ${String(a.period)}`);
+  if (!(a.snapSeconds >= 0)) throw new GroundingError(`the seconds at the snap are a number from 0, not ${String(a.snapSeconds)}`);
   if (!(a.secondsLeft >= 0)) throw new GroundingError(`the seconds left are a number from 0, not ${String(a.secondsLeft)}`);
   const period = Math.min(5, a.period) as RulebookClock["period"];
   const halfEnd = period === 2 || period === 4 || period === 5;
   return {
     period,
     secondsLeft: a.secondsLeft,
-    afterTwoMinuteWarning: halfEnd && a.secondsLeft <= a.tunables.game.twoMinuteSeconds,
+    afterTwoMinuteWarning: halfEnd && a.snapSeconds <= a.tunables.game.twoMinuteSeconds,
     expiredDuringDown: a.secondsLeft === 0,
     withoutFlags: "ON_SNAP",
     timeoutsLeft: { A: 0, B: 0 },
@@ -131,7 +136,7 @@ export interface GroundingCall {
  * The call on a wrong throwaway, after its THROWAWAY: the officials' roll, then the `FOUL` and their CHECK, then on a
  * flag the defense's `PENALTY_OPTION` and the `PENALTY`. `decisionRng` is the hemmed-in pick's generator, whose label
  * is `rollRef`, the pick's `:hemmed` CHECK; `clockRunoff` is the play's own runoff, so the rulebook reads the clock as
- * the down left it. The officials' context is the play state's (`state.officials`, built now), else D-o (a)'s
+ * the down left it, and the two-minute warning from the clock at the snap (`groundingClock`). The officials' context is the play state's (`state.officials`, built now), else D-o (a)'s
  * defaults.
  */
 export function callGrounding(a: {
@@ -163,6 +168,7 @@ export function callGrounding(a: {
   const clock = groundingClock({
     tunables,
     period: officials.situation.period,
+    snapSeconds: state.clockSeconds,
     secondsLeft: Math.max(0, state.clockSeconds - a.clockRunoff),
     scoreDifference: officials.situation.offenseScore - officials.situation.defenseScore,
   });
@@ -191,8 +197,9 @@ export interface GroundingAfterPlay {
  * grounding `FOUL`; when the officials flagged it, its `PENALTY_OPTION` and `PENALTY` (each naming the FOUL's
  * `rollRef`), checked against the rulebook's own option for the same down, spot and clock (`groundingOption`); then
  * the safety, the runoff and the clock. `undefined` when the play has no FOUL, or when it was not flagged (the play
- * stands, its clock as today's). `secondsLeft` is the game clock after the play's own runoff, `snapSpot`, `down` and
- * `distance` the down as snapped, `period` and `scoreDifference` the moment as the officials' context gave them.
+ * stands, its clock as today's). `snapSeconds` is the game clock at the snap (the two-minute warning is read from it),
+ * `secondsLeft` the game clock after the play's own runoff, `snapSpot`, `down` and `distance` the down as snapped,
+ * `period` and `scoreDifference` the moment as the officials' context gave them.
  * Refuses a FOUL of another kind, two FOULs, a flag with no `PENALTY_OPTION` or `PENALTY`, and a choice or an
  * enforcement that is not the rulebook's.
  */
@@ -200,6 +207,7 @@ export function groundingAfterPlay(a: {
   readonly events: readonly MatchEventEnvelope[];
   readonly tunables: Tunables;
   readonly period: number;
+  readonly snapSeconds: number;
   readonly secondsLeft: number;
   readonly snapSpot: number;
   readonly down: number;
@@ -221,7 +229,7 @@ export function groundingAfterPlay(a: {
   if (choice.length !== 1 || penalty.length !== 1) {
     throw new GroundingError(`a flagged grounding names one PENALTY_OPTION and one PENALTY, not ${choice.length} and ${penalty.length}`);
   }
-  const clock = groundingClock({ tunables: a.tunables, period: a.period, secondsLeft: a.secondsLeft, scoreDifference: a.scoreDifference });
+  const clock = groundingClock({ tunables: a.tunables, period: a.period, snapSeconds: a.snapSeconds, secondsLeft: a.secondsLeft, scoreDifference: a.scoreDifference });
   const { option, record } = groundingOption({ snapSpot: a.snapSpot, down: a.down, distance: a.distance, yardLine: foul.yardLine, rollRef: foul.rollRef, clock });
   if (option.id !== `${foul.rollRef}=${choice[0]!}`) {
     throw new GroundingError(`the stream's PENALTY_OPTION (${choice[0]!}) is not the rulebook's option (${option.id})`);
