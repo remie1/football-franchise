@@ -24,7 +24,9 @@
  * will (`game/stem.ts:18-23`). Every function takes them as an argument, so a test injects its own.
  *
  * Nothing here is on the barrel. A game calls only `crewOnRecord` at step 1, and only when it is
- * handed a crew.
+ * handed a crew; under ADR-089 step 7's grounding call (the feel block's grounding answer CALL, behind
+ * P23) the pass play calls `officiatingGameOf` and `judgeCommittedFoul` at a wrong throwaway, and only
+ * there (`sim/grounding.ts`).
  */
 import type {
   CrewLeanFamily,
@@ -473,6 +475,55 @@ export function judgeFoulRoll(args: {
       margin,
       testsAttrs: [],
       rollRef: judged.roll.rngLabel,
+    },
+  };
+}
+
+/**
+ * ADR-089 step 7, 2.15 (plan §2.15; P23): judge a foul a decision commits, intentional grounding on a
+ * throwaway at the hemmed-in pick, whose `pocket_movement` CHECK made it. No `penalty_check` rolls such a
+ * foul, so its reading is fixed at FOUL: no CLEAN and no near-foul. Always one bare d100 on
+ * `decisionRng.fork("officials")`, the decision's own label's officials child, at the officials' seen
+ * chance, as `judgeFoulRoll` draws a FOUL's roll; the `official_sees` CHECK names the decision's CHECK by
+ * its label (`rollRef`). `judgeFoulRoll` is unchanged for every other caller.
+ *
+ * Refuses:
+ *  - `decisionRng.label !== rollRef` (the officials' die is drawn on the decision's own label);
+ *  - a period count in regulation other than 4 (the arc's length);
+ *  - a chance above 0.995 (target 1), which `OFFICIALS_DIALS` never reaches.
+ */
+export function judgeCommittedFoul(args: {
+  readonly dials: OfficialsDials;
+  readonly tunables: Tunables;
+  readonly game: OfficiatingGame;
+  readonly situation: OfficialsSituation;
+  readonly foul: JudgedFoul;
+  readonly rollRef: string;
+  readonly decisionRng: Rng;
+}): FoulRollJudgment {
+  const { dials, tunables, game, situation, foul, rollRef, decisionRng } = args;
+  if (decisionRng.label !== rollRef) {
+    throw new OfficialsError(`the committed foul's decision was drawn on ${rollRef}, but its generator is ${decisionRng.label}`);
+  }
+  regulationPeriods(tunables);
+  const chance = officialsChance(dials, tunables, game, situation, foul, "SEES");
+  const target = officialsTarget(chance);
+  const roll = rollD100(decisionRng.fork("officials"), []);
+  const margin = roll.total - target;
+  return {
+    reading: "FOUL",
+    flagged: margin >= 0,
+    chance,
+    target,
+    check: {
+      checkKind: "official_sees",
+      actors: [foul.player],
+      roll,
+      target,
+      tier: tierFor(tunables, margin),
+      margin,
+      testsAttrs: [],
+      rollRef,
     },
   };
 }

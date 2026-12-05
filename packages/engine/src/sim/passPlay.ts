@@ -143,6 +143,8 @@ import { boxFeelAt, guessDialsOf, mustActByGuess } from "./feel.js";
 import type { GuessDials } from "./feel.js";
 import { HEMMED_URGENCY, hemmedRanking, hemmedRng, laneRunOpen } from "./hemmed.js";
 import type { HemmedOption } from "./hemmed.js";
+import { callGrounding } from "./grounding.js";
+import type { GroundingCall } from "./grounding.js";
 import type { TickStatusInputs } from "./contactTick.js";
 import { arrivalContest, contactFrom, dodgeContest, secondArrival, tiltOf } from "../resolve/contact.js";
 import type { ContactFromClass } from "../resolve/contact.js";
@@ -1136,6 +1138,15 @@ export function simulatePassPlayWith(
    * while his run waits for his lane. Under every other rule set none of the three moves.
    */
   const hemmedRules = sightOn ? feelRules?.hemmed : undefined;
+  /**
+   * ADR-089 step 7, 2.15 (plan §2.15; AM-21 `grounding`; P23): the grounding call, when the feel block carries the
+   * hemmed-in pick and the grounding answer CALL (`step7Gate` refuses CALL while P23 is out). A THROWAWAY at the
+   * hemmed-in pick on a tick on which no eligible receiver's route has reached its break is called
+   * (`sim/grounding.ts`), and `groundingEnforcement` is what the defense's accepted flag marks off, which
+   * `applyPlayOutcome` takes. Under COUNT, and on every other tree, nothing is called and nothing is marked off.
+   */
+  const groundingCall = hemmedRules !== undefined && feelRules?.grounding === "CALL";
+  let groundingEnforcement: GroundingCall["enforcement"];
   let hemmedPicked = false;
   let hemmedEscapes = 0;
   let laneWaiting: PocketMovementOutcome<HemmedOption> | undefined;
@@ -3183,15 +3194,27 @@ export function simulatePassPlayWith(
      */
     const hemmedRespond = (pick: PocketMovementOutcome<HemmedOption>): PickEnd => {
       switch (pick.response) {
-        case "THROWAWAY":
+        case "THROWAWAY": {
           log.qbDecision("THROWAWAY");
           log.throwaway("POCKET_DURESS", pick.check.roll.rngLabel, false);
-          outcome = {
-            yards: 0,
-            turnover: false,
-            clockRunoff: tick + tunables.result.clockRunoff.throwaway,
-          };
+          const clockRunoff = tick + tunables.result.clockRunoff.throwaway;
+          outcome = { yards: 0, turnover: false, clockRunoff };
+          // 2.15 (plan §2.15; P23): under CALL a wrong throwaway, on a tick on which no eligible receiver's route has
+          // reached its break (the in-pocket rule, `throwawayLegalInPocket`), is intentional grounding: the call's
+          // FOUL, the officials' CHECK and, on a flag, the PENALTY_OPTION and the PENALTY, after the THROWAWAY.
+          if (groundingCall && !throwawayLegalInPocket({ tick, floorSeconds, tracks })) {
+            groundingEnforcement = callGrounding({
+              tunables,
+              log,
+              state,
+              rollRef: pick.check.roll.rngLabel,
+              decisionRng: hemmedRng(movementRng, tick),
+              dropDepthYards: calls.offense.dropDepthYards,
+              clockRunoff,
+            }).enforcement;
+          }
           return "ENDED";
+        }
         case "DRILL":
           for (const track of drillOrder(tracks, readOrder)) {
             if (drillDefenderOf(track) === undefined) continue;
@@ -3600,7 +3623,7 @@ export function simulatePassPlayWith(
 
   return {
     events: log.drain(),
-    newState: applyPlayOutcome(tunables, state, scored, log.nextSeq),
+    newState: applyPlayOutcome(tunables, state, scored, log.nextSeq, groundingEnforcement),
   };
 }
 

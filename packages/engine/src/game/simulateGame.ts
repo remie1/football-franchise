@@ -63,7 +63,8 @@ import type {
   TeamId,
 } from "@ff/contracts";
 import { ATTR } from "../attrs.js";
-import { crewOnRecord } from "../officials/officials.js";
+import { crewOnRecord, officiatingGameOf } from "../officials/officials.js";
+import { groundingAfterPlay } from "../sim/grounding.js";
 import { rollD100 } from "../rolls.js";
 import { simulatePlay } from "../sim/play.js";
 import { playsTodaysLine } from "../sim/pocketRules.js";
@@ -79,6 +80,7 @@ import type {
   OffensiveCall,
   PlayCalls,
   RunPlayCalls,
+  GroundingOfficials,
 } from "../types.js";
 import { countAtSnap, resolveStem, sidelineAfterSnap, sidelineBeforeSnap } from "./atTheLine.js";
 import type { StemAtTheSnap } from "./atTheLine.js";
@@ -194,6 +196,16 @@ export function simulateGame(
     throw new GameLoopError(`no team snapshot for ${String(team)}`);
   };
   const callerOf = (team: TeamId) => (team === s.home ? inputs.callers.home : inputs.callers.away);
+  // ADR-089 step 7, 2.15 (plan §2.15; D-o, D-m): the grounding call's context and its clock, only when the rules
+  // carry the feel block's grounding answer CALL; under every other rules set neither is read and no officials'
+  // function runs. The context is a thunk, built only when the pass play calls a wrong throwaway.
+  const callsGrounding = tunables.pocket.feel?.grounding === "CALL";
+  const groundingOfficialsAt =
+    (period: number, offenseScore: number, defenseScore: number) =>
+    (): GroundingOfficials => ({
+      game: officiatingGameOf(inputs.crew === undefined ? {} : { crew: inputs.crew }, s.home),
+      situation: { period, offenseScore, defenseScore },
+    });
   const other = (team: TeamId): TeamId => (team === s.home ? s.away : s.home);
   const scoreFor = (team: TeamId): number => (team === s.home ? s.score.home : s.score.away);
 
@@ -693,6 +705,7 @@ export function simulateGame(
       clockSeconds: s.clockSeconds,
       ...(offenseSnapshot.chemistry === undefined ? {} : { chemistry: offenseSnapshot.chemistry }),
       ...(beforeTheSnap === undefined || beforeTheSnap.records.length === 0 ? {} : { atTheLine: beforeTheSnap.records }),
+      ...(callsGrounding ? { officials: groundingOfficialsAt(s.period, scoreFor(offenseTeam), scoreFor(defenseTeam)) } : {}),
     };
     // ADR-090 S5: where every man stands at the snap, asked of the defense's caller (the defense
     // lines up last, to the offense it sees) and carried on the calls. A caller with no playbook
@@ -740,6 +753,21 @@ export function simulateGame(
       throw new GameLoopError(`play ${s.playNumber} produced no PLAY_RESULT`);
     }
 
+    // 2.15 (plan §2.15; D-m, D-o (c)): a grounding flag on the play, under CALL only: the safety from its PENALTY,
+    // and the runoff and the clock the rulebook gives, re-derived from the stream (`groundingAfterPlay`).
+    const grounding = callsGrounding
+      ? groundingAfterPlay({
+          events: played.events,
+          tunables,
+          period: s.period,
+          secondsLeft: Math.max(0, s.clockSeconds - outcome.clockRunoff),
+          snapSpot: spotBeforeSnap,
+          down: s.down,
+          distance: s.distance,
+          scoreDifference: scoreFor(offenseTeam) - scoreFor(defenseTeam),
+        })
+      : undefined;
+
     const drive = s.drive;
     s = {
       ...s,
@@ -748,15 +776,18 @@ export function simulateGame(
     };
 
     const scored = outcome.score !== undefined;
-    const safety = !outcome.turnover && spotBeforeSnap + outcome.yards <= G.field.safetyAtOrBehind;
+    const safety = !outcome.turnover && (spotBeforeSnap + outcome.yards <= G.field.safetyAtOrBehind || grounding?.safety === true);
 
     burn(outcome.clockRunoff);
+    if (grounding !== undefined) burn(grounding.runoff);
     s = {
       ...s,
       clockStopped:
-        (G.clockStopsOnScore && (scored || safety)) ||
-        (G.clockStopsOnPossessionChange && outcome.turnover) ||
-        (G.clockStopsOnIncompletion && isIncompletion(played.events)),
+        grounding !== undefined
+          ? grounding.clockStopped
+          : (G.clockStopsOnScore && (scored || safety)) ||
+            (G.clockStopsOnPossessionChange && outcome.turnover) ||
+            (G.clockStopsOnIncompletion && isIncompletion(played.events)),
     };
 
     if (scored) {

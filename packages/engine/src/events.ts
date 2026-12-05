@@ -8,6 +8,8 @@ import type {
   CalendarStamp,
   CarryType,
   CheckKind,
+  FoulKind,
+  FoulTiming,
   GameId,
   MatchEvent,
   MatchEventEnvelope,
@@ -22,6 +24,7 @@ import type {
   RushAlignment,
   RushApproach,
   RushThreatState,
+  TeamId,
   ThreatOrigin,
   ThrowawayCause,
   ThrowType,
@@ -1077,6 +1080,47 @@ export class PlayEventLog {
       },
       ...this.base(),
     });
+  }
+
+  /**
+   * ADR-093 F2; ADR-089 step 7, 2.15 (P23): a foul a player committed, on this play's tick (the base's `tick` says
+   * when, on a foul during the play). Written by the grounding call only (`sim/grounding.ts`).
+   */
+  foul(f: {
+    readonly kind: FoulKind;
+    readonly player: PlayerId;
+    readonly team: TeamId;
+    readonly when: FoulTiming;
+    readonly yardLine: number;
+    readonly rollRef: string;
+    readonly flagged: boolean;
+  }): void {
+    this.push({
+      type: "FOUL",
+      payload: { kind: f.kind, player: f.player, team: f.team, when: f.when, yardLine: f.yardLine, rollRef: f.rollRef, flagged: f.flagged },
+      ...this.base(),
+    });
+  }
+
+  /** ADR-093 step 1: the officials' roll on a foul (`official_sees`) or a near-foul (`phantom_flag`), in its own CHECK shape. */
+  officialsCheck(c: OfficialsCheckEmission): void {
+    this.push({ type: "CHECK", payload: checkPayload(c), ...this.base() });
+  }
+
+  /**
+   * ADR-093 F6: the offended team's PENALTY_OPTION on one flag, naming it by its `rollRef`. A game event, on the
+   * game's base with no `playId` and no tick, written inside the play's events before that flag's PENALTY.
+   */
+  penaltyOption(rollRef: string, team: TeamId, choice: string): void {
+    this.push({ type: "COACH_DECISION", payload: { kind: "PENALTY_OPTION", rollRef, authority: "COACH", team, choice }, gameId: this.gameId });
+  }
+
+  /** ADR-093 F3: a flag and what became of it, in the contract's key order, `enforcement` only on an ENFORCED flag. */
+  penalty(p: Extract<MatchEvent, { type: "PENALTY" }>["payload"]): void {
+    const head = { kind: p.kind, player: p.player, team: p.team, rollRef: p.rollRef, freePlay: p.freePlay };
+    const payload: Extract<MatchEvent, { type: "PENALTY" }>["payload"] =
+      p.outcome === "ENFORCED" ? { ...head, outcome: p.outcome, enforcement: p.enforcement } : { ...head, outcome: p.outcome };
+    this.push({ type: "PENALTY", payload, ...this.base() });
   }
 
   playResult(yards: number, turnover: boolean, clockRunoff: number, score?: number): void {

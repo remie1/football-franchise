@@ -111,9 +111,9 @@
  * are built and read in play only when `rules.sight` is present, never on the stamp's name, and the
  * feel block's guess (plan §2.12) only when `rules.feel` carries it, under the registration LOOKS, and
  * so is its hemmed-in pick (plan §2.14), at which his feel for the tackle box (plan §2.13) is read, which
- * `checkFeel` requires beside it. The grounding answer (plan §2.15) is not built yet, so `sim/sight.ts`'s
- * `assertStep7Built` refuses it by name when the play starts, and his guess under any other
- * registration. `PLAY_START.rules` keeps its two keys: the blocks are named by the overlay digest.
+ * `checkFeel` requires beside it, and so is the grounding answer (plan §2.15; `sim/grounding.ts`), read
+ * only at that pick. `sim/sight.ts`'s `assertStep7Built` refuses his guess under any other registration
+ * by name when the play starts. `PLAY_START.rules` keeps its two keys: the blocks are named by the overlay digest.
  */
 import { ATTRIBUTE_REGISTRY_V1, ATTR_SCALE } from "@ff/contracts";
 import type { AttributeRegistry } from "@ff/contracts";
@@ -251,9 +251,8 @@ export interface PocketStep6Rules {
  * tunables' own object, or `undefined` when the bundle does not carry it (steps 1 to 6's bundles
  * carry neither, and their plays run exactly as before). The pass play reads `sight` (plan §2.1 to
  * §2.9), the guess of `feel` (plan §2.12, under the registration LOOKS) and its hemmed-in pick (plan
- * §2.14), at which his feel for the tackle box (plan §2.13) is read; the grounding answer is refused by
- * `assertStep7Built` until the second half builds it (plan §2.15), and so is the guess under any other
- * registration.
+ * §2.14), at which his feel for the tackle box (plan §2.13) is read and the grounding answer (plan §2.15)
+ * is called; `assertStep7Built` refuses the guess under any other registration.
  */
 export interface PocketStep7Rules {
   /** The first half (plan §2.1 to §2.9), each part behind its leaf; `undefined` is step 6's sight (every threat registered at his creation). */

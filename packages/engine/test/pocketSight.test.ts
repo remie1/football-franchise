@@ -27,7 +27,7 @@
  *    (`pocketFeel.test.ts`), so JF1 plays, his guess refused by name under any other registration,
  *    since 2.13 his feel for the tackle box under either tackle-box answer (`pocketBoxFeel.test.ts`),
  *    read only at the hemmed-in pick, and since 2.14 that pick, with the drill at a hemmed-in try
- *    (`pocketHemmed.test.ts`), so JF waits only for the grounding answer (2.15).
+ *    (`pocketHemmed.test.ts`), and since 2.15 the grounding answer (`pocketGrounding.test.ts`), so JF plays.
  *    Since 2.8 a tree with the looks leaves the pocketAwareness trait's budget term out (the trait
  *    counted once), so a base without the looks is paired with it with the term at 0 too
  *    (`withoutTraitBudget`: the fixtures' qb1 holds the trait).
@@ -1210,8 +1210,8 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
     // under every other registration), since 2.13 his feel for the tackle box (`pocketBoxFeel.test.ts`), under either
     // tackle-box answer, and since 2.14 the hemmed-in pick (`pocketHemmed.test.ts`), the one place that feel is read
     // (`pocketRulesOf` holds the feel to the pick), with the feel beside it or at the truth: assertStep7Built refuses
-    // neither, under any registration or with none. What is still refused by name is the grounding answer (2.15),
-    // under any registration or with none, with the hemmed-in pick beside it (as `pocketRulesOf` requires) or alone.
+    // neither, under any registration or with none, nor since 2.15 the grounding answer, either answer, under any
+    // registration or with none, with the hemmed-in pick beside it (as `pocketRulesOf` requires) or alone.
     for (const boxRating of ["POCKET_FEEL", "AWARENESS"] as const) {
       const box: FeelTunables = { guess: "TRUTH", boxFeel: "FEEL", boxRating, boxChance: FEEL_FILED.boxChance!, hemmed: HEMMED_FILED };
       for (const sight of [undefined, {}, SIGHT_J10, J0_TUNABLES.pocket.sight!]) expect(() => assertStep7Built(sight, box), boxRating).not.toThrow();
@@ -1219,28 +1219,24 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
     }
     const pickAtTheTruth: FeelTunables = { guess: "TRUTH", boxFeel: "TRUTH", hemmed: HEMMED_FILED };
     for (const sight of [undefined, {}, SIGHT_J10, J0_TUNABLES.pocket.sight!]) expect(() => assertStep7Built(sight, pickAtTheTruth)).not.toThrow();
-    const GROUNDING = "the grounding answer (pocket.feel.grounding) is not built yet (step-7 plan §2.15)";
-    const feel: readonly (readonly [FeelTunables, string])[] = [
-      [{ guess: "TRUTH", boxFeel: "FEEL", boxRating: "POCKET_FEEL", boxChance: FEEL_FILED.boxChance!, hemmed: HEMMED_FILED, grounding: "CALL" }, GROUNDING],
-      [{ guess: "TRUTH", boxFeel: "FEEL", boxRating: "AWARENESS", boxChance: FEEL_FILED.boxChance!, hemmed: HEMMED_FILED, grounding: "COUNT" }, GROUNDING],
-      [{ guess: "TRUTH", boxFeel: "TRUTH", hemmed: HEMMED_FILED, grounding: "COUNT" }, GROUNDING],
-      // A grounding answer without the hemmed-in pick, which `pocketRulesOf` refuses first; here alone, it is named.
-      [{ guess: "TRUTH", boxFeel: "TRUTH", grounding: "CALL" }, GROUNDING],
+    const grounding: readonly FeelTunables[] = [
+      { guess: "TRUTH", boxFeel: "FEEL", boxRating: "POCKET_FEEL", boxChance: FEEL_FILED.boxChance!, hemmed: HEMMED_FILED, grounding: "CALL" },
+      { guess: "TRUTH", boxFeel: "FEEL", boxRating: "AWARENESS", boxChance: FEEL_FILED.boxChance!, hemmed: HEMMED_FILED, grounding: "COUNT" },
+      { guess: "TRUTH", boxFeel: "TRUTH", hemmed: HEMMED_FILED, grounding: "COUNT" },
+      // A grounding answer without the hemmed-in pick, which `pocketRulesOf` refuses first; here alone, it is not refused.
+      { guess: "TRUTH", boxFeel: "TRUTH", grounding: "CALL" },
     ];
-    for (const [block, words] of feel) {
-      expect(() => assertStep7Built({}, block), words).toThrow(Step7PartNotBuiltError);
-      expect(() => assertStep7Built({}, block), words).toThrow(`@ff/engine: ${words}; a play carrying it is refused, never played as if it were off`);
-      expect(() => assertStep7Built(SIGHT_J10, block), words).toThrow(words);
-      expect(() => assertStep7Built(J0_TUNABLES.pocket.sight!, block), words).toThrow(words);
+    for (const block of grounding) {
+      for (const sight of [undefined, {}, SIGHT_J10, J0_TUNABLES.pocket.sight!]) expect(() => assertStep7Built(sight, block), JSON.stringify(block)).not.toThrow();
     }
     // His guess plays under J0's looks (arm JF1), and since 2.14 so does it with the box feel and the hemmed-in pick it
     // needs beside it (JF's feel without the call).
     expect(() => assertStep7Built(J0_TUNABLES.pocket.sight!, FEEL_GUESS)).not.toThrow();
     expect(() => assertStep7Built(J0_TUNABLES.pocket.sight!, { ...FEEL_GUESS, boxFeel: "FEEL", boxRating: "POCKET_FEEL", boxChance: FEEL_FILED.boxChance!, hemmed: HEMMED_FILED })).not.toThrow();
     // JF's tree: J0's block with the feel, whose guess plays since 2.12, whose feel for the tackle box since 2.13 and
-    // whose hemmed-in pick since 2.14, so its one part not built is the grounding answer (2.15). JF's feel with no
-    // registration: his guess is refused first, by name.
-    expect(() => assertStep7Built(JF_TUNABLES.pocket.sight!, JF_TUNABLES.pocket.feel!)).toThrow(GROUNDING);
+    // whose hemmed-in pick since 2.14 and whose grounding call since 2.15, so it plays (`pocketGrounding.test.ts`).
+    // JF's feel with no registration: his guess is refused first, by name.
+    expect(() => assertStep7Built(JF_TUNABLES.pocket.sight!, JF_TUNABLES.pocket.feel!)).not.toThrow();
     expect(() => assertStep7Built({}, FEEL_FILED)).toThrow(
       "his guess without the looks (pocket.feel.guess POCKET_FEEL with no pocket.sight.registration; his miss is drawn at the look that registers a man, a pocket_sense CHECK) is not built yet (step-7 plan §2.12)",
     );
@@ -1250,8 +1246,6 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
     const { state, calls } = buildScenario();
     const declared = withDeclaredAlignments(state, calls, J1_TUNABLES);
     const notBuilt: readonly (readonly [string, Tunables])[] = [
-      ["JF", JF_TUNABLES],
-      ["the feel's grounding answer, counted", withStep7(S7W_TUNABLES, { sight: {}, feel: { guess: "TRUTH", boxFeel: "TRUTH", hemmed: HEMMED_FILED, grounding: "COUNT" } })],
       ["J10's block with his guess (refused by name under ONE_ROLL, W12(a))", withStep7(J10_TUNABLES, { feel: FEEL_GUESS })],
       ["J10's block with the feel", withStep7(J10_TUNABLES, { feel: FEEL_FILED })],
     ];

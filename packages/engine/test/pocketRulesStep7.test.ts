@@ -27,8 +27,8 @@
  *    registers him EARLY is the play without the block (2.2's readers move the stream only through a
  *    man he has not registered or registered LATE; the block's base with the pocketAwareness trait's
  *    budget term at 0, as the looks leave it out since 2.8), J0 plays since 2.8, JF1 (J0 with his
- *    guess) since 2.12, its `:feel` CHECKs in its recorder, and JF is refused at the play's start by
- *    the one part not built yet (the grounding answer, 2.15; his feel for the tackle box is built since
+ *    guess) since 2.12, its `:feel` CHECKs in its recorder, and JF since 2.15, its grounding call
+ *    built (`pocketGrounding.test.ts`; his feel for the tackle box is built since
  *    2.13 and read only at the hemmed-in pick, built since 2.14), and the all-off tree is the step-6
  *    tree.
  * 8. The stand-in types are the petitions' text, so the lift is a type swap (type-level, `tsc` runs
@@ -1111,18 +1111,15 @@ describe("ADR-089 step 7: the log refuses what P13, P14, P15 and P22 add, unless
         looks += j1.records.length;
         // Since 2.8 J0's every part is built: it plays, granted, its looks in its recorder. Since 2.12 JF1 (J0 with his
         // guess) plays too, its `:feel` CHECKs beside the looks. JF carries the feel, whose feel for the tackle box (built
-        // since 2.13) is read only at the hemmed-in pick (built since 2.14), and the grounding answer, its one part not
-        // built (2.15): refused when the play starts, the recorder untouched.
+        // since 2.13) is read only at the hemmed-in pick (built since 2.14), and the grounding call (built since 2.15,
+        // `pocketGrounding.test.ts`): it plays too, granted, the same play twice.
         const j0 = playS7(state, withDeclaredAlignments(state, calls, J0_TUNABLES), seed, J0_TUNABLES);
         j0Records += j0.records.length;
         const jf1 = playS7(state, withDeclaredAlignments(state, calls, JF1_TUNABLES), seed, JF1_TUNABLES);
         expect(jf1.records.some((r) => r.kind === "boxFeel"), `${fixture} ${seed}`).toBe(false);
         jf1Feels += jf1.records.filter((r) => r.kind === "pocketFeel").length;
-        const r = recorder7();
-        const play = (): unknown => simulatePassPlayWith(state, declared, seed, JF_TUNABLES, { petitions: GRANTED_S7, step7Recorder: r });
-        expect(play, `${fixture} ${seed}`).toThrow(Step7PartNotBuiltError);
-        expect(play, `${fixture} ${seed}`).toThrow("the grounding answer (pocket.feel.grounding) is not built yet (step-7 plan §2.15)");
-        expect(r.records).toEqual([]);
+        const jf = (): string => JSON.stringify(simulatePassPlayWith(state, declared, seed, JF_TUNABLES, { petitions: GRANTED_S7, step7Recorder: recorder7() }));
+        expect(jf(), `${fixture} ${seed}`).toBe(jf());
         // P-18c's tree under the build's own petitions is the step-6 tree under the same stamp.
         expect(JSON.stringify(simulatePassPlay(state, calls, seed, ALL_OFF_S7_TUNABLES)), `${fixture} ${seed}`).toBe(
           JSON.stringify(simulatePassPlay(state, calls, seed, S7W_TUNABLES)),

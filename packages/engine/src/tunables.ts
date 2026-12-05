@@ -3726,9 +3726,9 @@ export interface OutsTunables {
 // (plan §2.1 to §2.9; `sim/sight.ts`, `sim/passPlay.ts`), and so is the feel block's guess, under the
 // registration LOOKS (plan §2.12; `sim/feel.ts`), and its hemmed-in pick, with the drill at a hemmed-in
 // try (plan §2.14; `sim/hemmed.ts`). His feel for the tackle box (plan §2.13; `sim/feel.ts`) is read
-// only at that pick, which a tree turning it on must carry. The grounding answer is not built yet, so
-// `assertStep7Built` refuses it by name when the play starts (plan §2.15), and his guess under any other
-// registration. Every literal below is CHOSEN, as AM-4, AM-20 and AM-21 file it; each comment names its
+// only at that pick, which a tree turning it on must carry, and so is the grounding answer (plan §2.15;
+// `sim/grounding.ts`). `assertStep7Built` refuses his guess under any other registration by name when the
+// play starts. Every literal below is CHOSEN, as AM-4, AM-20 and AM-21 file it; each comment names its
 // part (plan §2.x) and its arm.
 
 /** ADR-089 step 7 (plan §1.2): one term of an appeal, `Math.round((rating - 70) / divisor)`, the rating named by registry id. */

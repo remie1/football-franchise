@@ -57,6 +57,7 @@ import type {
   VerticalZone,
   ZoneAssignment,
 } from "@ff/contracts";
+import type { OfficiatingGame, OfficialsSituation } from "./officials/officials.js";
 
 /**
  * ADR-013 — `PocketStatus`, `ThrowType` and `RushAlignment` are NOT declared
@@ -335,6 +336,19 @@ export interface MatchGameState {
    * next play's state (`applyPlayOutcome`).
    */
   readonly atTheLine?: readonly AtTheLineRecord[];
+  /**
+   * ADR-089 step 7, 2.15 (plan §2.15; D-o (a)): the officials' context for the grounding call, set by the game loop
+   * only when the rules carry the feel block's grounding answer CALL, and built only when called, at the play's
+   * first wrong throwaway (`sim/grounding.ts`), so no officials' function runs on any other play or rules set.
+   * Absent (every other rules set, the bench, a harness): D-o (a)'s defaults (`defaultGroundingOfficials`).
+   */
+  readonly officials?: () => GroundingOfficials;
+}
+
+/** ADR-089 step 7, 2.15: what the officials know of the game they work and of the moment (`officials/officials.ts`). */
+export interface GroundingOfficials {
+  readonly game: OfficiatingGame;
+  readonly situation: OfficialsSituation;
 }
 
 /**

@@ -89,8 +89,13 @@
  * same way, three in all, and the pass play reads each: `hemmedRanking` and `hemmedRng` once a pick (beside
  * `boxFeelAt`), and `laneRunOpen` only on a play whose pick took LANE, on the later ticks his run waits for his lane.
  * Legacy, every set of steps 1 to 6, kind T, the all-off block, the whole first half and his guess (JF1's block on both
- * trees) call none of the three; JF, which carries the grounding answer beside the hemmed-in pick (plan §2.15, not
- * built), is refused at the play's start before any feel or hemmed-in function runs.
+ * trees) call none of the three; JF, which carries the grounding call beside the hemmed-in pick (plan §2.15), plays.
+ *
+ * ADR-089 step 7, 2.15 (P-18): every function export of `sim/grounding.ts`, the grounding call's module, is wrapped,
+ * and the two officials' functions the call reaches through an import (`judgeCommittedFoul`, `officiatingGameOf`),
+ * where they are imported: legacy, every set of steps 1 to 6, kind T, the all-off block, the whole first half and his
+ * guess call none of them, play and game; on JF's plays `callGrounding`, `judgeCommittedFoul` and the context's
+ * `officiatingGameOf` run once a FOUL and the rest never (the forced calls are `pocketGrounding.test.ts`'s).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -259,12 +264,27 @@ vi.mock("../src/sim/hemmed.js", async (importOriginal) => {
   );
 });
 
+// ADR-089 step 7, 2.15 (P-18): every function export of the grounding call's module (its error class aside), and the
+// two officials' functions the call reaches through an import, counted.
+vi.mock("../src/sim/grounding.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/sim/grounding.js")>();
+  return Object.fromEntries(
+    Object.entries(real).map(([name, value]) => [name, typeof value === "function" && name !== "GroundingError" ? vi.fn(value as (...args: never[]) => unknown) : value]),
+  );
+});
+vi.mock("../src/officials/officials.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/officials/officials.js")>();
+  return { ...real, judgeCommittedFoul: vi.fn(real.judgeCommittedFoul), officiatingGameOf: vi.fn(real.officiatingGameOf) };
+});
+
 import { getAttr, playerId } from "@ff/contracts";
 import { ATTR } from "../src/attrs.js";
 import * as cleanPocketModule from "../src/sim/cleanPocket.js";
 import * as feelModule from "../src/sim/feel.js";
 import { boxBand, boxLineTwentieths, boxRatingAttr, feelBand, missAt } from "../src/sim/feel.js";
 import * as hemmedModule from "../src/sim/hemmed.js";
+import * as groundingModule from "../src/sim/grounding.js";
+import { judgeCommittedFoul, officiatingGameOf } from "../src/officials/officials.js";
 import type { HemmedAppeal } from "../src/sim/hemmed.js";
 import { Step7PartNotBuiltError } from "../src/sim/sight.js";
 import * as sightModule from "../src/sim/sight.js";
@@ -493,6 +513,17 @@ const HEMMED_SPY_TABLE: readonly (readonly [string, (...args: never[]) => unknow
   .flatMap(([name, f]) => (typeof f === "function" ? [[name, f as (...args: never[]) => unknown] as const] : []))
   .sort(([a], [b]) => a.localeCompare(b));
 const HEMMED_SPIES = HEMMED_SPY_TABLE.map(([, f]) => vi.mocked(f));
+/** ADR-089 step 7, 2.15 (P-18): every function export of `sim/grounding.ts` (its error class aside), and the two officials' functions the call reaches, by name. */
+const GROUNDING_SPY_TABLE: readonly (readonly [string, (...args: never[]) => unknown])[] = [
+  ...Object.entries(groundingModule as Record<string, unknown>).flatMap(([name, f]) =>
+    typeof f === "function" && name !== "GroundingError" ? [[name, f as (...args: never[]) => unknown] as const] : [],
+  ),
+  ["judgeCommittedFoul", judgeCommittedFoul as unknown as (...args: never[]) => unknown] as const,
+  ["officiatingGameOf", officiatingGameOf as unknown as (...args: never[]) => unknown] as const,
+].sort(([a], [b]) => a.localeCompare(b));
+const GROUNDING_SPIES = GROUNDING_SPY_TABLE.map(([, f]) => vi.mocked(f));
+const groundingNamed = (): Record<string, number> => Object.fromEntries(GROUNDING_SPY_TABLE.map(([name, f]) => [name, vi.mocked(f).mock.calls.length]));
+const groundingZero = (): Record<string, number> => Object.fromEntries(GROUNDING_SPY_TABLE.map(([name]) => [name, 0]));
 
 afterEach(() => {
   vi.mocked(drawBeat).mockClear();
@@ -509,6 +540,7 @@ afterEach(() => {
   for (const spy of STEP7_INNER_SPIES) spy.mockClear();
   for (const spy of FEEL_SPIES) spy.mockClear();
   for (const spy of HEMMED_SPIES) spy.mockClear();
+  for (const spy of GROUNDING_SPIES) spy.mockClear();
   vi.mocked(loopPartnersAtSnap).mockClear();
   vi.restoreAllMocks();
 });
@@ -1475,6 +1507,7 @@ describe("ADR-089 step 7, 2.12: no rule set without his guess runs a feel functi
     for (const t of [S2_TUNABLES, S3_TUNABLES, S4_TUNABLES, T_TUNABLES, S5_TUNABLES, S6_TUNABLES, S6S_TUNABLES]) simulateGame(fixture.state, pictured(fixture), fixture.seed, t);
     expect(named()).toEqual(zero());
     expect(hemmedNamed()).toEqual(hemmedZero());
+    expect(groundingNamed()).toEqual(groundingZero());
     // The all-off block and the whole first half, each through the seam with step 7's petitions (H0's tree needs the picture).
     const firstHalf: readonly (readonly [Tunables, boolean])[] = [
       [ALL_OFF_S7_TUNABLES, false],
@@ -1506,6 +1539,7 @@ describe("ADR-089 step 7, 2.12: no rule set without his guess runs a feel functi
     expect(plays).toBe(firstHalf.length * PASS_FIXTURES.length * 4);
     expect(named()).toEqual(zero());
     expect(hemmedNamed()).toEqual(hemmedZero());
+    expect(groundingNamed()).toEqual(groundingZero());
   });
 
   it("the spies are wired: his guess on both trees, at both tick readings, reads the nine (the dials and the book's rule once a play, one draw a :feel record, must act's setter, the window and its bound, D36's order, D15's NEAREST, and must act's part on H0's tree only, the shape-S test tree's must act being step 1's status); the other eleven are reached only inside the module, their work counted from the play, and 2.13's seven and the hemmed-in module's three by no play", () => {
@@ -1546,6 +1580,7 @@ describe("ADR-089 step 7, 2.12: no rule set without his guess runs a feel functi
       for (const n of BOX_FEEL_FUNCTIONS) expect(calls(n), `${name}: ${n}`).toBe(0);
     }
     expect(hemmedNamed()).toEqual(hemmedZero());
+    expect(groundingNamed()).toEqual(groundingZero());
     // Called here, by the test, after the count: each :feel record's margin is missAt's for his pocketFeel and its
     // face, its band feelBand's.
     for (const f of feels) {
@@ -1563,7 +1598,7 @@ describe("ADR-089 step 7, 2.13 and 2.14: his feel for the box and the hemmed-in 
   const hemmedNamed = (): Record<string, number> => Object.fromEntries(HEMMED_SPY_TABLE.map(([name, f]) => [name, vi.mocked(f).mock.calls.length]));
   /** J0's block on H0's tree (it needs the picture). */
   const H0_J0 = withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED });
-  /** JF2's block without the call (the grounding answer, plan §2.15, is not built): his feel for the box under `boxRating`. */
+  /** JF2's block without the call (the grounding answer, plan §2.15, held in `pocketGrounding.test.ts`): his feel for the box under `boxRating`. */
   const jf2 = (boxRating: BoxRating): FeelTunables => ({ guess: "TRUTH", boxFeel: "FEEL", boxRating, boxChance: FEEL_CURVE, hemmed: HEMMED_FILED });
   /** JFT's block without the call: the guess and his feel for the box at the truth, the hemmed-in pick. */
   const JFT_NO_CALL: FeelTunables = { guess: "TRUTH", boxFeel: "TRUTH", hemmed: HEMMED_FILED };
@@ -1575,17 +1610,22 @@ describe("ADR-089 step 7, 2.13 and 2.14: his feel for the box and the hemmed-in 
     for (const [name, f] of HEMMED_SPY_TABLE) expect(vi.isMockFunction(f), name).toBe(true);
   });
 
-  it("JF, which carries the grounding answer beside the hemmed-in pick, is refused at the play's start, before any feel or hemmed-in function runs", () => {
-    let refused = 0;
+  it("JF, which carries the grounding call beside the hemmed-in pick (built since 2.15), plays: callGrounding, judgeCommittedFoul and the context's officiatingGameOf run once a FOUL, the call's other functions never", () => {
+    let plays = 0;
+    let called = 0;
     for (const [fixture, build] of PASS_FIXTURES) {
-      const { state, calls } = build();
-      const play = (): unknown => playS7(state, withDeclaredAlignments(state, calls, JF_TUNABLES), `isolation-box-${fixture}`, JF_TUNABLES);
-      expect(play, fixture).toThrow(Step7PartNotBuiltError);
-      expect(play, fixture).toThrow("the grounding answer (pocket.feel.grounding) is not built yet (step-7 plan §2.15)");
-      refused += 1;
+      for (let i = 0; i < 8; i++) {
+        const { state, calls } = build();
+        const { events } = playS7(state, withDeclaredAlignments(state, calls, JF_TUNABLES), `isolation-box-${fixture}-${i}`, JF_TUNABLES);
+        called += events.filter((e) => e.event.type === "FOUL").length;
+        plays += 1;
+      }
     }
-    expect(refused).toBe(PASS_FIXTURES.length);
-    for (const [name, n] of Object.entries({ ...feelNamed(), ...hemmedNamed() })) expect(n, name).toBe(0);
+    expect(plays).toBe(8 * PASS_FIXTURES.length);
+    const named = groundingNamed();
+    for (const name of ["callGrounding", "judgeCommittedFoul", "officiatingGameOf"]) expect(named[name], name).toBe(called);
+    for (const [name, n] of Object.entries(named)) if (!["callGrounding", "judgeCommittedFoul", "officiatingGameOf"].includes(name)) expect(n, name).toBe(0);
+    console.log(`2.15 P-18: JF on ${plays} plays, ${called} calls`);
   });
 
   it("the spies are wired: on each hemmed-in tree boxFeelAt, hemmedRanking and hemmedRng are called once a pick and the box feel's inner six never, each box_feel record's target, band and rating being boxLineTwentieths', boxBand's and boxRatingAttr's; laneRunOpen only on a play whose pick took LANE, and on some of the plays rated to take it", { timeout: 300_000 }, () => {

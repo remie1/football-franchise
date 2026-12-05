@@ -19,7 +19,7 @@
  * 3. In play as ranked, on J0's tree (shape S, the fixtures with no picture) and H0's (the fixtures with their
  *    picture), each with JF2's block (the guess at the truth, his feel for the box, the hemmed-in pick) under
  *    each tackle-box answer, JF's block and JFT's block (his feel for the box at the truth), each without the
- *    call (plan §2.15 is not built): once a play, only for a passer still in the pocket (one escape before it,
+ *    call (plan §2.15, `pocketGrounding.test.ts`): once a play, only for a passer still in the pocket (one escape before it,
  *    never won, and no SCRAMBLE before it), on the play's first spent tick; the `:hemmed` CHECK, today's ranked
  *    pick at urgency 0, naming the tick's `:box` CHECK where one was drawn (JF2, JF) and none at the truth (JFT);
  *    the option its band takes from the ranking, shown by the stream; later spent ticks HOLD with no die; at most

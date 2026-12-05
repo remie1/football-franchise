@@ -11,8 +11,8 @@
  * part were off. `assertStep7Built` is also reached on a tree with only the feel block and a part of
  * it off the truth: his guess plays only under the registration LOOKS (§2.12), which such a tree does
  * not carry, so it refuses that; his feel for the tackle box (§2.13) is read only at the hemmed-in
- * pick (§2.14, `sim/hemmed.ts`), which such a tree must carry beside it and which plays; and the
- * grounding answer (§2.15) is not built, so it refuses that by name.
+ * pick (§2.14, `sim/hemmed.ts`), which such a tree must carry beside it and which plays, as does
+ * the grounding answer (§2.15, `sim/grounding.ts`) at that pick.
  *
  * 2.1, SIGHT BY LOOKS (AM-4; the owner's word of 2026-10-31T01:44:06Z: "there should be multiple
  * awareness rolls. Yes, at the snap. But at other points along the way."). A look is one d100 on the
@@ -271,9 +271,9 @@ export class Step7PartNotBuiltError extends Error {
  * registration, where no look and no `pocket_sense` CHECK registers him. His feel for the tackle box
  * (2.13; `sim/feel.ts`'s `boxFeelAt`), under either tackle-box answer, is not refused here: it is read
  * only at the hemmed-in pick, which `pocketRulesOf` requires beside it. The hemmed-in pick (2.14;
- * `sim/hemmed.ts`) plays, under either feel for the box, with the drill at a hemmed-in try. The one
- * part named below it is still refused by name: the grounding answer (2.15), so JF and JF2, which
- * carry the call, wait for it.
+ * `sim/hemmed.ts`) plays, under either feel for the box, with the drill at a hemmed-in try, and so
+ * does the grounding answer (2.15, `sim/grounding.ts`) under either answer: CALL calls a wrong
+ * throwaway at that pick, and COUNT writes nothing. Nothing in the feel block is refused here.
  */
 export function assertStep7Built(sight: SightTunables | undefined, feel: FeelTunables | undefined): void {
   if (sight === undefined && feel === undefined) return;
@@ -294,7 +294,6 @@ export function assertStep7Built(sight: SightTunables | undefined, feel: FeelTun
         );
       }
     }
-    if (feel.grounding !== undefined) throw new Step7PartNotBuiltError("the grounding answer (pocket.feel.grounding)", "§2.15");
   }
 }
 

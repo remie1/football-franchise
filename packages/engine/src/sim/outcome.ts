@@ -15,6 +15,10 @@
  * WHAT THIS FUNCTION OWNS: the spot, the clock, the down, the distance, and the
  * possession flip on a turnover.
  *
+ * ADR-089 step 7, 2.15 (plan §2.15; D-o (c)): it also takes a flag's enforcement, the grounding call's only,
+ * absent under every earlier rules set, and gives the enforced spot, down and distance; the game loop reads
+ * the safety from the play's PENALTY and applies the runoff and the clock (`sim/grounding.ts`).
+ *
  * WHAT IT DOES NOT OWN, because they are GAME rules rather than PLAY rules and
  * live in `game/simulateGame.ts`: the end of a series (this function will hand
  * you `down: 5`; turning that into a turnover on downs needs to know a series is
@@ -22,6 +26,7 @@
  * and kickoffs. Splitting it there keeps one owner per rule rather than one
  * owner per layer.
  */
+import type { PenaltyEnforcement } from "@ff/contracts";
 import type { Tunables } from "../tunables.js";
 import { clamp } from "../rolls.js";
 import type { MatchGameState } from "../types.js";
@@ -40,17 +45,34 @@ export function applyPlayOutcome(
   state: MatchGameState,
   outcome: PlayOutcome,
   nextSeq: number,
+  enforcement?: PenaltyEnforcement,
 ): MatchGameState {
   const ballOn = clamp(state.ballOn + outcome.yards, 0, 100);
   const clockSeconds = Math.max(0, state.clockSeconds - outcome.clockRunoff);
-  // ADR-091 step S-a: what happened at the line belongs to the play just run, never to the next one.
-  const { atTheLine: _played, ...carried } = state;
+  // ADR-091 step S-a: what happened at the line belongs to the play just run, never to the next one, and so
+  // does the officials' context (ADR-089 step 7, 2.15).
+  const { atTheLine: _played, officials: _officials, ...carried } = state;
   const base = {
     ...carried,
     nextEventSeq: nextSeq,
     playNumber: state.playNumber + 1,
     clockSeconds,
   };
+
+  // ADR-089 step 7, 2.15 (plan §2.15; D-o (c)): a flag the rulebook enforced on the play, the grounding call's
+  // only. The play's own result is an incomplete pass, so the ball was dead at the previous spot: a safety leaves
+  // it at the goal line (the game loop scores it and kicks, reading no down or distance), and loss of down marks
+  // it back `yards` from the previous spot, the line to gain kept.
+  if (enforcement !== undefined) {
+    if (outcome.turnover || outcome.yards !== 0 || outcome.score !== undefined) {
+      throw new Error("@ff/engine: an enforcement rides only on a play whose own result is an incomplete pass");
+    }
+    if (enforcement.safety) return { ...base, ballOn: 0, down: state.down, distance: state.distance };
+    if (enforcement.spot !== "PREVIOUS_SPOT" || enforcement.down !== "LOSS_OF_DOWN" || !(enforcement.yards > 0 && enforcement.yards < state.ballOn)) {
+      throw new Error(`@ff/engine: only intentional grounding's enforcement is built (loss of down from the previous spot), not ${JSON.stringify(enforcement)}`);
+    }
+    return { ...base, ballOn: state.ballOn - enforcement.yards, down: state.down + 1, distance: state.distance + enforcement.yards };
+  }
 
   if (outcome.turnover) {
     return {

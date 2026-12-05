@@ -6,7 +6,7 @@
  * the functions (`sim/feel.ts`) directly. That a play reaches them only there is shown by P-18
  * (`pocketLegacyIsolation.test.ts`: `boxFeelAt` called once a pick on each hemmed-in tree and the other six
  * never, each `box_feel` record's target, band and rating theirs; JF, which carries the grounding answer,
- * refused by name at §2.15 with the spies untouched); the `:box` family by R-4 items 52 and 53
+ * playing since §2.15); the `:box` family by R-4 items 52 and 53
  * (`rollAccounting.test.ts`); the feel block's own refusals by `pocketRulesStep7.test.ts` and
  * `pocketSight.test.ts`.
  *

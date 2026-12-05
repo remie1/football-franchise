@@ -1808,7 +1808,7 @@ describe("ADR-004 roll accounting", () => {
    *      label drawn on 2.12's trees (its arms and their J0s) shares; at the truth no die at all. In play it is
    *      drawn only at its one reader, the hemmed-in pick (item 53), so a tree that turns it on (and must carry that
    *      pick) plays, and every `:box` it draws is a record on the tick of a `:hemmed` CHECK; JF, which carries the
-   *      grounding answer beside them (plan §2.15, not built), is still refused at the play's start, before any die.
+   *      grounding call beside them (built since 2.15), plays too (`pocketGrounding.test.ts` holds the call's die).
    *  53. 2.14's hemmed-in pick (JF2's block without the call under each tackle-box answer and JFT's without the
    *      call, each against its tree's J0, and JF's without the call against its tree's JF1, on the shape-S test
    *      tree and on H0's tree): the pick is one `pocket_movement` CHECK in the stream on
@@ -1819,8 +1819,8 @@ describe("ADR-004 roll accounting", () => {
    *      is its base's roll for roll and record for record; after the pick no stream family is new over the base's
    *      but `/movement/t#:hemmed` and the drill's `/movement/t#:drill:<id>` (step 6's family; a scramble's carrier
    *      families aside), and no record family but `/movement/t#:box`; no RollDetail twice in a play, the records'
-   *      rolls counted with the stream's, nor in a game-shaped run, on each tree; no label of a part not built (the
-   *      officials' `:hemmed/officials`, plan §2.15).
+   *      rolls counted with the stream's, nor in a game-shaped run, on each tree; no label of the call, which these
+   *      trees do not carry (the officials' `:hemmed/officials`, plan §2.15, `pocketGrounding.test.ts`).
    */
   describe("step 7 (R-4)", () => {
     const SEEDS = 20;
@@ -3098,14 +3098,13 @@ describe("ADR-004 roll accounting", () => {
     });
 
     const BOX = /\/movement\/t\d+\.\d:box$/;
-    it("his feel for the tackle box: drawn by hand on a play's own movement fork, one d100 on <play>/movement/t<tick>:box, one a tick, the same face for the same seed, a family no label on 2.12's trees shares; at the truth none; in play only at the hemmed-in pick, so a tree that turns it on plays, and JF, which carries the grounding answer, is refused before any die (52)", () => {
+    it("his feel for the tackle box: drawn by hand on a play's own movement fork, one d100 on <play>/movement/t<tick>:box, one a tick, the same face for the same seed, a family no label on 2.12's trees shares; at the truth none; in play only at the hemmed-in pick, so a tree that turns it on plays, and so does JF, which carries the grounding call (52)", () => {
       const withBox = (boxRating: "POCKET_FEEL" | "AWARENESS"): FeelTunables => ({ guess: "TRUTH", boxFeel: "FEEL", boxRating, boxChance: FEEL_CURVE, hemmed: HEMMED_FILED });
-      // JF carries the grounding answer beside the hemmed-in pick, and the answer is not built: refused at the start.
+      // JF carries the grounding call beside the hemmed-in pick (built since 2.15): it plays, the same play twice.
       for (const [fixture, build] of bullRush) {
         const { state, calls } = build();
-        expect(() => playS7(state, withDeclaredAlignments(state, calls, JF_TUNABLES), `s7-box-${fixture}`, JF_TUNABLES), `JF (${fixture})`).toThrow(
-          "the grounding answer (pocket.feel.grounding) is not built yet (step-7 plan §2.15)",
-        );
+        const jf = (): string => JSON.stringify(playS7(state, withDeclaredAlignments(state, calls, JF_TUNABLES), `s7-box-${fixture}`, JF_TUNABLES).events);
+        expect(jf(), `JF (${fixture})`).toBe(jf());
       }
       // A tree with the box feel and the hemmed-in pick, its one reader, plays (item 53 counts its dice): every :box is
       // a record, on the tick of a :hemmed CHECK, and none is in the stream.
@@ -3178,7 +3177,7 @@ describe("ADR-004 roll accounting", () => {
     const JFT_NO_CALL: FeelTunables = { guess: "TRUTH", boxFeel: "TRUTH", hemmed: HEMMED_FILED };
     /**
      * 2.14's trees (item 53): each feel block with the hemmed-in pick and without the call (the grounding answer, plan
-     * §2.15, is not built), on each tree, each against the tree it plays like before its pick; `box` when it draws the
+     * §2.15, held in `pocketGrounding.test.ts`), on each tree, each against the tree it plays like before its pick; `box` when it draws the
      * box feel.
      */
     const HEMMED_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures; readonly box: boolean }[] = (
