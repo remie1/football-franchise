@@ -36,7 +36,7 @@ vi.mock("../src/sim/outs.js", async (importOriginal) => {
 });
 
 import { createRng, playerId } from "@ff/contracts";
-import type { MatchEvent, MatchEventEnvelope, RollDetail } from "@ff/contracts";
+import type { MatchEvent, MatchEventEnvelope, RollDetail, Rng } from "@ff/contracts";
 import { defaultPlayCaller, simulateGame, simulatePassPlay, simulateRunPlay } from "../src/index.js";
 import { resolveLateTickL } from "../src/resolve/lateBlock.js";
 import { timeFreeRunners } from "../src/sim/freeRunTiming.js";
@@ -65,16 +65,19 @@ import { timeBudgetSeconds } from "../src/resolve/qbRead.js";
 import { S4_TUNABLES } from "./step4Fixtures.js";
 import { CLEAN_POCKET_FILED, DROP_FLOOR_FILED, S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, cleanParts, onCleanBench, restampS5, withCleanPocket } from "./step5Fixtures.js";
 import { throwawayLegalInPocket } from "../src/sim/outs.js";
-import type { LooksRegistration, OutsTunables } from "../src/tunables.js";
+import { boxFeelAt } from "../src/sim/feel.js";
+import type { FeelTunables, LooksRegistration, OutsTunables } from "../src/tunables.js";
 import { OUTS_FILED, outsParts, playS6, withOuts } from "./step6Fixtures.js";
 import type { Step6Play } from "./step6Fixtures.js";
 import {
   ALARM_TABLES_J2,
   ALARM_TABLES_J2S,
   CONTACT_CHOICE_FILED,
+  FEEL_CURVE,
   FEEL_GUESS,
   FEEL_GUESS_HALF,
   FIRST_LOOK,
+  HEMMED_FILED,
   J0_TUNABLES,
   J1_TUNABLES,
   J2RWW_TUNABLES,
@@ -96,6 +99,7 @@ import {
   J10_H0_TUNABLES,
   J10_TUNABLES,
   JF1_TUNABLES,
+  JF_TUNABLES,
   LOOKS_FILED,
   ONE_ROLL_FILED,
   OUTS_UNSEEN,
@@ -1798,6 +1802,13 @@ describe("ADR-004 roll accounting", () => {
    *      scramble's carrier families aside), and some plays part from the base after their cut; no RollDetail twice in
    *      a play, the records' rolls (the looks and the misses) counted with the stream's, nor in a game-shaped run,
    *      under his guess on each tree; no later part's label but `:alarm`, `:dodge`, `:contact` and `:feel`.
+   *  52. 2.13's feel for the tackle box (`/movement/t#:box`) draws no die on any tree yet: its one reader, the
+   *      hemmed-in pick (plan §2.14), is not built, and a tree that turns it on must carry that pick, so it is
+   *      refused at the play's start, before any die (items 31 to 51 hold `:box` among the labels not yet drawn).
+   *      Drawn by hand on a play's own movement fork, its die is one d100 with no modifier on
+   *      `<play>/movement/t<tick>:box`, one a tick (either tackle-box answer draws the same die; only the rating it
+   *      is read against moves), the same seed giving the same face, in a family no label drawn on the step-7 trees
+   *      (2.12's arms and their J0s) shares; at the truth no die at all.
    */
   describe("step 7 (R-4)", () => {
     const SEEDS = 20;
@@ -3072,6 +3083,70 @@ describe("ADR-004 roll accounting", () => {
       // records.
       expect(plays).toBe(ROUNDS * GUESS_ARMS.reduce((n, a) => n + a.fixtures.length, 0));
       expect(feels).toBeGreaterThan(50);
+    });
+
+    const BOX = /\/movement\/t\d+\.\d:box$/;
+    it("his feel for the tackle box draws no die yet, a tree that turns it on refused before any die; drawn by hand on a play's own movement fork, one d100 on <play>/movement/t<tick>:box, one a tick, the same face for the same seed, a family no label on the step-7 trees shares; at the truth none (52)", () => {
+      const withBox = (boxRating: "POCKET_FEEL" | "AWARENESS"): FeelTunables => ({ guess: "TRUTH", boxFeel: "FEEL", boxRating, boxChance: FEEL_CURVE, hemmed: HEMMED_FILED });
+      // A tree that turns it on carries the hemmed-in pick, its one reader, which is not built: refused at the start.
+      const boxTrees: readonly (readonly [string, Tunables])[] = [
+        ["JF", JF_TUNABLES],
+        ["J0 with the box feel (POCKET_FEEL)", withStep7(J0_TUNABLES, { feel: withBox("POCKET_FEEL") })],
+        ["J0 with the box feel (AWARENESS)", withStep7(J0_TUNABLES, { feel: withBox("AWARENESS") })],
+      ];
+      for (const [name, t] of boxTrees) {
+        for (const [fixture, build] of bullRush) {
+          const { state, calls } = build();
+          expect(() => playS7(state, withDeclaredAlignments(state, calls, t), `s7-box-${fixture}`, t), `${name} (${fixture})`).toThrow(
+            "the hemmed-in pick (pocket.feel.hemmed) is not built yet (step-7 plan §2.14)",
+          );
+        }
+      }
+      // By hand, on the movement fork the pass play makes for a play (`sim/passPlay.ts`): game, play, then `movement`.
+      const { state } = bullRush[0]![1]();
+      const qb = state.players[String(state.quarterback)]!;
+      const movementRng = createRng("s7-box", `game:${String(state.gameId)}`).fork(`play:${state.playNumber}`).fork("movement");
+      const drawn = new Map<string, string>();
+      for (const boxRating of ["POCKET_FEEL", "AWARENESS"] as const) {
+        for (const tick of [0.5, 1.0, 2.5]) {
+          const read = boxFeelAt(withBox(boxRating), { tunables: J0_TUNABLES, qb, tick, movementRng });
+          const roll = read.check!.roll;
+          expect(roll.rngLabel).toBe(`game:${String(state.gameId)}/play:${state.playNumber}/movement/t${tick.toFixed(1)}:box`);
+          expect(BOX.test(roll.rngLabel)).toBe(true);
+          expect(family(roll.rngLabel)).toBe(`game:${String(state.gameId)}/play:#/movement/t#:box`);
+          expect([roll.die, roll.modifiers, roll.total]).toEqual(["d100", [], roll.raw]);
+          expect(boxFeelAt(withBox(boxRating), { tunables: J0_TUNABLES, qb, tick, movementRng }).check!.roll).toEqual(roll);
+          // Either answer draws the same die on a tick; only the rating it is read against moves.
+          const face = `${roll.raw}`;
+          expect(drawn.get(roll.rngLabel) ?? face, roll.rngLabel).toBe(face);
+          drawn.set(roll.rngLabel, face);
+        }
+      }
+      expect(drawn.size).toBe(3);
+      // No label drawn on the step-7 trees, 2.12's arms and their J0s, is in its family.
+      let labels = 0;
+      for (const { arm, base, fixtures } of GUESS_ARMS) {
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < 4; i++) {
+            const { state: at, calls } = build();
+            for (const t of [arm, base]) {
+              const play = playS7(at, withDeclaredAlignments(at, calls, t), `s7-box-families-${fixture}-${i}`, t);
+              for (const [l] of [...streamRolls(play), ...recordRolls(play)]) {
+                expect(BOX.test(l), l).toBe(false);
+                labels += 1;
+              }
+            }
+          }
+        }
+      }
+      expect(labels).toBeGreaterThan(0);
+      // At the truth no die: the fork is never touched.
+      const untouched = new Proxy({} as Rng, {
+        get: (_target, key) => {
+          throw new Error(`his feel for the box at the truth touched the movement fork (${String(key)})`);
+        },
+      });
+      expect(boxFeelAt({ guess: "TRUTH", boxFeel: "TRUTH" }, { tunables: J0_TUNABLES, qb, tick: 1.0, movementRng: untouched })).toEqual({ band: "INSIDE" });
     });
   });
 });

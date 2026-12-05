@@ -64,8 +64,12 @@
  * the book timed with `alarmMomentOf` at a registration and listed in `d36Order`'s order), while their own spies
  * stay at no call: the pass play calls none of them.
  *
- * ADR-089 step 7, 2.12 (P-18; step-7 plan §8.1): every function export of `sim/feel.ts`, his guess's module, is
- * wrapped the same way, twenty in all. The pass play reads nine of them from outside the module: the dials once a play
+ * ADR-089 step 7, 2.12 and 2.13 (P-18; step-7 plan §8.1): every function export of `sim/feel.ts`, the feel's module,
+ * is wrapped the same way, twenty-seven in all: 2.12's twenty (his guess) and 2.13's seven (his feel for the tackle
+ * box: `boxBand`, `boxDialsOf`, `boxFeelAt`, `boxLineTwentieths`, `boxRatingAttr`, `boxRng` and `drawBoxFeel`), which
+ * have no call site until the hemmed-in pick is built (plan §2.14), so no rule set calls them, and a tree that turns
+ * his feel for the box on (it must carry the hemmed-in pick) is refused at the play's start before any feel function
+ * runs. The pass play reads nine of 2.12's twenty from outside the module: the dials once a play
  * (`guessDialsOf`), the book's rule once a book (`guessRuleOf`) and its draw once a `:feel` record (`drawFeel`), must
  * act's part at its two call sites (`mustActByGuess`) and the man who sets it (`mustActSetterByGuess`), the SIDESTEP
  * window and its bound in tenths (`guessesWithin`, `wholeTenths`), D36's order (`guessOrderKey`) and D15's SET_OFF and
@@ -74,9 +78,9 @@
  * `floorDiv100` under the readers) are reached only inside the module, so their spies stay at no call and their work
  * is counted from the play: each `:feel` record's margin is `missAt`'s for his pocketFeel and its face, its band
  * `feelBand`'s. Legacy, every set of steps 1 to 6, kind T, the all-off block and the whole first half (J0 and J10 on
- * both trees, J1 to J7, J0 with the feel at the truth) call none of the twenty, play (with and without a picture) and
- * game; his guess on both trees, at both tick readings, calls the nine, but on the shape-S test tree, whose must act
- * is step 1's status, never must act's part.
+ * both trees, J1 to J7, J0 with the feel at the truth) call none of the twenty-seven, play (with and without a picture)
+ * and game; his guess on both trees, at both tick readings, calls the nine, but on the shape-S test tree, whose must
+ * act is step 1's status, never must act's part, and none of 2.13's seven.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -241,6 +245,7 @@ import { ATTR } from "../src/attrs.js";
 import * as cleanPocketModule from "../src/sim/cleanPocket.js";
 import * as feelModule from "../src/sim/feel.js";
 import { feelBand, missAt } from "../src/sim/feel.js";
+import { Step7PartNotBuiltError } from "../src/sim/sight.js";
 import * as sightModule from "../src/sim/sight.js";
 import {
   SightBook,
@@ -300,6 +305,7 @@ import {
   FEEL_GUESS,
   FEEL_GUESS_HALF,
   FEEL_TRUTH,
+  HEMMED_FILED,
   J0_TUNABLES,
   J1_TUNABLES,
   J2_TUNABLES,
@@ -312,6 +318,7 @@ import {
   J10_H0_TUNABLES,
   J10_TUNABLES,
   JF1_TUNABLES,
+  JF_TUNABLES,
   LOOKS_FILED,
   OUTS_UNSEEN,
   S7W_TUNABLES,
@@ -438,6 +445,8 @@ const FEEL_SPY_TABLE: readonly (readonly [string, (...args: never[]) => unknown]
   .flatMap(([name, f]) => (typeof f === "function" ? [[name, f as (...args: never[]) => unknown] as const] : []))
   .sort(([a], [b]) => a.localeCompare(b));
 const FEEL_SPIES = FEEL_SPY_TABLE.map(([, f]) => vi.mocked(f));
+/** 2.13's seven: his feel for the tackle box, read only at the hemmed-in pick (plan §2.14), which is not built, so none has a call site. */
+const BOX_FEEL_FUNCTIONS: readonly string[] = ["boxBand", "boxDialsOf", "boxFeelAt", "boxLineTwentieths", "boxRatingAttr", "boxRng", "drawBoxFeel"];
 /** The nine the pass play reads from outside the module (`sim/sight.ts`, `sim/passPlay.ts`, `sim/contactTick.ts`, `sim/outs.ts`). */
 const FEEL_READ: readonly string[] = [
   "drawFeel",
@@ -1367,8 +1376,15 @@ describe("ADR-089 step 7, 2.12: no rule set without his guess runs a feel functi
   /** J0's block on H0's tree (it needs the picture). */
   const H0_J0 = withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED });
 
-  it("the module's function exports are plan 2.12's twenty, every one wrapped, and the pass play reads nine of them", () => {
+  it("the module's function exports are plan 2.12's twenty and 2.13's seven, every one wrapped, and the pass play reads nine of them, none of 2.13's", () => {
     expect(FEEL_SPY_TABLE.map(([name]) => name)).toEqual([
+      "boxBand",
+      "boxDialsOf",
+      "boxFeelAt",
+      "boxLineTwentieths",
+      "boxRatingAttr",
+      "boxRng",
+      "drawBoxFeel",
       "drawFeel",
       "feelBand",
       "feelRng",
@@ -1393,6 +1409,36 @@ describe("ADR-089 step 7, 2.12: no rule set without his guess runs a feel functi
     for (const [name, f] of FEEL_SPY_TABLE) expect(vi.isMockFunction(f), name).toBe(true);
     for (const name of FEEL_READ) expect(FEEL_SPY_TABLE.some(([n]) => n === name), name).toBe(true);
     expect(FEEL_READ).toHaveLength(9);
+    for (const name of BOX_FEEL_FUNCTIONS) {
+      expect(FEEL_SPY_TABLE.some(([n]) => n === name), name).toBe(true);
+      expect(FEEL_READ.includes(name), name).toBe(false);
+    }
+  });
+
+  it("2.13: his feel for the tackle box has no call site: a tree that turns it on (JF, and J0's block with the box feel and the hemmed-in pick it needs, under either tackle-box answer) is refused at the play's start, by the hemmed-in pick, before any feel function runs", () => {
+    const trees: readonly (readonly [string, Tunables])[] = [
+      ["JF", JF_TUNABLES],
+      ...(["POCKET_FEEL", "AWARENESS"] as const).map(
+        (boxRating) =>
+          [
+            `J0's block with the box feel (${boxRating}) and the hemmed-in pick`,
+            withStep7(J0_TUNABLES, { feel: { guess: "TRUTH", boxFeel: "FEEL", boxRating, boxChance: FEEL_CURVE, hemmed: HEMMED_FILED } }),
+          ] as const,
+      ),
+    ];
+    const before = named();
+    let refused = 0;
+    for (const [name, tunables] of trees) {
+      for (const [fixture, build] of PASS_FIXTURES) {
+        const { state, calls } = build();
+        const play = (): unknown => playS7(state, withDeclaredAlignments(state, calls, tunables), `isolation-box-${fixture}`, tunables);
+        expect(play, `${name} (${fixture})`).toThrow(Step7PartNotBuiltError);
+        expect(play, `${name} (${fixture})`).toThrow("the hemmed-in pick (pocket.feel.hemmed) is not built yet (step-7 plan §2.14)");
+        refused += 1;
+      }
+    }
+    expect(refused).toBe(trees.length * PASS_FIXTURES.length);
+    expect(named()).toEqual(before);
   });
 
   it("legacy, every s1 to s6 set, T, the all-off block and the whole first half (J0 and J10 on both trees, J1 to J7, J0 with the feel at the truth) call none of them, play (with and without a picture) and game", () => {
@@ -1449,7 +1495,7 @@ describe("ADR-089 step 7, 2.12: no rule set without his guess runs a feel functi
     expect(named()).toEqual(zero());
   });
 
-  it("the spies are wired: his guess on both trees, at both tick readings, reads the nine (the dials and the book's rule once a play, one draw a :feel record, must act's setter, the window and its bound, D36's order, D15's NEAREST, and must act's part on H0's tree only, the shape-S test tree's must act being step 1's status); the other eleven are reached only inside the module, their work counted from the play", () => {
+  it("the spies are wired: his guess on both trees, at both tick readings, reads the nine (the dials and the book's rule once a play, one draw a :feel record, must act's setter, the window and its bound, D36's order, D15's NEAREST, and must act's part on H0's tree only, the shape-S test tree's must act being step 1's status); the other eleven are reached only inside the module, their work counted from the play, and 2.13's seven by no play", () => {
     const arms = [
       { name: "JF1 on the shape-S test tree", tunables: JF1_TUNABLES, picture: false, mustActPart: false },
       { name: "JF1 on the shape-S test tree, AT_MOST_HALF", tunables: withStep7(J0_TUNABLES, { feel: FEEL_GUESS_HALF }), picture: false, mustActPart: false },
@@ -1484,6 +1530,7 @@ describe("ADR-089 step 7, 2.12: no rule set without his guess runs a feel functi
       if (mustActPart) expect(calls("mustActByGuess"), name).toBeGreaterThan(0);
       else expect(calls("mustActByGuess"), name).toBe(0);
       for (const [n] of FEEL_SPY_TABLE) if (!FEEL_READ.includes(n)) expect(calls(n), `${name}: ${n}`).toBe(0);
+      for (const n of BOX_FEEL_FUNCTIONS) expect(calls(n), `${name}: ${n}`).toBe(0);
     }
     // Called here, by the test, after the count: each :feel record's margin is missAt's for his pocketFeel and its
     // face, its band feelBand's.

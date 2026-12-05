@@ -3724,10 +3724,12 @@ export interface OutsTunables {
 // P15, P22, P23, P24, the one roll's P13r and P21r) is not lifted, and each leaf that reads
 // pocketFeel while the registry has none. The sight block's parts are built and read in play behind their leaves
 // (plan §2.1 to §2.9; `sim/sight.ts`, `sim/passPlay.ts`), and so is the feel block's guess, under the
-// registration LOOKS (plan §2.12; `sim/feel.ts`); the feel block's other parts are not built yet, so
-// `assertStep7Built` refuses each one a tree turns on, by name, when the play starts (plan §2.13 to
-// §2.15), and his guess under any other registration. Every literal below is CHOSEN, as AM-4, AM-20
-// and AM-21 file it; each comment names its part (plan §2.x) and its arm.
+// registration LOOKS (plan §2.12; `sim/feel.ts`). His feel for the tackle box is built (plan §2.13;
+// `sim/feel.ts`) but read only at the hemmed-in pick, which a tree turning it on must carry, so no play
+// reaches it yet; the feel block's other parts are not built yet, so `assertStep7Built` refuses each one
+// a tree turns on, by name, when the play starts (plan §2.14 and §2.15), and his guess under any other
+// registration. Every literal below is CHOSEN, as AM-4, AM-20 and AM-21 file it; each comment names its
+// part (plan §2.x) and its arm.
 
 /** ADR-089 step 7 (plan §1.2): one term of an appeal, `Math.round((rating - 70) / divisor)`, the rating named by registry id. */
 export interface AppealTermTunables {

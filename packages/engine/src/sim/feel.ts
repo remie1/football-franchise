@@ -1,11 +1,13 @@
 /**
- * ADR-089 step 7, the second half (step-7 plan §2.12): HIS GUESS, under `pocket.feel` only.
+ * ADR-089 step 7, the second half (step-7 plan §2.12 and §2.13): HIS GUESS AND HIS FEEL FOR THE TACKLE
+ * BOX, under `pocket.feel` only.
  *
- * Every function here is reached only when the play's rules carry the feel block with his guess from
- * pocketFeel (`pocket.feel.guess` POCKET_FEEL), which plays only under the registration LOOKS
+ * Every function of his guess is reached only when the play's rules carry the feel block with his guess
+ * from pocketFeel (`pocket.feel.guess` POCKET_FEEL), which plays only under the registration LOOKS
  * (`sim/sight.ts`'s `assertStep7Built` refuses it, by name, under ONE_ROLL, under FIRST_LOOK and with
- * no registration), so `legacy`, every bundle of steps 1 to 6, kind T, shape L, P-18c's all-off tree and
- * every first-half arm (J0 among them, the feel at the truth) call nothing in this file.
+ * no registration), and the functions of his feel for the box by no play yet (2.13, below), so `legacy`,
+ * every bundle of steps 1 to 6, kind T, shape L, P-18c's all-off tree and every first-half arm (J0 among
+ * them, the feel at the truth) call nothing in this file.
  *
  * THE DRAW (AM-21 `guess`; P22, in contracts since 995805a). At the look that registers a man (a bull
  * rusher, registered with no look, at his push window's first report), one d100 on the play's sight
@@ -54,14 +56,41 @@
  * half a second) has no field, tag or band of the engine's own: calibration counts it from the stream,
  * where the `:feel` CHECK carries E (its margin), `RUSH_THREAT`'s etaTick and the tick give the true time
  * left, and the `pocket_movement` CHECK on `:movement` with its `QB_DECISION` is the must-act pick.
+ *
+ * 2.13, HIS FEEL FOR THE TACKLE BOX (AM-21 `boxFeel`; P22's `box_feel`, in contracts since 995805a). It is
+ * read at one place only, the hemmed-in pick (plan §2.14, arm JF2: his climb used or not offered, his one
+ * escape spent, nobody open on a clean expiry), which is not built yet: so these functions have no call
+ * site, `pocketRulesOf` refuses his feel for the box without the hemmed-in pick (`pocket.feel.hemmed`), and
+ * `assertStep7Built` refuses the hemmed-in pick by name (§2.14), so no play reaches them. His true spot
+ * there is inside the box (CHOSEN, AM-21: as step 6 records every in-pocket throwaway, `outsideTackleBox`
+ * false), so feeling outside is always a wrong feel. With his feel for the box (`pocket.feel.boxFeel`
+ * FEEL), one d100 on the play's movement fork, labeled `movement/t<tick>:box` (`boxRng`), face f, is his
+ * feel there: OUTSIDE, a wrong feel, when f is at most 100 x his wrong-feel chance, else INSIDE (right).
+ * The chance is its own CHOSEN value (plan §2.13), set equal to the miss sizes at his rating
+ * (`pocket.feel.boxChance`, which `pocketRulesOf` holds to AM-21's sizes): 0.33 at 30, 0.25 at 50, 0.10
+ * at 70, straight lines between, held beyond. The rating is the owner's tackle-box answer
+ * (`pocket.feel.boxRating`): POCKET_FEEL (One rating, the owner's answer of 2026-12-01T18:59:29Z, REAL)
+ * reads pocketFeel, and AWARENESS (Two judgments) reads awareness, each by registry id (`boxRatingAttr`); the
+ * engine builds both, and calibration's gate holds a graded bundle to the owner's answer. The line is
+ * read exactly, in twentieths (`boxLineTwentieths`): 20 x 100 x the chance is a whole number at every
+ * whole rating (660 at 30 and below, 660 - 8 x (rating - 30) up to 50, 500 - 15 x (rating - 50) up to
+ * 70, 200 at 70 and above), and the feel is OUTSIDE when 20 x f is at most it (`boxBand`), an integer
+ * test, never a float. The draw is one `box_feel` CHECK (`drawBoxFeel`): actors [quarterback], one d100
+ * with no modifier, target 100 x the chance (the line / 20, a multiple of 0.05), margin `roll.total`
+ * minus target, band OUTSIDE at a margin of 0 or less, else INSIDE (the integer test and the margin's
+ * sign agree at every rating 0 to 99 and every face), tier `tierFor(margin)` with the band deciding,
+ * testsAttrs the rating the answer names ([pocketFeel] under POCKET_FEEL, as P22's landed words say for
+ * the owner's One rating; [awareness] under AWARENESS, as plan §2.13 says Two judgments builds), no
+ * `opposedRoll` and no `rollRef`. At the truth (`boxFeel` TRUTH) no `:box` is drawn and he feels INSIDE
+ * (`boxFeelAt`).
  */
-import type { PlayerId, PlayerState, Rng } from "@ff/contracts";
+import type { AttrId, PlayerId, PlayerState, Rng } from "@ff/contracts";
 import { getAttr } from "@ff/contracts";
 import { ATTR } from "../attrs.js";
-import { POCKET_FEEL_KIND } from "../events.js";
-import type { PocketFeelBand, PocketFeelEmission } from "../events.js";
+import { BOX_FEEL_KIND, POCKET_FEEL_KIND } from "../events.js";
+import type { BoxFeelBand, BoxFeelEmission, PocketFeelBand, PocketFeelEmission } from "../events.js";
 import { rollD100, tierFor } from "../rolls.js";
-import type { FeelCurve, FeelTunables, GuessTick, Tunables } from "../tunables.js";
+import type { BoxRating, FeelCurve, FeelTunables, GuessTick, Tunables } from "../tunables.js";
 import type { RushAlignment } from "../types.js";
 
 // --- the draw: E, by one written expression -------------------------------------------------------
@@ -326,4 +355,110 @@ export function mustActSetterByGuess<T extends GuessedThreat>(rule: GuessRule, r
     tick,
     priority,
   );
+}
+
+// --- 2.13: his feel for the tackle box ------------------------------------------------------------
+
+/** The rating his feel for the box reads, by registry id: pocketFeel under the answer One rating (POCKET_FEEL), awareness under Two judgments (AWARENESS). */
+export function boxRatingAttr(rating: BoxRating): AttrId {
+  return rating === "POCKET_FEEL" ? ATTR.pocketFeel : ATTR.awareness;
+}
+
+/** 100 x `chance` as a whole number, asserted whole (AM-21's sizes are 0.33, 0.25 and 0.10). */
+function wholePercent(chance: number, what: string): number {
+  const percent = Math.round(chance * 100);
+  if (Math.abs(chance * 100 - percent) > 1e-9) {
+    throw new Error(`@ff/engine: ${what} is ${chance}, not a whole number of hundredths, which his feel for the box is read in (step-7 plan §2.13)`);
+  }
+  return percent;
+}
+
+/**
+ * 20 x 100 x his wrong-feel chance at `rating` (plan §2.13; CHOSEN, equal to the miss sizes): the curve's
+ * anchors in whole hundredths, `at30` at 30 and below, `at50` at 50, `at70` at 70 and above, and the
+ * straight lines between, each step a whole number of twentieths, so the line is a whole number at every
+ * whole rating (under AM-21's sizes 660 at 30, 500 at 50, 200 at 70; 572 at 41, a chance of 0.286).
+ */
+export function boxLineTwentieths(curve: FeelCurve, rating: number): number {
+  const at30 = wholePercent(curve.at30, "pocket.feel.boxChance.at30");
+  const at50 = wholePercent(curve.at50, "pocket.feel.boxChance.at50");
+  const at70 = wholePercent(curve.at70, "pocket.feel.boxChance.at70");
+  if (rating <= 30) return 20 * at30;
+  if (rating < 50) return 20 * at30 + (at50 - at30) * (rating - 30);
+  if (rating < 70) return 20 * at50 + (at70 - at50) * (rating - 50);
+  return 20 * at70;
+}
+
+/** P22's band for his feel for the box, by the integer test: OUTSIDE (a wrong feel) when 20 x the face is at most the line in twentieths, else INSIDE. */
+export function boxBand(face: number, lineTwentieths: number): BoxFeelBand {
+  return 20 * face <= lineTwentieths ? "OUTSIDE" : "INSIDE";
+}
+
+/** The fork his feel for the box draws on: `movement/t<tick>:box`, beside the pick's own labels (`:movement`, `:clean`, `:deadline`). */
+export function boxRng(movementRng: Rng, tick: number): Rng {
+  return movementRng.fork(`t${tick.toFixed(1)}:box`);
+}
+
+/** The feel block's dials his feel for the box is drawn by, with his feel for the box on. */
+export interface BoxDials {
+  readonly boxRating: BoxRating;
+  readonly boxChance: FeelCurve;
+}
+
+/** The dials of a feel block whose feel for the box is on (`pocketRulesOf` holds them present exactly then). */
+export function boxDialsOf(feel: FeelTunables): BoxDials {
+  if (feel.boxFeel !== "FEEL" || feel.boxRating === undefined || feel.boxChance === undefined) {
+    throw new Error("@ff/engine: his feel for the box's dials read from a feel block without his feel for the box, its tackle-box answer and its wrong-feel chance");
+  }
+  return { boxRating: feel.boxRating, boxChance: feel.boxChance };
+}
+
+/** What his feel for the box reads: the hemmed-in pick's tick, the quarterback, the dials and the play's movement fork. */
+export interface BoxFeelContext {
+  readonly tunables: Tunables;
+  readonly dials: BoxDials;
+  readonly qb: PlayerState;
+  readonly tick: number;
+  /** The play's movement fork (`playRng.fork("movement")`). */
+  readonly movementRng: Rng;
+}
+
+/**
+ * His feel for the box, drawn: one d100 with no modifier on `:box`, and the `box_feel` CHECK. Its target is
+ * the line / 20, its margin `roll.total` minus the target, its band the integer test's (`boxBand`), which
+ * agrees with the margin's sign: OUTSIDE at 0 or less.
+ */
+export function drawBoxFeel(ctx: BoxFeelContext): BoxFeelEmission {
+  const attr = boxRatingAttr(ctx.dials.boxRating);
+  const line = boxLineTwentieths(ctx.dials.boxChance, getAttr(ctx.qb.attributes.values, attr));
+  const roll = rollD100(boxRng(ctx.movementRng, ctx.tick), []);
+  const target = line / 20;
+  const margin = roll.total - target;
+  return {
+    checkKind: BOX_FEEL_KIND,
+    actors: [ctx.qb.bio.id],
+    roll,
+    target,
+    tier: tierFor(ctx.tunables, margin),
+    band: boxBand(roll.total, line),
+    margin,
+    testsAttrs: [attr],
+  };
+}
+
+/** What he feels at the hemmed-in pick: the band, and the `box_feel` CHECK when one was drawn (none at the truth). */
+export interface BoxFeelRead {
+  readonly band: BoxFeelBand;
+  readonly check?: BoxFeelEmission;
+}
+
+/**
+ * His feel for the box at the hemmed-in pick (plan §2.13): at the truth (`boxFeel` TRUTH) no `:box` is drawn
+ * and he feels INSIDE, his true spot there; with his feel for the box, one draw (`drawBoxFeel`), whose band
+ * he feels. No call site until the hemmed-in pick is built (plan §2.14).
+ */
+export function boxFeelAt(feel: FeelTunables, at: Omit<BoxFeelContext, "dials">): BoxFeelRead {
+  if (feel.boxFeel === "TRUTH") return { band: "INSIDE" };
+  const check = drawBoxFeel({ ...at, dials: boxDialsOf(feel) });
+  return { band: check.band, check };
 }

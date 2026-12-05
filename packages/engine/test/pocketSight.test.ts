@@ -25,7 +25,8 @@
  *    since 2.8 the signs (`pocketSigns.test.ts`), so J0 plays, since 2.9 the one roll
  *    (`pocketOneRoll.test.ts`), so J10 plays, since 2.12 his guess under the looks
  *    (`pocketFeel.test.ts`), so JF1 plays, his guess refused by name under any other registration, and
- *    JF waits for his feel for the tackle box (2.13).
+ *    since 2.13 his feel for the tackle box under either tackle-box answer (`pocketBoxFeel.test.ts`),
+ *    read only at the hemmed-in pick, so JF waits for the hemmed-in pick (2.14).
  *    Since 2.8 a tree with the looks leaves the pocketAwareness trait's budget term out (the trait
  *    counted once), so a base without the looks is paired with it with the term at 0 too
  *    (`withoutTraitBudget`: the fixtures' qb1 holds the trait).
@@ -1135,7 +1136,7 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
     expect(refused).toBeGreaterThan(5);
   });
 
-  it("assertStep7Built: no block, an empty sight block, the feel at the truth, the looks and their readers' leaves (arms J8 and J9), FIRST_LOOK and the alarm (arm J2, its men, under the looks or none), the sidestep (arm J3, alone or with the alarm), the slide with D15's tie (arm J4, J2RW's block), the step-up's sizing (arm J5), the contact choice (arm J6), the signs (arm J7, and J0's whole block) and the one roll (arm J10, and its whole block) pass; each part not built (the feel's) is named", () => {
+  it("assertStep7Built: no block, an empty sight block, the feel at the truth, the looks and their readers' leaves (arms J8 and J9), FIRST_LOOK and the alarm (arm J2, its men, under the looks or none), the sidestep (arm J3, alone or with the alarm), the slide with D15's tie (arm J4, J2RW's block), the step-up's sizing (arm J5), the contact choice (arm J6), the signs (arm J7, and J0's whole block), the one roll (arm J10, and its whole block) and his feel for the tackle box (either answer) pass; each part not built (the hemmed-in pick, the grounding answer) is named", () => {
     expect(() => assertStep7Built(undefined, undefined)).not.toThrow();
     expect(() => assertStep7Built({}, FEEL_TRUTH)).not.toThrow();
     expect(() => assertStep7Built(SIGHT_LOOKS, FEEL_TRUTH)).not.toThrow();
@@ -1204,13 +1205,23 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
       expect(() => assertStep7Built(block, FEEL_TRUTH), JSON.stringify(block)).not.toThrow();
       expect(() => assertStep7Built(block, undefined), JSON.stringify(block)).not.toThrow();
     }
-    // Since 2.9 every sight part is built, and since 2.12 his guess under the looks (`pocketFeel.test.ts` has its
-    // refusals under every other registration): what is still refused by name is the feel's other parts (2.13 and 2.14),
-    // whatever the registration.
+    // Since 2.9 every sight part is built, since 2.12 his guess under the looks (`pocketFeel.test.ts` has its refusals
+    // under every other registration) and since 2.13 his feel for the tackle box (`pocketBoxFeel.test.ts`), under either
+    // tackle-box answer, which assertStep7Built refuses under no registration: `pocketRulesOf` holds it to the hemmed-in
+    // pick, which has no call site yet. What is still refused by name is the feel's other parts (2.14 and 2.15),
+    // whatever the registration: the hemmed-in pick first, with the box feel beside it or not.
+    for (const boxRating of ["POCKET_FEEL", "AWARENESS"] as const) {
+      const box: FeelTunables = { guess: "TRUTH", boxFeel: "FEEL", boxRating, boxChance: FEEL_FILED.boxChance! };
+      for (const sight of [undefined, {}, SIGHT_J10, J0_TUNABLES.pocket.sight!]) expect(() => assertStep7Built(sight, box), boxRating).not.toThrow();
+      expect(() => assertStep7Built(J0_TUNABLES.pocket.sight!, { ...FEEL_GUESS, boxFeel: "FEEL", boxRating, boxChance: FEEL_FILED.boxChance! }), boxRating).not.toThrow();
+    }
     const feel: readonly (readonly [FeelTunables, string])[] = [
-      [{ guess: "TRUTH", boxFeel: "FEEL", boxRating: "POCKET_FEEL", boxChance: FEEL_FILED.boxChance!, hemmed: HEMMED_FILED }, "his feel for the tackle box (pocket.feel.boxFeel FEEL) is not built yet (step-7 plan §2.13)"],
+      [{ guess: "TRUTH", boxFeel: "FEEL", boxRating: "POCKET_FEEL", boxChance: FEEL_FILED.boxChance!, hemmed: HEMMED_FILED }, "the hemmed-in pick (pocket.feel.hemmed) is not built yet (step-7 plan §2.14)"],
+      [{ guess: "TRUTH", boxFeel: "FEEL", boxRating: "AWARENESS", boxChance: FEEL_FILED.boxChance!, hemmed: HEMMED_FILED }, "the hemmed-in pick (pocket.feel.hemmed) is not built yet (step-7 plan §2.14)"],
       [{ guess: "TRUTH", boxFeel: "TRUTH", hemmed: HEMMED_FILED }, "the hemmed-in pick (pocket.feel.hemmed) is not built yet (step-7 plan §2.14)"],
       [{ guess: "TRUTH", boxFeel: "TRUTH", hemmed: HEMMED_FILED, grounding: "COUNT" } as FeelTunables, "the hemmed-in pick (pocket.feel.hemmed) is not built yet (step-7 plan §2.14)"],
+      // A grounding answer without the hemmed-in pick, which `pocketRulesOf` refuses first; here alone, it is named.
+      [{ guess: "TRUTH", boxFeel: "TRUTH", grounding: "CALL" } as FeelTunables, "the grounding answer (pocket.feel.grounding) is not built yet (step-7 plan §2.15)"],
     ];
     for (const [block, words] of feel) {
       expect(() => assertStep7Built({}, block), words).toThrow(Step7PartNotBuiltError);
@@ -1218,14 +1229,16 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
       expect(() => assertStep7Built(SIGHT_J10, block), words).toThrow(words);
       expect(() => assertStep7Built(J0_TUNABLES.pocket.sight!, block), words).toThrow(words);
     }
-    // His guess plays under J0's looks (arm JF1); with the box feel beside it, the box feel is refused.
+    // His guess plays under J0's looks (arm JF1); with the box feel and the hemmed-in pick it needs beside it, the
+    // hemmed-in pick is refused.
     expect(() => assertStep7Built(J0_TUNABLES.pocket.sight!, FEEL_GUESS)).not.toThrow();
     expect(() => assertStep7Built(J0_TUNABLES.pocket.sight!, { ...FEEL_GUESS, boxFeel: "FEEL", boxRating: "POCKET_FEEL", boxChance: FEEL_FILED.boxChance!, hemmed: HEMMED_FILED })).toThrow(
-      "his feel for the tackle box (pocket.feel.boxFeel FEEL) is not built yet (step-7 plan §2.13)",
+      "the hemmed-in pick (pocket.feel.hemmed) is not built yet (step-7 plan §2.14)",
     );
-    // JF's tree: J0's block with the feel, whose guess plays since 2.12, so its first part not built is his feel for the
-    // tackle box (2.13). JF's feel with no registration: his guess is refused first, by name.
-    expect(() => assertStep7Built(JF_TUNABLES.pocket.sight!, JF_TUNABLES.pocket.feel!)).toThrow("his feel for the tackle box (pocket.feel.boxFeel FEEL) is not built yet (step-7 plan §2.13)");
+    // JF's tree: J0's block with the feel, whose guess plays since 2.12 and whose feel for the tackle box is built since
+    // 2.13, so its first part not built is the hemmed-in pick (2.14). JF's feel with no registration: his guess is
+    // refused first, by name.
+    expect(() => assertStep7Built(JF_TUNABLES.pocket.sight!, JF_TUNABLES.pocket.feel!)).toThrow("the hemmed-in pick (pocket.feel.hemmed) is not built yet (step-7 plan §2.14)");
     expect(() => assertStep7Built({}, FEEL_FILED)).toThrow(
       "his guess without the looks (pocket.feel.guess POCKET_FEEL with no pocket.sight.registration; his miss is drawn at the look that registers a man, a pocket_sense CHECK) is not built yet (step-7 plan §2.12)",
     );

@@ -79,7 +79,9 @@ export const ATTR = {
   /**
    * ADR-089 step 7 (P19; step-7 plan §2.12): how long a rusher he has registered needs to reach him
    * (registry `pocketFeel`, every position), first read by his guess (`sim/feel.ts`, under
-   * `pocket.feel.guess` POCKET_FEEL only), the size of his miss; nothing else reads it yet.
+   * `pocket.feel.guess` POCKET_FEEL only), the size of his miss, and since 2.13 by his feel for the
+   * tackle box under the answer One rating (`pocket.feel.boxRating` POCKET_FEEL), his wrong-feel chance,
+   * whose function has no call site until the hemmed-in pick (plan §2.14); nothing else reads it yet.
    */
   pocketFeel: resolveAttr("pocketFeel"),
   // OL
