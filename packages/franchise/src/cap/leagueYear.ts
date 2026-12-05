@@ -906,6 +906,7 @@ function getUnderCap(
   const live = () => book.contracts.map((c, i) => ({ c, i })).filter(({ c }) => c.team === t.id && liveIn(c, year));
   let roster = [...t.roster];
   let squad = [...(t.practiceSquad ?? [])];
+  let reserve = [...(t.reserve ?? [])];
   const countAt = () => {
     const at = new Map<Position, number>();
     for (const id of roster) { const pos = byId.get(String(id))?.bio.position; if (pos) at.set(pos, (at.get(pos) ?? 0) + 1); }
@@ -920,6 +921,9 @@ function getUnderCap(
     book.events.push(...r.events);
     roster = roster.filter((id) => String(id) !== String(p.bio.id));
     squad = squad.filter((id) => String(id) !== String(p.bio.id));
+    // A man let go from the reserve list leaves it too: he is no longer the team's, so he must not rejoin
+    // its roster when the season ends (`reserveSeasonEnd`), where a team that signed him again had him twice.
+    reserve = reserve.filter((id) => String(id) !== String(p.bio.id));
     freeAgents.push(p.bio.id);
   };
   const saving = (c: PlayerContract, r: ReturnType<typeof releasePlayer>) =>
@@ -966,7 +970,7 @@ function getUnderCap(
     release(cut.i, cut.p, cut.r);
     over = -room();
   }
-  return withDepth({ ...t, roster, ...(t.practiceSquad ? { practiceSquad: squad } : {}) }, byId, config.rate);
+  return withDepth({ ...t, roster, ...(t.practiceSquad ? { practiceSquad: squad } : {}), ...(t.reserve ? { reserve } : {}) }, byId, config.rate);
 }
 
 /**
