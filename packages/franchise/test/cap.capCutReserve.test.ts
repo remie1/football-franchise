@@ -28,7 +28,7 @@ function man(id: string, position: Position, ovr: number, age: number, cs: numbe
 /** A deal from 2025 for three seasons, no bonus and no guarantee. */
 const deal = (p: PlayerState, apy: number): PlayerContract => veteranContract({
   player: p.bio.id, team: T.id, season: 2025, signedAt: { season: 2024, phase: "OFF_RESET_FA", week: 2, day: 1 }, apy, years: 3,
-  bonusShare: 0, guaranteedYears: 0, minimum: (i) => minimumSalary(2025 + i, p.bio.creditedSeasons + i, cap),
+  bonusShare: 0, guaranteedYears: 0, minimum: (i) => minimumSalary(2025 + i, (p.bio.creditedSeasons ?? 0) + i, cap),
 });
 
 describe("a cap cut of a man on the reserve list", () => {
@@ -45,7 +45,7 @@ describe("a cap cut of a man on the reserve list", () => {
   const team: Team = { ...T, roster: men.map((p) => p.bio.id), depthChart: {}, reserve: [hurt.bio.id, young.bio.id] };
   const people: LeaguePeople = { teams: [team], players: [...men, hurt, young], picks: [], classes: [], freeAgents: [], contracts, deadMoney: dead };
   const cut = DEFAULT_LEAGUE_RULES.cutdown!;
-  const dayAfter: CalendarStamp = { season: 2026, phase: cut.phase, week: cut.week, day: cut.day + 1 };
+  const dayAfter: CalendarStamp = { season: 2026, phase: cut.phase as CalendarStamp["phase"], week: cut.week, day: cut.day + 1 };
   const ctx = { day: dayAfter, season: 2026, seed: "vfm", rules: DEFAULT_LEAGUE_RULES, state: { standings: [] } as unknown as SeasonState, games: [] };
   const after = leagueYearSteps({ rate, cap, scouting: () => 100 }).find((s) => s.id === "season-compliance")!.run(people, ctx)!;
   const released = after.events.flatMap((e) => (e.type === "PLAYER_RELEASED" ? [String(e.payload.player)] : []));
