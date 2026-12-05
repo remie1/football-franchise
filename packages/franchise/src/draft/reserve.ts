@@ -449,6 +449,10 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
   }
   // Whoever cleared waivers is a free agent; a man let go after a claim (`letGo` above) waits for none: the street.
   for (const id of waived.keys()) free.add(id);
+  // Waivers are done for the day, so step 4 below sends only its own cuts to the street. Left in the list, a man
+  // who cleared waivers and was then taken off the street by step 4's emergency signing went back among the free
+  // agents: on a 53 and free at once, so a team could sign him again and list him twice.
+  waived.clear();
 
   let next: LeaguePeople = writeBack(people, teams, byId, free, contracts, deadMoney);
 

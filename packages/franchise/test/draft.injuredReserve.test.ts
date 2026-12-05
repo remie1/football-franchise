@@ -294,6 +294,29 @@ describe("the week's moves on and off the list (ADR-085 step 15 part 2)", () => 
     expect(gone[0]).not.toMatch(/-K0$|^fa-k$/);
   });
 
+  it("leaves a man signed in an emergency on his new roster only, though he cleared waivers earlier the same day", () => {
+    // t0's receiver comes back after four games and its replacement (60, two seasons in) is let go: nobody
+    // claims him, so he clears waivers. t1's lineup needs three fit receivers and has two (four are out two
+    // weeks, not long enough for the list): its emergency signing takes him off the street, and t1, at 54,
+    // lets a fit spare man go. (Found by the aging thread's long run, 2026-12-05: the step put every man who
+    // had cleared waivers that day back among the free agents, so he was signed again weeks later and listed twice.)
+    const unfilled = (t: Team, available: ReadonlySet<string>, players: ReadonlyMap<string, PlayerState>): Position | undefined =>
+      t.roster.filter((id) => available.has(String(id)) && players.get(String(id))!.bio.position === "WR").length >= 3 ? undefined : "WR";
+    const base = onTheList(week(2), { replacement: { ovr: 60, seasons: 2 } });
+    const out = new Set([2, 3, 4, 5].map((i) => `${String(t1.id)}-WR${i}`));
+    const people = { ...base, players: base.players.map((p) => (out.has(String(p.bio.id)) ? man(String(p.bio.id), "WR", rate(p), 5, t1.id, { weeks: 2 }) : p)) };
+    const r = reserveWeek(people, input(week(6), { unfilled }));
+    expect(of(r.events, "WAIVER_CLAIMED")).toEqual([]);
+    expect(signedOf(r.events)).toContain(`rep-wr>${String(t1.id)}:MINIMUM`);
+    expect(ids(team(r.people, t1.id).roster)).toContain("rep-wr");
+    expect(team(r.people, t1.id).roster).toHaveLength(53);
+    expect(ids(r.people.freeAgents)).not.toContain("rep-wr");
+    // Each man in one place: no man on two rosters, and no man on a roster among the free agents.
+    const rostered = r.people.teams.flatMap((t) => ids(t.roster));
+    expect(new Set(rostered).size).toBe(rostered.length);
+    expect(ids(r.people.freeAgents).filter((id) => rostered.includes(id))).toEqual([]);
+  });
+
   it("makes no moves for a team with no game next week", () => {
     const people = league((t, men) => (t !== t0.id ? men : men.map((p) => (String(p.bio.id) === `${String(t0.id)}-WR0` ? man(String(p.bio.id), "WR", 74, 5, t0.id, { weeks: 6 }) : p))),
       [man("fa-wr-70", "WR", 70, 6)]);
