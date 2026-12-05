@@ -5,7 +5,8 @@
  * Every function of his guess is reached only when the play's rules carry the feel block with his guess
  * from pocketFeel (`pocket.feel.guess` POCKET_FEEL), which plays only under the registration LOOKS
  * (`sim/sight.ts`'s `assertStep7Built` refuses it, by name, under ONE_ROLL, under FIRST_LOOK and with
- * no registration), and the functions of his feel for the box by no play yet (2.13, below), so `legacy`,
+ * no registration), and his feel for the box only at the hemmed-in pick (`pocket.feel.hemmed`, plan
+ * §2.14: `boxFeelAt` once a pick, the other six inside it under `boxFeel` FEEL; 2.13, below), so `legacy`,
  * every bundle of steps 1 to 6, kind T, shape L, P-18c's all-off tree and every first-half arm (J0 among
  * them, the feel at the truth) call nothing in this file.
  *

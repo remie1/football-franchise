@@ -3194,11 +3194,12 @@ describe("ADR-004 roll accounting", () => {
     ]);
     /**
      * Seeds a fixture for item 53's pairing (CHOSEN: the pick comes on 16 of 520 plays a tree on the shape-S test tree
-     * and on 10 of 560 on H0's, MEASURED below).
+     * and on 10 of 560 on H0's, each count MEASURED below, where the plays are counted and asserted).
      */
     const HEMMED_SEEDS = 40;
 
     it("the hemmed-in pick draws its base's stream dice roll for roll up to its :hemmed die, its records the base's before it; one :hemmed CHECK in the stream and one :box record a play at most, the :box on the pick's tick just before it and named by it (none under JFT); a play with no pick is its base's; after the pick no stream family is new but :hemmed and the drill's, no record family but :box, and some plays go on otherwise (53)", { timeout: 600_000 }, () => {
+      const plays = new Map<string, number>();
       const picks = new Map<string, number>();
       const boxes = new Map<string, number>();
       const changed = new Map<string, number>();
@@ -3217,6 +3218,7 @@ describe("ADR-004 roll accounting", () => {
             const anon = anonymous(Object.keys(state.players));
             const declared = withDeclaredAlignments(state, calls, arm);
             const seed = `paired-s7-hemmed-${fixture}-${i}`;
+            add(plays, name);
             const hemmed = playS7(state, declared, seed, arm);
             const without = playS7(state, declared, seed, base);
             const where = `${name} ${fixture} ${i}`;
@@ -3276,10 +3278,14 @@ describe("ADR-004 roll accounting", () => {
         expect(newRecordFamilies.map((f) => f.slice(f.indexOf("/movement/"))), name).toEqual(box ? ["/movement/t#:box"] : []);
       }
       // MEASURED on these seeds (2026-12-05, step7/build/logs/part-2.14/measure/r4-2/measure.log): 16 picks on each tree
-      // on the shape-S test tree (520 plays each) and 10 on each on H0's (560 plays each), each with its `:box` record
-      // but under JFT; the pick changed the play beyond its own die on 14, 15, 14 and 16 of them and on 9, 9, 9 and 10,
-      // tree by tree in the order above; the one new family on each tree is the pick's (the drill's is in each base's).
-      for (const { name, box } of HEMMED_ARMS) {
+      // on the shape-S test tree and 10 on each on H0's, each with its `:box` record but under JFT; the pick changed
+      // the play beyond its own die on 14, 15, 14 and 16 of them and on 9, 9, 9 and 10, tree by tree in the order
+      // above; the one new family on each tree is the pick's (the drill's is in each base's). The plays, counted and
+      // asserted (R21 walled-6), MEASURED on the same seeds (2026-12-05,
+      // step7/build/logs/part-2.15/measure/r4-1/measure.log, which prints the counts above unchanged): 520 on each tree on the
+      // shape-S test tree and 560 on each on H0's.
+      for (const { name, box, fixtures } of HEMMED_ARMS) {
+        expect(plays.get(name) ?? 0, name).toBe(HEMMED_SEEDS * fixtures.length);
         expect(picks.get(name) ?? 0, name).toBeGreaterThan(0);
         expect(fresh.get(`${name}: /movement/t#:hemmed`) ?? 0, name).toBe(1);
         if (box) expect(boxes.get(name) ?? 0, name).toBe(picks.get(name) ?? 0);

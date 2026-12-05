@@ -30,18 +30,23 @@
  *    device): THROWAWAY ends the play; FORCE is the escape now, its target raised by 10 and nothing else, his
  *    second escape; LANE holds, then runs at the first later read of an open lane, never on a tick of must act,
  *    an alarm or a contest, yields to must act's pick and runs after one that keeps him in the pocket, runs after
- *    two climbs, and is his second escape; DRILL's reps (one a covered receiver) name the `:hemmed` CHECK, come
- *    before the HOLD, and raise the next read's openness by their burst steps (+20 TRAILING, +10 EVEN, none
- *    IN_FRONT, inside the clamp), against the same play with the drill's gain read as 0; the escape drill at a won
+ *    two climbs, and is his second escape; each LANE read is of the men he has registered, BEHIND marks and all,
+ *    also with a test device that counts nobody or every man registered after the pick (R21 options-1); DRILL's
+ *    reps (one a covered receiver) name the `:hemmed` CHECK, come before the HOLD, and raise the next read's
+ *    openness by their burst steps (+20 TRAILING, +10 EVEN, none IN_FRONT, inside the clamp), against the same
+ *    play with the drill's gain read as 0, where a receiver with no rep reads the same openness in both; with
+ *    nobody on any receiver (a test device) DRILL is a HOLD with no rep (R21 options-4); the escape drill at a won
  *    FORCE or LANE escape names that escape's `scramble` CHECK; under step 6's SECOND_ESCAPE answer a waiting LANE
  *    is counted, so a play never has three.
  * 5. Same seed, same play.
  *
  * Wrappers (`vi.mock`) count the pick's functions and the spent case, read the tick from the alarm book's read
- * (made once a tick before LANE's run and the clean pick), and carry the test devices; with no device set every
- * wrapper returns the module's own answer. The counts each test asserts as more than none are MEASURED on these
- * plays by the counting copy of this file (`step7/build/part-2.14/measure/zzMeasureHemmed.test.ts`), each named
- * where it is asserted. Ratings are named by registry id. The ratings, seeds and forced options are test values.
+ * (made once a tick before LANE's run and the clean pick), record the list the alarm book's `registeredOf` was
+ * given and the men it returned, and carry the test devices; with no device set every wrapper returns the module's
+ * own answer. The counts each test asserts as more than none are MEASURED on these plays by the counting copy of
+ * this file (`step7/build/part-2.14/measure/zzMeasureHemmed.test.ts`, and for R21's counts
+ * `step7/build/part-2.15/measure/zzMeasureHemmed.test.ts`), each log named where its count is asserted. Ratings are
+ * named by registry id. The ratings, seeds and forced options are test values.
  */
 import { describe, expect, it, vi } from "vitest";
 
@@ -54,11 +59,46 @@ const H = vi.hoisted(() => ({
   lane: undefined as boolean | undefined,
   /** A test device: the drill's gain read as 0 everywhere. */
   noGain: false,
+  /** A test device (R21 options-4): the drill finds nobody on any receiver (`drillDefenderOf` answers none). */
+  nobodyOn: false,
+  /**
+   * A test device (R21 options-1): on every tick after the hemmed-in pick's, the readers count nobody (NONE) or every
+   * man (ALL) as registered (the alarm book's `sees`); the looks themselves are untouched.
+   */
+  sight: undefined as "NONE" | "ALL" | undefined,
+  /** The hemmed-in pick's tick, from its fork. */
+  pickTick: undefined as number | undefined,
+  /** The tick the play is on, from the top-of-tick looks (made before any reader on that tick). */
+  top: -1,
   /** The tick the play is on, from the alarm book's read. */
   tick: -1,
+  /** The tick's whole threat list, as the alarm book's read was given it on that tick. */
+  dueList: undefined as readonly unknown[] | undefined,
+  /**
+   * The last list the alarm book's `registeredOf` was given and the ids it returned: on a LANE read's tick, the
+   * tick's whole list and the men he has registered, which the picks read (`sim/passPlay.ts` builds that list once
+   * a tick, before the alarms are read).
+   */
+  registered: undefined as
+    | { readonly whole: readonly import("../src/resolve/pocketMovement.js").ClimbLaneThreat[]; readonly ids: readonly string[] }
+    | undefined,
   ranks: [] as { readonly felt: string; readonly ranked: readonly { readonly response: string; readonly appeal: number }[] }[],
   forks: [] as string[],
-  lanes: [] as { readonly open: boolean; readonly own: boolean; readonly rule: string; readonly tick: number }[],
+  lanes: [] as {
+    readonly open: boolean;
+    readonly own: boolean;
+    readonly rule: string;
+    readonly tick: number;
+    /** The list LANE read (its first argument): each rusher and his BEHIND mark, in list order. */
+    readonly list: readonly { readonly rusher: string; readonly behind: boolean }[];
+    /** The ids `registeredOf` returned last, and whether it was given this tick's whole list. */
+    readonly registered: readonly string[] | undefined;
+    readonly sameTick: boolean;
+    /** The ids on the tick's whole list that are not on the list LANE read. */
+    readonly unregistered: readonly string[];
+    /** The lane read over the tick's whole list, each man he dodged marked BEHIND as on LANE's list. */
+    readonly wholeOpen: boolean | undefined;
+  }[],
   spent: [] as { readonly rolls: number; readonly branch: string; readonly tick: number }[],
   boxes: [] as { readonly tick: number; readonly band: string; readonly drawn: boolean }[],
   scrambles: [] as {
@@ -84,12 +124,28 @@ vi.mock("../src/sim/hemmed.js", async (importOriginal) => {
     hemmedRng: (...a: Parameters<typeof real.hemmedRng>) => {
       const rng = real.hemmedRng(...a);
       H.forks.push(rng.label);
+      H.pickTick = a[1];
       return rng;
     },
     laneRunOpen: (...a: Parameters<typeof real.laneRunOpen>) => {
       const own = real.laneRunOpen(...a);
       const open = H.lane ?? (H.shutFor === undefined ? own : H.lanes.length >= H.shutFor);
-      H.lanes.push({ open, own, rule: a[1], tick: H.tick });
+      const list = a[0].map((t) => ({ rusher: String(t.rusher), behind: t.behind === true }));
+      const reg = H.registered;
+      const onList = new Set(list.map((t) => t.rusher));
+      const marked = new Set(list.filter((t) => t.behind).map((t) => t.rusher));
+      const whole = reg?.whole.map((t) => (marked.has(String(t.rusher)) ? { ...t, behind: true } : t));
+      H.lanes.push({
+        open,
+        own,
+        rule: a[1],
+        tick: H.tick,
+        list,
+        registered: reg?.ids,
+        sameTick: reg !== undefined && reg.whole === H.dueList,
+        unregistered: (reg?.whole ?? []).map((t) => String(t.rusher)).filter((id) => !onList.has(id)),
+        wholeOpen: whole === undefined ? undefined : real.laneRunOpen(whole, a[1]),
+      });
       return open;
     },
   };
@@ -99,6 +155,7 @@ vi.mock("../src/sim/outs.js", async (importOriginal) => {
   return {
     ...real,
     drillGainOf: (...a: Parameters<typeof real.drillGainOf>) => (H.noGain ? 0 : real.drillGainOf(...a)),
+    drillDefenderOf: (...a: Parameters<typeof real.drillDefenderOf>) => (H.nobodyOn ? undefined : real.drillDefenderOf(...a)),
     spentBranch: (...a: Parameters<typeof real.spentBranch>) => {
       const branch = real.spentBranch(...a);
       H.spent.push({ rolls: a[1], branch, tick: H.tick });
@@ -138,7 +195,21 @@ vi.mock("../src/sim/sight.js", async (importOriginal) => {
   class SightBook extends real.SightBook {
     override alarmsDue(...a: Parameters<InstanceType<typeof real.SightBook>["alarmsDue"]>) {
       H.tick = a[0];
+      H.dueList = a[1];
       return super.alarmsDue(...a);
+    }
+    override topOfTickLooks(...a: Parameters<InstanceType<typeof real.SightBook>["topOfTickLooks"]>) {
+      H.top = a[0];
+      return super.topOfTickLooks(...a);
+    }
+    override sees(rusher: import("@ff/contracts").PlayerId): boolean {
+      if (H.sight !== undefined && H.pickTick !== undefined && H.top > H.pickTick + 1e-9) return H.sight === "ALL";
+      return super.sees(rusher);
+    }
+    override registeredOf<T extends { readonly rusher: import("@ff/contracts").PlayerId }>(threats: readonly T[]): T[] {
+      const out = super.registeredOf(threats);
+      H.registered = { whole: threats as unknown as readonly import("../src/resolve/pocketMovement.js").ClimbLaneThreat[], ids: out.map((t) => String(t.rusher)) };
+      return out;
     }
   }
   return { ...real, SightBook };
@@ -261,6 +332,8 @@ interface Devices {
   readonly shutFor?: number;
   readonly lane?: boolean;
   readonly noGain?: boolean;
+  readonly nobodyOn?: boolean;
+  readonly sight?: "NONE" | "ALL";
 }
 interface Played extends Step7Play {
   readonly qb: PlayerState;
@@ -278,7 +351,13 @@ function play(tunables: Tunables, build: Build, seed: string, devices: Devices =
   H.shutFor = devices.shutFor;
   H.lane = devices.lane;
   H.noGain = devices.noGain ?? false;
+  H.nobodyOn = devices.nobodyOn ?? false;
+  H.sight = devices.sight;
+  H.pickTick = undefined;
+  H.top = -1;
   H.tick = -1;
+  H.dueList = undefined;
+  H.registered = undefined;
   H.ranks = [];
   H.forks = [];
   H.lanes = [];
@@ -297,6 +376,8 @@ function play(tunables: Tunables, build: Build, seed: string, devices: Devices =
     H.shutFor = undefined;
     H.lane = undefined;
     H.noGain = false;
+    H.nobodyOn = false;
+    H.sight = undefined;
   }
 }
 
@@ -676,17 +757,42 @@ function showsOption(p: Played, pick: Pick, option: HemmedOption, where: string)
   }
 }
 
+/** The men he won a dodge against before `tick` (an `arrival_contest` CHECK on `:dodge` with band QB_DODGES), by id. */
+function dodgedBefore(events: readonly MatchEventEnvelope[], tick: number): Set<string> {
+  return new Set(
+    events.flatMap((e) => {
+      const c = checkOf(e);
+      const at = tickOfEvent(e);
+      return c?.checkKind === "arrival_contest" && c.band === "QB_DODGES" && /:dodge$/.test(c.roll?.rngLabel ?? "") && at !== undefined && at < tick
+        ? [String(c.actors[0])]
+        : [];
+    }),
+  );
+}
+
 /**
  * LANE's reads of his lane after the pick: each on a later tick than the last, never on a tick of must act or an
  * alarm, and never on a tick that ran a contest before it (a shut read's tick ran none; his run's tick only after
- * his run, a caught escape's).
+ * his run, a caught escape's). Each read is of the men he has registered (R21 options-1): the list LANE reads is the
+ * list `registeredOf` returned for the tick's own whole list, in its order, each man he won a dodge against before
+ * the tick (by the stream) marked BEHIND and no other; counted, the reads on which a man he has not registered is on
+ * the tick's whole list, those on which such a man would shut his lane, those after a won dodge, and those with a
+ * man he dodged on the list.
  */
-function readsAfter(p: Played, pick: Pick, run: ReturnType<typeof escapesOf>[number] | undefined, where: string): void {
+function readsAfter(p: Played, pick: Pick, run: ReturnType<typeof escapesOf>[number] | undefined, where: string, label = "lane reads"): void {
   const busy = new Set([...ticksOf(p.events, "movement"), ...ticksOf(p.events, "alarm")]);
   const contests = contestTicks(p.events);
   for (const l of p.lanes) {
     expect(l.tick, where).toBeGreaterThan(pick.tick);
     expect(busy.has(l.tick), `${where} t${l.tick}`).toBe(false);
+    expect(l.sameTick, `${where} t${l.tick}: registeredOf was last given the tick's whole list`).toBe(true);
+    const dodged = dodgedBefore(p.events, l.tick);
+    expect(l.list, `${where} t${l.tick}`).toEqual((l.registered ?? []).map((rusher) => ({ rusher, behind: dodged.has(rusher) })));
+    count(`${label}: read`);
+    if (l.unregistered.length > 0) count(`${label}: an unregistered man on the tick's list`);
+    if (l.own && l.wholeOpen === false) count(`${label}: an unregistered man would shut it`);
+    if (dodged.size > 0) count(`${label}: a read after a won dodge`);
+    if (l.list.some((t) => t.behind)) count(`${label}: a man he dodged on the list`);
     if (run !== undefined && l.open && l.tick === run.tick) {
       const before = p.events.slice(0, run.index).filter((e) => tickOfEvent(e) === l.tick && checkOf(e)?.checkKind === "arrival_contest");
       expect(before.length, `${where} t${l.tick}`).toBe(0);
@@ -932,6 +1038,7 @@ const forcedPicks = memo((tree: Tree): PickRef[] => {
   for (const [fixture, build] of tree.shape.fixtures) {
     for (let i = 0; i < FORCED_SEEDS; i++) {
       const seed = seedOf(fixture, i);
+      count(`forced ${tree.name}: plays`);
       if (pickOf(play(tree.tunables, build, seed).events) !== undefined) out.push({ fixture, build, seed });
     }
   }
@@ -951,7 +1058,9 @@ describe("ADR-089 step 7, 2.14: each option of the hemmed-in pick, forced on eve
         count(`forced THROWAWAY ${tree.shape.name}`);
       }
       expect(counted(`forced THROWAWAY ${tree.shape.name}`)).toBe(forcedPicks(tree).length);
-      // MEASURED on these plays (`step7/build/logs/part-2.14/measure/run4/measure.log`): 176 picks on J0's tree of 7,800 plays, 178 on H0's of 8,400.
+      expect(counted(`forced ${tree.name}: plays`)).toBe(FORCED_SEEDS * tree.shape.fixtures.length);
+      // MEASURED on these plays (`step7/build/logs/part-2.15/measure/run4/measure.log`): 176 picks on J0's tree of 7,800 plays, 178 on H0's of 8,400, the plays
+      // counted and asserted just above.
       expect(forcedPicks(tree).length).toBeGreaterThan(0);
     }
   });
@@ -1080,18 +1189,17 @@ describe("ADR-089 step 7, 2.14: each option of the hemmed-in pick, forced on eve
     expect(FORCED_TREES.reduce((n, t) => n + [1, 2, 3].reduce((m, k) => m + counted(`shut ${k} must act while waiting, then runs ${t.shape.name}`), 0), 0)).toBeGreaterThan(0);
   });
 
-  it("LANE with his own lane: he runs at the first read on which no registered threat shuts it, under the play's climb-lane rule; runs after two climbs, where the climb lane is shut", { timeout: 300_000 }, () => {
+  it("LANE with his own lane: he runs at the first read on which no registered threat shuts it, under the play's climb-lane rule, reading the men he has registered (a man he has not registered on the tick's list shuts nothing); runs after two climbs, where the climb lane is shut", { timeout: 300_000 }, () => {
     for (const tree of FORCED_TREES) {
       for (const h of forcedPicks(tree)) {
         const where = `${tree.name} ${h.seed}`;
         const p = play(tree.tunables, h.build, h.seed, { only: "LANE" });
         const pick = mustPick(p.events, where);
         const { run } = showsOption(p, pick, "LANE", where);
-        readsAfter(p, pick, run, where);
-        for (const l of p.lanes) {
-          expect(l.open, where).toBe(l.own);
-          expect(l.rule, where).toBe(tree.tunables.pocket.climbLane ?? "INTERIOR");
-        }
+        // Each read is of the registered list, BEHIND marks and all (`readsAfter`); no device is set here, so the
+        // lane's answer is the module's own on that list.
+        readsAfter(p, pick, run, where, `own lane reads ${tree.shape.name}`);
+        for (const l of p.lanes) expect(l.rule, where).toBe(tree.tunables.pocket.climbLane ?? "INTERIOR");
         if (run === undefined) {
           expect(p.lanes.every((l) => !l.open), where).toBe(true);
           continue;
@@ -1107,8 +1215,48 @@ describe("ADR-089 step 7, 2.14: each option of the hemmed-in pick, forced on eve
       // MEASURED on these plays (`step7/build/logs/part-2.14/measure/run4/measure.log`): 166 runs on J0's tree and 171 on H0's; 4 after two climbs,
       // all on H0's.
       expect(counted(`own lane runs ${tree.shape.name}`)).toBeGreaterThan(0);
+      // MEASURED on these plays (`step7/build/logs/part-2.15/measure/run4/measure.log`): 166 reads on J0's tree and 171 on H0's, on none of them a man he has
+      // not registered on the tick's whole list and on none a man he dodged on his list (one read, on H0's tree, came
+      // after a won dodge, that man no longer on the tick's list).
+      expect(counted(`own lane reads ${tree.shape.name}: read`)).toBeGreaterThan(0);
     }
     expect(FORCED_TREES.reduce((n, t) => n + counted(`own lane run after two climbs ${t.shape.name}`), 0)).toBeGreaterThan(0);
+  });
+
+  it("LANE reads only the men he has registered, BEHIND marks and all (R21 options-1), with a test device after the pick: with nobody counted registered his list is empty and his lane open at his first read, though a man on the tick's whole list would shut it; with every man counted registered, his list is the tick's whole list", { timeout: 300_000 }, () => {
+    for (const tree of FORCED_TREES) {
+      for (const sight of ["NONE", "ALL"] as const) {
+        for (const h of forcedPicks(tree)) {
+          const where = `${tree.name} sight ${sight} ${h.seed}`;
+          const p = play(tree.tunables, h.build, h.seed, { only: "LANE", sight });
+          const pick = mustPick(p.events, where);
+          const { run } = showsOption(p, pick, "LANE", where);
+          // Each read is of the list registeredOf returned, with the BEHIND marks the stream's dodges give (`readsAfter`).
+          readsAfter(p, pick, run, where, `sight ${sight} ${tree.shape.name}`);
+          for (const l of p.lanes) {
+            if (sight === "NONE") {
+              // Nobody registered: an empty list, open; his first read is his run.
+              expect([l.list, l.own], where).toEqual([[], true]);
+            } else {
+              // Everybody registered: the tick's whole list.
+              expect(l.unregistered, where).toEqual([]);
+            }
+          }
+          if (sight === "NONE" && p.lanes.length > 0) expect(run?.tick, where).toBe(p.lanes[0]?.tick);
+        }
+        expect(counted(`sight ${sight} ${tree.shape.name}: read`)).toBeGreaterThan(0);
+      }
+    }
+    // MEASURED on these plays (`step7/build/logs/part-2.15/measure/run4/measure.log`): with nobody counted registered, 166 reads on J0's tree and 176 on
+    // H0's, a man he has not registered on the tick's whole list on 9, all on H0's tree, and on 3 of them that man
+    // would shut his lane; with every man counted registered, 166 and 171 reads, on none a man he dodged on his list
+    // (one read, on H0's tree, came after a won dodge, that man no longer on the tick's list), so no play here tells
+    // LANE's list with its BEHIND marks from the same list without them. Mutants (`step7/build/logs/part-2.15/mutants`):
+    // LANE handed the tick's whole list fails this test (run1/lane-swap); the marks dropped where the picks' list is
+    // built pass this file and fail pocketSidestep and pocketStepUp (run1/pick-nobehind, run2), and dropped from
+    // LANE's list alone pass (run1/lane-nobehind), for the reason just given.
+    expect(FORCED_TREES.reduce((n, t) => n + counted(`sight NONE ${t.shape.name}: an unregistered man on the tick's list`), 0)).toBeGreaterThan(0);
+    expect(FORCED_TREES.reduce((n, t) => n + counted(`sight NONE ${t.shape.name}: an unregistered man would shut it`), 0)).toBeGreaterThan(0);
   });
 
   /** DRILL against the same play with the drill's gain read as 0, on `tunables`, counted under `label`. */
@@ -1142,6 +1290,23 @@ describe("ADR-089 step 7, 2.14: each option of the hemmed-in pick, forced on eve
           count(`${label}: exact ${position}`);
         }
       }
+      // R21 options-4: a receiver with no rep (one whose rep has not resolved, outside the drill's order, or a man in
+      // its order with nobody on him) takes no steps, so his openness at the next read is the same in both plays;
+      // counted apart, those with no coverage CHECK before the pick.
+      const repped = new Set(reps.map((r) => String(r.actors[0])));
+      const coveredBefore = new Set(
+        real.events.slice(0, pick.index).flatMap((x) => {
+          const c = checkOf(x);
+          return c?.checkKind === "man_coverage" || c?.checkKind === "zone_coverage" ? [String(c.actors[0])] : [];
+        }),
+      );
+      for (const route of startOf(real.events).offense.routes) {
+        const receiver = String(route.receiver);
+        if (repped.has(receiver)) continue;
+        expect(opennessAt(real.events, receiver, next), `${where} ${receiver}, no rep`).toBe(opennessAt(flat.events, receiver, next));
+        count(`${label}: no rep, the same`);
+        if (!coveredBefore.has(receiver)) count(`${label}: no rep, no coverage CHECK before the pick, the same`);
+      }
     }
   }
 
@@ -1154,6 +1319,43 @@ describe("ADR-089 step 7, 2.14: each option of the hemmed-in pick, forced on eve
     expect(sum("exact IN_FRONT") + sum("at the floor IN_FRONT")).toBeGreaterThan(0);
     expect(sum("exact TRAILING") + sum("at the floor TRAILING")).toBeGreaterThan(0);
     expect(sum("exact EVEN") + sum("at the floor EVEN")).toBeGreaterThan(0);
+    // MEASURED on these plays (`step7/build/logs/part-2.15/measure/run4/measure.log`), over both trees: a route receiver with no rep read the same at the
+    // next read in both plays 8 times, 6 on J0's tree and 2 on H0's, each with no coverage CHECK before the pick. No
+    // man in the drill's order has nobody on him on these plays, so the mutant that gives such a man TRAILING's steps
+    // passes this test (`step7/build/logs/part-2.15/mutants/run1/drill-plus20/run.log`); the next test's device fails it.
+    expect(sum("no rep, the same")).toBeGreaterThan(0);
+    expect(sum("no rep, no coverage CHECK before the pick, the same")).toBeGreaterThan(0);
+  });
+
+  it("DRILL with nobody on any receiver (a test device): QB_DECISION HOLD with no rep on the pick's tick, and no receiver's openness moves at the next read, against the same play with the drill's gain read as 0 (P24.3's HOLD with no rep; R21 options-4)", { timeout: 300_000 }, () => {
+    for (const tree of FORCED_TREES) {
+      for (const h of forcedPicks(tree)) {
+        const where = `${tree.name} nobody on ${h.seed}`;
+        const real = play(tree.tunables, h.build, h.seed, { only: "DRILL", nobodyOn: true });
+        const flat = play(tree.tunables, h.build, h.seed, { only: "DRILL", nobodyOn: true, noGain: true });
+        const pick = mustPick(real.events, where);
+        // No rep: no drill CHECK at all on the pick's tick, and the HOLD comes right after the pick, on its tick.
+        const hold = real.events[pick.index + 1];
+        expect([choiceOf(hold), hold === undefined ? undefined : tickOfEvent(hold)], where).toEqual(["HOLD", pick.tick]);
+        expect(real.events.some((e) => checkOf(e)?.checkKind === "scramble_drill" && tickOfEvent(e) === pick.tick), where).toBe(false);
+        // One play through the HOLD, and no drillBump: every receiver's next read as with the gain read as 0.
+        expect(normalized(real.events.slice(0, pick.index + 2)), where).toBe(normalized(flat.events.slice(0, pick.index + 2)));
+        const next = nextTick(pick.tick);
+        if (!real.events.some((e) => e.event.type === "TICK" && tickOfEvent(e) === next)) {
+          count(`nobody on ${tree.shape.name}: play ended on the pick's tick`);
+          continue;
+        }
+        for (const route of startOf(real.events).offense.routes) {
+          const receiver = String(route.receiver);
+          expect(opennessAt(real.events, receiver, next), `${where} ${receiver}`).toBe(opennessAt(flat.events, receiver, next));
+          count(`nobody on ${tree.shape.name}: a receiver's next read the same`);
+        }
+        count(`nobody on ${tree.shape.name}: HOLD with no rep`);
+      }
+      // MEASURED on these plays (`step7/build/logs/part-2.15/measure/run4/measure.log`): HOLD with no rep on all 176 picks on J0's tree and all 178 on H0's,
+      // with 528 and 534 receivers' next reads the same.
+      expect(counted(`nobody on ${tree.shape.name}: HOLD with no rep`)).toBeGreaterThan(0);
+    }
   });
 
   it("DRILL on the same trees with no decay a tick (a test value): the burst steps read exactly, TRAILING, EVEN and IN_FRONT", { timeout: 300_000 }, () => {

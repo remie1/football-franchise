@@ -35,7 +35,9 @@
  *   forced or clean, so once a `scramble` CHECK is drawn ESCAPE is offered at no later pick
  *   (`rankResponses`' `escapeAvailable` at the forced pick, the clean pick's `escapeOffered` at the
  *   call site). On a clean expiry with his move used or not offered and his escape spent, the clean
- *   pick offers nothing, and the call site runs the answer's branch.
+ *   pick offers nothing, and the call site runs the answer's branch. ADR-089 step 7 (2.14): on
+ *   `pocket.feel.hemmed` the first such tick takes the hemmed-in pick instead, whose LANE or FORCE is a
+ *   second escape roll, counted apart and never through `escapeLeft` (`sim/passPlay.ts`, plan §2.14).
  * - **2.4 Pursuer speed and Mobility's weight** (`cardSidesAtSnap`, `breakSide`, `escapeTermsOf`;
  *   AM-13 `pursuit`, CHOSEN): the escape target gains `round((S - 70) / 5)`, S the highest Speed
  *   among the card rushers on the side he breaks to, live or blocked (0, and nobody read, when that
