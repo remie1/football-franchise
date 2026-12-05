@@ -87,7 +87,9 @@
  *    `STEP7_SECOND_GRADING_IDS` (J0W, J0MW, JFW, J2W, J2RW, J10W, J11W to J27W, JF4W to JF9W, JF10W,
  *    JF11W and H0W; plan §13.2) are played by the relocated 5b's command, under its own plan, so no
  *    run list of this build takes them. Both lists are in `ArmId` and `ALL_ARM_IDS`, and 7 is in
- *    `ARM_STEPS`, so that AM-16's base map and AM-19's name arms of this build. Since K1,
+ *    `ARM_STEPS`, so that AM-16's base map and AM-19's name arms of this build; the three
+ *    second-grading pairs AM-19 adds to AM-8's 5b pairs (H0W against F0, J0W and JFW against H0W)
+ *    are `STEP7_SECOND_GRADING_BASES`, which the 5b preflight reads. Since K1,
  *    `STEP7_ARM_DEFS` defines each step-7 arm (plan §5.1 to §5.3): its outs block, its sight and feel
  *    parts, its registration's readings, the answers it is played under, its base, its clauses, the
  *    probes' overrides (`STEP7_PROBE_RATINGS`, J24's trait grant among them), J0M's and JFM's mirror
@@ -500,6 +502,24 @@ export const STEP7_SECOND_GRADING_IDS = [
   "H0W",
 ] as const;
 export type Step7SecondGradingId = (typeof STEP7_SECOND_GRADING_IDS)[number];
+
+/**
+ * The second grading's bases a guard map reads (AM-19, `filing.md` §6.1 and §6.2; step-7 plan §7.5,
+ * §13.2): H0W (step 6's build at the winning clock) against F0, and J0W and JFW (step 7's first half
+ * and full build at the winning clock) each against H0W, as step 7 grades J0 and JF against H0
+ * (AM-16). AM-19 restates AM-8's 5b pairs (F5 against D1, F0 against F5, whose bases step 5's own
+ * definitions hold, `step5ArmDef`) with these three, which no step-5 definition holds, so the 5b
+ * preflight reads them here (`preflightStep5`). The arms themselves stay refused by name
+ * (`step7ArmRefusal`; a graded 5b run refuses a map that names them, `step5SecondGradingRefusal`)
+ * until the second grading's harness is built with the relocated 5b's plan. The second grading's
+ * other arms are printed against their bases by that harness, under its own plan, and are not here.
+ */
+export const STEP7_SECOND_GRADING_BASES: Readonly<Partial<Record<Step7SecondGradingId, ArmId>>> = Object.freeze({ H0W: "F0", J0W: "H0W", JFW: "H0W" });
+
+/** The base `STEP7_SECOND_GRADING_BASES` gives an arm of the second grading, or `undefined` for any other id. */
+export function step7SecondGradingBase(id: string): ArmId | undefined {
+  return isStep7SecondGradingId(id) ? STEP7_SECOND_GRADING_BASES[id] : undefined;
+}
 
 /**
  * Every arm id of this build: step 1's, step 2's, step 3's and step 4's, then step 5's, then step 6's

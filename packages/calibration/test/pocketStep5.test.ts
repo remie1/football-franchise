@@ -8,8 +8,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { AMENDMENTS_PATH, amendmentsAtStep, amendmentsDigest, loadAmendments } from "../src/pocket/amendments.js";
-import { STEP5A_RUN_IDS, type ArmId } from "../src/pocket/arms.js";
+import { AMENDMENTS_PATH, amendmentsAtStep, amendmentsDigest, amendmentsProblems, loadAmendments } from "../src/pocket/amendments.js";
+import { STEP5A_RUN_IDS, STEP7_SECOND_GRADING_BASES, step7ArmRefusal, step7SecondGradingBase, type ArmId } from "../src/pocket/arms.js";
 import { FILED_PATH } from "../src/pocket/bands.js";
 import type { SeedSet } from "../src/pocket/corpus.js";
 import { loadFiled } from "../src/pocket/filed.js";
@@ -40,6 +40,7 @@ import {
   step5GateRefusal,
   step5GateState,
   step5MeasuresOf,
+  step5SecondGradingRefusal,
   STEP5_DIRTY_REFUSAL,
   STEP5_GRID_IDS,
   STEP5_GUARD_CLOCK,
@@ -106,9 +107,14 @@ describe("step 5's pins, preflight and gate", () => {
     expect(a.bases).toEqual({ E9: "E0" });
     expect(a.freshBases).toEqual(["E0"]);
     expect(a.skipEqualDials).toBe(true);
+    expect(a.secondGrading).toEqual([]);
     const b = preflightStep5("5b", FILED, AMEND).guard;
+    expect(b.am8).toBe("AM-8");
     expect(b.readings).toBe("AM-10");
     expect(b.bases).toEqual({ F5: "D1", F0: "F5" });
+    expect(b.secondGrading).toEqual([]);
+    expect(step5SecondGradingRefusal(a)).toBeUndefined();
+    expect(step5SecondGradingRefusal(b)).toBeUndefined();
     expect(() => preflightStep5("5a", FILED, AMEND, { pin: "fnv1a:00000000" })).toThrow(/^ADR-089 step 5a: refused before anything plays: the half's view of the amendments file digests to fnv1a:3f9478eb, not the pin fnv1a:00000000/);
     expect(() => preflightStep5("5b", FILED, AMEND, { pin: null })).toThrow(/is not pinned/);
   });
@@ -201,6 +207,161 @@ describe("step 5's pins, preflight and gate", () => {
     expect(existsSync(parent)).toBe(false);
     expect(() => runStep5({ half: "5a", cacheParent: parent, filedPath: FILED, amendmentsPath: AMEND, env: { ...ENV, dirty: true }, gate: OPEN })).toThrow(STEP5_DIRTY_REFUSAL);
     expect(existsSync(parent)).toBe(false);
+  });
+});
+
+type Json = Record<string, unknown>;
+
+/** The message `f` throws, or a marker when it throws nothing. */
+function messageOf(f: () => unknown): string {
+  try {
+    f();
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  }
+  return "(nothing thrown)";
+}
+
+/** The committed amendments file, cut before AM-18 if it holds one, as plain JSON (the committed file is only read). */
+function cutBefore18(): Json & { entries: Json[] } {
+  const j = JSON.parse(readFileSync(AMEND, "utf8")) as Json & { entries: Json[] };
+  const at = j.entries.findIndex((e) => e["id"] === "AM-18");
+  if (at >= 0) j.entries = j.entries.slice(0, at);
+  return j;
+}
+
+/** AM-19's map as `filing.md` §6.2 files it: AM-8's 5b pairs restated, with three of step 7's second grading. */
+const AM19_PAIRS: Readonly<Record<string, string>> = Object.freeze({ F5: "D1", F0: "F5", H0W: "F0", J0W: "H0W", JFW: "H0W" });
+
+/**
+ * A stand-in of FL2's file (`filing.md` §5.2 and §6.2, the fields the preflight reads): AM-1 to AM-17
+ * as committed, a stand-in AM-18 that reads at 7 and 5b, and AM-19 copied from AM-12 (every other rule
+ * value of AM-19 is AM-12's, §6.3) with `pairs` as its 5b map, F0 and H0W played fresh where the map
+ * holds them as bases (the validator takes a fresh base only from the rule's maps), and AM-12's
+ * exception on the generated league's seed set 2 restated.
+ */
+function fl2StandIn(pairs: Readonly<Record<string, string>> = AM19_PAIRS): Json & { entries: Json[] } {
+  const j = cutBefore18();
+  j.entries.push({
+    id: "AM-18",
+    name: "a stand-in AM-18, for the 5b preflight's tests",
+    filedBeforeStep: "7",
+    steps: ["7", "5b"],
+    supersedes: [],
+    untouched: [],
+    defaults: [],
+    adrLines: [948],
+    cites: [],
+    record: "a stand-in record",
+    reason: "a stand-in entry in a test's copy of the amendments file; the committed file is only read",
+    ownersWord: null,
+    rule: {},
+  });
+  const am19 = JSON.parse(JSON.stringify(j.entries.find((e) => e["id"] === "AM-12"))) as Json;
+  am19["id"] = "AM-19";
+  am19["filedBeforeStep"] = "7";
+  am19["steps"] = ["5b"];
+  const rule = am19["rule"] as Json;
+  rule["bases"] = { "5b": { ...pairs } };
+  rule["freshBases"] = Object.fromEntries(["F0", "H0W"].filter((b) => Object.values(pairs).includes(b)).map((b) => [b, "played fresh (a stand-in)"]));
+  j.entries.push(am19);
+  return j;
+}
+
+let standIns = 0;
+/** Writes `json` to a new file in the scratch folder; returns its path and its 5b view's digest, the pin a test passes. */
+function standInFile(json: Json): { readonly path: string; readonly pin: string } {
+  standIns += 1;
+  const path = join(scratch, `fl2-stand-in-${String(standIns)}.json`);
+  writeFileSync(path, JSON.stringify(json));
+  return { path, pin: amendmentsDigest(amendmentsAtStep(loadAmendments(path, loadFiled(FILED)), "5b")) };
+}
+
+describe("the 5b preflight reads AM-19's map (step-7 plan §10.1 item 6, filing.md §6.1), on stand-ins of FL2's file", () => {
+  it("the second grading's table holds AM-19's three pairs and nothing else: H0W against F0, J0W and JFW each against H0W", () => {
+    expect(STEP7_SECOND_GRADING_BASES).toEqual({ H0W: "F0", J0W: "H0W", JFW: "H0W" });
+    expect(Object.isFrozen(STEP7_SECOND_GRADING_BASES)).toBe(true);
+    expect(step7SecondGradingBase("H0W")).toBe("F0");
+    expect(step7SecondGradingBase("J0W")).toBe("H0W");
+    expect(step7SecondGradingBase("JFW")).toBe("H0W");
+    // The second grading's other arms are printed against their bases by its own harness, so they have none here; nor has an arm of steps 5 to 7, or an id of no arm.
+    for (const id of ["J0MW", "J2W", "J2RW", "J10W", "JF11W", "H0", "J0", "JF", "F0", "F5", "D1", "X9"]) expect(step7SecondGradingBase(id)).toBeUndefined();
+  });
+
+  it("accepts AM-19's five pairs at 5b, AM-8's two read from step 5's definitions and the three new ones from that table; 5a's view and map do not move", () => {
+    const j = fl2StandIn();
+    expect(amendmentsProblems(j, loadFiled(FILED))).toEqual([]);
+    const { path, pin } = standInFile(j);
+    // The stand-in's 5b view is not the committed one, so FL2 moves STEP5B_AMENDMENTS_PIN.
+    expect(pin).not.toBe(STEP5B_AMENDMENTS_PIN);
+    expect(messageOf(() => preflightStep5("5b", FILED, path))).toMatch(/^ADR-089 step 5b: refused before anything plays: the half's view of the amendments file digests to fnv1a:[0-9a-f]{8}, not the pin /);
+    const b = preflightStep5("5b", FILED, path, { pin }).guard;
+    expect(b.am8).toBe("AM-19");
+    expect(b.readings).toBe("AM-10");
+    expect(b.digest).toBe(pin);
+    expect(b.bases).toEqual(AM19_PAIRS);
+    expect(b.secondGrading).toEqual(["H0W", "J0W", "JFW"]);
+    expect(b.freshBases).toEqual(["F0", "H0W"]);
+    expect(b.skipEqualDials).toBe(true);
+    expect(b.lines).toEqual({ zLeague: 2, zClass: 3, zSetSE0: 0 });
+    // AM-18 and AM-19 are filed before step 7, so 5a's view holds neither: its pin and AM-8's 5a map stand.
+    const a = preflightStep5("5a", FILED, path).guard;
+    expect(a.digest).toBe(STEP5A_AMENDMENTS_PIN);
+    expect(a.am8).toBe("AM-8");
+    expect(a.bases).toEqual({ E9: "E0" });
+    expect(a.secondGrading).toEqual([]);
+    expect(step5SecondGradingRefusal(a)).toBeUndefined();
+  });
+
+  it("refuses a pair outside both tables, naming the base this build's arm reads, or undefined when neither table holds one", () => {
+    const filing = loadFiled(FILED);
+    const cases: readonly (readonly [Readonly<Record<string, string>>, string])[] = [
+      // An arm of the second grading whose base the table does not hold.
+      [{ ...AM19_PAIRS, J2RW: "H0W" }, "J2RW against H0W, and this build's arm against undefined"],
+      // A second-grading pair against a base that is not the table's (JFW against J0W is the chain filing.md §6.4 considered and did not file).
+      [{ ...AM19_PAIRS, H0W: "F5" }, "H0W against F5, and this build's arm against F0"],
+      [{ ...AM19_PAIRS, JFW: "J0W" }, "JFW against J0W, and this build's arm against H0W"],
+      // Step 6's and step 7's own arms are graded by their own steps' maps, never at 5b.
+      [{ ...AM19_PAIRS, H0: "F5" }, "H0 against F5, and this build's arm against undefined"],
+      [{ ...AM19_PAIRS, J0: "H0" }, "J0 against H0, and this build's arm against undefined"],
+      // AM-8's pairs are still read from step 5's own definitions.
+      [{ ...AM19_PAIRS, F0: "D1" }, "F0 against D1, and this build's arm against F5"],
+    ];
+    for (const [pairs, why] of cases) {
+      const j = fl2StandIn(pairs);
+      expect(amendmentsProblems(j, filing)).toEqual([]);
+      const { path, pin } = standInFile(j);
+      expect(messageOf(() => preflightStep5("5b", FILED, path, { pin }))).toBe(`ADR-089 step 5b: refused before anything plays: AM-19's step-5b base map reads ${why}`);
+    }
+  });
+
+  it("a graded 5b run on AM-19's map refuses the second grading's arms by name, after the gate and before anything plays: no cache is made, and the owner's Wait is printed first", () => {
+    const { path, pin } = standInFile(fl2StandIn());
+    const guard = preflightStep5("5b", FILED, path, { pin }).guard;
+    const named = (["H0W", "J0W", "JFW"] as const).map((id) => step7ArmRefusal(id) ?? `${id} (not refused)`);
+    for (const [i, id] of (["H0W", "J0W", "JFW"] as const).entries()) {
+      expect(named[i]).toBe(`${id} is one of step 7's second grading's arms, named in this build but not yet defined (ADR-089 step 7, plan §13.2): played at the winning clock by the relocated 5b's command, under its own plan`);
+    }
+    const refusal = `ADR-089 step 5b: refused before anything plays: AM-19's step-5b map pairs step 7's second grading's arms H0W, J0W and JFW, which only the second grading's harness, built with the relocated 5b's plan, plays and grades: ${named.join("; ")}. Nothing has played and no cache was made`;
+    expect(step5SecondGradingRefusal(guard)).toBe(refusal);
+    expect(step5SecondGradingRefusal({ half: "5b", am8: "AM-19", secondGrading: ["H0W"] })).toBe(
+      `ADR-089 step 5b: refused before anything plays: AM-19's step-5b map pairs step 7's second grading's arm H0W, which only the second grading's harness, built with the relocated 5b's plan, plays and grades: ${named[0]!}. Nothing has played and no cache was made`,
+    );
+    const parent = join(scratch, "second-grading");
+    const play = (): never => {
+      throw new Error("an arm was played");
+    };
+    // With the gate open the run is refused by name, whatever arms or shard it asks for.
+    for (const extra of [{}, { arms: ["F5"] as ArmId[] }, { shard: { index: 2, count: 3 } }]) {
+      expect(messageOf(() => runStep5({ half: "5b", cacheParent: parent, filedPath: FILED, amendmentsPath: path, env: ENV, gate: OPEN, preflight: { pin }, play, ...extra }))).toBe(refusal);
+    }
+    expect(existsSync(parent)).toBe(false);
+    // This build's gate holds 5b by the owner's Wait, which is refused first.
+    expect(messageOf(() => runStep5({ half: "5b", cacheParent: parent, filedPath: FILED, amendmentsPath: path, env: ENV, preflight: { pin }, play }))).toMatch(/^ADR-089 step 5b: refused before anything plays \(the gate, plan §9 item 10\): step 5b is held by the owner's word/);
+    expect(existsSync(parent)).toBe(false);
+    // The command line and the plan refuse the three ids before any preflight: none is an arm of step 5b's run.
+    expect(messageOf(() => parsePocketArgs(["--step", "5b", "--arms", "H0W"], "/"))).toMatch(/^--arms: H0W is not an arm \(step 5b's: /);
+    expect(messageOf(() => planStep5("5b", { arms: ["JFW"] as ArmId[] }))).toMatch(/^--arms: JFW is not in step 5b's run \(D1, /);
   });
 });
 
