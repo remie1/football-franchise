@@ -66,10 +66,13 @@
  *
  * ADR-089 step 7, 2.12 and 2.13 (P-18; step-7 plan §8.1): every function export of `sim/feel.ts`, the feel's module,
  * is wrapped the same way, twenty-seven in all: 2.12's twenty (his guess) and 2.13's seven (his feel for the tackle
- * box: `boxBand`, `boxDialsOf`, `boxFeelAt`, `boxLineTwentieths`, `boxRatingAttr`, `boxRng` and `drawBoxFeel`), which
- * have no call site until the hemmed-in pick is built (plan §2.14), so no rule set calls them, and a tree that turns
- * his feel for the box on (it must carry the hemmed-in pick) is refused at the play's start before any feel function
- * runs. The pass play reads nine of 2.12's twenty from outside the module: the dials once a play
+ * box: `boxBand`, `boxDialsOf`, `boxFeelAt`, `boxLineTwentieths`, `boxRatingAttr`, `boxRng` and `drawBoxFeel`). Of
+ * the seven, `boxFeelAt` is the one export a call site will read, at the hemmed-in pick (plan §2.14), which is not
+ * built, so it has no call site yet and a tree that turns his feel for the box on (it must carry the hemmed-in pick)
+ * is refused at the play's start before any feel function runs; the other six are reached only inside the module
+ * (`drawBoxFeel` and `boxDialsOf` inside `boxFeelAt`; `boxRatingAttr`, `boxLineTwentieths`, `boxRng` and `boxBand`
+ * inside `drawBoxFeel`), so their spies stay at no call and their work is counted from each `box_feel` record once
+ * one is drawn. The pass play reads nine of 2.12's twenty from outside the module: the dials once a play
  * (`guessDialsOf`), the book's rule once a book (`guessRuleOf`) and its draw once a `:feel` record (`drawFeel`), must
  * act's part at its two call sites (`mustActByGuess`) and the man who sets it (`mustActSetterByGuess`), the SIDESTEP
  * window and its bound in tenths (`guessesWithin`, `wholeTenths`), D36's order (`guessOrderKey`) and D15's SET_OFF and
@@ -232,7 +235,8 @@ vi.mock("../src/sim/sight.js", async (importOriginal) => {
   };
 });
 
-// ADR-089 step 7, 2.12 (P-18): every function export of the feel module (his guess), counted.
+// ADR-089 step 7, 2.12 and 2.13 (P-18): every function export of the feel module (his guess, 2.12, and his feel for the
+// tackle box, 2.13), counted.
 vi.mock("../src/sim/feel.js", async (importOriginal) => {
   const real = await importOriginal<typeof import("../src/sim/feel.js")>();
   return Object.fromEntries(
@@ -440,12 +444,15 @@ const STEP7_INNER_SPY_TABLE = [
 ] as const;
 const STEP7_INNER_SPIES = STEP7_INNER_SPY_TABLE.map(([, f]) => vi.mocked(f as unknown as (...args: never[]) => unknown));
 
-/** ADR-089 step 7, 2.12 (P-18): every export of `sim/feel.ts` that is a function, by name. */
+/** ADR-089 step 7, 2.12 and 2.13 (P-18): every export of `sim/feel.ts` that is a function, by name. */
 const FEEL_SPY_TABLE: readonly (readonly [string, (...args: never[]) => unknown])[] = Object.entries(feelModule as Record<string, unknown>)
   .flatMap(([name, f]) => (typeof f === "function" ? [[name, f as (...args: never[]) => unknown] as const] : []))
   .sort(([a], [b]) => a.localeCompare(b));
 const FEEL_SPIES = FEEL_SPY_TABLE.map(([, f]) => vi.mocked(f));
-/** 2.13's seven: his feel for the tackle box, read only at the hemmed-in pick (plan §2.14), which is not built, so none has a call site. */
+/**
+ * 2.13's seven: his feel for the tackle box. `boxFeelAt` is the one a call site will read, at the hemmed-in pick (plan
+ * §2.14), which is not built, so it has no call site yet; the other six are reached only inside the module.
+ */
 const BOX_FEEL_FUNCTIONS: readonly string[] = ["boxBand", "boxDialsOf", "boxFeelAt", "boxLineTwentieths", "boxRatingAttr", "boxRng", "drawBoxFeel"];
 /** The nine the pass play reads from outside the module (`sim/sight.ts`, `sim/passPlay.ts`, `sim/contactTick.ts`, `sim/outs.ts`). */
 const FEEL_READ: readonly string[] = [

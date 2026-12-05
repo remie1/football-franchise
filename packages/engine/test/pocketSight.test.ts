@@ -1207,9 +1207,9 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
     }
     // Since 2.9 every sight part is built, since 2.12 his guess under the looks (`pocketFeel.test.ts` has its refusals
     // under every other registration) and since 2.13 his feel for the tackle box (`pocketBoxFeel.test.ts`), under either
-    // tackle-box answer, which assertStep7Built refuses under no registration: `pocketRulesOf` holds it to the hemmed-in
-    // pick, which has no call site yet. What is still refused by name is the feel's other parts (2.14 and 2.15),
-    // whatever the registration: the hemmed-in pick first, with the box feel beside it or not.
+    // tackle-box answer, which assertStep7Built refuses under none of the registrations: `pocketRulesOf` holds it to the
+    // hemmed-in pick, which is not built, so the feel has no call site yet. What is still refused by name is the feel's
+    // other parts (2.14 and 2.15), whatever the registration: the hemmed-in pick first, with the box feel beside it or not.
     for (const boxRating of ["POCKET_FEEL", "AWARENESS"] as const) {
       const box: FeelTunables = { guess: "TRUTH", boxFeel: "FEEL", boxRating, boxChance: FEEL_FILED.boxChance! };
       for (const sight of [undefined, {}, SIGHT_J10, J0_TUNABLES.pocket.sight!]) expect(() => assertStep7Built(sight, box), boxRating).not.toThrow();

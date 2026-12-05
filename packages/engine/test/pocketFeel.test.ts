@@ -42,15 +42,19 @@
  *    withheld and by name under ONE_ROLL (W12(a)), FIRST_LOOK and no registration, the recorder untouched.
  * 7. Must act reads his guess, shown in play at both sites (R19 tests-1), on H0's tree (c10 5, PER_RUSHER;
  *    on the shape-S tree must act never reads it): plan 2.12's test, holding into a registered man's arrival
- *    falls from pocketFeel 30 to 70 under TO_THE_TENTH where J0 has none; and a pin of each site, with every
- *    man's miss fixed through the seam, the plays that first part from J0 at the tick's own must act and at
- *    the rebuild after a contact (`rebuiltTick`). Each pin fails when its site alone reads the truth: the
- *    two mutants' diffs and their failing logs are kept under `step7/build/logs/part-2.13/mutants/`.
+ *    falls from pocketFeel 30 to 70 under TO_THE_TENTH where J0 has none, J0 counted on the zero-miss play
+ *    (J0's stream event for event, with J0's registrations as `:feel` records; R20 r19-1), where a registered
+ *    man stands inside the half second at a decision on some plays, so the control can fail; and a pin of
+ *    each site, with every man's miss fixed through the seam, the plays that first part from J0 at the
+ *    tick's own must act and at the rebuild after a contact (`rebuiltTick`). Each pin fails when its site
+ *    alone reads the truth: the two mutants' diffs and their failing logs are kept under
+ *    `step7/build/logs/part-2.13/mutants/`.
  *
  * Ratings are named by registry id (pocketFeel). The counts each test asserts a floor for are MEASURED on
- * these seeds and books (2026-12-05, `step7/build/logs/part-2.12/measure/run3/measure.log`, and for section
- * 7 and the determinism test `step7/build/logs/part-2.13/measure/run2/measure.log`; the step-7 build notes
- * part-2.12 and part-2.13 keep the counting commands).
+ * these seeds and books (2026-12-05, `step7/build/logs/part-2.12/measure/run3/measure.log`, for section 7's
+ * pins and the determinism test `step7/build/logs/part-2.13/measure/run2/measure.log`, and for section 7's
+ * plan test `step7/build/logs/part-2.14/measure/run2/measure.log`; the step-7 build notes part-2.12, part-2.13
+ * and part-2.14 keep the counting commands).
  */
 import { describe, expect, it, vi } from "vitest";
 
@@ -1232,25 +1236,27 @@ interface HoldIntoArrival {
   readonly tick: number;
   readonly rusher: string;
 }
+/** A decision tick on which a man he has registered stands inside must act's half second, the man, and the decision's index. */
+interface RegisteredInside extends HoldIntoArrival {
+  readonly at: number;
+}
 /**
- * The ticks in the pocket on which he holds into a registered man's arrival: he takes no action on the tick
- * (its decision is HOLD), a man he has registered by then (the `:feel` for that man drawn before that
- * decision, and the last look at that man before it not a miss, since a man who came round behind is
- * unregistered until a look registers him again) has a true time left within must act's half second,
- * 0 < t10 <= c10 by that man's latest `RUSH_THREAT` before the decision, and that man arrives before the
- * quarterback next acts. Read by the truth, must act would have moved him on that tick.
+ * The ticks in the pocket with a decision (the tick's `QB_DECISION`) on which a man he has registered by then (the
+ * `:feel` for that man drawn before that decision, and the last look at that man before it not a miss, since a man
+ * who came round behind is unregistered until a look registers him again) has a true time left within must act's
+ * half second, 0 < t10 <= c10 by that man's latest `RUSH_THREAT` before the decision. Read by the truth, must act
+ * moves him on such a tick.
  */
-function holdsIntoArrival(play: Step7Play, c10: number): readonly HoldIntoArrival[] {
+function registeredInsideHalf(play: Step7Play, c10: number): readonly RegisteredInside[] {
   const events = play.events;
   const ticks = ticksOf(events);
   const feltAt = new Map<string, number>();
   for (const r of play.records) if (r.kind === "pocketFeel" && !feltAt.has(String(r.payload.actors[1]))) feltAt.set(String(r.payload.actors[1]), r.at.seq);
-  const holds: HoldIntoArrival[] = [];
+  const inside: RegisteredInside[] = [];
   for (const tick of events.flatMap((e) => (e.event.type === "TICK" ? [e.event.payload.tick] : []))) {
     const first = ticks.indexOf(tick);
     // Out of the pocket from his pursuit or scramble on.
     if (events.slice(0, first).some((e) => e.event.type === "QB_PURSUIT" || (e.event.type === "QB_DECISION" && e.event.payload.choice === "SCRAMBLE"))) break;
-    if (events.some((e, k) => ticks[k] === tick && actsOn(e))) continue;
     const at = events.findIndex((e, k) => ticks[k] === tick && e.event.type === "QB_DECISION");
     if (at === -1) continue;
     const decisionSeq = events[at]!.seq;
@@ -1264,12 +1270,27 @@ function holdsIntoArrival(play: Step7Play, c10: number): readonly HoldIntoArriva
       if (lastLook?.kind === "pocketSense" && lastLook.payload.band === "MISSED") continue;
       const t10 = trueTenths(e.event.payload.etaTick, tick);
       if (t10 <= 0 || t10 > c10) continue;
-      for (const x of events.slice(at + 1)) {
-        if (actsOn(x)) break;
-        if (x.event.type === "RUSH_THREAT" && String(x.event.payload.rusher) === rusher && x.event.payload.state === "ARRIVED") {
-          holds.push({ tick, rusher });
-          break;
-        }
+      inside.push({ tick, rusher, at });
+    }
+  }
+  return inside;
+}
+/**
+ * The ticks in the pocket on which he holds into a registered man's arrival: a tick of `registeredInsideHalf` on
+ * which he takes no action (its decision is HOLD) and on which that man arrives before the quarterback next acts.
+ * Read by the truth, must act would have moved him on that tick.
+ */
+function holdsIntoArrival(play: Step7Play, c10: number): readonly HoldIntoArrival[] {
+  const events = play.events;
+  const ticks = ticksOf(events);
+  const holds: HoldIntoArrival[] = [];
+  for (const { tick, rusher, at } of registeredInsideHalf(play, c10)) {
+    if (events.some((e, k) => ticks[k] === tick && actsOn(e))) continue;
+    for (const x of events.slice(at + 1)) {
+      if (actsOn(x)) break;
+      if (x.event.type === "RUSH_THREAT" && String(x.event.payload.rusher) === rusher && x.event.payload.state === "ARRIVED") {
+        holds.push({ tick, rusher });
+        break;
       }
     }
   }
@@ -1278,30 +1299,64 @@ function holdsIntoArrival(play: Step7Play, c10: number): readonly HoldIntoArriva
 
 /**
  * Plan 2.12's test (plan.md:286, :293), counted once: fixture plays on H0's tree at pocketFeel 30 and 70, J0 and
- * JF1 on the same seed. `j0` counts J0's plays with a hold into the arrival; `jf1` at each rating counts JF1's plays
- * with one on a tick on which J0, on the same seed, acts (so J0 acted before that arrival).
+ * JF1 on the same seed. `jf1` at each rating counts JF1's plays with a hold into the arrival on a tick on which J0,
+ * on the same seed, acts (so J0 acted before that arrival). J0 itself is counted on the zero-miss play (R20 r19-1):
+ * J0's own records carry no `:feel`, so a hold could never be found on them, while the zero-miss play is J0's
+ * stream event for event (section 6) with J0's registrations as `:feel` records. J0 reads no pocketFeel (only
+ * `sim/feel.ts` does), so J0 is one stream a seed at both ratings (`j0Unlike` counts the seeds where it is not) and
+ * is counted once a seed (`j0Plays`): `j0` the zero-miss plays with a hold into the arrival, `j0Inside` those with
+ * a decision tick on which a registered man stands inside the half second, where a hold could be found, and
+ * `zeroUnlike` the zero-miss plays that are not J0's stream.
  */
-let holdCountsMemo: { readonly j0: number; readonly jf1: Readonly<Record<30 | 70, number>>; readonly plays: number } | undefined;
+let holdCountsMemo:
+  | {
+      readonly j0: number;
+      readonly j0Inside: number;
+      readonly j0Plays: number;
+      readonly j0Unlike: number;
+      readonly zeroUnlike: number;
+      readonly jf1: Readonly<Record<30 | 70, number>>;
+      readonly plays: number;
+    }
+  | undefined;
 function holdCounts(): NonNullable<typeof holdCountsMemo> {
   if (holdCountsMemo !== undefined) return holdCountsMemo;
   let j0Holds = 0;
+  let j0Inside = 0;
+  let j0Plays = 0;
+  let j0Unlike = 0;
+  let zeroUnlike = 0;
   let plays = 0;
   const jf1 = { 30: 0, 70: 0 };
   for (const [fixture, build] of H0_FIXTURES) {
     for (let i = 0; i < MUST_ACT_SEEDS; i++) {
       const seed = `s7-feel-${fixture}-${i}`;
+      const j0At: Partial<Record<30 | 70, { readonly state: MatchGameState; readonly calls: PlayCalls; readonly play: Step7Play }>> = {};
       for (const rating of [30, 70] as const) {
         const { state, calls } = build();
         const s = withQbRatings(state, { pocketFeel: rating });
         const j0 = playS7(s, withDeclaredAlignments(s, calls, H0_J0), seed, H0_J0);
         const jf = playS7(s, withDeclaredAlignments(s, calls, H0_JF1), seed, H0_JF1);
         plays += 1;
-        if (holdsIntoArrival(j0, H0_C10).length > 0) j0Holds += 1;
+        j0At[rating] = { state: s, calls, play: j0 };
         if (holdsIntoArrival(jf, H0_C10).some((h) => actsOnTick(j0.events, h.tick))) jf1[rating] += 1;
       }
+      const at30 = j0At[30]!;
+      if (!same(at30.play.events, j0At[70]!.play.events)) j0Unlike += 1;
+      H.zero = true;
+      let zero: Step7Play;
+      try {
+        zero = playS7(at30.state, withDeclaredAlignments(at30.state, at30.calls, H0_JF1), seed, H0_JF1);
+      } finally {
+        H.zero = false;
+      }
+      j0Plays += 1;
+      if (!same(zero.events, at30.play.events)) zeroUnlike += 1;
+      if (holdsIntoArrival(zero, H0_C10).length > 0) j0Holds += 1;
+      if (registeredInsideHalf(zero, H0_C10).length > 0) j0Inside += 1;
     }
   }
-  holdCountsMemo = { j0: j0Holds, jf1, plays };
+  holdCountsMemo = { j0: j0Holds, j0Inside, j0Plays, j0Unlike, zeroUnlike, jf1, plays };
   return holdCountsMemo;
 }
 
@@ -1365,11 +1420,17 @@ describe("ADR-089 step 7, 2.12: must act reads his guess, at the tick and at the
     expect(H0_JF1.pocket.feel?.missSize).toEqual(FEEL_CURVE);
   });
 
-  it("holding into the arrival falls as pocketFeel rises under TO_THE_TENTH, where J0 has none (plan 2.12's test, on H0's tree)", { timeout: 600_000 }, () => {
+  it("holding into the arrival falls as pocketFeel rises under TO_THE_TENTH, where J0 has none: J0 counted on its zero-miss play, which is J0's stream with J0's registrations as :feel records, on some of which a registered man stands inside the half second at a decision (plan 2.12's test, on H0's tree)", { timeout: 600_000 }, () => {
     const counts = holdCounts();
     expect(counts.plays).toBe(2 * MUST_ACT_SEEDS * H0_FIXTURES.length);
-    // MEASURED on these plays (`step7/build/logs/part-2.13/measure/run2/measure.log`): J0 0 of 11,200 (5,600
-    // at each rating); JF1 9 of 5,600 at pocketFeel 30 and 4 of 5,600 at 70.
+    // One J0 stream a seed at both ratings, and its zero-miss play is that stream, event for event.
+    expect(counts.j0Plays).toBe(MUST_ACT_SEEDS * H0_FIXTURES.length);
+    expect(counts.j0Unlike).toBe(0);
+    expect(counts.zeroUnlike).toBe(0);
+    // MEASURED on these plays (`step7/build/logs/part-2.14/measure/run2/measure.log`): J0 0 of 5,600 (one
+    // stream a seed), with a registered man inside the half second at a decision on 313 of them; JF1
+    // 9 of 5,600 at pocketFeel 30 and 4 of 5,600 at 70.
+    expect(counts.j0Inside).toBeGreaterThan(0);
     expect(counts.j0).toBe(0);
     expect(counts.jf1[70]).toBeGreaterThan(0);
     expect(counts.jf1[30]).toBeGreaterThan(counts.jf1[70]);

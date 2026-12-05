@@ -582,8 +582,9 @@ export interface SightReads<T extends ArrivalClock> {
   readonly registered: readonly T[];
   /**
    * Must act's first minimum (`mustActThreat`): the nearest registered threat's time to arrival, `undefined` when he
-   * has registered none. 2.12: under his guess neither must-act site reads it; both read `registered` by his guess
-   * (`sim/feel.ts`'s `mustActByGuess`, in whole tenths by the integer test), every threat's minimum unchanged.
+   * has registered none. 2.12: under his guess neither must-act site reads it; the tick reads `registered` by his
+   * guess and the rebuild after a shed reads its own registered list (`sim/contactTick.ts`'s `rebuiltTick`), each
+   * through `sim/feel.ts`'s `mustActByGuess`, in whole tenths by the integer test; every threat's minimum unchanged.
    */
   readonly minTtaRegistered: number | undefined;
   /**

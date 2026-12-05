@@ -3907,7 +3907,10 @@ export type GuessReading = "TRUTH" | "POCKET_FEEL";
 /** 2.12: how a reader compares his guess; `TO_THE_TENTH` is AM-21's filed reading (CHOSEN, shown, not asked). */
 export type GuessTick = "TO_THE_TENTH" | "AT_MOST_HALF";
 
-/** 2.12 and 2.13: a size by pocketFeel, straight lines between 30, 50 and 70 and held beyond. */
+/**
+ * 2.12 and 2.13: a curve by a rating (2.12's miss size by pocketFeel; 2.13's wrong-feel chance by the rating
+ * `boxRating` names), straight lines between 30, 50 and 70 and held beyond.
+ */
 export interface FeelCurve {
   readonly at30: 0.33;
   readonly at50: 0.25;
