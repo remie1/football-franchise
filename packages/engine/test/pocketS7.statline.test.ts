@@ -202,10 +202,13 @@ describe("ADR-089 step 7: the statline reads nothing step 7 adds", () => {
       }
     }
     console.log(`2.11 statline at rest, ${plays().length} plays: ${JSON.stringify(Object.fromEntries(Object.entries(counts).sort()))}`);
-    // MEASURED (2026-12-06, step7/build/logs/engine-docs/commitC/measure/statline-1.log:7): 3,240 plays; 1,414 looks,
-    // 960 guesses, 72 feels for the box, 36 slides, 213 sidesteps, 364 alarm picks, 82 contact choices, 72 hemmed-in
-    // picks, 121 dodges won and 92 lost, 121 DELAYED publications naming a dodge; no call at rest on these seeds. Each
-    // floor is about half its count (CHOSEN): a corpus cut in half, or a part that stops firing, fails it.
+    // MEASURED (2026-12-06, step7/build/logs/engine-docs/commitC/final/statline.log:23, on e82bc83's tree; the same
+    // counts as the first measure, commitC/measure/statline-1.log:7, whose last line gives the status of tail, the
+    // command its run was piped into, not of the run, in which one assert, since dropped, failed): 3,240 plays;
+    // 1,414 looks, 960 guesses, 72 feels for the box, 36 slides, 213 sidesteps, 364 alarm picks, 82 contact choices,
+    // 72 hemmed-in picks, 121 dodges won and 92 lost, 121 DELAYED publications naming a dodge; no call at rest on
+    // these seeds. Each floor is about half its count (CHOSEN): a corpus cut in half, or a part that stops firing,
+    // fails it.
     const FLOORS: Readonly<Record<string, number>> = {
       pocketSense: 700,
       pocketFeel: 480,
@@ -250,7 +253,8 @@ describe("ADR-089 step 7: the statline reads nothing step 7 adds", () => {
       }
     }
     console.log(`2.11 statline dodges: ${JSON.stringify(seen)}`);
-    // MEASURED (statline-1.log:9): 121 won, 92 lost, 63 of the lost sacked at the contest after. Floors about half (CHOSEN).
+    // MEASURED (commitC/final/statline.log:26, as above): 121 won, 92 lost, 63 of the lost sacked at the contest after.
+    // Floors about half (CHOSEN).
     expect(seen.won).toBeGreaterThan(60);
     expect(seen.connected).toBeGreaterThan(46);
     expect(seen.sacked).toBeGreaterThan(30);
@@ -270,8 +274,8 @@ describe("ADR-089 step 7: the statline reads nothing step 7 adds", () => {
       expect(resultOf(events), where).toBe(0);
     }
     console.log(`2.11 statline hemmed-in throwaways: ${JSON.stringify(seen)}`);
-    // MEASURED (statline-1.log:11): 78 throwaways at the pick, none called (each had a route at its break on these
-    // seeds; a called one is the next test's). The floor is about half (CHOSEN).
+    // MEASURED (commitC/final/statline.log:29, as above): 78 throwaways at the pick, none called (each had a route at
+    // its break on these seeds; a called one is the next test's). The floor is about half (CHOSEN).
     expect(seen.thrown).toBeGreaterThan(39);
   });
 
@@ -298,7 +302,8 @@ describe("ADR-089 step 7: the statline reads nothing step 7 adds", () => {
       expect(reduceStatlines(other), where).toEqual(lines);
     }
     console.log(`2.11 statline grounding calls: ${JSON.stringify(seen)}`);
-    // MEASURED (statline-1.log:13): 80 called, 77 flagged, a PENALTY_OPTION on each flag. Floors about half (CHOSEN).
+    // MEASURED (commitC/final/statline.log:32, as above): 80 called, 77 flagged, a PENALTY_OPTION on each flag. Floors
+    // about half (CHOSEN).
     expect(seen.called).toBeGreaterThan(40);
     expect(seen.flagged).toBeGreaterThan(38);
     expect(seen.options).toBe(seen.flagged);
@@ -368,8 +373,9 @@ describe("ADR-089 step 7: a legacy or pocket-1.s1 to s6 game's StatLines stay as
       digests[name] = fnv1a(JSON.stringify(result.statlines));
     }
     console.log(`2.11 statline digests: ${JSON.stringify(digests)}`);
-    // MEASURED (2026-12-06, step7/build/logs/engine-docs/commitC/measure/statline-1.log:21), on the base's engine source
-    // (no file under packages/engine/src or packages/contracts differed from 649e8cf: measure/src-at-base.log).
+    // MEASURED (2026-12-06, step7/build/logs/engine-docs/commitC/measure/statline-1.log:21, its last line aside, as at
+    // the first count above), on the base's engine source (no file under packages/engine/src or packages/contracts
+    // differed from 649e8cf: measure/src-at-base.log); the same digests on e82bc83's tree, commitC/final/statline.log:35.
     expect(digests).toEqual({
       legacy: "fnv1a:ce3444c5",
       "s1 (SW)": "fnv1a:c51a3400",
