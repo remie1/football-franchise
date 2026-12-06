@@ -3,7 +3,7 @@
  * the stream says; these check the wording, where each line lands, and that nothing is invented.
  */
 import { describe, expect, it } from "vitest";
-import type { MatchEvent } from "@ff/contracts";
+import type { AttrId, MatchEvent, PenaltyEnforcement, PlayerId, PlayId, ResultTier, RollDetail, TeamId } from "@ff/contracts";
 import { readBoxScore } from "../src/boxScore.js";
 import { readDriveChart } from "../src/driveChart.js";
 import type { GameFile } from "../src/gameFile.js";
@@ -145,12 +145,13 @@ describe("the pocket fix's new kinds (ADR-089 §9)", () => {
     expect(changed.events.length).toBe(FIXTURE.events.length + 5);
   });
 
-  it("render without throwing; the play log words the QB_HIT (ADR-089 P7) and nothing else moves", () => {
+  it("render without throwing; the play log words the QB_HIT (ADR-089 P7) and, from step 7, the slide (P14), and nothing else moves", () => {
     expect(() => buildPlayLog(changed)).not.toThrow();
     const before = buildPlayLog(FIXTURE);
     const after = buildPlayLog(changed);
-    // Play 1's THROWING hit is worded; play 2's ARRIVAL is the sacker's own, so its line stands.
-    expect(after.drives[0]!.lines[1]!.text).toBe("Ada Quinn complete to Wes Reed for 25 yards, hit as he threw by Dez Edge, pocket collapsing.");
+    // Play 1's slide (no direction here) and THROWING hit are worded; play 2's ARRIVAL is the sacker's own, and its
+    // SIDESTEP has no dodge to tell how it went (the step-7 describe below has both), so its line stands.
+    expect(after.drives[0]!.lines[1]!.text).toBe("Ada Quinn complete to Wes Reed for 25 yards, slid the pocket, hit as he threw by Dez Edge, pocket collapsing.");
     expect(after.drives[0]!.lines[2]!.text).toBe(before.drives[0]!.lines[2]!.text);
     const withoutP1 = (log: typeof before) => log.drives.map((d) => d.lines.filter((l) => l.playId !== "p1"));
     expect(withoutP1(after)).toEqual(withoutP1(before));
@@ -443,5 +444,389 @@ describe("ADR-089 step 6 in the play log: the failed-scramble sack and the out-o
     expect(line("t2").text).toBe("Ada Quinn throws it away.");
     // A throwaway is neither a sack nor a rush.
     expect([ids("t0"), ids("t1"), ids("t2")]).toStrictEqual([{}, {}, {}]);
+  });
+});
+
+// ADR-089 step 7 (P13 to P15 and P21 to P24 in contracts): what the play log says of the pocket's new
+// moves and of the grounding call. Typed as contracts have them and built in the order the engine
+// writes them (read from `passPlay.ts`, `sim/grounding.ts`, `rulebook/enforce.ts` and the engine's
+// step-7 tests, never imported); each play whole, from its PLAY_START to its PLAY_RESULT, put before
+// the fixture's first DRIVE_END.
+describe("ADR-089 step 7 in the play log: the slide, the sidestep, the hemmed-in throwaway and the grounding flag", () => {
+  type Check = Extract<MatchEvent, { type: "CHECK" }>["payload"];
+  type Threat = Extract<MatchEvent, { type: "RUSH_THREAT" }>["payload"];
+  type Hit = Extract<MatchEvent, { type: "QB_HIT" }>["payload"];
+  type Decision = Extract<MatchEvent, { type: "QB_DECISION" }>["payload"];
+  const G = FIXTURE.events[0]!.event.gameId;
+  const [qb, de, fs, cb, wr, te] = ["qb", "de", "fs", "cb", "wr", "te"].map((id) => id as PlayerId) as [PlayerId, PlayerId, PlayerId, PlayerId, PlayerId, PlayerId];
+  const OFFENSE = "t:01" as TeamId;
+  const DEFENSE = "t:00" as TeamId;
+  const [agility, awareness, poise, pocketFeel] = ["agility", "awareness", "poise", "pocketFeel"].map((id) => id as AttrId) as [AttrId, AttrId, AttrId, AttrId];
+
+  /** A play's id and the root its labels fork from: `game:<gameId>/play:<n>`. */
+  interface Play {
+    readonly id: PlayId;
+    readonly root: string;
+  }
+  const play = (id: string, n: number): Play => ({ id: id as PlayId, root: `game:${String(G)}/play:${n}` });
+  /** A tick as every step-7 label writes it, to the tenth (`t2.0`). */
+  const t = (tick: number): string => `t${tick.toFixed(1)}`;
+  const on = (p: Play, tick: number) => ({ gameId: G, playId: p.id, tick });
+  const start = (p: Play, ballOn: number): MatchEvent => ({
+    type: "PLAY_START",
+    gameId: G,
+    playId: p.id,
+    payload: {
+      kind: "PASS_PLAY_V1",
+      situation: { down: 2, distance: 10, ballOn, clockSeconds: 700 },
+      offense: { team: OFFENSE, call: "Spot Option", quarterback: qb },
+      defense: { team: DEFENSE, call: "Cover 1" },
+    },
+  });
+  const tickAt = (p: Play, tick: number): MatchEvent => ({ type: "TICK", ...on(p, tick), payload: { tick } });
+  /** A d100 as the engine rolls one: the face, each modifier, and the total they make. */
+  const d100 = (raw: number, rngLabel: string, modifiers: { source: string; value: number }[] = []): RollDetail => ({
+    die: "d100",
+    raw,
+    total: modifiers.reduce((sum, m) => sum + m.value, raw),
+    modifiers,
+    rngLabel,
+  });
+  const check = (p: Play, tick: number, payload: Check): MatchEvent => ({ type: "CHECK", ...on(p, tick), payload });
+  const threat = (p: Play, tick: number, payload: Threat): MatchEvent => ({ type: "RUSH_THREAT", ...on(p, tick), payload });
+  const decide = (p: Play, tick: number, payload: Decision): MatchEvent => ({ type: "QB_DECISION", ...on(p, tick), payload });
+  const hit = (p: Play, tick: number, payload: Hit): MatchEvent => ({ type: "QB_HIT", ...on(p, tick), payload });
+  const result = (p: Play, tick: number, yards: number): MatchEvent => ({ type: "PLAY_RESULT", ...on(p, tick), payload: { yards, turnover: false, clockRunoff: 4 } });
+  /** His decision to throw, the THROW naming its accuracy roll, and the catch naming its own. */
+  const pass = (p: Play, tick: number, target: PlayerId, caught: boolean, releaseSeconds?: number): MatchEvent[] => [
+    decide(p, tick, { choice: "THROW", target, tier: "SUCCESS" }),
+    { type: "THROW", ...on(p, tick), payload: { target, throwType: "BULLET", accuracyTier: "SUCCESS", rollRef: `${p.root}/throw`, ...(releaseSeconds === undefined ? {} : { releaseSeconds }) } },
+    { type: "CATCH_RESOLUTION", ...on(p, tick), payload: { receiver: target, catchType: "ROUTINE", openness: 55, rollRef: `${p.root}/catch`, caught } },
+  ];
+
+  const pickLabel = (p: Play, tick: number, which: "alarm" | "contact" | "hemmed", rusher?: PlayerId) =>
+    which === "hemmed" ? `${p.root}/movement/${t(tick)}:hemmed` : `${p.root}/movement/${t(tick)}/${rusher}:${which}`;
+  const boxLabel = (p: Play, tick: number) => `${p.root}/movement/${t(tick)}:box`;
+  const dodgeLabel = (p: Play, tick: number, rusher: PlayerId) => `${p.root}/rush/${t(tick)}/${rusher}:dodge`;
+  /** A look (P13): his d100 plus his awareness against 50; `:return` for a man who came round behind him. */
+  const look = (p: Play, tick: number, rusher: PlayerId, raw: number, band: string, tier: ResultTier, label: "sense" | "return" = "sense"): MatchEvent => {
+    const roll = d100(raw, `${p.root}/sight/${t(tick)}/${rusher}:${label}`, [{ source: "awareness (look)", value: 13 }]);
+    return check(p, tick, { checkKind: "pocket_sense", actors: [qb, rusher], roll, target: 50, tier, band, margin: roll.total - 50, testsAttrs: [awareness] });
+  };
+  /** His guess at a registered man's time (P22): one bare d100, his miss in percent as the margin, naming the look. */
+  const feel = (p: Play, tick: number, rusher: PlayerId, raw: number, miss: number, band: string, tier: ResultTier): MatchEvent =>
+    check(p, tick, {
+      checkKind: "pocket_feel",
+      actors: [qb, rusher],
+      roll: d100(raw, `${p.root}/sight/${t(tick)}/${rusher}:feel`),
+      tier,
+      band,
+      margin: miss,
+      testsAttrs: [pocketFeel],
+      rollRef: `${p.root}/sight/${t(tick)}/${rusher}:sense`,
+    });
+  /** His feel for the box (P22) on the hemmed-in pick's tick: one bare d100 on `:box` against 33. */
+  const boxFeel = (p: Play, tick: number, raw: number, band: string, tier: ResultTier): MatchEvent =>
+    check(p, tick, { checkKind: "box_feel", actors: [qb], roll: d100(raw, boxLabel(p, tick)), target: 33, tier, band, margin: raw - 33, testsAttrs: [pocketFeel] });
+  /** A step-7 pick (`pocket_movement`): his d100 plus poise and awareness against 50. */
+  const pick = (p: Play, tick: number, which: "alarm" | "contact" | "hemmed", raw: number, band: string, tier: ResultTier, o: { rusher?: PlayerId; rollRef?: string } = {}): MatchEvent => {
+    const roll = d100(raw, pickLabel(p, tick, which, o.rusher), [
+      { source: "Poise (pocket movement)", value: 12 },
+      { source: "Awareness (pocket movement)", value: 12 },
+    ]);
+    return check(p, tick, {
+      checkKind: "pocket_movement",
+      actors: [qb],
+      roll,
+      target: 50,
+      tier,
+      band,
+      margin: roll.total - 50,
+      testsAttrs: [poise, awareness],
+      ...(o.rollRef === undefined ? {} : { rollRef: o.rollRef }),
+    });
+  };
+  /** A SIDESTEP's dodge (P15): the rusher's d100 plus agility on `:dodge`, his first actor, against the quarterback's. */
+  const dodge = (p: Play, tick: number, rusher: PlayerId, raw: number, qbRaw: number, band: string, tier: ResultTier): MatchEvent => {
+    const roll = d100(raw, dodgeLabel(p, tick, rusher), [{ source: "Agility", value: 12 }]);
+    const opposedRoll = d100(qbRaw, `${p.root}/rush/${t(tick)}/${qb}:dodge:${rusher}`, [
+      { source: "Agility", value: 12 },
+      { source: "Awareness", value: 13 },
+    ]);
+    return check(p, tick, { checkKind: "arrival_contest", actors: [rusher, qb], roll, opposedRoll, target: 5, tier, band, margin: roll.total - opposedRoll.total, testsAttrs: [agility, awareness] });
+  };
+  /** A second arrival's contest: a bare d100 on `:contest2` against 15. */
+  const contest2 = (p: Play, tick: number, rusher: PlayerId, raw: number, band: "RUSHER_SACKS" | "QB_SHEDS", tier: ResultTier): MatchEvent =>
+    check(p, tick, { checkKind: "arrival_contest", actors: [rusher, qb], roll: d100(raw, `${p.root}/rush/${t(tick)}/${rusher}:contest2`), target: 15, tier, band, margin: raw - 15, testsAttrs: [] });
+  /** A drill rep at the hemmed-in pick's DRILL: the receiver's d100 against the man on him, naming the pick. */
+  const drillRep = (p: Play, tick: number, receiver: PlayerId, raw: number, band: string, tier: ResultTier): MatchEvent =>
+    check(p, tick, {
+      checkKind: "scramble_drill",
+      actors: [receiver, cb],
+      roll: d100(raw, `${p.root}/movement/${t(tick)}:drill:${receiver}`),
+      target: 50,
+      tier,
+      band,
+      margin: raw - 50,
+      testsAttrs: [],
+      rollRef: pickLabel(p, tick, "hemmed"),
+    });
+  const throwaway = (p: Play, tick: number, rollRef: string): MatchEvent => ({
+    type: "THROWAWAY",
+    ...on(p, tick),
+    payload: { cause: "POCKET_DURESS", rollRef, outsideTackleBox: false },
+  });
+  const deRep = (p: Play, etaTick = 2.5): Threat => ({ rusher: de, alignment: "EDGE", origin: "WON_REP", rollRef: `${p.root}/rush/de:rep/de:rush`, etaTick, state: "TRAVELLING", approach: "ARC" });
+  const fsRep = (p: Play, etaTick = 2.5): Threat => ({ rusher: fs, alignment: "INTERIOR", origin: "WON_REP", rollRef: `${p.root}/rush/fs:rep/fs:rush`, etaTick, state: "TRAVELLING", approach: "THROUGH" });
+
+  /**
+   * A wrong throwaway at the hemmed-in pick under CALL, in the engine's order (`callGrounding`): his feel
+   * for the box, the pick, its THROWAWAY, the FOUL at the line of scrimmage less his drop, the officials'
+   * look, and on a flag the defense's PENALTY_OPTION (a game event, no playId) and the PENALTY; the
+   * play's own result an incomplete pass.
+   */
+  const grounding = (p: Play, o: { ballOn: number; yardLine: number; flagged?: boolean; enforcement?: PenaltyEnforcement; withOption?: boolean }): MatchEvent[] => {
+    const flagged = o.flagged ?? true;
+    const hemmed = pickLabel(p, 3, "hemmed");
+    const raw = flagged ? 64 : 3;
+    return [
+      start(p, o.ballOn),
+      tickAt(p, 3),
+      boxFeel(p, 3, 20, "OUTSIDE", "FAILURE"),
+      pick(p, 3, "hemmed", 60, "SOUND", "DECISIVE_SUCCESS", { rollRef: boxLabel(p, 3) }),
+      decide(p, 3, { choice: "THROWAWAY" }),
+      throwaway(p, 3, hemmed),
+      { type: "FOUL", ...on(p, 3), payload: { kind: "INTENTIONAL_GROUNDING", player: qb, team: OFFENSE, when: "DURING_PLAY", yardLine: o.yardLine, rollRef: hemmed, flagged } },
+      check(p, 3, { checkKind: "official_sees", actors: [qb], roll: d100(raw, `${hemmed}/officials`), target: 6, tier: flagged ? "DOMINANT_SUCCESS" : "MARGINAL_FAILURE", margin: raw - 6, testsAttrs: [], rollRef: hemmed }),
+      ...(flagged && o.withOption !== false
+        ? [{ type: "COACH_DECISION", gameId: G, payload: { kind: "PENALTY_OPTION", rollRef: hemmed, authority: "COACH", team: DEFENSE, choice: "ACCEPT" } } satisfies MatchEvent]
+        : []),
+      ...(flagged
+        ? [{ type: "PENALTY", ...on(p, 3), payload: { kind: "INTENTIONAL_GROUNDING", player: qb, team: OFFENSE, rollRef: hemmed, freePlay: false, outcome: "ENFORCED", enforcement: o.enforcement! } } satisfies MatchEvent]
+        : []),
+      result(p, 3, 0),
+    ];
+  };
+  /** Loss of down and 10 yards from the previous spot, the rulebook's grounding enforcement away from the goal line. */
+  const TEN: PenaltyEnforcement = { safety: false, spot: "PREVIOUS_SPOT", yards: 10, halfTheDistance: false, down: "LOSS_OF_DOWN" };
+
+  // Ids the fixture does not use (its kickoffs are k1 and k2).
+  const K1 = play("slide-left", 71);
+  const K2 = play("slide-right", 72);
+  const K3 = play("dodge-won", 73);
+  const K4 = play("dodge-lost", 74);
+  const K5 = play("dodge-new-band", 75);
+  const U1 = play("step-up", 76);
+  const H1 = play("hemmed-drill", 77);
+  const A1 = play("alarm-throwaway", 78);
+  const C1 = play("contact-throwaway", 79);
+  const N1 = play("cut-throwaway", 80);
+  const [G1, G2, G3, G4, G5] = (["grounding-10", "grounding-unflagged", "grounding-half", "grounding-spot-of-pass", "grounding-safety"] as const).map((id, i) =>
+    play(id, 81 + i),
+  ) as [Play, Play, Play, Play, Play];
+
+  const PLAYS: readonly (readonly MatchEvent[])[] = [
+    // the alarm's slide left, then a pass released at 2.62s, hit as he threw
+    [
+      start(K1, 40),
+      tickAt(K1, 0.5),
+      threat(K1, 0.5, deRep(K1)),
+      threat(K1, 0.5, fsRep(K1)),
+      tickAt(K1, 1),
+      look(K1, 1, de, 55, "EARLY", "STRONG_SUCCESS"),
+      feel(K1, 1, de, 73, 12, "LONG", "SUCCESS"),
+      tickAt(K1, 1.5),
+      pick(K1, 1.5, "alarm", 55, "SOUND", "STRONG_SUCCESS", { rusher: de }),
+      decide(K1, 1.5, { choice: "SLIDE_POCKET", direction: "LEFT" }),
+      threat(K1, 1.5, { ...deRep(K1), etaTick: 3, state: "DELAYED" }),
+      tickAt(K1, 2.5),
+      hit(K1, 2.5, { qb, rusher: fs, phase: "THROWING", contactSeconds: 2.5, approach: "THROUGH", from: "FRONT", seen: false }),
+      ...pass(K1, 2.5, wr, true, 2.62),
+      result(K1, 2.5, 12),
+    ],
+    // the alarm's slide right, then an incompletion
+    [
+      start(K2, 40),
+      tickAt(K2, 0.5),
+      threat(K2, 0.5, deRep(K2)),
+      tickAt(K2, 1.5),
+      pick(K2, 1.5, "alarm", 50, "SOUND", "SUCCESS", { rusher: de }),
+      decide(K2, 1.5, { choice: "SLIDE_POCKET", direction: "RIGHT" }),
+      threat(K2, 1.5, { ...deRep(K2), etaTick: 3, state: "DELAYED" }),
+      tickAt(K2, 2.5),
+      ...pass(K2, 2.5, te, false),
+      result(K2, 2.5, 0),
+    ],
+    // the contact pick's sidestep, the dodge won: his DELAYED names the dodge, then his `:return` look; a completion
+    [
+      start(K3, 40),
+      tickAt(K3, 0.5),
+      threat(K3, 0.5, fsRep(K3, 2)),
+      tickAt(K3, 2),
+      threat(K3, 2, { ...fsRep(K3, 2), state: "ARRIVED" }),
+      pick(K3, 2, "contact", 40, "SOUND", "SUCCESS", { rusher: fs }),
+      decide(K3, 2, { choice: "SIDESTEP" }),
+      dodge(K3, 2, fs, 30, 61, "QB_DODGES", "DECISIVE_FAILURE"),
+      threat(K3, 2, { ...fsRep(K3, 2.5), rollRef: dodgeLabel(K3, 2, fs), state: "DELAYED" }),
+      look(K3, 2, fs, 45, "LATE", "SUCCESS", "return"),
+      tickAt(K3, 2.5),
+      ...pass(K3, 2.5, wr, true),
+      result(K3, 2.5, 8),
+    ],
+    // the alarm's sidestep, the dodge lost: he arrives and the second arrival's contest sacks him
+    [
+      start(K4, 40),
+      tickAt(K4, 0.5),
+      threat(K4, 0.5, deRep(K4)),
+      tickAt(K4, 2.5),
+      pick(K4, 2.5, "alarm", 20, "RUSHED", "FAILURE", { rusher: de }),
+      decide(K4, 2.5, { choice: "SIDESTEP" }),
+      dodge(K4, 2.5, de, 90, 20, "RUSHER_CONNECTS", "TOTAL_SUCCESS"),
+      threat(K4, 2.5, { ...deRep(K4), state: "ARRIVED" }),
+      contest2(K4, 2.5, de, 40, "RUSHER_SACKS", "DECISIVE_SUCCESS"),
+      hit(K4, 2.5, { qb, rusher: de, phase: "SACK", contactSeconds: 2.5, rollRef: `${K4.root}/rush/${t(2.5)}/de:contest2`, approach: "ARC", from: "SIDE", seen: true }),
+      result(K4, 2.5, -8),
+    ],
+    // a dodge banded as no contract has it (a newer file's), then an incompletion
+    [
+      start(K5, 40),
+      tickAt(K5, 2),
+      threat(K5, 2, { ...deRep(K5, 2), state: "ARRIVED" }),
+      pick(K5, 2, "contact", 50, "SOUND", "STRONG_SUCCESS", { rusher: de }),
+      decide(K5, 2, { choice: "SIDESTEP" }),
+      dodge(K5, 2, de, 50, 40, "BOTH_FALL", "TIE"),
+      tickAt(K5, 2.5),
+      ...pass(K5, 2.5, wr, false),
+      result(K5, 2.5, 0),
+    ],
+    // the step-up, its TRAVELLING published again on its tick, then a completion
+    [
+      start(U1, 40),
+      tickAt(U1, 0.5),
+      threat(U1, 0.5, deRep(U1, 3)),
+      tickAt(U1, 2),
+      decide(U1, 2, { choice: "STEP_UP" }),
+      threat(U1, 2, deRep(U1, 2.5)),
+      tickAt(U1, 2.5),
+      ...pass(U1, 2.5, wr, true),
+      result(U1, 2.5, 9),
+    ],
+    // the hemmed-in pick's DRILL (two reps, then HOLD), then a completion
+    [
+      start(H1, 40),
+      tickAt(H1, 3),
+      boxFeel(H1, 3, 80, "INSIDE", "DOMINANT_SUCCESS"),
+      pick(H1, 3, "hemmed", 60, "SOUND", "DECISIVE_SUCCESS", { rollRef: boxLabel(H1, 3) }),
+      drillRep(H1, 3, wr, 56, "IN_FRONT", "SUCCESS"),
+      drillRep(H1, 3, te, 30, "TRAILING", "STRONG_FAILURE"),
+      decide(H1, 3, { choice: "HOLD" }),
+      tickAt(H1, 3.5),
+      ...pass(H1, 3.5, wr, true),
+      result(H1, 3.5, 6),
+    ],
+    // the alarm's THROWAWAY
+    [
+      start(A1, 40),
+      tickAt(A1, 1.5),
+      pick(A1, 1.5, "alarm", 30, "RUSHED", "FAILURE", { rusher: de }),
+      decide(A1, 1.5, { choice: "THROWAWAY" }),
+      throwaway(A1, 1.5, pickLabel(A1, 1.5, "alarm", de)),
+      result(A1, 1.5, 0),
+    ],
+    // the contact pick's THROWAWAY: the decision, his hit as he gets there, then the act
+    [
+      start(C1, 40),
+      tickAt(C1, 2),
+      threat(C1, 2, { ...deRep(C1, 2), state: "ARRIVED" }),
+      pick(C1, 2, "contact", 30, "RUSHED", "FAILURE", { rusher: de }),
+      decide(C1, 2, { choice: "THROWAWAY" }),
+      hit(C1, 2, { qb, rusher: de, phase: "ARRIVAL", contactSeconds: 2, approach: "ARC", from: "SIDE", seen: true }),
+      throwaway(C1, 2, pickLabel(C1, 2, "contact", de)),
+      result(C1, 2, 0),
+    ],
+    // a THROWAWAY naming a `:hemmed` label with no CHECK of its play on it: no engine writes one (a cut stream)
+    [start(N1, 40), tickAt(N1, 3), decide(N1, 3, { choice: "THROWAWAY" }), throwaway(N1, 3, pickLabel(N1, 3, "hemmed")), result(N1, 3, 0)],
+    // the grounding call, each enforcement the rulebook gives it (rulebook/enforce.ts, as pocketGrounding.test.ts reads it):
+    // snapped at his own 30, thrown from his own 23, flagged: 10 yards
+    grounding(G1, { ballOn: 30, yardLine: 23, enforcement: TEN }),
+    // the same throw, not flagged
+    grounding(G2, { ballOn: 30, yardLine: 23, flagged: false }),
+    // snapped at his own 15, thrown from his own 8: half the distance, 7.5 yards
+    grounding(G3, { ballOn: 15, yardLine: 8, enforcement: { safety: false, spot: "PREVIOUS_SPOT", yards: 7.5, halfTheDistance: true, down: "LOSS_OF_DOWN" } }),
+    // snapped at the 50, thrown from his own 35: the spot of the pass, 15 yards back, is worse than 10
+    grounding(G4, { ballOn: 50, yardLine: 35, enforcement: { safety: false, spot: "PREVIOUS_SPOT", yards: 15, halfTheDistance: false, down: "LOSS_OF_DOWN" } }),
+    // snapped at his own 5, thrown from 2 yards deep in his own end zone: a safety
+    grounding(G5, { ballOn: 5, yardLine: -2, enforcement: { safety: true, spot: "SPOT_OF_FOUL", yards: 5 } }),
+  ];
+
+  function withPlays(file: GameFile, plays: readonly (readonly MatchEvent[])[]): GameFile {
+    const at = file.events.findIndex((e) => e.event.type === "DRIVE_END");
+    const added = plays.flat().map((event) => ({ seq: 0, at: file.events[0]!.at, event }));
+    return { ...file, events: [...file.events.slice(0, at), ...added, ...file.events.slice(at)].map((e, seq) => ({ ...e, seq })) };
+  }
+  const changed = withPlays(FIXTURE, PLAYS);
+  const lineIn = (file: GameFile, p: Play) => buildPlayLog(file).drives[0]!.lines.find((l) => l.playId === p.id)!;
+  const line = (p: Play) => lineIn(changed, p);
+  /** A line's sack and carry ids, each only when the line has the key (as the step-6 describe reads them). */
+  const ids = (p: Play) => {
+    const l = line(p);
+    return { ...("sack" in l ? { sack: l.sack } : {}), ...("carry" in l ? { carry: l.carry } : {}) };
+  };
+
+  it("words the slide from its SLIDE_POCKET, with its direction, after the release and before the hits", () => {
+    expect(line(K1)).toMatchObject({ text: "Ada Quinn complete to Wes Reed for 12 yards, ball out at 2.62s, slid the pocket left, hit as he threw by Finn Shaw.", tags: [] });
+    expect(line(K2)).toMatchObject({ text: "Ada Quinn incomplete, intended for Ty Ellis, slid the pocket right.", tags: [] });
+  });
+
+  it("words the sidestep from its dodge: a won dodge made the rusher miss, a lost one is a sidestep tried, a band it has no words for in its own name", () => {
+    expect(line(K3)).toMatchObject({ text: "Ada Quinn complete to Wes Reed for 8 yards, made Finn Shaw miss.", tags: [] });
+    expect(line(K4)).toMatchObject({ text: "Ada Quinn sacked by Dez Edge for a loss of 8, tried to sidestep Dez Edge.", tags: ["sack"] });
+    expect(ids(K4)).toStrictEqual({ sack: { passer: "qb", sacker: "de", yards: -8 } });
+    expect(line(K5).text).toBe("Ada Quinn incomplete, intended for Wes Reed, tried to sidestep Dez Edge (both fall).");
+    // A rated or second-arrival contest is no dodge: only the `:dodge` label is read as one.
+    expect([K3, K4, K5].map((p) => ids(p))).toStrictEqual([{}, { sack: { passer: "qb", sacker: "de", yards: -8 } }, {}]);
+  });
+
+  it("adds nothing for the step-up, the hemmed-in DRILL, the looks, his guesses or his feel for the box (the play detail's)", () => {
+    expect(line(U1).text).toBe("Ada Quinn complete to Wes Reed for 9 yards.");
+    expect(line(H1).text).toBe("Ada Quinn complete to Wes Reed for 6 yards.");
+    // Play 1 without its look and his guess reads as it did with them.
+    const bare = PLAYS[0]!.filter((e) => !(e.type === "CHECK" && (e.payload.checkKind === "pocket_sense" || e.payload.checkKind === "pocket_feel")));
+    expect(bare.length).toBe(PLAYS[0]!.length - 2);
+    expect(lineIn(withPlays(FIXTURE, [bare]), K1)).toEqual(line(K1));
+  });
+
+  it("calls a throwaway the hemmed-in pick chose hemmed in, by the pick its rollRef names; the alarm's and the contact pick's stay as before", () => {
+    expect(line(G2)).toMatchObject({ text: "Ada Quinn throws it away hemmed in.", tags: [] });
+    expect(line(A1)).toMatchObject({ text: "Ada Quinn throws it away.", tags: [] });
+    expect(line(C1)).toMatchObject({ text: "Ada Quinn throws it away, Dez Edge got to him.", tags: [] });
+    expect(line(N1)).toMatchObject({ text: "Ada Quinn throws it away.", tags: [] });
+    // A throwaway is neither a sack nor a rush.
+    expect([G2, A1, C1, N1].map((p) => ids(p))).toStrictEqual([{}, {}, {}, {}]);
+  });
+
+  it("words the grounding flag as every flag is worded, its ruling from its own fields; an unflagged foul and the officials' look add nothing", () => {
+    const away = "Ada Quinn throws it away hemmed in";
+    expect(line(G1)).toMatchObject({ text: `${away}. Penalty on Ada Quinn: Intentional grounding, 10 yards and loss of down, accepted.`, tags: ["penalty"] });
+    expect(line(G3).text).toBe(`${away}. Penalty on Ada Quinn: Intentional grounding, 7.5 yards (half the distance) and loss of down, accepted.`);
+    expect(line(G4).text).toBe(`${away}. Penalty on Ada Quinn: Intentional grounding, 15 yards and loss of down, accepted.`);
+    expect(line(G5)).toMatchObject({ text: `${away}. Penalty on Ada Quinn: Intentional grounding, safety.`, tags: ["penalty"] });
+    expect([G1, G3, G4, G5].map((p) => ids(p))).toStrictEqual([{}, {}, {}, {}]);
+  });
+
+  it("does not word the defense's PENALTY_OPTION: the log is the same with it or without it", () => {
+    const alone = withPlays(FIXTURE, [grounding(G1, { ballOn: 30, yardLine: 23, enforcement: TEN, withOption: false })]);
+    const decided = withPlays(FIXTURE, [grounding(G1, { ballOn: 30, yardLine: 23, enforcement: TEN })]);
+    expect(decided.events.length).toBe(alone.events.length + 1);
+    expect(buildPlayLog(decided)).toEqual(buildPlayLog(alone));
+  });
+
+  it("leaves every fixture line, the drive chart and the box score as they were", () => {
+    const original = buildPlayLog(FIXTURE).drives.flatMap((d) => d.lines);
+    const kept = buildPlayLog(changed).drives.flatMap((d) => d.lines).filter((l) => original.some((o) => o.playId === l.playId));
+    expect(kept).toEqual(original);
+    expect(buildPlayLog(changed).drives[0]!.lines.length).toBe(buildPlayLog(FIXTURE).drives[0]!.lines.length + PLAYS.length);
+    expect(readDriveChart(changed)).toEqual(readDriveChart(FIXTURE));
+    expect(readBoxScore(changed)).toEqual(readBoxScore(FIXTURE));
   });
 });
