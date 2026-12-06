@@ -11,11 +11,43 @@
  * that the number in the stream is the ADJUSTED one, so no consumer has to
  * recompute engine logic to see it.
  */
-import { describe, expect, it } from "vitest";
-import type { MatchEventEnvelope } from "@ff/contracts";
+import { describe, expect, it, vi } from "vitest";
+
+/**
+ * ADR-089 step 7, 2.15 (the feel-checks stage): a test device, off in every test but the second half's forced words. On,
+ * the hemmed-in pick's ranking answers THROWAWAY for every option and the in-pocket rule's next reading, the pick's own
+ * (`sim/passPlay.ts`, the THROWAWAY branch of the pick's response), answers "no route at its break", so a wrong throwaway
+ * is drawn and the grounding call's words with it. Off, both are the engine's own.
+ */
+const D = vi.hoisted(() => ({ on: false, armed: false }));
+vi.mock("../src/sim/hemmed.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/sim/hemmed.js")>();
+  return {
+    ...real,
+    hemmedRanking: (...a: Parameters<typeof real.hemmedRanking>) => {
+      const ranked = real.hemmedRanking(...a);
+      if (!D.on) return ranked;
+      D.armed = true;
+      return ranked.map((x) => ({ ...x, response: "THROWAWAY" as const }));
+    },
+  };
+});
+vi.mock("../src/sim/outs.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/sim/outs.js")>();
+  return {
+    ...real,
+    throwawayLegalInPocket: (...a: Parameters<typeof real.throwawayLegalInPocket>) => {
+      if (!D.armed) return real.throwawayLegalInPocket(...a);
+      D.armed = false;
+      return false;
+    },
+  };
+});
+
+import type { CheckKind, MatchEventEnvelope } from "@ff/contracts";
 import { createRng, playerId } from "@ff/contracts";
 import { checkPayload } from "../src/events.js";
-import type { BeatTickEmission, CheckEmission } from "../src/events.js";
+import type { BeatTickEmission, CheckEmission, PresnapEmission } from "../src/events.js";
 import { simulateGame, simulatePassPlay } from "../src/index.js";
 import { isGameScoped } from "../src/game/events.js";
 import { TUNABLES } from "../src/tunables.js";
@@ -27,9 +59,11 @@ import { S4C_TUNABLES, S4M_TUNABLES, S4S_TUNABLES, T_TUNABLES } from "./step4Fix
 import { S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, onCleanBench, tickOfEvent } from "./step5Fixtures.js";
 import { OUTS_FILED, outsParts, playS6, withOuts } from "./step6Fixtures.js";
 import {
+  FEEL_FILED,
   J0_TUNABLES,
   J10_H0_TUNABLES,
   J10_TUNABLES,
+  JF_TUNABLES,
   ONE_ROLL_FILED,
   OUTS_UNSEEN,
   S7W_TUNABLES,
@@ -1085,5 +1119,184 @@ describe("ADR-089 step 7, the first half: the stream's new words, and the stand-
     // target, TEST_LOOK_TARGET 36, no live hit on these seeds was unseen).
     expect([...fresh].sort()).toEqual([...FIRST_HALF].sort());
     expect([...recorded].sort()).toEqual(["check:pocket_sense", "choice:SIDESTEP", "choice:SLIDE_POCKET"]);
+  });
+});
+
+/**
+ * ADR-089 step 7, the second half (plan §2.11, "the word list gains the new words"; the feel-checks stage): JF on the
+ * shape-S test tree, JF under COUNT and JF's block on H0's tree, each against its tree's J0 (the tree a feel block is
+ * added to: one without the sight block is refused; the base on three times the seeds), at rest and with the device
+ * above on (a wrong throwaway at each hemmed-in pick): every word of the stream is its base's or one of the second
+ * half's, the grounding call's (P23): its FOUL, the officials' `official_sees` CHECK, the defense's PENALTY_OPTION and
+ * the PENALTY, each drawn under CALL with the device on and none under COUNT. His guess and the box feel (2.12, 2.13)
+ * write no word of the stream: their `pocket_feel` and `box_feel` CHECKs (P22) reach the recorder only while P22's flag
+ * is false, each drawn on each tree; the hemmed-in pick (2.14) writes the stream's words of today (a `pocket_movement`
+ * CHECK, and its options' THROWAWAY, SCRAMBLE, drill reps and THROW).
+ */
+describe("ADR-089 step 7, the second half: the stream's new words are the grounding call's, and the stand-ins' kept in the recorder", () => {
+  const words = (events: readonly MatchEventEnvelope[], into: Set<string>): void => {
+    for (const { event } of events) {
+      into.add(`type:${event.type}`);
+      into.add(`keys:${event.type}:${Object.keys(event.payload as object).join(",")}`);
+      if (event.type === "CHECK") into.add(`check:${event.payload.checkKind}`);
+      if (event.type === "CHECK" && event.payload.band !== undefined) into.add(`band:${event.payload.checkKind}:${event.payload.band}`);
+      if (event.type === "QB_DECISION") into.add(`choice:${event.payload.choice}`);
+      if (event.type === "THROWAWAY") into.add(`cause:${event.payload.cause}`);
+      if (event.type === "POCKET_STATUS") into.add(`status:${event.payload.status}`);
+      // A threat's state and its origin are two words, each the contract's: a pair the base did not happen to draw on
+      // these seeds (a DELAYED threat on a man whose pickup was lost, once a play parts from its base after his guess)
+      // is no new word.
+      if (event.type === "RUSH_THREAT") into.add(`threat:${event.payload.state}`).add(`origin:${event.payload.origin}`);
+      if (event.type === "QB_HIT" && event.payload.seen !== undefined) into.add(`seen:${event.payload.seen}:${event.payload.approach === "BLOCKED" ? "blocked" : "live"}`);
+      if (event.type === "FOUL") into.add(`foul:${event.payload.kind}:${event.payload.when}`);
+      if (event.type === "PENALTY") into.add(`penalty:${event.payload.kind}:${event.payload.outcome}`);
+      if (event.type === "COACH_DECISION") into.add(`decision:${event.payload.kind}`);
+    }
+  };
+  /**
+   * The grounding call's words (P23): its FOUL (intentional grounding, during the play), the officials' CHECK (no band;
+   * its keys end with rollRef, naming the hemmed-in pick's CHECK), the defense's PENALTY_OPTION and the PENALTY, each
+   * with its keys. A flag the defense declines would add `penalty:INTENTIONAL_GROUNDING:DECLINED` and the PENALTY's keys
+   * without enforcement; the defense takes every flag on these seeds.
+   */
+  const CALL_WORDS = [
+    "check:official_sees",
+    "decision:PENALTY_OPTION",
+    "foul:INTENTIONAL_GROUNDING:DURING_PLAY",
+    "keys:CHECK:checkKind,actors,roll,tier,margin,testsAttrs,target,rollRef",
+    "keys:COACH_DECISION:kind,rollRef,authority,team,choice",
+    "keys:FOUL:kind,player,team,when,yardLine,rollRef,flagged",
+    "keys:PENALTY:kind,player,team,rollRef,freePlay,outcome,enforcement",
+    "penalty:INTENTIONAL_GROUNDING:ENFORCED",
+    "type:COACH_DECISION",
+    "type:FOUL",
+    "type:PENALTY",
+  ] as const;
+  /** Each feel tree, its J0, and whether it carries the call. */
+  const H0_J0 = withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED });
+  const trees = [
+    ["JF", JF_TUNABLES, J0_TUNABLES, false, true],
+    ["JF under COUNT", withStep7(J0_TUNABLES, { feel: { ...FEEL_FILED, grounding: "COUNT" } }), J0_TUNABLES, false, false],
+    ["JF's block on H0's tree", withStep7(H0_J0, { feel: FEEL_FILED }), H0_J0, true, true],
+  ] as const;
+
+  it("under JF, JF under COUNT and JF's block on H0's tree, at rest and with a wrong throwaway forced, every word of the stream is its J0's or the grounding call's, each drawn under the call and none under COUNT; pocket_feel and box_feel reach the recorder only, each on each tree", { timeout: 600_000 }, () => {
+    const fresh = new Map<string, Set<string>>();
+    const recorded = new Map<string, Set<string>>();
+    try {
+      for (const forced of [false, true]) {
+        for (const [name, tunables, base, picture, call] of trees) {
+          const key = `${name}${forced ? ", forced" : ""}`;
+          const baseWords = new Set<string>();
+          const arm = new Set<string>();
+          const kept = new Set<string>();
+          for (const [fixture, build] of PASS_FIXTURES) {
+            for (let i = 0; i < 20; i++) {
+              const { state, calls } = build();
+              const declared = withDeclaredAlignments(state, picture ? withPicture(state, calls) : calls, tunables);
+              D.on = forced;
+              D.armed = false;
+              const play = playS7(state, declared, `vocabulary-s7-feel-${fixture}-${i}`, tunables);
+              D.on = false;
+              D.armed = false;
+              words(play.events, arm);
+              for (const r of play.records) kept.add(r.kind === "decision" ? `choice:${r.payload.choice}` : `check:${r.payload.checkKind}`);
+            }
+            // The base on three times the seeds, so a word an earlier step writes rarely is in it.
+            for (let i = 0; i < 60; i++) {
+              const { state, calls } = build();
+              const declared = withDeclaredAlignments(state, picture ? withPicture(state, calls) : calls, base);
+              words(playS7(state, declared, `vocabulary-s7-feel-${fixture}-${i}`, base).events, baseWords);
+            }
+          }
+          fresh.set(key, new Set([...arm].filter((w) => !baseWords.has(w))));
+          recorded.set(key, kept);
+          // The stand-ins' kinds never reach the stream.
+          for (const w of ["check:pocket_feel", "check:box_feel"]) expect(arm.has(w) || baseWords.has(w), `${key}: ${w}`).toBe(false);
+        }
+      }
+    } finally {
+      D.on = false;
+      D.armed = false;
+    }
+    console.log(`second-half words: ${[...fresh].map(([k, v]) => `${k}: [${[...v].sort().join(" ")}]`).join("; ")}`);
+    console.log(`second-half records: ${[...recorded].map(([k, v]) => `${k}: [${[...v].sort().join(" ")}]`).join("; ")}`);
+    for (const [key, over] of fresh) {
+      const call = trees.find(([name]) => key.startsWith(name) && (key === name || key === `${name}, forced`))![4];
+      for (const w of over) {
+        expect(CALL_WORDS as readonly string[], `${key}: ${w}`).toContain(w);
+        expect(call, `${key}: ${w}`).toBe(true);
+      }
+    }
+    // MEASURED on these seeds (2026-12-06, step7/build/logs/part-feel-checks/measure/words-3/measure.log, its first two
+    // printed lines): at rest no word over each tree's J0; with the device on, the eleven above under JF and under JF's
+    // block on H0's tree, none under COUNT; `box_feel` and `pocket_feel` in the recorder on each tree, at rest and forced.
+    for (const [name, , , , call] of trees) {
+      // With the device on, each of the call's words is drawn under CALL; at rest none is drawn on these seeds.
+      expect([...(fresh.get(`${name}, forced`) ?? [])].sort(), name).toEqual(call ? [...CALL_WORDS].sort() : []);
+      expect([...(fresh.get(name) ?? [])].sort(), name).toEqual([]);
+      for (const forced of ["", ", forced"]) {
+        const kept = recorded.get(`${name}${forced}`) ?? new Set<string>();
+        for (const w of ["check:pocket_feel", "check:box_feel"]) expect(kept.has(w), `${name}${forced}: ${w}`).toBe(true);
+      }
+    }
+  });
+
+  it("PresnapEmission still excludes the kinds that happen only at or after the snap, the second half's pocket_feel and box_feel among them, and this half adds no kind to the list (type-level, and in the second half's plays)", () => {
+    // A record of the excluded kinds compiles only when it names each one exactly: a kind added to the exclusion, or one
+    // let back in, fails the build (`tsconfig.test.json`).
+    type Excluded = Exclude<CheckKind, PresnapEmission["kind"]>;
+    const excluded: Record<Excluded, true> = {
+      penalty_check: true,
+      official_sees: true,
+      phantom_flag: true,
+      arrival_contest: true,
+      scramble_drill: true,
+      pocket_sense: true,
+      pocket_feel: true,
+      box_feel: true,
+    };
+    // @ts-expect-error his guess for a man happens at or after the snap, never on a pre-snap read (P22)
+    const guess: PresnapEmission["kind"] = "pocket_feel";
+    // @ts-expect-error his feel for the tackle box happens at or after the snap, never on a pre-snap read (P22)
+    const box: PresnapEmission["kind"] = "box_feel";
+    // @ts-expect-error the officials' roll names the CHECK it judges, never a pre-snap read (P23)
+    const officials: PresnapEmission["kind"] = "official_sees";
+    expect(Object.keys(excluded).sort()).toEqual(["arrival_contest", "box_feel", "official_sees", "penalty_check", "phantom_flag", "pocket_feel", "pocket_sense", "scramble_drill"]);
+    expect([guess, box, officials]).toEqual(["pocket_feel", "box_feel", "official_sees"]);
+    // In the second half's plays, the device on, every pre-snap read is of a kind the emission allows, and every kind
+    // the half writes at or after the snap (the recorder's and the officials' CHECK) is one it excludes.
+    const presnap = new Set<string>();
+    const written = new Set<string>();
+    try {
+      for (const [, tunables, , picture] of trees) {
+        for (const [fixture, build] of PASS_FIXTURES) {
+          for (let i = 0; i < 8; i++) {
+            const { state, calls } = build();
+            const declared = withDeclaredAlignments(state, picture ? withPicture(state, calls) : calls, tunables);
+            D.on = true;
+            D.armed = false;
+            const play = playS7(state, declared, `vocabulary-s7-presnap-${fixture}-${i}`, tunables);
+            D.on = false;
+            for (const { event } of play.events) {
+              if (event.type === "PRESNAP_READ") presnap.add(event.payload.kind);
+              if (event.type === "CHECK" && event.payload.checkKind === "official_sees") written.add(event.payload.checkKind);
+            }
+            for (const r of play.records) if (r.kind !== "decision") written.add(r.payload.checkKind);
+          }
+        }
+      }
+    } finally {
+      D.on = false;
+      D.armed = false;
+    }
+    expect(presnap.size).toBeGreaterThan(0);
+    for (const k of presnap) expect(k in excluded, k).toBe(false);
+    for (const k of written) expect(k in excluded, k).toBe(true);
+    console.log(`second-half pre-snap kinds: [${[...presnap].sort().join(" ")}]; written at or after the snap: [${[...written].sort().join(" ")}]`);
+    // MEASURED on these seeds (2026-12-06, step7/build/logs/part-feel-checks/measure/words-3/measure.log, its third
+    // printed line): one pre-snap kind, blitz_recognition; written at or after the snap, box_feel, official_sees,
+    // pocket_feel and pocket_sense.
+    expect([...written].sort()).toEqual(expect.arrayContaining(["box_feel", "official_sees", "pocket_feel", "pocket_sense"]));
   });
 });

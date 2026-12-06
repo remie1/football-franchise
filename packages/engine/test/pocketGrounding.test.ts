@@ -24,6 +24,10 @@
  *     and fourth periods: the defense's runoff with the clock on the ready signal, ACCEPT_NO_RUNOFF's stopped clock,
  *     and a down that crosses 2:00 with neither; and a game seamed to a call at the offense's own 5: the defense's
  *     safety, the free kick and the defense's next snap.
+ *  6. Roll accounting's items 54 and 55 (game half; `rollAccounting.test.ts` lists both): the officials' rolls on a
+ *     forced call, and whole games under JF, JF under COUNT and JF's block on H0's tree with no RollDetail twice
+ *     across a game's stream and its step-7 records (the feel-checks stage's stricter reading: a game as well as a
+ *     play).
  * Devices (test only, `G`): the hemmed-in pick's ranking forced to one response, and the in-pocket rule's answer at
  * the pick's THROWAWAY forced to "no route at its break", each recorded beside what the engine itself said and what
  * it was handed; in a game, the snaps the two act on, each such pass played again on further seeds until a flag.
@@ -163,8 +167,21 @@ import { PASS_FIXTURES } from "./pocketTunables.js";
 import { withLineUp } from "./snapFixtures.js";
 import { T_TUNABLES } from "./step4Fixtures.js";
 import { floorOfPlay } from "./step5Fixtures.js";
-import { S6_TUNABLES } from "./step6Fixtures.js";
-import { FEEL_CURVE, FEEL_FILED, GRANTED_S7, HEMMED_FILED, J0_TUNABLES, JF_TUNABLES, recorder7, withDeclaredAlignments, withStep7 } from "./step7Fixtures.js";
+import { S6_TUNABLES, withOuts } from "./step6Fixtures.js";
+import {
+  FEEL_CURVE,
+  FEEL_FILED,
+  GRANTED_S7,
+  HEMMED_FILED,
+  J0_TUNABLES,
+  JF_TUNABLES,
+  OUTS_UNSEEN,
+  S7_TUNABLES,
+  SIGHT_FILED,
+  recorder7,
+  withDeclaredAlignments,
+  withStep7,
+} from "./step7Fixtures.js";
 
 afterEach(() => {
   G.only = undefined;
@@ -879,5 +896,58 @@ describe("ADR-089 step 7, 2.15: R-4 for the call (roll accounting item 54; the d
     expect(plays).toBe(ARMS.length * PASS_FIXTURES.length * SEEDS_54);
     expect(calls).toBeGreaterThan(0);
     expect(gameCalls).toBeGreaterThan(0);
+  });
+
+  it("whole games through the play seam (roll accounting item 55's game half, the stricter reading: a game as well as a play): under JF at rest and with a wrong throwaway forced at every pick, JF under COUNT forced and JF's block on H0's tree forced (the picture on every pass), no RollDetail twice across the game's stream and its step-7 records, the runs, the kicks and the game loop's own rolls counted; the officials' rolls as many as the FOULs, and none under COUNT (55)", { timeout: 600_000 }, () => {
+    const H0_JF = withStep7(withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED }), { feel: FEEL_FILED });
+    const GAMES: readonly (readonly [string, Tunables, boolean, boolean])[] = [
+      ["JF at rest", JF_TUNABLES, false, false],
+      ["JF forced", JF_TUNABLES, true, false],
+      ["JF under COUNT forced", JF_COUNT, true, false],
+      ["JF's block on H0's tree forced", H0_JF, true, true],
+    ];
+    /** Games a tree (CHOSEN: the hemmed-in pick comes on a few plays a game, so some forced games have no call). */
+    const GAMES_EACH = 6;
+    const counts: string[] = [];
+    let forcedFouls = 0;
+    for (const [name, tunables, forced, picture] of GAMES) {
+      let plays = 0;
+      let rolls = 0;
+      let records = 0;
+      let calls = 0;
+      for (let g = 0; g < GAMES_EACH; g++) {
+        const where = `${name}, game ${g}`;
+        const recorder = recorder7();
+        G.under = { petitions: GRANTED_S7, step7Recorder: recorder };
+        G.seam = true;
+        G.snap = undefined;
+        G.only = forced ? "THROWAWAY" : undefined;
+        G.noRoute = forced;
+        G.played.length = 0;
+        const fixture = buildGameFixture({ seed: `r4-55-game-${g}` });
+        const inputs = picture ? { ...fixture.inputs, callers: { home: withLineUp(fixture.inputs.callers.home), away: withLineUp(fixture.inputs.callers.away) } } : fixture.inputs;
+        const { events } = simulateGame(fixture.state, inputs, fixture.seed, tunables);
+        const stream = rollsOf(events).map((r) => r.label);
+        const labels = [...stream, ...recorder.records.flatMap((r) => (r.kind === "decision" ? [] : [r.payload.roll.rngLabel]))];
+        const seen = new Map<string, number>();
+        for (const l of labels) seen.set(l, (seen.get(l) ?? 0) + 1);
+        expect([...seen].filter(([, n]) => n > 1).map(([l]) => l), where).toEqual([]);
+        const called = fouls(events).length;
+        expect(stream.filter((l) => OFFICIALS.test(l)).length, where).toBe(called);
+        if (tunables === JF_COUNT) expect(called, where).toBe(0);
+        expect(G.played.length, where).toBeGreaterThan(0);
+        if (forced && tunables !== JF_COUNT) forcedFouls += called;
+        plays += G.played.length;
+        rolls += stream.length;
+        records += recorder.records.length;
+        calls += called;
+      }
+      counts.push(`${name}: ${GAMES_EACH} games, ${plays} scrimmage plays, ${rolls} stream rolls, ${records} records, ${calls} calls`);
+    }
+    console.log(`R-4 item 55, games: ${counts.join("; ")}`);
+    // MEASURED on these seeds (2026-12-06, step7/build/logs/part-feel-checks/measure/r4-55-games-2/measure.log): 6 games
+    // a tree and 924 to 935 scrimmage plays a tree; 2 calls in JF's forced games and 5 in those on H0's tree, none at
+    // rest or under COUNT.
+    expect(forcedFouls).toBeGreaterThan(0);
   });
 });

@@ -102,6 +102,13 @@
  * `callGrounding`, `judgeCommittedFoul` and `officiatingGameOf` each run once a FOUL, and in a game under JF the game
  * loop's thunk once a FOUL and `groundingAfterPlay` once a scrimmage play. Unforced, the at-rest check, each runs once a
  * FOUL too, and its seeds have none.
+ *
+ * ADR-089 step 7, 2.15 (P-18; the feel-checks stage): `applyPlayOutcome`, the enforcement's one owner (`sim/outcome.ts`),
+ * is wrapped the same way, so each call's fifth argument, the enforcement, is read. Legacy, every set of steps 1 to 6,
+ * kind T, the all-off block, the whole first half and his guess hand it none, play and game (a run play hands four
+ * arguments, a pass play five). On JF's plays and in a game under JF, the wrong throwaway forced, it runs once a
+ * scrimmage play and is handed the enforcement of the play's PENALTY when its outcome is ENFORCED, the same
+ * enforcement, and on every other play none; at rest likewise (its seeds have no flag).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -282,6 +289,12 @@ vi.mock("../src/officials/officials.js", async (importOriginal) => {
   const real = await importOriginal<typeof import("../src/officials/officials.js")>();
   return { ...real, judgeCommittedFoul: vi.fn(real.judgeCommittedFoul), officiatingGameOf: vi.fn(real.officiatingGameOf) };
 });
+// ADR-089 step 7, 2.15 (P-18; the feel-checks stage): the enforcement's one owner, wrapped, so each call's fifth argument
+// (the enforcement the defense's accepted flag marks off) is read.
+vi.mock("../src/sim/outcome.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/sim/outcome.js")>();
+  return { ...real, applyPlayOutcome: vi.fn(real.applyPlayOutcome) };
+});
 // ADR-089 step 7, 2.15 (P-18, R22 context-2): the play seam, off in every test but the forced call's game. On, a pass in
 // a game goes through the engine-internal seam with step 7's petitions (a game takes none) and every snap is counted;
 // off, every play is the real one.
@@ -317,6 +330,7 @@ import { boxBand, boxLineTwentieths, boxRatingAttr, feelBand, missAt } from "../
 import * as hemmedModule from "../src/sim/hemmed.js";
 import * as groundingModule from "../src/sim/grounding.js";
 import { judgeCommittedFoul, officiatingGameOf } from "../src/officials/officials.js";
+import { applyPlayOutcome } from "../src/sim/outcome.js";
 import type { HemmedAppeal } from "../src/sim/hemmed.js";
 import { Step7PartNotBuiltError } from "../src/sim/sight.js";
 import * as sightModule from "../src/sim/sight.js";
@@ -558,6 +572,18 @@ const GROUNDING_SPY_TABLE: readonly (readonly [string, (...args: never[]) => unk
 const GROUNDING_SPIES = GROUNDING_SPY_TABLE.map(([, f]) => vi.mocked(f));
 const groundingNamed = (): Record<string, number> => Object.fromEntries(GROUNDING_SPY_TABLE.map(([name, f]) => [name, vi.mocked(f).mock.calls.length]));
 const groundingZero = (): Record<string, number> => Object.fromEntries(GROUNDING_SPY_TABLE.map(([name]) => [name, 0]));
+/**
+ * ADR-089 step 7, 2.15 (P-18): what each call of `applyPlayOutcome` was handed as its fifth argument, call by call: the
+ * enforcement, present exactly when the defense accepted the grounding call's flag (`sim/outcome.ts`). A run play hands
+ * four arguments, the pass play five (the fifth undefined unless its call was enforced).
+ */
+const enforcementsHanded = (from = 0): readonly unknown[] => vi.mocked(applyPlayOutcome).mock.calls.slice(from).map((c) => c[4]);
+/**
+ * The enforcement of each `PENALTY` in `events` whose outcome is ENFORCED, in order (the grounding call's, the only flag
+ * the engine writes).
+ */
+const enforcedIn = (events: readonly import("@ff/contracts").MatchEventEnvelope[]): readonly unknown[] =>
+  events.flatMap((e) => (e.event.type === "PENALTY" && e.event.payload.outcome === "ENFORCED" ? [e.event.payload.enforcement] : []));
 
 afterEach(() => {
   vi.mocked(drawBeat).mockClear();
@@ -576,6 +602,7 @@ afterEach(() => {
   for (const spy of HEMMED_SPIES) spy.mockClear();
   for (const spy of GROUNDING_SPIES) spy.mockClear();
   vi.mocked(loopPartnersAtSnap).mockClear();
+  vi.mocked(applyPlayOutcome).mockClear();
   vi.restoreAllMocks();
 });
 
@@ -1518,7 +1545,7 @@ describe("ADR-089 step 7, 2.12: no rule set without his guess runs a feel functi
     }
   });
 
-  it("legacy, every s1 to s6 set, T, the all-off block and the whole first half (J0 and J10 on both trees, J1 to J7, J0 with the feel at the truth) call none of them, nor any of the hemmed-in module's three, play (with and without a picture) and game", () => {
+  it("legacy, every s1 to s6 set, T, the all-off block and the whole first half (J0 and J10 on both trees, J1 to J7, J0 with the feel at the truth) call none of them, nor any of the hemmed-in module's three, play (with and without a picture) and game, and hand applyPlayOutcome no enforcement", () => {
     const sets = [
       { name: "default", tunables: DEFAULT_TUNABLES },
       ...RULE_SETS,
@@ -1542,6 +1569,10 @@ describe("ADR-089 step 7, 2.12: no rule set without his guess runs a feel functi
     expect(named()).toEqual(zero());
     expect(hemmedNamed()).toEqual(hemmedZero());
     expect(groundingNamed()).toEqual(groundingZero());
+    // The enforcement's one owner ran on every play, run and pass, and was handed none (P-18, the feel-checks stage).
+    const handedBefore = enforcementsHanded();
+    expect(handedBefore.length).toBeGreaterThan(0);
+    expect(handedBefore.filter((x) => x !== undefined)).toEqual([]);
     // The all-off block and the whole first half, each through the seam with step 7's petitions (H0's tree needs the picture).
     const firstHalf: readonly (readonly [Tunables, boolean])[] = [
       [ALL_OFF_S7_TUNABLES, false],
@@ -1574,9 +1605,13 @@ describe("ADR-089 step 7, 2.12: no rule set without his guess runs a feel functi
     expect(named()).toEqual(zero());
     expect(hemmedNamed()).toEqual(hemmedZero());
     expect(groundingNamed()).toEqual(groundingZero());
+    // One call a play, each handed no enforcement.
+    const handedFirstHalf = enforcementsHanded(handedBefore.length);
+    expect(handedFirstHalf).toHaveLength(plays);
+    expect(handedFirstHalf.filter((x) => x !== undefined)).toEqual([]);
   });
 
-  it("the spies are wired: his guess on both trees, at both tick readings, reads the nine (the dials and the book's rule once a play, one draw a :feel record, must act's setter, the window and its bound, D36's order, D15's NEAREST, and must act's part on H0's tree only, the shape-S test tree's must act being step 1's status); the other eleven are reached only inside the module, their work counted from the play, and 2.13's seven and the hemmed-in module's three by no play", () => {
+  it("the spies are wired: his guess on both trees, at both tick readings, reads the nine (the dials and the book's rule once a play, one draw a :feel record, must act's setter, the window and its bound, D36's order, D15's NEAREST, and must act's part on H0's tree only, the shape-S test tree's must act being step 1's status); the other eleven are reached only inside the module, their work counted from the play, and 2.13's seven and the hemmed-in module's three by no play, nor is applyPlayOutcome handed an enforcement", () => {
     const arms = [
       { name: "JF1 on the shape-S test tree", tunables: JF1_TUNABLES, picture: false, mustActPart: false },
       { name: "JF1 on the shape-S test tree, AT_MOST_HALF", tunables: withStep7(J0_TUNABLES, { feel: FEEL_GUESS_HALF }), picture: false, mustActPart: false },
@@ -1615,6 +1650,9 @@ describe("ADR-089 step 7, 2.12: no rule set without his guess runs a feel functi
     }
     expect(hemmedNamed()).toEqual(hemmedZero());
     expect(groundingNamed()).toEqual(groundingZero());
+    // Nor is applyPlayOutcome handed an enforcement on any of these plays (one call a play).
+    expect(enforcementsHanded()).toHaveLength(arms.length * PASS_FIXTURES.length * 10);
+    expect(enforcementsHanded().filter((x) => x !== undefined)).toEqual([]);
     // Called here, by the test, after the count: each :feel record's margin is missAt's for his pocketFeel and its
     // face, its band feelBand's.
     for (const f of feels) {
@@ -1644,25 +1682,31 @@ describe("ADR-089 step 7, 2.13 and 2.14: his feel for the box and the hemmed-in 
     for (const [name, f] of HEMMED_SPY_TABLE) expect(vi.isMockFunction(f), name).toBe(true);
   });
 
-  it("JF at rest (no device), which carries the grounding call beside the hemmed-in pick (built since 2.15), plays: callGrounding, judgeCommittedFoul and the context's officiatingGameOf run once a FOUL (these seeds have none), and the module's other exports, reached only inside it or by the game loop, never", () => {
+  it("JF at rest (no device), which carries the grounding call beside the hemmed-in pick (built since 2.15), plays: callGrounding, judgeCommittedFoul and the context's officiatingGameOf run once a FOUL (these seeds have none), and the module's other exports, reached only inside it or by the game loop, never; applyPlayOutcome is handed an enforcement once an enforced flag", () => {
     let plays = 0;
     let called = 0;
+    const enforced: unknown[] = [];
     for (const [fixture, build] of PASS_FIXTURES) {
       for (let i = 0; i < 8; i++) {
         const { state, calls } = build();
         const { events } = playS7(state, withDeclaredAlignments(state, calls, JF_TUNABLES), `isolation-box-${fixture}-${i}`, JF_TUNABLES);
         called += events.filter((e) => e.event.type === "FOUL").length;
+        enforced.push(...enforcedIn(events));
         plays += 1;
       }
     }
     expect(plays).toBe(8 * PASS_FIXTURES.length);
+    // applyPlayOutcome, once a play, is handed an enforcement exactly for each PENALTY whose outcome is ENFORCED (none
+    // on these seeds).
+    expect(enforcementsHanded()).toHaveLength(plays);
+    expect(enforcementsHanded().filter((x) => x !== undefined)).toEqual(enforced);
     const named = groundingNamed();
     for (const name of ["callGrounding", "judgeCommittedFoul", "officiatingGameOf"]) expect(named[name], name).toBe(called);
     for (const [name, n] of Object.entries(named)) if (!["callGrounding", "judgeCommittedFoul", "officiatingGameOf"].includes(name)) expect(n, name).toBe(0);
     console.log(`2.15 P-18: JF on ${plays} plays, ${called} calls`);
   });
 
-  it("JF with a wrong throwaway forced (R22 context-2: hemmedRanking answering THROWAWAY and throwawayLegalInPocket false at the pick, restored after): callGrounding, judgeCommittedFoul and officiatingGameOf run once a FOUL on its plays; in a game under JF the game loop's thunk builds the context once a FOUL and groundingAfterPlay runs once a scrimmage play; the module's other four never", { timeout: 600_000 }, async () => {
+  it("JF with a wrong throwaway forced (R22 context-2: hemmedRanking answering THROWAWAY and throwawayLegalInPocket false at the pick, restored after): callGrounding, judgeCommittedFoul and officiatingGameOf run once a FOUL on its plays; in a game under JF the game loop's thunk builds the context once a FOUL and groundingAfterPlay runs once a scrimmage play; the module's other four never; applyPlayOutcome, once a scrimmage play, is handed the enforcement of the play's PENALTY when its outcome is ENFORCED and on every other play none", { timeout: 600_000 }, async () => {
     const SEEDS = 40;
     const CALLED = ["callGrounding", "judgeCommittedFoul", "officiatingGameOf"];
     const INNER = ["defaultGroundingOfficials", "groundingClock", "groundingOption", "groundingSpot"];
@@ -1688,12 +1732,20 @@ describe("ADR-089 step 7, 2.13 and 2.14: his feel for the box and the hemmed-in 
       const atStart = groundingNamed();
       let plays = 0;
       let playFouls = 0;
+      let playEnforced = 0;
       for (const [fixture, build] of PASS_FIXTURES) {
         for (let i = 0; i < SEEDS; i++) {
           armed = false;
           const { state, calls } = build();
+          const from = vi.mocked(applyPlayOutcome).mock.calls.length;
           const { events } = playS7(state, withDeclaredAlignments(state, calls, JF_TUNABLES), `isolation-call-${fixture}-${i}`, JF_TUNABLES);
           playFouls += events.filter((e) => e.event.type === "FOUL").length;
+          // One call of the enforcement's owner a play, handed the enforcement of the PENALTY enforced, or none.
+          const handed = enforcementsHanded(from);
+          const enforced = enforcedIn(events);
+          expect(enforced.length, `${fixture} ${i}`).toBeLessThanOrEqual(1);
+          expect(handed, `${fixture} ${i}`).toEqual([enforced[0]]);
+          playEnforced += enforced.length;
           plays += 1;
         }
       }
@@ -1706,16 +1758,24 @@ describe("ADR-089 step 7, 2.13 and 2.14: his feel for the box and the hemmed-in 
       SEAM.on = true;
       let games = 0;
       let gameFouls = 0;
+      let gameEnforced = 0;
       let snaps = 0;
       for (let g = 0; g < 6 && gameFouls === 0; g++) {
         armed = false;
         SEAM.snaps = 0;
         SEAM.withContext = 0;
         const before = groundingNamed();
+        const from = vi.mocked(applyPlayOutcome).mock.calls.length;
         const fixture = buildGameFixture({ seed: `isolation-call-game-${g}` });
         const { events } = simulateGame(fixture.state, fixture.inputs, fixture.seed, JF_TUNABLES);
         const after = groundingNamed();
         const fouls = events.filter((e) => e.event.type === "FOUL").length;
+        // The enforcement's owner once a scrimmage play (run and pass), handed the enforcement of each PENALTY enforced,
+        // in the game's order, and on every other play none.
+        const handed = enforcementsHanded(from);
+        expect(handed, `game ${g}`).toHaveLength(SEAM.snaps);
+        expect(handed.filter((x) => x !== undefined), `game ${g}`).toEqual(enforcedIn(events));
+        gameEnforced = enforcedIn(events).length;
         for (const name of CALLED) expect(after[name]! - before[name]!, `game ${g}: ${name}`).toBe(fouls);
         for (const name of INNER) expect(after[name]! - before[name]!, `game ${g}: ${name}`).toBe(0);
         expect(after["groundingAfterPlay"]! - before["groundingAfterPlay"]!, `game ${g}`).toBe(SEAM.snaps);
@@ -1727,10 +1787,16 @@ describe("ADR-089 step 7, 2.13 and 2.14: his feel for the box and the hemmed-in 
         snaps = SEAM.snaps;
       }
       console.log(`2.15 P-18 forced: JF on ${plays} plays, ${playFouls} calls; ${games} games, the last with ${snaps} scrimmage plays and ${gameFouls} calls`);
+      console.log(`2.15 P-18 forced, the enforcement handed: ${playEnforced} on the plays; ${gameEnforced} in the last game`);
       // MEASURED (2026-12-06, step7/build/logs/part-feel-checks/measure/p18-call2/measure.log): 9 calls on the 520
       // plays; the first game's seed has none, the second's 1 in its 166 scrimmage plays.
+      // MEASURED on the same seeds (2026-12-06, step7/build/logs/part-feel-checks/measure/p18-enf-2/measure.log): the
+      // enforcement handed on 8 of the 520 plays, beside their 9 calls (a FOUL the officials do not flag, or a flag the
+      // defense declines, hands none), and on 1 play of the last game, beside its 1 call.
       expect(playFouls).toBeGreaterThan(0);
       expect(gameFouls).toBeGreaterThan(0);
+      expect(playEnforced).toBeGreaterThan(0);
+      expect(gameEnforced).toBeGreaterThan(0);
     } finally {
       SEAM.on = false;
       SEAM.under = undefined;
