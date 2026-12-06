@@ -31,7 +31,7 @@
  *   played; under `EVERY_RUN` every run starts there. The run's dice do not change.
  * - **2.3 The escape cap and the spent case** (`escapeRollSpends`, `escapeLeft`, `spentBranch`;
  *   AM-13 `escapeCap`, CHOSEN, and `spentChecklist`: `HOLD`, recommended and the owner's answer in
- *   AM-13's `ownersWord`, their interim at step 6, each bundle's leaf): one escape roll a play,
+ *   AM-13's `ownersWord`, the interim at step 6, each bundle's leaf): one escape roll a play,
  *   forced or clean, so once a `scramble` CHECK is drawn ESCAPE is offered at no later pick
  *   (`rankResponses`' `escapeAvailable` at the forced pick, the clean pick's `escapeOffered` at the
  *   call site). On a clean expiry with his move used or not offered and his escape spent, the clean

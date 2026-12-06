@@ -3631,7 +3631,7 @@ export type ScrambleStart = "ZERO_GAIN_ONLY" | "EVERY_RUN";
 /**
  * ADR-089 step 6 (plan §2.3; an owner question, AM-13 `spentChecklist`, each option's reading in
  * the step-6 filing §4.4): what he does on a clean expiry with his move used or not offered and his
- * one escape spent. `HOLD` (recommended, and the owner's answer in AM-13's `ownersWord`, their
+ * one escape spent. `HOLD` (recommended, and the owner's answer in AM-13's `ownersWord`, the
  * interim at step 6, each bundle's leaf): no die, no throwaway, no CLOCK_EXPIRED, and he keeps
  * reading. `TODAYS_PATH`: no die, and today's path runs, a CLOCK_EXPIRED throwaway where the
  * throwaway rule allows one, else a hold. `SECOND_ESCAPE`: ESCAPE is offered once more, the one

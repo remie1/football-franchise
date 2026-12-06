@@ -732,7 +732,8 @@ Results per Tick:
 > only new dice are `:contest` (the rusher's and the quarterback's `:contest:<rusherId>`) and
 > `:contest2`.
 >
-> **pocket-1.s5a (ADR-089 step 5a, built behind the switch; not measured, not the default).** One
+> **pocket-1.s5a (ADR-089 step 5a, built behind the switch; measured on the clean bench at step 5a,
+> arm E9, ADR-089 Appendix J, and on the league at step 6, arm F5, Appendix K; not the default).** One
 > more block, `pocket.cleanPocket` (his count's clean-pocket checklist and the drop floor, §4.6; AM-9's
 > readings), read on shapes S and L only and refused under `legacy`, on kind T and without its
 > stamp. The engine calls `sim/cleanPocket.ts` only when the rules carry it, so `legacy`, every
@@ -807,6 +808,72 @@ Results per Tick:
 > a die; step 7's first half asked P21, and its text is in contracts since 3dfccc1. Since its bundle was recorded at `b67e8c3` (`POCKET_1_S6_DIGEST`
 > `fnv1a:63141794`), calibration's `rulesTunables` builds the name, so a run, an export or a save
 > may name `pocket-1.s6`, and a save is stamped `pocket-1.s6@fnv1a:63141794`.
+>
+> **pocket-1.s7 (ADR-089 step 7, built behind the switch in two halves; not recorded, not measured,
+> not the default; the texts of P13, P14, P15 and P21 in contracts since `3dfccc1` and of P22, P23
+> and P24 since `995805a`, every step-7 flag false until the lift, so every leaf that waits on one
+> is refused before a die).** Two more blocks, one leaf a part, each part on or off for an arm:
+> `pocket.sight` (his sight, the first half, step-7 plan §2.1 to §2.9: the registration, the alarm
+> and its tables, the sidestep, the slide, D15's tie, the step-up sized by the drop, the contact
+> choice and the rating signs) and `pocket.feel` (his feel, the second half, §2.12 to §2.15: his
+> guess from `pocketFeel`, his feel for the tackle box, the hemmed-in pick and the grounding
+> answer). Both are overlay only, never in `DEFAULT_TUNABLES`, read on shape S with its push window
+> only, and refused under `legacy`, on kind T, on shape L, on shape S without the push window and
+> without the stamp. The feel block is refused without the sight block (his guess is of a man he
+> has registered), either block without the outs block (step 7 builds on step 6), and his feel for
+> the box and the grounding answer without the hemmed-in pick. The blocked catcher's `seen` (step
+> 6's `caughtSeen`, §8.8) agrees with a live man's by registration (ruling G): under a registration
+> that rolls (LOOKS or ONE_ROLL) a man he has not registered is unseen, so SEEN is refused with
+> either, and the unseen answer is refused on a tree whose sight block carries any other
+> registration. The engine calls `sim/sight.ts`, `sim/feel.ts`, `sim/hemmed.ts` and
+> `sim/grounding.ts` only when the rules carry a part, so `legacy`, every bundle of steps 1 to 6,
+> kind T and a block with every part off (the feel at the truth) play exactly as before. Its rules
+> are written where they act: his sight and what reads it in §7.2; his reactions (the alarm, the
+> slide, the sidestep, the step-up's size, the contact choice and the signs), then his feel, the
+> hemmed-in pick and the grounding call, in §8.7.
+>
+> **Before the lift.** `step7Gate` (`sim/pocketRules.ts`) refuses, leaf by leaf and before the
+> first die: LOOKS, ONE_ROLL, the alarm and the contact choice while P13 is out; the slide while P14
+> is; the sidestep while P15 is; his guess from `pocketFeel` and his feel for the box while P22 is;
+> the hemmed-in pick while P24 is; and the grounding answer CALL while P23 is. ONE_ROLL waits on
+> P13r and P21r too (ruling F; their texts are not in contracts), and the unseen answer on P21
+> (§8.8's step-6 note). No game puts a step-7 record on a stream before the lift: a test may play
+> fixture plays through `simulatePassPlayWith` with the petitions it names and a `Step7Recorder`,
+> which takes the records the stream cannot carry yet (each `pocket_sense`, `pocket_feel` and
+> `box_feel` CHECK and each SLIDE_POCKET or SIDESTEP decision, with the place each would stand), and
+> without one the log refuses each by name (`PetitionNotInContractsError`). The look target and
+> J10's one-roll target are set after the lift, before any step-7 arm plays and before
+> `pocket-1.s7` is recorded, by M7 on H0's streams, generated league, seed set 1: the value that
+> puts the EARLY share of FRONT and SIDE threats nearest 0.90, threat-weighted, ties to the lower,
+> one value for both leagues (CHOSEN, AM-20 `target`). Until then calibration's
+> `POCKET_1_S7_LOOK_TARGET` and `POCKET_1_S7_ONE_ROLL_TARGET` are unset, every block that reads one
+> is refused before it is built, and `rulesTunables` refuses the name `pocket-1.s7`, which is not in
+> `ENGINE_RULES` until its digest is recorded. The bundle carries every part: LOOKS at the target,
+> the feel at the recommended answers (`pocketFeel` for the tackle box, the grounding CALL, the
+> guess read to the tenth) and step 6's outs with the unseen answer.
+>
+> **The order inside a tick** (AM-20 `tick`), each step at a named seam, the same on every arm that
+> carries the part:
+>
+> 1. the top-of-tick looks, after the tick's threat list is built and before `POCKET_STATUS`, the
+>    nearest remaining time first, then the rusher's id;
+> 2. the line battle, the CHECKs of the beat looks drawn in it emitted after it, in the order of the
+>    remaining time and then the rusher's id;
+> 3. must act's registered part and the grade of the man who sets it, before the reads, so a LATE
+>    man costs his read on the tick he is registered;
+> 4. the reads and the throw checks, as today;
+> 5. the contact site: each arrived man in the grid's order, his `:contact` pick, then FIGHT (his
+>    contest), THROWAWAY (the ball goes and the loop ends) or SIDESTEP (the dodge);
+> 6. the picks: must act's `:movement` pick when he is forced (each alarm due folds into it, D36);
+>    otherwise each alarm due, one at a time in D36's order; then LANE's run (§8.7's step-7 note);
+>    then the clean pick, or the hemmed-in pick in the spent case's place;
+> 7. a SIDESTEP's contest, when picked, which counts as the tick's contest.
+>
+> The looks and the guess draw on a fork of their own, `playRng.fork("sight")` (CHOSEN, AM-20
+> `labels`), so no existing draw moves; the alarm, the contact choice, the box feel, the hemmed-in
+> pick, the officials' roll and the hemmed-in drill draw on the movement fork, and the dodge on the
+> rush fork. Under the full `pocket-1.s7` no label is drawn twice in a play, so no `RollDetail`
+> appears twice (R-4, `test/rollAccounting.test.ts`).
 
 > **KNOWN ISSUE (logged July 2026, Phase 1 slice) — term asymmetry.**
 > The rusher above carries two-to-three attribute terms (`Pass Rush` plus a move
@@ -1219,6 +1286,84 @@ SACK:
 > none. With the part off, and under `legacy` and every bundle before `pocket-1.s6`, the 2.0 s gate
 > stands.
 
+> **pocket-1.s7 (ADR-089 step 7, built behind the switch; not recorded, not measured, not the
+> default; every leaf that waits on a petition refused before a die until the lift, §7.1's step-7
+> note): his sight and what reads it.** Under `pocket.sight` with a registration that rolls (LOOKS
+> or ONE_ROLL), must act's "every threat counts as registered" above gives way to the men he has
+> registered; with any other registration, or none, it stands.
+>
+> - **The looks** (`registration` LOOKS, arm J1; AM-4; the owner's word of 2026-10-31T01:44:06Z,
+>   REAL: "there should be multiple awareness rolls. Yes, at the snap. But at other points along the
+>   way."). A snap look at t0.0 for every threat on the list at the snap; a beat look on the tick of
+>   the line battle that creates a later threat (a record that replaces a man's live one is not a
+>   creation, and a registered man draws none); and a top-of-tick look on every later tick for each
+>   live man not yet registered whose arrival is still ahead. At most one look a rusher a tick, none
+>   on or after the tick he arrives, none for a man still in his block and none while he scrambles. A
+>   bull rusher (PUSH) is registered EARLY at his push window's first report with no look and no
+>   die; a PUSH man whose window reports no tick is looked for at his creation like anyone.
+> - **The margin** (CHOSEN, AM-4). The d100 + round(`awareness` / 5) + 10 with the
+>   `pocketAwareness` trait + the from term (FRONT +20, SIDE 0, BEHIND -30) + 2 x (10 - g) - the
+>   target, where his remaining time in whole tenths is r10 = round((etaTick - tick) x 10) and g =
+>   ceil(r10 / 5) x 5. A look at a margin of 0 or more registers him, EARLY with more than half a
+>   second left (r10 above 5) and LATE otherwise; a look that does not is MISSED. NEVER is no band:
+>   it is a man no look registered before contact, written as `QB_HIT.seen` false. The margin reads
+>   his awareness, the trait, the threat's from-class and his remaining time and nothing else (X3):
+>   the defense's call and its disguise are handed to the look, which reads none of it. Each term
+>   rides on the roll as a named modifier ("awareness (look)", "Trait: pocketAwareness (look)",
+>   "from FRONT (look)" and its SIDE and BEHIND forms, "closeness (look)"), so each look's chance can
+>   be recomputed from the stream.
+> - **Memory.** A registration holds for the rest of the play, and contact registers no one. A man
+>   who comes round behind him (a step-up under an ARC man, or a won dodge) is unregistered: one
+>   `:return` look at the move's tick with the BEHIND term on his new remaining time (unless he had a
+>   look on that tick already), then a `:sense` look each later tick, BEHIND. Registered again, he
+>   keeps the grade of the first look that registered him and sets off no second alarm.
+> - **The one roll** (`registration` ONE_ROLL; arm J10, information; revision 2's sight, which AM-4
+>   keeps as its information arm). One d100 when a threat is created, on the looks' labels and with
+>   no closeness term: the d100 + round(`awareness` / 5) + 10 with the trait + the from term - J10's
+>   own target (revision 2's terms, CHOSEN there). At 0 or more he is registered EARLY at once; from
+>   the late floor, -30 (CHOSEN, revision 2), to below 0 the CHECK is LATE, and he is registered
+>   LATE from the first tick his remaining time is within half a second (revision 2's LATE row,
+>   CHOSEN there); below the floor it is MISSED, and he is NEVER at contact unless a later threat of
+>   his rolls again. No roll at the top of a tick and none for a registered man; a bull rusher is
+>   registered EARLY with no roll. A man who came round behind rolls once more, on `:return`, and
+>   that roll sets his grade anew. The CHECK is P13's kind in P13r's words, and his unseen hit
+>   P21r's, which the one roll waits on (ruling F). His alarm comes at D20's moment, and a man on
+>   the free-run clock at the snap seen EARLY there sets his off on the first tick his own remaining
+>   time is within 1.0 s (D20, ADR-089:368, CHOSEN in the design; `FREE_RUN_ALARM_WITHIN_TENTHS`),
+>   never at the snap.
+> - **Without a die** (`registration` FIRST_LOOK, arm J2; or the alarm or the sidestep with no
+>   registration). The book registers each man at his first look's moment with no die and no CHECK,
+>   EARLY when he was created more than half a second out (CHOSEN, AM-4). The alarm and the sidestep
+>   read that book; the readers below do not, so they count every threat registered, as before step 7.
+> - **What reads it** (AM-20 `latePenalty`, `never`, `readPenalty`, `seen`). Under LOOKS or
+>   ONE_ROLL a reader of the tick's threats reads the men he has registered, by the truth of their
+>   times (or by his guess, where §8.7's step-7 feel note says so): must act's first minimum at both
+>   call sites, so a LATE man sets must act on the tick he is registered and a man never registered
+>   sets it only by his arrival; the pick's urgency, its climb lane and the escape's no-climb-lane
+>   bonus; the side-aware catch (§8.8), 10 for each registered live threat on his side and 15 for
+>   each man there he has not registered, live or blocked (CHOSEN in the design); the catcher's
+>   order; and `seen`: a live man is seen at contact when he is registered then, so a man never
+>   registered takes the BEHIND or NEVER tilt (§7.1's step-4 note) and his `QB_HIT.seen` is false.
+>   When the man who sets must act is LATE, his read capacity on that tick is one lower (CHOSEN,
+>   AM-20 `latePenalty`; ADR-089:793); the throw bars are never touched. Arms J8 (the read penalty
+>   from a status over registered threats) and J9 (no desperation throw on the tick a man he has not
+>   registered arrives) are LOOKS-only information readings.
+> - **The trait counted once** (ruling E). The trait's +10 (CHOSEN, AM-4) rides on the
+>   registration's die, every look under LOOKS and the one roll under ONE_ROLL, so under either the
+>   trait's budget term (0.5 s, MEASURED, `qb.pressureSensing.pocketAwarenessBudgetSeconds`, read by
+>   `resolve/qbRead.ts`'s `timeBudgetSeconds`) is left out. FIRST_LOOK, a block with no
+>   registration, `legacy` and steps 1 to 6 keep it.
+> - **Dice and roll accounting.** The only new families are the sight fork's (CHOSEN, AM-20
+>   `labels`), `<play>` being `game:<id>/play:<n>`:
+>
+>   | Family | Drawn | CHECK |
+>   |---|---|---|
+>   | `<play>/sight/t<tick>/<rusherId>:sense` | one d100 a look (LOOKS), or the one roll at a threat's creation (ONE_ROLL); at most one a rusher a tick | `pocket_sense` (P13): actors [quarterback, rusher], `testsAttrs` [awareness], the target, the margin, band EARLY, LATE or MISSED; no `opposedRoll` and no `rollRef` |
+>   | `<play>/sight/t<tick>/<rusherId>:return` | one d100 at the move that puts him round behind | the same |
+>
+>   FIRST_LOOK draws nothing. Under LOOKS no `:sense` falls to a registered man but after a
+>   `:return` (AM-4 `rollAudit`).
+
 ### 7.3 Stunts and Twists
 
 ```
@@ -1602,11 +1747,11 @@ Each tick held:
 > **The spent case** is a clean expiry with his move used or not offered and his one escape spent,
 > so the clean pick has nothing to offer. The design did not foresee it, and every way through it
 > breaks a filed word, so which way is played was the owner's question (step 6's question 1). Each
-> way sits behind `escapeCap.whenSpent`. The owner answered in their own words (2026-11-27
+> way sits behind `escapeCap.whenSpent`. The answer came in the owner's own words (2026-11-27
 > 20:59:04Z): his call by Decision Making, Discipline and Pocket Feel; he throws it away if he
 > feels outside the tackle box, and inside it he waits, looks for a lane or forces one, while the
-> receivers' scramble drill may free a man. Asked when that is built, they chose "At step 7"
-> (21:41:50Z): step 6 has every passer wait, and step 7 builds their full choice once Pocket Feel
+> receivers' scramble drill may free a man. Asked when that is built, the owner chose "At step 7"
+> (21:41:50Z): step 6 has every passer wait, and step 7 builds the full choice once Pocket Feel
 > exists. So `HOLD` is the owner's interim at step 6, filed by AM-13 (ADR-089 Appendix J, J.11) and
 > each bundle's default, with the full choice at step 7; the other ways stay built behind the leaf,
 > and no step-6 arm plays them:
@@ -1628,6 +1773,224 @@ Each tick held:
 > **How often, as a bound.** Under the cap a play reaches the spent case only after its first escape
 > roll was CONTAINED, or CAUGHT and then shed under §8.8's contact, so at most 4.6 per 100 clean
 > dropbacks on flat and 2.6 on gen (MEASURED on E9's first seed set, ADR-089 step 6's plan §2.3).
+
+> **pocket-1.s7 (ADR-089 step 7, built behind the switch; not recorded, not measured, not the
+> default; every leaf that waits on a petition refused before a die until the lift, §7.1's step-7
+> note): his reactions.** Each part has its own leaf in `pocket.sight` and plays alone on H0's tree
+> as well as in the bundle; a part played alone draws no look, so every threat counts as
+> registered from his creation, EARLY when created more than half a second out (CHOSEN, AM-20
+> `arms`). Unless a bullet names other dice, each pick is today's ranked pick: one d100 +
+> round(`poise` / 5) + round(`awareness` / 5) against 50, bands SOUND, RUSHED and PANICKED taking
+> the first, second and third option (MEASURED, the build's `pocketMovement` tunables).
+>
+> - **The alarm** (`alarm`; AM-4's alarm; AM-20 `approachTables`). A man registered EARLY sets off
+>   one alarm a play, at the first decision after the look that registers him: the snap look's on
+>   his first tick (the owner's "Yes, at the snap", REAL), a beat look's on the tick he enters the
+>   list, a top-of-tick look's on that tick, and a bull rusher's on the first status tick after his
+>   push window's first report. None for a man registered LATE and none after he came round behind;
+>   an alarm due while his threat is off the list waits for his next threat. On a forced tick every
+>   alarm due folds into must act's one pick (D36: counted fired, no `:alarm` CHECK); otherwise each
+>   is picked in D36's order on `movement/t<tick>/<rusherId>:alarm`, over his approach's table at
+>   urgency 0, each pick seeing the moves before it (CHOSEN, AM-20). The tables (CHOSEN, AM-20,
+>   ADR-089:822-827), each in its written order, which ties keep:
+>
+>   | Approach | Options and base appeals |
+>   |---|---|
+>   | PUSH | HOLD 60, SLIDE_POCKET 45, ESCAPE 20 |
+>   | ARC | STEP_UP 60 (climb lane open), HOLD 45, ESCAPE 25, SIDESTEP 40 (climb lane shut) |
+>   | THROUGH | SLIDE_POCKET 60, ESCAPE 40, SIDESTEP 40, HOLD 30 |
+>   | FREE | SIDESTEP 60, ESCAPE 45, HOLD 30 |
+>
+>   HOLD, STEP_UP and ESCAPE keep today's rating terms and urgency slopes (MEASURED, the build's
+>   appeals); SLIDE_POCKET has no rating term and STEP_UP's slope, -2, and SIDESTEP no rating term
+>   and a slope of 0 (CHOSEN, AM-20). THROWAWAY comes last, at today's appeal, where it is allowed. A
+>   table names SLIDE_POCKET only with the slide's part and SIDESTEP only with the sidestep's. Must
+>   act ranks over the table of the man who set it, at must act's urgency; without a table, today's
+>   list.
+> - **The slide** (`slide`; AM-20 `slide`; P14). Once a play he slides the pocket: off a bull rush
+>   (the PUSH man DELAYED 1.0 s, owed before his beat and served when his threat is created), off a
+>   man straight through (the THROUGH man DELAYED 0.5 s), or on a clean expiry with no threat, as
+>   the clean pick's MOVE when the climb lane is shut (CHOSEN, AM-20). Each DELAYED keeps the
+>   threat's own `rollRef`. It is offered where the table names it, against the alarm's man or the
+>   man who set must act, and where no table applies (arm J4's must act) at its own appeal, 55 with a
+>   slope of -2 (CHOSEN, AM-20), when the man who set must act is PUSH or THROUGH and the climb lane
+>   is shut. Its side is D15's, away from the man it is off first, and it is never toward a
+>   registered live threat (it is not offered when D15 could send it there). Where D15's rules tie,
+>   the `tieBreak` leaf (SLIDE_SIDE_THEN_FIRST_READ, arms J0 and JF; CHOSEN) takes the card's slide
+>   side, then his first read's route side, then the parity of the pick's face; without the leaf,
+>   parity. Slide-sooner: each live man on that side he has not registered arrives one tick sooner
+>   (CHOSEN, AM-20), never before the next tick, re-published TRAVELLING, so it arises only under a
+>   registration that rolls. It writes `QB_DECISION` SLIDE_POCKET with its direction. No die of its
+>   own: the pick's die decides, and the side is a rule.
+> - **The sidestep** (`sidestep`; AM-20 `sidestep`; P15; ADR-089:834). Once a play, against a man
+>   he registered EARLY whose approach is FREE, ARC or THROUGH and who is within 1.0 s and not yet
+>   there (0 < r10 <= 10; at contact no window test; CHOSEN, AM-20), never on a tick that already ran
+>   a contest. It is offered where the table names it, at the alarm against the alarm's man and at
+>   must act against the man who set it, and where no table applies (arm J3's must act) at its own
+>   appeal, 40 with a slope of 0 (CHOSEN, AM-20). The dodge: the rusher's d100 + round(`agility` / 5)
+>   on `rush/t<tick>/<rusherId>:dodge` against the quarterback's d100 + round(`agility` / 5) +
+>   round(`awareness` / 5) on `rush/t<tick>/<quarterbackId>:dodge:<rusherId>`, no tilt,
+>   RUSHER_CONNECTS at a margin of the boundary, 5, or more, else QB_DODGES (CHOSEN, AM-20). With
+>   every rating 60 he dodges 65.14 times in 100 (INFERRED, exact over the faces; AM-20 files 65.1). A
+>   won dodge delays the man by 0.5 + max(0, (speed - 50) / 50) s, rounded up to the half-second tick,
+>   so 0.5 s at speed 50 or less, 1.0 s from 51 to 75 and 1.5 s from 76 (CHOSEN, AM-20), published
+>   DELAYED naming the `:dodge` CHECK, and the man comes round behind (§7.2's step-7 note). A lost
+>   dodge puts the man's hands on him: his contact contest follows (§7.1's step-4 note), with no
+>   second choice at contact. It writes `QB_DECISION` SIDESTEP.
+> - **The step-up sized by the drop** (`stepUpSizing`; AM-20 `stepUp`; D22). A step-up's delay is
+>   the card's drop over 7 yards a second, to the nearest tenth: 1.0 s under center (7.0 yards) and
+>   0.7 s in shotgun (5.0 yards) (the 7 CHOSEN, AM-20; the drops MEASURED, the playbook's cards). The
+>   walk reads each live man's approach: every ARC man and every other EDGE man who is not THROUGH
+>   is DELAYED (an ARC man climbed under still comes round behind, as today); a THROUGH man he has
+>   not registered comes to the next tick, re-published TRAVELLING; a registered or dodged THROUGH
+>   man and an INTERIOR man who is neither are not walked. A delay that would push an arrival past
+>   the clock's last tick is cut to end there, and a threat created on the step-up's own tick is not
+>   walked. Each DELAYED keeps the threat's own `rollRef`. §7.1's step-4 note has the race's bound
+>   under the sizing. No die; without the leaf the climb is today's.
+> - **The contact choice** (`contactChoice`; AM-20 `contactChoice`; D14; question 9, answered Real
+>   rule). At the contact site (§7.1's step-7 note, step 5) each arrived man with a choice
+>   (registered, not NEVER; on a tree without a registration that rolls, every man) gets one pick on
+>   `movement/t<tick>/<rusherId>:contact` at the arrival's urgency, 3 (MEASURED: the 1.5 s horizon,
+>   `pocketMovement.urgencyHorizonSeconds`, over the 0.5 s tick), over: FIGHT, 40 +
+>   (`strength` - 70) / 5 + (`agility` - 70) / 5, +10 against PUSH or BLOCKED, slope 0 (CHOSEN,
+>   AM-20); THROWAWAY, today's appeal, 25 + (`decisionMaking` - 70) / 3 + (`awareness` - 70) / 4 + 8
+>   an urgency step (MEASURED, the build's appeals), where the in-pocket rule allows one, never
+>   against a man on the free-run clock, from BEHIND or on a caught escape; and SIDESTEP where he is
+>   eligible, at his table's SIDESTEP base with no climb-lane test (FREE 60, ARC and THROUGH 40), or
+>   without the alarm at its own appeal, 40 (CHOSEN, AM-20). Each term is rounded on its own. Ties
+>   go FIGHT, THROWAWAY, SIDESTEP. With every rating 60, FIGHT scores 36 (46 against PUSH or
+>   BLOCKED) and THROWAWAY 44 (INFERRED, the appeals' arithmetic). FIGHT publishes HOLD and his
+>   contest follows; THROWAWAY is `QB_DECISION` THROWAWAY, `QB_HIT` ARRIVAL and then a POCKET_DURESS
+>   throwaway naming the `:contact` CHECK, and the ball goes; SIDESTEP is the dodge above, a win
+>   ending his contact. A NEVER man gets no pick, only his contest. On the leaf step 6's bar on a
+>   throwaway on a contest tick lifts, and the leaf is refused with the information order
+>   CONTEST_BEFORE_THROW.
+> - **The rating signs** (`signs`; AM-20 `signs`; question 11, answered Yes). `poise` is accuracy
+>   under pressure and leaves HOLD's appeal wherever HOLD is ranked (today's list at must act, and a
+>   table's HOLD row), so HOLD moves by -round((`poise` - 70) / 2): +20 at `poise` 30, +10 at 50, +5
+>   at 60, 0 at 70 and -10 at 90 (INFERRED). The pick's die keeps its `poise` term, `pocketPatience`
+>   stays in HOLD (question 11's named exception), and the picks that rank no HOLD are untouched.
+> - **Dice and roll accounting.** The only new families (`<play>` as in §7.2's step-7 note):
+>
+>   | Family | Drawn | CHECK |
+>   |---|---|---|
+>   | `<play>/movement/t<tick>/<rusherId>:alarm` | at most one a rusher a play, none on a tick that draws must act's `:movement` | `pocket_movement` (P13's roll accounting), then the `QB_DECISION` it picked |
+>   | `<play>/movement/t<tick>/<rusherId>:contact` | at most one a rusher a tick, on a tick he stands ARRIVED | `pocket_movement`, then FIGHT's HOLD, the throwaway or the dodge |
+>   | `<play>/rush/t<tick>/<rusherId>:dodge`, then `<play>/rush/t<tick>/<quarterbackId>:dodge:<rusherId>` | at most one dodge a play, the quarterback's face right after the rusher's | `arrival_contest` (P15), band RUSHER_CONNECTS or QB_DODGES |
+>
+>   The slide, the tie, the sizing, the walk and the signs draw nothing. The slide and the sidestep
+>   add the choices SLIDE_POCKET and SIDESTEP (P14, P15) and no event kind.
+
+> **pocket-1.s7 (ADR-089 step 7, built behind the switch; not recorded, not measured, not the
+> default; every leaf that waits on a petition refused before a die until the lift, §7.1's step-7
+> note): his feel, the hemmed-in pick and the grounding call.** These run only under `pocket.feel`,
+> each behind its own leaf. The owner's two questions are leaves: the tackle-box rating
+> (`pocket.feel.boxRating`) and the grounding answer (`pocket.feel.grounding`, CALL or COUNT); so is
+> AM-21's filed reading of the tick (`pocket.feel.guessTick`). AM-21 files the answers, and the
+> bundle's default is the recommended ones, `pocketFeel` and CALL, with the guess read to the tenth.
+>
+> - **His guess** (`guess` POCKET_FEEL; AM-21 `guess`; P22; played under LOOKS only). At the look
+>   that registers a man (a bull rusher at his push window's first report), one d100 on
+>   `sight/t<tick>/<rusherId>:feel`, face f, fixes his miss for that man for the play as a whole
+>   number E, in percent: E = round(100 x s x z), z the standard normal quantile of (f - 0.5) / 100
+>   (`FEEL_Z`, frozen as literals) and s his miss size by `pocketFeel`, 0.33 at 30, 0.25 at 50 and
+>   0.10 at 70, straight lines between and held beyond (CHOSEN, AM-21 `missSizes`), with halves going
+>   away from zero. z of face 101 - f is minus z of face f, so E's mean over the faces is 0 at every
+>   rating (INFERRED): his guess is right on average. A man registered again after he came round
+>   behind keeps his first miss. From the draw on, his guess of that man's time left in whole tenths
+>   is g10 = floor((t10 x (100 + E) + 50) / 100), t10 the true time left in tenths, an integer test,
+>   never a float. Under TO_THE_TENTH (AM-21's filed reading, CHOSEN) must act reads g10 <= 5 (its
+>   half second, MEASURED, `arrival.collapsingWithinSeconds` under `pocket-1` from step 2), the
+>   SIDESTEP window g10 <= 10 (its 1.0 s, CHOSEN, AM-20), and the orders it sets by g10, the
+>   smallest first, an equal g10 going to EDGE (`arrival.simultaneousArrivalPriority`), then the
+>   rusher's id; AT_MOST_HALF compares the product t10 x (100 + E) itself. What reads his guess:
+>   must act's registered part at both call sites and the man who sets it, so D36's fold and must
+>   act's table; the SIDESTEP window (its "not yet there" stays the truth); D36's order; and D15's
+>   SET_OFF and NEAREST, at an escape and at a slide. The looks, the arrivals, the contact, the
+>   status, the urgency, the catcher's order and his accuracy read the truth: "The hit and the sack
+>   still come when the rusher really gets there" (the hand-out page for the `pocketFeel` rating). A
+>   bail, a must-act pick set off by his guess while the true time left was more than half a second
+>   (CHOSEN, AM-21 `bail`), has no field of its own: calibration counts it from the stream.
+> - **His feel for the tackle box** (`boxFeel` FEEL; AM-21 `boxFeel`; P22). It is read at the
+>   hemmed-in pick only, once a play, before the pick. His true spot there is inside the box (CHOSEN,
+>   AM-21, as step 6 records every in-pocket throwaway with `outsideTackleBox` false), so feeling
+>   outside is always wrong. One d100 on `movement/t<tick>:box`, face f, with no modifier, is his
+>   feel: OUTSIDE when f is at most 100 x his wrong-feel chance, else INSIDE. The chance is its own
+>   value, set equal to the miss sizes at his rating (0.33 at 30, 0.25 at 50 and 0.10 at 70,
+>   straight lines between and held beyond; CHOSEN, step-7 plan §2.13), and the test is read
+>   exactly, in twentieths: OUTSIDE when 20 x f is at most 660 at a rating of 30 and below,
+>   660 - 8 x (rating - 30) up to 50, 500 - 15 x (rating - 50) up to 70 and 200 at 70 and above
+>   (INFERRED from the chance), an integer test, never a float. The rating is the owner's tackle-box
+>   answer, each read by registry id: `pocketFeel` (One rating, the owner's answer of
+>   2026-12-01T18:59:29Z, REAL) or `awareness` (Two judgments, built, its CHECK's words beyond P22
+>   as landed, so it waits on a petition of its own). At the truth no `:box` is drawn and he feels
+>   INSIDE.
+> - **The hemmed-in pick** (`hemmed`; AM-21 `hemmed`; P24; arm JF2; the owner's words of 2026-11-27
+>   20:59:04Z, REAL, in the spent-case note above). It takes the spent case's place on the play's
+>   first clean expiry with his move used or not offered, his one escape spent (contained or shed,
+>   never won, since a clean expiry needs him in the pocket) and nobody open, once a play, so it
+>   comes only under the escape cap. His feel for the box first, then one pick on
+>   `movement/t<tick>:hemmed` at urgency 0, its `rollRef` naming that tick's `:box` CHECK (none at
+>   the truth), over the list for what he feels, each option at AM-21's appeal with a slope of 0
+>   (CHOSEN), ties in the written order:
+>
+>   | He feels | Options and appeals | All 60 |
+>   |---|---|---|
+>   | OUTSIDE | THROWAWAY 68 + `decisionMaking` / 4, LANE 55 + `pocketFeel` / 2, DRILL 38 + `decisionMaking` / 4 | 66, 50, 36 |
+>   | INSIDE | DRILL 55 + `decisionMaking` / 2, LANE 55 + `pocketFeel` / 2, FORCE 35 - `discipline` / 2 | 50, 50, 40 |
+>
+>   Each term is round((rating - 70) / divisor), a half going toward plus infinity; the last column
+>   is INFERRED. THROWAWAY ends the play: `QB_DECISION` THROWAWAY and a POCKET_DURESS throwaway
+>   naming the `:hemmed` CHECK, `outsideTackleBox` false, with today's runoff. DRILL gives each
+>   eligible receiver with a defender on him one drill rep (step 6's, §8.8, its `scramble_drill`
+>   CHECK naming the `:hemmed` CHECK), whose burst steps (step 6's two, CHOSEN), +20 TRAILING,
+>   +10 EVEN and none IN_FRONT at the build's 5 a step and burst multiples 2, 1 and 0 (MEASURED,
+>   `route.opennessGainPerTick` and `route.contestGain`), go to his openness in the pocket, then
+>   HOLD; a man with nobody on him gets no rep. LANE is HOLD, and his run, an escape roll, comes on
+>   the first later tick that is not forced and ran no contest, with his lane open (no registered
+>   live FRONT threat under the climb lane rule FRONT, no INTERIOR threat under INTERIOR); must act
+>   drops it. FORCE is the escape roll now, its target raised by 10 (CHOSEN). A LANE or FORCE escape
+>   is the play's second, counted apart from the cap. On later expiries the spent case runs as
+>   answered.
+> - **The grounding call** (`grounding` CALL; AM-21 `grounding`; P23; Rule 8-2-1, REAL). A wrong
+>   throwaway, the hemmed-in pick's THROWAWAY on a tick on which no eligible receiver's route has
+>   reached its break (step 6's in-pocket rule, §7.2), is intentional grounding. After the THROWAWAY
+>   and before `PLAY_RESULT`: a `FOUL` (INTENTIONAL_GROUNDING, the quarterback, the offense,
+>   DURING_PLAY, on the pick's tick, at the line of scrimmage less the card's drop, naming the
+>   `:hemmed` CHECK, `flagged` as the officials judged it); the officials' `official_sees` CHECK, one
+>   d100 on `movement/t<tick>:hemmed/officials` at a plain foul's seen chance, 95 in 100 (CHOSEN,
+>   ADR-093 §5.2), times the crew, let-them-play and road factors, with grounding's crew weight 0
+>   (its crew SD is 0%, REAL, ADR-093:463), naming the `:hemmed` CHECK; and on a flag the defense's
+>   `PENALTY_OPTION` (ACCEPT, or after the two-minute warning ACCEPT or ACCEPT_NO_RUNOFF) and its
+>   `PENALTY`, naming the `:hemmed` CHECK: loss of down and 10 yards from the previous spot, cut to
+>   half the distance, or the spot of the pass when that is worse, and a safety from the end zone
+>   (REAL, the rulebook). The play stays an incomplete pass; `applyPlayOutcome` takes the
+>   enforcement, and the game loop reads the safety, the runoff and the clock from the stream. With
+>   no officials' context (the bench, a harness) the call reads an average crew, period 1 and a score
+>   of 0 to 0 (CHOSEN). The NFL flags it 1.21 times in 1,000 scrimmage snaps (REAL, ADR-093:541).
+>   Under COUNT the engine writes nothing, and calibration counts the would-be grounding from the
+>   stream.
+> - **Dice, events, the statline and the printout.** The only new families (the drill's aside,
+>   which is step 6's `movement/t<tick>:drill:<receiverId>`):
+>
+>   | Family | Drawn | CHECK |
+>   |---|---|---|
+>   | `<play>/sight/t<tick>/<rusherId>:feel` | one a registered rusher a play, right after the look that registers him | `pocket_feel` (P22): actors [quarterback, rusher], `testsAttrs` [pocketFeel], no target, margin E, band LONG (E above 0: he thinks he has more time than he has), SHORT (below 0) or EXACT; `rollRef` the registering look's `pocket_sense` CHECK, none for a bull rusher |
+>   | `<play>/movement/t<tick>:box` | at most one a play, just before the hemmed-in pick | `box_feel` (P22): actors [quarterback], target 100 x the chance, margin the face less the target, band OUTSIDE at a margin of 0 or less, else INSIDE; `testsAttrs` the answer's rating; no `rollRef` |
+>   | `<play>/movement/t<tick>:hemmed` | at most one a play | `pocket_movement`, `rollRef` the `:box` CHECK when one was drawn |
+>   | `<play>/movement/t<tick>:hemmed/officials` | CALL only, at most one a play, at a wrong throwaway | `official_sees`, naming the `:hemmed` CHECK, as the `FOUL`, the `PENALTY_OPTION` and the `PENALTY` do (P23) |
+>
+>   Under the full `pocket-1.s7` no label is drawn twice in a play. No event kind and no payload
+>   field is added beyond P13 to P15 and P22 to P24. No statline branch is step 7's: the hemmed-in
+>   THROWAWAY is a pass attempt as every throwaway is, a dodge credits no sack, and the `FOUL` and
+>   the `PENALTY` feed no line. The debug printout prints his looks and his guesses in a section of
+>   their own ("SIGHT AND FEEL"); his feel for the box and the alarm's, the contact choice's and the
+>   hemmed-in pick's `pocket_movement` rows by label; a hemmed-in DRILL's reps; SLIDE_POCKET and
+>   SIDESTEP as decisions; a DELAYED naming a `:dodge` CHECK as the dodge's; a TRAVELLING the slide
+>   or the step-up publishes as that decision's effect, never as a won rep; and the `FOUL`, the
+>   officials' CHECK, the `PENALTY_OPTION` and the `PENALTY` in a FLAGS section. Every play of a
+>   legacy game and of steps 1 to 6 prints as it did (`test/pocketS7.render.test.ts`, digest for
+>   digest).
 
 ### 8.8 Scramble Decision
 
