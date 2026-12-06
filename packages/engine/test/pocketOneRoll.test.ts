@@ -135,6 +135,8 @@ vi.mock("../src/sim/sight.js", async (importOriginal) => {
     };
     const dropAlarms = book.dropAlarms.bind(book);
     book.dropAlarms = () => {
+      // H8: every drop, on the tick the play last asked about, with each man still waiting on D20's moment.
+      H.log.push({ kind: "drop", tick: currentTick, men: [...d20] });
       dropAlarms();
       d20.clear();
     };
@@ -223,6 +225,7 @@ type LogEntry =
   | { readonly kind: "return"; readonly tick: number; readonly men: readonly string[] }
   | { readonly kind: "d20"; readonly tick: number; readonly rusher: string; readonly r10: number | undefined; readonly due: boolean }
   | { readonly kind: "end"; readonly rusher: string; readonly how: "fire" | "fold"; readonly tick: number | undefined }
+  | { readonly kind: "drop"; readonly tick: number | undefined; readonly men: readonly string[] }
   | {
       readonly kind: "reads";
       readonly tick: number;
@@ -969,6 +972,38 @@ function alarmPicksOf(events: readonly MatchEventEnvelope[]): { readonly tick: n
   });
 }
 
+/** The tick an event carries: a TICK's own, and every event after a tick's start. */
+const tickOf = (e: MatchEventEnvelope): number | undefined => ("tick" in e.event ? e.event.tick : undefined);
+/** The tick of a play's last TICK: the tick it ended on. */
+const lastTickOf = (events: readonly MatchEventEnvelope[]): number | undefined =>
+  events.flatMap((e) => (e.event.type === "TICK" ? [e.event.payload.tick] : [])).at(-1);
+/**
+ * H8's tie (the Orchestrator's ruling, 2026-12-05; plan.md:157, "Alarms left on a tick after a pick that leaves the
+ * pocket or ends the play are dropped"): whether a pick on tick `u` left the pocket (a SCRAMBLE decision on it) or
+ * ended the play (it is the play's last tick); `undefined` when neither.
+ */
+function leftOrEndedOn(events: readonly MatchEventEnvelope[], u: number): "LEFT" | "ENDED" | undefined {
+  const on = (t: number | undefined): boolean => t !== undefined && Math.abs(t - u) < EPS;
+  if (events.some((e) => on(tickOf(e)) && e.event.type === "QB_DECISION" && e.event.payload.choice === "SCRAMBLE")) return "LEFT";
+  return on(lastTickOf(events)) ? "ENDED" : undefined;
+}
+/**
+ * H8's case (c) on tick `u`: an :alarm pick that moved him inside the pocket (a STEP_UP on the stream after the
+ * tick's first :alarm CHECK, or a SLIDE_POCKET, a recorder decision while P14 is out), and his readings on the tick
+ * due and then not due (soundAlarms reads the list again after such a move, passPlay.ts:3364-3365).
+ */
+function takenOffOn(log: readonly LogEntry[], play: Step7Play, man: string, u: number): boolean {
+  const on = (t: number | undefined): boolean => t !== undefined && Math.abs(t - u) < EPS;
+  const his = log.flatMap((e) => (e.kind === "d20" && e.rusher === man && on(e.tick) ? [e.due] : []));
+  const dueAt = his.indexOf(true);
+  if (dueAt < 0 || !his.slice(dueAt + 1).includes(false)) return false;
+  const alarm = play.events.find((e) => on(tickOf(e)) && e.event.type === "CHECK" && (e.event.payload.roll?.rngLabel ?? "").endsWith(":alarm"));
+  if (alarm === undefined) return false;
+  const stepUp = play.events.some((e) => e.seq > alarm.seq && on(tickOf(e)) && e.event.type === "QB_DECISION" && e.event.payload.choice === "STEP_UP");
+  const slide = play.records.some((r) => r.kind === "decision" && r.payload.choice === "SLIDE_POCKET" && on(r.at.tick) && r.at.seq > alarm.seq);
+  return stepUp || slide;
+}
+
 /**
  * One play's rolls, restated from its stream: the threats each publication leaves, the snap's list, the
  * line battle's creations (a TRAVELLING for a man with no record; a record retired at once is none), each
@@ -1455,6 +1490,9 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
 
   it("D20's moment in play: a free runner seen EARLY at the snap is first due on the first tick within 1.0 s and has his alarm there, or later only after a carry, never before it or at the snap; every other snap alarm on the first tick; under the looks every snap alarm on the first tick", () => {
     const counts = { d20: 0, waited: 0, due: 0, moved: 0, ended: 0, firstTick: 0, looksFree: 0, onMoment: 0, carried: 0 };
+    /** H8: the men due with no fire or fold, by case, and each named with his play. */
+    const noEnd = { drop: 0, carry: 0, "moved off": 0 };
+    const noEndMen: string[] = [];
     for (const [tunables, scenarios, seeds] of [
       [J10_H0_TUNABLES, [...FRONTS, ...PICTURED], 30],
       [J10_TUNABLES, PASS_FIXTURES, 30],
@@ -1501,6 +1539,11 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
           // :alarm pick was an ESCAPE or a SIDESTEP, which leaves the alarms left to the next tick, passPlay's
           // soundAlarms); no :alarm of his comes before it, and none with no fire.
           const alarms = alarmPicksOf(play.events);
+          // The tick's last :alarm pick, and a carry on a tick (alarmfix-2): that pick an ESCAPE or a SIDESTEP with no
+          // drop after it before the next list was read.
+          const lastPick = (u: number): string => alarms.filter((a) => Math.abs(a.tick - u) < EPS).at(-1)?.pick ?? "none";
+          const dropOn = (u: number): boolean => log.some((e) => e.kind === "drop" && e.tick !== undefined && Math.abs(e.tick - u) < EPS);
+          const carriedOn = (u: number): boolean => (lastPick(u) === "ESCAPE" || lastPick(u) === "SIDESTEP") && !dropOn(u);
           for (const man of free) {
             const at = `${where}: ${man}`;
             const within = log.flatMap((e) =>
@@ -1513,6 +1556,31 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
             for (const a of mine) expect(within !== undefined && a.tick >= within - EPS, `${at}: an :alarm at ${a.tick}`).toBe(true);
             if (end === undefined) {
               expect(mine, `${at}: an :alarm with no fire`).toEqual([]);
+              if (dueTicks.length > 0) {
+                // H8: due with no fire or fold. (a) His alarm dropped on or after his first due tick, on a tick whose pick
+                // left the pocket or ended the play (plan.md:157, `leftOrEndedOn`); (b) a carry on every tick he was due,
+                // with no reading of his after the last (the play ended before his next due); or (c) on his last due tick
+                // an in-pocket STEP_UP or slide whose read again took him off the due list (`takenOffOn`). (b) and (c) with
+                // no drop: the play ended where no drop is called (the throw checks or the contact site). A drop on a tick
+                // whose pick kept him in the pocket fits none of them, and neither does a return (his alarm dropped by
+                // `cameRoundBehind`, with no drop record of his).
+                const drop = log.find((e): e is Extract<LogEntry, { kind: "drop" }> => e.kind === "drop" && e.men.includes(man));
+                const last = dueTicks.at(-1)!;
+                const tie = drop?.tick === undefined || drop.tick < dueTicks[0]! - EPS ? undefined : leftOrEndedOn(play.events, drop.tick);
+                const kase =
+                  drop !== undefined
+                    ? tie === undefined
+                      ? undefined
+                      : "drop"
+                    : dueTicks.every(carriedOn) && !log.some((e) => e.kind === "d20" && e.rusher === man && e.tick > last + EPS)
+                      ? "carry"
+                      : takenOffOn(log, play, man, last)
+                        ? "moved off"
+                        : undefined;
+                expect(kase, `${at}: due at ${dueTicks.join(", ")} with no fire or fold, ${drop === undefined ? "no drop" : `a drop at ${String(drop.tick)}`}`).toBeDefined();
+                noEnd[kase!] += 1;
+                noEndMen.push(`${where} ${man} (${kase!}${tie === undefined ? "" : ` at ${String(drop?.tick)}, ${tie}`}, due at ${dueTicks.join(" and ")})`);
+              }
               continue;
             }
             expect(end.tick !== undefined && within !== undefined && end.tick >= within - EPS, `${at}: his ${end.how} at ${String(end.tick)}`).toBe(true);
@@ -1523,8 +1591,7 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
             }
             // A carry: on every tick he was due before his end, the tick's last :alarm pick an ESCAPE or a SIDESTEP.
             const before = dueTicks.filter((u) => u < end.tick! - EPS);
-            const lastPick = (u: number): string => alarms.filter((a) => Math.abs(a.tick - u) < EPS).at(-1)?.pick ?? "none";
-            const carried = before.length > 0 && before.every((u) => lastPick(u) === "ESCAPE" || lastPick(u) === "SIDESTEP");
+            const carried = before.length > 0 && before.every(carriedOn);
             expect(carried, `${at}: his ${end.how} at ${end.tick}, due at ${before.join(", ")}`).toBe(true);
             counts.carried += 1;
           }
@@ -1544,6 +1611,7 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
         }
       }
     }
+    console.log(`D20 counts: ${JSON.stringify(counts)}; no end: ${JSON.stringify(noEnd)}; ${noEndMen.join("; ")}`);
     // MEASURED on these seeds: see the stage notes (part-2.9.md; part-half-checks.md since ruling E;
     // part-half-checks-again.md since ruling G). 199 free runners waiting, 160 readings waited and 221 due (a man due
     // again when an earlier alarm's pick keeps the tick going), 185 ended (223 due and 187 ended before ruling G), 3
@@ -1558,8 +1626,18 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
     // MEASURED (2026-12-03, step7/fix410/build/logs/eng-b/measure/e7-oneroll-2.log): of the 185 ended, 163 on
     // their first tick within 1.0 s (120 fired by their own :alarm, 43 folded into must act's pick) and 22 one tick
     // later after a carry, each folded; 13 due with no fire or fold and 1 never within 1.0 s, none with an :alarm.
+    // MEASURED (2026-12-06, step7/build/logs/part-feel-checks/measure/h8-3/measure.log, which prints the counts above
+    // unchanged): the 13 by case (H8), each blz1, due at 1.0 s only. 11 dropped on that tick, 8 by a pick that ended
+    // the play and 3 by one that left the pocket; 2 carried, the play ending before his next due, on "front +2, a
+    // stunt" 12 and "front +2, pictured" 24 (both under `J10_H0_TUNABLES`); none moved off by a STEP_UP or a slide.
+    // The skeptic's mutant (a drop in place of the read again after an in-pocket pick,
+    // step7/build/part-feel-checks/mutants/h8-drop-in-place-of-reread.diff) fails here, on "front +2, the extras on
+    // the edge" 0 (step7/build/logs/part-feel-checks/mutants/run5/h8-drop/run.log); with the tie to the pick
+    // switched off as well it passes (run5/h8-drop-tie-off/run.log).
     expect(counts.onMoment, JSON.stringify(counts)).toBeGreaterThan(80);
     expect(counts.carried, JSON.stringify(counts)).toBeGreaterThan(10);
+    // CHOSEN: about half of the 11 drops, so the tie to the pick stays exercised.
+    expect(noEnd.drop, JSON.stringify(noEnd)).toBeGreaterThan(5);
   });
 
   it("J10's whole tree: every roll carries the one roll's terms and labels, a man he never registered gets no :contact pick at his hit, and slide-sooner and the step-up's NEXT_TICK walk reach men the one roll has not registered", () => {

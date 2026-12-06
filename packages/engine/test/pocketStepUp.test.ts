@@ -800,8 +800,10 @@ describe("ADR-089 step 7, 2.6: the step-up sized by the drop in play (J5, its bl
     // MEASURED (2026-12-03, step7/fix410/build/logs/eng-b/measure/e5-stepup-2.log): 10 cut at the card's size,
     // 9 in the cut corpus and 1 on a relabeled play of the looks with the sizing and the sidestep on H0's tree,
     // already at the clock (an EDGE man, FREE as turned, whom his won rep on the tick before had timed at the
-    // clock; the walk's DELAY left him there); 79 cut at the test's 6.0 s, none already at the clock (see
-    // `TEST_SIZE`); 11 retired by today's walk.
+    // clock; the walk's DELAY left him there; that man and play are also in
+    // step7/fix410/build/logs/eng-b/mutant/e5-scan-atclock.log, its line 6 the play relabeled de1 and its line 15 his
+    // TRAVELLING record); 79 cut at the test's 6.0 s, none already at the clock (see `TEST_SIZE`); 11 retired by
+    // today's walk.
     expect(cut).toBeGreaterThan(5);
     expect(cutAtTestSize).toBeGreaterThan(40);
     expect(atClock).toBeGreaterThan(0);

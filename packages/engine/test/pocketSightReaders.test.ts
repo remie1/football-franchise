@@ -782,9 +782,9 @@ describe("ADR-089 step 7, plan §2.2: in play, each reader reads what the rule g
     // MEASURED (2026-12-03, step7/fix410/build/logs/eng-b/measure/e8-readers-2.log): J0's block at a hard target
     // meets 8 escape rolls that list a man he graded and has not registered now, each on the card too; the J1 arms
     // meet none (none in 16,860 plays of theirs, step7/fix410/build/logs/eng-b/mutant/e8-scan-graded-1.log). All 73
-    // catchers are handed the escape roll's own terms (R11's readers-2). On these seeds step 6's order (no list of the
-    // live unregistered) names the same man for all 73, so the order step 7 added decides no catcher here; the unit
-    // test above holds it.
+    // catchers are handed the escape roll's own terms (R11's readers-2). INFERRED (that log has no count for it): on
+    // these seeds step 6's order (no list of the live unregistered) names the same man for all 73, so the order step 7
+    // added decides no catcher here; the unit test above holds it.
     for (const k of [
       "ticks with a man he has not registered on the list",
       "LATE penalties",

@@ -27,8 +27,9 @@
  *    plan §2.6, the side review's outcomes-2) and at a caught escape (one fixture play; outcomes-3);
  *    F-04's two readings; a loss (ARRIVED at the dodge tick before the `:contest`, contact on that tick
  *    with no contact choice, M6's contact man the QB_HIT's); J3 is H0 until a SIDESTEP is offered, and
- *    where one is, today's three keep the appeals and the order of the tick's own urgency (R3's
- *    window-2); the gate, the contact block, the renderer and the same stream twice (rule 4).
+ *    where one is, today's list (THROWAWAY with it when offered) keeps its appeals and order at the
+ *    tick's own urgency (R3's window-2); the gate, the contact block, the renderer and the same stream
+ *    twice (rule 4).
  *
  * Ratings are named by registry id (agility, awareness, speed). The counts each test asserts a floor
  * for are MEASURED on these seeds when the test was written (the stage notes, part-2.4.md and, for the
@@ -837,8 +838,10 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
         });
       }
     }
-    // MEASURED (part-2.4.md): 89 :return looks and 73 later :sense looks; neither cause of a missing
-    // :return was reached on these seeds (part-2.6.md).
+    console.log(`2.4 looks: ${returns} :return looks, ${senses} later :sense looks`);
+    // MEASURED on these seeds (2026-12-06, step7/build/logs/part-feel-checks/measure/h-counts/sidestep.log; 67 senses
+    // before and after E-2 too, step7/fix410/build/logs/eng-a/measure/before.log:623 and after-e2.log:613): 89 :return
+    // looks and 67 later :sense looks; neither cause of a missing :return was reached on these seeds (part-2.6.md).
     expect(returns).toBeGreaterThan(5);
     expect(senses).toBeGreaterThan(20);
   });
@@ -1122,7 +1125,9 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
       expect(JSON.stringify(again.records), p.where).toBe(JSON.stringify(p.records));
       plays += 1;
     }
-    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 406.
+    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 406, every seventh play of the
+    // corpus, so it moves only with the corpus's size (2,840 plays, 406 by arithmetic, INFERRED). The floor stays at
+    // 300 (CHOSEN, about three quarters): a corpus cut by a quarter or more fails it, a few plays more or less do not.
     expect(plays).toBeGreaterThan(300);
     // Another seed is another play: the dice move.
     const p = corpus().find((x) => dodgesOf(x.events).length > 0)!;
