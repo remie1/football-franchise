@@ -1821,6 +1821,10 @@ describe("ADR-004 roll accounting", () => {
    *      families aside), and no record family but `/movement/t#:box`; no RollDetail twice in a play, the records'
    *      rolls counted with the stream's, nor in a game-shaped run, on each tree; no label of the call, which these
    *      trees do not carry (the officials' `:hemmed/officials`, plan §2.15, `pocketGrounding.test.ts`).
+   *  54. (in `pocketGrounding.test.ts`, where the devices that force a wrong throwaway live) on JF and on JF2 with the
+   *      call, a wrong throwaway forced: per play the `:hemmed/officials` rolls over the whole stream are as many as its
+   *      FOULs, each the officials' CHECK on the pick's tick on the pick's label's officials child; no RollDetail twice
+   *      across the stream and the records, in a play and in a game-shaped run.
    */
   describe("step 7 (R-4)", () => {
     const SEEDS = 20;
@@ -3292,9 +3296,9 @@ describe("ADR-004 roll accounting", () => {
       }
     });
 
-    it("no RollDetail twice in a play, the records' rolls counted with the stream's, nor in a game-shaped run, under the hemmed-in pick on each tree; no label of a part not built, the officials' :hemmed/officials (53)", { timeout: 600_000 }, () => {
+    it("no RollDetail twice in a play, the records' rolls counted with the stream's, nor in a game-shaped run, under the hemmed-in pick on each tree; no label of the call, which these trees do not carry (the officials' :hemmed/officials, item 54) (53)", { timeout: 600_000 }, () => {
       const ROUNDS = 8;
-      const NOT_BUILT = /:hemmed\/officials(:|$)/;
+      const CALL_LABEL = /:hemmed\/officials(:|$)/;
       let plays = 0;
       let picked = 0;
       for (const { name, arm, fixtures } of HEMMED_ARMS) {
@@ -3314,7 +3318,7 @@ describe("ADR-004 roll accounting", () => {
             for (const l of labels) {
               expect(inGame.get(l), `${where}: ${l} first drawn at ${inGame.get(l) ?? "-"}`).toBeUndefined();
               inGame.set(l, where);
-              expect(NOT_BUILT.test(l), `${where}: ${l}`).toBe(false);
+              expect(CALL_LABEL.test(l), `${where}: ${l}`).toBe(false);
             }
             plays += 1;
             if (labels.some((l) => HEMMED.test(l))) picked += 1;

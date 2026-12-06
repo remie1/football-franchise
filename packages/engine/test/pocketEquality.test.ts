@@ -13,10 +13,12 @@
  *    no row fails the census. The first half's functions the second half gave an input are held where that input
  *    is read: his guess in `mustActSetter`, `d36Order`, `sidestepOpen`, `breakSide`, `rebuiltTick` and `SightBook`
  *    (section 2; `sightReadsOf` hands its guess to `mustActSetter` alone), the call's enforcement in
- *    `applyPlayOutcome` (section 3), FORCE's raise in `resolveScramble` (set only at a FORCE the pick took, past the
- *    first hemmed-in tick; section 4 holds every event before it), and the game loop's officials' context and its
- *    reading of a play, with the officials' two functions the call reaches (`judgeCommittedFoul`,
- *    `officiatingGameOf`), under CALL (sections 4 and 5).
+ *    `applyPlayOutcome` (section 3); part 2.14's inputs, FORCE's raise in `resolveScramble`, `breakSide`'s forced flag
+ *    and `resolveScramble`'s urgency 0 at a hemmed-in escape, the spent case's count (`hemmedEscapes` and LANE's wait)
+ *    and `decayedOpenness`'s `drillBump` (`sim/passPlay.ts`), each set only at or after the pick's CHECK, so section
+ *    4's events before the pick hold them (R23 equality-5); and the game loop's officials' context and its reading of
+ *    a play, with the officials' two functions the call reaches (`judgeCommittedFoul`, `officiatingGameOf`), under
+ *    CALL (sections 4 and 5).
  * 2. His guess at the truth: no dials, no rule and no draw (a book built without the dials has no rule); a zero miss
  *    is the truth in whole tenths for every true time from -20 s to 40 s, under both tick readings; on the tick grid
  *    his zero-miss guess of a man is the true time `sim/sight.ts` and `resolve/rushThreat.ts` read, against must act's
@@ -24,10 +26,12 @@
  *    truth reader's value, on J0's tree (must act's half second 1.0 s, c10 10, read from the tree) and H0's (0.5 s,
  *    c10 5): the man who sets must act, must act's threat part at the tick and at the rebuild after a shed, the
  *    SIDESTEP window, D36's order and D15's SET_OFF and NEAREST.
- * 3. His feel for the box at the truth: INSIDE, with no CHECK and no touch of the movement fork, at every rating and
- *    tick, under JFE's block and JFT's; the INSIDE list, and its ranking at every rating, offer no THROWAWAY, the one
- *    option the call is read at; with no FOUL the game loop's reading of a play is nothing; and `applyPlayOutcome`
- *    with no enforcement is the first half's.
+ * 3. His feel for the box at the truth: INSIDE, with no CHECK and no touch of the movement fork, at the sampled
+ *    ratings and ticks (the truth reads neither, `sim/feel.ts`'s `boxFeelAt`), under JFE's block and JFT's; the INSIDE
+ *    list, and its ranking at the sampled ratings (the ranking orders only the INSIDE list, `sim/hemmed.ts`), offer no
+ *    THROWAWAY, the one option the call is read at; with no FOUL the game loop's reading of a play is nothing; and the
+ *    officials' context on the state leaves `applyPlayOutcome`'s new state as it is without it (the path with no
+ *    enforcement keeps its own values, `playOutcome.test.ts`'s first nine tests).
  * 4. In play (the seam, step 7's petitions granted; the pass fixtures on J0's tree, and with their picture on H0's):
  *    JFE's stream, step-7 records and new state are J0's, PLAY_START.rules aside, with no call into the three modules
  *    or the officials' two functions; JFT's are J0's up to the hemmed-in pick and whole on a play with none, with no
@@ -354,7 +358,7 @@ describe("ADR-089 step 7, 2.16: his guess at the truth gives the first half's va
     const ALIGNMENTS: readonly RushAlignment[] = ["EDGE", "INTERIOR"];
     const SIDES: readonly (RunSide | undefined)[] = ["LEFT", "RIGHT", undefined];
     const SETS = 1500;
-    const counts = { sets: 0, tiedNearest: 0, setter: 0, noSetter: 0, mustAct: 0, noMustAct: 0, rebuiltForced: 0, rebuiltNot: 0, sidestepOpen: 0, sidestepShut: 0, d36Ties: 0 };
+    const counts = { sets: 0, tiedNearest: 0, setter: 0, noSetter: 0, mustAct: 0, noMustAct: 0, mustActByRegistered: 0, rebuiltForced: 0, rebuiltNot: 0, rebuiltByRegistered: 0, sidestepOpen: 0, sidestepShut: 0, d36Ties: 0 };
     const rules: Record<string, number> = {};
     for (const { name, tunables } of TREES) {
       const priority = tunables.arrival.simultaneousArrivalPriority;
@@ -389,11 +393,16 @@ describe("ADR-089 step 7, 2.16: his guess at the truth gives the first half's va
           const mustAct = mustActThreat(tunables, minTimeToArrival(registered, tick), minAll);
           expect(mustActByGuess(rule, registered, minAll, tick), where).toBe(mustAct);
           counts[mustAct ? "mustAct" : "noMustAct"] += 1;
+          // A set a registered man's guess alone decides (R23 equality-2): nobody has arrived (the arrival part false,
+          // minAll above 0) and a registered man is within must act's window, read from the tree.
+          const byRegistered = minAll !== undefined && minAll > 0 && (minTimeToArrival(registered, tick) ?? Infinity) <= tunables.arrival.collapsingWithinSeconds;
+          if (byRegistered && mustAct) counts.mustActByRegistered += 1;
 
           const status = { highest: 0, previousBands: [] };
           const truth = rebuiltTick({ tunables, live: men, tick, status, forcing: "PER_RUSHER", sees });
           expect(rebuiltTick({ tunables, live: men, tick, status, forcing: "PER_RUSHER", sees, guess: rule }), where).toEqual(truth);
           counts[truth.forced ? "rebuiltForced" : "rebuiltNot"] += 1;
+          if (byRegistered && truth.forced) counts.rebuiltByRegistered += 1;
 
           for (const man of registered) {
             const args = { sidestep: SIDESTEP_FILED, sight: ALL_EARLY, threat: man, tick, used: false, contested: false } as const;
@@ -420,7 +429,8 @@ describe("ADR-089 step 7, 2.16: his guess at the truth gives the first half's va
       }
     }
     console.log(`2.16 zero-miss readers: ${JSON.stringify(counts)}, D15 rules ${JSON.stringify(rules)}`);
-    // Each reader's answer both ways, so a reader that ignored its men would fail.
+    // Each reader's answer both ways, and must act and the rebuild on sets a registered man's guess alone decides
+    // (mustActByRegistered, rebuiltByRegistered), so a reader that ignored its men would fail.
     for (const [k, n] of Object.entries(counts)) expect(n, k).toBeGreaterThan(0);
     for (const r of ["SET_OFF", "NEAREST", "FEWER", "PARITY"]) expect(rules[r] ?? 0, r).toBeGreaterThan(0);
   });
@@ -435,7 +445,7 @@ describe("ADR-089 step 7, 2.16: his feel for the box at the truth, the pick's li
   };
   const RATINGS = [0, 15, 30, 41, 50, 63, 70, 85, 99] as const;
 
-  it("his feel for the box at the truth is INSIDE, with no CHECK and no touch of the movement fork, at every rating and tick, under JFE's block and JFT's; drawn, it reads the fork", () => {
+  it("his feel for the box at the truth is INSIDE, with no CHECK and no touch of the movement fork, at the sampled ratings and ticks (the truth reads neither, sim/feel.ts's boxFeelAt), under JFE's block and JFT's; drawn, it reads the fork", () => {
     let reads = 0;
     for (const block of [JFE_BLOCK, JFT_BLOCK]) {
       for (const { tunables } of TREES) {
@@ -454,7 +464,7 @@ describe("ADR-089 step 7, 2.16: his feel for the box at the truth, the pick's li
     expect(() => boxFeelAt(FEEL_FILED, { tunables: J0_TUNABLES, qb: qbWith(50), tick: 2.5, movementRng: UNTOUCHED })).toThrow("the movement fork was read");
   });
 
-  it("the INSIDE list offers no THROWAWAY, and neither does its ranking at any rating, so the pick at the truth never reaches the call; the OUTSIDE list would", () => {
+  it("the INSIDE list offers no THROWAWAY, and neither does its ranking at the sampled ratings (the ranking orders only the INSIDE list, sim/hemmed.ts), so the pick at the truth never reaches the call; the OUTSIDE list would", () => {
     expect(HEMMED_OPTIONS.INSIDE).toEqual(["DRILL", "LANE", "FORCE"]);
     expect(HEMMED_OPTIONS.OUTSIDE).toContain("THROWAWAY");
     const GRID = [0, 25, 50, 61, 70, 79, 99] as const;
@@ -475,7 +485,7 @@ describe("ADR-089 step 7, 2.16: his feel for the box at the truth, the pick's li
     expect(ranked).toBe(TREES.length * GRID.length ** 3);
   });
 
-  it("with no FOUL the game loop's reading of a play is nothing, late in each half too; and applyPlayOutcome with no enforcement is the first half's", () => {
+  it("with no FOUL the game loop's reading of a play is nothing, late in each half too; and the officials' context on the state leaves applyPlayOutcome's new state as it is without it", () => {
     let read = 0;
     for (const [fixture, build] of PASS_FIXTURES) {
       for (let i = 0; i < 4; i++) {
@@ -498,8 +508,9 @@ describe("ADR-089 step 7, 2.16: his feel for the box at the truth, the pick's li
           expect(reading, `${fixture} ${i} ${period} ${snapSeconds}`).toBeUndefined();
           read += 1;
         }
-        // The play's own new state, made again with the enforcement handed as nothing, and with the officials' context
-        // on the state (as a game under CALL hands it), is the same state.
+        // The new state made with the officials' context on the state (as a game under CALL hands it) is the one made
+        // without it (R23 equality-1: an enforcement handed as undefined takes the path with none, which
+        // applyPlayOutcome reads only as `enforcement !== undefined`; that path's own values are playOutcome.test.ts's).
         const outcomes = [
           { yards: 0, turnover: false, clockRunoff: 6 },
           { yards: 7, turnover: false, clockRunoff: 31 },
@@ -509,7 +520,6 @@ describe("ADR-089 step 7, 2.16: his feel for the box at the truth, the pick's li
         const withContext: MatchGameState = { ...state, officials: () => groundingModule.defaultGroundingOfficials(state) };
         for (const outcome of outcomes) {
           const first = applyPlayOutcome(J0_TUNABLES, state, outcome, 40);
-          expect(applyPlayOutcome(J0_TUNABLES, state, outcome, 40, undefined)).toEqual(first);
           expect(applyPlayOutcome(J0_TUNABLES, withContext, outcome, 40)).toEqual(first);
         }
         expect(newState.officials).toBeUndefined();

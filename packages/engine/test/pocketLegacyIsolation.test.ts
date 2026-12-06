@@ -94,8 +94,14 @@
  * ADR-089 step 7, 2.15 (P-18): every function export of `sim/grounding.ts`, the grounding call's module, is wrapped,
  * and the two officials' functions the call reaches through an import (`judgeCommittedFoul`, `officiatingGameOf`),
  * where they are imported: legacy, every set of steps 1 to 6, kind T, the all-off block, the whole first half and his
- * guess call none of them, play and game; on JF's plays `callGrounding`, `judgeCommittedFoul` and the context's
- * `officiatingGameOf` run once a FOUL and the rest never (the forced calls are `pocketGrounding.test.ts`'s).
+ * guess call none of them, play and game. `callGrounding` is the one export of the module the pass play reads, at a
+ * wrong throwaway, and `groundingAfterPlay` the one the game loop reads, after each play under CALL; the other four
+ * (`defaultGroundingOfficials`, `groundingSpot`, `groundingClock`, `groundingOption`) are reached only inside the
+ * module, so their spies stay at no call and their work is counted from the stream (the FOUL's `yardLine`, the
+ * PENALTY_OPTION and the PENALTY). On JF's plays, with a wrong throwaway forced in this file (R22 context-2),
+ * `callGrounding`, `judgeCommittedFoul` and `officiatingGameOf` each run once a FOUL, and in a game under JF the game
+ * loop's thunk once a FOUL and `groundingAfterPlay` once a scrimmage play. Unforced, the at-rest check, each runs once a
+ * FOUL too, and its seeds have none.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -276,6 +282,32 @@ vi.mock("../src/officials/officials.js", async (importOriginal) => {
   const real = await importOriginal<typeof import("../src/officials/officials.js")>();
   return { ...real, judgeCommittedFoul: vi.fn(real.judgeCommittedFoul), officiatingGameOf: vi.fn(real.officiatingGameOf) };
 });
+// ADR-089 step 7, 2.15 (P-18, R22 context-2): the play seam, off in every test but the forced call's game. On, a pass in
+// a game goes through the engine-internal seam with step 7's petitions (a game takes none) and every snap is counted;
+// off, every play is the real one.
+const SEAM = vi.hoisted(() => ({
+  on: false,
+  under: undefined as import("../src/sim/passPlay.js").PassPlayUnder | undefined,
+  snaps: 0,
+  /** The snaps whose state carried the officials' context the game loop builds (a thunk). */
+  withContext: 0,
+}));
+vi.mock("../src/sim/play.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/sim/play.js")>();
+  const { simulatePassPlayWith } = await import("../src/sim/passPlay.js");
+  return {
+    ...real,
+    simulatePlay: (...a: Parameters<typeof real.simulatePlay>) => {
+      if (!SEAM.on) return real.simulatePlay(...a);
+      const [state, called, seed, tunables] = a;
+      SEAM.snaps += 1;
+      if (typeof state.officials === "function") SEAM.withContext += 1;
+      return called.offense.kind === "RUN"
+        ? real.simulatePlay(state, called, seed, tunables)
+        : simulatePassPlayWith(state, called as import("../src/types.js").PlayCalls, seed, tunables!, SEAM.under!);
+    },
+  };
+});
 
 import { getAttr, playerId } from "@ff/contracts";
 import { ATTR } from "../src/attrs.js";
@@ -346,6 +378,7 @@ import {
   FEEL_GUESS,
   FEEL_GUESS_HALF,
   FEEL_TRUTH,
+  GRANTED_S7,
   HEMMED_FILED,
   J0_TUNABLES,
   J1_TUNABLES,
@@ -370,6 +403,7 @@ import {
   SIGHT_LOOKS_STEP_UP,
   SIGHT_SLIDE_TIE,
   playS7,
+  recorder7,
   withDeclaredAlignments,
   withQbRatings,
   withStep7,
@@ -1610,7 +1644,7 @@ describe("ADR-089 step 7, 2.13 and 2.14: his feel for the box and the hemmed-in 
     for (const [name, f] of HEMMED_SPY_TABLE) expect(vi.isMockFunction(f), name).toBe(true);
   });
 
-  it("JF, which carries the grounding call beside the hemmed-in pick (built since 2.15), plays: callGrounding, judgeCommittedFoul and the context's officiatingGameOf run once a FOUL, the call's other functions never", () => {
+  it("JF at rest (no device), which carries the grounding call beside the hemmed-in pick (built since 2.15), plays: callGrounding, judgeCommittedFoul and the context's officiatingGameOf run once a FOUL (these seeds have none), and the module's other exports, reached only inside it or by the game loop, never", () => {
     let plays = 0;
     let called = 0;
     for (const [fixture, build] of PASS_FIXTURES) {
@@ -1626,6 +1660,83 @@ describe("ADR-089 step 7, 2.13 and 2.14: his feel for the box and the hemmed-in 
     for (const name of ["callGrounding", "judgeCommittedFoul", "officiatingGameOf"]) expect(named[name], name).toBe(called);
     for (const [name, n] of Object.entries(named)) if (!["callGrounding", "judgeCommittedFoul", "officiatingGameOf"].includes(name)) expect(n, name).toBe(0);
     console.log(`2.15 P-18: JF on ${plays} plays, ${called} calls`);
+  });
+
+  it("JF with a wrong throwaway forced (R22 context-2: hemmedRanking answering THROWAWAY and throwawayLegalInPocket false at the pick, restored after): callGrounding, judgeCommittedFoul and officiatingGameOf run once a FOUL on its plays; in a game under JF the game loop's thunk builds the context once a FOUL and groundingAfterPlay runs once a scrimmage play; the module's other four never", { timeout: 600_000 }, async () => {
+    const SEEDS = 40;
+    const CALLED = ["callGrounding", "judgeCommittedFoul", "officiatingGameOf"];
+    const INNER = ["defaultGroundingOfficials", "groundingClock", "groundingOption", "groundingSpot"];
+    const ranking = vi.mocked(hemmedModule.hemmedRanking);
+    const legal = vi.mocked(outsModule.throwawayLegalInPocket);
+    // The wrapped functions themselves, to answer through and to restore (an earlier test's restoreAllMocks leaves the
+    // wrappers with no implementation of their own, each calling through to the function it wraps).
+    const realRanking = (await vi.importActual<typeof import("../src/sim/hemmed.js")>("../src/sim/hemmed.js")).hemmedRanking;
+    const realLegal = (await vi.importActual<typeof import("../src/sim/outs.js")>("../src/sim/outs.js")).throwawayLegalInPocket;
+    // The pick's own reading of the in-pocket rule is the first after its ranking (sim/passPlay.ts, hemmedRespond's
+    // THROWAWAY): that one answers false, every other reading is the rule's own.
+    let armed = false;
+    ranking.mockImplementation((...a: Parameters<typeof hemmedModule.hemmedRanking>) => {
+      armed = true;
+      return realRanking(...a).map((x) => ({ ...x, response: "THROWAWAY" as const }));
+    });
+    legal.mockImplementation((...a: Parameters<typeof outsModule.throwawayLegalInPocket>) => {
+      if (!armed) return realLegal(...a);
+      armed = false;
+      return false;
+    });
+    try {
+      const atStart = groundingNamed();
+      let plays = 0;
+      let playFouls = 0;
+      for (const [fixture, build] of PASS_FIXTURES) {
+        for (let i = 0; i < SEEDS; i++) {
+          armed = false;
+          const { state, calls } = build();
+          const { events } = playS7(state, withDeclaredAlignments(state, calls, JF_TUNABLES), `isolation-call-${fixture}-${i}`, JF_TUNABLES);
+          playFouls += events.filter((e) => e.event.type === "FOUL").length;
+          plays += 1;
+        }
+      }
+      const afterPlays = groundingNamed();
+      for (const name of CALLED) expect(afterPlays[name]! - atStart[name]!, name).toBe(playFouls);
+      for (const name of [...INNER, "groundingAfterPlay"]) expect(afterPlays[name]! - atStart[name]!, name).toBe(0);
+      // A game under JF through the play seam (a game takes no petitions): the first of up to six seeds whose game has
+      // a FOUL; every game played is held.
+      SEAM.under = { petitions: GRANTED_S7, step7Recorder: recorder7() };
+      SEAM.on = true;
+      let games = 0;
+      let gameFouls = 0;
+      let snaps = 0;
+      for (let g = 0; g < 6 && gameFouls === 0; g++) {
+        armed = false;
+        SEAM.snaps = 0;
+        SEAM.withContext = 0;
+        const before = groundingNamed();
+        const fixture = buildGameFixture({ seed: `isolation-call-game-${g}` });
+        const { events } = simulateGame(fixture.state, fixture.inputs, fixture.seed, JF_TUNABLES);
+        const after = groundingNamed();
+        const fouls = events.filter((e) => e.event.type === "FOUL").length;
+        for (const name of CALLED) expect(after[name]! - before[name]!, `game ${g}: ${name}`).toBe(fouls);
+        for (const name of INNER) expect(after[name]! - before[name]!, `game ${g}: ${name}`).toBe(0);
+        expect(after["groundingAfterPlay"]! - before["groundingAfterPlay"]!, `game ${g}`).toBe(SEAM.snaps);
+        expect(SEAM.snaps, `game ${g}`).toBeGreaterThan(0);
+        // Every snap carried the game loop's context, so a call built it through the thunk, never the play's default.
+        expect(SEAM.withContext, `game ${g}`).toBe(SEAM.snaps);
+        games += 1;
+        gameFouls = fouls;
+        snaps = SEAM.snaps;
+      }
+      console.log(`2.15 P-18 forced: JF on ${plays} plays, ${playFouls} calls; ${games} games, the last with ${snaps} scrimmage plays and ${gameFouls} calls`);
+      // MEASURED (2026-12-06, step7/build/logs/part-feel-checks/measure/p18-call2/measure.log): 9 calls on the 520
+      // plays; the first game's seed has none, the second's 1 in its 166 scrimmage plays.
+      expect(playFouls).toBeGreaterThan(0);
+      expect(gameFouls).toBeGreaterThan(0);
+    } finally {
+      SEAM.on = false;
+      SEAM.under = undefined;
+      ranking.mockImplementation(realRanking);
+      legal.mockImplementation(realLegal);
+    }
   });
 
   it("the spies are wired: on each hemmed-in tree boxFeelAt, hemmedRanking and hemmedRng are called once a pick and the box feel's inner six never, each box_feel record's target, band and rating being boxLineTwentieths', boxBand's and boxRatingAttr's; laneRunOpen only on a play whose pick took LANE, and on some of the plays rated to take it", { timeout: 300_000 }, () => {

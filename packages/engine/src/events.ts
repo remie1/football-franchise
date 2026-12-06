@@ -55,8 +55,9 @@ export type TippedBallRecovery =
 
 export interface CheckEmission {
   /**
-   * Every kind but the officials' two (ADR-093 F4), whose CHECK always names the `penalty_check` it
-   * judges and states its chance; theirs is `OfficialsCheckEmission` below (ADR-093 step 1).
+   * Every kind but the officials' two (ADR-093 F4), whose CHECK names the CHECK it judges (`rollRef`): a
+   * `penalty_check`, or, for a foul a decision commits, that decision's `pocket_movement` CHECK (ADR-089
+   * P23); and states its chance; theirs is `OfficialsCheckEmission` below (ADR-093 step 1).
    */
   readonly checkKind: Exclude<CheckKind, "official_sees" | "phantom_flag">;
   readonly actors: readonly PlayerId[];
@@ -107,8 +108,9 @@ export type BeatTickEmission = Omit<CheckEmission, "checkKind" | "roll" | "oppos
  * ADR-093 F4: the officials' two rolls, `official_sees` on a foul and `phantom_flag` on a near-foul.
  * Each is one bare d100 against the chance that the foul's visibility, the crew's lean and the
  * situation set (`officials/officials.ts`). It is written on every foul and every near-foul, whatever
- * its target (ADR-093 §5.1). It always names the `penalty_check` it judges (`rollRef`) and states
- * its chance (`target`). It is never opposed or banded, and it tests no rating.
+ * its target (ADR-093 §5.1). It names the CHECK it judges (`rollRef`): a `penalty_check`, or, for a
+ * foul a decision commits, that decision's `pocket_movement` CHECK (ADR-089 P23); and it states its
+ * chance (`target`). It is never opposed or banded, and it tests no rating.
  */
 export interface OfficialsCheckEmission {
   readonly checkKind: "official_sees" | "phantom_flag";

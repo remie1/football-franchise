@@ -398,7 +398,9 @@ export interface GameInputs {
   /**
    * ADR-093 F5, step 1: the crew that works this game, as it stands this season (§6.3). Absent: no
    * crew, every lean 50 (contracts `events.ts:710-716`). Written whole on `GAME_START` through
-   * `crewOnRecord`; read by the officials from step 2.
+   * `crewOnRecord`; read by the officials from step 2 (ADR-089 step 7's grounding call aside: under the
+   * feel block's grounding answer CALL the officials' context the game loop hands the play reads it,
+   * `game/simulateGame.ts`).
    */
   readonly crew?: OfficiatingCrew;
   /**

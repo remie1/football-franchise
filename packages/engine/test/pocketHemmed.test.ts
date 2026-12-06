@@ -37,7 +37,9 @@
  *    play with the drill's gain read as 0, where a receiver with no rep reads the same openness in both; with
  *    nobody on any receiver (a test device) DRILL is a HOLD with no rep (R21 options-4); the escape drill at a won
  *    FORCE or LANE escape names that escape's `scramble` CHECK; under step 6's SECOND_ESCAPE answer a waiting LANE
- *    is counted, so a play never has three.
+ *    is counted, so a play never has three. A man he dodged comes back onto LANE's list marked BEHIND (R23 r22a-1:
+ *    test devices take every SIDESTEP offered and win every dodge, the rushers' speed 60 a test value, every man
+ *    counted registered after the pick), and on a read where he alone reads FRONT the lane is open and his run starts.
  * 5. Same seed, same play.
  *
  * Wrappers (`vi.mock`) count the pick's functions and the spent case, read the tick from the alarm book's read
@@ -46,7 +48,8 @@
  * device set every wrapper returns the module's own answer. The counts each test asserts as more than none are
  * MEASURED on these plays by the counting copy of this file (`step7/build/part-2.14/measure/zzMeasureHemmed.test.ts`,
  * for R21's counts `step7/build/part-2.15/measure/zzMeasureHemmed.test.ts`, and for R22's
- * `step7/build/part-2.16/measure/zzMeasureHemmed.test.ts`), each log named where its count is asserted. Ratings are
+ * `step7/build/part-2.16/measure/zzMeasureHemmed.test.ts`; R23's r22a-1 count is this file's own test, run with a kept
+ * log), each log named where its count is asserted. Ratings are
  * named by registry id. The ratings, seeds and forced options are test values.
  */
 import { describe, expect, it, vi } from "vitest";
@@ -62,6 +65,10 @@ const H = vi.hoisted(() => ({
   noGain: false,
   /** A test device (R21 options-4): the drill finds nobody on any receiver (`drillDefenderOf` answers none). */
   nobodyOn: false,
+  /** A test device (R23 r22a-1): every dodge won by its faces (the rusher's 1, the quarterback's 100). */
+  dodgeWin: false,
+  /** A test device (R23 r22a-1): every ranking whose list offers SIDESTEP takes it (each option read as SIDESTEP). */
+  sidestepAlways: false,
   /**
    * Each man the drill asked `drillDefenderOf` of (R22 r21-3): the tick the play was on, the receiver, and whether
    * it found nobody on him. The hemmed-in DRILL asks it of each man in the drill's order on the pick's tick.
@@ -104,6 +111,8 @@ const H = vi.hoisted(() => ({
     readonly unregistered: readonly string[];
     /** The lane read over the tick's whole list, each man he dodged marked BEHIND as on LANE's list. */
     readonly wholeOpen: boolean | undefined;
+    /** The ids on the list LANE read whose approach and alignment read FRONT (`fromOf`), BEHIND marks aside (R23 r22a-1). */
+    readonly fronts: readonly string[];
   }[],
   spent: [] as { readonly rolls: number; readonly branch: string; readonly tick: number }[],
   boxes: [] as { readonly tick: number; readonly band: string; readonly drawn: boolean }[],
@@ -119,6 +128,7 @@ const H = vi.hoisted(() => ({
 
 vi.mock("../src/sim/hemmed.js", async (importOriginal) => {
   const real = await importOriginal<typeof import("../src/sim/hemmed.js")>();
+  const { fromOf } = await import("../src/resolve/approach.js");
   return {
     ...real,
     hemmedRanking: (...a: Parameters<typeof real.hemmedRanking>) => {
@@ -151,6 +161,7 @@ vi.mock("../src/sim/hemmed.js", async (importOriginal) => {
         sameTick: reg !== undefined && reg.whole === H.dueList,
         unregistered: (reg?.whole ?? []).map((t) => String(t.rusher)).filter((id) => !onList.has(id)),
         wholeOpen: whole === undefined ? undefined : real.laneRunOpen(whole, a[1]),
+        fronts: a[0].filter((t) => t.approach !== undefined && fromOf(t.approach, t.alignment) === "FRONT").map((t) => String(t.rusher)),
       });
       return open;
     },
@@ -222,10 +233,26 @@ vi.mock("../src/sim/sight.js", async (importOriginal) => {
       return out;
     }
   }
-  return { ...real, SightBook };
+  const take = <T extends { readonly response: string }>(ranked: T[]): T[] =>
+    H.sidestepAlways && ranked.some((x) => x.response === "SIDESTEP") ? ranked.map((x) => ({ ...x, response: "SIDESTEP" })) : ranked;
+  return {
+    ...real,
+    SightBook,
+    rankWithSidestep: (...a: Parameters<typeof real.rankWithSidestep>) => take(real.rankWithSidestep(...a)),
+    rankApproachTable: (...a: Parameters<typeof real.rankApproachTable>) => take(real.rankApproachTable(...a)),
+    rankContactChoice: (...a: Parameters<typeof real.rankContactChoice>) => take(real.rankContactChoice(...a)),
+  };
+});
+vi.mock("../src/resolve/contact.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/resolve/contact.js")>();
+  return {
+    ...real,
+    dodgeContest: (...a: Parameters<typeof real.dodgeContest>) =>
+      H.dodgeWin ? real.dodgeContest(a[0], a[1], { ...a[2], rusher: 1, quarterback: 100 }, a[3]) : real.dodgeContest(...a),
+  };
 });
 
-import { createRng, getAttr } from "@ff/contracts";
+import { createRng, getAttr, setAttr } from "@ff/contracts";
 import type { AttrId, MatchEventEnvelope, PlayerId, PlayerState } from "@ff/contracts";
 import { ATTR } from "../src/attrs.js";
 import { climbLaneOpen } from "../src/resolve/pocketMovement.js";
@@ -344,6 +371,10 @@ interface Devices {
   readonly noGain?: boolean;
   readonly nobodyOn?: boolean;
   readonly sight?: "NONE" | "ALL";
+  readonly dodgeWin?: boolean;
+  readonly sidestepAlways?: boolean;
+  /** Every rusher's speed (a test value; R23 r22a-1). */
+  readonly rusherSpeed?: number;
 }
 interface Played extends Step7Play {
   readonly qb: PlayerState;
@@ -364,6 +395,8 @@ function play(tunables: Tunables, build: Build, seed: string, devices: Devices =
   H.noGain = devices.noGain ?? false;
   H.nobodyOn = devices.nobodyOn ?? false;
   H.sight = devices.sight;
+  H.dodgeWin = devices.dodgeWin ?? false;
+  H.sidestepAlways = devices.sidestepAlways ?? false;
   H.pickTick = undefined;
   H.top = -1;
   H.tick = -1;
@@ -378,7 +411,8 @@ function play(tunables: Tunables, build: Build, seed: string, devices: Devices =
   H.drillAsked = [];
   try {
     const built = build();
-    const state = ratings === undefined ? built.state : withQbRatings(built.state, ratings);
+    const rated = ratings === undefined ? built.state : withQbRatings(built.state, ratings);
+    const state = devices.rusherSpeed === undefined ? rated : withRusherSpeed(rated, built.calls, devices.rusherSpeed);
     const qb = state.players[String(state.quarterback)];
     if (qb === undefined) throw new Error("the state has no quarterback");
     const p = playS7(state, withDeclaredAlignments(state, built.calls, tunables), seed, tunables);
@@ -390,7 +424,20 @@ function play(tunables: Tunables, build: Build, seed: string, devices: Devices =
     H.noGain = false;
     H.nobodyOn = false;
     H.sight = undefined;
+    H.dodgeWin = false;
+    H.sidestepAlways = false;
   }
+}
+
+/** `state` with every rusher the call names given `speed` (a test value), by its registry id. */
+function withRusherSpeed(state: MatchGameState, calls: PlayCalls, speed: number): MatchGameState {
+  const players: Record<string, PlayerState> = { ...state.players };
+  for (const { rusher } of calls.defense.rush) {
+    const man = players[String(rusher)];
+    if (man === undefined) throw new Error(`withRusherSpeed: no player ${String(rusher)}`);
+    players[String(rusher)] = { ...man, attributes: { ...man.attributes, values: setAttr(man.attributes.values, ATTR.speed, speed) } };
+  }
+  return { ...state, players };
 }
 
 /** A play that reached the pick: where to find it again. */
@@ -1431,6 +1478,61 @@ describe("ADR-089 step 7, 2.14: each option of the hemmed-in pick, forced on eve
       expect(counted(`second ${tree.shape.name}: step 6's second escape after a DRILL`)).toBeGreaterThan(0);
       expect(counted(`second ${tree.shape.name}: LANE spent cases held`)).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("ADR-089 step 7, 2.14: a man he dodged on LANE's list (R23 r22a-1)", () => {
+  it("on H0's tree (climb lane FRONT) with LANE forced, the rushers' speed 60 (a won dodge delays him 1.0 s), every SIDESTEP offered taken, every dodge won and every man counted registered after the pick (test devices and values): a man he dodged comes back onto LANE's list marked BEHIND, and no other man is; each read is the FRONT rule's over that list; on a read where he alone reads FRONT the lane is open and his run starts", { timeout: 600_000 }, () => {
+    const tree = FORCED_TREES.find((t) => t.shape.name === "H0");
+    if (tree === undefined) throw new Error("no hemmed-in tree on H0's shape");
+    // Seeds a fixture (CHOSEN): a won dodge comes after the pick (his escape is spent and the pocket clean before it),
+    // so at 1.5 s of delay (speed 76 or more) the man is past the clock's 6.0 s and retired at once; at 1.0 s he can
+    // stay live to the next read, which few plays reach.
+    const LANE_SEEDS = 1_800;
+    let plays = 0;
+    let picks = 0;
+    let reads = 0;
+    let onList = 0;
+    let alone = 0;
+    for (const [fixture, build] of tree.shape.fixtures) {
+      for (let i = 0; i < LANE_SEEDS; i++) {
+        const seed = seedOf(fixture, i);
+        const where = `${fixture} ${seed}`;
+        const p = play(tree.tunables, build, seed, { only: "LANE", sight: "ALL", dodgeWin: true, sidestepAlways: true, rusherSpeed: 60 });
+        plays += 1;
+        const pick = pickOf(p.events);
+        if (pick === undefined) {
+          expect(p.lanes, where).toEqual([]);
+          continue;
+        }
+        picks += 1;
+        for (const l of p.lanes) {
+          const at = `${where} t${l.tick}`;
+          const dodged = dodgedBefore(p.events, l.tick);
+          // Each man he won a dodge against before the tick is marked BEHIND on LANE's list, and no other man.
+          expect(l.list, at).toEqual(l.list.map((t) => ({ rusher: t.rusher, behind: dodged.has(t.rusher) })));
+          const behind = new Set(l.list.filter((t) => t.behind).map((t) => t.rusher));
+          expect(l.rule, at).toBe("FRONT");
+          // The FRONT rule: open exactly when every man on the list who reads FRONT is BEHIND.
+          expect(l.own, at).toBe(l.fronts.every((id) => behind.has(id)));
+          reads += 1;
+          if (behind.size > 0) onList += 1;
+          if (l.fronts.length === 1 && behind.has(l.fronts[0]!)) {
+            expect(l.own, at).toBe(true);
+            expect(l.open, at).toBe(true);
+            // His run, LANE's escape, on the read's tick.
+            expect(escapesOf(p.events).some((e) => e.tick === l.tick), at).toBe(true);
+            alone += 1;
+          }
+        }
+      }
+    }
+    console.log(`2.14 r22a-1: ${plays} plays, ${picks} picks, ${reads} lane reads, ${onList} with a man he dodged on the list, ${alone} where he alone reads FRONT`);
+    // MEASURED on these seeds (2026-12-06, step7/build/logs/part-feel-checks/measure/r22a1-3/measure.log): 25,200
+    // plays, 539 picks, 529 lane reads, 2 of them with a man he dodged on the list, and on both he alone reads FRONT
+    // (the scrambler fixture's dt-wreck, dodged at 4.5 s after a pick at 4.0 s and read at 5.0 s).
+    expect(onList).toBeGreaterThan(0);
+    expect(alone).toBeGreaterThan(0);
   });
 });
 

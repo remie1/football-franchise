@@ -155,7 +155,7 @@ import { GroundingError, groundingAfterPlay, groundingClock, groundingOption, gr
 import { applyPlayOutcome } from "../src/sim/outcome.js";
 import { simulatePassPlayWith } from "../src/sim/passPlay.js";
 import { DEFAULT_TUNABLES } from "../src/tunables.js";
-import type { Tunables } from "../src/tunables.js";
+import type { BoxRating, FeelTunables, Tunables } from "../src/tunables.js";
 import type { PlayCaller } from "../src/game/types.js";
 import type { MatchGameState, PlayCalls } from "../src/types.js";
 import { buildGameFixture } from "./gameFixtures.js";
@@ -164,7 +164,7 @@ import { withLineUp } from "./snapFixtures.js";
 import { T_TUNABLES } from "./step4Fixtures.js";
 import { floorOfPlay } from "./step5Fixtures.js";
 import { S6_TUNABLES } from "./step6Fixtures.js";
-import { FEEL_FILED, GRANTED_S7, HEMMED_FILED, J0_TUNABLES, JF_TUNABLES, recorder7, withDeclaredAlignments, withStep7 } from "./step7Fixtures.js";
+import { FEEL_CURVE, FEEL_FILED, GRANTED_S7, HEMMED_FILED, J0_TUNABLES, JF_TUNABLES, recorder7, withDeclaredAlignments, withStep7 } from "./step7Fixtures.js";
 
 afterEach(() => {
   G.only = undefined;
@@ -535,6 +535,42 @@ describe("ADR-089 step 7, 2.15: the call in play (engine-internal seam, P23 gran
     expect(safeties).toBeGreaterThan(0);
   });
 
+  it("callGrounding reads the two-minute warning at the snap (R23 clock-2): in the fourth period with the offense ahead, a flagged down snapped two seconds before 2:00 that ends after it is offered no runoff (ACCEPT); the same down snapped at 2:00 is (ACCEPT_NO_RUNOFF, the defense trailing)", { timeout: 300_000 }, () => {
+    G.only = "THROWAWAY";
+    G.noRoute = true;
+    const two = JF_TUNABLES.game.twoMinuteSeconds;
+    // The officials' context a game would hand the play (period 4, the offense up 7, test values), the clock at `seconds`.
+    const late =
+      (seconds: number): Reshape =>
+      ({ state, calls }) => ({
+        state: { ...state, clockSeconds: seconds, officials: () => ({ game: officiatingGameOf({}, state.offenseTeam), situation: { period: 4, offenseScore: 7, defenseScore: 0 } }) },
+        calls,
+      });
+    const choiceOf = (events: readonly Env[]): unknown => events.map(ev).find((e) => e.type === "COACH_DECISION" && e.payload["kind"] === "PENALTY_OPTION")?.payload["choice"];
+    let crossing = 0;
+    let atTwo = 0;
+    for (const [fixture, build] of PASS_FIXTURES) {
+      for (let i = 0; i < SEEDS; i++) {
+        const where = `${fixture} ${i}`;
+        const before = play(JF_TUNABLES, fixture, build, i, late(two + 2));
+        const foulBefore = fouls(before.result.events)[0];
+        if (foulBefore?.payload["flagged"] === true && two + 2 - playResultRunoff(before.result.events) <= two) {
+          // The down ended at 2:00 or less, but it was snapped before the warning: the flag alone.
+          expect(choiceOf(before.result.events), where).toBe("ACCEPT");
+          crossing += 1;
+        }
+        const at = play(JF_TUNABLES, fixture, build, i, late(two));
+        if (fouls(at.result.events)[0]?.payload["flagged"] === true) {
+          expect(choiceOf(at.result.events), where).toBe("ACCEPT_NO_RUNOFF");
+          atTwo += 1;
+        }
+      }
+    }
+    console.log(`2.15 clock-2: ${crossing} flagged downs snapped at ${two + 2} s that end at 2:00 or less, ${atTwo} flagged downs snapped at ${two} s`);
+    expect(crossing).toBeGreaterThan(0);
+    expect(atTwo).toBeGreaterThan(0);
+  });
+
   it("the game loop's reading: the safety, the runoff and the clock from a flagged stream; nothing with no FOUL or no flag; refused when the stream is not the rulebook's", { timeout: 300_000 }, () => {
     G.only = "THROWAWAY";
     G.noRoute = true;
@@ -718,12 +754,17 @@ describe("ADR-089 step 7, 2.15: the call in a game (the play seam, P23 granted)"
       if (foul === undefined || foul.payload["flagged"] !== true) continue;
       expect(foul.payload["yardLine"], seed).toBeLessThanOrEqual(0);
       expect(ev(a.events[typeAt(a.events, "PENALTY")]!).payload, seed).toMatchObject({ outcome: "ENFORCED", enforcement: { safety: true } });
-      // The game's own events after the play: the defense's SAFETY, the free kick by the team scored on from the
-      // free-kick line, and the drive it starts, the defense's.
+      // The game's own events after the play and before the next scrimmage play (R23 clock-1: a later safety must not
+      // stand in for this one): the defense's SAFETY, the free kick by the team scored on from the free-kick line,
+      // and the drive it starts, the defense's.
       const resultId = ev(a.events[typeAt(a.events, "PLAY_RESULT")]!).playId;
       const from = result.events.findIndex((e) => ev(e).type === "PLAY_RESULT" && ev(e).playId === resultId);
       expect(from, seed).toBeGreaterThan(0);
-      const rest = result.events.slice(from + 1).map(ev);
+      const nextId = played[at + 1] === undefined ? undefined : ev(played[at + 1]!.events[0]!).playId;
+      expect(nextId, seed).toBeDefined();
+      const to = result.events.findIndex((e, k) => k > from && ev(e).playId === nextId);
+      expect(to, seed).toBeGreaterThan(from);
+      const rest = result.events.slice(from + 1, to).map(ev);
       const score = rest.find((e) => e.type === "SCORE");
       expect(score?.payload, seed).toMatchObject({ team: a.state.defenseTeam, kind: "SAFETY", points: JF_TUNABLES.game.points.safety });
       const kick = rest.find((e) => e.type === "KICKOFF");
@@ -737,5 +778,106 @@ describe("ADR-089 step 7, 2.15: the call in a game (the play seam, P23 granted)"
       safeties += 1;
     }
     expect(safeties).toBeGreaterThan(0);
+  });
+});
+
+describe("ADR-089 step 7, 2.15: R-4 for the call (roll accounting item 54; the devices live here, the wrong throwaway forced)", () => {
+  /** Every RollDetail anywhere in a payload (the shape `rollAccounting.test.ts`'s walker reads), with its event's tick. */
+  const rollsOf = (events: readonly Env[]): { readonly label: string; readonly tick: number | undefined }[] => {
+    const found: { readonly label: string; readonly tick: number | undefined }[] = [];
+    const walk = (value: unknown, tick: number | undefined): void => {
+      if (Array.isArray(value)) {
+        for (const item of value) walk(item, tick);
+        return;
+      }
+      if (typeof value !== "object" || value === null) return;
+      const r = value as Record<string, unknown>;
+      if (typeof r["die"] === "string" && typeof r["raw"] === "number" && typeof r["total"] === "number" && typeof r["rngLabel"] === "string" && Array.isArray(r["modifiers"])) {
+        found.push({ label: r["rngLabel"], tick });
+        return;
+      }
+      for (const item of Object.values(r)) walk(item, tick);
+    };
+    for (const e of events) walk(ev(e).payload, ev(e).tick);
+    return found;
+  };
+  /** JF2's block with the call: his feel for the box under `boxRating`, the hemmed-in pick, the grounding answer CALL. */
+  const jf2Call = (boxRating: BoxRating): FeelTunables => ({ guess: "TRUTH", boxFeel: "FEEL", boxRating, boxChance: FEEL_CURVE, hemmed: HEMMED_FILED, grounding: "CALL" });
+  const ARMS: readonly (readonly [string, Tunables])[] = [
+    ["JF", JF_TUNABLES],
+    ["JF2 with the call, One rating", withStep7(J0_TUNABLES, { feel: jf2Call("POCKET_FEEL") })],
+    ["JF2 with the call, Two judgments", withStep7(J0_TUNABLES, { feel: jf2Call("AWARENESS") })],
+  ];
+  const OFFICIALS = /:hemmed\/officials$/;
+
+  it("on JF and on JF2 with the call, a wrong throwaway forced: per play the `:hemmed/officials` rolls over the whole stream are as many as its FOULs, each the officials' CHECK on the pick's tick on the pick's label's officials child; no RollDetail twice across the stream and the records, in a play and in a game-shaped run (one gameId, rising playNumber) (54)", { timeout: 600_000 }, () => {
+    G.only = "THROWAWAY";
+    G.noRoute = true;
+    const SEEDS_54 = 40;
+    const ROUNDS = 8;
+    const one = (state: MatchGameState, calls: PlayCalls, seed: string, tunables: Tunables) => {
+      G.armed = false;
+      G.last = undefined;
+      const recorder = recorder7();
+      const result = simulatePassPlayWith(state, withDeclaredAlignments(state, calls, tunables), seed, tunables, { petitions: GRANTED_S7, step7Recorder: recorder });
+      return { events: result.events, records: recorder.records };
+    };
+    const held = (where: string, played: ReturnType<typeof one>): { readonly labels: readonly string[]; readonly called: number } => {
+      const { events, records } = played;
+      const stream = rollsOf(events);
+      const labels = [...stream.map((r) => r.label), ...records.flatMap((r) => (r.kind === "decision" ? [] : [r.payload.roll.rngLabel]))];
+      expect(new Set(labels).size, where).toBe(labels.length);
+      const called = fouls(events).length;
+      expect(stream.filter((r) => OFFICIALS.test(r.label)).length, where).toBe(called);
+      const checks = events.filter((e) => ev(e).type === "CHECK" && OFFICIALS.test(label(e)));
+      expect(checks.length, where).toBe(called);
+      for (const check of checks) {
+        const pick = events[pickAt(events)];
+        expect(pick, where).toBeDefined();
+        expect(ev(check).payload["checkKind"], where).toBe("official_sees");
+        expect(ev(check).tick, where).toBe(ev(pick!).tick);
+        expect(label(check), where).toBe(`${label(pick!)}/officials`);
+      }
+      return { labels, called };
+    };
+    let plays = 0;
+    let calls = 0;
+    let gamePlays = 0;
+    let gameCalls = 0;
+    for (const [name, tunables] of ARMS) {
+      for (const [fixture, build] of PASS_FIXTURES) {
+        for (let i = 0; i < SEEDS_54; i++) {
+          const { state, calls: called } = build();
+          calls += held(`${name} ${fixture} ${i}`, one(state, called, `r4-call-${fixture}-${i}`, tunables)).called;
+          plays += 1;
+        }
+      }
+      // The game-shaped run: one gameId, the play number rising, one seed (as items 29 to 53 play it).
+      const inGame = new Map<string, string>();
+      let playNumber = 0;
+      let gameId: MatchGameState["gameId"] | undefined;
+      for (let round = 0; round < ROUNDS; round++) {
+        for (const [fixture, build] of PASS_FIXTURES) {
+          const { state, calls: called } = build();
+          gameId ??= state.gameId;
+          playNumber += 1;
+          const at = { ...state, gameId, playNumber };
+          const where = `${name} play ${playNumber} (${fixture})`;
+          const { labels, called: n } = held(where, one(at, called, "r4-call-game-shaped", tunables));
+          for (const l of labels) {
+            expect(inGame.get(l), `${where}: ${l} first drawn at ${inGame.get(l) ?? "-"}`).toBeUndefined();
+            inGame.set(l, where);
+          }
+          gameCalls += n;
+          gamePlays += 1;
+        }
+      }
+    }
+    console.log(`2.15 R-4 item 54: ${plays} plays with ${calls} calls; game-shaped runs of ${gamePlays} plays with ${gameCalls} calls`);
+    // MEASURED on these seeds (2026-12-06, step7/build/logs/part-feel-checks/measure/r4-54/measure.log): 1,560 plays
+    // with 39 calls; the game-shaped runs, 312 plays with 3 calls.
+    expect(plays).toBe(ARMS.length * PASS_FIXTURES.length * SEEDS_54);
+    expect(calls).toBeGreaterThan(0);
+    expect(gameCalls).toBeGreaterThan(0);
   });
 });

@@ -18,7 +18,7 @@
  *    above 0.995, which would round to a certain flag, is refused.
  *
  * Why the dials live here and not in the engine's tunables: step 1 changes no game, since nothing
- * calls these rolls until step 2. ADR-089's filing pins the tunables' leaf census while the pocket
+ * calls these rolls until step 2 (ADR-089 step 7's grounding call aside, below). ADR-089's filing pins the tunables' leaf census while the pocket
  * fix is measured, so a new leaf there would move a pin without moving a game. The dials move into
  * the tunables by an amendment that re-pins the census once ADR-089 lifts it (A12), as the stem's
  * will (`game/stem.ts:18-23`). Every function takes them as an argument, so a test injects its own.
@@ -26,7 +26,8 @@
  * Nothing here is on the barrel. A game calls only `crewOnRecord` at step 1, and only when it is
  * handed a crew; under ADR-089 step 7's grounding call (the feel block's grounding answer CALL, behind
  * P23) the pass play calls `officiatingGameOf` and `judgeCommittedFoul` at a wrong throwaway, and only
- * there (`sim/grounding.ts`).
+ * there (`sim/grounding.ts`, and in a game the officials' context the game loop hands the play,
+ * `game/simulateGame.ts`).
  */
 import type {
   CrewLeanFamily,
