@@ -30,6 +30,21 @@
  * behind the line, which only step 6's scramble start makes, is worded from its yards; and a failed
  * scramble scored as a sack is read off `PLAY_START.scoring`, the marker
  * `pocket.outs.failedScrambleSack` writes, never off the yards alone.
+ *
+ * ADR-089 step 7 (step-7 plan §2.11): what both halves add is printed from what its events say, and only where a
+ * step-7 fact is on the stream, so a legacy or `pocket-1.s1` to `pocket-1.s6` stream prints as it always did. His
+ * looks (`pocket_sense`, P13; a `:return` look says so) and his guesses (`pocket_feel`, P22) have a section of their
+ * own; his feel for the box (`box_feel`, P22) is a pocket movement row. The alarm's, the contact choice's and the
+ * hemmed-in pick's `pocket_movement` CHECKs are told apart by label (`:alarm`, `:contact`, `:hemmed`), as the clean
+ * and deadline picks are; a hemmed-in DRILL's reps are `scramble_drill` CHECKs naming the `:hemmed` CHECK; the
+ * POCKET_DURESS throwaway that names the `:hemmed` or the `:contact` CHECK says which; SLIDE_POCKET (P14) and
+ * SIDESTEP (P15) are decisions. A TRAVELLING published again after a SLIDE_POCKET or a STEP_UP (slide-sooner and the
+ * step-up's next tick keep his threat's own origin) is that decision's effect, printed so in the arrival list and
+ * beside the decision, never as a won rep or a beaten late block; a DELAYED naming a `:dodge` CHECK is the dodge's.
+ * The grounding call's FOUL, its officials' CHECK, the PENALTY_OPTION and the PENALTY (P23) are printed from their
+ * own fields in a flags section that reads any FOUL so, whatever its kind; the engine writes no other foul yet.
+ * Before the lift the looks, the guesses, the feels for the box and the two decisions are records the log keeps off
+ * the stream, so only a stream with them put in place (`test/pocketS7.render.test.ts`) prints them.
  */
 import type {
   MatchEvent,
@@ -90,6 +105,7 @@ export function renderPlay(events: readonly MatchEventEnvelope[], names: NameLoo
   lines.push(...renderLineBattle(events, name));
   lines.push(...renderRunBlocking(events, name));
   lines.push(...renderRoutes(events, name));
+  lines.push(...renderSight(events, name));
   lines.push(...renderPocketMovement(events, name));
   lines.push(...renderScrambleDrill(events, name));
   lines.push(...renderContact(events, name));
@@ -98,6 +114,7 @@ export function renderPlay(events: readonly MatchEventEnvelope[], names: NameLoo
   lines.push(...renderCatch(events, name));
   lines.push(...renderTippedBall(events, name));
   lines.push(...renderBallCarrier(events, name));
+  lines.push(...renderFlags(events, name));
   lines.push(...renderResult(events));
   lines.push(RULE);
   return lines.join("\n");
@@ -413,6 +430,40 @@ function renderPreSnap(events: readonly MatchEventEnvelope[], name: NameLookup):
   return ["PRE-SNAP (§5.3 / §7.3 / §7.4):", ...out, ""];
 }
 
+/** The two decisions whose effect is a TRAVELLING published again (half2 W5). */
+type RetimingDecision = "SLIDE_POCKET" | "STEP_UP";
+
+/**
+ * ADR-089 step 7 (half2 W5; plan §2.5, §2.6): each TRAVELLING the slide or the step-up publishes again, by its place
+ * in `events`, with the decision it follows. Slide-sooner (`slideSooner`) and the step-up's next tick
+ * (`stepUpNextTick`) bring a man he has not registered on sooner and publish him TRAVELLING with his threat's own
+ * origin and `rollRef`, so neither says that this publication is no rep (under a block clock a rep won again names
+ * the same beat label too). The stream does: both are published right after their decision, on its tick, with no
+ * CHECK between them, where the line battle publishes its TRAVELLINGs (a won rep, a beaten late block) before the
+ * tick's reads and decision, and a free runner's before the snap. A step-up before step 7 publishes no TRAVELLING,
+ * and no stream before step 7 has a SLIDE_POCKET, so no earlier stream has one (each game's printout of legacy and
+ * steps 1 to 6 is pinned, `test/pocketS7.render.test.ts`).
+ */
+function decisionEffects(events: readonly MatchEventEnvelope[]): Map<number, RetimingDecision> {
+  const out = new Map<number, RetimingDecision>();
+  let last: { readonly choice: RetimingDecision; readonly tick: number | undefined } | undefined;
+  for (const [i, { event }] of events.entries()) {
+    if (event.type === "QB_DECISION") {
+      const choice = event.payload.choice;
+      last = choice === "SLIDE_POCKET" || choice === "STEP_UP" ? { choice, tick: event.tick } : undefined;
+    } else if (event.type === "CHECK") {
+      last = undefined;
+    } else if (event.type === "RUSH_THREAT" && event.payload.state === "TRAVELLING" && last !== undefined && event.tick === last.tick) {
+      out.set(i, last.choice);
+    }
+  }
+  return out;
+}
+
+function effectWords(decision: RetimingDecision): string {
+  return decision === "SLIDE_POCKET" ? "the slide (SLIDE_POCKET)" : "the step-up (STEP_UP)";
+}
+
 function renderLineBattle(events: readonly MatchEventEnvelope[], name: NameLookup): string[] {
   const matchups = new Map<string, { rusher: PlayerId; blocker: PlayerId; rows: string[] }>();
   // ADR-089 step 3 (E6): the pickup and stunt CHECKs' labels, so a late block's beat (which names
@@ -484,14 +535,20 @@ function renderLineBattle(events: readonly MatchEventEnvelope[], name: NameLooku
   // the ADJUSTED one, after every step-up and every blocker who recovered
   // position, so the printout no longer has to caveat itself as "projected".
   const threats: string[] = [];
-  for (const { event } of events) {
+  const effects = decisionEffects(events);
+  for (const [i, { event }] of events.entries()) {
     if (event.type !== "RUSH_THREAT") continue;
     const p = event.payload;
     const at = tickLabel(event.tick);
     const eta = p.etaTick.toFixed(1);
     // ADR-089 P4: how he got there, on every threat of a `pocket-1` play; nothing under `legacy`.
     const approach = p.approach === undefined ? "" : ` [${p.approach}]`;
-    if (p.state === "TRAVELLING") {
+    const effect = effects.get(i);
+    if (p.state === "TRAVELLING" && effect !== undefined) {
+      // ADR-089 step 7 (half2 W5): published again by the slide or the step-up, his threat's own origin kept, so
+      // its origin says nothing about this publication: it is the decision's effect, not a rep.
+      threats.push(`  │    Tick ${at}: ${name(p.rusher)} comes sooner after ${effectWords(effect)}, arrival now ${eta}${approach}`);
+    } else if (p.state === "TRAVELLING") {
       const travel = p.etaTick - (event.tick ?? 0);
       // ADR-022 petition 5, ratified: the EVENT says why he is coming. This used
       // to be read off the absence of a tick ("published before the first TICK,
@@ -511,7 +568,12 @@ function renderLineBattle(events: readonly MatchEventEnvelope[], name: NameLooku
             ` ${travel.toFixed(1)}s to travel, arrival ${eta} (roll ${p.rollRef})${approach}`,
       );
     } else if (p.state === "DELAYED") {
-      threats.push(`  │    Tick ${at}: ${name(p.rusher)} pushed back → arrival now ${eta}`);
+      // ADR-089 step 7 (plan §2.4; P15.5): the DELAYED after a won dodge names the `:dodge` CHECK.
+      threats.push(
+        p.rollRef.endsWith(":dodge")
+          ? `  │    Tick ${at}: ${name(p.rusher)} dodged (SIDESTEP), arrival now ${eta}`
+          : `  │    Tick ${at}: ${name(p.rusher)} pushed back → arrival now ${eta}`,
+      );
     } else if (p.state === "RESET") {
       threats.push(`  │    Tick ${at}: ${name(p.rusher)} reset — threat over (was arriving ${eta})`);
     } else {
@@ -543,6 +605,38 @@ function renderLineBattle(events: readonly MatchEventEnvelope[], name: NameLooku
 }
 
 /**
+ * ADR-089 step 7 (plan §2.1, §2.12; P13, P22): SIGHT AND FEEL, one row per look (`pocket_sense`, on
+ * `sight/t<tick>/<rusherId>:sense`, or `:return` for the look at a man who came round behind him) and per guess
+ * (`pocket_feel`, on `:feel`), in stream order: the man he looked at or guessed at, the roll (a look's against its
+ * target; a guess has no target, its d100 is the face of his miss), and the band: EARLY, LATE or MISSED for a look,
+ * LONG, SHORT or EXACT for a guess, whose margin is his miss in percent of the time the man has left. A stream with
+ * neither prints no section.
+ */
+function renderSight(events: readonly MatchEventEnvelope[], name: NameLookup): string[] {
+  const out: string[] = [];
+  for (const { event } of events) {
+    if (event.type !== "CHECK") continue;
+    const p = event.payload;
+    if (p.checkKind !== "pocket_sense" && p.checkKind !== "pocket_feel") continue;
+    const rusher = p.actors[1];
+    const who = rusher === undefined ? "?" : name(rusher);
+    if (p.checkKind === "pocket_sense") {
+      const back = p.roll.rngLabel.endsWith(":return") ? " (his return: he came round behind)" : "";
+      out.push(`  ├─ Tick ${tickLabel(event.tick)}: look at ${who}${back}`);
+      out.push(`  │    ${formatRoll(p.roll)} vs. target ${p.target ?? "-"}`);
+      out.push(`  │    Result: ${bandOf(p)} (${signed(p.margin)})`);
+    } else {
+      out.push(`  ├─ Tick ${tickLabel(event.tick)}: his guess at ${who}'s arrival`);
+      out.push(`  │    ${formatRoll(p.roll)}`);
+      out.push(`  │    Result: ${bandOf(p)} (miss ${signed(p.margin)}%)`);
+    }
+    out.push("  │");
+  }
+  if (out.length === 0) return [];
+  return ["SIGHT AND FEEL (ADR-089 step 7: his looks and his guesses):", ...out, ""];
+}
+
+/**
  * §7.2's "move" branch. The CHECK is now labelled `pocket_movement` (ADR-007)
  * and the branch it selected is stated by the QB_DECISION next to it, so the
  * printout no longer has to say what the stream could not tell it.
@@ -555,6 +649,12 @@ function renderLineBattle(events: readonly MatchEventEnvelope[], name: NameLooku
  * ADR-089 step 6 (plan §2.11): the deadline pick after an escape, run or throw it away, is one more
  * of the same form on `movement/t<tick>:deadline`, so its line says so; which way it went is the
  * QB_DECISION beside it.
+ *
+ * ADR-089 step 7 (plan §2.3, §2.7, §2.13, §2.14): the alarm's pick (`movement/t<tick>/<rusherId>:alarm`), the
+ * contact choice (`.../<rusherId>:contact`) and the hemmed-in pick (`movement/t<tick>:hemmed`) are more of the same
+ * form, told apart by label the same way (`pickWords`); what each chose is the decision beside it, and a hemmed-in
+ * DRILL's reps are the scramble drill's rows. His feel for the box (`box_feel`, P22, on `movement/t<tick>:box`),
+ * drawn just before the hemmed-in pick, is a row of its own.
  */
 function renderPocketMovement(events: readonly MatchEventEnvelope[], name: NameLookup): string[] {
   const out: string[] = [];
@@ -573,7 +673,7 @@ function renderPocketMovement(events: readonly MatchEventEnvelope[], name: NameL
     if (p.checkKind === "pocket_movement") {
       const actor = p.actors[0];
       const label = p.roll?.rngLabel ?? "";
-      const which = label.endsWith(":clean") ? " (clean pocket)" : label.endsWith(":deadline") ? " (deadline: run or throw it away)" : "";
+      const which = pickWords(label);
       out.push(`  ├─ Tick ${tickLabel(event.tick)}: pocket movement${which}${actor === undefined ? "" : ` (${name(actor)})`}`);
       out.push(`  │    ${formatRoll(p.roll)} vs. target ${p.target ?? "-"}`);
       // SOUND / RUSHED / PANICKED — how far down his own preference list the
@@ -588,9 +688,31 @@ function renderPocketMovement(events: readonly MatchEventEnvelope[], name: NameL
       out.push(`  │    Result: ${bandOf(p)} (${signed(p.margin)})`);
       out.push("  │");
     }
+    if (p.checkKind === "box_feel") {
+      // ADR-089 step 7 (plan §2.13): OUTSIDE or INSIDE, what he feels his spot is; the hemmed-in pick reads it.
+      const actor = p.actors[0];
+      out.push(`  ├─ Tick ${tickLabel(event.tick)}: his feel for the box${actor === undefined ? "" : ` (${name(actor)})`}`);
+      out.push(`  │    ${formatRoll(p.roll)} vs. target ${p.target ?? "-"}`);
+      out.push(`  │    Result: ${bandOf(p)} (${signed(p.margin)})`);
+      out.push("  │");
+    }
   }
   if (out.length === 0) return [];
   return ["POCKET MOVEMENT (§7.2 throw / MOVE / take hit):", ...out, ""];
+}
+
+/**
+ * Which pick a `pocket_movement` CHECK is, by its die's label alone, the way step 5a's clean pick and step 6's
+ * deadline pick are told apart; "" for §7.2's own pick, as before. No payload field is read for it.
+ */
+function pickWords(label: string): string {
+  if (label.endsWith(":clean")) return " (clean pocket)";
+  if (label.endsWith(":deadline")) return " (deadline: run or throw it away)";
+  // ADR-089 step 7 (plan §2.3, §2.7, §2.14): the alarm's pick, the contact choice and the hemmed-in pick.
+  if (label.endsWith(":alarm")) return " (the alarm)";
+  if (label.endsWith(":contact")) return " (contact choice: a hand on him)";
+  if (label.endsWith(":hemmed")) return " (hemmed in)";
+  return "";
 }
 
 /**
@@ -608,9 +730,11 @@ function renderScrambleDrill(events: readonly MatchEventEnvelope[], name: NameLo
     if (p.checkKind !== "scramble_drill") continue;
     const receiver = p.actors[0];
     const defender = p.actors[1];
+    // ADR-089 step 7 (plan §2.14): a hemmed-in DRILL's rep names the `:hemmed` CHECK; an escape's rep does not.
+    const hemmed = p.rollRef?.endsWith(":hemmed") === true ? " (the hemmed-in DRILL)" : "";
     out.push(
       `  ├─ Tick ${tickLabel(event.tick)}: ${receiver === undefined ? "?" : name(receiver)}` +
-        ` vs. ${defender === undefined ? "nobody" : name(defender)}`,
+        ` vs. ${defender === undefined ? "nobody" : name(defender)}${hemmed}`,
     );
     out.push(`  │    ${formatCheckRoll(p)} vs. target ${p.target ?? "-"}`);
     out.push(`  │    Result: ${bandOf(p)} (${signed(p.margin)})`);
@@ -797,7 +921,8 @@ function renderRoutes(events: readonly MatchEventEnvelope[], name: NameLookup): 
 
 function renderQbDecisionMaking(events: readonly MatchEventEnvelope[], name: NameLookup): string[] {
   const out: string[] = [];
-  for (const { event } of events) {
+  const effects = decisionEffects(events);
+  for (const [i, { event }] of events.entries()) {
     if (event.type === "CHECK" && event.payload.checkKind === "anticipation") {
       // §8.1 anticipation — throwing to a window that does not exist yet.
       // ON_TIME / ANTICIPATED / NOT_YET / LOCKED_ON say it; whether the ball
@@ -840,12 +965,22 @@ function renderQbDecisionMaking(events: readonly MatchEventEnvelope[], name: Nam
     } else if (event.type === "THROWAWAY") {
       // ADR-089 step 6 (plan §2.11; P9, P10): the throwaway after an escape, which the deadline
       // pick chose (its CHECK is the pocket-movement row on `:deadline`). The pocket's two causes
-      // print nothing here, as before: the decision line above says it.
+      // print nothing here, as before: the decision line above says it; but ADR-089 step 7's two
+      // picks that end in one say which they are (plan §2.7, §2.14), by the CHECK it names.
+      const outside = event.payload.outsideTackleBox === true ? ", outside the tackle box" : "";
+      const ref = event.payload.rollRef ?? "";
       if (event.payload.cause === "OUT_OF_POCKET") {
-        out.push(
-          `  ├─ Tick ${tickLabel(event.tick)}: throws it away out of the pocket (OUT_OF_POCKET` +
-            `${event.payload.outsideTackleBox === true ? ", outside the tackle box" : ""}; the deadline pick)`,
-        );
+        out.push(`  ├─ Tick ${tickLabel(event.tick)}: throws it away out of the pocket (OUT_OF_POCKET${outside}; the deadline pick)`);
+      } else if (event.payload.cause === "POCKET_DURESS" && ref.endsWith(":hemmed")) {
+        out.push(`  ├─ Tick ${tickLabel(event.tick)}: throws it away hemmed in (POCKET_DURESS${outside}; the hemmed-in pick)`);
+      } else if (event.payload.cause === "POCKET_DURESS" && ref.endsWith(":contact")) {
+        out.push(`  ├─ Tick ${tickLabel(event.tick)}: throws it away with a hand on him (POCKET_DURESS${outside}; the contact choice)`);
+      }
+    } else if (event.type === "RUSH_THREAT") {
+      // ADR-089 step 7 (half2 W5): the slide's or the step-up's TRAVELLING, beside the decision it follows.
+      const effect = effects.get(i);
+      if (effect !== undefined) {
+        out.push(`  │    ${name(event.payload.rusher)} comes sooner after ${effectWords(effect)}, arrival now ${event.payload.etaTick.toFixed(1)}`);
       }
     }
   }
@@ -1038,6 +1173,49 @@ function renderCatch(events: readonly MatchEventEnvelope[], name: NameLookup): s
   }
   if (out.length === 0) return [];
   return ["CATCH RESOLUTION:", ...out, ""];
+}
+
+/**
+ * ADR-093's flags, as the stream carries them (ADR-089 step 7, plan §2.15; P23): each FOUL with the officials' CHECK
+ * on it (`official_sees` or `phantom_flag`), the offended team's PENALTY_OPTION (a game-scoped COACH_DECISION written
+ * inside the play's events) and the PENALTY, in stream order, every line from the event's own fields: the foul's
+ * kind, the man and his team, when, the spot and whether it was flagged; the officials' roll against their target,
+ * their margin and tier (their CHECK carries no band); the choice; what became of the flag and, when enforced, its
+ * enforcement (yards, spot, half the distance, the down, or a safety). Any FOUL prints so, whatever its kind; the
+ * grounding call is the only one the engine writes, so a stream before step 7 has none and prints no section. A
+ * flag's yards are its enforcement's, never `PLAY_RESULT.yards` (ADR-010), so the result below is the play's own.
+ */
+function renderFlags(events: readonly MatchEventEnvelope[], name: NameLookup): string[] {
+  const out: string[] = [];
+  for (const { event } of events) {
+    if (event.type === "FOUL") {
+      const f = event.payload;
+      if (out.length > 0) out.push("  │");
+      out.push(
+        `  ├─ Tick ${tickLabel(event.tick)}: FOUL ${f.kind} by ${name(f.player)} (team ${String(f.team)}), ${f.when},` +
+          ` at yard line ${f.yardLine}: ${f.flagged ? "flagged" : "no flag"}`,
+      );
+    } else if (event.type === "CHECK" && (event.payload.checkKind === "official_sees" || event.payload.checkKind === "phantom_flag")) {
+      const p = event.payload;
+      out.push(`  │    Officials (${p.checkKind}): ${formatRoll(p.roll)} vs. target ${p.target}`);
+      out.push(`  │    Result: ${bandOf(p)} (${signed(p.margin)}) [${p.tier}]`);
+    } else if (event.type === "COACH_DECISION" && event.payload.kind === "PENALTY_OPTION") {
+      out.push(`  │    Option: team ${String(event.payload.team)} takes ${event.payload.choice}`);
+    } else if (event.type === "PENALTY") {
+      const p = event.payload;
+      const enforced =
+        p.outcome !== "ENFORCED"
+          ? ""
+          : p.enforcement.safety
+            ? `: a safety, ${p.enforcement.yards} yards from ${p.enforcement.spot}`
+            : `: ${p.enforcement.yards} yards from ${p.enforcement.spot}${p.enforcement.halfTheDistance ? " (half the distance)" : ""}, ${p.enforcement.down}`;
+      out.push(
+        `  │    PENALTY ${p.kind} on ${name(p.player)} (team ${String(p.team)}): ${p.outcome}${enforced}${p.freePlay ? ", a free play" : ""}`,
+      );
+    }
+  }
+  if (out.length === 0) return [];
+  return ["FLAGS (ADR-093: the foul, the officials' roll, the option and the penalty):", ...out, "  │", ""];
 }
 
 function renderResult(events: readonly MatchEventEnvelope[]): string[] {
