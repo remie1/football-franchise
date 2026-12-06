@@ -445,6 +445,33 @@ export function playS7(state: MatchGameState, calls: PlayCalls, seed: string, tu
 }
 
 /**
+ * The play's stream as the lift will write it (test only: before the lift no stream carries a step-7 record): each
+ * record put in place as the event the lift makes of it, a CHECK for a look, a guess or a feel for the box and a
+ * `QB_DECISION` for a slide or a sidestep, with the same payload, just before the event whose seq it took
+ * (`Step7Position.seq`), records that took the same seq in the order the recorder took them, on that event's game,
+ * play and calendar stamp and at the record's own tick; then every seq numbered again in order from the play's first.
+ */
+export function liftedS7(play: Step7Play): MatchEventEnvelope[] {
+  const placed = new Set<Step7Record>();
+  const out: MatchEventEnvelope[] = [];
+  for (const next of play.events) {
+    for (const r of play.records) {
+      if (r.at.seq !== next.seq) continue;
+      const playId = (next.event as { readonly playId?: MatchEventEnvelope["event"]["playId"] }).playId;
+      if (playId === undefined) throw new Error(`fixture: a step-7 record at seq ${String(r.at.seq)} stands before a game-scoped event`);
+      const where = { gameId: next.event.gameId, playId, ...(r.at.tick === undefined ? {} : { tick: r.at.tick }) };
+      const event: MatchEventEnvelope["event"] = r.kind === "decision" ? { type: "QB_DECISION", ...where, payload: r.payload } : { type: "CHECK", ...where, payload: r.payload };
+      out.push({ seq: next.seq, at: next.at, event });
+      placed.add(r);
+    }
+    out.push(next);
+  }
+  if (placed.size !== play.records.length) throw new Error(`fixture: ${String(play.records.length - placed.size)} step-7 records stand before no event of the play`);
+  const first = play.events[0]?.seq ?? 0;
+  return out.map((e, i) => ({ ...e, seq: first + i }));
+}
+
+/**
  * `calls` with every rusher's alignment declared, on the played rush and the shown rush alike: each
  * the one the engine resolves for him when the card leaves it out (`rushAlignmentFor`), so the play
  * is the same play, and the shown rush keeps its identity with the played one when it had it. Draw

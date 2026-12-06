@@ -51,12 +51,31 @@
  *     `hadThrowaway`. This was blocked on a producer decision, not a reducer
  *     one; the producer now exists. ADR-089 step 6 (plan §2.11; P9): the
  *     throwaway after an escape, cause OUT_OF_POCKET, is an attempt as the
- *     pocket's two causes are; its `outsideTackleBox` (P10) is not read, since no
- *     grounding rule is modeled.
+ *     pocket's two causes are, and from step 7 the hemmed-in pick's THROWAWAY is
+ *     one too. Its `outsideTackleBox` (P10) is not read: where he threw it from
+ *     is no column, and a called grounding (ADR-089 step 7's call, P23) is a FOUL
+ *     and a PENALTY, which feed no line (below).
  *
  * Nothing else step 6 adds feeds a line: the drill's `scramble_drill` CHECKs (P12),
  * the deadline pick's `pocket_movement` CHECK and `QB_DECISION.direction` (P11)
  * are matched by no branch here (`test/pocketS6.statline.test.ts`, on the stream).
+ *
+ * Nor does anything step 7 adds (step-7 plan §2.11; no branch here is step 7's):
+ * a look's `pocket_sense` CHECK (P13), his guess's `pocket_feel` and his feel for
+ * the box's `box_feel` CHECK (P22), a `QB_DECISION` SLIDE_POCKET or SIDESTEP (P14,
+ * P15), the alarm's, the contact choice's and the hemmed-in pick's
+ * `pocket_movement` CHECKs, and a `RUSH_THREAT` published DELAYED after a won
+ * dodge or TRAVELLING again after a slide or a step-up (only ARRIVED is read).
+ * The dodge's `arrival_contest` CHECK on `:dodge` is QB_DODGES or RUSHER_CONNECTS,
+ * never RUSHER_SACKS, so it credits no sack: a lost dodge's sack is the contest
+ * after it, credited by step 4's rule above. The grounding call's FOUL, its
+ * officials' `official_sees` CHECK and its PENALTY feed no line, as no rulebook
+ * foul does (a flag's yards are its enforcement's and never `PLAY_RESULT.yards`,
+ * ADR-010, and a StatLine has no penalty column); its PENALTY_OPTION is a
+ * game-scoped `COACH_DECISION`, skipped below. A legacy or pocket-1.s1 to s6
+ * stream carries none of these, so its StatLines are as they were
+ * (`test/pocketS7.statline.test.ts`, with the records put on the stream as the
+ * lift will write them).
  */
 import type { PlayerId, TeamId } from "@ff/contracts";
 import { isGameScoped } from "../game/events.js";
