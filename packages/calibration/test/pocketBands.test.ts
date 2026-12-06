@@ -130,17 +130,34 @@ const APPENDICES_AFTER_E = [
   "## Appendix F: the step-1 record",
   "## Appendix G: the step-2 record",
   "## Appendix H: the step-3 record",
+  "## Appendix I: the step-4 record",
+  "## Appendix J: the step-5a record",
+  "## Appendix K: the step-6 record",
+] as const;
+
+/**
+ * The appendices still planned after J, in the played order the owner's Wait of 2026-11-26 set
+ * (ADR-089 Appendix J.8): L for step 7, M for the relocated step 5b. K, step 6's, joined
+ * `APPENDICES_AFTER_E` with its own record's commit; each of these joins only with its own, so
+ * today both are refused.
+ */
+const PLANNED_AFTER_J = [
+  "## Appendix L: the step-7 record",
+  "## Appendix M: the step-5b record",
 ] as const;
 
 /**
  * The `## ` headings after Appendix E that are not allowed: none, or "## Appendix F: the step-1
  * record" alone, or F and then "## Appendix G: the step-2 record", or F, G and then "## Appendix H:
- * the step-3 record", each once and in that order. Anything else (G without F, H without G, G
- * before F, H before G, a second F, G or H, another title, a heading after H) is returned.
+ * the step-3 record", or F, G, H and then "## Appendix I: the step-4 record", or F, G, H, I and then
+ * "## Appendix J: the step-5a record", or F, G, H, I, J and then "## Appendix K: the step-6 record",
+ * each once and in that order. Anything else (G without F, H without G, I without H, J without I, K
+ * without J, one before the one it follows, a second F, G, H, I, J or K, another title, a heading
+ * after K) is returned.
  */
 function appendicesAfterE(lines: readonly string[]): string[] {
   const headings = lines.filter((l) => /^## /.test(l));
-  // Past the list's end `APPENDICES_AFTER_E[i]` is undefined, so any heading after H is refused.
+  // Past the list's end `APPENDICES_AFTER_E[i]` is undefined, so any heading after K is refused.
   if (headings.every((h, i) => h === APPENDICES_AFTER_E[i])) return [];
   return headings;
 }
@@ -148,9 +165,12 @@ function appendicesAfterE(lines: readonly string[]): string[] {
 describe("the completeness list (the C0 bytes)", () => {
   // C3 (plan §7.3 item 6) appends Appendix E after the C0 bytes, step 1's record (plan §11) appends
   // Appendix F after E, step 2's record (step-2 plan §7) appends Appendix G after F, and step 3's
-  // record (step-3 plan §9) appends Appendix H after G, so the file is the C0 lines, pinned by digest,
-  // then nothing but those appendices, in that order: every filed adrLine still points at the C0 text.
-  it("reads the C0 bytes at their filed length, with only Appendix E, then F, then G, then H after them", () => {
+  // record (step-3 plan §9) appends Appendix H after G, and step 4's record (step-4 plan §9) appends
+  // Appendix I after H, and step 5a's record (the step-5 plan's Records, cut to 5a by the owner's
+  // Wait) appends Appendix J after I, and step 6's record (step-6 plan §13.1) appends Appendix K
+  // after J, so the file is the C0 lines, pinned by digest, then nothing but those appendices, in
+  // that order: every filed adrLine still points at the C0 text.
+  it("reads the C0 bytes at their filed length, with only Appendix E, then F, then G, then H, then I, then J, then K after them", () => {
     const c0 = ADR_LINES.slice(0, ADR_089_LINES);
     expect(c0).toHaveLength(ADR_089_LINES);
     expect(stableDigest(c0.join("\n")), "ADR-089's C0 lines changed: every filed adrLine reads them").toBe(C0_DIGEST);
@@ -182,7 +202,7 @@ describe("the completeness list (the C0 bytes)", () => {
     expect(appendicesAfterE(["## Appendix F: step 1"])).toEqual(["## Appendix F: step 1"]);
   });
 
-  it("lets only Appendix H follow Appendix G, once, with nothing after it", () => {
+  it("lets only Appendix H follow Appendix G, once", () => {
     const F = "## Appendix F: the step-1 record";
     const G = "## Appendix G: the step-2 record";
     const H = "## Appendix H: the step-3 record";
@@ -197,8 +217,84 @@ describe("the completeness list (the C0 bytes)", () => {
     expect(appendicesAfterE([F, G, H, H])).toEqual([F, G, H, H]);
     // An H with another title: refused.
     expect(appendicesAfterE([F, G, "## Appendix H: later"])).toEqual([F, G, "## Appendix H: later"]);
-    // A heading after H: refused.
-    expect(appendicesAfterE([F, G, H, "## Appendix I: the step-4 record"])).toHaveLength(4);
+    // A heading after H other than I: refused.
+    expect(appendicesAfterE([F, G, H, "## Appendix J: the step-5 record"])).toHaveLength(4);
+  });
+
+  it("lets only Appendix I follow Appendix H, once", () => {
+    const F = "## Appendix F: the step-1 record";
+    const G = "## Appendix G: the step-2 record";
+    const H = "## Appendix H: the step-3 record";
+    const I = "## Appendix I: the step-4 record";
+    // F, G, H and then I, each once, with their own sections inside: allowed.
+    const whole = ["", F, "### F.11", "", G, "### G.11", "", H, "### H.9", "text", "", I, "### I.1", "text", "### I.7"];
+    expect(appendicesAfterE(whole)).toEqual([]);
+    // I with no H, or I before H: refused.
+    expect(appendicesAfterE([F, G, I])).toEqual([F, G, I]);
+    expect(appendicesAfterE([F, G, I, H])).toEqual([F, G, I, H]);
+    expect(appendicesAfterE([I])).toEqual([I]);
+    // Two Is: refused.
+    expect(appendicesAfterE([F, G, H, I, I])).toEqual([F, G, H, I, I]);
+    // An I with another title: refused.
+    expect(appendicesAfterE([F, G, H, "## Appendix I: later"])).toEqual([F, G, H, "## Appendix I: later"]);
+    // A heading after I other than J: refused (K, or J under the whole-step title the step-5 plan filed).
+    expect(appendicesAfterE([F, G, H, I, "## Appendix K: the step-6 record"])).toHaveLength(5);
+    expect(appendicesAfterE([F, G, H, I, "## Appendix J: the step-5 record"])).toHaveLength(5);
+  });
+
+  it("lets only Appendix J, the step-5a record, follow Appendix I, once", () => {
+    const F = "## Appendix F: the step-1 record";
+    const G = "## Appendix G: the step-2 record";
+    const H = "## Appendix H: the step-3 record";
+    const I = "## Appendix I: the step-4 record";
+    const J = "## Appendix J: the step-5a record";
+    // F, G, H, I and then J, each once, with their own sections inside: allowed.
+    const whole = ["", F, "### F.11", "", G, "### G.11", "", H, "### H.9", "", I, "### I.13", "text", "", J, "### J.1", "text", "### J.8"];
+    expect(appendicesAfterE(whole)).toEqual([]);
+    expect(appendicesAfterE([F, G, H, I, J])).toEqual([]);
+    // J with no I, or J before I: refused.
+    expect(appendicesAfterE([F, G, H, J])).toEqual([F, G, H, J]);
+    expect(appendicesAfterE([F, G, H, J, I])).toEqual([F, G, H, J, I]);
+    expect(appendicesAfterE([J])).toEqual([J]);
+    // Two Js: refused.
+    expect(appendicesAfterE([F, G, H, I, J, J])).toEqual([F, G, H, I, J, J]);
+    // A J with another title, among them the whole-step title the step-5 plan filed before the Wait: refused.
+    expect(appendicesAfterE([F, G, H, I, "## Appendix J: the step-5 record"])).toHaveLength(5);
+    expect(appendicesAfterE([F, G, H, I, "## Appendix J: later"])).toHaveLength(5);
+    // A heading after J other than K: refused, among them the planned L (step 7) and M (step 5b), alone or in order.
+    for (const next of PLANNED_AFTER_J) expect(appendicesAfterE([F, G, H, I, J, next])).toEqual([F, G, H, I, J, next]);
+    expect(appendicesAfterE([F, G, H, I, J, ...PLANNED_AFTER_J])).toHaveLength(7);
+    // The plan's letters follow the played order (7, then 5b), not the step numbers.
+    expect(PLANNED_AFTER_J.map((h) => h.slice(12, 13))).toEqual(["L", "M"]);
+    expect(PLANNED_AFTER_J.map((h) => /the (step-[0-9a-z]+) record/.exec(h)?.[1])).toEqual(["step-7", "step-5b"]);
+  });
+
+  it("lets only Appendix K, the step-6 record, follow Appendix J, once, with nothing after it", () => {
+    const F = "## Appendix F: the step-1 record";
+    const G = "## Appendix G: the step-2 record";
+    const H = "## Appendix H: the step-3 record";
+    const I = "## Appendix I: the step-4 record";
+    const J = "## Appendix J: the step-5a record";
+    const K = "## Appendix K: the step-6 record";
+    // F, G, H, I, J and then K, each once, with their own sections inside: allowed.
+    const whole = ["", F, "### F.11", "", G, "### G.11", "", H, "### H.9", "", I, "### I.13", "", J, "### J.11", "text", "", K, "### K.1", "text", "### K.10"];
+    expect(appendicesAfterE(whole)).toEqual([]);
+    expect(appendicesAfterE([F, G, H, I, J, K])).toEqual([]);
+    // K with no J, or K before J: refused.
+    expect(appendicesAfterE([F, G, H, I, K])).toEqual([F, G, H, I, K]);
+    expect(appendicesAfterE([F, G, H, I, K, J])).toEqual([F, G, H, I, K, J]);
+    expect(appendicesAfterE([K])).toEqual([K]);
+    // Two Ks: refused.
+    expect(appendicesAfterE([F, G, H, I, J, K, K])).toEqual([F, G, H, I, J, K, K]);
+    // A K with another title: refused.
+    expect(appendicesAfterE([F, G, H, I, J, "## Appendix K: later"])).toHaveLength(6);
+    expect(appendicesAfterE([F, G, H, I, J, "## Appendix K: the step-6 records"])).toHaveLength(6);
+    // The planned L (step 7) and M (step 5b) are not allowed yet, alone or in order.
+    for (const next of PLANNED_AFTER_J) expect(appendicesAfterE([F, G, H, I, J, K, next])).toEqual([F, G, H, I, J, K, next]);
+    expect(appendicesAfterE([F, G, H, I, J, K, ...PLANNED_AFTER_J])).toHaveLength(8);
+    // K is allowed, last, and no longer planned.
+    expect(APPENDICES_AFTER_E.at(-1)).toBe(K);
+    expect(PLANNED_AFTER_J).not.toContain(K);
   });
 
   it("is exactly the plan's ranges less the lines that state no clause, the two disjoint", () => {

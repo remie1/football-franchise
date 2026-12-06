@@ -30,15 +30,73 @@
  * the last status at or before the release; F.9 item 4), each with its own Z, and the rise
  * re-weighted to the base's composition of halves (AM-1 §4.5).
  */
+import { guardFor, type AdrStepId, type AmendmentEntry, type AmendmentsFile, type BaseMap, type GuardRule, type ReplayException } from "./amendments.js";
+import type { ArmId } from "./arms.js";
 import type { ThrowClass } from "./constructs.js";
 import type { SeedSet } from "./corpus.js";
 import { GUARD_CLASSES, intGuard, intGuardByClass, type GuardClock, type IntMix } from "./bands.js";
 import type { GuardCell, GuardGameVector } from "./s2Stream.js";
 import { REAL } from "./selection.js";
 import { guardNoise } from "./step1.js";
-import type { DesperationPocket } from "./throwClass.js";
+import { classifierOfView, type DesperationPocket, type ThrowClassifier, type ThrowClassView } from "./throwClass.js";
 
 export const SEED_SETS: readonly SeedSet[] = Object.freeze([1, 2] as const);
+
+// --- the class view a guard rule reads (ADR-089 step 5, AM-8; plan §3) ----------------------------------
+
+/**
+ * The class view a guard rule names (`rule.classView`): "S5" under AM-8, none under AM-1, AM-3 and
+ * AM-6 (steps 1 to 4 read `throwClassOf`, so their re-grades do not move).
+ */
+export function guardClassView(rule: Pick<GuardRule, "classView">): ThrowClassView | undefined {
+  return rule.classView;
+}
+
+/**
+ * The classifier both sides of every pair under a guard rule are read with (`classifierOfView` of its
+ * view): `throwClassOfS5` under AM-8, `throwClassOf` under any rule naming none. The guard's class
+ * mixes (`foldGuardGame`, `guardGameVector`) take it, so one function classifies base and arm alike.
+ */
+export function guardClassifier(rule: Pick<GuardRule, "classView">): ThrowClassifier {
+  return classifierOfView(guardClassView(rule));
+}
+
+/** The guard that reads at `step` (`guardFor`), with its class view and classifier. */
+export function guardWithView(file: AmendmentsFile, step: AdrStepId): {
+  readonly entry: AmendmentEntry;
+  readonly rule: GuardRule;
+  readonly bases: BaseMap;
+  readonly view: ThrowClassView | undefined;
+  readonly classify: ThrowClassifier;
+} {
+  const g = guardFor(file, step);
+  return { ...g, view: guardClassView(g.rule), classify: guardClassifier(g.rule) };
+}
+
+/** Whether a rule plays `arm` fresh as a base (`rule.freshBases`, AM-8's E0): no earlier record holds it. */
+export function isFreshBase(rule: Pick<GuardRule, "freshBases">, arm: ArmId): boolean {
+  return rule.freshBases !== undefined && Object.prototype.hasOwnProperty.call(rule.freshBases, arm);
+}
+
+/**
+ * The rule's exception for replaying `arm` on `league` and `seedSet` (`rule.replayExceptions`; ADR-089
+ * step 6, plan §7.2; AM-12's D1 on gen seed set 2), or undefined when the replay must equal its record.
+ * A rule naming none (AM-1 to AM-8) excepts nothing. The harness re-plays an excepted replay, prints
+ * its move from the record beside with the exception's record and reading, and never counts it as a
+ * fault; a pair whose base it is reads the re-played games on that set.
+ */
+export function replayExceptionOf(rule: Pick<GuardRule, "replayExceptions">, arm: ArmId, league: "flat" | "gen", seedSet: SeedSet): ReplayException | undefined {
+  return rule.replayExceptions?.find((x) => x.arm === arm && x.league === league && x.seedSet === seedSet);
+}
+
+/**
+ * Whether a rule skips a pair (`rule.skipEqualDials`, AM-8): the two arms' overlay digests, which leave
+ * the rules name out, are equal, so the pair compares a build with itself (F0 against F5 when the
+ * winner is S theta 11). Without the field no pair is skipped.
+ */
+export function skipsEqualDials(rule: Pick<GuardRule, "skipEqualDials">, armOverlayDigest: string, baseOverlayDigest: string): boolean {
+  return rule.skipEqualDials === true && armOverlayDigest === baseOverlayDigest;
+}
 
 /** The lines AM-1 files (`rule.zLeague`, `rule.zClass`, `rule.zSetSE0`); the harness reads them from the file. */
 export interface Am1Lines {
@@ -250,6 +308,68 @@ export function am1ArmReading(
   const breaches = [...(league.verdict === "BREACH" ? ["league-wide"] : []), ...classes.flatMap((c) => (c.reading?.verdict === "BREACH" ? [c.cls] : []))];
   const filedBreaches = [...(league.filedPasses ? [] : ["league-wide"]), ...classes.flatMap((c) => (c.reading !== undefined && !c.reading.filedPasses ? [c.cls] : []))];
   return { league, classes, graded: league.graded, breaches, filedBreaches };
+}
+
+// --- step 4: s4.motion.int under AM-6 (ADR-089 step 4, plan §3.1; critique 2 F2, critique 4 S1) --------
+
+/** The clause AM-6 reads under AM-1's statistic, and the pair it names: the motion alone (D6) against step 3's pricing arm (C2). */
+export const S4_MOTION_INT = Object.freeze({ clause: "s4.motion.int", arm: "D6" as ArmId, base: "C2" as ArmId });
+
+/** The named refusal while no entry filed before step 4 maps D6 against C2 and supersedes `s4.motion.int` (AM-6). */
+export function am6Refusal(why: string): string {
+  return (
+    "ADR-089 step 4: refused to read s4.motion.int: AM-6 (the guard at step 4, ADR-089 Appendix H, H.8; step-4 plan §3.1) is not filed in the amendments file's step-4 view: " +
+    `${why}. ` +
+    "s4.motion.int is D6 against C2 league-wide under AM-1's statistic only once AM-6 names that base; its filed reading (no noise term) is printed beside"
+  );
+}
+
+/**
+ * The step-4 guard entry that reads `s4.motion.int` (AM-6): the latest entry in `view` mapping step 4's
+ * guard bases, which must supersede `s4.motion.int` and grade D6 against C2. Refuses, by
+ * `am6Refusal`, while none is filed (`guardFor` throws), or when the filed entry reads the clause
+ * otherwise.
+ */
+export function s4MotionIntEntryOf(view: AmendmentsFile): { readonly entry: string; readonly record: string; readonly lines: Am1Lines } {
+  let found;
+  try {
+    found = guardFor(view, "4");
+  } catch (e) {
+    throw new Error(am6Refusal(e instanceof Error ? e.message : String(e)));
+  }
+  const { entry, rule, bases } = found;
+  if (!entry.supersedes.includes(S4_MOTION_INT.clause)) throw new Error(am6Refusal(`${entry.id} maps step 4's guard bases and does not supersede ${S4_MOTION_INT.clause}`));
+  if (bases[S4_MOTION_INT.arm] !== S4_MOTION_INT.base) {
+    throw new Error(am6Refusal(`${entry.id} reads ${S4_MOTION_INT.arm} against ${String(bases[S4_MOTION_INT.arm] ?? "nothing")}, not ${S4_MOTION_INT.base}`));
+  }
+  return { entry: entry.id, record: entry.record, lines: { zLeague: rule.zLeague, zClass: rule.zClass, zSetSE0: rule.zSetSE0 } };
+}
+
+export interface S4MotionIntReading {
+  readonly clause: string;
+  readonly entry: string;
+  readonly arm: ArmId;
+  readonly base: ArmId;
+  /** AM-1's league-wide reading of D6 against C2 (pooled Z, the entry's league line, both seed sets). */
+  readonly reading: Am1Reading;
+  /** The filed reading beside (every set's rise at most its allowance, no noise term). */
+  readonly filedPasses: boolean;
+}
+
+/**
+ * `s4.motion.int` as AM-6 reads it (plan §3.1): D6 against C2, league-wide (every aimed throw of one
+ * league, all classes pooled), under AM-1's statistic with the entry's lines, on the filed release
+ * clock (`clock`, the arm's own: both mixes on the arm's rate table). Refuses while AM-6 is not filed.
+ */
+export function s4MotionIntReading(
+  view: AmendmentsFile,
+  baseBySet: Readonly<Partial<Record<SeedSet, IntMix>>>,
+  armBySet: Readonly<Partial<Record<SeedSet, IntMix>>>,
+  clock: GuardClock,
+): S4MotionIntReading {
+  const { entry, lines } = s4MotionIntEntryOf(view);
+  const reading = am1Reading(baseBySet, armBySet, clock, "LEAGUE", lines);
+  return { clause: S4_MOTION_INT.clause, entry, arm: S4_MOTION_INT.arm, base: S4_MOTION_INT.base, reading, filedPasses: reading.filedPasses };
 }
 
 // --- reported: the paired, game-clustered SE (S4-2) ------------------------------------------------------

@@ -6,8 +6,21 @@
  * the same one the engine's stat counter makes (`packages/engine/src/stats/statline.ts`), so
  * the log and the box score never disagree about what happened:
  *
- *  - a SACK is a dropback with no throw, no throwaway and no carry that lost ground;
- *  - the sacker is the last rusher the stream published as ARRIVED (a coverage sack has none);
+ *  - a SACK is a dropback with no throw, no throwaway and no carry that lost ground, or (ADR-089
+ *    step 6) a SCRAMBLE carry at or below 0 yards on a play whose `PLAY_START.scoring` says
+ *    `failedScramble: "SACK"`, read after the THROW and THROWAWAY branches and before the scramble
+ *    and sack branches (no play has both a scramble carry and a throw or a throwaway, so it reads
+ *    each play as the statline does, which applies the rule before every branch); its sacker is the
+ *    defender in the last tackle contest the carrier lost, and a game without the marker reads a
+ *    scramble as it always did;
+ *  - the sacker is the rusher of the play's `QB_HIT` of phase SACK when it has one (ADR-089 P7, the
+ *    man its `arrival_contest` credits), else the last rusher the stream published as ARRIVED (a
+ *    coverage sack has none);
+ *  - a quarterback hit (ADR-089 P7) is worded from its `QB_HIT`: hit as he threw (THROWING), a
+ *    rusher shed (SHED), a rusher who got to him (ARRIVAL, when that rusher has no other hit);
+ *  - the moment the ball left his hand is THROW's `releaseSeconds` (ADR-089 P8), when it has one;
+ *  - a throwaway after an escape (ADR-089 P9, cause OUT_OF_POCKET) is worded as thrown away outside
+ *    the pocket;
  *  - an INTERCEPTION is a pass play that ended in a turnover; the man who made it is the defender
  *    in the contested catch banded INTERCEPTION, or whoever came up with a tipped ball.
  *
@@ -16,7 +29,7 @@
  */
 import type { MatchEvent, PenaltyOutcome, PocketStatus } from "@ff/contracts";
 import { nameOf, teamName, type GameFile } from "./gameFile.js";
-import { clock, downAndDistance, gain, gapWords, kickSpot, quarter, sentenceCase, spot } from "./words.js";
+import { clock, downAndDistance, gain, gapWords, kickSpot, quarter, seconds, sentenceCase, spot } from "./words.js";
 
 export type LineTag = "score" | "turnover" | "sack" | "pressure" | "penalty" | "big";
 
@@ -32,6 +45,14 @@ export interface LogLine {
   /** The two calls, when the snap carries them: "Spot Option vs Cover 1 (Smoke)". */
   readonly calls?: string;
   readonly tags: readonly LineTag[];
+  /**
+   * Who the line charged with a sack, by id: the quarterback the snap names (when it names one),
+   * the man the log credits (none for a coverage sack or a blocked catcher with no contact) and the
+   * yards. Present on a sack line only. The text says it in names; this is the same fact in ids.
+   */
+  readonly sack?: { readonly passer: string | undefined; readonly sacker: string | undefined; readonly yards: number };
+  /** The man the line charged with a rush (a run, or a scramble that stayed a run) and its yards, by id. */
+  readonly carry?: { readonly carrier: string; readonly yards: number };
 }
 
 export interface LoggedDrive {
@@ -63,6 +84,8 @@ interface SnapView {
   readonly defenseCall: string | undefined;
   readonly defenseTags: readonly string[];
   readonly quarterback: string | undefined;
+  /** ADR-089 step 6: `PLAY_START.scoring.failedScramble` is "SACK" (absent on every earlier game). */
+  readonly failedScrambleSack: boolean;
 }
 
 function field(value: unknown, key: string): unknown {
@@ -86,6 +109,7 @@ export function readSnap(payload: unknown): SnapView {
     defenseCall: str(field(defense, "call")),
     defenseTags: Array.isArray(tags) ? tags.map((t) => str(field(t, "name"))).filter((t): t is string => t !== undefined) : [],
     quarterback: str(field(offense, "quarterback")),
+    failedScrambleSack: str(field(field(payload, "scoring"), "failedScramble")) === "SACK",
   };
 }
 
@@ -112,6 +136,9 @@ const FLAG_WORDS: Readonly<Record<Exclude<PenaltyOutcome, "ENFORCED">, string>> 
 /** Yards at or past which a snap is flagged as a big play. Display only. */
 export const BIG_PLAY_YARDS = 20;
 
+/** The checks whose loser is tackled, as the engine's stat counter reads them (`statline.ts`, ADR-010). */
+const TACKLE_KINDS: ReadonlySet<string> = new Set(["tackle", "yac_tackle", "break_tackle"]);
+
 function first<T extends Ev["type"]>(events: readonly Ev[], type: T): Of<T> | undefined {
   return events.find((e): e is Of<T> => e.type === type);
 }
@@ -119,7 +146,36 @@ function all<T extends Ev["type"]>(events: readonly Ev[], type: T): Of<T>[] {
   return events.filter((e): e is Of<T> => e.type === type);
 }
 
-function describeSnap(file: GameFile, snap: SnapView, events: readonly Ev[]): { text: string; tags: LineTag[] } {
+/**
+ * ADR-089 P7: a play's quarterback hits in words, in stream order. The SACK is the line's own
+ * sentence; an ARRIVAL is worded only for a rusher with no other hit on the play who is not the
+ * sacker. A phase this viewer has no words for (a newer file's) is shown in its own name,
+ * lower-cased.
+ */
+function hitWords(hits: readonly Of<"QB_HIT">[], who: (id: string) => string, sacker: string | undefined): string[] {
+  const words: string[] = [];
+  for (const h of hits) {
+    const p = h.payload;
+    const phase: string = p.phase;
+    if (phase === "SACK") continue;
+    if (phase === "ARRIVAL") {
+      if (p.rusher === sacker || hits.some((o) => o !== h && o.payload.rusher === p.rusher)) continue;
+      words.push(`${who(p.rusher)} got to him`);
+    } else if (phase === "THROWING") words.push(`hit as he threw by ${who(p.rusher)}`);
+    else if (phase === "SHED") words.push(`shed ${who(p.rusher)}`);
+    else words.push(`${who(p.rusher)}: ${sentenceCase(phase).toLowerCase()}`);
+  }
+  return words;
+}
+
+interface Described {
+  text: string;
+  tags: LineTag[];
+  sack?: NonNullable<LogLine["sack"]>;
+  carry?: NonNullable<LogLine["carry"]>;
+}
+
+function describeSnap(file: GameFile, snap: SnapView, events: readonly Ev[]): Described {
   const who = (id: string) => nameOf(file, id);
   const result = first(events, "PLAY_RESULT");
   const yards = result?.payload.yards ?? 0;
@@ -132,8 +188,11 @@ function describeSnap(file: GameFile, snap: SnapView, events: readonly Ev[]): { 
   const throwEvent = first(events, "THROW");
   const throwaway = first(events, "THROWAWAY");
   const passer = snap.quarterback === undefined ? "The quarterback" : who(snap.quarterback);
+  let sack: Described["sack"];
+  let carry: Described["carry"];
 
   if (snap.kind === "PASS_PLAY_V1") {
+    let sacker: string | undefined;
     if (throwEvent !== undefined) {
       const target = throwEvent.payload.target;
       const tip = first(events, "TIPPED_BALL");
@@ -150,16 +209,37 @@ function describeSnap(file: GameFile, snap: SnapView, events: readonly Ev[]): { 
         parts.push(`${passer} incomplete, intended for ${who(target)}${dropped ? " (dropped)" : tip !== undefined ? " (tipped)" : ""}`);
       }
     } else if (throwaway !== undefined) {
-      parts.push(`${passer} throws it away${throwaway.payload.cause === "CLOCK_EXPIRED" ? " (nobody open)" : ""}`);
+      const cause: string = throwaway.payload.cause;
+      // ADR-089 P9: a throwaway after an escape is thrown away outside the pocket.
+      parts.push(
+        `${passer} throws it away${cause === "CLOCK_EXPIRED" ? " (nobody open)" : cause === "OUT_OF_POCKET" ? " outside the pocket" : ""}`,
+      );
+    } else if (run !== undefined && snap.failedScrambleSack && run.payload.carryType === "SCRAMBLE" && run.payload.yards <= 0) {
+      // ADR-089 step 6 (plan 2.12): the marker, carry type SCRAMBLE, yards at or below 0: a sack by
+      // the run's tackler (the defender in the last tackle contest the carrier lost; none if none).
+      const tackle = all(events, "CHECK").filter((c) => TACKLE_KINDS.has(c.payload.checkKind) && c.payload.margin < 0 && c.payload.actors[1] !== undefined);
+      sacker = tackle.at(-1)?.payload.actors[1];
+      parts.push(`${passer} sacked${sacker === undefined ? "" : ` by ${who(sacker)}`} ${gain(yards)}`);
+      tags.push("sack");
+      sack = { passer: snap.quarterback, sacker, yards };
     } else if (run !== undefined) {
       parts.push(`${who(run.payload.carrier)} scrambles ${gain(yards)}`);
+      carry = { carrier: String(run.payload.carrier), yards };
     } else if (yards < 0) {
-      const arrived = all(events, "RUSH_THREAT").filter((t) => t.payload.state === "ARRIVED").at(-1);
-      parts.push(`${passer} sacked${arrived === undefined ? "" : ` by ${who(arrived.payload.rusher)}`} ${gain(yards)}`);
+      // ADR-089 P7: the SACK hit names the man its arrival_contest credits, as the box score does.
+      const sackHit = all(events, "QB_HIT").find((h) => h.payload.phase === "SACK");
+      sacker = sackHit?.payload.rusher ?? all(events, "RUSH_THREAT").filter((t) => t.payload.state === "ARRIVED").at(-1)?.payload.rusher;
+      parts.push(`${passer} sacked${sacker === undefined ? "" : ` by ${who(sacker)}`} ${gain(yards)}`);
       tags.push("sack");
+      sack = { passer: snap.quarterback, sacker, yards };
     } else {
       parts.push(`Pass play ${gain(yards)}`);
     }
+    // ADR-089 P8: when the ball left his hand, on a THROW that states it.
+    const released = throwEvent?.payload.releaseSeconds;
+    if (released !== undefined) parts[0] += `, ball out at ${seconds(released)}`;
+    const hits = hitWords(all(events, "QB_HIT"), who, sacker);
+    if (hits.length > 0) parts[0] += `, ${hits.join(", ")}`;
     const worst = all(events, "POCKET_STATUS").reduce<PocketStatus>(
       (w, p) => (POCKET_ORDER.indexOf(p.payload.status) > POCKET_ORDER.indexOf(w) ? p.payload.status : w),
       "CLEAN",
@@ -172,6 +252,7 @@ function describeSnap(file: GameFile, snap: SnapView, events: readonly Ev[]): { 
   } else if (run !== undefined) {
     const gap = run.payload.gap === undefined ? "" : ` ${gapWords(run.payload.gap)}`;
     parts.push(`${who(run.payload.carrier)} runs${gap} ${gain(yards)}${turnover ? ", fumbles, lost" : ""}`);
+    carry = { carrier: String(run.payload.carrier), yards };
   } else {
     parts.push(`${sentenceCase(snap.kind)} ${gain(yards)}`);
   }
@@ -194,7 +275,12 @@ function describeSnap(file: GameFile, snap: SnapView, events: readonly Ev[]): { 
   }
   if (turnover) tags.push("turnover");
   if (yards >= BIG_PLAY_YARDS) tags.push("big");
-  return { text: parts.join(". ") + (scored ? "" : "."), tags };
+  return {
+    text: parts.join(". ") + (scored ? "" : "."),
+    tags,
+    ...(sack === undefined ? {} : { sack }),
+    ...(carry === undefined ? {} : { carry }),
+  };
 }
 
 function describeKick(file: GameFile, e: Of<"KICKOFF"> | Of<"PUNT"> | Of<"PLACEKICK">): { text: string; tags: LineTag[] } {
@@ -269,7 +355,7 @@ export function buildPlayLog(file: GameFile): PlayLog {
     if (snap !== null && "playId" in event && event.playId === snap.playId) {
       snap.events.push(event);
       if (event.type === "PLAY_RESULT") {
-        const { text, tags } = describeSnap(file, snap.view, snap.events);
+        const { text, tags, sack, carry } = describeSnap(file, snap.view, snap.events);
         const v = snap.view;
         const calls =
           v.offenseCall === undefined
@@ -284,6 +370,8 @@ export function buildPlayLog(file: GameFile): PlayLog {
           text,
           ...(calls === undefined ? {} : { calls }),
           tags,
+          ...(sack === undefined ? {} : { sack }),
+          ...(carry === undefined ? {} : { carry }),
         });
         snap = null;
       }

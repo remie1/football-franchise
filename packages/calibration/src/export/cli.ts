@@ -5,8 +5,14 @@
  * build's design bundles, `pocket-1.s1` (step 1), `pocket-1.s2` (step 2: must act per rusher, the
  * forcing point at 0.5 s and the warning at 1.0 s) or `pocket-1.s3` (step 3: men nobody blocked run
  * on their own clock from their snap spots, a touched man is a late, weak block, and any FRONT threat
- * closes the climb lane), never an arm (O26). A non-legacy file is named after its rules too, so it
- * never overwrites the legacy file of the same seed.
+ * closes the climb lane), never an arm (O26). `pocket-1.s4` (step 4: contact by approach and the
+ * throwing motion) is named and refused before any game until petitions P6, P7 and P8 are in
+ * contracts; step 4's "today's line plus contact" (kind T) is the pocket harness's only. `pocket-1.s5a`
+ * (step 5a: his count's clean-pocket checklist, the drop floor and the three fitted read-system
+ * deltas) is offered since the 5a fit is recorded, and `pocket-1.s6` (step 6: his outs, from the real
+ * throwaway rule to the failed-scramble sack, on the interim clock S theta 11, F5's) since its bundle
+ * is recorded. A non-legacy file is named after its rules too, so it never overwrites the legacy file
+ * of the same seed.
  *
  * Plays one game and saves it where the viewer looks: `apps/game/public/games/` by default,
  * with an `index.json` listing every file there so the page can offer them. That folder is

@@ -1,15 +1,21 @@
 /**
- * ADR-089 P2 to P5 and P17: what the edits allow and what they still refuse.
+ * ADR-089 P2 to P12 and P17: what the edits allow and what they still refuse.
  *
  * The cases are type-level: the `@ts-expect-error` lines fail `pnpm --filter @ff/contracts
  * typecheck` (part of `pnpm verify`) if the edit is loosened or lost. The runtime asserts only
  * show the file ran. Contracts gain types and comments only, so nothing here can change a stream.
  */
 import { describe, expect, it } from "vitest";
-import type { MatchEvent, PlayerId, ResultTier, RollDetail, RushApproach } from "../src/index.js";
+import { attrId } from "../src/ids.js";
+import type { ContactFrom, MatchEvent, PlayerId, QbHitPhase, ResultTier, RollDetail, RunSide, RushApproach, ThrowawayCause } from "../src/index.js";
 
 type CheckPayload = Extract<MatchEvent, { type: "CHECK" }>["payload"];
 type ThreatPayload = Extract<MatchEvent, { type: "RUSH_THREAT" }>["payload"];
+type PresnapPayload = Extract<MatchEvent, { type: "PRESNAP_READ" }>["payload"];
+type QbHitPayload = Extract<MatchEvent, { type: "QB_HIT" }>["payload"];
+type ThrowPayload = Extract<MatchEvent, { type: "THROW" }>["payload"];
+type ThrowawayPayload = Extract<MatchEvent, { type: "THROWAWAY" }>["payload"];
+type DecisionPayload = Extract<MatchEvent, { type: "QB_DECISION" }>["payload"];
 
 const p = "p1" as PlayerId;
 const tier: ResultTier = "TIE";
@@ -98,5 +104,148 @@ describe("ADR-089 P17: a late block's rolled tick on shape L", () => {
       rollRef: "g/presnap/pickup/p1",
     };
     expect(late.rollRef).toBe("g/presnap/pickup/p1");
+  });
+});
+
+describe("ADR-089 P6: the arrival_contest CHECK", () => {
+  const qb = "qb1" as PlayerId;
+  it("a rated :contest carries both faces on their own labels; a :contest2 carries one die and no opposedRoll", () => {
+    const contest: CheckPayload = {
+      checkKind: "arrival_contest", actors: [p, qb], tier, margin: 6, target: 5, band: "RUSHER_SACKS",
+      roll: { ...d100, raw: 60, total: 82, rngLabel: "g/pass/t2.4/p1:contest" },
+      opposedRoll: { ...d100, raw: 40, total: 76, rngLabel: "g/pass/t2.4/qb1:contest:p1" },
+      testsAttrs: ["tackling", "speed", "strength", "agility"].map(attrId),
+    };
+    const contest2: CheckPayload = {
+      checkKind: "arrival_contest", actors: [p, qb], tier, margin: -3, target: 15, band: "QB_SHEDS",
+      roll: { ...d100, raw: 12, total: 12, rngLabel: "g/pass/t3.1/p1:contest2" },
+      testsAttrs: [],
+    };
+    expect(contest.roll?.rngLabel).not.toBe(contest.opposedRoll?.rngLabel);
+    expect("opposedRoll" in contest2).toBe(false);
+  });
+
+  it("a PRESNAP_READ is never an arrival_contest", () => {
+    const read: PresnapPayload = { actor: p, kind: "qb_read", roll: d100, target: 50, tier };
+    // @ts-expect-error arrival_contest happens only after the snap
+    const contest: PresnapPayload = { actor: p, kind: "arrival_contest", roll: d100, target: 50, tier };
+    expect([read, contest].length).toBe(2);
+  });
+});
+
+describe("ADR-089 P7: QB_HIT, QbHitPhase and ContactFrom", () => {
+  const qb = "qb1" as PlayerId;
+  const base: QbHitPayload = { qb, rusher: p, phase: "THROWING", contactSeconds: 2.731 };
+  it("each of the four phases type-checks", () => {
+    const phases: QbHitPhase[] = ["ARRIVAL", "THROWING", "SHED", "SACK"];
+    const from: ContactFrom = "BEHIND";
+    const hits: QbHitPayload[] = phases.map((phase) => ({
+      ...base, phase, approach: "ARC", from, seen: true,
+      ...(phase === "SHED" || phase === "SACK" ? { rollRef: "g/pass/t2.4/p1:contest" } : {}),
+    }));
+    expect(hits.map((h) => h.phase)).toEqual(phases);
+  });
+
+  it("a phase outside the union is refused", () => {
+    // @ts-expect-error STRIP is not a QB_HIT phase
+    const strip: QbHitPayload = { ...base, phase: "STRIP" };
+    // @ts-expect-error nor is TOP a ContactFrom
+    const top: ContactFrom = "TOP";
+    expect([strip, top].length).toBe(2);
+  });
+
+  it("contactSeconds is required; the rest may be absent and refuse undefined", () => {
+    // @ts-expect-error contactSeconds is required
+    const noTime: QbHitPayload = { qb, rusher: p, phase: "ARRIVAL" };
+    expect(Object.keys(base)).toEqual(["qb", "rusher", "phase", "contactSeconds"]);
+    // @ts-expect-error exactOptionalPropertyTypes: rollRef: undefined is refused
+    const r: QbHitPayload = { ...base, rollRef: undefined };
+    // @ts-expect-error nor approach: undefined
+    const a: QbHitPayload = { ...base, approach: undefined };
+    // @ts-expect-error nor from: undefined
+    const f: QbHitPayload = { ...base, from: undefined };
+    // @ts-expect-error nor seen: undefined
+    const sn: QbHitPayload = { ...base, seen: undefined };
+    const blocked: QbHitPayload = { ...base, phase: "SHED", approach: "BLOCKED", rollRef: "g/pass/t2.4/p1:contest" };
+    expect([noTime, r, a, f, sn, blocked].length).toBe(6);
+  });
+});
+
+describe("ADR-089 P8: THROW.releaseSeconds", () => {
+  it("a THROW may carry its release time; a THROW without it writes no key", () => {
+    const plain: ThrowPayload = { target: p, throwType: "BULLET", accuracyTier: tier, rollRef: "g/pass/t2.4/qb1:accuracy" };
+    const timed: ThrowPayload = { ...plain, releaseSeconds: 2.731 };
+    // @ts-expect-error exactOptionalPropertyTypes: releaseSeconds: undefined is refused
+    const undef: ThrowPayload = { ...plain, releaseSeconds: undefined };
+    // @ts-expect-error seconds are a number
+    const text: ThrowPayload = { ...plain, releaseSeconds: "2.731" };
+    expect(Object.keys(plain)).not.toContain("releaseSeconds");
+    expect(Object.keys(timed).at(-1)).toBe("releaseSeconds");
+    expect([undef, text].length).toBe(2);
+  });
+});
+
+describe("ADR-089 P9: the OUT_OF_POCKET throwaway", () => {
+  it("a throwaway after an escape names the deadline pick's CHECK; the two causes before it stand", () => {
+    const out: ThrowawayPayload = { cause: "OUT_OF_POCKET", rollRef: "g/movement/t4.5:deadline" };
+    const duress: ThrowawayPayload = { cause: "POCKET_DURESS", rollRef: "g/movement/t2.5:movement" };
+    const clock: ThrowawayPayload = { cause: "CLOCK_EXPIRED" };
+    const causes: ThrowawayCause[] = [out.cause, duress.cause, clock.cause];
+    expect(causes).toEqual(["OUT_OF_POCKET", "POCKET_DURESS", "CLOCK_EXPIRED"]);
+    expect(Object.keys(clock)).not.toContain("rollRef");
+  });
+
+  it("the union is closed at three", () => {
+    // @ts-expect-error GROUNDED is not a throwaway cause
+    const fourth: ThrowawayCause = "GROUNDED";
+    expect(fourth).toBe("GROUNDED");
+  });
+});
+
+describe("ADR-089 P10: THROWAWAY.outsideTackleBox", () => {
+  it("a throwaway may say where he was; one without it writes no key", () => {
+    const inPocket: ThrowawayPayload = { cause: "POCKET_DURESS", rollRef: "g/movement/t2.5:movement", outsideTackleBox: false };
+    const plain: ThrowawayPayload = { cause: "CLOCK_EXPIRED" };
+    // @ts-expect-error exactOptionalPropertyTypes: outsideTackleBox: undefined is refused
+    const undef: ThrowawayPayload = { cause: "CLOCK_EXPIRED", outsideTackleBox: undefined };
+    // @ts-expect-error a flag, not a distance
+    const yards: ThrowawayPayload = { cause: "CLOCK_EXPIRED", outsideTackleBox: 3 };
+    expect(Object.keys(plain)).not.toContain("outsideTackleBox");
+    expect([inPocket, undef, yards].length).toBe(3);
+  });
+});
+
+describe("ADR-089 P11: QB_DECISION.direction", () => {
+  it("an escape's decision may carry the side he went; every other decision writes no key", () => {
+    const left: RunSide = "LEFT";
+    const won: DecisionPayload = { choice: "SCRAMBLE", direction: left };
+    const contained: DecisionPayload = { choice: "HOLD", direction: "RIGHT" };
+    const plain: DecisionPayload = { choice: "THROW", target: p, tier };
+    // @ts-expect-error exactOptionalPropertyTypes: direction: undefined is refused
+    const undef: DecisionPayload = { choice: "SCRAMBLE", direction: undefined };
+    // @ts-expect-error a side is LEFT or RIGHT, as RunSide is on the play cards
+    const middle: DecisionPayload = { choice: "SCRAMBLE", direction: "MIDDLE" };
+    expect(Object.keys(plain)).not.toContain("direction");
+    expect([won, contained, undef, middle].map((d) => d.choice)).toEqual(["SCRAMBLE", "HOLD", "SCRAMBLE", "SCRAMBLE"]);
+  });
+});
+
+describe("ADR-089 P12: the scramble_drill CHECK", () => {
+  const cb = "cb1" as PlayerId;
+  it("one d100 for the receiver against the defender's side, banded by position, naming the escape", () => {
+    const drill: CheckPayload = {
+      checkKind: "scramble_drill", actors: [p, cb], tier, margin: 3.5, target: 66.5, band: "TRAILING",
+      roll: { ...d100, raw: 52, total: 70, rngLabel: "g/movement/t3.0:drill:p1" },
+      testsAttrs: ["routeRunning", "agility", "manCoverage"].map(attrId),
+      rollRef: "g/movement/t3.0:scramble",
+    };
+    expect(drill.rollRef).toBe("g/movement/t3.0:scramble");
+    expect("opposedRoll" in drill).toBe(false);
+  });
+
+  it("a PRESNAP_READ is never a scramble_drill", () => {
+    // @ts-expect-error scramble_drill happens only after the snap
+    const drill: PresnapPayload = { actor: p, kind: "scramble_drill", roll: d100, target: 50, tier };
+    expect(drill.tier).toBe(tier);
   });
 });

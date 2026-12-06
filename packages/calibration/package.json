@@ -3,6 +3,10 @@
   "version": "0.1.0",
   "type": "module",
   "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./host": "./src/host.ts"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "vitest run",
@@ -17,6 +21,7 @@
     "nfl-careers": "vite-node src/careers/main.ts --",
     "cap-check": "vite-node src/season/capCheckMain.ts --",
     "draft-check": "vite-node src/season/draftCheckMain.ts --",
+    "mood-check": "vite-node src/season/moodCheckMain.ts --",
     "career-check": "vite-node src/season/careerCheckMain.ts --",
     "snap-spots": "vite-node src/snapSpots/main.ts --",
     "group-weights": "vite-node src/meeting/main.ts --",

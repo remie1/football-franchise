@@ -20,7 +20,9 @@
  *    its band, its tier, both rolls, the rep's `rollRef`, the rep's actors, no attributes).
  *  - **`reproduceMargins`** (S-4): every `pass_rush_tick`'s margin, band and tier rebuilt from the
  *    rep, the beat (S) or the tick's rolls (L, legacy), with the dials `armOfDigest` names for the
- *    stream's stamp (N9; a legacy stream has none and is rebuilt with today's formula). S's T is
+ *    stream's stamp (N9; a legacy stream has none and is rebuilt with today's formula; a step-6
+ *    stamp, whose arms only the step-6 harness builds under the owner's answers, names the bundle's
+ *    own dials, checked by their digest). S's T is
  *    rebuilt by `clocks.ts`'s closed form (`shapeSBreakingTime`), so the engine and step 0's
  *    instrument are checked against each other; L's margin by the engine's exact form,
  *    `round(min(t, R) * x / R)`, not `clocks.ts`'s `shapeLMargin`, which stays step 0's filed
@@ -72,9 +74,11 @@ import {
   type ClockGrid,
   type ShapeS,
 } from "./clocks.js";
+import { cleanPocketOf, isCleanPickLabel } from "./cleanPick.js";
 import { centerOfEvents, clockKeyOf, onClockUnder, touchOfCheck, type Touch } from "./freeRunKey.js";
-import { overlayDigestOf, POCKET_1_S3_RULES, rulesOnPlayStart, type PlayStartRules } from "./rules.js";
+import { isStampedRules, overlayDigestOf, readsStep3Facts, readsStep6Facts, rulesOnPlayStart, type PlayStartRules } from "./rules.js";
 import { readS2Play, threatPartAt } from "./s2Stream.js";
+import { isDeadlinePickLabel, outsOf } from "./s6Stream.js";
 import { playsOf } from "./throwClass.js";
 
 /** How many failure lines a fold keeps; the count beside them is complete. */
@@ -159,9 +163,12 @@ export interface S1Play {
   readonly rushers: readonly string[];
 }
 
-/** Whether a play's `PLAY_START.rules` names `pocket-1.s3` (step 3's readers widen only there). */
+/**
+ * Whether a play's `PLAY_START.rules` names `pocket-1.s3`, or from step 4 `pocket-1.s4`, which carries
+ * step 3's blocks (`readsStep3Facts`; step 3's readers widen only there).
+ */
 export function isS3Play(play: Pick<S1Play, "rules">): boolean {
-  return play.rules?.name === POCKET_1_S3_RULES;
+  return readsStep3Facts(play.rules?.name);
 }
 
 /**
@@ -224,7 +231,7 @@ function readS1Play(playId: string, events: readonly MatchEventEnvelope[]): S1Pl
   });
   if (!pass) return undefined;
 
-  const s3 = rules?.name === POCKET_1_S3_RULES;
+  const s3 = readsStep3Facts(rules?.name);
   const reps = new Map<string, CheckAt>();
   const beats = new Map<string, CheckAt>();
   const beatOfRep = new Map<string, CheckAt>();
@@ -560,12 +567,23 @@ export function reproduceMargins(fold: ReproduceFold, play: S1Play, d: Dials): v
       fail(fold, at(play), `the stream's stamp ${JSON.stringify(play.rules)} is not the bundle's ${JSON.stringify(d.stamp ?? null)}`);
       return;
     }
-    const arm = armOfDigest(play.rules.overlayDigest);
-    if (overlayDigestOf(d.tunables) !== arm.digest) {
-      fail(fold, at(play), `the bundle's dials digest to ${overlayDigestOf(d.tunables)}, not to ${arm.digest}, the dials its stamp names`);
-      return;
+    if (readsStep6Facts(play.rules.name)) {
+      // N9 at step 6: a step-6 arm is built only under the owner's answers (`buildStep6Arm`), so no
+      // table of this build carries its dials; the stamp names the bundle's own dials when they
+      // digest to its overlay digest (an arm's stamp digest is its `digest`, `overlayDigestOf`).
+      if (overlayDigestOf(d.tunables) !== play.rules.overlayDigest) {
+        fail(fold, at(play), `the bundle's dials digest to ${overlayDigestOf(d.tunables)}, not to ${play.rules.overlayDigest}, the dials its stamp names`);
+        return;
+      }
+      own = dialsOf(d.tunables);
+    } else {
+      const arm = armOfDigest(play.rules.overlayDigest, isStampedRules(play.rules.name) ? play.rules.name : undefined);
+      if (overlayDigestOf(d.tunables) !== arm.digest) {
+        fail(fold, at(play), `the bundle's dials digest to ${overlayDigestOf(d.tunables)}, not to ${arm.digest}, the dials its stamp names`);
+        return;
+      }
+      own = dialsOf(arm.tunables);
     }
-    own = dialsOf(arm.tunables);
   }
   for (const m of play.matchups) {
     const repMargin = m.rep.c.margin;
@@ -998,7 +1016,8 @@ function unshiftedBands(bands: readonly { readonly label: string; readonly minMa
  * whose from-class is FRONT, `fromOfApproach` on his latest published approach; INTERIOR: an
  * INTERIOR-aligned threat); MUG_HEAD_ONLY, every dropback (the picture is drawn on each); BAND_EDGES,
  * a pickup or stunt CHECK whose published band is not the one its margin gets with `BAND_EDGES`'
- * edges put back.
+ * edges put back. CLIMB_FRONT reads the movement gate's picks only: not a clean pick (`:clean`)
+ * under `pocket.cleanPocket`, nor a deadline pick (`:deadline`) under `pocket.outs`.
  */
 function step3Hits(hit: Set<Mechanism>, play: S1Play, tunables: Tunables, mechanisms: readonly Mechanism[]): void {
   const wants = (m: Mechanism): boolean => mechanisms.includes(m);
@@ -1021,6 +1040,12 @@ function step3Hits(hit: Set<Mechanism>, play: S1Play, tunables: Tunables, mechan
   if (wants("LATE_BLOCK") && play.lateBlocks.length > 0) hit.add("LATE_BLOCK");
   if (wants("CLIMB_FRONT")) {
     const maxStepUps = tunables.pocketMovement.stepUp.maxPerPlay;
+    // Step 5a: under the play's `pocket.cleanPocket` only today's picks (`:movement`) count; a clean
+    // pick (`:clean`, `cleanPick.ts`) is not the movement gate's, so the lane rule it reads is not
+    // the one CLIMB_FRONT compares. Step 6 (plan §3.2 K2): under the arm's `pocket.outs` the deadline
+    // pick (`:deadline`, 2.11, made after QB_PURSUIT between RUN and THROWAWAY) is not the gate's either.
+    const block = cleanPocketOf(tunables);
+    const outs = outsOf(tunables);
     const live = new Map<string, { readonly alignment: RushAlignment; readonly approach: unknown }>();
     let stepUps = 0;
     for (const { event } of play.events) {
@@ -1030,7 +1055,13 @@ function step3Hits(hit: Set<Mechanism>, play: S1Play, tunables: Tunables, mechan
         else live.set(String(t.rusher), { alignment: t.alignment, approach: t.approach });
       } else if (event.type === "QB_PURSUIT") live.clear();
       else if (event.type === "QB_DECISION" && event.payload.choice === "STEP_UP") stepUps += 1;
-      else if (event.type === "CHECK" && event.payload.checkKind === "pocket_movement" && stepUps < maxStepUps) {
+      else if (
+        event.type === "CHECK" &&
+        event.payload.checkKind === "pocket_movement" &&
+        stepUps < maxStepUps &&
+        (block === undefined || !isCleanPickLabel(event.payload.roll.rngLabel)) &&
+        (outs === undefined || !isDeadlinePickLabel(event.payload.roll.rngLabel))
+      ) {
         const set = [...live.values()];
         const interior = set.some((x) => x.alignment === "INTERIOR");
         const front = set.some((x) => typeof x.approach === "string" && x.approach !== "BLOCKED" && fromOfApproach(x.approach as Exclude<RushApproach, "BLOCKED">, x.alignment) === "FRONT");
@@ -1056,6 +1087,22 @@ function step3Hits(hit: Set<Mechanism>, play: S1Play, tunables: Tunables, mechan
   }
 }
 
+/** Step 4's two (plan §4): CONTACT and MOTION, read off the play's own events; any other leaves the play unread. */
+const STEP4_MECHANISMS: ReadonlySet<Mechanism> = new Set(["CONTACT", "MOTION"]);
+
+/**
+ * Step 4's two on one play: CONTACT, a play with an `arrival_contest` CHECK (P6); MOTION, a play with
+ * a `QB_HIT` of phase THROWING (P7), a hit inside the motion. Both are read by their type strings,
+ * which the contracts union does not name until the petitions are in contracts.
+ */
+function step4Hits(hit: Set<Mechanism>, play: S1Play, mechanisms: readonly Mechanism[]): void {
+  for (const { event } of play.events) {
+    const payload = (event as { readonly payload?: unknown }).payload as { readonly checkKind?: unknown; readonly phase?: unknown } | undefined;
+    if (mechanisms.includes("CONTACT") && event.type === "CHECK" && payload?.checkKind === "arrival_contest") hit.add("CONTACT");
+    if (mechanisms.includes("MOTION") && (event.type as string) === "QB_HIT" && payload?.phase === "THROWING") hit.add("MOTION");
+  }
+}
+
 /**
  * Counts the dropbacks each of `mechanisms` touched, on one game of the arm (`tunables` is the arm's):
  * S, a blocked dropback whose beat fell within the ticks played; the window, a dropback with a window
@@ -1063,12 +1110,13 @@ function step3Hits(hit: Set<Mechanism>, play: S1Play, tunables: Tunables, mechan
  * dropback with a tick before R whose band differs from the unscaled band of its own rolls; Heels and
  * Past only, a dropback with a BLOCKER_BEATEN or RUSHER_GAINING tick; the hold, the horizons and the
  * late free rushers, every dropback; step 2's four as `step2Hits` reads them; step 3's five as
- * `step3Hits` reads them.
+ * `step3Hits` reads them; step 4's two as `step4Hits` reads them.
  */
 export function foldAffectedGame(fold: AffectedFold, events: readonly MatchEventEnvelope[], tunables: Tunables, mechanisms: readonly Mechanism[]): void {
   const d = dialsOf(tunables);
   const step2 = mechanisms.some((m) => STEP2_MECHANISMS.has(m));
   const step3 = mechanisms.some((m) => STEP3_MECHANISMS.has(m));
+  const step4 = mechanisms.some((m) => STEP4_MECHANISMS.has(m));
   for (const play of s1PlaysOf(events)) {
     fold.dropbacks += 1;
     const hit = new Set<Mechanism>();
@@ -1104,6 +1152,7 @@ export function foldAffectedGame(fold: AffectedFold, events: readonly MatchEvent
     hit.add("LATE");
     if (step2) step2Hits(hit, play, tunables);
     if (step3) step3Hits(hit, play, tunables, mechanisms);
+    if (step4) step4Hits(hit, play, mechanisms);
     let any = false;
     for (const mech of mechanisms) {
       if (!hit.has(mech)) continue;

@@ -6,7 +6,7 @@ rules live in `ARCHITECTURE_CHARTER.md`, and the full working history lives in `
 This page points into both and should stay short. Update the "Where things stand" section when
 a big piece lands.
 
-_Last updated: 31 October 2026._
+_Last updated: 30 November 2026._
 
 ## What the game is
 
@@ -41,7 +41,7 @@ run the play simulator).
 | Realism checker | `packages/calibration` | Runs thousands of games and compares the results with real NFL numbers. Also holds the computer play-callers used for testing, and the "ladder" checks (described below). | Yes |
 | Player ratings | `packages/attributes` | Makes the made-up league's players and their ratings (ADR-079); will later turn real data into ratings for real rosters. | Made-up rosters: yes. Real data: not started |
 | Front office | `packages/franchise` | Runs the calendar, schedule, standings and playoffs (the season shell), the coaching staffs: hiring and firing (ADR-080), and how the staff get on (ADR-084), and players growing, aging and getting hurt week by week (ADR-087, switched off by default). Will add the cap, player contracts, free agency and the draft. | Yes: the season shell, coaching staffs and their relationships (none of it affects games); player growth and injuries (off by default) |
-| Storylines | `packages/narrative` | Writes the news from what happens in games: each week's headlines, the playoff race, the playoffs and a season review today (ADR-082); storylines, press and reputation later. | Started: the season's news |
+| Storylines | `packages/narrative` | Writes the news from what happens in games: each week's headlines, the playoff race, the playoffs and a season review today (ADR-082); storylines, press and reputation later. Fan and media mood and a weekly team podcast are designed (ADR-096, proposed). | Started: the season's news |
 | Game screen | `apps/game` | The browser app: menus, dashboards, the play log. It only displays; it decides nothing. | Not started (a game viewer has its own thread now) |
 
 The order the parts are meant to be built in is in the Charter, section 6. Play simulator and
@@ -133,7 +133,69 @@ down 0.9 on the made-up one); the interception check did not trip. But too many 
 come quickly and from rushers nobody blocked (three of the four graded pocket predictions missed),
 and you chose to accept the misses as they stand and to merge step 3 with its switch off (1 November
 2026); a protection design stays open for later (numbers in
-`packages/calibration/reports/adr-089-step3.md`).
+`packages/calibration/reports/adr-089-step3.md`). Step 4, also behind the switch, makes a rusher who
+reaches the quarterback win or lose a rated tussle with him (the quarterback can shake him off and
+go on), and gives the throw a short motion during which a rusher can still hit him; the shared
+types gained a hit event, the tussle's roll and the release time, each with your typed yes (7
+November 2026). Default play has still not changed. With the switch on, against step 3 on the same
+graded games, pressure held at about 22 to 23% of dropbacks, hits or sacks rose from about 3 to about 7
+per 100 dropbacks on the flat-rated test league and from about 3.5 to about 10 on the made-up league,
+sacks fell by about 0.7 per 100 dropbacks, and the quarterback held the ball about a quarter of a
+second longer, because the throw now takes time. The interception check did not trip. Seven of the
+twelve graded predictions held. Five missed: on today's line the tussle leaves slightly too many
+sacks on the made-up league, takes away a little too many hits on the flat one, and leaves too
+large a share of hits ending in sacks on both; and later throws do not draw more hits, which the
+design answers by choosing step 5b's block clock on the pressure curve instead. These go to you
+to accept as they stand or to try a fix first, and to merge with the switch off (numbers in
+`packages/calibration/reports/adr-089-step4.md`; the record is ADR-089 Appendix I).
+
+Step 5a, also behind the switch, gives the quarterback a proper clean-pocket routine: he finishes
+his drop before he throws, and when his count runs out with nobody open he checks down to a man
+who is at least partly open, steps up once and starts his reads again, or breaks out of the pocket.
+His count for each kind of read was fitted to how long real quarterbacks hold the ball in a clean
+pocket. Default play has still not changed. Measured on a test bench where no rusher gets near him,
+he now holds the ball about 2.2 seconds, up from 1.9 to 2.1 (the target is 2.26 to 2.56),
+completions hold, and interceptions fall. One graded prediction missed: he breaks out of a clean pocket far too
+often, about 13 times in 100 dropbacks on the flat-rated test league and 7 on the made-up one,
+against a real-based 2 to 6. That goes to you to accept or to stop for a fix; the next step's
+escape limit is where it would be fixed. Step 5b, choosing how long blocks hold, has not run: on 26
+November 2026 you chose to wait for the new pressure count, so the plan now runs step 6, then step 7
+(with your new rating for how well he judges the time a rusher needs, and his acting on his own
+guess), then 5b on your count, then steps 8 to 11. Step 5a goes up as its own pull request with the
+switch off (numbers in `packages/calibration/reports/adr-089-step5a.md`; the record is ADR-089
+Appendix J).
+
+You chose to merge step 5a with its switch off (27 November 2026). Step 6, also behind the switch,
+gives the quarterback his ways out when the pocket runs out on him: he can throw the ball away in
+the pocket once a receiver has reached his break, he gets one escape a play, a rusher on the side he
+breaks to can catch him and he can shake that rusher off, his receivers get a fresh chance to come
+open, and when time runs out on the run he either runs or throws it away. A scramble that gains
+nothing now counts as a sack, as the NFL scores it. Your answers set three of the rules: with his
+one escape spent in a clean pocket he holds and keeps reading, until step 7 builds your own rule for
+that moment with the new rating; only scrambles that gain nothing count as sacks; and a catch by a
+rusher he never saw counts as seen until step 7. The shared types gained what these need, with your
+typed yes (28 November 2026). Default play has still not changed. With the switch on, eight graded
+predictions missed: the planning had told you to expect five of them and that two more might miss,
+and the eighth is a summary check that fails when any check it gathers fails. He throws the ball
+away too often: about 7 times in 100 dropbacks on the made-up league against at most 5, because when
+time runs out on the run he throws it away about 3 times in 4, and about 18 in 100 when pressured
+against 7 to 11, most of it in the pocket, where he already threw it away too often before this
+step. Scrambles that gain nothing make 28% of sacks against 5 to 15, he leaves a clean pocket a
+little too rarely, and every hit outside the pocket is a sack, because a throw on the run cannot
+draw a hit yet. Step 5a's miss comes back to you as you asked: on the same test bench, he now breaks
+out of a clean pocket about 2.4 times in 100 dropbacks on the flat-rated test league and 1.4 on the
+made-up one, down from about 13 and 7, so inside the 2 to 6 target on the first and under it on the
+second, and the choice between accepting that miss and stopping for a fix is yours again. One check,
+which plays every game again with every play call flipped left for right, got a fairer test after
+its old one failed: at this step the old test fails about 7 times in 10 even when nothing is wrong.
+You were asked about it on a card (29 November 2026), and until you answer, work goes on with the
+fairer test, under which the check passes. Step 6 goes up as its own pull request with the switch
+off (numbers in `packages/calibration/reports/adr-089-step6.md`; the record is ADR-089 Appendix K).
+
+You chose the fairer test for the left-right check, accepted step 6's misses and step 5a's miss as
+it now stands, with step 6's changes as its fix, and chose to merge step 6 with its switch off
+(30 November 2026). Step 7 starts after the new rating (its working name is Pocket Feel) comes to
+you for a yes.
 
 **Next after the pocket fix:** the made-up league intercepts about 6.8% of passes against the
 NFL's 2.3%, because tipped balls go to the fastest reactor and strong passers throw into covered
@@ -185,8 +247,21 @@ windows. Its fix is designed right after the pocket fix, measured on the fixed p
   crews and the league's standard move). Nobody counts missed calls, so how much the officials
   miss is your call, fenced in by the league's own grading (you chose 2 in 3 of the holding seen
   and 1 in 20 judgment flags wrong). An assistant head coach offers challenges with an honest
-  percentage, under the NFL's real challenge rules. Its first two steps (the rulebook and the
-  officials), which change no play, come next; the fouls themselves come after the pocket fix.
+  percentage, under the NFL's real challenge rules. Step 1 is built (6 November 2026): the
+  officials' rolls, and the league's 17 crews, made with the league, given at most one game a
+  week each (never the same team twice in four weeks), saved, and carried into each new season
+  at 0.68, your answer. Step 1b gives the stand-in league copies of the 17 real crews under
+  made-up referee names, kept as their records show, your answer (`standin-officials`). A
+  stand-in season now plays 2026, or 2027 with the copies carried one winter (the default with
+  growth and injuries off; with either on, it plays 2026). No game uses a crew until step 2.
+  Step 0, the rulebook, is built (14 November 2026): plain functions that take one down and its
+  flags and give back the choices the team fouled against has (a few are folded together or left
+  out), each with the NFL's yards, spot, down and clock, or, for a case a later step builds, which
+  step that is; and a computer coach's pick among them. Every rule in it, and the challenge rules
+  too, was checked against the 2026 NFL rulebook, row by row: 4 of the 36 rows held as written,
+  and the other 32 are corrected to the rulebook. On your answer, a computer coach declines a
+  penalty when declining leaves the other team facing fourth down. Nothing calls it yet, and the
+  fouls themselves still come after the pocket fix.
 
 **Started outside the simulator (21 October 2026):** a game viewer for the browser, a season
 shell for the front office, faster CI, and this guide.
@@ -247,6 +322,18 @@ turnover. The real-player stand-in league now carries growth records and today's
 rookie ages, the retired list, signed again and exits by age, the league file recounted the real way
 (`standin-recount`), and each player's expected games available ahead (`expectedAvailability`, for the
 cap). Next is aging by ability group, with no rule by position.
+
+**Fans and media have a mood (ADR-096 step 2, built 7 November 2026, off by default):** with
+`--mood` (beside `--development` or `--injuries`) every team's fans and local media hold a mood from
+-100 (furious) to +100 (thrilled) about the team, the head coach, the GM, both coordinators and up
+to six players they are watching. It moves after each game by how far the result beat or missed
+what the two rosters said, how it happened (a rout, a blown lead, a late loss, a home loss) and any
+streak; the offense's and defense's shares go to their coordinators, and the GM also answers for a
+thin roster behind a hurt starter, an aging unit and next year's cap. Fans swing hard and fast;
+the media move slower and stay near the record. Firings, hires, big signings and first-round picks
+move it in the offseason, and in weeks without a game it settles back. Nothing in the game reads it
+yet; the weekly podcast will (step 3 on). `mood-check` plays many seasons to see that fans are not
+furious all the time (`reports/mood-check.md`).
 
 **Your coach's personality (ADR-083, ruled 23 October 2026, not built):** your type builds up from
 how you answer people, shown as five meters on your coach page. Only your main trait counts, and it

@@ -1,15 +1,17 @@
 /** Player, staff, team, and contract shapes. Cap math lives in franchise. */
 import type { PlayerId, TeamId, StaffId, Position, AttrId, CoachAttrId } from "./ids.js";
-import type { TeamDirection } from "./meeting.js";
+import type { TeamDirection, TeamStance } from "./meeting.js";
+import type { MoodReading } from "./mood.js";
 import type { AttributeMap, TraitSet } from "./registry.js";
 import type { CalendarStamp } from "./calendar.js";
 import type { DefensiveDisguiseTendency, StaffJob } from "./staff.js";
 
 /**
- * Ground truth. Only engine, attributes pipeline, and calibration consume this, plus four franchise
+ * Ground truth. Only engine, attributes pipeline, and calibration consume this, plus five franchise
  * steps until perception exists (ADR-087 §7): the development week, the injury draws (true
- * `durability`), the coordinators' read for the weekly depth chart (through their own blur) and the
- * morale step (true `volatility`).
+ * `durability`), the coordinators' read for the weekly depth chart (through their own blur), the
+ * morale step (true `volatility`) and the retirement review's rating-fall term (true overall,
+ * ADR-087 §12.4.3, NEW-1).
  */
 export interface TrueAttributes {
   readonly kind: "true";
@@ -18,6 +20,13 @@ export interface TrueAttributes {
   /** ADR-087 P1: how he grows and ages. Absent = he never changes (the behaviour before it). */
   development?: PlayerDevelopment;
 }
+
+/** ADR-087 P7: the 12 ability groups (names only; the curves live in franchise). */
+export const ABILITY_GROUPS = [
+  "SPEED", "QUICKNESS", "SPRING", "STRENGTH", "ARM", "LEG",
+  "STAMINA", "DURABILITY", "TECHNIQUE", "PASSING", "KICKING", "SMARTS",
+] as const;
+export type AbilityGroup = (typeof ABILITY_GROUPS)[number];
 
 /**
  * ADR-087 P1: a player's hidden development record. `growth`: his own rate, fixed for life (1 = typical).
@@ -30,6 +39,11 @@ export interface PlayerDevelopment {
   snaps: number;
   carry: Partial<Record<string, number>>;
   body: { forty: number; cone: number; vertical: number; bench: number };
+  /**
+   * ADR-087 P7: years earlier (minus) or later (plus) than usual each ability starts to fade, fixed
+   * for life. Missing, or a group missing, reads 0 (typical), so old saves and files load.
+   */
+  fadeShift?: Partial<Record<AbilityGroup, number>>;
 }
 
 /** One observer's belief about one player. All the UI and AI teams ever see. */
@@ -129,10 +143,20 @@ export interface Injury {
   since: CalendarStamp;
 }
 
+/** ADR-087 P8: one past injury, public like an injury report. */
+export interface InjuryRecord {
+  kind: string;          // the importer's kind, e.g. "real:knee" (franchise maps it)
+  weeks: number;         // game weeks missed
+  since: CalendarStamp;  // when it started
+  healed: CalendarStamp; // when he was back
+}
+
 export interface PlayerCondition {
   stamina: number;  // 0..100 current
   morale: number;   // -100..100
   injury?: Injury;
+  /** ADR-087 P8: injuries before the league's first day, oldest first. Absent = none known. */
+  injuryHistory?: InjuryRecord[];
 }
 
 /** Weighted need dimensions (Spec #14 §2). Hidden information. */
@@ -276,6 +300,13 @@ export interface Team {
   staffBudget: { limit: number; committed: number };
   /** ADR-081 G3: the course set after the end-of-season meeting. Absent until one is set. */
   direction?: TeamDirection;
+  /** ADR-094 W1: the GM's stance after the latest regular-season week's games. Absent until one is set. */
+  stance?: TeamStance;
+  /**
+   * ADR-096 M2: fans' and media's latest moods about the team, its seats and its watch list (the
+   * PLAYER readings). Absent, or a subject missing, reads as 0.
+   */
+  mood?: MoodReading[];
 }
 
 export interface ContractYear {
@@ -322,6 +353,8 @@ export interface PlayerContract {
   fifthYearOption?: { season: number; price: number; exercised?: boolean };
   /** ADR-085 K2: set once the contract is over. A post-June-1 release splits its dead money over two seasons. */
   ended?: { at: CalendarStamp; reason: ContractEndReason; postJune1?: boolean };
+  /** ADR-095 X3: he cannot be traded unless he waives it. Absent = no clause. */
+  noTradeClause?: boolean;
 }
 
 export type { AttrId, CoachAttrId };

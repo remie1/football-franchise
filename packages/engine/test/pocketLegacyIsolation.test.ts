@@ -13,6 +13,25 @@
  *
  * ADR-089 step 3 (P-18): the free-run clock, the timing pass, the picture check, the late block's
  * entry points, `threatSideOf` and `fromOf` are wrapped the same way; no set before s3 calls any.
+ *
+ * ADR-089 step 4 (P-18): the contest, the second arrival, the contact class and the tilt, D21's
+ * contact time, the race and rho, the arrived list and the rebuild, the contact-time book and the
+ * log's three new writers are wrapped the same way; no set of steps 1 to 3 calls any, and
+ * `playsTodaysLine` is `playsLegacyRules` under every one of them.
+ *
+ * ADR-089 step 5a (P-18): every export of `sim/cleanPocket.ts` (the floor, D26, the clean expiry,
+ * D23's pool, the pick, the reset and the bump) is wrapped the same way; legacy, every set of
+ * steps 1 to 4 and kind T call none, play (with and without a picture) and game, and the s5 sets
+ * call every one. P-18b at the engine's reach: the s4 bundles with the all-off block, same stamp,
+ * give the s4 stream, play and game (the pinned digests' replay is calibration's, K2b).
+ *
+ * ADR-089 step 6 (P-18; step-6 plan §8.1): every function export of `sim/outs.ts` is wrapped the
+ * same way, and so is `sim/freeRunTiming.ts`'s `loopPartnersAtSnap`, the line games' replay the outs
+ * read for a looper's side; legacy, every set of steps 1 to 5a and kind T call none, play (with and
+ * without a picture) and game, and the block's parts call every one. P-18b at the engine's reach: the s5a
+ * bundles with the all-off block, same stamp, give the s5a stream, play by play, and call none (no
+ * game is played under the block here, though since the lift a game can carry it; the pinned
+ * digests' replay is calibration's).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -37,7 +56,13 @@ vi.mock("../src/resolve/freeRun.js", async (importOriginal) => {
 });
 vi.mock("../src/sim/freeRunTiming.js", async (importOriginal) => {
   const real = await importOriginal<typeof import("../src/sim/freeRunTiming.js")>();
-  return { ...real, timeFreeRunners: vi.fn(real.timeFreeRunners), assertSnapPictureFor: vi.fn(real.assertSnapPictureFor) };
+  return {
+    ...real,
+    timeFreeRunners: vi.fn(real.timeFreeRunners),
+    assertSnapPictureFor: vi.fn(real.assertSnapPictureFor),
+    // ADR-089 step 6 (P-18): the line games' replay the outs read for a looper's side, counted.
+    loopPartnersAtSnap: vi.fn(real.loopPartnersAtSnap),
+  };
 });
 vi.mock("../src/resolve/lateBlock.js", async (importOriginal) => {
   const real = await importOriginal<typeof import("../src/resolve/lateBlock.js")>();
@@ -54,14 +79,80 @@ vi.mock("../src/resolve/pocket.js", async (importOriginal) => {
   return { ...real, mustActThreat: vi.fn(real.mustActThreat), counterExcludes: vi.fn(real.counterExcludes) };
 });
 
+// ADR-089 step 4 (P-18): every new s4 entry point, counted.
+vi.mock("../src/resolve/contact.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/resolve/contact.js")>();
+  return {
+    ...real,
+    arrivalContest: vi.fn(real.arrivalContest),
+    secondArrival: vi.fn(real.secondArrival),
+    contactFrom: vi.fn(real.contactFrom),
+    tiltOf: vi.fn(real.tiltOf),
+  };
+});
+vi.mock("../src/resolve/motion.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/resolve/motion.js")>();
+  return { ...real, contactSecondsOf: vi.fn(real.contactSecondsOf), throwingHit: vi.fn(real.throwingHit), rho: vi.fn(real.rho) };
+});
+vi.mock("../src/sim/contactTick.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/sim/contactTick.js")>();
+  return {
+    ...real,
+    rebuiltTick: vi.fn(real.rebuiltTick),
+    arrivedInGridOrder: vi.fn(real.arrivedInGridOrder),
+    onFreeRunClockAtSnap: vi.fn(real.onFreeRunClockAtSnap),
+  };
+});
+vi.mock("../src/sim/contactBook.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/sim/contactBook.js")>();
+  const ContactBook = vi.fn((reading: import("../src/sim/contactBook.js").ContactReading) => new real.ContactBook(reading));
+  return { ...real, ContactBook };
+});
+
+// ADR-089 step 5a (P-18): every export of the clean-pocket module, counted.
+vi.mock("../src/sim/cleanPocket.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/sim/cleanPocket.js")>();
+  return {
+    ...real,
+    isScreen: vi.fn(real.isScreen),
+    floorSecondsOf: vi.fn(real.floorSecondsOf),
+    mustDecideNow: vi.fn(real.mustDecideNow),
+    cleanExpiry: vi.fn(real.cleanExpiry),
+    d23Pool: vi.fn(real.d23Pool),
+    resolveCleanPick: vi.fn(real.resolveCleanPick),
+    resetAfterMove: vi.fn(real.resetAfterMove),
+    bumpFor: vi.fn(real.bumpFor),
+  };
+});
+
+// ADR-089 step 6 (P-18): every function export of the outs module, counted.
+vi.mock("../src/sim/outs.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/sim/outs.js")>();
+  return Object.fromEntries(
+    Object.entries(real).map(([name, value]) => [name, typeof value === "function" ? vi.fn(value as (...args: never[]) => unknown) : value]),
+  );
+});
+
 import { playerId } from "@ff/contracts";
+import * as cleanPocketModule from "../src/sim/cleanPocket.js";
+import * as outsModule from "../src/sim/outs.js";
 import { simulateGame, simulatePassPlay } from "../src/index.js";
+import { PlayEventLog } from "../src/events.js";
+import { arrivalContest, contactFrom, secondArrival, tiltOf } from "../src/resolve/contact.js";
+import { contactSecondsOf, rho, throwingHit } from "../src/resolve/motion.js";
+import { ContactBook } from "../src/sim/contactBook.js";
+import { arrivedInGridOrder, onFreeRunClockAtSnap, rebuiltTick } from "../src/sim/contactTick.js";
+import { playsLegacyRules, playsTodaysLine } from "../src/sim/pocketRules.js";
+import { PASS_FIXTURES } from "./pocketTunables.js";
+import { S4C_TUNABLES, S4L_TUNABLES, S4M_TUNABLES, S4S_TUNABLES, S4_TUNABLES, T_TUNABLES, playStep4 } from "./step4Fixtures.js";
+import { CLEAN_POCKET_OFF, S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, onCleanBench, withCleanPocket } from "./step5Fixtures.js";
+import { OUTS_FILED, OUTS_OFF, outsParts, playS6, withOuts } from "./step6Fixtures.js";
 import { drawBeat, resolveBeatTick } from "../src/resolve/beatClock.js";
 import { fromOf, threatApproachOf, threatSideOf, withApproach } from "../src/resolve/approach.js";
 import { freeRunClock } from "../src/resolve/freeRun.js";
 import { drawLateBeat, lateThreatOf, resolveLateBeatTick, resolveLateTickL } from "../src/resolve/lateBlock.js";
 import { counterExcludes, mustActThreat } from "../src/resolve/pocket.js";
-import { assertSnapPictureFor, timeFreeRunners } from "../src/sim/freeRunTiming.js";
+import { assertSnapPictureFor, loopPartnersAtSnap, timeFreeRunners } from "../src/sim/freeRunTiming.js";
 import { DEFAULT_TUNABLES } from "../src/tunables.js";
 import { buildGameFixture } from "./gameFixtures.js";
 import { buildFrontScenario, buildLopsidedRushScenario, buildScenario, buildScramblerScenario } from "./fixtures.js";
@@ -84,6 +175,34 @@ const STEP3_SPY_TABLE = [
 ] as const;
 const STEP3_SPIES = STEP3_SPY_TABLE.map(([, f]) => vi.mocked(f as (...args: never[]) => unknown));
 
+/** ADR-089 step 4 (P-18): the new entry points, by name (the log's writers are spied per test). */
+const STEP4_SPY_TABLE = [
+  ["arrivalContest", arrivalContest],
+  ["secondArrival", secondArrival],
+  ["contactFrom", contactFrom],
+  ["tiltOf", tiltOf],
+  ["contactSecondsOf", contactSecondsOf],
+  ["throwingHit", throwingHit],
+  ["rho", rho],
+  ["rebuiltTick", rebuiltTick],
+  ["arrivedInGridOrder", arrivedInGridOrder],
+  ["onFreeRunClockAtSnap", onFreeRunClockAtSnap],
+  ["ContactBook", ContactBook],
+] as const;
+const STEP4_SPIES = STEP4_SPY_TABLE.map(([, f]) => vi.mocked(f as unknown as (...args: never[]) => unknown));
+
+/** ADR-089 step 5a (P-18): every export of `sim/cleanPocket.ts` that is a function, by name. */
+const STEP5_SPY_TABLE: readonly (readonly [string, (...args: never[]) => unknown])[] = Object.entries(cleanPocketModule as Record<string, unknown>)
+  .flatMap(([name, f]) => (typeof f === "function" ? [[name, f as (...args: never[]) => unknown] as const] : []))
+  .sort(([a], [b]) => a.localeCompare(b));
+const STEP5_SPIES = STEP5_SPY_TABLE.map(([, f]) => vi.mocked(f));
+
+/** ADR-089 step 6 (P-18): every export of `sim/outs.ts` that is a function, by name. */
+const STEP6_SPY_TABLE: readonly (readonly [string, (...args: never[]) => unknown])[] = Object.entries(outsModule as Record<string, unknown>)
+  .flatMap(([name, f]) => (typeof f === "function" ? [[name, f as (...args: never[]) => unknown] as const] : []))
+  .sort(([a], [b]) => a.localeCompare(b));
+const STEP6_SPIES = STEP6_SPY_TABLE.map(([, f]) => vi.mocked(f));
+
 afterEach(() => {
   vi.mocked(drawBeat).mockClear();
   vi.mocked(resolveBeatTick).mockClear();
@@ -92,6 +211,11 @@ afterEach(() => {
   vi.mocked(mustActThreat).mockClear();
   vi.mocked(counterExcludes).mockClear();
   for (const spy of STEP3_SPIES) spy.mockClear();
+  for (const spy of STEP4_SPIES) spy.mockClear();
+  for (const spy of STEP5_SPIES) spy.mockClear();
+  for (const spy of STEP6_SPIES) spy.mockClear();
+  vi.mocked(loopPartnersAtSnap).mockClear();
+  vi.restoreAllMocks();
 });
 
 describe("ADR-089 step 1 — legacy runs no new branch", () => {
@@ -169,6 +293,20 @@ describe("ADR-089 step 2 — no rule set without pocket.forcing runs must act or
     simulateGame(fixture.state, fixture.inputs, fixture.seed, SW_TUNABLES);
     expect(vi.mocked(mustActThreat)).not.toHaveBeenCalled();
     expect(vi.mocked(counterExcludes)).not.toHaveBeenCalled();
+  });
+
+  /**
+   * ADR-089 step 4 (plan §1.1, critique 3 N3): DEFAULT_TUNABLES gains neither step-4 key, not even
+   * as `undefined`, which the overlay digest's `canonicalise` would hide; and no rule set of steps 1
+   * to 3 carries either.
+   */
+  it("no step-4 key: DEFAULT_TUNABLES has neither pocket.contact nor throwExec.motion, and no rule set carries one", () => {
+    expect("contact" in DEFAULT_TUNABLES.pocket).toBe(false);
+    expect("motion" in DEFAULT_TUNABLES.throwExec).toBe(false);
+    for (const { tunables } of RULE_SETS) {
+      expect("contact" in tunables.pocket).toBe(false);
+      expect("motion" in tunables.throwExec).toBe(false);
+    }
   });
 
   it("the spy is wired: S2 calls mustActThreat, once a pocket tick, with both minima equal (every threat registered)", () => {
@@ -279,5 +417,330 @@ describe("ADR-089 step 3 — no rule set before step 3 runs a step-3 entry point
     expect(onL["resolveLateTickL"]).toBeGreaterThan(0);
     expect(onL["drawLateBeat"]).toBe(0);
     expect(onL["resolveLateBeatTick"]).toBe(0);
+  });
+});
+
+/**
+ * ADR-089 step 4 — P-18 (plan §7): no rule set of steps 1 to 3 runs a step-4 entry point, play
+ * (with and without a picture) or game: the contest, the second arrival, the contact class, the
+ * tilt, D21's contact time, the race and rho, the arrived list, the rebuild, the free-run key, the
+ * book, and the log's `QB_HIT`, `arrival_contest` and `releaseSeconds` writers. The spies are wired:
+ * the step-4 sets (through the test seam, the petitions granted) call them; kind T and contact alone
+ * never call the race or rho. `playsTodaysLine`'s T branch is reached only by a tree carrying the
+ * contact block, so under every old set it answers what `playsLegacyRules` answers.
+ */
+describe("ADR-089 step 4 — no rule set before step 4 runs a step-4 entry point (P-18)", () => {
+  const named = (): Record<string, number> =>
+    Object.fromEntries(STEP4_SPY_TABLE.map(([name, f]) => [name, vi.mocked(f as unknown as (...args: never[]) => unknown).mock.calls.length]));
+  const zero = Object.fromEntries(STEP4_SPY_TABLE.map(([name]) => [name, 0]));
+  const logSpies = () => ({
+    qbHit: vi.spyOn(PlayEventLog.prototype, "qbHit"),
+    arrivalContest: vi.spyOn(PlayEventLog.prototype, "arrivalContest"),
+    throwBall: vi.spyOn(PlayEventLog.prototype, "throwBall"),
+  });
+
+  it("legacy, S, SW, L5, L8, SWH, S2, S2N, S3 and S3L call none of them, play (with and without a picture) and game", () => {
+    expect(RULE_SETS.map((r) => r.name)).toEqual(["legacy", "S", "SW", "L5", "L8", "SWH", "S2", "S2N", "S3", "S3L"]);
+    const log = logSpies();
+    for (const { name, tunables } of RULE_SETS) {
+      for (const [, build] of PASS_FIXTURES) {
+        for (let i = 0; i < 15; i++) {
+          const { state, calls } = build();
+          if (!isStep3(name)) simulatePassPlay(state, calls, `isolation-s4-${i}`, tunables);
+          simulatePassPlay(state, withPicture(state, calls), `isolation-s4-${i}`, tunables);
+        }
+      }
+    }
+    const fixture = buildGameFixture({ seed: "isolation-s4-game" });
+    const pictured = { ...fixture.inputs, callers: { home: withLineUp(fixture.inputs.callers.home), away: withLineUp(fixture.inputs.callers.away) } };
+    simulateGame(fixture.state, fixture.inputs, fixture.seed);
+    simulateGame(fixture.state, pictured, fixture.seed, S2_TUNABLES);
+    simulateGame(fixture.state, pictured, fixture.seed, S3_TUNABLES);
+    expect(named()).toEqual(zero);
+    expect(log.qbHit).not.toHaveBeenCalled();
+    expect(log.arrivalContest).not.toHaveBeenCalled();
+    expect(log.throwBall).toHaveBeenCalled();
+    for (const call of log.throwBall.mock.calls) expect(call[4]).toBeUndefined();
+  });
+
+  it("playsTodaysLine is playsLegacyRules under DEFAULT_TUNABLES and every old set; true for kind T alone of the step-4 sets", () => {
+    for (const { name, tunables } of [{ name: "default", tunables: DEFAULT_TUNABLES }, ...RULE_SETS]) {
+      expect(playsTodaysLine(tunables), name).toBe(playsLegacyRules(tunables));
+      expect("contact" in tunables.pocket, name).toBe(false);
+    }
+    expect(playsTodaysLine(T_TUNABLES)).toBe(true);
+    expect(playsLegacyRules(T_TUNABLES)).toBe(false);
+    for (const t of [S4_TUNABLES, S4S_TUNABLES, S4L_TUNABLES, S4C_TUNABLES, S4M_TUNABLES]) expect(playsTodaysLine(t)).toBe(false);
+  });
+
+  it("the spies are wired: the step-4 sets call every one; kind T and contact alone never run the race or rho", () => {
+    const log = logSpies();
+    let shedTicks = 0;
+    for (const [tunables, pictured] of [[S4_TUNABLES, true], [S4S_TUNABLES, false], [S4L_TUNABLES, false]] as const) {
+      for (const [, build] of PASS_FIXTURES) {
+        for (let i = 0; i < 30; i++) {
+          const { state, calls } = build();
+          const p = playStep4(state, pictured ? withPicture(state, calls) : calls, `isolation-s4-on-${i}`, tunables);
+          // The rebuild runs once a tick in which a shed did not end in a sack (the design's order).
+          const ticks = new Map<number, string[]>();
+          for (const r of p.records) if (r.kind === "CONTEST") ticks.set(r.at.tick as number, [...(ticks.get(r.at.tick as number) ?? []), r.payload.band]);
+          for (const bands of ticks.values()) if (!bands.includes("RUSHER_SACKS")) shedTicks += 1;
+        }
+      }
+    }
+    const on = named();
+    for (const [name] of STEP4_SPY_TABLE) expect(on[name], name).toBeGreaterThan(0);
+    expect(on["rebuiltTick"]).toBe(shedTicks);
+    expect(log.qbHit).toHaveBeenCalled();
+    expect(log.arrivalContest).toHaveBeenCalled();
+    expect(log.throwBall.mock.calls.some((c) => c[4] !== undefined)).toBe(true);
+    for (const spy of STEP4_SPIES) spy.mockClear();
+    for (const tunables of [T_TUNABLES, S4C_TUNABLES]) {
+      for (const [, build] of PASS_FIXTURES) {
+        for (let i = 0; i < 30; i++) {
+          const { state, calls } = build();
+          playStep4(state, calls, `isolation-t-${i}`, tunables);
+        }
+      }
+    }
+    const t = named();
+    for (const name of ["arrivalContest", "secondArrival", "contactFrom", "tiltOf", "contactSecondsOf", "rebuiltTick", "arrivedInGridOrder", "ContactBook"]) {
+      expect(t[name], name).toBeGreaterThan(0);
+    }
+    expect(t["throwingHit"]).toBe(0);
+    expect(t["rho"]).toBe(0);
+  });
+});
+
+/**
+ * ADR-089 step 5a, P-18 (plan §7.1): legacy, every set of steps 1 to 4 and kind T call no export
+ * of `sim/cleanPocket.ts`, play (with and without a picture) and game; the s5 sets call every one.
+ * P-18b at the engine's reach: an s4 bundle with the all-off block (same stamp) gives the s4
+ * stream byte for byte, play and game.
+ */
+describe("ADR-089 step 5a: no rule set before step 5 runs a clean-pocket function (P-18)", () => {
+  const named = (): Record<string, number> => Object.fromEntries(STEP5_SPY_TABLE.map(([name, f]) => [name, vi.mocked(f).mock.calls.length]));
+  const zero = (): Record<string, number> => Object.fromEntries(STEP5_SPY_TABLE.map(([name]) => [name, 0]));
+  const pictured = (fixture: ReturnType<typeof buildGameFixture>) => ({
+    ...fixture.inputs,
+    callers: { home: withLineUp(fixture.inputs.callers.home), away: withLineUp(fixture.inputs.callers.away) },
+  });
+
+  it("the module's exports are the eight the plan names, d23Pool added", () => {
+    expect(STEP5_SPY_TABLE.map(([name]) => name)).toEqual([
+      "bumpFor",
+      "cleanExpiry",
+      "d23Pool",
+      "floorSecondsOf",
+      "isScreen",
+      "mustDecideNow",
+      "resetAfterMove",
+      "resolveCleanPick",
+    ]);
+  });
+
+  it("legacy, every s1 to s3 set, S4, S4S, S4L, S4C, S4M and T call none of them, play (with and without a picture) and game", () => {
+    const step4 = [S4_TUNABLES, S4S_TUNABLES, S4L_TUNABLES, S4C_TUNABLES, S4M_TUNABLES, T_TUNABLES];
+    for (const { name, tunables } of [{ name: "default", tunables: DEFAULT_TUNABLES }, ...RULE_SETS, ...step4.map((t) => ({ name: t.engineRules?.name ?? "T", tunables: t }))]) {
+      expect("cleanPocket" in tunables.pocket, name).toBe(false);
+      for (const [, build] of PASS_FIXTURES) {
+        for (let i = 0; i < 12; i++) {
+          const { state, calls } = build();
+          if (!isStep3(name) && tunables !== S4_TUNABLES) simulatePassPlay(state, calls, `isolation-s5-${i}`, tunables);
+          simulatePassPlay(state, withPicture(state, calls), `isolation-s5-${i}`, tunables);
+        }
+      }
+    }
+    const fixture = buildGameFixture({ seed: "isolation-s5-game" });
+    simulateGame(fixture.state, fixture.inputs, fixture.seed);
+    for (const t of [S2_TUNABLES, S3_TUNABLES, S4_TUNABLES, S4S_TUNABLES, T_TUNABLES]) simulateGame(fixture.state, pictured(fixture), fixture.seed, t);
+    expect(named()).toEqual(zero());
+  });
+
+  it("the spies are wired: the s5 sets call every one, play and game", () => {
+    for (const [tunables, picture] of [[S5_TUNABLES, true], [S5S_TUNABLES, false], [S5L_TUNABLES, false], [onCleanBench(S5S_TUNABLES), false]] as const) {
+      for (const [, build] of PASS_FIXTURES) {
+        for (let i = 0; i < 15; i++) {
+          const { state, calls } = build();
+          simulatePassPlay(state, picture ? withPicture(state, calls) : calls, `isolation-s5-on-${i}`, tunables);
+        }
+      }
+    }
+    const plays = named();
+    for (const [name] of STEP5_SPY_TABLE) expect(plays[name], name).toBeGreaterThan(0);
+    for (const spy of STEP5_SPIES) spy.mockClear();
+    const fixture = buildGameFixture({ seed: "isolation-s5-game" });
+    simulateGame(fixture.state, pictured(fixture), fixture.seed, S5_TUNABLES);
+    const game = named();
+    for (const name of ["isScreen", "floorSecondsOf", "mustDecideNow", "cleanExpiry"]) expect(game[name], name).toBeGreaterThan(0);
+  });
+
+  it("P-18b (engine): an s4 bundle with the all-off block, same stamp, gives the s4 stream, play and game", () => {
+    for (const [base, picture] of [[S4_TUNABLES, true], [S4S_TUNABLES, false], [S4L_TUNABLES, false]] as const) {
+      const off = withCleanPocket(base, CLEAN_POCKET_OFF);
+      expect(off.engineRules).toEqual(base.engineRules);
+      for (const [fixture, build] of PASS_FIXTURES) {
+        for (let i = 0; i < 10; i++) {
+          const a = build();
+          const b = build();
+          const without = simulatePassPlay(a.state, picture ? withPicture(a.state, a.calls) : a.calls, `p18b-${fixture}-${i}`, base);
+          const withOff = simulatePassPlay(b.state, picture ? withPicture(b.state, b.calls) : b.calls, `p18b-${fixture}-${i}`, off);
+          expect(JSON.stringify(withOff.events), `p18b-${fixture}-${i}`).toBe(JSON.stringify(without.events));
+        }
+      }
+    }
+    // The all-off block is read (the spy proves the block reaches the checklist) and acts as today's count.
+    expect(vi.mocked(cleanPocketModule.mustDecideNow).mock.calls.length).toBeGreaterThan(0);
+    for (const name of ["isScreen", "floorSecondsOf", "d23Pool", "resolveCleanPick", "resetAfterMove", "bumpFor"]) expect(named()[name], name).toBe(0);
+    const fixture = buildGameFixture({ seed: "isolation-p18b-game" });
+    const inputs = pictured(fixture);
+    const s4 = simulateGame(fixture.state, inputs, fixture.seed, S4_TUNABLES);
+    const s4off = simulateGame(fixture.state, inputs, fixture.seed, withCleanPocket(S4_TUNABLES, CLEAN_POCKET_OFF));
+    expect(JSON.stringify(s4off)).toBe(JSON.stringify(s4));
+  });
+});
+
+/**
+ * ADR-089 step 6, P-18 (step-6 plan §8.1): legacy, every set of steps 1 to 5a and kind T call no
+ * export of `sim/outs.ts`, play (with and without a picture) and game; the block's parts call every
+ * one, each part alone and the whole step together (every part on, the bundles' block). P-18b at the
+ * engine's reach: an s5a bundle with the all-off block (same stamp) gives the s5a stream byte for
+ * byte, play by play, and calls none of them.
+ */
+describe("ADR-089 step 6: no rule set before step 6 runs an outs function (P-18)", () => {
+  const named = (): Record<string, number> => Object.fromEntries(STEP6_SPY_TABLE.map(([name, f]) => [name, vi.mocked(f).mock.calls.length]));
+  const zero = (): Record<string, number> => Object.fromEntries(STEP6_SPY_TABLE.map(([name]) => [name, 0]));
+  const pictured = (fixture: ReturnType<typeof buildGameFixture>) => ({
+    ...fixture.inputs,
+    callers: { home: withLineUp(fixture.inputs.callers.home), away: withLineUp(fixture.inputs.callers.away) },
+  });
+  /** The s5a shapes, each with the picture it needs. */
+  const S5_SETS = [[S5_TUNABLES, true], [S5S_TUNABLES, false], [S5L_TUNABLES, false], [onCleanBench(S5S_TUNABLES), false]] as const;
+  /** Blocks that between them reach every export: each part built so far, alone. */
+  const PARTS = [
+    outsParts({ throwawayRule: true }),
+    outsParts({ scrambleStart: "EVERY_RUN" }),
+    outsParts({ scrambleStart: "ZERO_GAIN_ONLY" }),
+    outsParts({ escapeCap: { maxPerPlay: 1, whenSpent: "HOLD" } }),
+    outsParts({ pursuit: { speedBaseline: 70, speedDivisor: 5, mobilityDivisor: 10, mobilityCentering: 7 } }),
+    outsParts({ noLateHorizonSack: true }),
+    outsParts({ direction: true }),
+    outsParts({ direction: true, sideCatch: { perLiveThreat: 10, perUnregistered: 15 } }),
+    outsParts({ caughtAsContact: true, caughtSeen: "SEEN" }),
+    outsParts({ drill: true }),
+    outsParts({ direction: true, drill: true, drillBySide: true }),
+    outsParts({ deadlinePick: { runMargin: 1 } }),
+    outsParts({ failedScrambleSack: true }),
+  ];
+
+  it("the module's exports are the ones the parts name", () => {
+    expect(STEP6_SPY_TABLE.map(([name]) => name)).toEqual([
+      "breakSide",
+      "cardSidesAtSnap",
+      "caughtContestForm",
+      "caughtEscapeContest",
+      "caughtFactsOf",
+      "caughtHitOf",
+      "caughtShedDelaySeconds",
+      "deadlineRanking",
+      "drillDefenderOf",
+      "drillGainOf",
+      "drillOrder",
+      "drillRepOf",
+      "drillStepsOf",
+      "escapeLeft",
+      "escapeRollSpends",
+      "escapeTermsOf",
+      "horizonDeadline",
+      "runsPastLastTick",
+      "scrambleRunYards",
+      "scrambleStartYards",
+      "sideCatcherOf",
+      "sideCatchOf",
+      "spentBranch",
+      "throwawayLegalInPocket",
+    ]);
+  });
+
+  it("legacy, every s1 to s4 set, T and the s5a sets call none of them, play (with and without a picture) and game", () => {
+    const step4 = [S4_TUNABLES, S4S_TUNABLES, S4L_TUNABLES, S4C_TUNABLES, S4M_TUNABLES, T_TUNABLES];
+    const sets = [
+      { name: "default", tunables: DEFAULT_TUNABLES },
+      ...RULE_SETS,
+      ...step4.map((t) => ({ name: t.engineRules?.name ?? "T", tunables: t })),
+      ...S5_SETS.map(([t]) => ({ name: t.engineRules?.name ?? "s5", tunables: t })),
+    ];
+    for (const { name, tunables } of sets) {
+      expect("outs" in tunables.pocket, name).toBe(false);
+      for (const [, build] of PASS_FIXTURES) {
+        for (let i = 0; i < 10; i++) {
+          const { state, calls } = build();
+          if (!isStep3(name) && tunables !== S4_TUNABLES && tunables !== S5_TUNABLES) simulatePassPlay(state, calls, `isolation-s6-${i}`, tunables);
+          simulatePassPlay(state, withPicture(state, calls), `isolation-s6-${i}`, tunables);
+        }
+      }
+    }
+    const fixture = buildGameFixture({ seed: "isolation-s6-game" });
+    simulateGame(fixture.state, fixture.inputs, fixture.seed);
+    for (const t of [S2_TUNABLES, S3_TUNABLES, S4_TUNABLES, T_TUNABLES, S5_TUNABLES, S5S_TUNABLES]) simulateGame(fixture.state, pictured(fixture), fixture.seed, t);
+    expect(named()).toEqual(zero());
+    expect(vi.mocked(loopPartnersAtSnap)).not.toHaveBeenCalled();
+  });
+
+  it("the spies are wired: the block's parts call every one", () => {
+    for (const block of PARTS) {
+      for (const [tunables, picture] of S5_SETS) {
+        for (const [, build] of PASS_FIXTURES) {
+          for (let i = 0; i < 15; i++) {
+            const { state, calls } = build();
+            playS6(state, picture ? withPicture(state, calls) : calls, `isolation-s6-on-${i}`, withOuts(tunables, block));
+          }
+        }
+      }
+    }
+    const plays = named();
+    for (const [name] of STEP6_SPY_TABLE) expect(plays[name], name).toBeGreaterThan(0);
+    expect(vi.mocked(loopPartnersAtSnap)).toHaveBeenCalled();
+  });
+
+  it("the whole step together, every part on with the recommended answers, calls every one", () => {
+    // The fronts give the caught escape's shed (`caughtShedDelaySeconds`), which the pass fixtures alone seldom reach.
+    const fronts = [{ extras: 2 }, { extras: 2, extraSides: ["LEFT", "UNSIDED"] }] as const;
+    for (const [tunables, picture] of S5_SETS) {
+      const t = withOuts(tunables, OUTS_FILED);
+      for (const [, build] of PASS_FIXTURES) {
+        for (let i = 0; i < 15; i++) {
+          const { state, calls } = build();
+          playS6(state, picture ? withPicture(state, calls) : calls, `isolation-s6-whole-${i}`, t);
+        }
+      }
+      for (const options of fronts) {
+        for (let i = 0; i < 40; i++) {
+          const f = frontWithPicture(options);
+          playS6(f.scenario.state, f.calls, `isolation-s6-whole-front-${i}`, t);
+        }
+      }
+    }
+    const plays = named();
+    for (const [name] of STEP6_SPY_TABLE) expect(plays[name], name).toBeGreaterThan(0);
+  });
+
+  it("P-18b (engine): an s5a bundle with the all-off block, same stamp, gives the s5a stream play by play and calls none", () => {
+    for (const [base, picture] of S5_SETS) {
+      const off = withOuts(base, OUTS_OFF);
+      expect(off.engineRules).toEqual(base.engineRules);
+      for (const [fixture, build] of PASS_FIXTURES) {
+        for (let i = 0; i < 10; i++) {
+          const a = build();
+          const b = build();
+          const without = simulatePassPlay(a.state, picture ? withPicture(a.state, a.calls) : a.calls, `p18b-s6-${fixture}-${i}`, base);
+          const withOff = playS6(b.state, picture ? withPicture(b.state, b.calls) : b.calls, `p18b-s6-${fixture}-${i}`, off);
+          expect(JSON.stringify(withOff.events), `p18b-s6-${fixture}-${i}`).toBe(JSON.stringify(without.events));
+          expect(withOff.records).toEqual([]);
+        }
+      }
+    }
+    expect(named()).toEqual(zero());
+    expect(vi.mocked(loopPartnersAtSnap)).not.toHaveBeenCalled();
   });
 });

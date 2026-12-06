@@ -15,7 +15,8 @@ import { frozenCallerPair, type FrozenCallerDiagnostics } from "../caller/frozen
 import type { FittedTendencies } from "../caller/tendencies.js";
 import type { SimGameObservation } from "../metrics/collect.js";
 import { mirrorCaller } from "../pocket/mirror.js";
-import { checkStamp, engineRulesNamed, LEGACY_RULES } from "../pocket/rules.js";
+import { applyRatingOverrides, type RatingOverride } from "../pocket/ratingOverride.js";
+import { checkStamp, LEGACY_RULES, stampedRulesNamed } from "../pocket/rules.js";
 import type { BuiltFixture } from "./schedule.js";
 
 export interface RunGameInput {
@@ -54,6 +55,12 @@ export interface RunGameInput {
    * input stays plain data a worker can be handed.
    */
   readonly mirror?: boolean;
+  /**
+   * ADR-089 step-4 probes only (`pocket/ratingOverride.ts`): attributes set or raised on chosen men,
+   * by registry id, before the game is played. Plain data, so a worker can be handed it. Absent or
+   * empty, the snapshot is the one built, untouched, and the game is today's.
+   */
+  readonly ratings?: readonly RatingOverride[];
 }
 
 export interface RunGameOutput {
@@ -64,10 +71,13 @@ export interface RunGameOutput {
 export function runOneGame(input: RunGameInput): RunGameOutput {
   const tunables = input.tunables ?? DEFAULT_TUNABLES;
   // ADR-089 S1 at the one function every calibration game is played through (review NPC-1): the
-  // stamp names rules this build has, and the dials it was handed digest to it, or no play is made.
+  // stamp names rules this build stamps (step 5's two names included, for the step-5 harness's arms;
+  // ADR-089 step 5, plan §1.1; and step 6's, whose trees checkStamp refuses while their petitions
+  // are out; ADR-089 step 6, plan §3.2), and the dials it was handed digest to it, or no play is made.
   // Legacy tunables (no stamp, no block) return after three property reads, so legacy play is today's.
-  checkStamp(tunables, tunables.engineRules === undefined ? LEGACY_RULES : engineRulesNamed(tunables.engineRules.name, "runOneGame"), "runOneGame");
-  const { built, seed } = input;
+  checkStamp(tunables, tunables.engineRules === undefined ? LEGACY_RULES : stampedRulesNamed(tunables.engineRules.name, "runOneGame"), "runOneGame");
+  const { seed } = input;
+  const built = input.ratings === undefined || input.ratings.length === 0 ? input.built : { ...input.built, snapshot: applyRatingOverrides(input.built.snapshot, input.ratings) };
   const pair = frozenCallerPair({
     tendencies: input.tendencies,
     fourthDown: input.fourthDown,

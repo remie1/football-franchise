@@ -3,16 +3,18 @@
  * Debug text, calibration stats, UI replay, and narrative triggers are all
  * consumers of this stream. Streams are append-only and read-only to consumers.
  */
-import type { GameId, PlayId, PlayerId, TeamId, StaffId, StorylineId, AttrId, TraitId, Position } from "./ids.js";
+import type { GameId, PlayId, PlayerId, TeamId, StaffId, StorylineId, AttrId, TraitId, Position, TradeId } from "./ids.js";
 import type { CalendarStamp } from "./calendar.js";
-import type { DraftPickKind, GameKind, GameResult, PlayoffBracket } from "./league.js";
+import type { DraftPickKind, GameKind, GameResult, PlayoffBracket, PhysicalResult, TradeDirection, TradePiece, TradeReason } from "./league.js";
 import type { StaffRole, ContractKind, InjuryBand, InjurySetting } from "./players.js";
 import type { StaffDepartureReason } from "./staff.js";
 import type { RelationshipParty, RelationshipWord } from "./relationships.js";
 import type { OfficiatingCrew } from "./officials.js";
 import type { FoulKind, FoulTiming, PenaltyEnforcement, PenaltyOutcome } from "./penalties.js";
-import type { MeetingPoint, StaffMeeting, TeamDirection } from "./meeting.js";
+import type { MeetingPoint, StaffMeeting, TeamDirection, TeamStance } from "./meeting.js";
+import type { MoodReading } from "./mood.js";
 import type { SidelineAdjustmentPayload, StemPayload } from "./stem.js";
+import type { RunSide } from "./playcalls.js";
 
 export interface RollModifier {
   source: string;
@@ -149,6 +151,50 @@ export type CheckKind =
   | "pass_rush_beat"
   | "pass_rush_tick" | "run_block" | "second_level_climb" | "stunt_communication" | "blitz_pickup"
   | "qb_read" | "anticipation" | "qb_decision" | "unseen_defender" | "hold_decision" | "pocket_movement" | "scramble"
+  /**
+   * ADR-089 P12: the scramble drill's fresh rep (ADR-089 §4.6 e), written only under `pocket-1`
+   * from `pocket-1.s6`, never `legacy`. At each escape he wins, forced or a clean break-out, every
+   * eligible receiver with a defender on him gets one rep against that defender: one d100 on
+   * `.../movement/t<tick>:drill:<receiverId>`, recorded on one CHECK, after the escape's
+   * `QB_PURSUIT` and before its `SCRAMBLE` decision. `actors` are the receiver, then the
+   * defender. `roll` is the receiver's d100 plus his side of his route's own rep, its ratings and
+   * traits (in man Route Running, Agility and Route Technician; in zone Route Running and Route
+   * Technician), with no release carry-over. There is no `opposedRoll`: the defender's side is
+   * set with no die and stated as `target` (in man, the d100's mean plus his Man Coverage,
+   * Agility and Shutdown, as ADR-070 §3's typical rep reads him; in zone, the zone rep's own
+   * target). `margin` is `roll.total` minus `target` and `tier` its tier; `band`, not `tier`,
+   * decides (ADR-011): where the defender stands after the drill, TRAILING, EVEN or IN_FRONT, the
+   * words of the coverage rep's position. `rollRef` names the escape's `scramble` CHECK;
+   * `testsAttrs` lists the ratings read on both sides, as the coverage rep's own CHECK does. The
+   * drill moves openness only, never the coverage rep's position, and a receiver with nobody on
+   * him draws no die and has no CHECK.
+   */
+  | "scramble_drill"
+  /**
+   * ADR-089 P6: a rusher reaching the quarterback while the ball is in his hand (ADR-089 §4.5),
+   * written only under `pocket-1` from `pocket-1.s4`, never `legacy`. One CHECK per contact, with
+   * no `rollRef` (a contact derives from no earlier roll); `tier` is the ladder's tier of `margin`,
+   * and `band`, not `tier`, decides (ADR-011). One kind, three uses, each on its own fork label:
+   *  - `.../t<tick>/<rusherId>:contest`, a rated contact: the play's first (and every contact under
+   *    an arm that rates the second arrival too). `actors` are the rusher, then the quarterback.
+   *    `roll` is the rusher's d100 plus tackling/5 and speed/5, drawn on this label; `opposedRoll`
+   *    the quarterback's d100 plus strength/5 and agility/5, drawn on
+   *    `.../t<tick>/<quarterbackId>:contest:<rusherId>`. At most one approach tilt enters, as a
+   *    modifier, and a tilt that is on also drops a read: no rusher speed under the seen PUSH or
+   *    BLOCKED tilt, no quarterback agility under the BEHIND or never-seen tilt (ADR-089 §4.5).
+   *    `testsAttrs` lists the ratings read. `margin` is `roll.total` minus `opposedRoll.total` and
+   *    `target` the boundary b; `band` RUSHER_SACKS when the margin is b or more, else QB_SHEDS.
+   *  - `.../t<tick>/<rusherId>:contest2`, any contact after the play's first shed (ADR-089 §4.5
+   *    item 6). `actors` as above; one d100 with no modifier and no `opposedRoll`; `testsAttrs` empty
+   *    (no rating is read); `target` the second arrival's target (15 in `pocket-1.s4`); `margin` is
+   *    `roll.total` minus `target`; `band` RUSHER_SACKS when the margin is 1 or more, else QB_SHEDS.
+   *  - `.../t<tick>/<rusherId>:dodge`, the SIDESTEP of ADR-089 step 7 (§4.8), drawn nowhere before
+   *    it. Its rolls, `actors` and bands are written into this comment at step 7, under that step's
+   *    yes (P15), before the first `:dodge` is drawn.
+   * A RUSHER_SACKS contact is a sack credited to `actors[0]`, followed by the `QB_HIT` of phase SACK
+   * that names it by `rollRef` (its `roll.rngLabel`); a QB_SHEDS one by the `QB_HIT` of phase SHED.
+   */
+  | "arrival_contest"
   | "passing_lane" | "accuracy" | "dline_tip"
   | "catch" | "contested_catch" | "deflection_quality" | "deflection_recovery"
   | "yac_tackle" | "downfield_block" | "breakaway"
@@ -223,19 +269,29 @@ export type ThrowType = "BULLET" | "TOUCH" | "BACK_SHOULDER";
 /**
  * WHY A THROWAWAY HAS A CAUSE (ADR-056).
  *
- * Two paths reach a throwaway and they are DIFFERENT FOOTBALL. `POCKET_DURESS` is §7.2's
+ * Three paths reach a throwaway and they are DIFFERENT FOOTBALL. `POCKET_DURESS` is §7.2's
  * pocket forcing him out of the play, and it carries the `pocket_movement` CHECK that
  * produced the choice. `CLOCK_EXPIRED` is the clock or the read budget running out with
  * nobody open — "the clock ran out rather than the pocket: no duress, so no movement
  * check" (`sim/passPlay.ts`) — and therefore has no roll behind it at all.
  *
- * REQUIRED, not optional: both emit sites know which they are, so an optional field would
+ * `OUT_OF_POCKET` (ADR-089 P9; under `pocket-1` from `pocket-1.s6`, never `legacy`) is the
+ * ball thrown away after an escape, forced or a clean break-out. At the pursuit deadline with
+ * nobody open, one d100 on `.../movement/t<tick>:deadline`, recorded on a `pocket_movement`
+ * CHECK, ranks running against throwing it away, and a throwaway it picks has that CHECK
+ * behind it. He is outside the tackle box, so the pocket's throwaway rule does not apply. A
+ * throwaway in the pocket keeps one of the first two causes: one the pocket forces, at must
+ * act and (from ADR-089 step 7) at the alarm or at contact, is `POCKET_DURESS` with its CHECK
+ * (ADR-089 §4.7).
+ *
+ * REQUIRED, not optional: every emit site knows which it is, so an optional field would
  * make "not published" and "not applicable" arrive identically — the same ambiguity
  * `playId?: never` was introduced to prevent (ADR-014 item 13).
  *
- * CLOSED at two. A third throwaway path is a widening petition, not a default.
+ * CLOSED at three since ADR-089 P9. A fourth throwaway path is a widening petition, not a
+ * default.
  */
-export type ThrowawayCause = "POCKET_DURESS" | "CLOCK_EXPIRED";
+export type ThrowawayCause = "POCKET_DURESS" | "CLOCK_EXPIRED" | "OUT_OF_POCKET";
 export type RushAlignment = "EDGE" | "INTERIOR";
 export type RushThreatState = "TRAVELLING" | "DELAYED" | "RESET" | "ARRIVED";
 
@@ -257,6 +313,22 @@ export type ThreatOrigin = "WON_REP" | "UNBLOCKED" | "PICKUP_LOST" | "STUNT_LOOP
  * still engaged. BLOCKED: still in his block; never on a `RUSH_THREAT`, whose field excludes it.
  */
 export type RushApproach = "FREE" | "ARC" | "THROUGH" | "PUSH" | "BLOCKED";
+/**
+ * ADR-089 P7: how a rusher's contact with the quarterback ended (ADR-089 §4.5).
+ *  - ARRIVAL: he arrived on the tick the ball went: a throw on his arrival tick (§4.5 item 1, from
+ *    `pocket-1.s4`), or a throwaway with a hand on him (from ADR-089 step 7).
+ *  - THROWING: he reached the quarterback inside the throwing motion, and the ball still went.
+ *  - SHED: the quarterback won the `arrival_contest` (QB_SHEDS), a caught escape's included (from
+ *    ADR-089 step 6).
+ *  - SACK: the rusher won the `arrival_contest` (RUSHER_SACKS); the play is his sack.
+ */
+export type QbHitPhase = "ARRIVAL" | "THROWING" | "SHED" | "SACK";
+/**
+ * ADR-089 P7: where the contact came from, on ADR-089 §4.0's card. FRONT and SIDE as the card gives
+ * them by approach and alignment. BEHIND: an ARC rusher who was live (not ARRIVED) when the
+ * quarterback stepped up earlier on this play; from ADR-089 step 7 also after a won SIDESTEP.
+ */
+export type ContactFrom = "FRONT" | "SIDE" | "BEHIND";
 export type RoutePhase = "JAMMED" | "DEVELOPING" | "OPEN" | "SETTLED" | "DECAYING" | "SCRAMBLE_DRILL";
 export type QbDecisionChoice = "THROW" | "HOLD" | "STEP_UP" | "SCRAMBLE" | "THROWAWAY" | "CHECKDOWN";
 export type CarryType = "DESIGNED" | "SCRAMBLE";
@@ -323,9 +395,10 @@ export type MatchEvent =
         /**
          * ADR-093 F4: every kind but the foul roll and the officials' two, which are always CHECKs:
          * a `penalty_check` is the CHECK a `FOUL`, a `PENALTY` and the officials' rolls name, and
-         * each officials' roll names the `penalty_check` it judges.
+         * each officials' roll names the `penalty_check` it judges. ADR-089 P6 and P12: nor
+         * `arrival_contest` or `scramble_drill`, which happen only after the snap.
          */
-        kind: Exclude<CheckKind, "penalty_check" | "official_sees" | "phantom_flag">;
+        kind: Exclude<CheckKind, "penalty_check" | "official_sees" | "phantom_flag" | "arrival_contest" | "scramble_drill">;
         roll: RollDetail; target: number; tier: ResultTier;
         /** The read's own band label (a free string, ADR-011): §5.1's six-band ladder for
          *  `coverage_read` and `blitz_recognition` (ADR-068 §2, ADR-073); HELD / BROKE for
@@ -460,6 +533,39 @@ export type MatchEvent =
         closingSpeed?: number;
       } } & MatchEventBase)
   /**
+   * ADR-089 P7: a rusher reached the quarterback while the ball was in his hand or leaving it
+   * (ADR-089 §4.5, §4.4.6). Written only under `pocket-1` from `pocket-1.s4`, never `legacy`.
+   * At most one ARRIVAL and one THROWING a throw, both before its THROW; a SHED or a SACK right
+   * after the `arrival_contest` CHECK it names, so the cause precedes the effect. A sack with no
+   * `arrival_contest` (rules without the contact block) carries no `QB_HIT`. `tick` is the tick it is
+   * written on: a THROWING hit's is the decision tick, and its contact comes after it.
+   */
+  | ({ type: "QB_HIT"; payload: {
+        qb: PlayerId;
+        rusher: PlayerId;
+        phase: QbHitPhase;
+        /**
+         * Seconds from the snap that he reached the quarterback, on ADR-089's default D21 reading:
+         * a free runner's free-run time in tenths; a beaten blocker's man his breaking time (shape
+         * S) or crossing time (shape L) plus his travel; every DELAYED wait included. On a play
+         * with no block clock, or under the motion's half-second reading (D14), his arrival time as
+         * `RUSH_THREAT.etaTick` states it. A THROWING hit's `contactSeconds`, rounded to whole
+         * milliseconds, is at or before its THROW's `releaseSeconds`. `RUSH_THREAT.etaTick` keeps
+         * its own meaning.
+         * ADR-089 P20: on a caught escape (from `pocket-1.s6`) it is the time, in seconds from the
+         * snap, at which the escape's `scramble` CHECK caught him, whether he was a live threat or
+         * still in his block; none of the readings above applies.
+         */
+        contactSeconds: number;
+        /** The `arrival_contest` CHECK behind a SHED or a SACK (its `roll.rngLabel`); absent on ARRIVAL and THROWING. */
+        rollRef?: string;
+        /** His approach on the card, as on his `RUSH_THREAT` (BLOCKED only on a caught escape, from step 6). */
+        approach?: RushApproach;
+        from?: ContactFrom;
+        /** Whether the quarterback had seen him: true on every contact before ADR-089 step 7. */
+        seen?: boolean;
+      } } & MatchEventBase)
+  /**
    * §8.8's PURSUIT CLOCK — the quarterback has left structure and pursuit is running him down.
    *
    * ⛔ THIS IS NOT A `RUSH_THREAT`, AND ADR-054 IS THE ARGUMENT FOR WHY IT MUST NOT BE ONE. It was
@@ -523,6 +629,16 @@ export type MatchEvent =
          * failed check — absent tier means "no roll", never "bad decision".
          */
         tier?: ResultTier;
+        /**
+         * ADR-089 P11: which way he went, LEFT or RIGHT in the offense's own frame, as `RunSide`
+         * is on the play cards; the side ADR-089 §4.7's rule picks (default D15). On the
+         * decision that follows each of ADR-089's moves under `pocket-1`: from `pocket-1.s6`, the
+         * `SCRAMBLE` of an escape he won and the `HOLD` of one he was contained on, whether the
+         * escape was forced or a clean break-out; from ADR-089 step 7, a slide's decision (P14).
+         * Absent on every other decision, on the `SCRAMBLE` of the run at the pursuit deadline
+         * (he is already running that way), and under `legacy` and `pocket-1.s1` to `.s5a`.
+         */
+        direction?: RunSide;
       } } & MatchEventBase)
   | ({ type: "THROW"; payload: {
         target: PlayerId;
@@ -530,6 +646,16 @@ export type MatchEvent =
         accuracyTier: ResultTier;
         /** The accuracy CHECK's rngLabel — §10.4's placement band lives there (ADR-011). */
         rollRef?: string;
+        /**
+         * ADR-089 P8: seconds from the snap that the ball left his hand, in whole milliseconds: his
+         * decision's tick plus his throwing motion (ADR-089 §4.4.6, §4.5),
+         * `rho = rho0 - (release - 70) / rho_d`, with the dials of the rules `PLAY_START` names. On
+         * every aimed THROW from the pocket of a play whose rules carry the throwing motion
+         * (`pocket-1` from `pocket-1.s4`); absent on a throw after an escape (no motion on the run,
+         * ADR-089 AM-7 item 6), under `legacy` and `pocket-1.s1` to `.s3`. A THROWAWAY has no such
+         * field: its release stays its tick.
+         */
+        releaseSeconds?: number;
       } } & MatchEventBase)
   /**
    * THE ACT, not the decision (ADR-056 Option C). `QB_DECISION{choice:"THROWAWAY"}` stays as
@@ -543,11 +669,24 @@ export type MatchEvent =
   | ({ type: "THROWAWAY"; payload: {
         cause: ThrowawayCause;
         /**
-         * The `pocket_movement` CHECK behind a `POCKET_DURESS` throwaway. ABSENT on
-         * `CLOCK_EXPIRED`, where no roll ran at all — ADR-005 forbids reporting a tier
-         * where nothing was rolled, and the same reasoning governs a roll reference.
+         * The `pocket_movement` CHECK behind a `POCKET_DURESS` throwaway, and behind an
+         * `OUT_OF_POCKET` one the deadline pick's `pocket_movement` CHECK (its
+         * `.../movement/t<tick>:deadline` label; ADR-089 P9). ABSENT on `CLOCK_EXPIRED`, where
+         * no roll ran at all: ADR-005 forbids reporting a tier where nothing was rolled, and the
+         * same reasoning governs a roll reference.
          */
         rollRef?: string;
+        /**
+         * ADR-089 P10: whether he was outside the tackle box when he threw it away. Written on
+         * every THROWAWAY of a play whose rules carry ADR-089 step 6's outs (`pocket-1` from
+         * `pocket-1.s6`): false in the pocket, where the throwaway rule reads his receivers'
+         * routes (ADR-089 §4.7), and true out of it, where the ball need only reach the line.
+         * Absent under `legacy` and `pocket-1.s1` to `.s5a`, whose throwaways read no position.
+         * It records a position, not a cause. At ADR-089 step 6 it equals cause === OUT_OF_POCKET;
+         * a reader that needs the place reads this field, so the two may part later without a
+         * contract change. There is no grounding penalty yet.
+         */
+        outsideTackleBox?: boolean;
       } } & MatchEventBase)
   | ({ type: "CATCH_RESOLUTION"; payload: {
         receiver: PlayerId;
@@ -791,9 +930,14 @@ export type MatchEvent =
 /** ADR-087: a body measurement development tracks (40 and 3-cone in seconds, vertical in inches, bench in reps). */
 export type BodyMeasure = "forty" | "cone" | "vertical" | "bench";
 
-/** ADR-087 E5: why a depth chart changed, from what the player himself can see (§3.1). */
+/**
+ * ADR-087 E5: why a depth chart changed, from what the player himself can see (§3.1). ADR-094 W3:
+ * `YOUTH_LOOK`, a coach whose season looks lost giving a younger man the spot, and `SHAKE_UP`, a coach
+ * on the hot seat benching a starter after a losing streak.
+ */
 export type DepthChartSituation =
-  | "OPEN_COMPETITION" | "INJURY_COVER" | "STARTER_RETURNS" | "KEPT_AFTER_INJURY" | "FORM" | "SUDDEN";
+  | "OPEN_COMPETITION" | "INJURY_COVER" | "STARTER_RETURNS" | "KEPT_AFTER_INJURY" | "FORM" | "SUDDEN"
+  | "YOUTH_LOOK" | "SHAKE_UP";
 
 export type FranchiseEvent =
   | { type: "CALENDAR_PHASE_ENTERED"; payload: { phase: string } }
@@ -810,12 +954,34 @@ export type FranchiseEvent =
   | { type: "CONTRACT_RESTRUCTURED"; payload: { player: PlayerId } }
   | { type: "PLAYER_RELEASED"; payload: { player: PlayerId; team: TeamId; postJune1: boolean } }
   /**
-   * ADR-087 E4: `reason` "UNSIGNED" = nobody signed him in time (§6.1); absent = his own choice.
-   * `timing` "SEASON_END" = when the regular season ends; the camp-opening moment is "LATE".
+   * ADR-087 E4/E6: `reason` "UNSIGNED" = nobody signed him in time (§6.1); "OWN_CHOICE" = he chose
+   * to retire (§12.4); absent = his own choice (saves before E6). `team` = the team he left, absent
+   * for a free agent. `timing` "SEASON_END" = when the regular season ends; camp opening is "LATE".
    */
-  | { type: "PLAYER_RETIRED"; payload: { player: PlayerId; timing: "IMMEDIATE"|"SLOW"|"LATE"|"SEASON_END"; reason?: "UNSIGNED" } }
+  | { type: "PLAYER_RETIRED"; payload: { player: PlayerId; timing: "IMMEDIATE"|"SLOW"|"LATE"|"SEASON_END"; reason?: "UNSIGNED"|"OWN_CHOICE"; team?: TeamId } }
   | { type: "TAG_APPLIED"; payload: { player: PlayerId; tagType: string } }
-  | { type: "TRADE_EXECUTED"; payload: { teams: TeamId[] } }
+  /**
+   * ADR-095 X1: a trade went through. `talk`, `pieces` and `capMoves` are optional so older senders
+   * still type-check. `capMoves`: each team's cap change by season, in dollars (+ adds to its cap
+   * total: salary taken on, or the sender's accelerated bonus as dead money).
+   */
+  | { type: "TRADE_EXECUTED"; payload: { teams: TeamId[]; talk?: TradeId; pieces?: TradePiece[]; capMoves?: { team: TeamId; season: number; change: number }[] } }
+  /** ADR-095 X1 §2: a team calls another, saying which way it leans and what it is asking about. */
+  | { type: "TRADE_CALL"; payload: { talk: TradeId; from: TeamId; to: TeamId; direction: TradeDirection; about: TradePiece[] } }
+  /** ADR-095 X1 §2: an offer or a counter on the table, with the offering GM's plain-words reasons. */
+  | { type: "TRADE_OFFER"; payload: { talk: TradeId; by: TeamId; pieces: TradePiece[]; reasons?: TradeReason[]; counter: boolean } }
+  /** ADR-095 X1 §2: both sides agreed; the trade now waits on the physicals. */
+  | { type: "TRADE_AGREED"; payload: { talk: TradeId; pieces: TradePiece[] } }
+  /** ADR-095 X1 §6: a receiving team's physical of a player, as its medical staff read it. */
+  | { type: "TRADE_PHYSICAL"; payload: { talk: TradeId; player: PlayerId; examiningTeam: TeamId; result: PhysicalResult } }
+  /** ADR-095 X1 §6: the terms were changed after a physical (less in return, a condition, or more from the sender). */
+  | { type: "TRADE_ADJUSTED"; payload: { talk: TradeId; by: TeamId; pieces: TradePiece[] } }
+  /**
+   * ADR-095 X1 §6: an agreed trade called off. `reason` is the one given. `pretext` (P2): the
+   * voiding GM's own motive was second thoughts, not the finding; it is his truth, never shown to the
+   * user as fact (the news may only doubt the reason).
+   */
+  | { type: "TRADE_VOIDED"; payload: { talk: TradeId; by: TeamId; reason: "FAILED_PHYSICAL" | "PHYSICAL_CONCERN" | "ADJUSTMENT_REFUSED"; pretext: boolean } }
   /** ADR-086 C5: `overall` and `kind` added (optional). */
   | { type: "DRAFT_PICK_MADE"; payload: { team: TeamId; player: PlayerId; round: number; pick: number; overall?: number; kind?: DraftPickKind } }
   /** ADR-086 C5: the compensatory picks for one draft, announced together. */
@@ -913,6 +1079,24 @@ export type FranchiseEvent =
   | { type: "MEETING_CERTAINTY_ASKED"; payload: { team: TeamId; season: number; speaker: StaffId; point: MeetingPoint; certainty: number } }
   /** ADR-081 G3: a team's course set (or changed). */
   | { type: "TEAM_DIRECTION_SET"; payload: { team: TeamId; season: number; direction: TeamDirection; authority: "COACH" | "GM" | "PRESIDENT" } }
+  /** ADR-094 W1: a team's stance set (or changed) by its GM after a regular-season week's games. */
+  | { type: "TEAM_STANCE_SET"; payload: { team: TeamId; season: number; week: number; stance: TeamStance; authority: "GM" } }
+  /**
+   * ADR-094 W2: the GM and the head coach argued the team's stance after a week's games. `winner`
+   * is absent when neither carried the day on politics; `outcome` is the stance the GM then set.
+   * The views move through `RELATIONSHIP_CHANGED`, as at the meeting.
+   */
+  | { type: "COURSE_ARGUED"; payload: {
+        team: TeamId; season: number; week: number; gm: StaffId; coach: StaffId;
+        gmStance: TeamStance; coachStance: TeamStance; heat: "POLITE" | "OPEN_ARGUMENT" | "RIFT";
+        winner?: StaffId; outcome: TeamStance;
+      } }
+  /**
+   * ADR-096 M1: a team's fan and media moods after a week's games or an offseason moment (`week`
+   * absent then). `readings` carries every subject's latest reading, so the newest event is the
+   * whole picture. Public.
+   */
+  | { type: "PUBLIC_MOOD_UPDATED"; payload: { team: TeamId; season: number; week?: number; readings: MoodReading[] } }
   | { type: "AWARD_GIVEN"; payload: { award: string; subject: PlayerId | StaffId } }
   /** ADR-078 C6: widened to carry the teams; nothing emitted the old shape. */
   | { type: "GAME_COMPLETED"; payload: { result: GameResult; kind: GameKind } }
@@ -944,6 +1128,26 @@ export type FranchiseEvent =
  *
  * ADR-093 F6: a `PENALTY_OPTION` COACH_DECISION, which is game-scoped, carries the `rollRef` of its
  * flag's `penalty_check`, a roll in the play it decides on (ADR-014 item 13).
+ *
+ * ADR-089 P6: under `pocket-1` from `pocket-1.s4`, a rated contact draws the rusher's die on
+ * `.../t<tick>/<rusherId>:contest` and the quarterback's on `.../t<tick>/<quarterbackId>:contest:<rusherId>`,
+ * and a second arrival one die on `.../t<tick>/<rusherId>:contest2`, each once, recorded on its
+ * `arrival_contest` CHECK; a `QB_HIT` refers to that CHECK by its `roll.rngLabel` (`rollRef`).
+ * `:contact` (the contact choice, a `pocket_movement` CHECK) and `:dodge` are reserved for ADR-089
+ * step 7 and drawn nowhere before it.
+ *
+ * ADR-089 P18: under `pocket-1` from `pocket-1.s5a`, a clean expiry (his count or his reads
+ * spent at or past his drop floor, nobody forcing him, on a tick whose `POCKET_STATUS` is CLEAN,
+ * in the pocket) that leaves nobody to throw to draws one d100 on `.../movement/t<tick>:clean`,
+ * recorded on a `pocket_movement` CHECK of today's form: the one ranked pick between a clean move
+ * (the `QB_DECISION` STEP_UP that follows) and a break-out (the escape's own `scramble` CHECK
+ * follows, on `.../movement/t<tick>:scramble`). It is drawn even when only one of the two is
+ * offered, and the band then decides nothing. So a `pocket_movement` CHECK does not by itself
+ * mean duress: the label tells the clean pick (`:clean`) from the forced one (`:movement`), and
+ * the two never share a tick. The clean pick has no throwaway, so a `CLOCK_EXPIRED` THROWAWAY
+ * still has no roll behind it. At most one `:clean` a tick; it is drawn nowhere else.
+ * `t<tick>:deadline` (the deadline pick) and `t<tick>:drill:<receiverId>` are reserved for
+ * ADR-089 step 6 and drawn nowhere before it.
  *
  * Stated here rather than left implicit so the next author does not have to
  * re-derive whether it is allowed. An implicit generalization gets re-litigated

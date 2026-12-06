@@ -21,13 +21,16 @@
  * whole result as JSON. Paths resolve from the working directory, the package folder when pnpm runs
  * the script (as `injuries/main.ts` resolves its `--out`).
  *
- * Steps 0, 1, 2 and 3 are built: any other `--step` is refused, as is any flag this command does not
+ * Steps 0, 1, 2, 3 and 4 are built: any other `--step` is refused, as is any flag this command does not
  * know and any flag of another step. `--step 1` (its flags parsed here, `Step1Args`) runs
  * `step1.ts`'s `step1Command`, loaded only then; `--step 2` (`Step2Args`) runs `step2.ts`'s
  * `step2Command`, loaded only then, and its `--arms` takes step 2's run list only; `--step 3`
  * (`Step3Args`) runs `step3.ts`'s `step3Command`, loaded only then, its `--arms` takes step 3's run
  * list less any arm whose petition is not in contracts (`armRefusal`; none since P17, E4b), and its
- * `--part1` runs part 1's build check alone. This module only exports; the script's entry is `main.ts`, which calls `pocketCommand` and does
+ * `--part1` runs part 1's build check alone; `--step 4` (`Step4Args`) runs `step4.ts`'s
+ * `step4Command`, loaded only then, its `--arms` takes step 4's run list less any arm refused until
+ * its petitions are in contracts (none since P6, P7 and P8 are, `armRefusal`), and its
+ * `--part1` runs step 4's build checks alone. This module only exports; the script's entry is `main.ts`, which calls `pocketCommand` and does
  * nothing else (review finding CT-N6, as `export/main.ts` runs `export/cli.ts`), so importing this
  * module never runs the command.
  *
@@ -40,6 +43,7 @@
  */
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { MatchEventEnvelope } from "@ff/contracts";
 import type { GameSnapshot, Tunables } from "@ff/engine";
 import { DEFAULT_CACHE_DIR, fsCacheStore } from "../ingest/cache.js";
@@ -52,11 +56,11 @@ import { openRealForTuning, type TuningRealInput } from "../metrics/realInput.js
 import { getMetric } from "../metrics/registry.js";
 import { isInapplicable, pointEstimate, type MetricOutcome } from "../metrics/types.js";
 import { armRefusal, isRunIdOf, type ArmId, type ArmStep } from "./arms.js";
-import { BASE_ROW_IDS } from "./bands.js";
+import { BASE_ROW_IDS, FILED_PATH } from "./bands.js";
 import { constructById, M_IDS, NOBODY_OPEN_CLASSES, THROW_CLASSES, type MId, type ThrowClass } from "./constructs.js";
 import { ARM_S } from "./m2ForcingSource.js";
 import { renderStepReport, type ArmReport, type ClassIntRows, type IntGuardRows, type ReportRow, type StepReportInput } from "./report.js";
-import { dropbacksOf, isAimed, throwClassOf } from "./throwClass.js";
+import { dropbacksOf, isAimed, throwClassOf, type ThrowClassifier } from "./throwClass.js";
 import { flatBaseline, genSeason, type CorpusVisitor, type SeedSet } from "./corpus.js";
 import { fillPending, loadFiled, pendingPaths, saveFiled, type FiledFile, type JsonValue } from "./filed.js";
 import { emptyM1Fold, foldM1Game, m1Result, type M1Fold, type M1Result } from "./m1PushWindow.js";
@@ -143,6 +147,338 @@ export interface Step3Args {
   readonly out?: string;
 }
 
+/**
+ * Step 4's arguments (`step4.ts`; ADR-089 step 4's plan §5, §8). Paths are absolute. `--arms` takes
+ * step 4's run list (`STEP4_RUN_IDS`: the re-played bases A0, A14, A1, A11, C1, C2, C14 and D1 to
+ * D17) less any arm refused until its petitions are in contracts (`armRefusal`: every D arm while
+ * P6, P7 or P8 is not).
+ */
+export interface Step4Args {
+  readonly step: 4;
+  /** The arms to play, in the order given. Default every playable arm of `STEP4_RUN_IDS`. */
+  readonly arms?: readonly ArmId[];
+  /** `--shard i/n`: every n-th (arm, seed set) target of the run from the i-th, 1 <= i <= n. */
+  readonly shard?: { readonly index: number; readonly count: number };
+  /** The cache's parent directory; the source fingerprint is appended. */
+  readonly cache?: string;
+  /** R-1: the golden 50 a league under D1 to D17 and the re-played bases, written to `--out`. */
+  readonly digests?: true;
+  /** Step 4's build checks only (R-3: C-1 on every s4 arm, T_L on D17, the bases' replay), printed. */
+  readonly part1?: true;
+  /** Step 4's probes only (`step4Probes.ts`: the release probe and the rating probes, AM-7 items 13 and 14); takes --shard, --cache, --report and --out. */
+  readonly probes?: true;
+  /** Play (and report) this seed set only; the clauses are then reported, not graded. */
+  readonly seedSet?: SeedSet;
+  readonly report?: string;
+  readonly out?: string;
+}
+
+/**
+ * Step 5's arguments (`step5.ts`; ADR-089 step-5 plan §8). Paths are absolute. `--step 5a` plays E0 to
+ * E10 on the clean bench (or, with `--fit`, the 5a fit's 19 runs); `--step 5b` plays D1 and the grid
+ * (then F0, G1 and G2), with `--reselect --from <records>` (R-7) and `--digests --out <file>` (R-1).
+ * `--fit-replay` and `--fresh-base` are the second processes the operator runs in another shell when
+ * the harness prints them (the fit's fresh replay, R-6; E0's second fresh play, S-7: library code
+ * never starts a process); `--gen-through-week` shortens their corpus and the fit's, for smokes.
+ */
+export interface Step5Args {
+  readonly step: "5a" | "5b";
+  readonly arms?: readonly ArmId[];
+  readonly shard?: { readonly index: number; readonly count: number };
+  readonly cache?: string;
+  readonly seedSet?: SeedSet;
+  readonly report?: string;
+  readonly out?: string;
+  /** 5a: the fit (AM-9 item 9). */
+  readonly fit?: true;
+  /** 5a, hidden: the fit's fresh replay of these offsets. */
+  readonly fitReplay?: readonly number[];
+  /** 5a, hidden: E0's second fresh play on this seed set. */
+  readonly freshBase?: SeedSet;
+  /** Smokes only: stop the generated season after this week. */
+  readonly genThroughWeek?: number;
+  /** 5b: the owner's word to go on after a 5a breach or graded miss (the gate, plan §9 item 10). */
+  readonly afterOwner?: string;
+  /** 5b: R-1. */
+  readonly digests?: true;
+  /** 5b: R-7 on the records file `from`. */
+  readonly reselect?: true;
+  readonly from?: string;
+  /** 5b R-7 (a): the first pass's records, whose bin counts the fresh pass's must equal. */
+  readonly firstPass?: string;
+}
+
+const STEP5A_USAGE =
+  "pocket -- --step 5a [--arms E0,E2] [--shard i/n] [--cache <dir>] [--seed-set 1|2] [--report <file.md>] [--out <file.json>], or pocket -- --step 5a --fit [--shard i/n] [--cache <dir>] --out <file.json>";
+const STEP5B_USAGE =
+  "pocket -- --step 5b [--arms D1,F5] [--shard i/n] [--cache <dir>] [--seed-set 1|2] [--after-owner <ts>] [--report <file.md>] [--out <file.json>], pocket -- --step 5b --reselect --from <file.json> [--first-pass <file.json>], or pocket -- --step 5b --digests --out <file.json>";
+
+/** `--step 5` names no step: step 5 is two halves. */
+export const STEP5_SPLIT_REFUSAL = "ADR-089: step 5 is two halves, run apart: --step 5a (his count, the drop floor and the clean-pocket checklist on the clean bench; --fit for the 5a fit) or --step 5b (the block clock's grid on the league); --step 5 is neither";
+
+/** Reads `--step 5a` and `--step 5b`'s arguments; throws `SyntaxError` on any flag of another step or half. */
+export function parseStep5Args(half: "5a" | "5b", argv: readonly string[], cwd: string = process.cwd()): Step5Args {
+  const usage = half === "5a" ? STEP5A_USAGE : STEP5B_USAGE;
+  const seen: string[] = [];
+  let arms: ArmId[] | undefined;
+  let shard: { index: number; count: number } | undefined;
+  let cache: string | undefined;
+  let seedSet: SeedSet | undefined;
+  let report: string | undefined;
+  let out: string | undefined;
+  let fitReplay: number[] | undefined;
+  let freshBase: SeedSet | undefined;
+  let genThroughWeek: number | undefined;
+  let afterOwner: string | undefined;
+  let from: string | undefined;
+  let firstPass: string | undefined;
+  const only5a = new Set(["--fit", "--fit-replay", "--fresh-base"]);
+  const only5b = new Set(["--after-owner", "--digests", "--reselect", "--from", "--first-pass"]);
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i] as string;
+    const value = (): string => {
+      const v = argv[i + 1];
+      if (v === undefined || v.startsWith("--")) throw new SyntaxError(`${arg} requires a value`);
+      i += 1;
+      return v;
+    };
+    if (arg === "--") continue;
+    if (half === "5a" && only5b.has(arg)) throw new SyntaxError(`${arg}: step 5b's flag, not step 5a's (${usage})`);
+    if (half === "5b" && only5a.has(arg)) throw new SyntaxError(`${arg}: step 5a's flag, not step 5b's (${usage})`);
+    if (arg !== "--step") seen.push(arg);
+    switch (arg) {
+      case "--step":
+        if (argv.indexOf("--step") !== i) throw new SyntaxError("--step is given twice");
+        value();
+        break;
+      case "--arms": {
+        const list = value().split(",").map((a) => a.trim());
+        if (list.includes("")) throw new SyntaxError(`--arms: an empty arm is not an arm (${list.join(",")})`);
+        if (new Set(list).size !== list.length) throw new SyntaxError(`--arms names an arm twice: ${list.join(",")}`);
+        for (const a of list) if (!isRunIdOf(half, a)) throw new SyntaxError(`--arms: ${a} is not an arm (${ARMS_NAMED[half]})`);
+        arms = list as ArmId[];
+        break;
+      }
+      case "--shard": {
+        const v = value();
+        const m = /^([1-9][0-9]*)\/([1-9][0-9]*)$/.exec(v);
+        if (m === null || Number(m[1]) > Number(m[2])) throw new SyntaxError(`--shard takes i/n with 1 <= i <= n; ${v} is not`);
+        shard = { index: Number(m[1]), count: Number(m[2]) };
+        break;
+      }
+      case "--cache":
+        cache = resolve(cwd, value());
+        break;
+      case "--seed-set":
+      case "--fresh-base": {
+        const v = value();
+        if (v !== "1" && v !== "2") throw new SyntaxError(`${arg} takes 1 or 2; ${v} is not`);
+        if (arg === "--seed-set") seedSet = v === "1" ? 1 : 2;
+        else freshBase = v === "1" ? 1 : 2;
+        break;
+      }
+      case "--report":
+        report = resolve(cwd, value());
+        break;
+      case "--out":
+        out = resolve(cwd, value());
+        break;
+      case "--fit":
+      case "--digests":
+      case "--reselect":
+        break;
+      case "--fit-replay": {
+        const v = value();
+        const items = v.split(",");
+        const xs = items.map(Number);
+        if (items.some((x) => x.trim() === "") || xs.length > 3 || xs.some((x) => !Number.isFinite(x))) throw new SyntaxError(`--fit-replay takes one to three offsets, comma-separated; ${v} is not`);
+        if (new Set(xs).size !== xs.length) throw new SyntaxError(`--fit-replay names an offset twice: ${v}`);
+        fitReplay = xs;
+        break;
+      }
+      case "--gen-through-week": {
+        const v = value();
+        if (!/^[1-9][0-9]*$/.test(v)) throw new SyntaxError(`--gen-through-week takes a week number; ${v} is not`);
+        genThroughWeek = Number(v);
+        break;
+      }
+      case "--after-owner":
+        afterOwner = value();
+        if (!AFTER_OWNER_FORM.test(afterOwner)) throw new SyntaxError(`--after-owner takes the time of the owner's word, ISO 8601 UTC (for example 2026-11-08T14:30Z); ${afterOwner} is not`);
+        break;
+      case "--from":
+        from = resolve(cwd, value());
+        break;
+      case "--first-pass":
+        firstPass = resolve(cwd, value());
+        break;
+      default:
+        throw new SyntaxError(`unknown argument ${arg} (${usage})`);
+    }
+  }
+  const mode = ["--fit", "--fit-replay", "--fresh-base", "--digests", "--reselect"].filter((f) => seen.includes(f));
+  if (mode.length > 1) throw new SyntaxError(`${mode.join(" and ")} are separate runs (${usage})`);
+  const allowed = (m: string, ok: readonly string[], what: string): void => {
+    const others = [...new Set(seen.filter((f) => f !== m && !ok.includes(f)))];
+    if (others.length > 0) throw new SyntaxError(`${m} ${what}; it takes ${ok.length === 0 ? "nothing else" : ok.join(", ")} (not ${others.join(", ")})`);
+  };
+  if (genThroughWeek !== undefined && !["--fit", "--fit-replay", "--fresh-base"].some((f) => seen.includes(f)) && seen.includes("--digests")) throw new SyntaxError("--gen-through-week shortens a 5a corpus, not --digests");
+  if (mode[0] === "--fit") {
+    allowed("--fit", ["--shard", "--cache", "--out", "--gen-through-week"], "plays the 5a fit's 19 runs and writes its record once");
+    return { step: half, fit: true, ...(shard === undefined ? {} : { shard }), ...(cache === undefined ? {} : { cache }), ...(out === undefined ? {} : { out }), ...(genThroughWeek === undefined ? {} : { genThroughWeek }) };
+  }
+  if (mode[0] === "--fit-replay" || mode[0] === "--fresh-base") {
+    allowed(mode[0], ["--out", "--gen-through-week"], "is a fresh second process the harness asks for");
+    if (out === undefined) throw new SyntaxError(`${mode[0]} writes to --out <file>`);
+    return { step: half, out, ...(fitReplay === undefined ? {} : { fitReplay }), ...(freshBase === undefined ? {} : { freshBase }), ...(genThroughWeek === undefined ? {} : { genThroughWeek }) };
+  }
+  if (mode[0] === "--digests") {
+    allowed("--digests", ["--out"], "plays only the golden 50 a league under the step-5 arms (R-1)");
+    if (out === undefined) throw new SyntaxError("--digests writes its folds to --out <file>");
+    return { step: half, digests: true, out };
+  }
+  if (mode[0] === "--reselect") {
+    allowed("--reselect", ["--from", "--first-pass"], "recomputes the selection from the filed words (R-7)");
+    if (from === undefined) throw new SyntaxError("--reselect reads the 5b records: --from <file.json>");
+    return { step: half, reselect: true, from, ...(firstPass === undefined ? {} : { firstPass }) };
+  }
+  if (from !== undefined) throw new SyntaxError("--from goes with --reselect");
+  if (firstPass !== undefined) throw new SyntaxError("--first-pass goes with --reselect");
+  if (genThroughWeek !== undefined) throw new SyntaxError("--gen-through-week goes with --fit, --fit-replay or --fresh-base");
+  return {
+    step: half,
+    ...(arms === undefined ? {} : { arms }),
+    ...(shard === undefined ? {} : { shard }),
+    ...(cache === undefined ? {} : { cache }),
+    ...(seedSet === undefined ? {} : { seedSet }),
+    ...(report === undefined ? {} : { report }),
+    ...(out === undefined ? {} : { out }),
+    ...(afterOwner === undefined ? {} : { afterOwner }),
+  };
+}
+
+/**
+ * Step 6's arguments (`step6.ts`; ADR-089 step-6 plan §3.1 item 5, §9). Paths are absolute. `--arms`
+ * takes step 6's run list (`STEP6_RUN_IDS`: D1, F5, E9 and the step-6 arms); `--fresh-base <set>
+ * --out <file>` is F5's second fresh play, the second process the operator runs when the harness
+ * prints it; `--digests --out <file>` is R-1. Step 6 takes no `--after-owner`: its gate reads the
+ * owner's words on the 5a miss from the amendments file (AM-11 `rule.gate.step6`, plan §10.3 item 2).
+ * In this build the gate is open (`pocket-1.s6` is recorded since step 6's bundle-record commit), so
+ * each run plays once the gate and the preflight pass.
+ */
+export interface Step6Args {
+  readonly step: 6;
+  readonly arms?: readonly ArmId[];
+  readonly shard?: { readonly index: number; readonly count: number };
+  readonly cache?: string;
+  readonly seedSet?: SeedSet;
+  readonly report?: string;
+  readonly out?: string;
+  /** F5's second fresh play on this seed set (S-7', plan §7.2). */
+  readonly freshBase?: SeedSet;
+  /** R-1 (plan §8.2). */
+  readonly digests?: true;
+}
+
+const STEP6_USAGE =
+  "pocket -- --step 6 [--arms H0,F5] [--shard i/n] [--cache <dir>] [--seed-set 1|2] [--report <file.md>] [--out <file.json>], " +
+  "pocket -- --step 6 --fresh-base 1|2 --out <file.json>, or pocket -- --step 6 --digests --out <file.json>";
+
+/** Why step 6 takes no `--after-owner` (plan §10.3 item 2). */
+export const STEP6_AFTER_OWNER_REFUSAL =
+  "--after-owner: step 6 takes no --after-owner; its gate reads the owner's words on the 5a miss from the amendments file (AM-11's rule.gate.step6), not a flag (ADR-089 step 6, plan §10.3)";
+
+/** Reads `--step 6`'s arguments (plan §9); throws `SyntaxError` on any flag of another step. */
+export function parseStep6Args(argv: readonly string[], cwd: string = process.cwd()): Step6Args {
+  const seen: string[] = [];
+  let arms: ArmId[] | undefined;
+  let shard: { index: number; count: number } | undefined;
+  let cache: string | undefined;
+  let seedSet: SeedSet | undefined;
+  let report: string | undefined;
+  let out: string | undefined;
+  let freshBase: SeedSet | undefined;
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i] as string;
+    const value = (): string => {
+      const v = argv[i + 1];
+      if (v === undefined || v.startsWith("--")) throw new SyntaxError(`${arg} requires a value`);
+      i += 1;
+      return v;
+    };
+    if (arg === "--") continue;
+    if (arg === "--after-owner") throw new SyntaxError(STEP6_AFTER_OWNER_REFUSAL);
+    if (arg !== "--step") seen.push(arg);
+    switch (arg) {
+      case "--step":
+        if (argv.indexOf("--step") !== i) throw new SyntaxError("--step is given twice");
+        value();
+        break;
+      case "--arms": {
+        const list = value().split(",").map((a) => a.trim());
+        if (list.includes("")) throw new SyntaxError(`--arms: an empty arm is not an arm (${list.join(",")})`);
+        if (new Set(list).size !== list.length) throw new SyntaxError(`--arms names an arm twice: ${list.join(",")}`);
+        for (const a of list) if (!isRunIdOf(6, a)) throw new SyntaxError(`--arms: ${a} is not an arm (${ARMS_NAMED[6]})`);
+        arms = list as ArmId[];
+        break;
+      }
+      case "--shard": {
+        const v = value();
+        const m = /^([1-9][0-9]*)\/([1-9][0-9]*)$/.exec(v);
+        if (m === null || Number(m[1]) > Number(m[2])) throw new SyntaxError(`--shard takes i/n with 1 <= i <= n; ${v} is not`);
+        shard = { index: Number(m[1]), count: Number(m[2]) };
+        break;
+      }
+      case "--cache":
+        cache = resolve(cwd, value());
+        break;
+      case "--seed-set":
+      case "--fresh-base": {
+        const v = value();
+        if (v !== "1" && v !== "2") throw new SyntaxError(`${arg} takes 1 or 2; ${v} is not`);
+        if (arg === "--seed-set") seedSet = v === "1" ? 1 : 2;
+        else freshBase = v === "1" ? 1 : 2;
+        break;
+      }
+      case "--report":
+        report = resolve(cwd, value());
+        break;
+      case "--out":
+        out = resolve(cwd, value());
+        break;
+      case "--digests":
+        break;
+      default:
+        throw new SyntaxError(`unknown argument ${arg} (${STEP6_USAGE})`);
+    }
+  }
+  const mode = ["--fresh-base", "--digests"].filter((f) => seen.includes(f));
+  if (mode.length > 1) throw new SyntaxError(`${mode.join(" and ")} are separate runs (${STEP6_USAGE})`);
+  const allowed = (m: string, ok: readonly string[], what: string): void => {
+    const others = [...new Set(seen.filter((f) => f !== m && !ok.includes(f)))];
+    if (others.length > 0) throw new SyntaxError(`${m} ${what}; it takes ${ok.join(", ")} (not ${others.join(", ")})`);
+  };
+  if (mode[0] === "--fresh-base") {
+    allowed("--fresh-base", ["--out"], "is F5's second fresh play, the second process the harness asks for");
+    if (out === undefined) throw new SyntaxError("--fresh-base writes to --out <file>");
+    return { step: 6, freshBase: freshBase!, out };
+  }
+  if (mode[0] === "--digests") {
+    allowed("--digests", ["--out"], "plays only the golden 50 a league under the step-6 arms (R-1)");
+    if (out === undefined) throw new SyntaxError("--digests writes its folds to --out <file>");
+    return { step: 6, digests: true, out };
+  }
+  return {
+    step: 6,
+    ...(arms === undefined ? {} : { arms }),
+    ...(shard === undefined ? {} : { shard }),
+    ...(cache === undefined ? {} : { cache }),
+    ...(seedSet === undefined ? {} : { seedSet }),
+    ...(report === undefined ? {} : { report }),
+    ...(out === undefined ? {} : { out }),
+  };
+}
+
 const STEP0_USAGE = "pocket -- --step 0 [--write-filed <path>] [--out <path>]";
 const STEP1_USAGE = "pocket -- --step 1 [--arms A1,A2] [--shard i/n] [--cache <dir>] [--seed-set 1|2] [--report <file.md>] [--out <file.json>], or pocket -- --step 1 --digests --out <file.json>";
 const STEP2_USAGE =
@@ -151,27 +487,44 @@ const STEP2_USAGE =
 const STEP3_USAGE =
   "pocket -- --step 3 [--arms C1,C2] [--shard i/n] [--cache <dir>] [--seed-set 1|2] [--report <file.md>] [--out <file.json>], " +
   "pocket -- --step 3 --digests --out <file.json>, or pocket -- --step 3 [--arms C1,C2] [--cache <dir>] [--seed-set 1|2] --part1";
+const STEP4_USAGE =
+  "pocket -- --step 4 [--arms D1,D6] [--shard i/n] [--cache <dir>] [--seed-set 1|2] [--report <file.md>] [--out <file.json>], " +
+  "pocket -- --step 4 --digests --out <file.json>, pocket -- --step 4 [--arms D1,D6] [--cache <dir>] [--seed-set 1|2] --part1, or pocket -- --step 4 --probes [--shard i/n] [--cache <dir>] [--report <file.md>] [--out <file.json>]";
 
-/** Each step's `--arms` list, as its refusal names it (step 3's with its arm ids, plan §5.1). */
+/**
+ * Each step's `--arms` list, as its refusal names it (step 3's with its arm ids, plan §5.1; step 4's,
+ * plan §4; step 5's halves named with their ids, step-5 plan §5.1 and §5.2; step 6's, step-6 plan §5).
+ */
 const ARMS_NAMED: Readonly<Record<ArmStep, string>> = {
   1: "A0 to A15, A0b",
   2: "step 2's: A0, A14, A1, A5, A11, B1 to B7",
   3: "step 3's: A0, A14, A1, A11, B3, B6, B5, C1 to C16",
+  4: "step 4's: A0, A14, A1, A11, C1, C2, C14, D1 to D17",
+  "5a": "step 5a's: E0 to E10",
+  "5b": "step 5b's: D1, F1 to F14, F0, G1, G2",
+  6: "step 6's: D1, F5, E9, H0 to H15, H2L, H0M, HB0, HB2 to HB5, HB7, HB9 to HB12, HBN, HB2L, HF1 to HF5",
 };
 
-function usageOf(step: 0 | 1 | 2 | 3 | undefined): string {
-  return step === 3 ? STEP3_USAGE : step === 2 ? STEP2_USAGE : step === 1 ? STEP1_USAGE : STEP0_USAGE;
+function usageOf(step: 0 | 1 | 2 | 3 | 4 | undefined): string {
+  return step === 4 ? STEP4_USAGE : step === 3 ? STEP3_USAGE : step === 2 ? STEP2_USAGE : step === 1 ? STEP1_USAGE : STEP0_USAGE;
 }
 
 /**
  * Reads the command's arguments; paths resolve against `cwd` (the package folder under pnpm).
- * Throws `SyntaxError` on anything else: an unknown flag, a step other than 0, 1, 2 and 3, or a flag
- * of another step. `--arms` is checked against the step's own list (`runIdsOf`), whatever order
- * `--step` and `--arms` come in; at step 3 an arm whose petition is not in contracts is refused with
- * its reason (`armRefusal`; none since P17, E4b, which C14 waited on).
+ * Throws `SyntaxError` on anything else: an unknown flag, a step other than 0, 1, 2, 3, 4, 5a, 5b and
+ * 6 (`--step 5a`, `5b` and `6` have their own parsers, `parseStep5Args` and `parseStep6Args`), or a
+ * flag of another step. `--arms` is checked against the step's own list (`runIdsOf`), whatever order
+ * `--step` and `--arms` come in; at steps 3 and 4 an arm whose petition is not in contracts is
+ * refused with its reason (`armRefusal`: none at step 3 since P17, E4b; every D arm at step 4 until
+ * P6, P7 and P8 are in contracts). `--part1` is step 3's and step 4's flag.
  */
-export function parsePocketArgs(argv: readonly string[], cwd: string = process.cwd()): PocketArgs | Step1Args | Step2Args | Step3Args {
-  let step: 0 | 1 | 2 | 3 | undefined;
+export function parsePocketArgs(argv: readonly string[], cwd: string = process.cwd()): PocketArgs | Step1Args | Step2Args | Step3Args | Step4Args | Step5Args | Step6Args {
+  const stepAt = argv.indexOf("--step");
+  const stepValue = stepAt < 0 ? undefined : argv[stepAt + 1];
+  if (stepValue === "5") throw new SyntaxError(STEP5_SPLIT_REFUSAL);
+  if (stepValue === "5a" || stepValue === "5b") return parseStep5Args(stepValue, argv, cwd);
+  if (stepValue === "6") return parseStep6Args(argv, cwd);
+  let step: 0 | 1 | 2 | 3 | 4 | undefined;
   let writeFiled: string | undefined;
   let out: string | undefined;
   let armList: string[] | undefined;
@@ -180,6 +533,7 @@ export function parsePocketArgs(argv: readonly string[], cwd: string = process.c
   let digests = false;
   let m2 = false;
   let part1 = false;
+  let probes = false;
   let seedSet: SeedSet | undefined;
   let report: string | undefined;
   const armFlags: string[] = [];
@@ -199,10 +553,10 @@ export function parsePocketArgs(argv: readonly string[], cwd: string = process.c
         break;
       case "--step": {
         const v = value();
-        if (v !== "0" && v !== "1" && v !== "2" && v !== "3") {
-          throw new SyntaxError(`ADR-089: steps 0, 1, 2 and 3 are built (step 0's measurements and filing, step 1's arms, step 2's arms, step 3's arms); --step ${v} is not`);
+        if (v !== "0" && v !== "1" && v !== "2" && v !== "3" && v !== "4") {
+          throw new SyntaxError(`ADR-089: steps 0, 1, 2, 3, 4, 5a, 5b and 6 are built (step 0's measurements and filing, the arms of steps 1 to 4, steps 5a and 5b, and step 6's open gate and arms harness); --step ${v} is not`);
         }
-        step = v === "0" ? 0 : v === "1" ? 1 : v === "2" ? 2 : 3;
+        step = v === "0" ? 0 : v === "1" ? 1 : v === "2" ? 2 : v === "3" ? 3 : 4;
         break;
       }
       case "--write-filed":
@@ -246,6 +600,9 @@ export function parsePocketArgs(argv: readonly string[], cwd: string = process.c
         part1 = true;
         step3Only.push(arg);
         break;
+      case "--probes":
+        probes = true;
+        break;
       case "--seed-set": {
         const v = value();
         if (v !== "1" && v !== "2") throw new SyntaxError(`--seed-set takes 1 or 2; ${v} is not`);
@@ -261,23 +618,36 @@ export function parsePocketArgs(argv: readonly string[], cwd: string = process.c
         throw new SyntaxError(`unknown argument ${arg} (${usageOf(step)})`);
     }
   }
-  if (step === undefined) throw new SyntaxError(`--step is required: ${STEP0_USAGE}; ${STEP1_USAGE}; ${STEP2_USAGE}; ${STEP3_USAGE}`);
+  if (step === undefined) throw new SyntaxError(`--step is required: ${STEP0_USAGE}; ${STEP1_USAGE}; ${STEP2_USAGE}; ${STEP3_USAGE}; ${STEP4_USAGE}`);
+  if (probes && step !== 4) throw new SyntaxError(`--probes: step 4's flag, not step ${String(step)}'s (${usageOf(step)})`);
   if (step === 0) {
     if (armFlags.length > 0) throw new SyntaxError(`${armFlags.join(", ")}: step 1's and step 2's flags, not step 0's (${STEP0_USAGE})`);
     if (step2Only.length > 0) throw new SyntaxError(`${step2Only.join(", ")}: step 2's flag, not step 0's (${STEP0_USAGE})`);
-    if (step3Only.length > 0) throw new SyntaxError(`${step3Only.join(", ")}: step 3's flag, not step 0's (${STEP0_USAGE})`);
+    if (step3Only.length > 0) throw new SyntaxError(`${step3Only.join(", ")}: step 3's and step 4's flag, not step 0's (${STEP0_USAGE})`);
     return { step, ...(writeFiled === undefined ? {} : { writeFiled }), ...(out === undefined ? {} : { out }) };
   }
   const usage = usageOf(step);
   if (step0Only.length > 0) throw new SyntaxError(`${step0Only.join(", ")}: step 0's flag, not step ${String(step)}'s (${usage})`);
   if (step !== 2 && step2Only.length > 0) throw new SyntaxError(`${step2Only.join(", ")}: step 2's flag, not step ${String(step)}'s (${usage})`);
-  if (step !== 3 && step3Only.length > 0) throw new SyntaxError(`${step3Only.join(", ")}: step 3's flag, not step ${String(step)}'s (${usage})`);
+  if (step !== 3 && step !== 4 && step3Only.length > 0) throw new SyntaxError(`${step3Only.join(", ")}: step 3's and step 4's flag, not step ${String(step)}'s (${usage})`);
   for (const a of armList ?? []) {
     if (!isRunIdOf(step, a)) throw new SyntaxError(`--arms: ${a} is not an arm (${ARMS_NAMED[step]})`);
-    const refusal = step === 3 ? armRefusal(a) : undefined;
+    const refusal = step === 3 || step === 4 ? armRefusal(a) : undefined;
     if (refusal !== undefined) throw new SyntaxError(`--arms: ${a} is not playable: ${refusal}`);
   }
   const arms = armList as ArmId[] | undefined;
+  if (probes) {
+    const others = [arms && "--arms", seedSet && "--seed-set", digests && "--digests", part1 && "--part1"].filter((x): x is string => typeof x === "string");
+    if (others.length > 0) throw new SyntaxError(`--probes plays step 4's probes only; it takes --shard, --cache, --report and --out (not ${others.join(", ")})`);
+    return {
+      step: 4,
+      probes: true,
+      ...(shard === undefined ? {} : { shard }),
+      ...(cache === undefined ? {} : { cache }),
+      ...(report === undefined ? {} : { report }),
+      ...(out === undefined ? {} : { out }),
+    };
+  }
   if (digests) {
     const others = [arms && "--arms", shard && "--shard", cache && "--cache", seedSet && "--seed-set", report && "--report", m2 && "--m2", part1 && "--part1"].filter((x): x is string => typeof x === "string");
     const what =
@@ -285,7 +655,9 @@ export function parsePocketArgs(argv: readonly string[], cwd: string = process.c
         ? "plays only the golden 50 a league under A1 to A4"
         : step === 2
           ? "plays only the bases' golden folds (Q-3)"
-          : "plays only the golden 50 a league under every playable C arm, A1, A5, A11 and B1 to B7 (R-1)";
+          : step === 3
+            ? "plays only the golden 50 a league under every playable C arm, A1, A5, A11 and B1 to B7 (R-1)"
+            : "plays only the golden 50 a league under D1 to D17 and the re-played bases (R-1)";
     if (others.length > 0) throw new SyntaxError(`--digests ${what}; it takes --out and nothing else (not ${others.join(", ")})`);
     if (out === undefined) throw new SyntaxError("--digests writes its folds to --out <file>");
     return { step, digests: true, out };
@@ -302,10 +674,11 @@ export function parsePocketArgs(argv: readonly string[], cwd: string = process.c
       ...(out === undefined ? {} : { out }),
     };
   }
-  if (step === 3) {
+  if (step === 3 || step === 4) {
     if (part1) {
       const others = [shard && "--shard", report && "--report", out && "--out"].filter((x): x is string => typeof x === "string");
-      if (others.length > 0) throw new SyntaxError(`--part1 runs part 1's build check only; it takes --arms, --cache and --seed-set (not ${others.join(", ")})`);
+      const what = step === 3 ? "part 1's build check" : "step 4's build checks";
+      if (others.length > 0) throw new SyntaxError(`--part1 runs ${what} only; it takes --arms, --cache and --seed-set (not ${others.join(", ")})`);
       return {
         step,
         part1: true,
@@ -445,10 +818,15 @@ export function emptyGuardFold(): GuardFold {
   return Object.fromEntries(THROW_CLASSES.map((c) => [c, { aimedByBin: RELEASE_BINS.map(() => 0), interceptions: 0, completions: 0 }])) as GuardFold;
 }
 
-export function foldGuardGame(fold: GuardFold, events: readonly MatchEventEnvelope[], tunables: Tunables): void {
+/**
+ * Adds a game's aimed throws to the guard fold by class. `classify` is the guard rule's class view
+ * (`guardAm1.ts`'s `guardClassifier`): `throwClassOf` by default, as steps 0 to 4 read, or step 5's
+ * `throwClassOfS5` under AM-8.
+ */
+export function foldGuardGame(fold: GuardFold, events: readonly MatchEventEnvelope[], tunables: Tunables, classify: ThrowClassifier = throwClassOf): void {
   for (const d of dropbacksOf(events)) {
     if (!isAimed(d) || d.throwTick === undefined) continue;
-    const cell = fold[throwClassOf(d, tunables).cls];
+    const cell = fold[classify(d, tunables).cls];
     const label = releaseBinOf(d.throwTick);
     const i = RELEASE_BINS.findIndex((b) => b.label === label);
     cell.aimedByBin[i] = (cell.aimedByBin[i] ?? 0) + 1;
@@ -582,6 +960,9 @@ export function baseArm(input: BaseArmInput): ArmReport {
 export const PR33_STATE = "OPEN" as const;
 
 /** A JSON round trip: plain data only (a Map or an undefined field cannot reach the filing). */
+/** `--after-owner` names the owner's word by its time: an ISO 8601 UTC timestamp (code-tests F14, fidelity F-14). */
+export const AFTER_OWNER_FORM = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z$/;
+
 export function sanitize(value: unknown): JsonValue {
   return JSON.parse(JSON.stringify(value)) as JsonValue;
 }
@@ -944,6 +1325,26 @@ export async function pocketCommand(argv: readonly string[]): Promise<void> {
   const log = (line: string): void => {
     process.stderr.write(`${line}\n`);
   };
+  if (typeof args.step === "string") {
+    if (args.reselect === true) {
+      // R-7's second process loads only the recomputation (reselectCommand.ts), never selection.ts.
+      const { reselectFromFile } = await import("./reselectCommand.js");
+      const { AMENDMENTS_PATH } = await import("./amendments.js");
+      const pkg = fileURLToPath(new URL("../..", import.meta.url));
+      process.stdout.write(`${reselectFromFile(args.from!, resolve(pkg, FILED_PATH), resolve(pkg, AMENDMENTS_PATH), undefined, args.firstPass).join("\n")}\n`);
+      return;
+    }
+    // Step 5's harness (step5.ts, which loads step4.ts) is loaded only for step 5.
+    const { step5Command } = await import("./step5.js");
+    await step5Command(args, log);
+    return;
+  }
+  if (args.step === 6) {
+    // Step 6's gate and harness (step6.ts) are loaded only for step 6; the gate is open in this build (pocket-1.s6 recorded).
+    const { step6Command } = await import("./step6.js");
+    await step6Command(args, log);
+    return;
+  }
   if (args.step === 1) {
     // Step 1's harness (step1.ts) is loaded only for step 1. Step 0 does load arms.ts (isRunIdOf,
     // for --arms), but the arm table and the design bundle are built only on first use (review NPC-5).
@@ -961,6 +1362,12 @@ export async function pocketCommand(argv: readonly string[]): Promise<void> {
     // Step 3's harness (step3.ts, which loads step1.ts and step2.ts) is loaded only for step 3.
     const { step3Command } = await import("./step3.js");
     await step3Command(args, log);
+    return;
+  }
+  if (args.step === 4) {
+    // Step 4's harness (step4.ts, which loads step3.ts) is loaded only for step 4.
+    const { step4Command } = await import("./step4.js");
+    await step4Command(args, log);
     return;
   }
   const filing = args.writeFiled === undefined ? undefined : openFiling(args.writeFiled);

@@ -285,6 +285,670 @@
         "P17": "P17's doc text names the pair label: under shape L the ticks draw their jitter on <rusherId>:late and <toucherId>:late:<rusherId>",
         "filedBefore": "C14, step 3's only arm on shape L; shape L stays refused in play until P17's doc text is in contracts (E4b), when the engine's late block and calibration's late-tick check take the pair label"
       }
+    },
+    {
+      "id": "AM-6",
+      "name": "the guard at step 4: the design, its pricing arm and the motion alone against step 3's arms",
+      "filedBeforeStep": "4",
+      "steps": ["4"],
+      "supersedes": ["guard.mix", "guard.byClass", "s4.motion.int"],
+      "untouched": ["acc.intGuard", "s5a.int"],
+      "defaults": ["D9", "D28"],
+      "adrLines": [1306, 1308, 1036],
+      "cites": [928, 944, 1287, 1159, 1053],
+      "record": "ADR-089 Appendix H, H.8",
+      "reason": "AM-1 (Appendix F, F.11) reads the guard at steps 2 to 10 against the previous step's arm and requires each later step's map filed as a named entry before that step's arms run; this is step 4's. It maps the arms that can become the game and the arm the design prices alone on interceptions: the design (D1) against step 3's design (C1), its pricing arm (D2) against step 3's pricing arm (C2), and the motion alone on the pricing build (D6) against C2, because §8 prices the motion alone at step 4 (ADR-089:1287) and §6.4 puts its predictions on the pricing arm (ADR-089:1036). AM-1 left s4.motion.int to an entry filed before step 4 naming its base: its base is C2, and it is D6's league-wide reading under this rule, so the clause and the guard cannot disagree on one pair; its filed reading is printed beside. The release clock is the arm's own, as §8 files it: both mixes on the arm's rate table. A motion throw leaves at most 0.4725 s after its decision tick, so it never changes release bin; reading the base on tick-aligned rates and the arm on raw rates would add 0.18 to 0.23 points of allowance on an unchanged mix, which the sim cannot earn, so that reading is printed beside and never graded. Every other arm is information or contrast and is printed beside, unguarded. With nothing changed this map stops the step by chance about 13% of the time (47% if every arm were graded).",
+      "ownersWord": null,
+      "rule": {
+        "base": "previousStepArm",
+        "pricingBase": "previousStepPricingArm",
+        "bases": {
+          "4": { "D1": "C1", "D2": "C2", "D6": "C2" }
+        },
+        "laterBases": "filed as a named entry before that step's arms run",
+        "gradedArms": "every arm in the step's map",
+        "replayMustEqualPreviousRecords": true,
+        "allowance": "filed",
+        "se": "binomialIndependent",
+        "statistic": "pooledZ",
+        "seedSets": [1, 2],
+        "zLeague": 2.0,
+        "zClass": 3.0,
+        "breachIf": "greaterThan",
+        "zSetSE0": 0,
+        "classes": "GUARD_CLASSES",
+        "reportedSplits": { "DESPERATION": ["DIRTY", "CLEAN"] },
+        "dirtyPocket": "lastStatusAtOrBeforeRelease",
+        "onCompositionClassBreach": ["DESPERATION", "CHECKDOWN"],
+        "reportFiledReading": true,
+        "reportMinimumExcess": true,
+        "reportPairedSE": true,
+        "cumulative": { "design": "A0", "pricing": "A14", "graded": false },
+        "acceptedState": { "design": "A1", "pricing": "A11", "fromStep": "3", "graded": false }
+      }
+    },
+    {
+      "id": "AM-7",
+      "name": "step 4: the arms the clauses read, the hit construct, the tilts' reading and the chosen values",
+      "filedBeforeStep": "4",
+      "steps": ["4"],
+      "supersedes": ["s4.tilt.pushBlocked", "s4.tilt.freeRun", "s4.tilt.behindNever"],
+      "untouched": ["s4.contact.flat.sack", "s4.contact.gen.sack", "s4.contact.pressure", "s4.contact.hitOrSack", "s4.contact.gen.share", "s4.contact.flat.share", "s4.motion.hits", "s4.motion.curveRises", "s4.falsifier.ratingProbes", "s4.falsifier.release", "s4.reading", "s4.sackerMix.edge", "s4.sackerMix.interior", "s4.bRange", "s4.sackCredit", "s4.qbHitFields"],
+      "defaults": ["D11", "D14", "D21", "D34"],
+      "adrLines": [1036, 1040, 1041, 1042, 1043],
+      "cites": [647, 653, 659, 672, 692, 696, 698, 928, 944],
+      "record": "ADR-089 Appendix H, H.9",
+      "reason": "Step 4's twenty clauses name their arms in words only, and three of them read a direction with no population or noise rule. This entry files, before any step-4 arm runs, which arm each clause reads, how a hit is counted, how the tilts are read, the thresholds of the two falsifiers, and the values the design leaves CHOSEN; it moves no band, word or pin. The tilt clauses gain a population, a count floor and a noise line, so they are superseded for that and nothing else.",
+      "ownersWord": null,
+      "rule": {
+        "readings": {
+          "s4.contact.arm": "D3: contact alone, untilted, on today's line at today's quarterback clock (A0's settings plus the contact block, kind T: today's movement and clock, the stem and count read as A0 plays them, approach labelled by shape S's rows over today's facts), against A0. The band's basis, pkA's contest-alone arm, ran on today's line at today's clock (release 1.264 s). D4, the same on A14 (the stand-in hold), is printed beside; on it the band is out of reach by construction (A14's sacks are 34.84 to 47.93 before contact).",
+          "s4.motion.arm": "D6: the motion alone on the pricing build (C2 plus throwExec.motion), against C2, for s4.motion.hits and s4.motion.curveRises (s4.motion.int under AM-6); D5 (the motion alone on C1) against C1, and D1 and D2 against their bases, printed beside. §6.4: 'Prediction, on the pricing arm.'",
+          "s4.curve.weights": "the curve's own denominator, aimed throws per bin; attempt-weighted printed beside. On a motion arm raw bins equal decision bins (rho at most 0.4725 s).",
+          "hitConstruct": "V1-42 per dropback, keyed on the play's stamp: under pocket-1.s4 a sack or a QB_HIT of any phase on a play ending in a pass attempt, each dropback once; under every earlier stamp the legacy stand-in. QB_HIT ARRIVAL is written under either step-4 block; on every s4 arm the stand-in's dropbacks equal those with a QB_HIT ARRIVAL or SHED or a sack (a build check). A QB_HIT SACK is its sack's own record and adds nothing (a sack ends in no pass attempt, and the sack already counts once); the folds count it in QB_HIT by phase and tie it to its RUSHER_SACKS contest. P7 as granted has four phases (ARRIVAL, THROWING, SHED, SACK) where §7's row lists three: SACK widened by name at the guardian's pre-review (G-6).",
+          "s4.tilt.reading": "Arms D9 (PUSH or BLOCKED), D10 (free-run clock) and D11 (BEHIND or NEVER), each one tilt alone, against D8 (contact alone on C2, untilted). Population: first rated :contest CHECKs whose rusher is of the class; :contest2 excluded. One reading per clause: both leagues and both seed sets summed, sacks per contact tilted minus untilted, with its binomial SE. Against its direction only when beyond 2 SE the wrong way; fewer than 30 contacts in the class on either side is unreadable, reported and never passed; per league and per set printed beside. The margin's direction is a unit proof (exact). Every s4 fold reads an arrival_contest's band, never its tier or margin: tier is the ladder's tier of the margin, independent of b, so at b other than 5 (D15, D16) and on :contest2 a tier can disagree with its band.",
+          "s4.tilt.freeRun.key": "AM-2's freeRunKey (D19's three origins by band, and the untouched exchange); the label-only count printed beside.",
+          "D21.touched": "the late block's continuous breaking time (S) or crossing time (L) plus his travel, as filed; AM-2's 'beat tick' describes the published etaTick. Under S the beat's T is read on the beat's own tick only; a win built on another tick (none under S as built) would read the grid time, and since no published fact names the beat's tick a run cannot count it, so the unit proof is the check. Under L a late block won on its first engaged tick starts its crossing from m = 0 (the late clock's own start, as the snap is the block clock's; D17 only), and a crossing the interpolation does not place inside (t - 0.5, t] reads the win's tick t, not the interval's low end (unreachable while a margin of 15 wins on its tick; a unit proof at both ends). On D14 (the half-second reading, information only) every contactSeconds is the grid time, as P7's text says.",
+          "contactOrder": "contacts on a held ball resolve in the half-second grid's order (etaTick, the priority alignment, the lower PlayerId); contactSeconds orders only the motion's race, compared in whole milliseconds; a threat not ARRIVED on the grid at decision tick t hits inside the motion when its contact time is at most t + rho. releaseSeconds is published in whole milliseconds (P8's text), the race's unit; contactSeconds is published as computed. The grid order's alignment step names the priority alignment only: with two alignments, two different ones always include it, so the lower PlayerId breaks every remaining tie, as nearestThreat does. After a shed the threat list is rebuilt from the matchups as they stand after this tick's line battle, so a man who won his rep on this tick joins it (§4.5 item 6's 'rebuilt after any shed', read at the shed's tick); legacy, s1 to s3 and the motion alone keep the tick's list.",
+          "chosen": "rho0 0.3 s and rho_d 400 (rho 0.2275 to 0.4725 s; 0.325 at the flat league's 60); one tilt, strongest first: BEHIND or NEVER over a seen PUSH or BLOCKED over the free-run clock (NEVER over the engaged tilt is the design's); BEHIND is an ARC threat live when the quarterback steps up, from that STEP_UP on; a PUSH shed is 1.0 s on his existing threat with no new die; a contact's class is its strongest, and an arm with that class's tilt off plays it untilted, never under a weaker class's tilt (the classes partition the contacts, as s4.tilt.reading's population does); one THROWING QB_HIT a throw, the earliest; a QB_HIT SACK right after each RUSHER_SACKS contest, naming it by rollRef, and none on a sack with no contest (an escape caught, the horizon coverage sack, the motion alone). The dials' bounds are refusals, not choices: rho at least 0 and below one tick step (0.5 s) over the whole rating scale, b whole, tilt sizes at least 0, shed delays on the tenth, a second-arrival target from 0 to 100; the engine refuses them and calibration restates them (assertStep4Dials). The engine refuses a step-4 bundle at the top of each pass play, before that play's first die (a kickoff or run before the first pass play draws its dice, then the game throws and no stream escapes); calibration refuses before any game.",
+          "motionReach": "openness and clock runoff read at the decision tick; throwaways leave on their tick with no motion; no motion after an escape. The interception rules see the motion only through the IMMEDIATE accuracy row on a hit throw.",
+          "contestChangesThrows": "a shed lets him throw a ball that today is a sack, against §4.5's and §8's 'the contest changes no throw'; reported, with AM-6's declared prints.",
+          "secondArrivalOff": "D12: every arrival a rated :contest, keyed by tick and rusher. With it on, a :contest2 CHECK's target is the second arrival's (15) and its margin is roll.total minus that target, RUSHER_SACKS at margin 1 or more (16 or more on the die), where a :contest's target is b and RUSHER_SACKS is margin b or more; the folds read the band.",
+          "s4.falsifier.release": "release 40 against 80 on the flat league (every player; only a quarterback reads it), on D6's bundle, both seed sets; THROWING hits per 100 aimed throws; measurable means the difference (80 less 40), both seed sets summed, beyond 2 SE in its direction (more release, fewer hits), the SE being AM-1's independent binomial SE over aimed throws, the paired SE and each set printed beside. A paired gen probe (the home side's quarterback raised in every game, clamped at 99) printed beside.",
+          "s4.falsifier.ratingProbes": "exact at the contest for every b and tilt, and on a play-level probe replaying one contest with one rating raised; game-level paired probes printed with their SE (every quarterback's strength or agility, or every defense's four rushers' tackling or speed, raised 30); speed's effect on arrival printed separately; a rating falsifier NOT JUDGED is a structural failure.",
+          "seedSets": "bands graded on seed set 1 with set 2 beside, as at step 3; a band in on one set and out on the other is reported as split; directions as s4.tilt.reading; the guard as AM-6.",
+          "missRule": "no s4 clause is a miss-rule row; a miss is a failed prediction with both sets; no D31 class is printed. A falling curve records default D1's fallback at step 4 for step 5b's selection."
+        }
+      }
+    },
+    {
+      "id": "AM-8",
+      "name": "the guard at step 5: the clean-pocket build against the s4 clean bench, the checklist on the league against step 4's design, and the clock alone",
+      "filedBeforeStep": "5a",
+      "steps": ["5a", "5b"],
+      "supersedes": ["guard.mix", "guard.byClass", "s5a.int"],
+      "untouched": ["acc.intGuard", "guard.onTheRun.clean", "guard.onTheRun.pressured", "guard.removedClass"],
+      "defaults": ["D9", "D28"],
+      "adrLines": [1306, 1308, 1053],
+      "cites": [945, 946, 1049, 1051, 1159, 1287],
+      "record": "ADR-089 Appendix I, I.10",
+      "reason": "AM-1 (Appendix F, F.11) reads the guard at steps 2 to 10 against the previous step's arm and requires each later step's map filed as a named entry before that step's arms run; this is step 5's, for both halves. At 5a the arms run on the clean bench, which step 4 never played, so the base is the step-4 build on that bench (E0), played fresh and twice in separate processes with identical stream digests; its decisions reproduce step 0's bench exactly and its release adds the motion. The graded 5a pair is the build that can become the game, pocket-1.s5a on the bench (E9), against E0, on both leagues. At 5b the map prices the checklist where throws on the run have a base, pocket-1.s5a on the league (F5) against step 4's design (D1), and the clock alone, the selection's winner restamped (F0) against F5; when F0's dials equal F5's (the winner is S theta 11) that pair compares a build with itself and is skipped by rule. AM-1 left s5a.int to an entry filed before 5a naming its base: its base is E0 and it is E9's by-class reading under this rule, so the clause and the guard cannot disagree on one pair; its filed reading is printed beside. Section 8 says each change is priced at its step under the guard: the checklist and the floor are priced at 5a on the bench and at 5b on the league, the clock at 5b; the alone arms (E1 to E8, E10) are printed beside, unguarded. This entry files step 5's class view, one classifier applied to both sides of every step-5 pair (steps 1 to 4 keep theirs, so their re-grades do not move): CLEAN_EXPIRY is an aimed throw, not on the run, not a CHECKDOWN decision, whose last pocket status at or before the decision is CLEAN, whose best read at the decision is below the normal bar and at 30 or more. On E0 and D1 these are today's clean desperation throws with someone at 30 or more, the very situation D23 changes, so D23's class has a like-for-like base; E0's clean desperation throws with best below 30 stay DESPERATION's clean part and are the removed class (s5a.removedClass). ON_THE_RUN has no base on the bench: it is reported at 5a against the real out-of-pocket rates (2.11% clean, 3.25% pressured) and graded at 5b on F5 against D1, which has escapes. The release clock is each arm's own, raw seconds on both sides. With nothing changed, this map stops the step by chance about 14% of the time (13.9%; 9.3% when F0 against F5 is skipped), less on shared seeds: computed before filing as AM-6's figure was, with AM-1's statistic, step 4's records for D1 and the measured s4 clean bench for E0 standing in for step 5's, on the classes step 5's view scores; I.10 gives the method. A breach stops the step and goes to the owner with both seed sets (D9).",
+      "ownersWord": null,
+      "rule": {
+        "base": "previousStepArm",
+        "pricingBase": "previousStepPricingArm",
+        "bases": {
+          "5a": { "E9": "E0" },
+          "5b": { "F5": "D1", "F0": "F5" }
+        },
+        "laterBases": "filed as a named entry before that step's arms run",
+        "gradedArms": "every arm in the step's map",
+        "replayMustEqualPreviousRecords": true,
+        "freshBases": {
+          "E0": "no earlier record holds the s4 clean bench: played fresh and twice in separate processes, identical stream digests required, both sets, both leagues"
+        },
+        "skipEqualDials": true,
+        "classView": "S5",
+        "allowance": "filed",
+        "se": "binomialIndependent",
+        "statistic": "pooledZ",
+        "seedSets": [1, 2],
+        "zLeague": 2.0,
+        "zClass": 3.0,
+        "breachIf": "greaterThan",
+        "zSetSE0": 0,
+        "classes": "GUARD_CLASSES",
+        "reportedSplits": {
+          "DESPERATION": ["DIRTY", "CLEAN"],
+          "PROGRESSION": ["AFTER_CLEAN_MOVE", "OTHER"],
+          "CLEAN_EXPIRY": ["AFTER_CLEAN_MOVE", "OTHER"],
+          "ON_THE_RUN": ["CLEAN_BREAKOUT", "PRESSURED"]
+        },
+        "dirtyPocket": "lastStatusAtOrBeforeRelease",
+        "onCompositionClassBreach": ["DESPERATION", "CHECKDOWN"],
+        "reportFiledReading": true,
+        "reportMinimumExcess": true,
+        "reportPairedSE": true,
+        "cumulative": { "design": "A0", "pricing": "A14", "graded": false },
+        "acceptedState": { "design": "A1", "pricing": "A11", "fromStep": "3", "graded": false }
+      }
+    },
+    {
+      "id": "AM-9",
+      "name": "step 5a: the clean-pocket checklist and the drop floor as built, the fit rule for the three deltas, and the readings of the 5a clauses",
+      "filedBeforeStep": "5a",
+      "steps": ["5a"],
+      "supersedes": ["s5a.under1", "s5a.over35", "s5a.cleanOuts"],
+      "untouched": ["s5a.release", "s5a.cleanScramble", "s5a.completion", "s5a.checkdown", "s5a.laterRead", "s5a.nobodyOpen", "s5a.cleanExpiryBar", "s5a.oneCleanMove", "s5a.removedClass", "s5a.cleanThrowaway", "s5a.intLeague", "s5a.reset", "s10.dial.deltas", "s10.fittingOrder"],
+      "defaults": ["D23", "D25", "D26", "D27", "D33"],
+      "adrLines": [1049, 1051, 1053, 1124],
+      "cites": [186, 194, 197, 709, 713, 714, 715, 716, 717, 718, 719, 736, 747, 1128],
+      "record": "ADR-089 Appendix I, I.11",
+      "reason": "Step 5a's clauses name the build in words, and the filing gives the fit only its target and its bench (s10.dial.deltas, fittingOrder step 1): no grid, no loss, no league, no seed set, no tie rule. This entry files, before the fit or any 5a arm runs, how the checklist and the floor are read where the design leaves a choice, the one fit rule, the arm each clause reads, the readings of three clauses whose real side is a window sum or a different construct, and what a 5a miss means. It moves no band and no word; the three superseded clauses are superseded for their reading and nothing else.",
+      "ownersWord": null,
+      "rule": {
+        "readings": {
+          "s5a.arm": "E9 (pocket-1.s5a on the clean bench: the checklist joint, the drop floor, the reset 1.0 s and the fitted deltas) against E0 (pocket-1.s4 on the clean bench, the s4 recipe), both leagues, both seed sets. Graded: s5a.cleanScramble, s5a.completion and s5a.int (AM-8). Every other s5a clause reported on E9 with E0 beside. The alone arms E1 to E8 and E10 are information.",
+          "cleanExpiry": "A clean expiry is a tick at which, under the block, his count is spent (tick at or past the play's budget) or his reads are spent (readsUsed at maxReads), the tick is at or past his drop floor, he is not forced, he has not escaped, and the pocket status is CLEAN (item g). It is never before the floor. Its trigger is recorded as count or reads.",
+          "d23": "On a clean expiry with nobody at the normal bar (50, 55 or 45 by read system): today's checkdown look, then the candidates cut to men at 30 or more and today's decision roll; the desperation branch at 25 is not taken; nobody at 30 goes to the pick. Item a (anyone at the normal bar throws) is today's, rank push included. After a clean break-out the desperation throw at 25 is not taken either; the normal-bar throw on the run stays.",
+          "d23.proofScope": "s5a.cleanExpiryBar's proof (S-1) covers every THROW decided from the D23 pool and every throw after a clean break-out; item a's normal-bar throws, rank push included, are out of its scope, because the design keeps item a as today's; rank-pushed throws below 30 after a clean expiry or break-out are printed beside.",
+          "cleanPick": "The one ranked pick on a clean expiry (D27): MOVE when offered (no clean move used this play, step-ups under stepUp.maxPerPlay 2, the climb lane open by step 3's FRONT rule) and ESCAPE; appeals by today's appealFrom at the tick's urgency, which is 0 on a CLEAN tick and asserted so; ESCAPE gains noClimbLaneBonus 20 when the lane is shut; today's band die and rank clamp, one d100 on movement/t<tick>:clean, a pocket_movement CHECK. With one option offered the die is still rolled, as today's pick always rolls; with none, today's path runs and no die is drawn.",
+          "cleanHold": "No clean HOLD and no in-pocket clean throwaway: on a clean expiry the pick always acts. A HOLD before the floor (a floor wait), the escape's CONTAINED HOLD and ticks on the run are not clean HOLDs; they are counted apart.",
+          "oneCleanMove": "MOVE is offered at most once a play. A clean move is today's forced climb in full (QB_DECISION STEP_UP, every live man into liveAtStepUp, edge threats delayed 1.0 s, one tick), then the read list restarts at the first read and the budget becomes the move tick plus one tick step plus the reset, rounded to the tick. A second clean expiry offers ESCAPE only.",
+          "reset": "1.0 s, CHOSEN by D33 and never fitted. E10 (reset 0) against E9 reports it alone; no band is filed.",
+          "bump": "Item d's window bump (D25), openness only: each read-order receiver past his break whose contest position at the move is TRAILING gains 10 and EVEN gains 5 (IN_FRONT nothing; route.opennessGainPerTick 5 times the contest burst 2, 1, 0), for the rest of the play, added inside the decayed openness before the clamp, so reads, the checkdown look, the throw's openness, the catch, the passing lane and the scramble's frozen base all see it, and a misread's delta cancels it. It never writes contestPosition and draws no die.",
+          "breakOut": "ESCAPE at 5a is today's escape roll on movement/t<tick>:scramble with today's terms (urgency 0, asserted; the edge-threat penalty as today on the league): ESCAPED is today's scramble; CONTAINED the escape's own HOLD; CAUGHT today's caught-escape sack (on the bench nobody is eligible, so a sack with no sacker). No drill, no side terms, no out-of-pocket throwaway (step 6). After CONTAINED he may break out again at a later clean expiry; repeated attempts a play are reported. The deadline pick is not built (step 6).",
+          "floor": "The drop floor, CHOSEN (§4.6): by the first read's depth class, QUICK 1.0 s, SHORT 1.5 s, INTERMEDIATE and DEEP 2.0 s. A screen (first read's declared airYards below 0: BUBBLE_NOW and RB_SLIP_SCREEN today) has none. 'The earliest non-screen release' is read as a physical drop: before the floor no aimed pocket throw is decided and no checkdown look is taken, pressured or clean; a pressured must-act before the floor goes to today's movement pick. Throws on the run are not bound. Every pocket throwaway already waits for 2.0 s, so the floor never binds one. E2 prices the floor on the bench and F5 against D1 on the league.",
+          "bench": "The s5 clean bench is the s4 recipe with the step-5 block. Under it the bench's proof that sacks are 0 is restated: a caught clean break-out is a sack with no sacker and is counted as the coverage-sack row; no status above CLEAN and no ARRIVED remain the check (S-6).",
+          "stampReads": "Raw releaseSeconds (tick where absent) and the V1-42 hit construct are read for every stamp from pocket-1.s4 on (pocket-1.s5a and pocket-1.s5b included), never by the exact name pocket-1.s4.",
+          "fit": "See fit.* below: one rule, filed before the fit runs, and the only dials fitted at 5a.",
+          "fit.dials": "qb.readSystem.HALF_FIELD.budgetDeltaSeconds, FULL_FIELD and CONCEPT, and nothing else. Today -0.5, +1.0 and -1.0 s.",
+          "fit.grid": "Offsets from today's values, -1.5 to +3.0 s in 0.25 s steps (19 values). Run k sets all three deltas to today's plus offset k. CHOSEN, asymmetric on purpose: E0's clean release sits under the target mean and its window mass is too heavy near 1.0 s and too light near 3.0 s, so the grid reaches further up than down; that reason is the fit target itself. Never widened; a winner on an edge is reported as on the edge.",
+          "fit.target": "ADR-089:194, the clean attempts row, 11 windows (t - 0.25, t + 0.25] for t = 0.5 to 5.0 by 0.5, the last '> 5.25': 0.5, 5.8, 14.3, 26.2, 23.4, 15.5, 7.9, 3.1, 1.2, 0.8, 1.1 percent, which sum to 99.8 as printed and are renormalized to 100. A release at or under 0.25 s counts in the first window (none is expected; the count is printed).",
+          "fit.population": "Every aimed THROW on the clean bench, in the pocket and on the run, binned on THROW.releaseSeconds, or on its tick where it has none (throws after an escape); keyed to its read system by PLAY_START's readSystem. Runs and sacks are not attempts. The s5 bench has no throwaway (asserted).",
+          "fit.bench": "The s5a bench build without the fitted deltas (E8: the checklist joint, the floor, the reset 1.0 s), the generated league, seed set 1 (D6's order), caller v7, on step 4's clock. Flat cannot identify a delta (one budget per system, a step response) and is played only at the fitted values, as is seed set 2.",
+          "fit.method": "The 19 runs give per-system window counts h_s(g). For every (a, b, c) on the grid (6,859 combinations) the estimate sums h_HALF(a) + h_FULL(b) + h_CONCEPT(c), normalizes to percent, and scores the loss: the sum over the 11 windows of (sim - real)^2, in percentage points squared, at full float precision. The least loss wins; equal losses (to the last bit) go to the least sum of |offset|, then to the lexicographically smallest (HALF, FULL, CONCEPT). CONCEPT's two reads are spent by about 1.0 s whatever its budget, so its offset is expected to be set by the tie rule, not the data; the record says which.",
+          "fit.approximation": "The estimate assumes a system's counts do not depend on the other systems' deltas. It is reported: each system's call count across the 19 runs (the largest relative deviation), and a confirm run at the winning deltas jointly with its full-run loss beside the estimate's; a gap over 20% is named. The estimate decides.",
+          "fit.record": "reports/adr-089-step5a.fit.json, format adr-089-step5a-fit/v1, written once by pocket --step 5a --fit, which refuses to overwrite it; it carries only window counts, call counts, losses and the winner, never a falsifier row by grid value. It is committed with the three fitted values as literal leaves of pocket-1.s5a, POCKET_1_S5A_DIGEST and POCKET_1_S5A_FIT_DIGEST before any 5a arm runs. Before it is written, a fresh process with no cache re-plays the winning offsets' runs (at most three) and must give byte-equal histograms; a second process recomputes the 6,859 losses and the winner from the record exactly. If the winner is offset 0 on all three, E9 is E8 and the record says so.",
+          "fit.withdrawn": "The coordinate descent over 13 values about today's, drafted earlier, is not the rule.",
+          "s5a.release": "The raw mean over the fit's population, against 2.26 to 2.56.",
+          "s5a.under1": "The 0.5 and 1.0 windows: raw releases at or under 1.25 s, as the real 6.3% is a window sum (§2.2:197); the raw-edge share at or under 1.0 s printed beside.",
+          "s5a.over35": "The windows from 3.5 on: raw releases over 3.25 s (real 14.1); the raw-edge share at or over 3.5 s printed beside.",
+          "s5a.cleanScramble": "row:scramble_rate_by_pocket: scrambles per 100 dropbacks whose worst status up to the escape, or to the end of the play, is CLEAN, escapes allowed; pressured likewise; bench and league. On the bench every dropback is clean. E0 reads 0 on both leagues and sets (the build check). Graded 2 to 6 on each league; break-outs 'may run up to about 0.5 in 100 high' until step 6 (§6.5), printed beside.",
+          "s5a.cleanOuts": "The clause's construct, clean scrambles plus clean throwaways (in and out of the pocket) per 100 clean dropbacks, against 5.17; the registered clean_outs_rate (clean escapes per 100 clean dropbacks) beside it against the real out-of-pocket 10.63.",
+          "s5a.cleanThrowaway": "row:clean_throwaway_in_pocket: throwaways per 100 clean dropbacks, in the pocket and outside, against 0.76 and 0.50; 0 at 5a by construction (S-3).",
+          "s5a.checkdown": "Of aimed throws.",
+          "s5a.removedClass": "E0's clean desperation throws with best read below 30, their count and interceptions, against the 10.1% upper bound; all of E0's desperation beside.",
+          "s5a.completion": "Per aimed throw on E9 against E0 on each league, floor E0 - 2.",
+          "seedSets": "Bands graded on seed set 1 with set 2 beside, as at steps 3 and 4; a band in on one set and out on the other is reported as split. 'On either league' means each league graded.",
+          "reportRows": "Beside the clauses: the fit table; affected-play counts per arm (clean expiries by trigger, picks by band and option, clean moves, restarts, bump receivers, floor waits, escape attempts and outcomes, repeated escapes a play, the caught share) against §4.6's upper bounds (restart 15.0%, bump 2.9% of gen clean dropbacks); coverage sacks (sacks after a clean expiry, as a share of sacks, and their mean time against PFF's 3.8 s); throws on the run against 2.11% clean and 3.25% pressured; the guard by class with every split.",
+          "missAt5a": "A graded 5a miss is a failed prediction, not a miss-rule row (D31 item 1): recorded with both sets and both leagues; nothing is re-fitted or re-run. It goes to the owner (accept it as a named miss and go on, or stop for a design change filed before any re-run), and step 5b's grids wait for the owner's word, because every 5b point is built on the fitted count and the checklist. A structural failure is a build fault and stops the step."
+        }
+      }
+    },
+    {
+      "id": "AM-10",
+      "name": "step 5b: the selection on the fallback curve by the owner's word, the league and scorable points, the graded arm, the ledger and the miss split",
+      "filedBeforeStep": "5a",
+      "steps": ["5b", "10"],
+      "supersedes": ["s5b.binsTwiceFtn"],
+      "untouched": ["s5b.sack", "s5b.hitOrSack", "s5b.release", "s5b.clockExpired", "s5b.pressure", "s5b.quick", "s5b.standIn", "s10.dial.blockClock", "s10.fittingOrder", "mr.bin20.raw", "mr.unblockedPressures", "mr.unblockedShare", "mr.unblockedMen", "acc.liveWonRep.push"],
+      "defaults": ["D1", "D6", "D31"],
+      "adrLines": [1063, 1122, 1160, 1172],
+      "cites": [422, 425, 426, 432, 447, 476, 1036, 1040, 1128],
+      "record": "ADR-089 Appendix I, I.12",
+      "reason": "The owner accepted step 4's misses, s4.motion.curveRises among them, and said the falling curve's fallback (default D1) stands for step 5b's selection either way (I.9 item 1). The filed selection code falls back only when the hit loss does not separate, so this entry records the owner's word as the reading of the selection's curve at 5b, and files, before any step-5 arm runs, the league the selection reads, which points can be scored, the arm the 5b clauses read, what the fallback moves into the fitted ledger, the band acc.liveWonRep.push asks for before 5b, and how a 5b miss is classed. It moves no band. s5b.binsTwiceFtn is superseded to reported because the filed fallback block moves the pressured curve into the fitted ledger; mr.bin20.raw, an acceptance clause, stays graded.",
+      "ownersWord": {
+        "ts": "2026-11-07T18:22:30Z",
+        "words": "Accept",
+        "question": {
+          "posted": "2026-11-07 18:16Z",
+          "card": "the step-4 miss card, with the step-4 results page (ADR-089-step-4-results-explained.md), Accept recommended"
+        },
+        "reading": {
+          "record": "ADR-089 Appendix I, I.9 item 1",
+          "words": "The falling curve's fallback (default D1) stands for step 5b's selection either way."
+        }
+      },
+      "rule": {
+        "readings": {
+          "selectionCurve": "At 5b the pressured-by-release curve (the filed fallback, D1) selects, by the owner's word and the accepted miss of s4.motion.curveRises, whose own text says the fallback applies when the curve still falls. The hit curve's losses, separation and would-be winner are printed beside and decide nothing; a hit curve that cannot be scored is printed as such and never stops the run. If the pressured loss does not separate, its minimum stands and the separation is reported (the filed ifNotSeparatedEither).",
+          "selectionLeague": "The generated league (D6: graded on the generated league first). Flat is printed beside, its unscorable points named.",
+          "scorable": "A point is scorable on a curve when each of the seven bins has at least one attempt on both seed sets. The winner is the least set-1 loss among scorable points; unscorable points are listed with their empty bins, and attempts per bin per point are printed. If no point is scorable on the pressured curve, the step stops and goes to the owner. Separation is read over the scorable points. Points within twice their own spread of the best are printed and decide nothing.",
+          "selectionSeeds": "Seed set 1 decides; set 2 gives the spread, as filed.",
+          "ifL": "If a shape-L point wins, the step stops after the first pass: the winner is not restamped, G1 and G2 do not run, and questions 1, 3 and 16 go to the owner with the per-rusher must-act effect (ADR-089:476), then P2r and P3r, then the s1 to s4 pin conflict of deleting the S path (ADR-089:432).",
+          "s5b.arm": "F0: the winner's dials restamped pocket-1.s5b (b 5, caller v7), played on both leagues and both seed sets; every measure equals its grid arm's (R-9). Graded on gen, set 1, with set 2 beside every band; flat printed beside with its direction against D1.",
+          "graded": "s5b.sack, s5b.hitOrSack, s5b.release, s5b.clockExpired, s5b.pressure, mr.bin20.raw, mr.unblockedPressures, mr.unblockedShare.",
+          "reported": "s5b.binsTwiceFtn (under the fallback), s5b.quick, s5b.standIn, mr.unblockedMen; mr.bin20.raw's fitted-shape status printed beside its grade.",
+          "s5b.clockExpired": "The registered row on F0, with a build check: no CLOCK_EXPIRED throwaway on F0 or any F arm comes from a dropback whose status was CLEAN through the throwaway; a failure is a build fault and stops the step. The pressured-only count is printed beside.",
+          "acc.liveWonRep.push.L": "Under shape L, live-WON_REP CLEAN ticks of PUSH reps: at most 0 on each league and seed set, from step 1's count (A3 and A4, L arms: 0 on both leagues, ADR-089 F.8 item 3). Read at 5b on any L grid point and at acceptance if L is the shape; under S the clause stays as filed.",
+          "missSplit": "A 5b miss is classed on F0 by the miss rule with: hitOrSackInBand read on s5b.hitOrSack; sacksShort below 3.9; shareShort false at 5b (the sack share of hit-or-sack is step 10's fit, so it is printed and not read); the quick share read against 30 to 55 for the class conditions though reported. Options A (G1, C15's band edges), B (accept and report) and C (G2, C11's reading (c)) are each priced on both sets, one pass, then back to the owner. Class (iii)'s suppliers, in order: step 6's rescoring, step 6's deadline checklist, step 7's won-rep half of the alarm, step 8b. The free-run clock and the throw bars are never on the list.",
+          "secondProcess": "The selection is reproduced by a second process: the full step 5b at the selection commit re-plays the 30 first-pass arm-sets with no cache at a new source fingerprint and must give identical bin counts; a function written from the filed selectionRule and this entry, not importing the selection code, recomputes the winner exactly and every loss on both curves to 1e-12, both separation flags and the curve used.",
+          "step10": "Step 10's rerun reads the same curve unless an entry filed before step 10 says otherwise.",
+          "seedSets": "Bands graded on seed set 1 with set 2 beside; split reported. The guard is AM-8's."
+        }
+      }
+    },
+    {
+      "id": "AM-11",
+      "name": "the played order after the owner's Wait: steps 6 and 7 before 5b on the interim clock and graded again at the winning clock, the row rule for the owner's new count, the relocated 5b's curve, and the 5a miss answered in words",
+      "filedBeforeStep": "6",
+      "steps": ["6", "7", "5b", "8a", "8b", "9", "10", "11"],
+      "supersedes": [],
+      "untouched": ["s5a.cleanScramble", "s6.pressuredThrowaway", "s6.falsifier.pressuredThrowaway", "s6.mobilityProbe.p2s", "s6.cleanOutOfPocket", "s6.onTheRun.pressuredCompletion", "s6.onTheRun.pressuredInt", "s7.pressure", "s7.pressuredReachingHit", "s5b.sack", "s5b.hitOrSack", "s5b.release", "s5b.clockExpired", "s5b.pressure", "s5b.quick", "s10.dial.blockClock", "s10.fittingOrder", "mr.bin20.raw", "mr.unblockedPressures", "mr.unblockedShare", "acc.pressuredCurve.bins", "acc.pressuredCurve.rms", "s7.awarenessProbe.p2s", "s7.awarenessProbe.clean", "s7.patienceProbe.pressure", "s7.patienceProbe.p2s", "mr.class.supply", "mr.class.timing"],
+      "defaults": ["D1", "D6", "D31"],
+      "adrLines": [946, 947, 948],
+      "cites": [179, 420, 422, 425, 432, 476, 745, 945, 1057, 1061, 1063, 1069, 1128, 1547, 1552, 1582],
+      "record": "ADR-089 Appendix J, J.9",
+      "reason": "On 2026-11-26 the owner chose Wait on step 5b (21:56:54Z): 5b is held until step 7 builds the owner's new count, so steps 6 and 7 play first, on a block timing nobody has chosen. This entry files that order before step 6's first arm, with what the order changes and nothing else: the interim clock and the two gradings the owner asked for (Check twice, 23:27:36Z), shape L kept in the choice (Keep it, 22:45:14Z), the row rule that keeps every row filed on the simulation's physical count physical while the selection and the fits read the new count once step 7 builds it, the relocated 5b's curve read on the new count (AM-10's selectionCurve and step10 amended in place by rule.amends), and the step-6 gate on the owner's words about the 5a miss (2026-11-27 14:28:48Z). It moves no band, step id or filed word, supersedes no clause, and leaves AM-8's guard map and AM-10's other readings as filed. Every lookup of a step's place in this file reads the played order (calibration's K0, which lands first), so the views at steps 2, 3, 4 and 5a do not move. It withdraws by name the draft AM-11 of 2026-11-14, which recommended running 5b at once and was never filed. R-9's twin under the relocated selection, which the reorder plan of 2026-11-26 put here, is left to the entry that relocates 5b, because the build the selection's grid stands on exists only once step 7 is built.",
+      "ownersWord": {
+        "ts": "2026-11-26T21:56:54Z",
+        "words": "Wait",
+        "question": {
+          "words": "Run step 5b now on today's count, or wait for the new one?",
+          "option": "Hold 5b until step 7 builds the new count; steps 6 and 7 lose the block timing they build on, so the plan is reordered"
+        },
+        "alsoTapped": [
+          {
+            "ts": "2026-11-26T21:58:16Z",
+            "words": "New rating",
+            "reading": "a new quarterback rating, working name Pocket Feel, judges how much time a rusher needs to reach him; it is petition P19, asked before step 7 once its name and how it is handed out are settled, with its own typed yes, and nothing of it is in this entry"
+          },
+          {
+            "ts": "2026-11-26T21:59:00Z",
+            "words": "His clock",
+            "reading": "he must act when his own guess of the time left reaches half a second, so a poor judge can hold the ball into a hit; built at step 7, and nothing of it is in this entry"
+          },
+          {
+            "ts": "2026-11-26T22:45:14Z",
+            "words": "Keep it",
+            "reading": "the gradual block clock (shape L) stays in the relocated 5b's choice: readings.ifL"
+          },
+          {
+            "ts": "2026-11-26T23:27:36Z",
+            "words": "Check twice",
+            "reading": "steps 6 and 7 are graded on the interim clock and again at the clock the relocated 5b chooses: readings.checkTwice"
+          },
+          {
+            "ts": "2026-11-27T02:20:23Z",
+            "words": "Merge",
+            "reading": "step 5a merged (PR #99, main 564e2a3); nothing of it is in this entry"
+          }
+        ],
+        "answeredInWords": {
+          "ts": "2026-11-27T14:28:48Z",
+          "card": "the step-5a miss card (s5a.cleanScramble against 2 to 6: flat 12.96 on seed set 1 and 12.63 on set 2; gen 6.89 and 5.64, a split; real 3.92)",
+          "words": "Is our 13.0 times per 100 flat something that may change after step 6? If that's the case then we should hold off on this now and revisit it after 6.",
+          "answer": "The Orchestrator's answer, as given: step 6 can change it (the out-of-pocket throwaway, the failed scramble scored as a sack, the pursuer's speed in the escape, the escape cap), and step 6 alone is unlikely to bring flat under 6 (INFERRED: the design priced the throwaway part at about 0.5 in 100, ADR-089:745, and the clean bench has no rush, so a play with nobody open always ends in a break-out).",
+          "revisedBeforeFiling": "Before this entry was filed the step-6 planning revised that forecast and the owner was told (J.9 gives when and what): the filed run margin must be re-derived for a deadline that reads urgency 0 (risk K9), which turns about three deadline picks in four into throwaways, so on step 5a's own count flat's 12.96 is forecast near 2.7 and gen's 6.89 near 1.8 (INFERRED).",
+          "reading": "The card was closed by the Orchestrator on these words, not by a tap, and the close means go on now and nothing more: step 6 goes ahead; the 5a verdict stays as filed, a failed prediction (AM-9 item 15, readings.missAt5a); no band moves and nothing is re-graded at 5a; after step 6 the break-out numbers go back to the owner with what moved them. J.6 item 1's two choices, to accept the miss as named with step 6's escape cap, caught escape and deadline pick as its fix, or to stop for a design change filed before any re-run, are the owner's to make then; J.6 item 1's words 'its Accept means that step 6's escape cap, caught escape and deadline pick are the named fix' are not yet the owner's acceptance. The reorder plan's step-6 gate asked for a real tap; the owner's own typed words stand in for it, because they answer the card's question in the owner's words, and the gate below reads their timestamp."
+        }
+      },
+      "rule": {
+        "playedOrder": ["0", "1", "2", "3", "4", "5a", "6", "7", "5b", "8a", "8b", "9", "10", "11"],
+        "readings": {
+          "order": "The steps play in playedOrder. Their ids, their filed content and their bands do not change; only 5b moves, to after step 7 and before step 8a. An entry's filedBeforeStep names the step it precedes in this order, and a step's view of this file holds the entries filed before that step or an earlier one in this order.",
+          "interimClock": "Steps 6 and 7 are built and graded on the interim clock: shape S, theta 11, k 2, beta 0.5, the push window, b 5. It is step 5a's own clock and grid point F5, the provisional value filed before any result (ADR-089:420), chosen by nobody. Every record, report and save of steps 6 and 7 prints 'interim clock S theta 11 (F5), not selected' beside its stamp.",
+          "checkTwice": "By the owner's word (Check twice), steps 6 and 7 are graded once on the interim clock and again at the clock the relocated 5b selects. Each step's readings entry files how its clauses read at the second grading (step 6's: AM-13, which reads at 5b for it); every clause is read exactly as at its step, on the count it read there, with its arms played at the winning clock against their base there: step 6's against s5a's parts at the winner (F0), step 7's against step 6's build at the winner. A graded clause whose verdict on the generated league's seed set 1 goes from PASS to FAIL is a new miss and goes to the owner before step 8a; FAIL to PASS, a split that appears or goes away, and any structural failure (a build fault) are printed and told. The second grading also reads the guard, each step's build at the winner against its base there under AM-1's statistic, on a map filed by the entry that relocates 5b, which restates AM-8's 5b pairs; a breach stops the work before step 8a and goes to the owner. When the winner's overlay digest equals F5's, the step's records stand as its second grading and the record says so.",
+          "ifL": "By the owner's word (Keep it), shape L stays among the relocated 5b's candidates. If an L point wins, AM-10's ifL runs first (questions 1, 3 and 16 to the owner, then P2r and P3r, then the pin conflict of deleting the S path, ADR-089:432 and :476, which now holds pocket-1.s6's and pocket-1.s7's pins too); the interim side of the second grading is read before any S path is deleted; then steps 6 and 7 are built again on L and graded again before step 8a. Their S builds keep their names and pins, so their records replay.",
+          "newCount": "The new count is the owner's count of a pressured dropback, which step 7 builds: did he react to a rusher, get hit or get sacked. Until the owner answers what counts as pressured (the Q1 card) it is read as Plus contact: he reacted to a rusher, was hit, or was sacked. Under Plus contact a throwaway or an escape forced at must act is pressured by definition, so forced throwaways and forced scrambles become partly pressured by construction (INFERRED). Its construct is filed by an entry before step 7's first arm; this entry does not decide it.",
+          "rowRule": "Through step 6 every row that reads pressure on the simulation's side reads the physical count, the worst POCKET_STATUS not CLEAN, printed as 'rusher got close'. Once step 7 builds the new count: rows that select or fit against real charted pressure (the relocated 5b's selection, step 10's rerun and fits) read the new count, printed as 'pressured'; rows whose bands were filed on the simulation's physical count (s5b.pressure, s7.pressure and their like, step 7's own checks included) stay physical, printed as 'rusher got close', with the new count beside; acceptance rows stay as filed, with the new count printed beside, and the owner rules on them at the end. At the second grading every s6 and s7 row reads the count it read at its step, with the new count beside. This differs from the owner page of 2026-11-14, which said every check reading 'pressured' would be rewritten to the new count from step 7 on; the owner is told so. No band moves.",
+          "relocated5b": "5b plays after step 7 and before step 8a, with its filed bands, AM-10's readings as amended below, and AM-8's 5b map as filed. AM-10's s5b.arm stands: F0 is the winner's dials restamped pocket-1.s5b, s5a's parts at the winning clock with no step-6 or step-7 part, which is the build 5b's bands were derived for (ADR-089:1061-1063); when S theta 11 wins, F0's dials equal F5's. The fitting order is unchanged (ADR-089:1128).",
+          "selectionBuild": "The selection reads the new count, which only a build carrying step 7's count gives. The build the selection's grid is played on, the twin rule (R-9) under it and the new count's construct are filed by the entry that relocates 5b, before step 7's first arm. Until that entry, 5b stays held by the Wait.",
+          "s5aRevisit": "After step 6, s5a.cleanScramble is reported again with what moved it, never graded at step 6, and goes to the owner with step 6's record; the owner then makes J.6 item 1's choice. Where and how step 6 reports it is filed with step 6's readings (AM-13). Step 7's first arm waits for the owner's word on it.",
+          "deferred": "Filed by the entry that relocates 5b, before step 7's first arm: the new count's construct, the selection's build and R-9's twin under it, the second grading's guard map (restating AM-8's 5b pairs), 5b's own guard map if it needs restating, and how AM-10's missSplit names class (iii)'s suppliers once steps 6 and 7 are built."
+        },
+        "gate": {
+          "step6": {
+            "s5aMiss": "s5a.cleanScramble",
+            "answeredAt": "2026-11-27T14:28:48Z",
+            "reads": "Step 6's harness opens only with step 5a's records final and holding no fault and no breach, and with the owner's words on the 5a miss on file: it reads the timestamp here, not a flag, and step 6 takes no --after-owner. The words stand in for the real tap the reorder plan asked for (ownersWord.answeredInWords.reading)."
+          }
+        },
+        "amends": [
+          {
+            "entry": "AM-10",
+            "path": "rule.readings.selectionCurve",
+            "was": "selects, by the owner's word",
+            "becomes": "selects, its simulation side read on the count step 7 builds and not the physical one (AM-11 readings.newCount), against the same real curve (ADR-089:179), by the owner's word"
+          },
+          {
+            "entry": "AM-10",
+            "path": "rule.readings.step10",
+            "was": "Step 10's rerun reads the same curve",
+            "becomes": "Step 10's rerun reads the same curve, on the same count as the relocated 5b's (AM-11 readings.newCount),"
+          }
+        ],
+        "withdraws": {
+          "what": "the draft AM-11 of the 2026-11-14 pressure-as-reaction proposal, its item D ('recommend Run now'), never filed",
+          "items": "(i) 5b's selection label is the physical one; (ii) from step 7 on, graded 'pressured' rows read the new count; (iii) step 10's block-clock rerun selects on the new count against the same real curve",
+          "why": "(i) is withdrawn by the owner's Wait; (ii) is replaced by readings.rowRule; (iii) by the amendment of AM-10's step10 reading. This entry takes the id AM-11."
+        }
+      }
+    },
+    {
+      "id": "AM-12",
+      "name": "the guard at step 6: the outs against pocket-1.s5a on the league, and the 5a checklist on the league against step 4's design restated from AM-8",
+      "filedBeforeStep": "6",
+      "steps": ["6"],
+      "supersedes": ["guard.mix", "guard.byClass"],
+      "untouched": ["acc.intGuard", "guard.onTheRun.clean", "guard.onTheRun.pressured", "guard.removedClass"],
+      "defaults": ["D9", "D28"],
+      "adrLines": [1306, 1308],
+      "cites": [947, 1063, 1287, 1552, 1555],
+      "record": "ADR-089 Appendix J, J.10",
+      "reason": "AM-1 (Appendix F, F.11) reads the guard at steps 2 to 10 against the previous step's arm and requires each later step's map filed as a named entry before that step's arms run; this is step 6's, filed with AM-11 before any step-6 arm plays, F5 included. In the played order (AM-11) the previous step is 5a, and step 6 builds on pocket-1.s5a on the league (F5), which no record holds: step 5a ran on the clean bench, and AM-8 maps F5 against step 4's design (D1) only at 5b, which now plays after step 7. So this map grades two pairs at step 6: the outs, pocket-1.s6 (H0), against F5; and the 5a checklist on the league, F5 against D1, restated from AM-8 so step 6 does not build on a pair nobody has read. The two pairs share F5's draw. F5 is played fresh, twice in separate processes, with identical stream digests. D1 replays step 4's records, except the generated league's seed set 2, which is dated history on trees with AB-L (Appendix I, I.13): it is re-played, its move printed, and never a fault. Every other rule value is AM-8's, step 5's class view included. Section 8 prices each change at its step, so each part alone, the probes, the information arms, the mirrored arm and every bench arm are printed beside, unguarded, each with its Z. With nothing changed this map stops the step by chance about 10% of the time (9.6%; 9.7% and 9.9% on two more seed offsets), computed before filing as AM-8's figure was: AM-1's statistic, 100,000 trials, step 4's records for D1 standing in for all three arms, on the classes step 5's view scores; J.10 gives the method. A breach stops the step and goes to the owner with both seed sets (D9). How the outs are read is AM-13's.",
+      "ownersWord": null,
+      "rule": {
+        "base": "previousStepArm",
+        "pricingBase": "previousStepPricingArm",
+        "bases": {
+          "6": {
+            "H0": "F5",
+            "F5": "D1"
+          }
+        },
+        "laterBases": "filed as a named entry before that step's arms run",
+        "gradedArms": "every arm in the step's map",
+        "replayMustEqualPreviousRecords": true,
+        "freshBases": {
+          "F5": "no committed record holds pocket-1.s5a on the league (step 5a ran on the clean bench, and AM-8's 5b map plays after step 7): played fresh and twice in separate processes, identical stream digests required, both sets, both leagues; its overlay digest equals POCKET_1_S5A_DIGEST"
+        },
+        "replayExceptions": [
+          {
+            "arm": "D1",
+            "league": "gen",
+            "seedSet": 2,
+            "record": "ADR-089 Appendix I, I.13",
+            "how": "dated history on trees with AB-L: re-played, its move from step 4's record printed beside, never a fault; the pair F5 against D1 reads the re-played D1 on that set"
+          }
+        ],
+        "skipEqualDials": true,
+        "classView": "S5",
+        "allowance": "filed",
+        "se": "binomialIndependent",
+        "statistic": "pooledZ",
+        "seedSets": [1, 2],
+        "zLeague": 2.0,
+        "zClass": 3.0,
+        "breachIf": "greaterThan",
+        "zSetSE0": 0,
+        "classes": "GUARD_CLASSES",
+        "reportedSplits": {
+          "DESPERATION": ["DIRTY", "CLEAN"],
+          "PROGRESSION": ["AFTER_CLEAN_MOVE", "OTHER"],
+          "CLEAN_EXPIRY": ["AFTER_CLEAN_MOVE", "OTHER"],
+          "ON_THE_RUN": ["CLEAN_BREAKOUT", "PRESSURED"]
+        },
+        "dirtyPocket": "lastStatusAtOrBeforeRelease",
+        "onCompositionClassBreach": ["DESPERATION", "CHECKDOWN"],
+        "reportFiledReading": true,
+        "reportMinimumExcess": true,
+        "reportPairedSE": true,
+        "cumulative": {
+          "design": "A0",
+          "pricing": "A14",
+          "graded": false
+        },
+        "acceptedState": {
+          "design": "A1",
+          "pricing": "A11",
+          "fromStep": "3",
+          "graded": false
+        }
+      }
+    },
+    {
+      "id": "AM-13",
+      "name": "step 6's readings: how the outs are read where the design leaves a choice or a gap, K9's run margin, the arm each s6 clause reads, the rows, the probes, the bench and its funnel, the 5a revisit and the second grading",
+      "filedBeforeStep": "6",
+      "steps": ["6", "5b"],
+      "supersedes": [],
+      "untouched": ["s6.pressuredThrowaway", "s6.falsifier.pressuredThrowaway", "s6.throwaways", "s6.rescoring", "s6.falsifier.rescoring", "s6.failedScrambles", "s6.horizonSacks", "s6.oneEscape", "s6.mobilityProbe.p2s", "s6.mobilityProbe.scrambles", "s6.pursuerProbe", "s6.behindLine", "s6.cleanOutOfPocket", "s6.contactsInOut", "s6.sideAwareCatch", "s6.caughtAsContact", "s6.drillArms", "s6.drillShare", "s6.onTheRun.cleanCompletion", "s6.onTheRun.cleanInt", "s6.onTheRun.pressuredCompletion", "s6.onTheRun.pressuredInt", "s6.mobilityThirds", "s6.sackerShift.offBall", "s6.sackerShift.interior", "s6.readersAgree", "s6.oneEscapeClean", "s6.mirror", "s6.falsifiers", "s5a.cleanScramble", "s10.dial.runFirst", "acc.scrambles", "acc.scrambles.pressured", "acc.scrambles.clean", "acc.cleanOutOfPocket", "acc.contactsInOut", "acc.failedScrambles"],
+      "defaults": ["D6", "D15", "D16", "D22", "D23", "D24", "D25", "D31", "D32"],
+      "adrLines": [724, 727, 755, 757, 767, 772],
+      "cites": [649, 726, 728, 745, 753, 754, 756, 761, 762, 763, 764, 771, 774, 775, 797, 945, 947, 1063, 1075, 1079, 1080, 1081, 1082, 1083, 1084, 1287, 1552, 1566, 1567, 1573, 1575, 1576, 1583],
+      "record": "ADR-089 Appendix J, J.11",
+      "reason": "Step 6 builds the outs (ADR-089 step 6, section 4.6 e and f, section 4.7), and section 6.6 filed their clauses at step 0. This entry files, before any step-6 arm runs, F5 included, how the outs are read where the design leaves a choice, and the owner's answers where it leaves a gap: the spent checklist after the escape cap, the scramble start, and whether a man he never saw is marked unseen at step 6. It files K9's named amendment of the run margin, because the deadline pick reads urgency 0 only. It files the arm each s6 clause reads, the two rows step 6 must define and the box-score scramble count beside the registered one, the probes, the bench and its funnel, the 5a revisit the owner asked for, what a step-6 miss means, D6's reading for flat, and how step 6's clauses are read at the second grading the owner asked for (Check twice), which is why it reads at 5b too. It moves no band, supersedes no clause and changes no interception rule. A guard entry is read as filed, so step 6's guard (AM-12) and these readings are two entries, as AM-8 and AM-9 were at step 5.",
+      "ownersWord": {
+        "ts": "2026-11-28T16:49:40Z",
+        "words": "As far as what a QB does if his climb is used, his escape hemmed in and no one is open, this is where decision-making, discipline and pocket feel is a key factor. If the quarterback feels like he's outside of the tackle box then he will likely throw the ball away. If he thinks he's still inside of the tackle box then different QB's will do different things here. He may try to wait and look for an opening in his line to scramble through or he may even try to force one. He may continue to wait for receivers' scramble drills to take affect and find one that's open.",
+        "questions": {
+          "spentChecklist": "What does he do on a clean expiry with his move used and his one escape spent?",
+          "scrambleStart": "Which scramble start is graded: the design's words, he starts where he is, or only a run that gains nothing moved back?",
+          "seen": "Is a man he never saw marked unseen at step 6 when he catches the quarterback from his block?"
+        },
+        "answers": {
+          "spentChecklist": "HOLD",
+          "scrambleStart": "ZERO_GAIN_ONLY",
+          "seen": "SEEN"
+        },
+        "cards": {
+          "spentChecklist": {
+            "answeredInWords": {
+              "ts": "2026-11-27T20:59:04Z",
+              "card": "When a clean pocket runs out of options, should he hold and keep reading?",
+              "reading": "Not tapped: the owner answered this card in words (ownersWord.words), and the card was withdrawn. Its options were Hold ('He keeps reading; a man who comes open still gets the ball, or the rush ends the play.'), Throw it away, Try again and Force a throw. A second card then asked when the owner's choice is built."
+            },
+            "ts": "2026-11-27T21:41:50Z",
+            "card": "Build his hemmed-in choice at step 7 with Pocket Feel, or now without it?",
+            "tapped": "At step 7",
+            "option": "Step 6 has every passer wait; step 7 builds your full choice, the drill at a hemmed-in try included, once Pocket Feel exists.",
+            "reading": "HOLD, the owner's interim at step 6: every passer waits, and the owner's own rule, in their words (ownersWord.words), is built at step 7 with Pocket Feel (readings.spentChecklist, the filing's option (a) with one added sentence)."
+          },
+          "scrambleStart": {
+            "ts": "2026-11-28T16:49:40Z",
+            "card": "Should only scrambles that gain nothing be moved back and scored as sacks?",
+            "tapped": "Only no-gain runs",
+            "option": "Runs that gain nothing become sacks at his spot; every other run keeps its yards, as the step's check was priced.",
+            "reading": "ZERO_GAIN_ONLY (readings.scrambleStart, the filing's option (a)). The other option, Every run, is played as information only (H2L, HB2L) and never graded."
+          },
+          "seen": {
+            "ts": "2026-11-27T21:00:01Z",
+            "card": "Count a catch by a rusher he never saw as seen, until step 7?",
+            "tapped": "Seen for now",
+            "option": "Keeps the contract's rule until step 7, when his sight is built and decides it.",
+            "reading": "SEEN until step 7 (the seen clause of readings.caughtAsContact, the filing's option (a)). The other option, Unseen now, needed petition P21, which was never asked."
+          }
+        },
+        "contractsYes": {
+          "ts": "2026-11-28T16:48:24Z",
+          "words": "Yes, make contracts edits P9, P10, P11, P12, P18 and P20.",
+          "reading": "The owner's typed yes for step 6's contracts edits, one message naming all six; P18, P9 to P12 and P20 were committed under it before this entry was filed. P21 was never asked, because the owner answered Seen for now."
+        }
+      },
+      "rule": {
+        "readings": {
+          "arms": "H0 is pocket-1.s6: pocket-1.s5a plus the engine block pocket.outs with every part on, on the league, on the interim clock (AM-11). Each part alone, H1 to H12, is F5 plus that part and what it needs: H1 the throwaway rule, H2 the scramble start, H3 the escape cap, H4 pursuit, H5 the horizon, H6 direction, H7 the side-aware catch with direction, H8 the caught escape as contact with today's catcher and no cap, H9 the drill, H10 the side-aware drill with direction and the drill, H11 the deadline pick, H12 the failed-scramble scoring alone (the marker only). The probes are H13 (H0 with every quarterback's Mobility 40), H14 (Mobility 90) and H15 (H0 with every defender's Speed raised 10, capped at 99), patched on both leagues' rosters before play. H2L is H0 with the literal start, information only. H0M is H0 played mirrored, for s6.mirror. On the clean bench E9 is replayed and is the base of HB0 (every part, on E9's bench tree), of HB2, HB3, HB4, HB5, HB7, HB9, HB10, HB11 and HB12 (each part alone, as H2 to H12), of HBN (the parts that cannot act on the bench: the throwaway rule, direction, and the caught escape as contact with today's catcher, which is why there is no HB1, HB6 or HB8), of HB2L (information) and of the funnel, HF1 to HF5. Every arm plays both leagues and both seed sets. Only AM-12's map is guarded.",
+          "clauseArms": "H0 is read by s6.pressuredThrowaway, s6.falsifier.pressuredThrowaway, s6.throwaways, s6.failedScrambles, s6.cleanOutOfPocket, s6.contactsInOut, s6.drillShare, the four s6.onTheRun clauses, s6.mobilityThirds and both s6.sackerShift clauses. s6.rescoring and s6.falsifier.rescoring read H12 minus F5: the clause is the failed-scramble rescoring alone on the rebuilt pocket, and H12 is the rebuilt pocket (pocket-1.s5a on the league) with the rescoring alone; H0's own failed-scramble sacks per 100 dropbacks are printed beside, never graded. s6.sideAwareCatch reads H7 minus F5; s6.caughtAsContact reads H8 minus F5; s6.drillArms prints H9, H10 and H11 against F5; s6.mobilityProbe.p2s and s6.mobilityProbe.scrambles read H14 against H13; s6.pursuerProbe reads H15 minus H0; s6.mirror reads H0M against H0. The structural clauses read every arm that carries their part, the bench's included: s6.horizonSacks H0, H5, HB0, HB5 and the funnel from HF2; s6.oneEscape and s6.oneEscapeClean H0, H3, HB0, HB3 and the funnel; s6.behindLine H0, H2, HB0, HB2; s6.readersAgree every arm that carries the scoring marker (H0, H12, H13, H14, H15, H2L, H0M, HB0, HB12, HB2L), the no-marker H2 and HB2, and the golden 50 a league under pocket-1.s6; s6.falsifiers the ledger over H0's falsifiers and those three structural rows.",
+          "grading": "Graded on the generated league, seed set 1, with set 2 beside every band. The report writes PASS, FAIL, PASS (split) or FAIL (split) from both sets, split when set 2's reading lies on the other side of the band, and prints every arm outside AM-12's map as unguarded, with its Z. Flat is printed beside with its direction against F5 (D6, readings.d6). Every pressure-keyed row reads the physical count (worst POCKET_STATUS not CLEAN), printed as 'rusher got close' (AM-11 rowRule). The binomial SE, and M5's game-clustered bootstrap SE where M5 reads, are printed beside every graded difference.",
+          "d6": "D6's 'the flat league is measured in every run and must move the same way' is read as: on a graded s6 clause, flat moving against gen, each against F5, is a D6 miss, recorded beside the clause and sent to the owner with the graded misses. It never changes gen's verdict and does not stop the step.",
+          "step5aBuild": "AM-9's readings read at 5a only. Step 5a's build plays at step 6 as built, and this entry files only what step 6 changes in it: throwawayRule, escapeCap, spentChecklist, and the drill and deadline pick that AM-9's breakOut left to step 6.",
+          "throwawayRule": "In the pocket, under the block, a throwaway is legal on a tick at or past his drop floor (where the call has one) on which at least one eligible receiver's route has reached its break: his rep resolved and the tick at or past his depth class's ready time (QUICK 1.0 s, SHORT 1.5 s, INTERMEDIATE 2.0 s, DEEP 2.5 s; the window bump's own test), a stand-in for the NFL's receiver-in-the-area test; where the ball lands is not checked. It replaces the 2.0 s gate at the forced pick and on the CLOCK_EXPIRED path. The floor binds the throwaway as it binds aimed throws (CHOSEN). Out of the pocket it is legal at the deadline pick by construction: he is outside the tackle box and the ball's reaching the line is not modeled. The in-pocket rule is exported for step 7's contact choice; at step 6 no throwaway follows an arrival_contest. There is still no clean throwaway in the pocket (item c). Causes: POCKET_DURESS with its pocket_movement CHECK and CLOCK_EXPIRED with none, as today; OUT_OF_POCKET at the deadline (P9). THROWAWAY.outsideTackleBox (P10) is written on every throwaway under the block: false in the pocket, true out of it.",
+          "scrambleStart": "By the owner's answer (ownersWord): under the Sack answer a scramble run that gains nothing ends where he is, at minus the card's dropDepthYards (5.0 shotgun, 7.0 under center, D22); a run that gains keeps its yards, and the run's dice do not change. This departs from the words of item f, 'The run starts where he is, and a tackle at or behind the line is a sack' (ADR-089:727), and of the Sack answer, 'scrambles start where he is, behind the line' (ADR-089:755), and follows the design's pricing of the clause it grades: the zero-yard scrambles rescored (ADR-089:754), 'its upper bound is the scrambles of zero yards or fewer' (ADR-089:774), and those zero-yard runs being 'exactly the plays the NFL scores as sacks' (ADR-089:755). A failed scramble's zone events are the run as played and its RUN_RESOLUTION.yards the start rule's result, as a designed run's tackle for loss is. The literal start is played as information only (H2L, HB2L) and never graded.",
+          "rescoring": "On a play whose PLAY_START carries scoring.failedScramble 'SACK' (written only under the block), a RUN_RESOLUTION of carry type SCRAMBLE with yards at or below 0 is a sack in every reader (the statline's sack, credit and rushing lines; the play log, before its scramble branch; calibration's fold; the pocket dropback reader; the sacker mix): its yards are sack yards, it is not a rush, and it is credited to the run's tackler (the defender in the last tackle contest he lost) as a sack with no tackle and no tackle for loss, as an in-pocket sack is (CHOSEN). 'At or behind the line' is item f's (ADR-089:727). Readers read the marker, never the rules name, so H12 and H0 read alike and no play of legacy or of pocket-1.s1 to pocket-1.s5a changes. H12 is F5 with the marker alone, so its stream equals F5's but for PLAY_START.",
+          "scrambleCount": "scramble_rate (RUN_RESOLUTION carryType SCRAMBLE per dropback) and row:scramble_rate_by_pocket read as registered for every clause, s6.mobilityProbe.scrambles and s6.mobilityThirds included, and for every acceptance row. Beside them a box-score count is printed as its own row: the SCRAMBLE runs a box score counts as runs, with a failed scramble out where the marker scores it as a sack. It is the count the real side uses: of the 2,097 real scrambles of 2023-24 none gained exactly 0 yards and one lost yards, and of the 1,122 clean scrambles behind the real 3.92 none gained 0 or less (REAL: nflverse play-by-play with FTN charting, the population calibration's pocketReal.ts uses), because the NFL scores those plays as sacks (ADR-089:755). The dropback reader keeps both counts and never overwrites the registered one.",
+          "escapeCap": "One escape roll a play, forced or clean (escape.maxPerPlay 1): once a scramble CHECK is drawn, ESCAPE is offered at no later pick, forced or clean.",
+          "spentChecklist": "By the owner's answer (ownersWord): on a clean expiry with the move used or not offered and the escape spent, no die is drawn and he holds (HOLD), with no throwaway and no CLOCK_EXPIRED, and keeps reading: a man at the normal bar, or at 30 or more on a later expiry (D23), still gets the ball. The design did not foresee the case (it has a second clean expiry offer ESCAPE, ADR-089:724), and every option breaks a filed word: a HOLD (ADR-089:724, :945), today's path, a CLOCK_EXPIRED throwaway in a clean pocket (ADR-089:724, :761, :762), a second escape (ADR-089:756, :947), a throw below 30 (D23, ADR-089:945), or a contained roll that does not spend the escape (ADR-089:756). These holds are counted apart and printed. The owner's own rule for this case (ownersWord.words: his call by Decision Making, Discipline and Pocket Feel; he throws it away if he feels outside the tackle box, and inside it he waits, looks for a lane or forces one, while the receivers' scramble drill may free a man) is built at step 7 with Pocket Feel, and HOLD is its interim at step 6 by the owner's answer.",
+          "pursuit": "The escape target gains round((S - 70) / 5), S the highest Speed among the card rushers on side d, live or blocked, and 0 when side d holds none (CHOSEN: the design names revision 1's pursuer-speed term without stating its form, ADR-089:767). That man joins the scramble CHECK's actors and Speed its testsAttrs. The roll's Mobility term goes from round(Mobility / 5) to round(Mobility / 10) plus a flat modifier of 7 named 'Mobility centering', so the modifiers still sum to the total and a 70 quarterback's roll is where it was (CHOSEN: halving the term without the 7 would cut every escape by about 7 points); the new divisor applies to Mobility only, and Improvisation stays at /5. Without direction, side d is the side D15 would pick, computed and not published.",
+          "horizon": "The pursuit deadline is the later of the escape tick plus one tick step and the earlier of the escape tick plus pursuitSeconds and the last tick (maxTick, 6.0 s): an escape at 5.0 or 5.5 s reaches the deadline at 6.0 s, and one at 6.0 s at 6.5 s, the one case in which the play runs a tick past maxTick (a live scramble whose deadline is past it), and that tick runs the scramble's own logic only. No escape ends in the horizon sack. The earlier deadline also moves the desperation bar for escapes at 5.0 and 5.5 s; those plays are counted among H5's.",
+          "direction": "D15, in order: (1) away from the live threats inside must act's half second (D32) that set the reaction off, when every one of them with a side is on one side; (2) else away from the nearest live threat with a side (simultaneousArrivalPriority on exact ties); (3) else toward the side with fewer card rushers; (4) else by the parity of the pick's own d100 face, odd LEFT and even RIGHT. No new die. A clean break-out has nothing that set it off and starts at (2). A man's side is his matchup's card side, a looper's his partner's (D16), read from the card at each site and never from RushThreat.side, which carries a side for free runners and late blocks only; a side the card does not state never sets a direction. Published as QB_DECISION.direction (P11) on the SCRAMBLE after an escape he won and on the HOLD after one he was contained on; a caught escape publishes no decision, and the deadline's SCRAMBLE carries none.",
+          "sideCatch": "The escape target is 50 + 10 for each live threat on side d + 15 for each unregistered man on side d + 5 for each urgency step + the pursuer term (10 and 15 CHOSEN in the design, ADR-089:767), in place of +10 for each EDGE threat on either side. Every live threat is registered until step 7, so at step 6 the unregistered men are the card rushers on side d still in their blocks whom he had not checked, by the band of the movement roll that offered the escape (the forced pick's or the clean pick's): SOUND checked them all; RUSHED only the men in front, read as INTERIOR by the card's rule for a man without an arc (INTERIOR is FRONT, EDGE is SIDE) (INFERRED); PANICKED none (ADR-089:771, :797). The roll's actors are the quarterback, every live threat and the blocked card rushers on side d. The catcher is an unregistered man on side d (by card order among blocked men), else the nearest live threat on side d, else today's rule. Without the caught escape as contact (H7, HB7), a catch by a blocked man stays a sack with no sacker, today's rule for a catch that names nobody, because no fact on the stream can name a man still in his block; only the contact (H8, H0) credits him.",
+          "caughtAsContact": "A caught escape with a catcher is a rated contact with him, built for the escape site by step 6's own code (step 4's contest code needs a threat with an approach and a contact-book entry, which a blocked man has not): the rated arrival_contest on the catcher's :contest label and the quarterback's :contest:<rusherId> when no shed has happened on the play, else the second arrival, one d100 on :contest2 against 15; AM-7's tilts by the catch's tilt class. When that label was already drawn for that man on that tick, no die is drawn and the catch is his sack (CHOSEN), so no label repeats. RUSHER_SACKS is his sack, credited to him. QB_SHEDS leaves the ball in his hand in the pocket and he holds that tick; a live catcher's threat goes back by its approach, DELAYED, as step 4's shed does, and a blocked catcher stays in his block. QB_HIT: phase SACK or SHED; contactSeconds the tick of the escape roll that caught him; approach BLOCKED only for a blocked catcher; from by his approach and alignment, a blocked man's by his alignment (INTERIOR FRONT, EDGE SIDE); seen true by the owner's answer (ownersWord), as the contract states for every contact before step 7, so the design's 'unseen if unregistered' acts at step 6 only through the +15. With no catcher it stays today's sack with no sacker. H8 has no cap of its own: a quarterback shed on a caught escape may escape again in H8, and those plays are counted apart; under the cap (H0) the escape is spent.",
+          "drill": "At every escape he wins, clean or forced, each eligible receiver (on a route, his rep resolved) with a defender on him draws one d100 on movement/t<tick>:drill:<receiverId>. In man coverage: his d100 plus his side of the route's own rep (Route Running, Agility and the Route Technician trait, with no release carry-over) against the defender's side with no die, the d100's mean (50.5) plus the defender's Man Coverage, Agility and Shutdown trait, as ADR-070's typical rep reads him. In zone coverage: his d100 plus Route Running and Route Technician against the zone rep's own target. The margin maps through that coverage's band table to TRAILING, EVEN or IN_FRONT (CHOSEN: one d100 a receiver cannot be today's opposed man rep, which draws two). An uncovered receiver is TRAILING with no die. Openness only (D25): his scramble base gains two burst steps for that position (+20, +10, 0) before the clamp, then today's gain a tick and cap; contestPosition is never written. One scramble_drill CHECK a die (P12): actors receiver then defender, the d100 with its modifiers, the defender's side as target, the position as band, rollRef the escape's scramble CHECK, testsAttrs the ratings read on both sides. The reps come after QB_PURSUIT and the threat resets, in his read order and then card order, before the SCRAMBLE decision.",
+          "drillBySide": "At an escape toward side d, a receiver whose route breaks to that side (LW or LH for LEFT, RH or RW for RIGHT) or to C gets the drill's two burst steps, and a receiver on the far side gets one (+10, +5, 0) (D24; sizes CHOSEN). A route that states no breakZone sits in C. Break lanes and RunSide share the offense's frame (INFERRED in the design; M5 checks it).",
+          "deadlinePick": "At the pursuit deadline with nobody at the normal bar, after today's desperation throw at 25 was not taken on a pressured escape, and with none after a clean break-out (D23): one d100 on movement/t<tick>:deadline, a pocket_movement CHECK of today's form (d100 + round(poise / 5) + round(awareness / 5) against 50; SOUND, RUSHED, PANICKED), ranking RUN against THROWAWAY in a two-option ranking of its own (RUN is not a pocket response) at urgency 0 (every threat was reset at the escape), THROWAWAY first on a tie (strict, as the filing states), any band below SOUND taking the second. RUN's appeal is the throwaway base 25 plus the run margin (readings.runMargin) plus today's escape terms; THROWAWAY's is today's throwaway appeal. Mobility decides, the owner's item 4 and the default; the filed alternative Data is not built. RUN publishes QB_DECISION SCRAMBLE and the run, as today; THROWAWAY publishes QB_DECISION THROWAWAY and THROWAWAY with cause OUT_OF_POCKET, rollRef the :deadline CHECK and outsideTackleBox true, with today's runoff.",
+          "runMargin": "K9's named amendment (the step-0 filing's rules.runMargin, risk K9): the deadline pick reads urgency 0 only, a different range from the filed 0 to 3, so the margin is re-derived by the filed inequality, Δ + 5u > 8u for u = 0, so Δ > 0, the smallest whole margin 1. RUN's base is the throwaway base plus 1, and a baseline quarterback still ranks RUN strictly first (26 against 25), which s10.dial.runFirst re-checks at step 10. Reading urgency 3 at the deadline with the filed 10 ranks every quarterback exactly the same way (RUN's lead is 1 plus his terms either way, and the band's target has no urgency term), so this reading changes no play against that one. The engine block carries the value as pocket.outs.deadlinePick.runMargin, tied to this reading by a test.",
+          "escapeOutcome": "An escape roll's outcome is read from its scramble CHECK's band everywhere at step 6 (ESCAPED or CLEAN_ESCAPE, CONTAINED, CAUGHT_FROM_BEHIND), with CAUGHT split into sacked at the roll and shed; step 5a's event reading (pursuit or a sack on the roll's tick) is printed beside. M5's caught row is read the same way.",
+          "rows": "row:failed_scramble_share_of_sacks: sacks scored by the rescoring rule over all sacks, all dropbacks, by pocket beside. row:failed_escape_rate: escape rolls whose band is CONTAINED or CAUGHT_FROM_BEHIND over all escape rolls (scramble CHECKs), forced and clean together, printed beside by pocket (clean, pressured) and by the movement band that offered the escape (CHOSEN). The box-score scramble count (scrambleCount) is its own row. The registered rows read as registered: throwaway_rate and throwaway_rate_pressured (every cause, in and out of the pocket), sack_rate (with the rescoring rule), clean_outs_rate, clean_drill_share, sack_share_of_contacts_in_out, scramble_rate, the by-class rows on the run, the sacker mix by pocket (a failed scramble credited to the run's tackler) and the mobility thirds.",
+          "pressureVariants": "Beside every pressure-keyed sack row, printed and never graded: a pressured-or-sacked variant (a dropback whose POCKET_STATUS was ever not CLEAN or that ends in a sack); clean-dropback sacks per 100 clean dropbacks, against the real 0.007 (2 of 28,623, REAL); and the physical pressured share, against the real charted 30.17% (12,364 of 40,987, REAL). A test holds the fold's whole-play pressured flag and the rows' worst status up to the escape equal on every step-6 dropback.",
+          "realBeside": "Printed beside, labeled: for s6.cleanOutOfPocket, the real rate without play action, 5.89 per 100 clean dropbacks (1,687 of 28,623; REAL: 1,355 of the 3,042 real clean out-of-pocket dropbacks were play action, which the engine does not have); clean_drill_share counts every aimed throw after a clean break-out, while the real 3.0% is the read thrown being the scramble drill (FTN), and is labeled so; both sacker-shift rows carry the construct gap (the sim's out-of-pocket sacks are the failed scrambles' tacklers, the real side's include designed movement).",
+          "contactsInOut": "sack_share_of_contacts_in_out as registered: a contact is a threat ARRIVED or the escape roll's CAUGHT with the ball in his hand, out of the pocket when a QB_PURSUIT came earlier in the play, and every sack is a contact (ADR-089:649). A caught escape is in the pocket. F5's reading was measured before this filing (seed set 1: in minus out -45.17 points on flat and -60.91 on gen, every out-of-pocket contact a horizon sack after an escape), and the row is kept as registered.",
+          "readersAgree": "'The three sack readers' are read as every sack reader: the statline, calibration's fold, calibration's pocket dropback reader (a fourth, which the design did not list), the sacker mix and the game's play log. All classify the same plays as sacks and credit the same man, or nobody for a blocked catcher without contact, on every arm that carries the marker, on H2 and HB2, which carry none and whose negative scramble runs stay runs, and on the golden 50 a league under pocket-1.s6. On H0's golden games every reader of the escape roll, the movement CHECK and the sack also agrees with the engine's own tallies. This adds readers to the check and moves no band.",
+          "probes": "H13 and H14 set every quarterback's Mobility to 40 and to 90; H15 raises every defender's Speed by 10, capped at 99, through a new DEFENSE role in the rating override (every player in the defense's personnel, coverage included; CHOSEN, because the pursuer term reads any card rusher, blitzers included); each probe arm's records carry its ratingOverridesDigest. s6.mobilityProbe.p2s reads pressure_to_sack on the physical count, H14 minus H13, in points. s6.mobilityProbe.scrambles reads scramble_rate up from H13 to H14. s6.pursuerProbe reads row:failed_escape_rate, H15 minus H0, at least 0, with the rate by pocket and by movement band and the mean Speed change applied on each league beside it; with an effect of about +2 points against an SE of about 1.3 it reads below 0 by noise about 7 times in 100 (INFERRED), and a miss by noise is still a miss. s6.falsifier.rescoring passes by construction when S-14 holds, so a fail there is a reader fault. The mobility thirds cut the generated league's starting quarterbacks into terciles of their own Mobility, computed from each seed set's rosters before any arm plays; flat has one third, since every flat quarterback has the same Mobility, and is printed as such.",
+          "bench": "The step-6 clean bench is E9's (the s5 clean bench with step 5a's fitted count) with the pocket.outs parts of each bench arm. Every pocket there is CLEAN and no rusher wins a rep, so there is no forced pick, no POCKET_DURESS and no CLOCK_EXPIRED; the card rushers are on it, all blocked, so the side-aware catch and the caught escape as contact act there. HBN must replay E9's dice exactly, its streams equal but for PLAY_START and direction. The bench arms are compared with the re-played E9, with step 5a's record beside.",
+          "funnel": "On the bench, in this order, each rung its predecessor plus the parts named: E9; HB3 (the cap); HF1 (the deadline pick); HF2 (the horizon); HF3 (direction, the side-aware catch and the caught escape as contact); HF4 (the drill and the side-aware drill); HF5 (pursuit); HB0 (the throwaway rule, the start and the scoring marker). At every rung both scramble counts are read on the same streams, so the scoring's share is read at each. Beside the part-alone tables, on the bench and the league, the joint change minus the sum of the part-alone changes (the interaction) is printed.",
+          "replays": "D1 must equal step 4's records and E9 step 5a's, each except the generated league's seed set 2 (I.13), which is re-played and printed against its record, never a fault. F5's two fresh plays must give identical stream digests, and its overlay digest equals POCKET_1_S5A_DIGEST.",
+          "s5aRevisit": "By the owner's words of 2026-11-27 14:28:48Z (AM-11): s5a.cleanScramble is reported again, never graded at step 6, on the bench (E9, HB0, each HB part, HBN, HB2L and the funnel) and on the league's clean pocket (F5, H0, each H part and H2L), both leagues and both seed sets, against 2 to 6 and the real 3.92, in two counts with equal weight in every table and in this order: step 5a's construct (every SCRAMBLE run from a clean pocket, the count 5a graded and the owner's 13.0), then the box-score count (scrambleCount, the real side's). Beside them: scoring alone (HB12 minus E9 and H12 minus F5, what changes with no die moved) and play alone (HB0 and H0 on step 5a's construct, against E9 and F5); what moved it, part by part (the cap, the deadline pick, the horizon, the side-aware catch, the drill, pursuit, the rescoring) and rung by rung on the funnel. There is no HB1, HB6 or HB8: those parts cannot act on the bench and are HBN. It goes to the owner with step 6's record, and the 5a verdict stays as filed. Step 7's first arm waits for the owner's word on it, named in an entry filed before step 7's first arm.",
+          "affectedPlays": "Beside the clauses, each arm prints clean escapes per 100 clean dropbacks, escape rolls by band and pocket, repeat attempts, caught escapes, sheds and escapes after a shed, horizon sacks after an escape, deadline picks by option, drill reps by position, throws on the run (completion and INT), sacks by origin (pocket, caught escape, failed scramble, horizon), throwaways by cause and pocket and the holds of spentChecklist; the part-alone arms also print their exclusive affected-play counts against F5 (or E9).",
+          "missAt6": "A graded s6 miss is a failed prediction, recorded with both seed sets and both leagues; nothing is re-fitted or re-run and no band moves (D31 item 1, as AM-9 item 15). It goes to the owner with what made it, any D6 miss beside, and step 7's first arm waits for the owner's word, named in an entry filed before it. A structural failure is a build fault and stops the step. A guard breach stops the step and goes to the owner with both seed sets (D9).",
+          "secondGrading": "At the second grading (AM-11 checkTwice), read with the relocated 5b's record: every s6 clause is read exactly as at step 6, by these readings, on the count it read at step 6 (the physical one, 'rusher got close'), with the new count beside. The arms are played at the winning clock: H0, H7 to H15 and H0M, against F0 (s5a's parts at the winner, played at the same commit) in F5's place; the bench is not re-played, because no rusher wins a rep there and the block clock cannot act (INFERRED). The interim H0 is re-played at the same commit, and its streams must equal step 6's records; a fold that differs between the two is a reader change, not the clock. A graded clause whose verdict on gen seed set 1 goes from PASS to FAIL is a new miss and goes to the owner before step 8a; FAIL to PASS, a split that appears or goes away, and any structural failure (a build fault) are printed and told. When the winner's overlay digest equals F5's, step 6's records stand as its second grading and the record says so. Its records are reports/adr-089-step6-at-winner.md and .json, never step 6's own.",
+          "seedSets": "Bands graded on seed set 1 with set 2 beside; a split is reported. The guard reads both sets, as filed."
+        }
+      }
+    },
+    {
+      "id": "AM-14",
+      "name": "step 6's mirror check: a paired noise rule for two runs that draw apart (M5-P), filed after step 6's first arms failed O10's rule",
+      "filedBeforeStep": "6",
+      "steps": [
+        "6",
+        "5b"
+      ],
+      "supersedes": [
+        "s6.mirror"
+      ],
+      "untouched": [
+        "s6.falsifiers",
+        "s7.mirror",
+        "acc.mirror"
+      ],
+      "defaults": [],
+      "adrLines": [
+        979,
+        1083
+      ],
+      "cites": [
+        979,
+        983,
+        1083,
+        1084,
+        1094,
+        1136,
+        1162
+      ],
+      "record": "ADR-089 Appendix K, K.10",
+      "reason": "Step 6's first arms (76 arm-sets at 7cff812, fingerprint 58d760f8c6dcc297, 2026-11-29) stopped at the grade on two build faults, S-7' first and then s6.mirror: under O10's rule (Appendix E, E.8's O10 row and E.4; m5Mirror.ts) H0M was outside M5's noise against H0 on 4 of its 12 row-sets (MEASURED). O10 judges the difference of two separately drawn runs with 2 x one run's game-clustered SE. M5 passed that rule at step 0 and at step 3, but not because a mirrored game repeated its twin: the seam turns the calls around, not the rosters (mirror.ts: the players keep their ids), so a mirrored run goes behind other blockers, and from the base engine on a mirrored game is a different game from the first play whose result changes, nearly always a run on the flat games measured (step 0's flat seed set 1, re-played at 465c938 to its filed totals: 0 of 496 games alike, each first differing at a run, at scrimmage play 3 at the median, MEASURED; at step 6, whose escapes have sides, H0 and H0M on the first 100 flat games of seed set 1, re-played at 465c938 and equal game by game to the first arms' cache: 0 alike, 99 first differing at a run, at play 3 at the median, and one at a caught escape on play 14, MEASURED). What step 6 changed is the rows the check reads, not how closely a mirrored game follows its twin: game by game, step 0's three live rows move with their twins at correlations of 0.38 to 0.67 on step 0's flat seed set 1, and 0.32 to 0.72 at step 3 and on step 6's own twins, while step 6's rows (the caught escapes split two ways, and a direction drawn escape by escape) move with theirs at -0.09 to 0.46 (MEASURED). At the earlier correlations O10 already fails the clause about 4 times in 10 with nothing wrong (13% on step 0's flat seed set 1 alone under a paired label swap, MEASURED with O10's tolerance taken from that set's closed-form SE; about 44% over its four league-sets, INFERRED), and step 0's sum of unpaired z^2 (each difference over its two runs' SEs as if independent) over its 12 row-sets, 2.13 (MEASURED), was a low draw at those correlations, a sum that low or lower coming about 1 time in 40 (INFERRED); at step 6's correlations it fails the clause 70% of the time (paired label swap, 4,000 replicates), and 82% with the pairing broken, as for two independent runs (pooled split, 2,000), MEASURED by two independent readers. The plays show no side lean the rows can see (the pooled LEFT share minus one half is +0.0022, SE 0.0025, MEASURED), and the pooled cells find no bias common to both seed sets (largest |z| 2.31 against 2.631; the six cells' pooled sum of z^2 is 8.98, null P 0.18, MEASURED). The two seed sets do disagree (Cochran's Q over the six cells 15.17, chi-square(6) tail P 0.019 (Q MEASURED, its tail INFERRED), about 1 time in 50 under noise alone (0.0205 under the paired label swap, 4,000 replicates, MEASURED); two thirds of it from the two shed rows). Q does not move with a bias common to both sets, so it says nothing for or against one: it points to chance or to an effect that differs between the seed sets, which the pooled z reads only through the sets' inverse-variance mean. M5-P has no guard against set effects that cancel (with equal SEs, a set 1 at +0.05 and a set 2 at -0.05 pool to 0); K.10 records that. The engine's one absolute side read, PARITY (outs.ts:320), gives LEFT a small structural edge, about 0.7 points of its decisions on flat (INFERRED), because a clean pick that offers both the climb and the escape, the climb ranked first, takes the escape only on its RUSHED and PANICKED faces, 1 to 25 for a flat passer (his poise and awareness add 24 to the face), which hold 13 odd faces, sent LEFT, against 12 even, while a pick that offers the escape alone takes it on all 100 faces, 50 odd and 50 even (outs.ts:320, pocketMovement.ts:256-261, cleanPocket.ts:151-163; in the first 40 flat games of seed set 1, H0 and H0M, 244 of the 691 PARITY decisions that name a side came from a pick that offered both, MEASURED), about 0.4 points of all escapes (INFERRED); on the direction row, which sets H0's LEFT share against H0M's RIGHT share, that is a difference of about -0.008 on flat, twice the lean (INFERRED), about what the flat cell reads (pooled d -0.008, z -1.40, MEASURED) and under its 80% point of 0.0198; its effect on the catch rows is at most about 0.0004 (INFERRED, for a catch-rate gap between the two sides of at most 0.05, mirror.md's CHOSEN bound), far below what they can see. A build fault is fixed, never waived (the step-6 plan's stop points); this fault is in the rule, so this entry files a valid one, M5-P: a paired, game-clustered z per row and league, the two seed sets pooled by inverse variance, cut at Sidak's 5% for six cells. It is filed AFTER that failure, with those plays' data in hand. Its cut and its pooling are CHOSEN for a 5% false-alarm rate for the clause (MEASURED 4.3% to 5.5% on these games) and 80% power at the sizes it states, which are its own 80% points, 3.47 pooled SEs (MEASURED 77% to 81%, against 55% to 57% for the per-row-set variant at the same sizes), not fitted to the verdict. On the first arms it reads PASS (largest |z| 2.31 against 2.631, MEASURED), as do its per-row-set variant (largest 2.42 against 2.858) and the unpaired pooled form (largest 1.87 with mirror.md's bootstrap SEs, 1.88 in closed form); O10 reads FAIL (4 of 12). The step-6 record prints both. A skeptic may reject the rule for its timing; the owner was shown it before the re-play and decides. The second grading (AM-13's secondGrading) reads s6.mirror at the winning clock under this rule, filed before those plays. acc.mirror is an acceptance clause, which no amendment widens (§6.10): it keeps O10's rule and goes to the owner before acceptance, with this entry's evidence; s7.mirror is left to step 7's own entry. s6.falsifiers' own rule is untouched, but its ledger reads s6.mirror's verdict as this entry grades it, so its ledger line and its miss line change with that verdict. M9's tolerance (E.4, ADR:983) keeps O10; this entry amends only M5's half of O10's row, and that half only for s6.mirror (acc.mirror and s7.mirror keep it).",
+      "ownersWord": null,
+      "rule": {
+        "shown": {
+          "posted": "2026-11-29T06:58:38Z",
+          "where": "the owner's thread, as a decision card",
+          "question": "Grade step 6's left-right check with a fairer test, written after the old one failed?",
+          "options": [
+            {
+              "label": "Fairer test",
+              "recommended": true,
+              "consequence": "Step 6 closes on the paired test with both results printed, and later replays of this check use it, set in advance."
+            },
+            {
+              "label": "New games too",
+              "consequence": "The check is graded only on a fresh flipped pair of games nobody has seen; needs new harness work and holds the records a few hours."
+            }
+          ],
+          "answered": null,
+          "context": "Step 6's runs finished. One check plays every game again with every play call flipped left for right, to catch the game favoring one side. Its yardstick was set when a flipped game came out about the same as the original. With step 6's outs the two games draw apart after the first escape, and then the old yardstick fails about 7 times in 10 even with nothing wrong (two separate reviewers measured it). The plays show no lean the check can see; one tie-break rule gives left a sliver, under half a point of escapes, which the record will note. A fairer test compares each game with its own flipped twin. On these runs it passes (largest gap 2.31 against a 2.63 cut), while the old yardstick fails 4 of 12 rows. It was written after the failure, so the record says so and prints both results. The runs replay once more either way, for a fix to a separate check.",
+          "reasonShown": "It is the standard test for paired runs, it passes under every variant tried, and later checks test it on new plays.",
+          "correction": {
+            "posted": "2026-11-29T10:39:18Z",
+            "where": "the owner's thread, a reply under the card before any answer",
+            "text": "Nothing needed from you. A correction to the left-right card: flipped games always differed from their originals within the first few plays, at a run, because flipping swaps the plays, not the players. Step 6 only changed which numbers the check reads. So the old yardstick was never a fair judge (about 4 false alarms in 10 before step 6, an estimate). The card's choice, numbers and my recommendation stand. Fixing the record's wording delays the results by about two hours."
+          },
+          "note": "The card's context said the old yardstick \"was set when a flipped game came out about the same as the original\" and that \"With step 6's outs the two games draw apart after the first escape\". Neither holds as measured (this entry's reason): on step 0's flat seed set 1 no flipped game came out the same and each drew apart at the first run whose result the flip changed; at step 6 a flipped game still draws apart at the first play whose result the flip changes, a run in 99 of the first 100 flat games of seed set 1 (before any escape in 71 of them) and a caught escape in the other; and step 6 changed the rows the check reads. The card's choice, its other figures and its recommendation stand; its \"largest gap 2.31\" is a z, and its \"4 of 12 rows\" are 4 of 12 row-sets. The correction's \"always differed from their originals within the first few plays, at a run\" is step 0's flat seed set 1 (play 3 at the median, play 29 at the latest); at step 6 the first 100 flat games of seed set 1 first differed at play 3 at the median and play 37 at the latest, 99 of them at a run and one at a caught escape on play 14. The correction was posted before any answer."
+        },
+        "mirrorNoise": {
+          "name": "M5-P",
+          "clause": "s6.mirror",
+          "arms": {
+            "unmirrored": "H0",
+            "mirrored": "H0M"
+          },
+          "seedSets": [
+            1,
+            2
+          ],
+          "leagues": [
+            "flat",
+            "gen"
+          ],
+          "cells": {
+            "rows": [
+              "escape_caught_sacked_rate",
+              "escape_caught_shed_rate",
+              "escape_direction_share"
+            ],
+            "perLeague": [
+              "flat",
+              "gen"
+            ],
+            "count": 6,
+            "numeratorAndDenominator": "Each row's per-game numerator and denominator are m5Mirror.ts's M5_S6_ROWS: escape_caught_sacked_rate is the escape rolls whose catch sacks him at the roll over the game's escape rolls; escape_caught_shed_rate is the escape rolls whose catch he sheds over the game's escape rolls; escape_direction_share is the decisions that name a side (an escape's SCRAMBLE and a contained roll's HOLD, m5GameOf) that named LEFT in H0 (RIGHT in H0M), over all of that run's decisions that name a side, LEFT plus RIGHT."
+          },
+          "statistic": "For each seed set s, with n paired games, game i of H0 paired with game i of H0M (both runs play the same corpus in the same order; the check refuses when the two runs' game counts differ): r_u and r_m are the two runs' ratios of sums over the set's games, and b_u and b_m their mean denominators; e_u,i = (num_u,i - r_u den_u,i) / b_u and e_m,i = (num_m,i - r_m den_m,i) / b_m; d_s = r_m - r_u; SE_s = sqrt(sum_i (e_m,i - e_u,i)^2 / (n (n - 1))). The sets are pooled by inverse variance: w_s = 1 / SE_s^2, d = sum(w_s d_s) / sum(w_s), SE = 1 / sqrt(sum w_s), z = d / SE.",
+          "edgeCases": [
+            "A set where either run has a zero total denominator in the cell, or fewer than 2 games, is left out of the pool and printed with why.",
+            "A set with SE_s = 0 is exact: it is within noise iff d_s = 0, and it is left out of the pool. In floating point a set is exact when every paired residual e_m,i - e_u,i is at most 1e-12 in size, and d_s is 0 when it is at most 1e-12 in size.",
+            "A cell is within noise iff its pool, when it has one, has |z| at most the cut, and every exact set has d_s = 0. A cell with no set in the pool is read on its exact sets alone.",
+            "A cell with no set in the pool and no exact set is not read, which is a build fault."
+          ],
+          "cut": 2.631,
+          "cutRule": "Sidak for six cells at 5% for the clause: two-sided per-cell level 1 - 0.95^(1/6) = 0.0085",
+          "verdict": "a cell is within noise iff |z| <= cut; the clause passes iff all six cells are within noise",
+          "printedBeside": "the six cells' per-set d, SE and z; O10's table as filed at step 0 (m5Compare), marked superseded at step 6 by AM-14 and never a fault",
+          "firstArms": {
+            "commit": "7cff8122b6be1943cdf130ef9e46149be4e84446",
+            "fingerprint": "58d760f8c6dcc297",
+            "o10": "FAIL, 4 of 12 row-sets outside",
+            "m5p": "PASS, largest |z| 2.31 (flat escape_caught_sacked_rate) against 2.631"
+          },
+          "properties": {
+            "label": "MEASURED on the first arms' games (H0 and H0M, both leagues, both seed sets, 496 flat and 272 generated games a set); each rate is the share of replicates in which some cell read |z| above 2.631",
+            "falseAlarm": [
+              {
+                "null": "paired label swap (each game pair swapped between the labels with probability 1/2)",
+                "rate": 0.055,
+                "replicates": 4000,
+                "seed": 99,
+                "source": "mirror.md section 6, s5.mjs"
+              },
+              {
+                "null": "paired label swap",
+                "rate": 0.048,
+                "replicates": 4000,
+                "seed": 20261129,
+                "source": "mirror.md section 6, s3.mjs"
+              },
+              {
+                "null": "paired label swap",
+                "rate": 0.055,
+                "replicates": 4000,
+                "seed": 31415,
+                "source": "the verifier's null-swap.log"
+              },
+              {
+                "null": "pooled split (each set's 2n games shuffled and split n and n)",
+                "rate": 0.043,
+                "replicates": 2000,
+                "seed": 27182,
+                "source": "the verifier's null-pool.log"
+              }
+            ],
+            "power": {
+              "label": "the share of replicates that read the shifted cell outside the cut, a shift of the stated size added to the mirrored run's numerators under the paired label swap, 1,500 replicates each",
+              "minimumDifference": {
+                "flat escape_caught_sacked_rate": 0.0064,
+                "flat escape_caught_shed_rate": 0.0091,
+                "flat escape_direction_share": 0.0198,
+                "gen escape_caught_sacked_rate": 0.0145,
+                "gen escape_caught_shed_rate": 0.0178,
+                "gen escape_direction_share": 0.0392
+              },
+              "mirrorMd": {
+                "seed": 99,
+                "replicates": 1500,
+                "flat escape_caught_sacked_rate": 0.811,
+                "flat escape_caught_shed_rate": 0.781,
+                "flat escape_direction_share": 0.8,
+                "gen escape_caught_sacked_rate": 0.792,
+                "gen escape_caught_shed_rate": 0.791,
+                "gen escape_direction_share": 0.791
+              },
+              "verifier": {
+                "seed": 5551,
+                "replicates": 1500,
+                "source": "the verifier's power.log",
+                "flat escape_caught_sacked_rate": 0.799,
+                "flat escape_caught_shed_rate": 0.791,
+                "flat escape_direction_share": 0.803,
+                "gen escape_caught_sacked_rate": 0.805,
+                "gen escape_caught_shed_rate": 0.783,
+                "gen escape_direction_share": 0.771
+              }
+            }
+          },
+          "provenance": "CHOSEN after step 6's first arms failed O10's rule, with their data in hand; the cut was set for a 5% clause rate and the pooling for power (80% at the stated sizes, 3.47 pooled SEs, against 55% to 57% for the per-row-set variant), not fitted to the verdict"
+        }
+      }
     }
   ]
 }

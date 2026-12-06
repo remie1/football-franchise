@@ -36,6 +36,9 @@ export {
   isFrontOfficeRole, ladderJob, makeLadderMan, makeOutsider,
   type GmCandidateReport, type GmSource, type GmVerdict, type LadderRole,
 } from "./staff/frontOffice.js";
+export {
+  FORMER_PLAYERS, enterFormerPlayers, fromPlayer, retireeGoes, scoutsReady, standInRetirees, type Retiree,
+} from "./staff/formerPlayers.js";
 // ADR-094 Q13 a: midseason firings, an interim finishing the year.
 export { MIDSEASON, runMidseasonWeek, type MidseasonInput, type MidseasonResult } from "./staff/midseason.js";
 export { INTERIM_KEEP } from "./staff/offseason.js";
@@ -51,7 +54,7 @@ export { rosterFit } from "./staff/style.js";
 export { makeCoach, drawDisguise, type Cohort } from "./staff/makeCoach.js";
 export { makeRatings, seatScore, averageSkill, COACH_SKILLS, MEETING_SKILLS, type CoachRatings } from "./staff/ratings.js";
 export { initStandIn, standInSeason, collegeRecord, programStrength, type StandInState } from "./staff/standIn.js";
-export { staffTurnoverCheck, type TurnoverReport, type SeasonTally, type Band } from "./staff/check.js";
+export { FORMER_WARMUP, staffTurnoverCheck, type FormerTally, type TurnoverReport, type SeasonTally, type Band } from "./staff/check.js";
 export {
   currentJob, isRetired, seatOf, sideOf, winShare,
   type StaffWorld, type TeamSeasonSummary,
@@ -111,7 +114,7 @@ export {
   placeSeasonEnding, reserveSeasonEnd, reserveWeek, waiverOrderOn, outForTheSeason, returnable, cutdownStamp, RESERVE_GAMES, RESERVE_RETURNS, RESERVE_WEEKS,
   type ReserveWeekInput,
 } from "./draft/reserve.js";
-export { signRookie, signSquad, signFuture, signStreetVeteran, release, claimedDeal, liveContract, flatCap, type CapForSeason } from "./draft/money.js";
+export { signRookie, signSquad, signFuture, signStreetVeteran, release, retire, claimedDeal, liveContract, flatCap, type CapForSeason } from "./draft/money.js";
 export {
   apyOf, newPayOf, marketCurves, percentileOf, pointPrice, quantile, ageFactor, ageFactorAt, legacyRuleAge, termFor, termAt, REAL_STRUCTURE, realStructure, valuePlayer, veteranContract, guaranteedShare, firstYearShareFor, REAL_FIRST_YEAR,
   type MarketCurve, type MarketCurves, type PriceList, type Valuation, type ValueAhead, type VeteranDeal,
@@ -135,20 +138,37 @@ export { CAP_LEANING, capLeaning, capPlan, floorShortfall, planWithFloor, presid
 // ADR-087: players age, grow and get hurt (off unless runSeason's `players` switches them on).
 export { PLAYER_STEP_PREFIX, playerSteps, playerWeeks, emergencySignings, teamsPlayingNextWeek, type PlayerStepsConfig, type PlayerGameExtras } from "./players/steps.js";
 export { developmentWeek, learningRate, RATING_GROUPS, type DevelopmentWeekInput, type DevelopmentWeekResult } from "./players/development.js";
+// ADR-087 §12.2 (AB3): aging by ability, behind `aging: "ability"` (default "position").
+export {
+  ABILITY_CURVES, ABILITY_GROUP_MEMBERS, TECHNIQUE_KNEE, abilityRules,
+  type AbilityCurveName, type AbilityCurves, type AgingOptions, type AgingRule,
+} from "./players/aging.js";
 // ADR-087 §5, for the cap thread: expected availability over the regular-season games ahead (draw-free).
 export {
   EXPECTED_BACKUP_SNAPS_PER_GAME, expectedAvailability, type Availability, type AvailabilityOptions,
 } from "./players/availability.js";
 export {
-  gameInjuries, weekInjuries, healWeek, isAvailable, bandFor,
-  type InjuryResult, type GameInjuryInput, type WeekInjuryInput, type HealInput,
+  gameInjuries, weekInjuries, healWeek, isAvailable, bandFor, seedPastInjuries,
+  type InjuryResult, type GameInjuryInput, type WeekInjuryInput, type HealInput, type InjuryRiskInput,
 } from "./players/injuries.js";
-export { INJURY_RATES, INJURY_KINDS } from "./players/injuryTables.js";
-export { depthChartWeek, type DepthWeekInput, type DepthWeekResult } from "./players/depthChart.js";
-export { unsignedDay, drawPatience, type UnsignedInput, type UnsignedResult } from "./players/unsigned.js";
+// ADR-087 §12.3.1 (AB5): injury risk by the depth-chart spot, behind `injuryRisk: "spot"` (default "group").
+export { spotOf, spotAgeFactor, type InjuryRisk, type InjuryRiskProfile } from "./players/injurySpot.js";
+// ADR-087 §12.3.7 (AB7): a copied `real:` kind read as this game's kind on the spot path (heal and the seeded past injuries).
+export { realKindOf } from "./players/injurySpot.js";
+export { REAL_OTHER_KIND, REAL_PART_KINDS } from "./players/injuryTables.js";
+export { INJURY_RATES, INJURY_KINDS, REAL_SPOT_RATES, CONCUSSION_MARK, CONCUSSION_REPEAT, HEALING_BY_AGE } from "./players/injuryTables.js";
+// ADR-087 §12.3.6 (AB6): wear from contact taken, counted on the ability path; `perContact` 0 (no wear) by default.
+export { CONTACT_ROLL_SETS, WEAR } from "./players/wear.js";
+export { depthChartWeek, type DepthWeekInput, type DepthWeekResult, type WeekHope } from "./players/depthChart.js";
+export { unsignedDay, drawPatience, forget, type UnsignedInput, type UnsignedResult } from "./players/unsigned.js";
+export {
+  OWN_MOMENTS, RETIREMENT_CHANCE, RETIREMENT_STREAM, ageRate, cashOwed, chanceByAgeBand, countStarts, momentChance, ownMoment, ownRetirements,
+  STARTER_SHARE, bestProfile, mostCharted, retirementChance, retirementInputs, retirementRule, reviewOf, reviewSeason, startedIn,
+  type OwnRetirementInput, type OwnRetirementResult, type OwnTiming, type RetirementChanceModel, type RetirementInputs, type RetirementRule,
+} from "./players/retirement.js";
 export { lineupFor, teamLineup, type Lineup } from "./players/lineup.js";
 export { changeBody, addPoints, type BodyChange } from "./players/body.js";
-export { emptyMemory, type PlayerMemory, type PlayerWeek, type PastInjury, type RatingGroup } from "./players/types.js";
+export { emptyMemory, type PlayerMemory, type PlayerWeek, type PastInjury, type RatingGroup, type RetirementReview, type SeasonStarts } from "./players/types.js";
 // ADR-081 M1: the end-of-season meeting's truth side.
 export { LUCK, pythagorean, seasonLuck, verdictOf, type LuckVerdict, type TeamLuck } from "./meeting/luck.js";
 export {
@@ -165,10 +185,11 @@ export {
 } from "./meeting/gm.js";
 export { BAND_ORDER, COORDINATOR_POINTS, bandOf, coordinatorReport, type CoordinatorReportInput, type UnitBand } from "./meeting/coordinators.js";
 export { HEAT, TEMPER, findClashes, stepsApart, type ClashInput, type ClashResult } from "./meeting/clash.js";
+export { HEAD_COACH_POINTS, MEETING_LEAN, headCoachReport, tiltWindow, type HeadCoachReportInput } from "./meeting/headCoach.js";
 export {
-  applyMeetingMoves, holdMeeting, meetingStaff, reportCard, type MeetingInput, type MeetingOutcome, type ReportCardLine,
+  MEET_HALFWAY_VIEW, applyMeetingMoves, holdMeeting, meetingStaff, reportCard, type MeetingInput, type MeetingOutcome, type ReportCardLine,
 } from "./meeting/meeting.js";
-export { MEETING_STEP_PREFIX, meetingSteps, seasonOverAt, type MeetingStepsConfig } from "./meeting/steps.js";
+export { MEETING_STEP_PREFIX, meetingLeans, meetingSteps, seasonOverAt, type MeetingStepsConfig } from "./meeting/steps.js";
 // ADR-093 step 1: the league's officiating crews (made for a new league, carried into each new season).
 export { CREW_RULES } from "./officials/tables.js";
 export {
@@ -183,4 +204,23 @@ export {
   type LeanHolder,
 } from "./winNow/lean.js";
 export { CONTRACT_YEAR_PRESSURE, PRESSURE_PUSH, gmPressure, headCoachPressure, workingLean, type SeasonSoFar } from "./winNow/pressure.js";
+export {
+  PLAYOFF_ODDS, STANCE, guessChance, missSd, playoffChance, readSkill, recordsAfter, stanceFor, stepToward, stepsBetween, weeklyStance,
+  type WeekRead, type WeeklyStanceInput, type WeeklyStanceResult,
+} from "./winNow/stance.js";
+export { LINEUP_HOPES, lineupHopes, losingStreaks, type LineupHope } from "./winNow/lineupHopes.js";
 
+export { tradePlayer, salaryLeft, type TradeMoneyResult } from "./trades/money.js";
+export { tradeWindowOpen, tradeableDrafts } from "./trades/window.js";
+export {
+  PICK_COUNT, marketValue, productionValue, objectiveValue, FUTURE_DISCOUNT, BLEND, GM_CURVES, GM_CURVE_NAMES,
+  gmCurveValue, PICK_CURVE, FUTURE_PICK_DIAL, drawPickCurve, pickCurveOf, drawFuturePickDial, futurePickDialOf,
+  COURSE_TILT, CLASS_SPREAD, classGrade, classMultiplier, landingSpread, gmPickValue,
+  type GmCurve, type ClassGrade, type Landing, type PickValueInput,
+} from "./trades/pickValue.js";
+
+// ADR-096 step 2: fan and media mood.
+export { MOOD, MOOD_STREAM } from "./mood/rates.js";
+export { expectedPoints, readGame, type GameRead, type LeagueBase } from "./mood/game.js";
+export { emptyMoodMemory, type MoodMemory } from "./mood/memory.js";
+export { MOOD_STEP_PREFIX, moodSteps, seatedMen, subjectKey, type MoodStepsConfig } from "./mood/steps.js";

@@ -1,5 +1,5 @@
 /**
- * The `pocket` script's entry point (ADR-089 steps 0, 1, 2 and 3):
+ * The `pocket` script's entry point (ADR-089 steps 0, 1, 2, 3, 4, 5a, 5b and 6):
  * `pnpm --filter @ff/calibration pocket -- --step 0 [--write-filed <filing.json>] [--out <file.json>]`;
  * `pnpm --filter @ff/calibration pocket -- --step 1 [--arms A1,A2] [--shard i/n] [--cache <dir>] [--seed-set 1|2] [--report <file.md>] [--out <file.json>]`;
  * `pnpm --filter @ff/calibration pocket -- --step 1 --digests --out <file.json>`;
@@ -8,9 +8,27 @@
  * `pnpm --filter @ff/calibration pocket -- --step 2 [--arms A1] [--cache <dir>] [--seed-set 1|2] --m2`;
  * `pnpm --filter @ff/calibration pocket -- --step 3 [--arms C1,C2] [--shard i/n] [--cache <dir>] [--seed-set 1|2] [--report <file.md>] [--out <file.json>]`;
  * `pnpm --filter @ff/calibration pocket -- --step 3 --digests --out <file.json>`;
- * `pnpm --filter @ff/calibration pocket -- --step 3 [--arms C1,C2] [--cache <dir>] [--seed-set 1|2] --part1`.
+ * `pnpm --filter @ff/calibration pocket -- --step 3 [--arms C1,C2] [--cache <dir>] [--seed-set 1|2] --part1`;
+ * `pnpm --filter @ff/calibration pocket -- --step 4 [--arms D1,D6] [--shard i/n] [--cache <dir>] [--seed-set 1|2] [--report <file.md>] [--out <file.json>]`;
+ * `pnpm --filter @ff/calibration pocket -- --step 4 --digests --out <file.json>`;
+ * `pnpm --filter @ff/calibration pocket -- --step 4 [--arms D1,D6] [--cache <dir>] [--seed-set 1|2] --part1`
+ * (P6, P7 and P8 are in contracts and AM-6 and AM-7 are filed, ADR-089 Appendix H, H.7 to H.9;
+ * a cut amendments file or a withheld petition is still refused by name);
+ * `pnpm --filter @ff/calibration pocket -- --step 5a --fit [--shard i/n] --out <fit.json>`;
+ * `pnpm --filter @ff/calibration pocket -- --step 5a [--shard i/n] [--report <file.md>] [--out <file.json>]`;
+ * `pnpm --filter @ff/calibration pocket -- --step 5b [--shard i/n] [--after-owner <ts>] [--report <file.md>] [--out <file.json>]`;
+ * `pnpm --filter @ff/calibration pocket -- --step 5b --reselect --from <file.json>`;
+ * `pnpm --filter @ff/calibration pocket -- --step 5b --digests --out <file.json>`
+ * (the fit and its literal are recorded, so the 5a gate, plan §9 item 10, passes and 5a plays, its
+ * records final; the gate refuses the graded 5b run by the owner's Wait until step 7, while `--digests`
+ * plays through the 5a gate and `--reselect` plays nothing; `--step 5` names neither half and is
+ * refused);
+ * `pnpm --filter @ff/calibration pocket -- --step 6 [--shard i/n] [--report <file.md>] [--out <file.json>]`,
+ * `--step 6 --fresh-base 1|2 --out <file.json>` and `--step 6 --digests --out <file.json>` (step 6's
+ * gate, step-6 plan §10.3, is open in this build since `pocket-1.s6` is recorded, so each plays).
  * The arguments and step 0 live in `step0.ts`, step 1 in `step1.ts`, step 2 in `step2.ts`, step 3
- * in `step3.ts`, where they are tested.
+ * in `step3.ts`, step 4 in `step4.ts`, step 5 in `step5.ts` (the fit in `fit5a.ts`, R-7 in
+ * `reselect.ts`), step 6's gate and harness in `step6.ts`, where they are tested.
  */
 import { pocketCommand } from "./step0.js";
 

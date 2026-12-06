@@ -37,7 +37,11 @@
  * back on `run.officiating`. Absent, there are no crews, as before: a calibration batch, the pocket's
  * corpora and a save from before crews play without them. No game reads a crew until step 2, so
  * neither resolver hands one to the engine, and until then a season game's record shows no crew,
- * whatever the save holds.
+ * whatever the save holds. The stand-in league's crews are its league file's, copies of the real
+ * crews (step 1b): `officiatingFor` stands them in the file's season or carries them one winter into
+ * the next, and for a stand-in league whose file has its own crews `runRealSeason` refuses new ones,
+ * and standing ones at a season's start in any season but the file's, whoever chose the season
+ * (review TD5); a season carried on from a save keeps the crews it has.
  */
 import {
   clampRating, DEFAULT_LEAGUE_RULES, teamId,
@@ -50,6 +54,7 @@ import type { CallerVersion } from "../caller/anticipate.js";
 import { FROZEN_FOURTH_DOWN, FROZEN_TENDENCIES } from "../caller/frozenTendencies.js";
 import { runOneGame } from "../harness/runGame.js";
 import type { SimGameObservation } from "../metrics/collect.js";
+import type { RatingOverride } from "../pocket/ratingOverride.js";
 import { buildFixture, type GameFixture } from "../harness/schedule.js";
 import { buildFlatLeague } from "../league/flat.js";
 import type { AnyProvenancedLeague } from "../league/provenance.js";
@@ -57,6 +62,7 @@ import { fullStrength, indexLeague, type LeagueIndex, type WeekRoster } from "..
 import { buildGeneratedLeague, type GeneratedLeague } from "./generatedLeague.js";
 import { unfilledPosition } from "./lineup.js";
 import { participationFrom } from "./participation.js";
+import type { AgingSwitches } from "./agingFlags.js";
 import { buildStandInLeague, standInSeason, type readStandInFile, type StandInLeague } from "./standInLeague.js";
 
 /** The league's people as `runSeason` carries them (ADR-086 §2), read off the resolver's type. */
@@ -71,17 +77,82 @@ export type SeasonOfficiatingInput = NonNullable<Parameters<typeof runSeason>[0]
  *  - a save with crews: `{ kind: "STANDING", crews, assignments }`, from its `world.officiating`, so
  *    each game the save gave a crew keeps it;
  *  - a save from before crews: `undefined`, and the season plays on without them.
+ *
+ * Step 1b (§16 A11): `standIn` is a stand-in league file and the season the run plays (the one
+ * `seasonToPlay` gives). A file with crews, the copies of the real crews, plays them: in the file's
+ * season s, as they stand (`STANDING` with no game given one yet; franchise draws every week from
+ * the run's seed); in s + 1, carried one winter (`CARRY` from s, franchise's carry on the run's
+ * seed); any other season is refused, since neither fits it and new crews would replace the copies.
+ * A file without crews gives `NEW`, as before. A save holds its own crews, so a save and a file
+ * together are refused.
  */
-export function officiatingFor(save: Pick<SaveFile, "world"> | undefined): SeasonOfficiatingInput | undefined {
-  if (save === undefined) return { kind: "NEW" };
-  const slot = save.world.officiating;
-  return slot === undefined ? undefined : { kind: "STANDING", crews: slot.crews, assignments: slot.assignments };
+export function officiatingFor(
+  save: Pick<SaveFile, "world"> | undefined,
+  standIn?: { readonly file: Pick<ReturnType<typeof readStandInFile>, "officiating">; readonly season: number },
+): SeasonOfficiatingInput | undefined {
+  if (save !== undefined) {
+    if (standIn !== undefined) throw new Error("officiatingFor: a save holds its own crews; a stand-in league file's are for a new league");
+    const slot = save.world.officiating;
+    return slot === undefined ? undefined : { kind: "STANDING", crews: slot.crews, assignments: slot.assignments };
+  }
+  const block = standIn?.file.officiating;
+  if (standIn === undefined || block === undefined) return { kind: "NEW" };
+  const s = block.season;
+  if (standIn.season === s) return { kind: "STANDING", crews: block.crews, assignments: [] };
+  if (standIn.season === s + 1) return { kind: "CARRY", from: { season: s, crews: block.crews, assignments: [] } };
+  throw new Error(`the stand-in league's crews stand in ${s} (its league file's officials): a season with them plays ${s}, ` +
+    `or ${s + 1} with them carried one winter, not ${standIn.season}; drop --season, or give ${s} or ${s + 1}`);
 }
 
-/** The players' switches (ADR-087 §9). */
-export interface PlayerSwitches {
+/**
+ * Step 1b (plan-v2 §6.4): the season command's one line on the stand-in league's crews, for the crews
+ * `officiatingFor` gave its run: carried one winter from the file's season into the run's, or as they
+ * stand in the run's. None for a file without crews, or a run without them. It lives here, where a
+ * test reaches it, as `officiatingFor` does (review TD5); the command only prints it.
+ */
+export function standInOfficialsLine(
+  file: Pick<ReturnType<typeof readStandInFile>, "officiating"> | undefined,
+  officiating: SeasonOfficiatingInput | undefined,
+  season: number,
+): string | undefined {
+  const fileCrews = file?.officiating;
+  if (fileCrews !== undefined && officiating !== undefined) {
+    const which = officiating.kind === "CARRY" ? `carried one winter from ${fileCrews.season} into ${season}` : `as they stand in ${season}`;
+    return `Officials: the league file's ${fileCrews.crews.length} crews, copies of the real crews, ${which}`;
+  }
+  return undefined;
+}
+
+/**
+ * The players' switches (ADR-087 §9), with the aging options (§12.1, AB3; `agingFlags.ts`), which act
+ * only with development on and `aging: "ability"`. They go everywhere the switches go: to franchise's
+ * players' steps, to the stand-in loader (`buildStandInLeague`, whose `forSwitches` keeps each man's
+ * fade shifts only with development on and `aging: "ability"`), and to the generator for the made-up
+ * league, the reserve pool and the walk's draft classes, which draw the shifts (and, from AB4, §12.5's
+ * ages) only then. `injuryRisk` (AB5) goes with them to franchise's steps, which play it only with
+ * injuries on, and so do AB6's `healingByAge` and `perContact`, which act only on the spot path, and
+ * `retirement` (AB8), which the steps play with either switch on.
+ */
+export interface PlayerSwitches extends AgingSwitches {
   readonly development?: boolean;
   readonly injuries?: boolean;
+  /** ADR-094 §9: each computer head coach's read of his hopes moves his lineup (off by default). */
+  readonly lineupHopes?: boolean;
+}
+
+/** The aging options of these switches, to hand on; empty at the defaults (so nothing new is passed). */
+export function agingOf(s: PlayerSwitches | undefined): AgingSwitches {
+  if (s === undefined) return {};
+  return {
+    ...(s.aging === undefined ? {} : { aging: s.aging }),
+    ...(s.abilityCurves === undefined ? {} : { abilityCurves: s.abilityCurves }),
+    ...(s.techniqueKnee === undefined ? {} : { techniqueKnee: s.techniqueKnee }),
+    ...(s.smartsSnaps === undefined ? {} : { smartsSnaps: s.smartsSnaps }),
+    ...(s.injuryRisk === undefined ? {} : { injuryRisk: s.injuryRisk }),
+    ...(s.healingByAge === undefined ? {} : { healingByAge: s.healingByAge }),
+    ...(s.perContact === undefined ? {} : { perContact: s.perContact }),
+    ...(s.retirement === undefined ? {} : { retirement: s.retirement }),
+  };
 }
 const switchedOn = (s: PlayerSwitches | undefined): boolean => s?.development === true || s?.injuries === true;
 
@@ -104,6 +175,8 @@ export interface SeasonGamePassThrough {
   readonly tunables?: Tunables;
   /** ADR-089 M5 measurement arms only — see `RunGameInput.mirror`. */
   readonly mirror?: boolean;
+  /** ADR-089 step-4 probes only — see `RunGameInput.ratings`. */
+  readonly ratings?: readonly RatingOverride[];
 }
 
 export interface RealSimOptions {
@@ -121,10 +194,11 @@ export interface RealSimOptions {
 }
 
 /** `runOneGame`'s fields for a pass-through, written only where given (absent is today's game). */
-function passThrough(game: SeasonGamePassThrough | undefined): { readonly tunables?: Tunables; readonly mirror?: boolean } {
+function passThrough(game: SeasonGamePassThrough | undefined): { readonly tunables?: Tunables; readonly mirror?: boolean; readonly ratings?: readonly RatingOverride[] } {
   return {
     ...(game?.tunables === undefined ? {} : { tunables: game.tunables }),
     ...(game?.mirror === undefined ? {} : { mirror: game.mirror }),
+    ...(game?.ratings === undefined ? {} : { ratings: game.ratings }),
   };
 }
 
@@ -261,9 +335,9 @@ export const RESERVE_TEAMS = 3;
  * stays, so the street has specialists). CHOSEN. Their ids (`p:FA1:…`) cannot meet the league's
  * (`p:T01:…`).
  */
-export function reservePool(league: League, season: number, development: boolean): PlayerState[] {
+export function reservePool(league: League, season: number, development: boolean, aging?: "position" | "ability"): PlayerState[] {
   const stubs: Team[] = league.teams.slice(0, RESERVE_TEAMS).map((t, i) => ({ ...t, id: teamId(`FA${i + 1}`), roster: [], depthChart: {} }));
-  const made = buildGeneratedLeague({ ...league, seed: `${league.seed}/free-agents`, teams: stubs }, { season, development });
+  const made = buildGeneratedLeague({ ...league, seed: `${league.seed}/free-agents`, teams: stubs }, { season, development, ...(aging === undefined ? {} : { aging }) });
   const best = new Set(made.league.teams.flatMap((t) => Object.values(t.depthChart).filter((ids) => (ids?.length ?? 0) > 1).map((ids) => String(ids![0]))));
   return made.league.players.filter((p) => !best.has(String(p.bio.id))).map(({ teamId: _team, ...p }) => p);
 }
@@ -289,7 +363,10 @@ export interface RealSeasonInput {
    * carry on as they stand (`STANDING`, see `officiatingFor`), each game keeping its crew. The run
    * hands them back on `run.officiating`. Absent: no crews, as before (a calibration batch, the
    * pocket's corpora, a save from before crews). No game reads a crew until step 2, so neither
-   * resolver hands one to the engine.
+   * resolver hands one to the engine. A stand-in league whose file has crews plays them
+   * (`officiatingFor`, step 1b), so `{ kind: "NEW" }` is refused for it, and so is `STANDING` at a
+   * season's start in any season but the file's (the next season takes them carried in;
+   * `officiatingFor` refuses any other). A season carried on (`resumeFrom`) keeps the crews it has.
    */
   readonly officiating?: SeasonOfficiatingInput;
   /** Whose players play: each team's own made-up squad (default), or the flat league's. */
@@ -314,6 +391,8 @@ export interface RealSeasonInput {
    * steps' events up to its day, and that day, so no day's steps run twice.
    */
   readonly resume?: { readonly people: SeasonPeople; readonly events: readonly FranchiseEventEnvelope[]; readonly through: CalendarStamp };
+  /** ADR-096 step 2: with `players`, the fans' and media's mood in the walk. Absent or false: none. */
+  readonly mood?: boolean;
   /** ADR-089 step 0: sees each game with its snapshot. Watches only, like `onEvent`. See `SeasonGameWatcher`. */
   readonly onGame?: SeasonGameWatcher;
   /** ADR-089 step 0: passed through to every game. Measurement arms only. See `SeasonGamePassThrough`. */
@@ -343,7 +422,22 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
   const switched = switchedOn(input.players);
   if (switched && rosters === "flat") throw new Error("runRealSeason: development and injuries need squads; the flat league has none");
   const season = seasonToPlay({ ...input, rosters });
+  // ADR-093 step 1b: the stand-in league's crews are its file's copies; drawn ones would quietly replace them.
+  if (rosters === "standin" && input.standIn?.officiating !== undefined && input.officiating?.kind === "NEW") {
+    throw new Error("runRealSeason: the stand-in league's crews are its league file's (officiatingFor); new crews are for a league without them");
+  }
+  // They stand only in the file's season: standing in another, they would play it uncarried. Refused
+  // here, where every caller passes, not only by the season command's choice of season (review TD5).
+  // A CARRY names the season it carries from, and franchise checks that. The check is at a season's
+  // start: a season carried on from a save (`resumeFrom`) keeps the crews it has, as franchise takes
+  // them, each saved game's crew checked against its week's draw.
+  const fileCrewsSeason = rosters === "standin" ? input.standIn?.officiating?.season : undefined;
+  if (fileCrewsSeason !== undefined && input.officiating?.kind === "STANDING" && season !== fileCrewsSeason && input.resumeFrom === undefined) {
+    throw new Error(`runRealSeason: the stand-in league's crews stand only in ${fileCrewsSeason}, its league file's season, ` +
+      `not in ${season} (officiatingFor carries them into ${fileCrewsSeason + 1})`);
+  }
   if (input.resume !== undefined && !switched) throw new Error("runRealSeason: carrying on a season's people needs the players' switches");
+  if (input.mood && !switched) throw new Error("runRealSeason: mood needs the players' switches (--development or --injuries)");
   let league: League = base;
   let rated: GeneratedLeague | StandInLeague | undefined;
   if (rosters === "generated") {
@@ -351,6 +445,8 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
       season,
       ...(input.teamStrengthSd === undefined ? {} : { teamStrengthSd: input.teamStrengthSd }),
       ...(switched && input.players?.development === true ? { development: true } : {}),
+      // ADR-087 AB3, AB4: the fade shifts and §12.5's ages only with development on and aging "ability".
+      ...(switched && input.players?.development === true && input.players.aging === "ability" ? { aging: "ability" as const } : {}),
     });
     league = { ...base, teams: rated.league.teams };
   } else if (rosters === "standin") {
@@ -379,7 +475,7 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
   const squads = rated;
   const development = input.players?.development === true;
   const people: SeasonPeople = input.resume?.people ?? (() => {
-    const pool = reservePool(base, season, development);
+    const pool = reservePool(base, season, development, development && input.players?.aging === "ability" ? "ability" : undefined);
     return {
       teams: league.teams,
       players: [...squads.league.players, ...pool],
@@ -399,9 +495,13 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
     players: {
       development,
       injuries: input.players?.injuries === true,
+      ...(input.players?.lineupHopes ? { lineupHopes: true } : {}),
       unfilled: (team, available, players) => unfilledPosition(squads, team, available, players),
+      // ADR-087 §12.1: the aging options, only when given (absent, the steps are as before).
+      ...agingOf(input.players),
     },
     ...(input.resume ? { resumeEvents: input.resume.events, stepsDoneThrough: input.resume.through } : {}),
+    ...(input.mood ? { mood: {} } : {}),
   });
   return { league, rated, run };
 }

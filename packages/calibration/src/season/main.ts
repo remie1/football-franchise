@@ -1,6 +1,8 @@
 /**
  * `pnpm --filter @ff/calibration season -- --seed <seed> [--season 2027] [--caller v5] [--engine-rules <name>] [--out <file>]`
  *   `[--rosters generated|flat|standin] [--league <file>] [--team-sd <n>] [--stop-after <week> | playoffs:<week>] [--save <file>]`
+ *   `[--development] [--injuries] [--aging position|ability] [--ability-curves D|B] [--technique-knee] [--smarts-snaps <n>]`
+ *   `[--injury-risk group|spot] [--no-healing-by-age] [--per-contact <n>] [--retirement unsigned|choice] [--ability-rules]`
  * `pnpm --filter @ff/calibration season -- --load <file> [--caller v5] [--stop-after …] [--save <file>]`
  *
  * Plays a whole season (272 games plus the playoffs) through the real sim, prints the final
@@ -17,7 +19,11 @@
  * bundle (`legacy`, the default; `pocket-1.s1`, step 1's design bundle; `pocket-1.s2`, step 2's:
  * must act per rusher, the forcing point at 0.5 s and the warning at 1.0 s; or `pocket-1.s3`, step
  * 3's: men nobody blocked run on their own clock from their snap spots, a touched man is a late, weak
- * block, and any FRONT threat closes the climb lane). A save also records the
+ * block, and any FRONT threat closes the climb lane; `pocket-1.s4`, step 4's, contact by approach
+ * and the throwing motion, is named and refused before any game until petitions P6, P7 and P8 are
+ * in contracts; `pocket-1.s5a`, step 5a's, his count's clean-pocket checklist, the drop floor and
+ * the three fitted read-system deltas, since the 5a fit is recorded; `pocket-1.s6`, step 6's, his
+ * outs on the interim clock S theta 11, since its bundle is recorded). A save also records the
  * rules that played it when they are not `legacy`, as `<name>@<overlay digest>` (K18 (a)); `--load`
  * carries on under the save's rules (none recorded: `legacy`), refuses rules this version cannot
  * play as written, and refuses a `--engine-rules` that differs from the save's. `--out` records the
@@ -52,11 +58,36 @@
  * ADR-087 §7) never reach the news or `--out`. Not with `--rosters flat`, which has no squads. The
  * stand-in league's growth records and copied injuries come with the file
  * (`pnpm --filter @ff/attributes standin-development`, ADR-087 §2.5); each is read only with its switch.
+ * `--lineup-hopes` (with either) lets each computer head coach size up his hopes after each week's
+ * games and move his lineup (ADR-094 §9: a look at the young men, a desperate shake-up); off by
+ * default, and not kept in saves yet, so not with `--load`.
+ * `--aging ability` (with `--development`) ages the players by ability group, not by position (ADR-087
+ * §12; `--ability-curves`, `--technique-knee` and `--smarts-snaps` tune it, `agingFlags.ts`); the
+ * default `--aging position` is exactly today's. `--injury-risk spot` (with `--injuries`; ADR-087
+ * §12.3.1, AB5) reads injury risk by each man's depth-chart key with the measured age factor; the
+ * default `--injury-risk group` is exactly today's; the spot path also plays §12.3.3-12.3.4's lengths
+ * and marks (AB6: the concussion repeat rule and mark, slower back and rib healing at 31 and over), and
+ * takes two tuning switches, `--no-healing-by-age` (AB9-T6) and `--per-contact <n>` (wear from contact,
+ * AB9-T5, with `--aging ability` too; default 0). `--retirement choice` (with either switch; ADR-087
+ * §12.4, AB8) lets players retire by their own choice at three moments a year, on top of the unsigned
+ * rule; the default `--retirement unsigned` is exactly today's. `--ability-rules` is the shorthand for
+ * all three (with `--development` and `--injuries`). A save records the options when not the default, and `--load`
+ * carries on under them; `--out` names them too (`aging`, only when not the default, so a default
+ * run's file is as before).
+ *
+ * Mood (ADR-096 step 2): `--mood`, with `--development` or `--injuries`, adds the fans' and media's
+ * mood to the walk: a `PUBLIC_MOOD_UPDATED` per team after each game and at the offseason's big
+ * moments, kept on the teams and in the steps' memory, so `--save` keeps it and `--load` carries on
+ * with it. Off by default; off, the season is exactly today's.
  *
  * Officials (ADR-093 step 1): a new league's 17 crews are made from the world seed, and each week's
  * games are given theirs as the season reaches them. `--save` keeps the crews and each game's crew,
  * and `--load` carries on with them, each saved game keeping its crew (`officiatingFor`); a save from
- * before crews carries on without any. The stand-in league plays with drawn crews too, but still
+ * before crews carries on without any. The stand-in league plays its league file's 17 crews, copies
+ * of the real NFL crews under made-up referee names (step 1b; attributes' `standin-officials`
+ * command): as they stand in the file's season, or carried one winter into the next (for today's
+ * file, 2026, or 2027, the default with both player switches off), and a line says which; any other
+ * `--season` is refused, and a file without crews plays with drawn ones. The stand-in league still
  * cannot save. `--out` is unchanged. No game reads its crew until step 2, so until then a season
  * game's record shows no crew, whatever the save holds.
  */
@@ -66,8 +97,9 @@ import { compareStamps, DEFAULT_LEAGUE_RULES, isTruthLayerEvent, stampToString, 
 import { buildLeague, buildStaff, makeSave, readSave } from "@ff/franchise";
 import { createNewsDesk, formatEdition } from "@ff/narrative";
 import { CALLER_VERSIONS, DEFAULT_CALLER_VERSION, type CallerVersion } from "../caller/anticipate.js";
-import { officiatingFor, runRealSeason, seasonToPlay, type SeasonRosters } from "./realSeason.js";
-import { readStandInFile } from "./standInLeague.js";
+import { agingOf, officiatingFor, runRealSeason, seasonToPlay, standInOfficialsLine, type SeasonRosters } from "./realSeason.js";
+import { pastInjuriesLine, readStandInFile } from "./standInLeague.js";
+import { agingLabel, readAgingFlag, seasonAging, seasonPlayers, type AgingFlags } from "./agingFlags.js";
 import { checkStamp, engineRulesDigestOf, LEGACY_RULES, rulesTunables } from "../pocket/rules.js";
 import { savePlayedWith, seasonOutStamp, seasonRules } from "./stamp.js";
 
@@ -86,7 +118,10 @@ function parse(argv: readonly string[]) {
   let leagueFile: string | undefined;
   let development = false;
   let injuries = false;
+  let mood = false;
+  let lineupHopes = false;
   let engineRules: string | undefined;
+  const agingFlags: AgingFlags = {};
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     const next = (): string => {
@@ -95,6 +130,7 @@ function parse(argv: readonly string[]) {
       return v;
     };
     if (arg === "--") continue;
+    else if (readAgingFlag(arg, next, agingFlags)) continue;
     else if (arg === "--seed") seed = next();
     else if (arg === "--season") season = Number(next());
     else if (arg === "--out") out = next();
@@ -104,6 +140,8 @@ function parse(argv: readonly string[]) {
     else if (arg === "--switch-caller") switchCaller = true;
     else if (arg === "--development") development = true;
     else if (arg === "--injuries") injuries = true;
+    else if (arg === "--mood") mood = true;
+    else if (arg === "--lineup-hopes") lineupHopes = true;
     else if (arg === "--engine-rules") engineRules = next();
     else if (arg === "--rosters") {
       const v = next();
@@ -137,7 +175,12 @@ function parse(argv: readonly string[]) {
   if (rosters === "standin" && teamStrengthSd !== undefined) throw new SyntaxError("the stand-in league has no hidden team strength (ADR-088 Q8); drop --team-sd");
   if ((development || injuries) && load !== undefined) throw new SyntaxError("--load carries on with the save's own --development and --injuries; drop them");
   if ((development || injuries) && rosters === "flat") throw new SyntaxError("--development and --injuries need squads; --rosters flat has none");
-  return { seed, season, callerVersion, out, stopAfter, save, load, switchCaller, rosters, teamStrengthSd, leagueFile, development, injuries, engineRules };
+  if (mood && load !== undefined) throw new SyntaxError("--load carries on with the save's own mood; drop --mood");
+  if (mood && !development && !injuries) throw new SyntaxError("--mood needs --development or --injuries (mood runs in the players' walk)");
+  if (lineupHopes && !(development || injuries)) throw new SyntaxError("--lineup-hopes needs --development or --injuries (the coaches set depth charts only with the players' steps)");
+  // ADR-087 §12.1 (AB3): the aging options; a save carries on under its own (`seasonAging` refuses the rest).
+  const aging = seasonAging(agingFlags, { load: load !== undefined, development, injuries });
+  return { seed, season, callerVersion, out, stopAfter, save, load, switchCaller, rosters, teamStrengthSd, leagueFile, development, injuries, lineupHopes, mood, engineRules, aging };
 }
 
 function stopDay(text: string, season: number): CalendarStamp {
@@ -183,9 +226,25 @@ type Desk = ReturnType<typeof createNewsDesk>;
 const base = loaded?.league ?? buildLeague(seed);
 // ADR-087: the players' switches, from the command line or, carrying on, from the save.
 const savedSwitches = loaded?.development?.people.playerMemory?.switches;
-const players = loaded
-  ? (savedSwitches ? { development: savedSwitches.development, injuries: savedSwitches.injuries } : undefined)
-  : (args.development || args.injuries ? { development: args.development, injuries: args.injuries } : undefined);
+// The aging options (AB3) join them only when not the default, so a default run passes what it did before.
+const switched = seasonPlayers({
+  loaded: loaded !== undefined, ...(savedSwitches ? { saved: savedSwitches } : {}),
+  development: args.development, injuries: args.injuries, aging: args.aging,
+});
+// ADR-094 §9: a new league's `--lineup-hopes` joins them (not kept in saves yet, so never with `--load`).
+const players = switched !== undefined && !loaded && args.lineupHopes ? { ...switched, lineupHopes: true } : switched;
+const agingName = players === undefined ? undefined : agingLabel(players);
+if (agingName !== undefined) {
+  const rules = [
+    players?.aging === "ability" ? "players age by ability" : "", players?.injuryRisk === "spot" ? "injury risk follows the depth-chart spot" : "",
+    players?.healingByAge === false ? "back and rib healing flat with age" : "",
+    players?.perContact !== undefined ? `wear from contact (${players.perContact} years a contest past the free count)` : "",
+    players?.retirement === "choice" ? "players retire by their own choice too" : "",
+  ];
+  console.log(`New rules: ${rules.filter(Boolean).join(", ")} (${agingName}; ADR-087 §12)`);
+}
+// ADR-096 step 2: fan and media mood, from the command line or, carrying on, from the save (its memory says it ran).
+const mood = loaded ? loaded.development?.people.playerMemory?.mood !== undefined : args.mood;
 // The season the run plays, worked out once, as `runRealSeason` does, for the coaches and the stop day too.
 const season = loaded?.save.calendar.season
   ?? seasonToPlay({ rosters, ...(standIn === undefined ? {} : { standIn }), ...(players ? { players } : {}), ...(args.season === undefined ? {} : { season: args.season }) });
@@ -193,7 +252,7 @@ const season = loaded?.save.calendar.season
 // With the players' switches on, each head coach also gets his depth-chart leanings (ADR-087 C1).
 const staff = loaded ? loaded.staff : { world: buildStaff(base, { firstSeason: season, ...(players ? { lineups: true } : {}) }).world };
 // ADR-084: the news desk's coaching beat starts from who sits where and how the staffs feel today.
-const SEATED = new Set(["HEAD_COACH", "OC", "DC", "STC"]);
+const SEATED = new Set(["HEAD_COACH", "OC", "DC", "STC", "GM"]); // ADR-094 step 5: the GM sits on the beat
 const coaching = staff ? {
   seats: staff.world.staff
     .filter((s) => s.teamId !== undefined && s.retiredAfter === undefined && SEATED.has(s.role))
@@ -209,7 +268,13 @@ const printNews = (editions: ReturnType<Desk["take"]>) => {
 };
 // ADR-093 step 1: a new league makes its crews; a save carries on with its own; a save from before
 // crews has none and plays on without them, as a save from before coaches carries on without coaches.
-const officiating = officiatingFor(loaded?.save);
+// Step 1b: the stand-in league plays its file's crews, in the season the run plays (any other is refused).
+const officiating = officiatingFor(loaded?.save, standIn === undefined ? undefined : { file: standIn, season });
+const officialsLine = standInOfficialsLine(standIn, officiating, season);
+if (officialsLine !== undefined) console.log(officialsLine);
+// ADR-087 AB7: on the spot path, how many men's past injuries (P8) franchise seeds from the file.
+const pastLine = pastInjuriesLine(standIn, players);
+if (pastLine !== undefined) console.log(pastLine);
 const { league, rated, run } = runRealSeason({
   seed, season, callerVersion, rosters, league: base,
   ...(standIn === undefined ? {} : { standIn }),
@@ -218,7 +283,7 @@ const { league, rated, run } = runRealSeason({
   ...(officiating ? { officiating } : {}),
   ...(args.stopAfter ? { stopAfter: stopDay(args.stopAfter, season) } : {}),
   // ADR-084 step 1: with the players' switches on, the coaches change after the playoffs and their views drift.
-  ...(players ? { players, ...(staff ? { coaching: staff } : {}) } : {}),
+  ...(players ? { players, ...(staff ? { coaching: staff } : {}), ...(mood ? { mood: true } : {}) } : {}),
   ...(players && loaded?.development ? { resume: {
     people: { ...loaded.development.people, ...(staff ? { staff: staff.world.staff, coaching: staff } : {}) },
     events: loaded.development.events, through: loaded.save.calendar,
@@ -255,7 +320,7 @@ if (args.save) {
   const development = people ? {
     league: { ...league, teams: people.teams },
     development: {
-      events: (run.stepEvents ?? []).filter((e) => e.step.startsWith("players:") || e.step.startsWith("staff:") || e.step.startsWith("meeting:")).map((e) => e.envelope),
+      events: (run.stepEvents ?? []).filter((e) => e.step.startsWith("players:") || e.step.startsWith("staff:") || e.step.startsWith("meeting:") || e.step.startsWith("mood:")).map((e) => e.envelope),
       depthMemory: people.playerMemory ?? (() => { throw new Error("the players' steps left no memory to save"); })(),
     },
   } : { league };
@@ -276,6 +341,8 @@ if (args.out) {
   const events = players ? run.events.filter((e) => !isTruthLayerEvent(e.event)) : run.events;
   // ADR-089 §9: what played, caller and rules, beside the season (O11: always written).
   const playedBy = seasonOutStamp(callerVersion, engineRules, engineRulesDigestOf(engineRules));
-  writeFileSync(path, JSON.stringify({ seed, ...playedBy, league, season: run.state, events, ...squads, ...(coaching ? { coaching } : {}) }, listTraits, 2));
+  // ADR-087 §12.1: the aging options it played under, only when not the default (a default run's file is as before).
+  const aging = agingName === undefined ? {} : { aging: agingOf(players) };
+  writeFileSync(path, JSON.stringify({ seed, ...playedBy, ...aging, league, season: run.state, events, ...squads, ...(coaching ? { coaching } : {}) }, listTraits, 2));
   console.log(`Saved ${path}`);
 }

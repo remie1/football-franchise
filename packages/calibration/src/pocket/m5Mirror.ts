@@ -6,9 +6,10 @@
  * and both leagues, and compared with the unmirrored runs. Step 0 records:
  *
  *  - **the escape CAUGHT rate:** `scramble` CHECKs whose band sacks him (CAUGHT_FROM_BEHIND), per
- *    escape roll. The escape has no direction on today's stream (P11's `QB_DECISION.direction`
- *    comes at step 7), so the check is mirrored against unmirrored; the escape rate per dropback
- *    is printed beside it;
+ *    escape roll. The escape has no direction on a stream before step 6 (P11's
+ *    `QB_DECISION.direction` is a step-6 petition, ADR:1225, and only a `pocket-1.s6` stream carries
+ *    it), so the check is mirrored against unmirrored; the escape rate per dropback is printed
+ *    beside it;
  *  - **the no-side share:** rush entries on `PLAY_START.defense.rush` that carry no `RunSide`, per
  *    entry, and cards with at least one such entry and with none stated at all, per dropback;
  *  - **how often the looper rule (D16) moves a side:** of the stunts run (a `stunt_communication`
@@ -19,7 +20,15 @@
  * (1,000 resamples of the games with replacement, the ratio of sums each time), on the unmirrored
  * run, the larger of the two seed sets; a row is within noise on a set when |mirrored -
  * unmirrored| is at most that. The resampling draws on `createRng("adr-089:m5", <row/league/set>)`.
- * The difference's own SE, sqrt(SE_u^2 + SE_m^2), is printed beside as information.
+ * The difference's own SE, sqrt(SE_u^2 + SE_m^2), is printed beside as information. O10 is the rule step 0
+ * filed and every step through step 5a grades under. At step 6 it no longer grades `s6.mirror`: AM-14
+ * (ADR-089 Appendix K, K.10) supersedes that clause's reading with `m5Paired` below, because O10 judges
+ * the difference of two separately drawn runs with 2 x one run's SE. A mirrored game does not
+ * repeat its twin, at step 0 either (0 of 496 alike on step 0's flat seed set 1 and 0 of the first
+ * 100 flat games of seed set 1 at step 6; the seam turns the calls, not the rosters); that tolerance
+ * fails the clause with nothing wrong about 4 times in 10 at step 0's row correlations and 7 in 10
+ * at step 6's (AM-14's reason). `m5Compare` is unchanged and still printed beside, marked
+ * superseded at step 6.
  *
  * **Step 3's exact free-run mirror row** (ADR-089 step 3, plan §2.7, §2.8; critique 3 N6). Written
  * only for a game with a play whose `PLAY_START.rules` names `pocket-1.s3`, so step 0's M5 and P-7
@@ -32,11 +41,24 @@
  * exactly. `m5FreeRunMirror` pairs the games by place and the plays by id, compares every man on
  * the clock in both whose picture mirrors, and counts each tenth that differs; `m5Compare` adds it
  * as `freeRunMirror` only when some game carries it.
+ *
+ * **Step 6's rows** (ADR-089 step 6, plan §3.2, §6.1 `s6.mirror`; H0M against H0). Written only for a
+ * game with a play stamped `pocket-1.s6` or later (`readS6Play`, with the arm's own tunables), so
+ * every earlier M5 stays byte-identical: such a game's `M5Game` carries `s6`, the escape rolls'
+ * catches split by the CHECK band (sacked at the roll, shed) and the escape rolls' directions
+ * (`QB_DECISION.direction`, P11, on the escape's SCRAMBLE and a contained roll's HOLD) by side.
+ * `m5Compare` then adds three rows, each a ratio of per-game sums under O10's noise rule: the catches
+ * sacked at the roll and the catches shed, per escape roll, and the direction row, the share of the
+ * decisions that name a side that named LEFT on the unmirrored run and RIGHT on the mirrored one (the
+ * mirror swaps every card, so a mirror-true engine names the other side as often). At step 6
+ * `m5Compare`'s verdict on these three rows is printed, not graded: `s6.mirror` is graded by
+ * `m5Paired` (AM-14, M5-P).
  */
 import { createRng, type MatchEventEnvelope } from "@ff/contracts";
 import type { Tunables } from "@ff/engine";
 import { centerOfPlayStart, clockKeyOf, onClockUnder, touchOfCheck, type Touch } from "./freeRunKey.js";
-import { POCKET_1_S3_RULES, rulesOnPlayStart } from "./rules.js";
+import { readsStep3Facts, rulesOnPlayStart } from "./rules.js";
+import { readS6Play } from "./s6Stream.js";
 import { dropbacksOf, playsOf } from "./throwClass.js";
 
 export const M5_RNG_LABEL = "adr-089:m5";
@@ -168,6 +190,15 @@ export interface M5Game {
   stuntsMoved: number;
   /** Step 3 only: present on a game with a `pocket-1.s3` play, absent on every other (step 0's M5 is unchanged). */
   freeRun?: FreeRunMirrorPlay[];
+  /** Step 6 only: present on a game with a play stamped `pocket-1.s6` or later, absent on every other. */
+  s6?: M5GameS6;
+}
+
+/** A game's step-6 facts for M5: the catches by the CHECK band, and the escapes' directions by side. */
+export interface M5GameS6 {
+  catchesSacked: number;
+  catchesShed: number;
+  directions: Record<string, number>;
 }
 
 export function emptyM5Game(): M5Game {
@@ -198,6 +229,17 @@ export function m5GameOf(events: readonly MatchEventEnvelope[], tunables: Tunabl
   }
   const freeRun = freeRunMirrorPlaysOf(events, tunables);
   if (freeRun.length > 0) g.freeRun = freeRun;
+  for (const play of playsOf(events)) {
+    const s6 = readS6Play(play.events, tunables);
+    if (s6 === undefined) continue;
+    const f = (g.s6 ??= { catchesSacked: 0, catchesShed: 0, directions: {} });
+    for (const e of s6.escapes) {
+      if (e.outcome === "CAUGHT_SACKED") f.catchesSacked += 1;
+      else if (e.outcome === "CAUGHT_SHED") f.catchesShed += 1;
+    }
+    // Every decision that names a side: the escape's SCRAMBLE and a contained roll's HOLD (2.6).
+    for (const x of s6.directions) f.directions[x.direction] = (f.directions[x.direction] ?? 0) + 1;
+  }
   return g;
 }
 
@@ -214,7 +256,7 @@ export function freeRunMirrorPlaysOf(events: readonly MatchEventEnvelope[], tuna
       readonly defense?: { readonly rush?: readonly { readonly rusher?: unknown; readonly move?: unknown; readonly alignment?: unknown }[] };
       readonly snap?: { readonly ballX: number; readonly defense: readonly { readonly player: unknown; readonly x: number; readonly y: number }[] };
     };
-    if (payload.kind !== "PASS_PLAY_V1" || rulesOnPlayStart(first.payload)?.name !== POCKET_1_S3_RULES || payload.snap === undefined) continue;
+    if (payload.kind !== "PASS_PLAY_V1" || !readsStep3Facts(rulesOnPlayStart(first.payload)?.name) || payload.snap === undefined) continue;
     const snap = payload.snap;
     const center = centerOfPlayStart(first.payload);
     const touches = new Map<string, Touch>();
@@ -321,6 +363,21 @@ export const M5_ROWS = {
 } as const;
 export type M5Row = keyof typeof M5_ROWS;
 
+/**
+ * Step 6's rows (plan §6.1 `s6.mirror`), compared only when some game carries `s6`. The direction row
+ * reads LEFT on the unmirrored run and RIGHT on the mirrored one, so a mirror-true engine gives equal
+ * shares.
+ */
+export const M5_S6_ROWS = {
+  escape_caught_sacked_rate: (g: M5Game): RatioGame => ({ num: g.s6?.catchesSacked ?? 0, den: g.escapes }),
+  escape_caught_shed_rate: (g: M5Game): RatioGame => ({ num: g.s6?.catchesShed ?? 0, den: g.escapes }),
+  escape_direction_share: (g: M5Game, mirrored: boolean): RatioGame => {
+    const d = g.s6?.directions ?? {};
+    return { num: d[mirrored ? "RIGHT" : "LEFT"] ?? 0, den: (d["LEFT"] ?? 0) + (d["RIGHT"] ?? 0) };
+  },
+} as const;
+export type M5S6Row = keyof typeof M5_S6_ROWS;
+
 export interface M5Run {
   readonly league: string;
   readonly set: number;
@@ -329,7 +386,7 @@ export interface M5Run {
 }
 
 function totals(games: readonly M5Game[]): Record<string, unknown> {
-  const sum = (k: keyof Omit<M5Game, "bands" | "freeRun">): number => games.reduce((a, g) => a + g[k], 0);
+  const sum = (k: keyof Omit<M5Game, "bands" | "freeRun" | "s6">): number => games.reduce((a, g) => a + g[k], 0);
   const bands: Record<string, number> = {};
   for (const g of games) for (const [k, v] of Object.entries(g.bands)) bands[k] = (bands[k] ?? 0) + v;
   return {
@@ -359,11 +416,15 @@ export function m5Compare(league: string, runs: readonly M5Run[]): Readonly<Reco
     return r;
   };
   const rows: Record<string, unknown> = {};
-  for (const row of Object.keys(M5_ROWS) as M5Row[]) {
-    const pick = M5_ROWS[row];
+  const s6 = mine.some((r) => r.games.some((g) => g.s6 !== undefined));
+  const picks: [string, (g: M5Game, mirrored: boolean) => RatioGame][] = [
+    ...(Object.keys(M5_ROWS) as M5Row[]).map((row): [string, (g: M5Game, mirrored: boolean) => RatioGame] => [row, (g) => M5_ROWS[row](g)]),
+    ...(s6 ? (Object.keys(M5_S6_ROWS) as M5S6Row[]).map((row): [string, (g: M5Game, mirrored: boolean) => RatioGame] => [row, M5_S6_ROWS[row]]) : []),
+  ];
+  for (const [row, pick] of picks) {
     const perSet = sets.map((set) => {
-      const u = runOf(set, false).games.map(pick);
-      const m = runOf(set, true).games.map(pick);
+      const u = runOf(set, false).games.map((g) => pick(g, false));
+      const m = runOf(set, true).games.map((g) => pick(g, true));
       const seU = clusteredBootstrapSE(u, M5_RNG_LABEL, `${row}/${league}/set${String(set)}/unmirrored`);
       const seM = clusteredBootstrapSE(m, M5_RNG_LABEL, `${row}/${league}/set${String(set)}/mirrored`);
       return { set, unmirrored: ratioOf(u), mirrored: ratioOf(m), seUnmirrored: seU, seMirrored: seM, seDifference: Math.sqrt(seU * seU + seM * seM) };
@@ -380,7 +441,9 @@ export function m5Compare(league: string, runs: readonly M5Run[]): Readonly<Reco
     league,
     rows,
     totals: Object.fromEntries(mine.map((r) => [`set${String(r.set)}/${r.mirrored ? "mirrored" : "unmirrored"}`, totals(r.games)])),
-    escapeDirection: "not on today's stream (QB_DECISION.direction is P11, step 7)",
+    // Kept word for word on every run before step 6 (step 0's M5 and P-7 are byte-identical); an s6
+    // run reads the direction from the stream (P11, a step-6 petition) in the rows above.
+    escapeDirection: s6 ? "read from QB_DECISION.direction (P11): rows escape_direction_share, escape_caught_sacked_rate, escape_caught_shed_rate" : "not on today's stream (QB_DECISION.direction is P11, step 7)",
     // Step 3 only (an s3 stream): the exact free-run mirror row, per set.
     ...(s3 ? { freeRunMirror: Object.fromEntries(sets.map((set) => [`set${String(set)}`, m5FreeRunMirror(runOf(set, false).games, runOf(set, true).games)])) } : {}),
   };
@@ -415,4 +478,150 @@ export function m5RowZ(compared: Readonly<Record<string, unknown>>): Readonly<Re
     }));
   }
   return out;
+}
+
+// --- step 6's paired noise rule (AM-14, M5-P) -------------------------------------------------------
+
+/**
+ * M5-P's cut (AM-14 `rule.mirrorNoise.cut`): Sidak's two-sided level for six cells at 5% for the
+ * clause, 1 - 0.95^(1/6) = 0.0085 per cell, which is |z| 2.631. A test holds it to the filed rule and
+ * to Sidak's formula to three decimals.
+ */
+export const M5P_CUT = 2.631;
+/**
+ * Two residuals, or two ratios, at most this far apart are equal: the filed "SE_s = 0, d_s = 0" in
+ * floating point.
+ */
+export const M5P_EXACT = 1e-12;
+
+/** M5-P's cells' rows, each on every league the clause reads (AM-14 `rule.mirrorNoise.cells`). */
+export const M5P_ROWS = ["escape_caught_sacked_rate", "escape_caught_shed_rate", "escape_direction_share"] as const satisfies readonly M5S6Row[];
+
+/** What M5-P does with one seed set of one cell. */
+export type M5PSetStatus = "pooled" | "exact" | "left out";
+
+/** One seed set of one cell: the paired difference (mirrored minus unmirrored), its paired SE and z. */
+export interface M5PSet {
+  readonly set: number;
+  /** Paired games (game i of the unmirrored run with game i of the mirrored run). */
+  readonly games: number;
+  readonly unmirrored: number;
+  readonly mirrored: number;
+  readonly difference: number;
+  /** The paired game-clustered SE; null when the set is left out before it can be formed. */
+  readonly se: number | null;
+  /** difference / se; null unless the set is in the pool. */
+  readonly z: number | null;
+  readonly status: M5PSetStatus;
+  /** Why a set is left out, or that it is exact. */
+  readonly why?: string;
+}
+
+/** One cell (a row on a league): per-set readings, the pooled reading and the verdict. */
+export interface M5PCell {
+  readonly league: string;
+  readonly row: M5S6Row;
+  readonly sets: readonly M5PSet[];
+  /** The inverse-variance pool of the sets in it; null when none is. */
+  readonly pooled: null | { readonly sets: readonly number[]; readonly difference: number; readonly se: number; readonly z: number };
+  /** True iff the cell has a reading: some set is in the pool or exact. A cell with none is not read (a build fault). */
+  readonly read: boolean;
+  /**
+   * Within noise: the pool's |z| is at most the cut, and every exact set has a difference at most
+   * M5P_EXACT in size (the rule's d_s = 0); null when not read.
+   */
+  readonly withinNoise: boolean | null;
+}
+
+export interface M5PLeague {
+  readonly league: string;
+  readonly cut: number;
+  readonly cells: Readonly<Record<M5S6Row, M5PCell>>;
+  /** The cells with no reading, as `row`. */
+  readonly unread: readonly string[];
+  /** True iff all three cells of this league are read and within noise. */
+  readonly withinNoiseOnEveryCell: boolean;
+}
+
+/**
+ * M5-P (AM-14, deviation O10 superseded for `s6.mirror` at step 6): for one league, each step-6 row's
+ * unmirrored run against its mirrored run, game i with game i (both runs play the same corpus in the
+ * same order, so a set whose two runs have different game counts is refused). Per seed set, with
+ * r_u and r_m the two runs' ratios of sums and b_u and b_m their mean denominators, a game's residual
+ * is e_i = (num_i - r den_i) / b; d_s = r_m - r_u and SE_s = sqrt(sum_i (e_m,i - e_u,i)^2 / (n (n - 1))).
+ * The sets in the pool combine by inverse variance, w_s = 1 / SE_s^2, d = sum(w_s d_s) / sum(w_s),
+ * SE = 1 / sqrt(sum w_s), z = d / SE; the cell is within noise iff |z| is at most `cut`. Edge cases
+ * (CHOSEN, AM-14): a set where either run has no denominator at all, or with fewer than 2 games, is
+ * left out of the pool; a set whose paired residuals all agree to M5P_EXACT (1e-12, the
+ * floating-point reading of SE_s = 0) is exact, left out of the pool, and within noise iff |d_s| is
+ * at most M5P_EXACT; a cell is within noise iff its pool (when it has one) is within the cut and
+ * every exact set is within noise; a cell with no set in the pool and no exact set is not read.
+ */
+export function m5Paired(league: string, runs: readonly M5Run[], cut: number = M5P_CUT): M5PLeague {
+  const mine = runs.filter((r) => r.league === league);
+  if (mine.length === 0) throw new Error(`m5Paired: no runs for ${league}`);
+  const sets = [...new Set(mine.map((r) => r.set))].sort();
+  const runOf = (set: number, mirrored: boolean): M5Run => {
+    const r = mine.find((x) => x.set === set && x.mirrored === mirrored);
+    if (r === undefined) throw new Error(`m5Paired: no ${mirrored ? "mirrored" : "unmirrored"} run for ${league} set ${String(set)}`);
+    return r;
+  };
+  for (const set of sets) {
+    const u = runOf(set, false).games.length;
+    const m = runOf(set, true).games.length;
+    if (u !== m) throw new Error(`m5Paired: ${league} set ${String(set)} plays ${String(u)} unmirrored and ${String(m)} mirrored games; the pairing needs the same games in the same order`);
+  }
+  const cells = {} as Record<M5S6Row, M5PCell>;
+  for (const row of M5P_ROWS) {
+    const pick = M5_S6_ROWS[row];
+    const perSet: M5PSet[] = sets.map((set): M5PSet => {
+      const u = runOf(set, false).games.map((g) => pick(g, false));
+      const m = runOf(set, true).games.map((g) => pick(g, true));
+      const n = u.length;
+      const ru = ratioOf(u);
+      const rm = ratioOf(m);
+      const base = { set, games: n, unmirrored: ru, mirrored: rm, difference: rm - ru };
+      const denU = u.reduce((a, g) => a + g.den, 0);
+      const denM = m.reduce((a, g) => a + g.den, 0);
+      if (n < 2) return { ...base, se: null, z: null, status: "left out", why: "fewer than 2 games" };
+      if (denU === 0 || denM === 0) return { ...base, se: null, z: null, status: "left out", why: `no denominator in the ${denU === 0 ? "unmirrored" : "mirrored"} run` };
+      const bu = denU / n;
+      const bm = denM / n;
+      let ss = 0;
+      let gap = 0;
+      for (let i = 0; i < n; i += 1) {
+        const eu = ((u[i] as RatioGame).num - ru * (u[i] as RatioGame).den) / bu;
+        const em = ((m[i] as RatioGame).num - rm * (m[i] as RatioGame).den) / bm;
+        ss += (em - eu) * (em - eu);
+        gap = Math.max(gap, Math.abs(em - eu));
+      }
+      const se = Math.sqrt(ss / (n * (n - 1)));
+      // Exact means every paired residual agrees to M5P_EXACT, not SE === 0: two runs at one constant
+      // ratio that is not a binary fraction leave residuals near 1e-16, and a weight of 1e32 would
+      // drown the other set.
+      if (gap <= M5P_EXACT) return { ...base, se: 0, z: null, status: "exact", why: `SE 0 (residuals agree to ${String(M5P_EXACT)}): exact, within noise iff the difference is 0` };
+      return { ...base, se, z: base.difference / se, status: "pooled" };
+    });
+    const inPool = perSet.filter((s) => s.status === "pooled");
+    const exact = perSet.filter((s) => s.status === "exact");
+    let pooled: M5PCell["pooled"] = null;
+    if (inPool.length > 0) {
+      const w = inPool.map((s) => 1 / ((s.se as number) * (s.se as number)));
+      const wSum = w.reduce((a, x) => a + x, 0);
+      const d = inPool.reduce((a, s, i) => a + (w[i] as number) * s.difference, 0) / wSum;
+      const se = 1 / Math.sqrt(wSum);
+      pooled = { sets: inPool.map((s) => s.set), difference: d, se, z: d / se };
+    }
+    const read = pooled !== null || exact.length > 0;
+    cells[row] = {
+      league,
+      row,
+      sets: perSet,
+      pooled,
+      read,
+      withinNoise: !read ? null : (pooled === null || Math.abs(pooled.z) <= cut) && exact.every((s) => Math.abs(s.difference) <= M5P_EXACT),
+    };
+  }
+  const unread = M5P_ROWS.filter((r) => !cells[r].read).map((r) => `${league} ${r}`);
+  return { league, cut, cells, unread, withinNoiseOnEveryCell: M5P_ROWS.every((r) => cells[r].withinNoise === true) };
 }

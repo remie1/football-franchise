@@ -7,14 +7,18 @@
  * `unknown` in contracts, so the calls are read defensively and a field the stream lacks is left
  * out, never guessed. The one comparison made here — which defenders' shown assignment differs
  * from the one they played — is a display of two fields the call already carries side by side.
- * The one cross-reference — which CHECK a beat, a tick or a threat names by its `rollRef` — is how
- * the stream itself says a late block is one (ADR-089 step 3, `lateBlocksOf` below); nothing is
- * timed or decided here.
+ * The two cross-references are each how the stream itself says a thing: which CHECK a beat, a tick
+ * or a threat names by its `rollRef`, for a late block (ADR-089 step 3, `lateBlocksOf` below), and
+ * which `scramble` CHECK caught the quarterback at a hit's stated time, for a caught escape (ADR-089
+ * P20, `caughtEscapeHitsOf` below); nothing is timed or decided here. From ADR-089 step 4 a
+ * quarterback hit (`QB_HIT`, P7) has its own timeline line at the seconds it states, a THROW says
+ * when the ball left his hand (`releaseSeconds`, P8), and an `arrival_contest` CHECK (P6) is listed
+ * with the dice, its second-arrival die so marked.
  */
 import type { MatchEvent, RollDetail } from "@ff/contracts";
 import { nameOf, type GameFile } from "./gameFile.js";
 import { readSnapPicture, type SnapDiagram } from "./snapPicture.js";
-import { gapWords, sentenceCase } from "./words.js";
+import { gapWords, seconds, sentenceCase } from "./words.js";
 
 export interface DetailFact {
   readonly label: string;
@@ -247,6 +251,84 @@ const APPROACH_WORDS: Readonly<Record<ThreatApproach, string>> = {
   PUSH: "bull rush, still engaged",
 };
 
+/** ADR-089 P7: where a rusher reached the quarterback from. */
+const FROM_WORDS: Readonly<Record<string, string>> = {
+  FRONT: "from the front",
+  SIDE: "from the side",
+  BEHIND: "from behind",
+};
+
+/**
+ * ADR-089 P7: a quarterback hit's line, by phase; a phase this viewer has no words for is shown in
+ * its own name. ADR-089 P20: a caught escape's hit (`caughtEscapeHitsOf`) is at the time the escape
+ * caught him, and its line says so, a live catcher's as a blocked one's.
+ */
+function hitText(who: (id: string) => string, p: Extract<Ev, { type: "QB_HIT" }>["payload"], caughtEscape: boolean): string {
+  const phase: string = p.phase;
+  const rusher = who(p.rusher);
+  const qb = who(p.qb);
+  const what =
+    phase === "ARRIVAL"
+      ? `${rusher} gets to ${qb}`
+      : phase === "THROWING"
+        ? `${rusher} hits ${qb} as he throws`
+        : phase === "SHED"
+          ? `${qb} sheds ${rusher}`
+          : phase === "SACK"
+            ? `${rusher} sacks ${qb}`
+            : `${rusher} reaches ${qb} (${sentenceCase(phase).toLowerCase()})`;
+  const from = p.from === undefined ? "" : `, ${FROM_WORDS[p.from] ?? sentenceCase(p.from).toLowerCase()}`;
+  const unseen = p.seen === false ? ", unseen" : "";
+  const approachWords: Readonly<Record<string, string>> = APPROACH_WORDS;
+  const approach = p.approach === undefined ? "" : ` [${approachWords[p.approach] ?? sentenceCase(p.approach).toLowerCase()}]`;
+  const when = caughtEscape ? "caught on his escape at" : "at";
+  return `${what} ${when} ${seconds(p.contactSeconds)}${from}${unseen}${approach}`;
+}
+
+// --- ADR-089 step 6: the caught escape, read by its escape's CHECK ------------------------------
+
+/** The `scramble` CHECK's band for an escape the rush caught (the engine's §8.8 table). */
+const CAUGHT_ESCAPE_BAND = "CAUGHT_FROM_BEHIND";
+
+/**
+ * The play's quarterback hits that are a caught escape's contact (ADR-089 step 6, P20), as the
+ * stream says so:
+ *  - a hit whose approach is BLOCKED is one by contracts: BLOCKED is on a caught escape's hit only,
+ *    a blocked catcher's (a `RUSH_THREAT` never carries it);
+ *  - a live catcher's hit carries his threat's own approach, so it is told by its escape: a
+ *    `scramble` CHECK banded CAUGHT_FROM_BEHIND earlier in the play and on the hit's own tick,
+ *    whose tick is the hit's `contactSeconds` (P20: the time the escape's CHECK caught him) and
+ *    whose actors name the hit's rusher. The engine writes that CHECK, the catcher's ARRIVED, his
+ *    `arrival_contest` and then the hit, all on one tick (`caughtContact` in
+ *    `packages/engine/src/sim/passPlay.ts`), so a hit on that tick before the CHECK (a contact he
+ *    shed on the escape's own tick) is not one.
+ * Times and names the stream states are matched; nothing is timed or decided here. A CHECK or a hit
+ * with no tick names no caught escape.
+ */
+function caughtEscapeHitsOf(events: readonly Ev[]): ReadonlySet<Ev> {
+  const hits = new Set<Ev>();
+  const caught: { readonly tick: number; readonly actors: readonly string[] }[] = [];
+  for (const e of events) {
+    if (e.type === "CHECK") {
+      const kind: string = e.payload.checkKind;
+      if (kind === "scramble" && e.payload.band === CAUGHT_ESCAPE_BAND && e.tick !== undefined) {
+        caught.push({ tick: e.tick, actors: e.payload.actors.map(String) });
+      }
+    } else if (e.type === "QB_HIT") {
+      const p = e.payload;
+      const byEscape = caught.some((c) => c.tick === e.tick && c.tick === p.contactSeconds && c.actors.includes(String(p.rusher)));
+      if (p.approach === "BLOCKED" || byEscape) hits.add(e);
+    }
+  }
+  return hits;
+}
+
+/** ADR-089 P6: an `arrival_contest` CHECK's second-arrival die (`.../<rusher>:contest2`, a bare d100 against 15). */
+function isSecondArrival(p: CheckPayload): boolean {
+  const kind: string = p.checkKind;
+  return kind === "arrival_contest" && p.roll?.rngLabel.endsWith(":contest2") === true;
+}
+
 // --- ADR-089 step 3: the late block, read by reference ----------------------------------------
 
 /**
@@ -312,7 +394,7 @@ function isLateBlockCheck(late: LateBlocks, p: CheckPayload): boolean {
   return false;
 }
 
-function timelineText(file: GameFile, e: Ev, late: LateBlocks): string | undefined {
+function timelineText(file: GameFile, e: Ev, late: LateBlocks, caught: ReadonlySet<Ev>): string | undefined {
   const who = (id: string) => nameOf(file, id);
   switch (e.type) {
     case "POCKET_STATUS":
@@ -330,13 +412,22 @@ function timelineText(file: GameFile, e: Ev, late: LateBlocks): string | undefin
     case "QB_READ":
       return `Reads ${who(e.payload.target)}: sees ${e.payload.perceivedOpenness} open (really ${e.payload.actualOpenness})`;
     case "QB_DECISION":
-      return `Decides: ${e.payload.choice.toLowerCase().replace("_", " ")}${e.payload.target === undefined ? "" : ` to ${who(e.payload.target)}`}`;
+      // ADR-089 P11: the way he went, in the offense's own frame, when the decision states it.
+      return `Decides: ${e.payload.choice.toLowerCase().replace("_", " ")}${e.payload.target === undefined ? "" : ` to ${who(e.payload.target)}`}${e.payload.direction === undefined ? "" : `, ${e.payload.direction.toLowerCase()}`}`;
     case "QB_PURSUIT":
       return `Out of the pocket; pursuit due by tick ${e.payload.deadlineTick}`;
-    case "THROW":
-      return `Throws to ${who(e.payload.target)} (${e.payload.throwType.toLowerCase().replace("_", " ")}, ${sentenceCase(e.payload.accuracyTier).toLowerCase()})`;
+    case "THROW": {
+      // ADR-089 P8: when the ball left his hand, on a THROW that states it.
+      const released = e.payload.releaseSeconds === undefined ? "" : `; ball out at ${seconds(e.payload.releaseSeconds)}`;
+      return `Throws to ${who(e.payload.target)} (${e.payload.throwType.toLowerCase().replace("_", " ")}, ${sentenceCase(e.payload.accuracyTier).toLowerCase()})${released}`;
+    }
+    case "QB_HIT":
+      return hitText(who, e.payload, caught.has(e));
     case "THROWAWAY":
-      return `Throws it away (${sentenceCase(e.payload.cause).toLowerCase()})`;
+      // ADR-089 P9: after an escape he is outside the tackle box (P10 says so too).
+      return e.payload.cause === "OUT_OF_POCKET" || e.payload.outsideTackleBox === true
+        ? "Throws it away outside the pocket"
+        : `Throws it away (${sentenceCase(e.payload.cause).toLowerCase()})`;
     case "CATCH_RESOLUTION":
       return `${who(e.payload.receiver)}: ${e.payload.caught ? "caught" : "not caught"} (${e.payload.catchType.toLowerCase()})`;
     case "TIPPED_BALL":
@@ -369,6 +460,7 @@ export function buildPlayDetail(file: GameFile, playId: string): PlayDetail {
   const timeline: TimelineRow[] = [];
   const dice: DiceRow[] = [];
   const late = lateBlocksOf(events);
+  const caught = caughtEscapeHitsOf(events);
   let tick = "snap";
   // The engine restates the pocket every tick; the timeline shows it only when it changes.
   let pocket: string | undefined;
@@ -397,7 +489,8 @@ export function buildPlayDetail(file: GameFile, playId: string): PlayDetail {
       const missing = checkKind === "pass_rush_tick" ? "no die" : "missing roll";
       dice.push({
         // ADR-089 step 3: a late block's beat and ticks keep their kind and are marked as its.
-        kind: `${sentenceCase(p.checkKind)}${isLateBlockCheck(late, p) ? " (late block)" : ""}`,
+        // ADR-089 P6: the second-arrival die of an arrival_contest is marked as such.
+        kind: `${checkKind === "scramble_drill" ? "Scramble drill rep" : sentenceCase(p.checkKind)}${isLateBlockCheck(late, p) ? " (late block)" : isSecondArrival(p) ? " (second arrival)" : ""}`,
         who: p.actors.map((a) => nameOf(file, a)).join(" vs "),
         roll: p.roll === undefined ? missing : sayRoll(p.roll),
         // An opposed roll with no modifiers (a tick's bare d100s) adds nothing to the hover.
@@ -413,7 +506,7 @@ export function buildPlayDetail(file: GameFile, playId: string): PlayDetail {
       if (e.payload.status === pocket) continue;
       pocket = e.payload.status;
     }
-    const text = timelineText(file, e, late);
+    const text = timelineText(file, e, late, caught);
     if (text !== undefined) timeline.push({ tick, text });
   }
 

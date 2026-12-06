@@ -62,6 +62,8 @@
  *  - **No wall-clock, host or path field** in any record or file, and no clock is read here.
  */
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import type { MatchEventEnvelope } from "@ff/contracts";
+import type { GameSnapshot, Tunables } from "@ff/engine";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { canonicalise } from "../harness/digest.js";
@@ -69,7 +71,7 @@ import { positionsFromSnapshot } from "../knownTruth/pocketChannelShares.js";
 import { TWO_SECOND_BIN, type SimAccumulator } from "../metrics/collect.js";
 import { missSplitFigures, type MissSplitFigures } from "../metrics/pocketRows.js";
 import { AMENDMENTS_PATH, amendmentsDigest, entryOf, guardFor, openAmendmentsAtStep, STEP3_AMENDMENTS_DIGEST, type AmendmentsFile, type BaseMap } from "./amendments.js";
-import { armById, armRefusal, STEP2_ARM_IDS, STEP3_ARM_DEFS, STEP3_ARM_IDS, STEP3_RUN_IDS, type ArmId } from "./arms.js";
+import { armById, armRefusal, STEP2_ARM_IDS, STEP3_ARM_DEFS, STEP3_ARM_IDS, STEP3_RUN_IDS, type Arm, type ArmId } from "./arms.js";
 import { FILED_PATH, GUARD_CLASSES, type GuardClock, type IntMix } from "./bands.js";
 import type { ThrowClass } from "./constructs.js";
 import { flatBaseline, genSeason, goldenGames, type SeedSet } from "./corpus.js";
@@ -136,6 +138,7 @@ import {
   step1Env,
   writeAtomic,
   type ArmRecord,
+  type PlayedArm,
   type Step1Corpus,
   type Step1Env,
   type Step1Stamp,
@@ -156,8 +159,8 @@ export const STEP2_RECORDS_JSON = "reports/adr-089-step2.json";
 export const STEP2_CLOSED_RECORDS = ["reports/adr-089-step2.md", "reports/adr-089-step2.json"] as const;
 /** Step 3's records, relative to the package; once final they are never written over (plan §2.10). */
 export const STEP3_RECORDS = ["reports/adr-089-step3.md", "reports/adr-089-step3.json"] as const;
-/** False until the measuring stream commits step 3's records and closes the step; a named commit flips it. */
-export const STEP3_RECORDS_FINAL: boolean = false;
+/** True: step 3's records (d8247c9) are closed, flipped in a named commit with step 4's record (step-4 plan R17). */
+export const STEP3_RECORDS_FINAL: boolean = true;
 
 /** The graded set (set 1, as steps 1 and 2 graded); set 2 is printed beside it. */
 export const GRADED_SEED_SET: SeedSet = 1;
@@ -413,8 +416,9 @@ export function preflightStep3(filedPath: string, amendmentsPath: string, pin: s
 /** Step 1's stamp with the amendments digest every step-3 record carries: the step-3 view's. */
 export type Step3Stamp = Omit<Step1Stamp, "amendments"> & { readonly amendments: string };
 
-export function step3StampOf(id: ArmId, seedSet: SeedSet, env: Step1Env, amendments: string, corpus: Step1Corpus = FULL_CORPUS): Step3Stamp {
-  return { ...stampOf(id, seedSet, env, corpus), amendments };
+/** `arm` is the built arm the record plays (`stampOf`'s; default `armById(id)`): step 6's harness passes a step-6 arm. */
+export function step3StampOf(id: ArmId, seedSet: SeedSet, env: Step1Env, amendments: string, corpus: Step1Corpus = FULL_CORPUS, arm?: Arm): Step3Stamp {
+  return { ...stampOf(id, seedSet, env, corpus, arm), amendments };
 }
 
 /** One guard class's aimed throws and interceptions on one key (`<first must-act tick>|<forcing source>`). */
@@ -671,6 +675,21 @@ export interface PlayStep3Options {
   readonly log?: (line: string) => void;
   /** The step-3 view's digest the record stamps. */
   readonly amendments: string;
+  /**
+   * Step 4's harness only (`step4.ts`), each defaulting to step 3's own behavior: the log label; a
+   * visit after step 3's on every game; whether step 3's folds (late block, census, part 1, the Wait
+   * count) run (default: the arm plays `pocket-1.s3`); whether M2 STREAM runs (default: it does not
+   * fold step 3's); whether C1's corpora are played mirrored (default: the arm is C1).
+   */
+  readonly label?: string;
+  readonly visit?: (league: League, o: { readonly events: readonly MatchEventEnvelope[] }, snapshot: GameSnapshot, tunables: Tunables) => void;
+  readonly s3Folds?: boolean;
+  readonly m2?: boolean;
+  readonly m5?: boolean;
+  /** ADR-089 step 6's harness only (`playArm`'s seam): the built arm to play, its rosters' rating overrides and its mirror. */
+  readonly arm?: PlayedArm;
+  /** ADR-089 step 6's harness only: called after step 3's own read of each league's accumulator (`playArm`'s `finish`). */
+  readonly finish?: (league: League, accumulator: SimAccumulator) => void;
 }
 
 const stripFreeRun = (g: M5Game): M5Game => {
@@ -685,8 +704,9 @@ const stripFreeRun = (g: M5Game): M5Game => {
  */
 export function playStep3Arm(id: ArmId, seedSet: SeedSet, env: Step1Env, opts: PlayStep3Options): Step3Record {
   const corpus = opts.corpus ?? FULL_CORPUS;
-  const s3 = isS3Arm(id);
-  const m5 = id === STEP3_M5_ARM;
+  const s3 = opts.s3Folds ?? isS3Arm(id);
+  const m2 = opts.m2 ?? !s3;
+  const m5 = opts.m5 ?? id === STEP3_M5_ARM;
   interface LeagueState {
     s2: S2Folds;
     s3: S3Folds;
@@ -702,8 +722,9 @@ export function playStep3Arm(id: ArmId, seedSet: SeedSet, env: Step1Env, opts: P
   const state: Record<League, LeagueState> = { flat: fresh(), gen: fresh() };
   const base = playArm(id, seedSet, env, {
     corpus,
-    label: "pocket step 3",
+    label: opts.label ?? "pocket step 3",
     ...(opts.log === undefined ? {} : { log: opts.log }),
+    ...(opts.arm === undefined ? {} : { arm: opts.arm }),
     visit: (league, o, snapshot, tunables) => {
       const L = state[league];
       const ctx = s2ContextOf(tunables, snapshot);
@@ -735,7 +756,7 @@ export function playStep3Arm(id: ArmId, seedSet: SeedSet, env: Step1Env, opts: P
         if (s3) foldWaitLiteral(L.wait, play.dropback, m8);
       }
       s2Checks.guardGame(L.s2.guardGames, o.events, ctx);
-      if (!s3) s2Checks.m2(L.s2.m2, o.events, ctx);
+      if (m2) s2Checks.m2(L.s2.m2, o.events, ctx);
       L.eta.push(`${String(sum)}/${String(n)}`);
       L.clockEta.push(`${String(clockSum)}/${String(clockN)}`);
       if (s3) {
@@ -743,21 +764,24 @@ export function playStep3Arm(id: ArmId, seedSet: SeedSet, env: Step1Env, opts: P
         foldPart1Game(L.part1, o.events, snapshot, tunables);
       }
       if (m5) L.unmirrored.push(m5GameOf(o.events, tunables));
+      opts.visit?.(league, o, snapshot, tunables);
     },
     finish: (league, accumulator) => {
       state[league].missSplit = missSplitRecordOf(accumulator);
+      opts.finish?.(league, accumulator);
     },
   });
   let m5Record: Record<League, Step3M5Record> | undefined;
   if (m5) {
-    const tunables = armById(id).tunables;
+    const tunables = (opts.arm?.arm ?? armById(id)).tunables;
+    const ratings = opts.arm?.ratings;
     m5Record = {} as Record<League, Step3M5Record>;
     for (const league of LEAGUES) {
       const mirrored: M5Game[] = [];
       const visit = (o: { readonly events: Parameters<typeof m5GameOf>[0] }): void => {
         mirrored.push(m5GameOf(o.events, tunables));
       };
-      const game = { tunables, callerVersion: STEP1_CALLER, mirror: true };
+      const game = { tunables, callerVersion: STEP1_CALLER, mirror: true, ...(ratings === undefined || ratings.length === 0 ? {} : { ratings }) };
       if (league === "flat") flatBaseline(seedSet, visit, { ...game, ...(corpus.flatFirst === null ? {} : { first: corpus.flatFirst }) });
       else genSeason(seedSet, visit, { ...game, ...(corpus.genThroughWeek === null ? {} : { throughWeek: corpus.genThroughWeek }) });
       const unmirrored = state[league].unmirrored;
@@ -784,7 +808,7 @@ export function playStep3Arm(id: ArmId, seedSet: SeedSet, env: Step1Env, opts: P
   void _stamp;
   return sanitize({
     format: STEP3_ARM_FORMAT,
-    stamp: step3StampOf(id, seedSet, env, opts.amendments, corpus),
+    stamp: step3StampOf(id, seedSet, env, opts.amendments, corpus, opts.arm?.arm),
     ...rest,
     s2: { flat: packS2Folds(state.flat.s2), gen: packS2Folds(state.gen.s2) },
     s3: { flat: leagueFolds("flat"), gen: leagueFolds("gen") },

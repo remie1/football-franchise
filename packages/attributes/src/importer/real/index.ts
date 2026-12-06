@@ -16,5 +16,23 @@ export * from "./picks.js";
 export * from "./deadMoney.js";
 export * from "./development.js";
 export * from "./leagueFile.js";
-export type { RosterRow, PlayerRow, CombineRow, DepthRow, ContractRow, SnapRow, InjuryRow } from "./rows.js";
-export { loadSnapRows, loadSnapshotRows, loadTrackingRows } from "./rows.js";
+export * from "./officials.js";
+export {
+  copiedCrews, crewsOfSnapshot, fetchOfficialsSnapshot, officialsSnapshotDir, readOfficialsSnapshot, snapshotTaken,
+  type CopiedCrews, type CopiedCrewsBuilt, type OfficialsSnapshot, type SealedTables,
+} from "./officialsSnapshot.js";
+export type { RosterRow, PlayerRow, CombineRow, DepthRow, ContractRow, SnapRow, InjuryRow, ScheduleRow, OfficialRow, PlayRow } from "./rows.js";
+export {
+  loadSnapRows, loadSnapshotRows, loadTrackingRows, loadScheduleRows, loadOfficialRows, loadPlayerNames, loadPlayRows,
+} from "./rows.js";
+// ADR-087 AB7: the stand-ins' past injuries (P8), `standin-injuries`.
+export * from "./pastInjuries.js";
+export {
+  buildPastInjuries, CHAIN_LEFT_WEEKS, KEPT_CLASSES, pastInjuriesMethod, realKind, seasonSpells, SNAPSHOT_SEASON_SPELLS, standInJoin, WEEKS_MEASURE,
+  type PastInjuriesReport, type InjurySeasonCounts, type SeasonSpells, type StandInJoin, type WeekStates,
+} from "./injurySpells.js";
+export {
+  copiedPastInjuries, fetchInjuriesSnapshot, injuriesSnapshotDir, nameWords, parquetColumns, pastInjuriesOfSnapshot, readInjurySnapshot,
+  type ColumnsOf, type CopiedPastInjuries, type InjurySnapshot, type PastInjuriesBuilt,
+} from "./injurySnapshot.js";
+export { printoutLeaks, runStandinInjuries, type HeldValues, type LeakCounts, type StandinInjuriesDeps } from "./injuriesCommand.js";

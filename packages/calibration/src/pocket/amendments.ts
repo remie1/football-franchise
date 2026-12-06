@@ -32,6 +32,14 @@
  * pins `STEP2_AMENDMENTS_DIGEST` (AM-1 alone), so its committed records keep grading after AM-2 and
  * every later entry is filed. The whole file is still loaded and validated first.
  *
+ * **The played order** (ADR-089 step 6, plan §3.1 item 1; AM-11). "Earlier" and "later" in this file
+ * mean the order the steps play in, `ADR_089_PLAYED_ORDER`, not the order of the ids: after the
+ * owner's Wait (2026-11-26 21:56:54Z) step 5b plays after step 7 and before step 8a, and every other
+ * step keeps its place. Every lookup of a step's place reads it (`playedIndexOf`): a step's view, the
+ * steps an entry reads at, the step a `rule.amends` target is filed before, and a class view's first
+ * step. Steps 0 to 5a and 8a to 11 sit at the same place in both orders, so no view of a step already
+ * played moves; an entry filed before step 6 reads at 5b, and 5b's view holds it.
+ *
  * **What `validateAmendments` refuses** (AM-1 §3.4 item 3): a format other than this one; a `filing`
  * other than `STEP0_FILED_DIGEST`; ids that do not run AM-1, AM-2, ... in order; a `supersedes` or
  * `untouched` id that is not a clause of the step-0 file (or one named in both lists); a superseded
@@ -39,7 +47,13 @@
  * an `adrLines` or `cites` entry that is not a line of the design as C0 landed it (1 to
  * `ADR_089_LINES`); a `filedBeforeStep` or `steps` entry that is not a step of ADR-089; and an arm
  * of a base map that is not an arm of this build. An entry that supersedes a guard clause must also
- * carry a guard rule `guardRuleOf` reads (the statistic, the lines and the base maps).
+ * carry a guard rule `guardRuleOf` reads (the statistic, the lines and the base maps). A guard rule's
+ * optional fields (AM-8, filed before step 5a) are checked when present: `classView` (step 5's class
+ * view, "S5", never mapping a step before 5a), `freshBases` (bases no earlier record holds, each a base
+ * in the rule's maps), `skipEqualDials` (a boolean) and `reportedSplits` (`GUARD_REPORTED_SPLITS`'
+ * classes and splits only); absent, the rule reads as AM-1's. So is `replayExceptions` (ADR-089 step
+ * 6, plan §3.1 item 4, §7.2): the replays the rule does not hold to their records, each naming a base
+ * arm the rule replays, a league, a seed set, the record that explains it and how it is read instead.
  *
  * **One entry's change to another's rule text** (`rule.amends`; AM-5, ADR-089 Appendix G, G.11). A
  * filed entry is never edited, so a later entry that changes words in an earlier one's rule says so in
@@ -55,7 +69,10 @@
 import { readFileSync } from "node:fs";
 import { stableDigest } from "../harness/digest.js";
 import { isAnyArmId, type ArmId } from "./arms.js";
+import type { ThrowClass } from "./constructs.js";
+import type { SeedSet } from "./corpus.js";
 import { ADR_089_LINES, STEP0_FILED_DIGEST, type FiledFile, type JsonValue } from "./filed.js";
+import { THROW_CLASS_VIEWS, type ThrowClassView } from "./throwClass.js";
 
 export const AMENDMENTS_FORMAT = "adr-089-amendments/v1";
 
@@ -66,11 +83,23 @@ export const AMENDMENTS_PATH = "reports/adr-089-amendments.filed.json";
  * The committed amendments file's digest (`amendmentsDigest`, a `stableDigest` of the parsed file):
  * AM-1 as filed by the Orchestrator (commit `b65ab25`, shown to the owner at `200b18b`), then AM-2,
  * filed before step 3 (ADR-089 Appendix G, G.8), then AM-3, step 3's guard base map (G.9), then AM-4,
- * sight by looks (G.10), then AM-5, shape L's toucher die (G.11). A reader of the whole file refuses
- * any other file. Step 2's harness reads the file as it stood at step 2 instead
- * (`STEP2_AMENDMENTS_DIGEST`).
+ * sight by looks (G.10), then AM-5, shape L's toucher die (G.11), then AM-6, the guard at step 4
+ * (Appendix H, H.8), and AM-7, step 4's readings (H.9), then AM-8, the guard at step 5 (Appendix I,
+ * I.10), AM-9, step 5a's readings (I.11), and AM-10, step 5b's readings (I.12), all three filed before
+ * step 5a, then AM-11, the played order after the owner's Wait (Appendix J, J.9), and AM-12, the
+ * guard at step 6 (J.10), both filed before step 6, then AM-13, step 6's readings with the owner's
+ * three answers (J.11), filed before step 6's first arm, then AM-14, step 6's mirror check (M5-P, a
+ * paired noise rule that supersedes `s6.mirror`'s reading of O10; Appendix K, K.10), filed before
+ * step 6 after its first arms failed O10's rule. A reader of the whole file refuses any other file.
+ * Step 2's harness reads the file as it stood at step 2 instead (`STEP2_AMENDMENTS_DIGEST`),
+ * step 4's as it stood at step 4 (`STEP4_AMENDMENTS_PIN`, `fnv1a:e0c05cf0`, which AM-8 onward leave
+ * where it is), and step 5a's as it stood at 5a (`STEP5A_AMENDMENTS_PIN`, `fnv1a:3f9478eb`, which
+ * AM-11 to AM-14 leave where it is); step 6's view is the whole file (`STEP6_AMENDMENTS_PIN`), and
+ * 5b's view, which plays after step 7, holds AM-11 to AM-14 (`STEP5B_AMENDMENTS_PIN`). AM-14 moved
+ * the whole file, step 6's view and 5b's from `fnv1a:9b4af812` to `fnv1a:81f0dee9` (AM-14 as re-filed
+ * before step 6 re-plays, after the independent checks that its record, K.10, names).
  */
-export const AMENDMENTS_DIGEST = "fnv1a:517bb9fe";
+export const AMENDMENTS_DIGEST = "fnv1a:81f0dee9";
 
 /**
  * The file's step-2 view (`amendmentsDigestAtStep(file, "2")`): its entries cut to those filed before
@@ -95,6 +124,20 @@ export const ADR_089_STEP_IDS = ["0", "1", "2", "3", "4", "5a", "5b", "6", "7", 
 export type AdrStepId = (typeof ADR_089_STEP_IDS)[number];
 
 export const isAdrStepId = (v: unknown): v is AdrStepId => typeof v === "string" && (ADR_089_STEP_IDS as readonly string[]).includes(v);
+
+/**
+ * The order ADR-089's steps play in (ADR-089 step 6, plan §3.1 item 1; AM-11 `rule.playedOrder`): the
+ * owner's Wait of 2026-11-26 21:56:54Z holds 5b until step 7 builds the new count, so 5b plays after
+ * step 7 and before step 8a. The ids do not change (`ADR_089_STEP_IDS`, §6's table), and every other
+ * step keeps its place, so steps 0 to 5a and 8a to 11 have the same index in both lists. Every lookup
+ * of a step's place in this file reads this order (`playedIndexOf`).
+ */
+export const ADR_089_PLAYED_ORDER = ["0", "1", "2", "3", "4", "5a", "6", "7", "5b", "8a", "8b", "9", "10", "11"] as const satisfies readonly AdrStepId[];
+
+/** A step's place in the played order (`ADR_089_PLAYED_ORDER`): what "before" and "after" a step mean in this file. */
+export function playedIndexOf(step: AdrStepId): number {
+  return (ADR_089_PLAYED_ORDER as readonly AdrStepId[]).indexOf(step);
+}
 
 /** The guard clauses a guard rule supersedes (§8's D9 and D28). */
 export const GUARD_CLAUSE_IDS = ["guard.mix", "guard.byClass"] as const;
@@ -189,9 +232,9 @@ function amendsProblems(v: unknown, entries: readonly unknown[], i: number, at: 
       out.push(`${here}.entry: ${entry} is not an entry filed before this one; an entry amends only an earlier one`);
       return;
     }
-    // A step's view holds an item only with the text it changes: the target is filed before the same step or an earlier one.
+    // A step's view holds an item only with the text it changes: the target is filed before the same step or an earlier one (in the played order).
     const own = entries[i] as Record<string, unknown>;
-    const stepOf = (e: Record<string, unknown>): number => (isAdrStepId(e["filedBeforeStep"]) ? ADR_089_STEP_IDS.indexOf(e["filedBeforeStep"]) : -1);
+    const stepOf = (e: Record<string, unknown>): number => (isAdrStepId(e["filedBeforeStep"]) ? playedIndexOf(e["filedBeforeStep"]) : -1);
     if (stepOf(own) >= 0 && stepOf(target) > stepOf(own)) {
       out.push(`${here}.entry: ${entry} is filed before step ${String(target["filedBeforeStep"])}, a later step than this entry's ${String(own["filedBeforeStep"])}; an entry amends only one filed before the same step or an earlier one`);
       return;
@@ -235,6 +278,42 @@ export function amendedRuleText(file: AmendmentsFile, id: string, path: string):
 
 // --- the guard rule (AM-1 §4.3 to §4.5, §4.9) ------------------------------------------------------------
 
+/**
+ * The splits a guard rule may report for a class (`rule.reportedSplits`; reported, never graded): AM-1's
+ * DESPERATION by the last status at or before the release (DIRTY, CLEAN), and AM-8's three at step 5
+ * (`filing.md` §3): PROGRESSION and CLEAN_EXPIRY after a clean move or not, ON_THE_RUN after a clean
+ * break-out or a pressured escape. A rule naming a class or a split outside this table is refused.
+ */
+export const GUARD_REPORTED_SPLITS: Readonly<Partial<Record<ThrowClass, readonly string[]>>> = Object.freeze({
+  DESPERATION: Object.freeze(["DIRTY", "CLEAN"]),
+  PROGRESSION: Object.freeze(["AFTER_CLEAN_MOVE", "OTHER"]),
+  CLEAN_EXPIRY: Object.freeze(["AFTER_CLEAN_MOVE", "OTHER"]),
+  ON_THE_RUN: Object.freeze(["CLEAN_BREAKOUT", "PRESSURED"]),
+});
+
+/** The first step a class view may read at: step 5's view (AM-8) never reads a step before 5a, whose re-grades keep `throwClassOf`. */
+const CLASS_VIEW_FROM: Readonly<Record<ThrowClassView, AdrStepId>> = Object.freeze({ S5: "5a" });
+
+/** The leagues a replay exception may name: the flat league and the generated one (every arm plays both). */
+export const REPLAY_EXCEPTION_LEAGUES = ["flat", "gen"] as const;
+
+/**
+ * One replay a guard rule does not hold to its record (`rule.replayExceptions`; ADR-089 step 6, plan
+ * §3.1 item 4, §7.2; AM-12): the base arm the rule replays (`replayMustEqualPreviousRecords`), on one
+ * league and one seed set, the record that explains why that replay cannot equal its record (AM-12's
+ * D1 on the generated league's seed set 2, dated history on trees with AB-L: ADR-089 Appendix I,
+ * I.13) and how it is read instead (re-played, its move printed beside, never a fault).
+ */
+export interface ReplayException {
+  readonly arm: ArmId;
+  readonly league: (typeof REPLAY_EXCEPTION_LEAGUES)[number];
+  readonly seedSet: SeedSet;
+  readonly record: string;
+  readonly how: string;
+}
+
+const REPLAY_EXCEPTION_FIELDS = ["arm", "league", "seedSet", "record", "how"] as const;
+
 /** The guard rule an entry superseding `guard.mix` and `guard.byClass` carries, as the harness reads it. */
 export interface GuardRule {
   /** Per step, the graded arms and their bases (AM-1 §4.3; `rule.bases`). */
@@ -254,6 +333,31 @@ export interface GuardRule {
   readonly dirtyPocket: "lastStatusAtOrBeforeRelease";
   /** The cumulative line (reported, never graded before step 10): design and pricing arms against these. */
   readonly cumulative: { readonly design: ArmId; readonly pricing: ArmId; readonly graded: false };
+  /**
+   * The class view both sides of every pair are read with (AM-8: "S5", `throwClassOfS5`). Absent:
+   * `throwClassOf`, as steps 1 to 4 read (AM-1, AM-3, AM-6 carry none). Refused before step 5a.
+   */
+  readonly classView?: ThrowClassView;
+  /**
+   * Bases no earlier record holds, each played fresh (AM-8: E0, "played fresh and twice in separate
+   * processes, identical stream digests required"): arm to how it is played. Each must be a base in
+   * the rule's maps.
+   */
+  readonly freshBases?: Readonly<Record<string, string>>;
+  /**
+   * AM-8: a pair whose two arms have equal dials (their overlay digests, which leave the rules name
+   * out) compares a build with itself and is skipped by rule; the report says so.
+   */
+  readonly skipEqualDials?: boolean;
+  /** The splits reported beside a class (AM-1: DESPERATION's DIRTY and CLEAN; AM-8 adds three), never graded (`GUARD_REPORTED_SPLITS`). */
+  readonly reportedSplits?: Readonly<Partial<Record<ThrowClass, readonly string[]>>>;
+  /**
+   * The replays the rule does not hold to their records (AM-12: D1 on gen seed set 2, Appendix I,
+   * I.13), each a base in the rule's maps that is replayed, not played fresh. Absent: every replay
+   * must equal its record, as AM-1 files. A replay named here is re-played and its move printed beside;
+   * it is never a fault, and a pair whose base it is reads the re-played games on that set.
+   */
+  readonly replayExceptions?: readonly ReplayException[];
 }
 
 /** Every problem with an entry's guard rule; empty when `guardRuleOf` can read it. */
@@ -293,6 +397,100 @@ function guardRuleProblems(rule: Record<string, unknown>, at: string, steps: rea
   if (!isObject(cum) || typeof cum["design"] !== "string" || !isAnyArmId(cum["design"]) || typeof cum["pricing"] !== "string" || !isAnyArmId(cum["pricing"]) || cum["graded"] !== false) {
     out.push(`${at}.cumulative: must name a design arm and a pricing arm of this build, with graded false`);
   }
+  out.push(...guardRuleOptionalProblems(rule, at));
+  return out;
+}
+
+/**
+ * Every problem with a guard rule's optional fields (ADR-089 step 5, AM-8; `filing.md` §3.1): absent,
+ * each leaves the rule as AM-1 reads it. `classView` is a view of `THROW_CLASS_VIEWS` and maps no step
+ * before the view's first ("S5": 5a); `freshBases` maps arms that are bases in the rule's maps to how
+ * each is played; `skipEqualDials` is a boolean; `reportedSplits` names only `GUARD_REPORTED_SPLITS`'
+ * classes and splits, each list non-empty and without repeats. `replayExceptions` (ADR-089 step 6,
+ * plan §3.1 item 4) is a non-empty list of `{ arm, league, seedSet, record, how }` on a rule whose
+ * `replayMustEqualPreviousRecords` is true: each arm a base in the rule's maps that it replays (not a
+ * fresh base), a league of `REPLAY_EXCEPTION_LEAGUES`, a seed set of the rule's, a non-empty record
+ * and a non-empty reading, and no arm, league and set named twice.
+ */
+function guardRuleOptionalProblems(rule: Record<string, unknown>, at: string): string[] {
+  const out: string[] = [];
+  const bases = isObject(rule["bases"]) ? rule["bases"] : {};
+  if ("classView" in rule) {
+    const view = rule["classView"];
+    if (typeof view !== "string" || !(THROW_CLASS_VIEWS as readonly string[]).includes(view)) out.push(`${at}.classView: must be one of ${THROW_CLASS_VIEWS.join(", ")} (got ${JSON.stringify(view ?? null)})`);
+    else {
+      const from = CLASS_VIEW_FROM[view as ThrowClassView];
+      for (const step of Object.keys(bases)) {
+        if (isAdrStepId(step) && playedIndexOf(step) < playedIndexOf(from)) {
+          out.push(`${at}.classView: ${view} reads from step ${from}; the rule maps step ${step}, which keeps the classes it was graded with`);
+        }
+      }
+    }
+  }
+  if ("freshBases" in rule) {
+    const fresh = rule["freshBases"];
+    const used = new Set(Object.values(bases).flatMap((m) => (isObject(m) ? Object.values(m) : [])));
+    if (!isObject(fresh) || Object.keys(fresh).length === 0) out.push(`${at}.freshBases: must map at least one base arm to how it is played`);
+    else {
+      for (const [arm, how] of Object.entries(fresh)) {
+        if (!isAnyArmId(arm)) out.push(`${at}.freshBases.${arm}: not an arm of this build`);
+        else if (!used.has(arm)) out.push(`${at}.freshBases.${arm}: not a base in the rule's maps`);
+        if (!isString(how)) out.push(`${at}.freshBases.${arm}: must say how it is played (a non-empty string)`);
+      }
+    }
+  }
+  if ("skipEqualDials" in rule && typeof rule["skipEqualDials"] !== "boolean") out.push(`${at}.skipEqualDials: must be true or false`);
+  if ("reportedSplits" in rule) {
+    const splits = rule["reportedSplits"];
+    if (!isObject(splits) || Object.keys(splits).length === 0) out.push(`${at}.reportedSplits: must map at least one class to its splits`);
+    else {
+      for (const [cls, list] of Object.entries(splits)) {
+        const known = GUARD_REPORTED_SPLITS[cls as ThrowClass];
+        if (known === undefined) {
+          out.push(`${at}.reportedSplits.${cls}: no split is read for this class (${Object.keys(GUARD_REPORTED_SPLITS).join(", ")})`);
+          continue;
+        }
+        if (!Array.isArray(list) || list.length === 0 || !list.every((x) => typeof x === "string" && known.includes(x)) || new Set(list).size !== list.length) {
+          out.push(`${at}.reportedSplits.${cls}: must list distinct splits of ${known.join(", ")}`);
+        }
+      }
+    }
+  }
+  if ("replayExceptions" in rule) out.push(...replayExceptionsProblems(rule, bases, at));
+  return out;
+}
+
+/** Every problem with a guard rule's `replayExceptions` (see `guardRuleOptionalProblems`). */
+function replayExceptionsProblems(rule: Record<string, unknown>, bases: Record<string, unknown>, at: string): string[] {
+  const out: string[] = [];
+  const list = rule["replayExceptions"];
+  if (!Array.isArray(list) || list.length === 0) return [`${at}.replayExceptions: must be a non-empty array of { ${REPLAY_EXCEPTION_FIELDS.join(", ")} }`];
+  if (rule["replayMustEqualPreviousRecords"] !== true) out.push(`${at}.replayExceptions: the rule holds no replay to its records (replayMustEqualPreviousRecords is not true), so it has no replay to except`);
+  const used = new Set(Object.values(bases).flatMap((m) => (isObject(m) ? Object.values(m) : [])));
+  const fresh = isObject(rule["freshBases"]) ? rule["freshBases"] : {};
+  const seedSets = Array.isArray(rule["seedSets"]) ? (rule["seedSets"] as readonly unknown[]) : [];
+  const seen = new Set<string>();
+  list.forEach((x: unknown, j: number) => {
+    const here = `${at}.replayExceptions.${String(j)}`;
+    if (!isObject(x)) {
+      out.push(`${here}: must be an object`);
+      return;
+    }
+    for (const key of Object.keys(x)) if (!(REPLAY_EXCEPTION_FIELDS as readonly string[]).includes(key)) out.push(`${here}.${key}: not a field of a replay exception`);
+    const arm = x["arm"];
+    if (typeof arm !== "string" || !isAnyArmId(arm)) out.push(`${here}.arm: ${JSON.stringify(arm ?? null)} is not an arm of this build`);
+    else if (!used.has(arm)) out.push(`${here}.arm: ${arm} is not a base in the rule's maps`);
+    else if (Object.prototype.hasOwnProperty.call(fresh, arm)) out.push(`${here}.arm: ${arm} is played fresh (freshBases), so no record holds it and there is no replay to except`);
+    const league = x["league"];
+    if (typeof league !== "string" || !(REPLAY_EXCEPTION_LEAGUES as readonly string[]).includes(league)) out.push(`${here}.league: must be one of ${REPLAY_EXCEPTION_LEAGUES.join(", ")} (got ${JSON.stringify(league ?? null)})`);
+    const seedSet = x["seedSet"];
+    if (!seedSets.includes(seedSet)) out.push(`${here}.seedSet: must be one of the rule's seed sets ${JSON.stringify(seedSets)} (got ${JSON.stringify(seedSet ?? null)})`);
+    if (!isString(x["record"])) out.push(`${here}.record: must name the record that explains it (a non-empty string)`);
+    if (!isString(x["how"])) out.push(`${here}.how: must say how the replay is read instead (a non-empty string)`);
+    const key = `${String(arm)} ${String(league)} ${String(seedSet)}`;
+    if (seen.has(key)) out.push(`${here}: ${String(arm)} on ${String(league)} seed set ${String(seedSet)} is named twice`);
+    seen.add(key);
+  });
   return out;
 }
 
@@ -333,8 +531,8 @@ export function amendmentsProblems(json: unknown, filing: FiledFile): readonly s
     if (!Array.isArray(steps) || steps.length === 0) out.push(`${at}.steps: must list the steps it reads at`);
     else steps.forEach((s: unknown, j: number) => {
       if (!isAdrStepId(s)) out.push(`${at}.steps.${String(j)}: ${JSON.stringify(s)} is not a step of ADR-089`);
-      // An entry reads only at steps not yet played when it was filed: none before filedBeforeStep (review CT-F8).
-      else if (isAdrStepId(e["filedBeforeStep"]) && ADR_089_STEP_IDS.indexOf(s) < ADR_089_STEP_IDS.indexOf(e["filedBeforeStep"])) {
+      // An entry reads only at steps not yet played when it was filed: none before filedBeforeStep in the played order (review CT-F8).
+      else if (isAdrStepId(e["filedBeforeStep"]) && playedIndexOf(s) < playedIndexOf(e["filedBeforeStep"])) {
         out.push(`${at}.steps.${String(j)}: step ${s} comes before filedBeforeStep ${e["filedBeforeStep"]}; an entry reads only at the step it was filed before and later ones`);
       }
     });
@@ -408,13 +606,14 @@ export function openAmendments(path: string, filing: FiledFile, pin: string = AM
 }
 
 /**
- * The file as it stood for `step`: its `entries` cut to those whose `filedBeforeStep` is `step` or an
- * earlier step of ADR-089 (§6's order), in filing order, every other key as filed. An entry filed
- * before a later step is not in it, so appending one never moves the view.
+ * The file as it stood for `step`: its `entries` cut to those whose `filedBeforeStep` is `step` or a
+ * step played before it (the played order, `ADR_089_PLAYED_ORDER`), in filing order, every other key
+ * as filed. An entry filed before a later step is not in it, so appending one never moves the view;
+ * an entry filed before step 6 is in 5b's view, because 5b plays after step 7.
  */
 export function amendmentsAtStep(file: AmendmentsFile, step: AdrStepId): AmendmentsFile {
-  const at = ADR_089_STEP_IDS.indexOf(step);
-  return { ...file, entries: file.entries.filter((e) => ADR_089_STEP_IDS.indexOf(e.filedBeforeStep) <= at) };
+  const at = playedIndexOf(step);
+  return { ...file, entries: file.entries.filter((e) => playedIndexOf(e.filedBeforeStep) <= at) };
 }
 
 /** `stableDigest` of the file's view at `step` (`amendmentsAtStep`). */

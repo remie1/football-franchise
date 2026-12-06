@@ -13,12 +13,33 @@
  * player's growth record, patience and combine record are left out, and with `injuries` off, his
  * copied injury, so a switched-off run (and an `--injuries`-only run's development) is exactly what
  * it was before the records existed. With `development` on, every player must have a growth record.
+ * His fade shifts (ADR-087 §12.2.3, P7, from `standin-development/2`) are read only with development
+ * on and `aging: "ability"` (§12.1), and then every growth record must hold all 12; at the default
+ * `aging` they are left out too, so a growth-on run is what it was before the file had them.
+ *
+ * Each man's real injuries before the league's first day (ADR-087 §12.3.7, P8, `condition.injuryHistory`,
+ * from `standin-development/3`) are read only with injuries on and `injuryRisk: "spot"`, where franchise
+ * seeds them into its injury memory once, and then each record is checked (`assertInjuryHistory`); on
+ * every other run they are left out, so a group-path run is what it was before the file had them.
  *
  * The practice squads (the file's `provenance.practiceSquad`) go on the teams only with a switch on
  * (ADR-087 §11): a team short of a player calls one up before it signs from the street. Switched off,
  * no team has one and nobody is signed, so the league is what it was.
+ *
+ * The league's officials (ADR-093 step 1b, §16 A11): the file's `officiating` block holds the
+ * stand-in league's 17 crews, copies of the real NFL crews under made-up referee names, written by
+ * attributes' `standin-officials` command. It is checked when the file is read, for every command
+ * that reads the file, so a damaged block stops cap-check, draft-check, player-checks and
+ * career-check too, as an unknown development record does: a version this loader knows, the file's
+ * own season, a league's crews by franchise's rule (copied here as `standInCrewsProblem`, since
+ * calibration may not import it), and each family's 17 leans averaging 50. Each crew is kept as
+ * `{ id, referee, leans }`, so nothing else from the file rides into a season. Only a season that
+ * asks for crews plays them (`officiatingFor`); the rated league never sees them.
  */
-import type { PlayerId, PlayerState, RatedLeague, Team } from "@ff/contracts";
+import {
+  ABILITY_GROUPS, CALENDAR_PHASE_ORDER, compareStamps, officiatingCrewId,
+  type CalendarStamp, type CrewLeanFamily, type OfficiatingCrew, type PlayerId, type PlayerState, type RatedLeague, type Team,
+} from "@ff/contracts";
 import type { League } from "@ff/franchise";
 import { makeProvenancedLeague, type ProvenancedLeague } from "../league/provenance.js";
 
@@ -30,15 +51,55 @@ export const STANDIN_FILE_FORMAT = "ff-standin-league/1";
  * The starting-development records `forSwitches` knows how to leave out (the file's
  * `startingDevelopment.version`, attributes' `STARTING_DEVELOPMENT_VERSION`, copied, since
  * calibration may not import it). A file with any other version is refused: records this loader does
- * not know would reach a switched-off run.
+ * not know would reach a switched-off run. `/2` (ADR-087 AB2) adds each player's `fadeShift` to his
+ * growth record, which `forSwitches` leaves out unless development is on with `aging: "ability"`. `/3`
+ * (AB7) adds each man's `condition.injuryHistory` (P8), which it leaves out unless injuries are on with
+ * `injuryRisk: "spot"`.
  */
-export const KNOWN_STARTING_DEVELOPMENT = ["standin-development/1"] as const;
+export const KNOWN_STARTING_DEVELOPMENT = ["standin-development/1", "standin-development/2", "standin-development/3"] as const;
+
+/**
+ * The 17 kinds a P8 record may carry (attributes' `REAL_INJURY_KINDS`, copied, since calibration may not
+ * import it; pinned against the shared fixture's `kinds` in `injurySpellRules.test.ts`): `real:` and each of
+ * `injuries/classify.ts`'s body-part classes, "/" written "-".
+ */
+export const REAL_INJURY_KINDS = [
+  "real:knee", "real:ankle", "real:hamstring", "real:concussion-head", "real:shoulder", "real:groin-hip", "real:foot-toe",
+  "real:calf-shin", "real:achilles", "real:quad-thigh", "real:back-neck", "real:hand-wrist", "real:elbow-arm",
+  "real:chest-ribs-abdomen", "real:illness", "real:other", "real:unknown",
+] as const;
+
+/**
+ * The officials blocks this loader knows (the file's `officiating.version`, attributes'
+ * `STANDIN_OFFICIALS_VERSION`, copied, since calibration may not import it). A block of any other
+ * version is refused: crews this loader does not know could lean on another scale, and a season
+ * would play them with no error.
+ */
+export const KNOWN_STANDIN_OFFICIALS = ["standin-officials/1"] as const;
+
+/**
+ * ADR-093 step 1b (§16 A11): the league file's `officiating` block, the stand-in league's 17 crews,
+ * copies of the real NFL crews under made-up referee names (attributes' `standin-officials`
+ * command). Calibration reads the version, the season and the crews; the importer's own record of
+ * how the leans were made passes through unread.
+ */
+export interface StandInOfficiating {
+  readonly version: (typeof KNOWN_STANDIN_OFFICIALS)[number];
+  /** The season the crews stand in: the league file's own. */
+  readonly season: number;
+  /** Exactly 17, each `{ id, referee, leans }`, the leans in the families' order. */
+  readonly crews: readonly OfficiatingCrew[];
+  /** The importer's record (the data's date, how the leans were made, the games behind each copy), unread here. */
+  readonly [key: string]: unknown;
+}
 
 interface StandInFile {
   readonly format: string;
   readonly season: number;
   readonly snapshotDate: string;
   readonly league: RatedLeague;
+  /** The league's crews, copies of the real ones (ADR-093 step 1b); absent in a file from before them. */
+  readonly officiating?: StandInOfficiating;
   /** How the players' starting development was made (ADR-087 §2.5); absent in a file from before it. */
   readonly startingDevelopment?: { readonly version: string };
 }
@@ -47,9 +108,23 @@ interface StandInFile {
 export interface StandInSwitches {
   readonly development?: boolean;
   readonly injuries?: boolean;
+  /**
+   * ADR-087 §12.1: how the players age, `"position"` (absent: the default) or `"ability"`. Acts only
+   * with `development` on: then `"ability"` keeps each player's fade shifts and needs all 12 on
+   * every growth record. AB2 reads it here alone; the season's own steps take it at AB3.
+   */
+  readonly aging?: "position" | "ability";
+  /**
+   * ADR-087 AB5: injury risk by the listed group (`"group"`, absent: the default) or by the depth-chart
+   * spot (`"spot"`). AB7: only `"spot"` with injuries on keeps each man's past injuries (P8).
+   */
+  readonly injuryRisk?: "group" | "spot";
 }
 
-/** Parse a league file: traits come back from JSON as lists and go back into Sets. */
+/**
+ * Parse a league file: traits come back from JSON as lists and go back into Sets, and the officials
+ * block, when there is one, is checked and each crew kept as `{ id, referee, leans }`.
+ */
 export function readStandInFile(text: string): StandInFile {
   const file = JSON.parse(text) as StandInFile;
   if (file.format !== STANDIN_FILE_FORMAT) throw new Error(`not a stand-in league file (format "${String(file.format)}", expected "${STANDIN_FILE_FORMAT}")`);
@@ -58,14 +133,145 @@ export function readStandInFile(text: string): StandInFile {
     throw new Error(`the stand-in league file's starting development is "${version}": forSwitches does not know these records ` +
       `(it knows ${KNOWN_STARTING_DEVELOPMENT.join(", ")}); teach it what they add before playing this file`);
   }
+  const officiating = file.officiating === undefined ? undefined : readOfficials(file.officiating, file.season);
   const players: PlayerState[] = file.league.players.map((p) => ({
     ...p,
     attributes: { ...p.attributes, traits: new Set<string>(p.attributes.traits as unknown as string[]) },
   }));
-  return { ...file, league: { ...file.league, players } };
+  return { ...file, ...(officiating === undefined ? {} : { officiating }), league: { ...file.league, players } };
 }
 
-/** A player as a run with these switches sees him: what a switched-off step would read, left out. */
+/**
+ * The NFL's 17 crews, one to a referee (REAL, ADR-093 §6.1; Q3 rules the league's 17), as franchise's
+ * crews rule counts them.
+ */
+const CREW_COUNT = 17;
+
+/** The five families a crew leans on, in the contract's order; a sixth family in contracts fails this compile. */
+const FAMILIES: Record<CrewLeanFamily, true> = { LINE_HOLDING: true, COVERAGE: true, PLAYER_SAFETY: true, TECHNICAL: true, SNAP: true };
+const CREW_FAMILIES = Object.keys(FAMILIES) as CrewLeanFamily[];
+
+/**
+ * How far a family's mean lean may sit from 50: the importer re-centers each family on 50 and rounds
+ * to whole points, which moves the mean by at most 0.5 (ADR-093 §16 A4's settle).
+ */
+const MEAN_TOLERANCE = 0.5;
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const shown = (v: unknown): string => (typeof v === "string" ? JSON.stringify(v) : String(v));
+
+/**
+ * Why a list cannot be a league's crews, or undefined: franchise's rule for a season's crews and a
+ * save's, copied, since calibration may not import it (ADR-078 R1). Exactly 17 objects, each with a
+ * non-empty id and a non-empty referee, both unique, and leans on exactly the five families, each a
+ * whole number from 0 to 100. Franchise checks the crews again at the season's start, so a drift
+ * between the two copies could change only which message a bad block gets, never let one play;
+ * `standInOfficials.test.ts` runs each broken list through `runSeason` too.
+ */
+export function standInCrewsProblem(crews: unknown): string | undefined {
+  if (!Array.isArray(crews)) return "the crews are not a list";
+  if (crews.length !== CREW_COUNT) return `there are ${crews.length} crews, not ${CREW_COUNT}`;
+  const ids = new Set<string>();
+  const referees = new Set<string>();
+  for (const [i, c] of (crews as unknown[]).entries()) {
+    if (!isObject(c)) return `crew ${i + 1} on the list is not a crew`;
+    if (typeof c.id !== "string" || c.id === "") return `crew ${i + 1} on the list has no id`;
+    if (ids.has(c.id)) return `crew ${c.id} appears twice`;
+    ids.add(c.id);
+    if (typeof c.referee !== "string" || c.referee === "") return `crew ${c.id} has no referee`;
+    if (referees.has(c.referee)) return `two crews have the referee ${c.referee}`;
+    referees.add(c.referee);
+    const leans = c.leans;
+    if (!isObject(leans)) return `crew ${c.id} has no leans`;
+    for (const f of CREW_FAMILIES) {
+      if (!Object.hasOwn(leans, f)) return `crew ${c.id} has no ${f} lean`;
+      const v = leans[f];
+      if (typeof v !== "number" || !Number.isInteger(v) || v < 0 || v > 100) {
+        return `crew ${c.id}'s ${f} lean is not a whole number from 0 to 100 (${shown(v)})`;
+      }
+    }
+    const extra = Object.keys(leans).filter((k) => !Object.hasOwn(FAMILIES, k));
+    if (extra.length > 0) return `crew ${c.id} leans on ${extra.join(", ")}, not one of the five families`;
+  }
+  return undefined;
+}
+
+const officialsError = (why: string): Error => new Error(`the stand-in league file's officials ${why}`);
+
+/**
+ * The file's officials block, checked (ADR-093 step 1b): an object with a list of crews, a version
+ * this loader knows, the file's own season, a league's crews (`standInCrewsProblem`), and each
+ * family's 17 leans averaging 50 within 0.5. The last is the reader's own rule: franchise plays
+ * crews as they stand, so copies off 50 would move the league's own rate of those calls with no
+ * error. Each crew comes back as `{ id, referee, leans }`, the leans in the families' order; the
+ * block's other keys pass through as they are.
+ */
+function readOfficials(block: unknown, season: number): StandInOfficiating {
+  if (!isObject(block) || !Array.isArray(block.crews)) throw officialsError("are damaged: the block must be an object with a list of crews");
+  const version = block.version;
+  if (typeof version !== "string" || !(KNOWN_STANDIN_OFFICIALS as readonly string[]).includes(version)) {
+    throw officialsError(`are ${shown(version)}: this loader does not know these crews ` +
+      `(it knows ${KNOWN_STANDIN_OFFICIALS.join(", ")}); teach it what they hold before playing this file`);
+  }
+  if (typeof block.season !== "number" || !Number.isInteger(block.season) || block.season !== season) {
+    throw officialsError(`stand in ${shown(block.season)}, not the file's season ${season}; re-run attributes' standin-officials command on this file`);
+  }
+  const problem = standInCrewsProblem(block.crews);
+  if (problem !== undefined) throw officialsError(`are not a league's crews (${problem})`);
+  const crews = block.crews as readonly OfficiatingCrew[];
+  for (const f of CREW_FAMILIES) {
+    const mean = crews.reduce((sum, c) => sum + c.leans[f], 0) / crews.length;
+    if (Math.abs(mean - 50) > MEAN_TOLERANCE) {
+      throw officialsError(`average ${mean.toFixed(2)} on ${f}, not 50 (within ${MEAN_TOLERANCE}), so they would move the league's own rate ` +
+        "of those calls; re-run attributes' standin-officials command on this file");
+    }
+  }
+  return {
+    ...block,
+    version: version as StandInOfficiating["version"],
+    season,
+    crews: crews.map((c) => ({
+      id: officiatingCrewId(c.id),
+      referee: c.referee,
+      leans: { LINE_HOLDING: c.leans.LINE_HOLDING, COVERAGE: c.leans.COVERAGE, PLAYER_SAFETY: c.leans.PLAYER_SAFETY, TECHNICAL: c.leans.TECHNICAL, SNAP: c.leans.SNAP },
+    })),
+  };
+}
+
+/** The values `StandInSwitches.aging` may take; absent is `"position"`. */
+export const STAND_IN_AGING = ["position", "ability"] as const;
+
+/**
+ * Throws unless `aging` is absent, `"position"` or `"ability"`. `forSwitches` reads anything but
+ * `"ability"` as the default, so a misspelled value (from a flag or a file) would play the position
+ * path silently; it is refused here instead.
+ */
+export function assertAging(aging: unknown): void {
+  if (aging !== undefined && !(STAND_IN_AGING as readonly unknown[]).includes(aging)) {
+    throw new SyntaxError(`aging is "position" or "ability", not ${JSON.stringify(aging)}`);
+  }
+}
+
+/** The values `StandInSwitches.injuryRisk` may take; absent is `"group"`. */
+export const STAND_IN_INJURY_RISK = ["group", "spot"] as const;
+
+/** Throws unless `injuryRisk` is absent, `"group"` or `"spot"`: a misspelled value would play the group path silently. */
+export function assertInjuryRisk(injuryRisk: unknown): void {
+  if (injuryRisk !== undefined && !(STAND_IN_INJURY_RISK as readonly unknown[]).includes(injuryRisk)) {
+    throw new SyntaxError(`injuryRisk is "group" or "spot", not ${JSON.stringify(injuryRisk)}`);
+  }
+}
+
+/** Whether a run with these switches reads P8 (ADR-087 AB7): injuries on, on the spot path. */
+export const readsPastInjuries = (switches: StandInSwitches | undefined): boolean => switches?.injuries === true && switches.injuryRisk === "spot";
+
+/**
+ * A player as a run with these switches sees him: what a switched-off step would read, left out.
+ * Development off takes off his whole growth record (his fade shifts with it); development on at the
+ * default `aging` takes off only his fade shifts, which nothing but the ability path reads. Injuries off
+ * take off his copied injury and his past injuries (P8) together; injuries on keep the past injuries only
+ * on the spot path.
+ */
 export function forSwitches(p: PlayerState, switches: StandInSwitches | undefined): PlayerState {
   let out = p;
   if (switches?.development !== true) {
@@ -73,18 +279,88 @@ export function forSwitches(p: PlayerState, switches: StandInSwitches | undefine
     const { patience: _p, ...personality } = out.personality;
     const { combine: _c, ...bio } = out.bio;
     out = { ...out, bio, attributes, personality };
+  } else if (switches.aging !== "ability" && out.attributes.development?.fadeShift !== undefined) {
+    const { fadeShift: _f, ...development } = out.attributes.development;
+    out = { ...out, attributes: { ...out.attributes, development } };
   }
   if (switches?.injuries !== true) {
-    const { injury: _i, ...condition } = out.condition;
+    const { injury: _i, injuryHistory: _h, ...condition } = out.condition;
+    out = { ...out, condition };
+  } else if (!readsPastInjuries(switches) && out.condition.injuryHistory !== undefined) {
+    const { injuryHistory: _h, ...condition } = out.condition;
     out = { ...out, condition };
   }
   return out;
 }
 
+const RECORD_KEYS = ["kind", "weeks", "since", "healed"];
+const STAMP_KEYS = ["season", "phase", "week", "day"];
+const exactly = (o: unknown, keys: readonly string[]): boolean => {
+  if (o === null || typeof o !== "object") return false;
+  const k = Object.keys(o);
+  return k.length === keys.length && keys.every((x) => k.includes(x));
+};
+const stampOk = (s: unknown): s is CalendarStamp => exactly(s, STAMP_KEYS) && CALENDAR_PHASE_ORDER.includes((s as CalendarStamp).phase)
+  && [(s as CalendarStamp).season, (s as CalendarStamp).week, (s as CalendarStamp).day].every((x) => Number.isInteger(x))
+  && (s as CalendarStamp).week >= 1 && (s as CalendarStamp).day >= 1 && (s as CalendarStamp).day <= 7;
+
+/**
+ * Throws unless every man's past injuries (P8) are records this loader knows (ADR-087 AB7): exactly
+ * the four keys, a kind of the 17, whole weeks of 1 or more, valid stamps with `since` no later than
+ * `healed`, every stamp before the league's first day `{season, TRAINING_CAMP, 1, 1}` and none at the
+ * copied injury's `{season − 1, OFF_SUMMER, 1, 1}` (so franchise's `heal` never takes a record for it),
+ * oldest first. The message names the check and the stand-in id, never a value.
+ */
+export function assertInjuryHistory(players: readonly PlayerState[], season: number): void {
+  const first: CalendarStamp = { season, phase: "TRAINING_CAMP", week: 1, day: 1 };
+  const copied: CalendarStamp = { season: season - 1, phase: "OFF_SUMMER", week: 1, day: 1 };
+  const kinds = REAL_INJURY_KINDS as readonly string[];
+  for (const p of players) {
+    const records = p.condition.injuryHistory;
+    if (records === undefined) continue;
+    const id = String(p.bio.id);
+    const bad = (why: string) => new Error(`the stand-in league file's past injuries (P8) of ${id}: ${why}; re-run attributes' standin-injuries on this file`);
+    if (!Array.isArray(records) || records.length === 0) throw bad("not a non-empty list");
+    for (let i = 0; i < records.length; i++) {
+      const r = records[i]!;
+      if (!exactly(r, RECORD_KEYS)) throw bad("a record without exactly kind, weeks, since and healed");
+      if (!kinds.includes(r.kind)) throw bad("a record whose kind is not one of the 17 classes");
+      if (!Number.isInteger(r.weeks) || r.weeks < 1) throw bad("a record whose weeks is not a whole number of 1 or more");
+      if (!stampOk(r.since) || !stampOk(r.healed)) throw bad("a record with an invalid stamp");
+      if (compareStamps(r.since, r.healed) > 0) throw bad("a record healed before it began");
+      if (compareStamps(r.healed, first) >= 0) throw bad("a record on or after the league's first day");
+      if (compareStamps(r.since, copied) === 0 || compareStamps(r.healed, copied) === 0) throw bad("a record stamped as the copied injury is");
+      const prev = records[i - 1];
+      if (prev !== undefined && (compareStamps(prev.since, r.since) || compareStamps(prev.healed, r.healed) || (prev.kind < r.kind ? -1 : prev.kind > r.kind ? 1 : 0)) > 0) {
+        throw bad("records not oldest first");
+      }
+    }
+  }
+}
+
+/**
+ * The season command's one line on P8 (ADR-087 AB7, stdout only): on a stand-in run that reads it
+ * (`readsPastInjuries`), how many men's histories franchise seeds, or that the file has none. None on
+ * any other run.
+ */
+export function pastInjuriesLine(
+  file: Pick<StandInFile, "league" | "startingDevelopment"> | undefined, switches: StandInSwitches | undefined,
+): string | undefined {
+  if (file === undefined || !readsPastInjuries(switches)) return undefined;
+  const men = file.league.players.filter((p) => (p.condition.injuryHistory?.length ?? 0) > 0).length;
+  return men > 0
+    ? `Past injuries (P8): ${men} men's histories, seeded into injury memory once`
+    : `Past injuries (P8): none in this league file (${file.startingDevelopment?.version ?? "no starting development"})`;
+}
+
 const finite = (x: unknown): boolean => typeof x === "number" && Number.isFinite(x);
 
-/** Throws unless every player can grow: a finite growth rate and career snaps, and all four body numbers. */
-function assertGrowthRecords(players: readonly PlayerState[]): void {
+/**
+ * Throws unless every player can grow: a finite growth rate and career snaps, and all four body
+ * numbers; with `aging: "ability"`, a finite fade shift for each of the 12 ability groups too
+ * (ADR-087 §12.2.3; a file before `standin-development/2` has none).
+ */
+function assertGrowthRecords(players: readonly PlayerState[], aging: StandInSwitches["aging"]): void {
   const missing = players.filter((p) => {
     const d = p.attributes.development;
     return d === undefined || !finite(d.growth) || !finite(d.snaps) || d.body === undefined
@@ -93,6 +369,15 @@ function assertGrowthRecords(players: readonly PlayerState[]): void {
   if (missing.length > 0) {
     throw new Error(`the stand-in league file's players have no growth records (${missing.length} of ${players.length}, first ${String(missing[0]!.bio.id)}); ` +
       "no growth records; run standin-development (pnpm --filter @ff/attributes standin-development)");
+  }
+  if (aging !== "ability") return;
+  const unshifted = players.filter((p) => {
+    const shift = p.attributes.development!.fadeShift;
+    return shift === undefined || ABILITY_GROUPS.some((g) => !finite(shift[g]));
+  });
+  if (unshifted.length > 0) {
+    throw new Error(`the stand-in league file's players have no fade shifts for every ability group (${unshifted.length} of ${players.length}, ` +
+      `first ${String(unshifted[0]!.bio.id)}); aging "ability" needs all 12; run standin-development (pnpm --filter @ff/attributes standin-development)`);
   }
 }
 
@@ -201,6 +486,8 @@ export interface StandInOptions {
  * carries its reserve list too.
  */
 export function buildStandInLeague(base: League, file: StandInFile, switches?: StandInSwitches, options?: StandInOptions): { league: League; rated: StandInLeague } {
+  assertAging(switches?.aging);
+  assertInjuryRisk(switches?.injuryRisk);
   const byId = new Map(file.league.teams.map((t) => [String(t.id), t]));
   const switched = switches?.development === true || switches?.injuries === true;
   if (options?.reserve === true && !switched) throw new Error("the stand-in league's reserve lists need a player switch (--development or --injuries)");
@@ -217,7 +504,8 @@ export function buildStandInLeague(base: League, file: StandInFile, switches?: S
     };
   });
   const players = file.league.players.map((p) => forSwitches(p, switches));
-  if (switches?.development === true) assertGrowthRecords(players);
+  if (switches?.development === true) assertGrowthRecords(players, switches.aging);
+  if (readsPastInjuries(switches)) assertInjuryHistory(players, file.season);
   const rated = makeProvenancedLeague(
     "REAL_STAND_IN",
     `standin-${file.snapshotDate}`,

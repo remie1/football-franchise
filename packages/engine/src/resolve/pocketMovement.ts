@@ -40,12 +40,14 @@ export type PocketMovementBandLabel = (Tunables["pocketMovement"]["bands"])[numb
 
 type AppealKey = keyof Tunables["pocketMovement"]["appeal"];
 
-interface AppealTerm {
+/** One rating term of an appeal: the rating's registry name and its divisor. */
+export interface AppealTerm {
   readonly attr: string;
   readonly divisor: number;
 }
 
-interface AppealSpec {
+/** An appeal as `tunables.pocketMovement.appeal` states each one. */
+export interface AppealSpec {
   readonly base: number;
   readonly terms: readonly AppealTerm[];
   readonly perUrgencyStep: number;
@@ -84,16 +86,26 @@ export interface PocketMovementArgs {
   readonly stepUpsUsed: number;
   /** §8.7 — a throwaway is only legal once the concept has had time to develop. */
   readonly throwawayAvailable: boolean;
+  /**
+   * ADR-089 step 6 (plan §2.3; AM-13 `escapeCap`): false when the play's one escape is spent, so
+   * ESCAPE is not offered. Left out, as every rule set before step 6 and a block without the cap
+   * leave it, ESCAPE is offered as today.
+   */
+  readonly escapeAvailable?: boolean;
   readonly movementRng: Rng;
 }
 
-export interface PocketMovementOutcome {
-  readonly response: PocketResponse;
+/**
+ * One pick's outcome. `R` is what the ranking ranked: the pocket's responses everywhere but ADR-089
+ * step 6's deadline pick (`sim/outs.ts`'s `deadlineRanking`), whose RUN is no `PocketResponse`.
+ */
+export interface PocketMovementOutcome<R extends string = PocketResponse> {
+  readonly response: R;
   readonly band: PocketMovementBandLabel;
   readonly margin: number;
   readonly roll: RollDetail;
   /** Every response he could have taken, best-first. Index 0 is what he wanted. */
-  readonly ranked: readonly ResponseAppeal[];
+  readonly ranked: readonly { readonly response: R; readonly appeal: number }[];
   readonly urgency: number;
   readonly check: CheckEmission;
 }
@@ -111,7 +123,12 @@ function attrIdOf(name: string): AttrId {
   return id;
 }
 
-function appealFrom(
+/**
+ * An appeal's score for this quarterback at `urgency`: its base, each rating term rounded on its
+ * own against `appealBaseline`, and its urgency term. ADR-089 step 6 (plan §2.11): exported for the
+ * deadline pick's appeals (`sim/outs.ts`), which read today's terms. Unchanged in behavior.
+ */
+export function appealFrom(
   tunables: Tunables,
   qb: PlayerState,
   spec: AppealSpec,
@@ -162,10 +179,19 @@ export function rankResponses(args: {
   readonly climbLane: ClimbLaneRule;
   readonly stepUpsUsed: number;
   readonly throwawayAvailable: boolean;
+  /** ADR-089 step 6 (plan §2.3): false filters ESCAPE, as `throwawayAvailable` filters THROWAWAY; left out, today's. */
+  readonly escapeAvailable?: boolean;
+  /**
+   * ADR-089 step 5a (D27; the Orchestrator's ruling on the clean pick's urgency): the urgency the
+   * appeals are computed at, when the caller states it. Only the clean pick states it (0: a tick
+   * whose published `POCKET_STATUS` is CLEAN is an unhurried tick). Left out, as every forced pick
+   * leaves it, it is the tick's own, from the nearest threat's time to arrival, as today.
+   */
+  readonly urgency?: number;
 }): { readonly ranked: readonly ResponseAppeal[]; readonly urgency: number } {
   const { tunables } = args;
   const t = tunables.pocketMovement;
-  const urgency = urgencySteps(tunables, minTimeToArrival(args.threats, args.tick));
+  const urgency = args.urgency ?? urgencySteps(tunables, minTimeToArrival(args.threats, args.tick));
   const canClimb = climbLaneOpen(tunables, args.threats, args.stepUpsUsed, args.climbLane);
 
   const scored: ResponseAppeal[] = [];
@@ -173,6 +199,7 @@ export function rankResponses(args: {
     const response = RESPONSE_BY_APPEAL_KEY[key];
     if (response === "STEP_UP" && !canClimb) continue;
     if (response === "THROWAWAY" && !args.throwawayAvailable) continue;
+    if (response === "ESCAPE" && args.escapeAvailable === false) continue;
     const spec: AppealSpec = t.appeal[key];
     let appeal = appealFrom(tunables, args.qb, spec, urgency);
     // The bonus that makes interior pressure hurt: with the climb lane gone,
@@ -188,9 +215,29 @@ export function rankResponses(args: {
 }
 
 export function resolvePocketMovement(args: PocketMovementArgs): PocketMovementOutcome {
-  const { tunables } = args;
-  const t = tunables.pocketMovement;
   const { ranked, urgency } = rankResponses(args);
+  if (ranked.length === 0) throw new Error("@ff/engine: pocket movement with no available response");
+  return rollRankedResponse({ tunables: args.tunables, qb: args.qb, ranked, urgency, movementRng: args.movementRng });
+}
+
+/**
+ * The second half of the pick: one d100 on `movementRng` (its own fork, named by the caller), the
+ * band, the rank clamp and the `pocket_movement` CHECK, over a preference list already ranked.
+ * `resolvePocketMovement` runs it on today's ranking; ADR-089 step 5a's clean pick
+ * (`sim/cleanPocket.ts`'s `resolveCleanPick`) runs it on the clean pick's own options, so the two
+ * CHECKs share one form (contracts-guardian C1). `ranked` must not be empty. ADR-089 step 6 (plan
+ * §2.11): the deadline pick runs it on its own two options, RUN and THROWAWAY, so the ranked type
+ * is a parameter (`PocketResponse` unless stated); the roll, the band and the clamp are the same.
+ */
+export function rollRankedResponse<R extends string = PocketResponse>(args: {
+  readonly tunables: Tunables;
+  readonly qb: PlayerState;
+  readonly ranked: readonly { readonly response: R; readonly appeal: number }[];
+  readonly urgency: number;
+  readonly movementRng: Rng;
+}): PocketMovementOutcome<R> {
+  const { tunables, ranked, urgency } = args;
+  const t = tunables.pocketMovement;
   if (ranked.length === 0) throw new Error("@ff/engine: pocket movement with no available response");
 
   const testsAttrs = t.checkTerms.map((term) => attrIdOf(term.attr));

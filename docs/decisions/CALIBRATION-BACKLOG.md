@@ -13469,3 +13469,459 @@ Derived by grep at the step-3 record head (`d8247c9`), not recalled. Each line i
 - **The `clean_with_live_won_rep` gap** (C1 flat 0.432% of ticks and 1.225% of dropbacks, B3 0.454% and 1.189%): ⚠
   RULED ("Past him" was not chosen, ADR-089 §4.3); a reported falsifier, not a failure. A beaten late-block man keeps
   his origin (PICKUP_LOST or STUNT_LOOPER) and is not counted as a live won rep (`metrics/pocketRows.ts:402-404`).
+
+## 179. ADR-089 step 4: the arrival contest and the throwing motion are built behind the switch; default play has not moved
+
+- **Form.** A ruling entry (`BACKLOG-ENTRY-TEMPLATE.md`): it records step 4's build behind the `pocket-1` switch, the
+  amendments AM-6 and AM-7 (ADR-089 Appendix H.8 and H.9), and the contracts edits P6, P7 (with the phase SACK), P8
+  and P8a granted by the owner's typed yeses (H.7 items 3 and 4), so the four ruling sections follow. ADR-089 Appendix
+  I is the human-read record. Entry 178 is step 3's. The `CLAUDE.md` command lines for step 4 landed in `a5d6906`; this
+  record corrects them to say the records are final.
+- **What landed (no play change).** The rated arrival contest (`engine/src/resolve/contact.ts`, wired in
+  `sim/passPlay.ts`: one approach tilt, b = 5, the shed and its delays, the second arrival and the threat-list rebuild;
+  FIGHT only); the throwing motion (`resolve/motion.ts`, rho0 0.3 s and rho_d 400, AM-7's CHOSEN values, a continuous
+  race on `contactSeconds`); `QB_HIT` in four phases (ARRIVAL, THROWING, SHED, SACK), the `arrival_contest` CHECK and
+  `THROW.releaseSeconds` on an aimed throw from the pocket; sack credit to the man at contact
+  (`engine/src/stats/statline.ts`); the rules bundle `pocket-1.s4` (design digest `POCKET_1_S4_DIGEST`
+  `fnv1a:8edb4bad`), with a save stamped `pocket-1.s4@<overlay digest>`; kind T ("today's line plus contact",
+  harness-only); arms D1 to D17 with the re-played bases A0, A14, A1, A11, C1, C2 and C14; `pocket -- --step 4` with
+  `--part1`, `--digests` and `--probes`; the stream pins `POCKET_1_S4_PINS` (`40137fc`); the viewer's `QB_HIT`, contest
+  and release lines (`e0aa2b5`); and the arms' numbers, `packages/calibration/reports/adr-089-step4.md` and `.json`
+  (`d7fe0f5`). All of it is behind the switch, which is OFF: `DEFAULT_TUNABLES` is unchanged (census
+  `fnv1a:365da48d`, digest `fnv1a:395a9ae2`), and the golden pins v1 to v7, the season path, the step-0 filing
+  (`FILED_DIGEST` `fnv1a:9a1c90e9`), `pocket-1.s1` to `pocket-1.s3` (their pins replay byte for byte) and every
+  legacy, A, B and C snap picture and event stream did not move. The contracts edits (`3e385e4`, P8a `0818f84`) touch
+  `contracts/src/events.ts` and its test; the gates opened in `09a269f`. Main `9ecb133` was merged in at `b1df6a3`.
+  This record's code commits: `d267efc` and `228cc19` drop two stale "waits" lines from the grade's printed text, and
+  `67208db` and `daca864` set `STEP4_RECORDS_FINAL` and `STEP3_RECORDS_FINAL`; the committed report keeps the two
+  stale lines as written (ADR-089 Appendix I.2).
+- **What the arms showed** (graded as filed; nothing re-filed, tuned or re-run; ADR-089 Appendix I.3). The tool's
+  outcome: 0 structural failures, 0 fold faults, 5 graded failures, 0 guard breaches, `mergeCard` true. Passing: the
+  motion adds hits (D6 against C2, flat +9.30, gen +10.14, against at least +3), contact leaves pressure alone (D3
+  against A0, flat -0.30, gen -0.08), the motion's interception reading under AM-6, the three tilts in their stated
+  directions (pushBlocked -21.71 points, freeRun +10.14, behindNever +16.54), and the guard's six readings (largest Z
+  +0.12). Missing, the same way on both seed sets: `s4.contact.gen.sack` (13.29, set 2 13.00, against 9 to 13),
+  `s4.contact.hitOrSack` on flat (-1.39 and -1.36 against -1 to +1), `s4.contact.gen.share` (56.79 and 55.11 against
+  40 to 55), `s4.contact.flat.share` (73.85 and 73.58 against 50 to 65), and `s4.motion.curveRises` (aimed-weighted
+  slope flat -0.0441, gen -0.0587, against above 0). `s4.contact.flat.sack` splits (13.78 in band on set 1, 14.03 out
+  on set 2) and is graded PASS on set 1. No s4 clause is a miss-rule row, so each miss is a failed prediction for the
+  owner; the falling curve records default D1's fallback for step 5b (the block clock chosen on the
+  pressured-by-release curve). Both filed falsifier rows hold (release -4.18 THROWING hits per 100 aimed throws, SE
+  0.18; the play-level rating probes move the margin the stated way on every compared contest); of §6.4's other
+  falsifying conditions, the falling curve fires, as above. The cumulative line prints BREACH on flat (D1 against A0,
+  Z +6.40), reported and never graded before step 10. What goes back to the owner is ADR-089 Appendix I.7: accept the
+  misses as named or try a fix first, and the merge with the switch off.
+
+### Implied scope
+
+Derived by grep at this record's head (`228cc19`), not recalled. Each line is `unruled` by this entry.
+
+- **The readers of step 4's records outside `calibration/src/pocket`** (pattern
+  `QB_HIT|releaseSeconds|arrival_contest` over `packages/*/src` and `apps/game/src`): `metrics/collect.ts`,
+  `metrics/pocketRows.ts`, `metrics/pocketReal.ts`, `metrics/tier1.ts`, `knownTruth/scaleSurface.ts`,
+  `engine/src/stats/statline.ts`, `engine/src/debug/renderPlay.ts`, and the viewer's `playLog.ts` and `playDetail.ts`;
+  `narrative` and `franchise` read none. `time_to_throw` (`metrics/tier1.ts`) reads `THROW.releaseSeconds` on a
+  `pocket-1.s4` play while its printed definition still names the 0.5 s tick; the comment leaves the text until the
+  step-4 record, and this record leaves it as it stands because the string is printed in every baseline report. A step
+  that makes `pocket-1` the default decides the text. `unruled`.
+- **The sacks step 4 does not touch**: a sack after an escape and the coverage sack at the horizon keep today's rule
+  until step 6 and are counted apart from `s4.sackCredit`. On D3 flat set 1 the escape sacks alone are 2,989 of
+  6,076 sacks, and the contact clauses read every sack. `unruled`.
+- **The stem and the count read play only under `legacy` and kind T** (`playsTodaysLine`,
+  `engine/src/sim/pocketRules.ts:646`, read at `engine/src/game/simulateGame.ts:675`): a `pocket-1.s4` game has
+  neither, as at step 3. `unruled`.
+- **The `foldGame` calls that pass no tunables, and so read `DEFAULT_TUNABLES`** (pattern `foldGame(` over
+  `packages/calibration/src`): `harness/worker.ts:41`, `harness/batch.ts:323` (the `legacy` branch),
+  `metrics/collect.ts:2320` (`collectGames`) and `pocket/step0.ts:712`. Entry 178 named the same four (then at
+  `:2297` and `:658`). `unruled`.
+- **Every reader that counts a `pass_rush_tick` as a block rep**: entry 178's list, unchanged by step 4. `unruled`.
+- **`contactSeconds` is published unrounded** (G-7 declined; the contract asks only the millisecond comparison), and
+  the pins were measured on Node v22.22.0 only. `unruled`.
+
+### Provenance of factual claims
+
+- **Default play unchanged:** MEASURED four times. The OFF proofs at `d516e9a` against the merge base `87681e2`
+  (`proofs.md`, 2026-11-07 05:04:40Z to 06:29:09Z, exit 0); after the first review's fixes (`7eac020`, `50f0ed9`) and
+  the second round (`ca3f618`); after the lift at `e0aa2b5` (74 runs, 1,540 games, every event stream byte for byte,
+  241,586 snap pictures and every payload key list equal; `QB_HIT`, `arrival_contest` and `releaseSeconds` 0 on every
+  run; `lift/lift.md`); and after the post-lift fixes at `67e8215` (`lift/fix.md`). ADR-089 Appendix I.2 gives each
+  proof's time.
+- **P-15** (the gated ladder census) exits 1 at the head and at the base with the same 131 `pass_rush_tick` cells,
+  MEASURED: entry 175's Finding 1, unchanged.
+- **The ON proofs** (R-3 to R-7, R-3c on D17's tunables, G-1): MEASURED at `e0aa2b5` (`lift/on-proofs.md`), each exit 0.
+- **The arms:** `reports/adr-089-step4.md` (sha256 `d7d0676f…e91c`) and `.json` (sha256 `ebd7c81e…d270`), stamped
+  commit `40137fc`, fingerprint `50ac610534081425`, `dirty: false`, amendments `fnv1a:e0c05cf0`, Node v22.22.0,
+  caller v7; flat 496 games and gen 272 games an arm-set on each seed set; MEASURED in three shards (about 65 minutes
+  wall) and the probes on a fourth core (about 22 minutes); a re-grade from the cache byte-identical to both
+  (`measure/measure.md`). The seven bases equal step 3's records on both sets (14 of 14), MEASURED.
+- **The pins:** `POCKET_1_S4_PINS` MEASURED by `pocket -- --step 4 --digests` in two processes at `0f078a1`,
+  byte-identical (sha256 `1f3b248b…3e2e`), and a third per-game process (172 checks, 0 mismatches); `pocketS4Pins` 37
+  of 37, and 37 of 37 under `FF_POCKET_ON=1` (`lift/pins.md`).
+- **The escape-sack counts** (I.8 reading 1): MEASURED, `creditedSacks` in the measures file.
+- **pkA's 11.66 sacks on today's line** (12.97 flat): INFERRED in the design (ADR-089 §6.4), the band's basis, not
+  re-measured here.
+- **The miss kinds** (a to e): DERIVED from the MEASURED rows by the plan's §3.2 items 15 and 16 and §11 R16 and R18.
+- **The readings in ADR-089 Appendix I.8**: DERIVED from the MEASURED arms, drafted for the Orchestrator to confirm or
+  strike.
+- **The reviews:** four lenses on `d516e9a`, a second round on the engine and the probes, and contracts-guardian
+  after the lift; each code fix with a test that failed before it (`review/fix.md`, `review/fix2.md`, `lift/fix.md`),
+  MEASURED by their fail-before runs. This record's four code commits each carry a test that failed before it,
+  MEASURED.
+
+### Premise ledger
+
+- **The owner's typed yeses** ("Yes, make contracts edits P6, P7 and P8." at 2026-11-07 12:16:46Z; "Yes, make
+  contracts edit P8a." at 16:01:03Z; H.7 items 3 and 4): CARRIED AS TESTIMONY. CONFIRMED in the build: the edits are
+  optional fields or doc text only `pocket-1.s4` writes, and the OFF proofs after the lift find every stream, picture
+  and key list unchanged.
+- **P7's phase SACK** (added at contracts-guardian's pre-review, G-6; the owner told at 2026-11-07T07:56:28Z, before
+  the yes): CARRIED AS TESTIMONY.
+- **AM-6 and AM-7** (H.8 and H.9; `1e8bc2e`; shown to the owner at 2026-11-07T01:41:19Z, not asked): the
+  Orchestrator's, CARRIED AS TESTIMONY until the owner reads them. Their pin CONFIRMED (`AMENDMENTS_DIGEST` and
+  `STEP4_AMENDMENTS_PIN` `fnv1a:e0c05cf0`). Filed after the lift and before any graded arm ran, CONFIRMED by commit
+  order.
+- **AM-7's CHOSEN values** (rho0 0.3 s, rho_d 400, the tilt precedence, the PUSH shed delay): CARRIED AS TESTIMONY.
+- **b = 5, the shed delay and the second arrival's target 15**: the design's PROVISIONAL dials (ADR-061), CARRIED AS
+  TESTIMONY; none a candidate.
+- **Default D1's fallback on a falling curve** (§6.4, AM-7 item 9, plan R16): CARRIED AS TESTIMONY; recorded, applied
+  at step 5b.
+- **The plan's expectations** (§10: `s4.contact.flat.share` "may land just above 65"; `s4.tilt.behindNever`
+  unreadable): REFUTED in part. The flat share lands about 9 points above 65, and behindNever is readable with 70 and
+  69 contacts.
+
+### What remains unjustified
+
+- **The five missed predictions** (`s4.contact.gen.sack`, `s4.contact.hitOrSack` on flat, both contact shares,
+  `s4.motion.curveRises`): ⛔ NEITHER. They go to the owner as failed predictions with both seed sets; no band moved
+  and no option was priced (ADR-089 Appendix I.7).
+- **Step 4's provisional dials** (b = 5, the shed delay, the second arrival's target): ⛔ NEITHER. Never fitted; D15 and
+  D16 report b's range only.
+- **AM-7's rho0 and rho_d:** ⚠ RULED (H.9, CHOSEN, shown, not asked); never fitted.
+- **AM-1's widths under AM-6's map:** ⚠ RULED (F.11, H.8). The filed reading, with no noise term, would breach on
+  every reading in at least one class.
+- **The cumulative line's BREACH on flat** (D1 against A0, Z +6.40): ⚠ RULED to be reported, never graded, before step
+  10 (F.9 item 8); it comes back to the owner at step 10's acceptance.
+- **Strength against agility at game level:** ⛔ NEITHER. On the flat league the two probes are equal by construction,
+  so this probe cannot tell them apart (ADR-089 Appendix I.6).
+- **The escape and coverage sacks inside the contact clauses:** ⛔ NEITHER until step 6 rules them.
+
+## 180. Calibration's nflverse ingest and fixtures hold real names: a standing exception that needs its own ruling
+
+- **Form.** An observation, not a ruling: it rules nothing and changes nothing, so the template's ruling sections are not
+  needed (`BACKLOG-ENTRY-TEMPLATE.md`: "say so explicitly"). Found while planning ADR-093 step 1b; the paths are DERIVED
+  by reading the files at `a936f0a`, and the further places below were COMPUTED at `798ba65` by a count of whole real
+  full names over every package's code, tests and reports that prints no name.
+- **What.** `docs/design/attributes.md` §5 says "`importer/real/` is the only module containing real names", and Iron
+  Rule 7 says real-player data touch exactly one module. Calibration's nflverse readers take in real names of players,
+  coaches and referees (`packages/calibration/src/ingest/sources/schedules.ts`: `referee`, `home_coach`, `away_coach`;
+  `weeklyRosters.ts`, `depthCharts.ts`, `injuries.ts`, `ngs.ts` and `snapCounts.ts`: players' names;
+  `src/injuries/rows.ts`: players' `full_name` and the snap counts' `player`, for the injury rates), and the
+  availability join falls back to a player's normalized name within the team-week (the snap counts' `player` against
+  the rosters' `full_name`, in `src/ingest/availability.ts`). Calibration's own committed text names real players too,
+  as the cases its readings rest on and as examples: `src/ingest/sources/rosterStatus.ts`'s `basis` notes, comments in
+  `src/injuries/classify.ts`, `src/injuries/timeline.ts` and `src/ingest/availability.ts`, `src/injuries/report.ts`'s
+  definition of a game missed for injury (which the committed `reports/injury-rates.md` and `.json` carry), and the
+  `normaliseName` test in `test/availability.test.ts` (lines with a real full name: 15, 6, 2, 1, 1 and 5). Outside
+  calibration, the same count finds real full names on the engine's test players (`packages/engine/test/fixtures.ts`,
+  `ballCarrier.test.ts`, `coverage.test.ts` and `renderPlay.test.ts`; whether chosen or by chance is not checked) and
+  in the importer's own dead-money test (`packages/attributes/test/deadMoney.test.ts`). 12 of the 13 CSV samples in
+  `packages/calibration/test/fixtures/nflverse/`
+  carry real names (DERIVED from their headers); `games_sample.csv` names 15 of the 17 real referees behind the
+  stand-in league's copied crews (COMPUTED, counts only; ADR-093 §16 A11). Other texts allow calibration to read real data (the Charter's D4,
+  `docs/design/calibration.md`), so the project's texts disagree.
+- **Why it does not matter yet.** Nothing calibration writes into a league, a save or the game carries those names:
+  calibration measures real numbers and compares them, and the tests' names stay in their tests. ADR-093 step 1b added
+  no real name outside `importer/real/`.
+- **Why it will.** Ship-legal builds must hold no Family A to H raw data (`attributes.md` §5), and real names are
+  committed in the repo today: fixtures, notes, comments, tests and a report.
+- **Proposed fix (nothing built).** The coach and referee columns of the schedules ingest are read by nothing and can be
+  dropped with no test edit (`harness.test.ts` and `metrics.test.ts` build their rows `as ScheduleRow`), and
+  `test/fixtures/nflverse/games_sample.csv` scrubbed with its builder (`test/fixtures/build-fixtures.mjs`). Players' names
+  feed the availability join and need the ruling itself: keep them as calibration's standing exception, or join on ids
+  alone. The names in calibration's own text can go: its notes and comments can describe each case without a name
+  (nothing reads the `basis` notes but `test/sources.test.ts`, which checks only their length), the tests can switch
+  to made-up names, and the committed injury-rates report changes with `report.ts`. Any such commit merges only when
+  neither the pocket fix (ADR-089) nor ADR-087's 20-season check has a run in
+  play, as ADR-093 §16 A11's Caches line has it for step 1b, since a change to calibration's source voids ADR-089's
+  cached arms and changes career-check's build.
+- **Owner and trigger.** Owner: the Orchestrator, then the project owner (the ruling). Trigger: before any ship build,
+  or when the next calibration ingest change comes.
+
+## 181. ADR-089 step 5a: his count and the clean-pocket checklist are built behind the switch; default play has not moved; the block-clock choice waits for step 7's count
+
+- **Form.** A ruling entry (`BACKLOG-ENTRY-TEMPLATE.md`): it records step 5a's build behind the `pocket-1` switch,
+  the amendments AM-8 and AM-9 (ADR-089 Appendix I.10 and I.11) and the Orchestrator's urgency ruling on D27, so the
+  four ruling sections follow. ADR-089 Appendix J is the human-read record. Entry 179 is step 4's. The step-5 plan
+  named entry 180 for the whole of step 5; main's ADR-093 step 1b took 180 first, and step 5b was not run (the
+  owner's Wait, below), so this entry is 181 and covers 5a only.
+- **What landed (no play change).** The clean-pocket block (`engine/src/sim/cleanPocket.ts`, called from
+  `sim/passPlay.ts` only when the rules carry `pocket.cleanPocket`): the drop floor by the first read's depth
+  class, the clean expiry, D23's throw at the bar of 30, the one ranked pick between MOVE and ESCAPE on
+  `movement/t<tick>:clean`, the one clean move with the read restart and the 1.0 s reset, the window bump, and the
+  clean break-out on today's escape roll; his three read-system deltas fitted on the clean bench by AM-9's rule
+  (HALF_FIELD 0.5, FULL_FIELD 0, CONCEPT -1.25 s; `reports/adr-089-step5a.fit.json`, `POCKET_1_S5A_FIT_DIGEST`
+  `fnv1a:2874e804`); the rules bundle `pocket-1.s5a` (`POCKET_1_S5A_DIGEST` `fnv1a:972b8b3b`), with a save
+  stamped `pocket-1.s5a@<overlay digest>`; arms E0 to E10 on the clean bench; `pocket -- --step 5a` with
+  `--fit`; the stream pins `POCKET_1_S5A_PINS` for F1 to F14 (`b5ec3eb`); and the arms' numbers,
+  `reports/adr-089-step5a.md` and `.json` (`05849dc`, final at `7206d51`). All of it is behind the switch, which
+  is OFF: `DEFAULT_TUNABLES` is unchanged (census `fnv1a:365da48d`, digest `fnv1a:395a9ae2`), and the golden pins
+  v1 to v7, the season path, the step-0 filing (`FILED_DIGEST` `fnv1a:9a1c90e9`), `pocket-1.s1` to `pocket-1.s4`
+  (their pins replay byte for byte) and every CLI file did not move against main `25827f5`. No contracts edit.
+  `pocket-1.s5b` is named in code and refused at play; the 5b command is refused by name on the owner's Wait
+  (`1bf6283`), even with `--after-owner`.
+- **What the arms showed** (graded as filed; nothing re-filed, tuned or re-run; ADR-089 Appendix J.4). The tool's
+  outcome: 0 structural failures, 0 fold faults, 1 graded failure, 0 guard breaches. Passing: `s5a.completion`
+  (E9 minus E0, flat -0.92, gen +1.04 on set 1) and `s5a.int` under AM-8 (flat Z -11.21, gen -5.34, no class
+  breach). Missing: `s5a.cleanScramble`, flat 12.96 (set 2 12.63) and gen 6.89 (set 2 5.64, a split) against 2
+  to 6. It comes from the clean break-out (E6 alone 24.81 and 8.89). It is a failed prediction for the owner, and
+  its card is open. Reported beside, over their bounds: the bump on every bump arm, flat restarts, throws on the
+  run against the real 2.11%, and `s5a.release` (2.17 and 2.22 s against 2.26 to 2.56).
+- **The block-clock choice waits.** On 2026-11-26 at 21:56:54Z the owner chose Wait on the card "Run step 5b now
+  on today's count, or wait for the new one?": step 5b, the block-clock choice, runs after steps 6 and 7 and is
+  judged on the count step 7 builds. Steps 6 and 7 are built on step 5a's own clock (shape S, theta 11, grid
+  point F5), a placeholder chosen by nobody. He also chose a new quarterback rating (21:58:16Z) and that he acts
+  on his own clock (21:59:00Z), both for step 7 (ADR-089 Appendix J.8).
+
+### Implied scope
+
+Derived by grep at this record's head, not recalled. Each line is `unruled` by this entry.
+
+- **The readers of step 5a's facts outside `calibration/src/pocket`** (pattern `cleanPocket|:clean\b|pocket-1.s5a`
+  over `packages/*/src` and `apps/game/src`): `engine/src/sim/cleanPocket.ts`, `sim/passPlay.ts`,
+  `sim/pocketRules.ts`, `resolve/pocketMovement.ts`, `tunables.ts`, `debug/renderPlay.ts`, and calibration's
+  `export/cli.ts` and `season/main.ts`; the viewer, `narrative` and `franchise` read none. The viewer shows a clean
+  pick as any `pocket_movement` CHECK. `unruled`.
+- **The clean pick's urgency** is 0 by definition on a tick published CLEAN; from `pocket-1.s2` on a threat 1.0
+  to 1.25 s away publishes CLEAN while the forced pick's rule computes urgency 1. The picks such a tick would
+  reach are counted (0 on every bench arm); the league arms that would read them are step 5b's. `unruled` until
+  the owner answers the card.
+- **The bench has no rusher**, so a caught clean break-out is a sack with no sacker, and every pressured row on
+  it is empty. `unruled`.
+- **Seed set 2's generated season moves on trees with AB-L** (main's ADR-087, ADR-089 Appendix I.13): 17 of 272
+  games, all one team's. Step 5a's set-2 gen halves are dated history. `unruled`.
+
+### Provenance of factual claims
+
+- **Default play unchanged:** MEASURED three times. The pre-fit OFF proofs at `c94eb65` against `517002e`
+  (`proofs.md`, 2026-11-08 01:45:28Z to 04:35:12Z, exit 0); after main `24a79aa` (`5b9b043`); and after main
+  `25827f5` at `2cc30c5` (2026-11-26 22:39:11Z to 23:54:18Z), with `pnpm verify` exit 0 at `ead7104` in 1,652 s.
+  ADR-089 Appendix J.2 gives each proof's time.
+- **P-5 and `pocketRowsReal`** fail identically at head, main and the branch before the merge on the 2026-11-26
+  nflverse ingest (40,987 flagged real dropbacks against the design's 40,982), MEASURED; the filing re-fills byte
+  for byte at `c9570e5`, so it is data drift, not code. **P-15** exits 1 at head and base alike, entry 175's
+  Finding 1.
+- **The fit:** MEASURED, 19 runs on E8, gen, seed set 1, a fresh replay byte-equal, a plain-Python recompute of all
+  6,859 losses bit-equal, and an independent check with its own fold (`measure/fit.md`, `fit-check.md`).
+- **The pins:** MEASURED by `pocket -- --step 5b --digests` in two processes at `dd79f2c`, byte-identical (sha256
+  `055d9c9c…fbb6`), and a third per-game process (256 checks, 0 mismatches); `pocketS5Pins` 31 of 31, and 31 of 31
+  under `FF_POCKET_ON=1` (`measure/pins.md`).
+- **The arms:** `reports/adr-089-step5a.md` (sha256 `5c338d60…8592`) and `.json` (sha256 `db1fd9b7…c23c`),
+  stamped commit `b5ec3eb`, fingerprint `46b9d8df3c7a1b0f`, `dirty: false`, amendments `fnv1a:3f9478eb`; four
+  shards in about 38 minutes, E0's two fresh plays in separate processes, a re-grade byte-identical; every
+  verdict and the guard recomputed from the records by an independent check (`measure/arms-check.md`).
+- **The plan's INFERRED figures** (the caught share near 29%, coverage sacks 2 to 5 per 100): INFERRED in the plan,
+  read against the MEASURED 4.8 to 8.4% and 1.19 to 1.81.
+
+### Premise ledger
+
+- **AM-8 and AM-9** (I.10 and I.11; `554f81e`; shown to the owner, not asked): the Orchestrator's, CARRIED AS
+  TESTIMONY until the owner reads them. Their pins CONFIRMED (`AMENDMENTS_DIGEST`, `STEP5A_AMENDMENTS_PIN`
+  `fnv1a:3f9478eb`). Filed before any step-5 arm, CONFIRMED by commit order.
+- **D23, D25, D26, D27 and D33's CHOSEN values** (the bar of 30, the bump's sizes, the floor, the reset 1.0 s):
+  CARRIED AS TESTIMONY; never fitted.
+- **The urgency ruling** (a tick published CLEAN is unhurried): the Orchestrator's, CARRIED AS TESTIMONY; built as
+  the card's recommended answer while the card is open.
+- **The owner's taps of 2026-11-26** (Wait 21:56:54Z, New rating 21:58:16Z, His clock 21:59:00Z): CARRIED AS
+  TESTIMONY. The Wait CONFIRMED in the build: the 5b command is refused by name, with or without `--after-owner`.
+- **The plan's expectations:** "flat is the 5a row most likely to miss, high" CONFIRMED (12.96); "CONCEPT is
+  set by the tie rule" REFUTED (the loss set it).
+
+### What remains unjustified
+
+- **The missed prediction `s5a.cleanScramble`:** ⛔ NEITHER. It goes to the owner as a failed prediction with both
+  seed sets and both leagues; no band moved and nothing was re-fitted (ADR-089 Appendix J.6).
+- **The reported rows over their bounds** (the bump, flat restarts, throws on the run, the release mean): ⛔
+  NEITHER. Never graded at 5a.
+- **The clean pick's urgency:** ⚠ RULED by the Orchestrator, pending the owner's card.
+- **The floor alone against the guard** (E2's league-wide Z 2.14 flat and 2.08 gen, above the 2.0 line): ⚠ RULED
+  information by AM-8, unguarded; the joint build does not cross.
+- **The block clock:** ⛔ NEITHER until step 5b, relocated after step 7, chooses it on the owner's new count.
+
+## 182. ADR-089 step 6: the outs are built behind the switch; default play has not moved; the 5a break-out numbers come back to the owner
+
+- **Form.** A ruling entry (`BACKLOG-ENTRY-TEMPLATE.md`): it records step 6's build behind the `pocket-1` switch,
+  the amendments AM-11 to AM-14 (ADR-089 Appendix J.9 to J.11 and K.10) and the Orchestrator's rulings on the review
+  and on the first play's two build faults, so the four ruling sections follow. ADR-089 Appendix K is the human-read
+  record. Entry 181 is step 5a's. The step-6 plan named this entry 182 (its section 10.4).
+- **What landed (no play change).** The outs block (`engine/src/sim/outs.ts`, called from `sim/passPlay.ts` only
+  when the rules carry `pocket.outs`; ADR-089 Appendix J.11 items 5 to 18): the real throwaway rule in the pocket;
+  the scramble start, only a run that gains nothing moved back (the owner's answer); one escape a play, and on a
+  clean expiry with the escape spent he holds and keeps reading (HOLD, the owner's interim); no late horizon sack
+  after an escape; a scramble run of 0 yards or less scored as a sack, marked on `PLAY_START` and read so by the
+  statline; pursuer speed and Mobility's lighter weight; escape direction by D15's four rules; the side-aware catch;
+  the caught escape as a rated contact, its catcher seen until step 7 (the owner's answer); the drill's fresh rep
+  and the drill by side; and run or throw it away at the deadline. The rules bundle `pocket-1.s6`
+  (`POCKET_1_S6_DIGEST` `fnv1a:63141794`, recorded at `b67e8c3`), with a save stamped
+  `pocket-1.s6@<overlay digest>`; the s6 clean bench and the DEFENSE role in the rating override; 38 arms on both
+  leagues and both seed sets (76 arm-sets) and F5's two second fresh plays; `pocket -- --step 6`; the stream pins
+  `POCKET_1_S6_PINS` (`9bd889f`); the play log's failed-scramble sack and out-of-pocket throwaway (`26e492d`,
+  `d1f1d2f`); and the arms' numbers, `reports/adr-089-step6.md` and `.json` (`102dbac`, final at `4ffd059`).
+  Contracts: P18 (`debfab5`, doc only), P9 to P12 (`d9596ce`) and P20 (`ce6abaf`), under the owner's typed yes of
+  2026-11-28 16:48:24Z; P21 was never asked. All of it is behind the switch, which is OFF: `DEFAULT_TUNABLES` is
+  unchanged (census `fnv1a:365da48d`, digest `fnv1a:395a9ae2`), and the golden pins v1 to v7, the season path, the
+  step-0 filing (`FILED_DIGEST` `fnv1a:9a1c90e9`), `pocket-1.s1` to `pocket-1.s5a` (their pins replay byte for byte)
+  and every CLI file did not move against main `564e2a3`, as the full OFF table at `4ffd059` shows (ADR-089
+  Appendix K.2).
+- **What the arms showed** (graded as filed; nothing re-filed, tuned or re-run; ADR-089 Appendix K.3). The tool's
+  outcome: 0 build faults, 0 guard breaches, 8 graded misses, 0 D6 misses and 0 splits. Passing: the guard under
+  AM-12 (Z 0.74 gen, 0.50 flat), both mobility probes, the pursuer probe, the rescoring's falsifier, and six of the
+  eight structural clauses, `s6.mirror` among them under AM-14 (largest |z| 2.31 against 2.631); of the other two,
+  `s6.drillArms` is printed with nothing predicted, and the ledger, `s6.falsifiers`, misses. Missing, each on both
+  seed sets, on gen seed set 1 with set 2 beside: `s6.pressuredThrowaway` (18.22 and 15.54 throwaways per 100
+  pressured dropbacks against 7 to 11) and its falsifier (at most 15); `s6.throwaways` (7.46 and 6.65 per 100
+  dropbacks against at most 5); `s6.rescoring` (3.88 and 3.14 sacks per 100 dropbacks against 0.3 to 1);
+  `s6.failedScrambles` (27.93 and 18.72% of sacks against 5 to 15); `s6.cleanOutOfPocket` (5.63 and 4.92 per 100
+  clean dropbacks against 6 to 16); `s6.contactsInOut` (-63.31 and -63.16 points against -5 to 5); and the ledger,
+  `s6.falsifiers`. The planning named seven of them before the arms (step-6 plan sections 11.3 and 14 item 10): five
+  as likely or nearly certain misses, `s6.cleanOutOfPocket` as likely a FAIL or a PASS (split) and the falsifier as
+  borderline, a possible FAIL (split); it did not name the ledger. Each is a failed prediction for the owner. The
+  Orchestrator's reading of their causes (ADR-089 Appendix K.7 item 2, with K.8 items 2 to 4 and K.3's construct
+  gaps): the deadline pick throws it away about 3 times in 4; the base was already over the pressured band; the
+  rescoring makes sacks of the many no-gain runs step 5a's break-out added; the escape cap takes away clean escapes
+  won on a repeat roll, against a real rate that counts play action; and the design has no contact on a throw on the
+  run.
+- **The 5a break-out numbers come back to the owner.** With every step-6 part, step 5a's missed `s5a.cleanScramble`
+  reads 2.41 per 100 clean dropbacks on flat and 1.37 on gen on the bench in step 5a's own count (set 2 2.39 and
+  1.25), against E9's 12.96 and 6.89 and the filed 2 to 6, and 0.81 and 0.44 on the box-score count, the count the
+  real 3.92 uses. The 5a verdict stays as filed, a failed prediction. The owner asked to revisit it after step 6
+  (2026-11-27 14:28:48Z), and J.6 item 1's two choices are now theirs: accept the miss as named and go on, or stop
+  for a design change filed before any re-run (ADR-089 Appendix K.5 and K.7 item 1).
+- **The owner's answers, and the open card.** HOLD for the spent case (the owner's words of 2026-11-27 20:59:04Z,
+  then **At step 7** at 21:41:50Z: the owner's own rule, the quarterback's call by Decision Making, Discipline and
+  Pocket Feel, is step 7's to build), **Only no-gain runs** for the scramble start (2026-11-28 16:49:40Z) and **Seen
+  for now** for a catcher he never saw (2026-11-27 21:00:01Z), all filed in AM-13. AM-14's card, "Grade step 6's
+  left-right check with a fairer test, written after the old one failed?" (2026-11-29 06:58:38Z), has no answer yet;
+  work goes on with its recommended option, Fairer test (ADR-089 Appendix K.9 and K.10).
+
+### Implied scope
+
+Derived by grep at this record's head, not recalled. Each line is `unruled` by this entry.
+
+- **The readers of step 6's facts outside `calibration/src/pocket`** (pattern
+  `OUT_OF_POCKET|scramble_drill|outsideTackleBox|failedScramble|pocket-1\.s6|\.outs\b` over each package's `src` and
+  `apps/game/src` at `4ffd059`): the engine's `sim/outs.ts`, `sim/passPlay.ts`, `sim/pocketRules.ts`,
+  `resolve/scramble.ts`, `stats/statline.ts`, `debug/renderPlay.ts`, `events.ts`, `tunables.ts` and `types.ts`;
+  calibration's `metrics/collect.ts` (its fold counts the failed-scramble sack by the marker),
+  `knownTruth/scaleSurface.ts` (the `scramble_drill` row), `export/cli.ts` and `season/main.ts`; and the game's
+  `playLog.ts` and `playDetail.ts`. The grep also finds contracts' `events.ts`, which holds what P9 to P12 and P20
+  added and is not a reader: P9 to P12 (`d9596ce`) added two fields, `THROWAWAY.outsideTackleBox` (P10) and
+  `QB_DECISION.direction` (P11), and two union members, `OUT_OF_POCKET` in `ThrowawayCause` (P9) and
+  `scramble_drill` in `CheckKind` (P12), and P20 (`ce6abaf`) only comment lines on the existing
+  `QB_HIT.contactSeconds`. `narrative`, `franchise`, `attributes` and `playbook` read none. `unruled`.
+- **A failed scramble is a sack in every reader, under the block only** (AM-13 item 7): the statline
+  (`stats/statline.ts:513-514`), calibration's fold (`metrics/collect.ts:1306`) and the play log read the
+  `PLAY_START` marker, which only `pocket.outs.failedScrambleSack` writes, so a season under `pocket-1.s6` counts
+  those runs as sacks and every other build counts as before. `unruled`.
+- **The leaves no step-6 arm grades:** the other spent-case answers, built and not played; the literal scramble
+  start, played as information only (H2L and HB2L); and the unseen catcher, refused before a die until P21.
+  `unruled` until step 7.
+- **The second grading at the winning clock** (step-6 plan section 13.2; AM-13's `secondGrading`): 13 arms and 26
+  arm-sets after the relocated step 5b, its records new files (`reports/adr-089-step6-at-winner.md` and `.json`),
+  its guard on a map that the entry relocating 5b files, AM-15 if nothing else is filed first (ADR-089 Appendix K,
+  K.10 note (g)). `unruled`.
+- **acc.mirror and s7.mirror** keep O10's rule, which cannot judge two runs that are different games at any step
+  (ADR-089 Appendix K, K.10 note (b)); acc.mirror goes to the owner before acceptance, and s7.mirror to step 7's own
+  entry. `unruled`.
+- **PARITY's lean** (`engine/src/sim/outs.ts:320`): about 0.8 points of its breaks to LEFT on flat and about 0.45
+  points of its decisions that name a side (INFERRED; ADR-089 Appendix K, K.8 item 1), from the faces that reach it,
+  not a step-6 fault; a card-relative tie-break is an option for step 7, and `outs.ts:298-299`'s comment goes with
+  it. `unruled`.
+- **P10's doc** (`contracts/src/events.ts:680-688`) is wider than what the engine writes
+  (`engine/src/sim/passPlay.ts:902-908`; Guardian 1); the tighter wording goes with step 7's contracts ask.
+  `unruled`.
+- **`parsePocketArgs`** (`calibration/src/pocket/step0.ts:522-526`) routes by the first `--step` only; ruled a small
+  code fix with a test after step 6 (`orch/review-rulings.md`). `unruled` here.
+
+### Provenance of factual claims
+
+- **Default play unchanged:** MEASURED by the full OFF table at `4ffd059` against main `564e2a3` (`close2/off.md`,
+  2026-11-29 17:57:23Z to 20:19:00Z, 8,497 s of wall time, three lanes and then P-8 alone): 69 rows, 63 exit 0 and
+  the 6 runs of the three known reds exit 1, each the same red at head and base; P-8's `pnpm verify` exit 0 in
+  2,049.1 s, 10,480 tests passed, 0 failed and 118 skipped; the tree, the base copy and the data cache unchanged.
+  Before it, MEASURED twice: the check stage's OFF driver at `756bcf5` (`build/check.md`, 2026-11-28 13:07:28Z to
+  14:24:33Z, every row held but the known red P-5), with `pnpm verify` alone at `b3bd529` in 1,832 s; and the
+  pre-arm subset at `26e492d` (`lift/subset.md`, 21 rows, every one exit 0, P-18b's all-off block on 14 arms
+  "P18B-HOLDS"). ADR-089 Appendix K.2 gives each proof's time.
+- **P-5, `pocketRowsReal` and P-15** are red at head and base alike: P-5 and `pocketRowsReal` on the nflverse
+  ingest's data drift (ADR-089 Appendix J.2), P-15 entry 175's Finding 1. At `4ffd059` each is the same red at head
+  and base, MEASURED: the same exits, failing test, vitest "Failed Tests" block and counts, and the whole normalized
+  logs equal line for line (`close2/off.md` section 3; ADR-089 Appendix K.2).
+- **The pins:** MEASURED by `pocket -- --step 6 --digests` in two processes at `b67e8c3`, byte-identical (sha256
+  `64a2f794…928b`), and a third run in three processes whose merged stripped folds equal R-1's file byte for byte
+  (`rec/record.md`, `rec/pins.md`); `pocketS6Pins` 43 passed on the first 10 games and 43 under `FF_POCKET_ON=1`,
+  all 50.
+- **The arms:** `reports/adr-089-step6.md` (sha256 `533b5700…0a21`) and `.json` (sha256 `c3e7c9da…866a`), stamped
+  commit `cd2b855`, fingerprint `3bcef3895af225ce`, `dirty: false`, amendments `fnv1a:81f0dee9`; three shards in 2 h
+  23 min 42 s, F5's two fresh plays in separate processes (410 s and 415 s), each byte-identical to its shard's, and
+  the grade once in 4 s (`close2/records.md`). Their plays equal the first play's at `7cff812`: 78 of 78 records
+  equal but for their stamps (`close2/records.md` section 14).
+- **AM-14's rule:** its clause false alarm (4.3% to 5.5%) and power (77% to 81% at its stated sizes) MEASURED on the
+  first arms' games by two independent readers (`faults/mirror/mirror.md` section 6, `faults/verify/verify.md` item
+  2); checked independently four times before the re-play (ADR-089 Appendix K, K.10 item 7).
+- **The misses' causes** (ADR-089 Appendix K.7 item 2, with K.8 items 2 to 4 and K.3's construct gaps): INFERRED
+  from the records' counts.
+
+### Premise ledger
+
+- **AM-11, AM-12 and AM-13** (J.9 to J.11; `e961959` and `0362409`; shown to the owner, not asked): the
+  Orchestrator's, CARRIED AS TESTIMONY until the owner reads them; AM-13's `ownersWord` holds the owner's three
+  answers word for word. Filed before any step-6 arm, CONFIRMED by commit order.
+- **AM-14** (K.10; `41300db`, corrected at `465c938`, `e2175cd` and `cd2b855`): the Orchestrator's, filed after the
+  first arms failed O10's rule, with their data in hand, and before the play of record, CONFIRMED by commit order;
+  CARRIED AS TESTIMONY, put to the owner on a card that has no answer yet. The pins CONFIRMED (`AMENDMENTS_DIGEST`,
+  `STEP6_AMENDMENTS_PIN`, `STEP5B_AMENDMENTS_PIN` and `RESELECT_VIEW_PIN` `fnv1a:81f0dee9`).
+- **The owner's answers** (the typed yes of 2026-11-28 16:48:24Z; HOLD, ZERO_GAIN_ONLY and SEEN): CARRIED AS
+  TESTIMONY. CONFIRMED in the build: the gate reads them from AM-13, and a block carrying the unseen answer is
+  refused before a die.
+- **The CHOSEN values** (the side-aware catch's 10 and 15, the pursuer term's form, M5-P's cut and pooling): CARRIED
+  AS TESTIMONY; never fitted. K9's run margin is not one of them: AM-13 re-derives it by the filed inequality,
+  Δ + 5u > 8u, for a deadline pick that reads urgency 0 alone, so the smallest whole margin is 1 (the step-0
+  filing's 10 is that inequality over urgency 0 to 3, a range step 6's deadline pick does not read); the build's 1
+  equals that derivation, CONFIRMED by a test (`engineRulesS6.test.ts`).
+- **The review's rulings** (`orch/review-rulings.md`: Guardian 1 to 3, N1 to N6 and the two committed proofs): the
+  Orchestrator's, CARRIED AS TESTIMONY.
+- **The plan's expectations** (step-6 plan sections 11.3 and 14 item 10, which name seven of the eight misses and
+  not the ledger, `s6.falsifiers`): the five misses it expected (`s6.rescoring` and `s6.contactsInOut` nearly
+  certain; `s6.failedScrambles`, `s6.throwaways` and `s6.pressuredThrowaway` likely) CONFIRMED, each a FAIL on both
+  sets; `s6.cleanOutOfPocket` as likely a FAIL or a PASS (split) CONFIRMED (a FAIL on both sets);
+  `s6.falsifier.pressuredThrowaway` as borderline (about 15.2 and 13.9, a possible FAIL (split)) REFUTED (18.22 and
+  15.54, a FAIL on both sets); the revised 5a forecast (on step 5a's count about 2.7 flat and 1.8 gen, on the box
+  score about 1 and 0.5; J.8's note item 5) CONFIRMED within half a point (2.41 and 1.37; 0.81 and 0.44); the arms'
+  time, about 3.6 hours on three shards, REFUTED high (2 h 24 min).
+
+### What remains unjustified
+
+- **The eight graded misses:** ⛔ NEITHER. They go to the owner as failed predictions with both seed sets and both
+  leagues; no band moved and nothing was re-fitted (ADR-089 Appendix K.7 item 2).
+- **The 5a revisit:** ⛔ NEITHER until the owner chooses between J.6 item 1's two choices (K.7 item 1).
+- **AM-14's rule:** ⚠ RULED by the Orchestrator, pending the owner's card (K.7 item 8).
+- **acc.mirror:** ⛔ NEITHER. It keeps O10's rule, which no amendment may supersede, and needs the owner's own change
+  before acceptance (K.7 item 9).
+- **The reported rows over their bounds** (throws on the run, coverage sacks, clean-dropback sacks, the mobility
+  thirds): ⛔ NEITHER. Never graded at step 6 (K.8 items 6, 7 and 11).
+- **PARITY's lean:** its size ✅ DERIVED, from the code and the measured counts: about 0.8 points of PARITY's breaks
+  to LEFT on flat and about 0.45 points of its decisions that name a side (INFERRED; ADR-089 Appendix K, K.8
+  item 1), and not a step-6 fault, K.8 item 1's reading, confirmed by the Orchestrator (2026-11-29) and not a
+  ruling. Keeping a tie-break with that lean: ⛔ NEITHER; it goes to step 7 with the card-relative tie-break option.
+- **The block clock:** ⛔ NEITHER until step 5b, relocated after step 7, chooses it on the owner's new count; steps 6
+  and 7 play on the interim clock.
+
+*Appended after step 6's merge (2026-11-30; nothing above is changed).* The owner answered AM-14's card and the two
+cards at step 6's close (ADR-089, the note appended after Appendix K's last line). **AM-14's rule:** ⚠ RULED by the
+Orchestrator and chosen by the owner, **Fairer test** (2026-11-30 03:14:29Z), after the records were final; it is
+the option they were graded under, so nothing in them changes. **The eight graded misses and the 5a revisit:**
+⚠ RULED by the owner, **Go on** (03:17:00Z): the misses stand as graded, and step 7's first entry, filed before its
+first arm, records them as known; the 5a verdict stays a failed prediction, accepted as named, with step 6's escape
+cap, caught escape and deadline pick as its named fix. **The merge:** the owner tapped **Merge** (03:17:23Z), and
+step 6 merged into main as `abe76d4` (pull request #101). The 5a bullet's "are now theirs" should read "came back to
+the owner".

@@ -98,8 +98,9 @@ describe("readBoxScore", () => {
 // ADR-089 §9: the pocket fix adds kinds this viewer has never seen: a CHECK kind (`pass_rush_beat`,
 // P2), an event (`QB_HIT`, P7) and two decision choices (`SLIDE_POCKET`, `SIDESTEP`; P14, P15). The
 // design says they render as skipped unknown kinds rather than crash (INFERRED from this file's
-// header); `ui-layout` confirms it here, at step 0. They are built loosely, as a newer engine's file
-// would carry them, because the contracts do not have them yet.
+// header); `ui-layout` confirmed it here at step 0. They are built loosely, as a newer engine's file
+// would carry them, because the contracts did not have them then. Since ADR-089 step 4 (P7 in
+// contracts) the log words a `QB_HIT`; the step-4 describe below builds them as contracts have them.
 type Loose = { type: string; payload: unknown; playId: string };
 const POCKET_FIX_KINDS: Readonly<Record<string, readonly Loose[]>> = {
   p1: [
@@ -144,9 +145,95 @@ describe("the pocket fix's new kinds (ADR-089 §9)", () => {
     expect(changed.events.length).toBe(FIXTURE.events.length + 5);
   });
 
-  it("render without throwing, and the play log skips them: it words exactly what it worded before", () => {
+  it("render without throwing; the play log words the QB_HIT (ADR-089 P7) and nothing else moves", () => {
     expect(() => buildPlayLog(changed)).not.toThrow();
-    expect(buildPlayLog(changed)).toEqual(buildPlayLog(FIXTURE));
+    const before = buildPlayLog(FIXTURE);
+    const after = buildPlayLog(changed);
+    // Play 1's THROWING hit is worded; play 2's ARRIVAL is the sacker's own, so its line stands.
+    expect(after.drives[0]!.lines[1]!.text).toBe("Ada Quinn complete to Wes Reed for 25 yards, hit as he threw by Dez Edge, pocket collapsing.");
+    expect(after.drives[0]!.lines[2]!.text).toBe(before.drives[0]!.lines[2]!.text);
+    const withoutP1 = (log: typeof before) => log.drives.map((d) => d.lines.filter((l) => l.playId !== "p1"));
+    expect(withoutP1(after)).toEqual(withoutP1(before));
+    expect(readDriveChart(changed)).toEqual(readDriveChart(FIXTURE));
+    expect(readBoxScore(changed)).toEqual(readBoxScore(FIXTURE));
+  });
+});
+
+// ADR-089 step 4 (P6, P7, P8 in contracts): a quarterback hit, the arrival contest and the release
+// in the play log. Typed as contracts have them; put into the fixture's plays 1 and 2.
+const STEP4_KINDS: Readonly<Record<string, readonly Loose[]>> = {
+  p1: [
+    { type: "QB_HIT", playId: "p1", payload: { qb: "qb", rusher: "fs", phase: "ARRIVAL", contactSeconds: 2.1, approach: "FREE", from: "SIDE", seen: true } },
+    {
+      type: "CHECK",
+      playId: "p1",
+      payload: {
+        checkKind: "arrival_contest", actors: ["lt", "qb"], testsAttrs: [], tier: "FAIL", margin: -12, band: "QB_SHEDS", target: 0,
+        roll: { die: "d100", raw: 30, modifiers: [], total: 30, rngLabel: "p1/t2/lt:contest" },
+      },
+    },
+    { type: "QB_HIT", playId: "p1", payload: { qb: "qb", rusher: "lt", phase: "SHED", contactSeconds: 2.25, rollRef: "p1/t2/lt:contest", from: "FRONT", seen: true } },
+    { type: "QB_HIT", playId: "p1", payload: { qb: "qb", rusher: "de", phase: "THROWING", contactSeconds: 2.4, approach: "ARC", from: "BEHIND", seen: true } },
+  ],
+  p2: [
+    {
+      type: "CHECK",
+      playId: "p2",
+      payload: {
+        checkKind: "arrival_contest", actors: ["fs", "qb"], testsAttrs: [], tier: "SUCCESS", margin: 20, band: "RUSHER_SACKS", target: 15,
+        roll: { die: "d100", raw: 35, modifiers: [], total: 35, rngLabel: "p2/t3/fs:contest2" },
+      },
+    },
+    { type: "QB_HIT", playId: "p2", payload: { qb: "qb", rusher: "fs", phase: "SACK", contactSeconds: 3.05, rollRef: "p2/t3/fs:contest2", from: "BEHIND", seen: true } },
+  ],
+};
+
+/** The fixture with step 4's kinds before plays 1 and 2's THROW (p1) and result (p2), and p1's THROW released at 2.413s. */
+function withStep4Kinds(file: GameFile): GameFile {
+  const events = file.events.flatMap((e) => {
+    const playId = "playId" in e.event ? String(e.event.playId) : undefined;
+    const anchor = (playId === "p1" && e.event.type === "THROW") || (playId === "p2" && e.event.type === "PLAY_RESULT");
+    const added = anchor && playId !== undefined ? (STEP4_KINDS[playId] ?? []) : [];
+    const event = playId === "p1" && e.event.type === "THROW" ? ({ ...e.event, payload: { ...e.event.payload, releaseSeconds: 2.413 } } as MatchEvent) : e.event;
+    return [...added.map((n) => ({ ...e, event: { ...n, gameId: e.event.gameId } as unknown as MatchEvent })), { ...e, event }];
+  });
+  return { ...file, events: events.map((e, seq) => ({ ...e, seq })) };
+}
+
+describe("ADR-089 step 4 in the play log: QB_HIT, arrival_contest and THROW.releaseSeconds", () => {
+  const changed = withStep4Kinds(FIXTURE);
+
+  it("words the release, then each hit in stream order: a free man who got to him, a man shed, a hit as he threw", () => {
+    expect(buildPlayLog(changed).drives[0]!.lines[1]!.text).toBe(
+      "Ada Quinn complete to Wes Reed for 25 yards, ball out at 2.41s, Finn Shaw got to him, shed Lou Tate, hit as he threw by Dez Edge, pocket collapsing.",
+    );
+  });
+
+  it("credits the sack to the SACK hit's rusher (the man the arrival contest credits), not the last ARRIVED threat", () => {
+    expect(buildPlayLog(changed).drives[0]!.lines[2]!.text).toBe("Ada Quinn sacked by Finn Shaw for a loss of 7.");
+    expect(buildPlayLog(FIXTURE).drives[0]!.lines[2]!.text).toBe("Ada Quinn sacked by Dez Edge for a loss of 7.");
+  });
+
+  it("an ARRIVAL by a rusher who also has another hit, or who is the sacker, adds nothing", () => {
+    const twice = withStep4Kinds(FIXTURE);
+    const p1Hits = twice.events.filter((e) => e.event.type === "QB_HIT" && "playId" in e.event && String(e.event.playId) === "p1");
+    expect(p1Hits).toHaveLength(3);
+    // Dez Edge's ARRIVAL beside his THROWING hit, and Finn Shaw's ARRIVAL on the play he sacks.
+    const extra = (playId: string, rusher: string): Loose => ({ type: "QB_HIT", playId, payload: { qb: "qb", rusher, phase: "ARRIVAL", contactSeconds: 1 } });
+    const more = {
+      ...twice,
+      events: twice.events
+        .flatMap((e) => {
+          const playId = "playId" in e.event ? String(e.event.playId) : undefined;
+          const add = e.event.type === "PLAY_RESULT" && (playId === "p1" || playId === "p2") ? [extra(playId, playId === "p1" ? "de" : "fs")] : [];
+          return [...add.map((n) => ({ ...e, event: { ...n, gameId: e.event.gameId } as unknown as MatchEvent })), e];
+        })
+        .map((e, seq) => ({ ...e, seq })),
+    };
+    expect(buildPlayLog(more)).toEqual(buildPlayLog(twice));
+  });
+
+  it("leaves the drive chart and the box score as they were", () => {
     expect(readDriveChart(changed)).toEqual(readDriveChart(FIXTURE));
     expect(readBoxScore(changed)).toEqual(readBoxScore(FIXTURE));
   });
@@ -237,5 +324,124 @@ describe("the offended team's decision in the play log (ADR-093 F6)", () => {
     expect(buildPlayLog(decided)).toEqual(buildPlayLog(alone));
     expect(readDriveChart(decided)).toEqual(readDriveChart(alone));
     expect(readBoxScore(decided)).toEqual(readBoxScore(alone));
+  });
+});
+
+// ADR-089 step 6 (P9 to P12 in contracts; plan 2.11 and 2.12): the failed scramble scored as a
+// sack under `PLAY_START.scoring`, and the OUT_OF_POCKET throwaway. Typed as contracts have them.
+describe("ADR-089 step 6 in the play log: the failed-scramble sack and the out-of-pocket throwaway", () => {
+  const MARKER = { scoring: { failedScramble: "SACK" } };
+  const tackle = (playId: string, by: string, margin: number): Loose => ({
+    type: "CHECK",
+    playId,
+    payload: { checkKind: "tackle", actors: ["qb", by], testsAttrs: [], tier: margin < 0 ? "FAIL" : "SUCCESS", margin, roll: { die: "d100", raw: 40, modifiers: [], total: 40, rngLabel: `${playId}/tackle` } },
+  });
+  const start = (playId: string, down: number, extra: object): Loose => ({
+    type: "PLAY_START",
+    playId,
+    payload: {
+      kind: "PASS_PLAY_V1",
+      situation: { down, distance: 10, ballOn: 40, clockSeconds: 700 },
+      offense: { team: "t:01", call: "Spot Option", quarterback: "qb" },
+      defense: { team: "t:00", call: "Cover 1" },
+      ...extra,
+    },
+  });
+  const scramble = (playId: string, carryType: string, yards: number): Loose => ({
+    type: "RUN_RESOLUTION",
+    playId,
+    payload: { carrier: "qb", carryType, yardsBeforeContact: 0, yards },
+  });
+  const done = (playId: string, yards: number): Loose => ({ type: "PLAY_RESULT", playId, payload: { yards, turnover: false, clockRunoff: 5 } });
+
+  const PLAYS: readonly Loose[] = [
+    // a failed scramble of 0 yards, tackled by Dez Edge
+    start("f0", 1, MARKER), scramble("f0", "SCRAMBLE", 0), tackle("f0", "de", -3), done("f0", 0),
+    // minus yards; the last tackle contest he lost is Cal Burke's
+    start("f1", 2, MARKER), scramble("f1", "SCRAMBLE", -4), tackle("f1", "de", -2), tackle("f1", "cb", -1), tackle("f1", "fs", 6), done("f1", -4),
+    // a failed scramble with no lost contest names no one
+    start("f2", 3, MARKER), scramble("f2", "SCRAMBLE", 0), done("f2", 0),
+    // a scramble that gained stays a run, with the marker
+    start("f3", 1, MARKER), scramble("f3", "SCRAMBLE", 5), tackle("f3", "de", -1), done("f3", 5),
+    // no marker: a minus-yard scramble run stays a run, and a 0-yard one too
+    start("n0", 1, {}), scramble("n0", "SCRAMBLE", -3), tackle("n0", "de", -3), done("n0", -3),
+    start("n1", 2, {}), scramble("n1", "SCRAMBLE", 0), tackle("n1", "de", -3), done("n1", 0),
+    // the marker with a marker value this viewer does not know: no sack
+    start("n2", 3, { scoring: { failedScramble: "SOMETHING_NEW" } }), scramble("n2", "SCRAMBLE", 0), done("n2", 0),
+    // a blocked catcher's sack: no throw, no run, no hit and no arrival names no sacker
+    start("b0", 1, MARKER), done("b0", -6),
+    // the throwaway after an escape, and the two older causes
+    start("t0", 1, MARKER), { type: "THROWAWAY", playId: "t0", payload: { cause: "OUT_OF_POCKET", rollRef: "t0/movement/t9:deadline", outsideTackleBox: true } }, done("t0", 0),
+    start("t1", 2, MARKER), { type: "THROWAWAY", playId: "t1", payload: { cause: "CLOCK_EXPIRED", outsideTackleBox: false } }, done("t1", 0),
+    start("t2", 3, {}), { type: "THROWAWAY", playId: "t2", payload: { cause: "POCKET_DURESS", rollRef: "r" } }, done("t2", 0),
+  ];
+
+  function withPlays(file: GameFile, plays: readonly Loose[]): GameFile {
+    const at = file.events.findIndex((e) => e.event.type === "DRIVE_END");
+    const added = plays.map((n) => ({ ...file.events[0]!, event: { ...n, gameId: file.events[0]!.event.gameId } as unknown as MatchEvent }));
+    return { ...file, events: [...file.events.slice(0, at), ...added, ...file.events.slice(at)].map((e, seq) => ({ ...e, seq })) };
+  }
+  const changed = withPlays(FIXTURE, PLAYS);
+  const line = (id: string) => buildPlayLog(changed).drives[0]!.lines.find((l) => l.playId === id)!;
+  /**
+   * A line's ids, the facts the S-14 test compares with the statlines (`sackAgree.test.ts`): its
+   * `sack` and its `carry`, each only when the line has the key, so `toStrictEqual` holds both
+   * which keys are there and every value, an absent sacker included.
+   */
+  const ids = (id: string) => {
+    const l = line(id);
+    return { ...("sack" in l ? { sack: l.sack } : {}), ...("carry" in l ? { carry: l.carry } : {}) };
+  };
+
+  it("reads the marker defensively, and a game without it reads as before", () => {
+    expect(readSnap({ kind: "PASS_PLAY_V1", scoring: { failedScramble: "SACK" } }).failedScrambleSack).toBe(true);
+    expect([readSnap({ kind: "PASS_PLAY_V1" }), readSnap({ scoring: 3 }), readSnap({ scoring: { failedScramble: "NO" } }), readSnap(null)].map((s) => s.failedScrambleSack)).toEqual([false, false, false, false]);
+    const original = buildPlayLog(FIXTURE).drives.flatMap((d) => d.lines);
+    const kept = buildPlayLog(changed).drives.flatMap((d) => d.lines).filter((l) => original.some((o) => o.playId === l.playId));
+    expect(kept).toEqual(original);
+  });
+
+  it("calls a failed scramble of 0 yards a sack by the run's tackler", () => {
+    expect(line("f0")).toMatchObject({ text: "Ada Quinn sacked by Dez Edge for no gain.", tags: ["sack"] });
+    expect(ids("f0")).toStrictEqual({ sack: { passer: "qb", sacker: "de", yards: 0 } });
+  });
+
+  it("calls a failed scramble of minus yards a sack for the loss, by the last tackle contest he lost", () => {
+    expect(line("f1")).toMatchObject({ text: "Ada Quinn sacked by Cal Burke for a loss of 4.", tags: ["sack"] });
+    expect(ids("f1")).toStrictEqual({ sack: { passer: "qb", sacker: "cb", yards: -4 } });
+  });
+
+  it("names no one when no tackle contest was lost", () => {
+    expect(line("f2")).toMatchObject({ text: "Ada Quinn sacked for no gain.", tags: ["sack"] });
+    expect(ids("f2")).toStrictEqual({ sack: { passer: "qb", sacker: undefined, yards: 0 } });
+  });
+
+  it("leaves a scramble that gained as a run, with the marker", () => {
+    expect(line("f3")).toMatchObject({ text: "Ada Quinn scrambles for 5 yards.", tags: [] });
+    expect(ids("f3")).toStrictEqual({ carry: { carrier: "qb", yards: 5 } });
+  });
+
+  it("without the marker, a minus-yard or 0-yard scramble run stays a run", () => {
+    expect(line("n0")).toMatchObject({ text: "Ada Quinn scrambles for a loss of 3.", tags: [] });
+    expect(line("n1")).toMatchObject({ text: "Ada Quinn scrambles for no gain.", tags: [] });
+    expect(line("n2")).toMatchObject({ text: "Ada Quinn scrambles for no gain.", tags: [] });
+    expect([ids("n0"), ids("n1"), ids("n2")]).toStrictEqual([
+      { carry: { carrier: "qb", yards: -3 } },
+      { carry: { carrier: "qb", yards: 0 } },
+      { carry: { carrier: "qb", yards: 0 } },
+    ]);
+  });
+
+  it("a blocked catcher's sack with no sacker is a sack by no one", () => {
+    expect(line("b0")).toMatchObject({ text: "Ada Quinn sacked for a loss of 6.", tags: ["sack"] });
+    expect(ids("b0")).toStrictEqual({ sack: { passer: "qb", sacker: undefined, yards: -6 } });
+  });
+
+  it("words the OUT_OF_POCKET throwaway on its own, and the older causes as before", () => {
+    expect(line("t0").text).toBe("Ada Quinn throws it away outside the pocket.");
+    expect(line("t1").text).toBe("Ada Quinn throws it away (nobody open).");
+    expect(line("t2").text).toBe("Ada Quinn throws it away.");
+    // A throwaway is neither a sack nor a rush.
+    expect([ids("t0"), ids("t1"), ids("t2")]).toStrictEqual([{}, {}, {}]);
   });
 });

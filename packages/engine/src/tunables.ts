@@ -1857,12 +1857,17 @@ export const TUNABLES = {
    * 10-20, DEEP 20-35, VERY DEEP 35+), so the depth half of a route's cell is
    * derived, not invented.
    *
-   * `defaultHorizontal` is the FAKE. Nothing on a play card says which side of
-   * the field a route runs to, and the engine will not guess from a formation
-   * string it is forbidden to interpret (ADR-006). A route that does not state
-   * its `breakZone` is placed in this lane — which means every silent route
-   * shares a lane, and therefore a zone. Play cards meant to exercise zone
-   * coverage state `breakZone`.
+   * `defaultHorizontal` is the FAKE, for a card that does not say which side of
+   * the field a route runs to. `RouteAssignment.breakZone` is optional in
+   * contracts, and the engine will not guess a lane from a formation string it
+   * is forbidden to interpret (ADR-006), so a route that does not state its
+   * `breakZone` is placed in this lane, which means every silent route shares a
+   * lane, and therefore a zone. The playbook's cards are not silent: in
+   * `@ff/playbook` every route and every hot conversion states its `breakZone`
+   * (required by type, `playbook/src/routes.ts`), so on those cards the lane is
+   * the card's own. Hand-built cards meant to exercise zone coverage, or the
+   * side-aware drill (ADR-089 step 6, plan §2.10, which reads a route's lane
+   * against the side the quarterback breaks to), state `breakZone`.
    */
   zoneModel: {
     horizontalOrder: ["LW", "LH", "C", "RH", "RW"],
@@ -3511,11 +3516,209 @@ export interface LateBlockTunables {
 export type ClimbLaneTunables = "FRONT";
 
 /**
- * ADR-089 steps 1 to 3: the build's tunables, widened by the `pocket-1` overlay's optional blocks
+ * ADR-089 step 4, §4.5 (`pocket-1` only; absent from DEFAULT_TUNABLES until step 11): the approach
+ * tilts of the arrival contest, each on or off for an arm, with its size (CHOSEN in §4.5). At most
+ * one applies to a contact, the strongest class first (AM-7): BEHIND or NEVER over a seen PUSH or
+ * BLOCKED over the free-run clock (`resolve/contact.ts`'s `tiltOf`).
+ *  - `pushBlocked`: a seen PUSH or BLOCKED man; the quarterback `quarterbackBonus` (+20) and the
+ *    rusher's speed not read.
+ *  - `freeRun`: a man on the free-run clock (AM-2's key: D19's three origins and the untouched
+ *    exchange); the rusher `rusherBonus` (+10).
+ *  - `behindNever`: from BEHIND or never seen; the rusher `rusherBonus` (+10) and the quarterback's
+ *    agility not read.
+ */
+export interface ContactTiltsTunables {
+  readonly pushBlocked: { readonly on: boolean; readonly quarterbackBonus: number };
+  readonly freeRun: { readonly on: boolean; readonly rusherBonus: number };
+  readonly behindNever: { readonly on: boolean; readonly rusherBonus: number };
+}
+/**
+ * ADR-089 step 4, §4.5 item 6: the second arrival. `{ target }` is the design (any arrival after
+ * the play's first shed is one d100 against `target`, 15, on `:contest2`; above it, a sack: 0.85);
+ * `"RATED"` is D12's "second arrival off" (every arrival a rated `:contest`, AM-7).
+ */
+export type SecondArrivalTunables = { readonly target: number } | "RATED";
+/**
+ * ADR-089 step 4, §4.5 items 1 and 7: the design throws first and resolves contact after
+ * (`CONTEST_AFTER_THROW`); the contest before the forced throw is D13, information only.
+ */
+export type ContactOrder = "CONTEST_AFTER_THROW" | "CONTEST_BEFORE_THROW";
+/**
+ * ADR-089 step 4 (`pocket-1` only; absent from DEFAULT_TUNABLES until step 11): contact by
+ * approach, §4.5 (D11's reads, the tilts, the boundary b, the shed and its delays, the second
+ * arrival). Filed and CHOSEN values in comments.
+ */
+export interface ContactTunables {
+  /** b: RUSHER_SACKS when the margin is b or more; 5 (`resultTierLadder`'s SUCCESS boundary), fitted at step 10. */
+  readonly boundary: number;
+  readonly tilts: ContactTiltsTunables;
+  /** A shed FREE, ARC or THROUGH man goes DELAYED by this, 0.5 s (CHOSEN). */
+  readonly shedDelaySeconds: number;
+  /** A shed PUSH man stays engaged and goes DELAYED by this, 1.0 s (§4.5 item 4). */
+  readonly pushShedDelaySeconds: number;
+  readonly secondArrival: SecondArrivalTunables;
+  readonly order: ContactOrder;
+}
+/**
+ * ADR-089 step 4, D21 (§4.4.6, §4.5): how a rusher's contact time is read for the motion's race.
+ * `CONTINUOUS` is the design; `GRID` (the half-second reading) is information only, never a
+ * candidate (D14, `s4.reading`).
+ */
+export type MotionReading = "CONTINUOUS" | "GRID";
+/**
+ * ADR-089 step 4 (`pocket-1` only; absent from DEFAULT_TUNABLES until step 11): the throwing
+ * motion, §4.5 (question 6, Now). A throw decided at `t` leaves at `t + rho`,
+ * `rho = rho0 - (release - 70) / rhoD`: rho0 0.3 s (CHOSEN), rhoD 400 (CHOSEN by AM-7), so rho runs
+ * 0.475 s (release 0) to 0.2275 s (release 99).
+ */
+export interface MotionTunables {
+  readonly rho0: number;
+  readonly rhoD: number;
+  readonly reading: MotionReading;
+}
+
+/**
+ * ADR-089 step 5a, §4.6 (CHOSEN, a declared dial): the drop floor, the earliest non-screen release
+ * by the depth class of the call's first read. QUICK 1.0 s (a three-step drop), SHORT 1.5 s
+ * (five-step), INTERMEDIATE and DEEP 2.0 s (seven-step or its shotgun equivalent). The only values
+ * accepted; the floor is on or off by the key's presence.
+ */
+export interface DropFloorTunables {
+  readonly QUICK: 1.0;
+  readonly SHORT: 1.5;
+  readonly INTERMEDIATE: 2.0;
+  readonly DEEP: 2.0;
+}
+/**
+ * ADR-089 step 5a, §4.6 (`pocket-1` only; absent from DEFAULT_TUNABLES until step 11): his count
+ * and the owner's clean-pocket checklist, each part on or off for an arm (plan §1.2). Read by
+ * `sim/pocketRules.ts` on shapes S and L only; refused under legacy and on kind T. The three
+ * read-system deltas the 5a fit sets are not here: they stay the existing leaves
+ * `qb.readSystem.<system>.budgetDeltaSeconds`, patched inside a bundle or an arm.
+ */
+export interface CleanPocketTunables {
+  /** Item b: on a clean expiry the pool is cut to men at `expiryBar` or more (D23). */
+  readonly d23: boolean;
+  /** D23's bar, 30; the only value accepted. */
+  readonly expiryBar: 30;
+  /** MOVE offered at the clean pick: today's climb, the read restart and the reset (item d). */
+  readonly move: boolean;
+  /** D33's reset after a clean move, 1.0 s (CHOSEN, never fitted); 0 in arm E10 ("no reset"). */
+  readonly resetSeconds: number;
+  /** Item d's window bump, openness only (D25). */
+  readonly bump: boolean;
+  /** ESCAPE offered at the clean pick; a clean break-out ends in a run (item e; step 6 adds the deadline pick). */
+  readonly breakOut: boolean;
+  /** D23 extended: no desperation throw after a clean break-out. */
+  readonly d23OnRun: boolean;
+  /** The drop floor (§4.6, CHOSEN); absent is no floor. */
+  readonly dropFloor?: DropFloorTunables;
+}
+
+/**
+ * ADR-089 step 6 (plan §2.2; an owner question, AM-13 `scrambleStart`): where a scramble run that
+ * fails starts. `ZERO_GAIN_ONLY` (recommended, and the owner's answer in AM-13's `ownersWord`, each
+ * bundle's leaf): a run that gains nothing ends at minus the card's `dropDepthYards`, and every
+ * other run keeps its yards. `EVERY_RUN`: every run starts at minus the drop depth, the design's
+ * words (ADR-089:727, :755).
+ */
+export type ScrambleStart = "ZERO_GAIN_ONLY" | "EVERY_RUN";
+/**
+ * ADR-089 step 6 (plan §2.3; an owner question, AM-13 `spentChecklist`, each option's reading in
+ * the step-6 filing §4.4): what he does on a clean expiry with his move used or not offered and his
+ * one escape spent. `HOLD` (recommended, and the owner's answer in AM-13's `ownersWord`, their
+ * interim at step 6, each bundle's leaf): no die, no throwaway, no CLOCK_EXPIRED, and he keeps
+ * reading. `TODAYS_PATH`: no die, and today's path runs, a CLOCK_EXPIRED throwaway where the
+ * throwaway rule allows one, else a hold. `SECOND_ESCAPE`: ESCAPE is offered once more, the one
+ * second escape roll a play may have. `BELOW_30`: no movement die, and today's decision roll over the
+ * tick's candidates with no floor, in place of D23's at 30 (a hold when he has read nobody).
+ * `CONTAINED_DOES_NOT_SPEND`: a CONTAINED roll does not spend the escape (ESCAPED and
+ * CAUGHT_FROM_BEHIND do), so ESCAPE is offered again at a later pick, and in the one spent case left
+ * (he shed a caught escape) he holds.
+ */
+export type SpentChecklist = "HOLD" | "TODAYS_PATH" | "SECOND_ESCAPE" | "BELOW_30" | "CONTAINED_DOES_NOT_SPEND";
+/**
+ * ADR-089 step 6 (plan §2.8; an owner question, AM-13 `caughtAsContact`): `QB_HIT.seen` on a caught
+ * escape. `SEEN` (recommended, and the owner's answer in AM-13's `ownersWord`, each bundle's leaf):
+ * true, as the contract states for every contact before step 7.
+ * `UNSEEN_IF_UNREGISTERED`: false when the man who caught him was still in his block and unregistered
+ * (ADR-089:772), which needs petition P21's doc first.
+ */
+export type CaughtSeen = "SEEN" | "UNSEEN_IF_UNREGISTERED";
+/** ADR-089 step 6 (plan §2.3): one escape roll a play (ADR-089:756, CHOSEN reading in AM-13), and the spent case's branch. */
+export interface EscapeCapTunables {
+  readonly maxPerPlay: 1;
+  readonly whenSpent: SpentChecklist;
+}
+/**
+ * ADR-089 step 6 (plan §2.4, CHOSEN in AM-13): the escape target gains
+ * `round((S - speedBaseline) / speedDivisor)` for the fastest card rusher on his side, and the
+ * roll's Mobility term becomes `round(Mobility / mobilityDivisor)` plus `mobilityCentering`, so a
+ * 70 quarterback's roll is where it was (70 / 5 = 14 = 70 / 10 + 7).
+ */
+export interface PursuitTunables {
+  readonly speedBaseline: 70;
+  readonly speedDivisor: 5;
+  readonly mobilityDivisor: 10;
+  readonly mobilityCentering: 7;
+}
+/** ADR-089 step 6 (plan §2.7; ADR-089:767, CHOSEN in the design): the side-aware catch's terms per man on his side. */
+export interface SideCatchTunables {
+  readonly perLiveThreat: 10;
+  readonly perUnregistered: 15;
+}
+/**
+ * ADR-089 step 6 (plan §2.11): the deadline pick's run margin, K9's re-derived value (AM-13
+ * `runMargin`): the filed inequality at urgency 0 alone gives 1.
+ */
+export interface DeadlinePickTunables {
+  readonly runMargin: 1;
+}
+/**
+ * ADR-089 step 6 (plan §1.2; `pocket-1` only; absent from DEFAULT_TUNABLES until step 11): the
+ * outs, §4.6 e and f and §4.7, each part on or off for an arm, and every owner option behind a leaf.
+ * Read by `sim/pocketRules.ts` on shapes S and L only; refused under legacy and on kind T. P9 to P12
+ * and P20 are in contracts (`P9_IN_CONTRACTS` and the rest, true since the lift), so no petition
+ * refuses a tree carrying it but one with `caughtSeen` `UNSEEN_IF_UNREGISTERED`, until P21 is in
+ * contracts. An optional object is its part off when absent; a switch is its part on or off. A
+ * block with every part off plays step 5a's outs.
+ */
+export interface OutsTunables {
+  /** 2.1: the real throwaway rule in the pocket (a route at its break, the drop floor), in place of the 2.0 s gate. */
+  readonly throwawayRule: boolean;
+  /** 2.2: the scramble start; absent is today's (a failed scramble gains 0). */
+  readonly scrambleStart?: ScrambleStart;
+  /** 2.3: the escape cap and the spent case; absent is no cap. */
+  readonly escapeCap?: EscapeCapTunables;
+  /** 2.4: pursuer speed and Mobility's lighter weight; absent is today's roll. */
+  readonly pursuit?: PursuitTunables;
+  /** 2.5: no late horizon sack (the filed deadline, a tick past the last for a live scramble only). */
+  readonly noLateHorizonSack: boolean;
+  /** 2.6: escape direction (D15), published as `QB_DECISION.direction` (P11). */
+  readonly direction: boolean;
+  /** 2.7: unseen men on his side, the side-aware catch; needs `direction`. Absent is today's catch. */
+  readonly sideCatch?: SideCatchTunables;
+  /** 2.8: the caught escape as a rated contact (P20 for its `contactSeconds`). */
+  readonly caughtAsContact: boolean;
+  /** 2.8: `QB_HIT.seen` on a caught escape, the owner's answer; present exactly when `caughtAsContact` is on (P21 for `UNSEEN_IF_UNREGISTERED`). */
+  readonly caughtSeen?: CaughtSeen;
+  /** 2.9: the drill's fresh rep at every escape he wins (P12). */
+  readonly drill: boolean;
+  /** 2.10: the drill by break lane; needs `direction` and `drill`. */
+  readonly drillBySide: boolean;
+  /** 2.11: run or throw it away at the pursuit deadline (P9, P10); absent is today's deadline run. */
+  readonly deadlinePick?: DeadlinePickTunables;
+  /** 2.12: the failed scramble scored as a sack (writes `PLAY_START.scoring`). */
+  readonly failedScrambleSack: boolean;
+}
+
+/**
+ * ADR-089 steps 1 to 6: the build's tunables, widened by the `pocket-1` overlay's optional blocks
  * (`engineRules`, `passRush.beatClock`, `passRush.repClock`, `passRush.approach`, from step 2
- * `pocket.forcing`, and from step 3 `blitzPickup.freeRun`, `blitzPickup.lateBlock` and
- * `pocket.climbLane`). The run-time value of `DEFAULT_TUNABLES` carries none of them (`legacy`);
- * only the type widened.
+ * `pocket.forcing`, from step 3 `blitzPickup.freeRun`, `blitzPickup.lateBlock` and
+ * `pocket.climbLane`, from step 4 `pocket.contact` and `throwExec.motion`, from step 5
+ * `pocket.cleanPocket`, and from step 6 `pocket.outs`). The run-time value of `DEFAULT_TUNABLES`
+ * carries none of them (`legacy`), not even as an `undefined` key; only the type widened.
  */
 export type Tunables = typeof TUNABLES & {
   readonly engineRules?: EngineRulesStamp;
@@ -3528,7 +3731,14 @@ export type Tunables = typeof TUNABLES & {
     readonly freeRun?: FreeRunTunables;
     readonly lateBlock?: LateBlockTunables;
   };
-  readonly pocket: { readonly forcing?: ForcingTunables; readonly climbLane?: ClimbLaneTunables };
+  readonly pocket: {
+    readonly forcing?: ForcingTunables;
+    readonly climbLane?: ClimbLaneTunables;
+    readonly contact?: ContactTunables;
+    readonly cleanPocket?: CleanPocketTunables;
+    readonly outs?: OutsTunables;
+  };
+  readonly throwExec: { readonly motion?: MotionTunables };
 };
 
 // --- the base a patch is a patch OF (ADR-016 item 2) -------------------------

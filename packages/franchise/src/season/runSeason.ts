@@ -43,10 +43,12 @@ import type { League } from "../league/buildLeague.js";
 import type { LeaguePeople, DayStep } from "./people.js";
 import { draftSteps, reserveMoves, turnYear, type DraftStepsConfig } from "../draft/steps.js";
 import { PLAYER_STEP_PREFIX, playerSteps, type PlayerStepsConfig } from "../players/steps.js";
+import { seedPastInjuries } from "../players/injuries.js";
 import { staffSteps, type StaffStepsConfig } from "../staff/steps.js";
 import { meetingSteps, type MeetingStepsConfig } from "../meeting/steps.js";
 import { leagueYearSteps, type LeagueYearConfig } from "../cap/leagueYear.js";
 import { aheadOptionsOf, aheadView } from "../cap/ahead.js";
+import { moodSteps, type MoodStepsConfig } from "../mood/steps.js";
 import { advance, nextDay, phaseWeeks, seasonStart, DAYS_PER_WEEK, type ClockWorld } from "../calendar/clock.js";
 import { buildSchedule } from "../schedule/buildSchedule.js";
 import { computeStandings } from "../standings/computeStandings.js";
@@ -143,6 +145,11 @@ export interface RunSeasonInput {
    * without one, as before.
    */
   officiating?: OfficiatingInput;
+  /**
+   * ADR-096 step 2: fan and media mood (`moodSteps`), run after every other step. Needs `people`.
+   * Absent: no mood, and the run is as before.
+   */
+  mood?: MoodStepsConfig;
 }
 
 export interface SeasonRun {
@@ -242,11 +249,14 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
     ...(input.meeting ? meetingSteps(input.meeting) : []),
     ...(input.coaching ? staffSteps(input.coaching) : []),
     ...(yearConfig ? leagueYearSteps(yearConfig) : []), ...(draftConfig ? draftSteps(draftConfig) : []),
+    ...(input.mood ? moodSteps(input.mood) : []),
   ];
   if (steps.length > 0 && !input.people) throw new Error("runSeason: daySteps, the players' steps, the coaches', the league year and the draft need people");
   if (input.coaching && !input.people?.coaching) throw new Error("runSeason: the coaches' steps need people.coaching");
   if (input.meeting && !input.people?.coaching) throw new Error("runSeason: the meeting's steps need people.coaching");
   let people = input.people;
+  // ADR-087 AB7: the stand-ins' past injuries (P8) into the injury memory, once, before any day step (spot path only).
+  if (people && playersConfig && !resumeFrom) people = seedPastInjuries(people, playersConfig, season);
   const rules = input.rules ?? DEFAULT_LEAGUE_RULES;
   const schedule = buildSchedule(league, season, seed, {
     rules,
@@ -296,11 +306,13 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
       return;
     }
     stepped = day;
+    const dayStart = people!;
+    const earlier: FranchiseEvent[] = [];
     for (const step of steps) {
-      const r = step.run(people!, { day, season, seed, rules, state, games });
+      const r = step.run(people!, { day, season, seed, rules, state, games, dayStart, earlier });
       if (!r) continue;
       people = r.people;
-      for (const event of r.events) stepEmit(step.id, event);
+      for (const event of r.events) { stepEmit(step.id, event); earlier.push(event); }
     }
   };
   const moveTo = (to: CalendarStamp) => {

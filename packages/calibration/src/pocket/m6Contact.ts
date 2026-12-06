@@ -40,8 +40,11 @@ import type { MatchEventEnvelope, PlayerId, PlayerState, Position } from "@ff/co
 import type { GameSnapshot, Tunables } from "@ff/engine";
 import { approachesOfPlay, LOOPER_FREE_BAND, PICKUP_FREE_BAND, type ThreatApproach } from "./approach.js";
 import { registryAttr } from "./freeRun.js";
+import { cleanPocketOf, firstReadRouteOf, isCleanPickLabel, restatedFloorSeconds } from "./cleanPick.js";
 import { ARM_TODAY, replayPassPlay, type ArmTick } from "./m2ForcingSource.js";
 import { playsOf, readDropback, type Dropback } from "./throwClass.js";
+import { readsStep4Facts, readsStep6Facts, rulesOnPlayStart } from "./rules.js";
+import { escapeRollSpendsS6, isDeadlinePickLabel, outsOf, throwawayAvailableAt } from "./s6Stream.js";
 
 export type PocketResponse = "STAND_IN" | "STEP_UP" | "ESCAPE" | "THROWAWAY";
 type AppealKey = keyof Tunables["pocketMovement"]["appeal"];
@@ -98,6 +101,8 @@ export interface PoolFacts {
   readonly threatAlignments: readonly string[];
   readonly stepUpsUsed: number;
   readonly throwawayAvailable: boolean;
+  /** ADR-089 step 6 (plan §2.3): false filters ESCAPE (his one escape is spent under the cap); left out, today's. */
+  readonly escapeAvailable?: boolean;
 }
 
 /** `rankResponses` (`resolve/pocketMovement.ts:127-160`), restated. */
@@ -110,6 +115,7 @@ export function rankedResponsesOf(tunables: Tunables, f: PoolFacts): { readonly 
     const response = RESPONSE_OF[key];
     if (response === "STEP_UP" && !canClimb) continue;
     if (response === "THROWAWAY" && !f.throwawayAvailable) continue;
+    if (response === "ESCAPE" && f.escapeAvailable === false) continue;
     let appeal = appealOf(tunables, t.appeal[key], f.ratingOf, urgency);
     if (response === "ESCAPE" && !canClimb) appeal += t.appeal.escape.noClimbLaneBonus;
     scored.push({ response, appeal });
@@ -264,6 +270,18 @@ export interface M6Fold {
   pickMismatches: number;
   unreadChecks: number;
   mismatchExamples: string[];
+  /**
+   * Step 5a only (the play's bundle carries `pocket.cleanPocket`; absent on every other fold, so
+   * steps 0 to 4 re-fold as before): clean picks (`:clean`, `cleanPick.ts`), which the cross-check
+   * skips. Their pool is MOVE and ESCAPE only at urgency 0, not today's pick the restatement prices.
+   */
+  cleanPicks?: number;
+  /**
+   * Step 6 only (the arm's tree carries `pocket.outs`; absent on every other fold): deadline picks read
+   * (a `pocket_movement` CHECK labeled `:deadline`, 2.11), counted apart and not cross-checked: the pick
+   * is made after QB_PURSUIT between RUN and THROWAWAY, not today's pocket pick.
+   */
+  deadlinePicks?: number;
 }
 
 export function emptyM6Fold(): M6Fold {
@@ -361,13 +379,33 @@ export function streamResponseAt(d: Dropback, tick: number): PocketResponse | un
   }
 }
 
-/** Cross-check every pocket_movement CHECK of one dropback against the restated pick. */
-export function crossCheckMovement(fold: M6Fold, d: Dropback, ticks: readonly ArmTick[], players: ReadonlyMap<string, PlayerState>, tunables: Tunables): void {
+/**
+ * Cross-check every pocket_movement CHECK of one dropback against the restated pick. Under the play's
+ * `pocket.cleanPocket` (step 5a) a clean pick is counted apart (`cleanPicks`) and not cross-checked:
+ * it is not today's pick.
+ *
+ * ADR-089 step 6 (plan §3.2 K2), under the arm's `pocket.outs` only (K14): a deadline pick (`:deadline`)
+ * is counted apart (`deadlinePicks`) and not cross-checked; the pick's THROWAWAY reads the real
+ * throwaway rule's restatement (`throwawayAvailableAt`, at or past `floorSeconds`, the play's drop
+ * floor) under `throwawayRule`, the 2.0 s gate otherwise; and under the cap ESCAPE is offered only while
+ * no earlier roll spent his escape. Every other tree reads as before.
+ */
+export function crossCheckMovement(fold: M6Fold, d: Dropback, ticks: readonly ArmTick[], players: ReadonlyMap<string, PlayerState>, tunables: Tunables, floorSeconds = 0): void {
   const qb = players.get(d.start.quarterback);
   if (qb === undefined) throw new Error(`m6: ${d.playId}: quarterback ${d.start.quarterback} is not on the snapshot`);
   const ratingOf = ratingReader(qb);
-  for (const check of d.checks) {
+  const block = cleanPocketOf(tunables);
+  const outs = outsOf(tunables);
+  for (const [at_, check] of d.checks.entries()) {
     if (check.checkKind !== "pocket_movement") continue;
+    if (block !== undefined && isCleanPickLabel(check.rngLabel)) {
+      fold.cleanPicks = (fold.cleanPicks ?? 0) + 1;
+      continue;
+    }
+    if (outs !== undefined && isDeadlinePickLabel(check.rngLabel)) {
+      fold.deadlinePicks = (fold.deadlinePicks ?? 0) + 1;
+      continue;
+    }
     fold.movementChecks += 1;
     const at = ticks.find((t) => t.tick === check.tick);
     const shown = streamResponseAt(d, check.tick);
@@ -377,12 +415,15 @@ export function crossCheckMovement(fold: M6Fold, d: Dropback, ticks: readonly Ar
     }
     const live = at.rushers.filter((r) => r.tta !== undefined);
     const stepUpsUsed = d.decisions.filter((x) => x.choice === "STEP_UP" && x.tick < check.tick).length;
+    const cap = outs?.escapeCap;
+    const spent = cap === undefined ? 0 : d.checks.slice(0, at_).filter((c) => c.checkKind === "scramble" && escapeRollSpendsS6(outs, String(c.band))).length;
     const { ranked } = rankedResponsesOf(tunables, {
       ratingOf,
       minTta: at.minTta,
       threatAlignments: live.map((r) => r.alignment),
       stepUpsUsed,
-      throwawayAvailable: check.tick >= tunables.qb.throwawayEarliestSeconds,
+      throwawayAvailable: outs === undefined ? check.tick >= tunables.qb.throwawayEarliestSeconds : throwawayAvailableAt(tunables, d, check.tick, floorSeconds),
+      ...(cap === undefined ? {} : { escapeAvailable: spent < cap.maxPerPlay }),
     });
     const band = movementBandOf(tunables, check.margin);
     const pick = pickOf(ranked, band.takeRank);
@@ -399,6 +440,10 @@ export function crossCheckMovement(fold: M6Fold, d: Dropback, ticks: readonly Ar
 /** Fold one game: the contacts, and the cross-check over TODAY's replay. */
 export function foldM6Game(fold: M6Fold, events: readonly MatchEventEnvelope[], snapshot: GameSnapshot, positions: ReadonlyMap<PlayerId, Position>, tunables: Tunables, gameSeed: string): void {
   const players = playersOfSnapshot(snapshot);
+  const block = cleanPocketOf(tunables);
+  if (block !== undefined) fold.cleanPicks ??= 0;
+  const outs = outsOf(tunables);
+  if (outs !== undefined) fold.deadlinePicks ??= 0;
   for (const play of playsOf(events)) {
     const d = readDropback(play);
     if (d === undefined) continue;
@@ -407,7 +452,10 @@ export function foldM6Game(fold: M6Fold, events: readonly MatchEventEnvelope[], 
     if (!d.checks.some((c) => c.checkKind === "pocket_movement")) continue;
     const r = replayPassPlay(play.playId, play.events, { tunables, positions, gameSeed, arm: ARM_TODAY });
     if (r === undefined) continue;
-    crossCheckMovement(fold, d, r.ticks, players, tunables);
+    // Step 6: the play's drop floor, which the real throwaway rule binds (0 with no block, no first read, or a screen).
+    const start = play.events.find((e) => e.event.type === "PLAY_START");
+    const floorSeconds = outs === undefined || block === undefined ? 0 : restatedFloorSeconds(block, firstReadRouteOf((start?.event as { readonly payload?: unknown } | undefined)?.payload));
+    crossCheckMovement(fold, d, r.ticks, players, tunables, floorSeconds);
   }
 }
 
@@ -440,6 +488,108 @@ export function m6Summary(fold: M6Fold): Readonly<Record<string, unknown>> {
     byDown: cells(fold.byDown),
     appealGap: fold.appealGap,
     reading: "FIGHT priced at today's standIn appeal (no approach or situation term until steps 4 and 8); urgency at contact 3; exact expectation over the movement die",
-    crossCheck: { movementChecks: fold.movementChecks, bandMismatches: fold.bandMismatches, pickMismatches: fold.pickMismatches, unreadChecks: fold.unreadChecks, examples: fold.mismatchExamples },
+    crossCheck: {
+      movementChecks: fold.movementChecks,
+      bandMismatches: fold.bandMismatches,
+      pickMismatches: fold.pickMismatches,
+      unreadChecks: fold.unreadChecks,
+      examples: fold.mismatchExamples,
+      ...(fold.cleanPicks === undefined ? {} : { cleanPicksSkipped: fold.cleanPicks }),
+      ...(fold.deadlinePicks === undefined ? {} : { deadlinePicksSkipped: fold.deadlinePicks }),
+    },
+  };
+}
+
+// --- step 4: reported, every contact FIGHT (ADR-089 step 4, plan §5) -------------------------------
+
+/**
+ * M6 at step 4 (plan §5; §6's table: "Contact (FIGHT only until step 7)"). Under `pocket-1.s4` a
+ * contact is an `arrival_contest` CHECK (P6) and the quarterback has no contact choice before step 7:
+ * every contact is FIGHT. Reported, never graded: the contacts by band, the share with a broken
+ * receiver at the contact's tick (the upper bound step 0 priced, which step 7's THROWAWAY could
+ * reach), the throwaways the move branch makes after a shed on the contact's tick (§4.5 item 4: the
+ * quarterback fought, won, and then threw it away; reported), and any THROWAWAY while a man still
+ * stands ARRIVED, which is a throwaway in place of a contest, step 7's contact choice: none may
+ * occur at step 4, a fold fault. Plays under an earlier stamp are counted and read no further.
+ */
+export interface M6Step4Fold {
+  dropbacks: number;
+  s4Dropbacks: number;
+  contacts: number;
+  /** Every contact is FIGHT at step 4. */
+  fight: number;
+  byBand: Record<string, number>;
+  /** Contacts with a broken receiver (OPEN, SETTLED or DECAYING) at the contact's tick. */
+  brokenReceiver: number;
+  /** THROWAWAY decisions on the tick of a QB_SHEDS contact: the move branch after a shed (reported). */
+  throwawayAfterShed: number;
+  /** THROWAWAY decisions while some rusher's latest published state is ARRIVED: a contact choice (must be none before step 7). */
+  throwawayWithArrived: number;
+  /**
+   * ADR-089 step 6 (plan §2.8, §3.2), written only once an s6 play is folded: contacts at the escape
+   * site, an `arrival_contest` after a `scramble` CHECK on its tick (the caught escape as contact,
+   * 2.8), counted among `contacts` and apart here, so a contact at the roll is never read as one in
+   * the pocket's own clock.
+   */
+  atEscape?: number;
+}
+
+export function emptyM6Step4Fold(): M6Step4Fold {
+  return { dropbacks: 0, s4Dropbacks: 0, contacts: 0, fight: 0, byBand: {}, brokenReceiver: 0, throwawayAfterShed: 0, throwawayWithArrived: 0 };
+}
+
+/**
+ * One dropback into the step-4 report; `s4` is whether its play is stamped `pocket-1.s4` or later
+ * (`readsStep4Facts`), `s6` whether `pocket-1.s6` or later (`readsStep6Facts`): its contacts at the
+ * escape site are counted apart.
+ */
+export function foldM6Step4Dropback(fold: M6Step4Fold, d: Dropback, s4: boolean, s6 = false): void {
+  fold.dropbacks += 1;
+  if (!s4) return;
+  fold.s4Dropbacks += 1;
+  if (s6) fold.atEscape ??= 0;
+  d.checks.forEach((c, at) => {
+    if (c.checkKind !== "arrival_contest") return;
+    fold.contacts += 1;
+    fold.fight += 1;
+    const band = c.band ?? "NONE";
+    fold.byBand[band] = (fold.byBand[band] ?? 0) + 1;
+    if (brokenReceiverAt(d, c.tick)) fold.brokenReceiver += 1;
+    if (s6 && d.checks.slice(0, at).some((x) => x.checkKind === "scramble" && x.tick === c.tick)) fold.atEscape = (fold.atEscape ?? 0) + 1;
+  });
+  for (const x of d.decisions) {
+    if (x.choice !== "THROWAWAY") continue;
+    if (d.checks.some((c) => c.checkKind === "arrival_contest" && c.tick === x.tick && c.band === "QB_SHEDS")) fold.throwawayAfterShed += 1;
+    // Every publication on the throwaway's tick precedes it: the decision is the tick's last act.
+    const latest = new Map<string, string>();
+    for (const t of d.threats) if (t.tick <= x.tick) latest.set(t.rusher, t.state);
+    if ([...latest.values()].includes("ARRIVED")) fold.throwawayWithArrived += 1;
+  }
+}
+
+/** One game into the step-4 report, each play read by its own stamp. */
+export function foldM6Step4Game(fold: M6Step4Fold, events: readonly MatchEventEnvelope[]): void {
+  for (const play of playsOf(events)) {
+    const d = readDropback(play);
+    if (d === undefined) continue;
+    const start = play.events.find((e) => e.event.type === "PLAY_START");
+    const name = rulesOnPlayStart((start?.event as { readonly payload?: unknown } | undefined)?.payload)?.name;
+    foldM6Step4Dropback(fold, d, readsStep4Facts(name), readsStep6Facts(name));
+  }
+}
+
+export function m6Step4Summary(fold: M6Step4Fold): Readonly<Record<string, unknown>> {
+  const pct = (n: number, den: number): number | null => (den === 0 ? null : Number(((100 * n) / den).toFixed(2)));
+  return {
+    s4Dropbacks: fold.s4Dropbacks,
+    contacts: fold.contacts,
+    contactsPer100Dropbacks: pct(fold.contacts, fold.s4Dropbacks),
+    fightPctOfContacts: pct(fold.fight, fold.contacts),
+    byBand: fold.byBand,
+    brokenReceiverPctOfContacts: pct(fold.brokenReceiver, fold.contacts),
+    throwawayAfterShed: fold.throwawayAfterShed,
+    throwawayWithArrived: fold.throwawayWithArrived,
+    ...(fold.atEscape === undefined ? {} : { contactsAtEscape: fold.atEscape }),
+    reading: "reported only: every contact is FIGHT until step 7 (no contact choice, so no throwaway while a man stands ARRIVED); a throwaway after a shed is the move branch; the broken-receiver share is the bound step 7's THROWAWAY could reach",
   };
 }

@@ -109,15 +109,16 @@ The hidden-information pillar, as a type-level guarantee.
 
 ```ts
 /**
- * Ground truth. ONLY the engine, attributes pipeline, and calibration may consume this, plus four
+ * Ground truth. ONLY the engine, attributes pipeline, and calibration may consume this, plus five
  * franchise steps until perception exists (ADR-087 §7): the development week, the injury draws,
- * the coordinators' (blurred) read for the depth chart, and the morale step.
+ * the coordinators' (blurred) read for the depth chart, the morale step, and the retirement
+ * review's rating-fall term (ADR-087 §12.4.3, NEW-1).
  */
 export interface TrueAttributes {
   readonly kind: "true";
   values: AttributeMap;
   traits: TraitSet;
-  development?: PlayerDevelopment;  // ADR-087 P1: { growth, snaps, carry, body: { forty, cone, vertical, bench } }; absent = never changes
+  development?: PlayerDevelopment;  // ADR-087 P1, P7: { growth, snaps, carry, body: { forty, cone, vertical, bench }, fadeShift? }; absent = never changes
 }
 
 /** One observer's belief about one player. This is all the UI and AI teams ever see. */
@@ -171,7 +172,8 @@ export interface PlayerState {
 export interface PlayerCondition {
   stamina: number;                 // 0..100 current, vs. stamina attribute = recovery rate
   morale: number;                  // -100..100; narrative writes via NarrativeEffect only
-  injury?: { kind: string; weeksRemaining: number; playable: boolean; inGamePenalty?: AttributeMap };
+  injury?: Injury;                 // ADR-087 P3: { kind, weeksRemaining, playable, inGamePenalty?, setting, band, since }
+  injuryHistory?: InjuryRecord[];  // ADR-087 P8: injuries before the league's first day, oldest first
 }
 
 export interface Team {
@@ -236,6 +238,8 @@ Cap *math* lives in franchise; contracts only defines shapes.
 - P4 `GameParticipation { player, team, snaps: { offense, defense, special }, contests: { attr, won, lost }[] }` (in `league.ts`): who played a game and how, handed back beside its result by whoever played it.
 - P6 `PersonalitySheet.patience?: number` (0..2 seasons an unsigned player waits before he retires; a placeholder until Spec #14).
 - C1 `StaffState.lineup?: { incumbent, veteran, form }` (0..100 each): a head coach's depth-chart leanings.
+- P7 `ABILITY_GROUPS` / `AbilityGroup` (the 12 ability groups, names only) and `PlayerDevelopment.fadeShift?: Partial<Record<AbilityGroup, number>>` (in `players.ts`): for each ability, how many years earlier (minus) or later (plus) than usual it starts to fade, fixed for life; missing, or a group missing, reads 0. Drawn by the generator, written by the importer for real veterans, read by franchise's development step; the curves stay in franchise.
+- P8 `InjuryRecord { kind, weeks, since, healed }` and `PlayerCondition.injuryHistory?: InjuryRecord[]` (in `players.ts`): injuries before the league's first day, oldest first, public like an injury report; absent = none known. Written by the importer only; franchise seeds its own injury memory from it once.
 
 The rookie scale, minimum salaries and tag formulas are CBA data and live in franchise.
 
@@ -406,12 +410,14 @@ Derived directly from `match-engine.md`; every roll and resolution the debug pri
 | `SIDELINE_ADJUSTMENT` | what moved one defense's read of one offense's snap count between snaps (ADR-092 R3, `stem.ts`): the film read at the offense's first snap (ceiling, share, read), the halftime step, or the offensive coordinator's change of count (his notice, the new word and whether the defensive coordinator read it, the hard counts, the habit), each with the read before and after; play-scoped, right after `PLAY_START` of the snap where it first counts |
 | `STEM` | the stem at the line (ADR-091 M4, ADR-092 R2, `stem.ts`): the Mike who called it, the linemen it moves, the quarterback's count, the count read at that snap, the Mike's timing, where the moved men are at the snap, snapped on movement and re-called when they were asked, who was caught moving, and the timing roll's `rollRef`; one per snap whose defense's call carries `stem` (M2), after the play's sideline adjustments |
 | `TICK` | tick number (marks time advancing) |
-| `CHECK` | **the workhorse**: `{ checkKind, actors, roll: RollDetail, target, opposedRoll?, resultTier, marginOfSuccess }`. ADR-091 M3 adds `stem_timing`, `stem_shift` and `snap_on_movement` and gives `communication` its first producer (the center's re-call); ADR-092 R4 adds `adjustment_notice`, `adjustment_read` and `habit_drop`; ADR-093 F4 adds the officials' `official_sees` and `phantom_flag`, which always carry `rollRef` (the `penalty_check` they judge) and `target`, never `opposedRoll`, and are never a `PRESNAP_READ`, nor is any `penalty_check` |
+| `CHECK` | **the workhorse**: `{ checkKind, actors, roll: RollDetail, target, opposedRoll?, resultTier, marginOfSuccess }`. ADR-091 M3 adds `stem_timing`, `stem_shift` and `snap_on_movement` and gives `communication` its first producer (the center's re-call); ADR-092 R4 adds `adjustment_notice`, `adjustment_read` and `habit_drop`; ADR-093 F4 adds the officials' `official_sees` and `phantom_flag`, which always carry `rollRef` (the `penalty_check` they judge) and `target`, never `opposedRoll`, and are never a `PRESNAP_READ`, nor is any `penalty_check`; ADR-089 P6 adds `arrival_contest`, a rusher reaching the quarterback with the ball in his hand (under `pocket-1` from `pocket-1.s4` only): a rated `:contest` (the rusher's die and the quarterback's, each on its own label) or an unrated `:contest2` (one die against a target), banded RUSHER_SACKS or QB_SHEDS, never a `PRESNAP_READ`; ADR-089 P12 adds `scramble_drill`, the scramble drill's fresh rep for each covered receiver at an escape he wins (under `pocket-1` from `pocket-1.s6` only): the receiver's d100 against the defender's side with no die, banded TRAILING, EVEN or IN_FRONT, its `rollRef` the escape's `scramble` CHECK, never a `PRESNAP_READ` |
 | `POCKET_STATUS` | clean / pressure / collapsing / immediate / sack |
 | `ROUTE_STATUS` | receiver, route, phase (jammed / developing / open / decaying), opennessBase |
 | `QB_READ` | target read, perceivedOpenness, effectiveOpenness, varianceRoll |
-| `QB_DECISION` | target selected / hold / scramble / throwaway, decisionQualityTier |
-| `THROW` | throwType, velocity, laneChecks[], accuracyTier |
+| `QB_DECISION` | target selected / hold / scramble / throwaway, decisionQualityTier; ADR-089 P11 adds `direction` (`RunSide`), the side he went, on the SCRAMBLE of an escape he won and the HOLD of one he was contained on (under `pocket-1` from `pocket-1.s6`), and on a slide's decision from ADR-089 step 7 |
+| `QB_HIT` | a rusher reached the quarterback while the ball was in his hand or leaving it (ADR-089 P7, under `pocket-1` from `pocket-1.s4` only): `qb`, `rusher`, `phase` (`QbHitPhase`: ARRIVAL, THROWING, SHED or SACK), `contactSeconds`, and optionally `rollRef` (the `arrival_contest` CHECK behind a SHED or a SACK), `approach` (`RushApproach`), `from` (`ContactFrom`: FRONT, SIDE or BEHIND) and `seen`; an ARRIVAL or THROWING hit comes before its THROW, a SHED or SACK right after its CHECK |
+| `THROW` | throwType, velocity, laneChecks[], accuracyTier; ADR-089 P8 adds `releaseSeconds`, the seconds from the snap the ball left his hand in whole milliseconds, on every aimed THROW from the pocket of a play whose rules carry the throwing motion (`pocket-1` from `pocket-1.s4`); absent on a throw after an escape (no motion on the run, ADR-089 AM-7 item 6), under `legacy` and `pocket-1.s1` to `.s3` (P8a) |
+| `THROWAWAY` | the ball thrown away, the act after `QB_DECISION` THROWAWAY (ADR-056): `cause` (`ThrowawayCause`), POCKET_DURESS with the `pocket_movement` CHECK behind it as `rollRef`, or CLOCK_EXPIRED with no roll; ADR-089 P9 adds OUT_OF_POCKET, the throwaway after an escape, with the deadline pick's `pocket_movement` CHECK as `rollRef` (under `pocket-1` from `pocket-1.s6` only); ADR-089 P10 adds `outsideTackleBox`, whether he was outside the tackle box (false in the pocket, true after an escape), on every throwaway of a play whose rules carry step 6's outs |
 | `CATCH_RESOLUTION` | catchType, roll detail, outcome |
 | `TIPPED_BALL` | roll1 (deflection quality, finalTN), eligiblePlayers, roll2 attempts[], recoveredBy? |
 | `YAC_ZONE` | zone, encounters (blocks, tackle attempts), yardsInZone |
@@ -439,15 +445,17 @@ export interface RollDetail {
 
 ### 6.2 Franchise event types (v0 set)
 
-`CALENDAR_PHASE_ENTERED`, `DEADLINE_REACHED`, `CONTRACT_SIGNED / RESTRUCTURED / EXPIRED` (`CONTRACT_SIGNED` may carry `kind`, `years`, `value`, `guaranteed`; `CONTRACT_EXPIRED` is `{ player, team }`, ADR-085 K6), `CAP_SET` (`{ season, cap }`) and `OPTION_EXERCISED` (`{ player, team, season }`) (ADR-085 K6), `PLAYER_RELEASED / RETIRED (immediate|slow|late per design notes)`, `TAG_APPLIED`, `TRADE_PROPOSED / EXECUTED / REJECTED`, `DRAFT_PICK_MADE`, `SCOUT_REPORT_FILED` (perception delta), `INJURY_OCCURRED / RECOVERED`, `MORALE_CHANGED`, `PRESSURE_EVENT` (owner mandate / hot seat), `PRESS_STORY_PUBLISHED`, `AWARD_GIVEN`, `GAME_SCHEDULED / COMPLETED`, `STAFF_HIRED` (`{ staff, team, role: StaffRole }`) and `STAFF_DEPARTED` (`{ staff, team, reason: StaffDepartureReason }`), typed by ADR-080 P3.
+`CALENDAR_PHASE_ENTERED`, `DEADLINE_REACHED`, `CONTRACT_SIGNED / RESTRUCTURED / EXPIRED` (`CONTRACT_SIGNED` may carry `kind`, `years`, `value`, `guaranteed`; `CONTRACT_EXPIRED` is `{ player, team }`, ADR-085 K6), `CAP_SET` (`{ season, cap }`) and `OPTION_EXERCISED` (`{ player, team, season }`) (ADR-085 K6), `PLAYER_RELEASED / RETIRED (immediate|slow|late|season end; ADR-087 E4/E6)`, `TAG_APPLIED`, `TRADE_PROPOSED / EXECUTED / REJECTED`, `DRAFT_PICK_MADE`, `SCOUT_REPORT_FILED` (perception delta), `INJURY_OCCURRED / RECOVERED`, `MORALE_CHANGED`, `PRESSURE_EVENT` (owner mandate / hot seat), `PRESS_STORY_PUBLISHED`, `AWARD_GIVEN`, `GAME_SCHEDULED / COMPLETED`, `STAFF_HIRED` (`{ staff, team, role: StaffRole }`) and `STAFF_DEPARTED` (`{ staff, team, reason: StaffDepartureReason }`), typed by ADR-080 P3.
 
 The draft (ADR-086 C5): `DRAFT_PICK_MADE` may carry `overall` and `kind`; `COMPENSATORY_PICKS_AWARDED` (`{ draft, picks: { team, round, kind }[] }`), `DRAFT_PICK_CONDITION_SETTLED` (`{ draft, originalTeam, owner, round, text }`) and `WAIVER_CLAIMED` (`{ player, from, to }`).
 
 Injured reserve (ADR-085 R1): `RESERVE_PLACED` (`{ player, team, list: "INJURED", weeks }`, `weeks` his injury's weeks remaining when he went on) and `RESERVE_ACTIVATED` (`{ player, team }`), one for every move onto and off the list (public, like the transaction wire). Who is on it now is `Team.reserve`; this season's placements are `Team.reserveLog` (R2).
 
-Players age, grow and get hurt (ADR-087): `RATINGS_CHANGED` (E1, truth layer: `{ team?, changes: { player, attr, from, to }[], body?: { player, measure, from, to }[] }`, one per team per week plus one for free agents), `INJURY_OCCURRED` gains `setting`, `band` and `game?` (E2, public), `INJURY_HEALED` (E3, truth layer: `{ player, lasting: { attr, from, to }[], body? }`), `PLAYER_RETIRED` gains `reason?: "UNSIGNED"` and `timing: "SEASON_END"` (E4), and the COACH decisions `DEPTH_CHART_CHANGED` (`{ team, position, up?, down?, situation: OPEN_COMPETITION | INJURY_COVER | STARTER_RETURNS | KEPT_AFTER_INJURY | FORM | SUDDEN, authority, decidedBy }`), `POSITION_BATTLE_DECLARED` (`{ team, position, players, ... }`) and `POSITION_BATTLE_ENDED` (`{ team, position, starter, ... }`) (E5, public).
+Players age, grow and get hurt (ADR-087): `RATINGS_CHANGED` (E1, truth layer: `{ team?, changes: { player, attr, from, to }[], body?: { player, measure, from, to }[] }`, one per team per week plus one for free agents), `INJURY_OCCURRED` gains `setting`, `band` and `game?` (E2, public), `INJURY_HEALED` (E3, truth layer: `{ player, lasting: { attr, from, to }[], body? }`), and the COACH decisions `DEPTH_CHART_CHANGED` (`{ team, position, up?, down?, situation: OPEN_COMPETITION | INJURY_COVER | STARTER_RETURNS | KEPT_AFTER_INJURY | FORM | SUDDEN | YOUTH_LOOK | SHAKE_UP (the last two ADR-094 W3), authority, decidedBy }`), `POSITION_BATTLE_DECLARED` (`{ team, position, players, ... }`) and `POSITION_BATTLE_ENDED` (`{ team, position, starter, ... }`) (E5, public).
 
-The end-of-season meeting (ADR-081 G2, G3): `STAFF_MEETING_HELD` (`{ meeting: StaffMeeting }`, every take with its hidden grade), `MEETING_CERTAINTY_ASKED` (`{ team, season, speaker, point, certainty }`, the user asked "how sure are you?") and `TEAM_DIRECTION_SET` (`{ team, season, direction, authority }`).
+- E4/E6 `PLAYER_RETIRED { player, timing, reason?, team? }`: `reason` "UNSIGNED" = nobody signed him in time (ADR-087 §6.1), "OWN_CHOICE" = he chose to (§12.4), absent = his own choice (saves before E6); `team` = the team he left, absent for a free agent; `timing` IMMEDIATE (the review), SLOW (free agency opens), LATE (camp opens) or SEASON_END.
+
+The end-of-season meeting (ADR-081 G2, G3): `STAFF_MEETING_HELD` (`{ meeting: StaffMeeting }`, every take with its hidden grade), `MEETING_CERTAINTY_ASKED` (`{ team, season, speaker, point, certainty }`, the user asked "how sure are you?") and `TEAM_DIRECTION_SET` (`{ team, season, direction, authority }`). ADR-094 W1 and W2: `Team.stance?: TeamStance` (`"BUY" | "HOLD" | "SELL"`), set by the GM after a regular-season week's games with `TEAM_STANCE_SET` (`{ team, season, week, stance, authority: "GM" }`), apart from the yearly direction; `COURSE_ARGUED` (`{ team, season, week, gm, coach, gmStance, coachStance, heat, winner?, outcome }`) when the GM and the head coach argued it.
 
 `RELATIONSHIP_CHANGED` (ADR-084 V2) is a view that moved: `{ from, of, delta, cause, before, after, rift?: "OPENED" | "REPAIRED" }`, once per move and once whenever the weekly drift changes a view's word.
 

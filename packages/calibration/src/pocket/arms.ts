@@ -1,14 +1,18 @@
 /**
- * THE ARMS OF STEPS 1, 2 AND 3 (ADR-089 step 1: plan §7.2 item 2, §9.3, readings O23 to O28, O32,
- * O33; step 2: plan §4.1, §4.2, readings O35 to O47, AM-1's base map; step 3: plan §5.1, §4.2,
- * AM-2's references, AM-3's base map named).
+ * THE ARMS OF STEPS 1 TO 6 (ADR-089 step 1: plan §7.2 item 2, §9.3, readings O23 to O28, O32, O33;
+ * step 2: plan §4.1, §4.2, readings O35 to O47, AM-1's base map; step 3: plan §5.1, §4.2, AM-2's
+ * references, AM-3's base map named; step 4: plan §4, the ids, the run list, the base column and the
+ * arms D1 to D17; step 5: plan §5.1, §5.2, the ids, the run lists and the arms E0 to E10 and F1 to
+ * F14, built by `buildStep5Arm`; step 6: plan §5, the ids, the run list and the arms, defined, built
+ * by `buildStep6Arm` and played by `--step 6`, whose gate is open since `pocket-1.s6` is recorded).
  *
  * Step 1 builds both block clocks behind the switch and prices them on the flat league's 496 games
  * and the generated league's 272, at caller v7 (`ADR:941`, §6.1). Step 2 adds must act per rusher,
  * the half-second forcing point and the one-second warning, in seven arms B1 to B7 on the same
  * leagues and caller (`ADR:942`, §6.2), and re-plays five step-1 arms as their bases. This module is
  * the arm table: what each arm plays, on which seed set, against which base, and which filed clauses
- * it carries. It plays nothing; `step1.ts` (and step 2's harness) play the arms.
+ * it carries. It plays nothing; each step's harness plays its arms (`step1.ts`, step 2's harness
+ * and so on).
  *
  *  - **Per-step lists** (C2-F4). `ARM_IDS` (`STEP1_RUN_IDS`) is step 1's 17 and is unchanged, so
  *    `--step 1`, `allArms()`, `ARM_DEFS` and `isArmId` are step 1's as they were. `STEP2_ARM_IDS` is
@@ -30,6 +34,49 @@
  *    shape L, so the table would not build it, `armById` would refuse it by name, `armRefusal` would
  *    say why, and the command line (`--step 3`, K4) would refuse it with that reason.
  *    Step 1's and step 2's lists, arms and digests are as they were.
+ *  - **Step 4's arms** (plan §4, §5; ADR-089 §6.4). `STEP4_ARM_IDS` is D1 to D17 and
+ *    `STEP4_RUN_IDS` what step 4 plays: the re-played bases A0, A14, A1, A11, C1, C2 and C14, then D1
+ *    to D17. `STEP4_ARM_BASES` is plan §4's base column, and `STEP4_ARM_DEFS` (K2b) defines each arm
+ *    on the same base. They are in `ArmId`, `ALL_ARM_IDS` and `ARM_STEPS` so that AM-6's base map
+ *    (D1 on C1, D2 on C2, D6 on C2) names arms of this build before any D arm runs. Every D arm waits
+ *    on petitions P6, P7 and P8 (`waitsOn`): while any is out, the table does not build it, `armById`
+ *    refuses it by name, `armRefusal` says why, and `--step 4 --arms Dn` is refused with that reason.
+ *    A test builds one with the petitions granted through `buildArm`'s seam. Steps 1 to 3's lists,
+ *    arms and digests are as they were.
+ *  - **Step 5's arms** (ADR-089 step 5, plan §5.1, §5.2, §9 order item 1; AM-8,
+ *    `filing.md` §3.1). `STEP5A_ARM_IDS` is E0 to E10 (the clean bench) and `STEP5B_ARM_IDS` F0 to
+ *    F14, G1 and G2 (the league); `STEP5A_RUN_IDS` is what `--step 5a` plays and `STEP5B_RUN_IDS`
+ *    what a graded `--step 5b` would play (5b: D1 replayed, F1 to F14, then F0, G1 and G2 after the
+ *    selection). They are in `ArmId`, `ALL_ARM_IDS` and `ARM_STEPS` so that AM-8's base maps (E9 on
+ *    E0; F5 on D1, F0 on F5) and its fresh base (E0) name arms of this build before any step-5 arm
+ *    runs. Since the
+ *    5a fit is recorded, `STEP5_ARM_DEFS` defines E0 to E10 and F1 to F14; F0, G1 and G2 wait on the
+ *    5b selection. `armById` refuses an undefined one by name (`step5ArmRefusal` says when it is
+ *    defined), and `everyArm()` and the table hold steps 1 to 4's arms only. `--step 5a` plays E0
+ *    to E10 (its records are final), and the graded `--step 5b` is refused before anything plays, held
+ *    by the owner's Wait until step 7 (`STEP5B_WAIT_REFUSAL`); `--step 5b --digests` (R-1) and
+ *    `--step 5b --reselect` are not held (the first plays F1 to F14, E0 and E9). `--step 6` plays D1,
+ *    F5 and E9 as its bases.
+ *    Steps 1 to 4's lists, arms and digests are as they were.
+ *  - **Step 6's arms, defined and played by step 6's harness** (ADR-089 step 6, plan §3.1 item 2,
+ *    §3.2 K1, §5; AM-12, `filing.md` §3.1). `STEP6_ARM_IDS` is H0 to H15, H2L and H0M (the league),
+ *    HB0, HB2 to HB5, HB7, HB9 to HB12, HBN and HB2L (the clean bench) and HF1 to HF5 (the funnel);
+ *    `STEP6_RUN_IDS` is what `--step 6` plays: D1 replayed, F5 played fresh, E9 replayed, then the
+ *    step-6 arms. They are
+ *    in `ArmId`, `ALL_ARM_IDS` and `ARM_STEPS` so that AM-12's base map (H0 on F5, F5 on D1) names
+ *    arms of this build. Since K1, `STEP6_ARM_DEFS` defines each (plan §5.1 to §5.3): its parts of
+ *    the outs block, its base, its clauses, the probes' rating overrides, H0M's mirror, and the other
+ *    scramble start on H2L and HB2L; `buildStep6Arm` builds one on F5's tree (`step6Bundle`) or E9's
+ *    (`cleanBenchTunablesS6`) under the owner's three answers (the recommended options by default),
+ *    stamped `pocket-1.s6`. Each waits on petitions P9 to P12 (and P20 with the caught escape as
+ *    contact, P21 for its unseen answer). P9 to P12 and P20 are in contracts since the step-6 lift, so
+ *    `buildStep6Arm` builds every arm under the "seen" answer; P21 is not, so under the "unseen" one
+ *    `checkStamp` refuses an arm with the caught escape as contact before any game and
+ *    `step6ArmRefusal` names it. `armById` refuses every step-6 id by name (`step6HarnessOnly`),
+ *    and `everyArm()` and the table hold steps 1 to 4's arms only. Step 6's gate (`step6.ts`) is open
+ *    since `pocket-1.s6` is recorded, so `--step 6` plays them. Only the step-6 harness (K2) builds
+ *    them, under AM-13's answers, never `armById`.
+ *    Steps 1 to 5's lists, arms and digests are as they were.
  *  - **Step 2's arms** are stamped `pocket-1.s2` with their own overlay digests (O28), whatever their
  *    forcing rule; the re-played bases keep their step-1 stamps and digests. B3 is the design bundle
  *    itself, `rulesTunables("pocket-1.s2")`. Each B arm's base is AM-1's step-2 map (B1, B2, B3, B4,
@@ -65,9 +112,12 @@
 import { applyTunablePatch, DEFAULT_TUNABLES, type Tunables } from "@ff/engine";
 import { stableDigest } from "../harness/digest.js";
 import type { SeedSet } from "./corpus.js";
+import { cleanBenchTunablesS5, cleanBenchTunablesS6, CLEAN_BENCH_PARTS, type CleanBenchPart, type CleanBenchParts } from "./oneThreatBench.js";
+import { ratingOverridesDigest, type RatingOverride } from "./ratingOverride.js";
 import {
   EngineRulesError,
   LEGACY_RULES,
+  OUTS_PARTS,
   P17_IN_CONTRACTS,
   POCKET_1_S1_OVERLAY,
   POCKET_1_S1_RULES,
@@ -77,8 +127,30 @@ import {
   POCKET_1_S3_FREE_RUN,
   POCKET_1_S3_LATE_BLOCK,
   POCKET_1_S3_RULES,
+  POCKET_1_S4_CONTACT,
+  POCKET_1_S4_MOTION,
+  POCKET_1_S4_RULES,
+  POCKET_1_S5A_LEAVES,
+  POCKET_1_S5A_OVERLAY,
+  POCKET_1_S5A_RULES,
+  POCKET_1_S5B_OVERLAY,
+  POCKET_1_S5B_RULES,
+  POCKET_1_S6_RULES,
+  READ_SYSTEMS,
+  RECOMMENDED_OUTS_OPTIONS,
+  STEP6_PETITION_NAMES,
   checkStamp,
+  isStep5Rules,
+  isStep6Rules,
+  otherScrambleStart,
+  outsBlockOf,
+  readSystemDeltaLeaves,
+  step5Bundle,
+  step5OverlayAt,
+  step6Bundle,
+  step6PetitionsUnder,
   overlayDigestOf,
+  step4PetitionsIn,
   rulesTunables,
   withOverlay,
   type EngineRules,
@@ -86,11 +158,23 @@ import {
   type FreeRunOrigin,
   type FreeRunPicture,
   type FreeRunReading,
+  type OutsOptions,
+  type OutsPart,
   type OverlayRules,
   type PocketClimbLane,
   type PocketFreeRun,
+  type PocketContact,
   type PocketLateBlock,
+  type PocketMotion,
   type PocketOverlay,
+  type ReadSystemOffsets,
+  type StampPetitions,
+  type StampedRules,
+  type Step4Petitions,
+  type Step5Rules,
+  type Step6Petition,
+  type Step6Petitions,
+  type Step6Rules,
 } from "./rules.js";
 
 /** Freeze a plain-data tree in place, every depth, and return the same reference. */
@@ -284,8 +368,56 @@ export type Step2ArmId = (typeof STEP2_ARM_IDS)[number];
 export const STEP3_ARM_IDS = ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9", "C10", "C11", "C12", "C13", "C14", "C15", "C16"] as const;
 export type Step3ArmId = (typeof STEP3_ARM_IDS)[number];
 
-/** Every arm id of this build: step 1's, step 2's and step 3's. */
-export type ArmId = Step1ArmId | Step2ArmId | Step3ArmId;
+/**
+ * Step 4's seventeen arms (plan §4), in order. AM-6's base map names D1, D2 and D6 (plan §3.1), so
+ * the ids are arms of this build before any D arm runs; `STEP4_ARM_DEFS` defines them, and since
+ * P6, P7 and P8 are in contracts this build builds and plays them (`armRefusal` names none).
+ */
+export const STEP4_ARM_IDS = ["D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15", "D16", "D17"] as const;
+export type Step4ArmId = (typeof STEP4_ARM_IDS)[number];
+
+/**
+ * Step 5a's eleven arms on the clean bench (ADR-089 step 5, plan §5.1), in order: E0, the s4 clean
+ * bench (AM-8's base, played fresh and twice), E1 to E8 (each part alone, then jointly), E9
+ * (`pocket-1.s5a` on the bench, graded against E0) and E10 (E9 with no reset). E1, E9 and E10 are
+ * defined once the 5a fit is recorded (the fit commit, done: `POCKET_1_S5A_LEAVES`), the others with
+ * the step-5 bundles.
+ */
+export const STEP5A_ARM_IDS = ["E0", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9", "E10"] as const;
+export type Step5aArmId = (typeof STEP5A_ARM_IDS)[number];
+
+/**
+ * Step 5b's arms on the league (ADR-089 step 5, plan §5.2), in order: F0 (the selection's winner
+ * restamped `pocket-1.s5b`), F1 to F9 (S at theta 7 to 15; F5 is `pocket-1.s5a` itself), F10 to F14
+ * (L at R 4 to 8), then G1 and G2 (F0 with C15's band edges and with C11's reading, information,
+ * never graded). F1 to F14 are defined (the 5a fit is recorded); F0, G1 and G2 are not defined until
+ * the 5b selection is recorded (the selection commit). The graded `--step 5b` run is held by the owner's
+ * Wait until step 7 (`STEP5B_WAIT_REFUSAL`), but F1 to F14 build and play in this build: `--step 5b
+ * --digests` (R-1) plays them with E0 and E9, and F5 (which is `pocket-1.s5a`) is also step 6's league
+ * base under `--step 6`.
+ */
+export const STEP5B_ARM_IDS = ["F0", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14", "G1", "G2"] as const;
+export type Step5bArmId = (typeof STEP5B_ARM_IDS)[number];
+
+/**
+ * Step 6's arms (ADR-089 step 6, plan §5), in order: on the league (base F5 unless the plan marks
+ * another) H0 (`pocket-1.s6`, every part), H1 to H12 (each part alone), H13 to H15 (the probes:
+ * Mobility 40, Mobility 90, every defender's Speed +10), H2L (H0 with the other scramble start,
+ * information only) and H0M (H0 mirrored); on the clean bench (base E9) HB0 (step 6's parts), HB2 to
+ * HB5, HB7 and HB9 to HB12 (each part alone that can act there), HBN (the parts that cannot act on the
+ * bench, a proof) and HB2L (HB0 with the other start); then HF1 to HF5, the funnel's rungs on the bench
+ * (plan §5.3). Defined since K1 (`STEP6_ARM_DEFS`, plan §3.2), built by `buildStep6Arm` on their bench
+ * and league bundles, and played by `--step 6` (its gate is open since `pocket-1.s6` is recorded).
+ */
+export const STEP6_ARM_IDS = [
+  "H0", "H1", "H2", "H3", "H4", "H5", "H6", "H7", "H8", "H9", "H10", "H11", "H12", "H13", "H14", "H15", "H2L", "H0M",
+  "HB0", "HB2", "HB3", "HB4", "HB5", "HB7", "HB9", "HB10", "HB11", "HB12", "HBN", "HB2L",
+  "HF1", "HF2", "HF3", "HF4", "HF5",
+] as const;
+export type Step6ArmId = (typeof STEP6_ARM_IDS)[number];
+
+/** Every arm id of this build: step 1's, step 2's, step 3's and step 4's, then step 5's, then step 6's (defined, played by `--step 6`). */
+export type ArmId = Step1ArmId | Step2ArmId | Step3ArmId | Step4ArmId | Step5aArmId | Step5bArmId | Step6ArmId;
 
 /**
  * What `--step 2` plays (plan §4.1, §4.6): the five re-played step-1 arms, A0 and A14 for AM-1's
@@ -302,8 +434,64 @@ export type Step2RunId = (typeof STEP2_RUN_IDS)[number];
 export const STEP3_RUN_IDS = ["A0", "A14", "A1", "A11", "B3", "B6", "B5", ...STEP3_ARM_IDS] as const satisfies readonly ArmId[];
 export type Step3RunId = (typeof STEP3_RUN_IDS)[number];
 
-/** Every arm id of this build, step 1's then step 2's then step 3's. */
-export const ALL_ARM_IDS: readonly ArmId[] = Object.freeze([...ARM_IDS, ...STEP2_ARM_IDS, ...STEP3_ARM_IDS]);
+/**
+ * What `--step 4` plays (plan §4; its harness is `step4.ts`): the seven re-played bases, A0 and A14
+ * for the cumulative line, A1 and A11 for the accepted state, C1, C2 and C14 as the D arms' bases,
+ * then D1 to D17 (less any arm whose petitions are out, `armRefusal`: none since P6, P7 and P8 are in
+ * contracts).
+ */
+export const STEP4_RUN_IDS = ["A0", "A14", "A1", "A11", "C1", "C2", "C14", ...STEP4_ARM_IDS] as const satisfies readonly ArmId[];
+export type Step4RunId = (typeof STEP4_RUN_IDS)[number];
+
+/**
+ * Plan §4's base column, row by row: the arm each D arm's guard, affected counts and printed deltas
+ * read. D1, D5 and D7 on C1 (the design); D2, D6 and D8 on C2 (the pricing build); D3 on A0 and D4
+ * on A14 (today's line, kind T); D9 to D11 on D8 (the tilts' base); D12 to D14 on D1; D15 and D16 on
+ * D2; D17 on C14 (shape L). Step 4's arm definitions (K2b) carry the same bases.
+ */
+export const STEP4_ARM_BASES: Readonly<Record<Step4ArmId, ArmId>> = Object.freeze({
+  D1: "C1", D2: "C2", D3: "A0", D4: "A14", D5: "C1", D6: "C2", D7: "C1", D8: "C2", D9: "D8",
+  D10: "D8", D11: "D8", D12: "D1", D13: "D1", D14: "D1", D15: "D2", D16: "D2", D17: "C14",
+});
+
+/**
+ * What `--step 5a` plays (plan §5.1): E0 to E10 on the clean bench, both leagues, both seed sets (E0,
+ * the base, a second time in a fresh process). The 5a gate passes (the fit is recorded), and the 5a
+ * records are final (`STEP5A_RECORDS_FINAL`), so the command refuses a `--report` or `--out` that
+ * would write over them.
+ */
+export const STEP5A_RUN_IDS = [...STEP5A_ARM_IDS] as const satisfies readonly ArmId[];
+export type Step5aRunId = (typeof STEP5A_RUN_IDS)[number];
+
+/**
+ * What `--step 5b` would play (plan §5.2): D1 replayed (step 4's design, the base of F5), the fourteen
+ * grid points F1 to F14 (the first pass), then F0, G1 and G2 (the second pass, after the selection;
+ * none of them if L wins). The graded run is refused before anything plays, by the gate in `runStep5`:
+ * the owner's Wait holds 5b until step 7 (`STEP5B_WAIT_REFUSAL`). F0, G1 and G2 are not defined
+ * until the 5b selection is recorded. `--step 5b --digests` and `--reselect` are not graded runs and
+ * are not held.
+ */
+export const STEP5B_RUN_IDS = [
+  "D1", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14", "F0", "G1", "G2",
+] as const satisfies readonly ArmId[];
+export type Step5bRunId = (typeof STEP5B_RUN_IDS)[number];
+
+/**
+ * What `--step 6` plays (plan §5.1, §5.2, §7.2): D1 replayed (step 4's design, the base of F5), F5
+ * played fresh (twice, in separate processes), E9 replayed (the bench's base), then step 6's arms.
+ * Step 6's gate is open in this build, since step 6's bundle-record commit recorded `pocket-1.s6`.
+ */
+export const STEP6_RUN_IDS = ["D1", "F5", "E9", ...STEP6_ARM_IDS] as const satisfies readonly ArmId[];
+export type Step6RunId = (typeof STEP6_RUN_IDS)[number];
+
+/** Every arm id of this build, step 1's then step 2's then step 3's then step 4's, then step 5a's and 5b's, then step 6's (defined, never built by this table). */
+export const ALL_ARM_IDS: readonly ArmId[] = Object.freeze([...ARM_IDS, ...STEP2_ARM_IDS, ...STEP3_ARM_IDS, ...STEP4_ARM_IDS, ...STEP5A_ARM_IDS, ...STEP5B_ARM_IDS, ...STEP6_ARM_IDS]);
+
+/**
+ * The arms this build defines: steps 1 to 4's, in order (`everyArm()`, the table). Step 4's are
+ * built and played since P6, P7 and P8 are in contracts (`armRefusal` names none).
+ */
+const DEFINED_ARM_IDS: readonly ArmId[] = Object.freeze([...ARM_IDS, ...STEP2_ARM_IDS, ...STEP3_ARM_IDS, ...STEP4_ARM_IDS]);
 
 /** A step-1 arm id (`ARM_IDS`), as at step 1: step 1's command line reads it. */
 export function isArmId(id: string): id is Step1ArmId {
@@ -320,17 +508,69 @@ export function isStep3ArmId(id: string): id is Step3ArmId {
   return (STEP3_ARM_IDS as readonly string[]).includes(id);
 }
 
+/** A step-4 arm id, D1 to D17. */
+export function isStep4ArmId(id: string): id is Step4ArmId {
+  return (STEP4_ARM_IDS as readonly string[]).includes(id);
+}
+
+/** A step-5a arm id, E0 to E10 (all defined since the 5a fit is recorded). */
+export function isStep5aArmId(id: string): id is Step5aArmId {
+  return (STEP5A_ARM_IDS as readonly string[]).includes(id);
+}
+
+/** A step-5b arm id, F0 to F14, G1 or G2 (F1 to F14 defined since the 5a fit is recorded; F0, G1 and G2 not yet defined). */
+export function isStep5bArmId(id: string): id is Step5bArmId {
+  return (STEP5B_ARM_IDS as readonly string[]).includes(id);
+}
+
+/** A step-6 arm id, one of `STEP6_ARM_IDS` (defined in `STEP6_ARM_DEFS`, built by `buildStep6Arm`, played by `--step 6`). */
+export function isStep6ArmId(id: string): id is Step6ArmId {
+  return (STEP6_ARM_IDS as readonly string[]).includes(id);
+}
+
+/** The step-5 arms whose definitions wait on a record: E1, E9 and E10 on the 5a fit; F0, G1 and G2 on the 5b selection (plan §4, arms.ts row). */
+export const STEP5_DEFINED_AT_FIT: readonly Step5aArmId[] = Object.freeze(["E1", "E9", "E10"] as const);
+export const STEP5_DEFINED_AT_SELECTION: readonly Step5bArmId[] = Object.freeze(["F0", "G1", "G2"] as const);
+
 /**
- * Any arm of this build, step 1's, step 2's or step 3's (for example AM-1's and AM-3's base maps,
- * whose arms must all be arms of this build). C14 is an arm of this build whether or not P17 is in
- * contracts.
+ * Why a step-5 arm id names no arm in this build, or `undefined` when it does (and for any other id).
+ * E0 and E2 to E8 are defined with the step-5 bundles (`STEP5_ARM_DEFS`); E1, E9, E10 and F1 to F14
+ * wait on the 5a fit's record (their deltas are the fit's: `POCKET_1_S5A_LEAVES`); F0, G1 and G2 on
+ * the 5b selection's (they are the winner's: `POCKET_1_S5B_OVERLAY`). When the fit lands on today's
+ * deltas, E1 is E0 and E9 is E8 (AM-9 `fit.record`, `e9IsE8`): neither is defined apart, and the
+ * refusal says so. `records` is a test's seam (default: this build's recorded literals).
+ */
+export function step5ArmRefusal(id: string, records: Step5Records = recordedStep5()): string | undefined {
+  if (!isStep5aArmId(id) && !isStep5bArmId(id)) return undefined;
+  const half = isStep5aArmId(id) ? "5a" : "5b";
+  const def = STEP5_ARM_DEFS.find((d) => d.id === id)!;
+  const r = def.step5;
+  const needsFit = (r.kind === "bench" && r.fitted) || r.kind === "league";
+  const needsSelection = r.kind === "league" && r.at === "selection";
+  const named = (when: string): string => `${id} is one of step ${half}'s arms, named in this build but not yet defined (ADR-089 step 5, plan §5): ${when}`;
+  if (needsFit && records.fitted === undefined) return named("defined only once the 5a fit is recorded (its deltas are the fit's)");
+  if (needsSelection && records.selection === undefined) return named("defined only once the 5b selection is recorded (it is the winner's build)");
+  if (records.fitted !== undefined && READ_SYSTEMS.every((s) => records.fitted![s] === 0) && (id === "E1" || id === "E9")) {
+    return `${id} is ${id === "E1" ? "E0" : "E8"}: the 5a fit landed on today's deltas, so ${id}'s dials are ${id === "E1" ? "E0" : "E8"}'s and it is not defined apart (AM-9 fit.record, e9IsE8)`;
+  }
+  return undefined;
+}
+
+/**
+ * Any arm of this build, step 1's to step 4's, step 5's or step 6's (for example AM-1's, AM-3's,
+ * AM-6's, AM-8's and AM-12's base maps, whose arms must all be arms of this build). C14 is an arm of
+ * this build whether or not P17 is in contracts; a step-6 id is one, played only by step 6's harness.
  */
 export function isAnyArmId(id: string): id is ArmId {
   return (ALL_ARM_IDS as readonly string[]).includes(id);
 }
 
-/** The steps that have an arm list in this build (step 3's command is not built: K4). */
-export const ARM_STEPS = [1, 2, 3] as const;
+/**
+ * The steps that have an arm list in this build, in the order of the step ids: steps 1 to 4, step 5's
+ * two halves, "5a" and "5b", and step 6 (ADR-089 step 6, plan §3.1 item 2), whose run list `--step 6`
+ * plays (`step6.ts`; its gate open since `pocket-1.s6` is recorded).
+ */
+export const ARM_STEPS = [1, 2, 3, 4, "5a", "5b", 6] as const;
 export type ArmStep = (typeof ARM_STEPS)[number];
 
 /** A step's run list: `--arms` at that step takes these ids and no others (C2-F4). */
@@ -342,6 +582,14 @@ export function runIdsOf(step: ArmStep): readonly ArmId[] {
       return STEP2_RUN_IDS;
     case 3:
       return STEP3_RUN_IDS;
+    case 4:
+      return STEP4_RUN_IDS;
+    case "5a":
+      return STEP5A_RUN_IDS;
+    case "5b":
+      return STEP5B_RUN_IDS;
+    case 6:
+      return STEP6_RUN_IDS;
     default: {
       const never: never = step;
       throw new Error(`arms: no run list for step ${String(never)}`);
@@ -383,14 +631,17 @@ export interface ArmDef {
    * `COUNTER_LESS_SEEN` (the narrower counter rule). Absent: no block, step 1's forcing rule.
    */
   readonly forcing?: ForcingRule;
-  /** Step 3's blocks (plan §5.1), under `pocket-1.s3` only. Absent: none. */
+  /** Step 3's blocks (plan §5.1), under `pocket-1.s3` and `pocket-1.s4` only. Absent: none. */
   readonly step3?: Step3Blocks;
+  /** Step 4's blocks (plan §1.1, §4), under `pocket-1.s4` only. Absent: none. */
+  readonly step4?: Step4Blocks;
   /**
-   * The contract petition the arm waits on, when its blocks are refused until it is in contracts:
-   * C14's late block on shape L waits on P17 (plan §3.4), in contracts since c340520 and lifted in
-   * E4b. Such an arm is defined, never built while the petition is out (`armRefusal`).
+   * The contract petitions the arm waits on, when its blocks are refused until they are in
+   * contracts: C14's late block on shape L waits on P17 (plan §3.4), in contracts since c340520 and
+   * lifted in E4b; every D arm's step-4 blocks wait on P6, P7 and P8 (step-4 plan §6). Such an arm is
+   * defined, never built while a petition is out (`armRefusal`).
    */
-  readonly waitsOn?: "P17";
+  readonly waitsOn?: "P17" | "P6_P7_P8";
 }
 
 const GUARD = ["guard.mix", "guard.byClass"] as const;
@@ -612,12 +863,158 @@ export const STEP3_ARM_DEFS: readonly ArmDef[] = deepFreeze([
   },
 ] satisfies readonly ArmDef[]);
 
+// --- step 4's arms (step-4 plan §4) ------------------------------------------------------------------
+
+/**
+ * An arm's step-4 blocks (step-4 plan §1.1, §4), each the tunables block of the same name: `contact`
+ * (`pocket.contact`, the rated arrival contest, its tilts, the shed and the second arrival) and
+ * `motion` (`throwExec.motion`, the throwing motion and D21's race). Absent is "off" for each. Only a
+ * `pocket-1.s4` arm carries either (`withOverlay` refuses one under another name).
+ */
+export interface Step4Blocks {
+  readonly contact?: PocketContact;
+  readonly motion?: PocketMotion;
+}
+
+/** The contact block's three tilts by name, in the engine's order (`pocket.contact.tilts`). */
+export const CONTACT_TILT_NAMES = ["pushBlocked", "freeRun", "behindNever"] as const;
+export type ContactTiltName = (typeof CONTACT_TILT_NAMES)[number];
+
+/** The design's contact block with every tilt off (its magnitudes kept): D3, D4 and D8. */
+export const UNTILTED_CONTACT: PocketContact = deepFreeze({
+  ...POCKET_1_S4_CONTACT,
+  tilts: {
+    pushBlocked: { ...POCKET_1_S4_CONTACT.tilts.pushBlocked, on: false },
+    freeRun: { ...POCKET_1_S4_CONTACT.tilts.freeRun, on: false },
+    behindNever: { ...POCKET_1_S4_CONTACT.tilts.behindNever, on: false },
+  },
+});
+
+/** The untilted contact block with one tilt on at the design's size (D9, D10, D11: one tilt alone against D8). */
+export function oneTiltContact(name: ContactTiltName): PocketContact {
+  return deepFreeze({ ...UNTILTED_CONTACT, tilts: { ...UNTILTED_CONTACT.tilts, [name]: { ...POCKET_1_S4_CONTACT.tilts[name], on: true } } });
+}
+
+/** The design's contact block with one change (D12, D13, D15, D16). */
+function contactWith(change: Partial<PocketContact>): PocketContact {
+  return deepFreeze({ ...POCKET_1_S4_CONTACT, ...change });
+}
+
+/** The design's motion with one change (D14). */
+function motionWith(change: Partial<PocketMotion>): PocketMotion {
+  return deepFreeze({ ...POCKET_1_S4_MOTION, ...change });
+}
+
+/** `pocket-1.s4`'s two blocks, the design's (D1, D2, D17). */
+const S4_BLOCKS: Step4Blocks = deepFreeze({ contact: POCKET_1_S4_CONTACT, motion: POCKET_1_S4_MOTION });
+
+const S4 = POCKET_1_S4_RULES;
+
+/** The contact clauses, read on D3 against A0 (AM-7 item 1). */
+const S4_CONTACT_CLAUSES = ["s4.contact.flat.sack", "s4.contact.gen.sack", "s4.contact.pressure", "s4.contact.hitOrSack", "s4.contact.gen.share", "s4.contact.flat.share"] as const;
+/** The motion clauses, read on D6 against C2 (AM-7 item 2; `s4.motion.int` under AM-6). */
+const S4_MOTION_CLAUSES = ["s4.motion.hits", "s4.motion.curveRises", "s4.motion.int"] as const;
+
+/**
+ * Step 4's seventeen arms (step-4 plan §4), row by row. Every one plays both leagues at caller v7 on
+ * both seed sets; `seedSet` is the set its graded clauses read (set 1, AM-7 item 15). `base` is the
+ * table's base column (`STEP4_ARM_BASES`; AM-6 maps D1 on C1, D2 on C2 and D6 on C2). Every D arm is
+ * stamped `pocket-1.s4` at its own overlay digest; only D1's is `POCKET_1_S4_DIGEST` (D1 is the
+ * bundle itself, `rulesTunables("pocket-1.s4")`). D3 and D4 are kind T (today's line plus contact,
+ * plan §1.2): today's clock (`LEGACY`) with the approach card and the contact block alone. Every D
+ * arm waits on P6, P7 and P8 (`waitsOn`): while any is out the table does not build it, `armById`
+ * refuses it by name, `armRefusal` says why, and the command line refuses it with that reason.
+ */
+export const STEP4_ARM_DEFS: readonly ArmDef[] = deepFreeze([
+  {
+    id: "D1", what: "the design: C1 with contact (tilted, b 5, the second arrival, the shed, the rebuild) and the motion (D21): pocket-1.s4 itself",
+    clock: S(true), patchSets: ["HALF", "FOLLOWS"], forcing: "PER_RUSHER", rules: S4, step3: S3_BLOCKS, step4: S4_BLOCKS, waitsOn: "P6_P7_P8",
+    seedSet: 1, role: "design", pricing: false, base: "C1",
+    graded: [...GUARD, "s4.reading", "s4.sackCredit", "s4.qbHitFields"], reported: ["s4.sackerMix.edge", "s4.sackerMix.interior"],
+  },
+  {
+    id: "D2", what: "the pricing build: C2 with both blocks", clock: S(true), patchSets: ["HOLD", "HALF", "FOLLOWS"], forcing: "PER_RUSHER", rules: S4, step3: S3_BLOCKS, step4: S4_BLOCKS, waitsOn: "P6_P7_P8",
+    seedSet: 1, role: "pricing arm, never a design value", pricing: true, base: "C2", graded: [...GUARD], reported: [],
+  },
+  {
+    id: "D3", what: "contact alone, untilted, on today's line (kind T on A0: today's clock, the stem and the count read as A0 plays them)", clock: LEGACY, patchSets: [], rules: S4, step4: { contact: UNTILTED_CONTACT }, waitsOn: "P6_P7_P8",
+    seedSet: 1, role: "the contact clauses' arm (AM-7 item 1)", pricing: false, base: "A0", graded: [...S4_CONTACT_CLAUSES], reported: [],
+  },
+  {
+    id: "D4", what: "D3 with the stand-in hold (kind T on A14)", clock: LEGACY, patchSets: ["HOLD"], rules: S4, step4: { contact: UNTILTED_CONTACT }, waitsOn: "P6_P7_P8",
+    seedSet: 1, role: "printed beside the contact clauses (AM-7 item 1's other reading)", pricing: true, base: "A14", graded: [], reported: [],
+  },
+  {
+    id: "D5", what: "the motion alone on C1", clock: S(true), patchSets: ["HALF", "FOLLOWS"], forcing: "PER_RUSHER", rules: S4, step3: S3_BLOCKS, step4: { motion: POCKET_1_S4_MOTION }, waitsOn: "P6_P7_P8",
+    seedSet: 1, role: "printed beside the motion clauses", pricing: false, base: "C1", graded: [], reported: [],
+  },
+  {
+    id: "D6", what: "the motion alone on the pricing build (C2)", clock: S(true), patchSets: ["HOLD", "HALF", "FOLLOWS"], forcing: "PER_RUSHER", rules: S4, step3: S3_BLOCKS, step4: { motion: POCKET_1_S4_MOTION }, waitsOn: "P6_P7_P8",
+    seedSet: 1, role: "the motion clauses' arm (AM-7 item 2); guarded under AM-6", pricing: true, base: "C2", graded: [...S4_MOTION_CLAUSES, ...GUARD], reported: [],
+  },
+  {
+    id: "D7", what: "contact alone on C1, tilted (the conjoined rule's contact alone on the design)", clock: S(true), patchSets: ["HALF", "FOLLOWS"], forcing: "PER_RUSHER", rules: S4, step3: S3_BLOCKS,
+    step4: { contact: POCKET_1_S4_CONTACT }, waitsOn: "P6_P7_P8",
+    seedSet: 1, role: "printed, reported direction only", pricing: false, base: "C1", graded: [], reported: [],
+  },
+  {
+    id: "D8", what: "contact alone on C2, untilted (the tilts' base)", clock: S(true), patchSets: ["HOLD", "HALF", "FOLLOWS"], forcing: "PER_RUSHER", rules: S4, step3: S3_BLOCKS,
+    step4: { contact: UNTILTED_CONTACT }, waitsOn: "P6_P7_P8",
+    seedSet: 1, role: "printed, the tilts' base", pricing: true, base: "C2", graded: [], reported: [],
+  },
+  {
+    id: "D9", what: "D8 with the PUSH or BLOCKED tilt alone", clock: S(true), patchSets: ["HOLD", "HALF", "FOLLOWS"], forcing: "PER_RUSHER", rules: S4, step3: S3_BLOCKS,
+    step4: { contact: oneTiltContact("pushBlocked") }, waitsOn: "P6_P7_P8",
+    seedSet: 1, role: "the PUSH or BLOCKED tilt alone (AM-7 item 5)", pricing: true, base: "D8", graded: ["s4.tilt.pushBlocked"], reported: [],
+  },
+  {
+    id: "D10", what: "D8 with the free-run tilt alone", clock: S(true), patchSets: ["HOLD", "HALF", "FOLLOWS"], forcing: "PER_RUSHER", rules: S4, step3: S3_BLOCKS,
+    step4: { contact: oneTiltContact("freeRun") }, waitsOn: "P6_P7_P8",
+    seedSet: 1, role: "the free-run tilt alone (AM-7 items 5 and 6)", pricing: true, base: "D8", graded: ["s4.tilt.freeRun"], reported: [],
+  },
+  {
+    id: "D11", what: "D8 with the BEHIND or NEVER tilt alone", clock: S(true), patchSets: ["HOLD", "HALF", "FOLLOWS"], forcing: "PER_RUSHER", rules: S4, step3: S3_BLOCKS,
+    step4: { contact: oneTiltContact("behindNever") }, waitsOn: "P6_P7_P8",
+    seedSet: 1, role: "the BEHIND or NEVER tilt alone (AM-7 item 5)", pricing: true, base: "D8", graded: ["s4.tilt.behindNever"], reported: [],
+  },
+  {
+    id: "D12", what: "D1 with the second arrival off (every arrival a rated :contest)", clock: S(true), patchSets: ["HALF", "FOLLOWS"], forcing: "PER_RUSHER", rules: S4, step3: S3_BLOCKS,
+    step4: { contact: contactWith({ secondArrival: "RATED" }), motion: POCKET_1_S4_MOTION }, waitsOn: "P6_P7_P8",
+    seedSet: 1, role: "information, direction only (AM-7 item 12)", pricing: false, base: "D1", graded: [], reported: [],
+  },
+  {
+    id: "D13", what: "D1 with the contest before the throw", clock: S(true), patchSets: ["HALF", "FOLLOWS"], forcing: "PER_RUSHER", rules: S4, step3: S3_BLOCKS,
+    step4: { contact: contactWith({ order: "CONTEST_BEFORE_THROW" }), motion: POCKET_1_S4_MOTION }, waitsOn: "P6_P7_P8",
+    seedSet: 1, role: "information (§4.5 item 7)", pricing: false, base: "D1", graded: [], reported: [],
+  },
+  {
+    id: "D14", what: "D1 on the half-second arrival reading", clock: S(true), patchSets: ["HALF", "FOLLOWS"], forcing: "PER_RUSHER", rules: S4, step3: S3_BLOCKS,
+    step4: { contact: POCKET_1_S4_CONTACT, motion: motionWith({ reading: "GRID" }) }, waitsOn: "P6_P7_P8",
+    seedSet: 1, role: "information only, never a candidate (s4.reading)", pricing: false, base: "D1", graded: [], reported: [],
+  },
+  {
+    id: "D15", what: "D2 at b = -15", clock: S(true), patchSets: ["HOLD", "HALF", "FOLLOWS"], forcing: "PER_RUSHER", rules: S4, step3: S3_BLOCKS,
+    step4: { contact: contactWith({ boundary: -15 }), motion: POCKET_1_S4_MOTION }, waitsOn: "P6_P7_P8",
+    seedSet: 1, role: "b's reachable range, the grid's low end (reported)", pricing: true, base: "D2", graded: [], reported: ["s4.bRange"],
+  },
+  {
+    id: "D16", what: "D2 at b = +15", clock: S(true), patchSets: ["HOLD", "HALF", "FOLLOWS"], forcing: "PER_RUSHER", rules: S4, step3: S3_BLOCKS,
+    step4: { contact: contactWith({ boundary: 15 }), motion: POCKET_1_S4_MOTION }, waitsOn: "P6_P7_P8",
+    seedSet: 1, role: "b's reachable range, the grid's high end (reported)", pricing: true, base: "D2", graded: [], reported: ["s4.bRange"],
+  },
+  {
+    id: "D17", what: "C14 (shape L) with both blocks: the build check under L (T_L)", clock: L(8), patchSets: ["HEELS", "HALF", "FOLLOWS"], rules: S4, step3: S3_BLOCKS, step4: S4_BLOCKS, waitsOn: "P6_P7_P8",
+    seedSet: 1, role: "information, the build check under shape L", pricing: false, base: "C14", graded: [], reported: [],
+  },
+] satisfies readonly ArmDef[]);
+
 // --- the built arms --------------------------------------------------------------------------------
 
 /** An arm (or a proof overlay) with its tunables built. Plain data and frozen tunables. */
 export interface Arm extends Omit<ArmDef, "id" | "rules"> {
   readonly id: ArmId | ProofOverlayId;
-  readonly rules: EngineRules;
+  /** The stamp's rules name: an engine name, or (step 5's arms only) `pocket-1.s5a` or `pocket-1.s5b`. */
+  readonly rules: StampedRules;
   /** Deep-frozen; checked against `rules` by `checkStamp` when built. */
   readonly tunables: Tunables;
   /** `overlayDigestOf(tunables)`: the dials less the stamp (O28), distinct for every arm. */
@@ -681,25 +1078,66 @@ function withStep3(clockOverlay: PocketOverlay, blocks: Step3Blocks | undefined)
 }
 
 /**
- * Builds one arm from its definition: the patches, the overlay, the rules stamp and the forcing
- * block, checked by `checkStamp`. Exported as `buildArm` only as a test seam (review FID-F-8,
- * CT-F9): no definition in this file reaches the legacy-clock tripwire, so the test builds one that does.
+ * Whether a step-4 arm is `pocket-1.s4`'s design bundle itself: C1's settings (`isS3DesignArm`) and
+ * the design's two step-4 blocks, by reference (D1).
  */
-export function buildArm(def: Omit<ArmDef, "id"> & { readonly id: ArmId | ProofOverlayId }): Arm {
-  return build(def);
+function isS4DesignArm(def: Pick<ArmDef, "patchSets" | "forcing" | "step3" | "step4">, overlay: PocketOverlay): boolean {
+  const b = def.step4;
+  return isS3DesignArm(def, overlay) && b !== undefined && b.contact === POCKET_1_S4_CONTACT && b.motion === POCKET_1_S4_MOTION;
 }
 
-function build(def: Omit<ArmDef, "id"> & { readonly id: ArmId | ProofOverlayId }): Arm {
+/** An overlay with step 4's blocks added under `pocket` (beside the climb lane) and `throwExec`, each only when given. */
+function withStep4(overlay: PocketOverlay, blocks: Step4Blocks | undefined): PocketOverlay {
+  if (blocks === undefined) return overlay;
+  return {
+    ...overlay,
+    ...(blocks.contact === undefined ? {} : { pocket: { ...(overlay.pocket ?? {}), contact: blocks.contact } }),
+    ...(blocks.motion === undefined ? {} : { throwExec: { motion: blocks.motion } }),
+  };
+}
+
+/**
+ * Builds one arm from its definition: the patches, the overlay, the rules stamp and the forcing
+ * block, checked by `checkStamp`. Exported as `buildArm` only as a test seam (review FID-F-8,
+ * CT-F9): no definition in this file reaches the legacy-clock tripwire, so the test builds one that
+ * does. `petitions` is a test's own set (step 4): with P6, P7 and P8 granted it builds a D arm before
+ * the lift, so a test can read its tunables and digest; nothing outside a test passes it.
+ */
+export function buildArm(def: Omit<ArmDef, "id"> & { readonly id: ArmId | ProofOverlayId }, petitions?: Step4Petitions): Arm {
+  return build(def, petitions);
+}
+
+function build(def: Omit<ArmDef, "id"> & { readonly id: ArmId | ProofOverlayId }, petitions: Step4Petitions = {}): Arm {
   const patches = def.patchSets.flatMap((name) => PATCH_SETS[name]);
   const overlay = overlayOf(def.clock);
   let tunables: Tunables;
   let rules: EngineRules;
-  if (overlay === undefined) {
+  if (def.step4 !== undefined && def.rules !== POCKET_1_S4_RULES) {
+    throw new EngineRulesError(`arm ${def.id}: only a ${POCKET_1_S4_RULES} arm carries step 4's blocks`);
+  }
+  if (overlay === undefined && def.rules === POCKET_1_S4_RULES) {
+    // Kind T (step-4 plan §1.2; D3, D4): today's clock plus patches, the approach card and the contact
+    // block alone, stamped pocket-1.s4 at its own digest. withOverlay refuses anything else with no clock.
+    const contact = def.step4?.contact;
+    if (contact === undefined || def.step4?.motion !== undefined || def.step3 !== undefined || def.forcing !== undefined) {
+      throw new EngineRulesError(`arm ${def.id}: today's line plus contact (kind T) carries the contact block alone: no motion, no step-3 block, no forcing block`);
+    }
+    rules = POCKET_1_S4_RULES;
+    tunables = withOverlay(patches.reduce(applyTunablePatch, DEFAULT_TUNABLES), POCKET_1_S4_RULES, { approach: { ...APPROACH_CARD }, pocket: { contact } });
+  } else if (overlay === undefined) {
     if (def.rules !== undefined || def.forcing !== undefined || def.step3 !== undefined) {
       throw new EngineRulesError(`arm ${def.id}: an arm on today's clock carries no rules stamp and no forcing block`);
     }
     rules = LEGACY_RULES;
     tunables = patches.length === 0 ? DEFAULT_TUNABLES : deepFreeze(patches.reduce(applyTunablePatch, DEFAULT_TUNABLES));
+  } else if (def.rules === POCKET_1_S4_RULES) {
+    rules = def.rules;
+    // D1 is the bundle rules.ts builds and checks against POCKET_1_S4_DIGEST; every other step-4 arm
+    // with a clock is its patches on DEFAULT_TUNABLES, then its clock, card, step-3 and step-4 blocks
+    // and its forcing block, through withOverlay.
+    tunables = isS4DesignArm(def, overlay)
+      ? rulesTunables(POCKET_1_S4_RULES)
+      : withOverlay(patches.reduce(applyTunablePatch, DEFAULT_TUNABLES), def.rules, withStep4(withStep3(overlay, def.step3), def.step4), def.forcing === undefined ? undefined : { rule: def.forcing });
   } else if (def.rules === POCKET_1_S3_RULES) {
     rules = def.rules;
     // C1 is the bundle rules.ts builds and checks against POCKET_1_S3_DIGEST; every other step-3 arm
@@ -708,6 +1146,15 @@ function build(def: Omit<ArmDef, "id"> & { readonly id: ArmId | ProofOverlayId }
     tunables = isS3DesignArm(def, overlay)
       ? rulesTunables(POCKET_1_S3_RULES)
       : withOverlay(patches.reduce(applyTunablePatch, DEFAULT_TUNABLES), def.rules, withStep3(overlay, def.step3), def.forcing === undefined ? undefined : { rule: def.forcing });
+  } else if (def.rules !== undefined && isStep5Rules(def.rules)) {
+    // ADR-089 step 5 (plan §1.1, §5): step 5's arms are defined with their harness, which builds
+    // their bench and league bundles (`cleanBenchTunablesS5`, `step5Bundle`); this table builds none.
+    throw new EngineRulesError(`arm ${def.id}: no arm of this table is stamped ${def.rules}; step 5's arms are built by the step-5 harness`);
+  } else if (def.rules !== undefined && isStep6Rules(def.rules)) {
+    // ADR-089 step 6 (plan §3.2, K1): step 6's arms are defined apart (`STEP6_ARM_DEFS`), built on
+    // their bench and league bundles by `buildStep6Arm`, and played by `--step 6` (its gate is open);
+    // this table builds none.
+    throw new EngineRulesError(`arm ${def.id}: no arm of this table is stamped ${def.rules}; step 6's arms are built by the step-6 harness`);
   } else if (def.step3 !== undefined) {
     throw new EngineRulesError(`arm ${def.id}: only a ${POCKET_1_S3_RULES} arm carries step 3's blocks`);
   } else if (def.rules === undefined || def.rules === POCKET_1_S1_RULES) {
@@ -725,7 +1172,7 @@ function build(def: Omit<ArmDef, "id"> & { readonly id: ArmId | ProofOverlayId }
       ? rulesTunables(POCKET_1_S2_RULES)
       : withOverlay(patches.reduce(applyTunablePatch, DEFAULT_TUNABLES), def.rules, overlay, def.forcing === undefined ? undefined : { rule: def.forcing });
   }
-  checkStamp(tunables, rules, `arm ${def.id}`);
+  checkStamp(tunables, rules, `arm ${def.id}`, petitions);
   const digest = overlayDigestOf(tunables);
   const stamped = tunables.engineRules?.overlayDigest;
   return Object.freeze({
@@ -739,11 +1186,13 @@ function build(def: Omit<ArmDef, "id"> & { readonly id: ArmId | ProofOverlayId }
   });
 }
 
-/** Whether the petition an arm waits on is in contracts (only P17 is named). */
+/** Whether the petition an arm waits on is in contracts (P17; or all three of P6, P7 and P8). */
 function petitionIn(petition: NonNullable<ArmDef["waitsOn"]>): boolean {
   switch (petition) {
     case "P17":
       return P17_IN_CONTRACTS;
+    case "P6_P7_P8":
+      return step4PetitionsIn();
     default: {
       const unhandled: never = petition;
       throw new Error(`arms: no petition ${String(unhandled)}`);
@@ -756,27 +1205,38 @@ function petitionIn(petition: NonNullable<ArmDef["waitsOn"]>): boolean {
  * yet in contracts (C14, P17). The step-3 harness skips it and its report says why.
  */
 export function armRefusal(id: ArmId): string | undefined {
-  const def = STEP3_ARM_DEFS.find((d) => d.id === id);
+  const def = STEP3_ARM_DEFS.find((d) => d.id === id) ?? STEP4_ARM_DEFS.find((d) => d.id === id);
   if (def?.waitsOn === undefined || petitionIn(def.waitsOn)) return undefined;
+  if (def.waitsOn === "P6_P7_P8") {
+    return (
+      `${id} waits on petitions P6, P7 and P8 (arrival_contest, QB_HIT, THROW.releaseSeconds): its step-4 blocks are refused before any game until the owner's typed yes to each ` +
+      "and contracts-guardian's review land their text in contracts (ADR-089 step 4, plan §6); nothing plays it before the lift"
+    );
+  }
   return `${id} waits on petition ${def.waitsOn} (the late block's rolled tick on shape L): the late block on shape L is refused until its doc text is in contracts (ADR-089 step 3, plan §3.4, §5.1); dropped if ${def.waitsOn} is declined`;
 }
 
-let table: { readonly arms: ReadonlyMap<ArmId, Arm>; readonly proofs: ReadonlyMap<ProofOverlayId, Arm>; readonly byDigest: ReadonlyMap<string, Arm> } | undefined;
+/** Step 4's definition of a D arm (built or not), or `undefined` for any other id. */
+export function step4ArmDef(id: ArmId): ArmDef | undefined {
+  return STEP4_ARM_DEFS.find((d) => d.id === id);
+}
+
+let table: { readonly arms: ReadonlyMap<ArmId, Arm>; readonly proofs: ReadonlyMap<ProofOverlayId, Arm>; readonly byDigest: ReadonlyMap<string, readonly Arm[]> } | undefined;
 
 function armTable(): NonNullable<typeof table> {
   if (table !== undefined) return table;
   const arms = new Map<ArmId, Arm>();
-  for (const def of [...ARM_DEFS, ...STEP2_ARM_DEFS, ...STEP3_ARM_DEFS]) {
+  for (const def of [...ARM_DEFS, ...STEP2_ARM_DEFS, ...STEP3_ARM_DEFS, ...STEP4_ARM_DEFS]) {
     if (armRefusal(def.id) !== undefined) continue;
     arms.set(def.id, build(def));
   }
   const proofs = new Map<ProofOverlayId, Arm>();
   for (const def of PROOF_DEFS) proofs.set(def.id, build(def));
-  const byDigest = new Map<string, Arm>();
+  const byDigest = new Map<string, Arm[]>();
   for (const arm of [...arms.values(), ...proofs.values()]) {
-    const seen = [...arms.values(), ...proofs.values()].find((a) => a !== arm && a.digest === arm.digest);
-    if (seen !== undefined) throw new Error(`arms: ${arm.id} and ${seen.id} have the same digest ${arm.digest}; every arm's dials are its own (O28)`);
-    if (arm.overlayDigest !== undefined) byDigest.set(arm.overlayDigest, arm);
+    const seen = [...arms.values(), ...proofs.values()].find((a) => a !== arm && a.digest === arm.digest && a.rules === arm.rules);
+    if (seen !== undefined) throw new Error(`arms: ${arm.id} and ${seen.id} have the same rules ${arm.rules} and the same dials ${arm.digest}; every arm is distinct by (rules name, dials) (O28 as amended at step 5)`);
+    if (arm.overlayDigest !== undefined) byDigest.set(arm.overlayDigest, [...(byDigest.get(arm.overlayDigest) ?? []), arm]);
   }
   table = { arms, proofs, byDigest };
   return table;
@@ -799,16 +1259,29 @@ export function step3Arms(): readonly Arm[] {
 
 /**
  * Every arm this build builds, step 1's 17, step 2's 7, then step 3's 16 (C14 included since P17,
- * E4b), each in its table's order.
+ * E4b), then step 4's 17 once P6, P7 and P8 are in contracts (none before), each in its table's
+ * order.
  */
 export function everyArm(): readonly Arm[] {
-  return ALL_ARM_IDS.filter((id) => armRefusal(id) === undefined).map((id) => armById(id));
+  return DEFINED_ARM_IDS.filter((id) => armRefusal(id) === undefined).map((id) => armById(id));
 }
 
-/** The arm of `id`. Refused: an id of no arm, and an arm whose petition is not in contracts (`armRefusal`). */
+/**
+ * The arm of `id`. Refused: an id of no arm, an arm whose petition is not in contracts
+ * (`armRefusal`), a step-5 id this build names but does not define (`step5ArmRefusal`), and every
+ * step-6 id: while a petition its tree waits on is out, by `step6ArmRefusal`'s words, and after, by
+ * `step6HarnessOnly`'s (only the step-6 harness builds a step-6 arm, under the owner's answers,
+ * `buildStep6Arm`).
+ */
 export function armById(id: ArmId): Arm {
-  const arm = armTable().arms.get(id);
+  if (isStep6ArmId(id)) {
+    const refusal = step6ArmRefusal(id);
+    throw new EngineRulesError(`arms: ${refusal ?? step6HarnessOnly(id)}: nothing plays it`);
+  }
+  const arm = armTable().arms.get(id) ?? ((isStep5aArmId(id) || isStep5bArmId(id)) && step5ArmRefusal(id) === undefined ? step5Table().arms.get(id) : undefined);
   if (arm === undefined) {
+    const inert = step5ArmRefusal(id);
+    if (inert !== undefined) throw new Error(`arms: ${inert}: nothing plays it`);
     const refusal = armRefusal(id);
     if (refusal !== undefined) throw new EngineRulesError(`arms: ${refusal}: nothing plays it`);
     throw new Error(`arms: no arm ${id}`);
@@ -824,16 +1297,25 @@ export function proofOverlay(id: ProofOverlayId): Arm {
 }
 
 /**
- * The arm (or proof overlay) whose dials a stream's `PLAY_START.rules.overlayDigest` names (N9),
- * step 1's, step 2's and step 3's alike. Refused: a digest no arm of this build carries, since
- * nobody could rebuild that stream's margins.
+ * The arm (or proof overlay) whose dials a stream's `PLAY_START.rules` names (N9), step 1's to step
+ * 5's alike. O28 as amended at step 5: an arm is distinct by (rules name, dials), so the lookup is by
+ * both; F0 (the winner's dials restamped `pocket-1.s5b`, `restampOf`) shares its grid arm's dials
+ * under another name. With `rules` left out (a reader of steps 1 to 4, whose arms' dials are distinct
+ * on their own), the one arm with those dials; refused if two carry them. Refused: dials no arm of
+ * this build carries, since nobody could rebuild that stream's margins.
  */
-export function armOfDigest(overlayDigest: string): Arm {
-  const arm = armTable().byDigest.get(overlayDigest);
-  if (arm === undefined) {
-    throw new EngineRulesError(`a stream stamped with overlay ${overlayDigest}, which no step-1 arm of this build carries, nor any step-2 or step-3 arm: its dials cannot be named (N9)`);
+export function armOfDigest(overlayDigest: string, rules?: StampedRules): Arm {
+  const pick = (m: ReadonlyMap<string, readonly Arm[]>): readonly Arm[] => (m.get(overlayDigest) ?? []).filter((a) => rules === undefined || a.rules === rules);
+  // Steps 1 to 4's table first, so a reader of their streams never builds step 5's.
+  const early = rules !== undefined && isStep5Rules(rules) ? [] : pick(armTable().byDigest);
+  const found = early.length > 0 ? early : pick(step5Table().byDigest);
+  if (found.length === 0) {
+    throw new EngineRulesError(
+      `a stream stamped with overlay ${overlayDigest}${rules === undefined ? "" : ` under ${rules}`}, which no step-1 arm of this build carries, nor any step-2, step-3, step-4 or step-5 arm: its dials cannot be named (N9)`,
+    );
   }
-  return arm;
+  if (found.length > 1) throw new EngineRulesError(`overlay ${overlayDigest} is carried by ${found.map((a) => `${a.id} (${a.rules})`).join(" and ")}: name the rules as well (O28 as amended at step 5)`);
+  return found[0]!;
 }
 
 /**
@@ -842,11 +1324,14 @@ export function armOfDigest(overlayDigest: string): Arm {
  * forcing rule PER_RUSHER), `HALF`, `FOLLOWS` (the two leaves) and `COUNTER_LESS_SEEN` (the
  * narrower counter rule). Step 3's five follow: `FREE_RUN` (a free-run block, whatever its reading,
  * origins or hold), `LATE_BLOCK`, `CLIMB_FRONT`, `MUG_HEAD_ONLY` (a free-run block drawing the
- * Head-only picture) and `BAND_EDGES` (C15's patch set).
+ * Head-only picture) and `BAND_EDGES` (C15's patch set). Step 4's two follow: `CONTACT` (a contact
+ * block, whatever its tilts, b or second arrival) and `MOTION` (a throwing motion, whatever its
+ * reading).
  */
 export const MECHANISMS = [
   "S", "WINDOW", "L", "HEELS", "PAST_ONLY", "HOLD", "HORIZONS", "LATE", "MUST_ACT", "HALF", "FOLLOWS", "COUNTER_LESS_SEEN",
   "FREE_RUN", "LATE_BLOCK", "CLIMB_FRONT", "MUG_HEAD_ONLY", "BAND_EDGES",
+  "CONTACT", "MOTION",
 ] as const;
 export type Mechanism = (typeof MECHANISMS)[number];
 
@@ -855,9 +1340,10 @@ const FORCING_MECHANISM: Readonly<Record<ForcingRule, Mechanism>> = Object.freez
 
 /**
  * An arm's mechanisms: its clock, its patch sets in order, then its forcing rule (step 2), then its
- * step-3 blocks (the free-run block, the Head-only picture, the late block, the climb lane rule).
+ * step-3 blocks (the free-run block, the Head-only picture, the late block, the climb lane rule),
+ * then its step-4 blocks (the contact block, the motion).
  */
-export function mechanismsOf(arm: Pick<ArmDef, "clock" | "patchSets" | "forcing" | "step3">): readonly Mechanism[] {
+export function mechanismsOf(arm: Pick<ArmDef, "clock" | "patchSets" | "forcing" | "step3" | "step4">): readonly Mechanism[] {
   const out: Mechanism[] = [];
   if (arm.clock.kind === "S") {
     out.push("S");
@@ -873,13 +1359,545 @@ export function mechanismsOf(arm: Pick<ArmDef, "clock" | "patchSets" | "forcing"
   }
   if (b?.lateBlock !== undefined) out.push("LATE_BLOCK");
   if (b?.climbLane !== undefined) out.push("CLIMB_FRONT");
+  if (arm.step4?.contact !== undefined) out.push("CONTACT");
+  if (arm.step4?.motion !== undefined) out.push("MOTION");
   return out;
 }
 
 /** The mechanisms an arm has and its base does not (all of them for an arm with no base). */
-export function exclusiveMechanisms(arm: Pick<ArmDef, "clock" | "patchSets" | "base" | "forcing" | "step3">): readonly Mechanism[] {
+export function exclusiveMechanisms(arm: Pick<ArmDef, "clock" | "patchSets" | "base" | "forcing" | "step3" | "step4">): readonly Mechanism[] {
   const own = mechanismsOf(arm);
   if (arm.base === undefined) return own;
-  const base = new Set(mechanismsOf(armById(arm.base)));
+  const base = new Set(mechanismsOf(step4ArmDef(arm.base) ?? armById(arm.base)));
   return own.filter((m) => !base.has(m));
+}
+
+// --- step 5's arms (plan §5.1, §5.2; AM-8, AM-9, AM-10) ---------------------------------------------
+
+/** A grid point of the 5b block clock: S at theta (k 2, beta 0.5, the push window) or L at R. */
+export type Step5Grid = { readonly shape: "S"; readonly theta: number } | { readonly shape: "L"; readonly R: number };
+
+/**
+ * How a step-5 arm's tunables are built (plan §5.1, §5.2):
+ *  - `bench`: the clean bench (`cleanBenchTunablesS5`) with `parts` (none: step 4's bench, stamped
+ *    `pocket-1.s4`) and today's or the fitted deltas;
+ *  - `league`: `step5Bundle` with the fitted deltas, on `pocket-1.s5a`'s overlay at a grid point, or
+ *    at the selection's winner (`"selection"`), stamped `rules`; `extra` adds C15's band edges (G1)
+ *    or C11's reading (c) (G2).
+ */
+export type Step5Recipe =
+  | { readonly kind: "bench"; readonly parts?: CleanBenchParts; readonly fitted: boolean }
+  | { readonly kind: "league"; readonly at: Step5Grid | "selection"; readonly rules: Step5Rules; readonly extra?: "BAND_EDGES" | "READING_C" };
+
+export interface Step5ArmDef extends Omit<ArmDef, "id" | "rules"> {
+  readonly id: Step5aArmId | Step5bArmId;
+  readonly rules: OverlayRules | Step5Rules;
+  readonly step5: Step5Recipe;
+}
+
+/**
+ * The records the step-5 arms wait on: the fit's deltas (offsets from today's, `POCKET_1_S5A_LEAVES`)
+ * and the selection's winner (its grid point and the F arm it restamps, `POCKET_1_S5B_OVERLAY`).
+ */
+export interface Step5Records {
+  readonly fitted?: ReadSystemOffsets;
+  readonly selection?: { readonly at: Step5Grid; readonly restampOf: Step5bArmId };
+}
+
+/** The F arm at each grid point: F1 to F9 S theta 7 to 15, F10 to F14 L R 4 to 8. */
+export const STEP5_GRID: Readonly<Record<string, Step5Grid>> = Object.freeze({
+  F1: { shape: "S", theta: 7 }, F2: { shape: "S", theta: 8 }, F3: { shape: "S", theta: 9 }, F4: { shape: "S", theta: 10 }, F5: { shape: "S", theta: 11 },
+  F6: { shape: "S", theta: 12 }, F7: { shape: "S", theta: 13 }, F8: { shape: "S", theta: 14 }, F9: { shape: "S", theta: 15 },
+  F10: { shape: "L", R: 4 }, F11: { shape: "L", R: 5 }, F12: { shape: "L", R: 6 }, F13: { shape: "L", R: 7 }, F14: { shape: "L", R: 8 },
+});
+
+/** The F arm at a grid point. */
+export function gridArmOf(at: Step5Grid): Step5bArmId {
+  const hit = Object.entries(STEP5_GRID).find(([, g]) => (g.shape === "S" && at.shape === "S" ? g.theta === at.theta : g.shape === "L" && at.shape === "L" ? g.R === at.R : false));
+  if (hit === undefined) throw new RangeError(`arms: ${JSON.stringify(at)} is not a 5b grid point`);
+  return hit[0] as Step5bArmId;
+}
+
+/** The offsets a set of read-system leaf patches makes (proposed less current), 0 for a system with none. */
+export function offsetsOfLeaves(leaves: readonly TunablePatch[]): ReadSystemOffsets {
+  const out: Record<string, number> = { HALF_FIELD: 0, FULL_FIELD: 0, CONCEPT: 0 };
+  for (const l of leaves) {
+    const m = /^qb\.readSystem\.(HALF_FIELD|FULL_FIELD|CONCEPT)\.budgetDeltaSeconds$/.exec(l.tunableId);
+    if (m === null) throw new EngineRulesError(`arms: ${l.tunableId} is not one of the fit's three dials`);
+    out[m[1]!] = Number(l.proposedValue) - Number(l.currentValue);
+  }
+  return out as ReadSystemOffsets;
+}
+
+/** The grid point a step-5 overlay's block clock is at. */
+export function gridOfOverlay(o: PocketOverlay): Step5Grid {
+  if (o.beatClock !== undefined) return { shape: "S", theta: o.beatClock.thetaSeconds };
+  if (o.repClock !== undefined) return { shape: "L", R: o.repClock.fullExpressionSeconds };
+  throw new EngineRulesError("arms: a step-5 overlay with no block clock");
+}
+
+/** This build's recorded step-5 literals as the arms read them (none until the fit and the selection commits). */
+export function recordedStep5(): Step5Records {
+  const fitted = POCKET_1_S5A_LEAVES === undefined ? undefined : offsetsOfLeaves(POCKET_1_S5A_LEAVES);
+  if (fitted === undefined || POCKET_1_S5B_OVERLAY === undefined) return fitted === undefined ? {} : { fitted };
+  const at = gridOfOverlay(POCKET_1_S5B_OVERLAY);
+  return { fitted, selection: { at, restampOf: gridArmOf(at) } };
+}
+
+/** The bench parts of E2 to E8 and E9, E10 (plan §5.1's table). */
+const EP = (on: readonly CleanBenchPart[], resetSeconds?: number): CleanBenchParts => ({ on, ...(resetSeconds === undefined ? {} : { resetSeconds }) });
+const CHECKLIST: readonly CleanBenchPart[] = ["d23", "move", "bump", "breakOut", "d23OnRun"];
+const S5A_GRADED = ["s5a.cleanScramble", "s5a.completion", "s5a.int"] as const;
+const S5A_REPORTED = ["s5a.release", "s5a.under1", "s5a.over35", "s5a.cleanOuts", "s5a.checkdown", "s5a.laterRead", "s5a.nobodyOpen", "s5a.removedClass", "s5a.cleanThrowaway", "s5a.intLeague"] as const;
+const S5B_GRADED = ["s5b.sack", "s5b.hitOrSack", "s5b.release", "s5b.clockExpired", "s5b.pressure", "mr.bin20.raw", "mr.unblockedPressures", "mr.unblockedShare"] as const;
+const S5B_REPORTED = ["s5b.binsTwiceFtn", "s5b.quick", "s5b.standIn", "mr.unblockedMen"] as const;
+
+/** Every step-5 arm's shared league settings: step 4's design (S with the window, Half and Follows, must act per rusher, step 3's and step 4's blocks). */
+const S5_COMMON = { clock: S(true), patchSets: ["HALF", "FOLLOWS"] as PatchSetName[], forcing: "PER_RUSHER" as ForcingRule, step3: S3_BLOCKS, step4: S4_BLOCKS, seedSet: 1 as SeedSet, pricing: false };
+
+const bench = (id: Step5aArmId, what: string, role: string, rules: OverlayRules | Step5Rules, parts: CleanBenchParts | undefined, fitted: boolean, base: ArmId | undefined, graded: readonly string[] = [], reported: readonly string[] = []): Step5ArmDef => ({
+  ...S5_COMMON, id, what, role, rules, ...(base === undefined ? {} : { base }), graded: [...graded], reported: [...reported], step5: { kind: "bench", ...(parts === undefined ? {} : { parts }), fitted },
+});
+const grid = (id: Step5bArmId): Step5ArmDef => {
+  const at = STEP5_GRID[id]!;
+  const where = at.shape === "S" ? `S theta ${String(at.theta)}` : `L R ${String(at.R)}`;
+  return {
+    ...S5_COMMON, ...(at.shape === "L" ? { clock: L(at.R) } : {}), id, rules: POCKET_1_S5A_RULES,
+    what: id === "F5" ? `pocket-1.s5a itself (${where})` : `pocket-1.s5a at ${where}`,
+    role: "a 5b grid point (the first pass)", base: id === "F5" ? "D1" : "F5", graded: id === "F5" ? [...GUARD] : [], reported: [],
+    step5: { kind: "league", at, rules: POCKET_1_S5A_RULES },
+  };
+};
+
+/**
+ * Step 5's arms (plan §5.1, §5.2), row by row. E0 to E10 on the clean bench (both leagues, both seed
+ * sets); F1 to F14 the 5b grid on the league; F0 the winner restamped `pocket-1.s5b`; G1 and G2 F0
+ * with C15's band edges and with C11's reading (c). `base` is AM-8's map where it names one (E9 on
+ * E0, F5 on D1, F0 on F5) and otherwise the arm each alone arm is priced against (plan §5.1's role
+ * column). Built by `buildStep5Arm`, never by `build`; refused by name while its record is out
+ * (`step5ArmRefusal`).
+ */
+export const STEP5_ARM_DEFS: readonly Step5ArmDef[] = deepFreeze([
+  bench("E0", "step 4's build on the clean bench (cleanBenchTunablesS4)", "base; guard base; played fresh and twice", POCKET_1_S4_RULES, undefined, false, undefined),
+  bench("E1", "the fitted deltas alone (pocket-1.s4 with leaf patches)", "the count alone", POCKET_1_S4_RULES, undefined, true, "E0"),
+  bench("E2", "the drop floor alone", "the floor alone", POCKET_1_S5A_RULES, EP(["floor"]), false, "E0"),
+  bench("E3", "D23 alone", "item b alone", POCKET_1_S5A_RULES, EP(["d23"]), false, "E0"),
+  bench("E4", "the clean move alone (climb, restart, reset 1.0), no bump", "item d alone", POCKET_1_S5A_RULES, EP(["move"]), false, "E0"),
+  bench("E5", "E4 with the bump", "the bump's price (E5 - E4)", POCKET_1_S5A_RULES, EP(["move", "bump"]), false, "E4"),
+  bench("E6", "the break-out with D23 on the run; D23 in the pocket off", "item e alone", POCKET_1_S5A_RULES, EP(["breakOut", "d23OnRun"]), false, "E0"),
+  bench("E7", "the checklist joint, today's deltas, no floor", "checklist joint", POCKET_1_S5A_RULES, EP(CHECKLIST), false, "E0"),
+  bench("E8", "E7 with the floor", "the fit's base build", POCKET_1_S5A_RULES, EP(CLEAN_BENCH_PARTS), false, "E7"),
+  bench("E9", "E8 with the fitted deltas: pocket-1.s5a on the bench", "graded; guard pair with E0", POCKET_1_S5A_RULES, EP(CLEAN_BENCH_PARTS), true, "E0", [...S5A_GRADED, ...GUARD], S5A_REPORTED),
+  bench("E10", "E9 with no reset (resetSeconds 0)", "the reset alone (D33)", POCKET_1_S5A_RULES, EP(CLEAN_BENCH_PARTS, 0), true, "E9", [], ["s5a.reset"]),
+  {
+    ...S5_COMMON, id: "F0", rules: POCKET_1_S5B_RULES, what: "the selection's winner restamped pocket-1.s5b (b 5)", role: "graded (AM-10 s5b.arm)",
+    base: "F5", graded: [...S5B_GRADED, ...GUARD], reported: [...S5B_REPORTED], step5: { kind: "league", at: "selection", rules: POCKET_1_S5B_RULES },
+  },
+  ...(["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14"] as const).map(grid),
+  {
+    ...S5_COMMON, id: "G1", rules: POCKET_1_S5B_RULES, patchSets: ["HALF", "FOLLOWS", "BAND_EDGES"], what: "F0 with C15's band edges", role: "information, prices the miss rule's option A; never graded",
+    base: "F0", graded: [], reported: [], step5: { kind: "league", at: "selection", rules: POCKET_1_S5B_RULES, extra: "BAND_EDGES" },
+  },
+  {
+    ...S5_COMMON, id: "G2", rules: POCKET_1_S5B_RULES, step3: { freeRun: freeRunWith({ reading: "C" }), climbLane: POCKET_1_S3_CLIMB_LANE }, what: "F0 with C11's reading (c)",
+    role: "information, prices the miss rule's option C; never graded", base: "F0", graded: [], reported: [], step5: { kind: "league", at: "selection", rules: POCKET_1_S5B_RULES, extra: "READING_C" },
+  },
+] satisfies readonly Step5ArmDef[]);
+
+/** Step 5's definition of an arm (built or not), or `undefined` for any other id. */
+export function step5ArmDef(id: ArmId): Step5ArmDef | undefined {
+  return STEP5_ARM_DEFS.find((d) => d.id === id);
+}
+
+/** The block clock's overlay at a grid point (`step5OverlayAt`; at S theta 11 it is `POCKET_1_S5A_OVERLAY`'s value). */
+export function step5OverlayOfGrid(at: Step5Grid): PocketOverlay {
+  if (at.shape === "S") return step5OverlayAt({ beatClock: { ...POCKET_1_S5A_OVERLAY.beatClock!, thetaSeconds: at.theta } });
+  return step5OverlayAt({ repClock: { fullExpressionSeconds: at.R } });
+}
+
+/**
+ * Builds one step-5 arm from its definition and the records it waits on (plan §5): a bench arm by
+ * `cleanBenchTunablesS5`, a league arm by `step5Bundle` with the fitted deltas as leaves on the base;
+ * checked by `checkStamp` under its own rules name. Refused (by `step5ArmRefusal`'s message) when a
+ * record it needs is not given. Exported as a test seam: a test builds the whole step-5 table with a
+ * fit and a selection of its own (`step5ArmsWith`); the build reads its recorded literals.
+ */
+export function buildStep5Arm(def: Step5ArmDef, records: Step5Records): Arm {
+  const refusal = step5ArmRefusal(def.id, records);
+  if (refusal !== undefined) throw new Error(`arms: ${refusal}: nothing plays it`);
+  const r = def.step5;
+  const offsets = records.fitted ?? { HALF_FIELD: 0, FULL_FIELD: 0, CONCEPT: 0 };
+  let tunables: Tunables;
+  let patches: readonly TunablePatch[];
+  if (r.kind === "bench") {
+    const used = r.fitted ? offsets : { HALF_FIELD: 0, FULL_FIELD: 0, CONCEPT: 0 };
+    tunables = cleanBenchTunablesS5(r.parts, used);
+    patches = readSystemDeltaLeaves(used, POCKET_1_S2_LEAVES.reduce(applyTunablePatch, DEFAULT_TUNABLES));
+  } else {
+    const at = r.at === "selection" ? records.selection!.at : r.at;
+    let overlay = step5OverlayOfGrid(at);
+    if (r.extra === "READING_C") {
+      const freeRun = def.step3?.freeRun;
+      if (freeRun === undefined || def.step3?.lateBlock !== undefined) throw new EngineRulesError(`arm ${def.id}: reading (c) carries the free-run block and no late block`);
+      overlay = deepFreeze({ ...overlay, blitzPickup: { freeRun } });
+    }
+    const leaves = [...readSystemDeltaLeaves(offsets), ...(r.extra === "BAND_EDGES" ? BAND_EDGES : [])];
+    tunables = step5Bundle(r.rules, leaves, overlay);
+    patches = leaves;
+  }
+  checkStamp(tunables, def.rules, `arm ${def.id}`);
+  const digest = overlayDigestOf(tunables);
+  const stamped = tunables.engineRules?.overlayDigest;
+  return Object.freeze({
+    ...def,
+    tunables,
+    digest,
+    ...(stamped === undefined ? {} : { overlayDigest: stamped }),
+    tunablesDigest: stableDigest(tunables),
+    patches: Object.freeze([...patches]),
+  });
+}
+
+/**
+ * The step-5 arms `records` define, in `STEP5_ARM_DEFS`' order, checked under O28 as amended at step
+ * 5: distinct by (rules name, dials) among themselves and against `others` (steps 1 to 4's), and F0's
+ * dials equal its grid arm's (`restampOf`, R-9), the one pair that shares dials. A test seam
+ * (`step5ArmsWith`); the build's table is `step5Table()`.
+ */
+export function step5ArmsWith(records: Step5Records, others: readonly Arm[] = []): { readonly arms: ReadonlyMap<ArmId, Arm>; readonly byDigest: ReadonlyMap<string, readonly Arm[]>; readonly restampOf?: Step5bArmId } {
+  const arms = new Map<ArmId, Arm>();
+  for (const def of STEP5_ARM_DEFS) if (step5ArmRefusal(def.id, records) === undefined) arms.set(def.id, buildStep5Arm(def, records));
+  const all = [...others, ...arms.values()];
+  for (const arm of arms.values()) {
+    const seen = all.find((a) => a !== arm && a.digest === arm.digest && a.rules === arm.rules);
+    if (seen !== undefined) throw new Error(`arms: ${arm.id} and ${seen.id} have the same rules ${arm.rules} and the same dials ${arm.digest}; every arm is distinct by (rules name, dials) (O28 as amended at step 5)`);
+  }
+  const restampOf = records.selection?.restampOf;
+  const f0 = arms.get("F0");
+  if (f0 !== undefined && restampOf !== undefined) {
+    const grid = arms.get(restampOf);
+    if (grid === undefined || grid.digest !== f0.digest) throw new Error(`arms: F0 restamps ${restampOf}, but its dials ${f0.digest} are not ${restampOf}'s ${String(grid?.digest)} (R-9)`);
+  }
+  const byDigest = new Map<string, Arm[]>();
+  for (const arm of arms.values()) if (arm.overlayDigest !== undefined) byDigest.set(arm.overlayDigest, [...(byDigest.get(arm.overlayDigest) ?? []), arm]);
+  return { arms, byDigest, ...(restampOf === undefined ? {} : { restampOf }) };
+}
+
+let fiveTable: ReturnType<typeof step5ArmsWith> | undefined;
+
+/** This build's step-5 arms (E0 to E10 and F1 to F14 since the fit is recorded; F0, G1 and G2 wait on the selection), built once. */
+function step5Table(): ReturnType<typeof step5ArmsWith> {
+  if (fiveTable !== undefined) return fiveTable;
+  const t = armTable();
+  fiveTable = step5ArmsWith(recordedStep5(), [...t.arms.values(), ...t.proofs.values()]);
+  return fiveTable;
+}
+
+/** The grid arm F0 restamps (R-9), once the selection is recorded. */
+export function restampOf(id: ArmId): ArmId | undefined {
+  return id === "F0" ? step5Table().restampOf : undefined;
+}
+
+/** The step-5 arms this build defines, in `STEP5_ARM_DEFS`' order. */
+export function step5Arms(): readonly Arm[] {
+  return [...step5Table().arms.values()];
+}
+
+// --- step 6's arms (plan §5; AM-12; K1, plan §3.2) ---------------------------------------------------
+
+/**
+ * How a step-6 arm's tunables are built (plan §5):
+ *  - `league`: `step6Bundle` with the outs block of `parts`: F5's tree (`pocket-1.s5a` on the league,
+ *    S theta 11 with the push window, the 5a fit's deltas) plus those parts, stamped `pocket-1.s6`;
+ *  - `bench`: `cleanBenchTunablesS6` with `parts`: E9's tree (step 5a's build on the clean bench) plus
+ *    those parts, stamped `pocket-1.s6`.
+ * `otherStart` plays the scramble start other than the graded one (H2L and HB2L, information only);
+ * `ratings` patches the league rosters before play, both leagues (H13 to H15, the probes); `mirror`
+ * plays the game with LEFT and RIGHT swapped on every call both callers make (H0M,
+ * `RunGameInput.mirror`).
+ */
+export interface Step6Recipe {
+  readonly kind: "league" | "bench";
+  /** The parts of the outs block the arm turns on (`OUTS_PARTS`), in that list's order. */
+  readonly parts: readonly OutsPart[];
+  readonly otherStart?: true;
+  readonly ratings?: readonly RatingOverride[];
+  readonly mirror?: true;
+}
+
+export interface Step6ArmDef extends Omit<ArmDef, "id" | "rules" | "waitsOn"> {
+  readonly id: Step6ArmId;
+  readonly rules: Step6Rules;
+  readonly base: ArmId;
+  readonly step6: Step6Recipe;
+}
+
+/** A built step-6 arm: an `Arm` with its recipe, the options its outs block was built under, its ratings' digest and its mirror. */
+export interface Step6Arm extends Arm {
+  readonly id: Step6ArmId;
+  readonly rules: Step6Rules;
+  readonly step6: Step6Recipe;
+  /** The options of the owner's three questions the outs block was built under, as played: the given ones, with the other scramble start on H2L and HB2L. */
+  readonly outsOptions: OutsOptions;
+  /** `ratingOverridesDigest(step6.ratings)`: "none" but on the probes, whose records carry it (plan §5.1, §8.2 R-1). */
+  readonly ratingOverridesDigest: string;
+  /** Whether the arm is played mirrored (H0M). */
+  readonly mirror: boolean;
+}
+
+/** H0's graded and structural clauses, in the filing's order (plan §6.1's "arm read" column), then the guard (AM-12: H0 against F5). */
+const S6_H0_GRADED = [
+  "s6.pressuredThrowaway", "s6.falsifier.pressuredThrowaway", "s6.throwaways", "s6.failedScrambles", "s6.horizonSacks", "s6.oneEscape", "s6.behindLine",
+  "s6.cleanOutOfPocket", "s6.contactsInOut", "s6.readersAgree", "s6.oneEscapeClean", "s6.falsifiers",
+] as const;
+/** H0's reported clauses, in the filing's order. */
+const S6_H0_REPORTED = [
+  "s6.drillShare", "s6.onTheRun.cleanCompletion", "s6.onTheRun.cleanInt", "s6.onTheRun.pressuredCompletion", "s6.onTheRun.pressuredInt",
+  "s6.mobilityThirds", "s6.sackerShift.offBall", "s6.sackerShift.interior",
+] as const;
+
+/**
+ * The probes' rating overrides (plan §5.1; AM-13's `probes` as drafted in `filing.md`): H13 and H14
+ * set every quarterback's Mobility to 40 and to 90 (the filed probe's values, `s6.mobilityProbe`,
+ * ADR:1075), and H15 raises every defender's Speed by 10 (CHOSEN, plan §5.1), capped at 99, the
+ * rating scale's top, by the registry's clamp. "Every quarterback" is each side's quarterback in the
+ * personnel, the man who drops back (role QB, both sides; CHOSEN), and "every defender" every man in
+ * the defense's personnel, coverage included (role DEFENSE; CHOSEN, plan §5.1).
+ */
+export const STEP6_PROBE_RATINGS: Readonly<Record<"H13" | "H14" | "H15", readonly RatingOverride[]>> = deepFreeze({
+  H13: [{ attr: "mobility", target: { kind: "ROLE", role: "QB", side: "BOTH" }, change: { op: "SET", value: 40 } }],
+  H14: [{ attr: "mobility", target: { kind: "ROLE", role: "QB", side: "BOTH" }, change: { op: "SET", value: 90 } }],
+  H15: [{ attr: "speed", target: { kind: "ROLE", role: "DEFENSE", side: "BOTH" }, change: { op: "ADD", delta: 10 } }],
+} satisfies Record<"H13" | "H14" | "H15", readonly RatingOverride[]>);
+
+/**
+ * The funnel (plan §5.3; AM-13 files the order before any arm), rung by rung on the clean bench: E9,
+ * then HB3 (the cap), HF1 (+ the deadline pick), HF2 (+ no late horizon sack), HF3 (+ direction, the
+ * side-aware catch and the caught escape as contact), HF4 (+ the drill and the side-aware drill), HF5
+ * (+ pursuit), then HB0 (+ the throwaway rule, the start and the scoring marker), each rung's parts the
+ * one before's and the parts it `adds`. HB0's are every part, so the funnel ends at step 6's bench
+ * build; both scramble counts are read on every rung, so the scoring's share is read at each.
+ */
+export const STEP6_FUNNEL: readonly { readonly id: "E9" | Step6ArmId; readonly adds: readonly OutsPart[] }[] = deepFreeze([
+  { id: "E9", adds: [] },
+  { id: "HB3", adds: ["escapeCap"] },
+  { id: "HF1", adds: ["deadlinePick"] },
+  { id: "HF2", adds: ["noLateHorizonSack"] },
+  { id: "HF3", adds: ["direction", "sideCatch", "caughtAsContact"] },
+  { id: "HF4", adds: ["drill", "drillBySide"] },
+  { id: "HF5", adds: ["pursuit"] },
+  { id: "HB0", adds: ["throwawayRule", "scrambleStart", "failedScrambleSack"] },
+] satisfies readonly { readonly id: "E9" | Step6ArmId; readonly adds: readonly OutsPart[] }[]);
+
+/** Parts in `OUTS_PARTS`' order (plan §1.2), each once. */
+const inPartOrder = (parts: readonly OutsPart[]): readonly OutsPart[] => OUTS_PARTS.filter((p) => parts.includes(p));
+
+/** A funnel rung's parts: every part the rungs up to it add (`STEP6_FUNNEL`). */
+function funnelPartsOf(id: Step6ArmId): readonly OutsPart[] {
+  const at = STEP6_FUNNEL.findIndex((r) => r.id === id);
+  if (at < 0) throw new RangeError(`arms: ${id} is not a rung of step 6's funnel`);
+  return inPartOrder(STEP6_FUNNEL.slice(0, at + 1).flatMap((r) => r.adds));
+}
+
+/** Every step-6 arm's shared settings: step 5's (step 4's design on the clock S with the window, `S5_COMMON`), stamped `pocket-1.s6`. */
+const S6_COMMON = { ...S5_COMMON, rules: POCKET_1_S6_RULES as Step6Rules };
+
+/** One step-6 arm's row: its id, what it plays, its role, its parts, its base, its clauses and what else its recipe carries. */
+type Step6Row = [
+  id: Step6ArmId, what: string, role: string, parts: readonly OutsPart[], base: ArmId,
+  graded?: readonly string[], reported?: readonly string[], extra?: Pick<Step6Recipe, "otherStart" | "ratings" | "mirror">,
+];
+const s6Arm = (kind: Step6Recipe["kind"], ...[id, what, role, parts, base, graded = [], reported = [], extra = {}]: Step6Row): Step6ArmDef => ({
+  ...S6_COMMON, id, what, role, base, graded: [...graded], reported: [...reported], step6: { kind, parts: inPartOrder(parts), ...extra },
+});
+const league = (...row: Step6Row): Step6ArmDef => s6Arm("league", ...row);
+const onBench = (...row: Step6Row): Step6ArmDef => s6Arm("bench", ...row);
+
+const EVERY_PART = OUTS_PARTS;
+const ONE_ESCAPE = ["s6.oneEscape", "s6.oneEscapeClean"] as const;
+const AGREE = ["s6.readersAgree"] as const;
+
+/**
+ * Step 6's arms (plan §5.1, §5.2, §5.3), row by row, in `STEP6_ARM_IDS`' order. On the league (base
+ * F5 unless the plan marks another): H0 (`pocket-1.s6`, every part; AM-12's guard pair with F5), H1 to
+ * H12 (each part alone, with what it needs: the side-aware catch and the side-aware drill with
+ * direction, the side-aware drill with the drill), the probes H13 to H15 (H0 on patched rosters:
+ * H14 is read against H13, H15 against H0), H2L (H0 with the other scramble start) and H0M (H0
+ * mirrored). On the clean bench (base E9): HB0 (every part), HB2 to HB5, HB7 and HB9 to HB12 (as H2 to
+ * H12), HBN (the parts that cannot act on the bench, a proof: hence no HB1, HB6 or HB8), HB2L (HB0 with
+ * the other start) and the funnel's rungs HF1 to HF5 (`STEP6_FUNNEL`), each on the rung before. Each
+ * arm's clauses are plan §6.1's "arm read" column: a graded or structural clause read on the arm is
+ * in `graded` (a structural one is a test of the stream, as `s4.sackCredit` on D1), a reported one,
+ * and `s6.drillArms` (printed, nothing predicted, as `s5a.reset` on E10), in `reported`; only H0
+ * carries the guard. Built by `buildStep6Arm` under the owner's three answers (the recommended options
+ * by default), never by `build` or `armById`; refused while a petition its tree needs is out
+ * (`step6ArmRefusal`).
+ */
+export const STEP6_ARM_DEFS: readonly Step6ArmDef[] = deepFreeze([
+  league("H0", "pocket-1.s6 on the league: F5 with every part of the outs block (plan §2.1 to §2.12)", "graded arm; guard pair H0 against F5 (AM-12)", EVERY_PART, "F5", [...S6_H0_GRADED, ...GUARD], S6_H0_REPORTED),
+  league("H1", "F5 with the real throwaway rule alone (plan §2.1)", "alone", ["throwawayRule"], "F5"),
+  league("H2", "F5 with the scramble start alone, the graded one (plan §2.2)", "alone; carries no marker", ["scrambleStart"], "F5", ["s6.behindLine", ...AGREE]),
+  league("H3", "F5 with the escape cap and the spent checklist alone (plan §2.3)", "alone", ["escapeCap"], "F5", ONE_ESCAPE),
+  league("H4", "F5 with pursuer speed and mobility's weight alone (plan §2.4)", "alone", ["pursuit"], "F5"),
+  league("H5", "F5 with no late horizon sack alone (plan §2.5)", "alone", ["noLateHorizonSack"], "F5", ["s6.horizonSacks"]),
+  league("H6", "F5 with the escape direction alone (plan §2.6)", "alone; streams equal F5's but for PLAY_START and direction", ["direction"], "F5"),
+  league("H7", "F5 with the side-aware catch, with direction (plan §2.6, §2.7)", "alone; s6.sideAwareCatch", ["direction", "sideCatch"], "F5", [], ["s6.sideAwareCatch"]),
+  league("H8", "F5 with the caught escape as contact alone: today's catcher, no cap (plan §2.8)", "alone; s6.caughtAsContact", ["caughtAsContact"], "F5", [], ["s6.caughtAsContact"]),
+  league("H9", "F5 with the drill's fresh rep alone (plan §2.9)", "alone; s6.drillArms", ["drill"], "F5", [], ["s6.drillArms"]),
+  league("H10", "F5 with the side-aware drill, with direction and the drill (plan §2.6, §2.9, §2.10)", "alone; s6.drillArms", ["direction", "drill", "drillBySide"], "F5", [], ["s6.drillArms"]),
+  league("H11", "F5 with the deadline pick alone: run or throw it away at the deadline (plan §2.11)", "alone; s6.drillArms", ["deadlinePick"], "F5", [], ["s6.drillArms"]),
+  league("H12", "F5 with the rescoring alone: the scoring marker only (plan §2.12)", "s6.rescoring; streams equal F5's but for PLAY_START", ["failedScrambleSack"], "F5", ["s6.rescoring", "s6.falsifier.rescoring", ...AGREE]),
+  league("H13", "H0 with every quarterback's Mobility 40", "probe; the base of the Mobility probe", EVERY_PART, "H0", AGREE, [], { ratings: STEP6_PROBE_RATINGS.H13 }),
+  league("H14", "H0 with every quarterback's Mobility 90", "probe; s6.mobilityProbe.* read H14 against H13", EVERY_PART, "H13", ["s6.mobilityProbe.p2s", "s6.mobilityProbe.scrambles", ...AGREE], [], { ratings: STEP6_PROBE_RATINGS.H14 }),
+  league("H15", "H0 with every defender's Speed +10 (capped at 99)", "probe; s6.pursuerProbe reads H15 against H0", EVERY_PART, "H0", ["s6.pursuerProbe", ...AGREE], [], { ratings: STEP6_PROBE_RATINGS.H15 }),
+  league("H2L", "H0 with the other scramble start", "information only", EVERY_PART, "H0", AGREE, [], { otherStart: true }),
+  league("H0M", "H0 played mirrored (mirror: true, C1's seam)", "s6.mirror reads H0M against H0", EVERY_PART, "H0", [...AGREE, "s6.mirror"], [], { mirror: true }),
+  onBench("HB0", "pocket-1.s6's parts on the clean bench: E9 with every part", "the bench's step-6 build; the funnel's last rung (plan §5.3)", funnelPartsOf("HB0"), "E9", ["s6.horizonSacks", "s6.oneEscape", "s6.behindLine", ...AGREE, "s6.oneEscapeClean"]),
+  onBench("HB2", "E9 with the scramble start alone, the graded one (as H2)", "alone; carries no marker", ["scrambleStart"], "E9", ["s6.behindLine", ...AGREE]),
+  onBench("HB3", "E9 with the escape cap and the spent checklist alone (as H3)", "alone; the funnel's first rung (plan §5.3)", funnelPartsOf("HB3"), "E9", ONE_ESCAPE),
+  onBench("HB4", "E9 with pursuer speed and mobility's weight alone (as H4)", "alone", ["pursuit"], "E9"),
+  onBench("HB5", "E9 with no late horizon sack alone (as H5)", "alone", ["noLateHorizonSack"], "E9", ["s6.horizonSacks"]),
+  onBench("HB7", "E9 with the side-aware catch, with direction (as H7)", "alone", ["direction", "sideCatch"], "E9"),
+  onBench("HB9", "E9 with the drill's fresh rep alone (as H9)", "alone", ["drill"], "E9"),
+  onBench("HB10", "E9 with the side-aware drill, with direction and the drill (as H10)", "alone", ["direction", "drill", "drillBySide"], "E9"),
+  onBench("HB11", "E9 with the deadline pick alone (as H11)", "alone", ["deadlinePick"], "E9"),
+  onBench("HB12", "E9 with the rescoring alone: the scoring marker only (as H12)", "alone", ["failedScrambleSack"], "E9", AGREE),
+  onBench(
+    "HBN", "E9 with the parts that cannot act on the bench: the real throwaway rule, direction and the caught escape as contact with today's catcher (plan §2.1, §2.6, §2.8)",
+    "a proof: replays E9's dice exactly, streams equal E9's but for PLAY_START and direction", ["throwawayRule", "direction", "caughtAsContact"], "E9",
+  ),
+  onBench("HB2L", "HB0 with the other scramble start", "information only", EVERY_PART, "HB0", AGREE, [], { otherStart: true }),
+  onBench("HF1", "HB3 with the deadline pick (the funnel's second rung)", "the funnel (plan §5.3)", funnelPartsOf("HF1"), "HB3", ONE_ESCAPE),
+  onBench("HF2", "HF1 with no late horizon sack (the funnel's third rung)", "the funnel (plan §5.3)", funnelPartsOf("HF2"), "HF1", ["s6.horizonSacks", ...ONE_ESCAPE]),
+  onBench("HF3", "HF2 with direction, the side-aware catch and the caught escape as contact (the funnel's fourth rung)", "the funnel (plan §5.3)", funnelPartsOf("HF3"), "HF2", ["s6.horizonSacks", ...ONE_ESCAPE]),
+  onBench("HF4", "HF3 with the drill and the side-aware drill (the funnel's fifth rung)", "the funnel (plan §5.3)", funnelPartsOf("HF4"), "HF3", ["s6.horizonSacks", ...ONE_ESCAPE]),
+  onBench("HF5", "HF4 with pursuit (the funnel's sixth rung; HB0 adds the throwaway rule, the start and the scoring marker)", "the funnel (plan §5.3)", funnelPartsOf("HF5"), "HF4", ["s6.horizonSacks", ...ONE_ESCAPE]),
+] satisfies readonly Step6ArmDef[]);
+
+/** Step 6's definition of an arm, or `undefined` for any other id. */
+export function step6ArmDef(id: string): Step6ArmDef | undefined {
+  return STEP6_ARM_DEFS.find((d) => d.id === id);
+}
+
+/**
+ * What each petition step 6's arms wait on puts in contracts (`petitions.md`; `guardian-2.md`): P9 to
+ * P12 for every tree carrying the outs block, P20 for the caught escape as contact, P21 for its unseen
+ * answer.
+ */
+const STEP6_PETITION_SUBJECTS: Readonly<Record<Step6Petition, string>> = Object.freeze({
+  P9: "the OUT_OF_POCKET throwaway cause",
+  P10: "THROWAWAY.outsideTackleBox",
+  P11: "QB_DECISION.direction",
+  P12: "the scramble_drill CHECK",
+  P20: "QB_HIT.contactSeconds on a caught escape",
+  P21: "QB_HIT.seen unseen on a catch from a block",
+});
+
+/** "A", "A and B", "A, B and C". */
+const andList = (items: readonly string[]): string => (items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]!}`);
+
+/**
+ * The petitions a step-6 arm's tree waits on under `options`, in `STEP6_PETITION_NAMES`' order (plan
+ * §1.2; `checkStamp`'s `step6Refusal`): P9, P10, P11 and P12 for every arm (each carries the outs
+ * block); P20 when the arm turns on the caught escape as contact; P21 when it does and the `seen`
+ * option is the unseen one. `undefined` for an id that is not a step-6 arm.
+ */
+export function step6ArmPetitions(id: string, options: OutsOptions = RECOMMENDED_OUTS_OPTIONS): readonly Step6Petition[] | undefined {
+  const def = step6ArmDef(id);
+  if (def === undefined) return undefined;
+  const caught = def.step6.parts.includes("caughtAsContact");
+  return STEP6_PETITION_NAMES.filter((p) => (p === "P20" ? caught : p === "P21" ? caught && options.seen === "UNSEEN_IF_UNREGISTERED" : true));
+}
+
+/**
+ * Why a step-6 arm cannot be built, or `undefined` when it can (and for any other id): a petition its
+ * tree waits on (`step6ArmPetitions`) is not in contracts, so `checkStamp` refuses its outs block
+ * before any game (ADR-089 step 6, plan §1.2). Every step-6 arm is defined in this build (plan §5).
+ * P9 to P12 and P20 are in contracts since the step-6 lift, so with the flags none waits under the
+ * "seen" answer; under the "unseen" one an arm with the caught escape as contact waits on P21, which
+ * waits on the owner's typed yes and its contracts commit, then its lift. Even with every petition
+ * in, nothing plays a step-6 arm before step 6's gate opens
+ * (`step6.ts`, plan §10.3), and only the step-6 harness builds one (`buildStep6Arm`), never `armById`.
+ * `petitions` is a test's own set and `options` the owner-question options (default: the flags, the
+ * recommended options).
+ */
+export function step6ArmRefusal(id: string, petitions: Step6Petitions = {}, options: OutsOptions = RECOMMENDED_OUTS_OPTIONS): string | undefined {
+  const needed = step6ArmPetitions(id, options);
+  if (needed === undefined) return undefined;
+  const under = step6PetitionsUnder(petitions);
+  const missing = needed.filter((p) => !under[p]);
+  if (missing.length === 0) return undefined;
+  return (
+    `${id} is one of step 6's arms, defined in this build (ADR-089 step 6, plan §5), and waits on petitions ${andList(needed)} (${andList(needed.map((p) => STEP6_PETITION_SUBJECTS[p]))}): ` +
+    `its outs block is refused before any game until the owner's typed yes to each and contracts-guardian's review land their text in contracts (not yet: ${missing.join(", ")}); ` +
+    "nothing plays it before step 6's gate opens (step6.ts, plan §10.3)"
+  );
+}
+
+/** What `armById` says of a step-6 arm whose petitions are in: only the step-6 harness builds one. */
+export function step6HarnessOnly(id: Step6ArmId): string {
+  return `${id} is one of step 6's arms, built only by the step-6 harness under the owner's three answers as AM-13 files them (buildStep6Arm), never by armById`;
+}
+
+/**
+ * Builds one step-6 arm from its definition (plan §5): a league arm by `step6Bundle` with the outs
+ * block of its parts (F5's tree plus them), a bench arm by `cleanBenchTunablesS6` (E9's tree plus
+ * them), each under `options` (the owner's three answers; the recommended options by default), the
+ * scramble start swapped for the other on H2L and HB2L; checked by `checkStamp` under `pocket-1.s6`
+ * with `petitions`, so with this build's flags (P9 to P12 and P20 in contracts since the step-6 lift)
+ * every step-6 arm builds under the "seen" answer, and under the "unseen" one an arm with the caught
+ * escape as contact is refused before any game (the refusal names P21, `step6ArmRefusal`). Exported as
+ * the harness's and the tests' seam: a test builds an arm with its own petitions
+ * (`STEP6_PETITIONS_GRANTED`, P21 among them), or withholds one to see its refusal.
+ */
+export function buildStep6Arm(def: Step6ArmDef, options: OutsOptions = RECOMMENDED_OUTS_OPTIONS, petitions: StampPetitions = {}): Step6Arm {
+  const refusal = step6ArmRefusal(def.id, petitions, options);
+  if (refusal !== undefined) throw new EngineRulesError(`arms: ${refusal}: nothing plays it`);
+  const r = def.step6;
+  const played: OutsOptions = r.otherStart === true ? Object.freeze({ ...options, scrambleStart: otherScrambleStart(options.scrambleStart) }) : options;
+  const tunables = r.kind === "league" ? step6Bundle(outsBlockOf(r.parts, played)) : cleanBenchTunablesS6(r.parts, played);
+  checkStamp(tunables, def.rules, `arm ${def.id}`, petitions);
+  const digest = overlayDigestOf(tunables);
+  const stamped = tunables.engineRules?.overlayDigest;
+  return Object.freeze({
+    ...def,
+    tunables,
+    digest,
+    ...(stamped === undefined ? {} : { overlayDigest: stamped }),
+    tunablesDigest: stableDigest(tunables),
+    patches: Object.freeze([...(POCKET_1_S5A_LEAVES ?? [])]),
+    outsOptions: Object.freeze({ ...played }),
+    ratingOverridesDigest: ratingOverridesDigest(r.ratings),
+    mirror: r.mirror === true,
+  });
+}
+
+/** An arm's identity at step 6: its rules name, its dials, its rating overrides and its mirror (an arm of steps 1 to 5 has none of the last two). */
+function step6KeyOf(a: Arm): string {
+  const s6 = a as Arm & Partial<Pick<Step6Arm, "ratingOverridesDigest" | "mirror">>;
+  return `${a.rules} ${a.digest} ${s6.ratingOverridesDigest ?? "none"} ${s6.mirror === true ? "mirrored" : "as called"}`;
+}
+
+/**
+ * Every step-6 arm under `options` and `petitions`, in `STEP6_ARM_DEFS`' order, checked distinct by
+ * (rules name, dials, rating overrides, mirror) among themselves and against `others` (O28 as amended
+ * at step 5, keyed also by the probes' overrides and H0M's mirror: H13 to H15 and H0M play H0's dials,
+ * on patched rosters or mirrored, plan §5.1 and §8.2 R-1). With this build's flags it builds every arm
+ * under the "seen" answer and refuses under the "unseen" one (P21 is not in contracts); the step-6
+ * harness builds it under AM-13's answers, and the tests with their own petitions.
+ */
+export function step6ArmsWith(options: OutsOptions = RECOMMENDED_OUTS_OPTIONS, petitions: StampPetitions = {}, others: readonly Arm[] = []): ReadonlyMap<Step6ArmId, Step6Arm> {
+  const arms = new Map<Step6ArmId, Step6Arm>();
+  for (const def of STEP6_ARM_DEFS) arms.set(def.id, buildStep6Arm(def, options, petitions));
+  const all = [...others, ...arms.values()];
+  for (const arm of arms.values()) {
+    const seen = all.find((a) => a !== arm && step6KeyOf(a) === step6KeyOf(arm));
+    if (seen !== undefined) {
+      throw new Error(
+        `arms: ${arm.id} and ${seen.id} have the same rules ${arm.rules}, the same dials ${arm.digest}, the same ratings ${arm.ratingOverridesDigest} and the same mirror; ` +
+          "every step-6 arm is distinct by (rules name, dials, ratings, mirror) (O28 as amended at step 5, with the probes and the mirror)",
+      );
+    }
+  }
+  return arms;
 }

@@ -26,7 +26,12 @@ import {
   SW_TUNABLES,
   S_TUNABLES,
   buildBullRushScenario,
+  PASS_FIXTURES,
 } from "./pocketTunables.js";
+import { P6_IN_CONTRACTS, P7_IN_CONTRACTS, P8_IN_CONTRACTS } from "../src/sim/pocketRules.js";
+import { S4S_TUNABLES } from "./step4Fixtures.js";
+import { withPicture } from "./snapFixtures.js";
+import { S6L_TUNABLES, S6S_TUNABLES, S6_TUNABLES, playS6 } from "./step6Fixtures.js";
 
 describe("determinism (Charter pillar 5)", () => {
   it("same seed produces a byte-identical event stream and identical new state", () => {
@@ -603,6 +608,51 @@ describe("ADR-089 step 1 — pocket-1 determinism", () => {
     expect(sawBeat).toBe(true);
     expect(sawDieless).toBe(true);
   });
+
+  /**
+   * ADR-089 P6's testsAttrs exception, from `pocket-1.s4`: a second arrival (`:contest2`) is one
+   * d100 against a target and reads no rating, so its `testsAttrs` is empty. Keyed by the label,
+   * never by the kind (a rated `:contest` reads the four ratings), and PAIRED with the play's first
+   * contact, a rated `:contest` whose `testsAttrs` is not empty, as ADR-059's landing checklist
+   * requires of any kind added to the exception. Runs once P6, P7 and P8 are in contracts.
+   */
+  it.runIf(P6_IN_CONTRACTS && P7_IN_CONTRACTS && P8_IN_CONTRACTS)(
+    "every CHECK populates testsAttrs under pocket-1.s4, a :contest2 excepted and paired with the play's :contest",
+    () => {
+      let sawContest = 0;
+      let sawContest2 = 0;
+      for (const [, build] of PASS_FIXTURES) {
+        for (let i = 0; i < 40; i++) {
+          const { state, calls } = build();
+          const { events } = simulatePassPlay(state, calls, `audit-s4-${i}`, S4S_TUNABLES);
+          let ratedBefore = false;
+          for (const { event } of events) {
+            if (event.type !== "CHECK") continue;
+            const kind: string = event.payload.checkKind;
+            const label = event.payload.roll?.rngLabel ?? "";
+            if (kind === "arrival_contest" && label.endsWith(":contest2")) {
+              sawContest2 += 1;
+              expect(event.payload.testsAttrs).toEqual([]);
+              expect(event.payload.roll?.modifiers).toEqual([]);
+              expect(event.payload.opposedRoll).toBeUndefined();
+              expect(ratedBefore, `${label}: a second arrival with no rated contact before it`).toBe(true);
+            } else if (kind === "deflection_quality" || kind === "pass_rush_tick" || kind === "pass_rush_beat") {
+              expect(event.payload.testsAttrs).toEqual([]);
+            } else {
+              expect(event.payload.testsAttrs.length, `${kind} ${label}`).toBeGreaterThan(0);
+            }
+            if (kind === "arrival_contest" && label.endsWith(":contest")) {
+              sawContest += 1;
+              ratedBefore = true;
+              expect(event.payload.testsAttrs.length).toBeGreaterThan(0);
+            }
+          }
+        }
+      }
+      expect(sawContest).toBeGreaterThan(0);
+      expect(sawContest2).toBeGreaterThan(0);
+    },
+  );
 });
 
 /**
@@ -643,4 +693,58 @@ describe("ADR-089 step 2 — pocket-1.s2 determinism", () => {
       expect(first.events.length).toBeGreaterThan(1000);
     });
   }
+});
+
+/**
+ * ADR-089 step 6 (step-6 plan §2.13): the whole step, every part on with the recommended answers (the
+ * s5a shapes restamped `pocket-1.s6` with the bundles' block), played through the engine's seam with
+ * step 6's petitions. The same seed gives the same stream, and so the same step-6 records on it (P9 to
+ * P12 are in contracts); a different seed, or the same seed at another play number, gives another
+ * play. A whole game under the block replays byte for byte through the build's own petitions.
+ */
+describe("determinism under the whole of ADR-089 step 6", () => {
+  it("same seed, same stream and records; another seed or play number, another play", () => {
+    const shapes = [[S6_TUNABLES, true], [S6S_TUNABLES, false], [S6L_TUNABLES, false]] as const;
+    let plays = 0;
+    let records = 0;
+    let otherSeed = 0;
+    let otherNumber = 0;
+    for (const [tunables, picture] of shapes) {
+      for (const [, build] of PASS_FIXTURES) {
+        for (let i = 0; i < 10; i++) {
+          const a = build();
+          const b = build();
+          const callsA = picture ? withPicture(a.state, a.calls) : a.calls;
+          const callsB = picture ? withPicture(b.state, b.calls) : b.calls;
+          const first = playS6(a.state, callsA, `s6-determinism-${i}`, tunables);
+          const second = playS6(b.state, callsB, `s6-determinism-${i}`, tunables);
+          expect(JSON.stringify(second.events)).toBe(JSON.stringify(first.events));
+          expect(JSON.stringify(second.records)).toBe(JSON.stringify(first.records));
+          const seedDiffers = playS6(b.state, callsB, `s6-determinism-${i}-other`, tunables);
+          const numberDiffers = playS6({ ...b.state, playNumber: b.state.playNumber + 1 }, callsB, `s6-determinism-${i}`, tunables);
+          if (JSON.stringify(seedDiffers.events) !== JSON.stringify(first.events)) otherSeed += 1;
+          if (JSON.stringify(numberDiffers.events) !== JSON.stringify(first.events)) otherNumber += 1;
+          plays += 1;
+          records += first.records.length;
+        }
+      }
+    }
+    expect(records).toBeGreaterThan(100);
+    expect(otherSeed).toBe(plays);
+    expect(otherNumber).toBe(plays);
+  });
+
+  it("a whole game under pocket-1.s6 (shape S, every part on) replays byte for byte, step 6's records on its stream", () => {
+    const a = buildGameFixture({ seed: "s6-game" });
+    const b = buildGameFixture({ seed: "s6-game" });
+    const first = simulateGame(a.state, a.inputs, a.seed, S6S_TUNABLES);
+    const second = simulateGame(b.state, b.inputs, b.seed, S6S_TUNABLES);
+    expect(JSON.stringify(second.events)).toBe(JSON.stringify(first.events));
+    expect(JSON.stringify(second.statlines)).toBe(JSON.stringify(first.statlines));
+    expect(first.events.length).toBeGreaterThan(1000);
+    const drills = first.events.filter(({ event }) => event.type === "CHECK" && event.payload.checkKind === "scramble_drill").length;
+    const sides = first.events.filter(({ event }) => event.type === "QB_DECISION" && event.payload.direction !== undefined).length;
+    expect(drills).toBeGreaterThan(0);
+    expect(sides).toBeGreaterThan(0);
+  });
 });
