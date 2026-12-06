@@ -6,7 +6,8 @@
  * draft (ADR-086) in the walk. The league year sets the cap, re-signs and tags, lets deals run out,
  * runs free agency and keeps every team under the cap. The draft makes the picks, signs the
  * rookies and turns the year. After each year it measures the money the way OverTheCap counts it,
- * so the numbers can be set against the real league's.
+ * so the numbers can be set against the real league's, and each season it splits the cap at week 1
+ * by kind and size of deal (ADR-085 step 14: the middle class).
  *
  * Reaches franchise through `runSeason`, `buildLeague`, `buildStaff`, `capForecast` and `teamCapTotal`
  * (ADR-078 R1 amendment 3, ADR-085 Q10), and attributes through `generateDraftClass` (ADR-086 R1).
@@ -27,7 +28,7 @@
  * without them.
  */
 import {
-  compareStamps, positionOverall,
+  DEFAULT_LEAGUE_RULES, compareStamps, positionOverall,
   type CalendarStamp, type FranchiseEvent, type PlayerContract, type PlayerId, type PlayerState, type Position, type StaffState,
 } from "@ff/contracts";
 import { buildLeague, buildStaff, capForecast, runSeason, teamCapTotal, type League, type SeasonRun } from "@ff/franchise";
@@ -86,6 +87,12 @@ export interface CapCheckInput {
   /** Each event as the season adds it, with the season's schedule (`runSeason`'s own `onEvent`). Watches only. */
   readonly onEvent?: NonNullable<SeasonInput["onEvent"]>;
   /**
+   * ADR-085 step 14: count each season's cap at week 1 (`capSplit`, kept as `CapYear.weekOne`): one
+   * more day step, after `onDay`'s, that only looks. The cap-check command turns it on. Absent, the
+   * walk's input is as before and no year carries the split.
+   */
+  readonly weekOneSplit?: boolean;
+  /**
    * The coaches, changed at the start of every season (`transformStaff`): for an arm that sets every
    * head coach's depth-chart leanings (`StaffState.lineup`). Switched on, the carousel can seat a new
    * head coach after any season's playoffs, so the walk hands this the people's whole staff again
@@ -105,8 +112,70 @@ export interface CapCheckInput {
    * limbo sweep and `onYear`): what a checkpoint keeps. Watches only; it may throw to end the walk.
    */
   readonly onSeasonEnd?: (season: number, people: SeasonPeople) => void;
+  /**
+   * ADR-085 step 14: how free agency sets prices (`LeagueYearConfig.marketPrices`). Absent or
+   * "calendar", today's market; "offers", the four rules of the design "Free agency: prices from the
+   * offers", with every price read from what men rated like him typically earned on the 2026 market
+   * (`LeagueYearConfig.priceList` "typical"; switched off by default while the middle class is looked at).
+   */
+  readonly marketPrices?: "calendar" | "offers";
+  /** ADR-085 step 14: teams scout veterans by their tape (`LeagueYearConfig.veteranTape`). Absent or false, as before. */
+  readonly veteranTape?: boolean;
+  /** ADR-085 step 15: cut-down day's street market for veterans (`DraftStepsConfig.streetMarket`). Absent or false, as before. */
+  readonly streetMarket?: boolean;
+  /** ADR-085 step 15: veterans on practice squads (`DraftStepsConfig.squadVeterans`). Absent or false, as before. */
+  readonly squadVeterans?: boolean;
+  /** ADR-085 step 13's seasons view, for the league year and the draft (`LeagueYearConfig.aheadSeasons`). Absent or false, as before. */
+  readonly aheadSeasons?: boolean;
+  /**
+   * ADR-085 step 13's view for a man on his rookie deal, for the league year and the draft
+   * (`LeagueYearConfig.aheadRookieDeals`): every team judges him over the seasons his rookie deal has
+   * left when that is longer than its usual years (three at most). Absent or false, as before.
+   */
+  readonly aheadRookieDeals?: boolean;
+  /**
+   * ADR-085 step 14, with "offers" prices: a man's ask comes down only to what the teams that could sign
+   * him would pay (`LeagueYearConfig.asksFromBidders`). Absent or false, as before.
+   */
+  readonly asksFromBidders?: boolean;
+  /**
+   * ADR-085 step 14: the shared medical read on men coming off long injuries, from the walk's seed
+   * (`LeagueYearConfig.medicalRead`, handed to every signing path by `runSeason`). Needs
+   * `players.injuries`. Absent or false, as before.
+   */
+  readonly medicalRead?: boolean;
+  /**
+   * ADR-085 step 14: the medical read's part for men under contract (`MedicalRead.underContract`): a man
+   * his team's doctors do not clear is out at camp and cannot win a place on its 53. Needs `medicalRead`.
+   * Absent or false, as before.
+   */
+  readonly medicalReadUnderContract?: boolean;
+  /**
+   * ADR-085 step 14: the small walk-away, the least each man will sign for, from the walk's seed
+   * (`LeagueYearConfig.lowestPrice` with its CHOSEN rule, handed to every signing path by `runSeason`).
+   * Absent or false, as before.
+   */
+  readonly lowestPrice?: boolean;
+  /**
+   * ADR-085 step 14's camp read (`DraftStepsConfig.campRead`): from camp on, cut-down day and the season's
+   * moves see each man as the team's scouts last graded him, with the spring's draws, made in the season
+   * before's run (`${seed}/${season - 1}`), shrunk by his tape when `veteranTape` is on. Absent or false, as before.
+   */
+  readonly campRead?: boolean;
+  /**
+   * ADR-085 step 15 part 2: injured reserve and the season's signings (`DraftStepsConfig.injuredReserve`),
+   * with the league file's reserve lists on the teams (`StandInOptions.reserve`). Needs `players.injuries`.
+   * Absent or false, as before.
+   */
+  readonly injuredReserve?: boolean;
   /** ADR-096 step 2: fans' and media's mood in the walk (franchise's mood step). Absent or false: none, as before. */
   readonly mood?: boolean;
+  /**
+   * ADR-085 step 14 (calendar): last season's practice squads join the offseason roster on their
+   * reserve/future deals the day the season ends, not at camp (`DraftStepsConfig.futuresAtSeasonEnd`).
+   * Absent, at camp as before.
+   */
+  readonly futuresAtSeasonEnd?: boolean;
 }
 
 /** One position group's share of the money. OverTheCap's groups. */
@@ -121,8 +190,18 @@ export interface CapYear {
   readonly cap: number;
   /** Each team's top-51 total over its own cap (the league's plus its carryover; dead money counted), lowest first. */
   readonly capUse: number[];
-  /** Each team's dead money this league year (dollars), lowest first. */
+  /**
+   * Each team's dead money this league year (dollars), lowest first, as it stands at the end of the walk
+   * before it: the new league year's cuts and void years are in, its cut-down day and its season's cuts
+   * are not yet, so it reads low. `playedYearDead` counts a league year once its season is over.
+   */
   readonly deadMoney: number[];
+  /**
+   * The league year just played (the walk's own season), counted once its season is over: each team's
+   * dead money for it, lowest first, with the new league year's cuts, cut-down day and the season's cuts
+   * all in (ADR-085 step 14). The first walk's year starts with the league file's own dead money.
+   */
+  readonly playedYearDead: { readonly leagueYear: number; readonly cap: number; readonly perTeam: number[] };
   /** What each team carried into this league year (dollars), lowest first. */
   readonly carryover: number[];
   /** Share of all live cap numbers by position group. */
@@ -141,11 +220,74 @@ export interface CapYear {
     newTeam5M: number;
     /** Deals of two years or more with a player's own team (extensions and re-signings). */
     ownTeamMultiYear: number;
+    /**
+     * The same, above the minimum: a year's value over 1.1 times the top of the league year's minimum
+     * salary scale, the line the real count drew (step 14; real about 135 a year, 117 by the table's rows).
+     */
+    ownTeamMultiYearAboveMinimum: number;
   };
   /** Players on each team's books at the end of the year (the 90 in the offseason), lowest first. */
   readonly rosterSizes: number[];
+  /**
+   * The walk's own season (the league year just played) at week 1: each team's men and cap by kind of
+   * deal, a veteran's deal by its size (`capSplit`, ADR-085 step 14). Absent when the walk did not pass week 1.
+   */
+  readonly weekOne?: CapSplit;
+  /** ADR-085 step 15 part 2: the walk's own season's injured reserve, with it on (`reserveCounts`); absent off. */
+  readonly reserve?: ReserveCounts;
   /** Real seconds the year took. */
   readonly seconds: number;
+}
+
+/**
+ * ADR-085 step 15 part 2: a season's injured reserve, a team on average (totals over the teams), from
+ * the run's step events. Real, COUNTED from the weekly rosters, 2019-2024 (`reports/injury-rates.md`):
+ * 12.2 put on it after a regular-season game (2-28 a team) and 5.4 on it at the first game.
+ */
+export interface ReserveCounts {
+  /**
+   * On it at the team's first game: the league file's lists (the first walk only: its men count as
+   * placed before the 53 was set), cut-down day's (out for the season) and the moves after it.
+   */
+  readonly atWeekOne: { readonly file: number; readonly cutdown: number; readonly weekBefore: number };
+  /** Put on it after a regular-season game (as the real count: on it at a later game after a game off it). */
+  readonly placedInSeason: number;
+  /** Put on it after the regular season's last game, in the playoffs. */
+  readonly placedInPlayoffs: number;
+  /** Back from it in the season. */
+  readonly returned: number;
+  /** The players' week's moves from cut-down day on: signings (call-ups, the street, emergencies), waiver claims, men let go. */
+  readonly signed: number;
+  readonly claimed: number;
+  readonly released: number;
+}
+
+/**
+ * `ReserveCounts` for a season's run: the list's moves by day (cut-down day's from the cut-down step, the
+ * rest from the players' week), over `teams` teams; `fileListed` is the men on a list when the season began.
+ */
+export function reserveCounts(run: Pick<SeasonRun, "stepEvents">, season: number, cutdown: CalendarStamp, teams: number, fileListed: number): ReserveCounts {
+  const weekOne: CalendarStamp = { season, phase: "REGULAR_SEASON", week: 1, day: 1 };
+  let cut = 0, before = 0, inSeason = 0, playoffs = 0, returned = 0, signed = 0, claimed = 0, released = 0;
+  for (const { step, envelope: { at, event } } of run.stepEvents ?? []) {
+    if (at.season !== season || compareStamps(at, cutdown) < 0) continue;
+    const week = step === "players:week";
+    if (event.type === "RESERVE_PLACED") {
+      if (compareStamps(at, cutdown) === 0) cut++;
+      else if (compareStamps(at, weekOne) < 0) before++;
+      else if (at.phase === "REGULAR_SEASON") inSeason++;
+      else playoffs++;
+    } else if (!week || at.phase === "OFF_EVAL") continue;
+    else if (event.type === "RESERVE_ACTIVATED") returned++;
+    else if (event.type === "CONTRACT_SIGNED") signed++;
+    else if (event.type === "WAIVER_CLAIMED") claimed++;
+    else if (event.type === "PLAYER_RELEASED") released++;
+  }
+  const a = (n: number) => n / Math.max(1, teams);
+  return {
+    atWeekOne: { file: a(fileListed), cutdown: a(cut), weekBefore: a(before) },
+    placedInSeason: a(inSeason), placedInPlayoffs: a(playoffs), returned: a(returned), signed: a(signed), claimed: a(claimed), released: a(released),
+  };
 }
 
 /** The deals `measure` counts as a veteran's (and the 20-season check's reader with it): no rookie deal, tender, tag or practice squad. */
@@ -165,15 +307,95 @@ export function lastTeams(contracts: readonly PlayerContract[]): Map<string, str
 const live = (c: PlayerContract, season: number) => c.ended === undefined && c.years.some((y) => y.season === season && !y.voidYear);
 const capHit = (c: PlayerContract, season: number) => c.years.find((y) => y.season === season)?.capHit ?? 0;
 
+/**
+ * The top of the minimum salary scale (seven credited seasons or more) in a league year. REPORTED: the
+ * CBA's 2026 figure and its yearly step through 2030, the last season it sets (copied from franchise's
+ * table, `MINIMUM_2026`); after it, the 2030 figure moves with the cap.
+ */
+export function topMinimum(year: number, cap: (season: number) => number): number {
+  const within = 1_300_000 + 45_000 * (Math.min(year, 2030) - 2026);
+  return year <= 2030 ? within : within * cap(year) / cap(2030);
+}
+
+/** Each team's dead money charged to league year `year`, in the people's order of teams. */
+export function deadByTeam(people: Pick<SeasonPeople, "teams" | "deadMoney">, year: number): number[] {
+  const by = new Map<string, number>();
+  for (const d of people.deadMoney ?? []) if (d.season === year) by.set(String(d.team), (by.get(String(d.team)) ?? 0) + d.amount);
+  return people.teams.map((t) => by.get(String(t.id)) ?? 0);
+}
+
+/**
+ * A deal's own pay a year, as OverTheCap counts it: an extension made in the walk leaves out the bonus
+ * money it carries over from the old deal (step 14), counting its own signing bonus instead.
+ */
+export function ownPay(c: PlayerContract): number {
+  const real = c.years.filter((y) => !y.voidYear);
+  if (c.kind === "EXTENSION" && c.signingBonus !== undefined) {
+    const pay = real.reduce((s, y) => s + y.capHit - y.signingBonusProration - (y.optionBonusProration ?? 0), 0);
+    return (pay + c.signingBonus) / Math.max(1, real.length);
+  }
+  return real.reduce((s, y) => s + y.capHit, 0) / Math.max(1, real.length);
+}
+
+/** Where a deal sits in the cap (ADR-085 step 14): its kind, or for a veteran's deal its size. */
+export type CapBand = "rookie" | "practiceSquad" | "tenderOrTag" | "minimum" | "aboveMinimum" | "middle" | "big";
+export const CAP_BANDS: readonly CapBand[] = ["rookie", "practiceSquad", "tenderOrTag", "minimum", "aboveMinimum", "middle", "big"];
+
+/**
+ * A veteran's deal by its own pay a year over the cap of its first real year: the middle class from
+ * 0.66% (OverTheCap's $2M line against the 2026 cap of $301.2M), a big deal from 4% (both CHOSEN for
+ * step 14's count). A deal at or under 1.1 times the top of that year's minimum scale is a minimum deal.
+ */
+export const MIDDLE_CLASS_FROM = 2_000_000 / 301_200_000;
+export const BIG_DEAL_FROM = 0.04;
+
+/** A deal's band: a rookie deal, a practice-squad deal, a tender or tag, or a veteran's deal by its size. */
+export function capBand(c: PlayerContract, cap: (season: number) => number): CapBand {
+  if (c.kind === "ROOKIE") return "rookie";
+  if (c.kind === "PRACTICE_SQUAD") return "practiceSquad";
+  if (!VETERAN_DEAL_KINDS.includes(c.kind)) return "tenderOrTag";
+  const first = c.years.find((y) => !y.voidYear)?.season ?? c.signedAt.season;
+  const pay = ownPay(c);
+  if (pay <= 1.1 * topMinimum(first, cap)) return "minimum";
+  const share = pay / cap(first);
+  return share < MIDDLE_CLASS_FROM ? "aboveMinimum" : share < BIG_DEAL_FROM ? "middle" : "big";
+}
+
+/**
+ * The cap at week 1 of a season (ADR-085 step 14): a team's men in each band and its cap numbers there,
+ * over the season's cap, from the deals live that day. Real, the league file's 2026 53s (contracts as
+ * of 23 October) by the same split, COUNTED: big deals 7.7 men and 39.5% of a team's cap, the middle
+ * class 13.7 men and 21.4%.
+ */
+export interface CapSplit {
+  readonly season: number;
+  readonly men: Record<CapBand, number>;
+  readonly share: Record<CapBand, number>;
+}
+
+export function capSplit(people: Pick<SeasonPeople, "teams" | "contracts">, season: number, cap: (season: number) => number): CapSplit {
+  const men = Object.fromEntries(CAP_BANDS.map((b) => [b, 0])) as Record<CapBand, number>;
+  const money = { ...men };
+  for (const c of people.contracts ?? []) {
+    if (!live(c, season)) continue;
+    const band = capBand(c, cap);
+    men[band] += 1;
+    money[band] += capHit(c, season);
+  }
+  const teams = Math.max(1, people.teams.length);
+  return {
+    season,
+    men: Object.fromEntries(CAP_BANDS.map((b) => [b, men[b] / teams])) as Record<CapBand, number>,
+    share: Object.fromEntries(CAP_BANDS.map((b) => [b, money[b] / teams / cap(season)])) as Record<CapBand, number>,
+  };
+}
+
 function measure(
   people: SeasonPeople, events: readonly FranchiseEvent[], year: number, cap: number, seconds: number,
-  lastTeam: ReadonlyMap<string, string>,
+  lastTeam: ReadonlyMap<string, string>, played: { leagueYear: number; cap: number }, minimumTop: number, weekOne: CapSplit | undefined,
 ): CapYear {
   const contracts = people.contracts ?? [];
-  const dead = (people.deadMoney ?? []).filter((d) => d.season === year);
   const position = new Map(people.players.map((p) => [String(p.bio.id), p.bio.position]));
-  const deadBy = new Map<string, number>();
-  for (const d of dead) deadBy.set(String(d.team), (deadBy.get(String(d.team)) ?? 0) + d.amount);
   const capUse = people.teams.map((t) => {
     const carry = people.capCarryover?.find((c) => c.team === t.id && c.season === year)?.amount ?? 0;
     return teamCapTotal(t.id, year, contracts, people.deadMoney ?? [], { top51: true }).total / (cap + carry);
@@ -191,12 +413,8 @@ function measure(
   }
   const signed: Record<string, number> = {};
   for (const e of events) if (e.type === "CONTRACT_SIGNED") signed[e.payload.kind ?? "UNKNOWN"] = (signed[e.payload.kind ?? "UNKNOWN"] ?? 0) + 1;
-  const apy = (c: PlayerContract) => {
-    const real = c.years.filter((y) => !y.voidYear);
-    return real.reduce((s, y) => s + y.capHit, 0) / Math.max(1, real.length);
-  };
-  const topDeals = contracts.filter((c) => live(c, year)).sort((a, b) => apy(b) - apy(a)).slice(0, 5)
-    .map((c) => ({ player: String(c.player), position: position.get(String(c.player)) ?? ("QB" as Position), apy: Math.round(apy(c)) }));
+  const topDeals = contracts.filter((c) => live(c, year)).sort((a, b) => ownPay(b) - ownPay(a)).slice(0, 5)
+    .map((c) => ({ player: String(c.player), position: position.get(String(c.player)) ?? ("QB" as Position), apy: Math.round(ownPay(c)) }));
   const vets = events.filter((e): e is Extract<FranchiseEvent, { type: "CONTRACT_SIGNED" }> =>
     e.type === "CONTRACT_SIGNED" && VETERAN_DEAL_KINDS.includes(e.payload.kind));
   const apyOfEvent = (e: (typeof vets)[number]) => (e.payload.value ?? 0) / Math.max(1, e.payload.years ?? 1);
@@ -204,7 +422,8 @@ function measure(
   const comp = events.filter((e): e is Extract<FranchiseEvent, { type: "COMPENSATORY_PICKS_AWARDED" }> => e.type === "COMPENSATORY_PICKS_AWARDED");
   return {
     leagueYear: year, cap, capUse,
-    deadMoney: people.teams.map((t) => deadBy.get(String(t.id)) ?? 0).sort((a, b) => a - b),
+    deadMoney: deadByTeam(people, year).sort((a, b) => a - b),
+    playedYearDead: { ...played, perTeam: deadByTeam(people, played.leagueYear).sort((a, b) => a - b) },
     carryover: people.teams.map((t) => people.capCarryover?.find((c) => c.team === t.id && c.season === year)?.amount ?? 0).sort((a, b) => a - b),
     groupShare: Object.fromEntries(Object.entries(groups).map(([g, v]) => [g, total === 0 ? 0 : v / total])),
     topDeals,
@@ -218,8 +437,11 @@ function measure(
       newTeam2M: vets.filter((e) => isNew(e) && apyOfEvent(e) >= 2e6).length,
       newTeam5M: vets.filter((e) => isNew(e) && apyOfEvent(e) >= 5e6).length,
       ownTeamMultiYear: vets.filter((e) => !isNew(e) && lastTeam.has(String(e.payload.player)) && (e.payload.years ?? 1) >= 2).length,
+      ownTeamMultiYearAboveMinimum: vets.filter((e) => !isNew(e) && lastTeam.has(String(e.payload.player)) && (e.payload.years ?? 1) >= 2
+        && apyOfEvent(e) > 1.1 * minimumTop).length,
     },
     rosterSizes: people.teams.map((t) => t.roster.length).sort((a, b) => a - b),
+    ...(weekOne ? { weekOne } : {}),
     seconds,
   };
 }
@@ -243,15 +465,38 @@ export const DUMMY_SALARY = 95_000_000;
  * stored cap hit leaves the base out (the real cap hit is the bonus share alone). Here they are what
  * they are: void years, no cap number of their own; their bonus proration lands as dead money when
  * the deal ends.
+ *
+ * Some placeholders sit in a roster bonus instead ($50M or $100M, ADR-085 step 14): in a year after
+ * the file's season whose stored cap hit leaves more than `PLACEHOLDER_SLACK` out, the roster bonus
+ * comes down by what is left out (not below nothing). And a void year carries no pay of its own, only
+ * its bonus proration: the file has one that still carries a $50M roster bonus. Left in, these set
+ * the top of a position's price list (a guard at $63M a year).
  */
 export function withDummyYearsVoid(c: PlayerContract, fileSeason = -Infinity): PlayerContract {
-  const leavesBaseOut = (y: PlayerContract["years"][number]) => y.season > fileSeason && y.baseSalary > y.capHit + 1000;
+  type Year = PlayerContract["years"][number];
+  const leavesBaseOut = (y: Year) => y.season > fileSeason && y.baseSalary > y.capHit + 1000;
   let from = c.years.length;
   while (from > 0 && leavesBaseOut(c.years[from - 1]!)) from--;
-  const dummy = (y: PlayerContract["years"][number], i: number) => y.baseSalary >= DUMMY_SALARY || i >= from;
-  if (!c.years.some(dummy)) return c;
-  return { ...c, years: c.years.map((y, i) => (dummy(y, i) ? { ...y, baseSalary: 0, capHit: 0, voidYear: true } : y)) };
+  const dummy = (y: Year, i: number) => y.baseSalary >= DUMMY_SALARY || i >= from;
+  const pay = (y: Year) => y.baseSalary + (y.rosterBonus ?? 0) + (y.workoutBonus ?? 0) + (y.perGameRosterBonus ?? 0) + (y.incentives?.likely ?? 0);
+  const capNumber = (y: Year) => pay(y) + y.signingBonusProration + (y.optionBonusProration ?? 0);
+  const voided = (y: Year): Year => ({
+    ...y, baseSalary: 0, capHit: 0, voidYear: true,
+    ...(y.rosterBonus ? { rosterBonus: 0 } : {}), ...(y.workoutBonus ? { workoutBonus: 0 } : {}),
+    ...(y.perGameRosterBonus ? { perGameRosterBonus: 0 } : {}), ...(y.incentives?.likely ? { incentives: { ...y.incentives, likely: 0 } } : {}),
+  });
+  const leftOut = (y: Year) => (y.season > fileSeason && (y.rosterBonus ?? 0) > 0 ? capNumber(y) - y.capHit : 0);
+  const fix = (y: Year, i: number): Year => {
+    if (dummy(y, i) || (y.voidYear && pay(y) > 0)) return voided(y);
+    const out = leftOut(y);
+    return out > PLACEHOLDER_SLACK ? { ...y, rosterBonus: Math.max(0, y.rosterBonus! - out) } : y;
+  };
+  if (!c.years.some((y, i) => fix(y, i) !== y)) return c;
+  return { ...c, years: c.years.map(fix) };
 }
+
+/** What a stored cap hit may leave out of a year's pay before its roster bonus counts as a placeholder (CHOSEN). */
+export const PLACEHOLDER_SLACK = 1_000_000;
 
 /** Room each team is given beyond its opening deals in the first season (CHOSEN; real teams carry some). */
 export const OPENING_ROOM = 5_000_000;
@@ -321,11 +566,26 @@ function watchStep(season: number, onDay: NonNullable<CapCheckInput["onDay"]>): 
   };
 }
 
+/** A day step that keeps the season's cap split on its first day of week 1 (ADR-085 step 14); it only looks. */
+function weekOneStep(season: number, cap: (season: number) => number, keep: (split: CapSplit) => void): SeasonDayStep {
+  return {
+    id: "cap-check:week-one",
+    run: (people, ctx) => {
+      if (ctx.day.phase === "REGULAR_SEASON" && ctx.day.week === 1 && ctx.day.day === 1) keep(capSplit(people, season, cap));
+      return undefined;
+    },
+  };
+}
+
 export function runCapCheck(input: CapCheckInput): CapYear[] {
   const switched = input.players?.development === true || input.players?.injuries === true;
   const development = input.players?.development === true;
   const base = buildLeague(input.seed);
-  const { league, rated } = buildStandInLeague(base, input.file, input.players);
+  const reserve = input.injuredReserve === true;
+  if (reserve && input.players?.injuries !== true) throw new Error("cap check: injured reserve needs the players' injuries (--injuries)");
+  if (input.medicalRead === true && input.players?.injuries !== true) throw new Error("cap check: the medical read needs the players' injuries (--injuries)");
+  if (input.medicalReadUnderContract === true && input.medicalRead !== true) throw new Error("cap check: the medical read's part for men under contract needs the medical read (--medical-read)");
+  const { league, rated } = buildStandInLeague(base, input.file, input.players, reserve ? { reserve: true } : undefined);
   const cap = capForecast(input.seed);
   const first = input.file.season;
   // Switched on, each head coach keeps his depth-chart leanings all walk, as the season command's do;
@@ -372,12 +632,18 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
   // The coaches' steps (ADR-084: views, weekly drift, the carousel) and the end-of-season meeting
   // (ADR-081), as `runRealSeason` runs them with a coaching world; switched off, neither.
   const coachingSteps: Pick<SeasonInput, "coaching" | "meeting"> = switched ? { coaching: {}, meeting: {} } : {};
-  // The day watcher: a day step that only looks, first in the day's order; absent, no step is added.
+  // The day watcher: a day step that only looks, first in the day's order (no `onDay`, no watcher).
+  // Then the week-1 split's step, which only looks too (switched on by `weekOneSplit`). With neither,
+  // the season's input has no day steps at all.
   const { onDay, onEvent } = input;
-  const watchers = (season: number): Pick<SeasonInput, "daySteps" | "onEvent"> => ({
-    ...(onDay ? { daySteps: [watchStep(season, onDay)] } : {}),
-    ...(onEvent ? { onEvent } : {}),
-  });
+  const weekOnes = new Map<number, CapSplit>();
+  const watchers = (season: number): Pick<SeasonInput, "daySteps" | "onEvent"> => {
+    const daySteps = [
+      ...(onDay ? [watchStep(season, onDay)] : []),
+      ...(input.weekOneSplit === true ? [weekOneStep(season, cap, (split) => weekOnes.set(season, split))] : []),
+    ];
+    return { ...(daySteps.length > 0 ? { daySteps } : {}), ...(onEvent ? { onEvent } : {}) };
+  };
   const years: CapYear[] = [];
   let current: League = input.resume !== undefined ? { ...league, teams: people.teams } : league;
   for (let i = input.resume?.seasonsDone ?? 0; i < input.seasons; i++) {
@@ -395,8 +661,28 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
       resolve: peopleResolver(rated, input.callerVersion === undefined ? {} : { callerVersion: input.callerVersion }),
       people,
       through: "YEAR",
-      leagueYear: { rate, cap },
-      draft: { rate, makeClass, cap },
+      // The league file's contracts are as of 23 October, after its own camp: that camp's extensions are
+      // already in them, so the walk's first camp extends nobody.
+      leagueYear: {
+        rate, cap, campExtensionsFrom: first + 1,
+        ...(input.marketPrices !== undefined ? { marketPrices: input.marketPrices } : {}),
+        ...(input.marketPrices === "offers" ? { priceList: "typical" as const } : {}),
+        ...(input.veteranTape === true ? { veteranTape: true } : {}),
+        ...(input.aheadSeasons === true ? { aheadSeasons: true } : {}),
+        ...(input.aheadRookieDeals === true ? { aheadRookieDeals: true } : {}),
+        ...(input.asksFromBidders === true ? { asksFromBidders: true } : {}),
+        ...(input.medicalRead === true ? { medicalRead: { seed: input.seed, ...(input.medicalReadUnderContract === true ? { underContract: true } : {}) } } : {}),
+        ...(input.lowestPrice === true ? { lowestPrice: { seed: input.seed } } : {}),
+      },
+      draft: {
+        rate, makeClass, cap,
+        ...(input.streetMarket === true ? { streetMarket: true } : {}), ...(input.squadVeterans === true ? { squadVeterans: true } : {}),
+        ...(input.aheadSeasons === true ? { aheadSeasons: true } : {}), ...(reserve ? { injuredReserve: true } : {}),
+        ...(input.aheadRookieDeals === true ? { aheadRookieDeals: true } : {}),
+        // The camp read's draws are the spring's, made in the season before's run.
+        ...(input.campRead === true ? { campRead: { springSeed: `${input.seed}/${season - 1}`, ...(input.veteranTape === true ? { tape: true } : {}) } } : {}),
+        ...(input.futuresAtSeasonEnd === true ? { futuresAtSeasonEnd: true } : {}),
+      },
       ...players,
       ...coachingSteps,
       ...watchers(season),
@@ -408,7 +694,13 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
     input.onRun?.(season, events, people, { run, before });
     if (switched) people = sweepLimbo(people);
     current = { ...current, teams: people.teams };
-    const year = measure(people, events, season + 1, cap(season + 1), (Date.now() - started) / 1000, lastTeam);
+    const measured = measure(people, events, season + 1, cap(season + 1), (Date.now() - started) / 1000, lastTeam, { leagueYear: season, cap: cap(season) }, topMinimum(season + 1, cap), weekOnes.get(season));
+    const cutdown = DEFAULT_LEAGUE_RULES.cutdown!;
+    const year: CapYear = reserve ? {
+      ...measured,
+      reserve: reserveCounts(run, season, { season, phase: cutdown.phase as CalendarStamp["phase"], week: cutdown.week, day: cutdown.day },
+        before.teams.length, before.teams.reduce((n, t) => n + (t.reserve?.length ?? 0), 0)),
+    } : measured;
     years.push(year);
     input.onYear?.(year);
     input.onSeasonEnd?.(season, people);

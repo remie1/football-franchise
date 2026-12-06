@@ -475,6 +475,14 @@ export function expectedOverallPath(player: PlayerState, options: Omit<ExpectedC
   return expectedWalk(player, options, Array.from({ length: Math.max(0, Math.floor(options.years)) }, (_, i) => (i + 1) * year));
 }
 
+/**
+ * ADR-085 step 13's seasons view (`AheadOptions.seasons`): `expectedOverallChange` after each count of
+ * weeks in `marks` (ascending), from one walk. A mark of 0 or less reads 0.
+ */
+export function expectedOverallAt(player: PlayerState, options: Omit<ExpectedChangeOptions, "weeks">, marks: readonly number[]): number[] {
+  return expectedWalk(player, options, marks);
+}
+
 /** The walk behind both: the expected change after each count of weeks in `marks` (ascending). */
 function expectedWalk(player: PlayerState, options: Omit<ExpectedChangeOptions, "weeks">, marks: readonly number[]): number[] {
   const out = marks.map(() => 0);

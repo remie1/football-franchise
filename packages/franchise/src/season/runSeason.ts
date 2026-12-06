@@ -41,13 +41,13 @@ import {
 } from "@ff/contracts";
 import type { League } from "../league/buildLeague.js";
 import type { LeaguePeople, DayStep } from "./people.js";
-import { draftSteps, turnYear, type DraftStepsConfig } from "../draft/steps.js";
+import { draftSteps, reserveMoves, turnYear, type DraftStepsConfig } from "../draft/steps.js";
 import { PLAYER_STEP_PREFIX, playerSteps, type PlayerStepsConfig } from "../players/steps.js";
 import { seedPastInjuries } from "../players/injuries.js";
 import { staffSteps, type StaffStepsConfig } from "../staff/steps.js";
 import { meetingSteps, type MeetingStepsConfig } from "../meeting/steps.js";
 import { leagueYearSteps, type LeagueYearConfig } from "../cap/leagueYear.js";
-import { aheadView } from "../cap/ahead.js";
+import { aheadOptionsOf, aheadView } from "../cap/ahead.js";
 import { moodSteps, type MoodStepsConfig } from "../mood/steps.js";
 import { advance, nextDay, phaseWeeks, seasonStart, DAYS_PER_WEEK, type ClockWorld } from "../calendar/clock.js";
 import { buildSchedule } from "../schedule/buildSchedule.js";
@@ -213,12 +213,37 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
   // (ADR-085's forecast). The players' emergency signings take it too when they have no cap of their own.
   const sharedCap = input.draft?.cap ?? input.leagueYear?.cap;
   // ADR-085 step 13: one view ahead for the walk, so the league year and the draft's cut-down judge a man
-  // alike and read his expected path once, when both rate alike and neither brings its own.
+  // alike and read his expected path once, when both rate alike, read the years alike and neither
+  // brings its own.
+  const seasons = input.leagueYear?.aheadSeasons === true;
+  const rookieDeals = input.leagueYear?.aheadRookieDeals === true;
   const ahead = input.leagueYear && input.draft && input.leagueYear.rate === input.draft.rate && !input.leagueYear.ahead && !input.draft.ahead
-    ? aheadView(input.leagueYear.rate) : undefined;
+    && seasons === (input.draft.aheadSeasons === true) && rookieDeals === (input.draft.aheadRookieDeals === true)
+    ? aheadView(input.leagueYear.rate, aheadOptionsOf(input.leagueYear)) : undefined;
   const yearConfig = input.leagueYear && (ahead ? { ...input.leagueYear, ahead } : input.leagueYear);
-  const draftConfig = input.draft && { ...input.draft, ...(sharedCap ? { cap: sharedCap } : {}), ...(ahead ? { ahead } : {}) };
-  const playersConfig = input.players && input.players.cap === undefined && sharedCap ? { ...input.players, cap: sharedCap } : input.players;
+  // ADR-085 step 14: cut-down day prices a man as the league year does, unless the draft brings its own list.
+  const priceList = input.draft?.priceList ?? input.leagueYear?.priceList;
+  // ADR-085 step 14: one medical read for every signing path, the league year's, unless a step brings its own.
+  const medicalRead = input.leagueYear?.medicalRead;
+  if (medicalRead && input.players?.injuries !== true) throw new Error("runSeason: the medical read (leagueYear.medicalRead) needs the players' injuries");
+  // ADR-085 step 14: one small walk-away for every signing path, the league year's, unless a step brings its own.
+  const lowestPrice = input.leagueYear?.lowestPrice;
+  const draftBase = input.draft && {
+    ...input.draft, ...(sharedCap ? { cap: sharedCap } : {}), ...(ahead ? { ahead } : {}), ...(priceList ? { priceList } : {}),
+    ...(medicalRead && !input.draft.medicalRead ? { medicalRead } : {}),
+    ...(lowestPrice && !input.draft.lowestPrice ? { lowestPrice } : {}),
+  };
+  const playersCapped = input.players && input.players.cap === undefined && sharedCap ? { ...input.players, cap: sharedCap } : input.players;
+  const playersRead = playersCapped && medicalRead && !playersCapped.medicalRead ? { ...playersCapped, medicalRead } : playersCapped;
+  const playersBase = playersRead && lowestPrice && !playersRead.lowestPrice ? { ...playersRead, lowestPrice } : playersRead;
+  // ADR-085 step 15 part 2: with injured reserve, the week's moves run in the players' week, judged by
+  // the view the cut-down judges by (the draft's own, made here so both read the one view).
+  const reserve = draftBase?.injuredReserve === true;
+  if (reserve && playersBase?.injuries !== true) throw new Error("runSeason: injured reserve (draft.injuredReserve) needs the players' injuries");
+  const draftConfig = reserve && draftBase && !draftBase.ahead
+    ? { ...draftBase, ahead: aheadView(draftBase.rate, aheadOptionsOf(draftBase)) } : draftBase;
+  const playersConfig = reserve && draftConfig && playersBase
+    ? { ...playersBase, rosterMoves: reserveMoves(draftConfig, draftConfig.ahead!, playersBase.unfilled) } : playersBase;
   const steps = [
     ...(input.daySteps ?? []), ...(playersConfig ? playerSteps(playersConfig) : []),
     ...(input.meeting ? meetingSteps(input.meeting) : []),

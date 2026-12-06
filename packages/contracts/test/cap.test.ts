@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   teamId, DEFAULT_LEAGUE_RULES, SAVE_FORMAT_VERSION,
   type PlayerContract, type PlayerId, type DeadMoneyCharge, type CapSeason, type SaveFile,
-  type FranchiseEvent, type PlayerBio,
+  type FranchiseEvent, type PlayerBio, type ReserveEntry, type Team,
 } from "../src/index.js";
 
 // ADR-085 K1-K6: the money shapes are plain data and survive a save round-trip unchanged.
@@ -74,5 +74,25 @@ describe("contract and cap shapes (ADR-085)", () => {
       { type: "OPTION_EXERCISED", payload: { player, team: teamId("T2"), season: 2030 } },
     ];
     expect(events.map((e) => e.type)).toEqual(["CONTRACT_SIGNED", "CONTRACT_SIGNED", "CONTRACT_EXPIRED", "CAP_SET", "OPTION_EXERCISED"]);
+  });
+
+  it("injured reserve: the moves on and off are events (R1), and the season's log rides on the team through a save (R2)", () => {
+    const placed = { season: 2026, phase: "REGULAR_SEASON" as const, week: 5, day: 7 };
+    const back = { season: 2026, phase: "REGULAR_SEASON" as const, week: 10, day: 7 };
+    const events: FranchiseEvent[] = [
+      { type: "RESERVE_PLACED", payload: { player, team: teamId("T1"), list: "INJURED", weeks: 5 } },
+      { type: "RESERVE_ACTIVATED", payload: { player, team: teamId("T1") } },
+    ];
+    expect(events.map((e) => e.type)).toEqual(["RESERVE_PLACED", "RESERVE_ACTIVATED"]);
+    const log: ReserveEntry[] = [{ player, placed, returned: back }, { player: "P00002" as PlayerId, placed: back }];
+    const team: Team = {
+      id: teamId("T1"), displayName: "T1", city: "C", roster: [player], reserve: ["P00002" as PlayerId], reserveLog: log, staff: [], depthChart: {},
+      capState: { capLimit: 1, committed: 0, deadMoney: 0 }, staffBudget: { limit: 1, committed: 0 },
+    };
+    expect(JSON.parse(JSON.stringify(team))).toEqual(team);
+    // A team written before R2 still type-checks.
+    const older: Team = { ...team };
+    delete older.reserveLog;
+    expect(older.reserveLog).toBeUndefined();
   });
 });
