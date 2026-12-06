@@ -15,7 +15,7 @@
  *     PENALTY_OPTION and the PENALTY, all after the pick's CHECK and before PLAY_RESULT, each naming that CHECK; the
  *     FOUL on the pick's tick at the spot handed to the rulebook; a call on a play snapped at his own 5 with a 7-yard
  *     drop is a safety; no FOUL and no other event of the call under COUNT, whose stream is CALL's with the call's
- *     events taken out, nor any FOUL at the truth (JFT); determinism.
+ *     events taken out, on the shape-S test tree and on H0's, nor any FOUL at the truth (JFT); determinism.
  *  4. The game loop's reading of a play (`groundingAfterPlay`) and its refusals of a stream that is not the
  *     rulebook's.
  *  5. Games through the play seam (P23 granted): the officials' context on every snap under CALL only (none under
@@ -27,7 +27,8 @@
  *  6. Roll accounting's items 54 and 55 (game half; `rollAccounting.test.ts` lists both): the officials' rolls on a
  *     forced call, and whole games under JF, JF under COUNT and JF's block on H0's tree with no RollDetail twice
  *     across a game's stream and its step-7 records (the feel-checks stage's stricter reading: a game as well as a
- *     play).
+ *     play), each run's games drawing each of `:feel`, `:box` and `:hemmed`, and the forced games on each tree
+ *     holding a call.
  * Devices (test only, `G`): the hemmed-in pick's ranking forced to one response, and the in-pocket rule's answer at
  * the pick's THROWAWAY forced to "no route at its break", each recorded beside what the engine itself said and what
  * it was handed; in a game, the snaps the two act on, each such pass played again on further seeds until a flag.
@@ -164,7 +165,7 @@ import type { PlayCaller } from "../src/game/types.js";
 import type { MatchGameState, PlayCalls } from "../src/types.js";
 import { buildGameFixture } from "./gameFixtures.js";
 import { PASS_FIXTURES } from "./pocketTunables.js";
-import { withLineUp } from "./snapFixtures.js";
+import { frontWithPicture, withLineUp, withPicture } from "./snapFixtures.js";
 import { T_TUNABLES } from "./step4Fixtures.js";
 import { floorOfPlay } from "./step5Fixtures.js";
 import { S6_TUNABLES, withOuts } from "./step6Fixtures.js";
@@ -203,6 +204,30 @@ const JF_COUNT = withStep7(J0_TUNABLES, { feel: { ...FEEL_FILED, grounding: "COU
 const JFT_CALL = withStep7(J0_TUNABLES, { feel: { guess: "TRUTH", boxFeel: "TRUTH", hemmed: HEMMED_FILED, grounding: "CALL" } });
 /** Seeds a fixture (test values): enough plays that the hemmed-in pick comes on some of them. */
 const SEEDS = 120;
+/** H0's tree (the sight block on the step-7 test tree with the outs unseen) with JF's block, under CALL and under COUNT. */
+const H0_J0 = withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED });
+const H0_JF = withStep7(H0_J0, { feel: FEEL_FILED });
+const H0_COUNT = withStep7(H0_J0, { feel: { ...FEEL_FILED, grounding: "COUNT" } });
+/** H0's fixtures as R-4 item 53 plays them (`rollAccounting.test.ts`): each pass fixture with the picture, and the front with two extras. */
+const H0_FIXTURES: readonly (readonly [string, () => { readonly state: MatchGameState; readonly calls: PlayCalls }])[] = [
+  ...PASS_FIXTURES.map(
+    ([name, build]) =>
+      [
+        `${name}, pictured`,
+        () => {
+          const { state, calls } = build();
+          return { state, calls: withPicture(state, calls) };
+        },
+      ] as const,
+  ),
+  [
+    "front +2",
+    () => {
+      const f = frontWithPicture({ extras: 2 });
+      return { state: f.scenario.state, calls: f.calls };
+    },
+  ],
+];
 
 type Env = MatchEventEnvelope;
 interface Ev {
@@ -240,7 +265,7 @@ const watched = (caller: PlayCaller): PlayCaller => ({
 
 type Reshape = (built: { readonly state: MatchGameState; readonly calls: PlayCalls }) => { readonly state: MatchGameState; readonly calls: PlayCalls };
 
-function play(tunables: Tunables, fixture: string, build: (typeof PASS_FIXTURES)[number][1], i: number, reshape: Reshape = (b) => b) {
+function play(tunables: Tunables, fixture: string, build: () => { readonly state: MatchGameState; readonly calls: PlayCalls }, i: number, reshape: Reshape = (b) => b) {
   G.armed = false;
   G.last = undefined;
   const picks = G.picks.length;
@@ -507,12 +532,38 @@ describe("ADR-089 step 7, 2.15: the call in play (engine-internal seam, P23 gran
         if (i < 10) expect(JSON.stringify(play(JF_TUNABLES, fixture, build, i).result), `${fixture} ${i}`).toBe(JSON.stringify(call.result));
       }
     }
+    console.log(`2.15 COUNT pairing on the shape-S test tree: ${compared} pairs with a call`);
+    // MEASURED on these seeds (2026-12-06, step7/build/logs/engine-docs/commitB/measure/r4-2-pairing/measure.log:9): 33.
     expect(compared).toBeGreaterThan(0);
     G.only = undefined;
     G.noRoute = false;
     for (const [fixture, build] of PASS_FIXTURES) {
       for (let i = 0; i < SEEDS; i++) expect(fouls(play(JFT_CALL, fixture, build, i).result.events), `${fixture} ${i}`).toHaveLength(0);
     }
+  });
+
+  it("the same pairing on H0's tree (R24 r4-2): JF's block on H0's tree against its COUNT twin, on H0's fixtures with the picture, a wrong throwaway forced: no FOUL and no other event of the call under COUNT, whose stream is CALL's with the call's events taken out (PLAY_START's rules aside)", { timeout: 300_000 }, () => {
+    G.only = "THROWAWAY";
+    G.noRoute = true;
+    let pairs = 0;
+    let compared = 0;
+    for (const [fixture, build] of H0_FIXTURES) {
+      for (let i = 0; i < SEEDS; i++) {
+        const where = `${fixture} ${i}`;
+        const call = play(H0_JF, fixture, build, i);
+        const count = play(H0_COUNT, fixture, build, i);
+        expect(fouls(count.result.events), where).toHaveLength(0);
+        expect(count.result.events.some(isCall), where).toBe(false);
+        expect(strip(count.result.events), where).toEqual(strip(call.result.events));
+        if (fouls(call.result.events).length > 0) compared += 1;
+        pairs += 1;
+      }
+    }
+    console.log(`2.15 COUNT pairing on H0's tree: ${pairs} pairs, ${compared} with a call`);
+    // MEASURED on these seeds (2026-12-06, step7/build/logs/engine-docs/commitB/measure/r4-2-pairing/measure.log:12):
+    // 1,680 pairs, 34 with a call.
+    expect(pairs).toBe(H0_FIXTURES.length * SEEDS);
+    expect(compared).toBeGreaterThan(0);
   });
 
   it("a call on a play snapped at his own 5 with a 7-yard drop: FOUL.yardLine -2, a safety in the PENALTY's enforcement and in the game loop's reading, and the new state at 0 on the same down", { timeout: 300_000 }, () => {
@@ -900,17 +951,29 @@ describe("ADR-089 step 7, 2.15: R-4 for the call (roll accounting item 54; the d
   });
 
   it("whole games through the play seam (roll accounting item 55's game half, the stricter reading: a game as well as a play): under JF at rest and with a wrong throwaway forced at every pick, JF under COUNT forced and JF's block on H0's tree forced (the picture on every pass), no RollDetail twice across the game's stream and its step-7 records, the runs, the kicks and the game loop's own rolls counted; the officials' rolls as many as the FOULs, and none under COUNT (55)", { timeout: 600_000 }, () => {
-    const H0_JF = withStep7(withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED }), { feel: FEEL_FILED });
     const GAMES: readonly (readonly [string, Tunables, boolean, boolean])[] = [
       ["JF at rest", JF_TUNABLES, false, false],
       ["JF forced", JF_TUNABLES, true, false],
       ["JF under COUNT forced", JF_COUNT, true, false],
       ["JF's block on H0's tree forced", H0_JF, true, true],
     ];
-    /** Games a tree (CHOSEN: the hemmed-in pick comes on a few plays a game, so some forced games have no call). */
-    const GAMES_EACH = 6;
+    /**
+     * Games a tree (CHOSEN: the hemmed-in pick comes on a few plays a game, so some forced games have no call). 18 since
+     * R24 r4-1 (it was 6, at which each run on the shape-S test tree drew :box and :hemmed twice and JF's forced games
+     * held 2 calls, MEASURED, step7/build/logs/engine-docs/commitB/measure/r4-1-games/measure.log:9), so that each run
+     * draws each of the three several times.
+     */
+    const GAMES_EACH = 18;
+    /** The second half's three draws, counted in each run's games, stream and records together (R24 r4-1). */
+    const DRAWS: readonly (readonly [string, RegExp])[] = [
+      [":feel", /\/sight\/t\d+\.\d\/[^/:]+:feel$/],
+      [":box", /\/movement\/t\d+\.\d:box$/],
+      [":hemmed", /\/movement\/t\d+\.\d:hemmed$/],
+    ];
     const counts: string[] = [];
-    let forcedFouls = 0;
+    /** Each run's draws of `DRAWS`, keyed `<run>: <label>`, and its calls. */
+    const drawn = new Map<string, number>();
+    const callsOf = new Map<string, number>();
     for (const [name, tunables, forced, picture] of GAMES) {
       let plays = 0;
       let rolls = 0;
@@ -937,18 +1000,25 @@ describe("ADR-089 step 7, 2.15: R-4 for the call (roll accounting item 54; the d
         expect(stream.filter((l) => OFFICIALS.test(l)).length, where).toBe(called);
         if (tunables === JF_COUNT) expect(called, where).toBe(0);
         expect(G.played.length, where).toBeGreaterThan(0);
-        if (forced && tunables !== JF_COUNT) forcedFouls += called;
+        for (const l of labels) {
+          const draw = DRAWS.find(([, re]) => re.test(l));
+          if (draw !== undefined) drawn.set(`${name}: ${draw[0]}`, (drawn.get(`${name}: ${draw[0]}`) ?? 0) + 1);
+        }
         plays += G.played.length;
         rolls += stream.length;
         records += recorder.records.length;
         calls += called;
       }
-      counts.push(`${name}: ${GAMES_EACH} games, ${plays} scrimmage plays, ${rolls} stream rolls, ${records} records, ${calls} calls`);
+      callsOf.set(name, calls);
+      counts.push(`${name}: ${GAMES_EACH} games, ${plays} scrimmage plays, ${rolls} stream rolls, ${records} records, ${calls} calls; drawn ${DRAWS.map(([d]) => `${d} ${drawn.get(`${name}: ${d}`) ?? 0}`).join(", ")}`);
     }
     console.log(`R-4 item 55, games: ${counts.join("; ")}`);
-    // MEASURED on these seeds (2026-12-06, step7/build/logs/part-feel-checks/measure/r4-55-games-2/measure.log): 6 games
-    // a tree and 924 to 935 scrimmage plays a tree; 2 calls in JF's forced games and 5 in those on H0's tree, none at
-    // rest or under COUNT.
-    expect(forcedFouls).toBeGreaterThan(0);
+    // MEASURED on these seeds (2026-12-06, step7/build/logs/engine-docs/commitB/measure/r4-1-games-18/measure.log:9): 18
+    // games a run and 2,709 to 2,748 scrimmage plays a run; 8 calls in JF's forced games and 12 in those on H0's tree,
+    // none at rest or under COUNT; :feel drawn 1,189, 1,200, 1,202 and 1,048 times, and :box and :hemmed each 8, 8, 8
+    // and 12 times, run by run in the order above.
+    // R24 r4-1: each of the three drawn in each run's games, and the forced calls floored run by run, not pooled.
+    for (const [name] of GAMES) for (const [d] of DRAWS) expect(drawn.get(`${name}: ${d}`) ?? 0, `${name}: ${d}`).toBeGreaterThan(0);
+    for (const [name, tunables, forced] of GAMES) if (forced && tunables !== JF_COUNT) expect(callsOf.get(name) ?? 0, `${name}: calls`).toBeGreaterThan(0);
   });
 });

@@ -1831,13 +1831,14 @@ describe("ADR-004 roll accounting", () => {
    *      against, not H0): every roll family it draws, in the stream and the records, that its base does not (a
    *      scramble's carrier families aside) is one of the second half's: `/sight/t#/<id>:feel`, `/movement/t#:box`,
    *      `/movement/t#:hemmed` and, under CALL only, the officials' `/movement/t#:hemmed/officials`; the drill's
-   *      `/movement/t#:drill:<id>` is step 6's family, not counted as new; each of the first three is drawn on each tree
-   *      (the officials' only at a wrong throwaway, item 54's); no RollDetail twice in a play, the records' rolls counted
-   *      with the stream's, nor in a game-shaped run, on each tree, and under COUNT no officials' label at all. Each part
-   *      alone against the same base, up to the first tick it acts, is items 51 to 53 and, for the call, the COUNT
-   *      pairing in `pocketGrounding.test.ts` (COUNT's stream is CALL's with the call's events taken out). A whole game
-   *      under JF, the play seam's, is in `pocketGrounding.test.ts` too (this stage's stricter reading of "no RollDetail
-   *      twice": a game as well as a play).
+   *      `/movement/t#:drill:<id>` is step 6's family, not counted as new; each of the first three is drawn on each tree,
+   *      in its plays and in its game-shaped run (the officials' only at a wrong throwaway, item 54's); no RollDetail
+   *      twice in a play, the records' rolls counted with the stream's, nor in a game-shaped run, on each tree, and under
+   *      COUNT no officials' label at all. Each part alone against the same base, up to the first tick it acts, is items
+   *      51 to 53 and, for the call, the COUNT pairing in `pocketGrounding.test.ts`, on the shape-S test tree and on
+   *      H0's (COUNT's stream is CALL's with the call's events taken out). Whole games under JF, JF under COUNT and JF's
+   *      block on H0's tree, the play seam's, are in `pocketGrounding.test.ts` too, each of the first three drawn in
+   *      each tree's games (this stage's stricter reading of "no RollDetail twice": a game as well as a play).
    */
   describe("step 7 (R-4)", () => {
     const SEEDS = 20;
@@ -3344,7 +3345,7 @@ describe("ADR-004 roll accounting", () => {
       expect(picked).toBeGreaterThan(0);
     });
 
-    it("under the whole second half, JF and JF under COUNT on the shape-S test tree and JF's block on H0's tree, every roll family over its tree's J0 is one of the second half's, the officials' under CALL only, and each of :feel, :box and :hemmed is drawn on each tree; no RollDetail twice in a play, the records' rolls counted, nor in a game-shaped run (55)", { timeout: 600_000 }, () => {
+    it("under the whole second half, JF and JF under COUNT on the shape-S test tree and JF's block on H0's tree, every roll family over its tree's J0 is one of the second half's, none the officials' under COUNT (the officials' family is drawn in item 54 and the game half, a wrong throwaway forced; none at rest in these plays, MEASURED), and each of :feel, :box and :hemmed is drawn on each tree, in its plays and in its game-shaped run; no RollDetail twice in a play, the records' rolls counted, nor in a game-shaped run (55)", { timeout: 600_000 }, () => {
       const SECOND_HALF: readonly (readonly [string, RegExp])[] = [
         ["/sight/t#/<id>:feel", /\/sight\/t#\/\*:feel$/],
         ["/movement/t#:box", /\/movement\/t#:box$/],
@@ -3352,6 +3353,12 @@ describe("ADR-004 roll accounting", () => {
         ["/movement/t#:hemmed/officials", /\/movement\/t#:hemmed\/officials$/],
       ];
       const OFFICIALS = /:hemmed\/officials$/;
+      /** The first three of the second half's families as labels (stream and records), counted in the game-shaped run (R24 r4-1). */
+      const GAME_DRAWS: readonly (readonly [string, RegExp])[] = [
+        [":feel", /\/sight\/t\d+\.\d\/[^/:]+:feel$/],
+        [":box", /\/movement\/t\d+\.\d:box$/],
+        [":hemmed", HEMMED],
+      ];
       /** Step 6's drill family (2.9 and 2.10 of step 6), which the hemmed-in pick's DRILL draws too: not new to step 7. */
       const DRILL = /\/movement\/t#:drill:\*$/;
       const WHOLE2: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures; readonly call: boolean }[] = [
@@ -3359,9 +3366,15 @@ describe("ADR-004 roll accounting", () => {
         { name: "JF under COUNT on the shape-S test tree", arm: withStep7(J0_TUNABLES, { feel: { ...FEEL_FILED, grounding: "COUNT" } }), base: J0_TUNABLES, fixtures: bullRush, call: false },
         { name: "JF's block on H0's tree", arm: withStep7(H0_J0, { feel: FEEL_FILED }), base: H0_J0, fixtures: h0Fixtures, call: true },
       ];
-      const ROUNDS = 8;
+      /**
+       * Rounds of the game-shaped run (CHOSEN, R24 r4-1: at 8 rounds, 104 and 112 plays, the hemmed-in pick and the box
+       * feel came once a tree, MEASURED, step7/build/logs/engine-docs/commitB/measure/r4-55-game/measure.log:8).
+       */
+      const ROUNDS = 24;
       /** Each second-half family new over its base tree by tree, keyed `<tree>: <family>`. */
       const drawn = new Map<string, number>();
+      /** Each of `GAME_DRAWS` drawn in the game-shaped run, tree by tree, keyed `<tree>: <label>`. */
+      const inGameDrawn = new Map<string, number>();
       const counts: string[] = [];
       for (const { name, arm, base, fixtures, call } of WHOLE2) {
         const baseFamilies = new Set<string>();
@@ -3416,17 +3429,23 @@ describe("ADR-004 roll accounting", () => {
               expect(inGame.get(l), `${where}: ${l} first drawn at ${inGame.get(l) ?? "-"}`).toBeUndefined();
               inGame.set(l, where);
               if (!call) expect(OFFICIALS.test(l), `${where}: ${l}`).toBe(false);
+              const draw = GAME_DRAWS.find(([, re]) => re.test(l));
+              if (draw !== undefined) inGameDrawn.set(`${name}: ${draw[0]}`, (inGameDrawn.get(`${name}: ${draw[0]}`) ?? 0) + 1);
             }
           }
         }
         expect(playNumber, name).toBe(ROUNDS * fixtures.length);
-        counts.push(`${name}: ${plays} plays, ${officials} officials' rolls; new ${SECOND_HALF.map(([f]) => `${f} ${drawn.get(`${name}: ${f}`) ?? 0}`).join(", ")}; drill in the base ${[...baseFamilies].some((f) => DRILL.test(f))}`);
+        counts.push(`${name}: ${plays} plays, ${officials} officials' rolls; new ${SECOND_HALF.map(([f]) => `${f} ${drawn.get(`${name}: ${f}`) ?? 0}`).join(", ")}; drill in the base ${[...baseFamilies].some((f) => DRILL.test(f))}; game-shaped run of ${playNumber} plays, drawn ${GAME_DRAWS.map(([d]) => `${d} ${inGameDrawn.get(`${name}: ${d}`) ?? 0}`).join(", ")}`);
       }
       console.log(`R-4 item 55: ${counts.join("; ")}`);
       // MEASURED on these seeds (2026-12-06, step7/build/logs/part-feel-checks/measure/r4-55/measure.log): 520, 520 and
       // 560 plays, tree by tree in the order above; each of :feel, :box and :hemmed new over its J0 on each tree; no
       // officials' roll at rest (item 54 draws them, a wrong throwaway forced); the drill's family in each J0.
       for (const { name } of WHOLE2) for (const [f] of SECOND_HALF.slice(0, 3)) expect(drawn.get(`${name}: ${f}`) ?? 0, `${name}: ${f}`).toBeGreaterThan(0);
+      // R24 r4-1: each of the three drawn in each tree's game-shaped run too, stream and records together. MEASURED on
+      // these seeds (2026-12-06, step7/build/logs/engine-docs/commitB/measure/r4-55-game-24/measure.log:8): in the runs of
+      // 312, 312 and 336 plays, :feel 75, 75 and 101, :box 7, 7 and 6, :hemmed 7, 7 and 6, tree by tree in the order above.
+      for (const { name } of WHOLE2) for (const [d] of GAME_DRAWS) expect(inGameDrawn.get(`${name}: ${d}`) ?? 0, `${name}: game-shaped ${d}`).toBeGreaterThan(0);
     });
   });
 });

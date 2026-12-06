@@ -1148,21 +1148,33 @@ describe("ADR-089 step 7, the second half: the stream's new words are the ground
       // is no new word.
       if (event.type === "RUSH_THREAT") into.add(`threat:${event.payload.state}`).add(`origin:${event.payload.origin}`);
       if (event.type === "QB_HIT" && event.payload.seen !== undefined) into.add(`seen:${event.payload.seen}:${event.payload.approach === "BLOCKED" ? "blocked" : "live"}`);
-      if (event.type === "FOUL") into.add(`foul:${event.payload.kind}:${event.payload.when}`);
-      if (event.type === "PENALTY") into.add(`penalty:${event.payload.kind}:${event.payload.outcome}`);
-      if (event.type === "COACH_DECISION") into.add(`decision:${event.payload.kind}`);
+      // A FOUL's `flagged` and a PENALTY's `freePlay` are words by the `seen` precedent above, and a decision's choice
+      // beside its kind (R24 iso-1); the authority (a fixed literal) and the enforcement's nested values are no word here.
+      if (event.type === "FOUL") into.add(`foul:${event.payload.kind}:${event.payload.when}`).add(`flagged:${event.payload.flagged}`);
+      if (event.type === "PENALTY") into.add(`penalty:${event.payload.kind}:${event.payload.outcome}`).add(`freePlay:${event.payload.freePlay}`);
+      if (event.type === "COACH_DECISION") into.add(`decision:${event.payload.kind}`).add(`decision:${event.payload.kind}:${event.payload.choice}`);
     }
   };
   /**
-   * The grounding call's words (P23): its FOUL (intentional grounding, during the play), the officials' CHECK (no band;
-   * its keys end with rollRef, naming the hemmed-in pick's CHECK), the defense's PENALTY_OPTION and the PENALTY, each
-   * with its keys. A flag the defense declines would add `penalty:INTENTIONAL_GROUNDING:DECLINED` and the PENALTY's keys
-   * without enforcement; the defense takes every flag on these seeds.
+   * The grounding call's words (P23): its FOUL (intentional grounding, during the play, flagged), the officials' CHECK
+   * (no band; its keys end with rollRef, naming the hemmed-in pick's CHECK), the defense's PENALTY_OPTION (its choice
+   * ACCEPT) and the PENALTY (no free play), each with its keys. The rulebook takes every grounding flag (plan §2.15, an
+   * accept beats DECLINE), so a call without an enforcement is a FOUL the officials do not flag (`flagged:false`, with
+   * no PENALTY_OPTION and no PENALTY; none on these seeds). ACCEPT_NO_RUNOFF is a choice the defense has only after the
+   * two-minute warning, on a down snapped at 2:00 or less in the second or fourth period or overtime, which no play here
+   * is (the officials' context a play is handed by default is the first period's): it is held by value in
+   * `pocketGrounding.test.ts` (clock-2, :606-641), as ACCEPT is on every flagged forced play there (:448). MEASURED on
+   * these seeds (2026-12-06, step7/build/logs/engine-docs/commitB/measure/iso-1-words/measure.log:10): with the device
+   * on, the words over each J0 under JF and under JF's block on H0's tree are these fourteen, the choice ACCEPT's,
+   * `flagged:true` and `freePlay:false` among them.
    */
   const CALL_WORDS = [
     "check:official_sees",
     "decision:PENALTY_OPTION",
+    "decision:PENALTY_OPTION:ACCEPT",
+    "flagged:true",
     "foul:INTENTIONAL_GROUNDING:DURING_PLAY",
+    "freePlay:false",
     "keys:CHECK:checkKind,actors,roll,tier,margin,testsAttrs,target,rollRef",
     "keys:COACH_DECISION:kind,rollRef,authority,team,choice",
     "keys:FOUL:kind,player,team,when,yardLine,rollRef,flagged",
@@ -1229,8 +1241,10 @@ describe("ADR-089 step 7, the second half: the stream's new words are the ground
       }
     }
     // MEASURED on these seeds (2026-12-06, step7/build/logs/part-feel-checks/measure/words-3/measure.log, its first two
-    // printed lines): at rest no word over each tree's J0; with the device on, the eleven above under JF and under JF's
-    // block on H0's tree, none under COUNT; `box_feel` and `pocket_feel` in the recorder on each tree, at rest and forced.
+    // printed lines, before R24 iso-1 added three words; again with them, step7/build/logs/engine-docs/commitB/measure/
+    // iso-1-words/measure.log:10-11): at rest no word over each tree's J0; with the device on, the fourteen above under
+    // JF and under JF's block on H0's tree, none under COUNT; `box_feel` and `pocket_feel` in the recorder on each tree,
+    // at rest and forced.
     for (const [name, , , , call] of trees) {
       // With the device on, each of the call's words is drawn under CALL; at rest none is drawn on these seeds.
       expect([...(fresh.get(`${name}, forced`) ?? [])].sort(), name).toEqual(call ? [...CALL_WORDS].sort() : []);
