@@ -2,10 +2,13 @@
  * Play detail over the hand-built game (`fixture.ts`): the calls as called, the shown-vs-played
  * disguise, the pre-snap read, the pocket tick by tick and the dice, each worded from its event.
  */
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { GameId, MatchEvent, PlayerId, PlayId, ResultTier, RollDetail } from "@ff/contracts";
-import type { GameFile } from "../src/gameFile.js";
+import type { AttrId, GameId, MatchEvent, PenaltyEnforcement, PlayerId, PlayId, ResultTier, RollDetail, TeamId } from "@ff/contracts";
+import { parseGameFile, type GameFile } from "../src/gameFile.js";
 import { buildPlayDetail, eventsOfPlay, sayAssignment, sayModifiers, sayRoll } from "../src/playDetail.js";
+import { flagRuling } from "../src/words.js";
 import { FIXTURE } from "./fixture.js";
 
 const roll = (raw: number, total: number, mods: { source: string; value: number }[] = []): RollDetail =>
@@ -871,5 +874,672 @@ describe("ADR-089 step 6 in the play detail", () => {
       "Dez Edge sacks Ada Quinn at 2.50s, from the side [round the corner]",
       "Dez Edge sacks Ada Quinn at 2.50s, from the side [round the corner]",
     ]);
+  });
+});
+
+// ADR-089 step 7 (P13, P14, P15, P22, P23, P24): the looks, the guesses, the feel for the tackle box,
+// the three picks, the slide's and the dodge's effects and the grounding call, in the play detail. No
+// game writes a step-7 record before the lift, so each play here is built by hand: every event typed as
+// contracts have it, in the order and on the labels the engine writes it (read, not imported: the
+// engine's sim/sight.ts, sim/feel.ts, sim/hemmed.ts, sim/grounding.ts, sim/passPlay.ts,
+// resolve/contact.ts, resolve/pocketMovement.ts, officials/officials.ts and events.ts, with its
+// test/step7Fixtures.ts and calibration's test/s7Fixtures.ts). The PLAY_START carries no rules stamp:
+// pocket-1.s7 has none before the lift, and the play detail reads none.
+describe("ADR-089 step 7 in the play detail", () => {
+  type Check = Extract<MatchEvent, { type: "CHECK" }>["payload"];
+  type Threat = Extract<MatchEvent, { type: "RUSH_THREAT" }>["payload"];
+  type Hit = Extract<MatchEvent, { type: "QB_HIT" }>["payload"];
+  type Decision = Extract<MatchEvent, { type: "QB_DECISION" }>["payload"];
+  type Penalty = Extract<MatchEvent, { type: "PENALTY" }>["payload"];
+  const G = "g:test" as GameId;
+  const PLAY = "s7" as PlayId;
+  /** The play's labels' root, as the pass play forks it: `game:<gameId>`, then `play:<n>`. */
+  const ROOT = "game:g:test/play:70";
+  const [qb, de, fs, cb, lt, lb, rb2, wr, te] = ["qb", "de", "fs", "cb", "lt", "lb", "rb2", "wr", "te"].map((id) => id as PlayerId) as [
+    PlayerId, PlayerId, PlayerId, PlayerId, PlayerId, PlayerId, PlayerId, PlayerId, PlayerId,
+  ];
+  const OFFENSE = "t:01" as TeamId;
+  const DEFENSE = "t:00" as TeamId;
+  const [agility, awareness, poise, pocketFeel] = ["agility", "awareness", "poise", "pocketFeel"].map((id) => id as AttrId) as [AttrId, AttrId, AttrId, AttrId];
+
+  /** A tick as every step-7 label writes it, to the tenth (`t2.0`). */
+  const t = (tick: number): string => `t${tick.toFixed(1)}`;
+  const on = (tick: number) => ({ gameId: G, playId: PLAY, tick });
+  const tickAt = (tick: number): MatchEvent => ({ type: "TICK", ...on(tick), payload: { tick } });
+  /** A d100 as the engine rolls one: the face, each modifier, and the total they make. */
+  const d100 = (raw: number, rngLabel: string, modifiers: { source: string; value: number }[] = []): RollDetail => ({
+    die: "d100",
+    raw,
+    total: modifiers.reduce((sum, m) => sum + m.value, raw),
+    modifiers,
+    rngLabel,
+  });
+  const check = (tick: number, payload: Check): MatchEvent => ({ type: "CHECK", ...on(tick), payload });
+  const threat = (tick: number, payload: Threat): MatchEvent => ({ type: "RUSH_THREAT", ...on(tick), payload });
+  const decide = (tick: number, payload: Decision): MatchEvent => ({ type: "QB_DECISION", ...on(tick), payload });
+  const hit = (tick: number, payload: Hit): MatchEvent => ({ type: "QB_HIT", ...on(tick), payload });
+  const result = (tick: number, yards: number): MatchEvent => ({ type: "PLAY_RESULT", ...on(tick), payload: { yards, turnover: false, clockRunoff: 0 } });
+
+  const lookLabel = (tick: number, rusher: PlayerId, label: "sense" | "return" = "sense") => `${ROOT}/sight/${t(tick)}/${rusher}:${label}`;
+  const pickLabel = (tick: number, which: "alarm" | "contact" | "hemmed", rusher?: PlayerId) =>
+    which === "hemmed" ? `${ROOT}/movement/${t(tick)}:hemmed` : `${ROOT}/movement/${t(tick)}/${rusher}:${which}`;
+  const boxLabel = (tick: number) => `${ROOT}/movement/${t(tick)}:box`;
+
+  /** A look (P13): his d100 plus his awareness against the registration's target, 50 here. */
+  const look = (tick: number, rusher: PlayerId, raw: number, band: string, tier: ResultTier, label: "sense" | "return" = "sense"): MatchEvent => {
+    const roll = d100(raw, lookLabel(tick, rusher, label), [{ source: "awareness (look)", value: 13 }]);
+    return check(tick, { checkKind: "pocket_sense", actors: [qb, rusher], roll, target: 50, tier, band, margin: roll.total - 50, testsAttrs: [awareness] });
+  };
+  /** His guess at a registered man's time (P22): one bare d100, his miss in percent as the margin, naming the look that registered the man. */
+  const feel = (tick: number, rusher: PlayerId, raw: number, miss: number, band: string, tier: ResultTier): MatchEvent =>
+    check(tick, {
+      checkKind: "pocket_feel",
+      actors: [qb, rusher],
+      roll: d100(raw, `${ROOT}/sight/${t(tick)}/${rusher}:feel`),
+      tier,
+      band,
+      margin: miss,
+      testsAttrs: [pocketFeel],
+      rollRef: lookLabel(tick, rusher),
+    });
+  /** His feel for the box (P22), on the hemmed-in pick's tick: one bare d100 on `:box` against the line / 20 (33 here), OUTSIDE at or below it. */
+  const boxFeel = (tick: number, raw: number, band: string, tier: ResultTier): MatchEvent =>
+    check(tick, { checkKind: "box_feel", actors: [qb], roll: d100(raw, boxLabel(tick)), target: 33, tier, band, margin: raw - 33, testsAttrs: [pocketFeel] });
+  /** A step-7 pick (`pocket_movement`): his d100 plus poise and awareness against 50, as every ranked pick is drawn. */
+  const pick = (tick: number, which: "alarm" | "contact" | "hemmed", raw: number, band: string, tier: ResultTier, o: { rusher?: PlayerId; rollRef?: string } = {}): MatchEvent => {
+    const roll = d100(raw, pickLabel(tick, which, o.rusher), [
+      { source: "Poise (pocket movement)", value: 12 },
+      { source: "Awareness (pocket movement)", value: 12 },
+    ]);
+    return check(tick, {
+      checkKind: "pocket_movement",
+      actors: [qb],
+      roll,
+      target: 50,
+      tier,
+      band,
+      margin: roll.total - 50,
+      testsAttrs: [poise, awareness],
+      ...(o.rollRef === undefined ? {} : { rollRef: o.rollRef }),
+    });
+  };
+  /** A SIDESTEP's dodge (P15): the rusher's d100 plus agility on `:dodge` against the quarterback's plus agility and awareness, boundary 5. */
+  const dodge = (tick: number, rusher: PlayerId, raw: number, qbRaw: number, band: string, tier: ResultTier): MatchEvent => {
+    const roll = d100(raw, `${ROOT}/rush/${t(tick)}/${rusher}:dodge`, [{ source: "Agility", value: 12 }]);
+    const opposedRoll = d100(qbRaw, `${ROOT}/rush/${t(tick)}/${qb}:dodge:${rusher}`, [
+      { source: "Agility", value: 12 },
+      { source: "Awareness", value: 13 },
+    ]);
+    return check(tick, { checkKind: "arrival_contest", actors: [rusher, qb], roll, opposedRoll, target: 5, tier, band, margin: roll.total - opposedRoll.total, testsAttrs: [agility, awareness] });
+  };
+  const contestLabel = (tick: number, rusher: PlayerId, second = false) => `${ROOT}/rush/${t(tick)}/${rusher}:${second ? "contest2" : "contest"}`;
+  /** The contact block's contest: rated on `:contest` against the quarterback's face, or the second arrival's bare d100 on `:contest2` against 15. */
+  const contest = (tick: number, rusher: PlayerId, raw: number, band: "RUSHER_SACKS" | "QB_SHEDS", tier: ResultTier, qbRaw?: number): MatchEvent =>
+    qbRaw === undefined
+      ? check(tick, { checkKind: "arrival_contest", actors: [rusher, qb], roll: d100(raw, contestLabel(tick, rusher, true)), target: 15, tier, band, margin: raw - 15, testsAttrs: [] })
+      : check(tick, {
+          checkKind: "arrival_contest",
+          actors: [rusher, qb],
+          roll: d100(raw, contestLabel(tick, rusher)),
+          opposedRoll: d100(qbRaw, `${ROOT}/rush/${t(tick)}/${qb}:contest:${rusher}`),
+          target: 10,
+          tier,
+          band,
+          margin: raw - qbRaw,
+          testsAttrs: [],
+        });
+  /** The escape's roll (a `scramble` CHECK on `movement/t<tick>:scramble`), no `rollRef`. */
+  const escape = (tick: number, raw: number, band: string, tier: ResultTier): MatchEvent =>
+    check(tick, { checkKind: "scramble", actors: [qb, de], roll: d100(raw, `${ROOT}/movement/${t(tick)}:scramble`), target: 66, tier, band, margin: raw - 66, testsAttrs: [] });
+  /** A drill rep at the hemmed-in pick's DRILL: the receiver's d100 against the man on him, naming the pick. */
+  const drillRep = (tick: number, receiver: PlayerId, raw: number, band: string, tier: ResultTier): MatchEvent =>
+    check(tick, {
+      checkKind: "scramble_drill",
+      actors: [receiver, cb],
+      roll: d100(raw, `${ROOT}/movement/${t(tick)}:drill:${receiver}`),
+      target: 50,
+      tier,
+      band,
+      margin: raw - 50,
+      testsAttrs: [],
+      rollRef: pickLabel(tick, "hemmed"),
+    });
+  const throwaway = (tick: number, rollRef?: string): MatchEvent => ({
+    type: "THROWAWAY",
+    ...on(tick),
+    payload: { cause: "POCKET_DURESS", ...(rollRef === undefined ? {} : { rollRef }), outsideTackleBox: false },
+  });
+  /** Intentional grounding (P23): the FOUL on the pick's tick, at the line of scrimmage less his drop, naming the hemmed-in pick. */
+  const foul = (tick: number, yardLine: number, flagged: boolean, rollRef = pickLabel(tick, "hemmed")): MatchEvent => ({
+    type: "FOUL",
+    ...on(tick),
+    payload: { kind: "INTENTIONAL_GROUNDING", player: qb, team: OFFENSE, when: "DURING_PLAY", yardLine, rollRef, flagged },
+  });
+  /** The officials' look at it: one bare d100 on the pick's `/officials` child against round(101 - 100 x 0.95) = 6, naming the pick; no band. */
+  const officials = (tick: number, raw: number, tier: ResultTier): MatchEvent =>
+    check(tick, { checkKind: "official_sees", actors: [qb], roll: d100(raw, `${pickLabel(tick, "hemmed")}/officials`), target: 6, tier, margin: raw - 6, testsAttrs: [], rollRef: pickLabel(tick, "hemmed") });
+  /** The offended team's choice on the flag: a game event, with no `playId` and no tick (ADR-093 F6). */
+  const option = (tick: number): MatchEvent => ({
+    type: "COACH_DECISION",
+    gameId: G,
+    payload: { kind: "PENALTY_OPTION", rollRef: pickLabel(tick, "hemmed"), authority: "COACH", team: DEFENSE, choice: "ACCEPT" },
+  });
+  const flag = (tick: number, enforcement: PenaltyEnforcement, rollRef = pickLabel(tick, "hemmed")): MatchEvent => ({
+    type: "PENALTY",
+    ...on(tick),
+    payload: { kind: "INTENTIONAL_GROUNDING", player: qb, team: OFFENSE, rollRef, freePlay: false, outcome: "ENFORCED", enforcement },
+  });
+  /** Loss of down and 10 yards from the previous spot, the rulebook's grounding enforcement. */
+  const TEN: PenaltyEnforcement = { safety: false, spot: "PREVIOUS_SPOT", yards: 10, halfTheDistance: false, down: "LOSS_OF_DOWN" };
+
+  /** The fixture with one step-7 pass play appended, and the linebacker it adds to the roster. */
+  function fileWith(events: readonly MatchEvent[]): GameFile {
+    const start: MatchEvent = { type: "PLAY_START", gameId: G, playId: PLAY, payload: { kind: "PASS_PLAY_V1" } };
+    const at = FIXTURE.events[0]!.at;
+    const added = [start, ...events].map((event, i) => ({ seq: FIXTURE.events.length + i, at, event }));
+    return { ...FIXTURE, players: { ...FIXTURE.players, lb: { name: "Lee Banks", position: "LB", team: "t:00" } }, events: [...FIXTURE.events, ...added] };
+  }
+  const detailOf = (events: readonly MatchEvent[]) => buildPlayDetail(fileWith(events), PLAY);
+  const linesOf = (events: readonly MatchEvent[]): string[] => detailOf(events).timeline.map((r) => r.text);
+
+  const REP_DE = `${ROOT}/rush/de:rep/de:rush`;
+  const REP_FS = `${ROOT}/rush/fs:rep/fs:rush`;
+  const deRep: Threat = { rusher: de, alignment: "EDGE", origin: "WON_REP", rollRef: REP_DE, etaTick: 2.5, state: "TRAVELLING", approach: "ARC" };
+  const fsRep: Threat = { rusher: fs, alignment: "INTERIOR", origin: "WON_REP", rollRef: REP_FS, etaTick: 3.5, state: "TRAVELLING", approach: "THROUGH" };
+  const pickMods = "Poise (pocket movement) +12, Awareness (pocket movement) +12";
+
+  /**
+   * The first half on one play: a look and his guess at the man it registered; the alarm's pick, its
+   * SLIDE_POCKET, the man it is off DELAYED (his own `rollRef` kept) and slide-sooner's TRAVELLING for a
+   * man he has not registered; that man's contact pick, its SIDESTEP and a won dodge, his DELAYED naming
+   * the dodge and his `:return` look; and a look that misses.
+   */
+  const FIRST_HALF: readonly MatchEvent[] = [
+    tickAt(0.5),
+    threat(0.5, deRep),
+    threat(0.5, fsRep),
+    tickAt(1),
+    look(1, de, 55, "EARLY", "STRONG_SUCCESS"),
+    feel(1, de, 73, 12, "LONG", "SUCCESS"),
+    tickAt(1.5),
+    pick(1.5, "alarm", 55, "SOUND", "STRONG_SUCCESS", { rusher: de }),
+    decide(1.5, { choice: "SLIDE_POCKET", direction: "LEFT" }),
+    threat(1.5, { ...deRep, etaTick: 3, state: "DELAYED" }),
+    threat(1.5, { ...fsRep, etaTick: 2, state: "TRAVELLING" }),
+    tickAt(2),
+    threat(2, { ...fsRep, etaTick: 2, state: "ARRIVED" }),
+    pick(2, "contact", 40, "SOUND", "SUCCESS", { rusher: fs }),
+    decide(2, { choice: "SIDESTEP" }),
+    dodge(2, fs, 30, 61, "QB_DODGES", "DECISIVE_FAILURE"),
+    threat(2, { ...fsRep, rollRef: `${ROOT}/rush/${t(2)}/fs:dodge`, etaTick: 2.5, state: "DELAYED" }),
+    look(2, fs, 45, "LATE", "SUCCESS", "return"),
+    tickAt(2.5),
+    look(2.5, cb, 10, "MISSED", "STRONG_FAILURE"),
+    result(2.5, 0),
+  ];
+
+  it("words each look, his guess, the alarm's slide and its effects, the contact pick's sidestep and the won dodge, on their ticks", () => {
+    expect(detailOf(FIRST_HALF).timeline).toEqual([
+      { tick: "0.5", text: "Dez Edge (edge): travelling, due tick 2.5 [won rep; round the corner]" },
+      { tick: "0.5", text: "Finn Shaw (interior): travelling, due tick 3.5 [won rep; straight through]" },
+      { tick: "1", text: "Looks at Dez Edge: sees him early" },
+      { tick: "1", text: "Guesses Dez Edge's time to reach him: 12% too long" },
+      { tick: "1.5", text: "The alarm: slides the pocket left" },
+      { tick: "1.5", text: "Decides: slide pocket, left" },
+      { tick: "1.5", text: "Dez Edge (edge): delayed [won rep; round the corner]" },
+      { tick: "1.5", text: "Finn Shaw (interior): comes sooner after the slide, due tick 2 [straight through]" },
+      { tick: "2", text: "Finn Shaw (interior): arrived [won rep; straight through]" },
+      { tick: "2", text: "At contact: sidesteps" },
+      { tick: "2", text: "Decides: sidestep" },
+      { tick: "2", text: "Sidestep: Finn Shaw misses him" },
+      { tick: "2", text: "Finn Shaw (interior): delayed by the sidestep [won rep; straight through]" },
+      { tick: "2", text: "Looks again at Finn Shaw, who came round behind him: sees him late" },
+      { tick: "2.5", text: "Looks at Cal Burke: does not see him" },
+      { tick: "2.5", text: "Result: 0 yards" },
+    ]);
+  });
+
+  it("lists every step-7 die with the dice: the guess with no tier, each pick marked, the dodge marked with both faces", () => {
+    expect(detailOf(FIRST_HALF).dice).toEqual([
+      { kind: "Look", who: "Ada Quinn vs Dez Edge", roll: "55 → 68", modifiers: "awareness (look) +13", against: "needs 50", margin: 18, tier: "Strong success", band: "Early" },
+      { kind: "Guess at his arrival", who: "Ada Quinn vs Dez Edge", roll: "73", modifiers: "", against: "", margin: 12, tier: "", band: "Long" },
+      { kind: "Pocket movement (alarm)", who: "Ada Quinn", roll: "55 → 79", modifiers: pickMods, against: "needs 50", margin: 29, tier: "Strong success", band: "Sound" },
+      { kind: "Pocket movement (contact)", who: "Ada Quinn", roll: "40 → 64", modifiers: pickMods, against: "needs 50", margin: 14, tier: "Success", band: "Sound" },
+      {
+        kind: "Arrival contest (sidestep)",
+        who: "Finn Shaw vs Ada Quinn",
+        roll: "30 → 42",
+        modifiers: "Agility +12; against: Agility +12, Awareness +13",
+        against: "vs 61 → 86",
+        margin: -44,
+        tier: "Decisive failure",
+        band: "Qb dodges",
+      },
+      { kind: "Look (came round behind)", who: "Ada Quinn vs Finn Shaw", roll: "45 → 58", modifiers: "awareness (look) +13", against: "needs 50", margin: 8, tier: "Success", band: "Late" },
+      { kind: "Look", who: "Ada Quinn vs Cal Burke", roll: "10 → 23", modifiers: "awareness (look) +13", against: "needs 50", margin: -27, tier: "Strong failure", band: "Missed" },
+    ]);
+  });
+
+  it("words his guess short and exact, and every band the stream has no words for in its own name", () => {
+    const lines = linesOf([
+      tickAt(1),
+      feel(1, de, 20, -8, "SHORT", "FAILURE"),
+      feel(1, fs, 50, 0, "EXACT", "TIE"),
+      look(1, cb, 60, "SOMETHING_NEW", "SUCCESS"),
+      feel(1, cb, 60, 4, "WIDE", "MARGINAL_SUCCESS"),
+      boxFeel(1, 50, "UNSURE", "DECISIVE_SUCCESS"),
+      dodge(1, de, 50, 40, "BOTH_FALL", "TIE"),
+      result(1, 0),
+    ]);
+    expect(lines).toEqual([
+      "Guesses Dez Edge's time to reach him: 8% too short",
+      "Guesses Finn Shaw's time to reach him: exactly",
+      "Looks at Cal Burke: something new",
+      "Guesses Cal Burke's time to reach him: wide",
+      "Feels for the tackle box: unsure",
+      "Sidestep: Dez Edge (both fall)",
+      "Result: 0 yards",
+    ]);
+  });
+
+  it("words the contact choice's FIGHT, published as HOLD, and a dodge lost at the alarm, whose second-arrival contest takes him", () => {
+    const lines = linesOf([
+      tickAt(0.5),
+      threat(0.5, { ...fsRep, etaTick: 2 }),
+      threat(0.5, deRep),
+      tickAt(2),
+      threat(2, { ...fsRep, etaTick: 2, state: "ARRIVED" }),
+      pick(2, "contact", 50, "SOUND", "STRONG_SUCCESS", { rusher: fs }),
+      decide(2, { choice: "HOLD" }),
+      contest(2, fs, 30, "QB_SHEDS", "STRONG_FAILURE", 50),
+      hit(2, { qb, rusher: fs, phase: "SHED", contactSeconds: 2, rollRef: contestLabel(2, fs), approach: "THROUGH", from: "FRONT", seen: true }),
+      tickAt(2.5),
+      pick(2.5, "alarm", 20, "RUSHED", "FAILURE", { rusher: de }),
+      decide(2.5, { choice: "SIDESTEP" }),
+      dodge(2.5, de, 90, 20, "RUSHER_CONNECTS", "TOTAL_SUCCESS"),
+      threat(2.5, { ...deRep, state: "ARRIVED" }),
+      contest(2.5, de, 40, "RUSHER_SACKS", "DECISIVE_SUCCESS"),
+      hit(2.5, { qb, rusher: de, phase: "SACK", contactSeconds: 2.5, rollRef: contestLabel(2.5, de, true), approach: "ARC", from: "SIDE", seen: true }),
+      result(2.5, -7),
+    ]);
+    expect(lines).toEqual([
+      "Finn Shaw (interior): travelling, due tick 2 [won rep; straight through]",
+      "Dez Edge (edge): travelling, due tick 2.5 [won rep; round the corner]",
+      "Finn Shaw (interior): arrived [won rep; straight through]",
+      "At contact: fights through it",
+      "Decides: hold",
+      "Ada Quinn sheds Finn Shaw at 2.00s, from the front [straight through]",
+      "The alarm: sidesteps",
+      "Decides: sidestep",
+      "Sidestep: Dez Edge connects",
+      "Dez Edge (edge): arrived [won rep; round the corner]",
+      "Dez Edge sacks Ada Quinn at 2.50s, from the side [round the corner]",
+      "Result: -7 yards",
+    ]);
+  });
+
+  it("words the alarm's escape by the escape's own CHECK after it on its tick", () => {
+    const lines = linesOf([
+      tickAt(0.5),
+      threat(0.5, deRep),
+      tickAt(1.5),
+      pick(1.5, "alarm", 10, "PANICKED", "DECISIVE_FAILURE", { rusher: de }),
+      escape(1.5, 80, "ESCAPED", "STRONG_SUCCESS"),
+      { type: "QB_PURSUIT", ...on(1.5), payload: { sinceTick: 1.5, deadlineTick: 4.5, rollRef: `${ROOT}/movement/${t(1.5)}:scramble` } },
+      threat(1.5, { ...deRep, state: "RESET" }),
+      decide(1.5, { choice: "SCRAMBLE", direction: "LEFT" }),
+      result(1.5, 6),
+    ]);
+    expect(lines).toEqual([
+      "Dez Edge (edge): travelling, due tick 2.5 [won rep; round the corner]",
+      "The alarm: tries to escape",
+      "Out of the pocket; pursuit due by tick 4.5",
+      "Dez Edge (edge): reset [won rep; round the corner]",
+      "Decides: scramble, left",
+      "Result: 6 yards",
+    ]);
+  });
+
+  it("names the pick a POCKET_DURESS throwaway names: at the alarm, with a hand on him, hemmed in; any other CHECK or none as before", () => {
+    const awayLine = (events: readonly MatchEvent[]) => linesOf(events).find((l) => l.startsWith("Throws it away"));
+    const alarm = pickLabel(1.5, "alarm", de);
+    const contact = pickLabel(2, "contact", de);
+    const hemmed = pickLabel(3, "hemmed");
+    const mustAct = `${ROOT}/movement/${t(1.5)}:movement`;
+    expect([
+      awayLine([tickAt(1.5), pick(1.5, "alarm", 30, "RUSHED", "FAILURE", { rusher: de }), decide(1.5, { choice: "THROWAWAY" }), throwaway(1.5, alarm), result(1.5, 0)]),
+      awayLine([tickAt(2), pick(2, "contact", 30, "RUSHED", "FAILURE", { rusher: de }), decide(2, { choice: "THROWAWAY" }), throwaway(2, contact), result(2, 0)]),
+      awayLine([tickAt(3), pick(3, "hemmed", 60, "SOUND", "DECISIVE_SUCCESS"), decide(3, { choice: "THROWAWAY" }), throwaway(3, hemmed), result(3, 0)]),
+      awayLine([
+        tickAt(1.5),
+        check(1.5, { checkKind: "pocket_movement", actors: [qb], roll: d100(30, mustAct), target: 50, tier: "FAILURE", band: "RUSHED", margin: -20, testsAttrs: [] }),
+        throwaway(1.5, mustAct),
+        result(1.5, 0),
+      ]),
+      awayLine([tickAt(1.5), throwaway(1.5, `${ROOT}/movement/${t(1.5)}/de:alarm`), result(1.5, 0)]),
+      awayLine([tickAt(1.5), throwaway(1.5), result(1.5, 0)]),
+    ]).toEqual([
+      "Throws it away (pocket duress, at the alarm)",
+      "Throws it away (pocket duress, with a hand on him)",
+      "Throws it away (pocket duress, hemmed in)",
+      "Throws it away (pocket duress)",
+      "Throws it away (pocket duress)",
+      "Throws it away (pocket duress)",
+    ]);
+    // The contact choice's THROWAWAY in the engine's order: the decision, his hit as he gets there, then the act.
+    expect(
+      linesOf([
+        tickAt(2),
+        pick(2, "contact", 30, "RUSHED", "FAILURE", { rusher: de }),
+        decide(2, { choice: "THROWAWAY" }),
+        hit(2, { qb, rusher: de, phase: "ARRIVAL", contactSeconds: 2, approach: "ARC", from: "SIDE", seen: true }),
+        throwaway(2, contact),
+        result(2, 0),
+      ]),
+    ).toEqual([
+      "At contact: throws it away",
+      "Decides: throwaway",
+      "Dez Edge gets to Ada Quinn at 2.00s, from the side [round the corner]",
+      "Throws it away (pocket duress, with a hand on him)",
+      "Result: 0 yards",
+    ]);
+  });
+
+  it("words his feel for the box and each hemmed-in option, told by what follows the pick: THROWAWAY, DRILL, LANE and FORCE", () => {
+    const hemmed = pickLabel(3, "hemmed");
+    const throwawayPlay = linesOf([
+      tickAt(3),
+      boxFeel(3, 20, "OUTSIDE", "FAILURE"),
+      pick(3, "hemmed", 60, "SOUND", "DECISIVE_SUCCESS", { rollRef: boxLabel(3) }),
+      decide(3, { choice: "THROWAWAY" }),
+      throwaway(3, hemmed),
+      result(3, 0),
+    ]);
+    const drill: readonly MatchEvent[] = [
+      tickAt(3),
+      boxFeel(3, 80, "INSIDE", "DOMINANT_SUCCESS"),
+      pick(3, "hemmed", 60, "SOUND", "DECISIVE_SUCCESS", { rollRef: boxLabel(3) }),
+      drillRep(3, wr, 56, "IN_FRONT", "SUCCESS"),
+      drillRep(3, te, 30, "TRAILING", "STRONG_FAILURE"),
+      decide(3, { choice: "HOLD" }),
+      tickAt(3.5),
+      result(3.5, 0),
+    ];
+    const lane = linesOf([tickAt(3), pick(3, "hemmed", 40, "RUSHED", "SUCCESS"), decide(3, { choice: "HOLD" }), tickAt(3.5), result(3.5, 0)]);
+    const force = linesOf([
+      tickAt(3),
+      boxFeel(3, 80, "INSIDE", "DOMINANT_SUCCESS"),
+      pick(3, "hemmed", 10, "PANICKED", "DECISIVE_FAILURE", { rollRef: boxLabel(3) }),
+      escape(3, 40, "CONTAINED", "STRONG_FAILURE"),
+      decide(3, { choice: "HOLD", direction: "RIGHT" }),
+      tickAt(3.5),
+      result(3.5, 0),
+    ]);
+    expect(throwawayPlay).toEqual(["Feels he is outside the tackle box (he is inside it)", "Hemmed in: throws it away", "Decides: throwaway", "Throws it away (pocket duress, hemmed in)", "Result: 0 yards"]);
+    expect(linesOf(drill)).toEqual(["Feels he is inside the tackle box", "Hemmed in: runs the scramble drill (2 reps)", "Decides: hold", "Result: 0 yards"]);
+    expect(lane).toEqual(["Hemmed in: holds (for a lane, or a drill with nobody to rep)", "Decides: hold", "Result: 0 yards"]);
+    expect(force).toEqual(["Feels he is inside the tackle box", "Hemmed in: tries to force his way out", "Decides: hold, right", "Result: 0 yards"]);
+    // A single rep, and the drill's dice: his feel for the box, the pick marked, each rep marked as the hemmed-in DRILL's.
+    expect(linesOf([tickAt(3), pick(3, "hemmed", 60, "SOUND", "DECISIVE_SUCCESS"), drillRep(3, wr, 56, "IN_FRONT", "SUCCESS"), decide(3, { choice: "HOLD" }), result(3, 0)])).toContain(
+      "Hemmed in: runs the scramble drill (1 rep)",
+    );
+    expect(detailOf(drill).dice.map((d) => [d.kind, d.who, d.roll, d.against, d.margin, d.band])).toEqual([
+      ["Feel for the box", "Ada Quinn", "80", "needs 33", 47, "Inside"],
+      ["Pocket movement (hemmed in)", "Ada Quinn", "60 → 84", "needs 50", 34, "Sound"],
+      ["Scramble drill rep (hemmed in)", "Wes Reed vs Cal Burke", "56", "needs 50", 6, "In front"],
+      ["Scramble drill rep (hemmed in)", "Ty Ellis vs Cal Burke", "30", "needs 50", -20, "Trailing"],
+    ]);
+  });
+
+  /** A wrong throwaway at the hemmed-in pick under CALL, in the engine's order, all before PLAY_RESULT; the play's own result an incomplete pass. */
+  const grounding = (o: { yardLine?: number; flagged?: boolean; officialsRaw?: number; enforcement?: PenaltyEnforcement; withOption?: boolean } = {}): MatchEvent[] => {
+    const flagged = o.flagged ?? true;
+    return [
+      tickAt(3),
+      boxFeel(3, 20, "OUTSIDE", "FAILURE"),
+      pick(3, "hemmed", 60, "SOUND", "DECISIVE_SUCCESS", { rollRef: boxLabel(3) }),
+      decide(3, { choice: "THROWAWAY" }),
+      throwaway(3, pickLabel(3, "hemmed")),
+      foul(3, o.yardLine ?? 23, flagged),
+      officials(3, o.officialsRaw ?? (flagged ? 64 : 3), flagged ? "DOMINANT_SUCCESS" : "MARGINAL_FAILURE"),
+      ...(flagged ? [...(o.withOption === false ? [] : [option(3)]), flag(3, o.enforcement ?? TEN)] : []),
+      result(3, 0),
+    ];
+  };
+
+  it("words the grounding call: the FOUL where he threw it, naming the hemmed-in pick, the officials' look with the dice, and the flag's ruling", () => {
+    const d = detailOf(grounding());
+    expect(d.timeline.map((r) => r.text)).toEqual([
+      "Feels he is outside the tackle box (he is inside it)",
+      "Hemmed in: throws it away",
+      "Decides: throwaway",
+      "Throws it away (pocket duress, hemmed in)",
+      "Foul: Intentional grounding by Ada Quinn at own 23 (the hemmed-in pick): flagged",
+      "Penalty: Intentional grounding on Ada Quinn (the hemmed-in pick): 10 yards and loss of down, accepted",
+      "Result: 0 yards",
+    ]);
+    expect(d.timeline.every((r) => r.tick === "3")).toBe(true);
+    expect(d.dice.find((r) => r.kind === "Officials' look")).toEqual({
+      kind: "Officials' look",
+      who: "Ada Quinn",
+      roll: "64",
+      modifiers: "",
+      against: "needs 6",
+      margin: 58,
+      tier: "Dominant success",
+      band: "",
+    });
+    // The PENALTY_OPTION is a game event with no playId (ADR-093 F6), so it is no part of the play's detail.
+    expect(detailOf(grounding({ withOption: false }))).toEqual(d);
+  });
+
+  // The rulebook's grounding enforcements (`rulebook/enforce.ts`, `toPenalty`): from the previous spot, with the yards
+  // to the new spot, the worse of 10 cut to half the distance and the spot of the pass; a safety from his end zone is
+  // SPOT_OF_FOUL with the yards from the previous spot to the goal line.
+  it("words an unflagged foul, half the distance, the spot of the pass, and a safety from his own end zone", () => {
+    const callLines = (o: Parameters<typeof grounding>[0]) => linesOf(grounding(o)).filter((l) => l.startsWith("Foul:") || l.startsWith("Penalty:"));
+    expect(callLines({ flagged: false })).toEqual(["Foul: Intentional grounding by Ada Quinn at own 23 (the hemmed-in pick): no flag"]);
+    // Snapped at his own 15, thrown from his own 8: half the distance, 7.5 yards.
+    expect(callLines({ yardLine: 8, enforcement: { safety: false, spot: "PREVIOUS_SPOT", yards: 7.5, halfTheDistance: true, down: "LOSS_OF_DOWN" } })).toEqual([
+      "Foul: Intentional grounding by Ada Quinn at own 8 (the hemmed-in pick): flagged",
+      "Penalty: Intentional grounding on Ada Quinn (the hemmed-in pick): 7.5 yards (half the distance) and loss of down, accepted",
+    ]);
+    // Snapped at the 50, thrown from his own 35: the spot of the pass, 15 yards back, is worse than 10.
+    expect(callLines({ yardLine: 35, enforcement: { safety: false, spot: "PREVIOUS_SPOT", yards: 15, halfTheDistance: false, down: "LOSS_OF_DOWN" } })).toEqual([
+      "Foul: Intentional grounding by Ada Quinn at own 35 (the hemmed-in pick): flagged",
+      "Penalty: Intentional grounding on Ada Quinn (the hemmed-in pick): 15 yards and loss of down, accepted",
+    ]);
+    // Snapped at his own 5, thrown from 2 yards deep in his end zone.
+    expect(callLines({ yardLine: -2, enforcement: { safety: true, spot: "SPOT_OF_FOUL", yards: 5 } })).toEqual([
+      "Foul: Intentional grounding by Ada Quinn in the offense's end zone (the hemmed-in pick): flagged",
+      "Penalty: Intentional grounding on Ada Quinn (the hemmed-in pick): safety",
+    ]);
+  });
+
+  it("looks a FOUL's and a PENALTY's rollRef up among the play's CHECKs whatever their kind, and names none it cannot find", () => {
+    const holdLabel = `${ROOT}/penalty/${t(1)}/lt:holding`;
+    const mustAct = `${ROOT}/movement/${t(1)}:movement`;
+    const holding = (rollRef: string, outcome: "DECLINED" | "OFFSET"): MatchEvent => ({
+      type: "PENALTY",
+      ...on(1),
+      payload: { kind: "OFFENSIVE_HOLDING", player: lt, team: OFFENSE, rollRef, freePlay: false, outcome },
+    });
+    const lines = linesOf([
+      tickAt(1),
+      check(1, { checkKind: "penalty_check", actors: [lt], roll: d100(97, holdLabel), target: 95, tier: "MARGINAL_SUCCESS", band: "FOUL", margin: 2, testsAttrs: [] }),
+      check(1, { checkKind: "pocket_movement", actors: [qb], roll: d100(30, mustAct), target: 50, tier: "FAILURE", band: "RUSHED", margin: -20, testsAttrs: [] }),
+      { type: "FOUL", ...on(1), payload: { kind: "OFFENSIVE_HOLDING", player: lt, team: OFFENSE, when: "DURING_PLAY", yardLine: 25, rollRef: holdLabel, flagged: true } },
+      holding(holdLabel, "DECLINED"),
+      holding(mustAct, "OFFSET"),
+      holding(`${ROOT}/penalty/${t(1)}/lt:nothing`, "DECLINED"),
+      { type: "FOUL", ...on(1), payload: { kind: "OFFENSIVE_HOLDING", player: lt, team: OFFENSE, when: "DURING_PLAY", yardLine: 101, rollRef: "nowhere", flagged: false } },
+      result(1, 0),
+    ]);
+    expect(lines.filter((l) => l.startsWith("Foul:") || l.startsWith("Penalty:"))).toEqual([
+      "Foul: Offensive holding by Lou Tate at own 25 (the penalty check): flagged",
+      "Penalty: Offensive holding on Lou Tate (the penalty check): declined",
+      "Penalty: Offensive holding on Lou Tate (the pocket movement): offsetting",
+      "Penalty: Offensive holding on Lou Tate: declined",
+      "Foul: Offensive holding by Lou Tate in the defense's end zone: no flag",
+    ]);
+  });
+
+  it("says every ruling a flag can carry, from its own fields", () => {
+    // flagRuling reads only the outcome and the enforcement, so one kind serves every shape the contract has here.
+    const base = { kind: "INTENTIONAL_GROUNDING" as const, player: qb, team: OFFENSE, rollRef: "r", freePlay: false };
+    const enforced = (enforcement: PenaltyEnforcement): Penalty => ({ ...base, outcome: "ENFORCED", enforcement });
+    expect([
+      flagRuling({ ...base, outcome: "DECLINED" }),
+      flagRuling({ ...base, outcome: "OFFSET" }),
+      flagRuling({ ...base, outcome: "SUPERSEDED" }),
+      flagRuling(enforced({ safety: true, spot: "SPOT_OF_FOUL", yards: 3 })),
+      flagRuling(enforced({ safety: false, spot: "PREVIOUS_SPOT", yards: 5, halfTheDistance: false, down: "YARDS_ONLY" })),
+      flagRuling(enforced({ safety: false, spot: "PREVIOUS_SPOT", yards: 1, halfTheDistance: true, down: "AUTOMATIC_FIRST_DOWN" })),
+      flagRuling(enforced({ safety: false, spot: "SPOT_OF_FOUL", yards: 15, halfTheDistance: false, down: "AUTOMATIC_FIRST_DOWN" })),
+      flagRuling(enforced({ safety: false, spot: "END_OF_RUN", yards: 10, halfTheDistance: false, down: "YARDS_ONLY" })),
+      flagRuling(enforced({ safety: false, spot: "SUCCEEDING_SPOT", yards: 15, halfTheDistance: false, down: "AUTOMATIC_FIRST_DOWN" })),
+      // A newer file's names, which this viewer has no words for, in their own names (cast: no such member exists).
+      flagRuling({ ...base, outcome: "WAIVED" } as unknown as Penalty),
+      flagRuling(enforced({ safety: false, spot: "MID_FIELD", yards: 5, halfTheDistance: false, down: "REPLAY_DOWN" } as unknown as PenaltyEnforcement)),
+    ]).toEqual([
+      "declined",
+      "offsetting",
+      "superseded",
+      "safety",
+      "5 yards, accepted",
+      "1 yard (half the distance) and an automatic first down, accepted",
+      "15 yards from the spot of the foul and an automatic first down, accepted",
+      "10 yards from the end of the run, accepted",
+      "15 yards from the succeeding spot and an automatic first down, accepted",
+      "waived",
+      "5 yards from mid field (replay down), accepted",
+    ]);
+  });
+
+  it("words a TRAVELLING the step-up publishes again as its doing, never as a beaten late block, and any other TRAVELLING by its origin", () => {
+    const PICKUP = `${ROOT}/presnap/pickup/rb2:pickup`;
+    const late: readonly MatchEvent[] = [
+      check(0, {
+        checkKind: "blitz_pickup",
+        actors: [rb2, lb],
+        roll: d100(35, PICKUP),
+        opposedRoll: d100(40, `${ROOT}/presnap/pickup/lb:blitz`),
+        tier: "FAILURE",
+        band: "RAN_THROUGH",
+        margin: -5,
+        testsAttrs: [],
+      }),
+      check(0, { checkKind: "pass_rush_beat", actors: [lb, rb2], roll: { die: "uniform", raw: 0.7, total: 0.7, modifiers: [], rngLabel: `${ROOT}/rush/beat/${PICKUP}` }, tier: "MARGINAL_SUCCESS", margin: 4, testsAttrs: [], rollRef: PICKUP }),
+      tickAt(1.5),
+    ];
+    const lbBeaten: Threat = { rusher: lb, alignment: "INTERIOR", origin: "PICKUP_LOST", rollRef: PICKUP, etaTick: 3, state: "TRAVELLING", approach: "THROUGH" };
+    const stepUp = decide(2, { choice: "STEP_UP" });
+    const sooner = threat(2, { ...lbBeaten, etaTick: 2.5 });
+    const lbLines = (events: readonly MatchEvent[]) => linesOf([...late, threat(1.5, lbBeaten), ...events, result(2.5, 0)]).filter((l) => l.startsWith("Lee Banks"));
+    expect(lbLines([tickAt(2), stepUp, sooner])).toEqual([
+      "Lee Banks (interior): beats Rob Bell's late block, travelling, due tick 3 [pickup lost; straight through]",
+      "Lee Banks (interior): comes sooner after the step-up, due tick 2.5 [straight through]",
+    ]);
+    // A CHECK between them, or another tick, and the TRAVELLING is the line battle's, worded by its origin as before.
+    const beatenAgain = "Lee Banks (interior): beats Rob Bell's late block, travelling, due tick 2.5 [pickup lost; straight through]";
+    expect(lbLines([tickAt(2), stepUp, look(2, lb, 70, "EARLY", "STRONG_SUCCESS"), sooner])[1]).toBe(beatenAgain);
+    expect(lbLines([tickAt(2), stepUp, tickAt(2.5), threat(2.5, { ...lbBeaten, etaTick: 2.5 })])[1]).toBe(beatenAgain);
+    expect(lbLines([tickAt(2), decide(2, { choice: "HOLD" }), sooner])[1]).toBe(beatenAgain);
+    // A DELAYED after the step-up is not a TRAVELLING published again.
+    expect(lbLines([tickAt(2), stepUp, threat(2, { ...lbBeaten, etaTick: 3.5, state: "DELAYED" })])[1]).toBe("Lee Banks (interior): delayed [pickup lost; straight through]");
+  });
+
+  /** A saved pocket-1.s7 corpus, once the lift lets one be saved: FF_PLAYLOG_GAMES under FF_PLAYLOG_RULES=pocket-1.s7 (P-21's switches). */
+  const S7_GAMES = process.env["FF_PLAYLOG_RULES"] === "pocket-1.s7" ? process.env["FF_PLAYLOG_GAMES"] : undefined;
+
+  /**
+   * The dice row a step-7 CHECK must have, by its kind and label as the engine writes them; undefined for any other CHECK
+   * (a `pocket_movement` CHECK that is none of the three picks among them).
+   */
+  const step7DiceName = (p: Check): string | undefined => {
+    const label = p.roll?.rngLabel ?? "";
+    switch (p.checkKind) {
+      case "pocket_sense":
+        return label.endsWith(":return") ? "Look (came round behind)" : "Look";
+      case "pocket_feel":
+        return "Guess at his arrival";
+      case "box_feel":
+        return "Feel for the box";
+      case "official_sees":
+        return "Officials' look";
+      case "pocket_movement":
+        return label.endsWith(":alarm") ? "Pocket movement (alarm)" : label.endsWith(":contact") ? "Pocket movement (contact)" : label.endsWith(":hemmed") ? "Pocket movement (hemmed in)" : undefined;
+      case "arrival_contest":
+        return label.endsWith(":dodge") ? "Arrival contest (sidestep)" : undefined;
+      case "scramble_drill":
+        return p.rollRef?.endsWith(":hemmed") === true ? "Scramble drill rep (hemmed in)" : undefined;
+      default:
+        return undefined;
+    }
+  };
+
+  /**
+   * What the play detail leaves unsaid of a game's step-7 records, one line each, naming the play: a FOUL or a PENALTY
+   * with no line of its own, or whose line names no CHECK (plan 2.15: its `rollRef` is looked up among the play's
+   * CHECKs whatever their kind), and a step-7 CHECK with no dice row under its own name; `seen` counts the records
+   * read. Written for the lift, when a pocket-1.s7 game can be saved (below), and proved now on the hand-built plays.
+   */
+  function step7Unsaid(file: GameFile, detail: (file: GameFile, playId: string) => ReturnType<typeof buildPlayDetail> = buildPlayDetail): { unsaid: string[]; seen: number } {
+    const unsaid: string[] = [];
+    let seen = 0;
+    const plays = [...new Set(file.events.flatMap(({ event }) => ("playId" in event && event.playId !== undefined ? [event.playId] : [])))];
+    for (const playId of plays) {
+      const events = eventsOfPlay(file, playId);
+      const { timeline, dice } = detail(file, playId);
+      const flags = events.filter((e) => e.type === "FOUL" || e.type === "PENALTY").length;
+      const flagLines = timeline.filter((r) => /^(Foul|Penalty): /.test(r.text));
+      if (flagLines.length !== flags) unsaid.push(`${playId}: ${flags} FOUL and PENALTY events, ${flagLines.length} lines`);
+      for (const r of flagLines) if (!/ \(the [^)]+\): /.test(r.text)) unsaid.push(`${playId}: "${r.text}" names no CHECK`);
+      const want = new Map<string, number>();
+      for (const e of events) {
+        const name = e.type === "CHECK" ? step7DiceName(e.payload) : undefined;
+        if (name !== undefined) want.set(name, (want.get(name) ?? 0) + 1);
+      }
+      for (const [name, n] of want) {
+        const rows = dice.filter((r) => r.kind === name).length;
+        if (rows !== n) unsaid.push(`${playId}: ${n} ${n === 1 ? "CHECK" : "CHECKs"} for "${name}", ${rows} dice ${rows === 1 ? "row" : "rows"}`);
+      }
+      seen += flags + [...want.values()].reduce((a, b) => a + b, 0);
+    }
+    return { unsaid, seen };
+  }
+
+  it("leaves nothing of the step-7 records unsaid on the hand-built plays, and names a flag with no CHECK or a step-7 die with no row", () => {
+    expect(step7Unsaid(fileWith(FIRST_HALF))).toEqual({ unsaid: [], seen: 7 });
+    expect(step7Unsaid(fileWith(grounding()))).toEqual({ unsaid: [], seen: 5 });
+    const lost = grounding().map((e) => (e.type === "FOUL" ? foul(3, 23, true, `${ROOT}/movement/${t(3)}:nowhere`) : e));
+    expect(step7Unsaid(fileWith(lost)).unsaid).toEqual(['s7: "Foul: Intentional grounding by Ada Quinn at own 23: flagged" names no CHECK']);
+    const noOfficials = (file: GameFile, playId: string) => {
+      const d = buildPlayDetail(file, playId);
+      return { ...d, dice: d.dice.filter((r) => r.kind !== "Officials' look") };
+    };
+    expect(step7Unsaid(fileWith(grounding()), noOfficials).unsaid).toEqual(['s7: 1 CHECK for "Officials\' look", 0 dice rows']);
+  });
+
+  it.skipIf(S7_GAMES === undefined)(
+    "at the lift: leaves nothing of the step-7 records unsaid on each saved pocket-1.s7 game in FF_PLAYLOG_GAMES (skipped until the lift: before it no game writes a step-7 record)",
+    () => {
+      const dir = S7_GAMES ?? "";
+      const names = readdirSync(dir).filter((f) => f.endsWith(".json") && f !== "index.json").sort();
+      let seen = 0;
+      const unsaid = names.flatMap((name) => {
+        const read = step7Unsaid(parseGameFile(readFileSync(join(dir, name), "utf8")));
+        seen += read.seen;
+        return read.unsaid.map((line) => `${name}: ${line}`);
+      });
+      expect(names.length).toBeGreaterThan(0);
+      expect(seen).toBeGreaterThan(0);
+      expect(unsaid).toEqual([]);
+    },
+  );
+
+  it("leaves every play of the file it is added to as it was", () => {
+    const changed = fileWith(FIRST_HALF);
+    for (const playId of ["p1", "p2", "p3", "p4", "p5", "x1", "k1"]) expect(buildPlayDetail(changed, playId)).toEqual(buildPlayDetail(FIXTURE, playId));
   });
 });

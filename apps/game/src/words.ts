@@ -2,6 +2,7 @@
  * Football's own notation for the numbers the stream carries. Pure wording: every number in
  * here arrives from an event and leaves as text, unchanged.
  */
+import type { EnforcementSpot, MatchEvent, PenaltyDown, PenaltyOutcome } from "@ff/contracts";
 
 /** `ballOn` is yards from the offence's own goal line: 30 is "own 30", 68 is "opp 32". */
 export function spot(ballOn: number): string {
@@ -67,4 +68,51 @@ export function seconds(s: number): string {
 export function sentenceCase(token: string): string {
   const words = token.toLowerCase().replace(/_/g, " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** A flag as the stream writes it (ADR-093 F3). */
+type Flag = Extract<MatchEvent, { type: "PENALTY" }>["payload"];
+
+/** How a flag that was not marked off is said (ADR-093 F3). */
+const FLAG_WORDS: Readonly<Record<Exclude<PenaltyOutcome, "ENFORCED">, string>> = {
+  DECLINED: "declined",
+  OFFSET: "offsetting",
+  SUPERSEDED: "superseded",
+};
+
+/** Where a marked-off flag's yards were measured from (ADR-093 F3); the previous spot, the usual one, goes unsaid. */
+const SPOT_WORDS: Readonly<Record<EnforcementSpot, string>> = {
+  PREVIOUS_SPOT: "",
+  SPOT_OF_FOUL: " from the spot of the foul",
+  END_OF_RUN: " from the end of the run",
+  SUCCEEDING_SPOT: " from the succeeding spot",
+};
+
+/** What a marked-off flag did to the down besides its yards (ADR-093 F3); yards alone add nothing. */
+const DOWN_WORDS: Readonly<Record<PenaltyDown, string>> = {
+  LOSS_OF_DOWN: " and loss of down",
+  AUTOMATIC_FIRST_DOWN: " and an automatic first down",
+  YARDS_ONLY: "",
+};
+
+/**
+ * What became of a flag (ADR-093 F3), from its own fields: "declined", "offsetting", "superseded",
+ * "safety", or its yards, where they were measured from when that is not the previous spot, "(half
+ * the distance)" when the enforcement says so, and what it did to the down, then "accepted": "10
+ * yards and loss of down, accepted" (intentional grounding, ADR-089 P23). An outcome, a spot or a
+ * down this viewer has no words for (a newer file's) is shown in its own name, lower-cased.
+ */
+export function flagRuling(flag: Flag): string {
+  if (flag.outcome !== "ENFORCED") {
+    const words: Readonly<Record<string, string>> = FLAG_WORDS;
+    return words[flag.outcome] ?? sentenceCase(flag.outcome).toLowerCase();
+  }
+  const enf = flag.enforcement;
+  if (enf.safety) return "safety";
+  const spots: Readonly<Record<string, string>> = SPOT_WORDS;
+  const downs: Readonly<Record<string, string>> = DOWN_WORDS;
+  const from = spots[enf.spot] ?? ` from ${sentenceCase(enf.spot).toLowerCase()}`;
+  const down = downs[enf.down] ?? ` (${sentenceCase(enf.down).toLowerCase()})`;
+  const half = enf.halfTheDistance ? " (half the distance)" : "";
+  return `${enf.yards} ${enf.yards === 1 ? "yard" : "yards"}${from}${half}${down}, accepted`;
 }
