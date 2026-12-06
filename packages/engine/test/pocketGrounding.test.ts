@@ -552,11 +552,12 @@ describe("ADR-089 step 7, 2.15: the call in play (engine-internal seam, P23 gran
     expect(safeties).toBeGreaterThan(0);
   });
 
-  it("callGrounding reads the two-minute warning at the snap (R23 clock-2): in the fourth period with the offense ahead, a flagged down snapped two seconds before 2:00 that ends after it is offered no runoff (ACCEPT); the same down snapped at 2:00 is (ACCEPT_NO_RUNOFF, the defense trailing)", { timeout: 300_000 }, () => {
+  it("callGrounding reads the two-minute warning at the snap (R23 clock-2): in the fourth period with the offense ahead, a flagged down snapped two seconds before 2:00 that ends after it is offered no runoff (ACCEPT); the same down snapped at 2:00 is offered the runoff, and the defense, trailing, declines it (ACCEPT_NO_RUNOFF)", { timeout: 300_000 }, () => {
     G.only = "THROWAWAY";
     G.noRoute = true;
     const two = JF_TUNABLES.game.twoMinuteSeconds;
-    // The officials' context a game would hand the play (period 4, the offense up 7, test values), the clock at `seconds`.
+    // The officials' context a game would hand the play (period 4, the offense up 7, and the 2 seconds before 2:00 of
+    // `late(two + 2)` below, test values), the clock at `seconds`.
     const late =
       (seconds: number): Reshape =>
       ({ state, calls }) => ({

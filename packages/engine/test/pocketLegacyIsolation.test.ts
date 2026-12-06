@@ -91,17 +91,19 @@
  * Legacy, every set of steps 1 to 6, kind T, the all-off block, the whole first half and his guess (JF1's block on both
  * trees) call none of the three; JF, which carries the grounding call beside the hemmed-in pick (plan §2.15), plays.
  *
- * ADR-089 step 7, 2.15 (P-18): every function export of `sim/grounding.ts`, the grounding call's module, is wrapped,
- * and the two officials' functions the call reaches through an import (`judgeCommittedFoul`, `officiatingGameOf`),
- * where they are imported: legacy, every set of steps 1 to 6, kind T, the all-off block, the whole first half and his
- * guess call none of them, play and game. `callGrounding` is the one export of the module the pass play reads, at a
+ * ADR-089 step 7, 2.15 (P-18): every function export of `sim/grounding.ts`, the grounding call's module, is wrapped
+ * (its error class aside, thrown only inside the module's counted functions), and the two officials' functions the
+ * call reaches through an import (`judgeCommittedFoul`, `officiatingGameOf`), where they are imported: legacy, every
+ * set of steps 1 to 6, kind T, the all-off block, the whole first half and his guess call none of them, play and game.
+ * `callGrounding` is the one export of the module the pass play reads, at a
  * wrong throwaway, and `groundingAfterPlay` the one the game loop reads, after each play under CALL; the other four
  * (`defaultGroundingOfficials`, `groundingSpot`, `groundingClock`, `groundingOption`) are reached only inside the
  * module, so their spies stay at no call and their work is counted from the stream (the FOUL's `yardLine`, the
  * PENALTY_OPTION and the PENALTY). On JF's plays, with a wrong throwaway forced in this file (R22 context-2),
  * `callGrounding`, `judgeCommittedFoul` and `officiatingGameOf` each run once a FOUL, and in a game under JF the game
  * loop's thunk once a FOUL and `groundingAfterPlay` once a scrimmage play. Unforced, the at-rest check, each runs once a
- * FOUL too, and its seeds have none.
+ * FOUL too, and its seeds have none (MEASURED: none on its 104 plays,
+ * step7/build/logs/part-feel-checks/checks-a/files-a.log:16; no assert holds the zero).
  *
  * ADR-089 step 7, 2.15 (P-18; the feel-checks stage): `applyPlayOutcome`, the enforcement's one owner (`sim/outcome.ts`),
  * is wrapped the same way, so each call's fifth argument, the enforcement, is read. Legacy, every set of steps 1 to 6,
@@ -1569,7 +1571,7 @@ describe("ADR-089 step 7, 2.12: no rule set without his guess runs a feel functi
     expect(named()).toEqual(zero());
     expect(hemmedNamed()).toEqual(hemmedZero());
     expect(groundingNamed()).toEqual(groundingZero());
-    // The enforcement's one owner ran on every play, run and pass, and was handed none (P-18, the feel-checks stage).
+    // The enforcement's one owner ran, and was handed none (P-18, the feel-checks stage).
     const handedBefore = enforcementsHanded();
     expect(handedBefore.length).toBeGreaterThan(0);
     expect(handedBefore.filter((x) => x !== undefined)).toEqual([]);
@@ -1682,7 +1684,7 @@ describe("ADR-089 step 7, 2.13 and 2.14: his feel for the box and the hemmed-in 
     for (const [name, f] of HEMMED_SPY_TABLE) expect(vi.isMockFunction(f), name).toBe(true);
   });
 
-  it("JF at rest (no device), which carries the grounding call beside the hemmed-in pick (built since 2.15), plays: callGrounding, judgeCommittedFoul and the context's officiatingGameOf run once a FOUL (these seeds have none), and the module's other exports, reached only inside it or by the game loop, never; applyPlayOutcome is handed an enforcement once an enforced flag", () => {
+  it("JF at rest (no device), which carries the grounding call beside the hemmed-in pick (built since 2.15), plays: callGrounding, judgeCommittedFoul and the context's officiatingGameOf run once a FOUL, and the module's other exports, reached only inside it or by the game loop, at no call on their spies; applyPlayOutcome is handed an enforcement once an enforced flag", () => {
     let plays = 0;
     let called = 0;
     const enforced: unknown[] = [];
@@ -1697,7 +1699,7 @@ describe("ADR-089 step 7, 2.13 and 2.14: his feel for the box and the hemmed-in 
     }
     expect(plays).toBe(8 * PASS_FIXTURES.length);
     // applyPlayOutcome, once a play, is handed an enforcement exactly for each PENALTY whose outcome is ENFORCED (none
-    // on these seeds).
+    // on these seeds, MEASURED: no call on these 104 plays, step7/build/logs/part-feel-checks/checks-a/files-a.log:16).
     expect(enforcementsHanded()).toHaveLength(plays);
     expect(enforcementsHanded().filter((x) => x !== undefined)).toEqual(enforced);
     const named = groundingNamed();
@@ -1706,7 +1708,7 @@ describe("ADR-089 step 7, 2.13 and 2.14: his feel for the box and the hemmed-in 
     console.log(`2.15 P-18: JF on ${plays} plays, ${called} calls`);
   });
 
-  it("JF with a wrong throwaway forced (R22 context-2: hemmedRanking answering THROWAWAY and throwawayLegalInPocket false at the pick, restored after): callGrounding, judgeCommittedFoul and officiatingGameOf run once a FOUL on its plays; in a game under JF the game loop's thunk builds the context once a FOUL and groundingAfterPlay runs once a scrimmage play; the module's other four never; applyPlayOutcome, once a scrimmage play, is handed the enforcement of the play's PENALTY when its outcome is ENFORCED and on every other play none", { timeout: 600_000 }, async () => {
+  it("JF with a wrong throwaway forced (R22 context-2: hemmedRanking answering THROWAWAY and throwawayLegalInPocket false at the pick, restored after): callGrounding, judgeCommittedFoul and officiatingGameOf run once a FOUL on its plays; in a game under JF the game loop's thunk builds the context once a FOUL and groundingAfterPlay runs once a scrimmage play; the module's other four, reached only inside it, at no call on their spies (their work is in the FOUL's yardLine, the PENALTY_OPTION and the PENALTY); applyPlayOutcome, once a scrimmage play, is handed the enforcement of the play's PENALTY when its outcome is ENFORCED and on every other play none", { timeout: 600_000 }, async () => {
     const SEEDS = 40;
     const CALLED = ["callGrounding", "judgeCommittedFoul", "officiatingGameOf"];
     const INNER = ["defaultGroundingOfficials", "groundingClock", "groundingOption", "groundingSpot"];
@@ -1791,8 +1793,8 @@ describe("ADR-089 step 7, 2.13 and 2.14: his feel for the box and the hemmed-in 
       // MEASURED (2026-12-06, step7/build/logs/part-feel-checks/measure/p18-call2/measure.log): 9 calls on the 520
       // plays; the first game's seed has none, the second's 1 in its 166 scrimmage plays.
       // MEASURED on the same seeds (2026-12-06, step7/build/logs/part-feel-checks/measure/p18-enf-2/measure.log): the
-      // enforcement handed on 8 of the 520 plays, beside their 9 calls (a FOUL the officials do not flag, or a flag the
-      // defense declines, hands none), and on 1 play of the last game, beside its 1 call.
+      // enforcement handed on 8 of the 520 plays, beside their 9 calls (the rulebook takes every grounding flag, so a
+      // call that hands none is a FOUL the officials do not flag), and on 1 play of the last game, beside its 1 call.
       expect(playFouls).toBeGreaterThan(0);
       expect(gameFouls).toBeGreaterThan(0);
       expect(playEnforced).toBeGreaterThan(0);

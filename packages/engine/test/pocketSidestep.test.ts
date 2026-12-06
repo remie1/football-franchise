@@ -1125,10 +1125,13 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
       expect(JSON.stringify(again.records), p.where).toBe(JSON.stringify(p.records));
       plays += 1;
     }
+    console.log(`2.4 rule 4: ${plays} plays played twice, every seventh of the corpus`);
     // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 406, every seventh play of the
-    // corpus, so it moves only with the corpus's size (2,840 plays, 406 by arithmetic, INFERRED). The floor stays at
-    // 300 (CHOSEN, about three quarters): a corpus cut by a quarter or more fails it, a few plays more or less do not.
-    expect(plays).toBeGreaterThan(300);
+    // corpus, so it moves only with the corpus's size (2,840 plays, 406 by arithmetic, INFERRED). The floor is 305
+    // (CHOSEN, R24 hitems-1; it was 300, which a quarter cut passed): a corpus cut by a quarter, 30 seeds a fixture,
+    // plays 2,130 plays and 305 of them here (INFERRED by arithmetic), so a cut of a quarter or more fails it and a few
+    // plays more or less do not.
+    expect(plays).toBeGreaterThan(305);
     // Another seed is another play: the dice move.
     const p = corpus().find((x) => dodgesOf(x.events).length > 0)!;
     const other = played(p.arm, "other", () => ({ state: p.state, calls: p.calls }), `${p.seed}-other`);

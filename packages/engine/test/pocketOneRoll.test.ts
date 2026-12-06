@@ -1626,10 +1626,12 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
     // MEASURED (2026-12-03, step7/fix410/build/logs/eng-b/measure/e7-oneroll-2.log): of the 185 ended, 163 on
     // their first tick within 1.0 s (120 fired by their own :alarm, 43 folded into must act's pick) and 22 one tick
     // later after a carry, each folded; 13 due with no fire or fold and 1 never within 1.0 s, none with an :alarm.
-    // MEASURED (2026-12-06, step7/build/logs/part-feel-checks/measure/h8-3/measure.log, which prints the counts above
-    // unchanged): the 13 by case (H8), each blz1, due at 1.0 s only. 11 dropped on that tick, 8 by a pick that ended
-    // the play and 3 by one that left the pocket; 2 carried, the play ending before his next due, on "front +2, a
-    // stunt" 12 and "front +2, pictured" 24 (both under `J10_H0_TUNABLES`); none moved off by a STEP_UP or a slide.
+    // MEASURED (2026-12-06, step7/build/logs/part-feel-checks/measure/h8-3/measure.log, which prints, of the counts
+    // above, the 185 ended, the 163 on their first tick and the 22 after a carry, each unchanged, but not the fire and
+    // fold split, and the 13 as 11 dropped, 2 carried and 0 moved off): the 13 by case (H8), each blz1, due at 1.0 s
+    // only. 11 dropped on that tick, 8 by a pick that ended the play and 3 by one that left the pocket; 2 carried, the
+    // play ending before his next due, on "front +2, a stunt" 12 and "front +2, pictured" 24 (both under
+    // `J10_H0_TUNABLES`); none moved off by a STEP_UP or a slide.
     // The skeptic's mutant (a drop in place of the read again after an in-pocket pick,
     // step7/build/part-feel-checks/mutants/h8-drop-in-place-of-reread.diff) fails here, on "front +2, the extras on
     // the edge" 0 (step7/build/logs/part-feel-checks/mutants/run5/h8-drop/run.log); with the tie to the pick

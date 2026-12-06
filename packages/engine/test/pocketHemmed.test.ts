@@ -1485,9 +1485,13 @@ describe("ADR-089 step 7, 2.14: a man he dodged on LANE's list (R23 r22a-1)", ()
   it("on H0's tree (climb lane FRONT) with LANE forced, the rushers' speed 60 (a won dodge delays him 1.0 s), every SIDESTEP offered taken, every dodge won and every man counted registered after the pick (test devices and values): a man he dodged comes back onto LANE's list marked BEHIND, and no other man is; each read is the FRONT rule's over that list; on a read where he alone reads FRONT the lane is open and his run starts", { timeout: 600_000 }, () => {
     const tree = FORCED_TREES.find((t) => t.shape.name === "H0");
     if (tree === undefined) throw new Error("no hemmed-in tree on H0's shape");
-    // Seeds a fixture (CHOSEN): a won dodge comes after the pick (his escape is spent and the pocket clean before it),
-    // so at 1.5 s of delay (speed 76 or more) the man is past the clock's 6.0 s and retired at once; at 1.0 s he can
-    // stay live to the next read, which few plays reach.
+    // Seeds a fixture (CHOSEN). Why speed 60 (INFERRED from the code): a won dodge comes after the pick (his escape is
+    // spent and the pocket clean before it) and adds its delay to the man's arrival time, and the clock retires him
+    // only past its 6.0 s, so at 1.5 s of delay (speed 76 or more) he is retired at once only if he was due after 4.5 s,
+    // as a man dodged before contact after a pick at 4.0 s or later is (not after a pick at 3.5 s); at 1.0 s he can
+    // stay live to the next read, which few plays reach. At speed 80 an earlier copy of this test found no man he
+    // dodged on the list in 8,400 plays (MEASURED, step7/build/logs/part-feel-checks/explore/r22a1-probe1/probe.log:17
+    // and explore/r22a1-probe2/probe.log:29).
     const LANE_SEEDS = 1_800;
     let plays = 0;
     let picks = 0;
@@ -1528,9 +1532,11 @@ describe("ADR-089 step 7, 2.14: a man he dodged on LANE's list (R23 r22a-1)", ()
       }
     }
     console.log(`2.14 r22a-1: ${plays} plays, ${picks} picks, ${reads} lane reads, ${onList} with a man he dodged on the list, ${alone} where he alone reads FRONT`);
-    // MEASURED on these seeds (2026-12-06, step7/build/logs/part-feel-checks/measure/r22a1-3/measure.log): 25,200
-    // plays, 539 picks, 529 lane reads, 2 of them with a man he dodged on the list, and on both he alone reads FRONT
-    // (the scrambler fixture's dt-wreck, dodged at 4.5 s after a pick at 4.0 s and read at 5.0 s).
+    // MEASURED on these seeds (2026-12-06; on the committed tree, step7/build/logs/part-feel-checks/checks-a/
+    // files-a.log:40, and the same counts on an earlier copy of this test, measure/r22a1-3/measure.log): 25,200 plays,
+    // 539 picks, 529 lane reads, 2 of them with a man he dodged on the list, and on both he alone reads FRONT (the
+    // scrambler fixture's dt-wreck, dodged at 4.5 s after a pick at 4.0 s and read at 5.0 s:
+    // explore/r22a1-probe4-speed60-seeds1800/probe.log:26-27).
     expect(onList).toBeGreaterThan(0);
     expect(alone).toBeGreaterThan(0);
   });

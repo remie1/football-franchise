@@ -408,14 +408,15 @@ describe("ADR-089 step 7, plan §2.3: the moment (AM-4's alarm)", () => {
     const book = alarmBook(J2_ALARM, MEN);
     // The snap look: a has 2.0 s left (EARLY), b 0.5 s (LATE: not more than half a second), c 0.6 s (EARLY).
     // Each origin as the approach module would label it (an UNBLOCKED man is always FREE, approach.ts): b here and d
-    // below are men the pickup touched and lost, THROUGH from the interior and ARC on the edge by the card's row 3.
+    // below are men the pickup touched and lost, both THROUGH from the interior by the card's row 3 (MEN declares
+    // each INTERIOR, the alignment approach.ts reads).
     book.snapLooks([threat("a", 2.0, "FREE", "EDGE", "UNBLOCKED"), threat("b", 0.5, "THROUGH", "INTERIOR", "PICKUP_LOST"), threat("c", 0.6, "FREE", "EDGE", "UNBLOCKED")]);
     expect(["a", "b", "c"].map((m) => book.gradeOf(id(m)))).toEqual(["EARLY", "LATE", "EARLY"]);
     expect(["a", "b", "c"].map((m) => book.looksAt(id(m)))).toEqual([0, 0, 0]);
     expect(["a", "b", "c"].map((m) => book.alarmDueAt(id(m)))).toEqual([0.5, undefined, 0.5]);
     expect(book.alarmOf(id("b"))).toBeUndefined();
     // A top-of-tick look at 1.0: on that tick. A beat look after the line battle of 1.0: on 1.5.
-    book.topOfTickLooks(1.0, [threat("d", 2.5, "ARC", "EDGE", "PICKUP_LOST")]);
+    book.topOfTickLooks(1.0, [threat("d", 2.5, "THROUGH", "INTERIOR", "PICKUP_LOST")]);
     expect(book.alarmDueAt(id("d"))).toBe(1.0);
     book.noteCreation(threat("t", 2.5, "THROUGH", "INTERIOR"), 1.0);
     book.beatLooks(1.0);
