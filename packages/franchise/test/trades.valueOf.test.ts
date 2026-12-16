@@ -15,7 +15,8 @@ const man = (id: string, ovr: number): PlayerState => ({
   attributes: { kind: "true", values: { ovr }, traits: new Set() },
   condition: { stamina: 100, morale: 0 },
   personality: { needs: {}, type: "quiet" },
-} as PlayerState);
+  teamId: A,
+});
 const star = man("star", 80);
 const deal: PlayerContract = {
   player: star.bio.id, team: A, signedAt: stamp(2025, "OFF_RESET_FA"), kind: "VETERAN", signingBonus: 12e6,
