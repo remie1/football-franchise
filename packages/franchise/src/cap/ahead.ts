@@ -33,6 +33,12 @@
  *   over the years it holds him at rookie pay. A pick at his first camp is judged on three years by every
  *   team, a contender's too. No age and no position: his own deal.
  *
+ * - **The aging it foresees** (`AheadOptions.aging`, ADR-087 §12.11 M2): the view reads each man's
+ *   expected path by the aging options the season's players grow and age by, so a team foresees the
+ *   aging its men will get. A season's walk gives the players' steps' own (`runSeason`, through
+ *   `aheadAging`); none at the defaults or with growth off, where the path is today's rules'. Under the
+ *   growth curve (ADR-087 §12.13) the path is the typical man's, as every GM reads it.
+ *
  * A man with no growth record (growth off) and a prospect read as today, under today's rules.
  */
 import {
@@ -41,9 +47,11 @@ import {
 } from "@ff/contracts";
 import { STARTERS, type Rate } from "../draft/board.js";
 import { phaseWeeks } from "../calendar/clock.js";
+import type { AgingOptions } from "../players/aging.js";
 import { expectedOverallAt, expectedOverallPath, yearWeeks } from "../players/development.js";
 import type { LeaguePeople } from "../season/people.js";
 import { rating } from "../staff/ratings.js";
+import type { SeatDoubt } from "./seatFuture.js";
 import { legacyRuleAge, type ValueAhead } from "./value.js";
 
 /** Today and the league as it stands, for `AheadView.setToday`. */
@@ -97,13 +105,19 @@ export interface AheadOptions {
    * the league the view is given. Absent or false, as before.
    */
   readonly rookieDeals?: boolean;
+  /**
+   * The aging options the men's expected paths are read by (ADR-087 §12.11 M2; the module's note, "The
+   * aging it foresees"). Absent or empty, today's rules.
+   */
+  readonly aging?: AgingOptions;
 }
 
-/** The view's options from a config's switches (`aheadSeasons`, `aheadRookieDeals`); none set, none. */
-export function aheadOptionsOf(config: { readonly aheadSeasons?: boolean; readonly aheadRookieDeals?: boolean }): AheadOptions {
+/** The view's options from a config's switches (`aheadSeasons`, `aheadRookieDeals`, `aheadAging`); none set, none. */
+export function aheadOptionsOf(config: { readonly aheadSeasons?: boolean; readonly aheadRookieDeals?: boolean; readonly aheadAging?: AgingOptions }): AheadOptions {
   return {
     ...(config.aheadSeasons === true ? { seasons: true } : {}),
     ...(config.aheadRookieDeals === true ? { rookieDeals: true } : {}),
+    ...(config.aheadAging && Object.keys(config.aheadAging).length > 0 ? { aging: config.aheadAging } : {}),
   };
 }
 
@@ -136,7 +150,25 @@ export interface AheadView {
   ruleAge(team: TeamId | undefined, p: PlayerState): number;
   /** `valuePlayer`'s step-13 reading for `team`, or undefined for a man not judged ahead. */
   value(team: TeamId | undefined, p: PlayerState): ValueAhead | undefined;
+  /**
+   * The seat pieces (ADR-085 step 14, `seatFuture.ts`): his expected change `k` years ahead (1 to 3), as
+   * `team`'s GM sees it (the truth plus his misjudged pace), whatever the seasons view. 0 for a man not judged ahead.
+   */
+  changeAt(team: TeamId | undefined, p: PlayerState, k: number): number;
+  /**
+   * The GM's doubt about that change, sd in points: "view", his own error and the season's luck; "wide",
+   * those and the league's spread of true change among the men on rosters within a year of his age.
+   */
+  doubtAt(team: TeamId | undefined, p: PlayerState, k: number, mode: SeatDoubt): number;
+  /** The years `team` looks ahead by its direction (its starters' years); no team or no direction yet, the middle. */
+  yearsAhead(team: TeamId | undefined): number;
 }
+
+/**
+ * The season's own luck at a man's yearly change, sd in points a year, for the seat's doubt (measured by
+ * the aging thread 2026-11-06, growth only, made-up players; `AHEAD.errorAt25`'s note).
+ */
+const SEASON_LUCK = 0.29;
 
 /** The season whose roster a decision on this day is for: the offseason's decisions are for the next one. */
 export function decisionSeason(at: CalendarStamp): number {
@@ -255,12 +287,14 @@ interface TeamRead {
  * judges him for a season, so a run saved in the regular season, or between walks, carries on
  * exactly; one saved part-way through the offseason reads it again from the day it carries on.
  * With `options.seasons`, the walk runs week by week from that first day to the last of the seasons'
- * points, and a later day reads the change from its own week to each point.
+ * points, and a later day reads the change from its own week to each point. With `options.aging`, every
+ * walk is read by those aging options.
  */
 export function aheadView(base: Rate, options: AheadOptions = {}): AheadView {
   let now: AheadContext | undefined;
   const bySeasons = options.seasons === true;
   const byRookieDeals = options.rookieDeals === true;
+  const aging: AgingOptions = options.aging ?? {};
   const paths = new Map<string, readonly number[]>();
   const curves = new Map<string, { readonly from: number; readonly change: readonly number[] }>();
   const errors = new Map<string, number>();
@@ -321,7 +355,7 @@ export function aheadView(base: Rate, options: AheadOptions = {}): AheadView {
     const key = `${String(p.bio.id)}|${decisionSeason(ctx.at)}`;
     let path = paths.get(key);
     if (path === undefined) {
-      path = expectedOverallPath(p, { at: ctx.at, starter: startersNow(ctx).has(String(p.bio.id)), years: AHEAD.most, ...(ctx.rules ? { rules: ctx.rules } : {}) });
+      path = expectedOverallPath(p, { at: ctx.at, starter: startersNow(ctx).has(String(p.bio.id)), years: AHEAD.most, ...(ctx.rules ? { rules: ctx.rules } : {}), ...aging });
       paths.set(key, path);
     }
     return path;
@@ -341,7 +375,7 @@ export function aheadView(base: Rate, options: AheadOptions = {}): AheadView {
       const weeks = Math.max(0, marks[2]!);
       curve = {
         from: today,
-        change: expectedOverallAt(p, { at: ctx.at, starter: startersNow(ctx).has(String(p.bio.id)), ...(ctx.rules ? { rules: ctx.rules } : {}) }, Array.from({ length: weeks }, (_, i) => i + 1)),
+        change: expectedOverallAt(p, { at: ctx.at, starter: startersNow(ctx).has(String(p.bio.id)), ...(ctx.rules ? { rules: ctx.rules } : {}), ...aging }, Array.from({ length: weeks }, (_, i) => i + 1)),
       };
       curves.set(key, curve);
     }
@@ -407,6 +441,39 @@ export function aheadView(base: Rate, options: AheadOptions = {}): AheadView {
     }
     return mean(pathOf(p, ctx), n) + errorOf(team, p, ctx) * (n + 1) / 2;
   };
+  const spreads = new Map<string, number>();
+  const truthPaths = new Map<string, readonly number[]>();
+  /**
+   * The seat's "wide" doubt: his true expected change a year, two and three years ahead (under the growth
+   * curve his own curve, `truth`; today's growth reads the same path as `pathOf`), kept for the decision season.
+   */
+  const truthPathOf = (q: PlayerState, ctx: AheadContext): readonly number[] => {
+    const key = `${String(q.bio.id)}|${decisionSeason(ctx.at)}`;
+    let path = truthPaths.get(key);
+    if (path === undefined) {
+      path = expectedOverallPath(q, { at: ctx.at, starter: startersNow(ctx).has(String(q.bio.id)), years: AHEAD.most, ...(ctx.rules ? { rules: ctx.rules } : {}), ...aging, truth: true });
+      truthPaths.set(key, path);
+    }
+    return path;
+  };
+  /** The sd of the true expected change `n` years ahead among the men on rosters within a year of `age`, kept for the decision season. */
+  const spreadOf = (age: number, n: number, ctx: AheadContext): number => {
+    const key = `${decisionSeason(ctx.at)}|${age}|${n}`;
+    let s = spreads.get(key);
+    if (s === undefined) {
+      const byId = new Map(ctx.people.players.map((q) => [String(q.bio.id), q]));
+      let c = 0, sx = 0, sxx = 0;
+      for (const t of ctx.people.teams) for (const id of t.roster) {
+        const q = byId.get(String(id));
+        if (!q || !judgesAhead(q) || Math.abs(q.bio.age - age) > 1) continue;
+        const x = truthPathOf(q, ctx)[n - 1] ?? 0;
+        c++; sx += x; sxx += x * x;
+      }
+      s = c >= 2 ? Math.sqrt(Math.max(0, (sxx - (sx * sx) / c) / (c - 1))) : 0;
+      spreads.set(key, s);
+    }
+    return s;
+  };
   /** The league's line of three-year change against age (ages `fitAges`), for the decision season. */
   const lineOf = (ctx: AheadContext): { a: number; b: number } | null => {
     const season = decisionSeason(ctx.at);
@@ -450,6 +517,26 @@ export function aheadView(base: Rate, options: AheadOptions = {}): AheadView {
     value(team, p) {
       if (!now || !judgesAhead(p)) return undefined;
       return { ruleAge: view.ruleAge(team, p), shift: (years) => view.dealShift(team, p, years) };
+    },
+    changeAt(team, p, k) {
+      if (!now || !judgesAhead(p)) return 0;
+      const n = Math.max(1, Math.min(AHEAD.most, Math.round(k)));
+      return (pathOf(p, now)[n - 1] ?? 0) + errorOf(team, p, now) * n;
+    },
+    doubtAt(team, p, k, mode) {
+      if (!now || !judgesAhead(p)) return 0;
+      const n = Math.max(1, Math.min(AHEAD.most, Math.round(k)));
+      const luck = SEASON_LUCK * SEASON_LUCK * n;
+      const gm = team === undefined ? undefined : gmNow(now, team);
+      const e = gm ? outlookError(outlookSkill(gm)) : 0;
+      const own = (n * e) ** 2 + luck;
+      if (mode === "wide") { const s = spreadOf(p.bio.age, n, now); return Math.sqrt(s * s + own); }
+      return Math.sqrt(own);
+    },
+    yearsAhead(team) {
+      if (!now || team === undefined) return AHEAD.noDirection;
+      const t = teamRead(now, team);
+      return t?.direction !== undefined ? AHEAD.years[t.direction] : AHEAD.noDirection;
     },
   };
   return view;

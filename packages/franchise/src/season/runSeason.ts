@@ -48,6 +48,8 @@ import { staffSteps, type StaffStepsConfig } from "../staff/steps.js";
 import { meetingSteps, type MeetingStepsConfig } from "../meeting/steps.js";
 import { leagueYearSteps, type LeagueYearConfig } from "../cap/leagueYear.js";
 import { aheadOptionsOf, aheadView } from "../cap/ahead.js";
+import { agingSwitches, type AgingOptions } from "../players/aging.js";
+import type { SeatDoubt } from "../cap/seatFuture.js";
 import { moodSteps, type MoodStepsConfig } from "../mood/steps.js";
 import { advance, nextDay, phaseWeeks, seasonStart, DAYS_PER_WEEK, type ClockWorld } from "../calendar/clock.js";
 import { buildSchedule } from "../schedule/buildSchedule.js";
@@ -206,6 +208,25 @@ function play(
 
 const sameDay = (a: CalendarStamp, b: CalendarStamp) => compareStamps(a, b) === 0;
 
+/**
+ * ADR-087 §12.11 M2: the aging a season's views ahead foresee, the players' steps' own options as they
+ * record them (`agingSwitches`): undefined at the defaults, with growth off or with no players' steps,
+ * where the views read today's rules.
+ */
+export function aheadAgingOf(players: PlayerStepsConfig | undefined): AgingOptions | undefined {
+  const aging = players ? agingSwitches(players, players.development === true) : {};
+  return Object.keys(aging).length > 0 ? aging : undefined;
+}
+
+/**
+ * ADR-085 step 14: the seat's future cut-down day reads, the draft's own (`DraftStepsConfig.seatFuture`), else
+ * the league year's (`LeagueYearConfig.seat.future`), so a year judges a man's coming seasons alike from the
+ * market to cut-down day; undefined (off) when neither names one.
+ */
+export function cutdownSeatOf(input: Pick<RunSeasonInput, "draft" | "leagueYear">): SeatDoubt | undefined {
+  return input.draft?.seatFuture ?? input.leagueYear?.seat?.future;
+}
+
 export function runSeason(input: RunSeasonInput): SeasonRun {
   const { league, season, seed, resolve, stopAfter, resumeFrom } = input;
   // Order: the caller's steps, the players' (ADR-087), the coaches' (ADR-084), the league year's (ADR-085),
@@ -215,12 +236,17 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
   // ADR-085 step 13: one view ahead for the walk, so the league year and the draft's cut-down judge a man
   // alike and read his expected path once, when both rate alike, read the years alike and neither
   // brings its own.
-  const seasons = input.leagueYear?.aheadSeasons === true;
-  const rookieDeals = input.leagueYear?.aheadRookieDeals === true;
-  const ahead = input.leagueYear && input.draft && input.leagueYear.rate === input.draft.rate && !input.leagueYear.ahead && !input.draft.ahead
-    && seasons === (input.draft.aheadSeasons === true) && rookieDeals === (input.draft.aheadRookieDeals === true)
-    ? aheadView(input.leagueYear.rate, aheadOptionsOf(input.leagueYear)) : undefined;
-  const yearConfig = input.leagueYear && (ahead ? { ...input.leagueYear, ahead } : input.leagueYear);
+  // ADR-087 §12.11 M2: every view ahead foresees the aging the players' steps give the men, unless a
+  // config brings its own (none at the defaults: today's rules).
+  const aheadAging = aheadAgingOf(input.players);
+  const yearIn = input.leagueYear && aheadAging && !input.leagueYear.aheadAging ? { ...input.leagueYear, aheadAging } : input.leagueYear;
+  const draftIn = input.draft && aheadAging && !input.draft.aheadAging ? { ...input.draft, aheadAging } : input.draft;
+  const seasons = yearIn?.aheadSeasons === true;
+  const rookieDeals = yearIn?.aheadRookieDeals === true;
+  const ahead = yearIn && draftIn && yearIn.rate === draftIn.rate && !yearIn.ahead && !draftIn.ahead
+    && seasons === (draftIn.aheadSeasons === true) && rookieDeals === (draftIn.aheadRookieDeals === true) && yearIn.aheadAging === draftIn.aheadAging
+    ? aheadView(yearIn.rate, aheadOptionsOf(yearIn)) : undefined;
+  const yearConfig = yearIn && (ahead ? { ...yearIn, ahead } : yearIn);
   // ADR-085 step 14: cut-down day prices a man as the league year does, unless the draft brings its own list.
   const priceList = input.draft?.priceList ?? input.leagueYear?.priceList;
   // ADR-085 step 14: one medical read for every signing path, the league year's, unless a step brings its own.
@@ -228,10 +254,13 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
   if (medicalRead && input.players?.injuries !== true) throw new Error("runSeason: the medical read (leagueYear.medicalRead) needs the players' injuries");
   // ADR-085 step 14: one small walk-away for every signing path, the league year's, unless a step brings its own.
   const lowestPrice = input.leagueYear?.lowestPrice;
-  const draftBase = input.draft && {
-    ...input.draft, ...(sharedCap ? { cap: sharedCap } : {}), ...(ahead ? { ahead } : {}), ...(priceList ? { priceList } : {}),
-    ...(medicalRead && !input.draft.medicalRead ? { medicalRead } : {}),
-    ...(lowestPrice && !input.draft.lowestPrice ? { lowestPrice } : {}),
+  // ADR-085 step 14: cut-down day reads the seat's future as the league year does, unless the draft brings its own.
+  const seatFuture = cutdownSeatOf(input);
+  const draftBase = draftIn && {
+    ...draftIn, ...(sharedCap ? { cap: sharedCap } : {}), ...(ahead ? { ahead } : {}), ...(priceList ? { priceList } : {}),
+    ...(seatFuture ? { seatFuture } : {}),
+    ...(medicalRead && !draftIn.medicalRead ? { medicalRead } : {}),
+    ...(lowestPrice && !draftIn.lowestPrice ? { lowestPrice } : {}),
   };
   const playersCapped = input.players && input.players.cap === undefined && sharedCap ? { ...input.players, cap: sharedCap } : input.players;
   const playersRead = playersCapped && medicalRead && !playersCapped.medicalRead ? { ...playersCapped, medicalRead } : playersCapped;

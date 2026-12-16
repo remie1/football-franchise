@@ -9,6 +9,7 @@ import {
 } from "../src/index.js";
 import { expectedOverallChange, expectedOverallPath, overallWithCarry, yearWeeks } from "../src/players/development.js";
 import { WANTED, type Rate } from "../src/draft/board.js";
+import { aheadAgingOf } from "../src/season/runSeason.js";
 
 // ADR-085 step 13: computer teams judge a man ahead, over years set by their direction, through their
 // GM's eyes, with no position in the age rules (owner's rulings of 2026-10-31 and 2026-11-06).
@@ -60,6 +61,52 @@ describe("the expected path (ADR-087's expected change, a year at a time)", () =
     }
     expect(pathOf(grown("none", "WR", 30, { development: false }), true)).toEqual([0, 0, 0]);
     expect(pathOf(grown("prospect", "WR", 21, { prospect: true }), true)).toEqual([0, 0, 0]);
+  });
+});
+
+describe("the aging a view foresees (ADR-087 §12.11 M2)", () => {
+  // Each man starts for a team with no direction.
+  const t = LEAGUE.teams[0]!.id;
+  const men = [grown("rb", "RB", 26, { team: t }), grown("qb", "QB", 32, { team: t }), grown("wr", "WR", 23, { team: t })];
+  const [rb, qb] = men as [PlayerState, PlayerState, PlayerState];
+  const people = { teams: [withRoster(LEAGUE.teams[0]!, men)], players: men };
+  const ability = { aging: "ability" } as const;
+  const rateBy = (view: ReturnType<typeof aheadView>) => {
+    view.setToday({ at: AT, people });
+    return (p: PlayerState) => view.rate(t, p);
+  };
+  const today = rateBy(aheadView(base));
+  const foresees = rateBy(aheadView(base, { aging: ability }));
+
+  it("with no aging options, or empty ones, today's rules exactly", () => {
+    const none = rateBy(aheadView(base, { aging: {} }));
+    for (const p of men) {
+      expect(none(p)).toBe(today(p));
+      expect(today(p)).toBeCloseTo(base(p) + meanOf(pathOf(p, true), AHEAD.noDirection), 9);
+    }
+  });
+
+  it("with the players' options, the path they will age by", () => {
+    for (const p of men) {
+      const path = expectedOverallPath(p, { at: AT, starter: true, years: AHEAD.most, ...ability });
+      expect(foresees(p)).toBeCloseTo(base(p) + meanOf(path, AHEAD.noDirection), 9);
+    }
+    // As §12.2.8 found: under the ability curves a running back at 26 is foreseen to fade sooner, a quarterback at 32 to hold.
+    expect(foresees(rb)).toBeLessThan(today(rb) - 0.25);
+    expect(foresees(qb)).toBeGreaterThan(today(qb) + 0.25);
+  });
+
+  it("a config's aheadAging reaches the view's options; a season's walk gives the players' steps' own", () => {
+    expect(aheadOptionsOf({})).toEqual({});
+    expect(aheadOptionsOf({ aheadAging: {} })).toEqual({});
+    expect(aheadOptionsOf({ aheadAging: ability, aheadSeasons: true })).toEqual({ seasons: true, aging: ability });
+    // The players' steps' own options as they record them: none at the defaults, with growth off or with no steps.
+    expect(aheadAgingOf(undefined)).toBeUndefined();
+    expect(aheadAgingOf({ development: true })).toBeUndefined();
+    expect(aheadAgingOf({ development: false, aging: "ability" })).toBeUndefined();
+    expect(aheadAgingOf({ injuries: true, aging: "ability" })).toBeUndefined();
+    expect(aheadAgingOf({ development: true, aging: "ability" })).toEqual(ability);
+    expect(aheadAgingOf({ development: true, aging: "ability", growth: "curve" })).toEqual({ aging: "ability", growth: "curve" });
   });
 });
 
