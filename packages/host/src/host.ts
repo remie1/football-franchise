@@ -98,6 +98,18 @@ export function createHost(): Host {
     return ok();
   }
 
+  /** H5: the seed's league's teams, for the new-franchise team picker. Holds nothing. */
+  function listTeams(seed: string): HostReply {
+    if (seed.trim() === "") return error("The league needs a seed: any word or number will do.");
+    const league = buildLeague(seed);
+    const conferences = new Map(league.structure.conferences.map((c) => [String(c.id), c.name]));
+    const teams = league.structure.divisions.flatMap((d) => d.teams.map((id) => {
+      const t = league.teams.find((x) => x.id === id)!;
+      return { team: t.id, name: t.displayName, city: t.city, division: d.name, conference: conferences.get(String(d.conference)) ?? String(d.conference) };
+    }));
+    return { kind: "TEAMS", seed, teams };
+  }
+
   /** Play to the end of the next week, as `--load` then `--stop-after` would, and keep the new save. */
   function advance(): HostReply {
     const { save } = need();
@@ -137,6 +149,7 @@ export function createHost(): Host {
     handle(command: HostCommand): HostReply {
       try {
         switch (command.kind) {
+          case "LIST_TEAMS": return listTeams(command.seed);
           case "NEW_FRANCHISE": return start(command.franchise);
           case "LOAD": return load(command.saveText);
           case "SAVE": return { kind: "SAVED", saveText: JSON.stringify(need().save, listTraits) };

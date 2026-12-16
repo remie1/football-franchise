@@ -1,5 +1,5 @@
 /**
- * ADR-098 H1-H3: the game host's messages. The game screens (`apps/game`) send a `HostCommand` and
+ * ADR-098 H1-H3 and H5: the game host's messages. The game screens (`apps/game`) send a `HostCommand` and
  * get a `HostReply`; the host (`@ff/host`) holds the league and plays it. A view carries only what
  * the screen shows, ready-made, so the screens compute nothing (Charter D7), and no player ratings
  * at all until the perception system exists (ADR-098 §4). Calls are named by opaque ids, so these
@@ -42,6 +42,8 @@ export interface NewFranchise {
 export type HostWindow = "HUB" | "SCHEDULE" | "STANDINGS" | "ROSTER" | "DEPTH_CHART";
 
 export type HostCommand =
+  /** H5: the league's teams for a seed, before a franchise exists (the new-franchise team picker). */
+  | { kind: "LIST_TEAMS"; seed: string }
   | { kind: "NEW_FRANCHISE"; franchise: NewFranchise }
   | { kind: "LOAD"; saveText: string }
   | { kind: "SAVE" }
@@ -66,6 +68,8 @@ export type HostView =
 
 export type HostReply =
   | { kind: "OK"; hub: HubView }
+  /** H5: every team in the seed's league, with its division and conference by name. */
+  | { kind: "TEAMS"; seed: string; teams: (TeamLabel & { division: string; conference: string })[] }
   | { kind: "VIEW"; view: HostView }
   | { kind: "SAVED"; saveText: string }
   /** The game waits for the player's call (H3). */
