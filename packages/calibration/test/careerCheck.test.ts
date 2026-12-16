@@ -20,7 +20,7 @@ import {
   RATING_GROUP_DIGEST, reserveLoss, rosterPicture, runCareerCheck, seasonAge, sittingHeadCoaches, SLOT_POSITIONS, snapShares, starterSlots,
   teamStarters, unsignedWaits, usagePeak, waitClass, type BusiestSnaps, type CareerCheckpoint, type SideSnaps, type UsageCell,
   addAvailability, apyOfDeal, backOnA53, cutFileDeal, EXPIRY_MIN_CAP_SHARE, expiryWindow, followExpiries, leagueYearOf, liveAt, nflCount, nflRosterIds,
-  openExpiries, outFourWeeksBand, outFourWeeksLeft, retiredNextYear, retirementsOf, STARTER_SHARE, startersGone, type AgeCounts, type CareerReaderState,
+  comingSeason, openExpiries, outFourWeeksBand, outFourWeeksLeft, retiredNextYear, retirementsOf, STARTER_SHARE, startersGone, type AgeCounts, type CareerReaderState,
   draftByAge, RETIREMENT_MOMENTS, retiredHow, teamOverallRow, teamOveralls, type RetirementRead, type SeasonRow, readerInjuryRisk,
 } from "../src/season/careerCheck.js";
 import { OTC_SIGNED_AGAIN, STARTER_MIN_SHARE } from "../src/careers/nflCareers.js";
@@ -773,6 +773,36 @@ describe("the owner's aging rulings: the reader's new pieces", () => {
     expect(expiryWindow(2026)).toEqual({ from: stamp(2026, "OFF_EVAL", 1, 1), oneYear: stamp(2027, "OFF_RESET_FA", 1, 1), twoYears: stamp(2028, "OFF_RESET_FA", 1, 1) });
   });
 
+  it("a last-year deal ended RETIRED by his own choice before the league year turns is an expiry, retired before signing (§12.14)", () => {
+    const cap = () => 200e6;
+    const immediate = stamp(2026, "OFF_EVAL", 1, 7);
+    const own = (player: string, team: string, at = "IMMEDIATE"): FranchiseEvent => ({ type: "PLAYER_RETIRED", payload: { player, timing: at, reason: "OWN_CHOICE", team } } as FranchiseEvent);
+    const at25 = stamp(2025, "OFF_RESET_FA", 1, 2);
+    const after = [
+      // R: 3% in his last year (2026), retires at IMMEDIATE: an expiry, retired.
+      dealOf("R", "T01", { seasons: [2026], hit: 6e6, at: at25, ended: { at: immediate, reason: "RETIRED" } }),
+      // M: 3% with a year left (2027): not a deal that runs out.
+      dealOf("M", "T01", { seasons: [2026, 2027], hit: 6e6, at: at25, ended: { at: immediate, reason: "RETIRED" } }),
+      // L: 1% in his last year: under the line.
+      dealOf("L", "T02", { seasons: [2026], hit: 2e6, at: at25, ended: { at: immediate, reason: "RETIRED" } }),
+      // P: 3% in his last year, retired during the regular season (before the window): not counted.
+      dealOf("P", "T02", { seasons: [2026], hit: 6e6, at: at25, ended: { at: stamp(2026, "REGULAR_SEASON", 9, 7), reason: "RETIRED" } }),
+    ];
+    const events = [
+      env(0, stamp(2026, "REGULAR_SEASON", 9, 7), own("P", "T02", "SEASON_END")),
+      env(1, immediate, own("R", "T01")), env(2, immediate, own("M", "T01")), env(3, immediate, own("L", "T02")),
+      // A free agent's own choice names no team: nothing to read.
+      env(4, immediate, { type: "PLAYER_RETIRED", payload: { player: "Z", timing: "IMMEDIATE", reason: "OWN_CHOICE" } } as FranchiseEvent),
+    ];
+    const opened = openExpiries(2026, events, after, (id) => ({ R: 34, M: 33, L: 35, P: 32 } as Record<string, number>)[id], cap, 2026);
+    expect(opened.open.map((x) => x.player)).toEqual(["R"]);
+    expect(opened.open[0]).toMatchObject({ settled: true, record: { y: 2026, a: 34, s: 0.03, w1: 0, w2: 0, o: null, r: 1, e: 0, c: 0, t: 0 } });
+    expect(opened.below).toBe(1);
+    expect(opened.unmatched).toBe(0);
+    // Followed, it stays as it is: settled.
+    expect(followExpiries(opened.open, 2026, events)[0]!.record).toMatchObject({ r: 1, w1: 0, w2: 0 });
+  });
+
   it("retirements each way: the unsigned rule, his own choice while signed, his own choice while unsigned", () => {
     const before = { players: [
       man("U", { age: 30, cs: 5, position: "WR" }), man("S", { age: 33, cs: 10, position: "QB", team: "T01" }),
@@ -832,7 +862,39 @@ describe("the owner's aging rulings: the reader's new pieces", () => {
       [{ id: "A", age: 31, starter: true }, { id: "D", age: 30, starter: true }],
       new Map([["A", reads[0]!], ["D", late]]), 2026,
     );
-    expect(counts).toEqual({ "30": { n: 1, unsigned: 0, ownSigned: 1, ownUnsigned: 0 }, "31": { n: 1, unsigned: 0, ownSigned: 1, ownUnsigned: 0 } });
+    expect(counts).toEqual({ "30": { n: 1, unsigned: 0, ownSigned: 1, ownUnsigned: 0, ownSignedLast: 0 }, "31": { n: 1, unsigned: 0, ownSigned: 1, ownUnsigned: 0, ownSignedLast: 0 } });
+  });
+
+  it("a signed man with no deal for the coming regular season is read as last-year (§12.14), and counted apart in the cohort", () => {
+    const before = { players: [
+      man("A", { age: 33, cs: 11, position: "WR", team: "T01" }), man("C", { age: 32, cs: 10, position: "CB", team: "T02" }),
+      man("D", { age: 34, cs: 12, position: "QB", team: "T03" }), man("N", { age: 31, cs: 9, position: "TE", team: "T04" }),
+    ] };
+    const own = (player: string, timing: "IMMEDIATE" | "SLOW" | "LATE", team: string): FranchiseEvent =>
+      ({ type: "PLAYER_RETIRED", payload: { player, timing, reason: "OWN_CHOICE", team } } as FranchiseEvent);
+    const imm = stamp(2026, "OFF_EVAL", 1, 7), camp = stamp(2027, "TRAINING_CAMP", 1, 1);
+    const events = [env(0, imm, own("A", "IMMEDIATE", "T01")), env(1, imm, own("C", "IMMEDIATE", "T02")), env(2, imm, own("N", "IMMEDIATE", "T04"))];
+    const after = { contracts: [
+      // A's deal ends with the season just played: last-year, never on the real list.
+      dealOf("A", "T01", { seasons: [2025, 2026], hit: 1e6, at: stamp(2024, "OFF_RESET_FA", 1, 1), ended: { at: imm, reason: "RETIRED" } }),
+      // C's runs into 2027: under contract for the coming season.
+      dealOf("C", "T02", { seasons: [2026, 2027], hit: 1e6, at: stamp(2025, "OFF_RESET_FA", 1, 1), ended: { at: imm, reason: "RETIRED" } }),
+    ] };
+    // N has no deal in the book: not known, so not read as last-year.
+    const { reads } = retirementsOf(2026, events, before, after);
+    expect(reads.map((r) => `${r.player}:${r.way}:${r.last === true ? "last" : "ahead"}`)).toEqual(["A:ownSigned:last", "C:ownSigned:ahead", "N:ownSigned:ahead"]);
+    // At camps (LATE) the coming season is the camp's own: a deal whose last year it is still covers it.
+    const late = retirementsOf(2027, [env(0, camp, own("D", "LATE", "T03"))], before,
+      { contracts: [dealOf("D", "T03", { seasons: [2027], hit: 1e6, at: stamp(2026, "OFF_RESET_FA", 1, 2), ended: { at: camp, reason: "RETIRED" } })] });
+    expect(late.reads[0]!.last).toBeUndefined();
+    expect(comingSeason(imm)).toBe(2027);
+    expect(comingSeason(camp)).toBe(2027);
+    expect(comingSeason(stamp(2026, "REGULAR_SEASON", 18, 7))).toBe(2027);
+    const counts = retiredNextYear(
+      [{ id: "A", age: 33, starter: true }, { id: "C", age: 33, starter: false }, { id: "D", age: 33, starter: true }],
+      new Map([["A", reads[0]!], ["C", reads[1]!], ["D", late.reads[0]!]]), 2026,
+    );
+    expect(counts).toEqual({ "33": { n: 3, unsigned: 0, ownSigned: 3, ownUnsigned: 0, ownSignedLast: 1 } });
   });
 
   it("a deal live at a moment: signed by then and not ended before it; one ended that moment only if it ended RETIRED", () => {
@@ -876,10 +938,10 @@ describe("the owner's aging rulings: the reader's new pieces", () => {
       ["d", { player: "d", at: stamp(2026, "REGULAR_SEASON", 18, 6), way: "unsigned" as const }], // before the cohort was read
     ]);
     expect(retiredNextYear(men, retiredAt, 2026)).toEqual({
-      "25": { n: 2, unsigned: 0, ownSigned: 1, ownUnsigned: 0 }, "33": { n: 1, unsigned: 0, ownSigned: 1, ownUnsigned: 0 }, "?": { n: 1, unsigned: 0, ownSigned: 0, ownUnsigned: 0 },
+      "25": { n: 2, unsigned: 0, ownSigned: 1, ownUnsigned: 0, ownSignedLast: 0 }, "33": { n: 1, unsigned: 0, ownSigned: 1, ownUnsigned: 0, ownSignedLast: 0 }, "?": { n: 1, unsigned: 0, ownSigned: 0, ownUnsigned: 0, ownSignedLast: 0 },
     });
     // The next cohort (2027) reads a's retirement at its own season's end.
-    expect(retiredNextYear([{ id: "a", age: 26, starter: true }], retiredAt, 2027)).toEqual({ "26": { n: 1, unsigned: 1, ownSigned: 0, ownUnsigned: 0 } });
+    expect(retiredNextYear([{ id: "a", age: 26, starter: true }], retiredAt, 2027)).toEqual({ "26": { n: 1, unsigned: 1, ownSigned: 0, ownUnsigned: 0, ownSignedLast: 0 } });
   });
 
   it("availability: man-weeks on a 53, and of them out with an injury he cannot play on", () => {
@@ -915,7 +977,7 @@ describe("the aging redesign's reader pieces (rows version 6, AB1)", () => {
     const men = [{ id: "a", age: 30, starter: true, years: 8 }, { id: "b", age: 24, starter: false, years: 2 }, { id: "c", age: 33, starter: false, years: null }];
     const r = new Map<string, RetirementRead>([["a", { player: "a", at: stamp(2030, "OFF_EVAL", 1, 1), way: "ownSigned" } as RetirementRead]]);
     expect(retiredNextYear(men, r, 2030, (m) => m.years ?? null)).toEqual({
-      "2": { n: 1, unsigned: 0, ownSigned: 0, ownUnsigned: 0 }, "8": { n: 1, unsigned: 0, ownSigned: 1, ownUnsigned: 0 }, "?": { n: 1, unsigned: 0, ownSigned: 0, ownUnsigned: 0 },
+      "2": { n: 1, unsigned: 0, ownSigned: 0, ownUnsigned: 0, ownSignedLast: 0 }, "8": { n: 1, unsigned: 0, ownSigned: 1, ownUnsigned: 0, ownSignedLast: 0 }, "?": { n: 1, unsigned: 0, ownSigned: 0, ownUnsigned: 0, ownSignedLast: 0 },
     });
   });
 
@@ -1118,7 +1180,7 @@ describe("the reader on made-up days and seasons", () => {
     // counts on the 53 at week 18 above), closed for retirements at 2027 (nobody on them retired);
     // a two-season cohort needs a third season.
     expect(rows.exits.retiredNextYear).toEqual([{ y: 2026, byAge: {
-      "22": { n: 2, unsigned: 0, ownSigned: 0, ownUnsigned: 0 }, "26": { n: 51, unsigned: 0, ownSigned: 0, ownUnsigned: 0 }, "34": { n: 2, unsigned: 0, ownSigned: 0, ownUnsigned: 0 },
+      "22": { n: 2, unsigned: 0, ownSigned: 0, ownUnsigned: 0, ownSignedLast: 0 }, "26": { n: 51, unsigned: 0, ownSigned: 0, ownUnsigned: 0, ownSignedLast: 0 }, "34": { n: 2, unsigned: 0, ownSigned: 0, ownUnsigned: 0, ownSignedLast: 0 },
     } }]);
     expect(rows.exits.backOnA53).toEqual([]);
     expect(rows.exits.startersGone).toEqual([]);
@@ -1320,7 +1382,7 @@ describe("the reader on made-up days and seasons", () => {
     expect(y0.retiredHow.byYears).toEqual({ unsigned: { "3": 1 }, ownSigned: {}, ownUnsigned: {} });
     // The final-week cohort of 2026 by years in the league, closed at 2027.
     expect(rows.exits.retiredNextYearByYears).toEqual([{ y: 2026, byYears: {
-      "0": { n: 2, unsigned: 0, ownSigned: 0, ownUnsigned: 0 }, "3": { n: 52, unsigned: 0, ownSigned: 0, ownUnsigned: 0 }, "11": { n: 2, unsigned: 0, ownSigned: 0, ownUnsigned: 0 },
+      "0": { n: 2, unsigned: 0, ownSigned: 0, ownUnsigned: 0, ownSignedLast: 0 }, "3": { n: 52, unsigned: 0, ownSigned: 0, ownUnsigned: 0, ownSignedLast: 0 }, "11": { n: 2, unsigned: 0, ownSigned: 0, ownUnsigned: 0, ownSignedLast: 0 },
     } }]);
     // The teams' overall at week 8: every starter rates his team's number; 2027's rookie corner lifts T01.
     expect(y0.teamOverall).toEqual({ byTeam: [70, 66], spread: 2, r: null });

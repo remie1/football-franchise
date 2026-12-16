@@ -28,6 +28,22 @@
  *   the owner's typed yes (2026-11-14): the fifth franchise reader of truth.
  * - **The draws** come from `createRng(seed, "franchise:retirement").fork("retire/<season>/<timing>")`
  *   and then a fork by player id, so they do not depend on the order men are listed in.
+ * - **Free agents weigh it too** (§12.14, `freeAgents: true`; off by default): a man with no deal
+ *   for the coming season (`noDealAhead`: a free agent, or a signed man in his deal's last year at
+ *   IMMEDIATE) adds `FREE_AGENT_CHANCE.noDealAhead` to his logit at each moment. The real retired list
+ *   holds only men under contract, so it misses the veterans who stop when their deals run out; the
+ *   term is fitted to how often real men whose deals ran out go unsigned and stay out (§12.14).
+ * - **The stop chance when his own team lets him go** (§12.15, `letGoStop: true`; off by default): at
+ *   SLOW, a free agent whose deal of 1.5% of the cap or more ran out today (ended EXPIRED or VOIDED at
+ *   OFF_RESET_FA of this calendar season) and who is 29 or older may stop, by `LET_GO_STOP`, on his own
+ *   fork of `stop/<season>`. It goes through the same `gone` path: `PLAYER_RETIRED` with `OWN_CHOICE`.
+ * - **The push to retire after injuries** (§12.16, `hurtRetire: true`; off by default): at each moment, a man
+ *   29 or older (in the season reviewed) who was hurt that season (an injury of his history, not
+ *   DAY_TO_DAY, in the regular season of that league year, dated no later than today) has `HURT_RETIRE.logit`
+ *   added to the log-odds of his moment chance, and one shift per group (age band by free agent, signed
+ *   starter, signed other) is taken off every man of it so the group's mean chance is what it was: the same
+ *   number go in each band and role, and a hurt man goes in place of a healthy one. With `letGoStop` the
+ *   same push runs on the stop chance of the let-go men (by age band and starter or not).
  * - **Who goes, and how** (`ownRetirements`): a signed man (on a team: its 53, practice squad or
  *   reserve) has his money booked through `draft/money.ts` `retire()` and is taken off his team's
  *   roster, depth chart, practice squad and reserve; a free agent leaves `freeAgents`. Either way he
@@ -114,6 +130,8 @@ export interface RetirementChanceModel {
   readonly lostJob: number;
   readonly moneyAhead: number;
   readonly floor: number;
+  /** + this with no deal for the coming season (§12.14; absent: no such term, today's model). */
+  readonly noDealAhead?: number;
 }
 
 /**
@@ -148,6 +166,37 @@ export const RETIREMENT_CHANCE: RetirementChanceModel = {
   floor: 0.0005,
 };
 
+/**
+ * The model with free agents weighing it too (§12.14, `freeAgents: true`): `RETIREMENT_CHANCE` and
+ * the no-deal-ahead term. GUESS, the start value, never fitted: the owner kept the switch off
+ * (2026-11-29), so the term carries no fitted value. Two smaller values measured over 20 seasons
+ * brought older starters' re-signing toward the real counts but took more 31-32 starters out of the
+ * league than real; the rest of the gap is the free-agent market's (§12.14).
+ */
+export const FREE_AGENT_CHANCE: RetirementChanceModel = { ...RETIREMENT_CHANCE, noDealAhead: 1.9 };
+
+/**
+ * The stop chance when his own team lets him go (ADR-087 §12.15, `letGoStop: true`). CHOSEN, sized over
+ * 20 seasons on 3 tuning seeds of the AB9 joint panel (stand-in league, growth, injuries, ability rules,
+ * the cap thread's step 14) to the REAL counts (OverTheCap 2016-22 with nflverse rosters, deals of 1.5%
+ * of the cap or more, no K/P/LS): signed again within a year, starters .90/.90/.72, the rest
+ * .81/.64/.61 (29-30/31-32/33 and over); MEASURED with these sizes .925/.900/.752 and .801/.697/.529;
+ * starters on no team the next season .068/.129/.199 (REAL .081/.116/.212). A starter is `startedIn`
+ * (half his side's snaps) last season; no position is read. Re-checked when AB9's tuning lands.
+ */
+export const LET_GO_STOP = { minCapShare: 0.015, starters: [0.02, 0, 0.1], rest: [0.15, 0.24, 0.2] } as const; // 29-30, 31-32, 33 and over
+
+/**
+ * The push to retire after injuries (ADR-087 §12.16, `hurtRetire: true`). CHOSEN, sized over 14 seasons
+ * on 3 tuning seeds of the AB9 joint panel (stand-in league, growth, injuries, ability rules, the cap
+ * thread's step 14 with its medical read and the stop chance), MEASURED with it at 33 and over: starters
+ * gone .250 (without .241, REAL .212), starters signed again within a year .688 (.722, REAL .72), the rest
+ * .561 (.637, REAL .61); how much more often regulars hurt once leave than healthy ones, 29-30/31-32/33
+ * and over, .96/.93/1.04 (without .90/.79/.80, REAL 1.24/1.28/1.48). A stronger push (3.0) cost older men
+ * their next deal (starters signed again .654, the rest .481). Odds x4.5 for a hurt man. No position is read.
+ */
+export const HURT_RETIRE = { fromAge: 29, logit: 1.5 } as const;
+
 /** A starter: half his side's snaps or more over the season (CHOSEN, as the career check's reader reads one). */
 export const STARTER_SHARE = 0.5;
 
@@ -165,6 +214,8 @@ export interface RetirementInputs {
   readonly lostJob: boolean;
   /** The cash still owed on his deals with his team ÷ the cap; 0 for a free agent. */
   readonly owed: number;
+  /** He has no deal for the coming season (§12.14): read only with `freeAgents: true`. */
+  readonly noDealAhead?: boolean;
 }
 
 /** The yearly rate a(age) is the logit of: his age band's. */
@@ -181,7 +232,8 @@ export function retirementChance(x: RetirementInputs, c: RetirementChanceModel =
     + c.ratingFall * Math.max(0, x.ratingFall)
     + c.years * Math.max(0, x.credited - c.yearsFrom)
     + (x.lostJob ? c.lostJob : 0)
-    - c.moneyAhead * Math.max(0, x.owed);
+    - c.moneyAhead * Math.max(0, x.owed)
+    + (x.noDealAhead === true && c.noDealAhead !== undefined ? c.noDealAhead : 0);
   return Math.max(c.floor, 1 / (1 + Math.exp(-z)));
 }
 
@@ -341,10 +393,20 @@ export function cashOwed(contracts: readonly PlayerContract[] | undefined, playe
   return owed;
 }
 
-/** One man's inputs at a moment, every one from his own record (§12.4.3). */
+/**
+ * Has he a deal for the coming season (§12.14)? A deal of his with any team, not ended, with a real
+ * (not void) year in the season after the one reviewed. A free agent has none; nor has a signed man
+ * in his deal's last year at IMMEDIATE (before the league year turns, when the deal runs out).
+ */
+export function hasDealAhead(contracts: readonly PlayerContract[] | undefined, player: PlayerId, season: number): boolean {
+  return (contracts ?? []).some((c) => c.ended === undefined && String(c.player) === String(player)
+    && c.years.some((y) => !y.voidYear && y.season > season));
+}
+
+/** One man's inputs at a moment, every one from his own record (§12.4.3; with `freeAgents`, §12.14's too). */
 export function retirementInputs(o: {
   readonly player: PlayerState; readonly memory: PlayerMemory; readonly at: CalendarStamp; readonly season: number;
-  readonly contracts?: readonly PlayerContract[]; readonly cap: CapForSeason;
+  readonly contracts?: readonly PlayerContract[]; readonly cap: CapForSeason; readonly freeAgents?: boolean;
 }): RetirementInputs {
   const { player: p, memory, at, season } = o;
   const id = String(p.bio.id);
@@ -364,6 +426,9 @@ export function retirementInputs(o: {
     credited: seasonsIn(p, season),
     lostJob: startedIn(starts, season - 1) && !startedIn(starts, season),
     owed,
+    // §12.14: a free agent has no deal ahead; a signed man has none when every live deal of his ends
+    // with the season reviewed. A signed man with no deal book at all (a test league) has one.
+    ...(o.freeAgents === true ? { noDealAhead: p.teamId === undefined || (o.contracts !== undefined && !hasDealAhead(o.contracts, p.bio.id, season)) } : {}),
   };
 }
 
@@ -385,6 +450,12 @@ export interface OwnRetirementInput {
   readonly cap: CapForSeason;
   /** Test hook: the chance model's values. */
   readonly chance?: RetirementChanceModel;
+  /** §12.14: free agents weigh it too (the no-deal-ahead term, `FREE_AGENT_CHANCE` unless `chance`). Default off. */
+  readonly freeAgents?: boolean;
+  /** §12.15: the stop chance when his own team lets him go (`LET_GO_STOP`), at SLOW only. Default off. */
+  readonly letGoStop?: boolean;
+  /** §12.16: the push to retire after injuries (`HURT_RETIRE`), group totals held. Default off. */
+  readonly hurtRetire?: boolean;
 }
 
 export interface OwnRetirementResult {
@@ -392,6 +463,63 @@ export interface OwnRetirementResult {
   readonly events: FranchiseEvent[];
   /** The dead money booked today (also in `people.deadMoney`). */
   readonly charges: DeadMoneyCharge[];
+}
+
+/**
+ * Did his own team let him go today (§12.15)? A deal of his, not a practice-squad deal, ended EXPIRED or
+ * VOIDED at OFF_RESET_FA of today's calendar season, whose average cap hit over its real years is
+ * `LET_GO_STOP.minCapShare` of the cap (of the league year it was signed in) or more.
+ */
+function letGoToday(contracts: readonly PlayerContract[] | undefined, id: string, at: CalendarStamp, cap: CapForSeason): boolean {
+  return (contracts ?? []).some((c) => {
+    if (String(c.player) !== id || c.kind === "PRACTICE_SQUAD" || c.ended === undefined) return false;
+    if (!(c.ended.reason === "EXPIRED" || c.ended.reason === "VOIDED") || c.ended.at.season !== at.season || c.ended.at.phase !== "OFF_RESET_FA") return false;
+    const real = c.years.filter((y) => !y.voidYear);
+    const apy = real.reduce((t, y) => t + y.capHit, 0) / Math.max(1, real.length);
+    return apy / cap(leagueYear(c.signedAt)) >= LET_GO_STOP.minCapShare;
+  });
+}
+
+/**
+ * Was he hurt in the season `season` (§12.16)? An injury of his history, not DAY_TO_DAY, dated in the
+ * regular season of that league year (`leagueYear`) and no later than `to`.
+ */
+export function hurtThisSeason(history: readonly PastInjury[] | undefined, season: number, to: CalendarStamp): boolean {
+  return (history ?? []).some((h) => h.band !== "DAY_TO_DAY" && h.at.phase === "REGULAR_SEASON" && leagueYear(h.at) === season && compareStamps(h.at, to) <= 0);
+}
+
+/**
+ * The push (§12.16) on one group: each hurt man's log-odds rise by `logit`, then one shift c >= 0 (bisection,
+ * 60 steps on [0, 30]) comes off every man's log-odds so the group's mean chance is what it was. Chances of
+ * 0 or 1 stay. Returns new chances in the same order; nobody hurt (or nobody movable) changes nothing.
+ */
+export function pushHurt(chances: readonly number[], hurt: readonly boolean[], logit: number): number[] {
+  const movable = (p: number) => p > 0 && p < 1;
+  if (!chances.some((p, i) => movable(p) && hurt[i] === true)) return [...chances];
+  const odds = chances.map((p) => (movable(p) ? Math.log(p / (1 - p)) : 0));
+  const at = (c: number): number[] => chances.map((p, i) => (movable(p) ? 1 / (1 + Math.exp(-(odds[i]! + (hurt[i] === true ? logit : 0) - c))) : p));
+  const mean = (xs: readonly number[]) => xs.reduce((t, x) => t + x, 0) / Math.max(1, xs.length);
+  const target = mean(chances);
+  let lo = 0;
+  let hi = 30;
+  for (let k = 0; k < 60; k++) {
+    const mid = (lo + hi) / 2;
+    if (mean(at(mid)) > target) lo = mid;
+    else hi = mid;
+  }
+  return at((lo + hi) / 2);
+}
+
+/** Push every group of `items` (by `key`) with `pushHurt`; chances come back in the items' order. */
+function pushGroups(items: readonly { readonly key: string; readonly chance: number; readonly hurt: boolean }[]): number[] {
+  const groups = new Map<string, number[]>();
+  items.forEach((it, i) => groups.set(it.key, [...(groups.get(it.key) ?? []), i]));
+  const out = items.map((it) => it.chance);
+  for (const idx of groups.values()) {
+    const pushed = pushHurt(idx.map((i) => items[i]!.chance), idx.map((i) => items[i]!.hurt), HURT_RETIRE.logit);
+    idx.forEach((i, k) => { out[i] = pushed[k]!; });
+  }
+  return out;
 }
 
 /**
@@ -419,11 +547,48 @@ export function ownRetirements(input: OwnRetirementInput): OwnRetirementResult {
   }
   const root = createRng(input.seed, RETIREMENT_STREAM).fork(`retire/${at.season}/${timing}`);
   const gone: PlayerState[] = [];
-  for (const p of candidates) {
-    const yearly = retirementChance(retirementInputs({
-      player: p, memory, at, season, ...(people.contracts ? { contracts: people.contracts } : {}), cap: input.cap,
-    }), input.chance);
-    if (root.fork(String(p.bio.id)).next() < momentChance(yearly, timing)) gone.push(p);
+  const freeAgents = input.freeAgents === true;
+  const model = input.chance ?? (freeAgents ? FREE_AGENT_CHANCE : RETIREMENT_CHANCE);
+  const moment = (p: PlayerState): number => momentChance(retirementChance(retirementInputs({
+    player: p, memory, at, season, ...(people.contracts ? { contracts: people.contracts } : {}), cap: input.cap,
+    ...(freeAgents ? { freeAgents } : {}),
+  }), model), timing);
+  const hurtOf = (p: PlayerState): boolean => hurtThisSeason(memory.injuries[String(p.bio.id)], season, at);
+  // The age bands (29-30, 31-32, 33 and over; -1 under `from`): the stop chance's own are fixed at 29 (§12.15),
+  // the push's start at `HURT_RETIRE.fromAge` (§12.16), so changing one never moves the other.
+  const bandFrom = (p: PlayerState, from: number): number => {
+    const age = p.bio.age - (at.season - season);
+    return age < from ? -1 : age >= 33 ? 2 : age >= 31 ? 1 : 0;
+  };
+  const bandOf = (p: PlayerState): number => bandFrom(p, HURT_RETIRE.fromAge);
+  const stopBandOf = (p: PlayerState): number => bandFrom(p, 29);
+  if (input.hurtRetire === true) {
+    const chances = pushGroups(candidates.map((p) => {
+      const band = bandOf(p);
+      const id = String(p.bio.id);
+      const kind = p.teamId === undefined ? "free" : startedIn(memory.starts?.[id], season) ? "starter" : "other";
+      return { key: band < 0 ? `none/${id}` : `${band}/${kind}`, chance: moment(p), hurt: band >= 0 && hurtOf(p) };
+    }));
+    candidates.forEach((p, i) => { if (root.fork(String(p.bio.id)).next() < chances[i]!) gone.push(p); });
+  } else {
+    for (const p of candidates) {
+      if (root.fork(String(p.bio.id)).next() < moment(p)) gone.push(p);
+    }
+  }
+  if (input.letGoStop === true && timing === "SLOW") {
+    const sroot = createRng(input.seed, RETIREMENT_STREAM).fork(`stop/${at.season}`);
+    const already = new Set(gone.map((p) => String(p.bio.id)));
+    const stops: { readonly p: PlayerState; readonly key: string; readonly chance: number; readonly hurt: boolean }[] = [];
+    for (const p of candidates) {
+      const id = String(p.bio.id);
+      if (already.has(id) || !free.has(id) || !letGoToday(people.contracts, id, at, input.cap)) continue;
+      const band: number = stopBandOf(p);
+      const starter = startedIn(memory.starts?.[id], season);
+      const q = band < 0 ? 0 : starter ? LET_GO_STOP.starters[band]! : LET_GO_STOP.rest[band]!;
+      stops.push({ p, key: `${band}/${starter ? "starter" : "other"}`, chance: q, hurt: input.hurtRetire === true && bandOf(p) >= 0 && hurtOf(p) });
+    }
+    const qs = input.hurtRetire === true ? pushGroups(stops) : stops.map((s) => s.chance);
+    stops.forEach((s, i) => { if (qs[i]! > 0 && sroot.fork(String(s.p.bio.id)).next() < qs[i]!) gone.push(s.p); });
   }
   if (gone.length === 0) {
     return { people: memory === people.playerMemory ? people : { ...people, playerMemory: memory }, events: [], charges: [] };
