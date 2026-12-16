@@ -220,10 +220,10 @@ describe("ADR-089 step 7: the faults the grading reads", () => {
   it("reads S-25 literally or against the base's own, by the answer", () => {
     const m = played();
     onRecord7(m, "J5", (r) => {
-      r.s7.gen.stepUp = { plays: 100, stepUps: 80, sackedAfter: 20, onClock: 3, onHorizon: 17 };
+      (r.s7.gen as { stepUp: unknown }).stepUp = { plays: 100, stepUps: 80, sackedAfter: 20, onClock: 3, onHorizon: 17 };
     });
     onRecord7(m, "H0", (r) => {
-      r.s7.gen.stepUp = { plays: 100, stepUps: 80, sackedAfter: 20, onClock: 3, onHorizon: 17 };
+      (r.s7.gen as { stepUp: unknown }).stepUp = { plays: 100, stepUps: 80, sackedAfter: 20, onClock: 3, onHorizon: 17 };
     });
     expect(clause(gradeOf(m, {}, { stepUpSack: "LITERAL" }), "s7.stepUpSack").verdict).toBe("FAIL");
     expect(clause(gradeOf(m, {}, { stepUpSack: "NO_MORE_THAN_BASE" }), "s7.stepUpSack").verdict).toBe("PASS");
