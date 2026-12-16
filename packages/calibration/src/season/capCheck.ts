@@ -31,7 +31,7 @@ import {
   DEFAULT_LEAGUE_RULES, compareStamps, positionOverall,
   type CalendarStamp, type FranchiseEvent, type PlayerContract, type PlayerId, type PlayerState, type Position, type StaffState,
 } from "@ff/contracts";
-import { buildLeague, buildStaff, capForecast, runSeason, teamCapTotal, type League, type SeasonRun, type SeatDoubt } from "@ff/franchise";
+import { buildLeague, buildStaff, capForecast, runSeason, teamCapTotal, type League, type SeasonRun } from "@ff/franchise";
 import { generateDraftClass } from "@ff/attributes";
 import type { CallerVersion } from "../caller/anticipate.js";
 import { unfilledPosition } from "./lineup.js";
@@ -46,6 +46,8 @@ type StandInFile = ReturnType<typeof readStandInFile> & {
 
 /** What `runSeason` takes, read off its own type (calibration may name `runSeason` alone, ADR-078 R1). */
 type SeasonInput = Parameters<typeof runSeason>[0];
+/** The seat's doubt (`LeagueYearConfig.seat.future`), read off the season's input: ADR-078 R1's surface names no more of franchise's types. */
+type SeatDoubt = NonNullable<NonNullable<NonNullable<SeasonInput["leagueYear"]>["seat"]>["future"]>;
 /** One of `runSeason`'s day steps, typed off its input: franchise's `DayStep` is not on R1's list. */
 type SeasonDayStep = NonNullable<SeasonInput["daySteps"]>[number];
 /** The games played on a day, each with what the resolver handed back beside the score (the who-played report). */
