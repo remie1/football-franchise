@@ -200,9 +200,11 @@ export type CheckKind =
    *    `.../t<tick>/<quarterbackId>:dodge:<rusherId>`. No approach tilt enters. `testsAttrs` lists
    *    the ratings read. `margin` is `roll.total` minus `opposedRoll.total` and `target` the
    *    boundary b the rules `PLAY_START` names; `band` RUSHER_CONNECTS when the margin is b or
-   *    more, else QB_DODGES. RUSHER_CONNECTS is followed on the same tick by that rusher's rated
-   *    contact (`:contest`), with no contact choice; QB_DODGES by his `RUSH_THREAT` DELAYED, whose
-   *    `rollRef` names this CHECK's `roll.rngLabel`, and no `QB_HIT`.
+   *    more, else QB_DODGES. RUSHER_CONNECTS is followed on the same tick by that rusher's contact,
+   *    drawn on `:contest` or `:contest2` by the rule of the two bullets above (`:contest2` after
+   *    the play's first shed, unless the arm rates the second arrival too), with no contact choice;
+   *    QB_DODGES by his `RUSH_THREAT` DELAYED, whose `rollRef` names this CHECK's `roll.rngLabel`,
+   *    and no `QB_HIT`.
    * A RUSHER_SACKS contact is a sack credited to `actors[0]`, followed by the `QB_HIT` of phase SACK
    * that names it by `rollRef` (its `roll.rngLabel`); a QB_SHEDS one by the `QB_HIT` of phase SHED.
    */
