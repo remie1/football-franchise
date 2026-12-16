@@ -7,13 +7,13 @@ import {
 } from "@ff/contracts";
 import { phaseWeeks } from "../src/calendar/clock.js";
 import {
-  bandFor, gameExposure, gameInjuries, healWeek, isAvailable, lastingMark, makeInjury, markScale, riskFactor, weekInjuries,
+  bandFor, durabilityPerPointRule, gameExposure, gameInjuries, healWeek, isAvailable, lastingMark, makeInjury, markScale, riskFactor, weekInjuries,
   weekNumber, type InjuryResult,
 } from "../src/players/injuries.js";
 import {
-  BAND_ORDER, DAY_TO_DAY_SHARE, INJURY_KINDS, INJURY_RATES, REPEAT_DURABILITY, WEEKS_SHAPE,
+  BAND_ORDER, DAY_TO_DAY_SHARE, DURABILITY_SLOPE, INJURY_KINDS, INJURY_RATES, REPEAT_DURABILITY, WEEKS_SHAPE,
 } from "../src/players/injuryTables.js";
-import type { InjuryRisk } from "../src/players/injurySpot.js";
+import { spotAgeFactor, type InjuryRisk } from "../src/players/injurySpot.js";
 import type { PastInjury, PlayerWeek } from "../src/players/types.js";
 
 // ADR-087 D3: injuries on hand-made players, and a season-scale run on a made-up league.
@@ -202,6 +202,118 @@ describe("game injuries at the final whistle (§5.2)", () => {
       return occurred(gameInjuries({ game: gameId("G1"), at, reports: players.map((p) => report(p, 60)), players, history: {}, seed: SEED }).events).length;
     };
     expect(count({ durability: 40, age: 32 })).toBeGreaterThan(count({ durability: 85, age: 23 }) * 1.5);
+  });
+});
+
+describe("the durability slope (ADR-087's AB9 refit, step S3: durabilityPerPoint)", () => {
+  const at = day("REGULAR_SEASON", 4);
+  const PATHS: readonly InjuryRisk[] = ["group", "spot"];
+  const back: PastInjury[] = [{ kind: "ankle", band: "SHORT", at: day("REGULAR_SEASON", 1), healed: day("REGULAR_SEASON", 2) }];
+  /** S3's body factor, written out from the spec, not read from the code: the slope x, the level held over Normal(65, 12²). */
+  const held = (x: number, d: number) => Math.exp(-x * (d - 65) - (x ** 2 - 0.02 ** 2) * 72);
+
+  it("is today's risk factor to the bit with the option absent and at 0.02, on both paths, at every durability, age and return", () => {
+    for (const path of PATHS) {
+      for (const d of [0, 23, 40, 52.5, 64, 65, 66, 77, 90, 100]) {
+        for (const age of [21, 26, 27, 29.5, 33, 38]) {
+          for (const history of [undefined, back]) {
+            const p = makePlayer("a", "WR", { durability: d, age });
+            const today = riskFactor(p, history, at, RULES, path);
+            expect(riskFactor(p, history, at, RULES, path, undefined)).toBe(today);
+            expect(riskFactor(p, history, at, RULES, path, 0.02)).toBe(today);
+            expect(riskFactor(p, history, at, RULES, path, INJURY_RATES.durability.perPoint)).toBe(today);
+          }
+        }
+      }
+    }
+    // Today's factor is the table's: exp(-0.02 × (d - 65)) at 26 and under on the group path, with no return.
+    for (const d of [23, 40, 65, 90]) expect(riskFactor(makePlayer("a", "WR", { durability: d, age: 24 }), undefined, at, RULES)).toBe(Math.exp(-0.02 * (d - 65)));
+    expect(INJURY_RATES.durability).toStrictEqual({ typical: 65, perPoint: 0.02 });
+  });
+
+  it("at 0.037 is exp(-x × (d - 65) - (x² - 0.02²) × 72) on both paths, so a brittle man is hurt more and a durable one less", () => {
+    const x = 0.037;
+    for (const d of [20, 40, 52.5, 65, 77, 90, 100]) {
+      // The body part alone: on the group path at 26 and under the age factor is 1, and with no return so is the third.
+      expect(riskFactor(makePlayer("a", "WR", { durability: d, age: 24 }), undefined, at, RULES, "group", x)).toBeCloseTo(held(x, d), 14);
+      for (const age of [24, 29, 33]) {
+        const p = makePlayer("a", "WR", { durability: d, age });
+        expect(riskFactor(p, back, at, RULES, "spot", x)).toBeCloseTo(held(x, d) * spotAgeFactor(age) * INJURY_RATES.recentReturn.factor, 14);
+        expect(riskFactor(p, back, at, RULES, "group", x)).toBeCloseTo(held(x, d) * (1 + 0.04 * Math.max(0, age - 26)) * INJURY_RATES.recentReturn.factor, 14);
+      }
+    }
+    const brittle = makePlayer("b", "WR", { durability: 40 }), durable = makePlayer("d", "WR", { durability: 90 });
+    expect(riskFactor(brittle, undefined, at, RULES, "group", x)).toBeGreaterThan(riskFactor(brittle, undefined, at, RULES));
+    expect(riskFactor(durable, undefined, at, RULES, "group", x)).toBeLessThan(riskFactor(durable, undefined, at, RULES));
+  });
+
+  it("holds the league's level: the mean factor over Normal(65, 12²) is today's, by quadrature (no draws)", () => {
+    // The trapezoid rule over ±12 sd in steps of 1/64 sd: for a smooth, fast-falling integrand it is exact to rounding.
+    const N = 12 * 64, h = 1 / 64;
+    const mean = (factor: (d: number) => number) => {
+      let sum = 0;
+      for (let i = -N; i <= N; i++) {
+        const t = i * h;
+        sum += (Math.abs(i) === N ? 0.5 : 1) * h * Math.exp(-t * t / 2) / Math.sqrt(2 * Math.PI) * factor(65 + 12 * t);
+      }
+      return sum;
+    };
+    const body = (x: number | undefined) => (d: number) => riskFactor(makePlayer("m", "WR", { durability: d, age: 24 }), undefined, at, RULES, "group", x);
+    const today = mean(body(undefined));
+    // Today's mean, exp(0.02² × 12² / 2).
+    expect(today).toBeCloseTo(Math.exp(0.0004 * 72), 12);
+    for (const x of [0.037, 0.05, 0.1, DURABILITY_SLOPE.max]) expect(Math.abs(mean(body(x)) / today - 1), String(x)).toBeLessThan(1e-9);
+    // The held term is what holds it: the steeper slope alone would lift the level by about 7% at 0.037.
+    expect(mean((d) => Math.exp(-0.037 * (d - 65))) / today).toBeGreaterThan(1.06);
+  });
+
+  it("refuses a slope that is not a finite number above 0 and at most 0.2, and takes one that is; the injury steps check it", () => {
+    expect(DURABILITY_SLOPE).toStrictEqual({ spread: 12, max: 0.2 });
+    expect(durabilityPerPointRule(undefined)).toBeUndefined();
+    for (const good of [0.037, 0.02, 0.2, 1e-6]) expect(durabilityPerPointRule(good)).toBe(good);
+    const bads = [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 0, -0, -0.02, 0.2000001, 1, "0.037" as never, null as never];
+    for (const bad of bads) {
+      expect(() => durabilityPerPointRule(bad), String(bad)).toThrow(/durabilityPerPoint is log-risk per durability point, a number above 0 and at most 0.2/);
+    }
+    const p = makePlayer("r");
+    for (const injuryRisk of PATHS) {
+      const teams = [{ id: teamId("T1"), depthChart: { WR: [p.bio.id] } }];
+      expect(() => gameInjuries({ game: gameId("G"), at, reports: [report(p, 60)], players: [p], history: {}, seed: SEED, injuryRisk, teams, durabilityPerPoint: 0 }))
+        .toThrow(RangeError);
+      expect(() => weekInjuries({ at, rules: RULES, players: [p], weeks: new Map(), history: {}, seed: SEED, injuryRisk, teams, durabilityPerPoint: Number.NaN }))
+        .toThrow(/durabilityPerPoint is log-risk per durability point/);
+    }
+  });
+
+  it("draws the same with the option absent and at 0.02, on both paths and in games, practice and away; at 0.037 others, for spread-out durability", () => {
+    const men = Array.from({ length: 1800 }, (_, i) =>
+      makePlayer(`S${String(i).padStart(4, "0")}`, (["RB", "WR", "LT", "CB", "QB", "TE"] as const)[i % 6], { durability: 25 + (i % 61), age: 22 + (i % 13) }));
+    const reports = men.map((p) => report(p, 60, 0, 10));
+    const weeks = new Map(men.map((p): [string, PlayerWeek] => [String(p.bio.id), { withTeam: true, practiced: 1, playShare: 0, snaps: 0, contests: [] }]));
+    const teams = [{ id: teamId("T1"), depthChart: { WR: men.slice(0, 900).map((p) => p.bio.id), CB: men.slice(900).map((p) => p.bio.id) } }];
+    for (const path of [{}, { injuryRisk: "spot" as const, teams }]) {
+      const game = (o: { durabilityPerPoint?: number }) => gameInjuries({ game: gameId("G1"), at, reports, players: men, history: {}, seed: SEED, ...path, ...o });
+      const week = (o: { durabilityPerPoint?: number }) =>
+        weekInjuries({ at: day("TRAINING_CAMP", 2), rules: RULES, players: men, weeks, history: {}, seed: SEED, ...path, ...o });
+      for (const run of [game, week]) {
+        const plain = run({});
+        expect(occurred(plain.events).length).toBeGreaterThan(40);
+        expect(run({ durabilityPerPoint: 0.02 })).toStrictEqual(plain);
+        const steep = run({ durabilityPerPoint: 0.037 });
+        expect(steep.events).not.toStrictEqual(plain.events);
+        expect(run({ durabilityPerPoint: 0.037 })).toStrictEqual(steep);
+      }
+    }
+  });
+
+  it("moves who is hurt toward the brittle: more injuries at 40 and fewer at 90 than today's slope", () => {
+    const count = (durability: number, x?: number) => {
+      const players = Array.from({ length: 3000 }, (_, i) => makePlayer(`P${i}`, "WR", { durability }));
+      const reports = players.map((p) => report(p, 60));
+      return occurred(gameInjuries({ game: gameId("G1"), at, reports, players, history: {}, seed: SEED, ...(x === undefined ? {} : { durabilityPerPoint: x }) }).events).length;
+    };
+    expect(count(40, 0.037)).toBeGreaterThan(count(40));
+    expect(count(90, 0.037)).toBeLessThan(count(90));
   });
 });
 

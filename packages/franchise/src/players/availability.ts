@@ -30,7 +30,8 @@
  * - **His risk factor** is `riskFactor` itself, with his true durability, his age (a year older when
  *   the walk enters camp) and a recent return: the chain carries the weeks since he was last healthy
  *   again (from `history`, then from its own heals, a day-to-day knock's included), as the real
- *   history does.
+ *   history does. With `durabilityPerPoint` (ADR-087's AB9 refit, step S3), the durability slope the
+ *   draws play under it; absent, today's.
  *
  * Risk is read as `injuries.ts` reads it (ADR-087 §12.1, `injuryRisk`). By default (`"group"`) by his
  * listed position's group (`POSITION_GROUP`), as always. With `"spot"` (§12.3.1-12.3.2, step AB5;
@@ -64,7 +65,7 @@ import {
 import { phaseWeeks } from "../calendar/clock.js";
 import { BYE_WINDOW, byeCounts } from "../schedule/buildSchedule.js";
 import { EXPECTED_STARTER_SNAPS_PER_GAME, PRACTICE_PHASES } from "./development.js";
-import { gameExposure, groupRisk, kindWeights, riskFactor, sameWeek, weekNumber } from "./injuries.js";
+import { durabilityPerPointRule, gameExposure, groupRisk, kindWeights, riskFactor, sameWeek, weekNumber } from "./injuries.js";
 import { injuryRiskRule, spotOf, spotRisk, type InjuryRisk } from "./injurySpot.js";
 import { INJURY_KINDS, INJURY_RATES } from "./injuryTables.js";
 import type { PastInjury } from "./types.js";
@@ -105,6 +106,12 @@ export interface AvailabilityOptions {
   readonly spot?: Position;
   /** On the spot path with no `spot`, his team's depth chart: his spot is the first key that lists him (`spotOf`). */
   readonly chart?: Team["depthChart"];
+  /**
+   * ADR-087's AB9 refit (step S3): the durability slope `riskFactor` reads, as the injury step's
+   * `durabilityPerPoint` (`PlayerStepsConfig.durabilityPerPoint`), so the chain matches the draws when
+   * a caller passes the slope the season plays. Absent = today's slope. Checked (`durabilityPerPointRule`).
+   */
+  readonly durabilityPerPoint?: number;
 }
 
 export interface Availability {
@@ -391,6 +398,7 @@ export function expectedAvailability(player: PlayerState, options: AvailabilityO
   const rules = options.rules ?? DEFAULT_LEAGUE_RULES;
   const at = options.at;
   const rule = injuryRiskRule(options.injuryRisk);
+  const durabilityPerPoint = durabilityPerPointRule(options.durabilityPerPoint);
   // The spot path never reads his listed position: the spot passed, else his chart key, else none.
   const risk = rule === "spot"
     ? spotRisk(options.spot ?? (options.chart === undefined ? undefined : spotOf(options.chart, player.bio.id)))
@@ -434,7 +442,7 @@ export function expectedAvailability(player: PlayerState, options: AvailabilityO
     if (!f) {
       const aged: PlayerState = { ...player, bio: { ...player.bio, age: week.age } };
       const back: PastInjury[] = [{ kind: "recent", band: "SHORT", at: week.at, healed: week.at }];
-      f = [riskFactor(aged, undefined, week.at, rules, rule), riskFactor(aged, back, week.at, rules, rule)];
+      f = [riskFactor(aged, undefined, week.at, rules, rule, durabilityPerPoint), riskFactor(aged, back, week.at, rules, rule, durabilityPerPoint)];
       factors.set(week.age, f);
     }
     const [plain, recent] = f;

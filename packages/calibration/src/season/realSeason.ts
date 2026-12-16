@@ -130,8 +130,9 @@ export function standInOfficialsLine(
  * fade shifts only with development on and `aging: "ability"`), and to the generator for the made-up
  * league, the reserve pool and the walk's draft classes, which draw the shifts (and, from AB4, §12.5's
  * ages) only then. `injuryRisk` (AB5) goes with them to franchise's steps, which play it only with
- * injuries on, and so do AB6's `healingByAge` and `perContact`, which act only on the spot path, and
- * `retirement` (AB8), which the steps play with either switch on.
+ * injuries on, and so do AB6's `healingByAge` and `perContact`, which act only on the spot path, the
+ * AB9 refit's `durabilityPerPoint` (S3) and `keepInjuryRecord` (the injury record), which act with
+ * injuries on, on either path, and `retirement` (AB8), which the steps play with either switch on.
  */
 export interface PlayerSwitches extends AgingSwitches {
   readonly development?: boolean;
@@ -151,6 +152,8 @@ export function agingOf(s: PlayerSwitches | undefined): AgingSwitches {
     ...(s.injuryRisk === undefined ? {} : { injuryRisk: s.injuryRisk }),
     ...(s.healingByAge === undefined ? {} : { healingByAge: s.healingByAge }),
     ...(s.perContact === undefined ? {} : { perContact: s.perContact }),
+    ...(s.durabilityPerPoint === undefined ? {} : { durabilityPerPoint: s.durabilityPerPoint }),
+    ...(s.keepInjuryRecord === undefined ? {} : { keepInjuryRecord: s.keepInjuryRecord }),
     ...(s.retirement === undefined ? {} : { retirement: s.retirement }),
     ...(s.freeAgentsRetire === undefined ? {} : { freeAgentsRetire: s.freeAgentsRetire }),
     ...(s.letGoStop === undefined ? {} : { letGoStop: s.letGoStop }),

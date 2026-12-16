@@ -22,7 +22,9 @@
  * changes who can play; growth and aging only with `development`, injuries only with `injuries`.
  * Memory between days lives in `people.playerMemory`, so the steps stay pure functions of the people
  * and the day, and a save carries on exactly. With `aging: "ability"` it also counts each man's contact
- * taken (ADR-087 §12.3.6, AB6; `wear.ts`), the wear the spot path's `perContact` reads.
+ * taken (ADR-087 §12.3.6, AB6; `wear.ts`), the wear the spot path's `perContact` reads. With
+ * `keepInjuryRecord` (ADR-087's AB9 refit) it also counts each man's injury record in the regular
+ * season's weeks, O and E (`injuryRecord.ts`), from the injury steps' own events and rates; nothing reads it.
  */
 import { lineupHopes } from "../winNow/lineupHopes.js";
 import {
@@ -38,7 +40,9 @@ import { nextDay } from "../calendar/clock.js";
 import { ABILITY_FOLLOWS, abilityRules, agingSwitches, chartSpots, weekSide, type AgingOptions, type AgingRule } from "./aging.js";
 import { depthChartWeek, readBlur } from "./depthChart.js";
 import { PRACTICE_PHASES, developmentWeek } from "./development.js";
-import { gameInjuries, healWeek, isAvailable, weekInjuries } from "./injuries.js";
+import { durabilityPerPointRule, gameInjuries, healWeek, isAvailable, weekInjuries } from "./injuries.js";
+import { addToInjuryRecord, keepInjuryRecordRule } from "./injuryRecord.js";
+import { INJURY_RATES } from "./injuryTables.js";
 import { injuryRiskRule, type InjuryRisk } from "./injurySpot.js";
 import { countStarts, ownMoment, ownRetirements, retirementRule, type RetirementRule } from "./retirement.js";
 import { emptyMemory, type PlayerMemory, type PlayerWeek } from "./types.js";
@@ -58,9 +62,13 @@ export const PLAYER_STEP_PREFIX = "players:";
  * `injuries` on and is recorded only then, and only when not the default (`"group"`). AB6's tuning
  * options act only on the spot path and are recorded only where they act and are not the default:
  * `healingByAge: false` (AB9-T6) with injuries on and `injuryRisk: "spot"`; `perContact` above 0
- * (AB9-T5) with that and development on with `aging: "ability"` too. `retirement` (AB8) acts with
- * either switch on and is recorded only when not the default (`"unsigned"`). `growth` (§12.13) is an
- * aging option: it acts and is recorded only as `"curve"`, with development on and `aging: "ability"`.
+ * (AB9-T5) with that and development on with `aging: "ability"` too. `durabilityPerPoint` (the AB9
+ * refit's step S3) acts with injuries on, on either path, and is recorded only then, and only when not
+ * the default (`INJURY_RATES.durability.perPoint`, 0.02). `keepInjuryRecord` (the AB9 refit's injury
+ * record) needs injuries on (refused without them), on either path, and is recorded only as `true`.
+ * `retirement` (AB8) acts with either switch on and is recorded only when not the default (`"unsigned"`).
+ * `growth` (§12.13) is an aging option: it acts and is recorded only as `"curve"`, with development on
+ * and `aging: "ability"`.
  */
 export interface PlayerStepsConfig extends AgingOptions {
   /** Growth and aging (§2, §4). */
@@ -87,6 +95,23 @@ export interface PlayerStepsConfig extends AgingOptions {
    * and injuries on with `injuryRisk: "spot"`.
    */
   readonly perContact?: number;
+  /**
+   * ADR-087's AB9 refit (step S3, tuning arm `--durability-per-point`): the durability slope in game
+   * and practice risk, log-risk per point, in place of `INJURY_RATES.durability.perPoint` (0.02), with
+   * the league's level held (`DURABILITY_SLOPE`; `injuries.ts` `riskFactor`). A finite number above 0
+   * and at most `DURABILITY_SLOPE.max` (0.2). Default: absent, today's slope; 0.02 is the default too.
+   * Acts only with injuries on, on either injury path.
+   */
+  readonly durabilityPerPoint?: number;
+  /**
+   * ADR-087's AB9 refit (the injury record a GM reads; `injuryRecord.ts`): keep each man's own injury
+   * record by season in `PlayerMemory.injuryRecord`, O and E: O his injuries drawn in a regular-season
+   * week in a game or in practice that cost a week or more, E what the same draws would give a typical
+   * man (risk factor 1) in injuries that cost a week or more. Default: absent (or false), nothing kept.
+   * It only counts: it adds no draw, and every injury, event and other field is the same with it on.
+   * Needs injuries on (it counts injuries): refused with them off. Either injury path.
+   */
+  readonly keepInjuryRecord?: boolean;
   /**
    * ADR-087 §12.1, §12.4 (AB8): how players retire. Default `"unsigned"` (today's: only men nobody
    * signs in time, §6.1); `"choice"` adds retiring by his own choice at three moments a year
@@ -393,6 +418,9 @@ export function emergencySignings(
 export function playerSteps(config: PlayerStepsConfig): DayStep[] {
   const development = config.development === true;
   const injuries = config.injuries === true;
+  // AB9 refit (the injury record): checked first (a value it does not take throws, and so does true with
+  // injuries off, even with no step to run, since it counts injuries).
+  const keepRecord = keepInjuryRecordRule(config.keepInjuryRecord, injuries);
   if (!development && !injuries) return [];
   // ADR-087 §12.1: the aging options, checked here (a misspelled value throws) and recorded only when they act.
   const aging: AgingRule = development && abilityRules(config) !== undefined ? "ability" : "position";
@@ -408,6 +436,10 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
   // The contact count is kept on the ability path (§12.3.6); wear reads it only on the spot path too.
   const countContact = aging === "ability";
   const perContact = countContact && injuryRisk === "spot" ? askedWear : 0;
+  // AB9 refit (S3): the durability slope, checked here too (a value it does not take throws), acting only
+  // with injuries on (either path) and only when not the default (0.02 is today's slope: dropped, so it plays today's path).
+  const askedSlope = durabilityPerPointRule(config.durabilityPerPoint);
+  const durabilityPerPoint = injuries && askedSlope !== undefined && askedSlope !== INJURY_RATES.durability.perPoint ? askedSlope : undefined;
   // AB8: checked here too (a misspelled value throws); it acts with either switch on, so whenever these steps run.
   const retirement = retirementRule(config.retirement);
   if (config.freeAgentsRetire === true && retirement !== "choice") throw new RangeError('freeAgentsRetire needs retirement: "choice"');
@@ -419,11 +451,15 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
   const switches = {
     development, injuries, ...agingSwitches(config, development), ...(injuryRisk === "spot" ? { injuryRisk } : {}),
     ...(healingByAge ? {} : { healingByAge: false }), ...(perContact > 0 ? { perContact } : {}),
+    ...(durabilityPerPoint === undefined ? {} : { durabilityPerPoint }),
+    ...(keepRecord ? { keepInjuryRecord: true } : {}),
     ...(retirement === "choice" ? { retirement } : {}), ...(freeAgentsRetire ? { freeAgentsRetire } : {}),
     ...(letGoStop ? { letGoStop } : {}), ...(hurtRetire ? { hurtRetire } : {}),
   };
   // What the spot path's injury steps take beyond the charts (AB6): the healing switch, only when off.
   const spotRules = healingByAge ? {} : { healingByAge: false };
+  // What either path's injury steps take (AB9 refit, S3): the durability slope, only when not the default.
+  const slopeRules = durabilityPerPoint === undefined ? {} : { durabilityPerPoint };
 
   const week: DayStep = {
     id: `${PLAYER_STEP_PREFIX}week`,
@@ -438,6 +474,9 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
       const events: FranchiseEvent[] = [];
       let players = people.players;
       let history = memory.injuries;
+      // AB9 refit: each man's injury record, counted in the regular season's weeks only, when it is kept.
+      const tally = keepRecord && ctx.day.phase === "REGULAR_SEASON";
+      let injuryRecord = memory.injuryRecord;
 
       if (injuries) {
         const games = [...ctx.games].sort((a, b) => String(a.game.gameId).localeCompare(String(b.game.gameId)));
@@ -447,11 +486,15 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
             game: g.game.gameId, at: ctx.day, reports: own, players, history, seed: ctx.seed, rules: ctx.rules,
             // AB5: on the spot path, each man's key on his team's chart as it stands at the game.
             ...(injuryRisk === "spot" ? { injuryRisk, teams: people.teams, ...spotRules } : {}),
+            ...slopeRules, ...(tally ? { expected: true } : {}),
           });
           players = r.players; history = r.history; events.push(...r.events);
+          if (tally) injuryRecord = addToInjuryRecord(injuryRecord, ctx.day.season, r.events, r.expected);
         }
       }
-      if (!weekEnd) return { people: { ...people, players, playerMemory: { ...memory, injuries: history, switches } }, events };
+      // The memory as the injury steps leave it: their history, and the injury record where one is kept.
+      const injured = (m: PlayerMemory): PlayerMemory => ({ ...m, injuries: history, ...(injuryRecord === undefined ? {} : { injuryRecord }) });
+      if (!weekEnd) return { people: { ...people, players, playerMemory: { ...injured(memory), switches } }, events };
 
       if (injuries) {
         // ADR-087 §12.2.1: on the ability path a lasting mark moves what follows the body there (elusiveness and yac too).
@@ -464,8 +507,10 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
           at: ctx.day, rules: ctx.rules, players, weeks, history, seed: ctx.seed,
           // AB5: the week's chart, before this week's rebuild below.
           ...(injuryRisk === "spot" ? { injuryRisk, teams: people.teams, ...spotRules } : {}),
+          ...slopeRules, ...(tally ? { expected: true } : {}),
         });
         players = drawn.players; history = drawn.history; events.push(...drawn.events);
+        if (tally) injuryRecord = addToInjuryRecord(injuryRecord, ctx.day.season, drawn.events, drawn.expected);
       }
       // ADR-087 §12.3.6 (AB6): each man's contact this week's games, kept on the ability path only.
       const contact = countContact ? addContact(memory.contact, reports) : undefined;
@@ -495,7 +540,7 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
         at: ctx.day, rules: ctx.rules, seed: ctx.seed, teams: moved.teams, players: moved.players,
         ...(hopes ? { hopes } : {}),
         ...(moved.staff ? { staff: moved.staff } : {}),
-        memory: { ...memory, injuries: history, ...(contact === undefined ? {} : { contact }) }, reports,
+        memory: { ...injured(memory), ...(contact === undefined ? {} : { contact }) }, reports,
         ...(config.ownerTeam ? { ownerTeam: config.ownerTeam } : {}),
       });
       events.push(...depth.events);

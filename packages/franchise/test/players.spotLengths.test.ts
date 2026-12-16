@@ -379,6 +379,70 @@ describe("the spot path's lengths and marks in the players' steps (§12.1)", () 
   });
 });
 
+describe("the durability slope in the players' steps (ADR-087's AB9 refit, step S3: durabilityPerPoint)", () => {
+  const base = { league, season: WORLD_SEASON, seed: league.seed, resolve, through: "YEAR" as const };
+  const week9: CalendarStamp = { season: WORLD_SEASON, phase: "REGULAR_SEASON", week: 9, day: 7 };
+  const ctx = (): DayStepContext => ({
+    day: { season: WORLD_SEASON, phase: "REGULAR_SEASON", week: 3, day: 7 }, season: WORLD_SEASON, seed: "durability-slope-week", rules: RULES, games: [],
+    state: { season: WORLD_SEASON, schedule: { season: WORLD_SEASON, games: [], byes: [] }, results: [], standings: [] },
+  });
+  const switches = (config: Parameters<typeof playerSteps>[0]) => playerSteps(config)[0]!.run(startingPeople(), ctx())!.people.playerMemory!.switches;
+  const json = (x: unknown) => JSON.stringify(x, (_k, v: unknown) => (v instanceof Set ? [...v] : v));
+  const GROUP = { development: true, injuries: true } as const;
+  const SPOT_ON = { ...GROUP, injuryRisk: "spot" } as const;
+
+  it("records the slope only with injuries on and not at the default (0.02), on either path; checks it", () => {
+    expect(switches({ ...GROUP, durabilityPerPoint: 0.037 })).toStrictEqual({ ...GROUP, durabilityPerPoint: 0.037 });
+    expect(switches({ ...SPOT_ON, durabilityPerPoint: 0.037 })).toStrictEqual({ ...SPOT_ON, durabilityPerPoint: 0.037 });
+    expect(switches({ ...SPOT_ON, healingByAge: false, durabilityPerPoint: 0.037 })).toStrictEqual({ ...SPOT_ON, healingByAge: false, durabilityPerPoint: 0.037 });
+    expect(switches({ injuries: true, durabilityPerPoint: 0.05 })).toStrictEqual({ development: false, injuries: true, durabilityPerPoint: 0.05 });
+    // The default, typed: dropped, one record for one set of rules.
+    expect(switches({ ...GROUP, durabilityPerPoint: 0.02 })).toStrictEqual(GROUP);
+    expect(switches(GROUP)).toStrictEqual(GROUP);
+    expect("durabilityPerPoint" in switches(SPOT_ON)!).toBe(false);
+    // Injuries off: it does not act, so it is not recorded.
+    expect(switches({ development: true, injuries: false, durabilityPerPoint: 0.037 })).toStrictEqual({ development: true, injuries: false });
+    for (const bad of [0, -0.01, 0.21, Number.NaN, Number.POSITIVE_INFINITY, "0.037" as never]) {
+      expect(() => playerSteps({ injuries: true, durabilityPerPoint: bad }), String(bad)).toThrow(/durabilityPerPoint is log-risk per durability point/);
+    }
+    // Checked even where it would not act, as the other options are (a misspelled value throws).
+    expect(() => playerSteps({ development: true, durabilityPerPoint: Number.NaN })).toThrow(RangeError);
+  });
+
+  it("plays today's season with the option absent and at 0.02, events and people alike; another season at 0.037, the same for the same seed", () => {
+    for (const players of [GROUP, SPOT_ON]) {
+      const plain = runSeason({ ...base, people: startingPeople(), players, stopAfter: week9 });
+      const typed = runSeason({ ...base, people: startingPeople(), players: { ...players, durabilityPerPoint: 0.02 }, stopAfter: week9 });
+      expect(json(typed.events)).toBe(json(plain.events));
+      expect(json(typed.people)).toBe(json(plain.people));
+      const steep = () => runSeason({ ...base, people: startingPeople(), players: { ...players, durabilityPerPoint: 0.037 }, stopAfter: week9 });
+      const a = steep();
+      expect(json(a.events)).not.toBe(json(plain.events));
+      expect(json(steep().events)).toBe(json(a.events));
+      expect(a.people!.playerMemory!.switches).toStrictEqual({ ...players, durabilityPerPoint: 0.037 });
+    }
+  });
+
+  it("carries the slope on from a save to the straight season", () => {
+    const players = { ...SPOT_ON, durabilityPerPoint: 0.037 } as const;
+    const straight = runSeason({ ...base, people: startingPeople(), players });
+    const first = runSeason({ ...base, people: startingPeople(), players, stopAfter: week9 });
+    const people = first.people!;
+    const save = makeSave({
+      league: { ...league, teams: people.teams }, calendar: first.calendar, season: first.state, createdBy: "test", players: people.players,
+      development: { events: first.stepEvents!.filter((e) => e.step.startsWith(PLAYER_STEP_PREFIX)).map((e) => e.envelope), depthMemory: people.playerMemory! },
+    });
+    const loaded = readSave(json(save));
+    const saved = loaded.development!.people.playerMemory!.switches!;
+    expect(saved).toStrictEqual(players);
+    const second = runSeason({
+      ...base, people: { ...loaded.development!.people, staff: people.staff! }, players: saved,
+      resumeFrom: loaded.save.world.season!, stepsDoneThrough: loaded.save.calendar, resumeEvents: loaded.development!.events,
+    });
+    expect(json(second.events)).toBe(json(straight.events));
+  });
+});
+
 describe("the new paths read no listed position (the owner's rule, R1 and R2)", () => {
   it("has no bio.position, no position-group table but by the chart key and no listed side in the draws, the marks and the spot path's new readers", () => {
     const code = (text: string) => text

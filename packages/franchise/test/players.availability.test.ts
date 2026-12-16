@@ -281,6 +281,24 @@ describe("expectedAvailability", () => {
     expect(history).toEqual(frozenHistory);
   });
 
+  it("reads the durability slope the injury step plays (ADR-087's AB9 refit, step S3): today's absent and at 0.02, steeper at 0.037", () => {
+    const history: PastInjury[] = [{ kind: "hamstring", band: "SHORT", at: week(2, 7), healed: week(4, 7) }];
+    for (const injuryRisk of ["group", "spot"] as const) {
+      for (const durability of [40, 65, 90]) {
+        const p = makePlayer("p", "WR", 29, { durability });
+        const at = { at: CAMP, history, injuryRisk, spot: "WR" as const };
+        const today = expectedAvailability(p, at);
+        expect(expectedAvailability(p, { ...at, durabilityPerPoint: 0.02 })).toStrictEqual(today);
+        const steep = expectedAvailability(p, { ...at, durabilityPerPoint: 0.037 });
+        if (durability < 65) expect(steep.expectedGames, `${injuryRisk} ${durability}`).toBeLessThan(today.expectedGames);
+        if (durability > 65) expect(steep.expectedGames, `${injuryRisk} ${durability}`).toBeGreaterThan(today.expectedGames);
+        // At 65 the slope's held level (exp(-(0.037² - 0.02²) × 72), about 0.93×) is all that moves: a little fitter.
+        if (durability === 65) expect(steep.expectedGames, injuryRisk).toBeGreaterThan(today.expectedGames);
+      }
+    }
+    expect(() => expectedAvailability(makePlayer("p", "WR", 29), { at: CAMP, durabilityPerPoint: 0.3 })).toThrow(/durabilityPerPoint is log-risk per durability point/);
+  });
+
   it("with no games left: none expected, a share of 1 and nothing missed", () => {
     const noGames: LeagueRules = { ...RULES, gamesPerSeason: 0 };
     const hurt = hurtWith(makePlayer("p", "LT", 30), "knee-mcl", 6, week(1, 7));

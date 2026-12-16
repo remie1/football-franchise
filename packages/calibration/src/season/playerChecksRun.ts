@@ -9,8 +9,9 @@
  *
  * `aging` (ADR-087 §12.1, AB3; settled, `settleAging`) joins the switches of the arms with
  * development on, the only ones it acts on; `injuryRisk` (AB5) the arms with injuries on, and so does
- * AB6's `healingByAge`; AB6's `perContact` only the arm with both on (`both`); `retirement` (AB8) every
- * arm with either switch on. At the defaults (`{}`) every arm is as before.
+ * AB6's `healingByAge` and the AB9 refit's `durabilityPerPoint` (S3) and `keepInjuryRecord` (the injury
+ * record); AB6's `perContact` only the arm with both on (`both`); `retirement` (AB8) every arm with
+ * either switch on. At the defaults (`{}`) every arm is as before.
  */
 import { buildLeague, buildStaff } from "@ff/franchise";
 import { runRealSeason, type PlayerSwitches } from "./realSeason.js";
@@ -68,12 +69,13 @@ export function armSwitches(arm: Arm, aging: AgingSwitches = {}): PlayerSwitches
 
 /**
  * The options, checked against the arms chosen (`--arms`): the aging options refused when none of
- * them has development on, `injuryRisk` (and AB6's `healingByAge`) when none has injuries on, AB6's
- * `perContact` when none has both on, and `retirement` when none has either (AB8), since no arm would
- * play them while the report and caches would carry their name.
+ * them has development on, `injuryRisk` (and AB6's `healingByAge`), S3's `durabilityPerPoint` and the
+ * injury record's `keepInjuryRecord` when none has injuries on, AB6's `perContact` when none has both
+ * on, and `retirement` when none has either (AB8), since no arm would play them while the report and
+ * caches would carry their name.
  */
 export function agingForArms(arms: readonly string[], aging: AgingSwitches): AgingSwitches {
-  const { injuryRisk, healingByAge: _healing, perContact, retirement, freeAgentsRetire: _free, letGoStop: _stop, hurtRetire: _hurt, ...rest } = aging;
+  const { injuryRisk, healingByAge: _healing, perContact, durabilityPerPoint, keepInjuryRecord, retirement, freeAgentsRetire: _free, letGoStop: _stop, hurtRetire: _hurt, ...rest } = aging;
   const name = agingLabel(rest);
   if (name !== undefined && !arms.some((a) => isArm(a) && agingActsOn(a))) {
     throw new SyntaxError(`the aging options (${name}) act only on the arms with development on (development, both); add one to --arms or drop them`);
@@ -83,6 +85,12 @@ export function agingForArms(arms: readonly string[], aging: AgingSwitches): Agi
   }
   if (perContact !== undefined && !arms.some((a) => isArm(a) && agingActsOn(a) && injuryRiskActsOn(a))) {
     throw new SyntaxError("--per-contact acts only on the arm with growth and injuries both on (both); add it to --arms or drop it");
+  }
+  if (durabilityPerPoint !== undefined && !arms.some((a) => isArm(a) && injuryRiskActsOn(a))) {
+    throw new SyntaxError("--durability-per-point acts only on the arms with injuries on (injuries, both); add one to --arms or drop it");
+  }
+  if (keepInjuryRecord === true && !arms.some((a) => isArm(a) && injuryRiskActsOn(a))) {
+    throw new SyntaxError("--keep-injury-record counts injuries, only on the arms with injuries on (injuries, both); add one to --arms or drop it");
   }
   if (retirement === "choice" && !arms.some((a) => isArm(a) && retirementActsOn(a))) {
     throw new SyntaxError("--retirement choice acts only on the arms with a players' switch on (development, injuries, both); add one to --arms or drop it");
