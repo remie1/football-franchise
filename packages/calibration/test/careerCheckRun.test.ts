@@ -351,6 +351,30 @@ describe("the cache's files", () => {
     expect(() => gradedAging([rec("a", rules), rec("b", both)], undefined)).toThrow(/the rows mix aging options/);
   });
 
+  it("grades and lists the durability slope the rows were played under, never two slopes together (the AB9 refit's step S3)", () => {
+    const rec = (seed: string, aging?: object) => ({ arm: "both" as const, seed, ...(aging ? { aging } : {}) });
+    const rules = { aging: "ability", injuryRisk: "spot", retirement: "choice" } as const;
+    const steep = { ...rules, durabilityPerPoint: 0.037 } as const;
+    expect(gradedAging([rec("a", steep), rec("b", steep)], steep)).toEqual(steep);
+    expect(gradedAging([rec("a", steep)], undefined)).toEqual(steep);
+    expect(() => gradedAging([rec("a", steep)], rules)).toThrow(/ability-spot-durability0.037-choice, not the ability-spot-choice asked for/);
+    expect(() => gradedAging([rec("a", steep)], { ...rules, durabilityPerPoint: 0.04 })).toThrow(/ability-spot-durability0.037-choice, not the ability-spot-durability0.04-choice asked for/);
+    expect(() => gradedAging([rec("a", steep), rec("b", { ...rules, durabilityPerPoint: 0.04 })], undefined)).toThrow(/the rows mix aging options/);
+    // 0.02 is today's slope: the same rules as none.
+    expect(gradedAging([rec("a", { ...rules, durabilityPerPoint: 0.02 }), rec("b", rules)], rules)).toEqual(rules);
+    const dir = scratch();
+    try {
+      const v = { version: CAREER_CHECK_VERSION, rows: { version: CAREER_ROWS_VERSION } };
+      for (const [build, aging] of [["00000000000000c0", steep], ["00000000000000c1", { durabilityPerPoint: 0.05 }], ["00000000000000c2", { durabilityPerPoint: 0.5 }]] as const) {
+        mkdirSync(join(dir, build));
+        writeFileSync(join(dir, build, "both-a-20.json"), JSON.stringify({ ...v, aging }));
+      }
+      expect(listCareerBuilds(dir).map((b) => b.aging)).toEqual(["ability-spot-durability0.037-choice", "durability0.05", "unknown"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("marks a build gradable only when its first finished record has this build's check and rows versions", () => {
     const dir = scratch();
     try {
@@ -701,6 +725,39 @@ describe("one seed: the cache and the checkpoint (made-up seasons)", () => {
       // Refused on the development arm before anything is played.
       const played = handed.length;
       expect(() => runCareerSeed({ ...opts, seed: "resume-knobs-dev", arm: "development", aging: rules })).toThrow(/the development arm has off/);
+      expect(handed.length).toBe(played);
+    } finally {
+      hook.runSeason = undefined;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 300_000);
+
+  it("a seed played under a durability slope records it, keeps it in its checkpoint, carries on under it, and refuses another slope (the AB9 refit's step S3)", () => {
+    const dir = scratch();
+    const handed: unknown[] = [];
+    hook.runSeason = ((i: SeasonInput) => { handed.push(i.players); return madeUp(i); }) as never;
+    const switchesOf = (x: unknown) => Object.fromEntries(Object.entries(x as object).filter(([, v]) => typeof v !== "function"));
+    try {
+      const rules = { aging: "ability", injuryRisk: "spot", durabilityPerPoint: 0.037, retirement: "choice" } as const;
+      const opts = { file, league, seed: "resume-slope", arm: "both" as const, seasons: 2, fingerprint: "0123456789abcdef", cacheDir: dir };
+      const paths = careerCachePaths(dir, "both", "resume-slope", 2);
+      expect(() => runCareerSeed({ ...opts, aging: rules, stopAfter: 1 })).toThrow(CareerCheckStopped);
+      expect((JSON.parse(readFileSync(paths.checkpoint, "utf8")) as { aging?: unknown }).aging).toEqual(rules);
+      expect(switchesOf(handed[0])).toStrictEqual({ development: true, injuries: true, ...rules });
+      // Carrying on without it, or with another slope, is another set of rules.
+      const { durabilityPerPoint: _d, ...without } = rules;
+      for (const other of [without, { ...rules, durabilityPerPoint: 0.04 }, { ...rules, durabilityPerPoint: 0.02 }]) {
+        expect(() => runCareerSeed({ ...opts, aging: other })).toThrow(/another set of aging options/);
+      }
+      const resumed = runCareerSeed({ ...opts, aging: rules });
+      expect(resumed.from).toBe("resumed");
+      expect(resumed.record.aging).toEqual(rules);
+      expect(switchesOf(handed.at(-1))).toStrictEqual({ development: true, injuries: true, ...rules });
+      expect(runCareerSeed({ ...opts, aging: rules }).from).toBe("cache");
+      expect(() => runCareerSeed({ ...opts, aging: { ...rules, durabilityPerPoint: 0.04 } })).toThrow(/other aging options/);
+      // Refused on the development arm before anything is played.
+      const played = handed.length;
+      expect(() => runCareerSeed({ ...opts, seed: "resume-slope-dev", arm: "development", aging: { durabilityPerPoint: 0.037 } })).toThrow(/the development arm has off/);
       expect(handed.length).toBe(played);
     } finally {
       hook.runSeason = undefined;

@@ -3261,6 +3261,55 @@ Calibration takes `--hurt-retire` on `season`, `career-check` and `player-checks
 main's to the byte (tested: franchise `players.hurtRetire.test.ts`). Re-checked when AB9's tuning
 lands, in its own PR after cap step 14's (merged 2026-12-16).
 
+### 12.17 Two pieces of the injury refit, switched off: the durability slope (`durabilityPerPoint`) and each man's injury record (`keepInjuryRecord`)
+
+**Status.** Built switched off for AB9's injury refit, after the owner chose to match all three real
+injury tables: everyone by age, men who lasted against men gone before, and the same men over time
+(decision card in the aging thread, 2026-11-27 13:54Z, "Match all three real tables"). Neither is a
+tuned value of the default game: each is its own switch, off by default, and AB9's tuning PR asks the
+owner before the graded walk plays either. No contracts edit: both live in franchise options and
+`PlayerMemory`, which the save keeps as franchise's own.
+
+**The durability slope (S3).** Today a man's durability moves his injury risk by
+exp(-0.02 × (durability - 65)) (CHOSEN). Real players differ far more than ours in how injury-prone
+they are: the frailty variance at 28 and under is .226 with each team-season's level taken out (REAL,
+nflverse 2013-24, counts only), against .058 in our walk (MEASURED), about four times as much.
+`durabilityPerPoint` x plays exp(-x × (durability - 65) - (x² - 0.02²) × 72) in its place. The second
+term holds the mean factor over the generator's durability mix (sd 12) where it is today, so the
+league gets hurt as often as now and only who gets hurt moves. x = .037 (computed from the real
+variance, √ln(1 + .226) / 12) is what AB9's runs play; at 0.02 it is today's formula exactly; it
+takes a plain decimal above 0 and at most 0.2. It acts on injuries on either path, and expected
+availability (the games ahead a man is expected to be fit for, which the cap thread's keep, cut and
+re-sign calls read) takes the same slope when its caller passes it. On the tuning seeds at .037
+(MEASURED, 4 seeds, 2026-11-27) the risk side matched: frailty variance .194; next season's injuries,
+hurt this season against not, 1.34 (REAL 1.39); the same men from 29-30 to 33 and over +62% (REAL
++66%). But men who lasted to 33 still looked like men gone before (.94 to .99, REAL .54 to .70): a
+sturdier man lasts longer only where teams and players act on who gets hurt, which is the record
+below and §12.16.
+
+**Each man's injury record.** `keepInjuryRecord` keeps, by season, each man's O and E. O counts his
+regular-season injuries in games and practice that cost a week or more (not day-to-day, not illness or
+life away from football, and not a stand-in's real injuries from before the league). E counts what
+the same draws would give a typical man (durability 65, no age factor, no recent return) at his
+snaps, his practice and his spot. `injuryRecordRead` sums his seasons for a reader. A reader should
+shrink O/E toward the league's pooled ratio r, (O + k × r) / (E + k), with k about 4.4 expected
+injuries (REAL: one over the frailty variance), so a man with little exposure reads near the league
+and a long record near his own. The owner said yes to that read for teams (the cap thread's
+durability read, 2026-11-27 14:07Z); it lands in the cap thread's own PR, which reads this record.
+The record only counts: it adds no draw and changes no event or other field, and a retired man's
+record is forgotten with the rest of his memory. Test runs with teams reading durability (4 tune
+seeds; once the true durability, once the record) moved who lasts only a little (lasted against gone
+.78 to .91, REAL .54 to .70), so it is one small lever among several.
+
+**The switches.** Franchise `PlayerStepsConfig.durabilityPerPoint`, recorded in
+`PlayerMemory.switches` only when not 0.02, with injuries on; and `PlayerStepsConfig.keepInjuryRecord`,
+which needs injuries on (it throws otherwise) and is recorded only as true. Calibration takes
+`--durability-per-point <x>` and `--keep-injury-record` on `season`, `career-check` and
+`player-checks`, each refused where injuries are off; the rules are named `…durability<x>…` and
+`…injuryrecord…`. Off, every output is main's to the byte (tested: franchise `players.injuries.test.ts`,
+`players.availability.test.ts`, `players.spotLengths.test.ts` and `players.injuryRecord.test.ts`;
+calibration `agingFlags.test.ts` and `careerCheckRun.test.ts`).
+
 ## Conjoined mechanisms
 
 Development and injuries are separate mechanisms that both change who plays and how well. Each has
