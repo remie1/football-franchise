@@ -120,8 +120,9 @@ export const AHEAD = {
  *   year, with no age and no durability term (the record alone), so a man with no record (a rookie)
  *   reads as the league's typical man.
  * - **His injury today** counts on the record sight in the season the decision is for (out for the
- *   games it costs), but not on cut-down day: the league has no injured reserve, so reading it there
- *   would cut men real teams put on IR. The truth sight reads proneness alone.
+ *   games it costs), but not on cut-down day: a real team puts such a man on injured reserve rather
+ *   than cut him (built when the league had no reserve; step 15's is a switch), so reading it there would
+ *   cut men real teams keep. The truth sight reads proneness alone.
  * - **Where**: every decision that reads the view (`rate`): the market, re-signing, extensions, cap
  *   casualties, the camp market and cut-down day, claims and practice squads. Never the depth charts or
  *   the lineups, which read today's rating. `dealShift` and `ruleAge` read his rating's change alone.
@@ -626,7 +627,7 @@ export function aheadView(base: Rate, options: AheadOptions = {}): AheadView {
     const mean = meanShareOf(ctx)[role.backup ? "backup" : "starter"];
     const own = sharesOf(p, role.backup, ctx);
     const n = Math.max(1, Math.min(AHEAD.most, Math.round(role.years)));
-    // The record sight counts his injury today in the first season, but not on cut-down day (no IR).
+    // The record sight counts his injury today in the first season, but not on cut-down day (real teams put him on IR).
     const today = durability?.sight === "record" && p.condition.injury !== undefined && !cutdownDay(ctx) ? hurtShareOf(p, role.backup, ctx) : own[0]!;
     let s = today;
     for (let k = 1; k < n; k++) s += own[k]!;
