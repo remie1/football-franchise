@@ -39,15 +39,23 @@
  *   `aheadAging`); none at the defaults or with growth off, where the path is today's rules'. Under the
  *   growth curve (ADR-087 §12.13) the path is the typical man's, as every GM reads it.
  *
+ * - **The games he is fit for** (`AheadOptions.durability`, ADR-085 step 14, the owner's yes of
+ *   2026-11-27, built switched off): a fragile man reads as worth less and a sturdy one as worth more, by
+ *   his expected share of games over the team's years against the league's typical man in his role
+ *   (`AheadDurability`). A season's walk builds it from `LeagueYearConfig.durability` with the players'
+ *   injuries on (`runSeason`).
+ *
  * A man with no growth record (growth off) and a prospect read as today, under today's rules.
  */
 import {
   CALENDAR_PHASE_ORDER, DEFAULT_LEAGUE_RULES, compareStamps, createRng,
   type CalendarStamp, type LeagueRules, type PlayerContract, type PlayerState, type StaffState, type TeamDirection, type TeamId,
 } from "@ff/contracts";
-import { STARTERS, type Rate } from "../draft/board.js";
+import { REPLACEMENT_GRADE, STARTERS, type Rate } from "../draft/board.js";
 import { phaseWeeks } from "../calendar/clock.js";
 import type { AgingOptions } from "../players/aging.js";
+import { expectedAvailability } from "../players/availability.js";
+import { injuryRecordRead } from "../players/injuryRecord.js";
 import { expectedOverallAt, expectedOverallPath, yearWeeks } from "../players/development.js";
 import type { LeaguePeople } from "../season/people.js";
 import { rating } from "../staff/ratings.js";
@@ -57,7 +65,7 @@ import { legacyRuleAge, type ValueAhead } from "./value.js";
 /** Today and the league as it stands, for `AheadView.setToday`. */
 export interface AheadContext {
   readonly at: CalendarStamp;
-  readonly people: Pick<LeaguePeople, "teams" | "players" | "staff" | "contracts">;
+  readonly people: Pick<LeaguePeople, "teams" | "players" | "staff" | "contracts" | "playerMemory">;
   readonly rules?: LeagueRules;
 }
 
@@ -91,6 +99,63 @@ export const AHEAD = {
   fitLeast: 30,
 } as const;
 
+/**
+ * ADR-085 step 14 (durability, put to the owner 2026-11-27; built switched off): teams weigh the games a
+ * man is expected to be fit for, so a fragile man reads as worth less and a sturdy one as worth more.
+ * His judged rating's points over the replacement grade are scaled by his expected share of games over
+ * the years the team judges him on, against the league's mean share for his role (a starter's snaps or a
+ * backup's): a man as available as the league's typical man in his role reads as before, so the
+ * market's pay levels hold.
+ *
+ * - **What is read**: his proneness, from the injury model's own numbers (`expectedAvailability`), walked
+ *   as a fit man: no injury he has today, no recent return. The walk is spot-neutral (the spot path with
+ *   no chart key: factor 1 and the league's kind mix), so no position enters (owner, 2026-11-06), on
+ *   either injury-risk rule. His durability is today's in every year ahead; his age is his age then.
+ * - **Whose eyes** (`sight`): `"truth"`, his true durability, the upper bound of what a GM could see,
+ *   walked at his age each year; or `"record"`, what a GM sees: his own injury record
+ *   (`injuryRecordRead`, kept with `PlayerStepsConfig.keepInjuryRecord`) over the seasons played before
+ *   the one the decision is for, O injuries against E, the number a typical man would have had at his
+ *   snaps, his practice and his spot, shrunk toward the league's pooled ratio r over the same seasons:
+ *   (O + k r) / (E + k) against r, k = `DURABILITY_READ.weight`. It is walked at that factor every
+ *   year, with no age and no durability term (the record alone), so a man with no record (a rookie)
+ *   reads as the league's typical man.
+ * - **His injury today** counts on the record sight in the season the decision is for (out for the
+ *   games it costs), but not on cut-down day: the league has no injured reserve, so reading it there
+ *   would cut men real teams put on IR. The truth sight reads proneness alone.
+ * - **Where**: every decision that reads the view (`rate`): the market, re-signing, extensions, cap
+ *   casualties, the camp market and cut-down day, claims and practice squads. Never the depth charts or
+ *   the lineups, which read today's rating. `dealShift` and `ruleAge` read his rating's change alone.
+ * - **The years**: the same years his change is judged over (`rate`'s), the rookie-deal view's included;
+ *   under the seasons view the shares are already by season (the decision season from today, the later
+ *   ones from their camps).
+ */
+export interface AheadDurability {
+  readonly sight: "truth" | "record";
+  /**
+   * The injury step's durability slope (ADR-087's AB9 refit, step S3: `PlayerStepsConfig
+   * .durabilityPerPoint`), so the walk reads his risk as the draws do. Absent = today's slope.
+   */
+  readonly durabilityPerPoint?: number;
+}
+
+export const DURABILITY_READ = {
+  /**
+   * The record read's shrink, in expected injuries: 1/θ, the real spread of men's proneness (θ .226 with
+   * each team-season's own level taken out; MEASURED by the aging thread, nflverse 2013-24, men's totals
+   * at 28 and under). A full-time regular expects about 1.25 a season, so three seasons of record weigh
+   * about .46 and one season .22.
+   */
+  weight: 4.4,
+} as const;
+
+/** A man as the durability walk reads him: fit (no injury today), at `age`. */
+function fitAt(p: PlayerState, age: number): PlayerState {
+  const { injury: _today, ...condition } = p.condition;
+  return { ...p, bio: { ...p.bio, age }, condition };
+}
+
+const OFF_EVAL_INDEX = CALENDAR_PHASE_ORDER.indexOf("OFF_EVAL");
+
 /** How a view ahead reads the years (`aheadView`). */
 export interface AheadOptions {
   /**
@@ -110,14 +175,23 @@ export interface AheadOptions {
    * aging it foresees"). Absent or empty, today's rules.
    */
   readonly aging?: AgingOptions;
+  /**
+   * Weigh the games each man is expected to be fit for (`AheadDurability`; the module's note, "The games
+   * he is fit for"). The record sight reads the injury records of the league the view is given. Absent,
+   * every man is judged healthy, as before.
+   */
+  readonly durability?: AheadDurability;
 }
 
-/** The view's options from a config's switches (`aheadSeasons`, `aheadRookieDeals`, `aheadAging`); none set, none. */
-export function aheadOptionsOf(config: { readonly aheadSeasons?: boolean; readonly aheadRookieDeals?: boolean; readonly aheadAging?: AgingOptions }): AheadOptions {
+/** The view's options from a config's switches (`aheadSeasons`, `aheadRookieDeals`, `aheadAging`, `aheadDurability`); none set, none. */
+export function aheadOptionsOf(config: {
+  readonly aheadSeasons?: boolean; readonly aheadRookieDeals?: boolean; readonly aheadAging?: AgingOptions; readonly aheadDurability?: AheadDurability;
+}): AheadOptions {
   return {
     ...(config.aheadSeasons === true ? { seasons: true } : {}),
     ...(config.aheadRookieDeals === true ? { rookieDeals: true } : {}),
     ...(config.aheadAging && Object.keys(config.aheadAging).length > 0 ? { aging: config.aheadAging } : {}),
+    ...(config.aheadDurability ? { durability: config.aheadDurability } : {}),
   };
 }
 
@@ -288,15 +362,21 @@ interface TeamRead {
  * exactly; one saved part-way through the offseason reads it again from the day it carries on.
  * With `options.seasons`, the walk runs week by week from that first day to the last of the seasons'
  * points, and a later day reads the change from its own week to each point. With `options.aging`, every
- * walk is read by those aging options.
+ * walk is read by those aging options. With `options.durability`, each man's expected shares of games
+ * are kept per decision season and role, and the league's mean shares per decision season.
  */
 export function aheadView(base: Rate, options: AheadOptions = {}): AheadView {
   let now: AheadContext | undefined;
   const bySeasons = options.seasons === true;
   const byRookieDeals = options.rookieDeals === true;
   const aging: AgingOptions = options.aging ?? {};
+  const durability = options.durability;
   const paths = new Map<string, readonly number[]>();
   const curves = new Map<string, { readonly from: number; readonly change: readonly number[] }>();
+  const shares = new Map<string, readonly number[]>();
+  const pooled = new Map<number, number>();
+  const hurt = new Map<string, number>();
+  const meanShares = new Map<number, { readonly starter: number; readonly backup: number }>();
   const errors = new Map<string, number>();
   const kept = new Map<string, number>();
   const starters = new WeakMap<object, Set<string>>();
@@ -419,9 +499,9 @@ export function aheadView(base: Rate, options: AheadOptions = {}): AheadView {
    * who does not start, or a newcomer who would not start for it today. No team (his own view of his
    * worth): the middle years, a year more for a man on a roster who does not start. With
    * `options.rookieDeals`, a man on his rookie deal is judged over the seasons it has left when that is
-   * longer (three at most).
+   * longer (three at most). With it, whether he is judged as a backup (durability reads his role's share).
    */
-  const yearsFor = (team: TeamId | undefined, p: PlayerState, ctx: AheadContext): number => {
+  const roleFor = (team: TeamId | undefined, p: PlayerState, ctx: AheadContext): { readonly years: number; readonly backup: boolean } => {
     const t = team === undefined ? undefined : teamRead(ctx, team);
     const own = t?.direction !== undefined ? AHEAD.years[t.direction] : AHEAD.noDirection;
     const id = String(p.bio.id);
@@ -430,8 +510,10 @@ export function aheadView(base: Rate, options: AheadOptions = {}): AheadView {
       : t.roster.has(id) ? !startersNow(ctx).has(id)
       : !wouldStart(t, p);
     const usual = Math.min(AHEAD.most, own + (backup ? AHEAD.backupExtra : 0));
-    return byRookieDeals ? Math.max(usual, Math.min(AHEAD.most, rookieYearsLeft(ctx.people.contracts, p, ctx.at))) : usual;
+    const years = byRookieDeals ? Math.max(usual, Math.min(AHEAD.most, rookieYearsLeft(ctx.people.contracts, p, ctx.at))) : usual;
+    return { years, backup };
   };
+  const yearsFor = (team: TeamId | undefined, p: PlayerState, ctx: AheadContext): number => roleFor(team, p, ctx).years;
   /** His expected change averaged over the next `years`, as `team`'s GM sees it: the truth plus a misjudged pace. */
   const changeOver = (team: TeamId | undefined, p: PlayerState, years: number, ctx: AheadContext): number => {
     const n = Math.max(1, Math.min(AHEAD.most, Math.round(years)));
@@ -440,6 +522,115 @@ export function aheadView(base: Rate, options: AheadOptions = {}): AheadView {
       return mean(s.path, n) + errorOf(team, p, ctx) * mean(s.years, n);
     }
     return mean(pathOf(p, ctx), n) + errorOf(team, p, ctx) * (n + 1) / 2;
+  };
+  /**
+   * The league's pooled O/E (the record read's center) over every man's seasons played before the
+   * decision season, kept for it.
+   */
+  const pooledOf = (ctx: AheadContext): number => {
+    const season = decisionSeason(ctx.at);
+    let r = pooled.get(season);
+    if (r === undefined) {
+      let o = 0, e = 0;
+      for (const his of Object.values(ctx.people.playerMemory?.injuryRecord ?? {})) {
+        for (const [s, [so, se]] of Object.entries(his)) if (Number(s) < season) { o += so; e += se; }
+      }
+      r = e > 0 && o > 0 ? o / e : 1;
+      pooled.set(season, r);
+    }
+    return r;
+  };
+  /**
+   * His proneness as a GM reads his record: (O + k r) / (E + k) against the pool's r, over his seasons
+   * played before the decision season (a season under way counts once it is over; until then his
+   * injury today speaks for it); 1 with none.
+   */
+  const recordFactorOf = (p: PlayerState, ctx: AheadContext): number => {
+    const id = String(p.bio.id);
+    const memory = ctx.people.playerMemory;
+    const before = decisionSeason(ctx.at);
+    const seasons = Object.keys(memory?.injuryRecord?.[id] ?? {}).map(Number).filter((s) => s < before);
+    const { o, e } = injuryRecordRead(memory, id, seasons);
+    const r = pooledOf(ctx);
+    const k = DURABILITY_READ.weight;
+    return (o + k * r) / (e + k) / r;
+  };
+  /** Is today cut-down day (the rules' own), when the record sight leaves a man's injury today out. */
+  const cutdownDay = (ctx: AheadContext): boolean => {
+    const cut = (ctx.rules ?? DEFAULT_LEAGUE_RULES).cutdown ?? DEFAULT_LEAGUE_RULES.cutdown!;
+    return compareStamps(ctx.at, { season: ctx.at.season, phase: cut.phase as CalendarStamp["phase"], week: cut.week, day: cut.day }) === 0;
+  };
+  /** The record sight's first-year share for a man hurt today, as he stands (kept for the day). */
+  const hurtShareOf = (p: PlayerState, backup: boolean, ctx: AheadContext): number => {
+    const injury = p.condition.injury!;
+    const key = `${String(p.bio.id)}|${ctx.at.season}/${ctx.at.phase}/${ctx.at.week}/${ctx.at.day}|${backup ? "b" : "s"}|${injury.weeksRemaining}|${injury.playable ? 1 : 0}`;
+    let a = hurt.get(key);
+    if (a === undefined) {
+      a = expectedAvailability(p, {
+        at: ctx.at, starter: !backup, injuryRisk: "spot", riskFactor: recordFactorOf(p, ctx),
+        ...(ctx.rules ? { rules: ctx.rules } : {}),
+      }).shareAvailable;
+      hurt.set(key, a);
+    }
+    return a;
+  };
+  /**
+   * Durability (`AheadDurability`): his expected share of games in each of the next three regular
+   * seasons as a starter or a backup, walked fit and spot-neutral (`expectedAvailability`), kept for the
+   * decision season. The first is the season the decision is for, from today; the others from their
+   * camps, at his age then and today's durability.
+   */
+  const sharesOf = (p: PlayerState, backup: boolean, ctx: AheadContext): readonly number[] => {
+    const season = decisionSeason(ctx.at);
+    const key = `${String(p.bio.id)}|${season}|${backup ? "b" : "s"}`;
+    let out = shares.get(key);
+    if (out === undefined) {
+      const options = {
+        starter: !backup, injuryRisk: "spot" as const,
+        ...(ctx.rules ? { rules: ctx.rules } : {}),
+        ...(durability?.durabilityPerPoint !== undefined ? { durabilityPerPoint: durability.durabilityPerPoint } : {}),
+        ...(durability?.sight === "record" ? { riskFactor: recordFactorOf(p, ctx) } : {}),
+      };
+      // His age in the decision season: a year older once the offseason has begun (the walk itself
+      // ages him entering camp from an offseason day).
+      const ageThen = p.bio.age + (CALENDAR_PHASE_ORDER.indexOf(ctx.at.phase) >= OFF_EVAL_INDEX ? 1 : 0);
+      out = Array.from({ length: AHEAD.most }, (_, k) => k === 0
+        ? expectedAvailability(fitAt(p, p.bio.age), { ...options, at: ctx.at }).shareAvailable
+        : expectedAvailability(fitAt(p, ageThen + k), { ...options, at: { season: season + k, phase: "TRAINING_CAMP", week: 1, day: 1 } }).shareAvailable);
+      shares.set(key, out);
+    }
+    return out;
+  };
+  /** The league's mean share for each role in the decision season: every man judged ahead on a roster, in his own role. */
+  const meanShareOf = (ctx: AheadContext): { readonly starter: number; readonly backup: number } => {
+    const season = decisionSeason(ctx.at);
+    let m = meanShares.get(season);
+    if (m === undefined) {
+      const byId = new Map(ctx.people.players.map((p) => [String(p.bio.id), p]));
+      const on = startersNow(ctx);
+      let sn = 0, ss = 0, bn = 0, bs = 0;
+      for (const t of ctx.people.teams) for (const id of t.roster) {
+        const p = byId.get(String(id));
+        if (!p || !judgesAhead(p)) continue;
+        const backup = !on.has(String(id));
+        const a = sharesOf(p, backup, ctx)[0]!;
+        if (backup) { bn++; bs += a; } else { sn++; ss += a; }
+      }
+      m = { starter: sn > 0 ? ss / sn : 1, backup: bn > 0 ? bs / bn : 1 };
+      meanShares.set(season, m);
+    }
+    return m;
+  };
+  /** His share of games over the team's years against the league's mean for his role: 1 for the league's typical man. */
+  const durabilityOf = (p: PlayerState, role: { readonly years: number; readonly backup: boolean }, ctx: AheadContext): number => {
+    const mean = meanShareOf(ctx)[role.backup ? "backup" : "starter"];
+    const own = sharesOf(p, role.backup, ctx);
+    const n = Math.max(1, Math.min(AHEAD.most, Math.round(role.years)));
+    // The record sight counts his injury today in the first season, but not on cut-down day (no IR).
+    const today = durability?.sight === "record" && p.condition.injury !== undefined && !cutdownDay(ctx) ? hurtShareOf(p, role.backup, ctx) : own[0]!;
+    let s = today;
+    for (let k = 1; k < n; k++) s += own[k]!;
+    return mean > 0 ? s / n / mean : 1;
   };
   const spreads = new Map<string, number>();
   const truthPaths = new Map<string, readonly number[]>();
@@ -499,7 +690,11 @@ export function aheadView(base: Rate, options: AheadOptions = {}): AheadView {
     rate(team, p) {
       const today = base(p);
       if (!now || !judgesAhead(p)) return today;
-      return today + changeOver(team, p, yearsFor(team, p, now), now);
+      if (!durability) return today + changeOver(team, p, yearsFor(team, p, now), now);
+      const role = roleFor(team, p, now);
+      const judged = today + changeOver(team, p, role.years, now);
+      // His points over the replacement grade count for the games he is expected to play.
+      return judged - (1 - durabilityOf(p, role, now)) * Math.max(0, judged - REPLACEMENT_GRADE);
     },
     forTeam(team) {
       return (p) => view.rate(team, p);
