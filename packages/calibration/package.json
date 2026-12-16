@@ -25,6 +25,7 @@
     "career-check": "vite-node src/season/careerCheckMain.ts --",
     "snap-spots": "vite-node src/snapSpots/main.ts --",
     "group-weights": "vite-node src/meeting/main.ts --",
+    "meeting-check": "vite-node src/meeting/meetingCheckMain.ts --",
     "standin-recount": "vite-node src/standin/main.ts --"
   },
   "dependencies": {

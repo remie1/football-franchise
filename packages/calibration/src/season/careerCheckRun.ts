@@ -50,7 +50,7 @@ import type { StaffState } from "@ff/contracts";
 import { DEFAULT_CALLER_VERSION, type CallerVersion } from "../caller/anticipate.js";
 import { agingFromRecord, agingLabel, assertRulesAct, sameAging, type AgingSwitches } from "./agingFlags.js";
 import type { CapCheckInput } from "./capCheck.js";
-import { CAREER_ROWS_VERSION, runCareerCheck, type CareerCheckpoint, type CareerCheckRows, type CareerReaderState } from "./careerCheck.js";
+import { CAREER_ROWS_VERSION, runCareerCheck, type CareerCheckOptions, type CareerCheckpoint, type CareerCheckRows, type CareerReaderState } from "./careerCheck.js";
 import type { DraftReaderState } from "./draftCheck.js";
 import type { SeasonPeople } from "./realSeason.js";
 
@@ -405,6 +405,8 @@ export interface CareerSeedOptions {
   readonly aging?: AgingSwitches;
   /** After each season played here, with its real seconds. */
   readonly onSeason?: (season: number, seconds: number) => void;
+  /** After each season, another check's watcher (`CareerCheckOptions.watch`; ADR-081 M5). Watches only. */
+  readonly watch?: CareerCheckOptions["watch"];
   /** Test hook: stop (throw `CareerCheckStopped`) once this many seasons are done and checkpointed. */
   readonly stopAfter?: number;
 }
@@ -506,6 +508,7 @@ export function runCareerSeed(o: CareerSeedOptions): { record: CareerSeedRecord;
     },
   }, {
     ...(resume === undefined ? {} : { resume }),
+    ...(o.watch === undefined ? {} : { watch: o.watch }),
     onCheckpoint: (cp) => {
       if (cp.seasonsDone < o.seasons) {
         const encoded = encodePeople(cp.people);
