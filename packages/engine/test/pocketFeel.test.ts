@@ -1162,10 +1162,14 @@ describe("ADR-089 step 7, 2.12: his guess in play (arm JF1)", () => {
     expect(withheld).toThrow(PocketRulesError);
     expect(withheld).toThrow("his guess from pocketFeel (pocket.feel.guess POCKET_FEEL) is refused until petition P22 is lifted: each guess is a pocket_feel CHECK, a kind P22 adds");
     // Under the build's own petitions every one of its petitions is lifted (step 7's lift), so the gate refuses nothing and it plays;
-    // ONE_ROLL's P13r is the one still withheld there (the build refuses it by name first).
+    // ONE_ROLL's P13r and P21r are lifted too: under the build's own petitions the gate passes it, and the guess with the one roll is refused by name (W12(a)).
+    // With P13r withheld the gate refuses ONE_ROLL by name first.
     expect(() => simulatePassPlay(state, declared, "s7-feel-refused", JF1_TUNABLES)).not.toThrow();
     const oneRollBuild = withStep7(J10_TUNABLES, { feel: FEEL_GUESS });
-    expect(() => simulatePassPlay(state, withDeclaredAlignments(state, calls, oneRollBuild), "s7-feel-refused", oneRollBuild)).toThrow("until petition P13r is lifted");
+    expect(() => simulatePassPlay(state, withDeclaredAlignments(state, calls, oneRollBuild), "s7-feel-refused", oneRollBuild)).toThrow(Step7PartNotBuiltError);
+    expect(() =>
+      simulatePassPlayWith(state, withDeclaredAlignments(state, calls, oneRollBuild), "s7-feel-refused", oneRollBuild, { petitions: { ...GRANTED_S7, P13r: false } }),
+    ).toThrow("until petition P13r is lifted");
     const playUnder = (tunables: Tunables) => (): unknown =>
       simulatePassPlayWith(state, withDeclaredAlignments(state, calls, tunables), "s7-feel-refused", tunables, { petitions: GRANTED_S7 });
     // ONE_ROLL: J10's block with his guess (W12(a): P22's rollRef names the look that registered him, and no

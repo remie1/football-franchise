@@ -160,7 +160,7 @@
  * information arm, ADR:3121-3136, with D20's moment, ADR:368). Under the registration ONE_ROLL a
  * threat gets one d100 on the sight fork when it is created, on the looks' labels (`:sense`, or
  * `:return` for a man who came round behind him), written as one `pocket_sense` CHECK (P13's kind, in
- * P13r's words, which the one roll waits on; ruling F). Its margin
+ * P13r's words, in contracts since 2026-12-16; ruling F). Its margin
  * is
  *
  *   face + round(awareness / 5) + 10 with the pocketAwareness trait + the from term - target,
@@ -170,7 +170,7 @@
  * to below 0 it is LATE, and he is registered LATE from the first tick his remaining time is within
  * half a second (at the top of that tick, before the reads, or at once when the roll comes that close);
  * below the floor it is MISSED and he stays unregistered, NEVER at contact (2.2; that live clause of
- * `QB_HIT.seen` is P21r's words under the one roll, which it waits on), unless a later
+ * `QB_HIT.seen` is P21r's words under the one roll, in contracts since 2026-12-16), unless a later
  * threat of his rolls again. The rolls come at the snap (t0.0, each threat on the list), where the line
  * battle or a late block creates a threat for a man he has not registered (emitted after the line
  * battle, in 2.1's order), and at a move that puts him round behind (`:return`, BEHIND, drawn even when
@@ -278,9 +278,8 @@ export class Step7PartNotBuiltError extends Error {
  * The lift (ADR-089 step 7): every granted petition (P13, P14, P15, P21, P22, P23, P24) is in, so
  * this function refuses nothing for a granted part; what `step7Gate` (`sim/pocketRules.ts`) refuses
  * for a withheld petition it refuses first. The two refusals left are not a granted part's: his
- * guess under ONE_ROLL, which waits on P13r (the one roll's words for the `pocket_sense` CHECK his
- * `rollRef` names; withheld, so `step7Gate` refuses ONE_ROLL by name first under the build's own
- * flags), and his guess with no look to register a man, a design refusal no petition lifts.
+ * guess under ONE_ROLL (P22's `pocket_feel` words are written for the looks; P13r does not extend them,
+ * and the guess with the one roll waits for a later petition), and his guess with no look to register a man, a design refusal no petition lifts.
  */
 export function assertStep7Built(sight: SightTunables | undefined, feel: FeelTunables | undefined): void {
   if (sight === undefined && feel === undefined) return;

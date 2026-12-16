@@ -1834,15 +1834,16 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
     }
   });
 
-  it("the gate: J10 and the one roll alone are refused before any event, by P13's words with P13 withheld and by P13r's under the build's own petitions (P21 is lifted); granted, every play is played whole with its rolls and decisions on the stream; J10 is on J0's UNSEEN_IF_UNREGISTERED and its block on SEEN is refused", () => {
+  it("the gate: J10 and the one roll alone are refused before any event, by P13's words with P13 withheld and by P13r's and P21r's with each withheld in a test's own set; granted, every play is played whole with its rolls and decisions on the stream; J10 is on J0's UNSEEN_IF_UNREGISTERED and its block on SEEN is refused", () => {
     const { state, calls } = buildScenario();
     for (const t of [J10_TUNABLES, J10_H0_TUNABLES, withStep7(S7W_UNSEEN, { sight: SIGHT_ONE_ROLL })]) {
       const declared = withDeclaredAlignments(state, t === J10_H0_TUNABLES ? withPicture(state, calls) : calls, t);
       expect(() => simulatePassPlayWith(state, declared, "one-roll-gate", t, { petitions: { ...GRANTED_S7, P13: false } })).toThrow(
         "the registration ONE_ROLL (pocket.sight.registration) is refused until petition P13 is lifted",
       );
-      // A withheld petition is still refused by name: P13r and P21r are not lifted in the build.
-      expect(() => simulatePassPlay(state, declared, "one-roll-gate", t)).toThrow("the registration ONE_ROLL (pocket.sight.registration) is refused until petition P13r is lifted");
+      // A withheld petition is still refused by name: P13r and P21r are lifted in the build (2026-12-16), so a test's own set withholds them.
+      expect(() => simulatePassPlay(state, declared, "one-roll-gate", t)).not.toThrow();
+      expect(() => simulatePassPlayWith(state, declared, "one-roll-gate", t, { petitions: { ...GRANTED_S7, P13r: false } })).toThrow("the registration ONE_ROLL (pocket.sight.registration) is refused until petition P13r is lifted");
       expect(() => simulatePassPlayWith(state, declared, "one-roll-gate", t, { petitions: { ...GRANTED_S7, P21r: false } })).toThrow("until petition P21r is lifted");
     }
     let rolled = 0;

@@ -1261,11 +1261,14 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
     expect(() => simulatePassPlayWith(state, declared, "not-built", pick, { petitions: GRANTED_S7 })).not.toThrow();
     expect(() => simulatePassPlayWith(state, withDeclaredAlignments(state, calls, boxPick), "not-built", boxPick, { petitions: GRANTED_S7 })).not.toThrow();
     expect(() => simulatePassPlayWith(state, declared, "not-built", pick, { petitions: { ...GRANTED_S7, P24: false } })).toThrow("the hemmed-in pick (pocket.feel.hemmed) is refused until petition P24 is lifted");
-    // Since 2.9 the one roll plays under its petitions granted, J10's whole tree too (`pocketOneRoll.test.ts`), and
-    // under the build's own petitions the gate refuses it, step 6's P21 first (every ONE_ROLL tree is on J0's outs
-    // block, ruling G), then P13, so no game carries it as if it were off.
+    // Since 2.9 the one roll plays under its petitions granted, J10's whole tree too (`pocketOneRoll.test.ts`); since
+    // the lift of P13r and P21r (2026-12-16) it plays under the build's own petitions, and a petition withheld by a
+    // test's own set (P13, P13r, P21r) still refuses it by name.
     const oneRoll = withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: { registration: ONE_ROLL_FILED } });
-    expect(() => simulatePassPlay(state, declared, "not-built", oneRoll)).toThrow("the registration ONE_ROLL (pocket.sight.registration) is refused until petition P13r is lifted");
+    expect(() => simulatePassPlay(state, declared, "not-built", oneRoll)).not.toThrow();
+    expect(() => simulatePassPlayWith(state, declared, "not-built", oneRoll, { petitions: { ...GRANTED_S7, P13r: false } })).toThrow(
+      "the registration ONE_ROLL (pocket.sight.registration) is refused until petition P13r is lifted",
+    );
     expect(() => simulatePassPlayWith(state, declared, "not-built", oneRoll, { petitions: { ...GRANTED_S7, P13: false } })).toThrow(
       "the registration ONE_ROLL (pocket.sight.registration) is refused until petition P13 is lifted",
     );

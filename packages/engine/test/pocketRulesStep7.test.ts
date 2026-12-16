@@ -235,7 +235,7 @@ describe("ADR-089 step 7: the sight and feel blocks are absent by default", () =
 });
 
 describe("ADR-089 step 7: the granted petitions are lifted and the one roll's are withheld, each read per leaf", () => {
-  it("P13, P14, P15, P22, P23, P24 and P21 are true, each declared once as a literal; the one roll's P13r and P21r (ruling F) are still false", () => {
+  it("P13, P14, P15, P22, P23, P24 and P21 are true, each declared once as a literal; the one roll's P13r and P21r (ruling F) are lifted too (owner's yes 2026-12-16)", () => {
     expect([P13_IN_CONTRACTS, P14_IN_CONTRACTS, P15_IN_CONTRACTS, P22_IN_CONTRACTS, P23_IN_CONTRACTS, P24_IN_CONTRACTS, P21_IN_CONTRACTS, P13R_IN_CONTRACTS, P21R_IN_CONTRACTS]).toEqual([
       true,
       true,
@@ -244,13 +244,13 @@ describe("ADR-089 step 7: the granted petitions are lifted and the one roll's ar
       true,
       true,
       true,
-      false,
-      false,
+      true,
+      true,
     ]);
     const source = readFileSync(fileURLToPath(new URL("../src/sim/pocketRules.ts", import.meta.url)), "utf8");
     for (const name of ["P13", "P14", "P15", "P22", "P23", "P24", "P21", "P13R", "P21R"]) {
       const declared = [...source.matchAll(new RegExp(`^export const ${name}_IN_CONTRACTS = (true|false);$`, "gm"))].map((x) => x[1]);
-      expect(declared, name).toEqual([name.endsWith("R") ? "false" : "true"]);
+      expect(declared, name).toEqual(["true"]);
     }
   });
 
@@ -270,25 +270,24 @@ describe("ADR-089 step 7: the granted petitions are lifted and the one roll's ar
     expect(refusalUnder(tree, { ...GRANTED_S7, P13: false })).toBe(ONE_ROLL_GATE);
     expect(refusalUnder(tree, { ...GRANTED_S7, P13r: false })).toBe(P13R_GATE);
     expect(refusalUnder(tree, { ...GRANTED_S7, P21r: false })).toBe(P21R_GATE);
-    // Left out, each reads as its constant (false), in the same order.
+    // Left out, each reads as its constant (true since the lift): the tree is read; given false it is refused, in the same order.
     const { P13r: _p13r, ...withoutP13r } = GRANTED_S7;
     const { P21r: _p21r, ...withoutP21r } = GRANTED_S7;
-    expect(refusalUnder(tree, withoutP13r)).toBe(P13R_GATE);
-    expect(refusalUnder(tree, withoutP21r)).toBe(P21R_GATE);
+    expect(shapeS(tree, withoutP13r).sight?.registration).toBe(ONE_ROLL_FILED);
+    expect(shapeS(tree, withoutP21r).sight?.registration).toBe(ONE_ROLL_FILED);
     // The order: P13 out, P13's words; P13 in and P13r out, P13r's; both in and P21r out, P21r's.
     expect(refusalUnder(tree, { ...GRANTED_S7, P13: false, P13r: false, P21r: false })).toBe(ONE_ROLL_GATE);
     expect(refusalUnder(tree, { ...GRANTED_S7, P13r: false, P21r: false })).toBe(P13R_GATE);
     // Right after P13's check, before the later leaves: on J10's whole block, with the slide's and the sidestep's petitions out too, P13r's words, then P21r's.
     expect(refusalUnder(J10_TUNABLES, { ...GRANTED_S7, P13r: false, P14: false, P15: false })).toBe(P13R_GATE);
     expect(refusalUnder(J10_TUNABLES, { ...GRANTED_S7, P21r: false, P14: false, P15: false })).toBe(P21R_GATE);
-    // Under the build's own petitions P21 is lifted, so the first refusal is P13r's: a withheld petition is still refused by name.
-    expect(refusalUnder(tree)).toBe(P13R_GATE);
-    expect(refusalUnder(J10_TUNABLES)).toBe(P13R_GATE);
+    // Under the build's own petitions every one is lifted (P13r and P21r with the owner's yes of 2026-12-16): the tree is read and played.
+    expect(shapeS(tree).sight?.registration).toBe(ONE_ROLL_FILED);
+    expect(pocketRulesOf(J10_TUNABLES).kind).toBe("S");
     {
       const { state, calls } = buildScenario();
-      expect(() => simulatePassPlay(state, withDeclaredAlignments(state, calls, J10_TUNABLES), "one-roll-build", J10_TUNABLES)).toThrow(P13R_GATE.slice("@ff/engine: ".length));
+      expect(() => simulatePassPlay(state, withDeclaredAlignments(state, calls, J10_TUNABLES), "one-roll-build", J10_TUNABLES)).not.toThrow();
     }
-    expect(shapeS(tree).sight?.registration).toBe(ONE_ROLL_FILED);
     // LOOKS and FIRST_LOOK reach neither: with both out they are read.
     for (const registration of [LOOKS_FILED, FIRST_LOOK]) {
       expect(shapeS(sightTree({ registration }), { ...GRANTED_S7, P13r: false, P21r: false }).sight?.registration).toBe(registration);
@@ -307,8 +306,10 @@ describe("ADR-089 step 7: the granted petitions are lifted and the one roll's ar
     // Given false, the first refusal is the registration's.
     expect(refusalUnder(JF_TUNABLES, WITHHELD_S7)).toBe(LOOKS_GATE);
     expect(refusalUnder(feelTree(FEEL_FILED), WITHHELD_S7)).toBe(GUESS_GATE);
-    // The one roll's two are not in the constants: ONE_ROLL is refused by P13r under step 6's set.
-    expect(refusalUnder(J10_TUNABLES, GRANTED_S6)).toMatch(/petition P13r is lifted/);
+    // The one roll's two read as their constants (true) when a set leaves them out, so ONE_ROLL is read under step 6's set; given false it is refused by name.
+    expect(shapeS(J10_TUNABLES, GRANTED_S6).sight).toBe(J10_TUNABLES.pocket.sight);
+    expect(refusalUnder(J10_TUNABLES, { ...GRANTED_S6, P13r: false })).toMatch(/petition P13r is lifted/);
+    expect(refusalUnder(J10_TUNABLES, { ...GRANTED_S6, P13r: true, P21r: false })).toMatch(/petition P21r is lifted/);
     for (const petition of ["P13", "P14", "P15", "P22", "P23", "P24"] as const) {
       const { [petition]: _left, ...without } = GRANTED_S7;
       expect(Object.keys(without), petition).not.toContain(petition);
@@ -483,9 +484,8 @@ describe("ADR-089 step 7: the gate, per leaf, before the first die", () => {
       const { [petition]: _left, ...without } = GRANTED_S7;
       // Left out, the petition reads as its constant: true since the lift, so the leaf is read.
       expect(shapeS(tunables, without).sight, leaf).toBe(tunables.pocket.sight);
-      // The build lifts every one of them but the one roll's (P13r, P21r): ONE_ROLL is refused by name before the first die, the rest read.
-      if (leaf === "registration ONE_ROLL") expect(refusalUnder(tunables), leaf).toMatch(/is refused until petition P13r is lifted: /);
-      else expect(pocketRulesOf(tunables).kind, leaf).toBe("S");
+      // The build lifts every one of them, the one roll's (P13r, P21r) too: each leaf is read under the build's own petitions.
+      expect(pocketRulesOf(tunables).kind, leaf).toBe("S");
       const r = shapeS(tunables);
       expect(r.sight, leaf).toBe(tunables.pocket.sight);
       expect(r.feel, leaf).toBe(tunables.pocket.feel);
@@ -494,7 +494,8 @@ describe("ADR-089 step 7: the gate, per leaf, before the first die", () => {
 
   it("a play under a tree the build refuses throws the gate's refusal before any event, its recorder untouched", () => {
     const { state, calls } = buildScenario();
-    expect(() => simulatePassPlay(state, withDeclaredAlignments(state, calls, J10_TUNABLES), "s7-gate", J10_TUNABLES)).toThrow("until petition P13r is lifted");
+    expect(() => simulatePassPlay(state, withDeclaredAlignments(state, calls, J10_TUNABLES), "s7-gate", J10_TUNABLES)).not.toThrow();
+    expect(() => simulatePassPlayWith(state, withDeclaredAlignments(state, calls, J10_TUNABLES), "s7-gate", J10_TUNABLES, { petitions: { ...GRANTED_S7, P13r: false } })).toThrow("until petition P13r is lifted");
     for (const { leaf, tunables, petition, message } of GATED) {
       expect(() => simulatePassPlayWith(state, calls, "s7-gate", tunables, { petitions: { ...GRANTED_S7, [petition]: false } }), leaf).toThrow(
         message.slice("@ff/engine: ".length),

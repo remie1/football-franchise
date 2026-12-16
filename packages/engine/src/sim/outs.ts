@@ -473,7 +473,7 @@ export interface SideCatchFacts {
   readonly band: PocketMovementBandLabel;
   /**
    * ADR-089 step 7 (plan §2.2): his sight, under a registration that rolls, LOOKS or ONE_ROLL (the one
-   * roll's in P13r's and P21r's words, which it waits on; ruling F) (`SightBook.sees`): a
+   * roll's in P13r's and P21r's words, in contracts since 2026-12-16; ruling F) (`SightBook.sees`): a
    * live threat he has not registered is an unregistered man, not a live threat. Left out, every live
    * threat is registered, as before step 7.
    */

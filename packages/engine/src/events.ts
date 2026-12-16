@@ -225,7 +225,7 @@ export type QbHitPhase = ContractsQbHitPhase;
  * false for any man he had not registered, plan §2.2: a live man by his registration, a blocked
  * catcher by that leaf, which the sight holds to UNSEEN_IF_UNREGISTERED (ruling G); under the one
  * roll that live clause is P21r's,
- * "sight by looks or the one roll", and waits on it, ruling F). `contactSeconds` is D21's contact time, seconds
+ * "sight by looks or the one roll", in contracts since 2026-12-16). `contactSeconds` is D21's contact time, seconds
  * from the snap (`sim/contactBook.ts`).
  */
 export type QbHitRecord = Extract<MatchEvent, { type: "QB_HIT" }>["payload"];
@@ -306,7 +306,7 @@ export const BOX_FEEL_KIND = "box_feel" as const satisfies CheckKind;
 
 /**
  * P13's bands: a look registers him EARLY (more than half a second left) or LATE, or it is MISSED. NEVER is no
- * band (`QB_HIT.seen` false). Under ONE_ROLL the band is its margin's alone, in P13r's words, which it waits on
+ * band (`QB_HIT.seen` false). Under ONE_ROLL the band is its margin's alone, in P13r's words, in contracts since 2026-12-16
  * (ruling F): EARLY at 0 or more, LATE from -30 to -1, MISSED below.
  */
 export type PocketSenseBand = "EARLY" | "LATE" | "MISSED";
@@ -321,8 +321,8 @@ export type BoxFeelBand = "OUTSIDE" | "INSIDE";
  * `roll` is his d100 plus his awareness, the pocketAwareness trait, the from term and the closeness
  * term; `target` the league's one sight target; `margin` is `roll.total` minus `target` and `tier`
  * its tier; `band` decides; `testsAttrs` [awareness]; no `opposedRoll` and no `rollRef`. Under ONE_ROLL it
- * is one roll a threat, at the one roll's own target, with no closeness term: P13r's words, which it
- * waits on (ruling F).
+ * is one roll a threat, at the one roll's own target, with no closeness term: P13r's words, in contracts since
+ * 2026-12-16 (ruling F).
  */
 export interface PocketSenseEmission {
   readonly checkKind: typeof POCKET_SENSE_KIND;

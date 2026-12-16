@@ -102,9 +102,9 @@
  * live man's by registration (ruling G): under a registration that rolls (LOOKS or ONE_ROLL) a live
  * man he has not registered is unseen, so `pocket.outs.caughtSeen` SEEN is refused with either, and
  * UNSEEN_IF_UNREGISTERED on a tree carrying the sight block with any other registration (FIRST_LOOK,
- * or none). Petitions P13, P14, P15, P22, P23 and P24 are out
- * (the six constants below, all false; their text is in contracts since 3dfccc1 and 995805a), and so are
- * the one roll's doc-only P13r and P21r (ruling F; two more constants, false; their text is not),
+ * or none). Petitions P13, P14, P15, P22, P23 and P24 are in
+ * (the six constants below, all true; their text is in contracts since 3dfccc1 and 995805a), and so are
+ * the one roll's doc-only P13r and P21r (ruling F; two more constants, true since the owner's yes of 2026-12-16; their text is not),
  * and `step7Gate` refuses each leaf that waits on
  * one, per leaf, before the first die, and every leaf that reads pocketFeel while the registry has
  * no such rating (P19 has landed, so that check passes). The sight block's parts (plan §2.1 to §2.9)
@@ -427,17 +427,17 @@ export const P24_IN_CONTRACTS = true;
 
 /**
  * ADR-089 step 7, ruling F (side review R8): two doc-only petitions that write the one roll's words into
- * contracts, as code constants, both false:
+ * contracts, as code constants, both true since the owner's typed yes of 2026-12-16 (contracts eef0716):
  *  - P13r: the one roll's `pocket_sense` CHECK (the kind's doc, the roll-accounting note and the spec
  *    row): one roll a threat at its own target, banded by its margin alone, with no time term;
  *  - P21r: `QB_HIT.seen`'s live clause, "sight by looks or the one roll".
  * Like P20 and P21, a doc-only petition that lets the stream carry something new gates code:
  * `step7Gate` refuses a registration of ONE_ROLL while either is out, right after P13's check (so with
- * P13 out the words stay P13's). They land only on the owner's typed yes, after the build; a test
- * grants them with its own set (`GRANTED_S7` does).
+ * P13 out the words stay P13's). A test's own set may still withhold either, and then ONE_ROLL is
+ * refused by name; the guess with the one roll stays refused (`assertStep7Built`).
  */
-export const P13R_IN_CONTRACTS = false;
-export const P21R_IN_CONTRACTS = false;
+export const P13R_IN_CONTRACTS = true;
+export const P21R_IN_CONTRACTS = true;
 
 /**
  * Which petitions are lifted: the constants above, or a test's own set. P6, P7 and P8 may be

@@ -3720,7 +3720,7 @@ export interface OutsTunables {
 //
 // Overlay only, never in DEFAULT_TUNABLES. `sim/pocketRules.ts` reads both on shape S with its push
 // window only, and refuses each leaf before the first die while the petition it waits on (P13, P14,
-// P15, P21, P22, P23, P24, the one roll's P13r and P21r) is not lifted (the granted ones are, since step 7's lift; the one roll's two are withheld), and each leaf that reads
+// P15, P21, P22, P23, P24, the one roll's P13r and P21r) is not lifted (the granted ones are, since step 7's lift; the one roll's P13r and P21r are lifted since 2026-12-16), and each leaf that reads
 // pocketFeel while the registry has none. The sight block's parts are built and read in play behind their leaves
 // (plan §2.1 to §2.9; `sim/sight.ts`, `sim/passPlay.ts`), and so is the feel block's guess, under the
 // registration LOOKS (plan §2.12; `sim/feel.ts`), and its hemmed-in pick, with the drill at a hemmed-in
