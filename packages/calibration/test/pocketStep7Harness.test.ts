@@ -14,11 +14,11 @@ import {
   closedStep7Writes,
   planStep7,
   preflightStep7,
+  preflightStep7Measure,
   step7GateState,
   step7MeasureRefusal,
   step7OneRollOut,
   step7PinRefusal,
-  step7Command,
 } from "../src/pocket/step7.js";
 import { STEP7_RUN_IDS } from "../src/pocket/arms.js";
 
@@ -60,18 +60,28 @@ describe("step 7's closed writes and measuring flags", () => {
     expect(() => parseStep7Args(["--step", "7", "--hemmed-share", "--out", "a.json", "--shard", "1/2"])).toThrow();
   });
 
-  it("refuses both measures before the lift, by the petitions out, and once pocket-1.s7 is recorded", async () => {
+  it("gates both measures by the lift and the recorded digest only (ruling 2026-12-16), not by FL3 or the one roll's petitions", () => {
     expect(step7OneRollOut()).toEqual(["P13r", "P21r"]);
     expect(step7OneRollOut({ P13r: true })).toEqual(["P21r"]);
     expect(step7OneRollOut({ P13r: true, P21r: true })).toEqual([]);
     for (const flag of ["--look-target", "--hemmed-share"] as const) {
-      expect(step7MeasureRefusal(flag, ["P13"], undefined)).toMatch(/refused before the lift.*P13/);
+      expect(step7MeasureRefusal(flag, ["P13"], undefined)).toMatch(/until the step-7 parts it reads are lifted.*P13/);
       expect(step7MeasureRefusal(flag, [], "fnv1a:x")).toMatch(/once pocket-1.s7 is recorded/);
       expect(step7MeasureRefusal(flag, [], undefined)).toBeUndefined();
-      const args = parseStep7Args(["--step", "7", flag, "--out", "never.json"]);
-      await expect(step7Command(args, () => undefined, step7GateState())).rejects.toThrow(/refused before the lift|once pocket-1.s7 is recorded/);
+      // The default reads the build's own lift: open, so no refusal, while the FL3 gate stays shut.
+      expect(step7MeasureRefusal(flag)).toBeUndefined();
     }
   });
+
+  it("the measuring preflight needs no step-7 view, pin, AM-20 or AM-21, and yields AM-13's answers", () => {
+    const filed = join(process.cwd(), FILED_PATH);
+    const amendments = join(process.cwd(), AMENDMENTS_PATH);
+    const pre = preflightStep7Measure(filed, amendments);
+    expect(pre.digest).toMatch(/^fnv1a:|^[0-9a-f]+/);
+    expect(Object.keys(pre.step6Answers).length).toBeGreaterThan(0);
+    expect(() => preflightStep7(filed, amendments)).toThrow();
+  });
+
 });
 
 describe("step 7's preflight", () => {

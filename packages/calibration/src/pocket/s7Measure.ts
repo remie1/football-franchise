@@ -62,6 +62,8 @@ export function hemmedShareSummary(fold: HemmedShareFold): Readonly<Record<strin
     hemmedPer1000Dropbacks: fold.dropbacks === 0 ? null : Number(((1000 * fold.hemmedTicks) / fold.dropbacks).toFixed(2)),
     noRoute: fold.noRoute,
     noRouteShare: pct(fold.noRoute, fold.hemmedTicks),
+    // Binomial SE of the share, in percentage points, treating ticks as independent (they cluster by play, so it is a floor).
+    noRouteShareSE: fold.hemmedTicks === 0 ? null : Number((100 * Math.sqrt(((fold.noRoute / fold.hemmedTicks) * (1 - fold.noRoute / fold.hemmedTicks)) / fold.hemmedTicks)).toFixed(3)),
     byOutcome: Object.fromEntries(Object.entries(fold.byOutcome).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, c]) => [k, { ...c, noRouteShare: pct(c.noRoute, c.ticks) }])),
     reading: "MEASURED on H0's streams: hemmed-in ticks are clean expiries with his escape spent where no D23 throw comes first; a tick has no route when no eligible receiver's route has reached its break (step 6's throwawayLegalAt)",
   };

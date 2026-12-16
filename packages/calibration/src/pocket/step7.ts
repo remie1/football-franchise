@@ -581,14 +581,53 @@ export const STEP7_RECORDS_FINAL: boolean = false;
 export const STEP7_ROWS_FILED: boolean = false;
 
 /**
- * The refusal of a measuring command while a step-7 contract petition is out. After the lift that is
- * the one roll's two (P13r, P21r) alone, which the owner's yes lifts; the first and second halves'
- * petitions are in. (`step7Command` also reads the gate, which waits for FL3, after this.)
+ * ORCHESTRATOR RULING (2026-12-16): the two measuring flags, `--look-target` and `--hemmed-share`, are
+ * gated by the LIFT only, not by FL3. Plan §9 and §10.1 item 9 put K's measurements BEFORE FL3 (FL3
+ * files their results). They run when the step-7 parts they read are lifted (P13, P14, P15, P21, P22,
+ * P23, P24), read H0 only, write only `--out`, and are refused once `pocket-1.s7` is recorded
+ * (POCKET_1_S7_DIGEST set). They need no AM-20, AM-21, STEP7_AMENDMENTS_PIN, P13r or P21r: the one
+ * roll's target (J10) is read off H0's own streams, so no one-roll tree is played.
  */
-export function step7MeasureRefusal(flag: "--look-target" | "--hemmed-share", petitions: readonly string[] = [...step7PetitionsOut(), ...step7OneRollOut()], digest: string | undefined = POCKET_1_S7_DIGEST): string | undefined {
+export function step7MeasureRefusal(flag: "--look-target" | "--hemmed-share", petitions: readonly string[] = [...step7PetitionsOut()], digest: string | undefined = POCKET_1_S7_DIGEST): string | undefined {
   if (digest !== undefined) return `ADR-089 step 7: ${flag} is refused once pocket-1.s7 is recorded (POCKET_1_S7_DIGEST ${digest}): it measures H0 before the bundle is recorded (plan §9). Nothing has played`;
-  if (petitions.length > 0) return `ADR-089 step 7: ${flag} is refused before the lift: it measures H0's streams to set the overlays of a bundle whose petitions (${petitions.join(", ")}) are not in contracts, and no step-7 measurement is played before the lift (plan §9, §10.1 item 11). Nothing has played and no file was written`;
+  if (petitions.length > 0) return `ADR-089 step 7: ${flag} is refused until the step-7 parts it reads are lifted: petitions ${petitions.join(", ")} are not in contracts (plan §9, §10.1 item 11). Nothing has played and no file was written`;
   return undefined;
+}
+
+/**
+ * What the two measuring flags need before they play (ruling of 2026-12-16): the filing, the amendments
+ * file whole, steps 3 to 6's views unchanged, and AM-13's three answers (H0 is built under them). Not
+ * the step-7 view, its pin, AM-20 or AM-21.
+ */
+export function preflightStep7Measure(filedPath: string, amendmentsPath: string): { readonly digest: string; readonly step6Answers: OutsOptions } {
+  const refuse = (why: string): never => {
+    throw new Error(`ADR-089 step 7: refused before anything plays: ${why}`);
+  };
+  const file = openFiling(filedPath);
+  const fd = filedDigest(file);
+  if (fd !== STEP0_FILED_DIGEST) refuse(`the step-0 filing digests to ${fd}, not ${STEP0_FILED_DIGEST}`);
+  if (!existsSync(amendmentsPath)) refuse(`the amendments file ${amendmentsPath} does not exist`);
+  let whole: AmendmentsFile;
+  try {
+    whole = loadAmendments(amendmentsPath, file);
+  } catch (e) {
+    return refuse(e instanceof Error ? e.message : String(e));
+  }
+  for (const [step, want] of [["3", STEP3_AMENDMENTS_DIGEST], ["4", STEP4_AMENDMENTS_PIN], ["5a", STEP5A_AMENDMENTS_PIN], ["6", STEP6_AMENDMENTS_PIN]] as const) {
+    const got = amendmentsDigest(amendmentsAtStep(whole, step));
+    if (got !== want) refuse(`the step-${step} view digests to ${got}, not ${String(want)}`);
+  }
+  const view6 = amendmentsAtStep(whole, "6");
+  let entry: AmendmentEntry;
+  try {
+    entry = entryOf(view6, STEP6_READINGS_ENTRY);
+  } catch (e) {
+    return refuse(`${STEP6_READINGS_ENTRY} (step 6's readings, which H0 is built under) is not in the view: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  const answers6 = recordOf(entry.ownersWord)?.["answers"];
+  const p6 = step6AnswersProblem(answers6);
+  if (p6 !== undefined) refuse(p6);
+  return { digest: amendmentsDigest(view6), step6Answers: answers6 as OutsOptions };
 }
 
 export const STEP7_DIRTY_REFUSAL =
@@ -1208,12 +1247,12 @@ export interface LookTargetReading {
  * FRONT and SIDE threats nearest 0.90, ties to the lower, for the looks (AM-4's `m7LooksTarget`) and for
  * J10's one roll (`m7Target`), on the generated league's seed set 1 (one value serves both leagues),
  * with flat's and set 2's values and the band of targets that keep the share in 0.85 to 0.95 beside.
- * Refused before the lift and once `pocket-1.s7` is recorded (`step7MeasureRefusal`); it writes only `out`.
+ * Gated by the lift only (ruling 2026-12-16, `step7MeasureRefusal`); J10's target is read off the same H0 streams; it writes only `out`.
  */
 export function runLookTarget(opts: Step7MeasureOptions): Readonly<Record<string, unknown>> {
   const refusal = step7MeasureRefusal("--look-target", opts.petitionsOut, "digest" in opts ? opts.digest : POCKET_1_S7_DIGEST);
   if (refusal !== undefined) throw new Error(refusal);
-  const pre = preflightStep7(opts.filedPath, opts.amendmentsPath);
+  const pre = preflightStep7Measure(opts.filedPath, opts.amendmentsPath);
   const h0 = opts.h0 ?? (buildStep6Arms(pre.step6Answers).get("H0") as Step6Arm);
   const sets: readonly SeedSet[] = opts.seedSet === undefined ? SEED_SETS : [opts.seedSet];
   const result: Record<string, unknown> = {};
@@ -1221,7 +1260,7 @@ export function runLookTarget(opts: Step7MeasureOptions): Readonly<Record<string
     const looks: Record<League, M7LooksFold> = { flat: emptyM7LooksFold(), gen: emptyM7LooksFold() };
     const one: Record<League, M7Fold> = { flat: emptyM7Fold(), gen: emptyM7Fold() };
     (opts.playStep4 ?? playStep4Arm)("H0", s, opts.env, {
-      amendments: pre.guard.digest,
+      amendments: pre.digest,
       label: "pocket step 7 look target",
       ...(opts.log === undefined ? {} : { log: opts.log }),
       folds: step6FoldsOf("H0", h0),
@@ -1246,19 +1285,19 @@ export function runLookTarget(opts: Step7MeasureOptions): Readonly<Record<string
 /**
  * `--hemmed-share` (plan §9): H0's hemmed-in ticks (a clean expiry with his escape spent, where no throw
  * to a man at the expiry bar comes first) with no route at its break, by `throwawayLegalAt`: the share
- * AM-21's grounding call reads before AM-21 is filed. Refused as `--look-target` is; it writes only `out`.
+ * AM-21's grounding call reads before AM-21 is filed. Gated as `--look-target` is; it writes only `out`.
  */
 export function runHemmedShare(opts: Step7MeasureOptions): Readonly<Record<string, unknown>> {
   const refusal = step7MeasureRefusal("--hemmed-share", opts.petitionsOut, "digest" in opts ? opts.digest : POCKET_1_S7_DIGEST);
   if (refusal !== undefined) throw new Error(refusal);
-  const pre = preflightStep7(opts.filedPath, opts.amendmentsPath);
+  const pre = preflightStep7Measure(opts.filedPath, opts.amendmentsPath);
   const h0 = opts.h0 ?? (buildStep6Arms(pre.step6Answers).get("H0") as Step6Arm);
   const sets: readonly SeedSet[] = opts.seedSet === undefined ? SEED_SETS : [opts.seedSet];
   const result: Record<string, unknown> = {};
   for (const s of sets) {
     const fold: Record<League, HemmedShareFold> = { flat: emptyHemmedShareFold(), gen: emptyHemmedShareFold() };
     (opts.playStep4 ?? playStep4Arm)("H0", s, opts.env, {
-      amendments: pre.guard.digest,
+      amendments: pre.digest,
       label: "pocket step 7 hemmed share",
       ...(opts.log === undefined ? {} : { log: opts.log }),
       folds: step6FoldsOf("H0", h0),
@@ -1292,13 +1331,27 @@ export function closedStep7Writes(args: Pick<Step7Args, "report" | "out">, cwd: 
  */
 export async function step7Command(args: Step7Args, log: (line: string) => void, gate: Step7GateState = step7GateState()): Promise<void> {
   if (args.lookTarget === true || args.hemmedShare === true) {
+    // Ruling 2026-12-16: gated by the lift only, never by FL3's gate (`step7GateRefusal`).
     const flag = args.lookTarget === true ? "--look-target" : "--hemmed-share";
     const refused = step7MeasureRefusal(flag);
     if (refused !== undefined) throw new Error(refused);
+    log(`ADR-089 step 7: ${flag}: the lift is in; measuring H0`);
+    const closedM = closedStep7Writes(args, process.cwd());
+    if (closedM.length > 0) throw new Error(`ADR-089 step 7: ${closedM.join(" and ")} would write over committed records, which are never edited. Write elsewhere`);
+    const filedM = join(PKG_ROOT, FILED_PATH);
+    const amendM = join(PKG_ROOT, AMENDMENTS_PATH);
+    const fullM = step1Env(resolve(PKG_ROOT, "..", ".."), filedM);
+    const envM: Step1Env = { fingerprint: fullM.fingerprint, commit: fullM.commit, dirty: fullM.dirty, node: fullM.node };
+    log(`pocket step 7: fingerprint ${envM.fingerprint}; commit ${envM.commit}${envM.dirty ? ` (dirty: ${fullM.reason ?? "?"})` : ""}; node ${envM.node}`);
+    const o = { filedPath: filedM, amendmentsPath: amendM, env: envM, out: args.out!, log, ...(args.seedSet === undefined ? {} : { seedSet: args.seedSet }) };
+    if (args.lookTarget === true) runLookTarget(o);
+    else runHemmedShare(o);
+    log(`pocket step 7: wrote the measurement to ${args.out!}`);
+    return;
   }
   const refusal = step7GateRefusal(gate);
   if (refusal !== undefined) throw new Error(refusal);
-  log(`ADR-089 step 7: ${args.digests === true ? "--digests" : args.lookTarget === true ? "--look-target" : args.hemmedShare === true ? "--hemmed-share" : "the arms"}: the gate is open`);
+  log(`ADR-089 step 7: ${args.digests === true ? "--digests" : "the arms"}: the gate is open`);
   const closed = closedStep7Writes(args, process.cwd());
   if (closed.length > 0) throw new Error(`ADR-089 step 7: ${closed.join(" and ")} would write over committed records, which are never edited. Write elsewhere`);
   const filedPath = join(PKG_ROOT, FILED_PATH);
@@ -1307,13 +1360,6 @@ export async function step7Command(args: Step7Args, log: (line: string) => void,
   const full = step1Env(resolve(PKG_ROOT, "..", ".."), filedPath);
   const env: Step1Env = { fingerprint: full.fingerprint, commit: full.commit, dirty: full.dirty, node: full.node };
   log(`pocket step 7: fingerprint ${env.fingerprint}; commit ${env.commit}${env.dirty ? ` (dirty: ${full.reason ?? "?"})` : ""}; node ${env.node}`);
-  if (args.lookTarget === true || args.hemmedShare === true) {
-    const o = { filedPath, amendmentsPath, env, out: args.out!, log, ...(args.seedSet === undefined ? {} : { seedSet: args.seedSet }) };
-    if (args.lookTarget === true) runLookTarget(o);
-    else runHemmedShare(o);
-    log(`pocket step 7: wrote the measurement to ${args.out!}`);
-    return;
-  }
   if (args.digests === true) {
     writeAtomic(args.out!, jsonText(runStep7Digests({ filedPath, amendmentsPath, node: process.version, log, gate })));
     log(`pocket step 7: wrote the digests to ${args.out!}`);
