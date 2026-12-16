@@ -230,6 +230,36 @@ export type CheckKind =
    * comes round behind him (after a step-up under an ARC, or a won SIDESTEP) is unregistered again
    * and looked for again, first on `.../sight/t<tick>/<rusherId>:return` (unless he had a look on
    * that tick), with the from term BEHIND.
+   *
+   * P13r: on a play whose rules (named by `PLAY_START`) carry the one roll in place of sight by
+   * looks (revision 2 of ADR-089 section 4.8, which its amendment AM-4 keeps for one information
+   * arm), each `pocket_sense` CHECK is that roll, not a look, and where this paragraph and the
+   * sentences above differ, this paragraph holds. A threat created for a man not registered then
+   * draws one roll, on `:sense`, unless it is a bull rusher's (PUSH) or a `:sense` roll for him
+   * came on that tick already: at the snap for each threat then on the list, and for one created
+   * later, on the tick that creates it (here a record that replaces his live threat is not a
+   * creation, nor is a threat the clock retires as it is created). No roll comes at the top of a
+   * later tick; as with a look, none comes on or after the tick he arrives, and a man still in his
+   * block gets none. When a bull rusher's threat is on the list at the snap or is created, and he
+   * is not registered, before the tick he arrives, he is registered EARLY there with no roll and no
+   * CHECK, as at his push window's first report. `roll` is his d100 plus his awareness, the
+   * pocketAwareness trait and the direction the rusher comes from, none of them set by a dial, and
+   * no term for how little time the rusher has left; `target` is the one roll's own target, which
+   * those rules name with its late floor. `band` is EARLY at a margin of 0 or more, whatever time
+   * the rusher has left, and that registers him at once. It is LATE from the late floor to below 0,
+   * and that registers him at once when he is then half a second or less from arriving, else at the
+   * top of the first later tick on which his threat on the list is that close or has arrived,
+   * unless before then he comes round behind, a new roll for him comes or he is registered EARLY as
+   * a bull rusher. It is MISSED below the floor, and that does not register him. So the band says
+   * nothing of the time the rusher had left, and a CHECK banded LATE does not by itself register
+   * him. A man not registered before contact (by a roll as above or, for a bull rusher, with no
+   * roll) is NEVER, carried by `QB_HIT.seen` false, never by a band; so is a man whose LATE roll
+   * still waits at contact. A man who comes round behind him is unregistered again, a LATE roll for
+   * him that still waits lapses, and if he still has a threat after the move, a roll for him comes
+   * on that tick, on `.../sight/t<tick>/<rusherId>:return` (one such roll a tick), even when a
+   * `:sense` roll for him came on that tick, with the from term BEHIND, which every later roll for
+   * him carries too; that roll decides him as above. So one rusher may have two `pocket_sense`
+   * CHECKs on one tick, each on its own label.
    */
   | "pocket_sense"
   /**
@@ -652,8 +682,11 @@ export type MatchEvent =
         /**
          * Whether the quarterback had seen him: true on every contact before ADR-089 step 7. From
          * `pocket-1.s7` (ADR-089 P21), on a play whose rules (named by `PLAY_START`) carry sight by
-         * looks, true when he had registered the man before the contact, by a look (`pocket_sense`,
-         * P13) or, for a bull rusher, at the push window's first report with no look, and the man
+         * looks or the one roll, true when he had registered the man before the contact, by a look
+         * or the one roll (`pocket_sense`, P13 and P13r; a LATE one roll registers him only once he
+         * is half a second or less from arriving) or, for a bull rusher, at the push window's first
+         * report with no look (under the one roll, also at the snap or at his threat's creation
+         * with no roll, if that comes first), and the man
          * had not since come round behind the quarterback unregistered; on a play whose rules carry
          * the unseen-if-unregistered caught-escape rule, on a caught escape by a man still in his
          * block, who gets no look, true when the band of the `pocket_movement` CHECK behind the
@@ -1267,6 +1300,13 @@ export type FranchiseEvent =
  * `.../movement/t<tick>/<rusherId>:contact`, a `pocket_movement` CHECK, at a contact with a man he
  * had registered; its FIGHT is published as `HOLD`, told apart by the label and the `QB_HIT` that
  * follows.
+ *
+ * P13r: on a play whose rules carry the one roll in place of sight by looks, the one roll is drawn
+ * on the same fork and labels, one d100 a roll, each recorded on a `pocket_sense` CHECK, but a
+ * rusher's `:sense` and `:return` may fall on one tick; no label is drawn twice in a play. There,
+ * in place of the alarm sentence above, the man the alarm reacts to is one registered EARLY at his
+ * first registration, before he ever came round behind, however near he then was: by a roll at a
+ * margin of 0 or more, or as a bull rusher, with no roll.
  *
  * ADR-089 P22: while his guess is not set at the truth, his guess of a rusher's time draws one d100
  * on `.../sight/t<tick>/<rusherId>:feel`, once a play a registered rusher, recorded on a
