@@ -32,6 +32,7 @@ import { seasonsIn } from "../draft/cutdown.js";
 import { marketError } from "./grades.js";
 import { DRAFT_DAYS } from "../draft/steps.js";
 import { aheadOptionsOf, aheadView, gmEvaluation, type AheadView } from "./ahead.js";
+import type { AgingOptions } from "../players/aging.js";
 import { capNumber, designatedIn, expireContract, isAfterJune1, liveIn, prorate, proration, releasePlayer, restructure, teamCapTotal, withCapHits } from "./money.js";
 import { BASE_CAP, CASH_FLOOR, MAX_PRORATION_YEARS, POST_JUNE_1_DESIGNATIONS, RFA_SEASONS, TAG_GROUP, type TenderLevel } from "./rules.js";
 import { ROOKIE_SCALE_2026 } from "./rookieScale2026.js";
@@ -180,6 +181,11 @@ export interface LeagueYearConfig {
    * pay. Built switched off (default false) for the joint tuning with the aging work.
    */
   aheadRookieDeals?: boolean;
+  /**
+   * The aging options the view this year makes for itself foresees (ADR-087 §12.11 M2; `AheadOptions.aging`).
+   * A season's walk gives the players' steps' own (`runSeason`); absent, today's rules.
+   */
+  aheadAging?: AgingOptions;
   /**
    * Free agency's "offers" prices (`marketPrices`), rule 4 heard only from the teams that could sign him
    * (the cap doc, "Prices, fixed on the team side", 2026-11-29): overnight, a man's ask comes down to the

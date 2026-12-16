@@ -33,6 +33,7 @@ import { runCutdown, seasonsIn, type CoachLean } from "./cutdown.js";
 import { endSquadDeal, flatCap, signFuture, type CapForSeason } from "./money.js";
 import { runDraftDay } from "./draftDay.js";
 import { aheadOptionsOf, aheadView, type AheadView } from "../cap/ahead.js";
+import type { AgingOptions } from "../players/aging.js";
 import type { PriceList } from "../cap/value.js";
 import type { MedicalRead } from "../cap/medicalRead.js";
 import type { LowestPrice } from "../cap/negotiation.js";
@@ -79,6 +80,8 @@ export interface DraftStepsConfig {
   aheadSeasons?: boolean;
   /** ADR-085 step 13's view for a man on his rookie deal, for the view the draft makes for itself (`LeagueYearConfig.aheadRookieDeals`; default off). */
   aheadRookieDeals?: boolean;
+  /** The aging options the view the draft makes for itself foresees (`LeagueYearConfig.aheadAging`, ADR-087 §12.11 M2). */
+  aheadAging?: AgingOptions;
   /**
    * ADR-085 step 15 part 2: injured reserve and the season's signings (`./reserve.ts`; default off).
    * Cut-down day puts the men out for the season on the list before the cuts, and the list rejoins the

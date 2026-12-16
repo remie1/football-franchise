@@ -33,6 +33,12 @@
  *   over the years it holds him at rookie pay. A pick at his first camp is judged on three years by every
  *   team, a contender's too. No age and no position: his own deal.
  *
+ * - **The aging it foresees** (`AheadOptions.aging`, ADR-087 §12.11 M2): the view reads each man's
+ *   expected path by the aging options the season's players grow and age by, so a team foresees the
+ *   aging its men will get. A season's walk gives the players' steps' own (`runSeason`, through
+ *   `aheadAging`); none at the defaults or with growth off, where the path is today's rules'. Under the
+ *   growth curve (ADR-087 §12.13) the path is the typical man's, as every GM reads it.
+ *
  * A man with no growth record (growth off) and a prospect read as today, under today's rules.
  */
 import {
@@ -41,6 +47,7 @@ import {
 } from "@ff/contracts";
 import { STARTERS, type Rate } from "../draft/board.js";
 import { phaseWeeks } from "../calendar/clock.js";
+import type { AgingOptions } from "../players/aging.js";
 import { expectedOverallAt, expectedOverallPath, yearWeeks } from "../players/development.js";
 import type { LeaguePeople } from "../season/people.js";
 import { rating } from "../staff/ratings.js";
@@ -97,13 +104,19 @@ export interface AheadOptions {
    * the league the view is given. Absent or false, as before.
    */
   readonly rookieDeals?: boolean;
+  /**
+   * The aging options the men's expected paths are read by (ADR-087 §12.11 M2; the module's note, "The
+   * aging it foresees"). Absent or empty, today's rules.
+   */
+  readonly aging?: AgingOptions;
 }
 
-/** The view's options from a config's switches (`aheadSeasons`, `aheadRookieDeals`); none set, none. */
-export function aheadOptionsOf(config: { readonly aheadSeasons?: boolean; readonly aheadRookieDeals?: boolean }): AheadOptions {
+/** The view's options from a config's switches (`aheadSeasons`, `aheadRookieDeals`, `aheadAging`); none set, none. */
+export function aheadOptionsOf(config: { readonly aheadSeasons?: boolean; readonly aheadRookieDeals?: boolean; readonly aheadAging?: AgingOptions }): AheadOptions {
   return {
     ...(config.aheadSeasons === true ? { seasons: true } : {}),
     ...(config.aheadRookieDeals === true ? { rookieDeals: true } : {}),
+    ...(config.aheadAging && Object.keys(config.aheadAging).length > 0 ? { aging: config.aheadAging } : {}),
   };
 }
 
@@ -255,12 +268,14 @@ interface TeamRead {
  * judges him for a season, so a run saved in the regular season, or between walks, carries on
  * exactly; one saved part-way through the offseason reads it again from the day it carries on.
  * With `options.seasons`, the walk runs week by week from that first day to the last of the seasons'
- * points, and a later day reads the change from its own week to each point.
+ * points, and a later day reads the change from its own week to each point. With `options.aging`, every
+ * walk is read by those aging options.
  */
 export function aheadView(base: Rate, options: AheadOptions = {}): AheadView {
   let now: AheadContext | undefined;
   const bySeasons = options.seasons === true;
   const byRookieDeals = options.rookieDeals === true;
+  const aging: AgingOptions = options.aging ?? {};
   const paths = new Map<string, readonly number[]>();
   const curves = new Map<string, { readonly from: number; readonly change: readonly number[] }>();
   const errors = new Map<string, number>();
@@ -321,7 +336,7 @@ export function aheadView(base: Rate, options: AheadOptions = {}): AheadView {
     const key = `${String(p.bio.id)}|${decisionSeason(ctx.at)}`;
     let path = paths.get(key);
     if (path === undefined) {
-      path = expectedOverallPath(p, { at: ctx.at, starter: startersNow(ctx).has(String(p.bio.id)), years: AHEAD.most, ...(ctx.rules ? { rules: ctx.rules } : {}) });
+      path = expectedOverallPath(p, { at: ctx.at, starter: startersNow(ctx).has(String(p.bio.id)), years: AHEAD.most, ...(ctx.rules ? { rules: ctx.rules } : {}), ...aging });
       paths.set(key, path);
     }
     return path;
@@ -341,7 +356,7 @@ export function aheadView(base: Rate, options: AheadOptions = {}): AheadView {
       const weeks = Math.max(0, marks[2]!);
       curve = {
         from: today,
-        change: expectedOverallAt(p, { at: ctx.at, starter: startersNow(ctx).has(String(p.bio.id)), ...(ctx.rules ? { rules: ctx.rules } : {}) }, Array.from({ length: weeks }, (_, i) => i + 1)),
+        change: expectedOverallAt(p, { at: ctx.at, starter: startersNow(ctx).has(String(p.bio.id)), ...(ctx.rules ? { rules: ctx.rules } : {}), ...aging }, Array.from({ length: weeks }, (_, i) => i + 1)),
       };
       curves.set(key, curve);
     }
