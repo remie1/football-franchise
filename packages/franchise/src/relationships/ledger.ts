@@ -4,7 +4,7 @@
  * sees only as a word (B6).
  *
  * Views are held between the men seated on one staff (head coach and coordinators), and between the
- * team's GM and its head coach (ADR-094 §6; the GM holds none of the coordinators yet). On the user's team the user stands where the head coach would: each staff
+ * team's GM and each of them (ADR-094 §6 for the head coach; ADR-081 F3 (a) for the coordinators). On the user's team the user stands where the head coach would: each staff
  * member has a view of him, and he holds none (§3). Each week a view drifts 2% of the way back to
  * its rest point, set by the two men's personalities and coaching tree (§4); moves push it (§5); a
  * rift is a grudge that lowers the holder's rest point until something repairs it (§6).
@@ -74,7 +74,7 @@ export function viewHolders(world: StaffWorld, ctx: RelationshipContext = {}): M
 
 /**
  * Every view there should be: each holder of each other holder, and of the user on his team; and the
- * GM and the head coach of each other (ADR-094 §6).
+ * GM and each holder of each other (ADR-094 §6, ADR-081 F3 a).
  */
 function expectedViews(world: StaffWorld, ctx: RelationshipContext): Map<string, { from: StaffId; of: RelationshipParty }> {
   const out = new Map<string, { from: StaffId; of: RelationshipParty }>();
@@ -85,16 +85,16 @@ function expectedViews(world: StaffWorld, ctx: RelationshipContext): Map<string,
       if (ctx.userTeam !== undefined && team === String(ctx.userTeam)) out.set(viewKey(a.id, { user: ctx.userTeam! }), { from: a.id, of: { user: ctx.userTeam! } });
     }
   }
-  // ADR-094 §6: the team's GM and its head coach hold views of each other (the GM holds none of the
-  // coordinators yet). On the user's team the GM holds a view of the user, who stands where the
-  // head coach would.
+  // ADR-094 §6: the team's GM and its head coach hold views of each other, and (ADR-081 F3 a) the GM
+  // and each coordinator too. On the user's team the GM holds a view of the user, who stands where
+  // the head coach would.
   for (const gm of world.staff) {
     if (gm.role !== "GM" || gm.teamId === undefined || gm.retiredAfter !== undefined) continue;
     const team = String(gm.teamId);
-    const hc = (byTeam.get(team) ?? []).find((s) => seatOf(s) === "HEAD_COACH");
-    if (hc) {
-      out.set(viewKey(gm.id, { staff: hc.id }), { from: gm.id, of: { staff: hc.id } });
-      out.set(viewKey(hc.id, { staff: gm.id }), { from: hc.id, of: { staff: gm.id } });
+    // ADR-081 F3 (a): a score for each pair of staff members, so the GM and each coordinator too.
+    for (const s of byTeam.get(team) ?? []) {
+      out.set(viewKey(gm.id, { staff: s.id }), { from: gm.id, of: { staff: s.id } });
+      out.set(viewKey(s.id, { staff: gm.id }), { from: s.id, of: { staff: gm.id } });
     }
     if (ctx.userTeam !== undefined && team === String(ctx.userTeam)) out.set(viewKey(gm.id, { user: ctx.userTeam }), { from: gm.id, of: { user: ctx.userTeam } });
   }

@@ -22,6 +22,7 @@ import type { RelationshipContext } from "../relationships/ledger.js";
 import { makeGm } from "./gm.js";
 import { applyMeetingMoves, holdMeeting, meetingStaff } from "./meeting.js";
 import { leagueTruth } from "./truth.js";
+import { broughtInBy } from "./candour.js";
 import type { GrowthRule } from "../players/growthCurve.js";
 
 export const MEETING_STEP_PREFIX = "meeting:";
@@ -108,6 +109,7 @@ export function meetingSteps(config: MeetingStepsConfig = {}): DayStep[] {
             team, gm, ...(oc ? { oc } : {}), ...(dc ? { dc } : {}), ...(withCoach && hc ? { hc } : {}), truth: truths.get(String(team.id))!,
             ...(withCoach ? { leans: meetingLeans(coaching.world, team.id, gm, hc, day.state, day.season, day.seed) } : {}),
             ...(views ? { views } : {}), seed: day.seed, at: day.day,
+            broughtIn: broughtInBy(gm, people.contracts ?? [], coaching.world.contracts),
           });
           events.push({ type: "STAFF_MEETING_HELD", payload: { meeting: out.meeting } });
           if (views && out.moves.length > 0) {
