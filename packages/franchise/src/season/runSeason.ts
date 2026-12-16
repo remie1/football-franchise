@@ -49,6 +49,7 @@ import { meetingSteps, type MeetingStepsConfig } from "../meeting/steps.js";
 import { leagueYearSteps, type LeagueYearConfig } from "../cap/leagueYear.js";
 import { aheadOptionsOf, aheadView } from "../cap/ahead.js";
 import { agingSwitches, type AgingOptions } from "../players/aging.js";
+import type { SeatDoubt } from "../cap/seatFuture.js";
 import { moodSteps, type MoodStepsConfig } from "../mood/steps.js";
 import { advance, nextDay, phaseWeeks, seasonStart, DAYS_PER_WEEK, type ClockWorld } from "../calendar/clock.js";
 import { buildSchedule } from "../schedule/buildSchedule.js";
@@ -217,6 +218,15 @@ export function aheadAgingOf(players: PlayerStepsConfig | undefined): AgingOptio
   return Object.keys(aging).length > 0 ? aging : undefined;
 }
 
+/**
+ * ADR-085 step 14: the seat's future cut-down day reads, the draft's own (`DraftStepsConfig.seatFuture`), else
+ * the league year's (`LeagueYearConfig.seat.future`), so a year judges a man's coming seasons alike from the
+ * market to cut-down day; undefined (off) when neither names one.
+ */
+export function cutdownSeatOf(input: Pick<RunSeasonInput, "draft" | "leagueYear">): SeatDoubt | undefined {
+  return input.draft?.seatFuture ?? input.leagueYear?.seat?.future;
+}
+
 export function runSeason(input: RunSeasonInput): SeasonRun {
   const { league, season, seed, resolve, stopAfter, resumeFrom } = input;
   // Order: the caller's steps, the players' (ADR-087), the coaches' (ADR-084), the league year's (ADR-085),
@@ -244,8 +254,11 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
   if (medicalRead && input.players?.injuries !== true) throw new Error("runSeason: the medical read (leagueYear.medicalRead) needs the players' injuries");
   // ADR-085 step 14: one small walk-away for every signing path, the league year's, unless a step brings its own.
   const lowestPrice = input.leagueYear?.lowestPrice;
+  // ADR-085 step 14: cut-down day reads the seat's future as the league year does, unless the draft brings its own.
+  const seatFuture = cutdownSeatOf(input);
   const draftBase = draftIn && {
     ...draftIn, ...(sharedCap ? { cap: sharedCap } : {}), ...(ahead ? { ahead } : {}), ...(priceList ? { priceList } : {}),
+    ...(seatFuture ? { seatFuture } : {}),
     ...(medicalRead && !draftIn.medicalRead ? { medicalRead } : {}),
     ...(lowestPrice && !draftIn.lowestPrice ? { lowestPrice } : {}),
   };

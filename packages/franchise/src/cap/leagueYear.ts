@@ -39,6 +39,7 @@ import { ROOKIE_SCALE_2026 } from "./rookieScale2026.js";
 import { minimumContract, minimumSalary, tagContract, tagPrice, tenderPrice } from "./signings.js";
 import { REAL_STRUCTURE, ageFactorAt, apyOf, firstYearShareFor, guaranteedShare, marketCurves, realStructure, valuePlayer, veteranContract, type MarketCurves, type PriceList } from "./value.js";
 import { helpOf, pointPriceAt, pushedOut, valueForMoney } from "./valueForMoney.js";
+import { seatFuture, type SeatOptions } from "./seatFuture.js";
 import { askingPrice, lastPays, lowestPrice, offerWorth, takesMinimum, type LowestPrice, type MarketWindow } from "./negotiation.js";
 import { floorShortfall, planWithFloor, teamCapPlan, type CapPlan } from "./leaning.js";
 import { barredAt, outAtCamp, type MedicalRead } from "./medicalRead.js";
@@ -186,6 +187,16 @@ export interface LeagueYearConfig {
    * A season's walk gives the players' steps' own (`runSeason`); absent, today's rules.
    */
   aheadAging?: AgingOptions;
+  /**
+   * The seat pieces (`seatFuture.ts`, the owner's answer of 2026-11-27; built switched off): `future`, a
+   * man's coming seasons on his deal over their pay count for him in free agency, and against a signing
+   * for the men it would put off the 53 or let go ("wide" or "view", the GM's doubt); `cost`, a newcomer
+   * who takes a man's seat is costed against what that man's cut saves; `picks`, before the draft free
+   * agency counts a team's coming picks at their positions, as re-signing day does (§3.4). A season's walk
+   * hands `future` to the draft's cut-down too, unless the draft brings its own (`DraftStepsConfig.seatFuture`).
+   * Absent, all off.
+   */
+  seat?: SeatOptions;
   /**
    * Free agency's "offers" prices (`marketPrices`), rule 4 heard only from the teams that could sign him
    * (the cap doc, "Prices, fixed on the team side", 2026-11-29): overnight, a man's ask comes down to the
@@ -1130,6 +1141,31 @@ function freeAgency(
   const beforeDraft = ctx.day.phase.startsWith("OFF_") && compareStamps(ctx.day, { ...DRAFT_DAYS.draft, season: ctx.day.season }) < 0;
   const plans = new Map(people.teams.map((t) => [String(t.id), floorPlan(t.id, season, people.staff, people, book, config.cap)]));
   const plan = (t: TeamId) => plans.get(String(t)) ?? teamCapPlan(t, people.staff);
+  // The seat pieces (`seatFuture.ts`; `LeagueYearConfig.seat`, switched off by default): the seat's
+  // future, its cost and the spring market's pick seats.
+  const seatOn: SeatOptions = config.seat ?? {};
+  const typicalNow = seatOn.picks && beforeDraft ? typicalPicks(people.players, season, config.rate) : undefined;
+  const laterOf = (c: PlayerContract) => c.years.filter((y) => !y.voidYear && y.season > season).map((y) => ({ season: y.season, pay: capNumber(y) }));
+  const futureFor = (team: TeamId, p: PlayerState, later: readonly { season: number; pay: number }[]): number => {
+    if (!seatOn.future || later.length === 0) return 0;
+    const view = config.ahead;
+    const cs = seasonsIn(p, season);
+    const today = config.rate(p);
+    return seatFuture({
+      later, season, horizon: view.yearsAhead(team),
+      mean: (k) => today + view.changeAt(team, p, k),
+      doubt: (k) => view.doubtAt(team, p, k, seatOn.future!),
+      curve: curves.get(TAG_GROUP[p.bio.position]), cap: config.cap,
+      minimum: (s, k) => minimumSalary(s, cs + k, config.cap),
+    });
+  };
+  const displaced = new Map<string, number>();
+  const displacedFuture = (team: TeamId, p: PlayerState, i: number): number => {
+    const key = `${String(team)}|${String(p.bio.id)}`;
+    let f = displaced.get(key);
+    if (f === undefined) { f = futureFor(team, p, laterOf(book.contracts[i]!)); displaced.set(key, f); }
+    return f;
+  };
   const reserve = (t: TeamId) => (beforeDraft ? rookieReserve(t, season, people, ctx.rules, config.cap) : 0) + plan(t).cushion;
   let teams = [...people.teams];
   // Step 14's medical read: a man no team's doctors cleared is not in the market.
@@ -1207,6 +1243,13 @@ function freeAgency(
         (gradesHere.get(r.bio.position) ?? gradesHere.set(r.bio.position, []).get(r.bio.position)!).push(g);
         (menAt.get(r.bio.position) ?? menAt.set(r.bio.position, []).get(r.bio.position)!).push({ r, g });
       }
+      // The spring market's pick seats (`seat.picks`): before the draft, the team's own coming picks count
+      // as men at their positions, as on re-signing day (§3.4).
+      if (typicalNow) {
+        for (const [pos, gs] of pickSeats(t.id, roster, grade, people, season, ctx.rules, typicalNow)) {
+          (gradesHere.get(pos) ?? gradesHere.set(pos, []).get(pos)!).push(...gs);
+        }
+      }
       const needs = new Map<Position, number>();
       // His best target: the most valuable free agent he needs and can afford.
       let best: { p: PlayerState; contract: PlayerContract; score: number; starts: boolean; limit: number; cut?: { i: number; p: PlayerState } } | undefined;
@@ -1281,7 +1324,20 @@ function freeAgency(
           if (k.dead > MARKET.swapDeadMost * config.cap(season)) continue;
           seat = k.dead / Math.max(1, contract.years.filter((y) => !y.voidYear).length);
         }
-        const value = valueForMoney({ position: pos, here, grade: g, apy: apyOf(contract), floor: dealFloor(contract, cs, config.cap), curve: curves.get(TAG_GROUP[pos]), extraCost: seat });
+        // The seat's future (`seat.future`: the men a signing puts off the 53, or lets go for room, lose
+        // their coming years; his own later years count for him) and its cost (`seat.cost`: against what
+        // the man he puts off saves).
+        const dealYears = Math.max(1, contract.years.filter((y) => !y.voidYear).length);
+        let own = 0;
+        if (seatOn.future) {
+          if (out && outAt !== undefined) seat += displacedFuture(t.id, out.r, outAt) / dealYears;
+          if (cut && cut.p !== out?.r) seat += displacedFuture(t.id, cut.p, cut.i) / dealYears;
+          own = futureFor(t.id, p, laterOf(contract)) / dealYears;
+        }
+        if (seatOn.cost && out && outAt !== undefined) {
+          seat += Math.max(0, dealFloor(contract, cs, config.cap) - Math.max(0, costOfCut(outAt).saving));
+        }
+        const value = own + valueForMoney({ position: pos, here, grade: g, apy: apyOf(contract), floor: dealFloor(contract, cs, config.cap), curve: curves.get(TAG_GROUP[pos]), extraCost: seat });
         if (!hole && value < 0) {
           // `asksFromBidders`: a team with room that finds him worth less than it would offer still tells
           // his agent the most it would pay, the pay at which he would be worth his price (value for money

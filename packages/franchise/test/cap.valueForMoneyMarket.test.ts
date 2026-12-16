@@ -3,7 +3,7 @@ import {
   DEFAULT_LEAGUE_RULES, playerId,
   type CalendarStamp, type PlayerContract, type PlayerState, type Position, type SeasonState, type Team,
 } from "@ff/contracts";
-import { buildLeague, capForecast, leagueYearSteps, minimumSalary, veteranContract, type LeaguePeople } from "../src/index.js";
+import { buildLeague, capForecast, leagueYearSteps, minimumSalary, veteranContract, type LeaguePeople, type SeatOptions } from "../src/index.js";
 import { LEAGUE_YEAR_DAYS, MARKET, PICK_SEAT_CLASSES, typicalPicks } from "../src/cap/leagueYear.js";
 import { WANTED, type Rate } from "../src/draft/board.js";
 import { releasePlayer } from "../src/cap/money.js";
@@ -358,5 +358,79 @@ describe("asks heard only from the teams that could sign him (step 14, switched 
       const r = on(bidSteps, people, d);
       expect(JSON.stringify(on(bidSteps, people, d))).toBe(JSON.stringify(r));
     }
+  });
+});
+
+describe("the seat pieces in the market (step 14, `LeagueYearConfig.seat`, switched off by default)", () => {
+  const seatSteps = (seat?: SeatOptions) => leagueYearSteps({ rate, cap, scouting: () => 100, ...(seat ? { seat } : {}) });
+  const on = (s: typeof steps, people: LeaguePeople, day: CalendarStamp = { season: 2026, phase: "OFF_RESET_FA", week: 2, day: 1 }) =>
+    s.find((x) => x.id === "free-agency")!.run(people, ctxAt(day));
+  const AFTER_DRAFT: CalendarStamp = { season: 2026, phase: "OFF_DRAFT", week: 4, day: 1 };
+  /** A man taken in `round` of the `year` draft, on no team. */
+  const pick = (id: string, year: number, round: number, ovr: number): PlayerState => {
+    const p = man(id, "WR", ovr, 23, 2026 - year);
+    return { ...p, bio: { ...p.bio, draft: { year, round, pick: 32 * (round - 1) + 10 } } };
+  };
+  /**
+   * Five receivers rated 60 to 64, a sixth, "kid", rated 58 on three years at his minimum, and two lesser men
+   * on $3M one-year deals, so the market pays a man rated like the kid well over his minimum.
+   */
+  const room = (kidGuaranteed = false) => {
+    const t = { t: teams[0]!, change: { WR: [...wr([64, 63, 62, 61, 60]),
+      { position: "WR", ovr: 58, years: 3, apy: minimumSalary(2027, 2, cap), id: "kid" },
+      { position: "WR", ovr: 50, years: 1, apy: 3_000_000 }, { position: "WR", ovr: 52, years: 1, apy: 3_000_000 }] as Seat[] } };
+    return (fa: PlayerState) => {
+      const people = world([t], [fa], 2027);
+      if (!kidGuaranteed) return people;
+      // His first season guaranteed: cutting him saves nothing this year.
+      const kid = people.players.find((p) => String(p.bio.id) === "kid")!;
+      const contracts = people.contracts!.map((c) => String(c.player) !== "kid" ? c : veteranContract({
+        player: kid.bio.id, team: teams[0]!.id, season: 2027, signedAt: SIGNED, apy: minimumSalary(2027, 2, cap), years: 3,
+        bonusShare: 0, guaranteedYears: 1, minimum: (i) => minimumSalary(2027 + i, 2 + i, cap),
+      }));
+      return { ...people, contracts };
+    };
+  };
+
+  it("off, absent or empty, the market is as it was", () => {
+    const people = room()(man("fa", "WR", 67.5, 29, 6));
+    const before = JSON.stringify(on(steps, people));
+    expect(JSON.stringify(on(seatSteps(), people))).toBe(before);
+    expect(JSON.stringify(on(seatSteps({}), people))).toBe(before);
+    expect(JSON.stringify(on(seatSteps({ cost: false, picks: false }), people))).toBe(before);
+  });
+
+  it("pick seats: before the draft, a team counts its own first-round pick at its neediest position and passes over the veteran it would sign; after the draft the seat is free", () => {
+    // Receivers: two good starters and a weak third; a first-round pick here has become a 70.
+    const t = { t: teams[0]!, change: { WR: wr([64, 63, 52, 51, 51]) } };
+    const firsts = [pick("p24", 2024, 1, 70), pick("p25", 2025, 1, 70), pick("p26", 2026, 1, 70)];
+    const people = world([t], [man("vet", "WR", 66, 29, 6)], 2027);
+    const withPicks = { ...people, players: [...people.players, ...firsts] };
+    expect(signedBy(on(steps, withPicks), "vet")).toEqual([String(teams[0]!.id)]);
+    expect(signedBy(on(seatSteps({ picks: true }), withPicks), "vet")).toEqual([]);
+    expect(signedBy(on(seatSteps({ picks: true }), withPicks, AFTER_DRAFT), "vet")).toEqual([String(teams[0]!.id)]);
+  });
+
+  it("the seat's future: a signing that would put a man on cheap years off the 53 pays for those years, so the team passes", () => {
+    const people = room()(man("fa", "WR", 67.5, 29, 6));
+    expect(signedBy(on(steps, people), "fa")).toEqual([String(teams[0]!.id)]);
+    expect(signedBy(on(seatSteps({ future: "view" }), people), "fa")).toEqual([]);
+    expect(signedBy(on(seatSteps({ future: "wide" }), people), "fa")).toEqual([]);
+    // A man good enough is still worth it.
+    expect(signedBy(on(seatSteps({ future: "wide" }), room()(man("fa", "WR", 74, 29, 6))), "fa")).toEqual([String(teams[0]!.id)]);
+  });
+
+  it("the seat's cost: a signing that would put off the 53 a man whose cut saves nothing this year pays up to his own floor for the seat", () => {
+    const people = room(true)(man("fa", "WR", 68.5, 29, 6));
+    expect(signedBy(on(steps, people), "fa")).toEqual([String(teams[0]!.id)]);
+    expect(signedBy(on(seatSteps({ cost: true }), people), "fa")).toEqual([]);
+    // Where his cut saves his pay, close to the newcomer's floor, the seat costs little: the signing stands.
+    expect(signedBy(on(seatSteps({ cost: true }), room()(man("fa", "WR", 68.5, 29, 6))), "fa")).toEqual([String(teams[0]!.id)]);
+  });
+
+  it("on, same people, day and seed: the same market", () => {
+    const people = room()(man("fa", "WR", 67.5, 29, 6));
+    const all = seatSteps({ future: "wide", cost: true, picks: true });
+    expect(JSON.stringify(on(all, people))).toBe(JSON.stringify(on(all, people)));
   });
 });

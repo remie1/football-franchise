@@ -36,6 +36,8 @@ import { claimedDeal, creditedSeasons, flatCap, liveContract, release, signSquad
 import { capNumber, releasePlayer, transactionYear } from "../cap/money.js";
 import { TAG_GROUP } from "../cap/rules.js";
 import { marketCurves, pointPrice, type PriceList } from "../cap/value.js";
+import type { AheadView } from "../cap/ahead.js";
+import { seatFuture, type SeatDoubt } from "../cap/seatFuture.js";
 import { minimumSalary } from "../cap/signings.js";
 import { barredAt, outAtCamp, type MedicalRead } from "../cap/medicalRead.js";
 import { takesMinimum, type LowestPrice } from "../cap/negotiation.js";
@@ -103,6 +105,15 @@ export interface CutdownInput {
    * minimum down, and a practice squad's pay with it.
    */
   lowestPrice?: LowestPrice;
+  /** The view ahead behind `rateFor`, for the seat's future (`seatFuture`). */
+  view?: AheadView;
+  /**
+   * ADR-085 step 14's seat's future (`seatFuture.ts`; `LeagueYearConfig.seat`, handed on by the draft's
+   * steps; absent by default): each man's coming seasons on his deal over their pay, in rating points at
+   * his market's price of a point, count for keeping him, read over his GM's doubt ("wide" or "view").
+   * Needs `view`.
+   */
+  seatFuture?: SeatDoubt;
 }
 
 /** Seasons in the league: credited seasons (ADR-085 K5) when kept, else read from the draft line. */
@@ -173,6 +184,28 @@ export function runCutdown(people: LeaguePeople, input: CutdownInput): { people:
   // §3.2: what each cut would save this season, in rating points at his market's price of a point.
   const prices = pointPrices(contracts, people.players, season, rate, cap, input.priceList);
   const savingPoints = (p: PlayerState, team: TeamId): number => cutSaving(contracts, prices, p, team, at);
+  // The seat's future (`input.seatFuture`): each man's coming years on his deal over their pay, in rating
+  // points at his market's price of a point, for keeping him.
+  const seatDoubt = input.seatFuture;
+  const curvesNow = seatDoubt && input.view ? marketCurves(contracts, people.players, season, rate, cap, input.priceList) : undefined;
+  const futurePoints = (p: PlayerState, team: TeamId): number => {
+    const view = input.view;
+    if (!seatDoubt || !view) return 0;
+    const c = liveContract(contracts, p.bio.id, at);
+    const price = prices.get(TAG_GROUP[p.bio.position]) ?? 0;
+    if (!c || c.team !== team || price <= 0) return 0;
+    const later = c.years.filter((y) => !y.voidYear && y.season > season).map((y) => ({ season: y.season, pay: capNumber(y) }));
+    if (later.length === 0) return 0;
+    const today = rate(p);
+    const cs = seasonsIn(p, season);
+    return seatFuture({
+      later, season, horizon: view.yearsAhead(team),
+      mean: (k) => today + view.changeAt(team, p, k),
+      doubt: (k) => view.doubtAt(team, p, k, seatDoubt),
+      curve: curvesNow?.get(TAG_GROUP[p.bio.position]), cap,
+      minimum: (s, k) => minimumSalary(s, cs + k, cap),
+    }) / price;
+  };
 
   // A close call leans the way the head coach leans (ADR-087 F3).
   const leanPoints = (p: PlayerState, lean: CoachLean | undefined) => leanFor(p, lean, season);
@@ -185,7 +218,8 @@ export function runCutdown(people: LeaguePeople, input: CutdownInput): { people:
     const lean = input.lean?.(team.id);
     const judged = judge(team.id);
     const money = new Map(roster.length > limit ? roster.map((p) => [p, savingPoints(p, team.id)]) : []);
-    const score = (p: PlayerState) => judged(p) - (money.get(p) ?? 0) + leanPoints(p, lean);
+    const future = new Map(roster.length > limit && seatDoubt ? roster.map((p) => [p, futurePoints(p, team.id)]) : []);
+    const score = (p: PlayerState) => judged(p) - (money.get(p) ?? 0) + (future.get(p) ?? 0) + leanPoints(p, lean);
     if (roster.length <= limit) { kept.set(team.id, roster); continue; }
     const out = new Set(input.medicalRead?.underContract === true
       ? roster.filter((p) => outNow(p) && cutSavesThisSeason(contracts, p, team.id, at) > 0) : []);
