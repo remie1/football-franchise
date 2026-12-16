@@ -182,8 +182,15 @@ export interface Team {
   city: string;
   roster: PlayerId[];
   reserve?: PlayerId[];            // ADR-088 S3: reserve lists (IR, PUP, NFI...); not in roster, not in the 53
+  reserveLog?: ReserveEntry[];     // ADR-085 R2: this season's injured-reserve placements, cleared before the next season
   depthChart: Partial<Record<Position, PlayerId[]>>;
   capState: CapState;
+}
+
+export interface ReserveEntry {    // ADR-085 R2: one placement; the four games count from `placed`,
+  player: PlayerId;                // the season's returns are the entries with `returned`
+  placed: CalendarStamp;
+  returned?: CalendarStamp;
 }
 
 export interface CapState {
@@ -441,6 +448,8 @@ export interface RollDetail {
 `CALENDAR_PHASE_ENTERED`, `DEADLINE_REACHED`, `CONTRACT_SIGNED / RESTRUCTURED / EXPIRED` (`CONTRACT_SIGNED` may carry `kind`, `years`, `value`, `guaranteed`; `CONTRACT_EXPIRED` is `{ player, team }`, ADR-085 K6), `CAP_SET` (`{ season, cap }`) and `OPTION_EXERCISED` (`{ player, team, season }`) (ADR-085 K6), `PLAYER_RELEASED / RETIRED (immediate|slow|late|season end; ADR-087 E4/E6)`, `TAG_APPLIED`, `TRADE_PROPOSED / EXECUTED / REJECTED`, `DRAFT_PICK_MADE`, `SCOUT_REPORT_FILED` (perception delta), `INJURY_OCCURRED / RECOVERED`, `MORALE_CHANGED`, `PRESSURE_EVENT` (owner mandate / hot seat), `PRESS_STORY_PUBLISHED`, `AWARD_GIVEN`, `GAME_SCHEDULED / COMPLETED`, `STAFF_HIRED` (`{ staff, team, role: StaffRole }`) and `STAFF_DEPARTED` (`{ staff, team, reason: StaffDepartureReason }`), typed by ADR-080 P3.
 
 The draft (ADR-086 C5): `DRAFT_PICK_MADE` may carry `overall` and `kind`; `COMPENSATORY_PICKS_AWARDED` (`{ draft, picks: { team, round, kind }[] }`), `DRAFT_PICK_CONDITION_SETTLED` (`{ draft, originalTeam, owner, round, text }`) and `WAIVER_CLAIMED` (`{ player, from, to }`).
+
+Injured reserve (ADR-085 R1): `RESERVE_PLACED` (`{ player, team, list: "INJURED", weeks }`, `weeks` his injury's weeks remaining when he went on) and `RESERVE_ACTIVATED` (`{ player, team }`), one for every move onto and off the list (public, like the transaction wire). Who is on it now is `Team.reserve`; this season's placements are `Team.reserveLog` (R2).
 
 Players age, grow and get hurt (ADR-087): `RATINGS_CHANGED` (E1, truth layer: `{ team?, changes: { player, attr, from, to }[], body?: { player, measure, from, to }[] }`, one per team per week plus one for free agents), `INJURY_OCCURRED` gains `setting`, `band` and `game?` (E2, public), `INJURY_HEALED` (E3, truth layer: `{ player, lasting: { attr, from, to }[], body? }`), and the COACH decisions `DEPTH_CHART_CHANGED` (`{ team, position, up?, down?, situation: OPEN_COMPETITION | INJURY_COVER | STARTER_RETURNS | KEPT_AFTER_INJURY | FORM | SUDDEN | YOUTH_LOOK | SHAKE_UP (the last two ADR-094 W3), authority, decidedBy }`), `POSITION_BATTLE_DECLARED` (`{ team, position, players, ... }`) and `POSITION_BATTLE_ENDED` (`{ team, position, starter, ... }`) (E5, public).
 

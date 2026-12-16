@@ -990,6 +990,13 @@ export type FranchiseEvent =
   | { type: "DRAFT_PICK_CONDITION_SETTLED"; payload: { draft: number; originalTeam: TeamId; owner: TeamId; round: number; text: string } }
   /** ADR-086 C5: a cut player claimed off waivers. */
   | { type: "WAIVER_CLAIMED"; payload: { player: PlayerId; from: TeamId; to: TeamId } }
+  /**
+   * ADR-085 R1: a man moved from his team's 53 onto injured reserve (`Team.reserve`); `weeks` is his
+   * injury's weeks remaining when he went on. Public, as the league's transaction wire is.
+   */
+  | { type: "RESERVE_PLACED"; payload: { player: PlayerId; team: TeamId; list: "INJURED"; weeks: number } }
+  /** ADR-085 R1: a man brought back from injured reserve to his team's 53. Public. */
+  | { type: "RESERVE_ACTIVATED"; payload: { player: PlayerId; team: TeamId } }
   | { type: "SCOUT_REPORT_FILED"; payload: { observer: TeamId; subject: PlayerId; scout: StaffId } }
   | { type: "PERCEPTION_UPDATED"; payload: { observer: TeamId | "PUBLIC"; subject: PlayerId | StaffId; attrs: AttrId[]; cause: string } }
   | { type: "TRAIT_REVEALED"; payload: { observer: TeamId | "PUBLIC"; subject: PlayerId; trait: TraitId; cause: string } }

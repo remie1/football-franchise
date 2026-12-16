@@ -4,8 +4,8 @@ import {
   type AttributeMap, type CalendarStamp, type PlayerContract, type PlayerState, type Position, type StaffState, type Team, type TeamDirection, type TeamId,
 } from "@ff/contracts";
 import {
-  AHEAD, aheadView, buildLeague, decisionSeason, gmEvaluation, legacyRuleAge, leagueYearSteps, makeGm, marketCurves, outlookError, outlookPeriod,
-  runCutdown, termAt, valuePlayer, veteranContract, minimumSalary, capForecast, type LeaguePeople,
+  AHEAD, aheadView, buildLeague, decisionSeason, seasonMarks, gmEvaluation, legacyRuleAge, leagueYearSteps, makeGm, marketCurves, outlookError, outlookPeriod,
+  runCutdown, termAt, valuePlayer, veteranContract, minimumSalary, capForecast, rookieContract, rookieYearsLeft, aheadOptionsOf, type LeaguePeople,
 } from "../src/index.js";
 import { expectedOverallChange, expectedOverallPath, overallWithCarry, yearWeeks } from "../src/players/development.js";
 import { WANTED, type Rate } from "../src/draft/board.js";
@@ -284,5 +284,213 @@ describe("the league year's judge (owner's answer 1a)", () => {
     expect(reSignOn(gms)).toBe(reSignOn(undefined, () => 95));
     expect(reSignOn(gms)).not.toBe(reSignOn(undefined, () => 5));
     expect(reSignOn(undefined)).toBe(reSignOn(undefined, () => 50));
+  });
+});
+
+describe("the seasons view (the spring fix, 2026-11-28; switched off by default)", () => {
+  const Y = yearWeeks(DEFAULT_LEAGUE_RULES);
+  /** Free agency's second day of 2030 (deals for 2031) and 2031's cut-down day: both decide 2031's roster. */
+  const MARCH = AT;
+  const CUTDOWN: CalendarStamp = { season: SEASON + 1, phase: "PRESEASON", week: 3, day: 2 };
+  const LATER: CalendarStamp = { season: SEASON, phase: "OFF_DRAFT", week: 2, day: 3 };
+  const change = (p: PlayerState, at: CalendarStamp, starter: boolean, weeks: number) => (weeks <= 0 ? 0 : expectedOverallChange(p, { at, starter, weeks }));
+  const meanTo = (p: PlayerState, at: CalendarStamp, starter: boolean, n: number) => {
+    const m = seasonMarks(at);
+    return Array.from({ length: n }, (_, k) => change(p, at, starter, m[k]!)).reduce((a, b) => a + b, 0) / n;
+  };
+
+  it("marks the middle of the regular season a day decides for, and the middles of the two after it", () => {
+    // 52 weeks: camp 3, preseason 3, an 18-week season (its middle is week 9), playoffs 5, evaluation 4, ...
+    expect(seasonMarks(MARCH)).toEqual([34, 34 + Y, 34 + 2 * Y]);
+    expect(seasonMarks(CUTDOWN)).toEqual([10, 10 + Y, 10 + 2 * Y]);
+    // March and cut-down day point at the same weeks: the marks differ by the weeks between the days.
+    expect(seasonMarks(MARCH)[0]! - seasonMarks(CUTDOWN)[0]!).toBe(24);
+    // In the playoffs the season under way is still the one decided for, and its middle has passed.
+    expect(seasonMarks({ season: SEASON + 1, phase: "PLAYOFFS", week: 1, day: 1 })[0]).toBeLessThanOrEqual(0);
+    expect(decisionSeason(LATER)).toBe(decisionSeason(MARCH));
+  });
+
+  // As above: each team a starting QB and a backup, by direction; no GM seated, so the truth.
+  const dirs: (TeamDirection | undefined)[] = ["CONTEND", "RETOOL", "REBUILD", undefined];
+  const men = dirs.map((_, i) => {
+    const t = LEAGUE.teams[i]!.id;
+    return { starter: grown(`ss${i}`, "QB", 33, { rating: 70, team: t }), backup: grown(`sb${i}`, "QB", 23, { rating: 55, team: t }) };
+  });
+  const teams = dirs.map((d, i) => withRoster(LEAGUE.teams[i]!, [men[i]!.starter, men[i]!.backup], d));
+  const players = men.flatMap((m) => [m.starter, m.backup]);
+  const want = [1, 2, 3, 2];
+
+  it("judges a man at those points on March's market and on cut-down day alike, over his team's years", () => {
+    for (const at of [MARCH, CUTDOWN]) {
+      const view = aheadView(base, { seasons: true });
+      view.setToday({ at, people: { teams, players } });
+      dirs.forEach((_, i) => {
+        const t = teams[i]!.id;
+        expect(view.rate(t, men[i]!.starter) - base(men[i]!.starter)).toBeCloseTo(meanTo(men[i]!.starter, at, true, want[i]!), 9);
+        expect(view.rate(t, men[i]!.backup) - base(men[i]!.backup)).toBeCloseTo(meanTo(men[i]!.backup, at, false, Math.min(3, want[i]! + 1)), 9);
+      });
+    }
+  });
+
+  it("a later day of the same decision reads only the change still ahead of it, from the first day's walk", () => {
+    const view = aheadView(base, { seasons: true });
+    view.setToday({ at: MARCH, people: { teams, players } });
+    const p = men[0]!.starter; // a contender's starter: the first point only
+    const first = view.rate(teams[0]!.id, p);
+    view.setToday({ at: LATER, people: { teams, players } });
+    const gap = seasonMarks(MARCH)[0]! - seasonMarks(LATER)[0]!;
+    expect(gap).toBeGreaterThan(0);
+    expect(view.rate(teams[0]!.id, p) - base(p)).toBeCloseTo(change(p, MARCH, true, seasonMarks(MARCH)[0]!) - change(p, MARCH, true, gap), 9);
+    expect(first - base(p)).toBeCloseTo(change(p, MARCH, true, seasonMarks(MARCH)[0]!), 9);
+  });
+
+  it("the GM's misjudged pace counts for the time from today to each point", () => {
+    const t = withRoster(LEAGUE.teams[6]!, [], "CONTEND");
+    const pool = Array.from({ length: 12 }, (_, i) => grown(`sg${i}`, "WR", 24 + i, { rating: 60 + i }));
+    for (const at of [MARCH, CUTDOWN]) {
+      const withGm = aheadView(base, { seasons: true });
+      const truth = aheadView(base, { seasons: true });
+      withGm.setToday({ at, people: { teams: [t], players: pool, staff: [gmFor(t, 40)] } });
+      truth.setToday({ at, people: { teams: [t], players: pool } });
+      const m0 = seasonMarks(at)[0]! / Y;
+      for (const p of pool) {
+        // His error over a three-year deal less over one year is one year's pace; over one year, m0 years'.
+        const pace = (withGm.dealShift(t.id, p, 3) - truth.dealShift(t.id, p, 3));
+        expect(Math.abs(pace)).toBeGreaterThan(0);
+        expect(withGm.rate(t.id, p) - truth.rate(t.id, p)).toBeCloseTo(pace * m0, 9);
+      }
+    }
+  });
+
+  it("switched off, reads exactly as before", () => {
+    const at = CUTDOWN;
+    const before = aheadView(base);
+    const off = aheadView(base, { seasons: false });
+    before.setToday({ at, people: { teams, players } });
+    off.setToday({ at, people: { teams, players } });
+    dirs.forEach((_, i) => {
+      for (const p of [men[i]!.starter, men[i]!.backup]) {
+        expect(off.rate(teams[i]!.id, p)).toBe(before.rate(teams[i]!.id, p));
+        expect(off.dealShift(teams[i]!.id, p, 3)).toBe(before.dealShift(teams[i]!.id, p, 3));
+      }
+    });
+    // The old view looks a year from the day: on cut-down day a contender's starter is judged to the next camp.
+    expect(before.rate(teams[0]!.id, men[0]!.starter) - base(men[0]!.starter)).toBeCloseTo(pathOf(men[0]!.starter, true, at)[0]!, 9);
+  });
+});
+
+describe("a man on his rookie deal (2026-12-03; switched off by default)", () => {
+  /** 2031's cut-down day, and the 2031 draft's day (in 2030's offseason), when the picks signed. */
+  const CUT: CalendarStamp = { season: SEASON + 1, phase: "PRESEASON", week: 3, day: 2 };
+  const DRAFT_DAY: CalendarStamp = { season: SEASON, phase: "OFF_DRAFT", week: 2, day: 1 };
+  const cap = capForecast("cap-seed");
+  const rookieDeal = (p: PlayerState, team: TeamId, season: number, pick: number | "UDFA" = 70): PlayerContract =>
+    rookieContract({ player: p.bio.id, team, season, signedAt: DRAFT_DAY, pick, cap: cap(season), capForSeason: cap });
+  const veteranDeal = (p: PlayerState, team: TeamId): PlayerContract => veteranContract({
+    player: p.bio.id, team, season: SEASON, signedAt: AT, apy: 2_000_000, years: 3, bonusShare: 0, guaranteedYears: 0,
+    minimum: (k) => minimumSalary(SEASON + k, 8 + k, cap),
+  });
+
+  // Each team by direction: a pick starting at QB on a deal from 2031 (four seasons), and a veteran backup.
+  const dirs: (TeamDirection | undefined)[] = ["CONTEND", "RETOOL", "REBUILD", undefined];
+  const want = [1, 2, 3, 2];
+  const men = dirs.map((_, i) => {
+    const t = LEAGUE.teams[i]!.id;
+    return { pick: grown(`rp${i}`, "QB", 22, { rating: 70, team: t }), vet: grown(`rv${i}`, "QB", 30, { rating: 55, team: t }) };
+  });
+  const teams = dirs.map((d, i) => withRoster(LEAGUE.teams[i]!, [men[i]!.pick, men[i]!.vet], d));
+  const players = men.flatMap((m) => [m.pick, m.vet]);
+  const book = (pickSeason: number) => men.flatMap((m, i) => [rookieDeal(m.pick, teams[i]!.id, pickSeason), veteranDeal(m.vet, teams[i]!.id)]);
+  const viewOn = (contracts: PlayerContract[], on = true) => {
+    const view = aheadView(base, on ? { rookieDeals: true } : {});
+    view.setToday({ at: CUT, people: { teams, players, contracts } });
+    return view;
+  };
+
+  it("every team judges a pick over the seasons his rookie deal has left, three at most, a contender's too", () => {
+    const view = viewOn(book(SEASON + 1));
+    dirs.forEach((_, i) => {
+      const t = teams[i]!.id;
+      expect(view.rate(t, men[i]!.pick) - base(men[i]!.pick)).toBeCloseTo(meanOf(pathOf(men[i]!.pick, true, CUT), 3), 9);
+      // The veteran's deal is no rookie deal: his team's years, a year more for a backup.
+      expect(view.rate(t, men[i]!.vet) - base(men[i]!.vet)).toBeCloseTo(meanOf(pathOf(men[i]!.vet, false, CUT), Math.min(3, want[i]! + 1)), 9);
+    });
+  });
+
+  it("a man with fewer seasons left is judged over the longer of those and his team's years", () => {
+    const view = viewOn(book(SEASON - 1)); // signed for 2029: 2031 and 2032 left
+    dirs.forEach((_, i) => {
+      expect(view.rate(teams[i]!.id, men[i]!.pick) - base(men[i]!.pick)).toBeCloseTo(meanOf(pathOf(men[i]!.pick, true, CUT), Math.max(2, want[i]!)), 9);
+    });
+  });
+
+  it("a deal that has ended counts for nothing, and switched off the view reads exactly as before", () => {
+    const ended = book(SEASON + 1).map((c) => (c.kind === "ROOKIE" ? { ...c, ended: { at: CUT, reason: "EXPIRED" as const } } : c));
+    const before = aheadView(base);
+    before.setToday({ at: CUT, people: { teams, players } });
+    for (const view of [viewOn(ended), viewOn(book(SEASON + 1), false)]) {
+      dirs.forEach((_, i) => {
+        for (const p of [men[i]!.pick, men[i]!.vet]) {
+          expect(view.rate(teams[i]!.id, p)).toBe(before.rate(teams[i]!.id, p));
+          expect(view.dealShift(teams[i]!.id, p, 3)).toBe(before.dealShift(teams[i]!.id, p, 3));
+        }
+      });
+    }
+    expect(before.rate(teams[0]!.id, men[0]!.pick) - base(men[0]!.pick)).toBeCloseTo(pathOf(men[0]!.pick, true, CUT)[0]!, 9);
+  });
+
+  it("counts the seasons a live rookie deal has left from the season a day decides for", () => {
+    const p = men[0]!.pick;
+    const t = teams[0]!.id;
+    const fresh = rookieDeal(p, t, SEASON + 1);
+    expect(rookieYearsLeft([fresh], p, CUT)).toBe(4);
+    expect(rookieYearsLeft([fresh], p, AT)).toBe(4); // March of 2030 decides 2031
+    expect(rookieYearsLeft([rookieDeal(p, t, SEASON - 1)], p, CUT)).toBe(2);
+    expect(rookieYearsLeft([rookieDeal(p, t, SEASON + 1, "UDFA")], p, CUT)).toBe(3);
+    const last = fresh.years[fresh.years.length - 1]!;
+    expect(rookieYearsLeft([{ ...fresh, years: [...fresh.years, { ...last, season: last.season + 1, voidYear: true }] }], p, CUT)).toBe(4);
+    expect(rookieYearsLeft([{ ...fresh, ended: { at: CUT, reason: "EXPIRED" } }], p, CUT)).toBe(0);
+    expect(rookieYearsLeft([veteranDeal(p, t)], p, CUT)).toBe(0);
+    expect(rookieYearsLeft(undefined, p, CUT)).toBe(0);
+    expect(rookieYearsLeft([fresh], men[1]!.pick, CUT)).toBe(0);
+  });
+
+  it("takes the switch from a config's own, with the seasons view's", () => {
+    expect(aheadOptionsOf({})).toEqual({});
+    expect(aheadOptionsOf({ aheadSeasons: true })).toEqual({ seasons: true });
+    expect(aheadOptionsOf({ aheadRookieDeals: true })).toEqual({ rookieDeals: true });
+    expect(aheadOptionsOf({ aheadSeasons: true, aheadRookieDeals: true })).toEqual({ seasons: true, rookieDeals: true });
+    expect(aheadOptionsOf({ aheadSeasons: false, aheadRookieDeals: false })).toEqual({});
+  });
+
+  it("on cut-down day a contender keeps the pick it judges over his rookie deal, where its usual view kept the veteran", () => {
+    const t = LEAGUE.teams[0]!;
+    const pick = grown("cd-pick", "WR", 22, { growth: 1.5, team: t.id });
+    const vet = grown("cd-vet", "WR", 31, { team: t.id });
+    // Both backups: a contender looks two years ahead at them; the pick's deal has four seasons left.
+    const g = pathOf(pick, false, CUT);
+    const d = pathOf(vet, false, CUT);
+    const usualGap = meanOf(g, 2) - meanOf(d, 2);
+    const dealGap = meanOf(g, 3) - meanOf(d, 2);
+    expect(dealGap - usualGap).toBeGreaterThan(0.1); // he is still growing in his third year
+    const today = new Map([["cd-pick", 60], ["cd-vet", 60 + (usualGap + dealGap) / 2]]);
+    const rate: Rate = (p) => today.get(String(p.bio.id)) ?? p.attributes.values["ovr"] ?? 50;
+    const man = (id: string, pos: Position, ovr: number) =>
+      ({ ...grown(id, pos, 27, { development: false, team: t.id }), attributes: { kind: "true" as const, values: { ovr }, traits: new Set<string>() } });
+    const roster: PlayerState[] = [];
+    for (const pos of Object.keys(WANTED) as Position[]) for (let i = 0; i < WANTED[pos]; i++) roster.push(man(`cd-${pos}${i}`, pos, 70 - i));
+    roster.push(pick, vet);
+    const team = { ...withRoster(t, roster, "CONTEND") };
+    const people: LeaguePeople = { teams: [team], players: roster, picks: [], classes: [], freeAgents: [], contracts: [rookieDeal(pick, t.id, SEASON + 1)], deadMoney: [] };
+    const kept = (on: boolean) => {
+      const view = aheadView(rate, on ? { rookieDeals: true } : {});
+      view.setToday({ at: CUT, people });
+      const input = { season: SEASON + 1, at: CUT, rules: { ...DEFAULT_LEAGUE_RULES, rosterLimit: roster.length - 1 }, rate, rateFor: (team: TeamId) => view.forTeam(team) };
+      return runCutdown(people, input).people.teams[0]!.roster.map(String);
+    };
+    expect(kept(false)).toContain("cd-vet");
+    expect(kept(false)).not.toContain("cd-pick");
+    expect(kept(true)).toContain("cd-pick");
+    expect(kept(true)).not.toContain("cd-vet");
   });
 });
