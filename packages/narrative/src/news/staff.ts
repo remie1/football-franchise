@@ -14,13 +14,17 @@
  *    game week's paper is always full, so as room-filler it would never run), and the week of the trade deadline
  *    carries a headline for each team whose GM and coach are still split after the last games before
  *    it. GM hires and firings are not news yet.
+ *  - The end-of-season meeting (ADR-081): a team's turn of course (to a rebuild, to contending, or
+ *    back to retooling) is a headline ranked with the week's news, and a first course only when it
+ *    is a rebuild. A heated argument in the meeting gets out as an in-season one does
+ *    (`COURSE_LEAK_CHANCE`: about one open argument in four, most rifts), one a team a week.
  *
  * Teams only, as the owner's v0 ruling for the news has it (ADR-082 Q1): staff are named by job,
  * never by name. Who sits where comes from the seats at the stream's start and the hires and
  * departures since; how a man feels comes from the views at the start and `RELATIONSHIP_CHANGED`.
  */
 import type {
-  CalendarStamp, FranchiseEvent, RelationshipParty, RelationshipWord, Rng, StaffDepartureReason, StaffId, StaffRole, TeamId, TeamStance,
+  CalendarStamp, FranchiseEvent, RelationshipParty, RelationshipWord, Rng, StaffDepartureReason, StaffId, StaffRole, TeamDirection, TeamId, TeamStance,
 } from "@ff/contracts";
 import type { LeagueIndex } from "./league.js";
 import { recordOf, recordText, type Records } from "./records.js";
@@ -106,6 +110,11 @@ export function createStaffBeat(league: LeagueIndex, seats: readonly StaffSeat[]
   /** Each team's last argument over the course, and the ones this week that start a split. */
   const course = new Map<string, Course>();
   let courseLeaks: { team: TeamId; course: Course }[] = [];
+  /** ADR-081 meeting news: the week's heated meeting arguments, and the courses set that are news. */
+  let meetingClashes: { team: TeamId; point: string; heat: "OPEN_ARGUMENT" | "RIFT"; gm: boolean }[] = [];
+  let courseTurns: { team: TeamId; direction: TeamDirection }[] = [];
+  /** Each team's last course (ADR-081 G3), to tell a turn from a course kept. */
+  const direction = new Map<string, TeamDirection>();
   let deadline: { season: number; week: number } | null = null;
 
   const teamOfParty = (p: RelationshipParty) => ("user" in p ? p.user : seat.get(String(p.staff))?.team);
@@ -120,7 +129,9 @@ export function createStaffBeat(league: LeagueIndex, seats: readonly StaffSeat[]
     const holder = seat.get(String(from))?.role;
     const target = roleOfParty(of);
     if (holder === undefined || target === undefined) return null;
-    const flavor = holder === "GM" ? "gmOnCoach" : target === "GM" ? "coachOnGm"
+    // ADR-081 F3 (a): the GM holds views of his coordinators too, and they of him.
+    const flavor = holder === "GM" ? (target === "HEAD_COACH" ? "gmOnCoach" : "gmOnStaff")
+      : target === "GM" ? (holder === "HEAD_COACH" ? "coachOnGm" : "staffOnGm")
       : target === "HEAD_COACH" ? "boss" : holder === "HEAD_COACH" ? "staff" : "peers";
     return {
       kind, importance: kind === "RIFT" ? 2 : 1, teams: [team], games: [], flavor,
@@ -154,6 +165,18 @@ export function createStaffBeat(league: LeagueIndex, seats: readonly StaffSeat[]
         const now: Course = { team: p.team, season: p.season, week: p.week, coachStance: p.coachStance, outcome: p.outcome, heat: p.heat };
         if (p.heat !== "POLITE" && splitStarts(now, course.get(String(p.team)))) courseLeaks.push({ team: p.team, course: now });
         course.set(String(p.team), now);
+      } else if (e.type === "STAFF_MEETING_HELD") {
+        const m = e.payload.meeting;
+        for (const c of m.clashes) {
+          if (c.heat === "POLITE") continue;
+          meetingClashes.push({ team: m.team, point: c.point, heat: c.heat, gm: c.between.some((id) => seat.get(String(id))?.role === "GM") });
+        }
+      } else if (e.type === "TEAM_DIRECTION_SET") {
+        const p = e.payload;
+        const before = direction.get(String(p.team));
+        // A turn is news; a first course only when it is a rebuild (every team sets one at its first meeting).
+        if (before === undefined ? p.direction === "REBUILD" : before !== p.direction) courseTurns.push({ team: p.team, direction: p.direction });
+        direction.set(String(p.team), p.direction);
       } else if (e.type === "DEADLINE_REACHED" && e.payload.deadlineId === TRADE_DEADLINE) {
         deadline = { season: at.season, week: at.week };
       }
@@ -208,6 +231,21 @@ export function createStaffBeat(league: LeagueIndex, seats: readonly StaffSeat[]
         });
         leaked.add(String(team));
       }
+      // ADR-081 meeting news: a team's turn of course, ranked with the week's news.
+      for (const t of courseTurns) {
+        ranked.push({ kind: "COURSE_SET", importance: 3, teams: [t.team], games: [], flavor: t.direction.toLowerCase(), facts: teamFacts(t.team, records) });
+      }
+      // A heated meeting argument gets out as an in-season one does (COURSE_LEAK_CHANCE), one a team.
+      const meetingOrder = [...meetingClashes].sort((a, b) => (a.heat === b.heat ? 0 : a.heat === "RIFT" ? -1 : 1));
+      for (const [i, c] of meetingOrder.entries()) {
+        if (leaked.has(String(c.team))) continue;
+        if (rng.fork(`meeting/${String(c.team)}/${c.point}/${i}`).next() >= COURSE_LEAK_CHANCE[c.heat]) continue;
+        ranked.push({
+          kind: "MEETING_LEAK", importance: c.heat === "RIFT" ? 3 : 2, teams: [c.team], games: [],
+          flavor: c.point === "WINDOW" ? "course" : c.gm ? "frontOffice" : "staff", facts: teamFacts(c.team, records),
+        });
+        leaked.add(String(c.team));
+      }
       // The trade deadline: every team whose GM and coach are still split after the last games before it.
       if (deadline !== null) {
         const d = deadline;
@@ -242,6 +280,8 @@ export function createStaffBeat(league: LeagueIndex, seats: readonly StaffSeat[]
       coordinatorChanges = new Set();
       rifts = [];
       courseLeaks = [];
+      meetingClashes = [];
+      courseTurns = [];
       deadline = null;
       return { always, ranked, fill };
     },

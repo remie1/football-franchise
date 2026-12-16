@@ -772,6 +772,102 @@
       "punchy": [
         "Deadline divide on the {team} staff"
       ]
+    },
+    "LEAK.gmOnStaff": {
+      "straight": [
+        "Sources: {teamCity} general manager unhappy with his {target}"
+      ],
+      "punchy": [
+        "Front office cooling on the {team} {target}, sources say"
+      ]
+    },
+    "LEAK.staffOnGm": {
+      "straight": [
+        "Sources: {teamCity} {holder} frustrated with the front office"
+      ],
+      "punchy": [
+        "{team} {holder} at odds with the front office, sources say"
+      ]
+    },
+    "RIFT.gmOnStaff": {
+      "straight": [
+        "{teamCity} general manager and {target} fall out, sources say"
+      ],
+      "punchy": [
+        "Rift between the {team} front office and its {target}"
+      ]
+    },
+    "RIFT.staffOnGm": {
+      "straight": [
+        "{teamCity} {holder} and general manager fall out, sources say"
+      ],
+      "punchy": [
+        "Rift between the {team} {holder} and the front office"
+      ]
+    },
+    "COURSE_SET": {
+      "straight": [
+        "{teamCity} sets a new course for next season"
+      ],
+      "punchy": [
+        "New direction in {teamCity}"
+      ]
+    },
+    "COURSE_SET.rebuild": {
+      "straight": [
+        "{teamCity} front office turns to a rebuild"
+      ],
+      "punchy": [
+        "Rebuild time for the {team}"
+      ]
+    },
+    "COURSE_SET.contend": {
+      "straight": [
+        "{teamCity} front office says the window is open"
+      ],
+      "punchy": [
+        "All in: the {team} go for it next season"
+      ]
+    },
+    "COURSE_SET.retool": {
+      "straight": [
+        "{teamCity} front office plans a retool, not a teardown"
+      ],
+      "punchy": [
+        "Retool, not rebuild, for the {team}"
+      ]
+    },
+    "MEETING_LEAK": {
+      "straight": [
+        "Sources: heated words at the {teamCity} season review"
+      ],
+      "punchy": [
+        "Tempers flare at the {team} season review"
+      ]
+    },
+    "MEETING_LEAK.course": {
+      "straight": [
+        "Sources: {teamCity} staff split on rebuild or reload"
+      ],
+      "punchy": [
+        "{team} brass can't agree on the way forward"
+      ]
+    },
+    "MEETING_LEAK.frontOffice": {
+      "straight": [
+        "Sources: {teamCity} general manager and coaches clash at the season review"
+      ],
+      "punchy": [
+        "Front office and coaches at odds in {teamCity}"
+      ]
+    },
+    "MEETING_LEAK.staff": {
+      "straight": [
+        "Sources: {teamCity} coordinators clash at the season review"
+      ],
+      "punchy": [
+        "Coaches' room heats up in {teamCity}"
+      ]
     }
   }
 }
