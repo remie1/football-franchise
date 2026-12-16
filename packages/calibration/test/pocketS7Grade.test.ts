@@ -4,12 +4,12 @@
  * file's step-7 view reads it.
  *
  *  1. The readers: "never rises" under both answers, the replay compare on the record's own keys (an extra
- *     field passes, a changed s6 value faults), the placeholders FL3 files.
+ *     field passes, a changed s6 value faults), the rows FL3 filed in AM-21's own words.
  *  2. One grading: the three pressure clauses with the one-roll order beside, the probes the filing
  *     grades, the added probe readings, the structural clauses (X3, the mirror, the information arms), the
  *     bench, the ledger, the guard (J0 against H0 graded, others unguarded).
  *  3. The faults the grading reads: a proof's fold fault, the realized-registration z, X3, JFE and JFT,
- *     S-25 under both readings, H0's replay and S-8'.
+ *     S-25 under #423's answer as AM-20 files it (A2), H0's replay and S-8'.
  *  4. One seed set (reported, never graded) and an arm that did not play.
  *  5. The report's shape.
  */
@@ -25,7 +25,7 @@ import {
   renderStep7Report,
   replayFieldsDifferingOnRecordKeys,
   ROW_RULE_LABEL,
-  S7_FL3_PLACEHOLDERS,
+  S7_FL3_FILED,
   S7_PROBES,
   step7SummaryLines,
   STEP7_CLOCK_LABEL,
@@ -51,7 +51,7 @@ const guard = (answers: Partial<Step7Guard["answers"]> = {}): Step7Guard => ({
   lines: { zLeague: g.rule.zLeague, zClass: g.rule.zClass, zSetSE0: g.rule.zSetSE0 },
   classify: g.classify,
   skipEqualDials: g.rule.skipEqualDials === true,
-  answers: { neverRises: "TWO_SE", stepUpSack: "LITERAL", tackleBox: "ONE_RATING", grounding: "CALL", guessTick: "TO_THE_TENTH", ...answers },
+  answers: { neverRises: "TWO_SE", stepUpSack: "A2", tackleBox: "ONE_RATING", grounding: "CALL", guessTick: "TO_THE_TENTH", ...answers },
 });
 
 /** Step 6's record of H0: the synthetic H0 record without step 7's own folds, as step 6 committed it. */
@@ -108,9 +108,19 @@ describe("ADR-089 step 7: the readers", () => {
     expect(replayFieldsDifferingOnRecordKeys(lacking, record, "gen")).toContain("s5");
   });
 
-  it("names what FL3 files", () => {
-    expect(Object.keys(S7_FL3_PLACEHOLDERS)).toEqual(["stepUpSack", "boxFeelRow", "groundingFlagsRow"]);
-    expect(S7_PROBES.filter((p) => p.placeholder !== undefined).map((p) => p.id)).toEqual(["JF5/JF4 sacks+grounding", "JF7/JF6 sacks+grounding", "JF9/JF8 sacks+grounding", "JF11/JF10 box feel"]);
+  it("names what FL3 filed: #423's answer A2, and the two rows in AM-21's own words", () => {
+    expect(Object.keys(S7_FL3_FILED)).toEqual(["stepUpSack", "boxFeelRow", "groundingFlagsRow"]);
+    expect(S7_FL3_FILED.stepUpSack).toMatch(/^AM-20 rule\.answers\.stepUpSack A2 /);
+    expect(S7_FL3_FILED.boxFeelRow).toContain("grounding flags per 100 dropbacks");
+    expect(S7_FL3_FILED.boxFeelRow).toContain("JF5 against JF4 under ONE_RATING");
+    expect(S7_FL3_FILED.groundingFlagsRow).toContain("sacks alone beside");
+    // No probe is a placeholder any more; the grounding flags alone are printed, never graded.
+    expect(S7_PROBES.some((p) => (p as { placeholder?: unknown }).placeholder !== undefined)).toBe(false);
+    expect(S7_PROBES.filter((p) => p.rule === "PRINTED").map((p) => p.id)).toEqual(["JF7/JF6 grounding", "JF9/JF8 grounding"]);
+    expect(S7_PROBES.filter((p) => p.tackleBox !== undefined).map((p) => [p.id, p.tackleBox])).toEqual([
+      ["JF5/JF4 box feel", "ONE_RATING"],
+      ["JF11/JF10 box feel", "TWO_JUDGMENTS"],
+    ]);
   });
 });
 
@@ -162,12 +172,19 @@ describe("ADR-089 step 7: one grading", () => {
     expect(s.outcome.faults.some((f) => f.startsWith("s7.falsifiers"))).toBe(false);
   });
 
-  it("grades the added probes by their rule and leaves the placeholders ungraded", () => {
+  it("grades the added probes by their rule, the rows FL3 filed among them; the grounding flags alone are printed, and the box-feel row is read under the owner's tackle-box answer alone", () => {
     const p = (id: string) => s.probes.find((x) => x.id === id)!;
     expect(p("J22/J21 sacks").verdict).toBe("PASS");
     expect(p("J24/J0 early").verdict).toBe("FAIL");
-    expect(p("JF11/JF10 box feel").verdict).toBe("REPORTED");
-    expect(p("JF5/JF4 sacks+grounding").values.join(" ")).toContain("not filed");
+    // Equal arms: a never-rises row passes at 0.
+    expect(p("JF5/JF4 sacks+grounding").verdict).toBe("PASS");
+    expect(p("JF7/JF6 sacks+grounding").verdict).toBe("PASS");
+    expect(p("JF5/JF4 sacks+grounding").values.join(" ")).toContain("sacks alone beside");
+    expect(p("JF5/JF4 box feel").verdict).toBe("PASS");
+    expect(p("JF7/JF6 grounding").verdict).toBe("REPORTED");
+    expect(p("JF9/JF8 grounding").verdict).toBe("REPORTED");
+    // Under ONE_RATING the TWO_JUDGMENTS row is not read.
+    expect(s.probes.find((x) => x.id === "JF11/JF10 box feel")).toBeUndefined();
     expect(p("J22/J21 sacks").values.join(" ")).toContain("rule.answers.neverRises TWO_SE");
   });
 
@@ -217,7 +234,7 @@ describe("ADR-089 step 7: the faults the grading reads", () => {
     expect(s.proofs.find((p) => p.id === "proof:x3-permutation")?.verdict).toBe("FAIL");
   });
 
-  it("reads S-25 literally or against the base's own, by the answer", () => {
+  it("reads S-25 by #423's answer as AM-20 files it (A2): sacks after a step-up per 100 step-ups against H0's within two SEs, the literal count printed on every arm", () => {
     const m = played();
     onRecord7(m, "J5", (r) => {
       (r.s7.gen as { stepUp: unknown }).stepUp = { plays: 100, stepUps: 80, sackedAfter: 20, onClock: 3, onHorizon: 17 };
@@ -225,8 +242,19 @@ describe("ADR-089 step 7: the faults the grading reads", () => {
     onRecord7(m, "H0", (r) => {
       (r.s7.gen as { stepUp: unknown }).stepUp = { plays: 100, stepUps: 80, sackedAfter: 20, onClock: 3, onHorizon: 17 };
     });
-    expect(clause(gradeOf(m, {}, { stepUpSack: "LITERAL" }), "s7.stepUpSack").verdict).toBe("FAIL");
-    expect(clause(gradeOf(m, {}, { stepUpSack: "NO_MORE_THAN_BASE" }), "s7.stepUpSack").verdict).toBe("PASS");
+    const same = gradeOf(m);
+    // Sacks after a step-up on the horizon and on the clock are not by themselves a fault under A2.
+    expect(clause(same, "s7.stepUpSack").verdict).toBe("PASS");
+    const lines = clause(same, "s7.stepUpSack").values.join("\n");
+    expect(lines).toContain("S-25 read by #423's answer as AM-20 files it (A2: ");
+    expect(lines).toContain("the literal count, by route: J5 set 1 gen: 20 sack(s) after a step-up in 80 step-ups, 17 on the horizon and 3 on the clock");
+    // J5 well above H0 (60 against 20 in 80) fails by more than two SEs.
+    onRecord7(m, "J5", (r) => {
+      (r.s7.gen as { stepUp: unknown }).stepUp = { plays: 100, stepUps: 80, sackedAfter: 60, onClock: 10, onHorizon: 50 };
+    });
+    const worse = gradeOf(m);
+    expect(clause(worse, "s7.stepUpSack").verdict).toBe("FAIL");
+    expect(worse.outcome.faults.some((f) => f.startsWith("S-25: ") && f.includes("J5 set 1 gen: sacks after a step-up 75.0") && f.includes("(more than two SE)"))).toBe(true);
   });
 
   it("faults H0 when its s6 differs from step 6's record, and when no record is there", () => {
@@ -306,8 +334,9 @@ describe("ADR-089 step 7: the report", () => {
     expect(text.indexOf("## Expected signs")).toBeLessThan(text.indexOf("## The clauses"));
   });
 
-  it("names what waits for FL3 and prints the summary", () => {
-    expect(text).toContain("## What waits for FL3");
+  it("names what FL3 filed for the rows the harness read as placeholders before it, and prints the summary", () => {
+    expect(text).toContain("## What FL3 filed for the rows this harness read as placeholders before it");
+    expect(text).not.toContain("## What waits for FL3");
     expect(text).toContain("#423");
     expect(step7SummaryLines(s)[0]).toContain("ADR-089 step 7:");
   });

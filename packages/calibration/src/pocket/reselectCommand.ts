@@ -18,10 +18,11 @@ import { binCountProblems, nearTiesOf, reselect, reselectionProblems, type RePoi
  * after the independent checks that its record, K.10, names; the view was then `fnv1a:81f0dee9`.
  * AM-15 to AM-17, filed before step 7 (Appendix K, K.11 to K.13), are in it too, so the view was then
  * `fnv1a:d4b6ff39`, AM-1 to AM-17; AM-18 and AM-19, the relocated 5b's readings and its guard, filed
- * before step 7 (K.14 and K.15), are in it as well: this is the view at `fnv1a:b20024b5`, AM-1 to
- * AM-19.
+ * before step 7 (K.14 and K.15), are in it as well, so the view was then `fnv1a:b20024b5`, AM-1 to
+ * AM-19; AM-20 and AM-21, step 7's readings, filed before step 7 (K.16 and K.17, FL3), are in it too:
+ * this is the view at `fnv1a:a5112c3f`, AM-1 to AM-21.
  */
-export const RESELECT_VIEW_PIN = "fnv1a:b20024b5";
+export const RESELECT_VIEW_PIN = "fnv1a:a5112c3f";
 
 export interface ReselectInput {
   readonly points: readonly RePoint[];

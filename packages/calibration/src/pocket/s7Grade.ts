@@ -25,9 +25,10 @@
  * records; SEs are binomial on the counts the records carry (INFERRED), labeled "independent-arm SE,
  * conservative for arms on the same seeds" on a difference.
  *
- * FL3 has not filed AM-20 and AM-21 in this build. Every value that waits for it is a named placeholder
- * (`S7_FL3_PLACEHOLDERS`, `step7.ts`'s preflight refuses on them): the answer #423 files for S-25, the
- * box-feel row's definition, and the sacks-plus-grounding row's.
+ * FL3 filed AM-20 and AM-21. The three values this harness read as placeholders before it are read as
+ * filed (`S7_FL3_FILED`; the Orchestrator's rulings of 2026-12-16): #423's answer for S-25 (AM-20
+ * `rule.answers.stepUpSack`, A2), and the box-feel row and the sacks-plus-grounding row in AM-21
+ * `probes`' own words.
  */
 import { canonicalise } from "../harness/digest.js";
 import type { AmendmentsFile, BaseMap, GuardRule } from "./amendments.js";
@@ -65,17 +66,26 @@ export const FLUSHED_COUNT_LABEL = "rusher got close, or flushed";
 
 /** AM-20 `rule.answers.neverRises`: how a "never rises" reading is graded. */
 export type NeverRises = "TWO_SE" | "AS_FILED";
-/** The two ways S-25 can read the base's own sacks after a step-up (#423; FL3 files the answer in AM-20 `rule.answers.stepUpSack`; the key and its two words are this build's, flagged in the report). */
-export type StepUpSackReading = "LITERAL" | "NO_MORE_THAN_BASE";
+/**
+ * How S-25 (`s7.stepUpSack`) reads the sacks after a step-up: AM-20 `rule.answers.stepUpSack`, filed at FL3
+ * as `A2` (the Orchestrator's reading, CHOSEN and shown in `rule.shown.stepUpSack`; #423's card was not
+ * answered). A2 is option A, the structural check of the walk on every arm that carries stepUpSizing,
+ * with the graded reading that sacks after a step-up never rise against H0's: each arm's sacks after a
+ * step-up per 100 step-ups may not exceed H0's by more than two independent-arm SEs, and the literal
+ * count, on the horizon and on the clock, is printed on every arm. A sack after a step-up is not by
+ * itself a fault.
+ */
+export type StepUpSackReading = "A2";
 
 /**
- * What waits for FL3, named: the gate's item 4 reads the answer, and `step7.ts`'s preflight refuses
- * while any of these is unfiled (a value here is a placeholder the grader prints as "not filed").
+ * What FL3 filed for the three values this harness read as placeholders before it (the Orchestrator's
+ * rulings of 2026-12-16): #423's answer for S-25, and the two rows AM-21 `probes` defines in its own
+ * words. The report prints them beside the rows that read them.
  */
-export const S7_FL3_PLACEHOLDERS = Object.freeze({
-  stepUpSack: "#423's answer on how S-25 reads the base's own sacks after a step-up (AM-20 rule.answers.stepUpSack: LITERAL or NO_MORE_THAN_BASE)",
-  boxFeelRow: "the box-feel row's definition (AM-21 rows; read here as the share of hemmed-in plays the quarterback felt INSIDE)",
-  groundingFlagsRow: "the sacks-plus-grounding-flags row's definition (AM-21 rows; read here as sacks plus FOULs (CALL) or wrong throwaways counted (COUNT), per 100 dropbacks)",
+export const S7_FL3_FILED = Object.freeze({
+  stepUpSack: "AM-20 rule.answers.stepUpSack A2 (the Orchestrator's reading, CHOSEN and shown; #423's card was not answered): S-25 holds each arm's sacks after a step-up per 100 step-ups to H0's within two independent-arm SEs, with the literal count on the horizon and on the clock printed on every arm",
+  boxFeelRow: "the box-feel row (AM-21 readings.probes): grounding flags per 100 dropbacks (under COUNT, counted wrong throwaways) never rising, on JF5 against JF4 under ONE_RATING and on JF11 against JF10 under TWO_JUDGMENTS",
+  groundingFlagsRow: "the sacks plus grounding flags row (AM-21 readings.probes): sacks plus grounding flags per 100 dropbacks (under COUNT, sacks plus counted wrong throwaways) never rising, sacks alone beside, on JF5 against JF4 and JF7 against JF6",
 } as const);
 
 /** The recipe a step-7 arm's record carries. */
@@ -171,7 +181,8 @@ export interface Step7Sections {
   readonly equality: readonly string[];
   readonly expected: readonly string[];
   readonly counts: readonly string[];
-  readonly placeholders: readonly string[];
+  /** What FL3 filed for the values this harness read as placeholders before it (`S7_FL3_FILED`). */
+  readonly filed: readonly string[];
   readonly waits: readonly string[];
   readonly outcome: Step7Outcome;
 }
@@ -252,18 +263,20 @@ export const earlyShareOf: Metric = (r, l) => {
   const v = m7?.frontSide?.EARLY;
   return { value: typeof v === "number" ? v : null, se: null, ...(m7?.frontSide?.n === undefined ? {} : { n: m7.frontSide.n }) };
 };
-/** Sacks plus grounding flags per 100 dropbacks (placeholder row: `S7_FL3_PLACEHOLDERS.groundingFlagsRow`). */
-export const sacksPlusGrounding: Metric = (r, l) => {
+/** Grounding flags by AM-21's grounding answer: under CALL the flags thrown (a FOUL the officials saw), under COUNT the wrong throwaways counted. */
+const groundingFlagsOf = (r: Step7Record, l: League, grounding: string): number => {
   const g = own(r, l).feel.grounding;
-  const flags = g.fouls > 0 ? g.fouls : g.wrongThrowaways;
-  const n = r.report.sacks[l].dropbacks;
-  return rated(per100(r.report.sacks[l].sacks + flags, n), n);
+  return grounding === "COUNT" ? g.wrongThrowaways : g.flagged;
 };
-/** The box-feel row (placeholder: `S7_FL3_PLACEHOLDERS.boxFeelRow`): hemmed-in plays felt INSIDE, in percent. */
-export const boxFeelRow: Metric = (r, l) => {
-  const h = own(r, l).feel.hemmed;
-  const felt = h.felt.INSIDE + h.felt.OUTSIDE;
-  return rated(per100(h.felt.INSIDE, felt), felt);
+/** The sacks plus grounding flags row (`S7_FL3_FILED.groundingFlagsRow`): sacks plus grounding flags per 100 dropbacks. */
+export const sacksPlusGroundingUnder = (grounding: string): Metric => (r, l) => {
+  const n = r.report.sacks[l].dropbacks;
+  return rated(per100(r.report.sacks[l].sacks + groundingFlagsOf(r, l, grounding), n), n);
+};
+/** The box-feel row (`S7_FL3_FILED.boxFeelRow`): grounding flags per 100 dropbacks. */
+export const groundingFlagsUnder = (grounding: string): Metric => (r, l) => {
+  const n = r.report.sacks[l].dropbacks;
+  return rated(per100(groundingFlagsOf(r, l, grounding), n), n);
 };
 
 /** The proofs of step 6 that every step-7 arm is read for (S-14 on every league arm, the agreement fold). */
@@ -331,10 +344,16 @@ interface ProbeDef {
   readonly hi: string;
   readonly lo: string;
   readonly metric: Metric;
-  readonly rule: "NEVER_RISES" | "RISES" | "FALLS";
+  /** A row that reads grounding flags: its metric under AM-21's grounding answer (`metric` is CALL's). */
+  readonly byGrounding?: (grounding: string) => Metric;
+  readonly rule: "NEVER_RISES" | "RISES" | "FALLS" | "PRINTED";
   readonly expected: string;
-  /** Needs a placeholder FL3 files (the row is printed "not filed"). */
-  readonly placeholder?: keyof typeof S7_FL3_PLACEHOLDERS;
+  /** The definition FL3 filed for the row (`S7_FL3_FILED`), printed beside it. */
+  readonly filedAs?: keyof typeof S7_FL3_FILED;
+  /** Read only under this tackle-box answer (AM-21: the box-feel row's pair). */
+  readonly tackleBox?: string;
+  /** Sacks alone printed beside (AM-21: beside the sacks plus grounding flags row). */
+  readonly sacksBeside?: true;
 }
 
 /** The readings AM-20 `probes` and AM-21 `probes` add to the filed clauses, each against its own base. */
@@ -350,10 +369,12 @@ export const S7_PROBES: readonly ProbeDef[] = Object.freeze([
   { id: "J12/J11 throwaway", what: "J12 against J11 raises the THROWAWAY share of :contact picks (own output)", hi: "J12", lo: "J11", metric: throwawayContactShare, rule: "RISES", expected: "rises" },
   { id: "J16/J15 fight", what: "J16 against J15 raises the FIGHT share of :contact picks (own output)", hi: "J16", lo: "J15", metric: fightShare, rule: "RISES", expected: "rises" },
   { id: "J18/J17 fight", what: "J18 against J17 raises the FIGHT share of :contact picks (own output)", hi: "J18", lo: "J17", metric: fightShare, rule: "RISES", expected: "rises" },
-  { id: "JF5/JF4 sacks+grounding", what: "JF5 against JF4, sacks plus grounding flags, never rises", hi: "JF5", lo: "JF4", metric: sacksPlusGrounding, rule: "NEVER_RISES", expected: "either way", placeholder: "groundingFlagsRow" },
-  { id: "JF7/JF6 sacks+grounding", what: "JF7 against JF6, sacks plus grounding flags, never rises", hi: "JF7", lo: "JF6", metric: sacksPlusGrounding, rule: "NEVER_RISES", expected: "falls", placeholder: "groundingFlagsRow" },
-  { id: "JF9/JF8 sacks+grounding", what: "JF9 against JF8, sacks plus grounding flags, never rises", hi: "JF9", lo: "JF8", metric: sacksPlusGrounding, rule: "NEVER_RISES", expected: "not filed (no sign in AM-21's drafts)", placeholder: "groundingFlagsRow" },
-  { id: "JF11/JF10 box feel", what: "JF11 against JF10, the box-feel row, falls", hi: "JF11", lo: "JF10", metric: boxFeelRow, rule: "FALLS", expected: "falls", placeholder: "boxFeelRow" },
+  { id: "JF5/JF4 sacks+grounding", what: "JF5 against JF4, sacks plus grounding flags per dropback never rise", hi: "JF5", lo: "JF4", metric: sacksPlusGroundingUnder("CALL"), byGrounding: sacksPlusGroundingUnder, rule: "NEVER_RISES", expected: "either way", filedAs: "groundingFlagsRow", sacksBeside: true },
+  { id: "JF7/JF6 sacks+grounding", what: "JF7 against JF6, sacks plus grounding flags per dropback never rise", hi: "JF7", lo: "JF6", metric: sacksPlusGroundingUnder("CALL"), byGrounding: sacksPlusGroundingUnder, rule: "NEVER_RISES", expected: "falls", filedAs: "groundingFlagsRow", sacksBeside: true },
+  { id: "JF7/JF6 grounding", what: "JF7 against JF6, grounding flags alone, printed with their direction and not graded", hi: "JF7", lo: "JF6", metric: groundingFlagsUnder("CALL"), byGrounding: groundingFlagsUnder, rule: "PRINTED", expected: "may rise (AM-20 readings.expected: few, printed apart)" },
+  { id: "JF9/JF8 grounding", what: "JF9 against JF8, grounding flags, printed and not graded", hi: "JF9", lo: "JF8", metric: groundingFlagsUnder("CALL"), byGrounding: groundingFlagsUnder, rule: "PRINTED", expected: "none filed (they differ by chance alone, AM-21 readings.probes)" },
+  { id: "JF5/JF4 box feel", what: "JF5 against JF4, the box-feel row: grounding flags never rise (under ONE_RATING)", hi: "JF5", lo: "JF4", metric: groundingFlagsUnder("CALL"), byGrounding: groundingFlagsUnder, rule: "NEVER_RISES", expected: "falls", filedAs: "boxFeelRow", tackleBox: "ONE_RATING" },
+  { id: "JF11/JF10 box feel", what: "JF11 against JF10, the box-feel row: grounding flags never rise (under TWO_JUDGMENTS)", hi: "JF11", lo: "JF10", metric: groundingFlagsUnder("CALL"), byGrounding: groundingFlagsUnder, rule: "NEVER_RISES", expected: "falls", filedAs: "boxFeelRow", tackleBox: "TWO_JUDGMENTS" },
 ]);
 
 export function gradeStep7(x: GradeStep7Inputs): Step7Grade {
@@ -457,6 +478,8 @@ export function gradeStep7(x: GradeStep7Inputs): Step7Grade {
     return leagueIds.filter((id) => sets.some((s) => LEAGUES.some((l) => (lg(id, s)?.s7[l].checked[proof] ?? 0) > 0)));
   };
   const proofProblems = new Map<string, string[]>();
+  /** S-25's literal count, by route, on every arm (A2 prints it; it decides nothing). */
+  const stepUpLiteral: string[] = [];
   for (const p of S7_PROOF_IDS) {
     let checked = 0;
     const problems: string[] = [];
@@ -472,8 +495,9 @@ export function gradeStep7(x: GradeStep7Inputs): Step7Grade {
       }
     }
     if (p === "S-25") {
-      // The step-up tally is read by #423's answer. LITERAL: any sack after a step-up on the horizon or the clock is a fault.
-      // NO_MORE_THAN_BASE: such sacks per step-up play may not exceed H0's by more than two independent-arm SEs.
+      // The step-up tally is read by #423's answer as AM-20 files it (A2, S7_FL3_FILED.stepUpSack): such sacks per 100
+      // step-ups may not exceed H0's by more than two independent-arm SEs; the literal count is printed on every arm, and a
+      // sack after a step-up on the horizon or the clock is not by itself a fault.
       const base = (l: League, s: SeedSet): Reading => {
         const h = lg("H0", s)?.s7[l].stepUp;
         return h === undefined ? { value: null, se: null } : rated(per100(h.sackedAfter, h.stepUps), h.stepUps);
@@ -484,10 +508,8 @@ export function gradeStep7(x: GradeStep7Inputs): Step7Grade {
           if (r === undefined) continue;
           for (const l of LEAGUES) {
             const t = r.s7[l].stepUp;
-            checked += 0;
-            if (guard.answers.stepUpSack === "LITERAL") {
-              if (t.onClock + t.onHorizon > 0 && id !== "H0") problems.push(`${id} set ${String(s)} ${l}: ${String(t.onClock)} sack(s) after a step-up on the clock and ${String(t.onHorizon)} on the horizon`);
-            } else if (id !== "H0") {
+            stepUpLiteral.push(`${id} set ${String(s)} ${l}: ${String(t.sackedAfter)} sack(s) after a step-up in ${String(t.stepUps)} step-ups, ${String(t.onHorizon)} on the horizon and ${String(t.onClock)} on the clock`);
+            if (id !== "H0") {
               const mine = rated(per100(t.sackedAfter, t.stepUps), t.stepUps);
               const b = base(l, s);
               const d = minus(mine, b);
@@ -760,7 +782,7 @@ export function gradeStep7(x: GradeStep7Inputs): Step7Grade {
   const armsWith = (proof: keyof typeof S7_PROOFS): string[] => armsBinding(proof);
   structural("s7.oneSlide", armsWith("S-23"), proofProblems.get("S-23"), "S-23 on every arm with the slide");
   structural("s7.sidestepEligibility", armsWith("S-24"), proofProblems.get("S-24"), "S-24 on every arm with SIDESTEP");
-  structural("s7.stepUpSack", leagueIds, proofProblems.get("S-25"), `S-25 read by #423's answer (${guard.answers.stepUpSack}; ${S7_FL3_PLACEHOLDERS.stepUpSack}); the tally is on every arm`);
+  structural("s7.stepUpSack", leagueIds, proofProblems.get("S-25"), [`S-25 read by #423's answer as AM-20 files it (${guard.answers.stepUpSack}: ${S7_FL3_FILED.stepUpSack}); the tally is on every arm`, ...stepUpLiteral.map((x) => `the literal count, by route: ${x}`)]);
   structural("s7.alarmMix", armsWith("S-26"), proofProblems.get("S-26"), alarmMixLines(leagueIds, lg, graded));
   structural("s7.contactBranches", armsWith("S-27"), proofProblems.get("S-27"), contactLines(leagueIds, lg, graded));
   structural("s7.x3", ["J0"], x3Problems, x3Lines.length === 0 ? "the X3 shadow check on J0's own streams" : x3Lines);
@@ -830,34 +852,37 @@ export function gradeStep7(x: GradeStep7Inputs): Step7Grade {
 
   // --- the added probe readings (AM-20 and AM-21), graded by their rules ------------------------------------------------
   for (const def of S7_PROBES) {
+    if (def.tackleBox !== undefined && def.tackleBox !== guard.answers.tackleBox) continue;
     const arms = [def.hi, def.lo];
-    if (def.placeholder !== undefined) {
-      probes.push({ id: def.id, kind: "graded", arms, filed: def.what, values: [`not filed: ${S7_FL3_PLACEHOLDERS[def.placeholder]}`, `expected: ${def.expected}`], verdict: played(arms) ? "REPORTED" : "NOT PLAYED" });
-      if (!played(arms)) continue;
-    }
+    const kind = def.rule === "PRINTED" ? "reported" : "graded";
     if (!played(arms)) {
-      probes.push({ id: def.id, kind: "graded", arms, filed: def.what, values: [`not played: ${arms.filter((a) => sets.some((s) => at(a, s) === undefined)).join(", ")}`], verdict: "NOT PLAYED" });
+      probes.push({ id: def.id, kind, arms, filed: def.what, values: [`not played: ${arms.filter((a) => sets.some((s) => at(a, s) === undefined)).join(", ")}`], verdict: "NOT PLAYED" });
       continue;
     }
-    const d = between(def.hi, def.lo, def.metric);
+    const d = between(def.hi, def.lo, def.byGrounding?.(guard.answers.grounding) ?? def.metric);
     const passes = (s: SeedSet): boolean => {
       const r = d(s, "gen");
       if (def.rule === "NEVER_RISES") return !neverRisesFails(r, rule);
       return def.rule === "RISES" ? sign(r.value) > 0 : sign(r.value) < 0;
     };
     const values = sets.flatMap((s) => LEAGUES.map((l) => `${l} set ${String(s)} ${num(d(s, l).value)} (SE ${num(d(s, l).se)}; ${INDEPENDENT_SE_LABEL})`));
+    if (def.filedAs !== undefined) values.push(`as filed: ${S7_FL3_FILED[def.filedAs]} (grounding ${guard.answers.grounding})`);
+    if (def.sacksBeside === true) {
+      const sacks = between(def.hi, def.lo, sackRate);
+      values.push(`sacks alone beside: ${sets.flatMap((s) => LEAGUES.map((l) => `${l} set ${String(s)} ${num(sacks(s, l).value)}`)).join(", ")}`);
+    }
     if (def.rule === "NEVER_RISES") values.push(`graded by rule.answers.neverRises ${rule}; point-estimate verdict beside: ${sets.map((s) => `set ${String(s)} gen ${(d(s, "gen").value ?? 1) > 0 ? "rises" : "does not rise"}`).join(", ")}; a true move of 0 fails about half the time on the point estimate (INFERRED)`);
     values.push(`expected: ${def.expected} (AM-20 readings.expected, deciding nothing)`);
     const flat = d(graded, "flat").value;
     const gen = d(graded, "gen").value;
     let verdict: Step7Verdict = "REPORTED";
-    if (oneSet === undefined && def.placeholder === undefined) {
+    if (oneSet === undefined && def.rule !== "PRINTED") {
       verdict = verdictWord(passes(graded), sets.includes(2) && graded !== 2 ? passes(2) : undefined);
       if (isFail(verdict)) misses.push(`s7.probe ${def.id}: gen set ${String(graded)} ${num(gen)} (${def.what})`);
       if (verdict === "PASS (split)") splits.push(`s7.probe ${def.id}: gen set 2 ${num(d(2, "gen").value)} fails ${def.what}`);
       if (sign(flat) !== 0 && sign(gen) !== 0 && sign(flat) !== sign(gen)) d6Misses.push(`s7.probe ${def.id}: flat ${dirWord(flat)} (${num(flat)}) against gen ${dirWord(gen)} (${num(gen)}), each against the probe's lower arm (D6; sent to the owner, the verdict stands)`);
     }
-    probes.push({ id: def.id, kind: "graded", arms, filed: def.what, values, verdict });
+    probes.push({ id: def.id, kind, arms, filed: def.what, values, verdict });
   }
 
   // --- counts beside the clauses -------------------------------------------------------------------------------------------
@@ -902,7 +927,6 @@ export function gradeStep7(x: GradeStep7Inputs): Step7Grade {
     "step 3's late-man check stays off step-7 streams (s7LateMan.ts)",
     "X3 is a shadow check on J0's own streams: the drawn CHECKs against calibration's restated look function and scheduler, once with the play's call and disguise and once permuted",
   );
-  for (const [k, v] of Object.entries(S7_FL3_PLACEHOLDERS)) waits.push(`FL3 files (placeholder ${k}): ${v}`);
 
   return {
     sections: {
@@ -916,7 +940,7 @@ export function gradeStep7(x: GradeStep7Inputs): Step7Grade {
       equality,
       expected: [...S7_EXPECTED],
       counts,
-      placeholders: Object.entries(S7_FL3_PLACEHOLDERS).map(([k, v]) => `${k}: ${v}`),
+      filed: Object.entries(S7_FL3_FILED).map(([k, v]) => `${k}: ${v}`),
       waits,
       outcome: { faults, breaches, misses, d6Misses, splits },
     },
@@ -1032,7 +1056,7 @@ export function renderStep7Report(grade: Step7Grade, header: Step7ReportHeader):
   lines.push(`pocket-1.s7 on the league and its bench arms, behind their switch, which nothing plays by default. Stamped beside every record: ${STEP7_CLOCK_LABEL}. Every pressure-keyed row reads the physical count, "${ROW_RULE_LABEL}", with the new count ("${NEW_COUNT_LABEL}") and the flushed count ("${FLUSHED_COUNT_LABEL}") beside it.`);
   lines.push("");
   lines.push(`- filing: ${header.filedDigest}; amendments at step 7: ${s.amendments.digest} (the guard ${s.amendments.guard}; the mirror ${s.amendments.mirror}; the readings ${s.amendments.readings.join(", ")})`);
-  lines.push(`- answers: neverRises ${s.amendments.answers.neverRises}; stepUpSack ${s.amendments.answers.stepUpSack} (#423, placeholder until FL3 files it); tackle box ${s.amendments.answers.tackleBox}; grounding ${s.amendments.answers.grounding}; guess on the tick ${s.amendments.answers.guessTick}`);
+  lines.push(`- answers: neverRises ${s.amendments.answers.neverRises}; stepUpSack ${s.amendments.answers.stepUpSack} (#423's answer as AM-20 files it, the Orchestrator's reading, shown); tackle box ${s.amendments.answers.tackleBox}; grounding ${s.amendments.answers.grounding}; guess on the tick ${s.amendments.answers.guessTick}`);
   lines.push(`- fingerprint: ${header.fingerprint}; commit: ${header.commits.join(", ")}; node ${header.node}; caller ${header.caller}; ${STEP7_CLOCK_LABEL}`);
   lines.push(`- PR #33: ${header.pr33}`);
   lines.push(`- what failed first: ${firstFailureOf7(o)}`);
@@ -1050,7 +1074,7 @@ export function renderStep7Report(grade: Step7Grade, header: Step7ReportHeader):
   section("The guard (AM-16)", s.guard.map((g) => `- ${g.arm} against ${g.against}, ${g.league}: ${g.verdict}${g.Z === null ? "" : ` (Z ${num(g.Z)})`}${g.lines.length === 0 ? "" : `\n${g.lines.map((x) => `  - ${x}`).join("\n")}`}`));
   section("Counts beside the clauses", s.counts.map((c) => `- ${c}`));
   section("Misses, D6 and splits (to the owner)", [...o.misses.map((m) => `- graded miss: ${m}`), ...o.d6Misses.map((m) => `- D6: ${m}`), ...o.splits.map((m) => `- split: ${m}`), ...o.breaches.map((b) => `- breach: ${b}`), ...o.faults.map((f) => `- build fault: ${f}`)]);
-  section("What waits for FL3 (named placeholders)", s.placeholders.map((p) => `- ${p}`));
+  section("What FL3 filed for the rows this harness read as placeholders before it", s.filed.map((p) => `- ${p}`));
   section("What this harness does not read (waits)", s.waits.map((w) => `- ${w}`));
   return `${lines.join("\n")}\n`;
 }

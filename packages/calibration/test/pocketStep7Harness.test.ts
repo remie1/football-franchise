@@ -15,12 +15,19 @@ import {
   planStep7,
   preflightStep7,
   preflightStep7Measure,
+  runStep7,
+  runStep7Digests,
+  STEP7_ONE_ROLL_ARM,
   step7GateState,
+  step7GateWaits,
+  step7HeldArmRefusal,
+  step7HeldArms,
   step7MeasureRefusal,
   step7OneRollOut,
   step7PinRefusal,
 } from "../src/pocket/step7.js";
-import { STEP7_RUN_IDS } from "../src/pocket/arms.js";
+import { STEP7_RUN_IDS, step7ArmsWith } from "../src/pocket/arms.js";
+import { RECOMMENDED_FEEL_OPTIONS } from "../src/pocket/rules.js";
 
 describe("step 7's plan", () => {
   it("takes every run id on both seed sets, in the run's order, and a shard takes every n-th", () => {
@@ -79,7 +86,10 @@ describe("step 7's closed writes and measuring flags", () => {
     const pre = preflightStep7Measure(filed, amendments);
     expect(pre.digest).toMatch(/^fnv1a:|^[0-9a-f]+/);
     expect(Object.keys(pre.step6Answers).length).toBeGreaterThan(0);
-    expect(() => preflightStep7(filed, amendments)).toThrow();
+    // Since FL3 the full preflight holds on the committed file too (AM-20 and AM-21 filed, the view pinned,
+    // the rows filed), and refuses a view whose pin is unset.
+    expect(preflightStep7(filed, amendments).feel).toEqual({ tackleBox: "ONE_RATING", grounding: "CALL", guessTick: "TO_THE_TENTH" });
+    expect(() => preflightStep7(filed, amendments, { pin: null })).toThrow(/not pinned/);
   });
 
 });
@@ -93,9 +103,10 @@ describe("step 7's preflight", () => {
     expect(() => preflightStep7(filed, amendments, { pin: null, rowsFiled: true })).toThrow();
   });
 
-  it("refuses while FL3 has not filed the two placeholder rows", () => {
-    expect(STEP7_ROWS_FILED).toBe(false);
-    expect(() => preflightStep7(filed, amendments, { pin: null })).toThrow();
+  it("FL3 filed the two rows the harness read as placeholders before it (STEP7_ROWS_FILED); with them unfiled it refuses by name", () => {
+    expect(STEP7_ROWS_FILED).toBe(true);
+    expect(() => preflightStep7(filed, amendments, { rowsFiled: false })).toThrow(/FL3 has not filed the box-feel row and the sacks-plus-grounding-flags row/);
+    expect(() => preflightStep7(filed, amendments)).not.toThrow();
   });
 });
 
@@ -105,5 +116,42 @@ describe("the hemmed-share fold", () => {
     expect(fold).toEqual({ dropbacks: 0, hemmedTicks: 0, noRoute: 0, byOutcome: {} });
     const s = hemmedShareSummary(fold);
     expect(JSON.stringify(s)).not.toMatch(/NaN|Infinity/);
+  });
+});
+
+describe("J10 held by name (the Orchestrator's ruling of 2026-12-16; plan §10.3 item 5 as changed then)", () => {
+  const filed = join(process.cwd(), FILED_PATH);
+  const amendments = join(process.cwd(), AMENDMENTS_PATH);
+
+  it("holds J10 alone while P13r or P21r is out, and nothing once both are lifted; its refusal names J10 and the petitions still out", () => {
+    expect(STEP7_ONE_ROLL_ARM).toBe("J10");
+    expect(step7HeldArms()).toEqual(["J10"]);
+    expect(step7HeldArms(["P21r"])).toEqual(["J10"]);
+    expect(step7HeldArms([])).toEqual([]);
+    const why = step7HeldArmRefusal("J10");
+    expect(why).toMatch(/^ADR-089 step 7: J10 is held by name, refused before anything plays: it waits on P13r and P21r /);
+    expect(why).toContain("its target is filed (K.16)");
+    expect(why).toContain("Every other arm may play");
+    expect(step7HeldArmRefusal("J10", ["P21r"])).toMatch(/it waits on P21r \(/);
+  });
+
+  it("the gate no longer waits on the one roll's petitions: a state open but for them opens", () => {
+    const st = step7GateState();
+    expect(st.oneRollOut).toEqual(["P13r", "P21r"]);
+    expect(step7GateWaits(st).some((w) => w.includes("P13r") || w.includes("P21r"))).toBe(false);
+  });
+
+  it("an --arms naming J10 is refused by name before the arms are built, after the gate and the preflight; --digests the same", () => {
+    const open = { ...step7GateState(), bundleAnswers: { guessTick: "TO_THE_TENTH", boxRating: "POCKET_FEEL", grounding: "CALL" }, s7Digest: "fnv1a:s7" } as const;
+    expect(step7GateWaits(open)).toEqual([]);
+    const base = { filedPath: filed, amendmentsPath: amendments, gate: open };
+    expect(() => runStep7({ ...base, arms: ["J0", "J10"], cacheParent: join(process.cwd(), "no-such-cache"), env: { fingerprint: "x", commit: "x", dirty: false, node: "x" }, committedDir: join(process.cwd(), "reports") })).toThrow(/^ADR-089 step 7: J10 is held by name, refused before anything plays: it waits on P13r and P21r /);
+    expect(() => runStep7Digests({ ...base, node: "x", arms: ["J10"] })).toThrow(/^ADR-089 step 7: J10 is held by name/);
+  });
+
+  it("the run leaves a held arm out of what it builds; with the one roll lifted J10 is built with the rest", () => {
+    const targets = { look: 50, oneRoll: 37 };
+    expect(step7ArmsWith(RECOMMENDED_FEEL_OPTIONS, targets, {}, [], ["J10"]).has("J10")).toBe(false);
+    expect(step7ArmsWith(RECOMMENDED_FEEL_OPTIONS, targets, {}, [], ["J10"]).has("J0")).toBe(true);
   });
 });

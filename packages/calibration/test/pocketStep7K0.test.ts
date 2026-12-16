@@ -16,13 +16,14 @@
  *     `--after-owner`), and a second `--step` is refused at every step, steps 0 to 4 included
  *     (ADR-089:4417).
  *  4. Step 7's gate (`step7.ts`) refuses before anything plays, naming every condition it waits for:
- *     in this build, since FL1 filed AM-15 to AM-17 (and FL2 AM-18 and AM-19), items 1 to 3 hold
- *     and items 4 (the pin, AM-20 and AM-21), 5 and 6 wait.
+ *     in this build, since FL3 filed AM-20 and AM-21 and set the pin, items 1 to 4 hold and items 5
+ *     (the bundle) and 6 (the recorded name) wait; J10 is held by name, not by the gate (ruling F,
+ *     the Orchestrator's ruling of 2026-12-16).
  *     On synthetic states it opens only when all six hold, for every option of each answer AM-20 and
  *     AM-21 file, so no answer is privileged, and each condition refuses alone, by name; on stand-in
  *     files (a step-6 record, a copy of the amendments file, a stand-in league) it reads what the
  *     files hold.
- *  5. The pins: `STEP7_AMENDMENTS_PIN` is null until FL3; the views at steps 0 to 6 digest as
+ *  5. The pins: `STEP7_AMENDMENTS_PIN` was null until FL3 and is the step-7 view since; the views at steps 0 to 6 digest as
  *     before (no entry filed before step 7 is in them); step 5b is still held by the owner's Wait.
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -74,6 +75,7 @@ import {
   P21_IN_CONTRACTS,
   pocketStepOf,
   POCKET_1_S7_DIGEST,
+  POCKET_1_S7_LOOK_TARGET,
   POCKET_1_S7_REFUSAL,
   POCKET_1_S7_RULES,
   readsStep6Facts,
@@ -155,7 +157,7 @@ const OPEN_VIEW: Step7ViewFacts = {
   goOn: { ts: GO_ON_AT, words: STEP7_GO_ON, answeredAt: GO_ON_AT, knownMisses: S6_MISSES },
   guard: STEP7_GUARD_ENTRY,
   mirror: STEP7_MIRROR_ENTRY,
-  firstHalf: { ownersWord: { ts: "2026-12-02T10:00:00Z", words: "a typed yes (a test's words)" }, answers: { neverRises: "TWO_SE", stepUpSack: "LITERAL" } },
+  firstHalf: { ownersWord: { ts: "2026-12-02T10:00:00Z", words: "a typed yes (a test's words)" }, answers: { neverRises: "TWO_SE", stepUpSack: "A2" } },
   secondHalf: {
     ownersWord: { ts: "2026-12-03T10:00:00Z", words: "a typed yes (a test's words)", cards: { tackleBox: { ts: "2026-12-03T09:00:00Z" }, grounding: { ts: "2026-12-03T09:00:10Z" } } },
     answers: SECOND_HALF,
@@ -178,9 +180,10 @@ const OPEN: Step7GateState = {
 };
 
 const PETITIONS_WAIT = (out: readonly string[]): string => `(5) ${out.join(", ")} lifted (each after the owner's typed yes, contracts-guardian's review and its contracts commit)`;
-const ONE_ROLL_WAIT = "(5) P13r, P21r lifted (J10's one roll, ruling F: each only on the owner's typed yes naming it, contracts-guardian's review and its contracts commit)";
 const BUNDLE_WAIT = "(5) the step-7 bundle (plan §3.2, K1), whose answer leaves (guessTick, boxRating, grounding) equal AM-21's answers";
 const RECORD_WAIT = "(6) pocket-1.s7 recorded (POCKET_1_S7_DIGEST is unset)";
+/** Since FL3 the pin is set, so a stand-in file's view (another digest) is named against it. */
+const PINNED_WAIT = (digest: string): string => `(4) the step-7 view of the amendments file as pinned: it digests to ${digest}, not STEP7_AMENDMENTS_PIN ${String(STEP7_AMENDMENTS_PIN)}; an amendment is append-only`;
 const PIN_WAIT = (digest: string): string => `(4) the step-7 view of the amendments file (${digest}) pinned: STEP7_AMENDMENTS_PIN is set when AM-20 and AM-21, step 7's readings, are filed (FL3)`;
 const LATER_ENTRY_WAITS: readonly string[] = [
   "(4) AM-18, the relocated 5b's readings, filed (FL2)",
@@ -271,7 +274,7 @@ function withFl1(j: Json & { entries: Json[] }, am15: Json = standIn15()): Json 
 function withFl2Fl3(j: Json & { entries: Json[] }, answers: Json = { ...SECOND_HALF }, am21Word: Json = {}): Json & { entries: Json[] } {
   j.entries.push(standInEntry("AM-18", { steps: ["7", "5b"] }));
   j.entries.push(standInGuard(j, "AM-19", ["5b"], AM19_BASES, AM19_EXTRA(j)));
-  j.entries.push(standInEntry("AM-20", { ownersWord: { ts: "2026-12-02T10:00:00Z", words: "a typed yes (a test's words)" }, rule: { answers: { neverRises: "TWO_SE", stepUpSack: "LITERAL" } } }));
+  j.entries.push(standInEntry("AM-20", { ownersWord: { ts: "2026-12-02T10:00:00Z", words: "a typed yes (a test's words)" }, rule: { answers: { neverRises: "TWO_SE", stepUpSack: "A2" } } }));
   j.entries.push(
     standInEntry("AM-21", {
       ownersWord: { ts: "2026-12-03T10:00:00Z", words: "a typed yes (a test's words)", cards: { tackleBox: { ts: "2026-12-03T09:00:00Z" }, grounding: { ts: "2026-12-03T09:00:10Z" } }, ...am21Word },
@@ -513,7 +516,7 @@ describe("--step 7, parsed, and a second --step refused at every step (plan §3.
 describe("step 7's gate in this build (plan §10.3), refusing before anything plays", () => {
   const st = step7GateState();
 
-  it("reads step 6's final record (no fault, no breach, eight graded misses), P19 with its A2, the step-7 view (AM-1 to AM-19 since FL2: the Go on with the eight misses as known, AM-16's guard, AM-17's mirror rule, and the relocated 5b's AM-18 and AM-19), the petitions and the bundle", () => {
+  it("reads step 6's final record (no fault, no breach, eight graded misses), P19 with its A2, the step-7 view (AM-1 to AM-21 since FL3: the Go on with the eight misses as known, AM-16's guard, AM-17's mirror rule, the relocated 5b's AM-18 and AM-19, and step 7's readings AM-20 and AM-21), the pin, the petitions and the bundle", () => {
     expect(STEP6_RECORDS_FINAL).toBe(true);
     expect(st.s6Final).toBe(true);
     expect(st.s6RecordProblem).toBeUndefined();
@@ -525,19 +528,24 @@ describe("step 7's gate in this build (plan §10.3), refusing before anything pl
     expect(st.amendmentsProblem).toBeUndefined();
     expect(st.viewDigest).toBe(amendmentsDigest(amendmentsAtStep(whole(), "7")));
     // Since FL1 the step-7 view is the whole file, and no longer step 6's view, AM-1 to AM-14: AM-1 to
-    // AM-17 until FL2 (fnv1a:d4b6ff39), and AM-1 to AM-19 since.
-    expect(st.viewDigest).toBe("fnv1a:b20024b5");
+    // AM-17 until FL2 (fnv1a:d4b6ff39), AM-1 to AM-19 until FL3 (fnv1a:b20024b5), and AM-1 to AM-21 since,
+    // pinned by FL3.
+    expect(st.viewDigest).toBe("fnv1a:a5112c3f");
     expect(st.viewDigest).toBe(AMENDMENTS_DIGEST);
     expect(st.viewDigest).not.toBe(STEP6_AMENDMENTS_PIN);
-    expect(st.viewPin).toBeNull();
-    expect(STEP7_AMENDMENTS_PIN).toBeNull();
+    expect(st.viewPin).toBe("fnv1a:a5112c3f");
+    expect(STEP7_AMENDMENTS_PIN).toBe(st.viewDigest);
     expect(st.view).toEqual({
-      ids: Array.from({ length: 19 }, (_, i) => `AM-${String(i + 1)}`),
+      ids: Array.from({ length: 21 }, (_, i) => `AM-${String(i + 1)}`),
       goOn: { ts: GO_ON_AT, words: "Go on", answeredAt: GO_ON_AT, knownMisses: S6_MISSES },
       guard: "AM-16",
       mirror: "AM-17",
+      firstHalf: { ownersWord: { ts: "2026-12-01T18:58:15Z", words: "Yes, make contracts edits P13, P14, P15 and P21" }, answers: { neverRises: "TWO_SE", stepUpSack: "A2" } },
+      secondHalf: st.view!.secondHalf,
       toFill: [],
     });
+    expect(st.view!.secondHalf!.answers).toEqual({ tackleBox: "ONE_RATING", grounding: "CALL", guessTick: "TO_THE_TENTH" });
+    expect((st.view!.secondHalf!.ownersWord as Json)["words"]).toBe("Yes, make contracts edits P10r, P19r, P22, P23 and P24.");
     // The lift put the first and second halves' petitions in; the one roll's two (P13r, P21r) are still out.
     expect(st.petitionsOut).toEqual([]);
     expect(st.oneRollOut).toEqual(["P13r", "P21r"]);
@@ -545,15 +553,10 @@ describe("step 7's gate in this build (plan §10.3), refusing before anything pl
     expect(st.s7Digest).toBeUndefined();
   });
 
-  it("since FL2 waits on item 4 (the pin, AM-20 and AM-21), item 5 (the petitions and the bundle) and item 6, each by name: items 1 to 3 hold, and AM-15 to AM-19 are read from the file", () => {
-    // AM-18 and AM-19 are filed (FL2), so the gate names only AM-20 and AM-21 of the later entries.
-    const waits = [
-      PIN_WAIT("fnv1a:b20024b5"),
-      ...LATER_ENTRY_WAITS.slice(2),
-      ONE_ROLL_WAIT,
-      BUNDLE_WAIT,
-      RECORD_WAIT,
-    ];
+  it("since FL3 waits on item 5 (the bundle) and item 6 (the recorded name) alone, each by name: items 1 to 4 hold, AM-15 to AM-21 are read from the file, and the one roll's petitions hold J10 by name, not the gate", () => {
+    // AM-20 and AM-21 are filed and the view pinned (FL3); the one roll's P13r and P21r hold J10 alone
+    // (the Orchestrator's ruling of 2026-12-16), so the gate does not name them.
+    const waits = [BUNDLE_WAIT, RECORD_WAIT];
     expect(step7GateWaits(st)).toEqual(waits);
     expect(step7GateRefusal(st)).toBe(refusalOf(waits));
   });
@@ -603,8 +606,9 @@ describe("step 7's gate on synthetic states (plan §10.3): it opens only when al
       }
       }
     }
-    expect(combos).toBe(32);
-    expect(STEP7_FIRST_HALF_ANSWERS).toEqual({ neverRises: ["TWO_SE", "AS_FILED"], stepUpSack: ["LITERAL", "NO_MORE_THAN_BASE"] });
+    // #423's answer is filed as A2 alone (the Orchestrator's reading, FL3), so the first half has two options, not four.
+    expect(combos).toBe(16);
+    expect(STEP7_FIRST_HALF_ANSWERS).toEqual({ neverRises: ["TWO_SE", "AS_FILED"], stepUpSack: ["A2"] });
     expect(STEP7_SECOND_HALF_ANSWERS).toEqual({ tackleBox: ["ONE_RATING", "TWO_JUDGMENTS"], grounding: ["CALL", "COUNT"], guessTick: ["TO_THE_TENTH", "AT_MOST_HALF"] });
     // The tackle box's answer builds the bundle's boxRating: pocketFeel for one rating, awareness for two judgments.
     expect(BOX_RATING_OF).toEqual({ ONE_RATING: "POCKET_FEEL", TWO_JUDGMENTS: "AWARENESS" });
@@ -684,10 +688,10 @@ describe("step 7's gate on synthetic states (plan §10.3): it opens only when al
         ],
       ],
       [withView({ firstHalf: { ...first, ownersWord: { ts: "2026-12-02T10:00:00Z", words: "  " } } }), ['(4) the owner\'s typed yes for the first half in AM-20: AM-20\'s ownersWord.words is "  ", not the owner\'s words']],
-      [withView({ firstHalf: { ...first, answers: { neverRises: "ONE_SE", stepUpSack: "LITERAL" } } }), ['(4) the first half\'s reading in AM-20: AM-20\'s rule.answers.neverRises is "ONE_SE", not one of TWO_SE, AS_FILED']],
+      [withView({ firstHalf: { ...first, answers: { neverRises: "ONE_SE", stepUpSack: "A2" } } }), ['(4) the first half\'s reading in AM-20: AM-20\'s rule.answers.neverRises is "ONE_SE", not one of TWO_SE, AS_FILED']],
       [withView({ firstHalf: { ...first, answers: undefined } }), ["(4) the first half's reading in AM-20: AM-20's rule holds no answers (neverRises, stepUpSack)"]],
-      [withView({ firstHalf: { ...first, answers: { neverRises: "TWO_SE", stepUpSack: "LITERAL", tackleBox: "ONE_RATING" } } }), ["(4) the first half's reading in AM-20: AM-20's rule.answers names tackleBox, which no question asks (neverRises, stepUpSack)"]],
-      [withView({ firstHalf: { ...first, answers: { neverRises: "TWO_SE" } } }), ['(4) the first half\'s reading in AM-20: AM-20\'s rule.answers.stepUpSack is null, not one of LITERAL, NO_MORE_THAN_BASE']],
+      [withView({ firstHalf: { ...first, answers: { neverRises: "TWO_SE", stepUpSack: "A2", tackleBox: "ONE_RATING" } } }), ["(4) the first half's reading in AM-20: AM-20's rule.answers names tackleBox, which no question asks (neverRises, stepUpSack)"]],
+      [withView({ firstHalf: { ...first, answers: { neverRises: "TWO_SE" } } }), ['(4) the first half\'s reading in AM-20: AM-20\'s rule.answers.stepUpSack is null, not one of A2']],
       [{ ...OPEN, view: noSecond }, [LATER_ENTRY_WAITS[3]!]],
       [withView({ secondHalf: { ...second, ownersWord: null } }), [
         "(4) the owner's typed yes for the second half in AM-21: AM-21's ownersWord holds no owner's word (it is null)",
@@ -717,8 +721,6 @@ describe("step 7's gate on synthetic states (plan §10.3): it opens only when al
     const cases: readonly (readonly [Step7GateState, readonly string[]])[] = [
       [{ ...OPEN, petitionsOut: ["P13"] }, [PETITIONS_WAIT(["P13"])]],
       [{ ...OPEN, petitionsOut: step7PetitionsOut("CALL", NONE_IN) }, [PETITIONS_WAIT(["P13", "P14", "P15", "P21", "P22", "P24", "P23"])]],
-      // The one roll's two are named by their own wait, and nothing else is.
-      [{ ...OPEN, oneRollOut: ["P13r", "P21r"] }, [ONE_ROLL_WAIT]],
       [noBundle, [BUNDLE_WAIT]],
       [
         { ...OPEN, bundleAnswers: { ...bundleAnswersOf(SECOND_HALF), boxRating: "AWARENESS" } },
@@ -737,17 +739,26 @@ describe("step 7's gate on synthetic states (plan §10.3): it opens only when al
       expect(step7GateWaits(state), waits.join("; ")).toEqual(waits);
       expect(step7GateRefusal(state), waits.join("; ")).toBe(refusalOf(waits));
     }
+    // The one roll's two hold J10 by name (step7HeldArms), not the gate: with them out it still opens.
+    expect(step7GateWaits({ ...OPEN, oneRollOut: ["P13r", "P21r"] })).toEqual([]);
+    expect(step7GateRefusal({ ...OPEN, oneRollOut: ["P13r", "P21r"] })).toBeUndefined();
   });
 
-  it("an open gate logs that it is open and the preflight refuses the unpinned step-7 view: nothing plays and no cache is made, for the arms and for --digests", async () => {
+  it("an open gate logs that it is open, the preflight holds since FL3, and the arms' build refuses while the look target is unmeasured in the overlays: nothing plays and no cache is made, for the arms and for --digests", async () => {
+    // Called only while the bundle cannot be built: once the look target is in the overlays this would
+    // play arms, so the test stops here then (the bundle's commit rewrites it).
+    expect(POCKET_1_S7_LOOK_TARGET).toBeUndefined();
+    if (POCKET_1_S7_LOOK_TARGET !== undefined) return;
     const lines: string[] = [];
     const log = (line: string): void => {
       lines.push(line);
     };
     const cache = join(scratch, "cache-open");
-    await expect(step7Command(parseStep7Args(["--step", "7", "--cache", cache]), log, OPEN)).rejects.toThrow(/not pinned/);
-    await expect(step7Command(parseStep7Args(["--step", "7", "--digests", "--out", join(scratch, "open-d.json")]), log, OPEN)).rejects.toThrow(/not pinned/);
-    expect(lines).toEqual(["ADR-089 step 7: the arms: the gate is open", "ADR-089 step 7: --digests: the gate is open"]);
+    await expect(step7Command(parseStep7Args(["--step", "7", "--cache", cache]), log, OPEN)).rejects.toThrow(/POCKET_1_S7_LOOK_TARGET is unset/);
+    await expect(step7Command(parseStep7Args(["--step", "7", "--digests", "--out", join(scratch, "open-d.json")]), log, OPEN)).rejects.toThrow(/POCKET_1_S7_LOOK_TARGET is unset/);
+    // Since FL3 the preflight holds, so each logs its stamp line after the gate's before the build refuses.
+    expect(lines.filter((l) => !l.startsWith("pocket step 7: fingerprint "))).toEqual(["ADR-089 step 7: the arms: the gate is open", "ADR-089 step 7: --digests: the gate is open"]);
+    expect(lines).toHaveLength(4);
     expect(existsSync(cache) || existsSync(join(scratch, "open-d.json"))).toBe(false);
   });
 });
@@ -755,7 +766,7 @@ describe("step 7's gate on synthetic states (plan §10.3): it opens only when al
 describe("what the gate reads, piece by piece (plan §10.3)", () => {
   it("step7AnswersProblem holds an entry's answers to one option of each question and nothing else", () => {
     expect(step7AnswersProblem("AM-21", { ...SECOND_HALF }, STEP7_SECOND_HALF_ANSWERS)).toBeUndefined();
-    expect(step7AnswersProblem("AM-20", { neverRises: "AS_FILED", stepUpSack: "NO_MORE_THAN_BASE" }, STEP7_FIRST_HALF_ANSWERS)).toBeUndefined();
+    expect(step7AnswersProblem("AM-20", { neverRises: "AS_FILED", stepUpSack: "A2" }, STEP7_FIRST_HALF_ANSWERS)).toBeUndefined();
     for (const bad of [null, undefined, "TWO_SE", ["TWO_SE"], 1]) {
       expect(step7AnswersProblem("AM-20", bad, STEP7_FIRST_HALF_ANSWERS), JSON.stringify(bad ?? null)).toBe("AM-20's rule holds no answers (neverRises, stepUpSack)");
     }
@@ -800,18 +811,16 @@ describe("what the gate reads, piece by piece (plan §10.3)", () => {
     expect(facts.ids).toEqual(Array.from({ length: 21 }, (_, i) => `AM-${String(i + 1)}`));
     expect(facts.goOn).toEqual({ ts: GO_ON_AT, words: "Go on", answeredAt: GO_ON_AT, knownMisses: S6_MISSES });
     expect([facts.guard, facts.mirror]).toEqual(["AM-16", "AM-17"]);
-    expect(facts.firstHalf).toEqual({ ownersWord: { ts: "2026-12-02T10:00:00Z", words: "a typed yes (a test's words)" }, answers: { neverRises: "TWO_SE", stepUpSack: "LITERAL" } });
+    expect(facts.firstHalf).toEqual({ ownersWord: { ts: "2026-12-02T10:00:00Z", words: "a typed yes (a test's words)" }, answers: { neverRises: "TWO_SE", stepUpSack: "A2" } });
     expect(facts.secondHalf?.answers).toEqual(SECOND_HALF);
     expect(facts.toFill).toEqual(["AM-21.ownersWord.words"]);
     // Since FL1 the committed view holds AM-15's Go on, AM-16 and AM-17, since FL2 AM-18 and AM-19 too
-    // (the relocated 5b's readings and guard, which step 7's gate does not read), and neither half's readings.
-    expect(step7ViewFacts(amendmentsAtStep(whole(), "7"))).toEqual({
-      ids: whole().entries.map((e) => e.id),
-      goOn: { ts: GO_ON_AT, words: "Go on", answeredAt: GO_ON_AT, knownMisses: S6_MISSES },
-      guard: "AM-16",
-      mirror: "AM-17",
-      toFill: [],
-    });
+    // (the relocated 5b's readings and guard, which step 7's gate does not read), and since FL3 both halves' readings.
+    const committedFacts = step7ViewFacts(amendmentsAtStep(whole(), "7"));
+    expect(committedFacts.ids).toEqual(whole().entries.map((e) => e.id));
+    expect([committedFacts.guard, committedFacts.mirror, committedFacts.toFill]).toEqual(["AM-16", "AM-17", []]);
+    expect(committedFacts.firstHalf?.answers).toEqual({ neverRises: "TWO_SE", stepUpSack: "A2" });
+    expect(committedFacts.secondHalf?.answers).toEqual({ tackleBox: "ONE_RATING", grounding: "CALL", guessTick: "TO_THE_TENTH" });
   });
 
   it("s6RecordProblemOf takes only step 6's two-set grade, with an outcome of lists equal to its grade's", () => {
@@ -854,7 +863,7 @@ describe("step 7's gate on stand-in files: it reads what the record, the amendme
     expect(st.view?.ids).toEqual(Array.from({ length: 17 }, (_, i) => `AM-${String(i + 1)}`));
     expect(st.view?.goOn).toEqual({ ts: GO_ON_AT, words: "Go on", answeredAt: GO_ON_AT, knownMisses: S6_MISSES });
     expect([st.view?.guard, st.view?.mirror]).toEqual(["AM-16", "AM-17"]);
-    expect(step7GateWaits(st)).toEqual([PIN_WAIT(st.viewDigest!), ...LATER_ENTRY_WAITS, ONE_ROLL_WAIT, BUNDLE_WAIT, RECORD_WAIT]);
+    expect(step7GateWaits(st)).toEqual([PINNED_WAIT(st.viewDigest!), ...LATER_ENTRY_WAITS, BUNDLE_WAIT, RECORD_WAIT]);
     // A stand-in AM-15 that leaves out a graded miss, or files other words, is named.
     const short = step7GateState({ ...paths, amendments: scratchFile(withFl1(cutBefore15(), standIn15(S6_MISSES.slice(1), "Merge")), "amend.json") });
     expect(step7GateWaits(short).filter((w) => w.startsWith("(2)"))).toEqual([
@@ -872,7 +881,7 @@ describe("step 7's gate on stand-in files: it reads what the record, the amendme
       // The petitions the gate waits on follow AM-21's grounding.
       expect(st.petitionsOut, grounding).toEqual(step7PetitionsOut(grounding));
       expect(st.petitionsOut, grounding).toEqual([]);
-      expect(step7GateWaits(st), grounding).toEqual([PIN_WAIT(st.viewDigest!), ONE_ROLL_WAIT, BUNDLE_WAIT, RECORD_WAIT]);
+      expect(step7GateWaits(st), grounding).toEqual([PINNED_WAIT(st.viewDigest!), BUNDLE_WAIT, RECORD_WAIT]);
       const open: Step7GateState = { ...st, viewPin: st.viewDigest ?? null, petitionsOut: step7PetitionsOut(grounding, ALL_IN), oneRollOut: [], bundleAnswers: bundleAnswersOf(answers), s7Digest: "fnv1a:s7" };
       expect(step7GateWaits(open), grounding).toEqual([]);
       expect(step7GateRefusal(open), grounding).toBeUndefined();
@@ -919,7 +928,7 @@ describe("step 7's gate on stand-in files: it reads what the record, the amendme
   });
 });
 
-describe("the pins (plan §3.1 item 4): step 7's is null until FL3, and no earlier step's view moves", () => {
+describe("the pins (plan §3.1 item 4): step 7's was null until FL3 and is the step-7 view since, and no earlier step's view moves", () => {
   it("views at steps 0 to 6 digest as before: no entry filed before step 7 is in them", () => {
     const file = whole();
     const at = (s: "0" | "1" | "2" | "3" | "4" | "5a" | "6"): string => amendmentsDigest(amendmentsAtStep(file, s));
@@ -938,7 +947,8 @@ describe("the pins (plan §3.1 item 4): step 7's is null until FL3, and no earli
     const filing = loadFiled(FILED);
     const fl1 = validateAmendments(withFl1(cutBefore15()), filing);
     for (const s of ["0", "1", "2", "3", "4", "5a", "6"] as const) expect(amendmentsDigest(amendmentsAtStep(fl1, s)), s).toBe(at(s));
-    expect(STEP7_AMENDMENTS_PIN).toBeNull();
+    expect(STEP7_AMENDMENTS_PIN).toBe(amendmentsDigest(amendmentsAtStep(file, "7")));
+    expect(STEP7_AMENDMENTS_PIN).toBe("fnv1a:a5112c3f");
   });
 
   it("step 5b's pin is its view, the whole file; it is still held by the owner's Wait", () => {

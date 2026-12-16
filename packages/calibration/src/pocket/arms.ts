@@ -2578,17 +2578,19 @@ function step7KeyOf(a: Arm): string {
  * Every step-7 arm played under `options` (`step7ArmIdsUnder`), built on `targets` with `petitions`,
  * in `STEP7_ARM_DEFS`' order, checked distinct by (rules name, dials, rating overrides, mirror,
  * passer) among themselves and against `others` (O28 as amended at step 5 and keyed at step 6, with
- * the bench's passer: JBH and JBPH play one tree, as JB0 and JBP do). In this build it refuses (the
- * targets are unmeasured and the petitions out); a test builds it on its own targets and petitions.
+ * the bench's passer: JBH and JBPH play one tree, as JB0 and JBP do), leaving out the arms `held` by
+ * name (the step-7 harness's `step7HeldArms`: J10 while the one roll's petitions are out). In this build
+ * it refuses (the targets are unmeasured); a test builds it on its own targets and petitions.
  */
 export function step7ArmsWith(
   options: FeelOptions = RECOMMENDED_FEEL_OPTIONS,
   targets: Step7Targets = recordedStep7Targets(),
   petitions: StampPetitions = {},
   others: readonly Arm[] = [],
+  held: readonly string[] = [],
 ): ReadonlyMap<Step7ArmId, Step7Arm> {
   const arms = new Map<Step7ArmId, Step7Arm>();
-  for (const id of step7ArmIdsUnder(options)) arms.set(id, buildStep7Arm(step7ArmDef(id)!, options, targets, petitions));
+  for (const id of step7ArmIdsUnder(options)) if (!held.includes(id)) arms.set(id, buildStep7Arm(step7ArmDef(id)!, options, targets, petitions));
   const all = [...others, ...arms.values()];
   for (const arm of arms.values()) {
     const seen = all.find((a) => a !== arm && step7KeyOf(a) === step7KeyOf(arm));

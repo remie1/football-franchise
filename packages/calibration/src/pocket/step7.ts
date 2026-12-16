@@ -6,8 +6,8 @@
  * §5 to §9; "commit 11", switched off). The gate refuses first, by a refusal that names every
  * condition it still waits for; once it is open the preflight (`preflightStep7`) reads the filings,
  * the arms are built under the owner's answers and played (`playStep7Arm`), cached by source
- * fingerprint, and graded (`s7Grade.ts`). In this build the gate is shut (FL3 is not filed), so nothing plays. The gate
- * opens only when all of these hold, numbered as the plan numbers them:
+ * fingerprint, and graded (`s7Grade.ts`). FL3 is filed; the gate still waits for the step-7 bundle and its record
+ * (items 5 and 6), so nothing plays yet. The gate opens only when all of these hold, numbered as the plan numbers them:
  *  1. step 6's records are final (`STEP6_RECORDS_FINAL`), and the committed record
  *     (`reports/adr-089-step6.json`, a two-seed-set grade) holds no build fault and no guard breach;
  *  2. every graded miss in that record equals, word for word, an item of AM-15's `rule.knownMisses`,
@@ -28,18 +28,21 @@
  *     view still begins "TO FILL";
  *  5. every step-7 petition an arm reads is lifted (P13, P14, P15 and P21, the first half's; P22
  *     and P24, the second's; and P23 when AM-21's grounding is CALL; `step7PetitionsOut`; all lifted
- *     at step 7's lift, so this part of the item holds), and so are the one roll's two doc-only
- *     petitions P13r and P21r (`step7OneRollOut`; J10 reads them, each lifted only on the owner's
- *     typed yes naming it, ruling F; both still out), and the step-7 bundle's answer leaves
- *     (`guessTick`, `boxRating`, `grounding`) equal AM-21's answers;
+ *     at step 7's lift, so this part of the item holds), and the step-7 bundle's answer leaves
+ *     (`guessTick`, `boxRating`, `grounding`) equal AM-21's answers. The one roll's two doc-only
+ *     petitions P13r and P21r (`step7OneRollOut`; each lifted only on the owner's typed yes naming it,
+ *     ruling F; both still out) hold J10 alone, by name (`step7HeldArms`, the Orchestrator's ruling of
+ *     2026-12-16): the gate opens for every other arm, a run that names J10 is refused citing P13r and
+ *     P21r, and a run that names no arms plays every arm but J10 (its grade then reads J10 as not
+ *     played, so `s7.informationArms` fails until J10 plays);
  *  6. `pocket-1.s7` is recorded (`POCKET_1_S7_DIGEST`).
- * Items 1 to 3 hold: step 6's records are final with no fault and no breach, P19 with its A2
- * landed before K0, and FL1 filed AM-15 (the Go on, the known misses). FL2 filed AM-18 and AM-19, so
- * item 4 waits until AM-20 and AM-21 are filed (FL3) and `STEP7_AMENDMENTS_PIN`, null until FL3, pins
- * the view; the first and second halves' petitions are lifted (the lift), the one roll's two are not,
- * and the step-7 bundle (`step7Bundle`, K1) is refused before it is built while the look target is
- * unmeasured (`POCKET_1_S7_LOOK_TARGET`), so item 5 waits for those; and
- * `pocket-1.s7` is not recorded, so item 6 waits. The gate reads the package and plays nothing: no
+ * Items 1 to 4 hold: step 6's records are final with no fault and no breach, P19 with its A2
+ * landed before K0, FL1 filed AM-15 (the Go on, the known misses), FL2 filed AM-18 and AM-19, and FL3
+ * filed AM-20 and AM-21 with the owner's words and set `STEP7_AMENDMENTS_PIN`. The first and second
+ * halves' petitions are lifted (the lift), but the step-7 bundle (`step7Bundle`, K1) is refused before
+ * it is built while the look target is not in the overlays (`POCKET_1_S7_LOOK_TARGET`; measured at 50,
+ * and J10's one-roll target at 37, K.16), so item 5 waits for that; and `pocket-1.s7` is not
+ * recorded, so item 6 waits. The gate reads the package and plays nothing: no
  * cache is made, no record is written and no clock is read.
  */
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
@@ -93,7 +96,6 @@ import {
   gradeStep7,
   isBenchRecord,
   renderStep7Report,
-  S7_FL3_PLACEHOLDERS,
   step7SummaryLines,
   STEP7_ARM_FORMAT,
   STEP7_CLOCK_LABEL,
@@ -122,12 +124,14 @@ import type { ThrowClassifier } from "./throwClass.js";
 const PKG_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 /**
- * The step-7 view of the amendments file, pinned when AM-20 and AM-21, step 7's readings, are filed
- * (FL3; step-7 plan §3.1 item 4, §4.2). Null until then, and the gate refuses while it is null. Unlike
- * `STEP6_AMENDMENTS_PIN`, it never equals the whole file for long: entries filed before 5b (which plays
- * after step 7) are outside step 7's view.
+ * The step-7 view of the amendments file, pinned when AM-20 and AM-21, step 7's readings, were filed
+ * (FL3; step-7 plan §3.1 item 4, §4.2): AM-1 to AM-21, `fnv1a:a5112c3f`, the whole file at FL3 (with
+ * the owner's words filled and the Orchestrator's two readings of 2026-12-16 filed; the filing's texts
+ * with every value unfilled and neither reading digest to `fnv1a:f24dc3f9`, the planning's). It was
+ * null until then, and the gate refused while it was. Unlike `STEP6_AMENDMENTS_PIN`, it never equals
+ * the whole file for long: entries filed before 5b (which plays after step 7) are outside step 7's view.
  */
-export const STEP7_AMENDMENTS_PIN: string | null = null;
+export const STEP7_AMENDMENTS_PIN: string | null = "fnv1a:a5112c3f";
 
 /** The committed stand-in league, from the package folder (P19's A2 gives every player pocketFeel). */
 export const STEP7_STANDIN_LEAGUE = "../attributes/leagues/standin-2026-10-23.json";
@@ -157,16 +161,16 @@ export const TO_FILL = "TO FILL";
 /**
  * AM-20's `rule.answers` (the first half's): how a "never rises" reading is graded, filed as `TWO_SE`
  * (CHOSEN, shown) with `AS_FILED` the other option (step-7 `filing.md` §7.2); and #423's answer on how
- * S-25 (`s7.stepUpSack`) reads the base's own sacks after a step-up. #423's answer is not filed (FL3
- * files it, `readings-for-fl3.md` reading 21), so its key and its two words are this build's
- * placeholders: `LITERAL` (a sack after a step-up on the horizon or the clock is a fault, as the clause
- * reads) and `NO_MORE_THAN_BASE` (such sacks per step-up may not exceed H0's by more than two
- * independent-arm SEs). The gate waits until AM-20 files one of them; FL3 renames them if it files
- * other words.
+ * S-25 (`s7.stepUpSack`) reads the sacks after a step-up, filed at FL3 as `A2` (the Orchestrator's
+ * reading of 2026-12-16, CHOSEN and shown in `rule.shown.stepUpSack`, the owner's card unanswered; the
+ * build's reading 21): option A, the structural check of the walk on the arms that carry stepUpSizing,
+ * with sacks after a step-up never rising against H0's by more than two independent-arm SEs and the
+ * literal count printed by route (`s7Grade.ts`, `StepUpSackReading`). It is the one option this build
+ * reads; an overrule by the owner is its own entry, and the harness is matched to it then.
  */
 export const STEP7_FIRST_HALF_ANSWERS = Object.freeze({
   neverRises: Object.freeze(["TWO_SE", "AS_FILED"] as const),
-  stepUpSack: Object.freeze(["LITERAL", "NO_MORE_THAN_BASE"] as const),
+  stepUpSack: Object.freeze(["A2"] as const),
 });
 
 /**
@@ -267,11 +271,30 @@ export function step7PetitionsOut(grounding?: unknown, petitions: Step7Petitions
  * roll's `pocket_sense` CHECK) and P21r (`QB_HIT.seen` unseen on a live man the one roll has not
  * registered). J10 reads both (`step7ArmPetitions("J10")`), so step 7 cannot play J10, and so cannot
  * read the one roll first on a miss (AM-20 `missAt7`), until each is lifted on the owner's typed yes
- * naming it; the gate therefore names them beside the first half's. `petitions` is a test's own set.
+ * naming it. Since the Orchestrator's ruling of 2026-12-16 they hold J10 alone, by name
+ * (`step7HeldArms`), and the gate opens for every other arm. `petitions` is a test's own set.
  */
 export function step7OneRollOut(petitions: Partial<Record<"P13r" | "P21r", boolean>> = {}): readonly ("P13r" | "P21r")[] {
   const under = step7LeafPetitionsUnder(petitions);
   return (["P13r", "P21r"] as const).filter((p) => !under[p]);
+}
+
+/** The arm the one roll's two petitions hold (the Orchestrator's ruling of 2026-12-16): J10, the one-roll information arm. */
+export const STEP7_ONE_ROLL_ARM = "J10" as const;
+
+/**
+ * The arms held by name while the one roll's petitions are out (the Orchestrator's ruling of
+ * 2026-12-16; plan §10.3 item 5 as changed then): J10 alone, while P13r or P21r is not lifted. Its
+ * target (37, K.16) is filed, so J10 plays without a new filing once both are lifted. `oneRollOut` is a
+ * test's seam (default: this build's, `step7OneRollOut()`).
+ */
+export function step7HeldArms(oneRollOut: readonly string[] = step7OneRollOut()): readonly string[] {
+  return oneRollOut.length > 0 ? [STEP7_ONE_ROLL_ARM] : [];
+}
+
+/** Why a held arm is refused, by name, citing the petitions still out. */
+export function step7HeldArmRefusal(id: string, oneRollOut: readonly string[] = step7OneRollOut()): string {
+  return `ADR-089 step 7: ${id} is held by name, refused before anything plays: it waits on ${oneRollOut.join(" and ")} (the one roll's doc-only petitions, ruling F), each lifted only on the owner's typed yes naming it, contracts-guardian's review and its contracts commit; its target is filed (K.16), so it plays without a new filing once both are lifted. Every other arm may play (the Orchestrator's ruling of 2026-12-16). Nothing has played and no cache was made`;
 }
 
 /**
@@ -308,7 +331,7 @@ export interface Step7GateState {
   readonly view?: Step7ViewFacts;
   /** The step-7 petitions not yet lifted (`step7PetitionsOut`). */
   readonly petitionsOut: readonly string[];
-  /** The one roll's doc-only petitions not yet lifted (`step7OneRollOut`; J10 reads them). */
+  /** The one roll's doc-only petitions not yet lifted (`step7OneRollOut`; they hold J10 alone, by name, `step7HeldArms`, never the gate). */
   readonly oneRollOut?: readonly string[];
   /** The step-7 bundle's answer leaves, when the bundle is built (`step7BundleAnswers`; none in this build, the look target unmeasured). */
   readonly bundleAnswers?: Step7BundleAnswers;
@@ -539,7 +562,7 @@ export function step7GateWaits(st: Step7GateState): readonly string[] {
   }
   // 5. The step-7 petitions lifted, and the bundle's answer leaves equal to AM-21's answers.
   if (st.petitionsOut.length > 0) waits.push(`(5) ${st.petitionsOut.join(", ")} lifted (each after the owner's typed yes, contracts-guardian's review and its contracts commit)`);
-  if ((st.oneRollOut ?? []).length > 0) waits.push(`(5) ${(st.oneRollOut ?? []).join(", ")} lifted (J10's one roll, ruling F: each only on the owner's typed yes naming it, contracts-guardian's review and its contracts commit)`);
+  // The one roll's P13r and P21r hold J10 alone, by name (`step7HeldArms`; the Orchestrator's ruling of 2026-12-16), not the gate.
   if (st.bundleAnswers === undefined) waits.push("(5) the step-7 bundle (plan §3.2, K1), whose answer leaves (guessTick, boxRating, grounding) equal AM-21's answers");
   else {
     const answers = v?.secondHalf?.answers;
@@ -574,11 +597,13 @@ export const STEP7_RECORDS = ["reports/adr-089-step7.md", "reports/adr-089-step7
 export const STEP7_RECORDS_FINAL: boolean = false;
 
 /**
- * Whether FL3 has filed the definitions of the two rows the grader reads as placeholders (the box-feel row
- * and the sacks-plus-grounding-flags row; `S7_FL3_PLACEHOLDERS`). The preflight refuses while it is
- * false; FL3's commit sets it with the entries that file them.
+ * Whether FL3 has filed the definitions of the two rows the grader read as placeholders before it (the
+ * box-feel row and the sacks-plus-grounding-flags row; `S7_FL3_FILED`). The preflight refuses while it
+ * is false. FL3's commit set it: AM-21 `probes` defines both in its own words (the box-feel row is
+ * grounding flags never rising, on JF5 against JF4 under ONE_RATING; the other is sacks plus grounding
+ * flags per dropback never rising, on JF5 against JF4 and JF7 against JF6).
  */
-export const STEP7_ROWS_FILED: boolean = false;
+export const STEP7_ROWS_FILED: boolean = true;
 
 /**
  * ORCHESTRATOR RULING (2026-12-16): the two measuring flags, `--look-target` and `--hemmed-share`, are
@@ -716,7 +741,7 @@ export function preflightStep7(filedPath: string, amendmentsPath: string, opts: 
   const choices = unmadeChoicesOf(view);
   if (choices.length > 0) refuse(`the view holds a choice not yet made: ${choices.join("; ")}`);
   if (facts.toFill.length > 0) refuse(`the view still holds values that begin "${TO_FILL}": ${facts.toFill.join(", ")}`);
-  if (!(opts.rowsFiled ?? STEP7_ROWS_FILED)) refuse(`FL3 has not filed ${S7_FL3_PLACEHOLDERS.boxFeelRow} and ${S7_FL3_PLACEHOLDERS.groundingFlagsRow} (STEP7_ROWS_FILED is false): the grader reads them as placeholders and prints nothing graded on them`);
+  if (!(opts.rowsFiled ?? STEP7_ROWS_FILED)) refuse("FL3 has not filed the box-feel row and the sacks-plus-grounding-flags row (STEP7_ROWS_FILED is false): the grader would read them as placeholders and print nothing graded on them");
   const a1 = first as { readonly neverRises: NeverRises; readonly stepUpSack: StepUpSackReading };
   const a2 = second as Step7SecondHalfAnswers;
   return {
@@ -742,12 +767,13 @@ export function preflightStep7(filedPath: string, amendmentsPath: string, opts: 
 /**
  * Every arm of step 7's run built under the answers, before anything plays: H0 (step 6's design arm,
  * under AM-13's answers) and the step-7 arms (`step7ArmsWith`, each refused while a target or a petition
- * its tree needs is missing, all distinct among themselves and against H0, D1, F5 and E9).
+ * its tree needs is missing, all distinct among themselves and against H0, D1, F5 and E9), but the arms
+ * `held` by name (`step7HeldArms`: J10 while P13r or P21r is out), which are not built.
  */
-export function buildStep7Arms(pre: Pick<Step7Preflight, "step6Answers" | "feel">, targets?: Step7Targets, petitions: StampPetitions = {}): ReadonlyMap<string, Step6Arm | Step7Arm> {
+export function buildStep7Arms(pre: Pick<Step7Preflight, "step6Answers" | "feel">, targets?: Step7Targets, petitions: StampPetitions = {}, held: readonly string[] = []): ReadonlyMap<string, Step6Arm | Step7Arm> {
   const h0 = buildStep6Arms(pre.step6Answers, petitions).get("H0");
   if (h0 === undefined) throw new Error("ADR-089 step 7: step 6's H0 is not built");
-  const arms = step7ArmsWith(pre.feel, targets ?? recordedStep7Targets(), petitions, [armById("D1"), armById("F5"), armById("E9"), h0]);
+  const arms = step7ArmsWith(pre.feel, targets ?? recordedStep7Targets(), petitions, [armById("D1"), armById("F5"), armById("E9"), h0], held);
   return new Map<string, Step6Arm | Step7Arm>([["H0", h0], ...arms]);
 }
 
@@ -1010,8 +1036,9 @@ export interface Step7Options {
   readonly env: Step1Env;
   readonly committedDir?: string;
   readonly log?: (line: string) => void;
-  /** Tests only: the gate's state (default `step7GateState()`), the preflight's options, the targets and petitions the arms are built under (default: this build's), the player, the references, the thirds. */
+  /** Tests only: the gate's state (default `step7GateState()`), the preflight's options, the targets and petitions the arms are built under (default: this build's), the one roll's petitions out (default `step7OneRollOut()`), the player, the references, the thirds. */
   readonly gate?: Step7GateState;
+  readonly oneRollOut?: readonly string[];
   readonly preflight?: PreflightStep7Options;
   readonly targets?: Step7Targets;
   readonly petitions?: StampPetitions;
@@ -1034,8 +1061,21 @@ export const STEP7_SHORT_CORPUS_REFUSAL =
   "ADR-089 step 7: refused before anything plays: step 7's cache and records are made from the full corpus only (it takes no corpus); a shortened corpus plays one arm through playStep7Arm, which writes nothing. Nothing has played and no cache was made";
 
 /**
+ * The arms held by name for a run (`step7HeldArms`): a run that names one is refused by name before
+ * anything plays (the Orchestrator's ruling of 2026-12-16); a run that names no arms leaves them out.
+ */
+function heldIn(arms: readonly string[] | undefined, oneRollOut?: readonly string[]): readonly string[] {
+  const held = step7HeldArms(oneRollOut);
+  const named = (arms ?? []).filter((id) => held.includes(id));
+  if (named.length > 0) throw new Error(step7HeldArmRefusal(named.join(", "), oneRollOut ?? step7OneRollOut()));
+  return held;
+}
+
+/**
  * Plays this shard's targets, then grades once every target is cached. Refused, before anything
- * plays, by a corpus given, then the gate (plan §10.3), then the preflight, then the arms' build.
+ * plays, by a corpus given, then the gate (plan §10.3), then the preflight, then an arm held by name
+ * (J10, `step7HeldArms`) named in `arms`, then the arms' build. With no `arms` a held arm is left out
+ * of the run, and its grade reads it as not played.
  */
 export function runStep7(opts: Step7Options): Step7RunResult {
   if ((opts as { readonly corpus?: unknown }).corpus !== undefined) throw new Error(STEP7_SHORT_CORPUS_REFUSAL);
@@ -1044,8 +1084,11 @@ export function runStep7(opts: Step7Options): Step7RunResult {
   if (gate !== undefined) throw new Error(gate);
   const pre = preflightStep7(opts.filedPath, opts.amendmentsPath, opts.preflight);
   const { file, guard } = pre;
-  const built = buildStep7Arms(pre, opts.targets, opts.petitions);
-  const plan = planStep7({ ...(opts.arms === undefined ? {} : { arms: opts.arms }), ...(opts.shard === undefined ? {} : { shard: opts.shard }), ...(opts.seedSet === undefined ? {} : { seedSet: opts.seedSet }), runIds: step7RunIdsUnder(pre.feel) });
+  const held = heldIn(opts.arms, opts.oneRollOut);
+  const built = buildStep7Arms(pre, opts.targets, opts.petitions, held);
+  const runIds = step7RunIdsUnder(pre.feel).filter((id) => !held.includes(id));
+  if (held.length > 0) log(`pocket step 7: ${held.join(", ")} held by name, waiting on ${(opts.oneRollOut ?? step7OneRollOut()).join(" and ")} (ruling F; the Orchestrator's ruling of 2026-12-16): this run plays every other arm, and the grade reads ${held.join(", ")} as not played`);
+  const plan = planStep7({ ...(opts.arms === undefined ? {} : { arms: opts.arms }), ...(opts.shard === undefined ? {} : { shard: opts.shard }), ...(opts.seedSet === undefined ? {} : { seedSet: opts.seedSet }), runIds });
   const corpus = FULL_CORPUS;
   const committed = opts.committedDir !== undefined && [opts.report, opts.out].some((p) => p !== undefined && isUnder(p, opts.committedDir!));
   const cacheDir = step7CacheDir(opts.cacheParent, opts.env);
@@ -1160,12 +1203,14 @@ export function s7PinStampOf(arm: Step7Arm): S7PinStamp {
  * the leagues "interior" and "edge". Refused, before anything plays, by the gate, the preflight and the
  * arms' build. R-1 runs in two processes whose outputs must be byte-identical.
  */
-export function runStep7Digests(opts: { readonly filedPath: string; readonly amendmentsPath: string; readonly node: string; readonly first?: number; readonly arms?: readonly string[]; readonly log?: (line: string) => void; readonly gate?: Step7GateState; readonly preflight?: PreflightStep7Options; readonly targets?: Step7Targets; readonly petitions?: StampPetitions; readonly capture?: (seedSet: SeedSet, plays: number) => readonly CleanBenchPlay[] }): Step7DigestsResult {
+export function runStep7Digests(opts: { readonly filedPath: string; readonly amendmentsPath: string; readonly node: string; readonly first?: number; readonly arms?: readonly string[]; readonly log?: (line: string) => void; readonly gate?: Step7GateState; readonly preflight?: PreflightStep7Options; readonly targets?: Step7Targets; readonly petitions?: StampPetitions; readonly oneRollOut?: readonly string[]; readonly capture?: (seedSet: SeedSet, plays: number) => readonly CleanBenchPlay[] }): Step7DigestsResult {
   const gate = step7GateRefusal(opts.gate ?? step7GateState());
   if (gate !== undefined) throw new Error(gate);
   const pre = preflightStep7(opts.filedPath, opts.amendmentsPath, opts.preflight);
-  const built = buildStep7Arms(pre, opts.targets, opts.petitions);
-  const ids: readonly string[] = opts.arms ?? s7PinArmIdsUnder(pre.feel);
+  const held = heldIn(opts.arms, opts.oneRollOut);
+  const built = buildStep7Arms(pre, opts.targets, opts.petitions, held);
+  const ids: readonly string[] = opts.arms ?? s7PinArmIdsUnder(pre.feel).filter((id) => !held.includes(id));
+  if (held.length > 0) opts.log?.(`pocket step 7 digests: ${held.join(", ")} held by name; R-1 here digests the rest`);
   const arms: Record<string, { stamp: S7PinStamp; leagues: Record<string, Step7DigestsLeague> }> = {};
   const sum = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0);
   const foldOf = (canonical: readonly string[], bytes: readonly string[], events: readonly number[]): Step7DigestsLeague => ({
