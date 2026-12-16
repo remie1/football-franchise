@@ -3116,8 +3116,9 @@ gone and back on a 53 by age.
   on the refit, keeps more older men in the league but leaves the re-signing rate where it was. The
   owner kept the term off (2026-11-29).
 - *Where the refit lands.* AB9's a(age) is local tuning on the joint tree with cap step 14 (§12.9,
-  AB9), so the refit lands there with step 14's PR, not here; `RETIREMENT_CHANCE` here keeps the start
-  values (the list's rates).
+  AB9), so the refit lands with AB9's tuning, in its own PR after step 14's (step 14 merged first,
+  2026-12-16, with every later piece off), not here; `RETIREMENT_CHANCE` here keeps the start values
+  (the list's rates).
 
 **The 33+ starters mix.** Starters' share of the men whose deals ran out was .80 at 33+ before
 injured reserve (REAL .69). With the cap thread's injured reserve and the refit it is .73/.74/.71
@@ -3192,10 +3193,13 @@ reach 33.
   their 33+ men whose deals run out (REAL .29): the cap work's own-team gap.
 - Other teams still sign 33+ starters let go by their own team more often than real ones (.73
   against .59, REAL n 39).
-- If the owner picks the doctors' read at camp and on cut-down day for men under contract (decision
-  card in the aging thread, 2026-11-30), it changes which men reach 33, so these sizes are checked
-  again after it.
-- The sizes are re-checked when AB9's tuning lands with cap step 14.
+- The owner said yes to the doctors' read at camp and on cut-down day for men under contract
+  (2026-12-01 14:04Z, typed: "Yes, before the stop chance."). It changes which men reach 33, so these
+  sizes were checked again with it on, and they hold (MEASURED, 3 tune seeds, 20 seasons): starters
+  signed again .93/.90/.72, the rest .80/.62/.64, of the unsigned back on a 53 within two seasons
+  .12/.06/.03 (REAL .90/.90/.72, .81/.64/.61, .11/.04/.04).
+- The sizes are re-checked when AB9's tuning lands, in its own PR after cap step 14's (merged
+  2026-12-16).
 
 ### 12.16 The push to retire after injuries (`hurtRetire`)
 
@@ -3255,7 +3259,7 @@ played well is the other real path, with the snap sharing after the pocket fix.
 Calibration takes `--hurt-retire` on `season`, `career-check` and `player-checks` (refused without
 `--retirement choice` or `--ability-rules`); the rules are named `…-hurt`. Off, every output is
 main's to the byte (tested: franchise `players.hurtRetire.test.ts`). Re-checked when AB9's tuning
-lands with cap step 14.
+lands, in its own PR after cap step 14's (merged 2026-12-16).
 
 ## Conjoined mechanisms
 
