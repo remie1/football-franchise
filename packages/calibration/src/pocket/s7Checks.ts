@@ -186,7 +186,9 @@ export interface Step7Thirds {
 }
 
 /** What one league's games are folded with, beside the arm's tunables. */
-export interface Step7FoldOptions extends Pick<Step6FoldOptions, "agree" | "crossCheck" | "classify" | "players"> {
+export interface Step7FoldOptions extends Pick<Step6FoldOptions, "agree" | "crossCheck" | "classify" | "players" | "digests" | "thirdOf"> {
+  /** Step 6's own M5 games kept in `s6.m5` (H0, which must equal step 6's record; J0M's pairing reads `m5`). */
+  readonly s6M5?: boolean;
   /** M5's games kept (J0, J0M, JF, JFM). */
   readonly m5?: boolean;
   /** M7 by looks kept (J0, J1, J2 and the rest with a registration by looks); `m7Target` is the look target the summary is read at. */
@@ -436,7 +438,7 @@ export function checkStep7Play(L: Step7LeagueFolds, tunables: Tunables, d: Dropb
 export function foldStep7Game(L: Step7LeagueFolds, live: Step7LiveState, game: Step6Game, snapshot: GameSnapshot, tunables: Tunables, opts: Step7FoldOptions, x5s: readonly S5Dropback[]): void {
   const bound = s7ProofBinds(tunables);
   const thirds = opts.thirds ?? {};
-  foldStep6Game(L.s6, game, snapshot, tunables, { ...(opts.agree === undefined ? {} : { agree: opts.agree }), ...(opts.crossCheck === undefined ? {} : { crossCheck: opts.crossCheck }), classify: opts.classify, ...(opts.players === undefined ? {} : { players: opts.players }) }, x5s);
+  foldStep6Game(L.s6, game, snapshot, tunables, { ...(opts.agree === undefined ? {} : { agree: opts.agree }), ...(opts.s6M5 === true ? { m5: true } : {}), ...(opts.digests === undefined ? {} : { digests: opts.digests }), ...(opts.crossCheck === undefined ? {} : { crossCheck: opts.crossCheck }), ...(opts.thirdOf === undefined ? {} : { thirdOf: opts.thirdOf }), classify: opts.classify, ...(opts.players === undefined ? {} : { players: opts.players }) }, x5s);
   foldS7RowsGame(L.rows, game.events, tunables, thirds.speed);
   foldS7FeelGame(
     L.feel,
