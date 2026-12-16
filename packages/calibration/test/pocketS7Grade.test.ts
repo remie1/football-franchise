@@ -66,7 +66,7 @@ const refsOf = (m: ReturnType<typeof synthRecords7>): Map<string, object> => {
 };
 
 function gradeOf(m: ReturnType<typeof synthRecords7>, over: Partial<GradeStep7Inputs> = {}, answers: Partial<Step7Guard["answers"]> = {}): Step7Sections {
-  return gradeStep7({ records: asBySet(m), file, guard: guard(answers), references: refsOf(m), s6Digest: "fnv1a:H0", s7Digest: "fnv1a:J0", ...over }).sections;
+  return gradeStep7({ records: asBySet(m), file, guard: guard(answers), references: refsOf(m), s6Digest: "fnv1a:H0", s7Digest: "fnv1a:JF", ...over }).sections;
 }
 
 /** Records a test grades: J0 +1.5 sacks and -1 hit-or-sack against H0, the rest as synthetic. */
@@ -271,7 +271,7 @@ describe("ADR-089 step 7: the faults the grading reads", () => {
 
   it("faults S-8' on a wrong overlay digest", () => {
     const s = gradeOf(played(), { s7Digest: "fnv1a:other" });
-    expect(s.outcome.faults.some((f) => f.includes("S-8': J0's overlay digest"))).toBe(true);
+    expect(s.outcome.faults.some((f) => f.includes("S-8': JF's overlay digest"))).toBe(true);
   });
 
   it("faults JFE and JFT when they differ from J0", () => {

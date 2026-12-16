@@ -631,10 +631,12 @@ export function gradeStep7(x: GradeStep7Inputs): Step7Grade {
     replays.push(`S-8': H0's overlay digest ${String(overlay("H0"))} ${ok ? "equals" : "is not"} POCKET_1_S6_DIGEST ${String(x.s6Digest)}`);
     if (!ok) faults.push(`S-8': H0's overlay digest ${String(overlay("H0"))} is not POCKET_1_S6_DIGEST ${String(x.s6Digest)}`);
   }
-  if (records.has("J0")) {
-    const ok = x.s7Digest !== undefined && overlay("J0") === x.s7Digest;
-    replays.push(`S-8': J0's overlay digest ${String(overlay("J0"))} ${ok ? "equals" : "is not"} POCKET_1_S7_DIGEST ${String(x.s7Digest)}`);
-    if (!ok) faults.push(`S-8': J0's overlay digest ${String(overlay("J0"))} is not POCKET_1_S7_DIGEST ${String(x.s7Digest)}`);
+  // JF is the design bundle (every part and the feel block on the recommended answers), so its overlay digest is
+  // POCKET_1_S7_DIGEST (plan §8.2 S-8'); J0 is the same without the feel block and digests to its own.
+  if (records.has("JF")) {
+    const ok = x.s7Digest !== undefined && overlay("JF") === x.s7Digest;
+    replays.push(`S-8': JF's overlay digest ${String(overlay("JF"))} ${ok ? "equals" : "is not"} POCKET_1_S7_DIGEST ${String(x.s7Digest)}`);
+    if (!ok) faults.push(`S-8': JF's overlay digest ${String(overlay("JF"))} is not POCKET_1_S7_DIGEST ${String(x.s7Digest)}`);
   }
   // S-31: JFE equals J0 byte for byte apart from PLAY_START.rules; JFT equals J0 game by game up to each game's first hemmed-in tick.
   for (const s of sets) {
