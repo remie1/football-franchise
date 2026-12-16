@@ -124,6 +124,7 @@ export { TYPICAL_PAY_2026 } from "./cap/typicalPay2026.js";
 export {
   aheadView, aheadOptionsOf, rookieYearsLeft, seasonMarks, decisionSeason, outlookPeriod, gmOf, gmEvaluation, outlookSkill, outlookError, AHEAD, type AheadView, type AheadContext, type AheadOptions,
 } from "./cap/ahead.js";
+export { seatFuture, marketPayAt, type SeatDoubt, type SeatOptions, type SeatFutureInput } from "./cap/seatFuture.js";
 export {
   needWeights, offerWorth, askingPrice, NON_MONEY_REACH, WINDOW_ASK, BARGAIN_WEEKLY, AGENT_SPREAD,
   lowestPrice, lastPays, takesMinimum, LOWEST_PRICE,

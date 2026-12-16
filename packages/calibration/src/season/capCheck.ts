@@ -46,6 +46,8 @@ type StandInFile = ReturnType<typeof readStandInFile> & {
 
 /** What `runSeason` takes, read off its own type (calibration may name `runSeason` alone, ADR-078 R1). */
 type SeasonInput = Parameters<typeof runSeason>[0];
+/** The seat's doubt (`LeagueYearConfig.seat.future`), read off the season's input: ADR-078 R1's surface names no more of franchise's types. */
+type SeatDoubt = NonNullable<NonNullable<NonNullable<SeasonInput["leagueYear"]>["seat"]>["future"]>;
 /** One of `runSeason`'s day steps, typed off its input: franchise's `DayStep` is not on R1's list. */
 type SeasonDayStep = NonNullable<SeasonInput["daySteps"]>[number];
 /** The games played on a day, each with what the resolver handed back beside the score (the who-played report). */
@@ -170,6 +172,17 @@ export interface CapCheckInput {
   readonly injuredReserve?: boolean;
   /** ADR-096 step 2: fans' and media's mood in the walk (franchise's mood step). Absent or false: none, as before. */
   readonly mood?: boolean;
+  /**
+   * ADR-085 step 14's seat's future (`LeagueYearConfig.seat.future`, handed to cut-down day by `runSeason`):
+   * a man's coming seasons on his deal over their pay count for him in free agency and at cut-down, and
+   * against a signing for the men it would put off the 53, over the GM's doubt ("wide" or "view").
+   * Absent, as before.
+   */
+  readonly seatFuture?: SeatDoubt;
+  /** ADR-085 step 14's seat's cost (`LeagueYearConfig.seat.cost`). Absent or false, as before. */
+  readonly seatCost?: boolean;
+  /** ADR-085 step 14's spring market's pick seats (`LeagueYearConfig.seat.picks`). Absent or false, as before. */
+  readonly marketPickSeats?: boolean;
   /**
    * ADR-085 step 14 (calendar): last season's practice squads join the offseason roster on their
    * reserve/future deals the day the season ends, not at camp (`DraftStepsConfig.futuresAtSeasonEnd`).
@@ -582,6 +595,15 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
   const development = input.players?.development === true;
   const base = buildLeague(input.seed);
   const reserve = input.injuredReserve === true;
+  // ADR-085 step 14's seat pieces, each off unless named: a man's coming seasons on his deal, what his seat
+  // costs a signing, and the spring market's pick seats (`LeagueYearConfig.seat`).
+  const seat = input.seatFuture || input.seatCost || input.marketPickSeats
+    ? {
+        ...(input.seatFuture ? { future: input.seatFuture } : {}),
+        ...(input.seatCost ? { cost: true } : {}),
+        ...(input.marketPickSeats ? { picks: true } : {}),
+      }
+    : undefined;
   if (reserve && input.players?.injuries !== true) throw new Error("cap check: injured reserve needs the players' injuries (--injuries)");
   if (input.medicalRead === true && input.players?.injuries !== true) throw new Error("cap check: the medical read needs the players' injuries (--injuries)");
   if (input.medicalReadUnderContract === true && input.medicalRead !== true) throw new Error("cap check: the medical read's part for men under contract needs the medical read (--medical-read)");
@@ -675,6 +697,7 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.asksFromBidders === true ? { asksFromBidders: true } : {}),
         ...(input.medicalRead === true ? { medicalRead: { seed: input.seed, ...(input.medicalReadUnderContract === true ? { underContract: true } : {}) } } : {}),
         ...(input.lowestPrice === true ? { lowestPrice: { seed: input.seed } } : {}),
+        ...(seat ? { seat } : {}),
       },
       draft: {
         rate, makeClass, cap,
