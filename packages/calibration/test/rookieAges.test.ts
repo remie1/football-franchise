@@ -131,11 +131,19 @@ describe("rookie ages of made-up classes (ADR-087 §12.5, AB4 and AB4b)", () => 
     const d = pool("drafted"), u = pool("undrafted");
     for (const r of reads) {
       expect(r.rookieAgeByDraft.drafted.n).toBeGreaterThan(120);
-      expect(r.rookieAgeByDraft.undrafted.n).toBeGreaterThan(50);
+      // Each seed's walk keeps undrafted rookies at all (a broken one keeps none); the floor that sizes the gap's
+      // reading is pooled, below.
+      expect(r.rookieAgeByDraft.undrafted.n).toBeGreaterThan(30);
       expect(r.rookieAgeByDraft.drafted.n + r.rookieAgeByDraft.undrafted.n).toBe(r.rookieAge.n);
       // A year past draft day (the year turn): 21 to 26.
       expect(Object.keys(r.rookieAge.histogram).every((a) => Number(a) >= 21 && Number(a) <= 26)).toBe(true);
     }
+    // The undrafted floor is pooled over both seeds, as the bands are: more than 100 men, about 50 a seed. REAL is
+    // about 64 undrafted rookies a season on the week-8 53s (449 in 2018-24, `reports/nfl-careers.md`), so 50 on
+    // each seed was tight even for a real-level league. Cap step 14's core (ADR-085, every later switch off) keeps
+    // more veterans and read 47 and 75 on these seeds (pooled 122; main before it 62 and 90; step 14 with its set
+    // of switches on, 91 and 105), the mean and the gap inside their bands every time (MEASURED by the cap thread).
+    expect(u.n).toBeGreaterThan(100);
     const all = (d.n * d.mean + u.n * u.mean) / (d.n + u.n);
     // MEASURED on these two seeds, on 2241964's league file as AB2 regenerates it at standin-development/2
     // (e9852a70…: main's c58c68ba… with the fade shifts added; aging "ability" refuses main's own file, which

@@ -4,13 +4,16 @@
  * The market is the league's live veteran deals at his tag group, lowest to highest. A player's
  * price is the deal at the same place in that list as his grade holds among the players on those
  * deals, discounted for age. With the stand-in league these are the real contracts, so prices start
- * where the real market is and move as the league signs new deals.
+ * where the real market is and move as the league signs new deals. Step 14's "typical" list (`PriceList`)
+ * prices him instead at what men rated like him typically earned on the 2026 market, at his place in his
+ * group's ratings, grown with the cap (`TYPICAL_PAY_2026`).
  *
  * Constants are CHOSEN (provenance NONE) unless a comment says otherwise.
  */
 import type { CalendarStamp, ContractKind, ContractYear, PlayerContract, PlayerId, PlayerState, Position, TeamId } from "@ff/contracts";
-import { capNumber, liveIn, prorate, withCapHits } from "./money.js";
-import { TAG_GROUP, type TagGroup } from "./rules.js";
+import { capNumber, guaranteedOf, liveIn, proration, prorate, withCapHits } from "./money.js";
+import { BASE_CAP, TAG_GROUP, type TagGroup } from "./rules.js";
+import { TYPICAL_PAY_2026 } from "./typicalPay2026.js";
 
 /** Deals the open market sets. Rookie, practice-squad, tag and tender deals are priced by rule instead. */
 const MARKET_KINDS: ReadonlySet<ContractKind | undefined> = new Set([undefined, "VETERAN", "EXTENSION", "MINIMUM"]);
@@ -19,6 +22,20 @@ const MARKET_KINDS: ReadonlySet<ContractKind | undefined> = new Set([undefined, 
 export function apyOf(c: PlayerContract): number {
   const real = c.years.filter((y) => !y.voidYear).length;
   return real === 0 ? 0 : c.years.reduce((s, y) => s + capNumber(y), 0) / real;
+}
+
+/**
+ * A deal's own pay a year: its pay over its real years and its own signing bonus, without bonus money
+ * carried over from an older deal (step 14: an early extension takes over the old deal's later years
+ * and their bonus proration). What OverTheCap counts as a deal's APY. Only an extension made here can
+ * carry bonus money over, so any other deal is its `apyOf` (the league file's deals keep their bonus as
+ * proration alone, with no bonus total to count from).
+ */
+export function newPayOf(c: PlayerContract): number {
+  if (c.kind !== "EXTENSION" || c.signingBonus === undefined) return apyOf(c);
+  const real = c.years.filter((y) => !y.voidYear);
+  if (real.length === 0) return 0;
+  return (real.reduce((s, y) => s + capNumber(y) - proration(y), 0) + c.signingBonus) / real.length;
 }
 
 export interface MarketCurve {
@@ -31,15 +48,25 @@ export interface MarketCurve {
 export type MarketCurves = ReadonlyMap<TagGroup, MarketCurve>;
 
 /**
- * The league's market at each tag group in a season. With `cap`, each deal counts at its share of the
+ * How a market prices a man (ADR-085 step 14). "rank": the deal at his place in the market, the pay of the
+ * man rated where he is. "typical": what men rated like him typically earned on the 2026 market
+ * (`TYPICAL_PAY_2026`), at his place in his group's ratings today, grown with the cap. A league year reads
+ * `LeagueYearConfig.priceList`; the cap check sets "typical" with free agency's "offers" prices.
+ */
+export type PriceList = "rank" | "typical";
+
+/**
+ * The league's market at each tag group in a season, each deal at its own pay a year (`newPayOf`). With `cap`, each deal counts at its share of the
  * cap in its first season, in this season's dollars (as OverTheCap compares deals across years), so
  * prices keep pace with the cap. Each player counts once, on his latest market deal live this season
  * or last: last season's one-year deals (most of them cheap veterans' deals) stay on the list, so the
- * list holds the backups as well as the starters.
+ * list holds the backups as well as the starters. With the "typical" list, each group's pay is the 2026
+ * typical pay at each place, in this season's cap (the 2026 cap without `cap`); the deals still give the
+ * ratings a man's place is read against.
  */
 export function marketCurves(
   contracts: readonly PlayerContract[], players: readonly PlayerState[], season: number, rate: (p: PlayerState) => number,
-  cap?: (season: number) => number,
+  cap?: (season: number) => number, list: PriceList = "rank",
 ): MarketCurves {
   const byId = new Map(players.map((p) => [String(p.bio.id), p]));
   const latest = new Map<string, PlayerContract>();
@@ -55,11 +82,16 @@ export function marketCurves(
     const g = TAG_GROUP[p.bio.position];
     const curve = out.get(g) ?? { apys: [], grades: [] };
     const first = firstSeason(c, season);
-    curve.apys.push(cap ? apyOf(c) * cap(season) / cap(first) : apyOf(c));
+    const apy = newPayOf(c);
+    curve.apys.push(cap ? apy * cap(season) / cap(first) : apy);
     curve.grades.push(rate(p));
     out.set(g, curve);
   }
   for (const c of out.values()) { c.apys.sort((a, b) => a - b); c.grades.sort((a, b) => a - b); }
+  if (list === "typical") {
+    const capNow = cap ? cap(season) : BASE_CAP;
+    for (const [g, c] of out) c.apys = TYPICAL_PAY_2026[g].map((share) => share * capNow);
+  }
   return out;
 }
 
@@ -84,6 +116,17 @@ export function quantile(sorted: readonly number[], q: number): number {
   const lo = Math.floor(i);
   const hi = Math.min(sorted.length - 1, lo + 1);
   return sorted[lo]! + (sorted[hi]! - sorted[lo]!) * (i - lo);
+}
+
+/**
+ * What a rating point costs on a market (ADR-085 step 14): the rise in a year's pay across the middle
+ * half of the market (its 25th to 75th place), over the rise in grade across it. 0 for no market.
+ */
+export function pointPrice(curve: MarketCurve | undefined, span: readonly [number, number] = [0.25, 0.75]): number {
+  if (!curve || curve.apys.length < 2) return 0;
+  const grades = quantile(curve.grades, span[1]) - quantile(curve.grades, span[0]);
+  const pay = quantile(curve.apys, span[1]) - quantile(curve.apys, span[0]);
+  return grades > 0 && pay > 0 ? pay / grades : 0;
 }
 
 /** Positions whose players last longer: their age curve starts this many years later. */
@@ -144,12 +187,32 @@ export function termAt(a: number, percentile: number, capShare?: number): number
   return years;
 }
 
-/** How a deal is built at a place in the market: signing-bonus share and fully guaranteed years. */
-export function structureFor(percentile: number): { bonusShare: number; guaranteedYears: number } {
-  if (percentile >= 0.9) return { bonusShare: 0.35, guaranteedYears: 2 };
-  if (percentile >= 0.6) return { bonusShare: 0.2, guaranteedYears: 1 };
-  if (percentile >= 0.3) return { bonusShare: 0.1, guaranteedYears: 0 };
-  return { bonusShare: 0, guaranteedYears: 0 };
+/**
+ * How real deals are built, by what they pay and how long they run (ADR-085 step 14): the signing
+ * bonus's share of the deal and the share guaranteed at signing, bonus included. COUNTED: OverTheCap's
+ * new-team veteran deals signed 2021-25 (the man's previous season with another team), medians, the bonus
+ * read from the deal's first season's proration (s14 `real_bonus.py`). Pay is a share of the cap: about
+ * the minimum (up to 1.1 times his minimum salary: 95% of real ones guarantee nothing), under the middle
+ * class (to $2M of 2026's cap), the middle class (to 4%), big deals. Deals under the middle class run a
+ * year (276 real ones against 7 longer), so every length reads the one-year row.
+ */
+export const REAL_STRUCTURE = {
+  minimumUpTo: 1.1,
+  middleFrom: 2_000_000 / 301_200_000,
+  bigFrom: 0.04,
+  /** [bonus share, guaranteed share] for deals of 1, 2 and 3+ years. */
+  underMiddle: [[0.10, 0.23], [0.10, 0.23], [0.10, 0.23]],
+  middle: [[0.23, 0.74], [0.25, 0.50], [0.23, 0.48]],
+  big: [[0.24, 0.90], [0.22, 0.60], [0.25, 0.52]],
+} as const;
+
+/** How a real deal at this pay (a share of the cap) and length is built; `atMinimum` when it pays about his minimum. */
+export function realStructure(capShare: number, years: number, atMinimum: boolean): { bonusShare: number; guaranteedShare: number } {
+  if (atMinimum) return { bonusShare: 0, guaranteedShare: 0 };
+  const rows = capShare >= REAL_STRUCTURE.bigFrom ? REAL_STRUCTURE.big
+    : capShare >= REAL_STRUCTURE.middleFrom ? REAL_STRUCTURE.middle : REAL_STRUCTURE.underMiddle;
+  const [bonusShare, guaranteedShare] = rows[Math.min(3, Math.max(1, Math.round(years))) - 1]!;
+  return { bonusShare, guaranteedShare };
 }
 
 export interface Valuation {
@@ -202,7 +265,13 @@ export interface VeteranDeal {
   apy: number;
   years: number;
   bonusShare: number;
+  /** Whole years fully guaranteed from the first. `guaranteedShare`, when given, takes its place. */
   guaranteedYears: number;
+  /**
+   * The share of the deal guaranteed at signing, bonus included (`realStructure`): base salary is
+   * guaranteed from the first year on until the deal reaches it, the last year it reaches in part.
+   */
+  guaranteedShare?: number;
   /** Each year's minimum salary (index 0 = the first season). */
   minimum: (yearIndex: number) => number;
   kind?: Extract<ContractKind, "VETERAN" | "EXTENSION" | "MINIMUM">;
@@ -238,7 +307,7 @@ const BASE_RAISE = 0.05;
 /**
  * A veteran deal worth `apy × years`: part paid as a signing bonus spread over the years, the rest
  * as base salary rising 5% a year, never below the minimum. The first `guaranteedYears` are fully
- * guaranteed.
+ * guaranteed, or, with `guaranteedShare`, base salary from the first year on up to that share of the deal.
  */
 export function veteranContract(d: VeteranDeal): PlayerContract {
   const total = Math.round(d.apy * d.years / 1000) * 1000;
@@ -259,8 +328,16 @@ export function veteranContract(d: VeteranDeal): PlayerContract {
     guarantees: { fullyGuaranteed: i < d.guaranteedYears },
     capHit: 0,
   }));
-  // A shaped deal guarantees as much base as the even deal would: its small first year is not all of it.
-  if (first !== undefined && d.guaranteedYears > 0) {
+  if (d.guaranteedShare !== undefined) {
+    let owed = Math.max(0, Math.round((d.guaranteedShare * total - bonus) / 1000) * 1000);
+    for (const y of years) {
+      const whole = owed > 0 && owed >= y.baseSalary;
+      y.guarantees = { fullyGuaranteed: whole };
+      if (!whole && owed > 0) y.guaranteedSalary = owed;
+      owed = whole ? owed - y.baseSalary : 0;
+    }
+  } else if (first !== undefined && d.guaranteedYears > 0) {
+    // A shaped deal guarantees as much base as the even deal would: its small first year is not all of it.
     const target = d.guaranteedYears * (total - bonus) / d.years;
     let held = 0;
     for (const y of years) {
@@ -274,10 +351,10 @@ export function veteranContract(d: VeteranDeal): PlayerContract {
   });
 }
 
-/** Share of a deal's money that is guaranteed at signing (bonus plus fully guaranteed base). */
+/** Share of a deal's money that is guaranteed at signing (bonus plus guaranteed base, whole years and part ones). */
 export function guaranteedShare(c: PlayerContract): number {
   const total = (c.signingBonus ?? 0) + c.years.reduce((s, y) => s + y.baseSalary, 0);
-  const g = (c.signingBonus ?? 0) + c.years.reduce((s, y) => s + (y.guarantees.fullyGuaranteed ? y.baseSalary : 0), 0);
+  const g = (c.signingBonus ?? 0) + c.years.reduce((s, y) => s + guaranteedOf(y), 0);
   return total === 0 ? 0 : g / total;
 }
 

@@ -28,6 +28,13 @@ vi.mock("../src/sim/cleanPocket.js", async (importOriginal) => {
   return { ...real, mustDecideNow: vi.fn(real.mustDecideNow), cleanExpiry: vi.fn(real.cleanExpiry) };
 });
 
+// ADR-089 step 6 (R-4): pass-through spies, so each part's pairing reads the tick on which the part
+// first acts. Nothing is changed; no rule set before s6 calls the module.
+vi.mock("../src/sim/outs.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/sim/outs.js")>();
+  return { ...real, throwawayLegalInPocket: vi.fn(real.throwawayLegalInPocket) };
+});
+
 import { createRng, playerId } from "@ff/contracts";
 import type { MatchEvent, MatchEventEnvelope, RollDetail } from "@ff/contracts";
 import { defaultPlayCaller, simulateGame, simulatePassPlay, simulateRunPlay } from "../src/index.js";
@@ -56,7 +63,11 @@ import { mustActThreat } from "../src/resolve/pocket.js";
 import { cleanExpiry, mustDecideNow } from "../src/sim/cleanPocket.js";
 import { timeBudgetSeconds } from "../src/resolve/qbRead.js";
 import { S4_TUNABLES } from "./step4Fixtures.js";
-import { CLEAN_POCKET_FILED, DROP_FLOOR_FILED, S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, cleanParts, restampS5, withCleanPocket } from "./step5Fixtures.js";
+import { CLEAN_POCKET_FILED, DROP_FLOOR_FILED, S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, cleanParts, onCleanBench, restampS5, withCleanPocket } from "./step5Fixtures.js";
+import { throwawayLegalInPocket } from "../src/sim/outs.js";
+import type { OutsTunables } from "../src/tunables.js";
+import { OUTS_FILED, outsParts, playS6, withOuts } from "./step6Fixtures.js";
+import type { Step6Play } from "./step6Fixtures.js";
 import {
   RUN_SCHEMES,
   buildDeflectionScenario,
@@ -1300,6 +1311,336 @@ describe("ADR-004 roll accounting", () => {
           seen.set(roll.rngLabel, seq);
         }
       }
+    });
+  });
+
+  /**
+   * ADR-089 step 6, R-4: ROLL ACCOUNTING BY PART AND FOR THE WHOLE STEP (step-6 plan §8.2, §2.13).
+   * Each part alone is played against `pocket-1.s5a` (D1's shape with the picture, and shape S on
+   * the clean bench, where clean expiries come in number), every pass fixture and seed, through the
+   * engine's seam with step 6's petitions:
+   *  27. the throwaway rule alone draws s5a's rolls, label and value, in order, up to the first tick
+   *      on which the rule is read (the forced pick or the CLOCK_EXPIRED path); the scramble start
+   *      `ZERO_GAIN_ONLY` draws them all (it moves yards, not dice), and `EVERY_RUN` draws them up to
+   *      the scramble run's first carrier die; the escape cap draws them up to the first pick after
+   *      the play's first escape roll under HOLD, TODAYS_PATH, SECOND_ESCAPE and BELOW_30, and all of
+   *      them under CONTAINED_DOES_NOT_SPEND (without 2.8's shed a roll that spends ends the pocket);
+   *      pursuit draws them up to and with the play's first escape roll, whose face it keeps and
+   *      whose total and target it moves;
+   *      no late horizon sack draws them up to the escape roll of an escape won after 4.5 s, whose
+   *      deadline is the first thing it moves; escape direction draws them all (it publishes a side
+   *      and moves no die); the side-aware catch draws them up to and with the play's first escape
+   *      roll, whose face it keeps and whose target it moves; the caught escape as contact draws them
+   *      up to and with the play's first caught escape roll under SEEN alone, and up to and with the
+   *      play's first escape roll under the unseen leaf (played with the side-aware catch, which it
+   *      needs to have an unregistered man, and which moves that roll's target), the contest at the
+   *      catch coming after; the drill draws them up to and with the play's first escape he won, and
+   *      the side-aware drill the same (with escape direction, which it reads); the deadline pick
+   *      draws them up to where s5a's deadline run draws its first carrier die (all of them on a run
+   *      that draws none); the failed scramble scored as a sack draws them all;
+   *  28. after each cut no family is new over s5a's (the carrier's labels left out and the rush
+   *      bucket's men read as one, as step 5a's pairing reads them) but the part's own: 2.9's and
+   *      2.10's `/movement/t#:drill:<id>` and 2.11's `/movement/t#:deadline`; 2.8's contest at the
+   *      escape is on step 4's labels, `:contest` and `:contest2`, a family s5a draws;
+   *  29. the whole step, every part on with the recommended answers (`OUTS_FILED`): no RollDetail
+   *      twice in a play, nor in a game-shaped run of plays (one seed and one game, the plays
+   *      numbered 1 to N as a game numbers them, every fixture in turn, played play by play through
+   *      `simulatePassPlayWith`, as before the lift, when only that seam granted the petitions); over
+   *      s5a's families only the drill's and the pick's are new, and the contest at a caught escape
+   *      is on step 4's family; no step-7 label (`:contact`, `:dodge`, `:alarm`).
+   */
+  describe("step 6 (R-4)", () => {
+    const family = (label: string): string =>
+      label.replace(/(^|[/:])t\d+(\.\d+)?(?=[:/]|$)/g, "$1t#").replace(/:([ra])\d+:/g, ":$1#:").replace(/\/play:\d+\//g, "/play:#/");
+    const kind = (f: string): string => f.replace(/\/rush\/t#\/[^/:]+/, "/rush/t#/*").replace(/:contest:[^/:]+$/, ":contest:*");
+    const ticked = (events: readonly MatchEventEnvelope[]) => {
+      const tickOfSeq = new Map(events.map((e) => [e.seq, (e.event as { tick?: number }).tick]));
+      const bandOfSeq = new Map(events.flatMap((e) => (e.event.type === "CHECK" ? [[e.seq, e.event.payload.band] as const] : [])));
+      return allRolls(events).map((r) => ({ label: r.roll.rngLabel, raw: r.roll.raw, seq: r.seq, tick: tickOfSeq.get(r.seq), band: bandOfSeq.get(r.seq) as string | undefined }));
+    };
+    type Rolls = ReturnType<typeof ticked>;
+    /**
+     * A step-6 play's rolls: the stream's, its drill CHECKs among them (P12 is in contracts; before the
+     * lift the recorder's drill CHECKs were put back here, just before the event each stood before).
+     */
+    const lifted = (play: Step6Play): Rolls => ticked(play.events);
+    const BASES: readonly { readonly name: string; readonly tunables: Tunables; readonly fixtures: () => readonly (readonly [string, () => { state: Parameters<typeof simulatePassPlay>[0]; calls: Parameters<typeof simulatePassPlay>[1] }])[] }[] = [
+      { name: "s5a", tunables: S5_TUNABLES, fixtures: () => step3Fixtures() },
+      { name: "s5a shape S, clean bench", tunables: onCleanBench(S5S_TUNABLES), fixtures: () => PASS_FIXTURES },
+    ];
+    /** The base's first roll at or past the tick `tick`, or all of them when it drew none there. */
+    const fromTick = (base: Rolls, tick: number): number => {
+      const k = base.findIndex((r) => (r.tick ?? 0) >= tick);
+      return k < 0 ? base.length : k;
+    };
+    /**
+     * A part, and where it first acts in a play: the index of the base's first roll at or past that
+     * point (read from the base, or from where the arm drew the part's own die), or `undefined` when
+     * it never acts. `dice`: whether the part moves a die after its cut,
+     * `MOVES` (some play parts from the base), `NEVER` (no play does), or `MAY` (EVERY_RUN: a run
+     * that starts behind the line draws the base's zone dice unless a broken tackle carries the base
+     * past a zone the run must still play, or the goal line ends one run and not the other, which
+     * these seeds need not show). `minCut`: the fewest plays these seeds must cut, 20 unless stated
+     * (the escape cap acts only after a first escape roll that leaves him in the pocket).
+     */
+    type Part = {
+      readonly name: string;
+      readonly block: OutsTunables;
+      readonly cut: (base: Rolls, arm: Rolls) => number | undefined;
+      readonly dice: "MOVES" | "NEVER" | "MAY";
+      readonly minCut?: number;
+      /** The one new family the part may add (plan §8.2 R-4: 2.9's `:drill:<id>`, 2.11's `:deadline`). */
+      readonly adds?: RegExp;
+    };
+    /** The first escape he won, as the base drew it: the drill's cut is the roll after it. */
+    const firstEscapeWon = (base: Rolls): number => base.findIndex((r) => r.label.endsWith(":scramble") && (r.band === "ESCAPED" || r.band === "CLEAN_ESCAPE"));
+    const PARTS: readonly Part[] = [
+      {
+        name: "the throwaway rule",
+        block: outsParts({ throwawayRule: true }),
+        cut: (base) => {
+          const tick = vi.mocked(throwawayLegalInPocket).mock.calls[0]?.[0].tick;
+          return tick === undefined ? undefined : fromTick(base, tick);
+        },
+        dice: "MOVES",
+      },
+      { name: "the scramble start, ZERO_GAIN_ONLY", block: outsParts({ scrambleStart: "ZERO_GAIN_ONLY" }), cut: () => undefined, dice: "NEVER" },
+      {
+        name: "the scramble start, EVERY_RUN",
+        block: outsParts({ scrambleStart: "EVERY_RUN" }),
+        cut: (base) => {
+          const k = base.findIndex((r) => r.label.includes("/carrier/scramble/"));
+          return k < 0 ? undefined : k;
+        },
+        dice: "MAY",
+      },
+      ...(["HOLD", "TODAYS_PATH", "SECOND_ESCAPE", "BELOW_30"] as const).map(
+        (whenSpent): Part => ({
+          name: `the escape cap, ${whenSpent}`,
+          block: outsParts({ escapeCap: { maxPerPlay: 1, whenSpent } }),
+          cut: (base) => {
+            const first = base.findIndex((r) => r.label.endsWith(":scramble"));
+            if (first < 0) return undefined;
+            const k = base.findIndex((r, i) => i > first && /:(movement|clean)$/.test(r.label));
+            return k < 0 ? undefined : k;
+          },
+          // SECOND_ESCAPE's second roll is the one s5a's clean pick would draw with his move used.
+          dice: whenSpent === "SECOND_ESCAPE" ? "MAY" : "MOVES",
+          minCut: 5,
+        }),
+      ),
+      {
+        name: "the escape cap, CONTAINED_DOES_NOT_SPEND",
+        block: outsParts({ escapeCap: { maxPerPlay: 1, whenSpent: "CONTAINED_DOES_NOT_SPEND" } }),
+        cut: () => undefined,
+        dice: "NEVER",
+      },
+      {
+        // 2.4: the first escape roll keeps its die and moves its total and target.
+        name: "pursuit",
+        block: outsParts({ pursuit: { speedBaseline: 70, speedDivisor: 5, mobilityDivisor: 10, mobilityCentering: 7 } }),
+        cut: (base) => {
+          const k = base.findIndex((r) => r.label.endsWith(":scramble"));
+          return k < 0 ? undefined : k + 1;
+        },
+        dice: "MOVES",
+      },
+      {
+        name: "no late horizon sack",
+        block: outsParts({ noLateHorizonSack: true }),
+        cut: (base) => {
+          const late = S5_TUNABLES.clock.maxTick - S5_TUNABLES.scramble.pursuitSeconds;
+          const k = base.findIndex((r) => r.label.endsWith(":scramble") && (r.tick ?? 0) > late && (r.band === "ESCAPED" || r.band === "CLEAN_ESCAPE"));
+          return k < 0 ? undefined : k + 1;
+        },
+        dice: "MOVES",
+        minCut: 3,
+      },
+      // 2.6 publishes the side (P11, on its decision) and moves no die.
+      { name: "escape direction", block: outsParts({ direction: true }), cut: () => undefined, dice: "NEVER" },
+      {
+        // 2.7 (with the direction it needs): the first escape roll keeps its die and moves its target.
+        name: "the side-aware catch",
+        block: outsParts({ direction: true, sideCatch: { perLiveThreat: 10, perUnregistered: 15 } }),
+        cut: (base) => {
+          const k = base.findIndex((r) => r.label.endsWith(":scramble"));
+          return k < 0 ? undefined : k + 1;
+        },
+        dice: "MOVES",
+      },
+      {
+        // 2.8 under SEEN: the play's first caught escape roll keeps its die; the contest at the catch comes after it.
+        name: "the caught escape as contact, SEEN",
+        block: outsParts({ caughtAsContact: true, caughtSeen: "SEEN" }),
+        cut: (base) => {
+          const k = base.findIndex((r) => r.label.endsWith(":scramble") && r.band === "CAUGHT_FROM_BEHIND");
+          return k < 0 ? undefined : k + 1;
+        },
+        dice: "MOVES",
+      },
+      {
+        // 2.8's unseen leaf, with the side-aware catch (and its direction): the first escape roll keeps its die.
+        name: "the caught escape as contact, UNSEEN_IF_UNREGISTERED, with the side-aware catch",
+        block: outsParts({ direction: true, sideCatch: { perLiveThreat: 10, perUnregistered: 15 }, caughtAsContact: true, caughtSeen: "UNSEEN_IF_UNREGISTERED" }),
+        cut: (base) => {
+          const k = base.findIndex((r) => r.label.endsWith(":scramble"));
+          return k < 0 ? undefined : k + 1;
+        },
+        dice: "MOVES",
+      },
+      {
+        // 2.9: the drill's dice come after the play's first escape he won, on their own family; the
+        // openness it gives moves the dice after them.
+        name: "the drill",
+        block: outsParts({ drill: true }),
+        cut: (base) => {
+          const k = firstEscapeWon(base);
+          return k < 0 ? undefined : k + 1;
+        },
+        dice: "MOVES",
+        adds: /\/movement\/t#:drill:[^/:]+$/,
+      },
+      {
+        // 2.10 (with the direction and the drill it needs) draws no die of its own: the drill's dice
+        // come where 2.9's do, and the steps it sizes move the dice after them.
+        name: "the side-aware drill",
+        block: outsParts({ direction: true, drill: true, drillBySide: true }),
+        cut: (base) => {
+          const k = firstEscapeWon(base);
+          return k < 0 ? undefined : k + 1;
+        },
+        dice: "MOVES",
+        adds: /\/movement\/t#:drill:[^/:]+$/,
+      },
+      {
+        // 2.11: the pick's die is drawn at the deadline, where s5a's run draws its first carrier die
+        // (or at the end of the play, for a run that draws none); a THROWAWAY ends the play there.
+        name: "the deadline pick",
+        block: outsParts({ deadlinePick: { runMargin: 1 } }),
+        cut: (base, arm) => {
+          const pick = arm.find((r) => r.label.endsWith(":deadline"));
+          if (pick === undefined) return undefined;
+          const k = base.findIndex((r) => (r.tick ?? 0) >= (pick.tick ?? 0) && r.label.includes("/carrier/scramble/"));
+          return k < 0 ? base.length : k;
+        },
+        dice: "MOVES",
+        adds: /\/movement\/t#:deadline$/,
+      },
+      // 2.12 writes PLAY_START's marker and moves no die.
+      { name: "the failed scramble scored as a sack", block: outsParts({ failedScrambleSack: true }), cut: () => undefined, dice: "NEVER" },
+    ];
+    const SEEDS = 30;
+
+    it("each part alone draws s5a's rolls up to its own cut, and adds no family but its own (27, 28)", () => {
+      for (const part of PARTS) {
+        const baseKinds = new Set<string>();
+        const armFamilies = new Set<string>();
+        let cutPlays = 0;
+        let differ = 0;
+        for (const { name, tunables, fixtures } of BASES) {
+          for (const [fixture, build] of fixtures()) {
+            for (let i = 0; i < SEEDS; i++) {
+              const seed = `paired-s6-${part.name}-${fixture}-${i}`;
+              const { state, calls } = build();
+              vi.mocked(throwawayLegalInPocket).mockClear();
+              const base: Rolls = ticked(simulatePassPlay(state, calls, seed, tunables).events);
+              const arm: Rolls = lifted(playS6(state, calls, seed, withOuts(tunables, part.block)));
+              for (const r of base) baseKinds.add(kind(family(r.label)));
+              for (const r of arm) armFamilies.add(family(r.label));
+              const cut = part.cut(base, arm);
+              if (cut !== undefined) cutPlays += 1;
+              const n = cut ?? Math.max(base.length, arm.length);
+              expect(arm.slice(0, n).map((r) => [r.label, r.raw]), `${part.name} ${name} ${seed}`).toEqual(base.slice(0, n).map((r) => [r.label, r.raw]));
+              if (JSON.stringify(arm.map((r) => [r.label, r.raw])) !== JSON.stringify(base.map((r) => [r.label, r.raw]))) differ += 1;
+            }
+          }
+        }
+        const added = [...armFamilies].filter((f) => !f.includes("/carrier/") && !baseKinds.has(kind(f)));
+        expect(added.filter((f) => part.adds === undefined || !part.adds.test(f)), `${part.name}: ${JSON.stringify(added)}`).toEqual([]);
+        if (part.adds !== undefined) expect(added.length, `${part.name} adds its family`).toBeGreaterThan(0);
+        if (part.dice === "NEVER") expect(differ, part.name).toBe(0);
+        else expect(cutPlays, part.name).toBeGreaterThan(part.minCut ?? 20);
+        // The part acts: some plays part from the base after their cut.
+        if (part.dice === "MOVES") expect(differ, part.name).toBeGreaterThan(0);
+      }
+    });
+
+    it("the whole step: no RollDetail twice in a play, and no step-7 label (29)", () => {
+      // Every part on, the recommended answer where a part has more than one: the bundles' block.
+      const together = OUTS_FILED;
+      const LATER = /:contact(:|$)|:dodge(:|$)|:alarm(:|$)/;
+      let rolls = 0;
+      let drills = 0;
+      let deadlines = 0;
+      for (const { name, tunables, fixtures } of BASES) {
+        for (const [fixture, build] of fixtures()) {
+          for (let i = 0; i < SEEDS; i++) {
+            const { state, calls } = build();
+            const labels = lifted(playS6(state, calls, `s6-once-${fixture}-${i}`, withOuts(tunables, together))).map((r) => r.label);
+            rolls += labels.length;
+            drills += labels.filter((l) => l.includes(":drill:")).length;
+            deadlines += labels.filter((l) => l.endsWith(":deadline")).length;
+            expect(new Set(labels).size, `${name} ${fixture} ${i}`).toBe(labels.length);
+            expect(labels.filter((l) => LATER.test(l)), `${name} ${fixture} ${i}`).toEqual([]);
+          }
+        }
+      }
+      expect(rolls).toBeGreaterThan(1000);
+      expect(drills).toBeGreaterThan(20);
+      expect(deadlines).toBeGreaterThan(5);
+    });
+
+    it("the whole step in a game-shaped run: no RollDetail twice, over s5a only the drill's and the pick's families, the caught escape's contest on step 4's (29)", () => {
+      const NEW_AT_ESCAPE = /\/movement\/t#:(deadline|drill:[^/:]+)$/;
+      const CONTEST = /\/rush\/t#\/[^/:]+:(contest|contest:[^/:]+|contest2)$/;
+      const LATER = /:contact(:|$)|:dodge(:|$)|:alarm(:|$)/;
+      const ROUNDS = 12;
+      const seen = { plays: 0, rolls: 0, drills: 0, deadlines: 0, caughtContests: 0 };
+      for (const { name, tunables, fixtures } of BASES) {
+        const baseKinds = new Set<string>();
+        const armFamilies = new Set<string>();
+        const inGame = new Map<string, string>();
+        let playNumber = 0;
+        let gameId: Parameters<typeof simulatePassPlay>[0]["gameId"] | undefined;
+        for (let round = 0; round < ROUNDS; round++) {
+          for (const [fixture, build] of fixtures()) {
+            const { state, calls } = build();
+            gameId ??= state.gameId;
+            playNumber += 1;
+            const at = { ...state, gameId, playNumber };
+            const where = `${name} play ${playNumber} (${fixture})`;
+            const arm: Rolls = lifted(playS6(at, calls, "s6-whole-step", withOuts(tunables, OUTS_FILED)));
+            const base: Rolls = ticked(simulatePassPlay(at, calls, "s6-whole-step", tunables).events);
+            for (const r of base) baseKinds.add(kind(family(r.label)));
+            for (const r of arm) {
+              expect(inGame.get(r.label), `${where}: ${r.label} first drawn at ${inGame.get(r.label) ?? "-"}`).toBeUndefined();
+              inGame.set(r.label, where);
+              armFamilies.add(family(r.label));
+              expect(LATER.test(r.label), `${where}: ${r.label}`).toBe(false);
+            }
+            // The contest at a caught escape: the next roll after a CAUGHT_FROM_BEHIND escape roll, on its tick.
+            for (const [k, r] of arm.entries()) {
+              const next = arm[k + 1];
+              if (!r.label.endsWith(":scramble") || r.band !== "CAUGHT_FROM_BEHIND" || next === undefined || next.tick !== r.tick || !next.label.includes("/rush/")) continue;
+              expect(family(next.label), where).toMatch(CONTEST);
+              seen.caughtContests += 1;
+            }
+            seen.plays += 1;
+            seen.rolls += arm.length;
+            seen.drills += arm.filter((r) => r.label.includes(":drill:")).length;
+            seen.deadlines += arm.filter((r) => r.label.endsWith(":deadline")).length;
+          }
+        }
+        const added = [...armFamilies].filter((f) => !f.includes("/carrier/") && !baseKinds.has(kind(f)));
+        expect(added.filter((f) => !NEW_AT_ESCAPE.test(f)), `${name}: ${JSON.stringify(added)}`).toEqual([]);
+        expect(added.some((f) => f.endsWith(":deadline")), `${name}: the pick's family`).toBe(true);
+        expect(added.some((f) => f.includes(":drill:")), `${name}: the drill's family`).toBe(true);
+      }
+      // 336 plays, 7785 rolls, 94 drill dice, 30 picks and 4 caught escapes' contests on these seeds (MEASURED).
+      expect(seen.rolls).toBeGreaterThan(5000);
+      expect(seen.drills).toBeGreaterThan(50);
+      expect(seen.deadlines).toBeGreaterThan(20);
+      expect(seen.caughtContests).toBeGreaterThan(2);
     });
   });
 });

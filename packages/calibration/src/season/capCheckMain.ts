@@ -1,11 +1,37 @@
 /**
- * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries]`
+ * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons] [--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price] [--camp-read] [--futures-at-season-end]`
  *
  * Plays the stand-in league for several seasons with the league year and the draft in the walk
  * (ADR-085 §7) and prints each year's money: how full teams are against the cap, dead money, each
  * position group's share, the biggest deals, and how much moved (signings, cuts, free agents,
  * compensatory picks). `--out` saves the numbers as JSON. `--development` and `--injuries` switch
  * on the players' growth and aging and their injuries (ADR-087; both off by default, as before).
+ * `--market-prices offers` plays free agency under ADR-085 step 14's prices from the offers (the
+ * default, `calendar`, is today's market). `--tape` has teams scout veterans by their tape (step 14,
+ * `LeagueYearConfig.veteranTape`; off by default). `--street-market` and `--squad-veterans` play step 15's
+ * cut-down day: a street market for veterans after the waivers, and veterans on practice squads (off by default).
+ * `--ahead-seasons` has teams judge a man at the middles of the seasons ahead on every day, so the market
+ * and cut-down day judge the same seasons (step 13's seasons view, `LeagueYearConfig.aheadSeasons`; off by default).
+ * `--ahead-rookie-deals` has every team judge a man on his rookie deal over the seasons it has left when that
+ * is longer than its usual years, three at most (step 13's view, `LeagueYearConfig.aheadRookieDeals`; off by default).
+ * `--injured-reserve` plays step 15's injured reserve and the season's signings, with the league file's
+ * reserve lists (`DraftStepsConfig.injuredReserve`; needs `--injuries`; off by default).
+ * `--asks-from-bidders` has a free agent's ask come down only to what the teams that could sign him
+ * would pay, not to the room of a team that cannot fit him (step 14, `LeagueYearConfig.asksFromBidders`;
+ * needs `--market-prices offers`; off by default).
+ * `--medical-read` has every team's doctors read the same on a man coming off a long injury, so a man
+ * not cleared signs nowhere until the next season ends (step 14, `LeagueYearConfig.medicalRead`; needs
+ * `--injuries`; off by default). `--medical-read-contract` reads men under contract too: a man his team's
+ * doctors do not clear is out at camp, is not extended there, and on cut-down day cannot win a place on
+ * its 53 (step 14, `MedicalRead.underContract`; needs `--medical-read`; off by default).
+ * `--lowest-price` is the small walk-away: past 32 a man will not sign for less than a share of his last
+ * deal's pay around a draw of his own, so one who earned well turns the minimum down (step 14,
+ * `LeagueYearConfig.lowestPrice`; off by default).
+ * `--camp-read` has every team see its men from camp on, at cut-down and in the season's moves, as its scouts
+ * last graded them: its draft board's draw for a man drafted that spring, the spring's grade for the rest, shrunk
+ * by his tape with `--tape` (step 14, `DraftStepsConfig.campRead`; off by default).
+ * `--futures-at-season-end` puts last season's practice squads on the offseason roster, on their
+ * reserve/future deals, the day the season ends instead of at camp (step 14's calendar; off by default).
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -19,6 +45,19 @@ function parse(argv: readonly string[]) {
   let out: string | undefined;
   let development = false;
   let injuries = false;
+  let marketPrices: "calendar" | "offers" | undefined;
+  let veteranTape = false;
+  let streetMarket = false;
+  let squadVeterans = false;
+  let aheadSeasons = false;
+  let aheadRookieDeals = false;
+  let injuredReserve = false;
+  let asksFromBidders = false;
+  let medicalRead = false;
+  let medicalReadUnderContract = false;
+  let lowestPrice = false;
+  let campRead = false;
+  let futuresAtSeasonEnd = false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     const next = (): string => {
@@ -33,12 +72,33 @@ function parse(argv: readonly string[]) {
     else if (arg === "--out") out = next();
     else if (arg === "--development") development = true;
     else if (arg === "--injuries") injuries = true;
+    else if (arg === "--tape") veteranTape = true;
+    else if (arg === "--street-market") streetMarket = true;
+    else if (arg === "--squad-veterans") squadVeterans = true;
+    else if (arg === "--ahead-seasons") aheadSeasons = true;
+    else if (arg === "--ahead-rookie-deals") aheadRookieDeals = true;
+    else if (arg === "--injured-reserve") injuredReserve = true;
+    else if (arg === "--asks-from-bidders") asksFromBidders = true;
+    else if (arg === "--medical-read") medicalRead = true;
+    else if (arg === "--medical-read-contract") medicalReadUnderContract = true;
+    else if (arg === "--lowest-price") lowestPrice = true;
+    else if (arg === "--camp-read") campRead = true;
+    else if (arg === "--market-prices") {
+      const v = next();
+      if (v !== "calendar" && v !== "offers") throw new SyntaxError("--market-prices is calendar or offers");
+      marketPrices = v;
+    }
+    else if (arg === "--futures-at-season-end") futuresAtSeasonEnd = true;
     else throw new SyntaxError(`unknown argument ${arg}`);
   }
   if (league === undefined) throw new SyntaxError("--league <file> is required (the stand-in league)");
   if (!Number.isInteger(seasons) || seasons < 1) throw new SyntaxError("--seasons must be a whole number, 1 or more");
+  if (injuredReserve && !injuries) throw new SyntaxError("--injured-reserve needs --injuries");
+  if (asksFromBidders && marketPrices !== "offers") throw new SyntaxError("--asks-from-bidders needs --market-prices offers");
+  if (medicalRead && !injuries) throw new SyntaxError("--medical-read needs --injuries");
+  if (medicalReadUnderContract && !medicalRead) throw new SyntaxError("--medical-read-contract needs --medical-read");
   const players = development || injuries ? { development, injuries } : undefined;
-  return { seed, seasons, league, out, players };
+  return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, aheadRookieDeals, injuredReserve, asksFromBidders, medicalRead, medicalReadUnderContract, lowestPrice, campRead, futuresAtSeasonEnd };
 }
 
 const fromCaller = (path: string) => resolve(process.env.INIT_CWD ?? process.cwd(), path);
@@ -51,21 +111,47 @@ function print(y: CapYear): void {
   console.log(`\nLeague year ${y.leagueYear}: cap ${m(y.cap)} (${y.seconds.toFixed(0)}s)`);
   console.log(`  cap used (top 51 + dead): lowest ${pct(y.capUse[0]!)}, median ${pct(mid(y.capUse))}, highest ${pct(y.capUse[y.capUse.length - 1]!)}`);
   console.log(`  carried over a team: mean ${m(mean(y.carryover))}, median ${m(mid(y.carryover))}, most ${m(y.carryover[y.carryover.length - 1]!)}`);
-  console.log(`  dead money a team: mean ${m(mean(y.deadMoney))}, median ${m(mid(y.deadMoney))}, most ${m(y.deadMoney[y.deadMoney.length - 1]!)}`);
+  console.log(`  dead money a team: mean ${m(mean(y.deadMoney))}, median ${m(mid(y.deadMoney))}, most ${m(y.deadMoney[y.deadMoney.length - 1]!)} (before its cut-down and season)`);
+  const played = y.playedYearDead;
+  console.log(`  league year ${played.leagueYear} over, dead money a team: mean ${m(mean(played.perTeam))} (${pct(mean(played.perTeam) / played.cap)} of its cap), median ${m(mid(played.perTeam))}, most ${m(played.perTeam[played.perTeam.length - 1]!)}   [real 2026: $49.3M, 16.4%, counted from the league file]`);
   console.log(`  share by group: ${Object.entries(y.groupShare).map(([g, s]) => `${g} ${pct(s)}`).join(", ")}`);
+  if (y.weekOne) {
+    const w = y.weekOne;
+    const part = (label: string, b: keyof typeof w.men) => `${label} ${w.men[b].toFixed(1)} men ${pct(w.share[b])}`;
+    console.log(`  week 1 of ${w.season}, a team: ${part("big deals (4% of the cap and up)", "big")}, ${part("middle class (0.66% to 4%)", "middle")}   [real 2026 53s: 7.7 men 39.5%, 13.7 men 21.4%]`);
+    console.log(`    ${part("above the minimum", "aboveMinimum")}, ${part("minimum", "minimum")}, ${part("rookie", "rookie")}, ${part("tender or tag", "tenderOrTag")}, ${part("practice squad", "practiceSquad")}`);
+  }
+  if (y.reserve) {
+    const r = y.reserve;
+    const f = (x: number) => x.toFixed(1);
+    console.log(`  injured reserve in league year ${y.leagueYear - 1}'s season, a team: on it at the first game ${f(r.atWeekOne.file + r.atWeekOne.cutdown + r.atWeekOne.weekBefore)} ` +
+      `(the league file's ${f(r.atWeekOne.file)}, cut-down day's ${f(r.atWeekOne.cutdown)}, after it ${f(r.atWeekOne.weekBefore)}); put on it in the season ${f(r.placedInSeason)}, ` +
+      `in the playoffs ${f(r.placedInPlayoffs)}; back from it ${f(r.returned)}   [real 2019-2024: 5.4 at the first game, 12.2 in the season]`);
+    console.log(`    the season's moves, a team: signed ${f(r.signed)}, claimed off waivers ${f(r.claimed)}, let go ${f(r.released)}`);
+  }
   console.log(`  biggest deals: ${y.topDeals.map((d) => `${d.position} ${m(d.apy)}`).join(", ")}`);
   const c = y.counts;
   console.log(`  signed: ${Object.entries(c.signed).map(([k, n]) => `${k} ${n}`).join(", ")}`);
   console.log(`  expired ${c.expired}, released ${c.released}, restructured ${c.restructured}, free agents to new teams ${c.freeAgentMoves}, comp picks ${c.compPicks}`);
-  console.log(`  veteran deals with a new team: ${c.newTeam2M} at $2M+ a year, ${c.newTeam5M} at $5M+; own team, 2+ years: ${c.ownTeamMultiYear}`);
+  console.log(`  veteran deals with a new team: ${c.newTeam2M} at $2M+ a year, ${c.newTeam5M} at $5M+; own team, 2+ years: ${c.ownTeamMultiYear} (above the minimum ${c.ownTeamMultiYearAboveMinimum}; real about 135)`);
   console.log(`  players on teams: ${y.rosterSizes[0]}-${y.rosterSizes[y.rosterSizes.length - 1]}`);
 }
 
 const args = parse(process.argv.slice(2));
 const file = readStandInFile(readFileSync(fromCaller(args.league), "utf8"));
-const years = runCapCheck({ seed: args.seed, file, seasons: args.seasons, onYear: print, ...(args.players ? { players: args.players } : {}) });
+const market = {
+  ...(args.marketPrices !== undefined ? { marketPrices: args.marketPrices } : {}), ...(args.veteranTape ? { veteranTape: true } : {}),
+  ...(args.streetMarket ? { streetMarket: true } : {}), ...(args.squadVeterans ? { squadVeterans: true } : {}),
+  ...(args.aheadSeasons ? { aheadSeasons: true } : {}), ...(args.aheadRookieDeals ? { aheadRookieDeals: true } : {}),
+  ...(args.injuredReserve ? { injuredReserve: true } : {}),
+  ...(args.asksFromBidders ? { asksFromBidders: true } : {}), ...(args.medicalRead ? { medicalRead: true } : {}),
+  ...(args.medicalReadUnderContract ? { medicalReadUnderContract: true } : {}),
+  ...(args.lowestPrice ? { lowestPrice: true } : {}), ...(args.campRead ? { campRead: true } : {}),
+  ...(args.futuresAtSeasonEnd ? { futuresAtSeasonEnd: true } : {}),
+};
+const years = runCapCheck({ seed: args.seed, file, seasons: args.seasons, onYear: print, weekOneSplit: true, ...(args.players ? { players: args.players } : {}), ...market });
 if (args.out) {
   const players = args.players ? { players: args.players } : {};
-  writeFileSync(fromCaller(args.out), JSON.stringify({ seed: args.seed, league: args.league, ...players, years }, null, 2));
+  writeFileSync(fromCaller(args.out), JSON.stringify({ seed: args.seed, league: args.league, ...players, ...market, years }, null, 2));
   console.log(`Saved ${fromCaller(args.out)}`);
 }

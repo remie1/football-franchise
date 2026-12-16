@@ -56,13 +56,24 @@ export const CHOICE = {
 
 export type Board = ReadonlyMap<PlayerId, number>;
 
+/** An evaluator's error, 1 SD in rating points, for its skill 0..100 (`BOARD_ERROR`): the board's and the market's. */
+export function gradeSd(skill: number): number {
+  return BOARD_ERROR.min + BOARD_ERROR.span * (1 - Math.max(0, Math.min(100, skill)) / 100);
+}
+
+/**
+ * `team`'s error on its board for draft `draft` about one prospect, in rating points: its evaluator's
+ * spread times its one draw of him (`board/<draft>/<team>/<id>` on the draft day's seed). The camp read
+ * (`campRead.ts`) makes the same draw, so a team sees its pick at camp as its board saw him.
+ */
+export function boardError(team: TeamId, player: PlayerId, skill: number, seed: string, draft: number): number {
+  const rng = createRng(seed, `board/${draft}/${String(team)}/${String(player)}`);
+  return gradeSd(skill) * normal(rng.next(), rng.next());
+}
+
 /** One team's grades of a class. */
 export function buildBoard(prospects: readonly PlayerState[], team: TeamId, skill: number, rate: Rate, seed: string, draft: number): Board {
-  const sd = BOARD_ERROR.min + BOARD_ERROR.span * (1 - Math.max(0, Math.min(100, skill)) / 100);
-  return new Map(prospects.map((p) => {
-    const rng = createRng(seed, `board/${draft}/${String(team)}/${String(p.bio.id)}`);
-    return [p.bio.id, rate(p) + sd * normal(rng.next(), rng.next())];
-  }));
+  return new Map(prospects.map((p) => [p.bio.id, rate(p) + boardError(team, p.bio.id, skill, seed, draft)]));
 }
 
 /** The public consensus board (media rankings), which every team expects the others to roughly follow. */

@@ -22,8 +22,10 @@ import { TUNABLES } from "../src/tunables.js";
 import { buildGameFixture } from "./gameFixtures.js";
 import type { Tunables } from "../src/tunables.js";
 import { PASS_FIXTURES, RULE_SETS, STEP1_RULE_SET_NAMES, isShapeS, isStep3 } from "./pocketTunables.js";
-import { callsUnder } from "./snapFixtures.js";
+import { callsUnder, withPicture } from "./snapFixtures.js";
 import { S4C_TUNABLES, S4M_TUNABLES, S4S_TUNABLES, T_TUNABLES } from "./step4Fixtures.js";
+import { S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, onCleanBench, tickOfEvent } from "./step5Fixtures.js";
+import { OUTS_FILED, outsParts, playS6, withOuts } from "./step6Fixtures.js";
 import {
   buildMixedCoverageScenario,
   buildScenario,
@@ -879,5 +881,123 @@ describe("ADR-089 step 2 — must act adds no event, CHECK kind, choice or cause
         expect(seen.has(w), `${name}: ${w}`).toBe(true);
       }
     }
+  });
+});
+
+/**
+ * ADR-089 step 6, P11 (step-6 plan §2.6; `petitions.md` §3, contracts-guardian's pin): under the
+ * direction part the decisions that carry `direction` are the SCRAMBLE of an escape he won and the
+ * HOLD of one he was contained on, each with no other key, so their word is
+ * `keys:QB_DECISION:choice,direction`; and the deadline's SCRAMBLE, the run at the pursuit deadline,
+ * carries none, so a reader must not assume every SCRAMBLE has a direction. No rule set before step 6
+ * (legacy, `pocket-1.s1` to `pocket-1.s5a`, kind T) writes any of the facts P9 to P12 add.
+ */
+describe("ADR-089 step 6 (P11): where QB_DECISION.direction is, and the deadline's SCRAMBLE without it", () => {
+  it("SCRAMBLE and HOLD only, keys choice,direction; never the deadline's SCRAMBLE", () => {
+    const shapes = [[S5_TUNABLES, true], [S5S_TUNABLES, false], [S5L_TUNABLES, false], [onCleanBench(S5S_TUNABLES), false]] as const;
+    const words = new Set<string>();
+    let deadline = 0;
+    for (const [tunables, picture] of shapes) {
+      for (const [fixture, build] of PASS_FIXTURES) {
+        for (let i = 0; i < 30; i++) {
+          const { state, calls } = build();
+          const { events } = playS6(state, picture ? withPicture(state, calls) : calls, `vocabulary-s6-${fixture}-${i}`, withOuts(tunables, outsParts({ direction: true })));
+          const sided = new Set<number>();
+          for (const { seq, event } of events) {
+            if (event.type !== "QB_DECISION" || event.payload.direction === undefined) continue;
+            expect(["SCRAMBLE", "HOLD"]).toContain(event.payload.choice);
+            words.add(`keys:QB_DECISION:${Object.keys(event.payload).join(",")}`);
+            sided.add(seq);
+          }
+          const pursuit = events.find((e) => e.event.type === "QB_PURSUIT");
+          if (pursuit?.event.type !== "QB_PURSUIT") continue;
+          const at = pursuit.event.payload.deadlineTick;
+          const tuck = events.find((e) => e.event.type === "QB_DECISION" && e.event.payload.choice === "SCRAMBLE" && (tickOfEvent(e) ?? -1) >= at);
+          if (tuck === undefined) continue;
+          deadline += 1;
+          expect(sided.has(tuck.seq), `${fixture} ${i}`).toBe(false);
+        }
+      }
+    }
+    expect([...words]).toEqual(["keys:QB_DECISION:choice,direction"]);
+    expect(deadline).toBeGreaterThan(20);
+  });
+
+  it("no rule set before step 6, nor legacy, writes an OUT_OF_POCKET throwaway, outsideTackleBox, direction or a scramble_drill CHECK", () => {
+    const before: readonly { readonly name: string; readonly tunables: Tunables }[] = [
+      ...RULE_SETS,
+      { name: "S4S", tunables: S4S_TUNABLES },
+      { name: "S4C", tunables: S4C_TUNABLES },
+      { name: "S4M", tunables: S4M_TUNABLES },
+      { name: "T", tunables: T_TUNABLES },
+      { name: "S5", tunables: S5_TUNABLES },
+      { name: "S5S", tunables: S5S_TUNABLES },
+      { name: "S5L", tunables: S5L_TUNABLES },
+    ];
+    let throwaways = 0;
+    for (const { name, tunables } of before) {
+      for (const [, build] of PASS_FIXTURES) {
+        for (let i = 0; i < 10; i++) {
+          const { state, calls } = build();
+          for (const { event } of simulatePassPlay(state, callsUnder(tunables, state, calls), `vocab-none-s6-${i}`, tunables).events) {
+            if (event.type === "THROWAWAY") {
+              throwaways += 1;
+              expect(event.payload.cause, name).not.toBe("OUT_OF_POCKET");
+              expect(Object.keys(event.payload), name).not.toContain("outsideTackleBox");
+            }
+            if (event.type === "QB_DECISION") expect(Object.keys(event.payload), name).not.toContain("direction");
+            if (event.type === "CHECK") expect(event.payload.checkKind, name).not.toBe("scramble_drill");
+          }
+        }
+      }
+    }
+    expect(throwaways).toBeGreaterThan(0);
+  });
+
+  /**
+   * The whole step, every part on with the recommended answers, on the stream: the only decision word
+   * P11 adds is still
+   * `keys:QB_DECISION:choice,direction`, on SCRAMBLE and HOLD; the deadline's decision, after the
+   * pick's `:deadline` CHECK, carries none, whether it is the run (SCRAMBLE) or the throwaway; and
+   * the throwaway's and the drill's words are the petitions' key orders (P9, P10, P12).
+   */
+  it("the whole step: the deadline's SCRAMBLE and THROWAWAY carry no direction; the new words are the petitions'", () => {
+    const shapes = [[S5_TUNABLES, true], [S5S_TUNABLES, false], [S5L_TUNABLES, false], [onCleanBench(S5S_TUNABLES), false]] as const;
+    const words = new Set<string>();
+    const afterPick: Record<string, number> = {};
+    for (const [tunables, picture] of shapes) {
+      for (const [fixture, build] of PASS_FIXTURES) {
+        for (let i = 0; i < 20; i++) {
+          const { state, calls } = build();
+          const { events } = playS6(state, picture ? withPicture(state, calls) : calls, `vocabulary-s6-whole-${fixture}-${i}`, withOuts(tunables, OUTS_FILED));
+          for (const [k, e] of events.entries()) {
+            const { event } = e;
+            if (event.type === "QB_DECISION" && "direction" in event.payload) {
+              words.add(`keys:QB_DECISION:${Object.keys(event.payload).join(",")}`);
+              expect(["SCRAMBLE", "HOLD"]).toContain(event.payload.choice);
+            }
+            if (event.type === "THROWAWAY") words.add(`keys:THROWAWAY:${event.payload.cause}:${Object.keys(event.payload).join(",")}`);
+            if (event.type === "CHECK" && event.payload.checkKind === "scramble_drill") words.add(`keys:CHECK:scramble_drill:${Object.keys(event.payload).join(",")}`);
+            const label = event.type === "CHECK" ? (event.payload.roll?.rngLabel ?? "") : "";
+            if (!label.endsWith(":deadline")) continue;
+            const decision = events.slice(k + 1).find((x) => x.event.type === "QB_DECISION");
+            if (decision?.event.type !== "QB_DECISION") throw new Error(`${fixture} ${i}: a pick with no decision after it`);
+            expect("direction" in decision.event.payload, `${fixture} ${i}`).toBe(false);
+            expect(tickOfEvent(decision), `${fixture} ${i}`).toBe(tickOfEvent(e));
+            afterPick[decision.event.payload.choice] = (afterPick[decision.event.payload.choice] ?? 0) + 1;
+          }
+        }
+      }
+    }
+    expect([...words].sort()).toEqual([
+      "keys:CHECK:scramble_drill:checkKind,actors,roll,tier,margin,testsAttrs,target,band,rollRef",
+      "keys:QB_DECISION:choice,direction",
+      "keys:THROWAWAY:CLOCK_EXPIRED:cause,outsideTackleBox",
+      "keys:THROWAWAY:OUT_OF_POCKET:cause,rollRef,outsideTackleBox",
+      "keys:THROWAWAY:POCKET_DURESS:cause,rollRef,outsideTackleBox",
+    ]);
+    expect(Object.keys(afterPick).sort()).toEqual(["SCRAMBLE", "THROWAWAY"]);
+    expect(afterPick["SCRAMBLE"]).toBeGreaterThan(5);
+    expect(afterPick["THROWAWAY"]).toBeGreaterThan(5);
   });
 });

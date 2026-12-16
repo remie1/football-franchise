@@ -729,3 +729,147 @@ describe("ADR-089 step 4 on the play detail: QB_HIT, arrival_contest and THROW.r
     for (const playId of ["p1", "p3", "p4", "p5", "x1", "k1"]) expect(buildPlayDetail(changed, playId)).toEqual(buildPlayDetail(FIXTURE, playId));
   });
 });
+
+// ADR-089 step 6 (P9 to P12, P20): the OUT_OF_POCKET throwaway, a decision's direction, the
+// scramble drill's rep and a caught escape's hit, in the play detail.
+describe("ADR-089 step 6 in the play detail", () => {
+  const extra: readonly Loose[] = [
+    { type: "QB_DECISION", playId: "p2", payload: { choice: "SCRAMBLE", direction: "LEFT" } },
+    { type: "QB_DECISION", playId: "p2", payload: { choice: "HOLD", direction: "RIGHT" } },
+    { type: "QB_DECISION", playId: "p2", payload: { choice: "SCRAMBLE" } },
+    {
+      type: "CHECK",
+      playId: "p2",
+      payload: {
+        checkKind: "scramble_drill", actors: ["te", "fs"], testsAttrs: [], tier: "SUCCESS", margin: 6, band: "IN_FRONT", target: 50, rollRef: "p2/movement/t4:scramble",
+        roll: { die: "d100", raw: 56, modifiers: [], total: 56, rngLabel: "p2/movement/t4:drill:te" },
+      },
+    },
+    { type: "QB_HIT", playId: "p2", payload: { qb: "qb", rusher: "de", phase: "SACK", contactSeconds: 3.2, approach: "BLOCKED", from: "BEHIND", seen: true } },
+    { type: "THROWAWAY", playId: "p2", payload: { cause: "OUT_OF_POCKET", rollRef: "p2/movement/t9:deadline", outsideTackleBox: true } },
+    { type: "THROWAWAY", playId: "p2", payload: { cause: "POCKET_DURESS", rollRef: "r", outsideTackleBox: false } },
+  ];
+  const at = FIXTURE.events.findIndex((e) => e.event.type === "PLAY_RESULT" && "playId" in e.event && e.event.playId === "p2");
+  const changed: GameFile = {
+    ...FIXTURE,
+    events: [
+      ...FIXTURE.events.slice(0, at),
+      ...extra.map((n) => ({ ...FIXTURE.events[0]!, event: { ...n, gameId: "g:test" as GameId } as unknown as MatchEvent })),
+      ...FIXTURE.events.slice(at),
+    ].map((e, seq) => ({ ...e, seq })),
+  };
+  const detail = buildPlayDetail(changed, "p2");
+  const before = buildPlayDetail(FIXTURE, "p2");
+
+  it("words a decision's direction, and says nothing where there is none", () => {
+    const decides = detail.timeline.map((t) => t.text).filter((t) => t.startsWith("Decides"));
+    expect(decides).toEqual(["Decides: scramble, left", "Decides: hold, right", "Decides: scramble"]);
+  });
+
+  it("words the OUT_OF_POCKET throwaway on its own, and the older cause as before", () => {
+    const away = detail.timeline.map((t) => t.text).filter((t) => t.startsWith("Throws it away"));
+    expect(away).toEqual(["Throws it away outside the pocket", "Throws it away (pocket duress)"]);
+  });
+
+  it("lists the scramble_drill CHECK as the drill's rep, with the die and the defender's place", () => {
+    const rep = detail.dice.slice(before.dice.length).find((d) => d.kind === "Scramble drill rep");
+    expect(rep).toMatchObject({ kind: "Scramble drill rep", who: "Ty Ellis vs Finn Shaw", roll: "56", against: "needs 50", margin: 6, band: "In front" });
+  });
+
+  it("words a caught escape's hit at the moment the escape caught him", () => {
+    expect(detail.timeline.map((t) => t.text)).toContain("Dez Edge sacks Ada Quinn caught on his escape at 3.20s, from behind [blocked]");
+  });
+
+  // P20 for a live catcher: his hit carries his own approach, not BLOCKED, so the escape's CHECK
+  // tells it. The engine's order, all on one tick (`caughtContact` in
+  // `packages/engine/src/sim/passPlay.ts`, held by the engine's `test/pocketS6.caught.test.ts`): the
+  // `scramble` CHECK banded CAUGHT_FROM_BEHIND naming him, his ARRIVED, his `arrival_contest`, then
+  // his hit, whose `contactSeconds` is that tick. Typed as contracts have them.
+  const [qb, de, fs] = ["qb", "de", "fs"].map((id) => id as PlayerId) as [PlayerId, PlayerId, PlayerId];
+  const on = (tick: number) => ({ gameId: "g:test" as GameId, playId: "p2" as PlayId, tick });
+  const tickAt = (tick: number): MatchEvent => ({ type: "TICK", ...on(tick), payload: { tick } });
+  const escape = (tick: number, band: string, actors: PlayerId[]): MatchEvent => ({
+    type: "CHECK",
+    ...on(tick),
+    payload: {
+      checkKind: "scramble",
+      actors,
+      testsAttrs: [],
+      roll: { ...roll(18, 31), rngLabel: `game:g/play:p2/movement/t${tick.toFixed(1)}:scramble` },
+      target: 66,
+      margin: -35,
+      tier: "FAIL" as ResultTier,
+      band,
+    },
+  });
+  const arrived = (tick: number, rusher: PlayerId): MatchEvent => ({
+    type: "RUSH_THREAT",
+    ...on(tick),
+    payload: { rusher, alignment: "EDGE", origin: "WON_REP", rollRef: "r", etaTick: tick, state: "ARRIVED", approach: "ARC" },
+  });
+  const contestLabel = (tick: number, rusher: PlayerId) => `game:g/play:p2/rush/t${tick.toFixed(1)}/${String(rusher)}:contest`;
+  const contest = (tick: number, rusher: PlayerId, band: "RUSHER_SACKS" | "QB_SHEDS"): MatchEvent => ({
+    type: "CHECK",
+    ...on(tick),
+    payload: {
+      checkKind: "arrival_contest",
+      actors: [rusher, qb],
+      testsAttrs: [],
+      roll: { ...roll(70, 70), rngLabel: contestLabel(tick, rusher) },
+      opposedRoll: { ...roll(40, 40), rngLabel: `game:g/play:p2/rush/t${tick.toFixed(1)}/qb:contest:${String(rusher)}` },
+      target: 10,
+      margin: band === "RUSHER_SACKS" ? 30 : 5,
+      tier: "SUCCESS" as ResultTier,
+      band,
+    },
+  });
+  const liveHit = (tick: number, rusher: PlayerId, phase: "SACK" | "SHED", contactSeconds: number): MatchEvent => ({
+    type: "QB_HIT",
+    ...on(tick),
+    payload: { qb, rusher, phase, contactSeconds, rollRef: contestLabel(tick, rusher), approach: "ARC", from: "SIDE", seen: true },
+  });
+  /** Play 2's timeline texts with `added` in front of its result. */
+  const p2With = (added: readonly MatchEvent[]): string[] =>
+    buildPlayDetail(
+      {
+        ...FIXTURE,
+        events: [
+          ...FIXTURE.events.slice(0, at),
+          ...added.map((event) => ({ ...FIXTURE.events[0]!, event })),
+          ...FIXTURE.events.slice(at),
+        ].map((e, seq) => ({ ...e, seq })),
+      },
+      "p2",
+    ).timeline.map((t) => t.text);
+
+  it("words a live catcher's caught escape the same way, told by the escape's CHECK on its tick (P20)", () => {
+    const caughtThen = (band: "RUSHER_SACKS" | "QB_SHEDS", phase: "SACK" | "SHED"): string[] =>
+      p2With([tickAt(2.5), escape(2.5, "CAUGHT_FROM_BEHIND", [qb, de, fs]), arrived(2.5, de), contest(2.5, de, band), liveHit(2.5, de, phase, 2.5)]);
+    expect(caughtThen("RUSHER_SACKS", "SACK")).toContain("Dez Edge sacks Ada Quinn caught on his escape at 2.50s, from the side [round the corner]");
+    expect(caughtThen("QB_SHEDS", "SHED")).toContain("Ada Quinn sheds Dez Edge caught on his escape at 2.50s, from the side [round the corner]");
+  });
+
+  it("words a live man's hit as an ordinary hit unless a caught escape's CHECK names him, at its time, on its tick, before it", () => {
+    const caught = escape(2.5, "CAUGHT_FROM_BEHIND", [qb, de]);
+    // The hit is the play's only line that names the quarterback.
+    const hitLine = (events: readonly MatchEvent[]): string | undefined => p2With(events).find((t) => t.includes("Ada Quinn"));
+    expect([
+      // the CHECK does not name him
+      hitLine([tickAt(2.5), caught, liveHit(2.5, fs, "SACK", 2.5)]),
+      // it names him, at another time
+      hitLine([tickAt(2.5), caught, liveHit(2.5, de, "SACK", 2.3)]),
+      // a contact he shed on the escape's own tick, before the escape
+      hitLine([tickAt(2.5), contest(2.5, de, "QB_SHEDS"), liveHit(2.5, de, "SHED", 2.5), caught]),
+      // a contact on a later tick, at the escape's time
+      hitLine([tickAt(2.5), caught, tickAt(3), liveHit(3, de, "SACK", 2.5)]),
+      // an escape not caught
+      hitLine([tickAt(2.5), escape(2.5, "CONTAINED", [qb, de]), liveHit(2.5, de, "SACK", 2.5)]),
+    ]).toEqual([
+      "Finn Shaw sacks Ada Quinn at 2.50s, from the side [round the corner]",
+      "Dez Edge sacks Ada Quinn at 2.30s, from the side [round the corner]",
+      "Ada Quinn sheds Dez Edge at 2.50s, from the side [round the corner]",
+      "Dez Edge sacks Ada Quinn at 2.50s, from the side [round the corner]",
+      "Dez Edge sacks Ada Quinn at 2.50s, from the side [round the corner]",
+    ]);
+  });
+});

@@ -5,10 +5,12 @@ import {
 } from "@ff/contracts";
 import {
   buildLeague, runSeason, leagueYearSteps, marketWindow, teamCapTotal, veteranContract, minimumSalary, capForecast,
-  liveIn, countsForComp, adjustedCap, designatedIn, needWeights, offerWorth, valuePlayer, marketCurves, termFor, apyOf, percentileOf, quantile,
+  liveIn, countsForComp, adjustedCap, designatedIn, needWeights, offerWorth, valuePlayer, marketCurves, termFor, apyOf, newPayOf, percentileOf, quantile,
+  TYPICAL_PAY_2026,
   type GameResolver, type LeaguePeople,
 } from "../src/index.js";
-import { MARKET } from "../src/cap/leagueYear.js";
+import { BASE_CAP, TAG_GROUP } from "../src/cap/rules.js";
+import { LEAGUE_YEAR_DAYS, MARKET } from "../src/cap/leagueYear.js";
 import { WANTED, type Rate } from "../src/draft/board.js";
 import { draftSteps } from "../src/draft/steps.js";
 
@@ -129,15 +131,31 @@ describe("the league year (ADR-085 §4)", () => {
     expect(carried.some((c) => c.amount > 0)).toBe(true);
   });
 
-  it("extends players it values a year early: the new deal starts when the old one ends, never a rookie before his third season", () => {
-    const early = people.contracts!.filter((c) => c.kind === "EXTENSION" && c.years[0]!.season === 2028);
-    expect(early.length).toBeGreaterThan(0);
-    for (const c of early) {
-      const old = people.contracts!.find((x) => String(x.player) === String(c.player) && x !== c && x.years.some((y) => y.season === 2027));
-      expect(old, String(c.player)).toBeDefined();
-      expect(old!.team).toBe(c.team);
-      const p = people.players.find((x) => String(x.bio.id) === String(c.player))!;
-      if (old!.kind === "ROOKIE") expect(p.bio.creditedSeasons ?? 0).toBeGreaterThanOrEqual(3);
+  it("re-signs on two days before the new league year, tags only at the deadline, and tears up no deal with a year left (camp extends those)", () => {
+    // The real windows (owner, 2026-11-07): re-signing opens a week after the season and runs to the tag
+    // deadline; a man with a year left after 2026 keeps his deal through the winter.
+    const lastIn = (c: PlayerContract) => Math.max(...c.years.filter((y) => !y.voidYear).map((y) => y.season));
+    for (const o of people0.contracts!.filter((c) => lastIn(c) === 2027)) {
+      const now = people.contracts!.find((x) => String(x.player) === String(o.player) && x.team === o.team && JSON.stringify(x.signedAt) === JSON.stringify(o.signedAt) && x.kind === o.kind)!;
+      if (!now.ended) expect(lastIn(now), String(o.player)).toBe(2027);
+    }
+    const winter = year1.events.filter((e) => e.at.phase === "OFF_EVAL");
+    const label = (d: { week: number; day: number }) => `week ${d.week} day ${d.day}`;
+    const days = (type: FranchiseEvent["type"]) => new Set(winter.filter((e) => e.event.type === type).map((e) => label(e.at)));
+    expect(days("CONTRACT_SIGNED").has(label(LEAGUE_YEAR_DAYS.reSignOpens))).toBe(true);
+    for (const d of days("CONTRACT_SIGNED")) expect([label(LEAGUE_YEAR_DAYS.reSignOpens), label(LEAGUE_YEAR_DAYS.reSign)]).toContain(d);
+    for (const d of days("TAG_APPLIED")) expect(d).toBe(label(LEAGUE_YEAR_DAYS.reSign));
+    // Each tag just before its signing; every deal signed in the winter is for next season on.
+    year1.events.forEach((e, i) => {
+      if (e.event.type !== "TAG_APPLIED") return;
+      const n = year1.events[i + 1]!.event;
+      expect(n.type === "CONTRACT_SIGNED" && n.payload.kind === "FRANCHISE_TAG" && String(n.payload.player) === String(e.event.payload.player)).toBe(true);
+    });
+    for (const c of people.contracts!.filter((x) => x.signedAt?.season === 2026 && x.signedAt.phase === "OFF_EVAL")) expect(c.years[0]!.season).toBe(2027);
+    // The re-signed man's pay, and what the price list counts, is his new deal's own.
+    for (const e of of("CONTRACT_SIGNED").filter((x) => x.payload.kind === "EXTENSION").slice(0, 20)) {
+      const c = people.contracts!.find((x) => String(x.player) === String(e.payload.player) && x.kind === "EXTENSION")!;
+      expect(newPayOf(c)).toBeCloseTo(e.payload.value! / e.payload.years!, -3);
     }
   });
 
@@ -292,6 +310,34 @@ describe("market pieces", () => {
     expect(termFor(22, "WR", 0.95, 30e6 / 300e6)).toBe(5); // a young star: longer, up to five
     expect(termFor(27, "WR", 0.2, 1e6 / 300e6)).toBe(1); // a depth deal: a year
     expect(termFor(32, "WR", 0.95, 30e6 / 300e6)).toBe(1); // past 31, one year whatever the size
+  });
+
+  it("typical prices read what men rated like him earned on the 2026 market, grown with the cap (step 14)", () => {
+    const ps = [player("a", "WR", 60, 25, 3), player("b", "WR", 70, 25, 3), player("c", "WR", 80, 25, 3)];
+    const signed = (pay: number) => ps.map((p, i) => veteranContract({ player: p.bio.id, team: league.teams[0]!.id, season: 2026, signedAt: at, apy: (i + 1) * pay, years: 3, bonusShare: 0, guaranteedYears: 0, minimum: () => 1e6 }));
+    const grown = (s: number) => (s === 2026 ? 300e6 : 330e6);
+    const rank = marketCurves(signed(10e6), ps, 2027, rate, grown).get("WR")!;
+    const typical = marketCurves(signed(10e6), ps, 2027, rate, grown, "typical").get("WR")!;
+    // The pay is the 2026 list in 2027's cap; the ratings a man is placed among are the market's own.
+    expect(typical.apys).toEqual(TYPICAL_PAY_2026.WR.map((share) => share * 330e6));
+    expect(typical.grades).toEqual(rank.grades);
+    expect(typical.apys).not.toEqual(rank.apys); // "rank" stays the default
+    // The best-rated man is priced at the list's top, whatever the deals pay.
+    const top = valuePlayer(player("d", "WR", 80, 25, 3), 80, new Map([["WR", typical]]), 1e6).apy;
+    expect(top).toBeCloseTo(TYPICAL_PAY_2026.WR[100]! * 330e6, -3);
+    expect(marketCurves(signed(20e6), ps, 2027, rate, grown, "typical").get("WR")!.apys).toEqual(typical.apys);
+    // Without a cap, the 2026 cap.
+    expect(marketCurves(signed(10e6), ps, 2026, rate, undefined, "typical").get("WR")!.apys[100]).toBeCloseTo(TYPICAL_PAY_2026.WR[100]! * BASE_CAP, 0);
+  });
+
+  it("the 2026 typical-pay list has 101 places for every group, never less for a better-rated man", () => {
+    expect(new Set(Object.keys(TYPICAL_PAY_2026))).toEqual(new Set(Object.values(TAG_GROUP)));
+    for (const list of Object.values(TYPICAL_PAY_2026)) {
+      expect(list).toHaveLength(101);
+      for (let i = 1; i < list.length; i++) expect(list[i]!).toBeGreaterThanOrEqual(list[i - 1]!);
+      expect(list[0]!).toBeGreaterThan(0);
+      expect(list[100]!).toBeLessThan(0.25);
+    }
   });
 
   it("an offer is weighed by need: the same money is worth more from a winner, as a starter, at home", () => {

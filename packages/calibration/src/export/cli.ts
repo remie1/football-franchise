@@ -9,8 +9,10 @@
  * throwing motion) is named and refused before any game until petitions P6, P7 and P8 are in
  * contracts; step 4's "today's line plus contact" (kind T) is the pocket harness's only. `pocket-1.s5a`
  * (step 5a: his count's clean-pocket checklist, the drop floor and the three fitted read-system
- * deltas) is offered since the 5a fit is recorded. A non-legacy file is named after its rules too, so it
- * never overwrites the legacy file of the same seed.
+ * deltas) is offered since the 5a fit is recorded, and `pocket-1.s6` (step 6: his outs, from the real
+ * throwaway rule to the failed-scramble sack, on the interim clock S theta 11, F5's) since its bundle
+ * is recorded. A non-legacy file is named after its rules too, so it never overwrites the legacy file
+ * of the same seed.
  *
  * Plays one game and saves it where the viewer looks: `apps/game/public/games/` by default,
  * with an `index.json` listing every file there so the page can offer them. That folder is
