@@ -3684,8 +3684,7 @@ export interface DeadlinePickTunables {
  * outs, §4.6 e and f and §4.7, each part on or off for an arm, and every owner option behind a leaf.
  * Read by `sim/pocketRules.ts` on shapes S and L only; refused under legacy and on kind T. P9 to P12
  * and P20 are in contracts (`P9_IN_CONTRACTS` and the rest, true since the lift), so no petition
- * refuses a tree carrying it but one with `caughtSeen` `UNSEEN_IF_UNREGISTERED`, until P21 is
- * lifted. An optional object is its part off when absent; a switch is its part on or off. A
+ * refuses no tree carrying it: P21 (`caughtSeen` `UNSEEN_IF_UNREGISTERED`) is lifted too (step 7). An optional object is its part off when absent; a switch is its part on or off. A
  * block with every part off plays step 5a's outs.
  */
 export interface OutsTunables {
@@ -3721,14 +3720,14 @@ export interface OutsTunables {
 //
 // Overlay only, never in DEFAULT_TUNABLES. `sim/pocketRules.ts` reads both on shape S with its push
 // window only, and refuses each leaf before the first die while the petition it waits on (P13, P14,
-// P15, P22, P23, P24, the one roll's P13r and P21r) is not lifted, and each leaf that reads
+// P15, P21, P22, P23, P24, the one roll's P13r and P21r) is not lifted (the granted ones are, since step 7's lift; the one roll's two are withheld), and each leaf that reads
 // pocketFeel while the registry has none. The sight block's parts are built and read in play behind their leaves
 // (plan §2.1 to §2.9; `sim/sight.ts`, `sim/passPlay.ts`), and so is the feel block's guess, under the
 // registration LOOKS (plan §2.12; `sim/feel.ts`), and its hemmed-in pick, with the drill at a hemmed-in
 // try (plan §2.14; `sim/hemmed.ts`). His feel for the tackle box (plan §2.13; `sim/feel.ts`) is read
 // only at that pick, which a tree turning it on must carry, and so is the grounding answer (plan §2.15;
 // `sim/grounding.ts`). `assertStep7Built` refuses his guess under any other registration by name when the
-// play starts. Every literal below is CHOSEN, as AM-4, AM-20 and AM-21 file it; each comment names its
+// play starts (the part's design, not a petition's wait: nothing granted is refused there). Every literal below is CHOSEN, as AM-4, AM-20 and AM-21 file it; each comment names its
 // part (plan §2.x) and its arm.
 
 /** ADR-089 step 7 (plan §1.2): one term of an appeal, `Math.round((rating - 70) / divisor)`, the rating named by registry id. */

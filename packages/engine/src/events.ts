@@ -173,7 +173,7 @@ export interface ArrivalContestEmission {
  * awareness/5 on `.../rush/t<tick>/<quarterbackId>:dodge:<rusherId>`; `margin` is the first total minus
  * the second and `target` the boundary b; `band` RUSHER_CONNECTS at b or more, else QB_DODGES. An
  * existing kind on an existing type, so it goes on the stream; only a sidestep leaf draws one, and
- * `sim/pocketRules.ts` refuses that leaf while P15 is out (its `QB_DECISION` SIDESTEP is the stand-in).
+ * `sim/pocketRules.ts` refuses that leaf while P15 is out (its `QB_DECISION` SIDESTEP is written beside it).
  */
 export interface DodgeContestEmission {
   readonly checkKind: typeof ARRIVAL_CONTEST_KIND;
@@ -284,45 +284,25 @@ export function scrambleDrillPayload(c: ScrambleDrillEmission): CheckPayload {
 }
 
 /**
- * ADR-089 step 7: WHAT SIGHT AND FEEL WILL WRITE, BEFORE PETITIONS P13, P14, P15 AND P22 ARE LIFTED
- * (step-7 plan §1.3, §10.1 item 5; `petitions.md` §2.1 to §2.3 and §3.1).
+ * ADR-089 step 7: WHAT SIGHT AND FEEL WRITE (step-7 plan §1.3, §10.1 item 5; `petitions.md` §2.1 to
+ * §2.3 and §3.1).
  *
- * Contracts has the `pocket_sense` CheckKind (P13) and the `SLIDE_POCKET` (P14) and `SIDESTEP` (P15)
- * choices since 3dfccc1, and the `pocket_feel` and `box_feel` kinds (P22) since 995805a, but until the lift the
- * engine names each in its own types below, in the petitions' words and the key order `checkPayload` writes, and `PlayEventLog`
- * refuses to put any of them on a stream: `pocketSense`, `pocketFeel`, `boxFeel`, and `qbDecision`
- * with either choice, throw a `PetitionNotInContractsError` while the log has no `Step7Recorder`.
- * `sim/pocketRules.ts` refuses every leaf that would write one before the first die while its
- * petition is out (`step7Gate`), so no game reaches them. A test hands a recorder to the engine-internal entry
- * `simulatePassPlayWith` (`sim/passPlay.ts`, never in the barrel) with its own granted petitions; the
- * recorder receives what the stream will carry, and where. At the lift each stand-in gives way to the
- * contracts type of the same shape, each method becomes a `push` of the same payload, and the
- * recorder goes, as step 6's did (`642d4ee`, then the lift `3ae42a2`); `PresnapEmission.kind`
- * excludes the three kinds since 3dfccc1 and 995805a, the petitions' forced edits. P21, P23 and P24 are doc lines on
- * types the stream already carries, so they are gated in `sim/pocketRules.ts` alone.
+ * Contracts has the `pocket_sense` CheckKind (P13), the `SLIDE_POCKET` (P14) and `SIDESTEP` (P15)
+ * choices and the `pocket_feel` and `box_feel` kinds (P22). From the lift the log writes each on the
+ * stream as any other CHECK or `QB_DECISION`, in the key order `checkPayload` writes; the stand-in
+ * types and the recorder that kept them off the stream are gone, as step 6's were (`642d4ee`, then
+ * the lift `3ae42a2`). `sim/pocketRules.ts` still refuses, before the first die, every leaf whose
+ * petition is out (`step7Gate`), so a tree under a withheld petition never reaches one. P21, P23 and
+ * P24 are doc lines on types the stream already carries, so they are gated in `sim/pocketRules.ts`
+ * alone.
  */
 
-/** The CHECK kind P13 adds: one look. The lift: `satisfies CheckKind`. */
-export const POCKET_SENSE_KIND = "pocket_sense";
-/** The CHECK kind P22 adds for his guess of a registered rusher's time. The lift: `satisfies CheckKind`. */
-export const POCKET_FEEL_KIND = "pocket_feel";
-/** The CHECK kind P22 adds for his feel for the tackle box (contracts-guardian's c6: two kinds, not one). The lift: `satisfies CheckKind`. */
-export const BOX_FEEL_KIND = "box_feel";
-
-/** P13's and P22's `CheckKind`: the kinds before step 7 and the three step 7 adds. The lift: contracts' `CheckKind`. */
-export type CheckKindS7 = CheckKind | typeof POCKET_SENSE_KIND | typeof POCKET_FEEL_KIND | typeof BOX_FEEL_KIND;
-
-/**
- * P14's and P15's `QbDecisionChoice`: the six before step 7, `SLIDE_POCKET` (he slides the pocket, his own call,
- * once a play in all; its side always `QB_DECISION.direction`, which the engine's tests hold, not the
- * type) and `SIDESTEP` (he tries to make a registered rusher miss, once a play, decided by the
- * `arrival_contest` CHECK on `:dodge` that follows it). Not `SLIDE`, the play cards' slide
- * protection, and no FIGHT, which is published as HOLD. The lift: contracts' `QbDecisionChoice`.
- */
-export type QbDecisionChoiceS7 = QbDecisionChoice | "SLIDE_POCKET" | "SIDESTEP";
-
-/** The choices P14 and P15 add, the ones the log keeps off the stream until the lift. */
-export type Step7Choice = "SLIDE_POCKET" | "SIDESTEP";
+/** The CHECK kind P13 adds: one look. */
+export const POCKET_SENSE_KIND = "pocket_sense" as const satisfies CheckKind;
+/** The CHECK kind P22 adds for his guess of a registered rusher's time. */
+export const POCKET_FEEL_KIND = "pocket_feel" as const satisfies CheckKind;
+/** The CHECK kind P22 adds for his feel for the tackle box (contracts-guardian's c6: two kinds, not one). */
+export const BOX_FEEL_KIND = "box_feel" as const satisfies CheckKind;
 
 /**
  * P13's bands: a look registers him EARLY (more than half a second left) or LATE, or it is MISSED. NEVER is no
@@ -355,19 +335,8 @@ export interface PocketSenseEmission {
   readonly testsAttrs: readonly AttrId[];
 }
 
-/** The CHECK payload a `PocketSenseEmission` will be, in `checkPayload`'s key order for a CHECK with a roll. */
-export interface PocketSensePayload {
-  readonly checkKind: typeof POCKET_SENSE_KIND;
-  readonly actors: PlayerId[];
-  readonly roll: RollDetail;
-  readonly tier: ResultTier;
-  readonly margin: number;
-  readonly testsAttrs: AttrId[];
-  readonly target: number;
-  readonly band: PocketSenseBand;
-}
-
-export function pocketSensePayload(c: PocketSenseEmission): PocketSensePayload {
+/** The CHECK payload of a `PocketSenseEmission`, in `checkPayload`'s key order. */
+export function pocketSensePayload(c: PocketSenseEmission): CheckPayload {
   return {
     checkKind: c.checkKind,
     actors: [...c.actors],
@@ -399,19 +368,8 @@ export interface PocketFeelEmission {
   readonly rollRef?: string;
 }
 
-/** The CHECK payload a `PocketFeelEmission` will be, in `checkPayload`'s key order, `rollRef` only when given. */
-export interface PocketFeelPayload {
-  readonly checkKind: typeof POCKET_FEEL_KIND;
-  readonly actors: PlayerId[];
-  readonly roll: RollDetail;
-  readonly tier: ResultTier;
-  readonly margin: number;
-  readonly testsAttrs: AttrId[];
-  readonly band: PocketFeelBand;
-  readonly rollRef?: string;
-}
-
-export function pocketFeelPayload(c: PocketFeelEmission): PocketFeelPayload {
+/** The CHECK payload of a `PocketFeelEmission`, in `checkPayload`'s key order. */
+export function pocketFeelPayload(c: PocketFeelEmission): CheckPayload {
   return {
     checkKind: c.checkKind,
     actors: [...c.actors],
@@ -443,19 +401,8 @@ export interface BoxFeelEmission {
   readonly testsAttrs: readonly AttrId[];
 }
 
-/** The CHECK payload a `BoxFeelEmission` will be, in `checkPayload`'s key order for a CHECK with a roll. */
-export interface BoxFeelPayload {
-  readonly checkKind: typeof BOX_FEEL_KIND;
-  readonly actors: PlayerId[];
-  readonly roll: RollDetail;
-  readonly tier: ResultTier;
-  readonly margin: number;
-  readonly testsAttrs: AttrId[];
-  readonly target: number;
-  readonly band: BoxFeelBand;
-}
-
-export function boxFeelPayload(c: BoxFeelEmission): BoxFeelPayload {
+/** The CHECK payload of a `BoxFeelEmission`, in `checkPayload`'s key order. */
+export function boxFeelPayload(c: BoxFeelEmission): CheckPayload {
   return {
     checkKind: c.checkKind,
     actors: [...c.actors],
@@ -466,43 +413,6 @@ export function boxFeelPayload(c: BoxFeelEmission): BoxFeelPayload {
     target: c.target,
     band: c.band,
   };
-}
-
-/** A `QB_DECISION` payload with a choice P14 or P15 adds, in the payload's key order (`choice`, `target`, `tier`, `direction`). */
-export interface QbDecisionRecordS7 {
-  readonly choice: Step7Choice;
-  readonly target?: PlayerId;
-  readonly tier?: ResultTier;
-  readonly direction?: RunSide;
-}
-
-/**
- * Where a step-7 record stands in the stream: each is a whole record the log keeps off the stream until the lift, so
- * the `seq` the next event takes (the record would stand just before it), and the tick.
- */
-export interface Step7Position {
-  readonly seq: number;
-  readonly tick: number | undefined;
-}
-
-/** What a test hands the log to receive the step-7 records the log keeps off the stream until the lift. */
-export interface Step7Recorder {
-  /** P13: a look's `pocket_sense` CHECK. */
-  pocketSense(payload: PocketSensePayload, at: Step7Position): void;
-  /** P14 and P15: a decision to slide the pocket or to sidestep, the whole payload. */
-  decision(payload: QbDecisionRecordS7, at: Step7Position): void;
-  /** P22: his guess's `pocket_feel` CHECK. */
-  pocketFeel(payload: PocketFeelPayload, at: Step7Position): void;
-  /** P22: his feel for the box's `box_feel` CHECK. */
-  boxFeel(payload: BoxFeelPayload, at: Step7Position): void;
-}
-
-/** The named refusals, one per petition with a stand-in (P13, P14, P15, P22). */
-export class PetitionNotInContractsError extends Error {
-  constructor(petition: "P13" | "P14" | "P15" | "P22", what: string) {
-    super(`@ff/engine: ${what} cannot be written: petition ${petition} is not lifted (ADR-089 step 7)`);
-    this.name = "PetitionNotInContractsError";
-  }
 }
 
 /**
@@ -619,11 +529,6 @@ export class PlayEventLog {
     private readonly playId: PlayId,
     private readonly at: CalendarStamp,
     startSeq: number,
-    /**
-     * ADR-089 step 7: a test's recorder for the records petitions P13, P14, P15 and P22 will put on
-     * the stream (`Step7Recorder` above). Absent everywhere but `simulatePassPlayWith` under a test.
-     */
-    private readonly step7?: Step7Recorder,
   ) {
     this.seq = startSeq;
   }
@@ -815,12 +720,11 @@ export class PlayEventLog {
    * actually ran. A hold with no available target had no roll behind it, so it
    * carries no tier — absent means "no roll", never "bad decision".
    *
-   * ADR-089 step 7: `SLIDE_POCKET` (P14) and `SIDESTEP` (P15) are refused while their petitions are
-   * not lifted, unless a test's recorder takes them (`Step7Recorder`): the whole decision goes
-   * to the recorder, where the stream will carry it, and nothing is pushed.
+   * ADR-089 step 7: `SLIDE_POCKET` (P14) and `SIDESTEP` (P15) are written like any other choice;
+   * `sim/pocketRules.ts` refuses the leaves that write them while their petitions are out.
    */
   qbDecision(
-    choice: QbDecisionChoiceS7,
+    choice: QbDecisionChoice,
     options: {
       readonly target?: PlayerId;
       readonly tier?: ResultTier;
@@ -832,21 +736,6 @@ export class PlayEventLog {
       readonly direction?: RunSide;
     } = {},
   ): void {
-    if (choice === "SLIDE_POCKET" || choice === "SIDESTEP") {
-      if (this.step7 === undefined) {
-        throw new PetitionNotInContractsError(choice === "SLIDE_POCKET" ? "P14" : "P15", `QB_DECISION ${choice}`);
-      }
-      this.step7.decision(
-        {
-          choice,
-          ...(options.target === undefined ? {} : { target: options.target }),
-          ...(options.tier === undefined ? {} : { tier: options.tier }),
-          ...(options.direction === undefined ? {} : { direction: options.direction }),
-        },
-        { seq: this.seq, tick: this.tick },
-      );
-      return;
-    }
     const payload = {
       choice,
       ...(options.target === undefined ? {} : { target: options.target }),
@@ -922,22 +811,19 @@ export class PlayEventLog {
     this.push({ type: "CHECK", payload: scrambleDrillPayload(c), ...this.base() });
   }
 
-  /** ADR-089 P13: a look's `pocket_sense` CHECK (step-7 plan §2.1). Refused while P13 is not lifted, unless a test's recorder takes it. */
+  /** ADR-089 P13: a look's `pocket_sense` CHECK (step-7 plan §2.1). */
   pocketSense(c: PocketSenseEmission): void {
-    if (this.step7 === undefined) throw new PetitionNotInContractsError("P13", "a pocket_sense CHECK");
-    this.step7.pocketSense(pocketSensePayload(c), { seq: this.seq, tick: this.tick });
+    this.push({ type: "CHECK", payload: pocketSensePayload(c), ...this.base() });
   }
 
-  /** ADR-089 P22: his guess's `pocket_feel` CHECK (step-7 plan §2.12). Refused while P22 is not lifted, unless a test's recorder takes it. */
+  /** ADR-089 P22: his guess's `pocket_feel` CHECK (step-7 plan §2.12). */
   pocketFeel(c: PocketFeelEmission): void {
-    if (this.step7 === undefined) throw new PetitionNotInContractsError("P22", "a pocket_feel CHECK");
-    this.step7.pocketFeel(pocketFeelPayload(c), { seq: this.seq, tick: this.tick });
+    this.push({ type: "CHECK", payload: pocketFeelPayload(c), ...this.base() });
   }
 
-  /** ADR-089 P22: his feel for the box's `box_feel` CHECK (step-7 plan §2.13). Refused while P22 is not lifted, unless a test's recorder takes it. */
+  /** ADR-089 P22: his feel for the box's `box_feel` CHECK (step-7 plan §2.13). */
   boxFeel(c: BoxFeelEmission): void {
-    if (this.step7 === undefined) throw new PetitionNotInContractsError("P22", "a box_feel CHECK");
-    this.step7.boxFeel(boxFeelPayload(c), { seq: this.seq, tick: this.tick });
+    this.push({ type: "CHECK", payload: boxFeelPayload(c), ...this.base() });
   }
 
   /**

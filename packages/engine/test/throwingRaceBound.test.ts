@@ -146,7 +146,6 @@ import {
   SIGHT_LOOKS,
   SIGHT_LOOKS_SLIDE,
   SIGHT_LOOKS_STEP_UP,
-  recorder7,
   withDeclaredAlignments,
   withStep7,
   withTraitSecondsBack,
@@ -339,7 +338,7 @@ function playTree(tree: Tree, seeds: readonly string[]): Played[] {
       H.walked.clear();
       const { state, calls } = build();
       const played = tree.declared ? withDeclaredAlignments(state, calls, tree.tunables) : calls;
-      const { events } = simulatePassPlayWith(state, played, seed, tree.tunables, { petitions: tree.petitions, step7Recorder: recorder7() });
+      const { events } = simulatePassPlayWith(state, played, seed, tree.tunables, { petitions: tree.petitions });
       out.push({ where: `${tree.name}, ${fixture}, ${seed}`, events, races: [...H.races] });
     }
   }

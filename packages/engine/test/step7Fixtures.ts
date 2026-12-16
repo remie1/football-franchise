@@ -19,12 +19,12 @@
  * and `ALL_OFF_S7_TUNABLES` is P-18c's tree (an empty sight block, the feel at the truth, SEEN kept).
  * `withStep7` adds a key to `pocket` only when given, never as `undefined`, as `withOuts` does.
  *
- * P13, P14, P15, P21, P22, P23 and P24 are not lifted, so the build refuses every tree carrying
- * a gated leaf before the first die; `GRANTED_S7` grants every petition, step 7's included, so a test
- * reaches the blocks through `pocketRulesUnder` or `simulatePassPlayWith`. The step-7 records the
- * log keeps off the stream until the lift (a `pocket_sense` CHECK, a SLIDE_POCKET or SIDESTEP decision, a
- * `pocket_feel` or `box_feel` CHECK) go to a `Step7Recorder` handed in through
- * `simulatePassPlayWith`'s `under`; `recorder7()` keeps them in order with where each stands.
+ * P13, P14, P15, P21, P22, P23 and P24 are lifted (granted, flags true); the one roll's P13r and P21r are
+ * not, so the build refuses ONE_ROLL by name. `GRANTED_S7` grants every petition, those two included, so a
+ * test reaches the blocks through `pocketRulesUnder` or `simulatePassPlayWith`. Since the lift the
+ * step-7 records (a `pocket_sense` CHECK, a SLIDE_POCKET or SIDESTEP decision, a `pocket_feel` or `box_feel`
+ * CHECK) are on the stream; `playS7` splits a stream into the play without them and the records beside it
+ * (`Step7Play`), the shape the tests were written to before the lift, and `liftedS7` gives the stream.
  *
  * `SIGHT_LOOKS` is the registration by looks alone (arm J1's block) and `J1_TUNABLES` carries it on
  * `S7W_TUNABLES`; `SIGHT_J2` is arm J2's (FIRST_LOOK and the alarm at J2's tables), `J2_TUNABLES` on
@@ -57,16 +57,11 @@
  * resolves for him anyway: the same play.
  */
 import { setAttr } from "@ff/contracts";
-import type { MatchEventEnvelope, PlayerState } from "@ff/contracts";
+import type { AttrId, MatchEventEnvelope, PlayerId, PlayerState, ResultTier, RollDetail } from "@ff/contracts";
 import { ATTR } from "../src/attrs.js";
-import type {
-  BoxFeelPayload,
-  PocketFeelPayload,
-  PocketSensePayload,
-  QbDecisionRecordS7,
-  Step7Position,
-  Step7Recorder,
-} from "../src/events.js";
+import { PlayEventLog, boxFeelPayload, pocketFeelPayload, pocketSensePayload } from "../src/events.js";
+import type { BoxFeelBand, PocketFeelBand, PocketSenseBand } from "../src/events.js";
+import type { RunSide } from "../src/types.js";
 import { simulatePassPlayWith } from "../src/sim/passPlay.js";
 import type { ContractPetitions } from "../src/sim/pocketRules.js";
 import { rushAlignmentFor } from "../src/resolve/rushThreat.js";
@@ -412,63 +407,153 @@ export const J10_H0_TUNABLES: Tunables = withStep7(withOuts(S7_TUNABLES, OUTS_UN
 /** Every petition granted, step 7's P13, P14, P15, P22, P23 and P24 and the one roll's P13r and P21r (ruling F) included (and step 6's P21). */
 export const GRANTED_S7: ContractPetitions = Object.freeze({ ...GRANTED_S6, P13: true, P14: true, P15: true, P22: true, P23: true, P24: true, P13r: true, P21r: true });
 
-/** One record a `Step7Recorder` took, with where it stands. */
+/** The step-7 record payloads, as the stand-in types wrote it before the lift (test only; the stream's `CheckPayload` is wider). */
+export interface PocketSensePayload {
+  readonly checkKind: "pocket_sense";
+  readonly actors: PlayerId[];
+  readonly roll: RollDetail;
+  readonly tier: ResultTier;
+  readonly margin: number;
+  readonly testsAttrs: AttrId[];
+  readonly target: number;
+  readonly band: PocketSenseBand;
+}
+
+export interface PocketFeelPayload {
+  readonly checkKind: "pocket_feel";
+  readonly actors: PlayerId[];
+  readonly roll: RollDetail;
+  readonly tier: ResultTier;
+  readonly margin: number;
+  readonly testsAttrs: AttrId[];
+  readonly band: PocketFeelBand;
+  readonly rollRef?: string;
+}
+
+export interface BoxFeelPayload {
+  readonly checkKind: "box_feel";
+  readonly actors: PlayerId[];
+  readonly roll: RollDetail;
+  readonly tier: ResultTier;
+  readonly margin: number;
+  readonly testsAttrs: AttrId[];
+  readonly target: number;
+  readonly band: BoxFeelBand;
+}
+
+export interface QbDecisionRecordS7 {
+  readonly choice: Step7Choice;
+  readonly target?: PlayerId;
+  readonly tier?: ResultTier;
+  readonly direction?: RunSide;
+}
+
+
+/** The choices P14 and P15 add. */
+export type Step7Choice = "SLIDE_POCKET" | "SIDESTEP";
+
+/** One step-7 record of a stream (a look, a guess, a feel for the box, a slide or a sidestep), with where it stands in the play without its records. */
 export type Step7Record =
   | { readonly kind: "pocketSense"; readonly payload: PocketSensePayload; readonly at: Step7Position }
   | { readonly kind: "decision"; readonly payload: QbDecisionRecordS7; readonly at: Step7Position }
   | { readonly kind: "pocketFeel"; readonly payload: PocketFeelPayload; readonly at: Step7Position }
   | { readonly kind: "boxFeel"; readonly payload: BoxFeelPayload; readonly at: Step7Position };
 
-/** A recorder that keeps every step-7 record in order. */
-export function recorder7(): Step7Recorder & { readonly records: Step7Record[] } {
-  const records: Step7Record[] = [];
-  return {
-    records,
-    pocketSense: (payload, at) => records.push({ kind: "pocketSense", payload, at }),
-    decision: (payload, at) => records.push({ kind: "decision", payload, at }),
-    pocketFeel: (payload, at) => records.push({ kind: "pocketFeel", payload, at }),
-    boxFeel: (payload, at) => records.push({ kind: "boxFeel", payload, at }),
-  };
+/**
+ * Where a step-7 record stands: the `seq` of the event after it in the play without its records (what a
+ * record's position was when the log kept the records off the stream, before the lift), and its tick.
+ */
+export interface Step7Position {
+  readonly seq: number;
+  readonly tick: number | undefined;
 }
 
-/** One pass play under step 7's petitions, its stream and the step-7 records beside it. */
+/** One pass play under step 7's petitions: the stream split into the play without its step-7 records and the records beside it. */
 export interface Step7Play {
+  /** The stream with every step-7 record taken out and the seqs numbered again from the play's first (the play as it stood before the lift). */
   readonly events: readonly MatchEventEnvelope[];
+  /** The step-7 records, in order, each with the `seq` of the event after it in `events`. */
   readonly records: readonly Step7Record[];
+  /** The stream as played, records in place (`liftedS7`). */
+  readonly stream: readonly MatchEventEnvelope[];
 }
 
-/** One pass play through the seam (`simulatePassPlayWith`), with a step-7 recorder and the given petitions (every one by default). */
-export function playS7(state: MatchGameState, calls: PlayCalls, seed: string, tunables: Tunables, petitions: ContractPetitions = GRANTED_S7): Step7Play {
-  const r = recorder7();
-  const { events } = simulatePassPlayWith(state, calls, seed, tunables, { petitions, step7Recorder: r });
-  return { events, records: r.records };
+function s7RecordOf(e: MatchEventEnvelope): Omit<Step7Record, "at"> | undefined {
+  // The stream's payload type is the CHECK union's wide one; each kind's payload is the narrow shape its type names (the emissions' own).
+  const ev = e.event;
+  if (ev.type === "QB_DECISION" && (ev.payload.choice === "SLIDE_POCKET" || ev.payload.choice === "SIDESTEP")) return { kind: "decision", payload: ev.payload as QbDecisionRecordS7 };
+  if (ev.type !== "CHECK") return undefined;
+  const kind = ev.payload.checkKind;
+  if (kind === "pocket_sense") return { kind: "pocketSense", payload: ev.payload as unknown as PocketSensePayload };
+  if (kind === "pocket_feel") return { kind: "pocketFeel", payload: ev.payload as unknown as PocketFeelPayload };
+  if (kind === "box_feel") return { kind: "boxFeel", payload: ev.payload as unknown as BoxFeelPayload };
+  return undefined;
+}
+
+/** Splits a played stream into `Step7Play`'s parts. */
+export function splitS7(stream: readonly MatchEventEnvelope[]): Step7Play {
+  const first = stream[0]?.seq ?? 0;
+  const events: MatchEventEnvelope[] = [];
+  const records: Step7Record[] = [];
+  for (const e of stream) {
+    const r = s7RecordOf(e);
+    if (r === undefined) {
+      events.push({ ...e, seq: first + events.length });
+    } else {
+      records.push({ ...r, at: { seq: first + events.length, tick: (e.event as { readonly tick?: number }).tick } } as Step7Record);
+    }
+  }
+  return { events, records, stream };
+}
+
+/** What a harness wants told as a log writes a step-7 record (the moment a recorder was told, before the lift). */
+export interface Step7Hooks {
+  readonly pocketSense?: (payload: PocketSensePayload, at: Step7Position) => void;
+  readonly decision?: (payload: QbDecisionRecordS7, at: Step7Position) => void;
+  readonly pocketFeel?: (payload: PocketFeelPayload, at: Step7Position) => void;
+  readonly boxFeel?: (payload: BoxFeelPayload, at: Step7Position) => void;
 }
 
 /**
- * The play's stream as the lift will write it (test only: before the lift no stream carries a step-7 record): each
- * record put in place as the event the lift makes of it, a CHECK for a look, a guess or a feel for the box and a
- * `QB_DECISION` for a slide or a sidestep, with the same payload, just before the event whose seq it took
- * (`Step7Position.seq`), records that took the same seq in the order the recorder took them, on that event's game,
- * play and calendar stamp and at the record's own tick; then every seq numbered again in order from the play's first.
+ * Test only: wraps the log's four writers so a harness is told, right after each step-7 record goes on
+ * the stream, what the record is and where it stands in the play without its records (`at.seq` as before the lift).
+ * Returns the function that puts the writers back; call it in a `finally`. The log keeps its own bytes.
  */
+export function hookStep7(hooks: Step7Hooks): () => void {
+  const proto = PlayEventLog.prototype as unknown as Record<string, (...a: unknown[]) => void> & { seq: number; tick: number | undefined };
+  const originals = { qbDecision: proto["qbDecision"]!, pocketSense: proto["pocketSense"]!, pocketFeel: proto["pocketFeel"]!, boxFeel: proto["boxFeel"]! };
+  const written = new WeakMap<object, number>();
+  const wrap = (name: keyof typeof originals, tell: (self: { seq: number; tick: number | undefined }, args: unknown[], at: Step7Position) => void, when: (args: unknown[]) => boolean): void => {
+    proto[name] = function (this: { seq: number; tick: number | undefined }, ...args: unknown[]): void {
+      const before = this.seq;
+      originals[name]!.apply(this, args);
+      if (!when(args)) return;
+      const n = written.get(this) ?? 0;
+      written.set(this, n + 1);
+      tell(this, args, { seq: before - n, tick: this.tick });
+    };
+  };
+  wrap("qbDecision", (_s, a, at) => {
+    const choice = a[0] as Step7Choice;
+    const o = (a[1] ?? {}) as { target?: PlayerId; tier?: ResultTier; direction?: RunSide };
+    hooks.decision?.({ choice, ...(o.target === undefined ? {} : { target: o.target }), ...(o.tier === undefined ? {} : { tier: o.tier }), ...(o.direction === undefined ? {} : { direction: o.direction }) }, at);
+  }, (a) => a[0] === "SLIDE_POCKET" || a[0] === "SIDESTEP");
+  wrap("pocketSense", (_s, a, at) => hooks.pocketSense?.(pocketSensePayload(a[0] as never) as unknown as PocketSensePayload, at), () => true);
+  wrap("pocketFeel", (_s, a, at) => hooks.pocketFeel?.(pocketFeelPayload(a[0] as never) as unknown as PocketFeelPayload, at), () => true);
+  wrap("boxFeel", (_s, a, at) => hooks.boxFeel?.(boxFeelPayload(a[0] as never) as unknown as BoxFeelPayload, at), () => true);
+  return () => {
+    for (const [k, v] of Object.entries(originals)) proto[k] = v;
+  };
+}
+
+/** One pass play through the seam (`simulatePassPlayWith`) under the given petitions (every one by default), its stream split. */
+export function playS7(state: MatchGameState, calls: PlayCalls, seed: string, tunables: Tunables, petitions: ContractPetitions = GRANTED_S7): Step7Play {
+  return splitS7(simulatePassPlayWith(state, calls, seed, tunables, { petitions }).events);
+}
+
+/** The play's stream as played: the step-7 records are on it since the lift, each just before the event it stood before. */
 export function liftedS7(play: Step7Play): MatchEventEnvelope[] {
-  const placed = new Set<Step7Record>();
-  const out: MatchEventEnvelope[] = [];
-  for (const next of play.events) {
-    for (const r of play.records) {
-      if (r.at.seq !== next.seq) continue;
-      const playId = (next.event as { readonly playId?: MatchEventEnvelope["event"]["playId"] }).playId;
-      if (playId === undefined) throw new Error(`fixture: a step-7 record at seq ${String(r.at.seq)} stands before a game-scoped event`);
-      const where = { gameId: next.event.gameId, playId, ...(r.at.tick === undefined ? {} : { tick: r.at.tick }) };
-      const event: MatchEventEnvelope["event"] = r.kind === "decision" ? { type: "QB_DECISION", ...where, payload: r.payload } : { type: "CHECK", ...where, payload: r.payload };
-      out.push({ seq: next.seq, at: next.at, event });
-      placed.add(r);
-    }
-    out.push(next);
-  }
-  if (placed.size !== play.records.length) throw new Error(`fixture: ${String(play.records.length - placed.size)} step-7 records stand before no event of the play`);
-  const first = play.events[0]?.seq ?? 0;
-  return out.map((e, i) => ({ ...e, seq: first + i }));
+  return [...play.stream];
 }
 
 /**

@@ -146,11 +146,11 @@ import {
   SIDESTEP_FILED,
   SIGHT_J0_BUILT,
   SIGHT_J0_BUILT_NO_CHOICE,
-  recorder7,
   withDeclaredAlignments,
   withQbRatings,
   withStep7,
 } from "./step7Fixtures.js";
+import { playS7 } from "./step7Fixtures.js";
 import type { Step7Record } from "./step7Fixtures.js";
 
 afterEach(() => {
@@ -461,11 +461,10 @@ function played(arm: Arm, fixture: string, build: Played["build"], seed: string,
   H.seq.length = 0;
   const { state, calls } = build();
   const declared = withDeclaredAlignments(state, calls, tunables);
-  const r = recorder7();
-  const { events } = simulatePassPlayWith(state, declared, seed, tunables, { petitions: GRANTED_S7, step7Recorder: r });
+  const { events, records } = playS7(state, declared, seed, tunables);
   const { groups, legal } = contactCallsOf(H.seq as Entry[]);
   H.seq.length = 0;
-  return { arm, fixture, build, where: `${arm.name} ${fixture} ${seed}`, seed, state, events, ticks: ticksOf(events), records: [...r.records], calls: groups, legal };
+  return { arm, fixture, build, where: `${arm.name} ${fixture} ${seed}`, seed, state, events, ticks: ticksOf(events), records, calls: groups, legal };
 }
 
 let corpusCache: readonly Played[] | undefined;
@@ -1295,19 +1294,18 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
     expect(n.parted).toBeGreaterThan(280);
   });
 
-  it("the gate: J6 waits for P13 (refused under the build's own petitions and with P13 withheld, before any event, its recorder untouched); the leaf is refused without the contact block and under the contact order CONTEST_BEFORE_THROW when the play starts, whatever the petitions", () => {
+  it("the gate: J6 waits for P13 (refused with P13 withheld, before any event; it plays under the build's own petitions); the leaf is refused without the contact block and under the contact order CONTEST_BEFORE_THROW when the play starts, whatever the petitions", () => {
     const { state, calls } = buildScenario();
     for (const t of [J6W_TUNABLES, withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_J0_BUILT })]) {
       const declared = withDeclaredAlignments(state, calls, t);
-      expect(() => simulatePassPlay(state, declared, "gate", t)).toThrow(/refused until petition P(13|14|15|21) is lifted/);
-      const r = recorder7();
-      expect(() => simulatePassPlayWith(state, declared, "gate", t, { petitions: { ...GRANTED_S7, P13: false }, step7Recorder: r })).toThrow(
+      // The build's own flags are lifted: the tree plays.
+      expect(() => simulatePassPlay(state, declared, "gate", t)).not.toThrow();
+      expect(() => simulatePassPlayWith(state, declared, "gate", t, { petitions: { ...GRANTED_S7, P13: false } })).toThrow(
         /the (registration LOOKS|alarm|contact choice) \(pocket\.sight\.[a-zA-Z]+\) is refused until petition P13 is lifted/,
       );
-      expect(r.records).toEqual([]);
     }
     const declared = withDeclaredAlignments(state, calls, J6W_TUNABLES);
-    expect(() => simulatePassPlay(state, declared, "gate", J6W_TUNABLES)).toThrow(
+    expect(() => simulatePassPlayWith(state, declared, "gate", J6W_TUNABLES, { petitions: { ...GRANTED_S7, P13: false } })).toThrow(
       "the contact choice (pocket.sight.contactChoice) is refused until petition P13 is lifted: its pick is a pocket_movement CHECK on :contact, a label P13's roll accounting writes",
     );
     // Without the contact block, and under CONTEST_BEFORE_THROW: refused whatever the petitions.
@@ -1320,12 +1318,10 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
       [before, "the contact choice (pocket.sight.contactChoice) with the contact order CONTEST_BEFORE_THROW (pocket.contact.order, information only)"],
     ] as const) {
       const d = withDeclaredAlignments(state, calls, t);
-      const r = recorder7();
-      for (const play of [() => simulatePassPlay(state, d, "gate", t), () => simulatePassPlayWith(state, d, "gate", t, { petitions: GRANTED_S7, step7Recorder: r })]) {
+      for (const play of [() => simulatePassPlay(state, d, "gate", t), () => simulatePassPlayWith(state, d, "gate", t, { petitions: GRANTED_S7 })]) {
         expect(play).toThrow(PocketRulesError);
         expect(play).toThrow(words);
       }
-      expect(r.records).toEqual([]);
     }
   });
 

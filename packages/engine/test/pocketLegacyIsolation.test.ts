@@ -419,7 +419,6 @@ import {
   SIGHT_LOOKS_STEP_UP,
   SIGHT_SLIDE_TIE,
   playS7,
-  recorder7,
   withDeclaredAlignments,
   withQbRatings,
   withStep7,
@@ -1756,7 +1755,7 @@ describe("ADR-089 step 7, 2.13 and 2.14: his feel for the box and the hemmed-in 
       for (const name of [...INNER, "groundingAfterPlay"]) expect(afterPlays[name]! - atStart[name]!, name).toBe(0);
       // A game under JF through the play seam (a game takes no petitions): the first of up to six seeds whose game has
       // a FOUL; every game played is held.
-      SEAM.under = { petitions: GRANTED_S7, step7Recorder: recorder7() };
+      SEAM.under = { petitions: GRANTED_S7 };
       SEAM.on = true;
       let games = 0;
       let gameFouls = 0;

@@ -142,8 +142,7 @@ import { getAttr, playerId } from "@ff/contracts";
 import type { MatchEventEnvelope, PlayerId, PlayerState } from "@ff/contracts";
 import { ATTR } from "../src/attrs.js";
 import { renderPlay } from "../src/debug/renderPlay.js";
-import { PetitionNotInContractsError } from "../src/events.js";
-import type { Step7Recorder, ThreatApproach } from "../src/events.js";
+import type { ThreatApproach } from "../src/events.js";
 import { simulatePassPlay } from "../src/index.js";
 import { fromOf } from "../src/resolve/approach.js";
 import { contactFrom, dodgeContest } from "../src/resolve/contact.js";
@@ -175,10 +174,11 @@ import {
   S7_TUNABLES,
   SIDESTEP_FILED,
   SIGHT_LOOKS,
-  recorder7,
   withDeclaredAlignments,
   withStep7,
 } from "./step7Fixtures.js";
+import { hookStep7, playS7 } from "./step7Fixtures.js";
+import type { Step7Hooks, Step7Play } from "./step7Fixtures.js";
 import type { Step7Record } from "./step7Fixtures.js";
 
 afterEach(() => {
@@ -299,23 +299,26 @@ function played(arm: Arm, fixture: string, build: () => { readonly state: MatchG
   const declared = withDeclaredAlignments(state, calls, arm.tunables);
   const men = declared.defense.rush.map((r) => r.rusher);
   H.men = men.map(String);
-  const r = recorder7();
   const atDecision: ReadonlyMap<string, ManSeen>[] = [];
   const atReturn: { label: string; sees: boolean }[] = [];
   const book = (): SightBook => H.books.at(-1) as SightBook;
-  const recorder: Step7Recorder = {
-    ...r,
-    decision: (payload, at) => {
-      r.decision(payload, at);
+  const hooks: Step7Hooks = {
+    decision: () => {
       atDecision.push(new Map(men.map((m) => [String(m), { sees: book().sees(m), grade: book().gradeOf(m) }])));
     },
-    pocketSense: (payload, at) => {
-      r.pocketSense(payload, at);
+    pocketSense: (payload) => {
       if (payload.roll.rngLabel.endsWith(":return")) atReturn.push({ label: payload.roll.rngLabel, sees: book().sees(payload.actors[1]!) });
     },
   };
-  const { events } = simulatePassPlayWith(state, declared, seed, arm.tunables, { petitions: GRANTED_S7, step7Recorder: recorder });
-  return { arm, where: `${arm.name} ${fixture} ${seed}`, seed, state, calls: declared, events, records: [...r.records], atDecision, atReturn, seq: withTablePicks(H.seq as Seen[]) };
+  const restore = hookStep7(hooks);
+  let play: Step7Play;
+  try {
+    play = playS7(state, declared, seed, arm.tunables);
+  } finally {
+    restore();
+  }
+  const { events, records } = play;
+  return { arm, where: `${arm.name} ${fixture} ${seed}`, seed, state, calls: declared, events, records, atDecision, atReturn, seq: withTablePicks(H.seq as Seen[]) };
 }
 
 /**
@@ -1065,7 +1068,7 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
       }
       if (picks.length === 0) {
         const { state, calls } = { state: p.state, calls: p.calls };
-        const base = simulatePassPlayWith(state, calls, p.seed, p.arm.base, { petitions: GRANTED_S7 });
+        const base = playS7(state, calls, p.seed, p.arm.base);
         expect(JSON.stringify(p.events), p.where).toBe(JSON.stringify(base.events));
         unoffered += 1;
       } else offered += 1;
@@ -1078,31 +1081,28 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
     expect(urgent).toBeGreaterThan(100);
   });
 
-  it("the gate: with P15 out a sidestep tree is refused before the first die; granted with no recorder, the SIDESTEP decision is refused by name", () => {
+  it("the gate: with P15 out a sidestep tree is refused before the first die; granted, the SIDESTEP decision is on the stream", () => {
     const { state, calls } = buildScenario();
     const declared = withDeclaredAlignments(state, calls, J3W_TUNABLES);
-    expect(() => simulatePassPlay(state, declared, "gate", J3W_TUNABLES)).toThrow(
+    // The build's own P15 is true since the lift: the tree plays; withheld by a test's set it is refused by name.
+    expect(() => simulatePassPlay(state, declared, "gate", J3W_TUNABLES)).not.toThrow();
+    expect(() => simulatePassPlayWith(state, declared, "gate", J3W_TUNABLES, { petitions: { ...GRANTED_S7, P15: false } })).toThrow(
       "the sidestep (pocket.sight.sidestep) is refused until petition P15 is lifted: it writes QB_DECISION SIDESTEP, the choice P15 adds, and the :dodge contest, which arrival_contest's doc keeps for it",
     );
-    const r = recorder7();
-    expect(() => simulatePassPlayWith(state, declared, "gate", J3W_TUNABLES, { petitions: { ...GRANTED_S7, P15: false }, step7Recorder: r })).toThrow("until petition P15 is lifted");
-    expect(r.records).toEqual([]);
-    // Granted, a play that picks SIDESTEP with no recorder to take its decision is refused there.
+    expect(() => simulatePassPlayWith(state, declared, "gate", J3W_TUNABLES, { petitions: { ...GRANTED_S7, P15: false } })).toThrow("until petition P15 is lifted");
+    // Granted (the build's own P15 is true since the lift), a play that picks SIDESTEP writes its decision on the stream.
     const p = corpus().find((x) => x.arm.kind === "J3" && dodgesOf(x.events).length > 0)!;
-    const play = (): unknown => simulatePassPlayWith(p.state, p.calls, p.seed, p.arm.tunables, { petitions: GRANTED_S7 });
-    expect(play).toThrow(PetitionNotInContractsError);
-    expect(play).toThrow("QB_DECISION SIDESTEP cannot be written: petition P15 is not lifted (ADR-089 step 7)");
+    const played = simulatePassPlayWith(p.state, p.calls, p.seed, p.arm.tunables, { petitions: GRANTED_S7 }).events;
+    expect(played.some((e) => e.event.type === "QB_DECISION" && e.event.payload.choice === "SIDESTEP")).toBe(true);
   });
 
   it("a sidestep without the contact block is refused when the play starts, before any record: a lost dodge is that block's contact", () => {
     const { contact: _contact, ...rest } = J3W_TUNABLES.pocket;
     const noContact: Tunables = { ...J3W_TUNABLES, pocket: { ...rest, outs: OUTS_OFF } };
     const { state, calls } = buildScenario();
-    const r = recorder7();
-    expect(() => simulatePassPlayWith(state, withDeclaredAlignments(state, calls, noContact), "no-contact", noContact, { petitions: GRANTED_S7, step7Recorder: r })).toThrow(
+    expect(() => simulatePassPlayWith(state, withDeclaredAlignments(state, calls, noContact), "no-contact", noContact, { petitions: GRANTED_S7 })).toThrow(
       "@ff/engine: the sidestep (pocket.sight.sidestep) without the contact block (pocket.contact): a lost dodge is that block's contact",
     );
-    expect(r.records).toEqual([]);
   });
 
   it("the renderer names the dodge and the margin he connects at", () => {

@@ -179,10 +179,10 @@ import {
   OUTS_UNSEEN,
   S7_TUNABLES,
   SIGHT_FILED,
-  recorder7,
   withDeclaredAlignments,
   withStep7,
 } from "./step7Fixtures.js";
+import type { Step7Record } from "./step7Fixtures.js";
 
 afterEach(() => {
   G.only = undefined;
@@ -272,7 +272,7 @@ function play(tunables: Tunables, fixture: string, build: () => { readonly state
   const legal = G.legal.length;
   const { state, calls } = reshape(build());
   const declared = withDeclaredAlignments(state, calls, tunables);
-  const result = simulatePassPlayWith(state, declared, `grounding-${fixture}-${i}`, tunables, { petitions: GRANTED_S7, step7Recorder: recorder7() });
+  const result = simulatePassPlayWith(state, declared, `grounding-${fixture}-${i}`, tunables, { petitions: GRANTED_S7 });
   return { state, calls: declared, result, picks: G.picks.slice(picks), legal: G.legal.slice(legal) };
 }
 
@@ -685,7 +685,7 @@ describe("ADR-089 step 7, 2.15: the call in play (engine-internal seam, P23 gran
 
 describe("ADR-089 step 7, 2.15: the call in a game (the play seam, P23 granted)", () => {
   it("the officials' context rides on every snap under CALL only, a thunk built only at a wrong throwaway; at the next snap the enforced spot, down and distance, and the clock the rulebook gives, the warning read at the snap: with the devices on late snaps of the second and fourth periods, the defense's runoff with the clock on the ready signal, ACCEPT_NO_RUNOFF's stopped clock, and a down that crosses 2:00 with neither", { timeout: 600_000 }, () => {
-    G.under = { petitions: GRANTED_S7, step7Recorder: recorder7() };
+    G.under = { petitions: GRANTED_S7 };
     G.seam = true;
     const contextsBuilt = (): number => vi.mocked(officiatingGameOf).mock.calls.length;
     // Under the default rules, s6 (with the picture, as P-18 plays it), T (with the picture), J0 and COUNT no snap
@@ -796,7 +796,7 @@ describe("ADR-089 step 7, 2.15: the call in a game (the play seam, P23 granted)"
   });
 
   it("a game seamed to a call at the offense's own 5 (touchbacks at the 5, a test value): the defense's SAFETY, the free kick from the free-kick line by the team scored on, and the next snap the defense's", { timeout: 600_000 }, () => {
-    G.under = { petitions: GRANTED_S7, step7Recorder: recorder7() };
+    G.under = { petitions: GRANTED_S7 };
     G.seam = true;
     G.only = "THROWAWAY";
     G.noRoute = true;
@@ -887,9 +887,9 @@ describe("ADR-089 step 7, 2.15: R-4 for the call (roll accounting item 54; the d
     const one = (state: MatchGameState, calls: PlayCalls, seed: string, tunables: Tunables) => {
       G.armed = false;
       G.last = undefined;
-      const recorder = recorder7();
-      const result = simulatePassPlayWith(state, withDeclaredAlignments(state, calls, tunables), seed, tunables, { petitions: GRANTED_S7, step7Recorder: recorder });
-      return { events: result.events, records: recorder.records };
+      const result = simulatePassPlayWith(state, withDeclaredAlignments(state, calls, tunables), seed, tunables, { petitions: GRANTED_S7 });
+      // The step-7 records are on the stream since the lift, so `rollsOf` counts them and none stands beside it.
+      return { events: result.events, records: [] as readonly Step7Record[] };
     };
     const held = (where: string, played: ReturnType<typeof one>): { readonly labels: readonly string[]; readonly called: number } => {
       const { events, records } = played;
@@ -981,8 +981,7 @@ describe("ADR-089 step 7, 2.15: R-4 for the call (roll accounting item 54; the d
       let calls = 0;
       for (let g = 0; g < GAMES_EACH; g++) {
         const where = `${name}, game ${g}`;
-        const recorder = recorder7();
-        G.under = { petitions: GRANTED_S7, step7Recorder: recorder };
+        G.under = { petitions: GRANTED_S7 };
         G.seam = true;
         G.snap = undefined;
         G.only = forced ? "THROWAWAY" : undefined;
@@ -992,7 +991,7 @@ describe("ADR-089 step 7, 2.15: R-4 for the call (roll accounting item 54; the d
         const inputs = picture ? { ...fixture.inputs, callers: { home: withLineUp(fixture.inputs.callers.home), away: withLineUp(fixture.inputs.callers.away) } } : fixture.inputs;
         const { events } = simulateGame(fixture.state, inputs, fixture.seed, tunables);
         const stream = rollsOf(events).map((r) => r.label);
-        const labels = [...stream, ...recorder.records.flatMap((r) => (r.kind === "decision" ? [] : [r.payload.roll.rngLabel]))];
+        const labels = [...stream, ...([] as readonly Step7Record[]).flatMap((r) => (r.kind === "decision" ? [] : [r.payload.roll.rngLabel]))];
         const seen = new Map<string, number>();
         for (const l of labels) seen.set(l, (seen.get(l) ?? 0) + 1);
         expect([...seen].filter(([, n]) => n > 1).map(([l]) => l), where).toEqual([]);
@@ -1006,7 +1005,7 @@ describe("ADR-089 step 7, 2.15: R-4 for the call (roll accounting item 54; the d
         }
         plays += G.played.length;
         rolls += stream.length;
-        records += recorder.records.length;
+        records += 0;
         calls += called;
       }
       callsOf.set(name, calls);

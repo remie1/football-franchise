@@ -780,7 +780,8 @@ describe("determinism under the whole of ADR-089 step 6", () => {
  * alone (arms J1 to J7), through the engine's seam with step 7's petitions granted (`playS7`; the gate stays shut
  * for every other caller). The same seed gives the same stream and the same records (the stand-ins' looks, one
  * rolls and decisions, P13 to P15); a different seed, or the same seed at another play number, gives another
- * play. No game is played under the block: outside the seam the gate refuses it until the lift.
+ * play. The tests play through the seam (`playS7`), as the first half's did before the lift; since the lift the build's own
+ * petitions lift every part but the one roll's (P13r, P21r), so a game reads the block too.
  */
 describe("determinism under the whole of ADR-089 step 7's first half", () => {
   it("same seed, same stream and records, under J0, J10 and each part alone; another seed or play number, another play", () => {

@@ -49,7 +49,7 @@ import type { PlayerId, PlayerState, Rng, RollModifier, RushThreatState } from "
 import { ATTR } from "../attrs.js";
 import { chemistryLevel } from "../chemistry.js";
 import { ARRIVAL_CONTEST_KIND, PlayEventLog } from "../events.js";
-import type { ArrivalContestEmission, QbHitRecord, Step7Recorder, ThreatApproach } from "../events.js";
+import type { ArrivalContestEmission, QbHitRecord, ThreatApproach } from "../events.js";
 import { clamp, flatModifier, tierFor } from "../rolls.js";
 import { TUNABLES } from "../tunables.js";
 import type { AlarmTableEntry, LateBlockTunables, StepUpSizingTunables, Tunables } from "../tunables.js";
@@ -575,14 +575,11 @@ export function simulatePassPlay(
 
 /**
  * A test's own set of petitions (`pocketRulesUnder`), so a test can withhold one and see the gate
- * refuse. Before the lifts of P6, P7 and P8 (step 4) and of P9 to P12 (step 6) it also carried a
- * recorder for those steps' records; they are on the stream now. ADR-089 step 7: until P13, P14,
- * P15 and P22 are lifted it carries a recorder for the step-7 records (`Step7Recorder`,
- * `events.ts`), which the play's log hands them to.
+ * refuse. Before the lifts of P6, P7 and P8 (step 4), of P9 to P12 (step 6) and of P13, P14, P15 and
+ * P22 (step 7) it also carried a recorder for those steps' records; they are on the stream now.
  */
 export interface PassPlayUnder {
   readonly petitions: ContractPetitions;
-  readonly step7Recorder?: Step7Recorder;
 }
 
 /**
@@ -635,7 +632,7 @@ export function simulatePassPlayWith(
   }
 
   const playId = makePlayId(`${String(state.gameId)}:play:${state.playNumber}`);
-  const log = new PlayEventLog(state.gameId, playId, state.at, state.nextEventSeq, under?.step7Recorder);
+  const log = new PlayEventLog(state.gameId, playId, state.at, state.nextEventSeq);
   const qb = requirePlayer(state, state.quarterback);
 
   const playRng = createRng(seed, `game:${String(state.gameId)}`).fork(`play:${state.playNumber}`);
@@ -1491,8 +1488,8 @@ export function simulatePassPlayWith(
 
   /**
    * ADR-089 step 7 (plan §2.4; AM-20 `sidestep`; P15): A SIDESTEP AGAINST `against`, under the sidestep
-   * leaf only, after the pick that chose it. His decision first (`QB_DECISION` SIDESTEP, P15's stand-in,
-   * which goes to the step-7 recorder), then one `arrival_contest` CHECK on the stream on
+   * leaf only, after the pick that chose it. His decision first (`QB_DECISION` SIDESTEP, P15's choice,
+   * on the stream), then one `arrival_contest` CHECK on the stream on
    * `rush/t<tick>/<rusherId>:dodge`, the rusher's face drawn first and the quarterback's on
    * `<quarterbackId>:dodge:<rusherId>` (`dodgeContest`), against the leaf's boundary. The dodge acts on
    * his record as it stands now, as a step-up and a catch do. QB_DODGES: his threat is DELAYED by
@@ -2852,7 +2849,7 @@ export function simulatePassPlayWith(
         // ADR-089 step 7 (plan §2.5; AM-20 `slide`; P14, P11): THE SLIDE, once a play in all, after the
         // pick that chose it. Its side is D15's, read as at an alarm (`slideFacts`, the pick's face at
         // PARITY), never toward a registered live threat (the pick offered it only so, `slideOpen`). The
-        // decision first, with its side (`QB_DECISION` SLIDE_POCKET, P14's stand-in), then the man it is
+        // decision first, with its side (`QB_DECISION` SLIDE_POCKET, P14's choice), then the man it is
         // off DELAYED, keeping the threat's own `rollRef` (off a bull rush 1.0 s, served at his creation
         // when it comes before his beat; off a man straight through 0.5 s), then slide-sooner, then a
         // clean slide's restart and bump. A slide reaches no blocked man. No die.

@@ -384,9 +384,9 @@ export const P8_IN_CONTRACTS = true;
  * `guardian-2.md`), two doc-only petitions gate one leaf each, the same way: P20
  * (`QB_HIT.contactSeconds` on a caught escape, the time of the escape's `scramble` CHECK in seconds
  * from the snap) gates the caught escape as contact (`pocket.outs.caughtAsContact`) and is true, by
- * the same yes (`ce6abaf`); P21 (`QB_HIT.seen` false on a catch from a block) gates `pocket.outs.caughtSeen` `UNSEEN_IF_UNREGISTERED` and stays false until step 7's lift:
+ * the same yes (`ce6abaf`); P21 (`QB_HIT.seen` false on a catch from a block) gates `pocket.outs.caughtSeen` `UNSEEN_IF_UNREGISTERED` and was false until step 7's lift (now true):
  * step 6 never asked it (the owner answered "Seen for now"); step 7's first half did, and its text
- * is in contracts since 3dfccc1, but that leaf is still refused by name. A test
+ * is in contracts since 3dfccc1, and the lift (ADR-089 step 7) turned its flag true. A test
  * withholds or grants any of them through `pocketRulesUnder` with its own petitions. They flipped in
  * the same commit as calibration's own (restated there, `engineRulesS6.test.ts` ties the two).
  */
@@ -395,7 +395,7 @@ export const P10_IN_CONTRACTS = true;
 export const P11_IN_CONTRACTS = true;
 export const P12_IN_CONTRACTS = true;
 export const P20_IN_CONTRACTS = true;
-export const P21_IN_CONTRACTS = false;
+export const P21_IN_CONTRACTS = true;
 
 /**
  * ADR-089 step 7: the contract petitions sight and feel wait on (step-7 plan §1.2, §10.1 item 5;
@@ -409,21 +409,21 @@ export const P21_IN_CONTRACTS = false;
  *    the officials' rolls, a `PENALTY_OPTION` and a `PENALTY` name the CHECK that made the foul;
  *  - P24: the hemmed-in pick: the drill there, its throwaway's cause and the `rollRef` its
  *    `pocket_movement` CHECK carries, in the docs.
- * All six are false until step 7's lift, though the owner's typed yeses for both halves put their
- * text, and P21's, in contracts (3dfccc1, 995805a). Each constant is a petition's flag, not its text: "in
+ * All six are true since step 7's lift (the owner's typed yeses for both halves put their text, and
+ * P21's, in contracts: 3dfccc1, 995805a; the lift is `step7Gate`'s, `assertStep7Built` refusing nothing
+ * for them). Each constant is a petition's flag, not its text: "in
  * contracts" means the text, and a petition is lifted, or in, once its flag is true, and out until
  * then. `step7Gate` refuses each leaf that waits on one, per leaf, before the first
  * die, so no game reaches what they add; a test grants any of them through `pocketRulesUnder` (or
- * the pass play's own petitions) with its own set. P21 (above) stays the only check on the unseen
- * answer. P10r and P19r are doc only and gate no code. At the lift the granted flags turn true with
- * calibration's restatements (`calibration/src/pocket/rules.ts`), in one commit.
+ * the pass play's own petitions) with its own set. P10r and P19r are doc only and gate no code. The lift turned the granted flags true in this
+ * package; calibration restates them in `calibration/src/pocket/rules.ts`, in its own commit.
  */
-export const P13_IN_CONTRACTS = false;
-export const P14_IN_CONTRACTS = false;
-export const P15_IN_CONTRACTS = false;
-export const P22_IN_CONTRACTS = false;
-export const P23_IN_CONTRACTS = false;
-export const P24_IN_CONTRACTS = false;
+export const P13_IN_CONTRACTS = true;
+export const P14_IN_CONTRACTS = true;
+export const P15_IN_CONTRACTS = true;
+export const P22_IN_CONTRACTS = true;
+export const P23_IN_CONTRACTS = true;
+export const P24_IN_CONTRACTS = true;
 
 /**
  * ADR-089 step 7, ruling F (side review R8): two doc-only petitions that write the one roll's words into

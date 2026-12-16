@@ -128,8 +128,7 @@ vi.mock("../src/resolve/pocketMovement.js", async (importOriginal) => {
 
 import { playerId } from "@ff/contracts";
 import type { MatchEventEnvelope } from "@ff/contracts";
-import { PetitionNotInContractsError } from "../src/events.js";
-import type { Step7Position, Step7Recorder, ThreatApproach } from "../src/events.js";
+import type { ThreatApproach } from "../src/events.js";
 import { simulatePassPlay } from "../src/index.js";
 import { beatTickOf, breakingTimeSeconds } from "../src/resolve/beatClock.js";
 import { appealFrom, climbLaneOpen, rankResponses } from "../src/resolve/pocketMovement.js";
@@ -164,11 +163,12 @@ import {
   SIGHT_LOOKS_SLIDE,
   SIGHT_SLIDE_TIE,
   SLIDE_FILED,
-  recorder7,
   withDeclaredAlignments,
   withStep7,
   withTraitSecondsBack,
 } from "./step7Fixtures.js";
+import { hookStep7, playS7 } from "./step7Fixtures.js";
+import type { Step7Hooks, Step7Play, Step7Position } from "./step7Fixtures.js";
 import type { Step7Record } from "./step7Fixtures.js";
 
 afterEach(() => {
@@ -299,12 +299,9 @@ function played(arm: Arm, fixture: string, build: Build, seed: string): Played {
   const { state, calls } = build();
   const declared = withDeclaredAlignments(state, calls, arm.tunables);
   const men = declared.defense.rush.map((r) => r.rusher);
-  const r = recorder7();
   const slides: Slide[] = [];
-  const recorder: Step7Recorder = {
-    ...r,
+  const hooks: Step7Hooks = {
     decision: (payload, at) => {
-      r.decision(payload, at);
       if (payload.choice !== "SLIDE_POCKET") return;
       const book = H.books.at(-1) as SightBook | undefined;
       slides.push({
@@ -315,7 +312,14 @@ function played(arm: Arm, fixture: string, build: Build, seed: string): Played {
       });
     },
   };
-  const { events } = simulatePassPlayWith(state, declared, seed, arm.tunables, { petitions: GRANTED_S7, step7Recorder: recorder });
+  const restore = hookStep7(hooks);
+  let play: Step7Play;
+  try {
+    play = playS7(state, declared, seed, arm.tunables);
+  } finally {
+    restore();
+  }
+  const { events, records } = play;
   return {
     arm,
     where: `${arm.name} ${fixture} ${seed}`,
@@ -323,7 +327,7 @@ function played(arm: Arm, fixture: string, build: Build, seed: string): Played {
     seed,
     build,
     events,
-    records: [...r.records],
+    records,
     slides,
     breaks: [...(H.breaks as BreakCall[])],
     seq: [...(H.seq as Seen[])],
@@ -1001,7 +1005,7 @@ describe("ADR-089 step 7, 2.5: SLIDE_POCKET in play (J4, J2RW, under the looks, 
         // The guard against a rewritten CHECK: the play without the slide wrote the very same one.
         const { state, calls } = p.build();
         const declared = withDeclaredAlignments(state, calls, p.arm.base);
-        const without = beats(simulatePassPlayWith(state, declared, p.seed, p.arm.base, { petitions: GRANTED_S7, step7Recorder: recorder7() }).events);
+        const without = beats(playS7(state, declared, p.seed, p.arm.base).events);
         if (without.length === 1) {
           expect(without[0]!.event, p.where).toEqual(mine[0]!.event);
           compared += 1;
@@ -1130,7 +1134,7 @@ describe("ADR-089 step 7, 2.5: SLIDE_POCKET in play (J4, J2RW, under the looks, 
         H.breaks.length = 0;
         const { state, calls } = buildScenario();
         const pictured = withPicture(state, calls);
-        simulatePassPlayWith(state, withDeclaredAlignments(state, pictured, t), `slide-s6-${i}`, t, { petitions: GRANTED_S7, step7Recorder: recorder7() });
+        simulatePassPlayWith(state, withDeclaredAlignments(state, pictured, t), `slide-s6-${i}`, t, { petitions: GRANTED_S7 });
         for (const b of H.breaks as BreakCall[]) expect(b.facts.tie).toBeUndefined();
       }
     }
@@ -1216,22 +1220,22 @@ describe("ADR-089 step 7, 2.5: SLIDE_POCKET in play (J4, J2RW, under the looks, 
     expect(cut).toBeGreaterThan(0);
   });
 
-  it("the gate: with P14 out a slide tree is refused before the first die; granted with no recorder, a SLIDE_POCKET decision is refused by name", () => {
+  it("the gate: with P14 out a slide tree is refused before the first die; granted, a SLIDE_POCKET decision is on the stream", () => {
     const { state, calls } = buildScenario();
     const pictured = withPicture(state, calls);
     for (const t of [J4_TUNABLES, J2RW_TUNABLES]) {
-      expect(() => simulatePassPlayWith(state, pictured, "gate", t, { petitions: { ...GRANTED_S7, P14: false }, step7Recorder: recorder7() })).toThrow(
+      expect(() => simulatePassPlayWith(state, pictured, "gate", t, { petitions: { ...GRANTED_S7, P14: false } })).toThrow(
         "the slide (pocket.sight.slide) is refused until petition P14 is lifted",
       );
-      expect(() => simulatePassPlay(state, pictured, "gate", t)).toThrow(/refused until petition P1[345] is lifted/);
+      // The build's own flags have P14 and P15 true since the lift: the tree plays.
+      expect(() => simulatePassPlay(state, pictured, "gate", t)).not.toThrow();
     }
     const p = corpus().find((x) => x.arm.kind === "J4" && x.slides.length > 0)!;
     expect(p).toBeDefined();
     const built = p.build();
     const declared = withDeclaredAlignments(built.state, built.calls, p.arm.tunables);
-    const play = (): unknown => simulatePassPlayWith(built.state, declared, p.seed, p.arm.tunables, { petitions: GRANTED_S7 });
-    expect(play).toThrow(PetitionNotInContractsError);
-    expect(play).toThrow("QB_DECISION SLIDE_POCKET cannot be written: petition P14 is not lifted");
+    const played = simulatePassPlayWith(built.state, declared, p.seed, p.arm.tunables, { petitions: GRANTED_S7 }).events;
+    expect(played.some((e) => e.event.type === "QB_DECISION" && e.event.payload.choice === "SLIDE_POCKET")).toBe(true);
   });
 
   it("the same stream and the same records twice (rule 4)", () => {

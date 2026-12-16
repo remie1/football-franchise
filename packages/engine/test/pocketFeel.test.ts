@@ -137,7 +137,6 @@ import {
   SIDESTEP_FILED,
   SIGHT_FILED,
   playS7,
-  recorder7,
   withDeclaredAlignments,
   withQbRatings,
   withStep7,
@@ -1156,18 +1155,19 @@ describe("ADR-089 step 7, 2.12: his guess in play (arm JF1)", () => {
     expect(felt).toBeGreaterThan(0);
   });
 
-  it("refused before the first die: by P22 when it is withheld, by the gate under the build's own petitions, and by name under ONE_ROLL (W12(a)), FIRST_LOOK and no registration, the recorder untouched", () => {
+  it("refused before the first die: by P22 when it is withheld, by the gate with ONE_ROLL's P13r withheld in the build, and by name under ONE_ROLL (W12(a)), FIRST_LOOK and no registration, the recorder untouched", () => {
     const { state, calls } = buildScenario();
     const declared = withDeclaredAlignments(state, calls, JF1_TUNABLES);
-    const r = recorder7();
-    const withheld = (): unknown => simulatePassPlayWith(state, declared, "s7-feel-refused", JF1_TUNABLES, { petitions: { ...GRANTED_S7, P22: false }, step7Recorder: r });
+    const withheld = (): unknown => simulatePassPlayWith(state, declared, "s7-feel-refused", JF1_TUNABLES, { petitions: { ...GRANTED_S7, P22: false } });
     expect(withheld).toThrow(PocketRulesError);
     expect(withheld).toThrow("his guess from pocketFeel (pocket.feel.guess POCKET_FEEL) is refused until petition P22 is lifted: each guess is a pocket_feel CHECK, a kind P22 adds");
-    // Under the build's own petitions the gate refuses it before the guess is reached (step 6's P21, then P13, come first).
-    expect(() => simulatePassPlay(state, declared, "s7-feel-refused", JF1_TUNABLES)).toThrow(PocketRulesError);
-    expect(() => simulatePassPlay(state, declared, "s7-feel-refused", JF1_TUNABLES)).toThrow("is refused until petition");
+    // Under the build's own petitions every one of its petitions is lifted (step 7's lift), so the gate refuses nothing and it plays;
+    // ONE_ROLL's P13r is the one still withheld there (the build refuses it by name first).
+    expect(() => simulatePassPlay(state, declared, "s7-feel-refused", JF1_TUNABLES)).not.toThrow();
+    const oneRollBuild = withStep7(J10_TUNABLES, { feel: FEEL_GUESS });
+    expect(() => simulatePassPlay(state, withDeclaredAlignments(state, calls, oneRollBuild), "s7-feel-refused", oneRollBuild)).toThrow("until petition P13r is lifted");
     const playUnder = (tunables: Tunables) => (): unknown =>
-      simulatePassPlayWith(state, withDeclaredAlignments(state, calls, tunables), "s7-feel-refused", tunables, { petitions: GRANTED_S7, step7Recorder: r });
+      simulatePassPlayWith(state, withDeclaredAlignments(state, calls, tunables), "s7-feel-refused", tunables, { petitions: GRANTED_S7 });
     // ONE_ROLL: J10's block with his guess (W12(a): P22's rollRef names the look that registered him, and no
     // petition writes it for the one roll yet).
     const oneRoll = withStep7(J10_TUNABLES, { feel: FEEL_GUESS });
@@ -1186,7 +1186,6 @@ describe("ADR-089 step 7, 2.12: his guess in play (arm JF1)", () => {
     // With no sight block at all the tree is refused as a shape (`pocketRulesOf`), before the gate.
     expect(playUnder(withStep7(S7W_TUNABLES, { feel: FEEL_GUESS }))).toThrow(PocketRulesError);
     expect(playUnder(withStep7(S7W_TUNABLES, { feel: FEEL_GUESS }))).toThrow("the feel block (pocket.feel) without the sight block (pocket.sight)");
-    expect(r.records).toEqual([]);
   });
 });
 

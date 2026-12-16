@@ -117,11 +117,11 @@ describe("ADR-089 step 6: the outs block is absent by default", () => {
   });
 });
 
-describe("ADR-089 step 6: the petitions are lifted (P21 aside), and the gate is joint", () => {
-  it("P9, P10, P11, P12 and P20 are true and P21 false, each declared once as a literal (the form calibration's tie test reads)", () => {
-    expect([P9_IN_CONTRACTS, P10_IN_CONTRACTS, P11_IN_CONTRACTS, P12_IN_CONTRACTS, P20_IN_CONTRACTS, P21_IN_CONTRACTS]).toEqual([true, true, true, true, true, false]);
+describe("ADR-089 step 6: the petitions are lifted (P21 with them since step 7's lift), and the gate is joint", () => {
+  it("P9, P10, P11, P12, P20 and P21 are true, each declared once as a literal (the form calibration's tie test reads)", () => {
+    expect([P9_IN_CONTRACTS, P10_IN_CONTRACTS, P11_IN_CONTRACTS, P12_IN_CONTRACTS, P20_IN_CONTRACTS, P21_IN_CONTRACTS]).toEqual([true, true, true, true, true, true]);
     const source = readFileSync(fileURLToPath(new URL("../src/sim/pocketRules.ts", import.meta.url)), "utf8");
-    for (const [name, value] of [["P9", "true"], ["P10", "true"], ["P11", "true"], ["P12", "true"], ["P20", "true"], ["P21", "false"]] as const) {
+    for (const [name, value] of [["P9", "true"], ["P10", "true"], ["P11", "true"], ["P12", "true"], ["P20", "true"], ["P21", "true"]] as const) {
       const declared = [...source.matchAll(new RegExp(`^export const ${name}_IN_CONTRACTS = (true|false);$`, "gm"))].map((x) => x[1]);
       expect(declared, name).toEqual([value]);
     }
@@ -204,23 +204,23 @@ describe("ADR-089 step 6: the petitions are lifted (P21 aside), and the gate is 
     expect(refusalUnder(unseen, { ...GRANTED_S6, P20: false, P21: false })).toBe(P20_GATE);
   });
 
-  it("P21 is withheld in the build: the unseen answer is refused by name under the build's own petitions, and a play under it throws before any event", () => {
-    // P21's text is in contracts since 3dfccc1, but its flag waits on step 7's lift; the leaf stays refused by name.
-    expect(P21_IN_CONTRACTS).toBe(false);
+  it("P21 is lifted in the build (step 7's lift): the unseen answer is read under the build's own petitions and plays; withheld by a test's own set it is still refused by name", () => {
+    expect(P21_IN_CONTRACTS).toBe(true);
     for (const base of [S5S_TUNABLES, S5L_TUNABLES]) {
       const unseen = withOuts(base, { ...OUTS_FILED, caughtSeen: "UNSEEN_IF_UNREGISTERED" });
-      expect(refusalUnder(unseen), base.engineRules?.name).toBe(P21_GATE);
-      // Step 4's granted set and step 6's with P21 left out read P21 as its constant (false).
-      expect(refusalUnder(unseen, GRANTED)).toBe(P21_GATE);
+      expect(outsOf(unseen)?.caughtSeen, base.engineRules?.name).toBe("UNSEEN_IF_UNREGISTERED");
+      // Withheld alone it is refused by name; left out of a set it reads as its constant (true).
+      expect(refusalUnder(unseen, { ...GRANTED_S6, P21: false }), base.engineRules?.name).toBe(P21_GATE);
       const { P21: _p21, ...withoutP21 } = GRANTED_S6;
-      expect(refusalUnder(unseen, withoutP21)).toBe(P21_GATE);
+      expect(outsOf(unseen, withoutP21)?.caughtSeen).toBe("UNSEEN_IF_UNREGISTERED");
+      expect(outsOf(unseen, GRANTED)?.caughtSeen).toBe("UNSEEN_IF_UNREGISTERED");
       // The same tree with the answer SEEN is read.
       expect(pocketRulesOf(withOuts(base, OUTS_FILED)).kind).not.toBe("LEGACY");
     }
     const { state, calls } = buildScenario();
     const unseen = withOuts(S5S_TUNABLES, { ...OUTS_FILED, caughtSeen: "UNSEEN_IF_UNREGISTERED" });
-    expect(() => simulatePassPlay(state, calls, "s6-unseen", unseen)).toThrow(P21_GATE.slice("@ff/engine: ".length));
-    expect(() => simulatePassPlay(state, calls, "s6-unseen", unseen)).toThrow(PocketRulesError);
+    expect(() => simulatePassPlay(state, calls, "s6-unseen", unseen)).not.toThrow();
+    expect(() => simulatePassPlayWith(state, calls, "s6-unseen", unseen, { petitions: { ...GRANTED_S6, P21: false } })).toThrow(P21_GATE.slice("@ff/engine: ".length));
   });
 
   it("the caught escape as contact needs the contact block: refused by name before either gate, with every petition or none", () => {

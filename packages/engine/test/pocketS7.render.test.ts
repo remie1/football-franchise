@@ -3,9 +3,9 @@
  *
  * The plays are the statline test's kind (`pocketS7.statline.test.ts`): the shape-S test tree with JF's block
  * (`JF_TUNABLES`) and H0's tree with the same blocks, each pass fixture (with the snap picture on H0's tree, and the
- * front with two extras there), 120 seeds a fixture. The records the log keeps off the stream until the lift (a look's
+ * front with two extras there), 120 seeds a fixture. The records the log writes on the stream since the lift (a look's
  * `pocket_sense` CHECK, a `pocket_feel` or `box_feel` CHECK, a SLIDE_POCKET or SIDESTEP decision; P13, P14, P15 and P22
- * are not lifted) are put in place as the lift will write them (`liftedS7`). Each expected row is built here from the
+ * are lifted) are in place as written (`liftedS7` gives the stream). Each expected row is built here from the
  * event's own fields.
  *
  * 1. His looks and his guesses: a row for each `pocket_sense` CHECK (a `:return` look says so) and each `pocket_feel`

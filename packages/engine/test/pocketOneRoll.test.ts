@@ -167,7 +167,7 @@ vi.mock("../src/sim/sight.js", async (importOriginal) => {
 import { createRng, getAttr, playerId } from "@ff/contracts";
 import type { MatchEventEnvelope, PlayerState, RollModifier } from "@ff/contracts";
 import { ATTR, TRAIT } from "../src/attrs.js";
-import type { PlayEventLog, PocketSenseBand, PocketSenseEmission, PocketSensePayload, ThreatApproach } from "../src/events.js";
+import type { PlayEventLog, PocketSenseBand, PocketSenseEmission, ThreatApproach } from "../src/events.js";
 import { simulatePassPlay } from "../src/index.js";
 import type { RushThreat } from "../src/resolve/rushThreat.js";
 import { tierFor } from "../src/rolls.js";
@@ -208,12 +208,13 @@ import {
   SIGHT_FILED,
   SIGHT_J10,
   SIGHT_ONE_ROLL,
+  liftedS7,
   playS7,
-  recorder7,
   withDeclaredAlignments,
   withStep7,
   withoutTraitBudget,
 } from "./step7Fixtures.js";
+import type { PocketSensePayload } from "./step7Fixtures.js";
 import type { Step7Play, Step7Record } from "./step7Fixtures.js";
 
 /** One thing the spies saw. */
@@ -1833,18 +1834,18 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
     }
   });
 
-  it("the gate: J10 and the one roll alone are refused before any event, the recorder untouched, by step 6's P21 first under the build's own petitions (their outs block J0's, ruling G) and by P13 under step 7's with P13 withheld; granted with no recorder a roll is refused by P13's name, a decision with no roll by P14's or P15's, and a play with neither is played whole; J10 is on J0's UNSEEN_IF_UNREGISTERED and its block on SEEN is refused", () => {
+  it("the gate: J10 and the one roll alone are refused before any event, by P13's words with P13 withheld and by P13r's under the build's own petitions (P21 is lifted); granted, every play is played whole with its rolls and decisions on the stream; J10 is on J0's UNSEEN_IF_UNREGISTERED and its block on SEEN is refused", () => {
     const { state, calls } = buildScenario();
     for (const t of [J10_TUNABLES, J10_H0_TUNABLES, withStep7(S7W_UNSEEN, { sight: SIGHT_ONE_ROLL })]) {
       const declared = withDeclaredAlignments(state, t === J10_H0_TUNABLES ? withPicture(state, calls) : calls, t);
-      const r = recorder7();
-      expect(() => simulatePassPlayWith(state, declared, "one-roll-gate", t, { petitions: { ...GRANTED_S7, P13: false }, step7Recorder: r })).toThrow(
+      expect(() => simulatePassPlayWith(state, declared, "one-roll-gate", t, { petitions: { ...GRANTED_S7, P13: false } })).toThrow(
         "the registration ONE_ROLL (pocket.sight.registration) is refused until petition P13 is lifted",
       );
-      expect(() => simulatePassPlay(state, declared, "one-roll-gate", t)).toThrow("pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused until petition P21 is lifted");
-      expect(r.records).toEqual([]);
+      // A withheld petition is still refused by name: P13r and P21r are not lifted in the build.
+      expect(() => simulatePassPlay(state, declared, "one-roll-gate", t)).toThrow("the registration ONE_ROLL (pocket.sight.registration) is refused until petition P13r is lifted");
+      expect(() => simulatePassPlayWith(state, declared, "one-roll-gate", t, { petitions: { ...GRANTED_S7, P21r: false } })).toThrow("until petition P21r is lifted");
     }
-    let refused = 0;
+    let rolled = 0;
     let played = 0;
     let decided = 0;
     for (const [fixture, build] of PASS_FIXTURES) {
@@ -1853,31 +1854,15 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
         const d = withDeclaredAlignments(b.state, b.calls, J10_TUNABLES);
         const seed = `one-roll-no-recorder-${fixture}-${i}`;
         const run = playS7(b.state, d, seed, J10_TUNABLES);
-        const rolled = rollsOf(run).length > 0;
-        const play = (): unknown => simulatePassPlayWith(b.state, d, seed, J10_TUNABLES, { petitions: GRANTED_S7 });
-        if (rolled) {
-          expect(play, `${fixture} ${i}`).toThrow("@ff/engine: a pocket_sense CHECK cannot be written: petition P13 is not lifted (ADR-089 step 7)");
-          refused += 1;
-        } else {
-          // No roll: with no record either the play is played whole with no recorder; a play whose first record
-          // is a decision is refused there, by the slide's P14 or the sidestep's P15.
-          const first = run.records[0];
-          if (first === undefined) {
-            expect(play, `${fixture} ${i}`).not.toThrow();
-            played += 1;
-          } else {
-            expect(first.kind, `${fixture} ${i}`).toBe("decision");
-            if (first.kind === "decision") expect(play, `${fixture} ${i}`).toThrow("petition " + (first.payload.choice === "SLIDE_POCKET" ? "P14" : "P15") + " is not lifted");
-            decided += 1;
-          }
-        }
+        // Granted, the play is played whole, and its records are on the stream as the events they are.
+        expect(() => simulatePassPlayWith(b.state, d, seed, J10_TUNABLES, { petitions: GRANTED_S7 }), `${fixture} ${i}`).not.toThrow();
+        expect(liftedS7(run).length, `${fixture} ${i}`).toBe(run.events.length + run.records.length);
+        if (rollsOf(run).length > 0) rolled += 1;
+        if (run.records.some((r) => r.kind === "decision")) decided += 1;
+        played += 1;
       }
     }
-    // MEASURED (2026-12-03, step7/fix410/build/logs/eng-b/measure/e7-oneroll-2.log): 11 refused by P13, 40 played
-    // with no recorder and no throw, 1 refused by P14 or P15 at a decision with no roll (P14's: a SLIDE_POCKET on
-    // "bull rush" seed 1); before the decision was told apart, the 41 with no roll were all counted played.
-    expect(refused).toBeGreaterThan(5);
-    expect(played).toBeGreaterThan(20);
+    expect(rolled).toBeGreaterThan(5);
     expect(decided).toBeGreaterThan(0);
     // Ruling G: J10 is J0 with ONE_ROLL, J0's outs block included; its block on step 6's SEEN is refused by the pair rule.
     expect(J10_TUNABLES.pocket.outs?.caughtSeen).toBe("UNSEEN_IF_UNREGISTERED");
@@ -1887,6 +1872,6 @@ describe("ADR-089 step 7, plan §2.9: the one roll in play, restated from the st
     expect(() => playS7(state, withDeclaredAlignments(state, calls, seen), "one-roll-pair", seen)).toThrow(
       "the one roll (pocket.sight.registration ONE_ROLL) with pocket.outs.caughtSeen SEEN: a live man the one roll has not registered is unseen",
     );
-    expect(played + refused + decided).toBe(PASS_FIXTURES.length * 4);
+    expect(played).toBe(PASS_FIXTURES.length * 4);
   });
 });

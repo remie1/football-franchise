@@ -154,11 +154,11 @@ import {
   S7_TUNABLES,
   SIDESTEP_FILED,
   SIGHT_FILED,
-  recorder7,
   withDeclaredAlignments,
   withQbRatings,
   withStep7,
 } from "./step7Fixtures.js";
+import { splitS7 } from "./step7Fixtures.js";
 import type { Step7Record } from "./step7Fixtures.js";
 
 // --- the trees, the blocks and the helpers ---------------------------------------------------------------------
@@ -491,7 +491,7 @@ describe("ADR-089 step 7, 2.16: his feel for the box at the truth, the pick's li
       for (let i = 0; i < 4; i++) {
         const { state, calls } = build();
         const declared = withDeclaredAlignments(state, calls, J0_TUNABLES);
-        const { events, newState } = simulatePassPlayWith(state, declared, `s7-equality-read-${fixture}-${i}`, J0_TUNABLES, { petitions: GRANTED_S7, step7Recorder: recorder7() });
+        const { events, newState } = simulatePassPlayWith(state, declared, `s7-equality-read-${fixture}-${i}`, J0_TUNABLES, { petitions: GRANTED_S7 });
         expect(events.some((e) => typeOf(e) === "FOUL"), fixture).toBe(false);
         for (const [period, snapSeconds] of [[1, 900], [2, 125], [2, 100], [4, 121], [4, 30]] as const) {
           const reading = groundingAfterPlay({
@@ -565,9 +565,9 @@ interface Played {
   readonly newState: MatchGameState;
 }
 function playOnce(tunables: Tunables, state: MatchGameState, calls: PlayCalls, seed: string): Played {
-  const r = recorder7();
-  const { events, newState } = simulatePassPlayWith(state, calls, seed, tunables, { petitions: GRANTED_S7, step7Recorder: r });
-  return { events, records: r.records, newState };
+  const result = simulatePassPlayWith(state, calls, seed, tunables, { petitions: GRANTED_S7 });
+  const { events, records } = splitS7(result.events);
+  return { events, records, newState: result.newState };
 }
 const text = (x: unknown): string => JSON.stringify(x);
 
@@ -653,7 +653,7 @@ describe("ADR-089 step 7, 2.16: JFE and JFT in a game (the play seam, step 7's p
     const jft = withStep7(J0_TUNABLES, { feel: JFT_BLOCK });
     let parted = 0;
     let readings = 0;
-    S.under = { petitions: GRANTED_S7, step7Recorder: recorder7() };
+    S.under = { petitions: GRANTED_S7 };
     S.seam = true;
     try {
       for (let g = 0; g < GAMES; g++) {

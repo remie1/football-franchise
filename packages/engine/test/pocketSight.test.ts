@@ -36,7 +36,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRng, getAttr, playerId } from "@ff/contracts";
 import type { MatchEventEnvelope, PlayerState, RollModifier } from "@ff/contracts";
 import { ATTR, TRAIT } from "../src/attrs.js";
-import type { PlayEventLog, PocketSenseBand, PocketSenseEmission, PocketSensePayload, ThreatApproach } from "../src/events.js";
+import type { PlayEventLog, PocketSenseBand, PocketSenseEmission, ThreatApproach } from "../src/events.js";
 import { simulatePassPlay } from "../src/index.js";
 import { beatTickOf, breakingTimeSeconds } from "../src/resolve/beatClock.js";
 import type { RushThreat } from "../src/resolve/rushThreat.js";
@@ -89,12 +89,13 @@ import {
   SIGHT_LOOKS,
   SLIDE_FILED,
   STEP_UP_SIZING_FILED,
+  liftedS7,
   playS7,
-  recorder7,
   withDeclaredAlignments,
   withStep7,
   withoutTraitBudget,
 } from "./step7Fixtures.js";
+import type { PocketSensePayload } from "./step7Fixtures.js";
 import type { Step7Play, Step7Record } from "./step7Fixtures.js";
 
 afterEach(() => {
@@ -1114,27 +1115,28 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
     expect(moved).toBeGreaterThan(20);
   });
 
-  it("without step 7's recorder a look is refused by P13's name; under the build's own petitions the gate refuses J1's tree first", () => {
+  it("a look is written on the stream since P13's lift, and refused by P13's name while a test withholds P13; the build's own petitions play J1's tree", () => {
     const { state, calls } = buildScenario();
     const declared = withDeclaredAlignments(state, calls, J1_TUNABLES);
-    // The build's petitions: J1's tree carries the blocked catcher unseen, which the gate refuses by P21 before any die.
-    expect(() => simulatePassPlay(state, declared, "no-recorder", J1_TUNABLES)).toThrow(/refused until petition P21 is lifted/);
-    // Granted, with no recorder: a play that looks is refused at its first look by P13's name; one that never looks plays.
-    let refused = 0;
+    // The build's petitions: P13 and P21 are lifted, so J1's tree plays; with P13 withheld it is refused by name before any die.
+    expect(() => simulatePassPlay(state, declared, "no-recorder", J1_TUNABLES)).not.toThrow();
+    expect(() => simulatePassPlayWith(state, declared, "no-recorder", J1_TUNABLES, { petitions: { ...GRANTED_S7, P13: false } })).toThrow(
+      /refused until petition P13 is lifted/,
+    );
+    // Granted: a play that looks carries each look as a `pocket_sense` CHECK on the stream; one that never looks carries none.
+    let looked = 0;
     for (const [fixture, build] of PASS_FIXTURES) {
       for (let i = 0; i < 4; i++) {
         const b = build();
         const d = withDeclaredAlignments(b.state, b.calls, J1_TUNABLES);
         const seed = `no-recorder-${fixture}-${i}`;
-        const looked = playS7(b.state, d, seed, J1_TUNABLES).records.length > 0;
-        const play = (): unknown => simulatePassPlayWith(b.state, d, seed, J1_TUNABLES, { petitions: GRANTED_S7 });
-        if (looked) {
-          expect(play, `${fixture} ${i}`).toThrow("@ff/engine: a pocket_sense CHECK cannot be written: petition P13 is not lifted (ADR-089 step 7)");
-          refused += 1;
-        } else expect(play, `${fixture} ${i}`).not.toThrow();
+        const run = playS7(b.state, d, seed, J1_TUNABLES);
+        const checks = liftedS7(run).filter((e) => e.event.type === "CHECK" && e.event.payload.checkKind === "pocket_sense");
+        expect(checks.length, `${fixture} ${i}`).toBe(run.records.length);
+        if (checks.length > 0) looked += 1;
       }
     }
-    expect(refused).toBeGreaterThan(5);
+    expect(looked).toBeGreaterThan(5);
   });
 
   it("assertStep7Built: no block, an empty sight block, the feel at the truth, the looks and their readers' leaves (arms J8 and J9), FIRST_LOOK and the alarm (arm J2, its men, under the looks or none), the sidestep (arm J3, alone or with the alarm), the slide with D15's tie (arm J4, J2RW's block), the step-up's sizing (arm J5), the contact choice (arm J6), the signs (arm J7, and J0's whole block), the one roll (arm J10, and its whole block), his feel for the tackle box (either answer) and the hemmed-in pick (with that feel or at the truth) pass; the part not built (the grounding answer) is named", () => {
@@ -1242,7 +1244,7 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
     );
   });
 
-  it("a play under a tree carrying a part not built yet is refused when it starts, before any event, its recorder untouched; the gate's own refusals come first", () => {
+  it("a play under a tree carrying a part not built yet is refused when it starts, before any event; the gate's own refusals come first", () => {
     const { state, calls } = buildScenario();
     const declared = withDeclaredAlignments(state, calls, J1_TUNABLES);
     const notBuilt: readonly (readonly [string, Tunables])[] = [
@@ -1250,36 +1252,34 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
       ["J10's block with the feel", withStep7(J10_TUNABLES, { feel: FEEL_FILED })],
     ];
     for (const [name, t] of notBuilt) {
-      const r = recorder7();
-      expect(() => simulatePassPlayWith(state, declared, "not-built", t, { petitions: GRANTED_S7, step7Recorder: r }), name).toThrow(Step7PartNotBuiltError);
-      expect(r.records, name).toEqual([]);
+      expect(() => simulatePassPlayWith(state, declared, "not-built", t, { petitions: GRANTED_S7 }), name).toThrow(Step7PartNotBuiltError);
     }
     // Since 2.14 the hemmed-in pick plays under its petitions granted (`pocketHemmed.test.ts`), at the truth and with his
-    // feel for the box, and under the build's own petitions the gate refuses it by P24's name.
+    // feel for the box, and with P24 withheld the gate refuses it by P24's name.
     const pick = withStep7(S7W_TUNABLES, { sight: {}, feel: { guess: "TRUTH", boxFeel: "TRUTH", hemmed: HEMMED_FILED } });
     const boxPick = withStep7(J0_TUNABLES, { feel: { guess: "TRUTH", boxFeel: "FEEL", boxRating: "POCKET_FEEL", boxChance: FEEL_FILED.boxChance!, hemmed: HEMMED_FILED } });
-    expect(() => simulatePassPlayWith(state, declared, "not-built", pick, { petitions: GRANTED_S7, step7Recorder: recorder7() })).not.toThrow();
-    expect(() => simulatePassPlayWith(state, withDeclaredAlignments(state, calls, boxPick), "not-built", boxPick, { petitions: GRANTED_S7, step7Recorder: recorder7() })).not.toThrow();
-    expect(() => simulatePassPlay(state, declared, "not-built", pick)).toThrow("the hemmed-in pick (pocket.feel.hemmed) is refused until petition P24 is lifted");
+    expect(() => simulatePassPlayWith(state, declared, "not-built", pick, { petitions: GRANTED_S7 })).not.toThrow();
+    expect(() => simulatePassPlayWith(state, withDeclaredAlignments(state, calls, boxPick), "not-built", boxPick, { petitions: GRANTED_S7 })).not.toThrow();
+    expect(() => simulatePassPlayWith(state, declared, "not-built", pick, { petitions: { ...GRANTED_S7, P24: false } })).toThrow("the hemmed-in pick (pocket.feel.hemmed) is refused until petition P24 is lifted");
     // Since 2.9 the one roll plays under its petitions granted, J10's whole tree too (`pocketOneRoll.test.ts`), and
     // under the build's own petitions the gate refuses it, step 6's P21 first (every ONE_ROLL tree is on J0's outs
     // block, ruling G), then P13, so no game carries it as if it were off.
     const oneRoll = withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: { registration: ONE_ROLL_FILED } });
-    expect(() => simulatePassPlay(state, declared, "not-built", oneRoll)).toThrow("pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused until petition P21 is lifted");
-    expect(() => simulatePassPlayWith(state, declared, "not-built", oneRoll, { petitions: { ...GRANTED_S7, P13: false }, step7Recorder: recorder7() })).toThrow(
+    expect(() => simulatePassPlay(state, declared, "not-built", oneRoll)).toThrow("the registration ONE_ROLL (pocket.sight.registration) is refused until petition P13r is lifted");
+    expect(() => simulatePassPlayWith(state, declared, "not-built", oneRoll, { petitions: { ...GRANTED_S7, P13: false } })).toThrow(
       "the registration ONE_ROLL (pocket.sight.registration) is refused until petition P13 is lifted",
     );
     const j10 = withDeclaredAlignments(state, calls, J10_TUNABLES);
-    expect(() => simulatePassPlayWith(state, j10, "not-built", J10_TUNABLES, { petitions: GRANTED_S7, step7Recorder: recorder7() })).not.toThrow();
-    expect(() => simulatePassPlayWith(state, declared, "not-built", oneRoll, { petitions: GRANTED_S7, step7Recorder: recorder7() })).not.toThrow();
+    expect(() => simulatePassPlayWith(state, j10, "not-built", J10_TUNABLES, { petitions: GRANTED_S7 })).not.toThrow();
+    expect(() => simulatePassPlayWith(state, declared, "not-built", oneRoll, { petitions: GRANTED_S7 })).not.toThrow();
     // Since 2.8 the signs alone (arm J7), ungated (they write nothing contracts lacks), play under the build's own
     // petitions, and J0's tree plays under its own petitions granted.
     expect(() => simulatePassPlay(state, declared, "not-built", withStep7(S7W_TUNABLES, { sight: { signs: { poiseOffHold: true } } }))).not.toThrow();
-    expect(() => simulatePassPlayWith(state, withDeclaredAlignments(state, calls, J0_TUNABLES), "not-built", J0_TUNABLES, { petitions: GRANTED_S7, step7Recorder: recorder7() })).not.toThrow();
+    expect(() => simulatePassPlayWith(state, withDeclaredAlignments(state, calls, J0_TUNABLES), "not-built", J0_TUNABLES, { petitions: GRANTED_S7 })).not.toThrow();
     // Since 2.7 the contact choice alone plays under its petitions granted, and the gate refuses it by P13 under the build's own.
     const j6 = withStep7(S7W_TUNABLES, { sight: { contactChoice: CONTACT_CHOICE_FILED } });
-    expect(() => simulatePassPlayWith(state, declared, "not-built", j6, { petitions: GRANTED_S7, step7Recorder: recorder7() })).not.toThrow();
-    expect(() => simulatePassPlay(state, declared, "not-built", j6)).toThrow(
+    expect(() => simulatePassPlayWith(state, declared, "not-built", j6, { petitions: GRANTED_S7 })).not.toThrow();
+    expect(() => simulatePassPlayWith(state, declared, "not-built", j6, { petitions: { ...GRANTED_S7, P13: false } })).toThrow(
       "the contact choice (pocket.sight.contactChoice) is refused until petition P13 is lifted",
     );
     // Since 2.6 the step-up's sizing alone, ungated (it writes nothing contracts lacks), plays under the build's own petitions.
@@ -1290,10 +1290,12 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
     // build's own petitions, and J2RW's block plays under its own petitions granted.
     expect(() => simulatePassPlay(state, declared, "not-built", withStep7(S7W_TUNABLES, { sight: { tieBreak: "SLIDE_SIDE_THEN_FIRST_READ" } }))).not.toThrow();
     const j2rw = withStep7(S7W_TUNABLES, { sight: { registration: FIRST_LOOK, alarm: { tables: ALARM_TABLES_FILED, men: "WON_REP" }, sidestep: SIDESTEP_FILED, slide: SLIDE_FILED } });
-    expect(() => simulatePassPlayWith(state, declared, "not-built", j2rw, { petitions: GRANTED_S7, step7Recorder: recorder7() })).not.toThrow();
+    expect(() => simulatePassPlayWith(state, declared, "not-built", j2rw, { petitions: GRANTED_S7 })).not.toThrow();
     // A gated part under the build's petitions: the gate refuses it first, by its petition.
-    expect(() => simulatePassPlay(state, declared, "not-built", withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: { registration: LOOKS_FILED, slide: SLIDE_FILED } }))).toThrow(
-      /refused until petition P(13|14|21) is lifted/,
-    );
+    expect(() =>
+      simulatePassPlayWith(state, declared, "not-built", withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: { registration: LOOKS_FILED, slide: SLIDE_FILED } }), {
+        petitions: { ...GRANTED_S7, P13: false, P14: false },
+      }),
+    ).toThrow(/refused until petition P(13|14) is lifted/);
   });
 });

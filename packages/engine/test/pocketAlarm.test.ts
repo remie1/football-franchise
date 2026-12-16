@@ -209,7 +209,6 @@ import {
   SIGHT_J2_WON_REP,
   appeal,
   playS7,
-  recorder7,
   withDeclaredAlignments,
   withStep7,
 } from "./step7Fixtures.js";
@@ -1184,11 +1183,9 @@ describe("ADR-089 step 7, plan §2.3: the alarm in play (arm J2)", () => {
   it("the gate: the alarm is refused while P13 is out, before any event; FIRST_LOOK alone is gated by none", () => {
     const { state, calls } = H0_FIXTURES[0]![1]();
     const declared = withDeclaredAlignments(state, calls, J2_TUNABLES);
-    const r = recorder7();
-    expect(() => simulatePassPlayWith(state, declared, "gate", J2_TUNABLES, { petitions: { ...GRANTED_S7, P13: false }, step7Recorder: r })).toThrow(
+    expect(() => simulatePassPlayWith(state, declared, "gate", J2_TUNABLES, { petitions: { ...GRANTED_S7, P13: false } })).toThrow(
       /refused until petition P13 is lifted/,
     );
-    expect(r.records).toEqual([]);
     const firstLookAlone = withStep7(S7_TUNABLES, { sight: { registration: FIRST_LOOK } });
     expect(() => simulatePassPlayWith(state, declared, "gate", firstLookAlone, { petitions: { ...GRANTED_S7, P13: false } })).not.toThrow();
     expect(SIGHT_J2.alarm?.tables).toBe(ALARM_TABLES_J2);

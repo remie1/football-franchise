@@ -274,6 +274,13 @@ export class Step7PartNotBuiltError extends Error {
  * `sim/hemmed.ts`) plays, under either feel for the box, with the drill at a hemmed-in try, and so
  * does the grounding answer (2.15, `sim/grounding.ts`) under either answer: CALL calls a wrong
  * throwaway at that pick, and COUNT writes nothing. Nothing else in the feel block is refused here.
+ *
+ * The lift (ADR-089 step 7): every granted petition (P13, P14, P15, P21, P22, P23, P24) is in, so
+ * this function refuses nothing for a granted part; what `step7Gate` (`sim/pocketRules.ts`) refuses
+ * for a withheld petition it refuses first. The two refusals left are not a granted part's: his
+ * guess under ONE_ROLL, which waits on P13r (the one roll's words for the `pocket_sense` CHECK his
+ * `rollRef` names; withheld, so `step7Gate` refuses ONE_ROLL by name first under the build's own
+ * flags), and his guess with no look to register a man, a design refusal no petition lifts.
  */
 export function assertStep7Built(sight: SightTunables | undefined, feel: FeelTunables | undefined): void {
   if (sight === undefined && feel === undefined) return;

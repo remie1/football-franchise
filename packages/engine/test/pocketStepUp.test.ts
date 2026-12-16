@@ -92,7 +92,7 @@ vi.mock("../src/resolve/approach.js", async (importOriginal) => {
 
 import { playerId } from "@ff/contracts";
 import type { MatchEventEnvelope } from "@ff/contracts";
-import type { Step7Recorder, ThreatApproach } from "../src/events.js";
+import type { ThreatApproach } from "../src/events.js";
 import { simulatePassPlay } from "../src/index.js";
 import { fromOf } from "../src/resolve/approach.js";
 import type { RushThreat } from "../src/resolve/rushThreat.js";
@@ -118,10 +118,11 @@ import {
   SIGHT_LOOKS,
   SIGHT_LOOKS_STEP_UP,
   STEP_UP_SIZING_FILED,
-  recorder7,
   withDeclaredAlignments,
   withStep7,
 } from "./step7Fixtures.js";
+import { hookStep7, playS7 } from "./step7Fixtures.js";
+import type { Step7Hooks, Step7Play } from "./step7Fixtures.js";
 import type { Step7Record } from "./step7Fixtures.js";
 
 afterEach(() => {
@@ -414,18 +415,22 @@ function played(arm: Arm, fixture: string, build: Build, seed: string, relabel?:
   const declared = withDeclaredAlignments(state, calls, arm.tunables);
   H.men = declared.defense.rush.map((r) => r.rusher);
   H.relabel = relabel === undefined ? undefined : relabelFor(relabel);
-  const r = recorder7();
   const atReturn: { label: string; sees: boolean }[] = [];
-  const recorder: Step7Recorder = {
-    ...r,
-    pocketSense: (payload, at) => {
-      r.pocketSense(payload, at);
+  const hooks: Step7Hooks = {
+    pocketSense: (payload) => {
       if (payload.roll.rngLabel.endsWith(":return")) atReturn.push({ label: payload.roll.rngLabel, sees: (H.books.at(-1) as SightBook).sees(payload.actors[1]!) });
     },
   };
   const size = H.size;
   try {
-    const { events } = simulatePassPlayWith(state, declared, seed, arm.tunables, { petitions: GRANTED_S7, step7Recorder: recorder });
+    const restore = hookStep7(hooks);
+    let play: Step7Play;
+    try {
+      play = playS7(state, declared, seed, arm.tunables);
+    } finally {
+      restore();
+    }
+    const { events, records } = play;
     return {
       arm,
       where: `${arm.name} ${fixture} ${seed}${relabel === undefined ? "" : ", relabeled"}${size === undefined ? "" : `, sized ${size.toFixed(1)} s`}`,
@@ -436,7 +441,7 @@ function played(arm: Arm, fixture: string, build: Build, seed: string, relabel?:
       size,
       relabeled: relabel !== undefined,
       events,
-      records: [...r.records],
+      records,
       walks: [...(H.walks as WalkCall[])],
       timeline: [...(H.timeline as TimelineEntry[])],
       atReturn,
@@ -511,7 +516,7 @@ function baseOf(p: Played): readonly MatchEventEnvelope[] {
   if (events === undefined) {
     const { state, calls } = p.build();
     const declared = withDeclaredAlignments(state, calls, p.arm.base);
-    events = simulatePassPlayWith(state, declared, p.seed, p.arm.base, { petitions: GRANTED_S7, step7Recorder: recorder7() }).events;
+    events = playS7(state, declared, p.seed, p.arm.base).events;
     baseCache.set(p.where, events);
   }
   return events;
@@ -1095,10 +1100,9 @@ describe("ADR-089 step 7, 2.6: the step-up sized by the drop in play (J5, its bl
       if (p.arm !== LOOKS_ARM) continue;
       const first = p.events.find((e) => e.event.type === "QB_DECISION" && e.event.payload.choice === "STEP_UP");
       const { state, calls } = p.build();
-      const r = recorder7();
-      simulatePassPlayWith(state, withDeclaredAlignments(state, calls, p.arm.base), p.seed, p.arm.base, { petitions: GRANTED_S7, step7Recorder: r });
+      const again = playS7(state, withDeclaredAlignments(state, calls, p.arm.base), p.seed, p.arm.base);
       const upTo = (records: readonly Step7Record[]) => (first === undefined ? records : records.filter((x) => x.at.seq <= first.seq));
-      expect(JSON.stringify(upTo(p.records)), p.where).toBe(JSON.stringify(upTo(r.records)));
+      expect(JSON.stringify(upTo(p.records)), p.where).toBe(JSON.stringify(upTo(again.records)));
     }
     // MEASURED (2026-12-03, step7/fix410/build/logs/eng-b/measure/e5-stepup-2.log): 1,392 whole, 248 to the first
     // STEP_UP, 20 of them parted after it.
@@ -1107,7 +1111,7 @@ describe("ADR-089 step 7, 2.6: the step-up sized by the drop in play (J5, its bl
     expect(parted).toBeGreaterThan(10);
   });
 
-  it("the gate: the sizing alone asks for no petition (J5 and its block play through simulatePassPlay, with no recorder, the same stream); under the looks it waits for P13, as the looks do (P21 first under the build's own petitions)", () => {
+  it("the gate: the sizing alone asks for no petition (J5 and its block play through simulatePassPlay, with no recorder, the same stream); under the looks it waits for P13, as the looks do (P21 first when both are withheld)", () => {
     for (const arm of [J5_ARM, J5W_ARM, UNDER_CENTER[0]!]) {
       for (const [fixture, build] of arm.fixtures.slice(0, 5)) {
         const { state, calls } = build();
@@ -1118,13 +1122,12 @@ describe("ADR-089 step 7, 2.6: the step-up sized by the drop in play (J5, its bl
     }
     const { state, calls } = buildScenario();
     const declared = withDeclaredAlignments(state, withPicture(state, calls), LOOKS_ARM.tunables);
-    // The build's own petitions: the looks' tree carries the blocked catcher unseen, which the gate refuses by P21 before P13.
-    expect(() => simulatePassPlay(state, declared, "gate", LOOKS_ARM.tunables)).toThrow(/refused until petition P21 is lifted/);
-    const r = recorder7();
-    expect(() => simulatePassPlayWith(state, declared, "gate", LOOKS_ARM.tunables, { petitions: { ...GRANTED_S7, P13: false }, step7Recorder: r })).toThrow(
+    // The build's own petitions: P21 and P13 are lifted, so the looks' tree plays; withheld, P21 is read first, then P13.
+    expect(() => simulatePassPlay(state, declared, "gate", LOOKS_ARM.tunables)).not.toThrow();
+    expect(() => simulatePassPlayWith(state, declared, "gate", LOOKS_ARM.tunables, { petitions: { ...GRANTED_S7, P21: false, P13: false } })).toThrow(/refused until petition P21 is lifted/);
+    expect(() => simulatePassPlayWith(state, declared, "gate", LOOKS_ARM.tunables, { petitions: { ...GRANTED_S7, P13: false } })).toThrow(
       "the registration LOOKS (pocket.sight.registration) is refused until petition P13 is lifted",
     );
-    expect(r.records).toEqual([]);
   });
 
   it("the same stream and the same records twice (rule 4)", () => {
