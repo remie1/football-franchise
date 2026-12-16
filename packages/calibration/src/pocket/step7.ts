@@ -2,10 +2,12 @@
  * `pnpm --filter @ff/calibration pocket -- --step 7 [--shard i/3] --report reports/adr-089-step7.md --out reports/adr-089-step7.json`
  * `pnpm --filter @ff/calibration pocket -- --step 7 --digests --out <file>`
  *
- * ADR-089 STEP 7: THE GATE (step-7 plan §10.3; K0, plan §3.1 item 1). Step 7's harness (plan §3.2,
- * K2) is not in this build, so `--step 7` plays nothing: the gate refuses first, by a refusal that
- * names every condition it still waits for, and were it open, `STEP7_HARNESS_REFUSAL` would refuse
- * next. The gate opens only when all of these hold, numbered as the plan numbers them:
+ * ADR-089 STEP 7: THE GATE (step-7 plan §10.3; K0, plan §3.1 item 1) AND THE HARNESS (plan §3.2, K2;
+ * §5 to §9; "commit 11", switched off). The gate refuses first, by a refusal that names every
+ * condition it still waits for; once it is open the preflight (`preflightStep7`) reads the filings,
+ * the arms are built under the owner's answers and played (`playStep7Arm`), cached by source
+ * fingerprint, and graded (`s7Grade.ts`). In this build the gate is shut, so nothing plays. The gate
+ * opens only when all of these hold, numbered as the plan numbers them:
  *  1. step 6's records are final (`STEP6_RECORDS_FINAL`), and the committed record
  *     (`reports/adr-089-step6.json`, a two-seed-set grade) holds no build fault and no guard breach;
  *  2. every graded miss in that record equals, word for word, an item of AM-15's `rule.knownMisses`,
@@ -25,8 +27,10 @@
  *     `neverRises` and AM-21's `guessTick`, may be overruled before they are filed); no value in the
  *     view still begins "TO FILL";
  *  5. every step-7 petition an arm reads is lifted (P13, P14, P15 and P21, the first half's; P22
- *     and P24, the second's; and P23 when AM-21's grounding is CALL; `step7PetitionsOut`), and the
- *     step-7 bundle's answer leaves (`guessTick`, `boxRating`, `grounding`) equal AM-21's answers;
+ *     and P24, the second's; and P23 when AM-21's grounding is CALL; `step7PetitionsOut`), and so are
+ *     the one roll's two doc-only petitions P13r and P21r (`step7OneRollOut`; J10 reads them, each
+ *     lifted only on the owner's typed yes naming it, ruling F), and the step-7 bundle's answer
+ *     leaves (`guessTick`, `boxRating`, `grounding`) equal AM-21's answers;
  *  6. `pocket-1.s7` is recorded (`POCKET_1_S7_DIGEST`).
  * Items 1 to 3 hold: step 6's records are final with no fault and no breach, P19 with its A2
  * landed before K0, and FL1 filed AM-15 (the Go on, the known misses). FL2 filed AM-18 and AM-19, so
@@ -36,14 +40,24 @@
  * `pocket-1.s7` is not recorded, so item 6 waits. The gate reads the package and plays nothing: no
  * cache is made, no record is written and no clock is read.
  */
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ATTRIBUTE_REGISTRY_V1, attrId, getAttr } from "@ff/contracts";
-import { canonicalise } from "../harness/digest.js";
+import { canonicalise, stableDigest } from "../harness/digest.js";
 import { readStandInFile } from "../season/standInLeague.js";
-import { AMENDMENTS_PATH, amendmentsAtStep, amendmentsDigest, guardFor, loadAmendments, type AmendmentsFile } from "./amendments.js";
+import { AMENDMENTS_PATH, amendmentsAtStep, amendmentsDigest, entryOf, guardFor, loadAmendments, STEP3_AMENDMENTS_DIGEST, type AmendmentEntry, type AmendmentsFile } from "./amendments.js";
+import { armById, isStep7ArmId, step7ArmDef, step7ArmsWith, step7RunIdsUnder, STEP7_RUN_IDS, type ArmId, type Step6Arm, type Step7Arm } from "./arms.js";
 import { FILED_PATH } from "./bands.js";
+import { captureNoReceiverPlays, BENCH_ALIGNMENTS, noReceiverRows, replayNoReceiver } from "./noReceiverBench.js";
+import type { CleanBenchPlay } from "./oneThreatBench.js";
+import { goldenGames, type SeedSet } from "./corpus.js";
+import { filedDigest, STEP0_FILED_DIGEST, type FiledFile, type JsonValue } from "./filed.js";
+import { foldDigests, gameBytesDigest, gameDigest, GOLDEN_LEAGUES } from "./golden.js";
+import { guardWithView, SEED_SETS } from "./guardAm1.js";
+import { emptyM7Fold, emptyM7LooksFold, foldM7Game, foldM7LooksGame, m7LooksTarget, m7Target, type M7Fold, type M7LooksFold } from "./m7Sight.js";
+import { playersOfSnapshot } from "./m6Contact.js";
+import type { League } from "./report.js";
 import {
   BOX_RATING_OF,
   GROUNDING_ANSWERS,
@@ -55,16 +69,53 @@ import {
   P22_IN_CONTRACTS,
   P23_IN_CONTRACTS,
   P24_IN_CONTRACTS,
+  POCKET_1_S6_DIGEST,
   POCKET_1_S7_DIGEST,
   TACKLE_BOX_ANSWERS,
+  readsStep3Facts,
   recordedStep7Targets,
   step7DesignBlocks,
+  step7LeafPetitionsUnder,
   type FeelOptions,
+  type OutsOptions,
+  type StampPetitions,
   type Step7Targets,
 } from "./rules.js";
-import { STEP6_MEASURES_FORMAT } from "./s6Grade.js";
-import { AFTER_OWNER_FORM, openFiling, type Step7Args } from "./step0.js";
-import { STEP6_RECORDS, STEP6_RECORDS_FINAL } from "./step6.js";
+import { s2ContextOf } from "./s2Stream.js";
+import { s5DropbacksOf } from "./s5Stream.js";
+import type { ThirdOf } from "./s6Rows.js";
+import { S6_AGREE_ARMS, S6_CROSS_CHECK_ARMS, S6_DIGEST_ARMS, S6_M5_ARMS, STEP6_MEASURES_FORMAT } from "./s6Grade.js";
+import { thirdsOf } from "./s6Checks.js";
+import { emptyStep7LeagueFolds, finishStep7League, foldStep7Game, newStep7LiveState, step7ThirdsOf, type Step7LeagueFolds, type Step7LiveState, type Step7Thirds } from "./s7Checks.js";
+import {
+  gradeStep7,
+  isBenchRecord,
+  renderStep7Report,
+  S7_FL3_PLACEHOLDERS,
+  step7SummaryLines,
+  STEP7_ARM_FORMAT,
+  STEP7_CLOCK_LABEL,
+  STEP7_DIGESTS_FORMAT,
+  STEP7_MEASURES_FORMAT,
+  type NeverRises,
+  type Step7BenchRecord,
+  type Step7Grade,
+  type Step7Guard,
+  type Step7OwnFolds,
+  type Step7Record,
+  type Step7RecordRecipe,
+  type Step7RecordsBySet,
+  type StepUpSackReading,
+} from "./s7Grade.js";
+import { emptyHemmedShareFold, foldHemmedShareGame, hemmedShareSummary, type HemmedShareFold } from "./s7Measure.js";
+import { s7PinArmIdsUnder, type S7PinStamp } from "./s7Pins.js";
+import { AFTER_OWNER_FORM, openFiling, PR33_STATE, sanitize, type Step7Args } from "./step0.js";
+import { armFileOf, FULL_CORPUS, isUnder, jsonText, realOf, STEP1_CALLER, step1Env, stampProblems, writeAtomic, type Step1Corpus, type Step1Env } from "./step1.js";
+import { step3StampOf, unmadeChoicesOf, type Step3Stamp } from "./step3.js";
+import { playStep4Arm, STEP4_AMENDMENTS_PIN, type PlayStep4Options, type Step4Record } from "./step4.js";
+import { emptyStep5LeagueFolds, foldStep5Game, STEP5A_AMENDMENTS_PIN, type Step5LeagueFolds } from "./step5.js";
+import { buildStep6Arms, closedStep6Writes, step6AnswersProblem, step6FoldsOf, step6RecipeOf, STEP6_AMENDMENTS_PIN, STEP6_READINGS_ENTRY, STEP6_RECORDS, STEP6_RECORDS_FINAL } from "./step6.js";
+import type { ThrowClassifier } from "./throwClass.js";
 
 const PKG_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -103,10 +154,17 @@ export const TO_FILL = "TO FILL";
 
 /**
  * AM-20's `rule.answers` (the first half's): how a "never rises" reading is graded, filed as `TWO_SE`
- * (CHOSEN, shown) with `AS_FILED` the other option (step-7 `filing.md` §7.2).
+ * (CHOSEN, shown) with `AS_FILED` the other option (step-7 `filing.md` §7.2); and #423's answer on how
+ * S-25 (`s7.stepUpSack`) reads the base's own sacks after a step-up. #423's answer is not filed (FL3
+ * files it, `readings-for-fl3.md` reading 21), so its key and its two words are this build's
+ * placeholders: `LITERAL` (a sack after a step-up on the horizon or the clock is a fault, as the clause
+ * reads) and `NO_MORE_THAN_BASE` (such sacks per step-up may not exceed H0's by more than two
+ * independent-arm SEs). The gate waits until AM-20 files one of them; FL3 renames them if it files
+ * other words.
  */
 export const STEP7_FIRST_HALF_ANSWERS = Object.freeze({
   neverRises: Object.freeze(["TWO_SE", "AS_FILED"] as const),
+  stepUpSack: Object.freeze(["LITERAL", "NO_MORE_THAN_BASE"] as const),
 });
 
 /**
@@ -203,6 +261,18 @@ export function step7PetitionsOut(grounding?: unknown, petitions: Step7Petitions
 }
 
 /**
+ * The one roll's two doc-only petitions not yet lifted (ruling F; plan §10.3 item 5): P13r (the one
+ * roll's `pocket_sense` CHECK) and P21r (`QB_HIT.seen` unseen on a live man the one roll has not
+ * registered). J10 reads both (`step7ArmPetitions("J10")`), so step 7 cannot play J10, and so cannot
+ * read the one roll first on a miss (AM-20 `missAt7`), until each is lifted on the owner's typed yes
+ * naming it; the gate therefore names them beside the first half's. `petitions` is a test's own set.
+ */
+export function step7OneRollOut(petitions: Partial<Record<"P13r" | "P21r", boolean>> = {}): readonly ("P13r" | "P21r")[] {
+  const under = step7LeafPetitionsUnder(petitions);
+  return (["P13r", "P21r"] as const).filter((p) => !under[p]);
+}
+
+/**
  * The step-7 bundle's answer leaves (`pocket.feel.guessTick`, `.boxRating`, `.grounding`), read from the
  * design blocks `step7Bundle` is built on (`step7DesignBlocks`), or undefined while that bundle is
  * refused before it is built: in this build, since the look target is unmeasured
@@ -236,6 +306,8 @@ export interface Step7GateState {
   readonly view?: Step7ViewFacts;
   /** The step-7 petitions not yet lifted (`step7PetitionsOut`). */
   readonly petitionsOut: readonly string[];
+  /** The one roll's doc-only petitions not yet lifted (`step7OneRollOut`; J10 reads them). */
+  readonly oneRollOut?: readonly string[];
   /** The step-7 bundle's answer leaves, when the bundle is built (`step7BundleAnswers`; none in this build, the look target unmeasured). */
   readonly bundleAnswers?: Step7BundleAnswers;
   /** `POCKET_1_S7_DIGEST`. */
@@ -380,6 +452,7 @@ export function step7GateState(paths: Step7GatePaths = {}): Step7GateState {
     viewPin: STEP7_AMENDMENTS_PIN,
     ...(facts === undefined ? {} : { view: facts }),
     petitionsOut: step7PetitionsOut(recordOf(facts?.secondHalf?.answers)?.["grounding"]),
+    oneRollOut: step7OneRollOut(),
     ...(bundleAnswers === undefined ? {} : { bundleAnswers }),
     s7Digest: POCKET_1_S7_DIGEST,
   };
@@ -464,6 +537,7 @@ export function step7GateWaits(st: Step7GateState): readonly string[] {
   }
   // 5. The step-7 petitions lifted, and the bundle's answer leaves equal to AM-21's answers.
   if (st.petitionsOut.length > 0) waits.push(`(5) ${st.petitionsOut.join(", ")} lifted (each after the owner's typed yes, contracts-guardian's review and its contracts commit)`);
+  if ((st.oneRollOut ?? []).length > 0) waits.push(`(5) ${(st.oneRollOut ?? []).join(", ")} lifted (J10's one roll, ruling F: each only on the owner's typed yes naming it, contracts-guardian's review and its contracts commit)`);
   if (st.bundleAnswers === undefined) waits.push("(5) the step-7 bundle (plan §3.2, K1), whose answer leaves (guessTick, boxRating, grounding) equal AM-21's answers");
   else {
     const answers = v?.secondHalf?.answers;
@@ -486,17 +560,772 @@ export function step7GateRefusal(st: Step7GateState): string | undefined {
   return `ADR-089 step 7: refused before anything plays (the gate, plan §10.3): it waits for ${waits.join("; ")}. Nothing has played and no cache was made`;
 }
 
-/** The refusal once the gate is open: this build has no step-7 harness (K2). */
-export const STEP7_HARNESS_REFUSAL = "ADR-089 step 7: the gate is open, but this build has no step-7 harness (plan §3.2, K2): nothing has played and no cache was made";
+// --- the harness (plan §3.2, K2; §5 to §9) ----------------------------------------------------------------------
 
 /**
- * `--step 7`: the gate, and in this build nothing else. It refuses with every condition it waits for;
- * were it open, it would say so and refuse with `STEP7_HARNESS_REFUSAL`, since K2 builds the harness.
- * `gate` is a test's own state (default: this build's, read from the package).
+ * Step 7's records, relative to the package; never written over once final. They are not final: no
+ * step-7 arm has been played in this build (the gate is shut), so `--report` and `--out` refuse only
+ * the closed steps' records, the filing and the amendments file (`closedStep7Writes`).
+ */
+export const STEP7_RECORDS = ["reports/adr-089-step7.md", "reports/adr-089-step7.json"] as const;
+/** False until step 7's records are committed. */
+export const STEP7_RECORDS_FINAL: boolean = false;
+
+/**
+ * Whether FL3 has filed the definitions of the two rows the grader reads as placeholders (the box-feel row
+ * and the sacks-plus-grounding-flags row; `S7_FL3_PLACEHOLDERS`). The preflight refuses while it is
+ * false; FL3's commit sets it with the entries that file them.
+ */
+export const STEP7_ROWS_FILED: boolean = false;
+
+/** The refusal of a measuring command while a step-7 contract petition is out (before the lift). */
+export function step7MeasureRefusal(flag: "--look-target" | "--hemmed-share", petitions: readonly string[] = [...step7PetitionsOut(), ...step7OneRollOut()], digest: string | undefined = POCKET_1_S7_DIGEST): string | undefined {
+  if (digest !== undefined) return `ADR-089 step 7: ${flag} is refused once pocket-1.s7 is recorded (POCKET_1_S7_DIGEST ${digest}): it measures H0 before the bundle is recorded (plan §9). Nothing has played`;
+  if (petitions.length > 0) return `ADR-089 step 7: ${flag} is refused before the lift: it measures H0's streams to set the overlays of a bundle whose petitions (${petitions.join(", ")}) are not in contracts, and no step-7 measurement is played before the lift (plan §9, §10.1 item 11). Nothing has played and no file was written`;
+  return undefined;
+}
+
+export const STEP7_DIRTY_REFUSAL =
+  "ADR-089 step 7: refused before anything plays: this tree is dirty, and step 7's cache is made only from a clean tree (its fingerprint must name a commit the records can be re-made from): commit first. Nothing has played and no cache was made";
+
+// --- the preflight ----------------------------------------------------------------------------------------------
+
+export interface PreflightStep7Options {
+  /** Tests only: the pin the step-7 view must equal (default `STEP7_AMENDMENTS_PIN`). */
+  readonly pin?: string | null;
+  /** Tests only: whether the placeholder rows are filed (default `STEP7_ROWS_FILED`). */
+  readonly rowsFiled?: boolean;
+}
+
+export function step7PinRefusal(digest: string, pin: string | null): string {
+  return pin === null
+    ? `ADR-089 step 7: refused before anything plays: the step-7 view of the amendments file (${digest}) is not pinned (STEP7_AMENDMENTS_PIN is set when ${STEP7_FIRST_HALF_ENTRY} and ${STEP7_SECOND_HALF_ENTRY}, step 7's readings, are filed, FL3)`
+    : `ADR-089 step 7: refused before anything plays: the step-7 view of the amendments file digests to ${digest}, not the pin ${pin}: an amendment is append-only, and a step's view never changes once its arms have run`;
+}
+
+export interface Step7Preflight {
+  readonly file: FiledFile;
+  readonly guard: Step7Guard;
+  /** AM-13's answers (H0 is step 6's design arm, built under them). */
+  readonly step6Answers: OutsOptions;
+  /** AM-21's answers as the feel block's options. */
+  readonly feel: FeelOptions;
+}
+
+/**
+ * Every refusal a step-7 run makes once the gate is open, before anything plays, in order: the filing;
+ * the amendments file whole; its step-3, step-4, step-5a and step-6 views unchanged; the step-7 view
+ * pinned; AM-16 maps step 7's guard on the S5 class view, every arm against the base this build's arm
+ * reads; AM-17 is the mirror's entry; AM-20 and AM-21 hold the owner's answers (and #423's) as options
+ * of the build; AM-13 still holds step 6's three; no choice left unmade; the rows FL3 files are filed.
+ */
+export function preflightStep7(filedPath: string, amendmentsPath: string, opts: PreflightStep7Options = {}): Step7Preflight {
+  const refuse = (why: string): never => {
+    throw new Error(`ADR-089 step 7: refused before anything plays: ${why}`);
+  };
+  const file = openFiling(filedPath);
+  const fd = filedDigest(file);
+  if (fd !== STEP0_FILED_DIGEST) refuse(`the step-0 filing digests to ${fd}, not ${STEP0_FILED_DIGEST}`);
+  if (!existsSync(amendmentsPath)) refuse(`the amendments file ${amendmentsPath} does not exist`);
+  let whole: AmendmentsFile;
+  try {
+    whole = loadAmendments(amendmentsPath, file);
+  } catch (e) {
+    return refuse(e instanceof Error ? e.message : String(e));
+  }
+  for (const [step, want] of [["3", STEP3_AMENDMENTS_DIGEST], ["4", STEP4_AMENDMENTS_PIN], ["5a", STEP5A_AMENDMENTS_PIN], ["6", STEP6_AMENDMENTS_PIN]] as const) {
+    const got = amendmentsDigest(amendmentsAtStep(whole, step));
+    if (got !== want) refuse(`the step-${step} view digests to ${got}, not ${String(want)}`);
+  }
+  const view = amendmentsAtStep(whole, "7");
+  const digest = amendmentsDigest(view);
+  const pin = opts.pin === undefined ? STEP7_AMENDMENTS_PIN : opts.pin;
+  if (pin === null || digest !== pin) throw new Error(step7PinRefusal(digest, pin));
+  let g: ReturnType<typeof guardWithView>;
+  try {
+    g = guardWithView(view, "7");
+  } catch (e) {
+    return refuse(`${STEP7_GUARD_ENTRY} (the guard at step 7) is not filed in the view: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  if (g.entry.id !== STEP7_GUARD_ENTRY) refuse(`step 7's guard is ${g.entry.id}'s, not ${STEP7_GUARD_ENTRY}'s`);
+  if (g.rule.classView !== "S5") refuse(`${g.entry.id} maps step 7's guard on the class view ${String(g.rule.classView)}, not S5`);
+  const differ = Object.entries(g.bases).filter(([arm, base]) => step7ArmDef(arm)?.base !== base);
+  if (differ.length > 0) refuse(`${g.entry.id}'s step-7 base map reads ${differ.map(([a, b]) => `${a} against ${String(b)}, and this build's arm against ${String(step7ArmDef(a)?.base)}`).join("; ")}`);
+  const facts = step7ViewFacts(view);
+  if (facts.mirror !== STEP7_MIRROR_ENTRY) refuse(`${STEP7_MIRROR_CLAUSE}'s rule is ${String(facts.mirror)}'s, not ${STEP7_MIRROR_ENTRY}'s`);
+  const first = facts.firstHalf?.answers;
+  const second = facts.secondHalf?.answers;
+  const p1 = step7AnswersProblem(STEP7_FIRST_HALF_ENTRY, first, STEP7_FIRST_HALF_ANSWERS);
+  if (p1 !== undefined) refuse(p1);
+  const p2 = step7AnswersProblem(STEP7_SECOND_HALF_ENTRY, second, STEP7_SECOND_HALF_ANSWERS);
+  if (p2 !== undefined) refuse(p2);
+  let step6Entry: AmendmentEntry;
+  try {
+    step6Entry = entryOf(view, STEP6_READINGS_ENTRY);
+  } catch (e) {
+    return refuse(`${STEP6_READINGS_ENTRY} (step 6's readings, which H0 is built under) is not in the view: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  const answers6 = recordOf(step6Entry.ownersWord)?.["answers"];
+  const p6 = step6AnswersProblem(answers6);
+  if (p6 !== undefined) refuse(p6);
+  const choices = unmadeChoicesOf(view);
+  if (choices.length > 0) refuse(`the view holds a choice not yet made: ${choices.join("; ")}`);
+  if (facts.toFill.length > 0) refuse(`the view still holds values that begin "${TO_FILL}": ${facts.toFill.join(", ")}`);
+  if (!(opts.rowsFiled ?? STEP7_ROWS_FILED)) refuse(`FL3 has not filed ${S7_FL3_PLACEHOLDERS.boxFeelRow} and ${S7_FL3_PLACEHOLDERS.groundingFlagsRow} (STEP7_ROWS_FILED is false): the grader reads them as placeholders and prints nothing graded on them`);
+  const a1 = first as { readonly neverRises: NeverRises; readonly stepUpSack: StepUpSackReading };
+  const a2 = second as Step7SecondHalfAnswers;
+  return {
+    file,
+    step6Answers: answers6 as OutsOptions,
+    feel: Object.freeze({ tackleBox: a2.tackleBox, grounding: a2.grounding, guessTick: a2.guessTick }),
+    guard: {
+      digest,
+      view,
+      guardEntry: g.entry.id,
+      mirrorEntry: STEP7_MIRROR_ENTRY,
+      readingsEntries: [STEP7_FIRST_HALF_ENTRY, STEP7_SECOND_HALF_ENTRY],
+      rule: g.rule,
+      bases: g.bases,
+      lines: { zLeague: g.rule.zLeague, zClass: g.rule.zClass, zSetSE0: g.rule.zSetSE0 },
+      classify: g.classify,
+      skipEqualDials: g.rule.skipEqualDials === true,
+      answers: Object.freeze({ neverRises: a1.neverRises, stepUpSack: a1.stepUpSack, tackleBox: a2.tackleBox, grounding: a2.grounding, guessTick: a2.guessTick }),
+    },
+  };
+}
+
+/**
+ * Every arm of step 7's run built under the answers, before anything plays: H0 (step 6's design arm,
+ * under AM-13's answers) and the step-7 arms (`step7ArmsWith`, each refused while a target or a petition
+ * its tree needs is missing, all distinct among themselves and against H0, D1, F5 and E9).
+ */
+export function buildStep7Arms(pre: Pick<Step7Preflight, "step6Answers" | "feel">, targets?: Step7Targets, petitions: StampPetitions = {}): ReadonlyMap<string, Step6Arm | Step7Arm> {
+  const h0 = buildStep6Arms(pre.step6Answers, petitions).get("H0");
+  if (h0 === undefined) throw new Error("ADR-089 step 7: step 6's H0 is not built");
+  const arms = step7ArmsWith(pre.feel, targets ?? recordedStep7Targets(), petitions, [armById("D1"), armById("F5"), armById("E9"), h0]);
+  return new Map<string, Step6Arm | Step7Arm>([["H0", h0], ...arms]);
+}
+
+// --- one arm ------------------------------------------------------------------------------------------------------
+
+/** The arms whose folds keep M5's games for the mirror (J0 and J0M, JF and JFM). */
+export const S7_M5_ARMS: readonly string[] = Object.freeze(["J0", "J0M", "JF", "JFM"]);
+/** The arms whose folds keep the equality digests (S-31). */
+export const S7_EQUALITY_ARMS = Object.freeze(["J0", "JFE", "JFT"] as const);
+
+/** The recipe a step-7 arm's record carries. */
+export function step7RecipeOf(arm: Step7Arm): Step7RecordRecipe {
+  const r = arm.step7;
+  return { kind: r.kind, sight: [...(r.sight ?? [])], feel: [...(r.feel ?? [])], feelOptions: arm.feelOptions === undefined ? null : { ...arm.feelOptions }, ratingOverridesDigest: arm.ratingOverridesDigest, mirror: arm.mirror, passer: arm.passer ?? null };
+}
+
+export interface PlayStep7Options {
+  readonly corpus?: Step1Corpus;
+  readonly log?: (line: string) => void;
+  /** The step-7 view's digest the record stamps. */
+  readonly amendments: string;
+  /** The guard's class view (AM-16: S5). */
+  readonly classify: ThrowClassifier;
+  /** The built arm: H0 as step 6 built it, or a step-7 arm. */
+  readonly arm: Step6Arm | Step7Arm;
+  /** The passer's Mobility third on the generated league (H0's step-6 reading), from the seed set's rosters. */
+  readonly thirdOf?: ThirdOf;
+  /** The step-7 thirds (Pocket Feel, Strength, Agility; Speed among the rushers), from the same rosters. */
+  readonly thirds?: Step7Thirds;
+  /** Tests only: plays the step-4 part (default `playStep4Arm`). */
+  readonly playStep4?: (id: ArmId, seedSet: SeedSet, env: Step1Env, opts: PlayStep4Options) => Step4Record;
+  /** Tests only: the bench's captured plays (default `captureNoReceiverPlays`, memoized per seed set). */
+  readonly capture?: (seedSet: SeedSet) => readonly CleanBenchPlay[];
+}
+
+const captured = new Map<SeedSet, readonly CleanBenchPlay[]>();
+function captureOnce(seedSet: SeedSet, capture: (s: SeedSet) => readonly CleanBenchPlay[]): readonly CleanBenchPlay[] {
+  const known = captured.get(seedSet);
+  if (known !== undefined) return known;
+  const plays = capture(seedSet);
+  captured.set(seedSet, plays);
+  return plays;
+}
+
+/** Whether `id` is a bench arm (JB0, JBH, JBP, JBPH): played by the capture and the replay, never on a league corpus. */
+export const isStep7BenchId = (id: string): boolean => step7ArmDef(id)?.step7.kind === "bench";
+
+/** Why `playStep7Arm` will not play `id` with `arm`, or undefined. */
+function playedArmProblem(id: string, arm: Step6Arm | Step7Arm): string | undefined {
+  if (arm.id !== id) return `the built arm is ${arm.id}, not ${id}`;
+  if (id !== "H0" && !isStep7ArmId(id)) return `${id} is not in step 7's run (${STEP7_RUN_IDS.join(", ")})`;
+  return undefined;
+}
+
+/**
+ * Plays one arm at one seed set. A league arm plays on both leagues: step 4's record through step 5's
+ * play, with step 5's folds, step 6's and step 7's on every game (`foldStep7Game`, which runs step 6's
+ * beside, so H0's `s6` is what step 6 recorded), each league's totals at its end, AM-20's clock label
+ * and the recipe beside the stamp. A bench arm plays by the capture and the replay of 1,500 plays an
+ * alignment (`noReceiverRows`), its record holding the rows. It writes nothing and reads no gate:
+ * `runStep7` writes the cache from the full corpus alone.
+ */
+export function playStep7Arm(id: string, seedSet: SeedSet, env: Step1Env, opts: PlayStep7Options): Step7Record | Step7BenchRecord {
+  const arm = opts.arm;
+  const problem = playedArmProblem(id, arm);
+  if (problem !== undefined) throw new Error(`ADR-089 step 7: ${problem}`);
+  if (isStep7BenchId(id)) {
+    const a = arm as Step7Arm;
+    const plays = captureOnce(seedSet, opts.capture ?? ((s) => captureNoReceiverPlays(s)));
+    const rows = noReceiverRows(plays, a.passer!, a.tunables);
+    return sanitize({ format: STEP7_ARM_FORMAT, stamp: step3StampOf(id as ArmId, seedSet, env, opts.amendments, opts.corpus ?? FULL_CORPUS, a), clock: STEP7_CLOCK_LABEL, step7: step7RecipeOf(a), bench: { passer: a.passer!, rows } }) as unknown as Step7BenchRecord;
+  }
+  const isH0 = id === "H0";
+  const def = step7ArmDef(id);
+  const state5: Record<League, Step5LeagueFolds> = { flat: emptyStep5LeagueFolds(), gen: emptyStep5LeagueFolds() };
+  const state7: Record<League, Step7LeagueFolds> = { flat: emptyStep7LeagueFolds(), gen: emptyStep7LeagueFolds() };
+  const registration = arm.tunables.pocket.sight?.registration;
+  const withM7 = registration?.kind === "LOOKS";
+  const live: Record<League, Step7LiveState> = { flat: newStep7LiveState(withM7), gen: newStep7LiveState(withM7) };
+  const x3 = def?.graded.includes("s7.x3") === true ? { id, graded: def.graded } : undefined;
+  const equality = (S7_EQUALITY_ARMS as readonly string[]).includes(id) ? (id as "J0" | "JFE" | "JFT") : undefined;
+  const play = opts.playStep4 ?? playStep4Arm;
+  const ratings = isH0 ? undefined : (arm as Step7Arm).step7.ratings;
+  const folds: NonNullable<PlayStep4Options["folds"]> = isH0 ? step6FoldsOf("H0", arm as Step6Arm) : { s3Folds: readsStep3Facts(arm.rules) && arm.tunables.blitzPickup.freeRun !== undefined, m2: false, m5: false };
+  const r = play(id as ArmId, seedSet, env, {
+    ...(opts.corpus === undefined ? {} : { corpus: opts.corpus }),
+    ...(opts.log === undefined ? {} : { log: opts.log }),
+    amendments: opts.amendments,
+    label: "pocket step 7",
+    folds,
+    arm: {
+      arm,
+      ...(ratings === undefined || ratings.length === 0 ? {} : { ratings }),
+      ...(isH0 ? {} : (arm as Step7Arm).mirror ? { mirror: true } : {}),
+    },
+    finish: (league, accumulator) => finishStep7League(state7[league], live[league], accumulator, registration?.kind === "LOOKS" ? registration.target : undefined),
+    visit: (league, o, snapshot, tunables) => {
+      foldStep5Game(state5[league], o.events, tunables, snapshot, opts.classify);
+      const x5s = s5DropbacksOf(o.events, s2ContextOf(tunables, snapshot));
+      foldStep7Game(
+        state7[league],
+        live[league],
+        o,
+        snapshot,
+        tunables,
+        {
+          // H0 is read as step 6 read it (the replay must equal step 6's record); every other arm reads S-14.
+          agree: isH0 ? S6_AGREE_ARMS.includes("H0") : true,
+          s6M5: isH0 && S6_M5_ARMS.includes("H0"),
+          ...(isH0 && S6_DIGEST_ARMS.includes("H0") ? { digests: true } : {}),
+          crossCheck: isH0 && S6_CROSS_CHECK_ARMS.includes("H0"),
+          ...(league === "gen" && opts.thirdOf !== undefined ? { thirdOf: opts.thirdOf } : {}),
+          ...(league === "gen" && !isH0 && opts.thirds !== undefined ? { thirds: opts.thirds } : {}),
+          classify: opts.classify,
+          players: playersOfSnapshot(snapshot),
+          ...(S7_M5_ARMS.includes(id) ? { m5: true } : {}),
+          ...(withM7 ? { m7: true } : {}),
+          ...(x3 === undefined ? {} : { x3 }),
+          ...(equality === undefined ? {} : { equality }),
+        },
+        x5s,
+      );
+    },
+  });
+  const { format: _format, ...rest } = r;
+  void _format;
+  const own = (l: League): Step7OwnFolds => {
+    const { s6: _s6, ...others } = state7[l];
+    void _s6;
+    return others;
+  };
+  return sanitize({
+    format: STEP7_ARM_FORMAT,
+    ...rest,
+    clock: STEP7_CLOCK_LABEL,
+    ...(isH0 ? { step6: step6RecipeOf(arm as Step6Arm) } : { step7: step7RecipeOf(arm as Step7Arm) }),
+    s5: state5,
+    s6: { flat: state7.flat.s6, gen: state7.gen.s6 },
+    s7: { flat: own("flat"), gen: own("gen") },
+  }) as unknown as Step7Record;
+}
+
+// --- the plan ---------------------------------------------------------------------------------------------------------
+
+export interface Step7Target {
+  readonly id: string;
+  readonly seedSet: SeedSet;
+}
+
+export const step7TargetName = (t: Step7Target): string => `${t.id}.set${String(t.seedSet)}`;
+
+export interface Step7Plan {
+  readonly targets: readonly Step7Target[];
+  readonly complete: readonly Step7Target[];
+  readonly mine: readonly Step7Target[];
+  readonly oneSet?: SeedSet;
+}
+
+/** Step 7's targets (`runIds` on both seed sets, or `--arms` and `--seed-set`), and this shard's. */
+export function planStep7(opts: { readonly arms?: readonly string[]; readonly shard?: { readonly index: number; readonly count: number }; readonly seedSet?: SeedSet; readonly runIds?: readonly string[] } = {}): Step7Plan {
+  const shard = opts.shard ?? { index: 1, count: 1 };
+  if (!Number.isInteger(shard.count) || shard.count < 1 || !Number.isInteger(shard.index) || shard.index < 1 || shard.index > shard.count) {
+    throw new RangeError(`--shard takes i/n with 1 <= i <= n (got ${String(shard.index)}/${String(shard.count)})`);
+  }
+  const runIds: readonly string[] = opts.runIds ?? STEP7_RUN_IDS;
+  const ids = opts.arms ?? runIds;
+  if (new Set(ids).size !== ids.length) throw new RangeError(`--arms names an arm twice: ${ids.join(",")}`);
+  const foreign = ids.filter((id) => !runIds.includes(id));
+  if (foreign.length > 0) throw new RangeError(`--arms: ${foreign.join(", ")} ${foreign.length === 1 ? "is" : "are"} not in step 7's run (${runIds.join(", ")})`);
+  const sets: readonly SeedSet[] = opts.seedSet === undefined ? SEED_SETS : [opts.seedSet];
+  const targets = runIds.filter((id) => ids.includes(id)).flatMap((id) => sets.map((seedSet) => ({ id, seedSet })));
+  const complete = opts.seedSet === undefined ? runIds.flatMap((id) => SEED_SETS.map((seedSet) => ({ id, seedSet }))) : targets;
+  return { targets, complete, mine: targets.filter((_, i) => i % shard.count === shard.index - 1), ...(opts.seedSet === undefined ? {} : { oneSet: opts.seedSet }) };
+}
+
+// --- the references, the cache and the records -----------------------------------------------------------------------------
+
+/** H0's replay reference: step 6's committed H0 records (`reports/adr-089-step6.json`), keyed `H0.set<n>`. */
+export function loadStep7References(pkgRoot: string = PKG_ROOT): ReadonlyMap<string, object> {
+  const out = new Map<string, object>();
+  const path = join(pkgRoot, STEP6_RECORDS[1]);
+  if (!existsSync(path)) return out;
+  const arms = (JSON.parse(readFileSync(path, "utf8")) as { readonly arms?: Readonly<Record<string, object>> }).arms ?? {};
+  for (const s of SEED_SETS) {
+    const r = arms[`H0.set${String(s)}`];
+    if (r !== undefined) out.set(`H0.set${String(s)}`, r);
+  }
+  return out;
+}
+
+export function step7CacheDir(cacheParent: string, env: Step1Env): string {
+  if (env.dirty) throw new Error(STEP7_DIRTY_REFUSAL);
+  const dir = join(cacheParent, env.fingerprint);
+  mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+export function readStep7Record(path: string): Step7Record | Step7BenchRecord {
+  const parsed = JSON.parse(readFileSync(path, "utf8")) as Step7Record;
+  if (parsed.format !== STEP7_ARM_FORMAT) throw new Error(`${path}: not a step-7 arm record (format ${String((parsed as { format?: unknown }).format)})`);
+  return parsed;
+}
+
+/**
+ * Why a cached record does not stand for this build's arm: its stamp (all but commit and dirty), the
+ * view it was played under, the clock label, and its recipe (H0's is step 6's; a step-7 arm's its own).
+ */
+export function cachedStep7Problems(record: Step7Record | Step7BenchRecord, want: Step3Stamp, arm: Step6Arm | Step7Arm): readonly string[] {
+  const amend = record.stamp?.amendments;
+  const lead = amend !== want.amendments ? [`stamped with amendments ${String(amend)}, not this build's view ${want.amendments}`] : [];
+  const clock = record.clock === STEP7_CLOCK_LABEL ? [] : [`clock: cached ${JSON.stringify(record.clock ?? null)}, this build "${STEP7_CLOCK_LABEL}"`];
+  const isH0 = arm.id === "H0";
+  const recipe = isH0 ? step6RecipeOf(arm as Step6Arm) : step7RecipeOf(arm as Step7Arm);
+  const got = isH0 ? (record as Step7Record).step6 : (record as Step7Record).step7;
+  const recipeProblems = canonicalise((got ?? null) as JsonValue) === canonicalise(recipe as unknown as JsonValue) ? [] : [`${isH0 ? "step6" : "step7"}: cached ${JSON.stringify(got ?? null)}, this build ${JSON.stringify(recipe)}`];
+  return [...lead, ...stampProblems(record.stamp, want).filter((p) => !p.startsWith("amendments:")), ...clock, ...recipeProblems];
+}
+
+/** A record as the measures file keeps it: J0's per-event hashes (which hold the S-31 comparison) are replaced by their digest, so the file stays small. */
+function slimRecord(r: Step7Record | Step7BenchRecord): unknown {
+  if (isBenchRecord(r)) return r;
+  const out = structuredClone(r) as unknown as { s7: Record<League, { equality: { eventHashes: unknown } | null }> };
+  for (const l of ["flat", "gen"] as const) {
+    const eq = out.s7[l].equality;
+    if (eq !== null && eq !== undefined && eq.eventHashes !== null && eq.eventHashes !== undefined) eq.eventHashes = { digest: stableDigest(eq.eventHashes as never), games: (eq.eventHashes as readonly string[]).length };
+  }
+  return out;
+}
+
+export function step7MeasuresOf(records: Step7RecordsBySet, grade: Step7Grade, guard: Step7Guard, fingerprint: string, targets: readonly Step7Target[]): JsonValue {
+  const o = grade.sections.outcome;
+  return sanitize({
+    format: STEP7_MEASURES_FORMAT,
+    filedDigest: STEP0_FILED_DIGEST,
+    amendments: guard.digest,
+    guard: guard.guardEntry,
+    mirror: guard.mirrorEntry,
+    readings: guard.readingsEntries,
+    answers: guard.answers,
+    fingerprint,
+    clock: STEP7_CLOCK_LABEL,
+    ...(grade.sections.oneSet === undefined ? {} : { oneSet: grade.sections.oneSet }),
+    outcome: { faults: o.faults, breaches: o.breaches, misses: o.misses, d6Misses: o.d6Misses, splits: o.splits },
+    arms: Object.fromEntries(targets.map((t) => [step7TargetName(t), slimRecord(records.get(t.id)![t.seedSet]!)])),
+    grade: grade.sections,
+  }) as JsonValue;
+}
+
+// --- the run -----------------------------------------------------------------------------------------------------------------
+
+export interface Step7Options {
+  readonly arms?: readonly string[];
+  readonly shard?: { readonly index: number; readonly count: number };
+  readonly cacheParent: string;
+  readonly seedSet?: SeedSet;
+  readonly report?: string;
+  readonly out?: string;
+  readonly filedPath: string;
+  readonly amendmentsPath: string;
+  readonly env: Step1Env;
+  readonly committedDir?: string;
+  readonly log?: (line: string) => void;
+  /** Tests only: the gate's state (default `step7GateState()`), the preflight's options, the targets and petitions the arms are built under (default: this build's), the player, the references, the thirds. */
+  readonly gate?: Step7GateState;
+  readonly preflight?: PreflightStep7Options;
+  readonly targets?: Step7Targets;
+  readonly petitions?: StampPetitions;
+  readonly play?: (id: string, seedSet: SeedSet, env: Step1Env, opts: PlayStep7Options) => Step7Record | Step7BenchRecord;
+  readonly references?: ReadonlyMap<string, object>;
+  readonly thirds?: (seedSet: SeedSet) => { readonly mobility: ThirdOf; readonly step7: Step7Thirds };
+}
+
+export interface Step7RunResult {
+  readonly cacheDir: string;
+  readonly played: readonly string[];
+  readonly cached: readonly string[];
+  readonly remaining: readonly string[];
+  readonly graded: boolean;
+  readonly wrote: readonly string[];
+  readonly grade?: Step7Grade;
+}
+
+export const STEP7_SHORT_CORPUS_REFUSAL =
+  "ADR-089 step 7: refused before anything plays: step 7's cache and records are made from the full corpus only (it takes no corpus); a shortened corpus plays one arm through playStep7Arm, which writes nothing. Nothing has played and no cache was made";
+
+/**
+ * Plays this shard's targets, then grades once every target is cached. Refused, before anything
+ * plays, by a corpus given, then the gate (plan §10.3), then the preflight, then the arms' build.
+ */
+export function runStep7(opts: Step7Options): Step7RunResult {
+  if ((opts as { readonly corpus?: unknown }).corpus !== undefined) throw new Error(STEP7_SHORT_CORPUS_REFUSAL);
+  const log = opts.log ?? ((): void => undefined);
+  const gate = step7GateRefusal(opts.gate ?? step7GateState());
+  if (gate !== undefined) throw new Error(gate);
+  const pre = preflightStep7(opts.filedPath, opts.amendmentsPath, opts.preflight);
+  const { file, guard } = pre;
+  const built = buildStep7Arms(pre, opts.targets, opts.petitions);
+  const plan = planStep7({ ...(opts.arms === undefined ? {} : { arms: opts.arms }), ...(opts.shard === undefined ? {} : { shard: opts.shard }), ...(opts.seedSet === undefined ? {} : { seedSet: opts.seedSet }), runIds: step7RunIdsUnder(pre.feel) });
+  const corpus = FULL_CORPUS;
+  const committed = opts.committedDir !== undefined && [opts.report, opts.out].some((p) => p !== undefined && isUnder(p, opts.committedDir!));
+  const cacheDir = step7CacheDir(opts.cacheParent, opts.env);
+  log(`pocket step 7: fingerprint ${opts.env.fingerprint}; amendments at step 7 ${guard.digest} (${guard.guardEntry}, ${guard.readingsEntries.join(", ")}); the owner's answers ${canonicalise(guard.answers as unknown as JsonValue)}; ${STEP7_CLOCK_LABEL}; arms cached in ${cacheDir}`);
+  const play = opts.play ?? playStep7Arm;
+  const thirds = new Map<SeedSet, { readonly mobility: ThirdOf; readonly step7: Step7Thirds }>();
+  const thirdsOfSet = (s: SeedSet): { readonly mobility: ThirdOf; readonly step7: Step7Thirds } => {
+    const known = thirds.get(s);
+    if (known !== undefined) return known;
+    const t = opts.thirds?.(s) ?? { mobility: thirdsOf(s), step7: step7ThirdsOf(s) };
+    thirds.set(s, t);
+    return t;
+  };
+  for (const s of new Set(plan.mine.filter((t) => !isStep7BenchId(t.id)).map((t) => t.seedSet))) thirdsOfSet(s);
+  const played: string[] = [];
+  const cached: string[] = [];
+  const armOf = (id: string): Step6Arm | Step7Arm => {
+    const a = built.get(id);
+    if (a === undefined) throw new Error(`ADR-089 step 7: ${id} is not built under the owner's answers`);
+    return a;
+  };
+  for (const t of plan.mine) {
+    const path = armFileOf(cacheDir, t.id as ArmId, t.seedSet);
+    const arm = armOf(t.id);
+    const want = step3StampOf(t.id as ArmId, t.seedSet, opts.env, guard.digest, corpus, arm);
+    if (existsSync(path)) {
+      const problems = cachedStep7Problems(readStep7Record(path), want, arm);
+      if (problems.length > 0) throw new Error(`ADR-089 step 7: the cached ${step7TargetName(t)} at ${path} is not this build's arm: ${problems.join("; ")}. Delete it, or use another --cache`);
+      cached.push(step7TargetName(t));
+      continue;
+    }
+    log(`pocket step 7: playing ${step7TargetName(t)}`);
+    const bench = isStep7BenchId(t.id);
+    const ts = bench ? undefined : thirdsOfSet(t.seedSet);
+    writeAtomic(path, jsonText(play(t.id, t.seedSet, opts.env, { corpus, log, amendments: guard.digest, classify: guard.classify, arm, ...(ts === undefined ? {} : { thirdOf: ts.mobility, thirds: ts.step7 }) })));
+    played.push(step7TargetName(t));
+  }
+  const remaining = plan.complete.filter((t) => !existsSync(armFileOf(cacheDir, t.id as ArmId, t.seedSet))).map(step7TargetName);
+  const wrote: string[] = [];
+  if (remaining.length > 0) {
+    log(`pocket step 7: ${String(remaining.length)} target(s) still to play (${remaining.join(", ")}); the report is written once every target is in the cache`);
+    return { cacheDir, played, cached, remaining, graded: false, wrote };
+  }
+  const records = new Map<string, Partial<Record<SeedSet, Step7Record | Step7BenchRecord>>>();
+  for (const t of plan.complete) {
+    const path = armFileOf(cacheDir, t.id as ArmId, t.seedSet);
+    const record = readStep7Record(path);
+    const problems = cachedStep7Problems(record, step3StampOf(t.id as ArmId, t.seedSet, opts.env, guard.digest, corpus, armOf(t.id)), armOf(t.id));
+    if (problems.length > 0) throw new Error(`ADR-089 step 7: refused to grade: the cached ${step7TargetName(t)} at ${path} is not this build's arm: ${problems.join("; ")}`);
+    records.set(t.id, { ...(records.get(t.id) ?? {}), [t.seedSet]: record });
+  }
+  if (committed && [...records.values()].some((b) => SEED_SETS.some((s) => b[s]?.stamp.dirty === true))) throw new Error("ADR-089 step 7: refused to grade a committed report: a record was played on a dirty tree");
+  const grade = gradeStep7({ records, file, guard, references: opts.references ?? loadStep7References(), ...(plan.oneSet === undefined ? {} : { oneSet: plan.oneSet }), s6Digest: POCKET_1_S6_DIGEST, s7Digest: POCKET_1_S7_DIGEST });
+  if (opts.report !== undefined) {
+    const commits = [...new Set([...records.values()].flatMap((b) => SEED_SETS.flatMap((s) => (b[s] === undefined ? [] : [b[s]!.stamp.commit]))))].sort();
+    writeAtomic(opts.report, renderStep7Report(grade, { filedDigest: STEP0_FILED_DIGEST, fingerprint: opts.env.fingerprint, commits, node: opts.env.node, caller: STEP1_CALLER, pr33: PR33_STATE }));
+    wrote.push(opts.report);
+  }
+  if (opts.out !== undefined) {
+    writeAtomic(opts.out, jsonText(step7MeasuresOf(records, grade, guard, opts.env.fingerprint, plan.complete)));
+    wrote.push(opts.out);
+  }
+  return { cacheDir, played, cached, remaining, graded: true, wrote, grade };
+}
+
+// --- R-1 (plan §8.2) --------------------------------------------------------------------------------------------------------
+
+export interface Step7DigestsLeague {
+  readonly games: number;
+  readonly events: number;
+  readonly canonicalFold: string;
+  readonly byteFold: string;
+  /** The same folds over the first 10 games, which the suite plays. */
+  readonly first10: { readonly events: number; readonly canonicalFold: string; readonly byteFold: string };
+}
+
+export interface Step7DigestsResult {
+  readonly format: typeof STEP7_DIGESTS_FORMAT;
+  readonly amendments: string;
+  readonly answers: Step7Guard["answers"];
+  readonly node: string;
+  readonly caller: string;
+  readonly clock: typeof STEP7_CLOCK_LABEL;
+  readonly gamesPerLeague: number;
+  readonly benchPlaysPerAlignment: number;
+  readonly arms: Readonly<Record<string, { readonly stamp: S7PinStamp; readonly leagues: Readonly<Record<string, Step7DigestsLeague>> }>>;
+}
+
+/** The plays of each alignment a bench arm's R-1 digests (the first of the capture on seed set 1; the league arms play the golden 50 a league). */
+export const S7_BENCH_DIGEST_PLAYS = 50;
+
+/** The pin stamp of a built step-7 arm (R-1): step 1's, with its ratings' digest, its mirror and the bench's passer. */
+export function s7PinStampOf(arm: Step7Arm): S7PinStamp {
+  return {
+    arm: arm.id,
+    rules: arm.rules,
+    overlayDigest: arm.overlayDigest ?? "none",
+    tunablesDigest: arm.tunablesDigest,
+    patches: arm.patches.map((p) => `${p.tunableId}: ${String(p.currentValue)} -> ${String(p.proposedValue)}`),
+    ratingOverridesDigest: arm.ratingOverridesDigest,
+    mirror: arm.mirror,
+    ...(arm.passer === undefined ? {} : { passer: arm.passer }),
+  };
+}
+
+/**
+ * R-1: the golden 50 games a league under the arms R-1 names (`s7PinArmIdsUnder`: 23 under the
+ * recommended answers), each with its tree, its probes' overrides and its mirror, folded as step 6's R-1
+ * did (`foldDigests` of each game's `gameDigest` and `gameBytesDigest`, with the same folds over the
+ * first 10), no cache. A bench arm (JB0, JBH) has no league: its digest is the same two folds over the
+ * replays of the first `S7_BENCH_DIGEST_PLAYS` captured plays of each alignment on seed set 1, filed under
+ * the leagues "interior" and "edge". Refused, before anything plays, by the gate, the preflight and the
+ * arms' build. R-1 runs in two processes whose outputs must be byte-identical.
+ */
+export function runStep7Digests(opts: { readonly filedPath: string; readonly amendmentsPath: string; readonly node: string; readonly first?: number; readonly arms?: readonly string[]; readonly log?: (line: string) => void; readonly gate?: Step7GateState; readonly preflight?: PreflightStep7Options; readonly targets?: Step7Targets; readonly petitions?: StampPetitions; readonly capture?: (seedSet: SeedSet, plays: number) => readonly CleanBenchPlay[] }): Step7DigestsResult {
+  const gate = step7GateRefusal(opts.gate ?? step7GateState());
+  if (gate !== undefined) throw new Error(gate);
+  const pre = preflightStep7(opts.filedPath, opts.amendmentsPath, opts.preflight);
+  const built = buildStep7Arms(pre, opts.targets, opts.petitions);
+  const ids: readonly string[] = opts.arms ?? s7PinArmIdsUnder(pre.feel);
+  const arms: Record<string, { stamp: S7PinStamp; leagues: Record<string, Step7DigestsLeague> }> = {};
+  const sum = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0);
+  const foldOf = (canonical: readonly string[], bytes: readonly string[], events: readonly number[]): Step7DigestsLeague => ({
+    games: canonical.length,
+    events: sum(events),
+    canonicalFold: foldDigests(canonical),
+    byteFold: foldDigests(bytes),
+    first10: { events: sum(events.slice(0, 10)), canonicalFold: foldDigests(canonical.slice(0, 10)), byteFold: foldDigests(bytes.slice(0, 10)) },
+  });
+  for (const id of ids) {
+    const arm = built.get(id);
+    if (arm === undefined || id === "H0") throw new RangeError(`${id} is not a step-7 arm`);
+    const a = arm as Step7Arm;
+    const leagues: Record<string, Step7DigestsLeague> = {};
+    if (a.step7.kind === "bench") {
+      const plays = (opts.capture ?? ((s, n) => captureNoReceiverPlays(s, n)))(1, opts.first ?? S7_BENCH_DIGEST_PLAYS);
+      for (const alignment of BENCH_ALIGNMENTS) {
+        const canonical: string[] = [];
+        const bytes: string[] = [];
+        const events: number[] = [];
+        for (const p of plays) {
+          const r = replayNoReceiver(p, alignment, a.passer!, a.tunables);
+          if (r === undefined) continue;
+          canonical.push(gameDigest(r.events));
+          bytes.push(gameBytesDigest(r.events));
+          events.push(r.events.length);
+        }
+        leagues[alignment.toLowerCase()] = foldOf(canonical, bytes, events);
+      }
+    } else {
+      const ratings = a.step7.ratings;
+      for (const league of GOLDEN_LEAGUES) {
+        const canonical: string[] = [];
+        const bytes: string[] = [];
+        const events: number[] = [];
+        goldenGames(league, (o) => {
+          canonical.push(gameDigest(o.events));
+          bytes.push(gameBytesDigest(o.events));
+          events.push(o.events.length);
+        }, { tunables: a.tunables, callerVersion: STEP1_CALLER, ...(ratings === undefined || ratings.length === 0 ? {} : { ratings }), ...(a.mirror ? { mirror: true } : {}), ...(opts.first === undefined ? {} : { first: opts.first }) });
+        leagues[league] = foldOf(canonical, bytes, events);
+      }
+    }
+    opts.log?.(`pocket step 7 digests: ${id}`);
+    arms[id] = { stamp: s7PinStampOf(a), leagues };
+  }
+  return { format: STEP7_DIGESTS_FORMAT, amendments: pre.guard.digest, answers: pre.guard.answers, node: opts.node, caller: STEP1_CALLER, clock: STEP7_CLOCK_LABEL, gamesPerLeague: opts.first ?? 50, benchPlaysPerAlignment: opts.first ?? S7_BENCH_DIGEST_PLAYS, arms };
+}
+
+// --- the two measuring commands (plan §9): built, refused before the lift ----------------------------------------------------------
+
+export interface Step7MeasureOptions {
+  readonly filedPath: string;
+  readonly amendmentsPath: string;
+  readonly env: Step1Env;
+  readonly out: string;
+  readonly seedSet?: SeedSet;
+  readonly log?: (line: string) => void;
+  /** Tests only: the petitions out and the recorded digest the refusal reads, and the player. */
+  readonly petitionsOut?: readonly string[];
+  readonly digest?: string | undefined;
+  readonly playStep4?: PlayStep7Options["playStep4"];
+  readonly h0?: Step6Arm;
+}
+
+/** One league's value of a measuring command on one seed set. */
+export interface LookTargetReading {
+  readonly lookTarget: number;
+  readonly lookEarly: number;
+  readonly lookBand: { readonly lo: number; readonly hi: number } | null;
+  readonly oneRollTarget: number;
+  readonly oneRollEarly: number;
+  readonly oneRollBand: { readonly lo: number; readonly hi: number } | null;
+  readonly dropbacks: number;
+}
+
+/**
+ * `--look-target` (plan §9; AM-20 `target`): M7 on H0's streams, the value that puts the EARLY share of
+ * FRONT and SIDE threats nearest 0.90, ties to the lower, for the looks (AM-4's `m7LooksTarget`) and for
+ * J10's one roll (`m7Target`), on the generated league's seed set 1 (one value serves both leagues),
+ * with flat's and set 2's values and the band of targets that keep the share in 0.85 to 0.95 beside.
+ * Refused before the lift and once `pocket-1.s7` is recorded (`step7MeasureRefusal`); it writes only `out`.
+ */
+export function runLookTarget(opts: Step7MeasureOptions): Readonly<Record<string, unknown>> {
+  const refusal = step7MeasureRefusal("--look-target", opts.petitionsOut, "digest" in opts ? opts.digest : POCKET_1_S7_DIGEST);
+  if (refusal !== undefined) throw new Error(refusal);
+  const pre = preflightStep7(opts.filedPath, opts.amendmentsPath);
+  const h0 = opts.h0 ?? (buildStep6Arms(pre.step6Answers).get("H0") as Step6Arm);
+  const sets: readonly SeedSet[] = opts.seedSet === undefined ? SEED_SETS : [opts.seedSet];
+  const result: Record<string, unknown> = {};
+  for (const s of sets) {
+    const looks: Record<League, M7LooksFold> = { flat: emptyM7LooksFold(), gen: emptyM7LooksFold() };
+    const one: Record<League, M7Fold> = { flat: emptyM7Fold(), gen: emptyM7Fold() };
+    (opts.playStep4 ?? playStep4Arm)("H0", s, opts.env, {
+      amendments: pre.guard.digest,
+      label: "pocket step 7 look target",
+      ...(opts.log === undefined ? {} : { log: opts.log }),
+      folds: step6FoldsOf("H0", h0),
+      arm: { arm: h0 },
+      visit: (league, o, snapshot, tunables) => {
+        foldM7LooksGame(looks[league], o.events, snapshot, tunables);
+        foldM7Game(one[league], o.events, snapshot);
+      },
+    });
+    const read = (l: League): LookTargetReading => {
+      const a = m7LooksTarget(looks[l]);
+      const b = m7Target(one[l]);
+      return { lookTarget: a.target, lookEarly: a.early, lookBand: a.band ?? null, oneRollTarget: b.target, oneRollEarly: b.early, oneRollBand: b.band ?? null, dropbacks: looks[l].dropbacks };
+    };
+    result[`set${String(s)}`] = { flat: read("flat"), gen: read("gen") };
+  }
+  const out = { format: "adr-089-step7-look-target/v1", rule: "the value that puts the EARLY share of FRONT and SIDE threats nearest 0.90, threat-weighted, ties to the lower; one value serves both leagues, set on gen seed set 1 (AM-20 target)", clock: STEP7_CLOCK_LABEL, graded: "gen set 1", readings: result };
+  writeAtomic(opts.out, jsonText(sanitize(out)));
+  return out;
+}
+
+/**
+ * `--hemmed-share` (plan §9): H0's hemmed-in ticks (a clean expiry with his escape spent, where no throw
+ * to a man at the expiry bar comes first) with no route at its break, by `throwawayLegalAt`: the share
+ * AM-21's grounding call reads before AM-21 is filed. Refused as `--look-target` is; it writes only `out`.
+ */
+export function runHemmedShare(opts: Step7MeasureOptions): Readonly<Record<string, unknown>> {
+  const refusal = step7MeasureRefusal("--hemmed-share", opts.petitionsOut, "digest" in opts ? opts.digest : POCKET_1_S7_DIGEST);
+  if (refusal !== undefined) throw new Error(refusal);
+  const pre = preflightStep7(opts.filedPath, opts.amendmentsPath);
+  const h0 = opts.h0 ?? (buildStep6Arms(pre.step6Answers).get("H0") as Step6Arm);
+  const sets: readonly SeedSet[] = opts.seedSet === undefined ? SEED_SETS : [opts.seedSet];
+  const result: Record<string, unknown> = {};
+  for (const s of sets) {
+    const fold: Record<League, HemmedShareFold> = { flat: emptyHemmedShareFold(), gen: emptyHemmedShareFold() };
+    (opts.playStep4 ?? playStep4Arm)("H0", s, opts.env, {
+      amendments: pre.guard.digest,
+      label: "pocket step 7 hemmed share",
+      ...(opts.log === undefined ? {} : { log: opts.log }),
+      folds: step6FoldsOf("H0", h0),
+      arm: { arm: h0 },
+      visit: (league, o, snapshot, tunables) => foldHemmedShareGame(fold[league], o.events, tunables, snapshot),
+    });
+    result[`set${String(s)}`] = { flat: hemmedShareSummary(fold.flat), gen: hemmedShareSummary(fold.gen) };
+  }
+  const out = { format: "adr-089-step7-hemmed-share/v1", clock: STEP7_CLOCK_LABEL, readings: result };
+  writeAtomic(opts.out, jsonText(sanitize(out)));
+  return out;
+}
+
+// --- the command ---------------------------------------------------------------------------------------------------------------------
+
+/** The `--report` and `--out` that would write over committed records: every closed step's, the filing, the amendments file, and step 7's own once final. */
+export function closedStep7Writes(args: Pick<Step7Args, "report" | "out">, cwd: string, pkgRoot: string = PKG_ROOT, final: boolean = STEP7_RECORDS_FINAL): readonly string[] {
+  const own = new Set([FILED_PATH, AMENDMENTS_PATH, ...(final ? STEP7_RECORDS : [])].map((r) => realOf(join(pkgRoot, r))));
+  const mine = (["report", "out"] as const).flatMap((flag) => {
+    const value = args[flag];
+    return value !== undefined && own.has(realOf(resolve(cwd, value))) ? [`--${flag} ${value}`] : [];
+  });
+  return [...new Set([...closedStep6Writes(args, cwd, pkgRoot), ...mine])];
+}
+
+/**
+ * `pocket --step 7`. The two measuring flags are checked first and refuse before the lift (`step7MeasureRefusal`); then the gate, refusing
+ * before anything plays by a refusal naming every condition it waits for (in this build it is shut);
+ * then the writes over committed records and the preflight; then R-1 (`--digests`) or the arms.
+ * `gate` is a test's seam (default: this build's state).
  */
 export async function step7Command(args: Step7Args, log: (line: string) => void, gate: Step7GateState = step7GateState()): Promise<void> {
+  if (args.lookTarget === true || args.hemmedShare === true) {
+    const flag = args.lookTarget === true ? "--look-target" : "--hemmed-share";
+    const refused = step7MeasureRefusal(flag);
+    if (refused !== undefined) throw new Error(refused);
+  }
   const refusal = step7GateRefusal(gate);
   if (refusal !== undefined) throw new Error(refusal);
-  log(`ADR-089 step 7: ${args.digests === true ? "--digests" : "the arms"}: the gate is open`);
-  throw new Error(STEP7_HARNESS_REFUSAL);
+  log(`ADR-089 step 7: ${args.digests === true ? "--digests" : args.lookTarget === true ? "--look-target" : args.hemmedShare === true ? "--hemmed-share" : "the arms"}: the gate is open`);
+  const closed = closedStep7Writes(args, process.cwd());
+  if (closed.length > 0) throw new Error(`ADR-089 step 7: ${closed.join(" and ")} would write over committed records, which are never edited. Write elsewhere`);
+  const filedPath = join(PKG_ROOT, FILED_PATH);
+  const amendmentsPath = join(PKG_ROOT, AMENDMENTS_PATH);
+  preflightStep7(filedPath, amendmentsPath);
+  const full = step1Env(resolve(PKG_ROOT, "..", ".."), filedPath);
+  const env: Step1Env = { fingerprint: full.fingerprint, commit: full.commit, dirty: full.dirty, node: full.node };
+  log(`pocket step 7: fingerprint ${env.fingerprint}; commit ${env.commit}${env.dirty ? ` (dirty: ${full.reason ?? "?"})` : ""}; node ${env.node}`);
+  if (args.lookTarget === true || args.hemmedShare === true) {
+    const o = { filedPath, amendmentsPath, env, out: args.out!, log, ...(args.seedSet === undefined ? {} : { seedSet: args.seedSet }) };
+    if (args.lookTarget === true) runLookTarget(o);
+    else runHemmedShare(o);
+    log(`pocket step 7: wrote the measurement to ${args.out!}`);
+    return;
+  }
+  if (args.digests === true) {
+    writeAtomic(args.out!, jsonText(runStep7Digests({ filedPath, amendmentsPath, node: process.version, log, gate })));
+    log(`pocket step 7: wrote the digests to ${args.out!}`);
+    return;
+  }
+  const result = runStep7({
+    ...(args.arms === undefined ? {} : { arms: args.arms }),
+    ...(args.shard === undefined ? {} : { shard: args.shard }),
+    ...(args.seedSet === undefined ? {} : { seedSet: args.seedSet }),
+    ...(args.report === undefined ? {} : { report: args.report }),
+    ...(args.out === undefined ? {} : { out: args.out }),
+    cacheParent: args.cache ?? join(PKG_ROOT, "data-cache", "pocket-step7"),
+    filedPath,
+    amendmentsPath,
+    env,
+    log,
+    committedDir: join(PKG_ROOT, "reports"),
+    gate,
+  });
+  if (result.graded && result.grade !== undefined) process.stdout.write(`${step7SummaryLines(result.grade.sections).join("\n")}\n`);
 }

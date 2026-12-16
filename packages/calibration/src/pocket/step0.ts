@@ -486,8 +486,8 @@ export function parseStep6Args(argv: readonly string[], cwd: string = process.cw
  * inside the relocated 5b's command, plan §9 and §13.2); `--digests --out <file>` is R-1. Step 7
  * takes no `--after-owner`: its gate reads the owner's Go on from the amendments file (AM-15's
  * `rule.gate.step7`, plan §10.3 item 2). The two measuring flags of plan §9 (`--look-target` and
- * `--hemmed-share`) come with the stage that builds them, so this build refuses them as it refuses
- * any flag it does not know. In this build the gate is shut, so a parsed run plays nothing:
+ * `--hemmed-share`) each take `--out` and may take `--seed-set`; they are refused before the lift
+ * (`step7MeasureRefusal`). In this build the gate is shut, so a parsed run plays nothing:
  * `step7Command` refuses, naming every condition the gate still waits for.
  */
 export interface Step7Args {
@@ -500,11 +500,16 @@ export interface Step7Args {
   readonly out?: string;
   /** R-1 (plan §8.2). */
   readonly digests?: true;
+  /** `--look-target` (plan §9): AM-4's M7 on H0's streams, the look target and J10's one-roll target; refused before the lift. */
+  readonly lookTarget?: true;
+  /** `--hemmed-share` (plan §9): H0's hemmed-in ticks with no route at its break; refused before the lift. */
+  readonly hemmedShare?: true;
 }
 
 const STEP7_USAGE =
   "pocket -- --step 7 [--arms H0,J1] [--shard i/n] [--cache <dir>] [--seed-set 1|2] [--report <file.md>] [--out <file.json>], " +
-  "or pocket -- --step 7 --digests --out <file.json>";
+  "or pocket -- --step 7 --digests --out <file.json>, " +
+  "or pocket -- --step 7 --look-target|--hemmed-share --out <file.json> [--seed-set 1|2]";
 
 /** Why step 7 takes no `--after-owner` (plan §10.3 item 2). */
 export const STEP7_AFTER_OWNER_REFUSAL =
@@ -566,6 +571,8 @@ export function parseStep7Args(argv: readonly string[], cwd: string = process.cw
         out = resolve(cwd, value());
         break;
       case "--digests":
+      case "--look-target":
+      case "--hemmed-share":
         break;
       default:
         throw new SyntaxError(`unknown argument ${arg} (${STEP7_USAGE})`);
@@ -576,6 +583,14 @@ export function parseStep7Args(argv: readonly string[], cwd: string = process.cw
     if (others.length > 0) throw new SyntaxError(`--digests plays only the golden 50 a league under the step-7 arms (R-1); it takes --out (not ${others.join(", ")})`);
     if (out === undefined) throw new SyntaxError("--digests writes its folds to --out <file>");
     return { step: 7, digests: true, out };
+  }
+  for (const flag of ["--look-target", "--hemmed-share"] as const) {
+    if (!seen.includes(flag)) continue;
+    if (seen.includes("--look-target") && seen.includes("--hemmed-share")) throw new SyntaxError("--look-target and --hemmed-share are two commands; give one");
+    const others = [...new Set(seen.filter((f) => f !== flag && f !== "--out" && f !== "--seed-set"))];
+    if (others.length > 0) throw new SyntaxError(`${flag} measures H0's streams only (plan §9); it takes --out and --seed-set (not ${others.join(", ")})`);
+    if (out === undefined) throw new SyntaxError(`${flag} writes its measurement to --out <file>`);
+    return { step: 7, ...(flag === "--look-target" ? { lookTarget: true as const } : { hemmedShare: true as const }), ...(seedSet === undefined ? {} : { seedSet }), out };
   }
   return {
     step: 7,

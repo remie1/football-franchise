@@ -96,7 +96,6 @@ import {
   STEP7_GATE_ENTRY,
   STEP7_GO_ON,
   STEP7_GUARD_ENTRY,
-  STEP7_HARNESS_REFUSAL,
   STEP7_MIRROR_CLAUSE,
   STEP7_MIRROR_ENTRY,
   STEP7_PETITIONS,
@@ -153,7 +152,7 @@ const OPEN_VIEW: Step7ViewFacts = {
   goOn: { ts: GO_ON_AT, words: STEP7_GO_ON, answeredAt: GO_ON_AT, knownMisses: S6_MISSES },
   guard: STEP7_GUARD_ENTRY,
   mirror: STEP7_MIRROR_ENTRY,
-  firstHalf: { ownersWord: { ts: "2026-12-02T10:00:00Z", words: "a typed yes (a test's words)" }, answers: { neverRises: "TWO_SE" } },
+  firstHalf: { ownersWord: { ts: "2026-12-02T10:00:00Z", words: "a typed yes (a test's words)" }, answers: { neverRises: "TWO_SE", stepUpSack: "LITERAL" } },
   secondHalf: {
     ownersWord: { ts: "2026-12-03T10:00:00Z", words: "a typed yes (a test's words)", cards: { tackleBox: { ts: "2026-12-03T09:00:00Z" }, grounding: { ts: "2026-12-03T09:00:10Z" } } },
     answers: SECOND_HALF,
@@ -170,11 +169,13 @@ const OPEN: Step7GateState = {
   viewPin: "fnv1a:view7",
   view: OPEN_VIEW,
   petitionsOut: [],
+  oneRollOut: [],
   bundleAnswers: bundleAnswersOf(SECOND_HALF),
   s7Digest: "fnv1a:s7",
 };
 
 const PETITIONS_WAIT = (out: readonly string[]): string => `(5) ${out.join(", ")} lifted (each after the owner's typed yes, contracts-guardian's review and its contracts commit)`;
+const ONE_ROLL_WAIT = "(5) P13r, P21r lifted (J10's one roll, ruling F: each only on the owner's typed yes naming it, contracts-guardian's review and its contracts commit)";
 const BUNDLE_WAIT = "(5) the step-7 bundle (plan §3.2, K1), whose answer leaves (guessTick, boxRating, grounding) equal AM-21's answers";
 const RECORD_WAIT = "(6) pocket-1.s7 recorded (POCKET_1_S7_DIGEST is unset)";
 const PIN_WAIT = (digest: string): string => `(4) the step-7 view of the amendments file (${digest}) pinned: STEP7_AMENDMENTS_PIN is set when AM-20 and AM-21, step 7's readings, are filed (FL3)`;
@@ -267,7 +268,7 @@ function withFl1(j: Json & { entries: Json[] }, am15: Json = standIn15()): Json 
 function withFl2Fl3(j: Json & { entries: Json[] }, answers: Json = { ...SECOND_HALF }, am21Word: Json = {}): Json & { entries: Json[] } {
   j.entries.push(standInEntry("AM-18", { steps: ["7", "5b"] }));
   j.entries.push(standInGuard(j, "AM-19", ["5b"], AM19_BASES, AM19_EXTRA(j)));
-  j.entries.push(standInEntry("AM-20", { ownersWord: { ts: "2026-12-02T10:00:00Z", words: "a typed yes (a test's words)" }, rule: { answers: { neverRises: "TWO_SE" } } }));
+  j.entries.push(standInEntry("AM-20", { ownersWord: { ts: "2026-12-02T10:00:00Z", words: "a typed yes (a test's words)" }, rule: { answers: { neverRises: "TWO_SE", stepUpSack: "LITERAL" } } }));
   j.entries.push(
     standInEntry("AM-21", {
       ownersWord: { ts: "2026-12-03T10:00:00Z", words: "a typed yes (a test's words)", cards: { tackleBox: { ts: "2026-12-03T09:00:00Z" }, grounding: { ts: "2026-12-03T09:00:10Z" } }, ...am21Word },
@@ -470,8 +471,8 @@ describe("--step 7, parsed, and a second --step refused at every step (plan §3.
         `--digests plays only the golden 50 a league under the step-7 arms (R-1); it takes --out (not ${flag})`,
       );
     }
-    // The two measuring flags of plan §9 come with the stage that builds them; until then they are unknown, as is every other step's flag.
-    for (const flag of ["--look-target", "--hemmed-share", "--fresh-base", "--fit", "--reselect", "--part1", "--m2", "--probes", "--write-filed", "--from", "--first-pass"]) {
+    // The two measuring flags of plan §9 are parsed (and refused before the lift by the command); every other step's flag is unknown.
+    for (const flag of ["--fresh-base", "--fit", "--reselect", "--part1", "--m2", "--probes", "--write-filed", "--from", "--first-pass"]) {
       expect(() => parsePocketArgs(["--step", "7", flag, "1"], "/"), flag).toThrow(new RegExp(`^unknown argument ${flag} \\(pocket -- --step 7 \\[--arms H0,J1\\] `));
     }
     expect(() => parsePocketArgs(["--step", "7", "--out"], "/")).toThrow(/^--out requires a value$/);
@@ -545,6 +546,7 @@ describe("step 7's gate in this build (plan §10.3), refusing before anything pl
       PIN_WAIT("fnv1a:b20024b5"),
       ...LATER_ENTRY_WAITS.slice(2),
       PETITIONS_WAIT(["P13", "P14", "P15", "P21", "P22", "P24"]),
+      ONE_ROLL_WAIT,
       BUNDLE_WAIT,
       RECORD_WAIT,
     ];
@@ -575,12 +577,13 @@ describe("step 7's gate on synthetic states (plan §10.3): it opens only when al
   it("opens for every option of AM-20's reading and AM-21's three answers, so none is privileged; each answer's petitions are its own (P23 only under CALL)", () => {
     let combos = 0;
     for (const neverRises of STEP7_FIRST_HALF_ANSWERS.neverRises) {
+      for (const stepUpSack of STEP7_FIRST_HALF_ANSWERS.stepUpSack) {
       for (const tackleBox of STEP7_SECOND_HALF_ANSWERS.tackleBox) {
         for (const grounding of STEP7_SECOND_HALF_ANSWERS.grounding) {
           for (const guessTick of STEP7_SECOND_HALF_ANSWERS.guessTick) {
             const answers: Step7SecondHalfAnswers = { tackleBox, grounding, guessTick };
-            const tag = JSON.stringify({ neverRises, ...answers });
-            const view: Step7ViewFacts = { ...OPEN_VIEW, firstHalf: { ...OPEN_VIEW.firstHalf!, answers: { neverRises } }, secondHalf: { ...OPEN_VIEW.secondHalf!, answers } };
+            const tag = JSON.stringify({ neverRises, stepUpSack, ...answers });
+            const view: Step7ViewFacts = { ...OPEN_VIEW, firstHalf: { ...OPEN_VIEW.firstHalf!, answers: { neverRises, stepUpSack } }, secondHalf: { ...OPEN_VIEW.secondHalf!, answers } };
             const open: Step7GateState = { ...OPEN, view, bundleAnswers: bundleAnswersOf(answers) };
             expect(step7GateWaits(open), tag).toEqual([]);
             expect(step7GateRefusal(open), tag).toBeUndefined();
@@ -593,9 +596,10 @@ describe("step 7's gate on synthetic states (plan §10.3): it opens only when al
           }
         }
       }
+      }
     }
-    expect(combos).toBe(16);
-    expect(STEP7_FIRST_HALF_ANSWERS).toEqual({ neverRises: ["TWO_SE", "AS_FILED"] });
+    expect(combos).toBe(32);
+    expect(STEP7_FIRST_HALF_ANSWERS).toEqual({ neverRises: ["TWO_SE", "AS_FILED"], stepUpSack: ["LITERAL", "NO_MORE_THAN_BASE"] });
     expect(STEP7_SECOND_HALF_ANSWERS).toEqual({ tackleBox: ["ONE_RATING", "TWO_JUDGMENTS"], grounding: ["CALL", "COUNT"], guessTick: ["TO_THE_TENTH", "AT_MOST_HALF"] });
     // The tackle box's answer builds the bundle's boxRating: pocketFeel for one rating, awareness for two judgments.
     expect(BOX_RATING_OF).toEqual({ ONE_RATING: "POCKET_FEEL", TWO_JUDGMENTS: "AWARENESS" });
@@ -675,9 +679,10 @@ describe("step 7's gate on synthetic states (plan §10.3): it opens only when al
         ],
       ],
       [withView({ firstHalf: { ...first, ownersWord: { ts: "2026-12-02T10:00:00Z", words: "  " } } }), ['(4) the owner\'s typed yes for the first half in AM-20: AM-20\'s ownersWord.words is "  ", not the owner\'s words']],
-      [withView({ firstHalf: { ...first, answers: { neverRises: "ONE_SE" } } }), ['(4) the first half\'s reading in AM-20: AM-20\'s rule.answers.neverRises is "ONE_SE", not one of TWO_SE, AS_FILED']],
-      [withView({ firstHalf: { ...first, answers: undefined } }), ["(4) the first half's reading in AM-20: AM-20's rule holds no answers (neverRises)"]],
-      [withView({ firstHalf: { ...first, answers: { neverRises: "TWO_SE", tackleBox: "ONE_RATING" } } }), ["(4) the first half's reading in AM-20: AM-20's rule.answers names tackleBox, which no question asks (neverRises)"]],
+      [withView({ firstHalf: { ...first, answers: { neverRises: "ONE_SE", stepUpSack: "LITERAL" } } }), ['(4) the first half\'s reading in AM-20: AM-20\'s rule.answers.neverRises is "ONE_SE", not one of TWO_SE, AS_FILED']],
+      [withView({ firstHalf: { ...first, answers: undefined } }), ["(4) the first half's reading in AM-20: AM-20's rule holds no answers (neverRises, stepUpSack)"]],
+      [withView({ firstHalf: { ...first, answers: { neverRises: "TWO_SE", stepUpSack: "LITERAL", tackleBox: "ONE_RATING" } } }), ["(4) the first half's reading in AM-20: AM-20's rule.answers names tackleBox, which no question asks (neverRises, stepUpSack)"]],
+      [withView({ firstHalf: { ...first, answers: { neverRises: "TWO_SE" } } }), ['(4) the first half\'s reading in AM-20: AM-20\'s rule.answers.stepUpSack is null, not one of LITERAL, NO_MORE_THAN_BASE']],
       [{ ...OPEN, view: noSecond }, [LATER_ENTRY_WAITS[3]!]],
       [withView({ secondHalf: { ...second, ownersWord: null } }), [
         "(4) the owner's typed yes for the second half in AM-21: AM-21's ownersWord holds no owner's word (it is null)",
@@ -725,18 +730,16 @@ describe("step 7's gate on synthetic states (plan §10.3): it opens only when al
       expect(step7GateWaits(state), waits.join("; ")).toEqual(waits);
       expect(step7GateRefusal(state), waits.join("; ")).toBe(refusalOf(waits));
     }
-    // An open gate reaches the harness, which this build does not have: it says the gate is open and refuses next.
-    expect(STEP7_HARNESS_REFUSAL).toBe("ADR-089 step 7: the gate is open, but this build has no step-7 harness (plan §3.2, K2): nothing has played and no cache was made");
   });
 
-  it("an open gate logs that it is open and refuses with STEP7_HARNESS_REFUSAL: nothing plays and no cache is made, for the arms and for --digests", async () => {
+  it("an open gate logs that it is open and the preflight refuses the unpinned step-7 view: nothing plays and no cache is made, for the arms and for --digests", async () => {
     const lines: string[] = [];
     const log = (line: string): void => {
       lines.push(line);
     };
     const cache = join(scratch, "cache-open");
-    await expect(step7Command(parseStep7Args(["--step", "7", "--cache", cache]), log, OPEN)).rejects.toThrow(STEP7_HARNESS_REFUSAL);
-    await expect(step7Command(parseStep7Args(["--step", "7", "--digests", "--out", join(scratch, "open-d.json")]), log, OPEN)).rejects.toThrow(STEP7_HARNESS_REFUSAL);
+    await expect(step7Command(parseStep7Args(["--step", "7", "--cache", cache]), log, OPEN)).rejects.toThrow(/not pinned/);
+    await expect(step7Command(parseStep7Args(["--step", "7", "--digests", "--out", join(scratch, "open-d.json")]), log, OPEN)).rejects.toThrow(/not pinned/);
     expect(lines).toEqual(["ADR-089 step 7: the arms: the gate is open", "ADR-089 step 7: --digests: the gate is open"]);
     expect(existsSync(cache) || existsSync(join(scratch, "open-d.json"))).toBe(false);
   });
@@ -745,9 +748,9 @@ describe("step 7's gate on synthetic states (plan §10.3): it opens only when al
 describe("what the gate reads, piece by piece (plan §10.3)", () => {
   it("step7AnswersProblem holds an entry's answers to one option of each question and nothing else", () => {
     expect(step7AnswersProblem("AM-21", { ...SECOND_HALF }, STEP7_SECOND_HALF_ANSWERS)).toBeUndefined();
-    expect(step7AnswersProblem("AM-20", { neverRises: "AS_FILED" }, STEP7_FIRST_HALF_ANSWERS)).toBeUndefined();
+    expect(step7AnswersProblem("AM-20", { neverRises: "AS_FILED", stepUpSack: "NO_MORE_THAN_BASE" }, STEP7_FIRST_HALF_ANSWERS)).toBeUndefined();
     for (const bad of [null, undefined, "TWO_SE", ["TWO_SE"], 1]) {
-      expect(step7AnswersProblem("AM-20", bad, STEP7_FIRST_HALF_ANSWERS), JSON.stringify(bad ?? null)).toBe("AM-20's rule holds no answers (neverRises)");
+      expect(step7AnswersProblem("AM-20", bad, STEP7_FIRST_HALF_ANSWERS), JSON.stringify(bad ?? null)).toBe("AM-20's rule holds no answers (neverRises, stepUpSack)");
     }
     expect(step7AnswersProblem("AM-21", { ...SECOND_HALF, seen: "SEEN" }, STEP7_SECOND_HALF_ANSWERS)).toBe("AM-21's rule.answers names seen, which no question asks (tackleBox, grounding, guessTick)");
     expect(step7AnswersProblem("AM-21", { ...SECOND_HALF, tackleBox: "one_rating" }, STEP7_SECOND_HALF_ANSWERS)).toBe('AM-21\'s rule.answers.tackleBox is "one_rating", not one of ONE_RATING, TWO_JUDGMENTS');
@@ -785,7 +788,7 @@ describe("what the gate reads, piece by piece (plan §10.3)", () => {
     expect(facts.ids).toEqual(Array.from({ length: 21 }, (_, i) => `AM-${String(i + 1)}`));
     expect(facts.goOn).toEqual({ ts: GO_ON_AT, words: "Go on", answeredAt: GO_ON_AT, knownMisses: S6_MISSES });
     expect([facts.guard, facts.mirror]).toEqual(["AM-16", "AM-17"]);
-    expect(facts.firstHalf).toEqual({ ownersWord: { ts: "2026-12-02T10:00:00Z", words: "a typed yes (a test's words)" }, answers: { neverRises: "TWO_SE" } });
+    expect(facts.firstHalf).toEqual({ ownersWord: { ts: "2026-12-02T10:00:00Z", words: "a typed yes (a test's words)" }, answers: { neverRises: "TWO_SE", stepUpSack: "LITERAL" } });
     expect(facts.secondHalf?.answers).toEqual(SECOND_HALF);
     expect(facts.toFill).toEqual(["AM-21.ownersWord.words"]);
     // Since FL1 the committed view holds AM-15's Go on, AM-16 and AM-17, since FL2 AM-18 and AM-19 too
@@ -839,7 +842,7 @@ describe("step 7's gate on stand-in files: it reads what the record, the amendme
     expect(st.view?.ids).toEqual(Array.from({ length: 17 }, (_, i) => `AM-${String(i + 1)}`));
     expect(st.view?.goOn).toEqual({ ts: GO_ON_AT, words: "Go on", answeredAt: GO_ON_AT, knownMisses: S6_MISSES });
     expect([st.view?.guard, st.view?.mirror]).toEqual(["AM-16", "AM-17"]);
-    expect(step7GateWaits(st)).toEqual([PIN_WAIT(st.viewDigest!), ...LATER_ENTRY_WAITS, PETITIONS_WAIT([...STEP7_PETITIONS]), BUNDLE_WAIT, RECORD_WAIT]);
+    expect(step7GateWaits(st)).toEqual([PIN_WAIT(st.viewDigest!), ...LATER_ENTRY_WAITS, PETITIONS_WAIT([...STEP7_PETITIONS]), ONE_ROLL_WAIT, BUNDLE_WAIT, RECORD_WAIT]);
     // A stand-in AM-15 that leaves out a graded miss, or files other words, is named.
     const short = step7GateState({ ...paths, amendments: scratchFile(withFl1(cutBefore15(), standIn15(S6_MISSES.slice(1), "Merge")), "amend.json") });
     expect(step7GateWaits(short).filter((w) => w.startsWith("(2)"))).toEqual([
@@ -856,8 +859,8 @@ describe("step 7's gate on stand-in files: it reads what the record, the amendme
       expect(st.view?.secondHalf?.answers, grounding).toEqual(answers);
       // The petitions the gate waits on follow AM-21's grounding.
       expect(st.petitionsOut, grounding).toEqual(step7PetitionsOut(grounding));
-      expect(step7GateWaits(st), grounding).toEqual([PIN_WAIT(st.viewDigest!), PETITIONS_WAIT(step7PetitionsOut(grounding)), BUNDLE_WAIT, RECORD_WAIT]);
-      const open: Step7GateState = { ...st, viewPin: st.viewDigest ?? null, petitionsOut: step7PetitionsOut(grounding, ALL_IN), bundleAnswers: bundleAnswersOf(answers), s7Digest: "fnv1a:s7" };
+      expect(step7GateWaits(st), grounding).toEqual([PIN_WAIT(st.viewDigest!), PETITIONS_WAIT(step7PetitionsOut(grounding)), ONE_ROLL_WAIT, BUNDLE_WAIT, RECORD_WAIT]);
+      const open: Step7GateState = { ...st, viewPin: st.viewDigest ?? null, petitionsOut: step7PetitionsOut(grounding, ALL_IN), oneRollOut: [], bundleAnswers: bundleAnswersOf(answers), s7Digest: "fnv1a:s7" };
       expect(step7GateWaits(open), grounding).toEqual([]);
       expect(step7GateRefusal(open), grounding).toBeUndefined();
       // The bundle built from another tackle-box answer is refused by its leaf.
