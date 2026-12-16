@@ -157,11 +157,20 @@ his id). It moves together: which objective pick chart he leans on and how flat 
 | Playoff odds at the deadline | point differential and the schedule left, honestly (new: today's read uses the record only) | the record, with optimism, more on the hot seat |
 | Churn | trades favorites freely, paying ADR-084's mood and head-coach standing costs | loyalty keeps the room and the coach |
 | Picks | trades down for volume, patient with future picks, prices picks sharply | trades up for one great man; 53 seats can make one star beat three Day-2 picks |
-| Partners | known for hard bargains, fewer calls | fair dealer, more calls |
 
-**Neither is the better GM (owner, 22:59Z).** Each is right about different things. The many-season
-check (§10 step 7) compares analytic-leaning and traditional-leaning teams over decades: neither
-should come out ahead on average, and each should have seasons its way wins.
+**Neither is the better GM (owner, 22:59Z; 23:02Z: balance them).** Each is right about different
+things. How they are balanced:
+
+- **The knobs.** Each column's edge has its own size: how much bias the analytic GM strips, how much
+  truer the traditional GM's read of each man's own curve is, how often the context read and the
+  coaching fix pay, and the mood and coach-standing cost of churn. All CHOSEN, tuned together.
+- **The check.** The many-season check (§10 step 7) runs the league with every GM's style drawn as
+  usual and again with the styles swapped team for team, so the same teams carry each style. It
+  compares analytic-leaning and traditional-leaning teams over decades on wins, playoff trips, cap
+  health and the value they gave and got in trades. Balanced means no reliable gap on average
+  (the gap within what seeds alone give), and each style has its winning stretches.
+- **If one side wins,** its edges are trimmed or the other's raised, never by a rule that makes one
+  style lose on purpose.
 
 ## 4. What a pick is worth (Q2: a and b combined; owner's corrections 14:20Z and 14:37Z)
 
