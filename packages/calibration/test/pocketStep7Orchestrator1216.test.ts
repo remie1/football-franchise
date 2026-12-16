@@ -14,7 +14,7 @@ import { applyS33Replacements, checkStep7Play, emptyStep7LeagueFolds, firstHemme
 import { readS7Play } from "../src/pocket/s7Stream.js";
 import { dropbacksOf, playsOf, readDropback } from "../src/pocket/throwClass.js";
 import { constructedGame, decision, onePlay, status, thrown, tick, type Body, type PlaySpec } from "./s6Fixtures.js";
-import { drillRep, escapeRoll, hemmedDrillRepWhole, hemmedPick, hemmedThrowaway, pick, pushLookBody, S7, spentHoldWithAlarmBody, step7TreeOf } from "./s7Fixtures.js";
+import { drillRep, escapeRoll, hemmedDrillRepWhole, hemmedPick, hemmedThrowaway, look, pick, pushLookBody, S7, spentHoldWithAlarmBody, step7TreeOf, threat7 } from "./s7Fixtures.js";
 
 const J0 = step7TreeOf("J0");
 const JF = step7TreeOf("JF");
@@ -143,5 +143,34 @@ describe("Orchestrator ruling 2026-12-16 R7: step 2's forced acts leave out the 
     const must = { type: "CHECK", payload: { checkKind: "pocket_movement", actors: ["qb"], roll: { die: "d100", raw: 50, modifiers: [], total: 50, rngLabel: "g:play:1/movement/t2.0:movement" }, tier: "TIE", band: "SOUND", margin: 0, testsAttrs: [] } } as Body;
     expect(acts([tick(2), status("CLEAN"), must])).toEqual(["MOVEMENT"]);
     expect(acts([tick(2), status("CLEAN"), { type: "THROWAWAY", payload: { cause: "POCKET_DURESS", outsideTackleBox: false } } as Body])).toEqual(["POCKET_DURESS"]);
+  });
+});
+
+describe("Orchestrator ruling 2026-12-16 J2: S-21 on a ONE_ROLL tree allows a :return look on the man's :sense tick", () => {
+  const J10 = step7TreeOf("J10");
+  const both = (first: "sense" | "return"): Body[] => [
+    threat7("de1", "TRAVELLING", 2.5, { approach: "FREE" }),
+    tick(1),
+    look("de1", 1, "EARLY", { label: first }),
+    look("de1", 1, "EARLY", { label: first === "sense" ? "return" : "sense" }),
+    status("CLEAN"),
+    thrown("wr1"),
+  ];
+  it("ONE_ROLL: no two-looks-a-tick fault in either order (:sense then :return, :return then :sense)", () => {
+    for (const first of ["sense", "return"] as const) {
+      const { s7 } = s7Of(both(first), J10);
+      expect(rollAuditProblems(s7, J10).join(";")).not.toContain("two looks a tick");
+    }
+  });
+  it("ONE_ROLL: two looks of the same label on a tick are still a fault", () => {
+    const body: Body[] = [threat7("de1", "TRAVELLING", 2.5, { approach: "FREE" }), tick(1), look("de1", 1, "EARLY"), look("de1", 1, "LATE"), status("CLEAN"), thrown("wr1")];
+    expect(rollAuditProblems(s7Of(body, J10).s7, J10).join(";")).toContain("two looks a tick");
+  });
+  it("LOOKS: the audit is as it was, a :sense and a :return on one tick are two looks a tick (and with no tunables)", () => {
+    for (const first of ["sense", "return"] as const) {
+      const { s7 } = s7Of(both(first), J0);
+      expect(rollAuditProblems(s7, J0).join(";")).toContain("two looks a tick");
+      expect(rollAuditProblems(s7).join(";")).toContain("two looks a tick");
+    }
   });
 });

@@ -39,8 +39,12 @@ const SMOKE_CORPUS: Step1Corpus = Object.freeze({ flatFirst: 32, genThroughWeek:
 const SMOKE_BENCH_PLAYS = 150;
 /** No record is made, so the build's fingerprint is not read: the stamp says smoke, on a dirty tree. */
 const SMOKE_ENV: Step1Env = Object.freeze({ fingerprint: "smoke", commit: "smoke", dirty: true, node: process.version });
-/** The smoke's arms in play order; J10 plays with the rest (J1: no arm is held by name). */
-const SMOKE_ARMS = ["H0", "J0", "J0M", "JFE", "JFT", "JB0", "JBP"] as const;
+/**
+ * The smoke's arms in play order; J10 plays with the rest (J1: no arm is held by name). J8, J9 and J10 are
+ * in so that `s7.informationArms` is read in the smoke and not left not-graded (Orchestrator ruling
+ * 2026-12-16, J3).
+ */
+const SMOKE_ARMS = ["H0", "J0", "J0M", "JFE", "JFT", "JB0", "JBP", "J8", "J9", "J10"] as const;
 
 /** What the cache directory and the step-7 records hold, to show the smoke wrote neither. */
 function written(): string {

@@ -51,7 +51,7 @@ import { emptyX3Fold, foldX3Game, type X3Arm, type X3Fold } from "./s7X3.js";
 import { escapeBandOutcomeOf, escapeRollSpendsS6, outsOf } from "./s6Stream.js";
 import { emptyStep6LeagueFolds, finishStep6League, foldStep6Game, indexed, startingQuarterbacks, thirdsByMobility, type FaultList, type Step6FoldOptions, type Step6Game, type Step6LeagueFolds } from "./s6Checks.js";
 import type { S5Dropback } from "./s5Stream.js";
-import { feelOf, gradeAt, pushWindowTickOf, readS7Play, registeredAt, registeredBy, registrationOf, type S7Play } from "./s7Stream.js";
+import { feelOf, gradeAt, pushWindowTickOf, readS7Play, registeredAt, registrationKindOf, registeredBy, registrationOf, type S7Play } from "./s7Stream.js";
 import { guessWithinOf } from "./s7Restated.js";
 import { playsOf, readDropback, type Dropback, type ThrowClassifier } from "./throwClass.js";
 
@@ -255,11 +255,18 @@ export function rollAuditProblems(s7: S7Play, tunables?: Tunables): readonly str
   const labels = new Set<string>();
   const perTick = new Set<string>();
   const returned = new Set<string>();
+  const oneRoll = tunables !== undefined && registrationKindOf(tunables) === "ONE_ROLL";
   for (const look of s7.looks) {
     const where = `${s7.playId} ${look.rusher} t${look.tick.toFixed(1)}`;
     if (labels.has(look.rngLabel)) out.push(`${where}: two pocket_sense CHECKs on ${look.rngLabel}`);
     labels.add(look.rngLabel);
-    const key = `${look.rusher}@${look.tick.toFixed(1)}`;
+    // Orchestrator ruling 2026-12-16 (J2), a CHOSEN reading of a structural check and not a game rule: on a
+    // ONE_ROLL tree (J10) a `:return` look is allowed on the same tick as that man's `:sense` look. Grounds:
+    // routed 2026-12-02 for workflow 2's briefs (wfb-brief-items item 12: "J10's audit allows `:return` on
+    // his `:sense` tick"); plan §2.1's "unless he already had a look on that tick" governs LOOKS
+    // registration, not this audit. The exemption is ONE_ROLL only: under LOOKS (and with no tunables read)
+    // the key is the man and the tick alone, and two looks a tick stay a fault.
+    const key = oneRoll ? `${look.rusher}@${look.tick.toFixed(1)}:${look.label}` : `${look.rusher}@${look.tick.toFixed(1)}`;
     if (perTick.has(key)) out.push(`${where}: two looks a tick`);
     perTick.add(key);
     if (look.label === "return") returned.add(look.rusher);
