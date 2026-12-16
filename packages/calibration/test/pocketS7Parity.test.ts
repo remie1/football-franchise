@@ -35,8 +35,13 @@
  * FL3's commit (plan §10.1 item 11), so it is skipped with the refusal that holds it and was never run
  * before the lift, in a scratch copy or anywhere else.
  *
- * Not here yet: his guess's E (plan §2.12) and the hemmed-in ranking (§2.14) join this file when the
- * second half builds them, as they join the engine's.
+ * His guess's E (plan §2.12; `feelMissOf`, with calibration's own frozen z literals) and the hemmed-in
+ * ranking (plan §2.14; `hemmedRankingOf`, AM-21's filed appeals as calibration's own literals) are tied
+ * the same way, each over its whole grid in the line form `s7Restated.ts`'s header states: E over every
+ * Pocket Feel 0 to 99 and every face 1 to 100 (10,000 lines), the ranking over what he feels (OUTSIDE,
+ * INSIDE) and decision making, Pocket Feel and Discipline each 0 to 99 (2,000,000 lines). Each asserts the
+ * literal `engine/test/feelDigest.test.ts` pins, with the short fixed string (the grid's first line) and the
+ * line count; no engine function is imported and no engine source is read.
  */
 import type { MatchEventEnvelope } from "@ff/contracts";
 import { describe, expect, it } from "vitest";
@@ -46,7 +51,7 @@ import { fnv1a } from "../src/pocket/golden.js";
 import { senseModifier } from "../src/pocket/m7Sight.js";
 import { playersOfSnapshot } from "../src/pocket/m6Contact.js";
 import { recordedStep7Targets, RECOMMENDED_FEEL_OPTIONS } from "../src/pocket/rules.js";
-import { fromNamedOnRoll, LOOK_GRID, lookAt, lookKeyOf, lookModifierOf, lookScheduleInputsOf, lookScheduleOf, type LookFrom } from "../src/pocket/s7Restated.js";
+import { FEEL_GRID, feelMissOf, fromNamedOnRoll, HEMMED_GRID, hemmedRankingOf, LOOK_GRID, lookAt, lookKeyOf, lookModifierOf, lookScheduleInputsOf, lookScheduleOf, type LookFrom } from "../src/pocket/s7Restated.js";
 import { readS7Play } from "../src/pocket/s7Stream.js";
 import { STEP7_AMENDMENTS_PIN } from "../src/pocket/step7.js";
 import { playsOf } from "../src/pocket/throwClass.js";
@@ -154,6 +159,92 @@ describe("ADR-089 step 7, plan §3.2: calibration's restated look margin and ban
     for (let awareness = 0; awareness <= 99; awareness++) {
       for (const trait of [false, true]) expect(lookModifierOf(awareness, trait), `${String(awareness)} ${String(trait)}`).toBe(senseModifier({ awareness, trait }));
     }
+  });
+});
+
+/** E's grid's text, one block of 100 faces a rating; returns the line count. */
+function guessGrid(chunk: (text: string) => void): number {
+  let lines = 0;
+  for (let pocketFeel = FEEL_GRID.pocketFeel.min; pocketFeel <= FEEL_GRID.pocketFeel.max; pocketFeel++) {
+    let block = "";
+    for (let face = FEEL_GRID.face.min; face <= FEEL_GRID.face.max; face++) {
+      block += `${String(pocketFeel)},${String(face)},${String(feelMissOf(pocketFeel, face))}\n`;
+      lines += 1;
+    }
+    chunk(block);
+  }
+  return lines;
+}
+/** Pinned: the literals `engine/test/feelDigest.test.ts` pins from the engine's `feel.ts` (MEASURED there). */
+const GUESS_GRID_DIGEST = "fnv1a:07b45097";
+const GUESS_GRID_LINES = 10_000;
+const GUESS_GRID_FIRST_LINE = "0,1,-85\n";
+const GUESS_GRID_FIRST_LINE_DIGEST = "fnv1a:b6389aa2";
+
+/** The hemmed-in ranking's grid's text, one block of 100 discipline ratings at a time; returns the line count. */
+function hemmedGrid(chunk: (text: string) => void): number {
+  let lines = 0;
+  const { min, max } = HEMMED_GRID.rating;
+  for (const felt of HEMMED_GRID.felt) {
+    for (let decisionMaking = min; decisionMaking <= max; decisionMaking++) {
+      for (let pocketFeel = min; pocketFeel <= max; pocketFeel++) {
+        let block = "";
+        for (let discipline = min; discipline <= max; discipline++) {
+          block += `${felt},${String(decisionMaking)},${String(pocketFeel)},${String(discipline)},${hemmedRankingOf(felt, { decisionMaking, pocketFeel, discipline }).join(",")}\n`;
+          lines += 1;
+        }
+        chunk(block);
+      }
+    }
+  }
+  return lines;
+}
+const HEMMED_GRID_DIGEST = "fnv1a:c1dba309";
+const HEMMED_GRID_LINES = 2_000_000;
+const HEMMED_GRID_FIRST_LINE = "OUTSIDE,0,0,0,THROWAWAY,DRILL,LANE\n";
+const HEMMED_GRID_FIRST_LINE_DIGEST = "fnv1a:b9f6e4bb";
+
+describe("ADR-089 step 7, plan §3.2: calibration's restated E and hemmed-in ranking meet the engine's pinned digests", () => {
+  it("E: the short fixed string, its first line, and the pinned digest and line count over the whole grid", () => {
+    expect(fnv1a(GUESS_GRID_FIRST_LINE)).toBe(GUESS_GRID_FIRST_LINE_DIGEST);
+    const f = new ChunkedFnv1a();
+    let first: string | undefined;
+    const lines = guessGrid((block) => {
+      first ??= block.slice(0, block.indexOf("\n") + 1);
+      f.feed(block);
+    });
+    expect(first).toBe(GUESS_GRID_FIRST_LINE);
+    expect(lines).toBe(GUESS_GRID_LINES);
+    expect(lines).toBe(100 * 100);
+    expect(f.digest()).toBe(GUESS_GRID_DIGEST);
+  });
+
+  it("E is a whole number, antisymmetric in the face, and its mean over the 100 faces is 0 at every rating", () => {
+    for (let pf = 0; pf <= 99; pf++) {
+      let sum = 0;
+      for (let face = 1; face <= 100; face++) {
+        const e = feelMissOf(pf, face);
+        expect(Number.isInteger(e)).toBe(true);
+        expect(Object.is(e, -0)).toBe(false);
+        expect(feelMissOf(pf, 101 - face) + e).toBe(0);
+        sum += e;
+      }
+      expect(sum).toBe(0);
+    }
+  });
+
+  it("the hemmed-in ranking: the short fixed string, its first line, and the pinned digest and line count over the whole grid", { timeout: 120_000 }, () => {
+    expect(fnv1a(HEMMED_GRID_FIRST_LINE)).toBe(HEMMED_GRID_FIRST_LINE_DIGEST);
+    const f = new ChunkedFnv1a();
+    let first: string | undefined;
+    const lines = hemmedGrid((block) => {
+      first ??= block.slice(0, block.indexOf("\n") + 1);
+      f.feed(block);
+    });
+    expect(first).toBe(HEMMED_GRID_FIRST_LINE);
+    expect(lines).toBe(HEMMED_GRID_LINES);
+    expect(lines).toBe(2 * 100 * 100 * 100);
+    expect(f.digest()).toBe(HEMMED_GRID_DIGEST);
   });
 });
 

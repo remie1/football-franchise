@@ -6,8 +6,12 @@
  * function a reader must recompute is restated here in calibration's own code, as `clocks.ts` restates
  * the engine's band lookup. This file holds the first half's two: the look margin and band (plan §2.1;
  * AM-4 `rule.margin`), which M7 by looks (`m7Sight.ts`, which re-exports them) and X3 (`s7X3.ts`) read,
- * and the look scheduler (AM-4 `rule.looks`), which X3 reads. His guess's E and the hemmed-in option
- * join this file when the second half builds them (plan §2.12, §2.14), each with its grid.
+ * and the look scheduler (AM-4 `rule.looks`), which X3 reads. The second half's two join them (plan
+ * §2.12, §2.14), each with its grid: his guess's E (`feelMissOf`, with its own frozen z literals, the
+ * same values as the engine's `FEEL_Z`, and AM-21's miss sizes), with the readers of his guess in whole
+ * tenths the hold row and the bail read (`guessTenthsOf`, `guessWithinOf`, `guessKeyOf`); and the
+ * hemmed-in option (`hemmedRankingOf`, AM-21's filed appeals as its own literals), which the rows
+ * read each `:hemmed` CHECK's option through (D-r).
  *
  * **The tie to the engine.** A function with a closed input grid is digested over its whole grid twice:
  * here, from these functions, by `test/pocketS7Parity.test.ts`, and in the engine, from its own
@@ -26,6 +30,16 @@
  * fastest. Each package carries its own copy of the hash, asserts the digest of one short fixed string
  * (the grid's first line), feeds the text to the hash in chunks, never whole, and pins its line count
  * beside its digest, so the two packages cannot pass on different tables.
+ *
+ * **E's grid** (`FEEL_GRID`; CHOSEN, plan §3.2): his Pocket Feel 0 to 99 and the face of the `:feel` die 1
+ * to 100, the last fastest; the output E, his miss in percent, a whole number, at AM-21's filed sizes (0.33
+ * at 30, 0.25 at 50, 0.10 at 70; one curve, so it is not written on the lines). A line reads `pocketFeel,
+ * face,E`, as `0,1,-85`; 100 x 100 = 10,000 lines. **The hemmed-in ranking's grid** (`HEMMED_GRID`; CHOSEN,
+ * plan §3.2): what he feels, OUTSIDE then INSIDE, and his decision making, Pocket Feel and Discipline each 0
+ * to 99, the last fastest; the output the three options in rank order, of which the `:hemmed` band takes
+ * the first, second or third. A line reads `felt,decisionMaking,pocketFeel,discipline,first,second,third`,
+ * as `OUTSIDE,0,0,0,THROWAWAY,DRILL,LANE`; 2 x 100 x 100 x 100 = 2,000,000 lines. Neither is read from the
+ * engine: this file's literals are its own, and each package pins the one digest literal in its own test.
  *
  * **The look margin and band's grid** (`LOOK_GRID`; CHOSEN, plan §3.2): his awareness 0 to 99, the
  * pocketAwareness trait `off` then `on`, the from-class FRONT, SIDE, BEHIND, his remaining time r10 0 to
@@ -514,3 +528,169 @@ export function lookScheduleOf(inputs: LookScheduleInputs, faceOf: FaceOf): Sche
   flushBeat();
   return out;
 }
+
+// --- his guess's E (AM-21 `guess`, `missSizes`; plan §2.12) -----------------------------------------------
+
+/** The faces of the guess's die, 1 to 100. */
+export const FEEL_FACES = 100;
+
+/**
+ * z for each face f, 1 to 100: the standard normal quantile of (f - 0.5) / 100, frozen as literals,
+ * calibration's own copy of the values the engine freezes (plan §2.12; each the double nearest the
+ * quantile, in the shortest text that reads back to it). Face f is at index f - 1; z of face 101 - f is
+ * exactly minus z of face f. The tie to the engine's table is E's digest over its grid, pinned in each
+ * package's own test, not a shared import.
+ */
+export const FEEL_Z: readonly number[] = Object.freeze([
+  -2.575829303548901, -2.1700903775845606, -1.9599639845400543, -1.8119106729525978, -1.6953977102721363,
+  -1.5981931399228175, -1.5141018876192838, -1.439531470938456, -1.3722038089987258, -1.3105791121681287,
+  -1.2535654384704507, -1.200358858030859, -1.150349380376008, -1.1030625561995975, -1.0581216176847767,
+  -1.0152220332170279, -0.9741138770593093, -0.9345892910734801, -0.8964733640019161, -0.8596173642419116,
+  -0.8238936303385573, -0.7891916526582223, -0.7554150263604693, -0.7224790519280626, -0.6903088239330339,
+  -0.6588376927361878, -0.6280060144375696, -0.5977601260424784, -0.5680514983389827, -0.5388360302784502,
+  -0.5100734569685947, -0.4817268495847303, -0.4537621901698794, -0.42614800784127815, -0.39885506564233675,
+  -0.37185608938507464, -0.3451255314704723, -0.31863936396437514, -0.2923748962268042, -0.266310613204095,
+  -0.24042603114230796, -0.2147015680017445, -0.1891184262727925, -0.16365848623314128, -0.13830420796140452,
+  -0.11303854064456513, -0.08784483789587173, -0.06270677794321379, -0.0376082876612559, -0.012533469508069264,
+  0.012533469508069264, 0.0376082876612559, 0.06270677794321379, 0.08784483789587173, 0.11303854064456513,
+  0.13830420796140452, 0.16365848623314128, 0.1891184262727925, 0.2147015680017445, 0.24042603114230796,
+  0.266310613204095, 0.2923748962268042, 0.31863936396437514, 0.3451255314704723, 0.37185608938507464,
+  0.39885506564233675, 0.42614800784127815, 0.4537621901698794, 0.4817268495847303, 0.5100734569685947,
+  0.5388360302784502, 0.5680514983389827, 0.5977601260424784, 0.6280060144375696, 0.6588376927361878,
+  0.6903088239330339, 0.7224790519280626, 0.7554150263604693, 0.7891916526582223, 0.8238936303385573,
+  0.8596173642419116, 0.8964733640019161, 0.9345892910734801, 0.9741138770593093, 1.0152220332170279,
+  1.0581216176847767, 1.1030625561995975, 1.150349380376008, 1.200358858030859, 1.2535654384704507,
+  1.3105791121681287, 1.3722038089987258, 1.439531470938456, 1.5141018876192838, 1.5981931399228175,
+  1.6953977102721363, 1.8119106729525978, 1.9599639845400543, 2.1700903775845606, 2.575829303548901,
+]);
+
+/** AM-21's miss sizes by Pocket Feel (CHOSEN, `missSizes`; the sizes read as the spread of his miss): 0.33 at 30, 0.25 at 50, 0.10 at 70. */
+export const FEEL_MISS_SIZES = Object.freeze({ at30: 0.33, at50: 0.25, at70: 0.1 });
+
+/**
+ * His miss size s by Pocket Feel: held at 0.33 at 30 and below and at 0.10 at 70 and above, straight lines
+ * between, each written `at30 + (at50 - at30) x (rating - 30) / 20` and `at50 + (at70 - at50) x (rating -
+ * 50) / 20`, in that order of operations (the engine writes the same, so the floats agree).
+ */
+export function feelSizeOf(pocketFeel: number, curve: { readonly at30: number; readonly at50: number; readonly at70: number } = FEEL_MISS_SIZES): number {
+  if (pocketFeel <= 30) return curve.at30;
+  if (pocketFeel < 50) return curve.at30 + ((curve.at50 - curve.at30) * (pocketFeel - 30)) / 20;
+  if (pocketFeel < 70) return curve.at50 + ((curve.at70 - curve.at50) * (pocketFeel - 50)) / 20;
+  return curve.at70;
+}
+
+/** Rounds to the nearest whole number, halves away from zero (never -0). */
+export function roundHalfAway(x: number): number {
+  const r = x < 0 ? -Math.round(-x) : Math.round(x);
+  return r === 0 ? 0 : r;
+}
+
+/** E, his miss in percent for one man, from his Pocket Feel and the `:feel` die's face 1 to 100: `roundHalfAway(100 x s x z)`, multiplied left to right. A whole number. */
+export function feelMissOf(pocketFeel: number, face: number, curve?: { readonly at30: number; readonly at50: number; readonly at70: number }): number {
+  const z = FEEL_Z[face - 1];
+  if (!Number.isInteger(face) || z === undefined) throw new Error(`feelMissOf: the guess's die shows ${String(face)}, not a face 1 to ${String(FEEL_FACES)}`);
+  return roundHalfAway(100 * feelSizeOf(pocketFeel, curve) * z);
+}
+
+/** P22's band for his miss: LONG above 0 (he thinks he has more time than he has), SHORT below 0, EXACT at 0. */
+export function feelBandOf(miss: number): "LONG" | "SHORT" | "EXACT" {
+  if (miss > 0) return "LONG";
+  return miss < 0 ? "SHORT" : "EXACT";
+}
+
+/** E's grid (CHOSEN, plan §3.2): Pocket Feel 0 to 99, then the face 1 to 100, the last fastest; 100 x 100 = 10,000 lines. */
+export const FEEL_GRID = Object.freeze({ pocketFeel: Object.freeze({ min: 0, max: 99 }), face: Object.freeze({ min: 1, max: FEEL_FACES }) });
+
+// --- his guess, read in whole tenths (plan §2.12), restated for the rows -------------------------------------
+
+/** AM-21's reading of the tick (`rule.answers.guessTick`): TO_THE_TENTH is the filed one (CHOSEN), AT_MOST_HALF the other. */
+export type GuessReading = "TO_THE_TENTH" | "AT_MOST_HALF";
+
+/** `floor(n / 100)` for a whole number n, exact for negative n too. */
+export function floorDiv100(n: number): number {
+  if (!Number.isInteger(n)) throw new Error(`floorDiv100: ${String(n)} is not a whole number`);
+  return (n - (((n % 100) + 100) % 100)) / 100;
+}
+
+/** t10 x (100 + E): his guess in hundredths of a tenth. A whole number. */
+export function guessProductOf(t10: number, miss: number): number {
+  return t10 * (100 + miss);
+}
+
+/** His guess in whole tenths, the nearest tenth, half up: g10 = floor((t10 x (100 + E) + 50) / 100). */
+export function guessTenthsOf(t10: number, miss: number): number {
+  return floorDiv100(guessProductOf(t10, miss) + 50);
+}
+
+/**
+ * Whether his guess is within `boundTenths` (the integer test, never a float): g10 <= bound under
+ * TO_THE_TENTH; t10 x (100 + E) <= 100 x bound under AT_MOST_HALF.
+ */
+export function guessWithinOf(reading: GuessReading, t10: number, miss: number, boundTenths: number): boolean {
+  return reading === "TO_THE_TENTH" ? guessTenthsOf(t10, miss) <= boundTenths : guessProductOf(t10, miss) <= 100 * boundTenths;
+}
+
+/** What orders men by his guess, the smallest first: g10 under TO_THE_TENTH, the product itself under AT_MOST_HALF. */
+export function guessKeyOf(reading: GuessReading, t10: number, miss: number): number {
+  return reading === "TO_THE_TENTH" ? guessTenthsOf(t10, miss) : guessProductOf(t10, miss);
+}
+
+// --- the hemmed-in option (AM-21 `hemmed`; plan §2.14, D-r) -----------------------------------------------
+
+/** The hemmed-in pick's four options. */
+export type HemmedOption = "THROWAWAY" | "LANE" | "DRILL" | "FORCE";
+/** What he feels at the hemmed-in pick: the `:box` CHECK's band, or INSIDE where none was drawn (the truth). */
+export type BoxFeelBand = "OUTSIDE" | "INSIDE";
+
+/** The ratings the hemmed-in ranking reads, each through the registry. */
+export interface HemmedRatings {
+  readonly decisionMaking: number;
+  readonly pocketFeel: number;
+  readonly discipline: number;
+}
+
+/**
+ * AM-21's filed appeals (CHOSEN, `hemmed`), calibration's own literals, each an `appealFrom` spec at
+ * urgency 0: a base and one rating term, `Math.round((rating - 70) / divisor)` (70 is `appealBaseline`).
+ * Feeling OUTSIDE: THROWAWAY 68 + decision making/4, LANE 55 + pocket feel/2, DRILL 38 + decision
+ * making/4; feeling INSIDE: DRILL 55 + decision making/2, LANE 55 + pocket feel/2, FORCE 35 - discipline/2
+ * (a divisor of -2). Each list is in the declared order, which breaks ties.
+ */
+export const HEMMED_APPEALS = Object.freeze({
+  baseline: 70,
+  OUTSIDE: Object.freeze([
+    Object.freeze({ option: "THROWAWAY" as const, base: 68, rating: "decisionMaking" as const, divisor: 4 }),
+    Object.freeze({ option: "LANE" as const, base: 55, rating: "pocketFeel" as const, divisor: 2 }),
+    Object.freeze({ option: "DRILL" as const, base: 38, rating: "decisionMaking" as const, divisor: 4 }),
+  ]),
+  INSIDE: Object.freeze([
+    Object.freeze({ option: "DRILL" as const, base: 55, rating: "decisionMaking" as const, divisor: 2 }),
+    Object.freeze({ option: "LANE" as const, base: 55, rating: "pocketFeel" as const, divisor: 2 }),
+    Object.freeze({ option: "FORCE" as const, base: 35, rating: "discipline" as const, divisor: -2 }),
+  ]),
+});
+
+/** One option's appeal at his ratings: the base plus `Math.round((rating - 70) / divisor)`. */
+export function hemmedAppealOf(spec: (typeof HEMMED_APPEALS.OUTSIDE)[number] | (typeof HEMMED_APPEALS.INSIDE)[number], ratings: HemmedRatings): number {
+  return spec.base + Math.round((ratings[spec.rating] - HEMMED_APPEALS.baseline) / spec.divisor);
+}
+
+/** His ranking at the hemmed-in pick, best first: the list for what he feels, sorted by appeal, ties in the declared order (a stable sort). No die. */
+export function hemmedRankingOf(felt: BoxFeelBand, ratings: HemmedRatings): readonly HemmedOption[] {
+  return HEMMED_APPEALS[felt]
+    .map((spec) => ({ option: spec.option, appeal: hemmedAppealOf(spec, ratings) }))
+    .sort((a, b) => b.appeal - a.appeal)
+    .map((x) => x.option);
+}
+
+/** The `:hemmed` band's rank in the list: SOUND the first option, RUSHED the second, PANICKED the third. */
+export const HEMMED_BAND_RANK = Object.freeze({ SOUND: 0, RUSHED: 1, PANICKED: 2 } as const);
+
+/** The option a `:hemmed` CHECK's band takes at his ratings and his feel, or `undefined` for a band that is none of the three. */
+export function hemmedOptionOf(band: string | undefined, felt: BoxFeelBand, ratings: HemmedRatings): HemmedOption | undefined {
+  const rank = band !== undefined && Object.hasOwn(HEMMED_BAND_RANK, band) ? (HEMMED_BAND_RANK as Readonly<Record<string, number>>)[band] : undefined;
+  return rank === undefined ? undefined : hemmedRankingOf(felt, ratings)[rank];
+}
+
+/** The hemmed-in ranking's grid (CHOSEN, plan §3.2): what he feels (OUTSIDE, then INSIDE), then decision making, Pocket Feel and Discipline each 0 to 99, the last fastest; 2 x 100 x 100 x 100 = 2,000,000 lines. */
+export const HEMMED_GRID = Object.freeze({ felt: Object.freeze(["OUTSIDE", "INSIDE"] as const), rating: Object.freeze({ min: 0, max: 99 }) });
