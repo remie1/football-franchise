@@ -11,7 +11,7 @@ const yr = (season: number, base: number, prorated: number): ContractYear => ({
   season, baseSalary: base, signingBonusProration: prorated, guarantees: { fullyGuaranteed: false }, capHit: base + prorated,
 });
 const man = (id: string, ovr: number): PlayerState => ({
-  bio: { id: playerId(id), displayName: id, position: "WR", age: 27, heightIn: 74, weightLb: 200 },
+  bio: { id: playerId(id), displayName: id, position: "WR", age: 27, heightIn: 74, weightLb: 200, draft: { year: 2021, round: 2, pick: 50 } },
   attributes: { kind: "true", values: { ovr }, traits: new Set() },
   condition: { stamina: 100, morale: 0 },
   personality: { needs: {}, type: "quiet" },
