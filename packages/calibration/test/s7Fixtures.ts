@@ -284,3 +284,48 @@ export function groundingCall(t: number, flagged: boolean): Body[] {
   if (flagged) call.push(ev("PENALTY", { kind: "INTENTIONAL_GROUNDING", player: "qb", team: "H", rollRef: hemmedLabel(t), freePlay: false, outcome: "ENFORCED" }));
   return call;
 }
+
+
+// --- the Orchestrator's rulings of 2026-12-16 (R1 to R7), constructed streams ---------------------------------------
+
+/** R1: a PUSH man whose beat tick is `beat` (his threat published on that tick) and a look on him on `lookAt`. */
+export function pushLookBody(beat: number, lookAt: number): Body[] {
+  const publish = threat7("de1", "TRAVELLING", beat + 1.5, { approach: "PUSH" });
+  return [...(beat > 0 ? [tickBody(beat)] : []), publish, tickBody(lookAt), look("de1", lookAt, "EARLY"), statusBody("CLEAN")];
+}
+const tickBody = (t: number): Body => ev("TICK", { tick: t });
+const statusBody = (s: string): Body => ev("POCKET_STATUS", { status: s });
+
+/** R4: one drill rep of a hemmed-in DRILL, whole (receiver and defender, a coverage rep's ratings, a band of the drill's), naming the `:hemmed` CHECK. */
+export function hemmedDrillRepWhole(receiver: string, t: number): Body {
+  return ev("CHECK", {
+    checkKind: "scramble_drill",
+    actors: [receiver, "dbx"],
+    roll: roll(`g:play:1/movement/${tl(t)}:drill:${receiver}`),
+    tier: "TIE",
+    band: "EVEN",
+    margin: 0,
+    testsAttrs: [String(registryAttr("routeRunning")), String(registryAttr("manCoverage"))],
+    rollRef: hemmedLabel(t),
+  });
+}
+
+/** R5: step 6's contained-then-spent play with an `:alarm` pick on the clean expiry's tick 3 (`withAlarm`), the alarm's own HOLD after it. */
+export function spentHoldWithAlarmBody(withAlarm: boolean): Body[] {
+  return [
+    ev("TICK", { tick: 1 }),
+    ev("POCKET_STATUS", { status: "CLEAN" }),
+    ev("TICK", { tick: 1.5 }),
+    ev("POCKET_STATUS", { status: "COLLAPSING" }),
+    check("pocket_movement", "g:play:1/movement/t1.5", { band: "SOUND", margin: 5 }),
+    check("scramble", "g:play:1/scramble/t1.5", { band: "CONTAINED", margin: -10 }),
+    ev("QB_DECISION", { choice: "HOLD", direction: "LEFT" }),
+    ev("TICK", { tick: 3 }),
+    ev("POCKET_STATUS", { status: "CLEAN" }),
+    ...(withAlarm ? [pick("alarm", "de1", 3)] : []),
+    ev("QB_DECISION", { choice: "HOLD" }),
+    ev("TICK", { tick: 3.5 }),
+    ev("POCKET_STATUS", { status: "CLEAN" }),
+    ev("THROW", { target: "wr1", throwType: "BULLET", accuracyTier: "SUCCESS" }),
+  ];
+}

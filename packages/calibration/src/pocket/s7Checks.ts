@@ -16,7 +16,7 @@
  *    three); a fault is a build fault, never waived;
  *  - **S-33**: step 6's S-11, S-15 and S-20 restated under `pocket-1.s7` for the arms that carry the
  *    hemmed-in pick (`S33_REPLACES`): on those arms the step-6 fold's own reading of the three is set
- *    aside and the restated ones (`S-33.11`, `S-33.15`, `S-33.20`) stand in their place, since the
+ *    aside and the restated ones (`S-33.11`, `S-33.15`, `S-33.20`; and `S-33.17` for S-17 on the arms with the slide, ruling R6) stand in their place, since the
  *    hemmed-in pick's second escape, its wrong throwaway and its spent case are what the originals
  *    forbid; on every other step-7 arm the three run as built;
  *  - **S-25** (`s7.stepUpSack`) counts the plays that end in a sack after a step-up, split by the
@@ -51,7 +51,7 @@ import { emptyX3Fold, foldX3Game, type X3Arm, type X3Fold } from "./s7X3.js";
 import { escapeBandOutcomeOf, escapeRollSpendsS6, outsOf } from "./s6Stream.js";
 import { emptyStep6LeagueFolds, finishStep6League, foldStep6Game, indexed, startingQuarterbacks, thirdsByMobility, type FaultList, type Step6FoldOptions, type Step6Game, type Step6LeagueFolds } from "./s6Checks.js";
 import type { S5Dropback } from "./s5Stream.js";
-import { feelOf, gradeAt, readS7Play, registeredAt, registeredBy, registrationOf, type S7Play } from "./s7Stream.js";
+import { feelOf, gradeAt, pushWindowTickOf, readS7Play, registeredAt, registeredBy, registrationOf, type S7Play } from "./s7Stream.js";
 import { guessWithinOf } from "./s7Restated.js";
 import { playsOf, readDropback, type Dropback, type ThrowClassifier } from "./throwClass.js";
 
@@ -71,13 +71,14 @@ export const S7_PROOFS = Object.freeze({
   "S-32": { clause: undefined, what: "AM-21's structural list: one :feel a registered man a play naming his registering look, none at the truth; one :box and one :hemmed a play at most, no :box without a :hemmed, the :hemmed naming its tick's :box and none otherwise, none while he scrambles or after a won escape; the recomputed hemmed-in option equals the stream's; no :drill outside a won escape or a DRILL pick; no grounding at the truth or on a pick felt INSIDE; under CALL every FOUL, official_sees and flag names its :hemmed CHECK, under COUNT no FOUL" },
   "S-33.11": { clause: undefined, what: "S-11 restated under pocket-1.s7: at most two escapes a play, two only after a LANE or FORCE pick (arms with the hemmed-in pick)" },
   "S-33.15": { clause: undefined, what: "S-15 restated under pocket-1.s7: the hemmed-in throwaway writes POCKET_DURESS naming its :hemmed CHECK with outsideTackleBox false, and no :hemmed follows a won escape (arms with the hemmed-in pick)" },
+  "S-33.17": { clause: undefined, what: "S-17 restated under pocket-1.s7 (Orchestrator ruling 2026-12-16, R6): a side-naming decision is an escape roll's first decision (ESCAPED a SCRAMBLE, CONTAINED a HOLD, as step 6 reads it) or a SLIDE_POCKET whose direction is LEFT or RIGHT; a slide with no side, or any other side-naming choice, is a fault (arms with the slide)" },
   "S-33.20": { clause: undefined, what: "S-20 restated under pocket-1.s7: a spent-case clean expiry takes the hemmed-in pick, never a bare HOLD (arms with the hemmed-in pick)" },
 } as const satisfies Readonly<Record<string, { readonly clause: string | undefined; readonly what: string }>>);
 export type S7ProofId = keyof typeof S7_PROOFS;
 export const S7_PROOF_IDS = Object.keys(S7_PROOFS) as readonly S7ProofId[];
 
 /** Step 6's proofs that S-33 restates, and the restated proof that replaces each on an arm with the hemmed-in pick. */
-export const S33_REPLACES = Object.freeze({ "S-11": "S-33.11", "S-15": "S-33.15", "S-20": "S-33.20" } as const);
+export const S33_REPLACES = Object.freeze({ "S-11": "S-33.11", "S-11c": "S-33.11", "S-15": "S-33.15", "S-17": "S-33.17", "S-20": "S-33.20" } as const);
 
 /** The sight parts each proof binds (an arm with the part is read for the part's rule, one without for the absence of its records). */
 export const S7_PROOF_PARTS = Object.freeze({
@@ -103,6 +104,7 @@ export function s7ProofBinds(tunables: Tunables): Readonly<Record<S7ProofId, boo
     "S-32": feel !== undefined,
     "S-33.11": hemmed,
     "S-33.15": hemmed,
+    "S-33.17": sight?.slide !== undefined,
     "S-33.20": hemmed,
   };
 }
@@ -236,8 +238,19 @@ function threatBefore(s7: S7Play, rusher: string, index: number): S7Play["threat
   return found;
 }
 
-/** AM-4's roll audit (S-21), all six items, on one play. */
-export function rollAuditProblems(s7: S7Play): readonly string[] {
+/**
+ * AM-4's roll audit (S-21), all six items, on one play.
+ *
+ * Orchestrator ruling 2026-12-16 (R1), a CHOSEN reading of a structural check and not a game rule: a look
+ * on a PUSH man is not a fault when his push window reports no tick, because plan §2.1 CHOSEN says "a
+ * PUSH man whose window reports no tick is looked for at his creation like any other man". The engine's
+ * rule (`resolve/beatClock.ts` `pushWindowTicks`, `sim/sight.ts` `pushRegistrationTick`) is restated by
+ * `pushWindowTickOf` (`s7Stream.ts`): the window's gaining and beaten ticks (the beat tick less the
+ * window's length, and less one step) each dropped before the play's first tick, so a beat tick below 1.0
+ * (the first tick being 0.5) reports none. With `tunables` absent the window is not read and every look
+ * on a PUSH man is a fault, as before.
+ */
+export function rollAuditProblems(s7: S7Play, tunables?: Tunables): readonly string[] {
   const out: string[] = [];
   const labels = new Set<string>();
   const perTick = new Set<string>();
@@ -255,7 +268,11 @@ export function rollAuditProblems(s7: S7Play): readonly string[] {
     if (t !== undefined && (t.state === "ARRIVED" || look.tick >= t.etaTick - TOL) && t.state !== "DELAYED" && look.tick >= t.etaTick - TOL) out.push(`${where}: a look on or after his arrival (eta ${t.etaTick.toFixed(1)})`);
     if (s7.pursuitIndex !== undefined && look.index > s7.pursuitIndex) out.push(`${where}: a look while he scrambles`);
     if (t?.approach === "BLOCKED") out.push(`${where}: a look for a BLOCKED man`);
-    if (t?.approach === "PUSH") out.push(`${where}: a die for a PUSH man`);
+    if (t?.approach === "PUSH") {
+      const first = s7.threats.find((x) => x.rusher === look.rusher);
+      const reportsNoTick = tunables !== undefined && first !== undefined && pushWindowTickOf(first, tunables) === undefined;
+      if (!reportsNoTick) out.push(`${where}: a die for a PUSH man`);
+    }
   }
   return out;
 }
@@ -265,7 +282,7 @@ function checkFirstHalf(L: Step7LeagueFolds, tunables: Tunables, d: Dropback, s7
   const where = (extra: string): string => `${s7.playId}: ${extra}`;
   if (bound["S-21"]) {
     read(L, "S-21");
-    for (const p of rollAuditProblems(s7)) fault(L, "S-21", p);
+    for (const p of rollAuditProblems(s7, tunables)) fault(L, "S-21", p);
   } else if (s7.looks.length > 0) {
     read(L, "S-21");
     fault(L, "S-21", where("a pocket_sense CHECK on an arm with no registration"));
@@ -344,6 +361,24 @@ function checkSecondHalf(L: Step7LeagueFolds, tunables: Tunables, s7: S7Play, bo
   const where = (extra: string): string => `${s7.playId}: ${extra}`;
   const feelBlock = tunables.pocket.feel;
   const atTruth = feelBlock === undefined || feelBlock.guess === "TRUTH";
+  // S-33.17 (Orchestrator ruling 2026-12-16, R6; plan §2.5, P11, P14): on an arm with the slide, a side-naming decision is
+  // either an escape roll's first decision (as step 6's S-17 reads it, the escape's own SCRAMBLE or HOLD) or a QB_DECISION
+  // SLIDE_POCKET whose direction is LEFT or RIGHT; a slide with no side is a fault, and any other side-naming choice is a fault.
+  if (bound["S-33.17"]) {
+    read(L, "S-33.17");
+    const firsts = new Set<number>();
+    for (const e of s7.escapes) {
+      const first = s7.decisions.find((x) => x.index > e.index && same(x.tick, e.tick));
+      if (first !== undefined) firsts.add(first.index);
+    }
+    for (const x of s7.decisions) {
+      const sided = x.direction !== undefined;
+      const at = `${s7.playId} t${String(x.tick)}`;
+      if (x.choice === "SLIDE_POCKET") {
+        if (x.direction !== "LEFT" && x.direction !== "RIGHT") fault(L, "S-33.17", `${at}: a SLIDE_POCKET with side ${String(x.direction)}, not LEFT or RIGHT`);
+      } else if (sided && !firsts.has(x.index)) fault(L, "S-33.17", `${at}: a ${x.choice} decision names a side, and it is neither a roll's first decision nor a slide`);
+    }
+  }
   read(L, "S-32");
   if (!bound["S-32"]) {
     if (s7.feels.length + s7.boxes.length + s7.hemmed.length + s7.fouls.length > 0) fault(L, "S-32", where("a second-half record on an arm without the feel block"));
@@ -420,7 +455,9 @@ function checkSecondHalf(L: Step7LeagueFolds, tunables: Tunables, s7: S7Play, bo
   // S-33.20: the spent case takes the hemmed-in pick.
   if (bound["S-33.20"] && x5 !== undefined) {
     read(L, "S-33.20");
-    if (x5.cleanExpiries.some((c) => c.outcome === "HOLD") && s7.hemmed.length === 0 && s7.escapes.length > 0) fault(L, "S-33.20", where("a spent-case clean expiry that ran a bare HOLD, with no hemmed-in pick on the play"));
+    // Orchestrator ruling 2026-12-16 (R5): a tick that carries an `:alarm` pick is skipped (plan §2 item 6, tick order: the alarm picks come before the clean pick and an alarm HOLD, move or throwaway ends the tick; plan §2.3 expects free runners' alarms on CLEAN ticks).
+    const alarmTicks = new Set(s7.picks.filter((p) => p.kind === "alarm").map((p) => p.tick.toFixed(1)));
+    if (x5.cleanExpiries.some((c) => c.outcome === "HOLD" && !alarmTicks.has(c.tick.toFixed(1))) && s7.hemmed.length === 0 && s7.escapes.length > 0) fault(L, "S-33.20", where("a spent-case clean expiry that ran a bare HOLD, with no hemmed-in pick on the play"));
   }
 }
 
@@ -429,6 +466,27 @@ export function checkStep7Play(L: Step7LeagueFolds, tunables: Tunables, d: Dropb
   const bound = s7ProofBinds(tunables);
   checkFirstHalf(L, tunables, d, s7, bound, o.x5?.floorSeconds ?? 0);
   checkSecondHalf(L, tunables, s7, bound, o.ratings, o.x5);
+}
+
+/**
+ * On an arm with the hemmed-in pick S-11, S-11c, S-15 and S-20 are read as S-33 restates them, and S-17 on an
+ * arm with the slide: step 6's own reading of each is set aside (Orchestrator ruling 2026-12-16, R3: S-33.11
+ * replaces S-11c as well as S-11, because on the hemmed-in arms a LANE or FORCE escape is his second of the
+ * play, plan §2.14; R6: S-33.17 replaces S-17 on the arms with the slide, plan §2.5, P11, P14).
+ */
+export function applyS33Replacements(L: Step7LeagueFolds, bound: Readonly<Record<S7ProofId, boolean>>): void {
+  for (const [old, restated] of Object.entries(S33_REPLACES)) {
+    if (bound[restated as S7ProofId]) L.s6.faults[old] = { n: 0, first: [] };
+  }
+}
+
+/**
+ * The index of a game's first hemmed-in pick: the first CHECK whose roll's `rngLabel` (the field is
+ * `roll.rngLabel`, not `roll.label`: Orchestrator ruling 2026-12-16, R2) ends `:hemmed`, or `null` when none.
+ */
+export function firstHemmedIndexOf(events: readonly MatchEventEnvelope[]): number | null {
+  const i = events.findIndex((e) => e.event.type === "CHECK" && String(((e.event as { payload?: { roll?: { rngLabel?: unknown } } }).payload?.roll?.rngLabel) ?? "").endsWith(":hemmed"));
+  return i < 0 ? null : i;
 }
 
 /**
@@ -468,22 +526,14 @@ export function foldStep7Game(L: Step7LeagueFolds, live: Step7LiveState, game: S
     checkStep7Play(L, tunables, d, s7, { ratings, ...(byPlay.get(d.playId) === undefined ? {} : { x5: byPlay.get(d.playId)! }) });
     for (const [name, n] of [["looks", s7.looks.length], ["feels", s7.feels.length], ["boxes", s7.boxes.length], ["hemmed", s7.hemmed.length], ["fouls", s7.fouls.length], ["dodges", s7.dodges.length], ["slides", s7.decisions.filter((x) => x.choice === "SLIDE_POCKET").length]] as const) bump(L.counts, name, n);
   }
-  // On an arm with the hemmed-in pick S-11, S-15 and S-20 are read as S-33 restates them.
-  for (const [old, restated] of Object.entries(S33_REPLACES)) {
-    if (bound[restated as S7ProofId]) {
-      L.s6.faults[old] = { n: 0, first: [] };
-    }
-  }
+  applyS33Replacements(L, bound);
   // The equality digests.
   if (opts.equality !== undefined) {
     const eq = (L.equality ??= { games: [], eventHashes: null, prefix: null, fouls: 0 });
     eq.games.push(gameDigest(game.events, S7_EQUALITY_STRIP));
     if (opts.equality === "J0") (eq.eventHashes ??= []).push(eventHashesOf(game.events));
     if (opts.equality === "JFT") {
-      let at: number | null = null;
-      game.events.forEach((e, i) => {
-        if (at === null && e.event.type === "CHECK" && String(((e.event as { payload?: { roll?: { label?: unknown } } }).payload?.roll?.label) ?? "").endsWith(":hemmed")) at = i;
-      });
+      const at = firstHemmedIndexOf(game.events);
       const upTo = at === null ? game.events : game.events.slice(0, at);
       const slices = playsOf(upTo);
       eq.fouls += game.events.filter((e) => e.event.type === "FOUL").length;

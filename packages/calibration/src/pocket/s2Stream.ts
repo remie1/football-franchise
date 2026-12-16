@@ -97,7 +97,7 @@ import { cleanCountAt, cleanPocketOf, firstReadRouteOf, isCleanPickLabel, restat
 import type { ThrowClass } from "./constructs.js";
 import { registryAttr } from "./freeRun.js";
 import { contactChoiceLiftsBar, isDeadlinePickLabel, OUT_OF_POCKET, outsOf, spentRollsBefore, throwawayLegalAt } from "./s6Stream.js";
-import { liveBefore, perRusherPickOf, readS7Play, s7ThreatPartsAt, type PerRusherPick, type S7Play } from "./s7Stream.js";
+import { isHemmedLabel, liveBefore, perRusherPickOf, readS7Play, s7ThreatPartsAt, type PerRusherPick, type S7Play } from "./s7Stream.js";
 import { emptyM2StreamFold, foldM2StreamGame, forcingRuleOf, m2StreamSummary, type M2ForcingRule, type M2StreamFold } from "./m2ForcingSource.js";
 import { playersOfSnapshot } from "./m6Contact.js";
 import { emptyGuardFold, foldGuardGame } from "./step0.js";
@@ -235,14 +235,14 @@ export interface S2Play {
    * `<rusherId>:alarm` or `<rusherId>:contact` (the alarm's pick on a tick that is not forced, or the
    * contact choice's at the contact site, ADR-089 step 7): neither is must act's pick.
    */
-  readonly movements: readonly (At & { readonly clean: boolean; readonly deadline?: true; readonly perRusher?: PerRusherPick })[];
+  readonly movements: readonly (At & { readonly clean: boolean; readonly deadline?: true; readonly perRusher?: PerRusherPick; readonly hemmed?: true })[];
   /** `QB_DECISION` STEP_UPs (a forced or a clean climb). */
   readonly stepUps: readonly At[];
   /** The first read's route as run (`PLAY_START`), which step 5a's drop floor reads. */
   readonly firstRead: FirstReadRoute | undefined;
   readonly reads: readonly (At & { readonly kind: ReadKind })[];
   /** `perRusher` (present only on a step-7 stream) when its `rollRef` names an `:alarm` or a `:contact` pick: the alarm's or the contact choice's throwaway, not must act's. */
-  readonly throwaways: readonly (At & { readonly cause: string; readonly perRusher?: PerRusherPick })[];
+  readonly throwaways: readonly (At & { readonly cause: string; readonly perRusher?: PerRusherPick; readonly hemmed?: true })[];
   readonly throws: readonly At[];
   /** `QB_DECISION` HOLDs (the closing HOLD, a STAND_IN or a contained escape, or a scramble's). */
   readonly holds: readonly At[];
@@ -328,7 +328,7 @@ export function readS2Play(playId: string, events: readonly MatchEventEnvelope[]
         if (event.payload.checkKind === "pocket_movement") {
           const label = event.payload.roll.rngLabel;
           const perRusher = perRusherPickOf(label);
-          movements.push({ ...at, clean: isCleanPickLabel(label), ...(isDeadlinePickLabel(label) ? { deadline: true as const } : {}), ...(perRusher === undefined ? {} : { perRusher }) });
+          movements.push({ ...at, clean: isCleanPickLabel(label), ...(isDeadlinePickLabel(label) ? { deadline: true as const } : {}), ...(perRusher === undefined ? {} : { perRusher }), ...(isHemmedLabel(label) ? { hemmed: true as const } : {}) });
         }
         return;
       case "QB_READ":
@@ -338,7 +338,7 @@ export function readS2Play(playId: string, events: readonly MatchEventEnvelope[]
         {
           const ref = (event.payload as { readonly rollRef?: unknown }).rollRef;
           const perRusher = typeof ref === "string" ? perRusherPickOf(ref) : undefined;
-          throwaways.push({ ...at, cause: event.payload.cause, ...(perRusher === undefined ? {} : { perRusher }) });
+          throwaways.push({ ...at, cause: event.payload.cause, ...(perRusher === undefined ? {} : { perRusher }), ...(typeof ref === "string" && isHemmedLabel(ref) ? { hemmed: true as const } : {}) });
         }
         return;
       case "THROW":
@@ -573,11 +573,15 @@ export function forcedActsOf(play: S2Play, tunables: Tunables): readonly (At & {
     if (m.deadline === true) continue;
     // ADR-089 step 7: the alarm's pick and the contact choice's are not must act's (a step-7 stream only).
     if (m.perRusher !== undefined) continue;
+    // Orchestrator ruling 2026-12-16 (R7): the hemmed-in pick (`:hemmed`) is not must act's either (a step-7 stream only; plan §2.14: it is its own pick on the arms with the hemmed-in rule).
+    if (m.hemmed === true) continue;
     if (block === undefined || !m.clean) acts.push({ index: m.index, tick: m.tick, afterPursuit: m.afterPursuit, kind: "MOVEMENT" });
   }
   for (const t of play.throwaways) {
     // ADR-089 step 7: a throwaway the alarm's pick or the contact choice made (with a hand on him) is not must act's.
     if (t.perRusher !== undefined) continue;
+    // Orchestrator ruling 2026-12-16 (R7): a hemmed-in THROWAWAY (its rollRef names a `:hemmed` pick) is not read as a forced act.
+    if (t.hemmed === true) continue;
     if (t.cause === "POCKET_DURESS") acts.push({ ...t, kind: "POCKET_DURESS" });
     else if (t.cause === "CLOCK_EXPIRED") acts.push({ ...t, kind: "CLOCK_EXPIRED" });
     else if (t.cause === OUT_OF_POCKET) continue; // P9: an act after pursuit, out of the pocket, so no forced act

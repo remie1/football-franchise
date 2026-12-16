@@ -27,9 +27,9 @@ function run(body: readonly Body[], tunables = J0) {
 const faultsOf = (L: ReturnType<typeof emptyStep7LeagueFolds>, id: string): number => L.faults[id]?.n ?? 0;
 
 describe("ADR-089 step 7: the proofs' table", () => {
-  it("lists S-21 to S-27, S-32 and S-33's three, and S-33 replaces step 6's S-11, S-15 and S-20", () => {
-    expect(S7_PROOF_IDS).toEqual(["S-21", "S-23", "S-24", "S-25", "S-26", "S-27", "S-32", "S-33.11", "S-33.15", "S-33.20"]);
-    expect(S33_REPLACES).toEqual({ "S-11": "S-33.11", "S-15": "S-33.15", "S-20": "S-33.20" });
+  it("lists S-21 to S-27, S-32 and S-33's four, and S-33 replaces step 6's S-11, S-11c, S-15, S-17 and S-20", () => {
+    expect(S7_PROOF_IDS).toEqual(["S-21", "S-23", "S-24", "S-25", "S-26", "S-27", "S-32", "S-33.11", "S-33.15", "S-33.17", "S-33.20"]);
+    expect(S33_REPLACES).toEqual({ "S-11": "S-33.11", "S-11c": "S-33.11", "S-15": "S-33.15", "S-17": "S-33.17", "S-20": "S-33.20" });
   });
 
   it("binds each proof to the arms that carry its part", () => {

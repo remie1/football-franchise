@@ -52,7 +52,7 @@ import { rowPocketOf, type RowPocket } from "./rows.js";
 import type { S5CleanExpiry, S5Dropback } from "./s5Stream.js";
 import { emptyS6RowsFold, foldS6RowsDropback, type S6RowsFold, type ThirdOf } from "./s6Rows.js";
 import { isDeadlinePickLabel, OUT_OF_POCKET, outsOf, readS6Play, SCRAMBLE_DRILL_KIND, throwawayLegalAt, type OutsTunables, type S6Play } from "./s6Stream.js";
-import { readS7Play, registeredAt, registrationRolls } from "./s7Stream.js";
+import { isHemmedLabel, readS7Play, registeredAt, registrationRolls } from "./s7Stream.js";
 import { isAimed, playsOf, readDropback, type Dropback, type ThrowClassifier } from "./throwClass.js";
 
 const TOL = 1e-9;
@@ -510,13 +510,20 @@ export function checkS6Play(L: Step6LeagueFolds, tunables: Tunables, d: Dropback
       const attrs = Array.isArray(x.payload["testsAttrs"]) ? (x.payload["testsAttrs"] as readonly unknown[]).map(String) : [];
       const label = rngLabelOf(x) ?? "";
       const at = `${where} t${String(x.tick)} ${label}`;
-      if (roll === undefined || rollOutcome !== "ESCAPED") fault(L, "S-16", `${at}: a drill CHECK with no ESCAPED roll before it on its tick`);
+      // Orchestrator ruling 2026-12-16 (R4), a CHOSEN reading of a structural check and not a game rule: on an arm with the hemmed-in pick
+      // (`pocket.feel.hemmed`, step 7 only) a drill CHECK whose rollRef is a `:hemmed` CHECK is allowed (plan §2.14: "no :drill outside an
+      // escape won or a DRILL pick"); step 7's S-32 reads that the :hemmed it names is a DRILL pick.
+      const hemmedRef = tunables.pocket.feel?.hemmed !== undefined && typeof x.payload["rollRef"] === "string" && isHemmedLabel(x.payload["rollRef"]) && xs.some((r) => r.index < x.index && same(r.tick, x.tick) && checkKindOf(r) === "pocket_movement" && rngLabelOf(r) === x.payload["rollRef"]);
+      if (hemmedRef) {
+        // allowed: the roll it names is the hemmed-in pick, not an escape roll
+      }
+      else if (roll === undefined || rollOutcome !== "ESCAPED") fault(L, "S-16", `${at}: a drill CHECK with no ESCAPED roll before it on its tick`);
       else if (x.payload["rollRef"] !== rollRef) fault(L, "S-16", `${at}: a drill CHECK naming ${String(x.payload["rollRef"])}, not its roll ${String(rollRef)}`);
       if (actors.length !== 2) fault(L, "S-16", `${at}: a drill CHECK with ${String(actors.length)} actors, not the receiver and his defender`);
       else if (!label.endsWith(`:drill:${actors[0]!}`)) fault(L, "S-16", `${at}: a drill label that does not end with its receiver ${actors[0]!}`);
       if (!attrs.includes(String(route)) || !(attrs.includes(String(man)) || attrs.includes(String(zone)))) fault(L, "S-16", `${at}: a drill CHECK whose ratings are not a coverage rep's (${attrs.join(", ")})`);
       if (!DRILL_BANDS.includes(String(x.payload["band"]))) fault(L, "S-16", `${at}: a drill band ${String(x.payload["band"])}`);
-      const key = rollRef ?? "?";
+      const key = hemmedRef ? String(x.payload["rollRef"]) : (rollRef ?? "?");
       const men = seen.get(key) ?? new Set<string>();
       if (actors[0] !== undefined && men.has(actors[0])) fault(L, "S-16", `${at}: a second drill for ${actors[0]} on one escape`);
       if (actors[0] !== undefined) men.add(actors[0]);
@@ -627,6 +634,10 @@ export function checkS6Play(L: Step6LeagueFolds, tunables: Tunables, d: Dropback
       const rollsBefore = s6.escapes.filter((r) => r.index < atIndex).length;
       const pick = x5.picks.find((p) => same(p.tick, e.tick));
       const at = `${where} t${String(e.tick)}`;
+      // Orchestrator ruling 2026-12-16 (R5), a CHOSEN reading of a structural check and not a game rule: a tick that carries an `:alarm` pick is
+      // skipped (plan §2 item 6, tick order: the alarm picks come before the clean pick, and an alarm HOLD, move or throwaway ends the tick; plan
+      // §2.3 expects free runners' alarms on CLEAN ticks). Only a tree with the alarm (`pocket.sight.alarm`, step 7) has one.
+      if (tunables.pocket.sight?.alarm !== undefined && xs.some((p) => same(p.tick, e.tick) && checkKindOf(p) === "pocket_movement" && (rngLabelOf(p) ?? "").endsWith(":alarm"))) continue;
       if (spentBefore < cap.maxPerPlay) {
         if (breakOut && (e.outcome === "HOLD" || e.outcome === "THROWAWAY")) fault(L, "S-20", `${at}: a ${e.outcome} on a clean expiry with his escape open`);
         continue;
