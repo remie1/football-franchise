@@ -76,6 +76,7 @@ import {
   pocketStepOf,
   POCKET_1_S7_DIGEST,
   POCKET_1_S7_LOOK_TARGET,
+  POCKET_1_S7_ONE_ROLL_TARGET,
   POCKET_1_S7_REFUSAL,
   POCKET_1_S7_RULES,
   readsStep6Facts,
@@ -353,7 +354,8 @@ describe("step 7's arm ids, named and inert (plan §3.1 item 2, §5, §13.2)", (
       for (const s of others) expect(isRunIdOf(s, id), `${id} at ${String(s)}`).toBe(false);
       // Defined since K1 (pocketStep7Arms.test.ts reads each refusal's words): refused, or built only by the step-7 harness's builder.
       const refusal = step7ArmRefusal(id);
-      expect(refusal === undefined, id).toBe(["J2", "J3", "J4", "J5", "J6", "J7", "JBH", "JBPH"].includes(id));
+      // Since the bundle commit (the look target 50 and J10's 37 in the overlays) only J10 (P13r and P21r, held) and JF10 and JF11 (played under two judgments only) are refused.
+      expect(refusal === undefined, id).toBe(!["J10", "JF10", "JF11"].includes(id));
       if (refusal !== undefined) {
         expect(refusal.startsWith(`${id} is one of step 7's arms, defined in this build (ADR-089 step 7, plan §5), `), id).toBe(true);
         expect(refusal.endsWith("; nothing plays it before step 7's gate opens (step7.ts, plan §10.3)"), id).toBe(true);
@@ -549,14 +551,16 @@ describe("step 7's gate in this build (plan §10.3), refusing before anything pl
     // The lift put the first and second halves' petitions in; the one roll's two (P13r, P21r) are still out.
     expect(st.petitionsOut).toEqual([]);
     expect(st.oneRollOut).toEqual(["P13r", "P21r"]);
-    expect(st.bundleAnswers).toBeUndefined();
+    // The bundle is built since the bundle commit (the look target is in the overlays), on AM-21's recommended answers.
+    expect(st.bundleAnswers).toEqual({ guessTick: "TO_THE_TENTH", boxRating: "POCKET_FEEL", grounding: "CALL" });
     expect(st.s7Digest).toBeUndefined();
   });
 
-  it("since FL3 waits on item 5 (the bundle) and item 6 (the recorded name) alone, each by name: items 1 to 4 hold, AM-15 to AM-21 are read from the file, and the one roll's petitions hold J10 by name, not the gate", () => {
-    // AM-20 and AM-21 are filed and the view pinned (FL3); the one roll's P13r and P21r hold J10 alone
-    // (the Orchestrator's ruling of 2026-12-16), so the gate does not name them.
-    const waits = [BUNDLE_WAIT, RECORD_WAIT];
+  it("since the bundle commit waits on item 6 (the recorded name) alone: items 1 to 5 hold, AM-15 to AM-21 are read from the file, and the one roll's petitions hold J10 by name, not the gate", () => {
+    // AM-20 and AM-21 are filed and the view pinned (FL3); the look target is in the overlays (the bundle
+    // commit), so item 5 holds; the one roll's P13r and P21r hold J10 alone (the Orchestrator's ruling of
+    // 2026-12-16), so the gate does not name them.
+    const waits = [RECORD_WAIT];
     expect(step7GateWaits(st)).toEqual(waits);
     expect(step7GateRefusal(st)).toBe(refusalOf(waits));
   });
@@ -744,22 +748,27 @@ describe("step 7's gate on synthetic states (plan §10.3): it opens only when al
     expect(step7GateRefusal({ ...OPEN, oneRollOut: ["P13r", "P21r"] })).toBeUndefined();
   });
 
-  it("an open gate logs that it is open, the preflight holds since FL3, and the arms' build refuses while the look target is unmeasured in the overlays: nothing plays and no cache is made, for the arms and for --digests", async () => {
-    // Called only while the bundle cannot be built: once the look target is in the overlays this would
-    // play arms, so the test stops here then (the bundle's commit rewrites it).
-    expect(POCKET_1_S7_LOOK_TARGET).toBeUndefined();
-    if (POCKET_1_S7_LOOK_TARGET !== undefined) return;
-    const lines: string[] = [];
-    const log = (line: string): void => {
-      lines.push(line);
-    };
+  it("an open gate logs that it is open and the preflight holds; the arms' bundle builds on the recorded look target (50) and J10's (37), so the test stops at the stamp line, before anything plays: no cache or file is made, for the arms and for --digests", async () => {
+    // Since the bundle commit the look target is in the overlays, so an open gate would play arms: the log
+    // seam throws at the fingerprint line, which comes after the gate's line and the preflight and before
+    // any play, and the test reads what was logged until then.
+    expect(POCKET_1_S7_LOOK_TARGET).toBe(50);
+    expect(POCKET_1_S7_ONE_ROLL_TARGET).toBe(37);
+    const STOP = "stop before any play";
     const cache = join(scratch, "cache-open");
-    await expect(step7Command(parseStep7Args(["--step", "7", "--cache", cache]), log, OPEN)).rejects.toThrow(/POCKET_1_S7_LOOK_TARGET is unset/);
-    await expect(step7Command(parseStep7Args(["--step", "7", "--digests", "--out", join(scratch, "open-d.json")]), log, OPEN)).rejects.toThrow(/POCKET_1_S7_LOOK_TARGET is unset/);
-    // Since FL3 the preflight holds, so each logs its stamp line after the gate's before the build refuses.
-    expect(lines.filter((l) => !l.startsWith("pocket step 7: fingerprint "))).toEqual(["ADR-089 step 7: the arms: the gate is open", "ADR-089 step 7: --digests: the gate is open"]);
-    expect(lines).toHaveLength(4);
-    expect(existsSync(cache) || existsSync(join(scratch, "open-d.json"))).toBe(false);
+    const outFile = join(scratch, "open-d.json");
+    const run = async (argv: readonly string[]): Promise<string[]> => {
+      const lines: string[] = [];
+      const log = (line: string): void => {
+        lines.push(line);
+        if (line.startsWith("pocket step 7: fingerprint ")) throw new Error(STOP);
+      };
+      await expect(step7Command(parseStep7Args(argv), log, OPEN)).rejects.toThrow(STOP);
+      return lines.filter((l) => !l.startsWith("pocket step 7: fingerprint "));
+    };
+    expect(await run(["--step", "7", "--cache", cache])).toEqual(["ADR-089 step 7: the arms: the gate is open"]);
+    expect(await run(["--step", "7", "--digests", "--out", outFile])).toEqual(["ADR-089 step 7: --digests: the gate is open"]);
+    expect(existsSync(cache) || existsSync(outFile)).toBe(false);
   });
 });
 
@@ -863,7 +872,7 @@ describe("step 7's gate on stand-in files: it reads what the record, the amendme
     expect(st.view?.ids).toEqual(Array.from({ length: 17 }, (_, i) => `AM-${String(i + 1)}`));
     expect(st.view?.goOn).toEqual({ ts: GO_ON_AT, words: "Go on", answeredAt: GO_ON_AT, knownMisses: S6_MISSES });
     expect([st.view?.guard, st.view?.mirror]).toEqual(["AM-16", "AM-17"]);
-    expect(step7GateWaits(st)).toEqual([PINNED_WAIT(st.viewDigest!), ...LATER_ENTRY_WAITS, BUNDLE_WAIT, RECORD_WAIT]);
+    expect(step7GateWaits(st)).toEqual([PINNED_WAIT(st.viewDigest!), ...LATER_ENTRY_WAITS, RECORD_WAIT]);
     // A stand-in AM-15 that leaves out a graded miss, or files other words, is named.
     const short = step7GateState({ ...paths, amendments: scratchFile(withFl1(cutBefore15(), standIn15(S6_MISSES.slice(1), "Merge")), "amend.json") });
     expect(step7GateWaits(short).filter((w) => w.startsWith("(2)"))).toEqual([
@@ -881,7 +890,14 @@ describe("step 7's gate on stand-in files: it reads what the record, the amendme
       // The petitions the gate waits on follow AM-21's grounding.
       expect(st.petitionsOut, grounding).toEqual(step7PetitionsOut(grounding));
       expect(st.petitionsOut, grounding).toEqual([]);
-      expect(step7GateWaits(st), grounding).toEqual([PINNED_WAIT(st.viewDigest!), BUNDLE_WAIT, RECORD_WAIT]);
+      // The built bundle carries the recommended answers; AM-21's stood-in ones differ by leaf where they are not those.
+      expect(step7GateWaits(st), grounding).toEqual([
+        PINNED_WAIT(st.viewDigest!),
+        '(5) the step-7 bundle\'s pocket.feel.guessTick as AM-21\'s answers build it: the bundle has "TO_THE_TENTH", the answers build AT_MOST_HALF',
+        '(5) the step-7 bundle\'s pocket.feel.boxRating as AM-21\'s answers build it: the bundle has "POCKET_FEEL", the answers build AWARENESS',
+        ...(grounding === "CALL" ? [] : ['(5) the step-7 bundle\'s pocket.feel.grounding as AM-21\'s answers build it: the bundle has "CALL", the answers build COUNT']),
+        RECORD_WAIT,
+      ]);
       const open: Step7GateState = { ...st, viewPin: st.viewDigest ?? null, petitionsOut: step7PetitionsOut(grounding, ALL_IN), oneRollOut: [], bundleAnswers: bundleAnswersOf(answers), s7Digest: "fnv1a:s7" };
       expect(step7GateWaits(open), grounding).toEqual([]);
       expect(step7GateRefusal(open), grounding).toBeUndefined();

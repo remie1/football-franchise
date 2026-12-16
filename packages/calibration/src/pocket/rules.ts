@@ -1363,19 +1363,21 @@ export const POCKET_1_S7_REFUSAL =
 /**
  * AM-4's look target (step-7 plan §2.1, AM-20 `target`): the value that puts the EARLY share of FRONT
  * and SIDE threats nearest 0.90 on H0's streams, generated league, seed set 1, one value for both
- * leagues (CHOSEN). It is measured after the lift and before `pocket-1.s7` is recorded (plan §9's
- * `--look-target`), so in this build it is a named placeholder, never a guessed number: while it is
- * unset no LOOKS registration is built (`sightBlockOf`), so `pocket-1.s7`'s bundle and every arm that
- * draws looks are refused before they are built.
+ * leagues (CHOSEN). MEASURED 2026-12-16 at 50 (plan §9's `--look-target`: EARLY share 0.9018 on gen
+ * seed set 1, band 42 to 57; `measure/s7-look-target.json`; filed in K.16), and recorded here at the
+ * bundle commit, never a guessed number. While it is unset no LOOKS registration is built
+ * (`sightBlockOf`), so the bundle and every arm that draws looks are refused before they are built.
  */
-export const POCKET_1_S7_LOOK_TARGET = undefined as number | undefined;
+export const POCKET_1_S7_LOOK_TARGET = 50 as number | undefined;
 
 /**
  * J10's one-roll target (step-7 plan §2.9, AM-20 `target`): revision 2's single roll at its own M7
- * target, set by the same rule and the same command as the look target. A named placeholder too:
- * while it is unset no ONE_ROLL registration is built, so J10 is refused before it is built.
+ * target, set by the same rule and the same command as the look target. MEASURED 2026-12-16 at 37
+ * (gen seed set 1: EARLY share 0.8993, band 29 to 42; flat reads 36; K.16). While it is unset no
+ * ONE_ROLL registration is built, so J10 is refused before it is built (it is held by name on
+ * P13r and P21r in any case).
  */
-export const POCKET_1_S7_ONE_ROLL_TARGET = undefined as number | undefined;
+export const POCKET_1_S7_ONE_ROLL_TARGET = 37 as number | undefined;
 
 /** The two measured targets a sight block reads: `look` for LOOKS, `oneRoll` for ONE_ROLL (each absent while unmeasured). */
 export interface Step7Targets {
@@ -1384,8 +1386,8 @@ export interface Step7Targets {
 }
 
 /**
- * This build's targets as recorded (`POCKET_1_S7_LOOK_TARGET`, `POCKET_1_S7_ONE_ROLL_TARGET`): none
- * yet. Every builder reads them by default; a test's own targets are a seam for its unit tests on
+ * This build's targets as recorded (`POCKET_1_S7_LOOK_TARGET` 50, `POCKET_1_S7_ONE_ROLL_TARGET` 37, since the bundle commit):
+ * Every builder reads them by default; a test's own targets are a seam for its unit tests on
  * fixtures, never a run's.
  */
 export function recordedStep7Targets(): Step7Targets {

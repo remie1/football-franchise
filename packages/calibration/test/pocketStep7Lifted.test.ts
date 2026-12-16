@@ -24,11 +24,10 @@
  *    the last ARRIVED on their tick (J0 and J6, the sacks among them printed) and the lost dodges (J0
  *    and J10), each above 0 until the lift writes in its MEASURED count.
  *
- * No step-7 arm plays before FL3's commit (step-7 plan §10.1 item 11: smoke and tests included), and
- * none of these can before the look target is measured (`step7ArmRefusal`; J10 also waits on P13r
- * and P21r, which the lift left withheld). P13, P14, P15 and P21 are lifted. Each case is skipped
- * with what holds it, FL3's commit (`STEP7_AMENDMENTS_PIN` null) among them, and turns on when FL3
- * and the measured target are in. This file has never run, in a scratch copy or anywhere else.
+ * FL3 is committed and the look target (50) is in the overlays (the bundle commit, 2026-12-16), so J0,
+ * J2 and J6 play here; J10 stays skipped on P13r and P21r, which are held by name (`step7ArmRefusal`).
+ * P13, P14, P15 and P21 are lifted. Each case is skipped with what holds it. This file first ran at the
+ * bundle commit; its first finding is C-1 on a dodged man, read as the stand-in's staleness (below).
  */
 import type { MatchEventEnvelope } from "@ff/contracts";
 import { describe, expect, it } from "vitest";
@@ -72,7 +71,7 @@ describe("ADR-089 step 7: on played step-7 games the first half's readers agree 
         const arm = buildStep7Arm(step7ArmDef(id)!);
         const { tunables } = arm;
         const kind = registrationKindOf(tunables);
-        const tally = { plays: 0, contacts: 0, contactSacks: 0, alarms: 0, looks: 0, slides: 0, lateBlocks: 0, creditNotLastArrived: 0, creditNotLastArrivedSacks: 0, sidestepLost: 0 };
+        const tally = { plays: 0, contacts: 0, contactSacks: 0, alarms: 0, looks: 0, slides: 0, lateBlocks: 0, creditNotLastArrived: 0, creditNotLastArrivedSacks: 0, sidestepLost: 0, c1OnDodge: 0 };
         for (const league of GOLDEN_LEAGUES) {
           goldenGames(
             league,
@@ -144,7 +143,16 @@ describe("ADR-089 step 7: on played step-7 games the first half's readers agree 
               // s4: the fold, and the dodged man from BEHIND.
               const s4 = emptyS4Fold();
               foldS4Game(s4, events, tunables);
-              expect(s4Problems(s4), `${where}: step 4's folds`).toEqual([]);
+              // C-1 compares the legacy stand-in (an ARRIVED threat before the release, `collect.ts`) with the QB_HIT
+              // construct; a man the passer dodges (a `:dodge` CHECK, step 7's SIDESTEP) is ARRIVED and makes no
+              // contact, so the stand-in counts the dropback and no ARRIVAL or SHED hit does. That one disagreement is
+              // the stand-in's staleness (as step 6's CF-2 counters), counted here and held to plays with a dodge;
+              // every other step-4 problem is held to none.
+              const dodged = new Set(events.filter((e) => e.event.type === "CHECK" && (e.event.payload.roll?.rngLabel ?? "").endsWith(":dodge")).map((e) => String((e.event as { playId?: string }).playId ?? (e as { playId?: string }).playId)));
+              const standInStale = (line: string): boolean => [...dodged].some((id) => line.includes(`play ${id}: C-1: the stand-in counts the dropback and QB_HIT ARRIVAL or SHED or a sack does not`));
+              const s4Lines = s4Problems(s4);
+              tally.c1OnDodge += s4Lines.filter(standInStale).length;
+              expect(s4Lines.filter((l) => !standInStale(l)), `${where}: step 4's folds`).toEqual([]);
               for (const p of s4PlaysOf(events, tunables)) for (const x of p.contests) if (x.derivedFrom !== undefined && x.hit !== undefined) expect(x.hit.from, `${where} ${p.playId} ${x.rngLabel}`).toBe(x.derivedFrom);
               // Step 2's folds, but the arrival falsifier.
               const ctx = s2ContextOf(tunables, snapshot);

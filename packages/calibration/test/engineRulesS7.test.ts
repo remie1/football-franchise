@@ -495,25 +495,27 @@ describe("the blocks (plan §1.2): the engine's keys, closed sets and fixed valu
   });
 });
 
-describe("the placeholders (plan §3.2 K1, §9's --look-target): the two targets unset, every block that reads one refused before it is built", () => {
-  it("leaves the targets unset and refuses LOOKS, ONE_ROLL, the sight design and the bundle by name, never on a guessed number", () => {
-    expect(POCKET_1_S7_LOOK_TARGET).toBeUndefined();
-    expect(POCKET_1_S7_ONE_ROLL_TARGET).toBeUndefined();
-    expect(recordedStep7Targets()).toEqual({});
-    expect(POCKET_1_S7_SIGHT).toBeUndefined();
-    expect(() => sightBlockOf(SIGHT_PARTS)).toThrow(EngineRulesError);
-    expect(() => sightBlockOf(SIGHT_PARTS)).toThrow(`sightBlockOf: ${POCKET_1_S7_LOOK_TARGET_REFUSAL}`);
-    expect(() => sightBlockOf(["registration"], { ...DESIGN_SIGHT_OPTIONS, registration: "ONE_ROLL" })).toThrow(`sightBlockOf: ${POCKET_1_S7_ONE_ROLL_TARGET_REFUSAL}`);
+describe("the targets (plan §3.2 K1, §9's --look-target): measured and recorded at the bundle commit; with none given, every block that reads one is refused before it is built", () => {
+  it("records the look target 50 and J10's one-roll target 37 (MEASURED 2026-12-16, K.16); on a seam with no target it refuses LOOKS, ONE_ROLL, the sight design and the bundle by name, never on a guessed number", () => {
+    expect(POCKET_1_S7_LOOK_TARGET).toBe(50);
+    expect(POCKET_1_S7_ONE_ROLL_TARGET).toBe(37);
+    expect(recordedStep7Targets()).toEqual({ look: 50, oneRoll: 37 });
+    expect(POCKET_1_S7_SIGHT).toEqual(sightBlockOf(SIGHT_PARTS, DESIGN_SIGHT_OPTIONS, { look: 50 }));
+    expect(() => sightBlockOf(SIGHT_PARTS, DESIGN_SIGHT_OPTIONS, {})).toThrow(EngineRulesError);
+    expect(() => sightBlockOf(SIGHT_PARTS, DESIGN_SIGHT_OPTIONS, {})).toThrow(`sightBlockOf: ${POCKET_1_S7_LOOK_TARGET_REFUSAL}`);
+    expect(() => sightBlockOf(["registration"], { ...DESIGN_SIGHT_OPTIONS, registration: "ONE_ROLL" }, {})).toThrow(`sightBlockOf: ${POCKET_1_S7_ONE_ROLL_TARGET_REFUSAL}`);
     // A target given for one registration does not build the other.
     expect(() => sightBlockOf(["registration"], DESIGN_SIGHT_OPTIONS, { oneRoll: 45 })).toThrow(`sightBlockOf: ${POCKET_1_S7_LOOK_TARGET_REFUSAL}`);
     expect(() => sightBlockOf(["registration"], { ...DESIGN_SIGHT_OPTIONS, registration: "ONE_ROLL" }, { look: 50 })).toThrow(`sightBlockOf: ${POCKET_1_S7_ONE_ROLL_TARGET_REFUSAL}`);
     const blocks = `pocket-1.s7's blocks are refused before they are built: ${POCKET_1_S7_LOOK_TARGET_REFUSAL}`;
-    expect(() => step7DesignBlocks()).toThrow(blocks);
-    expect(() => step7Bundle()).toThrow(EngineRulesError);
-    expect(() => step7Bundle()).toThrow(blocks);
+    expect(() => step7DesignBlocks({})).toThrow(blocks);
+    expect(() => step7Bundle(step7DesignBlocks({}))).toThrow(blocks);
+    // With the recorded targets the design and the bundle build.
+    expect(() => step7DesignBlocks()).not.toThrow();
+    expect(step7Bundle(step7DesignBlocks()).engineRules?.name).toBe(S7);
     // Every part that reads no target builds without one.
-    for (const part of SIGHT_PARTS.filter((p) => p !== "registration")) expect(() => sightBlockOf([part]), part).not.toThrow();
-    expect(sightBlockOf(["registration"], FIRST_LOOK)).toEqual({ registration: { kind: "FIRST_LOOK" } });
+    for (const part of SIGHT_PARTS.filter((p) => p !== "registration")) expect(() => sightBlockOf([part], DESIGN_SIGHT_OPTIONS, {}), part).not.toThrow();
+    expect(sightBlockOf(["registration"], FIRST_LOOK, {})).toEqual({ registration: { kind: "FIRST_LOOK" } });
     expect(POCKET_1_S7_LOOK_TARGET_REFUSAL).toBe(
       "the look target (pocket.sight.registration.target under LOOKS) is not measured: M7 sets it on H0's streams after the lift and before pocket-1.s7 is recorded " +
         "(step-7 plan §9's --look-target), so POCKET_1_S7_LOOK_TARGET is unset and no block with looks is built (ADR-089 step 7, plan §3.2 K1)",
