@@ -225,3 +225,62 @@ export function sidestep(
     hit7(rusher, t, sacks ? "SACK" : "SHED", { rollRef: label, ...(o.seen === undefined ? {} : { seen: o.seen }), ...(o.approach === undefined ? {} : { approach: o.approach }) }),
   ];
 }
+
+// --- the second half's shapes (P22, P23, P24; `engine/src/sim/feel.ts`, `hemmed.ts`, `grounding.ts`) ---------
+
+/** The label of the hemmed-in pick and of its tick's box feel. */
+export const hemmedLabel = (t: number): string => `g:play:1/movement/${tl(t)}:hemmed`;
+export const boxLabel = (t: number): string => `g:play:1/movement/${tl(t)}:box`;
+
+/** His guess of `rusher` (P22's `pocket_feel` CHECK): `miss` is E in whole percent, the band LONG, SHORT or EXACT by its sign. */
+export function feelCheck(rusher: string, t: number, miss: number, o: { readonly rollRef?: string; readonly face?: number } = {}): Body {
+  return ev("CHECK", {
+    checkKind: "pocket_feel",
+    actors: ["qb", rusher],
+    roll: roll(`g:play:1/sight/${tl(t)}/${rusher}:feel`, o.face ?? 50),
+    tier: "TIE",
+    band: miss > 0 ? "LONG" : miss < 0 ? "SHORT" : "EXACT",
+    margin: miss,
+    testsAttrs: [String(registryAttr("pocketFeel"))],
+    ...(o.rollRef === undefined ? {} : { rollRef: o.rollRef }),
+  });
+}
+
+/** His feel for the box (P22's `box_feel` CHECK) on the hemmed-in pick's tick. */
+export function boxCheck(t: number, band: "OUTSIDE" | "INSIDE"): Body {
+  return ev("CHECK", { checkKind: "box_feel", actors: ["qb"], roll: roll(boxLabel(t), 20), target: 25, tier: "TIE", band, margin: band === "OUTSIDE" ? -5 : 20, testsAttrs: [String(registryAttr("pocketFeel"))] });
+}
+
+/** The hemmed-in pick (`pocket_movement` on `:hemmed`), its `rollRef` the tick's box feel when one was drawn. */
+export function hemmedPick(t: number, band: "SOUND" | "RUSHED" | "PANICKED", o: { readonly boxed?: boolean } = {}): Body {
+  return ev("CHECK", {
+    checkKind: "pocket_movement",
+    actors: ["qb"],
+    roll: roll(hemmedLabel(t)),
+    tier: "TIE",
+    band,
+    margin: 0,
+    testsAttrs: [],
+    ...(o.boxed === true ? { rollRef: boxLabel(t) } : {}),
+  });
+}
+
+/** One drill rep of a hemmed-in DRILL (`scramble_drill` on `:drill:<receiverId>`, naming the `:hemmed` CHECK). */
+export function drillRep(receiver: string, t: number): Body {
+  return ev("CHECK", { checkKind: "scramble_drill", actors: [receiver], roll: roll(`g:play:1/movement/${tl(t)}:drill:${receiver}`), tier: "TIE", band: "EVEN", margin: 0, testsAttrs: [], rollRef: hemmedLabel(t) });
+}
+
+/** A wrong throwaway at the hemmed-in pick: the decision, then the POCKET_DURESS throwaway naming the pick. */
+export function hemmedThrowaway(t: number): Body[] {
+  return [ev("QB_DECISION", { choice: "THROWAWAY" }), ev("THROWAWAY", { cause: "POCKET_DURESS", rollRef: hemmedLabel(t), outsideTackleBox: false })];
+}
+
+/** The grounding call (under CALL): FOUL, the officials' roll, the option and the PENALTY, each naming the `:hemmed` CHECK. */
+export function groundingCall(t: number, flagged: boolean): Body[] {
+  const call: Body[] = [
+    ev("FOUL", { kind: "INTENTIONAL_GROUNDING", player: "qb", team: "H", when: "DURING_PLAY", yardLine: 18, rollRef: hemmedLabel(t), flagged }),
+    ev("CHECK", { checkKind: "official_sees", actors: [], roll: roll(`${hemmedLabel(t)}/officials`), tier: "TIE", band: flagged ? "SEEN" : "MISSED", margin: 0, testsAttrs: [], rollRef: hemmedLabel(t) }),
+  ];
+  if (flagged) call.push(ev("PENALTY", { kind: "INTENTIONAL_GROUNDING", player: "qb", team: "H", rollRef: hemmedLabel(t), freePlay: false, outcome: "ENFORCED" }));
+  return call;
+}

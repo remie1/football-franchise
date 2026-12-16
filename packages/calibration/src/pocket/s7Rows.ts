@@ -18,8 +18,14 @@
  *    second half's hemmed-in pick (`:hemmed`) are no reaction to a rusher, so a dropback with one counts
  *    only through (b), (c) or a reaction before it (AM-18 `newCount`'s words): no pick after the first
  *    of them counts in (a) (R14 rows-1). On a build with no alarm (D1, F5, F0, H0) the same fold reads
- *    (a) at must act only. The second half's bail (2.12) is tagged and counted apart when that half
- *    lands; no first-half stream carries one. The count is printed "pressured", beside the physical
+ *    (a) at must act only. The second half's bail (2.12) is tagged and counted apart (`bailsOf`):
+ *    a must-act pick on a tick on which his guess puts a registered man within the half second while the
+ *    truth does not (no registered man within it, and none arrived), read from the stream's `:feel` CHECKs
+ *    and `RUSH_THREAT`s, whatever the pick's response is. A bail whose response reacts to a rusher counts
+ *    in (a) as every must-act pick does; one that holds or throws is counted apart as a bail and changes
+ *    nothing of the count (AM-18's "a bail counts" read as a must-act pick that reacts, since a HOLD at
+ *    must act is no reaction; shown, with the other reading's number printed beside). No first-half stream
+ *    carries one. The count is printed "pressured", beside the physical
  *    count, "rusher got close": the rows' pocket (`rows.ts`'s `rowPocketOf`, the worst status up to the
  *    escape; step 6's `physicalPressured`).
  *  - **Flushed before the pocket turned** (AM-20 `flushed`; plan §6.2): per 100 dropbacks, read as
@@ -30,7 +36,9 @@
  *    reaction, and the clean, deadline and hemmed-in picks react to no rusher, so an alarm's reaction
  *    after one of them can still be his first, though (a) no longer counts it. Beside it the physical
  *    count with each flushed dropback counted as pressured ("rusher got close, or flushed"). The two
- *    bracket the count had he stayed. It moves no band.
+ *    bracket the count had he stayed. It moves no band. On an arm that draws his guess, a must-act pick
+ *    tagged BAIL on a CLEAN status that is his first reaction counts as the alarm's pick does (AM-21
+ *    `rows`: the flushed row on JF arms).
  *  - **`row:pressured_reaching_hit_or_sack`** (`s7.pressuredReachingHit`): of the pressured
  *    dropbacks, those reaching a hit-or-sack by the registered row's rule (`hit_or_sack_rate`,
  *    `metrics/collect.ts`: a sack, or a `QB_HIT` on a play that ends in a pass attempt, throwaways
@@ -45,7 +53,7 @@
  *    pick, must act's, the contact's) beside; the stand-in 65.2% beside.
  *  - **Each new read's own output** (AM-20 `probes`; critique 3 item 9): the FIGHT, THROWAWAY and
  *    SIDESTEP shares of `:contact` picks; the SOUND share of picks (every `pocket_movement` CHECK, by
- *    kind beside: an alarm's, a contact's, must act's, the clean pick, the deadline pick, any other);
+ *    kind beside: an alarm's, a contact's, must act's, the clean pick, the deadline pick, the hemmed-in pick, any other);
  *    the won dodge's delay (his threat's `etaTick` as published DELAYED naming the dodge, less his
  *    `etaTick` before it) by the rusher's speed third, from a caller's `speedThirdOf` (terciles among
  *    the rushers in the threats read, per seed set, cut before any arm plays, plan §6.2); a rusher in
@@ -64,7 +72,8 @@ import { isMustActPickLabel } from "./m4AlarmMix.js";
 import type { BenchAlignment, NoReceiverRow } from "./noReceiverBench.js";
 import { rowPocketOf } from "./rows.js";
 import { isDeadlinePickLabel } from "./s6Stream.js";
-import { perRusherPickOf, pickResponseAt, readS7Play, type S7Play } from "./s7Stream.js";
+import { feelOf, isHemmedLabel, liveBefore, perRusherPickOf, pickResponseAt, readS7Play, registeredAt, remainingTenthsOf, type S7Play } from "./s7Stream.js";
+import { guessWithinOf, type GuessReading } from "./s7Restated.js";
 import { playsOf, readDropback, type Dropback } from "./throwClass.js";
 
 /** The picks' responses that react to a rusher (AM-18 `newCount` (a)). */
@@ -84,25 +93,83 @@ export function reactionSiteOf(rngLabel: string): NewCountSite | undefined {
   return isMustActPickLabel(rngLabel) ? "MUST_ACT" : undefined;
 }
 
-/** A pick's kind for the SOUND share: the new count's sites, the clean pick, the deadline pick, or any other. */
-export type PickKind = NewCountSite | "CLEAN" | "DEADLINE" | "OTHER";
+/** A pick's kind for the SOUND share: the new count's sites, the clean pick, the deadline pick, the second half's hemmed-in pick, or any other. */
+export type PickKind = NewCountSite | "CLEAN" | "DEADLINE" | "HEMMED" | "OTHER";
 
 /** The second half's hemmed-in pick (`movement/t<tick>:hemmed`): no reaction to a rusher, and a cut for the new count's (a) as the clean and deadline picks are. */
-export function isHemmedPickLabel(rngLabel: string): boolean {
-  return /\/movement\/t\d+(\.\d+)?:hemmed$/.test(rngLabel);
-}
+export const isHemmedPickLabel = isHemmedLabel;
 
 export function pickKindOf(rngLabel: string): PickKind {
   const site = reactionSiteOf(rngLabel);
   if (site !== undefined) return site;
   if (isCleanPickLabel(rngLabel)) return "CLEAN";
+  if (isHemmedPickLabel(rngLabel)) return "HEMMED";
   return isDeadlinePickLabel(rngLabel) ? "DEADLINE" : "OTHER";
+}
+
+// --- the bail (2.12; AM-21 `bail`; AM-18 `newCount`) ------------------------------------------------------
+
+/** The dials a reader of his guess reads from the arm's own tunables (K14): must act's half second in whole tenths (c10), and AM-21's reading of the tick. */
+export interface GuessDials {
+  readonly halfTenths: number;
+  readonly reading: GuessReading;
+}
+
+/**
+ * The arm's guess dials, or `undefined` when its tree does not play his guess from Pocket Feel (every arm
+ * before JF1, J0 among them: the guess is the truth and no `:feel` is drawn). c10 is 10 x
+ * `arrival.collapsingWithinSeconds`, asserted whole as the engine does (5 under `pocket-1`).
+ */
+export function guessDialsOf(tunables: Tunables): GuessDials | undefined {
+  const feel = tunables.pocket.feel;
+  if (feel === undefined || feel.guess !== "POCKET_FEEL") return undefined;
+  return { halfTenths: halfTenthsOf(tunables), reading: feel.guessTick ?? "TO_THE_TENTH" };
+}
+
+/** Must act's half second in whole tenths (c10): 10 x `arrival.collapsingWithinSeconds`, asserted whole as the engine does (5 under `pocket-1`). */
+export function halfTenthsOf(tunables: Tunables): number {
+  const seconds = tunables.arrival.collapsingWithinSeconds;
+  const halfTenths = Math.round(seconds * 10);
+  if (Math.abs(seconds * 10 - halfTenths) > 1e-9) throw new Error(`halfTenthsOf: arrival.collapsingWithinSeconds is ${String(seconds)} s, not a whole number of tenths`);
+  return halfTenths;
+}
+
+/**
+ * The bails on one play, by the event index of the must-act pick (AM-21 `bail`: a must-act pick set off by
+ * his guess while the true time left was more than half a second). A must-act `:movement` pick is a bail
+ * when, just before it, his guess puts a registered live man within the half second (E from his `:feel`
+ * CHECK, the integer test of `guessWithinOf`) and the truth does not: no registered live man within the half
+ * second (r10 at most c10) and no live man arrived (r10 at most 0, "his arrival does"). The stream cannot
+ * show the pick's other causes (the budget, the read cap, the count part), so a pick one of them set off on
+ * such a tick is tagged too: the count is the threat part's, MEASURED as read and no more. Empty on a play
+ * with no `:feel` CHECK and on an arm that plays his guess at the truth.
+ */
+export function bailsOf(play: S7Play, tunables: Tunables): ReadonlySet<number> {
+  const dials = guessDialsOf(tunables);
+  const out = new Set<number>();
+  if (dials === undefined || play.feels.length === 0) return out;
+  for (const m of play.movements) {
+    if (!isMustActPickLabel(m.rngLabel)) continue;
+    let truth = false;
+    let guess = false;
+    for (const x of liveBefore(play, m.index)) {
+      const t10 = remainingTenthsOf(x.etaTick, m.tick);
+      if (t10 <= 0) truth = true;
+      if (!registeredAt(play, x.rusher, m.index)) continue;
+      if (t10 <= dials.halfTenths) truth = true;
+      if (guessWithinOf(dials.reading, t10, feelOf(play, x.rusher)?.miss ?? 0, dials.halfTenths)) guess = true;
+    }
+    if (guess && !truth) out.add(m.index);
+  }
+  return out;
 }
 
 /** One dropback, as the new count and the flushed row read it. */
 export interface NewCountPlay {
   /** Every pick that reacts to a rusher before the first clean, deadline or hemmed-in pick, in stream order (AM-18: none after one counts in (a)). */
-  readonly reactions: readonly { readonly index: number; readonly tick: number; readonly site: NewCountSite; readonly response: NewCountReaction }[];
+  readonly reactions: readonly { readonly index: number; readonly tick: number; readonly site: NewCountSite; readonly response: NewCountReaction; readonly bail: boolean }[];
+  /** The must-act picks tagged BAIL (`bailsOf`), whatever their response, in stream order (counted apart). */
+  readonly bails: readonly { readonly index: number; readonly tick: number; readonly response: string | undefined; readonly status: string | undefined }[];
   /** (b): a `QB_HIT` of any phase on the play. */
   readonly hit: boolean;
   /** (c): the dropback reader's sack, a failed scramble the marker scores as a sack included. */
@@ -127,8 +194,9 @@ const recOf = (v: unknown): Rec => (typeof v === "object" && v !== null ? (v as 
  * One dropback's new count, flushed row and picks, from its play's events (`events` is one play's
  * slice, PLAY_START first) and its dropback reading `d`. It reads any stamp's stream.
  */
-export function newCountOf(events: readonly MatchEventEnvelope[], d: Dropback): NewCountPlay {
-  const reactions: { index: number; tick: number; site: NewCountSite; response: NewCountReaction }[] = [];
+export function newCountOf(events: readonly MatchEventEnvelope[], d: Dropback, bailIndexes?: ReadonlySet<number>): NewCountPlay {
+  const reactions: { index: number; tick: number; site: NewCountSite; response: NewCountReaction; bail: boolean }[] = [];
+  const bails: { index: number; tick: number; response: string | undefined; status: string | undefined }[] = [];
   const picks: { kind: PickKind; band: string | undefined }[] = [];
   let tick = 0;
   let hit = false;
@@ -168,10 +236,12 @@ export function newCountOf(events: readonly MatchEventEnvelope[], d: Dropback): 
         const site = reactionSiteOf(label);
         if (site === undefined) return;
         const response = pickResponseAt(events, index);
-        if (site === "ALARM" && firstAlarm === undefined && !reacted && response !== undefined && response !== "HOLD") firstAlarm = { onStatus: status, turned: false };
+        const bail = site === "MUST_ACT" && bailIndexes?.has(index) === true;
+        if (bail) bails.push({ index, tick, response, status });
+        if ((site === "ALARM" || bail) && firstAlarm === undefined && !reacted && response !== undefined && response !== "HOLD") firstAlarm = { onStatus: status, turned: false };
         if (!isReaction(response)) return;
         reacted = true;
-        if (!cut) reactions.push({ index, tick, site, response });
+        if (!cut) reactions.push({ index, tick, site, response, bail });
         return;
       }
       default:
@@ -182,6 +252,7 @@ export function newCountOf(events: readonly MatchEventEnvelope[], d: Dropback): 
   const attempt = d.throwTick !== undefined || d.throwawayTick !== undefined;
   return {
     reactions,
+    bails,
     hit,
     sacked: d.sacked,
     pressured: reactions.length > 0 || hit || d.sacked,
@@ -220,6 +291,12 @@ export interface S7RowsFold {
   physicalOrFlushed: CountCell;
   /** Dropbacks with (a), (b) and (c), each counted on its own (a dropback can be in more than one). */
   branches: { a: number; b: number; c: number };
+  /**
+   * The bail, counted apart (AM-18 `newCount`, AM-21 `bail`): must-act picks tagged BAIL (`picks`), those on a
+   * CLEAN status (`onClean`), those whose response reacts and so count in (a) (`reacting`), and the
+   * dropbacks that are pressured on a bail alone (`pressuredOnlyByBail`: no other reaction, no hit, no sack).
+   */
+  bails: { picks: number; onClean: number; reacting: number; pressuredOnlyByBail: number };
   /** Dropbacks with a reaction at each site. */
   aBySite: Record<NewCountSite, number>;
   /** Reactions (picks), by `<site>/<response>`. */
@@ -245,6 +322,7 @@ export function emptyS7RowsFold(): S7RowsFold {
     physical: { pressured: 0, hitOrSack: 0 },
     physicalOrFlushed: { pressured: 0, hitOrSack: 0 },
     branches: { a: 0, b: 0, c: 0 },
+    bails: { picks: 0, onClean: 0, reacting: 0, pressuredOnlyByBail: 0 },
     aBySite: { ALARM: 0, MUST_ACT: 0, CONTACT: 0 },
     reactions: {},
     crossTab: { both: 0, newOnly: 0, physicalOnly: 0, neither: 0 },
@@ -263,9 +341,9 @@ function dodgeSiteOf(pickLabel: string | undefined): string {
 }
 
 /** One dropback into the rows; `s7` is its play's step-7 reading, `undefined` on an earlier stamp. */
-export function foldS7RowsDropback(fold: S7RowsFold, events: readonly MatchEventEnvelope[], d: Dropback, s7: S7Play | undefined, speedThirdOf?: SpeedThirdOf): void {
+export function foldS7RowsDropback(fold: S7RowsFold, events: readonly MatchEventEnvelope[], d: Dropback, s7: S7Play | undefined, speedThirdOf?: SpeedThirdOf, tunables?: Tunables): void {
   fold.dropbacks += 1;
-  const n = newCountOf(events, d);
+  const n = newCountOf(events, d, s7 !== undefined && tunables !== undefined ? bailsOf(s7, tunables) : undefined);
   const count = (cell: CountCell, on: boolean): void => {
     if (!on) return;
     cell.pressured += 1;
@@ -277,6 +355,12 @@ export function foldS7RowsDropback(fold: S7RowsFold, events: readonly MatchEvent
   if (n.reactions.length > 0) fold.branches.a += 1;
   if (n.hit) fold.branches.b += 1;
   if (n.sacked) fold.branches.c += 1;
+  for (const b of n.bails) {
+    fold.bails.picks += 1;
+    if (b.status === "CLEAN") fold.bails.onClean += 1;
+    if (isReaction(b.response)) fold.bails.reacting += 1;
+  }
+  if (n.bails.length > 0 && n.reactions.every((r) => r.bail) && !n.hit && !n.sacked && n.reactions.length > 0) fold.bails.pressuredOnlyByBail += 1;
   for (const site of NEW_COUNT_SITES) if (n.reactions.some((r) => r.site === site)) fold.aBySite[site] += 1;
   for (const r of n.reactions) fold.reactions[`${r.site}/${r.response}`] = (fold.reactions[`${r.site}/${r.response}`] ?? 0) + 1;
   if (n.pressured && n.physical) fold.crossTab.both += 1;
@@ -323,7 +407,7 @@ export function foldS7RowsGame(fold: S7RowsFold, events: readonly MatchEventEnve
   for (const play of playsOf(events)) {
     const d = readDropback(play);
     if (d === undefined) continue;
-    foldS7RowsDropback(fold, play.events, d, readS7Play(play.events, tunables), speedThirdOf);
+    foldS7RowsDropback(fold, play.events, d, readS7Play(play.events, tunables), speedThirdOf, tunables);
   }
 }
 
@@ -360,6 +444,11 @@ export function s7Rows(fold: S7RowsFold): Readonly<Record<string, unknown>> {
       pressured: { per100: pct(fold.newCount.pressured, fold.dropbacks), n: fold.newCount.pressured },
       rusherGotClose: { per100: pct(fold.physical.pressured, fold.dropbacks), n: fold.physical.pressured },
       branches: { ...fold.branches, aBySite: { ...fold.aBySite }, reactions: sorted(fold.reactions) },
+      bail: {
+        ...fold.bails,
+        per100: pct(fold.bails.picks, fold.dropbacks),
+        reading: "MEASURED: must-act picks tagged BAIL (a must-act pick set off by his guess while the true time left was more than half a second, read from the :feel CHECKs and the threats), counted apart; a bail counts in (a) when its response reacts to a rusher, as every must-act pick does (a HOLD at must act is no reaction); pressuredOnlyByBail counts the dropbacks pressured by bails alone",
+      },
       crossTab: { ...fold.crossTab },
       dropbacks: fold.dropbacks,
       reading: "MEASURED: the new count (AM-18 newCount, read as Plus contact): (a) a pick that reacts to a rusher at an :alarm, must act's :movement or a :contact pick, before any clean, deadline or hemmed-in pick, (b) a QB_HIT, (c) a sack; each branch counted on its own beside the union, printed beside the physical count; on a build with no alarm (a) reads must act only",

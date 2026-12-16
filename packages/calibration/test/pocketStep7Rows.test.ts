@@ -296,7 +296,7 @@ describe("the new count on constructed step-7 streams (plan 2.10; AM-18 newCount
   it("a pick's site and kind by its label: the alarm's, the contact's and must act's react to a rusher; the clean, deadline and hemmed-in picks do not", () => {
     const labels = ["g:play:1/movement/t1.0/de1:alarm", "g:play:1/movement/t1.0/de1:contact", "g:play:1/movement/t1.0:movement", "g:play:1/movement/t1.0:clean", "g:play:1/movement/t1.0:deadline", "g:play:1/movement/t1.0:hemmed", "g:play:1/movement/t1.5"];
     expect(labels.map(reactionSiteOf)).toEqual(["ALARM", "CONTACT", "MUST_ACT", undefined, undefined, undefined, undefined]);
-    expect(labels.map(pickKindOf)).toEqual(["ALARM", "CONTACT", "MUST_ACT", "CLEAN", "DEADLINE", "OTHER", "OTHER"]);
+    expect(labels.map(pickKindOf)).toEqual(["ALARM", "CONTACT", "MUST_ACT", "CLEAN", "DEADLINE", "HEMMED", "OTHER"]);
   });
 });
 
@@ -355,8 +355,8 @@ describe("each new read's own output (AM-20 probes)", () => {
         CLEAN: { pct: 50, sound: 1, picks: 2 },
         CONTACT: { pct: 100, sound: 1, picks: 1 },
         DEADLINE: { pct: 0, sound: 0, picks: 1 },
+        HEMMED: { pct: 100, sound: 1, picks: 1 },
         MUST_ACT: { pct: 50, sound: 1, picks: 2 },
-        OTHER: { pct: 100, sound: 1, picks: 1 },
       },
     });
   });

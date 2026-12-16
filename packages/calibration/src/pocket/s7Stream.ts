@@ -15,9 +15,27 @@
  * whose band the arm's table reads as a catch (as `s6Stream.ts` reads it). This
  * module reads them from one play's events in stream order, so every step-7 reader asks the same
  * questions the same way (the engine's shapes: `engine/src/sim/sight.ts`, `sim/passPlay.ts`'s
- * `sidestepAgainst` and `contactSite`). Until P13, P14 and P15 are lifted no stream carries
- * them, so every step-7 record is read structurally and only constructed streams reach this module
- * before the lift (`pocketStep7Readers.test.ts`; the played readings wait in `pocketStep7Lifted.test.ts`).
+ * `sidestepAgainst` and `contactSite`).
+ *
+ * **The second half's facts** (`pocket.feel`; plan §3.2 K2's second half; AM-21; P22, P23, P24), read in
+ * the same pass: his guess of each registered man, one `pocket_feel` CHECK on
+ * `sight/t<tick>/<rusherId>:feel` (actors the quarterback then the rusher, `margin` his miss E in whole
+ * percent, band LONG, SHORT or EXACT, `rollRef` the registering look's `pocket_sense` CHECK, none for a
+ * bull rusher: `S7Feel`, and `feelOf` gives a man's); his feel for the box, one `box_feel` CHECK on
+ * `movement/t<tick>:box` (band OUTSIDE or INSIDE: `S7Box`; none at the truth, where he feels INSIDE); the
+ * hemmed-in pick, one `pocket_movement` CHECK on `movement/t<tick>:hemmed` (SOUND, RUSHED or PANICKED, its
+ * `rollRef` that tick's `:box` CHECK when one was drawn), with the response the stream tells (`S7Hemmed`:
+ * THROWAWAY, the escape roll of a FORCE, or HOLD for DRILL and LANE, a DRILL showing its
+ * `scramble_drill` reps on `movement/t<tick>:drill:<receiverId>` naming the `:hemmed` CHECK, a LANE and
+ * a DRILL with no receiver to rep showing none: P24.3, the stream does not tell them apart); and, under
+ * the grounding call (CALL), the FOUL, the officials' `official_sees` CHECK and the PENALTY (`S7Foul`,
+ * `S7OfficialSees`, `S7Penalty`), each naming the `:hemmed` CHECK. A FOUL belongs to the quarterback and to
+ * no rusher; the report reads it by its play. No hemmed-in option is recomputed here: that is the rows'
+ * (`s7RowsFeel.ts`), through `s7Restated.ts`'s ranking.
+ *
+ * Until P13, P14, P15 and P22 are lifted no stream carries them, so every step-7 record is read
+ * structurally and only constructed streams reach this module before the lift
+ * (`pocketStep7Readers.test.ts`, `pocketStep7Feel.test.ts`; the played readings wait in `pocketStep7Lifted.test.ts`).
  *
  * **Whether he had registered a man at a moment** (FOR CAL-2 (4)(b), rulings F and G) is one reader,
  * `registeredAt`, keyed on the arm's own registration kind (its tunables, K14; never the stamp, never
@@ -72,6 +90,9 @@ import { playsOf } from "./throwClass.js";
 export const POCKET_SENSE_KIND = "pocket_sense";
 /** Restated from `engine/src/sim/sight.ts`'s `LATE_WITHIN_TENTHS`: EARLY is more than half a second left, in whole tenths. */
 export const S7_LATE_WITHIN_TENTHS = 5;
+/** P22's CHECK kinds (the engine's `POCKET_FEEL_KIND` and `BOX_FEEL_KIND`; in contracts' `CheckKind` since 995805a, on a stream only from the lift). */
+export const POCKET_FEEL_KIND = "pocket_feel";
+export const BOX_FEEL_KIND = "box_feel";
 /** P13's bands. NEVER is no band: it is a contact with no registration (`gradeAt`). */
 export const SENSE_BANDS = ["EARLY", "LATE", "MISSED"] as const;
 export type SenseBand = (typeof SENSE_BANDS)[number];
@@ -158,6 +179,97 @@ export function lookFromClassOf(roll: unknown): "FRONT" | "SIDE" | "BEHIND" | un
   const named = lookFromOf(roll);
   if (named !== undefined && fromNamedOnRoll(named) === undefined) return undefined;
   return fromReadOnRoll(named);
+}
+
+/** P22's bands for his guess: LONG when his guess of the time left is longer than the truth (E above 0), SHORT when shorter, EXACT at 0. */
+export type FeelBand = "LONG" | "SHORT" | "EXACT";
+/** P22's bands for his feel for the tackle box. */
+export type BoxBand = "OUTSIDE" | "INSIDE";
+
+/** One guess (a `pocket_feel` CHECK, P22): his miss E for one rusher for the play. */
+export interface S7Feel {
+  readonly index: number;
+  readonly tick: number;
+  readonly rusher: string;
+  readonly band: FeelBand;
+  /** E, his miss in whole percent (`margin`). */
+  readonly miss: number;
+  readonly rngLabel: string;
+  /** The die's face (`roll.raw`). */
+  readonly face: number | undefined;
+  /** The registering look's `pocket_sense` CHECK, by label; `undefined` for a bull rusher registered with no look. */
+  readonly rollRef: string | undefined;
+}
+
+/** One feel for the box (a `box_feel` CHECK, P22), on the hemmed-in pick's tick. */
+export interface S7Box {
+  readonly index: number;
+  readonly tick: number;
+  readonly band: BoxBand;
+  readonly margin: number;
+  readonly target: number | undefined;
+  readonly rngLabel: string;
+  /** The rating the owner's tackle-box answer names, as the CHECK's `testsAttrs` carries it. */
+  readonly testsAttrs: readonly string[];
+}
+
+/** One drill rep (a `scramble_drill` CHECK): a hemmed-in DRILL's rep names its `:hemmed` CHECK by `rollRef`. */
+export interface S7Drill {
+  readonly index: number;
+  readonly tick: number;
+  readonly receiver: string | undefined;
+  readonly rngLabel: string;
+  readonly band: string | undefined;
+  readonly rollRef: string | undefined;
+}
+
+/** The hemmed-in pick (a `pocket_movement` CHECK on `movement/t<tick>:hemmed`), with what the stream tells of its option. */
+export interface S7Hemmed {
+  readonly index: number;
+  readonly tick: number;
+  /** SOUND takes the ranking's first option, RUSHED the second, PANICKED the third. */
+  readonly band: string | undefined;
+  readonly rngLabel: string;
+  /** Its `rollRef`: that tick's `:box` CHECK when one was drawn, none at the truth (P24). */
+  readonly rollRef: string | undefined;
+  /** The response after it on its tick (`pickResponseAt`): THROWAWAY, HOLD (DRILL or LANE), or ESCAPE (FORCE). */
+  readonly choice: string | undefined;
+  /** The `:box` CHECK on its tick (the label with `:box` for `:hemmed`), if one was drawn. */
+  readonly box: S7Box | undefined;
+  /** The drill reps naming it, in stream order. */
+  readonly drills: readonly S7Drill[];
+  /** What the stream tells of the option: THROWAWAY, FORCE, DRILL (a rep was drawn), or HOLD_NO_REP (LANE, or a DRILL with no receiver to rep, which the stream does not tell apart). */
+  readonly told: "THROWAWAY" | "FORCE" | "DRILL" | "HOLD_NO_REP" | "UNREAD";
+}
+
+/** A `FOUL` (P23's grounding, under CALL). */
+export interface S7Foul {
+  readonly index: number;
+  readonly tick: number;
+  readonly kind: string;
+  readonly player: string;
+  readonly team: string;
+  readonly yardLine: number | undefined;
+  readonly rollRef: string | undefined;
+  readonly flagged: boolean | undefined;
+}
+
+/** An `official_sees` CHECK (the officials' roll on a committed foul), by the CHECK it names. */
+export interface S7OfficialSees {
+  readonly index: number;
+  readonly tick: number;
+  readonly rngLabel: string;
+  readonly rollRef: string | undefined;
+  readonly band: string | undefined;
+}
+
+/** A `PENALTY` on the play. */
+export interface S7Penalty {
+  readonly index: number;
+  readonly tick: number;
+  readonly kind: string;
+  readonly rollRef: string | undefined;
+  readonly outcome: string | undefined;
 }
 
 /** A per-rusher pick (`:alarm` or `:contact`), with its response on its tick. */
@@ -290,6 +402,26 @@ export interface S7Play {
   /** Every `pocket_movement` CHECK: its index, tick, label and band (must act's own, the clean pick, the deadline pick, the per-rusher picks). */
   readonly movements: readonly { readonly index: number; readonly tick: number; readonly rngLabel: string; readonly band: string | undefined }[];
   readonly throwaway: { readonly index: number; readonly tick: number; readonly cause: string; readonly rollRef: string | undefined } | undefined;
+  /** The second half (`pocket.feel`): every guess, in stream order (at most one a registered rusher a play). */
+  readonly feels: readonly S7Feel[];
+  /** Every feel for the box (at most one a play). */
+  readonly boxes: readonly S7Box[];
+  /** Every hemmed-in pick (at most one a play). */
+  readonly hemmed: readonly S7Hemmed[];
+  /** Every `scramble_drill` CHECK, with the pick it names. */
+  readonly drills: readonly S7Drill[];
+  /** Every `FOUL`, `official_sees` CHECK and `PENALTY` on the play. */
+  readonly fouls: readonly S7Foul[];
+  readonly officialSees: readonly S7OfficialSees[];
+  readonly penalties: readonly S7Penalty[];
+  /** The index and tick of every `TICK` event. */
+  readonly tickEvents: readonly { readonly index: number; readonly tick: number }[];
+  /** The tick and index of every `POCKET_STATUS` (the moment must act reads the tick on). */
+  readonly statuses: readonly { readonly index: number; readonly tick: number; readonly status: string }[];
+  /** The index of the first event that leaves the pocket with the ball: a THROW, a THROWAWAY or `QB_PURSUIT` (the play's length when none comes). */
+  readonly pocketEnd: number;
+  /** The index of the first `QB_PURSUIT` (an escape began), or `undefined` when he never left. */
+  readonly pursuitIndex: number | undefined;
   /** Each rusher's registration steps, in stream order (empty where every man counts registered). */
   readonly steps: ReadonlyMap<string, readonly RegistrationStep[]>;
   /** The tick of every event (`ticks[i]` is event `i`'s). */
@@ -314,6 +446,17 @@ export function rusherOfLabel(rngLabel: string, suffix: string): string | undefi
   const seg = lastSegment(rngLabel);
   const tail = `:${suffix}`;
   return seg.endsWith(tail) && seg.length > tail.length ? seg.slice(0, -tail.length) : undefined;
+}
+
+/** Whether a roll label is the hemmed-in pick's (`.../movement/t<tick>:hemmed`; not its `/officials` child). */
+export function isHemmedLabel(rngLabel: string): boolean {
+  return /\/movement\/t\d+(\.\d+)?:hemmed$/.test(rngLabel);
+}
+
+/** The receiver a drill rep's label names (`.../movement/t<tick>:drill:<receiverId>`), or `undefined`. */
+export function drillReceiverOfLabel(rngLabel: string): string | undefined {
+  const hit = /:drill:([^/]+)$/.exec(rngLabel);
+  return hit === null ? undefined : hit[1];
 }
 
 /** A step-7 per-rusher pick: the alarm's (`:alarm`) or the contact choice's (`:contact`). */
@@ -356,6 +499,17 @@ export function readS7Play(events: readonly MatchEventEnvelope[], tunables: Tuna
   const decisions: S7Decision[] = [];
   const escapes: S7Escape[] = [];
   const movements: { index: number; tick: number; rngLabel: string; band: string | undefined }[] = [];
+  const feels: S7Feel[] = [];
+  const boxes: S7Box[] = [];
+  const hemmedRaw: Omit<S7Hemmed, "box" | "drills" | "told">[] = [];
+  const drills: S7Drill[] = [];
+  const fouls: S7Foul[] = [];
+  const officialSees: S7OfficialSees[] = [];
+  const penalties: S7Penalty[] = [];
+  const statuses: { index: number; tick: number; status: string }[] = [];
+  const tickEvents: { index: number; tick: number }[] = [];
+  let pocketEnd = events.length;
+  let pursuitIndex: number | undefined;
   let throwaway: S7Play["throwaway"];
   const sameTick = (i: number, j: number): boolean => Math.abs((ticks[i] ?? 0) - (ticks[j] ?? 0)) < TOL;
   events.forEach(({ event }, index) => {
@@ -385,8 +539,36 @@ export function readS7Play(events: readonly MatchEventEnvelope[], tunables: Tuna
             from: lookFromOf(p["roll"]),
             fromClass: lookFromClassOf(p["roll"]),
           });
+        } else if (kind === POCKET_FEEL_KIND) {
+          if (band !== "LONG" && band !== "SHORT" && band !== "EXACT") throw new Error(`readS7Play: ${playId} t${String(t)}: a pocket_feel CHECK with band ${String(band)}`);
+          feels.push({
+            index,
+            tick: t,
+            rusher: actors[1] ?? rusherOfLabel(label, "feel") ?? "",
+            band,
+            miss: num(p["margin"]) ?? 0,
+            rngLabel: label,
+            face: num(obj(p["roll"])?.["raw"]),
+            rollRef: str(p["rollRef"]),
+          });
+        } else if (kind === BOX_FEEL_KIND) {
+          if (band !== "OUTSIDE" && band !== "INSIDE") throw new Error(`readS7Play: ${playId} t${String(t)}: a box_feel CHECK with band ${String(band)}`);
+          boxes.push({
+            index,
+            tick: t,
+            band,
+            margin: num(p["margin"]) ?? 0,
+            target: num(p["target"]),
+            rngLabel: label,
+            testsAttrs: Array.isArray(p["testsAttrs"]) ? (p["testsAttrs"] as readonly unknown[]).map(String) : [],
+          });
+        } else if (kind === "scramble_drill") {
+          drills.push({ index, tick: t, receiver: drillReceiverOfLabel(label), rngLabel: label, band, rollRef: str(p["rollRef"]) });
+        } else if (kind === "official_sees") {
+          officialSees.push({ index, tick: t, rngLabel: label, rollRef: str(p["rollRef"]), band });
         } else if (kind === "pocket_movement") {
           movements.push({ index, tick: t, rngLabel: label, band });
+          if (isHemmedLabel(label)) hemmedRaw.push({ index, tick: t, band, rngLabel: label, rollRef: str(p["rollRef"]), choice: pickResponseAt(events, index) });
           for (const k of ["alarm", "contact"] as const) {
             const rusher = rusherOfLabel(label, k);
             if (rusher !== undefined) picks.push({ index, tick: t, rusher, kind: k, band, rngLabel: label, choice: pickResponseAt(events, index) });
@@ -441,13 +623,37 @@ export function readS7Play(events: readonly MatchEventEnvelope[], tunables: Tuna
         return;
       case "THROWAWAY":
         throwaway = { index, tick: t, cause: str(p["cause"]) ?? "", rollRef: str(p["rollRef"]) };
+        if (index < pocketEnd) pocketEnd = index;
+        return;
+      case "TICK":
+        tickEvents.push({ index, tick: t });
+        return;
+      case "THROW":
+      case "QB_PURSUIT":
+        if (index < pocketEnd) pocketEnd = index;
+        if (e.type === "QB_PURSUIT") pursuitIndex ??= index;
+        return;
+      case "POCKET_STATUS":
+        statuses.push({ index, tick: t, status: str(p["status"]) ?? "" });
+        return;
+      case "FOUL":
+        fouls.push({ index, tick: t, kind: str(p["kind"]) ?? "", player: str(p["player"]) ?? "", team: str(p["team"]) ?? "", yardLine: num(p["yardLine"]), rollRef: str(p["rollRef"]), flagged: typeof p["flagged"] === "boolean" ? p["flagged"] : undefined });
+        return;
+      case "PENALTY":
+        penalties.push({ index, tick: t, kind: str(p["kind"]) ?? "", rollRef: str(p["rollRef"]), outcome: str(p["outcome"]) });
         return;
       default:
         return;
     }
   });
+  const hemmed: S7Hemmed[] = hemmedRaw.map((h) => {
+    const boxLabel = h.rngLabel.replace(/:hemmed$/, ":box");
+    const reps = drills.filter((d) => d.rollRef === h.rngLabel);
+    const told: S7Hemmed["told"] = h.choice === "THROWAWAY" ? "THROWAWAY" : h.choice === "ESCAPE" ? "FORCE" : h.choice === "HOLD" ? (reps.length > 0 ? "DRILL" : "HOLD_NO_REP") : "UNREAD";
+    return { ...h, box: boxes.find((b) => b.rngLabel === boxLabel), drills: reps, told };
+  });
   const kind = registrationKindOf(tunables);
-  const base = { playId, rules: rules ?? "", quarterback, registration: kind, looks, picks, dodges, contests, hits, threats, decisions, escapes, movements, throwaway, ticks, endTick: ticks[ticks.length - 1] ?? 0 };
+  const base = { playId, rules: rules ?? "", quarterback, registration: kind, looks, picks, dodges, contests, hits, threats, decisions, escapes, movements, throwaway, feels, boxes, hemmed, drills, fouls, officialSees, penalties, statuses, tickEvents, pocketEnd, pursuitIndex, ticks, endTick: ticks[ticks.length - 1] ?? 0 };
   return { ...base, steps: kind === "LOOKS" || kind === "ONE_ROLL" ? registrationSteps(events, base, kind, tunables) : new Map() };
 }
 
@@ -710,4 +916,9 @@ export function registeredBy(play: S7Play, rusher: string, index: number): { rea
     return { cause: now.cause, look: roll };
   }
   return { cause: now.cause, look: now.look === undefined ? undefined : play.looks.find((l) => l.index === now.look) };
+}
+
+/** His guess of `rusher` on the play (`S7Feel`), or `undefined` where none was drawn (the guess at the truth, or a man never registered). */
+export function feelOf(play: Pick<S7Play, "feels">, rusher: string): S7Feel | undefined {
+  return play.feels.find((f) => f.rusher === rusher);
 }

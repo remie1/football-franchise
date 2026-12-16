@@ -526,15 +526,17 @@ export const SURFACE: Record<CheckKind, CheckDescriptor> = {
     form: "UNIMPLEMENTED",
     docRef: "ADR-089 step 7 (AM-21)",
     note:
-      "pocket-1 only (from pocket-1.s7); his guess of a registered rusher's time: one d100, no modifier, his miss " +
-      "round(100 x s x z) / 100 for his Pocket Feel's s; band LONG, SHORT or EXACT",
+      "pocket-1 only (from pocket-1.s7, under pocket.feel); his guess of a registered rusher's time: one d100, no modifier, " +
+      "no target; the margin is his miss E = round(100 x s x z), a whole number of percent, z the normal quantile of the face " +
+      "and s his miss size by Pocket Feel (0.33 at 30, 0.25 at 50, 0.10 at 70); band LONG, SHORT or EXACT by the sign of E",
   },
   box_feel: {
     form: "UNIMPLEMENTED",
     docRef: "ADR-089 step 7 (AM-21)",
     note:
-      "pocket-1 only (from pocket-1.s7); his feel for the tackle box at the hemmed-in pick: one d100 against 100 x his " +
-      "wrong-feel chance; band OUTSIDE or INSIDE",
+      "pocket-1 only (from pocket-1.s7, under pocket.feel); his feel for the tackle box at the hemmed-in pick: one d100 " +
+      "against 100 x his wrong-feel chance (0.33, 0.25, 0.10 at Pocket Feel 30, 50, 70; Awareness under two judgments); " +
+      "band OUTSIDE (a wrong feel, his true spot is inside) or INSIDE",
   },
 
   passing_lane: {
