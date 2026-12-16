@@ -1,6 +1,6 @@
 /**
  * `pnpm --filter @ff/calibration player-checks -- [--seeds 20] [--arms off,development,injuries,both] [--shard 1/3] [--league <file>]`
- *   `[--aging position|ability] [--ability-curves D|B] [--technique-knee] [--smarts-snaps <n>] [--injury-risk group|spot] [--ability-rules]`
+ *   `[--aging position|ability] [--ability-curves D|B] [--technique-knee] [--smarts-snaps <n>] [--growth standard|curve] [--injury-risk group|spot] [--ability-rules]`
  *
  * ADR-087 D5a, the single-season checks: plays `--seeds` seasons (seeds `spread-1`… , ADR-079 R5's)
  * in each arm and writes `reports/player-checks.md` and `.json`:
@@ -153,7 +153,7 @@ if (standIn === undefined) {
 }
 if (agingName !== undefined) {
   say();
-  const { injuryRisk, retirement, ...agingPart } = aging;
+  const { injuryRisk, retirement, freeAgentsRetire, letGoStop, hurtRetire, ...agingPart } = aging;
   const agingPartName = agingLabel(agingPart);
   if (agingPartName !== undefined) {
     say(`The arms with development on (\`development\`, \`both\`) age the players by ability group, not by position (ADR-087 §12; \`${agingPartName}\`, ` +
@@ -170,7 +170,10 @@ if (agingName !== undefined) {
   }
   if (retirement === "choice") {
     say("The arms with a players' switch on (`development`, `injuries`, `both`) let players retire by their own choice too, at three moments a year " +
-      "(ADR-087 §12.4; `--retirement choice`); the `off` arm is as in a default run.");
+      "(ADR-087 §12.4; `--retirement choice`)" + (freeAgentsRetire === true ? ", and a man with no deal ahead weighs it more (§12.14; `--free-agents-retire`)" : "") +
+      (letGoStop === true ? ", and a man whose own team let him go may stop (§12.15; `--let-go-stop`)" : "") +
+      (hurtRetire === true ? ", and a player 29 or older hurt this season is more likely to retire, a healthy one less (§12.16; `--hurt-retire`)" : "") +
+      "; the `off` arm is as in a default run.");
   }
 }
 say();

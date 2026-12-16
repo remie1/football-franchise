@@ -23,7 +23,7 @@ import {
 import { buildLeague, buildStaff, capForecast, type runSeason, type SeasonRun } from "@ff/franchise";
 import { generateDraftClass } from "@ff/attributes";
 import {
-  limboPlayers, OPENING_ROOM, runCapCheck, sweepLimbo, transformStaff, withConditionRule, withDummyYearsVoid, type CapCheckInput,
+  capSplit, limboPlayers, OPENING_ROOM, runCapCheck, sweepLimbo, topMinimum, transformStaff, withConditionRule, withDummyYearsVoid, type CapCheckInput,
 } from "../src/season/capCheck.js";
 import { armInput, COACH_STYLE_LINEUPS } from "../src/season/careerCheckRun.js";
 import { runDraftCheck } from "../src/season/draftCheck.js";
@@ -122,7 +122,9 @@ describe("the cap check's walk, switched off: runSeason is handed today's setup"
       // The staff has no stored leanings, as before (they are stored only with a switch on).
       expect(people!.staff!.filter((s) => s.lineup !== undefined)).toEqual([]);
       // The money and draft settings: the same grade, the same cap, the same classes.
-      expect(Object.keys(input.leagueYear!).sort()).toEqual(["cap", "rate"]);
+      // The one new setting: the league file's own camp is past, so camps extend from the next season on.
+      expect(Object.keys(input.leagueYear!).sort()).toEqual(["campExtensionsFrom", "cap", "rate"]);
+      expect(input.leagueYear!.campExtensionsFrom).toBe(file.season + 1);
       expect(Object.keys(input.draft!).sort()).toEqual(["cap", "makeClass", "rate"]);
       expect(input.draft!.cap).toBe(input.leagueYear!.cap);
       expect(input.draft!.rate).toBe(input.leagueYear!.rate);
@@ -149,7 +151,10 @@ describe("the cap check's walk, widened (made-up seasons answer runSeason)", () 
     freeAgents: p.freeAgents.some((id) => String(id) === String(C)) ? p.freeAgents : [...p.freeAgents, C],
   });
   /** A walk whose every season is answered with its starting people, `edit`ed, and no events. */
-  function madeUpWalk(input: Omit<CapCheckInput, "seed" | "file">, edit: (p: SeasonPeople) => SeasonPeople = (p) => p) {
+  function madeUpWalk(
+    input: Omit<CapCheckInput, "seed" | "file">, edit: (p: SeasonPeople, season: number) => SeasonPeople = (p) => p,
+    events: (season: number) => FranchiseEventEnvelope[] = () => [],
+  ) {
     const handed: SeasonInput[] = [];
     const returned: SeasonRun[] = [];
     const years = withRunSeason((i) => {
@@ -157,7 +162,7 @@ describe("the cap check's walk, widened (made-up seasons answer runSeason)", () 
       const run = {
         state: { season: i.season } as unknown as SeasonRun["state"],
         calendar: { season: i.season, phase: "OFF_SUMMER", week: 1, day: 7 } as CalendarStamp,
-        events: [], complete: true, people: edit(i.people!),
+        events: events(i.season), complete: true, people: edit(i.people!, i.season),
       } satisfies SeasonRun;
       returned.push(run);
       return run;
@@ -187,6 +192,43 @@ describe("the cap check's walk, widened (made-up seasons answer runSeason)", () 
     expect(handed[1]!.people!.freeAgents).not.toContain(B);
     expect(handed[1]!.people!.freeAgents.filter((id) => String(id) === String(C))).toHaveLength(1);
     expect(limboPlayers(returned[1]!.people!)).toEqual([]);
+  }, 300_000);
+
+  it("counts a league year's dead money once its season is over, beside next year's as it stands (step 14)", () => {
+    // Each made-up season leaves a $5M charge on the first team for the year it played (a cut-down cut)
+    // and a $2M one for the next league year (a cap cut at its start).
+    const team = file.league.teams[0]!.id;
+    const who = file.league.players[0]!.bio.id;
+    const base = madeUpWalk({ seasons: 2 }).years;
+    const { years } = madeUpWalk({ seasons: 2 }, (p, season) => ({
+      ...p,
+      deadMoney: [...(p.deadMoney ?? []),
+        { team, player: who, season, amount: 5_000_000, reason: "RELEASED" as const },
+        { team, player: who, season: season + 1, amount: 2_000_000, reason: "RELEASED" as const }],
+    }));
+    const sum = (xs: readonly number[]) => xs.reduce((a, x) => a + x, 0);
+    expect(years.map((y) => y.playedYearDead.leagueYear)).toEqual([2026, 2027]);
+    expect(years.map((y) => y.leagueYear)).toEqual([2027, 2028]);
+    expect(years[0]!.playedYearDead.cap).toBe(capForecast(SEED)(2026));
+    // The year just played has its season's charge; next year's has only what its start has charged so far.
+    expect(sum(years[0]!.playedYearDead.perTeam) - sum(base[0]!.playedYearDead.perTeam)).toBe(5_000_000);
+    expect(sum(years[0]!.deadMoney) - sum(base[0]!.deadMoney)).toBe(2_000_000);
+    // 2027, once played: the $2M charged at its start and the $5M of its own season.
+    expect(sum(years[1]!.playedYearDead.perTeam) - sum(base[1]!.playedYearDead.perTeam)).toBe(7_000_000);
+    expect(years.every((y) => y.playedYearDead.perTeam.every((x, i, xs) => i === 0 || xs[i - 1]! <= x))).toBe(true);
+  }, 300_000);
+
+  it("counts own-team deals of two years or more above the minimum apart (step 14)", () => {
+    expect(topMinimum(2026, capForecast(SEED))).toBe(1_300_000);
+    expect(topMinimum(2028, capForecast(SEED))).toBe(1_390_000);
+    expect(topMinimum(2031, capForecast(SEED))).toBeCloseTo(1_480_000 * capForecast(SEED)(2031) / capForecast(SEED)(2030), 6);
+    // A man with a deal in the file re-signs twice with his team: two years at about the minimum, then above it.
+    const c = file.contracts!.find((x) => x.years.length > 0)!;
+    const at: CalendarStamp = { season: 2026, phase: "OFF_EVAL", week: 3, day: 1 };
+    const signed = (value: number) => ({ at, event: { type: "CONTRACT_SIGNED" as const, payload: { player: c.player, team: c.team, kind: "EXTENSION" as const, years: 2, value } } });
+    const { years } = madeUpWalk({ seasons: 1 }, (p) => p, () => [signed(2 * 1_400_000), signed(2 * 3_000_000)] as FranchiseEventEnvelope[]);
+    expect(years[0]!.counts.ownTeamMultiYear).toBe(2);
+    expect(years[0]!.counts.ownTeamMultiYearAboveMinimum).toBe(1);
   }, 300_000);
 
   it("switched off, nothing is swept: the next season starts with the people the last one left", () => {
@@ -274,6 +316,54 @@ describe("the cap check's walk, widened (made-up seasons answer runSeason)", () 
     const plain = firstSeasonInput({ players: { injuries: true } });
     expect("daySteps" in plain).toBe(false);
     expect("onEvent" in plain).toBe(false);
+  }, 300_000);
+
+  it("weekOneSplit is one more day step, after onDay's, that only looks; the split of week 1's first day is that year's (ADR-085 step 14)", () => {
+    type Step = NonNullable<SeasonInput["daySteps"]>[number];
+    const days: Omit<CalendarStamp, "season">[] = [
+      { phase: "TRAINING_CAMP", week: 1, day: 1 },
+      { phase: "REGULAR_SEASON", week: 1, day: 1 },
+      { phase: "REGULAR_SEASON", week: 1, day: 2 },
+      { phase: "REGULAR_SEASON", week: 2, day: 1 },
+    ];
+    const watched: string[] = [];
+    const handed: SeasonInput[] = [];
+    const years = withRunSeason((i) => {
+      handed.push(i);
+      const people = i.people!;
+      // Every other day the people have no deals, so only week 1's first day can give the kept split.
+      const bare: SeasonPeople = { ...people, contracts: [] };
+      const before = json(people);
+      for (const day of days) {
+        const atWeekOne = day.phase === "REGULAR_SEASON" && day.week === 1 && day.day === 1;
+        const ctx = { day: { season: i.season, ...day }, season: i.season, seed: "s", games: [] } as unknown as Parameters<Step["run"]>[1];
+        for (const step of i.daySteps!) expect(step.run(atWeekOne ? people : bare, ctx)).toBeUndefined();
+      }
+      expect(json(people)).toBe(before);
+      return {
+        state: { season: i.season } as unknown as SeasonRun["state"],
+        calendar: { season: i.season, phase: "OFF_SUMMER", week: 1, day: 7 } as CalendarStamp,
+        events: [], complete: true, people,
+      } satisfies SeasonRun;
+    }, () => runCapCheck({
+      seed: SEED, file, seasons: 2, weekOneSplit: true,
+      onDay: (season, day) => { watched.push(`${season} ${day.phase} ${day.week}/${day.day}`); },
+    }));
+    expect(handed).toHaveLength(2);
+    for (const [n, input] of handed.entries()) {
+      expect(input.daySteps!.map((s) => s.id)).toEqual(["cap-check:watch", "cap-check:week-one"]);
+      const split = years[n]!.weekOne!;
+      expect(split.season).toBe(input.season);
+      expect(json(split)).toBe(json(capSplit(input.people!, input.season, input.leagueYear!.cap)));
+      expect(split.men.big).toBeGreaterThan(0);
+      expect(json(split)).not.toBe(json(capSplit({ ...input.people!, contracts: [] }, input.season, input.leagueYear!.cap)));
+    }
+    // The watcher saw every day it was handed, as before.
+    expect(watched).toHaveLength(2 * days.length);
+    // Without the switch: no step, no split.
+    const plain = madeUpWalk({ seasons: 1 });
+    expect("daySteps" in plain.handed[0]!).toBe(false);
+    expect(plain.years[0]!.weekOne).toBeUndefined();
   }, 300_000);
 
   it("staffTransform changes the staff the walk starts with, given buildStaff's (with leanings when switched on)", () => {

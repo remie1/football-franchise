@@ -44,6 +44,12 @@ export interface PlayerDevelopment {
    * for life. Missing, or a group missing, reads 0 (typical), so old saves and files load.
    */
   fadeShift?: Partial<Record<AbilityGroup, number>>;
+  /**
+   * ADR-087 G1 (§12.13): when in his career he learns most, a hidden draw in [0, 1), fixed for life;
+   * franchise's growth curve reads it as early, steady or late (the timetables live in franchise).
+   * Read only under that curve; missing, franchise reads one from his id, so old saves and files load.
+   */
+  timing?: number;
 }
 
 /** One observer's belief about one player. All the UI and AI teams ever see. */
@@ -266,6 +272,15 @@ export interface DeadMoneyCharge {
   reason: DeadMoneyReason;
 }
 
+/** ADR-085 R2: one injured-reserve placement this season (`Team.reserveLog`). */
+export interface ReserveEntry {
+  player: PlayerId;
+  /** The day he went on. */
+  placed: CalendarStamp;
+  /** The day he came back to the 53; absent while he is still on it. */
+  returned?: CalendarStamp;
+}
+
 export interface Team {
   id: TeamId;
   displayName: string;
@@ -276,6 +291,13 @@ export interface Team {
    * rest). They belong to the team but are not in `roster` and do not count toward its 53.
    */
   reserve?: PlayerId[];
+  /**
+   * ADR-085 R2: this season's injured-reserve placements, in the order they were made, cleared before
+   * the next season. The four games a man must miss count from `placed`; the season's returns are the
+   * entries with `returned`. `reserve` stays the list of who is on it now. Saved with the team.
+   * Absent = none.
+   */
+  reserveLog?: ReserveEntry[];
   staff: StaffId[];
   depthChart: Partial<Record<Position, PlayerId[]>>;
   /** ADR-086 C4: the practice squad, filled on cut-down day. Absent = none. */

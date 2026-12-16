@@ -100,41 +100,54 @@ export {
   type FreeAgentMove, type CompValue,
 } from "./draft/compensatory.js";
 export {
-  buildBoard, consensusBoard, choose, needAt, boardValue,
+  buildBoard, boardError, gradeSd, consensusBoard, choose, needAt, boardValue,
   BOARD_ERROR, CONSENSUS_ERROR, POSITION_VALUE, REPLACEMENT_GRADE, STARTERS, WANTED, CHOICE,
   type Rate, type Board, type ChooseInput,
 } from "./draft/board.js";
 export { runDraftDay, UDFA, type DraftDayInput, type DraftDayResult } from "./draft/draftDay.js";
-export { runCutdown, seasonsIn, LEAN_POINTS, NEWER_PLAYER_SEASONS, CLAIM_MARGIN, type CoachLean, type CutdownInput } from "./draft/cutdown.js";
+export { campRate, campViews, type CampRead } from "./draft/campRead.js";
+export { runCutdown, seasonsIn, LEAN_POINTS, NEWER_PLAYER_SEASONS, CLAIM_MARGIN, SAVING_MOST, STREET_MARGIN, SQUAD_VETERANS, type CoachLean, type CutdownInput } from "./draft/cutdown.js";
 export {
-  draftSteps, turnYear, creditSeason, peopleFromSave, waiverOrderFrom, movesFromPeople, averagePerYear, headCoachEvaluation, DRAFT_DAYS, type DraftStepsConfig, type TurnYearOptions,
+  draftSteps, turnYear, creditSeason, peopleFromSave, waiverOrderFrom, movesFromPeople, averagePerYear, headCoachEvaluation, reserveMoves, DRAFT_DAYS, type DraftStepsConfig, type TurnYearOptions,
 } from "./draft/steps.js";
-export { signRookie, signSquad, signFuture, release, retire, claimedDeal, liveContract, flatCap, type CapForSeason } from "./draft/money.js";
 export {
-  apyOf, marketCurves, percentileOf, quantile, ageFactor, ageFactorAt, legacyRuleAge, termFor, termAt, structureFor, valuePlayer, veteranContract, guaranteedShare, firstYearShareFor, REAL_FIRST_YEAR,
-  type MarketCurve, type MarketCurves, type Valuation, type ValueAhead, type VeteranDeal,
+  placeSeasonEnding, reserveSeasonEnd, reserveWeek, waiverOrderOn, outForTheSeason, returnable, cutdownStamp, RESERVE_GAMES, RESERVE_RETURNS, RESERVE_WEEKS,
+  type ReserveWeekInput,
+} from "./draft/reserve.js";
+export { signRookie, signSquad, signFuture, signStreetVeteran, release, retire, claimedDeal, liveContract, flatCap, type CapForSeason } from "./draft/money.js";
+export {
+  apyOf, newPayOf, marketCurves, percentileOf, pointPrice, quantile, ageFactor, ageFactorAt, legacyRuleAge, termFor, termAt, REAL_STRUCTURE, realStructure, valuePlayer, veteranContract, guaranteedShare, firstYearShareFor, REAL_FIRST_YEAR,
+  type MarketCurve, type MarketCurves, type PriceList, type Valuation, type ValueAhead, type VeteranDeal,
 } from "./cap/value.js";
+export { TYPICAL_PAY_2026 } from "./cap/typicalPay2026.js";
 // ADR-085 step 13: teams judge a man ahead, through their GMs' eyes.
 export {
-  aheadView, decisionSeason, outlookPeriod, gmOf, gmEvaluation, outlookSkill, outlookError, AHEAD, type AheadView, type AheadContext,
+  aheadView, aheadOptionsOf, rookieYearsLeft, seasonMarks, decisionSeason, outlookPeriod, gmOf, gmEvaluation, outlookSkill, outlookError, AHEAD, type AheadView, type AheadContext, type AheadOptions,
 } from "./cap/ahead.js";
 export {
   needWeights, offerWorth, askingPrice, NON_MONEY_REACH, WINDOW_ASK, BARGAIN_WEEKLY, AGENT_SPREAD,
-  type NegotiationNeed, type OfferTerms, type MarketWindow,
+  lowestPrice, lastPays, takesMinimum, LOWEST_PRICE,
+  type NegotiationNeed, type OfferTerms, type MarketWindow, type LowestPrice, type LowestPriceRule,
 } from "./cap/negotiation.js";
 export {
-  leagueYearSteps, countsForComp, adjustedCap, marketWindow, teamGrade, winShareOf, rookieReserve, LEAGUE_YEAR_DAYS, MARKET, type LeagueYearConfig,
+  leagueYearSteps, countsForComp, adjustedCap, marketWindow, teamGrade, TAPE_SEASONS, winShareOf, rookieReserve, LEAGUE_YEAR_DAYS, MARKET, type LeagueYearConfig,
 } from "./cap/leagueYear.js";
+export { marketError } from "./cap/grades.js";
 export { capForecast } from "./cap/forecast.js";
 export { CAP_LEANING, capLeaning, capPlan, floorShortfall, planWithFloor, presidentOf, teamCapPlan, type CapPlan } from "./cap/leaning.js";
 // ADR-087: players age, grow and get hurt (off unless runSeason's `players` switches them on).
-export { PLAYER_STEP_PREFIX, playerSteps, playerWeeks, emergencySignings, type PlayerStepsConfig, type PlayerGameExtras } from "./players/steps.js";
+export { PLAYER_STEP_PREFIX, playerSteps, playerWeeks, emergencySignings, teamsPlayingNextWeek, type PlayerStepsConfig, type PlayerGameExtras } from "./players/steps.js";
 export { developmentWeek, learningRate, RATING_GROUPS, type DevelopmentWeekInput, type DevelopmentWeekResult } from "./players/development.js";
 // ADR-087 §12.2 (AB3): aging by ability, behind `aging: "ability"` (default "position").
 export {
-  ABILITY_CURVES, ABILITY_GROUP_MEMBERS, TECHNIQUE_KNEE, abilityRules,
+  ABILITY_CURVES, ABILITY_GROUP_MEMBERS, GROWTH_CURVE_SET, TECHNIQUE_KNEE, abilityRules,
   type AbilityCurveName, type AbilityCurves, type AgingOptions, type AgingRule,
 } from "./players/aging.js";
+// ADR-087 §12.13: each man's own hidden growth curve, behind `growth: "curve"` (default "standard").
+export {
+  BLIND_GROWTH, GROWTH_CURVE, TIMING_SEASONS, USE_YARDSTICK, curveGrowthOf, timingOf,
+  type GrowthRule, type GrowthTiming,
+} from "./players/growthCurve.js";
 // ADR-087 §5, for the cap thread: expected availability over the regular-season games ahead (draw-free).
 export {
   EXPECTED_BACKUP_SNAPS_PER_GAME, expectedAvailability, type Availability, type AvailabilityOptions,
@@ -154,7 +167,7 @@ export { CONTACT_ROLL_SETS, WEAR } from "./players/wear.js";
 export { depthChartWeek, type DepthWeekInput, type DepthWeekResult, type WeekHope } from "./players/depthChart.js";
 export { unsignedDay, drawPatience, forget, type UnsignedInput, type UnsignedResult } from "./players/unsigned.js";
 export {
-  OWN_MOMENTS, RETIREMENT_CHANCE, RETIREMENT_STREAM, ageRate, cashOwed, chanceByAgeBand, countStarts, momentChance, ownMoment, ownRetirements,
+  FREE_AGENT_CHANCE, HURT_RETIRE, LET_GO_STOP, OWN_MOMENTS, RETIREMENT_CHANCE, RETIREMENT_STREAM, ageRate, cashOwed, chanceByAgeBand, countStarts, hasDealAhead, hurtThisSeason, momentChance, ownMoment, ownRetirements, pushHurt,
   STARTER_SHARE, bestProfile, mostCharted, retirementChance, retirementInputs, retirementRule, reviewOf, reviewSeason, startedIn,
   type OwnRetirementInput, type OwnRetirementResult, type OwnTiming, type RetirementChanceModel, type RetirementInputs, type RetirementRule,
 } from "./players/retirement.js";

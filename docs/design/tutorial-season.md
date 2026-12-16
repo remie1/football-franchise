@@ -67,3 +67,9 @@ The tutorial season is not a sandbox that gets discarded — its ending state *i
 1. **The user picks the franchise;** the retiring head coach, the assistant cast, and the scenario pool generate around that choice so one authored arc serves all 32 teams.
 2. **Job security:** the user **is fireable by default**, in every season including this one, with a **settings toggle to disable firing** for players who want to stay with their chosen franchise permanently. Training-season specifics: the pressure is *not* ordinary hot-seat pressure, and a first-season exit should only ever result from a path the user visibly chose — never from playing the game badly, because it is training. **Being fired never ends the game**: the user becomes head coach elsewhere the following season (true in all seasons, not just this one). There is no "passed over and remain an assistant" outcome — being passed over is simply an alternate narrative route to the same head-coaching job elsewhere, and a good one (it seeds the rival-assistant grudge).
 3. **Replayable campaign**, referred to in-product as the **training/tutorial campaign** — available on any new franchise, not a one-time onboarding.
+## 8. OWNER RULINGS (2026-12-03)
+
+The owner kept this story as written, including the clipboard offer in Week 1. Live play-calling is
+built through the engine's existing play-caller seam (ADR-098 §6), so it does not wait for engine
+work. The other early hand-offs lean on systems already built: the depth chart, cut-down day,
+injuries, fan and media mood, relationships and the coach-GM trade-deadline clash (ADR-094).

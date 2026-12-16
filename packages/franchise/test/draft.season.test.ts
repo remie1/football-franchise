@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  DEFAULT_LEAGUE_RULES, createRng, playerId,
+  DEFAULT_LEAGUE_RULES, compareStamps, createRng, playerId,
   type DraftClass, type PlayerContract, type PlayerState, type Position, type TeamId,
 } from "@ff/contracts";
 import { buildLeague, makeSave, readSave, runSeason, type GameResolver, type LeaguePeople } from "../src/index.js";
@@ -218,6 +218,59 @@ describe("the draft's money (ADR-086 §8 with ADR-085)", () => {
     for (const id of squads) {
       expect(next.people.contracts!.some((c) => String(c.player) === String(id) && c.kind === "MINIMUM" && c.years[0]!.season === 2028)).toBe(true);
     }
+  });
+});
+
+describe("futures at season end (ADR-085 step 14): last season's squads join the roster the day the season ends", () => {
+  const stepsOn = draftSteps({ rate, makeClass, futuresAtSeasonEnd: true });
+  const turned = turnYear(year1.people!, { season: 2027, rules: DEFAULT_LEAGUE_RULES }).people;
+  const seasonEnd = { season: 2027, phase: "OFF_EVAL" as const, week: 1, day: 1 };
+  const off = runSeason({ league, season: 2027, seed: "s", resolve: fake, people: turned, daySteps: steps, through: "YEAR", stopAfter: seasonEnd });
+  const on = runSeason({ league, season: 2027, seed: "s", resolve: fake, people: turned, daySteps: stepsOn, through: "YEAR", stopAfter: seasonEnd });
+  const squads = off.people!.teams.flatMap((t) => t.practiceSquad!.map((id) => ({ team: t.id, id })));
+
+  it("puts every squad man on his team's roster that day, on a one-year minimum deal for next season", () => {
+    expect(squads.length).toBeGreaterThan(200);
+    for (const t of on.people!.teams) expect(t.practiceSquad ?? []).toHaveLength(0);
+    for (const { team, id } of squads) {
+      const t = on.people!.teams.find((x) => x.id === team)!;
+      expect(t.roster.map(String)).toContain(String(id));
+      const deals = on.people!.contracts!.filter((c) => String(c.player) === String(id));
+      const future = deals.filter((c) => c.kind === "MINIMUM" && c.years.length === 1 && c.years[0]!.season === 2028);
+      expect(future).toHaveLength(1);
+      expect(future[0]!.team).toBe(team);
+      expect(future[0]!.signedAt).toEqual(seasonEnd);
+      const squad = deals.filter((c) => c.kind === "PRACTICE_SQUAD" && c.team === team);
+      expect(squad.every((c) => c.ended !== undefined)).toBe(true);
+    }
+  });
+
+  it("signs exactly what the year turn would sign then, and credits seasons off the 53s before they join", () => {
+    const byHand = turnYear(off.people!, { season: 2028, rules: DEFAULT_LEAGUE_RULES });
+    expect(on.people!.contracts).toEqual(byHand.people.contracts);
+    expect(on.people!.teams).toEqual(byHand.people.teams);
+    const signed = on.events.filter((e) => e.event.type === "CONTRACT_SIGNED" && compareStamps(e.at, seasonEnd) === 0).map((e) => e.event);
+    expect(signed).toEqual(byHand.events);
+    const credited = new Map(off.people!.players.map((p) => [String(p.bio.id), p.bio.creditedSeasons]));
+    for (const p of on.people!.players) expect(p.bio.creditedSeasons).toBe(credited.get(String(p.bio.id)));
+  });
+
+  it("keeps them on the offseason roster through the draft, so no team takes more than 90 men to camp, and the year turn only ages everyone", () => {
+    const year = runSeason({ league, season: 2027, seed: "s", resolve: fake, people: turned, daySteps: stepsOn, through: "YEAR" });
+    const next = turnYear(year.people!, { season: 2028, rules: DEFAULT_LEAGUE_RULES });
+    expect(next.events).toHaveLength(0);
+    expect(next.people.teams).toEqual(year.people!.teams);
+    for (const t of next.people.teams) expect(t.roster.length).toBeLessThanOrEqual(DEFAULT_LEAGUE_RULES.offseasonRosterLimit!);
+    const before = new Map(year.people!.players.map((p) => [String(p.bio.id), p.bio.age]));
+    for (const p of next.people.players) expect(p.bio.age).toBe(before.get(String(p.bio.id))! + 1);
+  });
+
+  it("is the same year for the same seed, and with it off the year is as before", () => {
+    const again = runSeason({ league, season: 2027, seed: "s", resolve: fake, people: turned, daySteps: draftSteps({ rate, makeClass, futuresAtSeasonEnd: true }), through: "YEAR", stopAfter: seasonEnd });
+    expect(again.events).toEqual(on.events);
+    const offAgain = runSeason({ league, season: 2027, seed: "s", resolve: fake, people: turned, daySteps: draftSteps({ rate, makeClass, futuresAtSeasonEnd: false }), through: "YEAR", stopAfter: seasonEnd });
+    expect(offAgain.events).toEqual(off.events);
+    expect(offAgain.people).toEqual(off.people);
   });
 });
 

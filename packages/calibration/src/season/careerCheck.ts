@@ -761,6 +761,12 @@ export function cutFileDeal(c: Pick<PlayerContract, "years" | "signedAt">, first
  * opened that has a real year after `season`, and was live at the expiry, is an early extension.
  * `firstSeason` is the walk's first season: a deal signed before it came with the league file
  * (`cutFileDeal`, `ExpiryRecord.t`).
+ *
+ * A man in his deal's last year who retires by his own choice inside the window and before the
+ * deal would have run out (the IMMEDIATE moment, right after the season: ADR-087 §12.4.2, §12.14) is
+ * an expiry too, retired before signing (`r` 1): his deal ends RETIRED, not EXPIRED, but OverTheCap
+ * counts it as a deal that ran out that year, and leaving him out would read the old men who stop as
+ * never having had a deal to run out.
  */
 export function openExpiries(
   season: number, events: readonly FranchiseEventEnvelope[], after: readonly PlayerContract[], ageOf: (id: string) => number | undefined,
@@ -793,6 +799,20 @@ export function openExpiries(
       r: 0, e: next === undefined ? 0 : 1, c: 0, t: cutFileDeal(deal, firstSeason) ? 1 : 0,
     };
     open.push({ player, team, record, settled: next !== undefined });
+  }
+  // A last-year deal ended RETIRED by his own choice before the league year turned (§12.14).
+  for (const { at, event: e } of events) {
+    if (e.type !== "PLAYER_RETIRED" || e.payload.reason !== "OWN_CHOICE" || e.payload.team === undefined) continue;
+    if (compareStamps(at, from) < 0 || leagueYearOf(at) !== season) continue;
+    const player = String(e.payload.player), team = String(e.payload.team);
+    const deal = (byPlayer.get(player) ?? []).find((c) => String(c.team) === team && c.ended?.reason === "RETIRED" && compareStamps(c.ended.at, at) === 0
+      && c.years.filter((y) => !y.voidYear).reduce((m, y) => Math.max(m, y.season), -Infinity) === season);
+    if (deal === undefined) continue;
+    const s = apyOfDeal(deal) / cap(leagueYearOf(deal.signedAt));
+    if (!(s >= EXPIRY_MIN_CAP_SHARE)) { below++; continue; }
+    const age = ageOf(player);
+    const record: ExpiryRecord = { y: season, a: age ?? null, s, k: deal.kind ?? "NONE", w1: 0, w2: 0, o: null, r: 1, e: 0, c: 0, t: cutFileDeal(deal, firstSeason) ? 1 : 0 };
+    open.push({ player, team, record, settled: true });
   }
   return { open, unmatched, below };
 }
@@ -849,10 +869,22 @@ export interface RetirementTally {
 }
 export type Retirements = Record<RetirementWay, RetirementTally>;
 
-/** One retirement, read: who, when, how, and at which moment (`PLAYER_RETIRED.timing`; rows version 6). */
+/**
+ * One retirement, read: who, when, how, and at which moment (`PLAYER_RETIRED.timing`; rows version 6).
+ * `last` (ADR-087 §12.14): signed when he retired, yet no deal of his covers the coming regular
+ * season (`comingSeason`): a man in his deal's last year, whom the real reserve/retired list never
+ * holds (only a man under contract is placed on it). Absent otherwise, and for a man with no deal in
+ * the book.
+ */
 export interface RetirementRead {
   readonly player: string; readonly at: CalendarStamp; readonly way: RetirementWay;
   readonly timing?: "IMMEDIATE" | "SLOW" | "LATE" | "SEASON_END";
+  readonly last?: true;
+}
+
+/** The regular season next to begin after a day: the day's own season in camp and preseason, the next one from its regular season's first day on. */
+export function comingSeason(s: CalendarStamp): number {
+  return s.season + (CALENDAR_PHASE_ORDER.indexOf(s.phase) >= CALENDAR_PHASE_ORDER.indexOf("REGULAR_SEASON") ? 1 : 0);
 }
 
 /**
@@ -891,6 +923,12 @@ export function retirementsOf(
     if (deals === undefined) return p?.teamId !== undefined;
     return endedRetired.has(id) || liveAt(deals, at);
   };
+  /** Signed, and his deals then (live, or ended RETIRED this season) all end before the coming regular season (§12.14): a last-year man. */
+  const lastYear = (id: string, at: CalendarStamp) => {
+    const his = (dealsOf.get(id) ?? []).filter((c) => liveAt([c], at) || (c.ended?.reason === "RETIRED" && c.ended.at.season === season));
+    const coming = comingSeason(at);
+    return his.length > 0 && !his.some((c) => c.years.some((y) => !y.voidYear && y.season >= coming));
+  };
   const raw = Object.fromEntries(RETIREMENT_WAYS.map((w) => [w, { n: 0, byAge: {} as Record<string, number>, byCredited: {} as Record<string, number>, byGroup: {} as Record<string, number> }])) as Record<RetirementWay, { n: number; byAge: Record<string, number>; byCredited: Record<string, number>; byGroup: Record<string, number> }>;
   const reads: RetirementRead[] = [];
   for (const { at, event: e } of events) {
@@ -905,7 +943,7 @@ export function retirementsOf(
     bump(t.byAge, p === undefined ? "?" : String(p.bio.age));
     bump(t.byCredited, p === undefined ? "?" : String(p.bio.creditedSeasons ?? 0));
     bump(t.byGroup, p === undefined ? "?" : CAREER_GROUP[p.bio.position]);
-    reads.push({ player: id, at, way, timing: e.payload.timing });
+    reads.push({ player: id, at, way, timing: e.payload.timing, ...(way === "ownSigned" && lastYear(id, at) ? { last: true as const } : {}) });
   }
   const sorted = (m: Record<string, number>) => Object.fromEntries(Object.keys(m).sort().map((k) => [k, m[k]!]));
   const tally = Object.fromEntries(RETIREMENT_WAYS.map((w) => [w, { n: raw[w].n, byAge: sorted(raw[w].byAge), byCredited: sorted(raw[w].byCredited), byGroup: sorted(raw[w].byGroup) }])) as Retirements;
@@ -952,8 +990,13 @@ export function startersGone(men: readonly FinalWeekMan[], present: (id: string,
   return sortAges(out);
 }
 
-/** The men of a final-week cohort by age, and of them how many retired each way within the window. */
-export type RetiredCounts = Record<string, { n: number } & Record<RetirementWay, number>>;
+/**
+ * The men of a final-week cohort by age, and of them how many retired each way within the window;
+ * `ownSignedLast` (ADR-087 §12.14), of the `ownSigned`, those in their deal's last year
+ * (`RetirementRead.last`), so `ownSigned` less it reads the real reserve/retired list's men, under
+ * contract for the coming season. Rows written before it lack it.
+ */
+export type RetiredCounts = Record<string, { n: number; ownSignedLast?: number } & Record<RetirementWay, number>>;
 
 /**
  * Of the men on a final-week 53 in Y, those who retired from that day on and before the next
@@ -970,10 +1013,13 @@ export function retiredNextYear(
   const until: CalendarStamp = { season: y + 1, ...SEASON_ENDS };
   const out: RetiredCounts = {};
   for (const m of men) {
-    const c = (out[ageKey(keyOf(m))] ??= { n: 0, unsigned: 0, ownSigned: 0, ownUnsigned: 0 });
+    const c = (out[ageKey(keyOf(m))] ??= { n: 0, unsigned: 0, ownSigned: 0, ownUnsigned: 0, ownSignedLast: 0 });
     c.n++;
     const r = retired.get(m.id);
-    if (r !== undefined && compareStamps(r.at, from) >= 0 && compareStamps(r.at, until) < 0) c[r.way]++;
+    if (r !== undefined && compareStamps(r.at, from) >= 0 && compareStamps(r.at, until) < 0) {
+      c[r.way]++;
+      if (r.way === "ownSigned" && r.last === true) c.ownSignedLast = (c.ownSignedLast ?? 0) + 1;
+    }
   }
   return sortAges(out);
 }

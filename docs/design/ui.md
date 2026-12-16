@@ -89,3 +89,11 @@ Runs in a local browser tab (v1); responsive down to smaller windows; visible ke
 1. **Density preference:** dense single-screen management (more visible, steeper) or roomier progressive disclosure (calmer, more clicks)? Lean: dense-but-quiet for data windows, roomy for story beats and scenes — the two modes serve different states of mind.
 2. **Scene coverage in v1:** a handful of key rooms (scouting, press, practice) with other contexts as plain screens, or full scene coverage before ship? Lean: handful first — scenes are the expensive part, and the system is designed to add them incrementally.
 3. **Debug view access:** developer-only build flag, or a hidden power-user toggle in shipped builds (some players would love it, and it's already built)? Lean: hidden toggle — it costs nothing and the audience for this game skews toward wanting it.
+
+## 10. OWNER RULINGS (2026-12-03)
+
+The owner took the leans in §9: (1) dense-but-quiet data windows, roomy story beats and scenes;
+(2) a handful of rooms first, other contexts as plain screens; (3) the debug view ships as a hidden
+switch (Settings, Advanced). Plain screens come before any room art. How the screens reach the game
+is ADR-098 (the game host); the screen map and new-franchise flow proposed with it are in the
+proposal doc linked there.
