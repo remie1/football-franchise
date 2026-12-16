@@ -103,7 +103,7 @@ import {
 } from "../src/pocket/rules.js";
 
 /** A test's own targets (the `Step7Targets` seam), not a measurement: the arms that draw a look are built on them in this file only, and no run reads them. */
-const TEST_TARGETS: Step7Targets = Object.freeze({ look: 50, oneRoll: 45 });
+const TEST_TARGETS: Step7Targets = Object.freeze({ look: 50, oneRoll: 37 });
 /** Every petition `checkStamp` reads, granted (P21 among them): a test's own set. */
 const GRANTED: StampPetitions = Object.freeze({ ...STEP6_PETITIONS_GRANTED, ...STEP7_LEAF_PETITIONS_GRANTED });
 const RECOMMENDED: FeelOptions = RECOMMENDED_FEEL_OPTIONS;
@@ -182,7 +182,8 @@ const head = (id: string): string => `${id} is one of step 7's arms, defined in 
 const TAIL = "nothing plays it before step 7's gate opens (step7.ts, plan §10.3)";
 /** The refusal's words for an arm waiting on `needed`, `missing` of them out. */
 /** The petitions still out at this build: the one roll's two (ruling F). */
-const WITHHELD_AT_BUILD = (p: string): boolean => p === "P13r" || p === "P21r";
+/** Nothing is withheld at this build: P13r and P21r are in contracts (the owner's typed yes of 2026-12-16; J1). */
+const WITHHELD_AT_BUILD = (_p: string): boolean => false;
 const waits = (id: string, needed: readonly string[], missing: readonly string[]): string =>
   `${head(id)}, and waits on ${needed.length === 1 ? "petition" : "petitions"} ${andList(needed)} (${andList(needed.map((p) => SUBJECTS[p]!))}): ` +
   `its tree is refused before any game until ${needed.length === 1 ? "the petition" : "each"} is lifted (not yet: ${missing.join(", ")}); ${TAIL}`;
@@ -441,7 +442,7 @@ describe("the clauses each arm reads (plan §6.1's arm-read column; AM-20 clause
   });
 });
 
-describe("the refusals in this build: no target measured; the first half's and the second half's petitions lifted, the one roll's two (P13r, P21r) withheld", () => {
+describe("the refusals in this build: no target measured; the first half's and the second half's petitions lifted, the one roll's two (P13r, P21r) lifted", () => {
   it("J10 is J0 with the registration ONE_ROLL and nothing else, J0's outs block included, so it waits on J0's petitions (ruling G) and the one roll's P13r and P21r (ruling F)", () => {
     expect(def("J10").step7).toEqual({ ...def("J0").step7, sightOptions: { ...DESIGN_SIGHT_OPTIONS, registration: "ONE_ROLL" } });
     expect(def("J10").step7.outs).toBe("S7");
@@ -490,13 +491,14 @@ describe("the refusals in this build: no target measured; the first half's and t
     expect(refusal("J0", GRANTED)).toBe(unmeasured("J0", "look"));
     // With the targets on a test's seam, J0 builds at this build's flags (the lift put its four in); J10 still waits on the one roll's two.
     expect(step7ArmRefusal("J0", {}, RECOMMENDED, TEST_TARGETS)).toBeUndefined();
-    expect(step7ArmRefusal("J10", {}, RECOMMENDED, TEST_TARGETS)).toBe(waits("J10", J10_SIX, ["P13r", "P21r"]));
+    expect(step7ArmRefusal("J10", {}, RECOMMENDED, TEST_TARGETS)).toBeUndefined();
+    expect(step7ArmRefusal("J10", { P13r: false, P21r: false }, RECOMMENDED, TEST_TARGETS)).toBe(waits("J10", J10_SIX, ["P13r", "P21r"]));
     expect(step7ArmRefusal("J0", { P13: false, P14: false, P15: false, P21: false }, RECOMMENDED, TEST_TARGETS)).toBe(waits("J0", J0_FOUR, J0_FOUR));
     // Each target is read on its own: the look target builds J0 and not J10, the one-roll target J10 and not J0.
     expect(step7ArmRefusal("J0", GRANTED, RECOMMENDED, { look: 50 })).toBeUndefined();
     expect(step7ArmRefusal("J10", GRANTED, RECOMMENDED, { look: 50 })).toBe(unmeasured("J10", "oneRoll"));
-    expect(step7ArmRefusal("J10", GRANTED, RECOMMENDED, { oneRoll: 45 })).toBeUndefined();
-    expect(step7ArmRefusal("J1", GRANTED, RECOMMENDED, { oneRoll: 45 })).toBe(unmeasured("J1", "look"));
+    expect(step7ArmRefusal("J10", GRANTED, RECOMMENDED, { oneRoll: 37 })).toBeUndefined();
+    expect(step7ArmRefusal("J1", GRANTED, RECOMMENDED, { oneRoll: 37 })).toBe(unmeasured("J1", "look"));
     // FIRST_LOOK reads no target: J2 builds at the build's flags and, with P13 withheld by a test, waits on P13 alone.
     expect(step7ArmRefusal("J2", {}, RECOMMENDED, {})).toBeUndefined();
     expect(step7ArmRefusal("J2", { P13: false }, RECOMMENDED, {})).toBe(waits("J2", ["P13"], ["P13"]));
@@ -504,10 +506,11 @@ describe("the refusals in this build: no target measured; the first half's and t
     expect(step7ArmRefusal("J2", { P13: false }, RECOMMENDED, {})).toContain(" until the petition is lifted (not yet: P13); ");
     expect(step7ArmRefusal("J1", { P13: false, P21: false }, RECOMMENDED, { look: 50 })).toContain(", and waits on petitions P13 and P21 (");
     for (const id of ["H0", "F5", "E9", "D1", "A0", "J28", ""]) expect(step7ArmRefusal(id), id).toBeUndefined();
-    // This build's own targets (the bundle commit, 2026-12-16): the look target 50 and J10's 37 are in, so only J10 (P13r, P21r), and JF10 and JF11 (the answers), are refused at its flags.
+    // This build's own targets (the bundle commit, 2026-12-16): the look target 50 and J10's 37 are in, so only JF10 and JF11 (the answers) are refused at its flags (J10 plays: P13r and P21r are lifted, J1).
     expect(recordedStep7Targets()).toEqual({ look: 50, oneRoll: 37 });
-    expect(STEP7_ARM_IDS.filter((id) => step7ArmRefusal(id) === undefined && playedUnder(id, RECOMMENDED))).toEqual(STEP7_ARM_IDS.filter((id) => id !== "J10" && playedUnder(id, RECOMMENDED)));
-    expect(step7ArmRefusal("J10")).toBe(waits("J10", J10_SIX, ["P13r", "P21r"]));
+    expect(STEP7_ARM_IDS.filter((id) => step7ArmRefusal(id) === undefined && playedUnder(id, RECOMMENDED))).toEqual(STEP7_ARM_IDS.filter((id) => playedUnder(id, RECOMMENDED)));
+    expect(step7ArmRefusal("J10")).toBeUndefined();
+    expect(step7ArmRefusal("J10", { P13r: false })).toBe(waits("J10", J10_SIX, ["P13r"]));
     expect(step7ArmRefusal("J0")).toBeUndefined();
     expect(() => step7ArmRefusal("J0", {}, { ...RECOMMENDED, guessTick: "SOMETIMES" as FeelOptions["guessTick"] })).toThrow("step7ArmRefusal J0: the tick answer SOMETIMES is not one of TO_THE_TENTH, AT_MOST_HALF");
   });
@@ -530,7 +533,8 @@ describe("the refusals in this build: no target measured; the first half's and t
       }
     }
     expect(step7HarnessOnly("J5")).toBe("J5 is one of step 7's arms, built only by buildStep7Arm (the step-7 harness's builder, under the owner's answers as AM-21 files them), never by armById");
-    expect(() => step7ArmsWith()).toThrow(`arms: ${step7ArmRefusal("J10")!}: nothing plays it`);
+    // With the recorded targets and every petition lifted nothing is refused: the default build holds J10 with the rest (J1).
+    expect(step7ArmsWith().has("J10")).toBe(true);
     const built = [...everyArm(), ...step5Arms()].map((a) => a.id as string);
     expect(built.filter((id) => (STEP7_ARM_IDS as readonly string[]).includes(id))).toEqual([]);
   });

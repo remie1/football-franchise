@@ -354,8 +354,8 @@ describe("step 7's arm ids, named and inert (plan §3.1 item 2, §5, §13.2)", (
       for (const s of others) expect(isRunIdOf(s, id), `${id} at ${String(s)}`).toBe(false);
       // Defined since K1 (pocketStep7Arms.test.ts reads each refusal's words): refused, or built only by the step-7 harness's builder.
       const refusal = step7ArmRefusal(id);
-      // Since the bundle commit (the look target 50 and J10's 37 in the overlays) only J10 (P13r and P21r, held) and JF10 and JF11 (played under two judgments only) are refused.
-      expect(refusal === undefined, id).toBe(!["J10", "JF10", "JF11"].includes(id));
+      // Since the bundle commit (the look target 50 and J10's 37 in the overlays) J10 plays (P13r and P21r lifted; the one roll is refused only by a test's withheld flag), only JF10 and JF11 (played under two judgments only) are refused.
+      expect(refusal === undefined, id).toBe(!["JF10", "JF11"].includes(id));
       if (refusal !== undefined) {
         expect(refusal.startsWith(`${id} is one of step 7's arms, defined in this build (ADR-089 step 7, plan §5), `), id).toBe(true);
         expect(refusal.endsWith("; nothing plays it before step 7's gate opens (step7.ts, plan §10.3)"), id).toBe(true);
@@ -550,7 +550,7 @@ describe("step 7's gate in this build (plan §10.3), refusing before anything pl
     expect((st.view!.secondHalf!.ownersWord as Json)["words"]).toBe("Yes, make contracts edits P10r, P19r, P22, P23 and P24.");
     // The lift put the first and second halves' petitions in; the one roll's two (P13r, P21r) are still out.
     expect(st.petitionsOut).toEqual([]);
-    expect(st.oneRollOut).toEqual(["P13r", "P21r"]);
+    expect(st.oneRollOut).toEqual([]);
     // The bundle is built since the bundle commit (the look target is in the overlays), on AM-21's recommended answers.
     expect(st.bundleAnswers).toEqual({ guessTick: "TO_THE_TENTH", boxRating: "POCKET_FEEL", grounding: "CALL" });
     expect(st.s7Digest).toBeUndefined();
@@ -798,7 +798,7 @@ describe("what the gate reads, piece by piece (plan §10.3)", () => {
     expect(step7PetitionsOut(undefined, NONE_IN)).toEqual(["P13", "P14", "P15", "P21", "P22", "P24"]);
     expect(step7PetitionsOut("COUNT", NONE_IN)).toEqual(["P13", "P14", "P15", "P21", "P22", "P24"]);
     expect(step7PetitionsOut("CALL", NONE_IN)).toEqual(["P13", "P14", "P15", "P21", "P22", "P24", "P23"]);
-    expect(step7OneRollOut()).toEqual(["P13r", "P21r"]);
+    expect(step7OneRollOut()).toEqual([]);
     expect(step7PetitionsOut("CALL", { ...ALL_IN, P23: false })).toEqual(["P23"]);
     expect(step7PetitionsOut("COUNT", { ...ALL_IN, P23: false })).toEqual([]);
     expect(step7PetitionsOut("CALL", { ...ALL_IN, P21: false, P24: false })).toEqual(["P21", "P24"]);

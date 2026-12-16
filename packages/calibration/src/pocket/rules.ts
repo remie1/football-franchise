@@ -937,8 +937,8 @@ export const P24_IN_CONTRACTS = true;
  * on the owner's typed yes, after the build; a test grants them with its own set
  * (`STEP7_LEAF_PETITIONS_GRANTED` does). They stay false at the lift: ruling F holds them for the owner's yes.
  */
-export const P13R_IN_CONTRACTS = false;
-export const P21R_IN_CONTRACTS = false;
+export const P13R_IN_CONTRACTS = true;
+export const P21R_IN_CONTRACTS = true;
 
 /** Step 7's petitions with a flag, in the engine's order: the first half's three, then the second half's three. */
 export const STEP7_LEAF_PETITION_NAMES = Object.freeze(["P13", "P14", "P15", "P22", "P23", "P24"] as const);

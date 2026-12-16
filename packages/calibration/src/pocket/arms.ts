@@ -2579,7 +2579,7 @@ function step7KeyOf(a: Arm): string {
  * in `STEP7_ARM_DEFS`' order, checked distinct by (rules name, dials, rating overrides, mirror,
  * passer) among themselves and against `others` (O28 as amended at step 5 and keyed at step 6, with
  * the bench's passer: JBH and JBPH play one tree, as JB0 and JBP do), leaving out the arms `held` by
- * name (the step-7 harness's `step7HeldArms`: J10 while the one roll's petitions are out). In this build
+ * name (the step-7 harness's `step7HeldArms`, empty since J1 of 2026-12-16). In this build
  * it refuses (the targets are unmeasured); a test builds it on its own targets and petitions.
  */
 export function step7ArmsWith(

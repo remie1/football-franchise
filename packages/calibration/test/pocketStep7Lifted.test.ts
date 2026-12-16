@@ -25,7 +25,7 @@
  *    and J10), each above 0 until the lift writes in its MEASURED count.
  *
  * FL3 is committed and the look target (50) is in the overlays (the bundle commit, 2026-12-16), so J0,
- * J2 and J6 play here; J10 stays skipped on P13r and P21r, which are held by name (`step7ArmRefusal`).
+ * J2, J6 and J10 play here too since P13r and P21r were lifted (2026-12-16; J1: no arm is held by name).
  * P13, P14, P15 and P21 are lifted. Each case is skipped with what holds it. This file first ran at the
  * bundle commit; its first finding is C-1 on a dodged man, read as the stand-in's staleness (below).
  */
@@ -62,7 +62,7 @@ function heldBy(id: string): string | undefined {
   return held.length === 0 ? undefined : held.join("; ");
 }
 
-describe("ADR-089 step 7: on played step-7 games the first half's readers agree with the stream and the statline (held on FL3 and the look target; J10 also on P13r and P21r)", () => {
+describe("ADR-089 step 7: on played step-7 games the first half's readers agree with the stream and the statline (held on FL3 and the look target)", () => {
   for (const id of ARMS) {
     const held = heldBy(id);
     it.skipIf(held !== undefined)(

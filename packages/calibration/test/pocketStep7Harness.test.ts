@@ -17,16 +17,14 @@ import {
   preflightStep7Measure,
   runStep7,
   runStep7Digests,
-  STEP7_ONE_ROLL_ARM,
   step7GateState,
   step7GateWaits,
-  step7HeldArmRefusal,
   step7HeldArms,
   step7MeasureRefusal,
   step7OneRollOut,
   step7PinRefusal,
 } from "../src/pocket/step7.js";
-import { STEP7_RUN_IDS, step7ArmsWith } from "../src/pocket/arms.js";
+import { STEP7_RUN_IDS, step7ArmRefusal, step7ArmsWith } from "../src/pocket/arms.js";
 import { RECOMMENDED_FEEL_OPTIONS } from "../src/pocket/rules.js";
 
 describe("step 7's plan", () => {
@@ -68,9 +66,9 @@ describe("step 7's closed writes and measuring flags", () => {
   });
 
   it("gates both measures by the lift and the recorded digest only (ruling 2026-12-16), not by FL3 or the one roll's petitions", () => {
-    expect(step7OneRollOut()).toEqual(["P13r", "P21r"]);
-    expect(step7OneRollOut({ P13r: true })).toEqual(["P21r"]);
-    expect(step7OneRollOut({ P13r: true, P21r: true })).toEqual([]);
+    expect(step7OneRollOut()).toEqual([]);
+    expect(step7OneRollOut({ P13r: false })).toEqual(["P13r"]);
+    expect(step7OneRollOut({ P13r: false, P21r: false })).toEqual(["P13r", "P21r"]);
     for (const flag of ["--look-target", "--hemmed-share"] as const) {
       expect(step7MeasureRefusal(flag, ["P13"], undefined)).toMatch(/until the step-7 parts it reads are lifted.*P13/);
       expect(step7MeasureRefusal(flag, [], "fnv1a:x")).toMatch(/once pocket-1.s7 is recorded/);
@@ -119,39 +117,30 @@ describe("the hemmed-share fold", () => {
   });
 });
 
-describe("J10 held by name (the Orchestrator's ruling of 2026-12-16; plan §10.3 item 5 as changed then)", () => {
-  const filed = join(process.cwd(), FILED_PATH);
-  const amendments = join(process.cwd(), AMENDMENTS_PATH);
-
-  it("holds J10 alone while P13r or P21r is out, and nothing once both are lifted; its refusal names J10 and the petitions still out", () => {
-    expect(STEP7_ONE_ROLL_ARM).toBe("J10");
-    expect(step7HeldArms()).toEqual(["J10"]);
-    expect(step7HeldArms(["P21r"])).toEqual(["J10"]);
-    expect(step7HeldArms([])).toEqual([]);
-    const why = step7HeldArmRefusal("J10");
-    expect(why).toMatch(/^ADR-089 step 7: J10 is held by name, refused before anything plays: it waits on P13r and P21r /);
-    expect(why).toContain("its target is filed (K.16)");
-    expect(why).toContain("Every other arm may play");
-    expect(step7HeldArmRefusal("J10", ["P21r"])).toMatch(/it waits on P21r \(/);
+describe("J10 is no longer held (the Orchestrator's ruling J1 of 2026-12-16; P13r and P21r are in contracts)", () => {
+  it("no arm is held by name, and the one roll's two petitions are lifted", () => {
+    expect(step7HeldArms()).toEqual([]);
+    expect(step7OneRollOut()).toEqual([]);
   });
 
-  it("the gate no longer waits on the one roll's petitions: a state open but for them opens", () => {
+  it("the gate opens with the one roll's petitions lifted, and a state carrying them out still does not wait on them", () => {
     const st = step7GateState();
-    expect(st.oneRollOut).toEqual(["P13r", "P21r"]);
+    expect(st.oneRollOut).toEqual([]);
     expect(step7GateWaits(st).some((w) => w.includes("P13r") || w.includes("P21r"))).toBe(false);
+    expect(step7GateWaits({ ...st, oneRollOut: ["P13r", "P21r"] }).some((w) => w.includes("P13r") || w.includes("P21r"))).toBe(false);
   });
 
-  it("an --arms naming J10 is refused by name before the arms are built, after the gate and the preflight; --digests the same", () => {
-    const open = { ...step7GateState(), bundleAnswers: { guessTick: "TO_THE_TENTH", boxRating: "POCKET_FEEL", grounding: "CALL" }, s7Digest: "fnv1a:s7" } as const;
-    expect(step7GateWaits(open)).toEqual([]);
-    const base = { filedPath: filed, amendmentsPath: amendments, gate: open };
-    expect(() => runStep7({ ...base, arms: ["J0", "J10"], cacheParent: join(process.cwd(), "no-such-cache"), env: { fingerprint: "x", commit: "x", dirty: false, node: "x" }, committedDir: join(process.cwd(), "reports") })).toThrow(/^ADR-089 step 7: J10 is held by name, refused before anything plays: it waits on P13r and P21r /);
-    expect(() => runStep7Digests({ ...base, node: "x", arms: ["J10"] })).toThrow(/^ADR-089 step 7: J10 is held by name/);
-  });
-
-  it("the run leaves a held arm out of what it builds; with the one roll lifted J10 is built with the rest", () => {
+  it("an --arms naming J10 is not refused by name as held: the run and --digests build it with the rest", () => {
     const targets = { look: 50, oneRoll: 37 };
-    expect(step7ArmsWith(RECOMMENDED_FEEL_OPTIONS, targets, {}, [], ["J10"]).has("J10")).toBe(false);
-    expect(step7ArmsWith(RECOMMENDED_FEEL_OPTIONS, targets, {}, [], ["J10"]).has("J0")).toBe(true);
+    expect(step7ArmsWith(RECOMMENDED_FEEL_OPTIONS, targets, {}, [], step7HeldArms()).has("J10")).toBe(true);
+    expect(step7ArmsWith(RECOMMENDED_FEEL_OPTIONS, targets, {}, [], step7HeldArms()).has("J0")).toBe(true);
+  });
+
+  it("a tree withholding P13r or P21r (a test's explicit false) is refused by name, P13r first, in the gate order", () => {
+    const targets = { look: 50, oneRoll: 37 };
+    const both = step7ArmRefusal("J10", { P13r: false, P21r: false }, RECOMMENDED_FEEL_OPTIONS, targets);
+    expect(both).toMatch(/P13r/);
+    expect(step7ArmRefusal("J10", { P21r: false }, RECOMMENDED_FEEL_OPTIONS, targets)).toMatch(/P21r/);
+    expect(step7ArmRefusal("J10", {}, RECOMMENDED_FEEL_OPTIONS, targets)).toBeUndefined();
   });
 });

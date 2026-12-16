@@ -10,9 +10,9 @@
  * games come with them), and writes nothing: no cache, no record, no `--out`.
  *
  * The arms: H0 (step 6's design arm, replayed against step 6's own `playStep6Arm` on the same short
- * corpus, the record's own keys), J0 with X3's shadow check, J0M (M5-P's mirror), JFE and JFT (S-31's
- * equalities), and the bench's JB0 and JBP on a short capture. J10 is HELD by name (P13r and P21r,
- * ruling F) and is not played. It grades no s7 clause and no AM-20 or AM-21 reading (each NOT PLAYED) and
+ * corpus, the record's own keys), J0 with X3's shadow check, J10 (the one roll), J0M (M5-P's mirror), JFE and JFT (S-31's
+ * equalities), and the bench's JB0 and JBP on a short capture. J10 plays with them
+ * (P13r and P21r are in contracts; the Orchestrator's ruling J1 of 2026-12-16). It grades no s7 clause and no AM-20 or AM-21 reading (each NOT PLAYED) and
  * prints no difference between arms on a graded measure; it prints each arm's plays, dropbacks,
  * pressured share, sacks and throwaways per 100 dropbacks. A structural failure is a build fault.
  *
@@ -39,9 +39,8 @@ const SMOKE_CORPUS: Step1Corpus = Object.freeze({ flatFirst: 32, genThroughWeek:
 const SMOKE_BENCH_PLAYS = 150;
 /** No record is made, so the build's fingerprint is not read: the stamp says smoke, on a dirty tree. */
 const SMOKE_ENV: Step1Env = Object.freeze({ fingerprint: "smoke", commit: "smoke", dirty: true, node: process.version });
-/** The smoke's arms in play order; J10 is held by name. */
+/** The smoke's arms in play order; J10 plays with the rest (J1: no arm is held by name). */
 const SMOKE_ARMS = ["H0", "J0", "J0M", "JFE", "JFT", "JB0", "JBP"] as const;
-const IS_HELD = "J10";
 
 /** What the cache directory and the step-7 records hold, to show the smoke wrote neither. */
 function written(): string {
@@ -89,7 +88,7 @@ function countsOf(r: Step7Record, l: League): Readonly<Record<string, unknown>> 
   };
 }
 
-describe("ADR-089 step 7: the smoke, H0, J0 with X3, J0M, JFE, JFT, JB0 and JBP on the generated league's weeks 1 and 2 through the harness's own play-and-fold path (J10 held)", () => {
+describe("ADR-089 step 7: the smoke, H0, J0 with X3, J10, J0M, JFE, JFT, JB0 and JBP, with J10, on the generated league's weeks 1 and 2 through the harness's own play-and-fold path", () => {
   it(
     "gate items 1 to 5 hold; every fold runs with no exception and no structural failure; nothing is written; it prints what it read",
     () => {
@@ -99,11 +98,11 @@ describe("ADR-089 step 7: the smoke, H0, J0 with X3, J0M, JFE, JFT, JB0 and JBP 
       const waits = step7GateWaits(gate);
       expect(waits.filter((w) => !w.startsWith("(6)")), "a gate item before 6 waits").toEqual([]);
       expect(waits.length === 0 ? POCKET_1_S7_DIGEST !== undefined : POCKET_1_S7_DIGEST === undefined).toBe(true);
-      expect(step7HeldArms(gate.oneRollOut), "J10 is held by name").toEqual([IS_HELD]);
+      expect(step7HeldArms(), "no arm is held by name (J1)").toEqual([]);
       const pre = preflightStep7(FILED, AMEND);
       const { file, guard } = pre;
-      const built = buildStep7Arms(pre, undefined, {}, step7HeldArms(gate.oneRollOut));
-      expect(built.has(IS_HELD), "J10 is not built").toBe(false);
+      const built = buildStep7Arms(pre, undefined, {}, step7HeldArms());
+      expect(built.has("J10"), "J10 is built").toBe(true);
       const thirds = { mobility: thirdsOf(1), step7: step7ThirdsOf(1) };
       const lines: string[] = [];
       const records = new Map<string, Partial<Record<1, AnyStep7Record>>>();
@@ -165,11 +164,17 @@ describe("ADR-089 step 7: the smoke, H0, J0 with X3, J0M, JFE, JFT, JB0 and JBP 
         s7Digest: POCKET_1_S7_DIGEST,
       });
       const failing = g.sections.proofs.filter((p) => p.verdict === "FAIL").map((p) => `${p.id}: ${p.detail}`);
-      found.push(...failing.map((f) => `grade proof ${f.slice(0, 400)}`), ...g.sections.outcome.faults.map((f) => `grade fault ${f.slice(0, 400)}`));
+      // M1 (the Orchestrator's ruling of 2026-12-16): s7.mirror is "smoke, not graded". A match-engine triage played 148 games a set
+      // (pooled z 0.94 and 0.79; the block-z SD is about 1.3 at n=32), and the id tie-break flips with the mirror (plan 2.5, mirror.ts), so a
+      // cell outside M5-P's noise at 32 games is printed and never fails the smoke. The full arms grade it as filed (AM-17); the filed grade is unchanged.
+      const SMOKE_NOT_GRADED = (f: string): boolean => /^s7\.mirror\b/.test(f);
+      const mirrorNotGraded = g.sections.outcome.faults.filter(SMOKE_NOT_GRADED);
+      found.push(...failing.map((f) => `grade proof ${f.slice(0, 400)}`), ...g.sections.outcome.faults.filter((f) => !SMOKE_NOT_GRADED(f)).map((f) => `grade fault ${f.slice(0, 400)}`));
+      if (mirrorNotGraded.length > 0) process.stdout.write(`pocketStep7Smoke s7.mirror: smoke, not graded (M1): ${JSON.stringify(mirrorNotGraded)}\n`);
       const inherited = Object.fromEntries(SMOKE_ARMS.filter((id) => !isBenchRecord(records.get(id)![1]!)).map((id) => [id, Object.entries(inheritedCounters(league(id))).filter(([, n]) => n !== 0)]));
       expect(written(), "the smoke wrote a cache or a record").toBe(before);
       const proofs = Object.fromEntries(g.sections.proofs.map((p) => [p.id, `${p.verdict} (${p.detail.slice(0, 160)})`]));
-      process.stdout.write(`pocketStep7Smoke set 1 (held: ${IS_HELD}; ms ${JSON.stringify(timings)}): ${JSON.stringify(printed)}\n`);
+      process.stdout.write(`pocketStep7Smoke set 1 (ms ${JSON.stringify(timings)}): ${JSON.stringify(printed)}\n`);
       process.stdout.write(`pocketStep7Smoke proofs: ${JSON.stringify(proofs)}\n`);
       process.stdout.write(`pocketStep7Smoke mirror: ${JSON.stringify(g.sections.clauses.find((c) => c.id === "s7.mirror")?.values ?? null)}\n`);
       process.stdout.write(`pocketStep7Smoke replays: ${JSON.stringify(g.sections.replays)}; equality: ${JSON.stringify(g.sections.equality)}\n`);

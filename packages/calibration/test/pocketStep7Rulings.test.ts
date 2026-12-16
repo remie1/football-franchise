@@ -405,7 +405,7 @@ describe.skipIf(!P13_IN_CONTRACTS)(`ruling E's played half on step-7 trees (on s
   }
 });
 describe.skipIf(!P13_IN_CONTRACTS || !P13R_IN_CONTRACTS || !P21R_IN_CONTRACTS)(
-  `ruling E's played half on J10 (held on P13r and P21r, which the owner's yes lifts${P13_IN_CONTRACTS && P13R_IN_CONTRACTS && P21R_IN_CONTRACTS ? "" : "; skipped while P13r or P21r is out"})`,
+  `ruling E's played half on J10 (on since P13r and P21r were lifted (the owner's yes of 2026-12-16)${P13_IN_CONTRACTS && P13R_IN_CONTRACTS && P21R_IN_CONTRACTS ? "" : "; skipped while P13r or P21r is out"})`,
   () => {
     it("J10: a holder's plays raise no must-act exception read with J10's own tunables (term out), and its negative control under H0's raises", () => {
       const J10 = step7TreeOf("J10");
