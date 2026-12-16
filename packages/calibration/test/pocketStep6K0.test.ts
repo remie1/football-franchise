@@ -161,16 +161,17 @@ describe("step 6's arm ids, named and inert (plan §3.1 item 2, §5)", () => {
     }
   });
 
-  it("armById refuses each by name (defined since K1, its petitions in since the lift, P21 aside), nothing else refuses it, and everyArm is as it was", () => {
+  it("armById refuses each by name (defined since K1, its petitions in since the lift, P21 since step 7's lift), nothing else refuses it, and everyArm is as it was", () => {
     const unseen = { ...RECOMMENDED_OUTS_OPTIONS, seen: "UNSEEN_IF_UNREGISTERED" } as const;
     for (const id of STEP6_ARM_IDS) {
       // The build's flags: nothing waits under the seen answer, and armById names the step-6 harness.
       expect(step6ArmRefusal(id), id).toBeUndefined();
       expect(() => armById(id), id).toThrow(`arms: ${step6HarnessOnly(id)}: nothing plays it`);
-      // Under the unseen answer an arm with the caught escape as contact waits on P21, by name.
+      // Under the unseen answer nothing waits; with P21 withheld by a test, an arm with the caught escape as contact waits on it, by name.
       const caught = step6ArmPetitions(id)!.includes("P20");
-      if (caught) expect(step6ArmRefusal(id, {}, unseen), id).toMatch(new RegExp(`^${id} is one of step 6's arms, defined in this build \\(ADR-089 step 6, plan §5\\), and waits on petitions P9, P10, P11, P12, P20 and P21 .*\\(not yet: P21\\)`));
-      else expect(step6ArmRefusal(id, {}, unseen), id).toBeUndefined();
+      expect(step6ArmRefusal(id, {}, unseen), id).toBeUndefined();
+      if (caught) expect(step6ArmRefusal(id, { P21: false }, unseen), id).toMatch(new RegExp(`^${id} is one of step 6's arms, defined in this build \\(ADR-089 step 6, plan §5\\), and waits on petitions P9, P10, P11, P12, P20 and P21 .*\\(not yet: P21\\)`));
+      else expect(step6ArmRefusal(id, { P21: false }, unseen), id).toBeUndefined();
       // Withheld, every arm names the four its block waits on.
       expect(step6ArmRefusal(id, { P9: false, P10: false, P11: false, P12: false }), id).toMatch(new RegExp(`^${id} is one of step 6's arms, defined in this build \\(ADR-089 step 6, plan §5\\), and waits on petitions P9, P10, P11(, | and )P12.*\\(not yet: P9, P10, P11, P12\\)`));
       expect(armRefusal(id), id).toBeUndefined();
@@ -304,8 +305,9 @@ describe("step 6's gate (plan §10.3), refusing before anything plays", () => {
           const answers = { spentChecklist, scrambleStart, seen };
           expect(step6AnswersProblem(answers), JSON.stringify(answers)).toBeUndefined();
           expect(step6GateRefusal({ ...OPEN, readings: { answers } }), JSON.stringify(answers)).toBeUndefined();
-          // With the petitions this build has (P9 to P12 and P20 in contracts since the lift), only "unseen" waits on one: P21.
-          const out = step6PetitionsOut(seen);
+          // With the petitions this build has (P9 to P12 and P20 in contracts since the lift, P21 since step 7's lift), none waits; withheld, only "unseen" waits on one: P21.
+          expect(step6PetitionsOut(seen), seen).toEqual([]);
+          const out = step6PetitionsOut(seen, { P21: false });
           expect(out, seen).toEqual(seen === STEP6_UNSEEN_ANSWER ? ["P21"] : []);
           expect(step6GateWaits({ ...OPEN, readings: { answers }, petitionsOut: out })).toEqual(
             out.length === 0 ? [] : [`(4) ${out.join(", ")} lifted (each after the owner's typed yes, contracts-guardian's review and its contracts commit)`],
