@@ -6,7 +6,8 @@
  * injuries on, so the coaches and the meeting are in it) and keeps each season's meeting line in
  * `data-cache/meeting-check/<build>/<seed>-<seasons>.jsonl`; the walk checkpoints after every season,
  * so a stopped seed carries on (a season written twice is read once, the last line winning). About
- * two and a half minutes a season; one seed a process. The second form grades the seeds' lines
+ * two and a half minutes a season; one seed a process. `--build <fingerprint>` reads (or carries on) that
+ * build's lines rather than the tree's. The second form grades the seeds' lines
  * (`meetingCheck.ts`) and writes `reports/meeting-check.md` and `.json` (`--report <path>` writes
  * `<path>.md` and `<path>.json`). Paths given on the command line are read from where it was typed.
  */
@@ -46,8 +47,11 @@ const leagueFull = fromCaller(leagueArg);
 const leagueBytes = readFileSync(leagueFull);
 const leagueSha = createHash("sha256").update(leagueBytes).digest("hex");
 const leaguePath = (() => { const rel = relative(repoRoot, leagueFull); return rel.startsWith("..") || isAbsolute(rel) ? basename(leagueFull) : rel; })();
-const fingerprint = careerFingerprint({ repoRoot, leagueSha256: leagueSha, engineRules: CAREER_ENGINE_RULES, callerVersion: DEFAULT_CALLER_VERSION, ...(agingName === undefined ? {} : { aging }) }).fingerprint;
-const cacheDir = join(root, "data-cache", "meeting-check", opt("--build") ?? fingerprint + (agingName === undefined ? "" : `-${agingName}`));
+const treeFingerprint = careerFingerprint({ repoRoot, leagueSha256: leagueSha, engineRules: CAREER_ENGINE_RULES, callerVersion: DEFAULT_CALLER_VERSION, ...(agingName === undefined ? {} : { aging }) }).fingerprint;
+// `--build <fingerprint>`: that build's lines (a grade, or a seed carried on after the source moved under a
+// running walk; the walk then plays today's source, so carry on only when the change was to the check alone).
+const fingerprint = opt("--build") ?? treeFingerprint;
+const cacheDir = join(root, "data-cache", "meeting-check", fingerprint + (agingName === undefined ? "" : `-${agingName}`));
 const linesPath = (seed: string) => join(cacheDir, `${seed}-${seasons}.jsonl`);
 
 function readLines(seed: string): MeetingSeasonLine[] {

@@ -193,7 +193,21 @@ export interface MeetingCheckReport {
   /** The same, all GMs together, and a coin's worth: what a course drawn at the league's own course shares would score. */
   readonly timingAll: TimingRow;
   readonly chanceCourseRight: number;
+  /** The GM's window call against what the next two seasons said, by the grade of his read (sharp = the truth side's own call). */
+  readonly byWindowGrade: Readonly<Record<string, { n: number; right: number }>>;
+  /** NEXT_WINS against next season's real wins (17 games): his claim, last season's wins, and 8.5 for every team. */
+  readonly nextWins: readonly { takes: "SHARP" | "ALL"; n: number; claimMae: number; claimCorr: number; lastSeasonMae: number; lastSeasonCorr: number; evenMae: number }[];
   readonly decades: readonly DecadeRow[];
+}
+
+/**
+ * The meeting's GM, from the takes: the one man who speaks to both last season's luck and the window
+ * (coordinators never speak to the window, and the head coach never to luck). The line's own
+ * record of roles is read at the season's start, so a man promoted to GM since then shows his old job.
+ */
+export function gmOf(m: StaffMeeting): string | undefined {
+  const luck = new Set(m.takes.filter((t) => t.claim.point === "LUCK").map((t) => String(t.speaker)));
+  return m.takes.find((t) => t.claim.point === "WINDOW" && luck.has(String(t.speaker)))?.speaker as string | undefined;
 }
 
 /** What the next two seasons' win shares say, by the truth side's rule (ADR-081 truth.ts, CHOSEN thresholds .6 and .45). */
@@ -217,7 +231,9 @@ const mean = (xs: readonly number[]) => (xs.length === 0 ? 0 : xs.reduce((s, x) 
 export function gradeMeetingCheck(seeds: ReadonlyMap<string, readonly MeetingSeasonLine[]>): MeetingCheckReport {
   interface Take { point: MeetingPoint; grade: AccuracyGrade; target: number[]; role: string; skill: number; certainty: number; volunteered: boolean }
   const takes: Take[] = [];
-  const timingRows: { skill: number; gmCall: TeamDirection; course: TeamDirection | undefined; truth: TeamDirection; nextTwo: number }[] = [];
+  const timingRows: { skill: number; grade: AccuracyGrade; gmCall: TeamDirection; course: TeamDirection | undefined; truth: TeamDirection; nextTwo: number }[] = [];
+  /** NEXT_WINS: the GM's claim (sharp = the truth side's projection) beside this season's wins and next season's, on 17 games. */
+  const winsRows: { grade: AccuracyGrade; claim: number; now: number; next: number }[] = [];
   const decades = new Map<number, { meetings: number; grades: number[]; gmSkill: number[]; gmChanges: number; clashes: number; heat: Record<string, number>; courses: Record<string, number> }>();
   let meetings = 0, first = Infinity, last = -Infinity, perSeed = 0;
   for (const lines of seeds.values()) {
@@ -230,21 +246,24 @@ export function gradeMeetingCheck(seeds: ReadonlyMap<string, readonly MeetingSea
       const d = decades.get(decadeKey) ?? { meetings: 0, grades: [0, 0, 0, 0], gmSkill: [], gmChanges: 0, clashes: 0, heat: { POLITE: 0, OPEN_ARGUMENT: 0, RIFT: 0 }, courses: { CONTEND: 0, RETOOL: 0, REBUILD: 0 } };
       decades.set(decadeKey, d);
       const prev = bySeason.get(line.season - 1);
-      for (const [team, id] of Object.entries(line.gm)) if (prev?.gm[team] !== undefined && prev.gm[team] !== id) d.gmChanges++;
+      const gmsOf = (l: MeetingSeasonLine | undefined) => new Map((l?.meetings ?? []).map((m) => [String(m.team), gmOf(m) ?? l!.gm[String(m.team)]]));
+      const was = gmsOf(prev);
+      for (const [team, id] of gmsOf(line)) if (was.get(team) !== undefined && id !== undefined && was.get(team) !== id) d.gmChanges++;
       for (const c of line.directions) d.courses[c.direction] = (d.courses[c.direction] ?? 0) + 1;
       for (const m of line.meetings) {
         meetings++; d.meetings++; d.clashes += m.clashes.length;
+        const gmId = gmOf(m) ?? line.gm[String(m.team)];
         for (const c of m.clashes) d.heat[c.heat] = (d.heat[c.heat] ?? 0) + 1;
         for (const t of m.takes) {
           const sp = line.speakers[String(t.speaker)];
           if (sp === undefined) continue;
           const point = t.claim.point;
           const skill = mixedSkill(sp.skills, point);
-          takes.push({ point, grade: t.grade, target: targetRates(skill, ADR_DIFFICULTY[point]), role: sp.role, skill, certainty: t.certainty, volunteered: t.volunteered });
+          const role = String(t.speaker) === gmId ? "GM" : sp.role;
+          takes.push({ point, grade: t.grade, target: targetRates(skill, ADR_DIFFICULTY[point]), role, skill, certainty: t.certainty, volunteered: t.volunteered });
           d.grades[GRADES.indexOf(t.grade)]!++;
         }
         const team = String(m.team);
-        const gmId = line.gm[team];
         const gmTake = gmId === undefined ? undefined : m.takes.find((t) => String(t.speaker) === gmId && t.claim.point === "WINDOW");
         if (gmId !== undefined && gmTake?.claim.direction !== undefined) {
           const skill = mixedSkill(line.speakers[gmId]!.skills, "WINDOW");
@@ -254,7 +273,12 @@ export function gradeMeetingCheck(seeds: ReadonlyMap<string, readonly MeetingSea
           if (n1 !== undefined && n2 !== undefined && g1 > 0 && g2 > 0) {
             const w1 = n1.wins[team]! / g1, w2 = n2.wins[team]! / g2;
             const course = line.directions.filter((c) => c.team === team).at(-1)?.direction;
-            timingRows.push({ skill, gmCall: gmTake.claim.direction, course, truth: courseOf(w1, w2), nextTwo: (w1 + w2) / 2 });
+            timingRows.push({ skill, grade: gmTake.grade, gmCall: gmTake.claim.direction, course, truth: courseOf(w1, w2), nextTwo: (w1 + w2) / 2 });
+          }
+          const winsTake = m.takes.find((t) => String(t.speaker) === gmId && t.claim.point === "NEXT_WINS");
+          const g0 = line.games[team] ?? 0;
+          if (winsTake?.claim.wins !== undefined && n1 !== undefined && g1 > 0 && g0 > 0) {
+            winsRows.push({ grade: winsTake.grade, claim: winsTake.claim.wins, now: (17 * line.wins[team]!) / g0, next: (17 * n1.wins[team]!) / g1 });
           }
         }
       }
@@ -292,6 +316,28 @@ export function gradeMeetingCheck(seeds: ReadonlyMap<string, readonly MeetingSea
   const timing = ["low", "middle", "high"].map((name, k) => timingOf(`${name} (${range(third(k))})`, third(k)));
   // A course drawn blind at the league's own shares: the sum over courses of P(course) x P(truth = course).
   const share = (f: (r: (typeof timingRows)[number]) => boolean) => (timingRows.length === 0 ? 0 : timingRows.filter(f).length / timingRows.length);
+  const byWindowGrade: Record<string, { n: number; right: number }> = {};
+  for (const g of GRADES) {
+    const rows = timingRows.filter((r) => r.grade === g);
+    byWindowGrade[g] = { n: rows.length, right: rows.length === 0 ? 0 : rows.filter((r) => r.gmCall === r.truth).length / rows.length };
+  }
+  const mae = (xs: readonly number[], ys: readonly number[]) => mean(xs.map((x, i) => Math.abs(x - ys[i]!)));
+  const corr = (xs: readonly number[], ys: readonly number[]) => {
+    const mx = mean(xs), my = mean(ys);
+    const sxy = xs.reduce((t, x, i) => t + (x - mx) * (ys[i]! - my), 0);
+    const sx = Math.sqrt(xs.reduce((t, x) => t + (x - mx) ** 2, 0)), sy = Math.sqrt(ys.reduce((t, y) => t + (y - my) ** 2, 0));
+    return sx === 0 || sy === 0 ? 0 : sxy / (sx * sy);
+  };
+  const nextWins = (["SHARP", "ALL"] as const).map((which) => {
+    const rows = which === "ALL" ? winsRows : winsRows.filter((r) => r.grade === "SHARP");
+    const next = rows.map((r) => r.next);
+    return {
+      takes: which, n: rows.length,
+      claimMae: mae(rows.map((r) => r.claim), next), claimCorr: corr(rows.map((r) => r.claim), next),
+      lastSeasonMae: mae(rows.map((r) => r.now), next), lastSeasonCorr: corr(rows.map((r) => r.now), next),
+      evenMae: mae(rows.map(() => 8.5), next),
+    };
+  });
   const chanceCourseRight = DIRECTIONS.reduce((s, c) => s + share((r) => r.course === c) * share((r) => r.truth === c), 0);
   const decadeRows: DecadeRow[] = [...decades.entries()].sort((a, b) => a[0] - b[0]).map(([k, d]) => {
     const total = d.grades.reduce((s, x) => s + x, 0) || 1;
@@ -306,7 +352,7 @@ export function gradeMeetingCheck(seeds: ReadonlyMap<string, readonly MeetingSea
     version: MEETING_CHECK_VERSION, seeds: [...seeds.keys()],
     seasons: { first: Number.isFinite(first) ? first : 0, last: Number.isFinite(last) ? last : 0, perSeed },
     meetings, takes: takes.length, overall: cell(takes), byPoint, byRole, bySkillBand,
-    certainty: { byGrade, volunteered }, timing, timingAll: timingOf("all", timingRows), chanceCourseRight, decades: decadeRows,
+    certainty: { byGrade, volunteered }, timing, timingAll: timingOf("all", timingRows), chanceCourseRight, byWindowGrade, nextWins, decades: decadeRows,
   };
 }
 
@@ -339,6 +385,13 @@ export function renderMeetingCheck(r: MeetingCheckReport): string {
     out.push(`| ${t.band} | ${t.n} | ${t.meanSkill.toFixed(0)} | ${pct(t.gmRight)} | ${pct(t.courseRight)} | ${pct(t.rebuildsCalled)} / ${pct(t.rebuildsMissedAsContend)} (${t.rebuildN}) | ${pct(t.contendCalled)} / ${pct(t.contendersTornDown)} (${t.contendN}) | ${t.nextTwoWinShare.toFixed(3)} |`);
   }
   out.push("", `A course drawn blind at the league's own shares would be right ${pct(r.chanceCourseRight)} of the time.`, "");
+  out.push("The GM's window call by the grade of his read. A sharp read is the truth side's own call, so its row says how well the truth side's projection foresees the next two seasons:", "");
+  out.push("| Window read | Team-seasons | Call right |", "|---|---|---|");
+  for (const g of GRADES) out.push(`| ${g} | ${r.byWindowGrade[g]!.n} | ${pct(r.byWindowGrade[g]!.right)} |`);
+  out.push("", "Next season's wins (on 17 games): the GM's claim against two plain guesses, last season's wins and 8.5 for everyone. Mean miss in wins, and the correlation with what happened:", "");
+  out.push("| GM's reads | n | His claim: miss / correlation | Last season's wins: miss / correlation | 8.5 for all: miss |", "|---|---|---|---|---|");
+  for (const w of r.nextWins) out.push(`| ${w.takes === "SHARP" ? "sharp only (the truth side)" : "all"} | ${w.n} | ${w.claimMae.toFixed(2)} / ${w.claimCorr.toFixed(2)} | ${w.lastSeasonMae.toFixed(2)} / ${w.lastSeasonCorr.toFixed(2)} | ${w.evenMae.toFixed(2)} |`);
+  out.push("");
   out.push("## 3. Decade by decade", "");
   out.push("| Seasons | Meetings | Grades | GM window skill | GM changes | Clashes a meeting | Polite / open / rift | Contend / retool / rebuild |", "|---|---|---|---|---|---|---|---|");
   for (const d of r.decades) {
