@@ -26,12 +26,12 @@ import { FROZEN_FOURTH_DOWN, FROZEN_TENDENCIES } from "../src/caller/frozenTende
 import { buildFixture, buildFixtures } from "../src/harness/schedule.js";
 import { buildFlatLeague } from "../src/league/flat.js";
 import { indexLeague } from "../src/league/snapshot.js";
-import { buildStep7Arm, STEP7_ARM_DEFS, step7ArmDef, step7ArmRefusal } from "../src/pocket/arms.js";
+import { buildStep7Arm, STEP7_ARM_DEFS, step7ArmDef } from "../src/pocket/arms.js";
 import { CLAUSES, PROOFS } from "../src/pocket/bands.js";
 import { genSeason } from "../src/pocket/corpus.js";
 import { registryAttr } from "../src/pocket/freeRun.js";
 import { playersOfSnapshot } from "../src/pocket/m6Contact.js";
-import { recordedStep7Targets, RECOMMENDED_FEEL_OPTIONS } from "../src/pocket/rules.js";
+import { RECOMMENDED_FEEL_OPTIONS, type Step7Targets } from "../src/pocket/rules.js";
 import { fromNamedOnRoll, LOOK_CONSTANTS, lookAt, lookClosenessOf, lookModifierOf, lookScheduleInputsOf, lookScheduleOf, type LookFrom, type LookLabel } from "../src/pocket/s7Restated.js";
 import {
   emptyX3Fold,
@@ -52,7 +52,6 @@ import {
   type X3Options,
   type X3Restatement,
 } from "../src/pocket/s7X3.js";
-import { STEP7_AMENDMENTS_PIN } from "../src/pocket/step7.js";
 import { playsOf } from "../src/pocket/throwClass.js";
 import { constructedGame, decision, ev, pursuit, tick, type Body } from "./s6Fixtures.js";
 import { dodge, dodgeLabel, S7, S7_GRANTED, step7TreeOf, threat7, tl } from "./s7Fixtures.js";
@@ -576,22 +575,19 @@ describe("ADR-089 step 7, S-22: the fold on constructed J0 plays", () => {
   });
 });
 
-/** Why J0 may not play yet, or `undefined` once it may (as `pocketS7Parity.test.ts` holds its fixture test). */
-function heldBy(id: string): string | undefined {
-  const held = [
-    ...(STEP7_AMENDMENTS_PIN === null ? ["FL3 is not committed (STEP7_AMENDMENTS_PIN is null), and no step-7 arm plays before it (step-7 plan §10.1 item 11)"] : []),
-    ...[step7ArmRefusal(id)].filter((r): r is string => r !== undefined),
-  ];
-  return held.length === 0 ? undefined : held.join("; ");
-}
+/**
+ * J0's look target for this test: the grid's own test target (50), a test's seam (`Step7Targets`), not a measurement. The
+ * look target is measured at K's run (plan §9's `--look-target`) and no arm reads this one; this file plays one fixture
+ * game under J0's overlay at the lifted flags, which is not an arm's play (no arm plays before FL3, plan §10.1 item 11).
+ */
+const TEST_TARGETS: Step7Targets = Object.freeze({ look: 50, oneRoll: 45 });
 
 /** Thrown by the visitor after the first game, to stop the season there. */
 class FirstGame extends Error {}
 
-describe("ADR-089 step 7, S-22: X3 on a game J0 plays (lifts with P13, P14, P15 and P21 and the look target)", () => {
-  const held = heldBy("J0");
-  it.skipIf(held !== undefined)(`seed set 1's first game on the generated league under J0's overlay passes X3, and its defense blocks carry no key X3 leaves unnamed${held === undefined ? "" : `; skipped until the lift: ${held}`}`, () => {
-    const arm = buildStep7Arm(step7ArmDef("J0")!, RECOMMENDED_FEEL_OPTIONS, recordedStep7Targets(), S7_GRANTED);
+describe("ADR-089 step 7, S-22: X3 on a game J0 plays (on since the lift)", () => {
+  it(`seed set 1's first game on the generated league under J0's overlay passes X3, and its defense blocks carry no key X3 leaves unnamed`, () => {
+    const arm = buildStep7Arm(step7ArmDef("J0")!, RECOMMENDED_FEEL_OPTIONS, TEST_TARGETS, S7_GRANTED);
     const fold = emptyX3Fold(J0_ARM, arm.tunables);
     let events: readonly MatchEventEnvelope[] = [];
     try {

@@ -6,7 +6,7 @@
  * §5 to §9; "commit 11", switched off). The gate refuses first, by a refusal that names every
  * condition it still waits for; once it is open the preflight (`preflightStep7`) reads the filings,
  * the arms are built under the owner's answers and played (`playStep7Arm`), cached by source
- * fingerprint, and graded (`s7Grade.ts`). In this build the gate is shut, so nothing plays. The gate
+ * fingerprint, and graded (`s7Grade.ts`). In this build the gate is shut (FL3 is not filed), so nothing plays. The gate
  * opens only when all of these hold, numbered as the plan numbers them:
  *  1. step 6's records are final (`STEP6_RECORDS_FINAL`), and the committed record
  *     (`reports/adr-089-step6.json`, a two-seed-set grade) holds no build fault and no guard breach;
@@ -27,16 +27,18 @@
  *     `neverRises` and AM-21's `guessTick`, may be overruled before they are filed); no value in the
  *     view still begins "TO FILL";
  *  5. every step-7 petition an arm reads is lifted (P13, P14, P15 and P21, the first half's; P22
- *     and P24, the second's; and P23 when AM-21's grounding is CALL; `step7PetitionsOut`), and so are
- *     the one roll's two doc-only petitions P13r and P21r (`step7OneRollOut`; J10 reads them, each
- *     lifted only on the owner's typed yes naming it, ruling F), and the step-7 bundle's answer
- *     leaves (`guessTick`, `boxRating`, `grounding`) equal AM-21's answers;
+ *     and P24, the second's; and P23 when AM-21's grounding is CALL; `step7PetitionsOut`; all lifted
+ *     at step 7's lift, so this part of the item holds), and so are the one roll's two doc-only
+ *     petitions P13r and P21r (`step7OneRollOut`; J10 reads them, each lifted only on the owner's
+ *     typed yes naming it, ruling F; both still out), and the step-7 bundle's answer leaves
+ *     (`guessTick`, `boxRating`, `grounding`) equal AM-21's answers;
  *  6. `pocket-1.s7` is recorded (`POCKET_1_S7_DIGEST`).
  * Items 1 to 3 hold: step 6's records are final with no fault and no breach, P19 with its A2
  * landed before K0, and FL1 filed AM-15 (the Go on, the known misses). FL2 filed AM-18 and AM-19, so
  * item 4 waits until AM-20 and AM-21 are filed (FL3) and `STEP7_AMENDMENTS_PIN`, null until FL3, pins
- * the view; no step-7 petition is lifted, and the step-7 bundle (`step7Bundle`, K1) is refused before
- * it is built while the look target is unmeasured (`POCKET_1_S7_LOOK_TARGET`), so item 5 waits; and
+ * the view; the first and second halves' petitions are lifted (the lift), the one roll's two are not,
+ * and the step-7 bundle (`step7Bundle`, K1) is refused before it is built while the look target is
+ * unmeasured (`POCKET_1_S7_LOOK_TARGET`), so item 5 waits for those; and
  * `pocket-1.s7` is not recorded, so item 6 waits. The gate reads the package and plays nothing: no
  * cache is made, no record is written and no clock is read.
  */
@@ -236,10 +238,10 @@ export type Step7Petitions = { readonly [P in Step7Petition]?: boolean };
 /**
  * Whether each step-7 petition is lifted in this build, by calibration's restated flags
  * (`P13_IN_CONTRACTS` to `P15_IN_CONTRACTS`, `P21_IN_CONTRACTS` and `P22_IN_CONTRACTS` to
- * `P24_IN_CONTRACTS` in `rules.ts`, K1's): every one false in this build, each until its petition's
- * lift. `engineRulesS6.test.ts` ties P21 to the engine's by reading its source (step 6's tie);
- * `engineRulesS7.test.ts` ties the step-7 flags by behavior through the barrel and reads no engine
- * source. `petitions` is a test's own set.
+ * `P24_IN_CONTRACTS` in `rules.ts`, K1's): every one true since step 7's lift. `engineRulesS6.test.ts`
+ * ties P21 to the engine's by reading its source (step 6's tie); `engineRulesS7.test.ts` ties the
+ * step-7 flags by behavior through the barrel and reads no engine source. `petitions` is a test's
+ * own set (a withheld petition is an explicit false).
  */
 export function step7PetitionsUnder(petitions: Step7Petitions = {}): Readonly<Record<Step7Petition, boolean>> {
   return {
@@ -578,7 +580,11 @@ export const STEP7_RECORDS_FINAL: boolean = false;
  */
 export const STEP7_ROWS_FILED: boolean = false;
 
-/** The refusal of a measuring command while a step-7 contract petition is out (before the lift). */
+/**
+ * The refusal of a measuring command while a step-7 contract petition is out. After the lift that is
+ * the one roll's two (P13r, P21r) alone, which the owner's yes lifts; the first and second halves'
+ * petitions are in. (`step7Command` also reads the gate, which waits for FL3, after this.)
+ */
 export function step7MeasureRefusal(flag: "--look-target" | "--hemmed-share", petitions: readonly string[] = [...step7PetitionsOut(), ...step7OneRollOut()], digest: string | undefined = POCKET_1_S7_DIGEST): string | undefined {
   if (digest !== undefined) return `ADR-089 step 7: ${flag} is refused once pocket-1.s7 is recorded (POCKET_1_S7_DIGEST ${digest}): it measures H0 before the bundle is recorded (plan §9). Nothing has played`;
   if (petitions.length > 0) return `ADR-089 step 7: ${flag} is refused before the lift: it measures H0's streams to set the overlays of a bundle whose petitions (${petitions.join(", ")}) are not in contracts, and no step-7 measurement is played before the lift (plan §9, §10.1 item 11). Nothing has played and no file was written`;

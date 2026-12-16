@@ -267,7 +267,7 @@ describe("the tunables (plan §5.2): H0's parts and J0's on the bench", () => {
     expect(checkStamp(t, POCKET_1_S6_RULES, "JBH")).toBe(t);
   });
 
-  it("J0's parts are the same tree with J0's outs and sight blocks, stamped pocket-1.s7, and wait on their petitions at checkStamp", () => {
+  it("J0's parts are the same tree with J0's outs and sight blocks, stamped pocket-1.s7, and pass checkStamp since the lift (withheld, each waits on its petition)", () => {
     const t = J0_PARTS();
     expect(t.engineRules?.name).toBe(POCKET_1_S7_RULES);
     expect(withoutBlocks(t)).toEqual(withoutBlocks(H0_PARTS()));
@@ -275,9 +275,11 @@ describe("the tunables (plan §5.2): H0's parts and J0's on the bench", () => {
     expect(t.pocket.sight).toEqual(J0_SIGHT);
     expect("feel" in t.pocket).toBe(false);
     expect(t.engineRules?.overlayDigest).not.toBe(H0_PARTS().engineRules?.overlayDigest);
-    // P21 first (the blocked catcher unseen), then the registration's, the slide's and the sidestep's.
-    expect(() => checkStamp(t, POCKET_1_S7_RULES, "JB0")).toThrow(EngineRulesError);
-    expect(() => checkStamp(t, POCKET_1_S7_RULES, "JB0")).toThrow(/^JB0: pocket\.outs\.caughtSeen UNSEEN_IF_UNREGISTERED is refused before any game until petition P21 is lifted: /);
+    // The lift put P13, P14, P15 and P21 in: the tree passes at this build's flags. Withheld (a test's own false), P21 is
+    // read first (the blocked catcher unseen), then the registration's, the slide's and the sidestep's.
+    expect(checkStamp(t, POCKET_1_S7_RULES, "JB0")).toBe(t);
+    expect(() => checkStamp(t, POCKET_1_S7_RULES, "JB0", { P21: false })).toThrow(EngineRulesError);
+    expect(() => checkStamp(t, POCKET_1_S7_RULES, "JB0", { P21: false, P13: false })).toThrow(/^JB0: pocket\.outs\.caughtSeen UNSEEN_IF_UNREGISTERED is refused before any game until petition P21 is lifted: /);
     expect(checkStamp(t, POCKET_1_S7_RULES, "JB0", GRANTED)).toBe(t);
     for (const p of ["P21", "P13", "P14", "P15"] as const) {
       expect(() => checkStamp(t, POCKET_1_S7_RULES, "JB0", { ...GRANTED, [p]: false }), p).toThrow(new RegExp(`until petition ${p} is lifted`));
@@ -369,16 +371,10 @@ describe("the replays (plan §5.2), on a two-team fixture game's plays", () => {
     expect(throws).toBeGreaterThan(0);
   });
 
-  it("J0's parts are refused by the engine before any play, in its words (no step-7 arm is played before its gate opens)", () => {
+  it("J0's parts are played by the engine since the lift, by a play and by a replay (P13, P14, P15 and P21 are in)", () => {
     const p = plays()[0]!;
     const call = noReceiverCalls(p.play.calls as PlayCalls, "INTERIOR")!;
-    const words =
-      "@ff/engine: pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused until petition P21 is lifted: " +
-      "its QB_HIT.seen false on a catch from a block is P21's doc text";
-    for (const run of [() => simulatePlay(p.play.state, call.calls, p.seed, J0_PARTS()), () => replayNoReceiver(p, "EDGE", "POISED", J0_PARTS())]) {
-      const e = thrown(run);
-      expect(e.name).toBe("PocketRulesError");
-      expect(e.message).toBe(words);
-    }
+    expect(() => simulatePlay(p.play.state, call.calls, p.seed, J0_PARTS())).not.toThrow();
+    expect(() => replayNoReceiver(p, "EDGE", "POISED", J0_PARTS())).not.toThrow();
   });
 });

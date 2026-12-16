@@ -2477,9 +2477,10 @@ const answersText = (options: Partial<FeelOptions>): string => andList(Object.va
  * reads is unmeasured (`step7ArmTargets`: the look target, J10's one-roll target; plan §9's
  * `--look-target` measures both after the lift), so its blocks are refused before they are built; or
  * a petition its tree waits on (`step7ArmPetitions`) is not lifted, so `checkStamp` refuses it
- * before any game. With this build's targets (none) and flags (every step-7 petition out), every arm
- * that draws a look or reads a gated leaf is refused; J5, J7, JBH and JBPH, whose trees need neither,
- * build, and only `buildStep7Arm` builds them. Even then nothing plays a step-7 arm before step 7's
+ * before any game. With this build's targets (none) and flags (every step-7 petition lifted but the
+ * one roll's P13r and P21r), every arm that draws a look is refused on its target, and J10 on P13r
+ * after it; J2, J3 to J7, JBH and JBPH, whose trees read no target and no withheld petition, build,
+ * and only `buildStep7Arm` builds them. Even then nothing plays a step-7 arm before step 7's
  * gate opens (`step7.ts`, plan §10.3). An id of step 7's second grading names no arm of this build:
  * those are played by the relocated 5b's command, under its own plan (§13.2, §13.3). `petitions` and
  * `targets` are a test's own sets (default: the flags and this build's recorded targets).

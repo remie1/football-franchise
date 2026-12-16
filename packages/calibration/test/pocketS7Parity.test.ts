@@ -45,15 +45,14 @@
  */
 import type { MatchEventEnvelope } from "@ff/contracts";
 import { describe, expect, it } from "vitest";
-import { buildStep7Arm, step7ArmDef, step7ArmRefusal } from "../src/pocket/arms.js";
+import { buildStep7Arm, step7ArmDef } from "../src/pocket/arms.js";
 import { genSeason } from "../src/pocket/corpus.js";
 import { fnv1a } from "../src/pocket/golden.js";
 import { senseModifier } from "../src/pocket/m7Sight.js";
 import { playersOfSnapshot } from "../src/pocket/m6Contact.js";
-import { recordedStep7Targets, RECOMMENDED_FEEL_OPTIONS } from "../src/pocket/rules.js";
+import { RECOMMENDED_FEEL_OPTIONS, type Step7Targets } from "../src/pocket/rules.js";
 import { FEEL_GRID, feelMissOf, fromNamedOnRoll, HEMMED_GRID, hemmedRankingOf, LOOK_GRID, lookAt, lookKeyOf, lookModifierOf, lookScheduleInputsOf, lookScheduleOf, type LookFrom } from "../src/pocket/s7Restated.js";
 import { readS7Play } from "../src/pocket/s7Stream.js";
-import { STEP7_AMENDMENTS_PIN } from "../src/pocket/step7.js";
 import { playsOf } from "../src/pocket/throwClass.js";
 import { S7_GRANTED } from "./s7Fixtures.js";
 
@@ -250,25 +249,22 @@ describe("ADR-089 step 7, plan §3.2: calibration's restated E and hemmed-in ran
 
 // --- the look scheduler's fixture test ------------------------------------------------------------------
 
-/** What holds J0 back: FL3's commit (plan §10.1 item 11) and J0's own refusal under contracts' flags (its target, its petitions). */
-function heldBy(id: string): string | undefined {
-  const held = [
-    ...(STEP7_AMENDMENTS_PIN === null ? ["FL3 is not committed (STEP7_AMENDMENTS_PIN is null), and no step-7 arm plays before it (step-7 plan §10.1 item 11)"] : []),
-    ...[step7ArmRefusal(id)].filter((r): r is string => r !== undefined),
-  ];
-  return held.length === 0 ? undefined : held.join("; ");
-}
+/**
+ * J0's look target for this test: the grid's own test target (50), a test's seam (`Step7Targets`), not a measurement. The
+ * look target is measured at K's run (plan §9's `--look-target`) and no arm reads this one; this file plays one fixture
+ * game under J0's overlay at the lifted flags, which is not an arm's play (no arm plays before FL3, plan §10.1 item 11).
+ */
+const TEST_TARGETS: Step7Targets = Object.freeze({ look: 50, oneRoll: 45 });
 
 /** Thrown by the visitor once the floor holds, to stop the season there. */
 class FloorMet extends Error {}
 
-describe("ADR-089 step 7, plan §3.2: the restated look scheduler gives every look J0 draws (the fixture test; lifts with P13, P14, P15 and P21 and the look target)", () => {
-  const held = heldBy("J0");
-  it.skipIf(held !== undefined)(
-    `seed set 1's first game on the generated league under J0's overlay, widened until it holds a :sense look, a :return look and each from-class: each play's restated schedule is its drawn CHECKs (rusher, tick, label, count) and each look's margin and band${held === undefined ? "" : `; skipped until the lift: ${held}`}`,
+describe("ADR-089 step 7, plan §3.2: the restated look scheduler gives every look J0 draws (the fixture test, on since the lift)", () => {
+  it(
+    `seed set 1's first game on the generated league under J0's overlay, widened until it holds a :sense look, a :return look and each from-class: each play's restated schedule is its drawn CHECKs (rusher, tick, label, count) and each look's margin and band`,
     () => {
       // J0 under the owner's recommended answers on the recorded targets, with the petitions passed true (each in contracts by then).
-      const arm = buildStep7Arm(step7ArmDef("J0")!, RECOMMENDED_FEEL_OPTIONS, recordedStep7Targets(), S7_GRANTED);
+      const arm = buildStep7Arm(step7ArmDef("J0")!, RECOMMENDED_FEEL_OPTIONS, TEST_TARGETS, S7_GRANTED);
       const { tunables } = arm;
       const labels = new Set<string>();
       const froms = new Set<LookFrom>();

@@ -174,6 +174,7 @@ import {
   type PocketSight,
   type StampPetitions,
   type Step7Blocks,
+  type Step7LeafPetition,
   type Step7Targets,
 } from "../src/pocket/rules.js";
 import { step7PetitionsUnder, STEP7_SECOND_HALF_ANSWERS } from "../src/pocket/step7.js";
@@ -842,7 +843,7 @@ describe("the dials (plan §1.2): refused here first, and by the engine, with th
   });
 });
 
-describe("the gate (plan §1.2, §10.1 item 5): every step-7 leaf waits on its petition, as the engine's step7Gate", () => {
+describe("the gate (plan §1.2, §10.1 item 5): lifted at step 7's lift, P13r and P21r held (ruling F), as the engine's step7Gate", () => {
   const refused = (what: string, petition: string, why: string): string => `${what} is refused before any game until petition ${petition} is lifted: ${why}`;
   const P13_REGISTRATION = (kind: string) => refused(`the registration ${kind} (pocket.sight.registration)`, "P13", "each look is a pocket_sense CHECK, the kind P13 adds");
   const P13_ALARM = refused("the alarm (pocket.sight.alarm)", "P13", "its pick is a pocket_movement CHECK on :alarm, a label P13's roll accounting writes");
@@ -864,82 +865,98 @@ describe("the gate (plan §1.2, §10.1 item 5): every step-7 leaf waits on its p
   const P21_WORDS =
     "pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused before any game until petition P21 is lifted: " +
     "its QB_HIT.seen false on a catch from a block is P21's doc text";
+  const P13R_ONE_ROLL = refused(
+    "the registration ONE_ROLL (pocket.sight.registration)",
+    "P13r",
+    "its pocket_sense CHECK is the one roll at its own target, banded by its margin alone with no time term, which P13's words for the kind (one look a tick) do not describe yet",
+  );
+  const P21R_ONE_ROLL = refused(
+    "the registration ONE_ROLL (pocket.sight.registration)",
+    "P21r",
+    "a live man the one roll has not registered is unseen at his hit, which QB_HIT.seen's doc with P21 allows only under sight by looks",
+  );
   const none = sightBlockOf([]);
-  // Each tree carries one part (or the design), with what it needs; the first refusal is its petition's.
-  const gated: [string, () => Tunables, string][] = [
-    ["J2's registration of FIRST_LOOK and the alarm", () => tree(sightBlockOf(["registration", "alarm"], FIRST_LOOK)), P13_ALARM],
-    ["J6's contact choice", () => tree(sightBlockOf(["contactChoice"])), P13_CONTACT],
-    ["J10's one roll, the blocked catcher unseen (step 6's P21 first)", () => tree(sightBlockOf(["registration"], { ...DESIGN_SIGHT_OPTIONS, registration: "ONE_ROLL" }, TEST_TARGETS), undefined, POCKET_1_S7_OUTS), P21_WORDS],
-    ["J4's slide", () => tree(sightBlockOf(["slide"])), P14_SLIDE],
-    ["J3's sidestep", () => tree(sightBlockOf(["sidestep"])), P15_SIDESTEP],
-    ["his guess from pocketFeel", () => tree(none, feelBlockOf(["guess"])), P22_GUESS],
-    ["his feel for the tackle box", () => tree(none, feelBlockOf(["boxFeel", "hemmed"])), P22_BOX],
-    ["the hemmed-in pick", () => tree(none, feelBlockOf(["hemmed"])), P24_HEMMED],
-    ["the hemmed-in pick and the grounding call (P24 first)", () => tree(none, feelBlockOf(["hemmed", "grounding"])), P24_HEMMED],
-    ["J1's looks, the blocked catcher unseen (step 6's P21 first)", () => tree(sightBlockOf(["registration"], DESIGN_SIGHT_OPTIONS, TEST_TARGETS), undefined, POCKET_1_S7_OUTS), P21_WORDS],
-    ["the design (step 6's P21 first)", () => step7Bundle(DESIGN), P21_WORDS],
+  const LOOKS_SIGHT = (): PocketSight => sightBlockOf(["registration"], DESIGN_SIGHT_OPTIONS, TEST_TARGETS);
+  const ONE_ROLL_SIGHT = (): PocketSight => sightBlockOf(["registration"], { ...DESIGN_SIGHT_OPTIONS, registration: "ONE_ROLL" }, TEST_TARGETS);
+  const j10 = (): Tunables => tree(ONE_ROLL_SIGHT(), undefined, POCKET_1_S7_OUTS);
+  /**
+   * Each tree carries one part (or the design), with what it needs, and the one petition that gates
+   * it: at the lifted flags every one is played; with that petition withheld (a test's own `false`)
+   * its first refusal is the petition's words. His guess carries the registration LOOKS, the only one
+   * the engine plays it under (its design refusal, tested below).
+   */
+  const trees: [string, () => Tunables, Step7LeafPetition | "P21", string][] = [
+    ["J2's registration of FIRST_LOOK and the alarm", () => tree(sightBlockOf(["registration", "alarm"], FIRST_LOOK)), "P13", P13_ALARM],
+    ["J6's contact choice", () => tree(sightBlockOf(["contactChoice"])), "P13", P13_CONTACT],
+    ["J4's slide", () => tree(sightBlockOf(["slide"])), "P14", P14_SLIDE],
+    ["J3's sidestep", () => tree(sightBlockOf(["sidestep"])), "P15", P15_SIDESTEP],
+    ["his guess from pocketFeel (under LOOKS)", () => tree(LOOKS_SIGHT(), feelBlockOf(["guess"]), POCKET_1_S7_OUTS), "P22", P22_GUESS],
+    ["his feel for the tackle box", () => tree(none, feelBlockOf(["boxFeel", "hemmed"])), "P22", P22_BOX],
+    ["the hemmed-in pick", () => tree(none, feelBlockOf(["hemmed"])), "P24", P24_HEMMED],
+    ["the hemmed-in pick and the grounding call", () => tree(none, feelBlockOf(["hemmed", "grounding"])), "P23", P23_CALL],
+    ["J1's looks, the blocked catcher unseen", () => tree(LOOKS_SIGHT(), undefined, POCKET_1_S7_OUTS), "P13", P13_REGISTRATION("LOOKS")],
+    ["J1's looks, the blocked catcher unseen, P21 withheld", () => tree(LOOKS_SIGHT(), undefined, POCKET_1_S7_OUTS), "P21", P21_WORDS],
+    ["the design", () => step7Bundle(DESIGN), "P13", P13_REGISTRATION("LOOKS")],
+    ["the design, P21 withheld", () => step7Bundle(DESIGN), "P21", P21_WORDS],
   ];
+  /** The one tree the build still refuses: J10's one roll, which waits on P13r first. */
+  const refusedAtBuild: [string, () => Tunables, string] = ["J10's one roll, the blocked catcher unseen (P13r first)", j10, P13R_ONE_ROLL];
+  /** Every tree the build plays, and J10's. */
+  const gated: [string, () => Tunables, string | undefined][] = [...trees.map(([l, m]): [string, () => Tunables, undefined] => [l, m, undefined]), refusedAtBuild];
+  const refusalAt = (t: Tunables): string | undefined => step6Refusal(t) ?? step7Refusal(t);
 
-  it("checkStamp refuses each tree before any game, naming its petition; every petition granted, it passes them all", () => {
-    for (const [label, make, words] of gated) {
+  it("at the lifted flags checkStamp passes every tree but J10's; withheld, each petition refuses its tree by name", () => {
+    for (const [label, make, petition, words] of trees) {
       const t = make();
-      expect(() => checkStamp(t, S7, "runBatch"), label).toThrow(EngineRulesError);
-      expect(() => checkStamp(t, S7, "runBatch"), label).toThrow(`runBatch: ${words}`);
-      expect(step6Refusal(t) ?? step7Refusal(t), label).toBe(words);
+      expect(refusalAt(t), label).toBeUndefined();
+      expect(checkStamp(t, S7, "runBatch"), label).toBe(t);
+      const withheld = { [petition]: false } as StampPetitions;
+      expect(step6Refusal(t, withheld) ?? step7Refusal(t, withheld), label).toBe(words);
+      expect(() => checkStamp(t, S7, "runBatch", withheld), label).toThrow(EngineRulesError);
+      expect(() => checkStamp(t, S7, "runBatch", withheld), label).toThrow(`runBatch: ${words}`);
       expect(checkStamp(t, S7, "runBatch", GRANTED), label).toBe(t);
-      expect(step7Refusal(t, STEP7_LEAF_PETITIONS_GRANTED), label).toBeUndefined();
     }
-    // With P21 granted, J1's looks, J10's one roll and the design wait on P13 for their registration.
-    expect(step7Refusal(tree(sightBlockOf(["registration"], DESIGN_SIGHT_OPTIONS, TEST_TARGETS), undefined, POCKET_1_S7_OUTS))).toBe(P13_REGISTRATION("LOOKS"));
-    expect(step7Refusal(tree(sightBlockOf(["registration"], { ...DESIGN_SIGHT_OPTIONS, registration: "ONE_ROLL" }, TEST_TARGETS), undefined, POCKET_1_S7_OUTS))).toBe(P13_REGISTRATION("ONE_ROLL"));
-    expect(() => checkStamp(step7Bundle(DESIGN), S7, "w", { P21: true })).toThrow(`w: ${P13_REGISTRATION("LOOKS")}`);
-    // The order within the gate: P13's leaves, then P14's, P15's, P22's, P24's and P23's, one petition at a time.
+    // With P13 granted and P21 withheld, the design's one tree of the unseen answer waits on P21 alone.
+    expect(() => checkStamp(step7Bundle(DESIGN), S7, "w", { P21: false })).toThrow(`w: ${P21_WORDS}`);
+    // The order within the gate, from every leaf withheld, granting one petition at a time: P13's leaves, then P14's, P15's, P22's, P24's and P23's.
     const design = step7Bundle(DESIGN);
+    const W = { P13: false, P14: false, P15: false, P22: false, P23: false, P24: false } as const;
     const order: [Partial<Record<(typeof STEP7_LEAF_PETITION_NAMES)[number], boolean>>, string | undefined][] = [
-      [{}, P13_REGISTRATION("LOOKS")],
-      [{ P13: true }, P14_SLIDE],
-      [{ P13: true, P14: true }, P15_SIDESTEP],
-      [{ P13: true, P14: true, P15: true }, P22_GUESS],
-      [{ P13: true, P14: true, P15: true, P22: true }, P24_HEMMED],
-      [{ P13: true, P14: true, P15: true, P22: true, P24: true }, P23_CALL],
-      [{ P13: true, P14: true, P15: true, P22: true, P24: true, P23: true }, undefined],
+      [W, P13_REGISTRATION("LOOKS")],
+      [{ ...W, P13: true }, P14_SLIDE],
+      [{ ...W, P13: true, P14: true }, P15_SIDESTEP],
+      [{ ...W, P13: true, P14: true, P15: true }, P22_GUESS],
+      [{ ...W, P13: true, P14: true, P15: true, P22: true }, P24_HEMMED],
+      [{ ...W, P13: true, P14: true, P15: true, P22: true, P24: true }, P23_CALL],
+      [{ ...W, P13: true, P14: true, P15: true, P22: true, P24: true, P23: true }, undefined],
     ];
     for (const [petitions, words] of order) expect(step7Refusal(design, petitions), JSON.stringify(petitions)).toBe(words);
   });
 
-  it("refuses a registration of ONE_ROLL while P13r or P21r is out (ruling F), right after P13's check, with \"before any game\" (the engine pins its own words in its own test)", () => {
-    const P13R_ONE_ROLL = refused(
-      "the registration ONE_ROLL (pocket.sight.registration)",
-      "P13r",
-      "its pocket_sense CHECK is the one roll at its own target, banded by its margin alone with no time term, which P13's words for the kind (one look a tick) do not describe yet",
-    );
-    const P21R_ONE_ROLL = refused(
-      "the registration ONE_ROLL (pocket.sight.registration)",
-      "P21r",
-      "a live man the one roll has not registered is unseen at his hit, which QB_HIT.seen's doc with P21 allows only under sight by looks",
-    );
-    const j10 = tree(sightBlockOf(["registration"], { ...DESIGN_SIGHT_OPTIONS, registration: "ONE_ROLL" }, TEST_TARGETS), undefined, POCKET_1_S7_OUTS);
-    // P13 first (with P13 out the words stay P13's), then P13r, then P21r, then none.
-    expect(step7Refusal(j10)).toBe(P13_REGISTRATION("ONE_ROLL"));
-    expect(step7Refusal(j10, { P13r: true, P21r: true })).toBe(P13_REGISTRATION("ONE_ROLL"));
-    expect(step7Refusal(j10, { P13: true })).toBe(P13R_ONE_ROLL);
-    expect(step7Refusal(j10, { P13: true, P21r: true })).toBe(P13R_ONE_ROLL);
-    expect(step7Refusal(j10, { P13: true, P13r: true })).toBe(P21R_ONE_ROLL);
-    expect(step7Refusal(j10, { P13: true, P13r: true, P21r: true })).toBeUndefined();
-    // checkStamp reads step 6's P21 first, then these.
-    expect(() => checkStamp(j10, S7, "w", { ...GRANTED, P13r: false })).toThrow(`w: ${P13R_ONE_ROLL}`);
-    expect(() => checkStamp(j10, S7, "w", { ...GRANTED, P21r: false })).toThrow(`w: ${P21R_ONE_ROLL}`);
-    expect(checkStamp(j10, S7, "w", GRANTED)).toBe(j10);
+  it("J10's one roll is still refused by name while P13r or P21r is withheld (ruling F), P13r first, with \"before any game\"; the other withheld ones likewise (the engine pins its own words in its own test)", () => {
+    // The two flags are false in this build; P13 first (with P13 out the words stay P13's), then P13r, then P21r, then none.
+    expect([P13R_IN_CONTRACTS, P21R_IN_CONTRACTS]).toEqual([false, false]);
+    expect(step7Refusal(j10())).toBe(P13R_ONE_ROLL);
+    expect(step7Refusal(j10(), { P13: false })).toBe(P13_REGISTRATION("ONE_ROLL"));
+    expect(step7Refusal(j10(), { P13: false, P13r: true, P21r: true })).toBe(P13_REGISTRATION("ONE_ROLL"));
+    expect(step7Refusal(j10(), { P21r: true })).toBe(P13R_ONE_ROLL);
+    expect(step7Refusal(j10(), { P13r: true })).toBe(P21R_ONE_ROLL);
+    expect(step7Refusal(j10(), { P13r: true, P21r: true })).toBeUndefined();
+    // checkStamp reads step 6's P21 first, then these; each one named while it is withheld.
+    expect(() => checkStamp(j10(), S7, "w")).toThrow(`w: ${P13R_ONE_ROLL}`);
+    expect(() => checkStamp(j10(), S7, "w", { P13r: true })).toThrow(`w: ${P21R_ONE_ROLL}`);
+    expect(() => checkStamp(j10(), S7, "w", { ...GRANTED, P13r: false })).toThrow(`w: ${P13R_ONE_ROLL}`);
+    expect(() => checkStamp(j10(), S7, "w", { ...GRANTED, P21r: false })).toThrow(`w: ${P21R_ONE_ROLL}`);
+    expect(() => checkStamp(j10(), S7, "w", { P21: false })).toThrow(`w: ${P21_WORDS}`);
+    expect(checkStamp(j10(), S7, "w", GRANTED)).toBeDefined();
+    // The one roll's two are the only refusals a default checkStamp still makes over the step-7 parts.
+    expect(step6Refusal(j10())).toBeUndefined();
     // A registration of LOOKS (J1) and the design wait on neither.
-    expect(step7Refusal(tree(sightBlockOf(["registration"], DESIGN_SIGHT_OPTIONS, TEST_TARGETS), undefined, POCKET_1_S7_OUTS), { P13: true, P13r: false, P21r: false })).toBeUndefined();
+    expect(step7Refusal(tree(LOOKS_SIGHT(), undefined, POCKET_1_S7_OUTS), { P13r: false, P21r: false })).toBeUndefined();
     expect(step7Refusal(step7Bundle(DESIGN), { ...STEP7_LEAF_PETITIONS_GRANTED, P13r: false, P21r: false })).toBeUndefined();
-    // The engine's words are pinned in its own test (pocketRulesStep7.test.ts, P13R_GATE and P21R_GATE).
-    // Once P21 and P13 are in and P13r is not, the barrel play of J10 in the test of the same first
-    // refusal below compares P13r's by behavior; P21r's are held by each package's own pin alone until
-    // P13r lands without P21r (the gate checks P13r first). No engine source is read (ADR-012, plan 3.2).
   });
 
-  it("waits on none for a registration of FIRST_LOOK alone, D15's tie, the step-up sizing, the signs, a block with no part, the feel at the truth and the grounding count", () => {
+  it("waits on none for a registration of FIRST_LOOK alone, D15's tie, the step-up sizing, the signs, a block with no part, the feel at the truth and the grounding count, even with every leaf withheld", () => {
     const free: [string, Tunables][] = [
       ["FIRST_LOOK alone", tree(sightBlockOf(["registration"], FIRST_LOOK))],
       ["D15's tie", tree(sightBlockOf(["tieBreak"]))],
@@ -947,14 +964,16 @@ describe("the gate (plan §1.2, §10.1 item 5): every step-7 leaf waits on its p
       ["J7's signs", tree(sightBlockOf(["signs"]))],
       ["no part and the feel at the truth (P-18c's)", tree(none, feelBlockOf([]))],
     ];
+    const W = { P13: false, P14: false, P15: false, P22: false, P23: false, P24: false } as const;
     for (const [label, t] of free) {
       expect(step7Refusal(t), label).toBeUndefined();
+      expect(step7Refusal(t, W), label).toBeUndefined();
       expect(checkStamp(t, S7, "w"), label).toBe(t);
     }
     // The grounding count waits on no petition of its own; the call waits on P23.
     const count = tree(none, feelBlockOf(["hemmed", "grounding"], { ...RECOMMENDED_FEEL_OPTIONS, grounding: "COUNT" }));
-    expect(step7Refusal(count, { P24: true })).toBeUndefined();
-    expect(step7Refusal(tree(none, feelBlockOf(["hemmed", "grounding"])), { P24: true })).toBe(P23_CALL);
+    expect(step7Refusal(count, { P23: false })).toBeUndefined();
+    expect(step7Refusal(tree(none, feelBlockOf(["hemmed", "grounding"])), { P23: false })).toBe(P23_CALL);
   });
 
   it("refuses every reader of pocketFeel while the registry has no pocketFeel rating (P19), and none while it has one", () => {
@@ -978,14 +997,28 @@ describe("the gate (plan §1.2, §10.1 item 5): every step-7 leaf waits on its p
     expect(step7Refusal(all, STEP7_LEAF_PETITIONS_GRANTED)).toBeUndefined();
   });
 
-  it("the engine refuses each tree through its barrel with its own words, and runOneGame before any play", () => {
+  it("the engine plays every tree the build passes through its barrel, and refuses J10's with its own words; runOneGame the same before any play", () => {
     for (const [label, make, words] of gated) {
-      const e = thrown(() => playThroughEngine(make()));
-      expect(e.name, label).toBe("PocketRulesError");
-      expect(e.message, label).toBe(`@ff/engine: ${engineWordsOf(words)}`);
+      if (words === undefined) {
+        expect(refusalOf(() => playThroughEngine(make())), label).toBeUndefined();
+      } else {
+        const e = thrown(() => playThroughEngine(make()));
+        expect(e.name, label).toBe("PocketRulesError");
+        expect(e.message, label).toBe(`@ff/engine: ${engineWordsOf(words)}`);
+      }
     }
-    for (const [label, make, words] of gated.filter(([l]) => l.startsWith("J2's") || l.startsWith("the design"))) {
-      expect(() => playThroughRunOneGame(make()), label).toThrow(`runOneGame: ${words}`);
+    expect(() => playThroughRunOneGame(step7Bundle(DESIGN))).not.toThrow();
+    expect(() => playThroughRunOneGame(trees[0]![1]())).not.toThrow();
+    expect(() => playThroughRunOneGame(j10())).toThrow(`runOneGame: ${P13R_ONE_ROLL}`);
+  }, 300_000);
+
+  it("the engine still refuses his guess with no look to register a man, by name, a design refusal no petition lifts (calibration's gate does not restate it: the engine refuses at the first pass play)", () => {
+    for (const sight of [none, sightBlockOf(["registration"], FIRST_LOOK)]) {
+      const t = tree(sight, feelBlockOf(["guess"]));
+      expect(refusalAt(t)).toBeUndefined();
+      const e = thrown(() => playThroughEngine(t));
+      expect(e.name).toBe("Step7PartNotBuiltError");
+      expect(e.message).toContain("his guess without the looks (pocket.feel.guess POCKET_FEEL with ");
     }
   }, 120_000);
 
@@ -993,13 +1026,13 @@ describe("the gate (plan §1.2, §10.1 item 5): every step-7 leaf waits on its p
     // Each package at its own flags, with no flag's value named here: calibration's first refusal
     // (step 6's gate, then step 7's) against the engine's through its barrel (`simulateGame`) and
     // `runOneGame`'s. A flag that differs between the packages shows as a refusal in one of them; no
-    // engine source is read (ADR-012, plan 3.2). At the build state every tree is refused in both (the
-    // test above holds the words). It needs no edit at the lift: it reaches P23 through the grounding
-    // tree once P24 is in, and P13r through J10 once P21 and P13 are in. P21r's flag and its words are
-    // held by each package's own pin alone until P13r lands without P21r (the gate checks P13r first).
+    // engine source is read (ADR-012, plan 3.2). At the lifted state every tree is played in both but
+    // J10's, which both refuse with P13r's words (the test above holds the words). P21r's flag and
+    // its words are held by each package's own pin alone until P13r lands without P21r (the gate
+    // checks P13r first).
     for (const [label, make] of gated) {
       const t = make();
-      const ours = step6Refusal(t) ?? step7Refusal(t);
+      const ours = refusalAt(t);
       const engine = refusalOf(() => playThroughEngine(t));
       const run = refusalOf(() => playThroughRunOneGame(t));
       if (ours === undefined) {
@@ -1013,8 +1046,8 @@ describe("the gate (plan §1.2, §10.1 item 5): every step-7 leaf waits on its p
   }, 300_000);
 });
 
-describe("the flags (plan §1.2, §10.1 item 5; ruling F): calibration's eight (the six and the one roll's P13r and P21r), read from its own rules.ts, all false", () => {
-  // Calibration reads only its own rules.ts. The engine pins its flags false in its own test
+describe("the flags (plan §1.2, §10.1 item 5; ruling F): calibration's eight (the six and the one roll's P13r and P21r), read from its own rules.ts: the six true since the lift, the one roll's two false", () => {
+  // Calibration reads only its own rules.ts. The engine pins its flags in its own test
   // (packages/engine/test/pocketRulesStep7.test.ts), and the barrel plays tie them by behavior (the gate's
   // describe above: each gated tree's first refusal is the same in both packages at their own flags, or
   // both play it). P21r's flag and its words are held by each package's own pin alone until P13r lands
@@ -1030,11 +1063,11 @@ describe("the flags (plan §1.2, §10.1 item 5; ruling F): calibration's eight (
     P13r: P13R_IN_CONTRACTS,
     P21r: P21R_IN_CONTRACTS,
   };
-  /** The build's state: no step-7 petition is lifted (the text of the six is in contracts since 3dfccc1 and 995805a, not that of the one roll's two). */
-  const BUILD: Readonly<Record<Name, boolean>> = { P13: false, P14: false, P15: false, P22: false, P23: false, P24: false, P13r: false, P21r: false };
+  /** The build's state at the lift: the six are lifted (their text is in contracts since 3dfccc1 and 995805a); the one roll's two are withheld (ruling F). */
+  const BUILD: Readonly<Record<Name, boolean>> = { P13: true, P14: true, P15: true, P22: true, P23: true, P24: true, P13r: false, P21r: false };
   const EIGHT: readonly Name[] = [...STEP7_LEAF_PETITION_NAMES, ...STEP7_ONE_ROLL_PETITION_NAMES];
 
-  it("each is declared once as a literal in calibration's rules.ts, and all eight are false", () => {
+  it("each is declared once as a literal in calibration's rules.ts, the six true and the one roll's two false", () => {
     const ownSource = readFileSync(fileURLToPath(new URL("../src/pocket/rules.ts", import.meta.url)), "utf8");
     expect([...STEP7_LEAF_PETITION_NAMES]).toEqual(["P13", "P14", "P15", "P22", "P23", "P24"]);
     expect([...STEP7_ONE_ROLL_PETITION_NAMES]).toEqual(["P13r", "P21r"]);
@@ -1043,7 +1076,7 @@ describe("the flags (plan §1.2, §10.1 item 5; ruling F): calibration's eight (
       const declared = (src: string): string[] => [...src.matchAll(new RegExp(`^export const ${name.toUpperCase()}_IN_CONTRACTS = (true|false);$`, "gm"))].map((x) => x[1]!);
       expect(declared(ownSource), `calibration declares ${name}_IN_CONTRACTS once, as a literal`).toHaveLength(1);
       expect(String(ours[name])).toBe(declared(ownSource)[0]);
-      // The build's state, not a rule: none of the eight lifted.
+      // The build's state, not a rule: the six lifted, the one roll's two withheld.
       expect(ours[name], name).toBe(BUILD[name]);
     }
   });
@@ -1051,14 +1084,14 @@ describe("the flags (plan §1.2, §10.1 item 5; ruling F): calibration's eight (
   it("step7LeafPetitionsUnder reads them (or a test's own set); the step-7 gate's step7PetitionsUnder reads them with P21", () => {
     expect(step7LeafPetitionsUnder()).toEqual(ours);
     expect(step7LeafPetitionsUnder()).toEqual(BUILD);
-    expect(step7LeafPetitionsUnder({ P14: true })).toEqual({ ...BUILD, P14: true });
+    expect(step7LeafPetitionsUnder({ P14: false })).toEqual({ ...BUILD, P14: false });
     expect(step7LeafPetitionsUnder({ P13r: true })).toEqual({ ...BUILD, P13r: true });
     expect(Object.keys(STEP7_LEAF_PETITIONS_GRANTED)).toEqual(EIGHT);
     expect(step7LeafPetitionsUnder(STEP7_LEAF_PETITIONS_GRANTED)).toEqual(STEP7_LEAF_PETITIONS_GRANTED);
     expect(Object.isFrozen(step7LeafPetitionsUnder())).toBe(true);
     // The gate's reader (step7.ts) reads the six with P21; the one roll's two are the arms' and checkStamp's (ruling F), not the gate's list.
     const { P13r: _p13r, P21r: _p21r, ...six } = BUILD;
-    expect(step7PetitionsUnder()).toEqual({ ...six, P21: false });
-    expect(step7PetitionsUnder({ P22: true })).toEqual({ ...six, P21: false, P22: true });
+    expect(step7PetitionsUnder()).toEqual({ ...six, P21: true });
+    expect(step7PetitionsUnder({ P22: false })).toEqual({ ...six, P21: true, P22: false });
   });
 });

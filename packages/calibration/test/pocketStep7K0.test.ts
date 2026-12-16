@@ -106,6 +106,7 @@ import {
   step7GateRefusal,
   step7GateState,
   step7GateWaits,
+  step7OneRollOut,
   step7PetitionsOut,
   step7PetitionsUnder,
   step7ViewFacts,
@@ -141,6 +142,8 @@ const S6_MISSES: readonly string[] = [
 ];
 
 /** Every step-7 petition lifted: a test's own set (none is, in this build). */
+/** Every step-7 petition withheld by a test (an explicit false; the build's flags are true since the lift). */
+const NONE_IN: Step7Petitions = { P13: false, P14: false, P15: false, P21: false, P22: false, P23: false, P24: false };
 const ALL_IN: Step7Petitions = { P13: true, P14: true, P15: true, P21: true, P22: true, P23: true, P24: true };
 
 /** One option of each of AM-21's questions; the gate privileges none. */
@@ -347,7 +350,7 @@ describe("step 7's arm ids, named and inert (plan §3.1 item 2, §5, §13.2)", (
       for (const s of others) expect(isRunIdOf(s, id), `${id} at ${String(s)}`).toBe(false);
       // Defined since K1 (pocketStep7Arms.test.ts reads each refusal's words): refused, or built only by the step-7 harness's builder.
       const refusal = step7ArmRefusal(id);
-      expect(refusal === undefined, id).toBe(["J5", "J7", "JBH", "JBPH"].includes(id));
+      expect(refusal === undefined, id).toBe(["J2", "J3", "J4", "J5", "J6", "J7", "JBH", "JBPH"].includes(id));
       if (refusal !== undefined) {
         expect(refusal.startsWith(`${id} is one of step 7's arms, defined in this build (ADR-089 step 7, plan §5), `), id).toBe(true);
         expect(refusal.endsWith("; nothing plays it before step 7's gate opens (step7.ts, plan §10.3)"), id).toBe(true);
@@ -535,7 +538,9 @@ describe("step 7's gate in this build (plan §10.3), refusing before anything pl
       mirror: "AM-17",
       toFill: [],
     });
-    expect(st.petitionsOut).toEqual(["P13", "P14", "P15", "P21", "P22", "P24"]);
+    // The lift put the first and second halves' petitions in; the one roll's two (P13r, P21r) are still out.
+    expect(st.petitionsOut).toEqual([]);
+    expect(st.oneRollOut).toEqual(["P13r", "P21r"]);
     expect(st.bundleAnswers).toBeUndefined();
     expect(st.s7Digest).toBeUndefined();
   });
@@ -545,7 +550,6 @@ describe("step 7's gate in this build (plan §10.3), refusing before anything pl
     const waits = [
       PIN_WAIT("fnv1a:b20024b5"),
       ...LATER_ENTRY_WAITS.slice(2),
-      PETITIONS_WAIT(["P13", "P14", "P15", "P21", "P22", "P24"]),
       ONE_ROLL_WAIT,
       BUNDLE_WAIT,
       RECORD_WAIT,
@@ -587,8 +591,9 @@ describe("step 7's gate on synthetic states (plan §10.3): it opens only when al
             const open: Step7GateState = { ...OPEN, view, bundleAnswers: bundleAnswersOf(answers) };
             expect(step7GateWaits(open), tag).toEqual([]);
             expect(step7GateRefusal(open), tag).toBeUndefined();
-            // With this build's petitions (none lifted), the answers name their own.
-            const out = step7PetitionsOut(grounding);
+            // With this build's petitions all lifted nothing is out; withheld by a test, the answers name their own.
+            expect(step7PetitionsOut(grounding), tag).toEqual([]);
+            const out = step7PetitionsOut(grounding, NONE_IN);
             expect(out, tag).toEqual(grounding === "CALL" ? [...STEP7_PETITIONS, "P23"] : [...STEP7_PETITIONS]);
             expect(step7GateWaits({ ...open, petitionsOut: out }), tag).toEqual([PETITIONS_WAIT(out)]);
             expect(step7PetitionsOut(grounding, ALL_IN), tag).toEqual([]);
@@ -711,7 +716,9 @@ describe("step 7's gate on synthetic states (plan §10.3): it opens only when al
     const noDigest: Step7GateState = { ...OPEN, s7Digest: undefined };
     const cases: readonly (readonly [Step7GateState, readonly string[]])[] = [
       [{ ...OPEN, petitionsOut: ["P13"] }, [PETITIONS_WAIT(["P13"])]],
-      [{ ...OPEN, petitionsOut: step7PetitionsOut("CALL") }, [PETITIONS_WAIT(["P13", "P14", "P15", "P21", "P22", "P24", "P23"])]],
+      [{ ...OPEN, petitionsOut: step7PetitionsOut("CALL", NONE_IN) }, [PETITIONS_WAIT(["P13", "P14", "P15", "P21", "P22", "P24", "P23"])]],
+      // The one roll's two are named by their own wait, and nothing else is.
+      [{ ...OPEN, oneRollOut: ["P13r", "P21r"] }, [ONE_ROLL_WAIT]],
       [noBundle, [BUNDLE_WAIT]],
       [
         { ...OPEN, bundleAnswers: { ...bundleAnswersOf(SECOND_HALF), boxRating: "AWARENESS" } },
@@ -759,14 +766,19 @@ describe("what the gate reads, piece by piece (plan §10.3)", () => {
     );
   });
 
-  it("the petitions: none of step 7's is lifted in this build (P21 by calibration's restated flag); P23 is needed only under grounding CALL", () => {
-    expect(P21_IN_CONTRACTS).toBe(false);
+  it("the petitions: all of step 7's are lifted in this build (P21 by calibration's restated flag), the one roll's two are not; P23 is needed only under grounding CALL", () => {
+    expect(P21_IN_CONTRACTS).toBe(true);
     expect(STEP7_PETITIONS).toEqual(["P13", "P14", "P15", "P21", "P22", "P24"]);
-    expect(step7PetitionsUnder()).toEqual({ P13: false, P14: false, P15: false, P21: false, P22: false, P23: false, P24: false });
-    expect(step7PetitionsUnder({ P13: true, P23: true })).toEqual({ P13: true, P14: false, P15: false, P21: false, P22: false, P23: true, P24: false });
-    expect(step7PetitionsOut()).toEqual(["P13", "P14", "P15", "P21", "P22", "P24"]);
-    expect(step7PetitionsOut("COUNT")).toEqual(["P13", "P14", "P15", "P21", "P22", "P24"]);
-    expect(step7PetitionsOut("CALL")).toEqual(["P13", "P14", "P15", "P21", "P22", "P24", "P23"]);
+    expect(step7PetitionsUnder()).toEqual({ P13: true, P14: true, P15: true, P21: true, P22: true, P23: true, P24: true });
+    expect(step7PetitionsUnder({ P13: false, P23: false })).toEqual({ P13: false, P14: true, P15: true, P21: true, P22: true, P23: false, P24: true });
+    expect(step7PetitionsUnder(NONE_IN)).toEqual({ P13: false, P14: false, P15: false, P21: false, P22: false, P23: false, P24: false });
+    expect(step7PetitionsOut()).toEqual([]);
+    expect(step7PetitionsOut("COUNT")).toEqual([]);
+    expect(step7PetitionsOut("CALL")).toEqual([]);
+    expect(step7PetitionsOut(undefined, NONE_IN)).toEqual(["P13", "P14", "P15", "P21", "P22", "P24"]);
+    expect(step7PetitionsOut("COUNT", NONE_IN)).toEqual(["P13", "P14", "P15", "P21", "P22", "P24"]);
+    expect(step7PetitionsOut("CALL", NONE_IN)).toEqual(["P13", "P14", "P15", "P21", "P22", "P24", "P23"]);
+    expect(step7OneRollOut()).toEqual(["P13r", "P21r"]);
     expect(step7PetitionsOut("CALL", { ...ALL_IN, P23: false })).toEqual(["P23"]);
     expect(step7PetitionsOut("COUNT", { ...ALL_IN, P23: false })).toEqual([]);
     expect(step7PetitionsOut("CALL", { ...ALL_IN, P21: false, P24: false })).toEqual(["P21", "P24"]);
@@ -842,7 +854,7 @@ describe("step 7's gate on stand-in files: it reads what the record, the amendme
     expect(st.view?.ids).toEqual(Array.from({ length: 17 }, (_, i) => `AM-${String(i + 1)}`));
     expect(st.view?.goOn).toEqual({ ts: GO_ON_AT, words: "Go on", answeredAt: GO_ON_AT, knownMisses: S6_MISSES });
     expect([st.view?.guard, st.view?.mirror]).toEqual(["AM-16", "AM-17"]);
-    expect(step7GateWaits(st)).toEqual([PIN_WAIT(st.viewDigest!), ...LATER_ENTRY_WAITS, PETITIONS_WAIT([...STEP7_PETITIONS]), ONE_ROLL_WAIT, BUNDLE_WAIT, RECORD_WAIT]);
+    expect(step7GateWaits(st)).toEqual([PIN_WAIT(st.viewDigest!), ...LATER_ENTRY_WAITS, ONE_ROLL_WAIT, BUNDLE_WAIT, RECORD_WAIT]);
     // A stand-in AM-15 that leaves out a graded miss, or files other words, is named.
     const short = step7GateState({ ...paths, amendments: scratchFile(withFl1(cutBefore15(), standIn15(S6_MISSES.slice(1), "Merge")), "amend.json") });
     expect(step7GateWaits(short).filter((w) => w.startsWith("(2)"))).toEqual([
@@ -859,7 +871,8 @@ describe("step 7's gate on stand-in files: it reads what the record, the amendme
       expect(st.view?.secondHalf?.answers, grounding).toEqual(answers);
       // The petitions the gate waits on follow AM-21's grounding.
       expect(st.petitionsOut, grounding).toEqual(step7PetitionsOut(grounding));
-      expect(step7GateWaits(st), grounding).toEqual([PIN_WAIT(st.viewDigest!), PETITIONS_WAIT(step7PetitionsOut(grounding)), ONE_ROLL_WAIT, BUNDLE_WAIT, RECORD_WAIT]);
+      expect(st.petitionsOut, grounding).toEqual([]);
+      expect(step7GateWaits(st), grounding).toEqual([PIN_WAIT(st.viewDigest!), ONE_ROLL_WAIT, BUNDLE_WAIT, RECORD_WAIT]);
       const open: Step7GateState = { ...st, viewPin: st.viewDigest ?? null, petitionsOut: step7PetitionsOut(grounding, ALL_IN), oneRollOut: [], bundleAnswers: bundleAnswersOf(answers), s7Digest: "fnv1a:s7" };
       expect(step7GateWaits(open), grounding).toEqual([]);
       expect(step7GateRefusal(open), grounding).toBeUndefined();

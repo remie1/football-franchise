@@ -353,7 +353,13 @@ describe("ruling E's played half on H0 (term in; its stamp is recorded, so it pl
 
 const TERM_OUT = ["J0", "J1"] as const;
 const TERM_IN = ["J2", "J7"] as const;
-describe.skipIf(!P13_IN_CONTRACTS)(`ruling E's played half on step-7 trees (turns on at the lift${P13_IN_CONTRACTS ? "" : "; skipped while P13 is out"})`, () => {
+// Floors: about half of what the lift's first run MEASURED (aeea75e's engine, the two seeds above): the count part alone
+// forces 90 (J0), 88 (J1), 51 (J2) and 59 (J7) of a holder's acts; the control (J0's streams read with H0's tunables) 83
+// exceptions; the inverse control 54 (J2) and 58 (J7) closing-hold witnesses (H0's is 58).
+const COUNT_FLOOR = { J0: 45, J1: 44, J2: 25, J7: 29 } as const;
+const CONTROL_FLOOR = 41;
+const INVERSE_FLOOR = { J2: 27, J7: 29 } as const;
+describe.skipIf(!P13_IN_CONTRACTS)(`ruling E's played half on step-7 trees (on since the lift; floors MEASURED there)`, () => {
   for (const id of [...TERM_OUT, ...TERM_IN]) {
     it(`${id}: a holder's plays raise no must-act exception read with the arm's own tunables, and the count part forces some of his acts`, () => {
       const t = step7TreeOf(id);
@@ -365,16 +371,21 @@ describe.skipIf(!P13_IN_CONTRACTS)(`ruling E's played half on step-7 trees (turn
         expect(r.exceptions, `${id} ${seed}`).toEqual([]);
         countForced += r.countForced;
       }
-      // The floor is MEASURED at the lift's first run and stated here then; until it is, above 0.
-      expect(countForced, id).toBeGreaterThan(0);
+      expect(countForced, id).toBeGreaterThanOrEqual(COUNT_FLOOR[id as keyof typeof COUNT_FLOOR]);
     });
   }
-  it("the negative control: J0's holder streams read with H0's tunables (the trait's term kept) raise an exception", () => {
-    const exceptions = SEEDS.flatMap((seed) => {
+  it("the negative control: J0's holder streams read with H0's tunables (the trait's term kept) raise exceptions (floor MEASURED here)", () => {
+    // A mutant that keeps the trait's term where the engine drops it (J0's tree read as H0's): its reading budget is 0.5 s
+    // too long, so the reader's must-act reading disagrees with J0's own streams. The full counts (self-check and witness),
+    // not the sample.
+    let exceptions = 0;
+    for (const seed of SEEDS) {
       const { events, snapshot } = holderGame(J0, seed);
-      return holderReading(events, snapshot, H0).exceptions;
-    });
-    expect(exceptions.length).toBeGreaterThan(0);
+      const r = holderReading(events, snapshot, H0);
+      exceptions += r.selfCheckCount + r.witnessCount;
+    }
+    // MEASURED at the lift (aeea75e's engine, on the two seeds above): 83, printed; the floor holds about half.
+    expect(exceptions).toBeGreaterThanOrEqual(CONTROL_FLOOR);
   });
   for (const id of TERM_IN) {
     it(`the inverse control: ${id}'s holder streams read with ${id}'s own tunables on the snapshot without J24's grant (the term dropped alone) raise the closing-hold witness`, () => {
@@ -384,16 +395,17 @@ describe.skipIf(!P13_IN_CONTRACTS)(`ruling E's played half on step-7 trees (turn
       // lift's first run as H0's is read (`witnessCount`, not the sample) and its floor stated here then; until it
       // is, above 0.
       const t = step7TreeOf(id);
-      const witnesses = SEEDS.flatMap((seed) => {
+      let witnesses = 0;
+      for (const seed of SEEDS) {
         const { events } = holderGame(t, seed);
-        return holderReading(events, pairFixture().snapshot, t).exceptions.filter((e) => /witness: a closing HOLD .* whose restated count part holds .*: the engine would have thrown it away on the clock, so the restatement is too generous$/.test(e));
-      });
-      expect(witnesses.length, id).toBeGreaterThan(0);
+        witnesses += holderReading(events, pairFixture().snapshot, t).witnessCount;
+      }
+      expect(witnesses, id).toBeGreaterThanOrEqual(INVERSE_FLOOR[id as "J2" | "J7"]);
     });
   }
 });
 describe.skipIf(!P13_IN_CONTRACTS || !P13R_IN_CONTRACTS || !P21R_IN_CONTRACTS)(
-  `ruling E's played half on J10 (turns on at the lift${P13_IN_CONTRACTS && P13R_IN_CONTRACTS && P21R_IN_CONTRACTS ? "" : "; skipped while P13, P13r or P21r is out"})`,
+  `ruling E's played half on J10 (held on P13r and P21r, which the owner's yes lifts${P13_IN_CONTRACTS && P13R_IN_CONTRACTS && P21R_IN_CONTRACTS ? "" : "; skipped while P13r or P21r is out"})`,
   () => {
     it("J10: a holder's plays raise no must-act exception read with J10's own tunables (term out), and its negative control under H0's raises", () => {
       const J10 = step7TreeOf("J10");

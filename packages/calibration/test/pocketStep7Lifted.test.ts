@@ -25,9 +25,10 @@
  *    and J10), each above 0 until the lift writes in its MEASURED count.
  *
  * No step-7 arm plays before FL3's commit (step-7 plan §10.1 item 11: smoke and tests included), and
- * none of these can before the lift: P13, P14, P15 and P21 lifted (P13r and P21r too for J10)
- * and the look target measured (`step7ArmRefusal`). Each case is skipped with the refusal that holds
- * it. This file was never run before the lift, in a scratch copy or anywhere else.
+ * none of these can before the look target is measured (`step7ArmRefusal`; J10 also waits on P13r
+ * and P21r, which the lift left withheld). P13, P14, P15 and P21 are lifted. Each case is skipped
+ * with what holds it, FL3's commit (`STEP7_AMENDMENTS_PIN` null) among them, and turns on when FL3
+ * and the measured target are in. This file has never run, in a scratch copy or anywhere else.
  */
 import type { MatchEventEnvelope } from "@ff/contracts";
 import { describe, expect, it } from "vitest";
@@ -62,11 +63,11 @@ function heldBy(id: string): string | undefined {
   return held.length === 0 ? undefined : held.join("; ");
 }
 
-describe("ADR-089 step 7: on played step-7 games the first half's readers agree with the stream and the statline (lifts with P13, P14, P15 and P21, and P13r and P21r for J10)", () => {
+describe("ADR-089 step 7: on played step-7 games the first half's readers agree with the stream and the statline (held on FL3 and the look target; J10 also on P13r and P21r)", () => {
   for (const id of ARMS) {
     const held = heldBy(id);
     it.skipIf(held !== undefined)(
-      `${id}: every reader reads every play with no problem, and the sack credit is the statline's${held === undefined ? "" : `; skipped until the lift: ${held}`}`,
+      `${id}: every reader reads every play with no problem, and the sack credit is the statline's${held === undefined ? "" : `; skipped until FL3: ${held}`}`,
       () => {
         const arm = buildStep7Arm(step7ArmDef(id)!);
         const { tunables } = arm;

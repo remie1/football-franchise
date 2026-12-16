@@ -838,9 +838,9 @@ export function step4PetitionsIn(petitions: Step4Petitions = {}): boolean {
  * reading, `guardian-2.md`), two doc-only petitions gate one leaf each, the same way: P20
  * (`QB_HIT.contactSeconds` on a caught escape, ruled needed) gates the caught escape as contact
  * (`pocket.outs.caughtAsContact`) and is true, by the same yes; P21 (`QB_HIT.seen` false on a catch
- * from a block) gates `pocket.outs.caughtSeen` `UNSEEN_IF_UNREGISTERED` and stays false until step
- * 7's lift: step 6 never asked it (the owner answered "Seen for now"); step 7's first half did, and
- * its text is in contracts since 3dfccc1, but that leaf is still refused by name. A test withholds or grants any of them through its
+ * from a block) gates `pocket.outs.caughtSeen` `UNSEEN_IF_UNREGISTERED`: step 6 never asked it (the
+ * owner answered "Seen for now"); step 7's first half did, its text is in contracts since 3dfccc1,
+ * and its flag turned true at step 7's lift, with the engine's. A test withholds or grants any of them through its
  * own `Step6Petitions`; nothing outside a test passes one. They flipped in the same commit as the
  * engine's.
  */
@@ -849,7 +849,7 @@ export const P10_IN_CONTRACTS = true;
 export const P11_IN_CONTRACTS = true;
 export const P12_IN_CONTRACTS = true;
 export const P20_IN_CONTRACTS = true;
-export const P21_IN_CONTRACTS = false;
+export const P21_IN_CONTRACTS = true;
 
 /** Step 6's petitions, in order: the four the block waits on, then P20 and P21 (one leaf each). */
 export const STEP6_PETITION_NAMES = Object.freeze(["P9", "P10", "P11", "P12", "P20", "P21"] as const);
@@ -901,25 +901,24 @@ export function step6PetitionsIn(petitions: Step6Petitions = {}): boolean {
  *  - P23: the grounding call's FOUL, the officials' roll, the PENALTY_OPTION and the PENALTY, whose
  *    `rollRef` docs name the CHECK that made the foul (the call only);
  *  - P24: the hemmed-in pick's drill, its throwaway's cause and its CHECK's `rollRef`, in the docs.
- * All six are false until step 7's lift, though the owner's typed yeses for both halves put their
- * text, and P21's, in contracts (3dfccc1, 995805a). Each constant is a petition's flag, not its text: "in
- * contracts" means the text, and a petition is lifted, or in, once its flag is true, and out until
- * then. The gate is per leaf, as
+ * All six turned true at step 7's lift, with P21's and the engine's, in one commit; the owner's typed
+ * yeses for both halves had put their text in contracts (3dfccc1, 995805a). Each constant is a
+ * petition's flag, not its text: "in contracts" means the text, and a petition is lifted, or in,
+ * once its flag is true, and out until then. The gate is per leaf, as
  * the engine's `step7Gate` is (`step7Refusal`): a registration of LOOKS or ONE_ROLL, the alarm or the
  * contact choice while P13 is out; the slide while P14 is; the sidestep while P15 is; his guess from
  * pocketFeel or his feel for the tackle box while P22 is; the hemmed-in pick while P24 is; the
  * grounding call while P23 is. A registration of FIRST_LOOK alone, D15's tie, the step-up sizing, the
  * signs, the guess and the box feel at the truth and the grounding count wait on none. P21 (above)
  * stays step 6's check alone, as in the engine. A test grants any of them through its own
- * `Step7LeafPetitions`; nothing outside a test passes one. At the lift each granted flag turns true
- * with the engine's, in one commit.
+ * `Step7LeafPetitions` (to withhold one, an explicit false); nothing outside a test passes one.
  */
-export const P13_IN_CONTRACTS = false;
-export const P14_IN_CONTRACTS = false;
-export const P15_IN_CONTRACTS = false;
-export const P22_IN_CONTRACTS = false;
-export const P23_IN_CONTRACTS = false;
-export const P24_IN_CONTRACTS = false;
+export const P13_IN_CONTRACTS = true;
+export const P14_IN_CONTRACTS = true;
+export const P15_IN_CONTRACTS = true;
+export const P22_IN_CONTRACTS = true;
+export const P23_IN_CONTRACTS = true;
+export const P24_IN_CONTRACTS = true;
 
 /**
  * ADR-089 step 7, the Orchestrator's ruling F (side review R8): the two doc-only petitions that write
@@ -936,7 +935,7 @@ export const P24_IN_CONTRACTS = false;
  * `step7Refusal` refuses a registration of ONE_ROLL while either is out, right after P13's check (so
  * with P13 out the words stay P13's), in the engine's words with "before any game". They land only
  * on the owner's typed yes, after the build; a test grants them with its own set
- * (`STEP7_LEAF_PETITIONS_GRANTED` does). At the lift each turns true with the engine's, in one commit.
+ * (`STEP7_LEAF_PETITIONS_GRANTED` does). They stay false at the lift: ruling F holds them for the owner's yes.
  */
 export const P13R_IN_CONTRACTS = false;
 export const P21R_IN_CONTRACTS = false;
