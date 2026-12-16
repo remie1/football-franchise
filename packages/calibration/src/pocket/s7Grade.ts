@@ -37,7 +37,7 @@ import type { IntMix } from "./bands.js";
 import type { SeedSet } from "./corpus.js";
 import type { BandClause, FiledFile, JsonValue } from "./filed.js";
 import { am1ArmReading, skipsEqualDials, SEED_SETS, type Am1Lines, type GuardSide } from "./guardAm1.js";
-import { m5PairedS7, M5P_S7_CUT, M5P_S7_ROWS, type M5Run } from "./m5Mirror.js";
+import { m5PairedS7, M5P_S7_CUT, M5P_S7_ROWS, parityTiesOf, type M5Run } from "./m5Mirror.js";
 import type { BenchPasser, NoReceiverRow } from "./noReceiverBench.js";
 import { LEAGUES, type League } from "./report.js";
 import { S6_PROOF_IDS, S6_PROOFS, type Step6LeagueFolds } from "./s6Checks.js";
@@ -543,7 +543,12 @@ export function gradeStep7(x: GradeStep7Inputs): Step7Grade {
     if (p === "S-14") {
       problems.push(...every(leagueIds, (r, l) => {
         const a = r.s4[l].s4.s6?.atEscape ?? 0;
-        const b = r.s4[l].m6.atEscape ?? 0;
+        // The contact fold reads each play with the fold of its own stamp: step 4's M6 fold stops at a `pocket-1.s7` play
+        // (`foldM6Step4Game`, `m6Contact.ts`: it counts it and reads no further, because the contact choice makes contacts
+        // that are not FIGHT), so on a step-7 play the same contacts are the step-7 M6 fold's ESCAPE-site ones. The two
+        // folds read disjoint plays (H0's, stamped step 6, only the first; a step-7 arm's, only the second).
+        const siteEscape = Object.entries(r.s7[l].m6.bySiteBranch).reduce((n, [k, v]) => (k.startsWith("ESCAPE/") ? n + v : n), 0);
+        const b = (r.s4[l].m6.atEscape ?? 0) + siteEscape;
         const c = r.s6[l].counts["contestsAtEscape"] ?? 0;
         return a === b && b === c ? [] : [`the contacts at the escape site: the s4 fold ${String(a)}, the contact fold ${String(b)}, the step-6 reading ${String(c)}`];
       }));
@@ -698,6 +703,13 @@ export function gradeStep7(x: GradeStep7Inputs): Step7Grade {
       ]);
       try {
         const p = m5PairedS7(l, runs);
+        // Beside, never graded: each run's slides by side and the slides D15's tie left to parity (printed apart, `parityTiesOf`), the lean s7.mirror may show.
+        const sides = runs.map((r) => {
+          const d: Record<string, number> = {};
+          for (const g of r.games) for (const [k, v] of Object.entries(g.s7?.directions ?? {})) d[k] = (d[k] ?? 0) + v;
+          return `set${String(r.set)} ${r.mirrored ? "mirrored" : "unmirrored"} LEFT ${String(d["LEFT"] ?? 0)} RIGHT ${String(d["RIGHT"] ?? 0)}`;
+        });
+        mirrorLines.push(`${l} slides by side (beside, never graded): ${sides.join("; ")}; parity ties ${JSON.stringify(parityTiesOf(runs.filter((r) => r.league === l)))}`);
         for (const row of M5P_S7_ROWS) {
           const c = p.cells[row];
           const pool = c.pooled === null ? "no set in the pool" : `pooled difference ${num(c.pooled.difference, 4)} (SE ${num(c.pooled.se, 4)}, z ${num(c.pooled.z)})`;

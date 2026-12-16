@@ -171,6 +171,7 @@ describe("ADR-089 step 7: the smoke, H0, J0 with X3, J0M, JFE, JFT, JB0 and JBP 
       const proofs = Object.fromEntries(g.sections.proofs.map((p) => [p.id, `${p.verdict} (${p.detail.slice(0, 160)})`]));
       process.stdout.write(`pocketStep7Smoke set 1 (held: ${IS_HELD}; ms ${JSON.stringify(timings)}): ${JSON.stringify(printed)}\n`);
       process.stdout.write(`pocketStep7Smoke proofs: ${JSON.stringify(proofs)}\n`);
+      process.stdout.write(`pocketStep7Smoke mirror: ${JSON.stringify(g.sections.clauses.find((c) => c.id === "s7.mirror")?.values ?? null)}\n`);
       process.stdout.write(`pocketStep7Smoke replays: ${JSON.stringify(g.sections.replays)}; equality: ${JSON.stringify(g.sections.equality)}\n`);
       process.stdout.write(`pocketStep7Smoke nonzero inherited structural counters: ${JSON.stringify(inherited)}\n`);
       process.stdout.write(`pocketStep7Smoke structural failures (${String(found.length)}): ${JSON.stringify(found, null, 1)}\n`);

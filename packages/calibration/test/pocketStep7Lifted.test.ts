@@ -144,11 +144,26 @@ describe("ADR-089 step 7: on played step-7 games the first half's readers agree 
               const s4 = emptyS4Fold();
               foldS4Game(s4, events, tunables);
               // C-1 compares the legacy stand-in (an ARRIVED threat before the release, `collect.ts`) with the QB_HIT
-              // construct; a man the passer dodges (a `:dodge` CHECK, step 7's SIDESTEP) is ARRIVED and makes no
-              // contact, so the stand-in counts the dropback and no ARRIVAL or SHED hit does. That one disagreement is
-              // the stand-in's staleness (as step 6's CF-2 counters), counted here and held to plays with a dodge;
-              // every other step-4 problem is held to none.
-              const dodged = new Set(events.filter((e) => e.event.type === "CHECK" && (e.event.payload.roll?.rngLabel ?? "").endsWith(":dodge")).map((e) => String((e.event as { playId?: string }).playId ?? (e as { playId?: string }).playId)));
+              // construct. A won SIDESTEP at the contact site (plan 2.3's contact loop: "a win ends his contact"; 2.4:
+              // "no QB_HIT") leaves a man already published ARRIVED with no contact, so the stand-in counts the dropback
+              // and no ARRIVAL or SHED hit does: the stand-in's staleness (as step 6's CF-2 counters), counted here. The
+              // hold is exactly that case: a play with a won `:dodge` whose rusher's last publication before the CHECK is
+              // ARRIVED. A lost dodge (ARRIVED, then a `:contest` and its hit) and a won dodge at an alarm (a man not yet
+              // arrived, DELAYED) are no staleness, so a C-1 line on a play with only those fails. Every other step-4
+              // problem is held to none.
+              const dodged = new Set<string>();
+              for (const slice of playsOf(events)) {
+                const last = new Map<string, string>();
+                for (const e of slice.events) {
+                  const x = e.event;
+                  if (x.type === "RUSH_THREAT") last.set(String(x.payload.rusher), String(x.payload.state));
+                  else if (x.type === "CHECK" && x.payload.checkKind === "arrival_contest" && x.payload.roll.rngLabel.endsWith(":dodge") && x.payload.band === "QB_DODGES") {
+                    const label = x.payload.roll.rngLabel;
+                    const rusher = label.slice(label.lastIndexOf("/") + 1, -":dodge".length);
+                    if (last.get(rusher) === "ARRIVED") dodged.add(String(slice.playId));
+                  }
+                }
+              }
               const standInStale = (line: string): boolean => [...dodged].some((id) => line.includes(`play ${id}: C-1: the stand-in counts the dropback and QB_HIT ARRIVAL or SHED or a sack does not`));
               const s4Lines = s4Problems(s4);
               tally.c1OnDodge += s4Lines.filter(standInStale).length;

@@ -124,6 +124,33 @@ describe("ADR-089 step 7: the readers", () => {
   });
 });
 
+describe("ADR-089 step 7: S-14's contacts at the escape site on a step-7 stream", () => {
+  /** J0's three readers of the escape-site contacts: the s4 fold's, the step-4 contact fold's and the step-6 reading's, with step 7's M6 fold's ESCAPE-site contacts. */
+  function withEscapeSite(m6Escape: number): Step7Sections {
+    const m = synthRecords7();
+    onRecord7(m, "J0", (r) => {
+      for (const l of ["flat", "gen"] as const) {
+        const rec = r as unknown as { s4: Record<string, { s4: { s6?: { atEscape: number } }; m6: { atEscape?: number } }>; s6: Record<string, { counts: Record<string, number> }>; s7: Record<string, { m6: { bySiteBranch: Record<string, number> } }> };
+        rec.s4[l]!.s4.s6 = { ...(rec.s4[l]!.s4.s6 ?? {}), atEscape: 5 } as never;
+        // Step 4's contact fold counts a step-7 play and reads no further (m6Contact.ts), so its escape-site count is 0 on a step-7 arm.
+        rec.s4[l]!.m6.atEscape = 0;
+        rec.s6[l]!.counts["contestsAtEscape"] = 5;
+        rec.s7[l]!.m6.bySiteBranch = { "ESCAPE/CAUGHT_ESCAPE": m6Escape, "CONTACT/CONTEST_ONLY": 9, "CONTACT/SIDESTEP_LOST": 3 };
+      }
+    });
+    return gradeOf(m);
+  }
+  it("reads the contact fold as step 7's M6 fold on a step-7 play: its ESCAPE-site contacts make the three readers agree", () => {
+    const p = withEscapeSite(5).proofs.find((x) => x.id === "S-14")!;
+    expect(p.detail).not.toContain("J0 set");
+  });
+  it("still faults a step-7 M6 fold that counts another number of contacts at the escape site", () => {
+    const p = withEscapeSite(4).proofs.find((x) => x.id === "S-14")!;
+    expect(p.verdict).toBe("FAIL");
+    expect(p.detail).toContain("J0 set 1 flat: the contacts at the escape site: the s4 fold 5, the contact fold 4, the step-6 reading 5");
+  });
+});
+
 describe("ADR-089 step 7: one grading", () => {
   const s = gradeOf(played());
 
