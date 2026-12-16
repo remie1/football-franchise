@@ -12,12 +12,15 @@ import { describe, expect, it } from "vitest";
 import { FIRST_NAMES, LAST_NAMES } from "../src/fictional/names.js";
 import {
   CREW_COUNT, CREW_FAMILIES, STANDIN_OFFICIALS_VERSION, STANDIN_SPREAD,
-  crewsProblem, officiatingMethod, serializeLeagueFile, withoutPastInjuries,
+  crewsProblem, officiatingMethod, serializeLeagueFile, withoutPastInjuries, withTeamNamesBefore_2026_10_31,
   type LeagueFileLike, type StandInOfficiating,
 } from "../src/importer/real/index.js";
 
 const FILE = join(__dirname, "..", "leagues", "standin-2026-10-23.json");
-const text = readFileSync(FILE, "utf8");
+const committedText = readFileSync(FILE, "utf8");
+// The owner's rename of 2026-10-31 (withTeamNames) is a later step than every state pinned here, so
+// the provenance checks read the committed file with that step undone; the pinned hashes stay as they were.
+const text = serializeLeagueFile(withTeamNamesBefore_2026_10_31(JSON.parse(committedText) as LeagueFileLike));
 const file = JSON.parse(text) as LeagueFileLike & { officiating: StandInOfficiating };
 const block = file.officiating;
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
