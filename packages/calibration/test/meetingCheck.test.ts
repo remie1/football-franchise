@@ -94,6 +94,9 @@ describe("meeting check (ADR-081 M5)", () => {
     expect(low.rebuildsMissedAsContend).toBe(1);
     expect(r.decades.map((d) => d.seasons)).toEqual(["1-10", "11-20"]);
     expect(r.decades[0]!.courses).toEqual({ CONTEND: 15, RETOOL: 5, REBUILD: 0 });
+    // Team A turns every season (contend, retool, ...): nine turns in the first ten, none a jump.
+    expect(r.decades[0]!.courseTurns).toBe(9);
+    expect(r.decades[0]!.courseJumps).toBe(0);
     expect(renderMeetingCheck(r)).toMatch(/Do sharp GMs time their rebuilds better/);
   });
 

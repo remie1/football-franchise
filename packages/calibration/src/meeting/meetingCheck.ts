@@ -173,6 +173,9 @@ export interface DecadeRow {
   readonly clashesPerMeeting: number;
   readonly heat: Readonly<Record<"POLITE" | "OPEN_ARGUMENT" | "RIFT", number>>;
   readonly courses: Readonly<Record<TeamDirection, number>>;
+  /** Times a team's course changed from its last one, and those that jumped between contend and rebuild. */
+  readonly courseTurns: number;
+  readonly courseJumps: number;
 }
 
 export interface MeetingCheckReport {
@@ -234,22 +237,31 @@ export function gradeMeetingCheck(seeds: ReadonlyMap<string, readonly MeetingSea
   const timingRows: { skill: number; grade: AccuracyGrade; gmCall: TeamDirection; course: TeamDirection | undefined; truth: TeamDirection; nextTwo: number }[] = [];
   /** NEXT_WINS: the GM's claim (sharp = the truth side's projection) beside this season's wins and next season's, on 17 games. */
   const winsRows: { grade: AccuracyGrade; claim: number; now: number; next: number }[] = [];
-  const decades = new Map<number, { meetings: number; grades: number[]; gmSkill: number[]; gmChanges: number; clashes: number; heat: Record<string, number>; courses: Record<string, number> }>();
+  const decades = new Map<number, { meetings: number; grades: number[]; gmSkill: number[]; gmChanges: number; clashes: number; heat: Record<string, number>; courses: Record<string, number>; turns: number; jumps: number }>();
   let meetings = 0, first = Infinity, last = -Infinity, perSeed = 0;
   for (const lines of seeds.values()) {
     perSeed = Math.max(perSeed, lines.length);
     const bySeason = new Map(lines.map((l) => [l.season, l]));
     const firstOfSeed = lines[0]?.season ?? 0;
+    const lastCourse = new Map<string, TeamDirection>();
     for (const line of lines) {
       first = Math.min(first, line.season); last = Math.max(last, line.season);
       const decadeKey = Math.floor((line.season - firstOfSeed) / 10);
-      const d = decades.get(decadeKey) ?? { meetings: 0, grades: [0, 0, 0, 0], gmSkill: [], gmChanges: 0, clashes: 0, heat: { POLITE: 0, OPEN_ARGUMENT: 0, RIFT: 0 }, courses: { CONTEND: 0, RETOOL: 0, REBUILD: 0 } };
+      const d = decades.get(decadeKey) ?? { meetings: 0, grades: [0, 0, 0, 0], gmSkill: [], gmChanges: 0, clashes: 0, heat: { POLITE: 0, OPEN_ARGUMENT: 0, RIFT: 0 }, courses: { CONTEND: 0, RETOOL: 0, REBUILD: 0 }, turns: 0, jumps: 0 };
       decades.set(decadeKey, d);
       const prev = bySeason.get(line.season - 1);
       const gmsOf = (l: MeetingSeasonLine | undefined) => new Map((l?.meetings ?? []).map((m) => [String(m.team), gmOf(m) ?? l!.gm[String(m.team)]]));
       const was = gmsOf(prev);
       for (const [team, id] of gmsOf(line)) if (was.get(team) !== undefined && id !== undefined && was.get(team) !== id) d.gmChanges++;
-      for (const c of line.directions) d.courses[c.direction] = (d.courses[c.direction] ?? 0) + 1;
+      for (const c of line.directions) {
+        d.courses[c.direction] = (d.courses[c.direction] ?? 0) + 1;
+        const before = lastCourse.get(c.team);
+        if (before !== undefined && before !== c.direction) {
+          d.turns++;
+          if (before !== "RETOOL" && c.direction !== "RETOOL") d.jumps++;
+        }
+        lastCourse.set(c.team, c.direction);
+      }
       for (const m of line.meetings) {
         meetings++; d.meetings++; d.clashes += m.clashes.length;
         const gmId = gmOf(m) ?? line.gm[String(m.team)];
@@ -345,7 +357,7 @@ export function gradeMeetingCheck(seeds: ReadonlyMap<string, readonly MeetingSea
       seasons: `${k * 10 + 1}-${k * 10 + 10}`, meetings: d.meetings, gradeShares: d.grades.map((x) => x / total),
       gmMeanWindowSkill: mean(d.gmSkill), gmChanges: d.gmChanges,
       clashesPerMeeting: d.meetings === 0 ? 0 : d.clashes / d.meetings,
-      heat: d.heat as DecadeRow["heat"], courses: d.courses as DecadeRow["courses"],
+      heat: d.heat as DecadeRow["heat"], courses: d.courses as DecadeRow["courses"], courseTurns: d.turns, courseJumps: d.jumps,
     };
   });
   return {
@@ -393,9 +405,9 @@ export function renderMeetingCheck(r: MeetingCheckReport): string {
   for (const w of r.nextWins) out.push(`| ${w.takes === "SHARP" ? "sharp only (the truth side)" : "all"} | ${w.n} | ${w.claimMae.toFixed(2)} / ${w.claimCorr.toFixed(2)} | ${w.lastSeasonMae.toFixed(2)} / ${w.lastSeasonCorr.toFixed(2)} | ${w.evenMae.toFixed(2)} |`);
   out.push("");
   out.push("## 3. Decade by decade", "");
-  out.push("| Seasons | Meetings | Grades | GM window skill | GM changes | Clashes a meeting | Polite / open / rift | Contend / retool / rebuild |", "|---|---|---|---|---|---|---|---|");
+  out.push("| Seasons | Meetings | Grades | GM window skill | GM changes | Clashes a meeting | Polite / open / rift | Contend / retool / rebuild | Course turns (contend-rebuild jumps) |", "|---|---|---|---|---|---|---|---|---|");
   for (const d of r.decades) {
-    out.push(`| ${d.seasons} | ${d.meetings} | ${shares(d.gradeShares)} | ${d.gmMeanWindowSkill.toFixed(1)} | ${d.gmChanges} | ${d.clashesPerMeeting.toFixed(2)} | ${d.heat.POLITE} / ${d.heat.OPEN_ARGUMENT} / ${d.heat.RIFT} | ${d.courses.CONTEND} / ${d.courses.RETOOL} / ${d.courses.REBUILD} |`);
+    out.push(`| ${d.seasons} | ${d.meetings} | ${shares(d.gradeShares)} | ${d.gmMeanWindowSkill.toFixed(1)} | ${d.gmChanges} | ${d.clashesPerMeeting.toFixed(2)} | ${d.heat.POLITE} / ${d.heat.OPEN_ARGUMENT} / ${d.heat.RIFT} | ${d.courses.CONTEND} / ${d.courses.RETOOL} / ${d.courses.REBUILD} | ${d.courseTurns} (${d.courseJumps}) |`);
   }
   out.push("");
   return out.join("\n");
