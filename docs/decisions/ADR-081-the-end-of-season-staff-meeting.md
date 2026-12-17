@@ -490,9 +490,39 @@ Numbers are CHOSEN unless marked; the owner tunes them at M5.
   front office (never hired, fired, retired or aged; new coaches numbered as before). Saves keep each
   team's last meeting. `reportCard` sets last year's claims beside this year.
 - **Not yet:** the user's part in the meeting (siding in a clash, "how sure are you?", choosing the
-  direction) waits for the meeting screen; the GM's views; the candour bias (needs who signed whom);
-  news stories from the meeting; the 50-season check (M5).
+  direction) waits for the meeting screen. The GM's views, the candour bias, news stories from the
+  meeting and the 50-season check (M5) followed on 2026-12-16 (below).
 
 One season (seed meet-1, players' switches on): 32 meetings; grades 39% sharp, 27% close, 21% off,
 13% miss; 3.7 disagreements a meeting (82 polite, 32 open arguments, 4 rifts in the league); stated
 certainty averages 85 when sharp and 58 on a miss; directions 10 contend, 13 retool, 9 rebuild.
+
+## Build record, part 2 (2026-12-16, thread "Continue news and storylines")
+
+The owner's "Start on more" (2026-12-16 23:08Z). Numbers are CHOSEN unless marked.
+
+- **Candour (F1 c, ruled).** `meeting/candour.ts`: a player is the GM's when his first deal with the
+  team (the earliest contract the books hold for that player and team) was signed on the GM's watch:
+  on or after the earliest of his GM contracts there, or the start of his GM job when he was seated
+  without one. `gmReport` takes the set: on a wrong read (close, off or miss) he drops his own men
+  from his decline list first and never adds one, and names his own men first among who will grow.
+  Sharp reads, every grade and the window are untouched, so `Team.direction` is not moved by it.
+- **The GM's views (F3 a, ruled).** `relationships/ledger.ts`: the GM and each seated coordinator now
+  hold views of each other, beside the GM and head coach pair (ADR-094 §6). The carousel reads the
+  same views it did (a man's view of his boss, the GM's of the head coach, the head coach's of each
+  man), so nothing it decides moves; meeting clashes between the GM and a coordinator now move views,
+  and those views can leak. Ten seasons on seed m5-a beside today's main: rifts at the meetings 46 to
+  72, open arguments 441 to 502, polite 865 to 785 (the lower view's coldness now heats them).
+- **Meeting news.** `narrative/news/staff.ts`, on the owner's card (option recommended: course turns and
+  leaked arguments). A team's turn of course to a rebuild or to contending is a headline ranked with
+  the week's news (`COURSE_SET`); easing back to a retool is not, and a first course only when it is
+  a rebuild. A heated meeting argument gets out as an in-season one does (`COURSE_LEAK_CHANCE`: a
+  quarter of open arguments, 60% of rifts), one story a team a week (`MEETING_LEAK`). Leaks between
+  the GM and a coordinator have their own wording. From the M5 lines: about 13 course headlines and
+  12 meeting leaks a year.
+- **M5, the check.** `calibration meeting-check` watches the career check's walk (a watch-only hook on
+  `runCareerSeed`) and keeps each season's meetings, courses, records and speakers' skills; its grader
+  sets each take beside the rate ADR-081's own table gives for that man's mixed skill (copied here as
+  numbers, so the check does not read franchise's), and each GM's window call and course beside what
+  the next two seasons' records said. Results in `packages/calibration/reports/meeting-check.md`.
+
