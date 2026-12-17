@@ -14,9 +14,9 @@
  *    game week's paper is always full, so as room-filler it would never run), and the week of the trade deadline
  *    carries a headline for each team whose GM and coach are still split after the last games before
  *    it. GM hires and firings are not news yet.
- *  - The end-of-season meeting (ADR-081): a team's turn of course (to a rebuild, to contending, or
- *    back to retooling) is a headline ranked with the week's news, and a first course only when it
- *    is a rebuild. A heated argument in the meeting gets out as an in-season one does
+ *  - The end-of-season meeting (ADR-081): a team's turn of course to a rebuild or to contending is a
+ *    headline ranked with the week's news (easing back to a retool is not), and a first course only
+ *    when it is a rebuild. A heated argument in the meeting gets out as an in-season one does
  *    (`COURSE_LEAK_CHANCE`: about one open argument in four, most rifts), one a team a week.
  *
  * Teams only, as the owner's v0 ruling for the news has it (ADR-082 Q1): staff are named by job,
@@ -174,8 +174,10 @@ export function createStaffBeat(league: LeagueIndex, seats: readonly StaffSeat[]
       } else if (e.type === "TEAM_DIRECTION_SET") {
         const p = e.payload;
         const before = direction.get(String(p.team));
-        // A turn is news; a first course only when it is a rebuild (every team sets one at its first meeting).
-        if (before === undefined ? p.direction === "REBUILD" : before !== p.direction) courseTurns.push({ team: p.team, direction: p.direction });
+        // A turn to a rebuild or to contending is news; easing back to a retool is not, and a first course
+        // only when it is a rebuild (every team sets one at its first meeting). Courses turn often (the
+        // M5 check: about 22 turns a year in 32 teams), so the quiet turns stay out of the paper.
+        if (p.direction !== "RETOOL" && (before === undefined ? p.direction === "REBUILD" : before !== p.direction)) courseTurns.push({ team: p.team, direction: p.direction });
         direction.set(String(p.team), p.direction);
       } else if (e.type === "DEADLINE_REACHED" && e.payload.deadlineId === TRADE_DEADLINE) {
         deadline = { season: at.season, week: at.week };

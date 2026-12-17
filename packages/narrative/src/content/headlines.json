@@ -829,14 +829,6 @@
         "All in: the {team} go for it next season"
       ]
     },
-    "COURSE_SET.retool": {
-      "straight": [
-        "{teamCity} front office plans a retool, not a teardown"
-      ],
-      "punchy": [
-        "Retool, not rebuild, for the {team}"
-      ]
-    },
     "MEETING_LEAK": {
       "straight": [
         "Sources: heated words at the {teamCity} season review"

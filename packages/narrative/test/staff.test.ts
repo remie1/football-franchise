@@ -240,13 +240,14 @@ describe("the end-of-season meeting in the news (ADR-081)", () => {
   const meeting = (when: CalendarStamp, team: TeamId, point: "WINDOW" | "HOLES", between: [StaffId, StaffId], heat: "POLITE" | "OPEN_ARGUMENT" | "RIFT") =>
     at(when, { type: "STAFF_MEETING_HELD", payload: { meeting: { team, season: when.season, at: when, takes: [], clashes: [{ point, between, heat }] } } });
 
-  it("runs a turn of course, and a first course only when it is a rebuild", () => {
+  it("runs a turn to a rebuild or to contending, never a quiet turn to a retool, and a first course only when it is a rebuild", () => {
     const y1 = offDay(1), y2: CalendarStamp = { ...offDay(1), season: y1.season + 1 };
     const s = stories(writeNews({ ...input(sched), staff: WITH_GMS }, [
       course(y1, T.A1!, "REBUILD"), course(y1, T.A2!, "CONTEND"), course(y1, T.B1!, "RETOOL"),
       course(y2, T.A1!, "REBUILD"), course(y2, T.A2!, "RETOOL"), course(y2, T.B1!, "CONTEND"),
     ])).filter((x) => x.kind === "COURSE_SET");
-    expect(s.map((x) => String(x.teams[0])).sort()).toEqual([String(T.A1), String(T.A2), String(T.B1)].sort());
+    // A1: a first rebuild. A2: contend to retool, quiet. B1: retool to contend.
+    expect(s.map((x) => String(x.teams[0])).sort()).toEqual([String(T.A1), String(T.B1)].sort());
     expect(s.find((x) => String(x.teams[0]) === String(T.A1))!.headline).toMatch(/rebuild/i);
     for (const x of s) expect(x.headline).not.toMatch(/G-|H-/);
   });
