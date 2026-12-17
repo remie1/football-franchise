@@ -22,7 +22,8 @@ describe("who the GM brought in", () => {
     expect(gmSince(gm, [hired])).toEqual(at(2025, "OFF_RESET_FA"));
     // Another team's contract, or another man's, does not count.
     expect(gmSince(gm, [{ ...hired, team: people.teams[1]!.id }, { ...hired, staff: "X" as never }])).toEqual(gmSince(gm, []));
-    expect(gmSince({ ...gm, teamId: undefined } as StaffState, [])).toBeUndefined();
+    const { teamId: _t, ...unseated } = gm;
+    expect(gmSince(unseated, [])).toBeUndefined();
   });
 
   it("counts a player by his first deal with the team", () => {
