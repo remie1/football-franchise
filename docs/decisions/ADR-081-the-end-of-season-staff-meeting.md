@@ -526,3 +526,29 @@ The owner's "Start on more" (2026-12-16 23:08Z). Numbers are CHOSEN unless marke
   numbers, so the check does not read franchise's), and each GM's window call and course beside what
   the next two seasons' records said. Results in `packages/calibration/reports/meeting-check.md`.
 
+  Played: three seeds (m5-a, m5-b, m5-c) of 50 seasons each, 2026-2075, the stand-in league with
+  `--ability-rules` and today's main (head coach not in the meeting, candour and the GM's views not
+  yet in), 4,800 meetings and 109,954 takes. The walk under the default aging rules crashed in its
+  third season on a roster duplicate; the aging thread found the cause (reserve-list men leaking to
+  the free-agent pool) and has a fix waiting behind its open PR, so these seeds may carry that leak.
+
+  1. **The grades hit the targets.** All takes 41 / 28 / 19 / 11 against a target of 41 / 28 / 19 / 11;
+     no point is more than 1.1 points off; by GM skill band the worst gap is 2.3 points (70 and up,
+     1,164 takes). Stated certainty: 85 when sharp, 77 close, 63 off, 55 on a miss. Nothing drifts over
+     the five decades (sharp 41-42% each decade; 4.1-4.3 clashes a meeting).
+  2. **Sharp GMs barely time their rebuilds better, and the reason is the league, not the GM.** The
+     GM's window call is right 36% / 37% / 39% from the lowest third of window skill to the highest,
+     against 36% for a course drawn blind at the league's own shares. By the grade of his read: a sharp
+     read (the truth side's own call) is right 47%, a miss 19%, so the grade matters, but even the
+     truth side foresees little. Its projection of next season's wins correlates 0.18 with what
+     happened and misses by 2.23 wins, worse than guessing 8.5 for everyone (2.03). Last season's wins
+     correlate 0.13 with the next; the real NFL's year-over-year win correlation is 0.40 (COUNTED,
+     nflverse 2020-24, `reports/nfl-careers.md`). Our seasons barely carry over, so no amount of
+     foresight can time a rebuild; the likely root is the games' randomness (single-game margin spread
+     27 points against the NFL's 14, M1), which the pocket fix is working on. Re-run this check after it.
+  3. **Courses churn.** About 20 course turns a year across 32 teams, about 5 of them straight jumps
+     between contend and rebuild, steady over 50 years. Real teams hold a course for years. How a
+     course is set waits on the cap thread (it reads `Team.direction`), so no change is made here; the
+     meeting news prints only turns to a rebuild or to contending.
+  4. GM changes: about 3.8 a year in each league (102-124 a decade over three leagues).
+
