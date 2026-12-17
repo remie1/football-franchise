@@ -1,7 +1,7 @@
 /**
  * THE pocket-1.s7 STREAM PINS (ADR-089 step 7, R-2; step-7 plan §8.2, §10.1 item 15).
  *
- * `POCKET_1_S7_DIGEST` will pin the dials of `pocket-1.s7`, not the code that plays them. These pins
+ * `POCKET_1_S7_DIGEST` (recorded at step 7's bundle-record commit) pins the dials of `pocket-1.s7`, not the code that plays them. These pins
  * will hold the code: the golden 50 games a league (`goldenGames`, caller v7) played under the 23
  * configurations R-1 names (`S7_PIN_ARM_IDS`, plan §8.2, CHOSEN):
  *

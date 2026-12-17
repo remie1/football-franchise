@@ -1,10 +1,11 @@
 /**
  * ADR-089 step 7: THE SMOKE (step-7 plan §10.1 item 11; next.md §7 item 5; the Orchestrator's ruling of 2026-12-16).
  *
- * The plan puts the smoke before the bundle is recorded (item 12), and the gate's item 6 refuses
- * `pocket -- --step 7` until `POCKET_1_S7_DIGEST` is recorded, so the smoke is this test and not a flag
+ * The plan puts the smoke before the bundle is recorded (item 12), and the gate's item 6 refused
+ * `pocket -- --step 7` until `POCKET_1_S7_DIGEST` was recorded, so the smoke is this test and not a flag
  * of the command, as step 6's was (`pocketStep6Smoke.test.ts`): a flag would have needed a gate bypass.
- * It reads gate items 1 to 5 (`step7GateWaits` holds at most item 6's wait), plays the smoke arms
+ * The record commit recorded the name, so the gate is open and the smoke reads all six items
+ * (`step7GateWaits` is empty). It plays the smoke arms
  * uncached through the harness's own per-arm play-and-fold path (`playStep7Arm`) on the generated
  * league's weeks 1 and 2 of seed set 1 (the harness plays both leagues, so the flat league's first 32
  * games come with them), and writes nothing: no cache, no record, no `--out`.
@@ -16,7 +17,7 @@
  * prints no difference between arms on a graded measure; it prints each arm's plays, dropbacks,
  * pressured share, sacks and throwaways per 100 dropbacks. A structural failure is a build fault.
  *
- * Seed set 1 only. Skipped nowhere: the gate's items 1 to 5 hold (a wait on any of them fails the test).
+ * Seed set 1 only. Skipped nowhere: the gate's items 1 to 6 hold (a wait on any of them fails the test).
  */
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -98,10 +99,9 @@ describe("ADR-089 step 7: the smoke, H0, J0 with X3, J10, J0M, JFE, JFT, JB0 and
     () => {
       const before = written();
       const gate = step7GateState();
-      // The ruling: the smoke reads gate items 1 to 5; item 6 (the recorded name) is what the record commit adds.
-      const waits = step7GateWaits(gate);
-      expect(waits.filter((w) => !w.startsWith("(6)")), "a gate item before 6 waits").toEqual([]);
-      expect(waits.length === 0 ? POCKET_1_S7_DIGEST !== undefined : POCKET_1_S7_DIGEST === undefined).toBe(true);
+      // The record commit recorded the name (item 6), so the gate is open: nothing waits.
+      expect(step7GateWaits(gate), "a gate item waits").toEqual([]);
+      expect(POCKET_1_S7_DIGEST).toBe("fnv1a:d2ad1a66");
       expect(step7HeldArms(), "no arm is held by name (J1)").toEqual([]);
       const pre = preflightStep7(FILED, AMEND);
       const { file, guard } = pre;

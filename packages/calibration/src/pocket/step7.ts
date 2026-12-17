@@ -600,11 +600,12 @@ export const STEP7_ROWS_FILED: boolean = true;
  * gated by the LIFT only, not by FL3. Plan §9 and §10.1 item 9 put K's measurements BEFORE FL3 (FL3
  * files their results). They run when the step-7 parts they read are lifted (P13, P14, P15, P21, P22,
  * P23, P24), read H0 only, write only `--out`, and are refused once `pocket-1.s7` is recorded
- * (POCKET_1_S7_DIGEST set). They need no AM-20, AM-21, STEP7_AMENDMENTS_PIN, P13r or P21r: the one
+ * (POCKET_1_S7_DIGEST set, as it is since the bundle-record commit, so in this build both flags refuse). They need no AM-20, AM-21, STEP7_AMENDMENTS_PIN, P13r or P21r: the one
  * roll's target (J10) is read off H0's own streams, so no one-roll tree is played.
  */
-export function step7MeasureRefusal(flag: "--look-target" | "--hemmed-share", petitions: readonly string[] = [...step7PetitionsOut()], digest: string | undefined = POCKET_1_S7_DIGEST): string | undefined {
-  if (digest !== undefined) return `ADR-089 step 7: ${flag} is refused once pocket-1.s7 is recorded (POCKET_1_S7_DIGEST ${digest}): it measures H0 before the bundle is recorded (plan §9). Nothing has played`;
+export function step7MeasureRefusal(flag: "--look-target" | "--hemmed-share", petitions: readonly string[] = [...step7PetitionsOut()], digest: string | null | undefined = POCKET_1_S7_DIGEST): string | undefined {
+  // `null` is a test's seam for "no record" (an `undefined` argument takes the default, this build's recorded literal).
+  if (digest !== undefined && digest !== null) return `ADR-089 step 7: ${flag} is refused once pocket-1.s7 is recorded (POCKET_1_S7_DIGEST ${digest}): it measures H0 before the bundle is recorded (plan §9). Nothing has played`;
   if (petitions.length > 0) return `ADR-089 step 7: ${flag} is refused until the step-7 parts it reads are lifted: petitions ${petitions.join(", ")} are not in contracts (plan §9, §10.1 item 11). Nothing has played and no file was written`;
   return undefined;
 }
@@ -1271,7 +1272,7 @@ export interface LookTargetReading {
  * Gated by the lift only (ruling 2026-12-16, `step7MeasureRefusal`); J10's target is read off the same H0 streams; it writes only `out`.
  */
 export function runLookTarget(opts: Step7MeasureOptions): Readonly<Record<string, unknown>> {
-  const refusal = step7MeasureRefusal("--look-target", opts.petitionsOut, "digest" in opts ? opts.digest : POCKET_1_S7_DIGEST);
+  const refusal = step7MeasureRefusal("--look-target", opts.petitionsOut, "digest" in opts ? opts.digest ?? null : POCKET_1_S7_DIGEST);
   if (refusal !== undefined) throw new Error(refusal);
   const pre = preflightStep7Measure(opts.filedPath, opts.amendmentsPath);
   const h0 = opts.h0 ?? (buildStep6Arms(pre.step6Answers).get("H0") as Step6Arm);
@@ -1309,7 +1310,7 @@ export function runLookTarget(opts: Step7MeasureOptions): Readonly<Record<string
  * AM-21's grounding call reads before AM-21 is filed. Gated as `--look-target` is; it writes only `out`.
  */
 export function runHemmedShare(opts: Step7MeasureOptions): Readonly<Record<string, unknown>> {
-  const refusal = step7MeasureRefusal("--hemmed-share", opts.petitionsOut, "digest" in opts ? opts.digest : POCKET_1_S7_DIGEST);
+  const refusal = step7MeasureRefusal("--hemmed-share", opts.petitionsOut, "digest" in opts ? opts.digest ?? null : POCKET_1_S7_DIGEST);
   if (refusal !== undefined) throw new Error(refusal);
   const pre = preflightStep7Measure(opts.filedPath, opts.amendmentsPath);
   const h0 = opts.h0 ?? (buildStep6Arms(pre.step6Answers).get("H0") as Step6Arm);

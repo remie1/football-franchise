@@ -198,20 +198,19 @@ describe("step 6's name (plan §1.1): stamped since K1, in ENGINE_RULES since th
     expect(isStampedRules(POCKET_1_S6_RULES)).toBe(true);
     expect(isStep6Rules(POCKET_1_S6_RULES)).toBe(true);
     expect(isEngineRules(POCKET_1_S6_RULES)).toBe(true);
-    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s6"]);
-    // Step 7's name is stamped since step 7's calibration commit (step-7 plan §3.2, K1), after 5b's.
-    expect([...STAMPED_RULES]).toEqual([...ENGINE_RULES, "pocket-1.s5b", "pocket-1.s7"]);
+    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s6", "pocket-1.s7"]);
+    // Step 7's name is stamped since step 7's calibration commit (step-7 plan §3.2, K1) and in ENGINE_RULES since its bundle-record commit; 5b's alone is not.
+    expect([...STAMPED_RULES]).toEqual([...ENGINE_RULES, "pocket-1.s5b"]);
     for (const name of STAMPED_RULES) expect(isStep6Rules(name), name).toBe(name === POCKET_1_S6_RULES);
     expect(isStep5Rules(POCKET_1_S6_RULES)).toBe(false);
     expect(pocketStepOf(POCKET_1_S6_RULES)).toBe(6);
     expect(readsStep6Facts(POCKET_1_S6_RULES)).toBe(true);
     expect(readsStep4Facts(POCKET_1_S6_RULES)).toBe(true);
-    for (const name of ENGINE_RULES) expect(readsStep6Facts(name), name).toBe(name === POCKET_1_S6_RULES);
+    for (const name of ENGINE_RULES) expect(readsStep6Facts(name), name).toBe(name === POCKET_1_S6_RULES || name === "pocket-1.s7");
     expect(stampedRulesNamed(POCKET_1_S6_RULES, "w")).toBe(POCKET_1_S6_RULES);
     expect(engineRulesNamed(POCKET_1_S6_RULES, "season --engine-rules")).toBe(POCKET_1_S6_RULES);
-    expect(() => engineRulesNamed("pocket-1.s7", "season --engine-rules")).toThrow(
-      'season --engine-rules: engine rules "pocket-1.s7" are not in this build, which has legacy, pocket-1.s1, pocket-1.s2, pocket-1.s3, pocket-1.s4, pocket-1.s5a, pocket-1.s6 (ADR-089 §9)',
-    );
+    // Step 7's name joined ENGINE_RULES at its own bundle-record commit.
+    expect(engineRulesNamed("pocket-1.s7", "season --engine-rules")).toBe("pocket-1.s7");
   });
 
   it("rulesTunables builds it at its recorded digest (K24); on records without it (the seam) the name is refused, as before that commit", () => {
@@ -385,7 +384,7 @@ describe("the bundle (plan §1.1): F5's tree plus the outs block, at its own dig
     expect(rulesTunables("legacy")).toBe(DEFAULT_TUNABLES);
     for (const name of ENGINE_RULES.filter((n) => n !== "legacy")) {
       const t = rulesTunables(name);
-      expect("outs" in t.pocket, name).toBe(name === POCKET_1_S6_RULES);
+      expect("outs" in t.pocket, name).toBe(name === POCKET_1_S6_RULES || name === "pocket-1.s7");
       expect(t.engineRules?.overlayDigest, name).toBe(engineRulesDigestOf(name));
     }
     expect([...STEP6_BLOCKS]).toEqual(["pocket.outs"]);
@@ -563,7 +562,9 @@ describe("the gate (plan §1.2, §10.1; guardian-2.md): open since P9 to P12 and
     }
     // A tree with no outs block is never read by the gate, under any other name; the recorded
     // pocket-1.s6 carries the block, so the withheld four shut it, naming them.
-    for (const name of ENGINE_RULES.filter((n) => n !== POCKET_1_S6_RULES)) expect(step6Refusal(rulesTunables(name), WITHHELD), name).toBeUndefined();
+    for (const name of ENGINE_RULES.filter((n) => n !== POCKET_1_S6_RULES && n !== "pocket-1.s7")) expect(step6Refusal(rulesTunables(name), WITHHELD), name).toBeUndefined();
+    // pocket-1.s7 (recorded) carries step 6's outs block too, so the withheld four shut it as they shut pocket-1.s6.
+    expect(step6Refusal(rulesTunables("pocket-1.s7"), WITHHELD)).toBe(gateWords("P9, P10, P11, P12"));
     expect(step6Refusal(rulesTunables(POCKET_1_S6_RULES), WITHHELD)).toBe(gateWords("P9, P10, P11, P12"));
     expect(step6Refusal(rulesTunables(POCKET_1_S6_RULES))).toBeUndefined();
   });

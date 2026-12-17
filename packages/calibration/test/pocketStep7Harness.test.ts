@@ -70,11 +70,11 @@ describe("step 7's closed writes and measuring flags", () => {
     expect(step7OneRollOut({ P13r: false })).toEqual(["P13r"]);
     expect(step7OneRollOut({ P13r: false, P21r: false })).toEqual(["P13r", "P21r"]);
     for (const flag of ["--look-target", "--hemmed-share"] as const) {
-      expect(step7MeasureRefusal(flag, ["P13"], undefined)).toMatch(/until the step-7 parts it reads are lifted.*P13/);
+      expect(step7MeasureRefusal(flag, ["P13"], null)).toMatch(/until the step-7 parts it reads are lifted.*P13/);
       expect(step7MeasureRefusal(flag, [], "fnv1a:x")).toMatch(/once pocket-1.s7 is recorded/);
-      expect(step7MeasureRefusal(flag, [], undefined)).toBeUndefined();
-      // The default reads the build's own lift: open, so no refusal, while the FL3 gate stays shut.
-      expect(step7MeasureRefusal(flag)).toBeUndefined();
+      expect(step7MeasureRefusal(flag, [], null)).toBeUndefined();
+      // The default reads the build's own record: pocket-1.s7 is recorded (the bundle-record commit), so both flags are refused.
+      expect(step7MeasureRefusal(flag)).toMatch(/once pocket-1.s7 is recorded/);
     }
   });
 

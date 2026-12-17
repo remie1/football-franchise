@@ -68,6 +68,9 @@ import {
   DESIGN_SIGHT_OPTIONS,
   ENGINE_RULES,
   engineRulesNamed,
+  engineRulesDigestOf,
+  recordedStep7,
+  step7RulesRefusal,
   EngineRulesError,
   everyFeelOptions,
   FEEL_CURVE,
@@ -271,38 +274,42 @@ function nodes(value: unknown, path = "$"): [string, unknown][] {
   return [[path, value], ...Object.entries(value).flatMap(([k, v]) => nodes(v, `${path}.${k}`))];
 }
 
-describe("step 7's name (plan §1.1, §3.2 K1): stamped since K1, not in ENGINE_RULES until it is recorded", () => {
-  it("is a stamped name and step 7's, not an engine rules name", () => {
+describe("step 7's name (plan §1.1, §3.2 K1): stamped since K1, in ENGINE_RULES since the bundle-record commit recorded it", () => {
+  it("is a stamped name and step 7's; a run, an export or a save may name it", () => {
     expect(S7).toBe("pocket-1.s7");
     expect([...STEP7_RULES]).toEqual(["pocket-1.s7"]);
-    expect([isStampedRules(S7), isStep7Rules(S7), isEngineRules(S7)]).toEqual([true, true, false]);
-    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s6"]);
-    expect([...STAMPED_RULES]).toEqual([...ENGINE_RULES, "pocket-1.s5b", "pocket-1.s7"]);
+    expect([isStampedRules(S7), isStep7Rules(S7), isEngineRules(S7)]).toEqual([true, true, true]);
+    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s6", "pocket-1.s7"]);
+    expect([...STAMPED_RULES]).toEqual([...ENGINE_RULES, "pocket-1.s5b"]);
     for (const name of STAMPED_RULES) expect(isStep7Rules(name), name).toBe(name === S7);
     expect(pocketStepOf(S7)).toBe(7);
     expect(readsStep7Facts(S7)).toBe(true);
-    for (const name of ENGINE_RULES) expect(readsStep7Facts(name), name).toBe(false);
+    for (const name of ENGINE_RULES) expect(readsStep7Facts(name), name).toBe(name === S7);
     // The union a bundle is stamped with takes it (a compile-time check, made at run time too).
     const overlayName: OverlayRules = S7;
     expect(isStampedRules(overlayName)).toBe(true);
     expect(stampedRulesNamed(S7, "w")).toBe(S7);
     expect(() => stampedRulesNamed("pocket-1.s9", "w")).toThrow(
-      'w: engine rules "pocket-1.s9" are not in this build, which has legacy, pocket-1.s1, pocket-1.s2, pocket-1.s3, pocket-1.s4, pocket-1.s5a, pocket-1.s6 (ADR-089 §9), and stamps pocket-1.s5b for the step-5 harness and pocket-1.s7 for the step-7 harness',
+      'w: engine rules "pocket-1.s9" are not in this build, which has legacy, pocket-1.s1, pocket-1.s2, pocket-1.s3, pocket-1.s4, pocket-1.s5a, pocket-1.s6, pocket-1.s7 (ADR-089 §9), and stamps pocket-1.s5b for the step-5 harness',
     );
   });
 
-  it("rulesTunables refuses it by name on its first line; no run, export, season or save names it; the arm table builds no arm stamped with it", () => {
-    expect(POCKET_1_S7_DIGEST).toBeUndefined();
-    const e = thrown(() => rulesTunables(S7));
-    expect(e).toBeInstanceOf(EngineRulesError);
-    expect(e.message).toBe(POCKET_1_S7_REFUSAL);
-    const runWords = 'engine rules "pocket-1.s7" are not in this build, which has legacy, pocket-1.s1, pocket-1.s2, pocket-1.s3, pocket-1.s4, pocket-1.s5a, pocket-1.s6 (ADR-089 §9)';
-    expect(() => engineRulesNamed(S7, "season --engine-rules")).toThrow(`season --engine-rules: ${runWords}`);
-    expect(() => seasonRules(undefined, S7)).toThrow(`season --engine-rules: ${runWords}`);
-    expect(() => parseExportArgs(["--seed", "a", "--engine-rules", S7])).toThrow(
-      "--engine-rules must be one of legacy, pocket-1.s1, pocket-1.s2, pocket-1.s3, pocket-1.s4, pocket-1.s5a, pocket-1.s6",
-    );
-    expect(() => rulesOfSave({ engineRules: "pocket-1.s7@fnv1a:00000000" })).toThrow("This save was played with engine rules pocket-1.s7, which this version does not have");
+  it("rulesTunables builds it at the recorded digest; a records seam without the digest keeps the name's refusal; a run, an export, a season and a save name it; the arm table builds no arm stamped with it", () => {
+    expect(POCKET_1_S7_DIGEST).toBe("fnv1a:d2ad1a66");
+    const t = rulesTunables(S7);
+    expect(t.engineRules).toEqual({ name: S7, overlayDigest: POCKET_1_S7_DIGEST });
+    expect(rulesTunables(S7)).toBe(t);
+    expect(engineRulesDigestOf(S7)).toBe(POCKET_1_S7_DIGEST);
+    expect(recordedStep7()).toEqual({ digest: POCKET_1_S7_DIGEST });
+    expect(step7RulesRefusal(S7)).toBeUndefined();
+    // The refusal keeps its test through the records seam (as step 6's does).
+    expect(step7RulesRefusal(S7, {})).toBe(POCKET_1_S7_REFUSAL);
+    expect(step7RulesRefusal(POCKET_1_S6_RULES, {})).toBeUndefined();
+    expect(step7Bundle().engineRules?.overlayDigest).toBe(POCKET_1_S7_DIGEST);
+    expect(engineRulesNamed(S7, "season --engine-rules")).toBe(S7);
+    expect(seasonRules(undefined, S7)).toBe(S7);
+    expect(parseExportArgs(["--seed", "a", "--engine-rules", S7])).toMatchObject({ engineRules: S7 });
+    expect(rulesOfSave({ engineRules: `${S7}@${POCKET_1_S7_DIGEST}` })).toBe(S7);
     const a1 = ARM_DEFS.find((d) => d.id === "A1")!;
     expect(() => buildArm({ ...a1, rules: S7 })).toThrow(EngineRulesError);
     expect(() => buildArm({ ...a1, rules: S7 })).toThrow(/^arm A1: no arm of this table is stamped pocket-1\.s7; step 7's arms are built by the step-7 harness$/);
@@ -554,13 +561,13 @@ describe("the bundle (plan §1.1, K1): pocket-1.s6's tree with sight and feel, a
     expect(digests.includes(POCKET_1_S6_DIGEST!)).toBe(false);
   });
 
-  it("switched off means switched off: DEFAULT_TUNABLES carries no sight or feel key and digests as filed; no recorded bundle carries either block", () => {
+  it("switched off means switched off: DEFAULT_TUNABLES carries no sight or feel key and digests as filed; no recorded bundle but pocket-1.s7 carries either block", () => {
     expect("sight" in DEFAULT_TUNABLES.pocket).toBe(false);
     expect("feel" in DEFAULT_TUNABLES.pocket).toBe(false);
     expect(stableDigest(DEFAULT_TUNABLES)).toBe("fnv1a:395a9ae2");
     for (const name of ENGINE_RULES) {
       const t = rulesTunables(name);
-      expect(["sight" in t.pocket, "feel" in t.pocket], name).toEqual([false, false]);
+      expect(["sight" in t.pocket, "feel" in t.pocket], name).toEqual(name === S7 ? [true, true] : [false, false]);
     }
     expect(rulesTunables(POCKET_1_S6_RULES).engineRules?.overlayDigest).toBe(POCKET_1_S6_DIGEST);
     expect(POCKET_1_S6_DIGEST).toBe("fnv1a:63141794");

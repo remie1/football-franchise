@@ -116,8 +116,10 @@
  *    as the engine's are), and so is P21 and, for a ONE_ROLL tree, P13r and P21r, so `checkStamp`
  *    refuses every tree whose leaves need one, at every calibration entry and in `runOneGame`, before
  *    any game (`step7Refusal`, after `step6Refusal`). The name is stamped (`STAMPED_RULES`, for the
- *    step-7 harness's arms) but not in `ENGINE_RULES` until its digest is recorded (`POCKET_1_S7_DIGEST`,
- *    step-7 plan §10.1 item 12), and until then `rulesTunables` refuses it by name.
+ *    step-7 harness's arms), and since step 7's bundle-record commit (step-7 plan §10.1 item 12)
+ *    recorded its digest (`POCKET_1_S7_DIGEST`) it is in `ENGINE_RULES`: a run, an export or a save may
+ *    name it, and `rulesTunables` builds it at the recorded digest. Before that commit `rulesTunables`
+ *    refused it by name.
  *  - **When it is written (O11).** The export file and `season --out` always write `engineRules`, so
  *    they say what played. The identity, the batch provenance and the save write it only when it is
  *    not `legacy`, so a legacy identity and a legacy save stay byte for byte today's. The overlay
@@ -194,9 +196,9 @@ export const POCKET_1_S6_RULES = "pocket-1.s6";
  * `pocket.sight` (the first half, every part on) and `pocket.feel` (the second half, every part on,
  * by the owner's two answers), on step 6's interim clock. A stamped name since step 7's calibration
  * commit (plan §3.2, K1: `STAMPED_RULES`, the `OverlayRules` union), so `withOverlay` builds its
- * bundle (`step7Bundle`) and its arms; `ENGINE_RULES` takes it only when its digest is recorded, at
- * step 7's bundle-record commit (plan §10.1 item 12), and until then `rulesTunables` refuses it by
- * name (`POCKET_1_S7_REFUSAL`), so no run, export or save is stamped with a digest that later moves.
+ * bundle (`step7Bundle`) and its arms; `ENGINE_RULES` took it when its digest was recorded, at
+ * step 7's bundle-record commit (plan §10.1 item 12), and not before: until then `rulesTunables`
+ * refused it by name (`POCKET_1_S7_REFUSAL`), so no run, export or save was stamped with a digest that later moved.
  * While its petitions are out (P13, P14, P15, P22, P23 and P24) `checkStamp` refuses every tree whose
  * leaves need one (`step7Refusal`). `pocketStepOf` maps it to 7.
  */
@@ -209,7 +211,7 @@ export const POCKET_1_S7_RULES = "pocket-1.s7";
  * `pocket-1.s5b` joins at the selection commit. Step 6's name, `pocket-1.s6`, joined at step 6's
  * bundle-record commit (step-6 plan §10.1 item 9), which recorded its digest.
  */
-export const ENGINE_RULES = [LEGACY_RULES, POCKET_1_S1_RULES, POCKET_1_S2_RULES, POCKET_1_S3_RULES, POCKET_1_S4_RULES, POCKET_1_S5A_RULES, POCKET_1_S6_RULES] as const;
+export const ENGINE_RULES = [LEGACY_RULES, POCKET_1_S1_RULES, POCKET_1_S2_RULES, POCKET_1_S3_RULES, POCKET_1_S4_RULES, POCKET_1_S5A_RULES, POCKET_1_S6_RULES, POCKET_1_S7_RULES] as const;
 
 export type EngineRules = (typeof ENGINE_RULES)[number];
 
@@ -1349,13 +1351,20 @@ export const POCKET_1_S6_REFUSAL =
   "so no run, export or save names it before then (ADR-089 step 6, plan §1.1)";
 
 /**
- * `pocket-1.s7`'s overlay digest (O28; step-7 plan §1.1): recorded at step 7's bundle-record commit
- * (plan §10.1 item 12), after the owner's yeses, the lift and FL3 (AM-20 and AM-21). Unset in this
- * build, so `rulesTunables` refuses the name and step 7's gate (`step7.ts`, plan §10.3 item 6) waits.
+ * `pocket-1.s7`'s overlay digest on this build's `DEFAULT_TUNABLES` (O28; step-7 plan §1.1), recorded at
+ * step 7's bundle-record commit (plan §10.1 item 12), after the owner's yeses, the lift and FL3 (AM-20
+ * and AM-21), as the literal `overlayDigestOf` gives for `step7Bundle()` (the look target 50, J10's
+ * one-roll target 37, the owner's recommended answers), and checked every time the bundle is built
+ * (K24). With it recorded `rulesTunables` builds the name, a run, an export or a save may name it, and
+ * step 7's gate (`step7.ts`, plan §10.3 item 6) holds its last item.
  */
-export const POCKET_1_S7_DIGEST = undefined as string | undefined;
+export const POCKET_1_S7_DIGEST = "fnv1a:d2ad1a66" as string | undefined;
 
-/** Why `pocket-1.s7` plays nothing before its bundle is recorded (step-7 plan §1.1): `rulesTunables` refuses it by name. */
+/**
+ * Why `pocket-1.s7` played nothing before its bundle was recorded (step-7 plan §1.1): the refusal
+ * `step7RulesRefusal` gives on records without the digest, which since the bundle-record commit only a
+ * test's records seam gives it.
+ */
 export const POCKET_1_S7_REFUSAL =
   `${POCKET_1_S7_RULES} is named but not recorded: it is recorded after step 7's bundle commit (its overlay digest POCKET_1_S7_DIGEST, with ENGINE_RULES taking the name), ` +
   "so no run, export or save names it before then (ADR-089 step 7, plan §1.1)";
@@ -3153,6 +3162,7 @@ let stepFourBundle: Tunables | undefined;
 let stepFiveABundle: Tunables | undefined;
 let stepFiveBBundle: Tunables | undefined;
 let stepSixBundle: Tunables | undefined;
+let stepSevenBundle: Tunables | undefined;
 
 /** `pocket-1.s1` on `DEFAULT_TUNABLES`, built once, its digest checked against the recorded literal. */
 function pocket1s1(): Tunables {
@@ -3359,6 +3369,45 @@ function pocket1s6(): Tunables {
   return bundle;
 }
 
+/** The record `pocket-1.s7`'s name waits on (step-7 plan §1.1): its overlay digest, once recorded. */
+export interface Step7Records {
+  readonly digest?: string;
+}
+
+/** This build's recorded step-7 literal as the name's refusal reads it: `POCKET_1_S7_DIGEST`, recorded at the bundle-record commit. */
+export function recordedStep7(): Step7Records {
+  return POCKET_1_S7_DIGEST === undefined ? {} : { digest: POCKET_1_S7_DIGEST };
+}
+
+/**
+ * Why step 7's name plays nothing, or `undefined` when its bundle is recorded (step-7 plan §1.1): on
+ * records without the digest `pocket-1.s7` is refused by name (`POCKET_1_S7_REFUSAL`), as it was until
+ * the bundle-record commit recorded `POCKET_1_S7_DIGEST`. `records` is a test's seam (default: this
+ * build's recorded literal), so the refusal keeps its test now that the digest is recorded.
+ */
+export function step7RulesRefusal(rules: StampedRules, records: Step7Records = recordedStep7()): string | undefined {
+  return rules === POCKET_1_S7_RULES && records.digest === undefined ? POCKET_1_S7_REFUSAL : undefined;
+}
+
+/**
+ * `pocket-1.s7` on `DEFAULT_TUNABLES` (step-7 plan §1.1): `step7Bundle` with the design blocks, built
+ * once, its digest checked against the recorded literal (K24); refused by name until recorded.
+ */
+function pocket1s7(): Tunables {
+  if (stepSevenBundle !== undefined) return stepSevenBundle;
+  const refusal = step7RulesRefusal(POCKET_1_S7_RULES);
+  if (refusal !== undefined) throw new EngineRulesError(refusal);
+  const bundle = step7Bundle();
+  const digest = bundle.engineRules?.overlayDigest;
+  if (digest !== POCKET_1_S7_DIGEST) {
+    throw new EngineRulesError(
+      `${POCKET_1_S7_RULES} digests to ${String(digest)} on this build, not the recorded ${String(POCKET_1_S7_DIGEST)}: re-record POCKET_1_S7_DIGEST before step 7 merges, or name the changed rules anew (K24)`,
+    );
+  }
+  stepSevenBundle = bundle;
+  return bundle;
+}
+
 /**
  * A step-7 bundle on `DEFAULT_TUNABLES` (step-7 plan §1.1, §3.2 K1), built exactly as `pocket-1.s6` is
  * (`step6Bundle`'s pattern): Half and Follows and the 5a fit's three deltas (`POCKET_1_S5A_LEAVES`)
@@ -3389,12 +3438,12 @@ export function step7Bundle(blocks: Step7Blocks = step7DesignBlocks()): Tunables
  * step-6 plan §10.1 item 9): `step6Bundle` with `POCKET_1_S6_OUTS`, at `POCKET_1_S6_DIGEST`. Before
  * that commit it was refused by name (`POCKET_1_S6_REFUSAL`, `step6RulesRefusal`) before any bundle
  * was built (step-6 plan §1.1). `pocket-1.s7`, a stamped name since K1 whose bundle is `step7Bundle`,
- * is refused by name (`POCKET_1_S7_REFUSAL`) on the first line until its digest is recorded at step
- * 7's bundle-record commit (step-7 plan §1.1, §10.1 item 12), so no run, export or save is stamped
- * with a digest that later moves.
+ * is its recorded bundle since step 7's bundle-record commit (step-7 plan §1.1, §10.1 item 12), at
+ * `POCKET_1_S7_DIGEST`; before that commit it was refused by name (`POCKET_1_S7_REFUSAL`) on the first
+ * line, so no run, export or save was stamped with a digest that later moved.
  */
 export function rulesTunables(rules: StampedRules): Tunables {
-  if (rules === POCKET_1_S7_RULES) throw new EngineRulesError(POCKET_1_S7_REFUSAL);
+  if (rules === POCKET_1_S7_RULES) return pocket1s7();
   if (rules === POCKET_1_S6_RULES) return pocket1s6();
   if (rules === LEGACY_RULES) return DEFAULT_TUNABLES;
   if (rules === POCKET_1_S1_RULES) return pocket1s1();
@@ -3409,7 +3458,7 @@ export function rulesTunables(rules: StampedRules): Tunables {
 
 /**
  * The overlay digest of a rules bundle: none for `legacy`, which is no overlay; the recorded literal
- * for `pocket-1.s1`, `pocket-1.s2`, `pocket-1.s3`, `pocket-1.s4`, `pocket-1.s5a` and `pocket-1.s6`.
+ * for `pocket-1.s1`, `pocket-1.s2`, `pocket-1.s3`, `pocket-1.s4`, `pocket-1.s5a`, `pocket-1.s6` and `pocket-1.s7`.
  * When a later step adds a bundle, the `never` below stops compiling until its overlay's digest is
  * recorded here.
  */
@@ -3421,6 +3470,7 @@ export function engineRulesDigestOf(rules: EngineRules): string | undefined {
   if (rules === POCKET_1_S4_RULES) return POCKET_1_S4_DIGEST;
   if (rules === POCKET_1_S5A_RULES) return POCKET_1_S5A_DIGEST;
   if (rules === POCKET_1_S6_RULES) return POCKET_1_S6_DIGEST;
+  if (rules === POCKET_1_S7_RULES) return POCKET_1_S7_DIGEST;
   const unhandled: never = rules;
   throw new EngineRulesError(`no overlay digest for engine rules ${String(unhandled)}`);
 }

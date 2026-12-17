@@ -8,10 +8,10 @@
  *     list takes one, no run list takes a second grading's id, and `armById` refuses each by name.
  *     Step 7's arms are defined since K1 (plan §3.2; pocketStep7Arms.test.ts): `armById` still
  *     refuses each, by its refusal or as the step-7 harness's alone.
- *  2. The name `pocket-1.s7` is named and refused by name until recorded (`POCKET_1_S7_REFUSAL`):
- *     `pocketStepOf` maps it to 7 and `readsStep7Facts` reads it, but it is not an engine rules name
- *     (a stamped one since K1, step-7 plan §3.2, for the step-7 harness's arms), and `rulesTunables`
- *     builds nothing for it.
+ *  2. The name `pocket-1.s7` is recorded (`POCKET_1_S7_DIGEST`; the bundle-record commit): `pocketStepOf`
+ *     maps it to 7 and `readsStep7Facts` reads it, it is a stamped name since K1 and an engine rules
+ *     name now, `rulesTunables` builds it at the recorded digest, and its refusal
+ *     (`POCKET_1_S7_REFUSAL`) keeps its test through the records seam (`step7RulesRefusal`).
  *  3. `--step 7` is parsed (`parseStep7Args`: the run flags and `--digests --out`; no
  *     `--after-owner`), and a second `--step` is refused at every step, steps 0 to 4 included
  *     (ADR-089:4417).
@@ -79,6 +79,7 @@ import {
   POCKET_1_S7_ONE_ROLL_TARGET,
   POCKET_1_S7_REFUSAL,
   POCKET_1_S7_RULES,
+  step7RulesRefusal,
   readsStep6Facts,
   readsStep7Facts,
   rulesTunables,
@@ -422,24 +423,25 @@ describe("step 7's arm ids, named and inert (plan §3.1 item 2, §5, §13.2)", (
   });
 });
 
-describe("the name pocket-1.s7, named and refused until recorded (plan §1.1, §3.1 item 2, §3.2 K1)", () => {
-  it("pocketStepOf maps it to 7 and readsStep7Facts reads it; rulesTunables refuses it by name; it is a stamped name since K1, not an engine rules name", () => {
+describe("the name pocket-1.s7, recorded at step 7's bundle-record commit (plan §1.1, §3.1 item 2, §3.2 K1)", () => {
+  it("pocketStepOf maps it to 7 and readsStep7Facts reads it; rulesTunables builds it at the recorded digest; it is a stamped name since K1 and an engine rules name since the record", () => {
     expect(POCKET_1_S7_RULES).toBe("pocket-1.s7");
     expect(pocketStepOf(POCKET_1_S7_RULES)).toBe(7);
     expect([readsStep6Facts(POCKET_1_S7_RULES), readsStep7Facts(POCKET_1_S7_RULES)]).toEqual([true, true]);
-    expect(POCKET_1_S7_DIGEST).toBeUndefined();
-    const e = thrown(() => rulesTunables(POCKET_1_S7_RULES));
-    expect(e).toBeInstanceOf(EngineRulesError);
-    expect((e as Error).message).toBe(POCKET_1_S7_REFUSAL);
+    expect(POCKET_1_S7_DIGEST).toBe("fnv1a:d2ad1a66");
+    expect(rulesTunables(POCKET_1_S7_RULES).engineRules?.overlayDigest).toBe(POCKET_1_S7_DIGEST);
+    // The refusal keeps its words and its test through the records seam.
+    expect(step7RulesRefusal(POCKET_1_S7_RULES, {})).toBe(POCKET_1_S7_REFUSAL);
     expect(POCKET_1_S7_REFUSAL).toBe(
       "pocket-1.s7 is named but not recorded: it is recorded after step 7's bundle commit (its overlay digest POCKET_1_S7_DIGEST, with ENGINE_RULES taking the name), so no run, export or save names it before then (ADR-089 step 7, plan §1.1)",
     );
-    expect([isEngineRules(POCKET_1_S7_RULES), isStampedRules(POCKET_1_S7_RULES)]).toEqual([false, true]);
-    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s6"]);
-    expect(() => engineRulesNamed(POCKET_1_S7_RULES, "--engine-rules")).toThrow(/^--engine-rules: engine rules "pocket-1\.s7" are not in this build/);
+    expect([isEngineRules(POCKET_1_S7_RULES), isStampedRules(POCKET_1_S7_RULES)]).toEqual([true, true]);
+    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s6", "pocket-1.s7"]);
+    expect(engineRulesNamed(POCKET_1_S7_RULES, "--engine-rules")).toBe(POCKET_1_S7_RULES);
     // A name past it is refused as any unknown name is.
     expect(pocketStepOf("pocket-1.s8")).toBeUndefined();
     expect(() => rulesTunables("pocket-1.s8" as unknown as StampedRules)).toThrow(/^no bundle for engine rules pocket-1\.s8$/);
+    expect(() => engineRulesNamed("pocket-1.s8", "--engine-rules")).toThrow(/^--engine-rules: engine rules "pocket-1\.s8" are not in this build/);
   });
 });
 
@@ -553,30 +555,35 @@ describe("step 7's gate in this build (plan §10.3), refusing before anything pl
     expect(st.oneRollOut).toEqual([]);
     // The bundle is built since the bundle commit (the look target is in the overlays), on AM-21's recommended answers.
     expect(st.bundleAnswers).toEqual({ guessTick: "TO_THE_TENTH", boxRating: "POCKET_FEEL", grounding: "CALL" });
-    expect(st.s7Digest).toBeUndefined();
+    // The bundle-record commit recorded the name, so item 6 holds on this build.
+    expect(st.s7Digest).toBe(POCKET_1_S7_DIGEST);
+    expect(POCKET_1_S7_DIGEST).toBe("fnv1a:d2ad1a66");
   });
 
-  it("since the bundle commit waits on item 6 (the recorded name) alone: items 1 to 5 hold, AM-15 to AM-21 are read from the file, and the one roll's petitions hold J10 by name, not the gate", () => {
+  it("since the bundle-record commit the gate is open: items 1 to 6 hold, AM-15 to AM-21 are read from the file, and the one roll's petitions hold J10 by name, not the gate", () => {
     // AM-20 and AM-21 are filed and the view pinned (FL3); the look target is in the overlays (the bundle
-    // commit), so item 5 holds; the one roll's P13r and P21r hold J10 alone (the Orchestrator's ruling of
-    // 2026-12-16), so the gate does not name them.
-    const waits = [RECORD_WAIT];
-    expect(step7GateWaits(st)).toEqual(waits);
-    expect(step7GateRefusal(st)).toBe(refusalOf(waits));
+    // commit), so item 5 holds, and the bundle-record commit recorded the name (item 6); the one roll's
+    // P13r and P21r are in contracts (the Orchestrator's ruling J1 of 2026-12-16).
+    expect(step7GateWaits(st)).toEqual([]);
+    expect(step7GateRefusal(st)).toBeUndefined();
+    // With the record gone (a test's seam) item 6 alone waits, as it did before the record commit.
+    const shut: Step7GateState = { ...st, s7Digest: undefined };
+    expect(step7GateWaits(shut)).toEqual([RECORD_WAIT]);
+    expect(step7GateRefusal(shut)).toBe(refusalOf([RECORD_WAIT]));
   });
 
-  it("refuses --step 7 and --step 7 --digests before anything plays: nothing is logged, no cache or file is made; the command line refuses an arm outside the run before the gate", async () => {
+  it("on a shut gate (this build's state with the record gone, as step 6's test does) refuses --step 7 and --step 7 --digests before anything plays: nothing is logged, no cache or file is made; the command line refuses an arm outside the run before the gate", async () => {
     const lines: string[] = [];
     const log = (line: string): void => {
       lines.push(line);
     };
     const cache = join(scratch, "cache7");
-    const refusal = step7GateRefusal(st)!;
+    const shut: Step7GateState = { ...st, s7Digest: undefined };
+    const refusal = step7GateRefusal(shut)!;
     for (const args of [parseStep7Args(["--step", "7", "--cache", cache, "--out", join(scratch, "o.json")]), parseStep7Args(["--step", "7", "--digests", "--out", join(scratch, "d.json")])]) {
-      await expect(step7Command(args, log, st)).rejects.toThrow(refusal);
+      await expect(step7Command(args, log, shut)).rejects.toThrow(refusal);
     }
-    // The command line reads this build's gate itself.
-    await expect(pocketCommand(["--step", "7", "--cache", cache])).rejects.toThrow(refusal);
+    // The command line reads this build's gate itself, which is open: it plays (see the smoke), so only a bad arm is run here.
     await expect(pocketCommand(["--step", "7", "--arms", "Z9", "--cache", cache])).rejects.toThrow(/^--arms: Z9 is not an arm \(step 7's: H0, J0, /);
     expect(existsSync(cache)).toBe(false);
     expect(existsSync(join(scratch, "o.json")) || existsSync(join(scratch, "d.json"))).toBe(false);
@@ -872,7 +879,7 @@ describe("step 7's gate on stand-in files: it reads what the record, the amendme
     expect(st.view?.ids).toEqual(Array.from({ length: 17 }, (_, i) => `AM-${String(i + 1)}`));
     expect(st.view?.goOn).toEqual({ ts: GO_ON_AT, words: "Go on", answeredAt: GO_ON_AT, knownMisses: S6_MISSES });
     expect([st.view?.guard, st.view?.mirror]).toEqual(["AM-16", "AM-17"]);
-    expect(step7GateWaits(st)).toEqual([PINNED_WAIT(st.viewDigest!), ...LATER_ENTRY_WAITS, RECORD_WAIT]);
+    expect(step7GateWaits(st)).toEqual([PINNED_WAIT(st.viewDigest!), ...LATER_ENTRY_WAITS]);
     // A stand-in AM-15 that leaves out a graded miss, or files other words, is named.
     const short = step7GateState({ ...paths, amendments: scratchFile(withFl1(cutBefore15(), standIn15(S6_MISSES.slice(1), "Merge")), "amend.json") });
     expect(step7GateWaits(short).filter((w) => w.startsWith("(2)"))).toEqual([
@@ -896,7 +903,6 @@ describe("step 7's gate on stand-in files: it reads what the record, the amendme
         '(5) the step-7 bundle\'s pocket.feel.guessTick as AM-21\'s answers build it: the bundle has "TO_THE_TENTH", the answers build AT_MOST_HALF',
         '(5) the step-7 bundle\'s pocket.feel.boxRating as AM-21\'s answers build it: the bundle has "POCKET_FEEL", the answers build AWARENESS',
         ...(grounding === "CALL" ? [] : ['(5) the step-7 bundle\'s pocket.feel.grounding as AM-21\'s answers build it: the bundle has "CALL", the answers build COUNT']),
-        RECORD_WAIT,
       ]);
       const open: Step7GateState = { ...st, viewPin: st.viewDigest ?? null, petitionsOut: step7PetitionsOut(grounding, ALL_IN), oneRollOut: [], bundleAnswers: bundleAnswersOf(answers), s7Digest: "fnv1a:s7" };
       expect(step7GateWaits(open), grounding).toEqual([]);
