@@ -112,6 +112,15 @@ export function pushMarginOf(tunables: Tunables): PushMargin {
   return card === undefined ? PUSH_MARGIN : { min: card.pushMinMargin, max: card.pushMaxMargin };
 }
 
+/**
+ * Whether a rep is a PUSH one on its own (ADR-089 step 7, Orchestrator ruling R8): a POWER move whose latent
+ * `pass_rush_rep` margin is in the card's PUSH range. `m4AlarmMix.ts`'s `pushByRep` and `s7Stream.ts`'s
+ * registration of a bull rusher with no threat both read it here, so the two cannot drift.
+ */
+export function isPushRep(move: string | undefined, margin: number | undefined, push: PushMargin): boolean {
+  return move === "POWER" && margin !== undefined && margin >= push.min && margin <= push.max;
+}
+
 export interface ApproachFacts {
   /** False for a matchup the play never beat (no RUSH_THREAT for him). */
   readonly threat: boolean;

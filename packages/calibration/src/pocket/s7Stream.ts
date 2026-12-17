@@ -81,9 +81,11 @@
  */
 import type { MatchEventEnvelope } from "@ff/contracts";
 import type { Tunables } from "@ff/engine";
+import { isPushRep, pushMarginOf } from "./approach.js";
+import { beatTickOf, clockOf, shapeSBreakingTime } from "./clocks.js";
 import { readsStep7Facts, rulesOnPlayStart } from "./rules.js";
 import { escapeBandOutcomeOf } from "./s6Stream.js";
-import { fromNamedOnRoll, fromReadOnRoll } from "./s7Restated.js";
+import { fromNamedOnRoll, fromReadOnRoll, guessWithinOf, type GuessReading } from "./s7Restated.js";
 import { playsOf } from "./throwClass.js";
 
 /** P13's CHECK kind (the engine's `POCKET_SENSE_KIND`; in contracts' `CheckKind` since 3dfccc1, on a stream only from the lift). */
@@ -390,6 +392,12 @@ export interface S7Play {
   readonly quarterback: string;
   /** The arm's registration kind (K14). */
   readonly registration: RegistrationKind | undefined;
+  /**
+   * Orchestrator ruling R10 (ADR-089 step 7): the reading of his guess on an arm whose `pocket.feel.guess` is
+   * POCKET_FEEL (AM-21 `guessTick`, TO_THE_TENTH by default), else `undefined`: there must act's registered part
+   * reads his guess of a man's time, not the truth (`s7ThreatPartsAt`).
+   */
+  readonly guess?: GuessReading;
   readonly looks: readonly S7Look[];
   readonly picks: readonly S7Pick[];
   readonly dodges: readonly S7Dodge[];
@@ -653,7 +661,8 @@ export function readS7Play(events: readonly MatchEventEnvelope[], tunables: Tuna
     return { ...h, box: boxes.find((b) => b.rngLabel === boxLabel), drills: reps, told };
   });
   const kind = registrationKindOf(tunables);
-  const base = { playId, rules: rules ?? "", quarterback, registration: kind, looks, picks, dodges, contests, hits, threats, decisions, escapes, movements, throwaway, feels, boxes, hemmed, drills, fouls, officialSees, penalties, statuses, tickEvents, pocketEnd, pursuitIndex, ticks, endTick: ticks[ticks.length - 1] ?? 0 };
+  const guess = tunables.pocket.feel?.guess === "POCKET_FEEL" ? { guess: (tunables.pocket.feel.guessTick ?? "TO_THE_TENTH") as GuessReading } : {};
+  const base = { playId, rules: rules ?? "", quarterback, registration: kind, ...guess, looks, picks, dodges, contests, hits, threats, decisions, escapes, movements, throwaway, feels, boxes, hemmed, drills, fouls, officialSees, penalties, statuses, tickEvents, pocketEnd, pursuitIndex, ticks, endTick: ticks[ticks.length - 1] ?? 0 };
   return { ...base, steps: kind === "LOOKS" || kind === "ONE_ROLL" ? registrationSteps(events, base, kind, tunables) : new Map() };
 }
 
@@ -735,6 +744,45 @@ function tickIndexIn(events: readonly MatchEventEnvelope[], t: number): number |
   return i < 0 ? undefined : i;
 }
 
+/**
+ * Orchestrator ruling R8 (ADR-089 step 7; AM-4 `noLook.PUSH`; plan §2.12, "for a PUSH, at the push window's
+ * first report"): the bull rushers the play published NO `RUSH_THREAT` for, by the tick their push window
+ * registers them on. The engine registers a PUSH man at the window's first report whether or not his threat is
+ * ever created (the ball may leave first), and draws his `:feel` there with no `rollRef`; the stream carries a
+ * threat only for a man whose rep was won in the play, so such a man is read back from his `pass_rush_rep`
+ * CHECK: the move the play's `PLAY_START.defense.rush` names is POWER and the rep's margin is in the card's PUSH
+ * range (`approach.ts`'s `isPushRep`, the class `m4AlarmMix.ts`'s `pushByRep` reads), and the beat his
+ * `pass_rush_beat` CHECK names (the breaking time of its uniform, `clocks.ts`, on the bundle's own dials) falls
+ * in the play. His window's first tick is `pushWindowTickOf`'s, from that beat tick. Empty where the arm has no
+ * push window. A man with a threat is read from it, as before.
+ */
+function pushWindowsWithoutThreat(events: readonly MatchEventEnvelope[], play: PlayFacts, tunables: Tunables): ReadonlyMap<string, number> {
+  const out = new Map<string, number>();
+  const beat = tunables.passRush.beatClock;
+  if (beat?.pushWindow === undefined) return out;
+  const start = events.find((e) => e.event.type === "PLAY_START");
+  const rush = obj(start === undefined ? undefined : (start.event as { readonly payload?: unknown }).payload)?.["defense"];
+  const rushers = Array.isArray(obj(rush)?.["rush"]) ? (obj(rush)!["rush"] as readonly unknown[]) : [];
+  const moveOf = (r: string): string | undefined => str(obj(rushers.find((x) => str(obj(x)?.["rusher"]) === r))?.["move"]);
+  const clock = clockOf(tunables);
+  const shape = { theta: beat.thetaSeconds, k: beat.shape, beta: beat.ratingWeight };
+  const push = pushMarginOf(tunables);
+  const checks = events.flatMap(({ event }) => (event.type === "CHECK" ? [obj((event as { readonly payload?: unknown }).payload) ?? {}] : []));
+  for (const rep of checks) {
+    if (rep["checkKind"] !== "pass_rush_rep" || !Array.isArray(rep["actors"])) continue;
+    const rusher = String((rep["actors"] as readonly unknown[])[0]);
+    if (out.has(rusher) || play.threats.some((x) => x.rusher === rusher) || !isPushRep(moveOf(rusher), num(rep["margin"]), push)) continue;
+    const label = str(obj(rep["roll"])?.["rngLabel"]);
+    const beatCheck = checks.find((c) => c["checkKind"] === "pass_rush_beat" && c["rollRef"] === label && Array.isArray(c["actors"]) && String((c["actors"] as readonly unknown[])[0]) === rusher);
+    const u = num(obj(beatCheck?.["roll"])?.["raw"]);
+    if (beatCheck === undefined || u === undefined) continue;
+    const beatTick = beatTickOf(shapeSBreakingTime(num(rep["margin"])!, u, shape, 0), clock);
+    const window = beatTick === undefined ? undefined : pushWindowTickOf({ tick: beatTick, approach: "PUSH", origin: "WON_REP" }, tunables);
+    if (window !== undefined) out.set(rusher, window);
+  }
+  return out;
+}
+
 function registrationSteps(events: readonly MatchEventEnvelope[], play: PlayFacts, kind: "LOOKS" | "ONE_ROLL", tunables: Tunables): ReadonlyMap<string, readonly RegistrationStep[]> {
   const steps = new Map<string, RegistrationStep[]>();
   const pending = new Set<string>();
@@ -753,6 +801,10 @@ function registrationSteps(events: readonly MatchEventEnvelope[], play: PlayFact
   };
   const lookAt = new Map(play.looks.map((l) => [l.index, l]));
   const threatAt = new Map(play.threats.map((x) => [x.index, x]));
+  // R8: the bull rushers with no threat in the play, registered at their push window's first tick.
+  const noThreatWindows = pushWindowsWithoutThreat(events, play, tunables);
+  // R9: men unregistered at their move on the publication of their DELAYED threat, their `:return` look to come (or not).
+  const movedEarly = new Set<string>();
   /** The move that brought him round behind with no `:return` (a STEP_UP decision, or his DELAYED naming a `:dodge`) after `from`, before `to`. */
   const moveBetween = (r: string, from: number, to: number): number | undefined => {
     const d = play.decisions.find((x) => x.index > from && x.index < to && x.choice === "STEP_UP");
@@ -781,6 +833,9 @@ function registrationSteps(events: readonly MatchEventEnvelope[], play: PlayFact
     const type = event.type as string;
     if (type === "QB_PURSUIT") pursued = true;
     if (type === "TICK") {
+      for (const [r, w] of [...noThreatWindows].sort()) {
+        if (Math.abs(w - t) < TOL && !isRegistered(r)) push(r, { index: index + 0.5, tick: t, registered: true, grade: "EARLY", cause: "PUSH", look: undefined });
+      }
       topOfTick(index + 0.5, t);
       return;
     }
@@ -789,6 +844,21 @@ function registrationSteps(events: readonly MatchEventEnvelope[], play: PlayFact
       const before = latest.get(threat.rusher);
       latest.set(threat.rusher, threat);
       const r = threat.rusher;
+      // R9 (AM-4 `rule.looks.return`; plan §2.1): he comes round behind at a step-up (an ARC man live at it) or a
+      // won dodge, and his threat is republished DELAYED right after the move. He is unregistered there, whether
+      // or not a later look follows (the `:return` look can be left out when he had a look on the tick); only a
+      // later `:return` look registers him again.
+      if (threat.state === "DELAYED" && isRegistered(r)) {
+        const stepUp = threat.approach === "ARC" ? [...play.decisions].reverse().find((x) => x.choice === "STEP_UP" && x.index < index && Math.abs(x.tick - t) < TOL) : undefined;
+        const dodge = play.dodges.find((x) => x.rusher === r && x.won && x.index < index && x.rngLabel === threat.rollRef);
+        const move = Math.max(stepUp?.index ?? -1, dodge?.index ?? -1);
+        if (move >= 0) {
+          pending.delete(r);
+          movedEarly.add(r);
+          push(r, { index: move + 0.25, tick: t, registered: false, grade: undefined, cause: "MOVE", look: undefined });
+          return;
+        }
+      }
       // A bull rusher (AM-4 `noLook.PUSH`): his push window registers him EARLY with no CHECK at its first
       // report, read back from his first publication after the snap (stream-3).
       const window = before === undefined && threat.state === "TRAVELLING" ? pushWindowTickOf(threat, tunables) : undefined;
@@ -813,7 +883,9 @@ function registrationSteps(events: readonly MatchEventEnvelope[], play: PlayFact
     if (look.label === "return" || was?.registered === true) {
       // He came round behind: unregistered at the move (a `:return` follows its move at once).
       const moved = look.label === "return" ? undefined : moveBetween(r, was?.look ?? was?.index ?? -1, index);
-      if (isRegistered(r) || look.label === "return") push(r, { index: moved ?? index - 0.5, tick: t, registered: false, grade: undefined, cause: "MOVE", look: undefined });
+      if (look.label === "return" && movedEarly.delete(r)) {
+        // Unregistered already at his move (R9), so the `:return` look finds him unregistered.
+      } else if (isRegistered(r) || look.label === "return") push(r, { index: moved ?? index - 0.5, tick: t, registered: false, grade: undefined, cause: "MOVE", look: undefined });
       pending.delete(r);
     }
     if (look.band === "MISSED") {
@@ -885,12 +957,27 @@ export function liveBefore(play: Pick<S7Play, "threats">, index: number): readon
 export function s7ThreatPartsAt(play: S7Play, live: readonly { readonly rusher: string; readonly etaTick: number }[], t: number, at: number, C: number): { readonly everyMan: boolean; readonly registered: boolean } {
   let minAll: number | undefined;
   let minRegistered: number | undefined;
+  // Orchestrator ruling R10: on an arm whose guess is from pocketFeel must act reads his guess of a man's time
+  // (`engine/src/sim/feel.ts`'s `mustActByGuess`: a registered man he guesses within the half second, by the
+  // integer test in whole tenths, or any man arrived), not the true time left. E is the man's `:feel` margin
+  // (`feelOf`; none drawn reads as the truth, E 0). A bail is a must-act pick the guess sets off while the true
+  // time left was more than half a second; it shows in the stream only as the `:movement` CHECK and the `:feel`.
+  const guessed = (x: { readonly rusher: string; readonly etaTick: number }): boolean => play.guess !== undefined && guessWithinOf(play.guess, remainingTenthsOf(x.etaTick, t), feelOf(play, x.rusher)?.miss ?? 0, Math.round(C * 10));
+  let guessAll = false;
+  let guessRegistered = false;
   for (const x of live) {
     const tta = round1(x.etaTick - t);
     if (minAll === undefined || tta < minAll) minAll = tta;
-    if (registeredAt(play, x.rusher, at) && (minRegistered === undefined || tta < minRegistered)) minRegistered = tta;
+    const registered = registeredAt(play, x.rusher, at);
+    if (registered && (minRegistered === undefined || tta < minRegistered)) minRegistered = tta;
+    if (play.guess !== undefined && guessed(x)) {
+      guessAll = true;
+      if (registered) guessRegistered = true;
+    }
   }
-  return { everyMan: minAll !== undefined && minAll <= C, registered: (minRegistered !== undefined && minRegistered <= C) || (minAll !== undefined && minAll <= 0) };
+  const arrived = minAll !== undefined && minAll <= 0;
+  if (play.guess !== undefined) return { everyMan: guessAll || arrived, registered: guessRegistered || arrived };
+  return { everyMan: minAll !== undefined && minAll <= C, registered: (minRegistered !== undefined && minRegistered <= C) || arrived };
 }
 
 /**

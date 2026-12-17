@@ -463,8 +463,18 @@ function checkSecondHalf(L: Step7LeagueFolds, tunables: Tunables, s7: S7Play, bo
   if (bound["S-33.20"] && x5 !== undefined) {
     read(L, "S-33.20");
     // Orchestrator ruling 2026-12-16 (R5): a tick that carries an `:alarm` pick is skipped (plan §2 item 6, tick order: the alarm picks come before the clean pick and an alarm HOLD, move or throwaway ends the tick; plan §2.3 expects free runners' alarms on CLEAN ticks).
+    // Ruling R10: the old S-20's `spentBefore` test comes back (the spent case is a clean expiry reached with his escapes spent, `cap.maxPerPlay` or more
+    // before its tick), and a tick that carries must act's own `:movement` pick is no clean expiry (a bail, which the guess-aware reader of must act's threat
+    // part already reads, `s7ThreatPartsAt`; the `:movement` CHECK is all the stream shows of it).
     const alarmTicks = new Set(s7.picks.filter((p) => p.kind === "alarm").map((p) => p.tick.toFixed(1)));
-    if (x5.cleanExpiries.some((c) => c.outcome === "HOLD" && !alarmTicks.has(c.tick.toFixed(1))) && s7.hemmed.length === 0 && s7.escapes.length > 0) fault(L, "S-33.20", where("a spent-case clean expiry that ran a bare HOLD, with no hemmed-in pick on the play"));
+    const movementTicks = new Set(s7.movements.filter((m) => m.rngLabel.endsWith(":movement")).map((m) => m.tick.toFixed(1)));
+    const outs = outsOf(tunables);
+    const cap = outs?.escapeCap;
+    const spentBefore = (tick: number): number => {
+      const at = s7.tickEvents.find((x) => same(x.tick, tick))?.index ?? s7.ticks.length;
+      return s7.escapes.filter((e) => e.index < at && e.band !== undefined && escapeRollSpendsS6(outs, e.band)).length;
+    };
+    if (cap !== undefined && x5.cleanExpiries.some((c) => c.outcome === "HOLD" && !alarmTicks.has(c.tick.toFixed(1)) && !movementTicks.has(c.tick.toFixed(1)) && spentBefore(c.tick) >= cap.maxPerPlay) && s7.hemmed.length === 0 && s7.escapes.length > 0) fault(L, "S-33.20", where("a spent-case clean expiry that ran a bare HOLD, with no hemmed-in pick on the play"));
   }
 }
 

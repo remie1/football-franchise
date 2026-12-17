@@ -58,7 +58,7 @@
 import type { MatchEventEnvelope, PlayerId, PocketStatus, Position } from "@ff/contracts";
 import type { Tunables } from "@ff/engine";
 import { severityOf } from "../knownTruth/pocketLadder.js";
-import { approachesOfPlay, pushMarginOf } from "./approach.js";
+import { approachesOfPlay, isPushRep, pushMarginOf } from "./approach.js";
 import { ARM_TODAY, replayPassPlay, type ArmTick, type RusherChannels } from "./m2ForcingSource.js";
 import { playsOf } from "./throwClass.js";
 import { isCleanPickLabel } from "./cleanPick.js";
@@ -242,8 +242,7 @@ export function s7AlarmsOf(events: readonly MatchEventEnvelope[], play: S7Play, 
   };
   const push = pushMarginOf(tunables);
   const pushByRep = (rusher: string): boolean => {
-    const m = repMarginOf(rusher);
-    return moveOf(rusher) === "POWER" && m !== undefined && m >= push.min && m <= push.max;
+    return isPushRep(moveOf(rusher), repMarginOf(rusher), push);
   };
   /** The seam of a look: SNAP before the first TICK; TICK when only looks stand between its tick's TICK and it; BEAT otherwise. */
   const seamOfLook = (index: number): "SNAP" | "TICK" | "BEAT" => {
