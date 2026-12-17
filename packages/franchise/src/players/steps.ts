@@ -374,7 +374,9 @@ export function emergencySignings(
       const fit = (id: PlayerId) => { const p = byId.get(String(id)); return p !== undefined && isAvailable(p) && p.bio.draft !== "PROSPECT" ? p : undefined; };
       const listed = (pool: readonly PlayerState[]) => pool.filter((p) => p.bio.position === position);
       const squad = (t.practiceSquad ?? []).map(fit).filter((p): p is PlayerState => p !== undefined);
-      const street = freeAgents.map(fit).filter((p): p is PlayerState => p !== undefined
+      // A street man is on no team: a free-agent list that still names a man on a team is the book's
+      // error, and signing him would list him twice.
+      const street = freeAgents.map(fit).filter((p): p is PlayerState => p !== undefined && p.teamId === undefined
         && !barredAt(p, people.playerMemory, opts.medicalRead, at, contracts ?? people.contracts, weeks)
         && willing(p, minimumSalary(at.season, p.bio.creditedSeasons ?? 0, cap)));
       // Where to look, in order (`true` = a call-up): the squad, one listed at the position first, then the

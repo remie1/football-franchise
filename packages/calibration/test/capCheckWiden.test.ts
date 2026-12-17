@@ -187,11 +187,17 @@ describe("the cap check's walk, widened (made-up seasons answer runSeason)", () 
     // onRun sees the season's people as it left them: A in limbo, not yet a free agent.
     expect(limboPlayers(returned[0]!.people!)).toEqual([A]);
     expect(seen[0]).not.toContain(A);
-    // The next season starts with A a free agent, after those already there; the prospect stays out, and C is not listed twice.
-    expect(handed[1]!.people!.freeAgents).toEqual([...returned[0]!.people!.freeAgents, A]);
-    expect(handed[1]!.people!.freeAgents).not.toContain(B);
-    expect(handed[1]!.people!.freeAgents.filter((id) => String(id) === String(C))).toHaveLength(1);
-    expect(limboPlayers(returned[1]!.people!)).toEqual([]);
+    // A's deal with his team is live, so the next season starts with him back on that team, listed once,
+    // and not a free agent; the prospect stays out, and C is not listed twice.
+    const deal = returned[0]!.people!.contracts!.find((c) => String(c.player) === String(A) && c.ended === undefined)!;
+    const back = handed[1]!.people!;
+    expect(back.players.find((p) => String(p.bio.id) === String(A))!.teamId).toBe(deal.team);
+    expect(back.teams.find((t) => t.id === deal.team)!.roster.filter((id) => String(id) === String(A))).toHaveLength(1);
+    expect(back.freeAgents).toEqual(returned[0]!.people!.freeAgents);
+    expect(back.freeAgents).not.toContain(B);
+    expect(back.freeAgents.filter((id) => String(id) === String(C))).toHaveLength(1);
+    // Each made-up season strips his team again, so he is in limbo again when it ends.
+    expect(limboPlayers(returned[1]!.people!)).toEqual([A]);
   }, 300_000);
 
   it("counts a league year's dead money once its season is over, beside next year's as it stands (step 14)", () => {
@@ -251,6 +257,42 @@ describe("the cap check's walk, widened (made-up seasons answer runSeason)", () 
     expect(swept.freeAgents).toEqual(["x4", "x2", "x5"]);
     expect(people.freeAgents).toEqual(["x4"]);
     expect(sweepLimbo(swept)).toBe(swept);
+  });
+
+  it("the sweep sends a man the book holds on a live deal back to that deal's team, and only the rest to the pool", () => {
+    const p = (id: string, position: string, team?: string) =>
+      ({ bio: { id, draft: "UDFA", position }, ...(team ? { teamId: team } : {}) }) as unknown as PlayerState;
+    const ended = { at: { season: 2026, phase: "OFF_EVAL", week: 1, day: 1 }, reason: "RELEASED" };
+    const people = {
+      teams: [
+        { id: "T01", roster: ["a1"], depthChart: { CB: ["a1"] }, practiceSquad: [] },
+        { id: "T02", roster: ["b1", "y3"], depthChart: { WR: ["b1"] }, practiceSquad: [] },
+      ],
+      picks: [], classes: [],
+      // y1: a live deal with T01; y2: his deal ended; y3: a live deal with T02, whose roster still lists him;
+      // y4: a live deal with a team the league does not have.
+      players: [p("a1", "CB", "T01"), p("y1", "CB"), p("y2", "WR"), p("y3", "WR"), p("b1", "WR", "T02"), p("y4", "SS")],
+      freeAgents: ["x9"],
+      contracts: [
+        { player: "y1", team: "T01", kind: "VETERAN", years: [] }, { player: "y2", team: "T02", kind: "VETERAN", years: [], ended },
+        { player: "y3", team: "T02", kind: "VETERAN", years: [] }, { player: "y4", team: "T09", kind: "VETERAN", years: [] },
+      ],
+    } as unknown as SeasonPeople;
+    expect(limboPlayers(people)).toEqual(["y1", "y2", "y3", "y4"]);
+    const swept = sweepLimbo(people);
+    // Back on the roster and at the end of the depth chart at his position, as a reserve-list man comes back.
+    expect(swept.teams[0]!.roster).toEqual(["a1", "y1"]);
+    expect(swept.teams[0]!.depthChart).toEqual({ CB: ["a1", "y1"] });
+    // Already listed: his team back, listed once.
+    expect(swept.teams[1]!.roster).toEqual(["b1", "y3"]);
+    expect(swept.teams[1]!.depthChart).toEqual({ WR: ["b1"] });
+    expect(swept.players.map((x) => x.teamId)).toEqual(["T01", "T01", undefined, "T02", "T02", undefined]);
+    expect(swept.freeAgents).toEqual(["x9", "y2", "y4"]);
+    expect(limboPlayers(swept)).toEqual([]);
+    expect(sweepLimbo(swept)).toBe(swept);
+    // The people it was handed are left as they were.
+    expect(people.teams[0]!.roster).toEqual(["a1"]);
+    expect(people.players[1]!.teamId).toBeUndefined();
   });
 
   it("draft-check's three-argument onRun still works on the widened walk", () => {
