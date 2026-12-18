@@ -75,21 +75,49 @@ export function gamePosition(
 export const REAL_CITY: readonly string[] = [
   "Baltimore", "Cincinnati", "Cleveland", "Pittsburgh",
   "Houston", "Indianapolis", "Jacksonville", "Tennessee",
-  "Buffalo", "Miami", "New England", "New York",
+  "Buffalo", "Miami", "Boston", "New York",
   "Denver", "Kansas City", "Los Angeles", "Las Vegas",
-  "Chicago", "Detroit", "Green Bay", "Minnesota",
+  "Chicago", "Detroit", "Milwaukee", "Minnesota",
   "Atlanta", "Carolina", "New Orleans", "Tampa Bay",
   "Dallas", "New York", "Philadelphia", "Washington",
   "Arizona", "Los Angeles", "Seattle", "San Francisco",
 ];
 
+/** The owner renamed the 32 teams on 2026-10-31 (final names). Colors and marks: assets/teams/manifest.json. */
 export const STANDIN_NICKNAME: readonly string[] = [
-  "Ironclads", "Riverboats", "Foundry", "Inclines",
-  "Comets", "Racers", "Tarpons", "Sound",
-  "Blizzard", "Surf", "Harbormen", "Skyliners",
-  "Summit", "Monarchs", "Breakers", "High Rollers",
-  "Gales", "Motors", "Frost", "Loons",
-  "Firebirds", "Rapids", "Krewe", "Corsairs",
+  "Phantoms", "Comets", "Foundry", "Gargoyles",
+  "Firebirds", "Racers", "Tarpons", "Sound",
+  "Rangers", "Surf", "Blizzard", "Corsairs",
+  "Rush", "Marshals", "Barons", "High Rollers",
+  "Hellhounds", "Motors", "Stars", "Centurions",
+  "Wolves", "Rapids", "Krewe", "Breakers",
   "Wranglers", "Empire", "Founders", "Sentinels",
-  "Scorpions", "Stars", "Squall", "Prospectors",
+  "Scorpions", "Outlaws", "Squall", "Tremors",
 ];
+
+/**
+ * The names the 32 slots carried before the owner's rename of 2026-10-31, kept so the rename can be
+ * undone (`withTeamNamesBefore_2026_10_31`).
+ */
+export const STANDIN_NAMES_BEFORE_2026_10_31: { readonly city: readonly string[]; readonly nickname: readonly string[] } = {
+  city: [
+    "Baltimore", "Cincinnati", "Cleveland", "Pittsburgh",
+    "Houston", "Indianapolis", "Jacksonville", "Tennessee",
+    "Buffalo", "Miami", "New England", "New York",
+    "Denver", "Kansas City", "Los Angeles", "Las Vegas",
+    "Chicago", "Detroit", "Green Bay", "Minnesota",
+    "Atlanta", "Carolina", "New Orleans", "Tampa Bay",
+    "Dallas", "New York", "Philadelphia", "Washington",
+    "Arizona", "Los Angeles", "Seattle", "San Francisco",
+  ],
+  nickname: [
+    "Ironclads", "Riverboats", "Foundry", "Inclines",
+    "Comets", "Racers", "Tarpons", "Sound",
+    "Blizzard", "Surf", "Harbormen", "Skyliners",
+    "Summit", "Monarchs", "Breakers", "High Rollers",
+    "Gales", "Motors", "Frost", "Loons",
+    "Firebirds", "Rapids", "Krewe", "Corsairs",
+    "Wranglers", "Empire", "Founders", "Sentinels",
+    "Scorpions", "Stars", "Squall", "Prospectors",
+  ],
+};

@@ -31,7 +31,7 @@ import { POSITION_VALUE, STARTERS, WANTED, needAt, type Rate } from "../draft/bo
 import { seasonsIn } from "../draft/cutdown.js";
 import { marketError } from "./grades.js";
 import { DRAFT_DAYS } from "../draft/steps.js";
-import { aheadOptionsOf, aheadView, gmEvaluation, type AheadView } from "./ahead.js";
+import { aheadOptionsOf, aheadView, gmEvaluation, type AheadDurability, type AheadView } from "./ahead.js";
 import type { AgingOptions } from "../players/aging.js";
 import { capNumber, designatedIn, expireContract, isAfterJune1, liveIn, prorate, proration, releasePlayer, restructure, teamCapTotal, withCapHits } from "./money.js";
 import { BASE_CAP, CASH_FLOOR, MAX_PRORATION_YEARS, POST_JUNE_1_DESIGNATIONS, RFA_SEASONS, TAG_GROUP, type TenderLevel } from "./rules.js";
@@ -187,6 +187,21 @@ export interface LeagueYearConfig {
    * A season's walk gives the players' steps' own (`runSeason`); absent, today's rules.
    */
   aheadAging?: AgingOptions;
+  /**
+   * Step 14 (durability, the owner's yes of 2026-11-27; built switched off): teams weigh the games each man
+   * is expected to be fit for in every decision that reads the view ahead (`AheadDurability`), with the
+   * players' injuries on. `"truth"`: his true durability, the upper bound of what a GM could see;
+   * `"record"`: a GM's read of his own injury record (needs `PlayerStepsConfig.keepInjuryRecord`). A
+   * season's walk builds the views with it (`runSeason`, through `aheadDurability`); with the players'
+   * injuries off there is nothing to weigh and it does nothing. Absent, the default: off (every man
+   * judged healthy, as before).
+   */
+  durability?: AheadDurability["sight"];
+  /**
+   * The durability the view this year makes for itself weighs (`AheadOptions.durability`). A season's
+   * walk builds it from `durability` and the players' injury step (`runSeason`); absent, none.
+   */
+  aheadDurability?: AheadDurability;
   /**
    * The seat pieces (`seatFuture.ts`, the owner's answer of 2026-11-27; built switched off): `future`, a
    * man's coming seasons on his deal over their pay count for him in free agency, and against a signing

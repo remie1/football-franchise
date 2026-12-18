@@ -26,6 +26,7 @@
     "playing-time": "vite-node src/playingTime/main.ts --",
     "snap-spots": "vite-node src/snapSpots/main.ts --",
     "group-weights": "vite-node src/meeting/main.ts --",
+    "meeting-check": "vite-node src/meeting/meetingCheckMain.ts --",
     "standin-recount": "vite-node src/standin/main.ts --"
   },
   "dependencies": {

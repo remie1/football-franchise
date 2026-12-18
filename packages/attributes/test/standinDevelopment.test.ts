@@ -15,14 +15,17 @@ import {
   COPIED_REPORT, COPIED_RESERVE, DEVELOPMENT_STREAM, INJURY_WEEKS, NO_PAST_INJURIES_VERSION, REAL_INJURY_KINDS, REAL_TEAM_SLOTS, SEED_LABEL,
   STANDIN_INJURIES_VERSION, STARTING_DEVELOPMENT_VERSION, bandOf, buildRealLeague, copiedSince, pastInjuriesMethod, pastInjuriesProblem,
   serializeLeagueFile, standInDevelopment, startingConstants, startingDevelopmentVersion, stripStartingDevelopment, withPastInjuries,
-  withoutPastInjuries, withStartingDevelopment, type CareerHistory, type LeagueFileLike, type PastInjuriesBlock, type RosterRow, type RosterStatus,
+  withoutPastInjuries, withStartingDevelopment, withTeamNamesBefore_2026_10_31, type CareerHistory, type LeagueFileLike, type PastInjuriesBlock, type RosterRow, type RosterStatus,
   type StartingDevelopment,
 } from "../src/importer/real/index.js";
 import { leakCount, LEAK_PATTERNS, madeUpBlock } from "./helpers.js";
 import { withoutPocketFeelFile } from "./pocketFeelStrip.js";
 
 const FILE = join(__dirname, "..", "leagues", "standin-2026-10-23.json");
-const text = readFileSync(FILE, "utf8");
+const committedText = readFileSync(FILE, "utf8");
+// The owner's rename of 2026-10-31 (withTeamNames) is a later step than every state pinned here, so
+// the provenance checks read the committed file with that step undone; the pinned hashes stay as they were.
+const text = serializeLeagueFile(withTeamNamesBefore_2026_10_31(JSON.parse(committedText) as LeagueFileLike));
 const file = JSON.parse(text) as LeagueFileLike & { startingDevelopment: StartingDevelopment };
 const players = file.league.players;
 const prov = file.league.provenance as LeagueFileLike["league"]["provenance"] & {
@@ -44,8 +47,7 @@ const pinFile = (f: LeagueFileLike, now: string, old: string): void => {
  * The committed league file before `standin-development` wrote its records and `standin-officials`
  * its officials block (ADR-088's, commit e23bf69, with its estimated deals rebuilt by
  * `standin-contracts` on 2026-11-07: 301 deals, nothing else), by its sha256: only a new snapshot
- * of the league, or a refresh of its contracts, may change this.
- * 2026-12-17 (owner's card): `standin-contracts` typed the practice-squad men's deals PRACTICE_SQUAD for the
+ * of the league, or a refresh of its contracts, may change this. * 2026-12-17 (owner's card): `standin-contracts` typed the practice-squad men's deals PRACTICE_SQUAD for the
  * file's season and gave the 46 with none the CBA's squad pay (ADR-088 R4), so every pin below moved with it.
  */
 const OLD_FILE_BEFORE_RECORDS_SHA256 = "febf76f6c95970de21a260be77c0abfe5e20a81b96ae5e2f65c0746c826d5316";

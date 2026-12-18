@@ -496,6 +496,24 @@ command's `--lineup-hopes`, with `--development` or `--injuries`; not kept in sa
   2026-11-06 22:46Z).
 - Tests: `test/winNow.lineupHopes.test.ts` (5); contracts `test/meeting.test.ts` (1 more).
 
+**The head coach in the meeting goes on by default (2026-12-16, same thread; §7).** On the owner's
+question whether the switch could go on, the cap thread ran the panel it asked for on 2026-11-07, on
+main's defaults (eb7afed): the stand-in league with growth and injuries on, three seeds over five
+seasons, the switch off against on (MEASURED). At the first meeting 3 of 96 directions moved, all
+retool to rebuild. Nothing the cap thread grades moved beyond seed noise: median cap use 95.6% against
+95.5%, dead money a team $46.7M against $44.5M (seed spread $2.4M), carryover $9.0M against $9.4M,
+position group shares within 0.2 points, the week-1 pay split within a third of a man a team. The
+market ran a little busier (veteran signings +3%, $5M-plus deals with new teams +6%, restructures
+-7%), each change inside about one seed's spread. A second panel under the joint grade's tuned switch
+set (ability aging, the growth curve, retirement by choice, the market, seat and injury-record pieces)
+moved 8 of 96 first-meeting directions both ways, and again nothing beyond seed noise: cap use 94.2%
+against 94.3%, dead money a team $45.0M against $46.6M (spread $1.8M, up in all three seeds, the one
+lean to watch), the market's lean gone (veteran signings -1%). The aging thread takes the switch on as its
+career-check baseline and plays a 20-season arm with it and the lineup choices on.
+- `MeetingStepsConfig.headCoach` is now on unless set to `false`; `false` gives the meeting as before.
+- Tests: `test/meeting.headCoach.test.ts` checks the default; `test/meeting.season.test.ts` (M4's
+  meeting without the head coach) sets the switch off.
+
 ## Appendix A: new GMs by season, 2018-2026 (counted from Wikipedia season pages)
 
 Background: FO = came up through a front office; Re = former GM; HC = head coach given GM power;

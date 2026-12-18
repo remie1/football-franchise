@@ -112,6 +112,13 @@ export interface AvailabilityOptions {
    * a caller passes the slope the season plays. Absent = today's slope. Checked (`durabilityPerPointRule`).
    */
   readonly durabilityPerPoint?: number;
+  /**
+   * ADR-085 step 14 (GM durability, the cap thread): a risk factor in place of `riskFactor`'s own (his
+   * durability, his age and a recent return), for a walk at a proneness read from outside, such as a
+   * GM's read of his injury record. A recent return still counts on top, as in `riskFactor`. Absent =
+   * `riskFactor`'s own. A finite number 0 or more.
+   */
+  readonly riskFactor?: number;
 }
 
 export interface Availability {
@@ -399,6 +406,10 @@ export function expectedAvailability(player: PlayerState, options: AvailabilityO
   const at = options.at;
   const rule = injuryRiskRule(options.injuryRisk);
   const durabilityPerPoint = durabilityPerPointRule(options.durabilityPerPoint);
+  const fixed = options.riskFactor;
+  if (fixed !== undefined && !(Number.isFinite(fixed) && fixed >= 0)) {
+    throw new RangeError(`expectedAvailability: riskFactor is a finite number 0 or more, not ${JSON.stringify(fixed)}`);
+  }
   // The spot path never reads his listed position: the spot passed, else his chart key, else none.
   const risk = rule === "spot"
     ? spotRisk(options.spot ?? (options.chart === undefined ? undefined : spotOf(options.chart, player.bio.id)))
@@ -442,7 +453,9 @@ export function expectedAvailability(player: PlayerState, options: AvailabilityO
     if (!f) {
       const aged: PlayerState = { ...player, bio: { ...player.bio, age: week.age } };
       const back: PastInjury[] = [{ kind: "recent", band: "SHORT", at: week.at, healed: week.at }];
-      f = [riskFactor(aged, undefined, week.at, rules, rule, durabilityPerPoint), riskFactor(aged, back, week.at, rules, rule, durabilityPerPoint)];
+      f = fixed !== undefined
+        ? [fixed, fixed * INJURY_RATES.recentReturn.factor]
+        : [riskFactor(aged, undefined, week.at, rules, rule, durabilityPerPoint), riskFactor(aged, back, week.at, rules, rule, durabilityPerPoint)];
       factors.set(week.age, f);
     }
     const [plain, recent] = f;
