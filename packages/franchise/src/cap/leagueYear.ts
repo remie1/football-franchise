@@ -36,7 +36,7 @@ import type { AgingOptions } from "../players/aging.js";
 import { capNumber, designatedIn, expireContract, isAfterJune1, liveIn, prorate, proration, releasePlayer, releaseRest, restructure, teamCapTotal, withCapHits } from "./money.js";
 import { BASE_CAP, CASH_FLOOR, MAX_PRORATION_YEARS, POST_JUNE_1_DESIGNATIONS, RFA_SEASONS, TAG_GROUP, type TenderLevel } from "./rules.js";
 import { ROOKIE_SCALE_2026 } from "./rookieScale2026.js";
-import { minimumContract, minimumSalary, tagContract, tagPrice, tenderPrice } from "./signings.js";
+import { minimumContract, minimumSalary, seasonDealYears, tagContract, tagPrice, tenderPrice } from "./signings.js";
 import { REAL_STRUCTURE, ageFactorAt, apyOf, firstYearShareFor, guaranteedShare, marketCurves, realStructure, valuePlayer, veteranContract, type MarketCurves, type PriceList } from "./value.js";
 import { helpOf, pointPriceAt, pushedOut, valueForMoney } from "./valueForMoney.js";
 import { seatFuture, type SeatOptions } from "./seatFuture.js";
@@ -1044,7 +1044,8 @@ function mostSpare(
 /**
  * A compliance check after the draft (still the top-51 count) and the day after cut-down day (every
  * deal counts from the regular season on). After cut-down, a team left short of its 53 fills up with
- * the best free agents on one-year minimum deals.
+ * the best free agents on minimum deals, through next season for a man in his first seasons
+ * (`seasonDealYears`, ADR-085).
  */
 function complianceCheck(
   people: LeaguePeople, ctx: DayStepContext, config: YearConfig, skillOf: (t: TeamId, p: LeaguePeople) => number,
@@ -1088,7 +1089,7 @@ function complianceCheck(
             roster = roster.filter((id) => String(id) !== String(spare.p.bio.id));
             freeAgents.push(spare.p.bio.id);
           }
-          const c = minimumContract({ player: pick.bio.id, team: t.id, season: year, signedAt: ctx.day, creditedSeasons: seasonsIn(pick, year), years: 1, capForSeason: config.cap });
+          const c = minimumContract({ player: pick.bio.id, team: t.id, season: year, signedAt: ctx.day, creditedSeasons: seasonsIn(pick, year), years: seasonDealYears(seasonsIn(pick, year)), capForSeason: config.cap });
           book.contracts.push(c);
           book.events.push(signedEvent(c));
           taken.add(String(pick.bio.id));
@@ -1101,7 +1102,7 @@ function complianceCheck(
         const pick = pool.filter((p) => !taken.has(String(p.bio.id)) && minimumSalary(year, seasonsIn(p, year), config.cap) <= room)
           .sort((a, b) => (judge(b) + 10 * needAt(b.bio.position, here, judge)) - (judge(a) + 10 * needAt(a.bio.position, here, judge)))[0];
         if (!pick) break;
-        const c = minimumContract({ player: pick.bio.id, team: t.id, season: year, signedAt: ctx.day, creditedSeasons: seasonsIn(pick, year), years: 1, capForSeason: config.cap });
+        const c = minimumContract({ player: pick.bio.id, team: t.id, season: year, signedAt: ctx.day, creditedSeasons: seasonsIn(pick, year), years: seasonDealYears(seasonsIn(pick, year)), capForSeason: config.cap });
         book.contracts.push(c);
         book.events.push(signedEvent(c));
         taken.add(String(pick.bio.id));

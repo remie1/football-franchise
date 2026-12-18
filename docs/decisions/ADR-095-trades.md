@@ -439,9 +439,13 @@ Trade decisions carry authority `GM` (Iron Rule 6). Owner's answers to step 6's 
   view of the user (ADR-084's `OVERRULED_GM`, within its weekly cap). One held deal with a team at a
   time; a held deal lapses after three days like any offer. This replaces "the user argues the stance"
   (the weekly argument of ADR-094 still runs).
+- **Talks that end (X6).** Every talk that ends with no trade, the user's and the computer teams',
+  is told (`TRADE_TALKS_ENDED`: no deal, a lowball, lapsed, the window closed, the coach's veto, voided
+  after the physicals), by the team that ended it when one did, and the user's are kept with how they
+  ended.
 - **Not yet.** The user's team makes no draft-day trades, in either seat, until the draft-day screen
   (the computer teams trade around it); conditional picks; the head coach lobbying the user about one
-  trade (ADR-094 §5's weekly argument stands in); the news of talks that end (X6).
+  trade (ADR-094 §5's weekly argument stands in).
 
 Text first; the trade screen comes with the UI phase.
 
@@ -450,8 +454,8 @@ Text first; the trade screen comes with the UI phase.
 Open talks, pending physicals and leaked findings are saved (X4), so a save made mid-talk reloads the
 same talk. Step 6a keeps the talks with the user's team in `LeaguePeople.trades`, saved as
 `world.trades`: open ones, and ended or finished ones for eight weeks, which is each GM's memory of the
-user (Q2 a). Who ended a talk and why needs X6 (§11). Until it is made, an ended talk is saved as ended
-without that, so the memory of lowballs starts afresh on load, while deals done still count.
+user (Q2 a). Each ended talk is saved with who ended it, why and when (X6, §11), so a GM's patience
+with the user carries over a save.
 
 ## 10. Build order
 
@@ -498,7 +502,37 @@ without that, so the memory of lowballs starts afresh on load, while deals done 
    made early, two seeds, two seasons each: the same output). 6b (the game host's Trades view and
    commands, a contracts petition) and 6c (the text screen) wait until the host runs a full league year
    (today it plays the games only).
-7. The many-season check against the counted figures above.
+7. The many-season check against the counted figures above. **Built** 2026-12-18: the trade check
+   (`calibration` `trade-check`: one line a season on the career check's walk, `--grade` against
+   `REAL_TRADES`, nflverse 2016-25, with the style comparison over seeds played as drawn and with every
+   style flipped), and the tuning it asked for:
+   - GMs keep their trade traits for life (`trades/traits.ts`); before, each season redrew them.
+   - The GM habits of §3.2 wired into a man's value (`trades/habits.ts`): risk aversion (a trait held
+     for life), faith in his own coaches, hot-seat pressure (ADR-094's `gmPressure`), sunk cost, the
+     coaching fix, the traditional GM's truer read of his own men's growth; the analytic GM reads his
+     playoff odds partly from points margin (measured on our engine: game sd 33.6, strength sd 8.3).
+   - The market: a depth floor (no trade leaves a team unable to field a lineup), the buyer weighs the
+     street's best man at the position, swaps, the open market's two reads of a pick (what giving it
+     costs, what taking it gives), a payer opens with his cheapest pick of the next draft (real one-man,
+     one-pick trades: 64% the next draft's), the least a team takes is a last-round pick of the draft
+     after next, 3.5 calls a deal (CHOSEN, tuned to the real trades with a player).
+   - Draft day: the team on the clock weighs its own man before moving down; no team sells its pick
+     for less than the open market pays (the Market chart, COUNTED); a pick sent back evens out this
+     draft's picks only.
+   - A crash the ten-season runs found: the street's minimum past the CBA's last season needs the cap.
+   The grade (`calibration/reports/trade-check.md`): 4 seeds of 10 seasons under the AB9 tuning's rules
+   with the growth curve, each played with the styles as drawn and flipped, and 2 seeds with the market off
+   as the baseline. 12 of the 14 counts land in the real range, among them trades a season 76.9 (real
+   85.3), trades with a player 60.1 (52.4) in every window, swaps 7.9 (7.3) and first-round picks traded
+   before the draft 10.9 (10.7). Two do not, both follow-ups: picks-only trades on draft day, 16.9 a draft
+   against 32.1 (short in rounds 2 to 7), and one man for picks alone, 42.9 a season against 26.4 (our
+   player trades never sent a pick back the other way). The two styles came out even on all five reads
+   (wins, playoff places, cap used, dead money, trade value got less given), so neither is the better GM.
+   **On by default** since the owner's answer (2026-12-18): every walk the command line starts (the cap,
+   career, trade, draft, mood, meeting and playing-time checks) plays the market with the classes made
+   two years early (`moneyFlags.ts` `withTradesOn`); `--no-trades` turns the market off and, with it,
+   `--no-classes-ahead` the early classes. A walk started from code or a test plays neither unless it
+   asks.
 8. News, rumors, fan demands (`narrative`).
 
 ## 11. Contracts edits (approved 2026-11-07 15:28Z, made)
@@ -517,16 +551,18 @@ Open keys with no edit: `pickCurve`, `futurePickDiscount`, `frontOfficeStyle`, `
   `DRAFT_BUZZ { draft, prospects: { player, position, from, to }[], needs: { team, positions }[] }`,
   the prospects seen as early picks with their projected range of overall picks, and the teams seen to
   need a position. A public read, not the truth. Needed by the quarterback ransom (§4c), step 5b.
-- **X6 (proposed 2026-12-18 12:40Z; waits for the owner's typed yes):** how a talk ended, so the GMs'
-  patience survives a save and the news can tell it: `TradeTalk.ended?: { by?: TeamId; reason:
-  "NO_DEAL" | "LOWBALL" | "EXPIRED" | "WINDOW_CLOSED" | "VETOED" | "VOIDED"; at: CalendarStamp }` and
-  an event `TRADE_TALKS_ENDED { talk, teams, by?, reason }`. It also answers §12's later item.
+- **X6 (proposed 2026-12-18 12:40Z; owner's typed yes 13:34Z, "yes to X6"; made):** how a talk ended,
+  so the GMs' patience survives a save and the news can tell it: `TradeTalk.ended?: { by?: TeamId;
+  reason: TradeTalkEndReason; at: CalendarStamp }` with `TradeTalkEndReason` = `"NO_DEAL" | "LOWBALL"
+  | "EXPIRED" | "WINDOW_CLOSED" | "VETOED" | "VOIDED"`, and an event `TRADE_TALKS_ENDED { talk, teams,
+  by?, reason }`. It answers §12's later item: the computer teams' talks that end with no trade are told
+  too.
 
 ## 12. Open questions and later items
 
 - **Later (owner, 2026-11-07 15:41Z):** a news event for talks that end without a deal (both walk
-  away, or the window closes). Not in X1; a small contracts petition when the news needs it. Proposed
-  as X6 (§11), 2026-12-18.
+  away, or the window closes). Not in X1; a small contracts petition when the news needs it. Made as
+  X6 (§11), 2026-12-18.
 
 
 None. W was ruled by the owner 2026-11-07 15:14Z: the newest draft opens when the draft starts (§4b).

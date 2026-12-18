@@ -1,6 +1,7 @@
 /** ADR-097 step 0: the report's words and numbers (pure; `main.ts` writes the files). */
 
 import { USAGE_GROUPS } from "../careers/groups.js";
+import { PLANNED_TRIM, type PlanCell, type PlanMeasure } from "./plan.js";
 import { AGE_BANDS, MARKS, marks, type AgeBand, type Cell, type Mark, type PlayingTime } from "./measure.js";
 
 /** The ADR's per-group per-game marks, read by the check only (ADR-097 §8). */
@@ -26,10 +27,12 @@ export interface PlayingTimeReport {
   readonly real: PlayingTime;
   readonly ours: PlayingTime | null;
   readonly marks: readonly Mark[] | null;
+  /** ADR-097 step 1: the weekly snap plan against our games; null unless the records held plan data. */
+  readonly plan: PlanMeasure | null;
 }
 
-export const buildReport = (meta: ReportMeta, real: PlayingTime, ours: PlayingTime | null): PlayingTimeReport => ({
-  meta, real, ours, marks: ours === null ? null : marks(real, ours),
+export const buildReport = (meta: ReportMeta, real: PlayingTime, ours: PlayingTime | null, plan: PlanMeasure | null = null): PlayingTimeReport => ({
+  meta, real, ours, marks: ours === null ? null : marks(real, ours), plan: ours === null ? null : plan,
 });
 
 const n0 = (x: number): string => x.toLocaleString("en-US");
@@ -101,8 +104,55 @@ export function renderMarkdown(r: PlayingTimeReport): string {
     const miss = r.marks.filter((m) => m.pass === false).length;
     L.push(`${r.marks.length - miss - r.marks.filter((m) => m.pass === null).length} of ${r.marks.length} marks pass, ${miss} miss.`, "");
   }
+  if (r.plan !== null && ours !== null) L.push(...planSection(r.plan, real, ours));
   L.push(`Mark tolerances: league per-game ${MARKS.perGameLeague * 100} points, each group ${MARKS.perGameGroup * 100}, trimmed ${MARKS.trimmed * 100}, benched ${MARKS.benched * 100}, backups' change at 30-32 ${MARKS.backupChange30 * 100}.`, "");
   return L.join("\n");
+}
+
+const num1 = (x: number | null): string => (x === null ? "-" : x.toFixed(1));
+const num2 = (x: number | null): string => (x === null ? "-" : x.toFixed(2));
+
+/** ADR-097 step 1's section: the plan the coaches would play, which no game uses yet. */
+function planSection(plan: PlanMeasure, real: PlayingTime, ours: PlayingTime): string[] {
+  const L: string[] = [];
+  L.push("## The weekly snap plan (ADR-097 step 1; no game uses it yet)", "");
+  L.push("The coaches' plan for each team, kept by the players' steps with `snapSharing` on, is each man's weekly snap count: the share of the snaps he would otherwise play that the coaches plan for him to keep (1 = never rested). Every man on the chart has one, and shares at a spot do not sum to anything; nobody's share is raised by another man's rest. The games above were played without it. A man's planned share of a game is the one in the plan in force that day (last week's), found at the spot of his listed position, else the first spot he appears in. Starters are as above (at least half his side's snaps in a season). A team's first game of a season has no plan yet and is left out.", "");
+  L.push(`Team-weeks watched: ${n0(plan.teamWeeks)}.`, "");
+  const cellsOf = (c: PlanCell, realCell: Cell, oursCell: Cell) => [
+    n0(c.starters), pct(c.planned), pct(c.followed), pct(c.today), pct(oursCell.perGame), pct(realCell.perGame), pct(c.unlisted),
+  ];
+  const head = ["Slice", "Starters", "Mean planned share", "If the games followed the plan (preview)", "Ours today (same men)", "Ours today (all starters)", "Real per game", "Games in no entry"];
+  const row = (label: string, c: PlanCell, rc: Cell, oc: Cell): string[] => {
+    const [n, planned, followed, today, allOurs, realPg, unlisted] = cellsOf(c, rc, oc);
+    return [label, n!, planned!, followed!, today!, allOurs!, realPg!, unlisted!];
+  };
+  L.push("### (a), (b) Planned share and the rough preview", "");
+  L.push("The preview is a rough one, not a result: \"if the games followed the plan\" multiplies each game's snaps by his planned share (his own snaps on his side in that game times his share, summed, over the sum of that game's busiest man's snaps on that side). A man in no entry counts share 1 (the plan does not rest him). It is rough because the engine (step 3) will also add in-game tiredness and bring in relief. Real per game is step 0's real side.", "");
+  const aHead = head;
+  const rows: string[][] = [row("All groups, all ages", plan.allAges, real.allAges, ours.allAges)];
+  for (const b of AGE_BANDS) rows.push(row(`All groups, ${b.label}`, plan.byBand[b.label], real.byBand[b.label], ours.byBand[b.label]));
+  for (const g of USAGE_GROUPS) {
+    rows.push(row(`${g}, all ages`, plan.allAgesByGroup[g]!, real.allAgesByGroup[g]!, ours.allAgesByGroup[g]!));
+    for (const b of AGE_BANDS) rows.push(row(`${g}, ${b.label}`, plan.byGroup[g]![b.label as AgeBand], real.byGroup[g]![b.label as AgeBand], ours.byGroup[g]![b.label as AgeBand]));
+  }
+  L.push(...table(aHead, rows), "");
+  L.push("### (c) Planned trims", "");
+  L.push(`Healthy starters (games of at least 75% of his team's) whose mean planned share is ${PLANNED_TRIM.from * 100}-${PLANNED_TRIM.to * 100}%. Planned trims, not like for like with the real season-to-season trims (those are one man's change from one season to the next; these are a plan's rest within a season). The real trimmed share is step 0's, for sight only.`, "");
+  const cRows: string[][] = [];
+  const cRow = (label: string, c: PlanCell, realTrim: number | null, oursTrim: number | null) => cRows.push([label, n0(c.healthy), pct(c.trimmed), pct(realTrim), pct(oursTrim)]);
+  for (const b of AGE_BANDS) cRow(b.label, plan.byBand[b.label], real.byBand[b.label].trimmed, ours.byBand[b.label].trimmed);
+  for (const g of USAGE_GROUPS) for (const b of AGE_BANDS) cRow(`${g}, ${b.label}`, plan.byGroup[g]![b.label as AgeBand], real.byGroup[g]![b.label as AgeBand].trimmed, ours.byGroup[g]![b.label as AgeBand].trimmed);
+  L.push(...table(["Band", "Healthy starters", "Planned trims (share)", "Real trimmed 5-25 (step 0)", "Ours trimmed 5-25 (step 0)"], cRows), "");
+  L.push("### (d) Situational men named per team-week", "");
+  L.push("Men named for passing downs or short yardage in a team's plan, counted once each by his group, per team-week.", "");
+  L.push(...table(["Group", "Named per team-week"], [...USAGE_GROUPS, "All"].map((g) => [g, num2(plan.namedPerTeamWeek[g] ?? null)])), "");
+  L.push("### (e) Starters' season-end contact tally", "");
+  L.push("Contests counted by the plan's contact tally at each season's end, over starters' seasons (the plan's guess, set from a one-season smoke run at about the 90th percentile of all starters' season-end tally).", "");
+  L.push(...table(["Group", "Starter seasons", "Median", "90th percentile"], [...USAGE_GROUPS, "All"].map((g) => {
+    const c = plan.contact[g];
+    return [g, n0(c?.n ?? 0), num1(c?.median ?? null), num1(c?.p90 ?? null)];
+  })), "");
+  return L;
 }
 
 export const renderJson = (r: PlayingTimeReport): string => JSON.stringify(r, null, 2) + "\n";

@@ -542,7 +542,7 @@ export function unsignedWaits(
 // --- signings, limbo -----------------------------------------------------------------------------
 
 /**
- * The season's one-year minimum deals (`CONTRACT_SIGNED` of kind MINIMUM), by the step that signed
+ * The season's minimum deals (`CONTRACT_SIGNED` of kind MINIMUM), by the step that signed
  * them: the players' week step's (`EMERGENCY_STEP`) are emergency signings; any other step's are the
  * league year's bargain deals; those no step emitted are the year turn's reserve/future deals for
  * last year's practice squads. `byStep` counts every signing of any kind by step (`turn` for the

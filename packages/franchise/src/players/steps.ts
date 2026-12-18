@@ -32,7 +32,7 @@ import {
   type CalendarPhase, type FranchiseEvent, type GameParticipation, type LeagueRules, type PlayerId, type PlayerState, type Position, type SeasonState,
   type StaffState, type Team, type TeamId,
 } from "@ff/contracts";
-import { minimumContract, minimumSalary } from "../cap/signings.js";
+import { minimumContract, minimumSalary, seasonDealYears } from "../cap/signings.js";
 import { flatCap, release, type CapForSeason } from "../draft/money.js";
 import { WANTED } from "../draft/board.js";
 import type { DayStep, DayStepContext, LeaguePeople } from "../season/people.js";
@@ -40,6 +40,7 @@ import { currentJob, seatOf } from "../staff/world.js";
 import { nextDay } from "../calendar/clock.js";
 import { ABILITY_FOLLOWS, abilityRules, agingSwitches, chartSpots, weekSide, type AgingOptions, type AgingRule } from "./aging.js";
 import { depthChartWeek, readBlur } from "./depthChart.js";
+import { snapPlanWeek } from "./snapPlan.js";
 import { PRACTICE_PHASES, developmentWeek } from "./development.js";
 import { durabilityPerPointRule, gameInjuries, healWeek, isAvailable, weekInjuries } from "./injuries.js";
 import { addToInjuryRecord, keepInjuryRecordRule } from "./injuryRecord.js";
@@ -155,7 +156,13 @@ export interface PlayerStepsConfig extends AgingOptions {
    */
   readonly lineupHopes?: boolean;
   /**
-   * The cap by season, for the emergency signings' one-year minimums (ADR-085's forecast), as the
+   * ADR-097 step 1: after each week's chart, plan every team's snap shares (`snapPlan.ts`) and keep the
+   * plan in `PlayerMemory.snapPlans`. Computed and reported only: nothing in the game reads it. Off by
+   * default; recorded in the switches only when true, so a save at the defaults is main's to the byte.
+   */
+  readonly snapSharing?: boolean;
+  /**
+   * The cap by season, for the emergency signings' minimums (ADR-085's forecast), as the
    * draft's `cap` prices its deals. Default: flat at the rules' cap, as the draft's default is. Up to
    * the CBA's last season (2030) the minimum is the CBA's table and the cap changes nothing; past it,
    * the table grows with the cap, so a league that signs players then needs one. `runSeason` gives
@@ -319,8 +326,8 @@ export function playerWeeks(people: LeaguePeople, ctx: DayStepContext, reports: 
 
 /**
  * Next man up (§5.3), a stopgap until the cap thread's injured reserve and street signings: before the
- * next game, a team that cannot field a side fills the spot it cannot fill, on a one-year minimum
- * deal: from its own practice squad first (`Team.practiceSquad`, ADR-086 C4), as real teams do, and
+ * next game, a team that cannot field a side fills the spot it cannot fill, on a minimum deal (through
+ * next season for a man in his first seasons, `seasonDealYears`, ADR-085): from its own practice squad first (`Team.practiceSquad`, ADR-086 C4), as real teams do, and
  * only when nobody there is fit, with the free agent who best fits. In either pool one who plays
  * that position is preferred; failing that, the best overall at it, listed there from now on. For a
  * kicker, punter or long snapper, a specialist off the street comes before a squad player of
@@ -329,7 +336,7 @@ export function playerWeeks(people: LeaguePeople, ctx: DayStepContext, reports: 
  * the true ratings (§7). A call-up leaves the practice squad for the roster and the position's depth
  * chart, and is a `CONTRACT_SIGNED` like a street signing (a squad player called up signs a standard
  * deal); a team with no practice squad signs from the street exactly as before. Where a contract book
- * is kept, each signing adds his one-year minimum to it, priced by `cap` (default: flat at `rules`'
+ * is kept, each signing adds his minimum to it, priced by `cap` (default: flat at `rules`'
  * cap, as the draft's deals are; it moves the price only past the CBA's last season), and a call-up
  * also ends his live practice-squad deal with that team at the call-up day (reason `EXPIRED`: no dead
  * money, since a squad deal has no bonus, and no event of its own, the `CONTRACT_SIGNED` tells it),
@@ -399,7 +406,9 @@ export function emergencySignings(
       if (calledUp) t = { ...t, practiceSquad: t.practiceSquad!.filter((id) => id !== pick.bio.id) };
       else freeAgents = freeAgents.filter((id) => id !== pick.bio.id);
       t = { ...t, roster: [...t.roster, pick.bio.id], depthChart: { ...t.depthChart, [position]: [...(t.depthChart[position] ?? []), pick.bio.id] } };
-      events.push({ type: "CONTRACT_SIGNED", payload: { player: pick.bio.id, team: t.id, kind: "MINIMUM", years: 1 } });
+      // A minimum deal that runs through next season when his team would hold his rights then (ADR-085).
+      const years = seasonDealYears(pick.bio.creditedSeasons ?? 0);
+      events.push({ type: "CONTRACT_SIGNED", payload: { player: pick.bio.id, team: t.id, kind: "MINIMUM", years } });
       if (calledUp && contracts) {
         // His squad deal ends at the call-up (ADR-087 §11): EXPIRED, so no charge (it has no bonus) and no event.
         const i = contracts.findIndex((c) =>
@@ -407,7 +416,7 @@ export function emergencySignings(
         if (i >= 0) contracts[i] = { ...contracts[i]!, ended: { at, reason: "EXPIRED" } };
       }
       contracts?.push(minimumContract({
-        player: pick.bio.id, team: t.id, season: at.season, signedAt: at, creditedSeasons: pick.bio.creditedSeasons ?? 0, years: 1, capForSeason: cap,
+        player: pick.bio.id, team: t.id, season: at.season, signedAt: at, creditedSeasons: pick.bio.creditedSeasons ?? 0, years, capForSeason: cap,
       }));
     }
   });
@@ -558,6 +567,11 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
   const letGoStop = config.letGoStop === true;
   if (config.hurtRetire === true && retirement !== "choice") throw new RangeError('hurtRetire needs retirement: "choice"');
   const hurtRetire = config.hurtRetire === true;
+  // ADR-097 step 1: checked here too (a value it does not take throws), recorded only as true.
+  if (config.snapSharing !== undefined && typeof config.snapSharing !== "boolean") {
+    throw new RangeError(`snapSharing is true or false, not ${JSON.stringify(config.snapSharing)}`);
+  }
+  const snapSharing = config.snapSharing === true;
   const switches = {
     development, injuries, ...agingSwitches(config, development), ...(injuryRisk === "spot" ? { injuryRisk } : {}),
     ...(healingByAge ? {} : { healingByAge: false }), ...(perContact > 0 ? { perContact } : {}),
@@ -565,6 +579,7 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
     ...(keepRecord ? { keepInjuryRecord: true } : {}),
     ...(retirement === "choice" ? { retirement } : {}), ...(freeAgentsRetire ? { freeAgentsRetire } : {}),
     ...(letGoStop ? { letGoStop } : {}), ...(hurtRetire ? { hurtRetire } : {}),
+    ...(snapSharing ? { snapSharing } : {}),
   };
   // What the spot path's injury steps take beyond the charts (AB6): the healing switch, only when off.
   const spotRules = healingByAge ? {} : { healingByAge: false };
@@ -575,11 +590,19 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
     id: `${PLAYER_STEP_PREFIX}week`,
     run: (people, ctx) => {
       const weekEnd = ctx.day.day === 7;
-      if (!weekEnd && (!injuries || ctx.games.length === 0)) return undefined;
+      if (!weekEnd && !((injuries || snapSharing) && ctx.games.length > 0)) return undefined;
       const held: PlayerMemory = people.playerMemory ?? emptyMemory();
       // AB8: the week's regular-season starts, read off the charts the games were played from (before this week's rebuild).
       const memory: PlayerMemory = retirement === "choice" && weekEnd ? countStarts(held, ctx.day, people.teams, ctx.games) : held;
       const reports = participationOf(ctx.games);
+      // ADR-097 step 1 (§4.4): this season's contact, for the snap plan's wear term; a new season starts it empty.
+      // Counted on every day with games (the game day is the week's last, preseason and playoffs included).
+      const snapPlanContact = snapSharing
+        ? {
+          season: ctx.day.season,
+          contact: addContact(held.snapPlanContact?.season === ctx.day.season ? held.snapPlanContact.contact : undefined, reports),
+        }
+        : undefined;
       const weeks = weekEnd ? playerWeeks(people, ctx, reports, aging) : new Map<string, PlayerWeek>();
       const events: FranchiseEvent[] = [];
       let players = people.players;
@@ -603,7 +626,9 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
         }
       }
       // The memory as the injury steps leave it: their history, and the injury record where one is kept.
-      const injured = (m: PlayerMemory): PlayerMemory => ({ ...m, injuries: history, ...(injuryRecord === undefined ? {} : { injuryRecord }) });
+      const injured = (m: PlayerMemory): PlayerMemory => ({
+        ...m, injuries: history, ...(injuryRecord === undefined ? {} : { injuryRecord }), ...(snapPlanContact === undefined ? {} : { snapPlanContact }),
+      });
       if (!weekEnd) return { people: { ...people, players, playerMemory: { ...injured(memory), switches } }, events };
 
       if (injuries) {
@@ -654,7 +679,17 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
         ...(config.ownerTeam ? { ownerTeam: config.ownerTeam } : {}),
       });
       events.push(...depth.events);
-      let next: LeaguePeople = { ...moved, teams: depth.teams, players: depth.players, playerMemory: { ...depth.memory, switches } };
+      // ADR-097 step 1: the week's snap plans, from the chart just set; replaced each week, never read by the game.
+      const snapPlans = snapSharing
+        ? snapPlanWeek({
+          at: ctx.day, seed: ctx.seed, teams: depth.teams, players: depth.players, memory: depth.memory,
+          ...(moved.staff ? { staff: moved.staff } : {}), ...(config.ownerTeam ? { ownerTeam: config.ownerTeam } : {}),
+        })
+        : undefined;
+      let next: LeaguePeople = {
+        ...moved, teams: depth.teams, players: depth.players,
+        playerMemory: { ...depth.memory, switches, ...(snapPlans ? { snapPlans } : {}), ...(snapPlanContact ? { snapPlanContact } : {}) },
+      };
       if (config.unfilled && !config.rosterMoves) {
         const signed = emergencySignings(next, ctx.day, config.unfilled, {
           seed: ctx.seed, playing: teamsPlayingNextWeek(ctx, next.teams), rules: ctx.rules, ...(config.cap ? { cap: config.cap } : {}),

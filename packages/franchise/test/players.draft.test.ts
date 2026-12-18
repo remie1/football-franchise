@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { compareStamps, stampToString, type CalendarStamp, type PlayerContract, type PlayerState, type Position, type Team } from "@ff/contracts";
-import { runSeason, type DayStep } from "../src/index.js";
+import { runSeason, seasonDealYears, type DayStep } from "../src/index.js";
 import { WANTED } from "../src/draft/board.js";
 import { PLAYER_STEP_PREFIX } from "../src/players/steps.js";
 import { POSITIONS, SEASON, league, makeClass, rate, resolve, startingPeople } from "./playersWorld.js";
@@ -96,11 +96,15 @@ describe("the players' call-ups in a league with the draft, two seasons (ADR-087
     expect(broken).toEqual([]);
   });
 
-  it("ends each called-up man's practice-squad deal with that team on his call-up day, EXPIRED, beside a one-year minimum with it live through the season's games", () => {
-    // The book as the games left it, not `two.people`'s: that is after the year turn, and his minimum
-    // covers this season only, so ending it once the season is over is the turn's to do, not the call-up's.
+  it("ends each called-up man's practice-squad deal with that team on his call-up day, EXPIRED, beside a minimum with it live through the season's games, through next season for a man in his first seasons", () => {
+    // The book as the games left it, not `two.people`'s: that is after the year turn, where a minimum that
+    // covers this season only ends, which is the turn's to do, not the call-up's. A man with fewer than three
+    // credited seasons (as the season began: they change only at the year turn) gets one through next season
+    // (ADR-085, `seasonDealYears`); most squad men here are rookies, so most deals run two seasons.
     expect(afterGames).toBeDefined();
     const book = afterGames!;
+    const credited = new Map(one.people!.players.map((p) => [String(p.bio.id), p.bio.creditedSeasons ?? 0]));
+    let young = 0;
     for (const s of calledUp) {
       const his = book.filter((c) => String(c.player) === String(s.player) && String(c.team) === String(s.team));
       const squad = his.filter((c) => c.kind === "PRACTICE_SQUAD");
@@ -108,9 +112,13 @@ describe("the players' call-ups in a league with the draft, two seasons (ADR-087
       expect(squad[0]!.ended).toEqual({ at: s.at, reason: "EXPIRED" });
       const minimum = his.filter((c) => c.kind === "MINIMUM" && compareStamps(c.signedAt, s.at) === 0);
       expect(minimum, String(s.player)).toHaveLength(1);
-      expect(minimum[0]!.years.map((y) => y.season)).toEqual([SEASON + 1]);
+      expect(credited.has(String(s.player)), String(s.player)).toBe(true);
+      const years = seasonDealYears(credited.get(String(s.player))!);
+      if (years > 1) young++;
+      expect(minimum[0]!.years.map((y) => y.season)).toEqual(Array.from({ length: years }, (_, k) => SEASON + 1 + k));
       expect(minimum[0]!.ended).toBeUndefined();
     }
+    expect(young).toBeGreaterThan(0);
   });
 
   it("is the same two seasons for the same seed, call-ups and all", () => {

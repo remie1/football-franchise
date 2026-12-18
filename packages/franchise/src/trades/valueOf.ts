@@ -22,7 +22,7 @@ import type { Rate } from "../draft/board.js";
 import { liveContract } from "../draft/money.js";
 import type { LeaguePeople } from "../season/people.js";
 import { tradePlayer } from "./money.js";
-import { netSurplus, type SeasonAhead, type SurplusInput } from "./playerValue.js";
+import { netSurplus, styleRead, type SeasonAhead, type SurplusInput } from "./playerValue.js";
 
 /** What the league looks like to the valuing team today. */
 export interface TradeValueContext {
@@ -44,8 +44,14 @@ const NO_TEAM = "__trade-value__" as TeamId;
  * The seasons `team` would have him: this one first, as many as it looks ahead (its direction's years,
  * one more for a man who would be a backup there, three at most) and his deal covers. Empty for a man
  * with no live deal.
+ *
+ * With `read` (step 7), the GM's read of the man's later seasons leans by his style (§3.3,
+ * `styleRead`): a traditional GM reads a share of the man's own hidden curve beyond the typical man's
+ * (`AheadView.curveGapAt`), more for his own men. Absent, the typical man's read, as before.
  */
-export function seasonsAheadFor(team: TeamId, p: PlayerState, ctx: TradeValueContext, backup = false): SeasonAhead[] {
+export function seasonsAheadFor(
+  team: TeamId, p: PlayerState, ctx: TradeValueContext, backup = false, read?: { readonly style: number; readonly own: boolean },
+): SeasonAhead[] {
   const c = liveContract(ctx.people.contracts ?? [], p.bio.id, ctx.at);
   if (!c) return [];
   const received = tradePlayer(c, NO_TEAM, ctx.at, ctx.rules ?? DEFAULT_LEAGUE_RULES).received;
@@ -59,8 +65,13 @@ export function seasonsAheadFor(team: TeamId, p: PlayerState, ctx: TradeValueCon
   const byId = new Map(ctx.people.players.map((x) => [String(x.bio.id), x]));
   const here = roster.map((r) => byId.get(String(r))).filter((x): x is PlayerState => x !== undefined && String(x.bio.id) !== id && x.bio.position === p.bio.position).map(rate);
   const curve = ctx.curves.get(TAG_GROUP[p.bio.position]);
+  const changeAt = (k: number): number => {
+    const typical = ctx.view.changeAt(team, p, k);
+    const gap = read && ctx.view.curveGapAt ? ctx.view.curveGapAt(p, k) : 0;
+    return gap === 0 ? typical : styleRead({ typicalChange: typical, ownCurveChange: typical + gap, own: read!.own, style: read!.style });
+  };
   return years.slice(0, Math.max(1, horizon)).map((y, k) => ({
-    help: helpOf({ position: p.bio.position, here, grade: today + (k > 0 ? ctx.view.changeAt(team, p, k) : 0), curve }),
+    help: helpOf({ position: p.bio.position, here, grade: today + (k > 0 ? changeAt(k) : 0), curve }),
     cost: capNumber(y),
   }));
 }

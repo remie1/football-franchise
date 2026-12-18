@@ -1,6 +1,6 @@
 {
   "meta": {
-    "measuredOn": "2026-12-16",
+    "measuredOn": "2026-12-18",
     "realSeasons": [
       2013,
       2014,
@@ -20,7 +20,7 @@
       "snapRows": 285080
     },
     "sim": {
-      "build": "ca046b4c4961813d",
+      "build": "9cccd9b4e2a052cd",
       "arm": "both",
       "aging": "default",
       "seasons": 6,
@@ -542,493 +542,493 @@
   "ours": {
     "byBand": {
       "25-27": {
-        "starters": 5798,
-        "perGame": 0.953218052384569,
-        "games": 0.8414564860094119,
-        "followed": 4283,
-        "change": -0.19254298689994795,
-        "fromGames": -0.15428295146420076,
-        "fromPerGame": -0.03854352474532532,
-        "healthy": 1808,
-        "benched": 0.07798672566371681,
-        "trimmed": 0.06581858407079647,
-        "backups": 4011,
-        "backupChange": 0.21347780472165054
+        "starters": 5704,
+        "perGame": 0.951923155607553,
+        "games": 0.8402875175315935,
+        "followed": 4253,
+        "change": -0.19784268014635178,
+        "fromGames": -0.16065952668484856,
+        "fromPerGame": -0.0373742782178903,
+        "healthy": 1791,
+        "benched": 0.07593523171412618,
+        "trimmed": 0.06253489670575098,
+        "backups": 4071,
+        "backupChange": 0.20359835457800896
       },
       "30-32": {
-        "starters": 2980,
-        "perGame": 0.9720327499499934,
-        "games": 0.8395775759968546,
-        "followed": 1837,
-        "change": -0.19020941045010895,
-        "fromGames": -0.15851521979307795,
-        "fromPerGame": -0.031796243402265174,
-        "healthy": 757,
-        "benched": 0.052840158520475564,
-        "trimmed": 0.036988110964332896,
-        "backups": 1030,
-        "backupChange": 0.24727039953978577
+        "starters": 2993,
+        "perGame": 0.9706379934608498,
+        "games": 0.8314105461763888,
+        "followed": 1874,
+        "change": -0.18653058010237045,
+        "fromGames": -0.1544550044683569,
+        "fromPerGame": -0.03214161914242564,
+        "healthy": 748,
+        "benched": 0.05614973262032086,
+        "trimmed": 0.03877005347593583,
+        "backups": 1033,
+        "backupChange": 0.22909992027993328
       }
     },
     "byGroup": {
       "QB": {
         "25-27": {
-          "starters": 165,
+          "starters": 168,
           "perGame": 1,
-          "games": 0.8352941176470586,
+          "games": 0.8224789915966381,
           "followed": 123,
-          "change": -0.22031403156728985,
-          "fromGames": -0.2214251554280248,
+          "change": -0.20854918217348473,
+          "fromGames": -0.20803443328550936,
           "fromPerGame": 0,
-          "healthy": 51,
+          "healthy": 48,
           "benched": 0,
           "trimmed": 0,
-          "backups": 104,
-          "backupChange": 0.2352093430663772
+          "backups": 111,
+          "backupChange": 0.23384245000158269
         },
         "30-32": {
-          "starters": 182,
+          "starters": 195,
           "perGame": 1,
-          "games": 0.8261150614091781,
-          "followed": 127,
-          "change": -0.14786548575978306,
-          "fromGames": -0.14960629921259844,
+          "games": 0.8313725490196064,
+          "followed": 136,
+          "change": -0.20946097857907955,
+          "fromGames": -0.20977508650519033,
           "fromPerGame": 0,
           "healthy": 46,
           "benched": 0,
           "trimmed": 0,
-          "backups": 62,
-          "backupChange": 0.2529648409069069
+          "backups": 59,
+          "backupChange": 0.2580779176631362
         }
       },
       "RB": {
         "25-27": {
-          "starters": 330,
-          "perGame": 0.9721851886238224,
-          "games": 0.791800356506238,
-          "followed": 238,
-          "change": -0.22830557680664018,
-          "fromGames": -0.1975216272455519,
-          "fromPerGame": -0.0303260847114394,
-          "healthy": 57,
-          "benched": 0.03508771929824561,
-          "trimmed": 0.017543859649122806,
-          "backups": 416,
-          "backupChange": 0.13879407081108666
+          "starters": 310,
+          "perGame": 0.9764211352492559,
+          "games": 0.7901328273244773,
+          "followed": 227,
+          "change": -0.2603281867314231,
+          "fromGames": -0.21795862499892912,
+          "fromPerGame": -0.04215098412320513,
+          "healthy": 59,
+          "benched": 0.06779661016949153,
+          "trimmed": 0.01694915254237288,
+          "backups": 434,
+          "backupChange": 0.1258318374754438
         },
         "30-32": {
-          "starters": 93,
-          "perGame": 0.9780485032103002,
-          "games": 0.7628083491461097,
-          "followed": 40,
-          "change": -0.16192523886624569,
-          "fromGames": -0.12415535498604642,
-          "fromPerGame": -0.03839770642063831,
-          "healthy": 9,
-          "benched": 0.2222222222222222,
+          "starters": 88,
+          "perGame": 0.983179304447516,
+          "games": 0.7560160427807485,
+          "followed": 38,
+          "change": -0.2594652768363226,
+          "fromGames": -0.24117252171418324,
+          "fromPerGame": -0.021058831329828526,
+          "healthy": 3,
+          "benched": 0.3333333333333333,
           "trimmed": 0,
-          "backups": 87,
-          "backupChange": 0.07425511638161297
+          "backups": 86,
+          "backupChange": 0.06847904122189516
         }
       },
       "WR": {
         "25-27": {
-          "starters": 834,
-          "perGame": 0.8671796510365307,
-          "games": 0.8705035971223021,
-          "followed": 671,
-          "change": -0.17316313777538356,
-          "fromGames": -0.10207768296070027,
-          "fromPerGame": -0.07127397719828776,
-          "healthy": 340,
-          "benched": 0.16470588235294117,
-          "trimmed": 0.09705882352941177,
-          "backups": 711,
-          "backupChange": 0.17357692601459054
+          "starters": 850,
+          "perGame": 0.8567644133619181,
+          "games": 0.8690657439446384,
+          "followed": 684,
+          "change": -0.17082337011499524,
+          "fromGames": -0.10880664684355511,
+          "fromPerGame": -0.06195852885369621,
+          "healthy": 338,
+          "benched": 0.1301775147928994,
+          "trimmed": 0.13313609467455623,
+          "backups": 698,
+          "backupChange": 0.17282872797734097
         },
         "30-32": {
-          "starters": 245,
-          "perGame": 0.8877691128007293,
-          "games": 0.836974789915965,
-          "followed": 123,
-          "change": -0.19142006718818033,
-          "fromGames": -0.11142154372732807,
-          "fromPerGame": -0.07986466774315111,
+          "starters": 247,
+          "perGame": 0.8821421165227424,
+          "games": 0.8447249345082145,
+          "followed": 114,
+          "change": -0.1640168499456512,
+          "fromGames": -0.11289418358301048,
+          "fromPerGame": -0.05249656013761066,
           "healthy": 45,
-          "benched": 0.17777777777777778,
-          "trimmed": 0.022222222222222223,
-          "backups": 67,
-          "backupChange": 0.2091326265155551
+          "benched": 0.08888888888888889,
+          "trimmed": 0.06666666666666667,
+          "backups": 59,
+          "backupChange": 0.25337461814858414
         }
       },
       "TE": {
         "25-27": {
-          "starters": 270,
-          "perGame": 0.8502502668644141,
-          "games": 0.9032679738562079,
-          "followed": 216,
-          "change": -0.18881796679783155,
-          "fromGames": -0.08517151152249977,
-          "fromPerGame": -0.10418312482627619,
-          "healthy": 129,
-          "benched": 0.21705426356589147,
-          "trimmed": 0.10852713178294573,
-          "backups": 359,
-          "backupChange": 0.1425118006762105
+          "starters": 254,
+          "perGame": 0.8393924102362698,
+          "games": 0.9062065771190356,
+          "followed": 209,
+          "change": -0.19180937236865248,
+          "fromGames": -0.09324977072976462,
+          "fromPerGame": -0.09919119411614612,
+          "healthy": 125,
+          "benched": 0.2,
+          "trimmed": 0.088,
+          "backups": 384,
+          "backupChange": 0.1434603848709149
         },
         "30-32": {
-          "starters": 164,
-          "perGame": 0.8814322060708273,
-          "games": 0.8794835007173595,
-          "followed": 101,
-          "change": -0.21881103237340305,
-          "fromGames": -0.1229072452421429,
-          "fromPerGame": -0.0960001441795007,
-          "healthy": 51,
-          "benched": 0.11764705882352941,
-          "trimmed": 0.09803921568627451,
-          "backups": 95,
-          "backupChange": 0.14166025706719945
+          "starters": 183,
+          "perGame": 0.8605563488380255,
+          "games": 0.8659594985535185,
+          "followed": 102,
+          "change": -0.21105048005462845,
+          "fromGames": -0.10670116595096875,
+          "fromPerGame": -0.104426313760738,
+          "healthy": 46,
+          "benched": 0.2608695652173913,
+          "trimmed": 0.17391304347826086,
+          "backups": 83,
+          "backupChange": 0.14682202146900478
         }
       },
       "OL": {
         "25-27": {
-          "starters": 1249,
+          "starters": 1218,
           "perGame": 1,
-          "games": 0.826449394809968,
-          "followed": 901,
-          "change": -0.1643900711147646,
-          "fromGames": -0.1646536528040738,
+          "games": 0.8196657973534262,
+          "followed": 865,
+          "change": -0.1747992676959451,
+          "fromGames": -0.17511050663039812,
           "fromPerGame": 0,
-          "healthy": 352,
+          "healthy": 328,
           "benched": 0,
           "trimmed": 0,
-          "backups": 578,
-          "backupChange": 0.27476239760466564
+          "backups": 584,
+          "backupChange": 0.27888336827883187
         },
         "30-32": {
-          "starters": 756,
+          "starters": 743,
           "perGame": 1,
-          "games": 0.8418923124805464,
-          "followed": 492,
-          "change": -0.20518735135730867,
-          "fromGames": -0.20516499282639894,
+          "games": 0.8285963106642366,
+          "followed": 503,
+          "change": -0.15643839491370395,
+          "fromGames": -0.15623903637001513,
           "fromPerGame": 0,
-          "healthy": 187,
+          "healthy": 203,
           "benched": 0,
           "trimmed": 0,
-          "backups": 214,
-          "backupChange": 0.3416901555839484
+          "backups": 230,
+          "backupChange": 0.29898445466835766
         }
       },
       "EDGE": {
         "25-27": {
-          "starters": 771,
-          "perGame": 0.9640022870586725,
-          "games": 0.8416876478217736,
-          "followed": 575,
-          "change": -0.20816465865357384,
-          "fromGames": -0.14516896116605785,
-          "fromPerGame": -0.06384787568400332,
-          "healthy": 265,
-          "benched": 0.12830188679245283,
-          "trimmed": 0.045283018867924525,
-          "backups": 529,
-          "backupChange": 0.22045679544532043
+          "starters": 719,
+          "perGame": 0.9655927427752836,
+          "games": 0.8482369303771561,
+          "followed": 536,
+          "change": -0.23439988381741322,
+          "fromGames": -0.17209585276669428,
+          "fromPerGame": -0.06293466584936762,
+          "healthy": 252,
+          "benched": 0.13095238095238096,
+          "trimmed": 0.04365079365079365,
+          "backups": 563,
+          "backupChange": 0.20880830939287726
         },
         "30-32": {
-          "starters": 450,
-          "perGame": 0.9686951567330694,
-          "games": 0.8504575163398652,
-          "followed": 297,
-          "change": -0.22130398787326455,
-          "fromGames": -0.14730178729103854,
-          "fromPerGame": -0.07393337507687829,
-          "healthy": 132,
-          "benched": 0.1590909090909091,
-          "trimmed": 0.007575757575757576,
-          "backups": 180,
-          "backupChange": 0.25352140608567103
+          "starters": 490,
+          "perGame": 0.9708725134851469,
+          "games": 0.8350540216086386,
+          "followed": 333,
+          "change": -0.22049966614267538,
+          "fromGames": -0.12748241425028795,
+          "fromPerGame": -0.09363834607761237,
+          "healthy": 153,
+          "benched": 0.1503267973856209,
+          "trimmed": 0.013071895424836602,
+          "backups": 187,
+          "backupChange": 0.2360595758573294
         }
       },
       "IDL": {
         "25-27": {
-          "starters": 527,
-          "perGame": 0.9990728343413522,
-          "games": 0.815269561334966,
-          "followed": 355,
-          "change": -0.21277749304194685,
-          "fromGames": -0.20584181303654528,
-          "fromPerGame": -0.006724173064027321,
-          "healthy": 108,
+          "starters": 523,
+          "perGame": 0.9989189833481092,
+          "games": 0.8153188617703251,
+          "followed": 376,
+          "change": -0.1954074006031445,
+          "fromGames": -0.19180507840487063,
+          "fromPerGame": -0.003505583031811255,
+          "healthy": 121,
           "benched": 0,
           "trimmed": 0,
-          "backups": 315,
-          "backupChange": 0.2332700809013494
+          "backups": 297,
+          "backupChange": 0.20450659331962914
         },
         "30-32": {
-          "starters": 247,
-          "perGame": 0.9994719239570499,
-          "games": 0.8368659204572502,
-          "followed": 162,
-          "change": -0.15993827450230325,
-          "fromGames": -0.14782116848760682,
-          "fromPerGame": -0.012932206401947737,
-          "healthy": 71,
+          "starters": 233,
+          "perGame": 0.9990124660645617,
+          "games": 0.8260540267609177,
+          "followed": 164,
+          "change": -0.18929268999624504,
+          "fromGames": -0.17983771212659924,
+          "fromPerGame": -0.009476019837171272,
+          "healthy": 66,
           "benched": 0,
           "trimmed": 0,
-          "backups": 108,
-          "backupChange": 0.19798627664476098
+          "backups": 125,
+          "backupChange": 0.1656745633919187
         }
       },
       "LB": {
         "25-27": {
-          "starters": 270,
-          "perGame": 0.9964550706510295,
-          "games": 0.8222222222222215,
-          "followed": 160,
-          "change": -0.2574854651772226,
-          "fromGames": -0.22055685786501403,
-          "fromPerGame": -0.03593750035321899,
-          "healthy": 60,
+          "starters": 281,
+          "perGame": 0.9938880609275617,
+          "games": 0.8432070337031595,
+          "followed": 170,
+          "change": -0.24797347496991665,
+          "fromGames": -0.22279592840915485,
+          "fromPerGame": -0.025392494822289207,
+          "healthy": 65,
           "benched": 0,
           "trimmed": 0,
-          "backups": 154,
-          "backupChange": 0.23162071937533318
+          "backups": 151,
+          "backupChange": 0.20009732072668626
         },
         "30-32": {
-          "starters": 122,
-          "perGame": 1,
-          "games": 0.8548698167791702,
-          "followed": 70,
-          "change": -0.14755681376084068,
-          "fromGames": -0.13947298919567827,
-          "fromPerGame": -0.006604561824729891,
-          "healthy": 32,
+          "starters": 104,
+          "perGame": 0.9992371732087697,
+          "games": 0.8399321266968323,
+          "followed": 63,
+          "change": -0.18227794993869567,
+          "fromGames": -0.15110769082499373,
+          "fromPerGame": -0.032402115615139566,
+          "healthy": 30,
           "benched": 0,
           "trimmed": 0,
-          "backups": 49,
-          "backupChange": 0.2419516909911945
+          "backups": 33,
+          "backupChange": 0.2203234753076861
         }
       },
       "CB": {
         "25-27": {
-          "starters": 876,
-          "perGame": 0.910695029939862,
-          "games": 0.8693258125167901,
-          "followed": 687,
-          "change": -0.18653586391800794,
-          "fromGames": -0.13146703499142337,
-          "fromPerGame": -0.05574050216644062,
-          "healthy": 325,
-          "benched": 0.06461538461538462,
-          "trimmed": 0.1753846153846154,
-          "backups": 512,
-          "backupChange": 0.24658489385880414
+          "starters": 868,
+          "perGame": 0.9136930043717729,
+          "games": 0.8664949850908124,
+          "followed": 690,
+          "change": -0.18961874446556137,
+          "fromGames": -0.1286338444129461,
+          "fromPerGame": -0.06130936406760118,
+          "healthy": 321,
+          "benched": 0.09345794392523364,
+          "trimmed": 0.13395638629283488,
+          "backups": 531,
+          "backupChange": 0.22272154906214983
         },
         "30-32": {
-          "starters": 395,
-          "perGame": 0.9520519020463193,
-          "games": 0.8452717795979117,
-          "followed": 236,
-          "change": -0.16325321297708575,
-          "fromGames": -0.11834135199673468,
-          "fromPerGame": -0.044233318150560856,
-          "healthy": 118,
-          "benched": 0.025423728813559324,
-          "trimmed": 0.17796610169491525,
-          "backups": 81,
-          "backupChange": 0.32401250595337927
+          "starters": 389,
+          "perGame": 0.9579962283976361,
+          "games": 0.8336609708150584,
+          "followed": 224,
+          "change": -0.15266053833947274,
+          "fromGames": -0.11924732621273405,
+          "fromPerGame": -0.03266423948085179,
+          "healthy": 92,
+          "benched": 0.021739130434782608,
+          "trimmed": 0.17391304347826086,
+          "backups": 72,
+          "backupChange": 0.2795444268482371
         }
       },
       "S": {
         "25-27": {
-          "starters": 506,
-          "perGame": 0.9932270595628039,
-          "games": 0.8209718670076687,
-          "followed": 357,
-          "change": -0.20603685625764742,
-          "fromGames": -0.19370134507326847,
-          "fromPerGame": -0.01230414470444768,
-          "healthy": 121,
+          "starters": 513,
+          "perGame": 0.9952433154751161,
+          "games": 0.8134388258227221,
+          "followed": 373,
+          "change": -0.20493891567647513,
+          "fromGames": -0.19260546923675917,
+          "fromPerGame": -0.012339606211423753,
+          "healthy": 134,
           "benched": 0,
-          "trimmed": 0.01652892561983471,
-          "backups": 333,
-          "backupChange": 0.2662132019026639
+          "trimmed": 0.007462686567164179,
+          "backups": 318,
+          "backupChange": 0.26073229777751683
         },
         "30-32": {
-          "starters": 326,
-          "perGame": 0.9963125232057077,
-          "games": 0.8199206062793201,
-          "followed": 189,
-          "change": -0.19612688494956304,
-          "fromGames": -0.1840172381300481,
-          "fromPerGame": -0.012697407049664152,
-          "healthy": 66,
+          "starters": 321,
+          "perGame": 0.9973526042283544,
+          "games": 0.8215136521898467,
+          "followed": 197,
+          "change": -0.21395172378305774,
+          "fromGames": -0.2093238848047775,
+          "fromPerGame": -0.003570088317176062,
+          "healthy": 64,
           "benched": 0,
           "trimmed": 0,
-          "backups": 87,
-          "backupChange": 0.30846179031969023
+          "backups": 99,
+          "backupChange": 0.2766902384647475
         }
       }
     },
     "allAges": {
-      "starters": 16269,
-      "perGame": 0.9590266709388423,
-      "games": 0.8379162101867941,
-      "followed": 11422,
-      "change": -0.19112096422177607,
-      "fromGames": -0.1545405424980469,
-      "fromPerGame": -0.036861098734291185,
-      "healthy": 4750,
-      "benched": 0.07747368421052632,
-      "trimmed": 0.06210526315789474,
-      "backups": 10125,
-      "backupChange": 0.21026595978933058
+      "starters": 16272,
+      "perGame": 0.9573080706805281,
+      "games": 0.8352492914569672,
+      "followed": 11462,
+      "change": -0.19094366094605364,
+      "fromGames": -0.1562439583019723,
+      "fromPerGame": -0.034732414018324165,
+      "healthy": 4732,
+      "benched": 0.07311918850380389,
+      "trimmed": 0.060650887573964495,
+      "backups": 10197,
+      "backupChange": 0.20478239102145707
     },
     "allAgesByGroup": {
       "QB": {
-        "starters": 732,
+        "starters": 720,
         "perGame": 1,
-        "games": 0.8223240115718378,
-        "followed": 515,
-        "change": -0.18294378217208757,
-        "fromGames": -0.1841233580810967,
+        "games": 0.8165032679738522,
+        "followed": 507,
+        "change": -0.19972307102623438,
+        "fromGames": -0.2006033182503771,
         "fromPerGame": 0,
-        "healthy": 208,
-        "benched": 0,
-        "trimmed": 0,
-        "backups": 361,
-        "backupChange": 0.23821547593292391
-      },
-      "RB": {
-        "starters": 714,
-        "perGame": 0.9766168017482465,
-        "games": 0.7813478332509427,
-        "followed": 484,
-        "change": -0.2184343382564564,
-        "fromGames": -0.19158750532201718,
-        "fromPerGame": -0.026788167397427596,
-        "healthy": 122,
-        "benched": 0.04918032786885246,
-        "trimmed": 0.00819672131147541,
-        "backups": 1057,
-        "backupChange": 0.1126760303253748
-      },
-      "WR": {
-        "starters": 2020,
-        "perGame": 0.8657102058659077,
-        "games": 0.866511357018065,
-        "followed": 1483,
-        "change": -0.18632882026360284,
-        "fromGames": -0.11707219594144364,
-        "fromPerGame": -0.06961409736086228,
-        "healthy": 707,
-        "benched": 0.17114568599717114,
-        "trimmed": 0.11456859971711457,
-        "backups": 1504,
-        "backupChange": 0.1783304610264494
-      },
-      "TE": {
-        "starters": 775,
-        "perGame": 0.858048611369631,
-        "games": 0.886755218216319,
-        "followed": 576,
-        "change": -0.2022794109906503,
-        "fromGames": -0.09141602671776504,
-        "fromPerGame": -0.11087688786574453,
-        "healthy": 331,
-        "benched": 0.22658610271903323,
-        "trimmed": 0.1027190332326284,
-        "backups": 885,
-        "backupChange": 0.13908150629606567
-      },
-      "OL": {
-        "starters": 3777,
-        "perGame": 1,
-        "games": 0.8270647417028875,
-        "followed": 2585,
-        "change": -0.16355627888143623,
-        "fromGames": -0.16406872226646893,
-        "fromPerGame": 0,
-        "healthy": 1011,
-        "benched": 0,
-        "trimmed": 0,
-        "backups": 1550,
-        "backupChange": 0.28260740999287853
-      },
-      "EDGE": {
-        "starters": 2199,
-        "perGame": 0.9668909463751103,
-        "games": 0.8404889923227221,
-        "followed": 1534,
-        "change": -0.2241791858216185,
-        "fromGames": -0.1500605870479839,
-        "fromPerGame": -0.07441997597809263,
-        "healthy": 676,
-        "benched": 0.15976331360946747,
-        "trimmed": 0.03698224852071006,
-        "backups": 1447,
-        "backupChange": 0.22104836564392022
-      },
-      "IDL": {
-        "starters": 1502,
-        "perGame": 0.9990607426612268,
-        "games": 0.8219628730320417,
-        "followed": 1045,
-        "change": -0.19945837197206948,
-        "fromGames": -0.19513295291630836,
-        "fromPerGame": -0.004304762321051889,
-        "healthy": 366,
-        "benched": 0,
-        "trimmed": 0,
-        "backups": 894,
-        "backupChange": 0.21545756346762784
-      },
-      "LB": {
-        "starters": 745,
-        "perGame": 0.9970151767044431,
-        "games": 0.8318989340702696,
-        "followed": 466,
-        "change": -0.21499480175089827,
-        "fromGames": -0.19537672163942804,
-        "fromPerGame": -0.018797841514621032,
         "healthy": 186,
         "benched": 0,
         "trimmed": 0,
-        "backups": 401,
-        "backupChange": 0.21210837726167167
+        "backups": 371,
+        "backupChange": 0.22556510732806412
+      },
+      "RB": {
+        "starters": 714,
+        "perGame": 0.9760033616604258,
+        "games": 0.7803592025045265,
+        "followed": 490,
+        "change": -0.2593157141946978,
+        "fromGames": -0.22722440810988553,
+        "fromPerGame": -0.031725993133675134,
+        "healthy": 118,
+        "benched": 0.059322033898305086,
+        "trimmed": 0.00847457627118644,
+        "backups": 1062,
+        "backupChange": 0.1137637239334023
+      },
+      "WR": {
+        "starters": 2043,
+        "perGame": 0.8592341250890146,
+        "games": 0.8662578100256363,
+        "followed": 1495,
+        "change": -0.17601319791464767,
+        "fromGames": -0.10925256344299893,
+        "fromPerGame": -0.0667888517948496,
+        "healthy": 739,
+        "benched": 0.15020297699594046,
+        "trimmed": 0.12990527740189445,
+        "backups": 1499,
+        "backupChange": 0.17412687518894684
+      },
+      "TE": {
+        "starters": 772,
+        "perGame": 0.8474779849296499,
+        "games": 0.889743980493752,
+        "followed": 558,
+        "change": -0.19910513091021073,
+        "fromGames": -0.09873465510433327,
+        "fromPerGame": -0.10076773095943811,
+        "healthy": 309,
+        "benched": 0.2168284789644013,
+        "trimmed": 0.10679611650485436,
+        "backups": 899,
+        "backupChange": 0.14591927340372396
+      },
+      "OL": {
+        "starters": 3776,
+        "perGame": 1,
+        "games": 0.8192609670987154,
+        "followed": 2598,
+        "change": -0.16915723652888112,
+        "fromGames": -0.16913037100511594,
+        "fromPerGame": -0.00009082543158529211,
+        "healthy": 994,
+        "benched": 0,
+        "trimmed": 0,
+        "backups": 1600,
+        "backupChange": 0.2710412809847354
+      },
+      "EDGE": {
+        "starters": 2199,
+        "perGame": 0.9669918870108125,
+        "games": 0.8402482411791548,
+        "followed": 1545,
+        "change": -0.21927364915352873,
+        "fromGames": -0.14863789534499797,
+        "fromPerGame": -0.07055212695920905,
+        "healthy": 692,
+        "benched": 0.14739884393063585,
+        "trimmed": 0.030346820809248554,
+        "backups": 1455,
+        "backupChange": 0.21694190494215088
+      },
+      "IDL": {
+        "starters": 1515,
+        "perGame": 0.9988255751608359,
+        "games": 0.819685497961565,
+        "followed": 1063,
+        "change": -0.19124905118739371,
+        "fromGames": -0.1880119831341615,
+        "fromPerGame": -0.0033207106387048977,
+        "healthy": 387,
+        "benched": 0,
+        "trimmed": 0,
+        "backups": 883,
+        "backupChange": 0.20091123314674045
+      },
+      "LB": {
+        "starters": 743,
+        "perGame": 0.9954489813875288,
+        "games": 0.8321589739529708,
+        "followed": 464,
+        "change": -0.21124320546830375,
+        "fromGames": -0.19688162620541297,
+        "fromPerGame": -0.014405008035587537,
+        "healthy": 170,
+        "benched": 0,
+        "trimmed": 0,
+        "backups": 408,
+        "backupChange": 0.21456986301447667
       },
       "CB": {
-        "starters": 2327,
-        "perGame": 0.9210026078701538,
-        "games": 0.8619024747845092,
-        "followed": 1718,
-        "change": -0.17796667154911688,
-        "fromGames": -0.11952457828055901,
-        "fromPerGame": -0.058849030802851074,
-        "healthy": 817,
-        "benched": 0.07099143206854346,
-        "trimmed": 0.18482252141982863,
-        "backups": 1230,
-        "backupChange": 0.2321627342104296
+        "starters": 2317,
+        "perGame": 0.9195737453563764,
+        "games": 0.8580568178933313,
+        "followed": 1710,
+        "change": -0.17493375014922877,
+        "fromGames": -0.11928306898435007,
+        "fromPerGame": -0.05533968165946081,
+        "healthy": 783,
+        "benched": 0.07535121328224777,
+        "trimmed": 0.1724137931034483,
+        "backups": 1206,
+        "backupChange": 0.2244196793435202
       },
       "S": {
-        "starters": 1478,
-        "perGame": 0.9943480525578368,
-        "games": 0.8136591578444679,
-        "followed": 1016,
-        "change": -0.20586086084434224,
-        "fromGames": -0.1936251922209987,
-        "fromPerGame": -0.012242179217408859,
-        "healthy": 326,
+        "starters": 1473,
+        "perGame": 0.9944842748800905,
+        "games": 0.8146639511201678,
+        "followed": 1032,
+        "change": -0.2009030629057684,
+        "fromGames": -0.18911412312154924,
+        "fromPerGame": -0.0120114051700522,
+        "healthy": 354,
         "benched": 0,
-        "trimmed": 0.009202453987730062,
-        "backups": 796,
-        "backupChange": 0.26560199857907124
+        "trimmed": 0.002824858757062147,
+        "backups": 814,
+        "backupChange": 0.2537480606615065
       }
     },
-    "playerSeasons": 34914,
+    "playerSeasons": 35080,
     "seasons": [
       2026,
       2027,
@@ -1042,7 +1042,7 @@
     {
       "name": "starters' per-game share, every age",
       "real": 0.8333917496945564,
-      "ours": 0.9590266709388423,
+      "ours": 0.9573080706805281,
       "within": 0.02,
       "pass": false
     },
@@ -1056,21 +1056,21 @@
     {
       "name": "RB starters' per-game share",
       "real": 0.6555767455059945,
-      "ours": 0.9766168017482465,
+      "ours": 0.9760033616604258,
       "within": 0.06,
       "pass": false
     },
     {
       "name": "WR starters' per-game share",
       "real": 0.7691747217027306,
-      "ours": 0.8657102058659077,
+      "ours": 0.8592341250890146,
       "within": 0.06,
       "pass": false
     },
     {
       "name": "TE starters' per-game share",
       "real": 0.7217035130584706,
-      "ours": 0.858048611369631,
+      "ours": 0.8474779849296499,
       "within": 0.06,
       "pass": false
     },
@@ -1084,72 +1084,468 @@
     {
       "name": "EDGE starters' per-game share",
       "real": 0.740218662935882,
-      "ours": 0.9668909463751103,
+      "ours": 0.9669918870108125,
       "within": 0.06,
       "pass": false
     },
     {
       "name": "IDL starters' per-game share",
       "real": 0.6618751728614284,
-      "ours": 0.9990607426612268,
+      "ours": 0.9988255751608359,
       "within": 0.06,
       "pass": false
     },
     {
       "name": "LB starters' per-game share",
       "real": 0.8582797711933162,
-      "ours": 0.9970151767044431,
+      "ours": 0.9954489813875288,
       "within": 0.06,
       "pass": false
     },
     {
       "name": "CB starters' per-game share",
       "real": 0.8476774645109654,
-      "ours": 0.9210026078701538,
+      "ours": 0.9195737453563764,
       "within": 0.06,
       "pass": false
     },
     {
       "name": "S starters' per-game share",
       "real": 0.8930810249860907,
-      "ours": 0.9943480525578368,
+      "ours": 0.9944842748800905,
       "within": 0.06,
       "pass": false
     },
     {
       "name": "healthy starters trimmed 5-25 points, 25-27",
       "real": 0.2380649267982177,
-      "ours": 0.06581858407079647,
+      "ours": 0.06253489670575098,
       "within": 0.05,
       "pass": false
     },
     {
       "name": "healthy starters benched, 25-27",
       "real": 0.08975175047740293,
-      "ours": 0.07798672566371681,
+      "ours": 0.07593523171412618,
       "within": 0.04,
       "pass": true
     },
     {
       "name": "healthy starters trimmed 5-25 points, 30-32",
       "real": 0.2966804979253112,
-      "ours": 0.036988110964332896,
+      "ours": 0.03877005347593583,
       "within": 0.05,
       "pass": false
     },
     {
       "name": "healthy starters benched, 30-32",
       "real": 0.0995850622406639,
-      "ours": 0.052840158520475564,
+      "ours": 0.05614973262032086,
       "within": 0.04,
       "pass": false
     },
     {
       "name": "backups' change, 30-32",
       "real": 0.030700373769769213,
-      "ours": 0.24727039953978577,
+      "ours": 0.22909992027993328,
       "within": 0.05,
       "pass": false
     }
-  ]
+  ],
+  "plan": {
+    "byBand": {
+      "25-27": {
+        "starters": 5704,
+        "planned": 0.9206241587894105,
+        "followed": 0.8764626247580884,
+        "today": 0.951923155607553,
+        "healthy": 4210,
+        "trimmed": 0.45605700712589076,
+        "unlisted": 0.00041727519298977677
+      },
+      "30-32": {
+        "starters": 2993,
+        "planned": 0.9278528065271228,
+        "followed": 0.9008205271157123,
+        "today": 0.9706379934608498,
+        "healthy": 2174,
+        "trimmed": 0.3546458141674333,
+        "unlisted": 0.000094555941658984
+      }
+    },
+    "byGroup": {
+      "QB": {
+        "25-27": {
+          "starters": 168,
+          "planned": 0.989996443738237,
+          "followed": 0.9899839763754257,
+          "today": 1,
+          "healthy": 112,
+          "trimmed": 0,
+          "unlisted": 0.0004257130693912303
+        },
+        "30-32": {
+          "starters": 195,
+          "planned": 0.9891180936371322,
+          "followed": 0.9891248638645056,
+          "today": 1,
+          "healthy": 142,
+          "trimmed": 0.014084507042253521,
+          "unlisted": 0
+        }
+      },
+      "RB": {
+        "25-27": {
+          "starters": 310,
+          "planned": 0.9124285080015915,
+          "followed": 0.89052075575797,
+          "today": 0.9764211352492559,
+          "healthy": 196,
+          "trimmed": 0.47959183673469385,
+          "unlisted": 0
+        },
+        "30-32": {
+          "starters": 88,
+          "planned": 0.9058441145288906,
+          "followed": 0.8902431813261475,
+          "today": 0.983179304447516,
+          "healthy": 44,
+          "trimmed": 0.5454545454545454,
+          "unlisted": 0
+        }
+      },
+      "WR": {
+        "25-27": {
+          "starters": 850,
+          "planned": 0.8799983199560915,
+          "followed": 0.7497594978286342,
+          "today": 0.8567644133619181,
+          "healthy": 703,
+          "trimmed": 0.7140825035561877,
+          "unlisted": 0
+        },
+        "30-32": {
+          "starters": 247,
+          "planned": 0.8802193417908211,
+          "followed": 0.7746213473721038,
+          "today": 0.8821421165227424,
+          "healthy": 195,
+          "trimmed": 0.6051282051282051,
+          "unlisted": 0
+        }
+      },
+      "TE": {
+        "25-27": {
+          "starters": 254,
+          "planned": 0.9831177009522307,
+          "followed": 0.8249183207021719,
+          "today": 0.8393924102362698,
+          "healthy": 222,
+          "trimmed": 0.04054054054054054,
+          "unlisted": 0
+        },
+        "30-32": {
+          "starters": 183,
+          "planned": 0.9812985464524762,
+          "followed": 0.8441998549521836,
+          "today": 0.8605563488380255,
+          "healthy": 148,
+          "trimmed": 0.08783783783783784,
+          "unlisted": 0
+        }
+      },
+      "OL": {
+        "25-27": {
+          "starters": 1218,
+          "planned": 0.9885452926243907,
+          "followed": 0.9885613662674634,
+          "today": 1,
+          "healthy": 834,
+          "trimmed": 0.0407673860911271,
+          "unlisted": 0.00111949092623144
+        },
+        "30-32": {
+          "starters": 743,
+          "planned": 0.9860013569911867,
+          "followed": 0.9860276379869523,
+          "today": 1,
+          "healthy": 530,
+          "trimmed": 0.08113207547169811,
+          "unlisted": 0
+        }
+      },
+      "EDGE": {
+        "25-27": {
+          "starters": 719,
+          "planned": 0.8825177593817313,
+          "followed": 0.8509555829750284,
+          "today": 0.9655927427752836,
+          "healthy": 540,
+          "trimmed": 0.5907407407407408,
+          "unlisted": 0.00019290123456790122
+        },
+        "30-32": {
+          "starters": 490,
+          "planned": 0.8747488848068368,
+          "followed": 0.8486249624288714,
+          "today": 0.9708725134851469,
+          "healthy": 364,
+          "trimmed": 0.4835164835164835,
+          "unlisted": 0.0004312823461759632
+        }
+      },
+      "IDL": {
+        "25-27": {
+          "starters": 523,
+          "planned": 0.8789210394450963,
+          "followed": 0.8779844132917168,
+          "today": 0.9989189833481092,
+          "healthy": 346,
+          "trimmed": 0.6994219653179191,
+          "unlisted": 0.0005518002483101117
+        },
+        "30-32": {
+          "starters": 233,
+          "planned": 0.887755667976095,
+          "followed": 0.8869002899588426,
+          "today": 0.9990124660645617,
+          "healthy": 168,
+          "trimmed": 0.5595238095238095,
+          "unlisted": 0
+        }
+      },
+      "LB": {
+        "25-27": {
+          "starters": 281,
+          "planned": 0.8843533151361236,
+          "followed": 0.87889918114441,
+          "today": 0.9938880609275617,
+          "healthy": 211,
+          "trimmed": 0.5118483412322274,
+          "unlisted": 0.00024826216484607745
+        },
+        "30-32": {
+          "starters": 104,
+          "planned": 0.9073942082984576,
+          "followed": 0.9068753718591738,
+          "today": 0.9992371732087697,
+          "healthy": 80,
+          "trimmed": 0.4,
+          "unlisted": 0.0006734006734006734
+        }
+      },
+      "CB": {
+        "25-27": {
+          "starters": 868,
+          "planned": 0.8848691694955675,
+          "followed": 0.8074918168879528,
+          "today": 0.9136930043717729,
+          "healthy": 707,
+          "trimmed": 0.7001414427157001,
+          "unlisted": 0.0002346316283435007
+        },
+        "30-32": {
+          "starters": 389,
+          "planned": 0.881574876652113,
+          "followed": 0.844227264252448,
+          "today": 0.9579962283976361,
+          "healthy": 284,
+          "trimmed": 0.6654929577464789,
+          "unlisted": 0
+        }
+      },
+      "S": {
+        "25-27": {
+          "starters": 513,
+          "planned": 0.9542565964611327,
+          "followed": 0.9496589070305963,
+          "today": 0.9952433154751161,
+          "healthy": 339,
+          "trimmed": 0.34513274336283184,
+          "unlisted": 0.000563856780377784
+        },
+        "30-32": {
+          "starters": 321,
+          "planned": 0.9411360469028763,
+          "followed": 0.9386388297429005,
+          "today": 0.9973526042283544,
+          "healthy": 219,
+          "trimmed": 0.365296803652968,
+          "unlisted": 0
+        }
+      }
+    },
+    "allAges": {
+      "starters": 16272,
+      "planned": 0.9245103361442388,
+      "followed": 0.8851178340651253,
+      "today": 0.9573080706805281,
+      "healthy": 11842,
+      "trimmed": 0.4261948995102179,
+      "unlisted": 0.000372213806535382
+    },
+    "allAgesByGroup": {
+      "QB": {
+        "starters": 720,
+        "planned": 0.9899754274857778,
+        "followed": 0.9899754027459905,
+        "today": 1,
+        "healthy": 490,
+        "trimmed": 0.00816326530612245,
+        "unlisted": 0.00010006003602161297
+      },
+      "RB": {
+        "starters": 714,
+        "planned": 0.9132429959146022,
+        "followed": 0.8908234090572122,
+        "today": 0.9760033616604258,
+        "healthy": 428,
+        "trimmed": 0.5116822429906542,
+        "unlisted": 0
+      },
+      "WR": {
+        "starters": 2043,
+        "planned": 0.885165942771425,
+        "followed": 0.756693410988103,
+        "today": 0.8592341250890146,
+        "healthy": 1678,
+        "trimmed": 0.6871275327771156,
+        "unlisted": 0
+      },
+      "TE": {
+        "starters": 772,
+        "planned": 0.9820550176034847,
+        "followed": 0.8320596309276361,
+        "today": 0.8474779849296499,
+        "healthy": 666,
+        "trimmed": 0.05555555555555555,
+        "unlisted": 0
+      },
+      "OL": {
+        "starters": 3776,
+        "planned": 0.9876394740583897,
+        "followed": 0.9876600082508976,
+        "today": 1,
+        "healthy": 2575,
+        "trimmed": 0.05475728155339806,
+        "unlisted": 0.0009317360714964822
+      },
+      "EDGE": {
+        "starters": 2199,
+        "planned": 0.880354440284591,
+        "followed": 0.8502990588401379,
+        "today": 0.9669918870108125,
+        "healthy": 1625,
+        "trimmed": 0.5686153846153846,
+        "unlisted": 0.000413867753334819
+      },
+      "IDL": {
+        "starters": 1515,
+        "planned": 0.8850708620394447,
+        "followed": 0.8840356180938405,
+        "today": 0.9988255751608359,
+        "healthy": 1031,
+        "trimmed": 0.6265761396702231,
+        "unlisted": 0.0001894746814456918
+      },
+      "LB": {
+        "starters": 743,
+        "planned": 0.8883523049273886,
+        "followed": 0.884433154442509,
+        "today": 0.9954489813875288,
+        "healthy": 533,
+        "trimmed": 0.5065666041275797,
+        "unlisted": 0.000570830558462563
+      },
+      "CB": {
+        "starters": 2317,
+        "planned": 0.885488598601257,
+        "followed": 0.8128658287010887,
+        "today": 0.9195737453563764,
+        "healthy": 1837,
+        "trimmed": 0.7082199237887861,
+        "unlisted": 0.00017752529735487306
+      },
+      "S": {
+        "starters": 1473,
+        "planned": 0.9466548665676147,
+        "followed": 0.9412510362055408,
+        "today": 0.9944842748800905,
+        "healthy": 979,
+        "trimmed": 0.3595505617977528,
+        "unlisted": 0.0003431372549019608
+      }
+    },
+    "namedPerTeamWeek": {
+      "QB": 0,
+      "RB": 0.20021446078431374,
+      "WR": 0.11603860294117647,
+      "TE": 0.10830269607843138,
+      "OL": 0.40870098039215685,
+      "EDGE": 0.06295955882352941,
+      "IDL": 0.2229626225490196,
+      "LB": 0.6079963235294118,
+      "CB": 0.004978553921568627,
+      "S": 0.11266850490196079,
+      "All": 1.8448223039215685
+    },
+    "teamWeeks": 13056,
+    "contact": {
+      "All": {
+        "n": 16272,
+        "median": 647.5,
+        "p90": 1339
+      },
+      "QB": {
+        "n": 720,
+        "median": 33,
+        "p90": 128.10000000000002
+      },
+      "RB": {
+        "n": 714,
+        "median": 708.5,
+        "p90": 935
+      },
+      "WR": {
+        "n": 2043,
+        "median": 157,
+        "p90": 221
+      },
+      "TE": {
+        "n": 772,
+        "median": 621,
+        "p90": 802
+      },
+      "OL": {
+        "n": 3776,
+        "median": 1202.5,
+        "p90": 1589
+      },
+      "EDGE": {
+        "n": 2199,
+        "median": 874,
+        "p90": 1216.2
+      },
+      "IDL": {
+        "n": 1515,
+        "median": 1108,
+        "p90": 1359.6000000000001
+      },
+      "LB": {
+        "n": 743,
+        "median": 686,
+        "p90": 879
+      },
+      "CB": {
+        "n": 2317,
+        "median": 225,
+        "p90": 402.4000000000001
+      },
+      "S": {
+        "n": 1473,
+        "median": 186,
+        "p90": 343
+      }
+    }
+  }
 }

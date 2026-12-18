@@ -197,6 +197,12 @@ export interface CapCheckInput {
    */
   readonly classesAhead?: boolean;
   /**
+   * ADR-095 step 7: with `trades`, every GM's front-office style is flipped (100 less the draw) when he
+   * first holds his trade traits (`TradeStepsConfig.styles`), so the many-season check can play the
+   * same teams with each style. Absent or false, the styles as drawn.
+   */
+  readonly stylesFlipped?: boolean;
+  /**
    * ADR-085 step 14 (durability, the owner's yes of 2026-11-27): teams weigh each man's expected games in
    * every decision that reads the view ahead (`LeagueYearConfig.durability`), with the players' injuries
    * on (with them off it does nothing). `"truth"`: his true durability, the upper bound; `"record"`: a GM's
@@ -662,6 +668,7 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
   if (reserve && input.players?.injuries !== true) throw new Error("cap check: injured reserve needs the players' injuries (--injuries)");
   if (input.medicalRead === true && input.players?.injuries !== true) throw new Error("cap check: the medical read needs the players' injuries (--injuries)");
   if (input.medicalReadUnderContract === true && input.medicalRead !== true) throw new Error("cap check: the medical read's part for men under contract needs the medical read (--medical-read)");
+  if (input.stylesFlipped === true && input.trades !== true) throw new Error("cap check: flipped front-office styles need the trade market (--trades)");
   const { league, rated } = buildStandInLeague(base, input.file, input.players, reserve ? { reserve: true } : undefined);
   const cap = capForecast(input.seed);
   const first = input.file.season;
@@ -706,6 +713,8 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
       unfilled,
       // ADR-087 §12.1: the aging options, only when given (absent, the steps are as before).
       ...agingOf(input.players),
+      // ADR-097 step 1: the weekly snap plan, computed and kept (nothing reads it); only when asked.
+      ...(input.players?.snapSharing === true ? { snapSharing: true } : {}),
       // Step 14's record sight reads each man's injury record, which the steps keep only when asked.
       ...(input.durability === "record" && input.players?.injuries === true ? { keepInjuryRecord: true } : {}),
     },
@@ -769,7 +778,9 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.futuresAtSeasonEnd === true ? { futuresAtSeasonEnd: true } : {}),
         ...(input.classesAhead === true ? { classesAhead: true } : {}),
       },
-      ...(input.trades === true ? { trades: { rate, cap, ...(input.marketPrices === "offers" ? { priceList: "typical" as const } : {}) } } : {}),
+      ...(input.trades === true ? { trades: {
+        rate, cap, ...(input.marketPrices === "offers" ? { priceList: "typical" as const } : {}), ...(input.stylesFlipped === true ? { styles: "flipped" as const } : {}),
+      } } : {}),
       ...players,
       ...coachingSteps,
       ...watchers(season),

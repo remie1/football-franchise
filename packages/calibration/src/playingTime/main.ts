@@ -1,9 +1,11 @@
 /**
- * `pnpm --filter @ff/calibration playing-time -- --league <file> (--seed <seed> | --seed-set tune|grade --index <n>) [--seasons 6] [--arm both|development|incumbent|form] [aging flags]`
- * `pnpm --filter @ff/calibration playing-time -- --report --league <file> [--seed-set tune|grade | --seeds a,b] [--seasons 6] [--arm both] [aging flags] [--out reports/playing-time]`
+ * `pnpm --filter @ff/calibration playing-time -- --league <file> (--seed <seed> | --seed-set tune|grade --index <n>) [--seasons 6] [--arm both|development|incumbent|form] [aging flags] [money flags] [--snap-sharing]`
+ * `pnpm --filter @ff/calibration playing-time -- --report --league <file> [--seed-set tune|grade | --seeds a,b] [--seasons 6] [--arm both] [aging flags] [money flags] [--snap-sharing] [--out reports/playing-time]`
  *
  * ADR-097 step 0: starters' playing time by age, counted the same way for the real NFL (nflverse snap
- * counts, 2013-2024) and for our league (the cap check's walk with growth and injuries on).
+ * counts, 2013-2024) and for our league (the cap check's walk with growth and injuries on, and the
+ * computer teams' trade market with the early classes unless `--no-trades`, as in every walk the command
+ * line starts, ADR-095 §10 step 7; the money flags are the career check's).
  *
  * The first form plays ONE seed (about 4 minutes a season; run seeds in separate shells) and keeps its
  * record under `data-cache/playing-time/<build>/`, where the build is the 20-season check's
@@ -21,10 +23,12 @@ import { fileURLToPath } from "node:url";
 import { DEFAULT_CALLER_VERSION } from "../caller/anticipate.js";
 import { httpFetcher } from "../ingest/fetcher.js";
 import { agingLabel } from "../season/agingFlags.js";
+import { moneyLabel } from "../season/moneyFlags.js";
 import type { CapCheckInput } from "../season/capCheck.js";
 import { CAREER_ENGINE_RULES, CAREER_SEED_SETS, careerFingerprint } from "../season/careerCheckRun.js";
 import { parse } from "./args.js";
 import { readStandInFile } from "../season/standInLeague.js";
+import { addPlanBlock, emptyPlanData, measurePlan } from "./plan.js";
 import { measurePlayingTime, type PlayerSeason } from "./measure.js";
 import { loadRealSide } from "./real.js";
 import { buildReport, renderJson, renderMarkdown } from "./report.js";
@@ -42,22 +46,23 @@ async function main(argv: readonly string[]): Promise<void> {
   const agingName = agingLabel(args.aging);
   const fingerprint = careerFingerprint({
     repoRoot, leagueSha256: sha256, engineRules: CAREER_ENGINE_RULES, callerVersion: DEFAULT_CALLER_VERSION,
-    ...(agingName === undefined ? {} : { aging: args.aging }),
+    ...(agingName === undefined ? {} : { aging: args.aging }), money: args.money,
   }).fingerprint;
   const cacheDir = join(root, "data-cache", "playing-time", fingerprint);
   const log = (line: string) => console.log(line);
 
   if (!args.report) {
     const file = readStandInFile(leagueBytes.toString("utf8")) as CapCheckInput["file"];
-    log(`playing-time: seed ${args.seed}, arm ${args.arm}, ${args.seasons} seasons from ${file.season}; build ${fingerprint}${agingName === undefined ? "" : `, aging ${agingName}`}, cache ${cacheDir}`);
+    log(`playing-time: seed ${args.seed}, arm ${args.arm}, ${args.seasons} seasons from ${file.season}; build ${fingerprint}${agingName === undefined ? "" : `, aging ${agingName}`}, money ${moneyLabel(args.money) ?? "default"}, cache ${cacheDir}`);
     const started = Date.now();
     const { record, from } = playSeed({
       file, league, seed: args.seed!, arm: args.arm, seasons: args.seasons, cacheDir, fingerprint,
-      ...(agingName === undefined ? {} : { aging: args.aging }),
+      ...(agingName === undefined ? {} : { aging: args.aging }), money: args.money,
+      ...(args.snapSharing ? { snapSharing: true } : {}),
       onSeason: (season, seconds) => log(`  season ${season} done (${seconds.toFixed(0)} s)`),
     });
     log(from === "cache" ? "Read from the cache (already played)." : `Played in ${((Date.now() - started) / 1000).toFixed(0)} s.`);
-    log(`${record.rows.length} player seasons kept in ${playingTimePath(cacheDir, args.arm, args.seed!, args.seasons)}`);
+    log(`${record.rows.length} player seasons kept in ${playingTimePath(cacheDir, args.arm, args.seed!, args.seasons, args.snapSharing)}`);
     return;
   }
 
@@ -67,11 +72,16 @@ async function main(argv: readonly string[]): Promise<void> {
   const wanted = args.seeds ?? CAREER_SEED_SETS[args.set];
   const read: string[] = [], missing: string[] = [];
   const merged = new Map<number, Map<string, PlayerSeason>>();
+  const planData = emptyPlanData();
   for (const [i, seed] of wanted.entries()) {
-    const path = playingTimePath(cacheDir, args.arm, seed, args.seasons);
+    const path = playingTimePath(cacheDir, args.arm, seed, args.seasons, args.snapSharing);
     if (!existsSync(path)) { missing.push(seed); continue; }
     const record = readPlayingTimeRecord(path, fingerprint);
     read.push(seed);
+    if (args.snapSharing) {
+      if (record.plan === undefined) throw new Error(`playing-time: ${path} holds no plan data; play the seed again with --snap-sharing`);
+      addPlanBlock(planData, record.plan, `${i}:`);
+    }
     for (const [season, men] of seasonsOfRecord(record, `${i}:`)) {
       const into = merged.get(season) ?? merged.set(season, new Map()).get(season)!;
       for (const [id, m] of men) into.set(id, m);
@@ -84,7 +94,7 @@ async function main(argv: readonly string[]): Promise<void> {
     ...(read.length === 0 && missing.length === 0 ? {} : {
       sim: { build: fingerprint, arm: args.arm, aging: agingName ?? "default", seasons: args.seasons, seeds: read, missing, league: league.path },
     }),
-  }, realCount, ours);
+  }, realCount, ours, args.snapSharing && ours !== null ? measurePlan(merged, planData) : null);
   const base = resolve(root, args.out);
   mkdirSync(dirname(base), { recursive: true });
   writeFileSync(`${base}.md`, renderMarkdown(report));

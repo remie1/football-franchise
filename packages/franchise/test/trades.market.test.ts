@@ -5,7 +5,7 @@ import {
 } from "@ff/contracts";
 import {
   buildLeague, runSeason, veteranContract, minimumSalary, capForecast, teamCapTotal, liveIn,
-  windowDeals, heldPicks, physicalRead, PHASE_WEEKS,
+  windowDeals, heldPicks, physicalRead, PHASE_WEEKS, tradePlayer, releasePlayer, transactionYear, isTop51Window,
   type GameResolver, type LeaguePeople,
 } from "../src/index.js";
 import { WANTED, type Rate } from "../src/draft/board.js";
@@ -27,9 +27,10 @@ const signed = { season: 2025, phase: "OFF_RESET_FA" as const, week: 1, day: 1 }
 const league = buildLeague("world-1");
 
 /** 53 a team on deals priced by rating; the first eight teams sell, the next eight buy, the rest hold. */
-function startingPeople(): LeaguePeople {
+function startingPeople(season = 2026, street = 0): LeaguePeople {
   const players: PlayerState[] = [];
   const contracts: PlayerContract[] = [];
+  const signedAt = { ...signed, season: season - 1 };
   const teams = league.teams.map((t, ti) => {
     const rng = createRng("roster", String(t.id));
     const roster = [];
@@ -40,15 +41,18 @@ function startingPeople(): LeaguePeople {
       const p = player(`${String(t.id)}-${pos}-${i}`, pos, ovr, 22 + cs, cs, t.id);
       players.push(p); roster.push(p.bio.id);
       (depthChart[pos] ??= []).push(p.bio.id);
-      const apy = Math.max(minimumSalary(2026, cs), Math.round(25_000 * Math.max(0, ovr - 52) ** 2 * (pos === "QB" ? 2.5 : 1)));
+      const apy = Math.max(minimumSalary(season, cs, cap), Math.round(25_000 * Math.max(0, ovr - 52) ** 2 * (pos === "QB" ? 2.5 : 1)));
       const years = 1 + rng.int(0, 3);
-      contracts.push(veteranContract({ player: p.bio.id, team: t.id, season: 2026, signedAt: signed, apy, years, bonusShare: 0.2, guaranteedYears: 1, minimum: (i) => minimumSalary(2026 + i, cs + i) }));
+      contracts.push(veteranContract({ player: p.bio.id, team: t.id, season, signedAt, apy, years, bonusShare: 0.2, guaranteedYears: 1, minimum: (i) => minimumSalary(season + i, cs + i, cap) }));
     }
     for (const pos of POSITIONS) depthChart[pos]!.sort((a, b) => rate(players.find((p) => p.bio.id === b)!) - rate(players.find((p) => p.bio.id === a)!));
     const stance: TeamStance = ti < 8 ? "SELL" : ti < 16 ? "BUY" : "HOLD";
     return { ...t, roster, depthChart, stance };
   });
-  return { teams, players, picks: [], classes: [], freeAgents: [], contracts, deadMoney: [] };
+  // Men on the street with no deal (step 7: the buyers weigh the street's best at a position).
+  const rng = createRng("street", String(season));
+  const freeAgents = Array.from({ length: street }, (_, i) => player(`street-${i}`, rng.pick(POSITIONS), 60 + rng.int(0, 15), 28, 6));
+  return { teams, players: [...players, ...freeAgents], picks: [], classes: [], freeAgents: freeAgents.map((p) => p.bio.id), contracts, deadMoney: [] };
 }
 
 const fake: GameResolver = (game, seed) => {
@@ -120,6 +124,19 @@ describe("the computer market in a season's walk", () => {
     }
   });
 
+  it("every call ends in a trade or is told as ended with no trade (X6)", () => {
+    const executed = new Set(of("TRADE_EXECUTED").map((e) => e.payload.talk));
+    const ended = new Map(of("TRADE_TALKS_ENDED").map((e) => [e.payload.talk, e.payload]));
+    expect(ended.size).toBeGreaterThan(0);
+    for (const c of of("TRADE_CALL")) {
+      const talk = c.payload.talk;
+      expect(executed.has(talk) !== ended.has(talk)).toBe(true);
+      if (ended.has(talk)) expect(ended.get(talk)!.teams).toEqual([c.payload.from, c.payload.to]);
+    }
+    // A voided trade is told ended by the team that called it off.
+    for (const v of of("TRADE_VOIDED")) expect(ended.get(v.payload.talk)).toMatchObject({ reason: "VOIDED", by: v.payload.by });
+  });
+
   it("a traded man is on exactly one roster, his new team's, on a live deal with it", () => {
     for (const e of of("TRADE_EXECUTED")) {
       for (const piece of e.payload.pieces ?? []) {
@@ -150,11 +167,45 @@ describe("the computer market in a season's walk", () => {
     }
   });
 
-  it("no trade takes a team over the cap (top 51 before the season, as the real rule counts)", () => {
+  it("no trade takes a team over the cap, each under the rule of its day (top 51 until the first game, every deal after)", () => {
+    // The walk's money replayed in order: each trade and each release, on the book the season began with.
+    // A team's total after the walk mixes the two rules (step 7 found an in-season trade, legal on every
+    // deal, that raised a team's top 51 as a small deal came into it), so each trade is checked on its day.
+    const book = [...people0.contracts!];
+    const dead = [...people0.deadMoney!];
+    const live = (player: unknown, at: CalendarStamp) =>
+      book.find((c) => String(c.player) === String(player) && !c.ended && liveIn(c, transactionYear(at)));
+    let checked = 0;
+    for (const { at, event } of r1.events) {
+      if (event.type === "PLAYER_RELEASED") {
+        const c = live(event.payload.player, at);
+        if (!c) continue;
+        const r = releasePlayer(c, at);
+        book[book.indexOf(c)] = r.contract;
+        dead.push(...r.charges);
+      } else if (event.type === "TRADE_EXECUTED") {
+        const year = transactionYear(at);
+        const opts = { top51: isTop51Window(at), at };
+        const before = new Map(event.payload.teams.map((t) => [t, teamCapTotal(t, year, book, dead, opts).total]));
+        for (const piece of event.payload.pieces ?? []) {
+          if (piece.kind !== "PLAYER") continue;
+          const c = live(piece.player, at)!;
+          const m = tradePlayer(c, piece.to, at);
+          book[book.indexOf(c)] = m.sent;
+          book.push(m.received);
+          dead.push(...m.charges);
+        }
+        for (const t of event.payload.teams) {
+          const after = teamCapTotal(t, year, book, dead, opts).total;
+          if (after > before.get(t)!) expect(after).toBeLessThanOrEqual(cap(year));
+          checked++;
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+    // The replay is the walk's book: every team ends where the walk left it.
     for (const t of people.teams) {
-      const before = teamCapTotal(t.id, 2026, people0.contracts!, people0.deadMoney!, { top51: true }).total;
-      const after = teamCapTotal(t.id, 2026, people.contracts!, people.deadMoney!, { top51: true }).total;
-      expect(after).toBeLessThanOrEqual(Math.max(before, cap(2026)));
+      expect(teamCapTotal(t.id, 2026, book, dead).total).toBe(teamCapTotal(t.id, 2026, people.contracts!, people.deadMoney!).total);
     }
   });
 
@@ -170,5 +221,54 @@ describe("the computer market in a season's walk", () => {
   it("is off unless asked for", () => {
     const off = runSeason({ league, season: 2026, seed: "s", resolve: fake, people: people0 });
     expect(off.events.some((e) => e.event.type.startsWith("TRADE_"))).toBe(false);
+  });
+});
+
+describe("the depth a team keeps when it deals (step 7)", () => {
+  // ADR-095 step 7: a team dealt its line's depth away until a game could not field five; a lineup's group keeps a floor.
+  it("keeps its starters at the position and its group's floor of men able to play", async () => {
+    const { canSpare, GROUP_FLOOR } = await import("../src/trades/market.js");
+    expect(GROUP_FLOOR).toMatchObject({ OL: 7, DL: 7, LB: 5, DB: 8, WR: 5, QB: 2, RB: 3, TE: 2, K: 1 });
+    const line = (["LT", "LT", "LG", "LG", "C", "RG", "RG", "RT"] as Position[]).map((pos, i) => player(`ol${i}`, pos, 60, 25, 3, teamId("D1")));
+    expect(canSpare(line, "LG")).toBe(true); // eight, the floor seven
+    const hurt = { ...line[0]!, condition: { ...line[0]!.condition, injury: { kind: "x", weeksRemaining: 3, playable: false } } } as unknown as PlayerState;
+    expect(canSpare([hurt, ...line.slice(1)], "LG")).toBe(false); // seven able to play
+    expect(canSpare(line, "RT")).toBe(false); // his position's last man
+    // The user's own talks: a team already under the floor may still deal at another position's spare.
+    expect(canSpare(line.slice(0, 6), "LT", 1, false)).toBe(true);
+    expect(canSpare(line.slice(0, 7), "LT", 1, false)).toBe(false);
+  });
+});
+
+describe("player swaps (step 7)", () => {
+  // Real: 7.3 trades a year send a man each way (2016-25). A buying team may send one of its own men
+  // back; the test walk's few in-season deals make one now and then, so three seeds are pooled.
+  const walks = ["a", "c", "d"].map((seed) => run(seed).events.map((e) => e.event));
+  const swaps = walks.flatMap((evs) => evs.filter((e): e is Extract<FranchiseEvent, { type: "TRADE_EXECUTED" }> => {
+    if (e.type !== "TRADE_EXECUTED") return false;
+    const men = (e.payload.pieces ?? []).filter((p) => p.kind === "PLAYER");
+    return men.length >= 2 && new Set(men.map((m) => m.to)).size === 2;
+  }).map((e) => ({ e, evs })));
+  it("happen, and each man passes the physical of the team that gets him", () => {
+    expect(swaps.length).toBeGreaterThan(0);
+    for (const { e, evs } of swaps) {
+      for (const piece of e.payload.pieces!) {
+        if (piece.kind !== "PLAYER") continue;
+        const read = evs.find((x): x is Extract<FranchiseEvent, { type: "TRADE_PHYSICAL" }> =>
+          x.type === "TRADE_PHYSICAL" && x.payload.talk === e.payload.talk && String(x.payload.player) === String(piece.player));
+        expect(read?.payload.examiningTeam).toBe(piece.to);
+        expect(read?.payload.result).not.toBe("FAIL");
+      }
+    }
+  });
+});
+
+describe("past the CBA's last season (step 7: the ten-season check stopped there)", () => {
+  it("the buyers price the street's men at a minimum grown with the cap, through the league year after 2030", () => {
+    // Season 2030's offseason is league year 2031, whose minimum needs the cap (ADR-085). Before, the
+    // street's price asked for 2031's minimum without the cap and the walk threw in its fifth season.
+    const late = startingPeople(2030, 40);
+    const r = runSeason({ league, season: 2030, seed: "late", resolve: fake, people: late, through: "YEAR", trades: { rate, cap } });
+    expect(r.events.some((e) => e.event.type === "TRADE_EXECUTED" && e.at.season === 2030 && e.at.phase.startsWith("OFF_"))).toBe(true);
   });
 });
