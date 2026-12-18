@@ -29,6 +29,7 @@ import type { LeaguePeople } from "../season/people.js";
 import { heldPicks, tradeSide, type TradeSide } from "./market.js";
 import { gmPickValue, landingSpread } from "./pickValue.js";
 import { classMen, classReads, landingReads, type MakeClass } from "./reads.js";
+import type { UserSeat } from "./book.js";
 
 export const BUZZ = {
   /** Prospects the buzz names, by the consensus board. CHOSEN (about the first round and a half). */
@@ -100,6 +101,11 @@ export interface DraftTradeConfig {
   rounds?: number;
   /** Step 5c: the draft's class maker, for the coming classes' grades (absent: average classes). */
   makeClass?: MakeClass;
+  /**
+   * Step 6a: the user's team, which makes no draft-day trades yet, in either seat: the user's own (GM's
+   * seat) and the computer GM's held for the user's yes (coach's seat) both wait for the draft-day screen.
+   */
+  user?: UserSeat;
 }
 
 /** A draft day's trade hook (`DraftStepsConfig.onTheClock`), for the season just played. */
@@ -133,12 +139,13 @@ export function draftDayTrades(config: DraftTradeConfig, seed: string, state: Se
     };
     const onClock = v.order[v.index]!;
     const owner = onClock.owner;
+    if (config.user && owner === config.user.team) return undefined;
     const available = v.available;
     const byConsensus = [...available].sort((a, b) => (v.consensus.get(b.bio.id) ?? 0) - (v.consensus.get(a.bio.id) ?? 0) || String(a.bio.id).localeCompare(String(b.bio.id)));
     const tried = new Set<TeamId>([owner]);
     for (let j = v.index + 1; j < Math.min(v.order.length, v.index + 1 + DRAFT_TRADES.window); j++) {
       const team = v.order[j]!.owner;
-      if (tried.has(team)) continue;
+      if (tried.has(team) || team === config.user?.team) continue;
       tried.add(team);
       if ((made.get(team) ?? 0) >= DRAFT_TRADES.perTeam) continue;
       const roster = v.rosterOf(team);
