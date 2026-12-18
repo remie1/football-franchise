@@ -33,7 +33,8 @@ import {
   type StaffState, type Team, type TeamId,
 } from "@ff/contracts";
 import { minimumContract, minimumSalary } from "../cap/signings.js";
-import { flatCap, type CapForSeason } from "../draft/money.js";
+import { flatCap, release, type CapForSeason } from "../draft/money.js";
+import { WANTED } from "../draft/board.js";
 import type { DayStep, DayStepContext, LeaguePeople } from "../season/people.js";
 import { currentJob, seatOf } from "../staff/world.js";
 import { nextDay } from "../calendar/clock.js";
@@ -417,14 +418,120 @@ export function emergencySignings(
   };
 }
 
-/** The players' day steps for `runSeason` (§10). Empty when both switches are off. */
+/**
+ * ADR-086 §16: the league must play. With both switches off nobody is hurt and nobody grows, but the
+ * offseason can still leave a team unable to field a side (a team far over the cap after the draft cuts
+ * men down to a position's starters, and the street may fill the seats with other trades). So on each
+ * week's last day, a team with a game next week that cannot field a side signs a man, exactly as the
+ * players' week does with its switches on (`emergencySignings`), and then makes room on its 53
+ * (`holdRosterLimit`). It acts only for such a team, so a walk where every team can field a side plays
+ * as before.
+ */
+function sideCheckStep(unfilled: NonNullable<PlayerStepsConfig["unfilled"]>, config: PlayerStepsConfig): DayStep {
+  return {
+    id: `${PLAYER_STEP_PREFIX}side-check`,
+    run: (people, ctx) => {
+      if (ctx.day.day !== 7) return undefined;
+      const playing = teamsPlayingNextWeek(ctx, people.teams);
+      if (playing.size === 0) return undefined;
+      const signed = emergencySignings(people, ctx.day, unfilled, {
+        seed: ctx.seed, playing, rules: ctx.rules, ...(config.cap ? { cap: config.cap } : {}),
+        ...(config.lowestPrice ? { lowestPrice: config.lowestPrice } : {}),
+      });
+      if (signed.events.length === 0) return undefined;
+      const held = holdRosterLimit(signed.people, signed.events, ctx, unfilled);
+      return { people: held.people, events: [...signed.events, ...held.events] };
+    },
+  };
+}
+
+/**
+ * ADR-086 §16: the side check keeps the 53 (`rules.rosterLimit`), as a real team makes room for a man it
+ * signs. A team that today's signings put over the limit lets men go until it is back at it: each from its
+ * deepest spot (the most men beyond the wanted number, `WANTED`, then the most men, then the position's
+ * name), its weakest there by that side's coordinator's read (`readBlur`, as the signing is read), never
+ * a man signed today and never one whose going leaves a side it cannot field (then the next weakest, then
+ * the next spot). His deal ends as any cut's does (`release`: its dead money, where a book is kept). No
+ * waivers run here, so he goes to the street. A team with nobody it can let go stays over.
+ */
+function holdRosterLimit(
+  people: LeaguePeople, signings: readonly FranchiseEvent[], ctx: DayStepContext, unfilled: NonNullable<PlayerStepsConfig["unfilled"]>,
+): { people: LeaguePeople; events: FranchiseEvent[] } {
+  const limit = ctx.rules.rosterLimit;
+  const signedToday = new Set<string>();
+  const signingTeams = new Set<string>();
+  for (const e of signings) if (e.type === "CONTRACT_SIGNED") { signedToday.add(String(e.payload.player)); signingTeams.add(String(e.payload.team)); }
+  const byId = new Map(people.players.map((p) => [String(p.bio.id), p]));
+  const book = people.contracts ? [...people.contracts] : [];
+  const dead = [...(people.deadMoney ?? [])];
+  const gone: PlayerId[] = [];
+  const events: FranchiseEvent[] = [];
+  const fit = (t: Team) => new Set(t.roster.map(String).filter((id) => { const p = byId.get(id); return p !== undefined && isAvailable(p); }));
+  const without = (t: Team, id: string): Team => {
+    const depthChart: Team["depthChart"] = {};
+    for (const [pos, list] of Object.entries(t.depthChart) as [Position, PlayerId[]][]) {
+      const kept = list.filter((x) => String(x) !== id);
+      if (kept.length > 0 || list.length === 0) depthChart[pos] = kept;
+    }
+    return { ...t, roster: t.roster.filter((x) => String(x) !== id), depthChart };
+  };
+  /** The man the team lets go, if any (see above). */
+  const whoGoes = (t: Team): PlayerState | undefined => {
+    const men = t.roster.map((id) => byId.get(String(id))).filter((p): p is PlayerState => p !== undefined);
+    const count = new Map<Position, number>();
+    for (const p of men) count.set(p.bio.position, (count.get(p.bio.position) ?? 0) + 1);
+    const beyond = (pos: Position) => count.get(pos)! - WANTED[pos];
+    const spots = [...count.keys()].sort((a, b) => beyond(b) - beyond(a) || count.get(b)! - count.get(a)! || a.localeCompare(b));
+    for (const pos of spots) {
+      const seat = SIDE_SEAT[sideOf(pos)];
+      const lens = coordinator(people.staff, t.id, seat);
+      const read = new Map(men.filter((p) => p.bio.position === pos).map((p) => [String(p.bio.id),
+        positionOverall(pos, p.attributes.values) + readBlur({ seed: ctx.seed, at: ctx.day, team: t.id, seat, coordinator: lens, player: p.bio.id })]));
+      const weakestFirst = men.filter((p) => p.bio.position === pos && !signedToday.has(String(p.bio.id)))
+        .sort((a, b) => read.get(String(a.bio.id))! - read.get(String(b.bio.id))! || String(a.bio.id).localeCompare(String(b.bio.id)));
+      for (const p of weakestFirst) {
+        const left = without(t, String(p.bio.id));
+        if (unfilled(left, fit(left), byId) === undefined) return p;
+      }
+    }
+    return undefined;
+  };
+  const teams = people.teams.map((team) => {
+    if (!signingTeams.has(String(team.id))) return team;
+    let t = team;
+    while (t.roster.length > limit) {
+      const out = whoGoes(t);
+      if (out === undefined) break;
+      events.push(...release(book, dead, out.bio.id, t.id, ctx.day));
+      const { teamId: _gone, ...rest } = out;
+      byId.set(String(out.bio.id), rest as PlayerState);
+      gone.push(out.bio.id);
+      t = without(t, String(out.bio.id));
+    }
+    return t;
+  });
+  if (gone.length === 0) return { people, events };
+  return {
+    people: {
+      ...people, teams, players: people.players.map((p) => byId.get(String(p.bio.id))!), freeAgents: [...people.freeAgents, ...gone],
+      ...(people.contracts ? { contracts: book } : {}),
+      ...(people.deadMoney || dead.length > 0 ? { deadMoney: dead } : {}),
+    },
+    events,
+  };
+}
+
+/**
+ * The players' day steps for `runSeason` (§10). With both switches off, only the side check
+ * (`sideCheckStep`) when the season runner brings its lineup rule, else none.
+ */
 export function playerSteps(config: PlayerStepsConfig): DayStep[] {
   const development = config.development === true;
   const injuries = config.injuries === true;
   // AB9 refit (the injury record): checked first (a value it does not take throws, and so does true with
   // injuries off, even with no step to run, since it counts injuries).
   const keepRecord = keepInjuryRecordRule(config.keepInjuryRecord, injuries);
-  if (!development && !injuries) return [];
+  if (!development && !injuries) return config.unfilled ? [sideCheckStep(config.unfilled, config)] : [];
   // ADR-087 §12.1: the aging options, checked here (a misspelled value throws) and recorded only when they act.
   const aging: AgingRule = development && abilityRules(config) !== undefined ? "ability" : "position";
   // AB5: checked here too (a misspelled value throws), and acting (and recorded) only with injuries on.
