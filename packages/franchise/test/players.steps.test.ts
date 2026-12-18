@@ -253,6 +253,22 @@ describe("emergencySignings (§5.3)", () => {
     expect(String(id)).toBe(bestRead(noQbs.freeAgents.map(String)));
   });
 
+  it("never signs off the street a man the free-agent list still names while he is on a team: the next best read instead", () => {
+    const qbs = hurt.freeAgents.map(String).filter((id) => id.startsWith("FA-QB"));
+    const pick = bestRead(qbs);
+    const other = hurt.teams[1]!;
+    // The book's error: listed as a free agent, but on another team's roster.
+    const wrong: LeaguePeople = {
+      ...hurt,
+      players: hurt.players.map((p) => (String(p.bio.id) === pick ? { ...p, teamId: other.id } : p)),
+      teams: hurt.teams.map((t) => (t.id === other.id ? { ...t, roster: [...t.roster, playerId(pick)] } : t)),
+    };
+    const r = emergencySignings(wrong, at, noQb, { seed });
+    const next = bestRead(qbs.filter((id) => id !== pick));
+    expect(r.events).toEqual([{ type: "CONTRACT_SIGNED", payload: { player: playerId(next), team: team.id, kind: "MINIMUM", years: 1 } }]);
+    expect(r.people.teams.flatMap((t) => t.roster).filter((id) => String(id) === pick)).toHaveLength(1);
+  });
+
   it("signs nobody for a team without a game next week", () => {
     const r = emergencySignings(hurt, at, noQb, { seed, playing: new Set(people.teams.slice(1).map((t) => String(t.id))) });
     expect(r.events).toEqual([]);

@@ -546,18 +546,51 @@ export function limboPlayers(people: Pick<SeasonPeople, "players" | "freeAgents"
 }
 
 /**
- * The limbo sweep (switched-on walks only): every player `limboPlayers` finds joins the free agents,
- * after those already there, so he can be signed, or retire unsigned, from the next season on.
+ * The limbo sweep (switched-on walks only): every player `limboPlayers` finds goes back into the game.
+ * A man the book still holds on a live deal goes back to that deal's team: onto its roster, and onto
+ * the end of its depth chart at his position, as a real team's reserve-list men come back to it when
+ * the season is over (the file's reserve lists do the same with injured reserve on, `StandInOptions`).
+ * A man with no live deal joins the free agents, after those already there, so he can be signed, or
+ * retire unsigned, from the next season on. Both in the players' order.
  *
  * Who lands there: the league file's reserve-list players (injured reserve and the like). The file
  * keeps their team but not `Team.reserve`, they are on no roster or practice squad, and the league
- * year's `placePlayers` (franchise leagueYear.ts) takes their team away without making them free
- * agents. The real fix is franchise's: carry `Team.reserve` across the league year. Until it lands,
- * this keeps them in the game. Switched off, nothing is swept, as before.
+ * year's `placePlayers` (franchise leagueYear.ts) takes their team away without ending their deals.
+ * Until 2026-12-17 every one of them joined the free agents with his deal still live: another team could
+ * sign him while his old team's book still held him, and when that book let him go he was listed as a
+ * free agent while on a roster, so a team could sign him a second time (on the default rules the career
+ * check stopped in its third season: a man twice on one depth chart). Switched off, nothing is swept,
+ * as before.
  */
 export function sweepLimbo(people: SeasonPeople): SeasonPeople {
   const stranded = limboPlayers(people);
-  return stranded.length === 0 ? people : { ...people, freeAgents: [...people.freeAgents, ...stranded] };
+  if (stranded.length === 0) return people;
+  const lost = new Set(stranded.map(String));
+  // The team each stranded man is under a live deal with (the book's last, should it hold two).
+  const holder = new Map<string, string>();
+  for (const c of people.contracts ?? []) if (c.ended === undefined && lost.has(String(c.player))) holder.set(String(c.player), String(c.team));
+  const teamIds = new Set(people.teams.map((t) => String(t.id)));
+  const free = stranded.filter((id) => !teamIds.has(holder.get(String(id)) ?? ""));
+  if (free.length === stranded.length) return { ...people, freeAgents: [...people.freeAgents, ...stranded] };
+  const byId = new Map(people.players.map((p) => [String(p.bio.id), p]));
+  const teams = people.teams.map((t) => {
+    const back = stranded.filter((id) => holder.get(String(id)) === String(t.id));
+    if (back.length === 0) return t;
+    const listed = new Set([...t.roster, ...(t.practiceSquad ?? []), ...(t.reserve ?? [])].map(String));
+    const added = back.filter((id) => !listed.has(String(id)));
+    if (added.length === 0) return t;
+    const depthChart = { ...t.depthChart };
+    for (const id of added) {
+      const position = byId.get(String(id))!.bio.position;
+      depthChart[position] = [...(depthChart[position] ?? []), id];
+    }
+    return { ...t, roster: [...t.roster, ...added], depthChart };
+  });
+  const players = people.players.map((p) => {
+    const team = lost.has(String(p.bio.id)) ? people.teams.find((t) => String(t.id) === holder.get(String(p.bio.id))) : undefined;
+    return team === undefined ? p : { ...p, teamId: team.id };
+  });
+  return { ...people, teams, players, freeAgents: [...people.freeAgents, ...free] };
 }
 
 /**
