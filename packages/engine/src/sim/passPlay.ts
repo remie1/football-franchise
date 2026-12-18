@@ -51,7 +51,8 @@ import { chemistryLevel } from "../chemistry.js";
 import { ARRIVAL_CONTEST_KIND, PlayEventLog } from "../events.js";
 import type { ArrivalContestEmission, QbHitRecord, ThreatApproach } from "../events.js";
 import { clamp, flatModifier, tierFor } from "../rolls.js";
-import { L_PUSH_REGISTERS_AT_BAND, TUNABLES } from "../tunables.js";
+import { TUNABLES } from "../tunables.js";
+import { L_PUSH_REGISTERS_AT_BAND } from "../tunables.js";
 import type { AlarmTableEntry, LateBlockTunables, StepUpSizingTunables, Tunables } from "../tunables.js";
 import type {
   ContestPosition,
