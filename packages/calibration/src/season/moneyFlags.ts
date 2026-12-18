@@ -15,7 +15,7 @@
  *    `--lowest-price` (`lowestPrice`), `--camp-read` (`campRead`), `--futures-at-season-end`
  *    (`futuresAtSeasonEnd`), `--trades` (`trades`), `--classes-ahead` (`classesAhead`), `--seat-cost`
  *    (`seatCost`), `--market-pick-seats` (`marketPickSeats`), `--styles-flipped` (`stylesFlipped`, ADR-095
- *    step 7: every GM's front-office style flipped; it needs `--trades`);
+ *    step 7: every GM's front-office style flipped; it needs `--trades`), `--resign-bid` (`resignBid`);
  *  - `--seat-future wide|view` (`seatFuture`) and `--gm-durability truth|record` (`durability`);
  *  - `--no-trades` and `--no-classes-ahead` (`trades` and `classesAhead` false): the commands play the
  *    trade market and the early classes by default (`withTradesOn`; ADR-095 §10 step 7), and these turn
@@ -45,7 +45,7 @@ import type { CapCheckInput } from "./capCheck.js";
 export type MoneySwitches = Pick<CapCheckInput,
   | "marketPrices" | "veteranTape" | "streetMarket" | "squadVeterans" | "aheadSeasons" | "aheadRookieDeals" | "injuredReserve"
   | "asksFromBidders" | "medicalRead" | "medicalReadUnderContract" | "lowestPrice" | "campRead" | "futuresAtSeasonEnd" | "trades"
-  | "classesAhead" | "seatFuture" | "seatCost" | "marketPickSeats" | "durability" | "stylesFlipped">;
+  | "classesAhead" | "seatFuture" | "seatCost" | "marketPickSeats" | "durability" | "stylesFlipped" | "resignBid">;
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
@@ -68,6 +68,7 @@ const SWITCHES = [
   ["--seat-cost", "seatCost", "seatcost"],
   ["--market-pick-seats", "marketPickSeats", "pickseats"],
   ["--styles-flipped", "stylesFlipped", "stylesflipped"],
+  ["--resign-bid", "resignBid", "resignbid"],
 ] as const satisfies readonly (readonly [string, keyof MoneySwitches, string])[];
 
 type SwitchField = (typeof SWITCHES)[number][1];
