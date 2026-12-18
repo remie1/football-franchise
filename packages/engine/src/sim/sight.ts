@@ -204,6 +204,7 @@
 import type { AttrId, ContactFrom, HorizontalZone, PlayerId, PlayerState, Rng, RollModifier, RushApproach } from "@ff/contracts";
 import { getAttr } from "@ff/contracts";
 import { ATTR, TRAIT } from "../attrs.js";
+import { L_PUSH_REGISTERS_AT_BAND } from "../tunables.js";
 import { POCKET_SENSE_KIND } from "../events.js";
 import type { PlayEventLog, PocketSenseBand, PocketSenseEmission, ThreatApproach } from "../events.js";
 import { fromOf } from "../resolve/approach.js";
@@ -525,6 +526,33 @@ export function pushRegistrationTick(
   const ticks = pushWindowTicks(beatTick, rep.margin, window, bands, clock);
   if (ticks.length === 0) return undefined;
   return ticks.reduce((first, w) => Math.min(first, w.tick), Number.POSITIVE_INFINITY);
+}
+
+/**
+ * Shape L (`l-design.md` 2.1; owner ruling Q1): whether a bull rusher (PUSH) is registered EARLY, with no
+ * look and no die, on this line-battle tick. True exactly when the tick's band is
+ * `L_PUSH_REGISTERS_AT_BAND` (BLOCKER_BEATEN), it is his matchup's FIRST such report (`firstBeaten`; one
+ * report, not two in a row), his move is POWER, his rep's latent margin lies in the approach card's PUSH
+ * range, and the card's label for the rep, asked with the BEATEN report counted, is PUSH (`labelIsPush`:
+ * the label also excludes a twist's penetrator, who is THROUGH). The registration test and the label are
+ * one closure, so a man registered here is never labelled otherwise when he wins. No die.
+ */
+export function pushRegisteredOnL(
+  band: string,
+  firstBeaten: boolean,
+  move: RushMove,
+  repMargin: number,
+  card: { readonly pushMinMargin: number; readonly pushMaxMargin: number },
+  labelIsPush: boolean,
+): boolean {
+  return (
+    band === L_PUSH_REGISTERS_AT_BAND &&
+    firstBeaten &&
+    move === "POWER" &&
+    repMargin >= card.pushMinMargin &&
+    repMargin <= card.pushMaxMargin &&
+    labelIsPush
+  );
 }
 
 // --- 2.2, registration's readers ---------------------------------------------------------------
@@ -953,6 +981,17 @@ export function slideDelaySeconds(slide: SlideTunables, approach: ThreatApproach
  */
 export function slideOwedAtCreation(approach: ThreatApproach, slideTick: number, beatTick: number | undefined): boolean {
   return approach === "PUSH" && beatTick !== undefined && slideTick < beatTick;
+}
+
+/**
+ * 2.5 on shape L (`l-design.md` 2.2): the twin of `slideOwedAtCreation` for a clock with no breaking time.
+ * A slide off a man with no live threat owes him its delay, served when his threat is created, only off a
+ * bull rush (PUSH) and only when he has never yet had a threat in the play (`hasHadThreat` false): "before
+ * his beat" becomes "before his first win". If he never wins nothing is owed; after a reset or a
+ * retirement (he has had a threat) the slide owes him nothing, as it reaches no man it cannot delay. No die.
+ */
+export function slideOwedBeforeFirstWin(approach: ThreatApproach, hasHadThreat: boolean): boolean {
+  return approach === "PUSH" && !hasHadThreat;
 }
 
 /**

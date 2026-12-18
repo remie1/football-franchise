@@ -3730,6 +3730,15 @@ export interface OutsTunables {
 // play starts (the part's design, not a petition's wait: nothing granted is refused there). Every literal below is CHOSEN, as AM-4, AM-20 and AM-21 file it; each comment names its
 // part (plan §2.x) and its arm.
 
+/**
+ * ADR-089 step 7 on shape L (the gradual clock; `l-design.md` 2.1, owner ruling Q1): the line-battle band
+ * whose FIRST report registers a bull rusher (PUSH) EARLY, with no look and no die. It is a named constant,
+ * not an overlay leaf: nothing sweeps it, and it sits outside `TUNABLES`, so `DEFAULT_TUNABLES` and its
+ * digests do not move. A POWER rep with latent margin in the approach card's PUSH range that reports this
+ * band is §4.0's L label ("BLOCKER_BEATEN before RUSHER_WINS_REP"), tested one step early.
+ */
+export const L_PUSH_REGISTERS_AT_BAND = "BLOCKER_BEATEN" as const;
+
 /** ADR-089 step 7 (plan §1.2): one term of an appeal, `Math.round((rating - 70) / divisor)`, the rating named by registry id. */
 export interface AppealTermTunables {
   readonly attr: string;

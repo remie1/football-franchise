@@ -224,6 +224,8 @@ vi.mock("../src/sim/sight.js", async (importOriginal) => {
     SightBook,
     assertStep7Built: vi.fn(real.assertStep7Built),
     pushRegistrationTick: vi.fn(real.pushRegistrationTick),
+    pushRegisteredOnL: vi.fn(real.pushRegisteredOnL),
+    slideOwedBeforeFirstWin: vi.fn(real.slideOwedBeforeFirstWin),
     sightReadsOf: vi.fn(real.sightReadsOf),
     rankApproachTable: vi.fn(real.rankApproachTable),
     mustActSetter: vi.fn(real.mustActSetter),
@@ -357,6 +359,8 @@ import {
   oneRollBand,
   oneRollMarginAt,
   pushRegistrationTick,
+  pushRegisteredOnL,
+  slideOwedBeforeFirstWin,
   rankApproachTable,
   rankCleanSlide,
   rankContactChoice,
@@ -510,6 +514,14 @@ const STEP7_SPY_TABLE = [
   ["contactSidestepAppeal", contactSidestepAppeal],
   ["holdAppealUnderSigns", holdAppealUnderSigns],
 ] as const;
+/**
+ * ADR-089 step 7 on shape L (the L design, E1): the two functions only shape L's branch calls. No shape S play,
+ * no legacy play and no bundle of steps 1 to 6 reaches them; `pocketSightL.test.ts` counts them on L.
+ */
+const STEP7_L_SPY_TABLE = [
+  ["pushRegisteredOnL", pushRegisteredOnL],
+  ["slideOwedBeforeFirstWin", slideOwedBeforeFirstWin],
+] as const;
 const STEP7_SPIES = STEP7_SPY_TABLE.map(([, f]) => vi.mocked(f as unknown as (...args: never[]) => unknown));
 /**
  * ADR-089 step 7 (P-18, dice-3): the module's other function exports, by name: reached only inside the module (the
@@ -599,6 +611,7 @@ afterEach(() => {
   for (const spy of STEP6_SPIES) spy.mockClear();
   for (const spy of STEP7_SPIES) spy.mockClear();
   for (const spy of STEP7_INNER_SPIES) spy.mockClear();
+  for (const [, f] of STEP7_L_SPY_TABLE) vi.mocked(f as unknown as (...args: never[]) => unknown).mockClear();
   for (const spy of FEEL_SPIES) spy.mockClear();
   for (const spy of HEMMED_SPIES) spy.mockClear();
   for (const spy of GROUNDING_SPIES) spy.mockClear();
@@ -1138,7 +1151,7 @@ describe("ADR-089 step 6: no rule set before step 6 runs an outs function (P-18)
  * ADR-089 step 7 (P-18; step-7 plan §8.1): no rule set before step 7 reaches the sight module.
  */
 describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)", () => {
-  const ALL = [...STEP7_SPY_TABLE, ...STEP7_INNER_SPY_TABLE];
+  const ALL = [...STEP7_SPY_TABLE, ...STEP7_INNER_SPY_TABLE, ...STEP7_L_SPY_TABLE];
   const named = (): Record<string, number> => Object.fromEntries(ALL.map(([name, f]) => [name, vi.mocked(f as unknown as (...args: never[]) => unknown).mock.calls.length]));
   const zero = (): Record<string, number> => Object.fromEntries(ALL.map(([name]) => [name, 0]));
   const pictured = (fixture: ReturnType<typeof buildGameFixture>) => ({
@@ -1167,6 +1180,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
       "mustActSetter",
       "oneRollBand",
       "oneRollMarginAt",
+      "pushRegisteredOnL",
       "pushRegistrationTick",
       "rankApproachTable",
       "rankCleanSlide",
@@ -1181,6 +1195,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
       "slideDelaySeconds",
       "slideOpen",
       "slideOwedAtCreation",
+      "slideOwedBeforeFirstWin",
       "slideSooner",
       "Step7PartNotBuiltError",
       "stepUpDelayed",
@@ -1216,7 +1231,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
       "stepUpNextTick",
       "stepUpWalkOf",
     ]);
-    const wrapped = [...STEP7_SPY_TABLE.map(([name]) => name).filter((name) => name !== "dodgeContest"), ...STEP7_INNER_SPY_TABLE.map(([name]) => name)];
+    const wrapped = [...STEP7_SPY_TABLE.map(([name]) => name).filter((name) => name !== "dodgeContest"), ...STEP7_INNER_SPY_TABLE.map(([name]) => name), ...STEP7_L_SPY_TABLE.map(([name]) => name)];
     expect(wrapped.sort((a, b) => a.localeCompare(b))).toEqual(fns.filter((name) => name !== "Step7PartNotBuiltError"));
   });
 
