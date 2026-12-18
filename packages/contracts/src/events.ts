@@ -3,7 +3,7 @@
  * Debug text, calibration stats, UI replay, and narrative triggers are all
  * consumers of this stream. Streams are append-only and read-only to consumers.
  */
-import type { GameId, PlayId, PlayerId, TeamId, StaffId, StorylineId, AttrId, TraitId, Position, TradeId } from "./ids.js";
+import type { GameId, PlayId, PlayerId, TeamId, StaffId, StorylineId, AttrId, TraitId, Position, PositionGroup, TradeId } from "./ids.js";
 import type { CalendarStamp } from "./calendar.js";
 import type { DraftPickKind, GameKind, GameResult, PlayoffBracket, PhysicalResult, TradeDirection, TradePiece, TradeReason, TradeTalkEndReason } from "./league.js";
 import type { StaffRole, ContractKind, InjuryBand, InjurySetting } from "./players.js";
@@ -1192,6 +1192,12 @@ export type FranchiseEvent =
   /** ADR-087 E5: a coach names the winner. A COACH decision. */
   | { type: "POSITION_BATTLE_ENDED"; payload: { team: TeamId; position: Position; starter: PlayerId; authority: "COACH"; decidedBy: "HUMAN" | "NPC" } }
   | { type: "MORALE_CHANGED"; payload: { player: PlayerId; delta: number; reason: string } }
+  /**
+   * ADR-102 P3 (ADR-101 G3 by name and shape): a team's locker room this week, once a team a week in
+   * the season. `room` reads the whole team and `groups` each position group read, each -100 (lost)
+   * to 100 (united), 0 neutral. No event, or a group left out, reads 0.
+   */
+  | { type: "LOCKER_ROOM_READ"; payload: { team: TeamId; room: number; groups: Partial<Record<PositionGroup, number>> } }
   | { type: "PRESSURE_EVENT"; payload: { source: "OWNER"|"PRESIDENT"|"MEDIA"; delta: number } }
   /**
    * ADR-082 N1: a news story. Narrative writes it from results; it changes nothing.

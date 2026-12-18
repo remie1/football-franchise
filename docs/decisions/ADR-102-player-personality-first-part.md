@@ -4,9 +4,10 @@
 - **Proposed by:** Orchestrator, for `attributes` (making the sheets; the stand-ins' public record),
   `franchise` (weekly mood, the room's reading, character reads in the draft, the president) and
   `contracts` (petitions P1-P4). Thread "Plan ongoing storylines across the league".
-- **Status:** proposed. It rests on the six questions of the real NFL stories doc
-  (https://claude.ai/artifact/VfmKDfqd7QJEcFGiK2a4yu), still open, and takes its recommended answers
-  (all a) until the owner answers them; three new questions are in §12. Nothing is built.
+- **Status:** proposed. The owner answered the real NFL stories doc's questions
+  (https://claude.ai/artifact/VfmKDfqd7QJEcFGiK2a4yu) and this note's Q8 and Q9 on 2026-12-18 (§2,
+  §12); Q7 is open. Step 1 built: contracts edits P2 and P3, on the owner's typed yes of 2026-12-18
+  ("Yes, make contracts edits P1, P2 and P3."). P1, approved with them, lands with step 2 (§14).
 - **Origin:** the owner's ask of 2026-12-18 12:39Z (real NFL stories, player personality on scouting
   reports, incidents tied to game facts such as an injury), and the owner's answers 3 and 4 in the
   rosters thread of 12:49Z (skills for getting on the same page; the room woven into interactive
@@ -36,6 +37,7 @@
 | Our win carry-over from one season to the next is 0.14-0.15 against the real 0.34 | the rosters thread's counts (`best-teams-win-too-often`) | REPORTED (project memory, not re-counted) |
 | nflverse's play-by-play names the player behind each flag and the flag's kind | nflverse play-by-play columns `penalty_player_id`, `penalty_type` | REPORTED (schema, not re-read here) |
 | No free data table lists holdouts or trade requests | the nflverse tables the project reads (schedules, rosters, play-by-play, contracts, trades) carry none; not searched further | REPORTED (not searched) |
+| The owner's rule that every player carries every active rating (ADR-079 Q3) is held for made-up players, the importer and the committed stand-in file | `attributes/test/generate.test.ts`, `rate.test.ts`, `standinPocketFeelFile.test.ts` | COMPUTED (read) |
 | Every share, weight, threshold, rate and size below | none | CHOSEN (judgment; checked at step 6) |
 | Rating, event and storyline names | none | CHOSEN, provenance NONE |
 
@@ -56,7 +58,9 @@ on the field is not here: it is ADR-101's (focus and discipline), behind its own
 - **The engagement director seat** stays empty until the reports have a screen (the game host). Until
   then own-team reads sharpen with tenure alone. `unruled`
 - **The user's own coach personality** is ADR-083's, unchanged here.
-- **Player growth** does not read mood in this first part (question Q7). `unruled`
+- **Player growth** does not read mood in this first part (question Q7, open). `unruled`
+- **Off-field stories and a man's public image** (Q4 b) are the behaviors note's: they come from the
+  game's own rolls, kept vague, never from a real man's record.
 
 ## 1. Need
 
@@ -71,12 +75,14 @@ ADR-101's game-day room both wait on it, and so do twelve of the new storylines.
 - **Spec #14** (owner's design, its decisions 1-4): hidden sheets, read through staff; needs shift
   with career stage; volatility is individual and position sets only dependency (§1.1); the players'
   survey (later).
-- **The real NFL stories doc's questions, taken at their recommended answers until ruled:** Q1 a
-  (personality right after ADR-100 step 2), Q2 a (stand-ins lean on their public football record,
-  never off-field or health), Q3 a (four new traits: football identity, body control, leadership,
-  edge), Q4 a (the off-field line, for later notes), Q5 a (the president gets a personality, stays a
-  computer character), Q6 a (the president may fire a coordinator over the coach after two warnings
-  and a losing run: the behaviors note's).
+- **The real NFL stories doc's questions, answered by the owner 2026-12-18:** Q1 a (personality right
+  after ADR-100 step 2), Q2 a (stand-ins lean on their public football record, never off-field or
+  health), Q3 a (four new traits: football identity, body control, leadership, edge), Q4 b (everything
+  the real league has, the harsher things kept vague, "legal trouble", "a suspension"; and a man the
+  public dislikes for a vague offense costs the team that signs him in fan and media mood: the
+  behaviors note's, with ADR-096), Q5 a (the president gets a personality, stays a computer
+  character), Q6 b (the president never fires a coordinator the coach backs; backing him costs only
+  the room).
 - **The seam with ADR-101, agreed 2026-12-18:** this note owns personality, leadership, edge, mood and
   the weekly room reading; ADR-101 owns familiarity and the room's only reach to the field (focus,
   discipline, install speed). The seam is one reading a week per team and per position group, 0
@@ -234,8 +240,21 @@ do not raise fouls) set the bar it must not cross.
   with low discipline) is a flag. A flag can leak, and a leak moves the public read and every board
   that leans on it (the real Tunsil and Sanders falls); the team whose own read was better gains.
   Leaks are told by the draft buzz (P4) and later by `DRAFT_FALL`.
-- **Boards:** whether a team marks a prospect down for his read is question Q8 (recommended: yes, each
-  GM by his own taste, small enough that the draft's position mix and starter rates hold).
+- **Boards (Q8 a; the owner: a big GM trait, many flavors, not black and white):** each GM holds a
+  tolerance for each kind of risk: temper (high volatility with low discipline), effort (low football
+  identity), his own doctors (high body control), off-field trouble (Q4 b) and a leader who can split
+  a room. They are open keys on the GM, drawn on his own fork like ADR-095's `frontOfficeStyle` (no
+  contracts edit): one level for the man plus a spread for each kind, so GMs run from character first
+  to talent first, and mix (one forgives a temper, not a lack of effort). Within his tolerance a read
+  changes nothing; past it the prospect is marked down in proportion; far past it he is off the board
+  (the team's "will not draft" list). One man can be off one board, marked down on a second and fully
+  valued on a third, so a gifted man with a flag falls to the most tolerant team that needs him. Sizes
+  CHOSEN and checked: ADR-086 D7's position mix and starter rates still pass, and a few prospects a
+  draft fall a round or more for a flag.
+- **The user's pick (the owner):** when a highly rated man with a flag falls to the user, the report
+  says why in words and the choice is the user's. `DRAFT_FALL` tells it either way, and the man passed
+  on can come back as the one who got away. The same tolerances read trades and free agency in the
+  behaviors note.
 - **After the draft:** a team's read of its own men sharpens each month he is there; other teams' reads
   stay foggy, so they misjudge your men and you theirs.
 - **In words** (Spec #14 decision 1): the read becomes a scouting report's character section ("all
@@ -249,12 +268,13 @@ do not raise fouls) set the bar it must not cross.
   §8): an impatient president fires sooner, a patient one later, the same number a season overall.
 - **Players' voice** lets the room weigh in his verdict on the head coach: a lost room heats the coach,
   a united one cools him.
-- **Hands-on** (overruling the GM or coach, hiring an untested favorite, Q6's coordinator firing) is read
+- **Hands-on** (overruling the GM or coach on a signing, hiring an untested favorite; never firing a
+  coordinator the coach backs, Q6 b) is read
   by the behaviors note.
 
 ## 9. Contracts edits (proposed; each needs the owner's typed yes at build)
 
-- **P1** three player ratings in the attribute registry at the next schema version, every position,
+- **P1** (approved 2026-12-18; lands with step 2, §14) three player ratings in the attribute registry at the next schema version, every position,
   mental, fixed for life (the aging group `FIXED` with volatility and discipline): `footballIdentity`,
   `bodyControl`, `leadership`. With ADR-101's G4 (`learning`), whichever lands first takes version 6
   and the other adds to it, one migration each.
@@ -271,14 +291,15 @@ do not raise fouls) set the bar it must not cross.
 
 ## 10. Build steps (each its own pull request; nothing merges without the owner's yes)
 
-1. Contracts P1-P3 (typed yes).
-2. **The sheets:** attributes fills made-up players and draft classes (own stream); the stand-in
+1. Contracts P2 and P3 (typed yes 2026-12-18; built, §14).
+2. **Contracts P1 and the sheets:** the three ratings join the registry, and attributes fills made-up players and draft classes (own stream); the stand-in
    importer step `standin-personality` leans the stand-ins (§4.2) in place. Franchise reads the sheets
    only with the switch on (`--personality`, off by default); with it off, today's defaults stand.
 3. **Weekly mood and the room:** franchise's weekly step (§5, §6), `LOCKER_ROOM_READ`, the injury
    effect, edge acceptance; the season command's `--personality`; the news desk reads the room for its
    headlines (`LOCKER_ROOM` storyline's first stages).
-4. **Character reads in the draft:** reads, interviews, flags and leaks, P4 (typed yes), boards per Q8.
+4. **Character reads in the draft:** reads, interviews, flags and leaks, P4 (typed yes), and the GMs'
+   tolerances on the boards (Q8 a, §7).
 5. **The president:** traits at league start; patience in firings with the totals held; players'
    voice reading the room.
 6. **Checks** (§11), then the behaviors note.
@@ -301,7 +322,8 @@ do not raise fouls) set the bar it must not cross.
 
 ## 12. Questions for the owner
 
-On top of the real NFL stories doc's Q1-Q6, which this note takes at their recommended answers:
+On top of the real NFL stories doc's Q1-Q6 (answered, §2). The owner answered Q8 a and Q9 a on
+2026-12-18; Q7 is open (the stories doc lays out what option b would touch):
 
 - **Q7** Before the behaviors note, should mood touch anything besides the news and the room?
   a) No: news and the room only (the room reaches games only through ADR-101, once that is on).
@@ -315,4 +337,29 @@ On top of the real NFL stories doc's Q1-Q6, which this note takes at their recom
 
 ## 13. Decision
 
-Proposed. Waiting on the owner's answers to the real NFL stories doc's Q1-Q6 and to Q7-Q9.
+Proposed. The owner answered Q1-Q6, Q8 and Q9 on 2026-12-18; Q7 is open. Step 1 is built (§14).
+
+## 14. Build record
+
+**Step 1 (2026-12-18): contracts edits P2 and P3.** The owner's typed yes, 2026-12-18 23:22Z: "Yes,
+make contracts edits P1, P2 and P3."
+
+- `contracts/src/registry.ts`: `edge`, `patience`, `handsOn` and `playersVoice` (all career) appended
+  to the coach registry after the meeting's five, so every earlier skill keeps its place.
+- `contracts/src/events.ts`: `LOCKER_ROOM_READ { team; room; groups: Partial<Record<PositionGroup, number>> }`,
+  ADR-101's G3 by name and shape. Nothing sends it yet.
+- `franchise/src/staff/ratings.ts`: `PERSONALITY_SKILLS` keeps the four out of `COACH_SKILLS`, so
+  `makeRatings` draws exactly what it drew before: every coach's sheet is unchanged, and he reads 50 on
+  the four until steps 3 and 5 draw them.
+- Tests: `contracts/test/personality.test.ts` (P2's order and names; P3's shape pinned with
+  `typePins`), `meeting.test.ts` (G5's five still at places 19 to 23, the count now at least 24),
+  `franchise/test/staff.build.test.ts` (no coach carries the four; the same sheet as before).
+- `docs/design/contracts.md`: both edits.
+
+**Why P1 waits for step 2.** The owner's rule that every player carries every active rating (ADR-079
+Q3) is held by three tests: made-up players, the importer, and the committed stand-in file. A rating
+added to the registry must therefore be drawn for every made-up player and written into the stand-in
+file in the same change. Doing that now, and writing the sheets into the file again at step 2, would
+move every pin on that file (a dozen tests' sha256 chains) twice; step 2 moves them once. Registry
+version 6 is free on every branch (2026-12-18); if ADR-101's G4 lands first, it takes 6 and P1 takes
+7, one migration each.

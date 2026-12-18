@@ -54,8 +54,9 @@ describe("the end-of-season meeting (ADR-081)", () => {
 
   it("G5: five new staff skills join the coaches' list, after the first 19", () => {
     const ids = Object.keys(COACH_ATTRIBUTE_REGISTRY_V1);
-    expect(ids).toHaveLength(24);
-    expect(ids.slice(19)).toEqual(["performanceAnalysis", "forecasting", "capManagement", "marketSense", "nuance"]);
+    // ADR-102 P2 appends its four after these (test/personality.test.ts), so they stay at 19 to 23.
+    expect(ids.length).toBeGreaterThanOrEqual(24);
+    expect(ids.slice(19, 24)).toEqual(["performanceAnalysis", "forecasting", "capManagement", "marketSense", "nuance"]);
   });
 });
 
