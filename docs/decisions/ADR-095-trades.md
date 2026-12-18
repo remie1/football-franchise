@@ -405,10 +405,11 @@ same talk.
 
 Open keys with no edit: `pickCurve`, `futurePickDiscount`, `frontOfficeStyle` on a GM's ratings; ledger moves as free strings.
 
-- **X5 (proposed 2026-12-16, not approved):** a draft-buzz news item, so trades and the news read one
-  story of the coming draft: which prospects look like early picks (with their projected range) and
-  which teams are seen to need them. Needed by the quarterback ransom (§4c), step 5. Asks the owner's
-  typed yes when step 5 starts.
+- **X5 (proposed 2026-12-16; owner's typed yes 2026-12-18 01:08Z, "Yes, make contracts edit X5"; made):**
+  a draft-buzz news item, so trades and the news read one story of the coming draft: event
+  `DRAFT_BUZZ { draft, prospects: { player, position, from, to }[], needs: { team, positions }[] }`,
+  the prospects seen as early picks with their projected range of overall picks, and the teams seen to
+  need a position. A public read, not the truth. Needed by the quarterback ransom (§4c), step 5b.
 
 ## 12. Open questions and later items
 
