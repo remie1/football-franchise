@@ -164,7 +164,10 @@ describe("the draft's money (ADR-086 §8 with ADR-085)", () => {
 
   it("signs undrafted rookies to three minimum years", () => {
     const udfa = year1.people!.contracts!.filter((c) => c.kind === "ROOKIE" && c.signingBonus === undefined);
-    expect(udfa.length).toBeGreaterThan(32 * 10);
+    // About 9 a team here (10 before ADR-086 §15): this made-up league's positions read on their own
+    // scales leave fewer of its leftover men above the scramble's bar; on the stand-in league the
+    // count is unchanged (about 20 a team, the cap on signings, measured on six drafts each way).
+    expect(udfa.length).toBeGreaterThan(32 * 8);
     for (const c of udfa) expect(c.years.map((y) => y.season)).toEqual([2027, 2028, 2029]);
   });
 

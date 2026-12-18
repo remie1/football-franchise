@@ -257,3 +257,33 @@ The draft-day trim to 90 now keeps every position at its roster shape. The cap t
 | 1,748 of 18,000 prospects (20 classes) get a different name or age with the stand-in league's 2,528 names in use than with none | COMPUTED: a scratch script, generateDraftClass with and without usedNames, 2026-12-18 |
 | Grades need D+1 and D+2 all season, from the true values; growth and juniors left out of the first cut | REPORTED: the trade thread's note, 2026-12-18 00:36Z, and ADR-095 §4b |
 | Day after the draft as the making day | CHOSEN with the trade thread — no provenance beyond that |
+
+## 15. Round 1's positions: each position's scale, the class mix, inside linebackers (2026-12-18)
+
+**Why.** D7 (§13) found round 1 taking too few linebackers (2.8% against 8.1%) and tight ends (0.6% against 2.5%), and too many defensive backs (25.5% against 17.5%). The owner chose to fix the scale first and then re-weigh (card, 2026-12-18 00:54Z). The finding is in `/mnt/project-files/design/draft-round1-positions.md`.
+
+**What was wrong.**
+1. *One overall, many scales.* `positionOverall` averages a different set of ratings at each position, so the same talent reads several points apart. In 60 classes the mean overall was 54.1 for tight ends, 58.6 for corners and 52.1 for quarterbacks. The stand-in league's men show the same gap. Boards took an overall point as worth the same everywhere.
+2. *Inside linebackers had no need.* The board counted ILB as a backup spot (STARTERS 0, WANTED 1), while the stand-in league lists most inside linebackers as ILB (3.2 a team against 0.6 MLB). A team with four ILBs and no MLB read as overfull at ILB and short at MLB.
+3. *The class mix was the roster's, not the draft's.* Classes drew positions in a 53-man roster's proportions: pass rushers 13.2% and inside linebackers 5.7%. Real drafts take about 9.7% and 10.4% once the table's linebackers are split.
+
+**What changes.**
+- **Scale (franchise, `board.ts` `positionScale`).** On draft day, each position's overall is shifted so that the men on rosters there average the league's mean. Boards, the consensus, needs and the undrafted scramble all read the scaled overall. The trim past 90 keeps the plain one.
+- **Inside linebackers (franchise, `INSIDE_LB`, `draftNeedAt`).** For the draft's need, MLB and ILB are one group whose starters and wanted counts are the two spots' own counts added (one starter, three wanted), so a team with one inside linebacker under the starter line, or fewer than three in all, needs one. The stand-in file has 3.8 a team (COUNTED). A first try with two starters and four wanted made the need fire every year (LB 16% of round 1 over 20 seasons, NFL 7%), so it was dropped. `needAt` itself, which the cap's market also reads, is unchanged.
+- **Class mix (attributes, `CLASS_MIX`).** Positions are drawn in the real draft's group shares (2011-2024, all rounds), split within each group by the roster shape. Specialists keep the roster's 3 in 53.
+- **Position values re-fitted (franchise, `POSITION_VALUE`)** to the real round-1 shares, on the scaled overall. A first fit on one draft at a time (the stand-in league's rosters, 32 classes a round) did not hold over many seasons, so the values were fitted again over 8-season walks of the draft check, four seeds a round (1,024 first-round picks), with damped steps until every group sat within about a point of its mark. The cap's cut order keeps the old values as its own `CUT_WORTH`, so no cut moves.
+- **The real numbers.** nflverse labels many pass rushers "LB". In both the round-1 targets (`draftCheck.ts`) and the class mix, the LB, ILB and OLB picks are split by career sacks a game. Above 0.26 counts as a pass rusher (CHOSEN). Under 16 games, the label decides. Round 1 becomes EDGE 14.6% and LB 7.2%, in place of the labels' 13.7% and 8.1%.
+
+**Provenance.**
+| Claim | Source |
+|---|---|
+| Class mean overall by position (TE 54.1, CB 58.6, QB 52.1, ...) | COMPUTED: 60 generated classes, seed "dx", growth off, main eb7afed, 2026-12-16 |
+| Stand-in league: 3.2 ILB and 0.6 MLB a team on rosters; all-men overall TE 60.9, CB 65.2 | COMPUTED: `standin-2026-10-23.json`, 2026-12-16/18 |
+| Real all-round mix (QB 4.5, RB 8.8, WR 12.5, TE 5.4, OL 17.0, EDGE 9.7, IDL 9.2, LB 10.4, DB 20.6, ST 1.8) and round-1 EDGE 14.6 / LB 7.2 | COMPUTED: nflverse-data `draft_picks.csv` (release tag draft_picks), 2011-2024, 3,581 and 446 picks, read 2026-12-18 |
+| Sack-rate cut 0.26 a game; 16-game floor | CHOSEN — provenance NONE (the cut sorts the listed round-1 men as a football reader would, with a few low-production rushers counted off-ball) |
+| Fitted position values | COMPUTED: 8-season draft-check walks, seeds fit-a, fit-c, fit-d, fit-e, 2026-12-18 (harness scratch, not committed) |
+| Results below | COMPUTED: `reports/draft-check.md` and `.json`, 20 seasons, seeds draft-check, fit-x, fit-y, 2026-12-18 |
+
+**Results (20 seasons, three seeds; `reports/draft-check.md`).** Round 1 now takes QB 9.9%, RB 5.4, WR 15.6, TE 3.5, OL 17.5, EDGE 14.9, IDL 8.6, LB 7.4, DB 17.4 (the three seeds' mean), against the NFL's 10.5, 4.0, 13.5, 2.5, 20.0, 14.6, 10.3, 7.2, 17.5. Before §15 the same walk gave TE 0.8, LB 2.5 and DB 23.6. How often each round's picks start, and waiver claims, are unchanged by §15. Both are well under the NFL on today's main, and were before this change.
+
+**Seen while fitting.** Under one trial set of values, a team drifted to 5 defensive backs and 5 left tackles and the game stopped: it could not field a dime package (`PersonnelUnavailableError`). The final values ran the 60 seasons above and 32 fitting seasons without it. Nothing yet stops a roster from drifting that way, since the cut-down keeps the best men up to each position's count but cannot keep men the team does not have. Left for its own fix.
