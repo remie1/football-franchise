@@ -147,7 +147,7 @@ function planSection(plan: PlanMeasure, real: PlayingTime, ours: PlayingTime): s
   L.push("Men named for passing downs or short yardage in a team's plan, counted once each by his group, per team-week.", "");
   L.push(...table(["Group", "Named per team-week"], [...USAGE_GROUPS, "All"].map((g) => [g, num2(plan.namedPerTeamWeek[g] ?? null)])), "");
   L.push("### (e) Starters' season-end contact tally", "");
-  L.push("Contests counted by the plan's contact tally at each season's end, over starters' seasons, to settle `REST.seasonContactFull` (untuned at 400).", "");
+  L.push("Contests counted by the plan's contact tally at each season's end, over starters' seasons (the plan's guess, set from a one-season smoke run at about the 90th percentile of all starters' season-end tally).", "");
   L.push(...table(["Group", "Starter seasons", "Median", "90th percentile"], [...USAGE_GROUPS, "All"].map((g) => {
     const c = plan.contact[g];
     return [g, n0(c?.n ?? 0), num1(c?.median ?? null), num1(c?.p90 ?? null)];
