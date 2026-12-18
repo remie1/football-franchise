@@ -6,7 +6,7 @@
  */
 import type { CalendarStamp, DeadMoneyCharge, FranchiseEvent, LeagueRules, PlayerContract, PlayerId, PlayerState, TeamId } from "@ff/contracts";
 import { isAfterJune1, releasePlayer, releaseRest, transactionYear, withCapHits } from "../cap/money.js";
-import { minimumContract, rookieContract, signPracticeSquad } from "../cap/signings.js";
+import { minimumContract, rookieContract, seasonDealYears, signPracticeSquad } from "../cap/signings.js";
 
 /** The cap in a season. Default: flat at the rules' cap (pass ADR-085's forecast to grow it). */
 export type CapForSeason = (season: number) => number;
@@ -33,9 +33,14 @@ export function signFuture(p: PlayerState, team: TeamId, season: number, at: Cal
   return oneMinimumYear(p, team, season, at, cap);
 }
 
-/** ADR-085 step 15: a veteran signed off the street on cut-down day, for one minimum year. */
+/**
+ * ADR-085 step 15: a man signed onto a 53 in the season (off the street on cut-down day, or off the
+ * street or a practice squad in the season's weeks), on a minimum deal that runs through next season
+ * when his team would hold his rights then (`seasonDealYears`), otherwise for the rest of this season.
+ */
 export function signStreetVeteran(p: PlayerState, team: TeamId, season: number, at: CalendarStamp, cap: CapForSeason): { contract: PlayerContract; event: FranchiseEvent } {
-  return oneMinimumYear(p, team, season, at, cap);
+  const contract = minimumContract({ player: p.bio.id, team, season, signedAt: at, creditedSeasons: creditedSeasons(p), years: seasonDealYears(creditedSeasons(p)), capForSeason: cap });
+  return { contract, event: signedEvent(contract) };
 }
 
 function oneMinimumYear(p: PlayerState, team: TeamId, season: number, at: CalendarStamp, cap: CapForSeason): { contract: PlayerContract; event: FranchiseEvent } {
