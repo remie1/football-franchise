@@ -403,8 +403,8 @@ them; it changes none of their rules.
   read by franchise's familiarity growth (§5.3). Every player must carry every active rating (ADR-079
   Q3, held by `generate.test.ts`, `rate.test.ts` and `standinPocketFeelFile.test.ts`), so the build
   step draws it for every made-up man and writes it into the committed stand-in league file in the
-  same change. Schema version 6 is free today; if ADR-102's player ratings land first they take 6 and
-  this takes 7.
+  same change. ADR-102's three player ratings take schema version 6 in its step 2 (agreed with the
+  storylines thread, 2026-12-18); G4 takes the next free version after the pocket fix.
 - **G5** each team's stadium: a made-up name, its build and its base noise (§4.4), on the team or in
   the league file, whichever the build step finds smaller; the stand-in importer fills it from §4.4.
 - **No edit expected** for the schedule's game days (Q5 a): `CalendarStamp` already carries the day,
