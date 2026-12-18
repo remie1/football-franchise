@@ -15,6 +15,7 @@ import { join } from "node:path";
 import type { CalendarStamp, GameParticipation } from "@ff/contracts";
 import type { AgingSwitches } from "../season/agingFlags.js";
 import { agingFromRecord, agingLabel, sameAging } from "../season/agingFlags.js";
+import { moneyFromRecord, moneyLabel, sameMoney, type MoneySwitches } from "../season/moneyFlags.js";
 import { runCapCheck, type CapCheckDayGames, type CapCheckInput } from "../season/capCheck.js";
 import { CAREER_GROUP, modalGroup, type CareerGroup } from "../season/careerCheck.js";
 import { armInput, assertSeedName, writeWhole, type CareerArm } from "../season/careerCheckRun.js";
@@ -44,6 +45,8 @@ export interface PlayingTimeRecord {
   readonly fingerprint: string;
   readonly league: { readonly path: string; readonly sha256: string };
   readonly aging?: AgingSwitches;
+  /** The money and market options the walk played under (`moneyFlags.ts`), only when not the default. */
+  readonly money?: MoneySwitches;
   readonly columns: readonly string[];
   readonly rows: readonly RecordRow[];
   /** Only on a `--snap-sharing` run (ADR-097 step 1): the weekly snap plan read against the games. */
@@ -189,6 +192,8 @@ export interface PlaySeedOptions {
   readonly aging?: AgingSwitches;
   /** ADR-097 step 1: play with the weekly snap plan computed and keep it in the record. */
   readonly snapSharing?: boolean;
+  /** The cap check's money and market options (settled); absent, the defaults. */
+  readonly money?: MoneySwitches;
   /** After each season, with its real seconds. */
   readonly onSeason?: (season: number, seconds: number) => void;
 }
@@ -207,12 +212,16 @@ export function playSeed(o: PlaySeedOptions): { record: PlayingTimeRecord; from:
   const path = playingTimePath(o.cacheDir, o.arm, o.seed, o.seasons, snapSharing);
   mkdirSync(o.cacheDir, { recursive: true });
   const aging = o.aging ?? {};
+  const money = o.money ?? {};
   if (existsSync(path)) {
     const cached = readPlayingTimeRecord(path, o.fingerprint);
     if (!sameAging(agingFromRecord(cached.aging as Readonly<Record<string, unknown>> | undefined), aging)) {
       throw new Error(`playing-time: ${path} was played under other aging options than these`);
     }
     if (snapSharing && cached.plan === undefined) throw new Error(`playing-time: ${path} holds no plan data; play the seed again`);
+    if (!sameMoney(moneyFromRecord(cached.money as Readonly<Record<string, unknown>> | undefined), money)) {
+      throw new Error(`playing-time: ${path} was played under other money options than these`);
+    }
     return { record: cached, from: "cache" };
   }
   const watcher = playingTimeWatcher();
@@ -221,12 +230,14 @@ export function playSeed(o: PlaySeedOptions): { record: PlayingTimeRecord; from:
     seed: o.seed, file: o.file, seasons: o.seasons,
     ...arm,
     ...(snapSharing ? { players: { ...arm.players, snapSharing: true } } : {}),
+    ...money,
     onDay: watcher.onDay,
     onYear: (y) => o.onSeason?.(y.leagueYear - 1, y.seconds),
   });
   const record: PlayingTimeRecord = {
     version: PLAYING_TIME_RECORD_VERSION, seed: o.seed, arm: o.arm, seasons: o.seasons, firstSeason: o.file.season,
     fingerprint: o.fingerprint, league: o.league, ...(agingLabel(aging) === undefined ? {} : { aging }),
+    ...(moneyLabel(money) === undefined ? {} : { money }),
     columns: RECORD_COLUMNS, rows: recordRows(watcher.seasons()),
     ...(snapSharing ? { plan: watcher.plan() ?? (() => { throw new Error("playing-time: snap sharing was on but the walk held no snap plan"); })() } : {}),
   };

@@ -1,9 +1,11 @@
 /**
- * `pnpm --filter @ff/calibration playing-time -- --league <file> (--seed <seed> | --seed-set tune|grade --index <n>) [--seasons 6] [--arm both|development|incumbent|form] [aging flags] [--snap-sharing]`
- * `pnpm --filter @ff/calibration playing-time -- --report --league <file> [--seed-set tune|grade | --seeds a,b] [--seasons 6] [--arm both] [aging flags] [--snap-sharing] [--out reports/playing-time]`
+ * `pnpm --filter @ff/calibration playing-time -- --league <file> (--seed <seed> | --seed-set tune|grade --index <n>) [--seasons 6] [--arm both|development|incumbent|form] [aging flags] [money flags] [--snap-sharing]`
+ * `pnpm --filter @ff/calibration playing-time -- --report --league <file> [--seed-set tune|grade | --seeds a,b] [--seasons 6] [--arm both] [aging flags] [money flags] [--snap-sharing] [--out reports/playing-time]`
  *
  * ADR-097 step 0: starters' playing time by age, counted the same way for the real NFL (nflverse snap
- * counts, 2013-2024) and for our league (the cap check's walk with growth and injuries on).
+ * counts, 2013-2024) and for our league (the cap check's walk with growth and injuries on, and the
+ * computer teams' trade market with the early classes unless `--no-trades`, as in every walk the command
+ * line starts, ADR-095 §10 step 7; the money flags are the career check's).
  *
  * The first form plays ONE seed (about 4 minutes a season; run seeds in separate shells) and keeps its
  * record under `data-cache/playing-time/<build>/`, where the build is the 20-season check's
@@ -21,6 +23,7 @@ import { fileURLToPath } from "node:url";
 import { DEFAULT_CALLER_VERSION } from "../caller/anticipate.js";
 import { httpFetcher } from "../ingest/fetcher.js";
 import { agingLabel } from "../season/agingFlags.js";
+import { moneyLabel } from "../season/moneyFlags.js";
 import type { CapCheckInput } from "../season/capCheck.js";
 import { CAREER_ENGINE_RULES, CAREER_SEED_SETS, careerFingerprint } from "../season/careerCheckRun.js";
 import { parse } from "./args.js";
@@ -43,18 +46,18 @@ async function main(argv: readonly string[]): Promise<void> {
   const agingName = agingLabel(args.aging);
   const fingerprint = careerFingerprint({
     repoRoot, leagueSha256: sha256, engineRules: CAREER_ENGINE_RULES, callerVersion: DEFAULT_CALLER_VERSION,
-    ...(agingName === undefined ? {} : { aging: args.aging }),
+    ...(agingName === undefined ? {} : { aging: args.aging }), money: args.money,
   }).fingerprint;
   const cacheDir = join(root, "data-cache", "playing-time", fingerprint);
   const log = (line: string) => console.log(line);
 
   if (!args.report) {
     const file = readStandInFile(leagueBytes.toString("utf8")) as CapCheckInput["file"];
-    log(`playing-time: seed ${args.seed}, arm ${args.arm}, ${args.seasons} seasons from ${file.season}; build ${fingerprint}${agingName === undefined ? "" : `, aging ${agingName}`}, cache ${cacheDir}`);
+    log(`playing-time: seed ${args.seed}, arm ${args.arm}, ${args.seasons} seasons from ${file.season}; build ${fingerprint}${agingName === undefined ? "" : `, aging ${agingName}`}, money ${moneyLabel(args.money) ?? "default"}, cache ${cacheDir}`);
     const started = Date.now();
     const { record, from } = playSeed({
       file, league, seed: args.seed!, arm: args.arm, seasons: args.seasons, cacheDir, fingerprint,
-      ...(agingName === undefined ? {} : { aging: args.aging }),
+      ...(agingName === undefined ? {} : { aging: args.aging }), money: args.money,
       ...(args.snapSharing ? { snapSharing: true } : {}),
       onSeason: (season, seconds) => log(`  season ${season} done (${seconds.toFixed(0)} s)`),
     });

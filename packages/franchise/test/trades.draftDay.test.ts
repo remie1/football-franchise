@@ -4,7 +4,7 @@ import {
   type DraftClass, type FranchiseEvent, type PlayerContract, type PlayerState, type Position, type TeamId,
 } from "@ff/contracts";
 import {
-  buildLeague, runSeason, veteranContract, minimumSalary, capForecast, qbRansom, draftBuzz, QB_RANSOM, addDays, USER_TALKS,
+  buildLeague, runSeason, veteranContract, minimumSalary, capForecast, qbRansom, draftBuzz, QB_RANSOM, addDays, USER_TALKS, waitRatio,
   type BuzzPayload, type GameResolver, type LeaguePeople, type UserSeat,
 } from "../src/index.js";
 import { WANTED, type Rate } from "../src/draft/board.js";
@@ -83,6 +83,26 @@ const on = walk(true);
 const events = on.events.map((e) => e.event);
 const of = <T extends FranchiseEvent["type"]>(type: T) => events.filter((e) => e.type === type) as Extract<FranchiseEvent, { type: T }>[];
 
+describe("the live board's read of a team's own man (step 7: both sides weigh it)", () => {
+  // Five prospects; the consensus and this team's board agree on their order.
+  const men = [80, 74, 70, 66, 60].map((g, i) => player(`p${i}`, "WR", g, 21, 0, undefined, "PROSPECT"));
+  const board = new Map(men.map((p) => [p.bio.id, rate(p)]));
+  const read = (man: PlayerState, between: number, first?: PlayerState) =>
+    waitRatio({ player: man, score: rate(man) }, { board, consensus: board, available: men, byConsensus: men, roster: [], rate, between, ...(first ? { first } : {}) })!;
+  it("he surely lasts when nobody picks between: waiting costs nothing", () => {
+    expect(read(men[1]!, 0)).toEqual({ gone: 0, ratio: 1 });
+  });
+  it("the other team's man is his: he is gone, and waiting is worth the best left", () => {
+    const r = read(men[0]!, 0, men[0]!);
+    expect(r.gone).toBe(1);
+    expect(r.ratio).toBeGreaterThan(1);
+  });
+  it("the consensus best is likelier gone than a man further down", () => {
+    expect(read(men[0]!, 2).gone).toBeGreaterThan(read(men[3]!, 2).gone);
+    expect(read(men[0]!, 2).ratio).toBeGreaterThan(1);
+  });
+});
+
 describe("the draft buzz", () => {
   it("is told when the class is announced and on the eve of the draft, naming prospects with ranges", () => {
     const buzz = on.events.filter((e) => e.event.type === "DRAFT_BUZZ");
@@ -99,14 +119,17 @@ describe("the draft buzz", () => {
 
 describe("trading on draft day", () => {
   const draftTalks = of("TRADE_CALL").filter((e) => e.payload.direction === "MOVING_UP");
-  it("teams move up for a man they would lose, giving their next pick and maybe one more", () => {
+  it("teams move up for a man they would lose, giving their next pick and maybe one more (and maybe getting one back)", () => {
     expect(draftTalks.length).toBeGreaterThan(0);
     for (const c of draftTalks) {
       const done = of("TRADE_EXECUTED").find((e) => e.payload.talk === c.payload.talk)!;
       expect(done).toBeDefined();
       const gets = done.payload.pieces!.filter((p) => p.to === c.payload.from);
       const gives = done.payload.pieces!.filter((p) => p.from === c.payload.from);
-      expect(gets.length).toBe(1);
+      expect(gets.length).toBeGreaterThanOrEqual(1);
+      expect(gets.length).toBeLessThanOrEqual(2);
+      // A pick sent back is a later one in the same draft.
+      for (const g of gets.slice(1)) if (g.kind === "PICK") expect(g.draft).toBe(2027);
       expect(gives.length).toBeGreaterThanOrEqual(1);
       expect(gives.length).toBeLessThanOrEqual(2);
     }

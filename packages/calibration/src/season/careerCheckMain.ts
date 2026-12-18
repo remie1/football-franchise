@@ -9,7 +9,7 @@
  *   and with the cap check's money and market flags, by the cap check's names (`moneyFlags.ts`):
  *   `[--money-rules] [--market-prices calendar|offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons]`
  *   `[--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price]`
- *   `[--camp-read] [--futures-at-season-end] [--trades] [--classes-ahead] [--seat-future wide|view] [--seat-cost] [--market-pick-seats]`
+ *   `[--camp-read] [--futures-at-season-end] [--no-trades] [--no-classes-ahead] [--seat-future wide|view] [--seat-cost] [--market-pick-seats]`
  *   `[--gm-durability truth|record]` (`--money-rules` is the whole set the AB9 tuning graded with the aging redesign)
  *
  * ADR-087 §9, row D5b: the 20-season check. Plays ONE seed of the stand-in league with growth and
@@ -77,7 +77,7 @@ import {
 import { gradeCareerCheck, gradedLeague, renderGradeJson, renderGradeMarkdown, type GradeWindows } from "./careerGrade.js";
 import { readStandInFile } from "./standInLeague.js";
 import { agingLabel, assertRulesAct, readAgingFlag, settleAging, type AgingFlags, type AgingSwitches } from "./agingFlags.js";
-import { assertMoneyActs, moneyLabel, readMoneyFlag, settleMoney, withInjuryRecord, type MoneyFlags, type MoneySwitches } from "./moneyFlags.js";
+import { assertMoneyActs, moneyLabel, readMoneyFlag, settleMoney, withInjuryRecord, withTradesOn, type MoneyFlags, type MoneySwitches } from "./moneyFlags.js";
 
 interface Args {
   readonly league: string;
@@ -137,7 +137,8 @@ function parse(argv: readonly string[]): Args {
   if (league === undefined) throw new SyntaxError("--league <file> is required (the stand-in league)");
   if (!Number.isInteger(seasons) || seasons < 1) throw new SyntaxError("--seasons must be a whole number, 1 or more");
   if (!isCareerArm(arm)) throw new SyntaxError(`unknown arm ${arm}: both, development, incumbent or form`);
-  const money = settleMoney(moneyFlags);
+  // The trade market and the early classes play unless typed off (`withTradesOn`; ADR-095 §10 step 7).
+  const money = settleMoney(withTradesOn(moneyFlags));
   const moneyTyped = Object.keys(moneyFlags).length > 0;
   // The GMs' durability read from the record keeps each man's record, so the aging options name it too.
   const aging = settleAging(withInjuryRecord(agingFlags, money));

@@ -329,7 +329,8 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
   const steps = [
     ...(input.daySteps ?? []), ...(playersConfig ? playerSteps(playersConfig) : []),
     ...(input.meeting ? meetingSteps(input.meeting) : []),
-    ...(input.coaching ? staffSteps(input.coaching) : []),
+    // ADR-095 §3.3 (step 7): with the trade market on, each GM reads his chances as his style leans.
+    ...(input.coaching ? staffSteps(input.trades ? { ...input.coaching, honestOdds: true } : input.coaching) : []),
     ...(yearConfig ? leagueYearSteps(yearConfig) : []),
     // ADR-095 step 5c: with classes made two years early, the market grades them against the draft's own class maker.
     ...(input.trades ? tradeSteps({

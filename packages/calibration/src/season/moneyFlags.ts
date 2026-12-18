@@ -14,8 +14,12 @@
  *    `--medical-read` (`medicalRead`), `--medical-read-contract` (`medicalReadUnderContract`),
  *    `--lowest-price` (`lowestPrice`), `--camp-read` (`campRead`), `--futures-at-season-end`
  *    (`futuresAtSeasonEnd`), `--trades` (`trades`), `--classes-ahead` (`classesAhead`), `--seat-cost`
- *    (`seatCost`), `--market-pick-seats` (`marketPickSeats`);
+ *    (`seatCost`), `--market-pick-seats` (`marketPickSeats`), `--styles-flipped` (`stylesFlipped`, ADR-095
+ *    step 7: every GM's front-office style flipped; it needs `--trades`);
  *  - `--seat-future wide|view` (`seatFuture`) and `--gm-durability truth|record` (`durability`);
+ *  - `--no-trades` and `--no-classes-ahead` (`trades` and `classesAhead` false): the commands play the
+ *    trade market and the early classes by default (`withTradesOn`; ADR-095 §10 step 7), and these turn
+ *    them off; `--trades` and `--classes-ahead` then add nothing;
  *  - `--money-rules`: the shorthand for the whole set the AB9 tuning graded with the aging redesign
  *    (`MONEY_RULES`, the cap thread's step-14 set, "s14": prices from the offers with typical pay, tape,
  *    the street market and squad veterans, injured reserve, asks from bidders, the medical read with its
@@ -41,7 +45,7 @@ import type { CapCheckInput } from "./capCheck.js";
 export type MoneySwitches = Pick<CapCheckInput,
   | "marketPrices" | "veteranTape" | "streetMarket" | "squadVeterans" | "aheadSeasons" | "aheadRookieDeals" | "injuredReserve"
   | "asksFromBidders" | "medicalRead" | "medicalReadUnderContract" | "lowestPrice" | "campRead" | "futuresAtSeasonEnd" | "trades"
-  | "classesAhead" | "seatFuture" | "seatCost" | "marketPickSeats" | "durability">;
+  | "classesAhead" | "seatFuture" | "seatCost" | "marketPickSeats" | "durability" | "stylesFlipped">;
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
@@ -63,9 +67,27 @@ const SWITCHES = [
   ["--classes-ahead", "classesAhead", "classesahead"],
   ["--seat-cost", "seatCost", "seatcost"],
   ["--market-pick-seats", "marketPickSeats", "pickseats"],
+  ["--styles-flipped", "stylesFlipped", "stylesflipped"],
 ] as const satisfies readonly (readonly [string, keyof MoneySwitches, string])[];
 
 type SwitchField = (typeof SWITCHES)[number][1];
+
+/** The options a command plays unless told not to (`withTradesOn`), and the flag that turns each off. */
+const OFF = [
+  ["--no-trades", "trades"],
+  ["--no-classes-ahead", "classesAhead"],
+] as const satisfies readonly (readonly [string, SwitchField])[];
+
+/**
+ * The flags with the trade market and the early classes on unless typed off (`--no-trades`,
+ * `--no-classes-ahead`): the league walks play them by default (ADR-095 §10 step 7, the owner's yes to
+ * the many-season check). The market grades the classes made two years early, so it refuses
+ * `--no-classes-ahead` without `--no-trades`. A record or a call from code settles what it holds, as before.
+ */
+export function withTradesOn(flags: MoneyFlags): MoneyFlags {
+  if (flags.classesAhead === false && flags.trades !== false) throw new SyntaxError("the trade market reads the early classes: --no-classes-ahead needs --no-trades");
+  return { trades: true, classesAhead: true, ...flags };
+}
 
 /** The options with a value: the flag, the field, the values it takes (the default first, kept as absent) and the label's prefix. */
 const VALUED = [
@@ -101,6 +123,11 @@ export function readMoneyFlag(arg: string, next: () => string, into: MoneyFlags)
     into.moneyRules = true;
     return true;
   }
+  const off = OFF.find(([flag]) => flag === arg);
+  if (off !== undefined) {
+    into[off[1]] = false;
+    return true;
+  }
   const on = SWITCHES.find(([flag]) => flag === arg);
   if (on !== undefined) {
     into[on[1]] = true;
@@ -133,6 +160,7 @@ export function settleMoney(flags: MoneyFlags): MoneySwitches {
   const merged: MoneySwitches = moneyRules === true ? { ...MONEY_RULES, ...typed } : typed;
   if (merged.asksFromBidders === true && merged.marketPrices !== "offers") throw new SyntaxError("--asks-from-bidders needs --market-prices offers");
   if (merged.medicalReadUnderContract === true && merged.medicalRead !== true) throw new SyntaxError("--medical-read-contract needs --medical-read");
+  if (merged.stylesFlipped === true && merged.trades !== true) throw new SyntaxError("--styles-flipped needs --trades, the trade market (on by default in the commands: drop --no-trades)");
   return ordered(merged);
 }
 
