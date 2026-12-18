@@ -18,6 +18,7 @@ import { buildStep5bArms, closedStep5bWrites, gradeStep5bFirstPass, planStep5b, 
 import { pointArmRefusal, POINT_GRID } from "../src/pocket/step5bArms.js";
 import { step7RecipeOf, type PlayableArm } from "../src/pocket/step7.js";
 import { STEP5B_RECORDS_FINAL } from "../src/pocket/step5.js";
+import { RESELECT_VIEW_PIN, reselectFromFile } from "../src/pocket/reselectCommand.js";
 import type { SeedSet } from "../src/pocket/corpus.js";
 import type { Step1Env } from "../src/pocket/step1.js";
 import { fileURLToPath } from "node:url";
@@ -345,11 +346,13 @@ describe("the first pass through a stand-in play: the cache, the refusals and th
     // Every point has the real curve exactly, so the minimum is the first scorable point (ties go to the earlier one).
     expect(b.grade!.selection?.winner).toBe("S:theta=7");
     expect(readFileSync(report, "utf8")).toContain("# ADR-089 relocated step 5b: the first pass");
-    const first = JSON.parse(readFileSync(out, "utf8")) as { format: string; count: string; bins: Record<string, unknown>; selection: { winner: string } };
+    const first = JSON.parse(readFileSync(out, "utf8")) as { format: string; bins: Record<string, unknown>; selection: { count: string; recorded: { winner: string } } };
     expect(first.format).toBe("adr-089-step5b-first-pass/v1");
-    expect(first.count).toBe("new");
+    expect(first.selection.count).toBe("new");
     expect(Object.keys(first.bins)).toHaveLength(30);
-    expect(first.selection.winner).toBe("S:theta=7");
+    expect(first.selection.recorded.winner).toBe("S:theta=7");
+    // The twin tool recomputes the first pass's own file (the selection's record round-trips through R-9).
+    expect(reselectFromFile(out, FILED, AMEND, RESELECT_VIEW_PIN, out)[0]).toMatch(/agrees with the record/);
   });
 });
 

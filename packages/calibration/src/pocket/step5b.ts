@@ -628,7 +628,34 @@ export function renderStep5bReport(g: Step5bGrade, meta: { readonly fingerprint:
   return `${out.join("\n")}\n`;
 }
 
-/** The first pass's file (what the twin reads): per point, per seed set and league, the bins on both counts and the selection's result. */
+/** The selection as the twin tool (`reselect.ts`) reads a record of it: `selection.points`, `selection.recorded` and, beside them, JF's replay's bins. */
+function selectionRecordOf(records: Step5bRecords, grade: Step5bGrade): JsonValue | null {
+  const v = grade.selection;
+  const gen = gridArmsOf(records, "gen", "new");
+  if (v === undefined || gen === undefined) return null;
+  const bins = (xs: readonly BinCount[]): { events: number; attempts: number }[] => xs.map((b) => ({ events: b.events, attempts: b.attempts }));
+  const points = gen.map((g) => ({ point: gridPointId(g.point), hit: { "1": bins(g.hit[1]), "2": bins(g.hit[2]) }, pressured: { "1": bins(g.pressured[1]), "2": bins(g.pressured[2]) } }));
+  const curve = (c: Am10Verdict["pressured"]): unknown => ({
+    losses: c.points.map((p) => ({ point: p.point, scorable: p.scorable, set1: p.set1 ?? null, set2: p.set2 ?? null })),
+    winner: c.winner ?? null,
+    separated: c.separated ?? null,
+  });
+  const jf1 = records.get("JF")?.[1];
+  const jf2 = records.get("JF")?.[2];
+  const jfBins = jf1 === undefined || jf2 === undefined ? undefined : { point: "JF", pressured: { "1": binsOf(jf1, "gen")?.newCount ?? [], "2": binsOf(jf2, "gen")?.newCount ?? [] }, hit: { "1": binsOf(jf1, "gen")?.hit ?? [], "2": binsOf(jf2, "gen")?.hit ?? [] } };
+  return sanitize({
+    count: "new",
+    points,
+    ...(jfBins === undefined ? {} : { extra: [jfBins] }),
+    recorded: { curve: v.curve, winner: v.winner ?? null, stopped: v.stop !== undefined, pressured: curve(v.pressured), hit: curve(v.hit) },
+  }) as JsonValue;
+}
+
+/**
+ * The first pass's file (what the twin reads, and what the selection commit commits): per point, per seed set and league, the
+ * bins on the new count, the physical count and the hit curve; and `selection` in the form `reselect.ts` recomputes
+ * (`count` "new": the selection read the new count).
+ */
 export function step5bFirstPassOf(records: Step5bRecords, grade: Step5bGrade, meta: { readonly fingerprint: string; readonly amendments: string }): JsonValue {
   const bins: Record<string, unknown> = {};
   for (const id of STEP5B_PASS1_IDS) for (const s of SEED_SETS) {
@@ -646,9 +673,8 @@ export function step5bFirstPassOf(records: Step5bRecords, grade: Step5bGrade, me
     filedDigest: STEP0_FILED_DIGEST,
     amendments: meta.amendments,
     fingerprint: meta.fingerprint,
-    count: "new",
     bins,
-    selection: grade.selection === undefined ? null : { winner: grade.selection.winner ?? null, winnerShape: grade.selection.winnerShape ?? null, stop: grade.selection.stop ?? null, curve: grade.selection.curve, pressured: grade.selection.pressured, hit: grade.selection.hit },
+    selection: selectionRecordOf(records, grade),
     faults: grade.faults,
   }) as JsonValue;
 }
