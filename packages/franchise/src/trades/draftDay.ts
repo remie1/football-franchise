@@ -9,9 +9,11 @@
  * Trading up on draft day (the live board, §4c): when a pick comes on the clock, a team picking a few
  * slots later whose man will be gone before its turn (by the consensus board's survival read) asks to
  * move up (its survival read: the chance he goes before its turn, by his place on the consensus board
- * against the picks to go). It offers its next pick and, if needed, one more pick; it pays at most what the pick on the clock
+ * against the picks to go). It offers its next pick and, if needed, one more pick, and the team on the
+ * clock may send one of its later picks back (step 7); it pays at most what the pick on the clock
  * is worth on its own chart, times how much better the man is than what waiting is worth to it. The holder
- * takes the deal if it gives at least its own chart's value of the pick on the clock. One offer, no
+ * takes the deal if it gives at least its own chart's value of the pick on the clock, times the same
+ * read of its own man (step 7: moving down, the man it would take now may be gone). One offer, no
  * counters: the clock is running (CHOSEN).
  *
  * The quarterback ransom (owner's QB exception, 2026-12-16 22:47Z): when the man is a quarterback the
@@ -27,7 +29,7 @@ import { choose, consensusBoard, needAt, type Board, type Rate } from "../draft/
 import type { OnTheClock, OnTheClockTrade, OnTheClockView } from "../draft/draftDay.js";
 import type { LeaguePeople } from "../season/people.js";
 import { habitsReader, type GmHabits } from "./habits.js";
-import { heldPicks, TAKEN_FUTURE_DOUBT, tradeSide, type TradeSide } from "./market.js";
+import { heldPicks, takenShare, tradeSide, type TradeSide } from "./market.js";
 import { gmPickValue, landingSpread } from "./pickValue.js";
 import { classMen, classReads, landingReads, type MakeClass } from "./reads.js";
 import type { UserSeat } from "./book.js";
@@ -62,6 +64,28 @@ export const DRAFT_TRADES = {
  * even when his place equals the picks to go, surer either side (the live board's survival read).
  */
 export const survivalGone = (rank: number, k: number): number => 1 / (1 + Math.exp(-(k - rank + 0.5) / DRAFT_TRADES.survivalSpread));
+
+/**
+ * The live board's read of a team's own man (§4c; step 7 reads the team on the clock's too): the chance
+ * he is gone before its turn, when `first` (the other team's man, if it moves up) goes first and the
+ * others take the consensus best `between` picks; and how much better taking him now is than what
+ * waiting is worth (him if he lasts, else its best left). Undefined when nobody would be left.
+ */
+export function waitRatio(now: { player: PlayerState; score: number }, x: {
+  board: Board; consensus: Board; available: readonly PlayerState[]; byConsensus: readonly PlayerState[];
+  roster: readonly PlayerState[]; rate: Rate; between: number; first?: PlayerState;
+}): { gone: number; ratio: number } | undefined {
+  const first = x.first;
+  const others = first ? x.byConsensus.filter((p) => p.bio.id !== first.bio.id) : x.byConsensus;
+  const gone = first?.bio.id === now.player.bio.id ? 1
+    : x.between > 0 ? survivalGone(others.findIndex((p) => p.bio.id === now.player.bio.id) + 1, x.between) : 0;
+  const taken = new Set([...others.slice(0, x.between), now.player, ...(first ? [first] : [])].map((p) => String(p.bio.id)));
+  const left = x.available.filter((p) => !taken.has(String(p.bio.id)));
+  if (left.length === 0) return undefined;
+  const later = choose({ board: x.board, consensus: x.consensus, available: left, roster: x.roster, rate: x.rate, othersBeforeNext: 0 }).score;
+  const wait = (1 - gone) * now.score + gone * later;
+  return { gone, ratio: wait > 0 ? now.score / wait : now.score > 0 ? Infinity : 1 };
+}
 
 export type BuzzPayload = Extract<FranchiseEvent, { type: "DRAFT_BUZZ" }>["payload"];
 
@@ -161,17 +185,10 @@ export function draftDayTrades(config: DraftTradeConfig, seed: string, state: Se
       // The man it wants now, and whether the others take him before its turn (the survival read).
       const now = choose({ board, consensus: v.consensus, available, roster, rate: config.rate, othersBeforeNext: j - v.index - 1 });
       const k = j - v.index;
-      const rank = byConsensus.findIndex((p) => p.bio.id === now.player.bio.id) + 1;
-      const gone = survivalGone(rank, k);
-      if (gone < DRAFT_TRADES.worry) continue;
-      const goneBefore = new Set(byConsensus.slice(0, k).map((p) => String(p.bio.id)));
-      goneBefore.add(String(now.player.bio.id));
-      const left = available.filter((p) => !goneBefore.has(String(p.bio.id)));
-      if (left.length === 0) continue;
-      const later = choose({ board, consensus: v.consensus, available: left, roster, rate: config.rate, othersBeforeNext: 0 });
       // What waiting is worth: him if he lasts, else the best left (the live board's survival odds).
-      const wait = (1 - gone) * now.score + gone * later.score;
-      const ratio = wait > 0 ? now.score / wait : now.score > 0 ? Infinity : 1;
+      const read = waitRatio(now, { board, consensus: v.consensus, available, byConsensus, roster, rate: config.rate, between: k });
+      if (!read || read.gone < DRAFT_TRADES.worry) continue;
+      const ratio = read.ratio;
       const behind = v.order.slice(j + 1).map((p) => p.owner);
       const ransom = qbRansom(buzz, now.player, team, behind);
       const cap = ransom > 0 ? 1 + QB_RANSOM.most : DRAFT_TRADES.urgency;
@@ -180,24 +197,40 @@ export function draftDayTrades(config: DraftTradeConfig, seed: string, state: Se
       const theirs = v.order[j]!;
       // The pick on the clock at its own chart's worth, more by how much better the man is than waiting.
       const maxPay = worth(buyer, onClock) * Math.min(cap, Math.max(1, ratio));
-      const need = worth(seller, onClock) * (1 + ransom);
+      // Step 7: the team on the clock weighs its own man the same way. Moving down to the caller's place,
+      // the man it would take now may be gone by then: the caller's own man, or taken by the others
+      // between (its survival read). Before, it asked only its chart's worth of the pick, and first
+      // rounds traded about three times as often as real ones (5.3 a year).
+      const sBoard = v.boardOf(owner), sRoster = v.rosterOf(owner);
+      const sNow = choose({ board: sBoard, consensus: v.consensus, available, roster: sRoster, rate: config.rate, othersBeforeNext: k });
+      const sRead = waitRatio(sNow, { board: sBoard, consensus: v.consensus, available, byConsensus, roster: sRoster, rate: config.rate, between: k - 1, first: now.player });
+      const need = worth(seller, onClock) * (1 + ransom) * Math.min(DRAFT_TRADES.urgency, Math.max(1, sRead?.ratio ?? 1));
       // Its next pick alone, or with one more of its picks (this draft's later ones or a coming draft's).
       const extras: DraftPick[] = [
         ...v.order.filter((p, k) => k > j && p.owner === team),
         ...heldPicks(team, v.people, [v.draft + 1, v.draft + 2], rounds),
       ];
       const offers: DraftPick[][] = [[theirs], ...extras.map((x) => [theirs, x])];
-      // The seller marks a later draft's pick down for each draft ahead (step 7, `TAKEN_FUTURE_DOUBT`).
-      const taken = (p: DraftPick) => worth(seller, p) * Math.pow(1 - TAKEN_FUTURE_DOUBT, Math.max(0, p.draft - v.draft));
-      const priced = offers.map((o) => ({ o, cost: o.reduce((s, p) => s + worth(buyer, p), 0), get: o.reduce((s, p) => s + taken(p), 0) }))
-        .filter((x) => x.cost <= maxPay && x.get >= need)
-        .sort((a, b) => a.cost - b.cost);
+      // Step 7: the team on the clock may send back one of its later picks in this draft, to even out a
+      // price that one more pick overshoots (real day-three trades 2016-25: 14% two picks for two).
+      const backs: (DraftPick | undefined)[] = [undefined, ...v.order.filter((p, x) => x > v.index && p.owner === owner)];
+      // The seller marks a later draft's pick down for each draft ahead (step 7, `takenShare`).
+      const taken = (p: DraftPick) => worth(seller, p) * takenShare(p.draft - v.draft);
+      // The simplest deal that works, the cheapest to it of those: this draft's picks alone, then with a
+      // coming draft's pick, then with a pick sent back (step 7; real draft-day trades of 2016-25: 24% with
+      // a later draft's pick, two picks for two 14% on day three). CHOSEN order.
+      const tier = (x: { o: DraftPick[]; y: DraftPick | undefined }) => (x.y ? 2 : x.o.some((p) => p.draft !== v.draft) ? 1 : 0);
+      const priced = offers.flatMap((o) => {
+        const cost = o.reduce((s, p) => s + worth(buyer, p), 0), get = o.reduce((s, p) => s + taken(p), 0);
+        return backs.map((y) => ({ o, y, cost: cost - (y ? worth(buyer, y) : 0), get: get - (y ? worth(seller, y) : 0) }));
+      }).filter((x) => x.cost <= maxPay && x.get >= need)
+        .sort((a, b) => tier(a) - tier(b) || a.cost - b.cost);
       const deal = priced[0];
       if (!deal) continue;
       made.set(team, (made.get(team) ?? 0) + 1);
       const talk = tradeId(`${v.draft}-draft-${onClock.overall ?? v.index + 1}`);
       const piece = (p: DraftPick, from: TeamId, to: TeamId): TradePiece => ({ kind: "PICK", draft: p.draft, round: p.round, originalTeam: p.originalTeam, pickKind: p.kind, from, to });
-      const pieces = [piece(onClock, owner, team), ...deal.o.map((p) => piece(p, team, owner))];
+      const pieces = [piece(onClock, owner, team), ...(deal.y ? [piece(deal.y, owner, team)] : []), ...deal.o.map((p) => piece(p, team, owner))];
       const reasons = ransom > 0 ? ["FIT" as const, "PRICE" as const] : ["PICK_TIMING" as const];
       const events: FranchiseEvent[] = [
         { type: "TRADE_CALL", payload: { talk, from: team, to: owner, direction: "MOVING_UP", about: [pieces[0]!] } },
@@ -206,7 +239,7 @@ export function draftDayTrades(config: DraftTradeConfig, seed: string, state: Se
         { type: "TRADE_EXECUTED", payload: { teams: [owner, team], talk, pieces } },
       ];
       const thisDraft = new Set(deal.o.filter((p) => p.draft === v.draft));
-      const order = v.order.map((p, k) => (k === v.index ? { ...p, owner: team } : thisDraft.has(p) ? { ...p, owner } : p));
+      const order = v.order.map((p, k) => (k === v.index || p === deal.y ? { ...p, owner: team } : thisDraft.has(p) ? { ...p, owner } : p));
       const moved = deal.o.filter((p) => p.draft !== v.draft).map((p) => ({ draft: p.draft, round: p.round, originalTeam: p.originalTeam, kind: p.kind, to: owner }));
       return { order, moved, events };
     }

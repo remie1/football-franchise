@@ -106,8 +106,11 @@ export function windowDeals(at: CalendarStamp): number {
   }
 }
 
-/** Calls made for each real deal (most calls end with no deal). CHOSEN, the step-7 knob. */
-export const CALLS_PER_DEAL = 3;
+/**
+ * Calls made for each real deal (most calls end with no deal). CHOSEN, the step-7 knob: 3 made about
+ * three quarters of the real trades with a player (39 a year against 52.4, three seeds, 2026-12-18).
+ */
+export const CALLS_PER_DEAL = 4;
 /** How a caller is drawn by its stance: sellers and buyers call more. CHOSEN. */
 const CALLER_WEIGHT = { SELL: 2, BUY: 2, HOLD: 1 } as const;
 /** How many men a shopping team weighs, and how many teams it rings about them. CHOSEN. */
@@ -118,8 +121,8 @@ const BUY = { partners: 4, men: 3 } as const;
 export const ROUNDS = 3;
 /**
  * What share of his limit a payer offers in each round of the talk, and what multiple of its need a
- * receiver asks. A payer who speaks first opens with the least a team takes, his latest pick in the
- * next draft (`openingOffer`), and goes to his limit at his next turn. CHOSEN; step 7 found a buyer who
+ * receiver asks. A payer who speaks first opens with about the least a team takes, a late pick
+ * (`openingOffer`), and goes to his limit at his next turn. CHOSEN; step 7 found a buyer who
  * opened at a share of what the man was worth to him (0.7 of it, then 0.4) paying many times the real
  * prices: real men on deals under 4% of the cap went for a median seventh-round pick (2016-25), so the
  * seller's need sets the price.
@@ -127,11 +130,17 @@ export const ROUNDS = 3;
 const PAYER_STEPS = [0, 0.7, 1] as const;
 const RECEIVER_STEPS = [1.3, 1.1, 1] as const;
 /**
- * Step 7: a later draft's pick taken in a trade is marked down by its taker for each draft past the
- * next: the team giving it knows more of where it will land (CHOSEN; real trades of 2016-25 moved 81%
- * of their picks in the next draft, 17% in the one after and 2% later).
+ * Step 7: a later draft's pick taken in a trade is marked down by its taker: by `TAKEN_FUTURE_DOUBT` for
+ * the draft after the next, and by `TAKEN_FAR_DOUBT` more for each draft after that (`takenShare`): the
+ * team giving it knows more of where it will land, and a pick that far off may outlast both GMs.
+ * CHOSEN; real trades of 2016-25 moved picks two drafts on or later rarely: 4% of the picks in trades
+ * with a player, 0.3% in picks-only trades (with 0.3 a draft throughout, ours were 28%).
  */
 export const TAKEN_FUTURE_DOUBT = 0.3;
+export const TAKEN_FAR_DOUBT = 0.5;
+/** The share of a pick's worth its taker counts, `ahead` drafts past the next (step 7). */
+export const takenShare = (ahead: number): number =>
+  ahead <= 0 ? 1 : (1 - TAKEN_FUTURE_DOUBT) * Math.pow(1 - TAKEN_FAR_DOUBT, ahead - 1);
 /** How much a concern on the physical lowers the buyer's value of the man. CHOSEN. */
 export const CONCERN_DISCOUNT = 0.15;
 /** The chance a clean physical is used as a pretext to walk away from a deal (cold feet). CHOSEN, rare. */
@@ -349,19 +358,22 @@ export function publicWorth(p: DraftPick, c: Ctx): number {
   return gmPickValue({ at, yearsAhead, curve: "EVEN_HANDED", dial: 1, style: 50 });
 }
 
-/** A pick's worth to the GM who would take it: his worth of it, less `TAKEN_FUTURE_DOUBT` for each draft past the next. */
+/** A pick's worth to the GM who would take it: his worth of it, marked down for each draft past the next (`takenShare`). */
 export function pickTaken(side: Side, p: DraftPick, c: Ctx): number {
-  return pickWorth(side, p, c) * Math.pow(1 - TAKEN_FUTURE_DOUBT, Math.max(0, p.draft - c.drafts[0]!));
+  return pickWorth(side, p, c) * takenShare(p.draft - c.drafts[0]!);
 }
 
 /**
- * Step 7: the least a team takes in a deal: the next draft's last-round pick, on its own chart. No team
- * gives a man away, or takes one on, for nothing (CHOSEN; before, the least was nothing, and a later
- * draft's seventh-round pick was the market's small change).
+ * Step 7: the least a team takes in a deal: a last-round pick in the draft after the next, as it would
+ * take it (`pickTaken`). No team gives a man away, or takes one on, for nothing. CHOSEN from the real
+ * trades: a cheap man went for a median of about that much (2016-25), the picks after the next draft
+ * in trades with a player were mostly sixth- and seventh-rounders, and picks two drafts on or more were
+ * few (4%); before, the least was nothing, and three drafts out was the market's small change.
  */
 export function leastAsk(receiver: Side, c: Ctx): number {
   const round = c.rules.draft?.rounds ?? 7;
-  return pickWorth(receiver, { draft: c.drafts[0]!, round, originalTeam: receiver.team.id, owner: receiver.team.id, kind: "REGULAR" }, c);
+  const draft = c.drafts[1] ?? c.drafts[0]!;
+  return pickTaken(receiver, { draft, round, originalTeam: receiver.team.id, owner: receiver.team.id, kind: "REGULAR" }, c);
 }
 
 /**
@@ -492,10 +504,14 @@ function reasonsFor(t: Talk, by: Side, counter: boolean, payerIsHolder: boolean)
   return r.length > 0 ? r : ["FIT"];
 }
 
-/** A payer's opening offer (step 7): his latest pick in the next draft alone, else his cheapest package. */
+/**
+ * A payer's opening offer (step 7): the one pick of the next two drafts that costs him least (most
+ * often a last-rounder in the draft after the next, the real market's small change), else his
+ * cheapest package.
+ */
 function openingOffer(all: readonly Package[], c: Ctx): Package | undefined {
-  const next = all.filter((p) => !p.men && p.picks.length === 1 && p.picks[0]!.draft === c.drafts[0]);
-  return next.sort((a, b) => b.picks[0]!.round - a.picks[0]!.round || a.payerCost - b.payerCost)[0] ?? all[0];
+  const near = c.drafts[1] ?? c.drafts[0]!;
+  return all.find((p) => !p.men && p.picks.length === 1 && p.picks[0]!.draft <= near) ?? all[0];
 }
 
 /**

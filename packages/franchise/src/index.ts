@@ -259,7 +259,7 @@ export {
   tradeDesk, userTalks, usersTurn, dealWorth, checkPieces, proposeAround, openToUser, holdForCoach, talkUpkeep, piecesStand,
   type TradeDesk, type DeskAsk, type DeskAnswer, type DeskRefusal, type DeskReply, type DeskResult, type UserTalkView,
 } from "./trades/talks.js";
-export { draftBuzz, qbRansom, draftDayTrades, survivalGone, BUZZ, QB_RANSOM, DRAFT_TRADES, type BuzzPayload, type DraftTradeConfig } from "./trades/draftDay.js";
+export { draftBuzz, qbRansom, draftDayTrades, survivalGone, waitRatio, BUZZ, QB_RANSOM, DRAFT_TRADES, type BuzzPayload, type DraftTradeConfig } from "./trades/draftDay.js";
 export {
   CLASS_READ, REGRADE_MOMENTS, classValue, classNorm, trueStrength, regradesPassed, isRegradeDay, fogAt, publicStrength, classMen, classReads,
   landingMissSd, landingReads, type ClassStrength, type ClassNorm, type MakeClass,
