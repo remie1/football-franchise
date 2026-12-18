@@ -42,7 +42,7 @@
 | Next year's pick traded as about a round lower | widely reported rule of thumb | REPORTED (not counted) |
 | One man for picks only, 2016-2025: 140 trades, 128 with a contract found; on the Market curve, median return about 0.002-0.003 of pick 1 under 4% of the cap, about 0.01 at 4-10%, about 0.085 at 10% and over (5 trades); log return = -4.55 + 27.3 x APY share - 0.03 x years left - 0.061 x age, R2 0.38. A check for step 7, not the source (owner, 22:36Z) | nflverse `trades.csv` and `players.csv` with the OTC contracts snapshot of 2026-10-23, counted 2026-12-16 | COMPUTED (counted, first pass) |
 | Surplus by slot band over the rookie deal, in cap shares (picks 1-2 .195, 3-5 .161, 6-10 .188, 11-16 .190, 17-24 .114, 25-32 .112, 33-48 .125, 49-64 .089, 65-96 .076, 97-128 .036, 129-160 .035, 161-192 .020, 193-262 .009): rookie years (five in the first round) at the next deal's cap share (none = 0), less the rookie deal's share | OTC contracts snapshot of 2026-10-23 (nflverse `historical_contracts.parquet`), drafts 2011-2018, 2,004 men, counted 2026-12-16 | COMPUTED (counted; real-NFL stand-in until our own drafts are measured) |
-| Trades with a player a year, 2016-25, by window: new league year to 20 April 14.2, 20 April to 3 May (draft) 30.4, May-July 2.6, August to 9 September (camp to cut-down) 18.8, the season to the deadline 13.9 (and 5.3 picks-only around the draft) | nflverse `trades.csv`, counted 2026-12-18 | COMPUTED (counted) |
+| Trades with a player under contract a year, 2016-25, by window: new league year to 19 April 13.7, 20 April to 3 May (draft week) 3.4, May-July 2.6, August to 9 September (camp to cut-down) 18.8, the season to the deadline 13.9, about 52 in all; picks-only 32.3 in draft week and 0.6 before it. A pick's row names the man later drafted with it, so only rows with no pick count as players (an earlier count that took any named man as a player put draft-week trades at 30.4 with players) | nflverse `trades.csv`, counted 2026-12-18 | COMPUTED (counted) |
 | Every share, tilt, discount and chance below | none | CHOSEN (tuned at the many-season check) |
 
 ## 1. The real rules copied
@@ -284,7 +284,7 @@ trades a real year).
 check's `--trades`):
 
 - Each week's trade day (day 2) while the window is open, a number of calls set by the time of year:
-  the real trades with a player in each window (provenance), spread over our calendar's weeks, times
+  the real trades with a player under contract in each window (provenance; about 52 a year), spread over our calendar's weeks, times
   three calls a deal (CHOSEN; most calls end with no deal). Sellers and buyers call twice as often as
   teams that hold (CHOSEN).
 - A call is about one man. The caller reads only its own side: a shopping team offers the man it values
@@ -308,10 +308,10 @@ check's `--trades`):
 - Not yet: player-for-player deals, talks kept between days (X4's `world.trades`), hot-seat pressure,
   the risk and faith inputs and `styleRead` (all at their middles), draft-day trading and the ransom
   (5b), class grades and landing reads (5c).
-- First count (stand-in league, cap check, two seeds x three seasons): 68 to 106 trades a year, mean
-  about 85, against about 80 real; 0 to 4 voided after the physical. A cap-strapped team now and then
-  ends a spring thinner than without trades (the lowest roster 45 and 56 against 73 and 75, in two of
-  six seasons; without trades the lowest already reaches 53). For step 7.
+- First count (stand-in league, cap check, two seeds x three seasons): 50 to 67 trades a year, mean
+  about 57, against about 52 real; 0 to 4 voided after the physical. A cap-strapped team now and then
+  ends a spring thinner than without trades (the lowest roster 45 and 52 against 75 and 75, in two of
+  six seasons; without trades the lowest already reaches 53 in another). For step 7.
 
 ## 6. The physical (Q5 a, P1 yes, P2 yes)
 

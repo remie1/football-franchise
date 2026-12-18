@@ -65,13 +65,13 @@ const events = r1.events.map((e) => e.event);
 const of = <T extends FranchiseEvent["type"]>(type: T) => events.filter((e) => e.type === type) as Extract<FranchiseEvent, { type: T }>[];
 
 describe("the trade calendar (ADR-095 step 5a)", () => {
-  it("spreads the real ~80 player trades a year over the weeks the window is open", () => {
+  it("spreads the real ~52 trades with a player a year over the weeks the window is open", () => {
     let total = 0;
     for (const phase of ["OFF_RESET_FA", "OFF_DRAFT", "OFF_ROOKIES_OTAS", "OFF_SUMMER", "TRAINING_CAMP", "PRESEASON", "REGULAR_SEASON"] as const) {
       const weeks = phase === "REGULAR_SEASON" ? 10 : PHASE_WEEKS[phase];
       for (let w = 1; w <= weeks; w++) total += windowDeals({ season: 2026, phase, week: w, day: 2 });
     }
-    expect(total).toBeCloseTo(14.2 + 30.4 + 2.6 + 18.8 + 13.9, 0);
+    expect(total).toBeCloseTo(13.7 + 3.4 + 2.6 + 18.8 + 13.9, 0);
     expect(windowDeals({ season: 2026, phase: "OFF_EVAL", week: 1, day: 2 })).toBe(0);
   });
 });

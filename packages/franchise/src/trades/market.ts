@@ -60,15 +60,17 @@ export const TRADE_STREAM = "franchise:trades";
 export const TRADE_DAY = 2;
 
 /**
- * REAL (nflverse trades 2016-25, trades with a player, a year): new league year to mid-April 14.2, draft
- * week 30.4, May-July 2.6, camp to cut-down 18.8, the season to the deadline 13.9. Spread over our
- * calendar's weeks by where those dates fall; the lean toward cut-down week and the last two weeks before
- * the deadline inside a window is CHOSEN (the real dates bunch there).
+ * REAL (nflverse trades 2016-25, trades with a player under contract, a year; a pick's row names the man
+ * later drafted with it, so only rows with no pick count as players): new league year to 19 April 13.7,
+ * draft week (20 April to 3 May) 3.4, May-July 2.6, camp to cut-down 18.8, the season to the deadline
+ * 13.9. Spread over our calendar's weeks by where those dates fall; the lean toward draft day, cut-down
+ * week and the last two weeks before the deadline inside a window is CHOSEN (the real dates bunch
+ * there). Draft week's 32.3 picks-only trades are draft-day trading's (step 5b), not these.
  */
 export function windowDeals(at: CalendarStamp): number {
   switch (at.phase) {
-    case "OFF_RESET_FA": return 14.2 / 6;
-    case "OFF_DRAFT": return at.week === 1 ? 14.2 / 6 : at.week === 2 ? 5 : at.week === 3 ? 25.4 : 2.6 / 11;
+    case "OFF_RESET_FA": return 13.7 / 6;
+    case "OFF_DRAFT": return at.week === 1 ? 13.7 / 6 : at.week === 2 ? 0.9 : at.week === 3 ? 2.5 : 2.6 / 11;
     case "OFF_ROOKIES_OTAS": case "OFF_SUMMER": return 2.6 / 11;
     case "TRAINING_CAMP": return 1.5;
     case "PRESEASON": return at.week === 3 ? 9.3 : 2.5;
