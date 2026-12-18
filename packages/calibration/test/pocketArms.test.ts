@@ -131,6 +131,7 @@ import {
   STEP5A_ARM_IDS,
   STEP5A_RUN_IDS,
   STEP5B_ARM_IDS,
+  STEP5B_POINT_IDS,
   STEP5B_RUN_IDS,
   STEP6_ARM_IDS,
   STEP7_ARM_IDS,
@@ -447,7 +448,7 @@ describe("step 2's arm lists (plan §4.1, C2-F4)", () => {
     expect(STEP2_BASES.map((b) => b.id)).toEqual(["A0", "A14", "A1", "A5", "A11"]);
     expect([...STEP2_RUN_IDS]).toEqual([...STEP2_BASES.map((b) => b.id), ...STEP2_ARM_IDS]);
     // Step 3's ids are appended after step 2's, then step 4's, then step 5's, then step 6's, then step 7's and its second grading's (named, inert); every arm this build builds is in that order.
-    expect([...ALL_ARM_IDS]).toEqual([...ARM_IDS, ...STEP2_ARM_IDS, ...STEP3_ARM_IDS, ...STEP4_ARM_IDS, ...STEP5A_ARM_IDS, ...STEP5B_ARM_IDS, ...STEP6_ARM_IDS, ...STEP7_ARM_IDS, ...STEP7_SECOND_GRADING_IDS]);
+    expect([...ALL_ARM_IDS]).toEqual([...ARM_IDS, ...STEP2_ARM_IDS, ...STEP3_ARM_IDS, ...STEP4_ARM_IDS, ...STEP5A_ARM_IDS, ...STEP5B_ARM_IDS, ...STEP6_ARM_IDS, ...STEP7_ARM_IDS, ...STEP7_SECOND_GRADING_IDS, ...STEP5B_POINT_IDS, "H7W", "H8W", "H9W", "H10W", "H11W", "H12W", "H13W", "H14W", "H15W", "H0MW"]);
     expect(everyArm().map((a) => a.id).slice(0, 24)).toEqual([...ARM_IDS, ...STEP2_ARM_IDS]);
   });
 
@@ -648,7 +649,7 @@ describe("step 2's mechanisms (plan §4.1, C3-13)", () => {
     // Step 1's arms carry no forcing rule, so their mechanisms are step 1's.
     for (const a of allArms()) expect(mechanismsOf(a).some((m) => m === "MUST_ACT" || m === "COUNTER_LESS_SEEN" || m === "HALF" || m === "FOLLOWS"), a.id).toBe(false);
     const ids: ArmId[] = [...ALL_ARM_IDS];
-    expect(ids).toHaveLength(57 + 11 + 17 + 35 + 48 + 32);
+    expect(ids).toHaveLength(57 + 11 + 17 + 35 + 48 + 32 + 14 + 10);
     expect([...allArms(), ...step2Arms()]).toHaveLength(24);
   });
 });

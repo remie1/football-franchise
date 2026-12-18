@@ -1688,6 +1688,8 @@ export interface SightOptions {
   readonly registration: RegistrationKind;
   readonly never: NeverReading;
   readonly readPenalty: ReadPenaltyReading;
+  /** The alarm's men (J2RW, `missSplit`'s supplier at the second grading, AM-18 `secondGrading`): only men a won rep created set one. Absent: every man. */
+  readonly alarmMen?: AlarmMen;
 }
 
 /** The design's registration (plan §1.2): LOOKS, NO_CHOICE, PHYSICAL. */
@@ -1742,7 +1744,7 @@ export function sightBlockOf(parts: readonly SightPart[], options: SightOptions 
   }
   const block: PocketSight = {
     ...(on.has("registration") ? { registration: registrationOf(options, targets) } : {}),
-    ...(on.has("alarm") ? { alarm: { tables: alarmTablesFor(on.has("slide"), on.has("sidestep")) } } : {}),
+    ...(on.has("alarm") ? { alarm: { tables: alarmTablesFor(on.has("slide"), on.has("sidestep")), ...(options.alarmMen === undefined ? {} : { men: options.alarmMen }) } } : {}),
     ...(on.has("sidestep") ? { sidestep: { ...SIDESTEP_DIALS, appeal: FILED_SIDESTEP_APPEAL } } : {}),
     ...(on.has("slide") ? { slide: { ...SLIDE_DIALS, appeal: FILED_SLIDE_APPEAL } } : {}),
     ...(on.has("tieBreak") ? { tieBreak: TIE_BREAK_RULES[0] } : {}),

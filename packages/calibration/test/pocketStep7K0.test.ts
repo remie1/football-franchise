@@ -62,6 +62,7 @@ import {
   STEP7_ARM_IDS,
   STEP7_RUN_IDS,
   STEP7_SECOND_GRADING_IDS,
+  STEP5B_POINT_IDS,
   type ArmId,
 } from "../src/pocket/arms.js";
 import { FILED_PATH } from "../src/pocket/bands.js";
@@ -339,9 +340,11 @@ describe("step 7's arm ids, named and inert (plan §3.1 item 2, §5, §13.2)", (
     expect(runIdsOf(7)).toBe(STEP7_RUN_IDS);
     expect([...ARM_STEPS]).toEqual([1, 2, 3, 4, "5a", "5b", 6, 7]);
     // ALL_ARM_IDS gains them after step 6's 35, so AM-16's and AM-19's maps name arms of this build.
-    expect(ALL_ARM_IDS).toHaveLength(200);
+    // The relocated 5b's ids (N1 to N14, then step 6's second grading's ids that step 7's list lacks) follow, append-only.
+    expect(ALL_ARM_IDS).toHaveLength(224);
     expect(ALL_ARM_IDS.slice(120, 168)).toEqual([...STEP7_ARM_IDS]);
-    expect(ALL_ARM_IDS.slice(168)).toEqual([...STEP7_SECOND_GRADING_IDS]);
+    expect(ALL_ARM_IDS.slice(168, 200)).toEqual([...STEP7_SECOND_GRADING_IDS]);
+    expect(ALL_ARM_IDS.slice(200)).toEqual([...STEP5B_POINT_IDS, "H7W", "H8W", "H9W", "H10W", "H11W", "H12W", "H13W", "H14W", "H15W", "H0MW"]);
     expect(Object.isFrozen(ALL_ARM_IDS)).toBe(true);
   });
 

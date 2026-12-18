@@ -516,6 +516,23 @@ export type Step7SecondGradingId = (typeof STEP7_SECOND_GRADING_IDS)[number];
  */
 export const STEP7_SECOND_GRADING_BASES: Readonly<Partial<Record<Step7SecondGradingId, ArmId>>> = Object.freeze({ H0W: "F0", J0W: "H0W", JFW: "H0W" });
 
+/**
+ * The relocated 5b's first-pass arms (ADR-089 relocated step 5b, C6; AM-18 `selectionBuild`): N1 to N14 are
+ * F1 to F14's clock dials (N1 to N9 S theta 7 to 15, N10 to N14 L R 4 to 8), each with every part of
+ * `pocket-1.s7` on (JF's tree at that clock), caller v7, both leagues. N5 is JF at S theta 11, so its streams
+ * must equal JF's replay. Defined in `step5bArms.ts`, played by the relocated 5b's command alone.
+ */
+export const STEP5B_POINT_IDS = ["N1", "N2", "N3", "N4", "N5", "N6", "N7", "N8", "N9", "N10", "N11", "N12", "N13", "N14"] as const;
+export type Step5bPointId = (typeof STEP5B_POINT_IDS)[number];
+
+/**
+ * Step 6's second grading's arms (AM-13 `readings.secondGrading`; relocated 5b's plan §0, §2.2 C6), played at the
+ * winning clock beside 5b's selection: H0W, H7W to H15W and H0MW (CHOSEN names). H0W is step 7's second grading's
+ * H0W too (one arm, played once: `STEP7_SECOND_GRADING_IDS` names it first), so `ALL_ARM_IDS` holds it once.
+ */
+export const STEP6_SECOND_GRADING_IDS = ["H0W", "H7W", "H8W", "H9W", "H10W", "H11W", "H12W", "H13W", "H14W", "H15W", "H0MW"] as const;
+export type Step6SecondGradingId = (typeof STEP6_SECOND_GRADING_IDS)[number];
+
 /** The base `STEP7_SECOND_GRADING_BASES` gives an arm of the second grading, or `undefined` for any other id. */
 export function step7SecondGradingBase(id: string): ArmId | undefined {
   return isStep7SecondGradingId(id) ? STEP7_SECOND_GRADING_BASES[id] : undefined;
@@ -526,7 +543,7 @@ export function step7SecondGradingBase(id: string): ArmId | undefined {
  * (defined, played by `--step 6`), then step 7's (defined, played by nothing before step 7's gate
  * opens) and its second grading's (named, not yet defined).
  */
-export type ArmId = Step1ArmId | Step2ArmId | Step3ArmId | Step4ArmId | Step5aArmId | Step5bArmId | Step6ArmId | Step7ArmId | Step7SecondGradingId;
+export type ArmId = Step1ArmId | Step2ArmId | Step3ArmId | Step4ArmId | Step5aArmId | Step5bArmId | Step6ArmId | Step7ArmId | Step7SecondGradingId | Step5bPointId | Step6SecondGradingId;
 
 /**
  * What `--step 2` plays (plan §4.1, §4.6): the five re-played step-1 arms, A0 and A14 for AM-1's
@@ -611,6 +628,8 @@ export type Step7RunId = (typeof STEP7_RUN_IDS)[number];
  */
 export const ALL_ARM_IDS: readonly ArmId[] = Object.freeze([
   ...ARM_IDS, ...STEP2_ARM_IDS, ...STEP3_ARM_IDS, ...STEP4_ARM_IDS, ...STEP5A_ARM_IDS, ...STEP5B_ARM_IDS, ...STEP6_ARM_IDS, ...STEP7_ARM_IDS, ...STEP7_SECOND_GRADING_IDS,
+  // The relocated 5b's (append-only): its first-pass points, then step 6's second grading's ids that step 7's list did not name.
+  ...STEP5B_POINT_IDS, ...STEP6_SECOND_GRADING_IDS.filter((id) => !(STEP7_SECOND_GRADING_IDS as readonly string[]).includes(id)),
 ]);
 
 /**
@@ -659,7 +678,17 @@ export function isStep7ArmId(id: string): id is Step7ArmId {
   return (STEP7_ARM_IDS as readonly string[]).includes(id);
 }
 
-/** An id of step 7's second grading, one of `STEP7_SECOND_GRADING_IDS` (named, not yet defined: `step7ArmRefusal`). */
+/** A relocated-5b first-pass point, N1 to N14 (defined in `step5bArms.ts`). */
+export function isStep5bPointId(id: string): id is Step5bPointId {
+  return (STEP5B_POINT_IDS as readonly string[]).includes(id);
+}
+
+/** An id of step 6's second grading, one of `STEP6_SECOND_GRADING_IDS` (defined in `step5bArms.ts`, once the 5b selection is recorded). */
+export function isStep6SecondGradingId(id: string): id is Step6SecondGradingId {
+  return (STEP6_SECOND_GRADING_IDS as readonly string[]).includes(id);
+}
+
+/** An id of step 7's second grading, one of `STEP7_SECOND_GRADING_IDS` (defined in `step5bArms.ts`, once the 5b selection is recorded). */
 export function isStep7SecondGradingId(id: string): id is Step7SecondGradingId {
   return (STEP7_SECOND_GRADING_IDS as readonly string[]).includes(id);
 }
@@ -1430,6 +1459,7 @@ export function armById(id: ArmId): Arm {
   if (isStep7ArmId(id)) throw new EngineRulesError(`arms: ${step7ArmRefusal(id) ?? step7HarnessOnly(id)}: nothing plays it`);
   const inert7 = step7ArmRefusal(id);
   if (inert7 !== undefined) throw new Error(`arms: ${inert7}: nothing plays it`);
+  if (isStep7SecondGradingId(id) || isStep6SecondGradingId(id)) throw new EngineRulesError(`arms: ${id} is one of the second grading's arms, built only by the relocated 5b's harness (step5bArms.ts) at the winning clock, never by armById: nothing plays it`);
   const arm = armTable().arms.get(id) ?? ((isStep5aArmId(id) || isStep5bArmId(id)) && step5ArmRefusal(id) === undefined ? step5Table().arms.get(id) : undefined);
   if (arm === undefined) {
     const inert = step5ArmRefusal(id);
@@ -2421,7 +2451,7 @@ function registrationOfArm(r: Step7Recipe): SightOptions["registration"] | undef
 }
 
 /** The answers an arm's feel block is built under: `options` with the arm's own (`feelAnswers`) in their place. */
-function feelAnswersOf(r: Step7Recipe, options: FeelOptions): FeelOptions {
+export function feelAnswersOf(r: Step7Recipe, options: FeelOptions): FeelOptions {
   return Object.freeze({ ...options, ...(r.feelAnswers ?? {}) });
 }
 
@@ -2486,9 +2516,15 @@ const answersText = (options: Partial<FeelOptions>): string => andList(Object.va
  * `targets` are a test's own sets (default: the flags and this build's recorded targets).
  */
 export function step7ArmRefusal(id: string, petitions: StampPetitions = {}, options: FeelOptions = RECOMMENDED_FEEL_OPTIONS, targets: Step7Targets = recordedStep7Targets()): string | undefined {
-  if (isStep7SecondGradingId(id)) {
-    return `${id} is one of step 7's second grading's arms, named in this build but not yet defined (ADR-089 step 7, plan §13.2): played at the winning clock by the relocated 5b's command, under its own plan`;
+  if (isStep7SecondGradingId(id) || isStep6SecondGradingId(id)) {
+    // Defined in `step5bArms.ts` at the winning clock, once the 5b selection is recorded (as F0 is): until then named only.
+    if (recordedStep5().selection !== undefined) return undefined;
+    if (isStep7SecondGradingId(id)) {
+      return `${id} is one of step 7's second grading's arms, named in this build but not yet defined (ADR-089 step 7, plan §13.2): played at the winning clock by the relocated 5b's command, under its own plan`;
+    }
+    return `${id} is one of step 6's second grading's arms, named in this build but not yet defined (ADR-089 relocated step 5b, plan §2.2 C6): played at the winning clock by the relocated 5b's command, once the 5b selection is recorded`;
   }
+  if (isStep5bPointId(id)) return `${id} is one of the relocated 5b's first-pass points, built only by the relocated 5b's harness (step5bArms.ts), never by armById`;
   const def = step7ArmDef(id);
   if (def === undefined) return undefined;
   checkFeelOptions(options, `step7ArmRefusal ${id}`);
@@ -2521,7 +2557,7 @@ export function step7HarnessOnly(id: Step7ArmId): string {
 }
 
 /** The blocks a step-7 arm's recipe gives: its outs block, and its sight and feel blocks when it carries them (`feel` the answers the feel block is built under). */
-function step7BlocksOf(r: Step7Recipe, feel: FeelOptions | undefined, targets: Step7Targets): Step7Blocks {
+export function step7BlocksOf(r: Step7Recipe, feel: FeelOptions | undefined, targets: Step7Targets): Step7Blocks {
   return Object.freeze({
     outs: r.outs === "S7" ? POCKET_1_S7_OUTS : POCKET_1_S6_OUTS,
     ...(r.sight === undefined ? {} : { sight: sightBlockOf(r.sight, r.sightOptions ?? DESIGN_SIGHT_OPTIONS, targets) }),
