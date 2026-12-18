@@ -189,6 +189,14 @@ export interface CapCheckInput {
    * Absent, at camp as before.
    */
   readonly futuresAtSeasonEnd?: boolean;
+  /**
+   * ADR-085 step 14 (durability, the owner's yes of 2026-11-27): teams weigh each man's expected games in
+   * every decision that reads the view ahead (`LeagueYearConfig.durability`), with the players' injuries
+   * on (with them off it does nothing). `"truth"`: his true durability, the upper bound; `"record"`: a GM's
+   * read of his injury record (the players' steps then keep it, `keepInjuryRecord`, from the walk's first
+   * season: a league file's men start with none). Absent, off as before.
+   */
+  readonly durability?: "truth" | "record";
 }
 
 /** One position group's share of the money. OverTheCap's groups. */
@@ -649,6 +657,8 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
       unfilled: (team, available, ps) => unfilledPosition(rated, team, available, ps),
       // ADR-087 §12.1: the aging options, only when given (absent, the steps are as before).
       ...agingOf(input.players),
+      // Step 14's record sight reads each man's injury record, which the steps keep only when asked.
+      ...(input.durability === "record" && input.players?.injuries === true ? { keepInjuryRecord: true } : {}),
     },
   } : {};
   // The coaches' steps (ADR-084: views, weekly drift, the carousel) and the end-of-season meeting
@@ -698,6 +708,7 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.medicalRead === true ? { medicalRead: { seed: input.seed, ...(input.medicalReadUnderContract === true ? { underContract: true } : {}) } } : {}),
         ...(input.lowestPrice === true ? { lowestPrice: { seed: input.seed } } : {}),
         ...(seat ? { seat } : {}),
+        ...(input.durability !== undefined ? { durability: input.durability } : {}),
       },
       draft: {
         rate, makeClass, cap,

@@ -59,7 +59,7 @@ import { ARM_DEFS, ARM_IDS, armById, exclusiveMechanisms, STEP2_ARM_DEFS, STEP3_
 import { FILED_PATH, intGuard, intGuardByClass, type GuardVerdict, type IntMix } from "./bands.js";
 import { constructById } from "./constructs.js";
 import { flatBaseline, genSeason, goldenGames, type CorpusVisitor, type SeedSet } from "./corpus.js";
-import { applyRatingOverrides, type RatingOverride } from "./ratingOverride.js";
+import { applyRatingOverrides, type PlayerOverride } from "./ratingOverride.js";
 import { filedDigest, pendingPaths, STEP0_FILED_DIGEST, type BandClause, type FiledFile, type JsonValue } from "./filed.js";
 import { treeState } from "./gitTree.js";
 import { foldDigests, gameBytesDigest, gameDigest, GOLDEN_LEAGUES } from "./golden.js";
@@ -425,7 +425,8 @@ export interface PlayArmOptions {
 /** A built arm as the step-6 harness plays it: the arm, the rosters' rating overrides and the mirror (plan §5.1). */
 export interface PlayedArm {
   readonly arm: Arm;
-  readonly ratings?: readonly RatingOverride[];
+  /** The probes' overrides: rating changes, and since step 7 a trait grant (arm J24). */
+  readonly ratings?: readonly PlayerOverride[];
   readonly mirror?: boolean;
   /**
    * Called on each game whose rosters `ratings` patch, with the rosters before the overrides and as

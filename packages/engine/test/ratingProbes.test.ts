@@ -1,8 +1,8 @@
 /**
  * ADR-089 step 4: THE PROBES ON THE ENGINE'S OWN PLAYS (AM-7 items 13 and 14; review F9, F10).
  *
- * P6, P7 and P8 are not in contracts, so the wired plays run through the engine's test seam
- * (`simulatePassPlayWith`, the petitions granted, a recorder for what the stream will carry). Over
+ * P6, P7 and P8 are in contracts, so the wired plays write their records on the stream
+ * (`playStep4`). Over
  * every pass fixture and 30 seeds, one play is played and then replayed on the same seed with one
  * rating changed on one named man, the play-level probe calibration's harness runs on whole games
  * after the lift (`calibration/src/pocket/step4Probes.ts`):

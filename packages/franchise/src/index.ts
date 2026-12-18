@@ -123,6 +123,8 @@ export { TYPICAL_PAY_2026 } from "./cap/typicalPay2026.js";
 // ADR-085 step 13: teams judge a man ahead, through their GMs' eyes.
 export {
   aheadView, aheadOptionsOf, rookieYearsLeft, seasonMarks, decisionSeason, outlookPeriod, gmOf, gmEvaluation, outlookSkill, outlookError, AHEAD, type AheadView, type AheadContext, type AheadOptions,
+  // ADR-085 step 14: the games a man is fit for (built switched off).
+  DURABILITY_READ, type AheadDurability,
 } from "./cap/ahead.js";
 export { seatFuture, marketPayAt, type SeatDoubt, type SeatOptions, type SeatFutureInput } from "./cap/seatFuture.js";
 export {
@@ -194,6 +196,7 @@ export {
   DIFFICULTY, GRADES, LEANINGS, POINTS, POINT_MIX, certaintyOf, gmReport, gradeOdds, makeGm, pointSkill, rollGrade, volunteerChance,
   type GmReportInput,
 } from "./meeting/gm.js";
+export { broughtInBy, gmSince } from "./meeting/candour.js";
 export { BAND_ORDER, COORDINATOR_POINTS, bandOf, coordinatorReport, type CoordinatorReportInput, type UnitBand } from "./meeting/coordinators.js";
 export { HEAT, TEMPER, findClashes, stepsApart, type ClashInput, type ClashResult } from "./meeting/clash.js";
 export { HEAD_COACH_POINTS, MEETING_LEAN, headCoachReport, tiltWindow, type HeadCoachReportInput } from "./meeting/headCoach.js";
@@ -224,11 +227,20 @@ export { LINEUP_HOPES, lineupHopes, losingStreaks, type LineupHope } from "./win
 export { tradePlayer, salaryLeft, type TradeMoneyResult } from "./trades/money.js";
 export { tradeWindowOpen, tradeableDrafts } from "./trades/window.js";
 export {
-  PICK_COUNT, marketValue, productionValue, objectiveValue, FUTURE_DISCOUNT, BLEND, GM_CURVES, GM_CURVE_NAMES,
-  gmCurveValue, PICK_CURVE, FUTURE_PICK_DIAL, drawPickCurve, pickCurveOf, drawFuturePickDial, futurePickDialOf,
+  PICK_COUNT, marketValue, surplusValue, surplusCapShare, SURPLUS_BANDS, objectiveValue, marketWeight, MARKET_WEIGHT,
+  FUTURE_DISCOUNT, BLEND, GM_CURVES, GM_CURVE_NAMES, ANALYTIC_CURVES, TRADITIONAL_CURVES,
+  gmCurveValue, PICK_CURVE, FUTURE_PICK_DIAL, drawPickCurve, pickCurveOf, drawFuturePickDial, futurePickDialOf, HOT_SEAT_HURRY,
   COURSE_TILT, CLASS_SPREAD, classGrade, classMultiplier, landingSpread, gmPickValue,
   type GmCurve, type ClassGrade, type Landing, type PickValueInput,
 } from "./trades/pickValue.js";
+export {
+  FRONT_OFFICE_STYLE, FRONT_OFFICE_STYLE_STREAM, drawFrontOfficeStyle, frontOfficeStyleOf, analyticShare, styleLean,
+} from "./trades/style.js";
+export {
+  PLAYER_VALUE, BIAS, OWN_CURVE_READ, netSurplus, biasFactor, styleRead, pickUnitDollars, toPickUnits, equivalentPick,
+  type SeasonAhead, type SurplusInput, type OwnBiasInput,
+} from "./trades/playerValue.js";
+export { seasonsAheadFor, playerTradeValue, type TradeValueContext } from "./trades/valueOf.js";
 
 // ADR-096 step 2: fan and media mood.
 export { MOOD, MOOD_STREAM } from "./mood/rates.js";

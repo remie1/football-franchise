@@ -515,6 +515,29 @@ export const SURFACE: Record<CheckKind, CheckDescriptor> = {
       "pocket-1 only (from pocket-1.s4); OPPOSED d100 + tackling/5 + speed/5 against d100 + strength/5 + agility/5 at b = 5, " +
       "each face on its own label, at most one tilt; :contest2 one d100 against 15, sacks at 16 or more",
   },
+  pocket_sense: {
+    form: "UNIMPLEMENTED",
+    docRef: "ADR-089 §4.8 (AM-4)",
+    note:
+      "pocket-1 only (from pocket-1.s7); a look: his d100 plus his awareness, the trait, the direction and the closeness " +
+      "terms (their dials the rules' own, AM-20) against the league's one sight target; band EARLY, LATE or MISSED",
+  },
+  pocket_feel: {
+    form: "UNIMPLEMENTED",
+    docRef: "ADR-089 step 7 (AM-21)",
+    note:
+      "pocket-1 only (from pocket-1.s7, under pocket.feel); his guess of a registered rusher's time: one d100, no modifier, " +
+      "no target; the margin is his miss E = round(100 x s x z), a whole number of percent, z the normal quantile of the face " +
+      "and s his miss size by Pocket Feel (0.33 at 30, 0.25 at 50, 0.10 at 70); band LONG, SHORT or EXACT by the sign of E",
+  },
+  box_feel: {
+    form: "UNIMPLEMENTED",
+    docRef: "ADR-089 step 7 (AM-21)",
+    note:
+      "pocket-1 only (from pocket-1.s7, under pocket.feel); his feel for the tackle box at the hemmed-in pick: one d100 " +
+      "against 100 x his wrong-feel chance (0.33, 0.25, 0.10 at Pocket Feel 30, 50, 70; Awareness under two judgments); " +
+      "band OUTSIDE (a wrong feel, his true spot is inside) or INSIDE",
+  },
 
   passing_lane: {
     form: "TARGET",
