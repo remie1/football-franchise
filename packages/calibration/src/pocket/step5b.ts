@@ -25,9 +25,9 @@
  *  - THE FAULTS (a build fault stops with nothing committed; never waived): each bin's new-count attempts equal the
  *    physical curve's; N5's streams equal JF's re-played (AM-18: N5's dials are F5's, JF's); JF re-played equals
  *    its step-7 record on that record's own keys; N5 and JF digest alike.
- *  - PASS 2 (at the selection commit, which records the winner as `pocket-1.s5b`): defined here as a plan
- *    (`STEP5B_PASS2_IDS`) and refused by name until that record exists (`step5bPass2Refusal`); F0, G1, G2 and the W
- *    arms are defined only then (`step5bArms.ts`).
+ *  - PASS 2 (planned for a shape-S selection commit, which would record the winner as `pocket-1.s5b`): defined here as a plan
+ *    (`STEP5B_PASS2_IDS`) and refused by name (`step5bPass2Refusal`). The first pass recorded L:R=8 as the winner, so under AM-10
+ *    `ifL` the step stopped: there is no `pocket-1.s5b`, and F0, G1, G2 and the W arms are never defined (`step5bArms.ts`).
  *  - THE WRITES: `closedStep5bWrites` refuses steps 1 to 7's records, the 5a fit, the filing and the amendments file.
  */
 import { existsSync, readFileSync } from "node:fs";
@@ -104,8 +104,14 @@ export const STEP5B_FIRST_PASS_FILE = "reports/adr-089-step5b.first-pass.json";
 export const STEP5B_FIRST_PASS_FORMAT = "adr-089-step5b-first-pass/v1";
 export const STEP5B_MEASURES_FORMAT = "adr-089-step5b-measures/v1";
 export const STEP5B_DIGESTS_FORMAT = "adr-089-step5b-digests/v1";
-/** The first pass's record is committed once at the selection commit; it is never written over after that (`STEP5B_FIRST_PASS_FINAL`). */
-export const STEP5B_FIRST_PASS_FINAL: boolean = false;
+/** The first pass's readable report, committed beside the file. */
+export const STEP5B_FIRST_PASS_REPORT = "reports/adr-089-step5b.first-pass.md";
+/**
+ * The first pass of record (fingerprint 193fb0727fa53829) is committed: shape L won (L:R=8) and the step stopped there (AM-10
+ * `ifL`), so there is no `pocket-1.s5b`. Both files are never written over (`STEP5B_FIRST_PASS_FINAL`); the step's own records
+ * (`STEP5B_RECORDS_FINAL`, in `step5.ts`) stay open because the step is stopped, not finished.
+ */
+export const STEP5B_FIRST_PASS_FINAL: boolean = true;
 
 /** Clauses that read differently on shape L by design (AM-22 `rule.readings.byDesign`), labeled in every L point's record. */
 export const L_BY_DESIGN_CLAUSES: readonly string[] = Object.freeze([
@@ -321,7 +327,7 @@ export function planStep5b(opts: { readonly pass?: 1 | 2; readonly arms?: readon
   return { pass, targets, complete, mine: targets.filter((_, i) => i % shard.count === shard.index - 1), ...(opts.seedSet === undefined ? {} : { oneSet: opts.seedSet }) };
 }
 
-/** Why pass 2 (and `--fresh-base`) does not play yet: it is played at the selection commit, once the winner is recorded as `pocket-1.s5b`. */
+/** Why pass 2 (and `--fresh-base`) does not play yet: it would be played at a shape-S selection commit; the first pass's winner is L:R=8, the step stopped (AM-10 `ifL`) and there is no `pocket-1.s5b`. */
 export function step5bPass2Refusal(recorded: boolean = false): string | undefined {
   if (recorded) return undefined;
   return "ADR-089 step 5b: pass 2 is refused before anything plays: it is played at the selection commit, once the first pass's winner is recorded as POCKET_1_S5B_OVERLAY and POCKET_1_S5B_DIGEST (pocket-1.s5b), which defines F0, G1, G2 and the second grading's W arms (plan §2.2 S). Run pass 1 and select first. Nothing has played and no cache was made";
@@ -648,7 +654,7 @@ function selectionRecordOf(records: Step5bRecords, grade: Step5bGrade): JsonValu
 }
 
 /**
- * The first pass's file (what the twin reads, and what the selection commit commits): per point, per seed set and league, the
+ * The first pass's file (what the twin reads, committed with the first pass's record): per point, per seed set and league, the
  * bins on the new count, the physical count and the hit curve; and `selection` in the form `reselect.ts` recomputes
  * (`count` "new": the selection read the new count).
  */
@@ -933,7 +939,7 @@ export function runStep5bDigests(opts: { readonly filedPath: string; readonly am
 export function closedStep5bWrites(args: Pick<Step5bArgs, "report" | "out">, cwd: string, pkgRoot: string = PKG_ROOT, o: { readonly final?: boolean; readonly firstPassFinal?: boolean } = {}): readonly string[] {
   const final = o.final ?? STEP5B_RECORDS_FINAL;
   const firstFinal = o.firstPassFinal ?? STEP5B_FIRST_PASS_FINAL;
-  const own = new Set([...(final ? STEP5B_RECORDS : []), ...(firstFinal ? [STEP5B_FIRST_PASS_FILE] : [])].map((r) => realOf(join(pkgRoot, r))));
+  const own = new Set([...(final ? STEP5B_RECORDS : []), ...(firstFinal ? [STEP5B_FIRST_PASS_FILE, STEP5B_FIRST_PASS_REPORT] : [])].map((r) => realOf(join(pkgRoot, r))));
   const mine = (["report", "out"] as const).flatMap((flag) => {
     const value = args[flag];
     return value !== undefined && own.has(realOf(resolve(cwd, value))) ? [`--${flag} ${value}`] : [];

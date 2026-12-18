@@ -134,30 +134,24 @@ const APPENDICES_AFTER_E = [
   "## Appendix J: the step-5a record",
   "## Appendix K: the step-6 record",
   "## Appendix L: the step-7 record",
-] as const;
-
-/**
- * The appendix still planned after L, in the played order the owner's Wait of 2026-11-26 set
- * (ADR-089 Appendix J.8): M for the relocated step 5b. K, step 6's, and L, step 7's, joined
- * `APPENDICES_AFTER_E` with their own records' commits; M joins only with its own, so today it is
- * refused. (The name is kept from when L was planned too.)
- */
-const PLANNED_AFTER_J = [
   "## Appendix M: the step-5b record",
 ] as const;
+
+// No appendix is planned any more: K, L and M (the relocated step 5b's record, in the played order the owner's Wait of
+// 2026-11-26 set, ADR-089 Appendix J.8) have all joined `APPENDICES_AFTER_E` with their own records' commits.
 
 /**
  * The `## ` headings after Appendix E that are not allowed: none, or "## Appendix F: the step-1
  * record" alone, or F and then "## Appendix G: the step-2 record", or F, G and then "## Appendix H:
  * the step-3 record", or F, G, H and then "## Appendix I: the step-4 record", or F, G, H, I and then
  * "## Appendix J: the step-5a record", or F, G, H, I, J and then "## Appendix K: the step-6 record",
- * and then "## Appendix L: the step-7 record", each once and in that order. Anything else (G without
+ * and then "## Appendix L: the step-7 record" and then "## Appendix M: the step-5b record", each once and in that order. Anything else (G without
  * F, H without G, I without H, J without I, K without J, L without K, one before the one it follows,
- * a second F, G, H, I, J, K or L, another title, a heading after L) is returned.
+ * a second F, G, H, I, J, K, L or M, another title, a heading after M) is returned.
  */
 function appendicesAfterE(lines: readonly string[]): string[] {
   const headings = lines.filter((l) => /^## /.test(l));
-  // Past the list's end `APPENDICES_AFTER_E[i]` is undefined, so any heading after L is refused.
+  // Past the list's end `APPENDICES_AFTER_E[i]` is undefined, so any heading after M is refused.
   if (headings.every((h, i) => h === APPENDICES_AFTER_E[i])) return [];
   return headings;
 }
@@ -168,9 +162,9 @@ describe("the completeness list (the C0 bytes)", () => {
   // record (step-3 plan §9) appends Appendix H after G, and step 4's record (step-4 plan §9) appends
   // Appendix I after H, and step 5a's record (the step-5 plan's Records, cut to 5a by the owner's
   // Wait) appends Appendix J after I, and step 6's record (step-6 plan §13.1) appends Appendix K
-  // after J, and step 7's record appends Appendix L after K, so the file is the C0 lines, pinned by digest, then nothing but those appendices, in
+  // after J, and step 7's record appends Appendix L after K, and step 5b's first-pass record appends Appendix M after L, so the file is the C0 lines, pinned by digest, then nothing but those appendices, in
   // that order: every filed adrLine still points at the C0 text.
-  it("reads the C0 bytes at their filed length, with only Appendix E, then F, then G, then H, then I, then J, then K, then L after them", () => {
+  it("reads the C0 bytes at their filed length, with only Appendix E, then F, then G, then H, then I, then J, then K, then L, then M after them", () => {
     const c0 = ADR_LINES.slice(0, ADR_089_LINES);
     expect(c0).toHaveLength(ADR_089_LINES);
     expect(stableDigest(c0.join("\n")), "ADR-089's C0 lines changed: every filed adrLine reads them").toBe(C0_DIGEST);
@@ -261,13 +255,14 @@ describe("the completeness list (the C0 bytes)", () => {
     // A J with another title, among them the whole-step title the step-5 plan filed before the Wait: refused.
     expect(appendicesAfterE([F, G, H, I, "## Appendix J: the step-5 record"])).toHaveLength(5);
     expect(appendicesAfterE([F, G, H, I, "## Appendix J: later"])).toHaveLength(5);
-    // A heading after J other than K: refused, among them L (step 7, which needs K first) and the planned M (step 5b), alone or in order.
+    // A heading after J other than K: refused, among them L (step 7, which needs K first) and M (step 5b), alone or in order.
     const L = "## Appendix L: the step-7 record";
-    for (const next of [L, ...PLANNED_AFTER_J]) expect(appendicesAfterE([F, G, H, I, J, next])).toEqual([F, G, H, I, J, next]);
-    expect(appendicesAfterE([F, G, H, I, J, L, ...PLANNED_AFTER_J])).toHaveLength(7);
-    // The plan's letters follow the played order (7, then 5b), not the step numbers.
-    expect([L, ...PLANNED_AFTER_J].map((h) => h.slice(12, 13))).toEqual(["L", "M"]);
-    expect([L, ...PLANNED_AFTER_J].map((h) => /the (step-[0-9a-z]+) record/.exec(h)?.[1])).toEqual(["step-7", "step-5b"]);
+    const M = "## Appendix M: the step-5b record";
+    for (const next of [L, M]) expect(appendicesAfterE([F, G, H, I, J, next])).toEqual([F, G, H, I, J, next]);
+    expect(appendicesAfterE([F, G, H, I, J, L, M])).toHaveLength(7);
+    // The letters follow the played order (7, then 5b), not the step numbers.
+    expect([L, M].map((h) => h.slice(12, 13))).toEqual(["L", "M"]);
+    expect([L, M].map((h) => /the (step-[0-9a-z]+) record/.exec(h)?.[1])).toEqual(["step-7", "step-5b"]);
   });
 
   it("lets only Appendix K, the step-6 record, follow Appendix J, once, with nothing after it", () => {
@@ -290,17 +285,17 @@ describe("the completeness list (the C0 bytes)", () => {
     // A K with another title: refused.
     expect(appendicesAfterE([F, G, H, I, J, "## Appendix K: later"])).toHaveLength(6);
     expect(appendicesAfterE([F, G, H, I, J, "## Appendix K: the step-6 records"])).toHaveLength(6);
-    // L (step 7) is allowed after K, once; the planned M (step 5b) is not allowed yet.
+    // L (step 7) is allowed after K, once; M (step 5b) needs L first.
     const L = "## Appendix L: the step-7 record";
+    const M = "## Appendix M: the step-5b record";
     expect(appendicesAfterE([F, G, H, I, J, K, L])).toEqual([]);
-    for (const next of PLANNED_AFTER_J) expect(appendicesAfterE([F, G, H, I, J, K, next])).toEqual([F, G, H, I, J, K, next]);
-    expect(appendicesAfterE([F, G, H, I, J, K, ...PLANNED_AFTER_J])).toHaveLength(7);
-    // K is allowed, no longer planned, and followed only by L.
-    expect(APPENDICES_AFTER_E.at(-2)).toBe(K);
-    expect(PLANNED_AFTER_J).not.toContain(K);
+    expect(appendicesAfterE([F, G, H, I, J, K, M])).toEqual([F, G, H, I, J, K, M]);
+    expect(appendicesAfterE([F, G, H, I, J, K, M, L])).toHaveLength(8);
+    // K is allowed and followed only by L.
+    expect(APPENDICES_AFTER_E.at(-3)).toBe(K);
   });
 
-  it("lets only Appendix L, the step-7 record, follow Appendix K, once, with nothing after it", () => {
+  it("lets only Appendix L, the step-7 record, follow Appendix K, once, and only Appendix M after it", () => {
     const F = "## Appendix F: the step-1 record";
     const G = "## Appendix G: the step-2 record";
     const H = "## Appendix H: the step-3 record";
@@ -318,11 +313,15 @@ describe("the completeness list (the C0 bytes)", () => {
     expect(appendicesAfterE([F, G, H, I, J, K, L, L])).toEqual([F, G, H, I, J, K, L, L]);
     // An L with another title: refused.
     expect(appendicesAfterE([F, G, H, I, J, K, "## Appendix L: later"])).toHaveLength(7);
-    // M after L is refused, and M with no L is refused.
-    expect(appendicesAfterE([F, G, H, I, J, K, L, M])).toEqual([F, G, H, I, J, K, L, M]);
+    // M after L is allowed, once; M with no L, M before L, a second M, another M title, and any heading after M are refused.
+    expect(appendicesAfterE([F, G, H, I, J, K, L, M])).toEqual([]);
     expect(appendicesAfterE([F, G, H, I, J, K, M])).toEqual([F, G, H, I, J, K, M]);
-    expect(APPENDICES_AFTER_E.at(-1)).toBe(L);
-    expect(PLANNED_AFTER_J).not.toContain(L);
+    expect(appendicesAfterE([F, G, H, I, J, K, M, L])).toEqual([F, G, H, I, J, K, M, L]);
+    expect(appendicesAfterE([F, G, H, I, J, K, L, M, M])).toHaveLength(9);
+    expect(appendicesAfterE([F, G, H, I, J, K, L, "## Appendix M: later"])).toHaveLength(8);
+    expect(appendicesAfterE([F, G, H, I, J, K, L, M, "## Appendix N: later"])).toHaveLength(9);
+    expect(APPENDICES_AFTER_E.at(-2)).toBe(L);
+    expect(APPENDICES_AFTER_E.at(-1)).toBe(M);
   });
 
   it("is exactly the plan's ranges less the lines that state no clause, the two disjoint", () => {
