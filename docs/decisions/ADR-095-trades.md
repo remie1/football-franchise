@@ -373,8 +373,9 @@ check's `--trades`):
   round still varies 11.3% (1994-2016: 11.5% real, 11.6% shuffled). A class's own strength varies about
   0-6% in the first round (upper bound about 9-12%) and about 2% whole (upper about 5%). Ours, before the
   draft and so with no career luck, varies 7.1% whole and 6.0% in the first round with growth off, mostly
-  the class maker's year wobble (without it 3.3% and 3.7%): our classes vary more than real ones, a
-  question for the draft work. The trade code reads our own league's spread throughout: a class's
+  the class maker's year wobble (without it 3.3% and 3.7%): our classes vary more than real ones, and the
+  owner chose to keep the wobble as it is (the draft thread's card, 2026-12-18 12:56Z). The trade code
+  reads our own league's spread throughout: a class's
   letter is in units of our classes' own spread (`classGrade(strength, sd)`, sd from `classNorm`), and
   one class number moves every pick alike (`classMultiplier` no longer doubles first-round picks; the
   market reads the two-number path, first round and whole class, so play is unchanged).
