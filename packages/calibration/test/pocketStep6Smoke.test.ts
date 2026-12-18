@@ -27,7 +27,7 @@
  * The answers: the committed AM-13's once AM-13 is filed (the committed amendments file, read at its
  * pin), and until then the stand-in AM-13 (`s6StandIn.ts`) with the recommended answers, on a scratch
  * copy; it prints which it used. Like `pocketStep6Lifted.test.ts` it is skipped while a petition its
- * arm waits on is out of contracts (`step6PetitionsOut`: P9 to P12 and P20, in since the lift, and P21
+ * arm waits on is not lifted (`step6PetitionsOut`: P9 to P12 and P20, in since the lift, and P21
  * on an UNSEEN answer). Before the lift it was run in a scratch copy of the tree with the petition
  * flags set true (fix-1's stage note: its first runs found three harness faults, each fixed with its
  * own test, and then it passed); since the lift it plays on the build's own flags.

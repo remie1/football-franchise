@@ -20,6 +20,11 @@ import { forSwitches, readStandInFile } from "../src/season/standInLeague.js";
 /** The committed stand-in league, with its growth records (ADR-087 §2.5), named rather than "the newest". */
 const STANDIN_FILE = join(__dirname, "..", "..", "attributes", "leagues", "standin-2026-10-23.json");
 
+/** The stand-in file's players with the records off, by sha256 of their JSON (ADR-089 P19: re-recorded when A2 gave the file Pocket Feel). */
+const PLAYERS_BEFORE_RECORDS_SHA256 = "49dec08290c8a3e35bb78505a9acb12d152541e4ae72155514b2b728e3b73bbb";
+/** The value before A2, which stripping `pocketFeel` must give back. */
+const OLD_PLAYERS_BEFORE_RECORDS_SHA256 = "b080396cca79b579bc1a4e1d0547c046f89d14f4e9256c9095a9dbcd09844450";
+
 const seed = "players-real-test";
 const season = 2027;
 const base = buildLeague(seed);
@@ -90,7 +95,11 @@ describe("a real-sim season with the players' switches on", () => {
     // The file as it was before `standin-development`: no records on anyone (commit e23bf69's players, by their JSON's sha256).
     const old = { ...file, league: { ...file.league, players: file.league.players.map((p) => forSwitches(p, undefined)) } };
     const oldJson = JSON.stringify(old.league.players, (_k, v) => (v instanceof Set ? [...v] : v));
-    expect(createHash("sha256").update(oldJson).digest("hex")).toBe("b080396cca79b579bc1a4e1d0547c046f89d14f4e9256c9095a9dbcd09844450");
+    const sha = (t: string) => createHash("sha256").update(t).digest("hex");
+    expect(sha(oldJson)).toBe(PLAYERS_BEFORE_RECORDS_SHA256);
+    // ADR-089 P19 (A2): with `pocketFeel` taken off every player's ratings, the old value (commit e23bf69's players).
+    const stripped = old.league.players.map((p) => { const { pocketFeel: _f, ...values } = p.attributes.values; return { ...p, attributes: { ...p.attributes, values } }; });
+    expect(sha(JSON.stringify(stripped, (_k, v) => (v instanceof Set ? [...v] : v)))).toBe(OLD_PLAYERS_BEFORE_RECORDS_SHA256);
     const growth = { development: true } as const;
     expect(() => runRealSeason({ seed, players: growth, rosters: "standin", standIn: old })).toThrow(/no growth records; run standin-development/);
     const stopAfter: CalendarStamp = { season: file.season, phase: "REGULAR_SEASON", week: 1, day: 7 };

@@ -159,11 +159,11 @@ export const RATING_GROUP_COPY: Readonly<Record<string, readonly string[]>> = {
   ],
   SMARTS: [
     "awareness", "reaction", "decisionMaking", "pocketPatience", "poise",
-    "playRecognition", "instincts", "vision", "patience", "footballIQ", "gapDiscipline",
+    "playRecognition", "instincts", "vision", "patience", "footballIQ", "gapDiscipline", "pocketFeel",
   ],
   FIXED: ["volatility", "discipline"],
 };
-export const RATING_GROUP_DIGEST = "babfb713ab7386800c90ef202988d3013ca3943f7ae69f2f2bde6de6e672e416";
+export const RATING_GROUP_DIGEST = "4493d46e918918f5389de33f1379e5bef450b8a4f2259a2168cb7fd1a7f5ba51";
 /** The groups whose ratings move (FIXED never does): the 95+ and 99 counts read these ratings only. */
 export const MOVING_RATING_GROUPS: readonly string[] = ["BODY", "BODY_PRACTICE", "OWN_CURVE", "SKILL", "SMARTS"];
 

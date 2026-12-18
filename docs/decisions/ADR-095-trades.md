@@ -41,6 +41,7 @@
 | The old chart: 3,000 points for pick 1, 590 for pick 32 | my memory of the Jimmy Johnson chart | REPORTED (unchecked; checked at build) |
 | Next year's pick traded as about a round lower | widely reported rule of thumb | REPORTED (not counted) |
 | One man for picks only, 2016-2025: 140 trades, 128 with a contract found; on the Market curve, median return about 0.002-0.003 of pick 1 under 4% of the cap, about 0.01 at 4-10%, about 0.085 at 10% and over (5 trades); log return = -4.55 + 27.3 x APY share - 0.03 x years left - 0.061 x age, R2 0.38. A check for step 7, not the source (owner, 22:36Z) | nflverse `trades.csv` and `players.csv` with the OTC contracts snapshot of 2026-10-23, counted 2026-12-16 | COMPUTED (counted, first pass) |
+| Surplus by slot band over the rookie deal, in cap shares (picks 1-2 .195, 3-5 .161, 6-10 .188, 11-16 .190, 17-24 .114, 25-32 .112, 33-48 .125, 49-64 .089, 65-96 .076, 97-128 .036, 129-160 .035, 161-192 .020, 193-262 .009): rookie years (five in the first round) at the next deal's cap share (none = 0), less the rookie deal's share | OTC contracts snapshot of 2026-10-23 (nflverse `historical_contracts.parquet`), drafts 2011-2018, 2,004 men, counted 2026-12-16 | COMPUTED (counted; real-NFL stand-in until our own drafts are measured) |
 | Every share, tilt, discount and chance below | none | CHOSEN (tuned at the many-season check) |
 
 ## 1. The real rules copied
@@ -341,7 +342,16 @@ same talk.
    for the market step.
 4. Player value to a team (§3), the Surplus chart, the top of the Market chart, the Old school curve
    and the style trait (§4c). Unblocked 2026-12-16 (cap step 14, the growth curve, retirement and the
-   cap follow-up merged); built switched off. The durability read joins when the cap adds it.
+   cap follow-up merged). **Built** 2026-12-16, called by nothing yet (step 5 calls it), so no game
+   moves: `trades/style.ts` (`frontOfficeStyle`, fork `franchise:frontOfficeStyle`), `trades/playerValue.ts`
+   (`netSurplus`, `biasFactor`, `styleRead`, `pickUnitDollars`, `equivalentPick`), `trades/valueOf.ts`
+   (`seasonsAheadFor`, `playerTradeValue`: the seasons through the GM's eyes, `helpOf`, the step-2 costs),
+   and in `trades/pickValue.ts` the Market top on the modern chart's step, the Surplus chart (replacing
+   Production), the style's Market weight (0.7 traditional to 0.3 analytic), the Old school curve, the
+   style-leaned curve draw, the dial's style term and the hot-seat hurry. A pick unit in dollars is the
+   first pick's surplus (19.5% of the cap, real stand-in). Left for step 5's wiring: who brought a man
+   in (records against the hire date), the risk, faith and pressure inputs, and `styleRead` (it needs a
+   man's typical change beside his own curve's). The durability read joins when the cap adds it.
 5. Computer-to-computer talks on the calendar, draft-day trading with the live board and the
    quarterback ransom, the physical. Class grades need classes made two years early (asked of the
    draft work); the ransom needs X5.

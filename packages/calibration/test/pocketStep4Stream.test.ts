@@ -2,8 +2,8 @@
  * ADR-089 step 4 — THE STEP-4 STREAM FOLDS (plan §2.4, §5; AM-7's hitConstruct, s4.tilt.reading and
  * s4.curve.weights), on streams built by hand.
  *
- * No stream of this build carries an `arrival_contest` CHECK, a `QB_HIT` or `THROW.releaseSeconds`
- * (P6, P7 and P8 are not in contracts, and nothing here writes one onto a played stream): every
+ * No stream here was played with an `arrival_contest` CHECK, a `QB_HIT` or `THROW.releaseSeconds`
+ * (nothing here writes one onto a played stream): every
  * stream below is a golden C1 game whose plays are copied, re-stamped `pocket-1.s4` and given those
  * events by hand, in memory only. The same copy stamped `pocket-1.s3` reads exactly as the original:
  * the folds key on the stamp, never on an event being present.

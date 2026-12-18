@@ -17,7 +17,13 @@
  * published at the tick's start, before the status; the tick's line battle publishes after it, for
  * the next tick). Its nearest time to arrival is `etaTick - tick` rounded to a tenth, the engine's
  * `timeToArrival`. Every threat counts as registered until step 7 (`ADR:490`, reading O45), so must
- * act's two minima are this one. The reconstruction is checked on every stream (`liveSetCheck`): an
+ * act's two minima are this one. On a step-7 tree with a sight block (K14) and a stream whose
+ * `PLAY_START.rules` reads step 7's facts, the first minimum is over the men he had registered
+ * (`s7Stream.ts`'s `registeredAt`, the arm's own registration) and the second over every live man;
+ * an act after an `arrival_contest` on its own tick reads the list as the contest left it
+ * (`s7ThreatPartAt`); the alarm's and the contact choice's picks and their throwaways (labels
+ * ending `<rusherId>:alarm` or `<rusherId>:contact`) are not forced acts. Every earlier tree reads as
+ * before. The reconstruction is checked on every stream (`liveSetCheck`): an
  * ARRIVED is never dated after its own tick, and a live threat at or past its ETA at a status has
  * had its ARRIVED published.
  *
@@ -30,11 +36,14 @@
  * **The parts of must act** on a tick (`ADR:485-490`): the threat part, a live threat within the
  * arm's own `arrival.collapsingWithinSeconds` (C, K14) or one arrived; the count part, the tick at
  * or past the quarterback's budget or his progression reads (`QB_READ`s labelled `t<tick>:r<i>:`)
- * at `maxReads`. The budget is restated from `resolve/qbRead.ts`'s `timeBudgetSeconds` (lines
- * 185-196, in its own order of operations): `qb.timeBudget.baseSeconds + (pocketPatience -
- * baseline) / divisor + (the pocketAwareness trait ? pressureSensing.pocketAwarenessBudgetSeconds :
- * 0) + readSystem[system].budgetDeltaSeconds`, with the quarterback from the game's snapshot (his
- * attributes read by their registry ids, Iron Rule 5) and the read system from `PLAY_START`.
+ * at `maxReads`. The budget is restated from `resolve/qbRead.ts`'s `timeBudgetSeconds` (in its own
+ * order of operations): `qb.timeBudget.baseSeconds + (pocketPatience - baseline) / divisor + (the
+ * pocketAwareness trait, its term kept ? pressureSensing.pocketAwarenessBudgetSeconds : 0) +
+ * readSystem[system].budgetDeltaSeconds`, with the quarterback from the game's snapshot (his
+ * attributes read by their registry ids, Iron Rule 5) and the read system from `PLAY_START`. The
+ * trait's term is kept unless the arm's own sight block counts the trait in sight (`traitInSight`:
+ * a registration of LOOKS or ONE_ROLL, ADR-089 step 7, ruling E), where the engine passes
+ * `timeBudgetSeconds` its `traitTerm: false` option and the term leaves, so the trait counts once.
  *
  * The checks:
  *
@@ -87,7 +96,8 @@ import { RELEASE_BINS, releaseBinOf } from "../metrics/collect.js";
 import { cleanCountAt, cleanPocketOf, firstReadRouteOf, isCleanPickLabel, restatedFloorSeconds, type FirstReadRoute } from "./cleanPick.js";
 import type { ThrowClass } from "./constructs.js";
 import { registryAttr } from "./freeRun.js";
-import { isDeadlinePickLabel, OUT_OF_POCKET, outsOf, spentRollsBefore, throwawayLegalAt } from "./s6Stream.js";
+import { contactChoiceLiftsBar, isDeadlinePickLabel, OUT_OF_POCKET, outsOf, spentRollsBefore, throwawayLegalAt } from "./s6Stream.js";
+import { isHemmedLabel, liveBefore, perRusherPickOf, readS7Play, s7ThreatPartsAt, type PerRusherPick, type S7Play } from "./s7Stream.js";
 import { emptyM2StreamFold, foldM2StreamGame, forcingRuleOf, m2StreamSummary, type M2ForcingRule, type M2StreamFold } from "./m2ForcingSource.js";
 import { playersOfSnapshot } from "./m6Contact.js";
 import { emptyGuardFold, foldGuardGame } from "./step0.js";
@@ -143,11 +153,30 @@ function readSystemRow(tunables: Tunables, readSystem: string): ReadSystemRow {
   return row;
 }
 
-/** `resolve/qbRead.ts`'s `timeBudgetSeconds` (lines 185-196), restated in its own order of operations. */
+/**
+ * ADR-089 step 7 (plan §2.8; ADR:806-808; the Orchestrator's ruling E): whether the arm's tree counts
+ * the pocketAwareness trait in sight, so its 0.5 s budget term leaves the restated budget. True exactly
+ * when `pocket.sight.registration.kind` is LOOKS or ONE_ROLL, the registrations whose die carries the
+ * trait's +10 (every look, the one roll), as the engine's `traitInSight` (`sim/passPlay.ts`) holds it
+ * at the budget it hands `timeBudgetSeconds` with `traitTerm: false`. FIRST_LOOK (arm J2, no die), a
+ * sight block with no registration (J3 to J7 alone, P-18c's tree), `legacy` and every bundle of
+ * steps 1 to 6 keep the term. Read from the arm's own tunables (K14), never the stamp or the stream.
+ */
+export function traitInSight(tunables: Tunables): boolean {
+  const kind = tunables.pocket.sight?.registration?.kind;
+  return kind === "LOOKS" || kind === "ONE_ROLL";
+}
+
+/**
+ * `resolve/qbRead.ts`'s `timeBudgetSeconds`, restated in its own order of operations, its `traitTerm`
+ * option read from the arm's own tree: the pocketAwareness trait's term is left out exactly when
+ * `traitInSight(tunables)` (ruling E), so must act's count part and the clean count's base budget
+ * (`cleanPick.ts`), which both read this one value, count the trait once on every tree.
+ */
 export function restatedBudgetSeconds(tunables: Tunables, qb: PlayerState, readSystem: string): number {
   const t = tunables.qb;
   const patience = getAttr(qb.attributes.values, POCKET_PATIENCE);
-  const sensing = qb.attributes.traits.has(POCKET_AWARENESS as unknown as string) ? t.pressureSensing.pocketAwarenessBudgetSeconds : 0;
+  const sensing = !traitInSight(tunables) && qb.attributes.traits.has(POCKET_AWARENESS as unknown as string) ? t.pressureSensing.pocketAwarenessBudgetSeconds : 0;
   return t.timeBudget.baseSeconds + (patience - t.timeBudget.baseline) / t.timeBudget.divisor + sensing + readSystemRow(tunables, readSystem).budgetDeltaSeconds;
 }
 
@@ -202,15 +231,18 @@ export interface S2Play {
   /**
    * `pocket_movement` CHECKs; `clean` when the roll label ends `:clean` (step 5a's clean pick,
    * `cleanPick.ts`); `deadline` (present only when true) when it ends `:deadline` (step 6's deadline
-   * pick, 2.11, made after `QB_PURSUIT`).
+   * pick, 2.11, made after `QB_PURSUIT`); `perRusher` (present only on a step-7 stream) when it ends
+   * `<rusherId>:alarm` or `<rusherId>:contact` (the alarm's pick on a tick that is not forced, or the
+   * contact choice's at the contact site, ADR-089 step 7): neither is must act's pick.
    */
-  readonly movements: readonly (At & { readonly clean: boolean; readonly deadline?: true })[];
+  readonly movements: readonly (At & { readonly clean: boolean; readonly deadline?: true; readonly perRusher?: PerRusherPick; readonly hemmed?: true })[];
   /** `QB_DECISION` STEP_UPs (a forced or a clean climb). */
   readonly stepUps: readonly At[];
   /** The first read's route as run (`PLAY_START`), which step 5a's drop floor reads. */
   readonly firstRead: FirstReadRoute | undefined;
   readonly reads: readonly (At & { readonly kind: ReadKind })[];
-  readonly throwaways: readonly (At & { readonly cause: string })[];
+  /** `perRusher` (present only on a step-7 stream) when its `rollRef` names an `:alarm` or a `:contact` pick: the alarm's or the contact choice's throwaway, not must act's. */
+  readonly throwaways: readonly (At & { readonly cause: string; readonly perRusher?: PerRusherPick; readonly hemmed?: true })[];
   readonly throws: readonly At[];
   /** `QB_DECISION` HOLDs (the closing HOLD, a STAND_IN or a contained escape, or a scramble's). */
   readonly holds: readonly At[];
@@ -295,14 +327,19 @@ export function readS2Play(playId: string, events: readonly MatchEventEnvelope[]
       case "CHECK":
         if (event.payload.checkKind === "pocket_movement") {
           const label = event.payload.roll.rngLabel;
-          movements.push({ ...at, clean: isCleanPickLabel(label), ...(isDeadlinePickLabel(label) ? { deadline: true as const } : {}) });
+          const perRusher = perRusherPickOf(label);
+          movements.push({ ...at, clean: isCleanPickLabel(label), ...(isDeadlinePickLabel(label) ? { deadline: true as const } : {}), ...(perRusher === undefined ? {} : { perRusher }), ...(isHemmedLabel(label) ? { hemmed: true as const } : {}) });
         }
         return;
       case "QB_READ":
         reads.push({ ...at, kind: readKindOf(event.payload.varianceRoll.rngLabel) });
         return;
       case "THROWAWAY":
-        throwaways.push({ ...at, cause: event.payload.cause });
+        {
+          const ref = (event.payload as { readonly rollRef?: unknown }).rollRef;
+          const perRusher = typeof ref === "string" ? perRusherPickOf(ref) : undefined;
+          throwaways.push({ ...at, cause: event.payload.cause, ...(perRusher === undefined ? {} : { perRusher }), ...(typeof ref === "string" && isHemmedLabel(ref) ? { hemmed: true as const } : {}) });
+        }
         return;
       case "THROW":
         throws.push(at);
@@ -320,8 +357,17 @@ export function readS2Play(playId: string, events: readonly MatchEventEnvelope[]
         return;
     }
   });
-  return { playId, gameId, start: dropback.start, dropback, statuses, ticks, movements, stepUps, firstRead, reads, throwaways, throws, holds, pursuit, afterPursuit, liveFaults, liveChecks };
+  const play: S2Play = { playId, gameId, start: dropback.start, dropback, statuses, ticks, movements, stepUps, firstRead, reads, throwaways, throws, holds, pursuit, afterPursuit, liveFaults, liveChecks };
+  playEvents.set(play, events);
+  return play;
 }
+
+/**
+ * Each play's own events, kept beside its reading (not on it, so the reading's shape is every earlier
+ * step's), for the step-7 reading of must act's threat part (`mustActPartsOf`), which reads the
+ * registration from the stream's looks with the arm's own tunables (K14).
+ */
+const playEvents = new WeakMap<S2Play, readonly MatchEventEnvelope[]>();
 
 /** Every PASS play of a game, read for the step-2 checks. */
 export function s2PlaysOf(events: readonly MatchEventEnvelope[]): readonly S2Play[] {
@@ -422,7 +468,10 @@ const emptyCell = (): ForcedActCell => ({ acts: 0, threatPart: 0, statusPart: 0,
  * not hold either. A CLOCK_EXPIRED is reached only past the gate, with `forced` false and the
  * count part true. A witness that breaks this is a self-check exception: a fold fault on any arm.
  * Under the arm's `pocket.outs.throwawayRule` (step 6, 2.1) the gate is the real throwaway rule,
- * read by its restatement (`throwawayLegalAt`) in place of the 2.0 s.
+ * read by its restatement (`throwawayLegalAt`, with the arm's own tunables) in place of the 2.0 s;
+ * on a step-7 tree whose sight block carries the contact choice that restatement lifts step 6's bar
+ * on a tick that ran an `arrival_contest` (`contactChoiceLiftsBar`; ruling C), as the engine does
+ * there, so a POCKET_DURESS or CLOCK_EXPIRED throwaway after a shed on its tick is legal on the leaf.
  */
 export interface MustActWitnessFold extends S2CheckFold {
   /** Closing HOLDs read (a pocket HOLD with no `pocket_movement` CHECK on its tick): the rule part must not hold. */
@@ -452,8 +501,9 @@ export interface MustActWitnessFold extends S2CheckFold {
   spentHolds?: number;
   /**
    * Step 6 only, under `pocket.outs.throwawayRule`: in-pocket throwaways (POCKET_DURESS and
-   * CLOCK_EXPIRED) read against the real rule's restatement (`throwawayLegalAt`): each must sit on a
-   * tick the restatement allows, which tests it against the engine's `throwawayLegalInPocket`.
+   * CLOCK_EXPIRED) read against the real rule's restatement (`throwawayLegalAt`, with the arm's own
+   * tunables, so on the contact choice's leaf the contest-tick bar is lifted; ruling C): each must
+   * sit on a tick the restatement allows, which tests it against the engine's `throwawayLegalInPocket`.
    */
   ruleThrowaways?: number;
 }
@@ -521,9 +571,17 @@ export function forcedActsOf(play: S2Play, tunables: Tunables): readonly (At & {
   const block = cleanPocketOf(tunables);
   for (const m of play.movements) {
     if (m.deadline === true) continue;
+    // ADR-089 step 7: the alarm's pick and the contact choice's are not must act's (a step-7 stream only).
+    if (m.perRusher !== undefined) continue;
+    // Orchestrator ruling 2026-12-16 (R7): the hemmed-in pick (`:hemmed`) is not must act's either (a step-7 stream only; plan §2.14: it is its own pick on the arms with the hemmed-in rule).
+    if (m.hemmed === true) continue;
     if (block === undefined || !m.clean) acts.push({ index: m.index, tick: m.tick, afterPursuit: m.afterPursuit, kind: "MOVEMENT" });
   }
   for (const t of play.throwaways) {
+    // ADR-089 step 7: a throwaway the alarm's pick or the contact choice made (with a hand on him) is not must act's.
+    if (t.perRusher !== undefined) continue;
+    // Orchestrator ruling 2026-12-16 (R7): a hemmed-in THROWAWAY (its rollRef names a `:hemmed` pick) is not read as a forced act.
+    if (t.hemmed === true) continue;
     if (t.cause === "POCKET_DURESS") acts.push({ ...t, kind: "POCKET_DURESS" });
     else if (t.cause === "CLOCK_EXPIRED") acts.push({ ...t, kind: "CLOCK_EXPIRED" });
     else if (t.cause === OUT_OF_POCKET) continue; // P9: an act after pursuit, out of the pocket, so no forced act
@@ -562,11 +620,48 @@ export function cleanMoveTicksOf(play: S2Play): readonly number[] {
  * and the parts on a tick. Under the play's `pocket.cleanPocket` (step 5a) the count part is
  * `cleanPick.ts`'s: the budget and reads a clean move restates, and the drop floor.
  */
+/**
+ * ADR-089 step 7 (plan §3.2 K2, "the other readers of registered"): a step-7 play's facts for must
+ * act's threat part and for the clean pick's climb lane (`s5Stream.ts`'s `readS5Dropback`), read from
+ * the play's own events (`playEvents`) with the arm's own tunables (K14). Callers read it only on a
+ * tree with a sight block; it is `undefined` on a play `readS2Play` did not read and on a stream whose
+ * `PLAY_START.rules` does not read step 7's facts (`readS7Play`), so every earlier tree and stream
+ * reads `threatPartAt` and the climb lane exactly as before.
+ */
+export function s7SightOf(play: S2Play, tunables: Tunables): S7Play | undefined {
+  const events = playEvents.get(play);
+  return events === undefined ? undefined : readS7Play(events, tunables);
+}
+
+/**
+ * ADR-089 step 7 (plan §2.2; `engine/src/resolve/pocket.ts`'s `mustActThreat`; the engine's
+ * `sightReadsOf` and `rebuiltTick`): must act's threat part on a step-7 stream. Its first minimum is
+ * over the men he had registered (`registeredAt`, the arm's own registration; every man under
+ * FIRST_LOOK or a block with no registration), its second over every live man (one arrived forces him
+ * whether he saw him or not). Read at the status, as the engine reads it before the reads; and for an
+ * act or a HOLD after an `arrival_contest` on its own tick (a shed, a dodge) on the list as the
+ * contest left it, rebuilt from the publications before that act and with his registration at it (the
+ * engine's rebuild after a shed, which publishes no second status). Earlier trees never come here:
+ * their streams were read at the status alone through step 6, and Q-2g holds those readings.
+ */
+function s7ThreatPartAt(sight: S7Play, s: StatusTick, t: number, index: number | undefined, C: number): boolean {
+  const rebuilt = index !== undefined && [...sight.contests, ...sight.dodges].some((c) => c.index < index && c.index > s.index && Math.abs(c.tick - t) < TOLERANCE);
+  const at = rebuilt ? index : s.index;
+  const live: readonly { readonly rusher: string; readonly etaTick: number }[] = rebuilt ? rebuiltLiveAt(sight, index) : s.live;
+  return s7ThreatPartsAt(sight, live, t, at, C).registered;
+}
+
+/** The live list rebuilt just before event `index`: each rusher's latest publication before it, RESET removed. */
+function rebuiltLiveAt(sight: S7Play, index: number): readonly { readonly rusher: string; readonly etaTick: number }[] {
+  return liveBefore(sight, index);
+}
+
 export function mustActPartsOf(play: S2Play, ctx: S2Context): {
   readonly budget: number;
   readonly maxReads: number;
   readonly statusAt: ReadonlyMap<number, StatusTick>;
-  readonly at: (s: StatusTick, tick: number) => MustActParts;
+  /** The parts on `tick` read at status `s`; `index`, an act's or a HOLD's own, lets a step-7 tree read the list rebuilt after a contest on the tick. */
+  readonly at: (s: StatusTick, tick: number, index?: number) => MustActParts;
 } {
   const qb = ctx.players.get(play.start.quarterback);
   if (qb === undefined) throw new Error(`mustActCheck: ${play.playId}: the quarterback ${play.start.quarterback} is not on the game's snapshot`);
@@ -581,8 +676,9 @@ export function mustActPartsOf(play: S2Play, ctx: S2Context): {
     block === undefined
       ? undefined
       : { tunables: ctx.tunables, block, baseBudget: budget, maxReads, floorSeconds: restatedFloorSeconds(block, play.firstRead), moveTicks: cleanMoveTicksOf(play), readTicks: progression.map((r) => r.tick) };
-  const at = (s: StatusTick, t: number): MustActParts => {
-    const threat = threatPartAt(s, ctx.C);
+  const sight = ctx.tunables.pocket.sight === undefined ? undefined : s7SightOf(play, ctx.tunables);
+  const at = (s: StatusTick, t: number, index?: number): MustActParts => {
+    const threat = sight === undefined ? threatPartAt(s, ctx.C) : s7ThreatPartAt(sight, s, t, index, ctx.C);
     const status = ctx.forcing.has(s.status);
     if (clean !== undefined) {
       const c = cleanCountAt(clean, t);
@@ -627,7 +723,7 @@ export function mustActCheck(fold: MustActFold, play: S2Play, ctx: S2Context): v
       fail(fold, atPlay(play, act.tick), `a ${act.kind} on a tick with no POCKET_STATUS`);
       continue;
     }
-    const { threat, status, reads, count, rulePart } = partsAt(s, act.tick);
+    const { threat, status, reads, count, rulePart } = partsAt(s, act.tick, act.index);
     if (GATED.has(act.kind) ? !threat : !(threat || count)) fold.asPerRusherFailures += 1;
     if (threat) cell.threatPart += 1;
     if (status) cell.statusPart += 1;
@@ -646,7 +742,10 @@ export function mustActCheck(fold: MustActFold, play: S2Play, ctx: S2Context): v
     }
     if (outs?.throwawayRule === true && (act.kind === "CLOCK_EXPIRED" || act.kind === "POCKET_DURESS")) {
       w.ruleThrowaways = (w.ruleThrowaways ?? 0) + 1;
-      if (!throwawayLegalAt(play.dropback, act.tick, floorSeconds)) fail(w, atPlay(play, act.tick), `witness: a ${act.kind} throwaway on a tick the real throwaway rule's restatement does not allow (floor ${String(floorSeconds)} s, no route at its break, or an arrival contest on the tick): the restatement is too narrow`);
+      if (!throwawayLegalAt(play.dropback, act.tick, floorSeconds, ctx.tunables)) {
+        const bar = contactChoiceLiftsBar(ctx.tunables) ? "the contact choice lifts the arrival contest's bar" : "or an arrival contest on the tick";
+        fail(w, atPlay(play, act.tick), `witness: a ${act.kind} throwaway on a tick the real throwaway rule's restatement does not allow (floor ${String(floorSeconds)} s, no route at its break, ${bar}): the restatement is too narrow`);
+      }
     }
     const ok = GATED.has(act.kind) ? rulePart : rulePart || count;
     if (ok) continue;
@@ -672,7 +771,7 @@ export function mustActCheck(fold: MustActFold, play: S2Play, ctx: S2Context): v
         fail(w, atPlay(play, m.tick), `witness: a clean pick ${m.afterPursuit ? "after QB_PURSUIT" : "on a tick with no POCKET_STATUS"}: the clean pick is the pocket's, on a clean expiry`);
         continue;
       }
-      const { reads, count, rulePart } = partsAt(s, m.tick);
+      const { reads, count, rulePart } = partsAt(s, m.tick, m.index);
       if (s.status !== "CLEAN" || rulePart || !count) fail(w, atPlay(play, m.tick), `witness: a clean pick off a clean expiry (status ${s.status}, ${nearOf(s)}, ${ruleText}${rulePart ? " holds" : " does not hold"}, ${countText(reads)}, the count part under the block ${count ? "holds" : "does not hold"}): the restated count or the clean pick is wrong`);
     }
   }
@@ -685,7 +784,7 @@ export function mustActCheck(fold: MustActFold, play: S2Play, ctx: S2Context): v
       continue;
     }
     w.holds += 1;
-    const { reads, count, rulePart } = partsAt(s, h.tick);
+    const { reads, count, rulePart } = partsAt(s, h.tick, h.index);
     if (rulePart) fail(w, atPlay(play, h.tick), `witness: a closing HOLD on a tick whose rule part holds (${nearOf(s)}, ${ruleText}, status ${s.status}): the engine holds with no movement check only with forced false, so the fold's rule part or its live set is too generous`);
     // Step 6 (2.3): the spent case's hold, inferred: a clean expiry after a roll that spent his escape,
     // under an answer that holds there (every one but TODAYS_PATH), with the block's break-out on.
@@ -697,9 +796,10 @@ export function mustActCheck(fold: MustActFold, play: S2Play, ctx: S2Context): v
     }
     // Step 6 (2.1): under the real throwaway rule the engine throws it away on the clock only where the
     // rule allows one; every other tree keeps the 2.0 s gate.
-    if (outs?.throwawayRule === true ? !throwawayLegalAt(play.dropback, h.tick, floorSeconds) : h.tick < earliest - TOLERANCE) continue;
+    if (outs?.throwawayRule === true ? !throwawayLegalAt(play.dropback, h.tick, floorSeconds, ctx.tunables) : h.tick < earliest - TOLERANCE) continue;
     w.countHolds += 1;
-    if (count && outs?.throwawayRule === true) fail(w, atPlay(play, h.tick), `witness: a closing HOLD on a tick the real throwaway rule's restatement allows (a route at its break, at or past the floor ${String(floorSeconds)} s, no arrival contest on it) whose restated count part holds (${countText(reads)}): the engine would have thrown it away on the clock, so the restatement is too generous`);
+    const contestText = contactChoiceLiftsBar(ctx.tunables) ? "an arrival contest on it allowed, the contact choice lifting the bar" : "no arrival contest on it";
+    if (count && outs?.throwawayRule === true) fail(w, atPlay(play, h.tick), `witness: a closing HOLD on a tick the real throwaway rule's restatement allows (a route at its break, at or past the floor ${String(floorSeconds)} s, ${contestText}) whose restated count part holds (${countText(reads)}): the engine would have thrown it away on the clock, so the restatement is too generous`);
     else if (count) fail(w, atPlay(play, h.tick), `witness: a closing HOLD at or past throwawayEarliestSeconds (${String(earliest)} s) on a tick whose restated count part holds (${countText(reads)}): the engine would have thrown it away on the clock, so the restatement is too generous`);
   }
 }

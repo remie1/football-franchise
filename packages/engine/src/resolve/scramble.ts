@@ -37,8 +37,9 @@ export interface ScrambleArgs {
   /**
    * ADR-089 step 5a (§4.6 "the break-out at urgency 0"; AM-9 `breakOut`; the Orchestrator's ruling
    * on the clean pick's urgency): the urgency the escape's target is set at, when the caller
-   * states it. Only a break-out at a clean pick states it (0: its tick published CLEAN). Left out,
-   * as every forced escape leaves it, it is the tick's own, as today.
+   * states it. Only a break-out at a clean pick states it (0: its tick published CLEAN), and from
+   * ADR-089 step 7 an escape the hemmed-in pick chose, FORCE or LANE's run, on a tick that published
+   * CLEAN (step-7 plan §2.14). Left out, as every forced escape leaves it, it is the tick's own, as today.
    */
   readonly urgency?: number;
   /**
@@ -46,14 +47,15 @@ export interface ScrambleArgs {
    * under the outs' parts, when the caller states them (`sim/outs.ts`'s `escapeTermsOf` and
    * `sideCatchOf`). Left out,
    * as every rule set before step 6 and every step-6 play without pursuit or the side-aware catch
-   * leaves it, the roll, its target, its actors and its `testsAttrs` are today's.
+   * leaves it, the roll, its target, its actors and its `testsAttrs` are today's. ADR-089 step 7 (step-7
+   * plan §2.14): a FORCE at the hemmed-in pick states `forceRaise` too, under `pocket.feel.hemmed` only.
    */
   readonly terms?: ScrambleTerms;
 }
 
 /**
  * ADR-089 step 6: what the outs change in the escape roll. Each key is its part's, present only when
- * that part is on and has something to say.
+ * that part is on and has something to say. ADR-089 step 7 adds the hemmed-in FORCE's raise (2.14).
  */
 export interface ScrambleTerms {
   /**
@@ -77,6 +79,13 @@ export interface ScrambleTerms {
    * threats (and before the pursuer, who is usually one of them already).
    */
   readonly sideCatch?: { readonly term: number; readonly blocked: readonly PlayerId[] };
+  /**
+   * ADR-089 step 7, 2.14 (step-7 plan §2.14; AM-21 `hemmed`'s `forceTargetRaise`, 10, CHOSEN): the hemmed-in
+   * pick's FORCE, an escape tried now with his lane shut, adds this to the target's sum (the target, the side
+   * term, the urgency slope and the pursuit term), so a FORCE is harder to win than the same roll elsewhere.
+   * Stated only at a FORCE (`sim/passPlay.ts`); absent, the target is today's.
+   */
+  readonly forceRaise?: number;
 }
 
 export interface ScrambleOutcome {
@@ -124,7 +133,10 @@ export function resolveScramble(args: ScrambleArgs): ScrambleOutcome {
     ),
   );
   const sideTerm = sideCatch === undefined ? edgeThreats * t.edgeThreatPenalty : sideCatch.term;
-  const target = t.target + sideTerm + urgency * t.perUrgencyStepPenalty + (pursuit?.term ?? 0);
+  const sum = t.target + sideTerm + urgency * t.perUrgencyStepPenalty + (pursuit?.term ?? 0);
+  // ADR-089 step 7, 2.14: FORCE's raise, only when stated (never an unconditional `+ 0`).
+  const forceRaise = args.terms?.forceRaise;
+  const target = forceRaise === undefined ? sum : sum + forceRaise;
   const margin = roll.total - target;
   const band = bandFor(t.bands, margin);
   const actors: PlayerId[] = [args.qb.bio.id, ...args.threats.map((threat) => threat.rusher)];

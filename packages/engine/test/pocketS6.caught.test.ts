@@ -629,10 +629,10 @@ describe("ADR-089 step 6, 2.8: the leaves behind their petitions", () => {
     expect(play(H7H8_UNSEEN, { ...GRANTED_S6, P20: false })).toThrow(PocketRulesError);
     // SEEN with P21 withheld plays.
     expect(play(H8, { ...GRANTED_S6, P21: false })().events.length).toBeGreaterThan(0);
-    // The build's own petitions: P20 is in, so SEEN plays; P21 is out, so the unseen leaf is refused by name.
+    // The build's own petitions: P20 is in, so SEEN plays; P21 is lifted too (step 7's lift), so the unseen leaf plays,
+    // and withheld by a test's own set it is still refused by name.
     expect(simulatePassPlay(f.scenario.state, f.calls, "s6-caught-gate", withOuts(S5S_TUNABLES, H8)).events.length).toBeGreaterThan(0);
-    expect(() => simulatePassPlay(f.scenario.state, f.calls, "s6-caught-gate", withOuts(S5S_TUNABLES, H7H8_UNSEEN))).toThrow(
-      "pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused until petition P21 is in contracts",
-    );
+    expect(simulatePassPlay(f.scenario.state, f.calls, "s6-caught-gate", withOuts(S5S_TUNABLES, H7H8_UNSEEN)).events.length).toBeGreaterThan(0);
+    expect(play(H7H8_UNSEEN, { ...GRANTED_S6, P21: false })).toThrow("pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused until petition P21 is lifted");
   });
 });

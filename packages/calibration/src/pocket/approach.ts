@@ -51,8 +51,12 @@
  *     win) → THROUGH (FRONT), or ARC (SIDE) if EDGE;
  *  7. a matchup not beaten → BLOCKED (no from-class: it is read only by the side-aware escape).
  *
- * BEHIND (after a step-up under an ARC, or a won SIDESTEP) needs step 7's movement; no legacy fact
- * gives it, so it is never produced here.
+ * BEHIND (after a step-up under an ARC, or a won SIDESTEP) is never produced here, from the facts at
+ * a threat's creation or from any label. Under `pocket-1.s7` a man is BEHIND only after the step-up's
+ * or the dodge's move, read from that move in the stream: his `:return` look (`pocket_sense`, its roll
+ * carrying the BEHIND term), or, when he had a look on the move's tick already, his next look carrying
+ * it (`m7Sight.ts`'s `returnsOf`); a contact after it carries `QB_HIT.from` BEHIND (`s4Stream.ts`'s
+ * `contactFromOf`). No earlier stamp has the move.
  */
 import type { MatchEventEnvelope, RushAlignment, RushApproach, RushMove, ThreatOrigin } from "@ff/contracts";
 import type { Tunables } from "@ff/engine";
@@ -106,6 +110,15 @@ export interface PushMargin {
 export function pushMarginOf(tunables: Tunables): PushMargin {
   const card = tunables.passRush.approach;
   return card === undefined ? PUSH_MARGIN : { min: card.pushMinMargin, max: card.pushMaxMargin };
+}
+
+/**
+ * Whether a rep is a PUSH one on its own (ADR-089 step 7, Orchestrator ruling R8): a POWER move whose latent
+ * `pass_rush_rep` margin is in the card's PUSH range. `m4AlarmMix.ts`'s `pushByRep` and `s7Stream.ts`'s
+ * registration of a bull rusher with no threat both read it here, so the two cannot drift.
+ */
+export function isPushRep(move: string | undefined, margin: number | undefined, push: PushMargin): boolean {
+  return move === "POWER" && margin !== undefined && margin >= push.min && margin <= push.max;
 }
 
 export interface ApproachFacts {

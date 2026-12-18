@@ -462,7 +462,7 @@ export function isCleanDropback(d: Dropback): boolean {
 
 // --- the classes ------------------------------------------------------------------------------------
 
-/** The quarterback's normal bar: `qb.throwThreshold` + the read system's delta (`resolve/qbRead.ts:204`). */
+/** The quarterback's normal bar: `qb.throwThreshold` + the read system's delta (`resolve/qbRead.ts`'s `throwThresholdFor`). */
 export function throwBarFor(tunables: Tunables, readSystem: string): number {
   const systems = tunables.qb.readSystem as Readonly<Record<string, { readonly throwThresholdDelta: number }>>;
   const row = systems[readSystem];
