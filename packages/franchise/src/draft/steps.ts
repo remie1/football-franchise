@@ -140,6 +140,14 @@ export interface DraftStepsConfig {
    * it is announced, as before.
    */
   classesAhead?: boolean;
+  /**
+   * Real teams' cap habit B (ADR-085, "Real teams' cap habits", 2026-12-18): cut-down day and the season's
+   * roster moves count what a cut adds to next season's cap against what it saves this season, so a deal
+   * that costs more to cut than it saves is left alone unless its man is far worse than the one who would
+   * take his place (`cutSaving`). The cap checks do the same (`LeagueYearConfig.uncuttable`). On by default;
+   * `false` turns it off.
+   */
+  uncuttable?: boolean;
 }
 
 /** The drafts whose classes exist ahead on `day` of `season` (ADR-086 §14): the next two. */
@@ -295,6 +303,7 @@ export function draftSteps(config: DraftStepsConfig): DayStep[] {
           ...(config.streetMarket ? { streetMarket: true } : {}), ...(config.squadVeterans ? { squadVeterans: true } : {}),
           ...(config.medicalRead ? { medicalRead: config.medicalRead } : {}),
           ...(config.lowestPrice ? { lowestPrice: config.lowestPrice } : {}),
+          ...(config.uncuttable === false ? { uncuttable: false } : {}),
         });
         return placed ? { people: cut.people, events: [...placed.events, ...cut.events] } : cut;
       },
@@ -324,6 +333,7 @@ export function reserveMoves(
       ...(config.streetMarket ? { streetMarket: true } : {}), ...(unfilled ? { unfilled } : {}),
       ...(config.medicalRead ? { medicalRead: config.medicalRead } : {}),
       ...(config.lowestPrice ? { lowestPrice: config.lowestPrice } : {}),
+      ...(config.uncuttable === false ? { uncuttable: false } : {}),
     });
   };
 }

@@ -34,7 +34,7 @@ import { DRAFT_DAYS } from "../draft/steps.js";
 import { aheadOptionsOf, aheadView, gmEvaluation, type AheadDurability, type AheadView } from "./ahead.js";
 import type { AgingOptions } from "../players/aging.js";
 import { capNumber, designatedIn, expireContract, isAfterJune1, liveIn, prorate, proration, releasePlayer, releaseRest, restructure, teamCapTotal, withCapHits } from "./money.js";
-import { BASE_CAP, CASH_FLOOR, MAX_PRORATION_YEARS, POST_JUNE_1_DESIGNATIONS, RFA_SEASONS, TAG_GROUP, type TenderLevel } from "./rules.js";
+import { BASE_CAP, CASH_FLOOR, MAX_PRORATION_YEARS, POST_JUNE_1_DESIGNATIONS, RFA_SEASONS, TAG_GROUP, TOP_51, type TenderLevel } from "./rules.js";
 import { ROOKIE_SCALE_2026 } from "./rookieScale2026.js";
 import { minimumContract, minimumSalary, seasonDealYears, tagContract, tagPrice, tenderPrice } from "./signings.js";
 import { REAL_STRUCTURE, ageFactorAt, apyOf, firstYearShareFor, guaranteedShare, marketCurves, realStructure, valuePlayer, veteranContract, type MarketCurves, type PriceList } from "./value.js";
@@ -266,6 +266,23 @@ export interface LeagueYearConfig {
    * value may be tagged. Built switched off (default absent or false).
    */
   resignBid?: boolean;
+  /**
+   * Real teams' cap habit A (ADR-085, "Real teams' cap habits", 2026-12-18): a team plans by its
+   * effective cap space, as front offices and OverTheCap count it: the room left once a full roster is
+   * signed. Each place short of one (51 men under contract in the offseason's top-51 count, the roster
+   * limit in the season) costs a minimum man, so getting under the cap means room to field a full
+   * roster, and a cut saves only what the man costs above the man at his own minimum who takes his
+   * place. Without it a team over the cap strips cheap depth first, each cut looking like a saving.
+   * On by default; `false` turns it off.
+   */
+  fullRoster?: boolean;
+  /**
+   * Habit B: a deal that costs more to cut than it saves is left alone. After June 1 a cut's bonus and
+   * guarantees still to come land on next season's cap; the cap checks then count that against what
+   * the cut saves this season, as cut-down day does (`DraftStepsConfig.uncuttable`). On by default;
+   * `false` turns it off.
+   */
+  uncuttable?: boolean;
 }
 
 /** The year's config with its view ahead. */
@@ -973,11 +990,24 @@ function getUnderCap(
 ): Team {
   const grade = (p: PlayerState) => teamGrade(t.id, p, skill, config.ahead.forTeam(t.id), ctx.seed, ctx.season, config.veteranTape === true);
   const capNow = adjustedCap(t.id, year, carried, config.cap);
-  const room = () => capNow - teamCapTotal(t.id, year, book.contracts, book.dead, { top51, at: ctx.day }).total;
   const live = () => book.contracts.map((c, i) => ({ c, i })).filter(({ c }) => c.team === t.id && liveIn(c, year));
   let roster = [...t.roster];
   let squad = [...(t.practiceSquad ?? [])];
   let reserve = [...(t.reserve ?? [])];
+  // Habit A (`fullRoster`): effective cap space. Each place short of a full roster costs a minimum man:
+  // short of 51 men under contract in the offseason's top-51 count, short of the roster limit on the
+  // roster in the season (practice squad and reserve men leave no place to fill).
+  const fillEach = config.fullRoster !== false ? minimumSalary(year, 0, config.cap) : 0;
+  const full = top51 ? TOP_51 : ctx.rules.rosterLimit;
+  const menUnder = (contracts: readonly PlayerContract[]) =>
+    new Set(contracts.filter((c) => c.team === t.id && liveIn(c, year)).map((c) => String(c.player))).size;
+  const fill = (men: number) => Math.max(0, full - men) * fillEach;
+  const room = () => capNow - teamCapTotal(t.id, year, book.contracts, book.dead, { top51, at: ctx.day }).total
+    - fill(top51 ? menUnder(book.contracts) : roster.length);
+  // Habit B (`uncuttable`): what a cut adds to next season's cap (after June 1, the bonus and guarantees
+  // still to come) counts against what it saves this season. Before June 1 a cut charges this season alone.
+  const later = (charges: readonly DeadMoneyCharge[]) =>
+    config.uncuttable !== false ? charges.filter((x) => x.season === year + 1).reduce((s, x) => s + x.amount, 0) : 0;
   const countAt = () => {
     const at = new Map<Position, number>();
     for (const id of roster) { const pos = byId.get(String(id))?.bio.position; if (pos) at.set(pos, (at.get(pos) ?? 0) + 1); }
@@ -1008,21 +1038,31 @@ function getUnderCap(
    * a team over the cap after the draft cut man after man outside the 51 with no room gained, 35 in one
    * walk (ADR-085, "Fix: offseason cuts count what they save under the top-51 count").
    */
-  const cutSavings = (): ((c: PlayerContract, i: number, r: ReturnType<typeof releasePlayer>) => number) => {
-    if (!top51) return (c, _i, r) => saving(c, r);
+  const cutSavings = (): ((c: PlayerContract, i: number, r: ReturnType<typeof releasePlayer>, p: PlayerState) => number) => {
+    // Habit A: the place a cut opens is filled like for like, by a man at the cut man's own minimum, so a
+    // man paid his minimum saves nothing (the empty places themselves are priced at a rookie's, `fill`).
+    const likeForLike = (p: PlayerState) => Math.max(0, minimumSalary(year, seasonsIn(p, year), config.cap) - fillEach);
+    if (!top51) {
+      // A man on the roster leaves a place a minimum man must fill (habit A), once the roster is not above its limit.
+      const refill = fill(roster.length - 1) - fill(roster.length);
+      return (c, _i, r, p) => saving(c, r) - (refill > 0 && roster.some((id) => String(id) === String(p.bio.id)) ? refill + likeForLike(p) : 0) - later(r.charges);
+    }
     // The team's own deals and charges: the rest of the book cannot change its count.
     const own = book.contracts.flatMap((c, j) => (c.team === t.id ? [j] : []));
     const dead = book.dead.filter((d) => d.team === t.id);
     const count = (contracts: readonly PlayerContract[], charges: readonly DeadMoneyCharge[]) =>
-      teamCapTotal(t.id, year, contracts, charges, { top51, at: ctx.day }).total;
-    const now = count(own.map((j) => book.contracts[j]!), dead);
-    return (_c, i, r) => {
+      teamCapTotal(t.id, year, contracts, charges, { top51, at: ctx.day }).total + fill(menUnder(contracts));
+    const ownNow = own.map((j) => book.contracts[j]!);
+    const now = count(ownNow, dead);
+    const menNow = menUnder(ownNow);
+    return (_c, i, r, p) => {
       const trial = own.map((j) => book.contracts[j]!);
       const k = own.indexOf(i);
       trial[k] = r.contract;
       // Every other deal he holds with the team ends with this one, as a release does (`releaseRest`).
       const more = releaseRest(trial, k, ctx.day);
-      return now - count(trial, [...dead, ...r.charges, ...more]);
+      const opens = fill(menUnder(trial)) > fill(menNow);
+      return now - count(trial, [...dead, ...r.charges, ...more]) - later([...r.charges, ...more]) - (opens ? likeForLike(p) : 0);
     };
   };
   const want = newYear?.want ?? 0;
@@ -1054,7 +1094,8 @@ function getUnderCap(
   // Restructures toward the room wanted.
   const target = newYear?.restructureTo ?? want;
   restructureFor(t.id, year, () => target - room(), book, byId, config.cap, newYear?.plan.voidYears !== false);
-  // Then cuts, only as far as the cap itself: any deal on the books may go, but never a position's last men.
+  // Then cuts, only as far as the cap itself (with room to field a full roster, habit A): any deal on the
+  // books may go, but never a position's last men.
   let over = -room();
   while (over > 0) {
     const at = countAt();
@@ -1063,7 +1104,7 @@ function getUnderCap(
       .filter((x): x is { c: PlayerContract; i: number; p: PlayerState } => x.p !== undefined && spare(x.p, at))
       .map(({ c, i, p }) => {
         const r = releasePlayer(c, ctx.day);
-        return { i, p, r, saves: saves(c, i, r), worth: Math.max(1, grade(p) - 40) * CUT_WORTH[p.bio.position] };
+        return { i, p, r, saves: saves(c, i, r, p), worth: Math.max(1, grade(p) - 40) * CUT_WORTH[p.bio.position] };
       }).filter((x) => x.saves > 0).sort((a, b) => b.saves / b.worth - a.saves / a.worth);
     const cut = candidates[0];
     if (!cut) break;

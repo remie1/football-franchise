@@ -194,6 +194,15 @@ export interface CapCheckInput {
    * Absent or true, the day the season ends (the default since 2026-12-18); false, at camp, the old timing.
    */
   readonly futuresAtSeasonEnd?: boolean;
+  /**
+   * Real teams' cap habits (ADR-085, "Real teams' cap habits", 2026-12-18), both on when absent; `false`
+   * turns one off (for comparisons): A, a team plans by its effective cap space, room for a full roster
+   * (`LeagueYearConfig.fullRoster`); B, a deal that costs more to cut than it saves is left alone, in the
+   * cap checks, on cut-down day and in the season's roster moves (`LeagueYearConfig.uncuttable`,
+   * `DraftStepsConfig.uncuttable`).
+   */
+  readonly fullRoster?: boolean;
+  readonly uncuttable?: boolean;
   /** ADR-095 step 5a: the computer teams' trade market through the year (`RunSeasonInput.trades`). Absent or false, no trades. */
   readonly trades?: boolean;
   /**
@@ -771,6 +780,8 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.lowestPrice === true ? { lowestPrice: { seed: input.seed } } : {}),
         ...(seat ? { seat } : {}),
         ...(input.durability !== undefined ? { durability: input.durability } : {}),
+        ...(input.fullRoster === false ? { fullRoster: false } : {}),
+        ...(input.uncuttable === false ? { uncuttable: false } : {}),
       },
       draft: {
         rate, makeClass, cap,
@@ -781,6 +792,7 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.campRead === true ? { campRead: { springSeed: `${input.seed}/${season - 1}`, ...(input.veteranTape === true ? { tape: true } : {}) } } : {}),
         ...(input.futuresAtSeasonEnd === false ? { futuresAtSeasonEnd: false } : {}),
         ...(input.classesAhead === true ? { classesAhead: true } : {}),
+        ...(input.uncuttable === false ? { uncuttable: false } : {}),
       },
       ...(input.trades === true ? { trades: {
         rate, cap, ...(input.marketPrices === "offers" ? { priceList: "typical" as const } : {}), ...(input.stylesFlipped === true ? { styles: "flipped" as const } : {}),
