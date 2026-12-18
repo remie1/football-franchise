@@ -308,4 +308,10 @@ export const COACH_ATTRIBUTE_REGISTRY_V1: Record<string, CoachAttributeDefinitio
     C("capManagement","Cap Management","season","The team's own books: cap space, dead money, deal structure"),
     C("marketSense","Market Sense","season","What a player would fetch in a trade or cost on the open market"),
     C("nuance","Nuance","career","How well stated certainty matches being right, and how often it is volunteered"),
+    // ADR-102 P2 (player personality, first part): every coach's edge, then three traits read only on
+    // the president. Appended after the meeting's five, so every earlier skill keeps its place.
+    C("edge","Edge","career","How demanding and abrasive he is: a unit accepts him or turns on him faster"),
+    C("patience","Patience","career","President: how long he waits on a losing head coach or GM before firing"),
+    C("handsOn","Hands-On","career","President: how often he steps into football decisions"),
+    C("playersVoice","Players' Voice","career","President: how much the locker room weighs in his verdict on the head coach"),
   ].map((c) => [c.id as unknown as string, c]));

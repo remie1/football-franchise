@@ -362,6 +362,10 @@ The coach skill registry gains the meeting's five skills (G5): `performanceAnaly
 `capManagement`, `marketSense` (season) and `nuance` (career), on the same 1-99 ruler. Who says what,
 how it is graded and how sure he is are franchise's rules.
 
+ADR-102 P2 appends four personality traits after them, all career: `edge` (every coach: how demanding
+and abrasive he is) and three read only on the president, `patience`, `handsOn` and `playersVoice`.
+Franchise draws them when personality is built; until then a coach reads 50 on them.
+
 ---
 
 ## 5. AUTHORITY TAGS
@@ -460,6 +464,10 @@ Players age, grow and get hurt (ADR-087): `RATINGS_CHANGED` (E1, truth layer: `{
 - E4/E6 `PLAYER_RETIRED { player, timing, reason?, team? }`: `reason` "UNSIGNED" = nobody signed him in time (ADR-087 §6.1), "OWN_CHOICE" = he chose to (§12.4), absent = his own choice (saves before E6); `team` = the team he left, absent for a free agent; `timing` IMMEDIATE (the review), SLOW (free agency opens), LATE (camp opens) or SEASON_END.
 
 The end-of-season meeting (ADR-081 G2, G3): `STAFF_MEETING_HELD` (`{ meeting: StaffMeeting }`, every take with its hidden grade), `MEETING_CERTAINTY_ASKED` (`{ team, season, speaker, point, certainty }`, the user asked "how sure are you?") and `TEAM_DIRECTION_SET` (`{ team, season, direction, authority }`). ADR-094 W1 and W2: `Team.stance?: TeamStance` (`"BUY" | "HOLD" | "SELL"`), set by the GM after a regular-season week's games with `TEAM_STANCE_SET` (`{ team, season, week, stance, authority: "GM" }`), apart from the yearly direction; `COURSE_ARGUED` (`{ team, season, week, gm, coach, gmStance, coachStance, heat, winner?, outcome }`) when the GM and the head coach argued it.
+
+The locker room (ADR-102 P3, ADR-101 G3 by name and shape): `LOCKER_ROOM_READ` (`{ team, room, groups }`,
+`groups` a partial record by position group), once a team a week in the season, each reading -100 (lost)
+to 100 (united), 0 neutral; no event, or a group left out, reads 0.
 
 `RELATIONSHIP_CHANGED` (ADR-084 V2) is a view that moved: `{ from, of, delta, cause, before, after, rift?: "OPENED" | "REPAIRED" }`, once per move and once whenever the weekly drift changes a view's word.
 
