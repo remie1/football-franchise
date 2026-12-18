@@ -291,7 +291,8 @@ describe("the end-of-season meeting in the news (ADR-081)", () => {
       { from: gm(team), of: { staff: sid(`O-${String(team)}`) }, word: "broken" as RelationshipWord },
       { from: sid(`D-${String(team)}`), of: { staff: gm(team) }, word: "broken" as RelationshipWord },
     ]);
-    const events = [...seasonEvents(sched, "gm-coord"), ...seasonEvents(sched, "gm-coord-2"), ...seasonEvents(sched, "gm-coord-3")];
+    // Four seasons of games, so enough leaks get into papers that ADR-100's storyline headlines now share.
+    const events = ["gm-coord", "gm-coord-2", "gm-coord-3", "gm-coord-4"].flatMap((s) => seasonEvents(sched, s));
     const leaks = stories(writeNews({ ...input(sched, "gm-coord"), staff: WITH_GMS, views }, events)).filter((s) => s.kind === "LEAK");
     expect(leaks.length).toBeGreaterThan(5);
     for (const s of leaks) {

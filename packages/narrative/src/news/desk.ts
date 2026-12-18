@@ -11,17 +11,17 @@
 import {
   createRng, DEFAULT_LEAGUE_RULES,
   type CalendarStamp, type ConferenceId, type FranchiseEvent, type FranchiseEventEnvelope, type GameId,
-  type GameKind, type GameResult, type LeagueStructure, type Rng, type SeasonSchedule, type StorylineState, type TeamId,
+  type GameKind, type GameResult, type LeagueStructure, type Rng, type SeasonRecord, type SeasonSchedule, type StorylineState, type TeamId,
 } from "@ff/contracts";
 import { indexLeague, type LeagueIndex, type TeamNames } from "./league.js";
-import { gamesLeft, raceStories, type RaceMarks } from "./race.js";
+import { gamesLeft, lateRaceGames, raceStories, type RaceMarks } from "./race.js";
 import { applyResults, emptyRecords, type Records } from "./records.js";
 import { fieldStories, playoffStory, reviewStories, ROUND_LABEL, seedsOf } from "./season.js";
 import { DEFAULT_PER_WEEK, MAX_PER_KIND, ONCE_A_SEASON, type Candidate } from "./stories.js";
 import { weeklyCandidates } from "./weekly.js";
 import { createStaffBeat, type StaffSeat, type StaffView } from "./staff.js";
 import { writeHeadline, WORDING, type Wording } from "./words.js";
-import { createStoryRoom, type StorylineEnvelope } from "../stories/room.js";
+import { BIG_GAME, createStoryRoom, type StorylineEnvelope } from "../stories/room.js";
 
 export interface NewsInput {
   /** The season's seed; the desk's dice are forked from it under "narrative:news". */
@@ -46,6 +46,11 @@ export interface NewsInput {
   readonly storylines?: readonly StorylineState[];
   /** ADR-100 Q2: the user's team, which gets more storylines. Absent: every team alike. */
   readonly focus?: TeamId;
+  /**
+   * ADR-100 S2: the league's finished seasons a save kept, for droughts and dynasties, what each team
+   * was expected to win, and head coaches' tenures. Absent: none yet.
+   */
+  readonly seasons?: readonly SeasonRecord[];
 }
 
 export type StoryEnvelope = FranchiseEventEnvelope & { event: Extract<FranchiseEvent, { type: "PRESS_STORY_PUBLISHED" }> };
@@ -135,12 +140,14 @@ export function createNewsDesk(input: NewsInput): NewsDesk {
   const marks: RaceMarks = new Map();
   const playoffs: GameResult[] = [];
   const finished = new Map<string, GameResult>();
-  const staff = createStaffBeat(league, input.staff ?? [], input.views ?? []);
+  const staff = createStaffBeat(league, input.staff ?? [], input.views ?? [], input.seasons ?? []);
   const room = createStoryRoom({
     league, seats: input.staff ?? [],
     ...(input.storylines === undefined ? {} : { storylines: input.storylines }),
     ...(input.focus === undefined ? {} : { focus: input.focus }),
+    ...(input.seasons === undefined ? {} : { seasons: input.seasons }),
   });
+
   /** Storyline changes not yet handed out, and their own numbering (the paper's stays as it was). */
   let changes: StorylineEnvelope[] = [];
   let changeSeq = 0;
@@ -183,8 +190,11 @@ export function createNewsDesk(input: NewsInput): NewsDesk {
   function close(week: OpenWeek): Edition | null {
     const candidates: Candidate[] = [];
     const day = week.gameDay ?? week.at;
+    let raceGames: ReadonlySet<string> = new Set();
     if (week.regular.length > 0) {
       const before = records;
+      // ADR-100 §4.6: the week's late games between two teams still in the race count double in the storylines.
+      raceGames = lateRaceGames(input.schedule, day.week, BIG_GAME.lateWeeks, { records: before, league, playoffTeams }, week.regular);
       records = applyResults(before, week.regular);
       candidates.push(...weeklyCandidates({
         week: day.week, results: week.regular, before, after: records, league, schedule: input.schedule,
@@ -198,8 +208,10 @@ export function createNewsDesk(input: NewsInput): NewsDesk {
     }
     const beat = staff.close(dice.fork(`${week.key}/staff`), records);
     candidates.push(...beat.always, ...beat.ranked);
-    const arcs = room.close(day, records);
+    const arcs = room.close(day, records, { raceGames });
     for (const event of arcs.changes) changes.push({ seq: changeSeq++, at: day, event });
+    // ADR-100 §4.6: the week's one-off stories from the storyline room (a big season), ranked with the rest.
+    candidates.push(...arcs.stories);
     // A week with no games: the coaching carousel, or the week's whispers from around the league.
     const quiet = week.gameDay === null && week.field === null;
     const title = quiet && beat.always.length > 0 ? "Coaching changes" : quiet && (beat.fill.length > 0 || arcs.headlines.length > 0) ? "Around the league" : label(week);

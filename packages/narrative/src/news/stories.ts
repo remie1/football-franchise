@@ -56,6 +56,8 @@ export const LINES = {
 export const ONCE_A_SEASON: ReadonlySet<string> = new Set([
   "LAST_UNBEATEN", "UNBEATEN_FALLS", "LAST_WINLESS", "FIRST_WIN",
   "CLINCHED_DIVISION", "CLINCHED_PLAYOFFS", "ELIMINATED",
+  // ADR-100 step 2: a season far above or below what was expected.
+  "BIG_SEASON",
 ]);
 
 /** At most this many stories of one kind in an edition, so a week isn't four routs. */
@@ -111,4 +113,11 @@ export const STORY_FACTS: Readonly<Record<string, readonly string[]>> = {
   MEETING_LEAK: ONE_TEAM,
   // ADR-100 step 1: storylines, one headline at each change of stage or ending (the flavor names it).
   COACH_HOT_SEAT: ONE_TEAM, FIRST_YEAR_COACH: ONE_TEAM, FRONT_OFFICE_SPLIT: ONE_TEAM, GM_HOT_SEAT: ONE_TEAM,
+  // ADR-100 step 2: the long storylines (two teams in a rivalry and a coaching tree), a big season, the end of an era.
+  REBUILD: ONE_TEAM,
+  DROUGHT_OR_DYNASTY: [...ONE_TEAM, "count", "countWord", "nth", "spanWord"],
+  RIVALRY: [...ONE_TEAM, "opponent", "opponentCity", "opponentRecord"],
+  COACHING_TREE: [...ONE_TEAM, "opponent", "opponentCity", "opponentRecord"],
+  BIG_SEASON: [...ONE_TEAM, "expected"],
+  END_OF_AN_ERA: [...ONE_TEAM, "count"],
 };

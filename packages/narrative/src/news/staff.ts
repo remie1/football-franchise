@@ -18,13 +18,19 @@
  *    headline ranked with the week's news (easing back to a retool is not), and a first course only
  *    when it is a rebuild. A heated argument in the meeting gets out as an in-season one does
  *    (`COURSE_LEAK_CHANCE`: about one open argument in four, most rifts), one a team a week.
+ *  - The end of an era (ADR-100 step 2): a head coach who leaves after `ERA_SEASONS` seasons or more
+ *    in the seat gets `END_OF_AN_ERA` in place of the plain departure headline. His tenure is read
+ *    from the season he took the seat (`StaffSeat.since`, or the hire), else from the league's
+ *    finished seasons that name him (`SEASON_RECORDED`).
  *
  * Teams only, as the owner's v0 ruling for the news has it (ADR-082 Q1): staff are named by job,
  * never by name. Who sits where comes from the seats at the stream's start and the hires and
  * departures since; how a man feels comes from the views at the start and `RELATIONSHIP_CHANGED`.
  */
-import type {
-  CalendarStamp, FranchiseEvent, RelationshipParty, RelationshipWord, Rng, StaffDepartureReason, StaffId, StaffRole, TeamDirection, TeamId, TeamStance,
+import {
+  CALENDAR_PHASE_ORDER,
+  type CalendarStamp, type FranchiseEvent, type RelationshipParty, type RelationshipWord, type Rng, type SeasonRecord, type StaffDepartureReason,
+  type StaffId, type StaffRole, type TeamDirection, type TeamId, type TeamStance,
 } from "@ff/contracts";
 import type { LeagueIndex } from "./league.js";
 import { recordOf, recordText, type Records } from "./records.js";
@@ -36,6 +42,8 @@ export interface StaffSeat {
   readonly id: StaffId;
   readonly team: TeamId;
   readonly role: StaffRole;
+  /** ADR-100 step 2: the season he took this seat, when known (a head coach's tenure, `END_OF_AN_ERA`). */
+  readonly since?: number;
 }
 
 /** How one man feels about another (or about the user) at the stream's start: a word, or the score (ADR-084 V1). */
@@ -60,6 +68,16 @@ export const COURSE_LEAK_CHANCE: Readonly<Record<"OPEN_ARGUMENT" | "RIFT", numbe
 
 /** The trade deadline's id on `DEADLINE_REACHED` (franchise's `seasonDeadlines`). */
 export const TRADE_DEADLINE = "TRADE_DEADLINE";
+
+/**
+ * ADR-100 step 2: a head coach leaving after this many seasons in the seat or more is the end of an
+ * era (CHOSEN; real head coaches average about four, and about one a year leaves after eight or more).
+ */
+export const ERA_SEASONS = 8;
+
+const OFFSEASON_FROM = CALENDAR_PHASE_ORDER.indexOf("OFF_EVAL");
+/** The first season a man hired on this day coaches: the next one when hired in the offseason. */
+const firstSeasonOf = (at: CalendarStamp) => at.season + (CALENDAR_PHASE_ORDER.indexOf(at.phase) >= OFFSEASON_FROM ? 1 : 0);
 
 const SEATS: ReadonlySet<string> = new Set(["HEAD_COACH", "OC", "DC", "STC", "GM"]);
 const COORDINATORS: ReadonlySet<string> = new Set(["OC", "DC", "STC"]);
@@ -95,15 +113,36 @@ export interface StaffBeat {
   close(rng: Rng, records: Records): { always: Candidate[]; ranked: Candidate[]; fill: Candidate[] };
 }
 
-export function createStaffBeat(league: LeagueIndex, seats: readonly StaffSeat[] = [], views: readonly StaffView[] = []): StaffBeat {
+export function createStaffBeat(
+  league: LeagueIndex, seats: readonly StaffSeat[] = [], views: readonly StaffView[] = [], seasons: readonly SeasonRecord[] = [],
+): StaffBeat {
   const seat = new Map<string, { team: TeamId; role: StaffRole }>();
   for (const s of seats) if (SEATS.has(s.role)) seat.set(String(s.id), { team: s.team, role: s.role });
+  /** ADR-100 step 2: the season each head coach took his seat, and the league's finished seasons, for his tenure. */
+  const since = new Map<string, number>();
+  for (const s of seats) if (s.role === "HEAD_COACH" && s.since !== undefined) since.set(String(s.id), s.since);
+  const history = new Map<number, SeasonRecord>(seasons.map((r) => [r.season, r]));
+  /**
+   * Seasons in the seat, the one he leaves in counted: from his first season when known, else the
+   * finished seasons in a row naming him, latest back, and the season under way when it is not finished.
+   */
+  const tenure = (staff: StaffId, team: TeamId, at: CalendarStamp): number => {
+    const start = since.get(String(staff));
+    if (start !== undefined) return at.season - start + 1;
+    const finished = history.has(at.season);
+    let n = finished ? 0 : 1;
+    for (let y = finished ? at.season : at.season - 1; history.has(y); y--) {
+      if (history.get(y)!.teams.find((t) => t.team === team)?.headCoach !== staff) break;
+      n++;
+    }
+    return n;
+  };
   /** The last seat a man held, kept after he leaves, to tell a promotion or a poaching. */
   const last = new Map(seat);
   const feel = new Map<string, { from: StaffId; of: RelationshipParty; word: RelationshipWord }>();
   for (const v of views) feel.set(`${String(v.from)}>${partyKey(v.of)}`, { from: v.from, of: v.of, word: "word" in v ? v.word : wordOfScore(v.score) });
 
-  let departed: { team: TeamId; reason: StaffDepartureReason }[] = [];
+  let departed: { team: TeamId; reason: StaffDepartureReason; seasons: number }[] = [];
   let hired: { team: TeamId; from?: { team: TeamId; role: StaffRole } }[] = [];
   let coordinatorChanges = new Set<string>();
   let rifts: { team: TeamId; from: StaffId; of: RelationshipParty }[] = [];
@@ -146,14 +185,17 @@ export function createStaffBeat(league: LeagueIndex, seats: readonly StaffSeat[]
         if (s === undefined) return;
         seat.delete(String(e.payload.staff));
         for (const [k, v] of feel) if (k.startsWith(`${String(e.payload.staff)}>`) || ("staff" in v.of && v.of.staff === e.payload.staff)) feel.delete(k);
-        if (s.role === "HEAD_COACH") departed.push({ team: s.team, reason: e.payload.reason });
+        if (s.role === "HEAD_COACH") departed.push({ team: s.team, reason: e.payload.reason, seasons: tenure(e.payload.staff, s.team, at) });
         else if (COORDINATORS.has(s.role)) coordinatorChanges.add(`${String(s.team)}/${s.role}`);
       } else if (e.type === "STAFF_HIRED") {
         if (!SEATS.has(e.payload.role)) return;
         const before = last.get(String(e.payload.staff));
         seat.set(String(e.payload.staff), { team: e.payload.team, role: e.payload.role });
         last.set(String(e.payload.staff), { team: e.payload.team, role: e.payload.role });
-        if (e.payload.role === "HEAD_COACH") hired.push({ team: e.payload.team, ...(before ? { from: before } : {}) });
+        if (e.payload.role === "HEAD_COACH") {
+          hired.push({ team: e.payload.team, ...(before ? { from: before } : {}) });
+          since.set(String(e.payload.staff), firstSeasonOf(at));
+        }
         else if (COORDINATORS.has(e.payload.role)) coordinatorChanges.add(`${String(e.payload.team)}/${e.payload.role}`);
       } else if (e.type === "RELATIONSHIP_CHANGED") {
         const p = e.payload;
@@ -179,6 +221,8 @@ export function createStaffBeat(league: LeagueIndex, seats: readonly StaffSeat[]
         // M5 check: about 22 turns a year in 32 teams), so the quiet turns stay out of the paper.
         if (p.direction !== "RETOOL" && (before === undefined ? p.direction === "REBUILD" : before !== p.direction)) courseTurns.push({ team: p.team, direction: p.direction });
         direction.set(String(p.team), p.direction);
+      } else if (e.type === "SEASON_RECORDED") {
+        history.set(e.payload.record.season, e.payload.record);
       } else if (e.type === "DEADLINE_REACHED" && e.payload.deadlineId === TRADE_DEADLINE) {
         deadline = { season: at.season, week: at.week };
       }
@@ -187,10 +231,12 @@ export function createStaffBeat(league: LeagueIndex, seats: readonly StaffSeat[]
     close(rng, records) {
       const always: Candidate[] = [];
       for (const d of departed) {
+        // ADR-100 step 2: a long tenure's end is the end of an era, in place of the plain departure.
+        const era = d.seasons >= ERA_SEASONS;
         always.push({
-          kind: "COACH_DEPARTS", importance: 4, teams: [d.team], games: [], always: true,
+          kind: era ? "END_OF_AN_ERA" : "COACH_DEPARTS", importance: 4, teams: [d.team], games: [], always: true,
           flavor: d.reason === "RETIRED" ? "retired" : d.reason === "HIRED_AWAY" ? "hiredAway" : d.reason === "CONTRACT_EXPIRED" ? "expired" : "fired",
-          facts: teamFacts(d.team, records),
+          facts: { ...teamFacts(d.team, records), ...(era ? { count: d.seasons } : {}) },
         });
       }
       for (const h of hired) {
