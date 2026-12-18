@@ -5,7 +5,7 @@
  */
 import type { GameId, PlayId, PlayerId, TeamId, StaffId, StorylineId, AttrId, TraitId, Position, TradeId } from "./ids.js";
 import type { CalendarStamp } from "./calendar.js";
-import type { DraftPickKind, GameKind, GameResult, PlayoffBracket, PhysicalResult, TradeDirection, TradePiece, TradeReason } from "./league.js";
+import type { DraftPickKind, GameKind, GameResult, PlayoffBracket, PhysicalResult, TradeDirection, TradePiece, TradeReason, TradeTalkEndReason } from "./league.js";
 import type { StaffRole, ContractKind, InjuryBand, InjurySetting } from "./players.js";
 import type { StaffDepartureReason } from "./staff.js";
 import type { RelationshipParty, RelationshipWord } from "./relationships.js";
@@ -1119,6 +1119,12 @@ export type FranchiseEvent =
    * user as fact (the news may only doubt the reason).
    */
   | { type: "TRADE_VOIDED"; payload: { talk: TradeId; by: TeamId; reason: "FAILED_PHYSICAL" | "PHYSICAL_CONCERN" | "ADJUSTMENT_REFUSED"; pretext: boolean } }
+  /**
+   * ADR-095 X6 (owner's yes, 2026-12-18 13:34Z): a talk ended with no trade, for the news (§12's "talks
+   * that end"). `by`: the team that ended it, absent when neither did (the window closed, an offer
+   * lapsed). The same end as the talk's `ended`.
+   */
+  | { type: "TRADE_TALKS_ENDED"; payload: { talk: TradeId; teams: [TeamId, TeamId]; by?: TeamId; reason: TradeTalkEndReason } }
   /**
    * ADR-095 X5 (owner's typed yes, 2026-12-18 01:08Z): the draft buzz, the league's public story of a
    * coming draft as it builds through the year. The prospects seen as early picks, each with the range

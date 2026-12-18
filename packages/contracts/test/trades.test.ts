@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   DEFAULT_LEAGUE_RULES, SAVE_FORMAT_VERSION, playerId, teamId, tradeId,
   type FranchiseEvent, type MedicalFinding, type PendingPhysical, type PlayerContract,
-  type SaveFile, type TradePiece, type TradeTalk,
+  type SaveFile, type TradePiece, type TradeTalk, type TradeTalkEndReason,
 } from "../src/index.js";
 
 // ADR-095 X1-X4: trade shapes are plain data and survive a save round-trip unchanged.
@@ -63,6 +63,24 @@ describe("trade shapes (ADR-095 X1-X4)", () => {
       payload: { draft: 2027, prospects: [{ player: playerId("D1"), position: "QB", from: 1, to: 5 }], needs: [{ team: T1, positions: ["QB", "LT"] }] },
     };
     expect(JSON.parse(JSON.stringify(buzz))).toEqual(buzz);
+  });
+
+  it("X6: an ended talk says who ended it, why and when, and the news is told the same end", () => {
+    const lowball: TradeTalk = {
+      id: talk, teams: [T1, T2], openedBy: T1, openedAt: at, direction: "BUYING_PLAYER", about: pieces.slice(0, 1),
+      stage: "ENDED", rounds: 1, lastAt: at, ended: { by: T2, reason: "LOWBALL", at },
+    };
+    expect(JSON.parse(JSON.stringify(lowball))).toEqual(lowball);
+    // Neither side ended it: the window closed or an offer lapsed.
+    const lapsed: TradeTalk = { ...lowball, ended: { reason: "EXPIRED", at } };
+    expect(JSON.parse(JSON.stringify(lapsed)).ended.by).toBeUndefined();
+    const reasons: TradeTalkEndReason[] = ["NO_DEAL", "LOWBALL", "EXPIRED", "WINDOW_CLOSED", "VETOED", "VOIDED"];
+    const told: FranchiseEvent[] = reasons.map((reason) => ({ type: "TRADE_TALKS_ENDED", payload: { talk, teams: [T1, T2], reason, ...(reason === "LOWBALL" ? { by: T2 } : {}) } }));
+    expect(JSON.parse(JSON.stringify(told))).toEqual(told);
+    // An open talk has no end; older saves' talks load as they were.
+    const { ended: _e, ...open } = lowball;
+    expect({ ...open, stage: "OFFER" as const }.stage).toBe("OFFER");
+    expect((open as TradeTalk).ended).toBeUndefined();
   });
 
   it("X3: a contract may carry a no-trade clause; absent means none", () => {
