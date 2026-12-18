@@ -33,6 +33,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Tunables } from "@ff/engine";
 import { canonicalise } from "../harness/digest.js";
 import { AMENDMENTS_PATH, amendmentsAtStep, amendmentsDigest, loadAmendments, type AmendmentsFile } from "./amendments.js";
 import { STEP5B_PASS1_IDS, STEP5B_PASS2_IDS, STEP5B_POINT_IDS } from "./arms.js";
@@ -864,7 +865,7 @@ export interface Step5bDigestsResult {
 }
 
 /** The golden games a league under a tree, folded as R-1 folds them. */
-function digestsOf(tunables: import("@ff/engine").Tunables, first: number | undefined, strip: readonly StripEntry[] = GOLDEN_STRIP, opts: { readonly ratings?: never } = {}): Record<string, Step5bDigestsLeague> {
+function digestsOf(tunables: Tunables, first: number | undefined, strip: readonly StripEntry[] = GOLDEN_STRIP, opts: { readonly ratings?: never } = {}): Record<string, Step5bDigestsLeague> {
   void opts;
   const leagues: Record<string, Step5bDigestsLeague> = {};
   const sum = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0);
@@ -894,7 +895,7 @@ export function structuralProofsOnL(first: number, lift: boolean = STEP7_ON_L_BU
   const clock: Step5Clock = clockOfGrid(POINT_GRID.N11);
   const allOff = step7Bundle({ outs: POCKET_1_S6_OUTS, sight: sightBlockOf([]), feel: feelBlockOf([]) }, clock, { STEP7_ON_L: lift });
   const step6 = step6Bundle(POCKET_1_S6_OUTS, clock);
-  const treeOf = (id: string): import("@ff/engine").Tunables => {
+  const treeOf = (id: string): Tunables => {
     const def = step7ArmDef(id);
     if (def === undefined) throw new Error(`step5b: ${id} is not a step-7 arm`);
     const t = recordedStep7Targets();
@@ -902,7 +903,7 @@ export function structuralProofsOnL(first: number, lift: boolean = STEP7_ON_L_BU
     checkStamp(tree, POCKET_1_S7_RULES as never, `arm ${id} on L`, { STEP7_ON_L: lift } as StampPetitions);
     return tree;
   };
-  const pair = (a: import("@ff/engine").Tunables, b: import("@ff/engine").Tunables): { equal: boolean; games: number } => {
+  const pair = (a: Tunables, b: Tunables): { equal: boolean; games: number } => {
     const da = digestsOf(a, first, RULES_NAME_STRIP);
     const db = digestsOf(b, first, RULES_NAME_STRIP);
     return { equal: canonicalise(da as unknown as JsonValue) === canonicalise(db as unknown as JsonValue), games: GOLDEN_LEAGUES.length * first };
@@ -924,7 +925,7 @@ export function runStep5bDigests(opts: { readonly filedPath: string; readonly am
   for (const id of ids) {
     const a = id === "JF" ? built.jf : built.points.get(id);
     if (a === undefined) throw new Error(`ADR-089 step 5b: ${built.refused.get(id) ?? `${id} is not built`}`);
-    const arm = a as unknown as { readonly rules: string; readonly overlayDigest?: string; readonly tunablesDigest: string; readonly tunables: import("@ff/engine").Tunables };
+    const arm = a as unknown as { readonly rules: string; readonly overlayDigest?: string; readonly tunablesDigest: string; readonly tunables: Tunables };
     arms[id] = { rules: arm.rules, overlayDigest: arm.overlayDigest ?? "none", tunablesDigest: arm.tunablesDigest, leagues: digestsOf(arm.tunables, opts.first) };
     opts.log?.(`pocket step 5b digests: ${id}`);
   }
