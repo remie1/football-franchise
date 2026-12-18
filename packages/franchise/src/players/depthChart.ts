@@ -226,9 +226,9 @@ export const MORALE = {
 const POSITIONS = Object.keys(STARTERS) as Position[];
 const OFFENSE: ReadonlySet<Position> = new Set(["QB", "RB", "FB", "WR", "TE", "LT", "LG", "C", "RG", "RT"]);
 const SPECIAL: ReadonlySet<Position> = new Set(["K", "P", "LS"]);
-type Side = "offense" | "defense" | "special";
-const sideOf = (p: Position): Side => (OFFENSE.has(p) ? "offense" : SPECIAL.has(p) ? "special" : "defense");
-const SIDE_SEAT: Readonly<Record<Side, "OC" | "DC" | "STC">> = { offense: "OC", defense: "DC", special: "STC" };
+export type Side = "offense" | "defense" | "special";
+export const sideOf = (p: Position): Side => (OFFENSE.has(p) ? "offense" : SPECIAL.has(p) ? "special" : "defense");
+export const SIDE_SEAT: Readonly<Record<Side, "OC" | "DC" | "STC">> = { offense: "OC", defense: "DC", special: "STC" };
 
 /** Weeks a team in its year practises (§3's table); in the playoffs, only the teams that played that week (see `weekGrades`). */
 const PRACTICE_PHASES: ReadonlySet<CalendarPhase> = new Set(["OFF_ROOKIES_OTAS", "TRAINING_CAMP", "PRESEASON", "REGULAR_SEASON", "PLAYOFFS"]);
@@ -380,6 +380,27 @@ interface TeamWeek {
   shake?: { position: Position; starter: string } | undefined;
 }
 
+/**
+ * How one man looks (ADR-087 §3.1): his position overall plus the coordinator's blur, blended with how
+ * he has looked lately (practice grades, the blurred ratings counting as `FORM.priorWeeks` weeks of
+ * them, shifted by game grades). `read` is the coordinators' weight on recent looks (`FORM.readWeight`);
+ * `view` the head coach's (`coachWeight`) plus the veteran bonus. Shared with the snap plan, so both read alike.
+ */
+export function lookOf(
+  p: PlayerState, blurPoints: number, g: { readonly game: readonly number[]; readonly practice: readonly number[] } | undefined,
+  coachWeight: number, veteranPoints: number,
+): { read: number; view: number } {
+  const rating = positionOverall(p.bio.position, p.attributes.values) + blurPoints;
+  const seenPractice = g ? g.practice : [];
+  const practice = (seenPractice.reduce((sum, x) => sum + x, 0) + FORM.priorWeeks * rating) / (seenPractice.length + FORM.priorWeeks);
+  const game = g && g.game.length > 0 ? FORM.gamePoints * (mean(g.game) - GRADES.even) / (GRADES.max - GRADES.even) : 0;
+  const looks = practice + game;
+  return {
+    read: (1 - FORM.readWeight) * rating + FORM.readWeight * looks,
+    view: (1 - coachWeight) * rating + coachWeight * looks + (isVeteran(p) ? veteranPoints : 0),
+  };
+}
+
 function makeTeamWeek(
   input: DepthWeekInput, team: Team, seats: ReadonlyMap<string, StaffState>,
   shared: Omit<TeamWeek, "input" | "team" | "lineup" | "formCoach" | "quickHook" | "deciding" | "recorded" | "byPosition" | "look" | "youthLook" | "shake">,
@@ -407,16 +428,7 @@ function makeTeamWeek(
     const known = seen.get(id);
     if (known) return known;
     const p = shared.players.get(id)!;
-    const rating = positionOverall(p.bio.position, p.attributes.values) + blur(p);
-    const g = shared.grades[id];
-    const seenPractice = g ? g.practice : [];
-    const practice = (seenPractice.reduce((sum, x) => sum + x, 0) + FORM.priorWeeks * rating) / (seenPractice.length + FORM.priorWeeks);
-    const game = g && g.game.length > 0 ? FORM.gamePoints * (mean(g.game) - GRADES.even) / (GRADES.max - GRADES.even) : 0;
-    const looks = practice + game;
-    const v = {
-      read: (1 - FORM.readWeight) * rating + FORM.readWeight * looks,
-      view: (1 - coachWeight) * rating + coachWeight * looks + (isVeteran(p) ? veteranPoints : 0),
-    };
+    const v = lookOf(p, blur(p), shared.grades[id], coachWeight, veteranPoints);
     seen.set(id, v);
     return v;
   };
@@ -695,7 +707,7 @@ function shakeTarget(t: TeamWeek): TeamWeek["shake"] {
 }
 
 /** The sitting coordinators and head coaches, by `team/seat`. */
-function seatMap(staff: readonly StaffState[] | undefined): Map<string, StaffState> {
+export function seatMap(staff: readonly StaffState[] | undefined): Map<string, StaffState> {
   const seats = new Map<string, StaffState>();
   for (const s of staff ?? []) {
     const seat = seatOf(s);

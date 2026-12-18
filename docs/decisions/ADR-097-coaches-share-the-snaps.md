@@ -208,3 +208,25 @@ Situational men and matchups ride the plan and are priced with it, then matchups
 - 2026-11-07 16:27Z, the owner on the proposal doc's three questions: "1. Yes 2. Base your answer off
   of the following information: [the four reasons, §3] 3. Later".
 - 2026-11-07 16:42Z, the owner on Q4 (decision card): "A cost for breaking continuity" (a).
+
+## Build log
+
+- **Step 1 built (2026-12-18).** `packages/franchise/src/players/snapPlan.ts`: `snapPlanWeek` is pure and
+  computes, for every team and every listed spot with a starter on its new weekly chart, each man's
+  planned `share` of the spot's snaps (a spot's shares sum to its starter count) and at most one
+  situational man each for `PASSING_DOWN` and `SHORT_YARDAGE`. The shapes (`SnapPlanEntry`,
+  `SnapSituation`) are defined in franchise to match contracts S1 field for field; S1 is not yet approved.
+  A starter's rest = his need (contact, injury history with recent ones weighing more, lack of `stamina`;
+  no age term, no position term) x the head coach's leaning (form shares more, incumbent less) x how close
+  the next man is in the coordinators' read (`exp(-gap / scale)`, the chart's own `lookOf`) x the continuity
+  cut (the share of the job's core ratings that are unit-blocking or passing ratings, read from
+  `POSITION_PROFILES`). Situational men are read from the job's own profile ratings that the situation
+  asks for. Spots with no second man on the chart (kicker, punter, long snapper) share nothing.
+  Behind the `snapSharing` switch on the players' steps config (off by default, recorded in
+  `memory.switches` only when true); the plan is kept in `PlayerMemory.snapPlans` by team id, replaced each
+  week, absent when off, so a default save is unchanged. Nothing in the game reads it. Every number
+  (`REST`, `LEAN`, `CLOSE`, `CONTINUITY`, `SITUATION`) is CHOSEN, provenance NONE, to be tuned against §8.
+  The wear term reads this season's contact (`PlayerMemory.snapPlanContact`, `{ season, contact }`, counted
+  each game day with `addContact` and started empty when the season changes; kept only with `snapSharing`,
+  full at `REST.seasonContactFull`, a GUESS to re-read from the preview's season-end counts), so it does not
+  depend on the aging path. An injury in a man's history that was copied into `memory.injuries` counts once.

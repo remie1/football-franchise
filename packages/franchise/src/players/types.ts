@@ -152,6 +152,8 @@ export interface PlayerMemory {
     letGoStop?: boolean;
     /** ADR-087 §12.16: written only as `true`, with `retirement: "choice"`. */
     hurtRetire?: boolean;
+    /** ADR-097 step 1: written only as `true`. */
+    snapSharing?: boolean;
   };
   /**
    * ADR-087 §12.3.6 (AB6): each man's contact taken so far, by player id (`wear.ts`: by roll sets, game
@@ -184,6 +186,18 @@ export interface PlayerMemory {
    * kept here because this is the save's slot for the steps' memory. Absent until mood runs.
    */
   mood?: MoodMemory;
+  /**
+   * ADR-097 step 1: each team's snap plan for the week (`snapPlan.ts`), by team id, replaced every
+   * week. Kept only with `snapSharing`; absent otherwise, so a save at the defaults is main's to the
+   * byte. Computed and reported only: nothing in the game reads it.
+   */
+  snapPlans?: Record<string, import("./snapPlan.js").TeamSnapPlan>;
+  /**
+   * ADR-097 step 1 (§4.4): each man's contact taken in this season's games, by player id (`wear.ts`'s
+   * `addContact`, the AB6 counting rule), for the snap plan's wear term. Starts empty when the season
+   * changes. Kept only with `snapSharing` (absent otherwise, so a default save is unchanged).
+   */
+  snapPlanContact?: { season: number; contact: Record<string, number> };
 }
 
 export function emptyMemory(): PlayerMemory {
