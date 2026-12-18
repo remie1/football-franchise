@@ -17,10 +17,10 @@ const text = readFileSync(FILE, "utf8");
 const file = JSON.parse(text) as LeagueFileLike;
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
-/** The committed file before the rename (main 9ef9e7d, after ADR-089 P19 A2 added Pocket Feel), MEASURED. */
-const FILE_BEFORE_NAMES_SHA256 = "42dc79e8c57a91c0c0345d6ef6c4efc8e36181ca26abc480e360ac37b9c23893";
+/** The committed file before the rename (main 9ef9e7d, after ADR-089 P19 A2 added Pocket Feel, with 2026-12-17's practice-squad deal refresh, ADR-088 R4), MEASURED. */
+const FILE_BEFORE_NAMES_SHA256 = "1c5931070ab09f7c13bedd21be9617c30a03fd51551c6d5e8379108dd4eeea5a";
 /** The committed file with the new names, MEASURED. */
-const FILE_WITH_NAMES_SHA256 = "19eb346fa71dcd2ad1de6567dfaea116abc1d74a6c412ce6d23371a475582343";
+const FILE_WITH_NAMES_SHA256 = "6748b6bcbec3724ce14830e98846cc0ecc4ed1eeef3d42c9911748f0fc0a881f";
 
 const NEW_NAMES = [
   "Baltimore Phantoms", "Cincinnati Comets", "Cleveland Foundry", "Pittsburgh Gargoyles", "Houston Firebirds", "Indianapolis Racers",

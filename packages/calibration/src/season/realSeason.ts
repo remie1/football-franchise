@@ -137,7 +137,7 @@ export function standInOfficialsLine(
 export interface PlayerSwitches extends AgingSwitches {
   readonly development?: boolean;
   readonly injuries?: boolean;
-  /** ADR-094 §9: each computer head coach's read of his hopes moves his lineup (off by default). */
+  /** ADR-094 §9: each computer head coach's read of his hopes moves his lineup (on by default; `false` turns it off). */
   readonly lineupHopes?: boolean;
 }
 
@@ -512,7 +512,7 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
     players: {
       development,
       injuries: input.players?.injuries === true,
-      ...(input.players?.lineupHopes ? { lineupHopes: true } : {}),
+      ...(input.players?.lineupHopes === false ? { lineupHopes: false } : {}),
       unfilled: (team, available, players) => unfilledPosition(squads, team, available, players),
       // ADR-087 §12.1: the aging options, only when given (absent, the steps are as before).
       ...agingOf(input.players),
