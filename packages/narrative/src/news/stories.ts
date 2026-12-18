@@ -109,4 +109,6 @@ export const STORY_FACTS: Readonly<Record<string, readonly string[]>> = {
   // ADR-081: the end-of-season meeting, a team's turn of course and a heated argument that gets out.
   COURSE_SET: ONE_TEAM,
   MEETING_LEAK: ONE_TEAM,
+  // ADR-100 step 1: storylines, one headline at each change of stage or ending (the flavor names it).
+  COACH_HOT_SEAT: ONE_TEAM, FIRST_YEAR_COACH: ONE_TEAM, FRONT_OFFICE_SPLIT: ONE_TEAM, GM_HOT_SEAT: ONE_TEAM,
 };

@@ -13,6 +13,7 @@ import type { OfficiatingCrew } from "./officials.js";
 import type { FoulKind, FoulTiming, PenaltyEnforcement, PenaltyOutcome } from "./penalties.js";
 import type { MeetingPoint, StaffMeeting, TeamDirection, TeamStance } from "./meeting.js";
 import type { MoodReading } from "./mood.js";
+import type { PlayerGameLine, SeasonRecord, StorylineState } from "./storylines.js";
 import type { SidelineAdjustmentPayload, StemPayload } from "./stem.js";
 import type { RunSide } from "./playcalls.js";
 
@@ -1242,10 +1243,20 @@ export type FranchiseEvent =
    */
   | { type: "PUBLIC_MOOD_UPDATED"; payload: { team: TeamId; season: number; week?: number; readings: MoodReading[] } }
   | { type: "AWARD_GIVEN"; payload: { award: string; subject: PlayerId | StaffId } }
-  /** ADR-078 C6: widened to carry the teams; nothing emitted the old shape. */
-  | { type: "GAME_COMPLETED"; payload: { result: GameResult; kind: GameKind } }
+  /**
+   * ADR-078 C6: widened to carry the teams; nothing emitted the old shape. ADR-100 S3: `lines`, each
+   * player's numbers in the game (only those with something on the line), when the runner built them.
+   */
+  | { type: "GAME_COMPLETED"; payload: { result: GameResult; kind: GameKind; lines?: PlayerGameLine[] } }
   | { type: "PLAYOFF_FIELD_SET"; payload: { season: number; seeds: PlayoffBracket["seeds"] } }
-  | { type: "CHAMPION_DECIDED"; payload: { season: number; team: TeamId } };
+  | { type: "CHAMPION_DECIDED"; payload: { season: number; team: TeamId } }
+  /** ADR-100 S2: a finished season's record, sent once its champion is decided. */
+  | { type: "SEASON_RECORDED"; payload: { record: SeasonRecord } }
+  /**
+   * ADR-100 S1: a storyline opened, changed stage or ended. `storyline` is its state after the
+   * change; `from` is the stage before, absent when it opened. Narrative writes it; it changes nothing.
+   */
+  | { type: "STORYLINE_CHANGED"; payload: { storyline: StorylineState; from?: string } };
 
 /**
  * ROLL ACCOUNTING RULE (ADR-004).

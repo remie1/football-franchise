@@ -13,3 +13,7 @@ export { newsFile, NEWS_FILE_FORMAT, type NewsFile, type NewsFileInput, type New
 export { indexLeague, nicknameOf, type LeagueIndex, type TeamEntry, type TeamNames } from "./news/league.js";
 export { LINES, STORY_FACTS, ONCE_A_SEASON, DEFAULT_PER_WEEK, MAX_PER_KIND, type Candidate, type Importance } from "./news/stories.js";
 export { WORDING, fill, placeholders, numberWord, ordinalWord, type Wording, type Lines, type Facts, type Tone } from "./news/words.js";
+export {
+  createStoryRoom, TEMPLATES, MAX_LIVE, ARC_HEADLINES, FOCUS_OPEN_SHARE, STAGE_LINES, COACH_HEAT, SPLIT_HEAT, GM_HEAT, GM_STAGES, FIRST_YEAR_READ_WEEK,
+  type StoryRoom, type StoryRoomInput, type StorylineEnvelope, type Template,
+} from "./stories/room.js";
