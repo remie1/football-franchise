@@ -1759,15 +1759,23 @@
         "words": "Accept, start 5b",
         "question": {
           "words": "Accept step 7's four misses and start the next pocket step (5b)?",
-          "option": "Step 7's four misses and step 5a's scramble miss stand as known; the relocated 5b starts, with every grid point on step 7's full build."
+          "option": "Step 7's misses go on the record as known, and I start 5b, which picks the line's block timing on the new build. The QB judgment and vision cone are written up meanwhile and built right after."
         },
         "alsoTapped": [
           {
-            "ts": "2026-12-18T03:21:59Z",
-            "words": "First BEATEN report",
+            "ts": "2026-12-18T03:14:14Z",
+            "words": "Build the feel for it first",
             "question": {
-              "words": "Q1: on shape L, when is a bull rusher registered?",
-              "option": "At his block's first BLOCKER_BEATEN report; if more than a fifth of such registrations are false alarms, the second BEATEN report in a row instead."
+              "words": "How should 5b test the gradual block clock, which the QB's new feel can't run on?",
+              "option": "I first make the QB's feel work on the gradual clock, then test all 14 settings on the full build. This adds about 3 to 4 days."
+            }
+          },
+          {
+            "ts": "2026-12-18T03:21:59Z",
+            "words": "Yes, from the first walk-back",
+            "question": {
+              "words": "On the gradual clock, should the QB feel a bull rush once his blocker is first walked back?",
+              "option": "He notices a bull rusher the first half second the blocker gives ground, even if that rusher never gets home. If over a fifth of those alarms come to nothing, it tightens to two half seconds in a row."
             }
           },
           {
@@ -1775,7 +1783,7 @@
             "words": "Look for him like anyone else",
             "question": {
               "words": "How should the QB sense a bull rusher on the gradual clock?",
-              "option": "On shape L a bull rusher gets no early registration: under sight by looks he is looked for like any other rusher, under the one roll he draws the one roll at his threat's creation like anyone. Shape S is unchanged (AM-4 noLook.PUSH is an S rule). This sets aside the ruling of 2026-12-18T03:21:59Z."
+              "option": "No early warning for a bull rush. The half-second checks find him once he is really winning. Small engine change, then 5b runs."
             }
           }
         ],
@@ -1836,7 +1844,7 @@
           "Q1": {
             "status": "OWNER RULING",
             "ts": "2026-12-18T12:40:33Z",
-            "reading": "Owner ruling of 2026-12-18T12:40:33Z, card 'How should the QB sense a bull rusher on the gradual clock?', answer 'Look for him like anyone else': on shape L a bull rusher gets NO early registration. Under sight by looks (LOOKS) he is looked for like any other rusher, at his threat's creation and at each later half-second tick; under the one roll (ONE_ROLL) he draws the one roll at his threat's creation like anyone. AM-4 noLook.PUSH (the push window, the no-roll :sense) applies on shape S only. The engine owes no slide delay at a creation on L (e7ff104). Calibration reads a PUSH man registered on L with no look or roll of his own, or a slide-owed DELAYED served at a creation on L, as a fault (s7Checks.ts pushOnLProblems); lPush.ts and R8's false-alarm row are removed. HISTORY: the first ruling (2026-12-18T03:21:59Z, card Q1, answer 'First BEATEN report') registered him EARLY, with no look and no die, at his block's first BLOCKER_BEATEN report (a POWER rep with latent margin 1 to 14, no twist penetrator), with the fallback of the second BEATEN report in a row if more than a fifth of such registrations were false alarms (a false alarm: no RUSH_THREAT of his in the rest of the play). Its measurement on league plays (generated league, weeks 1 to 8, seed set 1): false alarms N10 92.7%, N11 96.3%, N12 98.9%, N13 99.3%, N14 99.7%; with the fallback (second BEATEN report in a row) 91.4% to 100%, and with the third in a row 89.4% to 100%, all far past the fifth. The owner set that ruling aside on 2026-12-18T12:40:33Z."
+            "reading": "Owner ruling of 2026-12-18T12:40:33Z, card 'How should the QB sense a bull rusher on the gradual clock?', answer 'Look for him like anyone else': on shape L a bull rusher gets NO early registration. Under sight by looks (LOOKS) he is looked for like any other rusher, at his threat's creation and at each later half-second tick; under the one roll (ONE_ROLL) he draws the one roll at his threat's creation like anyone. AM-4 noLook.PUSH (the push window, the no-roll :sense) applies on shape S only. The engine owes no slide delay at a creation on L (e7ff104). Calibration reads a PUSH man registered on L with no look or roll of his own, or a slide-owed DELAYED served at a creation on L, as a fault (s7Checks.ts pushOnLProblems); lPush.ts and R8's false-alarm row are removed. HISTORY: the first ruling (2026-12-18T03:21:59Z, card Q1, answer 'First BEATEN report') registered him EARLY, with no look and no die, at his block's first BLOCKER_BEATEN report (a POWER rep with latent margin 1 to 14, no twist penetrator), with the fallback of the second BEATEN report in a row if more than a fifth of such registrations were false alarms (a false alarm: no RUSH_THREAT of his in the rest of the play). Its measurement on league plays (generated league, weeks 1 to 8, seed set 1): false alarms N10 92.7%, N11 96.3%, N12 98.9%, N13 99.3%, N14 99.7%; with the fallback (second BEATEN report in a row) 91.4% to 100%, and with the third in a row 89.4% to 100%, all far past the fifth. The card spoke of alarms ('If over a fifth of those alarms come to nothing'), and the alarm shares measured on no-threat men under that rule, beside those registration shares, are gen N10 84%, N11 92%, N12 98%, N13 98%, N14 99% and flat 92% to 100%, so both readings of 'a fifth' are on record, and both are far past it. The owner set that ruling aside on 2026-12-18T12:40:33Z."
           },
           "Q2": {
             "status": "CHOSEN, shown",

@@ -116,9 +116,11 @@ export const AMENDMENTS_PATH = "reports/adr-089-amendments.filed.json";
  * `fnv1a:b20024b5` to `fnv1a:a5112c3f`, and AM-22 (the relocated 5b's build and gate, filed before 5b)
  * moved the whole file and 5b's view, with every step played after 5b, from `fnv1a:a5112c3f` to `fnv1a:2f3c17d2`; AM-22's Q1 reading was then revised in place, before 5b's first arm and with no run having read it
  * (the owner's ruling of 2026-12-18T12:40:33Z set the first ruling aside; the entry keeps the history), which moved the whole file and 5b's view
- * from `fnv1a:2f3c17d2` to `fnv1a:7e245221` and AM-22's own pin from `fnv1a:5a4de722` to `fnv1a:6e192f6b`.
+ * from `fnv1a:2f3c17d2` to `fnv1a:7e245221` and AM-22's own pin from `fnv1a:5a4de722` to `fnv1a:6e192f6b`. The quoted card words of AM-22 were then
+ * set right, to the cards' words exactly as the owner saw them (ADR-089, again before 5b's first arm and with no run having read it), and the alarm
+ * shares added to Q1's history: the whole file and 5b's view moved from `fnv1a:7e245221` to `fnv1a:36801a39` and AM-22's pin from `fnv1a:6e192f6b` to `fnv1a:1e961ddb`.
  */
-export const AMENDMENTS_DIGEST = "fnv1a:7e245221";
+export const AMENDMENTS_DIGEST = "fnv1a:36801a39";
 
 /**
  * The file's step-2 view (`amendmentsDigestAtStep(file, "2")`): its entries cut to those filed before

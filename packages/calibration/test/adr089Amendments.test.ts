@@ -121,7 +121,7 @@ const PATH = join(PKG, AMENDMENTS_PATH);
 const filing = (): FiledFile => loadFiled(join(PKG, FILED_PATH));
 
 /** The committed file's digest: AM-1 as filed (commit b65ab25, shown to the owner at 200b18b), then AM-2 (G.8), AM-3 (G.9), AM-4 (G.10), AM-5 (G.11), AM-6 (H.8), AM-7 (H.9), AM-8 (I.10), AM-9 (I.11), AM-10 (I.12), AM-11 (J.9), AM-12 (J.10), AM-13 (J.11), AM-14 (K.10), AM-15 (K.11), AM-16 (K.12), AM-17 (K.13), AM-18 (K.14), AM-19 (K.15), AM-20 (K.16), AM-21 (K.17) and AM-22 (L.9). */
-const PINNED_DIGEST = "fnv1a:7e245221";
+const PINNED_DIGEST = "fnv1a:36801a39";
 /** The file's digest through AM-21: step 7's view, which AM-22 (filed before 5b, the relocated 5b's build and gate) leaves where it was. */
 const THROUGH_AM21_DIGEST = "fnv1a:a5112c3f";
 /** The file's digest with AM-19 the last entry (AM-1 to AM-19), as FL2 filed it and as it stood before AM-20 and AM-21 were filed (FL3). */
@@ -177,7 +177,7 @@ const ENTRY_PINS: Readonly<Record<string, string>> = {
   "AM-19": "fnv1a:31b0669b",
   "AM-20": "fnv1a:cd0b3b0d",
   "AM-21": "fnv1a:b4f9efd3",
-  "AM-22": "fnv1a:6e192f6b",
+  "AM-22": "fnv1a:1e961ddb",
 };
 
 const committed = (): AmendmentsFile => loadAmendments(PATH, filing());
@@ -2326,8 +2326,39 @@ describe("AM-22: the relocated 5b's build, readings and gate, filed before 5b (A
     expect(r["Q1"]["reading"]).toContain("shape S only");
     // The first ruling and its measurement stay in the entry as history.
     for (const h of ["2026-12-18T03:21:59Z", "first BLOCKER_BEATEN report", "a fifth", "second BEATEN report in a row", "92.7%", "96.3%", "98.9%", "99.3%", "99.7%", "91.4% to 100%", "89.4% to 100%"]) expect(r["Q1"]["reading"], h).toContain(h);
-    const tapped = (am22().ownersWord as unknown as { alsoTapped: { ts: string }[] }).alsoTapped.map((t) => t.ts);
-    expect(tapped).toEqual(["2026-12-18T03:21:59Z", "2026-12-18T12:40:33Z"]);
+    for (const h of ["alarms come to nothing", "alarm shares", "gen N10 84%, N11 92%, N12 98%, N13 98%, N14 99%", "flat 92% to 100%"]) expect(r["Q1"]["reading"], h).toContain(h);
+    // The cards' words, exactly as the owner saw them (the thread's record), in the order tapped.
+    const ow = am22().ownersWord as unknown as { ts: string; words: string; question: { words: string; option: string }; alsoTapped: { ts: string; words: string; question: { words: string; option: string } }[] };
+    expect(ow.question).toEqual({
+      words: "Accept step 7's four misses and start the next pocket step (5b)?",
+      option: "Step 7's misses go on the record as known, and I start 5b, which picks the line's block timing on the new build. The QB judgment and vision cone are written up meanwhile and built right after.",
+    });
+    expect(ow.alsoTapped).toEqual([
+      {
+        ts: "2026-12-18T03:14:14Z",
+        words: "Build the feel for it first",
+        question: {
+          words: "How should 5b test the gradual block clock, which the QB's new feel can't run on?",
+          option: "I first make the QB's feel work on the gradual clock, then test all 14 settings on the full build. This adds about 3 to 4 days.",
+        },
+      },
+      {
+        ts: "2026-12-18T03:21:59Z",
+        words: "Yes, from the first walk-back",
+        question: {
+          words: "On the gradual clock, should the QB feel a bull rush once his blocker is first walked back?",
+          option: "He notices a bull rusher the first half second the blocker gives ground, even if that rusher never gets home. If over a fifth of those alarms come to nothing, it tightens to two half seconds in a row.",
+        },
+      },
+      {
+        ts: "2026-12-18T12:40:33Z",
+        words: "Look for him like anyone else",
+        question: {
+          words: "How should the QB sense a bull rusher on the gradual clock?",
+          option: "No early warning for a bull rush. The half-second checks find him once he is really winning. Small engine change, then 5b runs.",
+        },
+      },
+    ]);
     expect(r["Q2"]["reading"]).toContain("One look target");
     expect((am22().ownersWord as unknown as { o1: { answer: string } }).o1.answer).toBe("D");
   });
