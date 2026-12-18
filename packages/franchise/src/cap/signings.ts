@@ -8,7 +8,7 @@ import type { CalendarStamp, ContractYear, PlayerContract, PlayerId, Position, T
 import {
   BASE_CAP, BASE_SEASON, CBA_LAST_SEASON, CREDITED_SEASON_GAMES, FIRST_ROUND_PICKS, FIRST_ROUND_TENDER_PRIOR_FACTOR,
   MINIMUM_2026, MINIMUM_STEP, PRACTICE_SQUAD_WEEKLY_2026, PRACTICE_SQUAD_WEEKS, PRACTICE_SQUAD_YOUNG_MAX_SEASONS,
-  ROOKIE_YEARS, TAG_GROUP, TAG_PRICES_2026, TAG_PRIOR_SALARY_FACTOR, TENDERS_2026, UDFA_YEARS, type TenderLevel,
+  RFA_SEASONS, ROOKIE_YEARS, TAG_GROUP, TAG_PRICES_2026, TAG_PRIOR_SALARY_FACTOR, TENDERS_2026, UDFA_YEARS, type TenderLevel,
 } from "./rules.js";
 import { ROOKIE_SCALE_2026 } from "./rookieScale2026.js";
 import { prorate, withCapHits } from "./money.js";
@@ -48,6 +48,17 @@ export function minimumContract(s: SigningBase & { creditedSeasons: number; year
     oneYear(s.season + i, minimumSalary(s.season + i, s.creditedSeasons + i, s.capForSeason)));
   return { player: s.player, team: s.team, signedAt: s.signedAt, kind: "MINIMUM", years };
 }
+
+/**
+ * How many seasons a minimum deal signed in the season runs (from cut-down day on, onto a 53): through
+ * the next season when his team would hold his rights next spring (fewer than `RFA_SEASONS` credited
+ * seasons now, so an exclusive-rights or restricted free agent then), otherwise the rest of this season.
+ * Real teams do this. COUNTED (OverTheCap contract histories with nflverse weekly rosters, 2018-23): of
+ * men who joined a 53 in the season, the deal signed then ran into the next season for .97 of men in
+ * their first season, .80 in their second, .60 in their third, then .33, .23 and .11 (ADR-085, "Deals
+ * signed in the season run through next season for young men").
+ */
+export const seasonDealYears = (creditedSeasons: number): number => (creditedSeasons < RFA_SEASONS ? 2 : 1);
 
 /** A practice-squad deal for one season. A veteran is paid `veteranWeekly` (default the minimum). */
 export function signPracticeSquad(s: SigningBase & { creditedSeasons: number; veteranWeekly?: number; capForSeason?: (s: number) => number }): PlayerContract {

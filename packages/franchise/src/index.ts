@@ -83,7 +83,7 @@ export {
   type ReleaseOptions, type ReleaseResult, type RestructureOptions, type CapTotal,
 } from "./cap/money.js";
 export {
-  earnsCreditedSeason, minimumSalary, minimumContract, signPracticeSquad, rookieContract, tagPrice, tagContract, tenderPrice,
+  earnsCreditedSeason, minimumSalary, minimumContract, seasonDealYears, signPracticeSquad, rookieContract, tagPrice, tagContract, tenderPrice,
   type SigningBase, type RookieSigning,
 } from "./cap/signings.js";
 export * as capRules from "./cap/rules.js";

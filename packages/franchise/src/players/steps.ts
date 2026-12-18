@@ -32,7 +32,7 @@ import {
   type CalendarPhase, type FranchiseEvent, type GameParticipation, type LeagueRules, type PlayerId, type PlayerState, type Position, type SeasonState,
   type StaffState, type Team, type TeamId,
 } from "@ff/contracts";
-import { minimumContract, minimumSalary } from "../cap/signings.js";
+import { minimumContract, minimumSalary, seasonDealYears } from "../cap/signings.js";
 import { flatCap, type CapForSeason } from "../draft/money.js";
 import type { DayStep, DayStepContext, LeaguePeople } from "../season/people.js";
 import { currentJob, seatOf } from "../staff/world.js";
@@ -161,7 +161,7 @@ export interface PlayerStepsConfig extends AgingOptions {
    */
   readonly snapSharing?: boolean;
   /**
-   * The cap by season, for the emergency signings' one-year minimums (ADR-085's forecast), as the
+   * The cap by season, for the emergency signings' minimums (ADR-085's forecast), as the
    * draft's `cap` prices its deals. Default: flat at the rules' cap, as the draft's default is. Up to
    * the CBA's last season (2030) the minimum is the CBA's table and the cap changes nothing; past it,
    * the table grows with the cap, so a league that signs players then needs one. `runSeason` gives
@@ -325,8 +325,8 @@ export function playerWeeks(people: LeaguePeople, ctx: DayStepContext, reports: 
 
 /**
  * Next man up (§5.3), a stopgap until the cap thread's injured reserve and street signings: before the
- * next game, a team that cannot field a side fills the spot it cannot fill, on a one-year minimum
- * deal: from its own practice squad first (`Team.practiceSquad`, ADR-086 C4), as real teams do, and
+ * next game, a team that cannot field a side fills the spot it cannot fill, on a minimum deal (through
+ * next season for a man in his first seasons, `seasonDealYears`, ADR-085): from its own practice squad first (`Team.practiceSquad`, ADR-086 C4), as real teams do, and
  * only when nobody there is fit, with the free agent who best fits. In either pool one who plays
  * that position is preferred; failing that, the best overall at it, listed there from now on. For a
  * kicker, punter or long snapper, a specialist off the street comes before a squad player of
@@ -335,7 +335,7 @@ export function playerWeeks(people: LeaguePeople, ctx: DayStepContext, reports: 
  * the true ratings (§7). A call-up leaves the practice squad for the roster and the position's depth
  * chart, and is a `CONTRACT_SIGNED` like a street signing (a squad player called up signs a standard
  * deal); a team with no practice squad signs from the street exactly as before. Where a contract book
- * is kept, each signing adds his one-year minimum to it, priced by `cap` (default: flat at `rules`'
+ * is kept, each signing adds his minimum to it, priced by `cap` (default: flat at `rules`'
  * cap, as the draft's deals are; it moves the price only past the CBA's last season), and a call-up
  * also ends his live practice-squad deal with that team at the call-up day (reason `EXPIRED`: no dead
  * money, since a squad deal has no bonus, and no event of its own, the `CONTRACT_SIGNED` tells it),
@@ -405,7 +405,9 @@ export function emergencySignings(
       if (calledUp) t = { ...t, practiceSquad: t.practiceSquad!.filter((id) => id !== pick.bio.id) };
       else freeAgents = freeAgents.filter((id) => id !== pick.bio.id);
       t = { ...t, roster: [...t.roster, pick.bio.id], depthChart: { ...t.depthChart, [position]: [...(t.depthChart[position] ?? []), pick.bio.id] } };
-      events.push({ type: "CONTRACT_SIGNED", payload: { player: pick.bio.id, team: t.id, kind: "MINIMUM", years: 1 } });
+      // A minimum deal that runs through next season when his team would hold his rights then (ADR-085).
+      const years = seasonDealYears(pick.bio.creditedSeasons ?? 0);
+      events.push({ type: "CONTRACT_SIGNED", payload: { player: pick.bio.id, team: t.id, kind: "MINIMUM", years } });
       if (calledUp && contracts) {
         // His squad deal ends at the call-up (ADR-087 §11): EXPIRED, so no charge (it has no bonus) and no event.
         const i = contracts.findIndex((c) =>
@@ -413,7 +415,7 @@ export function emergencySignings(
         if (i >= 0) contracts[i] = { ...contracts[i]!, ended: { at, reason: "EXPIRED" } };
       }
       contracts?.push(minimumContract({
-        player: pick.bio.id, team: t.id, season: at.season, signedAt: at, creditedSeasons: pick.bio.creditedSeasons ?? 0, years: 1, capForSeason: cap,
+        player: pick.bio.id, team: t.id, season: at.season, signedAt: at, creditedSeasons: pick.bio.creditedSeasons ?? 0, years, capForSeason: cap,
       }));
     }
   });

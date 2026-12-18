@@ -26,7 +26,8 @@
  *      injury report's `weeksRemaining`).
  *   3. The season's market: each open place on the 53 goes to the best man for it by the team's cut-down
  *      score, at the position of the man who left (anyone, when nobody there is fit): a man off its own
- *      practice squad (a call-up, whose squad deal ends) or a fit free agent, on a one-year minimum.
+ *      practice squad (a call-up, whose squad deal ends) or a fit free agent, on a minimum deal, through
+ *      next season for a man in his first seasons (`seasonDealYears`, ADR-085).
  *      Then, with part 1's street market on (`streetMarket`), cut-down day's swap for vested veterans on
  *      the street (`STREET_MARGIN`). Newer men let go today can be claimed by a team they would make
  *      better (`CLAIM_MARGIN`), in waiver order; the rest, and every vested man let go, are free agents.
@@ -178,7 +179,7 @@ export interface ReserveWeekInput {
   readonly medicalRead?: MedicalRead;
   /**
    * ADR-085 step 14's small walk-away (`LeagueYearConfig.lowestPrice`): a street man whose least is above
-   * his minimum turns these one-year minimums down, here and in the emergency signings. Absent = none.
+   * his minimum turns these minimum deals down, here and in the emergency signings. Absent = none.
    */
   readonly lowestPrice?: LowestPrice;
 }
@@ -293,7 +294,7 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
     else free.add(id);
     return { ...t, roster: t.roster.filter((x) => String(x) !== id), depthChart };
   };
-  /** Sign a man onto a team's 53 for one minimum year: off its practice squad (his squad deal ends) or off the street. */
+  /** Sign a man onto a team's 53 on a minimum deal (`signStreetVeteran`): off its practice squad (his squad deal ends) or off the street. */
   const sign = (t: Team, p: PlayerState, fromSquad: boolean): Team => {
     const id = String(p.bio.id);
     if (fromSquad) endSquadDeal(contracts, p.bio.id, at);

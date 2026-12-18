@@ -282,7 +282,9 @@ describe("emergencySignings (§5.3)", () => {
 
   // ADR-087 §11: the team's own practice squad first. All rated below the street's quarterbacks (50, 53), so a
   // call-up is the squad's doing, not the ratings': two quarterbacks rated alike (the read decides between them),
-  // a receiver whose quarterback overall beats theirs, and a hurt quarterback better than all of them.
+  // a receiver whose quarterback overall beats theirs, and a hurt quarterback better than all of them. The squad's
+  // men are 23 or 24, one or two credited seasons, so a call-up's minimum runs through next season, two years; the
+  // street's free agents are 27, five seasons, so theirs covers this season only (ADR-085, `seasonDealYears`).
   const squadInjury = { kind: "ankle", weeksRemaining: 3, playable: false, setting: "GAME", band: "SHORT", since: week9 } as const;
   const psQbA = player("PS-QB-a", "QB", 45, 23, team.id);
   const psQbB = player("PS-QB-b", "QB", 45, 23, team.id);
@@ -307,7 +309,7 @@ describe("emergencySignings (§5.3)", () => {
     // The two alike are told apart by the read alone; the receiver and the hurt man are passed over.
     expect(readOf("PS-QB-a")).not.toBe(readOf("PS-QB-b"));
     const pick = bestOf(["PS-QB-a", "PS-QB-b"]);
-    expect(r.events).toEqual([{ type: "CONTRACT_SIGNED", payload: { player: playerId(pick), team: team.id, kind: "MINIMUM", years: 1 } }]);
+    expect(r.events).toEqual([{ type: "CONTRACT_SIGNED", payload: { player: playerId(pick), team: team.id, kind: "MINIMUM", years: 2 } }]);
     const t = r.people.teams[0]!;
     expect(t.practiceSquad).toEqual(squadPlayers.map((p) => p.bio.id).filter((id) => String(id) !== pick));
     expect(t.roster).toEqual([...before.teams[0]!.roster, playerId(pick)]);
@@ -322,7 +324,7 @@ describe("emergencySignings (§5.3)", () => {
   it("calls up the squad's best read at the position, listed there from now on, when nobody on the squad plays it", () => {
     const r = emergencySignings(withSquad([psWr, psTe]), at, noQb, { seed });
     const pick = bestOf(["PS-WR", "PS-TE"]);
-    expect(r.events).toEqual([{ type: "CONTRACT_SIGNED", payload: { player: playerId(pick), team: team.id, kind: "MINIMUM", years: 1 } }]);
+    expect(r.events).toEqual([{ type: "CONTRACT_SIGNED", payload: { player: playerId(pick), team: team.id, kind: "MINIMUM", years: 2 } }]);
     expect(r.people.players.find((p) => String(p.bio.id) === pick)!.bio.position).toBe("QB");
     expect(r.people.teams[0]!.practiceSquad!.map(String)).toEqual(["PS-WR", "PS-TE"].filter((id) => id !== pick));
     expect(r.people.teams[0]!.depthChart.QB!.at(-1)).toBe(playerId(pick));
@@ -363,7 +365,7 @@ describe("emergencySignings (§5.3)", () => {
     const psK = player("PS-K", "K", 40, 24, team.id);
     const withK = withSquad([psWr, psK, psTe], noK);
     const own = emergencySignings({ ...withK, players: [...withK.players, psK] }, at, noKicker, { seed });
-    expect(own.events).toEqual([{ type: "CONTRACT_SIGNED", payload: { player: psK.bio.id, team: team.id, kind: "MINIMUM", years: 1 } }]);
+    expect(own.events).toEqual([{ type: "CONTRACT_SIGNED", payload: { player: psK.bio.id, team: team.id, kind: "MINIMUM", years: 2 } }]);
     expect(own.people.freeAgents).toEqual(noK.freeAgents);
 
     // No kicker anywhere: the squad's best read at kicker, listed there, before the street's.
@@ -374,12 +376,13 @@ describe("emergencySignings (§5.3)", () => {
     expect(any.people.freeAgents).toEqual(none.freeAgents);
   });
 
-  it("keeps the contract book as a street signing does: a one-year minimum for the man called up", () => {
+  it("keeps the contract book as a street signing does: a minimum for the man called up, through next season for a man in his second season", () => {
     const r = emergencySignings({ ...withSquad(squadPlayers), contracts: [] }, at, noQb, { seed });
     const pick = bestOf(["PS-QB-a", "PS-QB-b"]);
     expect(r.people.contracts).toHaveLength(1);
     expect(r.people.contracts![0]).toMatchObject({ player: playerId(pick), team: team.id, kind: "MINIMUM", signedAt: at });
-    expect(r.people.contracts![0]!.years).toHaveLength(1);
+    // One credited season now: each year at the minimum for his seasons then (ADR-085, `seasonDealYears`).
+    expect(r.people.contracts![0]!.years.map((y) => [y.season, y.baseSalary])).toEqual([[SEASON, minimumSalary(SEASON, 1)], [SEASON + 1, minimumSalary(SEASON + 1, 2)]]);
   });
 
   // ADR-087 §11: a call-up ends his squad deal, so the book holds one live deal for him and the cap counts one.
@@ -394,7 +397,7 @@ describe("emergencySignings (§5.3)", () => {
     const book: PlayerContract[] = [...rosterDeals, ...squadPlayers.map((p) => squadDeal(p))];
     const r = emergencySignings({ ...withSquad(squadPlayers), contracts: book }, at, noQb, { seed });
     const pick = bestOf(["PS-QB-a", "PS-QB-b"]);
-    expect(r.events).toEqual([{ type: "CONTRACT_SIGNED", payload: { player: playerId(pick), team: team.id, kind: "MINIMUM", years: 1 } }]);
+    expect(r.events).toEqual([{ type: "CONTRACT_SIGNED", payload: { player: playerId(pick), team: team.id, kind: "MINIMUM", years: 2 } }]);
     const after = r.people.contracts!;
     expect(after).toHaveLength(book.length + 1);
     const i = book.findIndex((c) => String(c.player) === pick);
@@ -447,7 +450,10 @@ describe("emergencySignings (§5.3)", () => {
     expect(r.people.contracts!.at(-1)).toMatchObject({ player: signed, team: team.id, kind: "MINIMUM", signedAt: at });
   });
 
-  /** The rule before practice squads (d047dcb), kept here word for word but for names: street signings only. */
+  /**
+   * The rule before practice squads (d047dcb), kept here word for word but for names: street signings only.
+   * Its one-year deals still hold for the cases below: the street's men are five seasons in (ADR-085).
+   */
   function streetOnly(p: LeaguePeople, day: CalendarStamp, short: typeof noQb, opts: { seed: string; playing?: ReadonlySet<string> }) {
     const offence = new Set(["QB", "RB", "FB", "WR", "TE", "LT", "LG", "C", "RG", "RT"]);
     const seatFor = (pos: Position) => (offence.has(pos) ? "OC" : ["K", "P", "LS"].includes(pos) ? "STC" : "DC") as "OC" | "DC" | "STC";
@@ -561,7 +567,7 @@ describe("the players' signings take the year's one cap, the draft's else the le
     ...(draft ? { draft } : {}), ...(leagueYear ? { leagueYear } : {}),
     through: "YEAR", stopAfter: { season: LATE, phase: "REGULAR_SEASON", week: 9, day: 7 },
   });
-  /** The players' signings' one-year minimums, each with the price `cap` gives it. */
+  /** The players' signings' minimums (their first year), each with the price `cap` gives it. */
   const minimums = (r: ReturnType<typeof run>, cap: CapForSeason) => r.people!.contracts!.filter((c) => c.kind === "MINIMUM")
     .map((c) => [c.years[0]!.baseSalary, minimumSalary(LATE, credited.get(String(c.player))!, cap)]);
 
