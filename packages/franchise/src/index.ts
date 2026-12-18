@@ -235,6 +235,7 @@ export {
 } from "./trades/pickValue.js";
 export {
   FRONT_OFFICE_STYLE, FRONT_OFFICE_STYLE_STREAM, drawFrontOfficeStyle, frontOfficeStyleOf, analyticShare, styleLean,
+  TRADE_STYLE, TRADE_STYLE_STREAM, tradeStyleOf,
 } from "./trades/style.js";
 export {
   PLAYER_VALUE, BIAS, OWN_CURVE_READ, netSurplus, biasFactor, styleRead, pickUnitDollars, toPickUnits, equivalentPick,
@@ -242,9 +243,19 @@ export {
 } from "./trades/playerValue.js";
 export { seasonsAheadFor, playerTradeValue, type TradeValueContext } from "./trades/valueOf.js";
 export {
-  tradeSteps, windowDeals, heldPicks, physicalRead, TRADE_STREAM, TRADE_DAY, CALLS_PER_DEAL, ROUNDS, CONCERN_DISCOUNT, COLD_FEET,
-  tradeSide, movePick, BUZZ_DAYS, type TradeStepsConfig, type TradeSide,
+  windowDeals, heldPicks, physicalRead, TRADE_STREAM, TRADE_DAY, CALLS_PER_DEAL, ROUNDS, CONCERN_DISCOUNT, COLD_FEET,
+  tradeSide, movePick, marketContext, marketDay, callsToday, executeDeal, dealFits, tradeableMen,
+  type TradeStepsConfig, type TradeSide, type MarketContext, type MarketDay, type UserCall, type HeldDeal,
 } from "./trades/market.js";
+export { tradeSteps, BUZZ_DAYS } from "./trades/steps.js";
+export {
+  USER_TALKS, EMPTY_BOOK, bookOf, withBook, isEmptyBook, patienceOf, callWeight, standsUntil, addDays, bookForSave, bookFromSave,
+  type UserSeat, type TalkEndReason, type TalkRecord, type TradeBook, type Patience,
+} from "./trades/book.js";
+export {
+  tradeDesk, userTalks, usersTurn, dealWorth, checkPieces, proposeAround, openToUser, holdForCoach, talkUpkeep, piecesStand,
+  type TradeDesk, type DeskAsk, type DeskAnswer, type DeskRefusal, type DeskReply, type DeskResult, type UserTalkView,
+} from "./trades/talks.js";
 export { draftBuzz, qbRansom, draftDayTrades, survivalGone, BUZZ, QB_RANSOM, DRAFT_TRADES, type BuzzPayload, type DraftTradeConfig } from "./trades/draftDay.js";
 export {
   CLASS_READ, REGRADE_MOMENTS, classValue, classNorm, trueStrength, regradesPassed, isRegradeDay, fogAt, publicStrength, classMen, classReads,
