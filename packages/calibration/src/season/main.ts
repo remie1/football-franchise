@@ -59,9 +59,9 @@
  * ADR-087 §7) never reach the news or `--out`. Not with `--rosters flat`, which has no squads. The
  * stand-in league's growth records and copied injuries come with the file
  * (`pnpm --filter @ff/attributes standin-development`, ADR-087 §2.5); each is read only with its switch.
- * `--lineup-hopes` (with either) lets each computer head coach size up his hopes after each week's
- * games and move his lineup (ADR-094 §9: a look at the young men, a desperate shake-up); off by
- * default, and not kept in saves yet, so not with `--load`.
+ * Each computer head coach sizes up his hopes after each week's games and moves his lineup (ADR-094
+ * §9: a look at the young men, a desperate shake-up); on by default, `--no-lineup-hopes` (with either)
+ * turns it off. Not kept in saves, so a `--load` plays it unless the flag is given again.
  * `--aging ability` (with `--development`) ages the players by ability group, not by position (ADR-087
  * §12; `--ability-curves`, `--technique-knee` and `--smarts-snaps` tune it, `--growth curve` gives each man
  * his own hidden growth curve, §12.13, `agingFlags.ts`); the
@@ -126,7 +126,7 @@ function parse(argv: readonly string[]) {
   let development = false;
   let injuries = false;
   let mood = false;
-  let lineupHopes = false;
+  let lineupHopes = true;
   let engineRules: string | undefined;
   const agingFlags: AgingFlags = {};
   for (let i = 0; i < argv.length; i++) {
@@ -148,7 +148,7 @@ function parse(argv: readonly string[]) {
     else if (arg === "--development") development = true;
     else if (arg === "--injuries") injuries = true;
     else if (arg === "--mood") mood = true;
-    else if (arg === "--lineup-hopes") lineupHopes = true;
+    else if (arg === "--no-lineup-hopes") lineupHopes = false;
     else if (arg === "--engine-rules") engineRules = next();
     else if (arg === "--rosters") {
       const v = next();
@@ -184,7 +184,7 @@ function parse(argv: readonly string[]) {
   if ((development || injuries) && rosters === "flat") throw new SyntaxError("--development and --injuries need squads; --rosters flat has none");
   if (mood && load !== undefined) throw new SyntaxError("--load carries on with the save's own mood; drop --mood");
   if (mood && !development && !injuries) throw new SyntaxError("--mood needs --development or --injuries (mood runs in the players' walk)");
-  if (lineupHopes && !(development || injuries)) throw new SyntaxError("--lineup-hopes needs --development or --injuries (the coaches set depth charts only with the players' steps)");
+  if (!lineupHopes && load === undefined && !(development || injuries)) throw new SyntaxError("--no-lineup-hopes needs --development or --injuries (the coaches set depth charts only with the players' steps)");
   // ADR-087 §12.1 (AB3): the aging options; a save carries on under its own (`seasonAging` refuses the rest).
   const aging = seasonAging(agingFlags, { load: load !== undefined, development, injuries });
   return { seed, season, callerVersion, out, stopAfter, save, load, switchCaller, rosters, teamStrengthSd, leagueFile, development, injuries, lineupHopes, mood, engineRules, aging };
@@ -238,8 +238,8 @@ const switched = seasonPlayers({
   loaded: loaded !== undefined, ...(savedSwitches ? { saved: savedSwitches } : {}),
   development: args.development, injuries: args.injuries, aging: args.aging,
 });
-// ADR-094 §9: a new league's `--lineup-hopes` joins them (not kept in saves yet, so never with `--load`).
-const players = switched !== undefined && !loaded && args.lineupHopes ? { ...switched, lineupHopes: true } : switched;
+// ADR-094 §9: the coaches' lineup choices run by default; `--no-lineup-hopes` turns them off (not kept in saves).
+const players = switched !== undefined && !args.lineupHopes ? { ...switched, lineupHopes: false } : switched;
 const agingName = players === undefined ? undefined : agingLabel(players);
 if (agingName !== undefined) {
   const rules = [

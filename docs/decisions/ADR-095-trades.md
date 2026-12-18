@@ -42,6 +42,7 @@
 | Next year's pick traded as about a round lower | widely reported rule of thumb | REPORTED (not counted) |
 | One man for picks only, 2016-2025: 140 trades, 128 with a contract found; on the Market curve, median return about 0.002-0.003 of pick 1 under 4% of the cap, about 0.01 at 4-10%, about 0.085 at 10% and over (5 trades); log return = -4.55 + 27.3 x APY share - 0.03 x years left - 0.061 x age, R2 0.38. A check for step 7, not the source (owner, 22:36Z) | nflverse `trades.csv` and `players.csv` with the OTC contracts snapshot of 2026-10-23, counted 2026-12-16 | COMPUTED (counted, first pass) |
 | Surplus by slot band over the rookie deal, in cap shares (picks 1-2 .195, 3-5 .161, 6-10 .188, 11-16 .190, 17-24 .114, 25-32 .112, 33-48 .125, 49-64 .089, 65-96 .076, 97-128 .036, 129-160 .035, 161-192 .020, 193-262 .009): rookie years (five in the first round) at the next deal's cap share (none = 0), less the rookie deal's share | OTC contracts snapshot of 2026-10-23 (nflverse `historical_contracts.parquet`), drafts 2011-2018, 2,004 men, counted 2026-12-16 | COMPUTED (counted; real-NFL stand-in until our own drafts are measured) |
+| Trades with a player under contract a year, 2016-25, by window: new league year to 19 April 13.7, 20 April to 3 May (draft week) 3.4, May-July 2.6, August to 9 September (camp to cut-down) 18.8, the season to the deadline 13.9, about 52 in all; picks-only 32.3 in draft week and 0.6 before it. A pick's row names the man later drafted with it, so only rows with no pick count as players (an earlier count that took any named man as a player put draft-week trades at 30.4 with players) | nflverse `trades.csv`, counted 2026-12-18 | COMPUTED (counted) |
 | Every share, tilt, discount and chance below | none | CHOSEN (tuned at the many-season check) |
 
 ## 1. The real rules copied
@@ -279,6 +280,39 @@ they gain by their own eyes. Volume is not set; the counts in the provenance tab
 (§10 step 7). Draft-day trading moves teams up and down while the draft runs (about 32 pick-only
 trades a real year).
 
+**Built (step 5a, 2026-12-18), switched off** (`RunSeasonInput.trades`, `trades/market.ts`; the cap
+check's `--trades`):
+
+- Each week's trade day (day 2) while the window is open, a number of calls set by the time of year:
+  the real trades with a player under contract in each window (provenance; about 52 a year), spread over our calendar's weeks, times
+  three calls a deal (CHOSEN; most calls end with no deal). Sellers and buyers call twice as often as
+  teams that hold (CHOSEN).
+- A call is about one man. The caller reads only its own side: a shopping team offers the man it values
+  least against what he would be worth to a team without its ties to him (§3.2), to a team that could
+  fit him under its caps; a buying team asks after the man it wants most among a few teams' men. The
+  other side's price comes out in the talk.
+- Both sides weigh him in net surplus (§3.1) through their own GM's eyes, stance, biases and style; the
+  holder adds a year's markdown on the bonus money a trade pulls forward. Picks are weighed on each
+  GM's own chart (§4), landing by last season's standings until 5c's landing reads.
+- The talk: the caller's offer, a counter, the caller's counter (`ROUNDS`). A payer offers 70%, 90%, then
+  all of his limit; a receiver asks 130%, 110%, then exactly its need (CHOSEN). One or two picks a side.
+  A man worth less than his pay to his own team goes with picks attached (a salary dump).
+- Checks: no-trade clause; both teams under the cap this league year (top 51 before the season, the
+  real rule) and next (CHOSEN: GMs do not take on money they cannot fit next spring), keeping room
+  before the draft for their picks' rookie deals; a team keeps enough men at a position to field a
+  lineup; a full roster lets its lowest man go.
+- The physical (§6), the same day for now: the receiving team's strength staff reads clean, concern or
+  fail from his injury, misreading up to 30% of the time at the lowest skill (CHOSEN). A concern takes
+  15% off his value (CHOSEN): a lower price if one still covers the holder, else void. A fail voids. A
+  clean exam is used as cover to walk away 1% of the time (CHOSEN).
+- Not yet: player-for-player deals, talks kept between days (X4's `world.trades`), hot-seat pressure,
+  the risk and faith inputs and `styleRead` (all at their middles), draft-day trading and the ransom
+  (5b), class grades and landing reads (5c).
+- First count (stand-in league, cap check, two seeds x three seasons): 50 to 67 trades a year, mean
+  about 57, against about 52 real; 0 to 4 voided after the physical. A cap-strapped team now and then
+  ends a spring thinner than without trades (the lowest roster 45 and 52 against 75 and 75, in two of
+  six seasons; without trades the lowest already reaches 53 in another). For step 7.
+
 ## 6. The physical (Q5 a, P1 yes, P2 yes)
 
 1. An agreed trade waits for the receiving team's physical, at most seven days. He stays with his
@@ -353,7 +387,8 @@ same talk.
    in (records against the hire date), the risk, faith and pressure inputs, and `styleRead` (it needs a
    man's typical change beside his own curve's). The durability read joins when the cap adds it.
 5. Computer-to-computer talks on the calendar, draft-day trading with the live board and the
-   quarterback ransom, the physical. Class grades need classes made two years early (asked of the
+   quarterback ransom, the physical. **5a built** 2026-12-18, switched off: the talks on the calendar
+   and the physical (§5). Class grades need classes made two years early (asked of the
    draft work); the ransom needs X5.
 6. The user's talks (text).
 7. The many-season check against the counted figures above.

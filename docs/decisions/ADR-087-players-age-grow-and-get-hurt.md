@@ -1465,10 +1465,10 @@ The model is a logistic one: `logit p = a(age) + Σ terms`. Every input is his o
 
 | Input | Term | Start value |
 |---|---|---|
-| Age | `a(age)`: a table by age band, started from the REAL retired-list rates (25 and under 0.20%, 26-28 0.50%, 29-30 1.28%, 31-32 2.32%, 33 and over 2.95%; REAL lower bound, NFL reserve/retired list, Y 2021-24) | logit of those rates |
+| Age | `a(age)`: a table by age band, started from the REAL retired-list rates (25 and under 0.20%, 26-28 0.50%, 29-30 1.28%, 31-32 2.32%, 33 and over 2.95%; REAL lower bound, NFL reserve/retired list, Y 2021-24). AB9 fitted it, with b₃, on the men with a deal for the coming season: 0.25 / 0.74 / 1.85 / 3.48 / 4.95% (§12.14, §12.18) | logit of those rates |
 | A long injury this year | + b₁ if he had a LONG or MAJOR injury this league year (public, as on his injury report). A lasting mark is not read: marks are truth-layer (`INJURY_HEALED`; contracts `players.ts` about line 118 keeps an injury's lasting cost hidden), so reading one would be a second truth read under NEW-1. The mark still acts through durability and the rating-fall term | b₁ = 0.7 |
 | Rating fall | + b₂ × max(0, last review's overall − this one), in points. The overall is `overallWithCarry` at the profile his team charted him at most last season, or his best profile if he was not charted. The same profile is used both years. It only judges him (R1). Last review's overall is stored in a new franchise-only `PlayerMemory.lastReview` (no contracts edit), written at each IMMEDIATE moment. It reads true ratings: **NEW-1** | b₂ = 0.15 a point |
-| Years in the league | + b₃ × max(0, credited seasons − 6). REAL by years: 0.09 / 0.20 / 0.41 / 1.37 / 3.54% (0, 1-2, 3-5, 6-9, 10+) | b₃ = 0.15 |
+| Years in the league | + b₃ × max(0, credited seasons − 6). REAL by years: 0.09 / 0.20 / 0.41 / 1.37 / 3.54% (0, 1-2, 3-5, 6-9, 10+). AB9 set b₃ = 0.025 with the age table (§12.18) | b₃ = 0.15 |
 | Lost his job | + b₄ if he started (50%+ of his side's snaps) the season before and did not this season, from starts kept in `PlayerMemory.starts` (new franchise field, no contracts edit). His side comes from the chart key that lists him, else where most of his snaps came (§12.2.6), never `bio.position` | b₄ = 0.6 |
 | Money ahead | − b₅ × ((cash still owed on his deal, less this league year's bonuses already earned) ÷ the cap) (§12.9, the AB8 money-thread follow-up). Signed men only; free agents take 0 | b₅ = 4 |
 | Any age | floor: p ≥ 0.05% (a young man may leave out of nowhere) | 0.05% |
@@ -2872,6 +2872,7 @@ How far each run moved. Score counts compare games with the same game id in both
   - **Reviewed (2026-11-08).** The money thread reviewed AB8 and found no defects. It confirmed that earned bonuses stay charged, kept no clawback, and asked that money ahead leave out the bonuses already earned, so the two agree. That is built (§12.9, the AB8 money-thread follow-up).
 - **M2, money.** `expectedOverallChange` / `expectedOverallPath` gain an `aging` option. That thread decides when its callers read it, and when it removes `cap/value.ts` `legacyRuleAge(age, position)`, `ageFactor` and `termFor(age, position)`.
   - **The ask for AB9** (AB3 review, through the Orchestrator): an arm or switch in which `cap/ahead.ts` passes the run's aging options (and so each man's shifts) to `expectedOverallPath`. The toy's projections (§12.2.8) assume teams that foresee D's curves; the sim's teams under `--aging ability` foresee by the position path today. With that arm, AB9 can tell the curves' effect from the foresight's. Without it, AB9 reports the confound beside every row it compares with a projection.
+  - **Landed (2026-12-16, PR #108, the cap thread).** Every view ahead now foresees the aging the players' steps give the men: `runSeason` passes their options (`aheadAgingOf`, the players' `agingSwitches`, growth included) as `LeagueYearConfig.aheadAging` and `DraftStepsConfig.aheadAging`, unless a config brings its own, and `cap/ahead.ts` spreads them into `expectedOverallPath` and `expectedOverallAt` (`AheadOptions.aging`). At the defaults (position aging, standard growth) there are none, so the default walk reads today's rules as before. Under `--aging ability` the teams foresee the ability path, and under `--growth curve` the typical man's curve, so the GMs' read stays blind (§12.13). The set AB9 graded on its joint panel with cap step 14's pieces (§12.18) foresaw the aging the same way (its tree's `runSeason` handed the players' `agingSwitches` to every view ahead), so for runs on main the confound above is closed. `cap/value.ts`'s position rules stay the money thread's.
 - **M3, money.** `expectedAvailability` gains a `spot?` option, and (AB5) a `chart?` to read his key from when no spot is passed; under `injuryRisk: "spot"` with neither he takes the no-key rule. That thread decides which its callers pass.
 - **M4, cap and market.** The sim over-exits now: starters gone is 0.186 against 0.037, and back on a 53 is 0.740 against 0.854 (MEASURED, grade, main). Own-choice retirement will add to that a little. The fix is in the market and cut-downs. The cap thread's step 14 already closes more than half of it on its 5-season panel (back on a 53 80.7% against main 74.7%; MEASURED by the cap thread, `/mnt/project-files/design/step14-ages/exits.md`). Of the misses left there, 38% are unsigned free agents who retire under §6.1's patience rule (half in the bottom quarter at their position) and 15% are signed then cut on cut-down day and never picked up. Re-measure the exit rows on the first joint panel (M5) before anyone tunes for them.
 - **M5, cap step 14 (agreed with the cap thread, 2026-11-07).** The redesign is tuned once, against the step-14 market. Every AB9 tuning panel plays a local merge of this branch with the cap thread's step-14 head (`claude/project-thread-b4ukr0`, frozen for the panels; the cap thread sends each new head), graded on the D5b bands, with a REPORT row for the undrafted share inside each age group (25 and under, 26-30, 31 and over; REAL 2022-24 in `/mnt/project-files/design/step14-ages/`). Step 14 stays off main until the pair passes; then step 14 goes to the owner first as its own PR, and the redesign PRs follow on top. Each AB step's inertness proof stays against main.
@@ -2962,7 +2963,7 @@ and `aging: "ability"`, plays its own fitted set (so it refuses `abilityCurves`)
 | Body-plus-practice share | 0.4 | 0.2 | GUESS |
 | Snap growth by use (G2) | every rating by his snap share | each rating by his rolls of it per snap over the median man's (`USE_YARDSTICK`, at most one in ten snaps); a rating no play rolls keeps the full share | MEASURED (20 flat-league games), the 0.1 top CHOSEN |
 | Technique's snap points | at the set's floor | at a 0.25 floor (practice still at the set's) | CHOSEN (AB9 g12 against g13) |
-| Fades | set D | D's starts and caps with every `per` doubled | CHOSEN (AB9 g3g) |
+| Fades | set D | D's starts and caps with every `per` doubled, but strength from 26 at 0.6 a year (AB9 run C, §12.18) | CHOSEN (AB9 g3g; run C) |
 | Learning floor | D's 0.08 | 0.15 | CHOSEN (AB9 g4f) |
 | Workouts by age | D's [[22, 1], [25, 0.1], [28, 0]] | a third: [[22, 0.33], [25, 0.033], [28, 0]] | CHOSEN (owner) |
 | Smarts from snaps | 0.45 per 1,000 | 0.15 | CHOSEN (AB9 g10s) |
@@ -3115,10 +3116,10 @@ gone and back on a 53 by age.
   twice the real share. That is the cap work's, not this term's; its seasons view, measured as an arm
   on the refit, keeps more older men in the league but leaves the re-signing rate where it was. The
   owner kept the term off (2026-11-29).
-- *Where the refit lands.* AB9's a(age) is local tuning on the joint tree with cap step 14 (§12.9,
-  AB9), so the refit lands with AB9's tuning, in its own PR after step 14's (step 14 merged first,
-  2026-12-16, with every later piece off), not here; `RETIREMENT_CHANCE` here keeps the start values
-  (the list's rates).
+- *Where the refit lands.* AB9's a(age) was local tuning on the joint tree with cap step 14 (§12.9,
+  AB9), so the refit landed with AB9's tuning in its own PR after step 14's (step 14 merged first,
+  2026-12-16, with every later piece off), together with the years term the first fit set (0.025;
+  §12.18).
 
 **The 33+ starters mix.** Starters' share of the men whose deals ran out was .80 at 33+ before
 injured reserve (REAL .69). With the cap thread's injured reserve and the refit it is .73/.74/.71
@@ -3309,6 +3310,55 @@ which needs injuries on (it throws otherwise) and is recorded only as true. Cali
 `…injuryrecord…`. Off, every output is main's to the byte (tested: franchise `players.injuries.test.ts`,
 `players.availability.test.ts`, `players.spotLengths.test.ts` and `players.injuryRecord.test.ts`;
 calibration `agingFlags.test.ts` and `careerCheckRun.test.ts`).
+
+### 12.18 AB9's tuned values in the switched-off rule set: the retirement table and strength's fade
+
+**Status.** Two of AB9's tuned values land on main, each inside a rule that is off by default, so
+every default output is unchanged. Both were part of the set graded on AB9's joint panel with cap
+step 14's pieces (four tune seeds, 20 seasons: 13 of the 25 graded rows pass, the rest waiting on
+work outside these two, such as snap sharing after the pocket fix and the engine's win spread). No
+contracts edit.
+
+**The retirement table, fitted on the men with a deal ahead** (`RETIREMENT_CHANCE`; acts with
+`retirement: "choice"`). The age table a(age) and the years term were fitted together so that men
+with a deal for the coming season, the only men the real reserve/retired list holds, retire by their
+own choice at the list's rates (§12.4.5; the owner's Q6, read the list's way, §12.14). At the start
+value of the years term (0.15 a credited season past six) the table had to fall from 31-32 to 33 and
+over to give the real rates, against §12.4.6's test 2; at 0.025 (CHOSEN, the largest round step that
+keeps the table rising with age) it rises. The table, 25 and under / 26-28 / 29-30 / 31-32 / 33 and
+over: .0025 / .0074 / .0185 / .0348 / .0495 (FITTED; the start values were the list's own .0020 /
+.0050 / .0128 / .0232 / .0295). §12.14 has the fit and what it moved.
+
+**Strength fades from 26 under the growth curve** (`GROWTH_CURVE_SET.STRENGTH`; acts with
+`growth: "curve"`). Older offensive linemen, interior defensive linemen and tight ends kept their
+places too long: their overall reads their core skills and strength, not speed, and the same starters
+lost almost nothing a year into their early 30s (MEASURED on the joint panel's week-8 charts: OL
++0.2 / -0.5 / -1.4 a year at 28-29 / 30-31 / 32-33, against -1 to -3.6 for edge rushers,
+linebackers, corners and receivers). The owner asked to check older linemen's ratings against the
+younger men behind them (2026-11-30 21:47Z, "Do it"), adding that speed, quickness and endurance
+should fade. Three arms were run (3 tune seeds, 14 seasons): strength from 27 at 0.824; that plus
+footwork following agility; and strength from 26 at 0.6 (run C, CHOSEN; the set had doubled D's
+from 28 at 0.412). Run C reads no position and moves only these groups:
+
+| Share of the week-8 53s aged 31 and over | Before | Run C | REAL |
+|---|---|---|---|
+| Offensive line | .195 | .110 | .108 |
+| Interior defensive line | .179 | .117 | .097 |
+| Tight end | .164 | .134 | .098 |
+| Running back | .049 | .025 | .047 |
+| Edge | .053 | .044 | .086 |
+
+The offensive linemen who stay lose snaps from 28 about as real ones do: -3.1 / -4.8 / -8.4 / -9.1 /
+-12.8 / -10.5 points of snap share a year at 28 to 33, against REAL -5.2 / -5.7 / -9.7 / -9.3 /
+-13.0 / -11.0 (before: -1.2 / -3.1 / -4.5 / -6.2 / -6.5 / -9.3). MEASURED against REAL. Left as they
+are: interior linemen who stay at 31 and 32 now lose more than real ones (-9.7 and -13.7 points a
+year, against -5.3 and -5.0), running backs at 31 and over run half the real share (their core reads
+power, a strength rating), and tight ends stay high. Endurance does not fade into playing time until coaches share the snaps (ADR-097,
+built after the pocket fix).
+
+**Tests.** Franchise `players.retirement.test.ts` pins the table and the years term, and
+`players.growthCurve.test.ts` pins the set (every fade doubled from D's but strength's). Off, every
+output is main's to the byte.
 
 ## Conjoined mechanisms
 

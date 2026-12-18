@@ -12,13 +12,16 @@ import { describe, expect, it } from "vitest";
 import { FIRST_NAMES, LAST_NAMES } from "../src/fictional/names.js";
 import {
   CREW_COUNT, CREW_FAMILIES, STANDIN_OFFICIALS_VERSION, STANDIN_SPREAD,
-  crewsProblem, officiatingMethod, serializeLeagueFile, withoutPastInjuries,
+  crewsProblem, officiatingMethod, serializeLeagueFile, withoutPastInjuries, withTeamNamesBefore_2026_10_31,
   type LeagueFileLike, type StandInOfficiating,
 } from "../src/importer/real/index.js";
 import { withoutPocketFeelFile } from "./pocketFeelStrip.js";
 
 const FILE = join(__dirname, "..", "leagues", "standin-2026-10-23.json");
-const text = readFileSync(FILE, "utf8");
+const committedText = readFileSync(FILE, "utf8");
+// The owner's rename of 2026-10-31 (withTeamNames) is a later step than every state pinned here, so
+// the provenance checks read the committed file with that step undone; the pinned hashes stay as they were.
+const text = serializeLeagueFile(withTeamNamesBefore_2026_10_31(JSON.parse(committedText) as LeagueFileLike));
 const file = JSON.parse(text) as LeagueFileLike & { officiating: StandInOfficiating };
 const block = file.officiating;
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -29,14 +32,15 @@ const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
  * growth records (`standin-development`) may change this. ADR-087 AB2's new growth records did: at
  * `standin-development/2` every man has his fade shifts, so the file without its block moved from
  * main's d9102480… to e5cd6230…, and the block itself is main's to the byte. ADR-087 AB7: read with AB7's
- * additions taken off (`withoutPastInjuries`), so it holds before and after the custody run puts them in.
+ * additions taken off (`withoutPastInjuries`), so it holds before and after the custody run puts them in. * 2026-12-17 (owner's card): `standin-contracts` typed the practice-squad men's deals PRACTICE_SQUAD for the
+ * file's season and gave the 46 with none the CBA's squad pay (ADR-088 R4), so every pin below moved with it.
  */
-const OLD_FILE_BEFORE_OFFICIALS_SHA256 = "e5cd62309b8186fe6607d25292df3945c081abdc8c2f8d26c234c9cc7474c2d5";
+const OLD_FILE_BEFORE_OFFICIALS_SHA256 = "951c7322c832ccc68db22edbe9c4041cd9a5c48be56812669fb16c5c2e39bc51";
 /**
  * ADR-089 P19, A2: the file gained `pocketFeel` in every man's ratings, so the pin was re-recorded; taking the
  * key off every man gives `OLD_FILE_BEFORE_OFFICIALS_SHA256` back, to the byte (the test below proves it).
  */
-const FILE_BEFORE_OFFICIALS_SHA256 = "ffd198c36f42e76579d407d1c0289f51176dec41c8ce79ecb6cfee91709e14dc";
+const FILE_BEFORE_OFFICIALS_SHA256 = "6aa30e99c1c56947290f6590d5a904ef9a7fe3b6f1f117db88d383fc01c5ec21";
 
 describe("the committed league file's copied crews (ADR-093 step 1b)", () => {
   it("are 17 crews o:01 to o:17 in id order, with 17 made-up referees and five whole leans each, every family averaging 50", () => {

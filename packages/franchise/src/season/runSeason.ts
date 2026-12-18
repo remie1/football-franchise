@@ -47,6 +47,7 @@ import { seedPastInjuries } from "../players/injuries.js";
 import { staffSteps, type StaffStepsConfig } from "../staff/steps.js";
 import { meetingSteps, type MeetingStepsConfig } from "../meeting/steps.js";
 import { leagueYearSteps, type LeagueYearConfig } from "../cap/leagueYear.js";
+import { tradeSteps, type TradeStepsConfig } from "../trades/market.js";
 import { aheadOptionsOf, aheadView, type AheadDurability } from "../cap/ahead.js";
 import { agingSwitches, type AgingOptions } from "../players/aging.js";
 import type { SeatDoubt } from "../cap/seatFuture.js";
@@ -137,6 +138,12 @@ export interface RunSeasonInput {
    * cap compliance). Its steps run after the players' and before the draft's. Needs `people`.
    */
   leagueYear?: LeagueYearConfig;
+  /**
+   * ADR-095 step 5a: the computer teams' trade market through the year (`tradeSteps`), after the league
+   * year's steps and before the draft's. Off when absent. It judges by the league year's view ahead when
+   * the walk shares one.
+   */
+  trades?: TradeStepsConfig;
   /**
    * A resumed run: the events the players' steps emitted on the days up to `stepsDoneThrough` (a
    * save's `world.development.events`, S1), emitted again on their days in place of running the steps.
@@ -306,10 +313,12 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
     ...(input.daySteps ?? []), ...(playersConfig ? playerSteps(playersConfig) : []),
     ...(input.meeting ? meetingSteps(input.meeting) : []),
     ...(input.coaching ? staffSteps(input.coaching) : []),
-    ...(yearConfig ? leagueYearSteps(yearConfig) : []), ...(draftConfig ? draftSteps(draftConfig) : []),
+    ...(yearConfig ? leagueYearSteps(yearConfig) : []),
+    ...(input.trades ? tradeSteps(input.trades.ahead || !ahead ? input.trades : { ...input.trades, ahead }) : []),
+    ...(draftConfig ? draftSteps(draftConfig) : []),
     ...(input.mood ? moodSteps(input.mood) : []),
   ];
-  if (steps.length > 0 && !input.people) throw new Error("runSeason: daySteps, the players' steps, the coaches', the league year and the draft need people");
+  if (steps.length > 0 && !input.people) throw new Error("runSeason: daySteps, the players' steps, the coaches', the league year, the trades and the draft need people");
   if (input.coaching && !input.people?.coaching) throw new Error("runSeason: the coaches' steps need people.coaching");
   if (input.meeting && !input.people?.coaching) throw new Error("runSeason: the meeting's steps need people.coaching");
   let people = input.people;

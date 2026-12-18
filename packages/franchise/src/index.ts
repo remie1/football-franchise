@@ -241,6 +241,10 @@ export {
   type SeasonAhead, type SurplusInput, type OwnBiasInput,
 } from "./trades/playerValue.js";
 export { seasonsAheadFor, playerTradeValue, type TradeValueContext } from "./trades/valueOf.js";
+export {
+  tradeSteps, windowDeals, heldPicks, physicalRead, TRADE_STREAM, TRADE_DAY, CALLS_PER_DEAL, ROUNDS, CONCERN_DISCOUNT, COLD_FEET,
+  type TradeStepsConfig,
+} from "./trades/market.js";
 
 // ADR-096 step 2: fan and media mood.
 export { MOOD, MOOD_STREAM } from "./mood/rates.js";

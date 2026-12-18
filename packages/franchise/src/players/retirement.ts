@@ -16,7 +16,8 @@
  *   LATE moment). Their shares (0.5 / 0.25 / 0.25, CHOSEN) split one yearly chance `p`: at moment k
  *   the chance is 1 - (1 - p)^share_k, so the three together give `p`.
  * - **The yearly chance** (§12.4.3, `retirementChance`): logit p = a(age) + the terms, with a floor;
- *   the start values are `RETIREMENT_CHANCE` (GUESS, but a(age), REAL). The year a moment belongs to
+ *   the values are `RETIREMENT_CHANCE` (AB9: a(age) and `years` fitted to the REAL retired-list rates,
+ *   the other terms GUESS). The year a moment belongs to
  *   (`reviewSeason`) is the regular season that ended before it: IMMEDIATE and SLOW in its own
  *   calendar season, LATE the season before. Every input is that year's: his age in it (so all three
  *   moments read one age band), an injury in its league year, its review and its starts.
@@ -135,29 +136,48 @@ export interface RetirementChanceModel {
 }
 
 /**
- * The start values. Tuning sets them (GUESS), on `retired-signed` alone (§12.4.5; the owner's Q6:
- * the real retired-list rates as they are, no allowance above the list).
+ * The values, tuned in AB9 on `retired-signed` alone (§12.4.5; the owner's Q6: the real retired-list
+ * rates as they are, no allowance above the list). The terms other than `years` keep their start
+ * values (GUESS); `years` and the age table were fitted together (below).
  */
 export const RETIREMENT_CHANCE: RetirementChanceModel = {
   /**
    * a(age): the logit of these yearly rates by age band (`upTo` the band's oldest age; `null` the
-   * oldest band). REAL, a lower bound: men placed on the NFL's reserve/retired list within a year of
-   * a final-week 53, 2021-24 (25 and under 0.20%, 26-28 0.50%, 29-30 1.28%, 31-32 2.32%, 33 and over 2.95%).
+   * oldest band). FITTED (AB9): each band's rate is the one that, with the terms below, gives that
+   * band's men with a deal for the coming season the REAL rate on average: men placed on the NFL's
+   * reserve/retired list within a year of a final-week 53, 2021-24 (25 and under 0.20%, 26-28 0.50%,
+   * 29-30 1.28%, 31-32 2.32%, 33 and over 2.95%; a lower bound; calibration's
+   * `NFL_CAREERS.retiredList`). The list holds only men under contract for the coming season, so the
+   * fit reads those men alone, never men in their deal's last year (§12.14). The start values were
+   * those real rates themselves, which the terms then pushed up (MEASURED, the first tuning panel: 0.2
+   * / 0.6 / 1.8 / 4.8 / 9.5%). Fitted offline from each man's own inputs at each own moment on AB9's
+   * joint panel (the stand-in league, growth, injuries and the ability rules on, with the cap thread's
+   * step 14 and injured reserve; 4 tune seeds, 12 seasons, about 61,000 man-years). Over 20 seasons (3
+   * tune seeds) the men with a deal ahead then retire .012 / .023 / .031 at 29-30 / 31-32 / 33 and
+   * over, against the list's .013 / .023 / .030 (MEASURED against REAL). The reading was checked first
+   * at the start values against a walk's own rows: the same 2,877 men in the same bands, and 43
+   * own-choice retirements expected against the 48 that happened (MEASURED; inside the draws' noise,
+   * about 7).
    */
   byAge: [
-    { label: "25 and under", upTo: 25, rate: 0.002 },
-    { label: "26-28", upTo: 28, rate: 0.005 },
-    { label: "29-30", upTo: 30, rate: 0.0128 },
-    { label: "31-32", upTo: 32, rate: 0.0232 },
-    { label: "33 and over", upTo: null, rate: 0.0295 },
+    { label: "25 and under", upTo: 25, rate: 0.0025 },
+    { label: "26-28", upTo: 28, rate: 0.0074 },
+    { label: "29-30", upTo: 30, rate: 0.0185 },
+    { label: "31-32", upTo: 32, rate: 0.0348 },
+    { label: "33 and over", upTo: null, rate: 0.0495 },
   ],
   /** + this with a LONG or MAJOR injury this league year (public, as on his injury report). GUESS. */
   longInjury: 0.7,
   /** + this a point of overall lost since his last review, at the same profile (true ratings: NEW-1). GUESS. */
   ratingFall: 0.15,
-  /** + `years` a credited season past `yearsFrom`. GUESS. */
+  /**
+   * + `years` a credited season past `yearsFrom`. FITTED with the age table (AB9): at the start value
+   * (0.15) the years count for so much of an old man's chance that the table had to fall from 31-32 to
+   * 33 and over to give the real rates, against §12.4.6 test 2 (it rises with age); at 0.025 it rises
+   * by at least a tenth a band. CHOSEN: the largest round step that keeps that rise.
+   */
   yearsFrom: 6,
-  years: 0.15,
+  years: 0.025,
   /** + this when he started the season before and did not this season. GUESS. */
   lostJob: 0.6,
   /** − this × the cash still owed on his deals ÷ the cap (signed men only). GUESS. */
