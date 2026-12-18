@@ -17,7 +17,7 @@ const fake: GameResolver = (game, seed) => {
 const base = startingPeople();
 const built = buildStaff(league, { firstSeason: 2027, historySeasons: 4, lineups: true });
 const people: LeaguePeople = { ...base, staff: built.world.staff, coaching: { world: built.world } };
-const input = { league, season: 2027, seed: "meet", resolve: fake, people, through: "YEAR" as const, coaching: {}, meeting: {} };
+const input = { league, season: 2027, seed: "meet", resolve: fake, people, through: "YEAR" as const, coaching: {}, meeting: { headCoach: false } };
 const run = runSeason(input);
 const held = run.events.filter((e) => e.event.type === "STAFF_MEETING_HELD");
 const meetingOf = (e: FranchiseEventEnvelope) => (e.event as Extract<FranchiseEventEnvelope["event"], { type: "STAFF_MEETING_HELD" }>).payload.meeting;

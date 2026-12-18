@@ -181,13 +181,26 @@ export function maxReadsFor(tunables: Tunables, system: ReadSystem): number {
  * releases on timing is late the moment he needs a fourth tick; a quarterback
  * working a four-man progression at half a read per tick has not finished
  * looking when a half-field passer is already out of the play.
+ *
+ * ADR-089 step 7 (plan §2.8, the trait counted once; ruling E): `traitTerm: false`
+ * leaves out the pocketAwareness trait's budget term, as the pass play asks
+ * wherever the sight registration's die carries the trait's +10 instead (every
+ * look under LOOKS, the one roll under ONE_ROLL). Left out, the term is in, as
+ * every other caller and rule set has it (FIRST_LOOK, a sight block with no
+ * registration, `legacy` and steps 1 to 6).
  */
-export function timeBudgetSeconds(tunables: Tunables, qb: PlayerState, system: ReadSystem): number {
+export function timeBudgetSeconds(
+  tunables: Tunables,
+  qb: PlayerState,
+  system: ReadSystem,
+  options: { readonly traitTerm?: boolean } = {},
+): number {
   const t = tunables.qb;
   const patience = getAttr(qb.attributes.values, ATTR.pocketPatience);
-  const sensing = qb.attributes.traits.has(TRAIT.pocketAwareness as unknown as string)
-    ? t.pressureSensing.pocketAwarenessBudgetSeconds
-    : 0;
+  const sensing =
+    options.traitTerm !== false && qb.attributes.traits.has(TRAIT.pocketAwareness as unknown as string)
+      ? t.pressureSensing.pocketAwarenessBudgetSeconds
+      : 0;
   return (
     t.timeBudget.baseSeconds +
     (patience - t.timeBudget.baseline) / t.timeBudget.divisor +

@@ -155,10 +155,20 @@ export interface GmReportInput {
   gm: StaffState;
   truth: MeetingTruth;
   seed: string;
+  /**
+   * ADR-081 F1 (c), candour: the players he brought in (`candour.ts`). On a wrong read he leaves
+   * them off his decline list first and names them first among who will grow. Absent: no bias.
+   */
+  broughtIn?: ReadonlySet<string>;
 }
 
+/** Candour: his own men to the back of a list he would drop from, or to the front of one he would add from. */
+const ownLast = <T>(xs: readonly T[], own: ReadonlySet<string>): T[] => [...xs.filter((x) => !own.has(String(x))), ...xs.filter((x) => own.has(String(x)))];
+const ownFirst = <T>(xs: readonly T[], own: ReadonlySet<string>): T[] => [...xs.filter((x) => own.has(String(x))), ...xs.filter((x) => !own.has(String(x)))];
+
 /** The GM's nine takes. Every roll comes from the GM, team, season and point, so the meeting replays exactly. */
-export function gmReport({ gm, truth, seed }: GmReportInput): MeetingTake[] {
+export function gmReport({ gm, truth, seed, broughtIn }: GmReportInput): MeetingTake[] {
+  const own: ReadonlySet<string> = broughtIn ?? new Set();
   const lean = LEANINGS[gm.personalityType];
   const nuance = rating(gm.attributes, "nuance");
   const groupsNow = weakestGroups({ groups: truth.groupsNow }).reverse(); // strongest first
@@ -190,7 +200,12 @@ export function gmReport({ gm, truth, seed }: GmReportInput): MeetingTake[] {
         break;
       case "DECLINE": {
         const pool = lean === "TRUSTS_VETERANS" ? starters.filter((id) => !truth.decline.includes(id)) : starters;
-        claim = { point, players: pushedList<PlayerId>(truth.decline, [...truth.decline, ...pool], grade, rng, 3) };
+        // Candour: wrong, he drops his own men from the list first and never adds one.
+        const wrong = grade !== "SHARP" && own.size > 0;
+        const list = wrong ? ownLast(truth.decline, own) : truth.decline;
+        const extra = wrong ? pool.filter((id) => !own.has(String(id))) : pool;
+        const named = wrong ? list.filter((id) => !own.has(String(id))) : list;
+        claim = { point, players: pushedList<PlayerId>(list, [...named, ...extra], grade, rng, 3) };
         break;
       }
       case "LOSSES":
@@ -203,8 +218,12 @@ export function gmReport({ gm, truth, seed }: GmReportInput): MeetingTake[] {
       }
       case "GROWTH": {
         const young = truth.projection.change.filter((c) => c.player.bio.age <= 25).map((c) => c.player.bio.id);
-        const pool = lean === "LOVES_YOUTH" ? young : [...young, ...starters];
-        claim = { point, players: pushedList<PlayerId>(truth.growth, [...truth.growth, ...pool], grade, rng, 3) };
+        const pool0 = lean === "LOVES_YOUTH" ? young : [...young, ...starters];
+        // Candour: wrong, he keeps his own men on the list longest and adds his own first.
+        const wrong = grade !== "SHARP" && own.size > 0;
+        const list = wrong ? ownFirst(truth.growth, own) : truth.growth;
+        const pool = wrong ? ownFirst(pool0, own) : pool0;
+        claim = { point, players: pushedList<PlayerId>(list, [...list, ...pool], grade, rng, 3) };
         break;
       }
       case "MONEY_CLIFF":

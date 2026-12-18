@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRng, type PlayerState } from "@ff/contracts";
 import { generateDraftClass, DRAFT_CLASS_SIZE, ROOKIE_AGE, ROOKIE_AGE_ON_53, drawRookieAge } from "../src/index.js";
+import { pin } from "./pocketFeelStrip.js";
 import { normalCdf } from "../src/fictional/development.js";
 
 describe("draft class maker (ADR-086 D2)", () => {
@@ -58,10 +59,13 @@ const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.lengt
  * re-recorded for ADR-087 AB-L (NEW-2), with development.test.ts's: only the class's stored
  * overall of MLB and ILB prospects moved (ratings unchanged, abl.test.ts).
  */
-const MAIN = {
+const OLD_MAIN = {
   off: "2fb3462bde2a3d69e5540360070df5d3fba1c2fda6828f5109dcafae4970e0f5",
   on: "cbd242b5da5c70411ba5a546cf4aaba38917e10f3ffd569318bb06c7efc0c36d",
 } as const;
+
+/** ADR-089 P19: re-recorded with Pocket Feel in every rating map; `OLD_MAIN` is the pin before it, and `pin` strips to prove it. */
+const MAIN = { off: "49c87994c59513b7ba6c8b1555ce53a50553a1205afbc4364b8ff2053229a2f9", on: "3d735bd00b9429cc47c9149dd646a42dac990d7a2747ac7da13b83c3505168f6" } as const;
 
 /** A prospect with what aging "ability" adds or moves taken off: his age and his fade shifts. */
 function nonAge(p: PlayerState): unknown {
@@ -130,10 +134,10 @@ describe("rookie ages for made-up classes (ADR-087 §12.5, AB4)", () => {
 
   it("leave the class as main makes it under \"position\", the default, and with growth off", () => {
     const CLASS = { seed: "w", draft: 2027 };
-    expect(hash(generateDraftClass({ ...CLASS, development: true }))).toBe(MAIN.on);
-    expect(hash(generateDraftClass({ ...CLASS, development: true, aging: "position" }))).toBe(MAIN.on);
-    expect(hash(generateDraftClass(CLASS))).toBe(MAIN.off);
-    expect(hash(generateDraftClass({ ...CLASS, aging: "ability" }))).toBe(MAIN.off);
+    pin(hash, generateDraftClass({ ...CLASS, development: true }), MAIN.on, OLD_MAIN.on, "MAIN.on");
+    pin(hash, generateDraftClass({ ...CLASS, development: true, aging: "position" }), MAIN.on, OLD_MAIN.on, "MAIN.on");
+    pin(hash, generateDraftClass(CLASS), MAIN.off, OLD_MAIN.off, "MAIN.off");
+    pin(hash, generateDraftClass({ ...CLASS, aging: "ability" }), MAIN.off, OLD_MAIN.off, "MAIN.off");
     for (const c of positionClasses) for (const p of c.players) expect(p.bio.age >= 21 && p.bio.age <= 23).toBe(true);
   });
 

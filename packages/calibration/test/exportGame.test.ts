@@ -116,6 +116,8 @@ describe("exportGame", () => {
     expect(JSON.stringify(exportGame({ seed: SEED, engineRules: "legacy" }).events)).toBe(JSON.stringify(game.events));
     // Not a name in this build: refused before anything is played. (`pocket-1.s1` moved out of
     // this list at step 1, into the case below.)
+    // ADR-089 step 7: pocket-1.s7 is offered since its bundle is recorded.
+    expect(parseExportArgs(["--seed", "a", "--engine-rules", "pocket-1.s7"])).toMatchObject({ seed: "a", engineRules: "pocket-1.s7" });
     for (const bad of ["pocket-1", "default", "pocket-1.s9", ""]) {
       expect(() => exportGame({ seed: SEED, engineRules: bad }), bad).toThrow(/^exportGame: engine rules ".*" are not in this build/);
     }
@@ -309,9 +311,11 @@ describe("export-game command", () => {
     expect(parseExportArgs(["--seed", "a", "--engine-rules", "pocket-1.s5a"])).toMatchObject({ seed: "a", engineRules: "pocket-1.s5a" });
     // ADR-089 step 6: pocket-1.s6 is offered since its bundle is recorded; a step-6 arm never is.
     expect(parseExportArgs(["--seed", "a", "--engine-rules", "pocket-1.s6"])).toMatchObject({ seed: "a", engineRules: "pocket-1.s6" });
-    for (const bad of ["pocket-1", "default", "pocket-1.s1@fnv1a:69a7cc48", "pocket-1.s2@fnv1a:03754f60", `pocket-1.s3@${POCKET_1_S3_DIGEST}`, "pocket-1.s5", "pocket-1.s5b", "pocket-1.s7", "B3", "C1", "D3", "H0", "heels"]) {
+    // ADR-089 step 7: pocket-1.s7 is offered since its bundle is recorded.
+    expect(parseExportArgs(["--seed", "a", "--engine-rules", "pocket-1.s7"])).toMatchObject({ seed: "a", engineRules: "pocket-1.s7" });
+    for (const bad of ["pocket-1", "default", "pocket-1.s1@fnv1a:69a7cc48", "pocket-1.s2@fnv1a:03754f60", `pocket-1.s3@${POCKET_1_S3_DIGEST}`, "pocket-1.s5", "pocket-1.s5b", "pocket-1.s9", "B3", "C1", "D3", "H0", "heels"]) {
       expect(() => parseExportArgs(["--seed", "a", "--engine-rules", bad]), bad).toThrow(
-        /^--engine-rules must be one of legacy, pocket-1\.s1, pocket-1\.s2, pocket-1\.s3, pocket-1\.s4, pocket-1\.s5a, pocket-1\.s6$/,
+        /^--engine-rules must be one of legacy, pocket-1\.s1, pocket-1\.s2, pocket-1\.s3, pocket-1\.s4, pocket-1\.s5a, pocket-1\.s6, pocket-1\.s7$/,
       );
     }
     expect(() => parseExportArgs(["--seed", "a", "--engine-rules"])).toThrow(/requires a value/);

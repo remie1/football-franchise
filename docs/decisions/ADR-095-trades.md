@@ -3,7 +3,8 @@
 - **Date:** 2026-11-07
 - **Proposed by:** Orchestrator, for `franchise` (trade talks, values, cap moves, the physical) and
   `narrative` (rumors, deadline news, fan demands). Thread "Design the trade system".
-- **Status:** design. Q1-Q8 ruled by the owner 2026-11-07 14:07Z (all a; Q1, Q2 and Q5 with notes);
+- **Status:** design; steps 1-3 built and merged (PRs #77, #80, #83). Step 4's design (§3, §4c)
+  from the owner's notes of 2026-12-16 22:36Z-22:59Z. Q1-Q8 ruled by the owner 2026-11-07 14:07Z (all a; Q1, Q2 and Q5 with notes);
   his second round 14:15Z added full offers to the call (Q1), curve templates (Q2), and ruled P1 and
   P2 yes. Contracts edits X1-X4 (§11) approved by the owner's typed yes (2026-11-07 15:28Z: "Yes, make contracts edits X1, X2, X3 and X4") and made. Nothing else is built.
 - **Proposal doc (plain words, the questions as put to the owner):**
@@ -39,6 +40,8 @@
 | Voided or changed for a physical: Ballage 2020, Otah 2012 (seven days to pass), Roberts, Harrison 2011 (voided); Lane 2017 (adjusted, picks added); Crosby March 2026 (Ravens backed out, widely doubted as the real reason) | [WPTV](https://www.wptv.com/sports/football/dolphins/kalen-ballage-trade-voided-after-running-back-fails-physical), [CBS Otah](https://www.cbssports.com/nfl/news/jets-trade-for-jeff-otah-is-voided), [CBS Crosby](https://www.cbssports.com/nfl/news/ravens-maxx-crosby-trade-fallout-raiders-nfl-reaction/), [PFN](https://www.profootballnetwork.com/ravens-history-backing-out-trades-maxx-crosby-decision/) | REPORTED (search summaries) |
 | The old chart: 3,000 points for pick 1, 590 for pick 32 | my memory of the Jimmy Johnson chart | REPORTED (unchecked; checked at build) |
 | Next year's pick traded as about a round lower | widely reported rule of thumb | REPORTED (not counted) |
+| One man for picks only, 2016-2025: 140 trades, 128 with a contract found; on the Market curve, median return about 0.002-0.003 of pick 1 under 4% of the cap, about 0.01 at 4-10%, about 0.085 at 10% and over (5 trades); log return = -4.55 + 27.3 x APY share - 0.03 x years left - 0.061 x age, R2 0.38. A check for step 7, not the source (owner, 22:36Z) | nflverse `trades.csv` and `players.csv` with the OTC contracts snapshot of 2026-10-23, counted 2026-12-16 | COMPUTED (counted, first pass) |
+| Surplus by slot band over the rookie deal, in cap shares (picks 1-2 .195, 3-5 .161, 6-10 .188, 11-16 .190, 17-24 .114, 25-32 .112, 33-48 .125, 49-64 .089, 65-96 .076, 97-128 .036, 129-160 .035, 161-192 .020, 193-262 .009): rookie years (five in the first round) at the next deal's cap share (none = 0), less the rookie deal's share | OTC contracts snapshot of 2026-10-23 (nflverse `historical_contracts.parquet`), drafts 2011-2018, 2,004 men, counted 2026-12-16 | COMPUTED (counted; real-NFL stand-in until our own drafts are measured) |
 | Every share, tilt, discount and chance below | none | CHOSEN (tuned at the many-season check) |
 
 ## 1. The real rules copied
@@ -79,17 +82,96 @@ style, drawn once (open key `tradeStyle`).
 Some calls leak (a reporter's chance, ADR-082): "teams have called about X". A team that keeps
 getting calls about a man raises his asking price.
 
-## 3. What a player is worth to a team
+## 3. What a player is worth to a team (step 4; owner's notes 2026-12-16 22:36Z to 22:59Z)
 
-Built on ADR-085's value and look-ahead so a GM judges a man the same way signing or trading for him:
+The owner's direction, in his words (2026-12-16): front offices *"assign trade values to veteran
+players by calculating their 'Net Surplus Value' ... and then matching that dollar figure to an
+equivalent draft pick"*; on own players, the endowment effect, sunk cost, information asymmetry, the
+"coaching fix" illusion, job security and the new-regime exception (22:36Z, "Your approach to
+question 3 is perfect", 22:40Z); and *"I don't want 'analytic vs traditional' to end up looking like
+'good gm vs bad gm'"* (22:59Z).
 
-1. his expected play over the team's look-ahead (contend 1, retool 2, rebuild 3; backups one more),
-   from `rateAhead` with the GM's error;
-2. against his cost: cap numbers and guarantees over those years, against the market price of the
-   same play;
-3. fit: how much he lifts this team's lineup, not an average team's;
-4. the week's stance (ADR-094): BUY pays more for help now, SELL wants picks and young men;
-5. the GM's `marketSense` and scouting set the size of his error (Q8 a).
+### 3.1 One currency: net surplus value
+
+- **A player.** For each season the team looks ahead (its direction: contend 1, retool 2, rebuild 3;
+  a backup one more; at most the years his deal or an expected extension covers), his help at the
+  rating the GM expects of him that season (`helpOf`, ADR-085 step 14: his lift to this team's men
+  at the market's price of a point) less what this team would pay him that season. Summed, with
+  later seasons marked down by the GM's time preference (§4b). The expected rating and its doubt
+  come from `aheadView` (`rate`, `changeAt`, `doubtAt`) with the aging the players' steps foresee
+  (ADR-087 §12.11 M2): no position aging rule. His injury record joins when the cap's durability read
+  lands (ADR-085, after ADR-087's #107).
+- **The buyer's cost** is the trade money of step 2 (`tradePlayer`): this season's salary still to
+  be paid and later years without the seller's bonus proration. **The seller's** side: his surplus
+  to them, the dead money the trade charges and the room it frees.
+- **A pick** is worth the same thing: the **Surplus chart** (§4c), what the man a slot usually
+  becomes gives over his rookie deal. So a player is matched to picks directly (the A.J. Brown
+  case: a surplus equal to pick 18 plus a third-rounder's).
+- **Below zero.** An overpaid man's surplus is negative; to move him the seller attaches value (the
+  Osweiler case). Nothing extra is built for salary dumps.
+- **Rentals.** An expiring deal at the deadline counts only the weeks left (`salaryLeft`), unless
+  the buyer means to extend him: then the inside track to re-sign him (his surplus over the market
+  on the extension the buyer's re-signing view expects) is added.
+- **Compensatory rebate.** A buyer who expects to let an expiring man walk counts the comp pick it
+  would likely get (ADR-086 N2), at its pick value a year out.
+- **Cash over cap.** A win-now team whose president allows restructures (ADR-085 step 10's leaning)
+  counts the room a restructure of the newcomer frees now (`restructure`, `cap/money.ts`).
+- **The seat.** Adding him costs the man he pushes off the 53 (ADR-085 step 14's seat's cost).
+- **The franchise quarterback (owner's exception, 22:47Z: "We need to make an exception for QB.
+  It's just reality.").** A quarterback the GM rates among the league's best carries a scarcity
+  premium on top of his surplus, since such men almost never reach free agency (the Watson case).
+  Size CHOSEN, tuned at step 7. This and the draft-day ransom (§4c) are the only position rules in
+  ADR-095.
+- **The week (owner's Q2 a, 22:36Z).** A BUY stance counts this season's help about 25% more, SELL
+  about 25% less (CHOSEN; tuned later, with GM traits adding variety).
+
+### 3.2 Each GM's own-player biases (owner's Q3, 22:36Z; ruled "perfect" 22:40Z)
+
+Every GM starts from the same formula for his own men and everyone else's (the "shadow valuation");
+these act on top:
+
+1. **"I picked him."** Men he drafted or signed are worth more to him, more the more he spent (pick
+   slot, cap share); a struggling one keeps a bounce-back in his eyes (sunk cost). Who brought a man
+   in is read from the draft and signing events against the GM's hire date.
+2. **The devil you know.** His own men's health and character are known to him; an outside man
+   carries unknowns, which a risk-averse GM marks down. The physical (§6) is where they surface.
+3. **"Our coaches can fix him."** He expects his staff to lift his own strugglers, and overrates
+   outside men with high raw athletic ratings and poor production. The size follows his belief in
+   his staff; whether it pays follows the staff's real development ratings.
+4. **Job security.** A GM on the hot seat (ADR-094 pressure) holds proven veterans over picks and
+   marks the future down more.
+- **The new regime.** A newly hired GM has no attachment to the old regime's men: no bonus, a small
+  discount on its favorites, fading as they become his over about two seasons (CHOSEN).
+
+### 3.3 Front-office style: Traditional to Analytic (owner, 22:47Z to 22:59Z; analytics is part of the trait, (a))
+
+One permanent GM trait (open key `frontOfficeStyle`, 0 traditional to 100 analytic, its own fork by
+his id). It moves together: which objective pick chart he leans on and how flat he sees the rounds
+(§4c), his future-pick discount, his draft-day live board, and how much of §3.2 he strips away.
+
+| | Analytic | Traditional |
+|---|---|---|
+| Biases (§3.2) | mostly stripped: blind evaluation, the clean-slate check ("would we sign him today at his remaining deal?"); a man who fails it is a negative-surplus man he would move | kept in full |
+| A man's future | the typical aging curve for his abilities; a veteran above his curve before the deadline is a sell-high candidate | a truer read of each man's own hidden curve through his scouts' and coaches' eyes (the growth redesign gives every man his own curve); keeps the age-defier the analytic GM sells |
+| A bad season | read as the numbers say | knows the context (played hurt), expects the bounce-back, often rightly |
+| "We can fix him" | discounted | pays when his staff really is good at development |
+| Playoff odds at the deadline | point differential and the schedule left, honestly (new: today's read uses the record only) | the record, with optimism, more on the hot seat |
+| Churn | trades favorites freely, paying ADR-084's mood and head-coach standing costs | loyalty keeps the room and the coach |
+| Picks | trades down for volume, patient with future picks, prices picks sharply | trades up for one great man; 53 seats can make one star beat three Day-2 picks |
+
+**Neither is the better GM (owner, 22:59Z; 23:02Z: balance them).** Each is right about different
+things. How they are balanced:
+
+- **The knobs.** Each column's edge has its own size: how much bias the analytic GM strips, how much
+  truer the traditional GM's read of each man's own curve is, how often the context read and the
+  coaching fix pay, and the mood and coach-standing cost of churn. All CHOSEN, tuned together.
+- **The check.** The many-season check (§10 step 7) runs the league with every GM's style drawn as
+  usual and again with the styles swapped team for team, so the same teams carry each style. It
+  compares analytic-leaning and traditional-leaning teams over decades on wins, playoff trips, cap
+  health and the value they gave and got in trades. Balanced means no reliable gap on average
+  (the gap within what seeds alone give), and each style has its winning stretches.
+- **If one side wins,** its edges are trimmed or the other's raised, never by a rule that makes one
+  style lose on purpose.
 
 ## 4. What a pick is worth (Q2: a and b combined; owner's corrections 14:20Z and 14:37Z)
 
@@ -160,6 +242,35 @@ objective curves and the team's course.
   spread over these points; the number of early entrants is to be counted at build. Each regrade is
   a news item and moves every pick's objective value in its draft.
 
+### 4c. The charts, the style and the quarterback ransom (owner's notes, 2026-12-16 22:40Z to 22:53Z)
+
+- **The 80/20 stays (owner, 22:53Z).** Style chooses which objective charts fill the 80%; it never
+  moves the 80/20.
+- **Market chart against the real charts.** Scaled so pick 32 matches, the Market curve agrees with
+  the Rich Hill chart within 1-3 points from pick 5 down (5: 468 against 465; 16: 305/304; 64:
+  81/78; COMPUTED from the curve; Hill's points as the owner gave them). At the very top it is flat
+  (pick 1 about 590 on Hill's scale against his 1,000), because few real trades include picks 1-4.
+  Fix: picks 1-4 follow Hill's shape. The Jimmy Johnson chart (3,000, 1,700, 1,000, 590, 270 at
+  picks 1, 5, 16, 32, 64, as the owner gave them) becomes a GM curve variation, **Old school**.
+- **The Surplus chart replaces the Production chart.** For each slot, what the man taken there
+  usually gives a team over his rookie deal, his help less his rookie-scale cost, the first round's
+  fifth-year option included (so pick 32 stands above 33), measured from our own league's drafts.
+  The objective 80% is Market and Surplus, weighed by style (traditional toward Market, analytic
+  toward Surplus; the mix CHOSEN). Top-5 picks fall on it, their rookie deals being dear.
+- **Flatness.** Analytic GMs see the rounds closer together; the Volume and Day-two curves are most
+  common among them (CHOSEN).
+- **Future picks.** The objective 0.43 a year (counted) stays; analytic GMs with a secure job mark
+  the future down less, GMs on the hot seat more. Rolling picks forward then happens between them.
+- **Live board on draft day.** A GM prices his pick by his own board's tiers (a cliff after the
+  last man of a tier) and by his read of the boards of the teams just ahead, the chance his man
+  lasts; so a GM can move up one or two spots cheaply. Stronger with analytic style.
+- **The quarterback ransom (owner, 22:47Z).** Through the season the news builds the coming draft's
+  story from the class grades: quarterbacks who look like top-5 picks and the teams that need one.
+  When a team whose need is public calls to move into a slot where such a quarterback should go, the
+  seller knows why and asks a ransom over its chart value, in the real 30-50% range (REPORTED, the
+  owner's notes), rising with how public the need is and how many needy teams sit behind the slot.
+  Needs the draft-buzz petition X5 (§11).
+
 ## 5. Computer teams trade among themselves (Q3 a, Q4 a)
 
 Each trade day a few GMs shop or call, more in the windows the counts show (new league year, draft
@@ -229,8 +340,21 @@ same talk.
    and the landing spread are CHOSEN. Draws: `franchise:pickCurve` and `franchise:futurePickDiscount`,
    by the man's id; nothing calls them yet, so no existing draw moves. The background lean (§4) waits
    for the market step.
-4. Player value to a team (§3). Waits for cap step 14 and the aging redesign.
-5. Computer-to-computer talks on the calendar, draft-day trading, the physical. Waits as step 4.
+4. Player value to a team (§3), the Surplus chart, the top of the Market chart, the Old school curve
+   and the style trait (§4c). Unblocked 2026-12-16 (cap step 14, the growth curve, retirement and the
+   cap follow-up merged). **Built** 2026-12-16, called by nothing yet (step 5 calls it), so no game
+   moves: `trades/style.ts` (`frontOfficeStyle`, fork `franchise:frontOfficeStyle`), `trades/playerValue.ts`
+   (`netSurplus`, `biasFactor`, `styleRead`, `pickUnitDollars`, `equivalentPick`), `trades/valueOf.ts`
+   (`seasonsAheadFor`, `playerTradeValue`: the seasons through the GM's eyes, `helpOf`, the step-2 costs),
+   and in `trades/pickValue.ts` the Market top on the modern chart's step, the Surplus chart (replacing
+   Production), the style's Market weight (0.7 traditional to 0.3 analytic), the Old school curve, the
+   style-leaned curve draw, the dial's style term and the hot-seat hurry. A pick unit in dollars is the
+   first pick's surplus (19.5% of the cap, real stand-in). Left for step 5's wiring: who brought a man
+   in (records against the hire date), the risk, faith and pressure inputs, and `styleRead` (it needs a
+   man's typical change beside his own curve's). The durability read joins when the cap adds it.
+5. Computer-to-computer talks on the calendar, draft-day trading with the live board and the
+   quarterback ransom, the physical. Class grades need classes made two years early (asked of the
+   draft work); the ransom needs X5.
 6. The user's talks (text).
 7. The many-season check against the counted figures above.
 8. News, rumors, fan demands (`narrative`).
@@ -244,7 +368,12 @@ same talk.
 - **X3** `PlayerContract.noTradeClause?: boolean`.
 - **X4** Save: open talks, pending physicals, leaked findings.
 
-Open keys with no edit: `pickCurve`, `futurePickDiscount`, `tradeStyle` on a GM's ratings; ledger moves as free strings.
+Open keys with no edit: `pickCurve`, `futurePickDiscount`, `frontOfficeStyle` on a GM's ratings; ledger moves as free strings.
+
+- **X5 (proposed 2026-12-16, not approved):** a draft-buzz news item, so trades and the news read one
+  story of the coming draft: which prospects look like early picks (with their projected range) and
+  which teams are seen to need them. Needed by the quarterback ransom (§4c), step 5. Asks the owner's
+  typed yes when step 5 starts.
 
 ## 12. Open questions and later items
 

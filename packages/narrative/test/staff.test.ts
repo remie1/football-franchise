@@ -226,3 +226,76 @@ describe("the GM and his head coach (ADR-094 step 5)", () => {
     for (const x of s) expect(x.headline).not.toMatch(/G-|H-/);
   });
 });
+
+/**
+ * ADR-081 meeting news: a team's turn of course is a headline (a first course only when it is a
+ * rebuild); a heated meeting argument leaks at the in-season course rates; the GM's sour views of
+ * his coordinators, and theirs of him, leak with their own words (F3 a).
+ */
+describe("the end-of-season meeting in the news (ADR-081)", () => {
+  const gm = (t: TeamId) => sid(`G-${String(t)}`);
+  const WITH_GMS: StaffSeat[] = [...SEATS, ...Object.values(T).map((team) => ({ id: gm(team), team, role: "GM" as const }))];
+  const course = (when: CalendarStamp, team: TeamId, direction: "CONTEND" | "RETOOL" | "REBUILD") =>
+    at(when, { type: "TEAM_DIRECTION_SET", payload: { team, season: when.season, direction, authority: "GM" } });
+  const meeting = (when: CalendarStamp, team: TeamId, point: "WINDOW" | "HOLES", between: [StaffId, StaffId], heat: "POLITE" | "OPEN_ARGUMENT" | "RIFT") =>
+    at(when, { type: "STAFF_MEETING_HELD", payload: { meeting: { team, season: when.season, at: when, takes: [], clashes: [{ point, between, heat }] } } });
+
+  it("runs a turn to a rebuild or to contending, never a quiet turn to a retool, and a first course only when it is a rebuild", () => {
+    const y1 = offDay(1), y2: CalendarStamp = { ...offDay(1), season: y1.season + 1 };
+    const s = stories(writeNews({ ...input(sched), staff: WITH_GMS }, [
+      course(y1, T.A1!, "REBUILD"), course(y1, T.A2!, "CONTEND"), course(y1, T.B1!, "RETOOL"),
+      course(y2, T.A1!, "REBUILD"), course(y2, T.A2!, "RETOOL"), course(y2, T.B1!, "CONTEND"),
+    ])).filter((x) => x.kind === "COURSE_SET");
+    // A1: a first rebuild. A2: contend to retool, quiet. B1: retool to contend.
+    expect(s.map((x) => String(x.teams[0])).sort()).toEqual([String(T.A1), String(T.B1)].sort());
+    expect(s.find((x) => String(x.teams[0]) === String(T.A1))!.headline).toMatch(/rebuild/i);
+    for (const x of s) expect(x.headline).not.toMatch(/G-|H-/);
+  });
+
+  it("leaks a heated meeting argument at the course rates, one a team, and never a polite one", () => {
+    const count = (heat: "POLITE" | "OPEN_ARGUMENT" | "RIFT") => {
+      let leaks = 0;
+      for (let i = 0; i < 400; i++) {
+        const when: CalendarStamp = { season: 2027 + i, phase: "OFF_EVAL", week: 1, day: 1 };
+        const s = stories(writeNews({ ...input(sched, `meet-${i}`), staff: WITH_GMS }, [
+          meeting(when, T.B3!, "WINDOW", [gm(T.B3!), sid(`O-${String(T.B3)}`)], heat),
+        ]));
+        leaks += s.filter((x) => x.kind === "MEETING_LEAK").length;
+        for (const x of s) expect(x.headline).not.toMatch(/G-|O-/);
+      }
+      return leaks;
+    };
+    expect(count("POLITE")).toBe(0);
+    const open = count("OPEN_ARGUMENT"), rift = count("RIFT");
+    expect(open).toBeGreaterThan(60);
+    expect(open).toBeLessThan(140);
+    expect(rift).toBeGreaterThan(200);
+    expect(rift).toBeLessThan(280);
+    // Two heated arguments on one staff still make one story.
+    let most = 0;
+    for (let i = 0; i < 100; i++) {
+      const when: CalendarStamp = { season: 2027 + i, phase: "OFF_EVAL", week: 1, day: 1 };
+      const s = stories(writeNews({ ...input(sched, `two-${i}`), staff: WITH_GMS }, [
+        meeting(when, T.A1!, "WINDOW", [gm(T.A1!), sid(`O-${String(T.A1)}`)], "RIFT"),
+        meeting(when, T.A1!, "HOLES", [sid(`D-${String(T.A1)}`), sid(`O-${String(T.A1)}`)], "RIFT"),
+      ]));
+      most = Math.max(most, s.filter((x) => x.kind === "MEETING_LEAK").length);
+    }
+    expect(most).toBe(1);
+  });
+
+  it("words a leak between the GM and a coordinator as theirs, not the head coach's", () => {
+    const views: StaffView[] = Object.values(T).flatMap((team) => [
+      { from: gm(team), of: { staff: sid(`O-${String(team)}`) }, word: "broken" as RelationshipWord },
+      { from: sid(`D-${String(team)}`), of: { staff: gm(team) }, word: "broken" as RelationshipWord },
+    ]);
+    const events = [...seasonEvents(sched, "gm-coord"), ...seasonEvents(sched, "gm-coord-2"), ...seasonEvents(sched, "gm-coord-3")];
+    const leaks = stories(writeNews({ ...input(sched, "gm-coord"), staff: WITH_GMS, views }, events)).filter((s) => s.kind === "LEAK");
+    expect(leaks.length).toBeGreaterThan(5);
+    for (const s of leaks) {
+      expect(s.headline).not.toMatch(/head coach/i);
+      expect(s.headline).toMatch(/general manager|front office/i);
+      expect(s.headline).toMatch(/offensive coordinator|defensive coordinator/i);
+    }
+  });
+});

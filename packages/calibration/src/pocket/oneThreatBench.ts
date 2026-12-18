@@ -31,7 +31,7 @@
  * every part off. Built through `withOverlay`, never patched after; the step-6 harness plays it only
  * once step 6's gate opens (`step6.ts`), and `checkStamp` refuses a tree whose parts need a petition
  * that is out (P9 to P12 and P20 are in contracts since the step-6 lift; P21, which the unseen answer
- * needs, is not).
+ * needs, is not lifted).
  *
  * **The one-threat bench** replays captured clean-bench dropbacks with `simulatePlay` (ADR-012
  * items 1 and 2: the entry point, and the types to build its input), each call rebuilt so that

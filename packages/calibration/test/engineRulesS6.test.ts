@@ -1,5 +1,5 @@
 /**
- * ADR-089 step 6: `pocket-1.s6`, ITS PETITIONS IN (P21 ASIDE), RECORDED AT THE BUNDLE-RECORD COMMIT
+ * ADR-089 step 6: `pocket-1.s6`, ITS PETITIONS IN (P21 SINCE STEP 7'S LIFT), RECORDED AT THE BUNDLE-RECORD COMMIT
  * (`src/pocket/rules.ts`, `src/pocket/oneThreatBench.ts`; step-6 plan §1.1, §1.2's calibration
  * bullets, §3.2 K1, §10.1 item 9).
  *
@@ -24,11 +24,11 @@
  *     writes step 6's records on its stream; a test's own petitions, withheld, shut it: every tree
  *     carrying the block while any of P9 to P12 is withheld, every part off included and the
  *     recorded `pocket-1.s6` too, naming the missing ones, and the caught escape as contact while P20
- *     is; a tree with no block, under every other engine rules name, is never read. P21 is out in
- *     this build (the owner answered "Seen for now"), so the unseen answer is refused by name, here,
- *     through the engine's barrel with its own words, and in `runOneGame` before any play.
+ *     is; a tree with no block, under every other engine rules name, is never read. P21 turned true
+ *     at step 7's lift, so the unseen answer plays (through the engine's barrel and `runOneGame`);
+ *     a test that withholds P21 sees it refused by name, here.
  *  7. The flags: calibration's six (P9 to P12, P20, P21) are the engine's, each declared once as a
- *     literal: P9 to P12 and P20 true, P21 false; the gate's reading of them (`step6PetitionsOut`).
+ *     literal, all true since the lift; the gate's reading of them (`step6PetitionsOut`).
  *  8. K9: the deadline pick's run margin is the filed inequality's at urgency 0 alone (1), and the
  *     same inequality at urgency 0 to 3 gives the filed Δ (10).
  *  9. The clean bench: `cleanBenchTunablesS6(parts)` is E9's tree plus the block, stamped
@@ -159,12 +159,8 @@ const P20_WORDS =
   "the caught escape as contact (pocket.outs.caughtAsContact) is refused before any game until petition P20 is in contracts: " +
   "its QB_HIT's contactSeconds is the time the escape caught him, a reading QB_HIT.contactSeconds' doc does not list yet (ADR-089 step 6)";
 const P21_WORDS =
-  "pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused before any game until petition P21 is in contracts: " +
-  "QB_HIT.seen is true on every contact before ADR-089 step 7 until its doc allows a catch from a block to be unseen";
-/** The engine's words for the same refusal (its `step6Gate`). */
-const ENGINE_P21_WORDS =
-  "pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused until petition P21 is in contracts: " +
-  "QB_HIT.seen is true on every contact before ADR-089 step 7 until its doc allows a catch from a block to be unseen";
+  "pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused before any game until petition P21 is lifted: " +
+  "its QB_HIT.seen false on a catch from a block is P21's doc text";
 /** The four petitions the block waits on, withheld: a test's own set, to see the joint gate refuse. */
 const WITHHELD = { P9: false, P10: false, P11: false, P12: false } as const;
 /** The bundle at the unseen answer, every other option recommended. */
@@ -202,19 +198,19 @@ describe("step 6's name (plan §1.1): stamped since K1, in ENGINE_RULES since th
     expect(isStampedRules(POCKET_1_S6_RULES)).toBe(true);
     expect(isStep6Rules(POCKET_1_S6_RULES)).toBe(true);
     expect(isEngineRules(POCKET_1_S6_RULES)).toBe(true);
-    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s6"]);
+    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s6", "pocket-1.s7"]);
+    // Step 7's name is stamped since step 7's calibration commit (step-7 plan §3.2, K1) and in ENGINE_RULES since its bundle-record commit; 5b's alone is not.
     expect([...STAMPED_RULES]).toEqual([...ENGINE_RULES, "pocket-1.s5b"]);
     for (const name of STAMPED_RULES) expect(isStep6Rules(name), name).toBe(name === POCKET_1_S6_RULES);
     expect(isStep5Rules(POCKET_1_S6_RULES)).toBe(false);
     expect(pocketStepOf(POCKET_1_S6_RULES)).toBe(6);
     expect(readsStep6Facts(POCKET_1_S6_RULES)).toBe(true);
     expect(readsStep4Facts(POCKET_1_S6_RULES)).toBe(true);
-    for (const name of ENGINE_RULES) expect(readsStep6Facts(name), name).toBe(name === POCKET_1_S6_RULES);
+    for (const name of ENGINE_RULES) expect(readsStep6Facts(name), name).toBe(name === POCKET_1_S6_RULES || name === "pocket-1.s7");
     expect(stampedRulesNamed(POCKET_1_S6_RULES, "w")).toBe(POCKET_1_S6_RULES);
     expect(engineRulesNamed(POCKET_1_S6_RULES, "season --engine-rules")).toBe(POCKET_1_S6_RULES);
-    expect(() => engineRulesNamed("pocket-1.s7", "season --engine-rules")).toThrow(
-      'season --engine-rules: engine rules "pocket-1.s7" are not in this build, which has legacy, pocket-1.s1, pocket-1.s2, pocket-1.s3, pocket-1.s4, pocket-1.s5a, pocket-1.s6 (ADR-089 §9)',
-    );
+    // Step 7's name joined ENGINE_RULES at its own bundle-record commit.
+    expect(engineRulesNamed("pocket-1.s7", "season --engine-rules")).toBe("pocket-1.s7");
   });
 
   it("rulesTunables builds it at its recorded digest (K24); on records without it (the seam) the name is refused, as before that commit", () => {
@@ -388,12 +384,13 @@ describe("the bundle (plan §1.1): F5's tree plus the outs block, at its own dig
     expect(rulesTunables("legacy")).toBe(DEFAULT_TUNABLES);
     for (const name of ENGINE_RULES.filter((n) => n !== "legacy")) {
       const t = rulesTunables(name);
-      expect("outs" in t.pocket, name).toBe(name === POCKET_1_S6_RULES);
+      expect("outs" in t.pocket, name).toBe(name === POCKET_1_S6_RULES || name === "pocket-1.s7");
       expect(t.engineRules?.overlayDigest, name).toBe(engineRulesDigestOf(name));
     }
     expect([...STEP6_BLOCKS]).toEqual(["pocket.outs"]);
-    expect([...POCKET_BLOCKS].slice(-1)).toEqual([...STEP6_BLOCKS]);
-    expect([...POCKET_BLOCKS].slice(-2, -1)).toEqual([...STEP5_BLOCKS]);
+    // Step 7's two blocks (step-7 plan §1.2) follow step 6's one.
+    expect([...POCKET_BLOCKS].slice(-3, -2)).toEqual([...STEP6_BLOCKS]);
+    expect([...POCKET_BLOCKS].slice(-4, -3)).toEqual([...STEP5_BLOCKS]);
   });
 });
 
@@ -527,7 +524,7 @@ describe("the block's dials (plan §1.2): refused here first, and by the engine,
   }, 180_000);
 });
 
-describe("the gate (plan §1.2, §10.1; guardian-2.md): open since P9 to P12 and P20 are in contracts, P21 aside", () => {
+describe("the gate (plan §1.2, §10.1; guardian-2.md): open since P9 to P12 and P20 are lifted, and P21 since step 7's lift", () => {
   it("checkStamp passes every tree carrying the block under the seen answer; withheld, it refuses every one, every part off included, naming the missing ones", () => {
     for (const t of [step6Bundle(), step6Bundle(outsBlockOf([])), cleanBenchTunablesS6(OUTS_PARTS)]) {
       expect(checkStamp(t, POCKET_1_S6_RULES, "runBatch"), t.engineRules!.overlayDigest).toBe(t);
@@ -546,23 +543,28 @@ describe("the gate (plan §1.2, §10.1; guardian-2.md): open since P9 to P12 and
     const noContact = step6Bundle(outsBlockOf(OUTS_PARTS.filter((p) => p !== "caughtAsContact")));
     expect(step6Refusal(noContact, { P20: false })).toBeUndefined();
     expect(checkStamp(noContact, POCKET_1_S6_RULES, "w", { P20: false })).toBe(noContact);
-    // P21 gates the unseen answer alone, and it is out in this build: SEEN plays, UNSEEN is refused by name.
+    // P21 gates the unseen answer alone; it is in since step 7's lift, so both answers play, and a
+    // test that withholds it sees the unseen answer refused by name.
     const unseen = unseenBundle();
-    expect(step6Refusal(unseen)).toBe(P21_WORDS);
-    expect(() => checkStamp(unseen, POCKET_1_S6_RULES, "w")).toThrow(`w: ${P21_WORDS}`);
-    expect(step6Refusal(s6)).toBeUndefined();
+    expect(step6Refusal(unseen)).toBeUndefined();
+    expect(step6Refusal(unseen, { P21: false })).toBe(P21_WORDS);
+    expect(() => checkStamp(unseen, POCKET_1_S6_RULES, "w", { P21: false })).toThrow(`w: ${P21_WORDS}`);
+    expect(step6Refusal(s6, { P21: false })).toBeUndefined();
+    expect(checkStamp(unseen, POCKET_1_S6_RULES, "w")).toBe(unseen);
     expect(checkStamp(unseen, POCKET_1_S6_RULES, "w", STEP6_PETITIONS_GRANTED)).toBe(unseen);
-    // Every option builds and passes with every petition granted, and with the build's flags every
-    // option but the unseen answer passes.
+    // Every option builds and passes, and with P21 withheld every option but the unseen answer passes.
     for (const o of everyOutsOptions()) {
       const t = step6Bundle(outsBlockOf(OUTS_PARTS, o));
       expect(checkStamp(t, POCKET_1_S6_RULES, "w", STEP6_PETITIONS_GRANTED), JSON.stringify(o)).toBe(t);
-      if (o.seen === "UNSEEN_IF_UNREGISTERED") expect(() => checkStamp(t, POCKET_1_S6_RULES, "w"), JSON.stringify(o)).toThrow(`w: ${P21_WORDS}`);
-      else expect(checkStamp(t, POCKET_1_S6_RULES, "w"), JSON.stringify(o)).toBe(t);
+      expect(checkStamp(t, POCKET_1_S6_RULES, "w"), JSON.stringify(o)).toBe(t);
+      if (o.seen === "UNSEEN_IF_UNREGISTERED") expect(() => checkStamp(t, POCKET_1_S6_RULES, "w", { P21: false }), JSON.stringify(o)).toThrow(`w: ${P21_WORDS}`);
+      else expect(checkStamp(t, POCKET_1_S6_RULES, "w", { P21: false }), JSON.stringify(o)).toBe(t);
     }
     // A tree with no outs block is never read by the gate, under any other name; the recorded
     // pocket-1.s6 carries the block, so the withheld four shut it, naming them.
-    for (const name of ENGINE_RULES.filter((n) => n !== POCKET_1_S6_RULES)) expect(step6Refusal(rulesTunables(name), WITHHELD), name).toBeUndefined();
+    for (const name of ENGINE_RULES.filter((n) => n !== POCKET_1_S6_RULES && n !== "pocket-1.s7")) expect(step6Refusal(rulesTunables(name), WITHHELD), name).toBeUndefined();
+    // pocket-1.s7 (recorded) carries step 6's outs block too, so the withheld four shut it as they shut pocket-1.s6.
+    expect(step6Refusal(rulesTunables("pocket-1.s7"), WITHHELD)).toBe(gateWords("P9, P10, P11, P12"));
     expect(step6Refusal(rulesTunables(POCKET_1_S6_RULES), WITHHELD)).toBe(gateWords("P9, P10, P11, P12"));
     expect(step6Refusal(rulesTunables(POCKET_1_S6_RULES))).toBeUndefined();
   });
@@ -582,20 +584,18 @@ describe("the gate (plan §1.2, §10.1; guardian-2.md): open since P9 to P12 and
     expect(events.some((e) => e.type === "CHECK" && e.payload.checkKind === "scramble_drill")).toBe(true);
   }, 60_000);
 
-  it("the engine plays the bundle through its barrel, and refuses the unseen answer with its own words; runOneGame refuses it before any play", () => {
+  it("the engine plays the bundle through its barrel at either answer, and so does runOneGame (P21 is in)", () => {
     expect(() => playThroughEngine(step6Bundle())).not.toThrow();
-    const e = thrown(() => playThroughEngine(unseenBundle()));
-    expect(e.name).toBe("PocketRulesError");
-    expect(e.message).toBe(`@ff/engine: ${ENGINE_P21_WORDS}`);
+    expect(() => playThroughEngine(unseenBundle())).not.toThrow();
     const index = indexLeague(buildFlatLeague({ teams: 2 }));
     const [home, away] = index.teamIds();
     const fixture = buildFixtures(index, { kind: "SYNTHETIC_PAIR", home: home!, away: away!, games: 1, season: 2024 })[0]!;
     const game = (tunables: Tunables) => runOneGame({ built: buildFixture(index, fixture), seed: "adr-089:s6-stamp", tendencies: FROZEN_TENDENCIES, fourthDown: FROZEN_FOURTH_DOWN, tunables });
-    expect(() => game(unseenBundle())).toThrow(`runOneGame: ${P21_WORDS}`);
+    expect(() => game(unseenBundle())).not.toThrow();
   }, 60_000);
 });
 
-describe("the flags (plan §1.2; guardian-2.md): calibration's six are the engine's, P9 to P12 and P20 true, P21 false", () => {
+describe("the flags (plan §1.2; guardian-2.md): calibration's six are the engine's, all true (P21 since step 7's lift)", () => {
   const ours: Readonly<Record<(typeof STEP6_PETITION_NAMES)[number], boolean>> = {
     P9: P9_IN_CONTRACTS,
     P10: P10_IN_CONTRACTS,
@@ -604,8 +604,8 @@ describe("the flags (plan §1.2; guardian-2.md): calibration's six are the engin
     P20: P20_IN_CONTRACTS,
     P21: P21_IN_CONTRACTS,
   };
-  /** The build's state: the owner's typed yes put P9 to P12 and P20 in contracts; P21 was never asked ("Seen for now"). */
-  const BUILD: Readonly<Record<(typeof STEP6_PETITION_NAMES)[number], boolean>> = { P9: true, P10: true, P11: true, P12: true, P20: true, P21: false };
+  /** The build's state: the owner's typed yes put P9 to P12 and P20 in contracts; P21's text is in contracts since 3dfccc1 and its flag turned true at step 7's lift. */
+  const BUILD: Readonly<Record<(typeof STEP6_PETITION_NAMES)[number], boolean>> = { P9: true, P10: true, P11: true, P12: true, P20: true, P21: true };
 
   it("each is declared once as a literal, here and in the engine, and they agree (the lift turned P9 to P12 and P20 true together)", () => {
     const engineSource = readFileSync(fileURLToPath(new URL("../../engine/src/sim/pocketRules.ts", import.meta.url)), "utf8");
@@ -617,7 +617,7 @@ describe("the flags (plan §1.2; guardian-2.md): calibration's six are the engin
       expect(declared(ownSource), `calibration declares ${name}_IN_CONTRACTS once, as a literal`).toHaveLength(1);
       expect(ours[name], `calibration's ${name}_IN_CONTRACTS (src/pocket/rules.ts) differs from the engine's (sim/pocketRules.ts)`).toBe(declared(engineSource)[0] === "true");
       expect(String(ours[name])).toBe(declared(ownSource)[0]);
-      // The build's state, not a rule: P9 to P12 and P20 in contracts, P21 not.
+      // The build's state, not a rule: all six lifted.
       expect(ours[name], name).toBe(BUILD[name]);
     }
   });
@@ -626,7 +626,7 @@ describe("the flags (plan §1.2; guardian-2.md): calibration's six are the engin
     expect(step6PetitionsUnder()).toEqual(ours);
     expect(step6PetitionsUnder()).toEqual(BUILD);
     expect(step6PetitionsUnder({ P12: false })).toEqual({ ...ours, P12: false });
-    expect(step6PetitionsUnder({ P21: true })).toEqual(STEP6_PETITIONS_GRANTED);
+    expect(step6PetitionsUnder({ P21: false })).toEqual({ ...ours, P21: false });
     expect(step6PetitionsUnder(STEP6_PETITIONS_GRANTED)).toEqual(STEP6_PETITIONS_GRANTED);
     expect(Object.isFrozen(step6PetitionsUnder())).toBe(true);
     expect(step6PetitionsIn()).toBe(true);
@@ -636,15 +636,17 @@ describe("the flags (plan §1.2; guardian-2.md): calibration's six are the engin
     for (const name of ["P20", "P21"] as const) expect(step6PetitionsIn({ ...STEP6_PETITIONS_GRANTED, [name]: false }), name).toBe(true);
   });
 
-  it("the step-6 gate reads them: nothing it waits on is out under the seen answer, P21 under the unseen one", () => {
+  it("the step-6 gate reads them: nothing it waits on is out under either answer; withheld, P21 is out under the unseen one alone", () => {
     expect([...STEP6_PETITIONS]).toEqual(["P9", "P10", "P11", "P12", "P20"]);
     expect(STEP6_UNSEEN_PETITION).toBe("P21");
     expect(step6PetitionsOut()).toEqual([]);
     expect(step6PetitionsOut("SEEN")).toEqual([]);
-    expect(step6PetitionsOut("UNSEEN_IF_UNREGISTERED")).toEqual(["P21"]);
+    expect(step6PetitionsOut("UNSEEN_IF_UNREGISTERED")).toEqual([]);
+    expect(step6PetitionsOut("UNSEEN_IF_UNREGISTERED", { P21: false })).toEqual(["P21"]);
+    expect(step6PetitionsOut("SEEN", { P21: false })).toEqual([]);
     expect(step6PetitionsOut("UNSEEN_IF_UNREGISTERED", STEP6_PETITIONS_GRANTED)).toEqual([]);
     expect(step6PetitionsOut(undefined, { P20: false })).toEqual(["P20"]);
-    expect(step6PetitionsOut("UNSEEN_IF_UNREGISTERED", { ...WITHHELD, P20: false })).toEqual(["P9", "P10", "P11", "P12", "P20", "P21"]);
+    expect(step6PetitionsOut("UNSEEN_IF_UNREGISTERED", { ...WITHHELD, P20: false, P21: false })).toEqual(["P9", "P10", "P11", "P12", "P20", "P21"]);
     expect(step6PetitionsOut("SEEN", WITHHELD)).toEqual(["P9", "P10", "P11", "P12"]);
   });
 });
