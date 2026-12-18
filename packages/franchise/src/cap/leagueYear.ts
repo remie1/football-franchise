@@ -1000,6 +1000,31 @@ function getUnderCap(
   };
   const saving = (c: PlayerContract, r: ReturnType<typeof releasePlayer>) =>
     capNumber(c.years.find((y) => y.season === year)!) - r.charges.filter((x) => x.season === year).reduce((s, x) => s + x.amount, 0);
+  /**
+   * What each cut would save under the count `room` reads, from the book as it stands. With every deal
+   * counted (the season), his cap number less his charges this year (`saving`). With the top-51 count
+   * (the offseason), the change in that count: a man outside the 51 highest numbers saves nothing (his
+   * cut only adds his dead money) and one inside lets the next man's number in. Read as his cap number,
+   * a team over the cap after the draft cut man after man outside the 51 with no room gained, 35 in one
+   * walk (ADR-085, "Fix: offseason cuts count what they save under the top-51 count").
+   */
+  const cutSavings = (): ((c: PlayerContract, i: number, r: ReturnType<typeof releasePlayer>) => number) => {
+    if (!top51) return (c, _i, r) => saving(c, r);
+    // The team's own deals and charges: the rest of the book cannot change its count.
+    const own = book.contracts.flatMap((c, j) => (c.team === t.id ? [j] : []));
+    const dead = book.dead.filter((d) => d.team === t.id);
+    const count = (contracts: readonly PlayerContract[], charges: readonly DeadMoneyCharge[]) =>
+      teamCapTotal(t.id, year, contracts, charges, { top51, at: ctx.day }).total;
+    const now = count(own.map((j) => book.contracts[j]!), dead);
+    return (_c, i, r) => {
+      const trial = own.map((j) => book.contracts[j]!);
+      const k = own.indexOf(i);
+      trial[k] = r.contract;
+      // Every other deal he holds with the team ends with this one, as a release does (`releaseRest`).
+      const more = releaseRest(trial, k, ctx.day);
+      return now - count(trial, [...dead, ...r.charges, ...more]);
+    };
+  };
   const want = newYear?.want ?? 0;
   if (newYear) {
     // Cap casualties: veterans past their prime paid far more than the market would pay them now. A
@@ -1033,11 +1058,12 @@ function getUnderCap(
   let over = -room();
   while (over > 0) {
     const at = countAt();
+    const saves = cutSavings();
     const candidates = live().map(({ c, i }) => ({ c, i, p: byId.get(String(c.player)) }))
       .filter((x): x is { c: PlayerContract; i: number; p: PlayerState } => x.p !== undefined && spare(x.p, at))
       .map(({ c, i, p }) => {
         const r = releasePlayer(c, ctx.day);
-        return { i, p, r, saves: saving(c, r), worth: Math.max(1, grade(p) - 40) * CUT_WORTH[p.bio.position] };
+        return { i, p, r, saves: saves(c, i, r), worth: Math.max(1, grade(p) - 40) * CUT_WORTH[p.bio.position] };
       }).filter((x) => x.saves > 0).sort((a, b) => b.saves / b.worth - a.saves / a.worth);
     const cut = candidates[0];
     if (!cut) break;
