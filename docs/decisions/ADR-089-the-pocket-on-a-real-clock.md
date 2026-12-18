@@ -4969,3 +4969,79 @@ R1 to R7 (2026-12-16, `6c32ffe`), J2 and J3 (`6e00dc0`), R8 to R10 (2026-12-17, 
 9. **The entry was revised before any arm read it (the Orchestrator's reading, CHOSEN).** AM-22 was first committed at `5cf4537` with the first Q1 ruling, then revised in place at `29fcbf5` (Q1, after the 12:40:33Z ruling) and `cd77e47` (the cards' words, which the first text had paraphrased, and the 03:14:14Z tap, which it had left out). `amendments.ts` says a filed entry is never edited; its checks protect each step's view once that step's arms have read it, and no arm had read AM-22 (5b's first pass started at `cd77e47`), so the entry was corrected rather than superseded, as AM-14 was corrected at `465c938`, `e2175cd` and `cd2b855` before step 6's play of record (K.10). The first texts' digests (`fnv1a:2f3c17d2`, then `fnv1a:7e245221` for the file) are in those commits. The overrule is the owner's: a new entry in AM-22's place would change no play.
 
 AM-22 holds the owner's four taps and two typed yeses; Q2 and O2 to O9 are shown.
+
+## Appendix M: the step-5b record
+
+*Appended at the relocated step 5b's first-pass record, after Appendix L and its L.9. Lines 1 to 4,971 of this file are unchanged (line 4,971 is L.9's last line), and lines 1 to 2,018 are still pinned by `C0_DIGEST` (`fnv1a:b175b420`). `pocketBands.test.ts` allows this heading after L from its record's commit (`93e26dc`). The record is `packages/calibration/reports/adr-089-step5b.first-pass.json` (`STEP5B_FIRST_PASS_FILE`, format `adr-089-step5b-first-pass/v1`, sha256 `02dc537f35c262033d557f86cb63b63831cd64f2a2f5b9c1b2682b4a6a954534`), the bins of all 30 arm-sets and the selection as the twin reads it, with its report beside it (`adr-089-step5b.first-pass.md`, sha256 `6291cc4ac1da76c0256ce52ee8666ee52de4852836e0af342442875e4392060f`); both are byte for byte the grade's output and final from that commit, and `STEP5B_RECORDS_FINAL` stays false (the step is stopped, not finished). Labels as in L's preamble.*
+
+### M.1 What ran
+
+- **The faulted first run, kept.** Started 2026-12-18 about 15:30Z at `cd77e47` (fingerprint `975223e2e3c8303f`, a clean tree, three shards). Shard 2 stopped in N10 set 2 on a build fault: "a sidestep against p:t:25:DT0, who has no live threat" (`g:2024:w6:t:27@t:25`, play 1, tick 4). On shape L the contact site offered a SIDESTEP against a man whom the same tick's line battle had reset, from an arrival list built before the reset. A build fault stops with nothing committed (AM-22). Its 26 cached arm-sets stay in `data-cache/pocket-step5b/975223e2e3c8303f/` and are read by nothing.
+- **The fix, `7230231`** (engine, shape L only): the contact site's sidestep needs the man's live threat (`pocketSidestepL.test.ts`). A sweep of N10 to N14 on both leagues and both seed sets met no other throw, and no pin moved (MEASURED).
+- **The pass of record.** All 30 arm-sets (N1 to N14, JF's tree at each grid clock, and JF re-played; flat league 496 games and generated league 272 games a set; seed sets 1 and 2) on three shards at `7230231` (fingerprint `193fb0727fa53829`), 2026-12-18 17:09Z to about 18:15Z, then graded once from the cache. The S points equal the faulted run's (N1 sets 1 and 2 and N2 set 1 compared, fingerprint and time fields aside; MEASURED).
+
+### M.2 The proofs
+
+- **Faults:** none. JF re-played equals its step-7 record on that record's own keys on both sets (10 keys each); N5's streams equal JF's (AM-18); every bin's new-count attempts equal the physical curve's (MEASURED).
+- **R-1:** `--step 5b --digests` in two processes at once, byte-identical (12,179 bytes each; about 9 minutes) (MEASURED).
+- **R-7, the twin:** `--step 5b --reselect` from the filed words agrees with the record: winner L:R=8, the step stopped, pressured and hit separated; bin counts identical on 15 points, both curves, both sets; no two scorable points within 1e-9 on set 1 (MEASURED).
+
+### M.3 The selection (the new count, AM-18's union; generated league, seed set 1 deciding)
+
+| point | clock | loss, set 1 | loss, set 2 |
+|---|---|---:|---:|
+| N1 | S theta 7 | 0.2218 | 0.2150 |
+| N2 | S theta 8 | 0.2490 | 0.2361 |
+| N3 | S theta 9 | 0.2511 | 0.2517 |
+| N4 | S theta 10 | 0.2763 | 0.2655 |
+| N5 | S theta 11 (JF) | 0.2667 | 0.3060 |
+| N6 | S theta 12 | 0.2721 | 0.3062 |
+| N7 | S theta 13 | 0.3102 | 0.3239 |
+| N8 | S theta 14 | 0.3397 | 0.3440 |
+| N9 | S theta 15 | 0.3528 | 0.3460 |
+| N10 | L R 4 | 0.2444 | 0.3158 |
+| N11 | L R 5 | 0.1989 | 0.2580 |
+| N12 | L R 6 | 0.1488 | 0.1987 |
+| N13 | L R 7 | 0.0888 | 0.1086 |
+| N14 | L R 8 | **0.0813** | 0.1029 |
+
+- **The winner is L:R=8 (N14).** Within twice their own spread of the best (printed, deciding nothing): L:R=5, 6 and 7. Printed beside and deciding nothing: the flat league's new count would pick L:R=5, the physical count S:theta=9, the hit curve S:theta=13. M7 by looks, not re-fit: N14's early share 0.894 (gen set 1).
+- **A shape-L point wins, so the step stops after the first pass** (AM-10 `ifL`, ADR:476): the winner is not restamped, and F0, G1 and G2 do not run.
+- **The winner sits at the grid's edge.** L's loss falls with R at every step, 0.2444 at R = 4 to 0.0813 at R = 8 (set 2 0.3158 to 0.1029), so a clock slower than the grid holds might fit the new count better still (INFERRED; nothing past R = 8 was played).
+- **On L the physical count is high.** At N14 the pocket is worse than CLEAN on 38.2 / 79.5 / 90.8 / 90.5 / 91.1 / 83.1 / 43.1% of attempts by release bin (loss 0.2825 against 0.067 to 0.087 at the S points): under question 1's Today a BLOCKER_BEATEN report floors PRESSURE, and on L 49% of reps report GAINING or BEATEN at some tick (S: 0.5%). The new count reads the QB's reactions, hits and sacks, so it does not see this.
+
+### M.4 What goes back to the owner (AM-10 `ifL`: questions 1, 3 and 16, with the per-rusher must-act effect)
+
+Measured on N14's plays as information (no engine edit; nothing committed or graded): Heels and Past only are revision 1's patch sets (`arms.ts` `HEELS`, `PAST_ONLY`) on N14's tree, their overlay digests re-stamped, not filed; "Past him" is engine code with no switch, so its gap is counted, not played. The Orchestrator's working folder holds the tables and scripts (`l-questions/measure.md`). Generated league, seed set 1; flat and set 2 read the same way.
+
+| row | Today (N14) | Heels | Past only | N5 (JF) | real |
+|---|---:|---:|---:|---:|---:|
+| worse than CLEAN, per 100 dropbacks | 65.27 | 32.18 | 23.94 | 21.79 | 30.17 (charted, retired as a grade) |
+| the same at 2.5-3.0 s / 3.0-3.5 s, % | 90.8 / 90.5 | 64.1 / 70.0 | 40.0 / 43.3 | 29.4 / 30.9 | 24.6 / 27.9 |
+| physical-count loss, sets 1 / 2 | 0.2825 / 0.2893 | 0.1775 / 0.1799 | 0.0790 / 0.0780 | 0.0711 / 0.0950 | |
+| new-count loss, sets 1 / 2 | 0.0813 / 0.1029 | 0.1770 / 0.1595 | 0.1798 / 0.1507 | 0.2667 / 0.3060 | |
+| sacks per 100 dropbacks | 2.96 | 3.72 | 4.23 | 4.37 | 6.56 |
+| hit or sack per pressured dropback (physical), % | 12.3 | 26.6 | 38.1 | 40.8 | 48.8 |
+| completion per aimed throw, % | 39.42 | 42.29 | 43.07 | 43.36 | 67.5 |
+| interceptions per aimed throw, % | 7.26 | 6.90 | 6.79 | 7.17 | 2.35 |
+
+- **Question 1.** The new count's pooled level hardly moves (19.0 / 19.5 / 19.7), and L stays under S's best point (0.2218 / 0.2150) under every answer, by about 0.04 to 0.06 under Heels and Past only. Heels and Past only were played at R = 8, the point picked under Today.
+- **The per-rusher must-act effect (§4.3).** On Today's streams the old rule (the counter's COLLAPSING with the nearest threat more than 0.5 s away) forces earlier than per-rusher must act on 6.70 per 100 replayed dropbacks, 6.08 per 100 of all (set 2 7.54 and 6.83), 30.7% of the old rule's forced decisions (set 2 32.7%; flat 11.7%), against about 3% first-order at step 0's filing; under Heels 1.67 (set 2 2.10), under Past only exactly 0 (the counter cannot reach COLLAPSING without a live threat). A floor: the replay counts every threat as registered and skips the 9% of dropbacks with a touched free runner.
+- **Question 16.** On L 99.92% of won reps report BLOCKER_BEATEN before RUSHER_WINS_REP (67.5% of them POWER). A PUSH rep as the approach card defines it on L (POWER, latent margin 1 to 14, BEATEN first) almost never happens: 5 on the generated league set 1 (0.06% of won reps), against 269 PUSH reps (5.1%) on N5's same games. On L a rep wins only when its scaled margin reaches RUSHER_WINS_REP's 15, so a rep in the push range wins only on a large jitter, at any R (INFERRED from the clock's rule).
+- **Question 3.** A live won-rep threat while the published status reads CLEAN: 1 in 562 dropbacks under Today, 1 in 179 under Heels, 1 in 40 under Past only, against N5's 1 in 40 and S's filed 1 in 27; PUSH reps 0 such ticks on every column.
+- **Asked** 2026-12-18 at 19:06:25Z to 19:06:29Z by three cards and a doc for the owner (`The gradual block clock won: three questions`), with the Orchestrator's recommendations: question 1 Once the block breaks (Past only); question 16 Yes, build it, a bull rush that reaches the QB on L; question 3 keep Follows. The cards' words are kept with the answers (M.6).
+- **The timing re-check (information, after the cards).** Heels and Past only re-played at N10 to N13 on both leagues and both seed sets with the same patch sets (scripts, logs and tables in the working folder's `l-questions/recheck/`). On the deciding set the new count's loss still falls with R and is least at R = 8 under both: Heels 0.3078 / 0.2464 / 0.2173 / 0.1817 / 0.1770 at R = 4 to 8 (set 2 0.3017 / 0.2695 / 0.2019 / 0.1515 / 0.1595, least at R = 7), Past only 0.3138 / 0.2413 / 0.2286 / 0.2161 / 0.1798 (set 2 0.3038 / 0.2708 / 0.2037 / 0.1805 / 0.1507). At R = 8 both stay under S's best point (0.2218 / 0.2150), so the choice of clock stands under any answer, and R = 8 is again the grid's edge (MEASURED).
+
+### M.5 What follows the answers (as filed, ADR:4220 item 4)
+
+- **P2r and P3r** (ADR:1231-1232), each on its own typed yes: P2r removes `"pass_rush_beat"`, P3r reverts P3. If the owner says yes to a bull rush that reaches the QB on L, P3r's text is drafted against that answer (the push's words written for L in place of a plain revert) and shown before it is asked.
+- **The pin conflict of deleting the S path** (ADR-089:432), which now holds `pocket-1.s6`'s and `pocket-1.s7`'s pins as well. The interim side of the second grading is read before any S path is deleted.
+- **Steps 6 and 7 are built again on L and graded again before step 8a.** Their S builds keep their names and pins, so their records replay.
+- **Proposed to the owner in the doc (the Orchestrator's, shown):** if a bull rush on L is chosen, the L points N10 to N14 are played again with it before anything reads R = 8; without it, M.4's re-check already shows R = 8 under either new answer.
+
+### M.6 The Orchestrator's readings (each CHOSEN, shown)
+
+- **R11.** The faulted run is replaced by a whole re-play at the fix, neither graded nor merged with the pass of record; its cache is kept and read by nothing, as L.1's faulted run was.
+- **R12.** The return package reads the new count's loss, the physical count by release bin and the game rows together. The new count barely moves across question 1's answers, while the physical count, which sets accuracy and the read penalty, moves about threefold; this is why the recommendation for question 1 is Past only.
+- **R13.** Question 16's card offered two answers on L: Yes, build it (the filed Yes, which on L needs a new piece, since the clock alone almost never lets a rep in the push range win) and Leave it out (the filed Pressure only or No, which on L differ only through question 1's answer). Question 3's card kept its three filed answers.
+- **R14.** The re-check of M.4's last item is information: it re-picks nothing.
