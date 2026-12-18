@@ -445,6 +445,7 @@ function sideCheckStep(unfilled: NonNullable<PlayerStepsConfig["unfilled"]>, con
       if (playing.size === 0) return undefined;
       const signed = emergencySignings(people, ctx.day, unfilled, {
         seed: ctx.seed, playing, rules: ctx.rules, ...(config.cap ? { cap: config.cap } : {}),
+        ...(config.medicalRead ? { medicalRead: config.medicalRead } : {}),
         ...(config.lowestPrice ? { lowestPrice: config.lowestPrice } : {}),
       });
       if (signed.events.length === 0) return undefined;
