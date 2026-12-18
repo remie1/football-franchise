@@ -338,8 +338,10 @@ first (Implied scope).
 
 One reading of the room per team and per group each week, built by the storylines thread from
 personality, leadership, the coach's edge and the user's choices. It reads neutral (0) until
-personality is built, so nothing changes before then. Whichever thread petitions contracts first
-names it (§9, G3).
+personality is built, so nothing changes before then. The storylines thread's ADR-102 step 1 (pull
+request #143, merge pending) names it: `LOCKER_ROOM_READ`, a team's room and each group's reading,
+-100 to 100 with 0 neutral, once a team a week in the season; no event, or a missing group, reads 0
+(§9, G3).
 
 ### 6.2 What it changes: only focus and discipline
 
@@ -355,7 +357,8 @@ names it (§9, G3).
 - **A united room** works the other way, smaller. Belief never adds speed or strength.
 - **Players against an assistant:** his unit's reading drops, so his unit plays sloppier: a real cost
   on the storylines thread's "the players want your coordinator fired" card, whichever way the user
-  chooses.
+  chooses. Backing him costs only the room: the president never fires a coordinator the head coach
+  backs (the owner's Q6 b in the storylines thread, 2026-12-18).
 
 ### 6.3 The loop
 
@@ -393,10 +396,15 @@ them; it changes none of their rules.
   with 0 neutral. Absent = today.
 - **G2** the familiarity record in saves (franchise-owned): each man's grasp of his current system,
   and pair levels by job. Absent = everyone neutral.
-- **G3** the room reading (§6.1): one number per team and per group a week, 0 neutral. If the
-  storylines thread petitions it first, its name and shape stand.
+- **G3** the room reading (§6.1): taken by ADR-102 step 1 (pull request #143) as
+  `LOCKER_ROOM_READ { team; room; groups: Partial<Record<PositionGroup, number>> }`, each reading
+  -100 to 100 with 0 neutral. This note only reads it; no edit of its own.
 - **G4** a learning rating for every player in the attribute registry (the next schema version),
-  read by franchise's familiarity growth (§5.3).
+  read by franchise's familiarity growth (§5.3). Every player must carry every active rating (ADR-079
+  Q3, held by `generate.test.ts`, `rate.test.ts` and `standinPocketFeelFile.test.ts`), so the build
+  step draws it for every made-up man and writes it into the committed stand-in league file in the
+  same change. Schema version 6 is free today; if ADR-102's player ratings land first they take 6 and
+  this takes 7.
 - **G5** each team's stadium: a made-up name, its build and its base noise (§4.4), on the team or in
   the league file, whichever the build step finds smaller; the stand-in importer fills it from §4.4.
 - **No edit expected** for the schedule's game days (Q5 a): `CalendarStamp` already carries the day,
@@ -447,5 +455,5 @@ Q1 to Q4 came from the plan doc and Q5 from this note.
 
 ## 13. Decision
 
-Q1 to Q5 are answered (§12). Pending the owner's approval of this design. Contracts edits G1 to G5
-wait for their build steps and the owner's typed yes.
+Q1 to Q5 are answered (§12). Pending the owner's approval of this design. Contracts edits G1, G2, G4
+and G5 wait for their build steps and the owner's typed yes; G3 is ADR-102's.
