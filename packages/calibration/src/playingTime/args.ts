@@ -8,6 +8,8 @@ export interface Args {
   readonly arm: CareerArm;
   readonly aging: AgingSwitches;
   readonly report: boolean;
+  /** ADR-097 step 1: play with the weekly snap plan computed, or read the records that did. */
+  readonly snapSharing: boolean;
   readonly seed?: string;
   readonly seeds?: readonly string[];
   readonly set: "tune" | "grade";
@@ -16,7 +18,7 @@ export interface Args {
 
 export function parse(argv: readonly string[]): Args {
   let league: string | undefined, seed: string | undefined, set: string | undefined, index: number | undefined;
-  let arm = "both", seasons = 6, report = false, out = "reports/playing-time";
+  let arm = "both", seasons = 6, report = false, snapSharing = false, out = "reports/playing-time";
   let seeds: string[] | undefined;
   const agingFlags: AgingFlags = {};
   for (let i = 0; i < argv.length; i++) {
@@ -35,6 +37,7 @@ export function parse(argv: readonly string[]): Args {
     else if (arg === "--arm") arm = next();
     else if (arg === "--seasons") seasons = Number(next());
     else if (arg === "--report") report = true;
+    else if (arg === "--snap-sharing") snapSharing = true;
     else if (arg === "--seeds") seeds = next().split(",").filter(Boolean);
     else if (arg === "--out") out = next();
     else throw new SyntaxError(`unknown argument ${arg}`);
@@ -45,7 +48,7 @@ export function parse(argv: readonly string[]): Args {
   if (set !== undefined && set !== "tune" && set !== "grade") throw new SyntaxError("--seed-set is tune or grade");
   const aging = settleAging(agingFlags);
   assertRulesAct(aging, { development: true, injuries: arm !== "development" }, `the ${arm} arm`);
-  const base = { league, seasons, arm, aging, report, set: (set ?? "tune") as "tune" | "grade", out };
+  const base = { league, seasons, arm, aging, report, snapSharing, set: (set ?? "tune") as "tune" | "grade", out };
   if (report) {
     if (seed !== undefined || index !== undefined) throw new SyntaxError("--report reads cached seeds: name them with --seed-set or --seeds a,b");
     return { ...base, ...(seeds ? { seeds } : {}) };

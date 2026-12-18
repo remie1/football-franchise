@@ -18,7 +18,7 @@ import {
 } from "@ff/contracts";
 import { writeNews, createNewsDesk } from "../src/news/desk.js";
 import { applyResults, type Records } from "../src/news/records.js";
-import { createStoryRoom, MAX_LIVE, STAGE_LINES, COACH_HEAT, type StoryRoom } from "../src/stories/room.js";
+import { createStoryRoom, CAPPED, MAX_LIVE, STAGE_LINES, COACH_HEAT, type StoryRoom } from "../src/stories/room.js";
 import { ALL, EMPTY, LEAGUE, T, day, game, input, schedule, seasonEvents } from "./fixtures.js";
 
 const sid = (s: string) => s as StaffId;
@@ -247,12 +247,14 @@ describe("the desk runs the storylines (S1)", () => {
     expect(run()).toBe(run());
   });
 
-  it("changes nothing for a desk with no head coaches or GMs (the news as before)", () => {
+  it("opens no storyline about the people in charge for a desk with no head coaches or GMs, only the teams' own", () => {
     const events = seasonEvents(sched, "plain");
     const desk = createNewsDesk(input(sched, "plain"));
     for (const e of events) desk.take(e);
     desk.finish();
-    expect(desk.storylineChanges()).toEqual([]);
+    // Step 2: a rivalry is the teams' own, so it needs no seats.
+    const templates = new Set(desk.storylineChanges().map((c) => c.event.payload.storyline.template));
+    for (const t of templates) expect(CAPPED.has(t)).toBe(false);
     expect(writeNews(input(sched, "plain"), events).flatMap((e) => e.stories).length).toBeGreaterThan(0);
   });
 });

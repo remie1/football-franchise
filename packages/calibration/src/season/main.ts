@@ -100,7 +100,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { compareStamps, DEFAULT_LEAGUE_RULES, isTruthLayerEvent, stampToString, type CalendarStamp } from "@ff/contracts";
+import { compareStamps, DEFAULT_LEAGUE_RULES, isTruthLayerEvent, stampToString, type CalendarStamp, type StaffState } from "@ff/contracts";
 import { buildLeague, buildStaff, makeSave, readSave } from "@ff/franchise";
 import { createNewsDesk, formatEdition } from "@ff/narrative";
 import { CALLER_VERSIONS, DEFAULT_CALLER_VERSION, type CallerVersion } from "../caller/anticipate.js";
@@ -109,6 +109,8 @@ import { pastInjuriesLine, readStandInFile } from "./standInLeague.js";
 import { agingLabel, readAgingFlag, seasonAging, seasonPlayers, type AgingFlags } from "./agingFlags.js";
 import { checkStamp, engineRulesDigestOf, LEGACY_RULES, rulesTunables } from "../pocket/rules.js";
 import { savePlayedWith, seasonOutStamp, seasonRules } from "./stamp.js";
+import { seasonHistory } from "./history.js";
+import { readPastSeasons } from "./pastSeasons.js";
 
 function parse(argv: readonly string[]) {
   let seed: string | undefined;
@@ -262,12 +264,26 @@ const season = loaded?.save.calendar.season
 const staff = loaded ? loaded.staff : { world: buildStaff(base, { firstSeason: season, ...(players ? { lineups: true } : {}) }).world };
 // ADR-084: the news desk's coaching beat starts from who sits where and how the staffs feel today.
 const SEATED = new Set(["HEAD_COACH", "OC", "DC", "STC", "GM"]); // ADR-094 step 5: the GM sits on the beat
+// ADR-100 step 2: with the season he took his seat (his current job's first season), for END_OF_AN_ERA.
+const seatSince = (s: StaffState) => s.career.find((j) => j.lastSeason === undefined && j.team === s.teamId && j.role === s.role)?.firstSeason;
 const coaching = staff ? {
   seats: staff.world.staff
     .filter((s) => s.teamId !== undefined && s.retiredAfter === undefined && SEATED.has(s.role))
-    .map((s) => ({ id: s.id, team: s.teamId!, role: s.role })),
+    .map((s) => {
+      const since = seatSince(s);
+      return { id: s.id, team: s.teamId!, role: s.role, ...(since === undefined ? {} : { since }) };
+    }),
   views: (staff.relationships ?? []).map((v) => ({ from: v.from, of: v.of, score: v.score })),
 } : undefined;
+// ADR-100 §12: a new stand-in league playing its file's season starts with the real past `standin-seasons`
+// wrote beside the file, when there is one; ADR-100 S2: a loaded save carries on with the seasons it kept.
+const past = loaded === undefined && standIn !== undefined && args.leagueFile !== undefined && season === standIn.season
+  ? readPastSeasons(fromCaller(args.leagueFile), standIn.season, standIn.league.teams.map((t) => t.id))
+  : undefined;
+if (past?.path !== undefined && past.seasons.length > 0) {
+  console.log(`Past seasons: ${past.seasons.length}, ${past.seasons[0]!.season}-${past.seasons.at(-1)!.season}, the real league's (ADR-100 §12)`);
+}
+const kept = loaded?.save.history?.seasons ?? past?.seasons ?? [];
 let desk: Desk | undefined;
 const printNews = (editions: ReturnType<Desk["take"]>) => {
   for (const e of editions) {
@@ -299,11 +315,17 @@ const { league, rated, run } = runRealSeason({
   } } : {}),
   // A legacy season passes nothing, as before; any other plays its bundle in every game.
   ...(engineRules === LEGACY_RULES ? {} : { game: { tunables: gameTunables } }),
+  // ADR-100 S2: a save made after this season's champion was decided sends its kept record again.
+  ...(kept.length > 0 ? { recorded: kept } : {}),
   onEvent: (envelope, schedule) => {
     if (isTruthLayerEvent(envelope.event)) return; // true ratings never reach the news (ADR-087 §7)
     // ADR-100 S1: the storylines a loaded save kept carry on.
     const storylines = loaded?.save.world.narrativeState?.storylines;
-    desk ??= createNewsDesk({ seed, structure: base.structure, teams: base.teams, schedule, ...(coaching ? { staff: coaching.seats, views: coaching.views } : {}), ...(storylines ? { storylines } : {}) });
+    desk ??= createNewsDesk({
+      seed, structure: base.structure, teams: base.teams, schedule, ...(coaching ? { staff: coaching.seats, views: coaching.views } : {}), ...(storylines ? { storylines } : {}),
+      // ADR-100 S2: the league's past seasons, for droughts, dynasties and what each team was expected to win.
+      ...(kept.length > 0 ? { seasons: kept } : {}),
+    });
     printNews(desk.take(envelope));
   },
 });
@@ -342,6 +364,8 @@ if (args.save) {
     ...(run.officiating ? { officiating: run.officiating } : {}),
     // ADR-100 S1: the news desk's storylines, live and ended, so the next season's carry on.
     ...(desk ? { storylines: desk.storylines() } : {}),
+    // ADR-100 S2: the league's finished seasons, this one's too once its champion is decided.
+    seasons: seasonHistory(kept, run.events),
   });
   writeFileSync(path, JSON.stringify(save, listTraits, 2));
   console.log(`Saved ${path}`);
