@@ -8,7 +8,11 @@ import {
 } from "../src/playingTime/measure.js";
 import { parse } from "../src/playingTime/args.js";
 import { buildReport, renderMarkdown } from "../src/playingTime/report.js";
-import { playingTimeWatcher, recordRows, seasonsOfRecord } from "../src/playingTime/sim.js";
+import { PLAYING_TIME_RECORD_VERSION, playingTimePath, playingTimeWatcher, readPlayingTimeRecord, recordRows, seasonsOfRecord } from "../src/playingTime/sim.js";
+import { addPlanBlock, emptyPlanData, lookUp, measurePlan, namedMen, planSeasons, quantile, type PlanLine, type TeamPlan } from "../src/playingTime/plan.js";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { CapCheckDayGames } from "../src/season/capCheck.js";
 import type { SeasonPeople } from "../src/season/realSeason.js";
 
@@ -218,5 +222,128 @@ describe("the command line", () => {
     expect(() => parse(["--league", "x.json"])).toThrow(/--seed/);
     expect(() => parse(["--report"])).toThrow(/--league/);
     expect(() => parse(["--league", "x.json", "--report", "--seed", "a"])).toThrow(/cached/);
+  });
+  it("--snap-sharing is a flag on runs and on reports, off by default", () => {
+    expect(parse(["--league", "x.json", "--seed", "a"]).snapSharing).toBe(false);
+    expect(parse(["--league", "x.json", "--seed", "a", "--snap-sharing"]).snapSharing).toBe(true);
+    expect(parse(["--league", "x.json", "--report", "--snap-sharing", "--seeds", "a,b"])).toMatchObject({ snapSharing: true, seeds: ["a", "b"] });
+  });
+});
+
+const plan = (entries: Record<string, { player: string; share: number; situations?: string[] }[]>): TeamPlan => entries as unknown as TeamPlan;
+
+describe("the plan lookup", () => {
+  const p = plan({
+    WR: [{ player: "w1", share: 0.9 }, { player: "w2", share: 0.8, situations: ["PASSING_DOWN"] }],
+    TE: [{ player: "t1", share: 1 }, { player: "w2", share: 0.2 }],
+  });
+  it("prefers the spot of his listed position, else any spot he appears in, else absent", () => {
+    expect(lookUp(p, "w2", "WR")).toEqual({ share: 0.8, named: true });
+    expect(lookUp(p, "w2", "TE")).toEqual({ share: 0.2, named: true });
+    expect(lookUp(p, "w2", "RB")).toEqual({ share: 0.8, named: true });
+    expect(lookUp(p, "t1", "TE")).toEqual({ share: 1, named: false });
+    expect(lookUp(p, "zz", "QB")).toEqual({ share: null, named: false });
+  });
+  it("names each situational man once", () => {
+    expect([...namedMen(p)]).toEqual(["w2"]);
+  });
+});
+
+describe("the plan aggregates, on a tiny hand-made set", () => {
+  // Season 2020, team AAA, two games. Each game: the QB (a starter) plays 60 of 60 offense snaps; the OL starter "ol" plays 60 and 40.
+  // The preview is per man: his own snaps times his own planned share (1 when in no entry).
+  const lines: GameLine[] = [];
+  for (const g of ["g1", "g2"]) {
+    lines.push(line({ gameId: g, player: "qb", offense: 60 }));
+    lines.push(line({ gameId: g, player: "ol", offense: g === "g1" ? 60 : 40 }));
+    for (let i = 0; i < 9; i++) lines.push(line({ gameId: g, player: `x${i}`, offense: 60 }));
+  }
+  const planLines: PlanLine[] = [
+    { season: 2020, gameId: "g1", team: "AAA", player: "qb", share: 1, named: false },
+    { season: 2020, gameId: "g2", team: "AAA", player: "qb", share: 1, named: false },
+    { season: 2020, gameId: "g1", team: "AAA", player: "ol", share: 0.9, named: false },
+    { season: 2020, gameId: "g2", team: "AAA", player: "ol", share: null, named: true },
+  ];
+  const sides = new Map([[2020, new Map([["qb", { team: "AAA", side: "offense" as const }], ["ol", { team: "AAA", side: "offense" as const }]])]]);
+  const bySeason = planSeasons(lines, planLines, sides);
+  it("counts games, listed games, planned sums and the follow-the-plan sums", () => {
+    expect(bySeason.get(2020)!.get("qb")).toEqual({ games: 2, listed: 2, shareSum: 2, followed: 120, busiest: 120, named: 0 });
+    // ol: g1 plays 60 x 0.9; g2 in no entry counts share 1 in the preview (40 snaps) and is left out of the mean.
+    expect(bySeason.get(2020)!.get("ol")).toEqual({ games: 2, listed: 1, shareSum: 0.9, followed: 54 + 40, busiest: 120, named: 1 });
+  });
+  it("measures the cells: mean planned share, the preview beside today's, planned trims, contact", () => {
+    const seasons: Seasons = new Map([[2020, new Map<string, PlayerSeason>([
+      ["qb", { team: "AAA", side: "offense", share: 1, games: 1, perGame: 1, group: "QB", age: 26 }],
+      ["ol", { team: "AAA", side: "offense", share: 0.8, games: 1, perGame: 0.8, group: "OL", age: 31 }],
+    ])]]);
+    const data = emptyPlanData();
+    addPlanBlock(data, {
+      columns: [], rows: [[2020, "qb", 2, 2, 2, 120, 120, 0], [2020, "ol", 2, 1, 0.9, 94, 120, 1]],
+      teamWeeks: [[2020, 4]], named: [[2020, "OL", 2], [2020, "WR", 1]], contact: [[2020, "qb", 100], [2020, "ol", 300]],
+    });
+    const m = measurePlan(seasons, data);
+    expect(m.byBand["25-27"].planned).toBeCloseTo(1);
+    expect(m.byBand["30-32"].planned).toBeCloseTo(0.9);
+    expect(m.byBand["30-32"].followed).toBeCloseTo(94 / 120);
+    expect(m.byBand["30-32"].today).toBeCloseTo(0.8);
+    expect(m.byBand["30-32"].unlisted).toBeCloseTo(0.5);
+    expect(m.byBand["30-32"]).toMatchObject({ healthy: 1, trimmed: 1 });
+    expect(m.byBand["25-27"]).toMatchObject({ healthy: 1, trimmed: 0 });
+    expect(m.namedPerTeamWeek["OL"]).toBeCloseTo(0.5);
+    expect(m.namedPerTeamWeek["All"]).toBeCloseTo(0.75);
+    expect(m.contact["All"]).toMatchObject({ n: 2, median: 200 });
+    expect(m.contact["OL"]).toMatchObject({ n: 1, median: 300, p90: 300 });
+  });
+  it("quantile interpolates", () => {
+    expect(quantile([1, 2, 3, 4, 5], 0.5)).toBe(3);
+    expect(quantile([0, 10], 0.9)).toBeCloseTo(9);
+    expect(quantile([], 0.5)).toBeNull();
+  });
+});
+
+describe("the watcher with a plan", () => {
+  const player = (id: string, position: string) => ({ bio: { id, position, age: 26 } });
+  const memory = (contact: number) => ({
+    snapPlans: { H: { QB: [{ player: "p1", share: 0.95, situations: ["PASSING_DOWN"] }] } },
+    snapPlanContact: { season: 2026, contact: { p1: contact } },
+  });
+  const people = (m?: unknown) => ({ players: [player("p1", "QB"), player("p2", "LT")], teams: [], ...(m === undefined ? {} : { playerMemory: m }) }) as unknown as SeasonPeople;
+  const g = (gameId: string, report: unknown[]) => [{ game: { gameId, kind: "REGULAR", home: "H", away: "V" }, extras: { participation: report } }] as unknown as CapCheckDayGames;
+  const rep = (p: string, offense: number) => ({ player: p, team: "H", snaps: { offense, defense: 0, special: 0 } });
+  const day = { season: 2026, phase: "REGULAR_SEASON", week: 1, day: 1 } as never;
+  it("keeps nothing without a plan (a run with snap sharing off)", () => {
+    const w = playingTimeWatcher();
+    w.onDay(2026, day, people(), g("g1", [rep("p1", 60)]));
+    expect(w.plan()).toBeUndefined();
+  });
+  it("keeps planned shares, named men per team-week and the last contact tally", () => {
+    const w = playingTimeWatcher();
+    w.onDay(2026, day, people(memory(10)), g("g1", [rep("p1", 66), rep("p2", 66)]));
+    w.onDay(2026, day, people(memory(25)), []);
+    const b = w.plan()!;
+    expect(b.rows).toEqual([[2026, "p1", 1, 1, 0.95, 66 * 0.95, 66, 1], [2026, "p2", 1, 0, 0, 66, 66, 0]]);
+    expect(b.teamWeeks).toEqual([[2026, 1]]);
+    expect(b.named).toEqual([[2026, "QB", 1]]);
+    expect(b.contact).toEqual([[2026, "p1", 25]]);
+  });
+});
+
+describe("records of version 1 and 2", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pt-"));
+  const write = (name: string, version: number) => {
+    const path = join(dir, name);
+    writeFileSync(path, JSON.stringify({ version, fingerprint: "fp", rows: [] }));
+    return path;
+  };
+  it("reads version 1 (no plan) and the current version; refuses another and another build", () => {
+    expect(PLAYING_TIME_RECORD_VERSION).toBe(2);
+    expect(readPlayingTimeRecord(write("a.json", 1), "fp").version).toBe(1);
+    expect(readPlayingTimeRecord(write("b.json", 2), "fp").version).toBe(2);
+    expect(() => readPlayingTimeRecord(write("c.json", 3), "fp")).toThrow(/version 3/);
+    expect(() => readPlayingTimeRecord(write("d.json", 2), "other")).toThrow(/build/);
+  });
+  it("keeps snap-sharing records under their own name", () => {
+    expect(playingTimePath("/c", "both", "s", 6)).toBe("/c/both-s-6.json");
+    expect(playingTimePath("/c", "both", "s", 6, true)).toBe("/c/both-share-s-6.json");
   });
 });

@@ -139,6 +139,8 @@ export interface PlayerSwitches extends AgingSwitches {
   readonly injuries?: boolean;
   /** ADR-094 §9: each computer head coach's read of his hopes moves his lineup (on by default; `false` turns it off). */
   readonly lineupHopes?: boolean;
+  /** ADR-097 step 1: the players' steps work out each team's weekly snap plan and keep it in the memory. Nothing in the game reads it. Absent or false: none. */
+  readonly snapSharing?: boolean;
 }
 
 /** The aging options of these switches, to hand on; empty at the defaults (so nothing new is passed). */

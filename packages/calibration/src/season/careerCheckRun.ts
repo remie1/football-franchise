@@ -178,6 +178,7 @@ export const CAREER_FINGERPRINT_LEAVES_OUT: readonly string[] = [
   "packages/calibration/src/playingTime/main.ts",
   "packages/calibration/src/playingTime/measure.ts",
   "packages/calibration/src/playingTime/real.ts",
+  "packages/calibration/src/playingTime/plan.ts",
   "packages/calibration/src/playingTime/report.ts",
   "packages/calibration/src/playingTime/sim.ts",
 ];
