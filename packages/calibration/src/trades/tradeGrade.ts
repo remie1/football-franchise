@@ -13,7 +13,10 @@
  * its GM's style is over 50 and traditional when under. Per seed, the gap is the analytic teams' mean
  * less the traditional teams', averaged over the two runs, so a team's own strength counts on both
  * sides; the seeds' gaps give the mean gap and its standard error. Balanced means the mean gap lies
- * within two standard errors of zero (CHOSEN), on wins, playoff places, cap used and dead money.
+ * within two standard errors of zero (CHOSEN), on wins, playoff places, cap used, dead money and the
+ * value each side gave and got in trades (picks on the Market curve, men at the real market's price
+ * for one man, `manMarketValue`). Beside the gaps, how many seasons each side won more games a team,
+ * and its longest such stretch, so each style's winning stretches show.
  */
 import type { TradeDealLine, TradeSeasonLine, TradeWindow } from "./tradeLines.js";
 
@@ -66,6 +69,11 @@ export const REAL_TRADES = {
    * 2026-12-16, 128 trades with a deal found, ADR-095's provenance).
    */
   oneManPrice: { under4: 0.0025, from4to10: 0.01, over10: 0.085 },
+  /**
+   * The same trades' price as a fit (ADR-095's provenance, R2 0.38): log of the picks' Market value =
+   * -4.55 + 27.3 x his deal's share of the cap - 0.03 x years left - 0.061 x age.
+   */
+  oneManFit: { intercept: -4.55, apyShare: 27.3, yearsLeft: -0.03, age: -0.061 },
   /** Picks-only trades: the typical miss of the two sides' Market values (the curve's fit, 338 trades). */
   pickForPickMiss: 0.10,
 } as const;
@@ -191,6 +199,37 @@ export function pickForPickMisses(l: TradeSeasonLine): number[] {
   });
 }
 
+/** A traded man at the real market's price for one man alone (`REAL_TRADES.oneManFit`), pick 1 = 1. */
+export function manMarketValue(m: { apyShare: number; yearsLeft: number; age: number }): number {
+  const f = REAL_TRADES.oneManFit;
+  return Math.exp(f.intercept + f.apyShare * m.apyShare + f.yearsLeft * m.yearsLeft + f.age * m.age);
+}
+
+/**
+ * What a team got less what it gave in a season's trades, pick 1 = 1: picks on the Market curve as
+ * the real count values them (`pickMarketValue`), men at the real one-man price (`manMarketValue`).
+ * Over the league it sums to zero; a style's mean shows whether it gets the better of the other.
+ */
+export function tradeValueNet(l: TradeSeasonLine, team: string): number {
+  const draft = draftOf(l);
+  let net = 0;
+  for (const d of l.deals) {
+    if (!d.teams.includes(team)) continue;
+    const next = afterDraft(d) ? draft + 1 : draft;
+    for (const p of d.picks) {
+      const v = pickMarketValue(p, next);
+      if (p.to === team) net += v;
+      if (p.from === team) net -= v;
+    }
+    for (const m of d.men) {
+      const v = manMarketValue(m);
+      if (m.to === team) net += v;
+      if (m.from === team) net -= v;
+    }
+  }
+  return net;
+}
+
 // --- the grade ------------------------------------------------------------------------------------
 
 export interface MeasureRow {
@@ -211,6 +250,15 @@ export interface StyleRow {
   readonly balanced: boolean;
 }
 
+/** Seasons each side won more games a team, over every seed played both ways, and each side's longest such stretch. */
+export interface StyleStretches {
+  readonly seasons: number;
+  readonly analytic: number;
+  readonly traditional: number;
+  readonly longestAnalytic: number;
+  readonly longestTraditional: number;
+}
+
 export interface TradeGrade {
   readonly seeds: string[];
   readonly seasons: number;
@@ -224,6 +272,7 @@ export interface TradeGrade {
   readonly health: { readonly lowestRoster: number; readonly overCapShare: number; readonly deadShare: number };
   readonly league: { readonly winSd: number; readonly carryOver: number; readonly baseline?: { readonly winSd: number; readonly carryOver: number; readonly lowestRoster: number; readonly deadShare: number } };
   readonly styles?: StyleRow[];
+  readonly stretches?: StyleStretches;
 }
 
 function measure(name: string, per: readonly number[], real?: RealRange | number): MeasureRow {
@@ -261,11 +310,12 @@ function shape(bySeed: ReadonlyMap<string, readonly TradeSeasonLine[]>) {
  * less the traditional-leaning ones', in each run, averaged over the two.
  */
 export function styleRows(drawn: ReadonlyMap<string, readonly TradeSeasonLine[]>, flipped: ReadonlyMap<string, readonly TradeSeasonLine[]>): StyleRow[] {
-  const measures: [string, (t: TradeSeasonLine["teams"][number]) => number][] = [
+  const measures: [string, (t: TradeSeasonLine["teams"][number], l: TradeSeasonLine) => number][] = [
     ["wins a season", (t) => t.wins + t.ties / 2],
     ["playoff places a season", (t) => (t.playoffs ? 1 : 0)],
     ["cap used next year (share of the cap)", (t) => t.capUsed],
     ["dead money next year (share of the cap)", (t) => t.dead],
+    ["trade value got less given a season (pick 1 = 1)", (t, l) => tradeValueNet(l, t.team)],
   ];
   const seeds = [...drawn.keys()].filter((s) => flipped.has(s));
   return measures.map(([name, f]) => {
@@ -274,7 +324,7 @@ export function styleRows(drawn: ReadonlyMap<string, readonly TradeSeasonLine[]>
         const an: number[] = [], tr: number[] = [];
         for (const l of lines) for (const t of l.teams) {
           if (t.style === undefined || t.style === 50) continue;
-          (t.style > 50 ? an : tr).push(f(t));
+          (t.style > 50 ? an : tr).push(f(t, l));
         }
         return mean(an) - mean(tr);
       };
@@ -283,6 +333,33 @@ export function styleRows(drawn: ReadonlyMap<string, readonly TradeSeasonLine[]>
     const gap = mean(gaps), se = sd(gaps) / Math.sqrt(gaps.length);
     return { name, gap, se, seeds: gaps.length, balanced: gaps.length >= 2 && Math.abs(gap) <= 2 * se };
   });
+}
+
+/**
+ * Each season of each seed's two runs: which side won more games a team (the analytic-leaning teams'
+ * mean against the traditional-leaning ones'), counted, with each side's longest run of such seasons.
+ */
+export function styleStretches(drawn: ReadonlyMap<string, readonly TradeSeasonLine[]>, flipped: ReadonlyMap<string, readonly TradeSeasonLine[]>): StyleStretches {
+  let seasons = 0, analytic = 0, traditional = 0, longestAnalytic = 0, longestTraditional = 0;
+  for (const s of [...drawn.keys()].filter((x) => flipped.has(x))) {
+    for (const lines of [drawn.get(s)!, flipped.get(s)!]) {
+      let runA = 0, runT = 0;
+      for (const l of lines) {
+        const an: number[] = [], tr: number[] = [];
+        for (const t of l.teams) if (t.style !== undefined && t.style !== 50) (t.style > 50 ? an : tr).push(t.wins + t.ties / 2);
+        if (an.length === 0 || tr.length === 0) continue;
+        seasons++;
+        const gap = mean(an) - mean(tr);
+        runA = gap > 0 ? runA + 1 : 0;
+        runT = gap < 0 ? runT + 1 : 0;
+        if (gap > 0) analytic++;
+        if (gap < 0) traditional++;
+        longestAnalytic = Math.max(longestAnalytic, runA);
+        longestTraditional = Math.max(longestTraditional, runT);
+      }
+    }
+  }
+  return { seasons, analytic, traditional, longestAnalytic, longestTraditional };
 }
 
 export interface GradeInput {
@@ -351,7 +428,7 @@ export function gradeTradeCheck(input: GradeInput): TradeGrade {
       deadShare: s.deadShare,
     },
     league: { winSd: s.winSd, carryOver: s.carryOver, ...(base ? { baseline: base } : {}) },
-    ...(input.flipped ? { styles: styleRows(input.drawn, input.flipped) } : {}),
+    ...(input.flipped ? { styles: styleRows(input.drawn, input.flipped), stretches: styleStretches(input.drawn, input.flipped) } : {}),
   };
 }
 
@@ -388,6 +465,11 @@ export function renderTradeGrade(g: TradeGrade, meta: { readonly label: string; 
       "| Measure | Gap | Standard error | Seeds | Balanced |", "|---|---|---|---|---|");
     for (const r of g.styles) out.push(`| ${r.name} | ${f3(r.gap)} | ${f3(r.se)} | ${r.seeds} | ${r.balanced ? "yes" : "no"} |`);
     out.push("");
+  }
+  if (g.stretches) {
+    const t = g.stretches;
+    out.push(`Seasons each side won more games a team: analytic ${t.analytic}, traditional ${t.traditional}, of ${t.seasons} (both runs of each seed); ` +
+      `longest stretch analytic ${t.longestAnalytic} seasons, traditional ${t.longestTraditional}.`, "");
   }
   return out.join("\n");
 }

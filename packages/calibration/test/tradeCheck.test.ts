@@ -11,7 +11,8 @@ import { buildLeague } from "@ff/franchise";
 import type { SeasonPeople } from "../src/season/realSeason.js";
 import { TRADE_LINE_VERSION, gmOfRecord, leagueYearOf, tradeSeasonLine, windowOf, type TradeSeasonLine } from "../src/trades/tradeLines.js";
 import {
-  REAL_TRADES, gradeTradeCheck, marketCurve, oneManPrices, pickForPickMisses, pickMarketValue, renderTradeGrade, seasonCounts, styleRows,
+  REAL_TRADES, gradeTradeCheck, manMarketValue, marketCurve, oneManPrices, pickForPickMisses, pickMarketValue, renderTradeGrade, seasonCounts,
+  styleRows, styleStretches, tradeValueNet,
 } from "../src/trades/tradeGrade.js";
 
 const at = (phase: CalendarStamp["phase"], week: number, day: number): CalendarStamp => ({ season: 2026, phase, week, day });
@@ -198,6 +199,25 @@ describe("what a line counts", () => {
   });
 });
 
+describe("what each side got in a season's trades", () => {
+  it("prices a man at the real market's price for one man and sums each team's picks and men got less given", () => {
+    const f = REAL_TRADES.oneManFit;
+    expect(manMarketValue({ apyShare: 0.1, yearsLeft: 2, age: 28 })).toBeCloseTo(Math.exp(f.intercept + f.apyShare * 0.1 + f.yearsLeft * 2 + f.age * 28), 12);
+    // A bigger deal is worth more, an older man less.
+    expect(manMarketValue({ apyShare: 0.1, yearsLeft: 2, age: 28 })).toBeGreaterThan(manMarketValue({ apyShare: 0.02, yearsLeft: 2, age: 28 }));
+    expect(manMarketValue({ apyShare: 0.1, yearsLeft: 2, age: 32 })).toBeLessThan(manMarketValue({ apyShare: 0.1, yearsLeft: 2, age: 28 }));
+    const nets = [A, B, C].map((t) => tradeValueNet(line, String(t)));
+    // Every piece one team gives another gets: the league's sum is nothing.
+    expect(nets.reduce((x, y) => x + y, 0)).toBeCloseTo(0, 12);
+    // C: b1 in at the deadline for its first-rounder (number 20, made) and next year's second; A's
+    // first-rounder (number 3) in for C's next first in the spring.
+    const [b1] = line.deals[0]!.men;
+    const cNet = manMarketValue(b1!) - marketCurve(20) - marketCurve(48) * 0.43 + marketCurve(3) - marketCurve(16) * 0.43;
+    expect(nets[2]).toBeCloseTo(cNet, 12);
+    expect(tradeValueNet(line, "nobody")).toBe(0);
+  });
+});
+
 /** A season's line where each team wins `wins(team, style)` and every other measure is plain. */
 function seasonLine(season: number, styles: Record<string, number>, wins: (team: string, style: number) => number): TradeSeasonLine {
   return {
@@ -235,6 +255,34 @@ describe("the style comparison (ADR-095 §3.3)", () => {
     const wins = rows.find((r) => r.name === "wins a season")!;
     expect(wins.gap).toBeCloseTo(1, 10);
     expect(wins.balanced).toBe(false);
+  });
+
+  it("weighs the value each side gave and got in trades", () => {
+    // Every season the analytic GM's team sells a man to the traditional one for a first-rounder.
+    const withDeal = (l: TradeSeasonLine, seller: string, buyer: string): TradeSeasonLine => ({
+      ...l, deals: [{
+        at: DEADLINE, window: "season", teams: [seller, buyer],
+        men: [{ player: "m", from: seller, to: buyer, position: "WR", age: 30, apyShare: 0.01, yearsLeft: 1, overall: 70 }],
+        picks: [{ draft: l.season + 1, round: 1, originalTeam: buyer, kind: "REGULAR", from: buyer, to: seller }],
+      }],
+    });
+    const plain = (team: string) => strength[team]!;
+    const rows = styleRows(
+      new Map(seeds.map((s, i) => [s, [withDeal(seasonLine(2026, drawnStyles, (t) => plain(t) + 0.1 * i), "T1", "T3")]])),
+      new Map(seeds.map((s, i) => [s, [withDeal(seasonLine(2026, flippedStyles, (t) => plain(t) - 0.1 * i), "T3", "T1")]])),
+    );
+    const value = rows.find((r) => r.name.startsWith("trade value"))!;
+    expect(value.gap).toBeGreaterThan(0);
+    expect(value.balanced).toBe(false);
+  });
+
+  it("counts the seasons each side won more games a team and its longest stretch", () => {
+    // Analytic ahead in 2026 and 2027, behind in 2028, in both runs of two seeds.
+    const ahead = (season: number) => (season < 2028 ? 1 : -1);
+    const run = (styles: Record<string, number>) => [2026, 2027, 2028].map((y) => seasonLine(y, styles, (_t, st) => 8 + (st > 50 ? ahead(y) : 0)));
+    const two = ["s1", "s2"];
+    const t = styleStretches(new Map(two.map((s) => [s, run(drawnStyles)])), new Map(two.map((s) => [s, run(flippedStyles)])));
+    expect(t).toEqual({ seasons: 12, analytic: 8, traditional: 4, longestAnalytic: 2, longestTraditional: 1 });
   });
 });
 
