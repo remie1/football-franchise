@@ -1729,7 +1729,7 @@ describe("AM-14: step 6's mirror check, a paired noise rule (M5-P), filed before
     // The note ended the file until FL1, at line 4,795; it ends as it did, with K.11 after it.
     expect(appended.endsWith("and questions 5 and 6 of the 2026-11-26 addendum.\n")).toBe(true);
     expect(adr.split("\n")[4794]).toBe(appended.trim());
-    // Step 7's records, each once and in order; Appendix L, step 7's own record, is the only section after Appendix K and follows K.17's last line, which is line 4,892 (K.13's until FL2, K.15's until FL3, K.17's until Appendix L).
+    // Step 7's records, each once and in order; Appendix L, step 7's own record, is the first section after Appendix K and follows K.17's last line, which is line 4,892 (K.13's until FL2, K.15's until FL3, K.17's until Appendix L).
     let at = k11At;
     for (const h of STEP7_RECORD_HEADINGS) {
       expect(adr.split(`\n${h}\n`).length, h).toBe(2);
@@ -1739,7 +1739,12 @@ describe("AM-14: step 6's mirror check, a paired noise rule (M5-P), filed before
     const k17Last = "AM-21 holds the owner's typed yes for the second half and two answers; the guess on the tick and the rest are shown.";
     const lAt = adr.indexOf("\n## ", kAt + 1);
     expect(adr.slice(lAt)).toMatch(/^\n## Appendix L: the step-7 record\n/);
-    expect(adr.indexOf("\n## ", lAt + 1)).toBe(-1);
+    // After Appendix L the only section allowed is Appendix M (the step-5b record), once, and nothing after it.
+    const mHeading = "\n## Appendix M: the step-5b record\n";
+    const mAt = adr.indexOf("\n## ", lAt + 1);
+    expect(adr.slice(mAt)).toMatch(/^\n## Appendix M: the step-5b record\n/);
+    expect(adr.split(mHeading)).toHaveLength(2);
+    expect(adr.indexOf("\n## ", mAt + 1)).toBe(-1);
     expect(adr.split(`\n${k17Last}\n\n## Appendix L: the step-7 record\n`)).toHaveLength(2);
     expect(adr.split(k17Last)).toHaveLength(2);
     expect(adr.split("\n")[4891]).toBe(k17Last);
