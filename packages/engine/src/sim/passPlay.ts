@@ -132,6 +132,7 @@ import {
   slideDelaySeconds,
   slideOpen,
   slideOwedAtCreation,
+  slideOwedBeforeFirstWin,
   slideSooner,
   stepUpDelayed,
   stepUpDelaySeconds,
@@ -2884,12 +2885,19 @@ export function simulatePassPlayWith(
             if (book !== undefined) book.delayed(before, m.threat);
             publishThreat(m.threat, "DELAYED");
             retireIfBeyondClock(m);
-          } else if (slideOwedAtCreation(off.approach, tick, m.beat?.tick)) {
+          } else if (
+            rules.kind === "L"
+              ? slideOwedBeforeFirstWin(off.approach, m.wonApproach !== undefined)
+              : slideOwedAtCreation(off.approach, tick, m.beat?.tick)
+          ) {
             // Before his beat (the slide's tick before his beat tick, `m.beat`): the push DELAYED is
             // served when his threat is created (`serveSlideOwed`). At or after his beat with no live
             // threat (retired at its creation, or reset on this tick), the slide owes him nothing: it
             // reaches no man it cannot delay (plan §2.5; ADR:832; the side review's readings-2; the
-            // rule is `slideOwedAtCreation`'s, R10's slide-1).
+            // rule is `slideOwedAtCreation`'s, R10's slide-1). On shape L there is no beat tick: the
+            // push DELAYED is owed iff he has never had a threat in the play (`wonApproach` is set at
+            // his first win, and a reset or a retired threat leaves it set), `slideOwedBeforeFirstWin`
+            // (`l-design.md` 2.2). If he never wins, `slidePending` is never served and nothing is written.
             slidePending.set(String(m.rusher.bio.id), seconds);
           }
         }

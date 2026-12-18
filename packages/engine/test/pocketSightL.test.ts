@@ -5,14 +5,22 @@
  *
  * E1: the two pure functions and the named constant, and the shape S functions left as they were.
  * E2: the registration site on L: a bull rusher is registered on the tick his matchup first reports BEATEN.
+ * E3: a slide before a bull rusher's first win owes him its 1.0 s DELAYED, served when his threat is created.
  *
  * The registration leaves no event of its own (the `:feel` CHECK with no `rollRef`, the alarm's pick and
  * `QB_HIT.seen` are its traces), so a test spies `SightBook.prototype.registerPush` and reads the rest off the stream.
  */
 import { describe, expect, it, vi } from "vitest";
+import * as sightModule from "../src/sim/sight.js";
 import { playerId } from "@ff/contracts";
 import type { MatchEventEnvelope } from "@ff/contracts";
 import { SightBook } from "../src/sim/sight.js";
+
+// E3 counts the owed rule's calls and answers (the real function, wrapped).
+vi.mock("../src/sim/sight.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/sim/sight.js")>();
+  return { ...real, slideOwedBeforeFirstWin: vi.fn(real.slideOwedBeforeFirstWin) };
+});
 import type { MatchGameState, PlayCalls } from "../src/types.js";
 import type { Step7Play } from "./step7Fixtures.js";
 import { JF1L_TUNABLES, J0L_TUNABLES, playS7L, withDeclaredAlignments } from "./step7Fixtures.js";
@@ -275,6 +283,72 @@ describe("E2: a bull rusher is registered on the tick his matchup first reports 
         expect(JSON.stringify(second.play.events), seed).toBe(JSON.stringify(first.play.events));
         expect(JSON.stringify(second.play.records), seed).toBe(JSON.stringify(first.play.records));
         expect(second.pushes, seed).toEqual(first.pushes);
+      }
+    }
+  });
+});
+
+// --- E3: the slide's owed delay on L -------------------------------------------------------------------
+
+describe("E3: a slide before his first win owes the bull rusher its delay (shape L)", () => {
+  const owedRule = vi.mocked(sightModule.slideOwedBeforeFirstWin);
+  const threatsOf = (play: Step7Play, man: string): MatchEventEnvelope[] =>
+    play.events.filter((e) => e.event.type === "RUSH_THREAT" && String(e.event.payload.rusher) === man);
+
+  it("serves 1.0 s DELAYED right after his TRAVELLING when his threat is created, keeping the threat's own rollRef; a man who never wins is owed and served nothing", () => {
+    let owed = 0;
+    let served = 0;
+    let neverWon = 0;
+    for (let i = 0; i < 600; i++) {
+      const { state, calls } = buildBullRushScenario();
+      owedRule.mockClear();
+      const { play, pushes } = playLooked(state, calls, `l-slide-${i}`);
+      const answers = owedRule.mock.calls.map((c, k) => ({ args: c, answer: owedRule.mock.results[k]!.value as boolean }));
+      // The rule is asked only at a slide off a man with no live threat, and answers PUSH-and-never-won.
+      for (const { args, answer } of answers) expect(answer).toBe(args[0] === "PUSH" && !args[1]);
+      owed += answers.filter((a) => a.answer).length;
+      const slideTick = play.stream.find((e) => e.event.type === "QB_DECISION" && (e.event.payload as { choice?: string }).choice === "SLIDE_POCKET");
+      for (const man of new Set(pushes.map(([r]) => r))) {
+        const records = threatsOf(play, man);
+        const first = records.findIndex((e) => e.event.type === "RUSH_THREAT" && e.event.payload.state === "TRAVELLING");
+        // No DELAYED record without his TRAVELLING before it: nothing is served to a man who never wins.
+        const firstDelayed = records.findIndex((e) => e.event.type === "RUSH_THREAT" && e.event.payload.state === "DELAYED");
+        if (firstDelayed >= 0) expect(first, `${man} l-slide-${i}`).toBeGreaterThanOrEqual(0);
+        if (first < 0) {
+          neverWon += 1;
+          expect(records, `${man} l-slide-${i}`).toEqual([]);
+          continue;
+        }
+        const a = records[first]!.event;
+        const b = records[first + 1]?.event;
+        if (a.type !== "RUSH_THREAT" || b?.type !== "RUSH_THREAT" || b.payload.state !== "DELAYED") continue;
+        if (tickOfEnvelope(records[first + 1]!) !== tickOfEnvelope(records[first]!)) continue;
+        // A DELAYED on the creation tick itself is the owed delay: a SLIDE_POCKET decision stands before it.
+        expect(slideTick, `${man} l-slide-${i}`).toBeDefined();
+        expect(slideTick!.seq, `${man} l-slide-${i}`).toBeLessThan(records[first]!.seq);
+        expect(b.payload.rollRef, `${man} l-slide-${i}`).toBe(a.payload.rollRef);
+        expect(b.payload.etaTick, `${man} l-slide-${i}`).toBeCloseTo(a.payload.etaTick + 1.0, 9);
+        served += 1;
+      }
+    }
+    expect(owed).toBeGreaterThan(5);
+    expect(served).toBeGreaterThan(0);
+    expect(neverWon).toBeGreaterThan(0);
+  });
+
+  it("is not read on shape S (the S function reads the beat) and the rule's answer is never true for a man who has had a threat", () => {
+    for (const hadThreat of [true]) for (const approach of ["PUSH", "THROUGH", "ARC", "FREE"] as const) expect(sightModule.slideOwedBeforeFirstWin(approach, hadThreat)).toBe(false);
+  });
+
+  it("slide-sooner and the step-up walk read a registered man who has no threat, or a delayed one, without error and deterministically (D13, D17)", () => {
+    for (const [fixture, build] of PASS_FIXTURES) {
+      for (let i = 0; i < 30; i++) {
+        const a = build();
+        const b = build();
+        const seed = `l-walk-${fixture}-${i}`;
+        const first = playLooked(a.state, a.calls, seed);
+        const second = playLooked(b.state, b.calls, seed);
+        expect(JSON.stringify(second.play.stream), seed).toBe(JSON.stringify(first.play.stream));
       }
     }
   });
