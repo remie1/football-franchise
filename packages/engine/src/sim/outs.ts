@@ -7,7 +7,7 @@
  * `pocket-1` bundle of shape S or L can carry the block. P9 to P12 have been in contracts since
  * `d9596ce` and P20 since `ce6abaf`, so from the lift (`3ae42a2`) on no petition refuses a tree
  * carrying it but one with the unseen answer's leaf (`caughtSeen` `UNSEEN_IF_UNREGISTERED`), which
- * `step6Gate` refuses before the first die until P21 is in contracts. A test reaches that leaf, or
+ * `step6Gate` refuses before the first die until P21 is lifted. A test reaches that leaf, or
  * withholds a petition, through `pocketRulesUnder` and `simulatePassPlayWith` with its own petitions
  * set. Under `legacy`, every `pocket-1.s1` to `.s5a` bundle and kind T none of them is called, so
  * their plays run today's code path (P-18's spies, `test/pocketLegacyIsolation.test.ts`); nor is
@@ -31,11 +31,13 @@
  *   played; under `EVERY_RUN` every run starts there. The run's dice do not change.
  * - **2.3 The escape cap and the spent case** (`escapeRollSpends`, `escapeLeft`, `spentBranch`;
  *   AM-13 `escapeCap`, CHOSEN, and `spentChecklist`: `HOLD`, recommended and the owner's answer in
- *   AM-13's `ownersWord`, their interim at step 6, each bundle's leaf): one escape roll a play,
+ *   AM-13's `ownersWord`, the interim at step 6, each bundle's leaf): one escape roll a play,
  *   forced or clean, so once a `scramble` CHECK is drawn ESCAPE is offered at no later pick
  *   (`rankResponses`' `escapeAvailable` at the forced pick, the clean pick's `escapeOffered` at the
  *   call site). On a clean expiry with his move used or not offered and his escape spent, the clean
- *   pick offers nothing, and the call site runs the answer's branch.
+ *   pick offers nothing, and the call site runs the answer's branch. ADR-089 step 7 (2.14): on
+ *   `pocket.feel.hemmed` the first such tick takes the hemmed-in pick instead, whose LANE or FORCE is a
+ *   second escape roll, counted apart and never through `escapeLeft` (`sim/passPlay.ts`, plan §2.14).
  * - **2.4 Pursuer speed and Mobility's weight** (`cardSidesAtSnap`, `breakSide`, `escapeTermsOf`;
  *   AM-13 `pursuit`, CHOSEN): the escape target gains `round((S - 70) / 5)`, S the highest Speed
  *   among the card rushers on the side he breaks to, live or blocked (0, and nobody read, when that
@@ -125,6 +127,8 @@ import { D100_MEAN, bandFor, sumModifiers, tierFor } from "../rolls.js";
 import type { CaughtSeen, ContactTunables, DeadlinePickTunables, EscapeCapTunables, OutsTunables, ScrambleStart, SideCatchTunables, Tunables } from "../tunables.js";
 import type { ContestPosition, RunSide, RushAlignment } from "../types.js";
 import { onFreeRunClockAtContact, shedDelaySecondsOf } from "./contactTick.js";
+import { guessesWithin, nearestByGuess } from "./feel.js";
+import type { GuessRule } from "./feel.js";
 import { loopPartnersAtSnap } from "./freeRunTiming.js";
 import type { LineGamesReplayInput } from "./freeRunTiming.js";
 
@@ -269,20 +273,55 @@ export function cardSidesAtSnap(a: LineGamesReplayInput & { readonly card: reado
   );
 }
 
-/** Which of D15's rules set the side (step-6 plan §2.6). */
-export type BreakRule = "SET_OFF" | "NEAREST" | "FEWER" | "PARITY";
+/**
+ * Which of D15's rules set the side (step-6 plan §2.6); under step 7's tie leaf (step-7 plan §2.5) the
+ * card's slide side (SLIDE_SIDE) or his first read's route side (FIRST_READ) before PARITY.
+ */
+export type BreakRule = "SET_OFF" | "NEAREST" | "FEWER" | "SLIDE_SIDE" | "FIRST_READ" | "PARITY";
+
+/**
+ * ADR-089 step 7 (step-7 plan §2.5; AM-20 `slide`; the `tieBreak` leaf, arms J0 and JF): what D15's
+ * tie reads where its rules tie, each `undefined` when there is none: the card's slide protection
+ * side as run (after the adjustments), and the side his first read's route breaks to.
+ */
+export interface BreakTie {
+  readonly slideSide: RunSide | undefined;
+  readonly firstReadSide: RunSide | undefined;
+}
 
 /** What `breakSide` reads at an escape roll, every value the tick's own. */
 export interface BreakSideFacts {
   readonly tick: number;
-  /** The pick that offered ESCAPE was forced (`:movement`); false for a clean break-out (`:clean`). */
+  /** The pick that offered ESCAPE was forced (`:movement`, or step 7's `:alarm`); false for a clean break-out (`:clean`). */
   readonly forced: boolean;
-  /** The tick's live threats, the list the escape roll is handed. */
+  /**
+   * The tick's live threats, the list the escape roll is handed; under step 7's sight (step-7 plan
+   * §2.3) the ones among them he has registered.
+   */
   readonly threats: readonly ArrivalClock[];
   /** Every card rusher's side (`cardSidesAtSnap`). */
   readonly sides: ReadonlyMap<string, RunSide | undefined>;
   /** The d100 face of the pick that offered ESCAPE (its `pocket_movement` CHECK's `raw`). */
   readonly pickFace: number;
+  /**
+   * ADR-089 step 7 (step-7 plan §2.3; critique 2 item 11): the man whose alarm offered ESCAPE. Given,
+   * SET_OFF is his side alone (away from it when the card states one), in place of the threats
+   * inside must act's half second; left out at every other pick, as before step 7. 2.5: at a slide,
+   * the man the slide is off (the alarm's own man, or the man who set must act).
+   */
+  readonly setOffBy?: PlayerId;
+  /**
+   * ADR-089 step 7 (step-7 plan §2.5): D15's tie under the `tieBreak` leaf, for a slide and an escape;
+   * left out (`pocket-1.s6`, every part-alone arm), PARITY decides a tie, as built.
+   */
+  readonly tie?: BreakTie;
+  /**
+   * ADR-089 step 7 (step-7 plan §2.12): his guess (`sim/feel.ts`'s `GuessRule`), under the feel block's
+   * guess from pocketFeel only: SET_OFF's men inside must act's half second and NEAREST read it, by the
+   * integer test in whole tenths; left out, both read the truth, as before. Every man in `threats` is
+   * one he has registered, so each has his miss drawn.
+   */
+  readonly guess?: GuessRule;
 }
 
 const AWAY: Readonly<Record<RunSide, RunSide>> = { LEFT: "RIGHT", RIGHT: "LEFT" };
@@ -295,19 +334,41 @@ const AWAY: Readonly<Record<RunSide, RunSide>> = { LEFT: "RIGHT", RIGHT: "LEFT" 
  *  2. NEAREST: away from the nearest live threat with a side (`nearestThreat`, its ties by
  *     `arrival.simultaneousArrivalPriority`, then the lower id);
  *  3. FEWER: toward the side with fewer card rushers;
- *  4. PARITY: by the parity of the pick's own d100 face, odd LEFT and even RIGHT (no new die; mirror
- *     balanced in distribution, CHOSEN in the design).
+ *  4. PARITY: by the parity of the pick's own d100 face, odd LEFT and even RIGHT (no new die, CHOSEN in
+ *     the design). It is even for a uniform face, not for the faces that reach it: a clean pick that
+ *     offers the climb, ranked first, and the escape takes the escape only on its RUSHED and PANICKED
+ *     faces, 1 to 25 for a passer whose poise and awareness are 60, which hold 13 odd faces to 12, so
+ *     PARITY gives LEFT about 0.8 points of its breaks on flat (INFERRED, ADR-089 K.8 item 1).
  * A clean break-out has nothing that set it off and starts at rule 2. Sides are `sides`' (D16).
+ *
+ * ADR-089 step 7 (step-7 plan §2.3; ADR-089:763): at an alarm SET_OFF is the alarm's own man
+ * (`setOffBy`), away from his side when the card states one, else rule 2 decides. Under his sight
+ * the caller hands in the threats he has registered, so SET_OFF at must act and NEAREST read only
+ * those ("Ties go away from the nearest registered threat"). 2.5: a slide's side is the same rule,
+ * read as at an alarm, its SET_OFF the man the slide is off. Under the `tieBreak` leaf (`tie`), where
+ * the rules tie, toward the card's slide side when the card has a slide protection (SLIDE_SIDE), else
+ * toward the side his first read's route breaks to when it breaks to one (FIRST_READ), else PARITY;
+ * each but PARITY turns with the card under the mirror (CHOSEN, AM-20 `slide`). 2.12: under his guess
+ * (`guess`), SET_OFF's men inside the half second are the men he guesses within it (`guessesWithin` at
+ * c10) and NEAREST is the man he guesses nearest (`nearestByGuess`, an equal guess going to EDGE, then
+ * the rusher's id), each by the integer test in whole tenths (plan §2.12).
  */
 export function breakSide(tunables: Tunables, f: BreakSideFacts): { readonly side: RunSide; readonly rule: BreakRule } {
   const sideOf = (t: ArrivalClock): RunSide | undefined => f.sides.get(String(t.rusher));
   const sided = f.threats.filter((t) => sideOf(t) !== undefined);
-  if (f.forced) {
-    const setOff = new Set(sided.filter((t) => timeToArrival(t, f.tick) <= tunables.arrival.collapsingWithinSeconds).map(sideOf));
+  if (f.setOffBy !== undefined) {
+    const own = f.sides.get(String(f.setOffBy));
+    if (own !== undefined) return { side: AWAY[own], rule: "SET_OFF" };
+  } else if (f.forced) {
+    const guess = f.guess;
+    const inside = (t: ArrivalClock): boolean =>
+      guess === undefined ? timeToArrival(t, f.tick) <= tunables.arrival.collapsingWithinSeconds : guessesWithin(guess, t, f.tick, guess.halfTenths);
+    const setOff = new Set(sided.filter(inside).map(sideOf));
     const [only] = [...setOff];
     if (setOff.size === 1 && only !== undefined) return { side: AWAY[only], rule: "SET_OFF" };
   }
-  const nearest = nearestThreat(sided, tunables.arrival.simultaneousArrivalPriority);
+  const priority = tunables.arrival.simultaneousArrivalPriority;
+  const nearest = f.guess === undefined ? nearestThreat(sided, priority) : nearestByGuess(f.guess, sided, f.tick, priority);
   const nearestSide = nearest === undefined ? undefined : sideOf(nearest);
   if (nearestSide !== undefined) return { side: AWAY[nearestSide], rule: "NEAREST" };
   let left = 0;
@@ -317,6 +378,8 @@ export function breakSide(tunables: Tunables, f: BreakSideFacts): { readonly sid
     else if (side === "RIGHT") right += 1;
   }
   if (left !== right) return { side: left < right ? "LEFT" : "RIGHT", rule: "FEWER" };
+  if (f.tie?.slideSide !== undefined) return { side: f.tie.slideSide, rule: "SLIDE_SIDE" };
+  if (f.tie?.firstReadSide !== undefined) return { side: f.tie.firstReadSide, rule: "FIRST_READ" };
   return { side: f.pickFace % 2 === 1 ? "LEFT" : "RIGHT", rule: "PARITY" };
 }
 
@@ -408,6 +471,13 @@ export interface SideCatchFacts {
   readonly sides: ReadonlyMap<string, RunSide | undefined>;
   /** The band of the movement roll that offered ESCAPE (the forced `:movement` pick or the `:clean` pick). */
   readonly band: PocketMovementBandLabel;
+  /**
+   * ADR-089 step 7 (plan §2.2): his sight, under a registration that rolls, LOOKS or ONE_ROLL (the one
+   * roll's in P13r's and P21r's words, in contracts since 2026-12-16; ruling F) (`SightBook.sees`): a
+   * live threat he has not registered is an unregistered man, not a live threat. Left out, every live
+   * threat is registered, as before step 7.
+   */
+  readonly sees?: (rusher: PlayerId) => boolean;
 }
 
 /** The side-aware catch at one escape roll: the roll's side term and actors, and who can catch him unseen. */
@@ -418,26 +488,48 @@ export interface SideCatchTerms {
   readonly blocked: readonly PlayerId[];
   /** Of them, the men he had not checked, in card order (the catcher's first pick, `sideCatcherOf`). */
   readonly unregistered: readonly PlayerId[];
+  /**
+   * ADR-089 step 7 (plan §2.2): the live threats on the side he has not registered, in the list's
+   * order, present only with his sight (`SideCatchFacts.sees`); the catcher's first pick then.
+   */
+  readonly unregisteredLive?: readonly PlayerId[];
 }
 
 /**
  * 2.7 (ADR-089 §4.7, ADR:764-771; the 10 and 15 CHOSEN in the design): the side-aware catch at an
- * escape to `side`. Every live threat is registered until step 7, so the unregistered men are the
- * card rushers on the side still in their blocks whom he had not checked, by the band of the
- * movement roll that offered the escape: SOUND checked them all, RUSHED only the men in front
- * (INTERIOR, the card's rule for a man without an arc; INFERRED, AM-13), so the EDGE men are
- * unregistered, and PANICKED none, so every one is. The term takes the place of the EDGE term on
- * the target. A man whose card states no side is on neither side. No die.
+ * escape to `side`. Without his sight (every bundle before step 7) every live threat is registered,
+ * so the unregistered men are the card rushers on the side still in their blocks whom he had not
+ * checked, by the band of the movement roll that offered the escape: SOUND checked them all, RUSHED
+ * only the men in front (INTERIOR, the card's rule for a man without an arc; INFERRED, AM-13), so
+ * the EDGE men are unregistered, and PANICKED none, so every one is. The term takes the place of
+ * the EDGE term on the target. A man whose card states no side is on neither side. No die.
+ *
+ * ADR-089 step 7 (plan §2.2; ADR:767): with his sight (`f.sees`) a live threat on the side counts
+ * `perLiveThreat` when he has registered him and `perUnregistered` when he has not, beside the
+ * blocked men he had not checked, so no man is in both terms; the live men he has not registered
+ * are listed for the catcher (`unregisteredLive`).
  */
 export function sideCatchOf(sideCatch: SideCatchTunables, side: RunSide, f: SideCatchFacts): SideCatchTerms {
   const onSide = (rusher: PlayerId): boolean => f.sides.get(String(rusher)) === side;
-  const live = f.threats.filter((t) => onSide(t.rusher)).length;
   const blocked = f.card.filter((m) => m.blocked && onSide(m.rusher));
   const unregistered = blocked.filter((m) => unregisteredUnder(f.band, m.alignment));
+  const sees = f.sees;
+  if (sees === undefined) {
+    const live = f.threats.filter((t) => onSide(t.rusher)).length;
+    return {
+      term: sideCatch.perLiveThreat * live + sideCatch.perUnregistered * unregistered.length,
+      blocked: blocked.map((m) => m.rusher),
+      unregistered: unregistered.map((m) => m.rusher),
+    };
+  }
+  const liveOnSide = f.threats.filter((t) => onSide(t.rusher));
+  const seenLive = liveOnSide.filter((t) => sees(t.rusher));
+  const unseenLive = liveOnSide.filter((t) => !sees(t.rusher));
   return {
-    term: sideCatch.perLiveThreat * live + sideCatch.perUnregistered * unregistered.length,
+    term: sideCatch.perLiveThreat * seenLive.length + sideCatch.perUnregistered * (unseenLive.length + unregistered.length),
     blocked: blocked.map((m) => m.rusher),
     unregistered: unregistered.map((m) => m.rusher),
+    unregisteredLive: unseenLive.map((t) => t.rusher),
   };
 }
 
@@ -467,6 +559,11 @@ export type SideCatcher<T extends ArrivalClock> =
  * today's rule, the nearest live threat the roll named on either side (`nearestThreat`, its ties by
  * `arrival.simultaneousArrivalPriority`); else nobody (a coverage sack). `live` is the call site's
  * pool, the roll's named threats still live (a man the tick's battle RESET is not in it). No die.
+ *
+ * ADR-089 step 7 (plan §2.2; ADR:772): with his sight (`terms.unregisteredLive` present) the order
+ * is an unregistered live man on the side by nearest arrival (ties by the same priority), then an
+ * unregistered blocked man there in card order (a blocked man has no arrival time; CHOSEN for the
+ * order between the two), then the nearest registered threat there, then today's rule.
  */
 export function sideCatcherOf<T extends ArrivalClock>(
   tunables: Tunables,
@@ -475,9 +572,17 @@ export function sideCatcherOf<T extends ArrivalClock>(
   live: readonly T[],
   sides: ReadonlyMap<string, RunSide | undefined>,
 ): SideCatcher<T> {
+  const priority = tunables.arrival.simultaneousArrivalPriority;
+  if (terms.unregisteredLive !== undefined) {
+    const unseen = new Set(terms.unregisteredLive.map((r) => String(r)));
+    const nearestUnseen = nearestThreat(
+      live.filter((t) => unseen.has(String(t.rusher)) && sides.get(String(t.rusher)) === side),
+      priority,
+    );
+    if (nearestUnseen !== undefined) return { kind: "LIVE", threat: nearestUnseen };
+  }
   const first = terms.unregistered[0];
   if (first !== undefined) return { kind: "UNREGISTERED", rusher: first };
-  const priority = tunables.arrival.simultaneousArrivalPriority;
   const threat = nearestThreat(live.filter((t) => sides.get(String(t.rusher)) === side), priority) ?? nearestThreat(live, priority);
   return threat === undefined ? { kind: "NONE" } : { kind: "LIVE", threat };
 }
@@ -502,6 +607,16 @@ export type CaughtCatcher =
       readonly liveAtStepUp: boolean;
       /** His record at the snap put him on the free-run clock under the arm's reading (AM-2's key). */
       readonly onFreeRunClockAtSnap: boolean;
+      /**
+       * ADR-089 step 7 (plan §2.2; AM-20 `seen`): whether he had registered this man at the catch,
+       * stated only under his sight; left out (every bundle before step 7, a part alone), seen.
+       */
+      readonly seen?: boolean;
+      /**
+       * ADR-089 step 7 (plan §2.4; ADR:375): the quarterback won a SIDESTEP against him earlier in the
+       * play, so he comes from BEHIND; stated only under the sidestep (left out, no dodge).
+       */
+      readonly dodged?: boolean;
     };
 
 /**
@@ -509,10 +624,11 @@ export type CaughtCatcher =
  * from step 4's (`contactFactsOf` throws for a man with no approach, and a blocked man has no
  * threat). A blocked man: approach BLOCKED, from his alignment (INTERIOR FRONT, EDGE SIDE), never
  * on the free-run clock. A live man: his threat's approach, `contactFrom`'s from, and his clock by
- * `onFreeRunClockAtContact`. `seen` is the owner's answer (`caughtSeen`): SEEN, recommended and
- * the one the owner chose, keeps every contact seen, as `QB_HIT.seen` reads before step 7;
- * UNSEEN_IF_UNREGISTERED (P21) makes an unregistered blocked man's catch unseen, so his tilt class
- * is BEHIND_NEVER. No die.
+ * `onFreeRunClockAtContact`. A blocked man's `seen` is the owner's answer (`caughtSeen`): SEEN,
+ * recommended and the one the owner chose, keeps every contact seen, as `QB_HIT.seen` reads before
+ * step 7; UNSEEN_IF_UNREGISTERED (P21) makes an unregistered blocked man's catch unseen, so his tilt
+ * class is BEHIND_NEVER. A live man's `seen` is his registration under step 7's sight (plan §2.2;
+ * `CaughtCatcher.seen`), so a man he never registered tilts BEHIND_NEVER; without it, seen. No die.
  */
 export function caughtFactsOf(caughtSeen: CaughtSeen, catcher: CaughtCatcher): ContactFacts {
   if (catcher.kind === "BLOCKED") {
@@ -527,8 +643,13 @@ export function caughtFactsOf(caughtSeen: CaughtSeen, catcher: CaughtCatcher): C
   if (threat.approach === undefined) throw new Error(`@ff/engine: a caught escape by ${String(threat.rusher)} whose threat carries no approach`);
   return {
     approach: threat.approach,
-    from: contactFrom({ approach: threat.approach, alignment: threat.alignment, liveAtStepUp: catcher.liveAtStepUp }),
-    seen: true,
+    from: contactFrom({
+      approach: threat.approach,
+      alignment: threat.alignment,
+      liveAtStepUp: catcher.liveAtStepUp,
+      ...(catcher.dodged === true ? { dodged: true } : {}),
+    }),
+    seen: catcher.seen ?? true,
     onFreeRunClock: onFreeRunClockAtContact(catcher.onFreeRunClockAtSnap, threat.origin),
   };
 }
@@ -663,7 +784,8 @@ export interface DrillTrack {
  * 2.9 (AM-13 `drill`): the receivers the drill takes at an escape he won, in its order: every
  * eligible receiver (on a route, his rep resolved) in his read order, then the rest in card order
  * (the routes as run). Each rep is on its own label, so the order moves no die; it is the order of
- * the CHECKs.
+ * the CHECKs. ADR-089 step 7 (2.14): the hemmed-in pick's DRILL takes them in the same order, the
+ * covered men only (`sim/passPlay.ts`).
  */
 export function drillOrder<T extends DrillTrack>(tracks: readonly T[], readOrder: readonly PlayerId[]): T[] {
   const rankOf = (t: T): number => {
@@ -721,15 +843,16 @@ const DRILL_ZONE_ATTRS: readonly AttrId[] = [ATTR.routeRunning, ATTR.zoneCoverag
  * IN_FRONT, and the CHECK's `band` is that word. The CHECK (`scramble_drill`, P12): actors the
  * receiver then the defender; `roll` his d100 with its modifiers; no `opposedRoll`; `target` the
  * defender's side; `margin` and its `tier`; `testsAttrs` the ratings read on both sides, as the
- * coverage rep's own CHECK lists them; `rollRef` the escape's `scramble` CHECK. No die is drawn
- * here, and nothing here writes the receiver's track.
+ * coverage rep's own CHECK lists them; `rollRef` the escape's `scramble` CHECK (ADR-089 step 7, 2.14:
+ * at the hemmed-in pick's DRILL, that pick's `:hemmed` CHECK). No die is drawn here, and nothing here
+ * writes the receiver's track.
  */
 export function drillRepOf(a: {
   readonly tunables: Tunables;
   readonly track: DrillTrack;
   /** The face, for a covered receiver only. */
   readonly face: DrillFace | undefined;
-  /** The escape's `scramble` CHECK. */
+  /** The escape's `scramble` CHECK, or at the hemmed-in pick's DRILL its `:hemmed` CHECK (2.14). */
   readonly rollRef: string;
 }): DrillRep {
   const { tunables, track } = a;
@@ -774,7 +897,8 @@ export const DRILL_BURST_STEPS = 2;
  * steps for his position after the drill, `route.opennessGainPerTick` (5) times the position's burst
  * multiple (TRAILING 2, EVEN 1, IN_FRONT 0) a step, as the window bump (`bumpFor`) reads one step.
  * Two steps are +20, +10 or 0; one is +10, +5 or 0. Then today's gain a tick and its cap
- * (`scrambleOpennessAt`). Openness only: his contest position is never written (D25).
+ * (`scrambleOpennessAt`). Openness only: his contest position is never written (D25). ADR-089 step 7
+ * (2.14): at the hemmed-in pick's DRILL the same steps, 2.9's two, go to his pocket-side `drillBump`.
  */
 export function drillGainOf(tunables: Tunables, position: ContestPosition, steps: number): number {
   return steps * tunables.route.opennessGainPerTick * tunables.route.contestGain.byContest[position].burst;

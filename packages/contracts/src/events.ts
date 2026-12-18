@@ -164,10 +164,14 @@ export type CheckKind =
    * Agility and Shutdown, as ADR-070 §3's typical rep reads him; in zone, the zone rep's own
    * target). `margin` is `roll.total` minus `target` and `tier` its tier; `band`, not `tier`,
    * decides (ADR-011): where the defender stands after the drill, TRAILING, EVEN or IN_FRONT, the
-   * words of the coverage rep's position. `rollRef` names the escape's `scramble` CHECK;
+   * words of the coverage rep's position. `rollRef` names the escape's `scramble` CHECK, or, at the
+   * hemmed-in pick's DRILL (ADR-089 P24, from `pocket-1.s7`), that pick's `pocket_movement` CHECK;
    * `testsAttrs` lists the ratings read on both sides, as the coverage rep's own CHECK does. The
-   * drill moves openness only, never the coverage rep's position, and a receiver with nobody on
-   * him draws no die and has no CHECK.
+   * drill moves openness only, never the coverage rep's position, and a receiver with nobody on him
+   * draws no die and has no CHECK. ADR-089 P24: from `pocket-1.s7` the same rep is also drawn at
+   * the hemmed-in pick's DRILL, on the same label, for every eligible receiver with a defender on
+   * him, after that pick's `pocket_movement` CHECK (`.../movement/t<tick>:hemmed`) and before the
+   * `HOLD` that follows it.
    */
   | "scramble_drill"
   /**
@@ -188,13 +192,104 @@ export type CheckKind =
    *    item 6). `actors` as above; one d100 with no modifier and no `opposedRoll`; `testsAttrs` empty
    *    (no rating is read); `target` the second arrival's target (15 in `pocket-1.s4`); `margin` is
    *    `roll.total` minus `target`; `band` RUSHER_SACKS when the margin is 1 or more, else QB_SHEDS.
-   *  - `.../t<tick>/<rusherId>:dodge`, the SIDESTEP of ADR-089 step 7 (§4.8), drawn nowhere before
-   *    it. Its rolls, `actors` and bands are written into this comment at step 7, under that step's
-   *    yes (P15), before the first `:dodge` is drawn.
+   *  - `.../t<tick>/<rusherId>:dodge`, the SIDESTEP of ADR-089 step 7 (§4.8, P15), from
+   *    `pocket-1.s7`: his try to make a registered rusher miss, once a play, after his
+   *    `QB_DECISION` SIDESTEP on the same tick. `actors` are the rusher, then the quarterback.
+   *    `roll` is the rusher's d100 plus agility/5, drawn on this label; `opposedRoll` the
+   *    quarterback's d100 plus agility/5 and awareness/5, drawn on
+   *    `.../t<tick>/<quarterbackId>:dodge:<rusherId>`. No approach tilt enters. `testsAttrs` lists
+   *    the ratings read. `margin` is `roll.total` minus `opposedRoll.total` and `target` the
+   *    boundary b the rules `PLAY_START` names; `band` RUSHER_CONNECTS when the margin is b or
+   *    more, else QB_DODGES. RUSHER_CONNECTS is followed on the same tick by that rusher's contact,
+   *    drawn on `:contest` or `:contest2` by the rule of the two bullets above (`:contest2` after
+   *    the play's first shed, unless the arm rates the second arrival too), with no contact choice;
+   *    QB_DODGES by his `RUSH_THREAT` DELAYED, whose `rollRef` names this CHECK's `roll.rngLabel`,
+   *    and no `QB_HIT`.
    * A RUSHER_SACKS contact is a sack credited to `actors[0]`, followed by the `QB_HIT` of phase SACK
    * that names it by `rollRef` (its `roll.rngLabel`); a QB_SHEDS one by the `QB_HIT` of phase SHED.
    */
   | "arrival_contest"
+  /**
+   * ADR-089 P13: a look (ADR-089 §4.8, as its amendment AM-4 restates it), written only under
+   * `pocket-1` from `pocket-1.s7`, never `legacy`. "Registered" means he has seen this rusher
+   * coming. One CHECK a look, keyed by tick and rusher, on `.../sight/t<tick>/<rusherId>:sense`: at
+   * the snap for each threat then on the list; for one created later, on the tick of the line
+   * battle that creates him; and at the top of each later half-second tick while he is live,
+   * unregistered and not yet arrived. At most one look a rusher a tick, and none on or after the
+   * tick he arrives; a man still in his block gets none, and a bull rusher (PUSH) is registered
+   * EARLY with no look from the push window's first report. `actors` are the quarterback, then the
+   * rusher. `roll` is his d100 plus his awareness, the Pocket Awareness trait, the direction the
+   * rusher comes from (FRONT, SIDE or BEHIND) and how little time the rusher has left, each term
+   * set by the dials of the rules `PLAY_START` names; `target` is the league's one sight target,
+   * also named there; `margin` is `roll.total` minus `target`; `testsAttrs` [awareness]; no
+   * `opposedRoll` and no `rollRef`; `tier` is the ladder's tier of `margin`, and `band`, not
+   * `tier`, decides (ADR-011). A look registers him at a margin of 0 or more: `band` EARLY when it
+   * does with more than half a second left, LATE with half a second or less, and MISSED when it
+   * does not. A man not registered before contact (by a look or, for a bull rusher, at the push
+   * window's first report) is NEVER, carried by `QB_HIT.seen` false, never by a band. A man who
+   * comes round behind him (after a step-up under an ARC, or a won SIDESTEP) is unregistered again
+   * and looked for again, first on `.../sight/t<tick>/<rusherId>:return` (unless he had a look on
+   * that tick), with the from term BEHIND.
+   *
+   * P13r: on a play whose rules (named by `PLAY_START`) carry the one roll in place of sight by
+   * looks (revision 2 of ADR-089 section 4.8, which its amendment AM-4 keeps for one information
+   * arm), each `pocket_sense` CHECK is that roll, not a look, and where this paragraph and the
+   * sentences above differ, this paragraph holds. A threat created for a man not registered then
+   * draws one roll, on `:sense`, unless it is a bull rusher's (PUSH) or a `:sense` roll for him
+   * came on that tick already: at the snap for each threat then on the list, and for one created
+   * later, on the tick that creates it (here a record that replaces his live threat is not a
+   * creation, nor is a threat the clock retires as it is created). No roll comes at the top of a
+   * later tick; as with a look, none comes on or after the tick he arrives, and a man still in his
+   * block gets none. When a bull rusher's threat is on the list at the snap or is created, and he
+   * is not registered, before the tick he arrives, he is registered EARLY there with no roll and no
+   * CHECK, as at his push window's first report. `roll` is his d100 plus his awareness, the
+   * pocketAwareness trait and the direction the rusher comes from, none of them set by a dial, and
+   * no term for how little time the rusher has left; `target` is the one roll's own target, which
+   * those rules name with its late floor. `band` is EARLY at a margin of 0 or more, whatever time
+   * the rusher has left, and that registers him at once. It is LATE from the late floor to below 0,
+   * and that registers him at once when he is then half a second or less from arriving, else at the
+   * top of the first later tick on which his threat on the list is that close or has arrived,
+   * unless before then he comes round behind, a new roll for him comes or he is registered EARLY as
+   * a bull rusher. It is MISSED below the floor, and that does not register him. So the band says
+   * nothing of the time the rusher had left, and a CHECK banded LATE does not by itself register
+   * him. A man not registered before contact (by a roll as above or, for a bull rusher, with no
+   * roll) is NEVER, carried by `QB_HIT.seen` false, never by a band; so is a man whose LATE roll
+   * still waits at contact. A man who comes round behind him is unregistered again, a LATE roll for
+   * him that still waits lapses, and if he still has a threat after the move, a roll for him comes
+   * on that tick, on `.../sight/t<tick>/<rusherId>:return` (one such roll a tick), even when a
+   * `:sense` roll for him came on that tick, with the from term BEHIND, which every later roll for
+   * him carries too; that roll decides him as above. So one rusher may have two `pocket_sense`
+   * CHECKs on one tick, each on its own label.
+   */
+  | "pocket_sense"
+  /**
+   * ADR-089 P22: his guess of the time a rusher he has registered needs to reach him (ADR-089 step
+   * 7's second half, the owner's middle stage), written only under `pocket-1` from `pocket-1.s7`,
+   * never `legacy`, and never while his guess is set at the truth. One CHECK a registered rusher a
+   * play, on `.../sight/t<tick>/<rusherId>:feel`, on the tick he is registered, after the
+   * `pocket_sense` CHECK of the look that registered him, which it names by `rollRef` (a bull
+   * rusher, registered with no look, has none). `actors` are the quarterback, then the rusher.
+   * `roll` is one d100 with no modifier, face f. His miss for that man, for the play, is
+   * e = round(100 x s x z) / 100, z the standard normal quantile of (f - 0.5) / 100 and s his miss
+   * size, set by his Pocket Feel; from then on his guess of that man's time left is the true time
+   * left x (1 + e). `margin` is 100 x e, a whole number. `band` LONG when his guess of the time
+   * left is longer than the truth (he thinks he has more time than he has; `margin` above 0), SHORT
+   * when it is shorter (below 0) and EXACT when it is the truth (0). `testsAttrs` [pocketFeel]; no
+   * `target` and no `opposedRoll`. `tier` carries no meaning on a `pocket_feel` CHECK; `band`
+   * decides.
+   */
+  | "pocket_feel"
+  /**
+   * ADR-089 P22: his feel for whether he is outside the tackle box, written only under `pocket-1`
+   * from `pocket-1.s7`, never `legacy`, and never while his feel for the box is set at the truth.
+   * At most one CHECK a play, on `.../movement/t<tick>:box`, only on the hemmed-in pick's tick,
+   * before that pick. `actors` holds the quarterback alone. `roll` is one d100 with no modifier;
+   * `target` is 100 x his wrong-feel chance; `margin` is `roll.total` minus `target`; `band`
+   * OUTSIDE, a wrong feel (his true spot there is inside), at a margin of 0 or less, else INSIDE;
+   * `testsAttrs` [pocketFeel]; no `opposedRoll` and no `rollRef`. `tier` is the ladder's tier of
+   * `margin`, and `band`, not `tier`, decides (ADR-011).
+   */
+  | "box_feel"
   | "passing_lane" | "accuracy" | "dline_tip"
   | "catch" | "contested_catch" | "deflection_quality" | "deflection_recovery"
   | "yac_tackle" | "downfield_block" | "breakaway"
@@ -209,8 +304,9 @@ export type CheckKind =
   /**
    * ADR-093 F4: the officials' two rolls (§5.1), each rolled once and only when it matters
    * (ADR-005): a snap with no foul and no near-foul rolls neither. Each is a CHECK, never a
-   * `PRESNAP_READ`, even on a foul before the snap: it names the `penalty_check` CHECK it judges by
-   * `rollRef` and states its chance as `target`, both always present, and is written after that
+   * `PRESNAP_READ`, even on a foul before the snap: it names the CHECK it judges by `rollRef` (a
+   * `penalty_check`, or, for a foul a decision commits, that decision's `pocket_movement` CHECK,
+   * ADR-089 P23) and states its chance as `target`, both always present, and is written after that
    * CHECK, in the same play (ADR-059). `actors` is the one man whose foul or near-foul it judges
    * (the `FOUL`'s player, or the wrong flag's `PENALTY.player`). `testsAttrs` is empty and there is
    * no `opposedRoll`: officials have no ratings, and the foul's visibility, the crew's lean and the
@@ -281,8 +377,8 @@ export type ThrowType = "BULLET" | "TOUCH" | "BACK_SHOULDER";
  * CHECK, ranks running against throwing it away, and a throwaway it picks has that CHECK
  * behind it. He is outside the tackle box, so the pocket's throwaway rule does not apply. A
  * throwaway in the pocket keeps one of the first two causes: one the pocket forces, at must
- * act and (from ADR-089 step 7) at the alarm or at contact, is `POCKET_DURESS` with its CHECK
- * (ADR-089 §4.7).
+ * act and (from ADR-089 step 7) at the alarm or at contact, or one he picks at the hemmed-in pick
+ * (P24), is `POCKET_DURESS` with its CHECK (ADR-089 §4.7).
  *
  * REQUIRED, not optional: every emit site knows which it is, so an optional field would
  * make "not published" and "not applicable" arrive identically — the same ambiguity
@@ -330,7 +426,19 @@ export type QbHitPhase = "ARRIVAL" | "THROWING" | "SHED" | "SACK";
  */
 export type ContactFrom = "FRONT" | "SIDE" | "BEHIND";
 export type RoutePhase = "JAMMED" | "DEVELOPING" | "OPEN" | "SETTLED" | "DECAYING" | "SCRAMBLE_DRILL";
-export type QbDecisionChoice = "THROW" | "HOLD" | "STEP_UP" | "SCRAMBLE" | "THROWAWAY" | "CHECKDOWN";
+/**
+ * ADR-089 P14: `SLIDE_POCKET`, written only under `pocket-1` from `pocket-1.s7`, never `legacy`: he
+ * slides the pocket, his own call (ADR-089 §4.8), once a play in all: off a man straight through,
+ * off a bull rush to either side, or on a clean expiry with the climb lane shut, as the clean
+ * pick's move. Its side is always `QB_DECISION.direction` (P11). `direction` is optional on
+ * `QB_DECISION`, so the type cannot hold this; the engine's tests do. Not `SLIDE`, which the play
+ * cards use for slide protection (`playcalls.ts`).
+ *
+ * ADR-089 P15: `SIDESTEP`, written only under `pocket-1` from `pocket-1.s7`: he tries to make a
+ * registered rusher miss ("make him miss", ADR-089 §4.8), once a play. That rusher's
+ * `arrival_contest` CHECK on `:dodge` follows this decision on the same tick and decides it.
+ */
+export type QbDecisionChoice = "THROW" | "HOLD" | "STEP_UP" | "SCRAMBLE" | "THROWAWAY" | "CHECKDOWN" | "SLIDE_POCKET" | "SIDESTEP";
 export type CarryType = "DESIGNED" | "SCRAMBLE";
 
 /** Game-structure vocabulary (ADR-014). Named rather than inline, per ADR-013. */
@@ -394,11 +502,12 @@ export type MatchEvent =
         actor: PlayerId;
         /**
          * ADR-093 F4: every kind but the foul roll and the officials' two, which are always CHECKs:
-         * a `penalty_check` is the CHECK a `FOUL`, a `PENALTY` and the officials' rolls name, and
-         * each officials' roll names the `penalty_check` it judges. ADR-089 P6 and P12: nor
-         * `arrival_contest` or `scramble_drill`, which happen only after the snap.
+         * a `penalty_check` is a CHECK a `FOUL`, a `PENALTY` and the officials' rolls name, and
+         * each officials' roll names the CHECK it judges (ADR-089 P23). ADR-089 P6, P12, P13 and P22:
+         * nor `arrival_contest`, `scramble_drill`, `pocket_sense`, `pocket_feel` or `box_feel`,
+         * which happen only at or after the snap.
          */
-        kind: Exclude<CheckKind, "penalty_check" | "official_sees" | "phantom_flag" | "arrival_contest" | "scramble_drill">;
+        kind: Exclude<CheckKind, "penalty_check" | "official_sees" | "phantom_flag" | "arrival_contest" | "scramble_drill" | "pocket_sense" | "pocket_feel" | "box_feel">;
         roll: RollDetail; target: number; tier: ResultTier;
         /** The read's own band label (a free string, ADR-011): §5.1's six-band ladder for
          *  `coverage_read` and `blitz_recognition` (ADR-068 §2, ADR-073); HELD / BROKE for
@@ -421,8 +530,9 @@ export type MatchEvent =
   | ({ type: "CHECK"; payload: (
         | { checkKind: Exclude<CheckKind, "official_sees" | "phantom_flag">; roll: RollDetail }
         /**
-         * ADR-093 F4: the officials' two rolls always name the `penalty_check` they judge
-         * (`rollRef`) and state their chance (`target`), and are never opposed (`opposedRoll`).
+         * ADR-093 F4: the officials' two rolls always name the CHECK they judge (`rollRef`: a
+         * `penalty_check`, or a committed foul's `pocket_movement` CHECK, ADR-089 P23) and state
+         * their chance (`target`), and are never opposed (`opposedRoll`).
          */
         | {
             checkKind: "official_sees" | "phantom_flag";
@@ -474,7 +584,12 @@ export type MatchEvent =
          * `blitz_pickup` or `stunt_communication` CHECK); for a `pass_rush_tick` with no `roll`
          * (ADR-089 P3, shape S), the `pass_rush_beat` whose breaking time sets its margin; for
          * `pass_rush_beat` (ADR-089 P2), the CHECK whose block it times; for `official_sees` and
-         * `phantom_flag` (ADR-093 F4), the `penalty_check` they judge.
+         * `phantom_flag` (ADR-093 F4), the CHECK they judge: a `penalty_check`, or a committed
+         * foul's `pocket_movement` CHECK (ADR-089 P23); for `pocket_feel` (ADR-089 P22), the
+         * `pocket_sense` CHECK of the look that registered the rusher (none for a bull rusher,
+         * registered with no look); for a `pocket_movement` CHECK at the hemmed-in pick (ADR-089
+         * P24), that tick's `box_feel` CHECK when one was drawn. A `pocket_sense` (ADR-089 P13) or
+         * `box_feel` (P22) CHECK has none.
          *
          * Present so the deciding quantity is REPRODUCIBLE FROM THE STREAM. Without it the
          * margin that selects a band exists only in engine memory, and Iron Rule 3 is not
@@ -503,7 +618,9 @@ export type MatchEvent =
         alignment: RushAlignment;
         origin: ThreatOrigin;
         /** The roll that JUSTIFIES this threat — widened from "the pass_rush_tick roll that
-         *  created it", since three of the four origins are justified by a different roll. */
+         *  created it", since three of the four origins are justified by a different roll.
+         *  After a won SIDESTEP (ADR-089 P15), a DELAYED publication names that `:dodge` CHECK; a
+         *  reader that follows `rollRef` to the rep reads the threat's first publication. */
         rollRef: string;
         etaTick: number;
         state: RushThreatState;
@@ -562,7 +679,21 @@ export type MatchEvent =
         /** His approach on the card, as on his `RUSH_THREAT` (BLOCKED only on a caught escape, from step 6). */
         approach?: RushApproach;
         from?: ContactFrom;
-        /** Whether the quarterback had seen him: true on every contact before ADR-089 step 7. */
+        /**
+         * Whether the quarterback had seen him: true on every contact before ADR-089 step 7. From
+         * `pocket-1.s7` (ADR-089 P21), on a play whose rules (named by `PLAY_START`) carry sight by
+         * looks or the one roll, true when he had registered the man before the contact, by a look
+         * or the one roll (`pocket_sense`, P13 and P13r; a LATE one roll registers him only once he
+         * is half a second or less from arriving) or, for a bull rusher, at the push window's first
+         * report with no look (under the one roll, also at the snap or at his threat's creation
+         * with no roll, if that comes first), and the man
+         * had not since come round behind the quarterback unregistered; on a play whose rules carry
+         * the unseen-if-unregistered caught-escape rule, on a caught escape by a man still in his
+         * block, who gets no look, true when the band of the `pocket_movement` CHECK behind the
+         * escape has him checking such men (SOUND every one, RUSHED the men in front of him,
+         * PANICKED none; ADR-089 §4.8 as AM-4 restates it); false otherwise. On any other play it
+         * is true, as before ADR-089 step 7.
+         */
         seen?: boolean;
       } } & MatchEventBase)
   /**
@@ -678,13 +809,15 @@ export type MatchEvent =
         rollRef?: string;
         /**
          * ADR-089 P10: whether he was outside the tackle box when he threw it away. Written on
-         * every THROWAWAY of a play whose rules carry ADR-089 step 6's outs (`pocket-1` from
-         * `pocket-1.s6`): false in the pocket, where the throwaway rule reads his receivers'
-         * routes (ADR-089 §4.7), and true out of it, where the ball need only reach the line.
-         * Absent under `legacy` and `pocket-1.s1` to `.s5a`, whose throwaways read no position.
-         * It records a position, not a cause. At ADR-089 step 6 it equals cause === OUT_OF_POCKET;
-         * a reader that needs the place reads this field, so the two may part later without a
-         * contract change. There is no grounding penalty yet.
+         * every THROWAWAY of a play whose rules carry ADR-089 step 6's throwaway rule or its
+         * deadline pick (`pocket-1` from `pocket-1.s6`, with either part on): false in the pocket,
+         * where the throwaway rule reads his receivers' routes (ADR-089 §4.7), and true out of it,
+         * where the ball need only reach the line. Absent under `legacy`, under `pocket-1.s1` to
+         * `.s5a` and under rules with neither part, whose throwaways read no position. It records
+         * his true place, not a cause and not his feel: under `pocket-1.s6` it equals cause ===
+         * OUT_OF_POCKET, and from `pocket-1.s7` a throwaway at the hemmed-in pick is false here,
+         * whatever he felt. A reader that needs the place reads this field. From `pocket-1.s7` a
+         * throwaway at the hemmed-in pick may be intentional grounding (ADR-089 P23).
          */
         outsideTackleBox?: boolean;
       } } & MatchEventBase)
@@ -781,14 +914,16 @@ export type MatchEvent =
    * wrong flag, thrown on a near-foul, has no `FOUL` behind it (§5.3). What the coach sees of a
    * foul is ADR-093 §7's, not this event's.
    *
-   * `rollRef` names the `penalty_check` CHECK that made it (ADR-004, §8). `flagged`: the officials
-   * flagged it, and one `PENALTY` with this `rollRef` is written after it. `when` is its moment
-   * (`FoulTiming`), and `yardLine` where it happened, in yards from the snapping team's own goal
-   * line whichever team fouled (the scale of `DRIVE_START.startYardLine` for its offense), below 0
-   * in its own end zone and above 100 in the other team's. `player` is the man whose foul it is and
-   * `team` his team, as on `PENALTY` (a foul the NFL puts on a team and no man waits for its step).
-   * The base's `tick` is when, on a foul during the play, and is absent on a foul before the snap,
-   * at it, or after the play.
+   * `rollRef` names the CHECK that made it (ADR-004, §8): its `penalty_check`, or, for a foul a
+   * decision commits, that decision's CHECK (ADR-089 P23: intentional grounding on a throwaway at
+   * the hemmed-in pick, from `pocket-1.s7`, names that pick's `pocket_movement` CHECK). `flagged`:
+   * the officials flagged it, and one `PENALTY` with this `rollRef` is written after it. `when` is
+   * its moment (`FoulTiming`), and `yardLine` where it happened, in yards from the snapping team's
+   * own goal line whichever team fouled (the scale of `DRIVE_START.startYardLine` for its offense),
+   * below 0 in its own end zone and above 100 in the other team's. `player` is the man whose foul
+   * it is and `team` his team, as on `PENALTY` (a foul the NFL puts on a team and no man waits for
+   * its step). The base's `tick` is when, on a foul during the play, and is absent on a foul before
+   * the snap, at it, or after the play.
    *
    * Written, as `PENALTY` is, after its play's `PLAY_START` and before its `PLAY_RESULT`. A foul
    * before the snap names the `PlayId` of the down it was committed on, a dead-ball foul that stops
@@ -815,12 +950,13 @@ export type MatchEvent =
    * `kind`, `player` and `team` are the foul called, the man flagged and his team. A flag the NFL
    * puts on a team and no man (delay of game, too many men on the field, and about half of illegal
    * formation and illegal shift flags) waits for a widening at the step that builds it, and never
-   * names a stand-in player (ADR-010). `rollRef` names the `penalty_check` CHECK of the moment
-   * flagged: the foul's own roll, or, for a wrong flag, the near-foul's (§5.3). The flag's own
-   * fields do not say which, so it reads as called (§7); what happened and what was called stay
-   * apart (§1). `freePlay`: the flag is on the defense for a live-ball foul at the snap (defensive
-   * offside, for one), so the play ran and the offense keeps its result (DECLINED) or takes the
-   * penalty (ENFORCED) (ADR-091 §8; ADR-091's petition M5 is this field).
+   * names a stand-in player (ADR-010). `rollRef` names the CHECK of the moment flagged: the foul's
+   * own (its `FOUL.rollRef`: a `penalty_check`, or, ADR-089 P23, the `pocket_movement` CHECK of a
+   * foul a decision commits), or, for a wrong flag, the near-foul's `penalty_check` (§5.3). The
+   * flag's own fields do not say which, so it reads as called (§7); what happened and what was
+   * called stay apart (§1). `freePlay`: the flag is on the defense for a live-ball foul at the snap
+   * (defensive offside, for one), so the play ran and the offense keeps its result (DECLINED) or
+   * takes the penalty (ENFORCED) (ADR-091 §8; ADR-091's petition M5 is this field).
    *
    * ENFORCED and DECLINED are the offended team's choice, a COACH decision (§4.6, Iron Rule 6);
    * OFFSET and SUPERSEDED are the rulebook's (§4.4). Only an ENFORCED flag carries `enforcement`.
@@ -1134,15 +1270,19 @@ export type FranchiseEvent =
  * no `roll`: its band and margin are set by the `pass_rush_beat` its `rollRef` names, which
  * recorded the one die. It is counted as a CHECK and as no roll.
  *
- * ADR-093 F6: a `PENALTY_OPTION` COACH_DECISION, which is game-scoped, carries the `rollRef` of its
- * flag's `penalty_check`, a roll in the play it decides on (ADR-014 item 13).
+ * ADR-093 F6: a `PENALTY_OPTION` COACH_DECISION, which is game-scoped, carries its flag's
+ * `PENALTY.rollRef`, a roll in the play it decides on (ADR-014 item 13): a `penalty_check`, or,
+ * for intentional grounding at the hemmed-in pick (ADR-089 P23, from `pocket-1.s7`), that pick's
+ * `pocket_movement` CHECK, whose `official_sees` draws its one d100 on that CHECK's own label
+ * followed by `/officials`.
  *
  * ADR-089 P6: under `pocket-1` from `pocket-1.s4`, a rated contact draws the rusher's die on
  * `.../t<tick>/<rusherId>:contest` and the quarterback's on `.../t<tick>/<quarterbackId>:contest:<rusherId>`,
  * and a second arrival one die on `.../t<tick>/<rusherId>:contest2`, each once, recorded on its
  * `arrival_contest` CHECK; a `QB_HIT` refers to that CHECK by its `roll.rngLabel` (`rollRef`).
  * `:contact` (the contact choice, a `pocket_movement` CHECK) and `:dodge` are reserved for ADR-089
- * step 7 and drawn nowhere before it.
+ * step 7 and drawn nowhere before it; their texts are P13's note below (`:contact`) and P15's
+ * `:dodge` use of `arrival_contest` (above).
  *
  * ADR-089 P18: under `pocket-1` from `pocket-1.s5a`, a clean expiry (his count or his reads
  * spent at or past his drop floor, nobody forcing him, on a tick whose `POCKET_STATUS` is CLEAN,
@@ -1156,6 +1296,38 @@ export type FranchiseEvent =
  * still has no roll behind it. At most one `:clean` a tick; it is drawn nowhere else.
  * `t<tick>:deadline` (the deadline pick) and `t<tick>:drill:<receiverId>` are reserved for
  * ADR-089 step 6 and drawn nowhere before it.
+ *
+ * ADR-089 P13: under `pocket-1` from `pocket-1.s7`, on a play whose rules (named by `PLAY_START`)
+ * carry sight by looks, his looks are drawn on the play's own `sight` fork: one d100 a look on
+ * `.../sight/t<tick>/<rusherId>:sense`, or `:return` for a man who came round behind him, each
+ * recorded on a `pocket_sense` CHECK, at most one a rusher a tick. The alarm, his first reaction to
+ * a man registered more than half a second out (EARLY), draws one d100 on
+ * `.../movement/t<tick>/<rusherId>:alarm`, recorded on a `pocket_movement` CHECK of today's form,
+ * at most one a rusher a play; when the alarm and must act fall on one tick he makes one pick, must
+ * act's (`:movement`), and no `:alarm` is drawn (ADR-089 D36). The contact choice draws one d100 on
+ * `.../movement/t<tick>/<rusherId>:contact`, a `pocket_movement` CHECK, at a contact with a man he
+ * had registered; its FIGHT is published as `HOLD`, told apart by the label and the `QB_HIT` that
+ * follows.
+ *
+ * P13r: on a play whose rules carry the one roll in place of sight by looks, the one roll is drawn
+ * on the same fork and labels, one d100 a roll, each recorded on a `pocket_sense` CHECK, but a
+ * rusher's `:sense` and `:return` may fall on one tick; no label is drawn twice in a play. There,
+ * in place of the alarm sentence above, the man the alarm reacts to is one registered EARLY at his
+ * first registration, before he ever came round behind, however near he then was: by a roll at a
+ * margin of 0 or more, or as a bull rusher, with no roll.
+ *
+ * ADR-089 P22: while his guess is not set at the truth, his guess of a rusher's time draws one d100
+ * on `.../sight/t<tick>/<rusherId>:feel`, once a play a registered rusher, recorded on a
+ * `pocket_feel` CHECK; while his feel for the box is not set at the truth, it draws one d100 on
+ * `.../movement/t<tick>:box`, at most once a play, on the hemmed-in pick's tick, recorded on a
+ * `box_feel` CHECK.
+ *
+ * ADR-089 P24: the hemmed-in pick (his climb used or not offered, his one escape spent, nobody
+ * open on a clean expiry) draws one d100 on `.../movement/t<tick>:hemmed`, recorded on a
+ * `pocket_movement` CHECK of today's form, at most once a play; it names that tick's `:box` CHECK
+ * by `rollRef` when one was drawn. The option it took is told by what follows it: a `THROWAWAY`;
+ * the drill's reps, then `HOLD` (DRILL); `HOLD` with no rep (LANE, or a DRILL with no receiver to
+ * rep, which the stream does not tell apart); or the escape's `scramble` CHECK (FORCE).
  *
  * Stated here rather than left implicit so the next author does not have to
  * re-derive whether it is allowed. An implicit generalization gets re-litigated
