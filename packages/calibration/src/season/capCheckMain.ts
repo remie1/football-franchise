@@ -37,7 +37,8 @@
  * `--styles-flipped` flips every GM's front-office style, 100 less the draw, for the many-season check's
  * second run (ADR-095 step 7).
  * `--futures-at-season-end` puts last season's practice squads on the offseason roster, on their
- * reserve/future deals, the day the season ends instead of at camp (step 14's calendar; off by default).
+ * reserve/future deals, the day the season ends instead of at camp (step 14's calendar). That is the
+ * default since 2026-12-18; the flag is kept so that older command lines still run.
  * `--seat-future wide|view` has a team count a man's coming seasons on his deal over their pay, in free agency
  * and at cut-down, under the GM's doubt about how he will play ("wide" counts the man's own unknowns and the
  * league's, "view" the view's alone); a signing pays for the men it puts off the 53 (step 14's seat, the

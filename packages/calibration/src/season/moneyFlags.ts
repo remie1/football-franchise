@@ -27,6 +27,10 @@
  *    its cost and the spring's pick seats, and the GMs' durability read from each man's injury record).
  *    A flag typed beside it with another value is refused; one typed with the same value adds nothing.
  *
+ * Futures at the season's end have been the cap check's default since 2026-12-18 (ADR-085, "Futures at
+ * season end, on by default"), so `--futures-at-season-end` plays what a run without it plays. It is
+ * kept, and still named in a label, so that the records and labels made before then read back as they were.
+ *
  * `--asks-from-bidders` needs `--market-prices offers` and `--medical-read-contract` needs
  * `--medical-read`, as on the cap check (`settleMoney`). Injured reserve, the medical read and the GMs'
  * durability read act on injuries, so an arm with injuries off refuses them (`assertMoneyActs`). The

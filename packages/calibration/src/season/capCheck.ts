@@ -191,7 +191,7 @@ export interface CapCheckInput {
   /**
    * ADR-085 step 14 (calendar): last season's practice squads join the offseason roster on their
    * reserve/future deals the day the season ends, not at camp (`DraftStepsConfig.futuresAtSeasonEnd`).
-   * Absent, at camp as before.
+   * Absent or true, the day the season ends (the default since 2026-12-18); false, at camp, the old timing.
    */
   readonly futuresAtSeasonEnd?: boolean;
   /** ADR-095 step 5a: the computer teams' trade market through the year (`RunSeasonInput.trades`). Absent or false, no trades. */
@@ -779,7 +779,7 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.aheadRookieDeals === true ? { aheadRookieDeals: true } : {}),
         // The camp read's draws are the spring's, made in the season before's run.
         ...(input.campRead === true ? { campRead: { springSeed: `${input.seed}/${season - 1}`, ...(input.veteranTape === true ? { tape: true } : {}) } } : {}),
-        ...(input.futuresAtSeasonEnd === true ? { futuresAtSeasonEnd: true } : {}),
+        ...(input.futuresAtSeasonEnd === false ? { futuresAtSeasonEnd: false } : {}),
         ...(input.classesAhead === true ? { classesAhead: true } : {}),
       },
       ...(input.trades === true ? { trades: {
