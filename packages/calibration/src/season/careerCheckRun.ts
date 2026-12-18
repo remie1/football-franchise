@@ -189,6 +189,9 @@ export const CAREER_FINGERPRINT_LEAVES_OUT: readonly string[] = [
   "packages/calibration/src/playingTime/plan.ts",
   "packages/calibration/src/playingTime/report.ts",
   "packages/calibration/src/playingTime/sim.ts",
+  // The trade check's grade and command (ADR-095 step 7): its line reader (`trades/tradeLines.ts`) watches the walk and stays in.
+  "packages/calibration/src/trades/tradeCheckMain.ts",
+  "packages/calibration/src/trades/tradeGrade.ts",
 ];
 
 /** Every file under `dir`, repository-relative with "/", sorted. */

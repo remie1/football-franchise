@@ -14,7 +14,8 @@
  *    `--medical-read` (`medicalRead`), `--medical-read-contract` (`medicalReadUnderContract`),
  *    `--lowest-price` (`lowestPrice`), `--camp-read` (`campRead`), `--futures-at-season-end`
  *    (`futuresAtSeasonEnd`), `--trades` (`trades`), `--classes-ahead` (`classesAhead`), `--seat-cost`
- *    (`seatCost`), `--market-pick-seats` (`marketPickSeats`);
+ *    (`seatCost`), `--market-pick-seats` (`marketPickSeats`), `--styles-flipped` (`stylesFlipped`, ADR-095
+ *    step 7: every GM's front-office style flipped; it needs `--trades`);
  *  - `--seat-future wide|view` (`seatFuture`) and `--gm-durability truth|record` (`durability`);
  *  - `--money-rules`: the shorthand for the whole set the AB9 tuning graded with the aging redesign
  *    (`MONEY_RULES`, the cap thread's step-14 set, "s14": prices from the offers with typical pay, tape,
@@ -41,7 +42,7 @@ import type { CapCheckInput } from "./capCheck.js";
 export type MoneySwitches = Pick<CapCheckInput,
   | "marketPrices" | "veteranTape" | "streetMarket" | "squadVeterans" | "aheadSeasons" | "aheadRookieDeals" | "injuredReserve"
   | "asksFromBidders" | "medicalRead" | "medicalReadUnderContract" | "lowestPrice" | "campRead" | "futuresAtSeasonEnd" | "trades"
-  | "classesAhead" | "seatFuture" | "seatCost" | "marketPickSeats" | "durability">;
+  | "classesAhead" | "seatFuture" | "seatCost" | "marketPickSeats" | "durability" | "stylesFlipped">;
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
@@ -63,6 +64,7 @@ const SWITCHES = [
   ["--classes-ahead", "classesAhead", "classesahead"],
   ["--seat-cost", "seatCost", "seatcost"],
   ["--market-pick-seats", "marketPickSeats", "pickseats"],
+  ["--styles-flipped", "stylesFlipped", "stylesflipped"],
 ] as const satisfies readonly (readonly [string, keyof MoneySwitches, string])[];
 
 type SwitchField = (typeof SWITCHES)[number][1];
@@ -133,6 +135,7 @@ export function settleMoney(flags: MoneyFlags): MoneySwitches {
   const merged: MoneySwitches = moneyRules === true ? { ...MONEY_RULES, ...typed } : typed;
   if (merged.asksFromBidders === true && merged.marketPrices !== "offers") throw new SyntaxError("--asks-from-bidders needs --market-prices offers");
   if (merged.medicalReadUnderContract === true && merged.medicalRead !== true) throw new SyntaxError("--medical-read-contract needs --medical-read");
+  if (merged.stylesFlipped === true && merged.trades !== true) throw new SyntaxError("--styles-flipped needs --trades");
   return ordered(merged);
 }
 

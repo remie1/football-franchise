@@ -239,6 +239,7 @@ export {
   FRONT_OFFICE_STYLE, FRONT_OFFICE_STYLE_STREAM, drawFrontOfficeStyle, frontOfficeStyleOf, analyticShare, styleLean,
   TRADE_STYLE, TRADE_STYLE_STREAM, tradeStyleOf,
 } from "./trades/style.js";
+export { TRADE_TRAITS, holdsTradeTraits, withTradeTraits, holdTradeTraits, type StyleDraw } from "./trades/traits.js";
 export {
   PLAYER_VALUE, BIAS, OWN_CURVE_READ, netSurplus, biasFactor, styleRead, pickUnitDollars, toPickUnits, equivalentPick,
   type SeasonAhead, type SurplusInput, type OwnBiasInput,

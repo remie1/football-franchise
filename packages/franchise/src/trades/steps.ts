@@ -1,6 +1,10 @@
 /**
  * ADR-095's day steps (`tradeSteps`), switched off unless `runSeason` gets `trades`:
  *
+ * - Each day, every seated GM who does not yet hold his trade traits takes them for good (step 7,
+ *   `holdTradeTraits`): his front-office style, pick chart, future-pick dial and habit of leading with
+ *   an offer, as drawn that day (or with the style flipped, `styles`), so a new season's seed draws
+ *   none of them again.
  * - The draft buzz (step 5b) on its days once a class is announced, and at each regrade moment while
  *   classes are made early (5c).
  * - The day's upkeep of the talks with the user's team (step 6a, `talkUpkeep`): the window's close ends
@@ -21,6 +25,7 @@ import {
 } from "./market.js";
 import { classReads, isRegradeDay } from "./reads.js";
 import { holdForCoach, openToUser, talkUpkeep } from "./talks.js";
+import { holdTradeTraits } from "./traits.js";
 import { tradeableDrafts, tradeWindowOpen } from "./window.js";
 
 /** Step 5b: the days the draft buzz is told once the class is announced; with classes made early, each regrade moment too (5c). */
@@ -31,6 +36,12 @@ export function tradeSteps(config: TradeStepsConfig): DayStep[] {
   const classRead = classReads(config.makeClass, config.rate);
   const user = config.user;
   return [{
+    id: "trade-traits",
+    run: (people, ctx) => {
+      const held = holdTradeTraits(people, ctx.seed, config.styles);
+      return held === people ? undefined : { people: held, events: [] };
+    },
+  }, {
     id: "draft-buzz",
     run: (people, ctx) => {
       // Step 5b's days once the class is announced; with classes made early (5c), each regrade moment too.

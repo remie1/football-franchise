@@ -51,6 +51,14 @@ describe("the money and market flags", () => {
     expect(ours.sort()).toEqual([...capFlags].sort());
   });
 
+  it("flips the GMs' front-office styles only with the trade market (ADR-095 step 7)", () => {
+    expect(money("--trades", "--styles-flipped")).toStrictEqual({ trades: true, stylesFlipped: true });
+    expect(() => money("--styles-flipped")).toThrow(/--styles-flipped needs --trades/);
+    expect(moneyLabel(money("--trades", "--classes-ahead", "--styles-flipped"))).toBe("trades-classesahead-stylesflipped");
+    expect(moneyLabel(money("--money-rules", "--trades", "--classes-ahead", "--styles-flipped"))).toBe("money-trades-classesahead-stylesflipped");
+    expect(moneyFromRecord({ trades: true, stylesFlipped: true })).toStrictEqual({ trades: true, stylesFlipped: true });
+  });
+
   it("drops the defaults, so a run with none typed passes nothing", () => {
     expect(money()).toStrictEqual({});
     expect(money("--market-prices", "calendar")).toStrictEqual({});

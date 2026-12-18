@@ -41,6 +41,7 @@ import { tradePlayer } from "./money.js";
 import { futurePickDialOf, gmPickValue, landingSpread, pickCurveOf, type GmCurve } from "./pickValue.js";
 import { biasFactor, toPickUnits } from "./playerValue.js";
 import { frontOfficeStyleOf } from "./style.js";
+import type { StyleDraw } from "./traits.js";
 import { playerTradeValue, type TradeValueContext } from "./valueOf.js";
 import { tradeableDrafts } from "./window.js";
 import { classReads, landingReads, type ClassStrength, type MakeClass } from "./reads.js";
@@ -68,6 +69,11 @@ export interface TradeStepsConfig {
    * (owner, Q4 b). Absent, every team is the computer's.
    */
   user?: UserSeat;
+  /**
+   * Step 7: how the GMs' front-office styles are drawn when each first holds his trade traits
+   * (`trades/traits.ts`): as drawn (absent), or each flipped, for the many-season check's second run.
+   */
+  styles?: StyleDraw;
 }
 
 export const TRADE_STREAM = "franchise:trades";
