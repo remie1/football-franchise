@@ -5,7 +5,7 @@ import {
 } from "@ff/contracts";
 import {
   buildLeague, runSeason, veteranContract, minimumSalary, capForecast, teamCapTotal, liveIn,
-  windowDeals, heldPicks, physicalRead, PHASE_WEEKS,
+  windowDeals, heldPicks, physicalRead, PHASE_WEEKS, tradePlayer, releasePlayer, transactionYear, isTop51Window,
   type GameResolver, type LeaguePeople,
 } from "../src/index.js";
 import { WANTED, type Rate } from "../src/draft/board.js";
@@ -163,11 +163,45 @@ describe("the computer market in a season's walk", () => {
     }
   });
 
-  it("no trade takes a team over the cap (top 51 before the season, as the real rule counts)", () => {
+  it("no trade takes a team over the cap, each under the rule of its day (top 51 until the first game, every deal after)", () => {
+    // The walk's money replayed in order: each trade and each release, on the book the season began with.
+    // A team's total after the walk mixes the two rules (step 7 found an in-season trade, legal on every
+    // deal, that raised a team's top 51 as a small deal came into it), so each trade is checked on its day.
+    const book = [...people0.contracts!];
+    const dead = [...people0.deadMoney!];
+    const live = (player: unknown, at: CalendarStamp) =>
+      book.find((c) => String(c.player) === String(player) && !c.ended && liveIn(c, transactionYear(at)));
+    let checked = 0;
+    for (const { at, event } of r1.events) {
+      if (event.type === "PLAYER_RELEASED") {
+        const c = live(event.payload.player, at);
+        if (!c) continue;
+        const r = releasePlayer(c, at);
+        book[book.indexOf(c)] = r.contract;
+        dead.push(...r.charges);
+      } else if (event.type === "TRADE_EXECUTED") {
+        const year = transactionYear(at);
+        const opts = { top51: isTop51Window(at), at };
+        const before = new Map(event.payload.teams.map((t) => [t, teamCapTotal(t, year, book, dead, opts).total]));
+        for (const piece of event.payload.pieces ?? []) {
+          if (piece.kind !== "PLAYER") continue;
+          const c = live(piece.player, at)!;
+          const m = tradePlayer(c, piece.to, at);
+          book[book.indexOf(c)] = m.sent;
+          book.push(m.received);
+          dead.push(...m.charges);
+        }
+        for (const t of event.payload.teams) {
+          const after = teamCapTotal(t, year, book, dead, opts).total;
+          if (after > before.get(t)!) expect(after).toBeLessThanOrEqual(cap(year));
+          checked++;
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+    // The replay is the walk's book: every team ends where the walk left it.
     for (const t of people.teams) {
-      const before = teamCapTotal(t.id, 2026, people0.contracts!, people0.deadMoney!, { top51: true }).total;
-      const after = teamCapTotal(t.id, 2026, people.contracts!, people.deadMoney!, { top51: true }).total;
-      expect(after).toBeLessThanOrEqual(Math.max(before, cap(2026)));
+      expect(teamCapTotal(t.id, 2026, book, dead).total).toBe(teamCapTotal(t.id, 2026, people.contracts!, people.deadMoney!).total);
     }
   });
 

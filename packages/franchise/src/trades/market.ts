@@ -107,10 +107,11 @@ export function windowDeals(at: CalendarStamp): number {
 }
 
 /**
- * Calls made for each real deal (most calls end with no deal). CHOSEN, the step-7 knob: 3 made about
- * three quarters of the real trades with a player (39 a year against 52.4, three seeds, 2026-12-18).
+ * Calls made for each real deal (most calls end with no deal). CHOSEN, the step-7 knob: 3 made 47.5
+ * trades with a player a year (three seeds, 2026-12-18) and 4 made 61.0 (four seeds), against a real
+ * 52.4; 3.5 between.
  */
-export const CALLS_PER_DEAL = 4;
+export const CALLS_PER_DEAL = 3.5;
 /** How a caller is drawn by its stance: sellers and buyers call more. CHOSEN. */
 const CALLER_WEIGHT = { SELL: 2, BUY: 2, HOLD: 1 } as const;
 /** How many men a shopping team weighs, and how many teams it rings about them. CHOSEN. */
@@ -349,13 +350,24 @@ export function pickWorth(side: Side, p: DraftPick, c: Ctx): number {
 /**
  * Step 7: a pick's value on the open market, as the league reads it: where the league reckons it lands,
  * priced by an even-handed GM in the middle of the styles with the real markdown a year (dial 1, no
- * hurry, no course tilt). A payer reckons by it what his picks give the other side, and a receiver asks
- * for the picks that cost the other side least by it (`negotiate`).
+ * hurry, no course tilt): what giving it costs a typical team. A receiver asks for the picks that cost
+ * the other side least by it (`negotiate`).
  */
 export function publicWorth(p: DraftPick, c: Ctx): number {
   const yearsAhead = Math.max(0, p.draft - c.drafts[0]!);
   const at = p.overall ?? landingSpread(c.landing(undefined)(p.originalTeam), yearsAhead, p.round);
   return gmPickValue({ at, yearsAhead, curve: "EVEN_HANDED", dial: 1, style: 50 });
+}
+
+/**
+ * Step 7: what the same pick gives a typical team taking it: `publicWorth` with the taker's markdown for
+ * a later draft (`takenShare`). A payer reckons by it what his picks give the other side (`negotiate`).
+ * Before, he reckoned by `publicWorth`, so a later draft's pick seemed to give as much as a taker counts
+ * the next draft's, and payers paid with them: 66% of the picks in real trades with a player were the
+ * next draft's (2016-25), ours 34%.
+ */
+export function publicTaken(p: DraftPick, c: Ctx): number {
+  return publicWorth(p, c) * takenShare(Math.max(0, p.draft - c.drafts[0]!));
 }
 
 /** A pick's worth to the GM who would take it: his worth of it, marked down for each draft past the next (`takenShare`). */
@@ -411,8 +423,10 @@ interface Package {
   men?: PlayerState[];
   payerCost: number;
   receiverWorth: number;
-  /** What the package gives by the open market's read (step 7): its picks' `publicWorth`, and a swap's man at his worth to the receiver. */
+  /** What the package costs a typical team giving it (step 7): its picks' `publicWorth`, and a swap's man at his worth to the receiver. */
   open: number;
+  /** What it gives a typical team taking it (step 7): its picks' `publicTaken`, and a swap's man at his worth to the receiver. */
+  appeal: number;
   /** A swap's man: his worth to the receiver (step 7). */
   menWorth?: number;
 }
@@ -426,20 +440,20 @@ interface SwapMan { man: PlayerState; cost: number; worth: number }
  */
 function packages(payer: Side, receiver: Side, c: Ctx, swaps: readonly SwapMan[] = []): Package[] {
   const held = heldPicks(payer.team.id, c.people, c.drafts, c.rules.draft?.rounds ?? 7);
-  const priced = held.map((pick) => ({ pick, cost: pickWorth(payer, pick, c), worth: pickTaken(receiver, pick, c), open: publicWorth(pick, c) }));
-  const out: Package[] = priced.map((x) => ({ picks: [x.pick], payerCost: x.cost, receiverWorth: x.worth, open: x.open }));
+  const priced = held.map((pick) => ({ pick, cost: pickWorth(payer, pick, c), worth: pickTaken(receiver, pick, c), open: publicWorth(pick, c), appeal: publicTaken(pick, c) }));
+  const out: Package[] = priced.map((x) => ({ picks: [x.pick], payerCost: x.cost, receiverWorth: x.worth, open: x.open, appeal: x.appeal }));
   if (MOST_PICKS >= 2) {
     for (let i = 0; i < priced.length; i++) {
       for (let j = i + 1; j < priced.length; j++) {
         const a = priced[i]!, b = priced[j]!;
-        out.push({ picks: [a.pick, b.pick], payerCost: a.cost + b.cost, receiverWorth: a.worth + b.worth, open: a.open + b.open });
+        out.push({ picks: [a.pick, b.pick], payerCost: a.cost + b.cost, receiverWorth: a.worth + b.worth, open: a.open + b.open, appeal: a.appeal + b.appeal });
       }
     }
   }
   for (const m of swaps) {
     const man = { men: [m.man], menWorth: m.worth };
-    out.push({ picks: [], ...man, payerCost: m.cost, receiverWorth: m.worth, open: m.worth });
-    for (const x of priced) out.push({ picks: [x.pick], ...man, payerCost: m.cost + x.cost, receiverWorth: m.worth + x.worth, open: m.worth + x.open });
+    out.push({ picks: [], ...man, payerCost: m.cost, receiverWorth: m.worth, open: m.worth, appeal: m.worth });
+    for (const x of priced) out.push({ picks: [x.pick], ...man, payerCost: m.cost + x.cost, receiverWorth: m.worth + x.worth, open: m.worth + x.open, appeal: m.worth + x.appeal });
   }
   return out.sort((a, b) => a.payerCost - b.payerCost);
 }
@@ -505,13 +519,15 @@ function reasonsFor(t: Talk, by: Side, counter: boolean, payerIsHolder: boolean)
 }
 
 /**
- * A payer's opening offer (step 7): the one pick of the next two drafts that costs him least (most
- * often a last-rounder in the draft after the next, the real market's small change), else his
- * cheapest package.
+ * A payer's opening offer (step 7): the one pick of the next draft that costs him least (most often its
+ * last-rounder, the real market's small change), else his cheapest package. Before, it was the cheapest
+ * of the next two drafts, most often the draft after the next's last-rounder, and our trades with a
+ * player paid 38% of their picks in the next draft; real one-man, one-pick trades of 2016-25 paid 64%
+ * there (a next draft's seventh 46 times, sixth 41, the draft after's seventh 37).
  */
 function openingOffer(all: readonly Package[], c: Ctx): Package | undefined {
-  const near = c.drafts[1] ?? c.drafts[0]!;
-  return all.find((p) => !p.men && p.picks.length === 1 && p.picks[0]!.draft <= near) ?? all[0];
+  const next = c.drafts[0]!;
+  return all.find((p) => !p.men && p.picks.length === 1 && p.picks[0]!.draft === next) ?? all[0];
 }
 
 /**
@@ -535,15 +551,15 @@ function negotiate(t: Talk, c: Ctx, events: FranchiseEvent[]): { pkg: Package; p
     if (turn === payer && k === 0) {
       // His opening, or a man he can spare whom the open market rates as high and who costs him less.
       const plan = openingOffer(all, c);
-      pkg = plan ? all.find((p) => p === plan || (p.men !== undefined && p.open >= plan.open)) : undefined;
+      pkg = plan ? all.find((p) => p === plan || (p.men !== undefined && p.appeal >= plan.appeal)) : undefined;
     } else if (turn === payer) {
-      // Step 7: of the picks he would give for this share of his limit, he plans the ones the open market
-      // rates highest, and offers the package that costs him least of those it rates as high: a man he
-      // can spare may stand in (rated by what he adds where the other team is thin; its depth is public).
-      // CHOSEN.
+      // Step 7: of the picks he would give for this share of his limit, he plans the ones that give a
+      // typical taker most (`publicTaken`), and offers the package that costs him least of those that give
+      // as much: a man he can spare may stand in (rated by what he adds where the other team is thin; its
+      // depth is public). CHOSEN.
       const target = limit * PAYER_STEPS[Math.min(PAYER_STEPS.length - 1, k)]!;
-      const plan = all.filter((p) => !p.men && p.payerCost <= target).reduce<Package | undefined>((b, p) => (!b || p.open > b.open ? p : b), undefined);
-      pkg = plan ? all.find((p) => p.open >= plan.open) : all[0];
+      const plan = all.filter((p) => !p.men && p.payerCost <= target).reduce<Package | undefined>((b, p) => (!b || p.appeal > b.appeal ? p : b), undefined);
+      pkg = plan ? all.find((p) => p.appeal >= plan.appeal) : all[0];
     } else {
       // The receiver asks for what it needs in the picks that cost the other side least by the open
       // market's read (step 7; before, the least it would take, whatever the draft).
