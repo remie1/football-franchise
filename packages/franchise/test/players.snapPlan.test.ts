@@ -4,7 +4,6 @@ import {
   ATTRIBUTE_REGISTRY_V1, DEFAULT_LEAGUE_RULES, POSITION_PROFILES, playerId, staffId, teamId,
   type AttributeMap, type CalendarStamp, type PersonalityType, type PlayerState, type Position, type StaffRole, type StaffState, type Team,
 } from "@ff/contracts";
-import { STARTERS } from "../src/draft/board.js";
 import type { Lineup } from "../src/players/lineup.js";
 import {
   CONTINUITY, REST, SITUATION, closeness, inStepOf, leaningOf, restGiven, restNeed, snapPlanWeek, type TeamSnapPlan,
@@ -54,6 +53,8 @@ function plan(players: readonly PlayerState[], o: { memory?: Partial<PlayerMemor
   return out["T1"]!;
 }
 const shareOf = (p: TeamSnapPlan, position: Position, id: string) => p[position]!.find((e) => String(e.player) === id)!.share;
+/** What the man "S" gives up this week: 1 less his own share. */
+const restOf = (p: TeamSnapPlan, position: Position) => 1 - shareOf(p, position, "S");
 
 describe("the plan's shape", () => {
   const roster = [
@@ -67,18 +68,49 @@ describe("the plan's shape", () => {
     expect(plan(roster)).toStrictEqual(plan(roster));
   });
 
-  it("sums to the starter count at each spot with a starter; none for a spot with no starters", () => {
+  it("gives every man on the chart an entry, every share between 0 and 1, FB included", () => {
     const p = plan(roster);
     for (const [position, entries] of Object.entries(p) as [Position, NonNullable<TeamSnapPlan[Position]>][]) {
-      const sum = entries.reduce((s, e) => s + e.share, 0);
-      expect(sum, position).toBeCloseTo(STARTERS[position], 6);
+      expect(entries.length, position).toBe(roster.filter((m) => m.bio.position === position).length);
       for (const e of entries) { expect(e.share).toBeGreaterThanOrEqual(0); expect(e.share).toBeLessThanOrEqual(1); }
     }
     expect(p.WR!.length).toBe(5);
-    expect(p.FB).toBeUndefined();
+    expect(p.FB).toStrictEqual([{ player: playerId("FB1"), share: 1 }]);
   });
 
-  it("shares nothing where there is no second man on the chart", () => {
+  it("each man's share is his own, read against the next man behind him; the last man keeps 1", () => {
+    const m = [man("A", "RB", 70, { stamina: 30 }), man("B", "RB", 70, { stamina: 30 }), man("C", "RB", 70, { stamina: 30 })];
+    const p = plan(m);
+    const need = restNeed(m[0]!, emptyMemory(), AT);
+    expect(shareOf(p, "RB", "A")).toBeCloseTo(1 - restGiven(need, 1, 0, inStepOf("RB")), 3);
+    expect(shareOf(p, "RB", "B")).toBeCloseTo(shareOf(p, "RB", "A"), 3);
+    expect(shareOf(p, "RB", "A")).toBeLessThan(1);
+    expect(shareOf(p, "RB", "C")).toBe(1);
+  });
+
+  it("a man behind another at DT has his own share, not the first man's rest", () => {
+    const p = plan([man("D1", "DT", 70, { stamina: 20 }), man("D2", "DT", 70, { stamina: 95 }), man("D3", "DT", 70)]);
+    expect(shareOf(p, "DT", "D1")).toBeLessThan(1);
+    expect(shareOf(p, "DT", "D2")).toBeLessThan(1);
+    expect(shareOf(p, "DT", "D2")).toBeGreaterThan(shareOf(p, "DT", "D1"));
+    expect(shareOf(p, "DT", "D3")).toBe(1);
+  });
+
+  it("men listed ILB get entries, and an MLB with ILBs behind him is relieved by the first ILB", () => {
+    const solo = plan([man("M", "MLB", 70, { stamina: 20 })]);
+    expect(shareOf(solo, "MLB", "M")).toBe(1);
+    const p = plan([man("M", "MLB", 70, { stamina: 20 }), man("I1", "ILB", 70), man("I2", "ILB", 40)]);
+    expect(p.ILB!.map((e) => String(e.player))).toStrictEqual(["I1", "I2"]);
+    expect(shareOf(p, "MLB", "M")).toBeLessThan(1);
+    expect(shareOf(p, "ILB", "I2")).toBe(1);
+    // A far worse relief takes about nothing: M's rest is read against I1, not I2.
+    const far = plan([man("M", "MLB", 70, { stamina: 20 }), man("I1", "ILB", 30), man("I2", "ILB", 70)]);
+    expect(shareOf(far, "MLB", "M")).toBeGreaterThan(shareOf(p, "MLB", "M"));
+    const onlyIlb = plan([man("I1", "ILB", 70, { stamina: 20 }), man("I2", "ILB", 70)]);
+    expect(shareOf(onlyIlb, "ILB", "I1")).toBeLessThan(1);
+  });
+
+  it("keeps 1 where there is no second man on the chart", () => {
     expect(plan(roster).K).toStrictEqual([{ player: playerId("K1"), share: 1 }]);
   });
 });
@@ -87,16 +119,16 @@ describe("rest", () => {
   it("a far worse next man takes about nothing; a close one takes snaps", () => {
     const far = plan([man("S", "RB", 80, { stamina: 30 }), man("B", "RB", 40)]);
     const close = plan([man("S", "RB", 80, { stamina: 30 }), man("B", "RB", 79)]);
-    expect(shareOf(far, "RB", "B")).toBeLessThan(0.01);
-    expect(shareOf(close, "RB", "B")).toBeGreaterThan(0.1);
+    expect(restOf(far, "RB")).toBeLessThan(0.01);
+    expect(restOf(close, "RB")).toBeGreaterThan(0.1);
   });
 
   it("a worn or low-stamina starter rests more than a fresh one", () => {
     const fresh = plan([man("S", "RB", 70, { stamina: 90 }), man("B", "RB", 70)]);
     const tired = plan([man("S", "RB", 70, { stamina: 30 }), man("B", "RB", 70)]);
     const worn = plan([man("S", "RB", 70, { stamina: 90 }), man("B", "RB", 70)], { memory: { snapPlanContact: { season: 2026, contact: { S: 500 } } } });
-    expect(shareOf(tired, "RB", "B")).toBeGreaterThan(shareOf(fresh, "RB", "B"));
-    expect(shareOf(worn, "RB", "B")).toBeGreaterThan(shareOf(fresh, "RB", "B"));
+    expect(restOf(tired, "RB")).toBeGreaterThan(restOf(fresh, "RB"));
+    expect(restOf(worn, "RB")).toBeGreaterThan(restOf(fresh, "RB"));
   });
 
   it("recent injuries weigh more than old ones, and no contact count means no contact term", () => {
@@ -140,7 +172,7 @@ describe("rest", () => {
     const roster = [man("S", "RB", 70, { stamina: 50 }), man("B", "RB", 68)];
     const form = plan(roster, { lineup: { incumbent: 10, veteran: 50, form: 90 } });
     const incumbent = plan(roster, { lineup: { incumbent: 90, veteran: 50, form: 10 } });
-    expect(shareOf(form, "RB", "B")).toBeGreaterThan(shareOf(incumbent, "RB", "B"));
+    expect(restOf(form, "RB")).toBeGreaterThan(restOf(incumbent, "RB"));
     expect(leaningOf({ form: 90, incumbent: 10 })).toBeGreaterThan(1);
     expect(leaningOf({ form: 10, incumbent: 90 })).toBeLessThan(1);
   });
@@ -174,9 +206,9 @@ describe("continuity (Q4 a)", () => {
     expect(restGiven(need, 1, 0, 1)).toBeLessThan(restGiven(need, 1, 0, 0) / 2);
     const line = (contact: number) => plan([man("S", "LT", 70, { stamina: 20 }), man("B", "LT", 70)], { memory: { snapPlanContact: { season: 2026, contact: { S: contact } } } });
     const open = plan([man("S", "RB", 70, { stamina: 20 }), man("B", "RB", 70)], { memory: { snapPlanContact: { season: 2026, contact: { S: 3000 } } } });
-    expect(shareOf(line(3000), "LT", "B")).toBeLessThan(shareOf(open, "RB", "B"));
-    expect(shareOf(line(3000), "LT", "B")).toBeGreaterThan(shareOf(line(0), "LT", "B"));
-    expect(shareOf(line(3000), "LT", "B")).toBeGreaterThan(0.05);
+    expect(restOf(line(3000), "LT")).toBeLessThan(restOf(open, "RB"));
+    expect(restOf(line(3000), "LT")).toBeGreaterThan(restOf(line(0), "LT"));
+    expect(restOf(line(3000), "LT")).toBeGreaterThan(0.05);
   });
 });
 
@@ -196,6 +228,13 @@ describe("situational men", () => {
     const two = plan([starter, man("B", "RB", 60, { over: { catching: 90, routeRunning: 90, passBlock: 90, catchInTraffic: 90 } }),
       man("C", "RB", 60, { over: { catching: 95, routeRunning: 95, passBlock: 95, catchInTraffic: 95 } })]);
     expect(two.RB!.filter((e) => e.situations?.includes("PASSING_DOWN")).map((e) => String(e.player))).toStrictEqual(["C"]);
+  });
+
+  it("names nobody for a spot with no starters, and an ILB behind the MLB can be named", () => {
+    const fb = plan([man("F1", "FB", 40), man("F2", "FB", 99, { over: { power: 99, vision: 99, patience: 99, runBlock: 99 } })]);
+    expect(fb.FB!.every((e) => e.situations === undefined)).toBe(true);
+    const lb = plan([man("M", "MLB", 50, { over: { runStuff: 40, blockShed: 40, strength: 40 } }), man("I", "ILB", 60, { over: { runStuff: 95, blockShed: 95, strength: 95 } })]);
+    expect(lb.ILB![0]!.situations).toContain("SHORT_YARDAGE");
   });
 
   it("names nobody for a job that holds none of the situation's ratings", () => {

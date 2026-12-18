@@ -5,10 +5,14 @@
  * (step 2 hands it over as contracts S1, step 3 plays it). It is kept in `PlayerMemory.snapPlans`
  * behind the `snapSharing` switch.
  *
- * - **Shares.** A spot with k starters has k starter slots of 1.0 snaps each. Each slot gives away a
- *   "rest" to the next man on the chart behind (the chart's order is the head coach's decision, so the
- *   plan never overrules it); the starter keeps `1 - rest`, so the shares at a spot sum to k.
- * - **Rest** = the starter's rest need, times the head coach's leaning, times how close the next man is
+ * - **Shares.** The plan is per man, and every man on the chart gets an entry. A man's `share` is the share
+ *   of the snaps he would otherwise play that the staff plans for him to keep (1 = never rested). His
+ *   relief is the next man behind him in the spot's order (the chart's order is the head coach's decision,
+ *   so the plan never overrules it); a man with nobody behind him keeps 1. The rest is not added to the
+ *   relief's share: the relief has his own, from the man behind him. Every listed spot is planned, whatever
+ *   the base starter counts. The inside linebackers (`INSIDE_LB`, ADR-086 §15) are one order: the first
+ *   listed position's men, then the next's, each entry written under the man's own listed spot.
+ * - **Rest** = his rest need, times the head coach's leaning, times how close his relief is
  *   in the coordinators' read, times the continuity cut (none of these reads an age or a listed position):
  *   - Need rises with the contact he has taken this season (`PlayerMemory.snapPlanContact`, kept with
  *     `snapSharing`; absent = no term), with his injury history (recent injuries weigh more) and falls as his `stamina`
@@ -22,15 +26,16 @@
  *     asks: the share of the job's core ratings that are unit-blocking or passing ratings (`inStepOf`).
  *     It cuts the rest, so a passer and a line rotate rarely, yet a badly worn man can still be rested.
  * - **Situational men.** For a situation, the rating weights are the job's own profile ratings that the
- *   situation asks for. A man behind the starters is named when his mean over them beats the best
+ *   situation asks for. The starters are the order's first `STARTERS` men (a spot with none names no
+ *   situational man; the inside group uses `INSIDE_LB.starters`). A man behind them is named when his mean over them beats the best
  *   starter's by `SITUATION.margin`. One man a situation a spot. Abilities only, never labels.
- * - A spot with no second man on the chart shares nothing (a kicker, a punter, a long snapper).
+ * - The last man in an order keeps 1 (a lone kicker, punter or long snapper rests nobody).
  *
  * `SnapPlanEntry` and `SnapSituation` are defined here until contracts S1 is approved; they are written
  * to match S1 field for field so the plan can be handed over unchanged. Pure: same inputs, same output.
  */
 import { attrId, getAttr, POSITION_PROFILES, stampToString, type CalendarStamp, type PlayerId, type PlayerState, type Position, type StaffState, type Team, type TeamId } from "@ff/contracts";
-import { STARTERS } from "../draft/board.js";
+import { INSIDE_LB, STARTERS } from "../draft/board.js";
 import { clamp } from "../staff/world.js";
 import { FORM, COACH, lookOf, readBlur, seatMap, sideOf, SIDE_SEAT } from "./depthChart.js";
 import { teamLineup } from "./lineup.js";
@@ -41,7 +46,11 @@ export type SnapSituation = "PASSING_DOWN" | "SHORT_YARDAGE";
 /** Contracts S1 (not yet approved): one man's planned share of a spot's snaps. */
 export interface SnapPlanEntry {
   readonly player: PlayerId;
-  /** 0..1 of the spot's snaps (a spot's shares sum to its starter count). */
+  /**
+   * 0..1: the share of the snaps he would otherwise play that the staff plans for him to keep this week,
+   * his "snap count" (1 = never rested). The rest he gives goes to the next man behind him in the spot's
+   * order, whom the engine brings in; it is not added to that man's share.
+   */
   readonly share: number;
   readonly situations?: readonly SnapSituation[];
 }
@@ -55,8 +64,8 @@ export const REST = {
   base: 0.05,
   /** Weight on his season's contact, as a share of `seasonContactFull`, 0..1. */
   contact: 0.25,
-  /** Season contact at which the term is full. GUESS: about a heavy starter's season of contests; re-read from the step-1 preview's season-end counts. */
-  seasonContactFull: 400,
+  /** Season contact at which the term is full. GUESS: about the 90th percentile of starters' season-end contact tally (a one-season smoke run of the playing-time command, seed smoke1: all starters' median 629, 90th percentile 1340; line jobs' medians 1100-1300); to be re-read from the tune seeds. */
+  seasonContactFull: 1340,
   /** Weight on his injury history, as a share of `injuryFull`, 0..1. */
   injury: 0.15,
   /** Recency-weighted injuries at which the term is full. */
@@ -190,36 +199,43 @@ export function snapPlanWeek(input: SnapPlanInput): Record<string, TeamSnapPlan>
     };
 
     const plan: TeamSnapPlan = {};
-    for (const [key, chart] of Object.entries(team.depthChart) as [Position, readonly PlayerId[] | undefined][]) {
-      const k = STARTERS[key] ?? 0;
-      const ids = (chart ?? []).map(String).filter((id) => players.has(id));
-      if (k === 0 || ids.length === 0) continue;
-      const starters = ids.slice(0, k);
-      const backups = ids.slice(k);
-      const share = new Map<string, number>(ids.map((id) => [id, starters.includes(id) ? 1 : 0] as const));
-      const inStep = inStepOf(key);
-      if (backups.length > 0) {
-        starters.forEach((s, i) => {
-          const next = backups[i % backups.length]!;
-          const rest = round3(restGiven(restNeed(players.get(s)!, memory, at), leaning, readOf(s) - readOf(next), inStep));
-          share.set(s, share.get(s)! - rest);
-          share.set(next, share.get(next)! + rest);
-        });
-      }
+    const chartOf = (key: Position): string[] => (team.depthChart[key] ?? []).map(String).filter((id) => players.has(id));
+    // The orders: each listed spot is its own order, except the inside linebackers (one job, ADR-086 §15),
+    // which are one order: the first listed position's men, then the next's (the order the game's role takes them).
+    const orders: { starters: number; men: { id: string; key: Position }[] }[] = [];
+    const merged: { id: string; key: Position }[] = [];
+    const seen = new Set<string>();
+    for (const key of INSIDE_LB.positions) for (const id of chartOf(key)) if (!seen.has(id)) { seen.add(id); merged.push({ id, key }); }
+    if (merged.length > 0) orders.push({ starters: INSIDE_LB.starters, men: merged });
+    for (const key of Object.keys(team.depthChart) as Position[]) {
+      if (INSIDE_LB.positions.includes(key)) continue;
+      const men = chartOf(key).map((id) => ({ id, key }));
+      if (men.length > 0) orders.push({ starters: STARTERS[key] ?? 0, men });
+    }
+    for (const { starters: k, men } of orders) {
+      const shares = men.map((m, i) => {
+        const relief = men[i + 1];
+        if (!relief) return 1;
+        const rest = restGiven(restNeed(players.get(m.id)!, memory, at), leaning, readOf(m.id) - readOf(relief.id), inStepOf(m.key));
+        return round3(1 - rest);
+      });
       const named = new Map<string, SnapSituation[]>();
+      const front = men.slice(0, k);
+      const behind = men.slice(k);
       for (const situation of SITUATIONS) {
-        const best = Math.max(...starters.map((s) => situationScore(players.get(s)!, key, situation) ?? Number.NaN).filter((x) => !Number.isNaN(x)), Number.NEGATIVE_INFINITY);
-        if (best === Number.NEGATIVE_INFINITY) continue;
+        const scores = front.map((m) => situationScore(players.get(m.id)!, m.key, situation)).filter((x): x is number => x !== undefined);
+        if (scores.length === 0) continue;
+        const best = Math.max(...scores);
         let pick: { id: string; score: number } | undefined;
-        for (const id of backups) {
-          const score = situationScore(players.get(id)!, key, situation);
-          if (score !== undefined && score >= best + SITUATION.margin && (!pick || score > pick.score)) pick = { id, score };
+        for (const m of behind) {
+          const score = situationScore(players.get(m.id)!, m.key, situation);
+          if (score !== undefined && score >= best + SITUATION.margin && (!pick || score > pick.score)) pick = { id: m.id, score };
         }
         if (pick) named.set(pick.id, [...(named.get(pick.id) ?? []), situation]);
       }
-      plan[key] = ids.map((id) => {
-        const situations = named.get(id);
-        return { player: players.get(id)!.bio.id, share: round3(share.get(id)!), ...(situations ? { situations } : {}) };
+      men.forEach((m, i) => {
+        const situations = named.get(m.id);
+        (plan[m.key] ??= []).push({ player: players.get(m.id)!.bio.id, share: shares[i]!, ...(situations ? { situations } : {}) });
       });
     }
     plans[String(team.id)] = plan;
