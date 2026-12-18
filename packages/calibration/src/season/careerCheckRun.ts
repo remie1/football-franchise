@@ -173,6 +173,13 @@ export const CAREER_FINGERPRINT_LEAVES_OUT: readonly string[] = [
   "packages/calibration/src/standin/report.ts",
   "packages/calibration/src/standin/rows.ts",
   "packages/calibration/src/standin/rules.ts",
+  // Playing time by age (ADR-097 step 0): a real-side and sim-side count that watches the walk and never feeds it.
+  "packages/calibration/src/playingTime/args.ts",
+  "packages/calibration/src/playingTime/main.ts",
+  "packages/calibration/src/playingTime/measure.ts",
+  "packages/calibration/src/playingTime/real.ts",
+  "packages/calibration/src/playingTime/report.ts",
+  "packages/calibration/src/playingTime/sim.ts",
 ];
 
 /** Every file under `dir`, repository-relative with "/", sorted. */
