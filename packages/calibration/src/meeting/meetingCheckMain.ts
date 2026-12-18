@@ -1,13 +1,16 @@
 /**
  * `pnpm --filter @ff/calibration meeting-check -- --league <file> --seed <seed> [--seasons 50]`
  * `pnpm --filter @ff/calibration meeting-check -- --grade --league <file> --seeds a,b,c [--seasons 50] [--report <path>]`
+ *   either with the career check's aging flags and the cap check's money flags, which name the rules
  *
  * ADR-081 M5. The first form plays one seed of the career check's walk (arm `both`: growth and
- * injuries on, so the coaches and the meeting are in it) and keeps each season's meeting line in
- * `data-cache/meeting-check/<build>/<seed>-<seasons>.jsonl`; the walk checkpoints after every season,
- * so a stopped seed carries on (a season written twice is read once, the last line winning). About
- * two and a half minutes a season; one seed a process. `--build <fingerprint>` reads (or carries on) that
- * build's lines rather than the tree's. The second form grades the seeds' lines
+ * injuries on, so the coaches and the meeting are in it; the computer teams' trade market and the early
+ * classes too unless `--no-trades`, as in every walk the command line starts, ADR-095 §10 step 7) and
+ * keeps each season's meeting line in `data-cache/meeting-check/<build>-<rules>/<seed>-<seasons>.jsonl`;
+ * the walk checkpoints after every season, so a stopped seed carries on (a season written twice is read
+ * once, the last line winning). About two and a half minutes a season; one seed a process.
+ * `--build <fingerprint>` reads (or carries on) that build's lines rather than the tree's. The second
+ * form grades the seeds' lines
  * (`meetingCheck.ts`) and writes `reports/meeting-check.md` and `.json` (`--report <path>` writes
  * `<path>.md` and `<path>.json`). Paths given on the command line are read from where it was typed.
  */
@@ -20,19 +23,24 @@ import type { CapCheckInput } from "../season/capCheck.js";
 import { CAREER_ENGINE_RULES, careerFingerprint, runCareerSeed } from "../season/careerCheckRun.js";
 import { readStandInFile } from "../season/standInLeague.js";
 import { agingLabel, readAgingFlag, settleAging, type AgingFlags } from "../season/agingFlags.js";
+import { moneyLabel, readMoneyFlag, settleMoney, withInjuryRecord, withTradesOn, type MoneyFlags } from "../season/moneyFlags.js";
 import { gradeMeetingCheck, meetingSeasonLine, renderMeetingCheck, type MeetingSeasonLine } from "./meetingCheck.js";
 
 const raw = process.argv.slice(2).filter((a) => a !== "--");
-// The career check's aging flags (ADR-087 §12), read and settled as it reads them; the rest stay here.
+// The career check's aging flags (ADR-087 §12) and money flags, read and settled as it reads them, the
+// trade market and the early classes on unless typed off (`withTradesOn`); the rest stay here.
 const agingFlags: AgingFlags = {};
+const moneyFlags: MoneyFlags = {};
 const argv: string[] = [];
 for (let i = 0; i < raw.length; i++) {
   const arg = raw[i]!;
   const next = (): string => { const v = raw[++i]; if (v === undefined || v.startsWith("--")) throw new SyntaxError(`${arg} requires a value`); return v; };
-  if (!readAgingFlag(arg, next, agingFlags)) argv.push(arg);
+  if (!readAgingFlag(arg, next, agingFlags) && !readMoneyFlag(arg, next, moneyFlags)) argv.push(arg);
 }
-const aging = settleAging(agingFlags);
+const money = settleMoney(withTradesOn(moneyFlags));
+const aging = settleAging(withInjuryRecord(agingFlags, money));
 const agingName = agingLabel(aging);
+const rulesName = [agingName, moneyLabel(money)].filter(Boolean).join("+");
 const opt = (name: string) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
 const grade = argv.includes("--grade");
 const leagueArg = opt("--league");
@@ -47,11 +55,11 @@ const leagueFull = fromCaller(leagueArg);
 const leagueBytes = readFileSync(leagueFull);
 const leagueSha = createHash("sha256").update(leagueBytes).digest("hex");
 const leaguePath = (() => { const rel = relative(repoRoot, leagueFull); return rel.startsWith("..") || isAbsolute(rel) ? basename(leagueFull) : rel; })();
-const treeFingerprint = careerFingerprint({ repoRoot, leagueSha256: leagueSha, engineRules: CAREER_ENGINE_RULES, callerVersion: DEFAULT_CALLER_VERSION, ...(agingName === undefined ? {} : { aging }) }).fingerprint;
+const treeFingerprint = careerFingerprint({ repoRoot, leagueSha256: leagueSha, engineRules: CAREER_ENGINE_RULES, callerVersion: DEFAULT_CALLER_VERSION, ...(agingName === undefined ? {} : { aging }), money }).fingerprint;
 // `--build <fingerprint>`: that build's lines (a grade, or a seed carried on after the source moved under a
 // running walk; the walk then plays today's source, so carry on only when the change was to the check alone).
 const fingerprint = opt("--build") ?? treeFingerprint;
-const cacheDir = join(root, "data-cache", "meeting-check", fingerprint + (agingName === undefined ? "" : `-${agingName}`));
+const cacheDir = join(root, "data-cache", "meeting-check", fingerprint + (rulesName === "" ? "" : `-${rulesName}`));
 const linesPath = (seed: string) => join(cacheDir, `${seed}-${seasons}.jsonl`);
 
 function readLines(seed: string): MeetingSeasonLine[] {
@@ -67,11 +75,11 @@ if (!grade) {
   if (seed === undefined) throw new SyntaxError("give --seed <seed> (one seed a process)");
   mkdirSync(cacheDir, { recursive: true });
   const file = readStandInFile(leagueBytes.toString("utf8")) as CapCheckInput["file"];
-  console.log(`meeting-check: seed ${seed}, rules ${agingName ?? "default"}, ${seasons} seasons from ${file.season}; build ${fingerprint}; lines ${linesPath(seed)}`);
+  console.log(`meeting-check: seed ${seed}, rules ${rulesName === "" ? "default" : rulesName}, ${seasons} seasons from ${file.season}; build ${fingerprint}; lines ${linesPath(seed)}`);
   const started = Date.now();
   const { from } = runCareerSeed({
     file, league: { path: leaguePath, sha256: leagueSha }, seed, arm: "both", seasons, cacheDir, fingerprint,
-    ...(agingName === undefined ? {} : { aging }),
+    ...(agingName === undefined ? {} : { aging }), money,
     onSeason: (season, seconds) => console.log(`  season ${season} done (${seconds.toFixed(0)} s)`),
     watch: (season, events, people, more) => appendFileSync(linesPath(seed), JSON.stringify(meetingSeasonLine(season, events, people, more)) + "\n"),
   });

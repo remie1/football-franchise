@@ -6,7 +6,7 @@
  *
  * ADR-095 step 7, the many-season trade check. The first form plays ONE seed of the career check's
  * walk (growth and injuries on, the coaches and the meeting in it) with the computer teams' trade market
- * on and each draft class made two years early (`--trades --classes-ahead`), and keeps each season's
+ * on and each draft class made two years early (as every walk the command line starts plays them), and keeps each season's
  * trade line (`tradeLines.ts`) in `data-cache/trade-check/<build>-<rules>/<seed>-<seasons>.jsonl`; the
  * walk checkpoints after every season, so a stopped seed carries on (a season written twice is read
  * once, the last line winning). `--styles-flipped` plays the same seed with every GM's front-office
@@ -43,14 +43,15 @@ for (let i = 0; i < raw.length; i++) {
 }
 const opt = (name: string) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
 const grade = argv.includes("--grade");
-const noTrades = argv.includes("--no-trades");
-const known = new Set(["--grade", "--no-trades", "--league", "--seed", "--seed-set", "--index", "--seasons", "--seeds", "--report", "--build"]);
+// `--no-trades` is a money flag (`readMoneyFlag`): the market off, the classes still made early.
+const noTrades = moneyFlags.trades === false;
+const known = new Set(["--grade", "--league", "--seed", "--seed-set", "--index", "--seasons", "--seeds", "--report", "--build"]);
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i]!;
   if (!a.startsWith("--")) continue;
   if (!known.has(a)) throw new SyntaxError(`unknown argument ${a}`);
 }
-if (moneyFlags.trades === true || moneyFlags.classesAhead === true) throw new SyntaxError("the trade check plays --trades --classes-ahead itself; leave them out");
+if (moneyFlags.classesAhead === false) throw new SyntaxError("the trade check plays the early classes in every run; leave --no-classes-ahead out");
 if (noTrades && moneyFlags.stylesFlipped === true) throw new SyntaxError("--no-trades plays no market, so there are no styles to flip");
 const leagueArg = opt("--league");
 if (leagueArg === undefined) throw new SyntaxError("--league <file> is required (the stand-in league)");
@@ -58,7 +59,7 @@ const seasons = Number(opt("--seasons") ?? 20);
 if (!Number.isInteger(seasons) || seasons < 1) throw new SyntaxError("--seasons must be a whole number, 1 or more");
 
 /** The money options a run plays: the typed ones, with the market and early classes (or early classes alone). */
-const withMarket = (m: MoneyFlags, trades: boolean): MoneySwitches => settleMoney({ ...m, ...(trades ? { trades: true } : {}), classesAhead: true });
+const withMarket = (m: MoneyFlags, trades: boolean): MoneySwitches => settleMoney({ ...m, trades, classesAhead: true });
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const repoRoot = join(root, "..", "..");
 const fromCaller = (path: string) => resolve(process.env.INIT_CWD ?? process.cwd(), path);

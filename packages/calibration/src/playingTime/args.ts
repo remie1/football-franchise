@@ -1,5 +1,6 @@
 /** The playing-time command's arguments (ADR-097 step 0); `main.ts` runs them. */
 import { assertRulesAct, readAgingFlag, settleAging, type AgingFlags, type AgingSwitches } from "../season/agingFlags.js";
+import { assertMoneyActs, readMoneyFlag, settleMoney, withInjuryRecord, withTradesOn, type MoneyFlags, type MoneySwitches } from "../season/moneyFlags.js";
 import { isCareerArm, seedOf, type CareerArm } from "../season/careerCheckRun.js";
 
 export interface Args {
@@ -7,6 +8,8 @@ export interface Args {
   readonly seasons: number;
   readonly arm: CareerArm;
   readonly aging: AgingSwitches;
+  /** The cap check's money flags, the trade market and the early classes on unless typed off (`withTradesOn`). */
+  readonly money: MoneySwitches;
   readonly report: boolean;
   /** ADR-097 step 1: play with the weekly snap plan computed, or read the records that did. */
   readonly snapSharing: boolean;
@@ -21,6 +24,7 @@ export function parse(argv: readonly string[]): Args {
   let arm = "both", seasons = 6, report = false, snapSharing = false, out = "reports/playing-time";
   let seeds: string[] | undefined;
   const agingFlags: AgingFlags = {};
+  const moneyFlags: MoneyFlags = {};
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     const next = (): string => {
@@ -30,6 +34,7 @@ export function parse(argv: readonly string[]): Args {
     };
     if (arg === "--") continue;
     else if (readAgingFlag(arg, next, agingFlags)) continue;
+    else if (readMoneyFlag(arg, next, moneyFlags)) continue;
     else if (arg === "--league") league = next();
     else if (arg === "--seed") seed = next();
     else if (arg === "--seed-set") set = next();
@@ -46,9 +51,11 @@ export function parse(argv: readonly string[]): Args {
   if (!Number.isInteger(seasons) || seasons < 1) throw new SyntaxError("--seasons must be a whole number, 1 or more");
   if (!isCareerArm(arm)) throw new SyntaxError(`unknown arm ${arm}: both, development, incumbent or form`);
   if (set !== undefined && set !== "tune" && set !== "grade") throw new SyntaxError("--seed-set is tune or grade");
-  const aging = settleAging(agingFlags);
+  const money = settleMoney(withTradesOn(moneyFlags));
+  const aging = settleAging(withInjuryRecord(agingFlags, money));
   assertRulesAct(aging, { development: true, injuries: arm !== "development" }, `the ${arm} arm`);
-  const base = { league, seasons, arm, aging, report, snapSharing, set: (set ?? "tune") as "tune" | "grade", out };
+  assertMoneyActs(money, { injuries: arm !== "development" }, `the ${arm} arm`);
+  const base = { league, seasons, arm, aging, money, report, snapSharing, set: (set ?? "tune") as "tune" | "grade", out };
   if (report) {
     if (seed !== undefined || index !== undefined) throw new SyntaxError("--report reads cached seeds: name them with --seed-set or --seeds a,b");
     return { ...base, ...(seeds ? { seeds } : {}) };

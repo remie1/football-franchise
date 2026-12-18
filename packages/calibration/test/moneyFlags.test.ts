@@ -2,7 +2,8 @@
  * The cap check's money and market options on the career check's command line (`moneyFlags.ts`): the
  * cap check's own flags read by the same names, `--money-rules` as the AB9 tuning's set, the needs
  * checked, the defaults dropped, one name a set, a record read back, the options refused on an arm with
- * no injuries, and the injury record named when the GMs read durability from it.
+ * no injuries, the injury record named when the GMs read durability from it, and the trade market and
+ * early classes on in every walk the command line starts unless typed off (ADR-095 §10 step 7).
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -10,7 +11,7 @@ import { describe, expect, it } from "vitest";
 import { settleAging, type AgingFlags } from "../src/season/agingFlags.js";
 import {
   MONEY_RULES, assertInjuryRecordNamed, assertMoneyActs, moneyFromRecord, moneyLabel, readMoneyFlag, sameMoney, settleMoney, withInjuryRecord,
-  type MoneyFlags,
+  withTradesOn, type MoneyFlags,
 } from "../src/season/moneyFlags.js";
 
 /** The flags of one command line, read and settled as the career check reads them. */
@@ -150,5 +151,40 @@ describe("the money and market flags", () => {
     expect(() => assertInjuryRecordNamed(settleAging(rules), { durability: "truth" }, { injuries: true })).not.toThrow();
     // An arm with no injuries keeps no record (and refuses the read itself, assertMoneyActs).
     expect(() => assertInjuryRecordNamed({}, MONEY_RULES, { injuries: false })).not.toThrow();
+  });
+
+  it("plays the trade market and the early classes unless typed off, in the commands only (ADR-095 §10 step 7)", () => {
+    const typed = (...argv: string[]) => {
+      const into: MoneyFlags = {};
+      for (const a of argv) expect(readMoneyFlag(a, () => "", into)).toBe(true);
+      return into;
+    };
+    const command = (...argv: string[]) => settleMoney(withTradesOn(typed(...argv)));
+    expect(command()).toStrictEqual({ trades: true, classesAhead: true });
+    expect(moneyLabel(command())).toBe("trades-classesahead");
+    expect(command("--trades", "--classes-ahead")).toStrictEqual(command());
+    // Off: the market alone, the early classes kept (the trade check's baseline), or both.
+    expect(command("--no-trades")).toStrictEqual({ classesAhead: true });
+    expect(command("--no-trades", "--no-classes-ahead")).toStrictEqual({});
+    expect(() => command("--no-classes-ahead")).toThrow(/--no-classes-ahead needs --no-trades/);
+    expect(() => command("--no-trades", "--styles-flipped")).toThrow(/--styles-flipped needs --trades/);
+    expect(command("--styles-flipped")).toStrictEqual({ trades: true, classesAhead: true, stylesFlipped: true });
+    expect(moneyLabel(command("--money-rules"))).toBe("money-trades-classesahead");
+    // Settled without it (a record, a call from code or a test), only what was asked for plays.
+    expect(money()).toStrictEqual({});
+    expect(settleMoney(typed("--no-trades"))).toStrictEqual({});
+    expect(moneyFromRecord({ classesAhead: true })).toStrictEqual({ classesAhead: true });
+  });
+
+  it("is how every command that starts a walk reads its options, so none plays without the market unless told", () => {
+    const src = (...path: string[]) => readFileSync(join(__dirname, "..", "src", ...path), "utf8");
+    for (const path of [["season", "careerCheckMain.ts"], ["season", "draftCheckMain.ts"], ["season", "moodCheckMain.ts"], ["meeting", "meetingCheckMain.ts"], ["playingTime", "args.ts"]]) {
+      expect(src(...path), path.join("/")).toMatch(/settleMoney\(withTradesOn\(/);
+    }
+    // The cap check reads its own flags; the trade check sets the market itself, on or off, in every run.
+    const cap = src("season", "capCheckMain.ts");
+    expect(cap).toMatch(/let trades = true;/);
+    expect(cap).toMatch(/let classesAhead = true;/);
+    expect(src("trades", "tradeCheckMain.ts")).toMatch(/settleMoney\(\{ \.\.\.m, trades, classesAhead: true \}\)/);
   });
 });
