@@ -443,14 +443,13 @@ export const P21R_IN_CONTRACTS = true;
 
 /**
  * ADR-089 step 7 on shape L (`l-design.md`; owner rulings Q1 and Q2): whether the sight and feel blocks may
- * be read on the gradual clock (`passRush.repClock`). FALSE until the owner's typed contracts yes lands the
- * doc text of the push registration on shape L (a doc-text petition in P17's pattern, no type or field); while
- * false, `pocketRulesUnder` refuses either block on shape L by the old words, so no bundle, game or arm can
- * reach the L build. A test grants it through `ContractPetitions.STEP7_ON_L` (the `pocketRulesUnder`
- * seam). The L code itself is built behind it (E1 to E4; the owner's ruling of 2026-12-18 took out the
+ * be read on the gradual clock (`passRush.repClock`). TRUE since the owner's typed contracts yes landed the
+ * doc text of the push registration on shape L (P25r, contracts 01d74c8; a doc-text petition in P17's pattern,
+ * no type or field). `pocketRulesUnder` reads it when `ContractPetitions.STEP7_ON_L` is left out; a test can
+ * still pass `STEP7_ON_L: false` to exercise the old refusal on shape L (the `pocketRulesUnder` seam). The L code itself is built behind it (E1 to E4; the owner's ruling of 2026-12-18 took out the
  * bull rusher's early registration and the slide owed before his first win: he is looked for like anyone).
  */
-export const STEP7_ON_L_BUILT = false;
+export const STEP7_ON_L_BUILT = true;
 
 /**
  * Which petitions are lifted: the constants above, or a test's own set. P6, P7 and P8 may be

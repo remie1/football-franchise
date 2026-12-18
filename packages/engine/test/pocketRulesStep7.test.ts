@@ -348,6 +348,8 @@ describe("ADR-089 step 7: the granted petitions are lifted and the one roll's ar
   });
 });
 
+const GRANTED_S7_NOT_L: ContractPetitions = Object.freeze({ ...GRANTED_S7, STEP7_ON_L: false });
+
 describe("ADR-089 step 7: refused on every shape but S with its push window, and without the stamp, never ignored", () => {
   it("under legacy: playsLegacyRules is false for a tree carrying either block, and pocketRulesOf refuses it by name", () => {
     const noClock = (block: string): string =>
@@ -389,13 +391,14 @@ describe("ADR-089 step 7: refused on every shape but S with its push window, and
     const onL = (block: string): string =>
       `@ff/engine: ${block} on shape L (passRush.repClock), which has no push window: a PUSH rusher there is a rep that reported BEATEN before it won; ${ON_SHAPE_S_ONLY}`;
     for (const base of [S6L_TUNABLES, withOuts(S6L_TUNABLES, OUTS_UNSEEN), L5_TUNABLES, S5L_TUNABLES]) {
-      for (const petitions of [undefined, GRANTED_S7]) {
+      // L is refused only when the seam says so: STEP7_ON_L is true when left out (P25r, contracts 01d74c8).
+      for (const petitions of [GRANTED_S7_NOT_L]) {
         expect(refusalUnder(withStep7(base, { sight: SIGHT_FILED }), petitions)).toBe(onL(SIGHT_BLOCK));
         expect(refusalUnder(withStep7(base, { sight: {} }), petitions)).toBe(onL(SIGHT_BLOCK));
         expect(refusalUnder(withStep7(base, { feel: FEEL_TRUTH }), petitions)).toBe(onL(FEEL_BLOCK));
       }
     }
-    const l = pocketRulesUnder(S6L_TUNABLES, GRANTED_S7);
+    const l = pocketRulesUnder(S6L_TUNABLES, GRANTED_S7_NOT_L);
     if (l.kind !== "L") throw new Error("not L");
     expect([l.sight, l.feel]).toEqual([undefined, undefined]);
   });
@@ -454,8 +457,9 @@ describe("ADR-089 step 7: refused on every shape but S with its push window, and
   it("a play handed a refused tree throws before any event, and the recorder takes nothing", () => {
     const { state, calls } = buildScenario();
     for (const t of [withStep7(DEFAULT_TUNABLES, { sight: {} }), withStep7(S6L_TUNABLES, { sight: {} }), withStep7(S6S_TUNABLES, { sight: {} }), withStep7(S7W_TUNABLES, { feel: FEEL_TRUTH })]) {
-      expect(() => simulatePassPlay(state, calls, "s7-refused", t)).toThrow(PocketRulesError);
-      expect(() => simulatePassPlayWith(state, calls, "s7-refused", t, { petitions: GRANTED_S7 })).toThrow(PocketRulesError);
+      // Shape L is read by default now; its refusal is kept by naming STEP7_ON_L: false.
+      if (t.passRush.repClock === undefined) expect(() => simulatePassPlay(state, calls, "s7-refused", t)).toThrow(PocketRulesError);
+      expect(() => simulatePassPlayWith(state, calls, "s7-refused", t, { petitions: GRANTED_S7_NOT_L })).toThrow(PocketRulesError);
     }
   });
 });
@@ -1223,10 +1227,10 @@ describe("ADR-089 step 7: the emission types are the petitions' text, over contr
 
 /**
  * ADR-089 step 7 on shape L (E5; `l-design.md` D1): the refusal of the sight and feel blocks on the gradual clock
- * lifts only behind `STEP7_ON_L_BUILT`, which is false until the owner's typed contracts yes lands the push
- * registration's doc text. A test grants it through `ContractPetitions.STEP7_ON_L`.
+ * lifts behind `STEP7_ON_L_BUILT`, true since P25r (contracts 01d74c8). A test keeps the refusal by passing
+ * `ContractPetitions.STEP7_ON_L: false`.
  */
-describe("ADR-089 step 7 on shape L: the refusal lifts behind STEP7_ON_L_BUILT only", () => {
+describe("ADR-089 step 7 on shape L: the refusal lifts behind STEP7_ON_L_BUILT", () => {
   const onL = (block: string): string =>
     `@ff/engine: ${block} on shape L (passRush.repClock), which has no push window: a PUSH rusher there is a rep that reported BEATEN before it won; ${ON_SHAPE_S_ONLY}`;
   const withR = (base: Tunables, R: number): Tunables => ({ ...base, passRush: { ...base.passRush, repClock: { fullExpressionSeconds: R } } });
@@ -1234,11 +1238,11 @@ describe("ADR-089 step 7 on shape L: the refusal lifts behind STEP7_ON_L_BUILT o
   const R_POINTS = Array.from({ length: 14 }, (_, k) => 3 + 0.5 * k);
   const GRANTED_NOT_L: ContractPetitions = Object.freeze({ ...GRANTED_S7, STEP7_ON_L: false });
 
-  it("the constant is false in this build, and a set that leaves the grant out reads it", () => {
-    expect(STEP7_ON_L_BUILT).toBe(false);
+  it("the constant is true in this build, a set that leaves the grant out reads it, and STEP7_ON_L: false keeps the refusal", () => {
+    expect(STEP7_ON_L_BUILT).toBe(true);
     for (const tunables of [J0L_TUNABLES, JFL_TUNABLES]) {
-      expect(refusalUnder(tunables)).toBe(onL(SIGHT_BLOCK));
-      expect(refusalUnder(tunables, GRANTED_S7)).toBe(onL(SIGHT_BLOCK));
+      expect(() => pocketRulesOf(tunables)).not.toThrow();
+      expect(() => pocketRulesUnder(tunables, GRANTED_S7)).not.toThrow();
       expect(refusalUnder(tunables, GRANTED_NOT_L)).toBe(onL(SIGHT_BLOCK));
     }
     expect(refusalUnder(withStep7(S7LW_TUNABLES, { sight: {}, feel: FEEL_TRUTH }), GRANTED_NOT_L)).toBe(onL(SIGHT_BLOCK));
@@ -1291,10 +1295,7 @@ describe("ADR-089 step 7 on shape L: the refusal lifts behind STEP7_ON_L_BUILT o
 
 
 describe("ADR-089 step 7 on shape L: the constant and the contracts doc text", () => {
-  it("STEP7_ON_L_BUILT stays false until the owner's typed contracts yes lands the push registration's doc text; the flip is a separate, later commit", () => {
-    // `l-design.md` section 3, E7: the constant flips to true only after the doc-text petition (events.ts's push-window
-    // sentences, the P17 pattern) has landed in contracts, by an edit that also adds the matching constant for
-    // calibration's mirror. Until then the refusal on L keeps its old words (the tests above).
-    expect(STEP7_ON_L_BUILT).toBe(false);
+  it("STEP7_ON_L_BUILT is true: P25r (contracts 01d74c8) landed the push registration's doc text on the owner's typed yes", () => {
+    expect(STEP7_ON_L_BUILT).toBe(true);
   });
 });
