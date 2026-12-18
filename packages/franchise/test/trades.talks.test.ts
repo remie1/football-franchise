@@ -190,6 +190,9 @@ describe("the user calls a team (ADR-095 step 6a, the GM's seat)", () => {
     };
     // A pick the user's team does not hold.
     expect(refused(people0, [manPiece(prized), { ...latestPick, originalTeam: P.id } as TradePiece])).toBe("BAD_PIECES");
+    // A deal that sends nothing back: every real trade of 2016-25 sent something each way (step 7 follow-up).
+    expect(refused(people0, [latestPick])).toBe("BAD_PIECES");
+    expect(refused(people0, [manPiece(prized)])).toBe("BAD_PIECES");
     // A man with a no-trade clause.
     const clause = { ...people0, contracts: people0.contracts!.map((k) => (k.player === prized.bio.id ? { ...k, noTradeClause: true } : k)) };
     expect(refused(clause, [manPiece(prized), latestPick])).toBe("NO_TRADE_CLAUSE");

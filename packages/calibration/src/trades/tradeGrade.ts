@@ -53,10 +53,16 @@ export const REAL_TRADES = {
   oneManForPicks: { mean: 44.0, min: 17, max: 54 },
   /**
    * Of those, every pick to his old team (one man for picks alone), and the rest (a pick back the other
-   * way, or picks sent with him): recounted 2026-12-18 from the same file.
+   * way, or picks sent with him): recounted 2026-12-18 from the same file. All 176 of the rest sent
+   * picks both ways; none sent picks with him and got nothing back.
    */
   oneManForPicksAlone: { mean: 26.4, min: 13, max: 36 },
   oneManPicksOtherWays: { mean: 17.6, min: 4, max: 25 },
+  /**
+   * Trades where one side sends nothing: none (851 of the 853 trades sent something each way; the other
+   * two are draft-day rows the file keeps with one side missing). Counted 2026-12-18.
+   */
+  oneWay: { mean: 0, min: 0, max: 0 },
   /** First-round picks of the coming draft traded from the new league year to the draft. */
   firstRoundMoved: { mean: 10.7, min: 5, max: 16 },
   /** Of those, the ones used on a quarterback. */
@@ -118,6 +124,8 @@ const isSwap = (d: TradeDealLine) => new Set(d.men.map((m) => m.from)).size >= 2
 const isOneManAndPicks = (d: TradeDealLine) => d.men.length === 1 && d.picks.length > 0;
 /** One man for picks alone, every pick to his old team: the trades the real price fit read. */
 const isOneManForPicks = (d: TradeDealLine) => isOneManAndPicks(d) && d.picks.every((p) => p.to === d.men[0]!.from);
+/** A trade where one side sends nothing. */
+const isOneWay = (d: TradeDealLine) => new Set([...d.men.map((m) => m.from), ...d.picks.map((p) => p.from)]).size < 2;
 /** A trade made after the draft, in the spring and summer, looks to the next season's draft. */
 const afterDraft = (d: TradeDealLine) => d.window === "summer";
 const springBeforeDraft = (d: TradeDealLine) => d.window === "leagueYear" || d.window === "draftWeek" || d.window === "draftDay";
@@ -132,6 +140,7 @@ export interface SeasonCounts {
   readonly swaps: number;
   readonly oneManForPicks: number;
   readonly oneManForPicksAlone: number;
+  readonly oneWay: number;
   readonly firstRoundMoved: number;
   readonly quarterbackTradeUps: number;
   readonly calls: number;
@@ -175,6 +184,7 @@ export function seasonCounts(l: TradeSeasonLine): SeasonCounts {
     draftDays, draftDaysByRounds: rounds, draftDaysWithFuture: withFuture,
     swaps: l.deals.filter(isSwap).length, oneManForPicks: l.deals.filter(isOneManAndPicks).length,
     oneManForPicksAlone: l.deals.filter(isOneManForPicks).length,
+    oneWay: l.deals.filter(isOneWay).length,
     firstRoundMoved: r1.size, quarterbackTradeUps,
     calls: l.calls, voided: l.voided, ended: l.ended, pickDrafts,
   };
@@ -397,6 +407,7 @@ export function gradeTradeCheck(input: GradeInput): TradeGrade {
     measure("one man and picks", per((c) => c.oneManForPicks), REAL_TRADES.oneManForPicks),
     measure("  one man for picks alone", per((c) => c.oneManForPicksAlone), REAL_TRADES.oneManForPicksAlone),
     measure("  picks the other way too, or with him", per((c) => c.oneManForPicks - c.oneManForPicksAlone), REAL_TRADES.oneManPicksOtherWays),
+    measure("trades where one side sends nothing", per((c) => c.oneWay), REAL_TRADES.oneWay),
     measure("first-round picks traded before the draft", per((c) => c.firstRoundMoved), REAL_TRADES.firstRoundMoved),
     measure("  then used on a quarterback", per((c) => c.quarterbackTradeUps), REAL_TRADES.quarterbackTradeUps),
   ];
