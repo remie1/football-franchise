@@ -7,7 +7,8 @@
   storylines thread) and `calibration` (the checks). Thread "Upsets and collapses".
 - **Status:** proposed. Design only. The owner's answers 1a, 2a, 3a, 4a and 5a of 2026-12-18 12:49Z
   set its direction (§2); the owner answered Q1 to Q5 (§12) at 13:50Z the same day (1a, 2a with real
-  stadiums matched to ours, 3b, 4a, 5a).
+  stadiums matched to ours, 3b, 4a, 5a), and at 23:49Z ruled that stadiums mirror what real crowds do
+  to visiting teams, which is the same everywhere (§4.1, §4.4).
 - **Plan doc (plain words, with the real counts and the questions as put to the owner):**
   https://claude.ai/artifact/DkbZDYaschkj7Ro2NL8V7F
 - **Origin:** the owner's research ask of 2026-12-16 ("why the best teams win too often") and the
@@ -57,8 +58,7 @@ Three things are designed here, and each has parts that are separately priceable
 
 - **Home field:** the crowd, rest and travel (the officials' lean is ADR-093's, ruled and built
   with the officials). Measured alone and together: crowd alone, rest alone, both, each beside
-  ADR-093's lean. The crowd's own arm runs twice, every building at 50 and §4.4's bases, to price the
-  stadiums apart from the crowd itself.
+  ADR-093's lean.
 - **Familiarity:** knowing the system and knowing each other. The real counts show no early dip for
   a new head coach beyond what the men explain, so the system part is expected to be small; that
   is a finding to confirm, not an assumption. Three arms: system alone, teammates alone, both.
@@ -85,14 +85,15 @@ Every arm also runs with its switch off, where the golden games must not move.
 - **Shutting down hurt stars in a lost season** is one possible cause of the real fade (§6.2), a
   coach and GM decision. `unruled`.
 - **Weather and altitude** (`match-engine.md` §16.1) and **travel distance and time zones** are not
-  counted yet. `unruled`.
+  counted yet. `unruled`. Each team's stadium as data (a made-up name and its build, §4.4) waits for
+  what reads it: weather and the stadium scenes (ADR-099).
 - **"Too few really bad teams"** stays on hold, as the owner asked (2026-12-16).
 
 ## Subject condition
 
-This note designs a game-day input (§9, G1), a familiarity record (G2), a learning rating (G4) and
-each team's stadium (G5) that nothing uses yet. A subject appears when the engine's first roll reads a field of the game-day input: the crowd's noise
-term in the snap count roll (§4.1), which today reads 0.
+This note designs a game-day input (§9, G1), a familiarity record (G2) and a learning rating (G4)
+that nothing uses yet. A subject appears when the engine's first roll reads a field of the game-day
+input: the crowd's noise term in the snap count roll (§4.1), which today reads 0.
 
 ## 1. Need
 
@@ -129,6 +130,12 @@ The second round, on §12's questions (2026-12-18 13:50Z):
 
 > "1. A 2. A, see what you can find out about crowd noise at real stadiums and try to match them up
 > to our stadiums 3. B 4. A 5. A"
+
+On the stadium findings (2026-12-18 23:49Z):
+
+> "We should be mirroring the real-time effects of stadiums on visiting teams, not necessarily the
+> perceived causes of those effects. So, if you say that the crowd effect is equal everywhere then
+> our game should reflect that."
 
 ## 3. What the real counts say, beside ours
 
@@ -175,14 +182,15 @@ offense's false starts; the counts say otherwise.)
   how loud the communication checks of `match-engine.md` §16.3 are against it (the audible, the
   line's protection calls, the play clock). ADR-091's stem roll and ADR-092's count roll already carry
   a noise term, which reads 0 until this is built; ADR-091's silent count on the road is designed.
-- **How loud:** each stadium has its own base noise (§4.4), moved by the home fans' mood (ADR-096)
-  and the occasion (Q2 a).
-- **Mood and occasion, sized:** late in the season a contending home team's edge runs +0.64 points
-  (±0.58) above its usual and a losing one's -0.01 (±0.58), each team's strength and form held
-  fixed; playoffs +0.67 (±0.93); night games -0.08 (±0.45). Road delays of game run 1.48 times the
-  home team's in contenders' buildings, 1.26 in losing teams', 1.57 in the playoffs. Every one points
-  the way you'd expect and none clears its margin of error, so mood and the occasion move a crowd a
-  little: at most 5 points of base noise either way (CHOSEN).
+- **The same in every stadium** (the owner's ruling, 23:49Z): the game mirrors what real crowds do to
+  visiting teams, not the reasons people give for it. The counts can't tell one building's crowd from
+  another's (§4.4), so every home crowd has the league's effect, the table above.
+- **Mood and occasion:** by the same ruling they don't change the crowd's effect either, because the
+  counts can't show them. Late in the season a contending home team's edge runs +0.64 points (±0.58)
+  above its usual and a losing one's -0.01 (±0.58), each team's strength and form held fixed;
+  playoffs +0.67 (±0.93); night games -0.08 (±0.45). Road delays of game run 1.48 times the home
+  team's in contenders' buildings, 1.26 in losing teams', 1.57 in the playoffs. None clears its
+  margin of error; if a longer count ever shows one, it goes in then.
 - **The road team that comes every year:** division games carry 0.84 points (±0.35) less home edge,
   and road delays of game there run 1.27 times the home team's against 1.50 in other games. A road
   team's knowledge of the building, from its visits in recent seasons, shrinks the crowd's effect on
@@ -205,11 +213,10 @@ contact) sit 1.1 to 1.3 times the home defense's. Nothing new here; it counts to
   team about one short week a season.
 - **Travel:** distance and time zones are not counted yet (Implied scope).
 
-### 4.4 Our 32 stadiums (answer 2a, and the owner's ask to match real stadiums to ours)
+### 4.4 Real stadiums, and ours (the owner's ask to match real stadiums to ours)
 
-Each of our teams stands in for a real team by slot (T01 to T32, ADR-079), so each gets a stadium
-modeled on its real counterpart's building: its build (open air, fixed roof or retractable roof), its
-verified noise records and its real counts. Its name is made up later with team identity (ADR-099);
+Each of our teams stands in for a real team by slot (T01 to T32, ADR-079), so each of our stadiums is
+modeled on its real counterpart's building. Its name is made up later with team identity (ADR-099);
 the real names below are the source only, and real data reaches the league file only through the
 stand-in importer (Iron Rule 7).
 
@@ -219,66 +226,65 @@ What real stadiums show:
   (Kansas City) 142.2 dBA on 29 September 2014 and Lumen Field (Seattle) 137.6 dBA on 2 December
   2013. Other published stadium figures mix peaks, averages and fans' phone readings, so they can't
   be compared with each other.
-- **The counts can barely tell buildings apart:** a building's road false starts in odd seasons
-  predict its even seasons at r +0.12, its road delays of game at -0.07, and the home edge in points
-  shows no spread between buildings beyond chance over 2002-2024. A college study (Wharton, 156
-  stadiums, 2005-2023) found the same: split-half r 0.15, "likely due to chance".
-- **Famous buildings don't stand out in the counts:** Kansas City's visitors false start the least of
-  any building (0.93 of average after shrinking for chance), Seattle's a little more than average
-  (1.07). Roofs don't sort them either: fixed-roof buildings sit at or below average, retractable
-  roofs a little above.
+- **The counts can't tell buildings apart:** a building's road false starts in odd seasons predict
+  its even seasons at r +0.12, its road delays of game at -0.07, and the home edge in points shows no
+  spread between buildings beyond chance over 2002-2024. A college study (Wharton, 156 stadiums,
+  2005-2023) found the same: split-half r 0.15, "likely due to chance".
+- **Famous buildings don't stand out:** Kansas City's visitors false start the least of any building
+  (0.93 of average after shrinking for chance), Seattle's a little more than average (1.07). Roofs
+  don't sort them either: fixed-roof buildings sit at or below average, retractable roofs a little
+  above.
 - **The one steady building signal belongs to the home quarterback:** how often the road defense
   jumps at a building holds from odd to even seasons (r +0.39) and survives the empty 2020 season
-  (r +0.30), so it is the home offense's hard count (ADR-092), not its crowd.
+  (r +0.30), so it is the home offense's hard count (ADR-092), which travels with the quarterback, not
+  the building.
 
-So a stadium's loudness is mostly reputation, with a small real effect. **The rule:** base noise = 50
-(the average crowd) + 100 × ln(the building's road false starts and delays of game against the
-average building, shrunk for chance) + 5 for a verified record, centered so the league averages 50.
-One point is about 1% more or fewer road false starts and delays of game than at the average
-building. The spread stays inside what 12 real seasons could not tell apart, and the news and
-broadcasts still get their famous loud buildings to talk up, the narrative role the owner asked for in
-answer 4. Every size here is CHOSEN and tuned against §10.
+So a stadium's loudness is reputation, and its effect on visiting teams is the league's crowd effect,
+the same in every building. That is what the game plays (the owner's ruling, 23:49Z): every stadium's
+crowd has the same effect, and no record, roof or reputation changes it. Our stadiums still copy their
+real counterparts' build (open air, fixed roof or retractable roof), which weather reads once it is
+built (Implied scope).
 
 The real columns are each building's factor against the average building (1.00), after shrinking for
-chance, 2013-2024 without 2020.
+chance, 2013-2024 without 2020; they are the evidence for the ruling, not inputs to the game.
 
-| Our team | Real team | Real building | Build | Verified record | Road false starts | Road false starts and delays | Base noise |
+| Slot | Our team | Real team | Real building | Build | Verified record | Road false starts | Road false starts and delays |
 |---|---|---|---|---|---|---|---|
-| Seattle Squall | SEA | Lumen Field | open air | 137.6 dBA (2013) | 1.07 | 1.04 | 57 |
-| Philadelphia Founders | PHI | Lincoln Financial Field | open air | - | 1.09 | 1.06 | 54 |
-| Cleveland Foundry | CLE | Huntington Bank Field | open air | - | 1.05 | 1.04 | 53 |
-| Pittsburgh Gargoyles | PIT | Acrisure Stadium | open air | - | 1.09 | 1.05 | 53 |
-| Atlanta Wolves | ATL | Mercedes-Benz Stadium | retractable roof | - | 1.10 | 1.04 | 52 |
-| Buffalo Rangers | BUF | Highmark Stadium | open air | - | 1.07 | 1.04 | 52 |
-| Cincinnati Comets | CIN | Paycor Stadium | open air | - | 1.08 | 1.03 | 52 |
-| Dallas Wranglers | DAL | AT&T Stadium | retractable roof | - | 1.08 | 1.04 | 52 |
-| Baltimore Phantoms | BAL | M&T Bank Stadium | open air | - | 1.02 | 1.03 | 51 |
-| Denver Rush | DEN | Empower Field at Mile High | open air | - | 1.06 | 1.02 | 51 |
-| Kansas City Marshals | KC | Arrowhead Stadium | open air | 142.2 dBA (2014) | 0.93 | 0.98 | 51 |
-| Tennessee Sound | TEN | Nissan Stadium | open air | - | 1.06 | 1.03 | 51 |
-| Arizona Scorpions | ARI | State Farm Stadium | retractable roof | - | 1.04 | 1.02 | 50 |
-| Houston Firebirds | HOU | NRG Stadium | retractable roof | - | 1.05 | 1.02 | 50 |
-| Indianapolis Racers | IND | Lucas Oil Stadium | retractable roof | - | 1.04 | 1.01 | 50 |
-| Las Vegas High Rollers | LV | Allegiant Stadium | fixed roof | - | 1.02 | 1.02 | 50 |
-| Boston Blizzard | NE | Gillette Stadium | open air | - | 1.01 | 1.00 | 49 |
-| Jacksonville Tarpons | JAX | EverBank Stadium | open air | - | 0.98 | 1.00 | 49 |
-| Los Angeles Outlaws | LA | SoFi Stadium | fixed roof | - | 1.00 | 1.00 | 49 |
-| Miami Surf | MIA | Hard Rock Stadium | open air | - | 1.00 | 1.00 | 49 |
-| Minnesota Centurions | MIN | U.S. Bank Stadium | fixed roof | - | 1.01 | 1.01 | 49 |
-| New York Empire | NYG | MetLife Stadium | open air | - | 1.02 | 1.01 | 49 |
-| Washington Sentinels | WAS | Northwest Stadium | open air | - | 1.00 | 1.01 | 49 |
-| Carolina Rapids | CAR | Bank of America Stadium | open air | - | 0.99 | 1.00 | 48 |
-| Chicago Hellhounds | CHI | Soldier Field | open air | - | 1.00 | 1.00 | 48 |
-| Detroit Motors | DET | Ford Field | fixed roof | - | 0.96 | 1.00 | 48 |
-| Milwaukee Stars | GB | Lambeau Field | open air | - | 0.94 | 0.99 | 48 |
-| New Orleans Krewe | NO | Caesars Superdome | fixed roof | - | 1.00 | 1.00 | 48 |
-| Los Angeles Barons | LAC | SoFi Stadium | fixed roof | - | 0.97 | 0.99 | 47 |
-| New York Corsairs | NYJ | MetLife Stadium | open air | - | 0.97 | 0.99 | 47 |
-| Tampa Bay Breakers | TB | Raymond James Stadium | open air | - | 0.95 | 0.98 | 47 |
-| San Francisco Tremors | SF | Levi's Stadium | open air | - | 0.95 | 0.97 | 46 |
+| T01 | Baltimore Phantoms | BAL | M&T Bank Stadium | open air | - | 1.02 | 1.03 |
+| T02 | Cincinnati Comets | CIN | Paycor Stadium | open air | - | 1.08 | 1.03 |
+| T03 | Cleveland Foundry | CLE | Huntington Bank Field | open air | - | 1.05 | 1.04 |
+| T04 | Pittsburgh Gargoyles | PIT | Acrisure Stadium | open air | - | 1.09 | 1.05 |
+| T05 | Houston Firebirds | HOU | NRG Stadium | retractable roof | - | 1.05 | 1.02 |
+| T06 | Indianapolis Racers | IND | Lucas Oil Stadium | retractable roof | - | 1.04 | 1.01 |
+| T07 | Jacksonville Tarpons | JAX | EverBank Stadium | open air | - | 0.98 | 1.00 |
+| T08 | Tennessee Sound | TEN | Nissan Stadium | open air | - | 1.06 | 1.03 |
+| T09 | Buffalo Rangers | BUF | Highmark Stadium | open air | - | 1.07 | 1.04 |
+| T10 | Miami Surf | MIA | Hard Rock Stadium | open air | - | 1.00 | 1.00 |
+| T11 | Boston Blizzard | NE | Gillette Stadium | open air | - | 1.01 | 1.00 |
+| T12 | New York Corsairs | NYJ | MetLife Stadium | open air | - | 0.97 | 0.99 |
+| T13 | Denver Rush | DEN | Empower Field at Mile High | open air | - | 1.06 | 1.02 |
+| T14 | Kansas City Marshals | KC | Arrowhead Stadium | open air | 142.2 dBA (2014) | 0.93 | 0.98 |
+| T15 | Los Angeles Barons | LAC | SoFi Stadium | fixed roof | - | 0.97 | 0.99 |
+| T16 | Las Vegas High Rollers | LV | Allegiant Stadium | fixed roof | - | 1.02 | 1.02 |
+| T17 | Chicago Hellhounds | CHI | Soldier Field | open air | - | 1.00 | 1.00 |
+| T18 | Detroit Motors | DET | Ford Field | fixed roof | - | 0.96 | 1.00 |
+| T19 | Milwaukee Stars | GB | Lambeau Field | open air | - | 0.94 | 0.99 |
+| T20 | Minnesota Centurions | MIN | U.S. Bank Stadium | fixed roof | - | 1.01 | 1.01 |
+| T21 | Atlanta Wolves | ATL | Mercedes-Benz Stadium | retractable roof | - | 1.10 | 1.04 |
+| T22 | Carolina Rapids | CAR | Bank of America Stadium | open air | - | 0.99 | 1.00 |
+| T23 | New Orleans Krewe | NO | Caesars Superdome | fixed roof | - | 1.00 | 1.00 |
+| T24 | Tampa Bay Breakers | TB | Raymond James Stadium | open air | - | 0.95 | 0.98 |
+| T25 | Dallas Wranglers | DAL | AT&T Stadium | retractable roof | - | 1.08 | 1.04 |
+| T26 | New York Empire | NYG | MetLife Stadium | open air | - | 1.02 | 1.01 |
+| T27 | Philadelphia Founders | PHI | Lincoln Financial Field | open air | - | 1.09 | 1.06 |
+| T28 | Washington Sentinels | WAS | Northwest Stadium | open air | - | 1.00 | 1.01 |
+| T29 | Arizona Scorpions | ARI | State Farm Stadium | retractable roof | - | 1.04 | 1.02 |
+| T30 | Los Angeles Outlaws | LA | SoFi Stadium | fixed roof | - | 1.00 | 1.00 |
+| T31 | Seattle Squall | SEA | Lumen Field | open air | 137.6 dBA (2013) | 1.07 | 1.04 |
+| T32 | San Francisco Tremors | SF | Levi's Stadium | open air | - | 0.95 | 0.97 |
 
-Two teams share a building in New York and in Los Angeles; each keeps its own crowd. A generated
-league's teams take the same 32 buildings by slot.
+Two teams share a building in New York and in Los Angeles. A generated league's teams take the same
+32 buildings by slot.
 
 ## 5. Getting on the same page (answer 3a)
 
@@ -372,7 +378,7 @@ Every cause above reaches the engine through one game-day input, built by franch
 
 | Field | What it carries | The engine reads it in |
 |---|---|---|
-| crowd | how loud the home crowd is this game | the noise term of the snap count, stem and communication rolls |
+| crowd | the home crowd's effect on the road team this game: the same in every stadium, less for a road team that knows the building (§4.1) | the noise term of the snap count, stem and communication rolls |
 | each man's system grasp | §5.1 | communication checks, assignment rolls |
 | each man's room shifts | focus and discipline (§6) | mental rolls; the leash and the foul roll |
 | each man's freshness | rest and travel (§4.3) | ADR-097's starting tiredness |
@@ -405,8 +411,6 @@ them; it changes none of their rules.
   step draws it for every made-up man and writes it into the committed stand-in league file in the
   same change. ADR-102's three player ratings take schema version 6 in its step 2 (agreed with the
   storylines thread, 2026-12-18); G4 takes the next free version after the pocket fix.
-- **G5** each team's stadium: a made-up name, its build and its base noise (§4.4), on the team or in
-  the league file, whichever the build step finds smaller; the stand-in importer fills it from §4.4.
 - **No edit expected** for the schedule's game days (Q5 a): `CalendarStamp` already carries the day,
   and the engine is calendar-blind; franchise turns rest days into freshness.
 
@@ -418,7 +422,7 @@ seasons 2002-2024 scaled to 17 games (Q1 a), or the seasons a count has where it
 - Home margin about 2 points (2021-24: 2.0), with ADR-093's road ratios and the road pre-snap gap
   (+8%) once fouls reach games.
 - The crowd's road-against-home ratios of §4.1 with fans, all near 1 with the crowd switched off (the
-  2020 check); no building's effect wider than §4.4 allows; division games about 0.8 points less home
+  2020 check); the same effect in every building; division games about 0.8 points less home
   edge.
 - Early-season dip: weeks 1-2, about 1.5 points a game per 10 points of returning snaps (±0.5),
   nothing measurable from week 3; no extra dip for a new head coach (within ±0.8).
@@ -430,9 +434,8 @@ seasons 2002-2024 scaled to 17 games (Q1 a), or the seasons a count has where it
 ## 11. Build steps (after the pocket fix; each its own pull request, behind its own switch, off by default; nothing merges without the owner's yes)
 
 0. The check command of §10, real side first (no game change).
-1. The crowd: the stadiums of §4.4 (G5) through the stand-in importer, fan mood, the occasion and
-   the road team's knowledge of the building; the noise terms (with ADR-092's count battle and
-   ADR-093's pre-snap fouls).
+1. The crowd: one league-wide effect and the road team's knowledge of the building; the noise terms
+   (with ADR-092's count battle and ADR-093's pre-snap fouls).
 2. Rest: Thursday and Monday games (Q5 a), each team about one short week a season as in the real
    schedule; freshness through ADR-097's tiredness once it is built.
 3. Familiarity: the record (G2), the learning rating (G4), growth and resets, the coaches' Teaching,
@@ -448,12 +451,12 @@ Q1 to Q4 came from the plan doc and Q5 from this note.
 | Q | Question | Choices | Recommended | Answer |
 |---|---|---|---|---|
 | Q1 | Which real seasons do we measure against? | a: 2002-2024, scaled to 17 games; b: 2021-2024 only | a | a |
-| Q2 | How loud is each crowd? | a: each stadium's own base, moved by the fans' mood; b: the same everywhere | a | a, with real stadiums matched to ours (§4.4) |
+| Q2 | How loud is each crowd? | a: each stadium's own base, moved by the fans' mood; b: the same everywhere | a | a, refined at 23:49Z: mirror the real effects, which are the same in every stadium (§4.1, §4.4) |
 | Q3 | Which rating sets how fast a player learns? | a: Football IQ for every player; b: a new learning rating; c: Awareness | a | b (§5.3, G4) |
 | Q4 | Add scheme fit (a castoff revived by a new coach)? | a: yes, its own note after familiarity; b: not now | a | a |
 | Q5 | Add Thursday and Monday games, so short weeks and extra rest happen? | a: yes, about as many as the real schedule (each team about one short week a season); b: keep every game on the same day, rest only from byes | a | a |
 
 ## 13. Decision
 
-Q1 to Q5 are answered (§12). Pending the owner's approval of this design. Contracts edits G1, G2, G4
-and G5 wait for their build steps and the owner's typed yes; G3 is ADR-102's.
+Q1 to Q5 are answered (§12). Pending the owner's approval of this design. Contracts edits G1, G2 and G4
+wait for their build steps and the owner's typed yes; G3 is ADR-102's.
