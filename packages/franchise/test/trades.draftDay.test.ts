@@ -1,11 +1,11 @@
 import { describe, it, expect } from "vitest";
 import {
-  createRng, playerId, teamId,
+  createRng, playerId, teamId, compareStamps, DEFAULT_LEAGUE_RULES,
   type DraftClass, type FranchiseEvent, type PlayerContract, type PlayerState, type Position, type TeamId,
 } from "@ff/contracts";
 import {
-  buildLeague, runSeason, veteranContract, minimumSalary, capForecast, qbRansom, draftBuzz, QB_RANSOM,
-  type BuzzPayload, type GameResolver, type LeaguePeople,
+  buildLeague, runSeason, veteranContract, minimumSalary, capForecast, qbRansom, draftBuzz, QB_RANSOM, addDays, USER_TALKS,
+  type BuzzPayload, type GameResolver, type LeaguePeople, type UserSeat,
 } from "../src/index.js";
 import { WANTED, type Rate } from "../src/draft/board.js";
 
@@ -75,9 +75,9 @@ const fake: GameResolver = (game, seed) => {
   return { gameId: game.gameId, home: game.home, away: game.away, homeScore, awayScore, reason: homeScore === awayScore ? "TIE" : "REGULATION", seed };
 };
 const people0 = startingPeople();
-const walk = (trades: boolean) => runSeason({
+const walk = (trades: boolean, user?: UserSeat) => runSeason({
   league, season: 2026, seed: "s", resolve: fake, people: people0, through: "YEAR",
-  draft: { rate, makeClass, cap }, leagueYear: { rate, cap }, ...(trades ? { trades: { rate, cap } } : {}),
+  draft: { rate, makeClass, cap }, leagueYear: { rate, cap }, ...(trades ? { trades: { rate, cap, ...(user ? { user } : {}) } } : {}),
 });
 const on = walk(true);
 const events = on.events.map((e) => e.event);
@@ -137,5 +137,23 @@ describe("trading on draft day", () => {
   it("is the same with the same seed, and off without the trade market", () => {
     expect(walk(true).events.map((e) => e.event)).toEqual(events);
     expect(walk(false).events.some((e) => e.event.type === "DRAFT_BUZZ" || e.event.type.startsWith("TRADE_"))).toBe(false);
+  });
+  it("the user's team makes none yet (ADR-095 step 6a: they wait for the draft-day screen)", () => {
+    const team = draftTalks[0]!.payload.from;
+    const run = walk(true, { team, gm: true });
+    const ev = run.events.map((e) => e.event);
+    const moves = ev.filter((e): e is Extract<FranchiseEvent, { type: "TRADE_CALL" }> => e.type === "TRADE_CALL" && e.payload.direction === "MOVING_UP");
+    expect(moves.length).toBeGreaterThan(0);
+    expect(moves.some((e) => e.payload.from === team || e.payload.to === team)).toBe(false);
+    // Through the year the computer GMs rang the user instead, made no deal for the user's team, and
+    // every talk still open at the end was moved in its last three days (older ones lapsed).
+    const rang = ev.filter((e) => e.type === "TRADE_CALL" && e.payload.to === team && e.payload.direction !== "MOVING_UP");
+    expect(rang.length).toBeGreaterThan(0);
+    expect(ev.some((e) => e.type === "TRADE_EXECUTED" && e.payload.teams.includes(team))).toBe(false);
+    const talks = run.people!.trades?.talks ?? [];
+    expect(talks.every((t) => t.teams.includes(team))).toBe(true);
+    for (const t of talks.filter((x) => x.stage !== "DONE" && x.stage !== "ENDED")) {
+      expect(compareStamps(addDays(t.lastAt, USER_TALKS.standsDays, DEFAULT_LEAGUE_RULES), run.calendar)).toBeGreaterThanOrEqual(0);
+    }
   });
 });

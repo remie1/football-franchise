@@ -34,3 +34,19 @@ export const analyticShare = (style: number): number => clamp(style, 0, 100) / 1
 
 /** -1 (fully traditional) .. 0 (the middle) .. 1 (fully analytic). */
 export const styleLean = (style: number): number => (clamp(style, 0, 100) - STYLE_CENTER) / STYLE_CENTER;
+
+/**
+ * ADR-095 §2: how often a GM leads a call with a full offer rather than interest alone, as a share in
+ * percent (0..100): the open key `tradeStyle`, drawn once on its own fork. The spread (center 50, sd 20)
+ * is CHOSEN.
+ */
+export const TRADE_STYLE = "tradeStyle";
+export const TRADE_STYLE_STREAM = "franchise:tradeStyle";
+
+export function tradeStyleOf(s: Pick<StaffState, "id" | "attributes"> | undefined, seed: string): number {
+  if (!s) return STYLE_CENTER;
+  const held = s.attributes[TRADE_STYLE];
+  if (held !== undefined) return held;
+  const rng = createRng(seed, TRADE_STYLE_STREAM).fork(String(s.id));
+  return Math.round(clamp(STYLE_CENTER + STYLE_SPREAD * normal(rng), 0, 100));
+}

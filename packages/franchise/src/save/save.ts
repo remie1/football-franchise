@@ -40,6 +40,7 @@ import {
 } from "@ff/contracts";
 import type { StaffWorld } from "../staff/world.js";
 import { peopleFromSave } from "../draft/steps.js";
+import { bookForSave, isEmptyBook, type TradeBook } from "../trades/book.js";
 import type { LeaguePeople } from "../season/people.js";
 import type { PlayerMemory } from "../players/types.js";
 import { checkViews } from "../relationships/ledger.js";
@@ -90,6 +91,8 @@ export interface MakeSaveInput {
    * season must be the save's (`calendar.season`). Absent, the save has no crews.
    */
   officiating?: SeasonOfficiating;
+  /** ADR-095 step 6a: the talks with the user's team (`LeaguePeople.trades`), saved as X4's `world.trades`. */
+  trades?: TradeBook;
 }
 
 export function makeSave(input: MakeSaveInput): SaveFile {
@@ -125,6 +128,7 @@ export function makeSave(input: MakeSaveInput): SaveFile {
       league: league.structure,
       season,
       ...(officiating ? { officiating: { crews: [...officiating.crews], assignments: [...officiating.assignments] } } : {}),
+      ...(input.trades && !isEmptyBook(input.trades) ? { trades: bookForSave(input.trades) } : {}),
       narrativeState: null,
       fashion: null,
     },
