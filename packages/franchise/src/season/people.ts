@@ -14,6 +14,7 @@ import type {
 import type { PlayerMemory } from "../players/types.js";
 import type { StaffWorld } from "../staff/world.js";
 import type { StaffMeeting } from "@ff/contracts";
+import type { TradeBook } from "../trades/book.js";
 
 export interface LeaguePeople {
   teams: Team[];
@@ -71,6 +72,12 @@ export interface LeaguePeople {
   playerMemory?: PlayerMemory;
   /** ADR-081: each team's last end-of-season meeting (saved as `world.meetings`). Absent = none held yet. */
   meetings?: StaffMeeting[];
+  /**
+   * ADR-095 step 6a: the talks with the user's team that last beyond a day (open ones, and ended or done
+   * ones for eight weeks, which is how each GM remembers the user), its pending physicals and the
+   * strength staffs' findings (saved as X4's `world.trades`). Absent = none.
+   */
+  trades?: TradeBook;
 }
 
 export interface DayStepContext {
