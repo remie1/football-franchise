@@ -790,7 +790,8 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.aheadRookieDeals === true ? { aheadRookieDeals: true } : {}),
         // The camp read's draws are the spring's, made in the season before's run.
         ...(input.campRead === true ? { campRead: { springSeed: `${input.seed}/${season - 1}`, ...(input.veteranTape === true ? { tape: true } : {}) } } : {}),
-        ...(input.futuresAtSeasonEnd === false ? { futuresAtSeasonEnd: false } : {}),
+        // Handed on as given: true is the default timing too, and a season handed nothing plays it.
+        ...(input.futuresAtSeasonEnd !== undefined ? { futuresAtSeasonEnd: input.futuresAtSeasonEnd } : {}),
         ...(input.classesAhead === true ? { classesAhead: true } : {}),
         ...(input.uncuttable === false ? { uncuttable: false } : {}),
       },
