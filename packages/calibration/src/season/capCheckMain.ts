@@ -1,5 +1,5 @@
 /**
- * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons] [--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price] [--camp-read] [--futures-at-season-end] [--seat-future wide|view] [--seat-cost] [--market-pick-seats]`
+ * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons] [--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price] [--camp-read] [--futures-at-season-end] [--trades] [--seat-future wide|view] [--seat-cost] [--market-pick-seats]`
  *
  * Plays the stand-in league for several seasons with the league year and the draft in the walk
  * (ADR-085 §7) and prints each year's money: how full teams are against the cap, dead money, each
@@ -30,6 +30,8 @@
  * `--camp-read` has every team see its men from camp on, at cut-down and in the season's moves, as its scouts
  * last graded them: its draft board's draw for a man drafted that spring, the spring's grade for the rest, shrunk
  * by his tape with `--tape` (step 14, `DraftStepsConfig.campRead`; off by default).
+ * `--trades` turns on the computer teams' trade market through the year (ADR-095 step 5a; off by default) and
+ * prints its calls and deals beside the real count.
  * `--futures-at-season-end` puts last season's practice squads on the offseason roster, on their
  * reserve/future deals, the day the season ends instead of at camp (step 14's calendar; off by default).
  * `--seat-future wide|view` has a team count a man's coming seasons on his deal over their pay, in free agency
@@ -65,6 +67,7 @@ function parse(argv: readonly string[]) {
   let lowestPrice = false;
   let campRead = false;
   let futuresAtSeasonEnd = false;
+  let trades = false;
   let seatFuture: "wide" | "view" | undefined;
   let seatCost = false;
   let marketPickSeats = false;
@@ -99,6 +102,7 @@ function parse(argv: readonly string[]) {
       marketPrices = v;
     }
     else if (arg === "--futures-at-season-end") futuresAtSeasonEnd = true;
+    else if (arg === "--trades") trades = true;
     else if (arg === "--seat-future") {
       const v = next();
       if (v !== "wide" && v !== "view") throw new SyntaxError("--seat-future is wide or view");
@@ -115,7 +119,7 @@ function parse(argv: readonly string[]) {
   if (medicalRead && !injuries) throw new SyntaxError("--medical-read needs --injuries");
   if (medicalReadUnderContract && !medicalRead) throw new SyntaxError("--medical-read-contract needs --medical-read");
   const players = development || injuries ? { development, injuries } : undefined;
-  return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, aheadRookieDeals, injuredReserve, asksFromBidders, medicalRead, medicalReadUnderContract, lowestPrice, campRead, futuresAtSeasonEnd, seatFuture, seatCost, marketPickSeats };
+  return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, aheadRookieDeals, injuredReserve, asksFromBidders, medicalRead, medicalReadUnderContract, lowestPrice, campRead, futuresAtSeasonEnd, trades, seatFuture, seatCost, marketPickSeats };
 }
 
 const fromCaller = (path: string) => resolve(process.env.INIT_CWD ?? process.cwd(), path);
@@ -151,6 +155,7 @@ function print(y: CapYear): void {
   console.log(`  signed: ${Object.entries(c.signed).map(([k, n]) => `${k} ${n}`).join(", ")}`);
   console.log(`  expired ${c.expired}, released ${c.released}, restructured ${c.restructured}, free agents to new teams ${c.freeAgentMoves}, comp picks ${c.compPicks}`);
   console.log(`  veteran deals with a new team: ${c.newTeam2M} at $2M+ a year, ${c.newTeam5M} at $5M+; own team, 2+ years: ${c.ownTeamMultiYear} (above the minimum ${c.ownTeamMultiYearAboveMinimum}; real about 135)`);
+  if (c.trades.calls > 0) console.log(`  trades: ${c.trades.calls} calls, ${c.trades.deals} deals, ${c.trades.voided} voided after the physical   [real 2016-25: about 80 trades with a player a year]`);
   console.log(`  players on teams: ${y.rosterSizes[0]}-${y.rosterSizes[y.rosterSizes.length - 1]}`);
 }
 
@@ -165,6 +170,7 @@ const market = {
   ...(args.medicalReadUnderContract ? { medicalReadUnderContract: true } : {}),
   ...(args.lowestPrice ? { lowestPrice: true } : {}), ...(args.campRead ? { campRead: true } : {}),
   ...(args.futuresAtSeasonEnd ? { futuresAtSeasonEnd: true } : {}),
+  ...(args.trades ? { trades: true } : {}),
   ...(args.seatFuture ? { seatFuture: args.seatFuture } : {}), ...(args.seatCost ? { seatCost: true } : {}),
   ...(args.marketPickSeats ? { marketPickSeats: true } : {}),
 };
