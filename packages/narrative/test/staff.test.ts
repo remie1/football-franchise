@@ -201,7 +201,9 @@ describe("the GM and his head coach (ADR-094 step 5)", () => {
       const grew = stories(writeNews({ ...input(sched, `again-${i}`), staff: WITH_GMS }, [
         argued(w1, T.A2!, "BUY", "HOLD", "RIFT"), argued(w2, T.A2!, "BUY", "SELL", "RIFT"),
       ]));
-      wider += grew.filter((x) => x.kind === "COURSE_LEAK").length > 1 ? 1 : 0;
+      // ADR-100: two rifts in two weeks open the GM and coach's storyline, whose headline then
+      // carries the widened split in the leak's place (a team is in one story a week).
+      wider += grew.filter((x) => x.kind === "COURSE_LEAK" || x.kind === "FRONT_OFFICE_SPLIT").length > 1 ? 1 : 0;
     }
     expect(again).toBe(0);
     expect(wider).toBeGreaterThan(60); // both weeks leak about 0.6 x 0.6 of the time

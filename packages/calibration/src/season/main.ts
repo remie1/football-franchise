@@ -301,7 +301,9 @@ const { league, rated, run } = runRealSeason({
   ...(engineRules === LEGACY_RULES ? {} : { game: { tunables: gameTunables } }),
   onEvent: (envelope, schedule) => {
     if (isTruthLayerEvent(envelope.event)) return; // true ratings never reach the news (ADR-087 §7)
-    desk ??= createNewsDesk({ seed, structure: base.structure, teams: base.teams, schedule, ...(coaching ? { staff: coaching.seats, views: coaching.views } : {}) });
+    // ADR-100 S1: the storylines a loaded save kept carry on.
+    const storylines = loaded?.save.world.narrativeState?.storylines;
+    desk ??= createNewsDesk({ seed, structure: base.structure, teams: base.teams, schedule, ...(coaching ? { staff: coaching.seats, views: coaching.views } : {}), ...(storylines ? { storylines } : {}) });
     printNews(desk.take(envelope));
   },
 });
@@ -338,6 +340,8 @@ if (args.save) {
     rules: loaded?.rules ?? DEFAULT_LEAGUE_RULES, ...squad, ...(coaches ? { staff: coaches } : {}), ...(people?.meetings ? { meetings: people.meetings } : {}),
     // ADR-093 F7: the crews and each game's crew so far, when the season has them.
     ...(run.officiating ? { officiating: run.officiating } : {}),
+    // ADR-100 S1: the news desk's storylines, live and ended, so the next season's carry on.
+    ...(desk ? { storylines: desk.storylines() } : {}),
   });
   writeFileSync(path, JSON.stringify(save, listTraits, 2));
   console.log(`Saved ${path}`);
