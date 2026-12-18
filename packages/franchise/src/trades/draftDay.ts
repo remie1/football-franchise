@@ -30,7 +30,7 @@ import type { OnTheClock, OnTheClockTrade, OnTheClockView } from "../draft/draft
 import type { LeaguePeople } from "../season/people.js";
 import { habitsReader, type GmHabits } from "./habits.js";
 import { heldPicks, takenShare, tradeSide, type TradeSide } from "./market.js";
-import { gmPickValue, landingSpread } from "./pickValue.js";
+import { FUTURE_DISCOUNT, gmPickValue, landingSpread, marketValue } from "./pickValue.js";
 import { classMen, classReads, landingReads, type MakeClass } from "./reads.js";
 import type { UserSeat } from "./book.js";
 
@@ -53,7 +53,7 @@ export const DRAFT_TRADES = {
   urgency: 1.5,
   /** The most trade-ups one team makes in a draft. CHOSEN. */
   perTeam: 2,
-  /** The chance he is gone before its turn that makes a team call. CHOSEN. */
+  /** The chance he is gone before its turn that makes a team call. CHOSEN (step 7: 0.15 added no trades). */
   worry: 0.25,
   /** The spread of the survival read, in consensus places. CHOSEN. */
   survivalSpread: 2,
@@ -169,6 +169,15 @@ export function draftDayTrades(config: DraftTradeConfig, seed: string, state: Se
         ...(side.team.direction ? { direction: side.team.direction } : {}), ...(classStrength ? { classStrength } : {}),
       });
     };
+    // Step 7: a pick's price on the open market: what teams pay each other for it (the Market chart,
+    // COUNTED from real picks-only trades), where the league reckons it lands, marked down a year as the
+    // market does, and as a team taking a later draft's pick counts it (`takenShare`).
+    const market = (p: DraftPick): number => {
+      const yearsAhead = p.draft - v.draft;
+      const at = p.overall ?? landingSpread(landing!(undefined)(p.originalTeam), yearsAhead, p.round);
+      const base = typeof at === "number" ? marketValue(at) : at.reduce((s, l) => s + l.p * marketValue(l.slot), 0);
+      return base * Math.pow(FUTURE_DISCOUNT, yearsAhead) * takenShare(yearsAhead);
+    };
     const onClock = v.order[v.index]!;
     const owner = onClock.owner;
     if (config.user && owner === config.user.team) return undefined;
@@ -205,6 +214,13 @@ export function draftDayTrades(config: DraftTradeConfig, seed: string, state: Se
       const sNow = choose({ board: sBoard, consensus: v.consensus, available, roster: sRoster, rate: config.rate, othersBeforeNext: k });
       const sRead = waitRatio(sNow, { board: sBoard, consensus: v.consensus, available, byConsensus, roster: sRoster, rate: config.rate, between: k - 1, first: now.player });
       const need = worth(seller, onClock) * (1 + ransom) * Math.min(DRAFT_TRADES.urgency, Math.max(1, sRead?.ratio ?? 1));
+      // Step 7: and no team sells its pick for less than the open market pays for it (other teams would pay
+      // that): a GM whose own chart rates the pick lower still asks the market's price and counts the gain.
+      // Before, a team that rated its first-round pick near the picks behind it (the surplus chart is flat
+      // there) swapped it for one of them straight or near it (sellers got a median 0.91 of the pick on the
+      // Market chart), and first rounds traded about three times as often as real ones (14.9 a year
+      // against 5.3; 39 of 119 in the first eight picks).
+      const marketNeed = market(onClock) * (1 + ransom);
       // Its next pick alone, or with one more of its picks (this draft's later ones or a coming draft's).
       const extras: DraftPick[] = [
         ...v.order.filter((p, k) => k > j && p.owner === team),
@@ -222,8 +238,13 @@ export function draftDayTrades(config: DraftTradeConfig, seed: string, state: Se
       const tier = (x: { o: DraftPick[]; y: DraftPick | undefined }) => (x.y ? 2 : x.o.some((p) => p.draft !== v.draft) ? 1 : 0);
       const priced = offers.flatMap((o) => {
         const cost = o.reduce((s, p) => s + worth(buyer, p), 0), get = o.reduce((s, p) => s + taken(p), 0);
-        return backs.map((y) => ({ o, y, cost: cost - (y ? worth(buyer, y) : 0), get: get - (y ? worth(seller, y) : 0) }));
-      }).filter((x) => x.cost <= maxPay && x.get >= need)
+        const open = o.reduce((s, p) => s + market(p), 0);
+        // A pick sent back evens out this draft's picks only: no real deal both reaches into a coming draft
+        // and makes change (step 7: allowed, half our draft-day deals did both, odd ones such as a seventh
+        // and a later seventh for a seventh and a coming fourth).
+        const evens = o.every((p) => p.draft === v.draft) ? backs : [undefined];
+        return evens.map((y) => ({ o, y, cost: cost - (y ? worth(buyer, y) : 0), get: get - (y ? worth(seller, y) : 0), open: open - (y ? market(y) : 0) }));
+      }).filter((x) => x.cost <= maxPay && x.get >= need && x.open >= marketNeed)
         .sort((a, b) => tier(a) - tier(b) || a.cost - b.cost);
       const deal = priced[0];
       if (!deal) continue;
