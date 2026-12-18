@@ -246,6 +246,10 @@ export {
   tradeSide, movePick, BUZZ_DAYS, type TradeStepsConfig, type TradeSide,
 } from "./trades/market.js";
 export { draftBuzz, qbRansom, draftDayTrades, survivalGone, BUZZ, QB_RANSOM, DRAFT_TRADES, type BuzzPayload, type DraftTradeConfig } from "./trades/draftDay.js";
+export {
+  CLASS_READ, REGRADE_MOMENTS, classValue, classNorm, trueStrength, regradesPassed, isRegradeDay, fogAt, publicStrength, classMen, classReads,
+  landingMissSd, landingReads, type ClassStrength, type ClassNorm, type MakeClass,
+} from "./trades/reads.js";
 export type { OnTheClock, OnTheClockView, OnTheClockTrade } from "./draft/draftDay.js";
 
 // ADR-096 step 2: fan and media mood.

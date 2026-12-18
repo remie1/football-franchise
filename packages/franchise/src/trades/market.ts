@@ -12,9 +12,9 @@
  * An agreed deal must fit both caps and the no-trade clause, and passes the receiving team's physical,
  * read by its strength staff (§6): a concern leads to a lower price or a void; a fail voids it.
  *
- * Out of 5a (later pieces): draft-day trading and the quarterback ransom (5b), class grades and
- * landing reads beyond the standings (5c), player-for-player deals, the talks kept between days in the
- * save (X4's `world.trades`), and hot-seat pressure (0 here).
+ * Draft-day trading and the quarterback ransom came in 5b (`trades/draftDay.ts`); class grades and
+ * each GM's landing reads in 5c (`trades/reads.ts`). Still to come: player-for-player deals, the talks
+ * kept between days in the save (X4's `world.trades`), and hot-seat pressure (0 here).
  *
  * Every size here not named REAL is CHOSEN, to be tuned at the many-season check (§10 step 7).
  */
@@ -25,7 +25,7 @@ import {
   type TradePiece, type TradeReason,
 } from "@ff/contracts";
 import { aheadOptionsOf, aheadView, gmEvaluation, gmOf, type AheadView } from "../cap/ahead.js";
-import { teamGrade, winShareOf, adjustedCap, type CapForSeason } from "../cap/leagueYear.js";
+import { teamGrade, adjustedCap, type CapForSeason } from "../cap/leagueYear.js";
 import { capNumber, proration, teamCapTotal, transactionYear } from "../cap/money.js";
 import { marketCurves, type PriceList } from "../cap/value.js";
 import { STARTERS, type Rate } from "../draft/board.js";
@@ -43,6 +43,7 @@ import { biasFactor, toPickUnits } from "./playerValue.js";
 import { frontOfficeStyleOf } from "./style.js";
 import { playerTradeValue, type TradeValueContext } from "./valueOf.js";
 import { tradeableDrafts, tradeWindowOpen } from "./window.js";
+import { classReads, isRegradeDay, landingReads, type ClassStrength, type MakeClass } from "./reads.js";
 
 export interface TradeStepsConfig {
   rate: Rate;
@@ -54,6 +55,11 @@ export interface TradeStepsConfig {
   priceList?: PriceList;
   /** Scales every window's calls (1 = the real timing's). */
   callRate?: number;
+  /**
+   * Step 5c: the draft's own class maker, for the league's average class (`classNorm`). Given with the
+   * draft's `classesAhead` (`runSeason` sets it); absent, every class reads as average.
+   */
+  makeClass?: MakeClass;
 }
 
 export const TRADE_STREAM = "franchise:trades";
@@ -143,7 +149,10 @@ interface Ctx {
   sideOf: (t: Team) => Side;
   franchiseQbs: Set<string>;
   drafts: number[];
-  slotGuess: (team: TeamId) => number;
+  /** Each GM's guess of where a team's picks land in a round (step 5c's landing read). */
+  landing: (gm: StaffState | undefined) => (team: TeamId) => number;
+  /** Each tradeable draft's public class grade (step 5c), or undefined for an average class. */
+  classOf: (draft: number) => ClassStrength | undefined;
 }
 
 const pickKey = (p: { draft: number; round: number; originalTeam: TeamId; kind?: string; pickKind?: string }) =>
@@ -221,10 +230,12 @@ function accelerationCost(contract: PlayerContract, c: Ctx): number {
 /** A GM's value of a pick, in pick units. */
 function pickWorth(side: Side, p: DraftPick, c: Ctx): number {
   const yearsAhead = p.draft - c.drafts[0]!;
-  const at = p.overall ?? landingSpread(c.slotGuess(p.originalTeam), yearsAhead, p.round);
+  const at = p.overall ?? landingSpread(c.landing(side.gm)(p.originalTeam), yearsAhead, p.round);
+  const classStrength = c.classOf(p.draft);
   return gmPickValue({
     at, yearsAhead, curve: side.curve, dial: side.dial, style: side.style,
     ...(side.team.direction ? { direction: side.team.direction } : {}),
+    ...(classStrength ? { classStrength } : {}),
   });
 }
 
@@ -355,7 +366,7 @@ function capsFit(people: LeaguePeople, contracts: PlayerContract[], dead: DeadMo
 function rookieRoom(team: TeamId, year: number, c: Ctx): number {
   const minimum = minimumSalary(year, 0, c.capFor);
   return heldPicks(team, c.people, [year], c.rules.draft?.rounds ?? 7).reduce((s, p) => {
-    const pick = p.overall ?? (p.round - 1) * 32 + c.slotGuess(p.originalTeam);
+    const pick = p.overall ?? (p.round - 1) * 32 + c.landing(undefined)(p.originalTeam);
     const deal = rookieContract({ player: "__pool__" as PlayerId, team, season: year, signedAt: c.at, pick, cap: c.capFor(year), capForSeason: c.capFor });
     return s + Math.max(0, capNumber(deal.years[0]!) - minimum);
   }, 0);
@@ -557,7 +568,7 @@ function call(caller: Team, c: Ctx, rng: Rng, n: number, events: FranchiseEvent[
   events.push(...trial);
 }
 
-/** Step 5b: the days the draft buzz is told, once the class is announced (more once classes come two years early, 5c). */
+/** Step 5b: the days the draft buzz is told once the class is announced; with classes made early, each regrade moment too (5c). */
 export const BUZZ_DAYS = [{ phase: "OFF_DRAFT", week: 1, day: 2 }, { phase: "OFF_DRAFT", week: 3, day: 3 }] as const;
 
 /**
@@ -566,11 +577,15 @@ export const BUZZ_DAYS = [{ phase: "OFF_DRAFT", week: 1, day: 2 }, { phase: "OFF
  */
 export function tradeSteps(config: TradeStepsConfig): DayStep[] {
   const ahead = config.ahead ?? aheadView(config.rate, aheadOptionsOf({}));
+  const classRead = classReads(config.makeClass, config.rate);
   return [{
     id: "draft-buzz",
     run: (people, ctx) => {
-      if (!BUZZ_DAYS.some((d) => isDay(ctx.day, d))) return undefined;
-      const payload = draftBuzz(people, ctx.season + 1, config.rate, ctx.seed);
+      // Step 5b's days once the class is announced; with classes made early (5c), each regrade moment too.
+      const upcoming = tradeableDrafts(ctx.day)[0]!;
+      const early = isRegradeDay(ctx.day) && (people.heldProspects?.length ?? 0) > 0;
+      if (!BUZZ_DAYS.some((d) => isDay(ctx.day, d)) && !early) return undefined;
+      const payload = draftBuzz(people, early ? upcoming : ctx.season + 1, config.rate, ctx.seed);
       return payload ? { people, events: [{ type: "DRAFT_BUZZ", payload }] } : undefined;
     },
   }, {
@@ -604,15 +619,15 @@ export function tradeSteps(config: TradeStepsConfig): DayStep[] {
       const byId = new Map(people.players.map((p) => [String(p.bio.id), p]));
       const qbs = people.teams.map((t) => (t.depthChart.QB ?? [])[0]).map((id) => (id ? byId.get(String(id)) : undefined))
         .filter((p): p is PlayerState => p !== undefined).sort((a, b) => config.rate(b) - config.rate(a)).slice(0, 10);
-      // Where each team's picks will land in a round: worst record first (last season's before the games start).
-      const standing = [...people.teams].map((t) => ({ id: t.id, w: winShareOf(t.id, ctx.state) }))
-        .sort((a, b) => a.w - b.w || String(a.id).localeCompare(String(b.id)));
-      const slot = new Map(standing.map((s, i) => [s.id, i + 1]));
+      // Where each team's picks will land (each GM's read of record and strength) and the class grades (step 5c).
+      const drafts = tradeableDrafts(ctx.day);
+      const landing = landingReads(people, ctx.state, drafts[0]!, ctx.seed);
+      const classOf = classRead(people, ctx.day, ctx.seed);
       const c: Ctx = {
         people, at: ctx.day, rules: ctx.rules ?? DEFAULT_LEAGUE_RULES, seed: ctx.seed, cap, capFor: config.cap,
         value: { people, at: ctx.day, rules: ctx.rules, curves, rateFor, view: ahead },
         byId, sideOf, franchiseQbs: new Set(qbs.map((q) => String(q.bio.id))),
-        drafts: tradeableDrafts(ctx.day), slotGuess: (team) => slot.get(team) ?? 16,
+        drafts, landing, classOf,
       };
       const events: FranchiseEvent[] = [];
       const weight = (t: Team) => CALLER_WEIGHT[t.stance ?? "HOLD"];

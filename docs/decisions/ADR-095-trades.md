@@ -293,7 +293,7 @@ check's `--trades`):
   other side's price comes out in the talk.
 - Both sides weigh him in net surplus (§3.1) through their own GM's eyes, stance, biases and style; the
   holder adds a year's markdown on the bonus money a trade pulls forward. Picks are weighed on each
-  GM's own chart (§4), landing by last season's standings until 5c's landing reads.
+  GM's own chart (§4), landing by each GM's read of record and strength (5c).
 - The talk: the caller's offer, a counter, the caller's counter (`ROUNDS`). A payer offers 70%, 90%, then
   all of his limit; a receiver asks 130%, 110%, then exactly its need (CHOSEN). One or two picks a side.
   A man worth less than his pay to his own team goes with picks attached (a salary dump).
@@ -306,8 +306,8 @@ check's `--trades`):
   15% off his value (CHOSEN): a lower price if one still covers the holder, else void. A fail voids. A
   clean exam is used as cover to walk away 1% of the time (CHOSEN).
 - Not yet: player-for-player deals, talks kept between days (X4's `world.trades`), hot-seat pressure,
-  the risk and faith inputs and `styleRead` (all at their middles), draft-day trading and the ransom
-  (5b), class grades and landing reads (5c).
+  the risk and faith inputs and `styleRead` (all at their middles). (Draft-day trading and the ransom
+  came in 5b, class grades and landing reads in 5c.)
 - First count (stand-in league, cap check, two seeds x three seasons): 50 to 67 trades a year, mean
   about 57, against about 52 real; 0 to 4 voided after the physical. A cap-strapped team now and then
   ends a spring thinner than without trades (the lowest roster 45 and 52 against 75 and 75, in two of
@@ -319,7 +319,7 @@ check's `--trades`):
 - The draft buzz (X5, `DRAFT_BUZZ`): when the class is announced and on the eve of the draft, the 48
   prospects the media's consensus board ranks highest, each with a projected range (his place, plus or
   minus two and a quarter of his place), and each team's positions with a need of 0.5 or more
-  (`needAt`). All CHOSEN. More moments come with classes made two years early (5c).
+  (`needAt`). All CHOSEN. With classes made two years early, told at each regrade moment too (5c).
 - Trading up: when a pick comes on the clock, each team with a pick in the next eight weighs the man it
   wants now. Its survival read: the chance he is gone before its turn, from his place on the consensus
   board against the picks to go (about even when they match; spread two places). At a 25% chance or
@@ -334,6 +334,39 @@ check's `--trades`):
 - First count (stand-in league, three seasons): 13 to 22 draft-day trades a year, against about 32
   picks-only trades in real draft weeks; most in the first two rounds; no quarterback ransom came up.
   Real teams also trade down to gather picks and trade on day three more than ours: for step 7.
+
+**Built (step 5c, 2026-12-18), with the market's switch and the draft's `classesAhead`**
+(`trades/reads.ts`; the cap check's `--classes-ahead`):
+
+- Class grades (§4b). A class's true strength is its men's value by their true grades (the draft
+  board's own measure, value over a replacement man), its best 224 for the whole class and its best 32
+  for the first round, over the league's average class. The average is our own generator's: 24 sample
+  classes made by the walk's own class maker, never put in the league (about half a second, once a
+  walk). A first-round pick moves by the first round's strength, a later one by the whole class's.
+- The public grade is the truth seen through a fog that clears. At each regrade moment (college
+  kickoff = week 1, mid college season = week 9, the end of the college regular season = week 14, the
+  underclass entry deadline = the playoffs' second week, the season's end, the combine = the new league
+  year) the error shrinks, from the class's own spread at its making to a quarter of it at the combine,
+  keeping 0.8 of the last error so a grade moves a step at a time. Every GM reads the same grade: it is
+  the objective part. All sizes CHOSEN. Our classes do not grow in college, so what moves a grade is the
+  league learning the class, not the men changing. Position grades still act only through each GM's
+  needs on draft day.
+- The draft buzz (X5) is now told at each regrade moment too, for the coming draft, once its class is
+  made: the season-long story the quarterback ransom reads.
+- Landing reads (§4b). Each GM guesses where each team's picks land in a round: its record so far plus
+  the games left at its strength (the meeting's truth measure, `teamStrength`), moved in log-odds by his
+  miss at ADR-094 §3's sizes (sd 0.6 at read skill 25, 0.45 at 85; one draw per GM, team and draft, so
+  he holds an opinion). The record counts only in the season that sets that draft's order; between a
+  draft and the next camp the guess is strength alone. Later drafts take the same guess, drawn toward
+  the middle by the landing spread. This replaces last season's standings, with or without classes
+  made early.
+- Counts. Our classes against the real spread (60 classes each, our own measure against career value
+  in the real one): whole classes sd 7.4% (8.8% with growth on) against 6.1% real; first rounds 6.1%
+  (6.5%) against 12.6% real. Our first rounds vary about half as much as real ones, our whole classes a
+  little more: the generator's class wobble (ADR-086, the draft work) is the place to look, not here.
+  Stand-in league, cap check with trades, three seasons on two seeds: 58 to 97 trades a year with
+  classes made early, 60 to 88 without (draft day included); two seasons on one seed, draft-day trades
+  25 against 32 without.
 
 ## 6. The physical (Q5 a, P1 yes, P2 yes)
 
@@ -411,8 +444,8 @@ same talk.
 5. Computer-to-computer talks on the calendar, draft-day trading with the live board and the
    quarterback ransom, the physical. **5a built** 2026-12-18, switched off: the talks on the calendar
    and the physical (§5). **5b built** 2026-12-18 with the same switch: the draft buzz, trading up on
-   draft day and the quarterback ransom (§5). Class grades need classes made two years early (asked of the
-   draft work); the ransom needs X5.
+   draft day and the quarterback ransom (§5). **5c built** 2026-12-18: class grades on the classes the
+   draft makes two years early (ADR-086 §14) and each GM's landing reads (§5).
 6. The user's talks (text).
 7. The many-season check against the counted figures above.
 8. News, rumors, fan demands (`narrative`).
