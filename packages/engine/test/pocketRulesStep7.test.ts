@@ -77,6 +77,7 @@ import {
   step7Gate,
 } from "../src/sim/pocketRules.js";
 import type { ContractPetitions, PocketRules } from "../src/sim/pocketRules.js";
+import { STEP7_ON_L_BUILT } from "../src/sim/pocketRules.js";
 import { DEFAULT_TUNABLES } from "../src/tunables.js";
 import type { FeelTunables, SightTunables, Tunables } from "../src/tunables.js";
 import { buildScenario } from "./fixtures.js";
@@ -97,7 +98,12 @@ import {
   HEMMED_FILED,
   J0_TUNABLES,
   J10_H0_TUNABLES,
+  ALL_OFF_S7L_TUNABLES,
+  GRANTED_S7_L,
+  J0L_TUNABLES,
+  JFL_TUNABLES,
   J10_TUNABLES,
+  S7LW_TUNABLES,
   J1_TUNABLES,
   JF1_TUNABLES,
   JF_TUNABLES,
@@ -1214,3 +1220,72 @@ describe("ADR-089 step 7: the emission types are the petitions' text, over contr
     expect([sense, lone, pair, target, undef, kind].map((c) => c.checkKind)).toEqual(["pocket_sense", "pocket_sense", "box_feel", "pocket_feel", "pocket_feel", "pocket_feel"]);
   });
 });
+
+/**
+ * ADR-089 step 7 on shape L (E5; `l-design.md` D1): the refusal of the sight and feel blocks on the gradual clock
+ * lifts only behind `STEP7_ON_L_BUILT`, which is false until the owner's typed contracts yes lands the push
+ * registration's doc text. A test grants it through `ContractPetitions.STEP7_ON_L`.
+ */
+describe("ADR-089 step 7 on shape L: the refusal lifts behind STEP7_ON_L_BUILT only", () => {
+  const onL = (block: string): string =>
+    `@ff/engine: ${block} on shape L (passRush.repClock), which has no push window: a PUSH rusher there is a rep that reported BEATEN before it won; ${ON_SHAPE_S_ONLY}`;
+  const withR = (base: Tunables, R: number): Tunables => ({ ...base, passRush: { ...base.passRush, repClock: { fullExpressionSeconds: R } } });
+  /** Fourteen values of R, 3 s to 9.5 s in half seconds (CHOSEN: a stand-in for the grid's L points; the engine reads only a positive R). */
+  const R_POINTS = Array.from({ length: 14 }, (_, k) => 3 + 0.5 * k);
+  const GRANTED_NOT_L: ContractPetitions = Object.freeze({ ...GRANTED_S7, STEP7_ON_L: false });
+
+  it("the constant is false in this build, and a set that leaves the grant out reads it", () => {
+    expect(STEP7_ON_L_BUILT).toBe(false);
+    for (const tunables of [J0L_TUNABLES, JFL_TUNABLES]) {
+      expect(refusalUnder(tunables)).toBe(onL(SIGHT_BLOCK));
+      expect(refusalUnder(tunables, GRANTED_S7)).toBe(onL(SIGHT_BLOCK));
+      expect(refusalUnder(tunables, GRANTED_NOT_L)).toBe(onL(SIGHT_BLOCK));
+    }
+    expect(refusalUnder(withStep7(S7LW_TUNABLES, { sight: {}, feel: FEEL_TRUTH }), GRANTED_NOT_L)).toBe(onL(SIGHT_BLOCK));
+    expect(refusalUnder(withStep7(S7LW_TUNABLES, { feel: FEEL_TRUTH }), GRANTED_NOT_L)).toBe(onL(FEEL_BLOCK));
+  });
+
+  it("with the constant granted, every part on shape L is read at each of fourteen R, carrying its blocks", () => {
+    for (const R of R_POINTS) {
+      for (const [name, tunables] of [["J0", J0L_TUNABLES], ["JF", JFL_TUNABLES], ["all off", ALL_OFF_S7L_TUNABLES], ["sight alone, empty", withStep7(S7LW_TUNABLES, { sight: {} })]] as const) {
+        const r = pocketRulesUnder(withR(tunables, R), GRANTED_S7_L);
+        if (r.kind !== "L") throw new Error(`${name} at R ${R}: not L`);
+        expect(r.repClock.fullExpressionSeconds, name).toBe(R);
+        expect(r.sight, name).toEqual(tunables.pocket.sight);
+        expect(r.feel, name).toEqual(tunables.pocket.feel);
+      }
+    }
+  });
+
+  it("with the constant granted, every other refusal still fires on shape L", () => {
+    const grant = GRANTED_S7_L;
+    // Without its stamp.
+    const unstamped: Tunables = { ...J0L_TUNABLES };
+    delete (unstamped as { engineRules?: unknown }).engineRules;
+    expect(refusalUnder(unstamped, grant)).toContain("without its rules stamp (engineRules { name, overlayDigest })");
+    // The feel block without the sight block; either without the outs block.
+    expect(refusalUnder(withStep7(withOuts(S7LW_TUNABLES, OUTS_UNSEEN), { feel: FEEL_FILED }), grant)).toContain(`${FEEL_BLOCK} without ${SIGHT_BLOCK}`);
+    const noOuts: Tunables = { ...J0L_TUNABLES, pocket: { ...J0L_TUNABLES.pocket } };
+    delete (noOuts.pocket as { outs?: unknown }).outs;
+    expect(refusalUnder(noOuts, grant)).toContain(`${SIGHT_BLOCK} without the outs block`);
+    // Under legacy, on kind T, and on shape S without its push window the words are the old ones, the grant or not.
+    expect(refusalUnder(withStep7(DEFAULT_TUNABLES, { sight: {} }), grant)).toContain("without a block clock");
+    expect(refusalUnder(withStep7(T_TUNABLES, { sight: {} }), grant)).toContain("kind T");
+    expect(refusalUnder(withStep7(S6S_TUNABLES, { sight: SIGHT_FILED }), grant)).toContain("on shape S without the push window");
+    // A bundle carrying both block clocks is still refused.
+    const both: Tunables = { ...J0L_TUNABLES, passRush: { ...J0L_TUNABLES.passRush, beatClock: BEAT_CLOCK_WITH_WINDOW } };
+    expect(refusalUnder(both, grant)).toContain("both block clocks");
+  });
+
+  it("the grant changes nothing for shape S, and no tree of steps 1 to 6 on L reads a block", () => {
+    const s = pocketRulesUnder(J0_TUNABLES, GRANTED_S7_L);
+    if (s.kind !== "S") throw new Error("not S");
+    expect(s).toEqual(pocketRulesUnder(J0_TUNABLES, GRANTED_S7));
+    for (const base of [S6L_TUNABLES, S5L_TUNABLES, S4L_TUNABLES, L5_TUNABLES]) {
+      const l = pocketRulesUnder(base, GRANTED_S7_L);
+      if (l.kind !== "L") throw new Error("not L");
+      expect([l.sight, l.feel]).toEqual([undefined, undefined]);
+    }
+  });
+});
+

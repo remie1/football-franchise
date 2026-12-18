@@ -92,11 +92,13 @@
  * by looks, the alarm and its tables, SIDESTEP, the slide and D15's tie, the step-up sized by the
  * drop, the ranked contact choice and the rating signs, each part behind its own leaf) and
  * `pocket.feel` (the second half: his guess, his feel for the tackle box, the hemmed-in pick and
- * the grounding answer). Both are read on shape S with its push window only, and refused by name
+ * the grounding answer). Both are read on shape S with its push window, and on shape L (the gradual
+ * clock) only once `STEP7_ON_L_BUILT` is true (a bull rusher there is registered at his matchup's first
+ * BLOCKER_BEATEN report, `sim/sight.ts`'s `pushRegisteredOnL`); they are refused by name
  * under `legacy` (`playsLegacyRules` false for a tree carrying either), on kind T
- * (`isTodaysLinePlusContactTree` false too), on shape L (no push window there, and a PUSH rusher is
- * a rep that reported BEATEN before it won), on shape S without the push window, and without the
- * stamp. The feel block without the sight block is refused (his guess is of a man he has
+ * (`isTodaysLinePlusContactTree` false too), on shape L while `STEP7_ON_L_BUILT` is false (no push
+ * window there, and a PUSH rusher is a rep that reported BEATEN before it won), on shape S without the
+ * push window, and without the stamp. The feel block without the sight block is refused (his guess is of a man he has
  * registered), and so is either block without the outs block (step 7 builds on step 6). Each leaf is
  * refused outside its registration, and the blocked catcher's `seen` (step 6's leaf) agrees with a
  * live man's by registration (ruling G): under a registration that rolls (LOOKS or ONE_ROLL) a live
@@ -1526,9 +1528,10 @@ export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetition
     }
   }
   // ADR-089 step 7 (step-7 plan §1.2): the sight and feel blocks are read on shape S with its push
-  // window only. Under legacy (no block clock, no stamp), on kind T (no block clock), on shape L (no
-  // push window there, and a PUSH rusher is a rep that reported BEATEN before it won) and on shape S
-  // without the push window each is refused, and so is each without its stamp. The feel block needs
+  // window, and on shape L once `STEP7_ON_L_BUILT` is true (a test grants it with `STEP7_ON_L`). Under
+  // legacy (no block clock, no stamp), on kind T (no block clock), on shape L while the constant is
+  // false (no push window there, and a PUSH rusher is a rep that reported BEATEN before it won) and on
+  // shape S without the push window each is refused, and so is each without its stamp. The feel block needs
   // the sight block (his guess is of a man he has registered), and either needs the outs block (step
   // 7 builds on step 6).
   for (const block of step7Blocks) {
