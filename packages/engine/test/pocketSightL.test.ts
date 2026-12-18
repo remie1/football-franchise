@@ -6,6 +6,8 @@
  * E1: the two pure functions and the named constant, and the shape S functions left as they were.
  * E2: the registration site on L: a bull rusher is registered on the tick his matchup first reports BEATEN.
  * E3: a slide before a bull rusher's first win owes him its 1.0 s DELAYED, served when his threat is created.
+ * E4: the sight readers on L: a registered man's re-win, delay and reset, D36's order with a man who has no threat,
+ * and a property sweep over seeded L plays.
  *
  * The registration leaves no event of its own (the `:feel` CHECK with no `rollRef`, the alarm's pick and
  * `QB_HIT.seen` are its traces), so a test spies `SightBook.prototype.registerPush` and reads the rest off the stream.
@@ -23,7 +25,7 @@ vi.mock("../src/sim/sight.js", async (importOriginal) => {
 });
 import type { MatchGameState, PlayCalls } from "../src/types.js";
 import type { Step7Play } from "./step7Fixtures.js";
-import { JF1L_TUNABLES, J0L_TUNABLES, playS7L, withDeclaredAlignments } from "./step7Fixtures.js";
+import { JF1L_TUNABLES, JFL_TUNABLES, J0L_TUNABLES, playS7L, withDeclaredAlignments } from "./step7Fixtures.js";
 import { PASS_FIXTURES, buildBullRushScenario } from "./pocketTunables.js";
 import type { Tunables } from "../src/tunables.js";
 import { pushRegisteredOnL, pushRegistrationTick, slideOwedAtCreation, slideOwedBeforeFirstWin } from "../src/sim/sight.js";
@@ -351,5 +353,97 @@ describe("E3: a slide before his first win owes the bull rusher its delay (shape
         expect(JSON.stringify(second.play.stream), seed).toBe(JSON.stringify(first.play.stream));
       }
     }
+  });
+});
+
+// --- E4: the readers on L --------------------------------------------------------------------------------
+
+describe("E4: the sight readers read a registered bull rusher on L (re-won, delayed, reset, with no threat)", () => {
+  const ALL_L: readonly (readonly [string, Tunables])[] = [["J0L", J0L_TUNABLES], ["JF1L", JF1L_TUNABLES], ["JFL", JFL_TUNABLES]];
+  const SWEEP = 200; // CHOSEN
+
+  it("property (200 seeded L plays a tree): a PUSH-registered man's registration tick is his first BEATEN report, his rep is POWER 1 to 14, and every PUSH-labelled won-rep threat's man was registered before his creation", () => {
+    let registered = 0;
+    let pushThreats = 0;
+    for (const [name, tunables] of ALL_L) {
+      for (let i = 0; i < SWEEP; i++) {
+        const { state, calls } = i % 2 === 0 ? buildBullRushScenario() : PASS_FIXTURES[i % PASS_FIXTURES.length]![1]();
+        const { play, calls: declared, pushes } = playLooked(state, calls, `l-prop-${name}-${i}`, tunables);
+        const beaten = firstBeaten(play);
+        const margins = repMargins(play);
+        const where = `${name} l-prop-${i}`;
+        const tickOf = new Map(pushes);
+        for (const [man, tick] of pushes) {
+          expect(tick, where).toBe(beaten.get(man));
+          expect(declared.defense.rush.find((r) => String(r.rusher) === man)?.move, where).toBe("POWER");
+          const margin = margins.get(man)!;
+          expect(margin >= 1 && margin <= 14, `${where} margin ${margin}`).toBe(true);
+          registered += 1;
+        }
+        for (const e of play.events) {
+          if (e.event.type !== "RUSH_THREAT" || e.event.payload.origin !== "WON_REP" || e.event.payload.approach !== "PUSH") continue;
+          const man = String(e.event.payload.rusher);
+          const at = tickOf.get(man);
+          expect(at, `${where} ${man} labelled PUSH`).toBeDefined();
+          expect(at!, `${where} ${man}`).toBeLessThan(tickOfEnvelope(e));
+          pushThreats += 1;
+        }
+      }
+    }
+    expect(registered).toBeGreaterThan(40);
+    expect(pushThreats).toBeGreaterThan(10);
+  });
+
+  it("a registered bull rusher is never looked at again by a :sense look; the first miss is drawn once; his alarm sounds once", () => {
+    let alarms = 0;
+    for (const [name, tunables] of ALL_L.slice(1)) {
+      for (let i = 0; i < SWEEP; i++) {
+        const { state, calls } = buildBullRushScenario();
+        const { play, pushes } = playLooked(state, calls, `l-once-${name}-${i}`, tunables);
+        for (const [man, tick] of pushes) {
+          const where = `${name} l-once-${i} ${man}`;
+          const sense = checksOf(play.stream, "pocket_sense").filter((e) => e.event.type === "CHECK" && String(e.event.payload.actors[1]) === man);
+          for (const e of sense) expect(e.event.type === "CHECK" && (e.event.payload.roll?.rngLabel ?? "").endsWith(":sense"), `${where}: ${tickOfEnvelope(e)}`).toBe(false);
+          const feel = checksOf(play.stream, "pocket_feel").filter((e) => e.event.type === "CHECK" && String(e.event.payload.actors[1]) === man);
+          expect(feel.length, where).toBe(1);
+          const alarm = play.stream.filter((e) => e.event.type === "CHECK" && (e.event.payload.roll?.rngLabel ?? "").endsWith(`/${man}:alarm`));
+          expect(alarm.length, where).toBeLessThanOrEqual(1);
+          for (const a of alarm) expect(tickOfEnvelope(a), where).toBeGreaterThanOrEqual(tick + 0.5 - 1e-9);
+          alarms += alarm.length;
+        }
+      }
+    }
+    expect(alarms).toBeGreaterThan(5);
+  });
+
+  it("a man registered and then re-won after a RESET draws no second look, keeps his registration and his first miss, and his published threat is the label he had", () => {
+    let rewon = 0;
+    for (const [name, tunables] of ALL_L.slice(1)) {
+      for (let i = 0; i < 1500; i++) {
+        const { state, calls } = buildBullRushScenario();
+        const { play, pushes } = playLooked(state, calls, `l-rewin-${name}-${i}`, tunables);
+        for (const [man] of pushes) {
+          const records = play.events.filter((e) => e.event.type === "RUSH_THREAT" && String(e.event.payload.rusher) === man);
+          const creations = records.filter((e, k) => e.event.type === "RUSH_THREAT" && e.event.payload.state === "TRAVELLING" && records.slice(0, k).some((r) => r.event.type === "RUSH_THREAT" && r.event.payload.state === "RESET"));
+          if (creations.length === 0) continue;
+          rewon += 1;
+          const where = `${name} l-rewin-${i} ${man}`;
+          const feel = checksOf(play.stream, "pocket_feel").filter((e) => e.event.type === "CHECK" && String(e.event.payload.actors[1]) === man);
+          expect(feel.length, where).toBe(1);
+          for (const e of records) if (e.event.type === "RUSH_THREAT") expect(e.event.payload.approach, where).toBe("PUSH");
+          const sense = checksOf(play.stream, "pocket_sense").filter((e) => e.event.type === "CHECK" && String(e.event.payload.actors[1]) === man && tickOfEnvelope(e) >= tickOfEnvelope(creations[0]!));
+          for (const e of sense) expect(e.event.type === "CHECK" && (e.event.payload.roll?.rngLabel ?? "").endsWith(":return"), where).toBe(true);
+        }
+      }
+    }
+    expect(rewon).toBeGreaterThan(0);
+  });
+
+  it("D36 orders an alarm with no threat after every alarm with one, then by alignment and id", () => {
+    const due = (rusher: string, alignment: "EDGE" | "INTERIOR", eta: number | undefined) =>
+      ({ rusher: playerId(rusher), approach: "PUSH" as const, alignment, threat: eta === undefined ? undefined : ({ etaTick: eta } as never) }) as never;
+    const order = sightModule.d36Order("EDGE");
+    const sorted = [due("z-push", "EDGE", undefined), due("b", "INTERIOR", 4.5), due("a-push", "INTERIOR", undefined), due("c", "EDGE", 3.0)].sort(order);
+    expect(sorted.map((d) => String((d as { rusher: unknown }).rusher))).toEqual(["c", "b", "z-push", "a-push"]);
   });
 });
