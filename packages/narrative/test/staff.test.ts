@@ -58,6 +58,27 @@ describe("coaching changes (Q5 a)", () => {
     expect(roundup).toHaveLength(1);
     expect(roundup[0]!.headline).toMatch(/\b(2|two)\b/i); // two seats: A2's OC (gone), A3's DC (left and filled)
   });
+
+  it("words one staff's coordinator change as that team's, never \"1 jobs across 1 teams\"", () => {
+    const one = (moves: FranchiseEventEnvelope[]) => stories(writeNews({ ...input(sched), staff: SEATS }, moves))
+      .filter((s) => s.kind === "COORDINATOR_ROUNDUP");
+    for (const seed of ["c1", "c2", "c3", "c4"]) {
+      const single = stories(writeNews({ ...input(sched, seed), staff: SEATS }, [
+        at(w, { type: "STAFF_DEPARTED", payload: { staff: sid(`D-${String(T.A3)}`), team: T.A3!, reason: "FIRED" } }),
+      ])).filter((s) => s.kind === "COORDINATOR_ROUNDUP");
+      expect(single).toHaveLength(1);
+      expect(single[0]!.teams).toEqual([T.A3]);
+      expect(single[0]!.headline).toMatch(/Cedar Point|Comets/);
+      expect(single[0]!.headline).not.toMatch(/\b1\b|jobs|teams/);
+    }
+    const both = one([
+      at(w, { type: "STAFF_DEPARTED", payload: { staff: sid(`D-${String(T.A3)}`), team: T.A3!, reason: "FIRED" } }),
+      at(w, { type: "STAFF_DEPARTED", payload: { staff: sid(`O-${String(T.A3)}`), team: T.A3!, reason: "FIRED" } }),
+    ]);
+    expect(both).toHaveLength(1);
+    expect(both[0]!.teams).toEqual([T.A3]);
+    expect(both[0]!.headline).toMatch(/two coordinator/);
+  });
 });
 
 /** A year of quiet offseason weeks (one event each), with every view in `word`. */

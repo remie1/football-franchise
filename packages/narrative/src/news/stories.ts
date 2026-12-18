@@ -102,7 +102,7 @@ export const STORY_FACTS: Readonly<Record<string, readonly string[]>> = {
   // ADR-084: the coaching beat (coaching changes, Q5 a; leaks and grudges, Q4 b). Staff by job, never by name.
   COACH_DEPARTS: ONE_TEAM,
   COACH_HIRED: [...ONE_TEAM, "formerJob", "formerTeam", "formerCity"],
-  COORDINATOR_ROUNDUP: ["count", "countWord", "teamCount"],
+  COORDINATOR_ROUNDUP: [...ONE_TEAM, "count", "countWord", "teamCount"],
   LEAK: [...ONE_TEAM, "holder", "target"],
   RIFT: [...ONE_TEAM, "holder", "target"],
   // ADR-094 step 5: the GM and his head coach split over the season's course. Jobs, never names.

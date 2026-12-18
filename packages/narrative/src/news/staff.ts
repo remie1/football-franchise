@@ -253,9 +253,13 @@ export function createStaffBeat(
       }
       if (coordinatorChanges.size > 0) {
         const teams = new Set([...coordinatorChanges].map((k) => k.split("/")[0]!));
+        const count = coordinatorChanges.size;
+        // One staff's change is that team's news, worded for one seat or a few (not "1 jobs across 1 teams").
+        const own = teams.size === 1 ? ([...teams][0]! as TeamId) : undefined;
         always.push({
-          kind: "COORDINATOR_ROUNDUP", importance: 2, teams: [], games: [], always: true,
-          facts: { count: coordinatorChanges.size, countWord: numberWord(coordinatorChanges.size), teamCount: teams.size },
+          kind: "COORDINATOR_ROUNDUP", importance: 2, teams: own === undefined ? [] : [own], games: [], always: true,
+          ...(own === undefined ? {} : { flavor: count === 1 ? "one" : "oneStaff" }),
+          facts: { count, countWord: numberWord(count), teamCount: teams.size, ...(own === undefined ? {} : teamFacts(own, records)) },
         });
       }
 

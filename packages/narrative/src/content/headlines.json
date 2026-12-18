@@ -609,6 +609,22 @@
         "Musical chairs: {count} coordinator seats turn over"
       ]
     },
+    "COORDINATOR_ROUNDUP.one": {
+      "straight": [
+        "{teamCity} make a coordinator change"
+      ],
+      "punchy": [
+        "New voice on the {team} staff: a coordinator seat changes hands"
+      ]
+    },
+    "COORDINATOR_ROUNDUP.oneStaff": {
+      "straight": [
+        "{teamCity} change {countWord} coordinators"
+      ],
+      "punchy": [
+        "Shake-up on the {team} staff: {countWord} coordinator seats turn over"
+      ]
+    },
     "LEAK.boss": {
       "straight": [
         "Sources: {teamCity} {holder} frustrated with head coach",
