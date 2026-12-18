@@ -110,6 +110,7 @@ import { agingLabel, readAgingFlag, seasonAging, seasonPlayers, type AgingFlags 
 import { checkStamp, engineRulesDigestOf, LEGACY_RULES, rulesTunables } from "../pocket/rules.js";
 import { savePlayedWith, seasonOutStamp, seasonRules } from "./stamp.js";
 import { seasonHistory } from "./history.js";
+import { readPastSeasons } from "./pastSeasons.js";
 
 function parse(argv: readonly string[]) {
   let seed: string | undefined;
@@ -274,8 +275,15 @@ const coaching = staff ? {
     }),
   views: (staff.relationships ?? []).map((v) => ({ from: v.from, of: v.of, score: v.score })),
 } : undefined;
-// ADR-100 S2: the league's finished seasons a loaded save kept (none for a new league).
-const kept = loaded?.save.history?.seasons ?? [];
+// ADR-100 §12: a new stand-in league playing its file's season starts with the real past `standin-seasons`
+// wrote beside the file, when there is one; ADR-100 S2: a loaded save carries on with the seasons it kept.
+const past = loaded === undefined && standIn !== undefined && args.leagueFile !== undefined && season === standIn.season
+  ? readPastSeasons(fromCaller(args.leagueFile), standIn.season, standIn.league.teams.map((t) => t.id))
+  : undefined;
+if (past?.path !== undefined && past.seasons.length > 0) {
+  console.log(`Past seasons: ${past.seasons.length}, ${past.seasons[0]!.season}-${past.seasons.at(-1)!.season}, the real league's (ADR-100 §12)`);
+}
+const kept = loaded?.save.history?.seasons ?? past?.seasons ?? [];
 let desk: Desk | undefined;
 const printNews = (editions: ReturnType<Desk["take"]>) => {
   for (const e of editions) {
