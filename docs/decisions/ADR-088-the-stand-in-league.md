@@ -132,7 +132,17 @@ downstream reads today.
     estimated deals in place from the snapshot's own contract rows (nflverse's
     `historical_contracts.parquet` of 23 October); all 1,973 deals copied from the year-by-year history
     came out unchanged, as did every 2026 cap number.
-- **Contract details for the cap thread**: how sure each copy is (`copied` / `estimated`) is in
+  - *Amended 2026-12-17 (owner's card: fix the 492 and give the 46 a squad deal).* The 538 men the
+    importer puts on practice squads held deals typed VETERAN (355) or ROOKIE (137) at squad pay, and 46
+    held none. The game ends only PRACTICE_SQUAD deals when it calls a squad man up, so a called-up man
+    kept two deals (82 in one walk's first season, found by the cap thread's book check). Now a squad man's
+    deal is typed PRACTICE_SQUAD and holds the file's season only, at the pay copied (`asSquadDeal`; one
+    deal, r:1161's, lost a $1.12M 2027 year); one with no deal in OverTheCap's file gets the CBA's 2026
+    squad pay for his credited seasons, 18 weeks at $13,750 (two seasons or fewer, 28 men) or $18,350
+    (the veteran floor, 18 men), marked `squad-pay` in `provenance.contractSource` (`squadPayDeal`).
+    `standin-contracts` rebuilt the committed file from the 23 October rows: the 538 squad deals changed
+    and nothing else; 8 players still have no deal in the source (6 on a 53, 2 on a reserve list), as before.
+- **Contract details for the cap thread**: how sure each copy is (`copied` / `estimated` / `squad-pay`) is in
   `provenance.contractSource`, not on the contract; a year after the deal's real end with zero
   base and proration only is marked `voidYear` (K1; 7 such years in the 2026-10-23 copy). The
   total signing bonus is not in the file; the cap code derives it from the proration.

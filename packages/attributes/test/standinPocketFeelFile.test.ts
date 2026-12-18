@@ -18,8 +18,9 @@ import { withoutPocketFeelFile } from "./pocketFeelStrip.js";
 const FILE = join(__dirname, "..", "leagues", "standin-2026-10-23.json");
 // The 2026-10-31 team names (`withTeamNames`) came after A2: read the file with them undone, so A2's pins hold.
 const file = withTeamNamesBefore_2026_10_31(JSON.parse(readFileSync(FILE, "utf8")) as LeagueFileLike);
+/** 2026-12-17: moved by the practice-squad deal refresh (ADR-088 R4, `standin-contracts`). */
 /** The committed file before A2 (ADR-089 P19): sha256 of `git show d72eea4:packages/attributes/leagues/standin-2026-10-23.json` (a pushed commit). */
-const PRE_A2_SHA256 = "5ee5b8d59def6c3274ae7a89ee645d5935ccb0d37a35d4276846e37936e7555f";
+const PRE_A2_SHA256 = "5f3da43b0650dc83aaf2dc240952b99fbbe9124eb89f6db78abe956734e8e084";
 const sha256 = (t: string) => createHash("sha256").update(t).digest("hex");
 const players = file.league.players;
 const prov = file.league.provenance as unknown as { seed: string; ratings: Record<string, { talent: number }> };

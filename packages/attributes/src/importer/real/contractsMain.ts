@@ -16,6 +16,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { PlayerId, TeamId } from "@ff/contracts";
+import { squadSeasons } from "./league.js";
 import { refreshContracts, type ContractSource, type StandInContract } from "./contracts.js";
 import { serializeLeagueFile } from "./leagueFile.js";
 import { CONTRACT_COLUMNS, type ContractRow } from "./rows.js";
@@ -26,8 +27,13 @@ interface ContractsFile {
   readonly snapshotDate: string;
   readonly league: {
     readonly teams: readonly { readonly id: TeamId }[];
-    readonly players: readonly { readonly bio: { readonly id: PlayerId }; readonly teamId?: TeamId }[];
-    readonly provenance: { readonly contractSource: Readonly<Record<string, ContractSource>> };
+    readonly players: readonly { readonly bio: { readonly id: PlayerId; readonly creditedSeasons?: number }; readonly teamId?: TeamId }[];
+    readonly provenance: {
+      readonly contractSource: Readonly<Record<string, ContractSource>>;
+      readonly noContract?: readonly string[];
+      readonly practiceSquad?: Readonly<Record<string, readonly string[]>>;
+      readonly [key: string]: unknown;
+    };
   };
   readonly contracts: readonly StandInContract[];
   readonly [key: string]: unknown;
@@ -57,17 +63,23 @@ async function main(argv: readonly string[]) {
   const rowsPath = typedPath(rowsAt);
   const rows = await readRows<ContractRow>(dirname(rowsPath), basename(rowsPath, ".parquet"), CONTRACT_COLUMNS);
   const source = file.league.provenance.contractSource;
-  const { contracts, changed } = refreshContracts({
+  const squad = squadSeasons(file.league.provenance.practiceSquad ?? {}, file.league.players);
+  const refreshed = refreshContracts({
     season: file.season, rows, sealed: JSON.parse(readFileSync(sealedPath, "utf8")) as Record<string, { id: string }>,
-    teams: file.league.teams, players: file.league.players, contracts: file.contracts, source,
+    teams: file.league.teams, players: file.league.players, contracts: file.contracts, source, squad,
   });
-  if (changed.length > 0) writeFileSync(path, serializeLeagueFile({ ...file, contracts }));
+  const { contracts, changed } = refreshed;
+  if (changed.length > 0) {
+    const provenance = { ...file.league.provenance, contractSource: refreshed.source, noContract: refreshed.missing };
+    writeFileSync(path, serializeLeagueFile({ ...file, league: { ...file.league, provenance }, contracts }));
+  }
 
-  const estimated = contracts.filter((c) => source[String(c.player)] === "estimated");
+  const estimated = contracts.filter((c) => refreshed.source[String(c.player)] === "estimated");
+  const squadDeals = contracts.filter((c) => c.kind === "PRACTICE_SQUAD").length;
   const byLength = new Map<number, number>();
   for (const c of estimated) byLength.set(c.years.length, (byLength.get(c.years.length) ?? 0) + 1);
   const lengths = [...byLength].sort((a, b) => a[0] - b[0]).map(([n, k]) => `${k} for ${n} year${n === 1 ? "" : "s"}`).join(", ");
-  console.log(`standin-contracts ${file.snapshotDate}: ${changed.length} of ${estimated.length} estimated deals rebuilt; estimated deals now ${lengths}`);
+  console.log(`standin-contracts ${file.snapshotDate}: ${changed.length} deals rebuilt; estimated deals now ${lengths}; ${squadDeals} practice-squad deals (${Object.values(refreshed.source).filter((x) => x === "squad-pay").length} at squad pay), ${refreshed.missing.length} players without a deal`);
   console.log(changed.length > 0 ? `  wrote ${path}` : `  unchanged: ${path}`);
 }
 
