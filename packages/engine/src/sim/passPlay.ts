@@ -2715,6 +2715,9 @@ export function simulatePassPlayWith(
         const sidestepAppeal =
           sidestepRules !== undefined &&
           sightBook !== undefined &&
+          // A man the tick's own line battle reset or retired after the grid's list was built has no
+          // threat now, and a dodge needs a man to dodge (as `sidestepTarget`'s pick check): no SIDESTEP row.
+          matchups.find((x) => String(x.rusher.bio.id) === id)?.threat !== undefined &&
           sidestepOpen({ sidestep: sidestepRules, sight: sightBook, threat: t, tick, used: sidestepUsed, contested: drawn, atContact: true })
             ? contactSidestepAppeal({ tunables, qb, sidestep: sidestepRules, ...(alarmRules === undefined ? {} : { tables: alarmRules.tables }), approach, urgency })
             : undefined;
