@@ -1732,6 +1732,111 @@
           }
         }
       }
+    },
+    {
+      "id": "AM-22",
+      "name": "the relocated 5b's build: step 7's sight and feel on shape L (O1 option D), the readings the plan left open (O2 to O9), the owner's rulings Q1 and Q2, and the 5b gate",
+      "filedBeforeStep": "5b",
+      "steps": [
+        "5b"
+      ],
+      "supersedes": [],
+      "untouched": [],
+      "defaults": [],
+      "adrLines": [
+        1061,
+        1062,
+        1063
+      ],
+      "cites": [
+        179,
+        1128
+      ],
+      "record": "ADR-089 Appendix L, L.9",
+      "reason": "On 2026-12-18 at 02:58:57Z the owner tapped 'Accept, start 5b' on the card 'Accept step 7's four misses and start the next pocket step (5b)?'. This entry is filed before the relocated 5b's first arm. It records that tap and the four graded misses of step 7's final record (reports/adr-089-step7.json, outcome.misses, final at 116f3f6) word for word as known, with step 5a's cleanScramble miss (accepted by Go on, 2026-11-30T03:17:00Z) as the 5a miss the gate reads; it files the 5b gate's reading of those words (rule.gate.5b), in the pattern of AM-15's gate for step 7; it files the readings the plan left open (O2 to O9, each the plan's recommended reading, CHOSEN), the owner's two rulings of 2026-12-18 on step 7's sight and feel on shape L (Q1 and Q2), and O1's answer: option D, that step 7's sight and feel are built on shape L in the engine behind STEP7_ON_L_BUILT before the L points play, so every grid point N1 to N14 is JF's tree at its clock, as AM-18 files. It moves no band, re-grades nothing and supersedes no clause.",
+      "ownersWord": {
+        "ts": "2026-12-18T02:58:57Z",
+        "words": "Accept, start 5b",
+        "question": {
+          "words": "Accept step 7's four misses and start the next pocket step (5b)?",
+          "option": "Step 7's four misses and step 5a's scramble miss stand as known; the relocated 5b starts, with every grid point on step 7's full build."
+        },
+        "alsoTapped": [
+          {
+            "ts": "2026-12-18T03:21:59Z",
+            "words": "First BEATEN report",
+            "question": {
+              "words": "Q1: on shape L, when is a bull rusher registered?",
+              "option": "At his block's first BLOCKER_BEATEN report; if more than a fifth of such registrations are false alarms, the second BEATEN report in a row instead."
+            }
+          }
+        ],
+        "o1": {
+          "answer": "D",
+          "reading": "Step 7's sight and feel are defined on shape L in the engine (its commits, behind STEP7_ON_L_BUILT, false until the engine's last step flips it); the relocated 5b plays N10 to N14 as AM-18 files them, JF's tree at each L clock. Calibration mirrors the constant (rules.ts STEP7_ON_L_BUILT, tied to the engine's source by a test), and the 5b command refuses an L point by the engine's own words until it is true."
+        }
+      },
+      "rule": {
+        "gate": {
+          "5b": {
+            "answeredAt": "2026-12-18T02:58:57Z",
+            "words": "Accept, start 5b",
+            "reads": "The relocated 5b's harness opens only when: (1) step 7's records are final (STEP7_RECORDS_FINAL) and hold no build fault and no guard breach; (2) every graded miss in them equals, word for word, an item of rule.knownMisses here, and the tap's time (answeredAt) is the time of this entry's ownersWord; (3) step 5a's miss (rule.s5aMiss) is in rule.knownMisses; (4) 5b's view of the amendments file equals STEP5B_AMENDMENTS_PIN; (5) POCKET_1_S6_DIGEST and POCKET_1_S7_DIGEST hold; (6) under O1 option D the L lift is in (STEP7_ON_L_BUILT). The gate reads these words by their time, not a flag, and the relocated 5b takes no --after-owner."
+          }
+        },
+        "knownMisses": [
+          "s7.pressure: gen set 1 -5.13 against -3 to 3",
+          "s7.awarenessProbe.p2s: gen set 1 -2.86 against -2 to 2",
+          "s7.falsifiers: s7.pressure",
+          "s7.probe J22/J21 sacks: gen set 1 3.88 (J22 against J21 never raises sacks per dropback)",
+          "s5a.cleanScramble: flat 12.96, gen 6.89 against 2 to 6"
+        ],
+        "s5aMiss": "s5a.cleanScramble: flat 12.96, gen 6.89 against 2 to 6",
+        "readings": {
+          "O2": {
+            "status": "CHOSEN",
+            "reading": "The new count's curve construct: a dropback is pressured on the curve when AM-18's union holds for the whole dropback (a reaction before the first clean, deadline or hemmed pick; a QB_HIT of any phase, after the release too; a sack). Attempts are throws by releaseSeconds and throwaways on their tick, the same attempts as the physical curve; a sack is in no bin; a bail whose response does not react is tagged and not counted."
+          },
+          "O3": {
+            "status": "CHOSEN",
+            "reading": "The skip's test (AM-11, AM-19: 'when the winner's overlay digest equals F5's') is read on F0's overlay digest with the rules name left out (guardAm1 skipEqualDials); it holds exactly when N5 wins."
+          },
+          "O4": {
+            "status": "CHOSEN",
+            "reading": "On the skip J2RW is played at S theta 11 on both seed sets (2 arm-sets), so missSplit is measured as AM-18 amends it; H11W and H12W are then H11 and H12 against F5 from step 6's records."
+          },
+          "O5": {
+            "status": "CHOSEN",
+            "reading": "D1 and F5 are re-played at the selection commit with every other guard arm, so the whole map is read at one commit."
+          },
+          "O6": {
+            "status": "CHOSEN",
+            "reading": "The gate reads the owner's words by their time (rule.gate.5b); the 5a miss stops needing --after-owner."
+          },
+          "O7": {
+            "status": "CHOSEN",
+            "reading": "Q1 (what counts as pressured) stays open: the selection reads Plus contact as AM-18 files it, with per-branch bins (a, b, c, bail-only, physical) kept so another answer can be read off the same plays; the owner is told the selection decides on this reading."
+          },
+          "O8": {
+            "status": "CHOSEN",
+            "reading": "The twin's JF and H0 plays (no cache, at the selection commit) serve as the second gradings' JF and H0 replays; H0W's two processes and F0's two are separate processes."
+          },
+          "O9": {
+            "status": "CHOSEN",
+            "reading": "pocket-1.s5b is the only new playable name; the N and W trees are harness-only; step 6's second grading's records are reports/adr-089-step6-at-winner.*; one stamp and one fingerprint cover the three record pairs."
+          },
+          "Q1": {
+            "status": "OWNER RULING",
+            "ts": "2026-12-18T03:21:59Z",
+            "reading": "On shape L a bull rusher (a POWER rep with latent margin 1 to 14 and no twist penetrator) is registered EARLY, with no look and no die, at his block's first BLOCKER_BEATEN report. If more than a fifth of such registrations are false alarms, the fallback applies: the second BEATEN report in a row. A false alarm is a registration whose man has no RUSH_THREAT in the rest of the play; the share is the false alarms over all registrations (calibration reads it in R8's row for each L point, with the share of alarms on no-threat men beside; lPush.ts, FALSE_ALARM_FALLBACK_SHARE = 0.2)."
+          },
+          "Q2": {
+            "status": "CHOSEN, shown",
+            "reading": "One look target (step 7's, 50, held and not re-set) serves all 14 grid points; M7 by looks and s7.earlyShare are printed at each point and not re-fit."
+          },
+          "byDesign": "Clauses that read differently on shape L by design are labeled in each L point's record: s7.pressure, s7.sack, s7.hitOrSack, the flushed row, the clean-expiry shares and the LATE read-penalty count (the status reads a rising margin before any win, l-design D21)."
+        }
+      }
     }
   ]
 }

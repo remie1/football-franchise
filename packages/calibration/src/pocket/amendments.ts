@@ -106,16 +106,17 @@ export const AMENDMENTS_PATH = "reports/adr-089-amendments.filed.json";
  * `fnv1a:e0c05cf0`, which AM-8 onward leave where it is), step 5a's as it stood at 5a
  * (`STEP5A_AMENDMENTS_PIN`, `fnv1a:3f9478eb`, which AM-11 onward leave where it is), and step 6's as
  * it stood at step 6 (`STEP6_AMENDMENTS_PIN`, `fnv1a:81f0dee9`, AM-1 to AM-14, which AM-15 onward
- * leave where it is); step 7's view is the whole file (`STEP7_AMENDMENTS_PIN`, `fnv1a:a5112c3f`, set
- * when step 7's readings were filed), and 5b's view, which plays after step 7, holds AM-11 to AM-21
- * (`STEP5B_AMENDMENTS_PIN`). AM-14 moved the whole file, step 6's view and 5b's from
+ * leave where it is); step 7's view is AM-1 to AM-21 (`STEP7_AMENDMENTS_PIN`, `fnv1a:a5112c3f`, set
+ * when step 7's readings were filed; AM-22 is filed before 5b and leaves it where it is), and 5b's view,
+ * which plays after step 7, is the whole file, AM-1 to AM-22 (`STEP5B_AMENDMENTS_PIN`). AM-14 moved the whole file, step 6's view and 5b's from
  * `fnv1a:9b4af812` to `fnv1a:81f0dee9` (AM-14 as re-filed before step 6 re-plays, after the
  * independent checks that its record, K.10, names), AM-15 to AM-17 moved the whole file and 5b's
  * view from `fnv1a:81f0dee9` to `fnv1a:d4b6ff39`, AM-18 and AM-19 moved them from
  * `fnv1a:d4b6ff39` to `fnv1a:b20024b5`, and AM-20 and AM-21 moved them, with step 7's view, from
- * `fnv1a:b20024b5` to `fnv1a:a5112c3f`.
+ * `fnv1a:b20024b5` to `fnv1a:a5112c3f`, and AM-22 (the relocated 5b's build and gate, filed before 5b)
+ * moved the whole file and 5b's view, with every step played after 5b, from `fnv1a:a5112c3f` to `fnv1a:2f3c17d2`.
  */
-export const AMENDMENTS_DIGEST = "fnv1a:a5112c3f";
+export const AMENDMENTS_DIGEST = "fnv1a:2f3c17d2";
 
 /**
  * The file's step-2 view (`amendmentsDigestAtStep(file, "2")`): its entries cut to those filed before

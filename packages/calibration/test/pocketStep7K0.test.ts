@@ -538,7 +538,8 @@ describe("step 7's gate in this build (plan §10.3), refusing before anything pl
     // AM-17 until FL2 (fnv1a:d4b6ff39), AM-1 to AM-19 until FL3 (fnv1a:b20024b5), and AM-1 to AM-21 since,
     // pinned by FL3.
     expect(st.viewDigest).toBe("fnv1a:a5112c3f");
-    expect(st.viewDigest).toBe(AMENDMENTS_DIGEST);
+    // AM-22 (the relocated 5b's build and gate) is filed before 5b: the whole file moved, step 7's view did not.
+    expect(st.viewDigest).not.toBe(AMENDMENTS_DIGEST);
     expect(st.viewDigest).not.toBe(STEP6_AMENDMENTS_PIN);
     expect(st.viewPin).toBe("fnv1a:a5112c3f");
     expect(STEP7_AMENDMENTS_PIN).toBe(st.viewDigest);
@@ -836,7 +837,7 @@ describe("what the gate reads, piece by piece (plan §10.3)", () => {
     // Since FL1 the committed view holds AM-15's Go on, AM-16 and AM-17, since FL2 AM-18 and AM-19 too
     // (the relocated 5b's readings and guard, which step 7's gate does not read), and since FL3 both halves' readings.
     const committedFacts = step7ViewFacts(amendmentsAtStep(whole(), "7"));
-    expect(committedFacts.ids).toEqual(whole().entries.map((e) => e.id));
+    expect(committedFacts.ids).toEqual(whole().entries.filter((e) => e.filedBeforeStep !== "5b").map((e) => e.id));
     expect([committedFacts.guard, committedFacts.mirror, committedFacts.toFill]).toEqual(["AM-16", "AM-17", []]);
     expect(committedFacts.firstHalf?.answers).toEqual({ neverRises: "TWO_SE", stepUpSack: "A2" });
     expect(committedFacts.secondHalf?.answers).toEqual({ tackleBox: "ONE_RATING", grounding: "CALL", guessTick: "TO_THE_TENTH" });

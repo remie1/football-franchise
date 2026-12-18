@@ -20,9 +20,10 @@ import { binCountProblems, nearTiesOf, reselect, reselectionProblems, type RePoi
  * `fnv1a:d4b6ff39`, AM-1 to AM-17; AM-18 and AM-19, the relocated 5b's readings and its guard, filed
  * before step 7 (K.14 and K.15), are in it as well, so the view was then `fnv1a:b20024b5`, AM-1 to
  * AM-19; AM-20 and AM-21, step 7's readings, filed before step 7 (K.16 and K.17, FL3), are in it too:
- * this is the view at `fnv1a:a5112c3f`, AM-1 to AM-21.
+ * that was the view at `fnv1a:a5112c3f`, AM-1 to AM-21; AM-22, the relocated 5b's build and gate (L.9),
+ * filed before 5b itself, makes it `fnv1a:2f3c17d2`, AM-1 to AM-22.
  */
-export const RESELECT_VIEW_PIN = "fnv1a:a5112c3f";
+export const RESELECT_VIEW_PIN = "fnv1a:2f3c17d2";
 
 export interface ReselectInput {
   readonly points: readonly RePoint[];
