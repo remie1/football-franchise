@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRng, type PlayerState } from "@ff/contracts";
 import { generateDraftClass, DRAFT_CLASS_SIZE, ROOKIE_AGE, ROOKIE_AGE_ON_53, drawRookieAge } from "../src/index.js";
+import { pin } from "./pocketFeelStrip.js";
 import { normalCdf } from "../src/fictional/development.js";
 
 describe("draft class maker (ADR-086 D2)", () => {
@@ -57,12 +58,15 @@ const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.lengt
  * the same pins. AB2 and AB4 leave both as they were at the default and at "position". Both were
  * re-recorded for ADR-087 AB-L (NEW-2), with development.test.ts's: only the class's stored
  * overall of MLB and ILB prospects moved (ratings unchanged, abl.test.ts).
- * Re-recorded for ADR-086 §14 (name clashes drawn on their own fork; see development.test.ts).
  */
-const MAIN = {
+const OLD_MAIN = {
   off: "a30cb2e292618cfd8ba5e9f33a00629925a994bda0b14791000641bd25fcad88",
   on: "f8a8b74f877147c00d98e4a6cf17f9df4f85f373545ed9b1167228d510a0a314",
 } as const;
+
+/** ADR-089 P19: re-recorded with Pocket Feel in every rating map; `OLD_MAIN` is the pin before it, and `pin` strips to prove it. */
+// ADR-086 §14: MAIN and OLD_MAIN re-recorded once more (name clashes drawn on their own fork; the test at the end checks nothing else moved).
+const MAIN = { off: "227c77725c8519bcf8048cad565ea4f6aab04d8549621692fc05927b3cf59934", on: "c2477a0ebb48290f15eb267fa6f8e6b45b53c408589364aaf7fb211824c8d5ed" } as const;
 
 /** A prospect with what aging "ability" adds or moves taken off: his age and his fade shifts. */
 function nonAge(p: PlayerState): unknown {
@@ -131,10 +135,10 @@ describe("rookie ages for made-up classes (ADR-087 §12.5, AB4)", () => {
 
   it("leave the class as main makes it under \"position\", the default, and with growth off", () => {
     const CLASS = { seed: "w", draft: 2027 };
-    expect(hash(generateDraftClass({ ...CLASS, development: true }))).toBe(MAIN.on);
-    expect(hash(generateDraftClass({ ...CLASS, development: true, aging: "position" }))).toBe(MAIN.on);
-    expect(hash(generateDraftClass(CLASS))).toBe(MAIN.off);
-    expect(hash(generateDraftClass({ ...CLASS, aging: "ability" }))).toBe(MAIN.off);
+    pin(hash, generateDraftClass({ ...CLASS, development: true }), MAIN.on, OLD_MAIN.on, "MAIN.on");
+    pin(hash, generateDraftClass({ ...CLASS, development: true, aging: "position" }), MAIN.on, OLD_MAIN.on, "MAIN.on");
+    pin(hash, generateDraftClass(CLASS), MAIN.off, OLD_MAIN.off, "MAIN.off");
+    pin(hash, generateDraftClass({ ...CLASS, aging: "ability" }), MAIN.off, OLD_MAIN.off, "MAIN.off");
     for (const c of positionClasses) for (const p of c.players) expect(p.bio.age >= 21 && p.bio.age <= 23).toBe(true);
   });
 
@@ -219,7 +223,6 @@ describe("rookie ages for made-up classes (ADR-087 §12.5, AB4)", () => {
     expect(Math.abs(mean(kicking) - mean(all.map((p) => p.bio.age)))).toBeLessThan(0.15);
   });
 });
-
 describe("ADR-086 §14: a class made early draws the same men", () => {
   it("names in use change only clashing names, never a rating, position, age or growth", () => {
     const base = generateDraftClass({ seed: "early", draft: 2030, development: true });

@@ -10,7 +10,7 @@
  *
  * Views (ADR-084): a polite disagreement costs each man 2 on his view of the other, an open argument
  * 10, and a rift opens a grudge in whoever lost on politics (both, when nobody won). Only views that
- * exist move: the GM holds none yet and nobody holds one of him (they come in a later step).
+ * exist move, the GM's with his coordinators and head coach among them (ADR-081 F3 a).
  */
 import type {
   CalendarStamp, FranchiseEventEnvelope, MeetingTake, RelationshipView, SeasonState, StaffId, StaffMeeting, StaffState,
@@ -37,6 +37,8 @@ export interface MeetingInput {
   leans?: { gm: number; hc?: number; hcPressure?: number };
   truth: MeetingTruth;
   views?: readonly RelationshipView[];
+  /** ADR-081 F1 (c), candour: the players the GM brought in (`broughtInBy`). Absent: no bias. */
+  broughtIn?: ReadonlySet<string>;
   seed: string;
   at: CalendarStamp;
 }
@@ -63,7 +65,7 @@ const SIDE_GROUPS = (unit: "OFFENSE" | "DEFENSE"): ReadonlySet<string> =>
 
 export function holdMeeting(input: MeetingInput): MeetingOutcome {
   const { team, gm, oc, dc, hc, truth, seed } = input;
-  const takes: MeetingTake[] = gmReport({ gm, truth, seed });
+  const takes: MeetingTake[] = gmReport({ gm, truth, seed, ...(input.broughtIn ? { broughtIn: input.broughtIn } : {}) });
   if (input.leans) {
     // §7: the GM's window read, tilted by his own working lean.
     const w = takes.find((t) => t.claim.point === "WINDOW")!;

@@ -133,12 +133,15 @@ export const ABILITY_CURVES: Readonly<Record<AbilityCurveName, AbilityCurves>> =
  * fade's `per` doubled (AB9 g3g: with more growth, steeper fades put the age rows on the real ones), the
  * learning floor at main's 0.15 (g4f), workouts at a third of D's (the owner's, 2026-11-27), smarts
  * from snaps at 0.15 (g10s); passing snaps and slow smarts as D. CHOSEN (AB9's 20-season rounds).
+ * Strength is the one fade that starts earlier and runs steeper: from 26 at 0.6 a year (AB9 run C,
+ * 2026-11-30; doubled D would be from 28 at 0.412), so older linemen and tight ends, whose overall
+ * leans on strength and not on speed, lose their places about as real ones do (§12.18).
  */
 export const GROWTH_CURVE_SET: AbilityCurves = {
   SPEED: { start: 25, per: 0.01462, cap: 8 },
   QUICKNESS: { start: 23, per: 0.024, cap: 8 },
   SPRING: { start: 28, per: 0.3164, cap: 8 },
-  STRENGTH: { start: 28, per: 0.412, cap: 8 },
+  STRENGTH: { start: 26, per: 0.6, cap: 8 },
   TECHNIQUE: { start: 29, per: 0.3955, cap: 8 },
   PASSING: { start: 33, per: 1.25, cap: 8 },
   KICKING: { start: 30, per: 1.17188, cap: 8 },
@@ -249,7 +252,7 @@ export const ABILITY_GROUP_MEMBERS: Readonly<Record<AbilityGroup | "FIXED", read
   KICKING: ["kickAccuracy", "puntHangTime"],
   SMARTS: [
     "awareness", "reaction", "decisionMaking", "pocketPatience", "poise",
-    "playRecognition", "instincts", "vision", "patience", "footballIQ", "gapDiscipline",
+    "playRecognition", "instincts", "vision", "patience", "footballIQ", "gapDiscipline", "pocketFeel",
   ],
   FIXED: ["volatility", "discipline"],
 };

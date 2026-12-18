@@ -280,7 +280,7 @@ describe("his record (§12.4.3)", () => {
     });
     expect(ages).toEqual([25, 25, 25]);
     expect(new Set(ages.map((a) => ageRate(a))).size).toBe(1);
-    expect(ageRate(ages[2]!)).toBe(0.002);
+    expect(ageRate(ages[2]!)).toBe(RETIREMENT_CHANCE.byAge[0]!.rate);
   });
 
   it("reads a lost job from his starts: started the season before, not the one reviewed", () => {
@@ -642,11 +642,12 @@ describe("test 7: the tuning helper (§12.4.6)", () => {
     for (const b of RETIREMENT_CHANCE.byAge) expect(bands[b.label]!.mean).toBeCloseTo(b.rate, 12);
     expect(bands["25 and under"]!.n).toBe(5);
     expect(bands["33 and over"]!.n).toBe(4);
-    expect(ageRate(25)).toBe(0.002);
-    expect(ageRate(26)).toBe(0.005);
-    expect(ageRate(40)).toBe(0.0295);
-    // REAL, ADR-087 §12.4.5: 0.20 / 0.50 / 1.28 / 2.32 / 2.95%.
-    expect(RETIREMENT_CHANCE.byAge.map((b) => b.rate)).toEqual([0.002, 0.005, 0.0128, 0.0232, 0.0295]);
+    expect(ageRate(25)).toBe(0.0025);
+    expect(ageRate(26)).toBe(0.0074);
+    expect(ageRate(40)).toBe(0.0495);
+    // FITTED in AB9 to the REAL rates of ADR-087 §12.4.5 (0.20 / 0.50 / 1.28 / 2.32 / 2.95%) with the terms on, on the men with a deal ahead (§12.14).
+    expect(RETIREMENT_CHANCE.byAge.map((b) => b.rate)).toEqual([0.0025, 0.0074, 0.0185, 0.0348, 0.0495]);
+    expect(RETIREMENT_CHANCE.years).toBe(0.025);
   });
 });
 

@@ -17,6 +17,7 @@ export * from "./deadMoney.js";
 export * from "./development.js";
 export * from "./leagueFile.js";
 export * from "./officials.js";
+export * from "./teamNames.js";
 export {
   copiedCrews, crewsOfSnapshot, fetchOfficialsSnapshot, officialsSnapshotDir, readOfficialsSnapshot, snapshotTaken,
   type CopiedCrews, type CopiedCrewsBuilt, type OfficialsSnapshot, type SealedTables,

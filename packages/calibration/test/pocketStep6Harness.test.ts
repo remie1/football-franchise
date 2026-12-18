@@ -2,7 +2,7 @@
  * ADR-089 STEP 6: THE HARNESS (step-6 plan §3.2, K2; §7, §8.2, §10.3), with nothing played: step 6's
  * gate is open since the bundle-record commit recorded `pocket-1.s6`, and every play here is a fake
  * returning `s6Synthetic.ts`'s records. P9 to P12 and P20 are in contracts since the lift, so the
- * arms build with the build's flags under the seen answer; P21 is not, so under the unseen one they
+ * arms build with the build's flags under the seen answer; P21 is not lifted, so under the unseen one they
  * build only with a test's own petitions (`STEP6_PETITIONS_GRANTED`). The committed amendments file
  * is only read: AM-13 is filed with the owner's three answers (J.11) and the committed file opens the
  * preflight under `STEP6_AMENDMENTS_PIN`; a test that needs other answers or a refusal reads a copy
@@ -204,16 +204,16 @@ describe("refused before anything plays, in order: the gate, the preflight, the 
     const calls: PlayCall[] = [];
     const o = runOptions(dir, calls, [], []);
     expect(() => runStep6({ ...o, preflight: {} })).toThrow(step6PinRefusal(SI.pin, STEP6_AMENDMENTS_PIN));
-    // The build's own flags under AM-13's unseen answer: the arms with the caught escape as contact wait on P21.
+    // AM-13's unseen answer with P21 withheld by the test (the lift put it in): the arms with the caught escape as contact wait on P21.
     const unseen = standInFile(scratch, { answers: { ...RECOMMENDED_OUTS_OPTIONS, seen: "UNSEEN_IF_UNREGISTERED" } });
     const { petitions: _p, ...noPetitions } = o;
     void _p;
-    const unseenRun = { ...noPetitions, amendmentsPath: unseen.path, preflight: { pin: unseen.pin } };
+    const unseenRun = { ...noPetitions, petitions: { P21: false }, amendmentsPath: unseen.path, preflight: { pin: unseen.pin } };
     expect(() => runStep6(unseenRun)).toThrow(NOT_YOURS);
     expect(() => runStep6(unseenRun)).toThrow(/waits on petitions .*\(not yet: P21\)/);
     expect(() => runStep6({ ...o, env: { ...ENV, dirty: true } })).toThrow(STEP6_DIRTY_REFUSAL);
     expect(() => playStep6Fresh({ seedSet: 1, filedPath: FILED, amendmentsPath: SI.path, env: ENV, gate: OPEN, play: fakePlayer(calls) })).toThrow(step6PinRefusal(SI.pin, STEP6_AMENDMENTS_PIN));
-    expect(() => runStep6Digests({ filedPath: FILED, amendmentsPath: unseen.path, node: "v22", gate: OPEN, preflight: { pin: unseen.pin } })).toThrow(/\(not yet: P21\)/);
+    expect(() => runStep6Digests({ filedPath: FILED, amendmentsPath: unseen.path, node: "v22", gate: OPEN, preflight: { pin: unseen.pin }, petitions: { P21: false } })).toThrow(/\(not yet: P21\)/);
     expect(calls).toEqual([]);
     expect(existsSync(join(dir, "cache"))).toBe(false);
   });
@@ -279,14 +279,16 @@ describe("the preflight (plan §10.3, once the gate is open): each refusal alone
   });
 
   it("the step-6 view's pin: the committed file opens under it (AM-13 filed) with the owner's answers as filed; unset, or another, refuses", () => {
-    expect(STEP6_AMENDMENTS_PIN).toBe(AMENDMENTS_DIGEST);
+    // Step 6's view, pinned since AM-14; an entry filed before step 7 is outside it, so the pin is
+    // read, not the whole file's digest.
+    expect(STEP6_AMENDMENTS_PIN).toBe("fnv1a:81f0dee9");
     const g = preflightStep6(FILED, AMEND).guard;
     expect(g.digest).toBe(STEP6_AMENDMENTS_PIN);
     expect([g.guardEntry, g.readingsEntry]).toEqual(["AM-12", "AM-13"]);
     expect(g.answers).toEqual({ spentChecklist: "HOLD", scrambleStart: "ZERO_GAIN_ONLY", seen: "SEEN" });
     expect(g.answers).toEqual(RECOMMENDED_OUTS_OPTIONS);
     // The committed file under no pin, or another, refuses as a copy does.
-    expect(() => preflightStep6(FILED, AMEND, { pin: null })).toThrow(step6PinRefusal(AMENDMENTS_DIGEST, null));
+    expect(() => preflightStep6(FILED, AMEND, { pin: null })).toThrow(step6PinRefusal(STEP6_AMENDMENTS_PIN!, null));
     expect(refusalOf({}, null)).toBe(step6PinRefusal(SI.pin, null));
     expect(refusalOf({}, "fnv1a:00000000")).toBe(step6PinRefusal(SI.pin, "fnv1a:00000000"));
     expect(SI.pin).not.toBe(AMENDMENTS_DIGEST);
@@ -331,7 +333,7 @@ describe("the preflight (plan §10.3, once the gate is open): each refusal alone
 });
 
 describe("the arms, the plan, the cache and the records", () => {
-  it("builds every step-6 arm under the answers, distinct among themselves and from D1, F5 and E9: with the build's flags under the seen answer, and under the unseen one only with P21 granted", () => {
+  it("builds every step-6 arm under the answers, distinct among themselves and from D1, F5 and E9: with the build's flags under the seen answer, and under the unseen one too (P21 is in), refused by name when a test withholds it", () => {
     expect([...BUILT.keys()]).toEqual([...STEP6_ARM_IDS]);
     // The build's flags build the same arms as every petition granted, under the seen answer.
     const withFlags = buildStep6Arms(RECOMMENDED_OUTS_OPTIONS);
@@ -340,8 +342,8 @@ describe("the arms, the plan, the cache and the records", () => {
     // H2L and HB2L play the other scramble start (information only), every other arm the answers.
     for (const a of BUILT.values()) expect(a.outsOptions, a.id).toEqual(["H2L", "HB2L"].includes(a.id) ? { ...RECOMMENDED_OUTS_OPTIONS, scrambleStart: "EVERY_RUN" } : RECOMMENDED_OUTS_OPTIONS);
     const other: OutsOptions = { spentChecklist: "BELOW_30", scrambleStart: "EVERY_RUN", seen: "UNSEEN_IF_UNREGISTERED" };
-    expect(() => buildStep6Arms(other)).toThrow(NOT_YOURS);
-    expect(() => buildStep6Arms(other)).toThrow(/\(not yet: P21\)/);
+    expect(() => buildStep6Arms(other, { P21: false })).toThrow(NOT_YOURS);
+    expect(() => buildStep6Arms(other, { P21: false })).toThrow(/\(not yet: P21\)/);
     const b = buildStep6Arms(other, STEP6_PETITIONS_GRANTED);
     expect(b.get("H0")!.outsOptions).toEqual(other);
     expect(b.get("H0")!.tunablesDigest).not.toBe(armOf("H0").tunablesDigest);
@@ -644,17 +646,18 @@ describe("R-1's stamp, the filled pins, the references", () => {
     expect(() => runStep6Digests({ filedPath: FILED, amendmentsPath: SI.path, node: "v22", gate: OPEN, preflight: { pin: SI.pin }, petitions: STEP6_PETITIONS_GRANTED, arms: ["F5" as S6PinArmId] })).toThrow(new RangeError("F5 is not a step-6 arm"));
   });
 
-  it("POCKET_1_S6_PINS, on pocket-1.s6's record: filled (in the commit after the bundle-record commit) and measured at the bundle-record commit, b67e8c3, with every arm R-1 plays at its stamp; stripping nothing (its petitions in since the lift, P21 aside)", () => {
+  it("POCKET_1_S6_PINS, on pocket-1.s6's record: filled (in the commit after the bundle-record commit) and measured at the bundle-record commit, b67e8c3, with every arm R-1 plays at its stamp; stripping nothing (its petitions in since the lift, P21 since step 7's lift)", () => {
     expect(POCKET_1_S6_PIN_STRIP).toEqual([]);
     expect(S6_PIN_ARM_IDS).toEqual(["H0", "H1", "H2", "H3", "H4", "H5", "H6", "H7", "H8", "H9", "H10", "H11", "H12", "H13", "H14", "H15", "H2L", "H0M", "HB0", "HB2L"]);
     expect(S6_PIN_ARM_IDS.every((id) => (STEP6_ARM_IDS as readonly string[]).includes(id))).toBe(true);
     // The record the pins are filled on: the bundle-record commit recorded the digest, which H0
-    // (pocket-1.s6 itself) carries; the lift set the flags (P9 to P12 and P20 true, P21 false).
+    // (pocket-1.s6 itself) carries; the lift set the flags (P9 to P12 and P20 true; P21 turned true at step 7's lift).
     expect(POCKET_1_S6_DIGEST).toBe("fnv1a:63141794");
     expect(s6PinStampOf(armOf("H0")).overlayDigest).toBe(POCKET_1_S6_DIGEST);
-    expect(step6PetitionsUnder({})).toEqual({ P9: true, P10: true, P11: true, P12: true, P20: true, P21: false });
+    expect(step6PetitionsUnder({})).toEqual({ P9: true, P10: true, P11: true, P12: true, P20: true, P21: true });
     expect(step6PetitionsOut()).toEqual([]);
-    expect(step6PetitionsOut("UNSEEN_IF_UNREGISTERED")).toEqual(["P21"]);
+    expect(step6PetitionsOut("UNSEEN_IF_UNREGISTERED")).toEqual([]);
+    expect(step6PetitionsOut("UNSEEN_IF_UNREGISTERED", { P21: false })).toEqual(["P21"]);
     // The tie: the pins are filled, name the tree they were measured at (the bundle-record commit,
     // where R-1 ran), and hold every arm R-1 plays, each at the stamp this build gives it, H0 at the
     // recorded digest.

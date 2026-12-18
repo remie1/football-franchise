@@ -4,10 +4,10 @@ import { attrId } from "../src/ids.js";
 
 /** ADR-072 (ADR-068 step 2): registry v3 -> v4 adds `discipline`. */
 describe("registry v4: discipline", () => {
-  it("the registry is schema version 4, and the migration lands on it", () => {
-    expect(ATTRIBUTE_REGISTRY_V1.schemaVersion).toBe(4);
+  it("the migration runs from version 3 to version 4 (the registry has moved on since, ADR-089 P19)", () => {
+    expect(ATTRIBUTE_REGISTRY_V1.schemaVersion).toBeGreaterThanOrEqual(4);
     expect(MIGRATION_V3_TO_V4.fromVersion).toBe(3);
-    expect(MIGRATION_V3_TO_V4.toVersion).toBe(ATTRIBUTE_REGISTRY_V1.schemaVersion);
+    expect(MIGRATION_V3_TO_V4.toVersion).toBe(4);
   });
 
   it("discipline is every position's, mental, active, and introduced in version 4", () => {

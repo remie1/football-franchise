@@ -436,7 +436,7 @@ describe("every importer entry point prints a refusal's message alone (critic 3;
   it("has one catch, printing e.message or a fixed word, and prints no error object, stack or String(e) (counted)", () => {
     const dir = join(__dirname, "..", "src", "importer", "real");
     const entries = readdirSync(dir).filter((f) => f === "main.ts" || /Main\.ts$/.test(f)).sort();
-    expect(entries).toEqual(["contractsMain.ts", "developMain.ts", "injuriesMain.ts", "main.ts", "officialsMain.ts"]);
+    expect(entries).toEqual(["contractsMain.ts", "developMain.ts", "injuriesMain.ts", "main.ts", "officialsMain.ts", "pocketFeelMain.ts"]);
     for (const f of entries) {
       const t = readFileSync(join(dir, f), "utf8");
       const messageOnly = leakCount(t, /console\.error\(e instanceof Error \? e\.message : "[a-z-]+ stopped"\)/);

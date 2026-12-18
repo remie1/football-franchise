@@ -15,13 +15,17 @@ import {
   COPIED_REPORT, COPIED_RESERVE, DEVELOPMENT_STREAM, INJURY_WEEKS, NO_PAST_INJURIES_VERSION, REAL_INJURY_KINDS, REAL_TEAM_SLOTS, SEED_LABEL,
   STANDIN_INJURIES_VERSION, STARTING_DEVELOPMENT_VERSION, bandOf, buildRealLeague, copiedSince, pastInjuriesMethod, pastInjuriesProblem,
   serializeLeagueFile, standInDevelopment, startingConstants, startingDevelopmentVersion, stripStartingDevelopment, withPastInjuries,
-  withoutPastInjuries, withStartingDevelopment, type CareerHistory, type LeagueFileLike, type PastInjuriesBlock, type RosterRow, type RosterStatus,
+  withoutPastInjuries, withStartingDevelopment, withTeamNamesBefore_2026_10_31, type CareerHistory, type LeagueFileLike, type PastInjuriesBlock, type RosterRow, type RosterStatus,
   type StartingDevelopment,
 } from "../src/importer/real/index.js";
 import { leakCount, LEAK_PATTERNS, madeUpBlock } from "./helpers.js";
+import { withoutPocketFeelFile } from "./pocketFeelStrip.js";
 
 const FILE = join(__dirname, "..", "leagues", "standin-2026-10-23.json");
-const text = readFileSync(FILE, "utf8");
+const committedText = readFileSync(FILE, "utf8");
+// The owner's rename of 2026-10-31 (withTeamNames) is a later step than every state pinned here, so
+// the provenance checks read the committed file with that step undone; the pinned hashes stay as they were.
+const text = serializeLeagueFile(withTeamNamesBefore_2026_10_31(JSON.parse(committedText) as LeagueFileLike));
 const file = JSON.parse(text) as LeagueFileLike & { startingDevelopment: StartingDevelopment };
 const players = file.league.players;
 const prov = file.league.provenance as LeagueFileLike["league"]["provenance"] & {
@@ -31,12 +35,23 @@ const stream = (id: string) => createRng(SEED_LABEL, DEVELOPMENT_STREAM).fork(id
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 const json = (x: unknown) => JSON.stringify(x, (_k, v) => (v instanceof Set ? [...v] : v));
 /**
+ * ADR-089 P19, A2: the file gained `pocketFeel` in every man's ratings (last key, after `discipline`), so these
+ * three pins were re-recorded. Each keeps its old value as `OLD_*`, and `pinFile` proves that taking the key
+ * off every man gives the old value back, to the byte.
+ */
+const pinFile = (f: LeagueFileLike, now: string, old: string): void => {
+  expect(sha256(serializeLeagueFile(f))).toBe(now);
+  expect(sha256(serializeLeagueFile(withoutPocketFeelFile(f)))).toBe(old);
+};
+/**
  * The committed league file before `standin-development` wrote its records and `standin-officials`
  * its officials block (ADR-088's, commit e23bf69, with its estimated deals rebuilt by
  * `standin-contracts` on 2026-11-07: 301 deals, nothing else), by its sha256: only a new snapshot
- * of the league, or a refresh of its contracts, may change this.
+ * of the league, or a refresh of its contracts, may change this. * 2026-12-17 (owner's card): `standin-contracts` typed the practice-squad men's deals PRACTICE_SQUAD for the
+ * file's season and gave the 46 with none the CBA's squad pay (ADR-088 R4), so every pin below moved with it.
  */
-const FILE_BEFORE_RECORDS_SHA256 = "ffdd05762bae1b197794cb0099c8c0dd8f37a1767bd93034549bf001f7a4ea96";
+const OLD_FILE_BEFORE_RECORDS_SHA256 = "febf76f6c95970de21a260be77c0abfe5e20a81b96ae5e2f65c0746c826d5316";
+const FILE_BEFORE_RECORDS_SHA256 = "10b8e5691ee7f12c71dc75bde36085b143473d3753d0dfbeb73aed77bd5d2c61";
 /**
  * The committed league file at `standin-development/1`, before ADR-087 AB2 added the fade shifts, by
  * its sha256: AB2's data diff is the shifts alone. Rebased onto 2241964 (main at 24a79aa), the /1
@@ -44,13 +59,15 @@ const FILE_BEFORE_RECORDS_SHA256 = "ffdd05762bae1b197794cb0099c8c0dd8f37a1767bd9
  * the officiating block (#78). So the pin moved from a7a6a66's bb55709a… to main's c58c68ba…, and
  * the file was regenerated from main's with `standin-development`, not merged.
  */
-const FILE_AT_V1_SHA256 = "c58c68ba3b4859a4060cfd5819343189758b87928bc4c436d2a768ef27a910f3";
+const OLD_FILE_AT_V1_SHA256 = "8802c112a59184216ab2ddb325ea45f9dbb66d77e664ef41dad40317f3aad874";
+const FILE_AT_V1_SHA256 = "7dbeb57b457ba70b2768c7b139ed023c024eed471f6270b254979f7dd5c8751c";
 /**
  * The committed league file at `standin-development/2`, before ADR-087 AB7's custody run puts in its
  * `pastInjuries` block (MEASURED at aging-m7, 9b13f88): taking AB7's additions off (`withoutPastInjuries`)
  * gives these bytes back, before and after that run.
  */
-const FILE_AT_V2_SHA256 = "e9852a70facb1c20cfdb951fc09f9706cd515ebde2eda1dde588aef5387c0608";
+const OLD_FILE_AT_V2_SHA256 = "4321970d45e01dcb992b74d7df268f41ad551e3a850c53e12a780a614833a50c";
+const FILE_AT_V2_SHA256 = "7449da90a7732c82b172f0ebc33404bae169b71ae79adfe357e4cd09d8860dfd";
 /** The file without AB7's additions (`withoutPastInjuries`): the `/2` file, before and after the custody run. */
 const atV2 = (): LeagueFileLike => withoutPastInjuries(JSON.parse(text) as LeagueFileLike);
 
@@ -91,12 +108,12 @@ describe("the committed league file's growth records", () => {
   });
 
   it("are the /2 file's with AB7's additions alone: taking them off gives back the /2 file, to the byte (ADR-087 AB7)", () => {
-    expect(sha256(serializeLeagueFile(atV2()))).toBe(FILE_AT_V2_SHA256);
+    pinFile(atV2(), FILE_AT_V2_SHA256, OLD_FILE_AT_V2_SHA256);
   });
 
   it("are all the step added: taking them off gives back the file before them, to the byte", () => {
     const { officiating: _o, ...before } = stripped();
-    expect(sha256(serializeLeagueFile(before))).toBe(FILE_BEFORE_RECORDS_SHA256);
+    pinFile(before as LeagueFileLike, FILE_BEFORE_RECORDS_SHA256, OLD_FILE_BEFORE_RECORDS_SHA256);
   });
 
   it("were made with today's constants (re-run standin-development if this fails)", () => {
@@ -179,7 +196,7 @@ describe("the committed league file's growth records", () => {
         }),
       },
     };
-    expect(sha256(serializeLeagueFile(one))).toBe(FILE_AT_V1_SHA256);
+    pinFile(one as LeagueFileLike, FILE_AT_V1_SHA256, OLD_FILE_AT_V1_SHA256);
   });
 
   it("put on the bio only the combine drills he actually ran", () => {
@@ -467,10 +484,10 @@ describe("standin-development/3 (ADR-087 AB7): P8 copied from the pastInjuries b
 
   it("writes /2 with no block (the /2 file's bytes) and /3 with one; taking AB7's additions off gives the /2 bytes back (test 19)", () => {
     expect(serializeLeagueFile(withStartingDevelopment(base))).toBe(serializeLeagueFile(base));
-    expect(sha256(serializeLeagueFile(withStartingDevelopment(base)))).toBe(FILE_AT_V2_SHA256);
+    pinFile(withStartingDevelopment(base), FILE_AT_V2_SHA256, OLD_FILE_AT_V2_SHA256);
     expect(three.startingDevelopment!.version).toBe(STARTING_DEVELOPMENT_VERSION);
     expect(three.startingDevelopment!.basis.injuryHistory).toMatch(/standin-injuries\/1/);
-    expect(sha256(serializeLeagueFile(withoutPastInjuries(three)))).toBe(FILE_AT_V2_SHA256);
+    pinFile(withoutPastInjuries(three), FILE_AT_V2_SHA256, OLD_FILE_AT_V2_SHA256);
     expect(withoutPastInjuries(base)).toBe(base);
   });
 

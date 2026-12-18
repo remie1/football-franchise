@@ -63,7 +63,7 @@ describe("the meeting in the season's walk, with and without the switch", () => 
   const input = { league, season: 2027, seed: "meet-hc", resolve: fake, people, through: "PLAYOFFS" as const, coaching: {} };
   const meetings = (events: readonly FranchiseEventEnvelope[]): StaffMeeting[] =>
     events.flatMap((e) => (e.event.type === "STAFF_MEETING_HELD" ? [e.event.payload.meeting] : []));
-  const off = runSeason({ ...input, meeting: {} });
+  const off = runSeason({ ...input, meeting: { headCoach: false } });
   const on = runSeason({ ...input, meeting: { headCoach: true } });
 
   it("leaves the meeting as it was with the switch off", () => {
@@ -102,5 +102,9 @@ describe("the meeting in the season's walk, with and without the switch", () => 
       expect(order.indexOf(d)).toBe(g + Math.sign(h - g));
     }
     expect(runSeason({ ...input, meeting: { headCoach: true } }).events).toEqual(on.events);
+  });
+
+  it("seats him by default", () => {
+    expect(runSeason({ ...input, meeting: {} }).events).toEqual(on.events);
   });
 });

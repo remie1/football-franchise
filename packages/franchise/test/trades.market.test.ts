@@ -1,0 +1,174 @@
+import { describe, it, expect } from "vitest";
+import {
+  createRng, playerId, teamId,
+  type CalendarStamp, type FranchiseEvent, type PlayerContract, type PlayerState, type Position, type TeamId, type TeamStance,
+} from "@ff/contracts";
+import {
+  buildLeague, runSeason, veteranContract, minimumSalary, capForecast, teamCapTotal, liveIn,
+  windowDeals, heldPicks, physicalRead, PHASE_WEEKS,
+  type GameResolver, type LeaguePeople,
+} from "../src/index.js";
+import { WANTED, type Rate } from "../src/draft/board.js";
+
+// ADR-095 step 5a: the computer teams' trade market, on a small made-up league with one rating, `ovr`.
+function player(id: string, position: Position, ovr: number, age: number, cs: number, team?: TeamId): PlayerState {
+  return {
+    bio: { id: playerId(id), displayName: id, position, age, heightIn: 74, weightLb: 230, draft: "UDFA", creditedSeasons: cs },
+    attributes: { kind: "true", values: { ovr }, traits: new Set<string>() },
+    condition: { stamina: 100, morale: 0 },
+    personality: { needs: {}, type: "quiet" },
+    ...(team !== undefined ? { teamId: team } : {}),
+  };
+}
+const rate: Rate = (p) => p.attributes.values["ovr"] ?? 50;
+const POSITIONS = Object.keys(WANTED) as Position[];
+const cap = capForecast("cap-seed");
+const signed = { season: 2025, phase: "OFF_RESET_FA" as const, week: 1, day: 1 };
+const league = buildLeague("world-1");
+
+/** 53 a team on deals priced by rating; the first eight teams sell, the next eight buy, the rest hold. */
+function startingPeople(): LeaguePeople {
+  const players: PlayerState[] = [];
+  const contracts: PlayerContract[] = [];
+  const teams = league.teams.map((t, ti) => {
+    const rng = createRng("roster", String(t.id));
+    const roster = [];
+    const depthChart: Partial<Record<Position, PlayerState["bio"]["id"][]>> = {};
+    for (const pos of POSITIONS) for (let i = 0; i < WANTED[pos]; i++) {
+      const ovr = 55 + rng.int(0, 25) - 4 * i;
+      const cs = 1 + rng.int(0, 9);
+      const p = player(`${String(t.id)}-${pos}-${i}`, pos, ovr, 22 + cs, cs, t.id);
+      players.push(p); roster.push(p.bio.id);
+      (depthChart[pos] ??= []).push(p.bio.id);
+      const apy = Math.max(minimumSalary(2026, cs), Math.round(25_000 * Math.max(0, ovr - 52) ** 2 * (pos === "QB" ? 2.5 : 1)));
+      const years = 1 + rng.int(0, 3);
+      contracts.push(veteranContract({ player: p.bio.id, team: t.id, season: 2026, signedAt: signed, apy, years, bonusShare: 0.2, guaranteedYears: 1, minimum: (i) => minimumSalary(2026 + i, cs + i) }));
+    }
+    for (const pos of POSITIONS) depthChart[pos]!.sort((a, b) => rate(players.find((p) => p.bio.id === b)!) - rate(players.find((p) => p.bio.id === a)!));
+    const stance: TeamStance = ti < 8 ? "SELL" : ti < 16 ? "BUY" : "HOLD";
+    return { ...t, roster, depthChart, stance };
+  });
+  return { teams, players, picks: [], classes: [], freeAgents: [], contracts, deadMoney: [] };
+}
+
+const fake: GameResolver = (game, seed) => {
+  const rng = createRng(seed, "fake-game");
+  const homeScore = rng.int(0, 5) * 7, awayScore = rng.int(0, 5) * 7;
+  return { gameId: game.gameId, home: game.home, away: game.away, homeScore, awayScore, reason: homeScore === awayScore ? "TIE" : "REGULATION", seed };
+};
+
+const people0 = startingPeople();
+const run = (seed = "s") => runSeason({ league, season: 2026, seed, resolve: fake, people: people0, trades: { rate, cap } });
+const r1 = run();
+const people = r1.people!;
+const events = r1.events.map((e) => e.event);
+const of = <T extends FranchiseEvent["type"]>(type: T) => events.filter((e) => e.type === type) as Extract<FranchiseEvent, { type: T }>[];
+
+describe("the trade calendar (ADR-095 step 5a)", () => {
+  it("spreads the real ~52 trades with a player a year over the weeks the window is open", () => {
+    let total = 0;
+    for (const phase of ["OFF_RESET_FA", "OFF_DRAFT", "OFF_ROOKIES_OTAS", "OFF_SUMMER", "TRAINING_CAMP", "PRESEASON", "REGULAR_SEASON"] as const) {
+      const weeks = phase === "REGULAR_SEASON" ? 10 : PHASE_WEEKS[phase];
+      for (let w = 1; w <= weeks; w++) total += windowDeals({ season: 2026, phase, week: w, day: 2 });
+    }
+    expect(total).toBeCloseTo(13.7 + 3.4 + 2.6 + 18.8 + 13.9, 0);
+    expect(windowDeals({ season: 2026, phase: "OFF_EVAL", week: 1, day: 2 })).toBe(0);
+  });
+});
+
+describe("the picks a team can trade", () => {
+  it("are its own unless listed as gone, plus those it got", () => {
+    const A = teamId("A"), B = teamId("B");
+    const picks = [
+      { draft: 2027, round: 1, originalTeam: A, owner: B, kind: "REGULAR" as const },
+      { draft: 2027, round: 3, originalTeam: B, owner: A, kind: "REGULAR" as const },
+    ];
+    const a = heldPicks(A, { picks }, [2027], 7);
+    expect(a.map((p) => `${p.round}${String(p.originalTeam)}`).sort()).toEqual(["2A", "3A", "3B", "4A", "5A", "6A", "7A"]);
+    expect(heldPicks(B, { picks }, [2027], 7).some((p) => p.round === 1 && p.originalTeam === A)).toBe(true);
+  });
+});
+
+describe("the physical", () => {
+  const hurt = (weeks: number, band: "SHORT" | "LONG"): PlayerState => ({
+    ...player("x", "WR", 70, 27, 5),
+    condition: { stamina: 100, morale: 0, injury: { kind: "knee", weeksRemaining: weeks, playable: false, setting: "GAME", band, since: signed as CalendarStamp } },
+  });
+  it("a perfect staff reads the truth: healthy clean, a short injury a concern, a long one a fail", () => {
+    const rng = createRng("phys", "1");
+    expect(physicalRead(player("y", "WR", 70, 27, 5), 100, rng)).toBe("CLEAN");
+    expect(physicalRead(hurt(3, "SHORT"), 100, rng)).toBe("CONCERN");
+    expect(physicalRead(hurt(10, "LONG"), 100, rng)).toBe("FAIL");
+  });
+});
+
+describe("the computer market in a season's walk", () => {
+  it("makes trades, and the same seed makes the same ones", () => {
+    expect(of("TRADE_CALL").length).toBeGreaterThan(0);
+    expect(of("TRADE_EXECUTED").length).toBeGreaterThan(0);
+    expect(run().events.map((e) => e.event)).toEqual(events);
+  });
+
+  it("each call is answered in order: offers, then agreement, physical and the trade", () => {
+    for (const e of of("TRADE_EXECUTED")) {
+      const talk = e.payload.talk!;
+      const seq = events.filter((x) => "payload" in x && (x.payload as { talk?: unknown }).talk === talk).map((x) => x.type);
+      expect(seq[0]).toBe("TRADE_CALL");
+      expect(seq).toContain("TRADE_OFFER");
+      expect(seq.indexOf("TRADE_AGREED")).toBeLessThan(seq.indexOf("TRADE_PHYSICAL"));
+      expect(seq[seq.length - 1]).toBe("TRADE_EXECUTED");
+    }
+  });
+
+  it("a traded man is on exactly one roster, his new team's, on a live deal with it", () => {
+    for (const e of of("TRADE_EXECUTED")) {
+      for (const piece of e.payload.pieces ?? []) {
+        if (piece.kind !== "PLAYER") continue;
+        const id = String(piece.player);
+        const last = of("TRADE_EXECUTED").filter((x) => x.payload.pieces?.some((q) => q.kind === "PLAYER" && String(q.player) === id)).pop()!;
+        const to = last.payload.pieces!.find((q) => q.kind === "PLAYER" && String(q.player) === id)!.to;
+        const holders = people.teams.filter((t) => t.roster.some((r) => String(r) === id));
+        if (holders.length === 0) continue; // let go later by a full roster
+        expect(holders.map((t) => t.id)).toEqual([to]);
+        expect(people.players.find((p) => String(p.bio.id) === id)!.teamId).toBe(to);
+        const live = (people.contracts ?? []).filter((c) => String(c.player) === id && !c.ended && liveIn(c, 2026));
+        expect(live.map((c) => c.team)).toEqual([to]);
+      }
+    }
+  });
+
+  it("every traded pick is listed with its new owner", () => {
+    const last = new Map<string, TeamId>();
+    for (const e of of("TRADE_EXECUTED")) for (const p of e.payload.pieces ?? []) {
+      if (p.kind === "PICK") last.set(`${p.draft}/${p.round}/${String(p.originalTeam)}`, p.to);
+    }
+    expect(last.size).toBeGreaterThan(0);
+    for (const [k, owner] of last) {
+      const [d, r, o] = k.split("/");
+      const listed = people.picks.find((p) => p.draft === Number(d) && p.round === Number(r) && String(p.originalTeam) === o);
+      expect(listed?.owner).toBe(owner);
+    }
+  });
+
+  it("no trade takes a team over the cap (top 51 before the season, as the real rule counts)", () => {
+    for (const t of people.teams) {
+      const before = teamCapTotal(t.id, 2026, people0.contracts!, people0.deadMoney!, { top51: true }).total;
+      const after = teamCapTotal(t.id, 2026, people.contracts!, people.deadMoney!, { top51: true }).total;
+      expect(after).toBeLessThanOrEqual(Math.max(before, cap(2026)));
+    }
+  });
+
+  it("stops at the deadline", () => {
+    const calls = r1.events.filter((e) => e.event.type === "TRADE_CALL");
+    expect(calls.length).toBeGreaterThan(0);
+    for (const e of calls) {
+      expect(["TRAINING_CAMP", "PRESEASON", "REGULAR_SEASON"]).toContain(e.at.phase);
+      if (e.at.phase === "REGULAR_SEASON") expect(e.at.week).toBeLessThanOrEqual(10);
+    }
+  });
+
+  it("is off unless asked for", () => {
+    const off = runSeason({ league, season: 2026, seed: "s", resolve: fake, people: people0 });
+    expect(off.events.some((e) => e.event.type.startsWith("TRADE_"))).toBe(false);
+  });
+});

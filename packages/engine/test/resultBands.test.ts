@@ -114,6 +114,17 @@ const STEP6_BANDED: readonly string[] = [
   "scramble_drill",       // ADR-089 §4.6 e TRAILING / EVEN / IN_FRONT
 ];
 
+/**
+ * ADR-089 P13 and P22: BANDED (EARLY, LATE or MISSED; LONG, SHORT or EXACT; OUTSIDE or INSIDE), but
+ * drawn only under `pocket-1` from `pocket-1.s7`, so the legacy, shape-S, step-4 and step-6 sweeps
+ * never see them; the step-7 sweep, which lands with the step-7 gate, must.
+ */
+const STEP7_BANDED: readonly string[] = [
+  "pocket_sense",         // ADR-089 §4.8 (AM-4) EARLY / LATE / MISSED
+  "pocket_feel",          // ADR-089 step 7 (AM-21) LONG / SHORT / EXACT
+  "box_feel",             // ADR-089 step 7 (AM-21) OUTSIDE / INSIDE
+];
+
 /** The step-4 bundles play only once P6, P7 and P8 are all in contracts (the engine's gate is joint). */
 const STEP4_PLAYS = P6_IN_CONTRACTS && P7_IN_CONTRACTS && P8_IN_CONTRACTS;
 /** The step-6 bundles play only once P9 to P12 are all in contracts (the engine's gate is joint). */
@@ -249,6 +260,7 @@ describe("ADR-011 — the band invariant", () => {
     if (tunables === undefined) for (const kind of TIMING_DRAWS) expect(seen).not.toContain(kind);
     for (const kind of STEP4_BANDED) expect(seen, `${kind} is drawn only from pocket-1.s4`).not.toContain(kind);
     for (const kind of STEP6_BANDED) expect(seen, `${kind} is drawn only from pocket-1.s6`).not.toContain(kind);
+    for (const kind of STEP7_BANDED) expect(seen, `${kind} is drawn only from pocket-1.s7`).not.toContain(kind);
   });
   }
 

@@ -496,6 +496,43 @@ command's `--lineup-hopes`, with `--development` or `--injuries`; not kept in sa
   2026-11-06 22:46Z).
 - Tests: `test/winNow.lineupHopes.test.ts` (5); contracts `test/meeting.test.ts` (1 more).
 
+**The head coach in the meeting goes on by default (2026-12-16, same thread; §7).** On the owner's
+question whether the switch could go on, the cap thread ran the panel it asked for on 2026-11-07, on
+main's defaults (eb7afed): the stand-in league with growth and injuries on, three seeds over five
+seasons, the switch off against on (MEASURED). At the first meeting 3 of 96 directions moved, all
+retool to rebuild. Nothing the cap thread grades moved beyond seed noise: median cap use 95.6% against
+95.5%, dead money a team $46.7M against $44.5M (seed spread $2.4M), carryover $9.0M against $9.4M,
+position group shares within 0.2 points, the week-1 pay split within a third of a man a team. The
+market ran a little busier (veteran signings +3%, $5M-plus deals with new teams +6%, restructures
+-7%), each change inside about one seed's spread. A second panel under the joint grade's tuned switch
+set (ability aging, the growth curve, retirement by choice, the market, seat and injury-record pieces)
+moved 8 of 96 first-meeting directions both ways, and again nothing beyond seed noise: cap use 94.2%
+against 94.3%, dead money a team $45.0M against $46.6M (spread $1.8M, up in all three seeds, the one
+lean to watch), the market's lean gone (veteran signings -1%). The aging thread takes the switch on as its
+career-check baseline and plays a 20-season arm with it and the lineup choices on.
+- `MeetingStepsConfig.headCoach` is now on unless set to `false`; `false` gives the meeting as before.
+- Tests: `test/meeting.headCoach.test.ts` checks the default; `test/meeting.season.test.ts` (M4's
+  meeting without the head coach) sets the switch off.
+
+**The coaches' lineup choices go on by default (2026-12-17, same thread; §9).** As agreed at step 6, the
+aging thread played its 20-season check with them on (arm lh): its tuned tree, the one graded as s14
+(GATE 13 of 25 on the D5b bands), with only `lineupHopes: true` added, four tune seeds over 20 seasons
+(MEASURED). GATE 14 of 25 (3 not resolvable, 8 fail, 2 no data). The one row gained, the earliest RB
+peak age, is a knife edge that flipped between earlier s14 runs. Nothing else moved beyond seed
+noise: win spread 2.39 against 2.36 (real 2.75), 31+ share .084 against .083, mean age 26.11 against
+26.10, rookie share .170 both, undrafted share .191 against .193, reach 10 .150 against .152;
+late-round men who ever started .546 against .537 (real .341), the one row leaning toward more young
+men playing. Report in the project files (aging-redesign/ab9/joint/lh-4s.md).
+A second arm with both switches on (lhhc: lh plus the head coach in the meeting) graded GATE 13 of 25,
+the extra fail a resolvability flip (WR reach 5 .452 against .450). One lean to watch in the next
+aging grade: older men re-signed a little more often, .840 against .820 at 31-32 (real .71) and .718
+against .693 at 33+ (real .58), rows that already fail on the high side (about two seed errors at
+31-32, within noise at 33+). Report: aging-redesign/ab9/joint/lhhc-4s.md.
+- The players' steps' `lineupHopes` is now on unless set to `false`; the season command's
+  `--no-lineup-hopes` turns it off, and as it is not kept in saves a `--load` plays it too.
+- Tests: `test/winNow.lineupHopes.test.ts` sets the switch off for the season left alone and checks
+  the default.
+
 ## Appendix A: new GMs by season, 2018-2026 (counted from Wikipedia season pages)
 
 Background: FO = came up through a front office; Re = former GM; HC = head coach given GM power;

@@ -54,7 +54,7 @@ import type { CallerVersion } from "../caller/anticipate.js";
 import { FROZEN_FOURTH_DOWN, FROZEN_TENDENCIES } from "../caller/frozenTendencies.js";
 import { runOneGame } from "../harness/runGame.js";
 import type { SimGameObservation } from "../metrics/collect.js";
-import type { RatingOverride } from "../pocket/ratingOverride.js";
+import type { PlayerOverride } from "../pocket/ratingOverride.js";
 import { buildFixture, type GameFixture } from "../harness/schedule.js";
 import { buildFlatLeague } from "../league/flat.js";
 import type { AnyProvenancedLeague } from "../league/provenance.js";
@@ -137,7 +137,7 @@ export function standInOfficialsLine(
 export interface PlayerSwitches extends AgingSwitches {
   readonly development?: boolean;
   readonly injuries?: boolean;
-  /** ADR-094 §9: each computer head coach's read of his hopes moves his lineup (off by default). */
+  /** ADR-094 §9: each computer head coach's read of his hopes moves his lineup (on by default; `false` turns it off). */
   readonly lineupHopes?: boolean;
 }
 
@@ -191,8 +191,8 @@ export interface SeasonGamePassThrough {
   readonly tunables?: Tunables;
   /** ADR-089 M5 measurement arms only — see `RunGameInput.mirror`. */
   readonly mirror?: boolean;
-  /** ADR-089 step-4 probes only — see `RunGameInput.ratings`. */
-  readonly ratings?: readonly RatingOverride[];
+  /** ADR-089 step-4 probes only (a trait grant since step 7): see `RunGameInput.ratings`. */
+  readonly ratings?: readonly PlayerOverride[];
 }
 
 export interface RealSimOptions {
@@ -210,7 +210,7 @@ export interface RealSimOptions {
 }
 
 /** `runOneGame`'s fields for a pass-through, written only where given (absent is today's game). */
-function passThrough(game: SeasonGamePassThrough | undefined): { readonly tunables?: Tunables; readonly mirror?: boolean; readonly ratings?: readonly RatingOverride[] } {
+function passThrough(game: SeasonGamePassThrough | undefined): { readonly tunables?: Tunables; readonly mirror?: boolean; readonly ratings?: readonly PlayerOverride[] } {
   return {
     ...(game?.tunables === undefined ? {} : { tunables: game.tunables }),
     ...(game?.mirror === undefined ? {} : { mirror: game.mirror }),
@@ -512,7 +512,7 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
     players: {
       development,
       injuries: input.players?.injuries === true,
-      ...(input.players?.lineupHopes ? { lineupHopes: true } : {}),
+      ...(input.players?.lineupHopes === false ? { lineupHopes: false } : {}),
       unfilled: (team, available, players) => unfilledPosition(squads, team, available, players),
       // ADR-087 §12.1: the aging options, only when given (absent, the steps are as before).
       ...agingOf(input.players),

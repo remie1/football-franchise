@@ -108,7 +108,7 @@ describe("the coach's read of his hopes", () => {
   };
   const built = buildStaff(testLeague, { firstSeason: 2027, historySeasons: 4, lineups: true });
   const people: LeaguePeople = { ...startingPeople(), staff: built.world.staff, coaching: { world: built.world } };
-  const input = { league: testLeague, season: 2027, seed: "hopes", resolve: fake, people, through: "PLAYOFFS" as const, coaching: {}, players: { injuries: true } };
+  const input = { league: testLeague, season: 2027, seed: "hopes", resolve: fake, people, through: "PLAYOFFS" as const, coaching: {}, players: { injuries: true, lineupHopes: false } };
   const off = runSeason(input);
   const on = runSeason({ ...input, players: { injuries: true, lineupHopes: true } });
 
@@ -123,6 +123,7 @@ describe("the coach's read of his hopes", () => {
     expect(labels(off).some((s) => s === "YOUTH_LOOK" || s === "SHAKE_UP")).toBe(false);
     expect(labels(on)).toContain("YOUTH_LOOK");
     expect(runSeason({ ...input, players: { injuries: true, lineupHopes: true } }).events).toEqual(on.events);
+    expect(runSeason({ ...input, players: { injuries: true } }).events).toEqual(on.events);
     const hopes = lineupHopes({ world: built.world, state: off.state, season: 2027, week: 9, seed: "hopes", teamCount: 32 });
     for (const h of hopes.values()) {
       if (h.youthLook) { expect(h.pressure).toBeLessThanOrEqual(LINEUP_HOPES.hotSeat); expect(h.guess).toBeLessThan(LINEUP_HOPES.giveUp); }

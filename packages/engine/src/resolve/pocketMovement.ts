@@ -19,7 +19,9 @@
  * recognisable:
  *
  *   - a statue with high poise stands in and throws (standIn appeal is poise
- *     and patience; escape appeal is mobility he does not have);
+ *     and patience, though under pocket.sight.signs, plan section 2.8, poise
+ *     leaves this appeal and stays on the die: sim/sight.ts's holdAppealUnderSigns;
+ *     escape appeal is mobility he does not have);
  *   - a mobile quarterback escapes — but only when the climb lane is gone,
  *     which is exactly what interior penetration takes away;
  *   - a panicky one is pushed off index 0 by a bad roll and bails into a worse
@@ -72,6 +74,12 @@ export type ClimbLaneRule = "INTERIOR" | ClimbLaneTunables;
  */
 export interface ClimbLaneThreat extends ArrivalClock {
   readonly approach?: ThreatApproach;
+  /**
+   * ADR-089 step 7 (plan §2.6 with §2.4; ADR:375): he won a SIDESTEP against this man on this play,
+   * so the man comes from BEHIND and shuts no FRONT lane. Set only under the sidestep leaf, for the
+   * men he dodged (`sim/passPlay.ts`); absent everywhere else, so no other lane reading moves.
+   */
+  readonly behind?: boolean;
 }
 
 export interface PocketMovementArgs {
@@ -92,6 +100,12 @@ export interface PocketMovementArgs {
    * leave it, ESCAPE is offered as today.
    */
   readonly escapeAvailable?: boolean;
+  /**
+   * ADR-089 step 7 (plan §2.8, AM-20 `signs`): STAND_IN's appeal when the caller states it (the
+   * `signs` leaf's, `sim/sight.ts`'s `holdAppealUnderSigns`: poise out of its terms). Left out, as
+   * every rule set but that leaf leaves it, `pocketMovement.appeal.standIn` as today.
+   */
+  readonly standIn?: AppealSpec;
   readonly movementRng: Rng;
 }
 
@@ -151,6 +165,9 @@ export function appealFrom(
  * first way reads the threat's from-class instead of its alignment, so an EDGE man coming THROUGH
  * (a looper the line never touched, a twist's penetrator) closes the lane too, and an INTERIOR man
  * coming round the SIDE (ARC) does not. Under INTERIOR, today's rule, unchanged.
+ *
+ * ADR-089 step 7 (plan §2.6; ADR:375, :833): under FRONT a man he dodged (`behind`) comes from BEHIND
+ * and shuts no lane, whatever his approach; INTERIOR reads alignment only and does not read it.
  */
 export function climbLaneOpen(
   tunables: Tunables,
@@ -166,7 +183,7 @@ export function climbLaneOpen(
         `@ff/engine: the climb lane rule FRONT (pocket.climbLane) read ${String(t.rusher)}'s threat with no approach; every pocket-1 threat carries one (P4)`,
       );
     }
-    return fromOf(t.approach, t.alignment) === "FRONT";
+    return t.behind !== true && fromOf(t.approach, t.alignment) === "FRONT";
   });
 }
 
@@ -188,6 +205,8 @@ export function rankResponses(args: {
    * leaves it, it is the tick's own, from the nearest threat's time to arrival, as today.
    */
   readonly urgency?: number;
+  /** ADR-089 step 7 (plan §2.8): STAND_IN's appeal when the caller states it (the `signs` leaf's); left out, today's. */
+  readonly standIn?: AppealSpec;
 }): { readonly ranked: readonly ResponseAppeal[]; readonly urgency: number } {
   const { tunables } = args;
   const t = tunables.pocketMovement;
@@ -200,7 +219,7 @@ export function rankResponses(args: {
     if (response === "STEP_UP" && !canClimb) continue;
     if (response === "THROWAWAY" && !args.throwawayAvailable) continue;
     if (response === "ESCAPE" && args.escapeAvailable === false) continue;
-    const spec: AppealSpec = t.appeal[key];
+    const spec: AppealSpec = response === "STAND_IN" && args.standIn !== undefined ? args.standIn : t.appeal[key];
     let appeal = appealFrom(tunables, args.qb, spec, urgency);
     // The bonus that makes interior pressure hurt: with the climb lane gone,
     // leaving is the only way to buy space, so a mobile QB reaches for it.

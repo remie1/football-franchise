@@ -117,16 +117,16 @@ describe("ADR-094 §2: pressure and the working lean", () => {
 });
 
 describe("ADR-094 §6: the GM and the head coach hold views of each other", () => {
-  it("one each way, at their rest points, and none between the GM and the coordinators", () => {
+  it("one each way, at their rest points, and (ADR-081 F3 a) between the GM and each coordinator too", () => {
     const hc = man("fiery", "HEAD_COACH"), oc = man("cerebral", "OC"), gm = man("quiet", "GM");
     const w = world([hc, oc, gm]);
     const views = seatRelationships(w);
     const keys = new Set(views.map((v) => viewKey(v.from, v.of)));
     expect(keys.has(viewKey(gm.id, { staff: hc.id }))).toBe(true);
     expect(keys.has(viewKey(hc.id, { staff: gm.id }))).toBe(true);
-    expect(keys.has(viewKey(gm.id, { staff: oc.id }))).toBe(false);
-    expect(keys.has(viewKey(oc.id, { staff: gm.id }))).toBe(false);
-    expect(views.length).toBe(4);
+    expect(keys.has(viewKey(gm.id, { staff: oc.id }))).toBe(true);
+    expect(keys.has(viewKey(oc.id, { staff: gm.id }))).toBe(true);
+    expect(views.length).toBe(6);
     const people = new Map(w.staff.map((s) => [String(s.id), s]));
     for (const v of views) expect(v.score).toBe(restPoint(v, people));
     expect(() => checkViews(views, w)).not.toThrow();
@@ -145,14 +145,14 @@ describe("ADR-094 §6: the GM and the head coach hold views of each other", () =
     expect(seatRelationships(w)).toEqual([]);
   });
 
-  it("syncing an older world's views adds the GM's at rest and keeps the rest", () => {
+  it("syncing an older world's views adds the GM's (of the head coach and the coordinator, and theirs of him) at rest and keeps the rest", () => {
     const hc = man("fiery", "HEAD_COACH"), oc = man("cerebral", "OC"), gm = man("demanding", "GM");
     const before = seatRelationships(world([hc, oc]));
     const moved = before.map((v) => ({ ...v, score: v.score + 7 }));
     const w = world([hc, oc, gm]);
     const after = syncViews(moved, w);
     expect(after.slice(0, moved.length)).toEqual(moved);
-    expect(after.length).toBe(moved.length + 2);
+    expect(after.length).toBe(moved.length + 4);
     expect(() => checkViews(after, w)).not.toThrow();
   });
 });

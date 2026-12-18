@@ -28,7 +28,8 @@
  *     refuses an arm not in the run before anything plays; the command line refuses such an arm
  *     before the gate.
  *  4. Step 5b's pin is its view under the played order, the whole file in this build, so
- *     `--step 5b --digests` keeps its preflight; 5b is still held by the owner's Wait.
+ *     `--step 5b --digests` keeps its preflight, whose guard is AM-19's since FL2 (AM-8's until
+ *     then); 5b is still held by the owner's Wait.
  */
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -129,15 +130,18 @@ describe("step 6's arm ids, named and inert (plan §3.1 item 2, §5)", () => {
     expect(new Set(STEP6_ARM_IDS).size).toBe(35);
     expect([...STEP6_RUN_IDS]).toEqual(["D1", "F5", "E9", ...STEP6_ARM_IDS]);
     expect(runIdsOf(6)).toBe(STEP6_RUN_IDS);
-    expect([...ARM_STEPS]).toEqual([1, 2, 3, 4, "5a", "5b", 6]);
-    // ALL_ARM_IDS gains them after step 5's, so AM-12's map names arms of this build.
-    expect(ALL_ARM_IDS.slice(-35)).toEqual([...STEP6_ARM_IDS]);
-    expect(ALL_ARM_IDS.slice(0, -35)).toEqual([...ARM_IDS, ...STEP2_ARM_IDS, ...STEP3_ARM_IDS, ...STEP4_ARM_IDS, ...STEP5A_ARM_IDS, ...STEP5B_ARM_IDS]);
+    // Step 7's K0 added 7 (pocketStep7K0.test.ts).
+    expect([...ARM_STEPS]).toEqual([1, 2, 3, 4, "5a", "5b", 6, 7]);
+    // ALL_ARM_IDS gains them after step 5's, so AM-12's map names arms of this build; step 7's ids
+    // follow them since step 7's K0.
+    expect(ALL_ARM_IDS.slice(85, 120)).toEqual([...STEP6_ARM_IDS]);
+    expect(ALL_ARM_IDS.slice(0, 85)).toEqual([...ARM_IDS, ...STEP2_ARM_IDS, ...STEP3_ARM_IDS, ...STEP4_ARM_IDS, ...STEP5A_ARM_IDS, ...STEP5B_ARM_IDS]);
     expect(Object.isFrozen(ALL_ARM_IDS)).toBe(true);
   });
 
   it("checks an id per step: step 6's run list takes its own, no earlier step's takes a step-6 id, and an earlier arm is in step 6's list only as D1, F5 or E9", () => {
-    const earlier = ARM_STEPS.filter((s) => s !== 6);
+    // Step 7 plays after step 6, and its run list takes H0 as its base (pocketStep7K0.test.ts).
+    const earlier = ARM_STEPS.filter((s) => s !== 6 && s !== 7);
     for (const id of STEP6_ARM_IDS) {
       expect(isAnyArmId(id), id).toBe(true);
       expect(isStep6ArmId(id), id).toBe(true);
@@ -145,7 +149,7 @@ describe("step 6's arm ids, named and inert (plan §3.1 item 2, §5)", () => {
       expect(isRunIdOf(6, id), id).toBe(true);
       for (const step of earlier) expect(isRunIdOf(step, id), `${id} at step ${String(step)}`).toBe(false);
     }
-    for (const id of ALL_ARM_IDS.slice(0, -35)) {
+    for (const id of ALL_ARM_IDS.slice(0, 85)) {
       expect(isStep6ArmId(id), id).toBe(false);
       expect(isRunIdOf(6, id), id).toBe(["D1", "F5", "E9"].includes(id));
       expect(step6ArmRefusal(id), id).toBeUndefined();
@@ -157,16 +161,17 @@ describe("step 6's arm ids, named and inert (plan §3.1 item 2, §5)", () => {
     }
   });
 
-  it("armById refuses each by name (defined since K1, its petitions in since the lift, P21 aside), nothing else refuses it, and everyArm is as it was", () => {
+  it("armById refuses each by name (defined since K1, its petitions in since the lift, P21 since step 7's lift), nothing else refuses it, and everyArm is as it was", () => {
     const unseen = { ...RECOMMENDED_OUTS_OPTIONS, seen: "UNSEEN_IF_UNREGISTERED" } as const;
     for (const id of STEP6_ARM_IDS) {
       // The build's flags: nothing waits under the seen answer, and armById names the step-6 harness.
       expect(step6ArmRefusal(id), id).toBeUndefined();
       expect(() => armById(id), id).toThrow(`arms: ${step6HarnessOnly(id)}: nothing plays it`);
-      // Under the unseen answer an arm with the caught escape as contact waits on P21, by name.
+      // Under the unseen answer nothing waits; with P21 withheld by a test, an arm with the caught escape as contact waits on it, by name.
       const caught = step6ArmPetitions(id)!.includes("P20");
-      if (caught) expect(step6ArmRefusal(id, {}, unseen), id).toMatch(new RegExp(`^${id} is one of step 6's arms, defined in this build \\(ADR-089 step 6, plan §5\\), and waits on petitions P9, P10, P11, P12, P20 and P21 .*\\(not yet: P21\\)`));
-      else expect(step6ArmRefusal(id, {}, unseen), id).toBeUndefined();
+      expect(step6ArmRefusal(id, {}, unseen), id).toBeUndefined();
+      if (caught) expect(step6ArmRefusal(id, { P21: false }, unseen), id).toMatch(new RegExp(`^${id} is one of step 6's arms, defined in this build \\(ADR-089 step 6, plan §5\\), and waits on petitions P9, P10, P11, P12, P20 and P21 .*\\(not yet: P21\\)`));
+      else expect(step6ArmRefusal(id, { P21: false }, unseen), id).toBeUndefined();
       // Withheld, every arm names the four its block waits on.
       expect(step6ArmRefusal(id, { P9: false, P10: false, P11: false, P12: false }), id).toMatch(new RegExp(`^${id} is one of step 6's arms, defined in this build \\(ADR-089 step 6, plan §5\\), and waits on petitions P9, P10, P11(, | and )P12.*\\(not yet: P9, P10, P11, P12\\)`));
       expect(armRefusal(id), id).toBeUndefined();
@@ -207,17 +212,18 @@ describe("the name pocket-1.s6, recorded at the bundle-record commit (plan §1.1
     // K1 stamped the name (the step-6 harness's arms); checkStamp passes its trees since the lift, the
     // unseen answer's leaf aside (engineRulesS6.test.ts); since its record a run may name it too.
     expect(isStampedRules(POCKET_1_S6_RULES)).toBe(true);
-    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s6"]);
+    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s6", "pocket-1.s7"]);
     expect(engineRulesNamed(POCKET_1_S6_RULES, "--engine-rules")).toBe(POCKET_1_S6_RULES);
     expect(stampedRulesNamed(POCKET_1_S6_RULES, "stamp")).toBe(POCKET_1_S6_RULES);
     // The refusal it had until the bundle-record commit, through the records seam.
     expect(step6RulesRefusal(POCKET_1_S6_RULES)).toBeUndefined();
     expect(step6RulesRefusal(POCKET_1_S6_RULES, {})).toBe(POCKET_1_S6_REFUSAL);
     expect(POCKET_1_S6_REFUSAL).toMatch(/^pocket-1\.s6 is named but not recorded: it is recorded after step 6's bundle commit/);
-    // Another unknown name keeps today's words.
-    expect(() => rulesTunables("pocket-1.s7" as unknown as StampedRules)).toThrow(EngineRulesError);
-    expect(() => rulesTunables("pocket-1.s7" as unknown as StampedRules)).toThrow(/^no bundle for engine rules pocket-1\.s7$/);
-    expect(() => engineRulesNamed("pocket-1.s7", "--engine-rules")).toThrow(/^--engine-rules: engine rules "pocket-1\.s7" are not in this build/);
+    // Another unknown name keeps today's words (pocket-1.s7 is named since step 7's K0 and refused by
+    // its own words, pocketStep7K0.test.ts).
+    expect(() => rulesTunables("pocket-1.s8" as unknown as StampedRules)).toThrow(EngineRulesError);
+    expect(() => rulesTunables("pocket-1.s8" as unknown as StampedRules)).toThrow(/^no bundle for engine rules pocket-1\.s8$/);
+    expect(() => engineRulesNamed("pocket-1.s8", "--engine-rules")).toThrow(/^--engine-rules: engine rules "pocket-1\.s8" are not in this build/);
   });
 });
 
@@ -253,8 +259,8 @@ describe("--step 6, parsed (plan §3.1 item 5, §9)", () => {
     for (const flag of ["--fit", "--reselect", "--part1", "--m2", "--probes", "--write-filed"]) expect(() => parsePocketArgs(["--step", "6", flag], "/"), flag).toThrow(new RegExp(`^unknown argument ${flag} \\(pocket -- --step 6 `));
     expect(() => parsePocketArgs(["--step", "6", "--step", "6"], "/")).toThrow(/^--step is given twice$/);
     expect(() => parsePocketArgs(["--step", "6", "--out"], "/")).toThrow(/^--out requires a value$/);
-    // A step not built is still refused by name.
-    expect(() => parsePocketArgs(["--step", "7"], "/")).toThrow(/^ADR-089: steps 0, 1, 2, 3, 4, 5a, 5b and 6 are built .*; --step 7 is not$/);
+    // A step not built is still refused by name (step 7 is parsed since its K0, pocketStep7K0.test.ts).
+    expect(() => parsePocketArgs(["--step", "8a"], "/")).toThrow(/^ADR-089: steps 0, 1, 2, 3, 4, 5a, 5b, 6 and 7 are built .*; --step 8a is not$/);
   });
 });
 
@@ -266,7 +272,8 @@ describe("step 6's gate (plan §10.3), refusing before anything plays", () => {
     expect(st.s5aOutcome).toEqual({ faults: [], breaches: [], misses: ["s5a.cleanScramble: flat 12.96, gen 6.89 against 2 to 6"] });
     expect(st.amendmentsProblem).toBeUndefined();
     expect(st.viewDigest).toBe(amendmentsDigest(amendmentsAtStep(whole(), "6")));
-    expect(st.viewDigest).toBe(AMENDMENTS_DIGEST);
+    // Step 6's own pin, not the whole file's digest: an entry filed before step 7 is outside step 6's view.
+    expect(st.viewDigest).toBe(STEP6_AMENDMENTS_PIN);
     expect(STEP6_AMENDMENTS_PIN).toBe("fnv1a:81f0dee9");
     expect(st.viewPin).toBe(STEP6_AMENDMENTS_PIN);
     expect(st.viewPin).toBe(st.viewDigest);
@@ -298,11 +305,12 @@ describe("step 6's gate (plan §10.3), refusing before anything plays", () => {
           const answers = { spentChecklist, scrambleStart, seen };
           expect(step6AnswersProblem(answers), JSON.stringify(answers)).toBeUndefined();
           expect(step6GateRefusal({ ...OPEN, readings: { answers } }), JSON.stringify(answers)).toBeUndefined();
-          // With the petitions this build has (P9 to P12 and P20 in contracts since the lift), only "unseen" waits on one: P21.
-          const out = step6PetitionsOut(seen);
+          // With the petitions this build has (P9 to P12 and P20 in contracts since the lift, P21 since step 7's lift), none waits; withheld, only "unseen" waits on one: P21.
+          expect(step6PetitionsOut(seen), seen).toEqual([]);
+          const out = step6PetitionsOut(seen, { P21: false });
           expect(out, seen).toEqual(seen === STEP6_UNSEEN_ANSWER ? ["P21"] : []);
           expect(step6GateWaits({ ...OPEN, readings: { answers }, petitionsOut: out })).toEqual(
-            out.length === 0 ? [] : [`(4) ${out.join(", ")} in contracts (each after the owner's typed yes and contracts-guardian's review, then the lift)`],
+            out.length === 0 ? [] : [`(4) ${out.join(", ")} lifted (each after the owner's typed yes, contracts-guardian's review and its contracts commit)`],
           );
           combos += 1;
         }
@@ -346,7 +354,7 @@ describe("step 6's gate (plan §10.3), refusing before anything plays", () => {
     expect(waitsOf({ ...OPEN, guard: "AM-1" })).toEqual(["(3) step 6's guard as AM-12 files it: the view's guard at step 6 is AM-1's"]);
     const { readings: _r, ...noReadings } = OPEN;
     expect(waitsOf(noReadings)).toEqual(["(3) AM-13, step 6's readings, filed with the owner's three answers (spentChecklist, scrambleStart, seen) in its ownersWord"]);
-    expect(waitsOf({ ...OPEN, petitionsOut: ["P12"] })).toEqual(["(4) P12 in contracts (each after the owner's typed yes and contracts-guardian's review, then the lift)"]);
+    expect(waitsOf({ ...OPEN, petitionsOut: ["P12"] })).toEqual(["(4) P12 lifted (each after the owner's typed yes, contracts-guardian's review and its contracts commit)"]);
     expect(waitsOf({ ...OPEN, s6Digest: undefined })).toEqual(["(5) pocket-1.s6 recorded (POCKET_1_S6_DIGEST is unset)"]);
   });
 
@@ -366,11 +374,11 @@ describe("step 6's gate (plan §10.3), refusing before anything plays", () => {
     const filedWhole = whole();
     const filed = { ownersAnswer: { s5aMiss: "s5a.cleanScramble", answeredAt: "2026-11-27T14:28:48Z" }, guard: "AM-12" };
     expect(step6ViewFacts(amendmentsAtStep(filedWhole, "6"))).toEqual({ ...filed, readings: { answers: RECOMMENDED } });
-    // Before AM-13 (the file cut to AM-12) the view held AM-11's words and AM-12's guard, and no answers.
-    const before13: AmendmentsFile = { ...filedWhole, entries: filedWhole.entries.filter((e) => e.id !== "AM-13" && e.id !== "AM-14") };
+    // Before AM-13 (the file cut after AM-12) the view held AM-11's words and AM-12's guard, and no answers.
+    const before13: AmendmentsFile = { ...filedWhole, entries: filedWhole.entries.slice(0, filedWhole.entries.findIndex((e) => e.id === "AM-13")) };
     expect(step6ViewFacts(amendmentsAtStep(before13, "6"))).toEqual(filed);
-    // Before AM-11 and AM-12 (the file cut to AM-10) the step-6 view held none of them.
-    const cut: AmendmentsFile = { ...filedWhole, entries: filedWhole.entries.filter((e) => !["AM-11", "AM-12", "AM-13", "AM-14"].includes(e.id)) };
+    // Before AM-11 and AM-12 (the file cut after AM-10) the step-6 view held none of them.
+    const cut: AmendmentsFile = { ...filedWhole, entries: filedWhole.entries.slice(0, filedWhole.entries.findIndex((e) => e.id === "AM-11")) };
     expect(step6ViewFacts(amendmentsAtStep(cut, "6"))).toEqual({});
     // A stand-in AM-13 in the committed one's place gives its own answers.
     const j = JSON.parse(JSON.stringify(before13)) as { entries: Record<string, unknown>[] } & AmendmentsFile;
@@ -421,14 +429,16 @@ describe("step 6's gate (plan §10.3), refusing before anything plays", () => {
 });
 
 describe("step 5b under the played order (plan §3.1 item 6)", () => {
-  it("5b's pin is its view, which holds every entry filed before step 6 (the whole file in this build); its preflight passes; it is still held by the owner's Wait", () => {
+  it("5b's pin is its view, which holds every entry filed before step 6 and step 7 (the whole file in this build); its preflight passes on AM-19's guard; it is still held by the owner's Wait", () => {
     const file = whole();
     expect(amendmentsDigest(amendmentsAtStep(file, "5b"))).toBe(STEP5B_AMENDMENTS_PIN);
     expect(STEP5B_AMENDMENTS_PIN).toBe(AMENDMENTS_DIGEST);
     expect(STEP5A_AMENDMENTS_PIN).toBe("fnv1a:3f9478eb");
     const b = preflightStep5("5b", FILED, AMEND).guard;
-    expect([b.am8, b.readings]).toEqual(["AM-8", "AM-10"]);
-    expect(b.bases).toEqual({ F5: "D1", F0: "F5" });
+    // Since FL2 the guard at 5b is AM-19's: AM-8's two pairs restated, and three of step 7's
+    // second grading's (AM-8's until then).
+    expect([b.am8, b.readings]).toEqual(["AM-19", "AM-10"]);
+    expect(b.bases).toEqual({ F5: "D1", F0: "F5", H0W: "F0", J0W: "H0W", JFW: "H0W" });
     expect(step5GateRefusal("5b", step5GateState())).toBe(`ADR-089 step 5b: refused before anything plays (the gate, plan §9 item 10): ${STEP5B_WAIT_REFUSAL}. Nothing has played and no cache was made`);
     expect(step5GateRefusal("5a", step5GateState())).toBeUndefined();
   });

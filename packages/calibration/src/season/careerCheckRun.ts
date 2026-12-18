@@ -50,7 +50,7 @@ import type { StaffState } from "@ff/contracts";
 import { DEFAULT_CALLER_VERSION, type CallerVersion } from "../caller/anticipate.js";
 import { agingFromRecord, agingLabel, assertRulesAct, sameAging, type AgingSwitches } from "./agingFlags.js";
 import type { CapCheckInput } from "./capCheck.js";
-import { CAREER_ROWS_VERSION, runCareerCheck, type CareerCheckpoint, type CareerCheckRows, type CareerReaderState } from "./careerCheck.js";
+import { CAREER_ROWS_VERSION, runCareerCheck, type CareerCheckOptions, type CareerCheckpoint, type CareerCheckRows, type CareerReaderState } from "./careerCheck.js";
 import type { DraftReaderState } from "./draftCheck.js";
 import type { SeasonPeople } from "./realSeason.js";
 
@@ -173,6 +173,13 @@ export const CAREER_FINGERPRINT_LEAVES_OUT: readonly string[] = [
   "packages/calibration/src/standin/report.ts",
   "packages/calibration/src/standin/rows.ts",
   "packages/calibration/src/standin/rules.ts",
+  // Playing time by age (ADR-097 step 0): a real-side and sim-side count that watches the walk and never feeds it.
+  "packages/calibration/src/playingTime/args.ts",
+  "packages/calibration/src/playingTime/main.ts",
+  "packages/calibration/src/playingTime/measure.ts",
+  "packages/calibration/src/playingTime/real.ts",
+  "packages/calibration/src/playingTime/report.ts",
+  "packages/calibration/src/playingTime/sim.ts",
 ];
 
 /** Every file under `dir`, repository-relative with "/", sorted. */
@@ -405,6 +412,8 @@ export interface CareerSeedOptions {
   readonly aging?: AgingSwitches;
   /** After each season played here, with its real seconds. */
   readonly onSeason?: (season: number, seconds: number) => void;
+  /** After each season, another check's watcher (`CareerCheckOptions.watch`; ADR-081 M5). Watches only. */
+  readonly watch?: CareerCheckOptions["watch"];
   /** Test hook: stop (throw `CareerCheckStopped`) once this many seasons are done and checkpointed. */
   readonly stopAfter?: number;
 }
@@ -506,6 +515,7 @@ export function runCareerSeed(o: CareerSeedOptions): { record: CareerSeedRecord;
     },
   }, {
     ...(resume === undefined ? {} : { resume }),
+    ...(o.watch === undefined ? {} : { watch: o.watch }),
     onCheckpoint: (cp) => {
       if (cp.seasonsDone < o.seasons) {
         const encoded = encodePeople(cp.people);
