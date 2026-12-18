@@ -123,6 +123,11 @@ export interface CapCheckInput {
   readonly marketPrices?: "calendar" | "offers";
   /** ADR-085 step 14: teams scout veterans by their tape (`LeagueYearConfig.veteranTape`). Absent or false, as before. */
   readonly veteranTape?: boolean;
+  /**
+   * ADR-085 step 14's re-signing bids (`LeagueYearConfig.resignBid`): a team prices its offer to its own free
+   * agent as free agency prices a deal. Absent or false, as before.
+   */
+  readonly resignBid?: boolean;
   /** ADR-085 step 15: cut-down day's street market for veterans (`DraftStepsConfig.streetMarket`). Absent or false, as before. */
   readonly streetMarket?: boolean;
   /** ADR-085 step 15: veterans on practice squads (`DraftStepsConfig.squadVeterans`). Absent or false, as before. */
@@ -758,6 +763,7 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.marketPrices !== undefined ? { marketPrices: input.marketPrices } : {}),
         ...(input.marketPrices === "offers" ? { priceList: "typical" as const } : {}),
         ...(input.veteranTape === true ? { veteranTape: true } : {}),
+        ...(input.resignBid === true ? { resignBid: true } : {}),
         ...(input.aheadSeasons === true ? { aheadSeasons: true } : {}),
         ...(input.aheadRookieDeals === true ? { aheadRookieDeals: true } : {}),
         ...(input.asksFromBidders === true ? { asksFromBidders: true } : {}),

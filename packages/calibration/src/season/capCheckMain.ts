@@ -1,5 +1,5 @@
 /**
- * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons] [--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price] [--camp-read] [--futures-at-season-end] [--no-trades] [--no-classes-ahead] [--styles-flipped] [--seat-future wide|view] [--seat-cost] [--market-pick-seats] [--gm-durability truth|record]`
+ * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons] [--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price] [--camp-read] [--futures-at-season-end] [--no-trades] [--no-classes-ahead] [--styles-flipped] [--seat-future wide|view] [--seat-cost] [--market-pick-seats] [--gm-durability truth|record] [--resign-bid]`
  *
  * Plays the stand-in league for several seasons with the league year and the draft in the walk
  * (ADR-085 §7) and prints each year's money: how full teams are against the cap, dead money, each
@@ -49,6 +49,9 @@
  * decision that judges him ahead (step 14, the owner's yes of 2026-11-27, `LeagueYearConfig.durability`; needs
  * `--injuries`; off by default); `--gm-durability record` reads them from his own injury record instead, as a
  * GM would (the walk then keeps the records).
+ * `--resign-bid` has a team price its offer to its own free agent on re-signing day as free agency prices a
+ * deal, in place of offering its full value of him and letting him go when he is worth less than that to it
+ * (step 14's re-signing bids, `LeagueYearConfig.resignBid`; off by default).
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -82,6 +85,7 @@ function parse(argv: readonly string[]) {
   let seatCost = false;
   let marketPickSeats = false;
   let durability: "truth" | "record" | undefined;
+  let resignBid = false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     const next = (): string => {
@@ -129,6 +133,7 @@ function parse(argv: readonly string[]) {
       if (v !== "truth" && v !== "record") throw new SyntaxError("--gm-durability is truth or record");
       durability = v;
     }
+    else if (arg === "--resign-bid") resignBid = true;
     else throw new SyntaxError(`unknown argument ${arg}`);
   }
   if (league === undefined) throw new SyntaxError("--league <file> is required (the stand-in league)");
@@ -141,7 +146,7 @@ function parse(argv: readonly string[]) {
   if (stylesFlipped && !trades) throw new SyntaxError("--styles-flipped needs the trade market: drop --no-trades");
   if (!classesAhead && trades) throw new SyntaxError("the trade market reads the early classes: --no-classes-ahead needs --no-trades");
   const players = development || injuries ? { development, injuries } : undefined;
-  return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, aheadRookieDeals, injuredReserve, asksFromBidders, medicalRead, medicalReadUnderContract, lowestPrice, campRead, futuresAtSeasonEnd, trades, classesAhead, stylesFlipped, seatFuture, seatCost, marketPickSeats, durability };
+  return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, aheadRookieDeals, injuredReserve, asksFromBidders, medicalRead, medicalReadUnderContract, lowestPrice, campRead, futuresAtSeasonEnd, trades, classesAhead, stylesFlipped, seatFuture, seatCost, marketPickSeats, durability, resignBid };
 }
 
 const fromCaller = (path: string) => resolve(process.env.INIT_CWD ?? process.cwd(), path);
@@ -198,6 +203,7 @@ const market = {
   ...(args.seatFuture ? { seatFuture: args.seatFuture } : {}), ...(args.seatCost ? { seatCost: true } : {}),
   ...(args.marketPickSeats ? { marketPickSeats: true } : {}),
   ...(args.durability ? { durability: args.durability } : {}),
+  ...(args.resignBid ? { resignBid: true } : {}),
 };
 const years = runCapCheck({ seed: args.seed, file, seasons: args.seasons, onYear: print, weekOneSplit: true, ...(args.players ? { players: args.players } : {}), ...market });
 if (args.out) {

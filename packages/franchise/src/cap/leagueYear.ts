@@ -255,6 +255,17 @@ export interface LeagueYearConfig {
    * absent) for the joint tuning with the aging work.
    */
   lowestPrice?: LowestPrice;
+  /**
+   * Step 14's re-signing bids (the cap doc's "Whose men teams keep", 2026-12-05; the owner's yes of
+   * 2026-12-18): on re-signing day a team prices its offer to its own free agent as free agency prices a
+   * deal (step 12): never more than he asks, than its limit (its value of him, need counted) or than he
+   * is worth to it (the pay at which his value for money is nil, §3.1), and never less than his minimum.
+   * Without it a team offers its full value of him, and lets him go to the market without an offer when
+   * he is worth less than that to it. Either way a man worth less than his minimum to it goes to the
+   * market, its last man at a starting seat is offered its full value, and only a man worth his full
+   * value may be tagged. Built switched off (default absent or false).
+   */
+  resignBid?: boolean;
 }
 
 /** The year's config with its view ahead. */
@@ -650,21 +661,37 @@ function reSign(
         }
       }
       if (!signed && cs >= RFA_SEASONS) {
-        const v = valuePlayer(p, g, curves, minimumSalary(next, cs, config.cap), config.cap(next), config.ahead.value(team.id, p));
-        const offer = buildOffer(p, team.id, next, at, v.apy, v.years, cs, config.cap, "EXTENSION");
+        const floor = minimumSalary(next, cs, config.cap);
+        const v = valuePlayer(p, g, curves, floor, config.cap(next), config.ahead.value(team.id, p));
+        const full = buildOffer(p, team.id, next, at, v.apy, v.years, cs, config.cap, "EXTENSION");
+        // What he is worth to the team over his price, at its full value of him (step 14, §3.1).
+        const overFull = valueForMoney({ position: pos, here: gradesAt(pos), grade: g, apy: apyOf(full), floor: dealFloor(full, cs, config.cap), curve: curves.get(TAG_GROUP[pos]) });
+        // Re-signing bids (`resignBid`, switched off): the offer priced as free agency prices a deal.
+        const bid = config.resignBid === true && !lastMan;
         // A team does not keep a man worth less to it than his price (step 14, §3.1), unless he is its last
         // man at a starting seat: he goes to the market.
-        if (!lastMan && valueForMoney({ position: pos, here: gradesAt(pos), grade: g, apy: apyOf(offer), floor: dealFloor(offer, cs, config.cap), curve: curves.get(TAG_GROUP[pos]) }) < 0) continue;
+        if (!bid && !lastMan && overFull < 0) continue;
         // Step 14's small walk-away: his ask never goes below the least he will sign for (switched off, his minimum).
-        const least = lowestPrice(p, pays?.get(String(p.bio.id)) ?? 0, minimumSalary(next, cs, config.cap), config.lowestPrice);
-        const ask = Math.max(least, askingPrice(p, askValue(p, config, curves, minimumSalary(next, cs, config.cap), config.cap(next)), "VALUE", 0, minimumSalary(next, cs, config.cap), ctx.seed, ctx.season));
+        const least = lowestPrice(p, pays?.get(String(p.bio.id)) ?? 0, floor, config.lowestPrice);
+        const ask = Math.max(least, askingPrice(p, askValue(p, config, curves, floor, config.cap(next)), "VALUE", 0, floor, ctx.seed, ctx.season));
+        let offer = full;
+        if (bid) {
+          // Never more than he asks, than the team's limit (free agency's, step 12) or than he is worth to it,
+          // the pay at which his value for money is nil; a man worth less than his minimum goes to the market.
+          const most = Math.floor((apyOf(full) + overFull) / 1000) * 1000;
+          if (most < floor) continue;
+          const need = needAt(pos, kept, config.ahead.forTeam(team.id));
+          const limit = Math.max(floor, Math.round(v.apy * (MARKET.offerBase + MARKET.offerNeed * need) / 1000) * 1000);
+          offer = buildOffer(p, team.id, next, at, Math.max(floor, Math.min(ask, limit, most)), v.years, cs, config.cap, "EXTENSION");
+        }
         const worth = offerWorth(p, {
-          apy: v.apy, guaranteed: guaranteedShare(offer), winShare: winShareOf(team.id, ctx.state),
+          apy: offer === full ? v.apy : apyOf(offer), guaranteed: guaranteedShare(offer), winShare: winShareOf(team.id, ctx.state),
           starts: wouldStart(g, pos, gradesAt(pos)), ownTeam: true,
         }, ask);
         if (worth >= 1) signed = signWithRoom(offer, (b) => lastMan || secondYearFits(team.id, offer, b, config.cap, p0, undefined, true));
-        // A star who said no may be tagged at the deadline (a restricted free agent has his tenders instead).
-        if (!signed && cs > RFA_SEASONS) {
+        // A star who said no may be tagged at the deadline (a restricted free agent has his tenders instead):
+        // only one the team found worth its full value of him, as without re-signing bids.
+        if (!signed && cs > RFA_SEASONS && (lastMan || overFull >= 0)) {
           const prior = book.contracts.find((c) => String(c.player) === String(p.bio.id) && endsAfter(c, ctx.season));
           declined.push({ p, g, percentile: v.percentile, prior: prior ? capNumber(prior.years.find((y) => y.season === ctx.season) ?? prior.years.at(-1)!) : 0 });
         }
