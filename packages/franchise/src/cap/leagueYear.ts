@@ -33,7 +33,7 @@ import { marketError } from "./grades.js";
 import { DRAFT_DAYS } from "../draft/steps.js";
 import { aheadOptionsOf, aheadView, gmEvaluation, type AheadDurability, type AheadView } from "./ahead.js";
 import type { AgingOptions } from "../players/aging.js";
-import { capNumber, designatedIn, expireContract, isAfterJune1, liveIn, prorate, proration, releasePlayer, restructure, teamCapTotal, withCapHits } from "./money.js";
+import { capNumber, designatedIn, expireContract, isAfterJune1, liveIn, prorate, proration, releasePlayer, releaseRest, restructure, teamCapTotal, withCapHits } from "./money.js";
 import { BASE_CAP, CASH_FLOOR, MAX_PRORATION_YEARS, POST_JUNE_1_DESIGNATIONS, RFA_SEASONS, TAG_GROUP, type TenderLevel } from "./rules.js";
 import { ROOKIE_SCALE_2026 } from "./rookieScale2026.js";
 import { minimumContract, minimumSalary, tagContract, tagPrice, tenderPrice } from "./signings.js";
@@ -949,7 +949,8 @@ function getUnderCap(
     !roster.some((id) => String(id) === String(p.bio.id)) || (at.get(p.bio.position) ?? 0) > Math.max(1, STARTERS[p.bio.position]);
   const release = (i: number, p: PlayerState, r: ReturnType<typeof releasePlayer>) => {
     book.contracts[i] = r.contract;
-    book.dead.push(...r.charges);
+    // Every other deal he holds with the team ends with this one (a camp extension's old deal among them).
+    book.dead.push(...r.charges, ...releaseRest(book.contracts, i, ctx.day));
     book.events.push(...r.events);
     roster = roster.filter((id) => String(id) !== String(p.bio.id));
     squad = squad.filter((id) => String(id) !== String(p.bio.id));
@@ -968,6 +969,8 @@ function getUnderCap(
     // full until June 2, and the rest of his bonus lands next year instead of now.
     let designations = POST_JUNE_1_DESIGNATIONS - book.contracts.filter((c) => c.team === t.id && designatedIn(c, year)).length;
     for (const { c, i } of live()) {
+      // A deal an earlier cut ended with its man (`releaseRest`) is not cut again.
+      if (book.contracts[i]!.ended) continue;
       const p = byId.get(String(c.player));
       if (!p || ageFactorAt(config.ahead.ruleAge(t.id, p)) >= 1 || !spare(p, countAt())) continue;
       const hit = capNumber(c.years.find((y) => y.season === year)!);
@@ -1068,7 +1071,7 @@ function complianceCheck(
             if (!spare) break;
             const r = releasePlayer(book.contracts[spare.i]!, ctx.day);
             book.contracts[spare.i] = r.contract;
-            book.dead.push(...r.charges);
+            book.dead.push(...r.charges, ...releaseRest(book.contracts, spare.i, ctx.day));
             book.events.push(...r.events);
             roster = roster.filter((id) => String(id) !== String(spare.p.bio.id));
             freeAgents.push(spare.p.bio.id);
@@ -1401,7 +1404,7 @@ function freeAgency(
       if (top.cut) {
         const r = releasePlayer(book.contracts[top.cut.i]!, ctx.day);
         book.contracts[top.cut.i] = r.contract;
-        book.dead.push(...r.charges);
+        book.dead.push(...r.charges, ...releaseRest(book.contracts, top.cut.i, ctx.day));
         book.events.push(...r.events);
         released.push(top.cut.p.bio.id);
         const gone = String(top.cut.p.bio.id);

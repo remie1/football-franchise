@@ -5,7 +5,7 @@
  * (`cap/signings.ts`); this file only decides who signs what, when.
  */
 import type { CalendarStamp, DeadMoneyCharge, FranchiseEvent, LeagueRules, PlayerContract, PlayerId, PlayerState, TeamId } from "@ff/contracts";
-import { isAfterJune1, releasePlayer, transactionYear, withCapHits } from "../cap/money.js";
+import { isAfterJune1, releasePlayer, releaseRest, transactionYear, withCapHits } from "../cap/money.js";
 import { minimumContract, rookieContract, signPracticeSquad } from "../cap/signings.js";
 
 /** The cap in a season. Default: flat at the rules' cap (pass ADR-085's forecast to grow it). */
@@ -57,8 +57,8 @@ export function liveContract(book: readonly PlayerContract[], player: PlayerId, 
   return i < 0 ? undefined : book[i];
 }
 
-function liveIndex(book: readonly PlayerContract[], player: PlayerId, at?: CalendarStamp): number {
-  const open = (c: PlayerContract) => String(c.player) === String(player) && !c.ended;
+function liveIndex(book: readonly PlayerContract[], player: PlayerId, at?: CalendarStamp, team?: TeamId): number {
+  const open = (c: PlayerContract) => String(c.player) === String(player) && !c.ended && (team === undefined || c.team === team);
   if (at) {
     const year = transactionYear(at);
     const i = book.findIndex((c) => open(c) && c.years.some((y) => y.season === year));
@@ -74,25 +74,18 @@ export function endSquadDeal(book: PlayerContract[], player: PlayerId, at: Calen
 }
 
 /**
- * Cut a player: his deal ends and its unpaid bonus and guarantees become the team's dead money
- * (ADR-085 K3). A player with no deal on the book costs nothing.
+ * Cut a player: his deal with the team ends and its unpaid bonus and guarantees become the team's dead
+ * money (ADR-085 K3), and so does every other deal he holds with it (`releaseRest`: an extension not
+ * started yet, the old deal a camp extension took over): a cut man carries no deal with the team that
+ * let him go. The deal is the team's own, never another team's. A player with no deal with the team on
+ * the book costs nothing.
  */
 export function release(book: PlayerContract[], dead: DeadMoneyCharge[], player: PlayerId, team: TeamId, at: CalendarStamp): FranchiseEvent[] {
-  const i = liveIndex(book, player, at);
+  const i = liveIndex(book, player, at, team);
   if (i < 0) return [{ type: "PLAYER_RELEASED", payload: { player, team, postJune1: isAfterJune1(at) } }];
   const r = releasePlayer(book[i]!, at);
   book[i] = r.contract;
-  dead.push(...r.charges);
-  // A deal with the same team that has not started yet (an extension) ends with him: a cut man
-  // carries no deal with the team that let him go.
-  const year = transactionYear(at);
-  for (let j = 0; j < book.length; j++) {
-    const c = book[j]!;
-    if (j === i || c.ended || String(c.player) !== String(player) || c.team !== team || !c.years.some((y) => y.season > year)) continue;
-    const later = releasePlayer(c, at);
-    book[j] = later.contract;
-    dead.push(...later.charges);
-  }
+  dead.push(...r.charges, ...releaseRest(book, i, at));
   return r.events;
 }
 
