@@ -704,6 +704,8 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
       unfilled: (team, available, ps) => unfilledPosition(rated, team, available, ps),
       // ADR-087 §12.1: the aging options, only when given (absent, the steps are as before).
       ...agingOf(input.players),
+      // ADR-097 step 1: the weekly snap plan, computed and kept (nothing reads it); only when asked.
+      ...(input.players?.snapSharing === true ? { snapSharing: true } : {}),
       // Step 14's record sight reads each man's injury record, which the steps keep only when asked.
       ...(input.durability === "record" && input.players?.injuries === true ? { keepInjuryRecord: true } : {}),
     },
