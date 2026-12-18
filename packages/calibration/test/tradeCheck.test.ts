@@ -172,6 +172,8 @@ describe("what a line counts", () => {
     expect(c.draftDaysWithFuture).toBe(0);
     expect(c.swaps).toBe(1);
     expect(c.oneManForPicks).toBe(1);
+    // The deadline deal: b1 for C's picks, every pick to his old team.
+    expect(c.oneManForPicksAlone).toBe(1);
   });
 
   it("joins first-round picks traded in the spring to the men taken with them", () => {

@@ -51,6 +51,12 @@ export const REAL_TRADES = {
   swaps: { mean: 7.3, min: 4, max: 12 },
   /** One man one way, with picks in the trade (either way). */
   oneManForPicks: { mean: 44.0, min: 17, max: 54 },
+  /**
+   * Of those, every pick to his old team (one man for picks alone), and the rest (a pick back the other
+   * way, or picks sent with him): recounted 2026-12-18 from the same file.
+   */
+  oneManForPicksAlone: { mean: 26.4, min: 13, max: 36 },
+  oneManPicksOtherWays: { mean: 17.6, min: 4, max: 25 },
   /** First-round picks of the coming draft traded from the new league year to the draft. */
   firstRoundMoved: { mean: 10.7, min: 5, max: 16 },
   /** Of those, the ones used on a quarterback. */
@@ -125,6 +131,7 @@ export interface SeasonCounts {
   readonly draftDaysWithFuture: number;
   readonly swaps: number;
   readonly oneManForPicks: number;
+  readonly oneManForPicksAlone: number;
   readonly firstRoundMoved: number;
   readonly quarterbackTradeUps: number;
   readonly calls: number;
@@ -167,6 +174,7 @@ export function seasonCounts(l: TradeSeasonLine): SeasonCounts {
     all: l.deals.length, withPlayer: l.deals.filter(withPlayer).length, withPlayerBy: byWindow,
     draftDays, draftDaysByRounds: rounds, draftDaysWithFuture: withFuture,
     swaps: l.deals.filter(isSwap).length, oneManForPicks: l.deals.filter(isOneManAndPicks).length,
+    oneManForPicksAlone: l.deals.filter(isOneManForPicks).length,
     firstRoundMoved: r1.size, quarterbackTradeUps,
     calls: l.calls, voided: l.voided, ended: l.ended, pickDrafts,
   };
@@ -387,6 +395,8 @@ export function gradeTradeCheck(input: GradeInput): TradeGrade {
     measure("  with a later draft's pick", per((c) => c.draftDaysWithFuture), REAL_TRADES.draftDaysWithFuture),
     measure("player swaps (each side sends a man)", per((c) => c.swaps), REAL_TRADES.swaps),
     measure("one man and picks", per((c) => c.oneManForPicks), REAL_TRADES.oneManForPicks),
+    measure("  one man for picks alone", per((c) => c.oneManForPicksAlone), REAL_TRADES.oneManForPicksAlone),
+    measure("  picks the other way too, or with him", per((c) => c.oneManForPicks - c.oneManForPicksAlone), REAL_TRADES.oneManPicksOtherWays),
     measure("first-round picks traded before the draft", per((c) => c.firstRoundMoved), REAL_TRADES.firstRoundMoved),
     measure("  then used on a quarterback", per((c) => c.quarterbackTradeUps), REAL_TRADES.quarterbackTradeUps),
   ];
