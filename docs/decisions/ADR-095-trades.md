@@ -217,7 +217,8 @@ objective curves and the team's course.
   every pick in its draft. Real spread, COUNTED from nflverse `draft_picks.csv` 2000-2016 (career
   `w_av` summed by class): whole classes sd 6.1% of the mean (best 2006, 26% above the worst, 2009);
   first rounds sd 12.6% (2001's 63% above 2013's). So A about +12%, F about -12%, first-round picks
-  about twice that (letter cutoffs CHOSEN). Regraded after each season; prospects get a year of
+  about twice that (letter cutoffs CHOSEN). Corrected 2026-12-18: most of this spread is career luck,
+  so grades and pick values read our own league's class spread (§5, "Class spread, corrected"). Regraded after each season; prospects get a year of
   college growth between grades, sized so a grade usually holds or moves one step (CHOSEN). Needs
   classes made two years early (today `makeClass` runs at OFF_DRAFT w1, `draft/steps.ts`): asked of
   the draft thread, keeping every existing draw unchanged (new forks). Position grades act only
@@ -367,6 +368,17 @@ check's `--trades`):
   Stand-in league, cap check with trades, three seasons on two seeds: 58 to 97 trades a year with
   classes made early, 60 to 88 without (draft day included); two seasons on one seed, draft-day trades
   25 against 32 without.
+- Class spread, corrected (2026-12-18, the draft thread's check). Most of the real spread above is career
+  luck, not class strength: with the men shuffled among classes within each pick slot, the real first
+  round still varies 11.3% (1994-2016: 11.5% real, 11.6% shuffled). A class's own strength varies about
+  0-6% in the first round (upper bound about 9-12%) and about 2% whole (upper about 5%). Ours, before the
+  draft and so with no career luck, varies 7.1% whole and 6.0% in the first round with growth off, mostly
+  the class maker's year wobble (without it 3.3% and 3.7%): our classes vary more than real ones, and the
+  owner chose to keep the wobble as it is (the draft thread's card, 2026-12-18 12:56Z). The trade code
+  reads our own league's spread throughout: a class's
+  letter is in units of our classes' own spread (`classGrade(strength, sd)`, sd from `classNorm`), and
+  one class number moves every pick alike (`classMultiplier` no longer doubles first-round picks; the
+  market reads the two-number path, first round and whole class, so play is unchanged).
 
 ## 6. The physical (Q5 a, P1 yes, P2 yes)
 
@@ -400,15 +412,46 @@ check's `--trades`):
 
 ## 8. The user's seat
 
-Trade decisions carry authority `GM` (Iron Rule 6). When the user holds the GM seat, computer GMs
-call him and he answers or calls them; the computer head coach lobbies him (ADR-094 §5). When the
-user holds only the coach seat, his computer GM trades and the user argues the stance. Text first;
-the trade screen comes with the UI phase.
+Trade decisions carry authority `GM` (Iron Rule 6). Owner's answers to step 6's questions, 2026-12-18
+12:25Z: 1 a, 2 a, 3 a, 4 b.
+
+- **Same rules (1 a).** The computer side weighs the user's proposals exactly as it weighs another
+  computer team's (§3, §4, its GM's biases and style), and the league checks them the same way (both
+  caps this year and next, the no-trade clause, picks held in tradeable drafts, enough men left to field
+  a lineup). Its counters change picks only, as in step 5a: 30% over even, then 10%, then even. It ends
+  the talk after seven offers in all.
+- **GM patience (2 a).** An offer worth less than 60% of what it asks ends the talk: the GM hangs up.
+  Three of those with one team in four weeks and its GM takes none of the user's calls, and makes none,
+  for two weeks from the last. Each deal done with a team in the last eight weeks makes its GM a quarter
+  likelier to ring the user, up to twice. All sizes CHOSEN.
+- **Offers expire (3 a).** An offer or a price to the user stands three days, then lapses. The deadline
+  closes the window behind every open talk, so on deadline day they end that day.
+- **The GM's seat.** Computer GMs ring the user from the market's calls (step 5a): about one of the
+  user's men or one of theirs, which way they lean, and, as often as each GM's `tradeStyle` says (an
+  open key on his ratings, center 50, sd 20, CHOSEN), with a full offer and reasons in plain words,
+  never numbers. At most six such calls wait on the user at once, one a team. The user rings any team to
+  ask its price for men or picks, or with a full offer, and answers each talk: accept, counter, ask the
+  price, or decline. An agreed deal goes to the physicals (§6): a computer team that fails a man voids
+  it (cold feet allowed); its concern takes 15% off him and it asks for new terms or voids; the user's
+  own staff's concern is the user's to weigh.
+- **The coach's seat alone (4 b).** The team's computer GM trades as any GM does, but brings each
+  agreed deal to the user before it is made: approve it, or veto it, which costs a point of the GM's
+  view of the user (ADR-084's `OVERRULED_GM`, within its weekly cap). One held deal with a team at a
+  time; a held deal lapses after three days like any offer. This replaces "the user argues the stance"
+  (the weekly argument of ADR-094 still runs).
+- **Not yet.** The user's team makes no draft-day trades, in either seat, until the draft-day screen
+  (the computer teams trade around it); conditional picks; the head coach lobbying the user about one
+  trade (ADR-094 §5's weekly argument stands in); the news of talks that end (X6).
+
+Text first; the trade screen comes with the UI phase.
 
 ## 9. Saves
 
 Open talks, pending physicals and leaked findings are saved (X4), so a save made mid-talk reloads the
-same talk.
+same talk. Step 6a keeps the talks with the user's team in `LeaguePeople.trades`, saved as
+`world.trades`: open ones, and ended or finished ones for eight weeks, which is each GM's memory of the
+user (Q2 a). Who ended a talk and why needs X6 (§11). Until it is made, an ended talk is saved as ended
+without that, so the memory of lowballs starts afresh on load, while deals done still count.
 
 ## 10. Build order
 
@@ -446,7 +489,15 @@ same talk.
    and the physical (§5). **5b built** 2026-12-18 with the same switch: the draft buzz, trading up on
    draft day and the quarterback ransom (§5). **5c built** 2026-12-18: class grades on the classes the
    draft makes two years early (ADR-086 §14) and each GM's landing reads (§5).
-6. The user's talks (text).
+6. The user's talks (text). **6a built** 2026-12-18, used only when `trades.user` names the user's team
+   and seat (§8): `trades/book.ts` (the book, the GMs' patience, the save mapping), `trades/talks.ts`
+   (the desk, `tradeDesk` with `call`, `answer` and `talks`; `openToUser`, `holdForCoach`,
+   `talkUpkeep`), `trades/steps.ts` (the day steps, moved out of `market.ts`, with the talks' daily
+   upkeep), and in `market.ts` deals of any shape, players and picks either way (`executeDeal`), and
+   the hooks to the user. With no user every number is as before (cap check with trades and classes
+   made early, two seeds, two seasons each: the same output). 6b (the game host's Trades view and
+   commands, a contracts petition) and 6c (the text screen) wait until the host runs a full league year
+   (today it plays the games only).
 7. The many-season check against the counted figures above.
 8. News, rumors, fan demands (`narrative`).
 
@@ -459,18 +510,23 @@ same talk.
 - **X3** `PlayerContract.noTradeClause?: boolean`.
 - **X4** Save: open talks, pending physicals, leaked findings.
 
-Open keys with no edit: `pickCurve`, `futurePickDiscount`, `frontOfficeStyle` on a GM's ratings; ledger moves as free strings.
+Open keys with no edit: `pickCurve`, `futurePickDiscount`, `frontOfficeStyle`, `tradeStyle` (step 6a) on a GM's ratings; ledger moves as free strings.
 
 - **X5 (proposed 2026-12-16; owner's typed yes 2026-12-18 01:08Z, "Yes, make contracts edit X5"; made):**
   a draft-buzz news item, so trades and the news read one story of the coming draft: event
   `DRAFT_BUZZ { draft, prospects: { player, position, from, to }[], needs: { team, positions }[] }`,
   the prospects seen as early picks with their projected range of overall picks, and the teams seen to
   need a position. A public read, not the truth. Needed by the quarterback ransom (§4c), step 5b.
+- **X6 (proposed 2026-12-18 12:40Z; waits for the owner's typed yes):** how a talk ended, so the GMs'
+  patience survives a save and the news can tell it: `TradeTalk.ended?: { by?: TeamId; reason:
+  "NO_DEAL" | "LOWBALL" | "EXPIRED" | "WINDOW_CLOSED" | "VETOED" | "VOIDED"; at: CalendarStamp }` and
+  an event `TRADE_TALKS_ENDED { talk, teams, by?, reason }`. It also answers §12's later item.
 
 ## 12. Open questions and later items
 
 - **Later (owner, 2026-11-07 15:41Z):** a news event for talks that end without a deal (both walk
-  away, or the window closes). Not in X1; a small contracts petition when the news needs it.
+  away, or the window closes). Not in X1; a small contracts petition when the news needs it. Proposed
+  as X6 (§11), 2026-12-18.
 
 
 None. W was ruled by the owner 2026-11-07 15:14Z: the newest draft opens when the draft starts (§4b).

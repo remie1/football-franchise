@@ -43,6 +43,7 @@ import { draftOrder, draftPicks, settleConditions } from "./order.js";
 import { placeSeasonEnding, reserveSeasonEnd, reserveWeek } from "./reserve.js";
 import { campViews, type CampRead } from "./campRead.js";
 import { teamsPlayingNextWeek, type PlayerStepsConfig } from "../players/steps.js";
+import { bookFromSave } from "../trades/book.js";
 
 export const DRAFT_DAYS = {
   order: { phase: "OFF_EVAL", week: 1, day: 1 },
@@ -440,6 +441,8 @@ export function peopleFromSave(save: SaveFile): LeaguePeople {
   const waiverOrder = state?.bracket?.champion !== undefined
     ? draftOrder(state, save.worldSeed).map((r) => r.team)
     : waiverOrderFrom(w.draft?.picks ?? [], save.calendar.season);
+  // ADR-095 step 6a: the talks with the user's team (X4's `world.trades`).
+  const trades = bookFromSave(w.trades);
   return {
     teams: w.teams,
     players: w.players,
@@ -452,5 +455,6 @@ export function peopleFromSave(save: SaveFile): LeaguePeople {
     ...(w.draft?.freeAgentMoves.length ? { freeAgentMoves: w.draft.freeAgentMoves } : {}),
     ...(w.staff.length > 0 ? { staff: w.staff } : {}),
     ...(waiverOrder.length > 0 ? { waiverOrder } : {}),
+    ...(trades ? { trades } : {}),
   };
 }

@@ -47,7 +47,8 @@ import { seedPastInjuries } from "../players/injuries.js";
 import { staffSteps, type StaffStepsConfig } from "../staff/steps.js";
 import { meetingSteps, type MeetingStepsConfig } from "../meeting/steps.js";
 import { leagueYearSteps, type LeagueYearConfig } from "../cap/leagueYear.js";
-import { tradeSteps, type TradeStepsConfig } from "../trades/market.js";
+import type { TradeStepsConfig } from "../trades/market.js";
+import { tradeSteps } from "../trades/steps.js";
 import { draftDayTrades } from "../trades/draftDay.js";
 import { aheadOptionsOf, aheadView, type AheadDurability } from "../cap/ahead.js";
 import { agingSwitches, type AgingOptions } from "../players/aging.js";
@@ -142,7 +143,9 @@ export interface RunSeasonInput {
   /**
    * ADR-095 step 5a: the computer teams' trade market through the year (`tradeSteps`), after the league
    * year's steps and before the draft's. Off when absent. It judges by the league year's view ahead when
-   * the walk shares one.
+   * the walk shares one. With `trades.user` (step 6a), the user's team is the user's: the computer GMs
+   * ring the user (GM's seat) or the team's computer GM holds each agreed deal for the user's yes
+   * (coach's seat), the talks kept in `people.trades`; the user's team makes no draft-day trades yet.
    */
   trades?: TradeStepsConfig;
   /**
@@ -327,6 +330,7 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
       onTheClock: (ctx) => draftDayTrades({
         rate: draftConfig.rate, rounds: ctx.rules.draft?.rounds ?? 7,
         ...(draftConfig.classesAhead ? { makeClass: draftConfig.makeClass } : {}),
+        ...(input.trades?.user ? { user: input.trades.user } : {}),
       }, ctx.seed, ctx.state, ctx.dayStart?.staff ?? input.people?.staff),
     } : draftConfig) : []),
     ...(input.mood ? moodSteps(input.mood) : []),
