@@ -85,8 +85,9 @@ import type {
   StepUpSizingTunables,
   Tunables,
 } from "../src/tunables.js";
-import { BEAT_CLOCK_WITH_WINDOW } from "./pocketTunables.js";
-import { restampS5 } from "./step5Fixtures.js";
+import { BEAT_CLOCK_WITH_WINDOW, S3L_TUNABLES } from "./pocketTunables.js";
+import { CONTACT_FILED, MOTION_FILED, withStep4 } from "./step4Fixtures.js";
+import { CLEAN_POCKET_FILED, restampS5, withCleanPocket } from "./step5Fixtures.js";
 import { GRANTED_S6, OUTS_FILED, S6L_TUNABLES, S6S_TUNABLES, S6_TUNABLES, withOuts } from "./step6Fixtures.js";
 
 /** An `appealFrom` spec: `base`, each `[attr, divisor]` term, then `perUrgencyStep` times the urgency. */
@@ -592,3 +593,17 @@ export const ALL_OFF_S7L_TUNABLES: Tunables = withStep7(S7LW_TUNABLES, { sight: 
 export function playS7L(state: MatchGameState, calls: PlayCalls, seed: string, tunables: Tunables): Step7Play {
   return playS7(state, calls, seed, tunables, GRANTED_S7_L);
 }
+
+/**
+ * H0's tree on shape L (the s3 bundle on the gradual clock with both step-4 blocks, the clean-pocket block and the
+ * filed outs block), restamped `pocket-1.s7`: the free-run block and the late block play. Needs the snap picture.
+ */
+export const S7L_TUNABLES: Tunables = restampS5(
+  withOuts(withCleanPocket(restampS5(withStep4(restampS5(S3L_TUNABLES, "fnv1a:7e000007", "pocket-1.s4"), { contact: CONTACT_FILED, motion: MOTION_FILED }), "fnv1a:7f5a0004"), CLEAN_POCKET_FILED), OUTS_FILED),
+  "fnv1a:7f700004",
+  "pocket-1.s7",
+);
+/** J0's sight block on H0's tree on shape L (needs the picture). */
+export const J0LH_TUNABLES: Tunables = withStep7(withOuts(S7L_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED });
+/** JF on H0's tree on shape L (needs the picture). */
+export const JFLH_TUNABLES: Tunables = withStep7(J0LH_TUNABLES, { feel: FEEL_FILED });
