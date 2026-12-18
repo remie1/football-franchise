@@ -20,7 +20,7 @@
  */
 import {
   compareStamps, type CalendarStamp, type FranchiseEvent, type LeagueRules, type MedicalFinding, type PendingPhysical,
-  type SaveFile, type TeamId, type TradeId, type TradeTalk,
+  type SaveFile, type TeamId, type TradeId, type TradeTalk, type TradeTalkEndReason,
 } from "@ff/contracts";
 import { nextDay } from "../calendar/clock.js";
 import type { LeaguePeople } from "../season/people.js";
@@ -52,11 +52,11 @@ export const USER_TALKS = {
   openCalls: 6,
 } as const;
 
-/** How a talk ended (X6, proposed): no deal, a lowball, ran out of time, the window closed, the coach's veto, a voiding physical. */
-export type TalkEndReason = "NO_DEAL" | "LOWBALL" | "EXPIRED" | "WINDOW_CLOSED" | "VETOED" | "VOIDED";
+/** How a talk ended (X6): no deal, a lowball, ran out of time, the window closed, the coach's veto, a voiding physical. */
+export type TalkEndReason = TradeTalkEndReason;
 
-/** A talk in the book, with how it ended once it has. */
-export type TalkRecord = TradeTalk & { ended?: { by?: TeamId; reason: TalkEndReason; at: CalendarStamp } };
+/** A talk in the book, with how it ended once it has (X6's `TradeTalk.ended`). */
+export type TalkRecord = TradeTalk;
 
 /** The book (X4's `world.trades` shape). */
 export interface TradeBook {
@@ -115,12 +115,13 @@ export function endTalk(
   return putTalk({ ...book, physicals: book.physicals.filter((p) => p.talk !== talk.id) }, ended);
 }
 
-/**
- * The news that a talk ended (X6's `TRADE_TALKS_ENDED`, proposed; none until it is made). Kept apart so
- * the one place that tells it changes when the event exists.
- */
-export function talkEndedEvents(_t: TalkRecord): FranchiseEvent[] {
-  return [];
+/** The news that a talk ended (X6's `TRADE_TALKS_ENDED`), the same end as the talk's `ended`. */
+export function talkEndedEvents(t: TalkRecord): FranchiseEvent[] {
+  if (!t.ended) return [];
+  return [{
+    type: "TRADE_TALKS_ENDED",
+    payload: { talk: t.id, teams: t.teams, reason: t.ended.reason, ...(t.ended.by !== undefined ? { by: t.ended.by } : {}) },
+  }];
 }
 
 /** A GM's memory of the user: lowball endings in the lookback, the day he takes the user's calls again, deals done lately. */
@@ -155,16 +156,11 @@ export function pruneBook(book: TradeBook, at: CalendarStamp, rules: LeagueRules
 }
 
 /**
- * The book as the save keeps it (X4's `world.trades`). Until contracts edit X6 gives a talk its typed
- * `ended`, how a talk ended is not saved: an ended talk is kept as ended, so a GM's memory of the user's
- * lowballs starts afresh on load, while open talks, deals done, physicals and findings carry on.
+ * The book as the save keeps it (X4's `world.trades`), every talk with how it ended (X6), so each GM's
+ * memory of the user carries on after a load.
  */
 export function bookForSave(book: TradeBook): NonNullable<SaveFile["world"]["trades"]> {
-  return {
-    talks: book.talks.map(({ ended: _ended, ...talk }) => talk),
-    physicals: [...book.physicals],
-    findings: [...book.findings],
-  };
+  return { talks: [...book.talks], physicals: [...book.physicals], findings: [...book.findings] };
 }
 
 /** The book a loaded save carries on with (X4's `world.trades`). */

@@ -53,7 +53,7 @@ export function tradeSteps(config: TradeStepsConfig): DayStep[] {
       const hooks: Pick<MarketContext, "toUser" | "holdForCoach"> = user
         ? user.gm
           ? { toUser: (call, r, events) => openToUser(c, user, call, r, events) }
-          : { holdForCoach: (deal) => holdForCoach(c, user, deal) }
+          : { holdForCoach: (deal, events) => holdForCoach(c, user, deal, events) }
         : {};
       const c = marketContext(config, ahead, classRead, people, { at: ctx.day, season: ctx.season, seed: ctx.seed, rules: ctx.rules, state: ctx.state }, hooks);
       const events = marketDay(c, rng, calls);

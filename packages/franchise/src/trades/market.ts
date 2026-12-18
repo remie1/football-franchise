@@ -23,7 +23,7 @@ import {
   compareStamps, tradeId, DEFAULT_LEAGUE_RULES,
   type CalendarStamp, type DeadMoneyCharge, type DraftPick, type FranchiseEvent, type LeagueRules, type PhysicalResult,
   type PlayerContract, type PlayerId, type PlayerState, type Rng, type SeasonState, type StaffState, type Team, type TeamId,
-  type TradeDirection, type TradeId, type TradePiece, type TradeReason,
+  type TradeDirection, type TradeId, type TradePiece, type TradeReason, type TradeTalkEndReason,
 } from "@ff/contracts";
 import { gmEvaluation, gmOf, type AheadView } from "../cap/ahead.js";
 import { teamGrade, adjustedCap, type CapForSeason } from "../cap/leagueYear.js";
@@ -629,8 +629,11 @@ function call(caller: Team, c: Ctx, rng: Rng, n: number, events: FranchiseEvent[
   };
   const about: TradePiece[] = [{ kind: "PLAYER", player: found.player.bio.id, from: found.holder.id, to: found.buyer.id }];
   events.push({ type: "TRADE_CALL", payload: { talk: id, from: caller.id, to: other.id, direction, about } });
+  // X6: a talk that ends with no trade is told, by the team that ended it when one did.
+  const ended = (reason: TradeTalkEndReason, by?: TeamId) =>
+    events.push({ type: "TRADE_TALKS_ENDED", payload: { talk: id, teams: [caller.id, other.id], reason, ...(by !== undefined ? { by } : {}) } });
   const deal = negotiate(t, c, events);
-  if (!deal) return;
+  if (!deal) { ended("NO_DEAL"); return; }
   let { pkg } = deal;
   let pieces = piecesOf(t, pkg, deal.payer, deal.receiver);
   events.push({ type: "TRADE_AGREED", payload: { talk: id, pieces } });
@@ -641,10 +644,12 @@ function call(caller: Team, c: Ctx, rng: Rng, n: number, events: FranchiseEvent[
   events.push({ type: "TRADE_PHYSICAL", payload: { talk: id, player: found.player.bio.id, examiningTeam: found.buyer.id, result } });
   if (result === "FAIL") {
     events.push({ type: "TRADE_VOIDED", payload: { talk: id, by: found.buyer.id, reason: "FAILED_PHYSICAL", pretext: false } });
+    ended("VOIDED", found.buyer.id);
     return;
   }
   if (result === "CLEAN" && rng.next() < COLD_FEET) {
     events.push({ type: "TRADE_VOIDED", payload: { talk: id, by: found.buyer.id, reason: "FAILED_PHYSICAL", pretext: true } });
+    ended("VOIDED", found.buyer.id);
     return;
   }
   if (result === "CONCERN") {
@@ -657,7 +662,9 @@ function call(caller: Team, c: Ctx, rng: Rng, n: number, events: FranchiseEvent[
         ? packages(t.buyer, t.holder, c).filter((p) => p.payerCost <= want && p.receiverWorth >= Math.max(0, t.keep)).pop()
         : undefined;
       if (!lower) {
-        events.push({ type: "TRADE_VOIDED", payload: { talk: id, by: buyerPays ? found.holder.id : found.buyer.id, reason: buyerPays ? "ADJUSTMENT_REFUSED" : "PHYSICAL_CONCERN", pretext: false } });
+        const by = buyerPays ? found.holder.id : found.buyer.id;
+        events.push({ type: "TRADE_VOIDED", payload: { talk: id, by, reason: buyerPays ? "ADJUSTMENT_REFUSED" : "PHYSICAL_CONCERN", pretext: false } });
+        ended("VOIDED", by);
         return;
       }
       pkg = lower;
@@ -667,12 +674,13 @@ function call(caller: Team, c: Ctx, rng: Rng, n: number, events: FranchiseEvent[
   }
   // Step 6a (owner, Q4 b): the user's computer GM brings the deal to the user to approve before it is made.
   if (c.user && !c.user.gm && (found.holder.id === c.user.team || found.buyer.id === c.user.team) && c.holdForCoach) {
-    if (!dealFits(pieces, c)) return;
+    if (!dealFits(pieces, c)) { ended("NO_DEAL"); return; }
     if (c.holdForCoach({ talk: id, caller, other, direction, about, pieces, agreedBy: deal.receiver.team.id }, events)) return;
   }
   const trial: FranchiseEvent[] = [];
   if (!executeDeal(pieces, id, c, trial)) {
     // Over a cap: the league would refuse it. The talk ends.
+    ended("NO_DEAL");
     return;
   }
   events.push(...trial);

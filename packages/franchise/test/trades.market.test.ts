@@ -120,6 +120,19 @@ describe("the computer market in a season's walk", () => {
     }
   });
 
+  it("every call ends in a trade or is told as ended with no trade (X6)", () => {
+    const executed = new Set(of("TRADE_EXECUTED").map((e) => e.payload.talk));
+    const ended = new Map(of("TRADE_TALKS_ENDED").map((e) => [e.payload.talk, e.payload]));
+    expect(ended.size).toBeGreaterThan(0);
+    for (const c of of("TRADE_CALL")) {
+      const talk = c.payload.talk;
+      expect(executed.has(talk) !== ended.has(talk)).toBe(true);
+      if (ended.has(talk)) expect(ended.get(talk)!.teams).toEqual([c.payload.from, c.payload.to]);
+    }
+    // A voided trade is told ended by the team that called it off.
+    for (const v of of("TRADE_VOIDED")) expect(ended.get(v.payload.talk)).toMatchObject({ reason: "VOIDED", by: v.payload.by });
+  });
+
   it("a traded man is on exactly one roster, his new team's, on a live deal with it", () => {
     for (const e of of("TRADE_EXECUTED")) {
       for (const piece of e.payload.pieces ?? []) {
