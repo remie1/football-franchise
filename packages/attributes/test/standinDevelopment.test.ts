@@ -45,9 +45,11 @@ const pinFile = (f: LeagueFileLike, now: string, old: string): void => {
  * its officials block (ADR-088's, commit e23bf69, with its estimated deals rebuilt by
  * `standin-contracts` on 2026-11-07: 301 deals, nothing else), by its sha256: only a new snapshot
  * of the league, or a refresh of its contracts, may change this.
+ * 2026-12-17 (owner's card): `standin-contracts` typed the practice-squad men's deals PRACTICE_SQUAD for the
+ * file's season and gave the 46 with none the CBA's squad pay (ADR-088 R4), so every pin below moved with it.
  */
-const OLD_FILE_BEFORE_RECORDS_SHA256 = "ffdd05762bae1b197794cb0099c8c0dd8f37a1767bd93034549bf001f7a4ea96";
-const FILE_BEFORE_RECORDS_SHA256 = "cd9a74f37571118561d092265471f44ced3a0431101bcd7850be7fb0949f55fc";
+const OLD_FILE_BEFORE_RECORDS_SHA256 = "febf76f6c95970de21a260be77c0abfe5e20a81b96ae5e2f65c0746c826d5316";
+const FILE_BEFORE_RECORDS_SHA256 = "10b8e5691ee7f12c71dc75bde36085b143473d3753d0dfbeb73aed77bd5d2c61";
 /**
  * The committed league file at `standin-development/1`, before ADR-087 AB2 added the fade shifts, by
  * its sha256: AB2's data diff is the shifts alone. Rebased onto 2241964 (main at 24a79aa), the /1
@@ -55,15 +57,15 @@ const FILE_BEFORE_RECORDS_SHA256 = "cd9a74f37571118561d092265471f44ced3a0431101b
  * the officiating block (#78). So the pin moved from a7a6a66's bb55709a… to main's c58c68ba…, and
  * the file was regenerated from main's with `standin-development`, not merged.
  */
-const OLD_FILE_AT_V1_SHA256 = "c58c68ba3b4859a4060cfd5819343189758b87928bc4c436d2a768ef27a910f3";
-const FILE_AT_V1_SHA256 = "8c9ec0bec0004aa614894482f4a2ef37979af77ae1e0a86e67571dfd597f5206";
+const OLD_FILE_AT_V1_SHA256 = "8802c112a59184216ab2ddb325ea45f9dbb66d77e664ef41dad40317f3aad874";
+const FILE_AT_V1_SHA256 = "7dbeb57b457ba70b2768c7b139ed023c024eed471f6270b254979f7dd5c8751c";
 /**
  * The committed league file at `standin-development/2`, before ADR-087 AB7's custody run puts in its
  * `pastInjuries` block (MEASURED at aging-m7, 9b13f88): taking AB7's additions off (`withoutPastInjuries`)
  * gives these bytes back, before and after that run.
  */
-const OLD_FILE_AT_V2_SHA256 = "e9852a70facb1c20cfdb951fc09f9706cd515ebde2eda1dde588aef5387c0608";
-const FILE_AT_V2_SHA256 = "e4ae6377fa7ebb552a82505d703dda67e050b9993ec624689f11ff954327c5f7";
+const OLD_FILE_AT_V2_SHA256 = "4321970d45e01dcb992b74d7df268f41ad551e3a850c53e12a780a614833a50c";
+const FILE_AT_V2_SHA256 = "7449da90a7732c82b172f0ebc33404bae169b71ae79adfe357e4cd09d8860dfd";
 /** The file without AB7's additions (`withoutPastInjuries`): the `/2` file, before and after the custody run. */
 const atV2 = (): LeagueFileLike => withoutPastInjuries(JSON.parse(text) as LeagueFileLike);
 

@@ -72,14 +72,46 @@ export interface StandInContractYear extends ContractYear {
   readonly voidYear?: boolean;
 }
 
-/** ADR-085 K2, proposed (kind only). */
+/** ADR-085 K2 (kind only). */
 export interface StandInContract extends PlayerContract {
   readonly years: StandInContractYear[];
-  readonly kind?: "ROOKIE" | "VETERAN";
+  readonly kind?: "ROOKIE" | "VETERAN" | "PRACTICE_SQUAD";
 }
 
-/** How sure each copy is: "copied" from the year-by-year history, "estimated" at the deal's yearly average. */
-export type ContractSource = "copied" | "estimated";
+/**
+ * How sure each copy is: "copied" from the year-by-year history, "estimated" at the deal's yearly
+ * average, "squad-pay" for a practice-squad player OverTheCap has no deal for, paid the CBA's squad
+ * pay for his credited seasons (`squadPayDeal`).
+ */
+export type ContractSource = "copied" | "estimated" | "squad-pay";
+
+/**
+ * The 2026 practice-squad pay (CBA Art. 33, REPORTED; the same figures as franchise's cap rules,
+ * which this package may not import): weekly pay for players with at most two credited seasons, the
+ * floor for the rest, over 18 weeks.
+ */
+export const SQUAD_PAY_2026 = { young: 13_750, veteran: 18_350, youngMaxSeasons: 2, weeks: 18 } as const;
+
+/**
+ * A practice-squad player's deal as the file holds it (owner's card, 2026-12-17): the real deal OverTheCap
+ * lists, typed PRACTICE_SQUAD and cut to the file's season, since the game's squad deals run one season.
+ * Pay is as copied. Without it, a called-up man keeps his old deal beside his new one.
+ */
+export function asSquadDeal(c: StandInContract, season: number): StandInContract {
+  const years = c.years.filter((y) => y.season === season);
+  return { ...c, kind: "PRACTICE_SQUAD", years: years.length > 0 ? years : c.years.slice(0, 1) };
+}
+
+/** A squad deal for a practice-squad player with no deal in OverTheCap's file: the CBA's pay, one season. */
+export function squadPayDeal(player: PlayerId, team: TeamId, season: number, creditedSeasons: number): StandInContract {
+  if (season !== 2026) throw new Error(`squad pay is known for 2026 only, not ${season}`);
+  const weekly = creditedSeasons <= SQUAD_PAY_2026.youngMaxSeasons ? SQUAD_PAY_2026.young : SQUAD_PAY_2026.veteran;
+  const pay = weekly * SQUAD_PAY_2026.weeks;
+  return {
+    player, team, signedAt: signedStamp(season), kind: "PRACTICE_SQUAD",
+    years: [{ season, baseSalary: pay, signingBonusProration: 0, guarantees: { fullyGuaranteed: false }, capHit: pay }],
+  };
+}
 
 const dollars = (m: number | null | undefined): number => Math.round((m ?? 0) * 1_000_000);
 
@@ -121,6 +153,8 @@ export function buildContracts(input: {
   readonly season: number;
   readonly contracts: readonly ContractHistoryRow[];
   readonly players: ReadonlyMap<string, { readonly id: PlayerId; readonly team: TeamId; readonly code: string }>;
+  /** Stand-in id -> credited seasons, for every player on a practice squad. */
+  readonly squad?: ReadonlyMap<string, number>;
 }): { contracts: StandInContract[]; source: Record<string, ContractSource>; missing: string[] } {
   // His current deal: the active contract signed most recently.
   const deal = new Map<string, ContractHistoryRow>();
@@ -134,7 +168,13 @@ export function buildContracts(input: {
   const missing: string[] = [];
   for (const [gsis, p] of input.players) {
     const c = deal.get(gsis);
-    if (c === undefined) { missing.push(String(p.id)); continue; }
+    const squad = input.squad?.get(String(p.id));
+    if (c === undefined) {
+      if (squad === undefined) { missing.push(String(p.id)); continue; }
+      contracts.push(squadPayDeal(p.id, p.team, input.season, squad));
+      source[String(p.id)] = "squad-pay";
+      continue;
+    }
     // The last year the deal really runs; OverTheCap lists void years after it.
     const lastReal = c.year_signed !== null && c.years !== null ? c.year_signed + c.years - 1 : Infinity;
     const kind = c.draft_year !== null && c.year_signed === c.draft_year ? "ROOKIE" as const : "VETERAN" as const;
@@ -159,13 +199,11 @@ export function buildContracts(input: {
       })
       .sort((a, b) => a.season - b.season);
     const signedAt = signedStamp(c.year_signed ?? input.season);
-    if (years.length > 0) {
-      contracts.push({ player: p.id, team: p.team, years, signedAt, kind });
-      source[String(p.id)] = "copied";
-    } else {
-      contracts.push({ player: p.id, team: p.team, signedAt, kind, years: estimatedYears(c, input.season) });
-      source[String(p.id)] = "estimated";
-    }
+    const copy: StandInContract = years.length > 0
+      ? { player: p.id, team: p.team, years, signedAt, kind }
+      : { player: p.id, team: p.team, signedAt, kind, years: estimatedYears(c, input.season) };
+    contracts.push(squad === undefined ? copy : asSquadDeal(copy, input.season));
+    source[String(p.id)] = years.length > 0 ? "copied" : "estimated";
   }
   return { contracts, source, missing };
 }
@@ -186,7 +224,9 @@ export function refreshContracts(input: {
   readonly players: readonly { readonly bio: { readonly id: PlayerId }; readonly teamId?: TeamId }[];
   readonly contracts: readonly StandInContract[];
   readonly source: Readonly<Record<string, ContractSource>>;
-}): { contracts: StandInContract[]; changed: string[] } {
+  /** Stand-in id -> credited seasons, for every player on a practice squad. */
+  readonly squad?: ReadonlyMap<string, number>;
+}): { contracts: StandInContract[]; changed: string[]; source: Record<string, ContractSource>; missing: string[] } {
   const owner = new Map(input.players.flatMap((p) => (p.teamId === undefined ? [] : [[String(p.bio.id), p.teamId] as const])));
   const slot = new Map(input.teams.map((t, i) => [String(t.id), REAL_TEAM_SLOTS[i]!]));
   const built = buildContracts({
@@ -195,21 +235,35 @@ export function refreshContracts(input: {
       const team = owner.get(x.id)!;
       return [gsis, { id: playerId(x.id), team, code: slot.get(String(team))! }] as const;
     })),
+    ...(input.squad === undefined ? {} : { squad: input.squad }),
   });
   const fresh = new Map(built.contracts.map((c) => [String(c.player), c]));
+  // A copied deal must come out as the file has it, once typed as a squad deal where he is on a squad.
+  const expected = (old: StandInContract) =>
+    input.squad?.has(String(old.player)) ? asSquadDeal(old, input.season) : old;
   const unlike: string[] = [];
   const changed: string[] = [];
   const contracts = input.contracts.map((old) => {
     const id = String(old.player);
     const now = fresh.get(id);
     const same = now !== undefined && JSON.stringify(now) === JSON.stringify(old);
-    if (now === undefined || built.source[id] !== input.source[id] || (input.source[id] === "copied" && !same)) { unlike.push(id); return old; }
+    const asExpected = now !== undefined && JSON.stringify(now) === JSON.stringify(expected(old));
+    if (now === undefined || built.source[id] !== input.source[id] || (input.source[id] === "copied" && !asExpected)) { unlike.push(id); return old; }
     if (same) return old;
     changed.push(id);
     return now;
   });
+  // Deals the file lacks: only squad pay for practice-squad players OverTheCap has no deal for.
+  const had = new Set(input.contracts.map((c) => String(c.player)));
+  for (const c of built.contracts) {
+    const id = String(c.player);
+    if (had.has(id)) continue;
+    if (built.source[id] !== "squad-pay") { unlike.push(id); continue; }
+    contracts.push(c);
+    changed.push(id);
+  }
   if (unlike.length > 0) {
     throw new Error(`${unlike.length} deals come out unlike the file's (${unlike.slice(0, 3).join(", ")}...): these rows are not its snapshot's`);
   }
-  return { contracts, changed };
+  return { contracts, changed, source: built.source, missing: built.missing };
 }
