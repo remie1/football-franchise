@@ -96,13 +96,15 @@ describe("the option (§12.13)", () => {
     expect(() => abilityRules({ ...ABILITY, growth: "Curve" as never })).toThrow(RangeError);
   });
 
-  it("is D's starts and caps with every fade doubled, the floor 0.15, workouts a third and smarts snaps 0.15", () => {
+  it("is D's starts and caps with every fade doubled but strength's (from 26 at 0.6), the floor 0.15, workouts a third and smarts snaps 0.15", () => {
     const D = ABILITY_CURVES.D;
-    for (const g of ["SPEED", "QUICKNESS", "SPRING", "STRENGTH", "TECHNIQUE", "PASSING", "KICKING", "SMARTS"] as const) {
+    for (const g of ["SPEED", "QUICKNESS", "SPRING", "TECHNIQUE", "PASSING", "KICKING", "SMARTS"] as const) {
       expect(GROWTH_CURVE_SET[g].start, g).toBe(D[g].start);
       expect(GROWTH_CURVE_SET[g].cap, g).toBe(D[g].cap);
       expect(GROWTH_CURVE_SET[g].per, g).toBeCloseTo(2 * D[g].per, 10);
     }
+    // AB9 run C (§12.18): strength fades from 26 at 0.6 a year, earlier and steeper than doubled D (28, 0.412).
+    expect(GROWTH_CURVE_SET.STRENGTH).toEqual({ start: 26, per: 0.6, cap: D.STRENGTH.cap });
     expect(GROWTH_CURVE_SET.learningFloor).toBe(0.15);
     expect(GROWTH_CURVE_SET.workoutAge).toEqual([[22, 0.33], [25, 0.033], [28, 0]]);
     expect(GROWTH_CURVE_SET.smartsSnaps).toBe(0.15);
