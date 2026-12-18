@@ -199,7 +199,7 @@ const andList = (items: readonly string[]): string => (items.length <= 1 ? items
 /** The refusal's words for an arm waiting on `needed`, `missing` of them out. */
 const refusalWords = (id: string, needed: readonly Step6Petition[], missing: readonly Step6Petition[]): string =>
   `${id} is one of step 6's arms, defined in this build (ADR-089 step 6, plan §5), and waits on petitions ${andList(needed)} (${andList(needed.map((p) => SUBJECTS[p]))}): ` +
-  `its outs block is refused before any game until the owner's typed yes to each and contracts-guardian's review land their text in contracts (not yet: ${missing.join(", ")}); ` +
+  `its outs block is refused before any game until each is lifted (not yet: ${missing.join(", ")}); ` +
   "nothing plays it before step 6's gate opens (step6.ts, plan §10.3)";
 
 /** The tree an arm's recipe gives, rebuilt here from the public bundle makers (no check). */
@@ -351,7 +351,7 @@ describe("the clauses each arm reads (plan §6.1's arm-read column)", () => {
   });
 });
 
-describe("the petitions (plan §1.2): in since the lift, P21 aside (this build's flags)", () => {
+describe("the petitions (plan §1.2): all in since the lift (P21 since step 7's lift; this build's flags)", () => {
   it("step6ArmRefusal names each arm's petitions: P9 to P12 for every arm, P20 with the caught escape as contact, P21 for its unseen answer", () => {
     for (const id of STEP6_ARM_IDS) {
       const caught = CAUGHT.includes(id);
@@ -359,9 +359,11 @@ describe("the petitions (plan §1.2): in since the lift, P21 aside (this build's
       expect(step6ArmPetitions(id), id).toEqual(needed);
       const unseen: Step6Petition[] = [...needed, ...(caught ? (["P21"] as const) : [])];
       expect(step6ArmPetitions(id, UNSEEN), id).toEqual(unseen);
-      // The build's flags: nothing is missing under the seen answer, P21 under the unseen one.
+      // The build's flags: nothing is missing under either answer; P21 withheld by a test, a caught arm under the unseen one names it.
       expect(step6ArmRefusal(id), id).toBeUndefined();
-      expect(step6ArmRefusal(id, {}, UNSEEN), id).toBe(caught ? refusalWords(id, unseen, ["P21"]) : undefined);
+      expect(step6ArmRefusal(id, {}, UNSEEN), id).toBeUndefined();
+      expect(step6ArmRefusal(id, { P21: false }, UNSEEN), id).toBe(caught ? refusalWords(id, unseen, ["P21"]) : undefined);
+      expect(step6ArmRefusal(id, { P21: false }), id).toBeUndefined();
       // Withheld by a test, every needed one is named; with every petition, nothing is missing.
       expect(step6ArmRefusal(id, WITHHELD), id).toBe(refusalWords(id, needed, needed));
       expect(step6ArmRefusal(id, WITHHELD, UNSEEN), id).toBe(refusalWords(id, unseen, unseen));
@@ -383,17 +385,19 @@ describe("the petitions (plan §1.2): in since the lift, P21 aside (this build's
       expect(() => armById(d.id), d.id).toThrow(EngineRulesError);
       expect(() => armById(d.id), d.id).toThrow(`arms: ${step6HarnessOnly(d.id)}: nothing plays it`);
       expect(buildStep6Arm(d).id, d.id).toBe(d.id);
-      if (CAUGHT.includes(d.id)) expect(() => buildStep6Arm(d, UNSEEN), d.id).toThrow(`arms: ${step6ArmRefusal(d.id, {}, UNSEEN)!}: nothing plays it`);
-      else expect(buildStep6Arm(d, UNSEEN).id, d.id).toBe(d.id);
+      expect(buildStep6Arm(d, UNSEEN).id, d.id).toBe(d.id);
+      if (CAUGHT.includes(d.id)) expect(() => buildStep6Arm(d, UNSEEN, { P21: false }), d.id).toThrow(`arms: ${step6ArmRefusal(d.id, { P21: false }, UNSEEN)!}: nothing plays it`);
+      else expect(buildStep6Arm(d, UNSEEN, { P21: false }).id, d.id).toBe(d.id);
       expect(() => buildStep6Arm(d, RECOMMENDED_OUTS_OPTIONS, WITHHELD), d.id).toThrow(`arms: ${step6ArmRefusal(d.id, WITHHELD)!}: nothing plays it`);
       expect(armRefusal(d.id), d.id).toBeUndefined();
       expect(step5ArmRefusal(d.id), d.id).toBeUndefined();
     }
     expect([...step6ArmsWith().keys()]).toEqual([...STEP6_ARM_IDS]);
-    expect(() => step6ArmsWith(UNSEEN)).toThrow(`arms: ${step6ArmRefusal("H0", {}, UNSEEN)!}: nothing plays it`);
+    expect([...step6ArmsWith(UNSEEN).keys()]).toEqual([...STEP6_ARM_IDS]);
+    expect(() => step6ArmsWith(UNSEEN, { P21: false })).toThrow(`arms: ${step6ArmRefusal("H0", { P21: false }, UNSEEN)!}: nothing plays it`);
     const built = [...everyArm(), ...step5Arms()].map((a) => a.id);
     expect(built.filter((id) => (STEP6_ARM_IDS as readonly string[]).includes(id))).toEqual([]);
-    expect(ALL_ARM_IDS.slice(-35)).toEqual([...STEP6_ARM_IDS]);
+    expect(ALL_ARM_IDS.slice(85, 120)).toEqual([...STEP6_ARM_IDS]);
     expect(step6HarnessOnly("H0")).toBe("H0 is one of step 6's arms, built only by the step-6 harness under the owner's three answers as AM-13 files them (buildStep6Arm), never by armById");
   });
 
@@ -402,9 +406,10 @@ describe("the petitions (plan §1.2): in since the lift, P21 aside (this build's
       for (const d of STEP6_ARM_DEFS) {
         const tree = treeOf(d, options);
         const needed = step6ArmPetitions(d.id, options)!;
-        // The build's flags refuse a tree only on P21, which only a caught arm's unseen answer needs.
-        if (needed.includes("P21")) expect(() => checkStamp(tree, POCKET_1_S6_RULES, d.id), d.id).toThrow(/\bP21\b/);
-        else expect(() => checkStamp(tree, POCKET_1_S6_RULES, d.id), d.id).not.toThrow();
+        // The build's flags (all six in) refuse no tree; P21 withheld, only a caught arm's unseen answer is refused.
+        expect(() => checkStamp(tree, POCKET_1_S6_RULES, d.id), d.id).not.toThrow();
+        if (needed.includes("P21")) expect(() => checkStamp(tree, POCKET_1_S6_RULES, d.id, { P21: false }), d.id).toThrow(/\bP21\b/);
+        else expect(() => checkStamp(tree, POCKET_1_S6_RULES, d.id, { P21: false }), d.id).not.toThrow();
         expect(() => checkStamp(tree, POCKET_1_S6_RULES, d.id, GRANTED), d.id).not.toThrow();
         for (const p of STEP6_PETITION_NAMES) {
           const run = (): unknown => checkStamp(tree, POCKET_1_S6_RULES, d.id, { ...GRANTED, [p]: false });

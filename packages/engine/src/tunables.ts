@@ -2287,7 +2287,12 @@ export const TUNABLES = {
     /**
      * INTERPRETATION (Appendix B Pocket Awareness "+10 to sensing pressure"):
      * the trait raises the pressure counter at which the QB is forced to act,
-     * expressed as an extra half-tick of time budget.
+     * expressed as an extra half-tick of time budget. ADR-089 step 7 (plan §2.8;
+     * ruling E): wherever the sight registration's die carries the trait's +10
+     * (`pocket.sight.registration`: every look under LOOKS, `LooksRegistration.traitBonus`;
+     * the one roll under ONE_ROLL, `ONE_ROLL_TERMS.traitBonus`; each 10 as
+     * `traitBonuses.pocketAwareness` is), the term is left out, so it is counted once.
+     * FIRST_LOOK, a sight block with no registration, `legacy` and steps 1 to 6 keep it.
      */
     pressureSensing: { pocketAwarenessBudgetSeconds: 0.5 },
     /** §8.5 decision quality. */
@@ -3626,7 +3631,7 @@ export type ScrambleStart = "ZERO_GAIN_ONLY" | "EVERY_RUN";
 /**
  * ADR-089 step 6 (plan §2.3; an owner question, AM-13 `spentChecklist`, each option's reading in
  * the step-6 filing §4.4): what he does on a clean expiry with his move used or not offered and his
- * one escape spent. `HOLD` (recommended, and the owner's answer in AM-13's `ownersWord`, their
+ * one escape spent. `HOLD` (recommended, and the owner's answer in AM-13's `ownersWord`, the
  * interim at step 6, each bundle's leaf): no die, no throwaway, no CLOCK_EXPIRED, and he keeps
  * reading. `TODAYS_PATH`: no die, and today's path runs, a CLOCK_EXPIRED throwaway where the
  * throwaway rule allows one, else a hold. `SECOND_ESCAPE`: ESCAPE is offered once more, the one
@@ -3642,7 +3647,7 @@ export type SpentChecklist = "HOLD" | "TODAYS_PATH" | "SECOND_ESCAPE" | "BELOW_3
  * escape. `SEEN` (recommended, and the owner's answer in AM-13's `ownersWord`, each bundle's leaf):
  * true, as the contract states for every contact before step 7.
  * `UNSEEN_IF_UNREGISTERED`: false when the man who caught him was still in his block and unregistered
- * (ADR-089:772), which needs petition P21's doc first.
+ * (ADR-089:772), which waits on petition P21's lift.
  */
 export type CaughtSeen = "SEEN" | "UNSEEN_IF_UNREGISTERED";
 /** ADR-089 step 6 (plan §2.3): one escape roll a play (ADR-089:756, CHOSEN reading in AM-13), and the spent case's branch. */
@@ -3679,8 +3684,7 @@ export interface DeadlinePickTunables {
  * outs, §4.6 e and f and §4.7, each part on or off for an arm, and every owner option behind a leaf.
  * Read by `sim/pocketRules.ts` on shapes S and L only; refused under legacy and on kind T. P9 to P12
  * and P20 are in contracts (`P9_IN_CONTRACTS` and the rest, true since the lift), so no petition
- * refuses a tree carrying it but one with `caughtSeen` `UNSEEN_IF_UNREGISTERED`, until P21 is in
- * contracts. An optional object is its part off when absent; a switch is its part on or off. A
+ * refuses no tree carrying it: P21 (`caughtSeen` `UNSEEN_IF_UNREGISTERED`) is lifted too (step 7). An optional object is its part off when absent; a switch is its part on or off. A
  * block with every part off plays step 5a's outs.
  */
 export interface OutsTunables {
@@ -3712,13 +3716,254 @@ export interface OutsTunables {
   readonly failedScrambleSack: boolean;
 }
 
+// --- ADR-089 step 7: the sight and feel blocks (step-7 plan §1.2) ----------------------------------
+//
+// Overlay only, never in DEFAULT_TUNABLES. `sim/pocketRules.ts` reads both on shape S with its push
+// window only, and refuses each leaf before the first die while the petition it waits on (P13, P14,
+// P15, P21, P22, P23, P24, the one roll's P13r and P21r) is not lifted (the granted ones are, since step 7's lift; the one roll's P13r and P21r are lifted since 2026-12-16), and each leaf that reads
+// pocketFeel while the registry has none. The sight block's parts are built and read in play behind their leaves
+// (plan §2.1 to §2.9; `sim/sight.ts`, `sim/passPlay.ts`), and so is the feel block's guess, under the
+// registration LOOKS (plan §2.12; `sim/feel.ts`), and its hemmed-in pick, with the drill at a hemmed-in
+// try (plan §2.14; `sim/hemmed.ts`). His feel for the tackle box (plan §2.13; `sim/feel.ts`) is read
+// only at that pick, which a tree turning it on must carry, and so is the grounding answer (plan §2.15;
+// `sim/grounding.ts`). `assertStep7Built` refuses his guess under any other registration by name when the
+// play starts (the part's design, not a petition's wait: nothing granted is refused there). Every literal below is CHOSEN, as AM-4, AM-20 and AM-21 file it; each comment names its
+// part (plan §2.x) and its arm.
+
+/** ADR-089 step 7 (plan §1.2): one term of an appeal, `Math.round((rating - 70) / divisor)`, the rating named by registry id. */
+export interface AppealTermTunables {
+  readonly attr: string;
+  /** Finite and not 0; it may be negative (the hemmed-in FORCE's discipline term, -2). */
+  readonly divisor: number;
+}
+
 /**
- * ADR-089 steps 1 to 6: the build's tunables, widened by the `pocket-1` overlay's optional blocks
+ * ADR-089 step 7 (plan §1.2): an appeal as the overlay writes it, in the shape `appealFrom` reads
+ * (`resolve/pocketMovement.ts`'s `AppealSpec`): `base`, then each term (a half goes toward plus
+ * infinity, so -4.5 rounds to -4), then `perUrgencyStep` times the urgency. "X + rating/d" in the
+ * plan and the entries is this spec.
+ */
+export interface AppealSpecTunables {
+  readonly base: number;
+  readonly terms: readonly AppealTermTunables[];
+  readonly perUrgencyStep: number;
+}
+
+/** 2.1 (AM-4): a look's from term by where the rusher comes from. */
+export interface LookFromTerm {
+  readonly FRONT: 20;
+  readonly SIDE: 0;
+  readonly BEHIND: -30;
+}
+
+/** 2.1 (AM-4): a look's closeness term, `perStep x (steps - g)` with `g = ceil(r10 / gridTenths) x gridTenths`. */
+export interface LookCloseness {
+  readonly perStep: 2;
+  readonly steps: 10;
+  readonly gridTenths: 5;
+}
+
+/** 2.2 (ADR-089:793): the LATE read penalty, one read fewer on must act's tick. */
+export interface LatePenaltyTunables {
+  readonly readCapacityDelta: -1;
+}
+
+/** 2.2: what a NEVER man's arrival leaves him; `LITERAL` (no desperation throw on that tick) is arm J9, information only. */
+export type NeverReading = "NO_CHOICE" | "LITERAL";
+/** 2.2: the status the pocket's read penalty reads; `REGISTERED_ONLY` (a second status over registered threats, the published one kept physical) is arm J8, information only. */
+export type ReadPenaltyReading = "PHYSICAL" | "REGISTERED_ONLY";
+/** 2.2 (AM-20 `seen`): `QB_HIT.seen` for a live man from his registration; a blocked catcher's is `pocket.outs.caughtSeen`. */
+export type SightSeen = "FROM_SIGHT";
+
+/** 2.1, arm J1: sight by looks, AM-4's rule. Every look leaf is required. */
+export interface LooksRegistration {
+  readonly kind: "LOOKS";
+  /** AM-4's look target, set by M7 on H0's streams before the bundle is recorded (a whole number). */
+  readonly target: number;
+  readonly fromTerm: LookFromTerm;
+  /** The pocketAwareness trait in every look (its budget term leaves under LOOKS, plan §2.8, and under ONE_ROLL, ruling E). */
+  readonly traitBonus: 10;
+  readonly closeness: LookCloseness;
+  readonly latePenalty: LatePenaltyTunables;
+  readonly never: NeverReading;
+  readonly readPenalty: ReadPenaltyReading;
+  readonly seen: SightSeen;
+}
+
+/** 2.3, arm J2 ("alarm alone"): each man registered by his first look's moment, with no die; nothing else admitted. */
+export interface FirstLookRegistration {
+  readonly kind: "FIRST_LOOK";
+}
+
+/**
+ * Arm J10 (information): revision 2's single roll at its own M7 target, D20's moment. The roll carries the
+ * pocketAwareness trait's +10, so the trait's budget term leaves under it, as under LOOKS (ruling E).
+ */
+export interface OneRollRegistration {
+  readonly kind: "ONE_ROLL";
+  /** J10's own target, set by M7 as the look target is (a whole number). */
+  readonly target: number;
+  readonly lateFloor: -30;
+}
+
+/**
+ * 2.1 to 2.3: how a threat is registered. Absent from the sight block: no looks, and every threat
+ * counts as registered from his creation (the part-alone arms J3 to J7).
+ */
+export type SightRegistration = LooksRegistration | FirstLookRegistration | OneRollRegistration;
+export type RegistrationKind = SightRegistration["kind"];
+
+/** 2.3: an option of the alarm's tables (THROWAWAY keeps today's spec where the throwaway rule allows it, so it is in no table). */
+export type AlarmOption = "HOLD" | "STEP_UP" | "SLIDE_POCKET" | "ESCAPE" | "SIDESTEP";
+
+/** 2.3: one row of an approach's table: the option and its appeal. */
+export interface AlarmTableEntry {
+  readonly option: AlarmOption;
+  readonly appeal: AppealSpecTunables;
+}
+
+/**
+ * 2.3 (AM-20 `approachTables`; ADR-089:822-827): the alarm's and must act's appeals by approach,
+ * each an ordered list (ties keep the written order). Which options each approach admits: PUSH
+ * HOLD, SLIDE_POCKET and ESCAPE; ARC STEP_UP, HOLD, ESCAPE and SIDESTEP; THROUGH SLIDE_POCKET,
+ * ESCAPE, SIDESTEP and HOLD; FREE SIDESTEP, ESCAPE and HOLD.
+ */
+export interface ApproachTables {
+  readonly PUSH: readonly AlarmTableEntry[];
+  readonly ARC: readonly AlarmTableEntry[];
+  readonly THROUGH: readonly AlarmTableEntry[];
+  readonly FREE: readonly AlarmTableEntry[];
+}
+
+/** 2.3: arm J2RW only (the second grading, plan §13.2): the alarm for ARC, THROUGH and PUSH men a won rep created; FREE men left to must act. */
+export type AlarmMen = "WON_REP";
+
+/** 2.3, arm J2, with D36's fold. */
+export interface AlarmTunables {
+  readonly tables: ApproachTables;
+  readonly men?: AlarmMen;
+}
+
+/** 2.4, arm J3 (AM-20 `sidestep`; P15): "make him miss". */
+export interface SidestepTunables {
+  readonly windowSeconds: 1.0;
+  readonly boundary: 5;
+  readonly delayBaseSeconds: 0.5;
+  readonly speedPivot: 50;
+  readonly speedDivisor: 50;
+  /** Its appeal where no table applies (must act on J3). */
+  readonly appeal: AppealSpecTunables;
+}
+
+/** 2.5, arm J4 (AM-20 `slide`; P14): SLIDE_POCKET and slide-sooner. */
+export interface SlideTunables {
+  readonly throughDelaySeconds: 0.5;
+  readonly pushDelaySeconds: 1.0;
+  readonly soonerTicks: 1;
+  /** Its appeal where no table applies (must act on J4). */
+  readonly appeal: AppealSpecTunables;
+}
+
+/** 2.5: D15's tie for a slide and an escape (the card's slide side, then the first read's side, then parity); J0 and JF only. */
+export type TieBreakRule = "SLIDE_SIDE_THEN_FIRST_READ";
+/** 2.6: which men a step-up walks (every live ARC man, and every other EDGE man who is not THROUGH). */
+export type StepUpWalk = "ARC_OR_EDGE_NOT_THROUGH";
+
+/** 2.6, arm J5 (AM-20 `stepUp`; D22): the step-up's delay sized by the drop. */
+export interface StepUpSizingTunables {
+  readonly yardsPerSecond: 7;
+  readonly walk: StepUpWalk;
+}
+
+/** 2.7, arm J6 (AM-20 `contactChoice`; D14): the ranked contact choice; lifts step 6's contest-tick bar on a throwaway. */
+export interface ContactChoiceTunables {
+  readonly fight: AppealSpecTunables;
+  readonly pushOrBlockedBonus: 10;
+}
+
+/** 2.8, arm J7 (AM-20 `signs`): poise leaves HOLD's appeal. */
+export interface SignsTunables {
+  readonly poiseOffHold: true;
+}
+
+/**
+ * ADR-089 step 7, the first half (plan §1.2; J0's parts; `pocket-1` only, absent from
+ * DEFAULT_TUNABLES): each part on when its leaf is present.
+ */
+export interface SightTunables {
+  readonly registration?: SightRegistration;
+  readonly alarm?: AlarmTunables;
+  readonly sidestep?: SidestepTunables;
+  readonly slide?: SlideTunables;
+  readonly tieBreak?: TieBreakRule;
+  readonly stepUpSizing?: StepUpSizingTunables;
+  readonly contactChoice?: ContactChoiceTunables;
+  readonly signs?: SignsTunables;
+}
+
+/** 2.12, arm JF1 (AM-21 `guess`; P22): his guess of a registered man's time left; `TRUTH` is no guess (the first half's). */
+export type GuessReading = "TRUTH" | "POCKET_FEEL";
+/** 2.12: how a reader compares his guess; `TO_THE_TENTH` is AM-21's filed reading (CHOSEN, shown, not asked). */
+export type GuessTick = "TO_THE_TENTH" | "AT_MOST_HALF";
+
+/**
+ * 2.12 and 2.13: a curve by a rating (2.12's miss size by pocketFeel; 2.13's wrong-feel chance by the rating
+ * `boxRating` names), straight lines between 30, 50 and 70 and held beyond.
+ */
+export interface FeelCurve {
+  readonly at30: 0.33;
+  readonly at50: 0.25;
+  readonly at70: 0.1;
+}
+
+/** 2.13 (AM-21 `boxFeel`; P22): his feel for the tackle box at the hemmed-in pick; `TRUTH` is no feel. */
+export type BoxFeelReading = "TRUTH" | "FEEL";
+/** 2.13: the owner's tackle-box answer, the rating the quarterback's feel for the box reads (One rating: pocketFeel; Two judgments: awareness). */
+export type BoxRating = "POCKET_FEEL" | "AWARENESS";
+/** 2.14: where the hemmed-in drill's burst steps land (a pocket-side term, plan §2.14). */
+export type HemmedDrill = "POCKET_BUMP";
+
+/**
+ * 2.14, arm JF2 (AM-21 `hemmed`; P24): the hemmed-in pick. Each list is three appeals in declared
+ * order: `outside` (feeling outside the box) THROWAWAY, LANE, DRILL; `inside` DRILL, LANE, FORCE.
+ */
+export interface HemmedTunables {
+  readonly outside: readonly AppealSpecTunables[];
+  readonly inside: readonly AppealSpecTunables[];
+  readonly forceTargetRaise: 10;
+  readonly drill: HemmedDrill;
+}
+
+/** 2.15 (AM-21 `grounding`): the owner's grounding answer; `CALL` (P23) flags a wrong throwaway, `COUNT` counts it. */
+export type GroundingAnswer = "CALL" | "COUNT";
+
+/**
+ * ADR-089 step 7, the second half (plan §1.2; JF's parts; `pocket-1` only, absent from
+ * DEFAULT_TUNABLES). The owner's two answers are leaves (`boxRating`, `grounding`), and so is AM-21's
+ * filed reading of the tick (`guessTick`). `guessTick` and `missSize` are present exactly when the
+ * guess is `POCKET_FEEL`; `boxRating` and `boxChance` exactly when the box feel is `FEEL`.
+ */
+export interface FeelTunables {
+  readonly guess: GuessReading;
+  readonly guessTick?: GuessTick;
+  /** 2.12 (AM-21 `missSizes`): the spread of his miss by pocketFeel. */
+  readonly missSize?: FeelCurve;
+  readonly boxFeel: BoxFeelReading;
+  readonly boxRating?: BoxRating;
+  /** 2.13: his wrong-feel chance by the rating `boxRating` names. */
+  readonly boxChance?: FeelCurve;
+  readonly hemmed?: HemmedTunables;
+  readonly grounding?: GroundingAnswer;
+}
+
+/**
+ * ADR-089 steps 1 to 7: the build's tunables, widened by the `pocket-1` overlay's optional blocks
  * (`engineRules`, `passRush.beatClock`, `passRush.repClock`, `passRush.approach`, from step 2
  * `pocket.forcing`, from step 3 `blitzPickup.freeRun`, `blitzPickup.lateBlock` and
  * `pocket.climbLane`, from step 4 `pocket.contact` and `throwExec.motion`, from step 5
- * `pocket.cleanPocket`, and from step 6 `pocket.outs`). The run-time value of `DEFAULT_TUNABLES`
- * carries none of them (`legacy`), not even as an `undefined` key; only the type widened.
+ * `pocket.cleanPocket`, from step 6 `pocket.outs`, and from step 7 `pocket.sight` and
+ * `pocket.feel`). The run-time value of `DEFAULT_TUNABLES` carries none of them (`legacy`), not even
+ * as an `undefined` key; only the type widened.
  */
 export type Tunables = typeof TUNABLES & {
   readonly engineRules?: EngineRulesStamp;
@@ -3737,6 +3982,8 @@ export type Tunables = typeof TUNABLES & {
     readonly contact?: ContactTunables;
     readonly cleanPocket?: CleanPocketTunables;
     readonly outs?: OutsTunables;
+    readonly sight?: SightTunables;
+    readonly feel?: FeelTunables;
   };
   readonly throwExec: { readonly motion?: MotionTunables };
 };

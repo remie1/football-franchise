@@ -15,7 +15,11 @@
  *    (`STEP3_AMENDMENTS_DIGEST`, `STEP4_AMENDMENTS_PIN`) and its view at the half pinned
  *    (`STEP5A_AMENDMENTS_PIN`, `STEP5B_AMENDMENTS_PIN`); AM-8 maps the half's guard on the S5 class
  *    view with every base this build's arm reads; AM-9 (5a) or AM-10 (5b) is filed; no choice is left
- *    unmade.
+ *    unmade. At 5b the map AM-19 files with AM-18 (step 7's FL2) restates AM-8's two pairs with three
+ *    of step 7's second grading (H0W against F0, J0W and JFW against H0W), whose bases no step-5 arm
+ *    holds: the preflight reads them from that grading's own table (`STEP7_SECOND_GRADING_BASES`),
+ *    and a graded 5b run refuses those arms by name (`step5SecondGradingRefusal`) until the second
+ *    grading's harness is built with the relocated 5b's plan (step-7 plan §13.2).
  *  - **The gate (plan §9 item 10), refusing:** 5a needs the fit record committed and equal to
  *    `POCKET_1_S5A_FIT_DIGEST` and `POCKET_1_S5A_DIGEST` recorded; 5b needs all that, the 5a records
  *    final (`STEP5A_RECORDS_FINAL`) with no build fault, and no AM-8 breach and no graded 5a miss
@@ -42,7 +46,7 @@ import type { GameSnapshot, Tunables } from "@ff/engine";
 import { canonicalise } from "../harness/digest.js";
 import { RELEASE_BINS as COLLECT_RELEASE_BINS, releaseBinOf } from "../metrics/collect.js";
 import { AMENDMENTS_PATH, amendmentsAtStep, amendmentsDigest, entryOf, loadAmendments, STEP3_AMENDMENTS_DIGEST, type AmendmentsFile, type BaseMap } from "./amendments.js";
-import { armById, recordedStep5, step5ArmDef, step5ArmRefusal, STEP5A_RUN_IDS, STEP5B_RUN_IDS, STEP5_GRID, type ArmId, type Step5Records } from "./arms.js";
+import { armById, recordedStep5, step5ArmDef, step5ArmRefusal, STEP5A_RUN_IDS, STEP5B_RUN_IDS, STEP5_GRID, step7ArmRefusal, step7SecondGradingBase, type ArmId, type Step5Records } from "./arms.js";
 import { FILED_PATH, type GuardClock, type IntMix } from "./bands.js";
 import { goldenGames, type SeedSet } from "./corpus.js";
 import { emptyFitFold, FIT5A_RECORD, FIT_GAP_NAMED_PERCENT, FIT_GRID_SIZE, FIT_OFFSETS, fitRecordDigest, fitReplay, foldFitGame, readFitRecord, releaseSecondsOf, runFit5a, verifyFitRecord, type FitFold, type FitRecord } from "./fit5a.js";
@@ -108,10 +112,16 @@ export const STEP5B_WAIT_REFUSAL = `step 5b is held by the owner's word: on 2026
  * before step 6 (ADR-089 Appendix J, J.9 and J.10), moved 5b's view to the whole file, and AM-13,
  * step 6's readings (J.11), moved it again to the whole file; AM-14, step 6's mirror check (Appendix K,
  * K.10), filed before step 6 too, moved it to `fnv1a:81f0dee9`, the whole file (AM-14 as re-filed
- * before step 6 re-plays, after the independent checks that its record, K.10, names); 5a's stays.
+ * before step 6 re-plays, after the independent checks that its record, K.10, names); AM-15 to
+ * AM-17, step 7's first entry, its guard and its mirror check (Appendix K, K.11 to K.13), filed
+ * before step 7, moved it to `fnv1a:d4b6ff39`, the whole file (AM-1 to AM-17); AM-18 and AM-19, the
+ * relocated 5b's readings and its guard (K.14 and K.15), filed before step 7 too, moved it to
+ * `fnv1a:b20024b5`, the whole file (AM-1 to AM-19), in which 5b's guard is AM-19's; AM-20 and AM-21,
+ * step 7's readings (K.16 and K.17, FL3), filed before step 7 too, moved it to `fnv1a:a5112c3f`, the
+ * whole file (AM-1 to AM-21); 5a's stays.
  */
 export const STEP5A_AMENDMENTS_PIN: string | null = "fnv1a:3f9478eb";
-export const STEP5B_AMENDMENTS_PIN: string | null = "fnv1a:81f0dee9";
+export const STEP5B_AMENDMENTS_PIN: string | null = "fnv1a:a5112c3f";
 
 export const STEP5_RUN_IDS: Readonly<Record<Step5Half, readonly ArmId[]>> = Object.freeze({ "5a": STEP5A_RUN_IDS, "5b": STEP5B_RUN_IDS });
 /** The grid's arms (the selection's points, in the filed order). */
@@ -133,6 +143,12 @@ export interface Step5Guard {
   readonly classify: ThrowClassifier;
   readonly freshBases: readonly string[];
   readonly skipEqualDials: boolean;
+  /**
+   * The map's arms whose bases were read from step 7's second grading's table
+   * (`STEP7_SECOND_GRADING_BASES`): H0W, J0W and JFW under AM-19, none under AM-8. A graded 5b run
+   * refuses them by name (`step5SecondGradingRefusal`).
+   */
+  readonly secondGrading: readonly ArmId[];
 }
 
 export interface PreflightStep5Options {
@@ -150,7 +166,9 @@ export function step5PinRefusal(half: Step5Half, digest: string, pin: string | n
  * Every refusal a step-5 run makes before anything plays (the gate aside), in order: the filing; the
  * amendments file whole; the step-3 and step-4 views unchanged; the half's view pinned; AM-8 maps the
  * half's guard on the S5 class view, every arm against the base this build's arm reads; AM-9 (5a) or
- * AM-10 (5b) filed; no choice left unmade.
+ * AM-10 (5b) filed; no choice left unmade. A base is the one step 5's own definition holds
+ * (`step5ArmDef`), or at 5b only, for an arm of step 7's second grading that AM-19's map names, the
+ * one that grading's table holds (`step7SecondGradingBase`); a pair outside both tables is refused.
  */
 export function preflightStep5(half: Step5Half, filedPath: string, amendmentsPath: string, opts: PreflightStep5Options = {}): { readonly file: FiledFile; readonly guard: Step5Guard } {
   const refuse = (why: string): never => {
@@ -181,8 +199,13 @@ export function preflightStep5(half: Step5Half, filedPath: string, amendmentsPat
     return refuse(`AM-8 (the guard at step 5) is not filed in the view: ${e instanceof Error ? e.message : String(e)}`);
   }
   if (g.rule.classView !== "S5") refuse(`${g.entry.id} maps step ${half}'s guard on the class view ${String(g.rule.classView)}, not S5`);
-  const differ = (Object.entries(g.bases) as [ArmId, ArmId][]).filter(([arm, base]) => step5ArmDef(arm)?.base !== base);
-  if (differ.length > 0) refuse(`${g.entry.id}'s step-${half} base map reads ${differ.map(([a, b]) => `${a} against ${b}, and this build's arm against ${String(step5ArmDef(a)?.base)}`).join("; ")}`);
+  // AM-19 (step 7's FL2) restates AM-8's 5b pairs with three of the second grading's, whose bases are read
+  // from that grading's own table, at 5b only (`STEP7_SECOND_GRADING_BASES`; filing.md §6.1).
+  const secondBase = (arm: ArmId): ArmId | undefined => (half === "5b" && step5ArmDef(arm) === undefined ? step7SecondGradingBase(arm) : undefined);
+  const baseOf = (arm: ArmId): ArmId | undefined => step5ArmDef(arm)?.base ?? secondBase(arm);
+  const differ = (Object.entries(g.bases) as [ArmId, ArmId][]).filter(([arm, base]) => baseOf(arm) !== base);
+  if (differ.length > 0) refuse(`${g.entry.id}'s step-${half} base map reads ${differ.map(([a, b]) => `${a} against ${b}, and this build's arm against ${String(baseOf(a))}`).join("; ")}`);
+  const secondGrading = (Object.keys(g.bases) as ArmId[]).filter((arm) => secondBase(arm) !== undefined);
   const readingsId = half === "5a" ? "AM-9" : "AM-10";
   let readings: string;
   try {
@@ -205,8 +228,28 @@ export function preflightStep5(half: Step5Half, filedPath: string, amendmentsPat
       classify: g.classify,
       freshBases: Object.keys(g.rule.freshBases ?? {}),
       skipEqualDials: g.rule.skipEqualDials === true,
+      secondGrading,
     },
   };
+}
+
+/**
+ * A graded 5b run's refusal, by name, of the arms of step 7's second grading that its guard map names
+ * (AM-19: H0W, J0W and JFW), or `undefined` when the map names none (AM-8's, and every 5a map). Each
+ * is played at the winning clock by the relocated 5b's command under its own plan (step-7 plan §13.2),
+ * whose harness this build does not hold, so its pair can be neither played nor graded here; the
+ * words are `step7ArmRefusal`'s. `runStep5` asks it after the gate, so while the owner's Wait holds
+ * 5b (`STEP5B_WAIT_REFUSAL`) the gate's refusal is the one printed; `--digests` grades no pair and is
+ * not refused by it.
+ */
+export function step5SecondGradingRefusal(guard: Pick<Step5Guard, "half" | "am8" | "secondGrading">): string | undefined {
+  if (guard.secondGrading.length === 0) return undefined;
+  const ids = guard.secondGrading;
+  const named = ids.length === 1 ? ids[0]! : `${ids.slice(0, -1).join(", ")} and ${ids[ids.length - 1]!}`;
+  return (
+    `ADR-089 step ${guard.half}: refused before anything plays: ${guard.am8}'s step-${guard.half} map pairs step 7's second grading's ${ids.length === 1 ? "arm" : "arms"} ${named}, ` +
+    `which only the second grading's harness, built with the relocated 5b's plan, plays and grades: ${ids.map((id) => step7ArmRefusal(id) ?? `${id} is not refused`).join("; ")}. Nothing has played and no cache was made`
+  );
 }
 
 // --- the gate (plan §9 item 10) -------------------------------------------------------------------------
@@ -1372,6 +1415,8 @@ export function runStep5(opts: Step5Options): Step5RunResult {
   const { file, guard } = preflightStep5(half, opts.filedPath, opts.amendmentsPath, opts.preflight);
   const gate = step5GateRefusal(half, opts.gate ?? step5GateState(), opts.afterOwner);
   if (gate !== undefined) throw new Error(gate);
+  const second = step5SecondGradingRefusal(guard);
+  if (second !== undefined) throw new Error(second);
   const plan = planStep5(half, { ...(opts.arms === undefined ? {} : { arms: opts.arms }), ...(opts.shard === undefined ? {} : { shard: opts.shard }), ...(opts.seedSet === undefined ? {} : { seedSet: opts.seedSet }), ...(opts.step5Records === undefined ? {} : { records: opts.step5Records }) });
   const corpus = opts.corpus ?? FULL_CORPUS;
   const committed = opts.committedDir !== undefined && [opts.report, opts.out].some((p) => p !== undefined && isUnder(p, opts.committedDir!));

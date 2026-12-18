@@ -36,7 +36,7 @@ vi.mock("../src/sim/outs.js", async (importOriginal) => {
 });
 
 import { createRng, playerId } from "@ff/contracts";
-import type { MatchEvent, MatchEventEnvelope, RollDetail } from "@ff/contracts";
+import type { MatchEvent, MatchEventEnvelope, RollDetail, Rng } from "@ff/contracts";
 import { defaultPlayCaller, simulateGame, simulatePassPlay, simulateRunPlay } from "../src/index.js";
 import { resolveLateTickL } from "../src/resolve/lateBlock.js";
 import { timeFreeRunners } from "../src/sim/freeRunTiming.js";
@@ -65,9 +65,63 @@ import { timeBudgetSeconds } from "../src/resolve/qbRead.js";
 import { S4_TUNABLES } from "./step4Fixtures.js";
 import { CLEAN_POCKET_FILED, DROP_FLOOR_FILED, S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, cleanParts, onCleanBench, restampS5, withCleanPocket } from "./step5Fixtures.js";
 import { throwawayLegalInPocket } from "../src/sim/outs.js";
-import type { OutsTunables } from "../src/tunables.js";
+import { boxFeelAt } from "../src/sim/feel.js";
+import type { FeelTunables, LooksRegistration, OutsTunables } from "../src/tunables.js";
 import { OUTS_FILED, outsParts, playS6, withOuts } from "./step6Fixtures.js";
 import type { Step6Play } from "./step6Fixtures.js";
+import {
+  ALARM_TABLES_J2,
+  ALARM_TABLES_J2S,
+  CONTACT_CHOICE_FILED,
+  FEEL_CURVE,
+  FEEL_FILED,
+  FEEL_GUESS,
+  FEEL_GUESS_HALF,
+  FIRST_LOOK,
+  HEMMED_FILED,
+  J0_TUNABLES,
+  J1_TUNABLES,
+  J2RWW_TUNABLES,
+  J2RW_TUNABLES,
+  J2SW_TUNABLES,
+  J2S_TUNABLES,
+  J2W_TUNABLES,
+  J2_TUNABLES,
+  J3W_TUNABLES,
+  J3_TUNABLES,
+  J4W_TUNABLES,
+  J4_TUNABLES,
+  J5W_TUNABLES,
+  J5_TUNABLES,
+  J6W_TUNABLES,
+  J6_TUNABLES,
+  J7W_TUNABLES,
+  J7_TUNABLES,
+  J10_H0_TUNABLES,
+  J10_TUNABLES,
+  JF1_TUNABLES,
+  JF_TUNABLES,
+  LOOKS_FILED,
+  ONE_ROLL_FILED,
+  OUTS_UNSEEN,
+  S7W_TUNABLES,
+  S7_TUNABLES,
+  SIDESTEP_FILED,
+  SIGHT_FILED,
+  SIGHT_J0_BUILT,
+  SIGHT_J0_BUILT_NO_CHOICE,
+  SIGHT_LOOKS,
+  SIGHT_LOOKS_SLIDE,
+  SIGHT_LOOKS_STEP_UP,
+  SIGHT_ONE_ROLL,
+  STEP_UP_SIZING_FILED,
+  playS7,
+  withDeclaredAlignments,
+  withQbRatings,
+  withStep7,
+  withoutTraitBudget,
+} from "./step7Fixtures.js";
+import type { Step7Play } from "./step7Fixtures.js";
 import {
   RUN_SCHEMES,
   buildDeflectionScenario,
@@ -1641,6 +1695,1757 @@ describe("ADR-004 roll accounting", () => {
       expect(seen.drills).toBeGreaterThan(50);
       expect(seen.deadlines).toBeGreaterThan(20);
       expect(seen.caughtContests).toBeGreaterThan(2);
+    });
+  });
+
+  /**
+   * ADR-089 step 7 (R-4, plan §8.2), for the parts built so far (2.1, the looks; 2.2, their readers; 2.3, the alarm;
+   * 2.4, SIDESTEP; 2.5, SLIDE_POCKET and slide-sooner; 2.6, the step-up sized by the drop; 2.7, the ranked contact
+   * choice; 2.8, the rating signs and the trait counted once; 2.9, the one roll). Since 2.8 a tree with the looks
+   * leaves the pocketAwareness trait's budget term out, so a base without the looks that one is paired with leaves it
+   * out too (`withoutTraitBudget`; the fixtures' qb1 holds the trait); since ruling E the one roll leaves it out as
+   * well (its roll carries the trait's +10), so its bases leave it out too:
+   *  30. a look is one `pocket_sense` CHECK on the play's own `sight` fork (`<play>/sight/t<tick>/<rusherId>:sense` or
+   *      `:return`), so a play with the looks draws the base's stream dice roll for roll up to its cut, and its records
+   *      add that one family and nothing else. The cut is the base's first roll on or after the tick of the play's
+   *      first look that does not register him EARLY (MISSED or LATE): until then every man on his list was
+   *      registered EARLY before he joined it, so every reader reads the list it read before step 7 and no LATE man
+   *      sets must act; a play with no such look draws them all;
+   *  31. no RollDetail twice in a play, the records' rolls counted with the stream's, nor in a game-shaped run of plays
+   *      numbered 1 to N as a game numbers them; no `:alarm` on these arms, which carry none, and no `:feel`,
+   *      `:contact` or `:dodge` label yet;
+   *  32. 2.2's readers (must act's registered part, the LATE read penalty, the picks' list, the escape roll's terms
+   *      and catcher, seen at contact, and the information arms J8 and J9) draw no die of their own: after each cut no
+   *      stream family is new over the base's (the carrier's labels left out and the rush bucket's men read as one,
+   *      as step 6's pairing reads them), and some plays part from the base after their cut.
+   *  33. 2.3's alarm (arm J2 on H0's tree; its block on the shape-S test tree, S7W, which reads the INTERIOR lane;
+   *      the alarm under the looks): an alarm's pick is one `pocket_movement` CHECK, one d100 on
+   *      `<play>/movement/t<tick>/<rusherId>:alarm`, and must act's pick over his setter's table draws today's
+   *      `t<tick>:movement` die, so a play with the alarm draws its base's stream dice roll for roll up to its cut,
+   *      the first `:alarm` or `:movement` roll (under the looks, or their own cut if it comes first), must act's own
+   *      die included; after it the alarm's is the one stream family new over the base's, and FIRST_LOOK's
+   *      registration draws none (no `pocket_sense` record);
+   *  34. AM-4's roll audit items 5 and 6, live: no `:alarm` on a tick that draws must act's `:movement` (the alarm
+   *      counts as fired, folded into must act's one pick), and at most one `:alarm` a rusher a play;
+   *  35. no RollDetail twice in a play, nor in a game-shaped run, under the alarm; no later part's label but `:alarm`;
+   *  36. 2.4's sidestep (arm J3 on H0's tree, its block on the shape-S test tree, the alarm's SIDESTEP rows on both,
+   *      the sidestep under the looks), each against its tree without it: a SIDESTEP is offered only in a pick's
+   *      list, so the play draws its base's stream dice roll for roll up to the first `:alarm` or `:movement` roll,
+   *      that die included (the same label and face; only the list it reads may differ); after it the dodge's two
+   *      are the only stream families new over the base's, the rusher's `<play>/rush/t<tick>/<rusherId>:dodge` and
+   *      the quarterback's `<play>/rush/t<tick>/<quarterbackId>:dodge:<rusherId>`, on the play's own rush fork;
+   *  37. AM-20 `sidestep`, live: at most one `:dodge` a play, its quarterback's face right after the rusher's on the
+   *      same tick and naming him, and no arrival contest (`:contest`, `:contest2`, a caught escape's) drawn before it
+   *      on its tick;
+   *  38. no RollDetail twice in a play, nor in a game-shaped run, under the sidestep; no later part's label but
+   *      `:alarm` and `:dodge`;
+   *  39. 2.5's slide (arm J4 on H0's tree, its block on the shape-S test tree, J2RW's block on both, the slide
+   *      under the looks), each against its tree without it (J2RW's: the tables without SLIDE_POCKET): a
+   *      SLIDE_POCKET is offered only in a pick's list (an alarm's, must act's, or the clean pick's MOVE), so the
+   *      play draws its base's stream dice roll for roll up to the first `:alarm`, `:movement` or `:clean` roll,
+   *      that die included (the same label and face; only the list it reads may differ); after it no stream family
+   *      is new over the base's: the slide draws no die (its side is D15's rule on the pick's face, its delays and
+   *      slide-sooner none);
+   *  40. AM-20 `slide`, live: at most one SLIDE_POCKET decision a play, in all, its record right after its pick's
+   *      `pocket_movement` CHECK on the same tick, then only its own `RUSH_THREAT` publications, and the event that
+   *      ends them is one the tick order allows after a pick: the next TICK, the same tick's next `:alarm`
+   *      `pocket_movement` CHECK, or the play's end;
+   *  41. no RollDetail twice in a play, nor in a game-shaped run, under the slide; no later part's label but
+   *      `:alarm` and `:dodge`;
+   *  42. 2.6's step-up sized by the drop (arm J5 on H0's tree, its block on the shape-S test tree in shotgun and under
+   *      center, the sizing under the looks, the sizing with the sidestep), each against its tree without it: the walk
+   *      draws no die (its size is the card's drop; its table reads the threat's approach and alignment, the book and
+   *      the dodges), so the play draws its base's stream dice roll for roll before its first STEP_UP decision; after
+   *      it no stream family is new over the base's, and some plays part from the base after it;
+   *  43. no RollDetail twice in a play, the records' rolls counted with the stream's, nor in a game-shaped run, under
+   *      the sizing; no later part's label but `:alarm` and `:dodge`;
+   *  44. 2.7's contact choice (arm J6 on H0's tree, its block on the shape-S test tree, the choice beside the
+   *      sidestep, every part built so far with it under the looks, at the stand-in look target and at a hard one),
+   *      each against its tree without it: the choice acts only at the contact site, so the play draws its base's
+   *      stream dice roll for roll before the contact site's first act (his `:contact` pick, or under the looks a
+   *      NEVER man's contest, which is the base's own); after it `:contact`, one d100 on
+   *      `<play>/movement/t<tick>/<rusherId>:contact`, is the one stream family new over the base's;
+   *  45. no RollDetail twice in a play, the records' rolls counted with the stream's, nor in a game-shaped run, under
+   *      the contact choice; at most one `:contact` a rusher a tick, on the play's own movement fork, on a tick he
+   *      stands ARRIVED; no later part's label but `:alarm`, `:dodge` and `:contact`;
+   *  46. 2.8's signs (arm J7 on H0's tree, its block on the shape-S test tree at qb1's poise and at poise 30, J0 on
+   *      the shape-S test tree and J0's block on H0's tree), each against its tree without them: the signs draw no
+   *      die (they move HOLD's appeal on a pick's list; poise stays on that pick's die), so the play draws its
+   *      base's stream dice roll for roll up to the first pick that ranks HOLD (an `:alarm` or a `:movement` roll;
+   *      the clean pick, the deadline pick and the contact choice rank none), that die included (the same label and
+   *      face; only the list it reads may differ); after it no stream family is new over the base's; at poise 70 the
+   *      signs move no appeal, and the play is its base's, event for event, its records too;
+   *  47. no RollDetail twice in a play, the records' rolls counted with the stream's, nor in a game-shaped run, under
+   *      J0's whole first half and under J7; no later part's label but `:alarm`, `:dodge` and `:contact`;
+   *  48. 2.9's one roll (alone on the shape-S test tree at the stand-in target and at 60, on H0's tree, and on H0's
+   *      tree with none registering), each against its tree without it: a roll is one `pocket_sense` CHECK on the
+   *      play's own `sight` fork (`<play>/sight/t<tick>/<rusherId>:sense` or `:return`), so the play draws its base's
+   *      stream dice roll for roll up to its cut (item 30's: the base's first roll on or after the tick of the play's
+   *      first roll that does not register him EARLY), its records add that one family and nothing else, and its
+   *      readers draw no die: after the cut no stream family is new over the base's, and a play that parts from the
+   *      base has a cut;
+   *  49. no RollDetail twice in a play, the records' rolls counted with the stream's, nor in a game-shaped run, under
+   *      the one roll alone and J10's whole tree on the shape-S test tree and on H0's; no later part's label but
+   *      `:alarm`, `:dodge` and `:contact`;
+   *  50. the whole first half (J0's and J10's, each on the shape-S test tree and on H0's), each against its tree
+   *      without the sight block: every roll family it draws that its base does not (a scramble's carrier families
+   *      aside) is one of plan 2.11's six first-half families (`/sight/t#/<id>:sense` and `:return`,
+   *      `/movement/t#/<id>:alarm` and `:contact`, `/rush/t#/<id>:dodge` and `/rush/t#/<qb>:dodge:<id>`), and each
+   *      of the six is drawn.
+   *  51. 2.12's guess (arm JF1 on the shape-S test tree and J0's block with his guess on H0's tree, each at both tick
+   *      readings), each against its tree's J0: his miss for a man is one `pocket_feel` CHECK on the play's own
+   *      `sight` fork (`<play>/sight/t<tick>/<rusherId>:feel`), drawn at the man's first registration, at most one a
+   *      rusher a play, its record right after the `pocket_sense` record of the look that registers him and naming
+   *      it (a bull rusher registered at his push window has a `:feel` that names none, and no look registered him
+   *      before it), so the play draws its base's stream dice roll for roll up to its cut (the base's first roll on
+   *      or after the tick of the play's first `:feel`), its records before that `:feel` are its base's, its records
+   *      add that one family to the looks', and its readers draw no die: no stream family is new over the base's (a
+   *      scramble's carrier families aside), and some plays part from the base after their cut; no RollDetail twice in
+   *      a play, the records' rolls (the looks and the misses) counted with the stream's, nor in a game-shaped run,
+   *      under his guess on each tree; no later part's label but `:alarm`, `:dodge`, `:contact` and `:feel`.
+   *  52. 2.13's feel for the tackle box (`/movement/t#:box`): drawn by hand on a play's own movement fork, its die
+   *      is one d100 with no modifier on `<play>/movement/t<tick>:box`, one a tick (either tackle-box answer draws
+   *      the same die; only the rating it is read against moves), the same seed giving the same face, in a family no
+   *      label drawn on 2.12's trees (its arms and their J0s) shares; at the truth no die at all. In play it is
+   *      drawn only at its one reader, the hemmed-in pick (item 53), so a tree that turns it on (and must carry that
+   *      pick) plays, and every `:box` it draws is a record on the tick of a `:hemmed` CHECK; JF, which carries the
+   *      grounding call beside them (built since 2.15), plays too (`pocketGrounding.test.ts` holds the call's die).
+   *  53. 2.14's hemmed-in pick (JF2's block without the call under each tackle-box answer and JFT's without the
+   *      call, each against its tree's J0, and JF's without the call against its tree's JF1, on the shape-S test
+   *      tree and on H0's tree): the pick is one `pocket_movement` CHECK in the stream on
+   *      `<play>/movement/t<tick>:hemmed`, at most one a play, and the box feel it reads one `box_feel` record on
+   *      `<play>/movement/t<tick>:box`, at most one a play, standing just before the pick on its tick and named by
+   *      its rollRef (under JFT none, and the pick names none), so the play draws its base's stream dice roll for
+   *      roll up to the `:hemmed` die, its records standing before the pick are its base's, and a play with no pick
+   *      is its base's roll for roll and record for record; after the pick no stream family is new over the base's
+   *      but `/movement/t#:hemmed` and the drill's `/movement/t#:drill:<id>` (step 6's family; a scramble's carrier
+   *      families aside), and no record family but `/movement/t#:box`; no RollDetail twice in a play, the records'
+   *      rolls counted with the stream's, nor in a game-shaped run, on each tree; no label of the call, which these
+   *      trees do not carry (the officials' `:hemmed/officials`, plan §2.15, `pocketGrounding.test.ts`).
+   *  54. (in `pocketGrounding.test.ts`, where the devices that force a wrong throwaway live) on JF and on JF2 with the
+   *      call, a wrong throwaway forced: per play the `:hemmed/officials` rolls over the whole stream are as many as its
+   *      FOULs, each the officials' CHECK on the pick's tick on the pick's label's officials child; no RollDetail twice
+   *      across the stream and the records, in a play and in a game-shaped run.
+   *  55. the whole second half (JF and JF under COUNT on the shape-S test tree, JF's block on H0's tree), each against
+   *      its tree's J0 (a feel block without the sight block is refused, so J0's tree is the base a feel part is read
+   *      against, not H0): every roll family it draws, in the stream and the records, that its base does not (a
+   *      scramble's carrier families aside) is one of the second half's: `/sight/t#/<id>:feel`, `/movement/t#:box`,
+   *      `/movement/t#:hemmed` and, under CALL only, the officials' `/movement/t#:hemmed/officials`; the drill's
+   *      `/movement/t#:drill:<id>` is step 6's family, not counted as new; each of the first three is drawn on each tree,
+   *      in its plays and in its game-shaped run (the officials' only at a wrong throwaway, item 54's); no RollDetail
+   *      twice in a play, the records' rolls counted with the stream's, nor in a game-shaped run, on each tree, and under
+   *      COUNT no officials' label at all. Each part alone against the same base, up to the first tick it acts, is items
+   *      51 to 53 and, for the call, the COUNT pairing in `pocketGrounding.test.ts`, on the shape-S test tree and on
+   *      H0's (COUNT's stream is CALL's with the call's events taken out). Whole games under JF, JF under COUNT and JF's
+   *      block on H0's tree, the play seam's, are in `pocketGrounding.test.ts` too, each of the first three drawn in
+   *      each tree's games (this stage's stricter reading of "no RollDetail twice": a game as well as a play).
+   */
+  describe("step 7 (R-4)", () => {
+    const SEEDS = 20;
+    const LOOK = /\/sight\/t\d+\.\d\/[^/:]+:(sense|return)$/;
+    const LATER = /:alarm(:|$)|:feel(:|$)|:box(:|$)|:contact(:|$)|:dodge(:|$)|:hemmed(:|$)/;
+    const streamRolls = (play: Step7Play): [string, number][] => allRolls(play.events).map((r) => [r.roll.rngLabel, r.roll.raw]);
+    /** Every roll the step-7 records carry: the looks' (`pocket_sense`) and, since 2.12, his misses' (`pocket_feel`) and the box feel's (`box_feel`); a decision record carries none. */
+    const recordRolls = (play: Step7Play): [string, number][] =>
+      play.records.flatMap((r) => (r.kind === "decision" ? [] : [[r.payload.roll.rngLabel, r.payload.roll.raw] as [string, number]]));
+    const kind = (f: string): string => f.replace(/\/rush\/t#\/[^/:]+/, "/rush/t#/*").replace(/:contest:[^/:]+$/, ":contest:*");
+    const ticked = (events: readonly MatchEventEnvelope[]) => {
+      const tickOfSeq = new Map(events.map((e) => [e.seq, (e.event as { tick?: number }).tick]));
+      return allRolls(events).map((r) => ({ label: r.roll.rngLabel, raw: r.roll.raw, tick: tickOfSeq.get(r.seq) }));
+    };
+    /** The tick of the play's first look that does not register him EARLY (its label's), if any. */
+    const cutTickOf = (play: Step7Play): number | undefined => {
+      const first = play.records.find((r) => r.kind === "pocketSense" && r.payload.band !== "EARLY");
+      if (first?.kind !== "pocketSense") return undefined;
+      return Number(/\/sight\/t(\d+\.\d)\//.exec(first.payload.roll.rngLabel)![1]);
+    };
+    /** R-4's cut: the base's first roll on or after that tick, a roll before the first TICK (no tick) falling before it (the base's whole stream when it has none there). */
+    const cutOf = (play: Step7Play, base: ReturnType<typeof ticked>): number | undefined => {
+      const t = cutTickOf(play);
+      if (t === undefined) return undefined;
+      const k = base.findIndex((r) => (r.tick ?? -1) >= t - 1e-9);
+      return k < 0 ? base.length : k;
+    };
+    const pictured = PASS_FIXTURES.map(([name, build]) => [
+      `${name}, pictured`,
+      () => {
+        const { state, calls } = build();
+        return { state, calls: withPicture(state, calls) };
+      },
+    ] as const);
+    const h0Fixtures: readonly (readonly [string, () => { state: Parameters<typeof simulatePassPlay>[0]; calls: Parameters<typeof simulatePassPlay>[1] }])[] = [
+      ...pictured,
+      ["front +2", () => {
+        const f = frontWithPicture({ extras: 2 });
+        return { state: f.scenario.state, calls: f.calls };
+      }],
+    ];
+    /** H0's tree with the looks at `over` on the filed registration: no look registers at a target of 1000. */
+    const h0Looks = (over: Partial<LooksRegistration>): Tunables =>
+      withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: { registration: { ...LOOKS_FILED, ...over } } });
+    /** The bases without the looks, the pocketAwareness trait's budget term at 0 as the looks leave it (2.8). */
+    const S7W_BASE = withoutTraitBudget(withOuts(S7W_TUNABLES, OUTS_UNSEEN));
+    const H0_BASE = withoutTraitBudget(withOuts(S7_TUNABLES, OUTS_UNSEEN));
+    const ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: readonly (readonly [string, () => { state: Parameters<typeof simulatePassPlay>[0]; calls: Parameters<typeof simulatePassPlay>[1] }])[] }[] = [
+      { name: "J1 on the shape-S test tree", arm: J1_TUNABLES, base: S7W_BASE, fixtures: PASS_FIXTURES },
+      { name: "J1 on H0's tree", arm: withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_LOOKS }), base: H0_BASE, fixtures: h0Fixtures },
+      { name: "J1 on H0's tree, no look registers", arm: h0Looks({ target: 1000 }), base: H0_BASE, fixtures: h0Fixtures },
+      { name: "J8 on H0's tree, no look registers", arm: h0Looks({ target: 1000, readPenalty: "REGISTERED_ONLY" }), base: H0_BASE, fixtures: h0Fixtures },
+      { name: "J9 on H0's tree, no look registers", arm: h0Looks({ target: 1000, never: "LITERAL" }), base: H0_BASE, fixtures: h0Fixtures },
+    ];
+
+    it("the looks draw the base's stream dice roll for roll up to their cut, and add only their own family on the sight fork (30)", () => {
+      let looks = 0;
+      let cutPlays = 0;
+      let snapCompared = 0;
+      for (const { name, arm, base, fixtures } of ARMS) {
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < SEEDS; i++) {
+            const { state, calls } = build();
+            const declared = withDeclaredAlignments(state, calls, arm);
+            const seed = `paired-s7-${fixture}-${i}`;
+            const withLooks = playS7(state, declared, seed, arm);
+            const without = playS7(state, declared, seed, base);
+            const where = `${name} ${fixture} ${i}`;
+            const armRolls = ticked(withLooks.events);
+            const baseRolls = ticked(without.events);
+            const cut = cutOf(withLooks, baseRolls);
+            if (cut !== undefined) cutPlays += 1;
+            // A play cut at the snap still compares every roll before its first tick.
+            if (cut !== undefined && cut > 0 && cutTickOf(withLooks) === 0) snapCompared += 1;
+            const n = cut ?? Math.max(armRolls.length, baseRolls.length);
+            expect(armRolls.slice(0, n).map((r) => [r.label, r.raw]), where).toEqual(baseRolls.slice(0, n).map((r) => [r.label, r.raw]));
+            expect(without.records, where).toEqual([]);
+            const added = recordRolls(withLooks);
+            expect(added.length, where).toBe(withLooks.records.length);
+            for (const [label] of added) expect(label, where).toMatch(LOOK);
+            // The look's label is the play's own: the stream's rush labels share its prefix.
+            const rush = streamRolls(withLooks).find(([l]) => l.includes("/rush/"))?.[0];
+            if (rush !== undefined) for (const [label] of added) expect(label.slice(0, label.indexOf("/sight/")), where).toBe(rush.slice(0, rush.indexOf("/rush/")));
+            looks += added.length;
+          }
+        }
+      }
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/e3-draft.log): 1,100 looks,
+      // 236 plays with a cut, 126 of them cut at the snap (398 rolls compared before their first tick).
+      expect(looks).toBeGreaterThan(100);
+      expect(cutPlays).toBeGreaterThan(20);
+      expect(snapCompared).toBeGreaterThan(60);
+    });
+
+    it("the readers draw no die of their own: after each cut no stream family is new over the base's, and some plays part from the base (32)", () => {
+      let parted = 0;
+      for (const { name, arm, base, fixtures } of ARMS) {
+        const baseKinds = new Set<string>();
+        const armFamilies = new Set<string>();
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < SEEDS; i++) {
+            const { state, calls } = build();
+            const declared = withDeclaredAlignments(state, calls, arm);
+            const seed = `paired-s7-${fixture}-${i}`;
+            const withLooks = playS7(state, declared, seed, arm);
+            const armRolls = ticked(withLooks.events);
+            const baseRolls = ticked(playS7(state, declared, seed, base).events);
+            for (const r of baseRolls) baseKinds.add(kind(family(r.label)));
+            for (const r of armRolls) armFamilies.add(family(r.label));
+            const same = JSON.stringify(armRolls.map((r) => [r.label, r.raw])) === JSON.stringify(baseRolls.map((r) => [r.label, r.raw]));
+            // A play that parts from the base has a cut: the readers act only on a man not registered EARLY.
+            if (!same) {
+              expect(cutTickOf(withLooks), `${name} ${fixture} ${i}`).toBeDefined();
+              parted += 1;
+            }
+          }
+        }
+        const added = [...armFamilies].filter((f) => !f.includes("/carrier/") && !baseKinds.has(kind(f)));
+        expect(added, `${name}: ${JSON.stringify(added)}`).toEqual([]);
+      }
+      // MEASURED on these seeds: see the stage note (part-2.2.md).
+      expect(parted).toBeGreaterThan(20);
+    });
+
+    it("no RollDetail twice in a play, the looks counted, nor in a game-shaped run; no later part's label yet (31)", () => {
+      const ROUNDS = 8;
+      let plays = 0;
+      let looks = 0;
+      for (const { name, arm, fixtures } of ARMS) {
+        const inGame = new Map<string, string>();
+        let playNumber = 0;
+        let gameId: Parameters<typeof simulatePassPlay>[0]["gameId"] | undefined;
+        for (let round = 0; round < ROUNDS; round++) {
+          for (const [fixture, build] of fixtures) {
+            const { state, calls } = build();
+            gameId ??= state.gameId;
+            playNumber += 1;
+            const at = { ...state, gameId, playNumber };
+            const where = `${name} play ${playNumber} (${fixture})`;
+            const play = playS7(at, withDeclaredAlignments(at, calls, arm), "s7-whole-step", arm);
+            const labels = [...streamRolls(play), ...recordRolls(play)].map(([l]) => l);
+            expect(new Set(labels).size, where).toBe(labels.length);
+            for (const l of labels) {
+              expect(inGame.get(l), `${where}: ${l} first drawn at ${inGame.get(l) ?? "-"}`).toBeUndefined();
+              inGame.set(l, where);
+              expect(LATER.test(l), `${where}: ${l}`).toBe(false);
+            }
+            plays += 1;
+            looks += recordRolls(play).length;
+          }
+        }
+      }
+      expect(plays).toBeGreaterThan(50);
+      expect(looks).toBeGreaterThan(50);
+    });
+
+    const ALARM_LABEL = /\/movement\/t(\d+\.\d)\/([^/:]+):alarm$/;
+    const MUST_ACT_LABEL = /\/movement\/t(\d+\.\d):movement$/;
+    const alarmFamily = (f: string): string => f.replace(/\/movement\/t#\/[^/:]+:alarm$/, "/movement/t#/*:alarm");
+    /** The shape-S test tree's fixtures (no picture): the pass fixtures, which end with the bull rusher. */
+    const bullRush = PASS_FIXTURES;
+    const ALARM_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures; readonly looks: boolean }[] = [
+      { name: "J2 on H0's tree", arm: J2_TUNABLES, base: S7_TUNABLES, fixtures: h0Fixtures, looks: false },
+      { name: "J2's block on the shape-S test tree", arm: J2W_TUNABLES, base: S7W_TUNABLES, fixtures: bullRush, looks: false },
+      {
+        name: "the alarm under the looks on H0's tree",
+        arm: withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: { registration: LOOKS_FILED, alarm: { tables: ALARM_TABLES_J2 } } }),
+        base: H0_BASE,
+        fixtures: h0Fixtures,
+        looks: true,
+      },
+    ];
+
+    it("the alarm draws the base's stream dice roll for roll up to its cut, must act's die included, and adds only its own family (33)", () => {
+      let alarms = 0;
+      let cutAtMustAct = 0;
+      let parted = 0;
+      let snapCompared = 0;
+      for (const { name, arm, base, fixtures, looks } of ALARM_ARMS) {
+        const baseKinds = new Set<string>();
+        const armFamilies = new Set<string>();
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < SEEDS; i++) {
+            const { state, calls } = build();
+            const declared = withDeclaredAlignments(state, calls, arm);
+            const seed = `paired-s7-alarm-${fixture}-${i}`;
+            const withAlarm = playS7(state, declared, seed, arm);
+            const without = playS7(state, declared, seed, base);
+            const where = `${name} ${fixture} ${i}`;
+            const armRolls = ticked(withAlarm.events);
+            const baseRolls = ticked(without.events);
+            if (!looks) expect(withAlarm.records, where).toEqual([]);
+            const first = armRolls.findIndex((r) => ALARM_LABEL.test(r.label) || MUST_ACT_LABEL.test(r.label));
+            const looksCut = looks ? cutOf(withAlarm, baseRolls) : undefined;
+            const n = Math.min(first < 0 ? Infinity : first, looksCut ?? Infinity, Math.max(armRolls.length, baseRolls.length));
+            expect(armRolls.slice(0, n).map((r) => [r.label, r.raw]), where).toEqual(baseRolls.slice(0, n).map((r) => [r.label, r.raw]));
+            // A play the looks cut at the snap still compares every roll before its first tick.
+            if (looksCut !== undefined && n > 0 && cutTickOf(withAlarm) === 0) snapCompared += 1;
+            // Must act's pick over the table draws today's die: the base's label and face at the same place.
+            if (first >= 0 && first === n && MUST_ACT_LABEL.test(armRolls[first]!.label)) {
+              expect([baseRolls[first]?.label, baseRolls[first]?.raw], where).toEqual([armRolls[first]!.label, armRolls[first]!.raw]);
+              cutAtMustAct += 1;
+            }
+            // Each :alarm hangs off the play's own movement fork: the same play prefix as its rush dice.
+            const rush = armRolls.find((x) => x.label.includes("/rush/"))?.label;
+            for (const r of armRolls) if (ALARM_LABEL.test(r.label)) {
+              alarms += 1;
+              expect(r.label.slice(0, r.label.indexOf("/movement/")), where).toBe(rush?.slice(0, rush.indexOf("/rush/")));
+            }
+            if (JSON.stringify(armRolls.map((r) => [r.label, r.raw])) !== JSON.stringify(baseRolls.map((r) => [r.label, r.raw]))) parted += 1;
+            for (const r of baseRolls) baseKinds.add(kind(family(r.label)));
+            for (const r of armRolls) armFamilies.add(alarmFamily(family(r.label)));
+          }
+        }
+        const added = [...armFamilies].filter((f) => !f.includes("/carrier/") && !baseKinds.has(kind(f)));
+        expect(added.map((f) => f.slice(f.indexOf("/movement/"))), `${name}: ${JSON.stringify(added)}`).toEqual(added.length === 0 ? [] : ["/movement/t#/*:alarm"]);
+      }
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 121 :alarm rolls, 46
+      // plays cut at must act's die, 151 plays part.
+      // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/e3-draft.log): 6 plays the looks cut at the
+      // snap (20 rolls compared before their first tick).
+      expect(alarms).toBeGreaterThan(50);
+      expect(cutAtMustAct).toBeGreaterThan(5);
+      expect(parted).toBeGreaterThan(20);
+      expect(snapCompared).toBeGreaterThan(0);
+    });
+
+    it("AM-4's items 5 and 6: no :alarm on must act's tick, at most one :alarm a rusher a play (34)", () => {
+      let alarms = 0;
+      let mustActs = 0;
+      for (const { name, arm, fixtures } of ALARM_ARMS) {
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < SEEDS; i++) {
+            const { state, calls } = build();
+            const play = playS7(state, withDeclaredAlignments(state, calls, arm), `audit-s7-alarm-${fixture}-${i}`, arm);
+            const where = `${name} ${fixture} ${i}`;
+            const labels = allRolls(play.events).map((r) => r.roll.rngLabel);
+            const alarmed = labels.flatMap((l) => (ALARM_LABEL.test(l) ? [ALARM_LABEL.exec(l)!] : []));
+            const mustActTicks = new Set(labels.flatMap((l) => (MUST_ACT_LABEL.test(l) ? [MUST_ACT_LABEL.exec(l)![1]!] : [])));
+            // (5) No :alarm CHECK on the tick must act draws its pick: the alarm there counts as fired.
+            for (const m of alarmed) expect(mustActTicks.has(m[1]!), `${where}: ${m[0]}`).toBe(false);
+            // (6) At most one :alarm a rusher a play.
+            const men = alarmed.map((m) => m[2]!);
+            expect(new Set(men).size, where).toBe(men.length);
+            alarms += alarmed.length;
+            mustActs += mustActTicks.size;
+          }
+        }
+      }
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 122 :alarm rolls, 93
+      // must-act picks.
+      expect(alarms).toBeGreaterThan(50);
+      expect(mustActs).toBeGreaterThan(50);
+    });
+
+    it("no RollDetail twice in a play, nor in a game-shaped run, under the alarm; no later part's label but :alarm (35)", () => {
+      const ROUNDS = 8;
+      const NOT_YET = /:feel(:|$)|:box(:|$)|:contact(:|$)|:dodge(:|$)|:hemmed(:|$)/;
+      let plays = 0;
+      let alarms = 0;
+      for (const { name, arm, fixtures } of ALARM_ARMS) {
+        const inGame = new Map<string, string>();
+        let playNumber = 0;
+        let gameId: Parameters<typeof simulatePassPlay>[0]["gameId"] | undefined;
+        for (let round = 0; round < ROUNDS; round++) {
+          for (const [fixture, build] of fixtures) {
+            const { state, calls } = build();
+            gameId ??= state.gameId;
+            playNumber += 1;
+            const at = { ...state, gameId, playNumber };
+            const where = `${name} play ${playNumber} (${fixture})`;
+            const play = playS7(at, withDeclaredAlignments(at, calls, arm), "s7-whole-step-alarm", arm);
+            const labels = [...streamRolls(play), ...recordRolls(play)].map(([l]) => l);
+            expect(new Set(labels).size, where).toBe(labels.length);
+            for (const l of labels) {
+              expect(inGame.get(l), `${where}: ${l} first drawn at ${inGame.get(l) ?? "-"}`).toBeUndefined();
+              inGame.set(l, where);
+              expect(NOT_YET.test(l), `${where}: ${l}`).toBe(false);
+              if (ALARM_LABEL.test(l)) alarms += 1;
+            }
+            plays += 1;
+          }
+        }
+      }
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 328 plays, 44 :alarm
+      // rolls.
+      expect(plays).toBeGreaterThan(50);
+      expect(alarms).toBeGreaterThan(20);
+    });
+
+    // 2.4, SIDESTEP: the rusher's face on `rush/t<tick>/<rusherId>:dodge`, the quarterback's beside it on
+    // `rush/t<tick>/<quarterbackId>:dodge:<rusherId>` (plan §2.4, §2.11).
+    const DODGE_LABEL = /\/rush\/t(\d+\.\d)\/([^/:]+):dodge$/;
+    const QB_DODGE_LABEL = /\/rush\/t(\d+\.\d)\/([^/:]+):dodge:([^/:]+)$/;
+    const dodgeKind = (f: string): string => kind(f).replace(/:dodge:[^/:]+$/, ":dodge:*");
+    const SIDESTEP_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures }[] = [
+      { name: "J3 on H0's tree", arm: J3_TUNABLES, base: S7_TUNABLES, fixtures: h0Fixtures },
+      { name: "J3's block on the shape-S test tree", arm: J3W_TUNABLES, base: S7W_TUNABLES, fixtures: bullRush },
+      { name: "the alarm's SIDESTEP rows on H0's tree", arm: J2S_TUNABLES, base: J2_TUNABLES, fixtures: h0Fixtures },
+      { name: "the alarm's SIDESTEP rows on the shape-S test tree", arm: J2SW_TUNABLES, base: J2W_TUNABLES, fixtures: bullRush },
+      {
+        name: "the sidestep under the looks on H0's tree",
+        arm: withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: { registration: LOOKS_FILED, sidestep: SIDESTEP_FILED } }),
+        base: withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_LOOKS }),
+        fixtures: h0Fixtures,
+      },
+    ];
+
+    it("the sidestep draws the base's stream dice roll for roll up to the first pick it can act at, that pick's die included, and adds only its own two families (36)", () => {
+      let dodges = 0;
+      let cutAtPick = 0;
+      let parted = 0;
+      const dodgesBy = new Map<string, number>();
+      for (const { name, arm, base, fixtures } of SIDESTEP_ARMS) {
+        const baseKinds = new Set<string>();
+        const armFamilies = new Set<string>();
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < SEEDS; i++) {
+            const { state, calls } = build();
+            const declared = withDeclaredAlignments(state, calls, arm);
+            const seed = `paired-s7-sidestep-${fixture}-${i}`;
+            const withSidestep = playS7(state, declared, seed, arm);
+            const without = playS7(state, declared, seed, base);
+            const where = `${name} ${fixture} ${i}`;
+            const armRolls = ticked(withSidestep.events);
+            const baseRolls = ticked(without.events);
+            // A SIDESTEP is offered only in a pick's list (must act's or an alarm's): up to that pick,
+            // and its die (the same label and face; only the list it reads may differ), the base's dice.
+            const first = armRolls.findIndex((r) => ALARM_LABEL.test(r.label) || MUST_ACT_LABEL.test(r.label));
+            const n = first < 0 ? Math.max(armRolls.length, baseRolls.length) : first + 1;
+            expect(armRolls.slice(0, n).map((r) => [r.label, r.raw]), where).toEqual(baseRolls.slice(0, n).map((r) => [r.label, r.raw]));
+            if (first >= 0) cutAtPick += 1;
+            // No :dodge before a pick, and each on the play's own rush fork.
+            const rush = armRolls.find((x) => x.label.includes("/rush/"))?.label;
+            armRolls.forEach((r, k) => {
+              if (!DODGE_LABEL.test(r.label) && !QB_DODGE_LABEL.test(r.label)) return;
+              expect(first >= 0 && k > first, where).toBe(true);
+              expect(r.label.slice(0, r.label.indexOf("/rush/")), where).toBe(rush?.slice(0, rush.indexOf("/rush/")));
+              if (DODGE_LABEL.test(r.label)) {
+                dodges += 1;
+                dodgesBy.set(name, (dodgesBy.get(name) ?? 0) + 1);
+              }
+            });
+            if (JSON.stringify(armRolls.map((r) => [r.label, r.raw])) !== JSON.stringify(baseRolls.map((r) => [r.label, r.raw]))) parted += 1;
+            for (const r of baseRolls) baseKinds.add(dodgeKind(family(r.label)));
+            for (const r of armRolls) armFamilies.add(dodgeKind(family(r.label)));
+          }
+        }
+        const added = [...armFamilies].filter((f) => !f.includes("/carrier/") && !baseKinds.has(f));
+        expect(added.map((f) => f.slice(f.indexOf("/rush/"))).sort(), `${name}: ${JSON.stringify(added)}`).toEqual(added.length === 0 ? [] : ["/rush/t#/*:dodge", "/rush/t#/*:dodge:*"]);
+      }
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 122 dodges (38, 24, 4,
+      // 18 and 38, arm by arm in SIDESTEP_ARMS's order), 240 plays cut at a pick's die, 138 plays part. Each arm has a
+      // floor of its own at about half its count: a pooled count would pass an arm that drew none.
+      expect(dodges).toBeGreaterThan(50);
+      const floors: Readonly<Record<string, number>> = {
+        "J3 on H0's tree": 18,
+        "J3's block on the shape-S test tree": 11,
+        "the alarm's SIDESTEP rows on H0's tree": 1,
+        "the alarm's SIDESTEP rows on the shape-S test tree": 8,
+        "the sidestep under the looks on H0's tree": 18,
+      };
+      for (const { name } of SIDESTEP_ARMS) expect(dodgesBy.get(name) ?? 0, name).toBeGreaterThan(floors[name]!);
+      expect(cutAtPick).toBeGreaterThan(50);
+      expect(parted).toBeGreaterThan(20);
+    });
+
+    it("AM-20 `sidestep`: at most one :dodge a play, its two faces together, the quarterback's labeled with the rusher's id, and no arrival contest before it on its tick (37)", () => {
+      let dodges = 0;
+      const dodgesBy = new Map<string, number>();
+      for (const { name, arm, fixtures } of SIDESTEP_ARMS) {
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < SEEDS; i++) {
+            const { state, calls } = build();
+            const play = playS7(state, withDeclaredAlignments(state, calls, arm), `audit-s7-sidestep-${fixture}-${i}`, arm);
+            const where = `${name} ${fixture} ${i}`;
+            const labels = allRolls(play.events).map((r) => r.roll.rngLabel);
+            const faces = labels.flatMap((l, k) => (DODGE_LABEL.test(l) ? [k] : []));
+            // Once a play.
+            expect(faces.length, where).toBeLessThanOrEqual(1);
+            expect(labels.filter((l) => QB_DODGE_LABEL.test(l)).length, where).toBe(faces.length);
+            for (const k of faces) {
+              const [, tick, rusher] = DODGE_LABEL.exec(labels[k]!)!;
+              const qb = QB_DODGE_LABEL.exec(labels[k + 1] ?? "");
+              expect([qb?.[1], qb?.[3]], where).toEqual([tick, rusher]);
+              expect(qb?.[2], where).not.toBe(rusher);
+              // No SIDESTEP after a contest drawn on its tick: no :contest, :contest2 or caught escape's contest
+              // drawn before it on its tick.
+              const onTick = new RegExp(`/rush/t${tick!.replace(".", "\\.")}/[^/]+:contest`);
+              expect(labels.slice(0, k).filter((l) => onTick.test(l)), where).toEqual([]);
+              dodges += 1;
+              dodgesBy.set(name, (dodgesBy.get(name) ?? 0) + 1);
+            }
+          }
+        }
+      }
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 123 dodges (36, 23, 9,
+      // 19 and 36, arm by arm in SIDESTEP_ARMS's order), each arm with a floor of its own at about half its count.
+      expect(dodges).toBeGreaterThan(50);
+      const floors: Readonly<Record<string, number>> = {
+        "J3 on H0's tree": 17,
+        "J3's block on the shape-S test tree": 11,
+        "the alarm's SIDESTEP rows on H0's tree": 4,
+        "the alarm's SIDESTEP rows on the shape-S test tree": 9,
+        "the sidestep under the looks on H0's tree": 17,
+      };
+      for (const { name } of SIDESTEP_ARMS) expect(dodgesBy.get(name) ?? 0, name).toBeGreaterThan(floors[name]!);
+    });
+
+    it("no RollDetail twice in a play, nor in a game-shaped run, under the sidestep; no later part's label but :alarm and :dodge (38)", () => {
+      const ROUNDS = 8;
+      const NOT_YET = /:feel(:|$)|:box(:|$)|:contact(:|$)|:hemmed(:|$)/;
+      let plays = 0;
+      let faces = 0;
+      for (const { name, arm, fixtures } of SIDESTEP_ARMS) {
+        const inGame = new Map<string, string>();
+        let playNumber = 0;
+        let gameId: Parameters<typeof simulatePassPlay>[0]["gameId"] | undefined;
+        for (let round = 0; round < ROUNDS; round++) {
+          for (const [fixture, build] of fixtures) {
+            const { state, calls } = build();
+            gameId ??= state.gameId;
+            playNumber += 1;
+            const at = { ...state, gameId, playNumber };
+            const where = `${name} play ${playNumber} (${fixture})`;
+            const play = playS7(at, withDeclaredAlignments(at, calls, arm), "s7-whole-step-sidestep", arm);
+            const labels = [...streamRolls(play), ...recordRolls(play)].map(([l]) => l);
+            expect(new Set(labels).size, where).toBe(labels.length);
+            for (const l of labels) {
+              expect(inGame.get(l), `${where}: ${l} first drawn at ${inGame.get(l) ?? "-"}`).toBeUndefined();
+              inGame.set(l, where);
+              expect(NOT_YET.test(l), `${where}: ${l}`).toBe(false);
+              if (DODGE_LABEL.test(l) || QB_DODGE_LABEL.test(l)) faces += 1;
+            }
+            plays += 1;
+          }
+        }
+      }
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 544 plays, 92 dodge
+      // faces (46 dodges).
+      expect(plays).toBeGreaterThan(50);
+      expect(faces).toBeGreaterThan(20);
+    });
+
+    // 2.5, SLIDE_POCKET: no die of its own; its pick is an alarm's, must act's or the clean pick's (plan §2.5).
+    const CLEAN_LABEL = /\/movement\/t(\d+\.\d):clean$/;
+    const SLIDE_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures }[] = [
+      { name: "J4 on H0's tree", arm: J4_TUNABLES, base: S7_TUNABLES, fixtures: h0Fixtures },
+      { name: "J4's block on the shape-S test tree", arm: J4W_TUNABLES, base: S7W_TUNABLES, fixtures: bullRush },
+      {
+        name: "J2RW on H0's tree",
+        arm: J2RW_TUNABLES,
+        base: withStep7(S7_TUNABLES, { sight: { registration: FIRST_LOOK, alarm: { tables: ALARM_TABLES_J2S, men: "WON_REP" }, sidestep: SIDESTEP_FILED } }),
+        fixtures: h0Fixtures,
+      },
+      {
+        name: "J2RW's block on the shape-S test tree",
+        arm: J2RWW_TUNABLES,
+        base: withStep7(S7W_TUNABLES, { sight: { registration: FIRST_LOOK, alarm: { tables: ALARM_TABLES_J2S, men: "WON_REP" }, sidestep: SIDESTEP_FILED } }),
+        fixtures: bullRush,
+      },
+      {
+        name: "the slide under the looks on H0's tree",
+        arm: withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_LOOKS_SLIDE }),
+        base: withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_LOOKS }),
+        fixtures: h0Fixtures,
+      },
+    ];
+    const isPick = (label: string): boolean => ALARM_LABEL.test(label) || MUST_ACT_LABEL.test(label) || CLEAN_LABEL.test(label);
+
+    it("the slide draws the base's stream dice roll for roll up to the first pick it can act at, that pick's die included, and adds no family (39)", () => {
+      let slides = 0;
+      let cutAtPick = 0;
+      let parted = 0;
+      for (const { name, arm, base, fixtures } of SLIDE_ARMS) {
+        const baseKinds = new Set<string>();
+        const armFamilies = new Set<string>();
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < SEEDS; i++) {
+            const { state, calls } = build();
+            const declared = withDeclaredAlignments(state, calls, arm);
+            const seed = `paired-s7-slide-${fixture}-${i}`;
+            const withSlide = playS7(state, declared, seed, arm);
+            const without = playS7(state, declared, seed, base);
+            const where = `${name} ${fixture} ${i}`;
+            const armRolls = ticked(withSlide.events);
+            const baseRolls = ticked(without.events);
+            const first = armRolls.findIndex((r) => isPick(r.label));
+            const n = first < 0 ? Math.max(armRolls.length, baseRolls.length) : first + 1;
+            expect(armRolls.slice(0, n).map((r) => [r.label, r.raw]), where).toEqual(baseRolls.slice(0, n).map((r) => [r.label, r.raw]));
+            if (first >= 0) cutAtPick += 1;
+            slides += withSlide.records.filter((r) => r.kind === "decision" && r.payload.choice === "SLIDE_POCKET").length;
+            if (JSON.stringify(armRolls.map((r) => [r.label, r.raw])) !== JSON.stringify(baseRolls.map((r) => [r.label, r.raw]))) parted += 1;
+            for (const r of baseRolls) baseKinds.add(dodgeKind(family(r.label)));
+            for (const r of armRolls) armFamilies.add(dodgeKind(family(r.label)));
+          }
+        }
+        const added = [...armFamilies].filter((f) => !f.includes("/carrier/") && !baseKinds.has(f));
+        expect(added, `${name}: ${JSON.stringify(added)}`).toEqual([]);
+      }
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 18 slides, 462 plays
+      // cut at a pick, 14 parted.
+      expect(slides).toBeGreaterThan(5);
+      expect(cutAtPick).toBeGreaterThan(50);
+      expect(parted).toBeGreaterThan(5);
+    });
+
+    it("AM-20 `slide`: at most one SLIDE_POCKET decision a play, its record right after its pick's CHECK on the same tick, then only its own publications, ended by the next TICK, the same tick's next :alarm pick or the play's end (40)", () => {
+      let slides = 0;
+      const ends = new Map<string, number>();
+      for (const { name, arm, fixtures } of SLIDE_ARMS) {
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < SEEDS; i++) {
+            const { state, calls } = build();
+            const play = playS7(state, withDeclaredAlignments(state, calls, arm), `audit-s7-slide-${fixture}-${i}`, arm);
+            const where = `${name} ${fixture} ${i}`;
+            const decisions = play.records.filter((r) => r.kind === "decision" && r.payload.choice === "SLIDE_POCKET");
+            expect(decisions.length, where).toBeLessThanOrEqual(1);
+            for (const d of decisions) {
+              const pick = play.events.find((e) => e.seq === d.at.seq - 1);
+              expect(pick?.event.type === "CHECK" && pick.event.payload.checkKind === "pocket_movement", where).toBe(true);
+              if (pick?.event.type !== "CHECK") continue;
+              const label = pick.event.payload.roll?.rngLabel ?? "";
+              expect(isPick(label), `${where}: ${label}`).toBe(true);
+              expect(label, where).toContain(`/t${(d.at.tick ?? -1).toFixed(1)}`);
+              // What its record stands before, up to the next event that is not a RUSH_THREAT, is its own
+              // publications (the man it is off DELAYED, slide-sooner's TRAVELLING): no CHECK of its own.
+              const after = play.events.filter((e) => e.seq >= d.at.seq);
+              const stop = after.findIndex((e) => e.event.type !== "RUSH_THREAT");
+              const run = stop === -1 ? after : after.slice(0, stop);
+              for (const e of run) expect(e.event.type === "RUSH_THREAT" ? ["DELAYED", "TRAVELLING", "RESET"] : [], where).toContain(e.event.type === "RUSH_THREAT" ? e.event.payload.state : "");
+              // The event that ends them is one the tick order allows after a pick: the next TICK, the same
+              // tick's next `:alarm` pick (another man's alarm on this tick), or the play's end.
+              const next = stop === -1 ? undefined : after[stop]!.event;
+              const end =
+                next === undefined || next.type === "PLAY_RESULT"
+                  ? "the play's end"
+                  : next.type === "TICK" && next.payload.tick > (d.at.tick ?? Infinity)
+                    ? "the next TICK"
+                    : next.type === "CHECK" &&
+                        next.payload.checkKind === "pocket_movement" &&
+                        ALARM_LABEL.exec(next.payload.roll?.rngLabel ?? "")?.[1] === (d.at.tick ?? -1).toFixed(1)
+                      ? "the same tick's :alarm pick"
+                      : `${next.type} (not allowed)`;
+              expect(["the next TICK", "the same tick's :alarm pick", "the play's end"], where).toContain(end);
+              ends.set(end, (ends.get(end) ?? 0) + 1);
+              slides += 1;
+            }
+          }
+        }
+      }
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 20 slides, every one
+      // ended by the next TICK (22 at half-checks-again's third run, logs/part-half-checks-again/third/ra40-ends.log,
+      // with the bull rush played twice a round; 23 when part 2.5 measured them, part-2.5.md; the move from 23 to 22
+      // predates item 14 and was not traced).
+      expect(slides).toBeGreaterThan(5);
+      expect(ends.get("the next TICK") ?? 0).toBeGreaterThan(5);
+    });
+
+    it("no RollDetail twice in a play, nor in a game-shaped run, under the slide; no later part's label but :alarm and :dodge (41)", () => {
+      const ROUNDS = 8;
+      const NOT_YET = /:feel(:|$)|:box(:|$)|:contact(:|$)|:hemmed(:|$)/;
+      let plays = 0;
+      let slides = 0;
+      for (const { name, arm, fixtures } of SLIDE_ARMS) {
+        const inGame = new Map<string, string>();
+        let playNumber = 0;
+        let gameId: Parameters<typeof simulatePassPlay>[0]["gameId"] | undefined;
+        for (let round = 0; round < ROUNDS; round++) {
+          for (const [fixture, build] of fixtures) {
+            const { state, calls } = build();
+            gameId ??= state.gameId;
+            playNumber += 1;
+            const at = { ...state, gameId, playNumber };
+            const where = `${name} play ${playNumber} (${fixture})`;
+            const play = playS7(at, withDeclaredAlignments(at, calls, arm), "s7-whole-step-slide", arm);
+            const labels = [...streamRolls(play), ...recordRolls(play)].map(([l]) => l);
+            expect(new Set(labels).size, where).toBe(labels.length);
+            for (const l of labels) {
+              expect(inGame.get(l), `${where}: ${l} first drawn at ${inGame.get(l) ?? "-"}`).toBeUndefined();
+              inGame.set(l, where);
+              expect(NOT_YET.test(l), `${where}: ${l}`).toBe(false);
+            }
+            slides += play.records.filter((r) => r.kind === "decision" && r.payload.choice === "SLIDE_POCKET").length;
+            plays += 1;
+          }
+        }
+      }
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 544 plays, 12 slides.
+      expect(plays).toBeGreaterThan(50);
+      expect(slides).toBeGreaterThan(0);
+    });
+
+    // 2.6, the step-up sized by the drop: no die of its own; it acts only at a STEP_UP (plan §2.6, §2.11).
+    const underCenter = (fixtures: typeof h0Fixtures): typeof h0Fixtures =>
+      fixtures.map(
+        ([name, build]) =>
+          [
+            `${name}, under center`,
+            () => {
+              const { state, calls } = build();
+              return { state, calls: { ...calls, offense: { ...calls.offense, dropDepthYards: 7.0 } } };
+            },
+          ] as const,
+      );
+    const STEP_UP_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures }[] = [
+      { name: "J5 on H0's tree", arm: J5_TUNABLES, base: S7_TUNABLES, fixtures: h0Fixtures },
+      { name: "J5's block on the shape-S test tree", arm: J5W_TUNABLES, base: S7W_TUNABLES, fixtures: bullRush },
+      { name: "J5's block on the shape-S test tree, under center", arm: J5W_TUNABLES, base: S7W_TUNABLES, fixtures: underCenter(bullRush) },
+      {
+        name: "the sizing under the looks on H0's tree",
+        arm: withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_LOOKS_STEP_UP }),
+        base: withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_LOOKS }),
+        fixtures: h0Fixtures,
+      },
+      {
+        name: "the sizing with the sidestep on the shape-S test tree",
+        arm: withStep7(S7W_TUNABLES, { sight: { sidestep: SIDESTEP_FILED, stepUpSizing: STEP_UP_SIZING_FILED } }),
+        base: J3W_TUNABLES,
+        fixtures: bullRush,
+      },
+    ];
+    const isStepUp = (e: MatchEventEnvelope): boolean => e.event.type === "QB_DECISION" && e.event.payload.choice === "STEP_UP";
+
+    it("the step-up's sizing draws the base's stream dice roll for roll before its first STEP_UP, and adds no family after it (42)", () => {
+      let stepUps = 0;
+      let cut = 0;
+      let parted = 0;
+      for (const { name, arm, base, fixtures } of STEP_UP_ARMS) {
+        const baseKinds = new Set<string>();
+        const armFamilies = new Set<string>();
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < SEEDS; i++) {
+            const { state, calls } = build();
+            const declared = withDeclaredAlignments(state, calls, arm);
+            const seed = `paired-s7-step-up-${fixture}-${i}`;
+            const sized = playS7(state, declared, seed, arm);
+            const without = playS7(state, declared, seed, base);
+            const where = `${name} ${fixture} ${i}`;
+            const rolls = (events: readonly MatchEventEnvelope[]) => allRolls(events).map((r) => ({ label: r.roll.rngLabel, raw: r.roll.raw, seq: r.seq }));
+            const armRolls = rolls(sized.events);
+            const baseRolls = rolls(without.events);
+            const first = sized.events.find(isStepUp);
+            stepUps += sized.events.filter(isStepUp).length;
+            if (first === undefined) {
+              expect(armRolls.map((r) => [r.label, r.raw]), where).toEqual(baseRolls.map((r) => [r.label, r.raw]));
+            } else {
+              // The base stood at the same STEP_UP (the streams are one up to it), so the rolls before it are the same.
+              expect(without.events.find((e) => e.seq === first.seq)?.event, where).toEqual(first.event);
+              const before = (list: typeof armRolls) => list.filter((r) => r.seq < first.seq).map((r) => [r.label, r.raw]);
+              expect(before(armRolls), where).toEqual(before(baseRolls));
+              cut += 1;
+            }
+            if (JSON.stringify(armRolls.map((r) => [r.label, r.raw])) !== JSON.stringify(baseRolls.map((r) => [r.label, r.raw]))) parted += 1;
+            for (const r of baseRolls) baseKinds.add(dodgeKind(family(r.label)));
+            for (const r of armRolls) armFamilies.add(dodgeKind(family(r.label)));
+          }
+        }
+        const added = [...armFamilies].filter((f) => !f.includes("/carrier/") && !baseKinds.has(f));
+        expect(added, `${name}: ${JSON.stringify(added)}`).toEqual([]);
+      }
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 215 step-ups, 206 plays
+      // cut at one, 7 parted.
+      expect(stepUps).toBeGreaterThan(100);
+      expect(cut).toBeGreaterThan(100);
+      expect(parted).toBeGreaterThan(3);
+    });
+
+    it("no RollDetail twice in a play, the looks counted, nor in a game-shaped run, under the sizing; no later part's label but :alarm and :dodge (43)", () => {
+      const ROUNDS = 8;
+      const NOT_YET = /:feel(:|$)|:box(:|$)|:contact(:|$)|:hemmed(:|$)/;
+      let plays = 0;
+      let stepUps = 0;
+      for (const { name, arm, fixtures } of STEP_UP_ARMS) {
+        const inGame = new Map<string, string>();
+        let playNumber = 0;
+        let gameId: Parameters<typeof simulatePassPlay>[0]["gameId"] | undefined;
+        for (let round = 0; round < ROUNDS; round++) {
+          for (const [fixture, build] of fixtures) {
+            const { state, calls } = build();
+            gameId ??= state.gameId;
+            playNumber += 1;
+            const at = { ...state, gameId, playNumber };
+            const where = `${name} play ${playNumber} (${fixture})`;
+            const play = playS7(at, withDeclaredAlignments(at, calls, arm), "s7-whole-step-step-up", arm);
+            const labels = [...streamRolls(play), ...recordRolls(play)].map(([l]) => l);
+            expect(new Set(labels).size, where).toBe(labels.length);
+            for (const l of labels) {
+              expect(inGame.get(l), `${where}: ${l} first drawn at ${inGame.get(l) ?? "-"}`).toBeUndefined();
+              inGame.set(l, where);
+              expect(NOT_YET.test(l), `${where}: ${l}`).toBe(false);
+            }
+            stepUps += play.events.filter(isStepUp).length;
+            plays += 1;
+          }
+        }
+      }
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 536 plays, 89 step-ups.
+      expect(plays).toBeGreaterThan(250);
+      expect(stepUps).toBeGreaterThan(40);
+    });
+
+    // 2.7, the ranked contact choice: one d100 a man at the contact site, on `movement/t<tick>/<rusherId>:contact`
+    // (plan §2.7, §2.11); a NEVER man (under the looks) gets none, only his contest.
+    const CONTACT_LABEL = /\/movement\/t(\d+\.\d)\/([^/:]+):contact$/;
+    const contactKind = (f: string): string => dodgeKind(f).replace(/\/movement\/t#\/[^/:]+:contact$/, "/movement/t#/*:contact");
+    const underLooks = (tree: Tunables, sight: Parameters<typeof withStep7>[1]["sight"]): Tunables => withStep7(withOuts(tree, OUTS_UNSEEN), { sight });
+    const CONTACT_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures }[] = [
+      { name: "J6 on H0's tree", arm: J6_TUNABLES, base: S7_TUNABLES, fixtures: h0Fixtures },
+      { name: "J6's block on the shape-S test tree", arm: J6W_TUNABLES, base: S7W_TUNABLES, fixtures: bullRush },
+      {
+        name: "the choice with the sidestep on the shape-S test tree",
+        arm: withStep7(S7W_TUNABLES, { sight: { sidestep: SIDESTEP_FILED, contactChoice: CONTACT_CHOICE_FILED } }),
+        base: J3W_TUNABLES,
+        fixtures: bullRush,
+      },
+      { name: "every built part under the looks on the shape-S test tree", arm: underLooks(S7W_TUNABLES, SIGHT_J0_BUILT), base: underLooks(S7W_TUNABLES, SIGHT_J0_BUILT_NO_CHOICE), fixtures: bullRush },
+      {
+        name: "every built part under the looks at a hard target on H0's tree",
+        arm: underLooks(S7_TUNABLES, { ...SIGHT_J0_BUILT, registration: { ...LOOKS_FILED, target: 100 } }),
+        base: underLooks(S7_TUNABLES, { ...SIGHT_J0_BUILT_NO_CHOICE, registration: { ...LOOKS_FILED, target: 100 } }),
+        fixtures: h0Fixtures,
+      },
+    ];
+    /**
+     * The seq of the contact site's first act: a `:contact` pick, or a contest of the contact site (a `:contest`
+     * or `:contest2` CHECK neither after a `scramble` CHECK on its tick, a caught escape's, nor after his own
+     * `:dodge` on it, a lost dodge's). A `:contact` CHECK after its tick's `scramble` CHECK is no contact
+     * site's act but a fault (a caught escape takes no contact choice, the Orchestrator's ruling A), so it fails.
+     */
+    const contactActSeq = (events: readonly MatchEventEnvelope[]): number | undefined => {
+      let tick = 0;
+      const escapes = new Set<number>();
+      const dodges = new Set<string>();
+      for (const e of events) {
+        if (e.event.type === "TICK") tick = e.event.payload.tick;
+        if (e.event.type !== "CHECK") continue;
+        const label = e.event.payload.roll?.rngLabel ?? "";
+        if (e.event.payload.checkKind === "scramble") escapes.add(tick);
+        if (CONTACT_LABEL.test(label)) {
+          if (escapes.has(tick)) throw new Error(`${label}: a :contact CHECK after its tick's scramble CHECK`);
+          return e.seq;
+        }
+        const dodge = DODGE_LABEL.exec(label);
+        if (dodge !== null) dodges.add(`${dodge[1]}/${dodge[2]}`);
+        const contest = /\/rush\/t(\d+\.\d)\/([^/:]+):(contest|contest2)$/.exec(label);
+        if (e.event.payload.checkKind === "arrival_contest" && contest !== null && !escapes.has(tick) && !dodges.has(`${contest[1]}/${contest[2]}`)) return e.seq;
+      }
+      return undefined;
+    };
+
+    it("the contact choice draws the base's stream dice roll for roll before the contact site's first act, and adds only :contact after it (44)", () => {
+      let picks = 0;
+      let cut = 0;
+      let parted = 0;
+      for (const { name, arm, base, fixtures } of CONTACT_ARMS) {
+        const baseKinds = new Set<string>();
+        const armFamilies = new Set<string>();
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < SEEDS; i++) {
+            const { state, calls } = build();
+            const declared = withDeclaredAlignments(state, calls, arm);
+            const seed = `paired-s7-contact-${fixture}-${i}`;
+            const chosen = playS7(state, declared, seed, arm);
+            const without = playS7(state, declared, seed, base);
+            const where = `${name} ${fixture} ${i}`;
+            const rolls = (events: readonly MatchEventEnvelope[]) => allRolls(events).map((r) => ({ label: r.roll.rngLabel, raw: r.roll.raw, seq: r.seq }));
+            const armRolls = rolls(chosen.events);
+            const baseRolls = rolls(without.events);
+            const first = contactActSeq(chosen.events);
+            picks += armRolls.filter((r) => CONTACT_LABEL.test(r.label)).length;
+            if (first === undefined) {
+              expect(armRolls.map((r) => [r.label, r.raw]), where).toEqual(baseRolls.map((r) => [r.label, r.raw]));
+            } else {
+              const before = (list: typeof armRolls) => list.filter((r) => r.seq < first).map((r) => [r.label, r.raw]);
+              expect(before(armRolls), where).toEqual(before(baseRolls));
+              cut += 1;
+            }
+            if (JSON.stringify(armRolls.map((r) => [r.label, r.raw])) !== JSON.stringify(baseRolls.map((r) => [r.label, r.raw]))) parted += 1;
+            for (const r of baseRolls) baseKinds.add(contactKind(family(r.label)));
+            for (const r of armRolls) armFamilies.add(contactKind(family(r.label)));
+          }
+        }
+        const added = [...armFamilies].filter((f) => !f.includes("/carrier/") && !baseKinds.has(f));
+        expect(
+          added.every((f) => f.endsWith("/movement/t#/*:contact")),
+          `${name}: ${JSON.stringify(added)}`,
+        ).toBe(true);
+      }
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 37 :contact picks, 32
+      // plays cut at the contact site, all 32 parted.
+      expect(picks).toBeGreaterThan(18);
+      expect(cut).toBeGreaterThan(15);
+      expect(parted).toBeGreaterThan(15);
+    });
+
+    it("no RollDetail twice in a play, the looks counted, nor in a game-shaped run, under the contact choice; at most one :contact a rusher a tick, on his ARRIVED tick; no later part's label but :alarm, :dodge and :contact (45)", () => {
+      const ROUNDS = 8;
+      const NOT_YET = /:feel(:|$)|:box(:|$)|:hemmed(:|$)/;
+      let plays = 0;
+      let picks = 0;
+      let scrambles = 0;
+      for (const { name, arm, fixtures } of CONTACT_ARMS) {
+        const inGame = new Map<string, string>();
+        let playNumber = 0;
+        let gameId: Parameters<typeof simulatePassPlay>[0]["gameId"] | undefined;
+        for (let round = 0; round < ROUNDS; round++) {
+          for (const [fixture, build] of fixtures) {
+            const { state, calls } = build();
+            gameId ??= state.gameId;
+            playNumber += 1;
+            const at = { ...state, gameId, playNumber };
+            const where = `${name} play ${playNumber} (${fixture})`;
+            const play = playS7(at, withDeclaredAlignments(at, calls, arm), "s7-whole-step-contact", arm);
+            const labels = [...streamRolls(play), ...recordRolls(play)].map(([l]) => l);
+            expect(new Set(labels).size, where).toBe(labels.length);
+            for (const l of labels) {
+              expect(inGame.get(l), `${where}: ${l} first drawn at ${inGame.get(l) ?? "-"}`).toBeUndefined();
+              inGame.set(l, where);
+              expect(NOT_YET.test(l), `${where}: ${l}`).toBe(false);
+            }
+            // Each :contact on the play's own movement fork (the prefix its rush fork's labels carry), on its
+            // event's tick, against a man ARRIVED then; at most one a rusher a tick.
+            const rushPrefix = labels.find((l) => l.includes("/rush/"))?.split("/rush/")[0];
+            const arrivedAt = new Set<string>();
+            const picked = new Set<string>();
+            // Every :contact CHECK on a tick with a scramble CHECK comes before it (a caught escape takes no
+            // contact choice, the Orchestrator's ruling A).
+            const escapes = new Set<number>();
+            let tick = 0;
+            for (const e of play.events) {
+              if (e.event.type === "TICK") tick = e.event.payload.tick;
+              if (e.event.type === "CHECK" && e.event.payload.checkKind === "scramble") {
+                escapes.add(tick);
+                scrambles += 1;
+              }
+              if (e.event.type === "RUSH_THREAT") {
+                const key = `${tick.toFixed(1)}/${String(e.event.payload.rusher)}`;
+                if (e.event.payload.state === "ARRIVED") arrivedAt.add(key);
+                else arrivedAt.delete(key);
+              }
+              const label = e.event.type === "CHECK" ? (e.event.payload.roll?.rngLabel ?? "") : "";
+              const m = CONTACT_LABEL.exec(label);
+              if (m === null || e.event.type !== "CHECK") continue;
+              expect([e.event.payload.checkKind, Number(m[1])], where).toEqual(["pocket_movement", tick]);
+              expect(escapes.has(tick), `${where}: ${label} after its tick's scramble CHECK`).toBe(false);
+              if (rushPrefix !== undefined) expect(label.split("/movement/")[0], where).toBe(rushPrefix);
+              expect(arrivedAt.has(`${m[1]}/${m[2]}`), `${where}: ${label}`).toBe(true);
+              expect(picked.has(`${m[1]}/${m[2]}`), `${where}: ${label} twice`).toBe(false);
+              picked.add(`${m[1]}/${m[2]}`);
+              picks += 1;
+            }
+            plays += 1;
+          }
+        }
+      }
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 536 plays, 20 :contact
+      // picks, 115 scramble CHECKs.
+      expect(plays).toBeGreaterThan(250);
+      expect(picks).toBeGreaterThan(8);
+      expect(scrambles).toBeGreaterThan(60);
+    });
+
+    /** A pick that ranks HOLD: an alarm's (`:alarm`) or must act's (`:movement`); the clean, deadline and contact picks rank none. */
+    const HOLD_PICK = /\/movement\/t\d+\.\d(:movement|\/[^/:]+:alarm)$/;
+    /** The fixtures with qb1's poise at `poise` (a test value). */
+    const atPoise = (fixtures: typeof h0Fixtures, poise: number): typeof h0Fixtures =>
+      fixtures.map(([fixture, build]) => [
+        `${fixture}, poise ${poise}`,
+        () => {
+          const { state, calls } = build();
+          return { state: withQbRatings(state, { poise }), calls };
+        },
+      ] as const);
+    const SIGNS_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures; readonly flat: boolean }[] = [
+      { name: "J7 on H0's tree", arm: J7_TUNABLES, base: S7_TUNABLES, fixtures: h0Fixtures, flat: false },
+      { name: "J7 on H0's tree, poise 30", arm: J7_TUNABLES, base: S7_TUNABLES, fixtures: atPoise(h0Fixtures, 30), flat: false },
+      { name: "J7's block on the shape-S test tree", arm: J7W_TUNABLES, base: S7W_TUNABLES, fixtures: bullRush, flat: false },
+      { name: "J7's block on the shape-S test tree, poise 30", arm: J7W_TUNABLES, base: S7W_TUNABLES, fixtures: atPoise(bullRush, 30), flat: false },
+      { name: "J0 on the shape-S test tree", arm: J0_TUNABLES, base: underLooks(S7W_TUNABLES, SIGHT_J0_BUILT), fixtures: bullRush, flat: false },
+      { name: "J0's block on H0's tree", arm: underLooks(S7_TUNABLES, SIGHT_FILED), base: underLooks(S7_TUNABLES, SIGHT_J0_BUILT), fixtures: h0Fixtures, flat: false },
+      { name: "J7 on H0's tree, poise 70", arm: J7_TUNABLES, base: S7_TUNABLES, fixtures: atPoise(h0Fixtures, 70), flat: true },
+      { name: "J0 on the shape-S test tree, poise 70", arm: J0_TUNABLES, base: underLooks(S7W_TUNABLES, SIGHT_J0_BUILT), fixtures: atPoise(bullRush, 70), flat: true },
+    ];
+    const signsKind = (f: string): string => contactKind(alarmFamily(f));
+
+    it("the signs draw the base's stream dice roll for roll up to the first pick that ranks HOLD, that die included, and add no family after it; at poise 70 the play is its base's (46)", () => {
+      let holdPicks = 0;
+      let cut = 0;
+      const parted = new Map<string, number>();
+      let flat = 0;
+      for (const { name, arm, base, fixtures, flat: atSeventy } of SIGNS_ARMS) {
+        const baseKinds = new Set<string>();
+        const armFamilies = new Set<string>();
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < SEEDS; i++) {
+            const { state, calls } = build();
+            const declared = withDeclaredAlignments(state, calls, arm);
+            const seed = `paired-s7-signs-${fixture}-${i}`;
+            const signed = playS7(state, declared, seed, arm);
+            const without = playS7(state, declared, seed, base);
+            const where = `${name} ${fixture} ${i}`;
+            if (atSeventy) {
+              expect(JSON.stringify(signed.events), where).toBe(JSON.stringify(without.events));
+              expect(signed.records, where).toEqual(without.records);
+              flat += 1;
+              continue;
+            }
+            const armRolls = allRolls(signed.events).map((r) => [r.roll.rngLabel, r.roll.raw] as const);
+            const baseRolls = allRolls(without.events).map((r) => [r.roll.rngLabel, r.roll.raw] as const);
+            const first = armRolls.findIndex(([label]) => HOLD_PICK.test(label));
+            holdPicks += armRolls.filter(([label]) => HOLD_PICK.test(label)).length;
+            if (first < 0) {
+              // No pick ranked HOLD: the signs never acted, and the play is its base's, its records too.
+              expect(armRolls, where).toEqual(baseRolls);
+              expect(signed.records, where).toEqual(without.records);
+            } else {
+              expect(armRolls.slice(0, first + 1), where).toEqual(baseRolls.slice(0, first + 1));
+              cut += 1;
+            }
+            if (JSON.stringify(armRolls) !== JSON.stringify(baseRolls)) parted.set(name, (parted.get(name) ?? 0) + 1);
+            for (const [label] of baseRolls) baseKinds.add(signsKind(family(label)));
+            for (const [label] of armRolls) armFamilies.add(signsKind(family(label)));
+          }
+        }
+        const added = [...armFamilies].filter((f) => !f.includes("/carrier/") && !baseKinds.has(f));
+        expect(added, `${name}: ${JSON.stringify(added)}`).toEqual([]);
+      }
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 339 picks that rank HOLD,
+      // 247 plays cut at their first; parted from the base, 2 plays of J7 on H0's tree at poise 30 and 24 of J7's block
+      // on the shape-S test tree at poise 30 (26 in all), none on the other rows; 540 plays at poise 70, each its base's.
+      expect(holdPicks).toBeGreaterThan(150);
+      expect(cut).toBeGreaterThan(100);
+      const pooled = [...parted.values()].reduce((a, b) => a + b, 0);
+      expect(pooled, JSON.stringify([...parted])).toBeGreaterThan(10);
+      expect(parted.get("J7 on H0's tree, poise 30") ?? 0, JSON.stringify([...parted])).toBeGreaterThan(0);
+      expect(flat).toBe(SEEDS * (h0Fixtures.length + bullRush.length));
+    });
+
+    it("no RollDetail twice in a play, the looks counted, nor in a game-shaped run, under J0's whole first half and under J7; no later part's label but :alarm, :dodge and :contact (47)", () => {
+      const ROUNDS = 8;
+      const NOT_YET = /:feel(:|$)|:box(:|$)|:hemmed(:|$)/;
+      let plays = 0;
+      let looks = 0;
+      const arms = SIGNS_ARMS.filter((a) => !a.flat);
+      for (const { name, arm, fixtures } of arms) {
+        const inGame = new Map<string, string>();
+        let playNumber = 0;
+        let gameId: Parameters<typeof simulatePassPlay>[0]["gameId"] | undefined;
+        for (let round = 0; round < ROUNDS; round++) {
+          for (const [fixture, build] of fixtures) {
+            const { state, calls } = build();
+            gameId ??= state.gameId;
+            playNumber += 1;
+            const at = { ...state, gameId, playNumber };
+            const where = `${name} play ${playNumber} (${fixture})`;
+            const play = playS7(at, withDeclaredAlignments(at, calls, arm), "s7-whole-step-signs", arm);
+            const labels = [...streamRolls(play), ...recordRolls(play)].map(([l]) => l);
+            expect(new Set(labels).size, where).toBe(labels.length);
+            for (const l of labels) {
+              expect(inGame.get(l), `${where}: ${l} first drawn at ${inGame.get(l) ?? "-"}`).toBeUndefined();
+              inGame.set(l, where);
+              expect(NOT_YET.test(l), `${where}: ${l}`).toBe(false);
+            }
+            plays += 1;
+            looks += recordRolls(play).length;
+          }
+        }
+      }
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 648 plays, 93 looks.
+      expect(plays).toBe(ROUNDS * arms.reduce((n, a) => n + a.fixtures.length, 0));
+      expect(looks).toBeGreaterThan(40);
+    });
+
+    /** The one roll alone at `target` on `tree` (the stand-in target when none is given), on J0's outs block as every ONE_ROLL tree is (ruling G). */
+    const oneRollOn = (tree: Tunables, target?: number): Tunables =>
+      withStep7(withOuts(tree, OUTS_UNSEEN), { sight: target === undefined ? SIGHT_ONE_ROLL : { registration: { ...ONE_ROLL_FILED, target } } });
+    /** The one roll's bases: the trees with the trait's budget term at 0, as the one roll leaves it out (ruling E), on its outs block (ruling G). */
+    const S7W_AT_ZERO = withoutTraitBudget(withOuts(S7W_TUNABLES, OUTS_UNSEEN));
+    const H0_AT_ZERO = withoutTraitBudget(withOuts(S7_TUNABLES, OUTS_UNSEEN));
+    const ONE_ROLL_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures }[] = [
+      { name: "the one roll on the shape-S test tree", arm: oneRollOn(S7W_TUNABLES), base: S7W_AT_ZERO, fixtures: bullRush },
+      { name: "the one roll at 60 on the shape-S test tree", arm: oneRollOn(S7W_TUNABLES, 60), base: S7W_AT_ZERO, fixtures: bullRush },
+      { name: "the one roll on H0's tree", arm: oneRollOn(S7_TUNABLES), base: H0_AT_ZERO, fixtures: h0Fixtures },
+      { name: "the one roll on H0's tree, none registers", arm: oneRollOn(S7_TUNABLES, 1000), base: H0_AT_ZERO, fixtures: h0Fixtures },
+    ];
+
+    it("the one roll draws the base's stream dice roll for roll up to its cut, adds only its own family on the sight fork, and its readers draw none (48)", () => {
+      let rolls = 0;
+      let cutPlays = 0;
+      let parted = 0;
+      let snapCompared = 0;
+      for (const { name, arm, base, fixtures } of ONE_ROLL_ARMS) {
+        const baseKinds = new Set<string>();
+        const armFamilies = new Set<string>();
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < SEEDS; i++) {
+            const { state, calls } = build();
+            const declared = withDeclaredAlignments(state, calls, arm);
+            const seed = `paired-s7-one-roll-${fixture}-${i}`;
+            const rolled = playS7(state, declared, seed, arm);
+            const without = playS7(state, declared, seed, base);
+            const where = `${name} ${fixture} ${i}`;
+            const armRolls = ticked(rolled.events);
+            const baseRolls = ticked(without.events);
+            const cut = cutOf(rolled, baseRolls);
+            if (cut !== undefined) cutPlays += 1;
+            // A play cut at the snap still compares every roll before its first tick.
+            if (cut !== undefined && cut > 0 && cutTickOf(rolled) === 0) snapCompared += 1;
+            const n = cut ?? Math.max(armRolls.length, baseRolls.length);
+            expect(armRolls.slice(0, n).map((r) => [r.label, r.raw]), where).toEqual(baseRolls.slice(0, n).map((r) => [r.label, r.raw]));
+            expect(without.records, where).toEqual([]);
+            const added = recordRolls(rolled);
+            expect(added.length, where).toBe(rolled.records.length);
+            for (const [label] of added) expect(label, where).toMatch(LOOK);
+            // The roll's label is the play's own: the stream's rush labels share its prefix.
+            const rush = streamRolls(rolled).find(([l]) => l.includes("/rush/"))?.[0];
+            if (rush !== undefined) for (const [label] of added) expect(label.slice(0, label.indexOf("/sight/")), where).toBe(rush.slice(0, rush.indexOf("/rush/")));
+            rolls += added.length;
+            // A play that parts from the base has a cut: the readers act only on a man not registered EARLY.
+            if (JSON.stringify(armRolls.map((r) => [r.label, r.raw])) !== JSON.stringify(baseRolls.map((r) => [r.label, r.raw]))) {
+              expect(cutTickOf(rolled), where).toBeDefined();
+              parted += 1;
+            }
+            for (const r of baseRolls) baseKinds.add(kind(family(r.label)));
+            for (const r of armRolls) armFamilies.add(family(r.label));
+          }
+        }
+        const added = [...armFamilies].filter((f) => !f.includes("/carrier/") && !baseKinds.has(kind(f)));
+        expect(added, `${name}: ${JSON.stringify(added)}`).toEqual([]);
+      }
+      // MEASURED on these seeds under ruling E (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 336
+      // rolls, 99 plays with a cut, 49 parted from the base.
+      // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/e3-draft.log): 46 of the plays with a cut are
+      // cut at the snap (148 rolls compared before their first tick).
+      expect(rolls).toBeGreaterThan(150);
+      expect(cutPlays).toBeGreaterThan(50);
+      expect(parted).toBeGreaterThan(25);
+      expect(snapCompared).toBeGreaterThan(20);
+    });
+
+    it("no RollDetail twice in a play, the rolls counted, nor in a game-shaped run, under the one roll alone and J10's whole tree; no later part's label but :alarm, :dodge and :contact (49)", () => {
+      const ROUNDS = 8;
+      const NOT_YET = /:feel(:|$)|:box(:|$)|:hemmed(:|$)/;
+      let plays = 0;
+      let rolls = 0;
+      const arms: readonly { readonly name: string; readonly arm: Tunables; readonly fixtures: typeof h0Fixtures }[] = [
+        { name: "J10 on the shape-S test tree", arm: J10_TUNABLES, fixtures: bullRush },
+        { name: "J10 on H0's tree", arm: J10_H0_TUNABLES, fixtures: h0Fixtures },
+        ...ONE_ROLL_ARMS.filter((a) => a.base === S7W_AT_ZERO),
+      ];
+      for (const { name, arm, fixtures } of arms) {
+        const inGame = new Map<string, string>();
+        let playNumber = 0;
+        let gameId: Parameters<typeof simulatePassPlay>[0]["gameId"] | undefined;
+        for (let round = 0; round < ROUNDS; round++) {
+          for (const [fixture, build] of fixtures) {
+            const { state, calls } = build();
+            gameId ??= state.gameId;
+            playNumber += 1;
+            const at = { ...state, gameId, playNumber };
+            const where = `${name} play ${playNumber} (${fixture})`;
+            const play = playS7(at, withDeclaredAlignments(at, calls, arm), "s7-whole-step-one-roll", arm);
+            const labels = [...streamRolls(play), ...recordRolls(play)].map(([l]) => l);
+            expect(new Set(labels).size, where).toBe(labels.length);
+            for (const l of labels) {
+              expect(inGame.get(l), `${where}: ${l} first drawn at ${inGame.get(l) ?? "-"}`).toBeUndefined();
+              inGame.set(l, where);
+              expect(NOT_YET.test(l), `${where}: ${l}`).toBe(false);
+            }
+            for (const [label] of recordRolls(play)) expect(label, where).toMatch(LOOK);
+            plays += 1;
+            rolls += recordRolls(play).length;
+          }
+        }
+      }
+      // MEASURED on these seeds under ruling G (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 424
+      // plays, 160 rolls.
+      expect(plays).toBe(ROUNDS * arms.reduce((n, a) => n + a.fixtures.length, 0));
+      expect(rolls).toBeGreaterThan(80);
+    });
+
+    /** A family with every one of `ids` (the play's players) written `*` (items 50 and 51). */
+    const anonymous = (ids: readonly string[]) => {
+      for (const x of ids) expect(x).toMatch(/^[a-z0-9-]+$/i);
+      const id = new RegExp(`(?<=[/:])(${[...ids].sort((a, b) => b.length - a.length).join("|")})(?=[/:]|$)`, "g");
+      return (f: string): string => f.replace(id, "*");
+    };
+
+    it("under the whole first half, J0's and J10's on the shape-S test tree and on H0's, every roll family over its tree's without the sight block is one of plan 2.11's six, and each of the six is drawn (50)", () => {
+      // Families with every player's id as `*`: a family the base did not happen to draw for one man (a checkdown
+      // read of another receiver, once the plays part) is not new.
+      const SIX: readonly (readonly [string, RegExp])[] = [
+        ["/sight/t#/<id>:sense", /\/sight\/t#\/\*:sense$/],
+        ["/sight/t#/<id>:return", /\/sight\/t#\/\*:return$/],
+        ["/movement/t#/<id>:alarm", /\/movement\/t#\/\*:alarm$/],
+        ["/movement/t#/<id>:contact", /\/movement\/t#\/\*:contact$/],
+        ["/rush/t#/<id>:dodge", /\/rush\/t#\/\*:dodge$/],
+        ["/rush/t#/<qb>:dodge:<id>", /\/rush\/t#\/\*:dodge:\*$/],
+      ];
+      /** Each of the six's new families tree by tree, keyed `<tree>: <family>`: a pooled count would pass a tree that drew none of one. */
+      const drawn = new Map<string, number>();
+      const WHOLE: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures }[] = [
+        { name: "J0 on the shape-S test tree", arm: J0_TUNABLES, base: withOuts(S7W_TUNABLES, OUTS_UNSEEN), fixtures: bullRush },
+        { name: "J0's block on H0's tree", arm: underLooks(S7_TUNABLES, SIGHT_FILED), base: withOuts(S7_TUNABLES, OUTS_UNSEEN), fixtures: h0Fixtures },
+        { name: "J10 on the shape-S test tree", arm: J10_TUNABLES, base: withOuts(S7W_TUNABLES, OUTS_UNSEEN), fixtures: bullRush },
+        { name: "J10 on H0's tree", arm: J10_H0_TUNABLES, base: withOuts(S7_TUNABLES, OUTS_UNSEEN), fixtures: h0Fixtures },
+      ];
+      for (const { name, arm, base, fixtures } of WHOLE) {
+        const baseKinds = new Set<string>();
+        const armFamilies = new Set<string>();
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < SEEDS; i++) {
+            const { state, calls } = build();
+            const anon = anonymous(Object.keys(state.players));
+            const declared = withDeclaredAlignments(state, calls, arm);
+            const seed = `whole-half-s7-${fixture}-${i}`;
+            const play = playS7(state, declared, seed, arm);
+            for (const [label] of [...streamRolls(play), ...recordRolls(play)]) armFamilies.add(anon(family(label)));
+            for (const [label] of streamRolls(playS7(state, declared, seed, base))) baseKinds.add(anon(family(label)));
+          }
+        }
+        for (const f of armFamilies) {
+          if (f.includes("/carrier/") || baseKinds.has(f)) continue;
+          const six = SIX.find(([, re]) => re.test(f));
+          expect(six, `${name}: ${f}`).toBeDefined();
+          const key = `${name}: ${six![0]}`;
+          drawn.set(key, (drawn.get(key) ?? 0) + 1);
+        }
+      }
+      // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): each of the six is new
+      // over its base on each of the four trees, so each tree has a floor of its own for each.
+      for (const { name } of WHOLE) for (const [six] of SIX) expect(drawn.get(`${name}: ${six}`) ?? 0, `${name}: ${six}`).toBeGreaterThan(0);
+    });
+
+    const FEEL = /\/sight\/t\d+\.\d\/[^/:]+:feel$/;
+    /** J0's block on H0's tree, the base of his guess there (the shape-S test tree's is J0 itself). */
+    const H0_J0 = underLooks(S7_TUNABLES, SIGHT_FILED);
+    /** 2.12's arms, each at both tick readings, each against its tree's J0 (the same tree without his guess). */
+    const GUESS_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures }[] = [
+      { name: "JF1 on the shape-S test tree", arm: JF1_TUNABLES, base: J0_TUNABLES, fixtures: bullRush },
+      { name: "JF1 on the shape-S test tree, AT_MOST_HALF", arm: withStep7(J0_TUNABLES, { feel: FEEL_GUESS_HALF }), base: J0_TUNABLES, fixtures: bullRush },
+      { name: "J0's block with his guess on H0's tree", arm: withStep7(H0_J0, { feel: FEEL_GUESS }), base: H0_J0, fixtures: h0Fixtures },
+      { name: "J0's block with his guess on H0's tree, AT_MOST_HALF", arm: withStep7(H0_J0, { feel: FEEL_GUESS_HALF }), base: H0_J0, fixtures: h0Fixtures },
+    ];
+    /** The tick of the play's first `:feel` (its label's), if any. */
+    const feelTickOf = (play: Step7Play): number | undefined => {
+      const first = play.records.find((r) => r.kind === "pocketFeel");
+      if (first?.kind !== "pocketFeel") return undefined;
+      return Number(/\/sight\/t(\d+\.\d)\//.exec(first.payload.roll.rngLabel)![1]);
+    };
+
+    it("his guess draws the base's stream dice roll for roll up to its cut, its records the base's before the first :feel; each :feel one record on the sight fork right after the look that registers its man, at most one a rusher a play; no stream family is new, and some plays part after their cut (51)", () => {
+      let feels = 0;
+      let pushes = 0;
+      let cutPlays = 0;
+      let snapCompared = 0;
+      const parted = new Map<string, number>();
+      for (const { name, arm, base, fixtures } of GUESS_ARMS) {
+        const baseFamilies = new Set<string>();
+        const armFamilies = new Set<string>();
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < SEEDS; i++) {
+            const { state, calls } = build();
+            const anon = anonymous(Object.keys(state.players));
+            const declared = withDeclaredAlignments(state, calls, arm);
+            const seed = `paired-s7-feel-${fixture}-${i}`;
+            const guessed = playS7(state, declared, seed, arm);
+            const without = playS7(state, declared, seed, base);
+            const where = `${name} ${fixture} ${i}`;
+            const armRolls = ticked(guessed.events);
+            const baseRolls = ticked(without.events);
+            // R-4's cut: the base's first roll on or after the first :feel's tick (a roll before the first TICK falls before it).
+            const t = feelTickOf(guessed);
+            const k = t === undefined ? undefined : baseRolls.findIndex((r) => (r.tick ?? -1) >= t - 1e-9);
+            const cut = k === undefined ? undefined : k < 0 ? baseRolls.length : k;
+            if (cut !== undefined) cutPlays += 1;
+            // A play cut at the snap still compares every roll before its first tick.
+            if (cut !== undefined && cut > 0 && t === 0) snapCompared += 1;
+            const n = cut ?? Math.max(armRolls.length, baseRolls.length);
+            expect(armRolls.slice(0, n).map((r) => [r.label, r.raw]), where).toEqual(baseRolls.slice(0, n).map((r) => [r.label, r.raw]));
+            // Its records before the first :feel are the base's (all of them when it draws none).
+            const first = guessed.records.findIndex((r) => r.kind === "pocketFeel");
+            if (first < 0) expect(guessed.records, where).toEqual(without.records);
+            else expect(guessed.records.slice(0, first), where).toEqual(without.records.slice(0, first));
+            // Each :feel: one record on the sight fork, one a rusher a play, right after the look that registers him.
+            const felt = new Set<string>();
+            guessed.records.forEach((r, j) => {
+              if (r.kind !== "pocketFeel") return;
+              const who = String(r.payload.actors[1]);
+              expect(felt.has(who), `${where}: a second :feel for ${who}`).toBe(false);
+              felt.add(who);
+              expect(r.payload.roll.rngLabel, where).toMatch(FEEL);
+              expect(r.payload.roll.rngLabel.endsWith(`/${who}:feel`), where).toBe(true);
+              const before = guessed.records[j - 1];
+              if (r.payload.rollRef === undefined) {
+                // A bull rusher registered at his push window: no look registered him before it.
+                pushes += 1;
+                const looked = guessed.records.slice(0, j).some((s) => s.kind === "pocketSense" && s.payload.band !== "MISSED" && String(s.payload.actors[1]) === who);
+                expect(looked, `${where}: ${who}`).toBe(false);
+              } else {
+                expect(before?.kind, where).toBe("pocketSense");
+                if (before?.kind !== "pocketSense") return;
+                expect(before.payload.roll.rngLabel, where).toBe(r.payload.rollRef);
+                expect(String(before.payload.actors[1]), where).toBe(who);
+                expect(before.at, where).toEqual(r.at);
+              }
+              feels += 1;
+            });
+            // The records add the looks' family and this one, on the play's own sight fork; the stream draws no :feel.
+            const added = recordRolls(guessed);
+            for (const [label] of added) expect(LOOK.test(label) || FEEL.test(label), `${where}: ${label}`).toBe(true);
+            const rush = streamRolls(guessed).find(([l]) => l.includes("/rush/"))?.[0];
+            if (rush !== undefined) for (const [label] of added) expect(label.slice(0, label.indexOf("/sight/")), where).toBe(rush.slice(0, rush.indexOf("/rush/")));
+            for (const r of armRolls) expect(FEEL.test(r.label), `${where}: ${r.label}`).toBe(false);
+            // A play that parts from the base has a cut: no reader reads his guess before his first miss is drawn.
+            if (JSON.stringify(armRolls.map((r) => [r.label, r.raw])) !== JSON.stringify(baseRolls.map((r) => [r.label, r.raw]))) {
+              expect(t, where).toBeDefined();
+              parted.set(name, (parted.get(name) ?? 0) + 1);
+            }
+            for (const r of baseRolls) baseFamilies.add(anon(family(r.label)));
+            for (const r of armRolls) armFamilies.add(anon(family(r.label)));
+          }
+        }
+        // His readers draw no die: no stream family of the arm's is new over the base's (a scramble's carrier families aside).
+        const newFamilies = [...armFamilies].filter((f) => !f.includes("/carrier/") && !baseFamilies.has(f));
+        expect(newFamilies, `${name}: ${JSON.stringify(newFamilies)}`).toEqual([]);
+      }
+      // MEASURED on these seeds (2026-12-05, step7/build/logs/part-2.12/measure/r4-2/measure.log): 299 `:feel` records,
+      // 16 of them at a push window; 234 plays with a cut, 114 of them cut at the snap (348 rolls compared before their
+      // first tick); 10, 10, 30 and 27 plays parted from the base, arm by arm in the order above.
+      expect(feels).toBeGreaterThan(150);
+      expect(pushes).toBeGreaterThan(5);
+      expect(cutPlays).toBeGreaterThan(100);
+      expect(snapCompared).toBeGreaterThan(50);
+      for (const { name } of GUESS_ARMS) expect(parted.get(name) ?? 0, name).toBeGreaterThan(4);
+    });
+
+    it("no RollDetail twice in a play, the looks and the misses counted, nor in a game-shaped run, under his guess on each tree; no later part's label but :alarm, :dodge, :contact and :feel (51)", () => {
+      const ROUNDS = 8;
+      const NOT_YET = /:box(:|$)|:hemmed(:|$)/;
+      let plays = 0;
+      let feels = 0;
+      for (const { name, arm, fixtures } of GUESS_ARMS) {
+        const inGame = new Map<string, string>();
+        let playNumber = 0;
+        let gameId: Parameters<typeof simulatePassPlay>[0]["gameId"] | undefined;
+        for (let round = 0; round < ROUNDS; round++) {
+          for (const [fixture, build] of fixtures) {
+            const { state, calls } = build();
+            gameId ??= state.gameId;
+            playNumber += 1;
+            const at = { ...state, gameId, playNumber };
+            const where = `${name} play ${playNumber} (${fixture})`;
+            const play = playS7(at, withDeclaredAlignments(at, calls, arm), "s7-whole-step-feel", arm);
+            const records = recordRolls(play);
+            const labels = [...streamRolls(play), ...records].map(([l]) => l);
+            expect(new Set(labels).size, where).toBe(labels.length);
+            for (const l of labels) {
+              expect(inGame.get(l), `${where}: ${l} first drawn at ${inGame.get(l) ?? "-"}`).toBeUndefined();
+              inGame.set(l, where);
+              expect(NOT_YET.test(l), `${where}: ${l}`).toBe(false);
+            }
+            for (const [l] of records) expect(LOOK.test(l) || FEEL.test(l), `${where}: ${l}`).toBe(true);
+            for (const [l] of streamRolls(play)) expect(FEEL.test(l), `${where}: ${l}`).toBe(false);
+            plays += 1;
+            feels += records.filter(([l]) => FEEL.test(l)).length;
+          }
+        }
+      }
+      // MEASURED on these seeds (2026-12-05, step7/build/logs/part-2.12/measure/r4-2/measure.log): 432 plays, 106 `:feel`
+      // records.
+      expect(plays).toBe(ROUNDS * GUESS_ARMS.reduce((n, a) => n + a.fixtures.length, 0));
+      expect(feels).toBeGreaterThan(50);
+    });
+
+    const BOX = /\/movement\/t\d+\.\d:box$/;
+    it("his feel for the tackle box: drawn by hand on a play's own movement fork, one d100 on <play>/movement/t<tick>:box, one a tick, the same face for the same seed, a family no label on 2.12's trees shares; at the truth none; in play only at the hemmed-in pick, so a tree that turns it on plays, and so does JF, which carries the grounding call (52)", () => {
+      const withBox = (boxRating: "POCKET_FEEL" | "AWARENESS"): FeelTunables => ({ guess: "TRUTH", boxFeel: "FEEL", boxRating, boxChance: FEEL_CURVE, hemmed: HEMMED_FILED });
+      // JF carries the grounding call beside the hemmed-in pick (built since 2.15): it plays, the same play twice.
+      for (const [fixture, build] of bullRush) {
+        const { state, calls } = build();
+        const jf = (): string => JSON.stringify(playS7(state, withDeclaredAlignments(state, calls, JF_TUNABLES), `s7-box-${fixture}`, JF_TUNABLES).events);
+        expect(jf(), `JF (${fixture})`).toBe(jf());
+      }
+      // A tree with the box feel and the hemmed-in pick, its one reader, plays (item 53 counts its dice): every :box is
+      // a record, on the tick of a :hemmed CHECK, and none is in the stream.
+      let played = 0;
+      for (const boxRating of ["POCKET_FEEL", "AWARENESS"] as const) {
+        const t = withStep7(J0_TUNABLES, { feel: withBox(boxRating) });
+        for (const [fixture, build] of bullRush) {
+          const { state, calls } = build();
+          const play = playS7(state, withDeclaredAlignments(state, calls, t), `s7-box-${fixture}`, t);
+          const stream = streamRolls(play).map(([l]) => l);
+          for (const l of stream) expect(BOX.test(l), l).toBe(false);
+          for (const [l] of recordRolls(play)) if (BOX.test(l)) expect(stream.includes(l.replace(/:box$/, ":hemmed")), l).toBe(true);
+          played += 1;
+        }
+      }
+      expect(played).toBe(2 * bullRush.length);
+      // By hand, on the movement fork the pass play makes for a play (`sim/passPlay.ts`): game, play, then `movement`.
+      const { state } = bullRush[0]![1]();
+      const qb = state.players[String(state.quarterback)]!;
+      const movementRng = createRng("s7-box", `game:${String(state.gameId)}`).fork(`play:${state.playNumber}`).fork("movement");
+      const drawn = new Map<string, string>();
+      for (const boxRating of ["POCKET_FEEL", "AWARENESS"] as const) {
+        for (const tick of [0.5, 1.0, 2.5]) {
+          const read = boxFeelAt(withBox(boxRating), { tunables: J0_TUNABLES, qb, tick, movementRng });
+          const roll = read.check!.roll;
+          expect(roll.rngLabel).toBe(`game:${String(state.gameId)}/play:${state.playNumber}/movement/t${tick.toFixed(1)}:box`);
+          expect(BOX.test(roll.rngLabel)).toBe(true);
+          expect(family(roll.rngLabel)).toBe(`game:${String(state.gameId)}/play:#/movement/t#:box`);
+          expect([roll.die, roll.modifiers, roll.total]).toEqual(["d100", [], roll.raw]);
+          expect(boxFeelAt(withBox(boxRating), { tunables: J0_TUNABLES, qb, tick, movementRng }).check!.roll).toEqual(roll);
+          // Either answer draws the same die on a tick; only the rating it is read against moves.
+          const face = `${roll.raw}`;
+          expect(drawn.get(roll.rngLabel) ?? face, roll.rngLabel).toBe(face);
+          drawn.set(roll.rngLabel, face);
+        }
+      }
+      expect(drawn.size).toBe(3);
+      // No label drawn on the step-7 trees, 2.12's arms and their J0s, is in its family.
+      let labels = 0;
+      for (const { arm, base, fixtures } of GUESS_ARMS) {
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < 4; i++) {
+            const { state: at, calls } = build();
+            for (const t of [arm, base]) {
+              const play = playS7(at, withDeclaredAlignments(at, calls, t), `s7-box-families-${fixture}-${i}`, t);
+              for (const [l] of [...streamRolls(play), ...recordRolls(play)]) {
+                expect(BOX.test(l), l).toBe(false);
+                labels += 1;
+              }
+            }
+          }
+        }
+      }
+      expect(labels).toBeGreaterThan(0);
+      // At the truth no die: the fork is never touched.
+      const untouched = new Proxy({} as Rng, {
+        get: (_target, key) => {
+          throw new Error(`his feel for the box at the truth touched the movement fork (${String(key)})`);
+        },
+      });
+      expect(boxFeelAt({ guess: "TRUTH", boxFeel: "TRUTH" }, { tunables: J0_TUNABLES, qb, tick: 1.0, movementRng: untouched })).toEqual({ band: "INSIDE" });
+    });
+
+    const HEMMED = /\/movement\/t\d+\.\d:hemmed$/;
+    /** JF2's block without the call: the guess at the truth, his feel for the box under `boxRating`, the pick. */
+    const jf2 = (boxRating: "POCKET_FEEL" | "AWARENESS"): FeelTunables => ({ guess: "TRUTH", boxFeel: "FEEL", boxRating, boxChance: FEEL_CURVE, hemmed: HEMMED_FILED });
+    /** JF's block without the call: his guess (JF1's), his feel for the box by pocketFeel, the hemmed-in pick. */
+    const JF_NO_CALL: FeelTunables = { ...FEEL_GUESS, boxFeel: "FEEL", boxRating: "POCKET_FEEL", boxChance: FEEL_CURVE, hemmed: HEMMED_FILED };
+    /** JFT's block without the call: the guess and his feel for the box at the truth, the hemmed-in pick. */
+    const JFT_NO_CALL: FeelTunables = { guess: "TRUTH", boxFeel: "TRUTH", hemmed: HEMMED_FILED };
+    /**
+     * 2.14's trees (item 53): each feel block with the hemmed-in pick and without the call (the grounding answer, plan
+     * §2.15, held in `pocketGrounding.test.ts`), on each tree, each against the tree it plays like before its pick; `box` when it draws the
+     * box feel.
+     */
+    const HEMMED_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures; readonly box: boolean }[] = (
+      [
+        ["the shape-S test tree", J0_TUNABLES, JF1_TUNABLES, bullRush],
+        ["H0's tree", H0_J0, withStep7(H0_J0, { feel: FEEL_GUESS }), h0Fixtures],
+      ] as const
+    ).flatMap(([on, j0, jf1, fixtures]) => [
+      { name: `JF2 without the call, One rating, on ${on}`, arm: withStep7(j0, { feel: jf2("POCKET_FEEL") }), base: j0, fixtures, box: true },
+      { name: `JF2 without the call, Two judgments, on ${on}`, arm: withStep7(j0, { feel: jf2("AWARENESS") }), base: j0, fixtures, box: true },
+      { name: `JF without the call on ${on}`, arm: withStep7(j0, { feel: JF_NO_CALL }), base: jf1, fixtures, box: true },
+      { name: `JFT without the call on ${on}`, arm: withStep7(j0, { feel: JFT_NO_CALL }), base: j0, fixtures, box: false },
+    ]);
+    /**
+     * Seeds a fixture for item 53's pairing (CHOSEN: the pick comes on 16 of 520 plays a tree on the shape-S test tree
+     * and on 10 of 560 on H0's, each count MEASURED below, where the plays are counted and asserted).
+     */
+    const HEMMED_SEEDS = 40;
+
+    it("the hemmed-in pick draws its base's stream dice roll for roll up to its :hemmed die, its records the base's before it; one :hemmed CHECK in the stream and one :box record a play at most, the :box on the pick's tick just before it and named by it (none under JFT); a play with no pick is its base's; after the pick no stream family is new but :hemmed and the drill's, no record family but :box, and some plays go on otherwise (53)", { timeout: 600_000 }, () => {
+      const plays = new Map<string, number>();
+      const picks = new Map<string, number>();
+      const boxes = new Map<string, number>();
+      const changed = new Map<string, number>();
+      const fresh = new Map<string, number>();
+      const add = (m: Map<string, number>, key: string): void => {
+        m.set(key, (m.get(key) ?? 0) + 1);
+      };
+      for (const { name, arm, base, fixtures, box } of HEMMED_ARMS) {
+        const baseFamilies = new Set<string>();
+        const armFamilies = new Set<string>();
+        const baseRecordFamilies = new Set<string>();
+        const armRecordFamilies = new Set<string>();
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < HEMMED_SEEDS; i++) {
+            const { state, calls } = build();
+            const anon = anonymous(Object.keys(state.players));
+            const declared = withDeclaredAlignments(state, calls, arm);
+            const seed = `paired-s7-hemmed-${fixture}-${i}`;
+            add(plays, name);
+            const hemmed = playS7(state, declared, seed, arm);
+            const without = playS7(state, declared, seed, base);
+            const where = `${name} ${fixture} ${i}`;
+            const armRolls = streamRolls(hemmed);
+            const baseRolls = streamRolls(without);
+            const boxRecords = hemmed.records.filter((r) => r.kind === "boxFeel");
+            // The pick's die is in the stream, the box feel's in the records, each at most once a play.
+            expect(armRolls.filter(([l]) => HEMMED.test(l)).length, where).toBeLessThanOrEqual(1);
+            expect(boxRecords.length, where).toBeLessThanOrEqual(1);
+            for (const [l] of armRolls) expect(BOX.test(l), `${where}: ${l}`).toBe(false);
+            for (const [l] of recordRolls(hemmed)) expect(HEMMED.test(l), `${where}: ${l}`).toBe(false);
+            const pick = allRolls(hemmed.events).find((r) => HEMMED.test(r.roll.rngLabel));
+            if (pick === undefined) {
+              // No pick: the play is its base's, roll for roll and record for record.
+              expect(armRolls, where).toEqual(baseRolls);
+              expect(hemmed.records, where).toEqual(without.records);
+              expect(boxRecords.length, where).toBe(0);
+            } else {
+              add(picks, name);
+              const k = armRolls.findIndex(([l]) => HEMMED.test(l));
+              expect(armRolls.slice(0, k), where).toEqual(baseRolls.slice(0, k));
+              const e = hemmed.events.find((x) => x.seq === pick.seq);
+              if (e?.event.type !== "CHECK") throw new Error(`${where}: the :hemmed die is not on a CHECK`);
+              expect(e.event.payload.checkKind, where).toBe("pocket_movement");
+              const tick = (e.event as { tick?: number }).tick;
+              // The records standing before the pick are the base's.
+              const before = (records: Step7Play["records"]) => records.filter((r) => r.at.seq < pick.seq);
+              expect(before(hemmed.records), where).toEqual(before(without.records));
+              if (box) {
+                expect(boxRecords.length, where).toBe(1);
+                const r = boxRecords[0];
+                if (r?.kind !== "boxFeel") throw new Error(`${where}: no box_feel record`);
+                expect(r.payload.roll.rngLabel, where).toBe(pick.roll.rngLabel.replace(/:hemmed$/, ":box"));
+                expect(e.event.payload.rollRef, where).toBe(r.payload.roll.rngLabel);
+                expect(r.at, where).toEqual({ seq: pick.seq, tick });
+                add(boxes, name);
+              } else {
+                expect(boxRecords.length, where).toBe(0);
+                expect(e.event.payload.rollRef, where).toBeUndefined();
+              }
+              // The pick changes the play beyond its own die on some plays (its option's dice, or the base's spent case's).
+              if (JSON.stringify(armRolls.filter(([l]) => !HEMMED.test(l))) !== JSON.stringify(baseRolls)) add(changed, name);
+            }
+            for (const [l] of baseRolls) baseFamilies.add(anon(family(l)));
+            for (const [l] of armRolls) armFamilies.add(anon(family(l)));
+            for (const [l] of recordRolls(without)) baseRecordFamilies.add(anon(family(l)));
+            for (const [l] of recordRolls(hemmed)) armRecordFamilies.add(anon(family(l)));
+          }
+        }
+        // After the pick no stream family of the arm's is new over the base's but the pick's and the drill's (a
+        // scramble's carrier families aside), and no record family but the box feel's.
+        for (const f of [...armFamilies].filter((x) => !x.includes("/carrier/") && !baseFamilies.has(x))) {
+          expect(/\/movement\/t#:hemmed$/.test(f) || /\/movement\/t#:drill:\*$/.test(f), `${name}: ${f}`).toBe(true);
+          add(fresh, `${name}: ${f.slice(f.indexOf("/movement/"))}`);
+        }
+        const newRecordFamilies = [...armRecordFamilies].filter((x) => !baseRecordFamilies.has(x));
+        expect(newRecordFamilies.map((f) => f.slice(f.indexOf("/movement/"))), name).toEqual(box ? ["/movement/t#:box"] : []);
+      }
+      // MEASURED on these seeds (2026-12-05, step7/build/logs/part-2.14/measure/r4-2/measure.log): 16 picks on each tree
+      // on the shape-S test tree and 10 on each on H0's, each with its `:box` record but under JFT; the pick changed
+      // the play beyond its own die on 14, 15, 14 and 16 of them and on 9, 9, 9 and 10, tree by tree in the order
+      // above; the one new family on each tree is the pick's (the drill's is in each base's). The plays, counted and
+      // asserted (R21 walled-6), MEASURED on the same seeds (2026-12-05,
+      // step7/build/logs/part-2.15/measure/r4-1/measure.log, which prints the counts above unchanged): 520 on each tree on the
+      // shape-S test tree and 560 on each on H0's.
+      for (const { name, box, fixtures } of HEMMED_ARMS) {
+        expect(plays.get(name) ?? 0, name).toBe(HEMMED_SEEDS * fixtures.length);
+        expect(picks.get(name) ?? 0, name).toBeGreaterThan(0);
+        expect(fresh.get(`${name}: /movement/t#:hemmed`) ?? 0, name).toBe(1);
+        if (box) expect(boxes.get(name) ?? 0, name).toBe(picks.get(name) ?? 0);
+        expect(changed.get(name) ?? 0, name).toBeGreaterThan(0);
+      }
+    });
+
+    it("no RollDetail twice in a play, the records' rolls counted with the stream's, nor in a game-shaped run, under the hemmed-in pick on each tree; no label of the call, which these trees do not carry (the officials' :hemmed/officials, item 54) (53)", { timeout: 600_000 }, () => {
+      const ROUNDS = 8;
+      const CALL_LABEL = /:hemmed\/officials(:|$)/;
+      let plays = 0;
+      let picked = 0;
+      for (const { name, arm, fixtures } of HEMMED_ARMS) {
+        const inGame = new Map<string, string>();
+        let playNumber = 0;
+        let gameId: Parameters<typeof simulatePassPlay>[0]["gameId"] | undefined;
+        for (let round = 0; round < ROUNDS; round++) {
+          for (const [fixture, build] of fixtures) {
+            const { state, calls } = build();
+            gameId ??= state.gameId;
+            playNumber += 1;
+            const at = { ...state, gameId, playNumber };
+            const where = `${name} play ${playNumber} (${fixture})`;
+            const play = playS7(at, withDeclaredAlignments(at, calls, arm), "s7-whole-step-hemmed", arm);
+            const labels = [...streamRolls(play), ...recordRolls(play)].map(([l]) => l);
+            expect(new Set(labels).size, where).toBe(labels.length);
+            for (const l of labels) {
+              expect(inGame.get(l), `${where}: ${l} first drawn at ${inGame.get(l) ?? "-"}`).toBeUndefined();
+              inGame.set(l, where);
+              expect(CALL_LABEL.test(l), `${where}: ${l}`).toBe(false);
+            }
+            plays += 1;
+            if (labels.some((l) => HEMMED.test(l))) picked += 1;
+          }
+        }
+      }
+      // MEASURED on these seeds (2026-12-05, step7/build/logs/part-2.14/measure/r4-2/measure.log): 864 plays, 20 of them
+      // with a pick.
+      expect(plays).toBe(ROUNDS * HEMMED_ARMS.reduce((n, a) => n + a.fixtures.length, 0));
+      expect(picked).toBeGreaterThan(0);
+    });
+
+    it("under the whole second half, JF and JF under COUNT on the shape-S test tree and JF's block on H0's tree, every roll family over its tree's J0 is one of the second half's, none the officials' under COUNT (the officials' family is drawn in item 54 and the game half, a wrong throwaway forced; none at rest in these plays, MEASURED), and each of :feel, :box and :hemmed is drawn on each tree, in its plays and in its game-shaped run; no RollDetail twice in a play, the records' rolls counted, nor in a game-shaped run (55)", { timeout: 600_000 }, () => {
+      const SECOND_HALF: readonly (readonly [string, RegExp])[] = [
+        ["/sight/t#/<id>:feel", /\/sight\/t#\/\*:feel$/],
+        ["/movement/t#:box", /\/movement\/t#:box$/],
+        ["/movement/t#:hemmed", /\/movement\/t#:hemmed$/],
+        ["/movement/t#:hemmed/officials", /\/movement\/t#:hemmed\/officials$/],
+      ];
+      const OFFICIALS = /:hemmed\/officials$/;
+      /** The first three of the second half's families as labels (stream and records), counted in the game-shaped run (R24 r4-1). */
+      const GAME_DRAWS: readonly (readonly [string, RegExp])[] = [
+        [":feel", /\/sight\/t\d+\.\d\/[^/:]+:feel$/],
+        [":box", /\/movement\/t\d+\.\d:box$/],
+        [":hemmed", HEMMED],
+      ];
+      /** Step 6's drill family (2.9 and 2.10 of step 6), which the hemmed-in pick's DRILL draws too: not new to step 7. */
+      const DRILL = /\/movement\/t#:drill:\*$/;
+      const WHOLE2: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures; readonly call: boolean }[] = [
+        { name: "JF on the shape-S test tree", arm: JF_TUNABLES, base: J0_TUNABLES, fixtures: bullRush, call: true },
+        { name: "JF under COUNT on the shape-S test tree", arm: withStep7(J0_TUNABLES, { feel: { ...FEEL_FILED, grounding: "COUNT" } }), base: J0_TUNABLES, fixtures: bullRush, call: false },
+        { name: "JF's block on H0's tree", arm: withStep7(H0_J0, { feel: FEEL_FILED }), base: H0_J0, fixtures: h0Fixtures, call: true },
+      ];
+      /**
+       * Rounds of the game-shaped run (CHOSEN, R24 r4-1: at 8 rounds, 104 and 112 plays, the hemmed-in pick and the box
+       * feel came once a tree, MEASURED, step7/build/logs/engine-docs/commitB/measure/r4-55-game/measure.log:8).
+       */
+      const ROUNDS = 24;
+      /** Each second-half family new over its base tree by tree, keyed `<tree>: <family>`. */
+      const drawn = new Map<string, number>();
+      /** Each of `GAME_DRAWS` drawn in the game-shaped run, tree by tree, keyed `<tree>: <label>`. */
+      const inGameDrawn = new Map<string, number>();
+      const counts: string[] = [];
+      for (const { name, arm, base, fixtures, call } of WHOLE2) {
+        const baseFamilies = new Set<string>();
+        const armFamilies = new Set<string>();
+        let plays = 0;
+        let officials = 0;
+        for (const [fixture, build] of fixtures) {
+          for (let i = 0; i < HEMMED_SEEDS; i++) {
+            const { state, calls } = build();
+            const anon = anonymous(Object.keys(state.players));
+            const declared = withDeclaredAlignments(state, calls, arm);
+            const seed = `whole-second-half-s7-${fixture}-${i}`;
+            const play = playS7(state, declared, seed, arm);
+            const where = `${name} ${fixture} ${i}`;
+            const labels = [...streamRolls(play), ...recordRolls(play)].map(([l]) => l);
+            // No RollDetail twice in a play, the records' rolls counted with the stream's.
+            expect(new Set(labels).size, where).toBe(labels.length);
+            for (const l of labels) {
+              armFamilies.add(anon(family(l)));
+              if (OFFICIALS.test(l)) officials += 1;
+            }
+            if (!call) for (const l of labels) expect(OFFICIALS.test(l), `${where}: ${l}`).toBe(false);
+            const without = playS7(state, declared, seed, base);
+            for (const [l] of [...streamRolls(without), ...recordRolls(without)]) baseFamilies.add(anon(family(l)));
+            plays += 1;
+          }
+        }
+        expect(plays, name).toBe(HEMMED_SEEDS * fixtures.length);
+        for (const f of armFamilies) {
+          if (f.includes("/carrier/") || baseFamilies.has(f) || DRILL.test(f)) continue;
+          const half = SECOND_HALF.find(([, re]) => re.test(f));
+          expect(half, `${name}: ${f}`).toBeDefined();
+          if (!call) expect(OFFICIALS.test(f), `${name}: ${f}`).toBe(false);
+          const key = `${name}: ${half![0]}`;
+          drawn.set(key, (drawn.get(key) ?? 0) + 1);
+        }
+        // The game-shaped run: one gameId, the play number rising, one seed (as items 29 to 54 play it).
+        const inGame = new Map<string, string>();
+        let playNumber = 0;
+        let gameId: Parameters<typeof simulatePassPlay>[0]["gameId"] | undefined;
+        for (let round = 0; round < ROUNDS; round++) {
+          for (const [fixture, build] of fixtures) {
+            const { state, calls } = build();
+            gameId ??= state.gameId;
+            playNumber += 1;
+            const at = { ...state, gameId, playNumber };
+            const where = `${name} play ${playNumber} (${fixture})`;
+            const play = playS7(at, withDeclaredAlignments(at, calls, arm), "s7-whole-second-half", arm);
+            const labels = [...streamRolls(play), ...recordRolls(play)].map(([l]) => l);
+            expect(new Set(labels).size, where).toBe(labels.length);
+            for (const l of labels) {
+              expect(inGame.get(l), `${where}: ${l} first drawn at ${inGame.get(l) ?? "-"}`).toBeUndefined();
+              inGame.set(l, where);
+              if (!call) expect(OFFICIALS.test(l), `${where}: ${l}`).toBe(false);
+              const draw = GAME_DRAWS.find(([, re]) => re.test(l));
+              if (draw !== undefined) inGameDrawn.set(`${name}: ${draw[0]}`, (inGameDrawn.get(`${name}: ${draw[0]}`) ?? 0) + 1);
+            }
+          }
+        }
+        expect(playNumber, name).toBe(ROUNDS * fixtures.length);
+        counts.push(`${name}: ${plays} plays, ${officials} officials' rolls; new ${SECOND_HALF.map(([f]) => `${f} ${drawn.get(`${name}: ${f}`) ?? 0}`).join(", ")}; drill in the base ${[...baseFamilies].some((f) => DRILL.test(f))}; game-shaped run of ${playNumber} plays, drawn ${GAME_DRAWS.map(([d]) => `${d} ${inGameDrawn.get(`${name}: ${d}`) ?? 0}`).join(", ")}`);
+      }
+      console.log(`R-4 item 55: ${counts.join("; ")}`);
+      // MEASURED on these seeds (2026-12-06, step7/build/logs/part-feel-checks/measure/r4-55/measure.log): 520, 520 and
+      // 560 plays, tree by tree in the order above; each of :feel, :box and :hemmed new over its J0 on each tree; no
+      // officials' roll at rest (item 54 draws them, a wrong throwaway forced); the drill's family in each J0.
+      for (const { name } of WHOLE2) for (const [f] of SECOND_HALF.slice(0, 3)) expect(drawn.get(`${name}: ${f}`) ?? 0, `${name}: ${f}`).toBeGreaterThan(0);
+      // R24 r4-1: each of the three drawn in each tree's game-shaped run too, stream and records together. MEASURED on
+      // these seeds (2026-12-06, step7/build/logs/engine-docs/commitB/measure/r4-55-game-24/measure.log:8): in the runs of
+      // 312, 312 and 336 plays, :feel 75, 75 and 101, :box 7, 7 and 6, :hemmed 7, 7 and 6, tree by tree in the order above.
+      for (const { name } of WHOLE2) for (const [d] of GAME_DRAWS) expect(inGameDrawn.get(`${name}: ${d}`) ?? 0, `${name}: game-shaped ${d}`).toBeGreaterThan(0);
     });
   });
 });
