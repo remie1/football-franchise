@@ -363,7 +363,7 @@ describe("the 5b preflight reads AM-19's map (step-7 plan §10.1 item 6, filing.
     expect(messageOf(() => runStep5({ half: "5b", cacheParent: parent, filedPath: FILED, amendmentsPath: path, env: ENV, preflight: { pin }, play }))).toMatch(/^ADR-089 step 5b: refused before anything plays \(the gate, plan §9 item 10\): step 5b is held by the owner's word/);
     expect(existsSync(parent)).toBe(false);
     // The command line and the plan refuse the three ids before any preflight: none is an arm of step 5b's run.
-    expect(messageOf(() => parsePocketArgs(["--step", "5b", "--arms", "H0W"], "/"))).toMatch(/^--arms: H0W is not an arm \(step 5b's: /);
+    expect(messageOf(() => parsePocketArgs(["--step", "5b", "--arms", "H0W"], "/"))).toMatch(/^--arms: H0W is not an arm \(step 5b's pass 1: /);
     expect(messageOf(() => planStep5("5b", { arms: ["JFW"] as ArmId[] }))).toMatch(/^--arms: JFW is not in step 5b's run \(D1, /);
   });
 });
@@ -404,21 +404,22 @@ describe("step 5's plan and parser", () => {
     expect(parsePocketArgs(["--step", "5a", "--fit", "--shard", "2/3", "--out", "f.json"], "/")).toEqual({ step: "5a", fit: true, shard: { index: 2, count: 3 }, out: "/f.json" });
     expect(parsePocketArgs(["--step", "5a", "--fit-replay", "0.5,-1", "--gen-through-week", "2", "--out", "x.json"], "/")).toEqual({ step: "5a", fitReplay: [0.5, -1], genThroughWeek: 2, out: "/x.json" });
     expect(parsePocketArgs(["--step", "5a", "--fresh-base", "2", "--out", "x.json"], "/")).toEqual({ step: "5a", freshBase: 2, out: "/x.json" });
-    expect(parsePocketArgs(["--arms", "D1", "--step", "5b", "--after-owner", "2026-11-08T14:30Z"], "/")).toEqual({ step: "5b", arms: ["D1"], afterOwner: "2026-11-08T14:30Z" });
-    // Code-tests F14: --after-owner is a timestamp; --fit-replay refuses an empty or repeated offset; --step once.
-    expect(() => parsePocketArgs(["--step", "5b", "--after-owner", "ts1"], "/")).toThrow(/^--after-owner takes the time of the owner's word/);
+    // The relocated 5b (AM-22) has its own parser and takes no --after-owner (its gate reads the owner's tap by its time).
+    expect(() => parsePocketArgs(["--arms", "D1", "--step", "5b", "--after-owner", "2026-11-08T14:30Z"], "/")).toThrow(/^--after-owner: the relocated 5b takes no --after-owner/);
+    expect(() => parsePocketArgs(["--step", "5b", "--after-owner", "ts1"], "/")).toThrow(/^--after-owner: the relocated 5b takes no --after-owner/);
+    // Code-tests F14: --fit-replay refuses an empty or repeated offset; --step once.
     expect(() => parsePocketArgs(["--step", "5a", "--fit-replay", "0,,0.5", "--out", "x.json"], "/")).toThrow(/^--fit-replay takes one to three offsets/);
     expect(() => parsePocketArgs(["--step", "5a", "--fit-replay", "0.5,0.5", "--out", "x.json"], "/")).toThrow(/^--fit-replay names an offset twice/);
     expect(() => parsePocketArgs(["--step", "5a", "--step", "5b"], "/")).toThrow(/^--step is given twice/);
-    expect(parsePocketArgs(["--step", "5b", "--reselect", "--from", "r.json"], "/")).toEqual({ step: "5b", reselect: true, from: "/r.json" });
+    expect(() => parsePocketArgs(["--step", "5b", "--reselect", "--from", "r.json"], "/")).toThrow(/--first-pass <file\.json>/);
     expect(parsePocketArgs(["--step", "5b", "--reselect", "--from", "r.json", "--first-pass", "f.json"], "/")).toEqual({ step: "5b", reselect: true, from: "/r.json", firstPass: "/f.json" });
-    expect(() => parsePocketArgs(["--step", "5b", "--first-pass", "f.json"], "/")).toThrow(/--first-pass goes with --reselect/);
+    expect(() => parsePocketArgs(["--step", "5b", "--first-pass", "f.json"], "/")).toThrow(/belong to --reselect/);
     expect(parsePocketArgs(["--step", "5b", "--digests", "--out", "d.json"], "/")).toEqual({ step: "5b", digests: true, out: "/d.json" });
     expect(() => parsePocketArgs(["--step", "5"], "/")).toThrow(STEP5_SPLIT_REFUSAL);
     expect(() => parsePocketArgs(["--step", "5a", "--after-owner", "x"], "/")).toThrow(/^--after-owner: step 5b's flag, not step 5a's/);
-    expect(() => parsePocketArgs(["--step", "5b", "--fit"], "/")).toThrow(/^--fit: step 5a's flag, not step 5b's/);
+    expect(() => parsePocketArgs(["--step", "5b", "--fit"], "/")).toThrow(/^unknown argument --fit/);
     expect(() => parsePocketArgs(["--step", "5b", "--reselect"], "/")).toThrow(/--from <file\.json>/);
-    expect(() => parsePocketArgs(["--step", "5b", "--reselect", "--from", "r", "--arms", "D1"], "/")).toThrow(/takes --from, --first-pass \(not --arms\)/);
+    expect(() => parsePocketArgs(["--step", "5b", "--reselect", "--from", "r", "--first-pass", "f", "--arms", "N1"], "/")).toThrow(/takes --from and --first-pass \(not --arms\)/);
     expect(() => parsePocketArgs(["--step", "5a", "--fit", "--arms", "E0"], "/")).toThrow(/--fit plays the 5a fit's 19 runs .*\(not --arms\)/);
     expect(() => parsePocketArgs(["--step", "5a", "--arms", "F1"], "/")).toThrow(/^--arms: F1 is not an arm \(step 5a's: E0 to E10\)$/);
     expect(() => parsePocketArgs(["--step", "5b", "--digests"], "/")).toThrow(/--digests writes its folds to --out/);

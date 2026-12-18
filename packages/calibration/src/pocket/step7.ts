@@ -55,6 +55,7 @@ import { FILED_PATH } from "./bands.js";
 import { captureNoReceiverPlays, BENCH_ALIGNMENTS, noReceiverRows, replayNoReceiver } from "./noReceiverBench.js";
 import type { CleanBenchPlay } from "./oneThreatBench.js";
 import { goldenGames, type SeedSet } from "./corpus.js";
+import { emptyNewCountCurve, foldNewCountCurve, type NewCountCurve } from "./s7Rows.js";
 import { filedDigest, STEP0_FILED_DIGEST, type FiledFile, type JsonValue } from "./filed.js";
 import { foldDigests, gameBytesDigest, gameDigest, GOLDEN_LEAGUES } from "./golden.js";
 import { guardWithView, SEED_SETS } from "./guardAm1.js";
@@ -781,6 +782,9 @@ export function step7RecipeOf(arm: Step7Arm): Step7RecordRecipe {
   return { kind: r.kind, sight: [...(r.sight ?? [])], feel: [...(r.feel ?? [])], feelOptions: arm.feelOptions === undefined ? null : { ...arm.feelOptions }, ratingOverridesDigest: arm.ratingOverridesDigest, mirror: arm.mirror, passer: arm.passer ?? null };
 }
 
+/** An arm of the relocated 5b: a step-6 or step-7 build whose id is its own (N5, J0W) and not a step-7 id. */
+export type PlayableArm = (Omit<Step6Arm, "id"> | Omit<Step7Arm, "id">) & { readonly id: string };
+
 export interface PlayStep7Options {
   readonly corpus?: Step1Corpus;
   readonly log?: (line: string) => void;
@@ -788,12 +792,22 @@ export interface PlayStep7Options {
   readonly amendments: string;
   /** The guard's class view (AM-16: S5). */
   readonly classify: ThrowClassifier;
-  /** The built arm: H0 as step 6 built it, or a step-7 arm. */
-  readonly arm: Step6Arm | Step7Arm;
+  /** The built arm: H0 as step 6 built it, or a step-7 arm; at the relocated 5b a point or a W arm (own id, `foldId` names the recipe). */
+  readonly arm: Step6Arm | Step7Arm | PlayableArm;
   /** The passer's Mobility third on the generated league (H0's step-6 reading), from the seed set's rosters. */
   readonly thirdOf?: ThirdOf;
   /** The step-7 thirds (Pocket Feel, Strength, Agility; Speed among the rushers), from the same rosters. */
   readonly thirds?: Step7Thirds;
+  /**
+   * The relocated 5b's arms (N1 to N14, the second grading's W arms): the id whose folds and part list the play reads (JF's for
+   * a first-pass point), the record keeping the arm's own id. Without it the arm's id is read, as at step 7.
+   */
+  readonly foldId?: string;
+  /**
+   * The relocated 5b's first pass: also fold the new count's curve by release bin (`s7Rows.ts`), kept in the record's `s5b`
+   * section beside the others, which are untouched. Off by default, so no step-7 record changes.
+   */
+  readonly newCount?: boolean;
   /** Tests only: plays the step-4 part (default `playStep4Arm`). */
   readonly playStep4?: (id: ArmId, seedSet: SeedSet, env: Step1Env, opts: PlayStep4Options) => Step4Record;
   /** Tests only: the bench's captured plays (default `captureNoReceiverPlays`, memoized per seed set). */
@@ -813,9 +827,9 @@ function captureOnce(seedSet: SeedSet, capture: (s: SeedSet) => readonly CleanBe
 export const isStep7BenchId = (id: string): boolean => step7ArmDef(id)?.step7.kind === "bench";
 
 /** Why `playStep7Arm` will not play `id` with `arm`, or undefined. */
-function playedArmProblem(id: string, arm: Step6Arm | Step7Arm): string | undefined {
+function playedArmProblem(id: string, arm: Step6Arm | Step7Arm, foldId: string = id): string | undefined {
   if (arm.id !== id) return `the built arm is ${arm.id}, not ${id}`;
-  if (id !== "H0" && !isStep7ArmId(id)) return `${id} is not in step 7's run (${STEP7_RUN_IDS.join(", ")})`;
+  if (foldId !== "H0" && !isStep7ArmId(foldId)) return `${foldId} is not in step 7's run (${STEP7_RUN_IDS.join(", ")})`;
   return undefined;
 }
 
@@ -828,24 +842,27 @@ function playedArmProblem(id: string, arm: Step6Arm | Step7Arm): string | undefi
  * `runStep7` writes the cache from the full corpus alone.
  */
 export function playStep7Arm(id: string, seedSet: SeedSet, env: Step1Env, opts: PlayStep7Options): Step7Record | Step7BenchRecord {
-  const arm = opts.arm;
-  const problem = playedArmProblem(id, arm);
+  // A point or a W arm carries its own id (`N5`, `J0W`), a union member of `ArmId` since the relocated 5b's arms table; its recipe is its fold id's.
+  const arm = opts.arm as Step6Arm | Step7Arm;
+  const fid = opts.foldId ?? id;
+  const problem = playedArmProblem(id, arm, fid);
   if (problem !== undefined) throw new Error(`ADR-089 step 7: ${problem}`);
-  if (isStep7BenchId(id)) {
+  if (isStep7BenchId(fid)) {
     const a = arm as Step7Arm;
     const plays = captureOnce(seedSet, opts.capture ?? ((s) => captureNoReceiverPlays(s)));
     const rows = noReceiverRows(plays, a.passer!, a.tunables);
     return sanitize({ format: STEP7_ARM_FORMAT, stamp: step3StampOf(id as ArmId, seedSet, env, opts.amendments, opts.corpus ?? FULL_CORPUS, a), clock: STEP7_CLOCK_LABEL, step7: step7RecipeOf(a), bench: { passer: a.passer!, rows } }) as unknown as Step7BenchRecord;
   }
-  const isH0 = id === "H0";
-  const def = step7ArmDef(id);
+  const isH0 = fid === "H0";
+  const def = step7ArmDef(fid);
+  const newCount: Record<League, NewCountCurve> | undefined = opts.newCount === true ? { flat: emptyNewCountCurve(), gen: emptyNewCountCurve() } : undefined;
   const state5: Record<League, Step5LeagueFolds> = { flat: emptyStep5LeagueFolds(), gen: emptyStep5LeagueFolds() };
   const state7: Record<League, Step7LeagueFolds> = { flat: emptyStep7LeagueFolds(), gen: emptyStep7LeagueFolds() };
   const registration = arm.tunables.pocket.sight?.registration;
   const withM7 = registration?.kind === "LOOKS";
   const live: Record<League, Step7LiveState> = { flat: newStep7LiveState(withM7), gen: newStep7LiveState(withM7) };
-  const x3 = def?.graded.includes("s7.x3") === true ? { id, graded: def.graded } : undefined;
-  const equality = (S7_EQUALITY_ARMS as readonly string[]).includes(id) ? (id as "J0" | "JFE" | "JFT") : undefined;
+  const x3 = def?.graded.includes("s7.x3") === true ? { id: fid, graded: def.graded } : undefined;
+  const equality = (S7_EQUALITY_ARMS as readonly string[]).includes(fid) ? (fid as "J0" | "JFE" | "JFT") : undefined;
   const play = opts.playStep4 ?? playStep4Arm;
   const ratings = isH0 ? undefined : (arm as Step7Arm).step7.ratings;
   const folds: NonNullable<PlayStep4Options["folds"]> = isH0 ? step6FoldsOf("H0", arm as Step6Arm) : { s3Folds: readsStep3Facts(arm.rules) && arm.tunables.blitzPickup.freeRun !== undefined, m2: false, m5: false };
@@ -863,6 +880,7 @@ export function playStep7Arm(id: string, seedSet: SeedSet, env: Step1Env, opts: 
     finish: (league, accumulator) => finishStep7League(state7[league], live[league], accumulator, registration?.kind === "LOOKS" ? registration.target : undefined),
     visit: (league, o, snapshot, tunables) => {
       foldStep5Game(state5[league], o.events, tunables, snapshot, opts.classify);
+      if (newCount !== undefined) foldNewCountCurve(newCount[league], o.events, tunables);
       const x5s = s5DropbacksOf(o.events, s2ContextOf(tunables, snapshot));
       foldStep7Game(
         state7[league],
@@ -880,7 +898,7 @@ export function playStep7Arm(id: string, seedSet: SeedSet, env: Step1Env, opts: 
           ...(league === "gen" && !isH0 && opts.thirds !== undefined ? { thirds: opts.thirds } : {}),
           classify: opts.classify,
           players: playersOfSnapshot(snapshot),
-          ...(S7_M5_ARMS.includes(id) ? { m5: true } : {}),
+          ...(S7_M5_ARMS.includes(fid) ? { m5: true } : {}),
           ...(withM7 ? { m7: true } : {}),
           ...(x3 === undefined ? {} : { x3 }),
           ...(equality === undefined ? {} : { equality }),
@@ -904,6 +922,7 @@ export function playStep7Arm(id: string, seedSet: SeedSet, env: Step1Env, opts: 
     s5: state5,
     s6: { flat: state7.flat.s6, gen: state7.gen.s6 },
     s7: { flat: own("flat"), gen: own("gen") },
+    ...(newCount === undefined ? {} : { s5b: { newCount } }),
   }) as unknown as Step7Record;
 }
 

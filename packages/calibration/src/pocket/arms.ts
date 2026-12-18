@@ -525,6 +525,18 @@ export const STEP7_SECOND_GRADING_BASES: Readonly<Partial<Record<Step7SecondGrad
 export const STEP5B_POINT_IDS = ["N1", "N2", "N3", "N4", "N5", "N6", "N7", "N8", "N9", "N10", "N11", "N12", "N13", "N14"] as const;
 export type Step5bPointId = (typeof STEP5B_POINT_IDS)[number];
 
+/** The relocated 5b's first pass (`--step 5b`, pass 1): the 14 points and JF re-played (N5's streams must equal it). */
+export const STEP5B_PASS1_IDS: readonly string[] = Object.freeze([...STEP5B_POINT_IDS, "JF"]);
+
+/** The relocated 5b's second pass, played at the selection commit (plan §3.2): the guard's arms, the second gradings' replays and their W arms. */
+export const STEP5B_PASS2_IDS: readonly string[] = Object.freeze([
+  "D1", "F5", "F0", "H0W", "H0",
+  "H7W", "H8W", "H9W", "H10W", "H11W", "H12W", "H13W", "H14W", "H15W", "H0MW",
+  "J0", "J0W", "J0MW", "JF", "JFW", "J2W", "J2RW", "J10W",
+  "J11W", "J12W", "J13W", "J14W", "J15W", "J16W", "J17W", "J18W", "J19W", "J20W", "J21W", "J22W", "J23W", "J24W", "J25W", "J26W", "J27W",
+  "JF4W", "JF5W", "JF6W", "JF7W", "JF8W", "JF9W",
+]);
+
 /**
  * Step 6's second grading's arms (AM-13 `readings.secondGrading`; relocated 5b's plan §0, §2.2 C6), played at the
  * winning clock beside 5b's selection: H0W, H7W to H15W and H0MW (CHOSEN names). H0W is step 7's second grading's
