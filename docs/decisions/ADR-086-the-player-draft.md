@@ -235,3 +235,25 @@ After the retune, rounds 1 and 2 start at about the NFL's rate (68% and 49% agai
 Two things are left. Round 1 takes too few LBs and TEs and too many DBs (`POSITION_VALUE`). Rounds 3-7 are a touch low.
 
 The draft-day trim to 90 now keeps every position at its roster shape. The cap thread's fill after cut-down also goes by shape now (ADR-085). Before that, a team in cap trouble could go into games short at a position.
+
+## 14. Classes made two years ahead (for ADR-095 §4b), proposed 2026-12-18; H1 APPROVED by the owner's typed yes 2026-12-18 00:54Z
+
+**Why.** ADR-095 §4b (the owner's class grades) grades the two drafts after the coming one all season, from the TRUE value of their players. So those classes must exist long before OFF_DRAFT week 1, where `makeClass` runs today (`draft/steps.ts`, step `draft-class`). This was agreed with the trade thread on 2026-12-18.
+
+**What changes.**
+- **When.** The day after draft D, the walk makes class D+2. Class D+1 already exists, made the year before. A league that starts or loads with a class missing makes it on its first walk. On OFF_DRAFT week 1 the coming class is *announced*: its men join `players` as today. Before that they are *held*.
+- **Same men whenever made.** A class's draws are keyed by its draft year (`attributes:draft-class/<draft>`), and so are each man's position, talent, combine numbers and ratings, so making a class early draws the same men. The one exception is the name. `drawName` draws in the man's own stream against the names in the league at the time, and a clash costs extra draws in that stream. The first candidate stays where it is. A clash is now re-drawn on a new fork, `name/<id>`, so no later draw moves (the age, with growth off). Names in the league two years before the draft differ from those at OFF_DRAFT week 1, so a man whose name clashed may get a different name than today. Nothing else about him changes.
+- **Held prospects never appear in rosters, free agency, retirement, aging or any other scan of `players`.** The holding place is the draft's own part of the league and the save.
+- **Not in this step:** college growth between grades, and juniors entering or returning at the January deadline. Each is a later piece in `attributes`, injected like `makeClass`, and built by this thread.
+
+**Contracts edit (needs the owner's typed yes by name).**
+- **H1.** `SaveFile.world.draft` gains `heldProspects?: PlayerState[]`, holding the men of classes not yet announced. Their ids are in `classes` as today. The field is optional, so older saves still load: a missing held class is made again on the first walk, from the same draws.
+
+**Provenance.**
+| Claim | Source |
+|---|---|
+| `makeClass` runs at OFF_DRAFT w1 day 1 | COMPUTED: read `packages/franchise/src/draft/steps.ts` lines 49 and 184-191 on main 7c8077b |
+| The class seed is keyed by draft year; position, talent and ratings are drawn before the name | COMPUTED: read `packages/attributes/src/fictional/draftClass.ts` lines 90-120 on main 7c8077b |
+| 1,748 of 18,000 prospects (20 classes) get a different name or age with the stand-in league's 2,528 names in use than with none | COMPUTED: a scratch script, generateDraftClass with and without usedNames, 2026-12-18 |
+| Grades need D+1 and D+2 all season, from the true values; growth and juniors left out of the first cut | REPORTED: the trade thread's note, 2026-12-18 00:36Z, and ADR-095 §4b |
+| Day after the draft as the making day | CHOSEN with the trade thread — no provenance beyond that |

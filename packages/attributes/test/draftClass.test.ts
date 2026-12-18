@@ -60,12 +60,13 @@ const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.lengt
  * overall of MLB and ILB prospects moved (ratings unchanged, abl.test.ts).
  */
 const OLD_MAIN = {
-  off: "2fb3462bde2a3d69e5540360070df5d3fba1c2fda6828f5109dcafae4970e0f5",
-  on: "cbd242b5da5c70411ba5a546cf4aaba38917e10f3ffd569318bb06c7efc0c36d",
+  off: "a30cb2e292618cfd8ba5e9f33a00629925a994bda0b14791000641bd25fcad88",
+  on: "f8a8b74f877147c00d98e4a6cf17f9df4f85f373545ed9b1167228d510a0a314",
 } as const;
 
 /** ADR-089 P19: re-recorded with Pocket Feel in every rating map; `OLD_MAIN` is the pin before it, and `pin` strips to prove it. */
-const MAIN = { off: "49c87994c59513b7ba6c8b1555ce53a50553a1205afbc4364b8ff2053229a2f9", on: "3d735bd00b9429cc47c9149dd646a42dac990d7a2747ac7da13b83c3505168f6" } as const;
+// ADR-086 §14: MAIN and OLD_MAIN re-recorded once more (name clashes drawn on their own fork; the test at the end checks nothing else moved).
+const MAIN = { off: "227c77725c8519bcf8048cad565ea4f6aab04d8549621692fc05927b3cf59934", on: "c2477a0ebb48290f15eb267fa6f8e6b45b53c408589364aaf7fb211824c8d5ed" } as const;
 
 /** A prospect with what aging "ability" adds or moves taken off: his age and his fade shifts. */
 function nonAge(p: PlayerState): unknown {
@@ -220,5 +221,24 @@ describe("rookie ages for made-up classes (ADR-087 §12.5, AB4)", () => {
     const kicking = all.filter((p) => ["K", "P", "LS"].includes(p.bio.position)).map((p) => p.bio.age);
     expect(kicking.length).toBeGreaterThan(600);
     expect(Math.abs(mean(kicking) - mean(all.map((p) => p.bio.age)))).toBeLessThan(0.15);
+  });
+});
+describe("ADR-086 §14: a class made early draws the same men", () => {
+  it("names in use change only clashing names, never a rating, position, age or growth", () => {
+    const base = generateDraftClass({ seed: "early", draft: 2030, development: true });
+    // Every other name of the base class taken already: about half its men clash.
+    const used = new Set(base.players.filter((_, i) => i % 2 === 0).map((p) => p.bio.displayName));
+    const early = generateDraftClass({ seed: "early", draft: 2030, development: true, usedNames: used });
+    let renamed = 0;
+    early.players.forEach((p, i) => {
+      const b = base.players[i]!;
+      if (p.bio.displayName !== b.bio.displayName) renamed++;
+      expect(used.has(p.bio.displayName)).toBe(false);
+      expect({ ...p, bio: { ...p.bio, displayName: "" } }).toEqual({ ...b, bio: { ...b.bio, displayName: "" } });
+    });
+    expect(renamed).toBeGreaterThan(100);
+    const off = generateDraftClass({ seed: "early", draft: 2030 });
+    const offUsed = generateDraftClass({ seed: "early", draft: 2030, usedNames: new Set(off.players.map((p) => p.bio.displayName)) });
+    offUsed.players.forEach((p, i) => expect(p.bio.age).toBe(off.players[i]!.bio.age));
   });
 });

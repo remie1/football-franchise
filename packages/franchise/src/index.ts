@@ -108,7 +108,7 @@ export { runDraftDay, UDFA, type DraftDayInput, type DraftDayResult } from "./dr
 export { campRate, campViews, type CampRead } from "./draft/campRead.js";
 export { runCutdown, seasonsIn, LEAN_POINTS, NEWER_PLAYER_SEASONS, CLAIM_MARGIN, SAVING_MOST, STREET_MARGIN, SQUAD_VETERANS, type CoachLean, type CutdownInput } from "./draft/cutdown.js";
 export {
-  draftSteps, turnYear, creditSeason, peopleFromSave, waiverOrderFrom, movesFromPeople, averagePerYear, headCoachEvaluation, reserveMoves, DRAFT_DAYS, type DraftStepsConfig, type TurnYearOptions,
+  draftSteps, turnYear, creditSeason, peopleFromSave, draftForSave, draftsAhead, waiverOrderFrom, movesFromPeople, averagePerYear, headCoachEvaluation, reserveMoves, DRAFT_DAYS, type DraftStepsConfig, type TurnYearOptions,
 } from "./draft/steps.js";
 export {
   placeSeasonEnding, reserveSeasonEnd, reserveWeek, waiverOrderOn, outForTheSeason, returnable, cutdownStamp, RESERVE_GAMES, RESERVE_RETURNS, RESERVE_WEEKS,

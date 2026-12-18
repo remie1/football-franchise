@@ -44,19 +44,22 @@ const CLASS_2: GenerateDraftClassInput = { seed: "dev-hash-2", draft: 2031, size
  * ADR-089 P19 (Pocket Feel): every rating map gained a key, so each pin below was re-recorded; `OLD_BEFORE`,
  * `OLD_WITH_GROWTH` and `OLD_WITH_RECORDS` keep the values from before it, and `pin` proves that taking
  * `pocketFeel` off every player gives them back (it is given after the loop, so nothing else moved).
+ * ADR-086 §14: the class pins here (new and OLD_) were re-recorded once more: a name that clashes is drawn
+ * again on its own fork, so a renamed man keeps the age his stream gives with no clash (ratings, positions,
+ * growth unchanged; draftClass.test.ts checks it).
  */
 const BEFORE = {
-  league: "b6c879684f21331e5475c7e0c733c2436996735dbb6a768c7171eb7ffd432855", league2: "773b38eb8e1175a142947ca86c107059540e1b7f52e3427b93f2a01fbeda1c9c", draftClass: "49c87994c59513b7ba6c8b1555ce53a50553a1205afbc4364b8ff2053229a2f9", draftClass2: "b6da9bf72ecbe104d83bb26693cf47085ff739396e2e1151599120ede1364992",
+  league: "b6c879684f21331e5475c7e0c733c2436996735dbb6a768c7171eb7ffd432855", league2: "773b38eb8e1175a142947ca86c107059540e1b7f52e3427b93f2a01fbeda1c9c", draftClass: "227c77725c8519bcf8048cad565ea4f6aab04d8549621692fc05927b3cf59934", draftClass2: "509eec10c69f144395d33b1235cacd9d1083503f0a6cd07eb0ce8f12eef7e82b",
 } as const;
-const WITH_GROWTH = { draftClass: "13a3d60be391a05f7982a9b879b87847247f79a7b29b261f0c0ce2c098ddf89d", draftClass2: "f05d1470c781592c2e9bd292b80b8f5fe87b926fad7d9c107a78d8d7173cad26" } as const;
-const WITH_RECORDS = { league: "e352f51e942779871f16025caeb70b85b5d9746699cbf64170e9bbbbe50fab35", league2: "8861892ee579ed8b5667bc9bd9420bf5dfcc6c03ae3057994c4c8180dc64c96d", draftClass: "3d735bd00b9429cc47c9149dd646a42dac990d7a2747ac7da13b83c3505168f6", draftClass2: "bad520de4ccb0c544c7f9b814503c810ba576a917c091f69ac215b64053ab2ab" } as const;
+const WITH_GROWTH = { draftClass: "08ace85890d02212f53bde2292034fec9fd06dafe350c5af5c4b3c06fd32ef6b", draftClass2: "3521c2f2990865979241fd1e6d50bde0d01e70f89e85ba1b98f466693e2e4f40" } as const;
+const WITH_RECORDS = { league: "e352f51e942779871f16025caeb70b85b5d9746699cbf64170e9bbbbe50fab35", league2: "8861892ee579ed8b5667bc9bd9420bf5dfcc6c03ae3057994c4c8180dc64c96d", draftClass: "c2477a0ebb48290f15eb267fa6f8e6b45b53c408589364aaf7fb211824c8d5ed", draftClass2: "0b7c6963c397c3b5dde5edf5c36ebd64d97b41989ba9748d1d28a1c5477daf6b" } as const;
 
 /** The pins from before P19 (MEASURED at d72eea4 and earlier; see the notes on each re-recording above). */
 const OLD_BEFORE = {
   league: "229962a1b1d4f71e51285dd4f83f125e8c61a641abd8b6d6f0f9917e04ac2d58",
   league2: "dd484d9d9ca13015abddfa8a9e4a328696b482ba70742145c4bbd6684b66c159",
-  draftClass: "2fb3462bde2a3d69e5540360070df5d3fba1c2fda6828f5109dcafae4970e0f5",
-  draftClass2: "f2c8e223aa370a39423d299afef03fdb831d75a0e6816ba4917e871815d1666d",
+  draftClass: "a30cb2e292618cfd8ba5e9f33a00629925a994bda0b14791000641bd25fcad88",
+  draftClass2: "b4ac8cd143b0458c0c2e5d7ebbd11d6e56829ea9e514687247493b062fd3fcdc",
 } as const;
 
 /** A player with ADR-087's new fields taken off: what the development option adds, removed. */
@@ -74,8 +77,8 @@ function strip(p: PlayerState): PlayerState {
  * overall changed (ratings unchanged, abl.test.ts).
  */
 const OLD_WITH_GROWTH = {
-  draftClass: "62e48ed5037d59f91611b72591d6f9a8884e9ab43de13de3498e73e12993b26d",
-  draftClass2: "130ba070df9090524a92699a594d4f44642b0bf3efe2a030331e44a01829b39e",
+  draftClass: "9102375e863e6600b9c6eda07c191b2cf9e960b8b691ea243e9eb9727abc67d5",
+  draftClass2: "15dd31058bf71e72959a5fd4b580016c2d0be6aaabfa703b3f77fe641953119f",
 } as const;
 
 /**
@@ -91,8 +94,8 @@ const OLD_WITH_GROWTH = {
 const OLD_WITH_RECORDS = {
   league: "4be5bb6a9552c68803d1b4b330983d6f4ac3a0b7dadc3d04823e6092bdcfa89f",
   league2: "dd6e5e196e21cce64c6c854cf506b6fa730d01166bea2db5d32bb69e77163ad0",
-  draftClass: "cbd242b5da5c70411ba5a546cf4aaba38917e10f3ffd569318bb06c7efc0c36d",
-  draftClass2: "ac72a89e1620bfc712d018272e6569ab0f96641b40c4e956c7b7277eada09bd0",
+  draftClass: "f8a8b74f877147c00d98e4a6cf17f9df4f85f373545ed9b1167228d510a0a314",
+  draftClass2: "5c2e2ac26ebfddf939267be12d9634ae91ef955ea6a2542058692ecaa559f8f5",
 } as const;
 
 const off = generateLeagueRosters(LEAGUE);

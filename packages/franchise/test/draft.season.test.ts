@@ -5,7 +5,7 @@ import {
 } from "@ff/contracts";
 import { buildLeague, makeSave, readSave, runSeason, type GameResolver, type LeaguePeople } from "../src/index.js";
 import { WANTED, type Rate } from "../src/draft/board.js";
-import { draftSteps, peopleFromSave, turnYear } from "../src/draft/steps.js";
+import { draftForSave, draftSteps, draftsAhead, peopleFromSave, turnYear } from "../src/draft/steps.js";
 
 /** Franchise never imports attributes: a small stand-in player maker with one rating, `ovr`. */
 function player(id: string, position: Position, ovr: number, age: number, team?: TeamId, draft: PlayerState["bio"]["draft"] = "UDFA"): PlayerState {
@@ -456,5 +456,73 @@ describe("draft day keeps rosters at 90 (review fix)", () => {
 
   it("leaves every team at 90 or fewer", () => {
     for (const t of run.people!.teams) expect(t.roster.length).toBeLessThanOrEqual(90);
+  });
+});
+
+describe("classes made two years ahead (ADR-086 §14, contracts H1)", () => {
+  const ahead = draftSteps({ rate, makeClass, classesAhead: true });
+  const midSeason = { season: 2026, phase: "REGULAR_SEASON" as const, week: 5, day: 1 };
+  const early = runSeason({ league, season: 2026, seed: league.seed, resolve: fake, people: startingPeople(), daySteps: ahead, through: "YEAR", stopAfter: midSeason });
+  const year = runSeason({ league, season: 2026, seed: league.seed, resolve: fake, people: startingPeople(), daySteps: ahead, through: "YEAR" });
+  const ids = (ps: readonly PlayerState[] | undefined) => new Set((ps ?? []).map((p) => String(p.bio.id)));
+
+  it("names the next two drafts: before a season's draft the coming one and the next, after it the two after", () => {
+    expect(draftsAhead(2026, { season: 2026, phase: "REGULAR_SEASON", week: 1, day: 1 })).toEqual([2027, 2028]);
+    expect(draftsAhead(2026, { season: 2026, phase: "OFF_DRAFT", week: 3, day: 3 })).toEqual([2027, 2028]);
+    expect(draftsAhead(2026, { season: 2026, phase: "OFF_DRAFT", week: 3, day: 4 })).toEqual([2028, 2029]);
+  });
+
+  it("has the next two classes from the season's first day, held out of the league", () => {
+    const p = early.people!;
+    expect(p.classes.map((c) => c.draft).sort()).toEqual([2027, 2028]);
+    expect(p.heldProspects).toHaveLength(1200);
+    const inLeague = ids(p.players);
+    expect(p.heldProspects!.some((x) => inLeague.has(String(x.bio.id)))).toBe(false);
+  });
+
+  it("announces the coming class on OFF_DRAFT week 1, drafts it as before, then makes the class two years on", () => {
+    const off = runSeason({ league, season: 2026, seed: league.seed, resolve: fake, people: startingPeople(), daySteps: steps, through: "YEAR" });
+    const picksOf = (r: typeof off) => r.events.filter((e) => e.event.type === "DRAFT_PICK_MADE").map((e) => e.event);
+    expect(picksOf(year)).toEqual(picksOf(off));
+    expect(JSON.stringify(year.people!.teams)).toBe(JSON.stringify(off.people!.teams));
+    expect(year.people!.classes.map((c) => c.draft).sort()).toEqual([2028, 2029]);
+    expect(year.people!.heldProspects).toHaveLength(1200);
+    const inLeague = ids(year.people!.players);
+    expect([...ids(year.people!.heldProspects)].some((id) => inLeague.has(id))).toBe(false);
+  });
+
+  it("is off by default: no class before its announcement, nothing held", () => {
+    const plain = runSeason({ league, season: 2026, seed: league.seed, resolve: fake, people: startingPeople(), daySteps: steps, through: "YEAR", stopAfter: midSeason });
+    expect(plain.people!.classes).toHaveLength(0);
+    expect(plain.people!.heldProspects).toBeUndefined();
+  });
+
+  it("keeps held classes in a save, and carries on to the same year as a straight run", () => {
+    const listSets = (_k: string, v: unknown) => (v instanceof Set ? [...v] : v);
+    const save = makeSave({
+      league: { ...league, teams: early.people!.teams }, calendar: early.calendar, season: early.state, createdBy: "test",
+      players: early.people!.players, draft: draftForSave(early.people!),
+    });
+    const loaded = readSave(JSON.parse(JSON.stringify(save, listSets)));
+    expect(loaded.save.world.draft!.heldProspects).toHaveLength(1200);
+    const people = peopleFromSave(loaded.save);
+    expect(people.heldProspects).toHaveLength(1200);
+    const second = runSeason({
+      league: loaded.league, season: 2026, seed: league.seed, resolve: fake, through: "YEAR",
+      people, daySteps: ahead, resumeFrom: loaded.save.world.season!, stepsDoneThrough: loaded.save.calendar,
+    });
+    const picksOf = (r: typeof second) => r.events.filter((e) => e.event.type === "DRAFT_PICK_MADE").map((e) => e.event);
+    expect(picksOf(second)).toEqual(picksOf(year));
+    expect(second.people!.classes).toEqual(year.people!.classes);
+  });
+
+  it("refuses a save whose held prospect is also in the league", () => {
+    const listSets = (_k: string, v: unknown) => (v instanceof Set ? [...v] : v);
+    const save = JSON.parse(JSON.stringify(makeSave({
+      league: { ...league, teams: early.people!.teams }, calendar: early.calendar, season: early.state, createdBy: "test",
+      players: early.people!.players, draft: draftForSave(early.people!),
+    }), listSets));
+    save.world.players.push(save.world.draft.heldProspects[0]);
+    expect(() => readSave(save)).toThrow(/held for a draft class/);
   });
 });
