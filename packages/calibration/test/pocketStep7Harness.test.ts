@@ -2,6 +2,8 @@
  * ADR-089 step 7's harness (commit 11), on constructed inputs only: the plan, the closed writes, the preflight's
  * refusals, the measuring flags' refusals and the hemmed-share fold. Nothing is played and no league is read.
  */
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FILED_PATH } from "../src/pocket/bands.js";
@@ -10,6 +12,7 @@ import { emptyHemmedShareFold, hemmedShareSummary } from "../src/pocket/s7Measur
 import { parseStep7Args } from "../src/pocket/step0.js";
 import {
   STEP7_RECORDS,
+  STEP7_RECORDS_FINAL,
   STEP7_ROWS_FILED,
   closedStep7Writes,
   planStep7,
@@ -55,6 +58,16 @@ describe("step 7's closed writes and measuring flags", () => {
     expect(closedStep7Writes({ report: "r.md", out: AMENDMENTS_PATH }, cwd)).toEqual([`--out ${AMENDMENTS_PATH}`]);
     expect(closedStep7Writes({ report: STEP7_RECORDS[0], out: STEP7_RECORDS[1] }, cwd, undefined, false)).toEqual([]);
     expect(closedStep7Writes({ report: STEP7_RECORDS[0], out: STEP7_RECORDS[1] }, cwd, undefined, true)).toEqual([`--report ${STEP7_RECORDS[0]}`, `--out ${STEP7_RECORDS[1]}`]);
+  });
+
+  it("step 7's records are final (the relocated 5b's C1): the default refuses them, and they hold the four filed misses", () => {
+    expect(STEP7_RECORDS_FINAL).toBe(true);
+    expect(closedStep7Writes({ report: STEP7_RECORDS[0], out: STEP7_RECORDS[1] }, cwd)).toEqual([`--report ${STEP7_RECORDS[0]}`, `--out ${STEP7_RECORDS[1]}`]);
+    const rec = JSON.parse(readFileSync(join(cwd, STEP7_RECORDS[1]), "utf8")) as { outcome: { misses: readonly unknown[] } };
+    expect(rec.outcome.misses.length).toBe(4);
+    const sha = (f: string): string => createHash("sha256").update(readFileSync(join(cwd, f))).digest("hex");
+    expect(sha(STEP7_RECORDS[0])).toMatch(/^8b46eef3/);
+    expect(sha(STEP7_RECORDS[1])).toMatch(/^033ed68d/);
   });
 
   it("--look-target and --hemmed-share parse, need --out, exclude each other and allow only --seed-set", () => {

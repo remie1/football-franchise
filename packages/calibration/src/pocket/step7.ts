@@ -578,13 +578,13 @@ export function step7GateRefusal(st: Step7GateState): string | undefined {
 // --- the harness (plan §3.2, K2; §5 to §9) ----------------------------------------------------------------------
 
 /**
- * Step 7's records, relative to the package; never written over once final. They are not final: no
- * step-7 arm has been played in this build (the gate is shut), so `--report` and `--out` refuse only
- * the closed steps' records, the filing and the amendments file (`closedStep7Writes`).
+ * Step 7's records, relative to the package; never written over once final. They are final (the
+ * relocated 5b's C1, as `7206d51` did for 5a): `--report` and `--out` refuse them, the closed steps'
+ * records, the filing and the amendments file (`closedStep7Writes`).
  */
 export const STEP7_RECORDS = ["reports/adr-089-step7.md", "reports/adr-089-step7.json"] as const;
-/** False until step 7's records are committed. */
-export const STEP7_RECORDS_FINAL: boolean = false;
+/** Step 7's records are committed (`116f3f6`; sha256 `8b46eef3...` and `033ed68d...`), so they are final. */
+export const STEP7_RECORDS_FINAL: boolean = true;
 
 /**
  * Whether FL3 has filed the definitions of the two rows the grader read as placeholders before it (the
