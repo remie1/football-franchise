@@ -609,6 +609,22 @@
         "Musical chairs: {count} coordinator seats turn over"
       ]
     },
+    "COORDINATOR_ROUNDUP.one": {
+      "straight": [
+        "{teamCity} make a coordinator change"
+      ],
+      "punchy": [
+        "New voice on the {team} staff: a coordinator seat changes hands"
+      ]
+    },
+    "COORDINATOR_ROUNDUP.oneStaff": {
+      "straight": [
+        "{teamCity} change {countWord} coordinators"
+      ],
+      "punchy": [
+        "Shake-up on the {team} staff: {countWord} coordinator seats turn over"
+      ]
+    },
     "LEAK.boss": {
       "straight": [
         "Sources: {teamCity} {holder} frustrated with head coach",
@@ -1094,6 +1110,264 @@
       ],
       "punchy": [
         "{team} need a new GM"
+      ]
+    },
+    "REBUILD": {
+      "straight": [
+        "{teamCity} stays the course on its rebuild"
+      ],
+      "punchy": [
+        "The rebuild rolls on for the {team}"
+      ]
+    },
+    "REBUILD.growingPains": {
+      "straight": [
+        "Patience wears thin as the {teamCity} rebuild drags on",
+        "{teamCity} misses the playoffs again in year two of its rebuild"
+      ],
+      "punchy": [
+        "Growing pains for the rebuilding {team}",
+        "Still waiting: the {team} rebuild misses again"
+      ]
+    },
+    "REBUILD.restless": {
+      "straight": [
+        "Fans grow restless as the {teamCity} rebuild stalls",
+        "Another lost year in the {teamCity} rebuild"
+      ],
+      "punchy": [
+        "How much longer? The {team} rebuild stalls",
+        "Rebuild going nowhere for the {team}"
+      ]
+    },
+    "REBUILD.arrived": {
+      "straight": [
+        "The rebuild is over: {teamCity} is back in the playoffs",
+        "{teamCity} finishes its rebuild with a playoff berth"
+      ],
+      "punchy": [
+        "Rebuild pays off: the {team} are back",
+        "From rebuild to the playoffs: the {team} have arrived"
+      ]
+    },
+    "REBUILD.fellShort": {
+      "straight": [
+        "{teamCity} went all in and missed the playoffs",
+        "All-in season ends without a playoff spot for {teamCity}"
+      ],
+      "punchy": [
+        "All in, and out: the {team} miss the postseason",
+        "The {team} pushed their chips in and came up empty"
+      ]
+    },
+    "REBUILD.reset": {
+      "straight": [
+        "{teamCity} rebuild starts over as its general manager departs"
+      ],
+      "punchy": [
+        "Back to square one for the {team}"
+      ]
+    },
+    "DROUGHT_OR_DYNASTY": {
+      "straight": [
+        "{teamCity} playoff wait goes on"
+      ],
+      "punchy": [
+        "The wait goes on for the {team}"
+      ]
+    },
+    "DROUGHT_OR_DYNASTY.drought": {
+      "straight": [
+        "{teamCity} misses the playoffs for the {nth} straight season",
+        "Playoff drought in {teamCity} reaches {countWord} seasons"
+      ],
+      "punchy": [
+        "No playoffs again: the {team} wait goes on",
+        "The {team} miss out for the {nth} year running"
+      ]
+    },
+    "DROUGHT_OR_DYNASTY.longDrought": {
+      "straight": [
+        "{teamCity} playoff drought hits {countWord} seasons",
+        "No playoffs in {teamCity} for {countWord} straight seasons"
+      ],
+      "punchy": [
+        "Still no playoffs for the {team} after {countWord} seasons",
+        "The long wait in {teamCity} gets longer"
+      ]
+    },
+    "DROUGHT_OR_DYNASTY.ended": {
+      "straight": [
+        "{teamCity} ends its {countWord}-season playoff drought",
+        "Drought over: {teamCity} is back in the playoffs after {countWord} seasons"
+      ],
+      "punchy": [
+        "The wait is over: the {team} are in",
+        "Party in {teamCity}: the playoff drought is over"
+      ]
+    },
+    "DROUGHT_OR_DYNASTY.dynasty": {
+      "straight": [
+        "Dynasty: the {team} win {countWord} titles in {spanWord} seasons",
+        "{teamCity} builds a dynasty with its {nth} title in {spanWord} seasons"
+      ],
+      "punchy": [
+        "Dynasty in {teamCity}",
+        "The {team} dynasty is here"
+      ]
+    },
+    "DROUGHT_OR_DYNASTY.empire": {
+      "straight": [
+        "The {team} win {countWord} titles in {spanWord} seasons",
+        "{teamCity} adds its {nth} title in {spanWord} seasons"
+      ],
+      "punchy": [
+        "The {team} dynasty rolls on",
+        "Nobody can stop the {team}"
+      ]
+    },
+    "DROUGHT_OR_DYNASTY.broken": {
+      "straight": [
+        "The {team} dynasty ends with a missed postseason",
+        "{teamCity} misses the playoffs, and its dynasty is over"
+      ],
+      "punchy": [
+        "End of the line for the {team} dynasty",
+        "The {team} reign is over"
+      ]
+    },
+    "RIVALRY": {
+      "straight": [
+        "{teamCity} and {opponentCity} build a rivalry"
+      ],
+      "punchy": [
+        "The {team} and the {opponent}: it's personal now"
+      ]
+    },
+    "RIVALRY.heated": {
+      "straight": [
+        "A rivalry is born: {teamCity} and {opponentCity}",
+        "{teamCity} and {opponentCity} are rivals now"
+      ],
+      "punchy": [
+        "Bad feelings brewing between the {team} and the {opponent}",
+        "The {team} and the {opponent}: this one has an edge now"
+      ]
+    },
+    "RIVALRY.bitter": {
+      "straight": [
+        "The {teamCity}-{opponentCity} rivalry turns bitter",
+        "Another big one, and {teamCity} and {opponentCity} can't stand each other"
+      ],
+      "punchy": [
+        "No love lost between the {team} and the {opponent}",
+        "The {team} and the {opponent}: a full-blown grudge"
+      ]
+    },
+    "COACHING_TREE": {
+      "straight": [
+        "{teamCity} head coach meets his old team"
+      ],
+      "punchy": [
+        "Reunion day for the {team} coach"
+      ]
+    },
+    "COACHING_TREE.beatOld": {
+      "straight": [
+        "{teamCity} head coach beats his old team, the {opponent}",
+        "{teamCity} head coach gets the better of his old team"
+      ],
+      "punchy": [
+        "Sweet reunion: the {team} coach beats his old team",
+        "The {team} coach wins one against his old {opponent}"
+      ]
+    },
+    "COACHING_TREE.lostToOld": {
+      "straight": [
+        "{teamCity} head coach falls to his old team, the {opponent}",
+        "{opponentCity} spoils its old coordinator's reunion"
+      ],
+      "punchy": [
+        "Not this time: the {opponent} beat their old coordinator",
+        "Rough reunion for the {team} coach"
+      ]
+    },
+    "COACHING_TREE.tiedOld": {
+      "straight": [
+        "{teamCity} head coach and his old team play to a tie"
+      ],
+      "punchy": [
+        "No winner in the {team} coach's reunion with the {opponent}"
+      ]
+    },
+    "BIG_SEASON": {
+      "straight": [
+        "{teamCity} defies what was expected at {record}"
+      ],
+      "punchy": [
+        "Nobody saw the {team} season coming"
+      ]
+    },
+    "BIG_SEASON.surprise": {
+      "straight": [
+        "{teamCity}, picked for about {expected} wins, finishes {record}",
+        "Picked for about {expected} wins, {teamCity} goes {record}"
+      ],
+      "punchy": [
+        "Nobody saw this coming: the {team} finish {record}",
+        "Surprise of the season: the {team} at {record}"
+      ]
+    },
+    "BIG_SEASON.collapse": {
+      "straight": [
+        "{teamCity}, picked for about {expected} wins, falls to {record}",
+        "Season of collapse in {teamCity}: {record}"
+      ],
+      "punchy": [
+        "What happened? The {team} collapse to {record}",
+        "From contender to {record}: the {team} fall apart"
+      ]
+    },
+    "END_OF_AN_ERA": {
+      "straight": [
+        "End of an era: {teamCity} head coach leaves after {count} seasons"
+      ],
+      "punchy": [
+        "End of an era in {teamCity}"
+      ]
+    },
+    "END_OF_AN_ERA.fired": {
+      "straight": [
+        "{teamCity} fires its head coach after {count} seasons",
+        "{teamCity} moves on from its head coach of {count} seasons"
+      ],
+      "punchy": [
+        "End of an era: the {team} fire their coach after {count} seasons",
+        "{count} seasons, and the {team} say it's over"
+      ]
+    },
+    "END_OF_AN_ERA.retired": {
+      "straight": [
+        "{teamCity} head coach steps down after {count} seasons"
+      ],
+      "punchy": [
+        "End of an era: the {team} coach walks away after {count} seasons"
+      ]
+    },
+    "END_OF_AN_ERA.hiredAway": {
+      "straight": [
+        "{teamCity} head coach leaves for a new job after {count} seasons"
+      ],
+      "punchy": [
+        "End of an era: the {team} coach moves on after {count} seasons"
+      ]
+    },
+    "END_OF_AN_ERA.expired": {
+      "straight": [
+        "{teamCity} and its head coach part ways after {count} seasons"
+      ],
+      "punchy": [
+        "After {count} seasons, the {team} and their coach go separate ways"
       ]
     }
   }

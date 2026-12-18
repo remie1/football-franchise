@@ -7,7 +7,7 @@
  * still play each other, so the check can only ever be late, never wrong. The real NFL, with its
  * full tiebreaks, sometimes announces a clinch a week sooner.
  */
-import type { SeasonSchedule, TeamId } from "@ff/contracts";
+import type { GameResult, SeasonSchedule, TeamId } from "@ff/contracts";
 import type { LeagueIndex } from "./league.js";
 import { played, recordOf, recordText, type Records, type TeamRecord } from "./records.js";
 import type { Candidate } from "./stories.js";
@@ -87,6 +87,24 @@ export function raceStatus(team: TeamId, input: RaceInput): RaceStatus {
 }
 
 /** This week's clinches and eliminations, each reported once a season. Marks what it reports. */
+/**
+ * ADR-100 §4.6: the week's late regular-season games between two teams both still in the race at
+ * kickoff (neither out of the playoffs nor yet its division's champion), by game id. Late is the last
+ * `lateWeeks` weeks of the regular season; `before` holds the records before the week's games.
+ */
+export function lateRaceGames(
+  schedule: SeasonSchedule, week: number, lateWeeks: number, before: Omit<RaceInput, "left">, results: readonly GameResult[],
+): Set<string> {
+  const last = Math.max(0, ...schedule.games.filter((g) => g.kind === "REGULAR").map((g) => g.at.week));
+  if (week <= last - lateWeeks) return new Set();
+  const race: RaceInput = { ...before, left: gamesLeft(schedule, week - 1) };
+  const inIt = (team: TeamId) => {
+    const s = raceStatus(team, race);
+    return !s.eliminated && !s.clinchedDivision;
+  };
+  return new Set(results.filter((g) => inIt(g.home) && inIt(g.away)).map((g) => String(g.gameId)));
+}
+
 export function raceStories(input: RaceInput, marks: RaceMarks): Candidate[] {
   const out: Candidate[] = [];
   for (const t of input.league.teams.values()) {

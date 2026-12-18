@@ -46,7 +46,7 @@
 import {
   clampRating, DEFAULT_LEAGUE_RULES, teamId,
   type CalendarStamp, type FranchiseEventEnvelope, type GameResult, type LeagueRules, type PlayerState, type SaveFile,
-  type ScheduledGame, type SeasonSchedule, type SeasonState, type StaffState, type Team, type TeamId,
+  type ScheduledGame, type SeasonRecord, type SeasonSchedule, type SeasonState, type StaffState, type Team, type TeamId,
 } from "@ff/contracts";
 import type { GameSnapshot, GameSummary, Tunables } from "@ff/engine";
 import { buildLeague, runSeason, type GameResolver, type League, type SeasonRun } from "@ff/franchise";
@@ -414,6 +414,11 @@ export interface RealSeasonInput {
   readonly onGame?: SeasonGameWatcher;
   /** ADR-089 step 0: passed through to every game. Measurement arms only. See `SeasonGamePassThrough`. */
   readonly game?: SeasonGamePassThrough;
+  /**
+   * ADR-100 S2: the seasons a save has recorded (its `history.seasons`). A save made after this
+   * season's champion was decided has its record, which the run sends again unchanged (`runSeason`).
+   */
+  readonly recorded?: readonly SeasonRecord[];
 }
 
 /**
@@ -482,6 +487,7 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
     // ADR-093 step 1: crews only when asked for, so a season without them is today's run.
     ...(input.officiating ? { officiating: input.officiating } : {}),
     ...(input.onEvent ? { onEvent: input.onEvent } : {}),
+    ...(input.recorded ? { recorded: input.recorded } : {}),
   };
   if (!switched || rated === undefined) {
     const resolve = realSimResolver(league, { rules, ...caller, ...games, ...(rated === undefined ? {} : { rated }) });

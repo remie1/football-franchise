@@ -20,6 +20,8 @@ export {
   runSeason, gameSeed, MAX_PLAYOFF_REPLAYS,
   type GameContext, type GameResolver, type ResolvedGame, type RunSeasonInput, type SeasonRun,
 } from "./season/runSeason.js";
+// ADR-100 S2: the finished season's record, sent as SEASON_RECORDED once the champion is decided.
+export { seasonRecord } from "./season/record.js";
 // ADR-086: the league's people through the year, and the day steps that change them.
 export { isDay, type LeaguePeople, type DayStep, type DayStepContext } from "./season/people.js";
 export { makeSave, readSave, SaveError, type MakeSaveInput, type LoadedSave } from "./save/save.js";
