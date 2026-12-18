@@ -1,7 +1,8 @@
 /**
  * THE RULEBOOK (ADR-093 step 0): the NFL's enforcement of the flags on one down, as plain functions.
- * Its own entry. It is not on the engine's barrel (`src/index.ts`), as `officials/` is not, and
- * nothing calls it yet.
+ * Its own entry. It is not on the engine's barrel (`src/index.ts`), as `officials/` is not. Its one
+ * caller is ADR-089 step 7's grounding call (`sim/grounding.ts`), behind the feel block's grounding
+ * answer CALL: the pass play and the game loop reach it there, and under no other rules set.
  */
 export type {
   Administration,

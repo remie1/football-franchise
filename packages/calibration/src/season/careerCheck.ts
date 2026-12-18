@@ -159,11 +159,11 @@ export const RATING_GROUP_COPY: Readonly<Record<string, readonly string[]>> = {
   ],
   SMARTS: [
     "awareness", "reaction", "decisionMaking", "pocketPatience", "poise",
-    "playRecognition", "instincts", "vision", "patience", "footballIQ", "gapDiscipline",
+    "playRecognition", "instincts", "vision", "patience", "footballIQ", "gapDiscipline", "pocketFeel",
   ],
   FIXED: ["volatility", "discipline"],
 };
-export const RATING_GROUP_DIGEST = "babfb713ab7386800c90ef202988d3013ca3943f7ae69f2f2bde6de6e672e416";
+export const RATING_GROUP_DIGEST = "4493d46e918918f5389de33f1379e5bef450b8a4f2259a2168cb7fd1a7f5ba51";
 /** The groups whose ratings move (FIXED never does): the 95+ and 99 counts read these ratings only. */
 export const MOVING_RATING_GROUPS: readonly string[] = ["BODY", "BODY_PRACTICE", "OWN_CURVE", "SKILL", "SMARTS"];
 
@@ -2391,6 +2391,11 @@ export interface CareerCheckOptions {
   readonly resume?: CareerCheckpoint;
   /** After each season, once the next season's people are settled: a checkpoint to keep. It may throw to stop the walk. */
   readonly onCheckpoint?: (checkpoint: CareerCheckpoint) => void;
+  /**
+   * After each season, after the walk's own readers (`runCapCheck`'s `onRun`): another check's
+   * watcher (ADR-081 M5, the meeting check). Watches only; the rows are the same with or without it.
+   */
+  readonly watch?: CapCheckInput["onRun"];
 }
 
 /**
@@ -2418,7 +2423,7 @@ export function runCareerCheck(input: Omit<CapCheckInput, "onRun" | "onDay" | "o
     ...(injuryRisk === undefined ? {} : { injuryRisk }),
   });
   const draft = draftReader();
-  const { resume, onCheckpoint } = options;
+  const { resume, onCheckpoint, watch } = options;
   if (resume !== undefined) {
     reader.restore(resume.reader);
     draft.restore(resume.draft);
@@ -2430,6 +2435,7 @@ export function runCareerCheck(input: Omit<CapCheckInput, "onRun" | "onDay" | "o
     onRun: (season, events, people, more) => {
       draft.onRun(season, events, people);
       reader.onRun(season, events, people, more);
+      watch?.(season, events, people, more);
     },
     ...(onCheckpoint === undefined ? {} : {
       onSeasonEnd: (season: number, people: SeasonPeople) =>

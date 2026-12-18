@@ -22,14 +22,24 @@
  *  - a throwaway after an escape (ADR-089 P9, cause OUT_OF_POCKET) is worded as thrown away outside
  *    the pocket;
  *  - an INTERCEPTION is a pass play that ended in a turnover; the man who made it is the defender
- *    in the contested catch banded INTERCEPTION, or whoever came up with a tipped ball.
+ *    in the contested catch banded INTERCEPTION, or whoever came up with a tipped ball;
+ *  - from ADR-089 step 7: the slide (P14) is worded from its SLIDE_POCKET decision, with its
+ *    direction when it has one; the sidestep (P15) from its dodge, the `arrival_contest` CHECK on its
+ *    own `:dodge` label, whose first actor is the rusher (QB_DODGES: he made the rusher miss;
+ *    RUSHER_CONNECTS: he tried to sidestep him); a throwaway the hemmed-in pick chose (P24, its
+ *    `rollRef` naming that pick's `pocket_movement` CHECK) is thrown away hemmed in; and the grounding
+ *    flag (P23) is worded as every flag is, its ruling from its own fields (`flagRuling`: its yards,
+ *    the spot, half the distance, the down). A foul the officials did not flag, the offended team's
+ *    PENALTY_OPTION and the hemmed-in pick's other options (DRILL, LANE, FORCE) are not worded; the
+ *    looks, his guesses, his feel for the box, each pick's own roll and the officials' look are the
+ *    play detail's (`playDetail.ts`).
  *
  * Built to outlive the front work: an event kind it does not know is skipped, and anything it
  * reads off PLAY_START (which contracts type as `unknown`) is read defensively.
  */
-import type { MatchEvent, PenaltyOutcome, PocketStatus } from "@ff/contracts";
+import type { MatchEvent, PocketStatus } from "@ff/contracts";
 import { nameOf, teamName, type GameFile } from "./gameFile.js";
-import { clock, downAndDistance, gain, gapWords, kickSpot, quarter, seconds, sentenceCase, spot } from "./words.js";
+import { clock, downAndDistance, flagRuling, gain, gapWords, kickSpot, quarter, seconds, sentenceCase, spot } from "./words.js";
 
 export type LineTag = "score" | "turnover" | "sack" | "pressure" | "penalty" | "big";
 
@@ -126,13 +136,6 @@ const POCKET_WORDS: Readonly<Record<PocketStatus, string | undefined>> = {
   IMMEDIATE: "immediate pressure",
 };
 
-/** How the log words a flag that was not marked off (ADR-093 F3). */
-const FLAG_WORDS: Readonly<Record<Exclude<PenaltyOutcome, "ENFORCED">, string>> = {
-  DECLINED: "declined",
-  OFFSET: "offsetting",
-  SUPERSEDED: "superseded",
-};
-
 /** Yards at or past which a snap is flagged as a big play. Display only. */
 export const BIG_PLAY_YARDS = 20;
 
@@ -166,6 +169,38 @@ function hitWords(hits: readonly Of<"QB_HIT">[], who: (id: string) => string, sa
     else words.push(`${who(p.rusher)}: ${sentenceCase(phase).toLowerCase()}`);
   }
   return words;
+}
+
+/**
+ * ADR-089 step 7: what he did in the pocket, in stream order: a slide (SLIDE_POCKET, P14), with its
+ * direction when the decision has one, and a sidestep (P15), told by its dodge, the
+ * `arrival_contest` CHECK on its own `:dodge` label, whose first actor is the rusher: QB_DODGES made
+ * the rusher miss, RUSHER_CONNECTS was a sidestep tried. A band this viewer has no words for (a
+ * newer file's) is shown in its own name, lower-cased.
+ */
+function pocketMoves(events: readonly Ev[], who: (id: string) => string): string[] {
+  const words: string[] = [];
+  for (const e of events) {
+    if (e.type === "QB_DECISION" && e.payload.choice === "SLIDE_POCKET") {
+      const direction = e.payload.direction;
+      words.push(`slid the pocket${direction === undefined ? "" : ` ${direction.toLowerCase()}`}`);
+      continue;
+    }
+    if (e.type !== "CHECK") continue;
+    const kind: string = e.payload.checkKind;
+    const rusher = e.payload.actors[0];
+    if (kind !== "arrival_contest" || e.payload.roll?.rngLabel.endsWith(":dodge") !== true || rusher === undefined) continue;
+    const band = e.payload.band;
+    if (band === "QB_DODGES") words.push(`made ${who(rusher)} miss`);
+    else words.push(`tried to sidestep ${who(rusher)}${band === undefined || band === "RUSHER_CONNECTS" ? "" : ` (${sentenceCase(band).toLowerCase()})`}`);
+  }
+  return words;
+}
+
+/** ADR-089 step 7 (P24): the label is the hemmed-in pick's, a `pocket_movement` CHECK of the play on `:hemmed`. */
+function isHemmedPick(events: readonly Ev[], label: string | undefined): boolean {
+  if (label?.endsWith(":hemmed") !== true) return false;
+  return events.some((e) => e.type === "CHECK" && e.payload.roll?.rngLabel === label && (e.payload.checkKind as string) === "pocket_movement");
 }
 
 interface Described {
@@ -210,9 +245,11 @@ function describeSnap(file: GameFile, snap: SnapView, events: readonly Ev[]): De
       }
     } else if (throwaway !== undefined) {
       const cause: string = throwaway.payload.cause;
-      // ADR-089 P9: a throwaway after an escape is thrown away outside the pocket.
+      // ADR-089 P9: a throwaway after an escape is thrown away outside the pocket. ADR-089 step 7
+      // (P24): one the hemmed-in pick chose names that pick by its `rollRef`.
+      const hemmed = cause === "POCKET_DURESS" && isHemmedPick(events, throwaway.payload.rollRef);
       parts.push(
-        `${passer} throws it away${cause === "CLOCK_EXPIRED" ? " (nobody open)" : cause === "OUT_OF_POCKET" ? " outside the pocket" : ""}`,
+        `${passer} throws it away${cause === "CLOCK_EXPIRED" ? " (nobody open)" : cause === "OUT_OF_POCKET" ? " outside the pocket" : hemmed ? " hemmed in" : ""}`,
       );
     } else if (run !== undefined && snap.failedScrambleSack && run.payload.carryType === "SCRAMBLE" && run.payload.yards <= 0) {
       // ADR-089 step 6 (plan 2.12): the marker, carry type SCRAMBLE, yards at or below 0: a sack by
@@ -238,6 +275,9 @@ function describeSnap(file: GameFile, snap: SnapView, events: readonly Ev[]): De
     // ADR-089 P8: when the ball left his hand, on a THROW that states it.
     const released = throwEvent?.payload.releaseSeconds;
     if (released !== undefined) parts[0] += `, ball out at ${seconds(released)}`;
+    // ADR-089 step 7: the slide and the sidestep, before the hits.
+    const moves = pocketMoves(events, who);
+    if (moves.length > 0) parts[0] += `, ${moves.join(", ")}`;
     const hits = hitWords(all(events, "QB_HIT"), who, sacker);
     if (hits.length > 0) parts[0] += `, ${hits.join(", ")}`;
     const worst = all(events, "POCKET_STATUS").reduce<PocketStatus>(
@@ -259,14 +299,9 @@ function describeSnap(file: GameFile, snap: SnapView, events: readonly Ev[]): De
 
   for (const p of all(events, "PENALTY")) {
     const flag = p.payload;
-    // An outcome this viewer has no words for (a newer file's) is shown in its own name, lower-cased.
-    const ruling =
-      flag.outcome !== "ENFORCED"
-        ? (FLAG_WORDS[flag.outcome] ?? sentenceCase(flag.outcome).toLowerCase())
-        : flag.enforcement.safety
-          ? "safety"
-          : `${flag.enforcement.yards} ${flag.enforcement.yards === 1 ? "yard" : "yards"}, accepted`;
-    parts.push(`Penalty on ${who(flag.player)}: ${sentenceCase(flag.kind)}, ${ruling}`);
+    // ADR-093 F3, ADR-089 P23: the ruling from the flag's own fields (`flagRuling`); an outcome, a
+    // spot or a down this viewer has no words for (a newer file's) is shown in its own name.
+    parts.push(`Penalty on ${who(flag.player)}: ${sentenceCase(flag.kind)}, ${flagRuling(flag)}`);
     if (!tags.includes("penalty")) tags.push("penalty");
   }
   if (scored) {

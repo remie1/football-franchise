@@ -22,7 +22,9 @@
  *    MOVE when the block's `move` is on, no clean move came before it in the play, the play's
  *    STEP_UPs before its tick are under `stepUp.maxPerPlay` and the climb lane is open on the tick's
  *    live threats by the arm's rule (`pocket.climbLane` FRONT: no threat whose approach and
- *    alignment give the from-class FRONT; else no INTERIOR threat); ESCAPE when `breakOut` is on.
+ *    alignment give the from-class FRONT; else no INTERIOR threat; on a tree with a sight block, step
+ *    7, only the men he had registered just before the pick, and under FRONT not a man he had
+ *    dodged, who comes from BEHIND); ESCAPE when `breakOut` is on.
  *    A chosen option outside the derived set is a fault. And **today's urgency** on its tick: the
  *    urgency the forced pick's rule would give its nearest live threat (`urgencySteps`, restated),
  *    which the clean pick does not read (it ranks at urgency 0 by definition; the Orchestrator's
@@ -55,8 +57,9 @@ import type { GameSnapshot, Tunables } from "@ff/engine";
 import { fromOfApproach } from "./approach.js";
 import { cleanPocketOf, isCleanPickLabel, isScreenRoute, restatedFloorSeconds } from "./cleanPick.js";
 import { BROKEN_PHASES } from "./m6Contact.js";
-import { cleanMoveTicksOf, mustActPartsOf, readS2Play, s2ContextOf, type LiveThreat, type ReadKind, type S2Context, type S2Play } from "./s2Stream.js";
+import { cleanMoveTicksOf, mustActPartsOf, readS2Play, s2ContextOf, s7SightOf, type LiveThreat, type ReadKind, type S2Context, type S2Play } from "./s2Stream.js";
 import { escapeRollsBefore, escapesSpentBefore, outsOf, readS6Play, S6_ESCAPE_OUTCOMES, type S6EscapeOutcome, type S6Play } from "./s6Stream.js";
+import { registeredAt, type S7Play } from "./s7Stream.js";
 import { playsOf, throwBarFor, type Dropback } from "./throwClass.js";
 
 const TOLERANCE = 1e-9;
@@ -117,17 +120,53 @@ export function todayUrgencyOf(tunables: Tunables, minTta: number | undefined): 
 }
 
 /**
+ * ADR-089 step 7: what the clean pick's list knows of each live man on a tree with a sight block.
+ * `registered`: whether he had registered the man just before the pick (`s7Stream.ts`'s
+ * `registeredAt`); the engine's picks read only the men its book counts registered
+ * (`sim/passPlay.ts`'s `pickThreats`, through the book's `registeredOf`, plan §2.2). `dodged`: whether
+ * he had won a dodge on the man before the pick; the engine marks such a man BEHIND on the pick's list
+ * (`markBehind`, plan §2.6). Left out, every man counts registered and none dodged.
+ */
+export interface ClimbLaneSight {
+  readonly registered?: (rusher: string) => boolean;
+  readonly dodged?: (rusher: string) => boolean;
+}
+
+/**
  * Is the climb lane open on these live threats (the engine's `climbLaneOpen` on the threat half,
  * restated)? Under `pocket.climbLane` FRONT: no threat whose from-class is FRONT (its published
  * approach on its alignment, `approach.ts`'s `fromOfApproach`); a threat with no approach under
  * FRONT is a fault (the engine refuses it). Otherwise: no INTERIOR threat.
+ *
+ * ADR-089 step 7 (plan §2.2, §2.6): `sight` is read only when the arm's tunables carry
+ * `pocket.sight`, so every earlier tree reads every live man as before. Then the lane is read on the
+ * men he had registered, under either rule (the engine's `registeredOf`), and under FRONT a man he
+ * had dodged comes from BEHIND and shuts no lane, whatever his approach (the engine's `climbLaneOpen`
+ * reads `behind` after its approach check, so a dodged man with no approach is still a fault).
+ * INTERIOR reads alignment only and does not read the dodge.
  */
-export function climbLaneOpenOn(tunables: Tunables, live: readonly LiveThreat[]): boolean {
-  if (tunables.pocket.climbLane === undefined) return !live.some((t) => t.alignment === "INTERIOR");
-  return !live.some((t) => {
+export function climbLaneOpenOn(tunables: Tunables, live: readonly LiveThreat[], sight?: ClimbLaneSight): boolean {
+  const read = tunables.pocket.sight === undefined ? undefined : sight;
+  const registered = read?.registered;
+  const dodged = read?.dodged;
+  const listed = registered === undefined ? live : live.filter((t) => registered(t.rusher));
+  if (tunables.pocket.climbLane === undefined) return !listed.some((t) => t.alignment === "INTERIOR");
+  return !listed.some((t) => {
     if (t.approach === undefined) throw new Error(`s5Stream: the climb lane rule FRONT read ${t.rusher}'s threat with no approach`);
-    return fromOfApproach(t.approach, t.alignment) === "FRONT";
+    return dodged?.(t.rusher) !== true && fromOfApproach(t.approach, t.alignment) === "FRONT";
   });
+}
+
+/**
+ * ADR-089 step 7: what the clean pick at event `index` of a step-7 play knows of each man, read by
+ * event index: his registration just before the pick (`registeredAt`), and a won dodge on him at an
+ * index before it (`S7Play.dodges`, the engine's `dodgedMen`, kept for the whole play).
+ */
+function climbLaneSightAt(sight: S7Play, index: number): ClimbLaneSight {
+  return {
+    registered: (rusher) => registeredAt(sight, rusher, index),
+    dodged: (rusher) => sight.dodges.some((d) => d.won && d.rusher === rusher && d.index < index),
+  };
 }
 
 export interface S5Escape {
@@ -254,6 +293,8 @@ export function readS5Dropback(play: S2Play, readOrder: readonly string[], ctx: 
   // The picks and the escapes, in the pocket.
   const picks: S5Pick[] = [];
   const movesBefore = cleanMoveTicksOf(play);
+  // ADR-089 step 7: on a tree with a sight block, the step-7 facts the climb lane reads (K14).
+  const sight = tunables.pocket.sight === undefined ? undefined : s7SightOf(play, tunables);
   for (const m of play.movements) {
     if (!m.clean || m.afterPursuit) continue;
     const check = cleanChecks.find((c) => same(c.tick, m.tick));
@@ -266,7 +307,7 @@ export function readS5Dropback(play: S2Play, readOrder: readonly string[], ctx: 
       block?.move === true &&
       !movesBefore.some((t) => t < m.tick - TOLERANCE) &&
       play.stepUps.filter((u) => u.tick < m.tick - TOLERANCE).length < tunables.pocketMovement.stepUp.maxPerPlay &&
-      climbLaneOpenOn(tunables, live)
+      climbLaneOpenOn(tunables, live, sight === undefined ? undefined : climbLaneSightAt(sight, m.index))
     ) {
       offered.push("MOVE");
     }

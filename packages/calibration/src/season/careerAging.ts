@@ -68,7 +68,7 @@ export const sortNumericKeys = <T>(m: Record<string, T>): Record<string, T> =>
  * `disguise` is not a player rating (the registry has none; it is a defensive coordinator's habit,
  * contracts `staff.ts`). It is kept in TECHNIQUE because franchise's `GROUP_MEMBERS.SKILL` and
  * §12.2.1's TECHNIQUE row both list it; no player carries it, so it reads nothing. Every one of the
- * registry's 57 ratings is in exactly one group (a test holds this to `ATTRIBUTE_REGISTRY_V1`).
+ * registry's 58 ratings is in exactly one group (a test holds this to `ATTRIBUTE_REGISTRY_V1`).
  *
  * Calibration may not import franchise, so this is a copy: franchise's membership table
  * (`players/aging.ts` `ABILITY_GROUP_MEMBERS`, AB3) is the same object, key for key and in order, and
@@ -96,11 +96,11 @@ export const ABILITY_GROUP_COPY: Readonly<Record<AbilityGroup | "FIXED", readonl
   KICKING: ["kickAccuracy", "puntHangTime"],
   SMARTS: [
     "awareness", "reaction", "decisionMaking", "pocketPatience", "poise",
-    "playRecognition", "instincts", "vision", "patience", "footballIQ", "gapDiscipline",
+    "playRecognition", "instincts", "vision", "patience", "footballIQ", "gapDiscipline", "pocketFeel",
   ],
   FIXED: ["volatility", "discipline"],
 };
-export const ABILITY_GROUP_DIGEST = "35bf298a23dde171f8f7accdcc39be5233f7b33c44b1191f80a7d81716cb24df";
+export const ABILITY_GROUP_DIGEST = "14393505749f3bce4dc1ab58187c18759c70f467c4446a7cecd790188c28b3ff";
 
 /** Each rating's ability group (FIXED for volatility and discipline). */
 export const ABILITY_GROUP_OF: Readonly<Record<string, AbilityGroup | "FIXED">> = Object.fromEntries(

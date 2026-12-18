@@ -48,7 +48,7 @@ import { staffSteps, type StaffStepsConfig } from "../staff/steps.js";
 import { meetingSteps, type MeetingStepsConfig } from "../meeting/steps.js";
 import { leagueYearSteps, type LeagueYearConfig } from "../cap/leagueYear.js";
 import { tradeSteps, type TradeStepsConfig } from "../trades/market.js";
-import { aheadOptionsOf, aheadView } from "../cap/ahead.js";
+import { aheadOptionsOf, aheadView, type AheadDurability } from "../cap/ahead.js";
 import { agingSwitches, type AgingOptions } from "../players/aging.js";
 import type { SeatDoubt } from "../cap/seatFuture.js";
 import { moodSteps, type MoodStepsConfig } from "../mood/steps.js";
@@ -226,6 +226,24 @@ export function aheadAgingOf(players: PlayerStepsConfig | undefined): AgingOptio
 }
 
 /**
+ * ADR-085 step 14 (durability, the owner's yes of 2026-11-27; built switched off): the durability a season's
+ * views ahead weigh, the league year's sight (`LeagueYearConfig.durability`) with the players' injury step's
+ * own durability slope, when the players get hurt at all; undefined (off) otherwise. The record sight reads
+ * each man's injury record, which only the players' steps keep, so it needs `PlayerStepsConfig.keepInjuryRecord`.
+ */
+export function aheadDurabilityOf(input: Pick<RunSeasonInput, "leagueYear" | "players">): AheadDurability | undefined {
+  const sight = input.leagueYear?.durability;
+  if (sight === undefined) return undefined;
+  if (sight !== "truth" && sight !== "record") throw new RangeError(`leagueYear.durability is "truth" or "record", not ${JSON.stringify(sight)}`);
+  const players = input.players;
+  if (players?.injuries !== true) return undefined;
+  if (sight === "record" && players.keepInjuryRecord !== true) {
+    throw new RangeError("leagueYear.durability \"record\" reads each man's injury record: it needs players.keepInjuryRecord on");
+  }
+  return { sight, ...(players.durabilityPerPoint !== undefined ? { durabilityPerPoint: players.durabilityPerPoint } : {}) };
+}
+
+/**
  * ADR-085 step 14: the seat's future cut-down day reads, the draft's own (`DraftStepsConfig.seatFuture`), else
  * the league year's (`LeagueYearConfig.seat.future`), so a year judges a man's coming seasons alike from the
  * market to cut-down day; undefined (off) when neither names one.
@@ -244,14 +262,25 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
   // alike and read his expected path once, when both rate alike, read the years alike and neither
   // brings its own.
   // ADR-087 §12.11 M2: every view ahead foresees the aging the players' steps give the men, unless a
-  // config brings its own (none at the defaults: today's rules).
+  // config brings its own (none at the defaults: today's rules). ADR-085 step 14 (built off): with the
+  // league year's durability and the players' injuries on, every view weighs each man's expected games.
   const aheadAging = aheadAgingOf(input.players);
-  const yearIn = input.leagueYear && aheadAging && !input.leagueYear.aheadAging ? { ...input.leagueYear, aheadAging } : input.leagueYear;
-  const draftIn = input.draft && aheadAging && !input.draft.aheadAging ? { ...input.draft, aheadAging } : input.draft;
+  const aheadDurability = aheadDurabilityOf(input);
+  const withAhead = <C extends { readonly aheadAging?: AgingOptions; readonly aheadDurability?: AheadDurability }>(c: C | undefined): C | undefined => {
+    if (!c) return c;
+    const add = {
+      ...(aheadAging && !c.aheadAging ? { aheadAging } : {}),
+      ...(aheadDurability && !c.aheadDurability ? { aheadDurability } : {}),
+    };
+    return Object.keys(add).length > 0 ? { ...c, ...add } : c;
+  };
+  const yearIn = withAhead(input.leagueYear);
+  const draftIn = withAhead(input.draft);
   const seasons = yearIn?.aheadSeasons === true;
   const rookieDeals = yearIn?.aheadRookieDeals === true;
   const ahead = yearIn && draftIn && yearIn.rate === draftIn.rate && !yearIn.ahead && !draftIn.ahead
     && seasons === (draftIn.aheadSeasons === true) && rookieDeals === (draftIn.aheadRookieDeals === true) && yearIn.aheadAging === draftIn.aheadAging
+    && yearIn.aheadDurability === draftIn.aheadDurability
     ? aheadView(yearIn.rate, aheadOptionsOf(yearIn)) : undefined;
   const yearConfig = yearIn && (ahead ? { ...yearIn, ahead } : yearIn);
   // ADR-085 step 14: cut-down day prices a man as the league year does, unless the draft brings its own list.

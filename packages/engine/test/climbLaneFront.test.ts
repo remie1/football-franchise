@@ -8,6 +8,10 @@
  *     both; a threat with no approach under FRONT is an internal error.
  *  3. In play: an EDGE looper the line never touched (LOOPER_FREE, labelled THROUGH by §4.0's row 2)
  *     closes the lane under `pocket-1.s3` and not under s2.
+ *  4. ADR-089 step 7 (plan §2.6 with §2.4; ADR:375, :833; the side review's outcomes-2): a man he won a
+ *     SIDESTEP against (`behind`) comes from BEHIND and shuts no FRONT lane, whatever his approach;
+ *     another FRONT man still shuts it; under INTERIOR the mark is not read. In play the next pick after
+ *     a won dodge is in `pocketSidestep.test.ts`.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -87,6 +91,35 @@ describe("ADR-089 step 3, E5: climbLaneOpen", () => {
 
   it("a threat with no approach under FRONT is an internal error, never read as SIDE", () => {
     expect(() => climbLaneOpen(TUNABLES, [threat("EDGE", undefined)], 0, "FRONT")).toThrow(/climb lane rule FRONT .* no approach/);
+  });
+});
+
+describe("ADR-089 step 7, 2.6 with 2.4: a man he dodged at the climb lane (climbLaneOpen with behind)", () => {
+  const dodged = (t: ClimbLaneThreat): ClimbLaneThreat => ({ ...t, behind: true });
+
+  it("under FRONT a man he dodged shuts no lane whatever his approach and alignment; another FRONT man not dodged still shuts it; behind false is no mark", () => {
+    for (const t of [threat("EDGE", "THROUGH"), threat("INTERIOR", "THROUGH"), threat("INTERIOR", "FREE"), threat("INTERIOR", "PUSH")]) {
+      const at = `${t.alignment} ${String(t.approach)}`;
+      expect(climbLaneOpen(TUNABLES, [t], 0, "FRONT"), at).toBe(false);
+      expect(climbLaneOpen(TUNABLES, [dodged(t)], 0, "FRONT"), at).toBe(true);
+      expect(climbLaneOpen(TUNABLES, [{ ...t, behind: false }], 0, "FRONT"), at).toBe(false);
+      expect(climbLaneOpen(TUNABLES, [dodged(t), threat("INTERIOR", "THROUGH", "r2")], 0, "FRONT"), at).toBe(false);
+      expect(climbLaneOpen(TUNABLES, [dodged(t), threat("EDGE", "ARC", "r2"), threat("INTERIOR", "ARC", "r3")], 0, "FRONT"), at).toBe(true);
+    }
+    // A SIDE man he dodged shut nothing before and shuts nothing now.
+    for (const t of [threat("EDGE", "ARC"), threat("INTERIOR", "ARC"), threat("EDGE", "FREE"), threat("EDGE", "PUSH")]) {
+      expect(climbLaneOpen(TUNABLES, [dodged(t)], 0, "FRONT")).toBe(true);
+    }
+    // The cap still shuts it, and a dodged man with no approach is still an internal error.
+    expect(climbLaneOpen(TUNABLES, [dodged(threat("EDGE", "THROUGH"))], TUNABLES.pocketMovement.stepUp.maxPerPlay, "FRONT")).toBe(false);
+    expect(() => climbLaneOpen(TUNABLES, [dodged(threat("EDGE", undefined))], 0, "FRONT")).toThrow(/climb lane rule FRONT .* no approach/);
+  });
+
+  it("under INTERIOR the mark is not read: today's rule, alignment alone", () => {
+    expect(climbLaneOpen(TUNABLES, [dodged(threat("INTERIOR", "THROUGH"))], 0, "INTERIOR")).toBe(false);
+    expect(climbLaneOpen(TUNABLES, [dodged(threat("INTERIOR", "ARC"))], 0, "INTERIOR")).toBe(false);
+    expect(climbLaneOpen(TUNABLES, [dodged(threat("EDGE", "THROUGH"))], 0, "INTERIOR")).toBe(true);
+    expect(climbLaneOpen(TUNABLES, [dodged(threat("EDGE", undefined))], 0, "INTERIOR")).toBe(true);
   });
 });
 

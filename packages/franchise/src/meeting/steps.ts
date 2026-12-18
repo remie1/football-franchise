@@ -22,6 +22,7 @@ import type { RelationshipContext } from "../relationships/ledger.js";
 import { makeGm } from "./gm.js";
 import { applyMeetingMoves, holdMeeting, meetingStaff } from "./meeting.js";
 import { leagueTruth } from "./truth.js";
+import { broughtInBy } from "./candour.js";
 import type { GrowthRule } from "../players/growthCurve.js";
 
 export const MEETING_STEP_PREFIX = "meeting:";
@@ -31,8 +32,9 @@ export interface MeetingStepsConfig {
   readonly context?: RelationshipContext;
   /**
    * ADR-094 §7: the head coach joins the meeting, each man's working lean tilts a borderline window
-   * read, and a winning coach the GM thinks well of moves the course a step. Off by default until the
-   * cap thread's step 14 panels are graded (it reads `Team.direction`); off, the meeting is as before.
+   * read, and a winning coach the GM thinks well of moves the course a step. On by default since the
+   * cap thread's panel (2026-12-16: nothing it grades moved beyond seed noise); `false` leaves him out,
+   * and the meeting is as before.
    */
   readonly headCoach?: boolean;
   /**
@@ -103,11 +105,12 @@ export function meetingSteps(config: MeetingStepsConfig = {}): DayStep[] {
         for (const team of due) {
           const { gm, oc, dc, hc } = meetingStaff(team.id, coaching.world.staff);
           if (!gm) continue;
-          const withCoach = config.headCoach === true;
+          const withCoach = config.headCoach !== false;
           const out = holdMeeting({
             team, gm, ...(oc ? { oc } : {}), ...(dc ? { dc } : {}), ...(withCoach && hc ? { hc } : {}), truth: truths.get(String(team.id))!,
             ...(withCoach ? { leans: meetingLeans(coaching.world, team.id, gm, hc, day.state, day.season, day.seed) } : {}),
             ...(views ? { views } : {}), seed: day.seed, at: day.day,
+            broughtIn: broughtInBy(gm, people.contracts ?? [], coaching.world.contracts),
           });
           events.push({ type: "STAFF_MEETING_HELD", payload: { meeting: out.meeting } });
           if (views && out.moves.length > 0) {

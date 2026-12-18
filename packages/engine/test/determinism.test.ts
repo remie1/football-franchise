@@ -31,7 +31,32 @@ import {
 import { P6_IN_CONTRACTS, P7_IN_CONTRACTS, P8_IN_CONTRACTS } from "../src/sim/pocketRules.js";
 import { S4S_TUNABLES } from "./step4Fixtures.js";
 import { withPicture } from "./snapFixtures.js";
-import { S6L_TUNABLES, S6S_TUNABLES, S6_TUNABLES, playS6 } from "./step6Fixtures.js";
+import { S6L_TUNABLES, S6S_TUNABLES, S6_TUNABLES, playS6, withOuts } from "./step6Fixtures.js";
+import {
+  FEEL_CURVE,
+  FEEL_FILED,
+  FEEL_GUESS,
+  FEEL_TRUTH,
+  HEMMED_FILED,
+  J0_TUNABLES,
+  J10_H0_TUNABLES,
+  J10_TUNABLES,
+  JF1_TUNABLES,
+  JF_TUNABLES,
+  J1_TUNABLES,
+  J2_TUNABLES,
+  J3_TUNABLES,
+  J4_TUNABLES,
+  J5_TUNABLES,
+  J6_TUNABLES,
+  J7_TUNABLES,
+  OUTS_UNSEEN,
+  S7_TUNABLES,
+  SIGHT_FILED,
+  playS7,
+  withDeclaredAlignments,
+  withStep7,
+} from "./step7Fixtures.js";
 
 describe("determinism (Charter pillar 5)", () => {
   it("same seed produces a byte-identical event stream and identical new state", () => {
@@ -746,5 +771,133 @@ describe("determinism under the whole of ADR-089 step 6", () => {
     const sides = first.events.filter(({ event }) => event.type === "QB_DECISION" && event.payload.direction !== undefined).length;
     expect(drills).toBeGreaterThan(0);
     expect(sides).toBeGreaterThan(0);
+  });
+});
+
+/**
+ * ADR-089 step 7 (plan §2.11; the half-checks stage): the whole first half behind `pocket.sight`, J0's and J10's
+ * trees (each on the shape-S test tree, S7W, which reads the INTERIOR lane, and on H0's) and each part played
+ * alone (arms J1 to J7), through the engine's seam with step 7's petitions granted (`playS7`; the gate stays shut
+ * for every other caller). The same seed gives the same stream and the same records (the stand-ins' looks, one
+ * rolls and decisions, P13 to P15); a different seed, or the same seed at another play number, gives another
+ * play. The tests play through the seam (`playS7`), as the first half's did before the lift; since the lift the build's own
+ * petitions lift every part but the one roll's (P13r, P21r), so a game reads the block too.
+ */
+describe("determinism under the whole of ADR-089 step 7's first half", () => {
+  it("same seed, same stream and records, under J0, J10 and each part alone; another seed or play number, another play", () => {
+    const trees = [
+      ["J0", J0_TUNABLES, false],
+      ["J0's block on H0's tree", withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED }), true],
+      ["J10", J10_TUNABLES, false],
+      ["J10 on H0's tree", J10_H0_TUNABLES, true],
+      ["J1", J1_TUNABLES, false],
+      ["J2", J2_TUNABLES, true],
+      ["J3", J3_TUNABLES, true],
+      ["J4", J4_TUNABLES, true],
+      ["J5", J5_TUNABLES, true],
+      ["J6", J6_TUNABLES, true],
+      ["J7", J7_TUNABLES, true],
+    ] as const;
+    let plays = 0;
+    let records = 0;
+    let otherSeed = 0;
+    let otherNumber = 0;
+    for (const [name, tunables, picture] of trees) {
+      // H0's trees need the snap's picture; PASS_FIXTURES already ends with the bull rush, so every tree plays it once.
+      for (const [fixture, build] of PASS_FIXTURES) {
+        for (let i = 0; i < 5; i++) {
+          const a = build();
+          const b = build();
+          const callsA = withDeclaredAlignments(a.state, picture ? withPicture(a.state, a.calls) : a.calls, tunables);
+          const callsB = withDeclaredAlignments(b.state, picture ? withPicture(b.state, b.calls) : b.calls, tunables);
+          const where = `${name}, ${fixture}, ${i}`;
+          const first = playS7(a.state, callsA, `s7-determinism-${i}`, tunables);
+          const second = playS7(b.state, callsB, `s7-determinism-${i}`, tunables);
+          expect(JSON.stringify(second.events), where).toBe(JSON.stringify(first.events));
+          expect(JSON.stringify(second.records), where).toBe(JSON.stringify(first.records));
+          const seedDiffers = playS7(b.state, callsB, `s7-determinism-${i}-other`, tunables);
+          const numberDiffers = playS7({ ...b.state, playNumber: b.state.playNumber + 1 }, callsB, `s7-determinism-${i}`, tunables);
+          if (JSON.stringify(seedDiffers.events) !== JSON.stringify(first.events)) otherSeed += 1;
+          if (JSON.stringify(numberDiffers.events) !== JSON.stringify(first.events)) otherNumber += 1;
+          plays += 1;
+          records += first.records.length;
+        }
+      }
+    }
+    // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 715 plays and 125
+    // records; every play parts from its other seed's and from its next play number's.
+    expect(records).toBeGreaterThan(60);
+    expect(otherSeed).toBe(plays);
+    expect(otherNumber).toBe(plays);
+  });
+});
+
+/**
+ * ADR-089 step 7 (plan §2.11; the feel-checks stage): the whole second half behind `pocket.feel`, each tree a feel
+ * block added to J0's tree (on the shape-S test tree and on H0's): JF (every part, the grounding call under CALL), JF
+ * under COUNT, JF1 (his guess alone), JF2 (his feel for the box and the hemmed-in pick, under each tackle-box answer),
+ * JFT (the hemmed-in pick at the truth, under CALL) and JFE (the guess and the box feel at the truth, no part), through
+ * the engine's seam with step 7's petitions granted (`playS7`). The same seed gives the same stream and the same records
+ * (the looks, his misses and the box feel, P13 and P22); a different seed, or the same seed at another play number,
+ * gives another play. A game under JF through the play seam replays byte for byte in `pocketGrounding.test.ts`.
+ */
+describe("determinism under the whole of ADR-089 step 7's second half", () => {
+  it("same seed, same stream and records, under JF, JF under COUNT, JF1, JF2 under each tackle-box answer, JFT and JFE, on both trees; another seed or play number, another play", () => {
+    const H0_J0 = withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED });
+    const jf2 = (boxRating: "POCKET_FEEL" | "AWARENESS") => ({ guess: "TRUTH", boxFeel: "FEEL", boxRating, boxChance: FEEL_CURVE, hemmed: HEMMED_FILED }) as const;
+    const blocks = [
+      ["JF", FEEL_FILED],
+      ["JF under COUNT", { ...FEEL_FILED, grounding: "COUNT" }],
+      ["JF1", FEEL_GUESS],
+      ["JF2, One rating", jf2("POCKET_FEEL")],
+      ["JF2, Two judgments", jf2("AWARENESS")],
+      ["JFT", { guess: "TRUTH", boxFeel: "TRUTH", hemmed: HEMMED_FILED, grounding: "CALL" }],
+      ["JFE", FEEL_TRUTH],
+    ] as const;
+    const trees = blocks.flatMap(([name, feel]) => [
+      [name, withStep7(J0_TUNABLES, { feel }), false],
+      [`${name} on H0's tree`, withStep7(H0_J0, { feel }), true],
+    ] as const);
+    // The fixtures' named trees are the same blocks on the shape-S test tree.
+    expect(JSON.stringify(withStep7(J0_TUNABLES, { feel: FEEL_FILED }))).toBe(JSON.stringify(JF_TUNABLES));
+    expect(JSON.stringify(withStep7(J0_TUNABLES, { feel: FEEL_GUESS }))).toBe(JSON.stringify(JF1_TUNABLES));
+    let plays = 0;
+    let records = 0;
+    let feels = 0;
+    let boxes = 0;
+    let otherSeed = 0;
+    let otherNumber = 0;
+    for (const [name, tunables, picture] of trees) {
+      for (const [fixture, build] of PASS_FIXTURES) {
+        for (let i = 0; i < 5; i++) {
+          const a = build();
+          const b = build();
+          const callsA = withDeclaredAlignments(a.state, picture ? withPicture(a.state, a.calls) : a.calls, tunables);
+          const callsB = withDeclaredAlignments(b.state, picture ? withPicture(b.state, b.calls) : b.calls, tunables);
+          const where = `${name}, ${fixture}, ${i}`;
+          const first = playS7(a.state, callsA, `s7-feel-determinism-${i}`, tunables);
+          const second = playS7(b.state, callsB, `s7-feel-determinism-${i}`, tunables);
+          expect(JSON.stringify(second.events), where).toBe(JSON.stringify(first.events));
+          expect(JSON.stringify(second.records), where).toBe(JSON.stringify(first.records));
+          const seedDiffers = playS7(b.state, callsB, `s7-feel-determinism-${i}-other`, tunables);
+          const numberDiffers = playS7({ ...b.state, playNumber: b.state.playNumber + 1 }, callsB, `s7-feel-determinism-${i}`, tunables);
+          if (JSON.stringify(seedDiffers.events) !== JSON.stringify(first.events)) otherSeed += 1;
+          if (JSON.stringify(numberDiffers.events) !== JSON.stringify(first.events)) otherNumber += 1;
+          plays += 1;
+          records += first.records.length;
+          feels += first.records.filter((r) => r.kind === "pocketFeel").length;
+          boxes += first.records.filter((r) => r.kind === "boxFeel").length;
+        }
+      }
+    }
+    console.log(`second-half determinism: ${plays} plays, ${records} records (${feels} of his misses, ${boxes} box feels); ${otherSeed} part from another seed, ${otherNumber} from another play number`);
+    // MEASURED on these seeds (2026-12-06, step7/build/logs/part-feel-checks/measure/det2/measure.log): 910 plays and 510
+    // records, 90 of them his misses and 40 box feels; every play parts from its other seed's and from its next play
+    // number's.
+    expect(plays).toBe(trees.length * PASS_FIXTURES.length * 5);
+    expect(feels).toBeGreaterThan(0);
+    expect(boxes).toBeGreaterThan(0);
+    expect(otherSeed).toBe(plays);
+    expect(otherNumber).toBe(plays);
   });
 });

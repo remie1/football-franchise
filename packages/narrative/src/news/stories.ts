@@ -106,4 +106,7 @@ export const STORY_FACTS: Readonly<Record<string, readonly string[]>> = {
   // ADR-094 step 5: the GM and his head coach split over the season's course. Jobs, never names.
   COURSE_LEAK: ONE_TEAM,
   DEADLINE_SPLIT: ONE_TEAM,
+  // ADR-081: the end-of-season meeting, a team's turn of course and a heated argument that gets out.
+  COURSE_SET: ONE_TEAM,
+  MEETING_LEAK: ONE_TEAM,
 };

@@ -5,7 +5,7 @@ import {
 } from "@ff/contracts";
 import { phaseWeeks } from "../src/calendar/clock.js";
 import { EXPECTED_STARTER_SNAPS_PER_GAME, PRACTICE_PHASES } from "../src/players/development.js";
-import { gameInjuries, healWeek, isAvailable, makeInjury, sameWeek, weekInjuries } from "../src/players/injuries.js";
+import { gameInjuries, healWeek, isAvailable, makeInjury, riskFactor as riskFactorOf, sameWeek, weekInjuries } from "../src/players/injuries.js";
 import { EXPECTED_BACKUP_SNAPS_PER_GAME, expectedAvailability, type Availability } from "../src/players/availability.js";
 import { BYE_WINDOW, byeCounts } from "../src/schedule/buildSchedule.js";
 import type { PastInjury, PlayerWeek } from "../src/players/types.js";
@@ -375,5 +375,31 @@ describe("expectedAvailability", () => {
       expect(a.chanceMissesNone).toBeGreaterThan(0);
       expect(a.chanceMissesNone).toBeLessThan(1);
     }
+  });
+});
+
+describe("expectedAvailability at a risk factor given (ADR-085 step 14, GM durability)", () => {
+  // The regular season's first week: no camp ahead, so his age and his own factor hold all the way.
+  const at: CalendarStamp = { season: SEASON, phase: "REGULAR_SEASON", week: 1, day: 1 };
+  const p = makePlayer("given", "WR", 29, { durability: 50 });
+  const walk = (riskFactor?: number) => expectedAvailability(p, { at, injuryRisk: "spot", ...(riskFactor !== undefined ? { riskFactor } : {}) });
+
+  it("walks his own factor to his own answer", () => {
+    const own = riskFactorOf(p, undefined, at, RULES, "spot");
+    const a = walk(own);
+    const b = walk();
+    expect(a.expectedGames).toBeCloseTo(b.expectedGames, 12);
+    expect(a.chanceMissesNone).toBeCloseTo(b.chanceMissesNone, 12);
+  });
+
+  it("plays fewer games at a higher factor, and still misses some at none (away from football reads no factor)", () => {
+    const [none, one, two] = [walk(0), walk(1), walk(2)];
+    expect(none.shareAvailable).toBeGreaterThan(one.shareAvailable);
+    expect(one.shareAvailable).toBeGreaterThan(two.shareAvailable);
+    expect(none.shareAvailable).toBeLessThan(1);
+  });
+
+  it("refuses a factor that is not a finite number 0 or more", () => {
+    for (const bad of [-0.1, Number.NaN, Number.POSITIVE_INFINITY]) expect(() => walk(bad)).toThrow(RangeError);
   });
 });

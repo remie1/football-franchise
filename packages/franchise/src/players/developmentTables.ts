@@ -49,7 +49,7 @@ export const GROUP_MEMBERS: Readonly<Record<RatingGroup, readonly string[]>> = {
   /** The weekly inputs plus his snaps directly (`SMARTS_SNAPS`); they fade later and slower (`SMARTS_FADE`). */
   SMARTS: [
     "awareness", "reaction", "decisionMaking", "pocketPatience", "poise",
-    "playRecognition", "instincts", "vision", "patience", "footballIQ", "gapDiscipline",
+    "playRecognition", "instincts", "vision", "patience", "footballIQ", "gapDiscipline", "pocketFeel",
   ],
   /** Personality: they wait for Spec #14 and never move here. */
   FIXED: ["volatility", "discipline"],

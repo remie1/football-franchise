@@ -1,7 +1,7 @@
 {
   "schema": "assets/MANIFEST_SCHEMA.md v0",
   "guideVersion": "STYLE_GUIDE v1",
-  "note": "Team marks. Made by the owner with an image tool from the prompts in the visual design thread, cut out from white to transparent, cropped, 512x512 PNG. Colors are the approved team colors. Ids match the stand-in league file; its team names are still the old ones until that file is updated.",
+  "note": "Team marks. Made by the owner with an image tool from the prompts in the visual design thread, cut out from white to transparent, cropped, 512x512 PNG. Colors are the approved team colors. Ids match the stand-in league file, which carries these names (packages/attributes withTeamNames).",
   "teams": [
     {
       "id": "T01",

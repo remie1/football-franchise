@@ -6,6 +6,7 @@ import {
 } from "@ff/contracts";
 import { generateLeagueRosters, type FictionalProvenance, type GenerateLeagueInput } from "../src/fictional/generate.js";
 import { generateDraftClass, type GenerateDraftClassInput } from "../src/fictional/draftClass.js";
+import { pin } from "./pocketFeelStrip.js";
 import { ROSTER_SHAPE } from "../src/fictional/shape.js";
 import {
   CAREER_SNAPS, FADE_SHIFT, GROWTH, PATIENCE_SEASONS, careerSnaps, drawFadeShift, drawGrowth, drawPatience, seasonsPlayed, withDevelopment,
@@ -24,6 +25,7 @@ const teams: Team[] = Array.from({ length: 32 }, (_, i) => ({
 
 const json = (x: unknown) => JSON.stringify(x, (_k, v) => (v instanceof Set ? [...v] : v));
 const hash = (x: unknown) => createHash("sha256").update(json(x)).digest("hex");
+const hashOf = (x: unknown): string => hash(x);
 
 const LEAGUE: GenerateLeagueInput = { seed: "rosters-1", season: 2027, teams };
 const LEAGUE_2: GenerateLeagueInput = { seed: "dev-hash-2", season: 2031, teams: teams.slice(0, 4), teamStrengthSd: 0.3 };
@@ -38,7 +40,19 @@ const CLASS_2: GenerateDraftClassInput = { seed: "dev-hash-2", draft: 2031, size
  * unchanged (abl.test.ts): the leagues because inside linebackers' slots follow the new overall, and a
  * man who swaps slots takes that slot's id; the classes because a class stores each prospect's overall.
  */
+/**
+ * ADR-089 P19 (Pocket Feel): every rating map gained a key, so each pin below was re-recorded; `OLD_BEFORE`,
+ * `OLD_WITH_GROWTH` and `OLD_WITH_RECORDS` keep the values from before it, and `pin` proves that taking
+ * `pocketFeel` off every player gives them back (it is given after the loop, so nothing else moved).
+ */
 const BEFORE = {
+  league: "b6c879684f21331e5475c7e0c733c2436996735dbb6a768c7171eb7ffd432855", league2: "773b38eb8e1175a142947ca86c107059540e1b7f52e3427b93f2a01fbeda1c9c", draftClass: "49c87994c59513b7ba6c8b1555ce53a50553a1205afbc4364b8ff2053229a2f9", draftClass2: "b6da9bf72ecbe104d83bb26693cf47085ff739396e2e1151599120ede1364992",
+} as const;
+const WITH_GROWTH = { draftClass: "13a3d60be391a05f7982a9b879b87847247f79a7b29b261f0c0ce2c098ddf89d", draftClass2: "f05d1470c781592c2e9bd292b80b8f5fe87b926fad7d9c107a78d8d7173cad26" } as const;
+const WITH_RECORDS = { league: "e352f51e942779871f16025caeb70b85b5d9746699cbf64170e9bbbbe50fab35", league2: "8861892ee579ed8b5667bc9bd9420bf5dfcc6c03ae3057994c4c8180dc64c96d", draftClass: "3d735bd00b9429cc47c9149dd646a42dac990d7a2747ac7da13b83c3505168f6", draftClass2: "bad520de4ccb0c544c7f9b814503c810ba576a917c091f69ac215b64053ab2ab" } as const;
+
+/** The pins from before P19 (MEASURED at d72eea4 and earlier; see the notes on each re-recording above). */
+const OLD_BEFORE = {
   league: "229962a1b1d4f71e51285dd4f83f125e8c61a641abd8b6d6f0f9917e04ac2d58",
   league2: "dd484d9d9ca13015abddfa8a9e4a328696b482ba70742145c4bbd6684b66c159",
   draftClass: "2fb3462bde2a3d69e5540360070df5d3fba1c2fda6828f5109dcafae4970e0f5",
@@ -59,7 +73,7 @@ function strip(p: PlayerState): PlayerState {
  * moves: re-recorded for ADR-087 AB-L (NEW-2), where only the MLB and ILB prospects' stored
  * overall changed (ratings unchanged, abl.test.ts).
  */
-const WITH_GROWTH = {
+const OLD_WITH_GROWTH = {
   draftClass: "62e48ed5037d59f91611b72591d6f9a8884e9ab43de13de3498e73e12993b26d",
   draftClass2: "130ba070df9090524a92699a594d4f44642b0bf3efe2a030331e44a01829b39e",
 } as const;
@@ -74,7 +88,7 @@ const WITH_GROWTH = {
  * slots takes that slot's id and the growth, career snaps and patience drawn on its id's fork; in the classes, only the
  * stored overall of MLB and ILB prospects.
  */
-const WITH_RECORDS = {
+const OLD_WITH_RECORDS = {
   league: "4be5bb6a9552c68803d1b4b330983d6f4ac3a0b7dadc3d04823e6092bdcfa89f",
   league2: "dd6e5e196e21cce64c6c854cf506b6fa730d01166bea2db5d32bb69e77163ad0",
   draftClass: "cbd242b5da5c70411ba5a546cf4aaba38917e10f3ffd569318bb06c7efc0c36d",
@@ -94,15 +108,15 @@ const sd = (xs: readonly number[]) => {
 
 describe("development off: the league and the draft class are byte-identical to before (ADR-087 inertness)", () => {
   it("hashes the generated league the same as before the change", () => {
-    expect(hash(off)).toBe(BEFORE.league);
-    expect(hash(generateLeagueRosters({ ...LEAGUE, development: false }))).toBe(BEFORE.league);
-    expect(hash(generateLeagueRosters(LEAGUE_2))).toBe(BEFORE.league2);
+    pin(hashOf, off, BEFORE.league, OLD_BEFORE.league, "BEFORE.league");
+    pin(hashOf, generateLeagueRosters({ ...LEAGUE, development: false }), BEFORE.league, OLD_BEFORE.league, "BEFORE.league");
+    pin(hashOf, generateLeagueRosters(LEAGUE_2), BEFORE.league2, OLD_BEFORE.league2, "BEFORE.league2");
   });
 
   it("hashes the draft class the same as before the change", () => {
-    expect(hash(classOff)).toBe(BEFORE.draftClass);
-    expect(hash(generateDraftClass({ ...CLASS, development: false }))).toBe(BEFORE.draftClass);
-    expect(hash(generateDraftClass(CLASS_2))).toBe(BEFORE.draftClass2);
+    pin(hashOf, classOff, BEFORE.draftClass, OLD_BEFORE.draftClass, "BEFORE.draftClass");
+    pin(hashOf, generateDraftClass({ ...CLASS, development: false }), BEFORE.draftClass, OLD_BEFORE.draftClass, "BEFORE.draftClass");
+    pin(hashOf, generateDraftClass(CLASS_2), BEFORE.draftClass2, OLD_BEFORE.draftClass2, "BEFORE.draftClass2");
   });
 
   it("adds none of the new fields", () => {
@@ -116,9 +130,9 @@ describe("development off: the league and the draft class are byte-identical to 
 
 describe("development on: only the new fields differ (ADR-087 P1, P2, P6)", () => {
   it("leaves the league identical once the new fields are taken off: names, ratings, ages, depth charts", () => {
-    expect(hash({ ...on, players: on.players.map(strip) })).toBe(BEFORE.league);
+    pin(hashOf, { ...on, players: on.players.map(strip) }, BEFORE.league, OLD_BEFORE.league, "BEFORE.league");
     const on2 = generateLeagueRosters({ ...LEAGUE_2, development: true });
-    expect(hash({ ...on2, players: on2.players.map(strip) })).toBe(BEFORE.league2);
+    pin(hashOf, { ...on2, players: on2.players.map(strip) }, BEFORE.league2, OLD_BEFORE.league2, "BEFORE.league2");
   });
 
   it("leaves the draft class's names, positions and ages as they are, and draws talent from the growth-on class", () => {
@@ -134,8 +148,8 @@ describe("development on: only the new fields differ (ADR-087 P1, P2, P6)", () =
     expect(mean(overall(classOn))).toBeLessThan(mean(overall(classOff)) - 3);
     expect(sd(overall(classOn))).toBeGreaterThan(sd(overall(classOff)) + 1.5);
     // Pinned, so a change to the growth-on class is a change on purpose (it needs the draft re-check).
-    expect(hash({ ...classOn, players: classOn.players.map(strip) })).toBe(WITH_GROWTH.draftClass);
-    expect(hash({ ...on2, players: on2.players.map(strip) })).toBe(WITH_GROWTH.draftClass2);
+    pin(hashOf, { ...classOn, players: classOn.players.map(strip) }, WITH_GROWTH.draftClass, OLD_WITH_GROWTH.draftClass, "WITH_GROWTH.draftClass");
+    pin(hashOf, { ...on2, players: on2.players.map(strip) }, WITH_GROWTH.draftClass2, OLD_WITH_GROWTH.draftClass2, "WITH_GROWTH.draftClass2");
   });
 
   it("gives every league player a development record: growth, career snaps, no carry yet, his body; and patience", () => {
@@ -471,21 +485,21 @@ describe("each man's own fade shifts (ADR-087 §12.2.3, P7; AB2)", () => {
 
     it("are drawn only with aging \"ability\": the default and \"position\" leave the league and the class as they were", () => {
       // As they were at a7a6a66, before the option: the whole growth-on output, pinned.
-      expect(hash(on)).toBe(WITH_RECORDS.league);
-      expect(hash(classOn)).toBe(WITH_RECORDS.draftClass);
-      expect(hash(generateLeagueRosters({ ...LEAGUE_2, development: true }))).toBe(WITH_RECORDS.league2);
-      expect(hash(generateDraftClass({ ...CLASS_2, development: true }))).toBe(WITH_RECORDS.draftClass2);
-      expect(hash(generateLeagueRosters({ ...LEAGUE, development: true, aging: "position" }))).toBe(WITH_RECORDS.league);
-      expect(hash(generateDraftClass({ ...CLASS, development: true, aging: "position" }))).toBe(WITH_RECORDS.draftClass);
-      expect(hash(generateLeagueRosters({ ...LEAGUE_2, development: true, aging: "position" }))).toBe(WITH_RECORDS.league2);
-      expect(hash(generateDraftClass({ ...CLASS_2, development: true, aging: "position" }))).toBe(WITH_RECORDS.draftClass2);
+      pin(hashOf, on, WITH_RECORDS.league, OLD_WITH_RECORDS.league, "WITH_RECORDS.league");
+      pin(hashOf, classOn, WITH_RECORDS.draftClass, OLD_WITH_RECORDS.draftClass, "WITH_RECORDS.draftClass");
+      pin(hashOf, generateLeagueRosters({ ...LEAGUE_2, development: true }), WITH_RECORDS.league2, OLD_WITH_RECORDS.league2, "WITH_RECORDS.league2");
+      pin(hashOf, generateDraftClass({ ...CLASS_2, development: true }), WITH_RECORDS.draftClass2, OLD_WITH_RECORDS.draftClass2, "WITH_RECORDS.draftClass2");
+      pin(hashOf, generateLeagueRosters({ ...LEAGUE, development: true, aging: "position" }), WITH_RECORDS.league, OLD_WITH_RECORDS.league, "WITH_RECORDS.league");
+      pin(hashOf, generateDraftClass({ ...CLASS, development: true, aging: "position" }), WITH_RECORDS.draftClass, OLD_WITH_RECORDS.draftClass, "WITH_RECORDS.draftClass");
+      pin(hashOf, generateLeagueRosters({ ...LEAGUE_2, development: true, aging: "position" }), WITH_RECORDS.league2, OLD_WITH_RECORDS.league2, "WITH_RECORDS.league2");
+      pin(hashOf, generateDraftClass({ ...CLASS_2, development: true, aging: "position" }), WITH_RECORDS.draftClass2, OLD_WITH_RECORDS.draftClass2, "WITH_RECORDS.draftClass2");
       expect(json(generateLeagueRosters({ ...LEAGUE, development: true, aging: "position" }))).toBe(json(on));
       expect(json(generateDraftClass({ ...CLASS, development: true, aging: "position" }))).toBe(json(classOn));
       for (const p of [...on.players, ...classOn.players]) expect(p.attributes.development!.fadeShift).toBeUndefined();
       // Development off: aging does nothing, so the league and class are today's to the byte.
-      expect(hash(generateLeagueRosters({ ...LEAGUE, aging: "ability" }))).toBe(BEFORE.league);
-      expect(hash(generateDraftClass({ ...CLASS, aging: "ability" }))).toBe(BEFORE.draftClass);
-      expect(hash(generateDraftClass({ ...CLASS_2, aging: "ability" }))).toBe(BEFORE.draftClass2);
+      pin(hashOf, generateLeagueRosters({ ...LEAGUE, aging: "ability" }), BEFORE.league, OLD_BEFORE.league, "BEFORE.league");
+      pin(hashOf, generateDraftClass({ ...CLASS, aging: "ability" }), BEFORE.draftClass, OLD_BEFORE.draftClass, "BEFORE.draftClass");
+      pin(hashOf, generateDraftClass({ ...CLASS_2, aging: "ability" }), BEFORE.draftClass2, OLD_BEFORE.draftClass2, "BEFORE.draftClass2");
     });
 
     it("move no other stream: with the shifts and the ages taken off, the league and the class are the default's, every field", () => {
@@ -499,12 +513,12 @@ describe("each man's own fade shifts (ADR-087 §12.2.3, P7; AB2)", () => {
       const ability2 = generateLeagueRosters({ ...LEAGUE_2, development: true, aging: "ability" });
       expect(json({ ...ability2, players: asDefault(ability2.players, on2.players) })).toBe(json(on2));
       // And so the pinned growth-on output of a7a6a66, every field.
-      expect(hash({ ...ability, players: asDefault(ability.players, on.players) })).toBe(WITH_RECORDS.league);
-      expect(hash({ ...classAbility, players: asDefault(classAbility.players, classOn.players) })).toBe(WITH_RECORDS.draftClass);
-      expect(hash({ ...ability2, players: asDefault(ability2.players, on2.players) })).toBe(WITH_RECORDS.league2);
+      pin(hashOf, { ...ability, players: asDefault(ability.players, on.players) }, WITH_RECORDS.league, OLD_WITH_RECORDS.league, "WITH_RECORDS.league");
+      pin(hashOf, { ...classAbility, players: asDefault(classAbility.players, classOn.players) }, WITH_RECORDS.draftClass, OLD_WITH_RECORDS.draftClass, "WITH_RECORDS.draftClass");
+      pin(hashOf, { ...ability2, players: asDefault(ability2.players, on2.players) }, WITH_RECORDS.league2, OLD_WITH_RECORDS.league2, "WITH_RECORDS.league2");
       const classAbility2 = generateDraftClass({ ...CLASS_2, development: true, aging: "ability" });
       const classOn2 = generateDraftClass({ ...CLASS_2, development: true });
-      expect(hash({ ...classAbility2, players: asDefault(classAbility2.players, classOn2.players) })).toBe(WITH_RECORDS.draftClass2);
+      pin(hashOf, { ...classAbility2, players: asDefault(classAbility2.players, classOn2.players) }, WITH_RECORDS.draftClass2, OLD_WITH_RECORDS.draftClass2, "WITH_RECORDS.draftClass2");
       // So growth and patience are the same numbers, whichever option drew them; and so are career snaps
       // wherever the age leaves his seasons in the league as they were (every man but K, P and LS, AB4).
       const growthOf = (ps: readonly PlayerState[]) => ps.map((p) => [p.attributes.development!.growth, p.personality.patience]);

@@ -8,6 +8,8 @@ import type {
   CalendarStamp,
   CarryType,
   CheckKind,
+  FoulKind,
+  FoulTiming,
   GameId,
   MatchEvent,
   MatchEventEnvelope,
@@ -22,12 +24,13 @@ import type {
   RushAlignment,
   RushApproach,
   RushThreatState,
+  TeamId,
   ThreatOrigin,
   ThrowawayCause,
   ThrowType,
 } from "@ff/contracts";
 import type { PocketStatusRung } from "./resolve/pocket.js";
-import type { ContestBand } from "./resolve/contact.js";
+import type { ContestBand, DodgeBand } from "./resolve/contact.js";
 import type { AtTheLineRecord, ContestPosition, PassPlayStartPayload, RunPlayStartPayload } from "./types.js";
 
 /**
@@ -52,8 +55,9 @@ export type TippedBallRecovery =
 
 export interface CheckEmission {
   /**
-   * Every kind but the officials' two (ADR-093 F4), whose CHECK always names the `penalty_check` it
-   * judges and states its chance; theirs is `OfficialsCheckEmission` below (ADR-093 step 1).
+   * Every kind but the officials' two (ADR-093 F4), whose CHECK names the CHECK it judges (`rollRef`): a
+   * `penalty_check`, or, for a foul a decision commits, that decision's `pocket_movement` CHECK (ADR-089
+   * P23); and states its chance; theirs is `OfficialsCheckEmission` below (ADR-093 step 1).
    */
   readonly checkKind: Exclude<CheckKind, "official_sees" | "phantom_flag">;
   readonly actors: readonly PlayerId[];
@@ -104,8 +108,9 @@ export type BeatTickEmission = Omit<CheckEmission, "checkKind" | "roll" | "oppos
  * ADR-093 F4: the officials' two rolls, `official_sees` on a foul and `phantom_flag` on a near-foul.
  * Each is one bare d100 against the chance that the foul's visibility, the crew's lean and the
  * situation set (`officials/officials.ts`). It is written on every foul and every near-foul, whatever
- * its target (ADR-093 §5.1). It always names the `penalty_check` it judges (`rollRef`) and states
- * its chance (`target`). It is never opposed or banded, and it tests no rating.
+ * its target (ADR-093 §5.1). It names the CHECK it judges (`rollRef`): a `penalty_check`, or, for a
+ * foul a decision commits, that decision's `pocket_movement` CHECK (ADR-089 P23); and it states its
+ * chance (`target`). It is never opposed or banded, and it tests no rating.
  */
 export interface OfficialsCheckEmission {
   readonly checkKind: "official_sees" | "phantom_flag";
@@ -161,15 +166,36 @@ export interface ArrivalContestEmission {
   readonly testsAttrs: readonly AttrId[];
 }
 
+/**
+ * ADR-089 step 7 (plan §2.4; P15): a SIDESTEP's `arrival_contest` CHECK on `:dodge`. `actors` are the
+ * rusher, then the quarterback; `roll` is the rusher's d100 plus agility/5 on
+ * `.../rush/t<tick>/<rusherId>:dodge`, `opposedRoll` the quarterback's d100 plus agility/5 and
+ * awareness/5 on `.../rush/t<tick>/<quarterbackId>:dodge:<rusherId>`; `margin` is the first total minus
+ * the second and `target` the boundary b; `band` RUSHER_CONNECTS at b or more, else QB_DODGES. An
+ * existing kind on an existing type, so it goes on the stream; only a sidestep leaf draws one, and
+ * `sim/pocketRules.ts` refuses that leaf while P15 is out (its `QB_DECISION` SIDESTEP is written beside it).
+ */
+export interface DodgeContestEmission {
+  readonly checkKind: typeof ARRIVAL_CONTEST_KIND;
+  readonly actors: readonly [PlayerId, PlayerId];
+  readonly roll: RollDetail;
+  readonly opposedRoll: RollDetail;
+  readonly target: number;
+  readonly tier: ResultTier;
+  readonly band: DodgeBand;
+  readonly margin: number;
+  readonly testsAttrs: readonly AttrId[];
+}
+
 /** The contracts CHECK payload. */
 export type CheckPayload = Extract<MatchEvent, { type: "CHECK" }>["payload"];
 
 /**
- * The CHECK payload an `ArrivalContestEmission` is, in `checkPayload`'s key order for a CHECK with a
- * roll (`checkKind`, `actors`, `roll`, `tier`, `margin`, `testsAttrs`, `target`, `opposedRoll`,
- * `band`); no `rollRef` (a contact derives from no earlier roll).
+ * The CHECK payload an `ArrivalContestEmission` (or a dodge's, step 7) is, in `checkPayload`'s key
+ * order for a CHECK with a roll (`checkKind`, `actors`, `roll`, `tier`, `margin`, `testsAttrs`,
+ * `target`, `opposedRoll`, `band`); no `rollRef` (a contact derives from no earlier roll).
  */
-export function arrivalContestPayload(c: ArrivalContestEmission): CheckPayload {
+export function arrivalContestPayload(c: ArrivalContestEmission | DodgeContestEmission): CheckPayload {
   return {
     checkKind: c.checkKind,
     actors: [...c.actors],
@@ -193,8 +219,14 @@ export type QbHitPhase = ContractsQbHitPhase;
 /**
  * A `QB_HIT` payload as P7 writes it, in its key order. `rollRef` is the `arrival_contest` CHECK
  * behind a SHED or a SACK (absent on ARRIVAL and THROWING); `approach`, `from` and `seen` are on
- * every hit under `pocket-1` (`seen` true until ADR-089 step 7). `contactSeconds` is D21's contact
- * time, seconds from the snap (`sim/contactBook.ts`).
+ * every hit under `pocket-1` (`seen` true on every hit without ADR-089 step 7's sight (a registration
+ * that rolls, LOOKS or ONE_ROLL), except a blocked catcher he had not registered under step 6's
+ * `caughtSeen` UNSEEN_IF_UNREGISTERED (P21; only a tree with no sight block carries it); under it,
+ * false for any man he had not registered, plan §2.2: a live man by his registration, a blocked
+ * catcher by that leaf, which the sight holds to UNSEEN_IF_UNREGISTERED (ruling G); under the one
+ * roll that live clause is P21r's,
+ * "sight by looks or the one roll", in contracts since 2026-12-16). `contactSeconds` is D21's contact time, seconds
+ * from the snap (`sim/contactBook.ts`).
  */
 export type QbHitRecord = Extract<MatchEvent, { type: "QB_HIT" }>["payload"];
 
@@ -252,6 +284,138 @@ export function scrambleDrillPayload(c: ScrambleDrillEmission): CheckPayload {
 }
 
 /**
+ * ADR-089 step 7: WHAT SIGHT AND FEEL WRITE (step-7 plan §1.3, §10.1 item 5; `petitions.md` §2.1 to
+ * §2.3 and §3.1).
+ *
+ * Contracts has the `pocket_sense` CheckKind (P13), the `SLIDE_POCKET` (P14) and `SIDESTEP` (P15)
+ * choices and the `pocket_feel` and `box_feel` kinds (P22). From the lift the log writes each on the
+ * stream as any other CHECK or `QB_DECISION`, in the key order `checkPayload` writes; the stand-in
+ * types and the recorder that kept them off the stream are gone, as step 6's were (`642d4ee`, then
+ * the lift `3ae42a2`). `sim/pocketRules.ts` still refuses, before the first die, every leaf whose
+ * petition is out (`step7Gate`), so a tree under a withheld petition never reaches one. P21, P23 and
+ * P24 are doc lines on types the stream already carries, so they are gated in `sim/pocketRules.ts`
+ * alone.
+ */
+
+/** The CHECK kind P13 adds: one look. */
+export const POCKET_SENSE_KIND = "pocket_sense" as const satisfies CheckKind;
+/** The CHECK kind P22 adds for his guess of a registered rusher's time. */
+export const POCKET_FEEL_KIND = "pocket_feel" as const satisfies CheckKind;
+/** The CHECK kind P22 adds for his feel for the tackle box (contracts-guardian's c6: two kinds, not one). */
+export const BOX_FEEL_KIND = "box_feel" as const satisfies CheckKind;
+
+/**
+ * P13's bands: a look registers him EARLY (more than half a second left) or LATE, or it is MISSED. NEVER is no
+ * band (`QB_HIT.seen` false). Under ONE_ROLL the band is its margin's alone, in P13r's words, in contracts since 2026-12-16
+ * (ruling F): EARLY at 0 or more, LATE from -30 to -1, MISSED below.
+ */
+export type PocketSenseBand = "EARLY" | "LATE" | "MISSED";
+/** P22's bands for his guess: LONG (he thinks he has more time than he has), SHORT, or EXACT. */
+export type PocketFeelBand = "LONG" | "SHORT" | "EXACT";
+/** P22's bands for his feel for the box: OUTSIDE (a wrong feel, his true spot there inside) or INSIDE. */
+export type BoxFeelBand = "OUTSIDE" | "INSIDE";
+
+/**
+ * A `pocket_sense` CHECK as P13 writes it: one look, on `.../sight/t<tick>/<rusherId>:sense` (or
+ * `:return` for a man who came round behind him). `actors` are the quarterback, then the rusher;
+ * `roll` is his d100 plus his awareness, the pocketAwareness trait, the from term and the closeness
+ * term; `target` the league's one sight target; `margin` is `roll.total` minus `target` and `tier`
+ * its tier; `band` decides; `testsAttrs` [awareness]; no `opposedRoll` and no `rollRef`. Under ONE_ROLL it
+ * is one roll a threat, at the one roll's own target, with no closeness term: P13r's words, in contracts since
+ * 2026-12-16 (ruling F).
+ */
+export interface PocketSenseEmission {
+  readonly checkKind: typeof POCKET_SENSE_KIND;
+  readonly actors: readonly [PlayerId, PlayerId];
+  readonly roll: RollDetail;
+  readonly target: number;
+  readonly tier: ResultTier;
+  readonly band: PocketSenseBand;
+  readonly margin: number;
+  readonly testsAttrs: readonly AttrId[];
+}
+
+/** The CHECK payload of a `PocketSenseEmission`, in `checkPayload`'s key order. */
+export function pocketSensePayload(c: PocketSenseEmission): CheckPayload {
+  return {
+    checkKind: c.checkKind,
+    actors: [...c.actors],
+    roll: c.roll,
+    tier: c.tier,
+    margin: c.margin,
+    testsAttrs: [...c.testsAttrs],
+    target: c.target,
+    band: c.band,
+  };
+}
+
+/**
+ * A `pocket_feel` CHECK as P22 writes it: his guess of a registered rusher's time, once a play a
+ * rusher, on `.../sight/t<tick>/<rusherId>:feel`. `actors` are the quarterback, then the rusher;
+ * `roll` one d100 with no modifier; `margin` 100 times his miss, a whole number; `band` LONG, SHORT
+ * or EXACT; `testsAttrs` [pocketFeel]; no `target` and no `opposedRoll`; `tier` carries no meaning,
+ * `band` decides; `rollRef` the `pocket_sense` CHECK of the look that registered him, absent for a
+ * bull rusher, registered with no look.
+ */
+export interface PocketFeelEmission {
+  readonly checkKind: typeof POCKET_FEEL_KIND;
+  readonly actors: readonly [PlayerId, PlayerId];
+  readonly roll: RollDetail;
+  readonly tier: ResultTier;
+  readonly band: PocketFeelBand;
+  readonly margin: number;
+  readonly testsAttrs: readonly AttrId[];
+  readonly rollRef?: string;
+}
+
+/** The CHECK payload of a `PocketFeelEmission`, in `checkPayload`'s key order. */
+export function pocketFeelPayload(c: PocketFeelEmission): CheckPayload {
+  return {
+    checkKind: c.checkKind,
+    actors: [...c.actors],
+    roll: c.roll,
+    tier: c.tier,
+    margin: c.margin,
+    testsAttrs: [...c.testsAttrs],
+    band: c.band,
+    ...(c.rollRef === undefined ? {} : { rollRef: c.rollRef }),
+  };
+}
+
+/**
+ * A `box_feel` CHECK as P22 writes it: his feel for the tackle box, at most once a play, on
+ * `.../movement/t<tick>:box`, on the hemmed-in pick's tick before that pick. `actors` holds the
+ * quarterback alone; `roll` one d100 with no modifier; `target` 100 times his wrong-feel chance;
+ * `margin` is `roll.total` minus `target` and `tier` its tier; `band` OUTSIDE at a margin of 0 or
+ * less, else INSIDE, and `band` decides; `testsAttrs` the rating the owner's tackle-box answer names
+ * ([pocketFeel] under one rating, [awareness] under two judgments); no `opposedRoll` and no `rollRef`.
+ */
+export interface BoxFeelEmission {
+  readonly checkKind: typeof BOX_FEEL_KIND;
+  readonly actors: readonly [PlayerId];
+  readonly roll: RollDetail;
+  readonly target: number;
+  readonly tier: ResultTier;
+  readonly band: BoxFeelBand;
+  readonly margin: number;
+  readonly testsAttrs: readonly AttrId[];
+}
+
+/** The CHECK payload of a `BoxFeelEmission`, in `checkPayload`'s key order. */
+export function boxFeelPayload(c: BoxFeelEmission): CheckPayload {
+  return {
+    checkKind: c.checkKind,
+    actors: [...c.actors],
+    roll: c.roll,
+    tier: c.tier,
+    margin: c.margin,
+    testsAttrs: [...c.testsAttrs],
+    target: c.target,
+    band: c.band,
+  };
+}
+
+/**
  * A PRE-SNAP check (§5). Its own shape rather than a `CheckEmission`, because
  * `PRESNAP_READ`'s payload is genuinely different: ONE actor, a bare target, no
  * opposed roll.
@@ -268,11 +432,12 @@ export interface PresnapEmission {
   readonly actor: PlayerId;
   /**
    * Every kind but the foul roll and the officials' two (ADR-093 F4), which are always CHECKs and
-   * never a pre-snap read: a `penalty_check` is the CHECK a foul and a flag name, and each
-   * officials' roll names the `penalty_check` it judges. Nor `arrival_contest` (ADR-089 P6) or
-   * `scramble_drill` (P12), which happen only after the snap.
+   * never a pre-snap read: a `penalty_check` is a CHECK a foul and a flag name, and each
+   * officials' roll names the CHECK it judges (ADR-089 P23). Nor `arrival_contest` (ADR-089 P6),
+   * `scramble_drill` (P12), `pocket_sense` (P13), `pocket_feel` or `box_feel` (P22), which happen
+   * only at or after the snap.
    */
-  readonly kind: Exclude<CheckKind, "penalty_check" | "official_sees" | "phantom_flag" | "arrival_contest" | "scramble_drill">;
+  readonly kind: Exclude<CheckKind, "penalty_check" | "official_sees" | "phantom_flag" | "arrival_contest" | "scramble_drill" | "pocket_sense" | "pocket_feel" | "box_feel">;
   readonly roll: RollDetail;
   readonly target: number;
   readonly tier: ResultTier;
@@ -554,6 +719,9 @@ export class PlayEventLog {
    * ADR-005: `tier` is emitted when and only when §8.5's decision-quality roll
    * actually ran. A hold with no available target had no roll behind it, so it
    * carries no tier — absent means "no roll", never "bad decision".
+   *
+   * ADR-089 step 7: `SLIDE_POCKET` (P14) and `SIDESTEP` (P15) are written like any other choice;
+   * `sim/pocketRules.ts` refuses the leaves that write them while their petitions are out.
    */
   qbDecision(
     choice: QbDecisionChoice,
@@ -563,7 +731,7 @@ export class PlayEventLog {
       /**
        * ADR-089 P11: the side of an escape (step-6 plan §2.6), on the SCRAMBLE of one he won and the
        * HOLD of one he was contained on; written after `tier`, so a decision without it keeps its
-       * bytes.
+       * bytes. From step 7 also the side of a slide (P14).
        */
       readonly direction?: RunSide;
     } = {},
@@ -602,8 +770,8 @@ export class PlayEventLog {
     });
   }
 
-  /** ADR-089 P6: an `arrival_contest` CHECK. */
-  arrivalContest(c: ArrivalContestEmission): void {
+  /** ADR-089 P6: an `arrival_contest` CHECK (from step 7 also a SIDESTEP's `:dodge`, plan §2.4). */
+  arrivalContest(c: ArrivalContestEmission | DodgeContestEmission): void {
     this.push({ type: "CHECK", payload: arrivalContestPayload(c), ...this.base() });
   }
 
@@ -641,6 +809,21 @@ export class PlayEventLog {
   /** ADR-089 P12: a `scramble_drill` CHECK (step-6 plan §2.9). */
   scrambleDrill(c: ScrambleDrillEmission): void {
     this.push({ type: "CHECK", payload: scrambleDrillPayload(c), ...this.base() });
+  }
+
+  /** ADR-089 P13: a look's `pocket_sense` CHECK (step-7 plan §2.1). */
+  pocketSense(c: PocketSenseEmission): void {
+    this.push({ type: "CHECK", payload: pocketSensePayload(c), ...this.base() });
+  }
+
+  /** ADR-089 P22: his guess's `pocket_feel` CHECK (step-7 plan §2.12). */
+  pocketFeel(c: PocketFeelEmission): void {
+    this.push({ type: "CHECK", payload: pocketFeelPayload(c), ...this.base() });
+  }
+
+  /** ADR-089 P22: his feel for the box's `box_feel` CHECK (step-7 plan §2.13). */
+  boxFeel(c: BoxFeelEmission): void {
+    this.push({ type: "CHECK", payload: boxFeelPayload(c), ...this.base() });
   }
 
   /**
@@ -785,6 +968,47 @@ export class PlayEventLog {
       },
       ...this.base(),
     });
+  }
+
+  /**
+   * ADR-093 F2; ADR-089 step 7, 2.15 (P23): a foul a player committed, on this play's tick (the base's `tick` says
+   * when, on a foul during the play). Written by the grounding call only (`sim/grounding.ts`).
+   */
+  foul(f: {
+    readonly kind: FoulKind;
+    readonly player: PlayerId;
+    readonly team: TeamId;
+    readonly when: FoulTiming;
+    readonly yardLine: number;
+    readonly rollRef: string;
+    readonly flagged: boolean;
+  }): void {
+    this.push({
+      type: "FOUL",
+      payload: { kind: f.kind, player: f.player, team: f.team, when: f.when, yardLine: f.yardLine, rollRef: f.rollRef, flagged: f.flagged },
+      ...this.base(),
+    });
+  }
+
+  /** ADR-093 step 1: the officials' roll on a foul (`official_sees`) or a near-foul (`phantom_flag`), in its own CHECK shape. */
+  officialsCheck(c: OfficialsCheckEmission): void {
+    this.push({ type: "CHECK", payload: checkPayload(c), ...this.base() });
+  }
+
+  /**
+   * ADR-093 F6: the offended team's PENALTY_OPTION on one flag, naming it by its `rollRef`. A game event, on the
+   * game's base with no `playId` and no tick, written inside the play's events before that flag's PENALTY.
+   */
+  penaltyOption(rollRef: string, team: TeamId, choice: string): void {
+    this.push({ type: "COACH_DECISION", payload: { kind: "PENALTY_OPTION", rollRef, authority: "COACH", team, choice }, gameId: this.gameId });
+  }
+
+  /** ADR-093 F3: a flag and what became of it, in the contract's key order, `enforcement` only on an ENFORCED flag. */
+  penalty(p: Extract<MatchEvent, { type: "PENALTY" }>["payload"]): void {
+    const head = { kind: p.kind, player: p.player, team: p.team, rollRef: p.rollRef, freePlay: p.freePlay };
+    const payload: Extract<MatchEvent, { type: "PENALTY" }>["payload"] =
+      p.outcome === "ENFORCED" ? { ...head, outcome: p.outcome, enforcement: p.enforcement } : { ...head, outcome: p.outcome };
+    this.push({ type: "PENALTY", payload, ...this.base() });
   }
 
   playResult(yards: number, turnover: boolean, clockRunoff: number, score?: number): void {
