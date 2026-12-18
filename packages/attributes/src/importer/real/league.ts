@@ -3,7 +3,7 @@
  * starting development (ADR-087 §2.5, `development.ts`).
  * Pure: the command (`main.ts`) does the reading and writing.
  */
-import { playerId, type RatedLeague, type Team } from "@ff/contracts";
+import { playerId, type PlayerId, type RatedLeague, type Team } from "@ff/contracts";
 import { buildContracts, type ContractSource, type StandInContract } from "./contracts.js";
 import { standInDevelopment, type StartingDevelopment } from "./development.js";
 import { REAL_TEAM_SLOTS } from "./positions.js";
@@ -68,6 +68,7 @@ export function buildRealLeague(input: RealLeagueInput): {
       const team = owner.get(x.id)!;
       return [gsis, { id: playerId(x.id), team, code: slot.get(String(team))! }];
     })),
+    squad: squadSeasons(s.provenance.practiceSquad, s.players),
   });
   const history = buildHistory({
     season: input.season, snaps: input.snaps, injuries: input.injuries,
@@ -95,4 +96,13 @@ function realIdsOf(sealed: SealedTable, rosters: StandInInput["rosters"], player
   for (const p of players) if (p.gsis_id !== null && p.pfr_id !== null) pfr.set(p.gsis_id, p.pfr_id);
   for (const r of rosters) if (r.gsis_id !== null && r.pfr_id !== null) pfr.set(r.gsis_id, r.pfr_id);
   return new Map(Object.entries(sealed).map(([gsis, s]) => [s.id, { gsis, pfr: pfr.get(gsis) }]));
+}
+
+/** Stand-in id -> credited seasons, for every player on a practice squad (`buildContracts`). */
+export function squadSeasons(
+  practiceSquad: Readonly<Record<string, readonly string[]>>,
+  players: readonly { readonly bio: { readonly id: PlayerId | string; readonly creditedSeasons?: number } }[],
+): Map<string, number> {
+  const seasons = new Map(players.map((p) => [String(p.bio.id), p.bio.creditedSeasons ?? 0]));
+  return new Map(Object.values(practiceSquad).flat().map((id) => [id, seasons.get(id) ?? 0]));
 }

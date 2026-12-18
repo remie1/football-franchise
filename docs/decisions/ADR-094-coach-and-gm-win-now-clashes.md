@@ -514,6 +514,25 @@ career-check baseline and plays a 20-season arm with it and the lineup choices o
 - Tests: `test/meeting.headCoach.test.ts` checks the default; `test/meeting.season.test.ts` (M4's
   meeting without the head coach) sets the switch off.
 
+**The coaches' lineup choices go on by default (2026-12-17, same thread; §9).** As agreed at step 6, the
+aging thread played its 20-season check with them on (arm lh): its tuned tree, the one graded as s14
+(GATE 13 of 25 on the D5b bands), with only `lineupHopes: true` added, four tune seeds over 20 seasons
+(MEASURED). GATE 14 of 25 (3 not resolvable, 8 fail, 2 no data). The one row gained, the earliest RB
+peak age, is a knife edge that flipped between earlier s14 runs. Nothing else moved beyond seed
+noise: win spread 2.39 against 2.36 (real 2.75), 31+ share .084 against .083, mean age 26.11 against
+26.10, rookie share .170 both, undrafted share .191 against .193, reach 10 .150 against .152;
+late-round men who ever started .546 against .537 (real .341), the one row leaning toward more young
+men playing. Report in the project files (aging-redesign/ab9/joint/lh-4s.md).
+A second arm with both switches on (lhhc: lh plus the head coach in the meeting) graded GATE 13 of 25,
+the extra fail a resolvability flip (WR reach 5 .452 against .450). One lean to watch in the next
+aging grade: older men re-signed a little more often, .840 against .820 at 31-32 (real .71) and .718
+against .693 at 33+ (real .58), rows that already fail on the high side (about two seed errors at
+31-32, within noise at 33+). Report: aging-redesign/ab9/joint/lhhc-4s.md.
+- The players' steps' `lineupHopes` is now on unless set to `false`; the season command's
+  `--no-lineup-hopes` turns it off, and as it is not kept in saves a `--load` plays it too.
+- Tests: `test/winNow.lineupHopes.test.ts` sets the switch off for the season left alone and checks
+  the default.
+
 ## Appendix A: new GMs by season, 2018-2026 (counted from Wikipedia season pages)
 
 Background: FO = came up through a front office; Re = former GM; HC = head coach given GM power;

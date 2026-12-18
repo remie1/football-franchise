@@ -149,7 +149,8 @@ export interface PlayerStepsConfig extends AgingOptions {
   /**
    * ADR-094 §9: each computer head coach sizes up his team's hopes after the week's games and moves
    * his leanings for next week's chart (a look at the young men, a desperate shake-up). Needs the
-   * coaching world (`people.coaching`); off by default, as growth and injuries are.
+   * coaching world (`people.coaching`). On by default since the aging thread's 20-season check
+   * (2026-12-17: nothing moved beyond seed noise); `false` leaves the charts as before.
    */
   readonly lineupHopes?: boolean;
   /**
@@ -532,7 +533,7 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
         const r = config.rosterMoves(moved, ctx);
         if (r) { moved = r.people; events.push(...r.events); }
       }
-      const hopes = config.lineupHopes && moved.coaching && ctx.day.phase === "REGULAR_SEASON"
+      const hopes = config.lineupHopes !== false && moved.coaching && ctx.day.phase === "REGULAR_SEASON"
         ? lineupHopes({
           world: moved.coaching.world, state: ctx.state, season: ctx.season, week: ctx.day.week, seed: ctx.seed, teamCount: moved.teams.length,
           ...(config.ownerTeam ? { ownerTeam: config.ownerTeam } : {}),
