@@ -7,6 +7,7 @@ import type { FranchiseEventEnvelope } from "./events.js";
 import type { RelationshipView } from "./relationships.js";
 import type { OfficiatingCrew } from "./officials.js";
 import type { StaffMeeting } from "./meeting.js";
+import type { SeasonRecord, StorylineState } from "./storylines.js";
 import type { CallKind, Duty, DutyHolder, FranchiseMode, NewFranchise } from "./host.js";
 
 export const SAVE_FORMAT_VERSION = 1;
@@ -84,10 +85,12 @@ export interface SaveFile {
       crews: OfficiatingCrew[];
       assignments: { game: GameId; crew: OfficiatingCrewId }[];
     };
-    narrativeState: unknown;
+    /** ADR-100 S1: narrative's storylines, live and ended; `null` before any (it was `unknown`, always written `null`). */
+    narrativeState: { storylines: StorylineState[] } | null;
     fashion: unknown;
   };
-  history: { seasons: unknown[]; transactions: unknown[] };
+  /** ADR-100 S2: `seasons`, every finished season's record, oldest first (it was `unknown[]`, always written empty). */
+  history: { seasons: SeasonRecord[]; transactions: unknown[] };
   /**
    * Save and load E1 (ADR-078 R1 amendment 1, 2026-10-21): what played the saved games, so carrying
    * on cannot quietly switch to other rules. Free text (e.g. a play-caller version) so contracts stay
