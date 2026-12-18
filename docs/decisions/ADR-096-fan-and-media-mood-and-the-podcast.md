@@ -315,3 +315,58 @@ his unit's result (`MOOD.coordinatorShare` 0.5, as the head coach takes half of 
 Re-run on the same three seeds: FIRE live at least once in 76.7% of team-seasons (was 97.7%); by seat
 the OC 29.3% (was 90.5%), the DC 23.0% (was 83.2%), the head coach 38.8% and the GM 75.0% unchanged.
 Team moods are unchanged.
+
+## 12. Step 3 build record (2026-12-16, thread "Build the podcast's weekly rundown")
+
+**Built:** `packages/narrative/src/podcast/` (`season.ts` reads a saved season, `takes.ts` the six
+takes, `rundown.ts` the episodes and their talking points, `format.ts` the plain-text print) and the
+command `pnpm --filter @ff/narrative podcast -- --season <file> --team <team> [--week <n>] [--out <file>]`.
+No contracts edit. Tests: `narrative/test/podcast.test.ts` (27).
+
+**What it reads.** The season command's `--out` file, not a save (the stand-in league cannot `--save`).
+With `--mood` that file now also carries a `podcast` block: every coach's name (the staff as the run
+started and as it left them), the names of men signed during the run, and, for the stand-in league, the
+league file's contracts. A generated league has no contracts, so PAY_HIM, TRADE_AWAY's money and the
+long view's deals come up there only for deals signed during the season (whose cap hits the file lacks).
+
+**Where the build reads the ADR one way of several:**
+
+- **Episodes:** one per `PUBLIC_MOOD_UPDATED` of the team after one of its games (regular season and
+  playoffs), cut at that event, so an episode knows only what had happened by then (tested: no fact
+  cites a later event); one per week-less mood event that moved something (the offseason moments).
+- **Ratings decide, never speak.** Whether a take is football-possible (BENCH's backup within 6,
+  GO_GET's 10 points better, the worst quarter of units) reads `positionOverall` of the players as the
+  season started. No rating is ever a fact: they are true values (ADR-087 §7), and no public read exists.
+- **Depth charts:** the league's charts as the season started, then each `DEPTH_CHART_CHANGED`
+  (`up` takes the start, `down` drops to second; the order below the starter is a guess).
+- **FIRE's facts** leave out his firing chance and contract years: neither is in the season file.
+  The record, the losing streak and (for OC and DC) his unit's points a game stand in.
+- **TRADE_AWAY's "expected decline"** is age 30 or older at the season's start (`DECLINE_AGE`,
+  CHOSEN, a guess: the aging curves live in franchise). "Overpaid" is a top-5 cap hit on his team.
+  Dead money if traded is his later years' signing and option prorations.
+- **GO_GET:** a unit is the mean overall of its starters (`STARTERS`, CHOSEN counts: 3 WR, 2 CB, 2 DE,
+  2 DT, 2 OLB, 2 ILB, one at every other spot). Free agents aren't in the season file, so only men on
+  SELL teams or in their deal's last year come up. Its heat is the gap past 10 points (no mood line).
+- **PAY_HIM** names the deal's end and cap hit; the market estimate waits for the cap thread's pricing.
+- **TANK and BENCH** stay off in offseason episodes.
+- **Tones:** fans at -60 or lower FURIOUS, -25 ANGRY, +25 HAPPY, +60 THRILLED, between MIXED (CHOSEN).
+- **Cold open:** a comeback, blown lead or late finish the fans' causes name; else the quarter with the
+  biggest margin. **Next week:** starters hurt since the last game by name with who fills in; those
+  out from before as a count. **Long view:** aging units and a tight cap (franchise's causes), a starter
+  among the ten biggest cap hits in his deal's last year, and from week 10 a top-8 draft spot.
+
+**First look** (one season each; seeds `podcast-3` stand-in, `rundown-1` generated; every fact of 1,260
+episodes traced to an event at or before its cutoff, no raw ids): the take each episode leads with, then
+the share of episodes with the take live at all.
+
+| Take | Stand-in leads | Stand-in live | Generated leads | Generated live |
+|---|---|---|---|---|
+| TRADE_AWAY | 27% | 37% | 7% | 9% |
+| GO_GET | 22% | 47% | 29% | 41% |
+| PAY_HIM | 21% | 32% | 3% | 4% |
+| TANK | 5% | 8% | 7% | 9% |
+| BENCH | 4% | 9% | 7% | 8% |
+| FIRE | 3% | 15% | 5% | 17% |
+
+GO_GET is live in four episodes of ten, because a quarter of the league's units are always in the
+worst quarter and some good man somewhere is always in his last year: it has no mood line in §4.

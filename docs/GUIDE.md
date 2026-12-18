@@ -41,7 +41,7 @@ run the play simulator).
 | Realism checker | `packages/calibration` | Runs thousands of games and compares the results with real NFL numbers. Also holds the computer play-callers used for testing, and the "ladder" checks (described below). | Yes |
 | Player ratings | `packages/attributes` | Makes the made-up league's players and their ratings (ADR-079); will later turn real data into ratings for real rosters. | Made-up rosters: yes. Real data: not started |
 | Front office | `packages/franchise` | Runs the calendar, schedule, standings and playoffs (the season shell), the coaching staffs: hiring and firing (ADR-080), and how the staff get on (ADR-084), and players growing, aging and getting hurt week by week (ADR-087, switched off by default). Will add the cap, player contracts, free agency and the draft. | Yes: the season shell, coaching staffs and their relationships (none of it affects games); player growth and injuries (off by default) |
-| Storylines | `packages/narrative` | Writes the news from what happens in games: each week's headlines, the playoff race, the playoffs and a season review today (ADR-082); storylines, press and reputation later. Fan and media mood and a weekly team podcast are designed (ADR-096, proposed). | Started: the season's news |
+| Storylines | `packages/narrative` | Writes the news from what happens in games: each week's headlines, the playoff race, the playoffs and a season review today (ADR-082); storylines, press and reputation later. Fan and media mood (ADR-096 step 2, off by default) and the weekly team podcast's rundown and hot takes (step 3), printed from a saved season; the script and voices come later. | Started: the season's news |
 | Game screen | `apps/game` | The browser app: menus, dashboards, the play log. It only displays; it decides nothing. | Not started (a game viewer has its own thread now) |
 
 The order the parts are meant to be built in is in the Charter, section 6. Play simulator and
@@ -334,6 +334,14 @@ the media move slower and stay near the record. Firings, hires, big signings and
 move it in the offseason, and in weeks without a game it settles back. Nothing in the game reads it
 yet; the weekly podcast will (step 3 on). `mood-check` plays many seasons to see that fans are not
 furious all the time (`reports/mood-check.md`).
+
+**The podcast's rundown (ADR-096 step 3, built 16 December 2026):** `pnpm --filter @ff/narrative podcast
+-- --season season.json --team <team>` prints, for a season played with `--mood` and saved with `--out`,
+the outline of each episode of the team's local show: one after every game and one at each offseason
+moment. Each episode lists its talking points in show order (cold open, the game, the trend, the mood,
+next week, the long view, an empty storyline slot), each with the facts it may use and a tone from the
+fans' mood, and the hot takes that are live (bench him, fire him, trade him, go get a man who can be
+had, pay him, tank), hottest first. Nothing in it is invented: every fact is read off the season.
 
 **Your coach's personality (ADR-083, ruled 23 October 2026, not built):** your type builds up from
 how you answer people, shown as five meters on your coach page. Only your main trait counts, and it

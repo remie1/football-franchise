@@ -352,6 +352,19 @@ if (args.out) {
   const playedBy = seasonOutStamp(callerVersion, engineRules, engineRulesDigestOf(engineRules));
   // ADR-087 §12.1: the aging options it played under, only when not the default (a default run's file is as before).
   const aging = agingName === undefined ? {} : { aging: agingOf(players) };
-  writeFileSync(path, JSON.stringify({ seed, ...playedBy, ...aging, league, season: run.state, events, ...squads, ...(coaching ? { coaching } : {}) }, listTraits, 2));
+  // ADR-096 step 3: with mood on, what the podcast's rundown reads beside the events: every coach's name (the
+  // staff as the run started and as it left them), the name of every man signed during the run (the players
+  // above are as the season started), and, for the stand-in league, its contracts as the file has them.
+  const named = [...(staff?.world.staff ?? []), ...(run.people?.coaching?.world.staff ?? [])];
+  const started = new Set((rated?.league.players ?? []).map((p) => String(p.bio.id)));
+  const joined = (run.people?.players ?? []).filter((p) => !started.has(String(p.bio.id)));
+  const podcast = mood ? {
+    podcast: {
+      staffNames: Object.fromEntries(named.map((s) => [String(s.id), s.displayName])),
+      playerNames: Object.fromEntries(joined.map((p) => [String(p.bio.id), p.bio.displayName])),
+      ...((standIn as { contracts?: unknown[] } | undefined)?.contracts ? { contracts: (standIn as { contracts?: unknown[] }).contracts } : {}),
+    },
+  } : {};
+  writeFileSync(path, JSON.stringify({ seed, ...playedBy, ...aging, league, season: run.state, events, ...squads, ...(coaching ? { coaching } : {}), ...podcast }, listTraits, 2));
   console.log(`Saved ${path}`);
 }

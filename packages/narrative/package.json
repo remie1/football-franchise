@@ -7,7 +7,8 @@
     "build": "tsc -p tsconfig.json",
     "test": "vitest run --passWithNoTests",
     "typecheck": "tsc -p tsconfig.test.json",
-    "news": "vite-node src/cli/news.ts --"
+    "news": "vite-node src/cli/news.ts --",
+    "podcast": "vite-node src/cli/podcast.ts --"
   },
   "dependencies": {
     "@ff/contracts": "workspace:*"
