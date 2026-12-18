@@ -57,6 +57,14 @@ describe("trade shapes (ADR-095 X1-X4)", () => {
     expect(JSON.parse(JSON.stringify(events))).toEqual(events);
   });
 
+  it("X5: the draft buzz names prospects with their projected range and the teams seen to need a position", () => {
+    const buzz: FranchiseEvent = {
+      type: "DRAFT_BUZZ",
+      payload: { draft: 2027, prospects: [{ player: playerId("D1"), position: "QB", from: 1, to: 5 }], needs: [{ team: T1, positions: ["QB", "LT"] }] },
+    };
+    expect(JSON.parse(JSON.stringify(buzz))).toEqual(buzz);
+  });
+
   it("X3: a contract may carry a no-trade clause; absent means none", () => {
     const c: PlayerContract = { player: playerId("P1"), team: T1, years: [], signedAt: at, noTradeClause: true };
     expect(JSON.parse(JSON.stringify(c)).noTradeClause).toBe(true);

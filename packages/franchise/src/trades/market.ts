@@ -32,7 +32,8 @@ import { STARTERS, type Rate } from "../draft/board.js";
 import { DRAFT_DAYS } from "../draft/steps.js";
 import { minimumSalary, rookieContract } from "../cap/signings.js";
 import { liveContract, release } from "../draft/money.js";
-import type { DayStep, LeaguePeople } from "../season/people.js";
+import { isDay, type DayStep, type LeaguePeople } from "../season/people.js";
+import { draftBuzz } from "./draftDay.js";
 import { rating } from "../staff/ratings.js";
 import { currentJob } from "../staff/world.js";
 import { winNowLean } from "../winNow/lean.js";
@@ -99,12 +100,33 @@ export const COLD_FEET = 0.01;
 /** The most picks one side gives in a deal. CHOSEN (real deals: one to three). */
 const MOST_PICKS = 2;
 
-interface Side {
+/** A team in a trade, with its GM's ways of weighing (style, pick chart, future-pick dial). */
+export interface TradeSide {
   team: Team;
   gm?: StaffState;
   style: number;
   curve: GmCurve;
   dial: number;
+}
+type Side = TradeSide;
+
+/** A team's side: its GM's style, chart and dial (a team with no GM seated weighs at the middle). */
+export function tradeSide(t: Team, staff: readonly StaffState[] | undefined, seed: string): TradeSide {
+  const gm = gmOf(t.id, staff);
+  const style = gm ? frontOfficeStyleOf(gm, seed) : 50;
+  return {
+    team: t, ...(gm ? { gm } : {}), style,
+    curve: gm ? pickCurveOf(gm, seed, style) : "EVEN_HANDED",
+    dial: gm ? futurePickDialOf(gm, seed, winNowLean(gm, seed), style) : 1,
+  };
+}
+
+/** A pick's new owner in the league's list: a listed pick is moved; an untraded own pick is listed now. */
+export function movePick(picks: DraftPick[], p: { draft: number; round: number; originalTeam: TeamId; kind: DraftPick["kind"] }, to: TeamId): void {
+  const k = pickKey(p);
+  const j = picks.findIndex((x) => pickKey(x) === k);
+  if (j >= 0) picks[j] = { ...picks[j]!, owner: to };
+  else picks.push({ draft: p.draft, round: p.round, originalTeam: p.originalTeam, owner: to, kind: p.kind });
 }
 
 interface HeldPick { pick: DraftPick; listed: boolean }
@@ -392,13 +414,8 @@ function execute(t: Talk, pkg: Package, payer: Side, receiver: Side, c: Ctx, eve
   });
 
   // Picks change owner: a listed pick is moved; an untraded own pick is listed now.
-  let picks = [...people.picks];
-  for (const p of pkg.picks) {
-    const k = pickKey(p);
-    const j = picks.findIndex((x) => pickKey(x) === k);
-    if (j >= 0) picks[j] = { ...picks[j]!, owner: receiver.team.id };
-    else picks.push({ draft: p.draft, round: p.round, originalTeam: p.originalTeam, owner: receiver.team.id, kind: p.kind });
-  }
+  const picks = [...people.picks];
+  for (const p of pkg.picks) movePick(picks, p, receiver.team.id);
 
   events.push({ type: "TRADE_EXECUTED", payload: { teams: [t.holder.team.id, t.buyer.team.id], talk: t.id, pieces, capMoves: money.capMoves } });
 
@@ -540,10 +557,23 @@ function call(caller: Team, c: Ctx, rng: Rng, n: number, events: FranchiseEvent[
   events.push(...trial);
 }
 
-/** ADR-095 step 5a's day step: the trade calls of each trade day while the window is open. */
+/** Step 5b: the days the draft buzz is told, once the class is announced (more once classes come two years early, 5c). */
+export const BUZZ_DAYS = [{ phase: "OFF_DRAFT", week: 1, day: 2 }, { phase: "OFF_DRAFT", week: 3, day: 3 }] as const;
+
+/**
+ * ADR-095 step 5a's day step: the trade calls of each trade day while the window is open; and step 5b's
+ * draft buzz on its days (`draftBuzz`). Draft-day trading itself runs inside the draft (`draftDayTrades`).
+ */
 export function tradeSteps(config: TradeStepsConfig): DayStep[] {
   const ahead = config.ahead ?? aheadView(config.rate, aheadOptionsOf({}));
   return [{
+    id: "draft-buzz",
+    run: (people, ctx) => {
+      if (!BUZZ_DAYS.some((d) => isDay(ctx.day, d))) return undefined;
+      const payload = draftBuzz(people, ctx.season + 1, config.rate, ctx.seed);
+      return payload ? { people, events: [{ type: "DRAFT_BUZZ", payload }] } : undefined;
+    },
+  }, {
     id: "trade-market",
     run: (people, ctx) => {
       if (ctx.day.day !== TRADE_DAY || !tradeWindowOpen(ctx.day, ctx.rules)) return undefined;
@@ -566,13 +596,7 @@ export function tradeSteps(config: TradeStepsConfig): DayStep[] {
       const sideOf = (t: Team): Side => {
         const had = sides.get(t.id);
         if (had && had.team === t) return had;
-        const gm = gmOf(t.id, people.staff);
-        const style = gm ? frontOfficeStyleOf(gm, ctx.seed) : 50;
-        const s: Side = {
-          team: t, ...(gm ? { gm } : {}), style,
-          curve: gm ? pickCurveOf(gm, ctx.seed, style) : "EVEN_HANDED",
-          dial: gm ? futurePickDialOf(gm, ctx.seed, winNowLean(gm, ctx.seed), style) : 1,
-        };
+        const s = tradeSide(t, people.staff, ctx.seed);
         sides.set(t.id, s);
         return s;
       };

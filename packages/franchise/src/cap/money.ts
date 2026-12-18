@@ -142,6 +142,34 @@ export function releasePlayer(c: PlayerContract, at: CalendarStamp, opts: Releas
 }
 
 /**
+ * The rest of a release (ADR-085 K3): once the deal at `i` has been released, every other deal the man
+ * still holds with that team ends with it, released at the same moment, and their charges are returned
+ * for the team's dead money. A real team releases a man from his contract, all of it, but the book keeps
+ * an extension as a deal of its own beside the one he plays under, so a release ends them together:
+ * - the old deal a camp extension took over, cut back to its years already played and kept open so that
+ *   it runs out on its own date at the new league year (`campExtensions`): it costs nothing now (no year
+ *   of it is left), and a man cut after his extension is no longer a man whose deal ran out months later;
+ * - an extension that has not started: its proration and guarantees become dead money, as its own
+ *   release would book them;
+ * - a second deal for the same season.
+ * Each ends as a plain release at `at` (a post-June-1 designation, two a team a year counted by deal,
+ * stays on the deal released). No event: the release's own `PLAYER_RELEASED` tells it. Deals with
+ * other teams, and deals already over, are left as they are.
+ */
+export function releaseRest(book: PlayerContract[], i: number, at: CalendarStamp): DeadMoneyCharge[] {
+  const released = book[i]!;
+  const charges: DeadMoneyCharge[] = [];
+  for (let j = 0; j < book.length; j++) {
+    const c = book[j]!;
+    if (j === i || c.ended || String(c.player) !== String(released.player) || c.team !== released.team) continue;
+    const r = releasePlayer(c, at);
+    book[j] = r.contract;
+    charges.push(...r.charges);
+  }
+  return charges;
+}
+
+/**
  * The bonuses of this league year's `y` already earned at `at`, which a retirement does not give back:
  * the roster bonus once the league year has opened (not in OFF_EVAL, which counts in the coming year
  * and is processed when it opens), the workout bonus from the summer on. These are a release's rules

@@ -1118,6 +1118,14 @@ export type FranchiseEvent =
    * user as fact (the news may only doubt the reason).
    */
   | { type: "TRADE_VOIDED"; payload: { talk: TradeId; by: TeamId; reason: "FAILED_PHYSICAL" | "PHYSICAL_CONCERN" | "ADJUSTMENT_REFUSED"; pretext: boolean } }
+  /**
+   * ADR-095 X5 (owner's typed yes, 2026-12-18 01:08Z): the draft buzz, the league's public story of a
+   * coming draft as it builds through the year. The prospects seen as early picks, each with the range
+   * of overall picks he is projected to go in (`from` earliest, `to` latest), and the teams seen to need
+   * a position. A public read, not the truth. The news reports it; trades read it (the quarterback
+   * ransom, ADR-095 §4c).
+   */
+  | { type: "DRAFT_BUZZ"; payload: { draft: number; prospects: { player: PlayerId; position: Position; from: number; to: number }[]; needs: { team: TeamId; positions: Position[] }[] } }
   /** ADR-086 C5: `overall` and `kind` added (optional). */
   | { type: "DRAFT_PICK_MADE"; payload: { team: TeamId; player: PlayerId; round: number; pick: number; overall?: number; kind?: DraftPickKind } }
   /** ADR-086 C5: the compensatory picks for one draft, announced together. */
