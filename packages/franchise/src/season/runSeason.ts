@@ -33,11 +33,16 @@
  * day, and on the day a run stops, so a save made in game week keeps them; and each game's crew is
  * handed to the resolver in its context. Absent, nothing changes: no crews, the same resolver calls
  * and the same `SeasonRun`.
+ *
+ * The season's record (ADR-100 S2, step 2): right after `CHAMPION_DECIDED` the run sends
+ * `SEASON_RECORDED`, each team's finish and who held its head coach's and GM's seats that day. A run
+ * carried on from a save made after the champion was decided sends the save's record again
+ * (`recorded`), since the people it carries on with may have moved on since.
  */
 import {
   DEFAULT_LEAGUE_RULES, compareStamps, stampToString,
   type CalendarStamp, type FranchiseEvent, type FranchiseEventEnvelope, type GameResult,
-  type LeagueRules, type OfficiatingCrew, type ScheduledGame, type SeasonSchedule, type SeasonState, type TeamId,
+  type LeagueRules, type OfficiatingCrew, type ScheduledGame, type SeasonRecord, type SeasonSchedule, type SeasonState, type TeamId,
 } from "@ff/contracts";
 import type { League } from "../league/buildLeague.js";
 import type { LeaguePeople, DayStep } from "./people.js";
@@ -58,6 +63,7 @@ import { buildSchedule } from "../schedule/buildSchedule.js";
 import { computeStandings } from "../standings/computeStandings.js";
 import { advanceBracket, seedPlayoffs } from "../playoffs/bracket.js";
 import { seasonOfficials, type OfficiatingInput } from "../officials/season.js";
+import { seasonRecord } from "./record.js";
 import type { SeasonOfficiating } from "../officials/crews.js";
 
 /**
@@ -160,6 +166,13 @@ export interface RunSeasonInput {
    * Absent: no mood, and the run is as before.
    */
   mood?: MoodStepsConfig;
+  /**
+   * ADR-100 S2: the seasons a save has recorded already (its `history.seasons`). When this season is
+   * among them (the save was made after its champion was decided), the run sends that record again,
+   * unchanged, in place of reading the seats off people who may have moved on since (the carousel).
+   * Absent, or without this season: the record is read when the champion is decided.
+   */
+  recorded?: readonly SeasonRecord[];
 }
 
 export interface SeasonRun {
@@ -349,6 +362,15 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
     throw new Error(`runSeason: the saved season is not season ${season} of this league and seed`);
   }
   const saved = new Map((resumeFrom?.results ?? []).map((r) => [String(r.gameId), r]));
+  // ADR-100 S2: this season's record as a save kept it, sent again unchanged; else read on the day.
+  const savedRecord = input.recorded?.find((r) => r.season === season);
+  const recordOf = (s: SeasonState): SeasonRecord => {
+    if (savedRecord === undefined) return seasonRecord(s, people?.staff ?? []);
+    if (savedRecord.champion !== s.bracket?.champion) {
+      throw new Error(`runSeason: the saved record of ${season} names another champion (${String(savedRecord.champion)})`);
+    }
+    return savedRecord;
+  };
   const officials = input.officiating && seasonOfficials(input.officiating, { season, seed, rules, ...(resumeFrom ? { resumeFrom } : {}) });
 
   // Standings and seeding count regular-season games only.
@@ -476,7 +498,10 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
     if (state.bracket) {
       const bracket = advanceBracket(state.bracket, results);
       state = { ...state, bracket };
-      if (bracket.champion !== undefined) emit({ type: "CHAMPION_DECIDED", payload: { season, team: bracket.champion } });
+      if (bracket.champion !== undefined) {
+        emit({ type: "CHAMPION_DECIDED", payload: { season, team: bracket.champion } });
+        emit({ type: "SEASON_RECORDED", payload: { record: recordOf(state) } });
+      }
     }
     world = { ...world, season: state };
   }
