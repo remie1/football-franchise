@@ -224,8 +224,6 @@ vi.mock("../src/sim/sight.js", async (importOriginal) => {
     SightBook,
     assertStep7Built: vi.fn(real.assertStep7Built),
     pushRegistrationTick: vi.fn(real.pushRegistrationTick),
-    pushRegisteredOnL: vi.fn(real.pushRegisteredOnL),
-    slideOwedBeforeFirstWin: vi.fn(real.slideOwedBeforeFirstWin),
     sightReadsOf: vi.fn(real.sightReadsOf),
     rankApproachTable: vi.fn(real.rankApproachTable),
     mustActSetter: vi.fn(real.mustActSetter),
@@ -359,8 +357,6 @@ import {
   oneRollBand,
   oneRollMarginAt,
   pushRegistrationTick,
-  pushRegisteredOnL,
-  slideOwedBeforeFirstWin,
   rankApproachTable,
   rankCleanSlide,
   rankContactChoice,
@@ -515,13 +511,11 @@ const STEP7_SPY_TABLE = [
   ["holdAppealUnderSigns", holdAppealUnderSigns],
 ] as const;
 /**
- * ADR-089 step 7 on shape L (the L design, E1): the two functions only shape L's branch calls. No shape S play,
- * no legacy play and no bundle of steps 1 to 6 reaches them; `pocketSightL.test.ts` counts them on L.
+ * ADR-089 step 7 on shape L: no function of the sight module is L's alone any more (the owner's ruling of
+ * 2026-12-18 took out the early registration of a bull rusher and the slide owed before his first win), so the
+ * table is empty; it stays for the counts below.
  */
-const STEP7_L_SPY_TABLE = [
-  ["pushRegisteredOnL", pushRegisteredOnL],
-  ["slideOwedBeforeFirstWin", slideOwedBeforeFirstWin],
-] as const;
+const STEP7_L_SPY_TABLE: readonly (readonly [string, unknown])[] = [];
 const STEP7_SPIES = STEP7_SPY_TABLE.map(([, f]) => vi.mocked(f as unknown as (...args: never[]) => unknown));
 /**
  * ADR-089 step 7 (P-18, dice-3): the module's other function exports, by name: reached only inside the module (the
@@ -1180,7 +1174,6 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
       "mustActSetter",
       "oneRollBand",
       "oneRollMarginAt",
-      "pushRegisteredOnL",
       "pushRegistrationTick",
       "rankApproachTable",
       "rankCleanSlide",
@@ -1195,7 +1188,6 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
       "slideDelaySeconds",
       "slideOpen",
       "slideOwedAtCreation",
-      "slideOwedBeforeFirstWin",
       "slideSooner",
       "Step7PartNotBuiltError",
       "stepUpDelayed",

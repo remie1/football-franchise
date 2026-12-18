@@ -587,6 +587,8 @@ export const J0L_TUNABLES: Tunables = withStep7(withOuts(S7LW_TUNABLES, OUTS_UNS
 export const JF1L_TUNABLES: Tunables = withStep7(J0L_TUNABLES, { feel: FEEL_GUESS });
 /** JF (every part of both halves) on shape L. */
 export const JFL_TUNABLES: Tunables = withStep7(J0L_TUNABLES, { feel: FEEL_FILED });
+/** J10's block (the registration ONE_ROLL) on shape L, J0's other parts and outs. */
+export const J10L_TUNABLES: Tunables = withStep7(withOuts(S7LW_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_J10 });
 /** P-18c's all-off tree (an empty sight block, the feel at the truth) on shape L. */
 export const ALL_OFF_S7L_TUNABLES: Tunables = withStep7(S7LW_TUNABLES, { sight: {}, feel: FEEL_TRUTH });
 /** One pass play on shape L through the seam, every petition and the L grant given. */

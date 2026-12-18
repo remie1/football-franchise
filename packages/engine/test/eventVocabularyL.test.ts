@@ -51,7 +51,7 @@ describe("ADR-089 step 7 on shape L: the stream's words", () => {
       for (const w of [...arm].filter((x) => !baseWords.has(x))) expect(allowed as readonly string[], `${name}: ${w}`).toContain(w);
       for (const w of ["check:pocket_sense", "check:pocket_feel", "check:box_feel", "choice:SIDESTEP", "choice:SLIDE_POCKET"]) expect(arm.has(w), `${name}: ${w}`).toBe(false);
     }
-    // The stand-ins' words reach the recorder: the looks' (and the bull rusher's registration's `:feel`) and the slide's.
+    // The stand-ins' words reach the recorder: the looks' (and the `:feel` of each registering look) and the slide's.
     expect(recorded.has("check:pocket_sense")).toBe(true);
     expect(recorded.has("check:pocket_feel")).toBe(true);
   });

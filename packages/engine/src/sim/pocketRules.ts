@@ -93,8 +93,8 @@
  * drop, the ranked contact choice and the rating signs, each part behind its own leaf) and
  * `pocket.feel` (the second half: his guess, his feel for the tackle box, the hemmed-in pick and
  * the grounding answer). Both are read on shape S with its push window, and on shape L (the gradual
- * clock) only once `STEP7_ON_L_BUILT` is true (a bull rusher there is registered at his matchup's first
- * BLOCKER_BEATEN report, `sim/sight.ts`'s `pushRegisteredOnL`); they are refused by name
+ * clock) only once `STEP7_ON_L_BUILT` is true (a bull rusher there is looked for like any other rusher: no
+ * early registration, owner ruling of 2026-12-18); they are refused by name
  * under `legacy` (`playsLegacyRules` false for a tree carrying either), on kind T
  * (`isTodaysLinePlusContactTree` false too), on shape L while `STEP7_ON_L_BUILT` is false (no push
  * window there, and a PUSH rusher is a rep that reported BEATEN before it won), on shape S without the
@@ -447,8 +447,8 @@ export const P21R_IN_CONTRACTS = true;
  * doc text of the push registration on shape L (a doc-text petition in P17's pattern, no type or field); while
  * false, `pocketRulesUnder` refuses either block on shape L by the old words, so no bundle, game or arm can
  * reach the L build. A test grants it through `ContractPetitions.STEP7_ON_L` (the `pocketRulesUnder`
- * seam). The L code itself is built behind it (E1 to E4: the registration at the first BLOCKER_BEATEN
- * report, the slide owed before his first win).
+ * seam). The L code itself is built behind it (E1 to E4; the owner's ruling of 2026-12-18 took out the
+ * bull rusher's early registration and the slide owed before his first win: he is looked for like anyone).
  */
 export const STEP7_ON_L_BUILT = false;
 

@@ -2,7 +2,7 @@
  * ADR-089 step 7 on shape L (E6): determinism. The same seed gives the same stream and the same records
  * under J0, J10, the guess alone, JF and each part alone, on the flat L tree and on H0's tree on L; another seed
  * or play number gives another play. And a game-shaped replay of the registration's own trace (the bull rusher's
- * `:feel` and alarm) on repeated calls from the same state object.
+ * look, `:feel` and alarm, he being looked for like anyone on L) on repeated calls from the same state object.
  */
 import { describe, expect, it } from "vitest";
 import { PASS_FIXTURES } from "./pocketTunables.js";

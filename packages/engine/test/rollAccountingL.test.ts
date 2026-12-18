@@ -10,9 +10,8 @@
  *        the base's dice roll for roll up to their cut, no RollDetail is drawn twice in a play or a game-shaped
  *        run, and with every part on over a sweep every family over the base's is a step-7 family of its own.
  *
- * The all-EARLY registration of a bull rusher on L (no look, no die) is what lets the readers leave the stream
- * alone: it is the same "registered EARLY" the looks give, so the cut (the first look that is not EARLY) is the
- * only place a play parts from its base.
+ * A bull rusher on L has no early registration (owner ruling of 2026-12-18): he is looked for like anyone, so the
+ * cut (the first look that is not EARLY) is the only place a play parts from its base.
  */
 import { describe, expect, it } from "vitest";
 import type { MatchEvent, MatchEventEnvelope, RollDetail } from "@ff/contracts";

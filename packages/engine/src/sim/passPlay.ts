@@ -52,7 +52,6 @@ import { ARRIVAL_CONTEST_KIND, PlayEventLog } from "../events.js";
 import type { ArrivalContestEmission, QbHitRecord, ThreatApproach } from "../events.js";
 import { clamp, flatModifier, tierFor } from "../rolls.js";
 import { TUNABLES } from "../tunables.js";
-import { L_PUSH_REGISTERS_AT_BAND } from "../tunables.js";
 import type { AlarmTableEntry, LateBlockTunables, StepUpSizingTunables, Tunables } from "../tunables.js";
 import type {
   ContestPosition,
@@ -119,7 +118,6 @@ import {
   holdAppealUnderSigns,
   mustActSetter,
   ONE_ROLL_READERS,
-  pushRegisteredOnL,
   pushRegistrationTick,
   rankApproachTable,
   rankCleanSlide,
@@ -133,7 +131,6 @@ import {
   slideDelaySeconds,
   slideOpen,
   slideOwedAtCreation,
-  slideOwedBeforeFirstWin,
   slideSooner,
   stepUpDelayed,
   stepUpDelaySeconds,
@@ -754,6 +751,7 @@ export function simulatePassPlayWith(
       : new SightBook({
           tunables,
           registration: looks ?? oneRoll,
+          shape: rules.kind === "L" ? "L" : "S",
           ...(alarmRules === undefined ? {} : { alarm: alarmRules }),
           ...(guessDials === undefined ? {} : { feel: guessDials }),
           qb,
@@ -2048,21 +2046,13 @@ export function simulatePassPlayWith(
             sightBook.registerPush(m.rusher.bio.id, tick);
           }
         }
-        // ADR-089 step 7 on shape L (`l-design.md` 2.1; owner ruling Q1): the gradual clock has no breaking
-        // time, so a bull rusher is registered EARLY, with no look and no die, on the tick his matchup FIRST
-        // reports BLOCKER_BEATEN (not two in a row) when the card labels the rep PUSH with that report counted
-        // (`beatenSeen: true`; a twist's penetrator is THROUGH, so he is left out). It runs BEFORE
-        // `m.beatenSeen` is set below, so "first" means first, and only for a man who has not yet won.
-        if (sightBook !== undefined && rules.kind === "L" && labelThreat !== undefined && m.wonApproach === undefined && m.threat === undefined) {
-          const firstBeaten = m.beatenSeen !== true;
-          const labelIsPush =
-            rush.band === L_PUSH_REGISTERS_AT_BAND && firstBeaten
-              ? labelThreat({ origin: "WON_REP", alignment: m.alignment, move: m.move, repMargin: rep.margin, beatenSeen: true }, m.rusher.bio.id) === "PUSH"
-              : false;
-          if (pushRegisteredOnL(rush.band, firstBeaten, m.move, rep.margin, rules.approach, labelIsPush)) sightBook.registerPush(m.rusher.bio.id, tick);
-        }
+        // ADR-089 step 7 on shape L (owner ruling of 2026-12-18, "Look for him like anyone else"): a bull
+        // rusher (PUSH) gets NO early registration on the gradual clock. The calibration count found nearly
+        // every first BLOCKER_BEATEN registration a false alarm, so he is looked for at his threat's creation
+        // and at each later half-second tick (LOOKS), or draws the one roll at creation (ONE_ROLL), like any
+        // other rusher. Nothing is registered here on L; `registerPush` is a shape S call only (above).
         // ADR-089 §4.0, shape L: PUSH is a POWER rep in the PUSH range that reported BEATEN before it won (F1 option (b)).
-        if (rules.kind === "L" && rush.band === L_PUSH_REGISTERS_AT_BAND) m.beatenSeen = true;
+        if (rules.kind === "L" && rush.band === "BLOCKER_BEATEN") m.beatenSeen = true;
         m.pressure = advancePressure(m.pressure, rush);
         m.previousBand = rush.band;
         // CALIBRATION-BACKLOG entry 73 — the run of consecutive `BLOCKER_CONTAINS`
@@ -2886,19 +2876,15 @@ export function simulatePassPlayWith(
             if (book !== undefined) book.delayed(before, m.threat);
             publishThreat(m.threat, "DELAYED");
             retireIfBeyondClock(m);
-          } else if (
-            rules.kind === "L"
-              ? slideOwedBeforeFirstWin(off.approach, m.wonApproach !== undefined)
-              : slideOwedAtCreation(off.approach, tick, m.beat?.tick)
-          ) {
+          } else if (rules.kind !== "L" && slideOwedAtCreation(off.approach, tick, m.beat?.tick)) {
             // Before his beat (the slide's tick before his beat tick, `m.beat`): the push DELAYED is
             // served when his threat is created (`serveSlideOwed`). At or after his beat with no live
             // threat (retired at its creation, or reset on this tick), the slide owes him nothing: it
             // reaches no man it cannot delay (plan §2.5; ADR:832; the side review's readings-2; the
-            // rule is `slideOwedAtCreation`'s, R10's slide-1). On shape L there is no beat tick: the
-            // push DELAYED is owed iff he has never had a threat in the play (`wonApproach` is set at
-            // his first win, and a reset or a retired threat leaves it set), `slideOwedBeforeFirstWin`
-            // (`l-design.md` 2.2). If he never wins, `slidePending` is never served and nothing is written.
+            // rule is `slideOwedAtCreation`'s, R10's slide-1). On shape L nothing is owed: a bull rusher
+            // has no early registration there (owner ruling of 2026-12-18), so a man the slide is off with no
+            // live threat has had one (registered only by a look or the roll at a threat) and lost it to a
+            // reset or a retirement, where the rule owes nothing.
             slidePending.set(String(m.rusher.bio.id), seconds);
           }
         }

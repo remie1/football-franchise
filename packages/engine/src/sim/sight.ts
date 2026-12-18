@@ -11,21 +11,20 @@
  * SHAPE L (`l-design.md`; owner rulings Q1 and Q2). Once `STEP7_ON_L_BUILT` is true the sight and feel
  * blocks also play on the gradual clock, which has no breaking time and so no push window. Everything
  * here reads a threat (its `etaTick`, its approach, its record), and a threat is built the same way on
- * both shapes, so only the bull rusher's registration and the slide's owed delay differ:
- *  - 2.1 (a bull rusher on L): `pushRegisteredOnL` registers a PUSH man EARLY, with no look and no die, on
- *    the tick his matchup FIRST reports BLOCKER_BEATEN (`L_PUSH_REGISTERS_AT_BAND`; not two in a row, Q1)
- *    when his rep is a POWER rep with latent margin in the card's PUSH range and the card's label for it,
- *    asked with that report counted, is PUSH (a twist's penetrator is THROUGH and is left out). His alarm
- *    falls the first status tick after (`alarmMomentOf`, report tick plus one step), as on S. On L the first
- *    BEATEN report is not a promise of a win: a man registered so may never get a threat, and his alarm
- *    still sounds (calibration counts those, `l-design.md` 4.6).
+ * both shapes, so only the bull rusher's registration (he has none, below) and the slide's owed delay differ:
+ *  - 2.1 (a bull rusher on L; owner ruling of 2026-12-18, "Look for him like anyone else"): a PUSH man gets
+ *    NO early registration. Calibration found 92.7% to 99.7% of first-BLOCKER_BEATEN registrations false
+ *    alarms (the man never got a threat), so he is looked for at his threat's creation and at the top of
+ *    each later half-second tick (LOOKS), or draws the one roll at his creation (ONE_ROLL), like any
+ *    other rusher. `registerPush` is a shape S call only. His threat's approach (PUSH) is still read once
+ *    he is seen: the alarm and must-act tables, the slide's 1.0 s delay of a live threat and FIGHT's bonus.
  *  - 2.3 (the time left of a climbing margin): a man whose margin is still climbing has no `etaTick`, no
  *    time left and no look; none is invented from the slope. A threat's time left can grow on L after a win
  *    (a delay, a long run of CONTAINS, a reset); the readers read the current `etaTick` at every use, a
  *    registered man keeps his registration and his first miss, and a re-win after a reset draws no look.
- *  - 2.5 (the slide before his first win): `slideOwedBeforeFirstWin` owes a PUSH man the slide's 1.0 s
- *    delay, served when his threat is created, iff he has never had a threat in the play; there is no
- *    beat tick to compare with.
+ *  - 2.5 (the slide on L): a slide off a man with no live threat owes him nothing (the push delay served at
+ *    creation is a shape S rule, `slideOwedAtCreation`): with no early registration a man so slid off
+ *    has had a threat and lost it to a reset or a retirement.
  *  - 2.2/2.9 (Q2): one look target for all fourteen grid points; nothing here reads the clock's R. The parts the plan names land commit by commit; a tree carrying a part that
  * has not landed yet is refused when the play starts (`assertStep7Built`), never played as if the
  * part were off. `assertStep7Built` is also reached on a tree with only the feel block and a part of
@@ -69,7 +68,7 @@
  * 2.2, REGISTRATION'S READERS (AM-20 `latePenalty`, `never`, `readPenalty`, `seen`; ADR:486-499,
  * :651-652, :793). Under the book a reader of the tick's threats reads the men he has registered
  * (`SightBook.sees`: registered by a look, by the one roll (a LATE roll's man from his half second; a
- * bull rusher EARLY at his creation with no roll) or by his push window, and not since come round
+ * bull rusher on shape S EARLY at his creation with no roll) or by his push window, and not since come round
  * behind unregistered), by the truth of their times: must act's first minimum (`mustActThreat`, both
  * call sites), so a LATE man sets must act on the tick he is registered and a man never registered sets
  * it only by his arrival; the pick's urgency, its climb lane and `noClimbLaneBonus` (`rankResponses`);
@@ -196,8 +195,9 @@
  * battle, in 2.1's order), and at a move that puts him round behind (`:return`, BEHIND, drawn even when
  * his creation's roll fell on that tick: another label, another die). None at the top of a tick, none
  * for a registered man (memory), none on or after his arrival, none for a man still in his block, and no
- * fork label twice in a play. A bull rusher (PUSH) is registered EARLY with no roll and no CHECK: at his
- * push window's first report, or at the snap or at his threat's creation if that comes first.
+ * fork label twice in a play. On shape S a bull rusher (PUSH) is registered EARLY with no roll and no CHECK: at his
+ * push window's first report, or at the snap or at his threat's creation if that comes first. On shape L he draws the
+ * roll at his creation like anyone.
  * His grade is the band of the registration that stands: a registration after he came round behind
  * sets it anew (revision 2 re-rolls his sight at the return, ADR:798, and its LATE row is one rule,
  * ADR:793), where the looks keep the first registering look's grade (AM-4, ADR:2976). 2.2's readers
@@ -224,7 +224,6 @@
 import type { AttrId, ContactFrom, HorizontalZone, PlayerId, PlayerState, Rng, RollModifier, RushApproach } from "@ff/contracts";
 import { getAttr } from "@ff/contracts";
 import { ATTR, TRAIT } from "../attrs.js";
-import { L_PUSH_REGISTERS_AT_BAND } from "../tunables.js";
 import { POCKET_SENSE_KIND } from "../events.js";
 import type { PlayEventLog, PocketSenseBand, PocketSenseEmission, ThreatApproach } from "../events.js";
 import { fromOf } from "../resolve/approach.js";
@@ -546,33 +545,6 @@ export function pushRegistrationTick(
   const ticks = pushWindowTicks(beatTick, rep.margin, window, bands, clock);
   if (ticks.length === 0) return undefined;
   return ticks.reduce((first, w) => Math.min(first, w.tick), Number.POSITIVE_INFINITY);
-}
-
-/**
- * Shape L (`l-design.md` 2.1; owner ruling Q1): whether a bull rusher (PUSH) is registered EARLY, with no
- * look and no die, on this line-battle tick. True exactly when the tick's band is
- * `L_PUSH_REGISTERS_AT_BAND` (BLOCKER_BEATEN), it is his matchup's FIRST such report (`firstBeaten`; one
- * report, not two in a row), his move is POWER, his rep's latent margin lies in the approach card's PUSH
- * range, and the card's label for the rep, asked with the BEATEN report counted, is PUSH (`labelIsPush`:
- * the label also excludes a twist's penetrator, who is THROUGH). The registration test and the label are
- * one closure, so a man registered here is never labelled otherwise when he wins. No die.
- */
-export function pushRegisteredOnL(
-  band: string,
-  firstBeaten: boolean,
-  move: RushMove,
-  repMargin: number,
-  card: { readonly pushMinMargin: number; readonly pushMaxMargin: number },
-  labelIsPush: boolean,
-): boolean {
-  return (
-    band === L_PUSH_REGISTERS_AT_BAND &&
-    firstBeaten &&
-    move === "POWER" &&
-    repMargin >= card.pushMinMargin &&
-    repMargin <= card.pushMaxMargin &&
-    labelIsPush
-  );
 }
 
 // --- 2.2, registration's readers ---------------------------------------------------------------
@@ -1004,17 +976,6 @@ export function slideOwedAtCreation(approach: ThreatApproach, slideTick: number,
 }
 
 /**
- * 2.5 on shape L (`l-design.md` 2.2): the twin of `slideOwedAtCreation` for a clock with no breaking time.
- * A slide off a man with no live threat owes him its delay, served when his threat is created, only off a
- * bull rush (PUSH) and only when he has never yet had a threat in the play (`hasHadThreat` false): "before
- * his beat" becomes "before his first win". If he never wins nothing is owed; after a reset or a
- * retirement (he has had a threat) the slide owes him nothing, as it reaches no man it cannot delay. No die.
- */
-export function slideOwedBeforeFirstWin(approach: ThreatApproach, hasHadThreat: boolean): boolean {
-  return approach === "PUSH" && !hasHadThreat;
-}
-
-/**
  * 2.5 (AM-20 `slide`, arm J4): must act's list where no table applies, with SLIDE_POCKET at `appeal`
  * (its own, base 55, no rating term, STEP_UP's slope -2) beside the list it joins (today's, or today's
  * with SIDESTEP). Best first; a tie puts SLIDE_POCKET in STEP_UP's place (`OWN_TIE_ORDER`), so the
@@ -1350,6 +1311,12 @@ export interface SightBookArgs {
    * his guess by it (`guess`). Left out, no `:feel` is drawn and every reader reads the truth.
    */
   readonly feel?: GuessDials;
+  /**
+   * The clock's shape, `S` when left out (T plays as S). Only shape S registers a bull rusher (PUSH) with
+   * no roll at his threat's creation under ONE_ROLL (AM-4 `noLook.PUSH`); on `L` (owner ruling of
+   * 2026-12-18) he draws the one roll like any other rusher.
+   */
+  readonly shape?: "S" | "L";
   readonly qb: PlayerState;
   readonly sightRng: Rng;
   /** The play's call as played (the look's context; never read by a look). */
@@ -1526,15 +1493,15 @@ export class SightBook implements SightView {
 
   /**
    * 2.9: the one roll at a threat's creation (`:sense`: the snap, the line battle's or a late block's) or
-   * at his return (`:return`, BEHIND). A bull rusher's threat (PUSH) is registered EARLY with no roll
-   * and no CHECK. EARLY registers him now; LATE registers him now when he is within half a second, else
+   * at his return (`:return`, BEHIND). On shape S a bull rusher's threat (PUSH) is registered EARLY with no
+   * roll and no CHECK; on shape L he draws the roll like anyone. EARLY registers him now; LATE registers him now when he is within half a second, else
    * from the first tick he is (`topOfTickLooks`); MISSED leaves him unregistered. None on or after his
    * arrival, and no fork label twice in a play.
    */
   private oneRoll(t: RushThreat, tick: number, label: LookLabel, by: RegisteredBy, registration: OneRollRegistration): void {
     if (t.etaTick <= tick + TICK_EPSILON) return;
     const s = this.man(t.rusher);
-    if (label === "sense" && t.approach === "PUSH") {
+    if (label === "sense" && t.approach === "PUSH" && this.args.shape !== "L") {
       this.assertDeclared(t.rusher);
       s.pendingLate = false;
       this.register(s, "EARLY", tick, by);
