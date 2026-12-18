@@ -37,3 +37,6 @@ export {
   type ColumnsOf, type CopiedPastInjuries, type InjurySnapshot, type PastInjuriesBuilt,
 } from "./injurySnapshot.js";
 export { printoutLeaks, runStandinInjuries, type HeldValues, type LeakCounts, type StandinInjuriesDeps } from "./injuriesCommand.js";
+// ADR-100 §12: the stand-in league's real past seasons, `standin-seasons`.
+export * from "./pastSeasons.js";
+export { fetchSeasonsSnapshot, runStandinSeasons, SEASONS_FILES, verifySeasonsSnapshot, type StandinSeasonsDeps } from "./seasonsCommand.js";
