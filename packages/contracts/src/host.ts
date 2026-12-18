@@ -8,6 +8,7 @@
 import type { CalendarStamp, Authority } from "./calendar.js";
 import type { GameId, PlayerId, Position, TeamId } from "./ids.js";
 import type { GameKind, WinLossTie } from "./league.js";
+import type { TeamColors } from "./players.js";
 
 // --- H1: commands and replies -----------------------------------------------------------------
 
@@ -80,6 +81,10 @@ export interface TeamLabel {
   /** "Baltimore Phantoms". */
   name: string;
   city: string;
+  /** ADR-099 I2: the team's two colors, copied from `Team.colors`. Absent when the team has none. */
+  colors?: TeamColors;
+  /** ADR-099 I2: the team's mark file name, copied from `Team.mark`. Absent when the team has none. */
+  mark?: string;
 }
 
 export interface HubView {

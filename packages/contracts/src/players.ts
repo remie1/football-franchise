@@ -281,10 +281,20 @@ export interface ReserveEntry {
   returned?: CalendarStamp;
 }
 
+/** ADR-099 I1: a team's two colors, as "#rrggbb" hex (the owner's approved pair, `assets/teams/manifest.json`). */
+export interface TeamColors {
+  primary: string;
+  secondary: string;
+}
+
 export interface Team {
   id: TeamId;
   displayName: string;
   city: string;
+  /** ADR-099 I1: the team's two colors. Absent = none yet (older saves, the calibration leagues). */
+  colors?: TeamColors;
+  /** ADR-099 I1: the team's mark (logo), its file name in `assets/teams/logos/` ("baltimore-phantoms.png"). Absent = none. */
+  mark?: string;
   roster: PlayerId[];
   /**
    * ADR-088 S3: players on a reserve list (injured reserve, PUP, non-football injury and the
