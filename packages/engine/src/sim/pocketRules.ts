@@ -322,7 +322,7 @@ export type PocketRules =
       PocketStep4Rules &
       PocketStep5Rules &
       PocketStep6Rules &
-      PocketStep7Absent)
+      PocketStep7Rules)
   | TodaysLinePlusContact;
 
 /**
@@ -440,6 +440,17 @@ export const P13R_IN_CONTRACTS = true;
 export const P21R_IN_CONTRACTS = true;
 
 /**
+ * ADR-089 step 7 on shape L (`l-design.md`; owner rulings Q1 and Q2): whether the sight and feel blocks may
+ * be read on the gradual clock (`passRush.repClock`). FALSE until the owner's typed contracts yes lands the
+ * doc text of the push registration on shape L (a doc-text petition in P17's pattern, no type or field); while
+ * false, `pocketRulesUnder` refuses either block on shape L by the old words, so no bundle, game or arm can
+ * reach the L build. A test grants it through `ContractPetitions.STEP7_ON_L` (the `pocketRulesUnder`
+ * seam). The L code itself is built behind it (E1 to E4: the registration at the first BLOCKER_BEATEN
+ * report, the slide owed before his first win).
+ */
+export const STEP7_ON_L_BUILT = false;
+
+/**
  * Which petitions are lifted: the constants above, or a test's own set. P6, P7 and P8 may be
  * left out, and then read as their constants (so a test that gives only P5 and P17 sees the build's
  * step-4 gate); so may step 6's P9 to P12, P20 and P21, and step 7's P13, P14, P15 and P22 to P24,
@@ -465,6 +476,8 @@ export interface ContractPetitions {
   readonly P24?: boolean;
   readonly P13r?: boolean;
   readonly P21r?: boolean;
+  /** ADR-089 step 7 on shape L: reads as `STEP7_ON_L_BUILT` when left out (a test grants it here). */
+  readonly STEP7_ON_L?: boolean;
 }
 
 const IN_CONTRACTS: ContractPetitions = Object.freeze({
@@ -1529,12 +1542,12 @@ export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetition
     if (stamp === undefined) {
       throw new PocketRulesError(`${block.name} without its rules stamp (engineRules { name, overlayDigest })`);
     }
-    if (repClock !== undefined) {
+    if (repClock !== undefined && !(petitions.STEP7_ON_L ?? STEP7_ON_L_BUILT)) {
       throw new PocketRulesError(
         `${block.name} on shape L (passRush.repClock), which has no push window: a PUSH rusher there is a rep that reported BEATEN before it won; it is read on shape S with its push window only`,
       );
     }
-    if (beatClock?.pushWindow === undefined) {
+    if (repClock === undefined && beatClock?.pushWindow === undefined) {
       throw new PocketRulesError(
         `${block.name} on shape S without the push window (passRush.beatClock.pushWindow); it is read on shape S with its push window only`,
       );
@@ -1668,8 +1681,7 @@ export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetition
   }
   if (repClock === undefined) throw new PocketRulesError("unreachable: no block clock");
   positive(repClock.fullExpressionSeconds, "passRush.repClock.fullExpressionSeconds");
-  // Shape L never reads the step-7 blocks (refused above).
-  const step7Absent: PocketStep7Absent = { sight: undefined, feel: undefined };
+  // Shape L reads the step-7 blocks only when STEP7_ON_L is granted (else refused above, so both are undefined here).
   return Object.freeze({
     kind: "L",
     repClock,
@@ -1680,7 +1692,7 @@ export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetition
     ...step4,
     ...step5,
     ...step6,
-    ...step7Absent,
+    ...step7,
   });
 }
 

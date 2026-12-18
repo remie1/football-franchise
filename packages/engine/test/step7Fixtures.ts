@@ -87,7 +87,7 @@ import type {
 } from "../src/tunables.js";
 import { BEAT_CLOCK_WITH_WINDOW } from "./pocketTunables.js";
 import { restampS5 } from "./step5Fixtures.js";
-import { GRANTED_S6, OUTS_FILED, S6S_TUNABLES, S6_TUNABLES, withOuts } from "./step6Fixtures.js";
+import { GRANTED_S6, OUTS_FILED, S6L_TUNABLES, S6S_TUNABLES, S6_TUNABLES, withOuts } from "./step6Fixtures.js";
 
 /** An `appealFrom` spec: `base`, each `[attr, divisor]` term, then `perUrgencyStep` times the urgency. */
 export function appeal(base: number, terms: readonly (readonly [string, number])[], perUrgencyStep: number): AppealSpecTunables {
@@ -571,4 +571,24 @@ export function withDeclaredAlignments(state: Pick<MatchGameState, "players">, c
   const rush = calls.defense.rush.map(declared);
   const shownRush = calls.defense.shownRush === calls.defense.rush ? rush : calls.defense.shownRush.map(declared);
   return { ...calls, defense: { ...calls.defense, rush, shownRush } };
+}
+
+// --- shape L (ADR-089 step 7 on the gradual clock; `l-design.md`) ----------------------------------------
+
+/** `GRANTED_S7` with the L seam given: the sight and feel blocks may be read on shape L (`STEP7_ON_L_BUILT`'s test grant). */
+export const GRANTED_S7_L: ContractPetitions = Object.freeze({ ...GRANTED_S7, STEP7_ON_L: true });
+
+/** Shape L (R 5) with both step-4 blocks, the clean-pocket block and the filed outs block, restamped `pocket-1.s7` (no picture needed). */
+export const S7LW_TUNABLES: Tunables = restampS5(S6L_TUNABLES, "fnv1a:7f700003", "pocket-1.s7");
+/** J0's sight block (every first-half part, the registration by looks) on shape L. */
+export const J0L_TUNABLES: Tunables = withStep7(withOuts(S7LW_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED });
+/** J0 plus the guess alone (JF1) on shape L: its `:feel` CHECK is the registration's trace. */
+export const JF1L_TUNABLES: Tunables = withStep7(J0L_TUNABLES, { feel: FEEL_GUESS });
+/** JF (every part of both halves) on shape L. */
+export const JFL_TUNABLES: Tunables = withStep7(J0L_TUNABLES, { feel: FEEL_FILED });
+/** P-18c's all-off tree (an empty sight block, the feel at the truth) on shape L. */
+export const ALL_OFF_S7L_TUNABLES: Tunables = withStep7(S7LW_TUNABLES, { sight: {}, feel: FEEL_TRUTH });
+/** One pass play on shape L through the seam, every petition and the L grant given. */
+export function playS7L(state: MatchGameState, calls: PlayCalls, seed: string, tunables: Tunables): Step7Play {
+  return playS7(state, calls, seed, tunables, GRANTED_S7_L);
 }

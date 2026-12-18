@@ -4,8 +4,20 @@
  * slide off him before his first win owes him its delay (2.2). Each commit of the build adds its tests here.
  *
  * E1: the two pure functions and the named constant, and the shape S functions left as they were.
+ * E2: the registration site on L: a bull rusher is registered on the tick his matchup first reports BEATEN.
+ *
+ * The registration leaves no event of its own (the `:feel` CHECK with no `rollRef`, the alarm's pick and
+ * `QB_HIT.seen` are its traces), so a test spies `SightBook.prototype.registerPush` and reads the rest off the stream.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { playerId } from "@ff/contracts";
+import type { MatchEventEnvelope } from "@ff/contracts";
+import { SightBook } from "../src/sim/sight.js";
+import type { MatchGameState, PlayCalls } from "../src/types.js";
+import type { Step7Play } from "./step7Fixtures.js";
+import { JF1L_TUNABLES, J0L_TUNABLES, playS7L, withDeclaredAlignments } from "./step7Fixtures.js";
+import { PASS_FIXTURES, buildBullRushScenario } from "./pocketTunables.js";
+import type { Tunables } from "../src/tunables.js";
 import { pushRegisteredOnL, pushRegistrationTick, slideOwedAtCreation, slideOwedBeforeFirstWin } from "../src/sim/sight.js";
 import { L_PUSH_REGISTERS_AT_BAND } from "../src/tunables.js";
 import { beatBandsOf, clockGridOf } from "../src/resolve/beatClock.js";
@@ -76,5 +88,194 @@ describe("shape S's functions are unchanged", () => {
     expect(pushRegistrationTick(window as never, 4, { margin: 5, move: "SPEED" }, bands, grid)).toBeUndefined();
     const at = pushRegistrationTick(window as never, 4, { margin: 5, move: "POWER" }, bands, grid);
     expect(at === undefined || at <= 4).toBe(true);
+  });
+});
+
+// --- E2: the registration site -------------------------------------------------------------------------
+
+interface LPlay {
+  readonly play: Step7Play;
+  readonly calls: PlayCalls;
+  /** Each `registerPush` the book took: [rusher, tick]. */
+  readonly pushes: [string, number][];
+}
+
+/** One play on shape L (R 5) with every rusher's alignment declared, and the registrations the book took. */
+function playLooked(state: MatchGameState, calls: PlayCalls, seed: string, tunables: Tunables = J0L_TUNABLES): LPlay {
+  const spy = vi.spyOn(SightBook.prototype, "registerPush");
+  try {
+    const declared = withDeclaredAlignments(state, calls, tunables);
+    const play = playS7L(state, declared, seed, tunables);
+    return { play, calls: declared, pushes: spy.mock.calls.map(([r, t]) => [String(r), t] as [string, number]) };
+  } finally {
+    spy.mockRestore();
+  }
+}
+
+const checksOf = (events: readonly MatchEventEnvelope[], kind: string): MatchEventEnvelope[] =>
+  events.filter((e) => e.event.type === "CHECK" && e.event.payload.checkKind === kind);
+const tickOfEnvelope = (e: MatchEventEnvelope): number => (e.event as { tick?: number }).tick ?? Number.NaN;
+const rusherOf = (e: MatchEventEnvelope): string => (e.event.type === "CHECK" ? String(e.event.payload.actors[0]) : "");
+const bandOf = (e: MatchEventEnvelope): string => (e.event.type === "CHECK" ? String(e.event.payload.band) : "");
+
+/** What the stream says a man's line battle did: his first BEATEN report's tick and his rep's latent margin. */
+function firstBeaten(play: Step7Play): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const e of checksOf(play.events, "pass_rush_tick")) {
+    if (bandOf(e) === "BLOCKER_BEATEN" && !out.has(rusherOf(e))) out.set(rusherOf(e), tickOfEnvelope(e));
+  }
+  return out;
+}
+function repMargins(play: Step7Play): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const e of checksOf(play.events, "pass_rush_rep")) if (e.event.type === "CHECK" && !out.has(rusherOf(e))) out.set(rusherOf(e), e.event.payload.margin ?? Number.NaN);
+  return out;
+}
+/** First tick each man has a won-rep threat published. */
+function firstThreat(play: Step7Play): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const e of play.events) if (e.event.type === "RUSH_THREAT" && e.event.payload.state === "TRAVELLING" && !out.has(String(e.event.payload.rusher))) out.set(String(e.event.payload.rusher), tickOfEnvelope(e));
+  return out;
+}
+
+const BULL_SEEDS = 120; // CHOSEN
+const stuntOnDlB = (): { state: MatchGameState; calls: PlayCalls } => {
+  const { state, calls } = buildBullRushScenario();
+  return { state, calls: { ...calls, defense: { ...calls.defense, stunts: [{ penetrator: playerId("dl-b"), looper: playerId("dl-a"), complexity: "T_E" }] } } };
+};
+
+describe("E2: a bull rusher is registered on the tick his matchup first reports BLOCKER_BEATEN (shape L)", () => {
+  it("every registration is at the man's first BEATEN report, for a POWER rep with latent margin 1 to 14, and no other man is registered", () => {
+    let registered = 0;
+    let beatenNotRegistered = 0;
+    const corpus = [...Array.from({ length: BULL_SEEDS }, (_, i) => ["bull rush", buildBullRushScenario, i] as const), ...PASS_FIXTURES.flatMap(([name, build]) => Array.from({ length: 12 }, (_, i) => [name, build, i] as const))];
+    for (const [name, build, i] of corpus) {
+      const { state, calls } = build();
+      const { play, calls: declared, pushes } = playLooked(state, calls, `l-bull-${name}-${i}`);
+      const beaten = firstBeaten(play);
+      const margins = repMargins(play);
+      const wins = firstThreat(play);
+      const expected = new Map<string, number>();
+      for (const [man, tick] of beaten) {
+        const move = declared.defense.rush.find((r) => String(r.rusher) === man)?.move;
+        const margin = margins.get(man);
+        const won = wins.get(man);
+        // He has not won before this report (a man already through is not registered).
+        if (move === "POWER" && margin !== undefined && margin >= 1 && margin <= 14 && (won === undefined || won >= tick)) expected.set(man, tick);
+      }
+      // A man who wins on the very tick of his first BEATEN report cannot (one band a tick), so `won >= tick` is a strict test of "not before".
+      expect(new Map(pushes), `l-bull-${name}-${i}`).toEqual(expected);
+      registered += pushes.length;
+      beatenNotRegistered += beaten.size - pushes.length;
+    }
+    expect(registered).toBeGreaterThan(15);
+    // Men who report BEATEN and are not registered (a rep out of range, a penetrator, a man already through) exist too.
+    expect(beatenNotRegistered).toBeGreaterThan(0);
+  });
+
+  it("registers no man on a GAINING report: his tick is never before his first BEATEN, and the first BEATEN is never preceded by his registration", () => {
+    for (let i = 0; i < BULL_SEEDS; i++) {
+      const { state, calls } = buildBullRushScenario();
+      const { play, pushes } = playLooked(state, calls, `l-gaining-${i}`);
+      const beaten = firstBeaten(play);
+      for (const [man, tick] of pushes) expect(tick, `${man} l-gaining-${i}`).toBe(beaten.get(man));
+    }
+  });
+
+  it("registers no man who wins without a BEATEN report first (a speed or finesse rep, a rep of 15 or more): his label is not PUSH and he is looked at on his creation", () => {
+    let wonNoBeaten = 0;
+    for (const [, build] of PASS_FIXTURES) {
+      for (let i = 0; i < 25; i++) {
+        const { state, calls } = build();
+        const { play, pushes } = playLooked(state, calls, `l-nobeaten-${i}`);
+        const beaten = firstBeaten(play);
+        const registered = new Set(pushes.map(([r]) => r));
+        for (const man of firstThreat(play).keys()) {
+          if (!beaten.has(man)) {
+            wonNoBeaten += 1;
+            expect(registered.has(man), man).toBe(false);
+          }
+        }
+      }
+    }
+    expect(wonNoBeaten).toBeGreaterThan(10);
+  });
+
+  it("a SPEED edge rep is never registered, whatever he reports", () => {
+    for (const [, build] of PASS_FIXTURES) {
+      for (let i = 0; i < 25; i++) {
+        const { state, calls } = build();
+        const { calls: declared, pushes } = playLooked(state, calls, `l-speed-${i}`);
+        for (const [man] of pushes) expect(declared.defense.rush.find((r) => String(r.rusher) === man)?.move, man).toBe("POWER");
+      }
+    }
+  });
+
+  it("a twist's penetrator is THROUGH, so he is not registered at his BEATEN report (the label is asked with the report counted)", () => {
+    let penetratorBeaten = 0;
+    for (let i = 0; i < BULL_SEEDS; i++) {
+      const { state, calls } = stuntOnDlB();
+      const { play, pushes } = playLooked(state, calls, `l-stunt-${i}`);
+      expect(pushes.map(([r]) => r), `l-stunt-${i}`).not.toContain("dl-b");
+      if (firstBeaten(play).has("dl-b")) penetratorBeaten += 1;
+    }
+    expect(penetratorBeaten).toBeGreaterThan(10);
+  });
+
+  it("a PUSH-registered man gets no look before his registration and no registering look: his first record in sight is the registration (no pocket_sense on his registration tick or earlier)", () => {
+    let checked = 0;
+    for (let i = 0; i < BULL_SEEDS; i++) {
+      const { state, calls } = buildBullRushScenario();
+      const { play, pushes } = playLooked(state, calls, `l-nolook-${i}`);
+      for (const [man, tick] of pushes) {
+        const own = checksOf(play.stream, "pocket_sense").filter((e) => e.event.type === "CHECK" && String(e.event.payload.actors[1]) === man && tickOfEnvelope(e) <= tick);
+        expect(own, `${man} l-nolook-${i}`).toEqual([]);
+        checked += 1;
+      }
+    }
+    expect(checked).toBeGreaterThan(15);
+  });
+
+  it("his alarm falls on the first status tick after the registration (report tick plus one step), the :feel CHECK is drawn at the registration with no rollRef", () => {
+    let alarms = 0;
+    let feels = 0;
+    for (let i = 0; i < BULL_SEEDS; i++) {
+      const { state, calls } = buildBullRushScenario();
+      const { play, pushes } = playLooked(state, calls, `l-alarm-${i}`, JF1L_TUNABLES);
+      const feelChecks = checksOf(play.stream, "pocket_feel");
+      for (const [man, tick] of pushes) {
+        const feel = feelChecks.filter((e) => e.event.type === "CHECK" && String(e.event.payload.actors[1]) === man);
+        // One :feel a man a play (his first miss only), here at the registration, with no look to name.
+        expect(feel.length, `${man} l-alarm-${i}`).toBe(1);
+        const check = feel[0]!.event;
+        if (check.type !== "CHECK") throw new Error("not a check");
+        expect(tickOfEnvelope(feel[0]!), man).toBe(tick);
+        expect(check.payload.rollRef, man).toBeUndefined();
+        expect(check.payload.roll?.rngLabel.endsWith(`/sight/t${tick.toFixed(1)}/${man}:feel`), `${check.payload.roll?.rngLabel}`).toBe(true);
+        feels += 1;
+        const alarm = play.stream.filter((e) => e.event.type === "CHECK" && e.event.payload.checkKind === "pocket_movement" && (e.event.payload.roll?.rngLabel ?? "").endsWith(`:${"alarm"}`) && (e.event.payload.roll?.rngLabel ?? "").includes(`/${man}:alarm`));
+        for (const a of alarm) {
+          expect(tickOfEnvelope(a), `${man} l-alarm-${i}`).toBeCloseTo(tick + 0.5, 9);
+          alarms += 1;
+        }
+      }
+    }
+    expect(feels).toBeGreaterThan(15);
+    expect(alarms).toBeGreaterThan(5);
+  });
+
+  it("determinism on shape L: the same seed gives the same stream, the same registrations and the same records", () => {
+    for (const [fixture, build] of PASS_FIXTURES) {
+      for (let i = 0; i < 6; i++) {
+        const a = build();
+        const b = build();
+        const seed = `l-again-${fixture}-${i}`;
+        const first = playLooked(a.state, a.calls, seed, JF1L_TUNABLES);
+        const second = playLooked(b.state, b.calls, seed, JF1L_TUNABLES);
+        expect(JSON.stringify(second.play.events), seed).toBe(JSON.stringify(first.play.events));
+        expect(JSON.stringify(second.play.records), seed).toBe(JSON.stringify(first.play.records));
+        expect(second.pushes, seed).toEqual(first.pushes);
+      }
+    }
   });
 });
