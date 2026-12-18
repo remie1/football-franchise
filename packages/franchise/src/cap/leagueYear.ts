@@ -27,7 +27,7 @@ import {
   type SeasonState, type StaffState, type Team, type TeamId,
 } from "@ff/contracts";
 import { isDay, type DayStep, type DayStepContext, type LeaguePeople } from "../season/people.js";
-import { POSITION_VALUE, STARTERS, WANTED, needAt, type Rate } from "../draft/board.js";
+import { STARTERS, WANTED, needAt, type Rate } from "../draft/board.js";
 import { seasonsIn } from "../draft/cutdown.js";
 import { marketError } from "./grades.js";
 import { DRAFT_DAYS } from "../draft/steps.js";
@@ -43,6 +43,18 @@ import { seatFuture, type SeatOptions } from "./seatFuture.js";
 import { askingPrice, lastPays, lowestPrice, offerWorth, takesMinimum, type LowestPrice, type MarketWindow } from "./negotiation.js";
 import { floorShortfall, planWithFloor, teamCapPlan, type CapPlan } from "./leaning.js";
 import { barredAt, outAtCamp, type MedicalRead } from "./medicalRead.js";
+
+/**
+ * What a man at each position is worth when a team over the cap picks whom to cut: the draft board's
+ * position values as they stood before ADR-086 §15 re-fitted the board's on each position's scale.
+ * Kept here, on the plain overall, so the draft's re-fit moves no cut; the cap thread may take up
+ * the scaled values.
+ */
+const CUT_WORTH: Readonly<Record<Position, number>> = {
+  QB: 1.3, DE: 1.15, OLB: 1.1, LT: 1.12, CB: 1.08, WR: 1.05, DT: 1.0, RT: 1.0, NT: 0.9,
+  TE: 0.95, FS: 0.95, SS: 0.92, LG: 0.93, RG: 0.93, C: 0.95, MLB: 0.9, ILB: 0.88,
+  RB: 0.85, FB: 0.55, K: 0.5, P: 0.45, LS: 0.35,
+};
 
 export type CapForSeason = (season: number) => number;
 
@@ -998,7 +1010,7 @@ function getUnderCap(
       .filter((x): x is { c: PlayerContract; i: number; p: PlayerState } => x.p !== undefined && spare(x.p, at))
       .map(({ c, i, p }) => {
         const r = releasePlayer(c, ctx.day);
-        return { i, p, r, saves: saving(c, r), worth: Math.max(1, grade(p) - 40) * POSITION_VALUE[p.bio.position] };
+        return { i, p, r, saves: saving(c, r), worth: Math.max(1, grade(p) - 40) * CUT_WORTH[p.bio.position] };
       }).filter((x) => x.saves > 0).sort((a, b) => b.saves / b.worth - a.saves / a.worth);
     const cut = candidates[0];
     if (!cut) break;

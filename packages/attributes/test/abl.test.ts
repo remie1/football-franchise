@@ -67,7 +67,7 @@ const klass = generateDraftClass({ seed: "w", draft: 2027 });
  */
 const OLD_BASE_RATINGS = {
   league: "8f81e54de49979434c49fae5899e489a2c591af18d795b2bbb8484465dd4ce6e",
-  draftClass: "9ea55cde67a2d2e2bae17cfe795700fda46f18a8aa5ee9c450e49fa57787e998",
+  draftClass: "29e26275cf2fc18691c8003e1e14b53381a62c168713977d9e3526840edbba61",
 } as const;
 
 /** `othersHash` of the same league on the base tree (MEASURED at fa9f181), by option. */
@@ -86,9 +86,9 @@ const OLD_BASE_INSIDE_REST = {
 
 /** The draft class `w` (2027) with its stored `overall` taken off, on the base tree (MEASURED at fa9f181). */
 const OLD_BASE_CLASS_BUT_OVERALL = {
-  off: "1d41aab0e699ce9cff692d49119e75fc35d78a78e1dfee9d0d55128c833d8865",
-  growth: "8c4d2fecea006f6711a12b94ad247b93d6fed249795b37e9e5bb0246cad4cf15",
-  ability: "c09318a8c691013864019847432782db3701b0a1cdacb8d0d28af8d48c8f364a",
+  off: "8170f112809516ecba9a95b671d2514dffa91f6fcd7ff5516ac288206264828a",
+  growth: "b21026edb5102639678200e3bff0cfac0f5c62c8eb64bced48c6a01549b68db0",
+  ability: "c3bedcf21c824d8d27cca001d915d879c3fec2d22923fd16dfb1af2589d33a08",
 } as const;
 
 /**
@@ -97,12 +97,13 @@ const OLD_BASE_CLASS_BUT_OVERALL = {
  * `pocketFeel` off every player gives the old value (`pin`).
  * ADR-086 §14: the class pins here (new and OLD_) were re-recorded once more: a name that clashes is drawn
  * again on its own fork, so a renamed man keeps the age his stream gives with no clash (ratings, positions,
- * growth unchanged; draftClass.test.ts checks it).
+ * growth unchanged; draftClass.test.ts checks it). ADR-086 §15: and again, new and OLD_, for the class position
+ * mix (`CLASS_MIX`): a prospect may now draw another position.
  */
-const BASE_RATINGS = { league: "4a16b2048ce6c95ce7d03d6de455e2cda5a3848a672114a7ac2f9e988c4276fd", draftClass: "39a1925cecd9d64502e71606b8361766502a77c0661231e583df187449e4c5fd" } as const;
+const BASE_RATINGS = { league: "4a16b2048ce6c95ce7d03d6de455e2cda5a3848a672114a7ac2f9e988c4276fd", draftClass: "9bca2573d11d64db8fefe63489cf63be107e2e339f0803df96e1a69c43d9b992" } as const;
 const BASE_OTHERS = { off: "d7af00623afcbf94ddc1083264425de60d5a4a04992a728ffdbd27f32f4dea8e", growth: "aa2e9d1be6eb644cea098800fbdfbc7b9718f14e81f2d75ae790663e8848e31b", ability: "fa9479da4ad4e0042f3bee29a91a5a8509b7a2368bf154f402ef8eee5b6aac6e" } as const;
 const BASE_INSIDE_REST = { off: "25e2b23f4835844e116de2c3d9c797aef3c67f6ec59a6bc98fa8b2802d95e682", growth: "f54374747b0831a89cb2768dc18fe33eb1d7571591f5d1cd5b345d8f56ab8d01", ability: "51e2d0a67c3cd7db88634fe1cbf90eb5fdb18291bdc94d5fd7bfa20beadfcba8" } as const;
-const BASE_CLASS_BUT_OVERALL = { off: "1c4eb570cda5e171950d01b7becefcff6b6c2f752733a0323d13442a775f2323", growth: "ab6492542fdcba83952590a3fc966985e0d3b4b37fe1db38e61d166e489cab57", ability: "6114e7847b6d67ff21995d7352770a658ac02f6546437d54c786dfeaea3229dd" } as const;
+const BASE_CLASS_BUT_OVERALL = { off: "2afa873fc704ae9386454217bb7e3ed7be6d4ad6b4da2aea52bb2315eb619d80", growth: "daeb60f3f0840f61f418515e515fae0a0113f140b6b0866c187fd92911eda7aa", ability: "9fba0d67ffd34ae00d5549e96b253bbb8e65fe54d2752233a6cc164b10d4d141" } as const;
 
 const OPTIONS = [
   ["off", {}],

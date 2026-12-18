@@ -1,6 +1,6 @@
 {
   "seed": "draft-check",
-  "league": "packages/attributes/leagues/standin-2026-10-23.json",
+  "league": "../attributes/leagues/standin-2026-10-23.json",
   "nfl": {
     "roundOneShare": {
       "QB": 0.105,
@@ -8,9 +8,9 @@
       "WR": 0.135,
       "TE": 0.025,
       "OL": 0.2,
-      "EDGE": 0.137,
+      "EDGE": 0.146,
       "IDL": 0.103,
-      "LB": 0.081,
+      "LB": 0.072,
       "DB": 0.175,
       "ST": 0
     },
@@ -29,143 +29,143 @@
   },
   "drafts": 20,
   "roundOneShare": {
-    "QB": 0.0828125,
-    "RB": 0.021875,
-    "WR": 0.1625,
-    "TE": 0.00625,
-    "OL": 0.1890625,
-    "EDGE": 0.1625,
-    "IDL": 0.0921875,
-    "LB": 0.028125,
-    "DB": 0.2546875,
+    "QB": 0.0984375,
+    "RB": 0.0625,
+    "WR": 0.1375,
+    "TE": 0.0328125,
+    "OL": 0.1859375,
+    "EDGE": 0.1515625,
+    "IDL": 0.071875,
+    "LB": 0.071875,
+    "DB": 0.1875,
     "ST": 0
   },
   "starterRate": {
-    "1": 0.6810897435897436,
-    "2": 0.49005424954792043,
-    "3": 0.33584229390681003,
-    "4-7": 0.17050398839738942
+    "1": 0.5167963560447902,
+    "2": 0.23038973852984707,
+    "3": 0.11451398135818908,
+    "4-7": 0.05150529738802056
   },
   "everStarter": {
-    "1": 0.8033088235294118,
-    "2": 0.6378676470588235,
-    "3": 0.47549909255898365,
-    "4-7": 0.24654979485266693
+    "1": 0.6911764705882353,
+    "2": 0.37683823529411764,
+    "3": 0.23089700996677742,
+    "4-7": 0.06844106463878327
   },
   "perYear": [
     {
       "draft": 2027,
       "compPicks": 0,
       "compClubs": 0,
-      "waiverClaims": 2
+      "waiverClaims": 1
     },
     {
       "draft": 2028,
       "compPicks": 32,
-      "compClubs": 20,
-      "waiverClaims": 28
+      "compClubs": 14,
+      "waiverClaims": 59
     },
     {
       "draft": 2029,
       "compPicks": 32,
-      "compClubs": 22,
-      "waiverClaims": 52
+      "compClubs": 13,
+      "waiverClaims": 57
     },
     {
       "draft": 2030,
       "compPicks": 32,
-      "compClubs": 23,
-      "waiverClaims": 54
+      "compClubs": 14,
+      "waiverClaims": 37
     },
     {
       "draft": 2031,
       "compPicks": 32,
-      "compClubs": 20,
-      "waiverClaims": 42
+      "compClubs": 14,
+      "waiverClaims": 33
     },
     {
       "draft": 2032,
       "compPicks": 32,
-      "compClubs": 23,
-      "waiverClaims": 28
+      "compClubs": 14,
+      "waiverClaims": 18
     },
     {
       "draft": 2033,
       "compPicks": 32,
-      "compClubs": 22,
-      "waiverClaims": 40
+      "compClubs": 17,
+      "waiverClaims": 15
     },
     {
       "draft": 2034,
       "compPicks": 32,
-      "compClubs": 22,
-      "waiverClaims": 32
+      "compClubs": 15,
+      "waiverClaims": 10
     },
     {
       "draft": 2035,
       "compPicks": 32,
-      "compClubs": 23,
-      "waiverClaims": 33
+      "compClubs": 15,
+      "waiverClaims": 7
     },
     {
       "draft": 2036,
       "compPicks": 32,
-      "compClubs": 24,
-      "waiverClaims": 37
+      "compClubs": 13,
+      "waiverClaims": 14
     },
     {
       "draft": 2037,
       "compPicks": 32,
-      "compClubs": 20,
-      "waiverClaims": 25
+      "compClubs": 16,
+      "waiverClaims": 8
     },
     {
       "draft": 2038,
       "compPicks": 32,
-      "compClubs": 21,
-      "waiverClaims": 34
+      "compClubs": 16,
+      "waiverClaims": 12
     },
     {
       "draft": 2039,
       "compPicks": 32,
-      "compClubs": 22,
-      "waiverClaims": 36
+      "compClubs": 15,
+      "waiverClaims": 11
     },
     {
       "draft": 2040,
       "compPicks": 32,
-      "compClubs": 20,
-      "waiverClaims": 25
+      "compClubs": 15,
+      "waiverClaims": 26
     },
     {
       "draft": 2041,
       "compPicks": 32,
-      "compClubs": 26,
-      "waiverClaims": 30
+      "compClubs": 15,
+      "waiverClaims": 12
     },
     {
       "draft": 2042,
       "compPicks": 32,
-      "compClubs": 20,
-      "waiverClaims": 35
+      "compClubs": 14,
+      "waiverClaims": 17
     },
     {
       "draft": 2043,
       "compPicks": 32,
-      "compClubs": 27,
-      "waiverClaims": 24
+      "compClubs": 15,
+      "waiverClaims": 15
     },
     {
       "draft": 2044,
       "compPicks": 32,
-      "compClubs": 28,
-      "waiverClaims": 31
+      "compClubs": 14,
+      "waiverClaims": 13
     },
     {
       "draft": 2045,
       "compPicks": 32,
-      "compClubs": 26,
-      "waiverClaims": 23
+      "compClubs": 22,
+      "waiverClaims": 19
     },
     {
       "draft": 2046,

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { createRng, SAVE_FORMAT_VERSION, type CalendarStamp, type SaveFile, type StaffMeeting } from "@ff/contracts";
+import { createRng, SAVE_FORMAT_VERSION, storylineId, type CalendarStamp, type SaveFile, type StaffMeeting } from "@ff/contracts";
 import {
   buildLeague, buildStaff, makeSave, readSave, runSeason, runStaffOffseason, seatRelationships, summariseSeason, SaveError,
   type GameResolver,
@@ -47,6 +47,21 @@ describe("makeSave / readSave (save and load L2)", () => {
     ] as CalendarStamp[]) expect(() => readSave(onDisk(saveOf(runSeason({ ...base, stopAfter: stop }))))).not.toThrow();
     expect(() => readSave(onDisk(saveOf(straight)))).not.toThrow();
     expect(() => readSave(makeSave({ league, calendar: { season: 2027, phase: "TRAINING_CAMP", week: 1, day: 1 }, season: null, createdBy: "test" }))).not.toThrow();
+  });
+
+  it("ADR-100 S1 and S2: keeps narrative's storylines and the league's past seasons, and a save without them has none", () => {
+    const team = league.teams[0]!.id;
+    const storyline = {
+      id: storylineId("COACH_HOT_SEAT/x/2027-REGULAR_SEASON-6"), template: "COACH_HOT_SEAT",
+      cast: { teams: [team], staff: [], players: [] }, stage: "hot", heat: 60, opened: week9, changed: week9,
+    };
+    const record = { season: 2026, champion: team, teams: [{ team, wins: 12, losses: 5, ties: 0, pointsFor: 400, pointsAgainst: 300, divisionRank: 1, playoffSeed: 2, playoffWins: 3 }] };
+    const kept = readSave(onDisk(makeSave({ league, calendar: half.calendar, season: half.state, createdBy: "test", storylines: [storyline], seasons: [record] }))).save;
+    expect(kept.world.narrativeState).toEqual({ storylines: [storyline] });
+    expect(kept.history.seasons).toEqual([record]);
+    const none = saveOf(half);
+    expect(none.world.narrativeState).toBeNull();
+    expect(none.history.seasons).toEqual([]);
   });
 
   it("records what played the games when told (E1), and reads saves without it", () => {

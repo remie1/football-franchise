@@ -36,7 +36,7 @@
 import {
   ATTRIBUTE_REGISTRY_V1, DEFAULT_LEAGUE_RULES, SAVE_FORMAT_VERSION, compareStamps, stampToString,
   type CalendarStamp, type DeadMoneyCharge, type FranchiseEventEnvelope, type LeagueRules, type PlayerContract, type PlayerState, type RelationshipView,
-  type SaveFile, type SeasonState, type StaffMeeting,
+  type SaveFile, type SeasonRecord, type SeasonState, type StaffMeeting, type StorylineState,
 } from "@ff/contracts";
 import type { StaffWorld } from "../staff/world.js";
 import { peopleFromSave } from "../draft/steps.js";
@@ -93,6 +93,10 @@ export interface MakeSaveInput {
   officiating?: SeasonOfficiating;
   /** ADR-095 step 6a: the talks with the user's team (`LeaguePeople.trades`), saved as X4's `world.trades`. */
   trades?: TradeBook;
+  /** ADR-100 S1: narrative's storylines, live and ended (the news desk's `storylines()`). Absent, none. */
+  storylines?: readonly StorylineState[];
+  /** ADR-100 S2: the league's finished seasons, oldest first. Absent, none. */
+  seasons?: readonly SeasonRecord[];
 }
 
 export function makeSave(input: MakeSaveInput): SaveFile {
@@ -129,10 +133,10 @@ export function makeSave(input: MakeSaveInput): SaveFile {
       season,
       ...(officiating ? { officiating: { crews: [...officiating.crews], assignments: [...officiating.assignments] } } : {}),
       ...(input.trades && !isEmptyBook(input.trades) ? { trades: bookForSave(input.trades) } : {}),
-      narrativeState: null,
+      narrativeState: input.storylines ? { storylines: [...input.storylines] } : null,
       fashion: null,
     },
-    history: { seasons: [], transactions: [] },
+    history: { seasons: [...(input.seasons ?? [])], transactions: [] },
     ...(input.playedWith ? { playedWith: input.playedWith } : {}),
   };
   // A save that would not load is a bug here, not a surprise later.
