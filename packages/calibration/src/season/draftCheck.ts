@@ -29,7 +29,10 @@ export const DRAFT_GROUPS: Readonly<Record<string, readonly Position[]>> = {
  * seasons in the league (`to` − draft year + 1).
  */
 export const NFL_DRAFT = {
-  roundOneShare: { QB: 0.105, RB: 0.04, WR: 0.135, TE: 0.025, OL: 0.2, EDGE: 0.137, IDL: 0.103, LB: 0.081, DB: 0.175, ST: 0 } as Record<string, number>,
+  // ADR-086 §15: the table's LB, ILB and OLB picks split by career sacks a game (above 0.26 a pass
+  // rusher, CHOSEN; under 16 games, by the label): EDGE 14.6% and LB 7.2% in place of the labels'
+  // 13.7% and 8.1%.
+  roundOneShare: { QB: 0.105, RB: 0.04, WR: 0.135, TE: 0.025, OL: 0.2, EDGE: 0.146, IDL: 0.103, LB: 0.072, DB: 0.175, ST: 0 } as Record<string, number>,
   starterRate: { "1": 0.635, "2": 0.512, "3": 0.41, "4-7": 0.239 } as Record<string, number>,
   everStarter: { "1": 0.933, "2": 0.802, "3": 0.653, "4-7": 0.341 } as Record<string, number>,
 } as const;

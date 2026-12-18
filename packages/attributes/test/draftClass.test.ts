@@ -60,13 +60,14 @@ const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.lengt
  * overall of MLB and ILB prospects moved (ratings unchanged, abl.test.ts).
  */
 const OLD_MAIN = {
-  off: "a30cb2e292618cfd8ba5e9f33a00629925a994bda0b14791000641bd25fcad88",
-  on: "f8a8b74f877147c00d98e4a6cf17f9df4f85f373545ed9b1167228d510a0a314",
+  off: "cd7182c1c56bed0ee8be52a9d1a337a167782da0264cc640d5e85f1173c1cd8d",
+  on: "22d31e38882227d97a9d16c069ecdce78a613defda2187591754c16008dcfd08",
 } as const;
 
 /** ADR-089 P19: re-recorded with Pocket Feel in every rating map; `OLD_MAIN` is the pin before it, and `pin` strips to prove it. */
 // ADR-086 §14: MAIN and OLD_MAIN re-recorded once more (name clashes drawn on their own fork; the test at the end checks nothing else moved).
-const MAIN = { off: "227c77725c8519bcf8048cad565ea4f6aab04d8549621692fc05927b3cf59934", on: "c2477a0ebb48290f15eb267fa6f8e6b45b53c408589364aaf7fb211824c8d5ed" } as const;
+// ADR-086 §15: and again (a class drawn in the real draft's position mix, `CLASS_MIX`).
+const MAIN = { off: "c98e7fdc7fe31fd54eadcdf42895ae75963e45f795f97c217972b77f3cac2ecd", on: "c4e78f137f00ced7b35afc51c37d6fd9a2d702245d3b080f9e8b291d72e48ea9" } as const;
 
 /** A prospect with what aging "ability" adds or moves taken off: his age and his fade shifts. */
 function nonAge(p: PlayerState): unknown {
@@ -240,5 +241,24 @@ describe("ADR-086 §14: a class made early draws the same men", () => {
     const off = generateDraftClass({ seed: "early", draft: 2030 });
     const offUsed = generateDraftClass({ seed: "early", draft: 2030, usedNames: new Set(off.players.map((p) => p.bio.displayName)) });
     offUsed.players.forEach((p, i) => expect(p.bio.age).toBe(off.players[i]!.bio.age));
+  });
+});
+
+describe("ADR-086 §15: a class is drawn in the real draft's position mix", () => {
+  it("carries off-ball linebackers and pass rushers about as often as real drafts take them", () => {
+    const count = new Map<string, number>();
+    let n = 0;
+    for (let d = 2027; d < 2047; d++) {
+      for (const p of generateDraftClass({ seed: "mix", draft: d }).players) {
+        count.set(p.bio.position, (count.get(p.bio.position) ?? 0) + 1);
+        n++;
+      }
+    }
+    const share = (...ps: string[]) => ps.reduce((a, p) => a + (count.get(p) ?? 0), 0) / n;
+    expect(share("MLB", "ILB")).toBeGreaterThan(0.09);
+    expect(share("MLB", "ILB")).toBeLessThan(0.11);
+    expect(share("DE", "OLB")).toBeGreaterThan(0.08);
+    expect(share("DE", "OLB")).toBeLessThan(0.105);
+    expect(share("K", "P", "LS")).toBeGreaterThan(0.045);
   });
 });

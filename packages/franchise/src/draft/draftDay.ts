@@ -12,7 +12,7 @@
 import type { CalendarStamp, DraftPick, FranchiseEvent, LeagueRules, PlayerId, PlayerState, Team, TeamId } from "@ff/contracts";
 import type { LeaguePeople } from "../season/people.js";
 import { flatCap, release, signRookie, type CapForSeason } from "./money.js";
-import { WANTED, boardValue, buildBoard, choose, consensusBoard, needAt, type Board, type Rate } from "./board.js";
+import { WANTED, boardValue, buildBoard, choose, consensusBoard, draftNeedAt, positionScale, scaledRate, type Board, type Rate } from "./board.js";
 
 /** Undrafted signings a team makes at most, and the board value below which a prospect is not worth a spot. */
 export const UDFA = { perTeam: 20, minValue: 2 } as const;
@@ -73,7 +73,12 @@ export interface DraftDayResult {
 }
 
 export function runDraftDay(people: LeaguePeople, input: DraftDayInput): DraftDayResult {
-  const { draft, picks, seed, rules, rate } = input;
+  const { draft, picks, seed, rules } = input;
+  // Boards, needs and the scramble grade every man on his position's scale (ADR-086 §15); the trim
+  // past 90 below keeps the plain overall.
+  const plain = input.rate;
+  const rostered = new Set(people.teams.flatMap((t) => t.roster.map(String)));
+  const rate = scaledRate(plain, positionScale(people.players.filter((p) => rostered.has(String(p.bio.id))), plain));
   const cls = people.classes.find((c) => c.draft === draft);
   if (!cls) throw new Error(`runDraftDay: no class for ${draft}`);
   const inClass = new Set(cls.prospects.map(String));
@@ -153,7 +158,7 @@ export function runDraftDay(people: LeaguePeople, input: DraftDayInput): DraftDa
     for (const p of roster) count.set(p.bio.position, (count.get(p.bio.position) ?? 0) + 1);
     const weakest: PlayerState[] = [];
     for (const p of roster.filter((q) => !drafted.has(String(q.bio.id)))
-      .sort((a, b) => rate(a) - rate(b) || String(a.bio.id).localeCompare(String(b.bio.id)))) {
+      .sort((a, b) => plain(a) - plain(b) || String(a.bio.id).localeCompare(String(b.bio.id)))) {
       if (weakest.length >= over) break;
       if (count.get(p.bio.position)! <= WANTED[p.bio.position]) continue;
       count.set(p.bio.position, count.get(p.bio.position)! - 1);
@@ -182,7 +187,7 @@ export function runDraftDay(people: LeaguePeople, input: DraftDayInput): DraftDa
       const need = new Map<string, number>();
       let best: { p: PlayerState; v: number } | undefined;
       for (const p of available.values()) {
-        if (!need.has(p.bio.position)) need.set(p.bio.position, needAt(p.bio.position, roster, rate));
+        if (!need.has(p.bio.position)) need.set(p.bio.position, draftNeedAt(p.bio.position, roster, rate));
         const v = boardValue(board.get(p.bio.id)!, p.bio.position) + 3 * need.get(p.bio.position)!;
         if (!best || v > best.v) best = { p, v };
       }

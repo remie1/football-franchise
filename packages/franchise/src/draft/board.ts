@@ -23,11 +23,20 @@ export const BOARD_ERROR = { min: 2, span: 5 } as const;
 /** The public's error (media boards), for the consensus the drop-off reads. */
 export const CONSENSUS_ERROR = 4;
 
-/** What a position is worth, times the grade above replacement. */
+/**
+ * What a position is worth, times the grade above replacement, the grade on its position's scale
+ * (`positionScale`). FITTED 2026-12-18 (ADR-086 §15) so that round 1 takes each group as often as the
+ * real one did (2011-2024, nflverse `draft_picks.csv`; its linebackers split into pass rushers and
+ * off-ball men by career sacks a game): QB 10.5%, RB 4.0, WR 13.5, TE 2.5, OL 20.0, EDGE 14.6,
+ * IDL 10.3, LB 7.2, DB 17.5. Fitted over 8-season walks of the stand-in league (the draft
+ * check's walk, four seeds a round, 1,024 first-round picks; damped steps until every group sat
+ * within about a point of its mark); the specialists' values kept as CHOSEN. Before the scale, these partly made up
+ * for each position's own scale (QB was 1.3 over a QB overall that reads 5 points low).
+ */
 export const POSITION_VALUE: Readonly<Record<Position, number>> = {
-  QB: 1.3, DE: 1.15, OLB: 1.1, LT: 1.12, CB: 1.08, WR: 1.05, DT: 1.0, RT: 1.0, NT: 0.9,
-  TE: 0.95, FS: 0.95, SS: 0.92, LG: 0.93, RG: 0.93, C: 0.95, MLB: 0.9, ILB: 0.88,
-  RB: 0.85, FB: 0.55, K: 0.5, P: 0.45, LS: 0.35,
+  QB: 1.287, DE: 1.121, OLB: 1.07, LT: 1.234, CB: 1.124, WR: 1.173, DT: 1.065, RT: 1.095, NT: 0.964,
+  TE: 1.017, FS: 0.99, SS: 0.96, LG: 1.015, RG: 1.015, C: 1.035, MLB: 1.101, ILB: 1.063,
+  RB: 1.061, FB: 0.69, K: 0.5, P: 0.45, LS: 0.35,
 };
 /** Grade at which a player adds nothing over a street free agent. */
 export const REPLACEMENT_GRADE = 50;
@@ -92,16 +101,62 @@ export const boardValue = (grade: number, position: Position): number => (grade 
 
 /** How badly a team needs a position, 0..1, from its current players there. */
 export function needAt(position: Position, roster: readonly PlayerState[], rate: Rate): number {
-  const here = roster.filter((p) => p.bio.position === position).sort((a, b) => rate(b) - rate(a));
-  const starters = STARTERS[position];
+  return needOf(roster.filter((p) => p.bio.position === position), STARTERS[position], WANTED[position], rate);
+}
+
+/**
+ * Inside linebackers as the draft sees them (ADR-086 §15): one group, MLB and ILB, since a roster may
+ * list them either way (the stand-in league lists most as ILB: 3.2 a team against 0.6 MLB, COUNTED).
+ * The group starts and carries what the two positions do together in `STARTERS` and `WANTED`.
+ */
+export const INSIDE_LB = {
+  positions: ["MLB", "ILB"] as readonly Position[],
+  starters: STARTERS.MLB + STARTERS.ILB,
+  wanted: WANTED.MLB + WANTED.ILB,
+} as const;
+
+/** A team's need at a position for the draft: `needAt`, but inside linebackers as one group (`INSIDE_LB`). */
+export function draftNeedAt(position: Position, roster: readonly PlayerState[], rate: Rate): number {
+  if (!INSIDE_LB.positions.includes(position)) return needAt(position, roster, rate);
+  return needOf(roster.filter((p) => INSIDE_LB.positions.includes(p.bio.position)), INSIDE_LB.starters, INSIDE_LB.wanted, rate);
+}
+
+/**
+ * Each position's scale (ADR-086 §15): points added to an overall there so that the league's men at
+ * every position average the same. The overall is a different mix of ratings at each position, so the
+ * same talent reads several points apart (a class's tight ends average 54, its corners 59); a board
+ * that took overall points as equal everywhere passed over tight ends and linebackers. A team knows
+ * how the men at a position rate, so its board grades a prospect against them. Read off the men on
+ * rosters on draft day.
+ */
+export type PositionScale = Readonly<Partial<Record<Position, number>>>;
+
+export function positionScale(rostered: readonly PlayerState[], rate: Rate): PositionScale {
+  const sum = new Map<Position, [number, number]>();
+  for (const p of rostered) {
+    const s = sum.get(p.bio.position) ?? [0, 0];
+    s[0] += rate(p); s[1]++;
+    sum.set(p.bio.position, s);
+  }
+  if (sum.size === 0) return {};
+  const means = [...sum].map(([pos, [t, n]]) => [pos, t / n] as const);
+  const all = rostered.reduce((a, p) => a + rate(p), 0) / rostered.length;
+  return Object.fromEntries(means.map(([pos, m]) => [pos, all - m]));
+}
+
+/** `rate` on each position's scale. */
+export const scaledRate = (rate: Rate, scale: PositionScale): Rate => (p) => rate(p) + (scale[p.bio.position] ?? 0);
+
+function needOf(atSpot: readonly PlayerState[], starters: number, wanted: number, rate: Rate): number {
+  const here = [...atSpot].sort((a, b) => rate(b) - rate(a));
   let need = 0;
-  if (here.length < WANTED[position]) need += 0.3 * Math.min(1, (WANTED[position] - here.length) / Math.max(1, WANTED[position] - starters + 1));
+  if (here.length < wanted) need += 0.3 * Math.min(1, (wanted - here.length) / Math.max(1, wanted - starters + 1));
   if (starters > 0) {
     const weakest = here[starters - 1];
     need += weakest ? Math.max(0, (CHOICE.starterLevel - rate(weakest)) / 15) : 1;
     if (here.slice(0, starters).some((p) => p.bio.age >= CHOICE.oldAge)) need += 0.2;
   }
-  if (here.length > WANTED[position]) need -= 0.5;
+  if (here.length > wanted) need -= 0.5;
   return Math.max(0, Math.min(1, need));
 }
 
@@ -121,7 +176,7 @@ export function choose(input: ChooseInput): { player: PlayerState; score: number
   if (available.length === 0) throw new Error("choose: nobody left");
   const need = new Map<Position, number>();
   const needOf = (pos: Position) => {
-    if (!need.has(pos)) need.set(pos, needAt(pos, roster, rate));
+    if (!need.has(pos)) need.set(pos, draftNeedAt(pos, roster, rate));
     return need.get(pos)!;
   };
   // Who the others are likely to take before this team picks again: the consensus top `k`.
