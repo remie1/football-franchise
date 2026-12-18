@@ -14,10 +14,12 @@ import { buildLeague, buildStaff, runSeason, type SeasonRun } from "@ff/franchis
 import type { CapCheckInput } from "../src/season/capCheck.js";
 import {
   armInput, CAREER_FINGERPRINT_LEAVES_OUT, CAREER_SEED_SETS, careerCachePaths, careerFingerprint, CareerCheckStopped, CareerRecordVersionError, COACH_STYLE_LINEUPS,
-  CAREER_CHECK_VERSION, decodePeople, decodeState, encodePeople, encodeState, gradedAging, listCareerBuilds, peopleDifference, readCareerRecords,
+  CAREER_CHECK_VERSION, decodePeople, decodeState, encodePeople, encodeState, gradedAging, gradedMoney, listCareerBuilds, peopleDifference, readCareerRecords,
   runCareerSeed, seedOf, stateDifference, withHeadCoachLineups, writeWhole,
 } from "../src/season/careerCheckRun.js";
 import { CAREER_ROWS_VERSION } from "../src/season/careerCheck.js";
+import { settleAging } from "../src/season/agingFlags.js";
+import { MONEY_RULES, withInjuryRecord } from "../src/season/moneyFlags.js";
 import type { SeasonPeople } from "../src/season/realSeason.js";
 import { readStandInFile } from "../src/season/standInLeague.js";
 
@@ -174,6 +176,19 @@ describe("the fingerprint", () => {
     // Both steps' options together (AB6's two with AB8's) are one more set of rules.
     const stacked = careerFingerprint({ ...base, aging: { ...sp, healingByAge: false, perContact: 0.002, retirement: "choice" } }).fingerprint;
     expect(new Set([fp, ability, ...others, spot, abilitySpot, ...tuned, choice, rules, stacked]).size).toBe(14);
+  });
+
+  it("covers the money and market options by name when they are not the default, and is unchanged at the defaults", () => {
+    const fp = careerFingerprint(base).fingerprint;
+    expect(careerFingerprint({ ...base, money: {} }).fingerprint).toBe(fp);
+    expect(careerFingerprint({ ...base, money: { marketPrices: "calendar" } }).fingerprint).toBe(fp);
+    const rules = careerFingerprint({ ...base, money: MONEY_RULES }).fingerprint;
+    expect(careerFingerprint({ ...base, money: { ...MONEY_RULES } }).fingerprint).toBe(rules);
+    const camp = careerFingerprint({ ...base, money: { campRead: true } }).fingerprint;
+    const more = careerFingerprint({ ...base, money: { ...MONEY_RULES, trades: true } }).fingerprint;
+    const ability = careerFingerprint({ ...base, aging: { aging: "ability" } }).fingerprint;
+    const both = careerFingerprint({ ...base, aging: { aging: "ability" }, money: MONEY_RULES }).fingerprint;
+    expect(new Set([fp, rules, camp, more, ability, both]).size).toBe(6);
   });
 
   it("leaves out only files the walk never reaches: the grader, the command, the real-NFL side", () => {
@@ -373,6 +388,32 @@ describe("the cache's files", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it("names each build's money options from its first finished record, and grades one set of them at a time", () => {
+    const dir = scratch();
+    try {
+      const plain = join(dir, "00000000000000c0"), rules = join(dir, "00000000000000c1"), odd = join(dir, "00000000000000c2");
+      for (const d of [plain, rules, odd]) mkdirSync(d);
+      const v = { version: CAREER_CHECK_VERSION, rows: { version: CAREER_ROWS_VERSION } };
+      writeFileSync(join(plain, "both-a-20.json"), JSON.stringify(v));
+      writeFileSync(join(rules, "both-a-20.json"), JSON.stringify({ ...v, money: MONEY_RULES }));
+      writeFileSync(join(odd, "both-a-20.json"), JSON.stringify({ ...v, money: { seatFuture: "far" } }));
+      const builds = listCareerBuilds(dir);
+      expect(builds.map((b) => b.money)).toEqual([undefined, "money", "unknown"]);
+      expect("money" in builds[0]!).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    const rec = (seed: string, money?: object) => ({ arm: "both" as const, seed, ...(money ? { money } : {}) });
+    expect(gradedMoney([rec("a"), rec("b")], {})).toEqual({});
+    expect(gradedMoney([rec("a", MONEY_RULES), rec("b", { ...MONEY_RULES })], MONEY_RULES)).toEqual(MONEY_RULES);
+    expect(() => gradedMoney([rec("a")], MONEY_RULES)).toThrow(/both-a was played under money options none \(the default\), not the money asked for/);
+    expect(() => gradedMoney([rec("a", MONEY_RULES)], {})).toThrow(/both-a was played under money options money, not the none \(the default\) asked for/);
+    // A --build grade with no money flags: the rows' own, one set.
+    expect(gradedMoney([rec("a", MONEY_RULES), rec("b", MONEY_RULES)], undefined)).toEqual(MONEY_RULES);
+    expect(gradedMoney([], undefined)).toEqual({});
+    expect(() => gradedMoney([rec("a"), rec("b", MONEY_RULES)], undefined)).toThrow(/the rows mix money options/);
   });
 
   it("marks a build gradable only when its first finished record has this build's check and rows versions", () => {
@@ -759,6 +800,50 @@ describe("one seed: the cache and the checkpoint (made-up seasons)", () => {
       const played = handed.length;
       expect(() => runCareerSeed({ ...opts, seed: "resume-slope-dev", arm: "development", aging: { durabilityPerPoint: 0.037 } })).toThrow(/the development arm has off/);
       expect(handed.length).toBe(played);
+    } finally {
+      hook.runSeason = undefined;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 300_000);
+
+  it("a seed played under money and market options hands them to each season, records them, keeps them in its checkpoint, carries on under them, and refuses others", () => {
+    const dir = scratch();
+    const handed: SeasonInput[] = [];
+    hook.runSeason = ((i: SeasonInput) => { handed.push(i); return madeUp(i); }) as never;
+    try {
+      // The AB9 tuning's set, as the command settles it: the GMs' record read names the injury record among the aging options.
+      const aging = settleAging(withInjuryRecord({ abilityRules: true }, MONEY_RULES));
+      expect(aging.keepInjuryRecord).toBe(true);
+      const opts = { file, league, seed: "resume-money", arm: "both" as const, seasons: 2, fingerprint: "0123456789abcdef", cacheDir: dir, aging };
+      const paths = careerCachePaths(dir, "both", "resume-money", 2);
+      expect(() => runCareerSeed({ ...opts, money: MONEY_RULES, stopAfter: 1 })).toThrow(CareerCheckStopped);
+      expect((JSON.parse(readFileSync(paths.checkpoint, "utf8")) as { money?: unknown }).money).toEqual(MONEY_RULES);
+      // The walk handed them to the season: the league year's, the draft's and the players' steps' parts.
+      expect(handed[0]!.leagueYear).toMatchObject({
+        marketPrices: "offers", priceList: "typical", veteranTape: true, asksFromBidders: true, medicalRead: { underContract: true },
+        seat: { future: "wide", cost: true, picks: true }, durability: "record",
+      });
+      expect(handed[0]!.draft).toMatchObject({ streetMarket: true, squadVeterans: true, injuredReserve: true, futuresAtSeasonEnd: true, campRead: { tape: true } });
+      expect(handed[0]!.players).toMatchObject({ development: true, injuries: true, keepInjuryRecord: true });
+      // Carrying on without them, or with others, is another set of rules.
+      expect(() => runCareerSeed(opts)).toThrow(/another set of money options/);
+      expect(() => runCareerSeed({ ...opts, money: { ...MONEY_RULES, trades: true } })).toThrow(/another set of money options/);
+      const resumed = runCareerSeed({ ...opts, money: MONEY_RULES });
+      expect(resumed.from).toBe("resumed");
+      expect(resumed.record.money).toEqual(MONEY_RULES);
+      expect(handed).toHaveLength(2);
+      expect(handed[1]!.leagueYear).toMatchObject({ marketPrices: "offers", durability: "record" });
+      expect(runCareerSeed({ ...opts, money: MONEY_RULES }).from).toBe("cache");
+      expect(() => runCareerSeed(opts)).toThrow(/other money options/);
+      // The GMs' record read with the record left out of the aging options, or on an arm with no injuries, is refused before anything is played.
+      expect(() => runCareerSeed({ ...opts, seed: "resume-money-norecord", aging: settleAging({ abilityRules: true }), money: MONEY_RULES })).toThrow(/add --keep-injury-record/);
+      expect(() => runCareerSeed({ ...opts, seed: "resume-money-dev", arm: "development", aging: {}, money: MONEY_RULES })).toThrow(/the development arm has off/);
+      expect(handed).toHaveLength(2);
+      // A default seed's record names none, and its seasons are handed none.
+      const plain = runCareerSeed({ ...opts, seed: "resume-money-plain", seasons: 1, aging: {} });
+      expect("money" in plain.record).toBe(false);
+      expect(handed.at(-1)!.leagueYear).not.toHaveProperty("marketPrices");
+      expect(handed.at(-1)!.draft).not.toHaveProperty("streetMarket");
     } finally {
       hook.runSeason = undefined;
       rmSync(dir, { recursive: true, force: true });
