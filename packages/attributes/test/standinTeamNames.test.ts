@@ -8,13 +8,15 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  REAL_CITY, serializeLeagueFile, STANDIN_NICKNAME, withTeamNames, withTeamNamesBefore_2026_10_31, type LeagueFileLike,
+  REAL_CITY, serializeLeagueFile, STANDIN_NICKNAME, withoutTeamColors, withTeamNames, withTeamNamesBefore_2026_10_31, type LeagueFileLike,
 } from "../src/importer/real/index.js";
 
 const FILE = join(__dirname, "..", "leagues", "standin-2026-10-23.json");
 const MANIFEST = join(__dirname, "..", "..", "..", "assets", "teams", "manifest.json");
-const text = readFileSync(FILE, "utf8");
-const file = JSON.parse(text) as LeagueFileLike;
+// ADR-099's colors and mark came after the names: read the file with them undone, so these pins hold.
+const committedText = readFileSync(FILE, "utf8");
+const file = withoutTeamColors(JSON.parse(committedText) as LeagueFileLike);
+const text = serializeLeagueFile(file);
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
 /** The committed file before the rename (main 9ef9e7d, after ADR-089 P19 A2 added Pocket Feel, with 2026-12-17's practice-squad deal refresh, ADR-088 R4), MEASURED. */
