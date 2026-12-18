@@ -22,6 +22,7 @@ import { DAYS_PER_WEEK } from "../calendar/clock.js";
 import { runStaffOffseason, type StaffOffseasonInput } from "./offseason.js";
 import { runMidseasonWeek } from "./midseason.js";
 import { weeklyStance } from "../winNow/stance.js";
+import { analyticShare, frontOfficeStyleOf } from "../trades/style.js";
 import { enterFormerPlayers, fromPlayer } from "./formerPlayers.js";
 import { summariseSeason } from "./summarise.js";
 import { seatOf } from "./world.js";
@@ -37,6 +38,13 @@ export interface StaffStepsConfig {
   readonly context?: RelationshipContext;
   /** ADR-094 §8 (Q10 a): the user's calls on his own GM (absent: he stays, and the computer fills an open chair). */
   readonly gm?: StaffOffseasonInput["gm"];
+  /**
+   * ADR-095 §3.3 (trades, step 7): each GM reads his team's chances as his front-office style leans, an
+   * analytic GM from the points margin and the schedule left (`marginChance`), a traditional one from
+   * the record. `runSeason` sets it when the trade market runs, the style being a trade trait. Absent,
+   * every GM reads the record, as before.
+   */
+  readonly honestOdds?: boolean;
 }
 
 /** Give a newly seated head coach his depth-chart leanings when the league's head coaches have them (ADR-087 C1). */
@@ -102,6 +110,7 @@ export function staffSteps(config: StaffStepsConfig = {}): DayStep[] {
           world: coaching.world, teams: people.teams, state: day.state, season: day.season, week: day.day.week,
           weeks: day.rules.weeksPerSeason, at: day.day, seed: day.seed, context: ctx,
           ...(coaching.relationships ? { views: coaching.relationships } : {}),
+          ...(config.honestOdds ? { marginRead: (gm: StaffState) => analyticShare(frontOfficeStyleOf(gm, day.seed)) } : {}),
         });
         if (r.events.length === 0) return undefined;
         return {

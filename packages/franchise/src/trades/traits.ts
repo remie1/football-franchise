@@ -4,11 +4,11 @@
  * Each trait is drawn by his id on its own fork (`trades/style.ts`, `trades/pickValue.ts`), from the
  * seed of the day that reads it. Within one season that seed never changes, but each season of a
  * many-season walk plays on a seed of its own, so a GM read only through the draw would take a new
- * front-office style, a new pick chart, a new future-pick dial and a new habit of leading with an
- * offer every season. The design has one permanent trait each. So the first time the market sees a
- * seated GM, he holds what he drew as open keys on his ratings (the way a president holds his cap
- * leaning), and every later read takes what he holds: the same draws on the day he is first seen, his
- * own from then on, wherever the carousel seats him.
+ * front-office style, a new pick chart, a new future-pick dial, a new habit of leading with an offer
+ * and a new fear of the unknown (`trades/habits.ts`) every season. The design has one permanent trait
+ * each. So the first time the market sees a seated GM, he holds what he drew as open keys on his
+ * ratings (the way a president holds his cap leaning), and every later read takes what he holds: the
+ * same draws on the day he is first seen, his own from then on, wherever the carousel seats him.
  *
  * The many-season check plays each seed twice (§3.3): with the styles as drawn, and again with every
  * style flipped (100 less the draw), so the same teams carry each style. A flipped GM's chart and dial
@@ -19,6 +19,7 @@ import type { StaffState } from "@ff/contracts";
 import { gmOf } from "../cap/ahead.js";
 import type { LeaguePeople } from "../season/people.js";
 import { winNowLean } from "../winNow/lean.js";
+import { RISK_AVERSION, riskAversionOf } from "./habits.js";
 import { FUTURE_PICK_DIAL, GM_CURVE_NAMES, PICK_CURVE, drawFuturePickDial, drawPickCurve } from "./pickValue.js";
 import { FRONT_OFFICE_STYLE, TRADE_STYLE, drawFrontOfficeStyle, tradeStyleOf } from "./style.js";
 
@@ -26,14 +27,14 @@ import { FRONT_OFFICE_STYLE, TRADE_STYLE, drawFrontOfficeStyle, tradeStyleOf } f
 export type StyleDraw = "drawn" | "flipped";
 
 /** The open keys a GM holds his trade traits under. */
-export const TRADE_TRAITS = [FRONT_OFFICE_STYLE, PICK_CURVE, FUTURE_PICK_DIAL, TRADE_STYLE] as const;
+export const TRADE_TRAITS = [FRONT_OFFICE_STYLE, PICK_CURVE, FUTURE_PICK_DIAL, TRADE_STYLE, RISK_AVERSION] as const;
 
 /** Does he hold every trade trait. */
 export const holdsTradeTraits = (s: Pick<StaffState, "attributes">): boolean => TRADE_TRAITS.every((k) => s.attributes[k] !== undefined);
 
 /**
  * A copy of him holding his trade traits: each one he holds is kept, each one he lacks is drawn as the
- * reads draw it (`frontOfficeStyleOf`, `pickCurveOf`, `futurePickDialOf`, `tradeStyleOf`), with his
+ * reads draw it (`frontOfficeStyleOf`, `pickCurveOf`, `futurePickDialOf`, `tradeStyleOf`, `riskAversionOf`), with his
  * style flipped when asked and he holds none yet. Himself when he holds them all.
  */
 export function withTradeTraits(s: StaffState, seed: string, styles: StyleDraw = "drawn"): StaffState {
@@ -44,7 +45,8 @@ export function withTradeTraits(s: StaffState, seed: string, styles: StyleDraw =
   const curve = a[PICK_CURVE] ?? GM_CURVE_NAMES.indexOf(drawPickCurve(s, seed, style));
   const dial = a[FUTURE_PICK_DIAL] ?? drawFuturePickDial(s, seed, winNowLean(s, seed), style);
   const leads = a[TRADE_STYLE] ?? tradeStyleOf(s, seed);
-  return { ...s, attributes: { ...a, [FRONT_OFFICE_STYLE]: style, [PICK_CURVE]: curve, [FUTURE_PICK_DIAL]: dial, [TRADE_STYLE]: leads } };
+  const risk = riskAversionOf(s, seed);
+  return { ...s, attributes: { ...a, [FRONT_OFFICE_STYLE]: style, [PICK_CURVE]: curve, [FUTURE_PICK_DIAL]: dial, [TRADE_STYLE]: leads, [RISK_AVERSION]: risk } };
 }
 
 /**

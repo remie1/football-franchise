@@ -26,7 +26,8 @@ import { tradeId, type DraftPick, type FranchiseEvent, type PlayerId, type Playe
 import { choose, consensusBoard, needAt, type Board, type Rate } from "../draft/board.js";
 import type { OnTheClock, OnTheClockTrade, OnTheClockView } from "../draft/draftDay.js";
 import type { LeaguePeople } from "../season/people.js";
-import { heldPicks, tradeSide, type TradeSide } from "./market.js";
+import { habitsReader, type GmHabits } from "./habits.js";
+import { heldPicks, TAKEN_FUTURE_DOUBT, tradeSide, type TradeSide } from "./market.js";
 import { gmPickValue, landingSpread } from "./pickValue.js";
 import { classMen, classReads, landingReads, type MakeClass } from "./reads.js";
 import type { UserSeat } from "./book.js";
@@ -117,15 +118,22 @@ export function draftDayTrades(config: DraftTradeConfig, seed: string, state: Se
   let buzzFor: unknown;
   const classRead = classReads(config.makeClass, config.rate);
   let landing: ReturnType<typeof landingReads> | undefined;
+  // Step 7: each GM's habits on the draft's day (his job pressure hurries his future-pick dial).
+  let habitsOf: ((gm: StaffState | undefined, team: TeamId) => GmHabits) | undefined;
 
   return (v: OnTheClockView): OnTheClockTrade | undefined => {
     if (buzzFor !== v.consensus) { buzz = draftBuzz(v.people, v.draft, config.rate, seed, v.consensus); buzzFor = v.consensus; }
     // Later drafts' picks land by each GM's read (step 5c): the season just played sets the next order.
     landing ??= landingReads(v.people, state, v.draft + 1, seed);
     const classOf = classRead(v.people, v.at, seed);
+    habitsOf ??= habitsReader({
+      at: v.at, ...(state ? { state } : {}), teamCount: v.people.teams.length, staff: v.people.staff ?? staff ?? [],
+      ...(v.people.coaching ? { staffContracts: v.people.coaching.world.contracts } : {}),
+      ...(v.people.coaching?.relationships ? { views: v.people.coaching.relationships } : {}), seed,
+    });
     const sideOf = (team: TeamId) => {
       let s = sides.get(team);
-      if (!s) { s = tradeSide(v.people.teams.find((t) => t.id === team)!, v.people.staff ?? staff, seed); sides.set(team, s); }
+      if (!s) { s = tradeSide(v.people.teams.find((t) => t.id === team)!, v.people.staff ?? staff, seed, habitsOf); sides.set(team, s); }
       return s;
     };
     const worth = (side: TradeSide, p: DraftPick): number => {
@@ -133,7 +141,7 @@ export function draftDayTrades(config: DraftTradeConfig, seed: string, state: Se
       const at = p.overall ?? landingSpread(landing!(side.gm)(p.originalTeam), yearsAhead, p.round);
       const classStrength = classOf(p.draft);
       return gmPickValue({
-        at, yearsAhead, curve: side.curve, dial: side.dial, style: side.style,
+        at, yearsAhead, curve: side.curve, dial: side.dial, style: side.style, pressure: side.habits.pressure,
         ...(side.team.direction ? { direction: side.team.direction } : {}), ...(classStrength ? { classStrength } : {}),
       });
     };
@@ -179,7 +187,9 @@ export function draftDayTrades(config: DraftTradeConfig, seed: string, state: Se
         ...heldPicks(team, v.people, [v.draft + 1, v.draft + 2], rounds),
       ];
       const offers: DraftPick[][] = [[theirs], ...extras.map((x) => [theirs, x])];
-      const priced = offers.map((o) => ({ o, cost: o.reduce((s, p) => s + worth(buyer, p), 0), get: o.reduce((s, p) => s + worth(seller, p), 0) }))
+      // The seller marks a later draft's pick down for each draft ahead (step 7, `TAKEN_FUTURE_DOUBT`).
+      const taken = (p: DraftPick) => worth(seller, p) * Math.pow(1 - TAKEN_FUTURE_DOUBT, Math.max(0, p.draft - v.draft));
+      const priced = offers.map((o) => ({ o, cost: o.reduce((s, p) => s + worth(buyer, p), 0), get: o.reduce((s, p) => s + taken(p), 0) }))
         .filter((x) => x.cost <= maxPay && x.get >= need)
         .sort((a, b) => a.cost - b.cost);
       const deal = priced[0];

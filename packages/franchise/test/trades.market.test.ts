@@ -185,3 +185,42 @@ describe("the computer market in a season's walk", () => {
     expect(off.events.some((e) => e.event.type.startsWith("TRADE_"))).toBe(false);
   });
 });
+
+describe("the depth a team keeps when it deals (step 7)", () => {
+  // ADR-095 step 7: a team dealt its line's depth away until a game could not field five; a lineup's group keeps a floor.
+  it("keeps its starters at the position and its group's floor of men able to play", async () => {
+    const { canSpare, GROUP_FLOOR } = await import("../src/trades/market.js");
+    expect(GROUP_FLOOR).toMatchObject({ OL: 7, DL: 7, LB: 5, DB: 8, WR: 5, QB: 2, RB: 3, TE: 2, K: 1 });
+    const line = (["LT", "LT", "LG", "LG", "C", "RG", "RG", "RT"] as Position[]).map((pos, i) => player(`ol${i}`, pos, 60, 25, 3, teamId("D1")));
+    expect(canSpare(line, "LG")).toBe(true); // eight, the floor seven
+    const hurt = { ...line[0]!, condition: { ...line[0]!.condition, injury: { kind: "x", weeksRemaining: 3, playable: false } } } as unknown as PlayerState;
+    expect(canSpare([hurt, ...line.slice(1)], "LG")).toBe(false); // seven able to play
+    expect(canSpare(line, "RT")).toBe(false); // his position's last man
+    // The user's own talks: a team already under the floor may still deal at another position's spare.
+    expect(canSpare(line.slice(0, 6), "LT", 1, false)).toBe(true);
+    expect(canSpare(line.slice(0, 7), "LT", 1, false)).toBe(false);
+  });
+});
+
+describe("player swaps (step 7)", () => {
+  // Real: 7.3 trades a year send a man each way (2016-25). A buying team may send one of its own men
+  // back; the test walk's few in-season deals make one now and then, so three seeds are pooled.
+  const walks = ["a", "c", "d"].map((seed) => run(seed).events.map((e) => e.event));
+  const swaps = walks.flatMap((evs) => evs.filter((e): e is Extract<FranchiseEvent, { type: "TRADE_EXECUTED" }> => {
+    if (e.type !== "TRADE_EXECUTED") return false;
+    const men = (e.payload.pieces ?? []).filter((p) => p.kind === "PLAYER");
+    return men.length >= 2 && new Set(men.map((m) => m.to)).size === 2;
+  }).map((e) => ({ e, evs })));
+  it("happen, and each man passes the physical of the team that gets him", () => {
+    expect(swaps.length).toBeGreaterThan(0);
+    for (const { e, evs } of swaps) {
+      for (const piece of e.payload.pieces!) {
+        if (piece.kind !== "PLAYER") continue;
+        const read = evs.find((x): x is Extract<FranchiseEvent, { type: "TRADE_PHYSICAL" }> =>
+          x.type === "TRADE_PHYSICAL" && x.payload.talk === e.payload.talk && String(x.payload.player) === String(piece.player));
+        expect(read?.payload.examiningTeam).toBe(piece.to);
+        expect(read?.payload.result).not.toBe("FAIL");
+      }
+    }
+  });
+});

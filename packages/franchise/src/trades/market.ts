@@ -14,22 +14,27 @@
  *
  * Draft-day trading and the quarterback ransom came in 5b (`trades/draftDay.ts`); class grades and
  * each GM's landing reads in 5c (`trades/reads.ts`); the user's talks in 6a (`trades/talks.ts`), which
- * reads this file's weighing and makes its deals with `executeDeal`. Still to come: player-for-player
- * deals between computer teams, and hot-seat pressure (0 here).
+ * reads this file's weighing and makes its deals with `executeDeal`. Step 7 reads each GM's habits
+ * off the league (`trades/habits.ts`: his fear of the unknown, his faith in his coaches, his job
+ * pressure, his strugglers and the raw men he thinks his coaches can fix) and his read of a man's own
+ * growth (§3.3, `styleRead`). Still to come: player-for-player deals between computer teams.
  *
  * Every size here not named REAL is CHOSEN, to be tuned at the many-season check (§10 step 7).
  */
 import {
-  compareStamps, tradeId, DEFAULT_LEAGUE_RULES,
+  compareStamps, createRng, tradeId, DEFAULT_LEAGUE_RULES,
   type CalendarStamp, type DeadMoneyCharge, type DraftPick, type FranchiseEvent, type LeagueRules, type PhysicalResult,
-  type PlayerContract, type PlayerId, type PlayerState, type Rng, type SeasonState, type StaffState, type Team, type TeamId,
+  type PlayerContract, type PlayerId, type PlayerState, type Position, type Rng, type SeasonState, type StaffState, type Team, type TeamId,
   type TradeDirection, type TradeId, type TradePiece, type TradeReason, type TradeTalkEndReason,
 } from "@ff/contracts";
 import { gmEvaluation, gmOf, type AheadView } from "../cap/ahead.js";
 import { teamGrade, adjustedCap, type CapForSeason } from "../cap/leagueYear.js";
 import { capNumber, proration, teamCapTotal, transactionYear } from "../cap/money.js";
-import { marketCurves, type PriceList } from "../cap/value.js";
-import { STARTERS, type Rate } from "../draft/board.js";
+import { marketCurves, valuePlayer, type PriceList } from "../cap/value.js";
+import { TAG_GROUP, TOP_51 } from "../cap/rules.js";
+import { helpOf } from "../cap/valueForMoney.js";
+import { STARTERS, WANTED, type Rate } from "../draft/board.js";
+import { isAvailable } from "../players/injuries.js";
 import { DRAFT_DAYS } from "../draft/steps.js";
 import { minimumSalary, rookieContract } from "../cap/signings.js";
 import { liveContract, release } from "../draft/money.js";
@@ -38,11 +43,12 @@ import { rating } from "../staff/ratings.js";
 import { currentJob } from "../staff/world.js";
 import { winNowLean } from "../winNow/lean.js";
 import { tradePlayer } from "./money.js";
-import { futurePickDialOf, gmPickValue, landingSpread, pickCurveOf, type GmCurve } from "./pickValue.js";
-import { biasFactor, toPickUnits } from "./playerValue.js";
+import { MIDDLE_HABITS, HABITS, habitsReader, rawNotProducingReader, type GmHabits } from "./habits.js";
+import { futurePickDialOf, gmPickValue, landingSpread, marketValue, pickCurveOf, type GmCurve } from "./pickValue.js";
+import { biasFactor, netSurplus, toPickUnits } from "./playerValue.js";
 import { frontOfficeStyleOf } from "./style.js";
 import type { StyleDraw } from "./traits.js";
-import { playerTradeValue, type TradeValueContext } from "./valueOf.js";
+import { seasonsAheadFor, type TradeValueContext } from "./valueOf.js";
 import { tradeableDrafts } from "./window.js";
 import { classReads, landingReads, type ClassStrength, type MakeClass } from "./reads.js";
 import { bookOf, callWeight, patienceOf, type UserSeat } from "./book.js";
@@ -110,9 +116,22 @@ const SHOP = { men: 5, partners: 4 } as const;
 const BUY = { partners: 4, men: 3 } as const;
 /** The offers and counters in a talk (the caller's offer, a counter, the caller's counter). */
 export const ROUNDS = 3;
-/** What share of his limit a payer offers in each of his turns, and what multiple of its need a receiver asks. CHOSEN. */
-const PAYER_STEPS = [0.7, 0.9, 1] as const;
+/**
+ * What share of his limit a payer offers in each round of the talk, and what multiple of its need a
+ * receiver asks. A payer who speaks first opens with the least a team takes, his latest pick in the
+ * next draft (`openingOffer`), and goes to his limit at his next turn. CHOSEN; step 7 found a buyer who
+ * opened at a share of what the man was worth to him (0.7 of it, then 0.4) paying many times the real
+ * prices: real men on deals under 4% of the cap went for a median seventh-round pick (2016-25), so the
+ * seller's need sets the price.
+ */
+const PAYER_STEPS = [0, 0.7, 1] as const;
 const RECEIVER_STEPS = [1.3, 1.1, 1] as const;
+/**
+ * Step 7: a later draft's pick taken in a trade is marked down by its taker for each draft past the
+ * next: the team giving it knows more of where it will land (CHOSEN; real trades of 2016-25 moved 81%
+ * of their picks in the next draft, 17% in the one after and 2% later).
+ */
+export const TAKEN_FUTURE_DOUBT = 0.3;
 /** How much a concern on the physical lowers the buyer's value of the man. CHOSEN. */
 export const CONCERN_DISCOUNT = 0.15;
 /** The chance a clean physical is used as a pretext to walk away from a deal (cold feet). CHOSEN, rare. */
@@ -120,24 +139,31 @@ export const COLD_FEET = 0.01;
 /** The most picks one side gives in a deal. CHOSEN (real deals: one to three). */
 const MOST_PICKS = 2;
 
-/** A team in a trade, with its GM's ways of weighing (style, pick chart, future-pick dial). */
+/** A team in a trade, with its GM's ways of weighing (style, pick chart, future-pick dial) and his habits today (step 7). */
 export interface TradeSide {
   team: Team;
   gm?: StaffState;
   style: number;
   curve: GmCurve;
   dial: number;
+  habits: GmHabits;
 }
 type Side = TradeSide;
 
-/** A team's side: its GM's style, chart and dial (a team with no GM seated weighs at the middle). */
-export function tradeSide(t: Team, staff: readonly StaffState[] | undefined, seed: string): TradeSide {
+/**
+ * A team's side: its GM's style, chart and dial, and his habits as `habitsOf` reads them today (absent,
+ * at their middles). A team with no GM seated weighs at the middle.
+ */
+export function tradeSide(
+  t: Team, staff: readonly StaffState[] | undefined, seed: string, habitsOf?: (gm: StaffState | undefined, team: TeamId) => GmHabits,
+): TradeSide {
   const gm = gmOf(t.id, staff);
   const style = gm ? frontOfficeStyleOf(gm, seed) : 50;
   return {
     team: t, ...(gm ? { gm } : {}), style,
     curve: gm ? pickCurveOf(gm, seed, style) : "EVEN_HANDED",
     dial: gm ? futurePickDialOf(gm, seed, winNowLean(gm, seed), style) : 1,
+    habits: habitsOf ? habitsOf(gm, t.id) : MIDDLE_HABITS,
   };
 }
 
@@ -168,6 +194,10 @@ export interface MarketContext {
   landing: (gm: StaffState | undefined) => (team: TeamId) => number;
   /** Each tradeable draft's public class grade (step 5c), or undefined for an average class. */
   classOf: (draft: number) => ClassStrength | undefined;
+  /** Step 7: who reads as raw tools with poor play today (`trades/habits.ts`); absent, no one. */
+  rawNotProducing?: (p: PlayerState) => boolean;
+  /** Step 7: each team's street alternative at a position today (`streetAlternative`), read once. */
+  street?: Map<string, number>;
   /** Step 6a: the user's seat, when a human runs a team. */
   user?: UserSeat;
   /** After the league changed: read it afresh (players, sides, the view ahead). */
@@ -236,7 +266,12 @@ function arrivedIn(p: PlayerState, team: TeamId, contracts: readonly PlayerContr
   return Math.min(...mine.map((c) => Math.min(...c.years.map((y) => y.season))));
 }
 
-/** One team's net surplus for a man, in pick units, with its stance and its GM's biases. */
+/**
+ * One team's net surplus for a man, in pick units, with its stance and its GM's biases and habits
+ * (§3.2): what he spent on a man he brought in (his deal, or the pick he made him with), a struggler
+ * he paid to play, a proven veteran under job pressure, an outside man's unknowns and the raw outside
+ * man his coaches could fix. His read of the man's own growth leans by his style (§3.3, `styleRead`).
+ */
 export function valueTo(side: Side, p: PlayerState, c: Ctx, own: boolean): number {
   const season = transactionYear(c.at);
   const team = side.team.id;
@@ -246,6 +281,8 @@ export function valueTo(side: Side, p: PlayerState, c: Ctx, own: boolean): numbe
     .filter((x): x is PlayerState => x !== undefined && String(x.bio.id) !== String(p.bio.id) && x.bio.position === p.bio.position);
   const better = atPosition.filter((x) => rate(x) > grade).length;
   const backup = better >= Math.max(1, STARTERS[p.bio.position]);
+  const seasons = seasonsAheadFor(team, p, c.value, backup, { style: side.style, own });
+  const habits = side.habits;
   let bias: number;
   if (own) {
     const came = arrivedIn(p, team, c.people.contracts ?? []);
@@ -254,19 +291,29 @@ export function valueTo(side: Side, p: PlayerState, c: Ctx, own: boolean): numbe
     const broughtIn = came !== undefined && hired !== undefined && came >= hired;
     const deal = liveContract(c.people.contracts ?? [], p.bio.id, c.at);
     const apy = deal && deal.years.length > 0 ? deal.years.reduce((x, y) => x + capNumber(y), 0) / deal.years.length : 0;
-    const spent = Math.min(1, apy / (0.1 * c.cap));
+    // A man he drafted: his first season with the team is his draft's.
+    const draft = p.bio.draft;
+    const pick = broughtIn && typeof draft === "object" && draft.year === came ? marketValue(draft.pick) : 0;
+    const spent = Math.min(1, Math.max(apy / (0.1 * c.cap), pick));
     const proven = came !== undefined && season - came >= 4 && !backup;
+    const now = seasons[0];
+    const struggling = spent >= HABITS.invested && now !== undefined && now.help < now.cost;
     bias = biasFactor({
-      own: true, broughtIn, spent, proven, style: side.style,
+      own: true, broughtIn, spent, proven, struggling, style: side.style,
+      faithInStaff: habits.faithInStaff, pressure: habits.pressure,
       ...(!broughtIn && job !== undefined ? { seasonsSinceHire: job } : {}),
     });
   } else {
-    bias = biasFactor({ own: false, style: side.style });
+    bias = biasFactor({
+      own: false, style: side.style, riskAversion: habits.riskAversion, faithInStaff: habits.faithInStaff,
+      rawNotProducing: c.rawNotProducing?.(p) ?? false,
+    });
   }
-  const dollars = playerTradeValue(team, p, c.value, {
+  const dollars = netSurplus({
+    seasons,
     ...(side.team.stance ? { stance: side.team.stance } : {}),
     franchiseQb: c.franchiseQbs.has(String(p.bio.id)),
-    bias, backup,
+    bias,
   });
   return toPickUnits(dollars, c.cap);
 }
@@ -284,27 +331,130 @@ export function pickWorth(side: Side, p: DraftPick, c: Ctx): number {
   const at = p.overall ?? landingSpread(c.landing(side.gm)(p.originalTeam), yearsAhead, p.round);
   const classStrength = c.classOf(p.draft);
   return gmPickValue({
-    at, yearsAhead, curve: side.curve, dial: side.dial, style: side.style,
+    at, yearsAhead, curve: side.curve, dial: side.dial, style: side.style, pressure: side.habits.pressure,
     ...(side.team.direction ? { direction: side.team.direction } : {}),
     ...(classStrength ? { classStrength } : {}),
   });
 }
 
-interface Package { picks: DraftPick[]; payerCost: number; receiverWorth: number }
+/**
+ * Step 7: a pick's value on the open market, as the league reads it: where the league reckons it lands,
+ * priced by an even-handed GM in the middle of the styles with the real markdown a year (dial 1, no
+ * hurry, no course tilt). A payer reckons by it what his picks give the other side, and a receiver asks
+ * for the picks that cost the other side least by it (`negotiate`).
+ */
+export function publicWorth(p: DraftPick, c: Ctx): number {
+  const yearsAhead = Math.max(0, p.draft - c.drafts[0]!);
+  const at = p.overall ?? landingSpread(c.landing(undefined)(p.originalTeam), yearsAhead, p.round);
+  return gmPickValue({ at, yearsAhead, curve: "EVEN_HANDED", dial: 1, style: 50 });
+}
 
-/** Every package of one or two of the payer's picks, priced by both sides. */
-function packages(payer: Side, receiver: Side, c: Ctx): Package[] {
+/** A pick's worth to the GM who would take it: his worth of it, less `TAKEN_FUTURE_DOUBT` for each draft past the next. */
+export function pickTaken(side: Side, p: DraftPick, c: Ctx): number {
+  return pickWorth(side, p, c) * Math.pow(1 - TAKEN_FUTURE_DOUBT, Math.max(0, p.draft - c.drafts[0]!));
+}
+
+/**
+ * Step 7: the least a team takes in a deal: the next draft's last-round pick, on its own chart. No team
+ * gives a man away, or takes one on, for nothing (CHOSEN; before, the least was nothing, and a later
+ * draft's seventh-round pick was the market's small change).
+ */
+export function leastAsk(receiver: Side, c: Ctx): number {
+  const round = c.rules.draft?.rounds ?? 7;
+  return pickWorth(receiver, { draft: c.drafts[0]!, round, originalTeam: receiver.team.id, owner: receiver.team.id, kind: "REGULAR" }, c);
+}
+
+/**
+ * Step 7: what the street offers a buyer instead of a trade (his outside option): the best free agent
+ * at the man's position by the buyer's own eyes, signed at the market's price for him, his help less
+ * his pay for what is left of this season, in pick units; 0 when none helps for his pay. Read once a
+ * team and position a day.
+ */
+export function streetAlternative(side: Side, position: Position, c: Ctx): number {
+  const key = `${String(side.team.id)}|${position}`;
+  const had = c.street?.get(key);
+  if (had !== undefined) return had;
+  const rate = c.value.rateFor(side.team.id);
+  const here = side.team.roster.map((id) => c.byId.get(String(id)))
+    .filter((x): x is PlayerState => x !== undefined && x.bio.position === position).map(rate);
+  const curve = c.value.curves.get(TAG_GROUP[position]);
+  const season = transactionYear(c.at);
+  const weeks = c.rules.weeksPerSeason;
+  const left = c.at.phase === "REGULAR_SEASON" ? Math.max(0, weeks - c.at.week + 1) / weeks : 1;
+  let best = 0;
+  for (const id of c.people.freeAgents) {
+    const p = c.byId.get(String(id));
+    if (!p || p.bio.position !== position || p.bio.draft === "PROSPECT" || !isAvailable(p)) continue;
+    const grade = rate(p);
+    const pay = valuePlayer(p, grade, c.value.curves, minimumSalary(season, p.bio.creditedSeasons ?? 0)).apy;
+    best = Math.max(best, (helpOf({ position, here, grade, curve }) - pay) * left);
+  }
+  const units = toPickUnits(best, c.cap);
+  (c.street ??= new Map()).set(key, units);
+  return units;
+}
+
+interface Package {
+  picks: DraftPick[];
+  men?: PlayerState[];
+  payerCost: number;
+  receiverWorth: number;
+  /** What the package gives by the open market's read (step 7): its picks' `publicWorth`, and a swap's man at his worth to the receiver. */
+  open: number;
+  /** A swap's man: his worth to the receiver (step 7). */
+  menWorth?: number;
+}
+
+/** A man a buying payer could send in place of picks: his keep value to the payer and his worth to the receiver, in pick units. */
+interface SwapMan { man: PlayerState; cost: number; worth: number }
+
+/**
+ * Every package of one or two of the payer's picks, priced by both sides; with `swaps` (step 7), also
+ * each of those men alone or with one pick (a player swap: each side sends a man).
+ */
+function packages(payer: Side, receiver: Side, c: Ctx, swaps: readonly SwapMan[] = []): Package[] {
   const held = heldPicks(payer.team.id, c.people, c.drafts, c.rules.draft?.rounds ?? 7);
-  const priced = held.map((pick) => ({ pick, cost: pickWorth(payer, pick, c), worth: pickWorth(receiver, pick, c) }));
-  const out: Package[] = priced.map((x) => ({ picks: [x.pick], payerCost: x.cost, receiverWorth: x.worth }));
+  const priced = held.map((pick) => ({ pick, cost: pickWorth(payer, pick, c), worth: pickTaken(receiver, pick, c), open: publicWorth(pick, c) }));
+  const out: Package[] = priced.map((x) => ({ picks: [x.pick], payerCost: x.cost, receiverWorth: x.worth, open: x.open }));
   if (MOST_PICKS >= 2) {
     for (let i = 0; i < priced.length; i++) {
       for (let j = i + 1; j < priced.length; j++) {
-        out.push({ picks: [priced[i]!.pick, priced[j]!.pick], payerCost: priced[i]!.cost + priced[j]!.cost, receiverWorth: priced[i]!.worth + priced[j]!.worth });
+        const a = priced[i]!, b = priced[j]!;
+        out.push({ picks: [a.pick, b.pick], payerCost: a.cost + b.cost, receiverWorth: a.worth + b.worth, open: a.open + b.open });
       }
     }
   }
+  for (const m of swaps) {
+    const man = { men: [m.man], menWorth: m.worth };
+    out.push({ picks: [], ...man, payerCost: m.cost, receiverWorth: m.worth, open: m.worth });
+    for (const x of priced) out.push({ picks: [x.pick], ...man, payerCost: m.cost + x.cost, receiverWorth: m.worth + x.worth, open: m.worth + x.open });
+  }
   return out.sort((a, b) => a.payerCost - b.payerCost);
+}
+
+/** Step 7: how many of his own men a buying team weighs sending back in a talk (a player swap). CHOSEN. */
+export const SWAP = { men: 3 } as const;
+
+/**
+ * Step 7, player swaps (real: 7.3 a year, each side sending a man, 2016-25): a few of the buyer's own
+ * men he could spare (`tradeableMen`), drawn by the talk, whose money fits both caps with the man he
+ * buys, each at his keep value to the buyer (his bonus money pulled forward) and his worth to the
+ * holder against the street.
+ */
+function swapMen(t: Talk, c: Ctx): SwapMan[] {
+  const rng = createRng(c.seed, "franchise:trades/swap").fork(String(t.id));
+  const men = tradeableMen(t.buyer.team, c).filter((m) => String(m.bio.id) !== String(t.player.bio.id));
+  for (let i = men.length - 1; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); [men[i], men[j]] = [men[j]!, men[i]!]; }
+  const main: TradePiece = { kind: "PLAYER", player: t.player.bio.id, from: t.holder.team.id, to: t.buyer.team.id };
+  return men.slice(0, SWAP.men).flatMap((man) => {
+    const contract = liveContract(c.people.contracts ?? [], man.bio.id, c.at);
+    if (!contract) return [];
+    // Both men's money must fit both caps (the league's check, as for any deal).
+    if (!dealFits([main, { kind: "PLAYER", player: man.bio.id, from: t.buyer.team.id, to: t.holder.team.id }], c)) return [];
+    const cost = valueTo(t.buyer, man, c, true) + accelerationCost(contract, c);
+    const worth = valueTo(t.holder, man, c, false) - streetAlternative(t.holder, man.bio.position, c);
+    return worth > 0 ? [{ man, cost, worth }] : [];
+  });
 }
 
 interface Talk {
@@ -321,10 +471,11 @@ interface Talk {
   direction: TradeDirection;
 }
 
-/** The pieces of a deal: the man to the buyer, the picks from the payer. */
+/** The pieces of a deal: the man to the buyer, the payer's men (a swap) and picks to the receiver. */
 function piecesOf(t: Talk, pkg: Package, payer: Side, receiver: Side): TradePiece[] {
   return [
     { kind: "PLAYER", player: t.player.bio.id, from: t.holder.team.id, to: t.buyer.team.id },
+    ...(pkg.men ?? []).map((m): TradePiece => ({ kind: "PLAYER", player: m.bio.id, from: payer.team.id, to: receiver.team.id })),
     ...pkg.picks.map((p): TradePiece => ({
       kind: "PICK", draft: p.draft, round: p.round, originalTeam: p.originalTeam, pickKind: p.kind,
       from: payer.team.id, to: receiver.team.id,
@@ -341,34 +492,53 @@ function reasonsFor(t: Talk, by: Side, counter: boolean, payerIsHolder: boolean)
   return r.length > 0 ? r : ["FIT"];
 }
 
+/** A payer's opening offer (step 7): his latest pick in the next draft alone, else his cheapest package. */
+function openingOffer(all: readonly Package[], c: Ctx): Package | undefined {
+  const next = all.filter((p) => !p.men && p.picks.length === 1 && p.picks[0]!.draft === c.drafts[0]);
+  return next.sort((a, b) => b.picks[0]!.round - a.picks[0]!.round || a.payerCost - b.payerCost)[0] ?? all[0];
+}
+
 /**
- * The talk's offers: the payer offers a growing share of his limit, the receiver asks a shrinking
+ * The talk's offers: the payer opens low and goes up to his limit, the receiver asks a shrinking
  * multiple of its need; the first proposal the other side accepts is the deal.
  */
-function negotiate(t: Talk, c: Ctx, events: FranchiseEvent[]): { pkg: Package; payer: Side; receiver: Side } | undefined {
+function negotiate(t: Talk, c: Ctx, events: FranchiseEvent[]): { pkg: Package; payer: Side; receiver: Side; need: number } | undefined {
   const payerIsHolder = t.want < 0 && t.keep < t.want;
   const payer = payerIsHolder ? t.holder : t.buyer;
   const receiver = payerIsHolder ? t.buyer : t.holder;
   const limit = payerIsHolder ? -t.keep : t.want;
-  const need = Math.max(0, payerIsHolder ? -t.want : t.keep);
+  const need = Math.max(leastAsk(receiver, c), payerIsHolder ? -t.want : t.keep);
   if (limit < need) return undefined;
-  const all = packages(payer, receiver, c).filter((p) => p.payerCost <= limit * 1.5 || p.receiverWorth <= need * 1.5);
+  // A buying payer may send a man back in place of picks (step 7's player swaps).
+  const swaps = payer === t.buyer ? swapMen(t, c) : [];
+  const all = packages(payer, receiver, c, swaps).filter((p) => p.payerCost <= limit * 1.5 || p.receiverWorth <= need * 1.5);
   if (all.length === 0) return undefined;
   let turn: Side = t.caller;
   for (let k = 0; k < ROUNDS; k++) {
     let pkg: Package | undefined;
-    if (turn === payer) {
+    if (turn === payer && k === 0) {
+      // His opening, or a man he can spare whom the open market rates as high and who costs him less.
+      const plan = openingOffer(all, c);
+      pkg = plan ? all.find((p) => p === plan || (p.men !== undefined && p.open >= plan.open)) : undefined;
+    } else if (turn === payer) {
+      // Step 7: of the picks he would give for this share of his limit, he plans the ones the open market
+      // rates highest, and offers the package that costs him least of those it rates as high: a man he
+      // can spare may stand in (rated by what he adds where the other team is thin; its depth is public).
+      // CHOSEN.
       const target = limit * PAYER_STEPS[Math.min(PAYER_STEPS.length - 1, k)]!;
-      pkg = [...all].reverse().find((p) => p.payerCost <= target) ?? all[0];
+      const plan = all.filter((p) => !p.men && p.payerCost <= target).reduce<Package | undefined>((b, p) => (!b || p.open > b.open ? p : b), undefined);
+      pkg = plan ? all.find((p) => p.open >= plan.open) : all[0];
     } else {
+      // The receiver asks for what it needs in the picks that cost the other side least by the open
+      // market's read (step 7; before, the least it would take, whatever the draft).
       const target = need * RECEIVER_STEPS[Math.min(RECEIVER_STEPS.length - 1, k)]!;
-      pkg = all.filter((p) => p.receiverWorth >= target).sort((a, b) => a.receiverWorth - b.receiverWorth)[0];
+      pkg = all.filter((p) => p.receiverWorth >= target).sort((a, b) => a.open - b.open || a.receiverWorth - b.receiverWorth)[0];
     }
     if (!pkg) return undefined;
     const pieces = piecesOf(t, pkg, payer, receiver);
     events.push({ type: "TRADE_OFFER", payload: { talk: t.id, by: turn.team.id, pieces, reasons: reasonsFor(t, turn, k > 0, payerIsHolder), counter: k > 0 } });
     const accepted = turn === payer ? pkg.receiverWorth >= need : pkg.payerCost <= limit;
-    if (accepted) return { pkg, payer, receiver };
+    if (accepted) return { pkg, payer, receiver, need };
     turn = turn === t.caller ? t.other : t.caller;
   }
   return undefined;
@@ -388,7 +558,8 @@ export function physicalRead(p: PlayerState, skill: number, rng: Rng): PhysicalR
 
 /**
  * Does every team stay under its cap after the trade, this league year (top 51 before the season, the
- * real rule) and next (its top 51 at the new league year)? A team already over may still trade if the
+ * real rule) and next (its top 51 at the new league year), each of the 51 places not yet filled counted
+ * at the rookie minimum (the real effective cap space)? A team already over may still trade if the
  * trade does not add to its total. Next year's check is CHOSEN: GMs do not take on money they cannot
  * fit next spring without cuts.
  */
@@ -398,10 +569,15 @@ export function capsFit(people: LeaguePeople, contracts: PlayerContract[], dead:
   const dead0 = c.people.deadMoney ?? [];
   const beforeDraft = c.at.phase.startsWith("OFF_") && compareStamps(c.at, { ...DRAFT_DAYS.draft, season: c.at.season }) < 0;
   for (const [year, top51] of [[season, topFiftyOne(c.at)], [season + 1, true]] as const) {
+    // Step 7: under the top-51 count, each place of the 51 not yet filled counts at the rookie minimum,
+    // as the real "effective cap space" does: a team that takes on money cannot leave itself unable to
+    // fill a roster (found: teams trading into next spring with 20 men signed and no room for more).
+    const fill = top51 ? minimumSalary(year, 0, c.capFor) : 0;
+    const counted = (x: { total: number; counted: number }) => x.total + Math.max(0, TOP_51 - x.counted) * fill;
     for (const t of teams) {
       const opts = { top51, at: c.at };
-      const before = teamCapTotal(t, year, book0, dead0, opts).total;
-      const total = teamCapTotal(t, year, contracts, dead, opts).total;
+      const before = counted(teamCapTotal(t, year, book0, dead0, opts));
+      const total = counted(teamCapTotal(t, year, contracts, dead, opts));
       const pool = beforeDraft && year === season ? rookieRoom(t, year, c) : 0;
       if (total > before && total + pool > adjustedCap(t, year, people, c.capFor)) return false;
     }
@@ -530,9 +706,7 @@ export function executeDeal(pieces: readonly TradePiece[], talk: TradeId, c: Ctx
     if ((gained.get(team.id) ?? 0) <= 0 || team.roster.length <= limit) return team;
     const rate = c.value.rateFor(team.id);
     const roster = team.roster.map((id) => byId.get(String(id))).filter((p): p is PlayerState => p !== undefined);
-    const count = new Map<string, number>();
-    for (const p of roster) count.set(p.bio.position, (count.get(p.bio.position) ?? 0) + 1);
-    const lowest = roster.filter((p) => !got.has(String(p.bio.id)) && (count.get(p.bio.position) ?? 0) - 1 >= Math.max(1, STARTERS[p.bio.position]))
+    const lowest = roster.filter((p) => !got.has(String(p.bio.id)) && canSpare(roster, p.bio.position))
       .sort((a, b) => rate(a) - rate(b))[0];
     if (!lowest) return team;
     events.push(...release(book, dead, lowest.bio.id, team.id, c.at));
@@ -551,16 +725,51 @@ export function executeDeal(pieces: readonly TradePiece[], talk: TradeId, c: Ctx
   return true;
 }
 
+/** The groups a lineup fills from when a man is missing: a game's fallbacks stay within them (a tackle for a tackle, a guard). */
+export const LINEUP_GROUP: Readonly<Record<Position, string>> = {
+  QB: "QB", RB: "RB", FB: "RB", WR: "WR", TE: "TE", LT: "OL", LG: "OL", C: "OL", RG: "OL", RT: "OL",
+  DE: "DL", DT: "DL", NT: "DL", OLB: "LB", MLB: "LB", ILB: "LB", CB: "DB", FS: "DB", SS: "DB", K: "K", P: "P", LS: "LS",
+};
+
 /**
- * The men a team can deal: under a live deal with it, no no-trade clause, and not its last men at a
- * position (it keeps enough to field a lineup, `STARTERS`).
+ * Each group's floor of men able to play: its starters and half the backups a team wants there,
+ * rounded up (offensive line 7, defensive line 7, backs 8), so a lineup survives an injury or two
+ * after a trade (CHOSEN; step 7 found teams trading their line's depth away until a game could not
+ * field five).
+ */
+export const GROUP_FLOOR: Readonly<Record<string, number>> = (() => {
+  const starters = new Map<string, number>(), wanted = new Map<string, number>();
+  for (const pos of Object.keys(LINEUP_GROUP) as Position[]) {
+    const g = LINEUP_GROUP[pos];
+    starters.set(g, (starters.get(g) ?? 0) + STARTERS[pos]);
+    wanted.set(g, (wanted.get(g) ?? 0) + WANTED[pos]);
+  }
+  return Object.fromEntries([...starters].map(([g, n]) => [g, Math.max(1, n + Math.ceil((wanted.get(g)! - n) / 2))]));
+})();
+
+/**
+ * Can a team lose `n` men at `position` and still field its lineup: `STARTERS` there (at least one),
+ * and its group's floor of men able to play (`GROUP_FLOOR`). A team already under either loses nothing
+ * by the measure it is under, so it may still deal when `strict` is false (the user's own talks).
+ */
+export function canSpare(men: readonly PlayerState[], position: Position, n = 1, strict = true): boolean {
+  const here = men.filter((p) => p.bio.position === position).length;
+  const need = Math.max(1, STARTERS[position]);
+  const group = LINEUP_GROUP[position];
+  const able = men.filter((p) => LINEUP_GROUP[p.bio.position] === group && isAvailable(p)).length;
+  const floor = GROUP_FLOOR[group]!;
+  if (strict) return here - n >= need && able - n >= floor;
+  return !(here >= need && here - n < need) && !(able >= floor && able - n < floor);
+}
+
+/**
+ * The men a team can deal: under a live deal with it, no no-trade clause, and not men it needs to
+ * field a lineup (`canSpare`).
  */
 export function tradeableMen(team: Team, c: Ctx): PlayerState[] {
   const men = team.roster.map((id) => c.byId.get(String(id))).filter((p): p is PlayerState => p !== undefined);
-  const count = new Map<string, number>();
-  for (const p of men) count.set(p.bio.position, (count.get(p.bio.position) ?? 0) + 1);
   return men.filter((p) => {
-    if ((count.get(p.bio.position) ?? 0) - 1 < Math.max(1, STARTERS[p.bio.position])) return false;
+    if (!canSpare(men, p.bio.position)) return false;
     const k = liveContract(c.people.contracts ?? [], p.bio.id, c.at);
     return k !== undefined && k.team === team.id && k.noTradeClause !== true;
   });
@@ -607,7 +816,7 @@ function call(caller: Team, c: Ctx, rng: Rng, n: number, events: FranchiseEvent[
   } else {
     const side = c.sideOf(caller);
     const looks = shuffled(others, "SELL").slice(0, BUY.partners)
-      .flatMap((h) => sample(tradeable(h), BUY.men).map((m) => ({ h, m, want: valueTo(side, m, c, false) })))
+      .flatMap((h) => sample(tradeable(h), BUY.men).map((m) => ({ h, m, want: valueTo(side, m, c, false) - streetAlternative(side, m.bio.position, c) })))
       .filter((x) => x.want > 0)
       .sort((a, b) => b.want - a.want);
     const top = looks.find((x) => fits(x.h, caller, x.m));
@@ -623,7 +832,8 @@ function call(caller: Team, c: Ctx, rng: Rng, n: number, events: FranchiseEvent[
   const best = {
     ...pickd,
     keep: valueTo(c.sideOf(pickd.holder), pickd.player, c, true) + accelerationCost(contract0, c),
-    want: valueTo(c.sideOf(pickd.buyer), pickd.player, c, false),
+    // The buyer weighs him against what the street offers at his position (step 7).
+    want: valueTo(c.sideOf(pickd.buyer), pickd.player, c, false) - streetAlternative(c.sideOf(pickd.buyer), pickd.player.bio.position, c),
   };
   const found = best;
   const other = found.holder.id === caller.id ? found.buyer : found.holder;
@@ -678,6 +888,21 @@ function call(caller: Team, c: Ctx, rng: Rng, n: number, events: FranchiseEvent[
       events.push({ type: "TRADE_ADJUSTED", payload: { talk: id, by: found.buyer.id, pieces } });
     }
   }
+  // Step 7: a man sent back in a swap passes the other team's physical too. A fail ends the deal; a
+  // concern takes CONCERN_DISCOUNT off his worth, and the deal stands only if it still covers what that
+  // team asked (CHOSEN, as for the man it buys).
+  for (const man of pkg.men ?? []) {
+    const examiner = deal.receiver.team.id;
+    const staff = c.people.staff?.find((s) => s.teamId === examiner && s.role === "STRENGTH" && s.retiredAfter === undefined);
+    const read = physicalRead(man, staff ? rating(staff.attributes, "performanceAnalysis") : 50, rng);
+    events.push({ type: "TRADE_PHYSICAL", payload: { talk: id, player: man.bio.id, examiningTeam: examiner, result: read } });
+    const short = read === "CONCERN" && pkg.receiverWorth - Math.abs(pkg.menWorth ?? 0) * CONCERN_DISCOUNT < deal.need;
+    if (read === "FAIL" || short) {
+      events.push({ type: "TRADE_VOIDED", payload: { talk: id, by: examiner, reason: read === "FAIL" ? "FAILED_PHYSICAL" : "PHYSICAL_CONCERN", pretext: false } });
+      ended("VOIDED", examiner);
+      return;
+    }
+  }
   // Step 6a (owner, Q4 b): the user's computer GM brings the deal to the user to approve before it is made.
   if (c.user && !c.user.gm && (found.holder.id === c.user.team || found.buyer.id === c.user.team) && c.holdForCoach) {
     if (!dealFits(pieces, c)) { ended("NO_DEAL"); return; }
@@ -722,10 +947,16 @@ export function marketContext(
   };
   const curves = marketCurves(people.contracts ?? [], people.players, season, config.rate, config.cap, config.priceList);
   const sides = new Map<TeamId, Side>();
+  // Step 7: each GM's habits today, read once a GM a day.
+  const habitsOf = habitsReader({
+    at: day.at, ...(day.state ? { state: day.state } : {}), teamCount: people.teams.length, staff: people.staff ?? [],
+    ...(people.coaching ? { staffContracts: people.coaching.world.contracts } : {}),
+    ...(people.coaching?.relationships ? { views: people.coaching.relationships } : {}), seed: day.seed,
+  });
   const sideOf = (t: Team): Side => {
     const had = sides.get(t.id);
     if (had && had.team === t) return had;
-    const s = tradeSide(t, people.staff, day.seed);
+    const s = tradeSide(t, people.staff, day.seed, habitsOf);
     sides.set(t.id, s);
     return s;
   };
@@ -741,12 +972,13 @@ export function marketContext(
     people, at: day.at, rules: day.rules ?? DEFAULT_LEAGUE_RULES, seed: day.seed, cap, capFor: config.cap,
     value: { people, at: day.at, rules: day.rules, curves, rateFor, view: ahead },
     byId, sideOf, franchiseQbs: new Set(qbs.map((q) => String(q.bio.id))),
-    drafts, landing, classOf,
+    drafts, landing, classOf, rawNotProducing: rawNotProducingReader(people.players, config.rate),
     ...(config.user ? { user: config.user } : {}),
     refresh: () => {
       c.byId = new Map(c.people.players.map((p) => [String(p.bio.id), p]));
       c.value = { ...c.value, people: c.people };
       sides.clear();
+      c.street?.clear();
       ahead.setToday({ at: day.at, people: c.people, rules: day.rules });
     },
     ...hooks,

@@ -26,7 +26,7 @@ import type { CapCheckRun } from "../season/capCheck.js";
 import type { SeasonPeople } from "../season/realSeason.js";
 
 /** This line's own version: a change to what a line holds starts a fresh folder (the build's fingerprint covers this file too). */
-export const TRADE_LINE_VERSION = 1;
+export const TRADE_LINE_VERSION = 2;
 
 /**
  * The real windows of the counts (ADR-095's provenance), on our calendar: the new league year to 19
@@ -129,6 +129,12 @@ export interface TradeSeasonLine {
   /** The draft made this season, when one was. */
   readonly draft?: { readonly draft: number; readonly picks: DraftPickLine[] };
   readonly teams: TeamSeasonLine[];
+  /**
+   * The regular season's games, [week, home, away, home points, away points] (from the run's state):
+   * how a team's points margin and record so far foretell the rest of its season (the analytic GM's
+   * honest read, §3.3).
+   */
+  readonly games?: [number, string, string, number, number][];
 }
 
 const pickKey = (p: { draft: number; round: number; originalTeam: TeamId | string; kind?: string }) =>
@@ -259,9 +265,15 @@ export function tradeSeasonLine(
 /** The line, from what the career check's walk hands a watcher (`CareerSeedOptions.watch`), with its standings. */
 export function tradeLineFromRun(season: number, people: SeasonPeople, more: CapCheckRun, capOf: (season: number) => number): TradeSeasonLine {
   const line = tradeSeasonLine(season, more.run.events, people, more.before, capOf);
-  const rows = new Map(more.run.state.standings.map((r) => [String(r.team), r]));
+  const state = more.run.state;
+  const rows = new Map(state.standings.map((r) => [String(r.team), r]));
+  const weekOf = new Map(state.schedule.games.filter((g) => g.kind === "REGULAR").map((g) => [String(g.gameId), g.at.week]));
+  const games = state.results.flatMap((r): [number, string, string, number, number][] => {
+    const week = weekOf.get(String(r.gameId));
+    return week === undefined ? [] : [[week, String(r.home), String(r.away), r.homeScore, r.awayScore]];
+  });
   return {
-    ...line,
+    ...line, games,
     teams: line.teams.map((t) => {
       const r = rows.get(t.team);
       return r ? { ...t, wins: r.overall.wins, losses: r.overall.losses, ties: r.overall.ties, pointsFor: r.pointsFor, pointsAgainst: r.pointsAgainst } : t;

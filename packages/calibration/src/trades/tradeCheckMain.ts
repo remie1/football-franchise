@@ -1,6 +1,6 @@
 /**
  * `pnpm --filter @ff/calibration trade-check -- --league <file> (--seed <seed> | --seed-set tune|grade --index <n>) [--seasons 20] [--styles-flipped | --no-trades]`
- * `pnpm --filter @ff/calibration trade-check -- --grade --league <file> --seeds a,b,c [--seasons 20] [--report <path>]`
+ * `pnpm --filter @ff/calibration trade-check -- --grade --league <file> --seeds a,b,c [--seasons 20] [--build <fingerprint>] [--report <path>]`
  *   either with the career check's aging flags and the cap check's money flags (`--ability-rules`,
  *   `--growth curve`, `--money-rules` and the rest), which name the rules the seeds were played under
  *
@@ -44,7 +44,7 @@ for (let i = 0; i < raw.length; i++) {
 const opt = (name: string) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
 const grade = argv.includes("--grade");
 const noTrades = argv.includes("--no-trades");
-const known = new Set(["--grade", "--no-trades", "--league", "--seed", "--seed-set", "--index", "--seasons", "--seeds", "--report"]);
+const known = new Set(["--grade", "--no-trades", "--league", "--seed", "--seed-set", "--index", "--seasons", "--seeds", "--report", "--build"]);
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i]!;
   if (!a.startsWith("--")) continue;
@@ -67,12 +67,16 @@ const leagueBytes = readFileSync(leagueFull);
 const leagueSha = createHash("sha256").update(leagueBytes).digest("hex");
 const leaguePath = (() => { const rel = relative(repoRoot, leagueFull); return rel.startsWith("..") || isAbsolute(rel) ? basename(leagueFull) : rel; })();
 
-/** One set of rules: its money options, aging options, fingerprint and folder. */
+/**
+ * One set of rules: its money options, aging options, fingerprint and folder. `--build` (grade only)
+ * names an earlier build's fingerprint, to grade lines played before the source changed.
+ */
 function rules(money: MoneySwitches) {
   const aging = settleAging(withInjuryRecord(agingFlags, money));
   const agingName = agingLabel(aging);
   const moneyName = moneyLabel(money)!;
-  const fingerprint = careerFingerprint({
+  const build = grade ? opt("--build") : undefined;
+  const fingerprint = build ?? careerFingerprint({
     repoRoot, leagueSha256: leagueSha, engineRules: CAREER_ENGINE_RULES, callerVersion: DEFAULT_CALLER_VERSION,
     ...(agingName === undefined ? {} : { aging }), money,
   }).fingerprint;

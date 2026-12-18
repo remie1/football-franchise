@@ -68,6 +68,71 @@ export function playoffChance(record: WinLossTie, gamesLeft: number): number {
   return logistic((onCourse - PLAYOFF_ODDS.center) / spread);
 }
 
+/**
+ * ADR-095 §3.3 (trades, step 7): the honest read of a team's chances, from its points margin and the
+ * schedule left, as an analytic GM reads them (the traditional GM reads the record, `playoffChance`).
+ * MEASURED on our own league's games (the trade check's lines on the stand-in league, seven seasons,
+ * 2026-12-18): a game's points margin varies around the two teams' strengths with sd `gameSd`, and
+ * teams' strengths (points a game over an even team) spread with sd `strengthSd`. A team's strength is
+ * its margin so far pulled toward even as if it had played `(gameSd / strengthSd)²` (about 16) more even
+ * games; each game left is won with the chance its strength over its opponent's gives; the wins it is
+ * then on course for go through the record read's curve (`PLAYOFF_ODDS`). On those games it foretold
+ * the rest of a season's wins, from week 4 to week 14, with about 4% less squared error than the
+ * record's pace.
+ */
+export const MARGIN_ODDS = { gameSd: 33.6, strengthSd: 8.3 };
+
+/** A team's season so far as the honest read takes it: its points margin, games played and the opponents left. */
+export interface MarginSoFar {
+  readonly margin: number;
+  readonly played: number;
+  readonly left: readonly TeamId[];
+}
+
+/** The standard normal's distribution function (Abramowitz and Stegun 7.1.26, error under 1.5e-7). */
+function normalCdf(x: number): number {
+  const z = Math.abs(x) / Math.SQRT2;
+  const t = 1 / (1 + 0.3275911 * z);
+  const erf = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-z * z);
+  return x >= 0 ? 0.5 * (1 + erf) : 0.5 * (1 - erf);
+}
+
+/** The honest chance of making the playoffs (§3.3's analytic read); NaN for a team with no season so far listed. */
+export function marginChance(team: TeamId, record: WinLossTie, so: ReadonlyMap<string, MarginSoFar>): number {
+  const me = so.get(String(team));
+  if (!me) return Number.NaN;
+  const even = (MARGIN_ODDS.gameSd / MARGIN_ODDS.strengthSd) ** 2;
+  const strength = (t: TeamId | string): number => {
+    const x = so.get(String(t));
+    return x ? x.margin / (x.played + even) : 0;
+  };
+  const mine = strength(team);
+  let onCourse = record.wins + record.ties / 2;
+  for (const o of me.left) onCourse += normalCdf((mine - strength(o)) / MARGIN_ODDS.gameSd);
+  const spread = Math.sqrt(PLAYOFF_ODDS.scale * PLAYOFF_ODDS.scale + PLAYOFF_ODDS.perGameLeft * me.left.length);
+  return logistic((onCourse - PLAYOFF_ODDS.center) / spread);
+}
+
+/** Each team's points margin, games played and opponents left after a regular-season week, from the season's results. */
+export function marginsAfter(state: SeasonState, week: number): Map<string, MarginSoFar> {
+  const weekOf = new Map(state.schedule.games.filter((g) => g.kind === "REGULAR").map((g) => [String(g.gameId), g.at.week]));
+  const out = new Map<string, { margin: number; played: number; left: TeamId[] }>();
+  const row = (t: TeamId) => {
+    let r = out.get(String(t));
+    if (!r) { r = { margin: 0, played: 0, left: [] }; out.set(String(t), r); }
+    return r;
+  };
+  for (const g of state.schedule.games) if (g.kind === "REGULAR" && g.at.week > week) { row(g.home).left.push(g.away); row(g.away).left.push(g.home); }
+  for (const r of state.results) {
+    const w = weekOf.get(String(r.gameId));
+    if (w === undefined || w > week) continue;
+    const h = row(r.home), a = row(r.away);
+    h.margin += r.homeScore - r.awayScore; h.played++;
+    a.margin += r.awayScore - r.homeScore; a.played++;
+  }
+  return out;
+}
+
 /** §3: a man's read skill for the team's chances: forecasting and performance analysis, half each. */
 export const readSkill = (s: Pick<StaffState, "attributes">): number =>
   (rating(s.attributes, "forecasting") + rating(s.attributes, "performanceAnalysis")) / 2;
@@ -144,8 +209,26 @@ export interface WeekRead {
 interface Pair { team: Team; gm: StaffState; hc: StaffState; president: StaffState }
 
 /** One pair's read and argument for one week. Pure; every roll from the season, week, team and man. */
+/** What a week's read takes beyond the pair: the dice's names, and the honest read's inputs when the GMs take it. */
+interface ReadInput {
+  seed: string;
+  season: number;
+  teamCount: number;
+  /** ADR-095 §3.3: the share of a GM's read taken from the points margin and the schedule left (0..1). */
+  marginRead?: (gm: StaffState) => number;
+  marginsAt?: (week: number) => ReadonlyMap<string, MarginSoFar>;
+}
+
+/** The chance a GM reads from: the record's, moved in log-odds toward the honest one by his share (§3.3). */
+function gmTruth(p: Pair, week: number, rec: { record: WinLossTie }, truth: number, input: ReadInput): number {
+  const share = input.marginRead ? Math.min(1, Math.max(0, input.marginRead(p.gm))) : 0;
+  if (share <= 0 || !input.marginsAt) return truth;
+  const honest = marginChance(p.team.id, rec.record, input.marginsAt(week));
+  return Number.isFinite(honest) ? logistic((1 - share) * logit(truth) + share * logit(honest)) : truth;
+}
+
 function readWeek(
-  p: Pair, week: number, rec: { record: WinLossTie; left: number }, input: { seed: string; season: number; teamCount: number },
+  p: Pair, week: number, rec: { record: WinLossTie; left: number }, input: ReadInput,
   views: ReadonlyMap<string, number>, contractEnds: (s: StaffState) => boolean,
 ): WeekRead {
   const truth = playoffChance(rec.record, rec.left);
@@ -153,7 +236,7 @@ function readWeek(
   const hcPressure = headCoachPressure(p.hc, { ...now, lastContractYear: contractEnds(p.hc) });
   const gmLean = workingLean(winNowLean(p.gm, input.seed), gmPressure(p.gm, { ...now, lastContractYear: contractEnds(p.gm) }));
   const hcLean = workingLean(winNowLean(p.hc, input.seed), hcPressure);
-  const gmStance = stanceFor(guessChance(p.gm, truth, input.seed, input.season, week, p.team.id), gmLean);
+  const gmStance = stanceFor(guessChance(p.gm, gmTruth(p, week, rec, truth, input), input.seed, input.season, week, p.team.id), gmLean);
   const coachStance = stanceFor(guessChance(p.hc, truth, input.seed, input.season, week, p.team.id), hcLean);
   if (gmStance === coachStance) return { gmStance, coachStance, outcome: gmStance };
   const steps = stepsBetween(gmStance, coachStance);
@@ -186,6 +269,12 @@ export interface WeeklyStanceInput {
   seed: string;
   views?: readonly RelationshipView[];
   context?: RelationshipContext;
+  /**
+   * ADR-095 §3.3 (trades, step 7): the share of each GM's read taken from the points margin and the
+   * schedule left (`marginChance`), 0..1: his front-office style, when the trade market runs. Needs the
+   * season's state. Absent, every GM reads the record, as before.
+   */
+  marginRead?: (gm: StaffState) => number;
 }
 
 export interface WeeklyStanceResult {
@@ -219,6 +308,17 @@ export function weeklyStance(input: WeeklyStanceInput): WeeklyStanceResult {
     return r;
   };
 
+  const marginsCache = new Map<number, ReadonlyMap<string, MarginSoFar>>();
+  const marginsAt = (w: number) => {
+    let m = marginsCache.get(w);
+    if (!m) { m = marginsAfter(input.state!, w); marginsCache.set(w, m); }
+    return m;
+  };
+  const read: ReadInput = {
+    seed, season, teamCount,
+    ...(input.marginRead && input.state ? { marginRead: input.marginRead, marginsAt } : {}),
+  };
+
   const events: FranchiseEvent[] = [];
   let views = input.views ? [...input.views] : undefined;
   const teams = input.teams.map((team) => {
@@ -232,26 +332,26 @@ export function weeklyStance(input: WeeklyStanceInput): WeeklyStanceResult {
     const pair: Pair = { team, gm, hc, president };
     const rec = records(week).get(String(team.id));
     if (!rec) return team;
-    const read = readWeek(pair, week, rec, { seed, season, teamCount }, viewScores, contractEnds);
-    reads.set(String(team.id), read);
+    const weekRead = readWeek(pair, week, rec, read, viewScores, contractEnds);
+    reads.set(String(team.id), weekRead);
 
-    if (read.argument) {
-      const a = read.argument;
+    if (weekRead.argument) {
+      const a = weekRead.argument;
       events.push({
         type: "COURSE_ARGUED",
         payload: {
-          team: team.id, season, week, gm: gm.id, coach: hc.id, gmStance: read.gmStance, coachStance: read.coachStance,
+          team: team.id, season, week, gm: gm.id, coach: hc.id, gmStance: weekRead.gmStance, coachStance: weekRead.coachStance,
           heat: a.heat, ...(a.winner ? { winner: a.winner === "GM" ? gm.id : hc.id } : {}), outcome: a.outcome,
         },
       });
-      if (views && costsThisWeek(pair, week, a, (w) => records(w).get(String(team.id)), { seed, season, teamCount }, viewScores, contractEnds, input.world.contracts)) {
+      if (views && costsThisWeek(pair, week, a, (w) => records(w).get(String(team.id)), read, viewScores, contractEnds, input.world.contracts)) {
         const moves: MoveRequest[] = [];
         const move = a.heat === "POLITE" ? "POLITE_DISAGREEMENT" as const : "OPEN_ARGUMENT" as const;
         const losers = a.heat === "RIFT" ? (a.winner === undefined ? [gm.id, hc.id] : [a.winner === "GM" ? hc.id : gm.id]) : [];
         moves.push({ move, from: gm.id, of: { staff: hc.id }, ...(losers.includes(gm.id) ? { openRift: true } : {}) });
         moves.push({ move, from: hc.id, of: { staff: gm.id }, ...(losers.includes(hc.id) ? { openRift: true } : {}) });
         // §6: the man whose course was not taken is overruled.
-        if (a.outcome !== read.coachStance) moves.push({ move: "OVERRULED_ON_COURSE", from: hc.id, of: { staff: gm.id } });
+        if (a.outcome !== weekRead.coachStance) moves.push({ move: "OVERRULED_ON_COURSE", from: hc.id, of: { staff: gm.id } });
         for (const m of moves) {
           if (!views.some((v) => viewKey(v.from, v.of) === viewKey(m.from, m.of))) continue;
           const r = applyMove(views, m, input.world, input.at, ctx);
@@ -260,9 +360,9 @@ export function weeklyStance(input: WeeklyStanceInput): WeeklyStanceResult {
         }
       }
     }
-    if (team.stance === read.outcome) return team;
-    events.push({ type: "TEAM_STANCE_SET", payload: { team: team.id, season, week, stance: read.outcome, authority: "GM" } });
-    return { ...team, stance: read.outcome };
+    if (team.stance === weekRead.outcome) return team;
+    events.push({ type: "TEAM_STANCE_SET", payload: { team: team.id, season, week, stance: weekRead.outcome, authority: "GM" } });
+    return { ...team, stance: weekRead.outcome };
   });
   return { teams, events, ...(views ? { views } : {}), reads };
 }
@@ -275,7 +375,7 @@ export function weeklyStance(input: WeeklyStanceInput): WeeklyStanceResult {
 function costsThisWeek(
   p: Pair, week: number, now: NonNullable<WeekRead["argument"]>,
   recordAt: (w: number) => { record: WinLossTie; left: number } | undefined,
-  input: { seed: string; season: number; teamCount: number }, views: ReadonlyMap<string, number>, contractEnds: (s: StaffState) => boolean,
+  input: ReadInput, views: ReadonlyMap<string, number>, contractEnds: (s: StaffState) => boolean,
   contracts: StaffWorld["contracts"],
 ): boolean {
   const since = Math.max(seatedWeek(p.gm, p.team.id, input.season, contracts), seatedWeek(p.hc, p.team.id, input.season, contracts));

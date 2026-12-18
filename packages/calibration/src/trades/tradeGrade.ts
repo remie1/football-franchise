@@ -52,8 +52,14 @@ export const REAL_TRADES = {
   firstRoundMoved: { mean: 10.7, min: 5, max: 16 },
   /** Of those, the ones used on a quarterback. */
   quarterbackTradeUps: { mean: 1.6, min: 0, max: 4 },
-  /** Traded picks by draft, counted from the next draft at the trade's date. */
-  pickDrafts: { next: 0.806, after: 0.172, twoAfter: 0.020 },
+  /**
+   * Traded picks by draft, counted from the next draft at the trade's date (through the draft's third
+   * day), in trades with a player (835 picks) and in picks-only trades (1,161; recounted 2026-12-18).
+   */
+  pickDrafts: {
+    withPlayer: { next: 0.660, after: 0.296, twoAfter: 0.044 },
+    picksOnly: { next: 0.917, after: 0.079, twoAfter: 0.003 },
+  },
   /**
    * One man for picks alone, the picks valued on the Market curve (pick 1 = 1; a later draft's pick at
    * its round's middle, 0.43 a year): the median by his deal's share of the cap (first count,
@@ -116,8 +122,8 @@ export interface SeasonCounts {
   readonly calls: number;
   readonly voided: number;
   readonly ended: Record<string, number>;
-  /** Traded picks by draft from the next one at the trade: [next, the one after, two after or later]. */
-  readonly pickDrafts: [number, number, number];
+  /** Traded picks by draft from the next one at the trade, [next, the one after, two after or later], in trades with a player and in picks-only trades. */
+  readonly pickDrafts: { readonly withPlayer: [number, number, number]; readonly picksOnly: [number, number, number] };
 }
 
 /** What one season's line counts, in the real counts' own terms. */
@@ -127,7 +133,7 @@ export function seasonCounts(l: TradeSeasonLine): SeasonCounts {
   const rounds = { first: 0, second: 0, late: 0 };
   let draftDays = 0, withFuture = 0;
   const r1 = new Map<string, number | undefined>();
-  const pickDrafts: [number, number, number] = [0, 0, 0];
+  const pickDrafts = { withPlayer: [0, 0, 0] as [number, number, number], picksOnly: [0, 0, 0] as [number, number, number] };
   for (const d of l.deals) {
     if (withPlayer(d)) {
       const w = d.window === "draftDay" ? "draftWeek" : d.window;
@@ -143,7 +149,7 @@ export function seasonCounts(l: TradeSeasonLine): SeasonCounts {
     for (const p of d.picks) {
       const next = afterDraft(d) ? draft + 1 : draft;
       const ahead = Math.min(2, Math.max(0, p.draft - next)) as 0 | 1 | 2;
-      pickDrafts[ahead] += 1;
+      pickDrafts[withPlayer(d) ? "withPlayer" : "picksOnly"][ahead] += 1;
       if (p.round === 1 && p.draft === draft && springBeforeDraft(d)) r1.set(`${p.originalTeam}/${p.kind}`, p.overall);
     }
   }
@@ -210,7 +216,7 @@ export interface TradeGrade {
   readonly seasons: number;
   readonly counts: MeasureRow[];
   readonly calls: { readonly perSeason: number; readonly voidedPerSeason: number; readonly endedPerSeason: Record<string, number> };
-  readonly pickDrafts: { readonly ours: [number, number, number]; readonly real: [number, number, number] };
+  readonly pickDrafts: Record<"withPlayer" | "picksOnly", { readonly ours: [number, number, number]; readonly real: [number, number, number] }>;
   readonly prices: {
     readonly oneMan: { readonly band: string; readonly trades: number; readonly ours: number; readonly real: number }[];
     readonly pickForPick: { readonly trades: number; readonly ours: number; readonly real: number };
@@ -309,8 +315,15 @@ export function gradeTradeCheck(input: GradeInput): TradeGrade {
   ];
   const ended: Record<string, number> = {};
   for (const c of counts) for (const [k, v] of Object.entries(c.ended)) ended[k] = (ended[k] ?? 0) + v / counts.length;
-  const drafts = counts.reduce<[number, number, number]>((s, c) => [s[0] + c.pickDrafts[0], s[1] + c.pickDrafts[1], s[2] + c.pickDrafts[2]], [0, 0, 0]);
-  const totalPicks = drafts[0] + drafts[1] + drafts[2];
+  const shares = (kind: "withPlayer" | "picksOnly") => {
+    const d = counts.reduce<[number, number, number]>((s, c) => [s[0] + c.pickDrafts[kind][0], s[1] + c.pickDrafts[kind][1], s[2] + c.pickDrafts[kind][2]], [0, 0, 0]);
+    const total = d[0] + d[1] + d[2];
+    const real = REAL_TRADES.pickDrafts[kind];
+    return {
+      ours: (total === 0 ? [NaN, NaN, NaN] : [d[0] / total, d[1] / total, d[2] / total]) as [number, number, number],
+      real: [real.next, real.after, real.twoAfter] as [number, number, number],
+    };
+  };
   const prices = lines.flatMap(oneManPrices);
   const bands: [string, (x: number) => boolean, number][] = [
     ["under 4% of the cap", (x) => x < 0.04, REAL_TRADES.oneManPrice.under4],
@@ -324,10 +337,7 @@ export function gradeTradeCheck(input: GradeInput): TradeGrade {
     seeds: [...input.drawn.keys()], seasons: Math.max(0, ...[...input.drawn.values()].map((x) => x.length)),
     counts: rows,
     calls: { perSeason: mean(per((c) => c.calls)), voidedPerSeason: mean(per((c) => c.voided)), endedPerSeason: ended },
-    pickDrafts: {
-      ours: totalPicks === 0 ? [NaN, NaN, NaN] : [drafts[0] / totalPicks, drafts[1] / totalPicks, drafts[2] / totalPicks],
-      real: [REAL_TRADES.pickDrafts.next, REAL_TRADES.pickDrafts.after, REAL_TRADES.pickDrafts.twoAfter],
-    },
+    pickDrafts: { withPlayer: shares("withPlayer"), picksOnly: shares("picksOnly") },
     prices: {
       oneMan: bands.map(([band, inBand, real]) => {
         const v = prices.filter((p) => inBand(p.apyShare)).map((p) => p.value);
@@ -364,7 +374,8 @@ export function renderTradeGrade(g: TradeGrade, meta: { readonly label: string; 
     out.push(`| ${r.name} | ${f1(r.ours.mean)} | ${f1(r.ours.min)}-${f1(r.ours.max)} | ${r.real ? f1(r.real.mean) : "-"} | ${r.real && Number.isFinite(r.real.min) ? `${r.real.min}-${r.real.max}` : "-"} | ${r.inRange === undefined ? "-" : r.inRange ? "yes" : "no"} |`);
   }
   out.push("", `Calls a season ${f1(g.calls.perSeason)}; deals voided after the physical ${f1(g.calls.voidedPerSeason)}; talks ended with no trade: ${Object.entries(g.calls.endedPerSeason).map(([k, v]) => `${k} ${f1(v)}`).join(", ") || "none"}.`, "");
-  out.push(`Traded picks by draft (from the next at the trade): ours ${g.pickDrafts.ours.map(pc).join(" / ")}; real ${g.pickDrafts.real.map(pc).join(" / ")}.`, "");
+  const drafts = (x: { ours: number[]; real: number[] }) => `ours ${x.ours.map(pc).join(" / ")}, real ${x.real.map(pc).join(" / ")}`;
+  out.push(`Traded picks by draft (the next at the trade / the one after / later): in trades with a player ${drafts(g.pickDrafts.withPlayer)}; in picks-only trades ${drafts(g.pickDrafts.picksOnly)}.`, "");
   out.push("One man for picks alone, the picks on the Market curve (pick 1 = 1):", "", "| His deal a year | Trades | Ours (median) | Real (median) |", "|---|---|---|---|");
   for (const b of g.prices.oneMan) out.push(`| ${b.band} | ${b.trades} | ${f3(b.ours)} | ${f3(b.real)} |`);
   out.push("", `Picks for picks: the two sides' Market values apart by ${f3(g.prices.pickForPick.ours)} (median |log ratio|, ${g.prices.pickForPick.trades} trades); the real curve's typical miss ${f3(g.prices.pickForPick.real)}.`, "");

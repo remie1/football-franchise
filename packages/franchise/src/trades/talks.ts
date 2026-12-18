@@ -32,7 +32,6 @@ import {
   type Rng, type Team, type TeamId, type TradeId, type TradePiece, type TradeReason,
 } from "@ff/contracts";
 import { aheadOptionsOf, aheadView } from "../cap/ahead.js";
-import { STARTERS } from "../draft/board.js";
 import { liveContract } from "../draft/money.js";
 import { DRAFT_DAYS } from "../draft/steps.js";
 import { applyMove } from "../relationships/ledger.js";
@@ -43,7 +42,8 @@ import {
   type TalkRecord, type TradeBook, type UserSeat,
 } from "./book.js";
 import {
-  accelerationCost, CONCERN_DISCOUNT, COLD_FEET, dealFits, executeDeal, heldPicks, marketContext, physicalRead, pickWorth,
+  accelerationCost, canSpare, CONCERN_DISCOUNT, COLD_FEET, dealFits, executeDeal, heldPicks, marketContext, physicalRead, pickTaken, pickWorth,
+  streetAlternative,
   TRADE_STREAM, valueTo, type HeldDeal, type MarketContext, type MarketDay, type TradeSide, type TradeStepsConfig, type UserCall,
 } from "./market.js";
 import { classReads } from "./reads.js";
@@ -151,16 +151,15 @@ export function dealWorth(side: TradeSide, pieces: readonly TradePiece[], c: Mar
       const man = c.byId.get(String(p.player));
       if (!man) continue;
       if (p.to === side.team.id) {
-        const v = valueTo(side, man, c, false);
+        const v = valueTo(side, man, c, false) - streetAlternative(side, man.bio.position, c);
         get += concerns.has(String(p.player)) ? v - Math.abs(v) * CONCERN_DISCOUNT : v;
       } else if (p.from === side.team.id) {
         const contract = liveContract(c.people.contracts ?? [], p.player, c.at);
         give += valueTo(side, man, c, true) + (contract ? accelerationCost(contract, c) : 0);
       }
     } else {
-      const w = pickWorth(side, asPick(p, c), c);
-      if (p.to === side.team.id) get += w;
-      else if (p.from === side.team.id) give += w;
+      if (p.to === side.team.id) get += pickTaken(side, asPick(p, c), c);
+      else if (p.from === side.team.id) give += pickWorth(side, asPick(p, c), c);
     }
   }
   return { get, give };
@@ -196,9 +195,8 @@ export function checkPieces(pieces: readonly TradePiece[], a: TeamId, b: TeamId,
   for (const [key, n] of lost) {
     if (n <= 0) continue;
     const [team, position] = key.split("/") as [string, PlayerState["bio"]["position"]];
-    const have = (teamOf.get(team as TeamId)?.roster ?? []).filter((id) => c.byId.get(String(id))?.bio.position === position).length;
-    const need = Math.max(1, STARTERS[position]);
-    if (have >= need && have - n < need) return "LINEUP";
+    const men = (teamOf.get(team as TeamId)?.roster ?? []).map((id) => c.byId.get(String(id))).filter((p): p is PlayerState => p !== undefined);
+    if (!canSpare(men, position, n, false)) return "LINEUP";
   }
   return dealFits(pieces, c) ? undefined : "CAP";
 }

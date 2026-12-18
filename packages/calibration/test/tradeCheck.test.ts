@@ -9,7 +9,7 @@ import {
 } from "@ff/contracts";
 import { buildLeague } from "@ff/franchise";
 import type { SeasonPeople } from "../src/season/realSeason.js";
-import { gmOfRecord, leagueYearOf, tradeSeasonLine, windowOf, type TradeSeasonLine } from "../src/trades/tradeLines.js";
+import { TRADE_LINE_VERSION, gmOfRecord, leagueYearOf, tradeSeasonLine, windowOf, type TradeSeasonLine } from "../src/trades/tradeLines.js";
 import {
   REAL_TRADES, gradeTradeCheck, marketCurve, oneManPrices, pickForPickMisses, pickMarketValue, renderTradeGrade, seasonCounts, styleRows,
 } from "../src/trades/tradeGrade.js";
@@ -179,9 +179,10 @@ describe("what a line counts", () => {
     expect(c.quarterbackTradeUps).toBe(1);
   });
 
-  it("counts traded picks from the next draft at the trade", () => {
-    // Next draft: 2027 (four at the deadline, spring and draft day), 2028 twice (one after).
-    expect(c.pickDrafts).toEqual([5, 2, 0]);
+  it("counts traded picks from the next draft at the trade, in trades with a player and picks-only trades", () => {
+    // Next draft: 2027 (four at the deadline, spring and draft day), 2028 twice (one after); the
+    // deadline deal (one of each) is the only one with a man and picks.
+    expect(c.pickDrafts).toEqual({ withPlayer: [1, 1, 0], picksOnly: [4, 1, 0] });
   });
 
   it("prices one man for picks and picks for picks on the Market curve", () => {
@@ -200,7 +201,7 @@ describe("what a line counts", () => {
 /** A season's line where each team wins `wins(team, style)` and every other measure is plain. */
 function seasonLine(season: number, styles: Record<string, number>, wins: (team: string, style: number) => number): TradeSeasonLine {
   return {
-    version: 1, season, calls: 0, ended: {}, voided: 0, deals: [],
+    version: TRADE_LINE_VERSION, season, calls: 0, ended: {}, voided: 0, deals: [],
     teams: Object.entries(styles).map(([team, style]) => ({
       team, wins: wins(team, style), losses: 17 - wins(team, style), ties: 0, pointsFor: 0, pointsAgainst: 0, playoffs: wins(team, style) >= 10,
       style, capUsed: 0.95, dead: 0.1, roster: 80,
@@ -248,7 +249,8 @@ describe("the grade", () => {
     expect(qb.inRange).toBe(true);
     // A real mean with no seasons' range is shown, never graded.
     expect(g.counts.find((r) => r.name === "  earliest pick in round 1")!.inRange).toBeUndefined();
-    expect(g.pickDrafts.ours[0]).toBeCloseTo(5 / 7, 10);
+    expect(g.pickDrafts.withPlayer.ours[0]).toBeCloseTo(1 / 2, 10);
+    expect(g.pickDrafts.picksOnly.ours[0]).toBeCloseTo(4 / 5, 10);
     expect(g.health.lowestRoster).toBe(0);
     expect(g.styles).toBeUndefined();
     const md = renderTradeGrade(g, { label: "trades-classesahead", build: "0123456789abcdef" });
