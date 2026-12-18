@@ -1753,7 +1753,7 @@
         1128
       ],
       "record": "ADR-089 Appendix L, L.9",
-      "reason": "On 2026-12-18 at 02:58:57Z the owner tapped 'Accept, start 5b' on the card 'Accept step 7's four misses and start the next pocket step (5b)?'. This entry is filed before the relocated 5b's first arm. It records that tap and the four graded misses of step 7's final record (reports/adr-089-step7.json, outcome.misses, final at 116f3f6) word for word as known, with step 5a's cleanScramble miss (accepted by Go on, 2026-11-30T03:17:00Z) as the 5a miss the gate reads; it files the 5b gate's reading of those words (rule.gate.5b), in the pattern of AM-15's gate for step 7; it files the readings the plan left open (O2 to O9, each the plan's recommended reading, CHOSEN), the owner's two rulings of 2026-12-18 on step 7's sight and feel on shape L (Q1 and Q2), and O1's answer: option D, that step 7's sight and feel are built on shape L in the engine behind STEP7_ON_L_BUILT before the L points play, so every grid point N1 to N14 is JF's tree at its clock, as AM-18 files. It moves no band, re-grades nothing and supersedes no clause.",
+      "reason": "On 2026-12-18 at 02:58:57Z the owner tapped 'Accept, start 5b' on the card 'Accept step 7's four misses and start the next pocket step (5b)?'. This entry is filed before the relocated 5b's first arm. It records that tap and the four graded misses of step 7's final record (reports/adr-089-step7.json, outcome.misses, final at 116f3f6) word for word as known, with step 5a's cleanScramble miss (accepted by Go on, 2026-11-30T03:17:00Z) as the 5a miss the gate reads; it files the 5b gate's reading of those words (rule.gate.5b), in the pattern of AM-15's gate for step 7; it files the readings the plan left open (O2 to O9, each the plan's recommended reading, CHOSEN), the owner's two rulings of 2026-12-18 on step 7's sight and feel on shape L (Q1, as ruled at 12:40:33Z after the first ruling of 03:21:59Z was measured and set aside, and Q2), and O1's answer: option D, that step 7's sight and feel are built on shape L in the engine behind STEP7_ON_L_BUILT before the L points play, so every grid point N1 to N14 is JF's tree at its clock, as AM-18 files. It moves no band, re-grades nothing and supersedes no clause.",
       "ownersWord": {
         "ts": "2026-12-18T02:58:57Z",
         "words": "Accept, start 5b",
@@ -1768,6 +1768,14 @@
             "question": {
               "words": "Q1: on shape L, when is a bull rusher registered?",
               "option": "At his block's first BLOCKER_BEATEN report; if more than a fifth of such registrations are false alarms, the second BEATEN report in a row instead."
+            }
+          },
+          {
+            "ts": "2026-12-18T12:40:33Z",
+            "words": "Look for him like anyone else",
+            "question": {
+              "words": "How should the QB sense a bull rusher on the gradual clock?",
+              "option": "On shape L a bull rusher gets no early registration: under sight by looks he is looked for like any other rusher, under the one roll he draws the one roll at his threat's creation like anyone. Shape S is unchanged (AM-4 noLook.PUSH is an S rule). This sets aside the ruling of 2026-12-18T03:21:59Z."
             }
           }
         ],
@@ -1827,8 +1835,8 @@
           },
           "Q1": {
             "status": "OWNER RULING",
-            "ts": "2026-12-18T03:21:59Z",
-            "reading": "On shape L a bull rusher (a POWER rep with latent margin 1 to 14 and no twist penetrator) is registered EARLY, with no look and no die, at his block's first BLOCKER_BEATEN report. If more than a fifth of such registrations are false alarms, the fallback applies: the second BEATEN report in a row. A false alarm is a registration whose man has no RUSH_THREAT in the rest of the play; the share is the false alarms over all registrations (calibration reads it in R8's row for each L point, with the share of alarms on no-threat men beside; lPush.ts, FALSE_ALARM_FALLBACK_SHARE = 0.2)."
+            "ts": "2026-12-18T12:40:33Z",
+            "reading": "Owner ruling of 2026-12-18T12:40:33Z, card 'How should the QB sense a bull rusher on the gradual clock?', answer 'Look for him like anyone else': on shape L a bull rusher gets NO early registration. Under sight by looks (LOOKS) he is looked for like any other rusher, at his threat's creation and at each later half-second tick; under the one roll (ONE_ROLL) he draws the one roll at his threat's creation like anyone. AM-4 noLook.PUSH (the push window, the no-roll :sense) applies on shape S only. The engine owes no slide delay at a creation on L (e7ff104). Calibration reads a PUSH man registered on L with no look or roll of his own, or a slide-owed DELAYED served at a creation on L, as a fault (s7Checks.ts pushOnLProblems); lPush.ts and R8's false-alarm row are removed. HISTORY: the first ruling (2026-12-18T03:21:59Z, card Q1, answer 'First BEATEN report') registered him EARLY, with no look and no die, at his block's first BLOCKER_BEATEN report (a POWER rep with latent margin 1 to 14, no twist penetrator), with the fallback of the second BEATEN report in a row if more than a fifth of such registrations were false alarms (a false alarm: no RUSH_THREAT of his in the rest of the play). Its measurement on league plays (generated league, weeks 1 to 8, seed set 1): false alarms N10 92.7%, N11 96.3%, N12 98.9%, N13 99.3%, N14 99.7%; with the fallback (second BEATEN report in a row) 91.4% to 100%, and with the third in a row 89.4% to 100%, all far past the fifth. The owner set that ruling aside on 2026-12-18T12:40:33Z."
           },
           "Q2": {
             "status": "CHOSEN, shown",

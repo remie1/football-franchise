@@ -121,7 +121,7 @@ const PATH = join(PKG, AMENDMENTS_PATH);
 const filing = (): FiledFile => loadFiled(join(PKG, FILED_PATH));
 
 /** The committed file's digest: AM-1 as filed (commit b65ab25, shown to the owner at 200b18b), then AM-2 (G.8), AM-3 (G.9), AM-4 (G.10), AM-5 (G.11), AM-6 (H.8), AM-7 (H.9), AM-8 (I.10), AM-9 (I.11), AM-10 (I.12), AM-11 (J.9), AM-12 (J.10), AM-13 (J.11), AM-14 (K.10), AM-15 (K.11), AM-16 (K.12), AM-17 (K.13), AM-18 (K.14), AM-19 (K.15), AM-20 (K.16), AM-21 (K.17) and AM-22 (L.9). */
-const PINNED_DIGEST = "fnv1a:2f3c17d2";
+const PINNED_DIGEST = "fnv1a:7e245221";
 /** The file's digest through AM-21: step 7's view, which AM-22 (filed before 5b, the relocated 5b's build and gate) leaves where it was. */
 const THROUGH_AM21_DIGEST = "fnv1a:a5112c3f";
 /** The file's digest with AM-19 the last entry (AM-1 to AM-19), as FL2 filed it and as it stood before AM-20 and AM-21 were filed (FL3). */
@@ -177,7 +177,7 @@ const ENTRY_PINS: Readonly<Record<string, string>> = {
   "AM-19": "fnv1a:31b0669b",
   "AM-20": "fnv1a:cd0b3b0d",
   "AM-21": "fnv1a:b4f9efd3",
-  "AM-22": "fnv1a:5a4de722",
+  "AM-22": "fnv1a:6e192f6b",
 };
 
 const committed = (): AmendmentsFile => loadAmendments(PATH, filing());
@@ -2315,14 +2315,19 @@ describe("AM-22: the relocated 5b's build, readings and gate, filed before 5b (A
     expect(rule()["knownMisses"]).toContain(rule()["s5aMiss"]);
   });
 
-  it("files O2 to O9 as CHOSEN, Q1 as the owner's ruling with its fallback and false-alarm reading, and Q2 as one look target", () => {
+  it("files O2 to O9 as CHOSEN, Q1 as the owner's second ruling with the first ruling and its measurement kept as history, and Q2 as one look target", () => {
     const r = rule()["readings"];
     for (const o of ["O2", "O3", "O4", "O5", "O6", "O7", "O8", "O9"]) expect(r[o]["status"], o).toBe("CHOSEN");
     expect(r["Q1"]["status"]).toBe("OWNER RULING");
-    expect(r["Q1"]["ts"]).toBe("2026-12-18T03:21:59Z");
-    expect(r["Q1"]["reading"]).toContain("first BLOCKER_BEATEN report");
-    expect(r["Q1"]["reading"]).toContain("a fifth");
-    expect(r["Q1"]["reading"]).toContain("second BEATEN report in a row");
+    expect(r["Q1"]["ts"]).toBe("2026-12-18T12:40:33Z");
+    expect(r["Q1"]["reading"]).toContain("Look for him like anyone else");
+    expect(r["Q1"]["reading"]).toContain("NO early registration");
+    expect(r["Q1"]["reading"]).toContain("noLook.PUSH");
+    expect(r["Q1"]["reading"]).toContain("shape S only");
+    // The first ruling and its measurement stay in the entry as history.
+    for (const h of ["2026-12-18T03:21:59Z", "first BLOCKER_BEATEN report", "a fifth", "second BEATEN report in a row", "92.7%", "96.3%", "98.9%", "99.3%", "99.7%", "91.4% to 100%", "89.4% to 100%"]) expect(r["Q1"]["reading"], h).toContain(h);
+    const tapped = (am22().ownersWord as unknown as { alsoTapped: { ts: string }[] }).alsoTapped.map((t) => t.ts);
+    expect(tapped).toEqual(["2026-12-18T03:21:59Z", "2026-12-18T12:40:33Z"]);
     expect(r["Q2"]["reading"]).toContain("One look target");
     expect((am22().ownersWord as unknown as { o1: { answer: string } }).o1.answer).toBe("D");
   });

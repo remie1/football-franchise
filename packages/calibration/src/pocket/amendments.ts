@@ -114,9 +114,11 @@ export const AMENDMENTS_PATH = "reports/adr-089-amendments.filed.json";
  * view from `fnv1a:81f0dee9` to `fnv1a:d4b6ff39`, AM-18 and AM-19 moved them from
  * `fnv1a:d4b6ff39` to `fnv1a:b20024b5`, and AM-20 and AM-21 moved them, with step 7's view, from
  * `fnv1a:b20024b5` to `fnv1a:a5112c3f`, and AM-22 (the relocated 5b's build and gate, filed before 5b)
- * moved the whole file and 5b's view, with every step played after 5b, from `fnv1a:a5112c3f` to `fnv1a:2f3c17d2`.
+ * moved the whole file and 5b's view, with every step played after 5b, from `fnv1a:a5112c3f` to `fnv1a:2f3c17d2`; AM-22's Q1 reading was then revised in place, before 5b's first arm and with no run having read it
+ * (the owner's ruling of 2026-12-18T12:40:33Z set the first ruling aside; the entry keeps the history), which moved the whole file and 5b's view
+ * from `fnv1a:2f3c17d2` to `fnv1a:7e245221` and AM-22's own pin from `fnv1a:5a4de722` to `fnv1a:6e192f6b`.
  */
-export const AMENDMENTS_DIGEST = "fnv1a:2f3c17d2";
+export const AMENDMENTS_DIGEST = "fnv1a:7e245221";
 
 /**
  * The file's step-2 view (`amendmentsDigestAtStep(file, "2")`): its entries cut to those filed before
