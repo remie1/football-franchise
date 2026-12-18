@@ -8,7 +8,7 @@
   for other teams) 3. A 4. C, let them happen even for our stand-in league copies of real players.
   I will adjust this down the road. Make a note of it. 5. A 6. B, Yes, make contracts edits S1, S2
   and S3."). Contracts edits S1, S2 and S3 approved by that typed yes and made (§7). Step 1 built
-  (§10). Step 2 built (§11).
+  (§10). Step 2 built (§11). The stand-in league's real past built (§12), no contracts edit.
 - **Plan doc (plain words, the questions as put to the owner):**
   https://claude.ai/artifact/Rirw2ACVKjyGxUuFkSe6Da
 - **Origin:** the owner's note of 2026-12-18 03:13Z: *"There should be ongoing storylines with the
@@ -38,6 +38,8 @@
 | Last season's win share carries 0.335 of its distance from .500 into the next (r 0.332); five wins or more off that fit is 4.3% of team-seasons each way (17-game terms; residual SD 3.09 wins) | nflverse `games.csv`, regular seasons 2002-2025, 736 team-season pairs | MEASURED (step 2) |
 | Real NFL games within one score (8 points): 50.9% | the rosters thread's count, nflverse 2002-24 | REPORTED (project memory, not re-counted) |
 | Our step-2 sample season: 14.7% of games within 8 points, 106 points a game | `season --seed story-2 --development --injuries --mood` (285 games) | COMPUTED |
+| The real league's 2006-2025 seasons: each team's record, points, division rank, playoff seed and playoff wins, and each champion | nflverse `schedules/games.parquet` and nfldata `standings.csv`, snapshot 2026-12-18, each checked against the other (§12) | COMPUTED (imported by `standin-seasons`) |
+| Twenty past seasons for the stand-in league | none | CHOSEN (§12) |
 | Storyline names, stage names, event and type names | none | CHOSEN, provenance NONE |
 
 ## Conjoined mechanisms
@@ -313,3 +315,54 @@ Approved by the owner's rulings of 2026-12-18 03:21Z (§2), contracts S1-S3 incl
   (19), `narrative/test/staff.test.ts` (1 new), `calibration/test/seasonHistory.test.ts` (3); three
   narrative tests updated for the rivalry headline that now runs in the sample season and for the
   storyline headlines that take places.
+
+## 12. The stand-in league's real past (2026-12-18)
+
+Offered to the owner on 2026-12-18 at 14:03Z as the next storyline work, before personality
+(recommended); built while that choice waits, and merged only on the owner's yes.
+
+- **Why:** §11's droughts, dynasties and big seasons read the league's finished seasons, and a new
+  league has none, so the one-season command showed none of them. The stand-in league copies the
+  real league, so its past is the real league's.
+- **No contracts edit:** the past seasons are S2's `SeasonRecord`s (§7), already in contracts.
+- **Attributes (the importer, Charter rule 7):** `standin-seasons` (`importer/real/pastSeasons.ts`,
+  `seasonsCommand.ts`, `seasonsMain.ts`), built like `standin-injuries`: `--fetch` downloads
+  nflverse's schedules (`schedules/games.parquet`) and nfldata's standings (`standings.csv`) into
+  `data-cache/real/seasons/<today, UTC>/` with a manifest of their hashes; `--snapshot <dir>` reads a
+  kept folder; with neither, the newest kept folder is read; `--dry-run` writes nothing. It writes
+  the real league's 20 finished seasons before the league file's season as
+  `<league>.seasons.json`, beside the league file (format `ff-standin-seasons/1`), and only when
+  they change. The league file is read, never written, so its bytes and every pin on them stay.
+  - Real teams take their stand-in slots from the importer's slot table (`REAL_TEAM_SLOTS`). A
+    team that moved keeps its slot (Oakland to Las Vegas, San Diego and St. Louis to Los Angeles).
+  - From the schedules: each team's regular-season record and points, its playoff wins, and the
+    champion (the title game's winner). From the standings: the division rank and the playoff seed.
+  - Checked before anything is written: every season finished; 32 teams in each; one title game;
+    the two tables agree on every team's record and points; the seeded teams are exactly those
+    that played a playoff game; division ranks one to four in each of the league's divisions. A
+    refusal names a slot or a count, never a team code, and the printout holds counts, hashes and
+    paths only (the importer's leak check).
+  - No head coach or GM: the stand-in staffs are made up, so no real coach is named.
+    `expectedWins` stays empty, as in §11.
+- **Calibration (the season command):** `season/pastSeasons.ts` reads the file beside the league
+  file when a new stand-in league plays the file's own season. It checks the file against the
+  league (format, season, the seasons just before it, every team once, a champion among them),
+  prints `Past seasons: 20, 2006-2025`, and hands the seasons to the news desk and to `runSeason`
+  as kept seasons. With no file there is no past, as before. A save cannot hold the stand-in
+  league yet; once one can, its history carries the past on.
+- **Readings (CHOSEN, unruled):** twenty seasons, 2006-2025: a long drought (ten) twice over, a
+  dynasty's window (four) and a whole coaching era. Made-up leagues still start with no past:
+  their staffs' made-up history (`buildStaff`) has no points, seeds or division ranks, so giving
+  them one is later work.
+- **What it shows** (seed `story-3`, the stand-in league, `--development --injuries --mood`, one
+  season): the first playoff field ended three real droughts and opened four, one of them long
+  (sixteen straight seasons). One drought ending made the news ("Drought over: Atlanta is back in
+  the playoffs after eight seasons"), because the week's other storyline place was taken. A
+  collapse also ran ("Season of collapse in Minnesota: 3-14", expected 8.7 off its real 9-8). The
+  hot-seat headlines shifted, since a loss heats a coach more when his team was expected to win:
+  Houston's (expected 9.7) and Pittsburgh's (9.0) came in, Arizona's (6.7) dropped out. No
+  dynasty opened: the champion had no title in the window. All 10,475 franchise events, every game
+  included, were the same as the same seed's without the file; only the news changed.
+- **Tests:** `attributes/test/standinSeasons.test.ts` (7) and
+  `calibration/test/standInPastSeasons.test.ts` (6). `attributes/test/standinInjuries.test.ts`
+  counts the new entry point.
