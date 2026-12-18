@@ -410,7 +410,7 @@ export function streetAlternative(side: Side, position: Position, c: Ctx): numbe
     const p = c.byId.get(String(id));
     if (!p || p.bio.position !== position || p.bio.draft === "PROSPECT" || !isAvailable(p)) continue;
     const grade = rate(p);
-    const pay = valuePlayer(p, grade, c.value.curves, minimumSalary(season, p.bio.creditedSeasons ?? 0)).apy;
+    const pay = valuePlayer(p, grade, c.value.curves, minimumSalary(season, p.bio.creditedSeasons ?? 0, c.capFor)).apy;
     best = Math.max(best, (helpOf({ position, here, grade, curve }) - pay) * left);
   }
   const units = toPickUnits(best, c.cap);

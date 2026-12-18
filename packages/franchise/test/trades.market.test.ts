@@ -27,9 +27,10 @@ const signed = { season: 2025, phase: "OFF_RESET_FA" as const, week: 1, day: 1 }
 const league = buildLeague("world-1");
 
 /** 53 a team on deals priced by rating; the first eight teams sell, the next eight buy, the rest hold. */
-function startingPeople(): LeaguePeople {
+function startingPeople(season = 2026, street = 0): LeaguePeople {
   const players: PlayerState[] = [];
   const contracts: PlayerContract[] = [];
+  const signedAt = { ...signed, season: season - 1 };
   const teams = league.teams.map((t, ti) => {
     const rng = createRng("roster", String(t.id));
     const roster = [];
@@ -40,15 +41,18 @@ function startingPeople(): LeaguePeople {
       const p = player(`${String(t.id)}-${pos}-${i}`, pos, ovr, 22 + cs, cs, t.id);
       players.push(p); roster.push(p.bio.id);
       (depthChart[pos] ??= []).push(p.bio.id);
-      const apy = Math.max(minimumSalary(2026, cs), Math.round(25_000 * Math.max(0, ovr - 52) ** 2 * (pos === "QB" ? 2.5 : 1)));
+      const apy = Math.max(minimumSalary(season, cs, cap), Math.round(25_000 * Math.max(0, ovr - 52) ** 2 * (pos === "QB" ? 2.5 : 1)));
       const years = 1 + rng.int(0, 3);
-      contracts.push(veteranContract({ player: p.bio.id, team: t.id, season: 2026, signedAt: signed, apy, years, bonusShare: 0.2, guaranteedYears: 1, minimum: (i) => minimumSalary(2026 + i, cs + i) }));
+      contracts.push(veteranContract({ player: p.bio.id, team: t.id, season, signedAt, apy, years, bonusShare: 0.2, guaranteedYears: 1, minimum: (i) => minimumSalary(season + i, cs + i, cap) }));
     }
     for (const pos of POSITIONS) depthChart[pos]!.sort((a, b) => rate(players.find((p) => p.bio.id === b)!) - rate(players.find((p) => p.bio.id === a)!));
     const stance: TeamStance = ti < 8 ? "SELL" : ti < 16 ? "BUY" : "HOLD";
     return { ...t, roster, depthChart, stance };
   });
-  return { teams, players, picks: [], classes: [], freeAgents: [], contracts, deadMoney: [] };
+  // Men on the street with no deal (step 7: the buyers weigh the street's best at a position).
+  const rng = createRng("street", String(season));
+  const freeAgents = Array.from({ length: street }, (_, i) => player(`street-${i}`, rng.pick(POSITIONS), 60 + rng.int(0, 15), 28, 6));
+  return { teams, players: [...players, ...freeAgents], picks: [], classes: [], freeAgents: freeAgents.map((p) => p.bio.id), contracts, deadMoney: [] };
 }
 
 const fake: GameResolver = (game, seed) => {
@@ -256,5 +260,15 @@ describe("player swaps (step 7)", () => {
         expect(read?.payload.result).not.toBe("FAIL");
       }
     }
+  });
+});
+
+describe("past the CBA's last season (step 7: the ten-season check stopped there)", () => {
+  it("the buyers price the street's men at a minimum grown with the cap, through the league year after 2030", () => {
+    // Season 2030's offseason is league year 2031, whose minimum needs the cap (ADR-085). Before, the
+    // street's price asked for 2031's minimum without the cap and the walk threw in its fifth season.
+    const late = startingPeople(2030, 40);
+    const r = runSeason({ league, season: 2030, seed: "late", resolve: fake, people: late, through: "YEAR", trades: { rate, cap } });
+    expect(r.events.some((e) => e.event.type === "TRADE_EXECUTED" && e.at.season === 2030 && e.at.phase.startsWith("OFF_"))).toBe(true);
   });
 });
