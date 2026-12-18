@@ -23,8 +23,9 @@
  * deal to the user first (Q4 b): the user approves it, or vetoes it, which costs a point of the GM's
  * view of the user (ADR-084's "overrule the GM's advice on a roster move").
  *
- * Not yet: trades during the draft itself (they wait for the draft-day screen), conditional picks, and
- * the news of talks that end (contracts edit X6, proposed).
+ * Each talk that ends with no trade is told (X6's `TRADE_TALKS_ENDED`) and kept with how it ended.
+ *
+ * Not yet: trades during the draft itself (they wait for the draft-day screen), and conditional picks.
  */
 import {
   compareStamps, createRng, tradeId, type CalendarStamp, type DraftPick, type FranchiseEvent, type FranchiseEventEnvelope, type PlayerState,
@@ -38,7 +39,7 @@ import { applyMove } from "../relationships/ledger.js";
 import { isDay, type LeaguePeople } from "../season/people.js";
 import { rating } from "../staff/ratings.js";
 import {
-  addDays, bookOf, endTalk, isOpen, openTalkWith, patienceOf, putTalk, standsUntil, talkKey, USER_TALKS, withBook,
+  addDays, bookOf, endTalk, isOpen, openTalkWith, patienceOf, putTalk, standsUntil, talkEndedEvents, talkKey, USER_TALKS, withBook,
   type TalkRecord, type TradeBook, type UserSeat,
 } from "./book.js";
 import {
@@ -311,17 +312,20 @@ export function openToUser(c: MarketContext, user: UserSeat, call: UserCall, rng
 
 /**
  * The coach's seat alone (Q4 b): the team's computer GM's agreed deal, held for the user's yes. One held
- * deal with a team at a time: a second agreed while one waits is let go (the GMs may talk again later).
+ * deal with a team at a time: a second agreed while one waits is let go (told as ended with no deal; the
+ * GMs may talk again later). Always true: the market makes none of these deals itself.
  */
-export function holdForCoach(c: MarketContext, user: UserSeat, deal: HeldDeal): boolean {
+export function holdForCoach(c: MarketContext, _user: UserSeat, deal: HeldDeal, events: FranchiseEvent[] = []): boolean {
   const book = bookOf(c.people);
-  if (openTalkWith(book, deal.caller.id, deal.other.id)) return true;
   const talk: TalkRecord = {
     id: deal.talk, teams: [deal.caller.id, deal.other.id], openedBy: deal.caller.id, openedAt: c.at, direction: deal.direction,
     about: deal.about, stage: "AGREED", offer: { by: deal.agreedBy, pieces: deal.pieces }, rounds: 1, lastAt: c.at,
   };
+  if (openTalkWith(book, deal.caller.id, deal.other.id)) {
+    events.push(...talkEndedEvents({ ...talk, stage: "ENDED", ended: { reason: "NO_DEAL", at: c.at } }));
+    return true;
+  }
   c.people = withBook(c.people, putTalk(book, talk));
-  void user;
   return true;
 }
 

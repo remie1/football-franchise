@@ -52,7 +52,9 @@ export interface SaveFile {
     /**
      * ADR-095 X4: trades in progress. Open talks (ended and done ones may be dropped), agreed trades
      * waiting on a physical, and what physicals have found (leaked or not), so a save made mid-talk
-     * loads the same talk. Optional, so older saves still load; absent, no trade talk is open.
+     * loads the same talk. Optional, so older saves still load; absent, no trade talk is open. X6: the
+     * user's team's ended and done talks are kept eight weeks, with how each ended (`TradeTalk.ended`),
+     * which is how the GMs remember the user (ADR-095 §8, §9).
      */
     trades?: { talks: TradeTalk[]; physicals: PendingPhysical[]; findings: MedicalFinding[] };
     contracts: PlayerContract[];

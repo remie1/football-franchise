@@ -121,12 +121,13 @@ describe("the user calls a team (ADR-095 step 6a, the GM's seat)", () => {
     expect(ofType(all, "TRADE_EXECUTED")[0]!.payload.talk).toBe(priced.id);
   });
 
-  it("a lowball ends the talk: the GM hangs up", () => {
+  it("a lowball ends the talk: the GM hangs up, and the news is told (X6)", () => {
     const r = lowballFor(prized);
     const t = talkOf(r);
     expect(t.stage).toBe("ENDED");
     expect(t.ended).toEqual({ by: P.id, reason: "LOWBALL", at });
     expect(ofType(r.events, "TRADE_EXECUTED")).toHaveLength(0);
+    expect(ofType(r.events, "TRADE_TALKS_ENDED").map((e) => e.payload)).toEqual([{ talk: t.id, teams: [U.id, P.id], by: P.id, reason: "LOWBALL" }]);
   });
 
   it("a short offer gets a counter the team would take, and the man stays in it", () => {
@@ -214,6 +215,8 @@ describe("talks over the days (Q3 a)", () => {
     expect(talkUpkeep(asked.people, addDays(at, USER_TALKS.standsDays, rules), rules)).toBeUndefined();
     const lapsed = talkUpkeep(asked.people, addDays(at, USER_TALKS.standsDays + 1, rules), rules)!;
     expect(stateOf(lapsed.people).ended?.reason).toBe("EXPIRED");
+    // Neither side ended it: the news names no team.
+    expect(ofType(lapsed.events, "TRADE_TALKS_ENDED").map((e) => e.payload)).toEqual([{ talk: id, teams: [U.id, P.id], reason: "EXPIRED" }]);
   });
 
   it("the window's close ends every open talk", () => {
@@ -234,15 +237,22 @@ describe("talks over the days (Q3 a)", () => {
     expect(dropped.people.trades).toBeUndefined();
   });
 
-  it("the book rides in the save; how a talk ended waits for X6", () => {
+  it("the book rides in the save, with how each talk ended (X6), so a GM's patience carries over", () => {
     const lapsed = talkUpkeep(asked.people, addDays(at, USER_TALKS.standsDays + 1, rules), rules)!.people;
     const both = desk.call(lapsed, day, { kind: "CALL", to: people0.teams[4]!.id, about: [manPiece(tradeableMen(people0.teams[4]!, c0)[0]!, people0.teams[4]!)] }).people;
-    const save = makeSave({ league, calendar: { season: 2026, phase: "TRAINING_CAMP", week: 1, day: 1 }, season: null, createdBy: "test", trades: bookOf(both) });
-    const loaded = readSave(JSON.parse(JSON.stringify(save)));
-    const book = peopleFromSave(loaded.save).trades!;
-    expect(book.talks.map((t) => [t.id, t.stage])).toEqual(bookOf(both).talks.map((t) => [t.id, t.stage]));
-    expect(book.talks.every((t) => t.ended === undefined)).toBe(true);
-    expect(makeSave({ league, calendar: { season: 2026, phase: "TRAINING_CAMP", week: 1, day: 1 }, season: null, createdBy: "test" }).world.trades).toBeUndefined();
+    const camp = { season: 2026, phase: "TRAINING_CAMP" as const, week: 1, day: 1 };
+    const save = makeSave({ league, calendar: camp, season: null, createdBy: "test", trades: bookOf(both) });
+    const book = peopleFromSave(readSave(JSON.parse(JSON.stringify(save))).save).trades!;
+    expect(book).toEqual(bookOf(both));
+    expect(book.talks.find((t) => t.id === id)!.ended).toEqual({ reason: "EXPIRED", at: addDays(at, USER_TALKS.standsDays + 1, rules) });
+    // Three lowballs saved and loaded still keep that GM from taking the user's calls.
+    let people = people0;
+    for (let i = 0; i < USER_TALKS.lowballsToFreeze; i++) {
+      people = desk.call(people, day, { kind: "OFFER", to: P.id, pieces: [manPiece(men[i]!.m), latestPick] }).people;
+    }
+    const reloaded = peopleFromSave(readSave(JSON.parse(JSON.stringify(makeSave({ league, calendar: camp, season: null, createdBy: "test", trades: bookOf(people) })))).save);
+    expect(desk.call({ ...people0, trades: reloaded.trades! }, day, { kind: "CALL", to: P.id, about: [manPiece(prized)] }).reply.kind).toBe("REFUSED");
+    expect(makeSave({ league, calendar: camp, season: null, createdBy: "test" }).world.trades).toBeUndefined();
   });
 });
 
@@ -281,7 +291,7 @@ describe("the market with the user at the GM's desk", () => {
 
 describe("the coach's seat alone (Q4 b): the computer GM asks first", () => {
   const c = weigh(people0, coachSeat);
-  c.holdForCoach = (deal) => holdForCoach(c, coachSeat, deal);
+  c.holdForCoach = (deal, ev) => holdForCoach(c, coachSeat, deal, ev);
   const events = marketDay(c, createRng("market", "coach"), 80);
   const held = bookOf(c.people).talks.filter((t) => t.stage === "AGREED");
   const coachDesk = tradeDesk({ rate, cap, user: coachSeat });
@@ -305,6 +315,7 @@ describe("the coach's seat alone (Q4 b): the computer GM asks first", () => {
     const no = coachDesk.answer(c.people, day, { kind: "VETO", talk: t.id });
     expect(talkOf(no).ended).toEqual({ by: U.id, reason: "VETOED", at });
     expect(ofType(no.events, "TRADE_EXECUTED")).toHaveLength(0);
+    expect(ofType(no.events, "TRADE_TALKS_ENDED").map((e) => e.payload.reason)).toEqual(["VETOED"]);
     // The GM's seat answers are not the coach's.
     expect(coachDesk.answer(c.people, day, { kind: "ACCEPT", talk: t.id }).reply).toEqual({ kind: "REFUSED", why: "NOT_YOUR_SEAT" });
   });
