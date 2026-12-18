@@ -1,0 +1,195 @@
+/**
+ * ADR-095 step 5b: draft-day trading and the draft buzz.
+ *
+ * The buzz (contracts edit X5, owner's typed yes 2026-12-18): the league's public story of the coming
+ * draft, the prospects seen as early picks by the media's consensus board with the range each is
+ * projected to go in, and the teams seen to need a position. Told when the class is announced and on
+ * the eve of the draft (more moments once classes are made two years early, step 5c).
+ *
+ * Trading up on draft day (the live board, §4c): when a pick comes on the clock, a team picking a few
+ * slots later whose man will be gone before its turn (by the consensus board's survival read) asks to
+ * move up (its survival read: the chance he goes before its turn, by his place on the consensus board
+ * against the picks to go). It offers its next pick and, if needed, one more pick; it pays at most what the pick on the clock
+ * is worth on its own chart, times how much better the man is than what waiting is worth to it. The holder
+ * takes the deal if it gives at least its own chart's value of the pick on the clock. One offer, no
+ * counters: the clock is running (CHOSEN).
+ *
+ * The quarterback ransom (owner's QB exception, 2026-12-16 22:47Z): when the man is a quarterback the
+ * buzz projects in the top five and the team moving up is seen to need one, the holder knows why and
+ * asks over its chart, 30% to 50% (REPORTED range), more with more quarterback-needy teams behind it.
+ * The needy team's urgency may rise as far to meet it.
+ *
+ * Every size not named REAL or REPORTED is CHOSEN, tuned at the many-season check (§10 step 7) against
+ * the real 32 picks-only trades of draft week a year.
+ */
+import { tradeId, type DraftPick, type FranchiseEvent, type PlayerId, type PlayerState, type Position, type SeasonState, type StaffState, type Team, type TeamId, type TradePiece } from "@ff/contracts";
+import { winShareOf } from "../cap/leagueYear.js";
+import { choose, consensusBoard, needAt, type Board, type Rate } from "../draft/board.js";
+import type { OnTheClock, OnTheClockTrade, OnTheClockView } from "../draft/draftDay.js";
+import type { LeaguePeople } from "../season/people.js";
+import { heldPicks, tradeSide, type TradeSide } from "./market.js";
+import { gmPickValue, landingSpread } from "./pickValue.js";
+
+export const BUZZ = {
+  /** Prospects the buzz names, by the consensus board. CHOSEN (about the first round and a half). */
+  prospects: 48,
+  /** A projected range's half-width: two picks, plus a quarter of his rank. CHOSEN. */
+  spread: { base: 2, perRank: 0.25 },
+  /** How badly a team must need a position for the buzz to say so (`needAt`, 0..1). CHOSEN. */
+  need: 0.5,
+} as const;
+
+/** The quarterback ransom over the chart (REPORTED 30-50%), and the projection that sets it off. */
+export const QB_RANSOM = { least: 0.3, most: 0.5, topOf: 5, needyForMost: 3 } as const;
+
+export const DRAFT_TRADES = {
+  /** How many picks after the one on the clock a team may be to ask to move up. CHOSEN. */
+  window: 8,
+  /** The most a team pays over its next pick's worth, as a multiple, for a man it wants (non-quarterback). CHOSEN. */
+  urgency: 1.5,
+  /** The most trade-ups one team makes in a draft. CHOSEN. */
+  perTeam: 2,
+  /** The chance he is gone before its turn that makes a team call. CHOSEN. */
+  worry: 0.25,
+  /** The spread of the survival read, in consensus places. CHOSEN. */
+  survivalSpread: 2,
+} as const;
+
+/**
+ * The chance a man at consensus place `rank` among those left is gone within the next `k` picks: about
+ * even when his place equals the picks to go, surer either side (the live board's survival read).
+ */
+export const survivalGone = (rank: number, k: number): number => 1 / (1 + Math.exp(-(k - rank + 0.5) / DRAFT_TRADES.survivalSpread));
+
+export type BuzzPayload = Extract<FranchiseEvent, { type: "DRAFT_BUZZ" }>["payload"];
+
+/** The buzz for draft `draft` from its class: the consensus board's top prospects and the needs the public sees. */
+export function draftBuzz(people: Pick<LeaguePeople, "teams" | "players" | "classes">, draft: number, rate: Rate, seed: string, consensus?: Board): BuzzPayload | undefined {
+  const cls = people.classes.find((c) => c.draft === draft);
+  if (!cls) return undefined;
+  const byId = new Map(people.players.map((p) => [String(p.bio.id), p]));
+  const prospects = cls.prospects.map((id) => byId.get(String(id))).filter((p): p is PlayerState => p !== undefined && p.bio.draft === "PROSPECT");
+  const board = consensus ?? consensusBoard(prospects, rate, seed, draft);
+  const ranked = [...prospects].sort((a, b) => (board.get(b.bio.id) ?? 0) - (board.get(a.bio.id) ?? 0) || String(a.bio.id).localeCompare(String(b.bio.id)))
+    .slice(0, BUZZ.prospects);
+  const named = ranked.map((p, i) => {
+    const r = i + 1;
+    const half = Math.round(BUZZ.spread.base + BUZZ.spread.perRank * r);
+    return { player: p.bio.id, position: p.bio.position, from: Math.max(1, r - half), to: r + half };
+  });
+  const positions = [...new Set(named.map((x) => x.position))].sort();
+  const needs = people.teams.map((t) => {
+    const roster = t.roster.map((id) => byId.get(String(id))).filter((p): p is PlayerState => p !== undefined);
+    return { team: t.id, positions: positions.filter((pos) => needAt(pos, roster, rate) >= BUZZ.need) };
+  }).filter((x) => x.positions.length > 0);
+  return { draft, prospects: named, needs };
+}
+
+/** The ransom the holder asks when `team` moves up for `player` (0 = none). */
+export function qbRansom(buzz: BuzzPayload | undefined, player: PlayerState, team: TeamId, teamsBehind: readonly TeamId[]): number {
+  if (!buzz || player.bio.position !== "QB") return 0;
+  const named = buzz.prospects.find((x) => String(x.player) === String(player.bio.id));
+  if (!named || named.from > QB_RANSOM.topOf) return 0;
+  const needy = (t: TeamId) => buzz.needs.some((n) => n.team === t && n.positions.includes("QB"));
+  if (!needy(team)) return 0;
+  const behind = teamsBehind.filter((t) => t !== team && needy(t)).length;
+  return QB_RANSOM.least + (QB_RANSOM.most - QB_RANSOM.least) * Math.min(1, behind / QB_RANSOM.needyForMost);
+}
+
+export interface DraftTradeConfig {
+  rate: Rate;
+  rounds?: number;
+}
+
+/** A draft day's trade hook (`DraftStepsConfig.onTheClock`), for the season just played. */
+export function draftDayTrades(config: DraftTradeConfig, seed: string, state: SeasonState | undefined, staff: readonly StaffState[] | undefined): OnTheClock {
+  const rounds = config.rounds ?? 7;
+  const sides = new Map<TeamId, TradeSide>();
+  const made = new Map<TeamId, number>();
+  let buzz: BuzzPayload | undefined;
+  let buzzFor: unknown;
+  const standing = (teams: readonly Team[]) => new Map([...teams].map((t) => ({ id: t.id, w: winShareOf(t.id, state) }))
+    .sort((a, b) => a.w - b.w || String(a.id).localeCompare(String(b.id))).map((s, i) => [s.id, i + 1]));
+  let slots: Map<TeamId, number> | undefined;
+
+  return (v: OnTheClockView): OnTheClockTrade | undefined => {
+    if (buzzFor !== v.consensus) { buzz = draftBuzz(v.people, v.draft, config.rate, seed, v.consensus); buzzFor = v.consensus; }
+    slots ??= standing(v.people.teams);
+    const sideOf = (team: TeamId) => {
+      let s = sides.get(team);
+      if (!s) { s = tradeSide(v.people.teams.find((t) => t.id === team)!, v.people.staff ?? staff, seed); sides.set(team, s); }
+      return s;
+    };
+    const worth = (side: TradeSide, p: DraftPick): number => {
+      const yearsAhead = p.draft - v.draft;
+      const at = p.overall ?? landingSpread(slots!.get(p.originalTeam) ?? 16, yearsAhead, p.round);
+      return gmPickValue({ at, yearsAhead, curve: side.curve, dial: side.dial, style: side.style, ...(side.team.direction ? { direction: side.team.direction } : {}) });
+    };
+    const onClock = v.order[v.index]!;
+    const owner = onClock.owner;
+    const available = v.available;
+    const byConsensus = [...available].sort((a, b) => (v.consensus.get(b.bio.id) ?? 0) - (v.consensus.get(a.bio.id) ?? 0) || String(a.bio.id).localeCompare(String(b.bio.id)));
+    const tried = new Set<TeamId>([owner]);
+    for (let j = v.index + 1; j < Math.min(v.order.length, v.index + 1 + DRAFT_TRADES.window); j++) {
+      const team = v.order[j]!.owner;
+      if (tried.has(team)) continue;
+      tried.add(team);
+      if ((made.get(team) ?? 0) >= DRAFT_TRADES.perTeam) continue;
+      const roster = v.rosterOf(team);
+      const board = v.boardOf(team);
+      // The man it wants now, and whether the others take him before its turn (the survival read).
+      const now = choose({ board, consensus: v.consensus, available, roster, rate: config.rate, othersBeforeNext: j - v.index - 1 });
+      const k = j - v.index;
+      const rank = byConsensus.findIndex((p) => p.bio.id === now.player.bio.id) + 1;
+      const gone = survivalGone(rank, k);
+      if (gone < DRAFT_TRADES.worry) continue;
+      const goneBefore = new Set(byConsensus.slice(0, k).map((p) => String(p.bio.id)));
+      goneBefore.add(String(now.player.bio.id));
+      const left = available.filter((p) => !goneBefore.has(String(p.bio.id)));
+      if (left.length === 0) continue;
+      const later = choose({ board, consensus: v.consensus, available: left, roster, rate: config.rate, othersBeforeNext: 0 });
+      // What waiting is worth: him if he lasts, else the best left (the live board's survival odds).
+      const wait = (1 - gone) * now.score + gone * later.score;
+      const ratio = wait > 0 ? now.score / wait : now.score > 0 ? Infinity : 1;
+      const behind = v.order.slice(j + 1).map((p) => p.owner);
+      const ransom = qbRansom(buzz, now.player, team, behind);
+      const cap = ransom > 0 ? 1 + QB_RANSOM.most : DRAFT_TRADES.urgency;
+      const buyer = sideOf(team);
+      const seller = sideOf(owner);
+      const theirs = v.order[j]!;
+      // The pick on the clock at its own chart's worth, more by how much better the man is than waiting.
+      const maxPay = worth(buyer, onClock) * Math.min(cap, Math.max(1, ratio));
+      const need = worth(seller, onClock) * (1 + ransom);
+      // Its next pick alone, or with one more of its picks (this draft's later ones or a coming draft's).
+      const extras: DraftPick[] = [
+        ...v.order.filter((p, k) => k > j && p.owner === team),
+        ...heldPicks(team, v.people, [v.draft + 1, v.draft + 2], rounds),
+      ];
+      const offers: DraftPick[][] = [[theirs], ...extras.map((x) => [theirs, x])];
+      const priced = offers.map((o) => ({ o, cost: o.reduce((s, p) => s + worth(buyer, p), 0), get: o.reduce((s, p) => s + worth(seller, p), 0) }))
+        .filter((x) => x.cost <= maxPay && x.get >= need)
+        .sort((a, b) => a.cost - b.cost);
+      const deal = priced[0];
+      if (!deal) continue;
+      made.set(team, (made.get(team) ?? 0) + 1);
+      const talk = tradeId(`${v.draft}-draft-${onClock.overall ?? v.index + 1}`);
+      const piece = (p: DraftPick, from: TeamId, to: TeamId): TradePiece => ({ kind: "PICK", draft: p.draft, round: p.round, originalTeam: p.originalTeam, pickKind: p.kind, from, to });
+      const pieces = [piece(onClock, owner, team), ...deal.o.map((p) => piece(p, team, owner))];
+      const reasons = ransom > 0 ? ["FIT" as const, "PRICE" as const] : ["PICK_TIMING" as const];
+      const events: FranchiseEvent[] = [
+        { type: "TRADE_CALL", payload: { talk, from: team, to: owner, direction: "MOVING_UP", about: [pieces[0]!] } },
+        { type: "TRADE_OFFER", payload: { talk, by: team, pieces, reasons, counter: false } },
+        { type: "TRADE_AGREED", payload: { talk, pieces } },
+        { type: "TRADE_EXECUTED", payload: { teams: [owner, team], talk, pieces } },
+      ];
+      const thisDraft = new Set(deal.o.filter((p) => p.draft === v.draft));
+      const order = v.order.map((p, k) => (k === v.index ? { ...p, owner: team } : thisDraft.has(p) ? { ...p, owner } : p));
+      const moved = deal.o.filter((p) => p.draft !== v.draft).map((p) => ({ draft: p.draft, round: p.round, originalTeam: p.originalTeam, kind: p.kind, to: owner }));
+      return { order, moved, events };
+    }
+    return undefined;
+  };
+}
+
+/** For tests: the prospects a buzz names at a position. */
+export const buzzedAt = (b: BuzzPayload, position: Position): PlayerId[] => b.prospects.filter((x) => x.position === position).map((x) => x.player);

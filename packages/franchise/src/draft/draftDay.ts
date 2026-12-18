@@ -30,13 +30,46 @@ export interface DraftDayInput {
   at?: CalendarStamp;
   /** The cap by season, for the rookie scale (default: flat at the rules' cap). */
   cap?: CapForSeason;
+  /**
+   * ADR-095 step 5b: before each pick, the teams may trade it (`trades/draftDay.ts`). Absent, no
+   * draft-day trades and the draft is as before.
+   */
+  onTheClock?: OnTheClock;
 }
+
+/** What the draft shows a trade hook when a pick comes on the clock. */
+export interface OnTheClockView {
+  readonly draft: number;
+  /** The pick on the clock, its place in `order`. */
+  readonly index: number;
+  /** The draft's picks in order, owners as they stand now. */
+  readonly order: readonly DraftPick[];
+  readonly available: readonly PlayerState[];
+  readonly boardOf: (team: TeamId) => Board;
+  readonly consensus: Board;
+  readonly rosterOf: (team: TeamId) => PlayerState[];
+  readonly people: LeaguePeople;
+  readonly at: CalendarStamp;
+}
+
+/** A trade made with a pick on the clock: this draft's picks with new owners, later drafts' picks moved, its events. */
+export interface OnTheClockTrade {
+  readonly order: DraftPick[];
+  readonly moved: readonly { draft: number; round: number; originalTeam: TeamId; kind: DraftPick["kind"]; to: TeamId }[];
+  readonly events: readonly FranchiseEvent[];
+}
+
+export type OnTheClock = (view: OnTheClockView) => OnTheClockTrade | undefined;
 
 export interface DraftDayResult {
   people: LeaguePeople;
   events: FranchiseEvent[];
   /** Who went where, in pick order. */
   selections: { pick: DraftPick; player: PlayerId }[];
+  /** The draft's picks as made (owners after any draft-day trade); the input's when none. */
+  picks: DraftPick[];
+  /** Later drafts' picks traded on draft day, with their new owners. */
+  moved: OnTheClockTrade["moved"][number][];
 }
 
 export function runDraftDay(people: LeaguePeople, input: DraftDayInput): DraftDayResult {
@@ -76,8 +109,21 @@ export function runDraftDay(people: LeaguePeople, input: DraftDayInput): DraftDa
     t.depthChart[p.bio.position] = [...(t.depthChart[p.bio.position] ?? []), p.bio.id];
   };
 
-  picks.forEach((pick, i) => {
-    const next = picks.findIndex((q, j) => j > i && q.owner === pick.owner);
+  let made: DraftPick[] = [...picks];
+  const moved: OnTheClockTrade["moved"][number][] = [];
+  for (let i = 0; i < made.length; i++) {
+    if (input.onTheClock) {
+      const traded = input.onTheClock({
+        draft, index: i, order: made, available: [...available.values()], boardOf, consensus, rosterOf, people: { ...people, contracts }, at,
+      });
+      if (traded) {
+        made = traded.order;
+        moved.push(...traded.moved);
+        events.push(...traded.events);
+      }
+    }
+    const pick = made[i]!;
+    const next = made.findIndex((q, j) => j > i && q.owner === pick.owner);
     const { player } = choose({
       board: boardOf(pick.owner),
       consensus,
@@ -91,7 +137,7 @@ export function runDraftDay(people: LeaguePeople, input: DraftDayInput): DraftDa
     selections.push({ pick, player: player.bio.id });
     events.push({ type: "DRAFT_PICK_MADE", payload: { team: pick.owner, player: player.bio.id, round: pick.round, pick: overall, overall, kind: pick.kind } });
     signDeal(pick.owner, player.bio.id, overall);
-  });
+  }
 
   // A team its picks took past the offseason limit lets its weakest veterans go (never a new pick).
   const limit = rules.offseasonRosterLimit ?? 90;
@@ -159,6 +205,8 @@ export function runDraftDay(people: LeaguePeople, input: DraftDayInput): DraftDa
     },
     events,
     selections,
+    picks: made,
+    moved,
   };
 }
 

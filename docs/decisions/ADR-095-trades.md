@@ -313,6 +313,28 @@ check's `--trades`):
   ends a spring thinner than without trades (the lowest roster 45 and 52 against 75 and 75, in two of
   six seasons; without trades the lowest already reaches 53 in another). For step 7.
 
+**Built (step 5b, 2026-12-18), with the market's switch** (`trades/draftDay.ts`; the draft's
+`onTheClock` hook, which `runSeason` sets when `trades` is on):
+
+- The draft buzz (X5, `DRAFT_BUZZ`): when the class is announced and on the eve of the draft, the 48
+  prospects the media's consensus board ranks highest, each with a projected range (his place, plus or
+  minus two and a quarter of his place), and each team's positions with a need of 0.5 or more
+  (`needAt`). All CHOSEN. More moments come with classes made two years early (5c).
+- Trading up: when a pick comes on the clock, each team with a pick in the next eight weighs the man it
+  wants now. Its survival read: the chance he is gone before its turn, from his place on the consensus
+  board against the picks to go (about even when they match; spread two places). At a 25% chance or
+  more it calls. It will pay up to its own chart's worth of the pick on the clock, times how much
+  better the man is than what waiting is worth (him if he lasts, else the best left), at most 1.5
+  times. It offers its next pick alone or with one more of its picks (this draft's later ones or the
+  next two drafts'); the holder takes the cheapest that gives at least its own chart's worth of the
+  pick. One offer, no counters: the clock is running. Two trade-ups a team a draft at most. All CHOSEN.
+- The quarterback ransom (§4c): a quarterback the buzz has in the top five, wanted by a team the buzz
+  says needs one: the holder asks 30% over its chart, up to 50% with three or more needy teams behind
+  (REPORTED range); the needy team's urgency may rise as far.
+- First count (stand-in league, three seasons): 13 to 22 draft-day trades a year, against about 32
+  picks-only trades in real draft weeks; most in the first two rounds; no quarterback ransom came up.
+  Real teams also trade down to gather picks and trade on day three more than ours: for step 7.
+
 ## 6. The physical (Q5 a, P1 yes, P2 yes)
 
 1. An agreed trade waits for the receiving team's physical, at most seven days. He stays with his
@@ -388,7 +410,8 @@ same talk.
    man's typical change beside his own curve's). The durability read joins when the cap adds it.
 5. Computer-to-computer talks on the calendar, draft-day trading with the live board and the
    quarterback ransom, the physical. **5a built** 2026-12-18, switched off: the talks on the calendar
-   and the physical (§5). Class grades need classes made two years early (asked of the
+   and the physical (§5). **5b built** 2026-12-18 with the same switch: the draft buzz, trading up on
+   draft day and the quarterback ransom (§5). Class grades need classes made two years early (asked of the
    draft work); the ransom needs X5.
 6. The user's talks (text).
 7. The many-season check against the counted figures above.

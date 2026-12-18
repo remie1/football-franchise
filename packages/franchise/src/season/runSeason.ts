@@ -48,6 +48,7 @@ import { staffSteps, type StaffStepsConfig } from "../staff/steps.js";
 import { meetingSteps, type MeetingStepsConfig } from "../meeting/steps.js";
 import { leagueYearSteps, type LeagueYearConfig } from "../cap/leagueYear.js";
 import { tradeSteps, type TradeStepsConfig } from "../trades/market.js";
+import { draftDayTrades } from "../trades/draftDay.js";
 import { aheadOptionsOf, aheadView } from "../cap/ahead.js";
 import { agingSwitches, type AgingOptions } from "../players/aging.js";
 import type { SeatDoubt } from "../cap/seatFuture.js";
@@ -286,7 +287,11 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
     ...(input.coaching ? staffSteps(input.coaching) : []),
     ...(yearConfig ? leagueYearSteps(yearConfig) : []),
     ...(input.trades ? tradeSteps(input.trades.ahead || !ahead ? input.trades : { ...input.trades, ahead }) : []),
-    ...(draftConfig ? draftSteps(draftConfig) : []),
+    ...(draftConfig ? draftSteps(input.trades ? {
+      ...draftConfig,
+      // ADR-095 step 5b: with the trade market on, teams trade picks on draft day too.
+      onTheClock: (ctx) => draftDayTrades({ rate: draftConfig.rate, rounds: ctx.rules.draft?.rounds ?? 7 }, ctx.seed, ctx.state, ctx.dayStart?.staff ?? input.people?.staff),
+    } : draftConfig) : []),
     ...(input.mood ? moodSteps(input.mood) : []),
   ];
   if (steps.length > 0 && !input.people) throw new Error("runSeason: daySteps, the players' steps, the coaches', the league year, the trades and the draft need people");
