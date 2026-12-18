@@ -21,6 +21,11 @@ export interface LeaguePeople {
   /** Every pick of every future draft someone holds; a team's untraded picks may be left out. */
   picks: DraftPick[];
   classes: DraftClass[];
+  /**
+   * ADR-086 §14 (contracts H1): the men of classes made ahead and not yet announced. They are in no
+   * scan of `players` until their class is announced on OFF_DRAFT week 1 day 1. Absent = none held.
+   */
+  heldProspects?: PlayerState[];
   /** Players on no team who can still be signed. */
   freeAgents: PlayerId[];
   /** The coaching staff, for steps that read it (ADR-087's growth reads coordinators). */

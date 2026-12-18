@@ -26,7 +26,7 @@ import { createRng, playerId, type DraftClass, type PlayerState, type Position, 
 import type { Measurements } from "./derive.js";
 import { drawRookieAge, ROOKIE_AGE, withDevelopment, type AgingOption } from "./development.js";
 import { gauss, measure, overallAt, rateAttributes } from "./generate.js";
-import { drawName } from "./names.js";
+import { drawNameFirst } from "./names.js";
 import { POSITION_ORDER, ROSTER_SHAPE, ROSTER_SIZE } from "./shape.js";
 
 /** Prospects in a class. */
@@ -113,7 +113,8 @@ export function generateDraftClass(input: GenerateDraftClassInput): GeneratedDra
     const id = playerId(`d:${input.draft}:${String(i).padStart(4, "0")}`);
     combine[String(id)] = m;
     overall[String(id)] = overallAt(position, ratings);
-    const displayName = drawName(rng, used);
+    // ADR-086 §14: a clash with a name in use is re-drawn on its own fork, so no later draw moves.
+    const displayName = drawNameFirst(rng, root.fork(`name/${String(id)}`), used);
     // Today's age draw, made on either path in its place in his stream (thrown away under "ability").
     const drawnAge = 21 + rng.int(0, 2);
     const age = ability ? drawRookieAge(root.fork(`development/${String(id)}`).fork("age"), talentZ, ROOKIE_AGE) : drawnAge;

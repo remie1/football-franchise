@@ -236,7 +236,7 @@ Two things are left. Round 1 takes too few LBs and TEs and too many DBs (`POSITI
 
 The draft-day trim to 90 now keeps every position at its roster shape. The cap thread's fill after cut-down also goes by shape now (ADR-085). Before that, a team in cap trouble could go into games short at a position.
 
-## 14. Classes made two years ahead (for ADR-095 §4b), proposed 2026-12-18
+## 14. Classes made two years ahead (for ADR-095 §4b), proposed 2026-12-18; H1 APPROVED by the owner's typed yes 2026-12-18 00:54Z
 
 **Why.** ADR-095 §4b (the owner's class grades) grades the two drafts after the coming one all season, from the TRUE value of their players. So those classes must exist long before OFF_DRAFT week 1, where `makeClass` runs today (`draft/steps.ts`, step `draft-class`). This was agreed with the trade thread on 2026-12-18.
 

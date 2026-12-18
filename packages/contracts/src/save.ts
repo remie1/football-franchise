@@ -40,6 +40,12 @@ export interface SaveFile {
     draft?: {
       picks: DraftPick[];
       classes: DraftClass[];
+      /**
+       * ADR-086 H1 (§14): the men of classes made ahead and not yet announced (a class is made the
+       * day after the draft two years before its own, ADR-095 §4b). Their ids are in `classes`; they
+       * are not in `players` until the class is announced. Optional, so older saves still load.
+       */
+      heldProspects?: PlayerState[];
       freeAgentMoves: { player: PlayerId; from: TeamId; to: TeamId; apy: number; signedAt: CalendarStamp }[];
     };
     /**

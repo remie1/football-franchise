@@ -232,9 +232,20 @@ export function readSave(input: unknown): LoadedSave {
     for (const pk of w.draft!.picks) {
       if (!teamIds.has(String(pk.owner)) || !teamIds.has(String(pk.originalTeam))) refuse(`a ${pk.draft} round ${pk.round} pick names a team that does not exist`);
     }
+    // ADR-086 H1: the men of classes made ahead, held out of the league until their class is announced.
+    const held = new Map<string, PlayerState>();
+    if (w.draft!.heldProspects !== undefined) {
+      if (!Array.isArray(w.draft!.heldProspects)) refuse("its held draft prospects are damaged");
+      for (const p of w.draft!.heldProspects!) {
+        if (!isObject(p) || !isObject(p.bio)) refuse("its held draft prospects are damaged");
+        if (players.has(String(p.bio.id)) || held.has(String(p.bio.id))) refuse(`${String(p.bio.id)} is held for a draft class twice, or is also in the league`);
+        if (p.bio.draft !== "PROSPECT" || p.teamId !== undefined) refuse(`${String(p.bio.id)} is held for a draft class but is not an unsigned prospect`);
+        held.set(String(p.bio.id), p);
+      }
+    }
     for (const c of w.draft!.classes) {
       for (const pid of c.prospects) {
-        const p = players.get(String(pid));
+        const p = players.get(String(pid)) ?? held.get(String(pid));
         if (!p) refuse(`the ${c.draft} class lists a prospect who is not in the save (${String(pid)})`);
         if (p!.bio.draft !== "PROSPECT") refuse(`${String(pid)} is in the ${c.draft} class but is not a prospect`);
       }
@@ -327,10 +338,11 @@ export function readSave(input: unknown): LoadedSave {
   const development = w.development === undefined ? undefined : (() => {
     const people = peopleFromSave(save);
     // A file lists each player's traits; the game reads them as a set.
-    const players = people.players.map((p) => Array.isArray(p.attributes.traits)
-      ? { ...p, attributes: { ...p.attributes, traits: new Set<string>(p.attributes.traits as unknown as string[]) } } : p);
+    const asSets = (p: PlayerState): PlayerState => Array.isArray(p.attributes.traits)
+      ? { ...p, attributes: { ...p.attributes, traits: new Set<string>(p.attributes.traits as unknown as string[]) } } : p;
+    const players = people.players.map(asSets);
     return {
-      people: { ...people, players, playerMemory: w.development!.depthMemory as PlayerMemory, ...(w.meetings ? { meetings: w.meetings } : {}) },
+      people: { ...people, players, ...(people.heldProspects ? { heldProspects: people.heldProspects.map(asSets) } : {}), playerMemory: w.development!.depthMemory as PlayerMemory, ...(w.meetings ? { meetings: w.meetings } : {}) },
       events: w.development!.events,
     };
   })();

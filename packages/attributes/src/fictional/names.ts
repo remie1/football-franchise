@@ -46,6 +46,20 @@ export const LAST_NAMES: readonly string[] = [
 ];
 
 /** A full name not yet used in this league; re-draws on a clash. */
+/**
+ * A name drawn in `rng`'s place: the first try comes from `rng`, as `drawName`'s does; a clash with a
+ * name in use is drawn again from `clash`, so `rng`'s later draws never depend on which names are in use
+ * (ADR-086 §14: a class made two years early draws the same men as one made on its announcement day).
+ */
+export function drawNameFirst(rng: Rng, clash: Rng, used: Set<string>): string {
+  const first = `${rng.pick(FIRST_NAMES)} ${rng.pick(LAST_NAMES)}`;
+  if (!used.has(first)) {
+    used.add(first);
+    return first;
+  }
+  return drawName(clash, used);
+}
+
 export function drawName(rng: Rng, used: Set<string>): string {
   for (let attempt = 0; attempt < 50; attempt++) {
     const name = `${rng.pick(FIRST_NAMES)} ${rng.pick(LAST_NAMES)}`;

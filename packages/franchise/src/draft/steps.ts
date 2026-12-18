@@ -20,7 +20,7 @@
  * after the draft order, and `turnYear` only ages everyone.
  */
 import {
-  DEFAULT_LEAGUE_RULES,
+  DEFAULT_LEAGUE_RULES, compareStamps,
   type CalendarStamp, type DraftClass, type DraftPick, type PlayerContract, type FranchiseEvent, type LeagueRules, type PlayerId, type PlayerState,
   type SaveFile, type SeasonState, type TeamId,
 } from "@ff/contracts";
@@ -122,6 +122,38 @@ export interface DraftStepsConfig {
    * (`turnYear`), as before.
    */
   futuresAtSeasonEnd?: boolean;
+  /**
+   * ADR-086 §14 (for ADR-095 §4b's class grades): make each class two years ahead, the day after the
+   * draft before it, and hold its men (`LeaguePeople.heldProspects`) until it is announced on OFF_DRAFT
+   * week 1 day 1. Before a season's draft the next two classes exist, after it the two after that; a
+   * walk that finds one missing makes it on its first day. Absent or false: each class is made the day
+   * it is announced, as before.
+   */
+  classesAhead?: boolean;
+}
+
+/** The drafts whose classes exist ahead on `day` of `season` (ADR-086 §14): the next two. */
+export function draftsAhead(season: number, day: CalendarStamp): number[] {
+  const after = compareStamps(day, { season, ...DRAFT_DAYS.draft }) >= 0;
+  return after ? [season + 2, season + 3] : [season + 1, season + 2];
+}
+
+/** Every name in use: the league's men and the held classes' (a new class never repeats one). */
+const namesInUse = (people: LeaguePeople) =>
+  new Set([...people.players, ...(people.heldProspects ?? [])].map((p) => p.bio.displayName));
+
+/** The save's draft block for `people` (`SaveFile.world.draft`), held prospects included (ADR-086 H1). */
+export function draftForSave(people: LeaguePeople): NonNullable<SaveFile["world"]["draft"]> {
+  return {
+    picks: people.picks, classes: people.classes, freeAgentMoves: [...(people.freeAgentMoves ?? [])],
+    ...(people.heldProspects?.length ? { heldProspects: people.heldProspects } : {}),
+  };
+}
+
+/** `people` with its held prospects set to `held` (the field left out when there are none). */
+function withHeld(people: LeaguePeople, held: PlayerState[]): LeaguePeople {
+  const { heldProspects: _old, ...rest } = people;
+  return held.length > 0 ? { ...rest, heldProspects: held } : rest;
 }
 
 export function headCoachEvaluation(team: TeamId, people: LeaguePeople): number {
@@ -185,8 +217,16 @@ export function draftSteps(config: DraftStepsConfig): DayStep[] {
       run: (people, ctx) => {
         if (!isDay(ctx.day, DRAFT_DAYS.classAnnounced)) return undefined;
         const draft = ctx.season + 1;
-        if (people.classes.some((c) => c.draft === draft)) return undefined;
-        const { draftClass, players } = config.makeClass(draft, new Set(people.players.map((p) => p.bio.displayName)));
+        const made = people.classes.find((c) => c.draft === draft);
+        if (made) {
+          // A class made ahead (ADR-086 §14) is announced: its men join the league.
+          const ids = new Set(made.prospects.map(String));
+          const held = people.heldProspects ?? [];
+          const announced = held.filter((p) => ids.has(String(p.bio.id)));
+          if (announced.length === 0) return undefined;
+          return { people: withHeld({ ...people, players: [...people.players, ...announced] }, held.filter((p) => !ids.has(String(p.bio.id)))), events: [] };
+        }
+        const { draftClass, players } = config.makeClass(draft, namesInUse(people));
         return { people: { ...people, players: [...people.players, ...players], classes: [...people.classes, draftClass] }, events: [] };
       },
     },
@@ -202,6 +242,21 @@ export function draftSteps(config: DraftStepsConfig): DayStep[] {
         // The made picks stay (owners final, `overall` set) until the next order is fixed: they are the
         // waiver order a save made before then carries on with (`waiverOrderFrom`).
         return { people: { ...r.people, picks: [...r.people.picks.filter((p) => p.draft !== draft), ...picks] }, events: r.events };
+      },
+    },
+    {
+      // ADR-086 §14: the next two classes, made ahead and held (`classesAhead`; off by default).
+      id: "classes-ahead",
+      run: (people, ctx) => {
+        if (!config.classesAhead) return undefined;
+        const missing = draftsAhead(ctx.season, ctx.day).filter((d) => !people.classes.some((c) => c.draft === d));
+        if (missing.length === 0) return undefined;
+        let next = people;
+        for (const draft of missing) {
+          const { draftClass, players } = config.makeClass(draft, namesInUse(next));
+          next = withHeld({ ...next, classes: [...next.classes, draftClass] }, [...(next.heldProspects ?? []), ...players]);
+        }
+        return { people: next, events: [] };
       },
     },
     {
@@ -375,6 +430,7 @@ export function peopleFromSave(save: SaveFile): LeaguePeople {
     players: w.players,
     picks: w.draft?.picks ?? [],
     classes: w.draft?.classes ?? [],
+    ...(w.draft?.heldProspects?.length ? { heldProspects: w.draft.heldProspects } : {}),
     freeAgents: w.players.filter((p) => p.teamId === undefined && p.bio.draft !== "PROSPECT").map((p) => p.bio.id),
     contracts: w.contracts,
     ...(w.deadMoney?.length ? { deadMoney: w.deadMoney } : {}),

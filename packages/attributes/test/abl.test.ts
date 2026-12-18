@@ -60,10 +60,11 @@ const klass = generateDraftClass({ seed: "w", draft: 2027 });
  * MEASURED on the base tree (aging-m8 at fa9f181), the same functions. The league's ratings hash is the
  * same with growth off, with growth on and with growth on under aging "ability". The class pin is growth
  * off only (a growth-on class draws from PROSPECT_TALENT_WITH_GROWTH; the class checks below cover it).
+ * The class pins were re-recorded for ADR-086 §14 (name clashes drawn on their own fork; see development.test.ts).
  */
 const BASE_RATINGS = {
   league: "8f81e54de49979434c49fae5899e489a2c591af18d795b2bbb8484465dd4ce6e",
-  draftClass: "f96b73222ede639d509c6ae9ba4e856200fd7b4c8cecb9d2a7001b3eb8244e0c",
+  draftClass: "9ea55cde67a2d2e2bae17cfe795700fda46f18a8aa5ee9c450e49fa57787e998",
 } as const;
 
 /** `othersHash` of the same league on the base tree (MEASURED at fa9f181), by option. */
@@ -82,9 +83,9 @@ const BASE_INSIDE_REST = {
 
 /** The draft class `w` (2027) with its stored `overall` taken off, on the base tree (MEASURED at fa9f181). */
 const BASE_CLASS_BUT_OVERALL = {
-  off: "776bcaa1e533d1567d11f53704f0095642e329c0b902b5d4279a0ca02d8fe708",
-  growth: "81b1da6b6392df320c67fcc324705b265bf8f7cab3c5075dd64b4a1abd2d38c0",
-  ability: "7cfa8f03142cc8e2135359b7d65ae5d64dfcbb31b6b0641cb999c0c1aeb36459",
+  off: "1d41aab0e699ce9cff692d49119e75fc35d78a78e1dfee9d0d55128c833d8865",
+  growth: "8c4d2fecea006f6711a12b94ad247b93d6fed249795b37e9e5bb0246cad4cf15",
+  ability: "c09318a8c691013864019847432782db3701b0a1cdacb8d0d28af8d48c8f364a",
 } as const;
 
 const OPTIONS = [
