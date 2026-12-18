@@ -194,6 +194,7 @@ export {
   DIFFICULTY, GRADES, LEANINGS, POINTS, POINT_MIX, certaintyOf, gmReport, gradeOdds, makeGm, pointSkill, rollGrade, volunteerChance,
   type GmReportInput,
 } from "./meeting/gm.js";
+export { broughtInBy, gmSince } from "./meeting/candour.js";
 export { BAND_ORDER, COORDINATOR_POINTS, bandOf, coordinatorReport, type CoordinatorReportInput, type UnitBand } from "./meeting/coordinators.js";
 export { HEAT, TEMPER, findClashes, stepsApart, type ClashInput, type ClashResult } from "./meeting/clash.js";
 export { HEAD_COACH_POINTS, MEETING_LEAN, headCoachReport, tiltWindow, type HeadCoachReportInput } from "./meeting/headCoach.js";
