@@ -1289,3 +1289,12 @@ describe("ADR-089 step 7 on shape L: the refusal lifts behind STEP7_ON_L_BUILT o
   });
 });
 
+
+describe("ADR-089 step 7 on shape L: the constant and the contracts doc text", () => {
+  it("STEP7_ON_L_BUILT stays false until the owner's typed contracts yes lands the push registration's doc text; the flip is a separate, later commit", () => {
+    // `l-design.md` section 3, E7: the constant flips to true only after the doc-text petition (events.ts's push-window
+    // sentences, the P17 pattern) has landed in contracts, by an edit that also adds the matching constant for
+    // calibration's mirror. Until then the refusal on L keeps its old words (the tests above).
+    expect(STEP7_ON_L_BUILT).toBe(false);
+  });
+});

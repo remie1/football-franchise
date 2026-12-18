@@ -5,8 +5,28 @@
  * (`sim/passPlay.ts` builds a `SightBook` under LOOKS, ONE_ROLL, the alarm or SIDESTEP only;
  * FIRST_LOOK alone builds none, and the slide, the tie, the step-up sizing, the contact choice and
  * the signs alone build none and call only their own functions), so `legacy`, every bundle of steps 1
- * to 6, kind T, shape L and P-18c's all-off tree (an empty sight block, the feel at the truth) call
- * nothing in this file. The parts the plan names land commit by commit; a tree carrying a part that
+ * to 6, kind T, shape L before `STEP7_ON_L_BUILT` and P-18c's all-off tree (an empty sight block, the
+ * feel at the truth) call nothing in this file.
+ *
+ * SHAPE L (`l-design.md`; owner rulings Q1 and Q2). Once `STEP7_ON_L_BUILT` is true the sight and feel
+ * blocks also play on the gradual clock, which has no breaking time and so no push window. Everything
+ * here reads a threat (its `etaTick`, its approach, its record), and a threat is built the same way on
+ * both shapes, so only the bull rusher's registration and the slide's owed delay differ:
+ *  - 2.1 (a bull rusher on L): `pushRegisteredOnL` registers a PUSH man EARLY, with no look and no die, on
+ *    the tick his matchup FIRST reports BLOCKER_BEATEN (`L_PUSH_REGISTERS_AT_BAND`; not two in a row, Q1)
+ *    when his rep is a POWER rep with latent margin in the card's PUSH range and the card's label for it,
+ *    asked with that report counted, is PUSH (a twist's penetrator is THROUGH and is left out). His alarm
+ *    falls the first status tick after (`alarmMomentOf`, report tick plus one step), as on S. On L the first
+ *    BEATEN report is not a promise of a win: a man registered so may never get a threat, and his alarm
+ *    still sounds (calibration counts those, `l-design.md` 4.6).
+ *  - 2.3 (the time left of a climbing margin): a man whose margin is still climbing has no `etaTick`, no
+ *    time left and no look; none is invented from the slope. A threat's time left can grow on L after a win
+ *    (a delay, a long run of CONTAINS, a reset); the readers read the current `etaTick` at every use, a
+ *    registered man keeps his registration and his first miss, and a re-win after a reset draws no look.
+ *  - 2.5 (the slide before his first win): `slideOwedBeforeFirstWin` owes a PUSH man the slide's 1.0 s
+ *    delay, served when his threat is created, iff he has never had a threat in the play; there is no
+ *    beat tick to compare with.
+ *  - 2.2/2.9 (Q2): one look target for all fourteen grid points; nothing here reads the clock's R. The parts the plan names land commit by commit; a tree carrying a part that
  * has not landed yet is refused when the play starts (`assertStep7Built`), never played as if the
  * part were off. `assertStep7Built` is also reached on a tree with only the feel block and a part of
  * it off the truth: his guess plays only under the registration LOOKS (§2.12), which such a tree does

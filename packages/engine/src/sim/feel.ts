@@ -7,8 +7,11 @@
  * (`sim/sight.ts`'s `assertStep7Built` refuses it, by name, under ONE_ROLL, under FIRST_LOOK and with
  * no registration), and his feel for the box only at the hemmed-in pick (`pocket.feel.hemmed`, plan
  * §2.14: `boxFeelAt` once a pick, the other six inside it under `boxFeel` FEEL; 2.13, below), so `legacy`,
- * every bundle of steps 1 to 6, kind T, shape L, P-18c's all-off tree and every first-half arm (J0 among
- * them, the feel at the truth) call nothing in this file.
+ * every bundle of steps 1 to 6, kind T, shape L before `STEP7_ON_L_BUILT`, P-18c's all-off tree and every
+ * first-half arm (J0 among them, the feel at the truth) call nothing in this file. On shape L (once the
+ * constant is true) his guess reads the same: E is a percent of the TRUE time left of a live threat
+ * (`etaTick - tick`), so no clock shape enters, and a man registered at his first BLOCKER_BEATEN report has
+ * his one miss drawn there (no look to name) and no time left until a threat is built.
  *
  * THE DRAW (AM-21 `guess`; P22, in contracts since 995805a). At the look that registers a man (a bull
  * rusher, registered with no look, at his push window's first report), one d100 on the play's sight
