@@ -30,22 +30,25 @@ const ENV: Step1Env = { fingerprint: "fnv1a:5b5b5b5b", commit: "0000000", dirty:
 const scratch = mkdtempSync(join(tmpdir(), "step5b-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
-/** The committed state with the lift granted: the gate's one open reading (the engine's flip is not in this build). */
-const OPEN: Step5bGateState = { ...step5bGateState(), lifted: true };
+/** The committed state: the engine's L lift is in this build (P25r), so the gate reads open. */
+const OPEN: Step5bGateState = step5bGateState();
+/** The state with the lift withdrawn, to keep the gate's condition (6) covered. */
+const UNLIFTED: Step5bGateState = { ...step5bGateState(), lifted: false };
 
 describe("the gate (C8): AM-22's words by their time; the engine's L lift is its last condition", () => {
-  it("in this build waits for the L lift alone: step 7's records, AM-22, the pin and both digests all hold", () => {
-    const waits = step5bGateWaits(step5bGateState());
-    expect(waits).toHaveLength(1);
+  it("in this build waits for nothing: step 7's records, AM-22, the pin, both digests and the L lift all hold; withdrawing the lift waits for (6) alone", () => {
+    expect(step5bGateWaits(step5bGateState())).toEqual([]);
+    expect(step5bGateState().lifted).toBe(true);
+    const waits = step5bGateWaits(UNLIFTED);
     expect(waits[0]).toMatch(/^\(6\) step 7's sight and feel on shape L lifted in the engine \(O1 option D\): STEP7_ON_L_BUILT is false\. STEP7_ON_L_BUILT = true in packages\/engine/);
     expect(step5bGateWaits(OPEN)).toEqual([]);
     expect(step5bGateRefusal(OPEN)).toBeUndefined();
-    expect(step5bGateRefusal(step5bGateState())).toMatch(/^ADR-089 step 5b: refused before anything plays \(the gate, plan §2\.2 C8\): it waits for \(6\)/);
+    expect(step5bGateRefusal(UNLIFTED)).toMatch(/^ADR-089 step 5b: refused before anything plays \(the gate, plan §2\.2 C8\): it waits for \(6\)/);
   });
 
   it("no longer holds 5b by the owner's Wait of 2026-11-26 (the old s5bHeld refusal is gone)", () => {
     expect(step5bGateRefusal(OPEN) ?? "").not.toContain("held by the owner's word");
-    expect(JSON.stringify(step5bGateWaits(step5bGateState()))).not.toContain("Wait");
+    expect(JSON.stringify(step5bGateWaits(UNLIFTED))).not.toContain("Wait");
   });
 
   it("holds the owner's tap of 2026-12-18T02:58:57Z, read by its time from AM-22", () => {
@@ -295,19 +298,22 @@ describe("the first pass through a stand-in play: the cache, the refusals and th
     } as unknown as Step7Record;
   };
 
-  it("builds the 14 points and JF with the lift granted, and leaves the L points out, with the engine's words, without it", () => {
+  it("builds the 14 points and JF by default (the lift is in), and leaves the L points out, with the engine's words, when the seam withdraws it", () => {
     expect([...built.points.keys()]).toEqual([...STEP5B_POINT_IDS]);
     expect(built.refused.size).toBe(0);
-    const s = buildStep5bArms(pre, { allowRefused: true });
+    const d = buildStep5bArms(pre, { allowRefused: true });
+    expect([...d.points.keys()]).toEqual([...STEP5B_POINT_IDS]);
+    expect(d.refused.size).toBe(0);
+    const s = buildStep5bArms(pre, { allowRefused: true, lift: false });
     expect([...s.points.keys()]).toEqual(STEP5B_POINT_IDS.slice(0, 9));
     expect([...s.refused.keys()]).toEqual(STEP5B_POINT_IDS.slice(9));
-    expect(s.refused.get("N10")).toBe(pointArmRefusal("N10"));
-    expect(() => buildStep5bArms(pre)).toThrow(/^ADR-089 step 5b: N10 \(shape L, R 4\) is refused before it is built: the sight block \(pocket\.sight\) on shape L \(passRush\.repClock\)/);
+    expect(s.refused.get("N10")).toBe(pointArmRefusal("N10", false));
+    expect(() => buildStep5bArms(pre, { lift: false })).toThrow(/^ADR-089 step 5b: N10 \(shape L, R 4\) is refused before it is built: the sight block \(pocket\.sight\) on shape L \(passRush\.repClock\)/);
   });
 
-  it("refuses by the gate first (in this build, the L lift), and plays nothing", () => {
+  it("refuses by the gate first (with the L lift withdrawn), and plays nothing", () => {
     const parent = join(scratch, "gated");
-    expect(() => runStep5b({ cacheParent: parent, filedPath: FILED, amendmentsPath: AMEND, env: ENV, built, play: fakePlay as never })).toThrow(/it waits for \(6\) step 7's sight and feel on shape L lifted/);
+    expect(() => runStep5b({ cacheParent: parent, filedPath: FILED, amendmentsPath: AMEND, env: ENV, gate: UNLIFTED, built, play: fakePlay as never })).toThrow(/it waits for \(6\) step 7's sight and feel on shape L lifted/);
     expect(existsSync(parent)).toBe(false);
   });
 
@@ -370,7 +376,8 @@ describe("the smoke (C10): three arms on a shortened corpus, nothing graded, N10
     expect(seen.map((s) => s.id)).toEqual(["N1", "N9", "JF"]);
     expect(seen[0]!.corpus).toEqual({ flatFirst: 1, genThroughWeek: 2 });
     expect(r.played.map((p) => [p.id, p.newCountAttempts, p.physicalAttempts])).toEqual([["N1", 70, 70], ["N9", 70, 70], ["JF", 70, 70]]);
-    expect(r.n10Refusal).toMatch(/^N10 \(shape L, R 4\) is refused before it is built: the sight block \(pocket\.sight\) on shape L/);
+    expect(r.n10Refusal, "the lift is in: N10 has no refusal").toBeUndefined();
+    expect(pointArmRefusal("N10", false)).toMatch(/^N10 \(shape L, R 4\) is refused before it is built: the sight block \(pocket\.sight\) on shape L/);
     expect(POINT_GRID.N10).toMatchObject({ shape: "L", R: 4 });
   });
 });

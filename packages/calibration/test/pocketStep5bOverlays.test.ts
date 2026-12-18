@@ -39,7 +39,7 @@ const withoutClock = <T extends object>(o: T): object => {
 };
 
 describe("relocated 5b C5: STEP7_ON_L_BUILT is the engine's", () => {
-  it("is a literal in the engine's source, and calibration's equals it; it is false until the engine lifts the refusal", () => {
+  it("is a literal in the engine's source, and calibration's equals it (true since the engine's lift, P25r)", () => {
     const source = readFileSync(fileURLToPath(new URL("../../engine/src/sim/pocketRules.ts", import.meta.url)), "utf8");
     const declared = [...source.matchAll(/^export const STEP7_ON_L_BUILT = (true|false);$/gm)].map((m) => m[1]);
     expect(declared, "the engine declares STEP7_ON_L_BUILT once, as a literal").toHaveLength(1);

@@ -945,14 +945,13 @@ export const P21R_IN_CONTRACTS = true;
 /**
  * ADR-089 step 7 on shape L (relocated step 5b, C5; `l-design.md`; owner rulings Q1 and Q2), restated from
  * the engine (`STEP7_ON_L_BUILT` in `sim/pocketRules.ts`, off the barrel; `engineRules.test.ts` reads the
- * engine's from its source and fails while the two differ, as it does for `P17_IN_CONTRACTS`). FALSE until
- * the engine flips it (its last step, after P25's doc text is in contracts); while false the sight and feel
- * blocks are refused on shape L, in the engine's words, before any game, so no L point of the relocated 5b
- * (N10 to N14, and every L arm of the second grading) can be built into a played arm. THE ONE LINE THAT
+ * engine's from its source and fails while the two differ, as it does for `P17_IN_CONTRACTS`). TRUE since the
+ * engine's lift (315003a, after contracts P25r at 01d74c8); a test keeps the refusal by passing `STEP7_ON_L: false`,
+ * under which the sight and feel blocks are refused on shape L, in the engine's words, before any game. THE ONE LINE THAT
  * LIFTS IT: this constant and the engine's flip together, in the same commit. A test grants it through
  * `StampPetitions.STEP7_ON_L` (`withOverlay`'s `lift`), as the engine's `ContractPetitions.STEP7_ON_L` does.
  */
-export const STEP7_ON_L_BUILT = false;
+export const STEP7_ON_L_BUILT = true;
 
 /** Step 7's petitions with a flag, in the engine's order: the first half's three, then the second half's three. */
 export const STEP7_LEAF_PETITION_NAMES = Object.freeze(["P13", "P14", "P15", "P22", "P23", "P24"] as const);

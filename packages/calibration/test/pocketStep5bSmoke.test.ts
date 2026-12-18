@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { AMENDMENTS_PATH } from "../src/pocket/amendments.js";
 import { FILED_PATH } from "../src/pocket/bands.js";
+import { pointArmRefusal } from "../src/pocket/step5bArms.js";
 import { RELEASE_BINS } from "../src/pocket/selection.js";
 import type { Step1Env } from "../src/pocket/step1.js";
 import { binsOf, buildStep5bArms, preflightStep5b, smokeStep5b, STEP5B_SMOKE_CORPUS } from "../src/pocket/step5b.js";
@@ -34,7 +35,8 @@ describe("the relocated 5b's smoke (plays three arms on a shortened corpus; grad
       // The new count is the physical count plus the contacts and reactions: no bin has fewer pressured attempts than the sacks-free physical count's, bin for bin, beside it.
       expect(b.newCount.every((c) => c.events <= c.attempts)).toBe(true);
     }
-    expect(r.n10Refusal).toMatch(/^N10 \(shape L, R 4\) is refused before it is built: the sight block \(pocket\.sight\) on shape L \(passRush\.repClock\), which has no push window/);
+    expect(r.n10Refusal, "the lift is in: N10 has no refusal").toBeUndefined();
+    expect(pointArmRefusal("N10", false)).toMatch(/^N10 \(shape L, R 4\) is refused before it is built: the sight block \(pocket\.sight\) on shape L \(passRush\.repClock\), which has no push window/);
     // JF is N9's neighbor, not N5; the smoke does not grade, so only what each arm folded is checked.
     expect(binsOf).toBeTypeOf("function");
   });

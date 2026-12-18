@@ -58,11 +58,11 @@ describe("relocated 5b: the stream readers on shape L (a bull rusher is looked f
     const owed = readS7Play(play([...PUSH_THREAT, threat7("dt1", "DELAYED", 3.5, { approach: "PUSH" }), look("dt1", 0.5, "EARLY")]), L)!;
     expect(pushOnLProblems(owed).join(";")).toContain("a slide-owed DELAYED served at a creation on shape L");
   });
-  it("folds no L row into the alarm mix, and the mirror stays false", () => {
+  it("folds no L row into the alarm mix, and the mirror is the engine's (true)", () => {
     const events = play([...PUSH_THREAT, look("dt1", 0.5, "EARLY")]);
     const fold = emptyM4Step7Fold();
     foldM4Step7Play(fold, events, readS7Play(events, L)!, L);
     expect(JSON.stringify(m4Step7Summary(fold))).not.toContain("lPush");
-    expect(STEP7_ON_L_BUILT).toBe(false);
+    expect(STEP7_ON_L_BUILT).toBe(true);
   });
 });

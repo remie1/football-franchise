@@ -613,7 +613,7 @@ describe("the blocks under each name and shape (plan §1.2)", () => {
     const { pushWindow: _window, ...noWindowClock } = S.beatClock!;
     const cases: [string, Tunables, () => unknown, string][] = [
       ["kind T", horizons(), () => withOverlay(DEFAULT_TUNABLES, S7, { approach: card, pocket: { contact: POCKET_1_S4_CONTACT, sight: {} } }), kindT],
-      ["shape L", horizons(), () => withOverlay(horizons(), S7, { repClock: { fullExpressionSeconds: 5 }, approach: card, pocket: { outs: POCKET_1_S6_OUTS, sight: {} } }, POCKET_1_S2_FORCING), shapeL],
+      ["shape L", horizons(), () => withOverlay(horizons(), S7, { repClock: { fullExpressionSeconds: 5 }, approach: card, pocket: { outs: POCKET_1_S6_OUTS, sight: {} } }, POCKET_1_S2_FORCING, { STEP7_ON_L: false }), shapeL],
       ["shape S without the window", horizons(), () => withOverlay(horizons(), S7, { beatClock: noWindowClock, approach: card, pocket: { outs: POCKET_1_S6_OUTS, sight: {} } }, POCKET_1_S2_FORCING), noWindow],
       ["the feel block alone", horizons(), () => withOverlay(horizons(), S7, { ...S, pocket: { outs: POCKET_1_S6_OUTS, feel: truth } }, POCKET_1_S2_FORCING), feelAlone],
       ["no outs block", horizons(), () => withOverlay(horizons(), S7, { ...S, pocket: { sight: {}, feel: truth } }, POCKET_1_S2_FORCING), noOuts],
@@ -637,7 +637,8 @@ describe("the blocks under each name and shape (plan §1.2)", () => {
     const engineCases: [string, Tunables, string][] = [
       ["kind T", byHand({ ...DEFAULT_TUNABLES, passRush: { ...pr, approach: card }, pocket: { ...DEFAULT_TUNABLES.pocket, contact: POCKET_1_S4_CONTACT, sight: {} } } as Tunables, S7), kindT],
       ["no clock (today's tunables with the block and no stamp)", { ...DEFAULT_TUNABLES, pocket: { ...DEFAULT_TUNABLES.pocket, sight: {} } } as Tunables, noClock],
-      ["shape L", hand({ repClock: { fullExpressionSeconds: 5 }, approach: card }, { outs: POCKET_1_S6_OUTS, sight: {} }, true), shapeL],
+      // Shape L is not an engine case now: STEP7_ON_L_BUILT is true in the engine (P25r, contracts 01d74c8), so a game on L plays;
+      // its refusal is kept above by STEP7_ON_L: false in withOverlay (the engine's own test keeps it with ContractPetitions.STEP7_ON_L: false).
       ["shape S without the window", hand({ beatClock: noWindowClock, approach: card }, { outs: POCKET_1_S6_OUTS, sight: {} }, true), noWindow],
       ["the feel block alone", hand({ beatClock: S.beatClock!, approach: card }, { outs: POCKET_1_S6_OUTS, feel: truth }, true), feelAlone],
       ["no outs block", hand({ beatClock: S.beatClock!, approach: card }, { sight: {}, feel: truth }, true), noOuts],
