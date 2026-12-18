@@ -24,6 +24,7 @@ import {
   type CalendarStamp, type DraftClass, type DraftPick, type PlayerContract, type FranchiseEvent, type LeagueRules, type PlayerId, type PlayerState,
   type SaveFile, type SeasonState, type TeamId,
 } from "@ff/contracts";
+import type { OnTheClock } from "./draftDay.js";
 import { earnsCreditedSeason } from "../cap/signings.js";
 import { leagueYear, liveIn } from "../cap/money.js";
 import { isDay, type DayStep, type DayStepContext, type LeaguePeople } from "../season/people.js";
@@ -124,6 +125,11 @@ export interface DraftStepsConfig {
    * (`turnYear`), as before.
    */
   futuresAtSeasonEnd?: boolean;
+  /**
+   * ADR-095 step 5b: draft-day trading, made for each draft day (`runSeason` sets it with `trades`).
+   * Absent, no draft-day trades.
+   */
+  onTheClock?: (ctx: DayStepContext) => OnTheClock;
 }
 
 export function headCoachEvaluation(team: TeamId, people: LeaguePeople): number {
@@ -200,10 +206,17 @@ export function draftSteps(config: DraftStepsConfig): DayStep[] {
         const picks = draftPicks(draft, draftOrder(ctx.state, ctx.seed), people.picks, ctx.rules);
         const r = runDraftDay(people, {
           draft, picks, seed: ctx.seed, rules: ctx.rules, rate: config.rate, scouting: (t) => scouting(t, people), at: ctx.day, cap: capOf(ctx.rules),
+          ...(config.onTheClock ? { onTheClock: config.onTheClock(ctx) } : {}),
         });
         // The made picks stay (owners final, `overall` set) until the next order is fixed: they are the
         // waiver order a save made before then carries on with (`waiverOrderFrom`).
-        return { people: { ...r.people, picks: [...r.people.picks.filter((p) => p.draft !== draft), ...picks] }, events: r.events };
+        const later = r.people.picks.filter((p) => p.draft !== draft);
+        for (const m of r.moved) {
+          const j = later.findIndex((x) => x.draft === m.draft && x.round === m.round && x.originalTeam === m.originalTeam && x.kind === m.kind);
+          if (j >= 0) later[j] = { ...later[j]!, owner: m.to };
+          else later.push({ draft: m.draft, round: m.round, originalTeam: m.originalTeam, owner: m.to, kind: m.kind });
+        }
+        return { people: { ...r.people, picks: [...later, ...r.picks] }, events: r.events };
       },
     },
     {
