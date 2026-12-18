@@ -192,6 +192,11 @@ export interface CapCheckInput {
   /** ADR-095 step 5a: the computer teams' trade market through the year (`RunSeasonInput.trades`). Absent or false, no trades. */
   readonly trades?: boolean;
   /**
+   * ADR-086 §14: each draft class made two years ahead (`DraftStepsConfig.classesAhead`); with `trades`,
+   * the market grades the coming classes (ADR-095 step 5c). Absent or false, each class is made when announced.
+   */
+  readonly classesAhead?: boolean;
+  /**
    * ADR-085 step 14 (durability, the owner's yes of 2026-11-27): teams weigh each man's expected games in
    * every decision that reads the view ahead (`LeagueYearConfig.durability`), with the players' injuries
    * on (with them off it does nothing). `"truth"`: his true durability, the upper bound; `"record"`: a GM's
@@ -760,6 +765,7 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         // The camp read's draws are the spring's, made in the season before's run.
         ...(input.campRead === true ? { campRead: { springSeed: `${input.seed}/${season - 1}`, ...(input.veteranTape === true ? { tape: true } : {}) } } : {}),
         ...(input.futuresAtSeasonEnd === true ? { futuresAtSeasonEnd: true } : {}),
+        ...(input.classesAhead === true ? { classesAhead: true } : {}),
       },
       ...(input.trades === true ? { trades: { rate, cap, ...(input.marketPrices === "offers" ? { priceList: "typical" as const } : {}) } } : {}),
       ...players,

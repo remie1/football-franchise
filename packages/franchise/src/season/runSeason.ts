@@ -315,11 +315,19 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
     ...(input.meeting ? meetingSteps(input.meeting) : []),
     ...(input.coaching ? staffSteps(input.coaching) : []),
     ...(yearConfig ? leagueYearSteps(yearConfig) : []),
-    ...(input.trades ? tradeSteps(input.trades.ahead || !ahead ? input.trades : { ...input.trades, ahead }) : []),
+    // ADR-095 step 5c: with classes made two years early, the market grades them against the draft's own class maker.
+    ...(input.trades ? tradeSteps({
+      ...input.trades,
+      ...(!input.trades.ahead && ahead ? { ahead } : {}),
+      ...(!input.trades.makeClass && draftConfig?.classesAhead ? { makeClass: draftConfig.makeClass } : {}),
+    }) : []),
     ...(draftConfig ? draftSteps(input.trades ? {
       ...draftConfig,
       // ADR-095 step 5b: with the trade market on, teams trade picks on draft day too.
-      onTheClock: (ctx) => draftDayTrades({ rate: draftConfig.rate, rounds: ctx.rules.draft?.rounds ?? 7 }, ctx.seed, ctx.state, ctx.dayStart?.staff ?? input.people?.staff),
+      onTheClock: (ctx) => draftDayTrades({
+        rate: draftConfig.rate, rounds: ctx.rules.draft?.rounds ?? 7,
+        ...(draftConfig.classesAhead ? { makeClass: draftConfig.makeClass } : {}),
+      }, ctx.seed, ctx.state, ctx.dayStart?.staff ?? input.people?.staff),
     } : draftConfig) : []),
     ...(input.mood ? moodSteps(input.mood) : []),
   ];

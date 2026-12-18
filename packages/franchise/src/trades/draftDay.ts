@@ -4,7 +4,7 @@
  * The buzz (contracts edit X5, owner's typed yes 2026-12-18): the league's public story of the coming
  * draft, the prospects seen as early picks by the media's consensus board with the range each is
  * projected to go in, and the teams seen to need a position. Told when the class is announced and on
- * the eve of the draft (more moments once classes are made two years early, step 5c).
+ * the eve of the draft, and with classes made two years early at each regrade moment (step 5c).
  *
  * Trading up on draft day (the live board, §4c): when a pick comes on the clock, a team picking a few
  * slots later whose man will be gone before its turn (by the consensus board's survival read) asks to
@@ -23,12 +23,12 @@
  * the real 32 picks-only trades of draft week a year.
  */
 import { tradeId, type DraftPick, type FranchiseEvent, type PlayerId, type PlayerState, type Position, type SeasonState, type StaffState, type Team, type TeamId, type TradePiece } from "@ff/contracts";
-import { winShareOf } from "../cap/leagueYear.js";
 import { choose, consensusBoard, needAt, type Board, type Rate } from "../draft/board.js";
 import type { OnTheClock, OnTheClockTrade, OnTheClockView } from "../draft/draftDay.js";
 import type { LeaguePeople } from "../season/people.js";
 import { heldPicks, tradeSide, type TradeSide } from "./market.js";
 import { gmPickValue, landingSpread } from "./pickValue.js";
+import { classMen, classReads, landingReads, type MakeClass } from "./reads.js";
 
 export const BUZZ = {
   /** Prospects the buzz names, by the consensus board. CHOSEN (about the first round and a half). */
@@ -64,11 +64,10 @@ export const survivalGone = (rank: number, k: number): number => 1 / (1 + Math.e
 export type BuzzPayload = Extract<FranchiseEvent, { type: "DRAFT_BUZZ" }>["payload"];
 
 /** The buzz for draft `draft` from its class: the consensus board's top prospects and the needs the public sees. */
-export function draftBuzz(people: Pick<LeaguePeople, "teams" | "players" | "classes">, draft: number, rate: Rate, seed: string, consensus?: Board): BuzzPayload | undefined {
-  const cls = people.classes.find((c) => c.draft === draft);
-  if (!cls) return undefined;
+export function draftBuzz(people: Pick<LeaguePeople, "teams" | "players" | "classes" | "heldProspects">, draft: number, rate: Rate, seed: string, consensus?: Board): BuzzPayload | undefined {
+  const prospects = classMen(people, draft);
+  if (!prospects || prospects.length === 0) return undefined;
   const byId = new Map(people.players.map((p) => [String(p.bio.id), p]));
-  const prospects = cls.prospects.map((id) => byId.get(String(id))).filter((p): p is PlayerState => p !== undefined && p.bio.draft === "PROSPECT");
   const board = consensus ?? consensusBoard(prospects, rate, seed, draft);
   const ranked = [...prospects].sort((a, b) => (board.get(b.bio.id) ?? 0) - (board.get(a.bio.id) ?? 0) || String(a.bio.id).localeCompare(String(b.bio.id)))
     .slice(0, BUZZ.prospects);
@@ -99,6 +98,8 @@ export function qbRansom(buzz: BuzzPayload | undefined, player: PlayerState, tea
 export interface DraftTradeConfig {
   rate: Rate;
   rounds?: number;
+  /** Step 5c: the draft's class maker, for the coming classes' grades (absent: average classes). */
+  makeClass?: MakeClass;
 }
 
 /** A draft day's trade hook (`DraftStepsConfig.onTheClock`), for the season just played. */
@@ -108,13 +109,14 @@ export function draftDayTrades(config: DraftTradeConfig, seed: string, state: Se
   const made = new Map<TeamId, number>();
   let buzz: BuzzPayload | undefined;
   let buzzFor: unknown;
-  const standing = (teams: readonly Team[]) => new Map([...teams].map((t) => ({ id: t.id, w: winShareOf(t.id, state) }))
-    .sort((a, b) => a.w - b.w || String(a.id).localeCompare(String(b.id))).map((s, i) => [s.id, i + 1]));
-  let slots: Map<TeamId, number> | undefined;
+  const classRead = classReads(config.makeClass, config.rate);
+  let landing: ReturnType<typeof landingReads> | undefined;
 
   return (v: OnTheClockView): OnTheClockTrade | undefined => {
     if (buzzFor !== v.consensus) { buzz = draftBuzz(v.people, v.draft, config.rate, seed, v.consensus); buzzFor = v.consensus; }
-    slots ??= standing(v.people.teams);
+    // Later drafts' picks land by each GM's read (step 5c): the season just played sets the next order.
+    landing ??= landingReads(v.people, state, v.draft + 1, seed);
+    const classOf = classRead(v.people, v.at, seed);
     const sideOf = (team: TeamId) => {
       let s = sides.get(team);
       if (!s) { s = tradeSide(v.people.teams.find((t) => t.id === team)!, v.people.staff ?? staff, seed); sides.set(team, s); }
@@ -122,8 +124,12 @@ export function draftDayTrades(config: DraftTradeConfig, seed: string, state: Se
     };
     const worth = (side: TradeSide, p: DraftPick): number => {
       const yearsAhead = p.draft - v.draft;
-      const at = p.overall ?? landingSpread(slots!.get(p.originalTeam) ?? 16, yearsAhead, p.round);
-      return gmPickValue({ at, yearsAhead, curve: side.curve, dial: side.dial, style: side.style, ...(side.team.direction ? { direction: side.team.direction } : {}) });
+      const at = p.overall ?? landingSpread(landing!(side.gm)(p.originalTeam), yearsAhead, p.round);
+      const classStrength = classOf(p.draft);
+      return gmPickValue({
+        at, yearsAhead, curve: side.curve, dial: side.dial, style: side.style,
+        ...(side.team.direction ? { direction: side.team.direction } : {}), ...(classStrength ? { classStrength } : {}),
+      });
     };
     const onClock = v.order[v.index]!;
     const owner = onClock.owner;

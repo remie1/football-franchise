@@ -1,5 +1,5 @@
 /**
- * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons] [--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price] [--camp-read] [--futures-at-season-end] [--trades] [--seat-future wide|view] [--seat-cost] [--market-pick-seats] [--gm-durability truth|record]`
+ * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons] [--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price] [--camp-read] [--futures-at-season-end] [--trades] [--classes-ahead] [--seat-future wide|view] [--seat-cost] [--market-pick-seats] [--gm-durability truth|record]`
  *
  * Plays the stand-in league for several seasons with the league year and the draft in the walk
  * (ADR-085 §7) and prints each year's money: how full teams are against the cap, dead money, each
@@ -72,6 +72,7 @@ function parse(argv: readonly string[]) {
   let campRead = false;
   let futuresAtSeasonEnd = false;
   let trades = false;
+  let classesAhead = false;
   let seatFuture: "wide" | "view" | undefined;
   let seatCost = false;
   let marketPickSeats = false;
@@ -108,6 +109,7 @@ function parse(argv: readonly string[]) {
     }
     else if (arg === "--futures-at-season-end") futuresAtSeasonEnd = true;
     else if (arg === "--trades") trades = true;
+    else if (arg === "--classes-ahead") classesAhead = true;
     else if (arg === "--seat-future") {
       const v = next();
       if (v !== "wide" && v !== "view") throw new SyntaxError("--seat-future is wide or view");
@@ -130,7 +132,7 @@ function parse(argv: readonly string[]) {
   if (medicalReadUnderContract && !medicalRead) throw new SyntaxError("--medical-read-contract needs --medical-read");
   if (durability && !injuries) throw new SyntaxError("--gm-durability needs --injuries (with no injuries there is nothing to weigh)");
   const players = development || injuries ? { development, injuries } : undefined;
-  return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, aheadRookieDeals, injuredReserve, asksFromBidders, medicalRead, medicalReadUnderContract, lowestPrice, campRead, futuresAtSeasonEnd, trades, seatFuture, seatCost, marketPickSeats, durability };
+  return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, aheadRookieDeals, injuredReserve, asksFromBidders, medicalRead, medicalReadUnderContract, lowestPrice, campRead, futuresAtSeasonEnd, trades, classesAhead, seatFuture, seatCost, marketPickSeats, durability };
 }
 
 const fromCaller = (path: string) => resolve(process.env.INIT_CWD ?? process.cwd(), path);
@@ -182,6 +184,7 @@ const market = {
   ...(args.lowestPrice ? { lowestPrice: true } : {}), ...(args.campRead ? { campRead: true } : {}),
   ...(args.futuresAtSeasonEnd ? { futuresAtSeasonEnd: true } : {}),
   ...(args.trades ? { trades: true } : {}),
+  ...(args.classesAhead ? { classesAhead: true } : {}),
   ...(args.seatFuture ? { seatFuture: args.seatFuture } : {}), ...(args.seatCost ? { seatCost: true } : {}),
   ...(args.marketPickSeats ? { marketPickSeats: true } : {}),
   ...(args.durability ? { durability: args.durability } : {}),

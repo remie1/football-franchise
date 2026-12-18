@@ -205,8 +205,13 @@ export function classGrade(strength: number): ClassGrade {
   return z >= 1.5 ? "A" : z >= 0.5 ? "B" : z > -0.5 ? "C" : z > -1.5 ? "D" : "F";
 }
 
-/** A class's effect on pick n's objective value: first-round picks move about twice as much (counted). */
-export function classMultiplier(strength: number, n: number): number {
+/**
+ * A class's effect on pick n's objective value. One number: first-round picks move about twice as much
+ * (counted). Two (step 5c's read, `trades/reads.ts`): first-round picks by the first round's strength,
+ * the rest by the whole class's.
+ */
+export function classMultiplier(strength: number | { whole: number; firstRound: number }, n: number): number {
+  if (typeof strength !== "number") return Math.max(0.5, 1 + (n <= 32 ? strength.firstRound : strength.whole));
   const k = n <= 32 ? CLASS_SPREAD.firstRound / CLASS_SPREAD.whole : 1;
   return Math.max(0.5, 1 + strength * k);
 }
@@ -238,8 +243,8 @@ export interface PickValueInput {
   /** His future-pick dial (1 = the market's). */
   dial?: number;
   direction?: TeamDirection;
-  /** The class's true strength (value over the average class, less 1); absent = an average class. */
-  classStrength?: number;
+  /** The class's strength (value over the average class, less 1), one number or whole and first round; absent = an average class. */
+  classStrength?: number | { whole: number; firstRound: number };
   /** His front-office style (0..100), weighing Market against Surplus; absent = the middle. */
   style?: number;
   /** His hot-seat pressure (0..1, ADR-094): hurries his dial by up to `HOT_SEAT_HURRY`. */
