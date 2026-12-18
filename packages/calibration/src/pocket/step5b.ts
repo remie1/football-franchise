@@ -20,8 +20,8 @@
  *    step 7's own folds and, beside them, the new count's curve by release bin (`s5b.newCount`, `s7Rows.ts`).
  *  - THE SELECTION: `selectWith` on the new-count bins, generated league, seed set 1 deciding (AM-10, AM-11, AM-18);
  *    the physical curve at every point and J0's curve at the interim point printed beside and deciding nothing; M7 by
- *    looks and `s7.earlyShare` printed at every point, never re-fit (AM-22 Q2); R8's row for each L point with the
- *    PUSH registrations' false-alarm share beside the owner's fifth (AM-22 Q1).
+ *    looks and `s7.earlyShare` printed at every point, never re-fit (AM-22 Q2); each L point's bull rusher is looked for
+ *    like any rusher (AM-22 Q1, ruling of 2026-12-18T12:40:33Z), with no R8 false-alarm row.
  *  - THE FAULTS (a build fault stops with nothing committed; never waived): each bin's new-count attempts equal the
  *    physical curve's; N5's streams equal JF's re-played (AM-18: N5's dials are F5's, JF's); JF re-played equals
  *    its step-7 record on that record's own keys; N5 and JF digest alike.
@@ -65,7 +65,6 @@ import { newCountBinCounts, type NewCountCurve } from "./s7Rows.js";
 import { isStep7BenchId, playStep7Arm, step7CacheDir, readStep7Record, cachedStep7Problems, type PlayableArm, type PlayStep7Options } from "./step7.js";
 import { RELEASE_BINS, REAL, binRates, gridPointId, selectWith, shapeLoss, type Am10Verdict, type BinCount, type GridArm } from "./selection.js";
 import { STEP7_MEASURES_FORMAT, type Step7Record } from "./s7Grade.js";
-import { FALSE_ALARM_FALLBACK_SHARE } from "./lPush.js";
 import { buildPointArms, clockOfGrid, pointArmRefusal, POINT_GRID, STEP7_ON_L_FLIP } from "./step5bArms.js";
 import { buildStep7Arms, preflightStep7, STEP7_RECORDS, STEP7_RECORDS_FINAL, closedStep7Writes, type Step7Preflight } from "./step7.js";
 import { AFTER_OWNER_FORM, openFiling, sanitize, STEP5B_AFTER_OWNER_REFUSAL, type Step5bArgs } from "./step0.js";
@@ -456,7 +455,6 @@ export interface Step5bPointRow {
   readonly lossNew: number | null;
   readonly lossPhysical: number | null;
   readonly earlyShare: Readonly<Record<string, number | null>>;
-  readonly lPush?: Readonly<Record<string, unknown>>;
   readonly byDesign?: readonly string[];
 }
 
@@ -584,7 +582,6 @@ export function gradeStep5bFirstPass(inp: GradeStep5bInputs): Step5bGrade {
       const rr = at(id, s);
       if (rr !== undefined) early[`${l}.set${String(s)}`] = earlyShareOf(rr, l).value;
     }
-    const lPush = (r.s7.gen.m4 as { readonly lPush?: Readonly<Record<string, unknown>> } | undefined)?.lPush;
     const row: Step5bPointRow = {
       id,
       point: gridPointId(grid.shape === "S" ? { shape: "S", value: grid.theta } : { shape: "L", value: grid.R }),
@@ -594,13 +591,11 @@ export function gradeStep5bFirstPass(inp: GradeStep5bInputs): Step5bGrade {
       lossNew: lossOf(b.newCount),
       lossPhysical: lossOf(b.physical),
       earlyShare: early,
-      ...(grid.shape === "L" ? { byDesign: L_BY_DESIGN_CLAUSES, ...(lPush === undefined ? {} : { lPush }) } : {}),
+      ...(grid.shape === "L" ? { byDesign: L_BY_DESIGN_CLAUSES } : {}),
     };
     rows.push(row);
     lines.push(`${id} ${row.point}: new count ${row.newRates.map((v) => fix(v, 1)).join(" / ")}, loss ${fix(row.lossNew, 4)}; physical ${row.physicalRates.map((v) => fix(v, 1)).join(" / ")}, loss ${fix(row.lossPhysical, 4)}; earlyShare ${Object.entries(early).map(([k, v]) => `${k} ${fix(v, 3)}`).join(", ")} (M7 by looks, not re-fit)`);
     if (grid.shape === "L") {
-      const share = lPush?.["falseAlarmShare"];
-      lines.push(`  R8 PUSH registrations on L at ${id}: ${lPush === undefined ? "none registered" : `${String(lPush["registrations"])} registered, false-alarm share ${String(share)} against the owner's fifth ${String(FALSE_ALARM_FALLBACK_SHARE)}${lPush["fallbackApplies"] === true ? "; THE FALLBACK APPLIES (the second BEATEN report in a row, ruling Q1)" : ""}; alarms on no-threat men ${String(lPush["alarmsOnNoThreatShare"])} beside`}`);
       lines.push(`  read differently on L by design (not misses): ${L_BY_DESIGN_CLAUSES.join("; ")}`);
     }
   }

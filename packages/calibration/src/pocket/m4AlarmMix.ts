@@ -57,7 +57,6 @@
  */
 import type { MatchEventEnvelope, PlayerId, PocketStatus, Position } from "@ff/contracts";
 import type { Tunables } from "@ff/engine";
-import { FALSE_ALARM_FALLBACK_SHARE } from "./lPush.js";
 import { severityOf } from "../knownTruth/pocketLadder.js";
 import { approachesOfPlay, isPushRep, pushMarginOf } from "./approach.js";
 import { ARM_TODAY, replayPassPlay, type ArmTick, type RusherChannels } from "./m2ForcingSource.js";
@@ -267,15 +266,6 @@ export function s7AlarmsOf(events: readonly MatchEventEnvelope[], play: S7Play, 
    * step later, before his threat is on the list when his beat comes later still, and it is read from
    * the TICK of the report's tick on (a pick there that leaves the pocket drops it).
    */
-  /**
-   * Shape L (the relocated 5b; owner ruling Q1): a bull rusher is registered at the first BLOCKER_BEATEN report of his
-   * block (`lPush.ts`), threat or none to come, so his alarm falls one tick step after that report and is read from the
-   * report's CHECK on; no window is read back from his threat, which may never exist.
-   */
-  const lPushSetOf = (rusher: string): AlarmSet | undefined => {
-    const reg = play.lPush.find((x) => x.rusher === rusher);
-    return reg === undefined ? undefined : { seam: "PUSH", moment: round1(reg.tick + step), at: reg.index + 0.5 };
-  };
   const pushSetOf = (first: S7Threat | undefined): AlarmSet | undefined => {
     if (first === undefined || beforeSnap(first.index) || first.state !== "TRAVELLING") return undefined;
     const w = pushWindowTickOf(first, tunables);
@@ -306,7 +296,7 @@ export function s7AlarmsOf(events: readonly MatchEventEnvelope[], play: S7Play, 
     // FIRST_LOOK, or an alarm with no registration: his push window as above, else the moment of his first
     // threat that stood (a creation the clock retired at once draws no look, stream-5), EARLY with more
     // than half a second left; LATE (or no look, his arrival not ahead) sets none.
-    const pushed = lPushSetOf(rusher) ?? pushSetOf(firstThreatOf(rusher));
+    const pushed = pushSetOf(firstThreatOf(rusher));
     if (pushed !== undefined) return pushed;
     const stood = play.threats.find((t) => t.rusher === rusher && t.state === "TRAVELLING" && !retiredAtCreation(play, t.index));
     if (stood === undefined) return undefined;
@@ -343,7 +333,7 @@ export function s7AlarmsOf(events: readonly MatchEventEnvelope[], play: S7Play, 
     const t = latestBefore(rusher, index);
     return t !== undefined && t.state !== "RESET" && t.state !== "ARRIVED";
   };
-  const men = [...new Set([...play.threats.map((t) => t.rusher), ...play.looks.map((l) => l.rusher), ...play.picks.filter((p) => p.kind === "alarm").map((p) => p.rusher), ...play.lPush.map((x) => x.rusher)])].sort();
+  const men = [...new Set([...play.threats.map((t) => t.rusher), ...play.looks.map((l) => l.rusher), ...play.picks.filter((p) => p.kind === "alarm").map((p) => p.rusher)])].sort();
   const alarms: S7Alarm[] = [];
   for (const rusher of men) {
     const set = setOf(rusher);
@@ -424,13 +414,6 @@ export interface M4Step7Fold {
   registeredBy: Record<string, number>;
   /** Fired alarms on a bull rusher with no threat, classed PUSH by his rep. */
   pushByRep: number;
-  /**
-   * Shape L only (the relocated 5b, owner ruling Q1; kept apart and made on the first L registration, so no S arm's fold
-   * carries it): the bull rushers registered at their block's first BLOCKER_BEATEN report, those with no threat behind them
-   * (false alarms), and the alarms (fired or folded) on each kind. The Q1 fallback reads `noThreat` over `registered`
-   * against a fifth.
-   */
-  lPush?: { registered: number; noThreat: number; alarmsOnRegistered: number; alarmsOnNoThreat: number };
   problemCount: number;
   problems: string[];
 }
@@ -458,18 +441,6 @@ export function foldM4Step7Play(fold: M4Step7Fold, events: readonly MatchEventEn
     else fold.notReached += 1;
     if ((a.fate === "FIRED" || a.fate === "FOLDED") && a.seam !== undefined) add(fold.registeredBy, a.seam, 1);
   }
-  if (play.lPush.length > 0) {
-    const L = (fold.lPush ??= { registered: 0, noThreat: 0, alarmsOnRegistered: 0, alarmsOnNoThreat: 0 });
-    for (const reg of play.lPush) {
-      L.registered += 1;
-      if (!reg.threatened) L.noThreat += 1;
-      const alarm = r.alarms.find((a) => a.rusher === reg.rusher && (a.fate === "FIRED" || a.fate === "FOLDED"));
-      if (alarm !== undefined) {
-        L.alarmsOnRegistered += 1;
-        if (!reg.threatened) L.alarmsOnNoThreat += 1;
-      }
-    }
-  }
   fold.problemCount += r.problems.length;
   for (const p of r.problems) if (fold.problems.length < 20) fold.problems.push(p);
 }
@@ -480,28 +451,6 @@ export function foldM4Step7Game(fold: M4Step7Fold, events: readonly MatchEventEn
     const play = readS7Play(slice.events, tunables);
     if (play !== undefined) foldM4Step7Play(fold, slice.events, play, tunables);
   }
-}
-
-/**
- * R8's row for shape L, its own row per L point (the relocated 5b): the PUSH registrations with no threat behind them, beside
- * the owner's fallback line (ruling Q1: "the second BEATEN report in a row" applies if more than a fifth of such
- * registrations are false alarms). `falseAlarmShare` is the registrations with no threat over all registrations (the reading
- * AM-22 files, CHOSEN); `alarmsOnNoThreatShare` is the same over the alarms the registered men set (printed beside).
- */
-export function lPushSummary(l: NonNullable<M4Step7Fold["lPush"]>): Readonly<Record<string, unknown>> {
-  const share = (n: number, d: number): number | null => (d === 0 ? null : Number((n / d).toFixed(4)));
-  const falseAlarmShare = share(l.noThreat, l.registered);
-  return {
-    registrations: l.registered,
-    registrationsWithNoThreat: l.noThreat,
-    falseAlarmShare,
-    fallbackLine: FALSE_ALARM_FALLBACK_SHARE,
-    fallbackApplies: falseAlarmShare !== null && falseAlarmShare > FALSE_ALARM_FALLBACK_SHARE,
-    alarmsOnRegistered: l.alarmsOnRegistered,
-    alarmsOnNoThreat: l.alarmsOnNoThreat,
-    alarmsOnNoThreatShare: share(l.alarmsOnNoThreat, l.alarmsOnRegistered),
-    reading: "reported, never graded: the PUSH men registered at their block's first BLOCKER_BEATEN report; a false alarm is a registration with no RUSH_THREAT of his after it (AM-22, ruling Q1)",
-  };
 }
 
 export function m4Step7Summary(fold: M4Step7Fold): Readonly<Record<string, unknown>> {
@@ -520,7 +469,6 @@ export function m4Step7Summary(fold: M4Step7Fold): Readonly<Record<string, unkno
     foldedByApproach: fold.foldedByApproach,
     registeredBy: fold.registeredBy,
     pushByRep: fold.pushByRep,
-    ...(fold.lPush === undefined ? {} : { lPush: lPushSummary(fold.lPush) }),
     problemCount: fold.problemCount,
     problems: fold.problems,
     reading: "reported only: the :alarm CHECKs by approach and band; D36's folded alarms (due on must act's tick, no CHECK) counted apart; the alarms dropped after a pick that left the pocket apart; a bull rusher with no threat classed PUSH by his rep",

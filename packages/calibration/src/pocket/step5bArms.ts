@@ -10,8 +10,8 @@
  *    5b's commit"). On shape L (N10 to N14) the engine refuses the sight and feel blocks until its
  *    `STEP7_ON_L_BUILT` is true, and so does this module (`STEP7_ON_L_BUILT` in `rules.ts`): an L point is refused,
  *    by the engine's own words, before it is built, and a test grants the lift through `lift`. Owner ruling Q1
- *    (2026-12-18 03:21:59Z) and Q2 (CHOSEN, shown): a PUSH man on L is registered at the first BLOCKER_BEATEN
- *    report of his block, and the one look target serves all 14 points.
+ *    (2026-12-18 12:40:33Z, which set aside the first ruling of 03:21:59Z) and Q2 (CHOSEN, shown): a PUSH man on L gets
+ *    no early registration and is looked for (or rolled for) like any rusher, and the one look target serves all 14 points.
  *  - **Step 6's second grading** (AM-13 `readings.secondGrading`): H0W, H7W to H15W and H0MW, step 6's parts
  *    (`outsBlockOf`) on `step6Bundle(outs, clock)` at the winning clock, against F0 in F5's place.
  *  - **Step 7's second grading** (AM-18 `secondGrading`): J0W, J0MW, JFW, J2W, J2RW, J10W, J11W to J27W, JF4W to

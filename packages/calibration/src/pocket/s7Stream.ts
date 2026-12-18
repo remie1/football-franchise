@@ -56,7 +56,7 @@
  *    publications and its status; none while he scrambles); MISSED leaves him unregistered unless a
  *    later roll of his registers him. Under ONE_ROLL a registration after a return sets his grade anew
  *    (late-1); under LOOKS his first registering band is kept.
- *  - **A bull rusher** (AM-4 `noLook.PUSH`; R14 stream-3): his push window registers him EARLY with no
+ *  - **A bull rusher, on shape S only** (AM-4 `noLook.PUSH`; R14 stream-3; on L he is looked for like anyone, ruling of 2026-12-18 12:40:33Z): his push window registers him EARLY with no
  *    look and no CHECK at the window's first report, under both kinds, when the overlay carries the
  *    window (`passRush.beatClock.pushWindow`) and his first publication after the snap is a PUSH threat
  *    from a won rep created at least one tick step after the play's first tick (`pushWindowTickOf`: the
@@ -83,7 +83,6 @@ import type { MatchEventEnvelope } from "@ff/contracts";
 import type { Tunables } from "@ff/engine";
 import { isPushRep, pushMarginOf } from "./approach.js";
 import { beatTickOf, clockOf, shapeSBreakingTime } from "./clocks.js";
-import { lPushRegistrationsOf, type LPushRegistration } from "./lPush.js";
 import { readsStep7Facts, rulesOnPlayStart } from "./rules.js";
 import { escapeBandOutcomeOf } from "./s6Stream.js";
 import { fromNamedOnRoll, fromReadOnRoll, guessWithinOf, type GuessReading } from "./s7Restated.js";
@@ -431,11 +430,6 @@ export interface S7Play {
   readonly pocketEnd: number;
   /** The index of the first `QB_PURSUIT` (an escape began), or `undefined` when he never left. */
   readonly pursuitIndex: number | undefined;
-  /**
-   * The bull rushers registered on shape L (the relocated 5b; owner ruling Q1): each at the first BLOCKER_BEATEN report of
-   * his block, read back from the stream (`lPush.ts`). Empty on shape S and on a tree with no sight block.
-   */
-  readonly lPush: readonly LPushRegistration[];
   /** Each rusher's registration steps, in stream order (empty where every man counts registered). */
   readonly steps: ReadonlyMap<string, readonly RegistrationStep[]>;
   /** The tick of every event (`ticks[i]` is event `i`'s). */
@@ -668,8 +662,7 @@ export function readS7Play(events: readonly MatchEventEnvelope[], tunables: Tuna
   });
   const kind = registrationKindOf(tunables);
   const guess = tunables.pocket.feel?.guess === "POCKET_FEEL" ? { guess: (tunables.pocket.feel.guessTick ?? "TO_THE_TENTH") as GuessReading } : {};
-  const lPush = lPushRegistrationsOf(events, tunables);
-  const base = { playId, rules: rules ?? "", quarterback, registration: kind, ...guess, lPush, looks, picks, dodges, contests, hits, threats, decisions, escapes, movements, throwaway, feels, boxes, hemmed, drills, fouls, officialSees, penalties, statuses, tickEvents, pocketEnd, pursuitIndex, ticks, endTick: ticks[ticks.length - 1] ?? 0 };
+  const base = { playId, rules: rules ?? "", quarterback, registration: kind, ...guess, looks, picks, dodges, contests, hits, threats, decisions, escapes, movements, throwaway, feels, boxes, hemmed, drills, fouls, officialSees, penalties, statuses, tickEvents, pocketEnd, pursuitIndex, ticks, endTick: ticks[ticks.length - 1] ?? 0 };
   return { ...base, steps: kind === "LOOKS" || kind === "ONE_ROLL" ? registrationSteps(events, base, kind, tunables) : new Map() };
 }
 
@@ -835,18 +828,13 @@ function registrationSteps(events: readonly MatchEventEnvelope[], play: PlayFact
       push(r, { index, tick: t, registered: true, grade: "LATE", cause: "PENDING_LATE", look: undefined });
     }
   };
-  // Shape L (the relocated 5b; owner ruling Q1): a bull rusher is registered EARLY, with no look and no die, just after
-  // the `pass_rush_tick` CHECK of his block's first BLOCKER_BEATEN report, with or without a threat to come (`lPush.ts`).
-  const lPushAt = new Map(play.lPush.map((x) => [x.index, x]));
+  // Shape L (owner ruling of 2026-12-18 12:40:33Z): a bull rusher gets no early registration there; the window and the no-roll
+  // :sense below are shape S rules, and on L he is registered by a look or a roll like any rusher.
+  const shapeS = tunables.passRush.repClock === undefined;
   events.forEach(({ event }, index) => {
     const t = play.ticks[index] ?? 0;
     const type = event.type as string;
     if (type === "QB_PURSUIT") pursued = true;
-    const lreg = lPushAt.get(index);
-    if (lreg !== undefined && !isRegistered(lreg.rusher)) {
-      push(lreg.rusher, { index: index + 0.5, tick: lreg.tick, registered: true, grade: "EARLY", cause: "PUSH", look: undefined });
-      return;
-    }
     if (type === "TICK") {
       for (const [r, w] of [...noThreatWindows].sort()) {
         if (Math.abs(w - t) < TOL && !isRegistered(r)) push(r, { index: index + 0.5, tick: t, registered: true, grade: "EARLY", cause: "PUSH", look: undefined });
@@ -885,7 +873,7 @@ function registrationSteps(events: readonly MatchEventEnvelope[], play: PlayFact
       // Under ONE_ROLL his `:sense` on a PUSH threat draws no roll and no CHECK and registers him EARLY
       // there: at the snap, or at a creation that stood (not retired at once), his arrival still ahead.
       const sense = before === undefined || before.state === "RESET";
-      if (kind === "ONE_ROLL" && sense && threat.state === "TRAVELLING" && threat.approach === "PUSH" && !isRegistered(r) && threat.etaTick > t + TOL && !retiredAtCreation(play, index)) {
+      if (shapeS && kind === "ONE_ROLL" && sense && threat.state === "TRAVELLING" && threat.approach === "PUSH" && !isRegistered(r) && threat.etaTick > t + TOL && !retiredAtCreation(play, index)) {
         pending.delete(r);
         push(r, { index: index + 0.5, tick: t, registered: true, grade: "EARLY", cause: "PUSH_SENSE", look: undefined });
       }

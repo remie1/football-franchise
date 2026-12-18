@@ -2090,7 +2090,7 @@ function assertKindT(tunables: Tunables, rules: OverlayRules, where: string): vo
  * with no block clock only kind T is a bundle (`assertKindT`). From step 7 (step-7 plan §1.2), each of
  * the sight and feel blocks runs on shape S with its push window, and on shape L only once
  * `STEP7_ON_L_BUILT` is true (a PUSH rusher there is a rep that reported BEATEN before it won; the
- * engine registers him at his matchup's first such report), the feel block only with the sight block (his guess is of
+ * engine gives him no early registration: he is looked for like any rusher, ruling of 2026-12-18T12:40:33Z), the feel block only with the sight block (his guess is of
  * a man he has registered), and either only with the outs block (step 7 builds on step 6), each
  * refused in the engine's order and words. Checked here too, so a calibration bundle outside them is
  * refused before any game, with this module's error. (Which reading runs a late block is a dial's

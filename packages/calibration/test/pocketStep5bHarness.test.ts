@@ -221,16 +221,15 @@ describe("the grade on stand-in records: the replay comparison, the faults and t
     expect(g.rows[6]!.earlyShare).toMatchObject({ "gen.set1": 0.9 });
   });
 
-  it("stops after the first pass when a shape-L point wins, and prints each L point's R8 row with its false-alarm share beside the fifth, labeled by design", () => {
+  it("stops after the first pass when a shape-L point wins, and labels each L point's clauses read by design (no R8 false-alarm row: the ruling of 2026-12-18T12:40:33Z)", () => {
     const records = new Map(grid("N12"));
-    const lPush = { registrations: 40, registrationsWithNoThreat: 12, falseAlarmShare: 0.3, fallbackLine: 0.2, fallbackApplies: true, alarmsOnRegistered: 30, alarmsOnNoThreat: 9, alarmsOnNoThreatShare: 0.3 };
     const r = records.get("N12")!;
-    records.set("N12", { 1: record("N12", 1, 0, { s7: { flat: { m4: {}, m7: null }, gen: { m4: { lPush }, m7: null } } }), 2: r[2]! });
+    records.set("N12", { 1: record("N12", 1, 0, { s7: { flat: { m4: {}, m7: null }, gen: { m4: {}, m7: null } } }), 2: r[2]! });
     const g = gradeStep5bFirstPass({ records });
     expect(g.selection?.winner).toBe("L:R=6");
     expect(g.selection?.stop).toBe("a shape-L point wins");
     const text = g.lines.join("\n");
-    expect(text).toContain("R8 PUSH registrations on L at N12: 40 registered, false-alarm share 0.3 against the owner's fifth 0.2; THE FALLBACK APPLIES");
+    expect(text).not.toContain("R8 PUSH registrations");
     expect(text).toContain("read differently on L by design (not misses): s7.pressure; s7.sack; s7.hitOrSack");
     expect(g.rows.find((x) => x.id === "N12")?.byDesign).toContain("s7.pressure");
     expect(g.rows.find((x) => x.id === "N5")?.byDesign).toBeUndefined();

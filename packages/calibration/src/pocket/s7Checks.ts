@@ -51,7 +51,7 @@ import { emptyX3Fold, foldX3Game, type X3Arm, type X3Fold } from "./s7X3.js";
 import { escapeBandOutcomeOf, escapeRollSpendsS6, outsOf } from "./s6Stream.js";
 import { emptyStep6LeagueFolds, finishStep6League, foldStep6Game, indexed, startingQuarterbacks, thirdsByMobility, type FaultList, type Step6FoldOptions, type Step6Game, type Step6LeagueFolds } from "./s6Checks.js";
 import type { S5Dropback } from "./s5Stream.js";
-import { feelOf, gradeAt, pushWindowTickOf, readS7Play, registeredAt, registrationKindOf, registeredBy, registrationOf, type S7Play } from "./s7Stream.js";
+import { feelOf, gradeAt, pushWindowTickOf, readS7Play, registeredAt, retiredAtCreation, registrationKindOf, registeredBy, registrationOf, type S7Play } from "./s7Stream.js";
 import { guessWithinOf } from "./s7Restated.js";
 import { playsOf, readDropback, type Dropback, type ThrowClassifier } from "./throwClass.js";
 
@@ -276,15 +276,45 @@ export function rollAuditProblems(s7: S7Play, tunables?: Tunables): readonly str
     if (s7.pursuitIndex !== undefined && look.index > s7.pursuitIndex) out.push(`${where}: a look while he scrambles`);
     if (t?.approach === "BLOCKED") out.push(`${where}: a look for a BLOCKED man`);
     if (t?.approach === "PUSH" && tunables?.passRush.repClock !== undefined) {
-      // Shape L (the relocated 5b; owner ruling Q1): a PUSH label there is a POWER rep that reported BLOCKER_BEATEN before it won,
-      // so the engine registered him at that first report (`lPush.ts`) and he is never looked for: a :sense look on a PUSH-labelled
-      // man is a fault, with no window to excuse it. A :return look after a won dodge is the move's own, read as on any man.
-      if (look.label !== "return") out.push(`${where}: a die for a PUSH man (on shape L his label implies a BLOCKER_BEATEN report before his win, where he was registered with no look)`);
+      // Shape L (owner ruling of 2026-12-18 12:40:33Z): a PUSH man is looked for like any rusher, so a :sense look on him is ordinary.
     } else if (t?.approach === "PUSH") {
       const first = s7.threats.find((x) => x.rusher === look.rusher);
       const reportsNoTick = tunables !== undefined && first !== undefined && pushWindowTickOf(first, tunables) === undefined;
       if (!reportsNoTick) out.push(`${where}: a die for a PUSH man`);
     }
+  }
+  if (tunables?.passRush.repClock !== undefined) out.push(...pushOnLProblems(s7));
+  return out;
+}
+
+/**
+ * Shape L's two faults of the owner's ruling of 2026-12-18 12:40:33Z (a bull rusher gets no early registration there; the
+ * engine owes no slide delay at a creation on L), read with the stream alone:
+ *  - a PUSH man registered on L with no look or roll of his own: a registration step whose cause is PUSH or PUSH_SENSE, or a
+ *    PUSH threat created standing (arrival ahead, not retired at once) for a man not registered, with no look of his on its
+ *    tick (a look or the one roll is owed there as for any rusher);
+ *  - a slide-owed DELAYED served at a creation: his threat's DELAYED published at once after the TRAVELLING that created him.
+ */
+export function pushOnLProblems(s7: S7Play): readonly string[] {
+  const out: string[] = [];
+  const registers = s7.registration === "LOOKS" || s7.registration === "ONE_ROLL";
+  const seen = new Set<string>();
+  s7.threats.forEach((t, at) => {
+    const where = `${s7.playId} ${t.rusher} t${t.tick.toFixed(1)}`;
+    const prev = s7.threats[at - 1];
+    if (t.state === "DELAYED" && prev !== undefined && prev.rusher === t.rusher && prev.state === "TRAVELLING" && prev.index === t.index - 1 && !seen.has(`${t.rusher}:delayed:${String(t.index)}`)) {
+      seen.add(`${t.rusher}:delayed:${String(t.index)}`);
+      out.push(`${where}: a slide-owed DELAYED served at a creation on shape L (no slide delay is owed there)`);
+    }
+    if (!registers || t.state !== "TRAVELLING" || t.approach !== "PUSH" || seen.has(t.rusher)) return;
+    seen.add(t.rusher);
+    if (s7.threats.slice(0, at).some((x) => x.rusher === t.rusher)) return;
+    if (retiredAtCreation(s7, t.index) || t.etaTick <= t.tick + 1e-9) return;
+    const withLook = s7.looks.some((l) => l.rusher === t.rusher && Math.abs(l.tick - t.tick) < 1e-9);
+    if (!withLook && !registeredAt(s7, t.rusher, t.index)) out.push(`${where}: a PUSH man not registered at his creation on shape L, with no look or roll of his own on its tick`);
+  });
+  for (const [rusher, steps] of s7.steps) {
+    for (const st of steps) if (st.registered && (st.cause === "PUSH" || st.cause === "PUSH_SENSE")) out.push(`${s7.playId} ${rusher} t${st.tick.toFixed(1)}: a PUSH man registered on shape L with no look or roll of his own`);
   }
   return out;
 }
