@@ -189,6 +189,8 @@ export interface CapCheckInput {
    * Absent, at camp as before.
    */
   readonly futuresAtSeasonEnd?: boolean;
+  /** ADR-095 step 5a: the computer teams' trade market through the year (`RunSeasonInput.trades`). Absent or false, no trades. */
+  readonly trades?: boolean;
   /**
    * ADR-085 step 14 (durability, the owner's yes of 2026-11-27): teams weigh each man's expected games in
    * every decision that reads the view ahead (`LeagueYearConfig.durability`), with the players' injuries
@@ -236,6 +238,8 @@ export interface CapYear {
     restructured: number;
     freeAgentMoves: number;
     compPicks: number;
+    /** ADR-095 step 5a's trade market (with `trades` on): calls made, deals done, deals voided after the physical. */
+    trades: { calls: number; deals: number; voided: number };
     /** Veteran deals with a new team at $2M a year or more, and at $5M or more (OverTheCap counts the real ones). */
     newTeam2M: number;
     newTeam5M: number;
@@ -455,6 +459,11 @@ function measure(
       restructured: events.filter((e) => e.type === "CONTRACT_RESTRUCTURED").length,
       freeAgentMoves: (people.freeAgentMoves ?? []).filter((m) => m.signedAt.season === year - 1).length,
       compPicks: comp.reduce((s, e) => s + e.payload.picks.length, 0),
+      trades: {
+        calls: events.filter((e) => e.type === "TRADE_CALL").length,
+        deals: events.filter((e) => e.type === "TRADE_EXECUTED").length,
+        voided: events.filter((e) => e.type === "TRADE_VOIDED").length,
+      },
       newTeam2M: vets.filter((e) => isNew(e) && apyOfEvent(e) >= 2e6).length,
       newTeam5M: vets.filter((e) => isNew(e) && apyOfEvent(e) >= 5e6).length,
       ownTeamMultiYear: vets.filter((e) => !isNew(e) && lastTeam.has(String(e.payload.player)) && (e.payload.years ?? 1) >= 2).length,
@@ -719,6 +728,7 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.campRead === true ? { campRead: { springSeed: `${input.seed}/${season - 1}`, ...(input.veteranTape === true ? { tape: true } : {}) } } : {}),
         ...(input.futuresAtSeasonEnd === true ? { futuresAtSeasonEnd: true } : {}),
       },
+      ...(input.trades === true ? { trades: { rate, cap, ...(input.marketPrices === "offers" ? { priceList: "typical" as const } : {}) } } : {}),
       ...players,
       ...coachingSteps,
       ...watchers(season),
