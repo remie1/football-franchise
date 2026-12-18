@@ -6,7 +6,8 @@
   makes or its spec already names), `narrative` (the weekly reading of the room, built by the
   storylines thread) and `calibration` (the checks). Thread "Upsets and collapses".
 - **Status:** proposed. Design only. The owner's answers 1a, 2a, 3a, 4a and 5a of 2026-12-18 12:49Z
-  set its direction (§2); questions Q1 to Q5 (§12) are open.
+  set its direction (§2); the owner answered Q1 to Q5 (§12) at 13:50Z the same day (1a, 2a with real
+  stadiums matched to ours, 3b, 4a, 5a).
 - **Plan doc (plain words, with the real counts and the questions as put to the owner):**
   https://claude.ai/artifact/DkbZDYaschkj7Ro2NL8V7F
 - **Origin:** the owner's research ask of 2026-12-16 ("why the best teams win too often") and the
@@ -42,6 +43,11 @@
 | Our league, 4 runs of 6 seasons (seeds d5b-t1 to d5b-t4, growth and injuries on, the young-man lineup looks on): returning share 55% (43% to 68%); correlation with last season's wins +0.07; continuity predicts nothing (+0.05 wins per 10 points); fade slope -0.03 (±0.07) | `runCapCheck` walk on main 948690e, my count | COMPUTED |
 | A season's point margin is about 40% team strength in ours and about 70% in real football | worked out from the spread of season margins and of single games (reliability), not counted game by game | COMPUTED (derived) |
 | Real preseason win totals (2003-2020) miss by 2.76 wins (2.93 in 17-game terms) | nflverse nfldata `win_totals.csv` | COMPUTED |
+| The road offense against the home offense in the same games, a team-game, with fans (2013-2024 without 2020) and in 2020 without fans: delays of game 1.41 and 1.03 times; false starts 0.96 and 1.16; illegal formation, shift and motion 1.07 and 0.97; too many men and illegal substitution 1.10 and 0.95; the road defense jumping (offside, neutral zone, encroachment) 1.22 and 0.94 | nflverse play-by-play 2013-2024, my count 2026-12-18 | COMPUTED |
+| Building to building (a building is a home team in its stadium): odd seasons against even seasons, road false starts r +0.12, road delays of game r -0.07, the road defense jumping r +0.39 (and +0.30 between seasons with fans and 2020); the home edge in points shows no spread between buildings beyond chance (2002-2024) | same, and `games.csv` with each team-season's strength fitted | COMPUTED |
+| Late in the season (week 9+), with each team-season's strength and form fitted: a home team at .600 or better entering plays +0.64 points (±0.58) above its usual home edge, one at .400 or worse -0.01 (±0.58); playoffs +0.67 (±0.93); division games -0.84 (±0.35); night games -0.08 (±0.45). Road delays of game against the home team's: contending home team 1.48 times, losing 1.26, playoffs 1.57, division games 1.27 against 1.50 in the rest | `games.csv` 2002-2024 and play-by-play 2013-2024, 2020 left out, my count | COMPUTED |
+| Verified crowd-noise records: Arrowhead Stadium (Kansas City) 142.2 dBA on 29 September 2014, Lumen Field (Seattle) 137.6 dBA on 2 December 2013, both Guinness record attempts | Guinness World Records news, 2 October 2014 | REPORTED |
+| College stadiums' own home edges are mostly chance (156 stadiums, 2005-2023: split-half r 0.148) | Wharton Sports Business, 2024 | REPORTED |
 | Every size, cap and threshold in §4 to §8 | — | CHOSEN, provenance NONE; tuned against §10 |
 | The names of the new fields and events (§9) | — | CHOSEN, provenance NONE |
 
@@ -51,7 +57,8 @@ Three things are designed here, and each has parts that are separately priceable
 
 - **Home field:** the crowd, rest and travel (the officials' lean is ADR-093's, ruled and built
   with the officials). Measured alone and together: crowd alone, rest alone, both, each beside
-  ADR-093's lean.
+  ADR-093's lean. The crowd's own arm runs twice, every building at 50 and §4.4's bases, to price the
+  stadiums apart from the crowd itself.
 - **Familiarity:** knowing the system and knowing each other. The real counts show no early dip for
   a new head coach beyond what the men explain, so the system part is expected to be small; that
   is a finding to confirm, not an assumption. Three arms: system alone, teammates alone, both.
@@ -67,8 +74,9 @@ Every arm also runs with its switch off, where the golden games must not move.
   familiarity of §5.2 rather than a fixed cost. `unruled`.
 - **Position coaches** hold no seat today. If seats are added, a position coach's Teaching would set
   his own group's learning (§5.3). `unruled`.
-- **Scheme fit** (the plan doc's Q4): a play-caller's system favoring certain skills. Designed in a
-  later note if the owner says yes. `unruled`.
+- **Scheme fit** (the plan doc's Q4): a play-caller's system favoring certain skills, so a castoff
+  can be revived by a new coach. Ruled yes (Q4 a, 2026-12-18): its own note after this one, built
+  after familiarity.
 - **The preseason outlook** (answer 5a) is built with the GM evaluation work, in its own note. Its
   real targets are counted in the plan doc. `unruled` here.
 - **Who teams keep.** Our teams keep 56% of last season's snaps (real 68%) and keep the same share
@@ -82,8 +90,8 @@ Every arm also runs with its switch off, where the golden games must not move.
 
 ## Subject condition
 
-This note designs a game-day input (§9, G1) and a familiarity record (G2) that nothing uses yet. A
-subject appears when the engine's first roll reads a field of the game-day input: the crowd's noise
+This note designs a game-day input (§9, G1), a familiarity record (G2), a learning rating (G4) and
+each team's stadium (G5) that nothing uses yet. A subject appears when the engine's first roll reads a field of the game-day input: the crowd's noise
 term in the snap count roll (§4.1), which today reads 0.
 
 ## 1. Need
@@ -117,12 +125,21 @@ This note covers items 2 and 4, the owner's answers 2a, 3a and 4a.
 | 4 | a: the room touches only focus and discipline, plus choices in the storylines | §6 here; the room itself and the choices are the storylines thread's (split agreed 2026-12-18) |
 | 5 | a: the preseason outlook from what people can see | the GM evaluation work |
 
+The second round, on §12's questions (2026-12-18 13:50Z):
+
+> "1. A 2. A, see what you can find out about crowd noise at real stadiums and try to match them up
+> to our stadiums 3. B 4. A 5. A"
+
 ## 3. What the real counts say, beside ours
 
 | | Real | Ours |
 |---|---|---|
 | Home team's margin | +2.2 (2021-24: +2.0) | +0.3 |
 | Road pre-snap fouls against home | +8% | fouls not in games yet (ADR-093) |
+| Road delays of game against the home offense's | 1.41 times (2020 without fans: 1.03) | no crowd yet |
+| Road false starts against the home offense's | 0.96 times (2020: 1.16) | no crowd yet |
+| How much one stadium's crowd differs from another's | too little to measure in 12 seasons | every stadium the same |
+| Home edge in division games | 0.84 points smaller (±0.35) | not modeled |
 | Snaps kept from last season | 68% | 56% |
 | Correlation of keeping men with last season's wins | +0.61 | +0.07 |
 | Early-season dip, per 10 points less returning | 1.5 points a game, weeks 1-2 | not modeled |
@@ -136,17 +153,41 @@ we find the missing cause.
 
 ### 4.1 The crowd
 
-- **How loud:** each stadium has a base level (a dome, a famously loud building), moved by the home
-  fans' mood (ADR-096): a losing season quiets the building, a playoff race fills it. That is the
-  plan doc's Q2 (a, recommended); with b, every crowd is the same.
-- **What it does:** it raises the engine spec's communication checks against the road offense
-  (`match-engine.md` §16.3): jumping the count (false starts), hearing the audible, the line's
-  protection calls. ADR-091's stem roll and ADR-092's count roll already carry a noise term, which
-  reads 0 until this is built. The road offense already uses a silent count, so it has no hard count
-  to draw the defense offside (ADR-091); that part of home field is designed.
-- **Sized to:** the road gaps that vanished in 2020 without fans: delay of game by the road offense
-  1.26 times the home rate, neutral zone infractions drawn by the home hard count 1.62 times (ADR-093
-  Table 7); and the pre-snap total, +8% on the road (my count).
+What the real counts show, the road offense against the home offense in the same games (play-by-play
+2013-2024, a team-game; 2020, without fans, kept apart as the check):
+
+| | With fans | 2020, no fans |
+|---|---|---|
+| Delays of game | 1.41 times | 1.03 |
+| False starts | 0.96 times | 1.16 |
+| Illegal formation, shift, motion | 1.07 | 0.97 |
+| Too many men, illegal substitution | 1.10 | 0.95 |
+| The road defense jumping (offside, neutral zone, encroachment) | 1.22 | 0.94 |
+
+So the crowd works through the snap count, and the pattern is the silent count's. Noise sends the
+road offense to a silent count, which protects it from false starts but slows it down (more delays of
+game, more substitution and formation slips) and leaves it no hard count to draw the home defense
+offside. The home offense keeps its cadence, so the road defense jumps more, and the home offense pays
+with a few more false starts of its own. (An earlier draft of this note had noise raising the road
+offense's false starts; the counts say otherwise.)
+
+- **What it does in the engine:** it sets how strongly the silent count binds the road offense and
+  how loud the communication checks of `match-engine.md` §16.3 are against it (the audible, the
+  line's protection calls, the play clock). ADR-091's stem roll and ADR-092's count roll already carry
+  a noise term, which reads 0 until this is built; ADR-091's silent count on the road is designed.
+- **How loud:** each stadium has its own base noise (§4.4), moved by the home fans' mood (ADR-096)
+  and the occasion (Q2 a).
+- **Mood and occasion, sized:** late in the season a contending home team's edge runs +0.64 points
+  (±0.58) above its usual and a losing one's -0.01 (±0.58), each team's strength and form held
+  fixed; playoffs +0.67 (±0.93); night games -0.08 (±0.45). Road delays of game run 1.48 times the
+  home team's in contenders' buildings, 1.26 in losing teams', 1.57 in the playoffs. Every one points
+  the way you'd expect and none clears its margin of error, so mood and the occasion move a crowd a
+  little: at most 5 points of base noise either way (CHOSEN).
+- **The road team that comes every year:** division games carry 0.84 points (±0.35) less home edge,
+  and road delays of game there run 1.27 times the home team's against 1.50 in other games. A road
+  team's knowledge of the building, from its visits in recent seasons, shrinks the crowd's effect on
+  it (with §5's familiarity).
+- **Sized to:** the table above, and the 2020 check: with the crowd off, every ratio near 1.
 
 ### 4.2 The officials' lean
 
@@ -160,8 +201,84 @@ contact) sit 1.1 to 1.3 times the home defense's. Nothing new here; it counts to
   freshness, which ADR-097's in-game tiredness reads (so this waits for ADR-097).
 - **The schedule:** ours plays every game on day 7, so rest differs only around byes. Real seasons
   have 18-19 Thursday and 17-21 Monday games, nearly every team has one short week, and 21% of games
-  have a rest gap of 3 or more days. Q5 asks whether to add them.
+  have a rest gap of 3 or more days. Q5 a (ruled): add them, about as many as the real schedule, each
+  team about one short week a season.
 - **Travel:** distance and time zones are not counted yet (Implied scope).
+
+### 4.4 Our 32 stadiums (answer 2a, and the owner's ask to match real stadiums to ours)
+
+Each of our teams stands in for a real team by slot (T01 to T32, ADR-079), so each gets a stadium
+modeled on its real counterpart's building: its build (open air, fixed roof or retractable roof), its
+verified noise records and its real counts. Its name is made up later with team identity (ADR-099);
+the real names below are the source only, and real data reaches the league file only through the
+stand-in importer (Iron Rule 7).
+
+What real stadiums show:
+
+- **Records:** the two verified crowd-noise records are Guinness record attempts: Arrowhead Stadium
+  (Kansas City) 142.2 dBA on 29 September 2014 and Lumen Field (Seattle) 137.6 dBA on 2 December
+  2013. Other published stadium figures mix peaks, averages and fans' phone readings, so they can't
+  be compared with each other.
+- **The counts can barely tell buildings apart:** a building's road false starts in odd seasons
+  predict its even seasons at r +0.12, its road delays of game at -0.07, and the home edge in points
+  shows no spread between buildings beyond chance over 2002-2024. A college study (Wharton, 156
+  stadiums, 2005-2023) found the same: split-half r 0.15, "likely due to chance".
+- **Famous buildings don't stand out in the counts:** Kansas City's visitors false start the least of
+  any building (0.93 of average after shrinking for chance), Seattle's a little more than average
+  (1.07). Roofs don't sort them either: fixed-roof buildings sit at or below average, retractable
+  roofs a little above.
+- **The one steady building signal belongs to the home quarterback:** how often the road defense
+  jumps at a building holds from odd to even seasons (r +0.39) and survives the empty 2020 season
+  (r +0.30), so it is the home offense's hard count (ADR-092), not its crowd.
+
+So a stadium's loudness is mostly reputation, with a small real effect. **The rule:** base noise = 50
+(the average crowd) + 100 × ln(the building's road false starts and delays of game against the
+average building, shrunk for chance) + 5 for a verified record, centered so the league averages 50.
+One point is about 1% more or fewer road false starts and delays of game than at the average
+building. The spread stays inside what 12 real seasons could not tell apart, and the news and
+broadcasts still get their famous loud buildings to talk up, the narrative role the owner asked for in
+answer 4. Every size here is CHOSEN and tuned against §10.
+
+The real columns are each building's factor against the average building (1.00), after shrinking for
+chance, 2013-2024 without 2020.
+
+| Our team | Real team | Real building | Build | Verified record | Road false starts | Road false starts and delays | Base noise |
+|---|---|---|---|---|---|---|---|
+| Seattle Squall | SEA | Lumen Field | open air | 137.6 dBA (2013) | 1.07 | 1.04 | 57 |
+| Philadelphia Founders | PHI | Lincoln Financial Field | open air | - | 1.09 | 1.06 | 54 |
+| Cleveland Foundry | CLE | Huntington Bank Field | open air | - | 1.05 | 1.04 | 53 |
+| Pittsburgh Gargoyles | PIT | Acrisure Stadium | open air | - | 1.09 | 1.05 | 53 |
+| Atlanta Wolves | ATL | Mercedes-Benz Stadium | retractable roof | - | 1.10 | 1.04 | 52 |
+| Buffalo Rangers | BUF | Highmark Stadium | open air | - | 1.07 | 1.04 | 52 |
+| Cincinnati Comets | CIN | Paycor Stadium | open air | - | 1.08 | 1.03 | 52 |
+| Dallas Wranglers | DAL | AT&T Stadium | retractable roof | - | 1.08 | 1.04 | 52 |
+| Baltimore Phantoms | BAL | M&T Bank Stadium | open air | - | 1.02 | 1.03 | 51 |
+| Denver Rush | DEN | Empower Field at Mile High | open air | - | 1.06 | 1.02 | 51 |
+| Kansas City Marshals | KC | Arrowhead Stadium | open air | 142.2 dBA (2014) | 0.93 | 0.98 | 51 |
+| Tennessee Sound | TEN | Nissan Stadium | open air | - | 1.06 | 1.03 | 51 |
+| Arizona Scorpions | ARI | State Farm Stadium | retractable roof | - | 1.04 | 1.02 | 50 |
+| Houston Firebirds | HOU | NRG Stadium | retractable roof | - | 1.05 | 1.02 | 50 |
+| Indianapolis Racers | IND | Lucas Oil Stadium | retractable roof | - | 1.04 | 1.01 | 50 |
+| Las Vegas High Rollers | LV | Allegiant Stadium | fixed roof | - | 1.02 | 1.02 | 50 |
+| Boston Blizzard | NE | Gillette Stadium | open air | - | 1.01 | 1.00 | 49 |
+| Jacksonville Tarpons | JAX | EverBank Stadium | open air | - | 0.98 | 1.00 | 49 |
+| Los Angeles Outlaws | LA | SoFi Stadium | fixed roof | - | 1.00 | 1.00 | 49 |
+| Miami Surf | MIA | Hard Rock Stadium | open air | - | 1.00 | 1.00 | 49 |
+| Minnesota Centurions | MIN | U.S. Bank Stadium | fixed roof | - | 1.01 | 1.01 | 49 |
+| New York Empire | NYG | MetLife Stadium | open air | - | 1.02 | 1.01 | 49 |
+| Washington Sentinels | WAS | Northwest Stadium | open air | - | 1.00 | 1.01 | 49 |
+| Carolina Rapids | CAR | Bank of America Stadium | open air | - | 0.99 | 1.00 | 48 |
+| Chicago Hellhounds | CHI | Soldier Field | open air | - | 1.00 | 1.00 | 48 |
+| Detroit Motors | DET | Ford Field | fixed roof | - | 0.96 | 1.00 | 48 |
+| Milwaukee Stars | GB | Lambeau Field | open air | - | 0.94 | 0.99 | 48 |
+| New Orleans Krewe | NO | Caesars Superdome | fixed roof | - | 1.00 | 1.00 | 48 |
+| Los Angeles Barons | LAC | SoFi Stadium | fixed roof | - | 0.97 | 0.99 | 47 |
+| New York Corsairs | NYJ | MetLife Stadium | open air | - | 0.97 | 0.99 | 47 |
+| Tampa Bay Breakers | TB | Raymond James Stadium | open air | - | 0.95 | 0.98 | 47 |
+| San Francisco Tremors | SF | Levi's Stadium | open air | - | 0.95 | 0.97 | 46 |
+
+Two teams share a building in New York and in Los Angeles; each keeps its own crowd. A generated
+league's teams take the same 32 buildings by slot.
 
 ## 5. Getting on the same page (answer 3a)
 
@@ -186,8 +303,10 @@ apart, and starts fresh when a man arrives.
 
 ### 5.3 The skills that set how fast it grows (the owner's addition)
 
-- **Players:** a learning rating. The plan doc's Q3 recommends giving Football IQ, today a
-  quarterback-only rating, to every player (a), against a new rating (b) or Awareness (c).
+- **Players:** a new learning rating (Q3 b, ruled 2026-12-18): how fast a man picks up a new system
+  and new teammates. Every player has it, with no position rule, and it sets the growth of §5.1 and
+  §5.2. Made-up players roll it; no free real stat measures it, so stand-in players roll it too until
+  one turns up (CHOSEN). Contracts edit G4.
 - **Coaches:** Teaching ("Playbook install rate"), the unit's coordinator's: the OC for the offense,
   the DC for the defense, the special teams coordinator for his units. Teaching already sets how fast
   a DC's players learn his disguises (ADR-075 §4.5); the sensitivity report must show its two jobs
@@ -276,15 +395,23 @@ them; it changes none of their rules.
   and pair levels by job. Absent = everyone neutral.
 - **G3** the room reading (§6.1): one number per team and per group a week, 0 neutral. If the
   storylines thread petitions it first, its name and shape stand.
-- **No edit expected** for the schedule's game days (Q5): `CalendarStamp` already carries the day,
+- **G4** a learning rating for every player in the attribute registry (the next schema version),
+  read by franchise's familiarity growth (§5.3).
+- **G5** each team's stadium: a made-up name, its build and its base noise (§4.4), on the team or in
+  the league file, whichever the build step finds smaller; the stand-in importer fills it from §4.4.
+- **No edit expected** for the schedule's game days (Q5 a): `CalendarStamp` already carries the day,
   and the engine is calendar-blind; franchise turns rest days into freshness.
 
 ## 10. Checks (pass marks set before tuning; real counts; none is a stiff rule)
 
-A calibration command counts the real side from nflverse and ours the same way:
+A calibration command counts the real side from nflverse and ours the same way, against the 23
+seasons 2002-2024 scaled to 17 games (Q1 a), or the seasons a count has where it starts later:
 
 - Home margin about 2 points (2021-24: 2.0), with ADR-093's road ratios and the road pre-snap gap
   (+8%) once fouls reach games.
+- The crowd's road-against-home ratios of §4.1 with fans, all near 1 with the crowd switched off (the
+  2020 check); no building's effect wider than §4.4 allows; division games about 0.8 points less home
+  edge.
 - Early-season dip: weeks 1-2, about 1.5 points a game per 10 points of returning snaps (±0.5),
   nothing measurable from week 3; no extra dip for a new head coach (within ±0.8).
 - Fouls entering on 3+ straight losses: within 3% of the team's other games (pre-snap), within 8%
@@ -295,29 +422,30 @@ A calibration command counts the real side from nflverse and ours the same way:
 ## 11. Build steps (after the pocket fix; each its own pull request, behind its own switch, off by default; nothing merges without the owner's yes)
 
 0. The check command of §10, real side first (no game change).
-1. The crowd: stadium base and fan mood; the noise terms (with ADR-092's count battle and ADR-093's
-   pre-snap fouls).
-2. Rest: Thursday and Monday games if Q5 is yes; freshness through ADR-097's tiredness once it is
-   built.
-3. Familiarity: the record (G2), its growth and resets, the skills, filling ADR-008's chemistry
-   table, and the reads of §5.
+1. The crowd: the stadiums of §4.4 (G5) through the stand-in importer, fan mood, the occasion and
+   the road team's knowledge of the building; the noise terms (with ADR-092's count battle and
+   ADR-093's pre-snap fouls).
+2. Rest: Thursday and Monday games (Q5 a), each team about one short week a season as in the real
+   schedule; freshness through ADR-097's tiredness once it is built.
+3. Familiarity: the record (G2), the learning rating (G4), growth and resets, the coaches' Teaching,
+   filling ADR-008's chemistry table, and the reads of §5.
 4. The room: reads the storylines thread's reading (neutral until personality); focus and
    discipline, capped.
 5. Re-measure the plan doc's whole table over many seasons and bring the owner anything still off.
 
-## 12. Questions for the owner
+## 12. Questions for the owner (answered 2026-12-18 13:50Z)
 
-Q1 to Q4 are the plan doc's, still open; Q5 is new here.
+Q1 to Q4 came from the plan doc and Q5 from this note.
 
-| Q | Question | Choices | Recommended |
-|---|---|---|---|
-| Q1 | Which real seasons do we measure against? | a: 2002-2024, scaled to 17 games; b: 2021-2024 only | a |
-| Q2 | How loud is each crowd? | a: each stadium's own base, moved by the fans' mood; b: the same everywhere | a |
-| Q3 | Which rating sets how fast a player learns? | a: Football IQ for every player; b: a new learning rating; c: Awareness | a |
-| Q4 | Add scheme fit (a castoff revived by a new coach)? | a: yes, its own note after familiarity; b: not now | a |
-| Q5 | Add Thursday and Monday games, so short weeks and extra rest happen? | a: yes, about as many as the real schedule (each team about one short week a season); b: keep every game on the same day, rest only from byes | a |
+| Q | Question | Choices | Recommended | Answer |
+|---|---|---|---|---|
+| Q1 | Which real seasons do we measure against? | a: 2002-2024, scaled to 17 games; b: 2021-2024 only | a | a |
+| Q2 | How loud is each crowd? | a: each stadium's own base, moved by the fans' mood; b: the same everywhere | a | a, with real stadiums matched to ours (§4.4) |
+| Q3 | Which rating sets how fast a player learns? | a: Football IQ for every player; b: a new learning rating; c: Awareness | a | b (§5.3, G4) |
+| Q4 | Add scheme fit (a castoff revived by a new coach)? | a: yes, its own note after familiarity; b: not now | a | a |
+| Q5 | Add Thursday and Monday games, so short weeks and extra rest happen? | a: yes, about as many as the real schedule (each team about one short week a season); b: keep every game on the same day, rest only from byes | a | a |
 
 ## 13. Decision
 
-Pending the owner's answers to Q1 to Q5 and the owner's approval of this design. Contracts edits G1
-to G3 wait for their build steps and the owner's typed yes.
+Q1 to Q5 are answered (§12). Pending the owner's approval of this design. Contracts edits G1 to G5
+wait for their build steps and the owner's typed yes.
