@@ -275,7 +275,12 @@ export function rollAuditProblems(s7: S7Play, tunables?: Tunables): readonly str
     if (t !== undefined && (t.state === "ARRIVED" || look.tick >= t.etaTick - TOL) && t.state !== "DELAYED" && look.tick >= t.etaTick - TOL) out.push(`${where}: a look on or after his arrival (eta ${t.etaTick.toFixed(1)})`);
     if (s7.pursuitIndex !== undefined && look.index > s7.pursuitIndex) out.push(`${where}: a look while he scrambles`);
     if (t?.approach === "BLOCKED") out.push(`${where}: a look for a BLOCKED man`);
-    if (t?.approach === "PUSH") {
+    if (t?.approach === "PUSH" && tunables?.passRush.repClock !== undefined) {
+      // Shape L (the relocated 5b; owner ruling Q1): a PUSH label there is a POWER rep that reported BLOCKER_BEATEN before it won,
+      // so the engine registered him at that first report (`lPush.ts`) and he is never looked for: a :sense look on a PUSH-labelled
+      // man is a fault, with no window to excuse it. A :return look after a won dodge is the move's own, read as on any man.
+      if (look.label !== "return") out.push(`${where}: a die for a PUSH man (on shape L his label implies a BLOCKER_BEATEN report before his win, where he was registered with no look)`);
+    } else if (t?.approach === "PUSH") {
       const first = s7.threats.find((x) => x.rusher === look.rusher);
       const reportsNoTick = tunables !== undefined && first !== undefined && pushWindowTickOf(first, tunables) === undefined;
       if (!reportsNoTick) out.push(`${where}: a die for a PUSH man`);

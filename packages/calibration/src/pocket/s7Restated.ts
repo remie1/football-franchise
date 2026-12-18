@@ -100,6 +100,7 @@ import { getAttr, TRAIT_REGISTRY_V1, traitId, type MatchEventEnvelope, type Play
 import type { Tunables } from "@ff/engine";
 import { fromOfApproach } from "./approach.js";
 import { registryAttr } from "./freeRun.js";
+import { lPushRegistrationsOf } from "./lPush.js";
 
 /** Where a look sees him come from: §4.0's from-class, or BEHIND once he came round behind. */
 export type LookFrom = "FRONT" | "SIDE" | "BEHIND";
@@ -214,6 +215,12 @@ export function fromReadOnRoll(named: LookFrom | undefined): LookFrom {
 /** One fact the scheduler reads, in stream order, with its event's index in the play's slice and the tick it falls on. */
 export type LookFact =
   | { readonly kind: "TICK"; readonly index: number; readonly tick: number }
+  /**
+   * Shape L (the relocated 5b; owner ruling Q1): a bull rusher registered EARLY, no look and no die, at the first
+   * BLOCKER_BEATEN report of his block (`lPush.ts`), before any threat of his exists; the fact stands at that report's
+   * `pass_rush_tick` CHECK.
+   */
+  | { readonly kind: "PUSH"; readonly index: number; readonly tick: number; readonly rusher: string }
   | {
       readonly kind: "THREAT";
       readonly index: number;
@@ -274,6 +281,7 @@ export function lookScheduleInputsOf(events: readonly MatchEventEnvelope[], play
   const qb = players.get(quarterback);
   if (qb === undefined) throw new Error(`s7Restated: ${playId}: quarterback ${quarterback} is not on the snapshot`);
   const facts: LookFact[] = [];
+  const lPushAt = new Map(lPushRegistrationsOf(events, tunables).map((x) => [x.index, x]));
   let tick = 0;
   events.forEach(({ event }, index) => {
     const e = event as { readonly type: string; readonly payload?: unknown };
@@ -303,6 +311,11 @@ export function lookScheduleInputsOf(events: readonly MatchEventEnvelope[], play
         facts.push({ kind: "PURSUIT", index, tick });
         return;
       case "CHECK": {
+        const lreg = lPushAt.get(index);
+        if (lreg !== undefined) {
+          facts.push({ kind: "PUSH", index, tick: lreg.tick, rusher: lreg.rusher });
+          return;
+        }
         if (p["checkKind"] !== "arrival_contest") return;
         const seg = lastSegment(str(obj(p["roll"])?.["rngLabel"]) ?? "");
         if (!seg.endsWith(":dodge") || seg.length <= ":dodge".length) return;
@@ -489,6 +502,7 @@ export function lookScheduleOf(inputs: LookScheduleInputs, faceOf: FaceOf): Sche
         i = applyFollowing(i, f.rusher);
         if (!s.published) {
           s.published = true;
+          // Shape S's push window (`inputs.pushWindow`); on shape L the registration is the PUSH fact at his block's first BEATEN report, before any creation.
           const pushed =
             inputs.pushWindow &&
             f.approach === "PUSH" &&
@@ -500,6 +514,11 @@ export function lookScheduleOf(inputs: LookScheduleInputs, faceOf: FaceOf): Sche
         if (beatTick !== undefined && Math.abs(beatTick - f.tick) >= TICK_EPSILON) flushBeat();
         beatTick = f.tick;
         beatDue.push({ rusher: f.rusher, live: s.live });
+        break;
+      }
+      case "PUSH": {
+        // A bull rusher on shape L stands registered from the report, so no beat look is drawn for him at his creation.
+        man(f.rusher).registered = true;
         break;
       }
       case "STEP_UP": {
