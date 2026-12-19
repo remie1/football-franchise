@@ -158,7 +158,7 @@ export interface StandInSwitches {
    * ADR-102 (step 2): the players' personality. Off (absent: the default), each man `standin-personality`
    * leaned for temper plays with the volatility he was rolled (`rolledVolatility`), so the run is today's; his
    * sheet and his three personality ratings ride along, read by nothing while franchise's own switch is off.
-   * On, he plays as the file has him. The season command's `--personality` comes with ADR-102 step 3.
+   * On, he plays as the file has him: the season command's `--personality` (ADR-102 step 3) turns it on.
    */
   readonly personality?: boolean;
 }

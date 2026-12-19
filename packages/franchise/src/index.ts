@@ -276,3 +276,14 @@ export { MOOD, MOOD_STREAM } from "./mood/rates.js";
 export { expectedPoints, readGame, type GameRead, type LeagueBase } from "./mood/game.js";
 export { emptyMoodMemory, type MoodMemory } from "./mood/memory.js";
 export { MOOD_STEP_PREFIX, moodSteps, seatedMen, subjectKey, type MoodStepsConfig } from "./mood/steps.js";
+
+// ADR-102 step 3: the players' weekly mood, the locker room and the coaches' acceptance.
+export { STAGE_AGES, STAGE_WEIGHTS, careerStage, stageWeight, type CareerStage } from "./personality/stage.js";
+export { ACCEPTANCE, EDGE, EDGE_STREAM, ROOM, WEEKLY_MOOD } from "./personality/rates.js";
+export { emptyPersonalityMemory, type AcceptanceSeat, type PersonalityMemory } from "./personality/memory.js";
+export {
+  coachingStyleScore, damperOf, injurySour, loyaltyScore, moneyScore, moodMove, playingTimeScore, roleClarityScore, roomScore,
+  spiteScore, windowScore, winningScore, type NeedTerm,
+} from "./personality/needs.js";
+export { acceptanceAfter, drawEdge, reachOf, readRoom, standingOf, type RoomVoice } from "./personality/room.js";
+export { PERSONALITY_STEP_PREFIX, personalitySteps, type PersonalityStepsConfig } from "./personality/steps.js";

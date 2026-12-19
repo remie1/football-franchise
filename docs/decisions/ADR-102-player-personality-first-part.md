@@ -8,7 +8,7 @@
   (https://claude.ai/artifact/VfmKDfqd7QJEcFGiK2a4yu; §2) and this note's Q8 and Q9, typed at 23:31Z, and
   Q7 by card at 23:52Z ("News and the room only for now", a; §12). Contracts edits P1, P2 and P3 approved
   by the owner's typed yes of 2026-12-18 23:22Z ("Yes, make contracts edits P1, P2 and P3.") and made:
-  P2 and P3 with step 1, P1 with step 2 (§14). Steps 1 and 2 built.
+  P2 and P3 with step 1, P1 with step 2 (§14). Steps 1 to 3 built.
 - **Origin:** the owner's ask of 2026-12-18 12:39Z (real NFL stories, player personality on scouting
   reports, incidents tied to game facts such as an injury), and the owner's answers 3 and 4 in the
   rosters thread of 12:49Z (skills for getting on the same page; the room woven into interactive
@@ -342,7 +342,7 @@ news and the room; whether it ever touches growth is decided there.
 
 ## 13. Decision
 
-The owner answered Q1-Q9 on 2026-12-18 (§2, §12). Steps 1 and 2 are built (§14); the others follow §10,
+The owner answered Q1-Q9 on 2026-12-18 (§2, §12). Steps 1 to 3 are built (§14); the others follow §10,
 each its own pull request on the owner's yes.
 
 ## 14. Build record
@@ -425,3 +425,91 @@ thread, 2026-12-18 23:38Z).
   picks, 349 trade calls and 152 trades).
 - Not here: the season command's `--personality` (step 3), and anything that reads the three ratings
   (steps 3 to 5).
+
+**Step 3 (2026-12-19): weekly mood and the room.** No contracts edit: `LOCKER_ROOM_READ` (P3) and
+`MORALE_CHANGED` were already there. Everything runs behind `runSeason`'s new `personality` input, off by default.
+
+- `franchise/src/personality/` (new): one day step, `personality:week` (`steps.ts`), after every other step but
+  the fans' mood, so it reads the day's depth-chart moves and coaching changes. Each regular-season week every
+  team, and each playoff week the teams that played: every man on the roster and reserve lists moves by §5's
+  formula (`needs.ts` `moodMove`); the room is read for the team and each position group (`room.ts` `readRoom`,
+  §6.1 and §6.2) and sent as one `LOCKER_ROOM_READ` a team; each unit's acceptance of its head coach and
+  coordinators moves (`acceptanceAfter`, §6.3). Out of the season moods hold (the behaviors note decides what
+  moves them then). What the step needs to carry on exactly is kept in `people.playerMemory.personality` (each
+  man's unreported move, role churn and coach tie; each team's last reading; each unit's acceptance; each
+  coach's edge), which a save keeps: a season stopped at week 9 and carried on is the straight one.
+- **The needs scored each week:** winning (the team's last four games, preseason left out); playing time (his
+  snaps on his side against the most a teammate played there, against what his standing expects); role clarity
+  (the day's depth-chart changes naming him and the battles he is in, halving each week); money (his place in
+  his position's pay against his place in its talent, 1.5 times in a contract year, half on a rookie deal in its
+  first two seasons; it needs the contracts book); coaching style (`STYLE_MATCH` with his head coach and his
+  side's coordinator); loyalty (seasons here; a head coach he played under leaving takes 0.8 off, fading over
+  eight weeks); the championship window (stance and course); positional competition (a teammate at his position
+  picked in this season's first two rounds); spite (a game against a team that released or traded him; the book
+  again); the room (last week's reading, small). A man out four weeks or more (bands `LONG` and `MAJOR`) gets
+  body control's sour note, the winning damper off and half his reach. Each need weighs his sheet's value times
+  his career stage's weight (`stage.ts`, now shared with contract talks' `needWeights`, whose numbers are
+  unchanged: a test holds them to the old block). Production and the needs that weigh only at signings wait (§5).
+- **Coach edge (P2)** is drawn the first time the step reads a coach, on his own fork of
+  `franchise:personality:edge`, around his type's mean (demanding 65, fiery 70, cerebral 45, players' coach 30,
+  quiet 35; spread 12), and kept; a stored rating wins. No hiring step draws it yet (`PERSONALITY_SKILLS`), so no
+  coach's sheet moves.
+- **The stream:** a man's weekly moves are reported in one `MORALE_CHANGED` (its reason the week's biggest need,
+  or "rest" when the pull moved him most) once they add to 15 points either way since his last report; the depth
+  chart's own moves (E5) keep their situation names. So the stream holds every point of every move, batched: his
+  mood at the start plus what was reported plus what is still unreported is his mood (a test, to six places).
+- With the input on, the staff carousel's roster fit and the contract talks read the players' own sheets (step
+  2's readers, switched on by the same input).
+- `narrative` (`stories/room.ts`): `LOCKER_ROOM` opens "uneasy" at -25 or below (the focus team's at -20),
+  climbs to "lost" at -50 or below, and ends "mended" above -10, each with a headline (`headlines.json`, plain and
+  punchy lines); the head coach's departure ends it quietly (the coaching beat has that news), and so does the
+  season's end. One a team, not counted against Q3's cap (a reading, like the other long storylines). With
+  personality off no reading comes and it never opens.
+- `calibration`: the season command's `--personality` (with `--development` or `--injuries`; refused with
+  `--load`, which carries on with the save's own), through `PlayerSwitches.personality` in `runRealSeason`, which
+  also turns on the stand-in loader's leaned volatility (step 2's switch). A save keeps the step's events and
+  memory.
+- **Sizes** (`personality/rates.ts`), all CHOSEN: 5 points of mood a week for each point of the needs' sum, times
+  (0.5 + volatility / 100); the pull closes 0.2 of the gap to the resting mood (0) a week; the winning damper cuts
+  negative scores by 1.5 times the winning score, at most 0.75; the expected snap share is 0.25 + 0.7 times
+  standing; reach 1 + leadership / 100 times standing times 3, a leader at reach 2.5, soured below -30 (double
+  weight), lifted above 30 after three wins in four (double weight), two voices of reach 3 or more at least 60
+  apart take half the gap past 40 off the reading (at most 40); acceptance moves 3 (winning) and 4 (losing) times
+  (0.5 + edge / 100) times the winning score, scaled by the unit's volatility, with a clash push of 10 and a pull
+  of 0.1; a unit is turned at -50.
+- **The weekly size, MEASURED** on the stand-in league's season (seed `adr102-d`, growth and injuries on) at 4, 5
+  and 6 points: lost rooms over the season 0, 1 and 1 teams; uneasy rooms 4, 9 and 10 teams; men below -50 at
+  the regular season's end on losing against winning teams 6.9% against 0.7%, 15.3% against 2.1% and 24.7%
+  against 4.1%; men at -100 or 100 then 1, 11 and 43. Five is the least that loses a room in a season; six adds
+  no lost room and pins men at the ends. A leader line of 2.2 in place of 2.5 moved nothing that matters.
+- **The season at the chosen sizes, MEASURED** (the season command; stand-in league, seed `adr102-d`, growth,
+  injuries and personality on; 285 games in 76 seconds): 14,901 events, 602 `LOCKER_ROOM_READ` (32 a week and the
+  playoff sides), 4,651 weekly `MORALE_CHANGED` beside the depth chart's 2,671 (reasons: playing time 1,481,
+  rest 1,318, winning 1,071, the window 408, coaching style 273, then role clarity, competition, loyalty and
+  injury). Moods at the regular season's end: 1st percentile -87, 5th -58, median 8, 95th 65, 99th 85. Rooms -55
+  to 58; one lost room, Houston's (a team 2-10 when it was lost, with a soured leader), for its last six weeks
+  ("Houston locker room splinters at 2-10" in the news); nine uneasy rooms (80 team-weeks), one mended; head
+  coach acceptance -25 to 26 at the end, no unit turned. The made-up league (seed `adr102-a`): 14,904 events,
+  rooms -49 to 67, no lost room, ten uneasy.
+- **§11 on one season** (the 20-season check is step 6): men below -50 are far more often on losing teams
+  (15.3% against 2.1%), pass; a grievance whose cause is gone loses three quarters within six weeks (a test),
+  pass; no team's room ran to an end; lost rooms one a season or none, below the "a few" mark, and on a losing
+  team with a soured leader. The season command keeps no contracts book, so money, spite and pay standing are
+  not in its weeks and leaders are few (1.3 a team); the walks that keep one (the money check and the
+  many-season checks) do not take `--personality` yet. Step 6 adds it there for §11's 20 seasons and moves the
+  sizes if lost rooms stay this rare.
+- **Switch off = today (§11), MEASURED:** step 2's sample seasons (a made-up league, seed `adr102-a`, and the
+  stand-in league, seed `adr102-b`; growth, injuries and mood on), played on main as it stood (`7801572`) and with
+  this step: the saved seasons are the same byte for byte (9,891 and 10,024 events). The stand-in league's money
+  over two league years (`cap-check`, seed `adr102-c`, growth and injuries on, the trade market and the early
+  classes on as by default), the same two ways: every printed count and the saved summary the same but for
+  the seconds it took (each kind of deal, releases, restructures, free agents who moved, compensatory picks, 439
+  trade calls and 186 trades), so contract talks' shared stage curve moved nothing.
+- Tests: franchise `test/personality.steps.test.ts` (26: the scores, the stage weights against the old block,
+  the week's move, the room's reading and its leaders, acceptance, the edge draw; through the walk: one reading
+  a team a week, winners' rooms above losers', the same for the same seed, the stream's sum, a hurt man's sour
+  weeks, a stop and carry on, the first day's memory, edges kept, and the switch off changing nothing but the
+  new events and moods), narrative `test/lockerRoom.test.ts` (6), calibration `test/realSeasonPlayers.test.ts`
+  (4 more: rooms read, the same games, carrying on, the stand-ins' leaned volatility).
+- Not here: draft character reads (step 4), the president (step 5), the 20-season checks (step 6), and what a
+  room's choices do (the behaviors note).

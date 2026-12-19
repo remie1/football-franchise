@@ -59,6 +59,7 @@ import { aheadOptionsOf, aheadView, type AheadDurability } from "../cap/ahead.js
 import { agingSwitches, type AgingOptions } from "../players/aging.js";
 import type { SeatDoubt } from "../cap/seatFuture.js";
 import { moodSteps, type MoodStepsConfig } from "../mood/steps.js";
+import { personalitySteps, type PersonalityStepsConfig } from "../personality/steps.js";
 import { advance, nextDay, phaseWeeks, seasonStart, DAYS_PER_WEEK, type ClockWorld } from "../calendar/clock.js";
 import { buildSchedule } from "../schedule/buildSchedule.js";
 import { computeStandings } from "../standings/computeStandings.js";
@@ -169,6 +170,14 @@ export interface RunSeasonInput {
    * Absent: no mood, and the run is as before.
    */
   mood?: MoodStepsConfig;
+  /**
+   * ADR-102 step 3: the players' personality (`personalitySteps`): each man's weekly mood by his needs, the
+   * locker room's weekly reading (`LOCKER_ROOM_READ`) and each unit's acceptance of its coach, run after
+   * every other step but the fans' mood. It turns on the sheets' other readers with it: the coaches' roster
+   * fit (`coaching.personality`) and contract talks (`leagueYear.personality`). Needs `people`. Absent: no
+   * weekly mood, the sheets read as each step's own switch says, and the run is as before.
+   */
+  personality?: PersonalityStepsConfig;
   /**
    * ADR-100 S2: the seasons a save has recorded already (its `history.seasons`). When this season is
    * among them (the save was made after its champion was decided), the run sends that record again,
@@ -299,7 +308,9 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
     && seasons === (draftIn.aheadSeasons === true) && rookieDeals === (draftIn.aheadRookieDeals === true) && yearIn.aheadAging === draftIn.aheadAging
     && yearIn.aheadDurability === draftIn.aheadDurability
     ? aheadView(yearIn.rate, aheadOptionsOf(yearIn)) : undefined;
-  const yearConfig = yearIn && (ahead ? { ...yearIn, ahead } : yearIn);
+  const yearAhead = yearIn && (ahead ? { ...yearIn, ahead } : yearIn);
+  // ADR-102 step 3: the personality switch turns on the sheets' readers in contract talks too.
+  const yearConfig = yearAhead && input.personality ? { ...yearAhead, personality: true } : yearAhead;
   // ADR-085 step 14: cut-down day prices a man as the league year does, unless the draft brings its own list.
   const priceList = input.draft?.priceList ?? input.leagueYear?.priceList;
   // ADR-085 step 14: one medical read for every signing path, the league year's, unless a step brings its own.
@@ -330,7 +341,11 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
     ...(input.daySteps ?? []), ...(playersConfig ? playerSteps(playersConfig) : []),
     ...(input.meeting ? meetingSteps(input.meeting) : []),
     // ADR-095 §3.3 (step 7): with the trade market on, each GM reads his chances as his style leans.
-    ...(input.coaching ? staffSteps(input.trades ? { ...input.coaching, honestOdds: true } : input.coaching) : []),
+    ...(input.coaching ? staffSteps({
+      ...input.coaching, ...(input.trades ? { honestOdds: true } : {}),
+      // ADR-102 step 3: with the personality switch, the carousel's roster fit reads the players' own sheets.
+      ...(input.personality ? { personality: true } : {}),
+    }) : []),
     ...(yearConfig ? leagueYearSteps(yearConfig) : []),
     // ADR-095 step 5c: with classes made two years early, the market grades them against the draft's own class maker.
     ...(input.trades ? tradeSteps({
@@ -349,6 +364,7 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
         ...(input.trades?.user ? { user: input.trades.user } : {}),
       }, ctx.seed, ctx.state, ctx.dayStart?.staff ?? input.people?.staff),
     } : draftConfig) : []),
+    ...(input.personality ? personalitySteps(input.personality) : []),
     ...(input.mood ? moodSteps(input.mood) : []),
   ];
   if (steps.length > 0 && !input.people) throw new Error("runSeason: daySteps, the players' steps, the coaches', the league year, the trades and the draft need people");

@@ -36,6 +36,13 @@
  *  - `COACHING_TREE`: a coordinator hired as head coach by another team; it ends when he first meets
  *    his old team, or quietly at the end of his first season.
  *
+ * ADR-102 step 3 (the players' personality, `LOCKER_ROOM`'s first stages): with personality on, franchise
+ * reads each team's locker room once a week (`LOCKER_ROOM_READ`, -100 lost to 100 united). A room at or below
+ * -`ROOM_LINES.uneasy` opens `LOCKER_ROOM` ("uneasy"), and at or below -`ROOM_LINES.lost` it is lost. It
+ * ends when the room climbs back above -`ROOM_LINES.mended` (mended), when the head coach leaves (his
+ * departure is the coaching beat's news), or quietly when the season is over. With personality off no
+ * reading comes and it never opens. The behaviors note adds its later stages (the room's choices).
+ *
  * How much (Q3): the cap counts step 1's storylines about the people in charge, which move week by
  * week. The long ones that speak only at their moments (a rebuild, a drought or dynasty, a rivalry, a
  * coaching tree) do not count against it; a team holds one of each at a time.
@@ -60,7 +67,7 @@ export type StorylineEnvelope = FranchiseEventEnvelope & { event: Extract<Franch
 
 export const TEMPLATES = [
   "COACH_HOT_SEAT", "FIRST_YEAR_COACH", "FRONT_OFFICE_SPLIT", "GM_HOT_SEAT",
-  "REBUILD", "DROUGHT_OR_DYNASTY", "RIVALRY", "COACHING_TREE",
+  "REBUILD", "DROUGHT_OR_DYNASTY", "RIVALRY", "COACHING_TREE", "LOCKER_ROOM",
 ] as const;
 export type Template = (typeof TEMPLATES)[number];
 
@@ -75,12 +82,20 @@ export const ARC_HEADLINES = { any: 1, focusExtra: 1 } as const;
 export const FOCUS_OPEN_SHARE = 0.8;
 
 /** Heat lines for each stage, in order; the first is the opening line. */
-export const STAGE_LINES: Readonly<Record<"COACH_HOT_SEAT" | "FRONT_OFFICE_SPLIT" | "RIVALRY" | "REBUILD", readonly { stage: string; heat: number }[]>> = {
+export const STAGE_LINES: Readonly<Record<"COACH_HOT_SEAT" | "FRONT_OFFICE_SPLIT" | "RIVALRY" | "REBUILD" | "LOCKER_ROOM", readonly { stage: string; heat: number }[]>> = {
   COACH_HOT_SEAT: [{ stage: "whispers", heat: 25 }, { stage: "hot", heat: 55 }, { stage: "brink", heat: 80 }],
   FRONT_OFFICE_SPLIT: [{ stage: "split", heat: 30 }, { stage: "feud", heat: 60 }, { stage: "breaking", heat: 85 }],
   RIVALRY: [{ stage: "heated", heat: 40 }, { stage: "bitter", heat: 70 }],
   REBUILD: [{ stage: "rebuilding", heat: 0 }, { stage: "growingPains", heat: 60 }, { stage: "restless", heat: 90 }],
+  // ADR-102 step 3: a room's heat is how far its reading sits below neutral (ROOM_LINES).
+  LOCKER_ROOM: [{ stage: "uneasy", heat: 25 }, { stage: "lost", heat: 50 }],
 };
+
+/**
+ * ADR-102 step 3 (CHOSEN): `LOCKER_ROOM`'s lines on the room's reading (-100 to 100): it opens uneasy at
+ * -`uneasy` or below, is lost at -`lost` or below (ADR-102 §11's lost room), and is mended above -`mended`.
+ */
+export const ROOM_LINES = { uneasy: 25, lost: 50, mended: 10 } as const;
 
 /** The head coach's heat (CHOSEN). */
 export const COACH_HEAT = {
@@ -161,6 +176,7 @@ const IMPORTANCE: Readonly<Record<Template, Readonly<Record<string, Importance>>
   DROUGHT_OR_DYNASTY: { drought: 3, longDrought: 3, ended: 4, dynasty: 4, empire: 4, broken: 3 },
   RIVALRY: { heated: 3, bitter: 3 },
   COACHING_TREE: { beatOld: 3, lostToOld: 2, tiedOld: 2 },
+  LOCKER_ROOM: { uneasy: 2, lost: 3, mended: 2 },
 };
 
 /** The roles a coaching tree grows from: a coordinator hired as head coach elsewhere. */
@@ -223,13 +239,15 @@ interface Week {
   readonly fans: Map<string, number>;
   readonly courses: { team: TeamId; direction: TeamDirection }[];
   readonly trees: { staff: StaffId; team: TeamId; from: TeamId }[];
+  /** ADR-102 step 3: each team's room reading this week, by team id (the last, should two come). */
+  readonly rooms: Map<string, number>;
   field: Set<string> | null;
   seasonOver: boolean;
   recorded: SeasonRecord | null;
 }
 
 const emptyWeek = (): Week => ({
-  games: [], arguments: [], grudges: [], departed: [], hired: [], fans: new Map(), courses: [], trees: [],
+  games: [], arguments: [], grudges: [], departed: [], hired: [], fans: new Map(), courses: [], trees: [], rooms: new Map(),
   field: null, seasonOver: false, recorded: null,
 });
 const OFFSEASON_FROM = CALENDAR_PHASE_ORDER.indexOf("OFF_EVAL");
@@ -389,6 +407,9 @@ export function createStoryRoom(input: StoryRoomInput): StoryRoom {
           return;
         case "TEAM_DIRECTION_SET":
           week.courses.push({ team: e.payload.team, direction: e.payload.direction });
+          return;
+        case "LOCKER_ROOM_READ":
+          week.rooms.set(String(e.payload.team), e.payload.room);
           return;
         case "SEASON_RECORDED":
           history.set(e.payload.record.season, e.payload.record);
@@ -702,6 +723,27 @@ export function createStoryRoom(input: StoryRoomInput): StoryRoom {
         if (w.seasonOver && s.opened.season < at.season) end(s, "remembered", false);
       }
       for (const t of w.trees) open("COACHING_TREE", [t.team, t.from], [t.staff], "branch", 0, false);
+
+      // --- the locker room (ADR-102 step 3): opened uneasy on a sour reading, lost further down, mended when it
+      // climbs back; a head coach's departure ended it above; the season's end ends it quietly
+      for (const team of allTeams) {
+        const reading = w.rooms.get(String(team));
+        const story = live("LOCKER_ROOM").find((s) => s.cast.teams[0] === team);
+        if (reading === undefined) continue;
+        const heat = clamp(-reading);
+        if (story === undefined) {
+          // Not again in the week one ended (its head coach left): the next week's reading opens it anew.
+          if (kept.some((s) => s.template === "LOCKER_ROOM" && s.cast.teams[0] === team && s.ended?.at === at)) continue;
+          const stage = stageFor(STAGE_LINES.LOCKER_ROOM, heat, share([team]));
+          const hc = coach.get(String(team));
+          if (stage !== null) open("LOCKER_ROOM", team, hc === undefined ? [] : [hc], stage, heat);
+          continue;
+        }
+        story.heat = heat;
+        if (reading > -ROOM_LINES.mended) { end(story, "mended", true); continue; }
+        restage(story, stageFor(STAGE_LINES.LOCKER_ROOM, heat, share([team])));
+      }
+      if (w.seasonOver) for (const s of live("LOCKER_ROOM")) end(s, "offseason", false);
 
       // --- rivalries: each meeting heats the pair; a live one cools each offseason and fades quietly
       const met = new Set<string>();
