@@ -11,7 +11,7 @@
  * run it on its own walk: the 20-season check (`careerCheck.ts`) reads the draft and its own rows from
  * one walk.
  */
-import type { FranchiseEvent, PlayerState, Position } from "@ff/contracts";
+import type { CalendarStamp, FranchiseEvent, PlayerState, Position } from "@ff/contracts";
 import { runCapCheck, type CapCheckInput } from "./capCheck.js";
 import type { SeasonPeople } from "./realSeason.js";
 
@@ -35,6 +35,16 @@ export const NFL_DRAFT = {
   roundOneShare: { QB: 0.105, RB: 0.04, WR: 0.135, TE: 0.025, OL: 0.2, EDGE: 0.146, IDL: 0.103, LB: 0.072, DB: 0.175, ST: 0 } as Record<string, number>,
   starterRate: { "1": 0.635, "2": 0.512, "3": 0.41, "4-7": 0.239 } as Record<string, number>,
   everStarter: { "1": 0.933, "2": 0.802, "3": 0.653, "4-7": 0.341 } as Record<string, number>,
+  /**
+   * ADR-086 §17: every man on a 53 at week 8, by his draft round, who is a starter on his team's depth chart
+   * (COUNTED by the cap thread 2026-12-03 from nflverse's weekly depth charts and rosters, 2018-2024: depth_team 1
+   * on offense or defense, or K, P or LS; on a 53 = roster status ACT or INA; week 7 for a team with no week-8
+   * rows; `/mnt/project-files/design/aging-redesign/ab9/joint/starters-by-band.md`). The rule ours is read by
+   * (`week8StarterRate`), so the two sides measure the same thing.
+   */
+  week8StarterRate: { "1": 0.76, "2": 0.633, "3": 0.508, "4-7": 0.356, UDFA: 0.326 } as Record<string, number>,
+  /** The same count's men on a 53 a team at week 8, by draft round (COUNTED, as `week8StarterRate`). */
+  week8MenPerTeam: { "1": 7.85, "2": 6.48, "3": 6.69, "4-7": 18.04, UDFA: 14.76 } as Record<string, number>,
 } as const;
 
 /**
@@ -54,6 +64,15 @@ export interface DraftCheckResult {
   readonly starterRate: Record<string, number>;
   /** By round band: share of picks who were a starter at the end of any season (only drafts with 3+ seasons played). */
   readonly everStarter: Record<string, number>;
+  /**
+   * ADR-086 §17: every man on a 53 at week 8 (the stand-in file's men too), by his draft round (`UDFA` for the
+   * undrafted), who is in his position's `STARTING` spots, over all of them: the real count's rule
+   * (`NFL_DRAFT.week8StarterRate`). A man out four weeks or more is left out, as the real count leaves out
+   * injured reserve (`outFourWeeksBand`). Only when the reader was shown week 8 (`onWeek8`).
+   */
+  readonly week8StarterRate?: Record<string, number>;
+  /** ADR-086 §17: the same count's men a team, by draft round (`NFL_DRAFT.week8MenPerTeam`). Only with `week8StarterRate`. */
+  readonly week8MenPerTeam?: Record<string, number>;
   /** Each draft: compensatory picks and how many clubs got one; waiver claims on its cut-down day. */
   readonly perYear: { draft: number; compPicks: number; compClubs: number; waiverClaims: number }[];
 }
@@ -67,6 +86,8 @@ const band = (round: number) => (round <= 3 ? String(round) : "4-7");
  */
 export interface DraftReader {
   readonly onRun: (season: number, events: readonly FranchiseEvent[], people: SeasonPeople) => void;
+  /** ADR-086 §17: the people at week 8 (`WEEK_EIGHT`), for the week-8 starter count. */
+  readonly onWeek8: (people: SeasonPeople) => void;
   result(): DraftCheckResult;
   /** What it has read so far, as plain JSON (a checkpoint between seasons), and back into a fresh reader. */
   save(): DraftReaderState;
@@ -81,7 +102,27 @@ export interface DraftReaderState {
   readonly seasons: [string, { onTeam: number; started: number; everStarted: boolean }][];
   readonly perYear: DraftCheckResult["perYear"];
   readonly lastSeason: number;
+  /** ADR-086 §17: [starters, men] on a 53 at week 8 by band (absent in a checkpoint written before it: none counted). */
+  readonly week8?: [string, [number, number]][];
+  /** ADR-086 §17: the teams read at week 8, one a team a season (absent: as `week8`). */
+  readonly week8Teams?: number;
 }
+
+/**
+ * Out 4+ weeks, as a man on the NFL's injured reserve is (he misses at least four games; the real
+ * week-8 count drops the reserve lists): an unhealed injury whose band is LONG (4-8 weeks) or MAJOR
+ * (9+). CHOSEN reading: the band is set once, at the draw, from the injury's whole length, so a man
+ * stays off this count until he heals, as a man on reserve stays there until activated. The week-8
+ * starter count (ADR-086 §17) and the career check's NFL-like 53s both read it.
+ */
+export function outFourWeeksBand(p: Pick<PlayerState, "condition">): boolean {
+  const band = p.condition.injury?.band;
+  return band === "LONG" || band === "MAJOR";
+}
+
+/** The day the week-8 starter count reads (the real count's week). */
+export const WEEK_EIGHT = { phase: "REGULAR_SEASON", week: 8, day: 1 } as const;
+export const isWeekEight = (day: CalendarStamp): boolean => day.phase === WEEK_EIGHT.phase && day.week === WEEK_EIGHT.week && day.day === WEEK_EIGHT.day;
 
 export function draftReader(): DraftReader {
   const groupOf = new Map<Position, string>();
@@ -92,10 +133,14 @@ export function draftReader(): DraftReader {
   let seasons = new Map<string, { onTeam: number; started: number; everStarted: boolean }>();
   let perYear: DraftCheckResult["perYear"] = [];
   let lastSeason = 0;
+  let week8 = new Map<string, [number, number]>();
+  let week8Teams = 0;
 
   const onRun = (season: number, events: readonly FranchiseEvent[], people: SeasonPeople) => {
     lastSeason = season;
-    for (const p of people.players) position.set(String(p.bio.id), p.bio.position);
+    // Each man's position as first seen, so a pick counts at the position he was drafted at: with the players'
+    // steps on, a man signed to fill a side his team cannot field is listed at that spot from then on.
+    for (const p of people.players) if (!position.has(String(p.bio.id))) position.set(String(p.bio.id), p.bio.position);
     // The season's cut-down day (its waiver claims) and the draft of its offseason (draft season + 1).
     let compPicks = 0;
     const compClubs = new Set<string>();
@@ -127,6 +172,23 @@ export function draftReader(): DraftReader {
     }
   };
 
+  const onWeek8 = (people: SeasonPeople) => {
+    const byId = new Map<string, PlayerState>(people.players.map((p) => [String(p.bio.id), p]));
+    week8Teams += people.teams.length;
+    for (const t of people.teams) {
+      for (const id of t.roster) {
+        const p = byId.get(String(id));
+        if (!p || p.bio.draft === "PROSPECT" || outFourWeeksBand(p)) continue;
+        const b = p.bio.draft === "UDFA" ? "UDFA" : band(p.bio.draft.round);
+        const starter = (t.depthChart[p.bio.position] ?? []).slice(0, STARTING[p.bio.position]).some((x) => String(x) === String(id));
+        const cell = week8.get(b) ?? [0, 0];
+        if (starter) cell[0]++;
+        cell[1]++;
+        week8.set(b, cell);
+      }
+    }
+  };
+
   const result = (): DraftCheckResult => {
     const roundOneCount: Record<string, number> = Object.fromEntries(Object.keys(DRAFT_GROUPS).map((g) => [g, 0]));
     for (const id of roundOne) { const g = groupOf.get(position.get(id)!) ?? "ST"; roundOneCount[g]!++; }
@@ -140,10 +202,16 @@ export function draftReader(): DraftReader {
       if (lastSeason - pick.draft + 1 >= 3) { const e = (ever[b] ??= [0, 0]); e[0] += s?.everStarted ? 1 : 0; e[1]++; }
     }
     const ratio = (m: Record<string, [number, number]>) => Object.fromEntries(Object.entries(m).map(([k, [a, b]]) => [k, b === 0 ? 0 : a / b]));
-    return { drafts: perYear.length, roundOneShare, starterRate: ratio(rate), everStarter: ratio(ever), perYear };
+    const bands = ["1", "2", "3", "4-7", "UDFA"].filter((b) => week8.has(b));
+    const week8Rate = week8.size === 0 ? {} : {
+      week8StarterRate: Object.fromEntries(bands.map((b) => [b, week8.get(b)![0] / week8.get(b)![1]])),
+      ...(week8Teams > 0 ? { week8MenPerTeam: Object.fromEntries(bands.map((b) => [b, week8.get(b)![1] / week8Teams])) } : {}),
+    };
+    return { drafts: perYear.length, roundOneShare, starterRate: ratio(rate), everStarter: ratio(ever), ...week8Rate, perYear };
   };
   const save = (): DraftReaderState => JSON.parse(JSON.stringify({
     position: [...position], pickRound: [...pickRound], roundOne, seasons: [...seasons], perYear, lastSeason,
+    ...(week8.size === 0 ? {} : { week8: [...week8], week8Teams }),
   })) as DraftReaderState;
   const restore = (state: DraftReaderState): void => {
     const c = JSON.parse(JSON.stringify(state)) as DraftReaderState;
@@ -153,12 +221,21 @@ export function draftReader(): DraftReader {
     seasons = new Map(c.seasons);
     perYear = [...c.perYear];
     lastSeason = c.lastSeason;
+    week8 = new Map(c.week8 ?? []);
+    week8Teams = c.week8Teams ?? 0;
   };
-  return { onRun, result, save, restore };
+  return { onRun, onWeek8, result, save, restore };
 }
 
 export function runDraftCheck(input: Omit<CapCheckInput, "onRun">): DraftCheckResult {
   const reader = draftReader();
-  runCapCheck({ ...input, onRun: reader.onRun });
+  const { onDay } = input;
+  runCapCheck({
+    ...input, onRun: reader.onRun,
+    onDay: (season, day, people, games) => {
+      onDay?.(season, day, people, games);
+      if (isWeekEight(day)) reader.onWeek8(people);
+    },
+  });
   return reader.result();
 }

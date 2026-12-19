@@ -109,7 +109,7 @@ import { capForecast, type SeasonRun } from "@ff/franchise";
 import { PersonnelUnavailableError } from "@ff/playbook";
 import { MIN_PAIRS_PER_AGE } from "../careers/usage.js";
 import { lastTeams, limboPlayers, runCapCheck, VETERAN_DEAL_KINDS, type CapCheckDayGames, type CapCheckInput, type CapCheckRun } from "./capCheck.js";
-import { draftReader, STARTING, type DraftCheckResult, type DraftReaderState } from "./draftCheck.js";
+import { draftReader, isWeekEight, outFourWeeksBand, STARTING, type DraftCheckResult, type DraftReaderState } from "./draftCheck.js";
 import {
   abilityPicture, addGameWeeks, chartSpots, concussionLengths, contactOf, durabilityByConcussions, injuryExposure, injuryReads, pastInjurySeed, readPicks,
   rookieCutOf, rookieWeekOne, sortNumericKeys, SPOT_ORDER, type AbilityPicture, type ConcussionTally, type ExposureCells, type P8Seed, type PendingPick,
@@ -442,16 +442,9 @@ export function rosterPicture(
 
 // --- the 53 counted like the NFL -----------------------------------------------------------------
 
-/**
- * Out 4+ weeks, as a man on the NFL's injured reserve is (he misses at least four games; the real
- * week-8 count drops the reserve lists): an unhealed injury whose band is LONG (4-8 weeks) or MAJOR
- * (9+). CHOSEN reading: the band is set once, at the draw, from the injury's whole length, so a man
- * stays off this count until he heals, as a man on reserve stays there until activated.
- */
-export function outFourWeeksBand(p: Pick<PlayerState, "condition">): boolean {
-  const band = p.condition.injury?.band;
-  return band === "LONG" || band === "MAJOR";
-}
+// Out 4+ weeks, as a man on the NFL's injured reserve is (`outFourWeeksBand`): kept with the draft check's
+// week-8 count (ADR-086 §17), which reads the 53s the same way, and re-exported here.
+export { outFourWeeksBand };
 
 /** The variant (reported beside it): four or more weeks still to go, so a man 6 weeks into a 9-week injury is back on the 53. */
 export function outFourWeeksLeft(p: Pick<PlayerState, "condition">): boolean {
@@ -2431,7 +2424,11 @@ export function runCareerCheck(input: Omit<CapCheckInput, "onRun" | "onDay" | "o
   runCapCheck({
     ...input,
     ...(resume === undefined ? {} : { resume: { seasonsDone: resume.seasonsDone, people: resume.people } }),
-    onDay: reader.onDay,
+    onDay: (season, day, people, games) => {
+      reader.onDay(season, day, people, games);
+      // ADR-086 §17: the draft check's week-8 starter count, read from the same walk.
+      if (isWeekEight(day)) draft.onWeek8(people);
+    },
     onRun: (season, events, people, more) => {
       draft.onRun(season, events, people);
       reader.onRun(season, events, people, more);
