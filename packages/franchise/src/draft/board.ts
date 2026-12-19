@@ -174,8 +174,17 @@ export interface ChooseInput {
 
 /** The team's pick, and the score that chose him. */
 export function choose(input: ChooseInput): { player: PlayerState; score: number } {
+  if (input.available.length === 0) throw new Error("choose: nobody left");
+  let best: { player: PlayerState; score: number } | undefined;
+  for (const x of choiceScores(input)) {
+    if (!best || x.score > best.score || (x.score === best.score && String(x.player.bio.id) < String(best.player.bio.id))) best = x;
+  }
+  return best!;
+}
+
+/** Every available man's score as `choose` weighs him (ADR-095 step 7: the live board's read of its best left), in the order given. */
+export function choiceScores(input: ChooseInput): { player: PlayerState; score: number }[] {
   const { board, consensus, available, roster, rate, othersBeforeNext } = input;
-  if (available.length === 0) throw new Error("choose: nobody left");
   const need = new Map<Position, number>();
   const needOf = (pos: Position) => {
     if (!need.has(pos)) need.set(pos, draftNeedAt(pos, roster, rate));
@@ -191,14 +200,11 @@ export function choose(input: ChooseInput): { player: PlayerState; score: number
     const g = board.get(p.bio.id)!;
     if (g > (nextBest.get(p.bio.position) ?? -Infinity)) nextBest.set(p.bio.position, g);
   }
-  let best: { player: PlayerState; score: number } | undefined;
-  for (const p of available) {
+  return available.map((p) => {
     const pos = p.bio.position;
     const g = board.get(p.bio.id)!;
     const later = nextBest.get(pos) ?? REPLACEMENT_GRADE;
     const drop = Math.max(0, boardValue(g, pos) - boardValue(Math.min(g, later), pos));
-    const score = boardValue(g, pos) + CHOICE.need * needOf(pos) + CHOICE.dropOff * drop;
-    if (!best || score > best.score || (score === best.score && String(p.bio.id) < String(best.player.bio.id))) best = { player: p, score };
-  }
-  return best!;
+    return { player: p, score: boardValue(g, pos) + CHOICE.need * needOf(pos) + CHOICE.dropOff * drop };
+  });
 }
