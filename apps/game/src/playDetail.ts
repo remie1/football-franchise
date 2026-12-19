@@ -521,6 +521,7 @@ const CHOICE_WORDS: Readonly<Record<Decision["choice"], string>> = {
   CHECKDOWN: "checks down",
   SLIDE_POCKET: "slides the pocket",
   SIDESTEP: "sidesteps",
+  GIVE_GROUND: "gives ground",
 };
 
 /** A look's band in words (P13). */
