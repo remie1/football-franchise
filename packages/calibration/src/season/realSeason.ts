@@ -160,6 +160,7 @@ export function agingOf(s: PlayerSwitches | undefined): AgingSwitches {
     ...(s.freeAgentsRetire === undefined ? {} : { freeAgentsRetire: s.freeAgentsRetire }),
     ...(s.letGoStop === undefined ? {} : { letGoStop: s.letGoStop }),
     ...(s.hurtRetire === undefined ? {} : { hurtRetire: s.hurtRetire }),
+    ...(s.dealRates === undefined ? {} : { dealRates: s.dealRates }),
     ...(s.growth === undefined ? {} : { growth: s.growth }),
   };
 }

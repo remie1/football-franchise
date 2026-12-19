@@ -140,6 +140,13 @@ export interface PlayerStepsConfig extends AgingOptions {
    */
   readonly hurtRetire?: boolean;
   /**
+   * ADR-087 §12.19: the age table fitted per man with a deal: with `retirement: "choice"`, the yearly
+   * chance reads `retirement.ts` `RETIREMENT_CHANCE_DEALS` (with `freeAgentsRetire`,
+   * `FREE_AGENT_CHANCE_DEALS`), so a man with a deal for the coming season retires at the real rate per
+   * such man. Default off; with `retirement: "unsigned"` it throws. Works with every other retirement switch.
+   */
+  readonly dealRates?: boolean;
+  /**
    * The season runner's lineup rule (§10): a position this team cannot fill from these available
    * players, or undefined when it can field a side. Absent = every team can always be fielded, and
    * nobody is signed in an emergency.
@@ -460,6 +467,8 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
   const letGoStop = config.letGoStop === true;
   if (config.hurtRetire === true && retirement !== "choice") throw new RangeError('hurtRetire needs retirement: "choice"');
   const hurtRetire = config.hurtRetire === true;
+  if (config.dealRates === true && retirement !== "choice") throw new RangeError('dealRates needs retirement: "choice"');
+  const dealRates = config.dealRates === true;
   // ADR-097 step 1: checked here too (a value it does not take throws), recorded only as true.
   if (config.snapSharing !== undefined && typeof config.snapSharing !== "boolean") {
     throw new RangeError(`snapSharing is true or false, not ${JSON.stringify(config.snapSharing)}`);
@@ -471,7 +480,7 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
     ...(durabilityPerPoint === undefined ? {} : { durabilityPerPoint }),
     ...(keepRecord ? { keepInjuryRecord: true } : {}),
     ...(retirement === "choice" ? { retirement } : {}), ...(freeAgentsRetire ? { freeAgentsRetire } : {}),
-    ...(letGoStop ? { letGoStop } : {}), ...(hurtRetire ? { hurtRetire } : {}),
+    ...(letGoStop ? { letGoStop } : {}), ...(hurtRetire ? { hurtRetire } : {}), ...(dealRates ? { dealRates } : {}),
     ...(snapSharing ? { snapSharing } : {}),
   };
   // What the spot path's injury steps take beyond the charts (AB6): the healing switch, only when off.
@@ -603,7 +612,7 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
       if (timing === undefined) return undefined;
       const r = ownRetirements({
         people, at: ctx.day, timing, seed: ctx.seed, rules: ctx.rules, cap: config.cap ?? flatCap(ctx.rules), ...(freeAgentsRetire ? { freeAgents: true } : {}),
-        ...(letGoStop ? { letGoStop: true } : {}), ...(hurtRetire ? { hurtRetire: true } : {}),
+        ...(letGoStop ? { letGoStop: true } : {}), ...(hurtRetire ? { hurtRetire: true } : {}), ...(dealRates ? { dealRates: true } : {}),
       });
       return { people: { ...r.people, playerMemory: { ...(r.people.playerMemory ?? emptyMemory()), switches } }, events: r.events };
     },

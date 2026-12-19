@@ -123,6 +123,27 @@ describe("the aging flags (§12.1)", () => {
     expect(Object.keys(agingOf({ injuries: true, retirement: "choice" }))).not.toContain("hurtRetire");
   });
 
+  it("reads --deal-rates (§12.19) with --retirement choice only, keeps it beside retirement, and names it -deal", () => {
+    expect(flags("--injury-risk", "spot", "--retirement", "choice", "--deal-rates")).toStrictEqual({ injuryRisk: "spot", retirement: "choice", dealRates: true });
+    expect(flags("--ability-rules", "--deal-rates")).toStrictEqual({ aging: "ability", injuryRisk: "spot", retirement: "choice", dealRates: true });
+    expect(() => flags("--deal-rates")).toThrow(/add --retirement choice/);
+    expect(() => flags("--retirement", "unsigned", "--deal-rates")).toThrow(/add --retirement choice/);
+    expect(agingLabel(flags("--retirement", "choice", "--deal-rates"))).toBe("choice-deal");
+    expect(agingLabel(flags("--retirement", "choice", "--free-agents-retire", "--deal-rates"))).toBe("choice-fa-deal");
+    expect(agingLabel(flags("--retirement", "choice", "--let-go-stop", "--hurt-retire", "--deal-rates"))).toBe("choice-stop-hurt-deal");
+    expect(agingLabel(flags("--ability-rules", "--let-go-stop", "--hurt-retire", "--deal-rates"))).toBe("ability-spot-choice-stop-hurt-deal");
+    expect(sameAging(flags("--ability-rules", "--deal-rates"), flags("--ability-rules"))).toBe(false);
+    expect(agingFromRecord({ development: true, injuries: true, retirement: "choice", dealRates: true })).toStrictEqual({ retirement: "choice", dealRates: true });
+    expect(agingFromRecord({ development: true, injuries: true, retirement: "choice", hurtRetire: true, dealRates: true })).toStrictEqual({ retirement: "choice", hurtRetire: true, dealRates: true });
+    expect(() => agingFromRecord({ development: true, injuries: true, retirement: "choice", dealRates: "yes" })).toThrow(/not true or false/);
+    expect(actingRules({ retirement: "choice", dealRates: true }, { development: false, injuries: true })).toStrictEqual({ retirement: "choice", dealRates: true });
+    expect(actingRules({ retirement: "choice", dealRates: true }, { development: false, injuries: false })).toStrictEqual({});
+    expect(agingOf({ injuries: true, retirement: "choice", dealRates: true })).toStrictEqual({ retirement: "choice", dealRates: true });
+    // off adds no key anywhere
+    expect(Object.keys(flags("--ability-rules", "--let-go-stop", "--hurt-retire"))).not.toContain("dealRates");
+    expect(Object.keys(agingOf({ injuries: true, retirement: "choice" }))).not.toContain("dealRates");
+  });
+
   it("reads --growth (§12.13) on the ability path only, never beside --ability-curves, and names it", () => {
     expect(flags("--aging", "ability", "--growth", "standard")).toStrictEqual({ aging: "ability" });
     expect(flags("--aging", "ability", "--growth", "curve")).toStrictEqual({ aging: "ability", growth: "curve" });
