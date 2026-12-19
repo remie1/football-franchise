@@ -128,7 +128,8 @@ describe("AM-23: a bundle carries the distance pieces", () => {
   });
 
   it("refuses what the engine refuses, by its words", () => {
-    const overlayWith = (patch: (b: ReturnType<typeof step7DesignBlocks> & { places?: unknown; sight: any }) => void, R = 8): (() => unknown) => () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const overlayWith = (patch: (b: any) => void, R = 8): (() => unknown) => () => {
       const blocks = JSON.parse(JSON.stringify(buildDistanceArm("V8", DISTANCE_START_DIALS, { R }).tunables.pocket)) as { sight: any; places?: any; feel?: any; outs: any };
       patch(blocks as never);
       return step7Bundle({ outs: blocks.outs, sight: blocks.sight, feel: blocks.feel, ...(blocks.places === undefined ? {} : { places: blocks.places }) } as never, clockOfGrid({ shape: "L", R }));

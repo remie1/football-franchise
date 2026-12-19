@@ -80,7 +80,7 @@ describe("AM-23's gate", () => {
   });
   it("waits by number on each missing condition", () => {
     const st = distanceGateState();
-    expect(distanceGateWaits({ ...st, go: undefined }).join(" ")).toMatch(/\(1\) the contracts' typed yes/);
+    expect(distanceGateWaits({ ...st, go: undefined } as never).join(" ")).toMatch(/\(1\) the contracts' typed yes/);
     expect(distanceGateWaits({ ...st, go: { ...st.go!, words: "maybe" } }).join(" ")).toMatch(/\(1\) the typed yes on file/);
     expect(distanceGateWaits({ ...st, go: { ...st.go!, answeredAt: "2026-12-19T14:00:56Z" } }).join(" ")).toMatch(/not the time of its ownersWord/);
     expect(distanceGateWaits({ ...st, petitions: { ...st.petitions, P28B: false } }).join(" ")).toMatch(/\(2\).*P28B/);
@@ -104,7 +104,7 @@ describe("the command", () => {
   it("is refused by a closed gate before anything plays or is written", async () => {
     const st = { ...distanceGateState(), lifted: false };
     await expect(distanceCommand({ step: "5b", distance: true, fit: "F1" }, () => undefined, st)).rejects.toThrow(/refused before anything plays/);
-    await expect(distanceCommand({ step: "5b", distance: true }, () => undefined, { ...st, go: undefined })).rejects.toThrow(/typed yes/);
+    await expect(distanceCommand({ step: "5b", distance: true }, () => undefined, { ...st, go: undefined } as never)).rejects.toThrow(/typed yes/);
   });
   it("refuses a --report or --out over a committed record", async () => {
     await expect(distanceCommand({ step: "5b", distance: true, out: resolve(PKG, STEP5B_FIRST_PASS_FILE) }, () => undefined)).rejects.toThrow(/would write over committed records/);
