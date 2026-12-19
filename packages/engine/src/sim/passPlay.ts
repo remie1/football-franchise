@@ -1430,7 +1430,9 @@ export function simulatePassPlayWith(
   let freeAtTickStart = new Set<string>();
   /**
    * A rusher whose place (beyond his blocker's pile, this tick's push added, `rusherPlace`) is within `arriveYards` of the
-   * quarterback's place has reached him: a threat of origin WON_REP and approach PUSH, named by this tick's
+   * quarterback's place WHERE THE HIT LANDS (`qbAt` at the threat's ETA, the next tick, not at this tick) has reached him
+   * (`arriveYards` is about a yard from his blocker's pile plus his offset beyond it): a quarterback still dropping away is
+   * not reached, one stepping up into the pile is reached sooner, one giving ground or sliding away later: a threat of origin WON_REP and approach PUSH, named by this tick's
    * `pass_rush_tick` CHECK, travelling and due on the next tick, built outside the approach card. His geometry is his
    * straight-line run from his place to where the quarterback is then, over the tick (P27 item 2). The rep and the blocker are untouched. No die.
    */
@@ -1440,9 +1442,9 @@ export function simulatePassPlayWith(
     const ref = pushRefs.get(id);
     if (ref === undefined || !freeAtTickStart.has(id) || (m.blocker === undefined && m.late === undefined)) return;
     const pile = places.rusherPlace(pileXOf(m), tick, m.rusher.bio.id);
-    if (!pileReached(pile, places.qbAt(tick), placesRules.push.arriveYards)) return;
     const eta = Number((tick + tunables.clock.tickStepSeconds).toFixed(1));
     const q = places.qbAt(eta);
+    if (!pileReached(pile, q, placesRules.push.arriveYards)) return;
     const run = Math.hypot(q.x - pile.x, q.y - pile.y);
     m.threat = {
       rusher: m.rusher.bio.id,
@@ -3233,8 +3235,8 @@ export function simulatePassPlayWith(
     const pickThreats = markBehind(readBook === undefined ? threats : readBook.registeredOf(threats));
     /**
      * D3b (design 3.5): a felt man in his block in front of him shuts the climb lane: within `pressure.inFrontYards`
-     * sideways and no deeper than a step up and the arrival yard from the quarterback's depth (a step up would land within
-     * `push.arriveYards` of him: exact, since `place` is his own place beyond his blocker's pile, `rusherPlace`). Derived, no new dial. False without pressure by distance, so every other rule set reads the lane as before.
+     * sideways and no deeper than a step up and the arrival distance from the quarterback's depth (a step up would put him within
+     * `push.arriveYards` of that man's place, about a yard from his blocker's pile: exact, since `place` is his own place beyond his blocker's pile, `rusherPlace`). Derived, no new dial. False without pressure by distance, so every other rule set reads the lane as before.
      */
     const feltReach = placesRules === undefined ? 0 : placesRules.qb.stepUpYards + (placesRules.push?.arriveYards ?? PLACES_PUSH_START.arriveYards);
     const feltLaneShut = ((): boolean => {

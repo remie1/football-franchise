@@ -4025,7 +4025,7 @@ export interface PlacesPressureTunables {
 export interface PlacesPushTunables {
   /** CHOSEN 1.6 (MEASURED median 2.56): yards a second at the largest margin below the win line. */
   readonly pushMaxYardsPerSecond: number;
-  /** CHOSEN 1.0: a pile within this of the quarterback's place has reached him. */
+  /** CHOSEN 1.8 (about a yard from his blocker's pile plus the 0.8 offset): a rusher's place within this of where the quarterback is when the hit lands has reached him. */
   readonly arriveYards: number;
 }
 
@@ -4292,12 +4292,14 @@ export const PLACES_PRESSURE_START: PlacesPressureTunables = Object.freeze({
 
 /**
  * ADR-089 distance build, D4: the bull rush's start values. `pushMaxYardsPerSecond` is CHOSEN (MEASURED median 2.56, 10th to
- * 90th percentile 1.16 to 3.48); `arriveYards` is CHOSEN. The margin ceiling is not a dial: it is the band table's last margin
+ * 90th percentile 1.16 to 3.48); `arriveYards` is CHOSEN, derived: his blocker's pile within about a yard of the quarterback
+ * (the proposal's "about a yard"), plus his MEASURED offset beyond the pile (`pile.rusherOffsetYards`, 0.8), because the
+ * PUSH arrival reads the rusher's place, not the pile (ADR-089 R18): 1.0 + 0.8 = 1.8. The margin ceiling is not a dial: it is the band table's last margin
  * below the win line (`winMinMargin - 1`, 14 at the filed table).
  */
 export const PLACES_PUSH_START: PlacesPushTunables = Object.freeze({
   pushMaxYardsPerSecond: 1.6,
-  arriveYards: 1.0,
+  arriveYards: 1.8,
 });
 
 /**

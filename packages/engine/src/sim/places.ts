@@ -107,7 +107,13 @@ export function pushStepYards(push: PlacesPushTunables, margin: number, marginCe
   return (margin / marginCeiling) * push.pushMaxYardsPerSecond * tickStepSeconds;
 }
 
-/** D4 (A14): a man has reached the quarterback when the straight line between the two places is `arriveYards` or less (`pile` is the place of the man: a rusher in his block, `rusherPlace`). */
+/**
+ * D4 (A14): a man has reached the quarterback when the straight line between the two places is `arriveYards` or less (`pile`
+ * is the place of the man: a rusher in his block, `rusherPlace`, so `arriveYards` counts his offset beyond his blocker's
+ * pile). `qb` is where the quarterback is when the hit lands: the push reads `qbAt` at the threat's ETA (the next tick),
+ * not at the tick, so a quarterback still dropping away is not reached, one stepping up into the pile is reached sooner, and
+ * one giving ground or sliding away later.
+ */
 export function pileReached(pile: Place, qb: Place, arriveYards: number): boolean {
   return Math.hypot(pile.x - qb.x, pile.y - qb.y) <= arriveYards;
 }
@@ -244,10 +250,25 @@ export class PlacesBook {
   /**
    * A blocker's pile at `t`: on the offense's side of the line at his snap x, as deep as the table (D2b) plus what a
    * bull rush has driven it back (D4; `rusher` names the man whose pile it is, none for a table-only place).
+   *
+   * Which way it is driven: "An interior bull rush comes straight at the QB. An edge bull rush drives the tackle back wide
+   * of him, so it reaches him only if the push bends inside or he drifts toward it." So a blocker on the interior row has
+   * the driven yards applied along the straight line from his pile's table place toward the quarterback's place at `t`
+   * (`qbAt`, which never reads a pile), never past it; a tackle-row pile is driven straight back (his x is his snap x). The
+   * direction is recomputed on each call from `qbAt(t)`: pure, nothing stored beyond the scalar driven yards.
    */
   pilePlace(snapX: number, t: number, rusher?: PlayerId): Place {
+    const pile = this.args.places.pile;
+    const depth = pileDepthAt(pile, snapX, this.ballX, t);
     const driven = rusher === undefined ? 0 : (this.driven.get(String(rusher)) ?? 0);
-    return { x: snapX, y: -(pileDepthAt(this.args.places.pile, snapX, this.ballX, t) + driven) };
+    if (driven <= 0 || pileRowOf(pile, snapX, this.ballX) !== "interior") return { x: snapX, y: -(depth + driven) };
+    const q = this.qbAt(t);
+    const dx = q.x - snapX;
+    const dy = q.y - -depth;
+    const d = Math.hypot(dx, dy);
+    if (d === 0) return { x: snapX, y: -depth };
+    const step = Math.min(driven, d);
+    return { x: snapX + (dx / d) * step, y: -depth + (dy / d) * step };
   }
 
   /**

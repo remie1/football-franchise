@@ -13,7 +13,7 @@ import { PLACES_PUSH_START, PLACES_START, DEFAULT_TUNABLES } from "../src/tunabl
 import type { PlacesTunables, Tunables } from "../src/tunables.js";
 import { LATE_BLOCK_FILED, PASS_FIXTURES, FREE_RUN_FILED, buildBullRushScenario, tickOf, withStep3 } from "./pocketTunables.js";
 import { pictureWithBlockersFor, withPileInFront } from "./snapFixtures.js";
-import { CLOSE_PILE } from "./placesFixtures.js";
+import { CLOSE_PILE, placesTree, runPlay } from "./placesFixtures.js";
 import { buildScenario } from "./fixtures.js";
 import { JFLH_TUNABLES, playS7L, withDeclaredAlignments } from "./step7Fixtures.js";
 import type { MatchGameState, PlayCalls } from "../src/types.js";
@@ -86,27 +86,99 @@ describe("D4: the push", () => {
     expect(pileReached({ x: 1, y: -6 }, q, 1.0)).toBe(true);
   });
 
-  it("the rusher arrives when HIS place is within the arrival yard: a pile 1.0 yd from the quarterback no longer arrives (he is 1.8 away); a rusher within 1.0 does", () => {
-    const flat = (depth: number): PlacesBook => {
-      const row = [depth, depth, depth, depth, depth, depth];
-      const snap: SnapPicture = { ballX: 0, offense: [{ player: playerId("qb"), x: 0, y: -depth, stance: "UP" }], defense: [] };
-      return new PlacesBook({ places: { ...PLACES_START, qb: { ...PLACES_START.qb, depthByTime: { gun: row, underCenter: row } } }, freeRun: FREE_RUN_FILED, snap, quarterback: playerId("qb"), maxTick: 6 });
+  const flatBook = (depth: number, row?: readonly number[]): PlacesBook => {
+    const r = row ?? [depth, depth, depth, depth, depth, depth];
+    const snap: SnapPicture = { ballX: 0, offense: [{ player: playerId("qb"), x: 0, y: -depth, stance: "UP" }], defense: [] };
+    return new PlacesBook({ places: { ...PLACES_START, qb: { ...PLACES_START.qb, depthByTime: { gun: r, underCenter: r } } }, freeRun: FREE_RUN_FILED, snap, quarterback: playerId("qb"), maxTick: 6 });
+  };
+
+  it("the arrival distance is about a yard from the pile plus the 0.8 offset: reached at 1.79 and 1.8 from the quarterback's place, not at 1.81", () => {
+    expect(PLACES_PUSH_START.arriveYards).toBe(1.8);
+    // From 3.5 s the interior pile is 4.9 deep; a pile at 0.99 / 1.0 / 1.01 from the quarterback puts the rusher at 1.79 / 1.8 / 1.81.
+    const reachedAt = (qbDepth: number): boolean => {
+      const b = flatBook(qbDepth);
+      expect(b.pilePlace(0, 3.5).y).toBe(-4.9);
+      return pileReached(b.rusherPlace(0, 3.5), b.qbAt(3.5), PLACES_PUSH_START.arriveYards);
     };
-    const reached = (b: PlacesBook, t: number): boolean => pileReached(b.rusherPlace(0, t), b.qbAt(t), PLACES_PUSH_START.arriveYards);
-    // From 3.5 s the interior pile is 4.9 deep.
-    const exactlyOne = flat(5.9);
-    expect(exactlyOne.pilePlace(0, 3.5).y).toBe(-4.9);
-    expect(pileReached(exactlyOne.pilePlace(0, 3.5), exactlyOne.qbAt(3.5), 1.0)).toBe(true); // the pile itself, the old reading
-    expect(Math.hypot(0, exactlyOne.rusherPlace(0, 3.5).y - exactlyOne.qbAt(3.5).y)).toBeCloseTo(1.8, 9);
-    expect(reached(exactlyOne, 3.5)).toBe(false);
-    // His place is within a yard when the pile is within 0.2: 0.1 is, 0.25 is not.
-    expect(reached(flat(5.0), 3.5)).toBe(true);
-    expect(reached(flat(5.15), 3.5)).toBe(false);
-    // A driven pile brings him in: 0.9 yd driven closes 1.0 to 0.1.
-    const driven = flat(5.9);
+    expect(Math.hypot(0, flatBook(5.89).rusherPlace(0, 3.5).y - flatBook(5.89).qbAt(3.5).y)).toBeCloseTo(1.79, 9);
+    expect(reachedAt(5.89)).toBe(true);
+    expect(reachedAt(5.9 - 1e-9)).toBe(true);
+    expect(reachedAt(5.91)).toBe(false);
+    // A driven pile brings him in: 0.9 yd driven closes 1.0 to 0.1; the rusher's place is 0.9 from the quarterback.
+    const driven = flatBook(6.5);
+    expect(pileReached(driven.rusherPlace(0, 3.5, playerId("dl")), driven.qbAt(3.5), 1.8)).toBe(false);
     driven.addPush(playerId("dl"), 0.9);
-    expect(pileReached(driven.rusherPlace(0, 3.5, playerId("dl")), driven.qbAt(3.5), 1.0)).toBe(true);
-    expect(pileReached(driven.rusherPlace(0, 3.5), driven.qbAt(3.5), 1.0)).toBe(false);
+    expect(pileReached(driven.rusherPlace(0, 3.5, playerId("dl")), driven.qbAt(3.5), 1.8)).toBe(true);
+    expect(pileReached(driven.rusherPlace(0, 3.5), driven.qbAt(3.5), 1.8)).toBe(false);
+  });
+
+  it("the ETA reading: the quarterback is read where the hit lands; a still-dropping quarterback is not reached, a step up is reached sooner, giving ground later", () => {
+    const uc = (): PlacesBook => {
+      const snap: SnapPicture = { ballX: 0, offense: [{ player: playerId("qb"), x: 0, y: -1, stance: "UP" }], defense: [] };
+      return new PlacesBook({ places: PLACES_START, freeRun: FREE_RUN_FILED, snap, quarterback: playerId("qb"), maxTick: 6 });
+    };
+    const dl = playerId("dl");
+    // The center's man at 0.5 s with a positive push (0.2 yd): the quarterback  is still dropping away.
+    const b = uc();
+    b.addPush(dl, 0.2);
+    const step = 0.5;
+    const reachedAtTick = (book: PlacesBook, t: number): boolean => pileReached(book.rusherPlace(0, t, dl), book.qbAt(Number((t + step).toFixed(1))), PLACES_PUSH_START.arriveYards);
+    const readNow = (book: PlacesBook, t: number): boolean => pileReached(book.rusherPlace(0, t, dl), book.qbAt(t), PLACES_PUSH_START.arriveYards);
+    expect(b.qbAt(1.0).y).toBeLessThan(b.qbAt(0.5).y); // still dropping away
+    // Read at the tick he WOULD be reached (the quarterback not yet moved on); read at the ETA he has dropped away.
+    expect(readNow(b, 0.5)).toBe(true);
+    expect(reachedAtTick(b, 0.5)).toBe(false);
+    // First tick at which the ETA reading says reached, with the pile driven a further 0.5 yd a tick.
+    const first = (book: PlacesBook): number => {
+      for (let t = 0.5; t <= 5; t = Number((t + step).toFixed(1))) {
+        book.addPush(dl, 0.5);
+        if (reachedAtTick(book, t)) return t;
+      }
+      return Infinity;
+    };
+    const plain = uc();
+    const stepped = uc();
+    stepped.move({ at: 0.5, dy: -0.6, dx: 0, arcYards: 0 });
+    const gave = uc();
+    gave.move({ at: 0.5, dy: 2, dx: 0, arcYards: 0 });
+    const tPlain = first(plain);
+    expect(tPlain).toBeLessThan(Infinity);
+    expect(first(stepped)).toBeLessThan(tPlain);
+    expect(first(gave)).toBeGreaterThan(tPlain);
+  });
+
+  it("an interior pile is driven along the line toward the quarterback, never past him; a tackle-row pile straight back", () => {
+    const snap: SnapPicture = { ballX: 0, offense: [{ player: playerId("qb"), x: 0, y: -5, stance: "UP" }], defense: [] };
+    const b = new PlacesBook({ places: PLACES_START, freeRun: FREE_RUN_FILED, snap, quarterback: playerId("qb"), maxTick: 6 });
+    const g = playerId("guard");
+    const c = playerId("center");
+    const t = playerId("tackle");
+    const t0 = 2.0;
+    const q = b.qbAt(t0);
+    for (const id of [g, c, t]) b.addPush(id, 0.9);
+    // The guard (x 1.3, interior row): the table's place, then 0.9 yd along the line toward the quarterback.
+    const table = b.pilePlace(1.3, t0);
+    const dx = q.x - table.x;
+    const dy = q.y - table.y;
+    const d = Math.hypot(dx, dy);
+    const gp = b.pilePlace(1.3, t0, g);
+    expect(gp.x).toBeCloseTo(table.x + (dx / d) * 0.9, 12);
+    expect(gp.y).toBeCloseTo(table.y + (dy / d) * 0.9, 12);
+    expect(Math.hypot(gp.x - table.x, gp.y - table.y)).toBeCloseTo(0.9, 12);
+    expect(Math.abs(gp.x)).toBeLessThan(1.3);
+    // The center (x equal to his): straight back.
+    expect(b.pilePlace(0, t0, c)).toEqual({ x: 0, y: b.pilePlace(0, t0).y - 0.9 });
+    // A tackle-row man (x 3.0 >= tackleMinX): his x never changes, however far he is driven.
+    b.addPush(t, 5);
+    expect(b.pilePlace(3, t0, t).x).toBe(3);
+    expect(b.pilePlace(3, t0, t).y).toBeCloseTo(b.pilePlace(3, t0).y - 5.9, 12);
+    // Driven past him: capped at the quarterback's place.
+    b.addPush(g, 50);
+    const capped = b.pilePlace(1.3, t0, g);
+    expect(capped.x).toBeCloseTo(q.x, 12);
+    expect(capped.y).toBeCloseTo(q.y, 12);
+    // Deterministic: the same call twice, no state kept.
+    expect(b.pilePlace(1.3, t0, g)).toEqual(capped);
   });
 
   it("a stepped-in or moved quarterback changes the tick of the crossing (the arrival is relative)", () => {
@@ -293,5 +365,24 @@ describe("D4: games on shape L with the push", () => {
       const a = run(pushed, build, seed);
       expect(JSON.stringify(run(pushed, build, seed)), seed).toBe(JSON.stringify(a));
     }
+  });
+
+  it("with every distance leaf on, a bull rush now reaches the quarterback: PUSH arrivals by a pile happen in a 100-play sweep of every fixture, and the same seed replays byte for byte", () => {
+    const all = placesTree(["pressure", "push", "giveGround"]);
+    const noPush = placesTree(["pressure", "giveGround"]);
+    let pile = 0;
+    for (const [name, build] of PASS_FIXTURES) {
+      for (let i = 0; i < 100; i++) {
+        const seed = `push-all-${name}-${i}`;
+        const a = runPlay(all, build, seed);
+        const mine = arrivals(a).map((h) => h.rusher + "@" + h.tick);
+        const theirs = arrivals(runPlay(noPush, build, seed)).map((h) => h.rusher + "@" + h.tick);
+        const own = mine.filter((h) => !theirs.includes(h));
+        if (own.length === 0) continue;
+        pile += own.length;
+        expect(JSON.stringify(runPlay(all, build, seed)), seed).toBe(JSON.stringify(a));
+      }
+    }
+    expect(pile).toBeGreaterThan(0);
   });
 });
