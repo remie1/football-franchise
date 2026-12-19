@@ -247,7 +247,7 @@ export {
 export { seasonsAheadFor, playerTradeValue, type TradeValueContext } from "./trades/valueOf.js";
 export {
   windowDeals, heldPicks, physicalRead, TRADE_STREAM, TRADE_DAY, CALLS_PER_DEAL, ROUNDS, CONCERN_DISCOUNT, COLD_FEET,
-  tradeSide, movePick, marketContext, marketDay, callsToday, executeDeal, dealFits, tradeableMen,
+  tradeSide, movePick, marketContext, marketDay, callsToday, executeDeal, dealFits, tradeableMen, keepsSide, sidesHold,
   type TradeStepsConfig, type TradeSide, type MarketContext, type MarketDay, type UserCall, type HeldDeal,
 } from "./trades/market.js";
 export { tradeSteps, BUZZ_DAYS } from "./trades/steps.js";

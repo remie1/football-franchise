@@ -39,4 +39,17 @@ describe("unfilledPosition", () => {
     for (const id of tes.slice(1)) available.delete(id);
     expect(unfilledPosition(rated, team, available, players)).toBe("WR");
   });
+
+  it("plays a backup center at right guard when no guard is left for it, and names a hole once he is gone too", () => {
+    // The trade market's crash (2026-12-19): a team with two centers, one left guard and no right guard
+    // fields its side (the backup center plays guard), so the market's counts by listed position let
+    // it trade him; the side it was left could not be fielded. The market now asks this test first.
+    const ids = (pos: Position) => (team.depthChart[pos] ?? []).map(String);
+    expect(ids("C").length).toBeGreaterThanOrEqual(2);
+    const available = without("RG");
+    for (const id of ids("LG").slice(1)) available.delete(id);
+    expect(unfilledPosition(rated, team, available, players)).toBeUndefined();
+    available.delete(ids("C")[1]!);
+    expect(["LG", "C", "RG"]).toContain(unfilledPosition(rated, team, available, players));
+  });
 });
