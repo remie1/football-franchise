@@ -30,11 +30,13 @@ describe("the money and market flags", () => {
   it("reads every cap-check flag by its own name into the cap check's own input field", () => {
     expect(money("--market-prices", "offers", "--tape", "--street-market", "--squad-veterans", "--ahead-seasons", "--ahead-rookie-deals",
       "--injured-reserve", "--asks-from-bidders", "--medical-read", "--medical-read-contract", "--lowest-price", "--camp-read",
-      "--futures-at-season-end", "--trades", "--classes-ahead", "--seat-future", "view", "--seat-cost", "--market-pick-seats", "--gm-durability", "truth"))
+      "--futures-at-season-end", "--trades", "--classes-ahead", "--seat-future", "view", "--seat-cost", "--market-pick-seats", "--gm-durability", "truth",
+      "--resign-bid"))
       .toStrictEqual({
         marketPrices: "offers", veteranTape: true, streetMarket: true, squadVeterans: true, aheadSeasons: true, aheadRookieDeals: true,
         injuredReserve: true, asksFromBidders: true, medicalRead: true, medicalReadUnderContract: true, lowestPrice: true, campRead: true,
         futuresAtSeasonEnd: true, trades: true, classesAhead: true, seatCost: true, marketPickSeats: true, seatFuture: "view", durability: "truth",
+        resignBid: true,
       });
     expect(readMoneyFlag("--aging", () => "ability", {})).toBe(false);
   });

@@ -114,6 +114,11 @@ export interface CutdownInput {
    * Needs `view`.
    */
   seatFuture?: SeatDoubt;
+  /**
+   * Real teams' cap habit B (ADR-085, "Real teams' cap habits"): a cut's cost to next season's cap counts
+   * against what it saves this season (`cutSaving`). On by default; `false` turns it off.
+   */
+  uncuttable?: boolean;
 }
 
 /** Seasons in the league: credited seasons (ADR-085 K5) when kept, else read from the draft line. */
@@ -148,11 +153,37 @@ export function cutSavesThisSeason(contracts: readonly PlayerContract[], p: Play
   return capNumber(now) - releasePlayer(c, at).charges.filter((x) => x.season === year).reduce((s, x) => s + x.amount, 0);
 }
 
-/** §3.2: what cutting him at `at` would save his team this season, in rating points at his market's price of a point, up to `SAVING_MOST`. */
-export function cutSaving(contracts: readonly PlayerContract[], prices: PointPrices, p: PlayerState, team: TeamId, at: CalendarStamp): number {
+/**
+ * Real teams' cap habit B (ADR-085, "Real teams' cap habits", 2026-12-18): what cutting him at `at` adds
+ * to next season's cap, in dollars. After June 1 his bonus and guarantees still to come land there (a
+ * release before June 1 charges this season alone). 0 when he has no deal with the team.
+ */
+export function cutAddsNextSeason(contracts: readonly PlayerContract[], p: PlayerState, team: TeamId, at: CalendarStamp): number {
+  const c = liveContract(contracts, p.bio.id, at);
+  if (!c || c.team !== team) return 0;
+  const year = transactionYear(at);
+  return releasePlayer(c, at).charges.filter((x) => x.season === year + 1).reduce((s, x) => s + x.amount, 0);
+}
+
+/**
+ * Habit B: the most rating points a cut's cost can weigh for keeping a man (CHOSEN: a man whose cut
+ * costs more than it saves stays unless he is this much worse than the man who would take his place).
+ */
+export const UNCUTTABLE_MOST = 30;
+
+/**
+ * §3.2: what cutting him at `at` would save his team this season, in rating points at his market's price
+ * of a point, up to `SAVING_MOST`. With habit B (`uncuttable`), what the cut adds to next season's cap
+ * counts against it, and a cut that costs more than it saves weighs for keeping him, up to `UNCUTTABLE_MOST`.
+ */
+export function cutSaving(
+  contracts: readonly PlayerContract[], prices: PointPrices, p: PlayerState, team: TeamId, at: CalendarStamp, uncuttable = true,
+): number {
   const price = prices.get(TAG_GROUP[p.bio.position]) ?? 0;
   if (price <= 0) return 0;
-  return Math.min(SAVING_MOST, Math.max(0, cutSavesThisSeason(contracts, p, team, at)) / price);
+  const saves = Math.max(0, cutSavesThisSeason(contracts, p, team, at));
+  if (!uncuttable) return Math.min(SAVING_MOST, saves / price);
+  return Math.max(-UNCUTTABLE_MOST, Math.min(SAVING_MOST, (saves - cutAddsNextSeason(contracts, p, team, at)) / price));
 }
 
 /** A close call leans the way the head coach leans (ADR-087 F3), in rating points. */
@@ -183,7 +214,7 @@ export function runCutdown(people: LeaguePeople, input: CutdownInput): { people:
   const cut = (player: PlayerId, team: TeamId) => events.push(...release(contracts, deadMoney, player, team, at));
   // §3.2: what each cut would save this season, in rating points at his market's price of a point.
   const prices = pointPrices(contracts, people.players, season, rate, cap, input.priceList);
-  const savingPoints = (p: PlayerState, team: TeamId): number => cutSaving(contracts, prices, p, team, at);
+  const savingPoints = (p: PlayerState, team: TeamId): number => cutSaving(contracts, prices, p, team, at, input.uncuttable !== false);
   // The seat's future (`input.seatFuture`): each man's coming years on his deal over their pay, in rating
   // points at his market's price of a point, for keeping him.
   const seatDoubt = input.seatFuture;
@@ -222,7 +253,8 @@ export function runCutdown(people: LeaguePeople, input: CutdownInput): { people:
     const score = (p: PlayerState) => judged(p) - (money.get(p) ?? 0) + (future.get(p) ?? 0) + leanPoints(p, lean);
     if (roster.length <= limit) { kept.set(team.id, roster); continue; }
     const out = new Set(input.medicalRead?.underContract === true
-      ? roster.filter((p) => outNow(p) && cutSavesThisSeason(contracts, p, team.id, at) > 0) : []);
+      ? roster.filter((p) => outNow(p) && cutSavesThisSeason(contracts, p, team.id, at)
+        - (input.uncuttable !== false ? cutAddsNextSeason(contracts, p, team.id, at) : 0) > 0) : []);
     const rank = (a: PlayerState, b: PlayerState) =>
       Number(out.has(a)) - Number(out.has(b)) || score(b) - score(a) || String(a.bio.id).localeCompare(String(b.bio.id));
     const keep: PlayerState[] = [];
@@ -255,9 +287,12 @@ export function runCutdown(people: LeaguePeople, input: CutdownInput): { people:
       if (team === cutFrom.get(String(p.bio.id))) continue;
       const roster = kept.get(team)!;
       const judged = judge(team);
-      const here = roster.filter((q) => q.bio.position === p.bio.position).sort((a, b) => judged(a) - judged(b));
+      // Habit B (`uncuttable`): the man it lets go to make room is weighed as the cut weighed him, a cut that
+      // costs more next season than it saves counting for keeping him (turned off, today's rating alone).
+      const hold = (q: PlayerState) => judged(q) + (input.uncuttable !== false ? Math.max(0, -savingPoints(q, team)) : 0);
+      const here = roster.filter((q) => q.bio.position === p.bio.position).sort((a, b) => hold(a) - hold(b));
       const weakest = here[0];
-      if (!weakest || judged(p) < judged(weakest) + CLAIM_MARGIN) continue;
+      if (!weakest || judged(p) < hold(weakest) + CLAIM_MARGIN) continue;
       kept.set(team, [...roster.filter((q) => q !== weakest), p]);
       claimed.add(String(p.bio.id));
       events.push({ type: "WAIVER_CLAIMED", payload: { player: p.bio.id, from: cutFrom.get(String(p.bio.id))!, to: team } });
