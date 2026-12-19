@@ -642,7 +642,10 @@ type KeysOfUnion<T> = T extends unknown ? keyof T : never;
  * check below stops compiling if the engine's set grows past its list.
  */
 export const SIGHT_KEYS = Object.freeze(["registration", "alarm", "sidestep", "slide", "tieBreak", "stepUpSizing", "contactChoice", "signs"] as const satisfies readonly (keyof PocketSight)[]);
-const _everySightKeyListed: readonly (typeof SIGHT_KEYS)[number][] = [] as readonly (keyof PocketSight)[];
+// The one engine sight key deliberately not listed: `cone` is ADR-089's distance build (contracts petition
+// P28a), refused in calibration bundles (`closedKeys` over SIGHT_KEYS) until the AM-23 filing brings it in.
+// Any other key the engine adds still stops this compiling.
+const _everySightKeyListed: readonly (typeof SIGHT_KEYS)[number][] = [] as readonly Exclude<keyof PocketSight, "cone">[];
 void _everySightKeyListed;
 export const FEEL_KEYS = Object.freeze(["guess", "guessTick", "missSize", "boxFeel", "boxRating", "boxChance", "hemmed", "grounding"] as const satisfies readonly (keyof PocketFeel)[]);
 const _everyFeelKeyListed: readonly (typeof FEEL_KEYS)[number][] = [] as readonly (keyof PocketFeel)[];
