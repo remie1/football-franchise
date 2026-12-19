@@ -54,9 +54,9 @@ export function defaultGroundingOfficials(state: Pick<MatchGameState, "offenseTe
 /**
  * Where he threw it (D-o (d), CHOSEN): the line of scrimmage less his depth at the throw, on the field's scale
  * (yards from the offense's own goal line, so 0 or below is in his own end zone), the spot `FOUL.yardLine` carries
- * and the rulebook is handed. His depth is the card's drop (`dropDepthYards`): the engine moves him no yards on a
- * step-up (no step-up has a length; 2.2's scramble start reads the drop alone, `scrambleStartYards`), so "his drop
- * less any step-up" is his drop here.
+ * and the rulebook is handed. His depth is what the caller hands in as `dropDepthYards`: under the places (ADR-089 A9, the
+ * owner's "one real drop for all") his real depth at the throw tick on the moving drop, a step up or giving ground
+ * included, rounded once to the tenth by the caller; without them the card's drop, which the engine does not move.
  */
 export function groundingSpot(ballOn: number, dropDepthYards: number): number {
   return ballOn - dropDepthYards;

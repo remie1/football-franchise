@@ -82,7 +82,7 @@ import { assertSnapPictureFor, timeFreeRunners } from "./freeRunTiming.js";
 import { readOfReceiver } from "./cone.js";
 import { freeRunRatingsOf } from "../resolve/freeRun.js";
 import { feltStatusTunables, pocketStatusWithFelt } from "./feltStatus.js";
-import { PlacesBook, PlacesError, buildFrame, engagedManOf, pileReached, pushStepYards } from "./places.js";
+import { PlacesBook, PlacesError, buildFrame, engagedManOf, pileReached, pushStepYards, tenth } from "./places.js";
 import type { EngagedMan, RunnerSpec } from "./places.js";
 import { PocketRulesError, pocketRulesOf, pocketRulesUnder } from "./pocketRules.js";
 import { bumpFor, cleanExpiry, d23Pool, floorSecondsOf, isScreen, mustDecideNow, resetAfterMove, resolveCleanPick } from "./cleanPocket.js";
@@ -1552,14 +1552,21 @@ export function simulatePassPlayWith(
   // and the free-run set times a free runner's alarm (D20).
   if (sightBook !== undefined) sightBook.snapLooks(liveThreats(matchups), freeRunClockMen);
   /**
+   * ADR-089 A9 (the owner's "one real drop for all", 2026-12-19): the quarterback's depth in yards behind the line at `t`. Under the
+   * places it is his real depth on the moving drop (`-qbAt(t).y`, his moves included), rounded once to the tenth, the grain of a frame's
+   * y; without them it is the card's `dropDepthYards`, exactly as before. Grounding's spot (`groundingSpot`) and the scramble start
+   * (`scrambleStartYards`, `scrambleRunYards`) read it.
+   */
+  const qbDepthAt = (t: number): number => (places === undefined ? calls.offense.dropDepthYards : tenth(-places.qbAt(t).y));
+  /**
    * ADR-089 P27: one `POCKET_PLACES` frame at `t` seconds from the snap (`places` only; no die, a function of the stream's rolls and the rules'
    * constants). The quarterback's place, then every card rusher in card order (`matchups`), each in the state his matchup is in NOW (before the
    * tick's line battle and his moves), his place unrounded until `buildFrame` rounds every number once:
    *  - ENGAGED: in his block (a blocker or a late toucher, no threat), or held after a SHED while his threat stands later than the frame,
    *    or a bull rush's PUSH man whose threat has not come due (he is still in his block); his place is `rusherPlace`;
    *  - FREE: running at the quarterback (his threat due after `t`, a runner of the places); his place is the solver's `runnerPlaceAt`;
-   *  - ARRIVED: his threat is due at or before `t`: a runner of the places is at the quarterback (`runnerPlaceAt` is his place), and a driven
-   *    pile's man (approach PUSH, no runner of the book) is at the place he is in his block (`rusherPlace`), within the rules' arrival distance of him.
+   *  - ARRIVED: his threat is due at or before `t`: every ARRIVED man is drawn at the quarterback's place (distance 0), a runner of the
+   *    places and a driven pile's man (approach PUSH, no runner of the book) alike (P27: "ARRIVED, at the quarterback").
    * Under pressure by distance every man carries both `feltSeconds` and `felt`, else neither: an ENGAGED man's is `PlacesBook.feltSeconds` and
    * whether a look registered him (`SightBook.sees`); a FREE man's his true time to arrive (`etaTick - t`) and the same flag; an ARRIVED man's 0.
    */
@@ -1584,12 +1591,13 @@ export function simulatePassPlayWith(
         state = "FREE";
       }
       let place: { x: number; y: number };
-      if (state === "ENGAGED" || (state === "ARRIVED" && inBlock && !places.hasRunner(id))) {
+      if (state === "ARRIVED") {
+        // P27: every ARRIVED man is at the quarterback, a driven pile's man (approach PUSH) included (distance 0).
+        place = q;
+      } else if (state === "ENGAGED") {
         place = places.rusherPlace(pileXOf(m), t, id);
       } else if (places.hasRunner(id)) {
         place = places.runnerPlaceAt(id, t);
-      } else if (state === "ARRIVED") {
-        place = q;
       } else {
         // A free man the book no longer holds (his clock ran past the play's, so it released him): where the snap picture put him.
         const spot = calls.snap?.defense.find((d) => String(d.player) === String(id));
@@ -3043,7 +3051,9 @@ export function simulatePassPlayWith(
         // ends there (`ZERO_GAIN_ONLY`); without it, today's run from the line. The run's dice do
         // not change.
         const scrambleStart = outs?.scrambleStart;
-        const startYards = scrambleStart === undefined ? undefined : scrambleStartYards(scrambleStart, calls.offense.dropDepthYards);
+        // A9: his real depth at the tick he left the pocket (`scramble.sinceTick`, the escape's tick, not the tick the run resolves on) under the places, whole yards (a run's yards are whole: the zone contests count whole yards), else the card's drop.
+        const scrambleDepth = places === undefined ? calls.offense.dropDepthYards : Math.round(qbDepthAt(scramble?.sinceTick ?? tick));
+        const startYards = scrambleStart === undefined ? undefined : scrambleStartYards(scrambleStart, scrambleDepth);
         const run = advanceCarrier({
           tunables,
           carrier: qb,
@@ -3064,7 +3074,7 @@ export function simulatePassPlayWith(
         // ADR-089 step 6 (plan §2.2): under `ZERO_GAIN_ONLY` a failed scramble's yards are the start
         // rule's, minus the card's drop, while its zone events stay the run as played (zone 1, 0
         // yards), as a designed run's tackle for loss breaks the zone sum.
-        const scrambleYards = scrambleStart === undefined ? run.yards : scrambleRunYards(scrambleStart, calls.offense.dropDepthYards, run.yards);
+        const scrambleYards = scrambleStart === undefined ? run.yards : scrambleRunYards(scrambleStart, scrambleDepth, run.yards);
         log.runResolution(state.quarterback, "SCRAMBLE", undefined, 0, scrambleYards);
         outcome = {
           yards: scrambleYards,
@@ -3680,7 +3690,7 @@ export function simulatePassPlayWith(
               state,
               rollRef: pick.check.roll.rngLabel,
               decisionRng: hemmedRng(movementRng, tick),
-              dropDepthYards: calls.offense.dropDepthYards,
+              dropDepthYards: qbDepthAt(tick),
               clockRunoff,
             }).enforcement;
           }
