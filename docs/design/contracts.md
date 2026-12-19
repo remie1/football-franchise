@@ -469,6 +469,11 @@ The locker room (ADR-102 P3, ADR-101 G3 by name and shape): `LOCKER_ROOM_READ` (
 `groups` a partial record by position group), once a team a week in the season, each reading -100 (lost)
 to 100 (united), 0 neutral; no event, or a group left out, reads 0.
 
+The draft buzz (ADR-095 X5): `DRAFT_BUZZ` (`{ draft, prospects: { player, position, from, to, reason? }[],
+needs: { team, positions }[] }`), the public's read of a coming draft: the prospects seen as early picks
+with the range of picks each is projected to go in, and the teams seen to need a position. A prospect's
+`reason` (ADR-102 P4) is "CHARACTER" when a red flag on him leaked; absent, none is given.
+
 `RELATIONSHIP_CHANGED` (ADR-084 V2) is a view that moved: `{ from, of, delta, cause, before, after, rift?: "OPENED" | "REPAIRED" }`, once per move and once whenever the weekly drift changes a view's word.
 
 `PRESS_STORY_PUBLISHED` (ADR-082 N1) is narrative's news: `{ kind, headline, importance: 1..5, teams, games, subjects }`, where `kind` names the story rule that wrote it. `GameResult` may carry `periods` (ADR-082 N2), the points per period as in `GAME_END.payload.periods`, which is what stories like "rallied from 17 down" read.

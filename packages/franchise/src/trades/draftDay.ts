@@ -36,7 +36,7 @@
  * against the real picks-only trades of draft day, 2016-25.
  */
 import { tradeId, type DraftPick, type FranchiseEvent, type PlayerId, type PlayerState, type Position, type SeasonState, type StaffState, type Team, type TeamId, type TradePiece } from "@ff/contracts";
-import { choiceScores, choose, consensusBoard, draftNeedAt, needAt, type Board, type Rate } from "../draft/board.js";
+import { OFF_BOARD, choiceScores, choose, consensusBoard, draftNeedAt, needAt, type Board, type Rate } from "../draft/board.js";
 import type { OnTheClock, OnTheClockTrade, OnTheClockView } from "../draft/draftDay.js";
 import type { LeaguePeople } from "../season/people.js";
 import { habitsReader, type GmHabits } from "./habits.js";
@@ -164,7 +164,8 @@ export const waitsAPick = (x: { here: number; full: number; price: number; nextP
  * (him if he lasts, else its best left); and than its best left (`full`, what losing him costs).
  * Its best left is read man by man down its own board, each gone by the same survival read (step 7: our
  * drafts stray far from the consensus order; before, the others took the consensus best `between`).
- * Undefined when nobody would be left.
+ * A man off the team's board (ADR-102 step 4: its will-not-draft list, `OFF_BOARD`) is never its best left,
+ * so its read walks only the men it would take. Undefined when nobody would be left.
  */
 export function waitRatio(now: { player: PlayerState; score: number }, x: {
   board: Board; consensus: Board; available: readonly PlayerState[]; byConsensus: readonly PlayerState[];
@@ -179,7 +180,7 @@ export function waitRatio(now: { player: PlayerState; score: number }, x: {
     : x.between > 0 ? ((r: number) => survivalGone(r, x.picksFor ? x.picksFor(p.bio.position, r) : x.between, x.pick ?? 0))(place.get(p.bio.id) ?? others.length) : 0);
   const gone = goneOf(now.player);
   const ranked = choiceScores({ board: x.board, consensus: x.consensus, available: x.available, roster: x.roster, rate: x.rate, othersBeforeNext: 0 })
-    .filter((c) => c.player.bio.id !== now.player.bio.id && c.player.bio.id !== first?.bio.id)
+    .filter((c) => c.player.bio.id !== now.player.bio.id && c.player.bio.id !== first?.bio.id && (x.board.get(c.player.bio.id) ?? 0) > OFF_BOARD)
     .sort((a, b) => b.score - a.score || String(a.player.bio.id).localeCompare(String(b.player.bio.id)));
   if (ranked.length === 0) return undefined;
   let reach = 1, later = 0;
@@ -197,18 +198,27 @@ export function waitRatio(now: { player: PlayerState; score: number }, x: {
 
 export type BuzzPayload = Extract<FranchiseEvent, { type: "DRAFT_BUZZ" }>["payload"];
 
-/** The buzz for draft `draft` from its class: the consensus board's top prospects and the needs the public sees. */
-export function draftBuzz(people: Pick<LeaguePeople, "teams" | "players" | "classes" | "heldProspects">, draft: number, rate: Rate, seed: string, consensus?: Board): BuzzPayload | undefined {
+/**
+ * The buzz for draft `draft` from its class: the consensus board's top prospects and the needs the public sees.
+ * ADR-102 step 4 (contracts P4): with `leaked` (the men whose red flag leaked, by id), each of them is named
+ * too, wherever the board now ranks him, with the reason "CHARACTER"; absent, the buzz is as before.
+ */
+export function draftBuzz(
+  people: Pick<LeaguePeople, "teams" | "players" | "classes" | "heldProspects">, draft: number, rate: Rate, seed: string, consensus?: Board,
+  leaked?: ReadonlySet<string>,
+): BuzzPayload | undefined {
   const prospects = classMen(people, draft);
   if (!prospects || prospects.length === 0) return undefined;
   const byId = new Map(people.players.map((p) => [String(p.bio.id), p]));
   const board = consensus ?? consensusBoard(prospects, rate, seed, draft);
-  const ranked = [...prospects].sort((a, b) => (board.get(b.bio.id) ?? 0) - (board.get(a.bio.id) ?? 0) || String(a.bio.id).localeCompare(String(b.bio.id)))
-    .slice(0, BUZZ.prospects);
-  const named = ranked.map((p, i) => {
-    const r = i + 1;
+  const sorted = [...prospects].sort((a, b) => (board.get(b.bio.id) ?? 0) - (board.get(a.bio.id) ?? 0) || String(a.bio.id).localeCompare(String(b.bio.id)));
+  const ranked = leaked && leaked.size > 0
+    ? sorted.map((p, i) => ({ p, r: i + 1 })).filter((x) => x.r <= BUZZ.prospects || leaked.has(String(x.p.bio.id)))
+    : sorted.slice(0, BUZZ.prospects).map((p, i) => ({ p, r: i + 1 }));
+  const named = ranked.map(({ p, r }) => {
     const half = Math.round(BUZZ.spread.base + BUZZ.spread.perRank * r);
-    return { player: p.bio.id, position: p.bio.position, from: Math.max(1, r - half), to: r + half };
+    const range = { player: p.bio.id, position: p.bio.position, from: Math.max(1, r - half), to: r + half };
+    return leaked?.has(String(p.bio.id)) ? { ...range, reason: "CHARACTER" as const } : range;
   });
   const positions = [...new Set(named.map((x) => x.position))].sort();
   const needs = people.teams.map((t) => {

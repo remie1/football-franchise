@@ -103,7 +103,7 @@ export {
 } from "./draft/compensatory.js";
 export {
   buildBoard, boardError, gradeSd, consensusBoard, choose, needAt, boardValue,
-  BOARD_ERROR, CONSENSUS_ERROR, POSITION_VALUE, REPLACEMENT_GRADE, STARTERS, WANTED, CHOICE,
+  BOARD_ERROR, CONSENSUS_ERROR, OFF_BOARD, POSITION_VALUE, REPLACEMENT_GRADE, STARTERS, WANTED, CHOICE,
   type Rate, type Board, type ChooseInput,
 } from "./draft/board.js";
 export { runDraftDay, UDFA, type DraftDayInput, type DraftDayResult } from "./draft/draftDay.js";
@@ -287,3 +287,8 @@ export {
 } from "./personality/needs.js";
 export { acceptanceAfter, drawEdge, reachOf, readRoom, standingOf, type RoomVoice } from "./personality/room.js";
 export { PERSONALITY_STEP_PREFIX, personalitySteps, type PersonalityStepsConfig } from "./personality/steps.js";
+export {
+  CHARACTER, CHARACTER_KINDS, CHARACTER_TRAITS, KIND_TRAITS, PRIOR, TOLERANCE_KEYS, TOLERANCE_STREAM,
+  concern, draftCharacter, drawTolerances, gmLine, holdCharacterTolerances, holdsTolerances, readAccuracyOf, tolerancesOf,
+  type CharacterKind, type CharacterLeak, type CharacterRead, type CharacterTrait, type DraftCharacter, type DraftCharacterInput, type Tolerances,
+} from "./draft/character.js";
