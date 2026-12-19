@@ -8,7 +8,9 @@
  *   emergency signings, so every team with a game next week can field a side for it. With injured
  *   reserve on (ADR-085 step 15 part 2, `rosterMoves`), the week's moves on and off the list and its
  *   signings come before the depth chart, and make the emergency signings themselves.
- * Every day: unsigned players' patience (§6.1).
+ * Every day: unsigned players' patience (§6.1). On the days between the weeks' last days, the side
+ * check (ADR-086 §16, amended 2026-12-19): a team that can no longer field a side for its game this
+ * week (a man traded away mid-week) signs a man the day it finds out.
  * With `retirement: "choice"` (ADR-087 §12.4, AB8): each regular-season game week's starts are counted
  * before the week's chart rebuild, and on the three own-choice days (OFF_EVAL week 1 day 7, OFF_RESET_FA
  * week 1 day 2, training camp week 1 day 1) men may retire by their own choice (`retirement.ts`),
@@ -232,7 +234,9 @@ function teamsStillPlaying(phase: CalendarPhase, state: SeasonState, today: DayS
 /**
  * Teams with a game next week, who sign before it (§5.3): next week's scheduled teams in the regular
  * season; in the playoffs, the field's teams not yet knocked out (every team in the week before the
- * field is set, which is on the playoffs' first day). Nobody in the offseason.
+ * field is set, which is on the playoffs' first day). Nobody in the offseason. "Next week" is the next
+ * day's week: on a week's last day, after its games, the week to come; on the days before it, this
+ * week, whose games are on its last day (the side check's days, ADR-086 §16).
  */
 export function teamsPlayingNextWeek(ctx: DayStepContext, teams: readonly Team[]): ReadonlySet<string> {
   const next = nextDay(ctx.day, ctx.rules);
@@ -430,17 +434,21 @@ export function emergencySignings(
 /**
  * ADR-086 §16: the league must play. With both switches off nobody is hurt and nobody grows, but the
  * offseason can still leave a team unable to field a side (a team far over the cap after the draft cuts
- * men down to a position's starters, and the street may fill the seats with other trades). So on each
- * week's last day, a team with a game next week that cannot field a side signs a man, exactly as the
- * players' week does with its switches on (`emergencySignings`), and then makes room on its 53
- * (`holdRosterLimit`). It acts only for such a team, so a walk where every team can field a side plays
- * as before.
+ * men down to a position's starters, and the street may fill the seats with other trades). So on every
+ * day, a team with a game before the week is out (on the week's last day, after its games, a game next
+ * week: `teamsPlayingNextWeek`) that cannot field a side signs a man, exactly as the players' week does
+ * with its switches on (`emergencySignings`), and then makes room on its 53 (`holdRosterLimit`).
+ * Amended 2026-12-19: every day, not only the week's last, since a man can leave in the week too (the
+ * trade market deals on the week's second day, ADR-095), and the next chance to sign would come after
+ * the game. With either switch on, the players' week signs on the week's last day as before
+ * (`weekEnd` false), so the check runs on the days between. It acts only for a team that cannot field a
+ * side, so a walk where every team can plays as before.
  */
-function sideCheckStep(unfilled: NonNullable<PlayerStepsConfig["unfilled"]>, config: PlayerStepsConfig): DayStep {
+function sideCheckStep(unfilled: NonNullable<PlayerStepsConfig["unfilled"]>, config: PlayerStepsConfig, weekEnd: boolean): DayStep {
   return {
     id: `${PLAYER_STEP_PREFIX}side-check`,
     run: (people, ctx) => {
-      if (ctx.day.day !== 7) return undefined;
+      if (ctx.day.day === 7 && !weekEnd) return undefined;
       const playing = teamsPlayingNextWeek(ctx, people.teams);
       if (playing.size === 0) return undefined;
       const signed = emergencySignings(people, ctx.day, unfilled, {
@@ -533,7 +541,9 @@ function holdRosterLimit(
 
 /**
  * The players' day steps for `runSeason` (§10). With both switches off, only the side check
- * (`sideCheckStep`) when the season runner brings its lineup rule, else none.
+ * (`sideCheckStep`, every day) when the season runner brings its lineup rule, else none. With either
+ * on, the week, the own-choice days and the unsigned rule, then the side check for the days between
+ * the weeks' last days when the runner brings its lineup rule (ADR-086 §16, amended 2026-12-19).
  */
 export function playerSteps(config: PlayerStepsConfig): DayStep[] {
   const development = config.development === true;
@@ -541,7 +551,7 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
   // AB9 refit (the injury record): checked first (a value it does not take throws, and so does true with
   // injuries off, even with no step to run, since it counts injuries).
   const keepRecord = keepInjuryRecordRule(config.keepInjuryRecord, injuries);
-  if (!development && !injuries) return config.unfilled ? [sideCheckStep(config.unfilled, config)] : [];
+  if (!development && !injuries) return config.unfilled ? [sideCheckStep(config.unfilled, config, true)] : [];
   // ADR-087 §12.1: the aging options, checked here (a misspelled value throws) and recorded only when they act.
   const aging: AgingRule = development && abilityRules(config) !== undefined ? "ability" : "position";
   // AB5: checked here too (a misspelled value throws), and acting (and recorded) only with injuries on.
@@ -727,6 +737,8 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
     },
   };
 
-  return retirement === "choice" ? [week, retire, unsigned] : [week, unsigned];
+  // ADR-086 §16 (amended 2026-12-19): the side check on the days between the weeks' last days, last.
+  const side = config.unfilled ? [sideCheckStep(config.unfilled, config, false)] : [];
+  return retirement === "choice" ? [week, retire, unsigned, ...side] : [week, unsigned, ...side];
 }
 
