@@ -172,7 +172,8 @@ than a caution.
 ## 6. What it changes today
 
 Nothing in any game, deal or command: the read is exported from `@ff/franchise` and called only by its
-tests.
+tests. Step 3's briefings run only when `runSeason` names the coach's team (`briefings`), which no walk,
+check or command does yet; the game's host turns them on with the league year (§5 step 5).
 
 ## 7. Decisions
 
@@ -196,6 +197,27 @@ The owner ruled on 2026-12-19 (typed "1. A 2. A 3. A 4. B"), on the proposal doc
   alone; habit B's cuts in camp, in March and designated; pay pushed later; the opinions; a trade's money
   before and after June 1; purity). No contracts edit. The franchise suite with it: 97 files, 1,454 tests
   pass (96 files and 1,425 tests before it, none changed).
+- Step 3 (2026-12-19): contracts edit C3 on the owner's typed yes (2026-12-19 16:06Z, "Yes, make contracts
+  edit C3"): `contracts/src/capAdvice.ts` as §9 shows it, the event `GM_CAP_BRIEFING`, its line in
+  `docs/design/contracts.md` §6.2 and `contracts/test/capAdvice.test.ts` (3 tests). Franchise:
+  `cap/gmRead.ts`'s `gmOutlook` and the February fix (§9); `cap/briefings.ts` (`capMomentDays`,
+  `capMomentOn`, `weekBefore`, `briefingInput`, `capBriefingSteps`), wired through `runSeason`'s
+  `briefings` before the players' personality and the mood steps; `test/cap.gmOutlook.test.ts` (16 tests:
+  the five seasons; each warning at each level; the least size; the cushion; the restructures; February's
+  top 51; the days, in calendar order and moving with the rules; the input) and
+  `test/cap.briefings.test.ts` (4 tests: the step's payload is the outlook of the day's books; silent on
+  other days and with no GM; a season run gives the six briefings on their days, and nothing else in the
+  run changes). The suites with it: contracts 28 files, 157 tests; franchise 103 files, 1,548 tests; host
+  16 and narrative 134 tests pass.
+  Sizing walk (a scratch run, not committed): the default cap check, one seed, three seasons, every team
+  read as the coach's at the start of each moment's day. Second confirms came on 0 to 6 of the 32 teams a
+  briefing; next season short (a caution) on 14 to 21 teams in the season; over next year's cap at the
+  season's end on 12, 9 and 3 teams; the cushion note at the trade deadline on 18 to 22 teams.
+  Known, left for later with the owner's go-ahead: the fill and the draft class both count the places the
+  rookies fill, as the computer teams' habit A does, and late-round rookies count in full though few make
+  the top 51 (OverTheCap nets the rookie pool); the GM's read and habit A should change together,
+  measured. In-season emergency signings still ignore the cap (`players/steps.ts`), so a few teams end a
+  season up to about $1M over.
 
 ## 9. Step 3: the briefings (C3)
 
@@ -292,6 +314,7 @@ export interface CapBriefing {
 ```
 
 and the event `{ type: "GM_CAP_BRIEFING"; payload: CapBriefing }`. Franchise sends it from a day step that
-runs only for the coach's team (a new `runSeason` input naming it), before the mood step, on each moment's
-day; a team with no GM gets none. No walk names a coach's team, so every check and every computer team
-plays as before. The game's screens show it once the host runs the league year (§5 step 5).
+runs only for the coach's team (a new `runSeason` input naming it), before the players' personality step and
+the mood step, on each moment's day; a team with no GM gets none. No walk names a coach's team, so every
+check and every computer team plays as before. The game's screens show it once the host runs the league
+year (§5 step 5).

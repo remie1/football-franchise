@@ -140,13 +140,13 @@ export {
 export { marketError } from "./cap/grades.js";
 export { capForecast } from "./cap/forecast.js";
 export { CAP_LEANING, capLeaning, capPlan, floorShortfall, planWithFloor, presidentOf, teamCapPlan, type CapPlan } from "./cap/leaning.js";
-// ADR-103: the GM's read of the coach's money moves, and his outlook for the briefings (nothing calls either yet).
+// ADR-103: the GM's read of the coach's money moves (nothing calls it yet), and his outlook for the briefings.
 export {
   GM_READ, gmOutlook, gmRead,
   type GmOutlook, type GmRead, type GmReadInput, type GmRefusal, type GmWarning, type GmWarningKind, type GmWarningLevel, type MoneyMove,
   type RoutineRestructure, type SeasonBooks,
 } from "./cap/gmRead.js";
-// ADR-103 step 3: the GM's cap briefings at the money moments (only the coach's team).
+// ADR-103 step 3: the GM's cap briefings at the money moments (only the coach's team; runSeason's `briefings`, which no walk names).
 export {
   briefingInput, capBriefingSteps, capMomentDays, capMomentOn, weekBefore, type CalendarDay, type CapBriefingConfig,
 } from "./cap/briefings.js";
