@@ -15,6 +15,7 @@ import type {
   MatchEventEnvelope,
   PlayId,
   PlayerId,
+  PocketPlacesPayload,
   QbDecisionChoice,
   QbHitPhase as ContractsQbHitPhase,
   ResultTier,
@@ -241,35 +242,6 @@ export type QbHitRecord = Extract<MatchEvent, { type: "QB_HIT" }>["payload"];
  * lines on `QB_HIT` (a type the stream already carries), so they are gated in `sim/pocketRules.ts`
  * alone.
  */
-
-/**
- * ADR-089 P26 (the distance build): the one `QB_DECISION` choice contracts does not carry yet, `GIVE_GROUND` (moving straight
- * back, no `direction`). A stand-in for the petition's text only; it is never written before `P26_IN_CONTRACTS` is lifted.
- */
-export type GiveGroundChoice = "GIVE_GROUND";
-
-/**
- * ADR-089 P27 (the distance build): the payload of the `POCKET_PLACES` event, field for field as the prepared contracts patch's
- * `PocketPlacesPayload` (and `PocketPlace`, `PocketPlaceState`) have it. A stand-in for the petition's text only: contracts does not
- * carry the event until the owner's yes on P27 lands, so it is written through a cast (`PlayEventLog.pocketPlaces`), only under
- * rules that carry the places (`pocketRulesUnder` refuses them until P27 is lifted). REMOVED when P27 lands: the event then takes
- * contracts' own types, and these three go.
- */
-export type LocalPocketPlaceState = "ENGAGED" | "FREE" | "ARRIVED";
-export interface LocalPocketPlace {
-  readonly rusher: PlayerId;
-  readonly state: LocalPocketPlaceState;
-  readonly x: number;
-  readonly y: number;
-  readonly distanceYards: number;
-  readonly feltSeconds?: number;
-  readonly felt?: boolean;
-}
-export interface LocalPocketPlacesPayload {
-  readonly seconds: number;
-  readonly qb: { readonly x: number; readonly y: number };
-  readonly rushers: readonly LocalPocketPlace[];
-}
 
 /** The CHECK kind P12 added: the scramble drill's fresh rep. */
 export const SCRAMBLE_DRILL_KIND = "scramble_drill" as const satisfies CheckKind;
@@ -657,12 +629,11 @@ export class PlayEventLog {
   }
 
   /**
-   * ADR-089 P27: one `POCKET_PLACES` frame. Contracts does not carry the event yet, so it goes through this cast (the way
-   * `qbDecision` writes `GIVE_GROUND`); `PassPlay` calls it only under rules that carry the places, which `pocketRulesUnder`
-   * refuses until P27 is lifted. No die. REMOVED with the local payload type when P27 lands.
+   * ADR-089 P27: one `POCKET_PLACES` frame, written with contracts' own `PocketPlacesPayload`. `PassPlay` calls it only
+   * under rules that carry the places (`pocket.places`). No die.
    */
-  pocketPlaces(payload: LocalPocketPlacesPayload): void {
-    this.push({ type: "POCKET_PLACES", payload, ...this.base() } as unknown as MatchEvent);
+  pocketPlaces(payload: PocketPlacesPayload): void {
+    this.push({ type: "POCKET_PLACES", payload, ...this.base() });
   }
 
   routeStatus(
@@ -759,10 +730,11 @@ export class PlayEventLog {
    * carries no tier — absent means "no roll", never "bad decision".
    *
    * ADR-089 step 7: `SLIDE_POCKET` (P14) and `SIDESTEP` (P15) are written like any other choice;
-   * `sim/pocketRules.ts` refuses the leaves that write them while their petitions are out.
+   * `sim/pocketRules.ts` refuses the leaves that write them while their petitions are out. `GIVE_GROUND` (P26, moving
+   * straight back, no `direction`) is a contracts choice like the rest.
    */
   qbDecision(
-    choice: QbDecisionChoice | GiveGroundChoice,
+    choice: QbDecisionChoice,
     options: {
       readonly target?: PlayerId;
       readonly tier?: ResultTier;
@@ -775,9 +747,7 @@ export class PlayEventLog {
     } = {},
   ): void {
     const payload = {
-      // P26 (ADR-089 distance build): until contracts carries "GIVE_GROUND" the one choice it adds is written through this cast;
-      // `sim/pocketRules.ts` refuses the leaf that writes it until P26 is lifted, so no stream carries it before then.
-      choice: choice as QbDecisionChoice,
+      choice,
       ...(options.target === undefined ? {} : { target: options.target }),
       ...(options.tier === undefined ? {} : { tier: options.tier }),
       ...(options.direction === undefined ? {} : { direction: options.direction }),

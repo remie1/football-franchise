@@ -19,7 +19,7 @@ import { GRANTED_S7_L, playS7 } from "./step7Fixtures.js";
 import { pictureWithBlockersFor } from "./snapFixtures.js";
 import { withDeclaredAlignments } from "./step7Fixtures.js";
 
-/** What a stream's `POCKET_PLACES` event holds (contracts does not carry the type until P27 lands). */
+/** What a stream's `POCKET_PLACES` event holds (contracts' `POCKET_PLACES`, P27). */
 type FrameEvent = { readonly seq: number; readonly index: number; readonly tick: number | undefined; readonly frame: PlacesFrame };
 
 const pressured = placesTree(["pressure"]);

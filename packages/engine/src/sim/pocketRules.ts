@@ -465,23 +465,24 @@ export const P21R_IN_CONTRACTS = true;
 export const STEP7_ON_L_BUILT = true;
 
 /**
- * ADR-089 distance build (`ADR-089-distance-contracts-edits.md`): five contract petitions, each a flag, all false
- * until the owner's typed yes lands the text in contracts and the lift commit turns the flag true. A test grants
- * one through `pocketRulesUnder`'s petitions (`ContractPetitions.P26/P27/P28A/P28B/P28C`), as step 7's were granted.
+ * ADR-089 distance build (`ADR-089-distance-contracts-edits.md`): five contract petitions, each a flag, all true
+ * since the owner's typed yes of 2026-12-19 landed the text in contracts (78473c5). `pocketRulesUnder` reads them when
+ * `ContractPetitions.P26/P27/P28A/P28B/P28C` is left out; a test passes one as false to exercise its refusal.
  *  - P26: `QbDecisionChoice` gains `"GIVE_GROUND"`; gates `pocket.places.giveGround`.
  *  - P27: the `POCKET_PLACES` event, and what `RUSH_THREAT.distanceYards`/`closingSpeed` and `QB_HIT.contactSeconds`
  *    mean under the places (items 2 and 3); gates the WHOLE `pocket.places` leaf. The frame's data is `sim/places.ts`'s `buildFrame`;
- *    `passPlay` writes it as `POCKET_PLACES` (through a cast until contracts carries the event) under the places, which this flag gates.
+ *    `passPlay` writes it as `POCKET_PLACES` (contracts' own `PocketPlacesPayload`) under the places, which this flag gates.
  *  - P28a (doc only): the cone's words; gates `pocket.sight.cone`.
  *  - P28b (doc only): the felt looks', the status's and the `seen` words on shape L; gates `pocket.places.pressure`.
  *  - P28c (doc only): the push's words on shape L (approach PUSH); gates `pocket.places.push`.
+ * True, so the leaves play by default; calibration's own flags (`calibration/src/pocket/rules.ts`), if it keeps them, flip when it next syncs.
  * There is no P3r flag: P2r and P3r land with the sudden clock's removal.
  */
-export const P26_IN_CONTRACTS = false;
-export const P27_IN_CONTRACTS = false;
-export const P28A_IN_CONTRACTS = false;
-export const P28B_IN_CONTRACTS = false;
-export const P28C_IN_CONTRACTS = false;
+export const P26_IN_CONTRACTS = true;
+export const P27_IN_CONTRACTS = true;
+export const P28A_IN_CONTRACTS = true;
+export const P28B_IN_CONTRACTS = true;
+export const P28C_IN_CONTRACTS = true;
 
 /**
  * Which petitions are lifted: the constants above, or a test's own set. P6, P7 and P8 may be

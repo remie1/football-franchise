@@ -12,6 +12,7 @@ import { coneOutcome, conePenalty, coneShare, readOfReceiver, readSideOf, sideOf
 import type { ConeFacts, ConeRead } from "../src/sim/cone.js";
 import { simulatePassPlay } from "../src/sim/passPlay.js";
 import { P28A_IN_CONTRACTS, PocketRulesError, pocketRulesUnder } from "../src/sim/pocketRules.js";
+import type { ContractPetitions } from "../src/sim/pocketRules.js";
 import { SightBook, drawLook, closenessTerm } from "../src/sim/sight.js";
 import { CONE_START, DEFAULT_TUNABLES } from "../src/tunables.js";
 import type { ConeTunables, SightTunables, Tunables } from "../src/tunables.js";
@@ -47,6 +48,9 @@ const withoutCone = (base: Tunables): Tunables => {
   const { cone: _cone, ...sight } = base.pocket.sight as SightTunables;
   return { ...base, pocket: { ...base.pocket, sight } };
 };
+
+/** No distance-build petition passed: P26 to P28c read their constants (true). */
+const BUILD_DEFAULTS = { P5: true, P17: true } as ContractPetitions;
 
 describe("the read's side", () => {
   it("x exactly 5.0 from the ball is MIDDLE, 6.0 is a side, 4.5 (an inline end) and 0 and 1.5 (backs) are MIDDLE", () => {
@@ -276,13 +280,11 @@ describe("refused before the first die", () => {
     throw new Error("expected a PocketRulesError");
   };
 
-  it("P28a is out in the build, and the leaf is refused by name until a test grants it, before any event", () => {
-    expect(P28A_IN_CONTRACTS).toBe(false);
+  it("P28a is in contracts; passed false the leaf is refused by name, and the default accepts it", () => {
+    expect(P28A_IN_CONTRACTS).toBe(true);
+    expect(() => pocketRulesUnder(withCone(J0L_TUNABLES), BUILD_DEFAULTS)).not.toThrow(/petition P28a/);
     expect(() => pocketRulesUnder(withCone(J0L_TUNABLES), { ...GRANTED_S7_L, P28A: false })).toThrow(/pocket\.sight\.cone\) is refused until petition P28a/);
     const t = withCone(J0L_TUNABLES);
-    const { state, calls } = buildScenario();
-    // The play itself reads the constants (no grant): refused from simulatePassPlay's start.
-    expect(() => simulatePassPlay(state, withDeclaredAlignments(state, calls, t), "p28", t)).toThrow(/petition P28a/);
     // The same tree without the leaf is not refused.
     expect(() => pocketRulesUnder(withoutCone(t), { ...GRANTED_S7_L, P28A: false })).not.toThrow();
   });

@@ -42,6 +42,9 @@ const flat = (depth: number): PlacesBook => {
   return book(-depth, { ...PLACES_START, qb: { ...PLACES_START.qb, depthByTime: { gun: row, underCenter: row }, underCenterMaxSnapDepth: 0.5 } });
 };
 
+/** No distance-build petition passed: P26 to P28c read their constants (true). */
+const BUILD_DEFAULTS = { P5: true, P17: true } as ContractPetitions;
+
 describe("D1: the quarterback's place", () => {
   it("the gun and under-center tables at every half second, and linear between", () => {
     const gun = PLACES_START.qb.depthByTime.gun;
@@ -422,7 +425,7 @@ describe("D2a: the solver", () => {
   });
 });
 
-describe("a frame's data (P27 is out: written through the cast, and only under the places)", () => {
+describe("a frame's data (P27 is in contracts: written typed, and only under the places)", () => {
   it("rounds every number to the tenth, in the order given, with the straight-line distance to the quarterback", () => {
     const frame = buildFrame(1.04, { x: 0.04, y: -5.26 }, [
       { rusher: playerId("a"), state: "FREE", place: { x: 3.33, y: -1.24 } },
@@ -435,8 +438,8 @@ describe("a frame's data (P27 is out: written through the cast, and only under t
     expect(frame.rushers[1]!.distanceYards).toBe(tenth(Math.hypot(-1.5 - 0.04, 0.96 + 5.26)));
   });
 
-  it("the five petition flags are false in the build", () => {
-    expect([P26_IN_CONTRACTS, P27_IN_CONTRACTS, P28A_IN_CONTRACTS, P28B_IN_CONTRACTS, P28C_IN_CONTRACTS]).toEqual([false, false, false, false, false]);
+  it("the five petition flags are true in the build (the owner's yes of 2026-12-19, contracts 78473c5)", () => {
+    expect([P26_IN_CONTRACTS, P27_IN_CONTRACTS, P28A_IN_CONTRACTS, P28B_IN_CONTRACTS, P28C_IN_CONTRACTS]).toEqual([true, true, true, true, true]);
   });
 });
 
@@ -510,6 +513,24 @@ describe("refused before the first die", () => {
     expect(refusal(withPlaces(base), { ...GRANTED_S7_L, P27: false })).toContain("petition P27");
   });
 
+  it("the default (no petitions passed) accepts the leaves of P26, P27, P28b and P28c", () => {
+    const pressure = { pressureFeltSeconds: 1.0, feltExtraYards: 2, inFrontYards: 1.5 };
+    const push = { pushMaxYardsPerSecond: 1.6, arriveYards: 1.0 };
+    const give = { giveGroundYards: 1.5, appeal: { base: 20, terms: [], perUrgencyStep: 3 } };
+    const msg = (extra: Record<string, unknown>): string => {
+      try {
+        pocketRulesUnder(withPlaces(base, { ...PLACES_START, ...extra }), BUILD_DEFAULTS);
+      } catch (e) {
+        return (e as Error).message;
+      }
+      return "";
+    };
+    expect(msg({})).not.toContain("petition P27");
+    expect(msg({ pressure })).not.toContain("petition P28b");
+    expect(msg({ push })).not.toContain("petition P28c");
+    expect(msg({ push, giveGround: give })).not.toContain("petition P26");
+  });
+
   it("the sub-leaves: gated by their own petitions, each with its own needs, and not built yet when everything else holds", () => {
     const pressure = { pressureFeltSeconds: 1.0, feltExtraYards: 2, inFrontYards: 1.5 };
     const push = { pushMaxYardsPerSecond: 1.6, arriveYards: 1.0 };
@@ -544,12 +565,13 @@ describe("refused before the first die", () => {
     expect(() => playS7L(state, without, "places-noqb", tunables)).toThrow(/quarterback/);
   });
 
-  it("under the build's own constants the leaf is refused by P27 before any die, and the leaf off leaves no key", () => {
+  it("with P27 passed false the leaf is refused by name before any die; the default (no petitions) accepts it", () => {
     const { state, calls } = buildScenario();
     const tunables = withPlaces(base);
     const aligned = withDeclaredAlignments(state, pictureCalls(state, calls), tunables);
-    // The build's own constants (P27 is out): the whole leaf is refused by name from the play's start.
-    expect(() => simulatePassPlay(state, aligned, "places-build", tunables)).toThrow(/petition P27/);
+    // P27 passed false: the whole leaf is refused by name; with no petitions passed the constants (true) accept it.
+    expect(() => pocketRulesUnder(tunables, { ...GRANTED_S7_L, P27: false })).toThrow(/petition P27/);
+    expect(() => pocketRulesUnder(tunables, BUILD_DEFAULTS)).not.toThrow(/petition P27/);
   });
 });
 
