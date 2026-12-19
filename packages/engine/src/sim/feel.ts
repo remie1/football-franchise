@@ -293,6 +293,11 @@ export function guessRuleOf(tunables: Tunables, reading: GuessTick, missOf: (rus
 export interface GuessedMan {
   readonly rusher: PlayerId;
   readonly etaTick: number;
+  /**
+   * ADR-089 distance build (P28b): a man still in his block, felt by his time (`engaged`): his felt time is read by the
+   * truth, never guessed (his miss is drawn for the day he is a threat), so a guess of him is his true tenths.
+   */
+  readonly engaged?: boolean;
 }
 
 /** A man in an order: his alignment too, for an equal guess (EDGE first, `arrival.simultaneousArrivalPriority`). */
@@ -300,14 +305,19 @@ export interface GuessedThreat extends GuessedMan {
   readonly alignment: RushAlignment;
 }
 
+/** The miss his guess of `man` carries: his drawn one, none (0) for a man in his block, whose felt time is the truth. */
+function missFor(rule: GuessRule, man: GuessedMan): number {
+  return man.engaged === true ? 0 : rule.missOf(man.rusher);
+}
+
 /** Whether he guesses `man` within `boundTenths` on `tick` (`guessWithin` on the man's true tenths and his miss). */
 export function guessesWithin(rule: GuessRule, man: GuessedMan, tick: number, boundTenths: number): boolean {
-  return guessWithin(rule.reading, trueTenths(man.etaTick, tick), rule.missOf(man.rusher), boundTenths);
+  return guessWithin(rule.reading, trueTenths(man.etaTick, tick), missFor(rule, man), boundTenths);
 }
 
 /** The key `man` is ordered by on `tick`, the smallest first (`guessKey`). */
 export function guessOrderKey(rule: GuessRule, man: GuessedMan, tick: number): number {
-  return guessKey(rule.reading, trueTenths(man.etaTick, tick), rule.missOf(man.rusher));
+  return guessKey(rule.reading, trueTenths(man.etaTick, tick), missFor(rule, man));
 }
 
 /**

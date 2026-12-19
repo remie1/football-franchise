@@ -27,7 +27,7 @@ import { mustActByGuess } from "./feel.js";
 import type { GuessRule } from "./feel.js";
 import type { PocketStatusRung } from "../resolve/pocket.js";
 import { inGridOrder } from "../resolve/contact.js";
-import type { ArrivalClock, RushThreat } from "../resolve/rushThreat.js";
+import type { ArrivalClock, FeltClock, RushThreat } from "../resolve/rushThreat.js";
 import { minTimeToArrival } from "../resolve/rushThreat.js";
 import type { ThreatApproach } from "../events.js";
 import type { ContactTunables, Tunables } from "../tunables.js";
@@ -118,17 +118,26 @@ export function rebuiltTick<T extends ArrivalClock>(args: {
   readonly forcing: PocketForcing;
   readonly sees?: (rusher: PlayerId) => boolean;
   readonly guess?: GuessRule;
+  /**
+   * ADR-089 distance build (P28b): the men in their blocks he has felt (clocks, never threats) and the tunables the status
+   * reads (`pressureWithinSeconds` the felt horizon). The status's arrival floor and must act's first minimum read the felt
+   * men with the threats (design 3.3); the second minimum, every threat's, does not. Left out, as before.
+   */
+  readonly felt?: readonly FeltClock[];
+  readonly statusTunables?: Tunables;
 }): RebuiltTick<T> {
   const threats = [...args.live];
   const minTta = minTimeToArrival(threats, args.tick);
-  const pocket = pocketStatusFor(args.tunables, args.status.highest, args.status.previousBands, minTta);
+  const felt = args.felt ?? [];
+  const pocket = pocketStatusFor(args.statusTunables ?? args.tunables, args.status.highest, args.status.previousBands, minTimeToArrival([...threats, ...felt], args.tick));
   const sees = args.sees;
   const guess = args.guess;
   if (guess !== undefined && sees === undefined) throw new Error("@ff/engine: a rebuild reading his guess without his sight (step-7 plan §2.12: the guess reads the men he has registered)");
   if (args.forcing === "PER_RUSHER" && guess !== undefined && sees !== undefined) {
-    return { threats, minTta, pocket, forced: mustActByGuess(guess, threats.filter((t) => sees(t.rusher)), minTta, args.tick) };
+    return { threats, minTta, pocket, forced: mustActByGuess(guess, [...threats.filter((t) => sees(t.rusher)), ...felt], minTta, args.tick) };
   }
-  const minTtaRegistered = sees === undefined ? minTta : minTimeToArrival(threats.filter((t) => sees(t.rusher)), args.tick);
+  const minTtaRegistered =
+    sees === undefined ? minTta : minTimeToArrival([...threats.filter((t) => sees(t.rusher)), ...felt], args.tick);
   const forced = args.forcing === "PER_RUSHER" ? mustActThreat(args.tunables, minTtaRegistered, minTta) : forcesDecision(args.tunables, pocket);
   return { threats, minTta, pocket, forced };
 }

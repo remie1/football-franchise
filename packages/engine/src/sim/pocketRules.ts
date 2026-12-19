@@ -1356,6 +1356,7 @@ function checkPlaces(
     readonly outs: unknown;
     readonly sight: SightTunables | undefined;
     readonly feel: FeelTunables | undefined;
+    readonly forcing: PocketForcing;
     readonly petitions: ContractPetitions;
   },
 ): PlacesTunables {
@@ -1411,6 +1412,9 @@ function checkPlaces(
     refuseUntil("pressure", "P28b", at.petitions.P28B ?? P28B_IN_CONTRACTS, "a man in his block is looked for and the status reads him, which the pocket_sense and POCKET_STATUS docs allow only with P28b");
     if (at.sight?.registration?.kind !== "LOOKS") {
       throw new PocketRulesError(`${label}.pressure without the sight block's registration LOOKS (pocket.sight.registration): a man in his block is looked for like any other`);
+    }
+    if (at.forcing !== "PER_RUSHER") {
+      throw new PocketRulesError(`${label}.pressure without pocket.forcing PER_RUSHER: a felt man sets must act by his time, which only the per-rusher rule reads`);
     }
     if (at.sight.cone === undefined) {
       throw new PocketRulesError(`${label}.pressure without the vision cone (pocket.sight.cone): the cone is part of the owner's rule`);
@@ -1843,6 +1847,7 @@ export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetition
           outs: outsBlock,
           sight,
           feel,
+          forcing: forcingOf(tunables),
           petitions,
         });
 

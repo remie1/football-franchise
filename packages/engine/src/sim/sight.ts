@@ -239,6 +239,7 @@ import type { PocketStatusRung } from "../resolve/pocket.js";
 import { appealFrom, climbLaneOpen, rankResponses } from "../resolve/pocketMovement.js";
 import type { AppealSpec, ClimbLaneRule, ClimbLaneThreat, PocketResponse, ResponseAppeal } from "../resolve/pocketMovement.js";
 import { minTimeToArrival, nearestThreat, timeToArrival } from "../resolve/rushThreat.js";
+import type { FeltClock } from "../resolve/rushThreat.js";
 import type { ArrivalClock, RushThreat } from "../resolve/rushThreat.js";
 import { actorAttrModifier, compact, flatModifier, rollD100, tierFor, traitModifier } from "../rolls.js";
 import type {
@@ -615,12 +616,18 @@ export interface SightReadsArgs<T extends ArrivalClock> {
   readonly statusInputs: TickStatusInputs;
   /** 2.12: his guess (`SightBook.guess`), under the feel block's guess from pocketFeel only: the man who sets must act is read by it. */
   readonly guess?: GuessRule;
+  /** ADR-089 distance build (P28b): the men in their blocks he has felt, by their felt time; left out, none (every other rule set). */
+  readonly felt?: readonly FeltClock[];
 }
+
+export type { FeltClock };
 
 /** What the readers read on one tick under the book, all of it known before the reads. */
 export interface SightReads<T extends ArrivalClock> {
   /** The tick's threats he has registered, in list order. */
   readonly registered: readonly T[];
+  /** ADR-089 distance build (P28b): the felt men of the tick (`SightReadsArgs.felt`), echoed; empty without the leaf. */
+  readonly felt: readonly FeltClock[];
   /**
    * Must act's first minimum (`mustActThreat`): the nearest registered threat's time to arrival, `undefined` when he
    * has registered none. 2.12: under his guess neither must-act site reads it; the tick reads `registered` by his
@@ -675,16 +682,21 @@ export interface SightReads<T extends ArrivalClock> {
 export function sightReadsOf<T extends ArrivalClock>(args: SightReadsArgs<T>): SightReads<T> {
   const { tunables, registration, tick, sight } = args;
   const registered = args.threats.filter((t) => sight.sees(t.rusher));
-  const minTtaRegistered = minTimeToArrival(registered, tick);
-  const setter = mustActSetter(tunables, registered, tick, args.guess);
+  const felt = args.felt ?? [];
+  // P28b: a felt man is read with the registered ones (first minimum, the setter, the late read penalty); a
+  // threat's `setter` stays a threat (a felt nearest sets must act but is no threat a table, a sidestep or a slide reads).
+  const minTtaRegistered = minTimeToArrival([...registered, ...felt], tick);
+  const over = mustActSetterOver(tunables, registered, felt, tick, args.guess);
+  const setter = over.threat;
   const mustActsTick = args.forcing === "PER_RUSHER" && !args.mustActStood;
-  const lateDelta = mustActsTick && setter !== undefined && sight.gradeOf(setter.rusher) === "LATE" ? registration.latePenalty.readCapacityDelta : 0;
+  const lateDelta =
+    mustActsTick && over.nearest !== undefined && sight.gradeOf(over.nearest.rusher) === "LATE" ? registration.latePenalty.readCapacityDelta : 0;
   const readStatus =
     registration.readPenalty === "REGISTERED_ONLY"
       ? pocketStatusFor(tunables, args.statusInputs.highest, args.statusInputs.previousBands, minTtaRegistered)
       : args.published;
   const noDesperationThrow = registration.never === "LITERAL" && args.threats.some((t) => t.etaTick <= tick && !sight.sees(t.rusher));
-  return { registered, minTtaRegistered, setter, lateDelta, readStatus, noDesperationThrow };
+  return { registered, felt, minTtaRegistered, setter, lateDelta, readStatus, noDesperationThrow };
 }
 
 /**
@@ -702,6 +714,28 @@ export function mustActSetter<T extends ArrivalClock>(tunables: Tunables, regist
     registered.filter((t) => timeToArrival(t, tick) <= tunables.arrival.collapsingWithinSeconds),
     tunables.arrival.simultaneousArrivalPriority,
   );
+}
+
+/**
+ * ADR-089 distance build (P28b): who sets must act among the registered threats and the felt men of his blocks
+ * together, by the same rule (`mustActSetter`: the nearest within the half second, ties EDGE then the rusher's id;
+ * under his guess a felt man is read by the truth). `nearest` is the man; `threat` is him when he is a threat,
+ * `undefined` when a felt man sets it (no approach, so no table, no sidestep, no slide off him).
+ */
+function mustActSetterOver<T extends ArrivalClock>(
+  tunables: Tunables,
+  registered: readonly T[],
+  felt: readonly FeltClock[],
+  tick: number,
+  guess?: GuessRule,
+): { readonly nearest: T | FeltClock | undefined; readonly threat: T | undefined } {
+  if (felt.length === 0) {
+    const only = mustActSetter(tunables, registered, tick, guess);
+    return { nearest: only, threat: only };
+  }
+  const nearest = mustActSetter<T | FeltClock>(tunables, [...registered, ...felt], tick, guess);
+  const threat = nearest === undefined || "engaged" in nearest ? undefined : (nearest as T);
+  return { nearest, threat };
 }
 
 // --- 2.3, the alarm ---------------------------------------------------------------------------------
@@ -821,6 +855,10 @@ export interface ApproachTableArgs {
    */
   readonly slideOffered?: boolean;
   /**
+   * ADR-089 distance build (P28b, design 3.5): a felt man in front shuts the climb lane. Left out, today's.
+   */
+  readonly laneShut?: boolean;
+  /**
    * 2.8 (AM-20 `signs`): the rating signs, when the play's sight block carries them: a HOLD row's
    * appeal is its spec without the poise term (`holdAppealUnderSigns`). Left out, each row's own spec.
    */
@@ -841,7 +879,7 @@ export interface ApproachTableArgs {
  */
 export function rankApproachTable(a: ApproachTableArgs): SightResponseAppeal[] {
   const movement = a.tunables.pocketMovement;
-  const canClimb = climbLaneOpen(a.tunables, a.threats, a.stepUpsUsed, a.climbLane);
+  const canClimb = climbLaneOpen(a.tunables, a.threats, a.stepUpsUsed, a.climbLane, a.laneShut);
   const scored: SightResponseAppeal[] = [];
   for (const row of a.table) {
     const response = TABLE_RESPONSE[row.option];
@@ -1040,6 +1078,8 @@ export interface CleanSlideArgs {
   readonly stepUpsUsed: number;
   /** ESCAPE is offered beside it (the clean pick's break-out, his escape not spent). */
   readonly escapeOffered: boolean;
+  /** ADR-089 distance build (P28b, design 3.5): a felt man in front shuts the climb lane. */
+  readonly laneShut?: boolean;
 }
 
 /**
@@ -1060,6 +1100,7 @@ export function rankCleanSlide(a: CleanSlideArgs): SightResponseAppeal[] {
     stepUpsUsed: a.stepUpsUsed,
     throwawayAvailable: false,
     urgency: 0,
+    ...(a.laneShut === undefined ? {} : { laneShut: a.laneShut }),
   });
   const escape: SightResponseAppeal[] = a.escapeOffered ? ranked.filter((r) => r.response === "ESCAPE") : [];
   return rankOwn([...escape, { response: "SLIDE_POCKET", appeal: appealFrom(a.tunables, a.qb, a.tunables.pocketMovement.appeal.stepUp, 0) }]);

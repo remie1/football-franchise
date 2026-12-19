@@ -106,6 +106,10 @@ export interface PocketMovementArgs {
    * every rule set but that leaf leaves it, `pocketMovement.appeal.standIn` as today.
    */
   readonly standIn?: AppealSpec;
+  /** ADR-089 distance build (P28b): the felt men of the tick's blocks, joining the urgency (see `rankResponses`). */
+  readonly felt?: readonly ArrivalClock[];
+  /** ADR-089 distance build (P28b, design 3.5): a felt man in front shuts the climb lane. */
+  readonly laneShut?: boolean;
   readonly movementRng: Rng;
 }
 
@@ -174,8 +178,11 @@ export function climbLaneOpen(
   threats: readonly ClimbLaneThreat[],
   stepUpsUsed: number,
   climbLane: ClimbLaneRule,
+  laneShut?: boolean,
 ): boolean {
   if (stepUpsUsed >= tunables.pocketMovement.stepUp.maxPerPlay) return false;
+  // ADR-089 distance build (P28b, design 3.5): a felt man in front of him in his block shuts the lane, as a man through the front does.
+  if (laneShut === true) return false;
   if (climbLane === "INTERIOR") return threatsWithAlignment(threats, "INTERIOR").length === 0;
   return !threats.some((t) => {
     if (t.approach === undefined) {
@@ -207,11 +214,16 @@ export function rankResponses(args: {
   readonly urgency?: number;
   /** ADR-089 step 7 (plan §2.8): STAND_IN's appeal when the caller states it (the `signs` leaf's); left out, today's. */
   readonly standIn?: AppealSpec;
+  /** ADR-089 distance build (P28b): the felt men of the tick's blocks; their times join the threats' in the urgency. Left out, today's. */
+  readonly felt?: readonly ArrivalClock[];
+  /** ADR-089 distance build (P28b, design 3.5): a felt man in front shuts the climb lane. Left out, today's. */
+  readonly laneShut?: boolean;
 }): { readonly ranked: readonly ResponseAppeal[]; readonly urgency: number } {
   const { tunables } = args;
   const t = tunables.pocketMovement;
-  const urgency = args.urgency ?? urgencySteps(tunables, minTimeToArrival(args.threats, args.tick));
-  const canClimb = climbLaneOpen(tunables, args.threats, args.stepUpsUsed, args.climbLane);
+  const urgency =
+    args.urgency ?? urgencySteps(tunables, minTimeToArrival(args.felt === undefined ? args.threats : [...args.threats, ...args.felt], args.tick));
+  const canClimb = climbLaneOpen(tunables, args.threats, args.stepUpsUsed, args.climbLane, args.laneShut);
 
   const scored: ResponseAppeal[] = [];
   for (const key of Object.keys(t.appeal) as AppealKey[]) {
