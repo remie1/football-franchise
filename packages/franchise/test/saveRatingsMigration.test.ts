@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
-  ATTRIBUTE_REGISTRY_V1, MIGRATION_V1_TO_V2, MIGRATION_V2_TO_V3, MIGRATION_V3_TO_V4, MIGRATION_V4_TO_V5, createRng, getAttr, attrId,
+  ATTRIBUTE_REGISTRY_V1, MIGRATION_V1_TO_V2, MIGRATION_V2_TO_V3, MIGRATION_V3_TO_V4, MIGRATION_V4_TO_V5, MIGRATION_V5_TO_V6,
+  createRng, getAttr, attrId,
   type CalendarStamp, type PlayerState, type SaveFile,
 } from "@ff/contracts";
 import { buildLeague, emptyMemory, makeSave, readSave, runSeason, SaveError, type GameResolver } from "../src/index.js";
@@ -18,7 +19,9 @@ const week9: CalendarStamp = { season: 2027, phase: "REGULAR_SEASON", week: 9, d
 const half = runSeason({ league: league0, season: 2027, seed: league0.seed, resolve: fake, stopAfter: week9 });
 const current = ATTRIBUTE_REGISTRY_V1.schemaVersion;
 
-const NEW_IN_V2_TO_V5 = ["jumping", "kickPower", "kickAccuracy", "puntPower", "puntHangTime", "discipline", "pocketFeel"];
+/** ADR-102 P1's three, added at version 6. */
+const NEW_IN_V6 = ["footballIdentity", "bodyControl", "leadership"];
+const NEW_IN_V2_TO_V6 = ["jumping", "kickPower", "kickAccuracy", "puntPower", "puntHangTime", "discipline", "pocketFeel", ...NEW_IN_V6];
 
 const player = (id: string, values: Record<string, number>): PlayerState => ({
   bio: { id, displayName: id, position: "WR", age: 25, heightIn: 74, weightLb: 200, draft: "UDFA" },
@@ -51,15 +54,15 @@ const valuesOf = (s: SaveFile, id: string) => s.world.players.find((p) => String
 
 describe("the ratings migration list (P19 F1)", () => {
   it("names the exported migrations in order and walks from every older version to the current one", () => {
-    expect(RATING_MIGRATIONS).toEqual([MIGRATION_V1_TO_V2, MIGRATION_V2_TO_V3, MIGRATION_V3_TO_V4, MIGRATION_V4_TO_V5]);
+    expect(RATING_MIGRATIONS).toEqual([MIGRATION_V1_TO_V2, MIGRATION_V2_TO_V3, MIGRATION_V3_TO_V4, MIGRATION_V4_TO_V5, MIGRATION_V5_TO_V6]);
     for (let v = 1; v < current; v++) expect(migrationSteps(v, current).map((m) => m.fromVersion)).toEqual(RATING_MIGRATIONS.slice(v - 1).map((m) => m.fromVersion));
     expect(RATING_MIGRATIONS.at(-1)!.toVersion).toBe(current);
   });
 
   it("keys the fill on the add ops: jumping and the kicking ratings carry introducedIn 1 yet are added at 2 and 3", () => {
-    expect(addedRatings(RATING_MIGRATIONS)).toEqual(NEW_IN_V2_TO_V5);
+    expect(addedRatings(RATING_MIGRATIONS)).toEqual(NEW_IN_V2_TO_V6);
     expect(ATTRIBUTE_REGISTRY_V1.attributes["jumping"]!.introducedIn).toBe(1);
-    expect(addedRatings(migrationSteps(3, current))).toEqual(["discipline", "pocketFeel"]);
+    expect(addedRatings(migrationSteps(3, current))).toEqual(["discipline", "pocketFeel", ...NEW_IN_V6]);
   });
 
   it("walks the ops in order: a rating a later step deprecates is not filled, one it renames is filled under the new id", () => {
@@ -99,26 +102,46 @@ describe("readSave carries an older ratings list forward (P19 F1)", () => {
     }
   });
 
-  it("a version 4 save, the kind every save on disk is once P19 lands, loads directly: Pocket Feel reads 50, the rest unchanged", () => {
-    const old = oldSave(4, ["pocketFeel"]);
+  it("a version 4 save, the kind every save on disk was once P19 landed, loads directly: Pocket Feel and ADR-102's three read 50, the rest unchanged", () => {
+    const old = oldSave(4, ["pocketFeel", ...NEW_IN_V6]);
     expect(old.registrySchemaVersion).toBe(4);
     for (const p of old.world.players) expect("pocketFeel" in p.attributes.values).toBe(false);
     const loaded = readSave(text(old));
     expect(loaded.save.registrySchemaVersion).toBe(current);
-    expect(addedRatings(migrationSteps(4, current))).toEqual(["pocketFeel"]);
+    expect(addedRatings(migrationSteps(4, current))).toEqual(["pocketFeel", ...NEW_IN_V6]);
     for (const id of pids) {
       const got = loaded.save.world.players.find((p) => String(p.bio.id) === id)!;
       expect(valuesOf(loaded.save, id)["pocketFeel"]).toBe(MISSING_RATING);
       expect(valuesOf(loaded.save, id)["pocketFeel"]).toBe(50);
       const before = currentSave().world.players.find((p) => String(p.bio.id) === id)!;
-      expect(without(got, ["pocketFeel"])).toBe(without(before, ["pocketFeel"]));
+      expect(without(got, ["pocketFeel", ...NEW_IN_V6])).toBe(without(before, ["pocketFeel", ...NEW_IN_V6]));
     }
     // discipline, which version 4 already has, is kept as it was.
     expect(valuesOf(loaded.save, pids[0]!)["discipline"]).toBe(77);
   });
 
+  it("a version 5 save, the kind every save on disk is once ADR-102 P1 lands, loads directly: the three read 50, the rest unchanged", () => {
+    const s = JSON.parse(text(currentSave())) as SaveFile;
+    for (const p of s.world.players) p.attributes.values["pocketFeel"] = 63;
+    const old = { ...s, registrySchemaVersion: 5 };
+    for (const p of old.world.players) for (const a of NEW_IN_V6) expect(a in p.attributes.values).toBe(false);
+    const loaded = readSave(text(old));
+    expect(loaded.save.registrySchemaVersion).toBe(current);
+    expect(addedRatings(migrationSteps(5, current))).toEqual(NEW_IN_V6);
+    for (const id of pids) {
+      const got = loaded.save.world.players.find((p) => String(p.bio.id) === id)!;
+      for (const a of NEW_IN_V6) expect(got.attributes.values[a]).toBe(MISSING_RATING);
+      const before = old.world.players.find((p) => String(p.bio.id) === id)!;
+      expect(JSON.stringify(Object.keys(got.attributes.values).slice(-3))).toBe(JSON.stringify(NEW_IN_V6));
+      expect(without(got, NEW_IN_V6)).toBe(without(before as PlayerState, NEW_IN_V6));
+    }
+    // pocketFeel and discipline, which version 5 already has, are kept as they were.
+    expect(valuesOf(loaded.save, pids[0]!)["pocketFeel"]).toBe(63);
+    expect(valuesOf(loaded.save, pids[0]!)["discipline"]).toBe(77);
+  });
+
   it("a version 1 save: jumping and the kicking ratings come from their sources, discipline 50, a player with no source gets 50", () => {
-    const loaded = readSave(text(oldSave(1, NEW_IN_V2_TO_V5)));
+    const loaded = readSave(text(oldSave(1, NEW_IN_V2_TO_V6)));
     const a = valuesOf(loaded.save, pids[0]!);
     expect(a["jumping"]).toBe(Math.round((80 + 71) / 2));
     expect(a["kickPower"]).toBe(60);
@@ -128,11 +151,11 @@ describe("readSave carries an older ratings list forward (P19 F1)", () => {
     expect(a["discipline"]).toBe(50);
     // B has none of the sources: every added rating is the fill, jumping included (introducedIn would have skipped it).
     const b = valuesOf(loaded.save, pids[1]!);
-    for (const id of NEW_IN_V2_TO_V5) expect(b[id]).toBe(50);
+    for (const id of NEW_IN_V2_TO_V6) expect(b[id]).toBe(50);
     expect(b["awareness"]).toBe(66);
     // C has one of jumping's two sources: the mean of those present.
     expect(valuesOf(loaded.save, pids[2]!)["jumping"]).toBe(40);
-    for (const p of loaded.save.world.players) for (const id of NEW_IN_V2_TO_V5) expect(typeof p.attributes.values[id]).toBe("number");
+    for (const p of loaded.save.world.players) for (const id of NEW_IN_V2_TO_V6) expect(typeof p.attributes.values[id]).toBe("number");
   });
 
   it("a rating the save already has is kept when no step derives it (discipline at version 3)", () => {
@@ -204,7 +227,7 @@ describe("readSave carries an older ratings list forward (P19 F1)", () => {
     expect(again.save.registrySchemaVersion).toBe(current);
     expect(text(again.save)).toBe(text(once.save));
 
-    const migrated = readSave(text(oldSave(1, NEW_IN_V2_TO_V5)));
+    const migrated = readSave(text(oldSave(1, NEW_IN_V2_TO_V6)));
     const resaved = makeSave({ league: migrated.league, calendar: migrated.save.calendar, season: migrated.save.world.season, createdBy: "test", players: migrated.save.world.players });
     expect(resaved.registrySchemaVersion).toBe(current);
     const reloaded = readSave(text(resaved));
@@ -213,7 +236,7 @@ describe("readSave carries an older ratings list forward (P19 F1)", () => {
   });
 
   it("loading the same old save twice gives identical results, and a parsed object is not changed", () => {
-    const old = oldSave(1, NEW_IN_V2_TO_V5);
+    const old = oldSave(1, NEW_IN_V2_TO_V6);
     const before = text(old);
     const a = readSave(old);
     expect(text(old)).toBe(before);
