@@ -417,7 +417,7 @@ describe("step 5's plan and parser", () => {
     expect(parsePocketArgs(["--step", "5b", "--digests", "--out", "d.json"], "/")).toEqual({ step: "5b", digests: true, out: "/d.json" });
     expect(() => parsePocketArgs(["--step", "5"], "/")).toThrow(STEP5_SPLIT_REFUSAL);
     expect(() => parsePocketArgs(["--step", "5a", "--after-owner", "x"], "/")).toThrow(/^--after-owner: step 5b's flag, not step 5a's/);
-    expect(() => parsePocketArgs(["--step", "5b", "--fit"], "/")).toThrow(/^unknown argument --fit/);
+    expect(() => parsePocketArgs(["--step", "5b", "--fit", "F1"], "/")).toThrow(/belong to the distance pass/);
     expect(() => parsePocketArgs(["--step", "5b", "--reselect"], "/")).toThrow(/--from <file\.json>/);
     expect(() => parsePocketArgs(["--step", "5b", "--reselect", "--from", "r", "--first-pass", "f", "--arms", "N1"], "/")).toThrow(/takes --from and --first-pass \(not --arms\)/);
     expect(() => parsePocketArgs(["--step", "5a", "--fit", "--arms", "E0"], "/")).toThrow(/--fit plays the 5a fit's 19 runs .*\(not --arms\)/);
