@@ -177,10 +177,10 @@ describe("AM-23: a bundle carries the distance pieces", () => {
 });
 
 describe("AM-23: the arms' ids", () => {
-  it("are V4 to V10 and V12, VC, VP, VQ and VF1 to VF3, and clash with no earlier arm", () => {
+  it("are V4 to V10 and V12, VC, VP, VQ and VF1 to VF4, and clash with no earlier arm", () => {
     expect([...DISTANCE_GRID_IDS]).toEqual(["V4", "V5", "V6", "V7", "V8", "V9", "V10", "V12"]);
     expect([...DISTANCE_PIECE_IDS]).toEqual(["VC", "VP", "VQ"]);
-    expect([...DISTANCE_ALL_IDS]).toEqual(["V4", "V5", "V6", "V7", "V8", "V9", "V10", "V12", "VC", "VP", "VQ", "VF1", "VF2", "VF3"]);
+    expect([...DISTANCE_ALL_IDS]).toEqual(["V4", "V5", "V6", "V7", "V8", "V9", "V10", "V12", "VC", "VP", "VQ", "VF1", "VF2", "VF3", "VF4"]);
     for (const id of DISTANCE_ALL_IDS) expect(isAnyArmId(id), id).toBe(false);
     expect(Object.keys(PIECES_OF).sort()).toEqual([...DISTANCE_ALL_IDS].sort());
   });

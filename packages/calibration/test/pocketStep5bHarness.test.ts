@@ -81,7 +81,7 @@ describe("the gate (C8): AM-22's words by their time; the engine's L lift is its
     expect(OPEN.go!.s5aMiss).toBe("s5a.cleanScramble: flat 12.96, gen 6.89 against 2 to 6");
   });
   it("(4) waits for 5b's view equal to STEP5B_AMENDMENTS_PIN", () => {
-    expect(wait({ viewDigest: "fnv1a:00000000" })[0]).toMatch(/^\(4\) 5b's view of the amendments file as pinned: it digests to fnv1a:00000000, not STEP5B_AMENDMENTS_PIN fnv1a:36801a39/);
+    expect(wait({ viewDigest: "fnv1a:00000000" })[0]).toMatch(/^\(4\) 5b's view of the amendments file as pinned: it digests to fnv1a:00000000, not STEP5B_AMENDMENTS_PIN fnv1a:dfbaf29b/);
     expect(wait({ viewPin: null })[0]).toMatch(/^\(4\) 5b's view .* pinned: STEP5B_AMENDMENTS_PIN is null/);
     expect(wait({ amendmentsProblem: "it does not load" })).toEqual(["(4) an amendments file that loads: it does not load"]);
   });
@@ -144,7 +144,7 @@ describe("the plan and the parser (C8, C10)", () => {
     expect(() => parsePocketArgs(["--step", "5b", "--reselect", "--from", "x"], "/")).toThrow(/--first-pass/);
     expect(() => parsePocketArgs(["--step", "5b", "--reselect", "--first-pass", "x"], "/")).toThrow(/--from/);
     expect(() => parsePocketArgs(["--step", "5b", "--from", "x"], "/")).toThrow(/belong to --reselect/);
-    expect(() => parsePocketArgs(["--step", "5b", "--fit"], "/")).toThrow(/^unknown argument --fit/);
+    expect(() => parsePocketArgs(["--step", "5b", "--fit", "F1"], "/")).toThrow(/belong to the distance pass/);
     expect(() => parsePocketArgs(["--step", "5b", "--shard", "4/3"], "/")).toThrow(/--shard takes i\/n/);
     expect(() => parsePocketArgs(["--step", "5b", "--step", "5b"], "/")).toThrow(/--step is given twice/);
   });

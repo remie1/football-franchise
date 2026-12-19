@@ -9,7 +9,8 @@
  *    engine refuses pressure without the cone, so the cone is on), VQ (VP and the push, no giving ground).
  *  - **The fit arms**: VF1, F1's steps (V8 with the cone's free base a step's value, generated league, seed set 1: one play per step),
  *    VF2, F2's confirming arm-set (V8 at the fitted dials, seed set 1, both leagues) and VF3, F2's one more step, when it is taken
- *    (V8 at the felt horizon's runner-up, seed set 1, both leagues).
+ *    (V8 at the felt horizon's runner-up, seed set 1, both leagues); VF4 is F2's confirmation at the winner when the pick is not R = 8 (the
+ *    winner's tree at the re-fitted horizon, seed set 1, both leagues).
  *
  * The ids clash with no existing arm (`isAnyArmId` refuses all of them; a test says so). Every dial that is not fitted is the engine's
  * start value (`CONE_START`, `PLACES_START`, `PLACES_PRESSURE_START`, `PLACES_PUSH_START`, `PLACES_GIVE_GROUND_START`, restated in
@@ -49,8 +50,8 @@ export const DISTANCE_GRID_R: readonly number[] = Object.freeze([4, 5, 6, 7, 8, 
 export const DISTANCE_GRID_IDS: readonly string[] = Object.freeze(DISTANCE_GRID_R.map((r) => `V${String(r)}`));
 /** The pieces alone, at R = 8 (information, never graded). */
 export const DISTANCE_PIECE_IDS: readonly string[] = Object.freeze(["VC", "VP", "VQ"]);
-/** The fit arms: VF1 (F1's steps), VF2 (F2's confirming arm-set) and VF3 (F2's one more step). Not in the run list. */
-export const DISTANCE_FIT_IDS: readonly string[] = Object.freeze(["VF1", "VF2", "VF3"]);
+/** The fit arms: VF1 (F1's steps), VF2 (F2's confirming arm-set) and VF3 (F2's one more step) and VF4 (F2's re-fit at the winner, when the pick is not R = 8). Not in the run list. */
+export const DISTANCE_FIT_IDS: readonly string[] = Object.freeze(["VF1", "VF2", "VF3", "VF4"]);
 /** The run: the grid, then the pieces. */
 export const DISTANCE_RUN_IDS: readonly string[] = Object.freeze([...DISTANCE_GRID_IDS, ...DISTANCE_PIECE_IDS]);
 export const DISTANCE_ALL_IDS: readonly string[] = Object.freeze([...DISTANCE_RUN_IDS, ...DISTANCE_FIT_IDS]);
@@ -73,6 +74,7 @@ export const PIECES_OF: Readonly<Record<string, PieceSet>> = Object.freeze({
   VF1: "ALL",
   VF2: "ALL",
   VF3: "ALL",
+  VF4: "ALL",
 });
 
 /** The two fitted dials. Before the fits they are the engine's start values (a smoke and a fit step read those; a grid arm refuses them, see `fittedDials`). */

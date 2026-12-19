@@ -58,6 +58,7 @@ import "../metrics/index.js";
 import { openRealForTuning, type TuningRealInput } from "../metrics/realInput.js";
 import { getMetric } from "../metrics/registry.js";
 import { isInapplicable, pointEstimate, type MetricOutcome } from "../metrics/types.js";
+import { DISTANCE_RUN_IDS } from "./distanceArms.js";
 import { armRefusal, isRunIdOf, STEP5B_PASS1_IDS, STEP5B_PASS2_IDS, type ArmId, type ArmStep } from "./arms.js";
 import { BASE_ROW_IDS, FILED_PATH } from "./bands.js";
 import { constructById, M_IDS, NOBODY_OPEN_CLASSES, THROW_CLASSES, type MId, type ThrowClass } from "./constructs.js";
@@ -625,6 +626,10 @@ export interface Step5bArgs {
   readonly from?: string;
   readonly firstPass?: string;
   readonly freshBase?: "F0" | "H0W";
+  /** ADR-089 AM-23: the distance pass (`--distance`), its fits (`--fit F1|F2`) and F2's re-fit at the winner (`--refit`). */
+  readonly distance?: true;
+  readonly fit?: "F1" | "F2";
+  readonly refit?: true;
 }
 
 const STEP5B_RELOCATED_USAGE =
@@ -649,6 +654,7 @@ export function parseStep5bArgs(argv: readonly string[], cwd: string = process.c
   let from: string | undefined;
   let firstPass: string | undefined;
   let freshBase: "F0" | "H0W" | undefined;
+  let fit: "F1" | "F2" | undefined;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i] as string;
     const value = (): string => {
@@ -712,13 +718,51 @@ export function parseStep5bArgs(argv: readonly string[], cwd: string = process.c
         freshBase = v;
         break;
       }
+      case "--fit": {
+        const v = value();
+        if (v !== "F1" && v !== "F2") throw new SyntaxError(`--fit takes F1 or F2 (AM-23 fits); ${v} is not`);
+        fit = v;
+        break;
+      }
       case "--digests":
       case "--reselect":
+      case "--distance":
+      case "--refit":
         break;
       default:
         throw new SyntaxError(`unknown argument ${arg} (${STEP5B_RELOCATED_USAGE})`);
     }
   }
+  if (seen.includes("--distance")) {
+    if (seen.includes("--reselect") || freshBase !== undefined || pass !== undefined || from !== undefined || firstPass !== undefined) throw new SyntaxError("--distance (AM-23) takes no --pass, --reselect, --fresh-base, --from or --first-pass");
+    if (fit !== undefined) {
+      const others = [...new Set(seen.filter((f) => !["--distance", "--fit", "--refit", "--cache"].includes(f)))];
+      if (others.length > 0) throw new SyntaxError(`--fit plays one fit and takes only --cache and --refit (not ${others.join(", ")})`);
+    }
+    if (seen.includes("--refit") && fit !== "F2") throw new SyntaxError("--refit is F2's re-fit at the winner: --fit F2 --refit");
+    if (seen.includes("--digests")) {
+      const others = [...new Set(seen.filter((f) => !["--distance", "--digests", "--out"].includes(f)))];
+      if (others.length > 0) throw new SyntaxError(`--distance --digests plays the golden 50 a league (R-1); it takes --out (not ${others.join(", ")})`);
+      if (out === undefined) throw new SyntaxError("--digests writes its folds to --out <file>");
+      return { step: "5b", distance: true, digests: true, out };
+    }
+    if (arms !== undefined) {
+      for (const a of arms) if (!DISTANCE_RUN_IDS.includes(a)) throw new SyntaxError(`--arms: ${a} is not a distance arm (${DISTANCE_RUN_IDS.join(", ")})`);
+    }
+    return {
+      step: "5b",
+      distance: true,
+      ...(fit === undefined ? {} : { fit }),
+      ...(seen.includes("--refit") ? { refit: true as const } : {}),
+      ...(arms === undefined ? {} : { arms }),
+      ...(shard === undefined ? {} : { shard }),
+      ...(cache === undefined ? {} : { cache }),
+      ...(seedSet === undefined ? {} : { seedSet }),
+      ...(report === undefined ? {} : { report }),
+      ...(out === undefined ? {} : { out }),
+    };
+  }
+  if (fit !== undefined || seen.includes("--refit")) throw new SyntaxError("--fit and --refit belong to the distance pass (--distance)");
   if (arms !== undefined) {
     const names = pass === 2 ? STEP5B_PASS2_IDS : STEP5B_PASS1_IDS;
     for (const a of arms) if (!names.includes(a)) throw new SyntaxError(`--arms: ${a} is not an arm (step 5b's pass ${pass === 2 ? "2" : "1"}: ${pass === 2 ? "D1, F5, F0, H0W, H0, H7W to H15W, H0MW, J0, J0W, J0MW, JF, JFW, J2W, J2RW, J10W, J11W to J27W, JF4W to JF9W" : "N1 to N14, JF"})`);
@@ -1624,6 +1668,11 @@ export async function pocketCommand(argv: readonly string[]): Promise<void> {
     }
     if (args.step === "5b") {
       // The relocated 5b's harness (step5b.ts) is loaded only for 5b; its gate refuses while the L lift is not in.
+      if ((args as Step5bArgs).distance === true) {
+        const { distanceCommand } = await import("./step5bDistance.js");
+        await distanceCommand(args as Step5bArgs, log);
+        return;
+      }
       const { step5bCommand } = await import("./step5b.js");
       await step5bCommand(args as Step5bArgs, log);
       return;
