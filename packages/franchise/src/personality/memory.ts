@@ -1,0 +1,32 @@
+/**
+ * ADR-102 step 3: what the weekly mood step remembers between weeks beside each man's mood
+ * (`condition.morale`), kept in the steps' memory (`PlayerMemory.personality`), which a save keeps, so a
+ * stopped and carried-on or saved and loaded season gives the same moods and rooms. Plain data, keyed by
+ * id strings. Present only when the step runs (the switch on), so a save without it is unchanged.
+ */
+import type { PositionGroup } from "@ff/contracts";
+
+/** A coach's seat whose acceptance a unit reads (§6.3). */
+export type AcceptanceSeat = "HEAD_COACH" | "OC" | "DC" | "STC";
+
+export interface PersonalityMemory {
+  /** Each man's weekly moves since his last `MORALE_CHANGED` of the step, by player id (absent = 0). */
+  unreported: Record<string, number>;
+  /** Each man's role churn: moves of his spot, halving each week, by player id (absent = 0). */
+  churn: Record<string, number>;
+  /** Each team's last reading, by team id. */
+  rooms: Record<string, { room: number; groups: Partial<Record<PositionGroup, number>> }>;
+  /**
+   * Each man's team and head coach when last read, and the weeks left of the fade after a head coach he
+   * played under left (§5's loyalty), by player id.
+   */
+  ties: Record<string, { team: string; coach?: string; lost: number }>;
+  /** Each team's acceptance of the coach in each seat (-100 turned to 100 accepted), by team id then seat. */
+  acceptance: Record<string, Partial<Record<AcceptanceSeat, { coach: string; value: number }>>>;
+  /** Each coach's edge (1 to 99), drawn the first week the step reads him, by staff id. */
+  edge: Record<string, number>;
+}
+
+export function emptyPersonalityMemory(): PersonalityMemory {
+  return { unreported: {}, churn: {}, rooms: {}, ties: {}, acceptance: {}, edge: {} };
+}

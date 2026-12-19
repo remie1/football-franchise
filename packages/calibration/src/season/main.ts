@@ -87,6 +87,14 @@
  * moments, kept on the teams and in the steps' memory, so `--save` keeps it and `--load` carries on
  * with it. Off by default; off, the season is exactly today's.
  *
+ * Personality (ADR-102 step 3): `--personality`, with `--development` or `--injuries`, turns the players'
+ * personality on: each man's mood moves every week of the season by his needs (winning hides grievances, a
+ * long injury surfaces them), each team's locker room is read once a week (a `LOCKER_ROOM_READ` for the team
+ * and each position group, which the news desk reads for the locker-room storyline), each unit's acceptance
+ * of its coach moves, the carousel's roster fit reads the players' own sheets, and the stand-ins play the
+ * volatility `standin-personality` leaned. Kept in the steps' memory, so `--save` keeps it and `--load` carries
+ * on with it. Off by default; off, the season is exactly today's.
+ *
  * Officials (ADR-093 step 1): a new league's 17 crews are made from the world seed, and each week's
  * games are given theirs as the season reaches them. `--save` keeps the crews and each game's crew,
  * and `--load` carries on with them, each saved game keeping its crew (`officiatingFor`); a save from
@@ -128,6 +136,7 @@ function parse(argv: readonly string[]) {
   let development = false;
   let injuries = false;
   let mood = false;
+  let personality = false;
   let lineupHopes = true;
   let engineRules: string | undefined;
   const agingFlags: AgingFlags = {};
@@ -150,6 +159,7 @@ function parse(argv: readonly string[]) {
     else if (arg === "--development") development = true;
     else if (arg === "--injuries") injuries = true;
     else if (arg === "--mood") mood = true;
+    else if (arg === "--personality") personality = true;
     else if (arg === "--no-lineup-hopes") lineupHopes = false;
     else if (arg === "--engine-rules") engineRules = next();
     else if (arg === "--rosters") {
@@ -186,10 +196,12 @@ function parse(argv: readonly string[]) {
   if ((development || injuries) && rosters === "flat") throw new SyntaxError("--development and --injuries need squads; --rosters flat has none");
   if (mood && load !== undefined) throw new SyntaxError("--load carries on with the save's own mood; drop --mood");
   if (mood && !development && !injuries) throw new SyntaxError("--mood needs --development or --injuries (mood runs in the players' walk)");
+  if (personality && load !== undefined) throw new SyntaxError("--load carries on with the save's own personality; drop --personality");
+  if (personality && !development && !injuries) throw new SyntaxError("--personality needs --development or --injuries (the weekly mood runs in the players' walk)");
   if (!lineupHopes && load === undefined && !(development || injuries)) throw new SyntaxError("--no-lineup-hopes needs --development or --injuries (the coaches set depth charts only with the players' steps)");
   // ADR-087 §12.1 (AB3): the aging options; a save carries on under its own (`seasonAging` refuses the rest).
   const aging = seasonAging(agingFlags, { load: load !== undefined, development, injuries });
-  return { seed, season, callerVersion, out, stopAfter, save, load, switchCaller, rosters, teamStrengthSd, leagueFile, development, injuries, lineupHopes, mood, engineRules, aging };
+  return { seed, season, callerVersion, out, stopAfter, save, load, switchCaller, rosters, teamStrengthSd, leagueFile, development, injuries, lineupHopes, mood, personality, engineRules, aging };
 }
 
 function stopDay(text: string, season: number): CalendarStamp {
@@ -201,6 +213,9 @@ function stopDay(text: string, season: number): CalendarStamp {
 // A relative path is from the folder the command was typed in, not this package's, where pnpm runs
 // it; so `--out season.json` here and the news command's `--season season.json` agree.
 const fromCaller = (path: string) => resolve(process.env.INIT_CWD ?? process.cwd(), path);
+
+/** The steps whose events a save keeps (S1), each emitted again on its day when the season carries on. */
+const STEP_PREFIXES = ["players:", "staff:", "meeting:", "mood:", "personality:"] as const;
 
 /** Traits are a Set; JSON gets them as a list. */
 const listTraits = (_k: string, v: unknown): unknown => (v instanceof Set ? [...v] : v);
@@ -241,7 +256,11 @@ const switched = seasonPlayers({
   development: args.development, injuries: args.injuries, aging: args.aging,
 });
 // ADR-094 §9: the coaches' lineup choices run by default; `--no-lineup-hopes` turns them off (not kept in saves).
-const players = switched !== undefined && !args.lineupHopes ? { ...switched, lineupHopes: false } : switched;
+const hoped = switched !== undefined && !args.lineupHopes ? { ...switched, lineupHopes: false } : switched;
+// ADR-102 step 3: the players' personality, from the command line or, carrying on, from the save (its memory says it ran).
+const personality = loaded ? loaded.development?.people.playerMemory?.personality !== undefined : args.personality;
+const players = hoped !== undefined && personality ? { ...hoped, personality: true } : hoped;
+if (personality) console.log("Personality: weekly mood by each man's needs, the locker room read each week, the coaches' acceptance (ADR-102 step 3)");
 const agingName = players === undefined ? undefined : agingLabel(players);
 if (agingName !== undefined) {
   const rules = [
@@ -353,7 +372,7 @@ if (args.save) {
   const development = people ? {
     league: { ...league, teams: people.teams },
     development: {
-      events: (run.stepEvents ?? []).filter((e) => e.step.startsWith("players:") || e.step.startsWith("staff:") || e.step.startsWith("meeting:") || e.step.startsWith("mood:")).map((e) => e.envelope),
+      events: (run.stepEvents ?? []).filter((e) => STEP_PREFIXES.some((prefix) => e.step.startsWith(prefix))).map((e) => e.envelope),
       depthMemory: people.playerMemory ?? (() => { throw new Error("the players' steps left no memory to save"); })(),
     },
   } : { league };

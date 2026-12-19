@@ -1369,6 +1369,44 @@
       "punchy": [
         "After {count} seasons, the {team} and their coach go separate ways"
       ]
+    },
+    "LOCKER_ROOM": {
+      "straight": [
+        "Locker room tension in {teamCity}"
+      ],
+      "punchy": [
+        "Unrest in the {team} locker room"
+      ]
+    },
+    "LOCKER_ROOM.uneasy": {
+      "straight": [
+        "Grumbling grows in the {teamCity} locker room at {record}",
+        "Not everyone is happy in {teamCity} at {record}"
+      ],
+      "punchy": [
+        "Trouble brewing in the {team} locker room",
+        "{team} locker room getting restless at {record}"
+      ]
+    },
+    "LOCKER_ROOM.lost": {
+      "straight": [
+        "Has the {teamCity} head coach lost the locker room?",
+        "{teamCity} locker room splinters at {record}"
+      ],
+      "punchy": [
+        "Lost room in {teamCity}?",
+        "{team} players tuning out at {record}"
+      ]
+    },
+    "LOCKER_ROOM.mended": {
+      "straight": [
+        "{teamCity} locker room pulls back together",
+        "Calm returns to the {teamCity} locker room at {record}"
+      ],
+      "punchy": [
+        "{team} back on the same page",
+        "Peace in the {team} locker room"
+      ]
     }
   }
 }

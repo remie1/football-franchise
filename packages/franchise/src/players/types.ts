@@ -7,6 +7,7 @@
  * `steps.ts` runs them as day steps inside `runSeason`'s walk.
  */
 import type { MoodMemory } from "../mood/memory.js";
+import type { PersonalityMemory } from "../personality/memory.js";
 import type { AttrId, CalendarStamp, InjuryBand, PlayerId, Position, TeamId } from "@ff/contracts";
 
 /** The rating groups of ADR-087 §2.3: what moves each rating. */
@@ -188,6 +189,14 @@ export interface PlayerMemory {
    * kept here because this is the save's slot for the steps' memory. Absent until mood runs.
    */
   mood?: MoodMemory;
+  /**
+   * ADR-102 step 3: the weekly mood step's own memory (unreported moves, role churn, each team's last
+   * room reading and its coaches' acceptance, the coaches' edges), kept here because this is the save's
+   * slot for the steps' memory. Present only with the personality switch on (the step writes it on its
+   * first day), so a save without it is main's to the byte, and its presence tells a loaded season the
+   * switch was on.
+   */
+  personality?: PersonalityMemory;
   /**
    * ADR-097 step 1: each team's snap plan for the week (`snapPlan.ts`), by team id, replaced every
    * week. Kept only with `snapSharing`; absent otherwise, so a save at the defaults is main's to the

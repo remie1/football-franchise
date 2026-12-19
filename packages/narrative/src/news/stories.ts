@@ -120,4 +120,6 @@ export const STORY_FACTS: Readonly<Record<string, readonly string[]>> = {
   COACHING_TREE: [...ONE_TEAM, "opponent", "opponentCity", "opponentRecord"],
   BIG_SEASON: [...ONE_TEAM, "expected"],
   END_OF_AN_ERA: [...ONE_TEAM, "count"],
+  // ADR-102 step 3: the locker room, read from the weekly room reading (one headline at each change of stage or ending).
+  LOCKER_ROOM: ONE_TEAM,
 };

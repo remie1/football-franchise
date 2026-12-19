@@ -141,6 +141,13 @@ export interface PlayerSwitches extends AgingSwitches {
   readonly lineupHopes?: boolean;
   /** ADR-097 step 1: the players' steps work out each team's weekly snap plan and keep it in the memory. Nothing in the game reads it. Absent or false: none. */
   readonly snapSharing?: boolean;
+  /**
+   * ADR-102 step 3: the players' personality (franchise's `personality` steps: weekly mood, the locker room,
+   * the coaches' acceptance, and the sheets read by the carousel), with development or injuries on; the
+   * stand-ins then play the volatility `standin-personality` leaned (`StandInSwitches.personality`). Absent
+   * or false: none, and the run is as before.
+   */
+  readonly personality?: boolean;
 }
 
 /** The aging options of these switches, to hand on; empty at the defaults (so nothing new is passed). */
@@ -463,6 +470,7 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
   }
   if (input.resume !== undefined && !switched) throw new Error("runRealSeason: carrying on a season's people needs the players' switches");
   if (input.mood && !switched) throw new Error("runRealSeason: mood needs the players' switches (--development or --injuries)");
+  if (input.players?.personality === true && !switched) throw new Error("runRealSeason: personality needs the players' switches (--development or --injuries)");
   let league: League = base;
   let rated: GeneratedLeague | StandInLeague | undefined;
   if (rosters === "generated") {
@@ -528,6 +536,8 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
     },
     ...(input.resume ? { resumeEvents: input.resume.events, stepsDoneThrough: input.resume.through } : {}),
     ...(input.mood ? { mood: {} } : {}),
+    // ADR-102 step 3: the weekly mood and the locker room (and the sheets' other readers with them).
+    ...(input.players?.personality === true ? { personality: {} } : {}),
   });
   return { league, rated, run };
 }

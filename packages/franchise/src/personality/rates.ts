@@ -1,0 +1,129 @@
+/**
+ * ADR-102 §5 and §6 (build step 3): the sizes of the weekly mood step, the locker-room reading and the
+ * coaches' acceptance. Every number is CHOSEN (provenance NONE) and checked by §11's marks (step 6); none
+ * is fitted to a real count (no free table counts moods).
+ */
+import type { InjuryBand, PersonalityType, TeamDirection, TeamStance } from "@ff/contracts";
+
+/** The random stream a coach's edge is drawn from, forked by his id (`room.ts` `drawEdge`). */
+export const EDGE_STREAM = "franchise:personality:edge";
+
+/** §5: each man's weekly mood move. */
+export const WEEKLY_MOOD = {
+  /**
+   * Points of mood a week for each point of the needs' sum (each need's score, -1 to 1, times its
+   * stage-weighted weight, about 1), before volatility: × (`volatilityBase` + volatility / 100), as the
+   * depth chart's moves scale (`MORALE`).
+   */
+  rate: 5,
+  volatilityBase: 0.5,
+  /** Volatility read when a man has none. */
+  typicalVolatility: 50,
+  /** The share of his gap to his resting mood closed each week (a grievance whose cause is gone fades). */
+  pull: 0.2,
+  /** Every man's resting mood. */
+  rest: 0,
+  /** The winning score reads his team's last this-many games (regular season and playoffs), each win +1 and loss -1, over this. */
+  lastGames: 4,
+  /**
+   * Winning hides grievances: every negative score is cut by `perWin` × the winning score, between 0 and
+   * `most`, so three wins in four (and four) cut most of it and a .500 run or worse cuts nothing.
+   */
+  damper: { perWin: 1.5, most: 0.75 },
+  /** Playing time: the share of his side's snaps his standing expects is `base` + `perStanding` × standing; the score is `gain` × (his share − that). */
+  playingTime: { base: 0.25, perStanding: 0.7, gain: 2 },
+  /**
+   * Role clarity: each move of his spot (a depth-chart change naming him, or a battle he is in) adds 1 to
+   * his churn, which halves (`keep`) each week; the score is `steady` − `perChurn` × churn, at least -1
+   * (a steady role is no news: it adds nothing).
+   */
+  roleClarity: { keep: 0.5, steady: 0, perChurn: 0.5 },
+  /**
+   * Money (needs the contracts book): `gain` × (his place in his position's pay − his place in its talent),
+   * places 0 (least) to 1 (most), between -1 and `most`; a contract year (his deal's last season) weighs it
+   * `contractYear` times; a rookie deal in its first `rookieSeasons` seasons counts `rookie` of it.
+   */
+  money: { gain: 2, most: 0.5, contractYear: 1.5, rookie: 0.5, rookieSeasons: 2 },
+  /** Coaching style: the style match with his head coach and with his side's coordinator (each -0.4 to 0.4), averaged, over this. */
+  coachingStyle: { scale: 0.4 },
+  /**
+   * Loyalty: `base` + `perSeason` × his seasons here (at most `seasons`); a head coach he played under
+   * leaving takes `lostCoach` off at once, fading to nothing over `lostWeeks` weeks.
+   */
+  loyalty: { base: 0, perSeason: 0.05, seasons: 4, lostCoach: 0.8, lostWeeks: 8 },
+  /** The championship window: his team's stance (ADR-094) and course (ADR-081), added, between -1 and 1. */
+  window: {
+    stance: { BUY: 0.5, HOLD: 0, SELL: -0.6 } as Readonly<Record<TeamStance, number>>,
+    direction: { CONTEND: 0.25, RETOOL: 0, REBUILD: -0.5 } as Readonly<Record<TeamDirection, number>>,
+  },
+  /** Positional competition: a teammate at his position picked in this season's draft in the first `rounds` rounds. */
+  competition: { score: -0.6, rounds: 2 },
+  /** Spite: his team's game against a team that released or traded him (needs the contracts book). */
+  spite: { won: 1, tied: 0.25, lost: -0.5 },
+  /** The room: last week's team reading over 100, times this (small, so the loop cannot run away). */
+  room: 0.5,
+  /**
+   * An injury surfaces grievances: while he is out with an injury of these bands (four weeks or more) the
+   * winning damper is off for him, his reach into the room is `reach` of itself, and body control adds a
+   * weekly sour note, − body control / 100 × `sour`, at weight 1 (until the behaviors note's rehab plan).
+   */
+  injury: { bands: ["LONG", "MAJOR"] as readonly InjuryBand[], sour: 1, reach: 0.5 },
+  /** A man's weekly moves are reported (`MORALE_CHANGED`, the sum since his last) once they add to this much either way. */
+  report: 15,
+  /** Mood's range (contracts `PlayerCondition`) and its places. */
+  min: -100, max: 100, decimals: 2,
+} as const;
+
+/** §6.1 and §6.2: the weekly locker-room reading. */
+export const ROOM = {
+  /** Reach = 1 + leadership / 100 × standing × this (standing 0 to 1). */
+  reachPerStanding: 3,
+  /**
+   * Standing (§3): `starter` for a man in his position's first places on the depth chart, `tenure` × his
+   * seasons here over `seasons` (at most 1), `pay` for one of his team's `topPaid` best paid (needs the
+   * contracts book).
+   */
+  standing: { starter: 0.5, tenure: 0.3, seasons: 5, pay: 0.2, topPaid: 10 },
+  /** A leader: reach this or more (a starter in his fifth season among the team's best paid needs leadership 50). */
+  leader: 2.5,
+  /** His needs unmet: a leader whose mood is below `below` counts `weight` times. */
+  soured: { below: -30, weight: 2 },
+  /** A leader on a team that won `won` of its last four games, with his mood above `above`, counts `weight` times. */
+  lifted: { above: 30, won: 3, weight: 2 },
+  /**
+   * Two strong voices: among men of reach `voices` or more, moods `gap` or more apart split the room, which
+   * drops by `share` × (the gap − `from`), at most `most`.
+   */
+  split: { voices: 3, gap: 60, from: 40, share: 0.5, most: 40 },
+  /** A reading is kept to this many places. */
+  decimals: 1,
+} as const;
+
+/** §6.3: how fast a unit accepts its coach, or turns on him. */
+export const ACCEPTANCE = {
+  /**
+   * Each week, with the winning score r (-1 to 1, the mood step's): winning, `win` × (`edgeBase` + edge /
+   * 100) × r × (`steadyBase` − the unit's mean volatility / 100); losing, `lose` × (`edgeBase` + edge / 100)
+   * × r × (`volatileBase` + its mean volatility / 100). So a high-edge coach is accepted faster while his
+   * unit wins with steady men and turned on faster while it loses with volatile ones: a season of losing
+   * turns a unit on a coach of edge 90 with volatile men, and not one of edge 30 with steady men.
+   */
+  win: 3, lose: 4, edgeBase: 0.5, steadyBase: 1.5, volatileBase: 0.5,
+  /**
+   * While the team loses, the leaders whose type clashes with the head coach's (style match at most
+   * `clash`) pull the room against him: `push` × their share of the room's reach × how badly it loses (-r).
+   */
+  clash: -0.2, push: 10,
+  /** The share of the way back to 0 each week, the range, and a turned unit (at or below `turned`). */
+  pull: 0.1, limit: 100, turned: -50,
+  decimals: 1,
+} as const;
+
+/**
+ * ADR-102 P2: a coach's edge, drawn the first time the weekly step reads him (no coach carries one yet:
+ * `PERSONALITY_SKILLS` are drawn by no hiring step), around his type's mean, kept in the step's memory.
+ */
+export const EDGE = {
+  mean: { demanding: 65, fiery: 70, cerebral: 45, playersCoach: 30, quiet: 35 } as Readonly<Record<PersonalityType, number>>,
+  sd: 12, min: 1, max: 99,
+} as const;
