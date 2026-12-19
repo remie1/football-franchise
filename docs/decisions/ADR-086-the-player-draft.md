@@ -287,3 +287,35 @@ The draft-day trim to 90 now keeps every position at its roster shape. The cap t
 **Results (20 seasons, three seeds; `reports/draft-check.md`).** Round 1 now takes QB 9.9%, RB 5.4, WR 15.6, TE 3.5, OL 17.5, EDGE 14.9, IDL 8.6, LB 7.4, DB 17.4 (the three seeds' mean), against the NFL's 10.5, 4.0, 13.5, 2.5, 20.0, 14.6, 10.3, 7.2, 17.5. Before §15 the same walk gave TE 0.8, LB 2.5 and DB 23.6. How often each round's picks start, and waiver claims, are unchanged by §15. Both are well under the NFL on today's main, and were before this change.
 
 **Seen while fitting.** Under one trial set of values, a team drifted to 5 defensive backs and 5 left tackles and the game stopped: it could not field a dime package (`PersonnelUnavailableError`). The final values ran the 60 seasons above and 32 fitting seasons without it. Nothing yet stops a roster from drifting that way, since the cut-down keeps the best men up to each position's count but cannot keep men the team does not have. Left for its own fix.
+
+## 16. Every team can field a side with the players' switches off (2026-12-18)
+
+**Why.** §15 saw a team run out of defensive backs under a trial set of position values, and the game stopped (`PersonnelUnavailableError`, dime). The owner asked to start on it with the other follow-ups (2026-12-18 12:31Z, "Start on all of them").
+
+**What happened (traced: seed fit-b, the trial values, team T08).**
+1. After the draft in the spring of 2030, T08 had 61 men and was far over the coming season's cap. The cap's post-draft check (`complianceCheck` at `LEAGUE_YEAR_DAYS.postDraft`, top 51) cut it to 35. Its cut order keeps a position's last men only down to its starters (`STARTERS`: three corners, a free safety, a strong safety), so five defensive backs were left.
+2. By camp the roster was back to 51 and after cut-down at 53, the new men at other spots (five left tackles). The cap's fill the day after cut-down tops a position up to its wanted number only while the roster has room (`complianceCheck`'s second pass), and T08's was full, so nothing put the defensive backs back.
+3. With growth and injuries off nobody is hurt, so the players' week, whose emergency signings fill a side a team cannot field (ADR-087 §5.3), never runs. The 2030 season's first dime call found no sixth defensive back.
+
+**What changes.**
+- **The side check (franchise, `players/steps.ts`).** With both of the players' switches off, `playerSteps` now returns one step when the season runner brings its lineup rule (`unfilled`). On each week's last day, a team with a game next week that cannot field every personnel group signs a man, exactly as the players' week does with its switches on (`emergencySignings`: the practice squad first, then the street, by the coordinator's read, on a one-year minimum).
+- **It keeps the 53 (`holdRosterLimit`).** A team the signing puts over `rosterLimit` lets a man go, as a real team makes room: its weakest by the coordinator's read at its deepest spot (the most men beyond `WANTED`), never the man just signed and never one whose going leaves a side it cannot field. His deal ends as any cut's does (`release`). No waivers run here, so he goes to the street.
+- **The cap check (calibration, `capCheck.ts`)**, and so the draft check, passes its lineup rule with the switches off too. A team that can field a side is untouched, so a walk where no team runs short plays exactly as before. The season command with the switches off keeps no people (`runRealSeason`), so it is unchanged.
+
+**Results.**
+- The crash replayed (seed fit-b, the trial values, five seasons): before §16 the walk stopped in the 2030 season; with it, T08 signs a corner on the last day of the preseason, lets its fifth left tackle go, starts the season at 53 with six defensive backs, and the walk finishes.
+- A walk where every team can field a side plays as before. The step acts only on a day it signs a man, and its draws come from the day's seed, so a day it signs nobody leaves the walk untouched. Checked on the draft check's walk (seed `draft-check`): the same as main event for event over the first three seasons, the spring when three teams cut 22 to 26 men included, and no side-check signing in ten seasons.
+- How often the cap's post-draft day strips a team (the same 10-season walk, seed `draft-check`): 21 of 320 team-seasons cut anyone that day. In the walk's second spring (2028) three teams cut 22 to 26 men, and in its third (2029) one cut 18; after that, never more than 5.
+
+**A correction to §15's results.** Checking §16 showed that §15's report (`reports/draft-check.md` and `.json`) does not match the code it was committed with: main's walk, and §15's own commit's, make two waiver claims in the first spring, where the report has one. The same three seeds on main with §16 (20 seasons each) give round 1 QB 10.2%, RB 4.4, WR 15.9, TE 3.5, OL 17.9, EDGE 15.2, IDL 8.2, LB 7.2, DB 17.5, and starter seasons by round 52.5, 23.3, 11.1 and 4.8%, against §15's 52.3, 22.5, 11.5 and 4.9: within the seeds' noise of §15's table, the largest move RB's (5.4 to 4.4). The report is written again with the draft check's next change.
+
+**Left for the cap's own work.** The cut that started it is the cap's: a team coming out of the draft far enough over the cap to cut 26 men, and a cut order whose only floor is a position's starters. Real teams budget for their rookies and cut or rework a few deals. This section only makes sure such a team can still play.
+
+**Provenance.**
+| Claim | Source |
+|---|---|
+| T08's roster day by day, the cut of 26, the crash and the replay | COMPUTED: draft-check walk, seed fit-b, a trial set of §15's values, day watcher on T08, 2026-12-18 (harness scratch, not committed) |
+| The walk unchanged where every team can field a side | COMPUTED: cap-check walk, seed draft-check, every event of the first three seasons on main 6a3ba35 against the same with §16 (byte-identical), 2026-12-18 (harness scratch) |
+| The correction to §15's results | COMPUTED: the first season's events at §15's commit 296e5f9 and on main 6a3ba35 (two `WAIVER_CLAIMED`); `draft-check --seasons 20`, seeds draft-check, fit-x, fit-y, main 6a3ba35 with §16, 2026-12-18 |
+| Post-draft cuts by team and season; no side-check signing | COMPUTED: cap-check walk, 10 seasons, seed draft-check, event watcher, 2026-12-18 (harness scratch) |
+| The 53-man limit | REPORTED: the league's roster rules (`rosterLimit`, ADR-086 C3) |
