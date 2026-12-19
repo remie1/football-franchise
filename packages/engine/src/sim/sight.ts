@@ -226,7 +226,7 @@
  * The looks themselves, their bands and every other reader read the truth. With the guess at the truth
  * the book draws no `:feel` and builds no rule, and every reader reads as before.
  */
-import type { AttrId, ContactFrom, HorizontalZone, PlayerId, PlayerState, Rng, RollModifier, RushApproach } from "@ff/contracts";
+import type { AttrId, ContactFrom, HorizontalZone, PlayerId, PlayerState, Rng, RollModifier, RushApproach, SnapPicture } from "@ff/contracts";
 import { getAttr } from "@ff/contracts";
 import { ATTR, TRAIT } from "../attrs.js";
 import { POCKET_SENSE_KIND } from "../events.js";
@@ -262,7 +262,7 @@ import type {
 } from "../tunables.js";
 import type { DefensivePlayCall, RunSide, RushAlignment, RushMove } from "../types.js";
 import type { TickStatusInputs } from "./contactTick.js";
-import { coneOutcome, conePenalty } from "./cone.js";
+import { coneOutcome, conePenalty, sideOfSpot } from "./cone.js";
 import type { ConeRead, ConeTally } from "./cone.js";
 import { drawFeel, guessOrderKey, guessRuleOf, guessesWithin, mustActSetterByGuess, wholeTenths } from "./feel.js";
 import type { GuessDials, GuessRule } from "./feel.js";
@@ -1338,7 +1338,12 @@ export interface SightBookArgs {
    * `readNow` is where his eyes are at the moment a look is drawn: the play's read for the receiver at
    * the progression's pointer (`undefined` when he has none). The book reads it per look, never caches it.
    */
-  readonly cone?: { readonly tunables: ConeTunables; readonly readNow: () => ConeRead | undefined };
+  readonly cone?: {
+    readonly tunables: ConeTunables;
+    readonly readNow: () => ConeRead | undefined;
+    /** The play's snap picture: where every rusher lined up, the basis for a man whose threat carries no side (`sim/cone.ts`'s `sideOfSpot`). */
+    readonly snap: SnapPicture;
+  };
   readonly qb: PlayerState;
   readonly sightRng: Rng;
   /** The play's call as played (the look's context; never read by a look). */
@@ -1481,17 +1486,31 @@ export class SightBook implements SightView {
   }
 
   /**
-   * Piece C: the cone's penalty on a look at this man (0 with the cone off, with no read, or inside it).
-   * Reads his eyes now (`readNow`) only for an EDGE man looked at from the SIDE: no other look can be
-   * penalized, so none asks. The `free` line applies until blocked men get looks.
+   * Piece C: the side a man comes from for the cone: his threat's side when it carries one (a looper's is
+   * his partner's, `threatSideOf`), else the sign of where he lined up at the snap against the ball
+   * (`calls.snap.defense`); a man on the ball's x, or with no spot, has none (inside, counted).
    */
-  private conePenaltyOf(t: RushThreat, from: LookFrom): number {
+  private coneSideOf(rusher: PlayerId, threatSide: RunSide | undefined): RunSide | undefined {
+    const cone = this.args.cone;
+    if (threatSide !== undefined || cone === undefined) return threatSide;
+    const spot = cone.snap.defense.find((s) => String(s.player) === String(rusher));
+    return spot === undefined ? undefined : sideOfSpot(spot.x, cone.snap.ballX);
+  }
+
+  /**
+   * Piece C: the cone's penalty on a look at this man (0 with the cone off, with no read, or inside it).
+   * `man.blocked` picks the line: `free` for a man running at him, `blocked` for a man still in his block
+   * (the looks at blocked men are a later piece; nothing passes `blocked: true` yet). Reads his eyes now
+   * (`readNow`) only for an EDGE man looked at from the SIDE: no other look can be penalized, so none asks.
+   */
+  private conePenaltyOf(man: { readonly alignment: RushAlignment; readonly side: RunSide | undefined; readonly blocked: boolean }, from: LookFrom): number {
     const cone = this.args.cone;
     if (cone === undefined) return 0;
     this.coneTally.looks += 1;
-    if (from !== "SIDE" || t.alignment !== "EDGE") return 0;
-    const p = conePenalty(cone.tunables.free, getAttr(this.args.qb.attributes.values, ATTR.pocketFeel));
-    const out = coneOutcome(cone.readNow(), { from, alignment: t.alignment, side: t.side }, p);
+    if (from !== "SIDE" || man.alignment !== "EDGE") return 0;
+    const line = man.blocked ? cone.tunables.blocked : cone.tunables.free;
+    const p = conePenalty(line, getAttr(this.args.qb.attributes.values, ATTR.pocketFeel));
+    const out = coneOutcome(cone.readNow(), { from, alignment: man.alignment, side: man.side }, p);
     if (out.sideless) this.coneTally.sideless += 1;
     if (out.penalty > 0) this.coneTally.penalized += 1;
     return out.penalty;
@@ -1515,7 +1534,7 @@ export class SightBook implements SightView {
       return;
     }
     const from = this.fromOfThreat(t, s);
-    const conePenaltyNow = this.conePenaltyOf(t, from);
+    const conePenaltyNow = this.conePenaltyOf({ alignment: t.alignment, side: this.coneSideOf(t.rusher, t.side), blocked: false }, from);
     const look = drawLook({
       tunables: this.args.tunables,
       registration,

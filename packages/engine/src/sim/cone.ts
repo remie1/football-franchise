@@ -20,10 +20,11 @@
  * when |x - ballX| is at most `middleHalfWidthYards`, else LEFT (x below the ball) or RIGHT (above).
  *
  * WHO IS OUTSIDE THE CONE: only a SIDE look at an EDGE man (by the declared alignment and the look's
- * from-class; never a position label). Full penalty when his side (the threat's `side`, a looper's
- * partner's) is not a LEFT or RIGHT read's side; on a MIDDLE read, `Math.round(p / 2)` on each edge.
- * INTERIOR men, FRONT looks, BEHIND looks and a man whose threat carries no side get none (the last is
- * counted, `ConeTally`, so a test can say how often a real card leaves him sideless).
+ * from-class; never a position label). Full penalty when his side is not a LEFT or RIGHT read's side. His
+ * side is the threat's `side` when it carries one (a looper's is his partner's), else where he lined up at
+ * the snap (`sideOfSpot`, the cone doc's own basis: where every man stood; a man on the ball's x has none); on a MIDDLE read, `Math.round(p / 2)` on each edge.
+ * INTERIOR men, FRONT looks and BEHIND looks get none; a man with no side from either source is inside (counted,
+ * `ConeTally`, so a test can say how often it happens).
  *
  * THE PENALTY: `max(0, round(base - perPoint x pocketFeel))`, rounding half away from zero. `free` is
  * read for a man not blocked; `blocked` once blocked men get looks (a later piece; read nowhere yet).
@@ -48,6 +49,16 @@ export function conePenalty(line: ConeLine, pocketFeel: number): number {
 /** A man's penalty when he is outside the cone: the whole of it, or half on a MIDDLE read. */
 export function coneShare(read: ConeRead, p: number): number {
   return read === "MIDDLE" ? Math.round(p / 2) : p;
+}
+
+/**
+ * The side a rusher lined up on, from his snap x and the ball's (negative is the offense's left, so LEFT):
+ * `undefined` on the ball's own x, where he has no side and is inside. A spot is where he stood, not a
+ * position label.
+ */
+export function sideOfSpot(x: number, ballX: number): RunSide | undefined {
+  const across = x - ballX;
+  return across < 0 ? "LEFT" : across > 0 ? "RIGHT" : undefined;
 }
 
 /** The read's side from the receiver's snap x and the ball's x (negative is the offense's left). */

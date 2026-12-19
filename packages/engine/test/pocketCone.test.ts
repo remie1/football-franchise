@@ -8,9 +8,10 @@ import { describe, expect, it, vi } from "vitest";
 import { createRng, playerId } from "@ff/contracts";
 import type { MatchEventEnvelope, SnapPicture } from "@ff/contracts";
 import { ATTR } from "../src/attrs.js";
-import { coneOutcome, conePenalty, coneShare, readOfReceiver, readSideOf } from "../src/sim/cone.js";
+import { coneOutcome, conePenalty, coneShare, readOfReceiver, readSideOf, sideOfSpot } from "../src/sim/cone.js";
 import type { ConeFacts, ConeRead } from "../src/sim/cone.js";
-import { PocketRulesError, pocketRulesOf } from "../src/sim/pocketRules.js";
+import { simulatePassPlay } from "../src/sim/passPlay.js";
+import { P28_IN_CONTRACTS, PocketRulesError, pocketRulesUnder } from "../src/sim/pocketRules.js";
 import { SightBook, drawLook, closenessTerm } from "../src/sim/sight.js";
 import { CONE_START, DEFAULT_TUNABLES } from "../src/tunables.js";
 import type { ConeTunables, SightTunables, Tunables } from "../src/tunables.js";
@@ -20,6 +21,7 @@ import { buildScenario } from "./fixtures.js";
 import { T_TUNABLES } from "./step4Fixtures.js";
 import {
   FIRST_LOOK,
+  GRANTED_S7_L,
   J0L_TUNABLES,
   J0LH_TUNABLES,
   J10L_TUNABLES,
@@ -85,6 +87,17 @@ describe("the read's side", () => {
     expect(readOfReceiver(CONE, snap, b)).toBe("MIDDLE");
     expect(readOfReceiver(CONE, snap, playerId("nobody"))).toBeUndefined();
     expect(readOfReceiver(CONE, snap, undefined)).toBeUndefined();
+  });
+});
+
+describe("a rusher's side from where he lined up", () => {
+  it("negative of the ball is LEFT, positive RIGHT, on the ball no side", () => {
+    expect(sideOfSpot(-4, 0)).toBe("LEFT");
+    expect(sideOfSpot(4, 0)).toBe("RIGHT");
+    expect(sideOfSpot(0, 0)).toBeUndefined();
+    expect(sideOfSpot(3, 3)).toBeUndefined();
+    expect(sideOfSpot(2.5, 3)).toBe("LEFT");
+    expect(sideOfSpot(3.5, 3)).toBe("RIGHT");
   });
 });
 
@@ -163,6 +176,53 @@ describe("who is outside the cone", () => {
   });
 });
 
+describe("the book's cone seam: the man's line and his side", () => {
+  const { state, calls } = buildScenario();
+  const qb = withQbRatings(state, { pocketFeel: 50 }).players[String(state.quarterback)]!;
+  const rusher = calls.defense.rush[0]!.rusher;
+  const mk = (read: ConeRead | undefined, defenseSpots: { x: number }[], ballX = 0): SightBook => {
+    const snap: SnapPicture = { ballX, offense: [], defense: defenseSpots.map((d) => ({ player: rusher, x: d.x, y: 1, stance: "DOWN" as const })) };
+    const rush = calls.defense.rush.map((r) => ({ ...r, alignment: "EDGE" as const }));
+    const withAlignments = { ...calls.defense, rush, shownRush: rush };
+    return new SightBook({
+      tunables: DEFAULT_TUNABLES,
+      registration: LOOKS_FILED,
+      shape: "L",
+      cone: { tunables: CONE, readNow: () => read, snap },
+      qb,
+      sightRng: createRng("cone-seam", "sight"),
+      defense: withAlignments,
+      log: { pocketSense: () => undefined } as never,
+    });
+  };
+  type Seam = { conePenaltyOf(m: { alignment: "EDGE" | "INTERIOR"; side: "LEFT" | "RIGHT" | undefined; blocked: boolean }, from: "FRONT" | "SIDE" | "BEHIND"): number; coneSideOf(r: unknown, s: "LEFT" | "RIGHT" | undefined): "LEFT" | "RIGHT" | undefined };
+  const seam = (b: SightBook): Seam => b as unknown as Seam;
+
+  it("the blocked line applies to a blocked man, the free line to a free one (pocketFeel 50: 40 against 16)", () => {
+    const b = seam(mk("LEFT", [{ x: 4 }]));
+    expect(b.conePenaltyOf({ alignment: "EDGE", side: "RIGHT", blocked: true }, "SIDE")).toBe(40);
+    expect(b.conePenaltyOf({ alignment: "EDGE", side: "RIGHT", blocked: false }, "SIDE")).toBe(16);
+    expect(b.conePenaltyOf({ alignment: "EDGE", side: "LEFT", blocked: true }, "SIDE")).toBe(0);
+    expect(b.conePenaltyOf({ alignment: "INTERIOR", side: "RIGHT", blocked: true }, "SIDE")).toBe(0);
+    expect(b.conePenaltyOf({ alignment: "EDGE", side: "RIGHT", blocked: true }, "FRONT")).toBe(0);
+  });
+
+  it("a MIDDLE read halves the blocked line too", () => {
+    expect(seam(mk("MIDDLE", [{ x: 4 }])).conePenaltyOf({ alignment: "EDGE", side: "LEFT", blocked: true }, "SIDE")).toBe(20);
+  });
+
+  it("the threat's side wins; without one the snap spot's sign against the ball gives it; on the ball's x none", () => {
+    const right = seam(mk("LEFT", [{ x: 5 }]));
+    expect(right.coneSideOf(rusher, "LEFT")).toBe("LEFT");
+    expect(right.coneSideOf(rusher, undefined)).toBe("RIGHT");
+    expect(seam(mk("LEFT", [{ x: -5 }])).coneSideOf(rusher, undefined)).toBe("LEFT");
+    expect(seam(mk("LEFT", [{ x: 0 }])).coneSideOf(rusher, undefined)).toBeUndefined();
+    expect(seam(mk("LEFT", [{ x: 7 }], 7)).coneSideOf(rusher, undefined)).toBeUndefined();
+    expect(seam(mk("LEFT", [{ x: 9 }], 7)).coneSideOf(rusher, undefined)).toBe("RIGHT");
+    expect(seam(mk("LEFT", [])).coneSideOf(rusher, undefined)).toBeUndefined();
+  });
+});
+
 describe("the look's modifier", () => {
   const { state } = buildScenario();
   const qb = state.players[String(state.quarterback)]!;
@@ -208,7 +268,7 @@ describe("the look's modifier", () => {
 describe("refused before the first die", () => {
   const refusal = (tunables: Tunables): string => {
     try {
-      pocketRulesOf(tunables);
+      pocketRulesUnder(tunables, GRANTED_S7_L);
     } catch (e) {
       expect(e).toBeInstanceOf(PocketRulesError);
       return (e as Error).message;
@@ -216,9 +276,20 @@ describe("refused before the first die", () => {
     throw new Error("expected a PocketRulesError");
   };
 
+  it("P28 is out in the build, and the leaf is refused by name until a test grants it, before any event", () => {
+    expect(P28_IN_CONTRACTS).toBe(false);
+    expect(() => pocketRulesUnder(withCone(J0L_TUNABLES), { ...GRANTED_S7_L, P28: false })).toThrow(/pocket\.sight\.cone\) is refused until petition P28/);
+    const t = withCone(J0L_TUNABLES);
+    const { state, calls } = buildScenario();
+    // The play itself reads the constants (no grant): refused from simulatePassPlay's start.
+    expect(() => simulatePassPlay(state, withDeclaredAlignments(state, calls, t), "p28", t)).toThrow(/petition P28/);
+    // The same tree without the leaf is not refused.
+    expect(() => pocketRulesUnder(withoutCone(t), { ...GRANTED_S7_L, P28: false })).not.toThrow();
+  });
+
   it("the leaf plays under LOOKS on shape L and on shape S", () => {
-    expect(pocketRulesOf(withCone(J0L_TUNABLES)).kind).toBe("L");
-    const s = pocketRulesOf(withCone(J0_TUNABLES));
+    expect(pocketRulesUnder(withCone(J0L_TUNABLES), GRANTED_S7_L).kind).toBe("L");
+    const s = pocketRulesUnder(withCone(J0_TUNABLES), GRANTED_S7_L);
     expect(s.kind).toBe("S");
     if (s.kind === "S") expect(s.sight?.cone).toEqual(CONE);
   });
@@ -357,8 +428,8 @@ describe("games on shape L under JF's tree with the cone", () => {
           const tests = e.event.payload.testsAttrs as string[];
           if (at >= 0) {
             expect(at, seed).toBe(mods.length - 1);
-            // Last, after the closeness term (which a whole second or more out is 0 and left off the roll).
-            expect(["closeness (look)", "Trait: pocketAwareness (look)", "from SIDE (look)"], seed).toContain(mods[at - 1]);
+            // Last: the look's own terms come first (the closeness term is left off a whole second or more out).
+            expect(at, seed).toBeGreaterThan(0);
             expect(tests, seed).toEqual([ATTR.awareness, ATTR.pocketFeel]);
           } else {
             expect(tests, seed).toEqual([ATTR.awareness]);

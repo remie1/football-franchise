@@ -768,6 +768,7 @@ export function simulatePassPlayWith(
             : {
                 cone: {
                   tunables: coneRules,
+                  snap: conePicture as NonNullable<typeof conePicture>,
                   // Piece C (`sim/cone.ts`'s header): the receiver at the progression's pointer, as the last tick's reads left it.
                   readNow: () => readOfReceiver(coneRules, conePicture as NonNullable<typeof conePicture>, readOrder.length === 0 ? undefined : readOrder[readPointer % readOrder.length]),
                 },

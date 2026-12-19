@@ -452,6 +452,20 @@ export const P21R_IN_CONTRACTS = true;
 export const STEP7_ON_L_BUILT = true;
 
 /**
+ * ADR-089 distance build (`docs/.../distance/petitions.md`): three contract petitions, each a flag, all false
+ * until the owner's typed yes lands the text in contracts and the lift commit turns the flag true. A test grants
+ * one through `pocketRulesUnder`'s petitions (`ContractPetitions.P26/P27/P28`), as step 7's were granted.
+ *  - P26: `QbDecisionChoice` gains `"GIVE_GROUND"`; gates `pocket.places.giveGround`.
+ *  - P27: the `POCKET_PLACES` event; gates the frames only (the places play without frames while it is false).
+ *  - P28 (doc only): the cone's, the felt looks', the status's on shape L and the push's words; gates
+ *    `pocket.sight.cone`, `pocket.places.pressure` and `pocket.places.push`.
+ * There is no P3r flag: the push's words are P28's fourth item.
+ */
+export const P26_IN_CONTRACTS = false;
+export const P27_IN_CONTRACTS = false;
+export const P28_IN_CONTRACTS = false;
+
+/**
  * Which petitions are lifted: the constants above, or a test's own set. P6, P7 and P8 may be
  * left out, and then read as their constants (so a test that gives only P5 and P17 sees the build's
  * step-4 gate); so may step 6's P9 to P12, P20 and P21, and step 7's P13, P14, P15 and P22 to P24,
@@ -479,6 +493,10 @@ export interface ContractPetitions {
   readonly P21r?: boolean;
   /** ADR-089 step 7 on shape L: reads as `STEP7_ON_L_BUILT` when left out (a test grants it here). */
   readonly STEP7_ON_L?: boolean;
+  /** The distance build's three (false in the build until each lands); a test grants one here. */
+  readonly P26?: boolean;
+  readonly P27?: boolean;
+  readonly P28?: boolean;
 }
 
 const IN_CONTRACTS: ContractPetitions = Object.freeze({
@@ -1854,6 +1872,9 @@ export function step7Gate(
       "P21r",
       "a live man the one roll has not registered is unseen at his hit, which QB_HIT.seen's doc with P21 allows only under sight by looks",
     );
+  }
+  if (sight?.cone !== undefined && !(petitions.P28 ?? P28_IN_CONTRACTS)) {
+    refuse("the vision cone (pocket.sight.cone)", "P28", "a look's pocket_sense CHECK carries the cone's modifier and pocketFeel in testsAttrs, which the kind's doc names only with P28");
   }
   if (sight?.alarm !== undefined && !p13) {
     refuse("the alarm (pocket.sight.alarm)", "P13", "its pick is a pocket_movement CHECK on :alarm, a label P13's roll accounting writes");
