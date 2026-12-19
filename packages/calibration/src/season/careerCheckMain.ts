@@ -5,7 +5,7 @@
  *   `[--no-healing-by-age] [--per-contact <n>]` (AB6: the spot path's tuning switches, AB9-T6 and T5; they join the rules' label)
  *   `[--durability-per-point <x>]` (the AB9 refit's step S3: the durability slope, the level held; it joins the rules' label too)
  *   `[--keep-injury-record]` (the AB9 refit's injury record, O and E by season, kept in the walk's memory; it joins the rules' label too)
- *   `[--retirement unsigned|choice] [--free-agents-retire] [--let-go-stop] [--hurt-retire] [--ability-rules]`
+ *   `[--retirement unsigned|choice] [--free-agents-retire] [--let-go-stop] [--hurt-retire] [--deal-rates] [--ability-rules]`
  *   and with the cap check's money and market flags, by the cap check's names (`moneyFlags.ts`):
  *   `[--money-rules] [--market-prices calendar|offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons]`
  *   `[--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price]`
