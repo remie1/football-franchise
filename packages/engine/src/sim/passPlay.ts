@@ -79,7 +79,7 @@ import type { RushPlan } from "./preSnap.js";
 import { assertSnapPictureFor, timeFreeRunners } from "./freeRunTiming.js";
 import { readOfReceiver } from "./cone.js";
 import { freeRunRatingsOf } from "../resolve/freeRun.js";
-import { PlacesBook, PlacesError, engagedManOf, pileReached, pushStepYards } from "./places.js";
+import { PlacesBook, PlacesError, engagedManOf, feltSecondsOf, pileReached, pushStepYards } from "./places.js";
 import type { EngagedMan, RunnerSpec } from "./places.js";
 import { PocketRulesError, pocketRulesOf, pocketRulesUnder } from "./pocketRules.js";
 import { bumpFor, cleanExpiry, d23Pool, floorSecondsOf, isScreen, mustDecideNow, resetAfterMove, resolveCleanPick } from "./cleanPocket.js";
@@ -792,6 +792,15 @@ export function simulatePassPlayWith(
           log,
         });
   if (guessDials !== undefined && sightBook?.guess === undefined) throw new Error("@ff/engine: his guess with no book to draw it (step-7 plan §2.12: it plays under the looks)");
+  /**
+   * ADR-089 distance build (D3; P28b): pressure by distance, when the places carry it (`pocketRulesUnder` refuses it
+   * without the registration LOOKS and the cone). A man still in his block is looked for at the top of each tick, and
+   * the status and must act read the men he has felt.
+   */
+  const pressureRules = placesRules?.pressure;
+  if (pressureRules !== undefined && (sightBook === undefined || looks === undefined)) {
+    throw new PocketRulesError("pocket.places.pressure without the registration LOOKS: a man in his block is looked for like any other");
+  }
   /** 2.12: how the readers read his guess on this play; `undefined` without the guess, so every reader reads the truth. */
   const guessRule = sightBook?.guess;
   /**
@@ -1386,7 +1395,13 @@ export function simulatePassPlayWith(
     const men: EngagedMan[] = [];
     for (const m of matchups) {
       if (m.threat !== undefined || (m.blocker === undefined && m.late === undefined)) continue;
-      men.push(engagedManOf({ rusher: m.rusher.bio.id, alignment: m.alignment, side: m.side, place: places.pilePlace(pileXOf(m), tick, m.rusher.bio.id), qb: q }));
+      const place = places.pilePlace(pileXOf(m), tick, m.rusher.bio.id);
+      // D3a: the seconds he is felt at, under pressure by distance only.
+      const feltSeconds =
+        pressureRules === undefined || rules.kind !== "L" || rules.freeRun === undefined
+          ? undefined
+          : feltSecondsOf(rules.freeRun, freeRunRatingsOf(m.rusher), Math.hypot(place.x - q.x, place.y - q.y), pressureRules.feltExtraYards);
+      men.push(engagedManOf({ rusher: m.rusher.bio.id, alignment: m.alignment, side: m.side, place, qb: q, ...(feltSeconds === undefined ? {} : { feltSeconds }) }));
     }
     return men;
   };
@@ -2139,7 +2154,20 @@ export function simulatePassPlayWith(
     // threat list is built (empty while he scrambles, so no look then).
     if (sightBook !== undefined) sightBook.topOfTickLooks(tick, threats);
     // ADR-089 distance build (D2b): the men still in their blocks this tick, rebuilt each tick (never a threat).
-    if (places !== undefined) places.setEngaged(scramble === undefined ? engagedNow() : []);
+    // D3a: under pressure by distance each unregistered one gets his felt look after the free men's, and the list
+    // then carries who has been felt (registered by any look, which stays through a won rep).
+    if (places !== undefined) {
+      const engaged = scramble === undefined ? engagedNow() : [];
+      if (pressureRules !== undefined && sightBook !== undefined) {
+        sightBook.feltLooks(
+          tick,
+          engaged.map((e) => ({ rusher: e.rusher, alignment: e.alignment, side: e.side, feltSeconds: e.feltSeconds as number })),
+        );
+        places.setEngaged(engaged.map((e) => (sightBook.sees(e.rusher) ? { ...e, felt: true } : e)));
+      } else {
+        places.setEngaged(engaged);
+      }
+    }
     /** ADR-089 step 4: the arrival contest ran on this tick (CONTEST_BEFORE_THROW's site). */
     let contestedThisTick = false;
 

@@ -23,7 +23,7 @@
  * brought to the quarterback by contact (`pinArrival`) is on him and holds from there, whatever the quarterback does.
  */
 import type { PlayerId, SnapPicture } from "@ff/contracts";
-import { distanceAfter, roundFreeRunEta } from "../resolve/freeRun.js";
+import { distanceAfter, roundFreeRunEta, topSpeed } from "../resolve/freeRun.js";
 import type { FreeRunRatings } from "../resolve/freeRun.js";
 import type { FreeRunTunables, PileTunables, PlacesPushTunables, PlacesTunables, QbPlaceTunables } from "../tunables.js";
 
@@ -417,11 +417,40 @@ export interface EngagedMan {
   readonly distanceYards: number;
   /** Whether the quarterback has felt him (a felt look registered him): false until pressure by distance. */
   readonly felt: boolean;
+  /**
+   * D3a (pressure by distance only): the seconds he is felt at, `(distance + feltExtraYards) / his top speed` to the
+   * tenth (`feltSecondsOf`); absent without that leaf.
+   */
+  readonly feltSeconds?: number;
 }
 
-/** One engaged man's entry for a tick: the pile `place` against the quarterback's `qb`. */
-export function engagedManOf(a: { rusher: PlayerId; alignment: "EDGE" | "INTERIOR"; side: "LEFT" | "RIGHT" | undefined; place: Place; qb: Place }): EngagedMan {
-  return { rusher: a.rusher, alignment: a.alignment, side: a.side, place: a.place, distanceYards: Math.hypot(a.place.x - a.qb.x, a.place.y - a.qb.y), felt: false };
+/**
+ * D3a (engine-design.md 3.1): the seconds a man still in his block is felt at: his straight-line distance to the
+ * quarterback plus the rules' extra yards (MEASURED: a blocked rusher reads like a free one about 2 yards farther),
+ * over his top speed (`topSpeed`, the free-run clock's own), rounded to the tenth once. Never the quarterback's guess.
+ */
+export function feltSecondsOf(freeRun: FreeRunTunables, ratings: FreeRunRatings, distanceYards: number, extraYards: number): number {
+  return tenth((distanceYards + extraYards) / topSpeed(freeRun, ratings));
+}
+
+/** One engaged man's entry for a tick: the pile `place` against the quarterback's `qb` (`feltSeconds` under pressure by distance). */
+export function engagedManOf(a: {
+  rusher: PlayerId;
+  alignment: "EDGE" | "INTERIOR";
+  side: "LEFT" | "RIGHT" | undefined;
+  place: Place;
+  qb: Place;
+  feltSeconds?: number;
+}): EngagedMan {
+  return {
+    rusher: a.rusher,
+    alignment: a.alignment,
+    side: a.side,
+    place: a.place,
+    distanceYards: Math.hypot(a.place.x - a.qb.x, a.place.y - a.qb.y),
+    felt: false,
+    ...(a.feltSeconds === undefined ? {} : { feltSeconds: a.feltSeconds }),
+  };
 }
 
 /** The rounding every number on a frame carries: a tenth, so a stream hashes byte-stable. */
@@ -429,16 +458,21 @@ export function tenth(x: number): number {
   return Number(x.toFixed(1));
 }
 
-/** One rusher on a frame (P27's `PocketPlace`, without the felt fields until D3). */
+/**
+ * One rusher on a frame (P27's `PocketPlace`): `feltSeconds` and `felt` are both there or both absent, and there only
+ * under pressure by distance (P28b).
+ */
 export interface FramePlace {
   readonly rusher: PlayerId;
   readonly state: "ENGAGED" | "FREE" | "ARRIVED";
   readonly x: number;
   readonly y: number;
   readonly distanceYards: number;
+  readonly feltSeconds?: number;
+  readonly felt?: boolean;
 }
 
-/** The data of one `POCKET_PLACES` frame (P27's payload shape), built, never written while P27 is out. */
+/** The data of one `POCKET_PLACES` frame (P27's payload shape), built, never written while contracts lacks the event. */
 export interface PlacesFrame {
   readonly seconds: number;
   readonly qb: Place;
@@ -446,11 +480,18 @@ export interface PlacesFrame {
 }
 
 /**
- * Builds one frame's data: the quarterback's place and each rusher's, in the order given (card order), every
- * number to the tenth, each rusher's distance the straight line to the quarterback. Pure. No event is written
- * from it yet: the event waits on contracts petition P27.
+ * Builds one frame's data as P27's final text has it: the quarterback's place and each rusher's, in the order given
+ * (card order), `state` ENGAGED, FREE or ARRIVED, every number rounded once to the tenth at the write from the
+ * unrounded places (`distanceYards` is the straight line between the unrounded places, never recomputed from the
+ * rounded x and y). `felt` (the seconds he is felt at, and whether a look has registered him) is passed only under
+ * pressure by distance, and then both fields are written or neither. Pure. No event is written from it: the event
+ * waits on the contracts edit.
  */
-export function buildFrame(seconds: number, qb: Place, rushers: readonly { rusher: PlayerId; state: FramePlace["state"]; place: Place }[]): PlacesFrame {
+export function buildFrame(
+  seconds: number,
+  qb: Place,
+  rushers: readonly { rusher: PlayerId; state: FramePlace["state"]; place: Place; felt?: { readonly seconds: number; readonly registered: boolean } }[],
+): PlacesFrame {
   return {
     seconds: tenth(seconds),
     qb: { x: tenth(qb.x), y: tenth(qb.y) },
@@ -460,6 +501,7 @@ export function buildFrame(seconds: number, qb: Place, rushers: readonly { rushe
       x: tenth(r.place.x),
       y: tenth(r.place.y),
       distanceYards: tenth(Math.hypot(r.place.x - qb.x, r.place.y - qb.y)),
+      ...(r.felt === undefined ? {} : { feltSeconds: tenth(r.felt.seconds), felt: r.felt.registered }),
     })),
   };
 }

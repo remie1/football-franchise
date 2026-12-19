@@ -335,8 +335,8 @@ export function assertStep7Built(sight: SightTunables | undefined, feel: FeelTun
 
 /** Where a look sees him come from: §4.0's from-class, or BEHIND for a man who came round behind him. */
 export type LookFrom = "FRONT" | "SIDE" | "BEHIND";
-/** The two labels a look is drawn on. */
-export type LookLabel = "sense" | "return";
+/** The labels a look is drawn on; `felt` is a look at a man still in his block (ADR-089 distance build, P28b). */
+export type LookLabel = "sense" | "return" | "felt";
 
 /** EARLY is "more than 0.5 s left" (AM-4): r10 above 5. A whole number of tenths, CHOSEN with the rule. */
 export const LATE_WITHIN_TENTHS = 5;
@@ -707,7 +707,7 @@ export function mustActSetter<T extends ArrivalClock>(tunables: Tunables, regist
 // --- 2.3, the alarm ---------------------------------------------------------------------------------
 
 /** 2.3: the seam that registered a man, which sets his alarm's moment (AM-4's alarm). */
-export type RegisteredBy = "SNAP" | "BEAT" | "TICK" | "PUSH" | "RETURN";
+export type RegisteredBy = "SNAP" | "BEAT" | "TICK" | "PUSH" | "RETURN" | "FELT";
 
 /** 2.3: the clock an alarm's moment reads (`tunables.clock`). */
 export interface AlarmClock {
@@ -732,6 +732,8 @@ export function alarmMomentOf(by: RegisteredBy, tick: number, clock: AlarmClock)
     case "TICK":
       return tick;
     case "RETURN":
+    case "FELT":
+      // A look at a man still in his block (ADR-089 distance build, P28b) sets no alarm: he is no threat yet.
       return undefined;
   }
 }
@@ -1287,6 +1289,8 @@ interface RusherSight {
   registeredTick: number | undefined;
   looks: number;
   lastLookTick: number | undefined;
+  /** ADR-089 distance build (P28b): the tick of his last `:felt` look, its own guard (a `:sense` look on the same tick is another die). */
+  lastFeltTick: number | undefined;
   /** He came round behind him: every later look carries the BEHIND term. */
   behind: boolean;
   /** 2.3: his alarm, once one is set (none for a man registered LATE, after a return, or outside `men`). */
@@ -1308,6 +1312,16 @@ interface RusherSight {
   alarmWithinTenths: number | undefined;
   /** 2.12: his miss E for this man, drawn once at his first registration under the guess (`sim/feel.ts`); `undefined` before, and always without the guess. */
   miss: number | undefined;
+}
+
+/** A man still in his block, as a felt look reads him (ADR-089 distance build, D3a). */
+export interface FeltLookMan {
+  readonly rusher: PlayerId;
+  readonly alignment: RushAlignment;
+  /** His card side (`undefined` where the card states none; the cone then reads where he lined up). */
+  readonly side: RunSide | undefined;
+  /** The seconds he is felt at, to the tenth. */
+  readonly feltSeconds: number;
 }
 
 /** What the book is built from, once a play. */
@@ -1409,6 +1423,7 @@ export class SightBook implements SightView {
         registeredTick: undefined,
         looks: 0,
         lastLookTick: undefined,
+        lastFeltTick: undefined,
         behind: false,
         alarm: undefined,
         alarmAt: undefined,
@@ -1552,6 +1567,48 @@ export class SightBook implements SightView {
     s.lastLookTick = tick;
     this.args.log.pocketSense(look.check);
     if (look.registers) this.register(s, look.check.band === "EARLY" ? "EARLY" : "LATE", tick, by, look.check.roll.rngLabel);
+  }
+
+  /**
+   * ADR-089 distance build (D3a; P28b): THE FELT LOOKS. At the top of each tick, one look at each man still in his
+   * block whom he has not registered, on `sight/t<tick>/<rusherId>:felt`: today's look (`drawLook`), its closeness
+   * read from the time he is felt at (`feltSeconds`, his distance plus the rules' extra yards over his top speed) in
+   * place of the time left, its from term by his alignment as a free man's would be (FRONT for an interior man, SIDE
+   * for an edge man), and, outside the cone, the blocked-man line of the cone's penalty. The band is EARLY or LATE
+   * by that felt time and MISSED when the look does not register him; no `rollRef`. A man registered stays
+   * registered, his winning the rep included (`noteCreation` draws him no beat look). Nearest felt time first, then
+   * the rusher's id (the event order only: each die has its own label). Under the registration LOOKS only; a registered
+   * man's `:feel` miss is drawn at the registering look (`register`, naming this look's CHECK), as every man's is.
+   */
+  feltLooks(tick: number, men: readonly FeltLookMan[]): void {
+    const registration = this.args.registration;
+    if (registration?.kind !== "LOOKS") throw new Error("@ff/engine: a felt look outside the registration LOOKS (pocket.sight.registration)");
+    const due = men.filter((m) => !this.isRegistered(m.rusher));
+    due.sort((a, b) => remainingTenths(a.feltSeconds, 0) - remainingTenths(b.feltSeconds, 0) || String(a.rusher).localeCompare(String(b.rusher)));
+    for (const m of due) {
+      const s = this.man(m.rusher);
+      if (s.lastFeltTick !== undefined && Math.abs(s.lastFeltTick - tick) < TICK_EPSILON) continue;
+      this.assertDeclared(m.rusher);
+      const from: LookFrom = fromOf("FREE", m.alignment);
+      const conePenaltyNow = this.conePenaltyOf({ alignment: m.alignment, side: this.coneSideOf(m.rusher, m.side), blocked: true }, from);
+      const look = drawLook({
+        tunables: this.args.tunables,
+        registration,
+        qb: this.args.qb,
+        rusher: m.rusher,
+        from,
+        ...(conePenaltyNow > 0 ? { conePenalty: conePenaltyNow } : {}),
+        tick,
+        etaTick: Number((tick + m.feltSeconds).toFixed(1)),
+        label: "felt",
+        sightRng: this.args.sightRng,
+        defense: this.args.defense,
+      });
+      s.looks += 1;
+      s.lastFeltTick = tick;
+      this.args.log.pocketSense(look.check);
+      if (look.registers) this.register(s, look.check.band === "EARLY" ? "EARLY" : "LATE", tick, "FELT", look.check.roll.rngLabel);
+    }
   }
 
   /**

@@ -1437,7 +1437,7 @@ function checkPlaces(
     positive(giveGround.giveGroundYards, `${label}.giveGround.giveGroundYards`);
     checkAppeal(giveGround.appeal, `${label}.giveGround.appeal`);
   }
-  for (const [leaf, there] of [["pressure", pressure], ["giveGround", giveGround]] as const) {
+  for (const [leaf, there] of [["giveGround", giveGround]] as const) {
     if (there !== undefined) {
       throw new PocketRulesError(`${label}.${leaf} is not built yet in this engine (the distance build lands D3, D4 and D5 after the places); it is refused, never played as if it were off`);
     }
