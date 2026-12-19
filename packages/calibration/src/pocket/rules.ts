@@ -375,7 +375,7 @@ export interface PocketStep6Overlay {
  * his guess, his feel for the tackle box, the hemmed-in pick and the grounding answer).
  */
 export interface PocketStep7Overlay {
-  readonly pocket?: Pick<Tunables["pocket"], "sight" | "feel">;
+  readonly pocket?: Pick<Tunables["pocket"], "sight" | "feel" | "places">;
 }
 
 export type PocketOverlay = Pick<Tunables["passRush"], "beatClock" | "repClock" | "approach"> & PocketStep3Overlay & PocketStep4Overlay & PocketStep5Overlay & PocketStep6Overlay & PocketStep7Overlay;
@@ -389,7 +389,9 @@ const OVERLAY_PICKUP_KEYS = Object.freeze(["freeRun", "lateBlock"] as const sati
 const _everyPickupKeyListed: readonly (typeof OVERLAY_PICKUP_KEYS)[number][] = [] as readonly (keyof NonNullable<PocketStep3Overlay["blitzPickup"]>)[];
 void _everyPickupKeyListed;
 const OVERLAY_POCKET_KEYS = Object.freeze(["climbLane", "contact", "cleanPocket", "outs", "sight", "feel"] as const satisfies readonly (keyof NonNullable<PocketOverlay["pocket"]>)[]);
-const _everyPocketKeyListed: readonly (typeof OVERLAY_POCKET_KEYS)[number][] = [] as readonly (keyof NonNullable<PocketOverlay["pocket"]>)[];
+/** The distance build's block (AM-23), beside the others and not among them: the refusal that lists the others keeps its words. */
+const OVERLAY_DISTANCE_KEY = "places" as const satisfies keyof NonNullable<PocketOverlay["pocket"]>;
+const _everyPocketKeyListed: readonly ((typeof OVERLAY_POCKET_KEYS)[number] | typeof OVERLAY_DISTANCE_KEY)[] = [] as readonly (keyof NonNullable<PocketOverlay["pocket"]>)[];
 void _everyPocketKeyListed;
 /** The step-4 key under the overlay's `throwExec`. */
 const OVERLAY_THROW_EXEC_KEYS = Object.freeze(["motion"] as const satisfies readonly (keyof NonNullable<PocketStep4Overlay["throwExec"]>)[]);
@@ -576,6 +578,8 @@ export const OUTS_DEADLINE_PICK = Object.freeze({ runMargin: 1 } as const satisf
 
 /** What the outs block is called in a refusal, in the engine's words. */
 const OUTS_BLOCK = "the outs block (pocket.outs)";
+/** What the places block is called in a refusal, in the engine's words (ADR-089 distance build). */
+const PLACES_BLOCK = "the places block (pocket.places)";
 
 /**
  * ADR-089 step 7's blocks (step-7 plan §1.2), typed from the engine's own `Tunables` (no new engine
@@ -585,6 +589,12 @@ const OUTS_BLOCK = "the outs block (pocket.outs)";
  */
 export type PocketSight = NonNullable<Tunables["pocket"]["sight"]>;
 export type PocketFeel = NonNullable<Tunables["pocket"]["feel"]>;
+/** ADR-089 distance build: the vision cone (a leaf of the sight block) and the places (`pocket.places`), typed through `Tunables` as the others are. */
+export type SightCone = NonNullable<PocketSight["cone"]>;
+export type PocketPlaces = NonNullable<Tunables["pocket"]["places"]>;
+export type PlacesPressure = NonNullable<PocketPlaces["pressure"]>;
+export type PlacesPush = NonNullable<PocketPlaces["push"]>;
+export type PlacesGiveGround = NonNullable<PocketPlaces["giveGround"]>;
 /** The registration (plan §1.2, "What each registration admits"): LOOKS, FIRST_LOOK or ONE_ROLL. */
 export type SightRegistration = NonNullable<PocketSight["registration"]>;
 export type RegistrationKind = SightRegistration["kind"];
@@ -642,10 +652,12 @@ type KeysOfUnion<T> = T extends unknown ? keyof T : never;
  * check below stops compiling if the engine's set grows past its list.
  */
 export const SIGHT_KEYS = Object.freeze(["registration", "alarm", "sidestep", "slide", "tieBreak", "stepUpSizing", "contactChoice", "signs"] as const satisfies readonly (keyof PocketSight)[]);
-// The one engine sight key deliberately not listed: `cone` is ADR-089's distance build (contracts petition
-// P28a), refused in calibration bundles (`closedKeys` over SIGHT_KEYS) until the AM-23 filing brings it in.
-// Any other key the engine adds still stops this compiling.
-const _everySightKeyListed: readonly (typeof SIGHT_KEYS)[number][] = [] as readonly Exclude<keyof PocketSight, "cone">[];
+// `cone` is ADR-089's distance build (contracts petition P28a, in contracts since 78473c5). It is not one of
+// the step-7 parts (`SIGHT_KEYS` stays the list of those: `SIGHT_PARTS` and every design block read it), so it
+// is named here beside them and checked as its own leaf (`SIGHT_KEYS_WITH_CONE`, AM-23). Any other key the
+// engine adds still stops this compiling.
+export const SIGHT_KEYS_WITH_CONE = Object.freeze([...SIGHT_KEYS, "cone"] as const satisfies readonly (keyof PocketSight)[]);
+const _everySightKeyListed: readonly (typeof SIGHT_KEYS_WITH_CONE)[number][] = [] as readonly (keyof PocketSight)[];
 void _everySightKeyListed;
 export const FEEL_KEYS = Object.freeze(["guess", "guessTick", "missSize", "boxFeel", "boxRating", "boxChance", "hemmed", "grounding"] as const satisfies readonly (keyof PocketFeel)[]);
 const _everyFeelKeyListed: readonly (typeof FEEL_KEYS)[number][] = [] as readonly (keyof PocketFeel)[];
@@ -870,7 +882,7 @@ export type Step6Petitions = { readonly [P in Step6Petition]?: boolean };
 export const STEP6_PETITIONS_GRANTED: Required<Step6Petitions> = Object.freeze({ P9: true, P10: true, P11: true, P12: true, P20: true, P21: true });
 
 /** The petitions `checkStamp` reads: step 4's, step 6's and step 7's (one left out reads as its constant). */
-export type StampPetitions = Step4Petitions & Step6Petitions & Step7LeafPetitions & { readonly STEP7_ON_L?: boolean };
+export type StampPetitions = Step4Petitions & Step6Petitions & Step7LeafPetitions & DistancePetitions & { readonly STEP7_ON_L?: boolean };
 
 /** Each step-6 petition's state under `petitions` (the constants when none is given), in `STEP6_PETITION_NAMES`' order. */
 export function step6PetitionsUnder(petitions: Step6Petitions = {}): Readonly<Record<Step6Petition, boolean>> {
@@ -955,6 +967,80 @@ export const P21R_IN_CONTRACTS = true;
  * `StampPetitions.STEP7_ON_L` (`withOverlay`'s `lift`), as the engine's `ContractPetitions.STEP7_ON_L` does.
  */
 export const STEP7_ON_L_BUILT = true;
+
+/**
+ * ADR-089 distance build (AM-23), restated from the engine (`P26_IN_CONTRACTS` to `P28C_IN_CONTRACTS` in `sim/pocketRules.ts`, off
+ * the barrel; `distanceBuild.test.ts` reads the engine's source and fails while the two differ, as `engineRules.test.ts` does for
+ * `P17_IN_CONTRACTS`). All five TRUE since the owner's typed yes of 2026-12-19T14:00:55Z landed their text in contracts (78473c5) and
+ * the engine lifted its flags (bb0a708):
+ *  - P26: `QbDecisionChoice` gains `"GIVE_GROUND"`; gates `pocket.places.giveGround`.
+ *  - P27: the `POCKET_PLACES` event, and what `RUSH_THREAT.distanceYards`/`closingSpeed` and `QB_HIT.contactSeconds` mean under the
+ *    places; gates the whole `pocket.places` leaf.
+ *  - P28a (doc only): the cone's words; gates `pocket.sight.cone`.
+ *  - P28b (doc only): the felt looks', the status's and the `seen` words on shape L; gates `pocket.places.pressure`.
+ *  - P28c (doc only): the push's words on shape L (approach PUSH); gates `pocket.places.push`.
+ * A test grants or withholds one through `StampPetitions` (`DistancePetitions`), as the engine's `ContractPetitions` does.
+ */
+export const P26_IN_CONTRACTS = true;
+export const P27_IN_CONTRACTS = true;
+export const P28A_IN_CONTRACTS = true;
+export const P28B_IN_CONTRACTS = true;
+export const P28C_IN_CONTRACTS = true;
+
+/** The distance build's five petitions, in the engine's order. */
+export const DISTANCE_PETITION_NAMES = Object.freeze(["P26", "P27", "P28A", "P28B", "P28C"] as const);
+export type DistancePetition = (typeof DISTANCE_PETITION_NAMES)[number];
+/** A test's own set of the distance build's petitions (one left out reads as its constant). */
+export type DistancePetitions = { readonly [P in DistancePetition]?: boolean };
+/** Each distance petition's state under `petitions` (the constants when none is given). */
+export function distancePetitionsUnder(petitions: DistancePetitions = {}): Readonly<Record<DistancePetition, boolean>> {
+  return {
+    P26: petitions.P26 ?? P26_IN_CONTRACTS,
+    P27: petitions.P27 ?? P27_IN_CONTRACTS,
+    P28A: petitions.P28A ?? P28A_IN_CONTRACTS,
+    P28B: petitions.P28B ?? P28B_IN_CONTRACTS,
+    P28C: petitions.P28C ?? P28C_IN_CONTRACTS,
+  };
+}
+
+/** The engine's start values for the distance pieces (`tunables.ts`'s `CONE_START` and `PLACES_*_START`), restated; `distanceBuild.test.ts` ties each to the engine's source. MEASURED, CHOSEN and FITTED labels are the engine's. */
+export const CONE_START: SightCone = Object.freeze({
+  middleHalfWidthYards: 5.0,
+  free: Object.freeze({ base: 28, perPoint: 0.25 }),
+  blocked: Object.freeze({ base: 65, perPoint: 0.5 }),
+});
+export const PLACES_START: PocketPlaces = Object.freeze({
+  qb: Object.freeze({
+    depthByTime: Object.freeze({
+      gun: Object.freeze([4.6, 4.7, 5.3, 6.4, 7.4, 7.9]),
+      underCenter: Object.freeze([1.4, 1.8, 3.2, 5.3, 7.2, 8.2]),
+    }),
+    underCenterMaxSnapDepth: 2.0,
+    moveSeconds: 0.5,
+    maxDepthYards: 12,
+    stepUpYards: 2.0,
+    slideYards: 1.5,
+    sidestepYards: 1.0,
+    arcOverrunPerYard: 1.0,
+  }),
+  pile: Object.freeze({
+    interior: Object.freeze([0.8, 1.4, 2.4, 3.4, 4.1, 4.6, 4.9]),
+    tackle: Object.freeze([1.4, 2.2, 3.5, 4.8, 5.8, 6.4, 6.8]),
+    tackleMinX: 2.5,
+    rusherOffsetYards: 0.8,
+  }),
+  run: Object.freeze({ minWinTravelSeconds: 0.5, scanSeconds: 0.1, dominanceYardsPerStep: 0 }),
+});
+export const PLACES_PRESSURE_START: PlacesPressure = Object.freeze({ pressureFeltSeconds: 1.0, feltExtraYards: 2, inFrontYards: 1.5 });
+export const PLACES_PUSH_START: PlacesPush = Object.freeze({ pushMaxYardsPerSecond: 1.6, arriveYards: 1.0 });
+export const PLACES_GIVE_GROUND_START: PlacesGiveGround = Object.freeze({
+  giveGroundYards: 1.5,
+  appeal: Object.freeze({
+    base: 20,
+    terms: Object.freeze([Object.freeze({ attr: "pocketPatience", divisor: 4 }), Object.freeze({ attr: "mobility", divisor: 4 })]),
+    perUrgencyStep: 3,
+  }),
+});
 
 /** Step 7's petitions with a flag, in the engine's order: the first half's three, then the second half's three. */
 export const STEP7_LEAF_PETITION_NAMES = Object.freeze(["P13", "P14", "P15", "P22", "P23", "P24"] as const);
@@ -1831,6 +1917,8 @@ export interface Step7Blocks {
   readonly outs: PocketOuts;
   readonly sight?: PocketSight;
   readonly feel?: PocketFeel;
+  /** ADR-089 distance build (AM-23): `pocket.places`, on shape L only; `sight.cone` rides in `sight`. Absent from every bundle of record. */
+  readonly places?: PocketPlaces;
 }
 
 /**
@@ -1846,6 +1934,7 @@ export function step7OverlayWith(blocks: Step7Blocks): PocketOverlay {
       outs: copyData(blocks.outs),
       ...(blocks.sight === undefined ? {} : { sight: copyData(blocks.sight) }),
       ...(blocks.feel === undefined ? {} : { feel: copyData(blocks.feel) }),
+      ...(blocks.places === undefined ? {} : { places: copyData(blocks.places) }),
     },
   });
 }
@@ -1869,6 +1958,7 @@ export function step7OverlayAt(blocks: Step7Blocks, clock: Step5Clock): PocketOv
       outs: copyData(blocks.outs),
       ...(blocks.sight === undefined ? {} : { sight: copyData(blocks.sight) }),
       ...(blocks.feel === undefined ? {} : { feel: copyData(blocks.feel) }),
+      ...(blocks.places === undefined ? {} : { places: copyData(blocks.places) }),
     },
   });
 }
@@ -1994,7 +2084,8 @@ function blockValue(tunables: Tunables, block: PocketBlock): unknown {
  * block.
  */
 function blocksOf(tunables: Tunables): string[] {
-  return POCKET_BLOCKS.filter((block) => blockValue(tunables, block) !== undefined);
+  // The distance build's block is listed last and is not in `POCKET_BLOCKS` (tests pin that list's tail): a tree carrying it is a pocket-1 tree.
+  return [...POCKET_BLOCKS.filter((block) => blockValue(tunables, block) !== undefined), ...(tunables.pocket.places === undefined ? [] : ["pocket.places"])];
 }
 
 /**
@@ -2103,6 +2194,9 @@ function assertClosedSet(tunables: Tunables, rules: OverlayRules, where: string,
   const clocks = (passRush.beatClock === undefined ? 0 : 1) + (passRush.repClock === undefined ? 0 : 1);
   if (clocks === 2) throw new EngineRulesError(`${where}: a bundle carries one block clock, not both passRush.beatClock and passRush.repClock`);
   if (clocks === 0) {
+    if (tunables.pocket.places !== undefined) {
+      throw new EngineRulesError(`${where}: ${PLACES_BLOCK} without a block clock (passRush.repClock): the places are read on shape L only, never under legacy or on kind T`);
+    }
     assertKindT(tunables, rules, where);
     return;
   }
@@ -2227,7 +2321,8 @@ function assertDials(tunables: Tunables, where: string): void {
 function assertStep7Dials(tunables: Tunables, where: string): void {
   const sight: unknown = tunables.pocket.sight;
   const feel: unknown = tunables.pocket.feel;
-  if (sight === undefined && feel === undefined) return;
+  const placesBlock: unknown = tunables.pocket.places;
+  if (sight === undefined && feel === undefined && placesBlock === undefined) return;
   const fail = (message: string): never => {
     throw new EngineRulesError(`${where}: ${message}`);
   };
@@ -2370,7 +2465,10 @@ function assertStep7Dials(tunables: Tunables, where: string): void {
     if (!isObject(sight)) fail(`${SIGHT_BLOCK} must be an object, got ${String(sight)}`);
     const b = sight as Readonly<Record<string, unknown>>;
     const leaf = (name: string): string => `pocket.sight.${name}`;
-    closedKeys(b, SIGHT_KEYS, "pocket.sight", "the sight block");
+    // The cone is checked on its own below; the unknown-key refusal still names the step-7 parts alone, as the engine's does.
+    const { cone: _coneLeaf, ...partsOfBlock } = b;
+    void _coneLeaf;
+    closedKeys(partsOfBlock, SIGHT_KEYS, "pocket.sight", "the sight block");
     if (b["registration"] !== undefined) checkRegistration(b["registration"]);
     const named = b["alarm"] === undefined ? undefined : checkAlarm(b["alarm"]);
     const sidestep = b["sidestep"];
@@ -2407,6 +2505,30 @@ function assertStep7Dials(tunables: Tunables, where: string): void {
       exactLeaves(x, { pushOrBlockedBonus: PUSH_OR_BLOCKED_BONUS }, leaf("contactChoice"), "CHOSEN, AM-20 contactChoice");
     }
     if (b["signs"] !== undefined) exactObject(b["signs"], SIGHT_SIGNS, leaf("signs"), "AM-20 signs: poise leaves the hold's appeal");
+    if (b["cone"] !== undefined) {
+      // The engine's `checkCone`: the cone bends a look's d100, so it plays under the registration LOOKS only.
+      const label = "pocket.sight.cone";
+      const kind = isObject(b["registration"]) ? (b["registration"] as Readonly<Record<string, unknown>>)["kind"] : undefined;
+      if (kind !== "LOOKS") {
+        const under = b["registration"] === undefined ? "no pocket.sight.registration" : `pocket.sight.registration ${String(kind)}`;
+        fail(`${label} under ${under}: the cone bends a look's d100, so it plays under the registration LOOKS only`);
+      }
+      const cone = b["cone"];
+      if (!isObject(cone)) fail(`${label} must be an object { middleHalfWidthYards, free, blocked }, got ${String(cone)}`);
+      const c = cone as Readonly<Record<string, unknown>>;
+      closedKeys(c, ["middleHalfWidthYards", "free", "blocked"], label, "the vision cone");
+      if (!finiteNumber(c["middleHalfWidthYards"]) || !(c["middleHalfWidthYards"] > 0)) fail(`${label}.middleHalfWidthYards must be a finite number above 0, got ${String(c["middleHalfWidthYards"])}`);
+      for (const name of ["free", "blocked"] as const) {
+        const line = c[name];
+        if (!isObject(line)) fail(`${label}.${name} must be an object { base, perPoint }, got ${String(line)}`);
+        const l = line as Readonly<Record<string, unknown>>;
+        closedKeys(l, ["base", "perPoint"], `${label}.${name}`, "a cone line");
+        for (const key of ["base", "perPoint"] as const) {
+          const value = l[key];
+          if (!finiteNumber(value) || value < 0) fail(`${label}.${name}.${key} must be a finite number, 0 or more, got ${String(value)}`);
+        }
+      }
+    }
     if (named !== undefined) {
       if (named.includes("SLIDE_POCKET") && b["slide"] === undefined) {
         fail(`the alarm's tables (${leaf("alarm.tables")}) name SLIDE_POCKET without the slide (${leaf("slide")}): a slide reads its delays there`);
@@ -2475,6 +2597,159 @@ function assertStep7Dials(tunables: Tunables, where: string): void {
       "the contact choice (pocket.sight.contactChoice) with the contact order CONTEST_BEFORE_THROW (pocket.contact.order, information only): the choice comes after the throw checks and before the contest, which that order runs before the throw checks",
     );
   }
+  if (placesBlock !== undefined) assertPlacesDials(tunables, where);
+}
+
+/**
+ * ADR-089 distance build (AM-23): the places block's dials, checked here as the engine checks them once a play (`checkPlaces` in
+ * `sim/pocketRules.ts`, off the barrel, so restated, Iron Rule 1), in the engine's order and with its words: a block clock of
+ * shape L (never shape S, kind T or legacy), the free-run block and the late block (the stamp is `checkStamp`'s, which refuses a tree without one first), no held references; the block
+ * an object with no key it does not have; the two depth tables and the two pile rows exactly their MEASURED values; every
+ * other dial above 0 (`dominanceYardsPerStep` 0 or more); then each sub-leaf by its own needs: `pressure` needs the registration
+ * LOOKS, `pocket.forcing` PER_RUSHER, the cone, and a felt horizon not below `arrival.collapsingWithinSeconds`; `push` needs the
+ * contact block; `giveGround` needs `pressure` or `push`, the outs block and an appeal. The petitions (P26 to P28C) are
+ * `placesRefusal`'s, by name, before any game.
+ */
+function assertPlacesDials(tunables: Tunables, where: string): void {
+  const label = "pocket.places";
+  const fail = (message: string): never => {
+    throw new EngineRulesError(`${where}: ${message}`);
+  };
+  const block: unknown = tunables.pocket.places;
+  const { beatClock, repClock } = tunables.passRush;
+  if (beatClock === undefined && repClock === undefined) fail(`${PLACES_BLOCK} without a block clock (passRush.repClock): the places are read on shape L only, never under legacy or on kind T`);
+  if (repClock === undefined) fail(`${PLACES_BLOCK} on shape S (passRush.beatClock): the places are read on shape L (passRush.repClock) only`);
+  if (tunables.blitzPickup.freeRun === undefined) {
+    fail(`${PLACES_BLOCK} without the free-run block (blitzPickup.freeRun): the runner's ratings, top speed and reach are that block's`);
+  }
+  if (tunables.blitzPickup.lateBlock === undefined) {
+    fail(`${PLACES_BLOCK} without the late block (blitzPickup.lateBlock): no free man may keep a set time, so a touched man is blocked from the snap`);
+  }
+  if ((tunables.blitzPickup.freeRun as unknown as Readonly<Record<string, unknown>>)["hold"] !== undefined) {
+    fail(`${PLACES_BLOCK} with held references (blitzPickup.freeRun.hold): a held drop, spot or rating is a static reading the moving quarterback replaces`);
+  }
+  const closedKeys = (node: Readonly<Record<string, unknown>>, keys: readonly string[], at: string, what: string): void => {
+    for (const name of Object.keys(node)) {
+      if (!keys.includes(name)) fail(`${at}.${name} is not a key of ${what} (${keys.join(", ")})`);
+    }
+  };
+  const positive = (value: unknown, what: string): void => {
+    if (!finiteNumber(value) || !(value > 0)) fail(`${what} must be a finite number above 0, got ${String(value)}`);
+  };
+  const exactTable = (actual: unknown, expected: readonly number[], at: string): void => {
+    const same = Array.isArray(actual) && actual.length === expected.length && expected.every((v, i) => (actual as unknown[])[i] === v);
+    if (!same) fail(`${at} must be exactly [${expected.join(", ")}] (MEASURED, real tracking), got ${JSON.stringify(actual)}`);
+  };
+  if (!isObject(block)) fail(`${label} must be an object { qb, pile, run }, got ${String(block)}`);
+  const b = block as Readonly<Record<string, unknown>>;
+  closedKeys(b, ["qb", "pile", "run", "pressure", "push", "giveGround"], label, "the places block");
+  const { qb, pile, run } = b;
+  if (!isObject(qb)) fail(`${label}.qb must be an object, got ${String(qb)}`);
+  const q = qb as Readonly<Record<string, unknown>>;
+  closedKeys(q, ["depthByTime", "underCenterMaxSnapDepth", "moveSeconds", "maxDepthYards", "stepUpYards", "slideYards", "sidestepYards", "arcOverrunPerYard"], `${label}.qb`, "the quarterback's place");
+  if (!isObject(q["depthByTime"])) fail(`${label}.qb.depthByTime must be an object { gun, underCenter }, got ${String(q["depthByTime"])}`);
+  const depth = q["depthByTime"] as Readonly<Record<string, unknown>>;
+  closedKeys(depth, ["gun", "underCenter"], `${label}.qb.depthByTime`, "the depth tables");
+  exactTable(depth["gun"], PLACES_START.qb.depthByTime.gun, `${label}.qb.depthByTime.gun`);
+  exactTable(depth["underCenter"], PLACES_START.qb.depthByTime.underCenter, `${label}.qb.depthByTime.underCenter`);
+  for (const key of ["underCenterMaxSnapDepth", "moveSeconds", "maxDepthYards", "stepUpYards", "slideYards", "sidestepYards", "arcOverrunPerYard"] as const) positive(q[key], `${label}.qb.${key}`);
+  if (!isObject(pile)) fail(`${label}.pile must be an object, got ${String(pile)}`);
+  const pl = pile as Readonly<Record<string, unknown>>;
+  closedKeys(pl, ["interior", "tackle", "tackleMinX", "rusherOffsetYards"], `${label}.pile`, "the piles");
+  exactTable(pl["interior"], PLACES_START.pile.interior, `${label}.pile.interior`);
+  exactTable(pl["tackle"], PLACES_START.pile.tackle, `${label}.pile.tackle`);
+  positive(pl["tackleMinX"], `${label}.pile.tackleMinX`);
+  positive(pl["rusherOffsetYards"], `${label}.pile.rusherOffsetYards`);
+  if (!isObject(run)) fail(`${label}.run must be an object, got ${String(run)}`);
+  const r = run as Readonly<Record<string, unknown>>;
+  closedKeys(r, ["minWinTravelSeconds", "scanSeconds", "dominanceYardsPerStep"], `${label}.run`, "the runners' rules");
+  positive(r["minWinTravelSeconds"], `${label}.run.minWinTravelSeconds`);
+  positive(r["scanSeconds"], `${label}.run.scanSeconds`);
+  if (!finiteNumber(r["dominanceYardsPerStep"])) fail(`${label}.run.dominanceYardsPerStep must be a finite number, got ${String(r["dominanceYardsPerStep"])}`);
+  if ((r["dominanceYardsPerStep"] as number) < 0) fail(`${label}.run.dominanceYardsPerStep must be 0 or more, got ${String(r["dominanceYardsPerStep"])}`);
+
+  const { pressure, push, giveGround } = b;
+  if (pressure !== undefined) {
+    if (tunables.pocket.sight?.registration?.kind !== "LOOKS") {
+      fail(`${label}.pressure without the sight block's registration LOOKS (pocket.sight.registration): a man in his block is looked for like any other`);
+    }
+    if (tunables.pocket.forcing?.rule !== "PER_RUSHER") {
+      fail(`${label}.pressure without pocket.forcing PER_RUSHER: a felt man sets must act by his time, which only the per-rusher rule reads`);
+    }
+    if (tunables.pocket.sight?.cone === undefined) fail(`${label}.pressure without the vision cone (pocket.sight.cone): the cone is part of the owner's rule`);
+    if (!isObject(pressure)) fail(`${label}.pressure must be an object, got ${String(pressure)}`);
+    const p = pressure as Readonly<Record<string, unknown>>;
+    closedKeys(p, ["pressureFeltSeconds", "feltExtraYards", "inFrontYards"], `${label}.pressure`, "pressure by distance");
+    for (const key of ["pressureFeltSeconds", "feltExtraYards", "inFrontYards"] as const) positive(p[key], `${label}.pressure.${key}`);
+    if ((p["pressureFeltSeconds"] as number) < tunables.arrival.collapsingWithinSeconds) {
+      fail(`${label}.pressure.pressureFeltSeconds (${String(p["pressureFeltSeconds"])}) is below arrival.collapsingWithinSeconds (${String(tunables.arrival.collapsingWithinSeconds)}): the felt PRESSURE band would be empty`);
+    }
+  }
+  if (push !== undefined) {
+    if (tunables.pocket.contact === undefined) fail(`${label}.push without ${CONTACT_BLOCK}: a pile that reaches him is that block's contact`);
+    if (!isObject(push)) fail(`${label}.push must be an object, got ${String(push)}`);
+    const p = push as Readonly<Record<string, unknown>>;
+    closedKeys(p, ["pushMaxYardsPerSecond", "arriveYards"], `${label}.push`, "the bull rush");
+    for (const key of ["pushMaxYardsPerSecond", "arriveYards"] as const) positive(p[key], `${label}.push.${key}`);
+  }
+  if (giveGround !== undefined) {
+    if (pressure === undefined && push === undefined) fail(`${label}.giveGround without ${label}.pressure or ${label}.push: it is a response to a man he has felt in front of him`);
+    if (tunables.pocket.outs === undefined) fail(`${label}.giveGround without ${OUTS_BLOCK}: it reads the side he breaks to`);
+    if (!isObject(giveGround)) fail(`${label}.giveGround must be an object, got ${String(giveGround)}`);
+    const g = giveGround as Readonly<Record<string, unknown>>;
+    closedKeys(g, ["giveGroundYards", "appeal"], `${label}.giveGround`, "giving ground");
+    positive(g["giveGroundYards"], `${label}.giveGround.giveGroundYards`);
+    assertGiveGroundAppeal(g["appeal"], `${label}.giveGround.appeal`, fail);
+  }
+}
+
+/** An appeal as the engine's `checkAppeal` reads it (whole base and slope, each term a registry rating with a divisor other than 0), for giving ground. */
+function assertGiveGroundAppeal(spec: unknown, label: string, fail: (message: string) => never): void {
+  if (!isObject(spec)) fail(`${label} must be an appeal { base, terms, perUrgencyStep }, got ${String(spec)}`);
+  const a = spec as Readonly<Record<string, unknown>>;
+  for (const name of Object.keys(a)) if (!(APPEAL_KEYS as readonly string[]).includes(name)) fail(`${label}.${name} is not a key of an appeal (${APPEAL_KEYS.join(", ")})`);
+  for (const key of ["base", "perUrgencyStep"] as const) {
+    if (typeof a[key] !== "number" || !Number.isInteger(a[key])) {
+      fail(`${label}.${key} must be a whole number (every appeal is then whole, so a tie is exact and keeps the written order), got ${String(a[key])}`);
+    }
+  }
+  const terms = a["terms"];
+  if (!Array.isArray(terms)) fail(`${label}.terms must be a list of terms { attr, divisor }, empty for none, got ${String(terms)}`);
+  (terms as unknown[]).forEach((t, i) => {
+    const at = `${label}.terms[${String(i)}]`;
+    if (!isObject(t)) fail(`${at} must be a term { attr, divisor }, got ${String(t)}`);
+    const x = t as Readonly<Record<string, unknown>>;
+    for (const name of Object.keys(x)) if (!(APPEAL_TERM_KEYS as readonly string[]).includes(name)) fail(`${at}.${name} is not a key of a term (${APPEAL_TERM_KEYS.join(", ")})`);
+    if (typeof x["attr"] !== "string" || !Object.prototype.hasOwnProperty.call(ATTRIBUTE_REGISTRY_V1.attributes, x["attr"])) {
+      fail(`${at}.attr is ${String(x["attr"])}, which is not a rating of the attribute registry (ATTRIBUTE_REGISTRY_V1)`);
+    }
+    if (!finiteNumber(x["divisor"])) fail(`${at}.divisor must be a finite number, got ${String(x["divisor"])}`);
+    if (x["divisor"] === 0) fail(`${at}.divisor must not be 0: a term is Math.round((rating - 70) / divisor)`);
+  });
+}
+
+/**
+ * Why a tree carrying a distance piece is not played in this build, or `undefined` when it is (ADR-089 AM-23), in the engine's
+ * words: the vision cone while P28a is out; the places while P27 is, and then each sub-leaf by its own petition: pressure (P28b),
+ * push (P28c) and giving ground (P26). `petitions` is a test's own set (one left out reads as its constant).
+ */
+export function placesRefusal(tunables: Tunables, petitions: DistancePetitions = {}): string | undefined {
+  const p = distancePetitionsUnder(petitions);
+  const refused = (what: string, petition: DistancePetition, why: string): string => `${what} is refused before any game until petition ${petition} is lifted: ${why}`;
+  if (tunables.pocket.sight?.cone !== undefined && !p.P28A) {
+    return refused("the vision cone (pocket.sight.cone)", "P28A", "a look's pocket_sense CHECK carries the cone's modifier and pocketFeel in testsAttrs, which the kind's doc names only with P28a");
+  }
+  const places = tunables.pocket.places;
+  if (places === undefined) return undefined;
+  if (!p.P27) {
+    return refused(PLACES_BLOCK, "P27", "under the places RUSH_THREAT.distanceYards and closingSpeed and QB_HIT.contactSeconds change their meaning (P27 items 2 and 3)");
+  }
+  if (places.pressure !== undefined && !p.P28B) {
+    return refused("pocket.places.pressure", "P28B", "a man in his block is looked for and the status reads him, which the pocket_sense and POCKET_STATUS docs allow only with P28b");
+  }
+  if (places.push !== undefined && !p.P28C) return refused("pocket.places.push", "P28C", "the bull rush's PUSH words on shape L are P28c's");
+  if (places.giveGround !== undefined && !p.P26) return refused("pocket.places.giveGround", "P26", "it writes QB_DECISION GIVE_GROUND, the choice P26 adds");
+  return undefined;
 }
 
 /**
@@ -2896,6 +3171,12 @@ function assertBlocksUnderName(tunables: Tunables, rules: OverlayRules, where: s
       );
     }
   };
+  if (tunables.pocket.places !== undefined && rules !== POCKET_1_S7_RULES) {
+    throw new EngineRulesError(`${where}: ${rules} carries no distance block (pocket.places); the places are ${POCKET_1_S7_RULES}'s tree on shape L (ADR-089 AM-23)`);
+  }
+  if (tunables.pocket.sight?.cone !== undefined && rules !== POCKET_1_S7_RULES) {
+    throw new EngineRulesError(`${where}: ${rules} carries no vision cone (pocket.sight.cone); the cone is a leaf of the sight block, ${POCKET_1_S7_RULES}'s (ADR-089 AM-23)`);
+  }
   switch (rules) {
     case POCKET_1_S1_RULES:
       if (tunables.pocket.forcing !== undefined) {
@@ -2990,7 +3271,11 @@ export function withOverlay(base: Tunables, name: OverlayRules, blocks: PocketOv
   assertOverlayKeys(blocks, OVERLAY_KEYS, "top level", where);
   const { blitzPickup: pickupBlocks, pocket: pocketBlocks, throwExec: throwExecBlocks, ...clockBlocks } = blocks;
   if (pickupBlocks !== undefined) assertOverlayKeys(pickupBlocks, OVERLAY_PICKUP_KEYS, "blitzPickup", where);
-  if (pocketBlocks !== undefined) assertOverlayKeys(pocketBlocks, OVERLAY_POCKET_KEYS, "pocket", where);
+  if (pocketBlocks !== undefined) {
+    const { [OVERLAY_DISTANCE_KEY]: _places, ...stepBlocks } = pocketBlocks;
+    void _places;
+    assertOverlayKeys(stepBlocks, OVERLAY_POCKET_KEYS, "pocket", where);
+  }
   if (throwExecBlocks !== undefined) assertOverlayKeys(throwExecBlocks, OVERLAY_THROW_EXEC_KEYS, "throwExec", where);
   const passRush = { ...base.passRush, ...copyData(clockBlocks) };
   const defined = <T extends object>(node: T | undefined): Partial<T> =>
@@ -3061,7 +3346,7 @@ export function checkStamp(tunables: Tunables, rules: StampedRules, where = "che
   }
   assertBlocksUnderName(tunables, rules, where);
   assertDials(tunables, where);
-  const refusal = step4Refusal(tunables, petitions) ?? step6Refusal(tunables, petitions) ?? step7Refusal(tunables, petitions);
+  const refusal = step4Refusal(tunables, petitions) ?? step6Refusal(tunables, petitions) ?? step7Refusal(tunables, petitions) ?? placesRefusal(tunables, petitions);
   if (refusal !== undefined) throw new EngineRulesError(`${where}: ${refusal}`);
   return tunables;
 }
