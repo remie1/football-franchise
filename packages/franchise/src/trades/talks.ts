@@ -42,7 +42,7 @@ import {
   type TalkRecord, type TradeBook, type UserSeat,
 } from "./book.js";
 import {
-  accelerationCost, canSpare, CONCERN_DISCOUNT, COLD_FEET, savingOverCut, dealFits, executeDeal, heldPicks, marketContext, physicalRead, pickTaken, pickWorth,
+  accelerationCost, canSpare, CONCERN_DISCOUNT, COLD_FEET, savingOverCut, dealFits, executeDeal, heldPicks, marketContext, physicalRead, pickTaken, pickWorth, sidesHold,
   streetAlternative,
   TRADE_STREAM, valueTo, type HeldDeal, type MarketContext, type MarketDay, type TradeSide, type TradeStepsConfig, type UserCall,
 } from "./market.js";
@@ -171,7 +171,8 @@ export function dealWorth(side: TradeSide, pieces: readonly TradePiece[], c: Mar
 /**
  * Can these pieces be traded between `a` and `b` today: each man on the team sending him under a live
  * deal and no no-trade clause, each pick held by its sender in a tradeable draft, nothing twice, each
- * team left enough men to field a lineup, and both under their caps. A deal sends something each way
+ * team left enough men to field a lineup (and a computer team its side, `sidesHold`), and both under
+ * their caps. A deal sends something each way
  * (step 7 follow-up: every real trade of 2016-25 did); `about`, the pieces a call asks about, may not.
  */
 export function checkPieces(pieces: readonly TradePiece[], a: TeamId, b: TeamId, c: MarketContext, opts: { about?: boolean } = {}): DeskRefusal | undefined {
@@ -203,6 +204,9 @@ export function checkPieces(pieces: readonly TradePiece[], a: TeamId, b: TeamId,
     const men = (teamOf.get(team as TeamId)?.roster ?? []).map((id) => c.byId.get(String(id))).filter((p): p is PlayerState => p !== undefined);
     if (!canSpare(men, position, n, false)) return "LINEUP";
   }
+  // No computer GM leaves the side he fields unable to play (`sidesHold`); the user's own team, at the
+  // GM's desk, is the user's call.
+  if (!sidesHold(pieces, c, c.user?.gm ? c.user.team : undefined)) return "LINEUP";
   return dealFits(pieces, c) ? undefined : "CAP";
 }
 

@@ -1,12 +1,13 @@
 import { describe, it, expect } from "vitest";
 import {
-  createRng, DEFAULT_LEAGUE_RULES, playerId, teamId,
-  type CalendarStamp, type FranchiseEvent, type PlayerContract, type PlayerState, type Position, type TeamId, type TeamStance, type TradePiece,
+  createRng, DEFAULT_LEAGUE_RULES, playerId, teamId, tradeId,
+  type CalendarStamp, type FranchiseEvent, type PlayerContract, type PlayerState, type Position, type Team, type TeamId, type TeamStance, type TradePiece,
 } from "@ff/contracts";
 import {
   buildLeague, runSeason, veteranContract, minimumSalary, capForecast, teamCapTotal, liveIn, toPickUnits,
   windowDeals, heldPicks, physicalRead, PHASE_WEEKS, tradePlayer, releasePlayer, transactionYear, isTop51Window,
-  type GameResolver, type LeaguePeople,
+  aheadView, aheadOptionsOf, classReads, executeDeal, keepsSide, marketContext, sidesHold,
+  type GameResolver, type LeaguePeople, type MarketContext,
 } from "../src/index.js";
 import { WANTED, type Rate } from "../src/draft/board.js";
 import { savingOverCut } from "../src/trades/market.js";
@@ -238,6 +239,100 @@ describe("the depth a team keeps when it deals (step 7)", () => {
     // The user's own talks: a team already under the floor may still deal at another position's spare.
     expect(canSpare(line.slice(0, 6), "LT", 1, false)).toBe(true);
     expect(canSpare(line.slice(0, 7), "LT", 1, false)).toBe(false);
+  });
+});
+
+describe("the side a team fields when it deals (the walk's lineup test)", () => {
+  // The draft thread's crash (2026-12-19): a team with no right guard played its backup center there,
+  // traded him (two centers and eight linemen, so `canSpare` let him go) and could not field a side that
+  // week. The walk's lineup test fills each spot from the men who can play it; this one stands in for its
+  // interior line: the center and both guards, each from the centers and guards.
+  const INTERIOR = new Set<string>(["C", "LG", "RG"]);
+  const interior = (team: Team, available: ReadonlySet<string>): Position | undefined =>
+    Object.entries(team.depthChart).flatMap(([pos, ids]) => (INTERIOR.has(pos) ? ids ?? [] : []))
+      .filter((id) => available.has(String(id))).length >= 3 ? undefined : "RG";
+  const T = teamId("S1"), U = teamId("S2");
+  const line = (["LT", "LT", "LT", "LG", "C", "C", "RT", "RT"] as Position[]).map((pos, i) => player(`s${i}`, pos, 60, 25, 3, T));
+  const backupC = line[5]!;
+  const guard = player("u-rg", "RG", 60, 25, 3, U);
+  const teamOf = (men: readonly PlayerState[], id: TeamId): Team => {
+    const depthChart: Team["depthChart"] = {};
+    for (const p of men) (depthChart[p.bio.position] ??= []).push(p.bio.id);
+    return { ...league.teams[0]!, id, roster: men.map((p) => p.bio.id), depthChart };
+  };
+  const ctxOf = (teams: Team[], unfilled?: typeof interior) => ({
+    people: { teams }, byId: new Map([...line, guard].map((p) => [String(p.bio.id), p])), ...(unfilled ? { unfilled } : {}),
+  }) as unknown as MarketContext;
+
+  it("keeps a backup center playing guard for a side with no right guard, whom the counts by position would let go", async () => {
+    const { canSpare } = await import("../src/trades/market.js");
+    const t = teamOf(line, T);
+    expect(canSpare(line, "C")).toBe(true); // two centers, eight linemen
+    const out = new Set([String(backupC.bio.id)]);
+    expect(keepsSide(t, out, [], ctxOf([t], interior))).toBe(false);
+    expect(keepsSide(t, out, [], ctxOf([t]))).toBe(true); // no lineup test: the counts alone
+    expect(keepsSide(t, out, [guard], ctxOf([t], interior))).toBe(true); // a right guard comes back
+    expect(keepsSide(t, new Set([String(line[0]!.bio.id)]), [], ctxOf([t], interior))).toBe(true); // a tackle he can spare
+  });
+
+  it("asks every team that sends a man, but the one skipped (the user's own), and leaves a team already short as it is", () => {
+    const t = teamOf(line, T), u = teamOf([guard], U);
+    const c = ctxOf([t, u], interior);
+    const pieces: TradePiece[] = [{ kind: "PLAYER", player: backupC.bio.id, from: T, to: U }];
+    expect(sidesHold(pieces, c)).toBe(false);
+    expect(sidesHold(pieces, c, T)).toBe(true); // the user's own team, at the GM's desk: the user's call
+    // A swap: the right guard comes back, and the other side (one man, no side today) loses nothing by the test.
+    expect(sidesHold([...pieces, { kind: "PLAYER", player: guard.bio.id, from: U, to: T }], c)).toBe(true);
+    expect(sidesHold([{ kind: "PICK", draft: 2027, round: 3, originalTeam: T, pickKind: "REGULAR", from: T, to: U }], c)).toBe(true);
+    const short = teamOf(line.filter((p) => p.bio.position !== "LG"), T); // two centers only: no side today
+    expect(keepsSide(short, new Set([String(backupC.bio.id)]), [], ctxOf([short], interior))).toBe(true);
+  });
+
+  it("never lets go, at a full roster, a man its side cannot do without", () => {
+    const base = startingPeople();
+    const A = base.teams[0]!, B = base.teams[1]!;
+    // Team A has no right guard (its two right guards and its second left guard play tackle), and its
+    // backup center, who plays guard, is its lowest man.
+    const moved = new Map<string, Position>([[`${String(A.id)}-RG-0`, "LT"], [`${String(A.id)}-RG-1`, "RT"], [`${String(A.id)}-LG-1`, "LT"]]);
+    const backup = `${String(A.id)}-C-1`;
+    const players = base.players.map((p) => {
+      const id = String(p.bio.id);
+      const to = moved.get(id);
+      if (to) return { ...p, bio: { ...p.bio, position: to } };
+      return id === backup ? { ...p, attributes: { ...p.attributes, values: { ovr: 1 } } } : p;
+    });
+    const depthChart: Team["depthChart"] = {};
+    for (const id of A.roster) (depthChart[players.find((x) => x.bio.id === id)!.bio.position] ??= []).push(id);
+    const people: LeaguePeople = { ...base, players, teams: base.teams.map((t) => (t.id === A.id ? { ...t, depthChart } : t)) };
+    // In the season (a 53-man limit), A takes one of B's receivers and goes one over (with the cap's room
+    // doubled: this made-up league's rosters are priced over the real cap).
+    const at: CalendarStamp = { season: 2026, phase: "REGULAR_SEASON", week: 3, day: 2 };
+    const pieces: TradePiece[] = [{ kind: "PLAYER", player: playerId(`${String(B.id)}-WR-5`), from: B.id, to: A.id }];
+    const roomy = (season: number) => 2 * cap(season);
+    const after = (unfilled?: typeof interior) => {
+      const c = marketContext({ rate, cap: roomy, ...(unfilled ? { unfilled } : {}) }, aheadView(rate, aheadOptionsOf({})), classReads(undefined, rate), people,
+        { at, season: 2026, seed: "release", rules: DEFAULT_LEAGUE_RULES });
+      expect(executeDeal(pieces, tradeId("release-1"), c, [])).toBe(true);
+      return c.people.teams.find((t) => t.id === A.id)!;
+    };
+    const plain = after();
+    expect(plain.roster).toHaveLength(53);
+    expect(plain.roster.map(String)).not.toContain(backup); // by the counts, the lowest man he could spare
+    const kept = after(interior);
+    expect(kept.roster).toHaveLength(53);
+    expect(kept.roster.map(String)).toContain(backup);
+  });
+
+  it("changes nothing in a walk when every side holds; a test that wants every man keeps each team at 53", () => {
+    let asked = 0;
+    const neutral = runSeason({ league, season: 2026, seed: "s", resolve: fake, people: people0, trades: { rate, cap, unfilled: () => { asked++; return undefined; } } });
+    expect(asked).toBeGreaterThan(0);
+    expect(neutral.events).toEqual(r1.events);
+    // Without the test, a team that sold a man for picks ends the season short (nobody signs here).
+    expect(people.teams.some((t) => t.roster.length < 53)).toBe(true);
+    // With a test that wants all 53, a team deals a man only for a man back, or from a roster over 53.
+    const full = runSeason({ league, season: 2026, seed: "s", resolve: fake, people: people0, trades: { rate, cap, unfilled: (_t, available) => (available.size < 53 ? "QB" : undefined) } });
+    expect(full.people!.teams.every((t) => t.roster.length >= 53)).toBe(true);
   });
 });
 

@@ -545,6 +545,69 @@ with the user carries over a save.
    51.0 (52.4), every window still in range; the grade counts trades where one side sends nothing (real
    0, ours 0). Still off: our one-man-for-picks deals use two picks 25% of the time (real 12%), and the
    pick sent back comes from the same draft 36% of the time (real 84%).
+   **Fix: no GM trades away the side he fields** (2026-12-19). The draft thread's walk (rules off, seed
+   fit-x) crashed in week 4: a team with two centers, one left guard and no right guard played its backup
+   center at guard, traded him, and could not field a side at the next game. The market's counts by listed
+   position (`canSpare`: the starters at his position and his group's floor) let him go. The market now
+   takes the walk's own lineup test (`TradeStepsConfig.unfilled`, the players' steps' `unfilled`, which
+   fills each spot from the men who can play it): a computer GM shops, asks after or sends back in a swap
+   no man whose going leaves a side he can field today unable to play (`keepsSide`), agrees no deal that
+   would (`sidesHold`), and a full roster never lets such a man go. A team already unable to field a side
+   loses nothing by the test, as with `canSpare`. The cap check's walks pass the test whether the players'
+   steps run or not; `runSeason` hands the market the players' test when it has none. At the user's desk
+   the computer side is asked; the user's own team is the user's call (the owner, 2026-12-18: warnings,
+   never a block a real league would not make).
+   **Follow-up: draft-day trades** (2026-12-19; the draft-day design doc's changes 1 to 4 and three real
+   behaviors, owner's yes 2026-12-19 00:08Z). Our teams made 17.3 picks-only trades on draft day against
+   the real 32.1 (2016-25), short after round 1. Changes (`trades/draftDay.ts`):
+   - Phone time on the draft clock: any team whose pick is within an hour of the real draft clock may
+     call (`DRAFT_TRADES.phoneMinutes`; `DRAFT_CLOCK` 10, 7, then 5, and 4 in round 7: six picks back in
+     round 1, fifteen in round 7), in place of the eight-pick window; no limit on trade-ups a team (was
+     two).
+   - A true read of whether his man lasts: the survival read counted from our own drafts (the chance each
+     pick before its turn takes him, by his place on the consensus board among those left and how deep
+     into the draft it is), and the read of its best man left follows the same chances down its own
+     board, in place of "everyone picks in the media's order". Counted on today's boards: it is refit
+     when the draft's boards change.
+   - Next year's pick on the market marked down once (the Market chart's yearly markdown, about a round),
+     not again for doubt about where it lands (`takenShare` stays for picks two drafts off).
+   - Know who's ahead: a pick whose team the public sees needing a man's position counts for more in the
+     read (`needLift`, COUNTED from our drafts: 3.3 times in rounds 1-3, 1.95 in rounds 4-7, for men below
+     the first 25 left), the league's mean kept at one pick.
+   - Move up as late as is safe (`waitsAPick`): a team with picks to go lets this one pass while the chance
+     the team on the clock takes its man, times what losing him costs, is less than what moving up a pick
+     later saves.
+   - A pick today over next year: the team on the clock counts next year's pick at `today` (0.6) of its
+     worth and its price; teams offer next year's picks alone (REAL: 82 of 83 coming picks in draft-day
+     trades of 2016-25), at most one in a deal.
+   - **The price, changed from the design doc** (which kept the price rules): both sides price on the
+     Market chart. The team moving up pays at most the pick's price on the Market chart times its read of
+     its man (was its own chart's worth), and gives its next pick and up to two more (was one more).
+     Neither side haggles over a small gap (`draftSlack`: 1.75% of the price or one of the draft's last
+     picks, whichever is more). Of the deals that work, the simplest tier goes, the cheapest to the caller
+     of those with each pick in it counting the gap. Why: every GM's own chart is flat after round 2 (the
+     surplus a pick brings over its rookie pay weighs most there: at pick 102 the surplus chart reads 0.24
+     of pick 1, the Market chart 0.03), so a team moving up on its own chart never gave two of this draft's
+     picks for one; it swapped two for two (80% of our deals in rounds 2-3, real 13%) or reached for next
+     year's picks, and rounds 2-7 stayed near a third of real.
+   The worry line rose from 0.25 to 0.4 and the phone time is an hour, not the doc's 80 minutes (both
+   CHOSEN, tuned with the gap's share and `today` against the real counts on 4 seeds of 2 drafts). On 4
+   seeds of 10 seasons with step 7's rules (before = main 525c81e): picks-only trades on draft day 17.3 a
+   draft before, 34.3 after (real 32.1, range 24-41): round 1 6.4 and 6.3 (5.3), rounds 2-3 5.8 and 11.8
+   (12.8), rounds 4-7 5.1 and 16.1 (14.0), with next year's pick 2.5 and 6.2 (7.6); jumps a median 6, 11
+   and 12 picks (real 5.5, 8, 13.5); 12% of the teams that moved up did so three times or more (real 11%);
+   sellers got a median 1.00 of the Market chart's price in every round group (real 1.00 to 1.04; before
+   1.02 to 1.03). Trades a season 75.0 and 93.3 (real 85.3); 14 of the grade's 15 counts in the real range
+   (13 before); the league's health and shape the same. The style check (drawn and flipped) leans
+   traditional on wins on main already (-0.13 a season, standard error 0.045; here -0.12, 0.047; step 7's
+   code -0.03, 0.14), and the draft-day deals move under 0.001 of pick 1 a team-season between the styles,
+   so the lean is not this change's and wants its own look. Time the same (439 s against 433 s for two
+   seasons of one seed side by side). Still off: jumps bunch at the phone time's edge (rounds 4-7: the
+   middle half all at 12 picks, real 8 to 25); three picks for one is common early (round 1 46%, real 25%;
+   rounds 2-3 43%, real 10%); next year's pick is the round got or later where real teams give the round
+   got or one better, and our teams never give next year's pick alone (real: 11% of the deals in rounds
+   4-7); one man for picks alone stays high (39.4 before, 39.8 after, real 13-36), a drift of the
+   picks-sent-back follow-up over ten seasons.
 8. News, rumors, fan demands (`narrative`).
 
 ## 11. Contracts edits (approved 2026-11-07 15:28Z, made)
