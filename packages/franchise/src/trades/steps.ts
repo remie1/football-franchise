@@ -6,7 +6,8 @@
  *   an offer, as drawn that day (or with the style flipped, `styles`), so a new season's seed draws
  *   none of them again.
  * - The draft buzz (step 5b) on its days once a class is announced, and at each regrade moment while
- *   classes are made early (5c).
+ *   classes are made early (5c). With the players' personality on (ADR-102 step 4, `personality`), its
+ *   board reads the public's character read, and it names the men whose red flag leaked, with the reason.
  * - The day's upkeep of the talks with the user's team (step 6a, `talkUpkeep`): the window's close ends
  *   them, an offer that stood its three days lapses, a talk whose pieces moved elsewhere ends. With no
  *   user there are none, and the step does nothing.
@@ -18,12 +19,14 @@
  */
 import { createRng } from "@ff/contracts";
 import { aheadOptionsOf, aheadView } from "../cap/ahead.js";
+import { consensusBoard } from "../draft/board.js";
+import { draftCharacter } from "../draft/character.js";
 import { isDay, type DayStep } from "../season/people.js";
 import { draftBuzz } from "./draftDay.js";
 import {
   callsToday, marketContext, marketDay, TRADE_DAY, TRADE_STREAM, type MarketContext, type TradeStepsConfig,
 } from "./market.js";
-import { classReads, isRegradeDay } from "./reads.js";
+import { classMen, classReads, isRegradeDay } from "./reads.js";
 import { holdForCoach, openToUser, talkUpkeep } from "./talks.js";
 import { holdTradeTraits } from "./traits.js";
 import { tradeableDrafts, tradeWindowOpen } from "./window.js";
@@ -48,7 +51,15 @@ export function tradeSteps(config: TradeStepsConfig): DayStep[] {
       const upcoming = tradeableDrafts(ctx.day)[0]!;
       const early = isRegradeDay(ctx.day) && (people.heldProspects?.length ?? 0) > 0;
       if (!BUZZ_DAYS.some((d) => isDay(ctx.day, d)) && !early) return undefined;
-      const payload = draftBuzz(people, early ? upcoming : ctx.season + 1, config.rate, ctx.seed);
+      const draft = early ? upcoming : ctx.season + 1;
+      // ADR-102 step 4: the public's character read marks its board, and names the men whose flag leaked.
+      const prospects = config.personality ? classMen(people, draft) : undefined;
+      const character = prospects && prospects.length > 0 ? draftCharacter({
+        draft, prospects, teams: people.teams.map((t) => t.id), staff: people.staff, seed: ctx.seed, rate: config.rate, at: ctx.day,
+      }) : undefined;
+      const payload = character && prospects
+        ? draftBuzz(people, draft, config.rate, ctx.seed, character.consensus(consensusBoard(prospects, config.rate, ctx.seed, draft)), character.leaked)
+        : draftBuzz(people, draft, config.rate, ctx.seed);
       return payload ? { people, events: [{ type: "DRAFT_BUZZ", payload }] } : undefined;
     },
   }, {
