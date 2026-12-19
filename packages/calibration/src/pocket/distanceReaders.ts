@@ -16,7 +16,7 @@
  *  - **QB depth by time** against the MEASURED tables, on the dropbacks on which he made no move before the frame (a check that the
  *    frames read back what the engine plays); under center when his depth at the snap is `underCenterMaxSnapDepth` or less.
  *  - **QB moves** (CHOSEN, AM-23 `readers.moves`): a frame on which he is SET (his place the same as the last frame's, to 0.05 yd) with
- *    an ENGAGED rusher within 2.0 yd of him is "a blocked man in his lap"; what he did by the next frame is ball out (the ball went at
+ *    an ENGAGED rusher within 3.0 yd of him is "a blocked man in his lap"; what he did by the next frame is ball out (the ball went at
  *    or before it), or stay, step up (0.5 yd or more toward the line), give ground (0.5 yd or more back) or slide (0.5 yd or more across).
  *    The same frames are counted by the nearest free man's distance (P(move by the next frame)), and by the nearest engaged man's.
  *  - **PUSH arrivals and giving ground**: the first publication of a `RUSH_THREAT` of approach PUSH, and each `QB_DECISION` GIVE_GROUND.
@@ -56,7 +56,7 @@ export const MOVE_DISTANCE_BINS = Object.freeze([[2, 3], [3, 4], [4, 5], [5, 6],
 export const SET_YARDS = 0.05;
 export const MOVE_YARDS = 0.5;
 /** CHOSEN, AM-23 `readers.moves`: an engaged rusher this close to a set quarterback is a blocked man in his lap. */
-export const LAP_YARDS = 2.0;
+export const LAP_YARDS = 3.0;
 /** The pressure moment's horizon (seconds): a rusher felt this soon is pressure. */
 export const PRESSURE_MOMENT_SECONDS = 0.5;
 

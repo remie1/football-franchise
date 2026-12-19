@@ -121,7 +121,7 @@ const PATH = join(PKG, AMENDMENTS_PATH);
 const filing = (): FiledFile => loadFiled(join(PKG, FILED_PATH));
 
 /** The committed file's digest: AM-1 as filed (commit b65ab25, shown to the owner at 200b18b), then AM-2 (G.8), AM-3 (G.9), AM-4 (G.10), AM-5 (G.11), AM-6 (H.8), AM-7 (H.9), AM-8 (I.10), AM-9 (I.11), AM-10 (I.12), AM-11 (J.9), AM-12 (J.10), AM-13 (J.11), AM-14 (K.10), AM-15 (K.11), AM-16 (K.12), AM-17 (K.13), AM-18 (K.14), AM-19 (K.15), AM-20 (K.16), AM-21 (K.17) AM-22 (L.9) and AM-23 (M.5 to M.8). */
-const PINNED_DIGEST = "fnv1a:dfbaf29b";
+const PINNED_DIGEST = "fnv1a:53a43313";
 /** The file's digest through AM-22: 5b's view as the first pass read it (its record's stamp), which AM-23 (the distance build's re-play, filed before the distance pass) moved. */
 const THROUGH_AM22_DIGEST = "fnv1a:36801a39";
 /** The file's digest through AM-21: step 7's view, which AM-22 (filed before 5b, the relocated 5b's build and gate) leaves where it was. */
@@ -181,7 +181,7 @@ const ENTRY_PINS: Readonly<Record<string, string>> = {
   "AM-20": "fnv1a:cd0b3b0d",
   "AM-21": "fnv1a:b4f9efd3",
   "AM-22": "fnv1a:1e961ddb",
-  "AM-23": "fnv1a:c4c0f305",
+  "AM-23": "fnv1a:3a0f0eff",
 };
 
 const committed = (): AmendmentsFile => loadAmendments(PATH, filing());

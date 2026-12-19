@@ -82,7 +82,7 @@ import { AFTER_OWNER_FORM, openFiling, sanitize, type Step5bArgs } from "./step0
 import { armFileOf, FULL_CORPUS, jsonText, realOf, STEP1_CALLER, step1Env, writeAtomic, type Step1Corpus, type Step1Env } from "./step1.js";
 import { step3StampOf } from "./step3.js";
 import { STEP5B_AMENDMENTS_PIN } from "./step5.js";
-import { binsOf, preflightStep5b, STEP5B_FIRST_PASS_FILE, STEP5B_FIRST_PASS_FINAL, STEP5B_FIRST_PASS_REPORT, type PointBins } from "./step5b.js";
+import { binsOf, closedStep5bWrites, preflightStep5b, STEP5B_FIRST_PASS_FILE, STEP5B_FIRST_PASS_FINAL, STEP5B_FIRST_PASS_REPORT, type PointBins } from "./step5b.js";
 import { cachedStep7Problems, playStep7Arm, readStep7Record, step7CacheDir, type PlayableArm } from "./step7.js";
 import { step7ThirdsOf } from "./s7Checks.js";
 import { thirdsOf } from "./s6Checks.js";
@@ -1159,10 +1159,11 @@ export function runDistanceDigests(opts: { readonly filedPath: string; readonly 
 export function closedDistanceWrites(args: Pick<Step5bArgs, "report" | "out">, cwd: string, pkgRoot: string = PKG_ROOT, o: { readonly final?: boolean } = {}): readonly string[] {
   const final = o.final ?? DISTANCE_RECORDS_FINAL;
   const own = new Set([STEP5B_FIRST_PASS_FILE, STEP5B_FIRST_PASS_REPORT, DISTANCE_F1_FILE, DISTANCE_F2_FILE, DISTANCE_REFIT_FILE, ...(final ? DISTANCE_RECORDS : [])].map((r) => realOf(join(pkgRoot, r))));
-  return (["report", "out"] as const).flatMap((flag) => {
+  const mine = (["report", "out"] as const).flatMap((flag) => {
     const value = args[flag];
     return value !== undefined && own.has(realOf(resolve(cwd, value))) ? [`--${flag} ${value}`] : [];
   });
+  return [...new Set([...closedStep5bWrites(args, cwd, pkgRoot), ...mine])];
 }
 
 /** `pocket --step 5b --distance`. Refused before anything plays by the gate, a write over a committed record, and the preflight. */

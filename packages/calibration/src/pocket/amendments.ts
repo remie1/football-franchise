@@ -120,11 +120,11 @@ export const AMENDMENTS_PATH = "reports/adr-089-amendments.filed.json";
  * set right, to the cards' words exactly as the owner saw them (ADR-089, again before 5b's first arm and with no run having read it), and the alarm
  * shares added to Q1's history: the whole file and 5b's view moved from `fnv1a:7e245221` to `fnv1a:36801a39` and AM-22's pin from `fnv1a:6e192f6b` to `fnv1a:1e961ddb`.
  * AM-23 (the distance build's re-play of shape L: its arms, two fits, pick and readers; Appendix M, M.5 to M.8), filed before 5b's distance pass
- * and before any of its arms, moved the whole file and 5b's view from `fnv1a:36801a39` to `fnv1a:dfbaf29b` (AM-1 to AM-23), as AM-22 had
+ * and before any of its arms, moved the whole file and 5b's view from `fnv1a:36801a39` to `fnv1a:53a43313` (AM-1 to AM-23), as AM-22 had
  * moved them; step 7's view stays. The first pass's own stamp stays `fnv1a:36801a39` (`STEP5B_FIRST_PASS_AMENDMENTS_PIN`, AM-1 to AM-22):
  * its records are final and never re-stamped.
  */
-export const AMENDMENTS_DIGEST = "fnv1a:dfbaf29b";
+export const AMENDMENTS_DIGEST = "fnv1a:53a43313";
 
 /**
  * The file's step-2 view (`amendmentsDigestAtStep(file, "2")`): its entries cut to those filed before
