@@ -60,6 +60,8 @@ import { agingSwitches, type AgingOptions } from "../players/aging.js";
 import type { SeatDoubt } from "../cap/seatFuture.js";
 import { moodSteps, type MoodStepsConfig } from "../mood/steps.js";
 import { personalitySteps, type PersonalityStepsConfig } from "../personality/steps.js";
+import { capBriefingSteps, type CapBriefingConfig } from "../cap/briefings.js";
+import { flatCap } from "../draft/money.js";
 import { advance, nextDay, phaseWeeks, seasonStart, DAYS_PER_WEEK, type ClockWorld } from "../calendar/clock.js";
 import { buildSchedule } from "../schedule/buildSchedule.js";
 import { computeStandings } from "../standings/computeStandings.js";
@@ -165,6 +167,12 @@ export interface RunSeasonInput {
    * without one, as before.
    */
   officiating?: OfficiatingInput;
+  /**
+   * ADR-103 step 3: the coach's GM briefs him on the cap at each money moment (`capBriefingSteps`,
+   * `GM_CAP_BRIEFING`), after every other step but the players' personality and the fans' mood. Needs
+   * `people`. Absent: no briefing, and the run is as before.
+   */
+  briefings?: CapBriefingConfig;
   /**
    * ADR-096 step 2: fan and media mood (`moodSteps`), run after every other step. Needs `people`.
    * Absent: no mood, and the run is as before.
@@ -364,6 +372,8 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
         ...(input.trades?.user ? { user: input.trades.user } : {}),
       }, ctx.seed, ctx.state, ctx.dayStart?.staff ?? input.people?.staff),
     } : draftConfig) : []),
+    // ADR-103 step 3: the coach's GM, with the books as the day left them, before the personality and mood read the day.
+    ...(input.briefings ? capBriefingSteps({ ...input.briefings, cap: input.briefings.cap ?? sharedCap ?? flatCap(input.rules ?? DEFAULT_LEAGUE_RULES) }) : []),
     ...(input.personality ? personalitySteps(input.personality) : []),
     ...(input.mood ? moodSteps(input.mood) : []),
   ];
