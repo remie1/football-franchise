@@ -3962,6 +3962,84 @@ export interface HemmedTunables {
 export type GroundingAnswer = "CALL" | "COUNT";
 
 /**
+ * ADR-089 distance build, D1 and D2 (`pocket.places`; absent from DEFAULT_TUNABLES and every earlier overlay):
+ * where the quarterback and every rusher are, in the snap picture's frame (x across from the ball, negative the
+ * offense's left; y from the line, positive downfield, so the quarterback's y is minus his depth). Labels as in
+ * the plan: MEASURED (real tracking, BDB 2025), CHOSEN (the Orchestrator's start values, shown), FITTED (a
+ * calibration leaf, filed before it is fitted).
+ */
+export interface QbPlaceTunables {
+  /** MEASURED. Depth behind the line at 0.0, 0.5 ... 2.5 s (six values); held after the last point. */
+  readonly depthByTime: { readonly gun: readonly number[]; readonly underCenter: readonly number[] };
+  /** CHOSEN 2.0: a snap spot shallower than this is under center, else gun (no formation name is read). */
+  readonly underCenterMaxSnapDepth: number;
+  /** CHOSEN 0.5 (one tick): a move completes linearly over this long. */
+  readonly moveSeconds: number;
+  /** CHOSEN 12: the deepest he drops, whatever the moves add. */
+  readonly maxDepthYards: number;
+  /** CHOSEN 2.0 (FITTED by QB moves by distance): the step up, yards forward. */
+  readonly stepUpYards: number;
+  /** CHOSEN 1.5: the slide, yards across. */
+  readonly slideYards: number;
+  /** CHOSEN 1.0: the sidestep, yards across, away from the man dodged. */
+  readonly sidestepYards: number;
+  /** CHOSEN 1.0 (FITTED): yards a step up adds to an ARC man's remaining path, per yard stepped. */
+  readonly arcOverrunPerYard: number;
+}
+
+export interface PileTunables {
+  /** MEASURED medians at 0.5 ... 3.5 s (seven values); depth 0 at the snap; held after 3.5 s. Guards and center. */
+  readonly interior: readonly number[];
+  /** MEASURED, the same times: tackles. */
+  readonly tackle: readonly number[];
+  /** CHOSEN 2.5: a blocker whose snap |x - ballX| is at least this is read on the tackle row (no position label is read). */
+  readonly tackleMinX: number;
+}
+
+export interface PlacesRunTunables {
+  /** CHOSEN 0.5: a rep won on tick t is never faster than t + this (one tick). */
+  readonly minWinTravelSeconds: number;
+  /** CHOSEN 0.1: the solver's scan step, the tenth. */
+  readonly scanSeconds: number;
+  /** CHOSEN 0 (off): a head start in yards per step of margin over the win line, kept as a dial (A5). */
+  readonly dominanceYardsPerStep: number;
+}
+
+/** D3 (a later commit): pressure by distance. */
+export interface PlacesPressureTunables {
+  /** FITTED, start CHOSEN 1.0: a man felt within this many seconds is PRESSURE. */
+  readonly pressureFeltSeconds: number;
+  /** MEASURED 2: a blocked man reads like a free one this many yards farther. */
+  readonly feltExtraYards: number;
+  /** CHOSEN 1.5: a felt man within this lateral distance of him is in front. */
+  readonly inFrontYards: number;
+}
+
+/** D4 (a later commit): the bull rush on shape L. */
+export interface PlacesPushTunables {
+  /** CHOSEN 1.6 (MEASURED median 2.56): yards a second at the largest margin below the win line. */
+  readonly pushMaxYardsPerSecond: number;
+  /** CHOSEN 1.0: a pile within this of the quarterback's place has reached him. */
+  readonly arriveYards: number;
+}
+
+/** D5 (a later commit): giving ground. */
+export interface GiveGroundTunables {
+  /** CHOSEN 1.5. */
+  readonly giveGroundYards: number;
+  readonly appeal: AppealSpecTunables;
+}
+
+export interface PlacesTunables {
+  readonly qb: QbPlaceTunables;
+  readonly pile: PileTunables;
+  readonly run: PlacesRunTunables;
+  readonly pressure?: PlacesPressureTunables;
+  readonly push?: PlacesPushTunables;
+  readonly giveGround?: GiveGroundTunables;
+}
+
+/**
  * ADR-089 step 7, the second half (plan §1.2; JF's parts; `pocket-1` only, absent from
  * DEFAULT_TUNABLES). The owner's two answers are leaves (`boxRating`, `grounding`), and so is AM-21's
  * filed reading of the tick (`guessTick`). `guessTick` and `missSize` are present exactly when the
@@ -4008,6 +4086,8 @@ export type Tunables = typeof TUNABLES & {
     readonly outs?: OutsTunables;
     readonly sight?: SightTunables;
     readonly feel?: FeelTunables;
+    /** ADR-089 distance build, D1 and D2: the places (shape L only; absent from every earlier bundle). */
+    readonly places?: PlacesTunables;
   };
   readonly throwExec: { readonly motion?: MotionTunables };
 };
@@ -4164,4 +4244,31 @@ export const CONE_START: ConeTunables = Object.freeze({
   middleHalfWidthYards: 5.0,
   free: Object.freeze({ base: 28, perPoint: 0.25 }),
   blocked: Object.freeze({ base: 65, perPoint: 0.5 }),
+});
+
+/**
+ * ADR-089 distance build, D1 and D2: the places' start values (plan 2, D1 and D2; engine-design.md 1.2). The two
+ * depth tables and the two pile rows are MEASURED (real tracking, BDB 2025, 2022 weeks 1 to 9); the dials are
+ * CHOSEN as labeled on the interface. Not part of DEFAULT_TUNABLES: an overlay carries the leaf, or the places are off.
+ */
+export const PLACES_START: PlacesTunables = Object.freeze({
+  qb: Object.freeze({
+    depthByTime: Object.freeze({
+      gun: Object.freeze([4.6, 4.7, 5.3, 6.4, 7.4, 7.9]),
+      underCenter: Object.freeze([1.4, 1.8, 3.2, 5.3, 7.2, 8.2]),
+    }),
+    underCenterMaxSnapDepth: 2.0,
+    moveSeconds: 0.5,
+    maxDepthYards: 12,
+    stepUpYards: 2.0,
+    slideYards: 1.5,
+    sidestepYards: 1.0,
+    arcOverrunPerYard: 1.0,
+  }),
+  pile: Object.freeze({
+    interior: Object.freeze([0.8, 1.4, 2.4, 3.4, 4.1, 4.6, 4.9]),
+    tackle: Object.freeze([1.4, 2.2, 3.5, 4.8, 5.8, 6.4, 6.8]),
+    tackleMinX: 2.5,
+  }),
+  run: Object.freeze({ minWinTravelSeconds: 0.5, scanSeconds: 0.1, dominanceYardsPerStep: 0 }),
 });

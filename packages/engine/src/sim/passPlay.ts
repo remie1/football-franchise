@@ -78,6 +78,7 @@ import { readPreSnap, resolvePickups, resolveStunts } from "./preSnap.js";
 import type { RushPlan } from "./preSnap.js";
 import { assertSnapPictureFor, timeFreeRunners } from "./freeRunTiming.js";
 import { readOfReceiver } from "./cone.js";
+import { PlacesBook } from "./places.js";
 import { PocketRulesError, pocketRulesOf, pocketRulesUnder } from "./pocketRules.js";
 import { bumpFor, cleanExpiry, d23Pool, floorSecondsOf, isScreen, mustDecideNow, resetAfterMove, resolveCleanPick } from "./cleanPocket.js";
 import {
@@ -631,6 +632,14 @@ export function simulatePassPlayWith(
   if (rules.kind !== "LEGACY" && (rules.freeRun !== undefined || rules.lateBlock !== undefined || rules.climbLane !== "INTERIOR")) {
     assertSnapPictureFor(rules, calls);
   }
+  // ADR-089 distance build, D1 and D2 (`pocket.places`, shape L only): where the quarterback and the men on the
+  // free-run clock are, solved on the tick grid. Built here, before a die, so a picture with no entry for the
+  // quarterback is refused first. `undefined` in every bundle that does not carry the leaf.
+  const placesRules = rules.kind === "L" ? rules.places : undefined;
+  const places =
+    placesRules === undefined || rules.kind !== "L" || rules.freeRun === undefined || calls.snap === undefined
+      ? undefined
+      : new PlacesBook({ places: placesRules, freeRun: rules.freeRun, snap: calls.snap, quarterback: state.quarterback, maxTick: tunables.clock.maxTick });
 
   const playId = makePlayId(`${String(state.gameId)}:play:${state.playNumber}`);
   const log = new PlayEventLog(state.gameId, playId, state.at, state.nextEventSeq);
@@ -940,6 +949,7 @@ export function simulatePassPlayWith(
           stunts: preSnap.stunts,
           pickups,
           lineGames,
+          ...(places === undefined ? {} : { places }),
         })
       : lineGames.plans;
   const labelThreat = threatLabellerFor(rules, preSnap.stunts);
@@ -951,6 +961,10 @@ export function simulatePassPlayWith(
     rules.kind !== "LEGACY" && rules.lateBlock !== undefined ? { tunables, lateBlock: rules.lateBlock, player } : undefined,
   );
   const recoverySpots = buildRecoverySpots(tunables, state, runCalls, tracks);
+  // A man on the places' clock whose card approach is ARC comes round when the quarterback steps up (the overrun).
+  if (places !== undefined) {
+    for (const m of matchups) if (m.threat?.approach === "ARC") places.markArc(m.rusher.bio.id);
+  }
 
   // The re-order sees only the coverage read's decisions: a protection-only `made` would skip its
   // "nothing made" exit and re-order a progression no coverage decision touched (§2.4 step 11).
@@ -1256,6 +1270,54 @@ export function simulatePassPlayWith(
     publishThreat(m.threat, "DELAYED");
   };
 
+  /**
+   * ADR-089 distance build (D2a): a delay on a man the places hold is a HOLD: his start moves later by the
+   * seconds and he is solved against the quarterback as he is now (a shed man comes again by the delay plus
+   * whatever the quarterback did meanwhile). A man the places do not hold, and every bundle without them, is
+   * `delayThreat`'s plain seconds.
+   */
+  const delayMan = (m: RushMatchup, before: RushThreat, seconds: number): RushThreat => {
+    if (places === undefined || seconds === 0 || !places.hasRunner(m.rusher.bio.id)) return delayThreat(before, seconds);
+    const solved = places.hold(m.rusher.bio.id, seconds, tick, before.etaTick);
+    return { ...before, etaTick: solved.etaTick };
+  };
+  /** The contact book's entry after a delay: a held man's is his published tenth again (GRID), any other's the seconds added. */
+  const noteDelay = (m: RushMatchup, before: RushThreat, after: RushThreat): void => {
+    if (book === undefined) return;
+    if (places !== undefined && places.hasRunner(m.rusher.bio.id)) book.startGrid(after);
+    else book.delayed(before, after);
+  };
+  /**
+   * ADR-089 distance build (D1, D2a; engine-design.md section 5): after the quarterback's place moves, every live
+   * runner of the places is solved again and re-published where his ETA changed: later is DELAYED (and
+   * time-retired if beyond the clock), sooner is TRAVELLING. An unchanged ETA is no event. Never earlier than a
+   * tenth after the tick (a man whose arrival is this tick comes on the next).
+   */
+  const republishPlaces = (): void => {
+    if (places === undefined) return;
+    for (const m of matchups) {
+      const before = m.threat;
+      if (before === undefined || !places.hasRunner(m.rusher.bio.id) || !liveAtTick(before, tick)) continue;
+      const solved = places.solve(m.rusher.bio.id);
+      const etaTick = Math.max(solved.etaTick, Number((tick + 0.1).toFixed(1)));
+      if (etaTick === before.etaTick) continue;
+      const after: RushThreat = { ...before, etaTick };
+      m.threat = after;
+      m.announcedArrival = false;
+      if (book !== undefined) book.startGrid(after);
+      if (etaTick > before.etaTick) {
+        publishThreat(after, "DELAYED");
+        retireIfBeyondClock(m);
+      } else {
+        publishThreat(after, "TRAVELLING");
+      }
+    }
+  };
+  /** Contact brought a man to the quarterback this tick: he is on him from here, whatever the quarterback does. */
+  const pinPlaces = (m: RushMatchup): void => {
+    if (places !== undefined && places.hasRunner(m.rusher.bio.id)) places.pinArrival(m.rusher.bio.id, tick);
+  };
+
   // §7.3 / §7.4 — a free runner is TRAVELLING from the snap. He is published
   // here, pre-snap, because that is when he started: no rep created him, so
   // there is no tick at which he "won". Which of the three snap-time origins he
@@ -1435,11 +1497,11 @@ export function simulatePassPlayWith(
       log.qbHit(qbHitOf(t, "SHED", check.roll.rngLabel));
       const before = m.threat;
       if (before !== undefined) {
-        const delayed = delayThreat(before, shedDelaySecondsOf(approach, contact));
+        const delayed = delayMan(m, before, shedDelaySecondsOf(approach, contact));
         m.threat = delayed;
         m.announcedArrival = false;
         publishThreat(delayed, "DELAYED");
-        book.delayed(before, delayed);
+        noteDelay(m, before, delayed);
         retireIfBeyondClock(m);
       }
     }
@@ -1497,12 +1559,12 @@ export function simulatePassPlayWith(
     const delay = caughtShedDelaySeconds(catcher, contact);
     const before = m.threat;
     if (delay !== undefined && before !== undefined) {
-      const delayed = delayThreat(before, delay);
+      const delayed = delayMan(m, before, delay);
       m.threat = delayed;
       m.announcedArrival = false;
       publishThreat(delayed, "DELAYED");
       book.startGrid(before);
-      book.delayed(before, delayed);
+      noteDelay(m, before, delayed);
       retireIfBeyondClock(m);
     }
     return "SHED";
@@ -1556,13 +1618,22 @@ export function simulatePassPlayWith(
       testsAttrs: r.testsAttrs,
     });
     if (r.band === "QB_DODGES") {
-      const delayed = delayThreat(before, dodgeDelaySeconds(sidestepRules, getAttr(m.rusher.attributes.values, ATTR.speed), tunables.clock.tickStepSeconds));
+      // ADR-089 distance build (D1, section 5): the sidestep moves his place across, away from the man dodged,
+      // before the hold is solved, so his own ETA reads the quarterback where he now stands.
+      if (places !== undefined && placesRules !== undefined) {
+        const manX = places.hasRunner(m.rusher.bio.id)
+          ? places.runnerPlaceAt(m.rusher.bio.id, tick).x
+          : (calls.snap?.defense.find((d) => String(d.player) === id)?.x ?? places.ballX);
+        places.move({ at: tick, dy: 0, dx: manX < places.qbAt(tick).x ? placesRules.qb.sidestepYards : -placesRules.qb.sidestepYards, arcYards: 0 });
+      }
+      const delayed = delayMan(m, before, dodgeDelaySeconds(sidestepRules, getAttr(m.rusher.attributes.values, ATTR.speed), tunables.clock.tickStepSeconds));
       m.threat = delayed;
       m.announcedArrival = false;
       publishThreat({ ...delayed, rollRef: r.rusherRoll.rngLabel }, "DELAYED");
-      book.delayed(before, delayed);
+      noteDelay(m, before, delayed);
       dodgedMen.add(id);
       retireIfBeyondClock(m);
+      republishPlaces();
       sightBook.cameRoundBehind(tick, [{ rusher: m.rusher.bio.id, threat: m.threat }]);
       return "DODGED";
     }
@@ -1571,6 +1642,7 @@ export function simulatePassPlayWith(
     publishThreat(arrival, "ARRIVED");
     m.threat = arrival;
     m.announcedArrival = true;
+    pinPlaces(m);
     book.startGrid(arrival);
     return contestArrivals([arrival]);
   };
@@ -1793,12 +1865,12 @@ export function simulatePassPlayWith(
         m.announcedArrival = false;
         m.consecutiveContains = 0;
       } else {
-        const delayed = delayThreat(before, recoverySecondsFor(tunables, rush.band));
+        const delayed = delayMan(m, before, recoverySecondsFor(tunables, rush.band));
         if (delayed !== before) {
           m.threat = delayed;
           publishThreat(delayed, "DELAYED");
           m.announcedArrival = false;
-          if (book !== undefined) book.delayed(before, delayed);
+          noteDelay(m, before, delayed);
           retireIfBeyondClock(m);
         }
       }
@@ -1827,6 +1899,8 @@ export function simulatePassPlayWith(
       const id = String(m.rusher.bio.id);
       const before = m.threat;
       if (before === undefined || !liveAtTick(before, tick) || createdOnTick.get(id) === tick) continue;
+      // ADR-089 distance build: a man the places hold is moved by geometry (the quarterback's place), not walked.
+      if (places?.hasRunner(m.rusher.bio.id) === true) continue;
       const walk = stepUpWalkOf(sizing, {
         approach: before.approach,
         alignment: before.alignment,
@@ -1876,12 +1950,21 @@ export function simulatePassPlayWith(
         if (liveAtTick(m.threat, tick)) liveAtStepUp.add(String(m.rusher.bio.id));
       }
     }
+    // ADR-089 distance build (D1; engine-design.md section 5): under the places the step up moves HIS PLACE
+    // forward (`stepUpYards`, with the ARC overrun), and every runner the places hold is solved again and
+    // re-published where his ETA changed. It replaces, for those men, the delays below.
+    if (places !== undefined && placesRules !== undefined) {
+      const q = placesRules.qb;
+      places.move({ at: tick, dy: -q.stepUpYards, dx: 0, arcYards: q.arcOverrunPerYard * q.stepUpYards });
+      republishPlaces();
+    }
     // ADR-089 step 7 (plan §2.6): under the step-up leaf the sized walk (`walkSized`); otherwise today's.
     if (stepUpRules !== undefined && stepUpDelay !== undefined) {
       walkSized(stepUpRules, stepUpDelay);
     } else {
       for (const m of matchups) {
         if (m.threat === undefined || m.threat.alignment !== "EDGE") continue;
+        if (places?.hasRunner(m.rusher.bio.id) === true) continue;
         const beforeStepUp = m.threat;
         m.threat = delayThreat(m.threat, tunables.pocketMovement.stepUp.edgeThreatDelaySeconds);
         m.announcedArrival = false;
@@ -2178,12 +2261,12 @@ export function simulatePassPlayWith(
             m.consecutiveContains = 0;
           } else {
             // Still coming, but a blocker who recovered position costs him ground.
-            const delayed = delayThreat(before, recoverySecondsFor(tunables, rush.band));
+            const delayed = delayMan(m, before, recoverySecondsFor(tunables, rush.band));
             if (delayed !== before) {
               m.threat = delayed;
               publishThreat(delayed, "DELAYED");
               m.announcedArrival = false;
-              if (book !== undefined) book.delayed(before, delayed);
+              noteDelay(m, before, delayed);
               // §7.2 TIME RETIREMENT — a recovering blocker can push an
               // already-live threat's ETA past the play's own clock; that
               // threat is retired the moment the push does it, not merely
@@ -2888,7 +2971,11 @@ export function simulatePassPlayWith(
         const side = breakSide(tunables, { ...slideFacts(at.clean, at.registered, at.slideOff?.rusher), pickFace: movement.roll.raw }).side;
         log.qbDecision("SLIDE_POCKET", { direction: side });
         const off = at.slideOff;
-        if (off !== undefined) {
+        // ADR-089 distance build (D1; section 5): under the places the slide moves HIS PLACE across, toward the
+        // side he slides to (`slideYards`), and every runner of the places is solved again; the slide's delays
+        // and its slide-sooner are for the men the places do not hold.
+        const offHeld = places !== undefined && off !== undefined && places.hasRunner(off.rusher);
+        if (off !== undefined && !offHeld) {
           const seconds = slideDelaySeconds(slideRules, off.approach);
           if (seconds === undefined) throw new Error(`@ff/engine: a slide off ${String(off.rusher)}, whose approach ${off.approach} no slide is off`);
           const m = matchups.find((x) => String(x.rusher.bio.id) === String(off.rusher));
@@ -2918,6 +3005,7 @@ export function simulatePassPlayWith(
         if (readBook !== undefined && sidesAtSnap !== undefined) {
           for (const m of matchups) {
             if (m.threat === undefined || m.threat.etaTick <= tick || readBook.sees(m.rusher.bio.id)) continue;
+            if (places?.hasRunner(m.rusher.bio.id) === true) continue;
             if (sidesAtSnap.get(String(m.rusher.bio.id)) !== side) continue;
             const before = m.threat;
             const sooner = slideSooner(before, tick, slideRules, tunables.clock.tickStepSeconds);
@@ -2926,6 +3014,10 @@ export function simulatePassPlayWith(
             if (book !== undefined) book.sooner(before, sooner);
             publishThreat(sooner, "TRAVELLING");
           }
+        }
+        if (places !== undefined && placesRules !== undefined) {
+          places.move({ at: tick, dy: 0, dx: side === "LEFT" ? -placesRules.qb.slideYards : placesRules.qb.slideYards, arcYards: 0 });
+          republishPlaces();
         }
         cleanMoveRestart(at);
         return "IN_POCKET";
@@ -3066,6 +3158,7 @@ export function simulatePassPlayWith(
               if (m.threat !== caught) continue;
               m.threat = arrival;
               m.announcedArrival = true;
+              pinPlaces(m);
             }
           }
           // ADR-089 step 6 (plan §2.8; AM-13 `caughtAsContact`): under the caught escape as contact a

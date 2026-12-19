@@ -57,6 +57,7 @@ import { freeRunClock, freeRunRatingsOf, movingEntryProblem, roundFreeRunEta } f
 import type { FreeRunSpot } from "../resolve/freeRun.js";
 import type { FreeRunHoldTunables, FreeRunOrigin, FreeRunTunables, Tunables } from "../tunables.js";
 import type { PlayCalls, RunSide } from "../types.js";
+import type { PlacesBook } from "./places.js";
 import type { PocketRules } from "./pocketRules.js";
 import type { FreeRunner, RushPlan, RushPlans } from "./preSnap.js";
 
@@ -295,6 +296,12 @@ export interface FreeRunTimingInput {
   readonly pickups: RushPlans;
   /** `resolveStunts`' answer: the plans at the snap, and the stunt CHECKs in roll order. */
   readonly lineGames: RushPlans;
+  /**
+   * ADR-089 distance build (`pocket.places`): the book that times every man on the clock against the
+   * quarterback's moving place in place of the card's static drop. Absent in every other bundle, and
+   * then the clock's own time stands.
+   */
+  readonly places?: PlacesBook;
 }
 
 /**
@@ -383,11 +390,29 @@ export function timeFreeRunners(a: FreeRunTimingInput): readonly RushPlan[] {
       // Reading C: a touched man is a free runner his band's delay later, added before the tenth.
       const delay = toucher === undefined ? 0 : bandDelayOf(tunables, free);
       const seconds = clock.unroundedSeconds + delay;
-      timed = {
-        etaTick: delay === 0 ? clock.etaSeconds : roundFreeRunEta(seconds),
-        distanceYards: clock.distanceYards,
-        closingSpeed: clock.distanceYards === 0 ? 0 : clock.distanceYards / seconds,
-      };
+      if (a.places === undefined) {
+        timed = {
+          etaTick: delay === 0 ? clock.etaSeconds : roundFreeRunEta(seconds),
+          distanceYards: clock.distanceYards,
+          closingSpeed: clock.distanceYards === 0 ? 0 : clock.distanceYards / seconds,
+        };
+      } else {
+        // The places: the same inputs, the card's drop replaced by the quarterback's moving place, solved on the tick grid.
+        const waits = a.disguise === "DELAYED" && waitsOnDelayed(position);
+        const moving = entry.moving !== undefined;
+        const solved = a.places.register({
+          rusher: carrierId,
+          spot: { x: spot.x, y: spot.y },
+          from: partnerSpot === undefined ? { x: spot.x, y: spot.y } : partnerSpot,
+          crossYards: partnerSpot === undefined ? 0 : Math.abs(partnerSpot.x - spot.x) + freeRun.loopExtraYards,
+          bend: partnerSpot === undefined && plan.alignment === "EDGE" ? freeRun.edgePathFactor : 1,
+          reachYards: freeRun.pathShortenYards,
+          ratings: hold?.ratings ?? freeRunRatingsOf(carrier),
+          startSeconds: (moving ? freeRun.movingGetOffSeconds : freeRun.getOffSeconds) + (waits ? freeRun.delayedSeconds : 0) + delay,
+          v0: moving ? freeRun.creeperYardsPerSecond : 0,
+        });
+        timed = { etaTick: solved.etaTick, distanceYards: solved.distanceYards, closingSpeed: solved.closingSpeed };
+      }
     }
 
     const next: FreeRunner = {

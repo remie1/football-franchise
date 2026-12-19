@@ -1,0 +1,374 @@
+/**
+ * ADR-089 distance build, D1 and D2a (engine-design.md sections 1, 2.1 to 2.3, 2.6 and 5): THE PLACES. Pure
+ * functions and one book per play, no die and no event of their own.
+ *
+ * FRAME (the snap picture's): x across from the ball (negative the offense's left), y from the line (positive
+ * downfield). The quarterback stands at `(ballX + sideways moves, -depth)`; a rusher's snap spot has y of 0 or more.
+ *
+ * D1, THE QUARTERBACK'S PLACE. `depth(t) = clamp(table(t) + sum of the moves' offsets, snap depth, maxDepthYards)`:
+ * the MEASURED gun or under-center row, piecewise linear between the half seconds, held after 2.5 s. A move
+ * (a step up, a slide, a sidestep, later giving ground) counts `clamp((t - at) / moveSeconds, 0, 1)` of itself, so
+ * it is only ever appended at the tick of the decision and the past never changes. The class (gun or under center)
+ * is the snap spot's depth against `underCenterMaxSnapDepth`; no formation name is read.
+ *
+ * D2a, THE FREE RUNNER AGAINST THE MOVING QUARTERBACK. `etaTick` stays the one clock every reader reads; this
+ * module PRODUCES it. A runner has a start `t0` (the snap plus his get-off, any DELAYED wait, any band delay, and
+ * every hold since), his covered distance `s(t) = distanceAfter(t - t0)` (the existing function), and the
+ * distance he must cover at `t`: `D(t) = max(0, bend x (|Q(t) - from| - reach)) + cross + the ARC overrun`. He
+ * arrives at the first `t` with `s(t) >= D(t)`: a scan on the tenth, then a bisection inside the bracket, and the
+ * ONE rounding is `roundFreeRunEta`, to the tenth, when the number is stored. With a flat quarterback at the
+ * card's drop this is `freeRunClock`'s time to within a tenth (the property test).
+ *
+ * A HOLD (a shed, a dodge, a recovering blocker) moves his start later by its seconds and re-solves; a man
+ * brought to the quarterback by contact (`pinArrival`) is on him and holds from there, whatever the quarterback does.
+ */
+import type { PlayerId, SnapPicture } from "@ff/contracts";
+import { distanceAfter, roundFreeRunEta } from "../resolve/freeRun.js";
+import type { FreeRunRatings } from "../resolve/freeRun.js";
+import type { FreeRunTunables, PileTunables, PlacesTunables, QbPlaceTunables } from "../tunables.js";
+
+/** A place in the snap picture's frame, yards. */
+export interface Place {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** The quarterback's class by where he stands at the snap. */
+export type QbClass = "gun" | "underCenter";
+
+/** The half-second times the depth table's six points sit at. */
+const QB_TABLE_STEP_SECONDS = 0.5;
+/** The pile table's seven points start at 0.5 s (depth 0 at the snap). */
+const PILE_TABLE_STEP_SECONDS = 0.5;
+
+function clamp(x: number, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, x));
+}
+
+/** Piecewise linear through `points` at `step` seconds apart, starting at `first` seconds, held after the last. */
+function lerpTable(points: readonly number[], first: number, step: number, before: number, t: number): number {
+  if (t <= 0) return before;
+  const last = points.length - 1;
+  const lastT = first + last * step;
+  if (t >= lastT) return points[last] as number;
+  if (t < first) return before + ((points[0] as number) - before) * (t / first);
+  const k = Math.floor((t - first) / step + 1e-12);
+  const a = points[k] as number;
+  const b = points[k + 1] as number;
+  return a + (b - a) * ((t - (first + k * step)) / step);
+}
+
+/** The MEASURED depth row at `t` seconds from the snap: six points at 0.0 to 2.5 s, held after. */
+export function qbTableDepth(table: readonly number[], t: number): number {
+  const last = table.length - 1;
+  if (t <= 0) return table[0] as number;
+  if (t >= last * QB_TABLE_STEP_SECONDS) return table[last] as number;
+  const k = Math.floor(t / QB_TABLE_STEP_SECONDS + 1e-12);
+  const a = table[k] as number;
+  const b = table[k + 1] as number;
+  return a + (b - a) * ((t - k * QB_TABLE_STEP_SECONDS) / QB_TABLE_STEP_SECONDS);
+}
+
+/** The pile's table depth at `t`: 0 at the snap, the seven MEASURED points at 0.5 to 3.5 s, held after. */
+export function pileTableDepth(row: readonly number[], t: number): number {
+  return lerpTable(row, PILE_TABLE_STEP_SECONDS, PILE_TABLE_STEP_SECONDS, 0, t);
+}
+
+/** Which row a blocker is read on, by where he stood at the snap (|x - ballX|, no position label). */
+export function pileRowOf(pile: PileTunables, snapX: number, ballX: number): "interior" | "tackle" {
+  return Math.abs(snapX - ballX) >= pile.tackleMinX ? "tackle" : "interior";
+}
+
+/** The pile's depth behind the line at `t` for a blocker who stood at `snapX`. */
+export function pileDepthAt(pile: PileTunables, snapX: number, ballX: number, t: number): number {
+  return pileTableDepth(pile[pileRowOf(pile, snapX, ballX)], t);
+}
+
+/** One move of the quarterback, appended at the tick of the decision. */
+export interface QbMove {
+  /** Seconds from the snap the decision was made. */
+  readonly at: number;
+  /** Yards deeper (positive) or shallower (negative). */
+  readonly dy: number;
+  /** Yards to his right (positive) or left. */
+  readonly dx: number;
+  /** Yards this move adds to every ARC runner's remaining path (the overrun), at the same ramp. */
+  readonly arcYards: number;
+}
+
+/** A runner as the book holds him: what the solver reads. */
+export interface RunnerSpec {
+  readonly rusher: PlayerId;
+  /** His own snap spot (the place he is at until he starts). */
+  readonly spot: Place;
+  /** The place he runs from: his own spot, or a looper's partner's. */
+  readonly from: Place;
+  /** A looper's crossing leg, yards (0 otherwise). */
+  readonly crossYards: number;
+  /** `edgePathFactor` for a non-looping EDGE man, else 1. */
+  readonly bend: number;
+  /** The reach shortening the straight leg (`pathShortenYards`). */
+  readonly reachYards: number;
+  readonly ratings: FreeRunRatings;
+  /** Seconds from the snap he starts running: get-off, any DELAYED wait and any band delay. */
+  readonly startSeconds: number;
+  /** His speed along his path at the start (the creeper's), else 0. */
+  readonly v0: number;
+}
+
+/** What the solver says about one runner now. */
+export interface Solved {
+  /** The ETA, rounded once to the tenth. */
+  readonly etaTick: number;
+  /** The path he covers to arrive, yards (the crossing leg included). */
+  readonly distanceYards: number;
+  /** `distanceYards / unrounded arrival seconds`, yards a second from the snap (0 for no yards). */
+  readonly closingSpeed: number;
+}
+
+interface Runner {
+  readonly spec: RunnerSpec;
+  /** Seconds of holds served since the snap. */
+  holdSeconds: number;
+  /** ARC: a step up adds the overrun to his path. */
+  arc: boolean;
+  /** Brought to the quarterback by contact at this time (seconds), and the holds served since. */
+  pinned?: { eta: number; holdSeconds: number };
+  /** The distance his last solution covered, for a pinned man's `Solved`. */
+  lastDistance: number;
+}
+
+export interface PlacesBookArgs {
+  readonly places: PlacesTunables;
+  readonly freeRun: FreeRunTunables;
+  readonly snap: SnapPicture;
+  readonly quarterback: PlayerId;
+  /** The play's last tick, seconds (`clock.maxTick`): the solver looks one second past it. */
+  readonly maxTick: number;
+}
+
+/** A configuration fault, never a chance event. */
+export class PlacesError extends Error {
+  constructor(message: string) {
+    super(`@ff/engine: ${message}`);
+    this.name = "PlacesError";
+  }
+}
+
+export class PlacesBook {
+  private readonly qbTunables: QbPlaceTunables;
+  private readonly moves: QbMove[] = [];
+  private readonly runners = new Map<string, Runner>();
+  readonly qbClass: QbClass;
+  /** His depth at the snap (his own spot's), the floor of every later depth. */
+  readonly snapDepth: number;
+  readonly ballX: number;
+
+  constructor(private readonly args: PlacesBookArgs) {
+    this.qbTunables = args.places.qb;
+    const spot = args.snap.offense.find((s) => String(s.player) === String(args.quarterback));
+    if (spot === undefined) {
+      throw new PlacesError(`the snap picture has no entry for the quarterback ${String(args.quarterback)}; the places need his spot (no spot is invented)`);
+    }
+    this.snapDepth = -spot.y;
+    this.ballX = args.snap.ballX;
+    this.qbClass = this.snapDepth < this.qbTunables.underCenterMaxSnapDepth ? "underCenter" : "gun";
+  }
+
+  /** The quarterback's place at `t` seconds from the snap. */
+  qbAt(t: number): Place {
+    const q = this.qbTunables;
+    let depth = qbTableDepth(q.depthByTime[this.qbClass], t);
+    let x = this.ballX;
+    for (const m of this.moves) {
+      const ramp = clamp((t - m.at) / q.moveSeconds, 0, 1);
+      depth += m.dy * ramp;
+      x += m.dx * ramp;
+    }
+    return { x, y: -clamp(depth, this.snapDepth, q.maxDepthYards) };
+  }
+
+  /** Appends a move at the tick of the decision. The past never changes. */
+  move(m: QbMove): void {
+    this.moves.push(m);
+  }
+
+  /** How many moves he has made (a test reads it). */
+  get moveCount(): number {
+    return this.moves.length;
+  }
+
+  hasRunner(rusher: PlayerId): boolean {
+    return this.runners.has(String(rusher));
+  }
+
+  /** Registers a runner and solves him: the ETA at the snap. */
+  register(spec: RunnerSpec): Solved {
+    if (this.runners.has(String(spec.rusher))) throw new PlacesError(`${String(spec.rusher)} is a runner already`);
+    const r: Runner = { spec, holdSeconds: 0, arc: false, lastDistance: 0 };
+    this.runners.set(String(spec.rusher), r);
+    return this.solveRunner(r);
+  }
+
+  /** Marks a runner whose approach is ARC: a step up sends him round, adding the overrun to his path. */
+  markArc(rusher: PlayerId): void {
+    const r = this.runners.get(String(rusher));
+    if (r !== undefined) r.arc = true;
+  }
+
+  /** Drops a man from the book (he is a pile again, or his threat is gone for good). */
+  release(rusher: PlayerId): void {
+    this.runners.delete(String(rusher));
+  }
+
+  /** The current solution for a runner. */
+  solve(rusher: PlayerId): Solved {
+    const r = this.runners.get(String(rusher));
+    if (r === undefined) throw new PlacesError(`${String(rusher)} is no runner of the book`);
+    return this.solveRunner(r);
+  }
+
+  /**
+   * A hold: his start moves later by `seconds` and he is solved again. `fallback` is the ETA to use when the
+   * solution would not be after `now` (a man brought forward by contact and shed again): the old rule, the
+   * published ETA plus the seconds. A pinned man holds from his pin.
+   */
+  hold(rusher: PlayerId, seconds: number, now: number, previousEta: number): Solved {
+    const r = this.runners.get(String(rusher));
+    if (r === undefined) throw new PlacesError(`${String(rusher)} is no runner of the book`);
+    if (r.pinned !== undefined) r.pinned.holdSeconds += seconds;
+    else r.holdSeconds += seconds;
+    const solved = this.solveRunner(r);
+    if (solved.etaTick > now) return solved;
+    return { ...solved, etaTick: roundFreeRunEta(previousEta + seconds) };
+  }
+
+  /** Contact brought him to the quarterback at `seconds`: he is on him from now, whatever the quarterback does. */
+  pinArrival(rusher: PlayerId, seconds: number): void {
+    const r = this.runners.get(String(rusher));
+    if (r !== undefined) r.pinned = { eta: seconds, holdSeconds: 0 };
+  }
+
+  /** The distance he must cover at `t`, yards. */
+  private requiredAt(r: Runner, t: number): number {
+    const { spec } = r;
+    const q = this.qbAt(t);
+    const straight = Math.hypot(q.x - spec.from.x, q.y - spec.from.y) - spec.reachYards;
+    let extra = 0;
+    if (r.arc) {
+      for (const m of this.moves) extra += m.arcYards * clamp((t - m.at) / this.qbTunables.moveSeconds, 0, 1);
+    }
+    return Math.max(0, spec.bend * straight) + spec.crossYards + extra;
+  }
+
+  private solveRunner(r: Runner): Solved {
+    if (r.pinned !== undefined) {
+      const eta = roundFreeRunEta(r.pinned.eta + r.pinned.holdSeconds);
+      return { etaTick: eta, distanceYards: r.lastDistance, closingSpeed: r.lastDistance === 0 || eta <= 0 ? 0 : r.lastDistance / eta };
+    }
+    const { spec } = r;
+    const c = this.args.freeRun;
+    const t0 = spec.startSeconds + r.holdSeconds;
+    const gap = (t: number): number => distanceAfter(c, t - t0, spec.ratings, spec.v0) - this.requiredAt(r, t);
+    const step = this.args.places.run.scanSeconds;
+    const horizon = this.args.maxTick + 1;
+    let arrival: number | undefined;
+    if (gap(t0) >= 0) {
+      arrival = t0;
+    } else {
+      let lo = t0;
+      for (let k = 1; ; k++) {
+        const hi = t0 + k * step;
+        if (hi > horizon + step) break;
+        if (gap(hi) >= 0) {
+          let a = lo;
+          let b = hi;
+          for (let i = 0; i < 60; i++) {
+            const mid = (a + b) / 2;
+            if (gap(mid) >= 0) b = mid;
+            else a = mid;
+          }
+          arrival = b;
+          break;
+        }
+        lo = hi;
+      }
+    }
+    if (arrival === undefined) {
+      // Beyond the play's clock: an ETA the time retirement retires (never inside the play).
+      r.lastDistance = this.requiredAt(r, horizon);
+      return { etaTick: roundFreeRunEta(horizon + 1), distanceYards: r.lastDistance, closingSpeed: 0 };
+    }
+    const distanceYards = this.requiredAt(r, arrival);
+    r.lastDistance = distanceYards;
+    return { etaTick: roundFreeRunEta(arrival), distanceYards, closingSpeed: distanceYards === 0 || arrival <= 0 ? 0 : distanceYards / arrival };
+  }
+
+  /** A runner's place at `t`: his spot until he starts, then along his path, then the quarterback's. */
+  runnerPlaceAt(rusher: PlayerId, t: number): Place {
+    const r = this.runners.get(String(rusher));
+    if (r === undefined) throw new PlacesError(`${String(rusher)} is no runner of the book`);
+    const { spec } = r;
+    const q = this.qbAt(t);
+    const t0 = spec.startSeconds + r.holdSeconds;
+    const covered = t <= t0 ? 0 : distanceAfter(this.args.freeRun, t - t0, spec.ratings, spec.v0);
+    if (covered <= 0) return spec.spot;
+    if (covered >= this.requiredAt(r, t)) return q;
+    let origin = spec.from;
+    let along = covered;
+    if (spec.crossYards > 0) {
+      if (covered <= spec.crossYards) {
+        const f = covered / spec.crossYards;
+        return { x: spec.spot.x + (spec.from.x - spec.spot.x) * f, y: spec.spot.y + (spec.from.y - spec.spot.y) * f };
+      }
+      along = covered - spec.crossYards;
+      origin = spec.from;
+    }
+    const dx = q.x - origin.x;
+    const dy = q.y - origin.y;
+    const length = Math.hypot(dx, dy);
+    if (length === 0) return q;
+    const reach = Math.min(length, along / spec.bend);
+    return { x: origin.x + (dx / length) * reach, y: origin.y + (dy / length) * reach };
+  }
+}
+
+/** The rounding every number on a frame carries: a tenth, so a stream hashes byte-stable. */
+export function tenth(x: number): number {
+  return Number(x.toFixed(1));
+}
+
+/** One rusher on a frame (P27's `PocketPlace`, without the felt fields until D3). */
+export interface FramePlace {
+  readonly rusher: PlayerId;
+  readonly state: "ENGAGED" | "FREE" | "ARRIVED";
+  readonly x: number;
+  readonly y: number;
+  readonly distanceYards: number;
+}
+
+/** The data of one `POCKET_PLACES` frame (P27's payload shape), built, never written while P27 is out. */
+export interface PlacesFrame {
+  readonly seconds: number;
+  readonly qb: Place;
+  readonly rushers: readonly FramePlace[];
+}
+
+/**
+ * Builds one frame's data: the quarterback's place and each rusher's, in the order given (card order), every
+ * number to the tenth, each rusher's distance the straight line to the quarterback. Pure. No event is written
+ * from it yet: the event waits on contracts petition P27.
+ */
+export function buildFrame(seconds: number, qb: Place, rushers: readonly { rusher: PlayerId; state: FramePlace["state"]; place: Place }[]): PlacesFrame {
+  return {
+    seconds: tenth(seconds),
+    qb: { x: tenth(qb.x), y: tenth(qb.y) },
+    rushers: rushers.map((r) => ({
+      rusher: r.rusher,
+      state: r.state,
+      x: tenth(r.place.x),
+      y: tenth(r.place.y),
+      distanceYards: tenth(Math.hypot(r.place.x - qb.x, r.place.y - qb.y)),
+    })),
+  };
+}

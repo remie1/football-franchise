@@ -119,6 +119,7 @@
  */
 import { ATTRIBUTE_REGISTRY_V1, ATTR_SCALE } from "@ff/contracts";
 import type { AttributeRegistry } from "@ff/contracts";
+import { PLACES_START } from "../tunables.js";
 import type {
   AlarmMen,
   AlarmOption,
@@ -154,6 +155,7 @@ import type {
   MotionTunables,
   NeverReading,
   OutsTunables,
+  PlacesTunables,
   PursuitTunables,
   ReadPenaltyReading,
   RegistrationKind,
@@ -271,6 +273,15 @@ export interface PocketStep7Absent {
 }
 
 /**
+ * ADR-089 distance build, D1 and D2 (`pocket.places`): the rules' places part, shape L only. The key is
+ * written ONLY when the bundle carries the block (a spread), so every other rules object keeps the key set it
+ * had before; kind T and `legacy` never carry it (refused).
+ */
+export interface PocketPlacesRules {
+  readonly places?: PlacesTunables;
+}
+
+/**
  * ADR-089 step 4, kind T (plan §1.2): "today's line plus contact", the named arm of §6.4's contact
  * clauses (AM-7 item 1: A0's settings plus the contact block). No block clock; its step-2 and
  * step-3 parts are today's (`STEP_1`, no free-run or late block, the climb lane `INTERIOR`, no
@@ -313,7 +324,8 @@ export type PocketRules =
       PocketStep4Rules &
       PocketStep5Rules &
       PocketStep6Rules &
-      PocketStep7Rules)
+      PocketStep7Rules &
+      PocketPlacesRules)
   | ({
       readonly kind: "L";
       readonly repClock: RepClockTunables;
@@ -324,7 +336,8 @@ export type PocketRules =
       PocketStep4Rules &
       PocketStep5Rules &
       PocketStep6Rules &
-      PocketStep7Rules)
+      PocketStep7Rules &
+      PocketPlacesRules)
   | TodaysLinePlusContact;
 
 /**
@@ -773,6 +786,14 @@ function step7BlocksOf(tunables: Tunables): readonly { readonly name: string; re
   ].filter((block) => block.value !== undefined);
 }
 
+/**
+ * ADR-089 distance build: the blocks the distance build adds, so `playsLegacyRules` and
+ * `isTodaysLinePlusContactTree` never take a tree carrying one for legacy or kind T.
+ */
+function step8BlocksOf(tunables: Tunables): readonly { readonly name: string; readonly value: unknown }[] {
+  return [{ name: PLACES_BLOCK, value: tunables.pocket.places }].filter((block) => block.value !== undefined);
+}
+
 const CONTACT_BLOCK = "the contact block (pocket.contact)";
 const MOTION_BLOCK = "the throwing motion (throwExec.motion)";
 const CLEAN_POCKET_BLOCK = "the clean-pocket block (pocket.cleanPocket)";
@@ -1023,6 +1044,7 @@ function checkOuts(block: unknown): OutsTunables {
 
 const SIGHT_BLOCK = "the sight block (pocket.sight)";
 const FEEL_BLOCK = "the feel block (pocket.feel)";
+const PLACES_BLOCK = "the places block (pocket.places)";
 /** ADR-089 step 7: every key `pocket.sight` may carry, in step-7 plan §1.2's order (each part on when its leaf is there). */
 const SIGHT_KEYS = ["registration", "alarm", "sidestep", "slide", "tieBreak", "stepUpSizing", "contactChoice", "signs"] as const;
 /** Every key `pocket.feel` may carry, in step-7 plan §1.2's order. */
@@ -1302,6 +1324,119 @@ function checkSight(block: unknown): SightTunables {
   return block as unknown as SightTunables;
 }
 
+/** ADR-089 distance build: a MEASURED table is exactly its values, so a fitted or drifted number cannot stand in for it. */
+function exactTable(actual: unknown, expected: readonly number[], label: string): void {
+  const same = Array.isArray(actual) && actual.length === expected.length && expected.every((v, i) => (actual as unknown[])[i] === v);
+  if (!same) throw new PocketRulesError(`${label} must be exactly [${expected.join(", ")}] (MEASURED, real tracking), got ${JSON.stringify(actual)}`);
+}
+
+/**
+ * ADR-089 distance build, D1 and D2 (`pocket.places`; engine-design.md 1.4): the places, on shape L only, behind
+ * the free-run block and the late block (no free man may keep a set time). Every refusal is by name, before the
+ * first die. The three sub-leaves (`pressure`, `push`, `giveGround`) are checked for their own needs and gated by
+ * their petitions (P28 for the first two, P26 for giving ground); they are refused as not built until their pieces land.
+ */
+function checkPlaces(
+  block: unknown,
+  at: {
+    readonly clocks: number;
+    readonly shape: "S" | "L" | undefined;
+    readonly stamp: unknown;
+    readonly freeRun: unknown;
+    readonly lateBlock: unknown;
+    readonly contact: unknown;
+    readonly outs: unknown;
+    readonly sight: SightTunables | undefined;
+    readonly feel: FeelTunables | undefined;
+    readonly petitions: ContractPetitions;
+  },
+): PlacesTunables {
+  const label = "pocket.places";
+  if (at.clocks === 0) {
+    throw new PocketRulesError(`${PLACES_BLOCK} without a block clock (passRush.repClock): the places are read on shape L only, never under legacy or on kind T`);
+  }
+  if (at.stamp === undefined) throw new PocketRulesError(`${PLACES_BLOCK} without its rules stamp (engineRules { name, overlayDigest })`);
+  if (at.shape !== "L") {
+    throw new PocketRulesError(`${PLACES_BLOCK} on shape S (passRush.beatClock): the places are read on shape L (passRush.repClock) only`);
+  }
+  if (at.freeRun === undefined) {
+    throw new PocketRulesError(`${PLACES_BLOCK} without the free-run block (blitzPickup.freeRun): the runner's ratings, top speed and reach are that block's`);
+  }
+  if (at.lateBlock === undefined) {
+    throw new PocketRulesError(`${PLACES_BLOCK} without the late block (blitzPickup.lateBlock): no free man may keep a set time, so a touched man is blocked from the snap`);
+  }
+  if (isObject(at.freeRun) && at.freeRun.hold !== undefined) {
+    throw new PocketRulesError(`${PLACES_BLOCK} with held references (blitzPickup.freeRun.hold): a held drop, spot or rating is a static reading the moving quarterback replaces`);
+  }
+  if (!isObject(block)) throw new PocketRulesError(`${label} must be an object { qb, pile, run }, got ${String(block)}`);
+  closedKeys(block, ["qb", "pile", "run", "pressure", "push", "giveGround"], label, "the places block");
+  const { qb, pile, run } = block;
+  if (!isObject(qb)) throw new PocketRulesError(`${label}.qb must be an object, got ${String(qb)}`);
+  closedKeys(qb, ["depthByTime", "underCenterMaxSnapDepth", "moveSeconds", "maxDepthYards", "stepUpYards", "slideYards", "sidestepYards", "arcOverrunPerYard"], `${label}.qb`, "the quarterback's place");
+  if (!isObject(qb.depthByTime)) throw new PocketRulesError(`${label}.qb.depthByTime must be an object { gun, underCenter }, got ${String(qb.depthByTime)}`);
+  closedKeys(qb.depthByTime, ["gun", "underCenter"], `${label}.qb.depthByTime`, "the depth tables");
+  exactTable(qb.depthByTime.gun, PLACES_START.qb.depthByTime.gun, `${label}.qb.depthByTime.gun`);
+  exactTable(qb.depthByTime.underCenter, PLACES_START.qb.depthByTime.underCenter, `${label}.qb.depthByTime.underCenter`);
+  for (const key of ["underCenterMaxSnapDepth", "moveSeconds", "maxDepthYards", "stepUpYards", "slideYards", "sidestepYards", "arcOverrunPerYard"] as const) {
+    positive(qb[key], `${label}.qb.${key}`);
+  }
+  if (!isObject(pile)) throw new PocketRulesError(`${label}.pile must be an object, got ${String(pile)}`);
+  closedKeys(pile, ["interior", "tackle", "tackleMinX"], `${label}.pile`, "the piles");
+  exactTable(pile.interior, PLACES_START.pile.interior, `${label}.pile.interior`);
+  exactTable(pile.tackle, PLACES_START.pile.tackle, `${label}.pile.tackle`);
+  positive(pile.tackleMinX, `${label}.pile.tackleMinX`);
+  if (!isObject(run)) throw new PocketRulesError(`${label}.run must be an object, got ${String(run)}`);
+  closedKeys(run, ["minWinTravelSeconds", "scanSeconds", "dominanceYardsPerStep"], `${label}.run`, "the runners' rules");
+  positive(run.minWinTravelSeconds, `${label}.run.minWinTravelSeconds`);
+  positive(run.scanSeconds, `${label}.run.scanSeconds`);
+  finite(run.dominanceYardsPerStep, `${label}.run.dominanceYardsPerStep`);
+  if ((run.dominanceYardsPerStep as number) < 0) throw new PocketRulesError(`${label}.run.dominanceYardsPerStep must be 0 or more, got ${String(run.dominanceYardsPerStep)}`);
+
+  const { pressure, push, giveGround } = block;
+  const refuseUntil = (leaf: string, petition: string, granted: boolean, why: string): void => {
+    if (!granted) throw new PocketRulesError(`${label}.${leaf} is refused until petition ${petition} is lifted: ${why}`);
+  };
+  if (pressure !== undefined) {
+    refuseUntil("pressure", "P28", at.petitions.P28 ?? P28_IN_CONTRACTS, "a man in his block is looked for and the status reads him, which the pocket_sense and POCKET_STATUS docs allow only with P28");
+    if (at.sight?.registration?.kind !== "LOOKS") {
+      throw new PocketRulesError(`${label}.pressure without the sight block's registration LOOKS (pocket.sight.registration): a man in his block is looked for like any other`);
+    }
+    if (at.sight.cone === undefined) {
+      throw new PocketRulesError(`${label}.pressure without the vision cone (pocket.sight.cone): the cone is part of the owner's rule`);
+    }
+    if (at.feel?.guess === "POCKET_FEEL") {
+      throw new PocketRulesError(`${label}.pressure with pocket.feel.guess POCKET_FEEL: his guess of a man he has felt in his block is not designed`);
+    }
+    if (!isObject(pressure)) throw new PocketRulesError(`${label}.pressure must be an object, got ${String(pressure)}`);
+    closedKeys(pressure, ["pressureFeltSeconds", "feltExtraYards", "inFrontYards"], `${label}.pressure`, "pressure by distance");
+    for (const key of ["pressureFeltSeconds", "feltExtraYards", "inFrontYards"] as const) positive(pressure[key], `${label}.pressure.${key}`);
+  }
+  if (push !== undefined) {
+    refuseUntil("push", "P28", at.petitions.P28 ?? P28_IN_CONTRACTS, "the bull rush's PUSH words on shape L are P28's fourth item");
+    if (at.contact === undefined) throw new PocketRulesError(`${label}.push without ${CONTACT_BLOCK}: a pile that reaches him is that block's contact`);
+    if (!isObject(push)) throw new PocketRulesError(`${label}.push must be an object, got ${String(push)}`);
+    closedKeys(push, ["pushMaxYardsPerSecond", "arriveYards"], `${label}.push`, "the bull rush");
+    for (const key of ["pushMaxYardsPerSecond", "arriveYards"] as const) positive(push[key], `${label}.push.${key}`);
+  }
+  if (giveGround !== undefined) {
+    refuseUntil("giveGround", "P26", at.petitions.P26 ?? P26_IN_CONTRACTS, "it writes QB_DECISION GIVE_GROUND, the choice P26 adds");
+    if (pressure === undefined && push === undefined) {
+      throw new PocketRulesError(`${label}.giveGround without ${label}.pressure or ${label}.push: it is a response to a man he has felt in front of him`);
+    }
+    if (at.outs === undefined) throw new PocketRulesError(`${label}.giveGround without ${OUTS_BLOCK}: it reads the side he breaks to`);
+    if (!isObject(giveGround)) throw new PocketRulesError(`${label}.giveGround must be an object, got ${String(giveGround)}`);
+    closedKeys(giveGround, ["giveGroundYards", "appeal"], `${label}.giveGround`, "giving ground");
+    positive(giveGround.giveGroundYards, `${label}.giveGround.giveGroundYards`);
+    checkAppeal(giveGround.appeal, `${label}.giveGround.appeal`);
+  }
+  for (const [leaf, there] of [["pressure", pressure], ["push", push], ["giveGround", giveGround]] as const) {
+    if (there !== undefined) {
+      throw new PocketRulesError(`${label}.${leaf} is not built yet in this engine (the distance build lands D3, D4 and D5 after the places); it is refused, never played as if it were off`);
+    }
+  }
+  return block as unknown as PlacesTunables;
+}
+
 /** ADR-089 step 7: the hemmed-in pick (plan §2.14): its two lists of three appeals, the FORCE target's raise and the drill. */
 function checkHemmed(block: unknown): void {
   const label = "pocket.feel.hemmed";
@@ -1448,7 +1583,8 @@ export function playsLegacyRules(tunables: Tunables): boolean {
     tunables.pocket.cleanPocket === undefined &&
     tunables.pocket.outs === undefined &&
     tunables.pocket.sight === undefined &&
-    tunables.pocket.feel === undefined
+    tunables.pocket.feel === undefined &&
+    step8BlocksOf(tunables).length === 0
   );
 }
 
@@ -1483,7 +1619,8 @@ function isTodaysLinePlusContactTree(tunables: Tunables): boolean {
     tunables.pocket.cleanPocket === undefined &&
     tunables.pocket.outs === undefined &&
     tunables.pocket.sight === undefined &&
-    tunables.pocket.feel === undefined
+    tunables.pocket.feel === undefined &&
+    step8BlocksOf(tunables).length === 0
   );
 }
 
@@ -1684,6 +1821,22 @@ export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetition
   step4Gate(step4Blocks, petitions);
   if (outs !== undefined) step6Gate(outs, petitions);
   if (sight !== undefined || feel !== undefined) step7Gate(sight, feel, petitions);
+  const placesBlock: unknown = tunables.pocket.places;
+  const places =
+    placesBlock === undefined
+      ? undefined
+      : checkPlaces(placesBlock, {
+          clocks,
+          shape: beatClock !== undefined ? "S" : repClock !== undefined ? "L" : undefined,
+          stamp,
+          freeRun: tunables.blitzPickup.freeRun,
+          lateBlock: tunables.blitzPickup.lateBlock,
+          contact: contactBlock,
+          outs: outsBlock,
+          sight,
+          feel,
+          petitions,
+        });
 
   if (clocks === 0) {
     if (contact === undefined) throw new PocketRulesError("unreachable: kind T without the contact block");
@@ -1747,6 +1900,7 @@ export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetition
     ...step5,
     ...step6,
     ...step7,
+    ...(places === undefined ? {} : { places }),
   });
 }
 
