@@ -235,6 +235,7 @@ import { fromOf } from "../resolve/approach.js";
 import { pushWindowApplies, pushWindowTicks } from "../resolve/beatClock.js";
 import type { BeatBands, ClockGrid, PushWindow } from "../resolve/beatClock.js";
 import { pocketStatusFor } from "../resolve/pocket.js";
+import { pocketStatusWithFelt } from "./feltStatus.js";
 import type { PocketStatusRung } from "../resolve/pocket.js";
 import { appealFrom, climbLaneOpen, rankResponses } from "../resolve/pocketMovement.js";
 import type { AppealSpec, ClimbLaneRule, ClimbLaneThreat, PocketResponse, ResponseAppeal } from "../resolve/pocketMovement.js";
@@ -600,6 +601,8 @@ export const ONE_ROLL_READERS: SightReadings = Object.freeze<SightReadings>({
 /** What `sightReadsOf` reads on one tick in the pocket. */
 export interface SightReadsArgs<T extends ArrivalClock> {
   readonly tunables: Tunables;
+  /** ADR-089 distance build: the tunables carrying the felt PRESSURE horizon (`feltStatusTunables`); the felt men's floor reads them, every threat's `tunables`. */
+  readonly feltTunables?: Tunables;
   /** The registration's readings: the LOOKS registration itself, or `ONE_ROLL_READERS` under ONE_ROLL. */
   readonly registration: SightReadings;
   /** `pocket.forcing`: the LATE read penalty needs a threat that sets must act, which only `PER_RUSHER` has. */
@@ -693,7 +696,9 @@ export function sightReadsOf<T extends ArrivalClock>(args: SightReadsArgs<T>): S
     mustActsTick && over.nearest !== undefined && sight.gradeOf(over.nearest.rusher) === "LATE" ? registration.latePenalty.readCapacityDelta : 0;
   const readStatus =
     registration.readPenalty === "REGISTERED_ONLY"
-      ? pocketStatusFor(tunables, args.statusInputs.highest, args.statusInputs.previousBands, minTtaRegistered)
+      ? felt.length === 0 || args.feltTunables === undefined
+        ? pocketStatusFor(tunables, args.statusInputs.highest, args.statusInputs.previousBands, minTimeToArrival([...registered, ...felt], tick))
+        : pocketStatusWithFelt(tunables, args.feltTunables, args.statusInputs.highest, args.statusInputs.previousBands, minTimeToArrival(registered, tick), minTimeToArrival(felt, tick))
       : args.published;
   const noDesperationThrow = registration.never === "LITERAL" && args.threats.some((t) => t.etaTick <= tick && !sight.sees(t.rusher));
   return { registered, felt, minTtaRegistered, setter, lateDelta, readStatus, noDesperationThrow };

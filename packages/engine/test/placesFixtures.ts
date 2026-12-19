@@ -18,6 +18,13 @@ export const CONED_TREE: Tunables = ((): Tunables => {
   return withStep7(base, { sight: { ...(base.pocket.sight as SightTunables), cone: CONE_START } });
 })();
 
+/**
+ * The pile rows with the tackle row read from a tenth of a yard across (`tackleMinX` is a dial; the tables are the filed ones): the
+ * blockers `withPileInFront` stands a tenth off the ball are then read on the deeper row. A man in his block stands 0.8 yd beyond
+ * his blocker's pile, so a plays-reaches-him fixture needs the pile itself within a fifth of a yard of the quarterback.
+ */
+export const CLOSE_PILE = Object.freeze({ ...PLACES_START.pile, tackleMinX: 0.05 });
+
 export type Leaves = "pressure" | "push" | "giveGround";
 
 /** The tree with the places and the named sub-leaves at their start values (or `overrides`). */

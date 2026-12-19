@@ -107,7 +107,7 @@ export function pushStepYards(push: PlacesPushTunables, margin: number, marginCe
   return (margin / marginCeiling) * push.pushMaxYardsPerSecond * tickStepSeconds;
 }
 
-/** D4 (A14): a pile has reached the quarterback when the straight line between the two places is `arriveYards` or less. */
+/** D4 (A14): a man has reached the quarterback when the straight line between the two places is `arriveYards` or less (`pile` is the place of the man: a rusher in his block, `rusherPlace`). */
 export function pileReached(pile: Place, qb: Place, arriveYards: number): boolean {
   return Math.hypot(pile.x - qb.x, pile.y - qb.y) <= arriveYards;
 }
@@ -248,6 +248,67 @@ export class PlacesBook {
   pilePlace(snapX: number, t: number, rusher?: PlayerId): Place {
     const driven = rusher === undefined ? 0 : (this.driven.get(String(rusher)) ?? 0);
     return { x: snapX, y: -(pileDepthAt(this.args.places.pile, snapX, this.ballX, t) + driven) };
+  }
+
+  /**
+   * The place of a rusher while he is in his block (readings A1 to A17; MEASURED, BDB 2025: at an engaged pressure he
+   * stands 2.3 yd from the quarterback and his blocker 1.5): his blocker's pile (`pilePlace`, the push included) moved
+   * `pile.rusherOffsetYards` farther from the quarterback's place at `t`, along the straight line from that place
+   * through the pile's, so the blocker stays between them. A pile exactly at the quarterback's place has no line: he
+   * stands toward the line of scrimmage (+y). His distance to the quarterback is therefore always the pile's plus the
+   * offset. The pile itself (the tables, the driven yards, `pilePlace`) does not change: it stays the blocker's place.
+   * Pure; no die.
+   */
+  rusherPlace(snapX: number, t: number, rusher?: PlayerId): Place {
+    const pile = this.pilePlace(snapX, t, rusher);
+    const q = this.qbAt(t);
+    const offset = this.args.places.pile.rusherOffsetYards;
+    const dx = pile.x - q.x;
+    const dy = pile.y - q.y;
+    const d = Math.hypot(dx, dy);
+    if (d === 0) return { x: pile.x, y: pile.y + offset };
+    return { x: pile.x + (dx / d) * offset, y: pile.y + (dy / d) * offset };
+  }
+
+  /**
+   * D3a (engine-design.md 3.1, readings A1 to A17): the seconds a man still in his block is felt at, against the quarterback
+   * who is moving away: the least `s >= 0` with `topSpeed x s >= |Q(tick + s) - P| + extraYards`, rounded once to the tenth when
+   * stored. Like a free runner's ETA (D2a) it is solved against the moving quarterback, and a blocked man reads "like a free man
+   * 2 yards farther" (MEASURED, `feltExtraYards`):
+   *  - `P` is his place now (`rusherPlace`), HELD FIXED: he is imagined free from where he stands, not walking down his path;
+   *  - `Q` is `qbAt`: the drop's table and the moves already made ramp in as planned, and no future move is guessed;
+   *  - the speed is his own `topSpeed`, at top speed from the start. This is CHOSEN: a standing start (his get-off, his
+   *    acceleration) would leave a blocked man's time so long that he is never COLLAPSING.
+   * The solve scans on `run.scanSeconds` from 0, bisects inside the first bracket, and rounds once. With no crossing inside the
+   * solver's horizon (`maxTick + 1` from the snap) it reads the horizon's value, `horizon - tick`; that is unreachable at the
+   * filed numbers (the quarterback stops at `maxDepthYards`, 12). Once he is set (no move ramping and past the depth table's
+   * last point, 2.5 s) it equals `tenth((d + extra) / topSpeed)` exactly.
+   */
+  feltSeconds(tick: number, place: Place, ratings: FreeRunRatings, extraYards: number): number {
+    const v = topSpeed(this.args.freeRun, ratings);
+    const gap = (s: number): number => {
+      const q = this.qbAt(tick + s);
+      return v * s - (Math.hypot(q.x - place.x, q.y - place.y) + extraYards);
+    };
+    const step = this.args.places.run.scanSeconds;
+    const horizon = this.args.maxTick + 1;
+    let lo = 0;
+    for (let k = 1; ; k++) {
+      const hi = k * step;
+      if (tick + hi > horizon + step) break;
+      if (gap(hi) >= 0) {
+        let a = lo;
+        let b = hi;
+        for (let i = 0; i < 60; i++) {
+          const mid = (a + b) / 2;
+          if (gap(mid) >= 0) b = mid;
+          else a = mid;
+        }
+        return tenth(b);
+      }
+      lo = hi;
+    }
+    return tenth(Math.max(0, horizon - tick));
   }
 
   /** The yards a bull rush has driven each man's pile back, by rusher (D4). */
@@ -411,29 +472,20 @@ export interface EngagedMan {
   readonly alignment: "EDGE" | "INTERIOR";
   /** His card side (`undefined` where the card states none). */
   readonly side: "LEFT" | "RIGHT" | undefined;
-  /** His pile's place this tick. */
+  /** His place this tick: beyond his blocker's pile (`PlacesBook.rusherPlace`), never the pile itself. */
   readonly place: Place;
-  /** The straight line from his pile to the quarterback's place, yards. */
+  /** The straight line from his place to the quarterback's place, yards (his blocker's pile's plus the offset). */
   readonly distanceYards: number;
   /** Whether the quarterback has felt him (a felt look registered him): false until pressure by distance. */
   readonly felt: boolean;
   /**
-   * D3a (pressure by distance only): the seconds he is felt at, `(distance + feltExtraYards) / his top speed` to the
-   * tenth (`feltSecondsOf`); absent without that leaf.
+   * D3a (pressure by distance only): the seconds he is felt at, solved against the moving quarterback and rounded to the
+   * tenth (`PlacesBook.feltSeconds`); absent without that leaf.
    */
   readonly feltSeconds?: number;
 }
 
-/**
- * D3a (engine-design.md 3.1): the seconds a man still in his block is felt at: his straight-line distance to the
- * quarterback plus the rules' extra yards (MEASURED: a blocked rusher reads like a free one about 2 yards farther),
- * over his top speed (`topSpeed`, the free-run clock's own), rounded to the tenth once. Never the quarterback's guess.
- */
-export function feltSecondsOf(freeRun: FreeRunTunables, ratings: FreeRunRatings, distanceYards: number, extraYards: number): number {
-  return tenth((distanceYards + extraYards) / topSpeed(freeRun, ratings));
-}
-
-/** One engaged man's entry for a tick: the pile `place` against the quarterback's `qb` (`feltSeconds` under pressure by distance). */
+/** One engaged man's entry for a tick: his `place` (beyond his blocker's pile) against the quarterback's `qb` (`feltSeconds` under pressure by distance). */
 export function engagedManOf(a: {
   rusher: PlayerId;
   alignment: "EDGE" | "INTERIOR";
@@ -459,7 +511,8 @@ export function tenth(x: number): number {
 }
 
 /**
- * One rusher on a frame (P27's `PocketPlace`): `feltSeconds` and `felt` are both there or both absent, and there only
+ * One rusher on a frame (P27's `PocketPlace`): an ENGAGED rusher's x and y are his own place (`PlacesBook.rusherPlace`,
+ * beyond his blocker's pile), never the pile's. `feltSeconds` and `felt` are both there or both absent, and there only
  * under pressure by distance (P28b).
  */
 export interface FramePlace {

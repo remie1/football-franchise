@@ -14,9 +14,11 @@ import { climbLaneOpen, rankResponses } from "../src/resolve/pocketMovement.js";
 import type { ClimbLaneThreat } from "../src/resolve/pocketMovement.js";
 import type { FeltClock } from "../src/resolve/rushThreat.js";
 import { rebuiltTick } from "../src/sim/contactTick.js";
+import { feltStatusTunables, pocketStatusWithFelt } from "../src/sim/feltStatus.js";
 import { PocketRulesError, pocketRulesUnder } from "../src/sim/pocketRules.js";
 import { mustActSetter, rankCleanSlide } from "../src/sim/sight.js";
 import { resolveCleanPick } from "../src/sim/cleanPocket.js";
+import { PLACES_PRESSURE_START } from "../src/tunables.js";
 import type { Tunables } from "../src/tunables.js";
 import { PASS_FIXTURES, withForcing } from "./pocketTunables.js";
 import { placesTree, runPlay, CONED_TREE } from "./placesFixtures.js";
@@ -26,8 +28,8 @@ const pressured = placesTree(["pressure"]);
 /** The pocket-1 tree the leaf plays on: the half second is its `arrival.collapsingWithinSeconds`. */
 const T: Tunables = CONED_TREE;
 const HORIZON = 1;
-/** The tunables the status reads under the leaf (`passPlay.ts`'s `statusTunables`). */
-const statusT = { ...T, arrival: { ...T.arrival, pressureWithinSeconds: HORIZON } } as unknown as Tunables;
+/** The tunables the felt men's floor reads under the leaf (`passPlay.ts`'s `feltTunables`: the bundle's own with the felt PRESSURE horizon). */
+const statusT = feltStatusTunables(T, HORIZON);
 
 const felt = (id: string, seconds: number, alignment: "EDGE" | "INTERIOR" = "EDGE", tick = 1): FeltClock => ({
   rusher: playerId(id),
@@ -77,6 +79,74 @@ describe("D3b: the status by the felt horizon", () => {
 
   it("a pile alone never reads IMMEDIATE: a felt time is at least a tenth from the extra yards", () => {
     expect(pocketStatusFor(statusT, 0, [], 0.1)).not.toBe("IMMEDIATE");
+  });
+});
+
+describe("D3b: the two horizons of the status (Follows kept; the felt PRESSURE horizon is the felt men's alone)", () => {
+  const status = (feltSeconds: number, minTta: number | undefined, minFelt: number | undefined): string =>
+    pocketStatusWithFelt(T, feltStatusTunables(T, feltSeconds), 0, [], minTta, minFelt);
+
+  it("the bundle's own pressure horizon is Follows' C + (C - I) = 1.0, and the felt dial does not touch it", () => {
+    expect(T.arrival.pressureWithinSeconds).toBe(1.0);
+    expect(feltStatusTunables(T, 0.7).arrival.pressureWithinSeconds).toBe(0.7);
+    expect(T.arrival.pressureWithinSeconds).toBe(1.0);
+  });
+
+  it("a free threat at 0.9 s is PRESSURE under any pressureFeltSeconds (Follows kept); at 1.1 s it is CLEAN under any", () => {
+    for (const felt of [0.5, 0.7, 1.0, 1.5, 3]) {
+      expect(status(felt, 0.9, undefined), `felt ${String(felt)}`).toBe("PRESSURE");
+      expect(status(felt, 1.1, undefined), `felt ${String(felt)}`).toBe("CLEAN");
+    }
+  });
+
+  it("a felt man at 0.8 s is PRESSURE at pressureFeltSeconds 1.0 and CLEAN at 0.7", () => {
+    expect(status(1.0, undefined, 0.8)).toBe("PRESSURE");
+    expect(status(0.7, undefined, 0.8)).toBe("CLEAN");
+    expect(status(0.8, undefined, 0.8)).toBe("PRESSURE");
+  });
+
+  it("IMMEDIATE and COLLAPSING read the bundle's own I and C for a felt man too, whatever the felt horizon", () => {
+    for (const felt of [0.5, 0.7, 1.0, 2]) {
+      expect(status(felt, undefined, 0.5)).toBe("COLLAPSING");
+      expect(status(felt, undefined, 0.3)).toBe("COLLAPSING");
+      expect(status(felt, undefined, 0)).toBe("IMMEDIATE");
+    }
+  });
+
+  it("the status is the worst of the two floors: a farther felt man never softens a nearer threat, nor the reverse", () => {
+    expect(status(1.0, 0.4, 0.9)).toBe("COLLAPSING");
+    expect(status(1.0, 0.9, 0.4)).toBe("COLLAPSING");
+    expect(status(0.7, 0.9, 0.8)).toBe("PRESSURE");
+    expect(status(1.0, undefined, undefined)).toBe("CLEAN");
+  });
+
+  it("with no felt man it is exactly pocketStatusFor on the bundle's own tunables", () => {
+    for (const tta of [undefined, 0, 0.4, 0.9, 1.4]) expect(status(0.5, tta, undefined)).toBe(pocketStatusFor(T, 0, [], tta));
+  });
+
+  it("the rebuild after a shed reads the same split: a threat by the bundle's horizon, a felt man by the felt horizon", () => {
+    const inputs = { highest: 0, previousBands: [] };
+    const base = { tunables: T, tick: 1, status: inputs, forcing: "PER_RUSHER" as const, sees: () => true };
+    const narrow = feltStatusTunables(T, 0.7);
+    expect(rebuiltTick({ ...base, live: [threat("t", 0.9)], feltTunables: narrow, felt: [felt("f", 3)] }).pocket).toBe("PRESSURE");
+    expect(rebuiltTick({ ...base, live: [], feltTunables: narrow, felt: [felt("f", 0.8)] }).pocket).toBe("CLEAN");
+    expect(rebuiltTick({ ...base, live: [], feltTunables: feltStatusTunables(T, 1.0), felt: [felt("f", 0.8)] }).pocket).toBe("PRESSURE");
+  });
+
+  it("a pressureFeltSeconds below arrival.collapsingWithinSeconds is refused by name: the felt PRESSURE band would be empty", () => {
+    const refusal = (seconds: number): string => {
+      try {
+        pocketRulesUnder(placesTree(["pressure"], { pressure: { ...PLACES_PRESSURE_START, pressureFeltSeconds: seconds } }), GRANTED_S7_L);
+      } catch (e) {
+        return (e as Error).message;
+      }
+      return "";
+    };
+    expect(refusal(0.4)).toContain("pocket.places.pressure.pressureFeltSeconds");
+    expect(refusal(0.4)).toContain("arrival.collapsingWithinSeconds");
+    expect(refusal(0.49)).toContain("PRESSURE band would be empty");
+    expect(refusal(0.5)).toBe("");
+    expect(refusal(1.0)).toBe("");
   });
 });
 
@@ -136,16 +206,16 @@ describe("D3b: must act from a felt man", () => {
   it("the rebuild after a shed reads the felt men too: the status over threats and felt men by the horizon, must act by the first minimum", () => {
     const inputs = { highest: 0, previousBands: [] };
     const base = { tunables: T, live: [threat("t", 2)], tick: 1, status: inputs, forcing: "PER_RUSHER" as const, sees: () => true };
-    const without = rebuiltTick({ ...base, statusTunables: statusT, felt: [] });
+    const without = rebuiltTick({ ...base, feltTunables: statusT, felt: [] });
     expect(without.pocket).toBe("CLEAN");
     expect(without.forced).toBe(false);
-    const withFelt = rebuiltTick({ ...base, statusTunables: statusT, felt: [felt("f", 0.4)] });
+    const withFelt = rebuiltTick({ ...base, feltTunables: statusT, felt: [felt("f", 0.4)] });
     expect(withFelt.pocket).toBe("COLLAPSING");
     expect(withFelt.forced).toBe(true);
     // Never a threat: the list and its minimum are the threats'.
     expect(withFelt.threats).toHaveLength(1);
     expect(withFelt.minTta).toBe(2);
-    const far = rebuiltTick({ ...base, statusTunables: statusT, felt: [felt("f", 0.8)] });
+    const far = rebuiltTick({ ...base, feltTunables: statusT, felt: [felt("f", 0.8)] });
     expect(far.pocket).toBe("PRESSURE");
     expect(far.forced).toBe(false);
   });

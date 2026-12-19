@@ -3994,6 +3994,12 @@ export interface PileTunables {
   readonly tackle: readonly number[];
   /** CHOSEN 2.5: a blocker whose snap |x - ballX| is at least this is read on the tackle row (no position label is read). */
   readonly tackleMinX: number;
+  /**
+   * MEASURED 0.8 (the difference of medians at an engaged pressure; BDB 2025, 2022 weeks 1 to 9: the rusher stands 2.3 yd from the
+   * quarterback, his blocker 1.5): a rusher in his block stands this many yards beyond his blocker's pile, on the straight line from
+   * the quarterback through it. A dial like `feltExtraYards`, not an exact table.
+   */
+  readonly rusherOffsetYards: number;
 }
 
 export interface PlacesRunTunables {
@@ -4269,6 +4275,7 @@ export const PLACES_START: PlacesTunables = Object.freeze({
     interior: Object.freeze([0.8, 1.4, 2.4, 3.4, 4.1, 4.6, 4.9]),
     tackle: Object.freeze([1.4, 2.2, 3.5, 4.8, 5.8, 6.4, 6.8]),
     tackleMinX: 2.5,
+    rusherOffsetYards: 0.8,
   }),
   run: Object.freeze({ minWinTravelSeconds: 0.5, scanSeconds: 0.1, dominanceYardsPerStep: 0 }),
 });

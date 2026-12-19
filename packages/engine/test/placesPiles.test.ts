@@ -172,7 +172,7 @@ describe("D2b: games on shape L with the places", () => {
     expect(wins).toBeGreaterThan(20);
   });
 
-  it("the engaged list is rebuilt each tick: only men with a block and no threat, on their pile's place, never a threat, felt false", () => {
+  it("the engaged list is rebuilt each tick: only men with a block and no threat, each beyond his pile on the line from the quarterback, never a threat, felt false", () => {
     const lists: { tick: number; men: readonly EngagedMan[]; book: PlacesBook }[] = [];
     const original = PlacesBook.prototype.setEngaged;
     const runners: boolean[] = [];
@@ -202,11 +202,44 @@ describe("D2b: games on shape L with the places", () => {
       for (const man of l.men) {
         engaged += 1;
         expect(man.felt).toBe(false);
-        expect(man.place.y).toBeCloseTo(-pileDepthAt(PLACES_START.pile, man.place.x, 0, l.tick), 12);
         expect(man.distanceYards).toBeCloseTo(Math.hypot(man.place.x - qb.x, man.place.y - qb.y), 12);
+        // He stands `rusherOffsetYards` beyond his blocker's pile, on the line from the quarterback through it: the pile is
+        // that far back toward him, and sits at its table depth (no push on this tree).
+        const k = (man.distanceYards - PLACES_START.pile.rusherOffsetYards) / man.distanceYards;
+        const pile = { x: qb.x + (man.place.x - qb.x) * k, y: qb.y + (man.place.y - qb.y) * k };
+        expect(pile.y).toBeCloseTo(-pileDepthAt(PLACES_START.pile, Number(pile.x.toFixed(6)), 0, l.tick), 9);
       }
     }
     expect(engaged).toBeGreaterThan(100);
+  });
+
+  it("a won rep runs from the rusher's place, beyond his blocker's pile: spot and from are that place, and everything else is as before", () => {
+    const specs: { spec: RunnerSpec; book: PlacesBook }[] = [];
+    const original = PlacesBook.prototype.register;
+    const spy = vi.spyOn(PlacesBook.prototype, "register").mockImplementation(function (this: PlacesBook, spec: RunnerSpec) {
+      if (spec.fromPile === true) specs.push({ spec, book: this });
+      return original.call(this, spec);
+    });
+    try {
+      for (const [name, build] of PASS_FIXTURES) for (let i = 0; i < SEEDS; i++) run(placed, build, `piles-won-${name}-${i}`);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(specs.length).toBeGreaterThan(20);
+    for (const { spec, book } of specs) {
+      expect(spec.spot).toEqual(spec.from);
+      expect(spec.startSeconds).toBe(spec.minEta! - PLACES_START.run.minWinTravelSeconds);
+      expect(spec.v0).toBe(0);
+      expect(spec.crossYards).toBe(0);
+      // He stands `rusherOffsetYards` beyond a pile on the table's depth (no push on this tree), on the line from the quarterback.
+      const qb = book.qbAt(spec.startSeconds);
+      const d = Math.hypot(spec.from.x - qb.x, spec.from.y - qb.y);
+      const k = (d - PLACES_START.pile.rusherOffsetYards) / d;
+      const pile = { x: qb.x + (spec.from.x - qb.x) * k, y: qb.y + (spec.from.y - qb.y) * k };
+      expect(pile.y).toBeCloseTo(-pileDepthAt(PLACES_START.pile, Number(pile.x.toFixed(6)), 0, spec.startSeconds), 9);
+      expect(book.rusherPlace(Number(pile.x.toFixed(6)), spec.startSeconds).x).toBeCloseTo(spec.from.x, 9);
+      expect(book.rusherPlace(Number(pile.x.toFixed(6)), spec.startSeconds).y).toBeCloseTo(spec.from.y, 9);
+    }
   });
 
   it("a man the blocker resets is on his pile again, on the next tick's list (an even matchup, so reps swing both ways)", () => {

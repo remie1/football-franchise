@@ -183,6 +183,87 @@ function specOf(c: Case, id: string, startExtra = 0): RunnerSpec {
   };
 }
 
+describe("D2c: the rusher in his block stands beyond his blocker's pile (readings A1 to A17)", () => {
+  const offset = PLACES_START.pile.rusherOffsetYards;
+  const dist = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.hypot(a.x - b.x, a.y - b.y);
+  const rusher = playerId("dl");
+
+  it("the dial is the MEASURED difference of medians, 2.3 - 1.5 = 0.8", () => {
+    expect(offset).toBeCloseTo(2.3 - 1.5, 12);
+  });
+
+  it("his distance to the quarterback is the pile's plus the offset, at several quarterback places, gun and under center", () => {
+    for (const qbY of [-1, -1.4, -4.6, -5, -7]) {
+      const b = book(qbY);
+      for (const snapX of [0, 0.3, -1.5, 2.4, 3, -3.5]) {
+        for (const t of [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.5]) {
+          const pile = b.pilePlace(snapX, t, rusher);
+          const q = b.qbAt(t);
+          const got = b.rusherPlace(snapX, t, rusher);
+          expect(dist(got, q), `${String(qbY)} ${String(snapX)} ${String(t)}`).toBeCloseTo(dist(pile, q) + offset, 9);
+        }
+      }
+    }
+  });
+
+  it("he is on the straight line from the quarterback through the pile, so the blocker stays between them", () => {
+    const b = book(-5);
+    for (const t of [0.5, 1.5, 3.0]) {
+      const q = b.qbAt(t);
+      const pile = b.pilePlace(3, t);
+      const got = b.rusherPlace(3, t);
+      // The cross product of (pile - q) and (got - q) is 0, and the pile is the nearer of the two.
+      expect((pile.x - q.x) * (got.y - q.y) - (pile.y - q.y) * (got.x - q.x)).toBeCloseTo(0, 9);
+      expect(dist(pile, q)).toBeLessThan(dist(got, q));
+      expect(dist(pile, got)).toBeCloseTo(offset, 9);
+    }
+  });
+
+  it("a tackle's pile off to the side gets the radial direction, not straight downfield", () => {
+    const b = book(-5);
+    const q = b.qbAt(2.0);
+    const pile = b.pilePlace(3, 2.0);
+    expect(pile).toEqual({ x: 3, y: -4.8 });
+    const got = b.rusherPlace(3, 2.0);
+    const d = dist(pile, q);
+    expect(got.x).toBeCloseTo(3 + ((3 - q.x) / d) * offset, 12);
+    expect(got.y).toBeCloseTo(-4.8 + ((-4.8 - q.y) / d) * offset, 12);
+    // Wider than the pile across, and a little deeper than it (the quarterback is behind the pile's depth here).
+    expect(got.x).toBeGreaterThan(3);
+    expect(got.y).toBeGreaterThan(-4.8);
+    // A left tackle's mirrors across.
+    const left = b.rusherPlace(-3, 2.0);
+    expect(left.x).toBeCloseTo(-got.x, 12);
+    expect(left.y).toBeCloseTo(got.y, 12);
+  });
+
+  it("a pile exactly at the quarterback's place has no line: he stands toward the line of scrimmage (+y)", () => {
+    // 4.9 deep from 3.5 s on, and a quarterback at that depth, across the ball's x.
+    const b = flat(4.9);
+    expect(b.pilePlace(0, 3.5)).toEqual(b.qbAt(3.5));
+    expect(b.rusherPlace(0, 3.5)).toEqual({ x: 0, y: -4.9 + offset });
+  });
+
+  it("the pile and the push are unchanged: a driven pile stays the blocker's place, and he stays the offset beyond it", () => {
+    const b = book(-5);
+    const before = b.pilePlace(3, 2.0, rusher);
+    expect(b.rusherPlace(3, 2.0, rusher)).toEqual(b.rusherPlace(3, 2.0));
+    b.addPush(rusher, 0.6);
+    const after = b.pilePlace(3, 2.0, rusher);
+    expect(after).toEqual({ x: before.x, y: before.y - 0.6 });
+    expect(b.pilePlace(3, 2.0)).toEqual(before);
+    const q = b.qbAt(2.0);
+    expect(dist(b.rusherPlace(3, 2.0, rusher), q)).toBeCloseTo(dist(after, q) + offset, 9);
+    // The tables are not touched by the offset either.
+    expect(pileDepthAt(PLACES_START.pile, 3, 0, 2.0)).toBe(4.8);
+  });
+
+  it("the offset is a dial: a larger one stands him farther", () => {
+    const far = book(-5, { ...PLACES_START, pile: { ...PLACES_START.pile, rusherOffsetYards: 1.6 } });
+    expect(dist(far.rusherPlace(3, 2.0), far.qbAt(2.0))).toBeCloseTo(dist(far.pilePlace(3, 2.0), far.qbAt(2.0)) + 1.6, 9);
+  });
+});
+
 describe("D2a: the solver", () => {
   it("a flat quarterback at the card's drop matches freeRunClock within 0.1 (300 random men)", () => {
     let worst = 0;
@@ -417,6 +498,9 @@ describe("refused before the first die", () => {
     expect(drift((p) => ({ ...p, qb: { ...p.qb, stepUpYards: 0 } }))).toContain("pocket.places.qb.stepUpYards");
     expect(drift((p) => ({ ...p, qb: { ...p.qb, moveSeconds: Number.NaN } }))).toContain("pocket.places.qb.moveSeconds");
     expect(drift((p) => ({ ...p, pile: { ...p.pile, tackleMinX: -1 } }))).toContain("pocket.places.pile.tackleMinX");
+    expect(drift((p) => ({ ...p, pile: { ...p.pile, rusherOffsetYards: 0 } }))).toContain("pocket.places.pile.rusherOffsetYards");
+    expect(drift((p) => ({ ...p, pile: { ...p.pile, rusherOffsetYards: -0.8 } }))).toContain("pocket.places.pile.rusherOffsetYards");
+    expect(drift((p) => ({ ...p, pile: { ...p.pile, rusherOffsetYards: undefined } }))).toContain("pocket.places.pile.rusherOffsetYards");
     expect(drift((p) => ({ ...p, run: { ...p.run, scanSeconds: 0 } }))).toContain("pocket.places.run.scanSeconds");
     expect(drift((p) => ({ ...p, run: { ...p.run, dominanceYardsPerStep: -1 } }))).toContain("dominanceYardsPerStep");
     expect(drift((p) => ({ ...p, qb: { ...p.qb, sideways: 1 } }))).toContain("pocket.places.qb.sideways");

@@ -10,10 +10,10 @@ import type { MatchEventEnvelope } from "@ff/contracts";
 import { ATTR } from "../src/attrs.js";
 import { conePenalty } from "../src/sim/cone.js";
 import { topSpeed } from "../src/resolve/freeRun.js";
-import { buildFrame, engagedManOf, feltSecondsOf, tenth } from "../src/sim/places.js";
+import { PlacesBook, buildFrame, engagedManOf, tenth } from "../src/sim/places.js";
 import { PocketRulesError, pocketRulesUnder } from "../src/sim/pocketRules.js";
 import { SightBook, alarmMomentOf, closenessTerm, remainingTenths } from "../src/sim/sight.js";
-import { CONE_START, PLACES_PRESSURE_START } from "../src/tunables.js";
+import { CONE_START, PLACES_PRESSURE_START, PLACES_START } from "../src/tunables.js";
 import type { SightTunables, Tunables } from "../src/tunables.js";
 import { FREE_RUN_FILED, PASS_FIXTURES } from "./pocketTunables.js";
 import { buildScenario } from "./fixtures.js";
@@ -29,23 +29,124 @@ const checks = (stream: readonly MatchEventEnvelope[], kind: string): { check: C
   stream.flatMap((e) => (e.event.type === "CHECK" && (e.event.payload as Check).checkKind === kind ? [{ check: e.event.payload as unknown as Check, tick: (e.event as { tick?: number }).tick ?? 0 }] : []));
 const felts = (stream: readonly MatchEventEnvelope[]): { check: Check; tick: number }[] => checks(stream, "pocket_sense").filter((c) => c.check.roll.rngLabel.endsWith(":felt"));
 
-describe("D3a: the time a man in his block is felt at", () => {
-  it("is (distance + the extra yards) over his top speed, to the tenth", () => {
-    for (const speed of [60, 75, 90]) {
-      const r = { speed, acceleration: speed };
-      for (const d of [0, 1.7, 4.2, 9]) {
-        expect(feltSecondsOf(C, r, d, 2)).toBe(tenth((d + 2) / topSpeed(C, r)));
+/** A book with the quarterback's snap spot `qbY` (negative: behind the line), the filed free-run block and the clock's last tick 6. */
+const bookAt = (qbY: number): PlacesBook =>
+  new PlacesBook({ places: PLACES_START, freeRun: C, snap: { ballX: 0, offense: [{ player: playerId("qb"), x: 0, y: qbY, stance: "UP" }], defense: [] }, quarterback: playerId("qb"), maxTick: 6 });
+/** The formula this solve replaced: the straight line to a quarterback held where he is, over the top speed, to the tenth. */
+const oldFelt = (r: { speed: number; acceleration: number }, d: number, extra: number): number => tenth((d + extra) / topSpeed(C, r));
+
+describe("D3a: the time a man in his block is felt at, against the quarterback who is moving away", () => {
+  it("equals the old formula (d + extra) / top speed, to the tenth, for a set quarterback (past the table's last point, no move ramping)", () => {
+    for (const qbY of [-1, -5]) {
+      const b = bookAt(qbY);
+      const q = b.qbAt(3.0);
+      for (const speed of [40, 60, 75, 90, 99]) {
+        const r = { speed, acceleration: speed };
+        for (const d of [0, 0.4, 1.7, 2.6, 4.2, 6, 9]) {
+          // A man `d` yards from the set quarterback, straight toward the line.
+          const place = { x: q.x, y: q.y + d };
+          expect(b.feltSeconds(3.0, place, r, 2), `${String(qbY)} ${String(speed)} ${String(d)}`).toBe(oldFelt(r, d, 2));
+        }
       }
     }
   });
 
+  it("holds for a set quarterback at any later tick, sideways too, and with the extra yards as the leaf's dial", () => {
+    const b = bookAt(-5);
+    for (const tick of [2.5, 3.0, 4.5, 5.5]) {
+      const q = b.qbAt(tick);
+      for (const extra of [1, 2, 3.5]) {
+        const r = { speed: 80, acceleration: 80 };
+        expect(b.feltSeconds(tick, { x: q.x - 3, y: q.y + 4 }, r, extra)).toBe(oldFelt(r, 5, extra));
+      }
+    }
+  });
+
+  it("is never shorter than the old formula during the drop and longer in most cases (to the tenth a slow gun drop can tie), always longer under center's early drop", () => {
+    let longer = 0;
+    let total = 0;
+    for (const qbY of [-1, -5]) {
+      const b = bookAt(qbY);
+      for (const t of [0.5, 1.0, 1.5, 2.0]) {
+        const q = b.qbAt(t);
+        const place = b.rusherPlace(0, t, playerId("c"));
+        const d = Math.hypot(place.x - q.x, place.y - q.y);
+        for (const speed of [50, 70, 90]) {
+          const r = { speed, acceleration: speed };
+          const got = b.feltSeconds(t, place, r, 2);
+          expect(got, `${String(qbY)} ${String(t)} ${String(speed)}`).toBeGreaterThanOrEqual(oldFelt(r, d, 2));
+          total += 1;
+          if (got > oldFelt(r, d, 2)) longer += 1;
+          if (qbY === -1 && t <= 1.0) expect(got).toBeGreaterThan(oldFelt(r, d, 2));
+        }
+      }
+    }
+    expect(longer / total).toBeGreaterThan(0.6);
+  });
+
+  it("under center, with the center's pile on the real tables (a man 0.8 yd beyond it): pinned at 0.5 s and at 1.0 s", () => {
+    const b = bookAt(-1);
+    const rusher = playerId("c");
+    const at = (t: number, speed: number): { d: number; felt: number } => {
+      const place = b.rusherPlace(0, t, rusher);
+      const q = b.qbAt(t);
+      return { d: tenth(Math.hypot(place.x - q.x, place.y - q.y)), felt: b.feltSeconds(t, place, { speed, acceleration: speed }, 2) };
+    };
+    // At 0.5 s the quarterback is 1.8 deep and the pile 0.8 (1.0 from him), so the man is 1.8 from him; at 1.0 s 3.2 and 1.4: 2.6.
+    expect(at(0.5, 40)).toEqual({ d: 1.8, felt: 0.6 });
+    expect(at(0.5, 60)).toEqual({ d: 1.8, felt: 0.5 });
+    expect(at(0.5, 80)).toEqual({ d: 1.8, felt: 0.5 });
+    expect(at(0.5, 95)).toEqual({ d: 1.8, felt: 0.4 });
+    expect(at(1.0, 40)).toEqual({ d: 2.6, felt: 0.9 });
+    expect(at(1.0, 60)).toEqual({ d: 2.6, felt: 0.8 });
+    expect(at(1.0, 80)).toEqual({ d: 2.6, felt: 0.7 });
+    expect(at(1.0, 95)).toEqual({ d: 2.6, felt: 0.6 });
+    // The old formula read the pile itself and a quarterback held where he was: 0.3 s, COLLAPSING at once, at any rating.
+    expect(oldFelt({ speed: 80, acceleration: 80 }, 1.0, 2)).toBe(0.3);
+    // A slow man is above the half second (not COLLAPSING) at 0.5 s; a typical one is on it, the quarterback's own half second.
+    expect(at(0.5, 40).felt).toBeGreaterThan(0.5);
+    expect(at(0.5, 80).felt).toBeLessThanOrEqual(0.5);
+  });
+
   it("a faster man is felt no later; a farther one no sooner; the extra yards are the leaf's dial", () => {
-    expect(feltSecondsOf(C, { speed: 95, acceleration: 95 }, 4, 2)).toBeLessThanOrEqual(feltSecondsOf(C, { speed: 60, acceleration: 60 }, 4, 2));
-    expect(feltSecondsOf(C, { speed: 80, acceleration: 80 }, 6, 2)).toBeGreaterThanOrEqual(feltSecondsOf(C, { speed: 80, acceleration: 80 }, 3, 2));
-    expect(feltSecondsOf(C, { speed: 80, acceleration: 80 }, 4, 4)).toBeGreaterThan(feltSecondsOf(C, { speed: 80, acceleration: 80 }, 4, 2));
-    // About a tenth short of a second a man 5 yards off with 2 more: he runs ~7 yards at 80 speed in about a second and a bit.
-    expect(feltSecondsOf(C, { speed: 80, acceleration: 80 }, 5, 2)).toBeGreaterThan(0.5);
-    expect(feltSecondsOf(C, { speed: 80, acceleration: 80 }, 5, 2)).toBeLessThan(2.5);
+    const b = bookAt(-5);
+    const t = 3.0;
+    const q = b.qbAt(t);
+    const at = (d: number): { x: number; y: number } => ({ x: q.x, y: q.y + d });
+    expect(b.feltSeconds(t, at(4), { speed: 95, acceleration: 95 }, 2)).toBeLessThanOrEqual(b.feltSeconds(t, at(4), { speed: 60, acceleration: 60 }, 2));
+    expect(b.feltSeconds(t, at(6), { speed: 80, acceleration: 80 }, 2)).toBeGreaterThanOrEqual(b.feltSeconds(t, at(3), { speed: 80, acceleration: 80 }, 2));
+    expect(b.feltSeconds(t, at(4), { speed: 80, acceleration: 80 }, 4)).toBeGreaterThan(b.feltSeconds(t, at(4), { speed: 80, acceleration: 80 }, 2));
+    expect(b.feltSeconds(t, at(5), { speed: 80, acceleration: 80 }, 2)).toBeGreaterThan(0.5);
+    expect(b.feltSeconds(t, at(5), { speed: 80, acceleration: 80 }, 2)).toBeLessThan(2.5);
+  });
+
+  it("a move already made ramps in as planned: a step up shortens it, a drop deeper lengthens it, none is guessed ahead", () => {
+    const r = { speed: 80, acceleration: 80 };
+    const plain = bookAt(-1);
+    const stepped = bookAt(-1);
+    stepped.move({ at: 0.5, dy: -1, dx: 0, arcYards: 0 });
+    const deeper = bookAt(-1);
+    deeper.move({ at: 0.5, dy: 2, dx: 0, arcYards: 0 });
+    const place = plain.rusherPlace(0, 1.0, playerId("c"));
+    expect(stepped.feltSeconds(1.0, place, r, 2)).toBeLessThanOrEqual(plain.feltSeconds(1.0, place, r, 2));
+    expect(deeper.feltSeconds(1.0, place, r, 2)).toBeGreaterThanOrEqual(plain.feltSeconds(1.0, place, r, 2));
+    // With no move made, the book at tick 1.0 reads the same as one that was never asked about one.
+    expect(plain.feltSeconds(1.0, place, r, 2)).toBe(bookAt(-1).feltSeconds(1.0, place, r, 2));
+  });
+
+  it("is deterministic and never negative, and a man on top of the quarterback is still felt after the extra yards", () => {
+    const b = bookAt(-5);
+    const q = b.qbAt(3.0);
+    const r = { speed: 80, acceleration: 80 };
+    expect(b.feltSeconds(3.0, q, r, 2)).toBe(b.feltSeconds(3.0, q, r, 2));
+    expect(b.feltSeconds(3.0, q, r, 2)).toBe(oldFelt(r, 0, 2));
+    expect(b.feltSeconds(3.0, q, r, 2)).toBeGreaterThan(0);
+  });
+
+  it("with no crossing inside the solver's horizon (maxTick + 1 from the snap) it reads the horizon's value", () => {
+    // A man 100 yards away never gets there: the value is the horizon less the tick, to the tenth.
+    const b = bookAt(-5);
+    expect(b.feltSeconds(3.0, { x: 100, y: 0 }, { speed: 80, acceleration: 80 }, 2)).toBe(4.0);
   });
 
   it("an engaged entry carries it when asked and none otherwise", () => {

@@ -151,9 +151,17 @@ export function withLineUp(caller: PlayCaller): PlayCaller {
 }
 
 /**
+ * How far off the ball `withPileInFront` stands each blocker, yards. A man in his block stands 0.8 yd beyond his blocker's
+ * pile (`pocket.places.pile.rusherOffsetYards`), so his distance to the quarterback is at least that plus the pile's own
+ * sideways distance: to be within the arrival yard the pile must be within 0.2 yd of the quarterback across, so this is 0.1
+ * (it was 0.3 when the man stood at his pile).
+ */
+export const PILE_IN_FRONT_X = 0.1;
+
+/**
  * ADR-089 distance build: `calls` with the quarterback under center (a spot 1 yard deep) and every blocker the call
- * names a few tenths off the ball, so the men in their blocks have piles directly in front of him (a bull rush
- * reaches him within a tick or two). A test's picture for the push and giving ground; no other suite uses it.
+ * names a tenth off the ball, so the men in their blocks have piles directly in front of him (a bull rush driven back
+ * a few tenths of a yard reaches him within a tick or two). A test's picture for the push and giving ground; no other suite uses it.
  */
 export function withPileInFront(calls: PlayCalls): PlayCalls {
   const snap = calls.snap;
@@ -167,7 +175,7 @@ export function withPileInFront(calls: PlayCalls): PlayCalls {
   const offense = snap.offense.map((o) => {
     if (blockers.has(String(o.player))) {
       k += 1;
-      return { ...o, x: snap.ballX + (k % 2 === 0 ? -1 : 1) * 0.3 };
+      return { ...o, x: snap.ballX + (k % 2 === 0 ? -1 : 1) * PILE_IN_FRONT_X };
     }
     return o;
   });

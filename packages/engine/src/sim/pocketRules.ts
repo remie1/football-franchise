@@ -1357,6 +1357,8 @@ function checkPlaces(
     readonly sight: SightTunables | undefined;
     readonly feel: FeelTunables | undefined;
     readonly forcing: PocketForcing;
+    /** The bundle's own `arrival.collapsingWithinSeconds`: the felt PRESSURE band lies above it. */
+    readonly collapsingWithinSeconds: number;
     readonly petitions: ContractPetitions;
   },
 ): PlacesTunables {
@@ -1393,10 +1395,11 @@ function checkPlaces(
     positive(qb[key], `${label}.qb.${key}`);
   }
   if (!isObject(pile)) throw new PocketRulesError(`${label}.pile must be an object, got ${String(pile)}`);
-  closedKeys(pile, ["interior", "tackle", "tackleMinX"], `${label}.pile`, "the piles");
+  closedKeys(pile, ["interior", "tackle", "tackleMinX", "rusherOffsetYards"], `${label}.pile`, "the piles");
   exactTable(pile.interior, PLACES_START.pile.interior, `${label}.pile.interior`);
   exactTable(pile.tackle, PLACES_START.pile.tackle, `${label}.pile.tackle`);
   positive(pile.tackleMinX, `${label}.pile.tackleMinX`);
+  positive(pile.rusherOffsetYards, `${label}.pile.rusherOffsetYards`);
   if (!isObject(run)) throw new PocketRulesError(`${label}.run must be an object, got ${String(run)}`);
   closedKeys(run, ["minWinTravelSeconds", "scanSeconds", "dominanceYardsPerStep"], `${label}.run`, "the runners' rules");
   positive(run.minWinTravelSeconds, `${label}.run.minWinTravelSeconds`);
@@ -1422,6 +1425,11 @@ function checkPlaces(
     if (!isObject(pressure)) throw new PocketRulesError(`${label}.pressure must be an object, got ${String(pressure)}`);
     closedKeys(pressure, ["pressureFeltSeconds", "feltExtraYards", "inFrontYards"], `${label}.pressure`, "pressure by distance");
     for (const key of ["pressureFeltSeconds", "feltExtraYards", "inFrontYards"] as const) positive(pressure[key], `${label}.pressure.${key}`);
+    if ((pressure.pressureFeltSeconds as number) < at.collapsingWithinSeconds) {
+      throw new PocketRulesError(
+        `${label}.pressure.pressureFeltSeconds (${String(pressure.pressureFeltSeconds)}) is below arrival.collapsingWithinSeconds (${String(at.collapsingWithinSeconds)}): the felt PRESSURE band would be empty`,
+      );
+    }
   }
   if (push !== undefined) {
     refuseUntil("push", "P28c", at.petitions.P28C ?? P28C_IN_CONTRACTS, "the bull rush's PUSH words on shape L are P28c's");
@@ -1843,6 +1851,7 @@ export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetition
           sight,
           feel,
           forcing: forcingOf(tunables),
+          collapsingWithinSeconds: tunables.arrival.collapsingWithinSeconds,
           petitions,
         });
 

@@ -13,6 +13,7 @@ import { PLACES_PUSH_START, PLACES_START, DEFAULT_TUNABLES } from "../src/tunabl
 import type { PlacesTunables, Tunables } from "../src/tunables.js";
 import { LATE_BLOCK_FILED, PASS_FIXTURES, FREE_RUN_FILED, buildBullRushScenario, tickOf, withStep3 } from "./pocketTunables.js";
 import { pictureWithBlockersFor, withPileInFront } from "./snapFixtures.js";
+import { CLOSE_PILE } from "./placesFixtures.js";
 import { buildScenario } from "./fixtures.js";
 import { JFLH_TUNABLES, playS7L, withDeclaredAlignments } from "./step7Fixtures.js";
 import type { MatchGameState, PlayCalls } from "../src/types.js";
@@ -21,6 +22,9 @@ const tree: Tunables = withStep3(JFLH_TUNABLES, { lateBlock: LATE_BLOCK_FILED })
 const withLeaf = (places: PlacesTunables): Tunables => ({ ...tree, pocket: { ...tree.pocket, places } }) as unknown as Tunables;
 const placed = withLeaf(PLACES_START);
 const pushed = withLeaf({ ...PLACES_START, push: PLACES_PUSH_START });
+/** The same two with the pile close in front of him (`CLOSE_PILE`, for `runUc`): a rusher stands 0.8 yd beyond his pile, so only a close pile is reached. */
+const placedClose = withLeaf({ ...PLACES_START, pile: CLOSE_PILE });
+const pushedClose = withLeaf({ ...PLACES_START, pile: CLOSE_PILE, push: PLACES_PUSH_START });
 
 function withPicture(state: MatchGameState, calls: PlayCalls, tunables: Tunables): PlayCalls {
   return withDeclaredAlignments(state, { ...calls, snap: pictureWithBlockersFor(state, calls, {}) }, tunables);
@@ -82,6 +86,29 @@ describe("D4: the push", () => {
     expect(pileReached({ x: 1, y: -6 }, q, 1.0)).toBe(true);
   });
 
+  it("the rusher arrives when HIS place is within the arrival yard: a pile 1.0 yd from the quarterback no longer arrives (he is 1.8 away); a rusher within 1.0 does", () => {
+    const flat = (depth: number): PlacesBook => {
+      const row = [depth, depth, depth, depth, depth, depth];
+      const snap: SnapPicture = { ballX: 0, offense: [{ player: playerId("qb"), x: 0, y: -depth, stance: "UP" }], defense: [] };
+      return new PlacesBook({ places: { ...PLACES_START, qb: { ...PLACES_START.qb, depthByTime: { gun: row, underCenter: row } } }, freeRun: FREE_RUN_FILED, snap, quarterback: playerId("qb"), maxTick: 6 });
+    };
+    const reached = (b: PlacesBook, t: number): boolean => pileReached(b.rusherPlace(0, t), b.qbAt(t), PLACES_PUSH_START.arriveYards);
+    // From 3.5 s the interior pile is 4.9 deep.
+    const exactlyOne = flat(5.9);
+    expect(exactlyOne.pilePlace(0, 3.5).y).toBe(-4.9);
+    expect(pileReached(exactlyOne.pilePlace(0, 3.5), exactlyOne.qbAt(3.5), 1.0)).toBe(true); // the pile itself, the old reading
+    expect(Math.hypot(0, exactlyOne.rusherPlace(0, 3.5).y - exactlyOne.qbAt(3.5).y)).toBeCloseTo(1.8, 9);
+    expect(reached(exactlyOne, 3.5)).toBe(false);
+    // His place is within a yard when the pile is within 0.2: 0.1 is, 0.25 is not.
+    expect(reached(flat(5.0), 3.5)).toBe(true);
+    expect(reached(flat(5.15), 3.5)).toBe(false);
+    // A driven pile brings him in: 0.9 yd driven closes 1.0 to 0.1.
+    const driven = flat(5.9);
+    driven.addPush(playerId("dl"), 0.9);
+    expect(pileReached(driven.rusherPlace(0, 3.5, playerId("dl")), driven.qbAt(3.5), 1.0)).toBe(true);
+    expect(pileReached(driven.rusherPlace(0, 3.5), driven.qbAt(3.5), 1.0)).toBe(false);
+  });
+
   it("a stepped-in or moved quarterback changes the tick of the crossing (the arrival is relative)", () => {
     const snap: SnapPicture = { ballX: 0, offense: [{ player: playerId("qb"), x: 0, y: -5, stance: "UP" }], defense: [] };
     const make = (): PlacesBook => new PlacesBook({ places: PLACES_START, freeRun: FREE_RUN_FILED, snap, quarterback: playerId("qb"), maxTick: 6 });
@@ -120,12 +147,12 @@ describe("D4: games on shape L with the push", () => {
     }
   });
 
-  it("a PUSH arrival: WON_REP, approach PUSH, named by that tick's pass_rush_tick CHECK, due the next tick, geometry from the pile to the quarterback", () => {
+  it("a PUSH arrival: WON_REP, approach PUSH, named by that tick's pass_rush_tick CHECK, due the next tick, geometry from his place to the quarterback", () => {
     let found = 0;
     const build = PASS_FIXTURES.find(([n]) => n === "bull rush")![1];
     for (let i = 0; i < SEEDS; i++) {
-      const stream = run(pushed, build, `push-arrive-${i}`);
-      const base = run(placed, build, `push-arrive-${i}`);
+      const stream = runUc(pushedClose, build, `push-arrive-${i}`);
+      const base = runUc(placedClose, build, `push-arrive-${i}`);
       const mine = arrivals(stream);
       const theirs = arrivals(base).map((h) => h.rusher + "@" + h.tick);
       for (const h of mine) {
@@ -153,7 +180,7 @@ describe("D4: games on shape L with the push", () => {
     let contacts = 0;
     const build = PASS_FIXTURES.find(([n]) => n === "bull rush")![1];
     for (let i = 0; i < SEEDS; i++) {
-      const stream = run(pushed, build, `push-contact-${i}`);
+      const stream = runUc(pushedClose, build, `push-contact-${i}`);
       for (const h of arrivals(stream)) {
         const arrived = stream.find(
           (e) => e.event.type === "RUSH_THREAT" && (e.event.payload as { state: string; rusher: string }).state === "ARRIVED" && String((e.event.payload as { rusher: string }).rusher) === h.rusher && (e.event.tick ?? 0) >= h.tick,
@@ -175,7 +202,7 @@ describe("D4: games on shape L with the push", () => {
     let rearrived = 0;
     const build = PASS_FIXTURES.find(([n]) => n === "bull rush")![1];
     for (let i = 0; i < 160; i++) {
-      const stream = runUc(pushed, build, `push-shed-${i}`);
+      const stream = runUc(pushedClose, build, `push-shed-${i}`);
       const ev = stream.map((e) => e.event);
       ev.forEach((e, k) => {
         if (e.type !== "QB_HIT") return;
@@ -203,7 +230,7 @@ describe("D4: games on shape L with the push", () => {
     let resets = 0;
     const build = PASS_FIXTURES.find(([n]) => n === "bull rush")![1];
     for (let i = 0; i < 160; i++) {
-      const stream = runUc(pushed, build, `push-reset-${i}`);
+      const stream = runUc(pushedClose, build, `push-reset-${i}`);
       const seenPush = new Set<string>();
       const resetTick = new Map<string, number>();
       for (const e of stream) {

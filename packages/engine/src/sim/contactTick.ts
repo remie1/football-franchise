@@ -23,6 +23,7 @@
  */
 import type { PlayerId } from "@ff/contracts";
 import { forcesDecision, mustActThreat, pocketStatusFor } from "../resolve/pocket.js";
+import { pocketStatusWithFelt } from "./feltStatus.js";
 import { mustActByGuess } from "./feel.js";
 import type { GuessRule } from "./feel.js";
 import type { PocketStatusRung } from "../resolve/pocket.js";
@@ -119,17 +120,21 @@ export function rebuiltTick<T extends ArrivalClock>(args: {
   readonly sees?: (rusher: PlayerId) => boolean;
   readonly guess?: GuessRule;
   /**
-   * ADR-089 distance build (P28b): the men in their blocks he has felt (clocks, never threats) and the tunables the status
-   * reads (`pressureWithinSeconds` the felt horizon). The status's arrival floor and must act's first minimum read the felt
-   * men with the threats (design 3.3); the second minimum, every threat's, does not. Left out, as before.
+   * ADR-089 distance build (P28b): the men in their blocks he has felt (clocks, never threats) and the tunables carrying
+   * the felt PRESSURE horizon (`feltStatusTunables`). The status's arrival floor reads the live threats on the bundle's own
+   * `tunables` (Follows) and the felt men on `feltTunables` (`pocketStatusWithFelt`); must act's first minimum reads both
+   * together (design 3.3); the second minimum, every threat's, does not. Left out, as before.
    */
   readonly felt?: readonly FeltClock[];
-  readonly statusTunables?: Tunables;
+  readonly feltTunables?: Tunables;
 }): RebuiltTick<T> {
   const threats = [...args.live];
   const minTta = minTimeToArrival(threats, args.tick);
   const felt = args.felt ?? [];
-  const pocket = pocketStatusFor(args.statusTunables ?? args.tunables, args.status.highest, args.status.previousBands, minTimeToArrival([...threats, ...felt], args.tick));
+  const pocket =
+    felt.length === 0 || args.feltTunables === undefined
+      ? pocketStatusFor(args.tunables, args.status.highest, args.status.previousBands, minTta)
+      : pocketStatusWithFelt(args.tunables, args.feltTunables, args.status.highest, args.status.previousBands, minTta, minTimeToArrival(felt, args.tick));
   const sees = args.sees;
   const guess = args.guess;
   if (guess !== undefined && sees === undefined) throw new Error("@ff/engine: a rebuild reading his guess without his sight (step-7 plan §2.12: the guess reads the men he has registered)");
