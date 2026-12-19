@@ -3409,7 +3409,9 @@ with these rows. 2025 is held out and never read.
 **The rule.** With `dealRates`, the own choice reads `RETIREMENT_CHANCE_DEALS`: today's model with the
 age table refitted so that our men on a final-week 53 holding a deal for the coming season retire at
 the real rate per such man. Every other term, the money weight among them, and every draw are today's.
-FITTED: .0025 / .0069 / .0179 / .0225 / .0257 for 25 and under / 26-28 / 29-30 / 31-32 / 33 and over
+Every man the own choice reaches reads the table, so men in their deal's last year and free agents (who
+carry no money term) take it too: neither group has a real rate per man of its own to fit, and the list
+never sees a free agent. FITTED: .0025 / .0069 / .0179 / .0225 / .0257 for 25 and under / 26-28 / 29-30 / 31-32 / 33 and over
 (§12.18's: .0025 / .0074 / .0185 / .0348 / .0495). Leaving out one seed at a time moves 31-32 between
 .0216 and .0228 and 33 and over between .0252 and .0262. The table still rises with age, by at least a
 tenth a band. With `freeAgentsRetire` it reads `FREE_AGENT_CHANCE_DEALS`: the same table and §12.14's
@@ -3421,6 +3423,32 @@ the grade, "own choice while signed" comes to the real list at 31 and over (2.6%
 and 2.9%), and "own choice with a deal for the coming season" falls below it (1.4% and 1.3%), since our
 older men hold fewer deals: a market gap (§12.14), not retirement's.
 
+**Check runs and the long grade (MEASURED).** Check runs (4 tune seeds, 7 seasons, the switch on, no
+trades, a build with #134): per man with a deal .0034 / .0070 / .0143 / .0239 / .0235 (REAL .0022 /
+.0055 / .0151 / .0198 / .0237). The long grade: 4 tune seeds × 20 seasons, the s14 set with
+`--money-rules` on main c7a293b (trades and early classes on), without and with the switch (aggregates
+in the project files, `design/aging-redesign/ab9/joint/`: `base-4s`, `deal-4s`, `deal-compare.txt`):
+
+| Without the switch → with it (REAL) | 31-32 | 33 and over |
+|---|---|---|
+| Own choice while signed, a year | .038 → .022 (.023) | .052 → .024 (.029) |
+| Own choice with a deal for the coming season, over every final-week man | .016 → .011 (.023) | .019 → .008 (.029) |
+| Starters gone | .191 → .165 (.116) | .246 → .216 (.212) |
+| Back on a 53 within two years | .624 → .648 (.741) | .596 → .618 (.724) |
+| Signed again within two years (deals of 1.5% of the cap or more) | .798 → .844 (.710) | .707 → .713 (.580) |
+
+The GATE holds at 14 of 25 either way (one row moves, the ten-season career family, from FAIL to not
+resolvable). "Own choice while signed" lands at the real list at 31-32 and below it at 33 and over,
+lower than the replay expected on today's main with trades. Own-choice retirements fall from 31.1 to
+23.9 a season among signed men and from 22.5 to 18.7 among men without a deal that day (free agents,
+and the let-go stop, whose own rule the switch leaves alone). The share of men 31 and over rises from
+.090 to .092 (REAL .101), 34 and over from .017 to .019 (.029). Retirement dead money a team-season,
+league years 2027-44, falls from 0.79% of the cap to 0.65% (REAL 0.43%, ESTIMATED); team-seasons with 6%
+or more, from 88 to 74 of 2,304 (REAL 1 of 128); the largest, from 42.6% to 25.0%. The cost: more men of
+31-32 sign again (about three seed errors), since fewer free agents retire. The undrafted share (.192 →
+.189, REAL .257) and the win spread (2.47 → 2.40, REAL 2.75) move by less than one and a half seed
+errors.
+
 **What it does not do.** About two thirds of our retirements from deals of 2% of the cap or more follow
 a long injury that season (4.2 of 6.5 a league year, MEASURED). Real injured men on such deals retire
 more too (29 and over, on injured reserve at the last regular week: about 4%, 3 of 78, against 1.4%, 6
@@ -3431,8 +3459,7 @@ of 416, on the 53; COUNTED), but ours lean on it harder. Fitting the long-injury
 `retirement: "choice"` (it throws otherwise) and is recorded in `PlayerMemory.switches` only when on,
 after `hurtRetire`. Calibration takes `--deal-rates` on `season`, `career-check` and `player-checks`
 (refused without `--retirement choice` or `--ability-rules`); the rules are named `…-deal`. Off, every
-output is main's to the byte (tested: franchise `players.dealRates.test.ts`, calibration
-`agingFlags.test.ts`).
+output is main's (tested: franchise `players.dealRates.test.ts`, calibration `agingFlags.test.ts`).
 
 ## Conjoined mechanisms
 
