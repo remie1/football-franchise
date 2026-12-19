@@ -77,7 +77,8 @@ import type { PlayOutcome } from "./outcome.js";
 import { readPreSnap, resolvePickups, resolveStunts } from "./preSnap.js";
 import type { RushPlan } from "./preSnap.js";
 import { assertSnapPictureFor, timeFreeRunners } from "./freeRunTiming.js";
-import { pocketRulesOf, pocketRulesUnder } from "./pocketRules.js";
+import { readOfReceiver } from "./cone.js";
+import { PocketRulesError, pocketRulesOf, pocketRulesUnder } from "./pocketRules.js";
 import { bumpFor, cleanExpiry, d23Pool, floorSecondsOf, isScreen, mustDecideNow, resetAfterMove, resolveCleanPick } from "./cleanPocket.js";
 import {
   breakSide,
@@ -745,6 +746,16 @@ export function simulatePassPlayWith(
    * whole tenths. With the guess at the truth there are no dials, no `:feel` and no rule.
    */
   const guessDials: GuessDials | undefined = sightOn && feelRules?.guess === "POCKET_FEEL" ? guessDialsOf(feelRules) : undefined;
+  /**
+   * ADR-089 distance build, piece C: the vision cone, when the sight block carries it (`checkSight`
+   * refuses it without the registration LOOKS). It reads the snap picture, so a play without one is
+   * refused here, before any die, never played as if the cone were off.
+   */
+  const coneRules = sightOn ? sightRules?.cone : undefined;
+  const conePicture = calls.snap;
+  if (coneRules !== undefined && conePicture === undefined) {
+    throw new PocketRulesError("the vision cone (pocket.sight.cone) on a play whose calls carry no snap picture (PlayCalls.snap); it reads the receiver's spot and the ball's, and no spot is invented");
+  }
   const sightBook =
     looks === undefined && oneRoll === undefined && alarmRules === undefined && sidestepRules === undefined
       ? undefined
@@ -752,6 +763,15 @@ export function simulatePassPlayWith(
           tunables,
           registration: looks ?? oneRoll,
           shape: rules.kind === "L" ? "L" : "S",
+          ...(coneRules === undefined
+            ? {}
+            : {
+                cone: {
+                  tunables: coneRules,
+                  // Piece C (`sim/cone.ts`'s header): the receiver at the progression's pointer, as the last tick's reads left it.
+                  readNow: () => readOfReceiver(coneRules, conePicture as NonNullable<typeof conePicture>, readOrder.length === 0 ? undefined : readOrder[readPointer % readOrder.length]),
+                },
+              }),
           ...(alarmRules === undefined ? {} : { alarm: alarmRules }),
           ...(guessDials === undefined ? {} : { feel: guessDials }),
           qb,

@@ -3886,6 +3886,28 @@ export interface SignsTunables {
   readonly poiseOffHold: true;
 }
 
+/** ADR-089 distance build, piece C: one straight line of the cone's penalty, `max(0, round(base - perPoint x pocketFeel))`. */
+export interface ConeLine {
+  readonly base: number;
+  readonly perPoint: number;
+}
+
+/**
+ * ADR-089 distance build, piece C (plan 2, "C. The vision cone"; `pocket.sight.cone`, off in every
+ * bundle that does not carry it, absent from DEFAULT_TUNABLES and every earlier overlay): the quarterback's
+ * eyes are on one side of the field, and a look from the SIDE at an EDGE man whose side is not his read's
+ * side loses `free`'s penalty from the d100. `blocked` is read only once blocked men get looks (a later
+ * piece). Played under the registration LOOKS only.
+ */
+export interface ConeTunables {
+  /** A receiver within this many yards of the ball's line across is the MIDDLE read. */
+  readonly middleHalfWidthYards: number;
+  /** The penalty on a free man's look, by pocketFeel. */
+  readonly free: ConeLine;
+  /** The penalty on a blocked man's look, by pocketFeel (read once blocked men get looks). */
+  readonly blocked: ConeLine;
+}
+
 /**
  * ADR-089 step 7, the first half (plan §1.2; J0's parts; `pocket-1` only, absent from
  * DEFAULT_TUNABLES): each part on when its leaf is present.
@@ -3899,6 +3921,8 @@ export interface SightTunables {
   readonly stepUpSizing?: StepUpSizingTunables;
   readonly contactChoice?: ContactChoiceTunables;
   readonly signs?: SignsTunables;
+  /** ADR-089 distance build, piece C: the vision cone (a leaf of the looks; refused without the registration LOOKS). */
+  readonly cone?: ConeTunables;
 }
 
 /** 2.12, arm JF1 (AM-21 `guess`; P22): his guess of a registered man's time left; `TRUTH` is no guess (the first half's). */
@@ -4130,3 +4154,14 @@ export function applyTunablePatch(tunables: Tunables, patch: TunablePatch): Tuna
 
   return rewrite(tunables, 0) as unknown as Tunables;
 }
+
+/**
+ * ADR-089 distance build, piece C: the cone's start values (plan 2, "C. The vision cone"; the owner's
+ * answers, ADR-089 Appendix M.7). `free` is a FITTED level (its start is these numbers); `blocked` is
+ * the owner's call. Not part of DEFAULT_TUNABLES: an overlay carries the leaf, or the cone is off.
+ */
+export const CONE_START: ConeTunables = Object.freeze({
+  middleHalfWidthYards: 5.0,
+  free: Object.freeze({ base: 28, perPoint: 0.25 }),
+  blocked: Object.freeze({ base: 65, perPoint: 0.5 }),
+});

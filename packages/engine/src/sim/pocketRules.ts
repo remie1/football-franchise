@@ -1194,6 +1194,36 @@ function checkAlarm(block: unknown): AlarmTunables {
 }
 
 /**
+ * ADR-089 distance build, piece C: the vision cone's leaf. It rides on the looks, so it is refused
+ * (before the first die) under the registration ONE_ROLL (one roll, no per-look chance to bend),
+ * FIRST_LOOK (no die) and no registration. Its three numbers are finite and not below 0, the middle
+ * band above 0; the levels themselves are the overlay's (a fitted level), not fixed here. The cone on
+ * kind T and on legacy is refused by the step-7 gate's own words (a sight block there is refused).
+ */
+function checkCone(cone: unknown, registration: unknown): void {
+  const label = "pocket.sight.cone";
+  const kind = isObject(registration) ? registration.kind : undefined;
+  if (kind !== "LOOKS") {
+    const under = registration === undefined ? "no pocket.sight.registration" : `pocket.sight.registration ${String(kind)}`;
+    throw new PocketRulesError(`${label} under ${under}: the cone bends a look's d100, so it plays under the registration LOOKS only`);
+  }
+  if (!isObject(cone)) throw new PocketRulesError(`${label} must be an object { middleHalfWidthYards, free, blocked }, got ${String(cone)}`);
+  closedKeys(cone, ["middleHalfWidthYards", "free", "blocked"], label, "the vision cone");
+  positive(cone.middleHalfWidthYards, `${label}.middleHalfWidthYards`);
+  for (const name of ["free", "blocked"] as const) {
+    const line = cone[name];
+    if (!isObject(line)) throw new PocketRulesError(`${label}.${name} must be an object { base, perPoint }, got ${String(line)}`);
+    closedKeys(line, ["base", "perPoint"], `${label}.${name}`, "a cone line");
+    for (const key of ["base", "perPoint"] as const) {
+      const value = line[key];
+      if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+        throw new PocketRulesError(`${label}.${name}.${key} must be a finite number, 0 or more, got ${String(value)}`);
+      }
+    }
+  }
+}
+
+/**
  * ADR-089 step 7: the sight block's dials (step-7 plan §1.2). A key the block does not have is
  * refused by name; each part's leaf, when there, from its closed set or exactly its CHOSEN values,
  * its appeals checked as `appealFrom` specs. A table that names SLIDE_POCKET or SIDESTEP needs that
@@ -1203,7 +1233,10 @@ function checkAlarm(block: unknown): AlarmTunables {
 function checkSight(block: unknown): SightTunables {
   if (!isObject(block)) throw new PocketRulesError(`${SIGHT_BLOCK} must be an object, got ${String(block)}`);
   const leaf = (name: string): string => `pocket.sight.${name}`;
-  closedKeys(block, SIGHT_KEYS, "pocket.sight", "the sight block");
+  // Piece C's `cone` is checked on its own below; the unknown-key refusal still names the step-7 parts
+  // alone (two packages' tests pin that sentence), so the cone is taken out of the list it reads.
+  const { cone: _coneLeaf, ...partsOfBlock } = block;
+  closedKeys(partsOfBlock, SIGHT_KEYS, "pocket.sight", "the sight block");
   if (block.registration !== undefined) checkRegistration(block.registration);
   const alarm = block.alarm === undefined ? undefined : checkAlarm(block.alarm);
   if (block.sidestep !== undefined) {
@@ -1236,6 +1269,7 @@ function checkSight(block: unknown): SightTunables {
     exactLeaves(choice, { pushOrBlockedBonus: PUSH_OR_BLOCKED_BONUS }, leaf("contactChoice"), "CHOSEN, AM-20 contactChoice");
   }
   if (block.signs !== undefined) exactObject(block.signs, SIGNS, leaf("signs"), "AM-20 signs: poise leaves the hold's appeal");
+  if (block.cone !== undefined) checkCone(block.cone, block.registration);
   if (alarm !== undefined) {
     const named = new Set(ALARM_APPROACHES.flatMap((approach) => alarm.tables[approach].map((row) => row.option)));
     if (named.has("SLIDE_POCKET") && block.slide === undefined) {

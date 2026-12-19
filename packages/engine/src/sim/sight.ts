@@ -46,6 +46,11 @@
  * round((etaTick - tick) x 10) and g = ceil(r10 / gridTenths) x gridTenths (CHOSEN, AM-4; the dials
  * are the overlay's, `LooksRegistration`). A look at a margin of 0 or more registers him, EARLY with
  * more than half a second left (r10 above 5) and LATE otherwise; a look that does not is MISSED.
+ *
+ * ADR-089 distance build, piece C: with `pocket.sight.cone` a SIDE look at an EDGE man outside the
+ * quarterback's vision cone carries one more named modifier, "cone (look)", worth minus a penalty by
+ * pocketFeel, after the closeness term (`sim/cone.ts` holds the rule, and where his eyes are at each
+ * look). No new die and no label change; absent the leaf, every look is as before.
  * NEVER is no band: a man no look registered before contact (`QB_HIT.seen` false, 2.2).
  *
  * When the looks come (AM-4 `rule.looks`): a snap look at t0.0 for every threat on the list at the
@@ -241,6 +246,7 @@ import type {
   AlarmTableEntry,
   AlarmTunables,
   ApproachTables,
+  ConeTunables,
   ContactChoiceTunables,
   FeelTunables,
   LookCloseness,
@@ -256,6 +262,8 @@ import type {
 } from "../tunables.js";
 import type { DefensivePlayCall, RunSide, RushAlignment, RushMove } from "../types.js";
 import type { TickStatusInputs } from "./contactTick.js";
+import { coneOutcome, conePenalty } from "./cone.js";
+import type { ConeRead, ConeTally } from "./cone.js";
 import { drawFeel, guessOrderKey, guessRuleOf, guessesWithin, mustActSetterByGuess, wholeTenths } from "./feel.js";
 import type { GuessDials, GuessRule } from "./feel.js";
 import { breakSide } from "./outs.js";
@@ -392,6 +400,11 @@ export interface LookContext {
   readonly sightRng: Rng;
   /** The defense's call as played, with its disguise: in the context, never read (X3, A46). */
   readonly defense: DefensivePlayCall;
+  /**
+   * ADR-089 distance build, piece C: the vision cone's penalty on this look, a whole number; absent
+   * (or 0) when the cone is off or the man is inside it, so the stream keeps today's modifier list.
+   */
+  readonly conePenalty?: number;
 }
 
 /** A drawn look: its CHECK, his remaining tenths and whether it registered him. */
@@ -419,6 +432,9 @@ export function drawLook(ctx: LookContext): Look {
     flatModifier(`from ${ctx.from} (look)`, registration.fromTerm[ctx.from]),
     flatModifier("closeness (look)", closenessTerm(registration.closeness, r10)),
   ]);
+  // Piece C: the cone's penalty is the last modifier, named, and only when it is above 0.
+  const cone = ctx.conePenalty !== undefined && ctx.conePenalty > 0 ? ctx.conePenalty : undefined;
+  if (cone !== undefined) modifiers.push(flatModifier("cone (look)", -cone));
   const roll = rollD100(lookRng(ctx.sightRng, ctx.tick, ctx.rusher, ctx.label), modifiers);
   const margin = roll.total - registration.target;
   const band = lookBand(margin, r10);
@@ -431,7 +447,7 @@ export function drawLook(ctx: LookContext): Look {
       tier: tierFor(ctx.tunables, margin),
       band,
       margin,
-      testsAttrs: [ATTR.awareness],
+      testsAttrs: cone === undefined ? [ATTR.awareness] : [ATTR.awareness, ATTR.pocketFeel],
     },
     r10,
     registers: band !== "MISSED",
@@ -1317,6 +1333,12 @@ export interface SightBookArgs {
    * 2026-12-18) he draws the one roll like any other rusher.
    */
   readonly shape?: "S" | "L";
+  /**
+   * ADR-089 distance build, piece C: the vision cone (`sim/cone.ts`), under the registration LOOKS only.
+   * `readNow` is where his eyes are at the moment a look is drawn: the play's read for the receiver at
+   * the progression's pointer (`undefined` when he has none). The book reads it per look, never caches it.
+   */
+  readonly cone?: { readonly tunables: ConeTunables; readonly readNow: () => ConeRead | undefined };
   readonly qb: PlayerState;
   readonly sightRng: Rng;
   /** The play's call as played (the look's context; never read by a look). */
@@ -1357,6 +1379,8 @@ export class SightBook implements SightView {
   private freeRunClock: ReadonlySet<string> = new Set<string>();
   /** 2.9: every fork label a one roll has drawn on this play, so none is drawn twice. */
   private readonly drawn = new Set<string>();
+  /** Piece C: how the cone's looks came out on this play (a test reads it; no rule does). */
+  readonly coneTally: ConeTally = { looks: 0, penalized: 0, sideless: 0 };
   /**
    * 2.12: how the readers read his guess on this play (`sim/feel.ts`'s `GuessRule`, his miss for each
    * man from this book's draws), under the feel block's guess from pocketFeel only; `undefined`
@@ -1456,6 +1480,23 @@ export class SightBook implements SightView {
     return fromOf(t.approach, t.alignment);
   }
 
+  /**
+   * Piece C: the cone's penalty on a look at this man (0 with the cone off, with no read, or inside it).
+   * Reads his eyes now (`readNow`) only for an EDGE man looked at from the SIDE: no other look can be
+   * penalized, so none asks. The `free` line applies until blocked men get looks.
+   */
+  private conePenaltyOf(t: RushThreat, from: LookFrom): number {
+    const cone = this.args.cone;
+    if (cone === undefined) return 0;
+    this.coneTally.looks += 1;
+    if (from !== "SIDE" || t.alignment !== "EDGE") return 0;
+    const p = conePenalty(cone.tunables.free, getAttr(this.args.qb.attributes.values, ATTR.pocketFeel));
+    const out = coneOutcome(cone.readNow(), { from, alignment: t.alignment, side: t.side }, p);
+    if (out.sideless) this.coneTally.sideless += 1;
+    if (out.penalty > 0) this.coneTally.penalized += 1;
+    return out.penalty;
+  }
+
   private look(t: RushThreat, tick: number, label: LookLabel, by: RegisteredBy): void {
     const registration = this.args.registration;
     if (registration?.kind === "ONE_ROLL") {
@@ -1473,12 +1514,15 @@ export class SightBook implements SightView {
       this.register(s, remainingTenths(t.etaTick, tick) > LATE_WITHIN_TENTHS ? "EARLY" : "LATE", tick, by);
       return;
     }
+    const from = this.fromOfThreat(t, s);
+    const conePenaltyNow = this.conePenaltyOf(t, from);
     const look = drawLook({
       tunables: this.args.tunables,
       registration,
       qb: this.args.qb,
       rusher: t.rusher,
-      from: this.fromOfThreat(t, s),
+      from,
+      ...(conePenaltyNow > 0 ? { conePenalty: conePenaltyNow } : {}),
       tick,
       etaTick: t.etaTick,
       label,
