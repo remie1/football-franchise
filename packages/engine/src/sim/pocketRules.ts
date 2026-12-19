@@ -1342,7 +1342,7 @@ function exactTable(actual: unknown, expected: readonly number[], label: string)
  * the free-run block and the late block (no free man may keep a set time). Every refusal is by name, before the
  * first die. The three sub-leaves (`pressure`, `push`, `giveGround`) are checked for their own needs and gated by
  * their petitions (P28b, P28c and P26); the whole leaf is gated by P27 (the meaning of the threat's geometry and the
- * contact seconds changes under it). A sub-leaf not built yet is refused, never played as if it were off.
+ * contact seconds changes under it). Every sub-leaf is built (D3, D4, D5); each is gated by its own petition.
  */
 function checkPlaces(
   block: unknown,
@@ -1440,11 +1440,6 @@ function checkPlaces(
     closedKeys(giveGround, ["giveGroundYards", "appeal"], `${label}.giveGround`, "giving ground");
     positive(giveGround.giveGroundYards, `${label}.giveGround.giveGroundYards`);
     checkAppeal(giveGround.appeal, `${label}.giveGround.appeal`);
-  }
-  for (const [leaf, there] of [["giveGround", giveGround]] as const) {
-    if (there !== undefined) {
-      throw new PocketRulesError(`${label}.${leaf} is not built yet in this engine (the distance build lands D3, D4 and D5 after the places); it is refused, never played as if it were off`);
-    }
   }
   return block as unknown as PlacesTunables;
 }

@@ -242,6 +242,12 @@ export type QbHitRecord = Extract<MatchEvent, { type: "QB_HIT" }>["payload"];
  * alone.
  */
 
+/**
+ * ADR-089 P26 (the distance build): the one `QB_DECISION` choice contracts does not carry yet, `GIVE_GROUND` (moving straight
+ * back, no `direction`). A stand-in for the petition's text only; it is never written before `P26_IN_CONTRACTS` is lifted.
+ */
+export type GiveGroundChoice = "GIVE_GROUND";
+
 /** The CHECK kind P12 added: the scramble drill's fresh rep. */
 export const SCRAMBLE_DRILL_KIND = "scramble_drill" as const satisfies CheckKind;
 
@@ -724,7 +730,7 @@ export class PlayEventLog {
    * `sim/pocketRules.ts` refuses the leaves that write them while their petitions are out.
    */
   qbDecision(
-    choice: QbDecisionChoice,
+    choice: QbDecisionChoice | GiveGroundChoice,
     options: {
       readonly target?: PlayerId;
       readonly tier?: ResultTier;
@@ -737,7 +743,9 @@ export class PlayEventLog {
     } = {},
   ): void {
     const payload = {
-      choice,
+      // P26 (ADR-089 distance build): until contracts carries "GIVE_GROUND" the one choice it adds is written through this cast;
+      // `sim/pocketRules.ts` refuses the leaf that writes it until P26 is lifted, so no stream carries it before then.
+      choice: choice as QbDecisionChoice,
       ...(options.target === undefined ? {} : { target: options.target }),
       ...(options.tier === undefined ? {} : { tier: options.tier }),
       ...(options.direction === undefined ? {} : { direction: options.direction }),

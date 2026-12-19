@@ -52,7 +52,8 @@ import { ARRIVAL_CONTEST_KIND, PlayEventLog } from "../events.js";
 import type { ArrivalContestEmission, QbHitRecord, ThreatApproach } from "../events.js";
 import { clamp, flatModifier, tierFor } from "../rolls.js";
 import { TUNABLES } from "../tunables.js";
-import { PLACES_PUSH_START } from "../tunables.js";
+import { PLACES_PRESSURE_START, PLACES_PUSH_START } from "../tunables.js";
+import { rankWithGiveGround } from "./giveGround.js";
 import type { AlarmTableEntry, LateBlockTunables, StepUpSizingTunables, Tunables } from "../tunables.js";
 import type {
   ContestPosition,
@@ -799,6 +800,10 @@ export function simulatePassPlayWith(
    * the status and must act read the men he has felt.
    */
   const pressureRules = placesRules?.pressure;
+  /** D5 (design 6): giving ground, when the places carry it. */
+  const giveGroundRules = placesRules?.giveGround;
+  /** The radius a man is in front of the quarterback by: pressure's dial, the same number giving ground reads (one dial, design 3.5). */
+  const inFrontYards = (pressureRules ?? PLACES_PRESSURE_START).inFrontYards;
   if (pressureRules !== undefined && (sightBook === undefined || looks === undefined)) {
     throw new PocketRulesError("pocket.places.pressure without the registration LOOKS: a man in his block is looked for like any other");
   }
@@ -1503,6 +1508,8 @@ export function simulatePassPlayWith(
     dodgedMen.size === 0 ? list : list.map((t) => (dodgedMen.has(String(t.rusher)) ? { ...t, behind: true } : t));
   /** ADR-089 step 7 (plan §2.5): he has slid the pocket on this play (once a play, in all); written under the slide leaf only. */
   let slideUsed = false;
+  /** ADR-089 distance build (D5): he has given ground on this play (once a play); written under `pocket.places.giveGround` only. */
+  let giveGroundUsed = false;
   /**
    * ADR-089 step 7 (plan §2.5; critique 2 item 5): a slide off a bull rusher before his beat (the slide's
    * tick before his beat tick), his threat not built yet: the push DELAYED it owes him, applied when his
@@ -3135,12 +3142,31 @@ export function simulatePassPlayWith(
      * sideways and no deeper than a step up and the arrival yard from the quarterback's depth (the step would land on
      * him). Derived, no new dial. False without pressure by distance, so every other rule set reads the lane as before.
      */
+    const feltReach = placesRules === undefined ? 0 : placesRules.qb.stepUpYards + (placesRules.push?.arriveYards ?? PLACES_PUSH_START.arriveYards);
     const feltLaneShut = ((): boolean => {
       if (places === undefined || pressureRules === undefined || placesRules === undefined) return false;
       const q = places.qbAt(tick);
-      const reach = placesRules.qb.stepUpYards + (placesRules.push?.arriveYards ?? PLACES_PUSH_START.arriveYards);
-      return places.engaged.some((e) => e.felt && Math.abs(e.place.x - q.x) <= pressureRules.inFrontYards && e.place.y - q.y <= reach);
+      return places.engaged.some((e) => e.felt && Math.abs(e.place.x - q.x) <= inFrontYards && e.place.y - q.y <= feltReach);
     })();
+    /**
+     * D5 (design 6.1): giving ground is open when the leaf is on, it is unused, and the man who sets must act (the nearest
+     * within the half second among the threats and the felt men) is in front of him (`inFrontYards` sideways) and shuts
+     * the climb lane: a felt man in his block by the lane test above, or a bull rusher (approach PUSH, a PUSH arrival among
+     * them) whose own front shuts it. A man free of his block, or out of that radius, opens no row. No die.
+     */
+    const giveGroundOpenFor = (nearest: RushThreat | FeltClock | undefined): boolean => {
+      if (giveGroundRules === undefined || giveGroundUsed || nearest === undefined || places === undefined) return false;
+      const q = places.qbAt(tick);
+      if ("engaged" in nearest) {
+        const e = places.engaged.find((x) => String(x.rusher) === String(nearest.rusher));
+        return e !== undefined && e.felt && Math.abs(e.place.x - q.x) <= inFrontYards && e.place.y - q.y <= feltReach;
+      }
+      if (nearest.approach !== "PUSH") return false;
+      const m = matchups.find((x) => String(x.rusher.bio.id) === String(nearest.rusher));
+      if (m === undefined) return false;
+      const place = places.pilePlace(pileXOf(m), tick, m.rusher.bio.id);
+      return Math.abs(place.x - q.x) <= inFrontYards && !climbLaneOpen(tunables, [nearest], 0, climbLane);
+    };
     /** D3b: the nearest within the half second among the threats and the felt men sets must act; a felt man sets it with no threat to read (no table, no sidestep, no slide off him). */
     const threatSetterOf = (nearest: RushThreat | FeltClock | undefined): RushThreat | undefined =>
       nearest === undefined || "engaged" in nearest ? undefined : nearest;
@@ -3243,6 +3269,19 @@ export function simulatePassPlayWith(
           places.move({ at: tick, dy: 0, dx: side === "LEFT" ? -placesRules.qb.slideYards : placesRules.qb.slideYards, arcYards: 0 });
           republishPlaces();
         }
+        cleanMoveRestart(at);
+        return "IN_POCKET";
+      }
+
+      if (movement.response === "GIVE_GROUND") {
+        // ADR-089 distance build (D5; design 6.1): giving ground, a move straight back `giveGroundYards` (his place's depth,
+        // clamped at `maxDepthYards`), once a play; the decision with no payload, then every runner of the places solved again
+        // (they are all later) and the piles as they were. The pick's one die already ranked it; none drawn here.
+        if (giveGroundRules === undefined || places === undefined) throw new Error("@ff/engine: a GIVE_GROUND picked outside the giving-ground leaf");
+        giveGroundUsed = true;
+        log.qbDecision("GIVE_GROUND");
+        places.move({ at: tick, dy: giveGroundRules.giveGroundYards, dx: 0, arcYards: 0 });
+        republishPlaces();
         cleanMoveRestart(at);
         return "IN_POCKET";
       }
@@ -3847,12 +3886,15 @@ export function simulatePassPlayWith(
       // ADR-089 step 7 (plan §2.3, §2.4, §2.5): the man who set must act, under the alarm (his table),
       // the sidestep (a SIDESTEP in must act's list is against him) or the slide (a SLIDE_POCKET in it is
       // off him); never read at a clean pick.
-      const setter =
-        cleanPick === undefined && (alarmRules !== undefined || sidestepRules !== undefined || slideRules !== undefined)
-          ? threatSetterOf(mustActSetter<RushThreat | FeltClock>(tunables, [...pickThreats, ...feltNow], tick, guessRule))
+      const nearestSetter =
+        cleanPick === undefined && (alarmRules !== undefined || sidestepRules !== undefined || slideRules !== undefined || giveGroundRules !== undefined)
+          ? mustActSetter<RushThreat | FeltClock>(tunables, [...pickThreats, ...feltNow], tick, guessRule)
           : undefined;
+      const setter = threatSetterOf(nearestSetter);
       const table = cleanPick === undefined ? mustActTable(setter) : undefined;
       const against = cleanPick === undefined ? sidestepTarget(setter) : undefined;
+      /** D5: giving ground is a row of must act's own list only (the alarm's tables are untouched). */
+      const giveGroundAppealOpen = cleanPick === undefined && table === undefined && giveGroundOpenFor(nearestSetter);
       /**
        * 2.5 (AM-20 `slide`): a SLIDE_POCKET in must act's list, off the man who set it: in his table when
        * it names one (PUSH's and THROUGH's rows); where no table applies (arm J4's must act), when he is a
@@ -3892,11 +3934,13 @@ export function simulatePassPlayWith(
         };
         const sidestepAppeal = against === undefined || sidestepRules === undefined ? undefined : sidestepRules.appeal;
         const slideAppeal = slideOff === undefined || slideRules === undefined ? undefined : slideRules.appeal;
-        if (sidestepAppeal === undefined && slideAppeal === undefined) return resolvePocketMovement({ ...pickArgs, movementRng: dice });
+        const giveGroundAppeal = giveGroundAppealOpen && giveGroundRules !== undefined ? giveGroundRules.appeal : undefined;
+        if (sidestepAppeal === undefined && slideAppeal === undefined && giveGroundAppeal === undefined) return resolvePocketMovement({ ...pickArgs, movementRng: dice });
         const today = rankResponses(pickArgs);
         let ranked: readonly SightResponseAppeal[] = today.ranked;
         if (sidestepAppeal !== undefined) ranked = rankWithSidestep(today.ranked, appealFrom(tunables, qb, sidestepAppeal, today.urgency));
         if (slideAppeal !== undefined) ranked = rankWithSlide(ranked, appealFrom(tunables, qb, slideAppeal, today.urgency));
+        if (giveGroundAppeal !== undefined) ranked = rankWithGiveGround(ranked, appealFrom(tunables, qb, giveGroundAppeal, today.urgency));
         return rollRankedResponse<SightResponse>({ tunables, qb, ranked, urgency: today.urgency, movementRng: dice });
       };
       const movement: PocketMovementOutcome<SightResponse> =

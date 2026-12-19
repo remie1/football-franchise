@@ -810,7 +810,7 @@ export function d36Order(priority: RushAlignment, guess?: { readonly rule: Guess
 }
 
 /** 2.4 and 2.5: a response a step-7 pick can take: today's four, SIDESTEP (P15) and SLIDE_POCKET (P14). */
-export type SightResponse = PocketResponse | "SIDESTEP" | "SLIDE_POCKET";
+export type SightResponse = PocketResponse | "SIDESTEP" | "SLIDE_POCKET" | "GIVE_GROUND";
 
 /** 2.4: one response of a step-7 pick, scored; ordered best first, his preference list. */
 export interface SightResponseAppeal {
