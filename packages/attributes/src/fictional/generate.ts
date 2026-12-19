@@ -37,6 +37,7 @@ import {
 import { physicalRatings, type Measurements } from "./derive.js";
 import { drawRookieAge, ROOKIE_AGE_ON_53, withDevelopment, type AgingOption } from "./development.js";
 import { drawName } from "./names.js";
+import { PERSONALITY_RATING_IDS, personalityRatings, rollSheet } from "./personality.js";
 import { PHYSICAL, POCKET_FEEL, PROFILES, TIERS, isDrawnAtCore, UNIVERSAL, type Tier } from "./profiles.js";
 import { BODY, POSITION_ORDER, ROSTER_SHAPE, type Dist } from "./shape.js";
 
@@ -141,13 +142,16 @@ export function pocketFeelRating(rng: Rng, talent: number): number {
   return tierRating(rng.fork(POCKET_FEEL.id), POCKET_FEEL.tier, talent);
 }
 
+/** Ratings `rateAttributes`' loop leaves for their own forks, after it (Pocket Feel, ADR-102's three). */
+const AFTER_THE_LOOP: ReadonlySet<string> = new Set<string>([POCKET_FEEL.id, ...PERSONALITY_RATING_IDS]);
+
 /** Every active rating for one player at one position. */
 export function rateAttributes(rng: Rng, position: Position, talent: number, m: Measurements): AttributeMap {
   const profile = PROFILES[position];
   const physical = physicalRatings(m, () => gauss(rng));
   const out: AttributeMap = {};
   for (const id of ACTIVE) {
-    if (id === POCKET_FEEL.id) continue; // its own value, after the loop
+    if (AFTER_THE_LOOP.has(id)) continue; // their own values, after the loop
     if ((PHYSICAL as readonly string[]).includes(id)) out[id] = physical[id]!;
     else if (id in UNIVERSAL) out[id] = tierRating(rng, UNIVERSAL[id]!, talent);
     else if (isDrawnAtCore(position, id)) out[id] = tierRating(rng, TIERS.core, talent);
@@ -155,6 +159,8 @@ export function rateAttributes(rng: Rng, position: Position, talent: number, m: 
     else out[id] = tierRating(rng, TIERS.rest, talent);
   }
   out[POCKET_FEEL.id] = pocketFeelRating(rng, talent);
+  // ADR-102 P1: football identity, body control and leadership, on their own fork (`personality.ts`).
+  Object.assign(out, personalityRatings(rng));
   return out;
 }
 
@@ -254,8 +260,8 @@ export function generateLeagueRosters(input: GenerateLeagueInput): RatedLeague {
           },
           attributes: { kind: "true", values: p.ratings, traits: new Set<string>() },
           condition: { stamina: 100, morale: 0 },
-          // ADR-079 Q7: no personality yet. The flat league's placeholder, stated.
-          personality: { needs: {}, type: "quiet" },
+          // ADR-102 §4.1: his needs and type, on the sheet fork of his stream (`personality.ts`).
+          personality: rollSheet(p.rng),
           teamId: team.id,
         };
         // ADR-087: a fork of its own, which takes no draw from his other streams, so nothing above moves.

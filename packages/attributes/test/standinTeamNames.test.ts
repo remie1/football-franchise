@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import {
   REAL_CITY, serializeLeagueFile, STANDIN_NICKNAME, withTeamNames, withTeamNamesBefore_2026_10_31, type LeagueFileLike,
 } from "../src/importer/real/index.js";
+import { PERSONALITY_PINS, pinPersonalityFile } from "./personalityStrip.js";
 
 const FILE = join(__dirname, "..", "leagues", "standin-2026-10-23.json");
 const MANIFEST = join(__dirname, "..", "..", "..", "assets", "teams", "manifest.json");
@@ -21,6 +22,11 @@ const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 const FILE_BEFORE_NAMES_SHA256 = "1c5931070ab09f7c13bedd21be9617c30a03fd51551c6d5e8379108dd4eeea5a";
 /** The committed file with the new names, MEASURED. */
 const FILE_WITH_NAMES_SHA256 = "6748b6bcbec3724ce14830e98846cc0ecc4ed1eeef3d42c9911748f0fc0a881f";
+/*
+ * ADR-102 step 2 (`standin-personality`, a later step than the rename) moved both: the file's hash today and the
+ * file's before the rename are `PERSONALITY_PINS["FILE.committed"]` and `["FILE.beforeNames"]`, and taking the
+ * step off gives the two values above back (`pinPersonalityFile`).
+ */
 
 const NEW_NAMES = [
   "Baltimore Phantoms", "Cincinnati Comets", "Cleveland Foundry", "Pittsburgh Gargoyles", "Houston Firebirds", "Indianapolis Racers",
@@ -42,11 +48,12 @@ describe("the committed league file's team names (owner's rename, 2026-10-31)", 
     expect(teams.map((t) => t.displayName)).toEqual(NEW_NAMES);
     expect(teams.map((t) => t.city)).toEqual([...REAL_CITY]);
     expect(teams.map((t) => `${t.city} ${STANDIN_NICKNAME[teams.indexOf(t)]}`)).toEqual(NEW_NAMES);
-    expect(sha256(text)).toBe(FILE_WITH_NAMES_SHA256);
+    pinPersonalityFile(file, FILE_WITH_NAMES_SHA256, "FILE.committed");
+    expect(sha256(text)).toBe(PERSONALITY_PINS["FILE.committed"]);
   });
 
   it("undone, gives back the file before the rename, to the byte", () => {
-    expect(sha256(serializeLeagueFile(withTeamNamesBefore_2026_10_31(file)))).toBe(FILE_BEFORE_NAMES_SHA256);
+    pinPersonalityFile(withTeamNamesBefore_2026_10_31(file), FILE_BEFORE_NAMES_SHA256, "FILE.beforeNames");
   });
 
   it("does the step again, or undoes it again, with nothing changed; and does it back and forth", () => {

@@ -15,7 +15,10 @@
  * commute. `standin-contracts` changes only `contracts`, which keeps its place; none of the others
  * reads it, and it reads nothing they change, so it commutes with all three. Each changes nothing
  * run twice. `officiatingWrites`, `pastInjuriesWrites` and `importRealWrites` decide what the
- * commands write.
+ * commands write. `standin-personality` (`personalityCommand.ts`, ADR-102 §4.2) writes through it too:
+ * it changes only each man's three personality ratings, his sheet's needs and type, a leaned man's
+ * volatility and `league.provenance.personality`, which none of the others reads or writes (each keeps
+ * them in their place), so it commutes with all of them.
  */
 import type { PlayerState, RatedLeague } from "@ff/contracts";
 import type { Measurements } from "../../fictional/derive.js";

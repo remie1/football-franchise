@@ -4,10 +4,11 @@
 - **Proposed by:** Orchestrator, for `attributes` (making the sheets; the stand-ins' public record),
   `franchise` (weekly mood, the room's reading, character reads in the draft, the president) and
   `contracts` (petitions P1-P4). Thread "Plan ongoing storylines across the league".
-- **Status:** proposed. The owner answered the real NFL stories doc's questions
-  (https://claude.ai/artifact/VfmKDfqd7QJEcFGiK2a4yu) and this note's Q8 and Q9 on 2026-12-18 (§2,
-  §12); Q7 is open. Step 1 built: contracts edits P2 and P3, on the owner's typed yes of 2026-12-18
-  ("Yes, make contracts edits P1, P2 and P3."). P1, approved with them, lands with step 2 (§14).
+- **Status:** design questions ruled by the owner 2026-12-18: the real NFL stories doc's Q1-Q6
+  (https://claude.ai/artifact/VfmKDfqd7QJEcFGiK2a4yu; §2) and this note's Q8 and Q9, typed at 23:31Z, and
+  Q7 by card at 23:52Z ("News and the room only for now", a; §12). Contracts edits P1, P2 and P3 approved
+  by the owner's typed yes of 2026-12-18 23:22Z ("Yes, make contracts edits P1, P2 and P3.") and made:
+  P2 and P3 with step 1, P1 with step 2 (§14). Steps 1 and 2 built.
 - **Origin:** the owner's ask of 2026-12-18 12:39Z (real NFL stories, player personality on scouting
   reports, incidents tied to game facts such as an injury), and the owner's answers 3 and 4 in the
   rosters thread of 12:49Z (skills for getting on the same page; the room woven into interactive
@@ -58,7 +59,8 @@ on the field is not here: it is ADR-101's (focus and discipline), behind its own
 - **The engagement director seat** stays empty until the reports have a screen (the game host). Until
   then own-team reads sharpen with tenure alone. `unruled`
 - **The user's own coach personality** is ADR-083's, unchanged here.
-- **Player growth** does not read mood in this first part (question Q7, open). `unruled`
+- **Player growth** does not read mood in this first part (Q7 a, the owner, 2026-12-18): whether it
+  ever does is the behaviors note's.
 - **Off-field stories and a man's public image** (Q4 b) are the behaviors note's: they come from the
   game's own rolls, kept vague, never from a real man's record.
 
@@ -274,10 +276,10 @@ do not raise fouls) set the bar it must not cross.
 
 ## 9. Contracts edits (proposed; each needs the owner's typed yes at build)
 
-- **P1** (approved 2026-12-18; lands with step 2, §14) three player ratings in the attribute registry at the next schema version, every position,
+- **P1** (approved 2026-12-18; made with step 2, §14) three player ratings in the attribute registry at the next schema version, every position,
   mental, fixed for life (the aging group `FIXED` with volatility and discipline): `footballIdentity`,
-  `bodyControl`, `leadership`. With ADR-101's G4 (`learning`), whichever lands first takes version 6
-  and the other adds to it, one migration each.
+  `bodyControl`, `leadership`. They take version 6 (`MIGRATION_V5_TO_V6`); ADR-101's G4 (`learning`)
+  takes the next free version with a migration of its own (agreed with the rosters thread, 2026-12-18).
 - **P2** four coach ratings in the coach registry: `edge` (every coach), and the president's
   `patience`, `handsOn`, `playersVoice`.
 - **P3** the weekly room reading, ADR-101's G3 by name and shape: a franchise event
@@ -322,8 +324,11 @@ do not raise fouls) set the bar it must not cross.
 
 ## 12. Questions for the owner
 
-On top of the real NFL stories doc's Q1-Q6 (answered, §2). The owner answered Q8 a and Q9 a on
-2026-12-18; Q7 is open (the stories doc lays out what option b would touch):
+On top of the real NFL stories doc's Q1-Q6 (answered, §2). The owner answered all three on 2026-12-18:
+Q8 a and Q9 a typed (23:31Z; Q8 with more, §7), and Q7 a by card (23:52Z, "News and the room only for
+now"), once the stories doc had laid out what option b would touch (its sections "What a player's
+personality could touch" and "Mood in a player's growth"). Before the behaviors note, mood moves only the
+news and the room; whether it ever touches growth is decided there.
 
 - **Q7** Before the behaviors note, should mood touch anything besides the news and the room?
   a) No: news and the room only (the room reaches games only through ADR-101, once that is on).
@@ -337,7 +342,8 @@ On top of the real NFL stories doc's Q1-Q6 (answered, §2). The owner answered Q
 
 ## 13. Decision
 
-Proposed. The owner answered Q1-Q6, Q8 and Q9 on 2026-12-18; Q7 is open. Step 1 is built (§14).
+The owner answered Q1-Q9 on 2026-12-18 (§2, §12). Steps 1 and 2 are built (§14); the others follow §10,
+each its own pull request on the owner's yes.
 
 ## 14. Build record
 
@@ -361,5 +367,61 @@ Q3) is held by three tests: made-up players, the importer, and the committed sta
 added to the registry must therefore be drawn for every made-up player and written into the stand-in
 file in the same change. Doing that now, and writing the sheets into the file again at step 2, would
 move every pin on that file (a dozen tests' sha256 chains) twice; step 2 moves them once. Registry
-version 6 is free on every branch (2026-12-18); if ADR-101's G4 lands first, it takes 6 and P1 takes
-7, one migration each.
+version 6 was free on every branch (2026-12-18); P1 takes it, and ADR-101's G4 (`learning`), which waits
+for the pocket fix, takes the next free version with a migration of its own (agreed with the rosters
+thread, 2026-12-18 23:38Z).
+
+**Step 2 (2026-12-19): contracts edit P1 and the sheets.** Approved by the same typed yes as step 1.
+
+- `contracts/src/registry.ts`: schema version 6, with `footballIdentity`, `bodyControl` and `leadership`
+  (every position, mental) appended after `pocketFeel`, and `MIGRATION_V5_TO_V6` (three adds with no default,
+  so a version-5 map reads 50 on each). `docs/design/contracts.md` records it.
+- `franchise`: the three join the aging group `FIXED` (they never move with age) in `players/aging.ts` and
+  `players/developmentTables.ts`; an older save moves up through `RATING_MIGRATIONS`. `players/sheet.ts`
+  (`readSheet`): contract talks (`needWeights`, `offerWorth`, `askingPrice`, through
+  `LeagueYearConfig.personality`) and the style match (`rosterFit`, through the staff offseason's
+  `personality`) read a man's sheet only with the switch on. Off (the default), every man reads the
+  placeholder `{ needs: {}, type: "quiet" }`: today's defaults.
+- `attributes/src/fictional/personality.ts`: the three ratings on the `personality` fork of a man's stream and
+  the sheet on its `sheet` fork, with §4.1's sizes (three top needs by `TOP_NEED_SHARES`, one or two he does
+  not care about, the type by `PERSONALITY_TYPE_SHARES`, franchise's shares kept as a twin), for every made-up
+  player (`generate.ts`), prospect (`draftClass.ts`) and stand-in (`importer/real/rate.ts`). A fork takes no
+  draw, so no other number moves.
+- `attributes/src/importer/real/personalityRecord.ts` and `personalityCommand.ts`: `standin-personality` (§4.2;
+  Q2 a, Q9 a) writes the stand-ins' ratings and rolled sheets in place and leans them. The leans are kept in
+  the file's `league.provenance.personality`, with each leaned man's volatility from before the lean, so the
+  step comes off to the byte and a second run reads his roll. Every size is CHOSEN:
+  - **Temper:** unsportsmanlike conduct, taunting and unnecessary roughness flags (nflverse play-by-play, every
+    game type) per 1,000 snaps (offense, defense and special teams) over the four seasons before the file's
+    (2022-2025). Men with 1,000 snaps or more are ranked; the top 5% with three flags or more get +10
+    volatility, the top 1% +20.
+  - **Loyalty down:** a good player (stored talent standing 0.5 or more, about the top third) whose deals name
+    three teams or more, at most three credited seasons a team.
+  - **Loyalty up:** his first deal of two years or more after the draft is with the team that drafted him,
+    or he signed a deal of two years or more with his own team before his deal's last season was over. An up
+    and a down together cancel.
+  - **Money up:** a new team's deal, signed after his last deal ran out, his best yearly average so far, at
+    least 3% of the cap and 1.5 times the deal before it.
+  - A need moves 0.5 (kept 0 to 2); the rest of the roll stands.
+- The run (MEASURED; personality snapshot 2026-12-19, contracts table of 2026-10-23, sha256 `bb6f4b7d…`): 674
+  temper flags among the file's men; 1,047 men ranked; the top-5% mark held 53, of whom 21 had fewer than
+  three flags; volatility +10 for 23 men and +20 for 9. Loyalty down 154 and up 501 (stayed with the drafting
+  team 412, re-signed early 381), 28 with both and so neither; money up 144. 694 of the 2,528 men are
+  leaned; 1,834 keep their roll.
+- `calibration`: its copies of the aging groups (61 ratings). The stand-in loader's `personality` switch
+  (`StandInSwitches`; the season command's `--personality` comes with step 3): off, each leaned man plays the
+  volatility he was rolled, so a run is today's.
+- **Pins** moved once, each held three ways (the hash today; with the step taken off, the value before it;
+  with Pocket Feel off too, the value before P19): attributes' `PERSONALITY_PINS` (the made-up leagues and
+  classes, and six states of the committed file), franchise's two aging-group digests, and calibration's
+  stand-in players.
+- **Switch off = today (§11), MEASURED:** two sample seasons with growth, injuries and mood on, one of a
+  made-up league (seed `adr102-a`) and one of the stand-in league (seed `adr102-b`), each played on main as it
+  stood (`c7a293b`) and with this step on top: every event the same (9,891 and 10,024 events). The saved
+  players differ only by the three ratings and the sheets, and the stand-in league's provenance only by the
+  record. The stand-in league's money over two league years (`cap-check`, seed `adr102-c`, growth and injuries
+  on, the trade market and the early classes on as by default), the same two ways: every printed count and the
+  saved summary the same (each kind of deal, releases, restructures, free agents who moved, compensatory
+  picks, 349 trade calls and 152 trades).
+- Not here: the season command's `--personality` (step 3), and anything that reads the three ratings
+  (steps 3 to 5).

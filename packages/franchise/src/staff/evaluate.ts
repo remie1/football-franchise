@@ -229,6 +229,8 @@ export interface ReportInput {
    * Absent: the dice are the team's, as they were before GMs had a say.
    */
   diceKey?: string;
+  /** ADR-102 step 2: read the players' own sheets for roster fit (`rosterFit`). Absent: the placeholder's. */
+  personality?: boolean | undefined;
 }
 
 /** What the evaluator makes of one candidate for one seat. */
@@ -248,7 +250,7 @@ export function candidateReport(input: ReportInput): CandidateReport {
   const seatRead = seatScore(read, seat);
   const resume = readResume(c, seat, played, skill / 100, input.teamCount);
   const experience = experiencePoints(c, seat);
-  const fit = rosterFit(c.personalityType, evaluator.team, input.players);
+  const fit = rosterFit(c.personalityType, evaluator.team, input.players, input.personality);
   const tree = seat !== "HEAD_COACH" && input.headCoach !== undefined && inTree(c, input.headCoach);
   const ageFrom = seat === "HEAD_COACH" ? t.hcAgeFrom : t.coordAgeFrom;
   const agePenalty = Math.max(0, c.age - ageFrom) * t.agePenaltyPerYear;

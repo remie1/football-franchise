@@ -48,7 +48,9 @@ const fake: GameResolver = (game, seed) => {
   return { gameId: game.gameId, home: game.home, away: game.away, homeScore, awayScore, reason: homeScore === awayScore ? "TIE" : "REGULATION", seed };
 };
 
-const steps = draftSteps({ rate, makeClass });
+// The year-turn tests below play the old timing, the squads joining at camp (`turnYear`); the block on
+// futures at season end plays the default.
+const steps = draftSteps({ rate, makeClass, futuresAtSeasonEnd: false });
 const people0 = startingPeople();
 const year1 = runSeason({ league, season: 2026, seed: "s", resolve: fake, people: people0, daySteps: steps, through: "YEAR" });
 
@@ -224,8 +226,8 @@ describe("the draft's money (ADR-086 §8 with ADR-085)", () => {
   });
 });
 
-describe("futures at season end (ADR-085 step 14): last season's squads join the roster the day the season ends", () => {
-  const stepsOn = draftSteps({ rate, makeClass, futuresAtSeasonEnd: true });
+describe("futures at season end (ADR-085 step 14, on by default): last season's squads join the roster the day the season ends", () => {
+  const stepsOn = draftSteps({ rate, makeClass });
   const turned = turnYear(year1.people!, { season: 2027, rules: DEFAULT_LEAGUE_RULES }).people;
   const seasonEnd = { season: 2027, phase: "OFF_EVAL" as const, week: 1, day: 1 };
   const off = runSeason({ league, season: 2027, seed: "s", resolve: fake, people: turned, daySteps: steps, through: "YEAR", stopAfter: seasonEnd });

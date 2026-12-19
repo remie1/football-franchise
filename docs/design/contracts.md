@@ -79,7 +79,7 @@ export interface RegistryMigration {
 }
 ```
 
-**Schema history.** The chain of migrations lives in `registry.ts` (`MIGRATION_V1_TO_V2` onward); an `add` with no `defaultFrom` changes no map, so a player who lacks the rating reads `getAttr`'s 50. A version bump moves `SaveFile.registrySchemaVersion` (§9), never `SAVE_FORMAT_VERSION` (ADR-072).
+**Schema history.** The chain of migrations lives in `registry.ts` (`MIGRATION_V1_TO_V2` onward); an `add` with no `defaultFrom` changes no map, so a player who lacks the rating reads `getAttr`'s 50. A version bump moves `SaveFile.registrySchemaVersion` (§9), never `SAVE_FORMAT_VERSION` (ADR-072). Version 6 (ADR-102 P1, `MIGRATION_V5_TO_V6`) adds three parts of a player's personality sheet, every position, `mental`, fixed for life: `footballIdentity` (how much football is his whole life), `bodyControl` (whose plan he trusts for his body: the team's doctors or his own people) and `leadership` (how far his mood carries to others; his standing on the team sets the reach). ADR-101's G4 (`learning`) takes the next free version, with its own migration.
 
 ### Measurement scales and position profiles (ADR-087 P5)
 

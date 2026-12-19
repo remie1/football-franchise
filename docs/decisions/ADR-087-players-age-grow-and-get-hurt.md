@@ -3360,6 +3360,107 @@ built after the pocket fix).
 `players.growthCurve.test.ts` pins the set (every fade doubled from D's but strength's). Off, every
 output is main's to the byte.
 
+### 12.19 The own choice's age table fitted per man with a deal (`dealRates`)
+
+**Status.** Built switched off, 2026-12-19, on the owner's card tap (2026-12-19 00:01:35Z, "Yes,
+refit it switched off"), after the fit of the money weight that the owner asked for (card tap
+2026-12-18 23:32Z, "Yes, build it switched off") found that the real counts cannot fit the money
+weight. No contracts edit: the switch lives in franchise's players' steps and their memory.
+
+**Why.** In long walks the cap thread saw dead money pile up season after season (the "dead money
+spiral"), part of it from players retiring with bonus left on their deals. Our retirements leave about
+two and a half times the real dead money (MEASURED against ESTIMATED: a team-season carries 1.09% of the
+cap from retirements against a real 0.43%; 6% or more in 44 of 640 team-seasons against 1 of 128; the
+counts are aggregates in the project files, `design/aging-redesign/retirement-money/`).
+
+**What the fit found.** Four tune seeds, seven seasons, the long check's rules (the s14 set with
+`--money-rules`, no trades); every signed man logged at each own-choice moment (scratch logging, not
+in the code) and the model replayed offline on the real count's own group: men on a final-week 53
+holding a deal for the coming season (27,953 man-seasons; the replay expects 201 own-choice
+retirements where the runs had 220, MEASURED).
+
+1. The money weight (`moneyAhead`, 4, GUESS) cannot be fitted. With today's rates by age held, every
+   weight from 0 to 40 gives the real split by deal size about equally (the likelihood moves by less
+   than 2 across the range; men 29 and over lean slightly to small weights, younger men to large ones).
+   It stays 4.
+2. Per man with a deal, our older men retire too often:
+
+| | 25 and under | 26-28 | 29-30 | 31-32 | 33 and over |
+|---|---|---|---|---|---|
+| REAL, per man with a deal for the coming season (COUNTED, 2021-24) | .0022 (8 of 3,606) | .0055 (10 of 1,819) | .0151 (9 of 597) | .0198 (6 of 303) | .0237 (5 of 211) |
+| Ours with §12.18's table (MEASURED, replay) | .0022 | .0059 | .0156 | .0304 | .0448 |
+| Men on a final-week 53 holding a deal: REAL | .98 | .95 | .88 | .82 | .72 |
+| ... ours (MEASURED) | .90 | .80 | .73 | .69 | .57 |
+
+§12.18's table was checked with the retirements of men with a deal counted over every man on a
+final-week 53 (the grade's row "own choice with a deal for the coming season"), against the list's
+rates over every credited man. The two agree only while the same share of men hold a deal. Fewer of
+our older men do, so the ones who do retire 1.5 to 1.9 times as often as real ones at 31 and over.
+§12.18 is unchanged; where it says the fit gives men with a deal the list's rates, that holds in that
+row's count, not per man with a deal.
+
+The real count: nflverse's weekly rosters (a man on a 53, active or inactive, in the last regular
+week of Y-1) and OverTheCap's contracts table (a deal whose years cover Y); he is a retirement when he
+is on the reserve/retired list (code R02) in a regular-season week of Y. Six real men of 31 and over on
+the list had no deal covering Y. All six were in their deal's last year (a team may place such a man on
+the list before his deal runs out), so they compare with our men who retire in a deal's last year, not
+with these rows. 2025 is held out and never read.
+
+**The rule.** With `dealRates`, the own choice reads `RETIREMENT_CHANCE_DEALS`: today's model with the
+age table refitted so that our men on a final-week 53 holding a deal for the coming season retire at
+the real rate per such man. Every other term, the money weight among them, and every draw are today's.
+Every man the own choice reaches reads the table, so men in their deal's last year and free agents (who
+carry no money term) take it too: neither group has a real rate per man of its own to fit, and the list
+never sees a free agent. FITTED: .0025 / .0069 / .0179 / .0225 / .0257 for 25 and under / 26-28 / 29-30 / 31-32 / 33 and over
+(§12.18's: .0025 / .0074 / .0185 / .0348 / .0495). Leaving out one seed at a time moves 31-32 between
+.0216 and .0228 and 33 and over between .0252 and .0262. The table still rises with age, by at least a
+tenth a band. With `freeAgentsRetire` it reads `FREE_AGENT_CHANCE_DEALS`: the same table and §12.14's
+no-deal-ahead term (GUESS).
+
+**What the replay expects** (4 seeds, a league year). Retirements with a deal fall from 10.1 to 8.3;
+from deals of 2% of the cap or more, from 3.9 to 3.2; at 31 and over on such deals, from 1.6 to 1.0. In
+the grade, "own choice while signed" comes to the real list at 31 and over (2.6% and 3.2% against 2.3%
+and 2.9%), and "own choice with a deal for the coming season" falls below it (1.4% and 1.3%), since our
+older men hold fewer deals: a market gap (§12.14), not retirement's.
+
+**Check runs and the long grade (MEASURED).** Check runs (4 tune seeds, 7 seasons, the switch on, no
+trades, a build with #134): per man with a deal .0034 / .0070 / .0143 / .0239 / .0235 (REAL .0022 /
+.0055 / .0151 / .0198 / .0237). The long grade: 4 tune seeds × 20 seasons, the s14 set with
+`--money-rules` on main c7a293b (trades and early classes on), without and with the switch (aggregates
+in the project files, `design/aging-redesign/ab9/joint/`: `base-4s`, `deal-4s`, `deal-compare.txt`):
+
+| Without the switch → with it (REAL) | 31-32 | 33 and over |
+|---|---|---|
+| Own choice while signed, a year | .038 → .022 (.023) | .052 → .024 (.029) |
+| Own choice with a deal for the coming season, over every final-week man | .016 → .011 (.023) | .019 → .008 (.029) |
+| Starters gone | .191 → .165 (.116) | .246 → .216 (.212) |
+| Back on a 53 within two years | .624 → .648 (.741) | .596 → .618 (.724) |
+| Signed again within two years (deals of 1.5% of the cap or more) | .798 → .844 (.710) | .707 → .713 (.580) |
+
+The GATE holds at 14 of 25 either way (one row moves, the ten-season career family, from FAIL to not
+resolvable). "Own choice while signed" lands at the real list at 31-32 and below it at 33 and over,
+lower than the replay expected on today's main with trades. Own-choice retirements fall from 31.1 to
+23.9 a season among signed men and from 22.5 to 18.7 among men without a deal that day (free agents,
+and the let-go stop, whose own rule the switch leaves alone). The share of men 31 and over rises from
+.090 to .092 (REAL .101), 34 and over from .017 to .019 (.029). Retirement dead money a team-season,
+league years 2027-44, falls from 0.79% of the cap to 0.65% (REAL 0.43%, ESTIMATED); team-seasons with 6%
+or more, from 88 to 74 of 2,304 (REAL 1 of 128); the largest, from 42.6% to 25.0%. The cost: more men of
+31-32 sign again (about three seed errors), since fewer free agents retire. The undrafted share (.192 →
+.189, REAL .257) and the win spread (2.47 → 2.40, REAL 2.75) move by less than one and a half seed
+errors.
+
+**What it does not do.** About two thirds of our retirements from deals of 2% of the cap or more follow
+a long injury that season (4.2 of 6.5 a league year, MEASURED). Real injured men on such deals retire
+more too (29 and over, on injured reserve at the last regular week: about 4%, 3 of 78, against 1.4%, 6
+of 416, on the 53; COUNTED), but ours lean on it harder. Fitting the long-injury term and the hurt push
+(§12.16) to the real rate for injured men by deal size is the next lever, not built.
+
+**The switch.** `PlayersConfig.dealRates` (franchise `players/steps.ts`), which needs
+`retirement: "choice"` (it throws otherwise) and is recorded in `PlayerMemory.switches` only when on,
+after `hurtRetire`. Calibration takes `--deal-rates` on `season`, `career-check` and `player-checks`
+(refused without `--retirement choice` or `--ability-rules`); the rules are named `…-deal`. Off, every
+output is main's (tested: franchise `players.dealRates.test.ts`, calibration `agingFlags.test.ts`).
+
 ## Conjoined mechanisms
 
 Development and injuries are separate mechanisms that both change who plays and how well. Each has

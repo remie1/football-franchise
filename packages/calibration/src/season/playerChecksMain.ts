@@ -153,7 +153,7 @@ if (standIn === undefined) {
 }
 if (agingName !== undefined) {
   say();
-  const { injuryRisk, durabilityPerPoint, keepInjuryRecord, retirement, freeAgentsRetire, letGoStop, hurtRetire, ...agingPart } = aging;
+  const { injuryRisk, durabilityPerPoint, keepInjuryRecord, retirement, freeAgentsRetire, letGoStop, hurtRetire, dealRates, ...agingPart } = aging;
   const agingPartName = agingLabel(agingPart);
   if (agingPartName !== undefined) {
     say(`The arms with development on (\`development\`, \`both\`) age the players by ability group, not by position (ADR-087 §12; \`${agingPartName}\`, ` +
@@ -181,6 +181,7 @@ if (agingName !== undefined) {
       "(ADR-087 §12.4; `--retirement choice`)" + (freeAgentsRetire === true ? ", and a man with no deal ahead weighs it more (§12.14; `--free-agents-retire`)" : "") +
       (letGoStop === true ? ", and a man whose own team let him go may stop (§12.15; `--let-go-stop`)" : "") +
       (hurtRetire === true ? ", and a player 29 or older hurt this season is more likely to retire, a healthy one less (§12.16; `--hurt-retire`)" : "") +
+      (dealRates === true ? ", with the age table fitted per man with a deal for the coming season (§12.19; `--deal-rates`)" : "") +
       "; the `off` arm is as in a default run.");
   }
 }

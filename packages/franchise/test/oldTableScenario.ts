@@ -12,6 +12,8 @@ import type { PlayerWeek } from "../src/players/types.js";
 // carry entry and its event lines taken off (an event left with no change and no body entry goes). Before
 // Pocket Feel nothing is taken off. The sha256 of that string was recorded at 332f407, F1's local commit, and is the same at the pushed d72eea4 (see the tests that
 // pin it), so a new rating that moved another rating's draw, or any other number, changes the hash.
+// ADR-102 P1 takes off its three ratings (footballIdentity, bodyControl, leadership) the same way, so the
+// hash recorded before Pocket Feel still holds with all four ratings in the tree.
 // This file touches only the code both trees share; keep it identical in both.
 
 const RULES = DEFAULT_LEAGUE_RULES;
@@ -21,7 +23,7 @@ const BYE_WEEK = 9;
 const STARTER_SNAPS = 65;
 const OFFSEASON: ReadonlySet<CalendarPhase> = new Set(["OFF_EVAL", "OFF_RESET_FA", "OFF_DRAFT", "OFF_ROOKIES_OTAS", "OFF_SUMMER"]);
 const ACTIVE = Object.values(ATTRIBUTE_REGISTRY_V1.attributes).filter((d) => d.status === "active").map((d) => String(d.id));
-const GONE = "pocketFeel";
+const GONE: ReadonlySet<string> = new Set(["pocketFeel", "footballIdentity", "bodyControl", "leadership"]);
 
 /** A rating that differs by id (so a wrong draw shows up in many places), the same in both trees. */
 const ratingOf = (attr: string): number => 40 + ([...attr].reduce((s, c) => s * 31 + c.charCodeAt(0), 7) % 41);
@@ -66,11 +68,11 @@ function weekOf(m: Man, phase: CalendarPhase, week: number): PlayerWeek | undefi
   return { withTeam: true, practiced: 1, playShare: share, snaps: share * STARTER_SNAPS, contests: [] };
 }
 
-const sorted = <T>(o: Record<string, T>): [string, T][] => Object.entries(o).filter(([k]) => k !== GONE).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+const sorted = <T>(o: Record<string, T>): [string, T][] => Object.entries(o).filter(([k]) => !GONE.has(k)).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 
 function stripEvent(e: FranchiseEvent): FranchiseEvent | null {
   if (e.type !== "RATINGS_CHANGED") return e;
-  const changes = e.payload.changes.filter((c) => String(c.attr) !== GONE);
+  const changes = e.payload.changes.filter((c) => !GONE.has(String(c.attr)));
   if (changes.length === 0 && (e.payload.body === undefined || e.payload.body.length === 0)) return null;
   return { ...e, payload: { ...e.payload, changes } };
 }

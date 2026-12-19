@@ -8,6 +8,7 @@
  * Constants are CHOSEN (provenance NONE).
  */
 import { compareStamps, createRng, type CalendarStamp, type PlayerContract, type PlayerState } from "@ff/contracts";
+import { readSheet } from "../players/sheet.js";
 import { newPayOf } from "./value.js";
 
 export type NegotiationNeed = "money" | "winning" | "playingTime" | "loyalty" | "contractStructure";
@@ -16,11 +17,15 @@ const NEEDS: readonly NegotiationNeed[] = ["money", "winning", "playingTime", "l
 /** The most an offer's non-money side can move its worth, up or down (0.25 = 25%). */
 export const NON_MONEY_REACH = 0.25;
 
-/** A player's weights over what he wants, summing to 1. */
-export function needWeights(p: PlayerState): Record<NegotiationNeed, number> {
+/**
+ * A player's weights over what he wants, summing to 1. His own needs are read only with the personality
+ * switch on (ADR-102 step 2, `readSheet`); off, every man has the same weights before his age's.
+ */
+export function needWeights(p: PlayerState, personality = false): Record<NegotiationNeed, number> {
   const raw: Record<NegotiationNeed, number> = { money: 1, winning: 1, playingTime: 1, loyalty: 0.6, contractStructure: 0.6 };
+  const needs = readSheet(p, personality).needs;
   for (const k of NEEDS) {
-    const w = p.personality.needs[k];
+    const w = needs[k];
     if (w !== undefined) raw[k] = w;
   }
   const age = p.bio.age;
@@ -43,9 +48,9 @@ export interface OfferTerms {
   ownTeam: boolean;
 }
 
-/** An offer's worth to him, in units of his asking price (1 = exactly what he asked for). */
-export function offerWorth(p: PlayerState, offer: OfferTerms, ask: number): number {
-  const w = needWeights(p);
+/** An offer's worth to him, in units of his asking price (1 = exactly what he asked for). `personality` as in `needWeights`. */
+export function offerWorth(p: PlayerState, offer: OfferTerms, ask: number, personality = false): number {
+  const w = needWeights(p, personality);
   const tilt = w.winning * (offer.winShare - 0.5) * 2
     + w.playingTime * (offer.starts ? 1 : -0.5)
     + w.loyalty * (offer.ownTeam ? 1 : 0)
@@ -63,12 +68,13 @@ export const BARGAIN_WEEKLY = 0.97;
 /** How far an agent's optimism moves an ask (1 SD), times the weight he puts on money. */
 export const AGENT_SPREAD = 0.15;
 
-/** His asking price: his value, his agent's optimism, the window. Never below `floor`. */
+/** His asking price: his value, his agent's optimism, the window. Never below `floor`. `personality` as in `needWeights`. */
 export function askingPrice(
   p: PlayerState, value: number, window: MarketWindow, weeksIntoBargain: number, floor: number, seed: string, season: number,
+  personality = false,
 ): number {
   const rng = createRng(seed, `ask/${season}/${String(p.bio.id)}`);
-  const optimism = 1 + AGENT_SPREAD * needWeights(p).money * (2 * rng.next() - 1);
+  const optimism = 1 + AGENT_SPREAD * needWeights(p, personality).money * (2 * rng.next() - 1);
   const fall = window === "BARGAIN" ? BARGAIN_WEEKLY ** Math.max(0, weeksIntoBargain) : 1;
   return Math.max(floor, Math.round(value * optimism * WINDOW_ASK[window] * fall / 1000) * 1000);
 }

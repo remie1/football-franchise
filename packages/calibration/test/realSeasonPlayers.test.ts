@@ -15,14 +15,21 @@ import { isTruthLayerEvent, type CalendarStamp, type GameParticipation } from "@
 import { buildLeague, buildStaff } from "@ff/franchise";
 import { peopleResolver, reservePool, runRealSeason } from "../src/season/realSeason.js";
 import { buildGeneratedLeague } from "../src/season/generatedLeague.js";
-import { forSwitches, readStandInFile } from "../src/season/standInLeague.js";
+import { forSwitches, readStandInFile, rolledVolatility } from "../src/season/standInLeague.js";
+import { withoutPersonality } from "./personalityStrip.js";
 
 /** The committed stand-in league, with its growth records (ADR-087 §2.5), named rather than "the newest". */
 const STANDIN_FILE = join(__dirname, "..", "..", "attributes", "leagues", "standin-2026-10-23.json");
 
-/** The stand-in file's players with the records off, by sha256 of their JSON (ADR-089 P19: re-recorded when A2 gave the file Pocket Feel). */
-const PLAYERS_BEFORE_RECORDS_SHA256 = "49dec08290c8a3e35bb78505a9acb12d152541e4ae72155514b2b728e3b73bbb";
-/** The value before A2, which stripping `pocketFeel` must give back. */
+/**
+ * The stand-in file's players with the records off, by sha256 of their JSON (ADR-089 P19: re-recorded when A2
+ * gave the file Pocket Feel; ADR-102 step 2: again when every man gained the three personality ratings and his
+ * rolled sheet, read with personality off, so each leaned man has his rolled volatility).
+ */
+const PLAYERS_BEFORE_RECORDS_SHA256 = "ba1c708360c1d24e32dcf9b4f0f631fda7423a2f17ffe6bf8a6d1c6e826c29e7";
+/** The value before ADR-102 step 2, which taking the ratings and the sheets off must give back. */
+const P19_PLAYERS_BEFORE_RECORDS_SHA256 = "49dec08290c8a3e35bb78505a9acb12d152541e4ae72155514b2b728e3b73bbb";
+/** The value before A2, which then stripping `pocketFeel` must give back. */
 const OLD_PLAYERS_BEFORE_RECORDS_SHA256 = "b080396cca79b579bc1a4e1d0547c046f89d14f4e9256c9095a9dbcd09844450";
 
 const seed = "players-real-test";
@@ -93,12 +100,16 @@ describe("a real-sim season with the players' switches on", () => {
   it("refuses growth on a stand-in league file without growth records, and plays one that has them, the same for the same seed", () => {
     const file = readStandInFile(readFileSync(STANDIN_FILE, "utf8"));
     // The file as it was before `standin-development`: no records on anyone (commit e23bf69's players, by their JSON's sha256).
-    const old = { ...file, league: { ...file.league, players: file.league.players.map((p) => forSwitches(p, undefined)) } };
+    const rolled = rolledVolatility(file);
+    const old = { ...file, league: { ...file.league, players: file.league.players.map((p) => forSwitches(p, undefined, rolled.get(String(p.bio.id)))) } };
     const oldJson = JSON.stringify(old.league.players, (_k, v) => (v instanceof Set ? [...v] : v));
     const sha = (t: string) => createHash("sha256").update(t).digest("hex");
     expect(sha(oldJson)).toBe(PLAYERS_BEFORE_RECORDS_SHA256);
-    // ADR-089 P19 (A2): with `pocketFeel` taken off every player's ratings, the old value (commit e23bf69's players).
-    const stripped = old.league.players.map((p) => { const { pocketFeel: _f, ...values } = p.attributes.values; return { ...p, attributes: { ...p.attributes, values } }; });
+    // ADR-102 step 2: with the three ratings and the sheets taken off, the P19 value.
+    const p19 = withoutPersonality(old.league.players);
+    expect(sha(JSON.stringify(p19, (_k, v) => (v instanceof Set ? [...v] : v)))).toBe(P19_PLAYERS_BEFORE_RECORDS_SHA256);
+    // ADR-089 P19 (A2): with `pocketFeel` taken off every player's ratings too, the old value (commit e23bf69's players).
+    const stripped = p19.map((p) => { const { pocketFeel: _f, ...values } = p.attributes.values; return { ...p, attributes: { ...p.attributes, values } }; });
     expect(sha(JSON.stringify(stripped, (_k, v) => (v instanceof Set ? [...v] : v)))).toBe(OLD_PLAYERS_BEFORE_RECORDS_SHA256);
     const growth = { development: true } as const;
     expect(() => runRealSeason({ seed, players: growth, rosters: "standin", standIn: old })).toThrow(/no growth records; run standin-development/);

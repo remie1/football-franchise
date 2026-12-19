@@ -51,8 +51,8 @@ export const GROUP_MEMBERS: Readonly<Record<RatingGroup, readonly string[]>> = {
     "awareness", "reaction", "decisionMaking", "pocketPatience", "poise",
     "playRecognition", "instincts", "vision", "patience", "footballIQ", "gapDiscipline", "pocketFeel",
   ],
-  /** Personality: they wait for Spec #14 and never move here. */
-  FIXED: ["volatility", "discipline"],
+  /** Personality (Spec #14; ADR-102 adds the last three): never moved here. */
+  FIXED: ["volatility", "discipline", "footballIdentity", "bodyControl", "leadership"],
 };
 
 /** Each rating's group (§2.3), read from `GROUP_MEMBERS`. */
