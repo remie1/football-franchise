@@ -29,7 +29,7 @@ import {
 } from "@ff/contracts";
 import { gmEvaluation, gmOf, type AheadView } from "../cap/ahead.js";
 import { teamGrade, adjustedCap, type CapForSeason } from "../cap/leagueYear.js";
-import { capNumber, proration, teamCapTotal, transactionYear } from "../cap/money.js";
+import { capNumber, guaranteedOf, proration, teamCapTotal, transactionYear } from "../cap/money.js";
 import { marketCurves, valuePlayer, type PriceList } from "../cap/value.js";
 import { TAG_GROUP, TOP_51 } from "../cap/rules.js";
 import { helpOf } from "../cap/valueForMoney.js";
@@ -42,7 +42,7 @@ import type { LeaguePeople } from "../season/people.js";
 import { rating } from "../staff/ratings.js";
 import { currentJob } from "../staff/world.js";
 import { winNowLean } from "../winNow/lean.js";
-import { tradePlayer } from "./money.js";
+import { salaryLeft, tradePlayer } from "./money.js";
 import { MIDDLE_HABITS, HABITS, habitsReader, rawNotProducingReader, type GmHabits } from "./habits.js";
 import { futurePickDialOf, gmPickValue, landingSpread, marketValue, pickCurveOf, type GmCurve } from "./pickValue.js";
 import { biasFactor, netSurplus, toPickUnits } from "./playerValue.js";
@@ -109,9 +109,10 @@ export function windowDeals(at: CalendarStamp): number {
 /**
  * Calls made for each real deal (most calls end with no deal). CHOSEN, the step-7 knob: 3 made 47.5
  * trades with a player a year (three seeds, 2026-12-18) and 4 made 61.0 (four seeds), against a real
- * 52.4; 3.5 between.
+ * 52.4; 3.5 between. The follow-up took out the trades where a team paid a pick to move a man and got
+ * nothing back (about 10 a season, none real) and 3.5 made 45.8 (four seeds, two seasons); 4 again.
  */
-export const CALLS_PER_DEAL = 3.5;
+export const CALLS_PER_DEAL = 4;
 /** How a caller is drawn by its stance: sellers and buyers call more. CHOSEN. */
 const CALLER_WEIGHT = { SELL: 2, BUY: 2, HOLD: 1 } as const;
 /** How many men a shopping team weighs, and how many teams it rings about them. CHOSEN. */
@@ -328,6 +329,24 @@ export function valueTo(side: Side, p: PlayerState, c: Ctx, own: boolean): numbe
   return toPickUnits(dollars, c.cap);
 }
 
+/**
+ * Step 7 follow-up: what moving a man by trade saves his team over cutting him, in pick units: the pay a
+ * cut would still owe that his new team carries instead, his guaranteed salary, and in the season the
+ * rest of this season's pay (ADR-085 §2: a cut in the season costs the whole season). His bonus shares
+ * stay behind either way. A holder pays picks to move a man only up to it (`negotiate`), since past it
+ * a cut costs him less: before, our teams paid a pick to move a man 9.3 times a season and got nothing
+ * back, most of them men on the minimum with nothing guaranteed; real teams never did (2016-25).
+ */
+export function savingOverCut(contract: PlayerContract, c: Pick<Ctx, "at" | "rules" | "cap">): number {
+  const year = transactionYear(c.at);
+  const inSeason = c.at.phase === "REGULAR_SEASON" || c.at.phase === "PLAYOFFS";
+  const dollars = contract.years.reduce((s, y) => {
+    if (y.season < year || y.voidYear) return s;
+    return s + (y.season === year && inSeason ? y.baseSalary * salaryLeft(c.at, c.rules) : guaranteedOf(y));
+  }, 0);
+  return toPickUnits(dollars, c.cap);
+}
+
 /** What trading him away costs the holder beyond his value: later years' bonus shares pulled forward. CHOSEN as a year's markdown. */
 export function accelerationCost(contract: PlayerContract, c: Ctx): number {
   const year = transactionYear(c.at);
@@ -420,6 +439,8 @@ export function streetAlternative(side: Side, position: Position, c: Ctx): numbe
 
 interface Package {
   picks: DraftPick[];
+  /** Step 7: a later pick the receiver sends back, to even out a price the payer's pick overshoots. */
+  back?: DraftPick;
   men?: PlayerState[];
   payerCost: number;
   receiverWorth: number;
@@ -435,13 +456,41 @@ interface Package {
 interface SwapMan { man: PlayerState; cost: number; worth: number }
 
 /**
+ * Step 7: may `back` be sent back to even out `pick`? A pick of the same draft in a later round, or of
+ * the next draft in the same round or later: real picks sent back in a trade with a player are the
+ * small change of the deal, close to the pick they even out (2016-25). CHOSEN as the reach.
+ */
+const evensOut = (back: DraftPick, pick: DraftPick): boolean =>
+  (back.draft === pick.draft && back.round > pick.round) || (back.draft === pick.draft + 1 && back.round >= pick.round);
+
+/**
  * Every package of one or two of the payer's picks, priced by both sides; with `swaps` (step 7), also
- * each of those men alone or with one pick (a player swap: each side sends a man).
+ * each of those men alone or with one pick (a player swap: each side sends a man). Step 7: a one-pick
+ * package may also carry a later pick of the receiver's sent back (`evensOut`), the small change of the
+ * deal: in each draft, the pick of those the receiver values least. Real trades of one man with picks,
+ * 2016-25: 26.4 a season sent every pick to his old team and 17.6 sent picks both ways; of the 122 with
+ * one pick each way, the pick sent back was a seventh-rounder 91 times and a sixth 17, and the pick it
+ * evened out a sixth 63 times, a fifth 25 and a fourth 12, from the same draft 103 times. With any of
+ * the receiver's picks as the change, ours evened out firsts with seconds (2026-12-18). CHOSEN as the
+ * rule that keeps the change small; the same draft's change alone, when it held one, made fewer deals
+ * send a pick back (7.0 a season against 8.9) and sent 66% from the same draft against 46%.
  */
 function packages(payer: Side, receiver: Side, c: Ctx, swaps: readonly SwapMan[] = []): Package[] {
-  const held = heldPicks(payer.team.id, c.people, c.drafts, c.rules.draft?.rounds ?? 7);
+  const rounds = c.rules.draft?.rounds ?? 7;
+  const held = heldPicks(payer.team.id, c.people, c.drafts, rounds);
   const priced = held.map((pick) => ({ pick, cost: pickWorth(payer, pick, c), worth: pickTaken(receiver, pick, c), open: publicWorth(pick, c), appeal: publicTaken(pick, c) }));
   const out: Package[] = priced.map((x) => ({ picks: [x.pick], payerCost: x.cost, receiverWorth: x.worth, open: x.open, appeal: x.appeal }));
+  const backs = heldPicks(receiver.team.id, c.people, c.drafts, rounds)
+    .map((pick) => ({ pick, gets: pickTaken(payer, pick, c), gives: pickWorth(receiver, pick, c), open: publicWorth(pick, c), appeal: publicTaken(pick, c) }));
+  for (const x of priced) {
+    // The change: of the receiver's picks that may even this one out, the one it values least in each
+    // draft, most often its last-rounder.
+    for (const draft of [x.pick.draft, x.pick.draft + 1]) {
+      const b = backs.filter((y) => y.pick.draft === draft && evensOut(y.pick, x.pick))
+        .reduce<(typeof backs)[number] | undefined>((m, y) => (!m || y.gives < m.gives ? y : m), undefined);
+      if (b) out.push({ picks: [x.pick], back: b.pick, payerCost: x.cost - b.gets, receiverWorth: x.worth - b.gives, open: x.open - b.open, appeal: x.appeal - b.appeal });
+    }
+  }
   if (MOST_PICKS >= 2) {
     for (let i = 0; i < priced.length; i++) {
       for (let j = i + 1; j < priced.length; j++) {
@@ -497,15 +546,16 @@ interface Talk {
   direction: TradeDirection;
 }
 
-/** The pieces of a deal: the man to the buyer, the payer's men (a swap) and picks to the receiver. */
+/** The pieces of a deal: the man to the buyer, the payer's men (a swap) and picks to the receiver, and a pick sent back. */
 function piecesOf(t: Talk, pkg: Package, payer: Side, receiver: Side): TradePiece[] {
+  const pick = (p: DraftPick, from: Side, to: Side): TradePiece => ({
+    kind: "PICK", draft: p.draft, round: p.round, originalTeam: p.originalTeam, pickKind: p.kind, from: from.team.id, to: to.team.id,
+  });
   return [
     { kind: "PLAYER", player: t.player.bio.id, from: t.holder.team.id, to: t.buyer.team.id },
     ...(pkg.men ?? []).map((m): TradePiece => ({ kind: "PLAYER", player: m.bio.id, from: payer.team.id, to: receiver.team.id })),
-    ...pkg.picks.map((p): TradePiece => ({
-      kind: "PICK", draft: p.draft, round: p.round, originalTeam: p.originalTeam, pickKind: p.kind,
-      from: payer.team.id, to: receiver.team.id,
-    })),
+    ...pkg.picks.map((p) => pick(p, payer, receiver)),
+    ...(pkg.back ? [pick(pkg.back, receiver, payer)] : []),
   ];
 }
 
@@ -527,7 +577,7 @@ function reasonsFor(t: Talk, by: Side, counter: boolean, payerIsHolder: boolean)
  */
 function openingOffer(all: readonly Package[], c: Ctx): Package | undefined {
   const next = c.drafts[0]!;
-  return all.find((p) => !p.men && p.picks.length === 1 && p.picks[0]!.draft === next) ?? all[0];
+  return all.find((p) => !p.men && !p.back && p.picks.length === 1 && p.picks[0]!.draft === next) ?? all[0];
 }
 
 /**
@@ -538,12 +588,16 @@ function negotiate(t: Talk, c: Ctx, events: FranchiseEvent[]): { pkg: Package; p
   const payerIsHolder = t.want < 0 && t.keep < t.want;
   const payer = payerIsHolder ? t.holder : t.buyer;
   const receiver = payerIsHolder ? t.buyer : t.holder;
-  const limit = payerIsHolder ? -t.keep : t.want;
+  // A holder pays to move his man only up to what cutting him would cost (`savingOverCut`; step 7 follow-up).
+  const limit = payerIsHolder ? Math.min(-t.keep, savingOverCut(t.contract, c)) : t.want;
   const need = Math.max(leastAsk(receiver, c), payerIsHolder ? -t.want : t.keep);
   if (limit < need) return undefined;
   // A buying payer may send a man back in place of picks (step 7's player swaps).
   const swaps = payer === t.buyer ? swapMen(t, c) : [];
-  const all = packages(payer, receiver, c, swaps).filter((p) => p.payerCost <= limit * 1.5 || p.receiverWorth <= need * 1.5);
+  // Every trade sends something each way (real trades of 2016-25: 851 of 853, the other two draft-day
+  // rows the data keeps with one side missing): a team paid to take a man sends a pick back.
+  const all = packages(payer, receiver, c, swaps)
+    .filter((p) => (!payerIsHolder || p.back !== undefined) && (p.payerCost <= limit * 1.5 || p.receiverWorth <= need * 1.5));
   if (all.length === 0) return undefined;
   let turn: Side = t.caller;
   for (let k = 0; k < ROUNDS; k++) {

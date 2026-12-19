@@ -1,14 +1,15 @@
 import { describe, it, expect } from "vitest";
 import {
-  createRng, playerId, teamId,
-  type CalendarStamp, type FranchiseEvent, type PlayerContract, type PlayerState, type Position, type TeamId, type TeamStance,
+  createRng, DEFAULT_LEAGUE_RULES, playerId, teamId,
+  type CalendarStamp, type FranchiseEvent, type PlayerContract, type PlayerState, type Position, type TeamId, type TeamStance, type TradePiece,
 } from "@ff/contracts";
 import {
-  buildLeague, runSeason, veteranContract, minimumSalary, capForecast, teamCapTotal, liveIn,
+  buildLeague, runSeason, veteranContract, minimumSalary, capForecast, teamCapTotal, liveIn, toPickUnits,
   windowDeals, heldPicks, physicalRead, PHASE_WEEKS, tradePlayer, releasePlayer, transactionYear, isTop51Window,
   type GameResolver, type LeaguePeople,
 } from "../src/index.js";
 import { WANTED, type Rate } from "../src/draft/board.js";
+import { savingOverCut } from "../src/trades/market.js";
 
 // ADR-095 step 5a: the computer teams' trade market, on a small made-up league with one rating, `ovr`.
 function player(id: string, position: Position, ovr: number, age: number, cs: number, team?: TeamId): PlayerState {
@@ -260,6 +261,59 @@ describe("player swaps (step 7)", () => {
         expect(read?.payload.result).not.toBe("FAIL");
       }
     }
+  });
+});
+
+describe("picks sent back (step 7)", () => {
+  // Real trades of one man with picks, 2016-25: 17.6 a season had picks going the other way too. The team
+  // that receives picks may send a later one back to even out the price; three seeds pooled.
+  const deals = ["a", "c", "d"].flatMap((seed) => run(seed).events.map((e) => e.event)).filter((e): e is Extract<FranchiseEvent, { type: "TRADE_EXECUTED" }> => {
+    if (e.type !== "TRADE_EXECUTED") return false;
+    const pieces = e.payload.pieces ?? [];
+    const men = pieces.filter((p) => p.kind === "PLAYER");
+    const picks = pieces.filter((p) => p.kind === "PICK");
+    return men.length === 1 && new Set(picks.map((p) => p.to)).size === 2;
+  });
+  it("happen, each pick sent back later than the pick it evens out: the same draft's later round, or the next draft's", () => {
+    expect(deals.length).toBeGreaterThan(0);
+    for (const e of deals) {
+      // One pick paid one way, one pick sent back the other, later than the one it evens out.
+      const picks = e.payload.pieces!.filter((p): p is Extract<TradePiece, { kind: "PICK" }> => p.kind === "PICK");
+      expect(picks).toHaveLength(2);
+      const [a, b] = picks as [Extract<TradePiece, { kind: "PICK" }>, Extract<TradePiece, { kind: "PICK" }>];
+      const evens = (y: typeof a, x: typeof a) => (y.draft === x.draft && y.round > x.round) || (y.draft === x.draft + 1 && y.round >= x.round);
+      expect(evens(b, a) || evens(a, b)).toBe(true);
+    }
+  });
+  it("every deal sends something each way: a team paid to take a man sends a pick back (follow-up)", () => {
+    // Real trades of 2016-25: 851 of 853 sent something each way, the other two draft-day rows kept with
+    // one side missing. Before, ours paid a pick to move a man 9.3 times a season and got nothing back.
+    const all = ["a", "c", "d"].flatMap((seed) => run(seed).events.map((e) => e.event))
+      .filter((e): e is Extract<FranchiseEvent, { type: "TRADE_EXECUTED" }> => e.type === "TRADE_EXECUTED");
+    expect(all.length).toBeGreaterThan(0);
+    for (const e of all) expect(new Set((e.payload.pieces ?? []).map((p) => p.from)).size).toBe(2);
+  });
+});
+
+describe("what moving a man saves his team over cutting him (step 7 follow-up)", () => {
+  const capNow = cap(2026);
+  const at = (phase: CalendarStamp["phase"], week = 1): CalendarStamp => ({ season: 2026, phase, week, day: 1 });
+  const deal = (guaranteedYears: number) => veteranContract({
+    player: playerId("cut-1"), team: teamId("T01"), season: 2026, signedAt: signed, apy: 2_000_000, years: 2, bonusShare: 0.2,
+    guaranteedYears, minimum: (i) => minimumSalary(2026 + i, 4 + i, cap),
+  });
+  const ctx = (when: CalendarStamp) => ({ at: when, rules: DEFAULT_LEAGUE_RULES, cap: capNow });
+  it("is nothing for a man with no salary guaranteed before the season: a cut costs his team no more", () => {
+    expect(savingOverCut(deal(0), ctx(at("TRAINING_CAMP")))).toBe(0);
+  });
+  it("is his guaranteed salary before the season, and the rest of this season's pay in it (a cut costs the whole season)", () => {
+    const k = deal(1);
+    const base = k.years[0]!.baseSalary;
+    expect(savingOverCut(k, ctx(at("TRAINING_CAMP")))).toBeCloseTo(toPickUnits(base, capNow), 12);
+    // Week 10 of 18: nine weekly cheques left.
+    expect(savingOverCut(k, ctx(at("REGULAR_SEASON", 10)))).toBeCloseTo(toPickUnits(base * 9 / 18, capNow), 12);
+    // His bonus shares stay with his team either way, so they are no saving.
+    expect(savingOverCut(deal(0), ctx(at("REGULAR_SEASON", 10)))).toBeCloseTo(toPickUnits(deal(0).years[0]!.baseSalary * 9 / 18, capNow), 12);
   });
 });
 
