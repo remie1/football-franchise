@@ -97,6 +97,53 @@ describe("a real-sim season with the players' switches on", () => {
     expect(() => runRealSeason({ seed, season, players, rosters: "flat" })).toThrow(/need squads/);
   });
 
+  describe("with personality on (ADR-102 step 3)", () => {
+    const withPersonality = { ...players, personality: true } as const;
+    const on = runRealSeason({ seed, season, players: withPersonality, staff, stopAfter: week(2), officiating: { kind: "NEW" } });
+    const listTraits = (_k: string, v: unknown): unknown => (v instanceof Set ? [...v] : v);
+
+    it("reads every team's room each week and moves moods, the games and every other part of the players the same", () => {
+      expect(on.run.events.filter((e) => e.event.type === "LOCKER_ROOM_READ")).toHaveLength(2 * 32);
+      expect(straight.run.events.some((e) => e.event.type === "LOCKER_ROOM_READ")).toBe(false);
+      expect(on.run.events.some((e) => e.event.type === "MORALE_CHANGED" && !/^[A-Z_]+$/.test(e.event.payload.reason))).toBe(true);
+      // Mood never touches play (§5): the same games.
+      expect(JSON.stringify(on.run.state)).toBe(JSON.stringify(straight.run.state));
+      const calm = (r: typeof on) => JSON.stringify(r.run.people!.players.map((p) => ({ ...p, condition: { ...p.condition, morale: 0 } })), listTraits);
+      expect(calm(on)).toBe(calm(straight));
+      expect(on.run.people!.playerMemory!.personality).toBeDefined();
+      expect(straight.run.people!.playerMemory!.personality).toBeUndefined();
+    });
+
+    it("carried on from week 1 with the people and the steps' events gives the straight run", () => {
+      const first = runRealSeason({ seed, season, players: withPersonality, staff, stopAfter: week(1), officiating: { kind: "NEW" } });
+      const second = runRealSeason({
+        seed, season, players: withPersonality, staff, stopAfter: week(2), resumeFrom: first.run.state,
+        resume: { people: first.run.people!, events: first.run.stepEvents!.map((e) => e.envelope), through: first.run.calendar },
+        officiating: { kind: "STANDING", crews: first.run.officiating!.crews, assignments: first.run.officiating!.assignments },
+      });
+      expect(JSON.stringify(second.run.events)).toBe(JSON.stringify(on.run.events));
+      expect(JSON.stringify(second.run.people, listTraits)).toBe(JSON.stringify(on.run.people, listTraits));
+    });
+
+    it("refuses personality without the players' switches", () => {
+      expect(() => runRealSeason({ seed, season, players: { personality: true } })).toThrow(/personality needs the players' switches/);
+    });
+
+    it("plays the stand-ins' leaned volatility (the loader's own switch; off, their rolled one: standInDevelopment.test.ts)", () => {
+      const file = readStandInFile(readFileSync(STANDIN_FILE, "utf8"));
+      const rolled = rolledVolatility(file);
+      const stopAfter: CalendarStamp = { season: file.season, phase: "REGULAR_SEASON", week: 1, day: 7 };
+      const leaned = runRealSeason({ seed, players: withPersonality, rosters: "standin", standIn: file, stopAfter });
+      const volatility = (r: typeof leaned) => new Map(r.rated!.league.players.map((p) => [String(p.bio.id), p.attributes.values["volatility"]]));
+      const onValues = volatility(leaned);
+      const filed = new Map(file.league.players.map((p) => [String(p.bio.id), p.attributes.values["volatility"]]));
+      const differ = [...rolled].filter(([id, before]) => filed.get(id) !== before);
+      expect(differ.length).toBe(rolled.size);
+      for (const [id] of differ) expect(onValues.get(id), id).toBe(filed.get(id));
+      expect(leaned.run.events.some((e) => e.event.type === "LOCKER_ROOM_READ")).toBe(true);
+    }, 600_000);
+  });
+
   it("refuses growth on a stand-in league file without growth records, and plays one that has them, the same for the same seed", () => {
     const file = readStandInFile(readFileSync(STANDIN_FILE, "utf8"));
     // The file as it was before `standin-development`: no records on anyone (commit e23bf69's players, by their JSON's sha256).
