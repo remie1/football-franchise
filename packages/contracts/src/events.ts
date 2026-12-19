@@ -216,14 +216,16 @@ export type CheckKind =
    * the snap for each threat then on the list; for one created later, on the tick of the line
    * battle that creates him; and at the top of each later half-second tick while he is live,
    * unregistered and not yet arrived. At most one look a rusher a tick, and none on or after the
-   * tick he arrives; a man still in his block gets none, and under shape S (the sudden break) a
+   * tick he arrives; a man still in his block gets none (except under rules that carry pressure by
+   * distance, P28b), and under shape S (the sudden break) a
    * bull rusher (PUSH) is registered EARLY with no look from the push window's first report; under
    * shape L (the gradual clock) a bull rusher is looked for like any other rusher. `actors` are the
    * quarterback, then the rusher. `roll` is his d100 plus his awareness, the Pocket Awareness
    * trait, the direction the rusher comes from (FRONT, SIDE or BEHIND) and how little time the
    * rusher has left, each term set by the dials of the rules `PLAY_START` names; `target` is the
    * league's one sight target, also named there; `margin` is `roll.total` minus `target`;
-   * `testsAttrs` [awareness]; no `opposedRoll` and no `rollRef`; `tier` is the ladder's tier of
+   * `testsAttrs` [awareness], or [awareness, pocketFeel] on a look that carries the cone's term
+   * (P28a); no `opposedRoll` and no `rollRef`; `tier` is the ladder's tier of
    * `margin`, and `band`, not `tier`, decides (ADR-011). A look registers him at a margin of 0 or
    * more: `band` EARLY when it does with more than half a second left, LATE with half a second or
    * less, and MISSED when it does not. A man not registered before contact (by a look or, for a
@@ -242,7 +244,7 @@ export type CheckKind =
    * one created later, on the tick that creates it (here a record that replaces his live threat is
    * not a creation, nor is a threat the clock retires as it is created). No roll comes at the top
    * of a later tick; as with a look, none comes on or after the tick he arrives, and a man still in
-   * his block gets none. Under shape S, when a bull rusher's threat is on the list at the snap or
+   * his block gets none (except under rules that carry pressure by distance, P28b). Under shape S, when a bull rusher's threat is on the list at the snap or
    * is created, and he is not registered, before the tick he arrives, he is registered EARLY there
    * with no roll and no CHECK, as at his push window's first report; under shape L a bull rusher
    * draws the one roll like any other rusher. `roll` is his d100 plus his awareness, the
@@ -263,6 +265,28 @@ export type CheckKind =
    * (one such roll a tick), even when a `:sense` roll for him came on that tick, with the from term
    * BEHIND, which every later roll for him carries too; that roll decides him as above. So one
    * rusher may have two `pocket_sense` CHECKs on one tick, each on its own label.
+   *
+   * ADR-089 P28a (the distance build): under rules that carry the cone (named by `PLAY_START`), with
+   * sight by looks (the one roll, P13r, carries no cone), a look at an EDGE rusher coming from the
+   * SIDE who is outside where the quarterback is looking carries one more term, the cone's: minus a
+   * penalty set by his pocketFeel through the rules' dial (the free-man dial; for a man in his block,
+   * P28b's blocked-man dial). Where he is looking is the receiver he is on in his progression (the
+   * first in his read order until his first read), placed left, middle or right by that receiver's
+   * snap spot (ADR-090). A rusher's side is his threat's side, or else the side of the ball he lined
+   * up on. A rusher on the other side from a left or right read carries the whole penalty; when the
+   * read is in the middle, each edge carries half of it. An interior rusher, a FRONT look and a
+   * BEHIND look carry none.
+   *
+   * ADR-089 P28b (the distance build): under rules on shape L that carry pressure by distance (named
+   * by `PLAY_START`), a man still in his block is looked for too: at the top of each tick from the
+   * first, while he is unregistered, one look on `.../sight/t<tick>/<rusherId>:felt`, its closeness
+   * term read from the time he is felt at (the time a free man the rules' extra yards farther away
+   * would need, at his top speed, to reach the quarterback's moving place;
+   * `POCKET_PLACES.feltSeconds`) in place of the time left, its from term FRONT for an interior man
+   * and SIDE for an edge man, and, outside the cone, its cone term set by pocketFeel through the
+   * rules' blocked-man dial in place of the free-man dial. `band` is EARLY or LATE by that felt time
+   * (more than half a second, or half a second or less), MISSED when the look does not register him;
+   * no `rollRef`. A man once registered stays registered, his winning the rep included.
    */
   | "pocket_sense"
   /**
@@ -280,6 +304,9 @@ export type CheckKind =
    * SHORT when it is shorter (below 0) and EXACT when it is the truth (0). `testsAttrs`
    * [pocketFeel]; no `target` and no `opposedRoll`. `tier` carries no meaning on a `pocket_feel`
    * CHECK; `band` decides.
+   * Under pressure by distance (P28b), a man registered by a look at him in his block draws his miss
+   * at that look, as every registered man does; his guess is read only once he is a threat. The time
+   * he is felt at in his block is never guessed.
    */
   | "pocket_feel"
   /**
@@ -403,13 +430,52 @@ export type RushThreatState = "TRAVELLING" | "DELAYED" | "RESET" | "ARRIVED";
  * `pocket-1`'s shape S, the `pass_rush_beat` CHECK, ADR-089 P3), the
  * `blitz_recognition` PRESNAP_READ, the `blitz_pickup` CHECK or the `stunt_communication`
  * CHECK respectively. Nothing here is justified by an absence.
+ *
+ * ADR-089 P28c: WON_REP is a won rep, or, approach PUSH on shape L under rules that carry the push,
+ * a man in his block a bull rush drove to the quarterback, whose `rollRef` names that tick's
+ * `pass_rush_tick`.
  */
 export type ThreatOrigin = "WON_REP" | "UNBLOCKED" | "PICKUP_LOST" | "STUNT_LOOPER";
+
+/** ADR-089 P27: ENGAGED, still in his block, just beyond his blocker (the rules' offset, on the far side of the blocker from the quarterback); FREE, running at the quarterback (unblocked, or past his man); ARRIVED, at the quarterback, a man a driven pile reached (approach PUSH) included. A man held after a SHED is ENGAGED. */
+export type PocketPlaceState = "ENGAGED" | "FREE" | "ARRIVED";
+/** ADR-089 P27: one rusher's place on a `POCKET_PLACES` frame. */
+export interface PocketPlace {
+  readonly rusher: PlayerId;
+  readonly state: PocketPlaceState;
+  /** In the snap picture's frame (`snap.ts`): x across from the ball, negative the offense's left; y from the line, positive downfield. Yards. */
+  readonly x: number;
+  readonly y: number;
+  /** His straight line to the quarterback, yards. */
+  readonly distanceYards: number;
+  /**
+   * Under rules that carry pressure by distance (P28b) only, and then both or neither: `feltSeconds`, the seconds
+   * he is felt at (in his block, the time a free man the rules' extra yards farther away would need, at his top
+   * speed, to reach the quarterback's moving place; free, his true time to arrive), never the quarterback's guess;
+   * `felt`, whether a `pocket_sense` look has registered him. Neither is the `pocket_feel` guess (P22).
+   */
+  readonly feltSeconds?: number;
+  readonly felt?: boolean;
+}
+/** ADR-089 P27: the payload of `POCKET_PLACES`. */
+export interface PocketPlacesPayload {
+  /** Seconds from the snap. */
+  readonly seconds: number;
+  /** The quarterback's place, same frame (his y is below 0, behind the line). */
+  readonly qb: { readonly x: number; readonly y: number };
+  /** Every rusher on the card, in card order. */
+  readonly rushers: readonly PocketPlace[];
+}
 
 /**
  * ADR-089 P4: how a rusher got to the quarterback, the approach on ADR-089 §4.0's card. FREE:
  * nobody laid a hand on him. ARC: round the corner. THROUGH: straight through. PUSH: a bull rush,
- * still engaged. BLOCKED: still in his block; never on a `RUSH_THREAT`, whose field excludes it.
+ * still engaged. On shape L under rules that carry the push (ADR-089 P28c), a rusher still in his
+ * block who has come within the rules' arrival distance of the quarterback, his blocker driven back
+ * into the pocket by a POWER rep whose tick margin is above 0, or reached by the quarterback's own
+ * move. He is a threat from that tick; the rep and blocker go on, and a later BLOCKER_RESETS puts
+ * him back in his pile. BLOCKED: still in his block; never on a `RUSH_THREAT`, whose field
+ * excludes it.
  */
 export type RushApproach = "FREE" | "ARC" | "THROUGH" | "PUSH" | "BLOCKED";
 /**
@@ -440,8 +506,16 @@ export type RoutePhase = "JAMMED" | "DEVELOPING" | "OPEN" | "SETTLED" | "DECAYIN
  * ADR-089 P15: `SIDESTEP`, written only under `pocket-1` from `pocket-1.s7`: he tries to make a
  * registered rusher miss ("make him miss", ADR-089 §4.8), once a play. That rusher's
  * `arrival_contest` CHECK on `:dodge` follows this decision on the same tick and decides it.
+ *
+ * ADR-089 P26 (the distance build): `GIVE_GROUND`, written only under `pocket-1` rules that carry
+ * giving ground (named by `PLAY_START`), never `legacy`: a man he has felt, still in his block or
+ * just reached by his driven pile (approach PUSH), is in front of him and the climb is shut, so he
+ * moves straight back a step or two, once a play. Written after the `pocket_movement` CHECK that
+ * chose it, on the same tick, as STEP_UP's is, with no die of its own. `direction` is absent (the
+ * move is straight back; P11 does not apply). The move's size is the rules' dial; his new place is
+ * on the next `POCKET_PLACES` event (P27).
  */
-export type QbDecisionChoice = "THROW" | "HOLD" | "STEP_UP" | "SCRAMBLE" | "THROWAWAY" | "CHECKDOWN" | "SLIDE_POCKET" | "SIDESTEP";
+export type QbDecisionChoice = "THROW" | "HOLD" | "STEP_UP" | "SCRAMBLE" | "THROWAWAY" | "CHECKDOWN" | "SLIDE_POCKET" | "SIDESTEP" | "GIVE_GROUND";
 export type CarryType = "DESIGNED" | "SCRAMBLE";
 
 /** Game-structure vocabulary (ADR-014). Named rather than inline, per ADR-013. */
@@ -604,6 +678,24 @@ export type MatchEvent =
          */
         rollRef?: string;
       } } & MatchEventBase)
+  /**
+   * ADR-089 P27 (the distance build): where the quarterback and every rusher are, written only under `pocket-1`
+   * rules that carry the places (named by `PLAY_START`), never `legacy`: at the snap (`seconds` 0, `tick` 0) and on
+   * each later tick he is in the pocket (none while he scrambles), after the tick's top-of-tick looks and before its
+   * `POCKET_STATUS`. So `felt` is as of that tick's looks, and the frame shows the places before that tick's line
+   * battle and his moves; a move's effect is on the next frame. Every number is the published fact, rounded once
+   * to 0.1 at the write from unrounded places; `distanceYards` is not recomputed from the rounded x and y, and a
+   * reader never rebuilds it. No die: a function of the stream's rolls and the rules' constants (Iron Rule 4).
+   */
+  | ({ type: "POCKET_PLACES"; payload: PocketPlacesPayload } & MatchEventBase)
+  /**
+   * ADR-089 P28b: under rules on shape L that carry pressure by distance (named by `PLAY_START`), the status is the
+   * worst of each live threat by his time to arrive and each man in his block whom the quarterback has registered,
+   * by the time he is felt at: IMMEDIATE on an arrival, COLLAPSING at half a second or less, PRESSURE for a live
+   * threat within the warning (the July rule's horizon, unchanged) and for a man in his block within the rules'
+   * felt horizon, else CLEAN. No pressure counter and no floor from a beaten blocker (a threat the clock
+   * retired at its creation keeps its floor). What `PocketStatus` describes is unchanged.
+   */
   | ({ type: "POCKET_STATUS"; payload: { status: PocketStatus } } & MatchEventBase)
   /**
    * A won rep starts a rusher travelling rather than arriving him (ADR-007).
@@ -648,6 +740,12 @@ export type MatchEvent =
          * speed), which no measurement backs. A free runner the clock did not time keeps today's
          * set time and carries neither. `etaTick` stays the fact; a reader never divides one by
          * the other to rebuild it.
+         * Under rules that carry the places (P27): a free runner's path ends at the quarterback's
+         * moving place where he reaches him, not at the card's drop; a won rep, a beaten late block
+         * and a PUSH arrival (P28c) carry his straight-line run from his place in his block (P27's
+         * ENGAGED place, just beyond his blocker), on the tick he wins or is reached, to the
+         * quarterback's place where he reaches him, and that run over its time, in yards a second;
+         * no nominal pair. `etaTick` stays the fact.
          */
         distanceYards?: number;
         closingSpeed?: number;
@@ -675,6 +773,8 @@ export type MatchEvent =
          * ADR-089 P20: on a caught escape (from `pocket-1.s6`) it is the time, in seconds from the
          * snap, at which the escape's `scramble` CHECK caught him, whether he was a live threat or
          * still in his block; none of the readings above applies.
+         * Under rules that carry the places (P27), every contact's time is the places' arrival, as
+         * `RUSH_THREAT.etaTick` states it.
          */
         contactSeconds: number;
         /** The `arrival_contest` CHECK behind a SHED or a SACK (its `roll.rngLabel`); absent on ARRIVAL and THROWING. */
@@ -695,7 +795,9 @@ export type MatchEvent =
          * block, who gets no look, true when the band of the `pocket_movement` CHECK behind the
          * escape has him checking such men (SOUND every one, RUSHED the men in front of him,
          * PANICKED none; ADR-089 §4.8 as AM-4 restates it); false otherwise. On any other play it
-         * is true, as before ADR-089 step 7.
+         * is true, as before ADR-089 step 7. (P28b: under pressure by distance a look at a man in
+         * his block counts, and a man in his block caught on an escape is seen when such a look
+         * registered him.)
          */
         seen?: boolean;
       } } & MatchEventBase)
@@ -754,7 +856,7 @@ export type MatchEvent =
         testsAttrs: AttrId[];   // exposure channel for perception (Spec #6 §3)
       } } & MatchEventBase)
   | ({ type: "QB_DECISION"; payload: {
-        /** STEP_UP is climbing the pocket (ADR-007) — HOLD means stood in and kept reading. */
+        /** STEP_UP is climbing the pocket (ADR-007); GIVE_GROUND (P26) is moving straight back; HOLD means stood in and kept reading. */
         choice: QbDecisionChoice;
         target?: PlayerId;
         /**
@@ -771,6 +873,7 @@ export type MatchEvent =
          * escape was forced or a clean break-out; from ADR-089 step 7, a slide's decision (P14).
          * Absent on every other decision, on the `SCRAMBLE` of the run at the pursuit deadline
          * (he is already running that way), and under `legacy` and `pocket-1.s1` to `.s5a`.
+         * Absent on a `GIVE_GROUND` (P26).
          */
         direction?: RunSide;
       } } & MatchEventBase)

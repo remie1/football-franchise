@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { attrId } from "../src/ids.js";
-import type { ContactFrom, MatchEvent, PlayerId, QbHitPhase, ResultTier, RollDetail, RunSide, RushApproach, ThrowawayCause } from "../src/index.js";
+import type { ContactFrom, MatchEvent, PlayerId, PocketPlace, PocketPlacesPayload, PocketPlaceState, QbHitPhase, ResultTier, RollDetail, RunSide, RushApproach, ThreatOrigin, ThrowawayCause } from "../src/index.js";
 
 type CheckPayload = Extract<MatchEvent, { type: "CHECK" }>["payload"];
 type ThreatPayload = Extract<MatchEvent, { type: "RUSH_THREAT" }>["payload"];
@@ -325,5 +325,53 @@ describe("ADR-089 P22: the pocket_feel and box_feel CHECKs", () => {
     // @ts-expect-error his feel for the box happens only after the snap
     const box: PresnapPayload = { actor: p, kind: "box_feel", roll: d100, target: 50, tier };
     expect([feel.tier, box.tier]).toEqual([tier, tier]);
+  });
+});
+
+describe("ADR-089 P26: GIVE_GROUND", () => {
+  it("giving ground is his choice, with no direction (straight back); GIVE_UP is not a choice", () => {
+    const back: DecisionPayload = { choice: "GIVE_GROUND" };
+    // @ts-expect-error GIVE_UP is not a choice
+    const quit: DecisionPayload = { choice: "GIVE_UP" };
+    expect([back, quit].map((d) => d.choice)).toEqual(["GIVE_GROUND", "GIVE_UP"]);
+    expect("direction" in back).toBe(false);
+  });
+});
+
+describe("ADR-089 P27: the POCKET_PLACES frame", () => {
+  type PlacesEvent = Extract<MatchEvent, { type: "POCKET_PLACES" }>;
+  const r = "dl1" as PlayerId;
+  it("a frame: the seconds, his place and each rusher's, in the snap picture's frame", () => {
+    const engaged: PocketPlace = { rusher: r, state: "ENGAGED", x: 1.5, y: -2.4, distanceYards: 5.7 };
+    const felt: PocketPlace = { rusher: r, state: "ENGAGED", x: 1.5, y: -2.4, distanceYards: 5.7, feltSeconds: 0.7, felt: true };
+    const frame: PocketPlacesPayload = { seconds: 1.5, qb: { x: 0, y: -6.4 }, rushers: [engaged, felt] };
+    const payload: PlacesEvent["payload"] = frame;
+    expect(payload.rushers.map((p) => "feltSeconds" in p)).toEqual([false, true]);
+  });
+
+  it("a place's state is ENGAGED, FREE or ARRIVED; BLOCKED is the approach card's word, not a place's", () => {
+    const states: PocketPlaceState[] = ["ENGAGED", "FREE", "ARRIVED"];
+    // @ts-expect-error BLOCKED is not a place state
+    const blocked: PocketPlaceState = "BLOCKED";
+    expect([...states, blocked]).toHaveLength(4);
+  });
+
+  it("the frame's numbers are plain numbers; a rusher needs his distance", () => {
+    // @ts-expect-error a place without its distance is not a place
+    const bare: PocketPlace = { rusher: r, state: "FREE", x: 0, y: -1 };
+    expect(bare.state).toBe("FREE");
+  });
+});
+
+describe("ADR-089 P28: the cone, pressure by distance and the push are docs on existing types", () => {
+  it("a look that carries the cone's term lists both ratings it reads; a PUSH threat is a WON_REP", () => {
+    const look: CheckPayload = {
+      checkKind: "pocket_sense", actors: [p, "dl1" as PlayerId], tier, margin: -4, target: 50, band: "MISSED",
+      roll: { ...d100, raw: 40, total: 46, rngLabel: "g/sight/t1.0/dl1:felt" },
+      testsAttrs: ["awareness", "pocketFeel"].map(attrId),
+    };
+    const origin: ThreatOrigin = "WON_REP";
+    const approach: RushApproach = "PUSH";
+    expect([look.testsAttrs.length, origin, approach]).toEqual([2, "WON_REP", "PUSH"]);
   });
 });
