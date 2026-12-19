@@ -27,6 +27,7 @@ import type { Measurements } from "./derive.js";
 import { drawRookieAge, ROOKIE_AGE, withDevelopment, type AgingOption } from "./development.js";
 import { gauss, measure, overallAt, rateAttributes } from "./generate.js";
 import { drawNameFirst } from "./names.js";
+import { rollSheet } from "./personality.js";
 import { POSITION_ORDER } from "./shape.js";
 
 /** Prospects in a class. */
@@ -148,8 +149,8 @@ export function generateDraftClass(input: GenerateDraftClassInput): GeneratedDra
       },
       attributes: { kind: "true", values: ratings, traits: new Set<string>() },
       condition: { stamina: 100, morale: 0 },
-      // ADR-079 Q7: no personality yet.
-      personality: { needs: {}, type: "quiet" },
+      // ADR-102 §4.1: his needs and type, on the sheet fork of his stream (`personality.ts`).
+      personality: rollSheet(rng),
     };
     players.push(input.development
       ? withDevelopment(prospect, root.fork(`development/${String(id)}`), {

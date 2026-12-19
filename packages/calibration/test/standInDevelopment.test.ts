@@ -17,16 +17,20 @@ import { fieldedStarters } from "../src/season/playerChecks.js";
 import { rosterGroups } from "../src/season/playerChecksRun.js";
 import { DEFAULT_SEASON, runRealSeason, seasonToPlay } from "../src/season/realSeason.js";
 import {
-  assertAging, assertInjuryHistory, assertInjuryRisk, buildStandInLeague, forSwitches, KNOWN_STARTING_DEVELOPMENT, pastInjuriesLine, readStandInFile, readsPastInjuries,
-  REAL_INJURY_KINDS, STAND_IN_AGING, STAND_IN_INJURY_RISK, standInPracticeSquads, standInReserve, standInSeason,
+  assertAging, assertInjuryHistory, assertInjuryRisk, buildStandInLeague, forSwitches, KNOWN_PERSONALITY_RECORDS, KNOWN_STARTING_DEVELOPMENT, pastInjuriesLine,
+  readStandInFile, readsPastInjuries,
+  REAL_INJURY_KINDS, rolledVolatility, STAND_IN_AGING, STAND_IN_INJURY_RISK, standInPracticeSquads, standInReserve, standInSeason,
 } from "../src/season/standInLeague.js";
+import { withoutPersonality } from "./personalityStrip.js";
 import { bodyPart } from "../src/injuries/classify.js";
 
 const FILE = join(__dirname, "..", "..", "attributes", "leagues", "standin-2026-10-23.json");
 const text = readFileSync(FILE, "utf8");
 const file = readStandInFile(text);
+/** Each leaned man's rolled volatility (ADR-102 §4.2), which a run with personality off plays. */
+const rolled = rolledVolatility(file);
 /** The same league as the file was before `standin-development`: no records on anyone (pinned below). */
-const before = { ...file, league: { ...file.league, players: file.league.players.map((p) => forSwitches(p, undefined)) } };
+const before = { ...file, league: { ...file.league, players: file.league.players.map((p) => forSwitches(p, undefined, rolled.get(String(p.bio.id)))) } };
 const base = buildLeague("standin-development-test");
 const json = (x: unknown) => JSON.stringify(x, (_k, v) => (v instanceof Set ? [...v] : v));
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -42,11 +46,15 @@ function withoutShifts(p: PlayerState): PlayerState {
  * The players of the league file before `standin-development` wrote its records (commit e23bf69's
  * file, read by `readStandInFile`), by the sha256 of their JSON: only a new snapshot of the league
  * may change this. It makes "as before" independent of `forSwitches`, the function under test.
+ * ADR-102 step 2 moved it once: every man gained the three personality ratings and his rolled sheet.
  */
-const PLAYERS_BEFORE_RECORDS_SHA256 = "49dec08290c8a3e35bb78505a9acb12d152541e4ae72155514b2b728e3b73bbb";
+const PLAYERS_BEFORE_RECORDS_SHA256 = "ba1c708360c1d24e32dcf9b4f0f631fda7423a2f17ffe6bf8a6d1c6e826c29e7";
+/** The value above before ADR-102 step 2, which taking the ratings and the sheets off (`withoutPersonality`) gives back. */
+const P19_PLAYERS_BEFORE_RECORDS_SHA256 = "49dec08290c8a3e35bb78505a9acb12d152541e4ae72155514b2b728e3b73bbb";
 /**
- * ADR-089 P19 (A2): the value above before the file's players gained `pocketFeel` (last in each rating map).
- * `pinBeforeRecords` asserts the new value and that taking the key off every player gives this old one.
+ * ADR-089 P19 (A2): the value before the file's players gained `pocketFeel` (last in each rating map, then).
+ * `pinBeforeRecords` asserts the new value and that taking ADR-102's additions and then the key off every
+ * player gives the older ones.
  */
 const OLD_PLAYERS_BEFORE_RECORDS_SHA256 = "b080396cca79b579bc1a4e1d0547c046f89d14f4e9256c9095a9dbcd09844450";
 const withoutPocketFeel = (ps: readonly PlayerState[]): PlayerState[] => ps.map((p) => {
@@ -55,7 +63,9 @@ const withoutPocketFeel = (ps: readonly PlayerState[]): PlayerState[] => ps.map(
 });
 function pinBeforeRecords(players: readonly PlayerState[]): void {
   expect(sha256(json(players))).toBe(PLAYERS_BEFORE_RECORDS_SHA256);
-  expect(sha256(json(withoutPocketFeel(players)))).toBe(OLD_PLAYERS_BEFORE_RECORDS_SHA256);
+  const p19 = withoutPersonality(players);
+  expect(sha256(json(p19))).toBe(P19_PLAYERS_BEFORE_RECORDS_SHA256);
+  expect(sha256(json(withoutPocketFeel(p19)))).toBe(OLD_PLAYERS_BEFORE_RECORDS_SHA256);
 }
 
 describe("the stand-in league file's records, read by switch", () => {
@@ -134,7 +144,7 @@ describe("the stand-in league file's records, read by switch", () => {
     for (const sw of [{ development: true }, { development: true, aging: "position" as const }, { development: true, injuries: true }]) {
       const ps = buildStandInLeague(base, file, sw).rated.league.players;
       expect(has(ps, (p) => p.attributes.development?.fadeShift), JSON.stringify(sw)).toBe(0);
-      expect(json(ps)).toBe(json(file.league.players.map((p) => withoutShifts(forSwitches(p, sw)))));
+      expect(json(ps)).toBe(json(file.league.players.map((p) => withoutShifts(forSwitches(p, sw, rolled.get(String(p.bio.id)))))));
     }
     // Development on with aging "ability": kept, exactly as the file has them.
     const ability = buildStandInLeague(base, file, { development: true, aging: "ability" }).rated.league.players;
@@ -568,5 +578,55 @@ describe("each man's past injuries (P8), read by switch (ADR-087 AB7)", () => {
     expect(reportText).toHaveLength(122);
     expect(reportText.filter((k) => ["other", "unknown", "illness"].includes(part(k)))).toHaveLength(0);
     expect(reportText.filter((k) => part(k) === "concussion/head")).toHaveLength(2);
+  });
+});
+
+describe("each man's personality, read by switch (ADR-102 step 2)", () => {
+  const record = (file.league.provenance as unknown as {
+    personality: { version: string; leans: Record<string, { volatility?: { before: number; by: number } }> };
+  }).personality;
+
+  it("knows the file's record, and finds each man leaned for temper with the volatility he was rolled", () => {
+    expect(record.version).toBe(KNOWN_PERSONALITY_RECORDS[0]);
+    const leaned = Object.entries(record.leans).filter(([, l]) => l.volatility !== undefined);
+    expect(rolled.size).toBe(leaned.length);
+    expect(rolled.size).toBe(32);
+    const byId = new Map(file.league.players.map((p) => [String(p.bio.id), p]));
+    for (const [id, l] of leaned) {
+      expect(rolled.get(id), id).toBe(l.volatility!.before);
+      expect(byId.get(id)!.attributes.values["volatility"], id).toBe(Math.min(99, l.volatility!.before + l.volatility!.by));
+    }
+  });
+
+  it("plays each leaned man's rolled volatility with personality off, the file's with it on, and nothing else differs", () => {
+    for (const sw of [undefined, { development: true, injuries: true }] as const) {
+      const off = buildStandInLeague(base, file, sw).rated.league.players;
+      const on = buildStandInLeague(base, file, { ...sw, personality: true }).rated.league.players;
+      let moved = 0;
+      for (let i = 0; i < off.length; i++) {
+        const id = String(off[i]!.bio.id);
+        const v = off[i]!.attributes.values["volatility"];
+        expect(v, id).toBe(rolled.get(id) ?? on[i]!.attributes.values["volatility"]);
+        if (v !== on[i]!.attributes.values["volatility"]) moved++;
+      }
+      expect(moved, JSON.stringify(sw)).toBe(32);
+      const withVolatilityOf = (ps: readonly PlayerState[], from: readonly PlayerState[]) =>
+        ps.map((p, i) => ({ ...p, attributes: { ...p.attributes, values: { ...p.attributes.values, volatility: from[i]!.attributes.values["volatility"] } } }));
+      expect(json(withVolatilityOf(on, off)), JSON.stringify(sw)).toBe(json(off));
+    }
+    // Every man carries the three ratings and a rolled sheet either way; franchise reads the sheet only with its own switch on.
+    const off = buildStandInLeague(base, file).rated.league.players;
+    expect(off.every((p) => ["footballIdentity", "bodyControl", "leadership"].every((k) => Number.isInteger(p.attributes.values[k])))).toBe(true);
+    expect(off.every((p) => Object.keys(p.personality.needs).length === 21)).toBe(true);
+  });
+
+  it("refuses a record of a version the loader does not know, and a volatility that is no rating", () => {
+    const other = text.replace(`"version":"${record.version}"`, '"version":"standin-personality/99"');
+    expect(other).not.toBe(text);
+    expect(() => readStandInFile(other)).toThrow(/forSwitches does not know its leans/);
+    const [id, l] = Object.entries(record.leans).find(([, x]) => x.volatility !== undefined)!;
+    const bad = text.replace(`"${id}":{"volatility":{"before":${l.volatility!.before},`, `"${id}":{"volatility":{"before":"x",`);
+    expect(bad).not.toBe(text);
+    expect(() => readStandInFile(bad)).toThrow(new RegExp(`no rating for ${id}`));
   });
 });

@@ -24,6 +24,7 @@
 import { clampRating, createRng, type PlayerState, type Position } from "@ff/contracts";
 import type { Measurements } from "../../fictional/derive.js";
 import { rateAttributes } from "../../fictional/generate.js";
+import { rollSheet } from "../../fictional/personality.js";
 
 /** Positions ranked together: the game's positions that one real job covers. */
 export const RATING_GROUP: Readonly<Record<Position, string>> = {
@@ -216,10 +217,13 @@ export function rateStandIns(input: {
     const id = String(p.bio.id);
     const { measurements: m, imputed } = filled.get(id)!;
     const { talent, sources } = stand.get(id)!;
-    const values = rateAttributes(createRng(input.seed, `attributes:real:rate/${id}`), p.bio.position, talent, m);
+    const rng = createRng(input.seed, `attributes:real:rate/${id}`);
+    const values = rateAttributes(rng, p.bio.position, talent, m);
     for (const [attr, z] of Object.entries(input.nudges?.[id] ?? {})) values[attr] = clampRating(values[attr]! + NUDGE * z);
     ratings[id] = { talent, sources, skill: sources.length >= 2 ? "estimated" : "guess", imputed: [...imputed] };
-    return { ...p, attributes: { ...p.attributes, values } };
+    // ADR-102 §4.2: his sheet is rolled as a made-up man's, on his own stream; `standin-personality`
+    // (`personalityCommand.ts`) then leans it by his public football record.
+    return { ...p, attributes: { ...p.attributes, values }, personality: { ...p.personality, ...rollSheet(rng) } };
   });
   return { players, ratings };
 }

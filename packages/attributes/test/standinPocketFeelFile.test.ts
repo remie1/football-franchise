@@ -1,7 +1,8 @@
 /**
  * ADR-089 P19, A2 (card 1 "From talent"): the committed stand-in league file carries Pocket Feel for every man,
  * the value a full re-import would give: `pocketFeelRating` on his own `attributes:real:rate/<id>` stream of the
- * file's seed, from his stored talent. The key is last in each map, after `discipline`, as the importer writes it.
+ * file's seed, from his stored talent. The key is just after `discipline`, as the importer writes it: last in
+ * the file A2 wrote, and before ADR-102's three personality ratings since `standin-personality` (step 2).
  * `standin-pocket-feel` (`src/importer/real/pocketFeelCommand.ts`) writes it, and its `--check` guards it.
  */
 import { createHash } from "node:crypto";
@@ -13,6 +14,7 @@ import { ATTRIBUTE_REGISTRY_V1, createRng } from "@ff/contracts";
 import { pocketFeelRating } from "../src/fictional/generate.js";
 import { serializeLeagueFile, withTeamNamesBefore_2026_10_31, type LeagueFileLike } from "../src/importer/real/index.js";
 import { pocketFeelText, runStandinPocketFeel, withoutPocketFeelText } from "../src/importer/real/pocketFeelCommand.js";
+import { withoutPersonalityFile } from "./personalityStrip.js";
 import { withoutPocketFeelFile } from "./pocketFeelStrip.js";
 
 const FILE = join(__dirname, "..", "leagues", "standin-2026-10-23.json");
@@ -27,11 +29,11 @@ const prov = file.league.provenance as unknown as { seed: string; ratings: Recor
 const ACTIVE = Object.values(ATTRIBUTE_REGISTRY_V1.attributes).filter((a) => a.status === "active").map((a) => String(a.id));
 
 describe("the committed league file's Pocket Feel (ADR-089 P19, A2)", () => {
-  it("is on all 2528 men, an integer 0 to 99, last in the map after discipline, and every man carries every active rating", () => {
+  it("is on all 2528 men, an integer 0 to 99, just after discipline (then ADR-102's three), and every man carries every active rating", () => {
     expect(players).toHaveLength(2528);
     for (const p of players) {
       const keys = Object.keys(p.attributes.values);
-      expect(keys.slice(-2), String(p.bio.id)).toEqual(["discipline", "pocketFeel"]);
+      expect(keys.slice(-5), String(p.bio.id)).toEqual(["discipline", "pocketFeel", "footballIdentity", "bodyControl", "leadership"]);
       expect(Object.keys(p.attributes.values).sort(), String(p.bio.id)).toEqual([...ACTIVE].sort());
       const v = p.attributes.values["pocketFeel"]!;
       expect(Number.isInteger(v) && v >= 0 && v <= 99, String(p.bio.id)).toBe(true);
@@ -58,8 +60,8 @@ describe("the committed league file's Pocket Feel (ADR-089 P19, A2)", () => {
     expect(Math.abs(qb.m - 50)).toBeLessThan(5);
   });
 
-  it("is the only change: taking the key off every man leaves 57 ratings and the pre-A2 file, to the byte", () => {
-    const stripped = withoutPocketFeelFile(file);
+  it("is the only change: taking the key off every man (after ADR-102 step 2's) leaves 57 ratings and the pre-A2 file, to the byte", () => {
+    const stripped = withoutPocketFeelFile(withoutPersonalityFile(file));
     for (const p of stripped.league.players) expect(Object.keys(p.attributes.values), String(p.bio.id)).toHaveLength(57);
     // Any other moved byte (a rating, the pastInjuries block, a man's injuryHistory, a key's order) changes this hash.
     expect(sha256(JSON.stringify(stripped) + "\n")).toBe(PRE_A2_SHA256);
@@ -87,12 +89,22 @@ describe("standin-pocket-feel (ADR-089 P19, A2)", () => {
     expect(run(["--check", "--league", FILE])[0]).toMatch(/^checked 2528 men/);
   });
 
-  it("writes, from the file with the key taken off, the committed file's bytes", () => {
+  it("writes, from the file with the key taken off, the committed file's bytes: the key just after discipline, before ADR-102's three", () => {
     const stripped = withoutPocketFeelText(text, FILE);
-    expect(sha256(stripped)).toBe(PRE_A2_SHA256);
+    expect(sha256(serializeLeagueFile(withoutPersonalityFile(JSON.parse(stripped) as LeagueFileLike)))).toBe(PRE_A2_SHA256);
     const copy = tmpCopy(stripped);
     expect(run(["--league", copy])[0]).toMatch(/^wrote 2528 men's pocketFeel/);
     expect(readFileSync(copy, "utf8")).toBe(text);
+  });
+
+  it("writes, from the pre-A2 file (before ADR-102 step 2 too), A2's file: the key last", () => {
+    const p19 = serializeLeagueFile(withoutPersonalityFile(JSON.parse(text) as LeagueFileLike));
+    const pre = withoutPocketFeelText(p19, FILE);
+    expect(sha256(pre)).toBe(PRE_A2_SHA256);
+    const copy = tmpCopy(pre);
+    run(["--league", copy]);
+    expect(readFileSync(copy, "utf8")).toBe(p19);
+    for (const p of (JSON.parse(p19) as LeagueFileLike).league.players) expect(Object.keys(p.attributes.values).at(-1)).toBe("pocketFeel");
   });
 
   it("refuses a file where a man already has the key, and writes nothing", () => {
