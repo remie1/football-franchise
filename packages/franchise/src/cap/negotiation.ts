@@ -8,6 +8,7 @@
  * Constants are CHOSEN (provenance NONE).
  */
 import { compareStamps, createRng, type CalendarStamp, type PlayerContract, type PlayerState } from "@ff/contracts";
+import { stageWeight } from "../personality/stage.js";
 import { readSheet } from "../players/sheet.js";
 import { newPayOf } from "./value.js";
 
@@ -28,10 +29,8 @@ export function needWeights(p: PlayerState, personality = false): Record<Negotia
     const w = needs[k];
     if (w !== undefined) raw[k] = w;
   }
-  const age = p.bio.age;
-  if (age <= 25) raw.playingTime *= 1.5;
-  else if (age <= 30) raw.money *= 1.3;
-  else { raw.winning *= 1.5; raw.loyalty *= 1.2; }
+  // ADR-102 §3: his career stage's weights, the shared curve (young men playing time, prime men money, veterans winning and loyalty).
+  for (const k of NEEDS) raw[k] *= stageWeight(k, p.bio.age);
   const sum = NEEDS.reduce((s, k) => s + raw[k], 0);
   return Object.fromEntries(NEEDS.map((k) => [k, raw[k] / sum])) as Record<NegotiationNeed, number>;
 }

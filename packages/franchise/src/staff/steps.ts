@@ -45,6 +45,12 @@ export interface StaffStepsConfig {
    * every GM reads the record, as before.
    */
   readonly honestOdds?: boolean;
+  /**
+   * ADR-102 step 3: the carousel's roster fit reads the players' own personality sheets
+   * (`StaffOffseasonInput.personality`). `runSeason` sets it with its personality switch. Absent or false:
+   * every man reads the placeholder sheet, as before.
+   */
+  readonly personality?: boolean;
 }
 
 /** Give a newly seated head coach his depth-chart leanings when the league's head coaches have them (ADR-087 C1). */
@@ -136,6 +142,7 @@ export function staffSteps(config: StaffStepsConfig = {}): DayStep[] {
           world: { ...coaching.world, teams }, results: summariseSeason(day.state), seed: day.seed, players,
           ...(ctx.userTeam !== undefined ? { userTeam: ctx.userTeam } : {}), ...(config.gm ? { gm: config.gm } : {}),
           ...(coaching.relationships ? { relationships: { views: coaching.relationships, context: ctx } } : {}),
+          ...(config.personality ? { personality: true } : {}),
         });
         const world = { ...r.world, staff: withLineups(coaching.world.staff, r.world.staff, day.seed) };
         const next: LeaguePeople = {
