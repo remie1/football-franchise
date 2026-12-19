@@ -1131,8 +1131,11 @@ export type FranchiseEvent =
    * of overall picks he is projected to go in (`from` earliest, `to` latest), and the teams seen to need
    * a position. A public read, not the truth. The news reports it; trades read it (the quarterback
    * ransom, ADR-095 §4c).
+   *
+   * ADR-102 P4 (owner's typed yes, 2026-12-19 16:10Z): `reason` says why a prospect moved: "CHARACTER"
+   * when a red flag on him leaked (his range already reads it). Absent: no reason given, as before.
    */
-  | { type: "DRAFT_BUZZ"; payload: { draft: number; prospects: { player: PlayerId; position: Position; from: number; to: number }[]; needs: { team: TeamId; positions: Position[] }[] } }
+  | { type: "DRAFT_BUZZ"; payload: { draft: number; prospects: { player: PlayerId; position: Position; from: number; to: number; reason?: "CHARACTER" }[]; needs: { team: TeamId; positions: Position[] }[] } }
   /** ADR-086 C5: `overall` and `kind` added (optional). */
   | { type: "DRAFT_PICK_MADE"; payload: { team: TeamId; player: PlayerId; round: number; pick: number; overall?: number; kind?: DraftPickKind } }
   /** ADR-086 C5: the compensatory picks for one draft, announced together. */
