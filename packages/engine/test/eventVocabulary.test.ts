@@ -1314,3 +1314,25 @@ describe("ADR-089 step 7, the second half: the stream's new words are the ground
     expect([...written].sort()).toEqual(expect.arrayContaining(["box_feel", "official_sees", "pocket_feel", "pocket_sense"]));
   });
 });
+
+/**
+ * ADR-089 P27 (the distance build): `POCKET_PLACES` is written only under rules that carry the places, which `pocketRulesUnder`
+ * refuses until P27 is lifted; every other tree's word list is what it was (the frames' own suite is `placesFrames.test.ts`).
+ */
+describe("ADR-089 P27: the POCKET_PLACES word reaches no tree without the places", () => {
+  it("under the default tree and the step-7 trees on shape S, no stream carries it", () => {
+    const seen = new Set<string>();
+    for (const tunables of [TUNABLES, S7W_TUNABLES, J0_TUNABLES]) {
+      for (const [fixture, build] of PASS_FIXTURES) {
+        for (let i = 0; i < 4; i++) {
+          const { state, calls } = build();
+          const declared = tunables === TUNABLES ? calls : withDeclaredAlignments(state, calls, tunables);
+          const events = tunables === TUNABLES ? simulatePassPlay(state, declared, `vocabulary-p27-${fixture}-${i}`, tunables).events : playS7(state, declared, `vocabulary-p27-${fixture}-${i}`, tunables).events;
+          for (const { event } of events) seen.add(event.type);
+        }
+      }
+    }
+    expect(seen.has("POCKET_STATUS")).toBe(true);
+    expect([...seen].filter((t) => t === "POCKET_PLACES")).toEqual([]);
+  });
+});

@@ -82,7 +82,7 @@ import { assertSnapPictureFor, timeFreeRunners } from "./freeRunTiming.js";
 import { readOfReceiver } from "./cone.js";
 import { freeRunRatingsOf } from "../resolve/freeRun.js";
 import { feltStatusTunables, pocketStatusWithFelt } from "./feltStatus.js";
-import { PlacesBook, PlacesError, engagedManOf, pileReached, pushStepYards } from "./places.js";
+import { PlacesBook, PlacesError, buildFrame, engagedManOf, pileReached, pushStepYards } from "./places.js";
 import type { EngagedMan, RunnerSpec } from "./places.js";
 import { PocketRulesError, pocketRulesOf, pocketRulesUnder } from "./pocketRules.js";
 import { bumpFor, cleanExpiry, d23Pool, floorSecondsOf, isScreen, mustDecideNow, resetAfterMove, resolveCleanPick } from "./cleanPocket.js";
@@ -1503,6 +1503,11 @@ export function simulatePassPlayWith(
    */
   const createdOnTick = new Map<string, number>();
   /**
+   * ADR-089 P27 (the frames): the men a shed has put on hold (the contact's `SHED` delayed their threat). P27's text says a man held after a SHED is
+   * ENGAGED, so a frame reads him as in his block while his threat still stands later than the frame. Written only under the places; never read otherwise.
+   */
+  const heldAfterShed = new Set<string>();
+  /**
    * ADR-089 step 7 (plan §2.6 with §2.4; ADR:375, :833; the side review's outcomes-2): a man he dodged
    * comes from BEHIND, so on the list a pick reads he is marked `behind` and shuts no FRONT climb lane
    * (`climbLaneOpen`), whatever his approach. With no won dodge (every rule set without the sidestep
@@ -1546,6 +1551,72 @@ export function simulatePassPlayWith(
   // event or die comes between the snap's threats and here). 2.9: under ONE_ROLL the snap's one rolls,
   // and the free-run set times a free runner's alarm (D20).
   if (sightBook !== undefined) sightBook.snapLooks(liveThreats(matchups), freeRunClockMen);
+  /**
+   * ADR-089 P27: one `POCKET_PLACES` frame at `t` seconds from the snap (`places` only; no die, a function of the stream's rolls and the rules'
+   * constants). The quarterback's place, then every card rusher in card order (`matchups`), each in the state his matchup is in NOW (before the
+   * tick's line battle and his moves), his place unrounded until `buildFrame` rounds every number once:
+   *  - ENGAGED: in his block (a blocker or a late toucher, no threat), or held after a SHED while his threat stands later than the frame,
+   *    or a bull rush's PUSH man whose threat has not come due (he is still in his block); his place is `rusherPlace`;
+   *  - FREE: running at the quarterback (his threat due after `t`, a runner of the places); his place is the solver's `runnerPlaceAt`;
+   *  - ARRIVED: his threat is due at or before `t`: a runner of the places is at the quarterback (`runnerPlaceAt` is his place), and a driven
+   *    pile's man (approach PUSH, no runner of the book) is at the place he is in his block (`rusherPlace`), within the rules' arrival distance of him.
+   * Under pressure by distance every man carries both `feltSeconds` and `felt`, else neither: an ENGAGED man's is `PlacesBook.feltSeconds` and
+   * whether a look registered him (`SightBook.sees`); a FREE man's his true time to arrive (`etaTick - t`) and the same flag; an ARRIVED man's 0.
+   */
+  const writePlacesFrame = (t: number): void => {
+    if (places === undefined || placesRules === undefined || rules.kind !== "L" || rules.freeRun === undefined) return;
+    const q = places.qbAt(t);
+    const rushers: { rusher: PlayerId; state: "ENGAGED" | "FREE" | "ARRIVED"; place: { x: number; y: number }; felt?: { seconds: number; registered: boolean } }[] = [];
+    for (const m of matchups) {
+      const id = m.rusher.bio.id;
+      const th = m.threat;
+      const inBlock = m.blocker !== undefined || m.late !== undefined;
+      let state: "ENGAGED" | "FREE" | "ARRIVED";
+      if (th === undefined) {
+        heldAfterShed.delete(String(id));
+        state = inBlock ? "ENGAGED" : "FREE";
+      } else if (th.etaTick <= t) {
+        heldAfterShed.delete(String(id));
+        state = "ARRIVED";
+      } else if (inBlock && (heldAfterShed.has(String(id)) || th.approach === "PUSH")) {
+        state = "ENGAGED";
+      } else {
+        state = "FREE";
+      }
+      let place: { x: number; y: number };
+      if (state === "ENGAGED" || (state === "ARRIVED" && inBlock && !places.hasRunner(id))) {
+        place = places.rusherPlace(pileXOf(m), t, id);
+      } else if (places.hasRunner(id)) {
+        place = places.runnerPlaceAt(id, t);
+      } else if (state === "ARRIVED") {
+        place = q;
+      } else {
+        // A free man the book no longer holds (his clock ran past the play's, so it released him): where the snap picture put him.
+        const spot = calls.snap?.defense.find((d) => String(d.player) === String(id));
+        place = spot === undefined ? q : { x: spot.x, y: spot.y };
+      }
+      const registered = sightBook?.sees(id) === true;
+      const felt =
+        pressureRules === undefined
+          ? undefined
+          : {
+              seconds:
+                state === "ENGAGED"
+                  ? places.feltSeconds(t, place, freeRunRatingsOf(m.rusher), pressureRules.feltExtraYards)
+                  : Math.max(0, (th?.etaTick ?? t) - t),
+              registered,
+            };
+      rushers.push({ rusher: id, state, place, ...(felt === undefined ? {} : { felt }) });
+    }
+    const frame = buildFrame(t, q, rushers);
+    log.setTick(t);
+    log.pocketPlaces(frame);
+  };
+  // ADR-089 P27: the snap's frame (`seconds` 0, `tick` 0), after the snap's threats and looks, before the first tick's events.
+  if (places !== undefined) {
+    writePlacesFrame(0);
+    log.setTick(undefined);
+  }
   /** How a hit came: his approach on the card and where from (§4.0); every threat under pocket-1 is labeled. */
   const contactFactsOf = (t: RushThreat): { readonly approach: ThreatApproach; readonly from: ContactFromClass } => {
     if (t.approach === undefined) throw new Error(`@ff/engine: a contact by ${String(t.rusher)} whose threat carries no approach`);
@@ -1644,6 +1715,7 @@ export function simulatePassPlayWith(
       log.qbHit(qbHitOf(t, "SHED", check.roll.rngLabel));
       const before = m.threat;
       if (before !== undefined) {
+        if (places !== undefined) heldAfterShed.add(id);
         const delayed = delayMan(m, before, shedDelaySecondsOf(approach, contact));
         m.threat = delayed;
         m.announcedArrival = false;
@@ -1706,6 +1778,7 @@ export function simulatePassPlayWith(
     const delay = caughtShedDelaySeconds(catcher, contact);
     const before = m.threat;
     if (delay !== undefined && before !== undefined) {
+      if (places !== undefined) heldAfterShed.add(String(m.rusher.bio.id));
       const delayed = delayMan(m, before, delay);
       m.threat = delayed;
       m.announcedArrival = false;
@@ -2186,6 +2259,9 @@ export function simulatePassPlayWith(
       } else {
         places.setEngaged(engaged);
       }
+      // ADR-089 P27: this tick's frame, after the top-of-tick looks (so `felt` is as of them) and before the tick's status, the line battle and
+      // his moves; none while he scrambles (`engaged` is empty then and the status is not written).
+      if (scramble === undefined) writePlacesFrame(tick);
     }
     /**
      * D3b: the men in their blocks he has felt, as clocks (`etaTick` the tick plus their felt time): read by the status's

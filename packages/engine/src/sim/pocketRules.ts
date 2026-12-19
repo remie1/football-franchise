@@ -470,8 +470,8 @@ export const STEP7_ON_L_BUILT = true;
  * one through `pocketRulesUnder`'s petitions (`ContractPetitions.P26/P27/P28A/P28B/P28C`), as step 7's were granted.
  *  - P26: `QbDecisionChoice` gains `"GIVE_GROUND"`; gates `pocket.places.giveGround`.
  *  - P27: the `POCKET_PLACES` event, and what `RUSH_THREAT.distanceYards`/`closingSpeed` and `QB_HIT.contactSeconds`
- *    mean under the places (items 2 and 3); gates the WHOLE `pocket.places` leaf. The frame itself is data only
- *    (`sim/places.ts`'s `buildFrame`) until contracts carries the event: nothing is written.
+ *    mean under the places (items 2 and 3); gates the WHOLE `pocket.places` leaf. The frame's data is `sim/places.ts`'s `buildFrame`;
+ *    `passPlay` writes it as `POCKET_PLACES` (through a cast until contracts carries the event) under the places, which this flag gates.
  *  - P28a (doc only): the cone's words; gates `pocket.sight.cone`.
  *  - P28b (doc only): the felt looks', the status's and the `seen` words on shape L; gates `pocket.places.pressure`.
  *  - P28c (doc only): the push's words on shape L (approach PUSH); gates `pocket.places.push`.

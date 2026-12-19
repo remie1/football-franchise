@@ -525,7 +525,7 @@ export interface FramePlace {
   readonly felt?: boolean;
 }
 
-/** The data of one `POCKET_PLACES` frame (P27's payload shape), built, never written while contracts lacks the event. */
+/** The data of one `POCKET_PLACES` frame (P27's payload shape); `passPlay` writes it through `PlayEventLog.pocketPlaces` (a cast until contracts carries the event). */
 export interface PlacesFrame {
   readonly seconds: number;
   readonly qb: Place;
@@ -537,8 +537,8 @@ export interface PlacesFrame {
  * (card order), `state` ENGAGED, FREE or ARRIVED, every number rounded once to the tenth at the write from the
  * unrounded places (`distanceYards` is the straight line between the unrounded places, never recomputed from the
  * rounded x and y). `felt` (the seconds he is felt at, and whether a look has registered him) is passed only under
- * pressure by distance, and then both fields are written or neither. Pure. No event is written from it: the event
- * waits on the contracts edit.
+ * pressure by distance, and then both fields are written or neither. Pure. The play writes the event from it
+ * (`passPlay.ts`'s `writePlacesFrame`).
  */
 export function buildFrame(
   seconds: number,

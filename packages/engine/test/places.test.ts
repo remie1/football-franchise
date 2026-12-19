@@ -422,7 +422,7 @@ describe("D2a: the solver", () => {
   });
 });
 
-describe("a frame's data (P27 is out: nothing is written)", () => {
+describe("a frame's data (P27 is out: written through the cast, and only under the places)", () => {
   it("rounds every number to the tenth, in the order given, with the straight-line distance to the quarterback", () => {
     const frame = buildFrame(1.04, { x: 0.04, y: -5.26 }, [
       { rusher: playerId("a"), state: "FREE", place: { x: 3.33, y: -1.24 } },
