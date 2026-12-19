@@ -1032,7 +1032,8 @@ export const PLACES_START: PocketPlaces = Object.freeze({
   run: Object.freeze({ minWinTravelSeconds: 0.5, scanSeconds: 0.1, dominanceYardsPerStep: 0 }),
 });
 export const PLACES_PRESSURE_START: PlacesPressure = Object.freeze({ pressureFeltSeconds: 1.0, feltExtraYards: 2, inFrontYards: 1.5 });
-export const PLACES_PUSH_START: PlacesPush = Object.freeze({ pushMaxYardsPerSecond: 1.6, arriveYards: 1.0 });
+// CHOSEN, derived: the pile within about a yard of the quarterback, plus the MEASURED 0.8 rusher offset beyond it (1.0 + 0.8; engine e06d88c).
+export const PLACES_PUSH_START: PlacesPush = Object.freeze({ pushMaxYardsPerSecond: 1.6, arriveYards: 1.8 });
 export const PLACES_GIVE_GROUND_START: PlacesGiveGround = Object.freeze({
   giveGroundYards: 1.5,
   appeal: Object.freeze({
