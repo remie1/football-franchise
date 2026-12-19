@@ -703,12 +703,14 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
     const made = generateDraftClass(draftClassOptions(input, draft, usedNames));
     return { draftClass: made.draftClass, players: made.players };
   };
-  // The players' steps, as `runRealSeason` runs them for the stand-ins (ADR-087 §10); switched off, none.
+  // The players' steps, as `runRealSeason` runs them for the stand-ins (ADR-087 §10); switched off, only
+  // the side check (ADR-086 §16: a team the offseason left unable to field a side signs a man).
+  const unfilled: NonNullable<SeasonInput["players"]>["unfilled"] = (team, available, ps) => unfilledPosition(rated, team, available, ps);
   const players: Pick<SeasonInput, "players"> = switched ? {
     players: {
       development,
       injuries: input.players?.injuries === true,
-      unfilled: (team, available, ps) => unfilledPosition(rated, team, available, ps),
+      unfilled,
       // ADR-087 §12.1: the aging options, only when given (absent, the steps are as before).
       ...agingOf(input.players),
       // ADR-097 step 1: the weekly snap plan, computed and kept (nothing reads it); only when asked.
@@ -716,7 +718,7 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
       // Step 14's record sight reads each man's injury record, which the steps keep only when asked.
       ...(input.durability === "record" && input.players?.injuries === true ? { keepInjuryRecord: true } : {}),
     },
-  } : {};
+  } : { players: { unfilled } };
   // The coaches' steps (ADR-084: views, weekly drift, the carousel) and the end-of-season meeting
   // (ADR-081), as `runRealSeason` runs them with a coaching world; switched off, neither.
   // ADR-087 §12.13: under the growth curve the meetings read the typical man's growth, and the games count every rating rolled.
@@ -778,6 +780,8 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
       },
       ...(input.trades === true ? { trades: {
         rate, cap, ...(input.marketPrices === "offers" ? { priceList: "typical" as const } : {}), ...(input.stylesFlipped === true ? { styles: "flipped" as const } : {}),
+        // The walk's own lineup test, with the players' steps on or off: no computer GM deals away the side he fields.
+        unfilled: (team, available, ps) => unfilledPosition(rated, team, available, ps),
       } } : {}),
       ...players,
       ...coachingSteps,

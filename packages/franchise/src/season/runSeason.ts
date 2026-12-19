@@ -336,6 +336,8 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
     ...(input.trades ? tradeSteps({
       ...input.trades,
       ...(!input.trades.ahead && ahead ? { ahead } : {}),
+      // The players' lineup test, when the market has none of its own: no GM deals away the side he fields.
+      ...(!input.trades.unfilled && playersBase?.unfilled ? { unfilled: playersBase.unfilled } : {}),
       ...(!input.trades.makeClass && draftConfig?.classesAhead ? { makeClass: draftConfig.makeClass } : {}),
     }) : []),
     ...(draftConfig ? draftSteps(input.trades ? {

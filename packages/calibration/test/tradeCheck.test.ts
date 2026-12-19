@@ -174,6 +174,10 @@ describe("what a line counts", () => {
     expect(c.oneManForPicks).toBe(1);
     // The deadline deal: b1 for C's picks, every pick to his old team.
     expect(c.oneManForPicksAlone).toBe(1);
+    // Every one of the line's trades sends something each way; one that sends nothing back counts.
+    expect(c.oneWay).toBe(0);
+    const given = { ...line.deals[0]!, men: [], picks: line.deals[0]!.picks.filter((p) => p.from === line.deals[0]!.picks[0]!.from) };
+    expect(seasonCounts({ ...line, deals: [...line.deals, given] }).oneWay).toBe(1);
   });
 
   it("joins first-round picks traded in the spring to the men taken with them", () => {

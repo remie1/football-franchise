@@ -42,7 +42,7 @@ import {
   type TalkRecord, type TradeBook, type UserSeat,
 } from "./book.js";
 import {
-  accelerationCost, canSpare, CONCERN_DISCOUNT, COLD_FEET, dealFits, executeDeal, heldPicks, marketContext, physicalRead, pickTaken, pickWorth,
+  accelerationCost, canSpare, CONCERN_DISCOUNT, COLD_FEET, savingOverCut, dealFits, executeDeal, heldPicks, marketContext, physicalRead, pickTaken, pickWorth, sidesHold,
   streetAlternative,
   TRADE_STREAM, valueTo, type HeldDeal, type MarketContext, type MarketDay, type TradeSide, type TradeStepsConfig, type UserCall,
 } from "./market.js";
@@ -141,7 +141,8 @@ function concernsOf(book: TradeBook, team: TeamId, since: CalendarStamp): Set<st
 /**
  * What a deal is worth to one side by its own eyes, in pick units: what it gets (each man at his
  * surplus to it, less 15% for a man its staff found a concern with; each pick on its chart) and what
- * it gives (each man at his keep value with the bonus money pulled forward; each pick on its chart).
+ * it gives (each man at his keep value with the bonus money pulled forward, but never under what
+ * cutting him would cost; each pick on its chart).
  */
 export function dealWorth(side: TradeSide, pieces: readonly TradePiece[], c: MarketContext, concerns: ReadonlySet<string> = new Set()): { get: number; give: number } {
   let get = 0;
@@ -154,8 +155,10 @@ export function dealWorth(side: TradeSide, pieces: readonly TradePiece[], c: Mar
         const v = valueTo(side, man, c, false) - streetAlternative(side, man.bio.position, c);
         get += concerns.has(String(p.player)) ? v - Math.abs(v) * CONCERN_DISCOUNT : v;
       } else if (p.from === side.team.id) {
+        // A man it would rather lose costs it no less than cutting him would (`savingOverCut`; step 7 follow-up).
         const contract = liveContract(c.people.contracts ?? [], p.player, c.at);
-        give += valueTo(side, man, c, true) + (contract ? accelerationCost(contract, c) : 0);
+        const keep = valueTo(side, man, c, true) + (contract ? accelerationCost(contract, c) : 0);
+        give += contract ? Math.max(keep, -savingOverCut(contract, c)) : keep;
       }
     } else {
       if (p.to === side.team.id) get += pickTaken(side, asPick(p, c), c);
@@ -168,10 +171,13 @@ export function dealWorth(side: TradeSide, pieces: readonly TradePiece[], c: Mar
 /**
  * Can these pieces be traded between `a` and `b` today: each man on the team sending him under a live
  * deal and no no-trade clause, each pick held by its sender in a tradeable draft, nothing twice, each
- * team left enough men to field a lineup, and both under their caps.
+ * team left enough men to field a lineup (and a computer team its side, `sidesHold`), and both under
+ * their caps. A deal sends something each way
+ * (step 7 follow-up: every real trade of 2016-25 did); `about`, the pieces a call asks about, may not.
  */
-export function checkPieces(pieces: readonly TradePiece[], a: TeamId, b: TeamId, c: MarketContext): DeskRefusal | undefined {
+export function checkPieces(pieces: readonly TradePiece[], a: TeamId, b: TeamId, c: MarketContext, opts: { about?: boolean } = {}): DeskRefusal | undefined {
   if (pieces.length === 0) return "BAD_PIECES";
+  if (!opts.about && new Set(pieces.map((p) => p.from)).size < 2) return "BAD_PIECES";
   const keys = pieces.map(pieceKey);
   if (new Set(keys).size !== keys.length) return "BAD_PIECES";
   const rounds = c.rules.draft?.rounds ?? 7;
@@ -198,6 +204,9 @@ export function checkPieces(pieces: readonly TradePiece[], a: TeamId, b: TeamId,
     const men = (teamOf.get(team as TeamId)?.roster ?? []).map((id) => c.byId.get(String(id))).filter((p): p is PlayerState => p !== undefined);
     if (!canSpare(men, position, n, false)) return "LINEUP";
   }
+  // No computer GM leaves the side he fields unable to play (`sidesHold`); the user's own team, at the
+  // GM's desk, is the user's call.
+  if (!sidesHold(pieces, c, c.user?.gm ? c.user.team : undefined)) return "LINEUP";
   return dealFits(pieces, c) ? undefined : "CAP";
 }
 
@@ -501,7 +510,7 @@ export function tradeDesk(config: TradeStepsConfig & { user: UserSeat }) {
     if (patience.frozenUntil) return refuse(people, "NOT_TAKING_CALLS", patience.frozenUntil);
     const c = contextOf(people, day);
     const pieces = ask.kind === "CALL" ? ask.about : ask.pieces;
-    const why = checkPieces(pieces, ask.to, user.team, c);
+    const why = checkPieces(pieces, ask.to, user.team, c, { about: ask.kind === "CALL" });
     if (why) return refuse(people, why);
     const cpuTeam = teamIn(c, ask.to)!;
     const n = book.talks.filter((t) => t.openedBy === user.team && compareStamps(t.openedAt, day.at) === 0).length;

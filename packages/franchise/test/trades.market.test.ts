@@ -1,14 +1,16 @@
 import { describe, it, expect } from "vitest";
 import {
-  createRng, playerId, teamId,
-  type CalendarStamp, type FranchiseEvent, type PlayerContract, type PlayerState, type Position, type TeamId, type TeamStance,
+  createRng, DEFAULT_LEAGUE_RULES, playerId, teamId, tradeId,
+  type CalendarStamp, type FranchiseEvent, type PlayerContract, type PlayerState, type Position, type Team, type TeamId, type TeamStance, type TradePiece,
 } from "@ff/contracts";
 import {
-  buildLeague, runSeason, veteranContract, minimumSalary, capForecast, teamCapTotal, liveIn,
+  buildLeague, runSeason, veteranContract, minimumSalary, capForecast, teamCapTotal, liveIn, toPickUnits,
   windowDeals, heldPicks, physicalRead, PHASE_WEEKS, tradePlayer, releasePlayer, transactionYear, isTop51Window,
-  type GameResolver, type LeaguePeople,
+  aheadView, aheadOptionsOf, classReads, executeDeal, keepsSide, marketContext, sidesHold,
+  type GameResolver, type LeaguePeople, type MarketContext,
 } from "../src/index.js";
 import { WANTED, type Rate } from "../src/draft/board.js";
+import { savingOverCut } from "../src/trades/market.js";
 
 // ADR-095 step 5a: the computer teams' trade market, on a small made-up league with one rating, `ovr`.
 function player(id: string, position: Position, ovr: number, age: number, cs: number, team?: TeamId): PlayerState {
@@ -240,6 +242,100 @@ describe("the depth a team keeps when it deals (step 7)", () => {
   });
 });
 
+describe("the side a team fields when it deals (the walk's lineup test)", () => {
+  // The draft thread's crash (2026-12-19): a team with no right guard played its backup center there,
+  // traded him (two centers and eight linemen, so `canSpare` let him go) and could not field a side that
+  // week. The walk's lineup test fills each spot from the men who can play it; this one stands in for its
+  // interior line: the center and both guards, each from the centers and guards.
+  const INTERIOR = new Set<string>(["C", "LG", "RG"]);
+  const interior = (team: Team, available: ReadonlySet<string>): Position | undefined =>
+    Object.entries(team.depthChart).flatMap(([pos, ids]) => (INTERIOR.has(pos) ? ids ?? [] : []))
+      .filter((id) => available.has(String(id))).length >= 3 ? undefined : "RG";
+  const T = teamId("S1"), U = teamId("S2");
+  const line = (["LT", "LT", "LT", "LG", "C", "C", "RT", "RT"] as Position[]).map((pos, i) => player(`s${i}`, pos, 60, 25, 3, T));
+  const backupC = line[5]!;
+  const guard = player("u-rg", "RG", 60, 25, 3, U);
+  const teamOf = (men: readonly PlayerState[], id: TeamId): Team => {
+    const depthChart: Team["depthChart"] = {};
+    for (const p of men) (depthChart[p.bio.position] ??= []).push(p.bio.id);
+    return { ...league.teams[0]!, id, roster: men.map((p) => p.bio.id), depthChart };
+  };
+  const ctxOf = (teams: Team[], unfilled?: typeof interior) => ({
+    people: { teams }, byId: new Map([...line, guard].map((p) => [String(p.bio.id), p])), ...(unfilled ? { unfilled } : {}),
+  }) as unknown as MarketContext;
+
+  it("keeps a backup center playing guard for a side with no right guard, whom the counts by position would let go", async () => {
+    const { canSpare } = await import("../src/trades/market.js");
+    const t = teamOf(line, T);
+    expect(canSpare(line, "C")).toBe(true); // two centers, eight linemen
+    const out = new Set([String(backupC.bio.id)]);
+    expect(keepsSide(t, out, [], ctxOf([t], interior))).toBe(false);
+    expect(keepsSide(t, out, [], ctxOf([t]))).toBe(true); // no lineup test: the counts alone
+    expect(keepsSide(t, out, [guard], ctxOf([t], interior))).toBe(true); // a right guard comes back
+    expect(keepsSide(t, new Set([String(line[0]!.bio.id)]), [], ctxOf([t], interior))).toBe(true); // a tackle he can spare
+  });
+
+  it("asks every team that sends a man, but the one skipped (the user's own), and leaves a team already short as it is", () => {
+    const t = teamOf(line, T), u = teamOf([guard], U);
+    const c = ctxOf([t, u], interior);
+    const pieces: TradePiece[] = [{ kind: "PLAYER", player: backupC.bio.id, from: T, to: U }];
+    expect(sidesHold(pieces, c)).toBe(false);
+    expect(sidesHold(pieces, c, T)).toBe(true); // the user's own team, at the GM's desk: the user's call
+    // A swap: the right guard comes back, and the other side (one man, no side today) loses nothing by the test.
+    expect(sidesHold([...pieces, { kind: "PLAYER", player: guard.bio.id, from: U, to: T }], c)).toBe(true);
+    expect(sidesHold([{ kind: "PICK", draft: 2027, round: 3, originalTeam: T, pickKind: "REGULAR", from: T, to: U }], c)).toBe(true);
+    const short = teamOf(line.filter((p) => p.bio.position !== "LG"), T); // two centers only: no side today
+    expect(keepsSide(short, new Set([String(backupC.bio.id)]), [], ctxOf([short], interior))).toBe(true);
+  });
+
+  it("never lets go, at a full roster, a man its side cannot do without", () => {
+    const base = startingPeople();
+    const A = base.teams[0]!, B = base.teams[1]!;
+    // Team A has no right guard (its two right guards and its second left guard play tackle), and its
+    // backup center, who plays guard, is its lowest man.
+    const moved = new Map<string, Position>([[`${String(A.id)}-RG-0`, "LT"], [`${String(A.id)}-RG-1`, "RT"], [`${String(A.id)}-LG-1`, "LT"]]);
+    const backup = `${String(A.id)}-C-1`;
+    const players = base.players.map((p) => {
+      const id = String(p.bio.id);
+      const to = moved.get(id);
+      if (to) return { ...p, bio: { ...p.bio, position: to } };
+      return id === backup ? { ...p, attributes: { ...p.attributes, values: { ovr: 1 } } } : p;
+    });
+    const depthChart: Team["depthChart"] = {};
+    for (const id of A.roster) (depthChart[players.find((x) => x.bio.id === id)!.bio.position] ??= []).push(id);
+    const people: LeaguePeople = { ...base, players, teams: base.teams.map((t) => (t.id === A.id ? { ...t, depthChart } : t)) };
+    // In the season (a 53-man limit), A takes one of B's receivers and goes one over (with the cap's room
+    // doubled: this made-up league's rosters are priced over the real cap).
+    const at: CalendarStamp = { season: 2026, phase: "REGULAR_SEASON", week: 3, day: 2 };
+    const pieces: TradePiece[] = [{ kind: "PLAYER", player: playerId(`${String(B.id)}-WR-5`), from: B.id, to: A.id }];
+    const roomy = (season: number) => 2 * cap(season);
+    const after = (unfilled?: typeof interior) => {
+      const c = marketContext({ rate, cap: roomy, ...(unfilled ? { unfilled } : {}) }, aheadView(rate, aheadOptionsOf({})), classReads(undefined, rate), people,
+        { at, season: 2026, seed: "release", rules: DEFAULT_LEAGUE_RULES });
+      expect(executeDeal(pieces, tradeId("release-1"), c, [])).toBe(true);
+      return c.people.teams.find((t) => t.id === A.id)!;
+    };
+    const plain = after();
+    expect(plain.roster).toHaveLength(53);
+    expect(plain.roster.map(String)).not.toContain(backup); // by the counts, the lowest man he could spare
+    const kept = after(interior);
+    expect(kept.roster).toHaveLength(53);
+    expect(kept.roster.map(String)).toContain(backup);
+  });
+
+  it("changes nothing in a walk when every side holds; a test that wants every man keeps each team at 53", () => {
+    let asked = 0;
+    const neutral = runSeason({ league, season: 2026, seed: "s", resolve: fake, people: people0, trades: { rate, cap, unfilled: () => { asked++; return undefined; } } });
+    expect(asked).toBeGreaterThan(0);
+    expect(neutral.events).toEqual(r1.events);
+    // Without the test, a team that sold a man for picks ends the season short (nobody signs here).
+    expect(people.teams.some((t) => t.roster.length < 53)).toBe(true);
+    // With a test that wants all 53, a team deals a man only for a man back, or from a roster over 53.
+    const full = runSeason({ league, season: 2026, seed: "s", resolve: fake, people: people0, trades: { rate, cap, unfilled: (_t, available) => (available.size < 53 ? "QB" : undefined) } });
+    expect(full.people!.teams.every((t) => t.roster.length >= 53)).toBe(true);
+  });
+});
+
 describe("player swaps (step 7)", () => {
   // Real: 7.3 trades a year send a man each way (2016-25). A buying team may send one of its own men
   // back; the test walk's few in-season deals make one now and then, so three seeds are pooled.
@@ -260,6 +356,59 @@ describe("player swaps (step 7)", () => {
         expect(read?.payload.result).not.toBe("FAIL");
       }
     }
+  });
+});
+
+describe("picks sent back (step 7)", () => {
+  // Real trades of one man with picks, 2016-25: 17.6 a season had picks going the other way too. The team
+  // that receives picks may send a later one back to even out the price; three seeds pooled.
+  const deals = ["a", "c", "d"].flatMap((seed) => run(seed).events.map((e) => e.event)).filter((e): e is Extract<FranchiseEvent, { type: "TRADE_EXECUTED" }> => {
+    if (e.type !== "TRADE_EXECUTED") return false;
+    const pieces = e.payload.pieces ?? [];
+    const men = pieces.filter((p) => p.kind === "PLAYER");
+    const picks = pieces.filter((p) => p.kind === "PICK");
+    return men.length === 1 && new Set(picks.map((p) => p.to)).size === 2;
+  });
+  it("happen, each pick sent back later than the pick it evens out: the same draft's later round, or the next draft's", () => {
+    expect(deals.length).toBeGreaterThan(0);
+    for (const e of deals) {
+      // One pick paid one way, one pick sent back the other, later than the one it evens out.
+      const picks = e.payload.pieces!.filter((p): p is Extract<TradePiece, { kind: "PICK" }> => p.kind === "PICK");
+      expect(picks).toHaveLength(2);
+      const [a, b] = picks as [Extract<TradePiece, { kind: "PICK" }>, Extract<TradePiece, { kind: "PICK" }>];
+      const evens = (y: typeof a, x: typeof a) => (y.draft === x.draft && y.round > x.round) || (y.draft === x.draft + 1 && y.round >= x.round);
+      expect(evens(b, a) || evens(a, b)).toBe(true);
+    }
+  });
+  it("every deal sends something each way: a team paid to take a man sends a pick back (follow-up)", () => {
+    // Real trades of 2016-25: 851 of 853 sent something each way, the other two draft-day rows kept with
+    // one side missing. Before, ours paid a pick to move a man 9.3 times a season and got nothing back.
+    const all = ["a", "c", "d"].flatMap((seed) => run(seed).events.map((e) => e.event))
+      .filter((e): e is Extract<FranchiseEvent, { type: "TRADE_EXECUTED" }> => e.type === "TRADE_EXECUTED");
+    expect(all.length).toBeGreaterThan(0);
+    for (const e of all) expect(new Set((e.payload.pieces ?? []).map((p) => p.from)).size).toBe(2);
+  });
+});
+
+describe("what moving a man saves his team over cutting him (step 7 follow-up)", () => {
+  const capNow = cap(2026);
+  const at = (phase: CalendarStamp["phase"], week = 1): CalendarStamp => ({ season: 2026, phase, week, day: 1 });
+  const deal = (guaranteedYears: number) => veteranContract({
+    player: playerId("cut-1"), team: teamId("T01"), season: 2026, signedAt: signed, apy: 2_000_000, years: 2, bonusShare: 0.2,
+    guaranteedYears, minimum: (i) => minimumSalary(2026 + i, 4 + i, cap),
+  });
+  const ctx = (when: CalendarStamp) => ({ at: when, rules: DEFAULT_LEAGUE_RULES, cap: capNow });
+  it("is nothing for a man with no salary guaranteed before the season: a cut costs his team no more", () => {
+    expect(savingOverCut(deal(0), ctx(at("TRAINING_CAMP")))).toBe(0);
+  });
+  it("is his guaranteed salary before the season, and the rest of this season's pay in it (a cut costs the whole season)", () => {
+    const k = deal(1);
+    const base = k.years[0]!.baseSalary;
+    expect(savingOverCut(k, ctx(at("TRAINING_CAMP")))).toBeCloseTo(toPickUnits(base, capNow), 12);
+    // Week 10 of 18: nine weekly cheques left.
+    expect(savingOverCut(k, ctx(at("REGULAR_SEASON", 10)))).toBeCloseTo(toPickUnits(base * 9 / 18, capNow), 12);
+    // His bonus shares stay with his team either way, so they are no saving.
+    expect(savingOverCut(deal(0), ctx(at("REGULAR_SEASON", 10)))).toBeCloseTo(toPickUnits(deal(0).years[0]!.baseSalary * 9 / 18, capNow), 12);
   });
 });
 

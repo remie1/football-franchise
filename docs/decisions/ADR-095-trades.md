@@ -533,6 +533,30 @@ with the user carries over a save.
    two years early (`moneyFlags.ts` `withTradesOn`); `--no-trades` turns the market off and, with it,
    `--no-classes-ahead` the early classes. A walk started from code or a test plays neither unless it
    asks.
+   **Follow-up: picks sent back** (2026-12-18). A team receiving picks for a man may send one of its own
+   later picks back as the deal's small change: in each draft, the one it values least among those that
+   may even the pick out, a later round of the same draft or the same round or later of the next draft
+   (`market.ts` `evensOut`, CHOSEN reach). Every trade now sends something each way (real 2016-25: 851 of
+   853 trades; the other two are draft-day rows missing a side): a team paid to take a man sends a pick
+   back, and a team pays to move a man only up to what cutting him would cost (`savingOverCut`: his
+   guaranteed pay, and in the season the rest of this season's pay). The user's desk refuses an offer in
+   which one side sends nothing. Calls a deal back to 4 (CHOSEN). On 4 seeds of 2 seasons: one man for
+   picks alone 32.9 a season (real 26.4, range 13-36), picks both ways 10.5 (17.6), trades with a player
+   51.0 (52.4), every window still in range; the grade counts trades where one side sends nothing (real
+   0, ours 0). Still off: our one-man-for-picks deals use two picks 25% of the time (real 12%), and the
+   pick sent back comes from the same draft 36% of the time (real 84%).
+   **Fix: no GM trades away the side he fields** (2026-12-19). The draft thread's walk (rules off, seed
+   fit-x) crashed in week 4: a team with two centers, one left guard and no right guard played its backup
+   center at guard, traded him, and could not field a side at the next game. The market's counts by listed
+   position (`canSpare`: the starters at his position and his group's floor) let him go. The market now
+   takes the walk's own lineup test (`TradeStepsConfig.unfilled`, the players' steps' `unfilled`, which
+   fills each spot from the men who can play it): a computer GM shops, asks after or sends back in a swap
+   no man whose going leaves a side he can field today unable to play (`keepsSide`), agrees no deal that
+   would (`sidesHold`), and a full roster never lets such a man go. A team already unable to field a side
+   loses nothing by the test, as with `canSpare`. The cap check's walks pass the test whether the players'
+   steps run or not; `runSeason` hands the market the players' test when it has none. At the user's desk
+   the computer side is asked; the user's own team is the user's call (the owner, 2026-12-18: warnings,
+   never a block a real league would not make).
 8. News, rumors, fan demands (`narrative`).
 
 ## 11. Contracts edits (approved 2026-11-07 15:28Z, made)
