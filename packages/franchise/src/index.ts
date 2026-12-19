@@ -147,7 +147,9 @@ export {
   type RoutineRestructure, type SeasonBooks,
 } from "./cap/gmRead.js";
 // ADR-103 step 3: the GM's cap briefings at the money moments (only the coach's team).
-export { briefingInput, capMomentDays, capMomentOn, weekBefore, type CalendarDay, type CapMoment } from "./cap/briefings.js";
+export {
+  briefingInput, capBriefingSteps, capMomentDays, capMomentOn, weekBefore, type CalendarDay, type CapBriefingConfig,
+} from "./cap/briefings.js";
 // ADR-087: players age, grow and get hurt (off unless runSeason's `players` switches them on).
 export { PLAYER_STEP_PREFIX, playerSteps, playerWeeks, emergencySignings, teamsPlayingNextWeek, type PlayerStepsConfig, type PlayerGameExtras } from "./players/steps.js";
 export { developmentWeek, learningRate, RATING_GROUPS, type DevelopmentWeekInput, type DevelopmentWeekResult } from "./players/development.js";

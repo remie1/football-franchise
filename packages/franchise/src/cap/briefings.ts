@@ -10,22 +10,20 @@
  * move with them.
  *
  * The briefing reads the team's books as the GM's read counts them (`gmOutlook`): exact money (the
- * owner's 2a), the computer teams' yardsticks. Only the coach's own team is briefed.
+ * owner's 2a), the computer teams' yardsticks. Only the coach's own team is briefed: `GM_CAP_BRIEFING`
+ * (contracts edit C3), from `capBriefingSteps`.
  */
 import {
   CALENDAR_PHASE_ORDER, DEFAULT_LEAGUE_RULES, compareStamps,
-  type CalendarPhase, type CalendarStamp, type LeagueRules, type TeamId,
+  type CalendarPhase, type CalendarStamp, type CapMoment, type LeagueRules, type TeamId,
 } from "@ff/contracts";
 import { adjustedCap, LEAGUE_YEAR_DAYS, rookieReserve, type CapForSeason } from "./leagueYear.js";
 import { teamCapPlan } from "./leaning.js";
 import { leagueYear, teamCapTotal, transactionYear } from "./money.js";
-import type { GmReadInput } from "./gmRead.js";
+import { gmOutlook, type GmReadInput } from "./gmRead.js";
 import { DRAFT_DAYS } from "../draft/steps.js";
 import { phaseWeeks } from "../calendar/clock.js";
-import type { LeaguePeople } from "../season/people.js";
-
-/** The money moments the GM briefs the coach at (ADR-103 §4 C3). */
-export type CapMoment = "SEASON_END" | "RESIGNING" | "FREE_AGENCY" | "DRAFT" | "CUTDOWN" | "TRADE_DEADLINE";
+import type { DayStep, LeaguePeople } from "../season/people.js";
 
 /** A day in any season's calendar. */
 export interface CalendarDay {
@@ -87,4 +85,39 @@ export function briefingInput(team: TeamId, people: LeaguePeople, day: CalendarS
     draftClass: (season) => (toCome(season) ? rookieReserve(team, season, people, rules, cap) : 0),
     cushion: teamCapPlan(team, people.staff).cushion, rules,
   };
+}
+
+/** The briefings' config: whose GM briefs, and the cap he counts by. */
+export interface CapBriefingConfig {
+  /** The coach's own team: the only one briefed. */
+  readonly team: TeamId;
+  /** The league's cap by season; the season's shared cap (the league year's) when absent. */
+  readonly cap?: CapForSeason;
+}
+
+/**
+ * ADR-103 step 3: on each money moment's day, the coach's GM briefs him (`GM_CAP_BRIEFING`), with the
+ * books as the day's other steps left them. A team with no GM is not briefed. Nothing else changes.
+ */
+export function capBriefingSteps(config: CapBriefingConfig & { readonly cap: CapForSeason }): DayStep[] {
+  return [{
+    id: "cap-briefing",
+    run(people, ctx) {
+      const moment = capMomentOn(ctx.day, ctx.rules);
+      if (!moment) return undefined;
+      const gm = (people.staff ?? []).find((s) => s.teamId === config.team && s.role === "GM" && s.retiredAfter === undefined);
+      if (!gm) return undefined;
+      const o = gmOutlook(briefingInput(config.team, people, ctx.day, ctx.rules, config.cap));
+      return {
+        people,
+        events: [{
+          type: "GM_CAP_BRIEFING",
+          payload: {
+            team: config.team, gm: gm.id, moment, at: ctx.day,
+            books: o.books.map((b) => ({ ...b })), warnings: o.warnings.map((w) => ({ ...w })), restructures: o.restructures.map((r) => ({ ...r })),
+          },
+        }],
+      };
+    },
+  }];
 }
