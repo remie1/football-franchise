@@ -152,6 +152,8 @@ export interface PlayerMemory {
     letGoStop?: boolean;
     /** ADR-087 §12.16: written only as `true`, with `retirement: "choice"`. */
     hurtRetire?: boolean;
+    /** ADR-087 §12.19: written only as `true`, with `retirement: "choice"`. */
+    dealRates?: boolean;
     /** ADR-097 step 1: written only as `true`. */
     snapSharing?: boolean;
   };

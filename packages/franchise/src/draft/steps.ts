@@ -14,10 +14,10 @@
  * out for the season on the list; each week's moves on and off it run in the players' week
  * (`reserveMoves`); and on OFF_EVAL week 1 day 1, before the credited seasons, the list rejoins the
  * rosters (`reserveSeasonEnd`).
- * Between the two walks, `turnYear`: everyone a year older, last year's practice squads back on the
- * offseason roster on reserve/future deals.
- * With `futuresAtSeasonEnd` (ADR-085 step 14), the squads join on OFF_EVAL week 1 day 1 instead, right
- * after the draft order, and `turnYear` only ages everyone.
+ * On OFF_EVAL week 1 day 1, right after the draft order, last season's practice squads sign their
+ * reserve/future deals and join the offseason roster (`futuresAtSeasonEnd`, ADR-085 step 14, on by
+ * default). Between the two walks, `turnYear`: everyone a year older; with `futuresAtSeasonEnd` false,
+ * the squads join then instead, at camp, on the same deals.
  */
 import {
   DEFAULT_LEAGUE_RULES, compareStamps,
@@ -122,8 +122,9 @@ export interface DraftStepsConfig {
    * ADR-085 step 14 (calendar): last season's practice squads sign their reserve/future deals and join
    * the offseason roster the day the season ends (OFF_EVAL week 1 day 1, the date those deals carry), as
    * NFL squads do once their team's season is over, so they count against the offseason limit through
-   * free agency, the draft and the scramble. Absent or false: they join at the year turn, at camp
-   * (`turnYear`), as before.
+   * free agency, the draft and the scramble. On by default (the owner's yes, 2026-12-18; ADR-085,
+   * "Futures at season end, on by default"). False: they join at the year turn, at camp (`turnYear`),
+   * the old timing, kept for comparisons.
    */
   futuresAtSeasonEnd?: boolean;
   /**
@@ -139,6 +140,14 @@ export interface DraftStepsConfig {
    * it is announced, as before.
    */
   classesAhead?: boolean;
+  /**
+   * Real teams' cap habit B (ADR-085, "Real teams' cap habits", 2026-12-18): cut-down day and the season's
+   * roster moves count what a cut adds to next season's cap against what it saves this season, so a deal
+   * that costs more to cut than it saves is left alone unless its man is far worse than the one who would
+   * take his place (`cutSaving`). The cap checks do the same (`LeagueYearConfig.uncuttable`). On by default;
+   * `false` turns it off.
+   */
+  uncuttable?: boolean;
 }
 
 /** The drafts whose classes exist ahead on `day` of `season` (ADR-086 §14): the next two. */
@@ -198,7 +207,7 @@ export function draftSteps(config: DraftStepsConfig): DayStep[] {
       // After the draft order, so the season's credited seasons are read off the 53s before the squads join.
       id: "futures",
       run: (people, ctx) => {
-        if (!config.futuresAtSeasonEnd || !isDay(ctx.day, DRAFT_DAYS.order)) return undefined;
+        if (config.futuresAtSeasonEnd === false || !isDay(ctx.day, DRAFT_DAYS.order)) return undefined;
         if (!people.teams.some((t) => t.practiceSquad?.length)) return undefined;
         const at: CalendarStamp = { season: ctx.day.season, phase: "OFF_EVAL", week: 1, day: 1 };
         return squadsToFutures(people, { season: ctx.day.season + 1, at, cap: capOf(ctx.rules) });
@@ -294,6 +303,7 @@ export function draftSteps(config: DraftStepsConfig): DayStep[] {
           ...(config.streetMarket ? { streetMarket: true } : {}), ...(config.squadVeterans ? { squadVeterans: true } : {}),
           ...(config.medicalRead ? { medicalRead: config.medicalRead } : {}),
           ...(config.lowestPrice ? { lowestPrice: config.lowestPrice } : {}),
+          ...(config.uncuttable === false ? { uncuttable: false } : {}),
         });
         return placed ? { people: cut.people, events: [...placed.events, ...cut.events] } : cut;
       },
@@ -323,6 +333,7 @@ export function reserveMoves(
       ...(config.streetMarket ? { streetMarket: true } : {}), ...(unfilled ? { unfilled } : {}),
       ...(config.medicalRead ? { medicalRead: config.medicalRead } : {}),
       ...(config.lowestPrice ? { lowestPrice: config.lowestPrice } : {}),
+      ...(config.uncuttable === false ? { uncuttable: false } : {}),
     });
   };
 }
@@ -362,7 +373,7 @@ export interface TurnYearOptions {
 /**
  * Between seasons: everyone a year older; last year's practice squads rejoin the offseason roster,
  * each on a one-year minimum reserve/future deal in place of his squad deal (when `next` says which season).
- * A squad already moved on (`futuresAtSeasonEnd`) is empty here, so it only ages everyone.
+ * A squad already moved on (`futuresAtSeasonEnd`, the default) is empty here, so it only ages everyone.
  */
 export function turnYear(people: LeaguePeople, next?: TurnYearOptions): { people: LeaguePeople; events: FranchiseEvent[] } {
   const players = people.players.map((p) => ({ ...p, bio: { ...p.bio, age: p.bio.age + 1 } }));

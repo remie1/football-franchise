@@ -277,6 +277,31 @@ describe("the week's moves on and off the list (ADR-085 step 15 part 2)", () => 
     expect(ids(unclaimed.people.freeAgents)).toEqual(["rep-wr"]);
   });
 
+  it("makes room for a claim with the man its cut weighs least, holding one whose cut costs more than it saves (ADR-085, real teams' cap habit B)", () => {
+    // As above, but t1's weakest receiver (54) is paid his minimum and $10M of signing bonus a season for
+    // four seasons: cut in week 6, he saves his minimum and puts $30M on next season's cap. Its next
+    // weakest (66) is too good to drop for the replacement (63), so nobody claims him; with the habit
+    // off, t1 claims him and lets the bonus man go.
+    const people = onTheList(week(2), { replacement: { ovr: 63, seasons: 2 } });
+    const wr5 = `${String(t1.id)}-WR5`;
+    const base = minimumSalary(SEASON, 5);
+    const bonus = (c: PlayerContract): PlayerContract => ({
+      ...c, signingBonus: 40_000_000,
+      years: [0, 1, 2, 3].map((k) => ({ season: SEASON + k, baseSalary: base, signingBonusProration: 10_000_000, guarantees: { fullyGuaranteed: false }, capHit: base + 10_000_000 })),
+    });
+    const weaker = {
+      ...people,
+      players: people.players.map((p) => (String(p.bio.id) === wr5 ? { ...p, attributes: { ...p.attributes, values: { ovr: 54 } } } : p)),
+      contracts: people.contracts!.map((c) => (String(c.player) === wr5 ? bonus(c) : c)),
+    };
+    const off = reserveWeek(weaker, input(week(6), { uncuttable: false }));
+    expect(of(off.events, "WAIVER_CLAIMED")).toEqual([{ player: playerId("rep-wr"), from: t0.id, to: t1.id }]);
+    expect(ids(team(off.people, t1.id).roster)).not.toContain(wr5);
+    const on = reserveWeek(weaker, input(week(6)));
+    expect(of(on.events, "WAIVER_CLAIMED")).toEqual([]);
+    expect(ids(team(on.people, t1.id).roster)).toContain(wr5);
+  });
+
   it("holds the 53 after an emergency signing, letting a fit spare man go and never the hurt one", () => {
     // Kickers: a team must have one fit. Its only kicker is out two weeks (not long enough for the list).
     const unfilled = (t: Team, available: ReadonlySet<string>, players: ReadonlyMap<string, PlayerState>): Position | undefined =>

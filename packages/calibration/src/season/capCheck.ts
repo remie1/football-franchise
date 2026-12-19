@@ -123,6 +123,11 @@ export interface CapCheckInput {
   readonly marketPrices?: "calendar" | "offers";
   /** ADR-085 step 14: teams scout veterans by their tape (`LeagueYearConfig.veteranTape`). Absent or false, as before. */
   readonly veteranTape?: boolean;
+  /**
+   * ADR-085 step 14's re-signing bids (`LeagueYearConfig.resignBid`): a team prices its offer to its own free
+   * agent as free agency prices a deal. Absent or false, as before.
+   */
+  readonly resignBid?: boolean;
   /** ADR-085 step 15: cut-down day's street market for veterans (`DraftStepsConfig.streetMarket`). Absent or false, as before. */
   readonly streetMarket?: boolean;
   /** ADR-085 step 15: veterans on practice squads (`DraftStepsConfig.squadVeterans`). Absent or false, as before. */
@@ -186,9 +191,18 @@ export interface CapCheckInput {
   /**
    * ADR-085 step 14 (calendar): last season's practice squads join the offseason roster on their
    * reserve/future deals the day the season ends, not at camp (`DraftStepsConfig.futuresAtSeasonEnd`).
-   * Absent, at camp as before.
+   * Absent or true, the day the season ends (the default since 2026-12-18); false, at camp, the old timing.
    */
   readonly futuresAtSeasonEnd?: boolean;
+  /**
+   * Real teams' cap habits (ADR-085, "Real teams' cap habits", 2026-12-18), both on when absent; `false`
+   * turns one off (for comparisons): A, a team plans by its effective cap space, room for a full roster
+   * (`LeagueYearConfig.fullRoster`); B, a deal that costs more to cut than it saves is left alone, in the
+   * cap checks, on cut-down day and in the season's roster moves (`LeagueYearConfig.uncuttable`,
+   * `DraftStepsConfig.uncuttable`).
+   */
+  readonly fullRoster?: boolean;
+  readonly uncuttable?: boolean;
   /** ADR-095 step 5a: the computer teams' trade market through the year (`RunSeasonInput.trades`). Absent or false, no trades. */
   readonly trades?: boolean;
   /**
@@ -760,6 +774,7 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.marketPrices !== undefined ? { marketPrices: input.marketPrices } : {}),
         ...(input.marketPrices === "offers" ? { priceList: "typical" as const } : {}),
         ...(input.veteranTape === true ? { veteranTape: true } : {}),
+        ...(input.resignBid === true ? { resignBid: true } : {}),
         ...(input.aheadSeasons === true ? { aheadSeasons: true } : {}),
         ...(input.aheadRookieDeals === true ? { aheadRookieDeals: true } : {}),
         ...(input.asksFromBidders === true ? { asksFromBidders: true } : {}),
@@ -767,6 +782,8 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.lowestPrice === true ? { lowestPrice: { seed: input.seed } } : {}),
         ...(seat ? { seat } : {}),
         ...(input.durability !== undefined ? { durability: input.durability } : {}),
+        ...(input.fullRoster === false ? { fullRoster: false } : {}),
+        ...(input.uncuttable === false ? { uncuttable: false } : {}),
       },
       draft: {
         rate, makeClass, cap,
@@ -775,8 +792,10 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.aheadRookieDeals === true ? { aheadRookieDeals: true } : {}),
         // The camp read's draws are the spring's, made in the season before's run.
         ...(input.campRead === true ? { campRead: { springSeed: `${input.seed}/${season - 1}`, ...(input.veteranTape === true ? { tape: true } : {}) } } : {}),
-        ...(input.futuresAtSeasonEnd === true ? { futuresAtSeasonEnd: true } : {}),
+        // Handed on as given: true is the default timing too, and a season handed nothing plays it.
+        ...(input.futuresAtSeasonEnd !== undefined ? { futuresAtSeasonEnd: input.futuresAtSeasonEnd } : {}),
         ...(input.classesAhead === true ? { classesAhead: true } : {}),
+        ...(input.uncuttable === false ? { uncuttable: false } : {}),
       },
       ...(input.trades === true ? { trades: {
         rate, cap, ...(input.marketPrices === "offers" ? { priceList: "typical" as const } : {}), ...(input.stylesFlipped === true ? { styles: "flipped" as const } : {}),
