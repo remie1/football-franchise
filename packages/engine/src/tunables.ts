@@ -4005,7 +4005,7 @@ export interface PlacesRunTunables {
   readonly dominanceYardsPerStep: number;
 }
 
-/** D3 (a later commit): pressure by distance. */
+/** D3: pressure by distance (shape L; `pocket.places.pressure`). */
 export interface PlacesPressureTunables {
   /** FITTED, start CHOSEN 1.0: a man felt within this many seconds is PRESSURE. */
   readonly pressureFeltSeconds: number;
@@ -4015,7 +4015,7 @@ export interface PlacesPressureTunables {
   readonly inFrontYards: number;
 }
 
-/** D4 (a later commit): the bull rush on shape L. */
+/** D4: the bull rush on shape L (`pocket.places.push`). */
 export interface PlacesPushTunables {
   /** CHOSEN 1.6 (MEASURED median 2.56): yards a second at the largest margin below the win line. */
   readonly pushMaxYardsPerSecond: number;
@@ -4023,7 +4023,7 @@ export interface PlacesPushTunables {
   readonly arriveYards: number;
 }
 
-/** D5 (a later commit): giving ground. */
+/** D5: giving ground (`pocket.places.giveGround`). */
 export interface GiveGroundTunables {
   /** CHOSEN 1.5. */
   readonly giveGroundYards: number;
@@ -4271,4 +4271,37 @@ export const PLACES_START: PlacesTunables = Object.freeze({
     tackleMinX: 2.5,
   }),
   run: Object.freeze({ minWinTravelSeconds: 0.5, scanSeconds: 0.1, dominanceYardsPerStep: 0 }),
+});
+
+/**
+ * ADR-089 distance build, D3: pressure by distance's start values (ADR-089 Appendix M.7; the plan's D3). `feltExtraYards` is
+ * MEASURED; `pressureFeltSeconds` is CHOSEN and FITTED later (to the real pressure-by-release curve); `inFrontYards` is CHOSEN.
+ */
+export const PLACES_PRESSURE_START: PlacesPressureTunables = Object.freeze({
+  pressureFeltSeconds: 1.0,
+  feltExtraYards: 2,
+  inFrontYards: 1.5,
+});
+
+/**
+ * ADR-089 distance build, D4: the bull rush's start values. `pushMaxYardsPerSecond` is CHOSEN (MEASURED median 2.56, 10th to
+ * 90th percentile 1.16 to 3.48); `arriveYards` is CHOSEN. The margin ceiling is not a dial: it is the band table's last margin
+ * below the win line (`winMinMargin - 1`, 14 at the filed table).
+ */
+export const PLACES_PUSH_START: PlacesPushTunables = Object.freeze({
+  pushMaxYardsPerSecond: 1.6,
+  arriveYards: 1.0,
+});
+
+/**
+ * ADR-089 distance build, D5: giving ground's start values, all CHOSEN and FITTED later: the move's size and an appeal in the
+ * shape of STAND_IN and STEP_UP (base 20; `pocketPatience` and `mobility` each over 4; 3 a step of urgency).
+ */
+export const PLACES_GIVE_GROUND_START: GiveGroundTunables = Object.freeze({
+  giveGroundYards: 1.5,
+  appeal: Object.freeze({
+    base: 20,
+    terms: Object.freeze([Object.freeze({ attr: "pocketPatience", divisor: 4 }), Object.freeze({ attr: "mobility", divisor: 4 })]),
+    perUrgencyStep: 3,
+  }),
 });

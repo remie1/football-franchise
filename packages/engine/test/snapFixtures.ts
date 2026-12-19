@@ -149,3 +149,28 @@ export function withLineUp(caller: PlayCaller): PlayCaller {
     },
   };
 }
+
+/**
+ * ADR-089 distance build: `calls` with the quarterback under center (a spot 1 yard deep) and every blocker the call
+ * names a few tenths off the ball, so the men in their blocks have piles directly in front of him (a bull rush
+ * reaches him within a tick or two). A test's picture for the push and giving ground; no other suite uses it.
+ */
+export function withPileInFront(calls: PlayCalls): PlayCalls {
+  const snap = calls.snap;
+  if (snap === undefined) throw new Error("fixture: withPileInFront needs a picture on the calls");
+  const blockers = new Set([
+    ...calls.offense.protection.map((p) => String(p.blocker)),
+    ...(calls.offense.protectionScheme?.center === undefined ? [] : [String(calls.offense.protectionScheme.center)]),
+    ...(calls.offense.protectionScheme?.available ?? []).map(String),
+  ]);
+  let k = 0;
+  const offense = snap.offense.map((o) => {
+    if (blockers.has(String(o.player))) {
+      k += 1;
+      return { ...o, x: snap.ballX + (k % 2 === 0 ? -1 : 1) * 0.3 };
+    }
+    return o;
+  });
+  // The quarterback is the picture's first offensive entry (`pictureFor`).
+  return { ...calls, snap: { ...snap, offense: offense.map((o, i) => (i === 0 ? { ...o, y: -1 } : o)) } };
+}

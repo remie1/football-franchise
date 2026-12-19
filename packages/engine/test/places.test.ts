@@ -11,7 +11,7 @@ import { freeRunClock, topSpeed } from "../src/resolve/freeRun.js";
 import type { FreeRunRatings } from "../src/resolve/freeRun.js";
 import { PlacesBook, PlacesError, buildFrame, pileDepthAt, pileRowOf, pileTableDepth, qbTableDepth, tenth } from "../src/sim/places.js";
 import type { RunnerSpec } from "../src/sim/places.js";
-import { P26_IN_CONTRACTS, P27_IN_CONTRACTS, P28_IN_CONTRACTS, PocketRulesError, pocketRulesUnder } from "../src/sim/pocketRules.js";
+import { P26_IN_CONTRACTS, P27_IN_CONTRACTS, P28A_IN_CONTRACTS, P28B_IN_CONTRACTS, P28C_IN_CONTRACTS, PocketRulesError, pocketRulesUnder } from "../src/sim/pocketRules.js";
 import { simulatePassPlay } from "../src/sim/passPlay.js";
 import { DEFAULT_TUNABLES, PLACES_START } from "../src/tunables.js";
 import type { ContractPetitions } from "../src/sim/pocketRules.js";
@@ -354,8 +354,8 @@ describe("a frame's data (P27 is out: nothing is written)", () => {
     expect(frame.rushers[1]!.distanceYards).toBe(tenth(Math.hypot(-1.5 - 0.04, 0.96 + 5.26)));
   });
 
-  it("the three petition flags are false in the build", () => {
-    expect([P26_IN_CONTRACTS, P27_IN_CONTRACTS, P28_IN_CONTRACTS]).toEqual([false, false, false]);
+  it("the five petition flags are false in the build", () => {
+    expect([P26_IN_CONTRACTS, P27_IN_CONTRACTS, P28A_IN_CONTRACTS, P28B_IN_CONTRACTS, P28C_IN_CONTRACTS]).toEqual([false, false, false, false, false]);
   });
 });
 
@@ -422,25 +422,32 @@ describe("refused before the first die", () => {
     expect(drift((p) => ({ ...p, qb: { ...p.qb, sideways: 1 } }))).toContain("pocket.places.qb.sideways");
   });
 
-  it("the sub-leaves: gated by their petitions, each with its own needs, and not built yet when everything else holds", () => {
+  it("the whole leaf is gated by P27 (the threat's geometry and the contact seconds change meaning under it)", () => {
+    expect(refusal(withPlaces(base), { ...GRANTED_S7_L, P27: false })).toContain("petition P27");
+  });
+
+  it("the sub-leaves: gated by their own petitions, each with its own needs, and not built yet when everything else holds", () => {
     const pressure = { pressureFeltSeconds: 1.0, feltExtraYards: 2, inFrontYards: 1.5 };
     const push = { pushMaxYardsPerSecond: 1.6, arriveYards: 1.0 };
     const give = { giveGroundYards: 1.5, appeal: { base: 20, terms: [], perUrgencyStep: 3 } };
     const leaf = (extra: Record<string, unknown>): Tunables => withPlaces(base, { ...PLACES_START, ...extra });
-    // P28 out (the build's constants): pressure and push are refused by name.
-    const out = { ...GRANTED_S7_L, P26: false, P27: false, P28: false } as ContractPetitions;
-    expect(refusal(leaf({ pressure }), out)).toContain("petition P28");
-    expect(refusal(leaf({ push }), out)).toContain("petition P28");
-    expect(refusal(leaf({ giveGround: give, push }), out)).toContain("petition P28");
-    // P28 granted: the push needs the contact block (the tree has it), the pressure the looks, the cone and no guess.
+    // Each of P28b, P28c and P26 out (the build's constants): refused by its own name.
+    const out = { ...GRANTED_S7_L, P26: false, P28B: false, P28C: false } as ContractPetitions;
+    expect(refusal(leaf({ pressure }), out)).toContain("petition P28b");
+    expect(refusal(leaf({ push }), out)).toContain("petition P28c");
+    expect(refusal(leaf({ push }), { ...GRANTED_S7_L, P28C: false })).toContain("petition P28c");
+    expect(refusal(leaf({ pressure }), { ...GRANTED_S7_L, P28B: false })).toContain("petition P28b");
+    // P28b granted: the pressure needs the looks and the cone (the pocket_feel guess is no longer refused, ruling 2).
     expect(refusal(leaf({ pressure }), GRANTED_S7_L)).toContain("pocket.sight.cone");
-    expect(refusal(leaf({ push }), GRANTED_S7_L)).toContain("not built yet");
+    // P28c granted: the push is built, and needs the contact block (the tree has it).
+    expect(() => pocketRulesUnder(leaf({ push }), GRANTED_S7_L)).not.toThrow();
+    expect(refusal(leaf({ push: { ...push, extra: 1 } }), GRANTED_S7_L)).toContain("pocket.places.push.extra");
+    expect(refusal(leaf({ push: { ...push, arriveYards: 0 } }), GRANTED_S7_L)).toContain("arriveYards");
     // P26.
     expect(refusal(leaf({ push, giveGround: give }), { ...GRANTED_S7_L, P26: false })).toContain("petition P26");
     expect(refusal(leaf({ giveGround: give }), GRANTED_S7_L)).toContain("without pocket.places.pressure or pocket.places.push");
     expect(refusal(leaf({ push, giveGround: { ...give, giveGroundYards: 0 } }), GRANTED_S7_L)).toContain("giveGroundYards");
     // A malformed sub-leaf.
-    expect(refusal(leaf({ push: { ...push, extra: 1 } }), GRANTED_S7_L)).toContain("pocket.places.push.extra");
     expect(refusal(leaf({ pressure: { ...pressure, pressureFeltSeconds: 0 } }), GRANTED_S7_L)).toMatch(/pressure/);
   });
 
@@ -453,12 +460,12 @@ describe("refused before the first die", () => {
     expect(() => playS7L(state, without, "places-noqb", tunables)).toThrow(/quarterback/);
   });
 
-  it("with the leaf the build's own play refuses nothing about the places (the constants) and the leaf off leaves no key", () => {
+  it("under the build's own constants the leaf is refused by P27 before any die, and the leaf off leaves no key", () => {
     const { state, calls } = buildScenario();
     const tunables = withPlaces(base);
     const aligned = withDeclaredAlignments(state, pictureCalls(state, calls), tunables);
-    // The build's petitions (P28 and the rest are out, the places themselves are gated by none).
-    expect(() => simulatePassPlay(state, aligned, "places-build", tunables)).not.toThrow(PocketRulesError);
+    // The build's own constants (P27 is out): the whole leaf is refused by name from the play's start.
+    expect(() => simulatePassPlay(state, aligned, "places-build", tunables)).toThrow(/petition P27/);
   });
 });
 

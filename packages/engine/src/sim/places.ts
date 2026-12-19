@@ -25,7 +25,7 @@
 import type { PlayerId, SnapPicture } from "@ff/contracts";
 import { distanceAfter, roundFreeRunEta } from "../resolve/freeRun.js";
 import type { FreeRunRatings } from "../resolve/freeRun.js";
-import type { FreeRunTunables, PileTunables, PlacesTunables, QbPlaceTunables } from "../tunables.js";
+import type { FreeRunTunables, PileTunables, PlacesPushTunables, PlacesTunables, QbPlaceTunables } from "../tunables.js";
 
 /** A place in the snap picture's frame, yards. */
 export interface Place {
@@ -96,6 +96,22 @@ export interface QbMove {
   readonly arcYards: number;
 }
 
+/**
+ * D4: the yards a bull rush drives a pile back in one tick. A POWER rep whose tick margin is above 0 and at most
+ * `marginCeiling` (the band table's last margin below the win line) drives it `margin / marginCeiling x pushMax` yards a
+ * second over the tick; a margin of 0 or less adds nothing and never subtracts, and a margin above the ceiling is the
+ * won rep (he leaves the pile and runs), which drives nothing.
+ */
+export function pushStepYards(push: PlacesPushTunables, margin: number, marginCeiling: number, tickStepSeconds: number): number {
+  if (margin <= 0 || margin > marginCeiling) return 0;
+  return (margin / marginCeiling) * push.pushMaxYardsPerSecond * tickStepSeconds;
+}
+
+/** D4 (A14): a pile has reached the quarterback when the straight line between the two places is `arriveYards` or less. */
+export function pileReached(pile: Place, qb: Place, arriveYards: number): boolean {
+  return Math.hypot(pile.x - qb.x, pile.y - qb.y) <= arriveYards;
+}
+
 /** A runner as the book holds him: what the solver reads. */
 export interface RunnerSpec {
   readonly rusher: PlayerId;
@@ -118,6 +134,12 @@ export interface RunnerSpec {
   readonly minEta?: number;
   /** A head start in yards off his path (the dominance dial, 0 while `dominanceYardsPerStep` is 0). */
   readonly headStartYards?: number;
+  /**
+   * True for a man who runs from his pile (a rep won, a beaten late block): P27 item 2's geometry, the straight line
+   * from his pile's place to the quarterback's place where he reaches him, over that run's time (yards a second).
+   * A free runner (false) carries his path from his own spot over his whole time from the snap.
+   */
+  readonly fromPile?: boolean;
 }
 
 /** What the solver says about one runner now. */
@@ -219,9 +241,25 @@ export class PlacesBook {
     return this.solveRunner({ spec, holdSeconds: 0, arc: false, lastDistance: 0 });
   }
 
-  /** A blocker's pile at `t`: on the offense's side of the line at his snap x, as deep as the table (D2b). */
-  pilePlace(snapX: number, t: number): Place {
-    return { x: snapX, y: -pileDepthAt(this.args.places.pile, snapX, this.ballX, t) };
+  /**
+   * A blocker's pile at `t`: on the offense's side of the line at his snap x, as deep as the table (D2b) plus what a
+   * bull rush has driven it back (D4; `rusher` names the man whose pile it is, none for a table-only place).
+   */
+  pilePlace(snapX: number, t: number, rusher?: PlayerId): Place {
+    const driven = rusher === undefined ? 0 : (this.driven.get(String(rusher)) ?? 0);
+    return { x: snapX, y: -(pileDepthAt(this.args.places.pile, snapX, this.ballX, t) + driven) };
+  }
+
+  /** The yards a bull rush has driven each man's pile back, by rusher (D4). */
+  private readonly driven = new Map<string, number>();
+  /** D4: this tick's push, added to his pile for the next frame; it never subtracts. */
+  addPush(rusher: PlayerId, yards: number): void {
+    if (yards <= 0) return;
+    this.driven.set(String(rusher), (this.driven.get(String(rusher)) ?? 0) + yards);
+  }
+  /** The yards his pile has been driven back so far. */
+  drivenOf(rusher: PlayerId): number {
+    return this.driven.get(String(rusher)) ?? 0;
   }
 
   private engagedNow: readonly EngagedMan[] = [];
@@ -323,9 +361,19 @@ export class PlacesBook {
       r.lastDistance = this.requiredAt(r, horizon);
       return { etaTick: roundFreeRunEta(horizon + 1), distanceYards: r.lastDistance, closingSpeed: 0 };
     }
+    const etaTick = roundFreeRunEta(arrival);
+    if (spec.fromPile === true) {
+      // P27 item 2: his straight-line run from his pile's place to where the quarterback is when he reaches him, over
+      // that run's time (the tick he won on to the tenth he arrives at), yards a second.
+      const q = this.qbAt(arrival);
+      const run = Math.hypot(q.x - spec.from.x, q.y - spec.from.y);
+      r.lastDistance = run;
+      const seconds = etaTick - spec.startSeconds;
+      return { etaTick, distanceYards: run, closingSpeed: run === 0 || seconds <= 0 ? 0 : run / seconds };
+    }
     const distanceYards = this.requiredAt(r, arrival);
     r.lastDistance = distanceYards;
-    return { etaTick: roundFreeRunEta(arrival), distanceYards, closingSpeed: distanceYards === 0 || arrival <= 0 ? 0 : distanceYards / arrival };
+    return { etaTick, distanceYards, closingSpeed: distanceYards === 0 || arrival <= 0 ? 0 : distanceYards / arrival };
   }
 
   /** A runner's place at `t`: his spot until he starts, then along his path, then the quarterback's. */

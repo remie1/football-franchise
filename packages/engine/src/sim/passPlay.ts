@@ -79,7 +79,7 @@ import type { RushPlan } from "./preSnap.js";
 import { assertSnapPictureFor, timeFreeRunners } from "./freeRunTiming.js";
 import { readOfReceiver } from "./cone.js";
 import { freeRunRatingsOf } from "../resolve/freeRun.js";
-import { PlacesBook, PlacesError, engagedManOf } from "./places.js";
+import { PlacesBook, PlacesError, engagedManOf, pileReached, pushStepYards } from "./places.js";
 import type { EngagedMan, RunnerSpec } from "./places.js";
 import { PocketRulesError, pocketRulesOf, pocketRulesUnder } from "./pocketRules.js";
 import { bumpFor, cleanExpiry, d23Pool, floorSecondsOf, isScreen, mustDecideNow, resetAfterMove, resolveCleanPick } from "./cleanPocket.js";
@@ -1304,7 +1304,12 @@ export function simulatePassPlayWith(
       const solved = places.solve(m.rusher.bio.id);
       const etaTick = Math.max(solved.etaTick, Number((tick + 0.1).toFixed(1)));
       if (etaTick === before.etaTick) continue;
-      const after: RushThreat = { ...before, etaTick };
+      // P27 item 2: his geometry is where the quarterback is when he reaches him now (a runner of the places only).
+      const after: RushThreat = {
+        ...before,
+        etaTick,
+        ...(before.distanceYards === undefined ? {} : { distanceYards: solved.distanceYards, closingSpeed: solved.closingSpeed }),
+      };
       m.threat = after;
       m.announcedArrival = false;
       if (book !== undefined) book.startGrid(after);
@@ -1342,7 +1347,7 @@ export function simulatePassPlayWith(
    */
   const placesWon = (m: RushMatchup, base: { readonly origin: RushThreat["origin"]; readonly rollRef: string; readonly side?: RunSide }, margin: number): { readonly threat: RushThreat; readonly spec: RunnerSpec } => {
     if (places === undefined || placesRules === undefined || rules.kind !== "L" || rules.freeRun === undefined) throw new Error("@ff/engine: a won rep solved with no places");
-    const at = places.pilePlace(pileXOf(m), tick);
+    const at = places.pilePlace(pileXOf(m), tick, m.rusher.bio.id);
     const steps = Math.floor(Math.max(0, margin - winMinMargin(tunables)) / tunables.arrival.dominanceMarginPerHalfTick);
     const spec: RunnerSpec = {
       rusher: m.rusher.bio.id,
@@ -1356,6 +1361,7 @@ export function simulatePassPlayWith(
       v0: 0,
       minEta: tick + placesRules.run.minWinTravelSeconds,
       headStartYards: steps * placesRules.run.dominanceYardsPerStep,
+      fromPile: true,
     };
     const solved = places.preview(spec);
     // The threat is built from the facts of the win, never from the travel table (`threatFromWonRep` is not called).
@@ -1380,9 +1386,50 @@ export function simulatePassPlayWith(
     const men: EngagedMan[] = [];
     for (const m of matchups) {
       if (m.threat !== undefined || (m.blocker === undefined && m.late === undefined)) continue;
-      men.push(engagedManOf({ rusher: m.rusher.bio.id, alignment: m.alignment, side: m.side, place: places.pilePlace(pileXOf(m), tick), qb: q }));
+      men.push(engagedManOf({ rusher: m.rusher.bio.id, alignment: m.alignment, side: m.side, place: places.pilePlace(pileXOf(m), tick, m.rusher.bio.id), qb: q }));
     }
     return men;
+  };
+  /**
+   * ADR-089 distance build (D4; engine-design.md 4): THE PUSH. The roll each man's tick rested on this tick (the
+   * `pass_rush_tick` CHECK's label, which a PUSH arrival names), and the men who had no threat when the tick's line
+   * battle began (only they can be reached by a driven pile this tick). Both rebuilt each tick.
+   */
+  const pushRefs = new Map<string, string>();
+  let freeAtTickStart = new Set<string>();
+  /**
+   * A pile within `arriveYards` of the quarterback's place, with this tick's push added, has reached him: a threat of
+   * origin WON_REP and approach PUSH, named by this tick's `pass_rush_tick` CHECK, travelling and due on the next tick,
+   * built outside the approach card. His geometry is his straight-line run from the pile's place to where the
+   * quarterback is then, over the tick (P27 item 2). The rep and the blocker are untouched. No die.
+   */
+  const pushArrival = (m: RushMatchup): void => {
+    if (places === undefined || placesRules?.push === undefined || m.threat !== undefined) return;
+    const id = String(m.rusher.bio.id);
+    const ref = pushRefs.get(id);
+    if (ref === undefined || !freeAtTickStart.has(id) || (m.blocker === undefined && m.late === undefined)) return;
+    const pile = places.pilePlace(pileXOf(m), tick, m.rusher.bio.id);
+    if (!pileReached(pile, places.qbAt(tick), placesRules.push.arriveYards)) return;
+    const eta = Number((tick + tunables.clock.tickStepSeconds).toFixed(1));
+    const q = places.qbAt(eta);
+    const run = Math.hypot(q.x - pile.x, q.y - pile.y);
+    m.threat = {
+      rusher: m.rusher.bio.id,
+      alignment: m.alignment,
+      origin: "WON_REP",
+      wonAtTick: tick,
+      etaTick: eta,
+      rollRef: ref,
+      distanceYards: run,
+      closingSpeed: run / tunables.clock.tickStepSeconds,
+      approach: "PUSH",
+    };
+    m.announcedArrival = false;
+    publishThreat(m.threat, "TRAVELLING");
+    if (book !== undefined) book.startGrid(m.threat);
+    retireIfBeyondClock(m);
+    if (sightBook !== undefined && m.threat !== undefined) sightBook.noteCreation(m.threat, tick);
+    if (stepUpRules !== undefined && m.threat !== undefined) createdOnTick.set(id, tick);
   };
 
   // §7.3 / §7.4 — a free runner is TRAVELLING from the snap. He is published
@@ -1860,6 +1907,8 @@ export function simulatePassPlayWith(
         tick,
       });
       log.check(l.check);
+      // ADR-089 distance build (D4): the late block's tick roll is what a PUSH arrival at his toucher's pile names.
+      if (places !== undefined) pushRefs.set(String(m.rusher.bio.id), l.check.roll.rngLabel);
       rush = l;
     } else {
       throw new Error("@ff/engine: a late block outside a pocket-1 block clock with its late block");
@@ -2167,6 +2216,10 @@ export function simulatePassPlayWith(
     // what is left is pursuit, which runs on the scramble's own clock (§8.8).
     if (scramble === undefined) {
       const tickRng = rushRng.fork(`t${tick.toFixed(1)}`);
+      if (places !== undefined) {
+        pushRefs.clear();
+        freeAtTickStart = new Set(matchups.filter((x) => x.threat === undefined).map((x) => String(x.rusher.bio.id)));
+      }
       for (const m of matchups) {
         // ADR-089 step 3 (E4): a late block has its own branch, before the rep (critique 3 B1).
         if (m.late !== undefined) {
@@ -2218,6 +2271,14 @@ export function simulatePassPlayWith(
           tickRollRef = jittered.check.roll.rngLabel;
         }
         log.check(rush.check);
+        // ADR-089 distance build (D4): a POWER rep with no threat yet and a tick margin above 0, below the win line,
+        // drives his pile back this tick (it enters the next frame); this tick's roll is what a PUSH arrival names.
+        if (places !== undefined) {
+          pushRefs.set(String(m.rusher.bio.id), tickRollRef);
+          if (placesRules?.push !== undefined && m.move === "POWER" && m.threat === undefined) {
+            places.addPush(m.rusher.bio.id, pushStepYards(placesRules.push, rush.margin, winMinMargin(tunables) - 1, tunables.clock.tickStepSeconds));
+          }
+        }
         // ADR-089 step 7 (plan §2.1; AM-4 `noLook.PUSH`): a bull rusher is registered EARLY at his push
         // window's first report, with no look and no die, when the rep his approach will read is PUSH.
         if (sightBook !== undefined && rules.kind === "S" && labelThreat !== undefined) {
@@ -2369,6 +2430,8 @@ export function simulatePassPlayWith(
         // ADR-089 step 4: m(t - 0.5) for the next tick's crossing time, under a step-4 block only.
         if (book !== undefined) m.previousMargin = rush.margin;
       }
+      // ADR-089 distance build (D4): the piles this tick's push brought within a yard of him, in card order.
+      if (places !== undefined) for (const m of matchups) pushArrival(m);
       // ADR-089 step 7 (plan §2's tick order, step 2): the line battle's beat looks, drawn where each
       // threat was created and written here, by remaining time and then the rusher's id.
       if (sightBook !== undefined) sightBook.beatLooks(tick);

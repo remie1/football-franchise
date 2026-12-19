@@ -465,18 +465,23 @@ export const P21R_IN_CONTRACTS = true;
 export const STEP7_ON_L_BUILT = true;
 
 /**
- * ADR-089 distance build (`docs/.../distance/petitions.md`): three contract petitions, each a flag, all false
+ * ADR-089 distance build (`ADR-089-distance-contracts-edits.md`): five contract petitions, each a flag, all false
  * until the owner's typed yes lands the text in contracts and the lift commit turns the flag true. A test grants
- * one through `pocketRulesUnder`'s petitions (`ContractPetitions.P26/P27/P28`), as step 7's were granted.
+ * one through `pocketRulesUnder`'s petitions (`ContractPetitions.P26/P27/P28A/P28B/P28C`), as step 7's were granted.
  *  - P26: `QbDecisionChoice` gains `"GIVE_GROUND"`; gates `pocket.places.giveGround`.
- *  - P27: the `POCKET_PLACES` event; gates the frames only (the places play without frames while it is false).
- *  - P28 (doc only): the cone's, the felt looks', the status's on shape L and the push's words; gates
- *    `pocket.sight.cone`, `pocket.places.pressure` and `pocket.places.push`.
- * There is no P3r flag: the push's words are P28's fourth item.
+ *  - P27: the `POCKET_PLACES` event, and what `RUSH_THREAT.distanceYards`/`closingSpeed` and `QB_HIT.contactSeconds`
+ *    mean under the places (items 2 and 3); gates the WHOLE `pocket.places` leaf. The frame itself is data only
+ *    (`sim/places.ts`'s `buildFrame`) until contracts carries the event: nothing is written.
+ *  - P28a (doc only): the cone's words; gates `pocket.sight.cone`.
+ *  - P28b (doc only): the felt looks', the status's and the `seen` words on shape L; gates `pocket.places.pressure`.
+ *  - P28c (doc only): the push's words on shape L (approach PUSH); gates `pocket.places.push`.
+ * There is no P3r flag: P2r and P3r land with the sudden clock's removal.
  */
 export const P26_IN_CONTRACTS = false;
 export const P27_IN_CONTRACTS = false;
-export const P28_IN_CONTRACTS = false;
+export const P28A_IN_CONTRACTS = false;
+export const P28B_IN_CONTRACTS = false;
+export const P28C_IN_CONTRACTS = false;
 
 /**
  * Which petitions are lifted: the constants above, or a test's own set. P6, P7 and P8 may be
@@ -509,7 +514,9 @@ export interface ContractPetitions {
   /** The distance build's three (false in the build until each lands); a test grants one here. */
   readonly P26?: boolean;
   readonly P27?: boolean;
-  readonly P28?: boolean;
+  readonly P28A?: boolean;
+  readonly P28B?: boolean;
+  readonly P28C?: boolean;
 }
 
 const IN_CONTRACTS: ContractPetitions = Object.freeze({
@@ -1334,7 +1341,8 @@ function exactTable(actual: unknown, expected: readonly number[], label: string)
  * ADR-089 distance build, D1 and D2 (`pocket.places`; engine-design.md 1.4): the places, on shape L only, behind
  * the free-run block and the late block (no free man may keep a set time). Every refusal is by name, before the
  * first die. The three sub-leaves (`pressure`, `push`, `giveGround`) are checked for their own needs and gated by
- * their petitions (P28 for the first two, P26 for giving ground); they are refused as not built until their pieces land.
+ * their petitions (P28b, P28c and P26); the whole leaf is gated by P27 (the meaning of the threat's geometry and the
+ * contact seconds changes under it). A sub-leaf not built yet is refused, never played as if it were off.
  */
 function checkPlaces(
   block: unknown,
@@ -1364,6 +1372,9 @@ function checkPlaces(
   }
   if (at.lateBlock === undefined) {
     throw new PocketRulesError(`${PLACES_BLOCK} without the late block (blitzPickup.lateBlock): no free man may keep a set time, so a touched man is blocked from the snap`);
+  }
+  if (!(at.petitions.P27 ?? P27_IN_CONTRACTS)) {
+    throw new PocketRulesError(`${PLACES_BLOCK} is refused until petition P27 is lifted: under the places RUSH_THREAT.distanceYards and closingSpeed and QB_HIT.contactSeconds change their meaning (P27 items 2 and 3)`);
   }
   if (isObject(at.freeRun) && at.freeRun.hold !== undefined) {
     throw new PocketRulesError(`${PLACES_BLOCK} with held references (blitzPickup.freeRun.hold): a held drop, spot or rating is a static reading the moving quarterback replaces`);
@@ -1397,22 +1408,19 @@ function checkPlaces(
     if (!granted) throw new PocketRulesError(`${label}.${leaf} is refused until petition ${petition} is lifted: ${why}`);
   };
   if (pressure !== undefined) {
-    refuseUntil("pressure", "P28", at.petitions.P28 ?? P28_IN_CONTRACTS, "a man in his block is looked for and the status reads him, which the pocket_sense and POCKET_STATUS docs allow only with P28");
+    refuseUntil("pressure", "P28b", at.petitions.P28B ?? P28B_IN_CONTRACTS, "a man in his block is looked for and the status reads him, which the pocket_sense and POCKET_STATUS docs allow only with P28b");
     if (at.sight?.registration?.kind !== "LOOKS") {
       throw new PocketRulesError(`${label}.pressure without the sight block's registration LOOKS (pocket.sight.registration): a man in his block is looked for like any other`);
     }
     if (at.sight.cone === undefined) {
       throw new PocketRulesError(`${label}.pressure without the vision cone (pocket.sight.cone): the cone is part of the owner's rule`);
     }
-    if (at.feel?.guess === "POCKET_FEEL") {
-      throw new PocketRulesError(`${label}.pressure with pocket.feel.guess POCKET_FEEL: his guess of a man he has felt in his block is not designed`);
-    }
     if (!isObject(pressure)) throw new PocketRulesError(`${label}.pressure must be an object, got ${String(pressure)}`);
     closedKeys(pressure, ["pressureFeltSeconds", "feltExtraYards", "inFrontYards"], `${label}.pressure`, "pressure by distance");
     for (const key of ["pressureFeltSeconds", "feltExtraYards", "inFrontYards"] as const) positive(pressure[key], `${label}.pressure.${key}`);
   }
   if (push !== undefined) {
-    refuseUntil("push", "P28", at.petitions.P28 ?? P28_IN_CONTRACTS, "the bull rush's PUSH words on shape L are P28's fourth item");
+    refuseUntil("push", "P28c", at.petitions.P28C ?? P28C_IN_CONTRACTS, "the bull rush's PUSH words on shape L are P28c's");
     if (at.contact === undefined) throw new PocketRulesError(`${label}.push without ${CONTACT_BLOCK}: a pile that reaches him is that block's contact`);
     if (!isObject(push)) throw new PocketRulesError(`${label}.push must be an object, got ${String(push)}`);
     closedKeys(push, ["pushMaxYardsPerSecond", "arriveYards"], `${label}.push`, "the bull rush");
@@ -1429,7 +1437,7 @@ function checkPlaces(
     positive(giveGround.giveGroundYards, `${label}.giveGround.giveGroundYards`);
     checkAppeal(giveGround.appeal, `${label}.giveGround.appeal`);
   }
-  for (const [leaf, there] of [["pressure", pressure], ["push", push], ["giveGround", giveGround]] as const) {
+  for (const [leaf, there] of [["pressure", pressure], ["giveGround", giveGround]] as const) {
     if (there !== undefined) {
       throw new PocketRulesError(`${label}.${leaf} is not built yet in this engine (the distance build lands D3, D4 and D5 after the places); it is refused, never played as if it were off`);
     }
@@ -2027,8 +2035,8 @@ export function step7Gate(
       "a live man the one roll has not registered is unseen at his hit, which QB_HIT.seen's doc with P21 allows only under sight by looks",
     );
   }
-  if (sight?.cone !== undefined && !(petitions.P28 ?? P28_IN_CONTRACTS)) {
-    refuse("the vision cone (pocket.sight.cone)", "P28", "a look's pocket_sense CHECK carries the cone's modifier and pocketFeel in testsAttrs, which the kind's doc names only with P28");
+  if (sight?.cone !== undefined && !(petitions.P28A ?? P28A_IN_CONTRACTS)) {
+    refuse("the vision cone (pocket.sight.cone)", "P28a", "a look's pocket_sense CHECK carries the cone's modifier and pocketFeel in testsAttrs, which the kind's doc names only with P28a");
   }
   if (sight?.alarm !== undefined && !p13) {
     refuse("the alarm (pocket.sight.alarm)", "P13", "its pick is a pocket_movement CHECK on :alarm, a label P13's roll accounting writes");
