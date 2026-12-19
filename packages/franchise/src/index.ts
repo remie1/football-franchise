@@ -140,6 +140,11 @@ export {
 export { marketError } from "./cap/grades.js";
 export { capForecast } from "./cap/forecast.js";
 export { CAP_LEANING, capLeaning, capPlan, floorShortfall, planWithFloor, presidentOf, teamCapPlan, type CapPlan } from "./cap/leaning.js";
+// ADR-103: the GM's read of the coach's money moves (nothing calls it yet).
+export {
+  GM_READ, gmRead,
+  type GmRead, type GmReadInput, type GmRefusal, type GmWarning, type GmWarningKind, type GmWarningLevel, type MoneyMove, type SeasonBooks,
+} from "./cap/gmRead.js";
 // ADR-087: players age, grow and get hurt (off unless runSeason's `players` switches them on).
 export { PLAYER_STEP_PREFIX, playerSteps, playerWeeks, emergencySignings, teamsPlayingNextWeek, type PlayerStepsConfig, type PlayerGameExtras } from "./players/steps.js";
 export { developmentWeek, learningRate, RATING_GROUPS, type DevelopmentWeekInput, type DevelopmentWeekResult } from "./players/development.js";
