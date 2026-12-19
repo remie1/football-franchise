@@ -196,3 +196,102 @@ The owner ruled on 2026-12-19 (typed "1. A 2. A 3. A 4. B"), on the proposal doc
   alone; habit B's cuts in camp, in March and designated; pay pushed later; the opinions; a trade's money
   before and after June 1; purity). No contracts edit. The franchise suite with it: 97 files, 1,454 tests
   pass (96 files and 1,425 tests before it, none changed).
+
+## 9. Step 3: the briefings (C3)
+
+Added 2026-12-19, when the owner typed "continue" on step 3. The GM brings the books to the coach before
+each money window, as a real cap meeting does (the proposal doc: "Like a real cap meeting, the GM brings
+the outlook before the coach acts").
+
+**The days (CHOSEN, provenance NONE).** Each briefing comes a week before the window it is about, on the
+same day of the week, so the coach has the week to act. Each day is read from its window's own day, so it
+moves with it (`franchise/src/cap/briefings.ts`, `capMomentDays`):
+
+| Moment | Day (today's calendar) | The window it comes before |
+|---|---|---|
+| `CUTDOWN` | PRESEASON week 2 day 2 | cut-down day (`rules.cutdown`) |
+| `TRADE_DEADLINE` | REGULAR_SEASON week 9 day 2 | the trade deadline (`rules.tradeDeadline`) |
+| `SEASON_END` | OFF_EVAL week 1 day 1 | the offseason opens (the draft order's day), a week before re-signing opens |
+| `RESIGNING` | OFF_EVAL week 2 day 1 | the tag deadline and re-signing's last round; the day the new cap is set |
+| `FREE_AGENCY` | OFF_EVAL week 4 day 1 | the new league year |
+| `DRAFT` | OFF_DRAFT week 2 day 4 | the draft |
+
+**What the GM reads (`gmOutlook`).** The read with no move: the books for this league year and the four
+after it (five seasons, the books view's span), counted as a move's read counts them, and his warnings on
+them at the read's own levels. A season short of the room for a full roster and its draft class by more
+than `GM_READ.least` is a caution when the routine fixes cover it, and a second-confirm warning (`CONFIRM`)
+when they would still leave it over the cap or unable to fill its roster (1a); a first season over the cap
+as it stands is `OVER_CAP` in place of `ROOM_NOW`, at the same levels; a first season under the team's
+cushion is a note. With them come the routine restructures of the first season, biggest base first, each
+with what it frees (exact, 2a). The input (`briefingInput`): the league's deals and dead money; in
+February the room the team has now carries over into the coming league year, as the computer teams count
+on it then; after the new league year, the carryover it set; the 53 in the season; each draft class still
+to come at its picks' estimated first-year cap numbers (`rookieReserve`, the computer teams' yardstick);
+the team's own cushion (`teamCapPlan`).
+
+**A fix found on the way.** In February (OFF_EVAL), whose moves count in the coming league year, the read
+counted that year with every deal and a 53-man fill. It now counts the top 51, as the computer teams count
+it then (`roomFor`). Nothing called the read, so nothing moved.
+
+**C3 as petitioned (the owner's typed yes asked 2026-12-19).** A new contracts file `capAdvice.ts`:
+
+```ts
+/** C3: the money moments the GM briefs the coach at. */
+export type CapMoment = "SEASON_END" | "RESIGNING" | "FREE_AGENCY" | "DRAFT" | "CUTDOWN" | "TRADE_DEADLINE";
+
+/** C3: one league year of a team's books, dollars, as the GM counts them. */
+export interface CapSeasonBooks {
+  season: number;
+  /** The league's cap, with the room carried over into it. */
+  cap: number;
+  /** Deals' cap numbers counted: the top 51 until the first game and every season ahead, every deal from it. */
+  pay: number;
+  dead: number;
+  /** Men under contract that season. */
+  men: number;
+  /** Each place short of a full roster (51; the roster limit in the season) at a rookie's minimum. */
+  fill: number;
+  /** Room kept for a draft class still to come. */
+  draftClass: number;
+  /** `cap - pay - dead`. */
+  room: number;
+  /** `room - fill - draftClass`: the room after a full roster and the draft class. */
+  effective: number;
+  /** What the routine restructures could free that season. */
+  fixable: number;
+}
+
+/** C3: how firm a warning is: information; a problem routine moves fix; one a move would need the coach's second confirm for. */
+export type CapWarningLevel = "NOTE" | "CAUTION" | "CONFIRM";
+
+/** C3: one warning. `kind` is franchise's own short name ("OVER_CAP", "FUTURE_CAP", "CUSHION"...), so a new kind needs no contracts edit. */
+export interface CapWarning {
+  kind: string;
+  level: CapWarningLevel;
+  season?: number;
+  /** Its size, dollars. */
+  amount: number;
+  /** What it is weighed against, dollars (the routine fixes, the cushion). */
+  against?: number;
+}
+
+/** C3: the GM's cap briefing to the coach. */
+export interface CapBriefing {
+  team: TeamId;
+  /** The GM speaking. */
+  gm: StaffId;
+  moment: CapMoment;
+  at: CalendarStamp;
+  /** Five league years, the first the one the coach's moves count in now. */
+  books: CapSeasonBooks[];
+  /** Second confirms first, then cautions, then notes; by season within each. */
+  warnings: CapWarning[];
+  /** The routine restructures of the books' first season, biggest base first: what each frees (they sum to its `fixable`). */
+  restructures: { player: PlayerId; frees: number }[];
+}
+```
+
+and the event `{ type: "GM_CAP_BRIEFING"; payload: CapBriefing }`. Franchise sends it from a day step that
+runs only for the coach's team (a new `runSeason` input naming it), before the mood step, on each moment's
+day; a team with no GM gets none. No walk names a coach's team, so every check and every computer team
+plays as before. The game's screens show it once the host runs the league year (§5 step 5).
