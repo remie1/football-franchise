@@ -99,6 +99,24 @@ export function assertSnapPictureFor(rules: PocketRules, calls: PlayCalls): void
     );
   }
   if (rules.kind === "LEGACY" || rules.freeRun === undefined) return;
+  // ADR-089 distance build (`pocket.places`): the quarterback's spot, and the spot of every man the call names as
+  // a blocker (his pairings, his centre, his available men, the men kept in), since a pile is at its blocker's x.
+  // A blocker the pickups bring in later (a man a late block's toucher is) is refused when his pile is needed.
+  if (rules.places !== undefined) {
+    const scheme = calls.offense.protectionScheme;
+    const named = new Set<string>([
+      ...calls.offense.protection.map((p) => String(p.blocker)),
+      ...(scheme?.center === undefined ? [] : [String(scheme.center)]),
+      ...(scheme?.available ?? []).map(String),
+      ...(scheme?.checkRelease ?? []).map(String),
+    ]);
+    const missing = [...named].filter((id) => !snap.offense.some((o) => String(o.player) === id));
+    if (missing.length > 0) {
+      throw new FreeRunTimingError(
+        `the snap picture (PlayCalls.snap.offense) has no entry for the blocker${missing.length === 1 ? "" : "s"} ${missing.join(", ")}; the places put a blocked man's pile at his blocker's spot (no spot is invented)`,
+      );
+    }
+  }
   for (const { rusher } of calls.defense.rush) {
     const entry = entryOf(snap, rusher);
     if (entry.moving !== undefined) {

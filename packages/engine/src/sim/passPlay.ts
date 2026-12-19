@@ -78,7 +78,9 @@ import { readPreSnap, resolvePickups, resolveStunts } from "./preSnap.js";
 import type { RushPlan } from "./preSnap.js";
 import { assertSnapPictureFor, timeFreeRunners } from "./freeRunTiming.js";
 import { readOfReceiver } from "./cone.js";
-import { PlacesBook } from "./places.js";
+import { freeRunRatingsOf } from "../resolve/freeRun.js";
+import { PlacesBook, PlacesError, engagedManOf } from "./places.js";
+import type { EngagedMan, RunnerSpec } from "./places.js";
 import { PocketRulesError, pocketRulesOf, pocketRulesUnder } from "./pocketRules.js";
 import { bumpFor, cleanExpiry, d23Pool, floorSecondsOf, isScreen, mustDecideNow, resetAfterMove, resolveCleanPick } from "./cleanPocket.js";
 import {
@@ -1250,6 +1252,7 @@ export function simulatePassPlayWith(
     publishThreat(m.threat, "RESET");
     m.threat = undefined;
     m.announcedArrival = false;
+    places?.release(m.rusher.bio.id);
   };
 
   /**
@@ -1316,6 +1319,70 @@ export function simulatePassPlayWith(
   /** Contact brought a man to the quarterback this tick: he is on him from here, whatever the quarterback does. */
   const pinPlaces = (m: RushMatchup): void => {
     if (places !== undefined && places.hasRunner(m.rusher.bio.id)) places.pinArrival(m.rusher.bio.id, tick);
+  };
+
+  /**
+   * ADR-089 distance build (D2b; engine-design.md 2.4, 2.5): where the man who blocks him stood at the snap,
+   * across (his snap x), which is where his pile is and the row it is read on. A late-blocked man's is his
+   * toucher's. No entry in the picture is a configuration fault (`FreeRunTimingError` up front names the known
+   * ones; a blocker the pickups bring in later is refused here).
+   */
+  const pileXOf = (m: RushMatchup): number => {
+    const id = m.blocker?.bio.id ?? m.late?.toucher.bio.id;
+    const spot = id === undefined ? undefined : calls.snap?.offense.find((o) => String(o.player) === String(id));
+    if (spot === undefined) throw new PlacesError(`the snap picture has no entry for ${String(id)}, who blocks ${String(m.rusher.bio.id)}; his pile is at that man's spot (no spot is invented)`);
+    return spot.x;
+  };
+  /**
+   * D2b: a rep won on this tick under the places. The threat is built as today (the same `rollRef`, origin and
+   * approach) but its ETA is solved from the pile's place on this tick, with no travel table, no dominance shave
+   * and no depth offset, no fresh get-off (he is already moving), his own speed, and never faster than one tick
+   * (`minWinTravelSeconds`). Returns the threat and the runner it would be; nothing is registered until the
+   * caller has chosen it over a sooner threat he already has.
+   */
+  const placesWon = (m: RushMatchup, base: { readonly origin: RushThreat["origin"]; readonly rollRef: string; readonly side?: RunSide }, margin: number): { readonly threat: RushThreat; readonly spec: RunnerSpec } => {
+    if (places === undefined || placesRules === undefined || rules.kind !== "L" || rules.freeRun === undefined) throw new Error("@ff/engine: a won rep solved with no places");
+    const at = places.pilePlace(pileXOf(m), tick);
+    const steps = Math.floor(Math.max(0, margin - winMinMargin(tunables)) / tunables.arrival.dominanceMarginPerHalfTick);
+    const spec: RunnerSpec = {
+      rusher: m.rusher.bio.id,
+      spot: at,
+      from: at,
+      crossYards: 0,
+      bend: m.alignment === "EDGE" ? rules.freeRun.edgePathFactor : 1,
+      reachYards: rules.freeRun.pathShortenYards,
+      ratings: freeRunRatingsOf(m.rusher),
+      startSeconds: tick,
+      v0: 0,
+      minEta: tick + placesRules.run.minWinTravelSeconds,
+      headStartYards: steps * placesRules.run.dominanceYardsPerStep,
+    };
+    const solved = places.preview(spec);
+    // The threat is built from the facts of the win, never from the travel table (`threatFromWonRep` is not called).
+    const threat: RushThreat = {
+      rusher: m.rusher.bio.id,
+      alignment: m.alignment,
+      origin: base.origin,
+      wonAtTick: tick,
+      etaTick: solved.etaTick,
+      rollRef: base.rollRef,
+      distanceYards: solved.distanceYards,
+      closingSpeed: solved.closingSpeed,
+      ...(base.side === undefined ? {} : { side: base.side }),
+      ...(m.wonApproach === undefined ? {} : { approach: m.wonApproach }),
+    };
+    return { threat, spec };
+  };
+  /** The men still in their blocks this tick (rebuilt each tick; `felt` is false until pressure by distance). */
+  const engagedNow = (): readonly EngagedMan[] => {
+    if (places === undefined) return [];
+    const q = places.qbAt(tick);
+    const men: EngagedMan[] = [];
+    for (const m of matchups) {
+      if (m.threat !== undefined || (m.blocker === undefined && m.late === undefined)) continue;
+      men.push(engagedManOf({ rusher: m.rusher.bio.id, alignment: m.alignment, side: m.side, place: places.pilePlace(pileXOf(m), tick), qb: q }));
+    }
+    return men;
   };
 
   // §7.3 / §7.4 — a free runner is TRAVELLING from the snap. He is published
@@ -1813,7 +1880,7 @@ export function simulatePassPlayWith(
           m.rusher.bio.id,
         );
       }
-      const won = withApproach(
+      const won = places !== undefined ? undefined : withApproach(
         lateThreatOf({
           tunables,
           rusher: m.rusher,
@@ -1827,14 +1894,23 @@ export function simulatePassPlayWith(
         }),
         m.wonApproach,
       );
-      m.threat = soonerThreat(before, won);
+      // ADR-089 distance build (D2b): under the places the ETA is solved from his toucher's pile (`placesWon`).
+      const placed = places === undefined ? undefined : placesWon(m, { origin: late.origin, rollRef: late.touchRollRef, ...(late.side === undefined ? {} : { side: late.side }) }, rush.margin);
+      m.threat = soonerThreat(before, placed === undefined ? (won as RushThreat) : placed.threat);
+      if (placed !== undefined && m.threat === placed.threat) {
+        places?.release(m.rusher.bio.id);
+        places?.register(placed.spec);
+        if (m.wonApproach === "ARC") places?.markArc(m.rusher.bio.id);
+      }
       if (m.threat !== before) {
         publishThreat(m.threat, "TRAVELLING");
         m.announcedArrival = false;
         // ADR-089 step 4: the beaten late block's contact time, from the late beat (S) or the
         // crossing of the late margin (L; the late clock's margin is 0 at its first engaged tick).
         if (book !== undefined) {
-          if (rules.kind === "S") {
+          if (places !== undefined) {
+            book.startGrid(m.threat);
+          } else if (rules.kind === "S") {
             book.startWonRepS(m.threat, late.beat !== undefined && late.beat.tick === tick ? late.beat.T : tick);
           } else {
             book.startWonRepL(m.threat, {
@@ -1857,12 +1933,14 @@ export function simulatePassPlayWith(
         publishThreat(before, "RESET");
         m.threat = undefined;
         m.announcedArrival = false;
+        places?.release(m.rusher.bio.id);
       }
     } else if (before !== undefined) {
       if (retiresBySustainedContainment(tunables, rush.band, m.consecutiveContains)) {
         publishThreat(before, "RESET");
         m.threat = undefined;
         m.announcedArrival = false;
+        places?.release(m.rusher.bio.id);
         m.consecutiveContains = 0;
       } else {
         const delayed = delayMan(m, before, recoverySecondsFor(tunables, rush.band));
@@ -2011,6 +2089,8 @@ export function simulatePassPlayWith(
     // ADR-089 step 7 (plan §2's tick order, step 1): the top-of-tick looks, right after the tick's
     // threat list is built (empty while he scrambles, so no look then).
     if (sightBook !== undefined) sightBook.topOfTickLooks(tick, threats);
+    // ADR-089 distance build (D2b): the men still in their blocks this tick, rebuilt each tick (never a threat).
+    if (places !== undefined) places.setEngaged(scramble === undefined ? engagedNow() : []);
     /** ADR-089 step 4: the arrival contest ran on this tick (CONTEST_BEFORE_THROW's site). */
     let contestedThisTick = false;
 
@@ -2193,7 +2273,7 @@ export function simulatePassPlayWith(
               m.rusher.bio.id,
             );
           }
-          const won = withApproach(threatFromWonRep({
+          const won = places !== undefined ? undefined : withApproach(threatFromWonRep({
             tunables,
             rusher: m.rusher.bio.id,
             alignment: m.alignment,
@@ -2209,7 +2289,14 @@ export function simulatePassPlayWith(
             // now LIVE for blocked EDGE rushers at those depths, not inert.
             position: m.rusher.bio.position,
           }), m.wonApproach);
-          m.threat = soonerThreat(before, won);
+          // ADR-089 distance build (D2b): under the places the ETA is solved from his pile (`placesWon`).
+          const placed = places === undefined ? undefined : placesWon(m, { origin: "WON_REP", rollRef: tickRollRef }, rush.margin);
+          m.threat = soonerThreat(before, placed === undefined ? (won as RushThreat) : placed.threat);
+          if (placed !== undefined && m.threat === placed.threat) {
+            places?.release(m.rusher.bio.id);
+            places?.register(placed.spec);
+            if (m.wonApproach === "ARC") places?.markArc(m.rusher.bio.id);
+          }
           // Winning again does not slow him down, so an existing sooner arrival
           // survives untouched — and an unchanged threat is not an event.
           if (m.threat !== before) {
@@ -2218,7 +2305,9 @@ export function simulatePassPlayWith(
             // ADR-089 step 4: the won rep's contact time (D21): the beat's breaking time plus his
             // travel (S), the crossing time plus his travel (L), his `etaTick` on today's clock (T).
             if (book !== undefined) {
-              if (rules.kind === "S") {
+              if (places !== undefined) {
+                book.startGrid(m.threat);
+              } else if (rules.kind === "S") {
                 book.startWonRepS(m.threat, m.beat !== undefined && m.beat.tick === tick ? m.beat.T : tick);
               } else if (rules.kind === "L") {
                 book.startWonRepL(m.threat, {
@@ -2247,6 +2336,7 @@ export function simulatePassPlayWith(
             publishThreat(before, "RESET");
             m.threat = undefined;
             m.announcedArrival = false;
+            places?.release(m.rusher.bio.id);
           }
         } else if (before !== undefined) {
           if (retiresBySustainedContainment(tunables, rush.band, m.consecutiveContains)) {
@@ -2258,6 +2348,7 @@ export function simulatePassPlayWith(
             publishThreat(before, "RESET");
             m.threat = undefined;
             m.announcedArrival = false;
+            places?.release(m.rusher.bio.id);
             m.consecutiveContains = 0;
           } else {
             // Still coming, but a blocker who recovered position costs him ground.
@@ -3220,6 +3311,7 @@ export function simulatePassPlayWith(
             if (m.threat !== undefined) publishThreat(m.threat, "RESET");
             m.threat = undefined;
             m.announcedArrival = false;
+            places?.release(m.rusher.bio.id);
             m.pressure = 0;
             m.previousBand = undefined;
             m.consecutiveContains = 0;

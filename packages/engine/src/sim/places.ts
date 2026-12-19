@@ -114,6 +114,10 @@ export interface RunnerSpec {
   readonly startSeconds: number;
   /** His speed along his path at the start (the creeper's), else 0. */
   readonly v0: number;
+  /** A won rep is never faster than this (seconds from the snap: the tick he won on plus `minWinTravelSeconds`). */
+  readonly minEta?: number;
+  /** A head start in yards off his path (the dominance dial, 0 while `dominanceYardsPerStep` is 0). */
+  readonly headStartYards?: number;
 }
 
 /** What the solver says about one runner now. */
@@ -210,6 +214,25 @@ export class PlacesBook {
     return this.solveRunner(r);
   }
 
+  /** What a runner of this spec would be solved to now, with nothing registered (a won rep that may not replace a sooner threat). */
+  preview(spec: RunnerSpec): Solved {
+    return this.solveRunner({ spec, holdSeconds: 0, arc: false, lastDistance: 0 });
+  }
+
+  /** A blocker's pile at `t`: on the offense's side of the line at his snap x, as deep as the table (D2b). */
+  pilePlace(snapX: number, t: number): Place {
+    return { x: snapX, y: -pileDepthAt(this.args.places.pile, snapX, this.ballX, t) };
+  }
+
+  private engagedNow: readonly EngagedMan[] = [];
+  /** The men still in their blocks as of the last tick's list (rebuilt each tick; `felt` false until pressure by distance). */
+  get engaged(): readonly EngagedMan[] {
+    return this.engagedNow;
+  }
+  setEngaged(men: readonly EngagedMan[]): void {
+    this.engagedNow = men;
+  }
+
   /** Marks a runner whose approach is ARC: a step up sends him round, adding the overrun to his path. */
   markArc(rusher: PlayerId): void {
     const r = this.runners.get(String(rusher));
@@ -258,7 +281,7 @@ export class PlacesBook {
     if (r.arc) {
       for (const m of this.moves) extra += m.arcYards * clamp((t - m.at) / this.qbTunables.moveSeconds, 0, 1);
     }
-    return Math.max(0, spec.bend * straight) + spec.crossYards + extra;
+    return Math.max(0, spec.bend * straight - (spec.headStartYards ?? 0)) + spec.crossYards + extra;
   }
 
   private solveRunner(r: Runner): Solved {
@@ -294,6 +317,7 @@ export class PlacesBook {
         lo = hi;
       }
     }
+    if (arrival !== undefined && spec.minEta !== undefined && arrival < spec.minEta) arrival = spec.minEta;
     if (arrival === undefined) {
       // Beyond the play's clock: an ETA the time retirement retires (never inside the play).
       r.lastDistance = this.requiredAt(r, horizon);
@@ -331,6 +355,25 @@ export class PlacesBook {
     const reach = Math.min(length, along / spec.bend);
     return { x: origin.x + (dx / length) * reach, y: origin.y + (dy / length) * reach };
   }
+}
+
+/** A man still in his block, as the tick's list holds him (never a threat: he is never sacked or published). */
+export interface EngagedMan {
+  readonly rusher: PlayerId;
+  readonly alignment: "EDGE" | "INTERIOR";
+  /** His card side (`undefined` where the card states none). */
+  readonly side: "LEFT" | "RIGHT" | undefined;
+  /** His pile's place this tick. */
+  readonly place: Place;
+  /** The straight line from his pile to the quarterback's place, yards. */
+  readonly distanceYards: number;
+  /** Whether the quarterback has felt him (a felt look registered him): false until pressure by distance. */
+  readonly felt: boolean;
+}
+
+/** One engaged man's entry for a tick: the pile `place` against the quarterback's `qb`. */
+export function engagedManOf(a: { rusher: PlayerId; alignment: "EDGE" | "INTERIOR"; side: "LEFT" | "RIGHT" | undefined; place: Place; qb: Place }): EngagedMan {
+  return { rusher: a.rusher, alignment: a.alignment, side: a.side, place: a.place, distanceYards: Math.hypot(a.place.x - a.qb.x, a.place.y - a.qb.y), felt: false };
 }
 
 /** The rounding every number on a frame carries: a tenth, so a stream hashes byte-stable. */

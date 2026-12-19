@@ -77,6 +77,23 @@ export function pictureFor(state: Pick<MatchGameState, "players" | "quarterback"
   return { ballX, offense, defense };
 }
 
+/**
+ * `pictureFor` with every man the call's protection scheme names (centre, available, check-release) placed too, so a
+ * blocker the pickups may bring in has a spot (the places put a pile at his x). A new function: `pictureFor`'s own
+ * output, and every picture an earlier suite draws, is as it was.
+ */
+export function pictureWithBlockersFor(state: Pick<MatchGameState, "players" | "quarterback">, calls: PlayCalls, options: PictureOptions = {}): SnapPicture {
+  const picture = pictureFor(state, calls, options);
+  const scheme = calls.offense.protectionScheme;
+  const extra = [...(scheme?.center === undefined ? [] : [scheme.center]), ...(scheme?.available ?? []), ...(scheme?.checkRelease ?? [])];
+  const offense = [...picture.offense];
+  extra.forEach((player, i) => {
+    if (offense.some((o) => o.player === player)) return;
+    offense.push({ player, x: picture.ballX + (i % 2 === 0 ? -1 : 1) * (0.5 + i), y: -1, stance: "DOWN" });
+  });
+  return { ...picture, offense };
+}
+
 /** `calls` with a picture of themselves on them. */
 export function withPicture(state: MatchGameState, calls: PlayCalls, options: PictureOptions = {}): PlayCalls {
   return { ...calls, snap: pictureFor(state, calls, options) };

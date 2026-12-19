@@ -17,7 +17,7 @@ import { DEFAULT_TUNABLES, PLACES_START } from "../src/tunables.js";
 import type { ContractPetitions } from "../src/sim/pocketRules.js";
 import type { PlacesTunables, Tunables } from "../src/tunables.js";
 import { LATE_BLOCK_FILED, PASS_FIXTURES, FREE_RUN_FILED, withStep3 } from "./pocketTunables.js";
-import { pictureFor } from "./snapFixtures.js";
+import { pictureWithBlockersFor } from "./snapFixtures.js";
 import { buildScenario } from "./fixtures.js";
 import { T_TUNABLES } from "./step4Fixtures.js";
 import { GRANTED_S7_L, J0_TUNABLES, JFLH_TUNABLES, playS7L, withDeclaredAlignments } from "./step7Fixtures.js";
@@ -465,7 +465,7 @@ describe("refused before the first die", () => {
 // --- the games --------------------------------------------------------------------------------------
 
 function pictureCalls(state: MatchGameState, calls: PlayCalls, ballX = 0): PlayCalls {
-  return { ...calls, snap: pictureFor(state, calls, { ballX }) };
+  return { ...calls, snap: pictureWithBlockersFor(state, calls, { ballX }) };
 }
 
 function run(tunables: Tunables, fixture: () => ReturnType<typeof buildScenario>, seed: string): readonly MatchEventEnvelope[] {
