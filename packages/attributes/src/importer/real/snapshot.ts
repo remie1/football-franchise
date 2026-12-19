@@ -102,6 +102,29 @@ export function injuryHistoryFiles(season: number): Readonly<Record<string, stri
   return out;
 }
 
+/**
+ * Seasons of public record the personality snapshot holds (ADR-102 §4.2, step 2): the four complete seasons
+ * before the league file's season. The file's own season is left out, so nothing after its cut is read.
+ */
+export const PERSONALITY_SEASONS = 4;
+
+/**
+ * The files one personality snapshot holds (ADR-102 §4.2, step 2): the players list (each man's gsis and pfr
+ * ids, to join the snap counts), and for each of the `PERSONALITY_SEASONS` seasons before `season` the
+ * play-by-play (who drew each flag) and the snap counts. The columns read are `personalityRecord.ts`'s. The
+ * contracts come from the dated table `standin-contracts` reads (`--contracts`), never a fresh one. Cadence:
+ * fetched on demand (`standin-personality -- --fetch`), never on a schedule; a kept folder is read again with
+ * `--snapshot`.
+ */
+export function personalityFiles(season: number): Readonly<Record<string, string>> {
+  const out: Record<string, string> = { players: "players/players.parquet" };
+  for (let y = season - PERSONALITY_SEASONS; y < season; y++) {
+    out[`pbp${y}`] = `pbp/play_by_play_${y}.parquet`;
+    out[`snaps${y}`] = `snap_counts/snap_counts_${y}.parquet`;
+  }
+  return out;
+}
+
 export interface ManifestEntry {
   readonly url: string;
   readonly bytes: number;

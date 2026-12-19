@@ -7,12 +7,17 @@
  * them in order and the 50 stored for a rating a migration adds but cannot derive.
  */
 import {
-  MIGRATION_V1_TO_V2, MIGRATION_V2_TO_V3, MIGRATION_V3_TO_V4, MIGRATION_V4_TO_V5, applyMigration,
+  MIGRATION_V1_TO_V2, MIGRATION_V2_TO_V3, MIGRATION_V3_TO_V4, MIGRATION_V4_TO_V5, MIGRATION_V5_TO_V6, applyMigration,
   type AttributeMap, type PlayerState, type RegistryMigration,
 } from "@ff/contracts";
 
-/** Every registry migration, oldest first. Each later schema bump adds its migration here (P19's F2 added MIGRATION_V4_TO_V5). */
-export const RATING_MIGRATIONS: readonly RegistryMigration[] = [MIGRATION_V1_TO_V2, MIGRATION_V2_TO_V3, MIGRATION_V3_TO_V4, MIGRATION_V4_TO_V5];
+/**
+ * Every registry migration, oldest first. Each later schema bump adds its migration here (P19's F2 added
+ * MIGRATION_V4_TO_V5; ADR-102 P1 added MIGRATION_V5_TO_V6).
+ */
+export const RATING_MIGRATIONS: readonly RegistryMigration[] = [
+  MIGRATION_V1_TO_V2, MIGRATION_V2_TO_V3, MIGRATION_V3_TO_V4, MIGRATION_V4_TO_V5, MIGRATION_V5_TO_V6,
+];
 
 /** League average: what `getAttr` reads for a missing rating. Stored so no player is left without one. */
 export const MISSING_RATING = 50;

@@ -144,8 +144,17 @@ describe("roster fit (ADR-080 §5)", () => {
     const players = [player("P1", "fiery"), player("P2", "quiet", 3)];
     const team: Team = { ...world.teams[0]!, roster: players.map((p) => p.bio.id), depthChart: { WR: [players[0]!.bio.id] } };
     const map = new Map(players.map((p) => [String(p.bio.id), p]));
-    const fit = rosterFit("demanding", team, map);
+    // The sheets are read only with ADR-102's switch on (step 2); the row's sums are the same as before it.
+    const fit = rosterFit("demanding", team, map, true);
     const expected = (2 * STYLE_MATCH.demanding.fiery + 3 * STYLE_MATCH.demanding.quiet) / 5;
     expect(fit).toBeCloseTo(expected, 12);
+  });
+
+  it("reads every man as the placeholder sheet (quiet, caring 1) with ADR-102's switch off, today's league", () => {
+    const players = [player("P1", "fiery"), player("P2", "quiet", 3)];
+    const team: Team = { ...world.teams[0]!, roster: players.map((p) => p.bio.id), depthChart: { WR: [players[0]!.bio.id] } };
+    const map = new Map(players.map((p) => [String(p.bio.id), p]));
+    expect(rosterFit("demanding", team, map)).toBeCloseTo(STYLE_MATCH.demanding.quiet, 12);
+    expect(rosterFit("demanding", team, map, false)).toBe(rosterFit("demanding", team, map));
   });
 });

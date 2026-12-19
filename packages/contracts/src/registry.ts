@@ -57,7 +57,7 @@ const FRONT: PositionGroup[] = ["OL","DL"];
 
 /** v0 registry, populated from match-engine.md §4. */
 export const ATTRIBUTE_REGISTRY_V1: AttributeRegistry = {
-  schemaVersion: 5,
+  schemaVersion: 6,
   attributes: Object.fromEntries([
     // Universal
     A("speed","Speed",ALL,"physical"),
@@ -134,6 +134,12 @@ export const ATTRIBUTE_REGISTRY_V1: AttributeRegistry = {
     // hemmed-in pick (the owner's One rating answer, ADR-089 step 7).
     // `introducedIn` is the schema version that added it (contracts.md §2): 5, not the helper's 1.
     { ...A("pocketFeel","Pocket Feel",ALL,"mental","Judges how long a spotted rusher needs to reach him, and whether he is outside the tackle box (ADR-089)"), introducedIn: 5 },
+    // ADR-102 P1 (player personality, first part): three parts of his personality sheet, fixed for
+    // life like volatility and discipline. Appended after pocketFeel, so every rating keeps its place.
+    // `introducedIn` is the schema version that added them (contracts.md §2): 6, not the helper's 1.
+    { ...A("footballIdentity","Football Identity",ALL,"mental","How much football is his whole life: low has a full life beyond it, high lives for it (ADR-102)"), introducedIn: 6 },
+    { ...A("bodyControl","Body Control",ALL,"mental","Whose plan he trusts for his body: low the team's doctors and timing, high his own people and his own timing (ADR-102)"), introducedIn: 6 },
+    { ...A("leadership","Leadership",ALL,"mental","How far his mood carries to others; his standing on the team sets the reach (ADR-102)"), introducedIn: 6 },
   ].map((d) => [d.id as unknown as string, d])),
 };
 
@@ -271,6 +277,23 @@ export const MIGRATION_V4_TO_V5: RegistryMigration = {
   fromVersion: 4,
   toVersion: 5,
   ops: [{ op: "add", attr: ATTRIBUTE_REGISTRY_V1.attributes["pocketFeel"]! }],
+};
+
+/**
+ * ADR-102 P1 (player personality, first part): adds `footballIdentity`, `bodyControl` and
+ * `leadership`, every position, `mental`, fixed for life. ADR-102's later steps are their readers.
+ *
+ * NO `defaultFrom`, as `MIGRATION_V3_TO_V4`. Nothing in the tree measures them, and seeding one from
+ * another rating would tie them together by construction. A map without them reads `getAttr`'s 50.
+ */
+export const MIGRATION_V5_TO_V6: RegistryMigration = {
+  fromVersion: 5,
+  toVersion: 6,
+  ops: [
+    { op: "add", attr: ATTRIBUTE_REGISTRY_V1.attributes["footballIdentity"]! },
+    { op: "add", attr: ATTRIBUTE_REGISTRY_V1.attributes["bodyControl"]! },
+    { op: "add", attr: ATTRIBUTE_REGISTRY_V1.attributes["leadership"]! },
+  ],
 };
 
 /** Coach attributes live in a separate namespace (Spec #11 §3). */

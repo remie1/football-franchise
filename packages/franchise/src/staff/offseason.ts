@@ -116,6 +116,11 @@ export interface StaffOffseasonInput {
   };
   /** The human's team, when no views are kept (with views, their context names it). */
   userTeam?: TeamId;
+  /**
+   * ADR-102 step 2: roster fit reads the players' own personality sheets. Absent or false: every man reads
+   * the placeholder sheet, as before the sheets were filled (`players/sheet.ts`).
+   */
+  personality?: boolean;
 }
 
 export interface StaffOffseasonResult {
@@ -704,14 +709,14 @@ export function runStaffOffseason(input: StaffOffseasonInput): StaffOffseasonRes
     const shortlist = ranked.slice(0, t.hcShortlist).map((x) => x.s);
     for (const own of [holder(team, "OC"), holder(team, "DC")]) if (own && !shortlist.includes(own)) shortlist.push(own);
     const presReports = shortlist.map((c) => candidateReport({
-      candidate: c, seat: "HEAD_COACH", evaluator: { staff: pres, team }, played, teamCount, players, seed,
+      candidate: c, seat: "HEAD_COACH", evaluator: { staff: pres, team }, played, teamCount, players, seed, personality: input.personality,
     }));
     // ADR-094 Q8 a: with a GM, his interview counts half.
     const gm = gmOf(team);
     const reports = !gm ? presReports : presReports.map((r, i) => ({
       ...r,
       judgement: (r.judgement + candidateReport({
-        candidate: shortlist[i]!, seat: "HEAD_COACH", evaluator: { staff: gm, team }, played, teamCount, players, seed, diceKey: "gm",
+        candidate: shortlist[i]!, seat: "HEAD_COACH", evaluator: { staff: gm, team }, played, teamCount, players, seed, diceKey: "gm", personality: input.personality,
       }).judgement) / 2,
     }));
     const best = [...reports].sort((a, b) => b.judgement - a.judgement || (a.staff < b.staff ? -1 : 1))[0]!;
@@ -766,7 +771,7 @@ export function runStaffOffseason(input: StaffOffseasonInput): StaffOffseasonRes
         if (!shortlist.includes(x.s)) shortlist.push(x.s);
       }
       const reports = shortlist.map((c) => candidateReport({
-        candidate: c, seat, evaluator: { staff: hc, team }, headCoach: hc, played, teamCount, players, seed,
+        candidate: c, seat, evaluator: { staff: hc, team }, headCoach: hc, played, teamCount, players, seed, personality: input.personality,
       }));
       const picked = input.choose?.(team.id, seat, reports);
       const humanPick = picked !== undefined ? reports.find((r) => r.staff === picked) : undefined;

@@ -111,13 +111,13 @@ const allShifted = (years: number) => Object.fromEntries(ABILITY_GROUPS.map((g) 
 const grown = (p: PlayerState) => ({ values: p.attributes.values, carry: p.attributes.development!.carry, body: p.attributes.development!.body });
 
 describe("the ability groups (§12.2.1)", () => {
-  it("puts every active rating in exactly one group, disguise in TECHNIQUE and volatility and discipline fixed", () => {
+  it("puts every active rating in exactly one group, disguise in TECHNIQUE and the personality ratings fixed", () => {
     const listed = Object.values(ABILITY_GROUP_MEMBERS).flat();
     expect(new Set(listed).size).toBe(listed.length);
     for (const id of ACTIVE) expect(ABILITY_GROUP_OF[id], id).toBeDefined();
     expect(listed.filter((id) => !ACTIVE.includes(id))).toEqual(["disguise"]);
     expect(ABILITY_GROUP_OF.disguise).toBe("TECHNIQUE");
-    expect(ABILITY_GROUP_MEMBERS.FIXED).toEqual(["volatility", "discipline"]);
+    expect(ABILITY_GROUP_MEMBERS.FIXED).toEqual(["volatility", "discipline", "footballIdentity", "bodyControl", "leadership"]);
     expect(Object.keys(ABILITY_GROUP_MEMBERS)).toEqual([...ABILITY_GROUPS, "FIXED"]);
     // The development week moves the same ratings on both paths.
     expect([...listed].sort()).toEqual(Object.values(GROUP_MEMBERS).flat().sort());
@@ -127,16 +127,24 @@ describe("the ability groups (§12.2.1)", () => {
     // calibration's careerAging.ts keeps `ABILITY_GROUP_COPY`, pinned by the same digest; calibration's
     // test reads this literal from this file, so a change here fails one side or the other until both move.
     expect(createHash("sha256").update(JSON.stringify(ABILITY_GROUP_MEMBERS)).digest("hex"))
+      .toBe("d39935df0579353b54fdbfff01490030f7392d709d8ff0c49fb41158a41104de");
+  });
+
+  it("is the old table, digest and all, once ADR-102's three are taken out (the old pin 14393505749f)", () => {
+    const three = ["footballIdentity", "bodyControl", "leadership"];
+    const old = Object.fromEntries(Object.entries(ABILITY_GROUP_MEMBERS).map(([g, ids]) => [g, ids.filter((id) => !three.includes(id))]));
+    expect(createHash("sha256").update(JSON.stringify(old)).digest("hex"))
       .toBe("14393505749f3bce4dc1ab58187c18759c70f467c4446a7cecd790188c28b3ff");
   });
 
-  it("is the old table, digest and all, once Pocket Feel is taken out (the old pin 35bf298a23dd)", () => {
-    const old = Object.fromEntries(Object.entries(ABILITY_GROUP_MEMBERS).map(([g, ids]) => [g, ids.filter((id) => id !== "pocketFeel")]));
+  it("is the old table, digest and all, once Pocket Feel and ADR-102's three are taken out (the old pin 35bf298a23dd)", () => {
+    const gone = ["pocketFeel", "footballIdentity", "bodyControl", "leadership"];
+    const old = Object.fromEntries(Object.entries(ABILITY_GROUP_MEMBERS).map(([g, ids]) => [g, ids.filter((id) => !gone.includes(id))]));
     expect(createHash("sha256").update(JSON.stringify(old)).digest("hex"))
       .toBe("35bf298a23dde171f8f7accdcc39be5233f7b33c44b1191f80a7d81716cb24df");
   });
 
-  it("gives the old table's output for one ability-path year, byte for byte, once Pocket Feel's value, carry entry and event lines are taken off (hash recorded at 332f407 and the same at d72eea4, before Pocket Feel)", () => {
+  it("gives the old table's output for one ability-path year, byte for byte, once Pocket Feel's and ADR-102's three's values, carry entries and event lines are taken off (hash recorded at 332f407 and the same at d72eea4, before Pocket Feel)", () => {
     // The scenario (oldTableScenario.ts) is built by both trees. Pocket Feel put anywhere that shifts another
     // rating's draw, or any other change to the weekly numbers, changes this hash.
     expect(createHash("sha256").update(abilityYearOutput()).digest("hex"))
@@ -156,6 +164,20 @@ describe("the ability groups (§12.2.1)", () => {
     });
     expect(rest(a)).toBe(rest(b));
     expect(a.attributes.values["pocketFeel"]).not.toBe(60);
+  });
+
+  it("never moves ADR-102's three on the ability path: a year leaves each where it was, with no carry entry and no change line", () => {
+    const three = ["footballIdentity", "bodyControl", "leadership"];
+    const start = makePlayer("pers", "QB", 24, { seasons: 2 });
+    const values: Record<string, number | undefined> = { ...start.attributes.values, footballIdentity: 83, bodyControl: 12, leadership: 67 };
+    const p = { ...start, attributes: { ...start.attributes, values } };
+    for (const week of [teamWeek("STARTER"), teamWeek("BACKUP")]) {
+      const after = runYear(p, week, ABILITY);
+      for (const id of three) {
+        expect(after.attributes.values[id], id).toBe(values[id]);
+        expect(id in after.attributes.development!.carry, id).toBe(false);
+      }
+    }
   });
 
   it("lets elusiveness and yac follow the body (quickness .6 and speed .3; .4 and .4), on top of main's followers", () => {

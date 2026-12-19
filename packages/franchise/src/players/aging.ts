@@ -225,9 +225,10 @@ export function agingSwitches(o: AgingOptions, development: boolean): Pick<Aging
 // ---------------------------------------------------------------------------------------------
 
 /**
- * Each rating's ability group, plus FIXED (volatility and discipline: personality, Spec #14, never
- * moved). The same table as calibration's `ABILITY_GROUP_COPY` (careerAging.ts), key for key and in
- * the same order, so the two give the same sha256 (`ABILITY_GROUP_DIGEST`); a test pins it here. The
+ * Each rating's ability group, plus FIXED (volatility, discipline and ADR-102's footballIdentity,
+ * bodyControl and leadership: personality, Spec #14, never moved). The same table as calibration's
+ * `ABILITY_GROUP_COPY` (careerAging.ts), key for key and in the same order, so the two give the same
+ * sha256 (`ABILITY_GROUP_DIGEST`); a test pins it here. The
  * four follow ratings (acceleration, mobility, firstStep, pursuit) sit in SPEED, their larger share;
  * they take both shares through `ABILITY_FOLLOWS`. elusiveness and yac sit in QUICKNESS ("Leaving
  * SKILL"). `disguise` is listed in TECHNIQUE as §12.2.1 lists it; no player carries it.
@@ -254,7 +255,7 @@ export const ABILITY_GROUP_MEMBERS: Readonly<Record<AbilityGroup | "FIXED", read
     "awareness", "reaction", "decisionMaking", "pocketPatience", "poise",
     "playRecognition", "instincts", "vision", "patience", "footballIQ", "gapDiscipline", "pocketFeel",
   ],
-  FIXED: ["volatility", "discipline"],
+  FIXED: ["volatility", "discipline", "footballIdentity", "bodyControl", "leadership"],
 };
 
 /** Each rating's ability group, read from `ABILITY_GROUP_MEMBERS`. */

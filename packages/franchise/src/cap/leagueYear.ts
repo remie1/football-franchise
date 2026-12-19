@@ -256,6 +256,12 @@ export interface LeagueYearConfig {
    */
   lowestPrice?: LowestPrice;
   /**
+   * ADR-102 step 2: the players read their own personality sheets (their needs) in contract talks: their
+   * asks and how they weigh each offer. Off (the default, absent): every man reads the placeholder sheet,
+   * as before the sheets were filled (`players/sheet.ts`).
+   */
+  personality?: boolean;
+  /**
    * Step 14's re-signing bids (the cap doc's "Whose men teams keep", 2026-12-05; the owner's yes of
    * 2026-12-18): on re-signing day a team prices its offer to its own free agent as free agency prices a
    * deal (step 12): never more than he asks, than its limit (its value of him, need counted) or than he
@@ -690,7 +696,7 @@ function reSign(
         if (!bid && !lastMan && overFull < 0) continue;
         // Step 14's small walk-away: his ask never goes below the least he will sign for (switched off, his minimum).
         const least = lowestPrice(p, pays?.get(String(p.bio.id)) ?? 0, floor, config.lowestPrice);
-        const ask = Math.max(least, askingPrice(p, askValue(p, config, curves, floor, config.cap(next)), "VALUE", 0, floor, ctx.seed, ctx.season));
+        const ask = Math.max(least, askingPrice(p, askValue(p, config, curves, floor, config.cap(next)), "VALUE", 0, floor, ctx.seed, ctx.season, config.personality));
         let offer = full;
         if (bid) {
           // Never more than he asks, than the team's limit (free agency's, step 12) or than he is worth to it,
@@ -704,7 +710,7 @@ function reSign(
         const worth = offerWorth(p, {
           apy: offer === full ? v.apy : apyOf(offer), guaranteed: guaranteedShare(offer), winShare: winShareOf(team.id, ctx.state),
           starts: wouldStart(g, pos, gradesAt(pos)), ownTeam: true,
-        }, ask);
+        }, ask, config.personality);
         if (worth >= 1) signed = signWithRoom(offer, (b) => lastMan || secondYearFits(team.id, offer, b, config.cap, p0, undefined, true));
         // A star who said no may be tagged at the deadline (a restricted free agent has his tenders instead):
         // only one the team found worth its full value of him, as without re-signing bids.
@@ -821,12 +827,12 @@ function campExtensions(
       if (!secondYearFits(team.id, offer, { ...b, contracts: b.contracts.map((c, j) => (j === oi ? shortened : c)) }, config.cap, plan, undefined, true)) continue;
       // Step 14's small walk-away: his ask never goes below the least he will sign for (switched off, his minimum).
       const ask = Math.max(lowestPrice(p, pays?.get(String(p.bio.id)) ?? 0, floor, config.lowestPrice),
-        askingPrice(p, askValue(p, config, curves, floor, config.cap(season)), "VALUE", 0, floor, ctx.seed, ctx.season));
+        askingPrice(p, askValue(p, config, curves, floor, config.cap(season)), "VALUE", 0, floor, ctx.seed, ctx.season, config.personality));
       const worth = offerWorth(p, {
         // He weighs the new deal's own pay, not the bonus money it carries over from his old one.
         apy: apyOf(fresh), guaranteed: guaranteedShare(offer), winShare: winShareOf(team.id, ctx.state),
         starts: wouldStart(g, p.bio.position, gradesAt(p.bio.position)), ownTeam: true,
-      }, ask);
+      }, ask, config.personality);
       if (worth < 1) continue;
       if (b !== book) {
         book.contracts = b.contracts;
@@ -1323,9 +1329,9 @@ function freeAgency(
     const floor = minimumSalary(season, cs, config.cap);
     const lowest = Math.max(floor, least.get(String(p.bio.id)) ?? 0);
     const value = askValue(p, config, curves, floor, config.cap(season));
-    if (!offersPrice) return [String(p.bio.id), Math.max(lowest, askingPrice(p, value, market.window, market.weeksIntoBargain, floor, ctx.seed, season))];
+    if (!offersPrice) return [String(p.bio.id), Math.max(lowest, askingPrice(p, value, market.window, market.weeksIntoBargain, floor, ctx.seed, season, config.personality))];
     // "offers", rule 1: no price by the date; rule 4: the ask he carried, when it is lower.
-    const fresh = Math.max(lowest, askingPrice(p, value, "VALUE", 0, floor, ctx.seed, season));
+    const fresh = Math.max(lowest, askingPrice(p, value, "VALUE", 0, floor, ctx.seed, season, config.personality));
     const kept = carried.get(String(p.bio.id));
     return [String(p.bio.id), kept === undefined ? fresh : Math.max(lowest, Math.min(fresh, kept))];
   }));
@@ -1481,7 +1487,7 @@ function freeAgency(
       }
       if (!best) continue;
       const terms = { winShare: winShareOf(t.id, ctx.state), starts: best.starts, ownTeam: lastTeam.get(String(best.p.bio.id)) === t.id };
-      const worth = offerWorth(best.p, { ...terms, apy: apyOf(best.contract), guaranteed: guaranteedShare(best.contract) }, asks.get(String(best.p.bio.id))!);
+      const worth = offerWorth(best.p, { ...terms, apy: apyOf(best.contract), guaranteed: guaranteedShare(best.contract) }, asks.get(String(best.p.bio.id))!, config.personality);
       const list = offers.get(String(best.p.bio.id)) ?? [];
       list.push({ team: t.id, contract: best.contract, worth, terms, limit: best.limit, room, ...(best.cut ? { cut: best.cut } : {}) });
       offers.set(String(best.p.bio.id), list);
@@ -1577,7 +1583,7 @@ function freeAgency(
     if (price <= apyOf(lead.contract)) return undefined;
     const raised = buildOffer(p, lead.team, season, ctx.day, price, lead.contract.years.filter((y) => !y.voidYear).length, seasonsIn(p, season), config.cap, "VETERAN");
     if (capNumber(raised.years[0]!) > lead.room) return undefined;
-    return { ...lead, contract: raised, worth: offerWorth(p, { ...lead.terms, apy: apyOf(raised), guaranteed: guaranteedShare(raised) }, ask) };
+    return { ...lead, contract: raised, worth: offerWorth(p, { ...lead.terms, apy: apyOf(raised), guaranteed: guaranteedShare(raised) }, ask, config.personality) };
   }
 }
 
