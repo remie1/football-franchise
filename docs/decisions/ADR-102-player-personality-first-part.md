@@ -8,7 +8,8 @@
   (https://claude.ai/artifact/VfmKDfqd7QJEcFGiK2a4yu; §2) and this note's Q8 and Q9, typed at 23:31Z, and
   Q7 by card at 23:52Z ("News and the room only for now", a; §12). Contracts edits P1, P2 and P3 approved
   by the owner's typed yes of 2026-12-18 23:22Z ("Yes, make contracts edits P1, P2 and P3.") and made:
-  P2 and P3 with step 1, P1 with step 2 (§14). Steps 1 to 3 built.
+  P2 and P3 with step 1, P1 with step 2 (§14). P4 approved by the owner's typed yes of 2026-12-19 16:10Z
+  ("Yes, make contracts edit P4") and made with step 4. Steps 1 to 4 built.
 - **Origin:** the owner's ask of 2026-12-18 12:39Z (real NFL stories, player personality on scouting
   reports, incidents tied to game facts such as an injury), and the owner's answers 3 and 4 in the
   rosters thread of 12:49Z (skills for getting on the same page; the room woven into interactive
@@ -513,3 +514,92 @@ thread, 2026-12-18 23:38Z).
   (4 more: rooms read, the same games, carrying on, the stand-ins' leaned volatility).
 - Not here: draft character reads (step 4), the president (step 5), the 20-season checks (step 6), and what a
   room's choices do (the behaviors note).
+
+**Step 4 (2026-12-19): character reads in the draft.** Contracts edit P4, the owner's typed yes 2026-12-19
+16:10Z: "Yes, make contracts edit P4". Everything else runs behind `runSeason`'s `personality` input, off by
+default, and reaches a walk only where it plays a draft.
+
+- `contracts/src/events.ts` (P4): a `DRAFT_BUZZ` prospect entry may carry `reason: "CHARACTER"`, told when a red
+  flag on him has leaked (his range already reads it). Absent, no reason is given, as before.
+  `contracts/test/personality.test.ts` pins the shape; `docs/design/contracts.md` records it.
+- `franchise/src/draft/character.ts` (new), `draftCharacter`, one draft class's reads:
+  - **Four kinds of concern**, each a score from 0 to 100 off the ratings: temper (volatility, and discipline
+    the other way), effort (football identity the other way), his own doctors (body control), a leader who can
+    split a room (leadership with volatility). Each kind's line sits about the top 3% of three made classes'
+    true scores (900 men each; 98th percentiles 66, 72 to 78, 74 to 75 and 68 to 70): temper 64, effort 74,
+    doctors 73, split 67. Off-field trouble (Q4 b) waits for a trait of its own, and the top needs for the
+    scouting report's words (the draft screen).
+  - **A team's read** of a man is its best estimate from what it has: the class's typical man, the public read
+    (background checks and college coaches: an error of 14 rating points, shared by every team), and its own
+    (an error of 6 + 12 × (1 − its scouting director's `readAccuracy` / 100), so 6 to 18; 50 with no director),
+    each weighed by how sure it is. The 45 men a team interviews at the combine (the league's limit since 2020,
+    REPORTED) read at half its error: its director's top 45 by his own list of the class, men in his top 150 with
+    a public question mark (the public read within 4 points of a line) first.
+  - **Flags and leaks:** a team flags a man when its read crosses a line. From OFF_DRAFT week 2, the weeks before
+    the draft, a flag on a man in the public's top 100 that the public read does not show may leak: each team
+    that flags him makes it leak with chance 1.2%, and one of them is drawn as the leaker. The public read and
+    every other team's read then take in the leaker's measurement, so a team that read him well moves little
+    and one that leaned on the public moves a lot. The draft buzz names him with the reason (P4), wherever the
+    marked board now ranks him.
+  - **Each GM's tolerances (Q8 a):** a level for the man (50, spread 20) and a spread for each kind about it
+    (15), from 0 (character first) to 100 (talent first), drawn on his own fork of
+    `franchise:characterTolerance` and held on draft day as open keys on his ratings (`toleranceTemper`,
+    `toleranceEffort`, `toleranceDoctors`, `toleranceSplit`, in both staff lists, like the trade traits); a held
+    key wins, and a team with no GM reads 50. His line for a kind moves up to 12 points below (character first)
+    or above (talent first) the concern line.
+  - **His board:** within his line a read changes nothing. Past it the man is marked down half a grade point
+    for each point past (a man four points past loses two grade points, about a round after the first); eight
+    points past on any kind, he is off the board (`OFF_BOARD`, a grade no pick or undrafted signing reaches).
+    The public's board, the consensus every team expects the others to follow and the buzz ranks by, is marked
+    from the public read at the middle GM's line, never off.
+- **Wiring:** the draft step holds the GMs' tolerances and plays `runDraftDay` with `personality`, so every
+  team's board goes through its reads and the consensus is marked; the buzz step reads the same class the same
+  way (its leaks known from week 2); `runSeason`'s `personality` turns both on.
+- **A man off a board is nobody a team could take later:** `choiceScores` leaves him out of the best a team
+  could still get at his position, and the draft-day trades' read of a team's best left (`waitRatio`) skips
+  him. Before, an off-board man who was the only one left at his position made the men ahead of him there look
+  like must-picks (a test: 740 against 65). Found in the replays' review and the trade thread's note.
+- **The sizes** (CHOSEN, every one): the lines, the errors, 45 interviews from a pool of 150, the question mark
+  at 4 points, leaks from the top 100 at 1.2% a flagging team, the tolerances' 50, 20, 15 and 12, half a point a
+  point, off at 8.
+- **Checked on drafts, MEASURED:** the stand-in league's walk (the money check's, growth and injuries on, the
+  trade market and early classes on as by default), seeds `s4-a` to `s4-d`, four seasons each: every draft day
+  was played again from the same people, order and draft-day trade hook, once with the reads off and once on.
+  The replay with them off matched the walk's own draft pick for pick in all 16 drafts.
+  - Leaks: 2.2 a draft (0 to 5).
+  - Off a board: of the public's top 300 men, a median board leaves 4 off (10th percentile 1, 90th 16, at
+    most 44), so GMs run from talent first to character first.
+  - Falls: men off five boards or more fell a round or more (32 picks) 30% of the time, against 8% for men no
+    team flagged (the draft's own churn when any pick changes): 3.4 a draft, about 2.5 above the churn, the
+    design's "a few a draft". Of first-round talents (picks 1 to 32 with the reads off), 2.4 a draft were off
+    five boards or more, and 1.0 a draft slid ten picks or more: the falling talent the owner's draft-day
+    conundrum asks for.
+  - Round 1's position groups: in these 16 drafts (512 picks a side) receivers and linebackers rose about 1.5
+    points with the reads on and defensive backs and linemen fell about as much, near two standard errors each.
+    So each of eight captured draft days (seeds `r1-a` to `r1-d`, two seasons each) was played ten times more
+    with the draft-day trades left out, the reads off and on under the same seed: 80 drafts, 2,560 round-1 picks a
+    side. The reads changed 2.0 round-1 picks a draft, and every group's share moved 0.11 picks a draft or less
+    (0.4 points), none past 2.2 standard errors (tight ends, +0.09 a draft), with the pattern above gone
+    (receivers -0.05, linebackers -0.09, defensive backs +0.11, linemen +0.10). So it was noise: the ratings
+    are drawn the same at every position, and the reads take no group's places.
+  - Each round's picks' mean overall, off to on, moved 0.3 points or less (72.6 against 72.5 in round 1, 58.4
+    against 58.4 in round 7), so the starter rates D7 counts should hold. D7's own count, over 20 seasons with
+    `--personality`, comes with step 6's draft check, agreed with the draft thread.
+  - Undrafted signings: 461 against 457 a draft (no team signs a man off its board).
+  - The fix above changed none of these drafts: seeds `s4-a` to `s4-c`, played before it, gave the same picks.
+- **Switch off = today (§11), MEASURED:** played on main as it stood (`707c793`) and with this step, personality
+  off: step 2's made-up sample season (seed `adr102-a`, growth and injuries on), the same byte for byte (9,213
+  events); and the stand-in league's money walk over two league years (seed `s4off-a`, growth and injuries on,
+  the trade market and early classes on), whose two drafts (224 and 256 picks), draft-day trades and buzz are
+  what this step touches: every event and the people after each season the same (17,860 and 21,294 events).
+- Tests: franchise `test/draft.character.test.ts` (21: the tolerances' spread, holding and the middle with no
+  GM; the reads by director and interview, flags, a class's order changing nothing; the marks by tolerance, the
+  board and the public's board; an off-board man in `choose` and the trade read; leaks from week 2 only, a few a
+  draft, on the public's top, moving the public and the teams that leaned on it more; the buzz named and
+  unchanged without leaks; the draft through the walk: tolerances held, no pick off its team's board, the
+  flagged men falling, every pick made once, the buzz's reasons, the same seed the same draft), contracts
+  `test/personality.test.ts` (P4).
+- Not here: the off-field kind (its trait), the top needs and the report's words (the draft screen); `DRAFT_FALL`
+  and the one who got away (ADR-100's player storylines); reads sharpening after the draft; the tolerances in
+  trades and free agency (the behaviors note); `--personality` on the many-season walks and D7 with it (step 6);
+  the president (step 5).
