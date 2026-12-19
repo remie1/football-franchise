@@ -545,6 +545,18 @@ with the user carries over a save.
    51.0 (52.4), every window still in range; the grade counts trades where one side sends nothing (real
    0, ours 0). Still off: our one-man-for-picks deals use two picks 25% of the time (real 12%), and the
    pick sent back comes from the same draft 36% of the time (real 84%).
+   **Fix: no GM trades away the side he fields** (2026-12-19). The draft thread's walk (rules off, seed
+   fit-x) crashed in week 4: a team with two centers, one left guard and no right guard played its backup
+   center at guard, traded him, and could not field a side at the next game. The market's counts by listed
+   position (`canSpare`: the starters at his position and his group's floor) let him go. The market now
+   takes the walk's own lineup test (`TradeStepsConfig.unfilled`, the players' steps' `unfilled`, which
+   fills each spot from the men who can play it): a computer GM shops, asks after or sends back in a swap
+   no man whose going leaves a side he can field today unable to play (`keepsSide`), agrees no deal that
+   would (`sidesHold`), and a full roster never lets such a man go. A team already unable to field a side
+   loses nothing by the test, as with `canSpare`. The cap check's walks pass the test whether the players'
+   steps run or not; `runSeason` hands the market the players' test when it has none. At the user's desk
+   the computer side is asked; the user's own team is the user's call (the owner, 2026-12-18: warnings,
+   never a block a real league would not make).
 8. News, rumors, fan demands (`narrative`).
 
 ## 11. Contracts edits (approved 2026-11-07 15:28Z, made)

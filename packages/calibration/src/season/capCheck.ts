@@ -778,6 +778,8 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
       },
       ...(input.trades === true ? { trades: {
         rate, cap, ...(input.marketPrices === "offers" ? { priceList: "typical" as const } : {}), ...(input.stylesFlipped === true ? { styles: "flipped" as const } : {}),
+        // The walk's own lineup test, with the players' steps on or off: no computer GM deals away the side he fields.
+        unfilled: (team, available, ps) => unfilledPosition(rated, team, available, ps),
       } } : {}),
       ...players,
       ...coachingSteps,

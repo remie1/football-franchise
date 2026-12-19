@@ -35,6 +35,7 @@ import { TAG_GROUP, TOP_51 } from "../cap/rules.js";
 import { helpOf } from "../cap/valueForMoney.js";
 import { STARTERS, WANTED, type Rate } from "../draft/board.js";
 import { isAvailable } from "../players/injuries.js";
+import type { PlayerStepsConfig } from "../players/steps.js";
 import { DRAFT_DAYS } from "../draft/steps.js";
 import { minimumSalary, rookieContract } from "../cap/signings.js";
 import { liveContract, release } from "../draft/money.js";
@@ -80,6 +81,15 @@ export interface TradeStepsConfig {
    * (`trades/traits.ts`): as drawn (absent), or each flipped, for the many-season check's second run.
    */
   styles?: StyleDraw;
+  /**
+   * The walk's test of fielding a side, as the players' steps take it (`PlayerStepsConfig.unfilled`):
+   * the position a team cannot fill from its fit men, or undefined when it can play. Given, a computer
+   * GM deals no man whose going would leave a side it can field today unable to play (`keepsSide`: a
+   * backup center playing right guard for a team with no right guard, which `canSpare`'s counts by
+   * listed position miss), and a full roster never lets such a man go. Absent, `canSpare` alone guards
+   * the lineup.
+   */
+  unfilled?: PlayerStepsConfig["unfilled"];
 }
 
 export const TRADE_STREAM = "franchise:trades";
@@ -223,6 +233,8 @@ export interface MarketContext {
    * only the coach's seat, held for the user's yes. True when it is held (not made today).
    */
   holdForCoach?: (deal: HeldDeal, events: FranchiseEvent[]) => boolean;
+  /** The walk's test of fielding a side (`TradeStepsConfig.unfilled`); absent, `canSpare` alone guards the lineup. */
+  unfilled?: PlayerStepsConfig["unfilled"];
 }
 type Ctx = MarketContext;
 
@@ -512,7 +524,7 @@ export const SWAP = { men: 3 } as const;
 
 /**
  * Step 7, player swaps (real: 7.3 a year, each side sending a man, 2016-25): a few of the buyer's own
- * men he could spare (`tradeableMen`), drawn by the talk, whose money fits both caps with the man he
+ * men he could spare (`tradeableMen`, his side kept: `keepsSide`), drawn by the talk, whose money fits both caps with the man he
  * buys, each at his keep value to the buyer (his bonus money pulled forward) and his worth to the
  * holder against the street.
  */
@@ -528,7 +540,8 @@ function swapMen(t: Talk, c: Ctx): SwapMan[] {
     if (!dealFits([main, { kind: "PLAYER", player: man.bio.id, from: t.buyer.team.id, to: t.holder.team.id }], c)) return [];
     const cost = valueTo(t.buyer, man, c, true) + accelerationCost(contract, c);
     const worth = valueTo(t.holder, man, c, false) - streetAlternative(t.holder, man.bio.position, c);
-    return worth > 0 ? [{ man, cost, worth }] : [];
+    // He goes back only if the buyer still fields its side without him, with the man it buys (`keepsSide`).
+    return worth > 0 && keepsSide(t.buyer.team, new Set([String(man.bio.id)]), [t.player], c) ? [{ man, cost, worth }] : [];
   });
 }
 
@@ -732,8 +745,8 @@ export function dealFits(pieces: readonly TradePiece[], c: Ctx): boolean {
 
 /**
  * Make the deal: contracts, dead money, rosters, depth charts, pick owners; a team over its roster limit
- * lets its lowest man go (by its own grades), never a man it just got. False, and nothing changes, if a
- * cap would break.
+ * lets its lowest man go (by its own grades), never a man it just got nor, with the walk's lineup test, one
+ * whose going leaves its side unable to play (`keepsSide`). False, and nothing changes, if a cap would break.
  */
 export function executeDeal(pieces: readonly TradePiece[], talk: TradeId, c: Ctx, events: FranchiseEvent[]): boolean {
   const people = c.people;
@@ -784,7 +797,8 @@ export function executeDeal(pieces: readonly TradePiece[], talk: TradeId, c: Ctx
 
   events.push({ type: "TRADE_EXECUTED", payload: { teams, talk, pieces: [...pieces], capMoves: money.capMoves } });
 
-  // A full roster lets its lowest man go (by its own grades), not a man it just got.
+  // A full roster lets its lowest man go (by its own grades), not a man it just got, nor one its side
+  // cannot do without (the walk's lineup test, when given).
   const byId = new Map(players.map((p) => [String(p.bio.id), p]));
   const limit = top51 ? (c.rules.offseasonRosterLimit ?? 90) : c.rules.rosterLimit;
   let freeAgents = people.freeAgents;
@@ -792,8 +806,15 @@ export function executeDeal(pieces: readonly TradePiece[], talk: TradeId, c: Ctx
     if ((gained.get(team.id) ?? 0) <= 0 || team.roster.length <= limit) return team;
     const rate = c.value.rateFor(team.id);
     const roster = team.roster.map((id) => byId.get(String(id))).filter((p): p is PlayerState => p !== undefined);
+    const unfilled = c.unfilled;
+    const fieldsNow = unfilled !== undefined && unfilled(team, fitOf(team.roster, byId), byId) === undefined;
+    const keeps = (p: PlayerState) => {
+      if (!fieldsNow) return true;
+      const after = teamAfter(team, new Set([String(p.bio.id)]), []);
+      return unfilled!(after, fitOf(after.roster, byId), byId) === undefined;
+    };
     const lowest = roster.filter((p) => !got.has(String(p.bio.id)) && canSpare(roster, p.bio.position))
-      .sort((a, b) => rate(a) - rate(b))[0];
+      .sort((a, b) => rate(a) - rate(b)).find(keeps);
     if (!lowest) return team;
     events.push(...release(book, dead, lowest.bio.id, team.id, c.at));
     const lid = String(lowest.bio.id);
@@ -861,6 +882,71 @@ export function tradeableMen(team: Team, c: Ctx): PlayerState[] {
   });
 }
 
+/** The men of a roster fit to play today, by id. */
+function fitOf(ids: readonly PlayerId[], byId: ReadonlyMap<string, PlayerState>): Set<string> {
+  return new Set(ids.map(String).filter((id) => { const p = byId.get(id); return p !== undefined && isAvailable(p); }));
+}
+
+/**
+ * The team as a deal would leave it: the men `out` gone from its roster and every depth chart, the men
+ * `got` added at the foot of their positions' charts (where `executeDeal` places them).
+ */
+function teamAfter(team: Team, out: ReadonlySet<string>, got: readonly PlayerState[]): Team {
+  const depthChart: Team["depthChart"] = {};
+  for (const [pos, ids] of Object.entries(team.depthChart) as [Position, PlayerId[] | undefined][]) {
+    depthChart[pos] = (ids ?? []).filter((id) => !out.has(String(id)));
+  }
+  for (const p of got) depthChart[p.bio.position] = [...(depthChart[p.bio.position] ?? []), p.bio.id];
+  return { ...team, roster: [...team.roster.filter((id) => !out.has(String(id))), ...got.map((p) => p.bio.id)], depthChart };
+}
+
+/** Whether each team, as it stands, can field a side today: read once a team a context. */
+const FIELDING = new WeakMap<MarketContext, WeakMap<Team, boolean>>();
+
+/** Can `team`, as it stands, field a side today by the walk's lineup test? True when there is no test. */
+function fieldsSide(team: Team, c: Ctx): boolean {
+  const unfilled = c.unfilled;
+  if (!unfilled) return true;
+  let memo = FIELDING.get(c);
+  if (!memo) { memo = new WeakMap(); FIELDING.set(c, memo); }
+  const had = memo.get(team);
+  if (had !== undefined) return had;
+  const yes = unfilled(team, fitOf(team.roster, c.byId), c.byId) === undefined;
+  memo.set(team, yes);
+  return yes;
+}
+
+/**
+ * Does `team` keep its side when the men `out` go and the men `got` come: by the walk's lineup test
+ * (`TradeStepsConfig.unfilled`), which fills each spot from the men who can play it (a center at guard,
+ * say). A team that cannot field a side today loses nothing by this measure (as `canSpare` lets a team
+ * already under its counts deal); with no test, every team keeps its side.
+ */
+export function keepsSide(team: Team, out: ReadonlySet<string>, got: readonly PlayerState[], c: Ctx): boolean {
+  const unfilled = c.unfilled;
+  if (!unfilled || out.size === 0 || !fieldsSide(team, c)) return true;
+  const after = teamAfter(team, out, got);
+  return unfilled(after, fitOf(after.roster, c.byId), c.byId) === undefined;
+}
+
+/**
+ * Does every team that sends a man in `pieces` keep its side (`keepsSide`), counting the men the deal
+ * brings it? `skip`: a team not asked (the user's own, at the GM's desk: the user's call).
+ */
+export function sidesHold(pieces: readonly TradePiece[], c: Ctx, skip?: TeamId): boolean {
+  if (!c.unfilled) return true;
+  const men = pieces.filter((p): p is Extract<TradePiece, { kind: "PLAYER" }> => p.kind === "PLAYER");
+  for (const from of new Set(men.map((m) => m.from))) {
+    if (from === skip) continue;
+    const team = c.people.teams.find((t) => t.id === from);
+    if (!team) continue;
+    const out = new Set(men.filter((m) => m.from === from).map((m) => String(m.player)));
+    const got = men.filter((m) => m.to === from).map((m) => c.byId.get(String(m.player))).filter((p): p is PlayerState => p !== undefined);
+    if (!keepsSide(team, out, got, c)) return false;
+  }
+  return true;
+}
+
 /** One call: find the man, weigh him on both sides, talk, check, examine, and trade. */
 function call(caller: Team, c: Ctx, rng: Rng, n: number, events: FranchiseEvent[]): void {
   const stance = caller.stance ?? "HOLD";
@@ -876,8 +962,16 @@ function call(caller: Team, c: Ctx, rng: Rng, n: number, events: FranchiseEvent[
     const k = (t.stance === first ? 0 : 1) + (c.user?.gm && t.id === c.user.team ? (userWeight > 0 ? u / userWeight : Infinity) : u);
     return { t, k };
   }).sort((a, b) => a.k - b.k).map((x) => x.t);
-  // A team deals a man only if it still has enough at his position to field a lineup without him.
+  // A team deals a man only if it still has enough at his position to field a lineup without him
+  // (`tradeableMen`), and still fields its side by the walk's lineup test (`keepsSide`, read once a man a call).
   const tradeable = (team: Team) => tradeableMen(team, c);
+  const spared = new Map<string, boolean>();
+  const spares = (holder: Team, m: PlayerState) => {
+    const key = `${String(holder.id)}/${String(m.bio.id)}`;
+    let yes = spared.get(key);
+    if (yes === undefined) { yes = keepsSide(holder, new Set([String(m.bio.id)]), [], c); spared.set(key, yes); }
+    return yes;
+  };
   const sample = <T>(xs: T[], k: number): T[] => {
     const a = [...xs];
     for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); [a[i], a[j]] = [a[j]!, a[i]!]; }
@@ -887,7 +981,7 @@ function call(caller: Team, c: Ctx, rng: Rng, n: number, events: FranchiseEvent[
   // The caller reads only its own side: a shopping team offers the man it values least against what he
   // would be worth to a team without its ties to him; a buying team asks after the man it wants most.
   // The other side's price comes out in the talk.
-  const fits = (holder: Team, buyer: Team, player: PlayerState) => capRoomFor(holder, buyer, player, c);
+  const fits = (holder: Team, buyer: Team, player: PlayerState) => capRoomFor(holder, buyer, player, c) && spares(holder, player);
   let pickd: { holder: Team; buyer: Team; player: PlayerState } | undefined;
   if (direction === "SHOPPING_PLAYER") {
     const side = c.sideOf(caller);
@@ -895,7 +989,8 @@ function call(caller: Team, c: Ctx, rng: Rng, n: number, events: FranchiseEvent[
       .map((m) => ({ m, edge: valueTo(side, m, c, false) - valueTo(side, m, c, true) }))
       .sort((a, b) => b.edge - a.edge);
     const partners = shuffled(others, "BUY").slice(0, SHOP.partners);
-    for (const { m } of men.slice(0, 1)) {
+    const first = men.find(({ m }) => spares(caller, m));
+    for (const { m } of first ? [first] : []) {
       const b = partners.find((t) => fits(caller, t, m));
       if (b) pickd = { holder: caller, buyer: b, player: m };
     }
@@ -938,6 +1033,8 @@ function call(caller: Team, c: Ctx, rng: Rng, n: number, events: FranchiseEvent[
   if (!deal) { ended("NO_DEAL"); return; }
   let { pkg } = deal;
   let pieces = piecesOf(t, pkg, deal.payer, deal.receiver);
+  // No GM agrees to a deal that leaves the side he fields unable to play (`sidesHold`).
+  if (!sidesHold(pieces, c)) { ended("NO_DEAL"); return; }
   events.push({ type: "TRADE_AGREED", payload: { talk: id, pieces } });
 
   // The physical, by the receiving team's strength staff.
@@ -961,7 +1058,8 @@ function call(caller: Team, c: Ctx, rng: Rng, n: number, events: FranchiseEvent[
     if (!stillFits) {
       // The buyer asks for a lower price; the holder takes it if it still covers his keep value.
       const lower = buyerPays
-        ? packages(t.buyer, t.holder, c).filter((p) => p.payerCost <= want && p.receiverWorth >= Math.max(0, t.keep)).pop()
+        ? [...packages(t.buyer, t.holder, c)].reverse().find((p) => p.payerCost <= want && p.receiverWorth >= Math.max(0, t.keep)
+          && sidesHold(piecesOf(t, p, deal.payer, deal.receiver), c))
         : undefined;
       if (!lower) {
         const by = buyerPays ? found.holder.id : found.buyer.id;
@@ -1060,6 +1158,7 @@ export function marketContext(
     byId, sideOf, franchiseQbs: new Set(qbs.map((q) => String(q.bio.id))),
     drafts, landing, classOf, rawNotProducing: rawNotProducingReader(people.players, config.rate),
     ...(config.user ? { user: config.user } : {}),
+    ...(config.unfilled ? { unfilled: config.unfilled } : {}),
     refresh: () => {
       c.byId = new Map(c.people.players.map((p) => [String(p.bio.id), p]));
       c.value = { ...c.value, people: c.people };
