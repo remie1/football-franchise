@@ -28,7 +28,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Tunables } from "@ff/engine";
-import { AMENDMENTS_PATH, amendmentsAtStep, amendmentsDigest, loadAmendments, type AmendmentsFile } from "./amendments.js";
+import { AMENDMENTS_PATH, amendmentsAtStep, amendmentsDigest, amendmentsThrough, loadAmendments, type AmendmentsFile } from "./amendments.js";
 import { FILED_PATH } from "./bands.js";
 import type { SeedSet } from "./corpus.js";
 import { buildDistanceArm, DISTANCE_FIT_R, TUNE_GRID_IDS, TUNE_GRID_R, type DistanceArm, type DistanceBuildOptions } from "./distanceArms.js";
@@ -41,7 +41,6 @@ import { RELEASE_BINS } from "./selection.js";
 import { AFTER_OWNER_FORM, openFiling, sanitize, type Step5bArgs } from "./step0.js";
 import { armFileOf, FULL_CORPUS, jsonText, realOf, STEP1_CALLER, step1Env, writeAtomic, type Step1Corpus, type Step1Env } from "./step1.js";
 import { step3StampOf } from "./step3.js";
-import { STEP5B_AMENDMENTS_PIN } from "./step5.js";
 import { binsOf, preflightStep5b, STEP5B_FIRST_PASS_FILE, STEP5B_FIRST_PASS_FINAL } from "./step5b.js";
 import {
   binIndexOf,
@@ -79,6 +78,12 @@ const PKG_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 // --- the constants ----------------------------------------------------------------------------------------------
 
 export const TUNE_ENTRY = "AM-24";
+/**
+ * This round's own view of the amendments file (AM-1 to AM-24): its records are stamped with it, and its commands read the file cut
+ * after AM-24 (`amendmentsThrough`), so AM-25, filed before the same step, leaves them where they were.
+ */
+export const TUNE_AMENDMENTS_PIN = "fnv1a:c671c14b";
+const TUNE_VIEW = Object.freeze({ through: TUNE_ENTRY, pin: TUNE_AMENDMENTS_PIN });
 /** The owner's word that opens the round (a card tap), as AM-24 files it. It is not the P29 typed yes, which the engine's and calibration's flags carry. */
 export const TUNE_OWNER_WORD = Object.freeze({ answeredAt: "2026-12-24T17:53:47Z", words: "Tune it once more", entry: TUNE_ENTRY });
 
@@ -186,7 +191,7 @@ export function tuneGateState(paths: { readonly pkgRoot?: string; readonly amend
   let view: AmendmentsFile | undefined;
   let amendmentsProblem: string | undefined;
   try {
-    view = amendmentsAtStep(loadAmendments(paths.amendments ?? join(pkgRoot, AMENDMENTS_PATH), openFiling(join(pkgRoot, FILED_PATH))), "5b");
+    view = amendmentsThrough(amendmentsAtStep(loadAmendments(paths.amendments ?? join(pkgRoot, AMENDMENTS_PATH), openFiling(join(pkgRoot, FILED_PATH))), "5b"), TUNE_ENTRY);
   } catch (e) {
     amendmentsProblem = e instanceof Error ? e.message : String(e);
   }
@@ -201,7 +206,7 @@ export function tuneGateState(paths: { readonly pkgRoot?: string; readonly amend
   return {
     ...(amendmentsProblem === undefined ? {} : { amendmentsProblem }),
     ...(view === undefined ? {} : { viewDigest: amendmentsDigest(view) }),
-    viewPin: STEP5B_AMENDMENTS_PIN,
+    viewPin: TUNE_AMENDMENTS_PIN,
     ...(go === undefined ? {} : { go }),
     petitions: { P26: P26_IN_CONTRACTS, P27: P27_IN_CONTRACTS, P28A: P28A_IN_CONTRACTS, P28B: P28B_IN_CONTRACTS, P28C: P28C_IN_CONTRACTS },
     lifted: STEP7_ON_L_BUILT,
@@ -217,8 +222,8 @@ export function tuneGateWaits(st: TuneGateState): readonly string[] {
   const waits: string[] = [];
   if (st.amendmentsProblem !== undefined) waits.push(`(1) an amendments file that loads: ${st.amendmentsProblem}`);
   else {
-    if (st.viewPin === null) waits.push("(1) 5b's view of the amendments file pinned: STEP5B_AMENDMENTS_PIN is null");
-    else if (st.viewDigest !== st.viewPin) waits.push(`(1) 5b's view of the amendments file as pinned: it digests to ${String(st.viewDigest)}, not STEP5B_AMENDMENTS_PIN ${st.viewPin}; an amendment is append-only`);
+    if (st.viewPin === null) waits.push("(1) the round's view of the amendments file pinned: TUNE_AMENDMENTS_PIN is null");
+    else if (st.viewDigest !== st.viewPin) waits.push(`(1) 5b's view of the amendments file, cut after ${TUNE_ENTRY}, as pinned: it digests to ${String(st.viewDigest)}, not TUNE_AMENDMENTS_PIN ${st.viewPin}; an amendment is append-only`);
     const go = st.go;
     if (go === undefined) waits.push(`(1) the owner's word of ${TUNE_OWNER_WORD.answeredAt} filed in ${TUNE_ENTRY} (5b's view holds no ${TUNE_ENTRY}), before the first arm`);
     else {
@@ -808,7 +813,7 @@ export function runTune(opts: TuneRunOptions): TuneRunResult {
   if (gate !== undefined) throw new Error(gate);
   const fits = opts.fits ?? readTuneFits();
   const dials = fittedTune(fits);
-  const pre = preflightStep5b(opts.filedPath, opts.amendmentsPath);
+  const pre = preflightStep5b(opts.filedPath, opts.amendmentsPath, TUNE_VIEW);
   const plan = planTune({ ...(opts.arms === undefined ? {} : { arms: opts.arms }), ...(opts.shard === undefined ? {} : { shard: opts.shard }), ...(opts.seedSet === undefined ? {} : { seedSet: opts.seedSet }) });
   const cacheDir = tuneCacheDir(opts.cacheParent, opts.env);
   log(`pocket step 5b tune: fingerprint ${opts.env.fingerprint}; amendments at 5b ${pre.digest}; dials: ${String(dials.extraYards)} extra yards, felt horizon ${String(dials.pressureFeltSeconds)}; arms cached in ${cacheDir}`);
@@ -938,7 +943,7 @@ export function runTuneDigests(opts: { readonly filedPath: string; readonly amen
   const gate = tuneGateRefusal(opts.gate ?? tuneGateState());
   if (gate !== undefined) throw new Error(gate);
   const dials = fittedTune(opts.fits ?? readTuneFits());
-  const pre = preflightStep5b(opts.filedPath, opts.amendmentsPath);
+  const pre = preflightStep5b(opts.filedPath, opts.amendmentsPath, TUNE_VIEW);
   const arms: Record<string, TuneDigestsResult["arms"][string]> = {};
   for (const id of opts.arms ?? TUNE_GRID_IDS) {
     const a = buildTuneArm(id, dials, { feel: pre.feel, ...petitionsOf(opts) });
@@ -979,7 +984,7 @@ export async function tuneCommand(args: Step5bArgs, log: (line: string) => void,
   }
   const cacheParent = args.cache ?? join(PKG_ROOT, TUNE_CACHE);
   if (args.fit !== undefined) {
-    const pre = preflightStep5b(filedPath, amendmentsPath);
+    const pre = preflightStep5b(filedPath, amendmentsPath, TUNE_VIEW);
     const t = { mobility: thirdsOf(1), step7: step7ThirdsOf(1) };
     const fitOpts: TuneF2Options = { env, amendments: pre.digest, classify: pre.guard.classify, cacheParent, log, thirdOf: t.mobility, thirds: t.step7, ...(args.shard === undefined ? {} : { shard: args.shard }) };
     if (args.fit === "F0") {

@@ -126,8 +126,11 @@ export const AMENDMENTS_PATH = "reports/adr-089-amendments.filed.json";
  * AM-24 (the distance build's one more tuning round: Appendix M, M.10), filed before 5b and before any of the round's arms, moved the whole
  * file and 5b's view from `fnv1a:53a43313` to `fnv1a:c671c14b` (AM-1 to AM-24). AM-23's distance pass keeps its own stamp, `fnv1a:53a43313`
  * (`DISTANCE_AMENDMENTS_PIN`), reading the view cut after AM-23 (`amendmentsThrough`).
+ * AM-25 (the second grading at T6: Appendix M, M.12), filed before 5b and before any arm of that grading, moved the whole file and 5b's view
+ * from `fnv1a:c671c14b` to `fnv1a:2009c737` (AM-1 to AM-25). AM-24's tune round keeps its own stamp, `fnv1a:c671c14b`
+ * (`TUNE_AMENDMENTS_PIN`), reading the view cut after AM-24.
  */
-export const AMENDMENTS_DIGEST = "fnv1a:c671c14b";
+export const AMENDMENTS_DIGEST = "fnv1a:2009c737";
 
 /**
  * The file's step-2 view (`amendmentsDigestAtStep(file, "2")`): its entries cut to those filed before

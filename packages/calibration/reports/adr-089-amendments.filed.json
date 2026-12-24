@@ -2124,6 +2124,49 @@
           "R27": "M.10: the grid is T3 to T10, every piece on; the pick is AM-23's; a winner at the edge is reported, not widened; F2 is played again at a winner other than R = 8."
         }
       }
+    },
+    {
+      "id": "AM-25",
+      "name": "the second grading at T6: one grading at one commit before any S path is deleted, T6 on each base, the selection commit, the records and what goes to the owner",
+      "filedBeforeStep": "5b",
+      "steps": [
+        "5b"
+      ],
+      "supersedes": [],
+      "untouched": [],
+      "defaults": [],
+      "adrLines": [
+        1061,
+        1062,
+        1063
+      ],
+      "cites": [
+        179,
+        1128
+      ],
+      "record": "ADR-089 Appendix M, M.12",
+      "reason": "AM-24's tune round picked T6, shape L at R = 6 with the distance build (M.11, R28). Under AM-10 ifL as M.5 restates it, and under AM-11's Check twice, AM-13 item 27, AM-18 item 5 and AM-19, steps 6 and 7 are graded again at that winner before any shape-S code is deleted. The rules filed for that second grading were written for a shape-S winner, whose dials each base could take whole; T6 carries pieces that some bases' blocks do not admit. This entry is filed before the first arm of the second grading is defined, built or played. It files readings R29 to R33 (M.12): the one grading, T6 on each base, the selection commit and R-9's twin, the records, and what goes to the owner. It moves no band, re-grades nothing, supersedes no clause and carries no guard rule.",
+      "ownersWord": {
+        "ts": "2026-12-24T17:53:47Z",
+        "words": "Tune it once more",
+        "question": {
+          "words": "Tune the distance build once more before moving on?",
+          "option": "I fix the early pressure and the missing hits, re-measure once (about half a day), then go on with the best setting.",
+          "otherOption": {
+            "words": "Keep it and move on",
+            "option": "The 9-second clock goes forward as measured, the gaps go to the QB judgment work and later tuning, and the follow-ups start now."
+          }
+        }
+      },
+      "rule": {
+        "readings": {
+          "R29": "M.12 (one grading, at one commit, before any S path is deleted): Under the owner's word of 2026-12-24 (go on with the best setting, R28) and AM-10 ifL as M.5 restates it, steps 6 and 7 are graded at T6 by the rules filed for the second grading: AM-11's Check twice (J.9 item 3), AM-13 item 27 for step 6, AM-18 item 5 (secondGrading) for step 7, AM-19's five pairs for the guard, its fresh bases and its replays. Both sides are played at one commit, before any S path is deleted: the interim side (D1 against step 4's records with AM-12's exception on the generated league's seed set 2, I.13; F5 and H0 against step 6's records; J0 and JF against step 7's) and the winner side (F0, H0W, H7W to H15W, H0MW and step 7's W arms as AM-18 item 5 names them). Steps 6 and 7's blocks already run on shape L (STEP7_ON_L_BUILT, true in both packages), and the winner side plays them there, so this one grading is also M.5's \"built again on L and graded again\" (CHOSEN, shown to the owner: one round, not two).",
+          "R30": "M.12 (T6 on each base): The winner's dials are T6's (R28): shape L at R = 6 with the distance build. Each base carries them as far as its own blocks allow under the engine's closed sets (sim/pocketRules.ts), and no further: F0, pocket-1.s5a's parts at T6: the gradual clock at R = 6 and the places block (the quarterback's places, the piles and the run) with the push, which needs the contact block (step 4's); not the felt pressure, the cone or giving ground. H0W, pocket-1.s6's parts at T6: F0's, with giving ground, which needs the outs block (step 6's). Step 7's W arms, pocket-1.s7's parts at T6: H0W's, with the felt pressure (feltStart PACE, feltExtraYards -0.53125, pressureFeltSeconds 0.9), which needs the sight block's registration looks, the cone and PER_RUSHER, and with the cone at F1's 87.5. JFW is T6's own tree, so its streams equal T6's at the grading's commit; a difference is a fault. Each W arm is its step's arm with that step's base at T6 in place of the interim base, as filed (H7W to H15W and H0MW on H0W; step 7's W arms on H0W). AM-10 item 5's \"every measure equals its grid arm's\" (R-9) reads JFW against T6, the grid arm at the winner being JF's tree; F0 is graded on its s5b clauses as filed.",
+          "R31": "M.12 (the selection commit): F0 is restamped pocket-1.s5b (AM-10 item 5; b 5, caller v7) at a selection commit before the second pass: its overlay and digest are recorded, ENGINE_RULES gains the name, and R-1 records its pins on F0, as the relocated 5b's plan set it for S. R-9's twin (AM-18 item 4) is read on the grid that selected T6: T3 to T10 played again with no cache at the selection commit, and the winner and every loss recomputed by AM-23's rule.",
+          "R32": "M.12 (the records): reports/adr-089-step5b.md and .json (the second pass: the twin, the guard, F0's grade and the faults), reports/adr-089-step6-at-winner.md and .json (AM-13 item 27) and reports/adr-089-step7-at-winner.md and .json (AM-18 item 5); never steps 6 and 7's own; each final once written.",
+          "R33": "M.12 (what goes to the owner): As filed: a graded clause whose verdict on the generated league's seed set 1 goes from PASS to FAIL, or a guard breach, goes to the owner before step 8a, and no S path is deleted before the owner has seen it; FAIL to PASS, a split that comes or goes, and any structural fault are printed and told."
+        }
+      }
     }
   ]
 }
