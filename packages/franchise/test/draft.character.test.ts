@@ -409,4 +409,25 @@ describe("the draft with the players' personality on (ADR-102 step 4)", () => {
   it("plays the same seed the same way", () => {
     expect(walk(true).events).toEqual(on.events);
   });
+
+  it("plays alone by the draft's and the market's own setting, and stays off by it under the switch (§11's parts alone, step 6)", () => {
+    const part = (personality: boolean, own: boolean) => runSeason({
+      league, season: 2026, seed: "s", resolve: fake, people: people0, through: "YEAR",
+      draft: { rate, makeClass: walkClass, cap, personality: own }, leagueYear: { rate, cap }, trades: { rate, cap, personality: own },
+      ...(personality ? { personality: {} } : {}),
+    });
+    const rooms = (run: typeof on) => run.events.filter((e) => e.event.type === "LOCKER_ROOM_READ").length;
+    const reasons = (run: typeof on) => buzz(run).flatMap((b) => b.payload.prospects.filter((x) => x.reason !== undefined));
+    const alone = part(false, true);
+    for (const g of gms(alone)) for (const k of CHARACTER_KINDS) expect(g.attributes[TOLERANCE_KEYS[k]], `${String(g.id)} ${k}`).toBeDefined();
+    expect(rooms(alone)).toBe(0);
+    expect(alone.people!.playerMemory?.personality).toBeUndefined();
+    // Under the switch with the draft's own setting off: the weekly step runs, the draft reads nothing.
+    const offByName = part(true, false);
+    expect(rooms(offByName)).toBeGreaterThan(0);
+    for (const g of gms(offByName)) expect(g.attributes[TOLERANCE_KEYS.temper]).toBeUndefined();
+    expect(reasons(offByName)).toEqual([]);
+    // With the switch, the draft's own setting unset or on plays the same draft.
+    expect(part(true, true).events).toEqual(on.events);
+  });
 });

@@ -59,8 +59,10 @@ export interface StaffStepsConfig {
   /**
    * ADR-102 step 5: the presidents' traits (`president.ts`): each rolls patience, hands-on and players'
    * voice once and keeps them; patience scales his firing chances and players' voice weighs the room in
-   * his read of the head coach. `runSeason` sets it with its personality switch. Absent or false: every
-   * president judges as before, and no step is added.
+   * his read of the head coach. `runSeason` sets it with its personality switch when this is absent; set
+   * here, it wins either way (§11's checks of each part alone, step 6: on without the switch, he reads no
+   * locker room, which only the weekly step keeps). Absent or false: every president judges as before, and
+   * no step is added.
    */
   readonly president?: boolean;
 }

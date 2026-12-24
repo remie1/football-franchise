@@ -152,6 +152,45 @@ describe("habit B: a deal that costs more to cut than it saves is left alone (AD
     expect(theirRoster(on)).not.toContain("min-WR");
   });
 
+  it("two claims by one team at one position each let go the man its cut weighs least, the second read after the first", () => {
+    // t0 cuts two newer receivers (62, 61). t1's three weakest receivers: a man paid mostly in bonus (50, his cut
+    // costs more than it saves) and two on their minimum (51, 52). Each claimed man beats the man he replaces by
+    // the claim margin. The cut-down keeps each man's saving from one claim to the next, so this pins the order.
+    expect(61).toBeGreaterThanOrEqual(52 + CLAIM_MARGIN);
+    const ours = seats.map(({ pos, i, ovr }) => ({ p: man(`t0-${pos}-${i}`, pos, ovr), ovr }));
+    const spare1 = man("spare1-WR", "WR", 62, 23, 1);
+    const spare2 = man("spare2-WR", "WR", 61, 23, 1);
+    const theirs = seats.filter(({ pos, i }) => !(pos === "WR" && i >= 3)).map(({ pos, i, ovr }) => ({ p: man(`t1-${pos}-${i}`, pos, ovr, 27, 5, t1.id), ovr }));
+    const bonusMan = man("bonus-WR", "WR", 50, 27, 5, t1.id);
+    const minMan = man("min-WR", "WR", 51, 27, 5, t1.id);
+    const min2Man = man("min2-WR", "WR", 52, 27, 5, t1.id);
+    const before: LeaguePeople = {
+      teams: [asTeam(t0, [...ours.map((m) => m.p), spare1, spare2]), asTeam(t1, [...theirs.map((m) => m.p), bonusMan, minMan, min2Man])],
+      players: [...ours.map((m) => m.p), spare1, spare2, ...theirs.map((m) => m.p), bonusMan, minMan, min2Man],
+      picks: [], classes: [], freeAgents: [], deadMoney: [], waiverOrder: [t0.id, t1.id],
+      contracts: [
+        ...payroll(ours, cap(YEAR) / 2), flat(spare1, minimumSalary(YEAR, 1, cap)), flat(spare2, minimumSalary(YEAR, 1, cap)),
+        ...payroll(theirs, cap(YEAR) / 2, t1.id), longDeal(bonusMan, 4, 1_000_000, 10_000_000, t1.id),
+        flat(minMan, minimumSalary(YEAR, 5, cap), t1.id), flat(min2Man, minimumSalary(YEAR, 5, cap), t1.id),
+      ],
+    };
+    const cut = (config: { uncuttable?: boolean }) => runCutdown(before, { season: YEAR, rules: DEFAULT_LEAGUE_RULES, rate, cap, ...config });
+    const claims = (r: ReturnType<typeof cut>) => r.events.filter((e) => e.type === "WAIVER_CLAIMED").map((e) => String((e.payload as { player: unknown }).player));
+    const theirRoster = (r: ReturnType<typeof cut>) => r.people.teams.find((t) => t.id === t1.id)!.roster.map(String);
+    // Habit B on: the bonus man stays; the first claim lets the 51 go, the second the 52.
+    const on = cut({});
+    expect(claims(on)).toEqual(["spare1-WR", "spare2-WR"]);
+    expect(theirRoster(on)).toEqual(expect.arrayContaining(["bonus-WR", "spare1-WR", "spare2-WR"]));
+    expect(theirRoster(on)).not.toContain("min-WR");
+    expect(theirRoster(on)).not.toContain("min2-WR");
+    // Off: the bonus man goes first, then the 51.
+    const off = cut({ uncuttable: false });
+    expect(claims(off)).toEqual(["spare1-WR", "spare2-WR"]);
+    expect(theirRoster(off)).toEqual(expect.arrayContaining(["min2-WR", "spare1-WR", "spare2-WR"]));
+    expect(theirRoster(off)).not.toContain("bonus-WR");
+    expect(theirRoster(off)).not.toContain("min-WR");
+  });
+
   it("the cap check after cut-down day passes over a cut that saves nothing once its cost is counted (B: next season's cap; A: his place refilled)", () => {
     // $2M over. The weakest man is paid his minimum, which no restructure can turn into bonus, with $3M of
     // signing bonus a season for four seasons: his cut saves his minimum and puts $9M on next season's cap,

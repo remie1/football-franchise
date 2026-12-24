@@ -51,7 +51,7 @@ import type { StaffState } from "@ff/contracts";
 import { DEFAULT_CALLER_VERSION, type CallerVersion } from "../caller/anticipate.js";
 import { agingFromRecord, agingLabel, assertRulesAct, sameAging, type AgingSwitches } from "./agingFlags.js";
 import { assertInjuryRecordNamed, assertMoneyActs, moneyFromRecord, moneyLabel, sameMoney, type MoneySwitches } from "./moneyFlags.js";
-import type { CapCheckInput } from "./capCheck.js";
+import { isPersonalityPart, type CapCheckInput, type PersonalityPart } from "./capCheck.js";
 import { CAREER_ROWS_VERSION, runCareerCheck, type CareerCheckOptions, type CareerCheckpoint, type CareerCheckRows, type CareerReaderState } from "./careerCheck.js";
 import type { DraftReaderState } from "./draftCheck.js";
 import type { SeasonPeople } from "./realSeason.js";
@@ -114,6 +114,20 @@ export function armInput(arm: CareerArm, aging: AgingSwitches = {}): Pick<CapChe
       return { players: { development: true, injuries: true, ...aging }, staffTransform: (staff) => withHeadCoachLineups(staff, lineup) };
     }
   }
+}
+
+/**
+ * A walk's players' personality as the many-season checks name it (ADR-102 §11, step 6): `all`, the switch
+ * (every part, as the season command's `--personality` plays it), or one part alone (`PERSONALITY_PARTS`).
+ */
+export type PersonalityArm = "all" | PersonalityPart;
+export const isPersonalityArm = (x: string): x is PersonalityArm => x === "all" || isPersonalityPart(x);
+
+/** What a personality arm adds to an arm's input (`armInput`): the switch on the players, or the part alone. Absent, nothing. */
+export function withPersonality<T extends Pick<CapCheckInput, "players">>(input: T, personality: PersonalityArm | undefined): T & Pick<CapCheckInput, "personalityPart"> {
+  if (personality === undefined) return input;
+  if (!isPersonalityArm(personality)) throw new Error(`no personality arm "${String(personality)}" (all, mood, draft, president)`);
+  return personality === "all" ? { ...input, players: { ...input.players, personality: true } } : { ...input, personalityPart: personality };
 }
 
 /** The seed sets (the D5b plan): four tuning seeds, twelve grade seeds. */
@@ -192,6 +206,9 @@ export const CAREER_FINGERPRINT_LEAVES_OUT: readonly string[] = [
   // The trade check's grade and command (ADR-095 step 7): its line reader (`trades/tradeLines.ts`) watches the walk and stays in.
   "packages/calibration/src/trades/tradeCheckMain.ts",
   "packages/calibration/src/trades/tradeGrade.ts",
+  // The personality check's grade and command (ADR-102 step 6): its line reader (`season/personalityLines.ts`) watches the walk and stays in.
+  "packages/calibration/src/season/personalityCheckMain.ts",
+  "packages/calibration/src/season/personalityGrade.ts",
 ];
 
 /** Every file under `dir`, repository-relative with "/", sorted. */
@@ -380,6 +397,8 @@ export interface CareerSeedRecord {
   readonly aging?: AgingSwitches;
   /** The money and market options the walk played under (`moneyFlags.ts`), only when not the default. */
   readonly money?: MoneySwitches;
+  /** The players' personality the walk played (ADR-102 step 6), only when on. */
+  readonly personality?: PersonalityArm;
   /** Real seconds each season took (a resumed seed's seasons before the checkpoint are the run's that took it). */
   readonly seconds: number[];
   /** The rows (no timing in them: a resumed seed's rows are the unbroken walk's). */
@@ -397,6 +416,8 @@ interface CheckpointFile {
   readonly aging?: AgingSwitches;
   /** The money and market options the walk played under, only when not the default; a resume plays under them. */
   readonly money?: MoneySwitches;
+  /** The players' personality the walk played (ADR-102 step 6), only when on; a resume must name the same. */
+  readonly personality?: PersonalityArm;
   readonly seasonsDone: number;
   readonly seconds: number[];
   readonly reader: CareerReaderState;
@@ -439,6 +460,14 @@ export interface CareerSeedOptions {
   readonly onSeason?: (season: number, seconds: number) => void;
   /** After each season, another check's watcher (`CareerCheckOptions.watch`; ADR-081 M5). Watches only. */
   readonly watch?: CareerCheckOptions["watch"];
+  /** Every day, another check's day watcher (`CareerCheckOptions.watchDay`; ADR-102 step 6). Watches only. */
+  readonly watchDay?: CareerCheckOptions["watchDay"];
+  /**
+   * The players' personality (ADR-102 step 6, `withPersonality`), which the caller's cache folder must tell
+   * apart (the fingerprint does not cover it): recorded with the rows and the checkpoint, and a record or
+   * checkpoint of another is refused. Absent, none.
+   */
+  readonly personality?: PersonalityArm;
   /** Test hook: stop (throw `CareerCheckStopped`) once this many seasons are done and checkpointed. */
   readonly stopAfter?: number;
 }
@@ -468,7 +497,8 @@ function readCheckpoint(path: string, o: CareerSeedOptions): CareerCheckpoint & 
   };
   // The plain fields first, so a checkpoint for another build is refused by name before its people are read.
   const mismatch = c.version !== CAREER_CHECK_VERSION ? "version" : c.seed !== o.seed ? "seed" : c.arm !== o.arm ? "arm"
-    : c.seasons !== o.seasons ? "seasons" : c.fingerprint !== o.fingerprint ? "fingerprint" : undefined;
+    : c.seasons !== o.seasons ? "seasons" : c.fingerprint !== o.fingerprint ? "fingerprint"
+    : c.personality !== o.personality ? "personality" : undefined;
   if (mismatch !== undefined) refuse(mismatch);
   // AB3: the aging options it recorded, then (its people read) the ones the players' memory says the steps ran with.
   const aging = agingFromRecord(c.aging as Readonly<Record<string, unknown>> | undefined);
@@ -533,6 +563,9 @@ export function runCareerSeed(o: CareerSeedOptions): { record: CareerSeedRecord;
     if (!sameMoney(moneyFromRecord(cached.money as Readonly<Record<string, unknown>> | undefined), o.money ?? {})) {
       throw new Error(`career check: ${paths.rows} was played under other money options than these; its folder's fingerprint should have told them apart`);
     }
+    if (cached.personality !== o.personality) {
+      throw new Error(`career check: ${paths.rows} was played with another personality (${cached.personality ?? "none"}, not ${o.personality ?? "none"}); its folder should have told them apart`);
+    }
     return { record: cached, from: "cache" };
   }
   const resume = existsSync(paths.checkpoint) ? readCheckpoint(paths.checkpoint, o) : undefined;
@@ -544,10 +577,11 @@ export function runCareerSeed(o: CareerSeedOptions): { record: CareerSeedRecord;
   // The money options likewise: a resumed walk plays under its checkpoint's (checked against these above).
   const money: MoneySwitches = resume?.money ?? o.money ?? {};
   const moneyRecord = moneyLabel(money) === undefined ? {} : { money };
+  const personalityRecord = o.personality === undefined ? {} : { personality: o.personality };
   const rows = runCareerCheck({
     seed: o.seed, file: o.file, seasons: o.seasons,
     ...(o.callerVersion === undefined ? {} : { callerVersion: o.callerVersion }),
-    ...armInput(o.arm, aging),
+    ...withPersonality(armInput(o.arm, aging), o.personality),
     ...money,
     onYear: (y) => {
       seconds.push(y.seconds);
@@ -556,11 +590,12 @@ export function runCareerSeed(o: CareerSeedOptions): { record: CareerSeedRecord;
   }, {
     ...(resume === undefined ? {} : { resume }),
     ...(o.watch === undefined ? {} : { watch: o.watch }),
+    ...(o.watchDay === undefined ? {} : { watchDay: o.watchDay }),
     onCheckpoint: (cp) => {
       if (cp.seasonsDone < o.seasons) {
         const encoded = encodePeople(cp.people);
         const file: CheckpointFile = {
-          version: CAREER_CHECK_VERSION, seed: o.seed, arm: o.arm, seasons: o.seasons, fingerprint: o.fingerprint, ...agingRecord, ...moneyRecord,
+          version: CAREER_CHECK_VERSION, seed: o.seed, arm: o.arm, seasons: o.seasons, fingerprint: o.fingerprint, ...agingRecord, ...moneyRecord, ...personalityRecord,
           seasonsDone: cp.seasonsDone, seconds: [...seconds], reader: cp.reader, draft: cp.draft, ...encoded,
         };
         const text = JSON.stringify(file);
@@ -575,7 +610,7 @@ export function runCareerSeed(o: CareerSeedOptions): { record: CareerSeedRecord;
   });
   const record: CareerSeedRecord = {
     version: CAREER_CHECK_VERSION, seed: o.seed, arm: o.arm, seasons: o.seasons, firstSeason: o.file.season,
-    fingerprint: o.fingerprint, league: o.league, engineRules: CAREER_ENGINE_RULES, callerVersion, ...agingRecord, ...moneyRecord, seconds, rows,
+    fingerprint: o.fingerprint, league: o.league, engineRules: CAREER_ENGINE_RULES, callerVersion, ...agingRecord, ...moneyRecord, ...personalityRecord, seconds, rows,
   };
   writeWhole(paths.rows, JSON.stringify(record));
   rmSync(paths.checkpoint, { force: true });

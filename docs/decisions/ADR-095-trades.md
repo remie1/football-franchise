@@ -608,6 +608,33 @@ with the user carries over a save.
    got or one better, and our teams never give next year's pick alone (real: 11% of the deals in rounds
    4-7); one man for picks alone stays high (39.4 before, 39.8 after, real 13-36), a drift of the
    picks-sent-back follow-up over ten seasons.
+   **Follow-up: the second pick** (2026-12-24; owner's yes 18:01Z). One man for picks alone was the grade's
+   one count out of the real range after the draft-day follow-up: 39.8 a season against 26.4 (range 13-36,
+   2016-25), with picks both ways 10.4 against 17.6. Our teams sent two picks in 26% to 29% of the first
+   kind (real 12%), most often a seventh-rounder with next year's seventh or sixth, where real teams sent
+   one pick and took a later one back. Every GM's own chart is flat late (on a typical GM's, pick 230 is
+   worth 0.023 of pick 1 and the draft's last pick 0.0225), so two late picks were often the cheapest way
+   to meet a small price. Now the second pick in a package costs its payer his own worth of the coming
+   draft's last pick on top (0.018 to 0.027 of pick 1 by his style): one pick fewer to use or to deal
+   later, and one more piece to agree on; the receiver's ask counts the open market's worth of that pick on
+   top (`SECOND_PICK` in `trades/market.ts`, CHOSEN as one last pick: the unit, not fitted). A man with one
+   pick carries one pick. Two tries before it, on 4 seeds of 2 seasons (main 75e8ff93): the open market's
+   worth of the last pick (0.00128, under a tenth of any GM's own) moved nothing (alone 40.1 to 40.0, two
+   picks 26% to 23%); the GM's own worth on a man with a pick too cut player swaps from 7.0 to 4.1 a season
+   (real 7.3), so the cost stays on picks. On 4 seeds of 10 seasons with step 7's rules (before = main
+   3d8455b2): one man for picks alone 40.3 a season before, 33.2 after (real 26.4, range 13-36), picks both
+   ways 10.3 and 13.8 (real 17.6), two picks in 30% and 13% of the first kind (real 12%); one man and picks
+   50.6 and 47.0 (real 44.0); player swaps 7.6 and 8.8 (real 7.3); trades a season 91.3 and 88.3 (real
+   85.3); every one of the grade's 15 counts in the real range (14 before); draft day and the windows about
+   the same; the league's health the same (summers under 53 men 0 and 1, T27 at 51 in 2027; dead money
+   10.1% and 10.0% of the coming cap; seasons over the coming cap 15.5% and 15.3%). The style check (drawn
+   and flipped, 4 seeds of 10 seasons) stays even on all five measures: wins +0.03 a season for the
+   analytic GMs (standard error 0.04; main a6d89ff -0.03, 0.03), playoff places -0.004 (0.011), cap used
+   and dead money next year 0.000 and -0.002 of the cap, trade value got less given +0.005 of pick 1
+   (0.009); the analytic side won more games in 36 seasons of 80, the traditional in 42; the flipped run's
+   health the same (no summer under 53 men, dead money 10.0%, over the coming cap 16.4%). Still off: the
+   season's trades with a player stay high (17.9 and 18.1, real 13.9, in range), and a pick sent alone is a
+   seventh-rounder more often than real (49% of them, real 40%).
 8. News, rumors, fan demands (`narrative`).
 
 ## 11. Contracts edits (approved 2026-11-07 15:28Z, made)
