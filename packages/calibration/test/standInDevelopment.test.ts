@@ -48,7 +48,18 @@ function withoutShifts(p: PlayerState): PlayerState {
  * may change this. It makes "as before" independent of `forSwitches`, the function under test.
  * ADR-102 step 2 moved it once: every man gained the three personality ratings and his rolled sheet.
  */
-const PLAYERS_BEFORE_RECORDS_SHA256 = "ba1c708360c1d24e32dcf9b4f0f631fda7423a2f17ffe6bf8a6d1c6e826c29e7";
+const PLAYERS_BEFORE_RECORDS_SHA256 = "86060051f8259066781f3dcdcd95dd39efe4f5889c7d7c8abf3e3132545a5a5a";
+/**
+ * ADR-088 R7 (`standin-skills`) moved it once more: measured skills re-sorted 2,643 ratings. The value before it,
+ * which putting back the values the file's `provenance.skills.before` keeps (`withoutSkills`) gives.
+ */
+const R7_PLAYERS_BEFORE_RECORDS_SHA256 = "ba1c708360c1d24e32dcf9b4f0f631fda7423a2f17ffe6bf8a6d1c6e826c29e7";
+const skillsBefore = (JSON.parse(text) as { league: { provenance: { skills: { before: Record<string, Record<string, number>> } } } })
+  .league.provenance.skills.before;
+const withoutSkills = (ps: readonly PlayerState[]): PlayerState[] => ps.map((p) => {
+  const old = skillsBefore[String(p.bio.id)];
+  return old === undefined ? p : { ...p, attributes: { ...p.attributes, values: { ...p.attributes.values, ...old } } };
+});
 /** The value above before ADR-102 step 2, which taking the ratings and the sheets off (`withoutPersonality`) gives back. */
 const P19_PLAYERS_BEFORE_RECORDS_SHA256 = "49dec08290c8a3e35bb78505a9acb12d152541e4ae72155514b2b728e3b73bbb";
 /**
@@ -63,7 +74,9 @@ const withoutPocketFeel = (ps: readonly PlayerState[]): PlayerState[] => ps.map(
 });
 function pinBeforeRecords(players: readonly PlayerState[]): void {
   expect(sha256(json(players))).toBe(PLAYERS_BEFORE_RECORDS_SHA256);
-  const p19 = withoutPersonality(players);
+  const r7 = withoutSkills(players);
+  expect(sha256(json(r7))).toBe(R7_PLAYERS_BEFORE_RECORDS_SHA256);
+  const p19 = withoutPersonality(r7);
   expect(sha256(json(p19))).toBe(P19_PLAYERS_BEFORE_RECORDS_SHA256);
   expect(sha256(json(withoutPocketFeel(p19)))).toBe(OLD_PLAYERS_BEFORE_RECORDS_SHA256);
 }

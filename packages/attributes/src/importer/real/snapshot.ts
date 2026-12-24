@@ -125,6 +125,26 @@ export function personalityFiles(season: number): Readonly<Record<string, string
   return out;
 }
 
+/**
+ * The files one skills snapshot holds (ADR-088 R7): the players list (gsis to pfr ids), Next Gen Stats' passing
+ * weeks and PFR's defensive charting (every season in one file each), and for last season and this one the
+ * play-by-play and the snap counts. The file's own season is read up to the day of the fetch: the skill
+ * measures are meant to be today's. The columns read are `skillsRecord.ts`'s. Cadence: fetched on demand
+ * (`standin-skills -- --fetch`), never on a schedule; a kept folder is read again with `--snapshot`.
+ */
+export function skillsFiles(season: number): Readonly<Record<string, string>> {
+  const out: Record<string, string> = {
+    players: "players/players.parquet",
+    ngsPass: "nextgen_stats/ngs_passing.parquet",
+    pfrDef: "pfr_advstats/advstats_season_def.parquet",
+  };
+  for (let y = season - 1; y <= season; y++) {
+    out[`pbp${y}`] = `pbp/play_by_play_${y}.parquet`;
+    out[`snaps${y}`] = `snap_counts/snap_counts_${y}.parquet`;
+  }
+  return out;
+}
+
 export interface ManifestEntry {
   readonly url: string;
   readonly bytes: number;

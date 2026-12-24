@@ -26,7 +26,9 @@ const STANDIN_FILE = join(__dirname, "..", "..", "attributes", "leagues", "stand
  * gave the file Pocket Feel; ADR-102 step 2: again when every man gained the three personality ratings and his
  * rolled sheet, read with personality off, so each leaned man has his rolled volatility).
  */
-const PLAYERS_BEFORE_RECORDS_SHA256 = "ba1c708360c1d24e32dcf9b4f0f631fda7423a2f17ffe6bf8a6d1c6e826c29e7";
+const PLAYERS_BEFORE_RECORDS_SHA256 = "86060051f8259066781f3dcdcd95dd39efe4f5889c7d7c8abf3e3132545a5a5a";
+/** ADR-088 R7 moved it once more (measured skills); putting back the file's `provenance.skills.before` gives the value before. */
+const R7_PLAYERS_BEFORE_RECORDS_SHA256 = "ba1c708360c1d24e32dcf9b4f0f631fda7423a2f17ffe6bf8a6d1c6e826c29e7";
 /** The value before ADR-102 step 2, which taking the ratings and the sheets off must give back. */
 const P19_PLAYERS_BEFORE_RECORDS_SHA256 = "49dec08290c8a3e35bb78505a9acb12d152541e4ae72155514b2b728e3b73bbb";
 /** The value before A2, which then stripping `pocketFeel` must give back. */
@@ -152,8 +154,16 @@ describe("a real-sim season with the players' switches on", () => {
     const oldJson = JSON.stringify(old.league.players, (_k, v) => (v instanceof Set ? [...v] : v));
     const sha = (t: string) => createHash("sha256").update(t).digest("hex");
     expect(sha(oldJson)).toBe(PLAYERS_BEFORE_RECORDS_SHA256);
+    // ADR-088 R7: with the measured skills put back to the values the file keeps, the value before R7.
+    const skillsBefore = (JSON.parse(readFileSync(STANDIN_FILE, "utf8")) as { league: { provenance: { skills: { before: Record<string, Record<string, number>> } } } })
+      .league.provenance.skills.before;
+    const r7 = old.league.players.map((p) => {
+      const was = skillsBefore[String(p.bio.id)];
+      return was === undefined ? p : { ...p, attributes: { ...p.attributes, values: { ...p.attributes.values, ...was } } };
+    });
+    expect(sha(JSON.stringify(r7, (_k, v) => (v instanceof Set ? [...v] : v)))).toBe(R7_PLAYERS_BEFORE_RECORDS_SHA256);
     // ADR-102 step 2: with the three ratings and the sheets taken off, the P19 value.
-    const p19 = withoutPersonality(old.league.players);
+    const p19 = withoutPersonality(r7);
     expect(sha(JSON.stringify(p19, (_k, v) => (v instanceof Set ? [...v] : v)))).toBe(P19_PLAYERS_BEFORE_RECORDS_SHA256);
     // ADR-089 P19 (A2): with `pocketFeel` taken off every player's ratings too, the old value (commit e23bf69's players).
     const stripped = p19.map((p) => { const { pocketFeel: _f, ...values } = p.attributes.values; return { ...p, attributes: { ...p.attributes, values } }; });

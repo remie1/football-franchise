@@ -18,11 +18,11 @@ import {
   withoutPastInjuries, withStartingDevelopment, withTeamNamesBefore_2026_10_31, type CareerHistory, type LeagueFileLike, type PastInjuriesBlock, type RosterRow, type RosterStatus,
   type StartingDevelopment,
 } from "../src/importer/real/index.js";
-import { leakCount, LEAK_PATTERNS, madeUpBlock } from "./helpers.js";
+import { committedBeforeSkills, leakCount, LEAK_PATTERNS, madeUpBlock } from "./helpers.js";
 import { pinFile } from "./pocketFeelStrip.js";
 
 const FILE = join(__dirname, "..", "leagues", "standin-2026-10-23.json");
-const committedText = readFileSync(FILE, "utf8");
+const committedText = committedBeforeSkills(FILE);
 // The owner's rename of 2026-10-31 (withTeamNames) is a later step than every state pinned here, so
 // the provenance checks read the committed file with that step undone; the pinned hashes stay as they were.
 const text = serializeLeagueFile(withTeamNamesBefore_2026_10_31(JSON.parse(committedText) as LeagueFileLike));
