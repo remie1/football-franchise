@@ -6,6 +6,10 @@
  *   each week's last day       every view drifts 2% toward its rest point (§4)
  *   each regular-season week's last day   ADR-094 Q13 a: presidents may fire a GM or head coach,
  *                              an interim taking over for the rest of the year (`runMidseasonWeek`)
+ *   every day, with `president`   ADR-102 step 5: a president without his traits rolls them (the
+ *                              walk's first day), and keeps them; his patience and players' voice
+ *                              then judge in the midseason step and the carousel, the room as the
+ *                              weekly personality step last read it
  *   OFF_EVAL week 1 day 1      the coaching carousel (ADR-080 §6-§7) on the season just played, read
  *                              by `summariseSeason`, carrying the views (§5.2, §5.4), with roster
  *                              fit read from the teams' rosters that day
@@ -26,6 +30,7 @@ import { analyticShare, frontOfficeStyleOf } from "../trades/style.js";
 import { enterFormerPlayers, fromPlayer } from "./formerPlayers.js";
 import { summariseSeason } from "./summarise.js";
 import { seatOf } from "./world.js";
+import { holdPresidentTraits, roomsOf } from "./president.js";
 
 export const STAFF_STEP_PREFIX = "staff:";
 
@@ -51,6 +56,13 @@ export interface StaffStepsConfig {
    * every man reads the placeholder sheet, as before.
    */
   readonly personality?: boolean;
+  /**
+   * ADR-102 step 5: the presidents' traits (`president.ts`): each rolls patience, hands-on and players'
+   * voice once and keeps them; patience scales his firing chances and players' voice weighs the room in
+   * his read of the head coach. `runSeason` sets it with its personality switch. Absent or false: every
+   * president judges as before, and no step is added.
+   */
+  readonly president?: boolean;
 }
 
 /** Give a newly seated head coach his depth-chart leanings when the league's head coaches have them (ADR-087 C1). */
@@ -61,7 +73,16 @@ function withLineups(before: readonly StaffState[], after: StaffState[], seed: s
 
 export function staffSteps(config: StaffStepsConfig = {}): DayStep[] {
   const ctx = config.context ?? {};
+  const president = (people: LeaguePeople) => (config.president ? { president: { rooms: roomsOf(people) } } : {});
   return [
+    ...(config.president ? [{
+      // ADR-102 step 5: every president holds his traits from the walk's first day on.
+      id: `${STAFF_STEP_PREFIX}president`,
+      run: (people: LeaguePeople, day: Parameters<DayStep["run"]>[1]) => {
+        const next = holdPresidentTraits(people, day.seed);
+        return next === people ? undefined : { people: next, events: [] };
+      },
+    }] : []),
     {
       id: `${STAFF_STEP_PREFIX}views`,
       run: (people) => {
@@ -81,6 +102,7 @@ export function staffSteps(config: StaffStepsConfig = {}): DayStep[] {
           world: coaching.world, season: day.season, week: day.day.week, weeks: day.rules.weeksPerSeason, at: day.day,
           records, seed: day.seed, ...(ctx.userTeam !== undefined ? { userTeam: ctx.userTeam } : {}),
           ...(coaching.relationships ? { relationships: { views: coaching.relationships, context: ctx } } : {}),
+          ...president(people),
         });
         if (r.events.length === 0) return undefined;
         const world = { ...r.world, staff: withLineups(coaching.world.staff, r.world.staff, day.seed) };
@@ -143,6 +165,7 @@ export function staffSteps(config: StaffStepsConfig = {}): DayStep[] {
           ...(ctx.userTeam !== undefined ? { userTeam: ctx.userTeam } : {}), ...(config.gm ? { gm: config.gm } : {}),
           ...(coaching.relationships ? { relationships: { views: coaching.relationships, context: ctx } } : {}),
           ...(config.personality ? { personality: true } : {}),
+          ...president(people),
         });
         const world = { ...r.world, staff: withLineups(coaching.world.staff, r.world.staff, day.seed) };
         const next: LeaguePeople = {

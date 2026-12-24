@@ -9,7 +9,8 @@
   Q7 by card at 23:52Z ("News and the room only for now", a; §12). Contracts edits P1, P2 and P3 approved
   by the owner's typed yes of 2026-12-18 23:22Z ("Yes, make contracts edits P1, P2 and P3.") and made:
   P2 and P3 with step 1, P1 with step 2 (§14). P4 approved by the owner's typed yes of 2026-12-19 16:10Z
-  ("Yes, make contracts edit P4") and made with step 4. Steps 1 to 4 built.
+  ("Yes, make contracts edit P4") and made with step 4. Steps 1 to 5 built (step 5, the president, needs no
+  contracts edit: its three ratings are P2's).
 - **Origin:** the owner's ask of 2026-12-18 12:39Z (real NFL stories, player personality on scouting
   reports, incidents tied to game facts such as an injury), and the owner's answers 3 and 4 in the
   rosters thread of 12:49Z (skills for getting on the same page; the room woven into interactive
@@ -603,3 +604,73 @@ default, and reaches a walk only where it plays a draft.
   and the one who got away (ADR-100's player storylines); reads sharpening after the draft; the tolerances in
   trades and free agency (the behaviors note); `--personality` on the many-season walks and D7 with it (step 6);
   the president (step 5).
+
+**Step 5 (2026-12-24): the president.** No contracts edit: `patience`, `handsOn` and `playersVoice` are P2's,
+made with step 1.
+
+- `franchise` (`staff/president.ts`): each president rolls his three traits on his own fork (stream
+  `franchise:personality:president`, by his id and the trait), about 50 with a spread of 15, held to 1-99, the
+  first day the switch runs, and keeps them for life (a president is never hired, fired, retired or aged in v1).
+  `holdPresidentTraits` writes them into his ratings in the people's staff and the coaching world alike, so a
+  save keeps them and a walk's later seasons, which play other seeds, read the same man. With them:
+  - **Patience** scales his chance of firing his GM or his head coach: the offseason's chance (and the chance
+    of letting an ending contract run out with it) and each week's chance in season are multiplied by
+    1 + span × (50 − patience) / 50, span 1 (at least 0.05; a chance never past 1). With a GM sharing the head
+    coach call (ADR-094 Q8 a) the scale is on the call, since the president makes it. Patience is drawn around
+    50, so the scale averages 1 across the league (a test: 1.00 over 6,000 draws) and the totals hold by
+    construction; the staff check shows they hold through the years too (below). The coordinators' scapegoat
+    read (a head coach who barely survived) reads the scaled chance.
+  - **Players' voice** weighs the room in his own read of the head coach: that chance's log-odds move by
+    −2 × players' voice / 100 × room / 100, the room being the team's last `LOCKER_ROOM_READ` as the weekly
+    personality step keeps it (in season, last week's, since the staff's steps run before the personality step on
+    a week's last day; at the carousel, the season's last). With a GM, his half alone. A chance of 0 (a champion)
+    is never touched, and no reading moves nothing.
+  - **Hands-on** is rolled and kept; the behaviors note reads it.
+  - The day step (`staff:president`) is added only with the switch. `runSeason` turns it on with `personality`;
+    the coaching config's `president: false` keeps it off, for §11's checks of each part alone. A president who
+    holds no traits reads 50 on each, which changes nothing (a test: the offseason and midseason weeks with every
+    president at 50 and no room give the same events and world as without the switch).
+- **Patience's size, COUNTED anchor:** how much the real teams differ in head coach changes. From nflverse's
+  schedules (each game's head coach for each side; the snapshot `standin-seasons` keeps, dated 2026-12-18),
+  seasons 2002-2025, the 32 teams with moved teams kept as one: a team changed its coach in an offseason when a
+  season's first coach was not the last one's (152 changes in 23 offseasons, 6.6 a year) and in midseason when a
+  season had a second coach (38 in 24 seasons, 1.6 a year). A team changed 4.75 times on average, with a spread
+  across teams (standard deviation) of 1.94 (from 1 to 9), and 2.68 counting midseason changes (5.94 a team). A
+  league where every team had the same chance each year would also show about 1.94, but a coach just hired is
+  rarely fired at once, which narrows the spread, so the fair comparison is the staff check's own league, where
+  every president judged alike: 1.73, and 2.54 with midseason firings (8 seeds of 48 seasons, 16 windows of 24
+  seasons); with GMs 1.70 and 2.53. With patience at span 0.5, 1 and 1.5: 1.77, 1.89 and 2.12 (2.68, 2.77 and
+  3.05 with midseason firings); with GMs 1.74, 1.88 and 2.18 (2.62, 2.83 and 3.18). Span 1 brings the offseason
+  spread to within 0.05 of the real one, and the spread with midseason firings a little past it, whose league
+  fired in midseason less (1.6 a year against our 2.3, tuned to 2018-2025's 2.4); both inside the real figures'
+  own error from 32 teams (about ±0.24 and ±0.34). Win share's year-to-year correlation is 0.30 in the check's
+  league and 0.33 in the real one, so its teams' fortunes carry over a little less. The staff check now prints
+  the spread on every run, beside the counted one (`NFL_HC_SPREAD`), and `--president` turns patience on there
+  (its league has no locker room, so players' voice reads none).
+- **Totals held, MEASURED** (the same runs, span 1 against off): head coach changes 7.17 against 7.22 a year
+  (with GMs 7.23 against 7.14; NFL about 7), midseason head coach firings 2.25 against 2.32 (2.24 against 2.25;
+  NFL 2.4), GM changes 3.97 against 3.99 and midseason GM firings 1.00 against 1.01 (NFL about 4 and 1), head
+  coach tenure 4.47 against 4.45 seasons; coordinator changes 0.1 to 0.3 a year fewer (about 13 and 12; NFL
+  10-18 and 11).
+- **The season, MEASURED** (the season command; stand-in league, seeds `s5-a` to `s5-d`, growth, injuries and
+  personality on): head coach firings over the four seasons 30 on main (`3d8455b`, no president), 30 with this
+  step (12 in season, 18 after it) and 28 with players' voice at 0. The teams moved more than the count: five
+  of main's head coach and GM firings did not happen with this step and five others did, and turning players'
+  voice off changed six firings. Rooms in these seasons read -63 to 71 (10 lost team-weeks of 2,408), so the
+  voice moves a chance by at most about 1.3 log-odds points, for a president who listens most in the most lost
+  room, and by a few tenths in most.
+- **Switch off = today (§11), MEASURED:** the made-up league's season (seed `s5-off`, growth, injuries and mood
+  on), played on main as it stood (`3d8455b`) and with this step: the same byte for byte (9,785 events). The
+  staff check without `--president` (seed `s5-check`, 30 seasons, GMs and views): every season's tally the same,
+  its report adding only the spread.
+- Tests: franchise `test/staff.president.test.ts` (13: the draw on his own fork, its spread and a held trait
+  kept; holding in the staff and the coaching world once, whatever later seeds; patience's scale, its mean of 1
+  and the cap at a chance of 1; nothing changes at 50 with no room; an impatient league fires more than a
+  patient one, after the season and in it; players' voice heats and cools in log-odds alike and never touches 0
+  or 1; the rooms read from the weekly step's memory, and more firings where rooms are lost; the day step only
+  with the switch; `runSeason` turning it on with personality and off without it or by name),
+  `staff.check.test.ts` (the spread over a window, and the switch keeping the year's changes in their bands),
+  and `personality.steps.test.ts`, whose step 3 world now keeps the president off by name (its "changes nothing
+  else" check is step 3's).
+- Not here: hands-on's overrides and backing a coordinator against the room (the behaviors note, Q6 b); the
+  president's traits in the news; §11's firing check with the rooms of the many-season walks (step 6).

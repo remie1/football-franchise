@@ -1,5 +1,5 @@
 /**
- * `pnpm --filter @ff/franchise staff-check -- [--seed <seed>] [--seasons 50] [--views] [--out <file>]`
+ * `pnpm --filter @ff/franchise staff-check -- [--seed <seed>] [--seasons 50] [--views] [--president] [--out <file>]`
  *
  * ADR-080 C5: builds a league's coaches with their made-up history, runs `--seasons` more
  * offseasons on stand-in results, and prints the turnover next to the REPORTED NFL figures.
@@ -9,9 +9,11 @@
  * each year and a few come back as coaches and scouts (ADR-094 §10); `--no-former-players` leaves them out.
  * With `--win-now` (implies `--gms --views`), every team's GM and head coach read the season week by
  * week, pick buy, hold or sell and argue (ADR-094 §3-§6), and the splits, arguments and grudges print.
+ * With `--president`, each president rolls his traits and his patience scales his firing chances (ADR-102
+ * step 5). Every run prints how much teams differ in head coach changes, next to the COUNTED real spread.
  */
 import { writeFileSync } from "node:fs";
-import { FORMER_WARMUP, staffTurnoverCheck, type Band } from "./check.js";
+import { FORMER_WARMUP, NFL_HC_SPREAD, staffTurnoverCheck, type Band } from "./check.js";
 
 /** ADR-094 §10's real shares, COUNTED (ADR-094 build record, step 3b). */
 const FORMER_NFL = {
@@ -28,6 +30,7 @@ function parse(argv: readonly string[]) {
   let midseason = true;
   let formerPlayers = true;
   let winNow = false;
+  let president = false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     const next = (): string => {
@@ -44,27 +47,34 @@ function parse(argv: readonly string[]) {
     else if (arg === "--no-midseason") midseason = false;
     else if (arg === "--no-former-players") formerPlayers = false;
     else if (arg === "--win-now") winNow = true;
+    else if (arg === "--president") president = true;
     else throw new SyntaxError(`unknown argument ${arg}`);
   }
   if (!Number.isInteger(seasons) || seasons < 1) throw new SyntaxError("--seasons must be a whole number above 0");
   // ADR-094 step 7: the weekly read needs GMs, and its arguments sour the views.
   if (winNow) { gms = true; views = true; }
-  return { seed, seasons, out, views, gms, midseason, formerPlayers, winNow };
+  return { seed, seasons, out, views, gms, midseason, formerPlayers, winNow, president };
 }
 
 const args = parse(process.argv.slice(2));
 const started = Date.now();
-const r = staffTurnoverCheck({ seed: args.seed, seasons: args.seasons, views: args.views, gms: args.gms, midseason: args.midseason, formerPlayers: args.formerPlayers, winNow: args.winNow });
+const r = staffTurnoverCheck({ seed: args.seed, seasons: args.seasons, views: args.views, gms: args.gms, midseason: args.midseason, formerPlayers: args.formerPlayers, winNow: args.winNow, president: args.president });
 const s = r.summary;
 const b = (x: Band) => `${x.mean.toFixed(1)} a year (from ${x.min} to ${x.max})`;
 const pct = (x: number | undefined) => `${Math.round((x ?? 0) * 100)}%`;
 const pct1 = (x: number) => `${(x * 100).toFixed(1)}%`;
 
-console.log(`Seed ${r.seed}: ${r.seasons} offseasons after 20 seasons of made-up history (${((Date.now() - started) / 1000).toFixed(1)}s)\n`);
+console.log(`Seed ${r.seed}: ${r.seasons} offseasons after 20 seasons of made-up history (${((Date.now() - started) / 1000).toFixed(1)}s)` +
+  (args.president ? "; presidents' patience on (ADR-102 step 5)" : "") + "\n");
 console.log(`Head coach changes          ${b(s.changesPerYear.HEAD_COACH)}   NFL: about 7 (68 in 2004-2013)`);
 console.log(`Offensive coordinator       ${b(s.changesPerYear.OC)}   NFL: 10, 18, 16 (2017-2019)`);
 console.log(`Defensive coordinator       ${b(s.changesPerYear.DC)}   NFL: 11 (2019)`);
 console.log(`Special teams coordinator   ${b(s.changesPerYear.STC)}   NFL: no figure on file`);
+if (s.hcSpread) {
+  const h = s.hcSpread;
+  console.log(`Head coach changes by team  ${h.perTeam.toFixed(2)} a team in ${NFL_HC_SPREAD.seasons} seasons, spread ${h.sd.toFixed(2)}; with midseason firings spread ${h.withMidseasonSd.toFixed(2)} (${h.windows} window${h.windows === 1 ? "" : "s"})` +
+    `   NFL 2002-2025: ${NFL_HC_SPREAD.perTeam} a team, spread ${NFL_HC_SPREAD.sd}; with midseason changes ${NFL_HC_SPREAD.withMidseasonSd} (counted)`);
+}
 console.log(`Head coach tenure           ${s.hcTenure.mean.toFixed(1)} seasons on average, median ${s.hcTenure.median} (${s.hcTenure.ended} jobs ended)`);
 const src = s.hcSourceShares;
 console.log(`New head coaches came from  offensive coordinators ${pct(src.OC)} (NFL 28%), defensive ${pct(src.DC)} (NFL 19%),`);

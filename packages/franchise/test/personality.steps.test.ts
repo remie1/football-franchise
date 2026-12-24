@@ -33,7 +33,9 @@ function coached(): LeaguePeople {
   const built = buildStaff(league, { firstSeason: SEASON, historySeasons: 2, lineups: true });
   return { ...start, staff: built.world.staff, coaching: { world: built.world } };
 }
-const withPersonality = { ...base, players: both, coaching: {}, meeting: {}, personality: {} };
+// Step 3's own world: the switch's other parts are checked in their own files (the presidents, step 5, in
+// staff.president.test.ts), so the presidents are kept off here by name.
+const withPersonality = { ...base, players: both, coaching: { president: false }, meeting: {}, personality: {} };
 const straight = runSeason({ ...withPersonality, people: coached() });
 
 type Room = Extract<FranchiseEvent, { type: "LOCKER_ROOM_READ" }>;
