@@ -469,6 +469,15 @@ The locker room (ADR-102 P3, ADR-101 G3 by name and shape): `LOCKER_ROOM_READ` (
 `groups` a partial record by position group), once a team a week in the season, each reading -100 (lost)
 to 100 (united), 0 neutral; no event, or a group left out, reads 0.
 
+The GM's cap briefing (ADR-103 C3): `GM_CAP_BRIEFING` (`CapBriefing`: `{ team, gm, moment, at, books,
+warnings, restructures }`), sent to the coach's own team only, a week before each money window
+(`CapMoment`: `SEASON_END`, `RESIGNING`, `FREE_AGENCY`, `DRAFT`, `CUTDOWN`, `TRADE_DEADLINE`). `books` are
+five league years of `CapSeasonBooks` (cap with carryover, pay, dead, men, fill, draft class, room, room
+after a full roster and the class, what routine restructures could free), exact dollars; `warnings` are
+`CapWarning`s (`kind` franchise's own name, `level` `NOTE | CAUTION | CONFIRM`, the last what a move would
+need the coach's second confirm for); `restructures` the first season's routine restructures with what each
+frees. The same books and warnings are meant for a move's confirm screen (C1).
+
 `RELATIONSHIP_CHANGED` (ADR-084 V2) is a view that moved: `{ from, of, delta, cause, before, after, rift?: "OPENED" | "REPAIRED" }`, once per move and once whenever the weekly drift changes a view's word.
 
 `PRESS_STORY_PUBLISHED` (ADR-082 N1) is narrative's news: `{ kind, headline, importance: 1..5, teams, games, subjects }`, where `kind` names the story rule that wrote it. `GameResult` may carry `periods` (ADR-082 N2), the points per period as in `GAME_END.payload.periods`, which is what stories like "rallied from 17 down" read.

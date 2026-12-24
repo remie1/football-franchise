@@ -14,8 +14,11 @@
  * worth less, the cuts he would make anyway) read what the caller passes, which is the GM's own eye and
  * can be wrong (2a). The read is the same for every GM and always on (4b).
  *
- * Nothing calls it yet: the game's screens do not run the league year (ADR-098). It changes no computer
- * team's decision.
+ * `gmOutlook` is the same read with no move, for the GM's briefings at the money moments (ADR-103 step 3):
+ * the books five seasons out, his warnings on them and the restructures he would make first.
+ *
+ * Nothing calls the read yet: the game's screens do not run the league year (ADR-098). Neither changes any
+ * computer team's decision.
  */
 import {
   DEFAULT_LEAGUE_RULES,
@@ -33,6 +36,11 @@ import { tradePlayer } from "../trades/money.js";
 export const GM_READ = {
   /** Seasons the read looks past this one: the next three (the owner's proposal doc of 2026-12-18). */
   seasonsAhead: 3,
+  /**
+   * Seasons a briefing's books show (`gmOutlook`): this league year and the four after it, as the proposal
+   * doc's books view shows the cap five seasons out.
+   */
+  outlookSeasons: 5,
   /**
    * The routine restructures a season's shortfall is weighed against, with the GM's own cheap cuts
    * (`GmReadInput.cheapCuts`): the team's biggest base salaries that season, this many, within their
@@ -78,7 +86,10 @@ export interface GmReadInput {
   readonly players: ReadonlyMap<string, PlayerState>;
   /** The league's cap by season (`capForecast`'s past the CBA's last season). */
   readonly cap: (season: number) => number;
-  /** Room the team carried into this league year (ADR-085's carryover); none when absent. */
+  /**
+   * Room the team carried into this league year (ADR-085's carryover); none when absent. Before the new
+   * league year (OFF_EVAL, whose moves count in the coming one), the room it will carry into it.
+   */
   readonly carryover?: number;
   /**
    * Men on the team's roster (the 53) in the season, for the places the roster limit leaves; its men under
@@ -125,6 +136,11 @@ export interface SeasonBooks {
 }
 
 export type GmWarningKind =
+  /**
+   * A briefing (`gmOutlook`): the books' first season is over the cap as they stand, so the team signs
+   * nobody until it gets under (and must be under by the new league year's first day).
+   */
+  | "OVER_CAP"
   /** This season: the room to fill the roster and sign the draft class is gone. */
   | "ROOM_NOW"
   /** A season ahead goes short of the room for a full roster (and that season's draft class). */
@@ -147,14 +163,14 @@ export interface GmWarning {
   readonly level: GmWarningLevel;
   readonly season?: number;
   /**
-   * The size, dollars: how far short (ROOM_NOW, FUTURE_CAP, CUSHION), what later seasons take
-   * (CUT_COSTS_MORE, PAY_PUSHED_LATER), the deal's yearly pay (OVERPAID), the guaranteed pay above his
-   * worth (PAST_PRIME).
+   * The size, dollars: how far over (OVER_CAP), how far short (ROOM_NOW, FUTURE_CAP, CUSHION), what later
+   * seasons take (CUT_COSTS_MORE, PAY_PUSHED_LATER), the deal's yearly pay (OVERPAID), the guaranteed pay
+   * above his worth (PAST_PRIME).
    */
   readonly amount: number;
   /**
-   * The number it is weighed against: the routine fixes (ROOM_NOW, FUTURE_CAP), what the cut saves this
-   * season, negative when it costs room now (CUT_COSTS_MORE), what the restructure frees now
+   * The number it is weighed against: the routine fixes (OVER_CAP, ROOM_NOW, FUTURE_CAP), what the cut
+   * saves this season, negative when it costs room now (CUT_COSTS_MORE), what the restructure frees now
    * (PAY_PUSHED_LATER), the cushion, the GM's worth.
    */
   readonly against?: number;
@@ -289,20 +305,25 @@ function played(input: GmReadInput, move: MoneyMove, year: number): Books {
   return { contracts, dead, ...(roster !== undefined ? { roster } : {}) };
 }
 
+/** A routine restructure: the man, and what turning his base salary into bonus frees that season. */
+export interface RoutineRestructure {
+  readonly player: PlayerId;
+  readonly frees: number;
+}
+
 /**
- * What the routine restructures could free in `season`: the team's biggest base salaries, each with two
- * real seasons or more left, base above his minimum turned into bonus over the deal's years as
- * `restructure` spreads it (void years already there included, none added), at least `restructureLeast`.
+ * The routine restructures in `season`: the team's biggest base salaries, each with two real seasons or
+ * more left, base above his minimum turned into bonus over the deal's years as `restructure` spreads it
+ * (void years already there included, none added), at least `restructureLeast`; biggest base first.
  */
-function fixable(input: GmReadInput, books: Books, season: number, year: number): number {
-  let freed = 0;
-  let taken = 0;
+function routineRestructures(input: GmReadInput, books: Books, season: number, year: number): RoutineRestructure[] {
+  const out: RoutineRestructure[] = [];
   const deals = books.contracts
     .filter((c) => c.team === input.team && liveIn(c, season))
     .map((c) => ({ c, base: c.years.find((y) => y.season === season)?.baseSalary ?? 0 }))
     .sort((a, b) => b.base - a.base);
   for (const { c, base } of deals) {
-    if (taken >= GM_READ.routineRestructures) break;
+    if (out.length >= GM_READ.routineRestructures) break;
     const left = c.years.filter((y) => y.season >= season && !y.voidYear).length;
     const p = input.players.get(String(c.player));
     if (left < 2 || !p) continue;
@@ -310,16 +331,21 @@ function fixable(input: GmReadInput, books: Books, season: number, year: number)
     if (amount < GM_READ.restructureLeast) continue;
     // `prorate`: this season keeps the remainder, so the saving is every later share.
     const n = Math.min(MAX_PRORATION_YEARS, c.years.filter((y) => y.season >= season).length);
-    freed += Math.floor(amount / n) * (n - 1);
-    taken++;
+    out.push({ player: c.player, frees: Math.floor(amount / n) * (n - 1) });
   }
-  return freed;
+  return out;
 }
+
+/** What the routine restructures could free in `season`. */
+const fixable = (input: GmReadInput, books: Books, season: number, year: number): number =>
+  routineRestructures(input, books, season, year).reduce((s, r) => s + r.frees, 0);
 
 /** One season of the books as the read counts it. */
 function seasonBooks(input: GmReadInput, books: Books, season: number, year: number): SeasonBooks {
   const now = season === year;
-  const top51 = !now || isTop51Window(input.at);
+  // The top 51 count every season ahead, and this one from the new league year to its first game and in
+  // February (OFF_EVAL), whose moves count in the coming league year, as the computer teams count it then.
+  const top51 = !now || isTop51Window(input.at) || input.at.phase === "OFF_EVAL";
   const total = teamCapTotal(input.team, season, books.contracts, books.dead, { top51, ...(now ? { at: input.at } : {}) });
   const cap = input.cap(season) + (now ? input.carryover ?? 0 : 0);
   const men = new Set(books.contracts.filter((c) => c.team === input.team && liveIn(c, season) && realYearIn(c, season)).map((c) => String(c.player))).size;
@@ -424,4 +450,45 @@ export function gmRead(input: GmReadInput, move: MoneyMove): GmRead {
     legal: !over, ...(over ? { refused: "OVER_CAP" as const, over: -after[0]!.room } : {}), before, after, warnings,
     confirm: !over && warnings.some((w) => w.level === "CONFIRM"),
   };
+}
+
+/** The GM's outlook for a briefing: the books as they stand, his warnings on them, his first restructures. */
+export interface GmOutlook {
+  /** This league year and the four after it (`GM_READ.outlookSeasons`); in February, the coming one first. */
+  readonly books: readonly SeasonBooks[];
+  /** Second confirms first, then cautions, then notes; by season within each. */
+  readonly warnings: readonly GmWarning[];
+  /** The routine restructures of the books' first season, biggest base first; they sum to its `fixable`. */
+  readonly restructures: readonly RoutineRestructure[];
+}
+
+/**
+ * The GM's outlook on the team's books as they stand, no move played (ADR-103 step 3, the briefings at the
+ * money moments). Each season short of the room for a full roster and the draft class gets the warning a
+ * move into it would: a caution when the routine fixes cover it (or only the draft class is short), a
+ * second-confirm warning when they would leave it over the cap or unable to fill its roster (1a). A first
+ * season over the cap as it stands is `OVER_CAP` in place of `ROOM_NOW`, at the same levels; a first season
+ * under the cushion is a note. Pure: the input is not changed.
+ */
+export function gmOutlook(input: GmReadInput): GmOutlook {
+  const year = transactionYear(input.at);
+  const now: Books = { contracts: [...input.contracts], dead: [...input.dead], ...(input.roster !== undefined ? { roster: input.roster } : {}) };
+  const books = Array.from({ length: GM_READ.outlookSeasons }, (_, k) => seasonBooks(input, now, year + k, year));
+  const warnings: GmWarning[] = [];
+  books.forEach((b, k) => {
+    const routine = b.fixable + (input.cheapCuts?.(b.season) ?? 0);
+    const level: GmWarningLevel = b.room - b.fill + routine < 0 ? "CONFIRM" : "CAUTION";
+    if (k === 0 && b.room < 0) {
+      warnings.push({ kind: "OVER_CAP", level, season: b.season, amount: -b.room, against: routine });
+    } else if (-b.effective > GM_READ.least) {
+      warnings.push({ kind: k === 0 ? "ROOM_NOW" : "FUTURE_CAP", level, season: b.season, amount: -b.effective, against: routine });
+    }
+  });
+  const first = books[0]!;
+  const cushion = input.cushion ?? GM_READ.cushion;
+  if (first.effective >= 0 && first.effective < cushion) {
+    warnings.push({ kind: "CUSHION", level: "NOTE", season: first.season, amount: cushion - first.effective, against: cushion });
+  }
+  warnings.sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level) || (a.season ?? year) - (b.season ?? year));
+  return { books, warnings, restructures: routineRestructures(input, now, year, year) };
 }

@@ -13,6 +13,7 @@ import type { OfficiatingCrew } from "./officials.js";
 import type { FoulKind, FoulTiming, PenaltyEnforcement, PenaltyOutcome } from "./penalties.js";
 import type { MeetingPoint, StaffMeeting, TeamDirection, TeamStance } from "./meeting.js";
 import type { MoodReading } from "./mood.js";
+import type { CapBriefing } from "./capAdvice.js";
 import type { PlayerGameLine, SeasonRecord, StorylineState } from "./storylines.js";
 import type { SidelineAdjustmentPayload, StemPayload } from "./stem.js";
 import type { RunSide } from "./playcalls.js";
@@ -1238,6 +1239,11 @@ export type FranchiseEvent =
   | { type: "TEAM_DIRECTION_SET"; payload: { team: TeamId; season: number; direction: TeamDirection; authority: "COACH" | "GM" | "PRESIDENT" } }
   /** ADR-094 W1: a team's stance set (or changed) by its GM after a regular-season week's games. */
   | { type: "TEAM_STANCE_SET"; payload: { team: TeamId; season: number; week: number; stance: TeamStance; authority: "GM" } }
+  /**
+   * ADR-103 C3: the GM's cap briefing to the coach at a money moment: the books for five league years,
+   * his warnings on them and the restructures he would make first. Only the coach's own team gets one.
+   */
+  | { type: "GM_CAP_BRIEFING"; payload: CapBriefing }
   /**
    * ADR-094 W2: the GM and the head coach argued the team's stance after a week's games. `winner`
    * is absent when neither carried the day on politics; `outcome` is the stance the GM then set.

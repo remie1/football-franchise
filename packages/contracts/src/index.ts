@@ -17,6 +17,7 @@ export * from "./staff.js";
 export * from "./relationships.js";
 export * from "./meeting.js";
 export * from "./mood.js";
+export * from "./capAdvice.js";
 export * from "./storylines.js";
 export * from "./snap.js";
 export * from "./stem.js";
