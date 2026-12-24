@@ -31,12 +31,12 @@ describe("the money and market flags", () => {
     expect(money("--market-prices", "offers", "--tape", "--street-market", "--squad-veterans", "--ahead-seasons", "--ahead-rookie-deals",
       "--injured-reserve", "--asks-from-bidders", "--medical-read", "--medical-read-contract", "--lowest-price", "--camp-read",
       "--futures-at-season-end", "--trades", "--classes-ahead", "--seat-future", "view", "--seat-cost", "--market-pick-seats", "--gm-durability", "truth",
-      "--resign-bid"))
+      "--resign-bid", "--own-read", "--extension-read"))
       .toStrictEqual({
         marketPrices: "offers", veteranTape: true, streetMarket: true, squadVeterans: true, aheadSeasons: true, aheadRookieDeals: true,
         injuredReserve: true, asksFromBidders: true, medicalRead: true, medicalReadUnderContract: true, lowestPrice: true, campRead: true,
         futuresAtSeasonEnd: true, trades: true, classesAhead: true, seatCost: true, marketPickSeats: true, seatFuture: "view", durability: "truth",
-        resignBid: true,
+        resignBid: true, ownRead: true, extensionRead: true,
       });
     expect(readMoneyFlag("--aging", () => "ability", {})).toBe(false);
   });
@@ -106,12 +106,17 @@ describe("the money and market flags", () => {
     expect(moneyLabel(money("--money-rules", "--trades", "--classes-ahead"))).toBe("money-trades-classesahead");
     expect(moneyLabel(money("--camp-read", "--gm-durability", "record", "--seat-future", "wide"))).toBe("camp-seatwide-gmrecord");
     expect(moneyLabel(money("--market-prices", "offers", "--tape"))).toBe("offers-tape");
+    // Cut-down day's two reads (2026-12-24), beside the AB9 set and the seasons view as the aging work grades them.
+    expect(moneyLabel(money("--extension-read", "--own-read"))).toBe("ownread-extread");
+    expect(moneyLabel(money("--money-rules", "--own-read", "--extension-read", "--ahead-seasons", "--trades", "--classes-ahead")))
+      .toBe("money-aheadseasons-trades-classesahead-ownread-extread");
     const { durability: _d, ...withoutRecord } = MONEY_RULES;
     expect(moneyLabel(withoutRecord)).toBe("offers-tape-street-squadvets-ir-asks-medical-medicalcontract-camp-futures-seatcost-pickseats-seatwide");
     const sets = [
       {}, MONEY_RULES, withoutRecord, { ...MONEY_RULES, trades: true }, { ...MONEY_RULES, seatFuture: "view" as const },
       { ...MONEY_RULES, durability: "truth" as const }, { campRead: true }, { durability: "record" as const }, { durability: "truth" as const },
       { seatFuture: "wide" as const }, { seatFuture: "view" as const }, { marketPrices: "offers" as const }, { lowestPrice: true }, { aheadSeasons: true },
+      { ownRead: true }, { extensionRead: true }, { ownRead: true, extensionRead: true }, { ...MONEY_RULES, ownRead: true, extensionRead: true, aheadSeasons: true },
     ];
     const labels = sets.map((m) => moneyLabel(m) ?? "(none)");
     expect(new Set(labels).size).toBe(sets.length);

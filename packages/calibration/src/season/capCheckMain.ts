@@ -53,6 +53,10 @@
  * `--resign-bid` has a team price its offer to its own free agent on re-signing day as free agency prices a
  * deal, in place of offering its full value of him and letting him go when he is worth less than that to it
  * (step 14's re-signing bids, `LeagueYearConfig.resignBid`; off by default).
+ * `--own-read` has a team read the men it had last season without its scouts' error, in its spring's calls
+ * and, with `--camp-read`, from camp on (`LeagueYearConfig.ownRead`, `CampRead.ownRead`);
+ * `--extension-read` has camp extensions grade each man as cut-down day will and extend only men who make
+ * the 53 by it (`LeagueYearConfig.extensionRead`). Both off by default (cut-down day's dead money, 2026-12-24).
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -87,6 +91,8 @@ function parse(argv: readonly string[]) {
   let marketPickSeats = false;
   let durability: "truth" | "record" | undefined;
   let resignBid = false;
+  let ownRead = false;
+  let extensionRead = false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     const next = (): string => {
@@ -135,6 +141,8 @@ function parse(argv: readonly string[]) {
       durability = v;
     }
     else if (arg === "--resign-bid") resignBid = true;
+    else if (arg === "--own-read") ownRead = true;
+    else if (arg === "--extension-read") extensionRead = true;
     else throw new SyntaxError(`unknown argument ${arg}`);
   }
   if (league === undefined) throw new SyntaxError("--league <file> is required (the stand-in league)");
@@ -147,7 +155,7 @@ function parse(argv: readonly string[]) {
   if (stylesFlipped && !trades) throw new SyntaxError("--styles-flipped needs the trade market: drop --no-trades");
   if (!classesAhead && trades) throw new SyntaxError("the trade market reads the early classes: --no-classes-ahead needs --no-trades");
   const players = development || injuries ? { development, injuries } : undefined;
-  return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, aheadRookieDeals, injuredReserve, asksFromBidders, medicalRead, medicalReadUnderContract, lowestPrice, campRead, futuresAtSeasonEnd, trades, classesAhead, stylesFlipped, seatFuture, seatCost, marketPickSeats, durability, resignBid };
+  return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, aheadRookieDeals, injuredReserve, asksFromBidders, medicalRead, medicalReadUnderContract, lowestPrice, campRead, futuresAtSeasonEnd, trades, classesAhead, stylesFlipped, seatFuture, seatCost, marketPickSeats, durability, resignBid, ownRead, extensionRead };
 }
 
 const fromCaller = (path: string) => resolve(process.env.INIT_CWD ?? process.cwd(), path);
@@ -205,6 +213,7 @@ const market = {
   ...(args.marketPickSeats ? { marketPickSeats: true } : {}),
   ...(args.durability ? { durability: args.durability } : {}),
   ...(args.resignBid ? { resignBid: true } : {}),
+  ...(args.ownRead ? { ownRead: true } : {}), ...(args.extensionRead ? { extensionRead: true } : {}),
 };
 const years = runCapCheck({ seed: args.seed, file, seasons: args.seasons, onYear: print, weekOneSplit: true, ...(args.players ? { players: args.players } : {}), ...market });
 if (args.out) {
