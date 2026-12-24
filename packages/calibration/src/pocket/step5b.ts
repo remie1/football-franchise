@@ -25,8 +25,8 @@
  *  - THE FAULTS (a build fault stops with nothing committed; never waived): each bin's new-count attempts equal the
  *    physical curve's; N5's streams equal JF's re-played (AM-18: N5's dials are F5's, JF's); JF re-played equals
  *    its step-7 record on that record's own keys; N5 and JF digest alike.
- *  - PASS 2 (the second grading): a plan here (`STEP5B_PASS2_IDS`) and refused by name (`step5bPass2Refusal`) until its lane is
- *    built. The first pass recorded L:R=8 as the winner and stopped the step (AM-10 `ifL`); the distance build and its tune round
+ *  - PASS 2 (the second grading): a plan here (`STEP5B_PASS2_IDS`); this runner refuses it (`step5bPass2Refusal`): its lane is
+ *    `step5bPass2.ts`. The first pass recorded L:R=8 as the winner and stopped the step (AM-10 `ifL`); the distance build and its tune round
  *    then picked T6, recorded as `pocket-1.s5b` at the selection commit (ADR-089 M.11, M.12; AM-25). Its arms' trees are
  *    `t6Arms.ts`'s, and its R-1 is `step5bSecond.ts`'s (`--pass 2 --digests`).
  *  - THE WRITES: `closedStep5bWrites` refuses steps 1 to 7's records, the 5a fit, the filing and the amendments file.
@@ -328,10 +328,18 @@ export function planStep5b(opts: { readonly pass?: 1 | 2; readonly arms?: readon
   return { pass, targets, complete, mine: targets.filter((_, i) => i % shard.count === shard.index - 1), ...(opts.seedSet === undefined ? {} : { oneSet: opts.seedSet }) };
 }
 
-/** Why pass 2 (and `--fresh-base`) does not play yet: it is played at the selection commit (`pocket-1.s5b` is F0 at T6, ADR-089 M.12), and its lane is not built. */
-export function step5bPass2Refusal(recorded: boolean = false): string | undefined {
-  if (recorded) return undefined;
-  return "ADR-089 step 5b: pass 2 is refused before anything plays: it is played at the selection commit, and its lane is not built yet (the second grading at T6, AM-25, ADR-089 M.12; only its R-1 is built, --pass 2 --digests). Nothing has played and no cache was made";
+/**
+ * Why the relocated 5b's runner does not play pass 2. The second grading has its own lane (`step5bPass2.ts`, `--pass 2`), which
+ * plays only the recorded T6 selection (`t6SelectionProblem`); `t6` true lifts the refusal.
+ *
+ * History (the S-era text, C8, while the selection was to be a shape-S winner): "ADR-089 step 5b: pass 2 is refused before anything
+ * plays: it is played at the selection commit, once the first pass's winner is recorded as POCKET_1_S5B_OVERLAY and
+ * POCKET_1_S5B_DIGEST (pocket-1.s5b), which defines F0, G1, G2 and the second grading's W arms (plan §2.2 S). Run pass 1 and select
+ * first. Nothing has played and no cache was made". The first pass picked shape L and stopped (AM-10 `ifL`); the selection is T6.
+ */
+export function step5bPass2Refusal(t6: boolean = false): string | undefined {
+  if (t6) return undefined;
+  return "ADR-089 step 5b: pass 2 is refused before anything plays: it is played at the selection commit, of the T6 selection only (AM-25, ADR-089 M.12), by the second pass's lane (step5bPass2.ts). Nothing has played and no cache was made";
 }
 
 // --- the build ----------------------------------------------------------------------------------------------------------------

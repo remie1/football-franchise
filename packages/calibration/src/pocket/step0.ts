@@ -636,7 +636,8 @@ export interface Step5bArgs {
 
 const STEP5B_RELOCATED_USAGE =
   "pocket -- --step 5b [--pass 1] [--shard i/n] [--arms N1,N9,JF] [--cache <dir>] [--seed-set 1|2] [--report <file.md>] [--out <file.json>], " +
-  "pocket -- --step 5b --fresh-base F0|H0W --seed-set 1|2 --out <file.json>, " +
+  "pocket -- --step 5b --pass 2 [--shard i/n] [--arms T6,H0W] [--seed-set 1|2] (the second pass's plays, AM-25), " +
+  "pocket -- --step 5b [--pass 2] --fresh-base F0|H0W --seed-set 1|2 --out <file.json>, " +
   "pocket -- --step 5b --reselect --from <file.json> --first-pass <file.json>, pocket -- --step 5b --digests --out <file.json>, " +
   "pocket -- --step 5b --pass 2 --digests --out <file.json> (AM-25), " +
   "pocket -- --step 5b --distance ... (AM-23), or pocket -- --step 5b --tune ... (AM-24)";
@@ -800,8 +801,9 @@ export function parseStep5bArgs(argv: readonly string[], cwd: string = process.c
   }
   if (fit !== undefined || seen.includes("--refit")) throw new SyntaxError("--fit and --refit belong to the distance pass (--distance) or the tune round (--tune)");
   if (arms !== undefined) {
-    const names = pass === 2 ? STEP5B_PASS2_IDS : STEP5B_PASS1_IDS;
-    for (const a of arms) if (!names.includes(a)) throw new SyntaxError(`--arms: ${a} is not an arm (step 5b's pass ${pass === 2 ? "2" : "1"}: ${pass === 2 ? "D1, F5, F0, H0W, H0, H7W to H15W, H0MW, J0, J0W, J0MW, JF, JFW, J2W, J2RW, J10W, J11W to J27W, JF4W to JF9W" : "N1 to N14, JF"})`);
+    // The second pass also takes R-9's twin, T3 to T10 (`PASS2_IDS` in `step5bPass2.ts`).
+    const names = pass === 2 ? [...TUNE_GRID_IDS, ...STEP5B_PASS2_IDS] : STEP5B_PASS1_IDS;
+    for (const a of arms) if (!names.includes(a)) throw new SyntaxError(`--arms: ${a} is not an arm (step 5b's pass ${pass === 2 ? "2" : "1"}: ${pass === 2 ? "T3 to T10, D1, F5, F0, H0W, H0, H7W to H15W, H0MW, J0, J0W, J0MW, JF, JFW, J2W, J2RW, J10W, J11W to J27W, JF4W to JF9W" : "N1 to N14, JF"})`);
   }
   const only = (flag: string, allowed: readonly string[], why: string): void => {
     const others = [...new Set(seen.filter((f) => f !== flag && !allowed.includes(f)))];
@@ -821,10 +823,10 @@ export function parseStep5bArgs(argv: readonly string[], cwd: string = process.c
   }
   if (seen.includes("--from") || seen.includes("--first-pass")) throw new SyntaxError(`--from and --first-pass belong to --reselect (${STEP5B_RELOCATED_USAGE})`);
   if (freshBase !== undefined) {
-    only("--fresh-base", ["--seed-set", "--out"], "is one base's second fresh play; it takes --seed-set and --out");
+    only("--fresh-base", pass === 2 ? ["--seed-set", "--out", "--pass"] : ["--seed-set", "--out"], "is one base's second fresh play; it takes --seed-set and --out");
     if (seedSet === undefined) throw new SyntaxError("--fresh-base plays on one seed set: --seed-set 1|2");
     if (out === undefined) throw new SyntaxError("--fresh-base writes its record to --out <file>");
-    return { step: "5b", freshBase, seedSet, out };
+    return { step: "5b", ...(pass === 2 ? { pass } : {}), freshBase, seedSet, out };
   }
   return {
     step: "5b",
@@ -1715,10 +1717,16 @@ export async function pocketCommand(argv: readonly string[]): Promise<void> {
         await distanceCommand(args as Step5bArgs, log);
         return;
       }
-      // R-1 at the selection commit (AM-25): the second pass's one built command.
+      // R-1 at the selection commit (AM-25).
       if ((args as Step5bArgs).pass === 2 && (args as Step5bArgs).digests === true) {
         const { selectionDigestsCommand } = await import("./step5bSecond.js");
         selectionDigestsCommand(args as Step5bArgs, log);
+        return;
+      }
+      // The second pass's plays and its fresh bases (AM-25).
+      if ((args as Step5bArgs).pass === 2 || (args as Step5bArgs).freshBase !== undefined) {
+        const { pass2Command } = await import("./step5bPass2.js");
+        pass2Command(args as Step5bArgs, log);
         return;
       }
       const { step5bCommand } = await import("./step5b.js");
