@@ -808,6 +808,13 @@ export interface PlayStep7Options {
    * section beside the others, which are untouched. Off by default, so no step-7 record changes.
    */
   readonly newCount?: boolean;
+  /**
+   * The second grading's H0W (AM-4 as AM-18 `secondGrading` reads it): also fold M7 by looks on its streams, as
+   * `--look-target` read step 7's look target on H0's, and keep the target M7 would set in `s5b.lookTarget`. Read only,
+   * printed beside; the held target is what every arm plays. The one-roll target is not read: its reader cannot read a
+   * shape-L stream.
+   */
+  readonly lookTarget?: boolean;
   /** Tests only: plays the step-4 part (default `playStep4Arm`). */
   readonly playStep4?: (id: ArmId, seedSet: SeedSet, env: Step1Env, opts: PlayStep4Options) => Step4Record;
   /** Tests only: the bench's captured plays (default `captureNoReceiverPlays`, memoized per seed set). */
@@ -821,6 +828,12 @@ function captureOnce(seedSet: SeedSet, capture: (s: SeedSet) => readonly CleanBe
   const plays = capture(seedSet);
   captured.set(seedSet, plays);
   return plays;
+}
+
+/** AM-4's M7 by looks on one league's fold: the target it would set, its EARLY share there, and the dropbacks read. */
+function lookReadingOf(fold: M7LooksFold): { readonly lookTarget: number; readonly lookEarly: number | null; readonly dropbacks: number } {
+  const t = m7LooksTarget(fold);
+  return { lookTarget: t.target, lookEarly: t.early, dropbacks: fold.dropbacks };
 }
 
 /** Whether `id` is a bench arm (JB0, JBH, JBP, JBPH): played by the capture and the replay, never on a league corpus. */
@@ -858,6 +871,7 @@ export function playStep7Arm(id: string, seedSet: SeedSet, env: Step1Env, opts: 
   const newCount: Record<League, NewCountCurve> | undefined = opts.newCount === true ? { flat: emptyNewCountCurve(), gen: emptyNewCountCurve() } : undefined;
   const state5: Record<League, Step5LeagueFolds> = { flat: emptyStep5LeagueFolds(), gen: emptyStep5LeagueFolds() };
   const state7: Record<League, Step7LeagueFolds> = { flat: emptyStep7LeagueFolds(), gen: emptyStep7LeagueFolds() };
+  const m7At: Record<League, M7LooksFold> | undefined = opts.lookTarget === true ? { flat: emptyM7LooksFold(), gen: emptyM7LooksFold() } : undefined;
   const registration = arm.tunables.pocket.sight?.registration;
   const withM7 = registration?.kind === "LOOKS";
   const live: Record<League, Step7LiveState> = { flat: newStep7LiveState(withM7), gen: newStep7LiveState(withM7) };
@@ -881,6 +895,7 @@ export function playStep7Arm(id: string, seedSet: SeedSet, env: Step1Env, opts: 
     visit: (league, o, snapshot, tunables) => {
       foldStep5Game(state5[league], o.events, tunables, snapshot, opts.classify);
       if (newCount !== undefined) foldNewCountCurve(newCount[league], o.events, tunables);
+      if (m7At !== undefined) foldM7LooksGame(m7At[league], o.events, snapshot, tunables);
       const x5s = s5DropbacksOf(o.events, s2ContextOf(tunables, snapshot));
       foldStep7Game(
         state7[league],
@@ -922,7 +937,9 @@ export function playStep7Arm(id: string, seedSet: SeedSet, env: Step1Env, opts: 
     s5: state5,
     s6: { flat: state7.flat.s6, gen: state7.gen.s6 },
     s7: { flat: own("flat"), gen: own("gen") },
-    ...(newCount === undefined ? {} : { s5b: { newCount } }),
+    ...(newCount === undefined && m7At === undefined
+      ? {}
+      : { s5b: { ...(newCount === undefined ? {} : { newCount }), ...(m7At === undefined ? {} : { lookTarget: { flat: lookReadingOf(m7At.flat), gen: lookReadingOf(m7At.gen) } }) } }),
   }) as unknown as Step7Record;
 }
 
@@ -1003,7 +1020,7 @@ export function cachedStep7Problems(record: Step7Record | Step7BenchRecord, want
 }
 
 /** A record as the measures file keeps it: J0's per-event hashes (which hold the S-31 comparison) are replaced by their digest, so the file stays small. */
-function slimRecord(r: Step7Record | Step7BenchRecord): unknown {
+export function slimRecord(r: Step7Record | Step7BenchRecord): unknown {
   if (isBenchRecord(r)) return r;
   const out = structuredClone(r) as unknown as { s7: Record<League, { equality: { eventHashes: unknown } | null }> };
   for (const l of ["flat", "gen"] as const) {

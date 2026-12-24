@@ -802,8 +802,8 @@ export function parseStep5bArgs(argv: readonly string[], cwd: string = process.c
   if (fit !== undefined || seen.includes("--refit")) throw new SyntaxError("--fit and --refit belong to the distance pass (--distance) or the tune round (--tune)");
   if (arms !== undefined) {
     // The second pass also takes R-9's twin, T3 to T10 (`PASS2_IDS` in `step5bPass2.ts`).
-    const names = pass === 2 ? [...TUNE_GRID_IDS, ...STEP5B_PASS2_IDS] : STEP5B_PASS1_IDS;
-    for (const a of arms) if (!names.includes(a)) throw new SyntaxError(`--arms: ${a} is not an arm (step 5b's pass ${pass === 2 ? "2" : "1"}: ${pass === 2 ? "T3 to T10, D1, F5, F0, H0W, H0, H7W to H15W, H0MW, J0, J0W, J0MW, JF, JFW, J2W, J2RW, J10W, J11W to J27W, JF4W to JF9W" : "N1 to N14, JF"})`);
+    const names = pass === 2 ? [...TUNE_GRID_IDS, ...STEP5B_PASS2_IDS, "G1"] : STEP5B_PASS1_IDS;
+    for (const a of arms) if (!names.includes(a)) throw new SyntaxError(`--arms: ${a} is not an arm (step 5b's pass ${pass === 2 ? "2" : "1"}: ${pass === 2 ? "T3 to T10, D1, F5, F0, H0W, H0, H7W to H15W, H0MW, J0, J0W, J0MW, JF, JFW, J2W, J2RW, J10W, J11W to J27W, JF4W to JF9W, and G1 on a covered miss" : "N1 to N14, JF"})`);
   }
   const only = (flag: string, allowed: readonly string[], why: string): void => {
     const others = [...new Set(seen.filter((f) => f !== flag && !allowed.includes(f)))];
@@ -1721,6 +1721,12 @@ export async function pocketCommand(argv: readonly string[]): Promise<void> {
       if ((args as Step5bArgs).pass === 2 && (args as Step5bArgs).digests === true) {
         const { selectionDigestsCommand } = await import("./step5bSecond.js");
         selectionDigestsCommand(args as Step5bArgs, log);
+        return;
+      }
+      // The second pass's grade and records (AM-25; M.12 R32): --report and --out, no --fresh-base.
+      if ((args as Step5bArgs).pass === 2 && (args as Step5bArgs).freshBase === undefined && ((args as Step5bArgs).report !== undefined || (args as Step5bArgs).out !== undefined)) {
+        const { pass2GradeCommand } = await import("./step5bSecondGrade.js");
+        pass2GradeCommand(args as Step5bArgs, log);
         return;
       }
       // The second pass's plays and its fresh bases (AM-25).

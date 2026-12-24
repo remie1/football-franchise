@@ -1,6 +1,6 @@
 /**
  * ADR-089 THE SECOND GRADING AT T6, THE SECOND PASS'S PLAYS (M.12 readings R29 to R34; AM-19, AM-25). The grade and the
- * records are Phase B2's; this module plays, caches and re-reads.
+ * records are `step5bSecondGrade.ts`'s; this module plays, caches and re-reads.
  *
  *   pocket -- --step 5b --pass 2 [--shard i/n] [--arms T6,H0W] [--seed-set 1|2] [--cache <dir>]
  *   pocket -- --step 5b --pass 2 --fresh-base F0|H0W --seed-set 1|2 --out <file.json>
@@ -25,7 +25,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { canonicalise } from "../harness/digest.js";
 import { AMENDMENTS_PATH } from "./amendments.js";
-import { recordedStep5, STEP5B_PASS2_IDS, type Arm, type ArmId, type Step6Arm, type Step7Arm } from "./arms.js";
+import { buildStep5Arm, recordedStep5, step5ArmDef, STEP5B_PASS2_IDS, type Arm, type ArmId, type Step6Arm, type Step7Arm } from "./arms.js";
 import { FILED_PATH } from "./bands.js";
 import type { SeedSet } from "./corpus.js";
 import type { JsonValue } from "./filed.js";
@@ -66,24 +66,30 @@ export const PASS2_DIRTY_REFUSAL =
 export const PASS2_SHORT_CORPUS_REFUSAL =
   "ADR-089 step 5b (AM-25): refused before anything plays: the second pass's cache is made from the full corpus only; a shortened corpus is a test's, outside the package. Nothing has played and no cache was made";
 export const PASS2_NO_GRADE_REFUSAL =
-  "ADR-089 step 5b (AM-25): refused before anything plays: the second pass's grade and records are not built yet (Phase B2), so --report and --out have nothing to write. Nothing has played";
+  "ADR-089 step 5b (AM-25): refused before anything plays: --report and --out are the grade's (step5bSecondGrade.ts), which takes both and no --shard, --arms or --seed-set. Nothing has played";
 
 /** R-9's twin, then the second pass's plan (`STEP5B_PASS2_IDS`): the interim replays and the winner side. */
 export const PASS2_IDS: readonly string[] = Object.freeze([...SECOND_TWIN_IDS, ...STEP5B_PASS2_IDS]);
 export const PASS2_INTERIM_IDS: readonly string[] = Object.freeze(["D1", "F5", "H0", "J0", "JF"]);
 export const PASS2_FRESH_IDS = Object.freeze(["F0", "H0W"] as const);
+/**
+ * G1 (F0 with C15's band edges): the miss rule's option A, priced only if a covered row misses on F0 (CHOSEN: played by
+ * name, `--arms G1`, never in the default plan). G2 (C11's reading (c)) is not defined at T6 (Phase A).
+ */
+export const PASS2_ON_MISS_IDS: readonly string[] = Object.freeze(["G1"]);
 
 export type Pass2Side = "twin" | "interim" | "winner";
 export type Pass2Path = "tune" | "step6" | "step7";
 
 export function pass2SideOf(id: string): Pass2Side {
+  if (PASS2_ON_MISS_IDS.includes(id)) return "winner";
   if (SECOND_TWIN_IDS.includes(id)) return "twin";
   return PASS2_INTERIM_IDS.includes(id) ? "interim" : "winner";
 }
 
 export function pass2PathOf(id: string): Pass2Path {
   if (SECOND_TWIN_IDS.includes(id)) return "tune";
-  if (id === "D1" || id === "F5" || id === "H0" || id === "F0") return "step6";
+  if (id === "D1" || id === "F5" || id === "H0" || id === "F0" || id === "G1") return "step6";
   return id === "H0W" || id.startsWith("J") ? "step7" : "step6";
 }
 
@@ -121,7 +127,7 @@ export function buildPass2Arms(pre: Pick<Pre, "step6Answers" | "feel">, ids: rea
   let s6: ReturnType<typeof buildStep6Arms> | undefined;
   let s7: ReturnType<typeof buildStep7Arms> | undefined;
   for (const id of ids) {
-    if (!PASS2_IDS.includes(id)) throw new RangeError(`ADR-089 step 5b: ${id} is not an arm of the second pass`);
+    if (!PASS2_IDS.includes(id) && !PASS2_ON_MISS_IDS.includes(id)) throw new RangeError(`ADR-089 step 5b: ${id} is not an arm of the second pass`);
     const side = pass2SideOf(id);
     const path = pass2PathOf(id);
     const of = (arm: unknown, foldId: string, step6Recipe = false): Pass2Arm => ({ id, side, path, foldId, step6Recipe, ...(arm === undefined ? {} : { arm: arm as Arm }) });
@@ -134,7 +140,8 @@ export function buildPass2Arms(pre: Pick<Pre, "step6Answers" | "feel">, ids: rea
       const named = rulesTunables(POCKET_1_S5B_RULES);
       if (f0.overlayDigest !== named.engineRules?.overlayDigest) throw new Error(`ADR-089 step 5b (AM-25): refused: the harness's F0 is not ${POCKET_1_S5B_RULES}'s bundle`);
       out.set(id, of(f0, "F5"));
-    } else {
+    } else if (id === "G1") out.set(id, of(buildStep5Arm(step5ArmDef("G1")!, recordedStep5()), "F5"));
+    else {
       const a = buildT6Arm(id, { feel: pre.feel, outs: pre.step6Answers }) as Exclude<T6Arm, ReturnType<typeof buildF0>>;
       out.set(id, of(a, a.foldId, "step6" in a));
     }
@@ -177,6 +184,7 @@ export function playPass2Arm(seedSet: SeedSet, env: Step1Env, o: Pass2PlayOption
       arm: a.arm as unknown as PlayableArm,
       foldId: a.foldId,
       ...(winner ? { newCount: true } : {}),
+      ...(a.id === "H0W" ? { lookTarget: true } : {}),
       ...(o.thirds === undefined ? {} : { thirds: o.thirds }),
     }) as Step7Record;
   }
@@ -268,10 +276,10 @@ export function planPass2(opts: { readonly arms?: readonly string[]; readonly sh
   if (!Number.isInteger(shard.count) || shard.count < 1 || !Number.isInteger(shard.index) || shard.index < 1 || shard.index > shard.count) throw new RangeError(`--shard takes i/n with 1 <= i <= n (got ${String(shard.index)}/${String(shard.count)})`);
   const ids = opts.arms ?? PASS2_IDS;
   if (new Set(ids).size !== ids.length) throw new RangeError(`--arms names an arm twice: ${ids.join(",")}`);
-  const foreign = ids.filter((id) => !PASS2_IDS.includes(id));
+  const foreign = ids.filter((id) => !PASS2_IDS.includes(id) && !PASS2_ON_MISS_IDS.includes(id));
   if (foreign.length > 0) throw new RangeError(`--arms: ${foreign.join(", ")} not in the second pass (${PASS2_IDS.join(", ")})`);
   const sets: readonly SeedSet[] = opts.seedSet === undefined ? SEED_SETS : [opts.seedSet];
-  const targets = PASS2_IDS.filter((id) => ids.includes(id)).flatMap((id) => sets.map((seedSet) => ({ id, seedSet })));
+  const targets = [...PASS2_IDS, ...PASS2_ON_MISS_IDS].filter((id) => ids.includes(id)).flatMap((id) => sets.map((seedSet) => ({ id, seedSet })));
   const complete = opts.seedSet === undefined ? PASS2_IDS.flatMap((id) => SEED_SETS.map((seedSet) => ({ id, seedSet }))) : targets;
   const load = new Array<number>(shard.count).fill(0);
   const dealt = new Array<number>(targets.length);
@@ -364,7 +372,7 @@ export function runPass2(opts: Pass2RunOptions): Pass2RunResult {
     ? PASS2_FRESH_IDS.flatMap((id) => sets.flatMap((s) => (existsSync(pass2FreshFileOf(cacheDir, id, s)) ? [] : [pass2FreshCommandOf(id, s, pass2FreshFileOf(cacheDir, id, s))])))
     : [];
   if (awaitingFresh.length > 0) log(`pocket step 5b pass 2: F0 and H0W are cached; their second fresh plays (AM-19) each run in a shell of their own\n${awaitingFresh.map((c) => `  ${c}`).join("\n")}`);
-  log(remaining.length > 0 ? `pocket step 5b pass 2: ${String(remaining.length)} target(s) still to play (${remaining.join(", ")})` : "pocket step 5b pass 2: every target is cached. The grade and the records are not built yet (Phase B2)");
+  log(remaining.length > 0 ? `pocket step 5b pass 2: ${String(remaining.length)} target(s) still to play (${remaining.join(", ")})` : "pocket step 5b pass 2: every target is cached; the grade is this command with no --shard, with --report reports/adr-089-step5b.md --out reports/adr-089-step5b.json");
   return { cacheDir, played, cached, remaining, awaitingFresh };
 }
 

@@ -194,6 +194,11 @@ export interface GradeStep7Inputs {
   /** H0 from step 6's committed records, keyed `H0.set<n>`. */
   readonly references?: ReadonlyMap<string, object>;
   readonly oneSet?: SeedSet;
+  /**
+   * The second grading at T6 (AM-18 `secondGrading`; `step5bSecondGrade.ts`): H0 is H0W, keyed by the step-7 twin ids, so
+   * H0's replay and S-8' are the second pass's own checks; information arms not re-played read NOT PLAYED, not failed.
+   */
+  readonly secondGrading?: boolean;
   /** `POCKET_1_S6_DIGEST` and `POCKET_1_S7_DIGEST` (S-8'). */
   readonly s6Digest: string | undefined;
   readonly s7Digest: string | undefined;
@@ -614,7 +619,7 @@ export function gradeStep7(x: GradeStep7Inputs): Step7Grade {
   const refs = x.references ?? new Map<string, object>();
   for (const s of sets) {
     const r = lg("H0", s);
-    if (r === undefined) continue;
+    if (r === undefined || x.secondGrading === true) continue;
     const ref = refs.get(`H0.set${String(s)}`);
     if (ref === undefined) {
       replays.push(`H0 set ${String(s)}: no committed step-6 record to replay against`);
@@ -631,14 +636,14 @@ export function gradeStep7(x: GradeStep7Inputs): Step7Grade {
     }
   }
   const overlay = (id: string): string | undefined => sets.map((s) => at(id, s)?.stamp.overlayDigest).find((d) => d !== undefined);
-  if (records.has("H0")) {
+  if (records.has("H0") && x.secondGrading !== true) {
     const ok = x.s6Digest !== undefined && overlay("H0") === x.s6Digest;
     replays.push(`S-8': H0's overlay digest ${String(overlay("H0"))} ${ok ? "equals" : "is not"} POCKET_1_S6_DIGEST ${String(x.s6Digest)}`);
     if (!ok) faults.push(`S-8': H0's overlay digest ${String(overlay("H0"))} is not POCKET_1_S6_DIGEST ${String(x.s6Digest)}`);
   }
   // JF is the design bundle (every part and the feel block on the recommended answers), so its overlay digest is
   // POCKET_1_S7_DIGEST (plan §8.2 S-8'); J0 is the same without the feel block and digests to its own.
-  if (records.has("JF")) {
+  if (records.has("JF") && x.secondGrading !== true) {
     const ok = x.s7Digest !== undefined && overlay("JF") === x.s7Digest;
     replays.push(`S-8': JF's overlay digest ${String(overlay("JF"))} ${ok ? "equals" : "is not"} POCKET_1_S7_DIGEST ${String(x.s7Digest)}`);
     if (!ok) faults.push(`S-8': JF's overlay digest ${String(overlay("JF"))} is not POCKET_1_S7_DIGEST ${String(x.s7Digest)}`);
@@ -804,7 +809,8 @@ export function gradeStep7(x: GradeStep7Inputs): Step7Grade {
   {
     const info = ["J8", "J9", "J10"];
     const ran = info.filter((a) => sets.every((s) => lg(a, s) !== undefined));
-    structural("s7.informationArms", info, ran.length === info.length ? [] : [`not played: ${info.filter((a) => !ran.includes(a)).join(", ")}`], info.flatMap((a) => (ran.includes(a) ? [`${a}: sacks ${num(sackRate(lg(a, graded)!, "gen").value)}, hit-or-sack ${num(hitOrSackRate(lg(a, graded)!, "gen").value)}, ${ROW_RULE_LABEL} ${num(pressurePhysical(lg(a, graded)!, "gen").value)} (gen, set ${String(graded)}; run and printed, nothing predicted)`] : [])));
+    if (x.secondGrading === true && ran.length < info.length) notPlayed(clauses, "s7.informationArms", info, clauseOrThrow("s7.informationArms").kind, clauseOrThrow("s7.informationArms").text);
+    else structural("s7.informationArms", info, ran.length === info.length ? [] : [`not played: ${info.filter((a) => !ran.includes(a)).join(", ")}`], info.flatMap((a) => (ran.includes(a) ? [`${a}: sacks ${num(sackRate(lg(a, graded)!, "gen").value)}, hit-or-sack ${num(hitOrSackRate(lg(a, graded)!, "gen").value)}, ${ROW_RULE_LABEL} ${num(pressurePhysical(lg(a, graded)!, "gen").value)} (gen, set ${String(graded)}; run and printed, nothing predicted)`] : [])));
   }
   // The bench.
   const benchRow = (id: string, s: SeedSet, a: "INTERIOR" | "EDGE"): NoReceiverRow | undefined => {
@@ -937,7 +943,7 @@ export function gradeStep7(x: GradeStep7Inputs): Step7Grade {
 
   waits.push(
     "R-1 (the golden digests) is not played by this harness: it runs as `--digests` (the S7_PIN_ARM_IDS configurations, no cache, in two processes whose outputs must be byte-identical); R-2's pins (POCKET_1_S7_PINS) are recorded after it",
-    "the second grading at the winning clock (AM-18 secondGrading) runs after the relocated 5b",
+    x.secondGrading === true ? "this is the second grading at T6 (AM-18 secondGrading); its replays and S-8' are the second pass's checks" : "the second grading at the winning clock (AM-18 secondGrading) runs after the relocated 5b",
     "step 3's late-man check stays off step-7 streams (s7LateMan.ts)",
     "X3 is a shadow check on J0's own streams: the drawn CHECKs against calibration's restated look function and scheduler, once with the play's call and disguise and once permuted",
   );
