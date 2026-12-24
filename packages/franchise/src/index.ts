@@ -43,6 +43,10 @@ export {
 } from "./staff/formerPlayers.js";
 // ADR-094 Q13 a: midseason firings, an interim finishing the year.
 export { MIDSEASON, runMidseasonWeek, type MidseasonInput, type MidseasonResult } from "./staff/midseason.js";
+export {
+  PRESIDENT, PRESIDENT_STREAM, PRESIDENT_TRAITS, drawPresidentTraits, holdPresidentTraits, holdPresidentTraitsIn, holdPresidentTraitsWorld,
+  holdsPresidentTraits, patienceScale, patient, roomsOf, voiced, type PresidentInput, type PresidentTrait,
+} from "./staff/president.js";
 export { INTERIM_KEEP } from "./staff/offseason.js";
 export { isInterimContract } from "./staff/world.js";
 export {
@@ -56,7 +60,7 @@ export { rosterFit } from "./staff/style.js";
 export { makeCoach, drawDisguise, type Cohort } from "./staff/makeCoach.js";
 export { makeRatings, seatScore, averageSkill, COACH_SKILLS, MEETING_SKILLS, PERSONALITY_SKILLS, type CoachRatings } from "./staff/ratings.js";
 export { initStandIn, standInSeason, collegeRecord, programStrength, type StandInState } from "./staff/standIn.js";
-export { FORMER_WARMUP, staffTurnoverCheck, type FormerTally, type TurnoverReport, type SeasonTally, type Band } from "./staff/check.js";
+export { FORMER_WARMUP, NFL_HC_SPREAD, staffTurnoverCheck, type FormerTally, type TurnoverReport, type SeasonTally, type Band } from "./staff/check.js";
 export {
   currentJob, isRetired, seatOf, sideOf, winShare,
   type StaffWorld, type TeamSeasonSummary,
