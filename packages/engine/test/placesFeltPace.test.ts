@@ -1,14 +1,15 @@
 /**
  * ADR-089 AM-24, petition P29 (`pocket.places.pressure.feltStart` PACE): a man still in his block is timed from the pace
  * his pile is moving at toward the quarterback, gaining speed as a free runner does, in place of his top speed from the
- * first instant (TOP, AM-23's rule, which a tree without the key still reads). Switched off: refused until P29.
+ * first instant (TOP, AM-23's rule, which a tree without the key still reads). P29 is lifted, so PACE plays; the leaf is
+ * still off in every shipped tree, because no start value or bundle carries the key.
  */
 import { describe, expect, it } from "vitest";
 import { playerId } from "@ff/contracts";
 import type { MatchEventEnvelope } from "@ff/contracts";
 import { distanceAfter, topSpeed } from "../src/resolve/freeRun.js";
 import { PlacesBook, tenth } from "../src/sim/places.js";
-import { P29_IN_CONTRACTS, pocketRulesUnder } from "../src/sim/pocketRules.js";
+import { P29_IN_CONTRACTS, pocketRulesOf, pocketRulesUnder } from "../src/sim/pocketRules.js";
 import type { ContractPetitions } from "../src/sim/pocketRules.js";
 import { PLACES_PRESSURE_START, PLACES_PUSH_START, PLACES_START } from "../src/tunables.js";
 import type { PlacesPressureTunables, Tunables } from "../src/tunables.js";
@@ -151,13 +152,14 @@ describe("AM-24: the pace, from the pile as it was on the previous frame", () =>
   });
 });
 
-describe("AM-24: the leaf, switched off", () => {
-  it("P29 is false, and PACE is refused without it, by the default petitions and by a set that withholds it", () => {
-    expect(P29_IN_CONTRACTS).toBe(false);
+describe("AM-24: the leaf, P29 lifted", () => {
+  it("P29 is true: PACE plays by the default petitions, and a set that withholds it is refused", () => {
+    expect(P29_IN_CONTRACTS).toBe(true);
     const pace = pressureOf({ feltStart: "PACE" });
-    expect(refusal(pace, GRANTED_S7_L)).toContain("petition P29");
+    expect(GRANTED_S7_L.P29).toBeUndefined();
+    expect(refusal(pace, GRANTED_S7_L)).toBe("");
+    expect(() => pocketRulesOf(pace)).not.toThrow();
     expect(refusal(pace, { ...GRANTED_S7_L, P29: false })).toContain("petition P29");
-    expect(refusal(pace)).toBe("");
   });
 
   it("no start value carries the key, TOP needs no petition, and a bad value is refused", () => {

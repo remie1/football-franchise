@@ -486,10 +486,12 @@ export const P28C_IN_CONTRACTS = true;
 
 /**
  * ADR-089 AM-24, petition P29 (doc only; `ADR-089-felt-time-p29.md`): `POCKET_PLACES.feltSeconds` and `pocket_sense` may
- * time a man still in his block from his pile's pace. Gates `pocket.places.pressure.feltStart` PACE. FALSE until the
- * owner's typed yes lands the text in contracts; a test passes `ContractPetitions.P29` as true to play it.
+ * time a man still in his block from his pile's pace. Gates `pocket.places.pressure.feltStart` PACE. TRUE since the owner's
+ * typed yes of 2026-12-24 19:16:03Z landed the texts in contracts (c7c86d53). `pocketRulesUnder` reads it when
+ * `ContractPetitions.P29` is left out; a test passes it as false to exercise the refusal. No start value or bundle carries
+ * `feltStart`, so every shipped tree still reads TOP.
  */
-export const P29_IN_CONTRACTS = false;
+export const P29_IN_CONTRACTS = true;
 
 /**
  * Which petitions are lifted: the constants above, or a test's own set. P6, P7 and P8 may be
@@ -525,7 +527,7 @@ export interface ContractPetitions {
   readonly P28A?: boolean;
   readonly P28B?: boolean;
   readonly P28C?: boolean;
-  /** AM-24's felt start (false in the build until it lands); a test grants it here. */
+  /** AM-24's felt start; a test passes it as false to exercise the refusal. */
   readonly P29?: boolean;
 }
 
