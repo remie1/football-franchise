@@ -1,0 +1,402 @@
+# ADR-105: Players act on their moods: holdouts, trade requests, rehab, retirement, the staff and the president
+
+- **Date:** 2026-12-24
+- **Proposed by:** Orchestrator, for `franchise` (the players' stances and their teams' answers, mood out of
+  the season, the staff's and the president's acts), `contracts` (petitions B1-B5) and `narrative` (the
+  storylines that read the new events). Thread "Plan ongoing storylines across the league".
+- **Status:** proposed. Seven questions for the owner, Q10 to Q16 (§17), numbered on from ADR-102's Q7-Q9. No
+  contracts edit is made before the owner's typed yes naming it, at its build step.
+- **Origin:** ADR-102 (player personality, first part): its implied scope ("Behaviors ... are the next note,
+  built on this one"), its build order (§10 step 6: "Checks (§11), then the behaviors note") and what its
+  steps left here; the owner's answers in the real NFL stories doc
+  (https://claude.ai/artifact/VfmKDfqd7QJEcFGiK2a4yu): Q4 b (off-field stories kept vague, and the
+  public-image cost to the team that signs a man the public dislikes), Q6 b (the president never fires a
+  coordinator the coach backs; backing him costs only the room), Q7 a (whether mood ever touches growth is
+  decided here), Q8 a (the GMs' many flavors of tolerance, which the first part said would read trades and
+  free agency here) and Q9 a (no hand-listed holdouts or trade requests for the stand-ins).
+
+> Phase note: like ADR-100 and ADR-102, this is story work started before Charter §6 reaches it, on the
+> owner's direction. Nothing here touches the engine, playbook, play-caller or calibration measurement code.
+> Each part runs behind its own switch, off by default; with every switch off, every game, deal, pick and
+> firing is today's.
+
+## Provenance of factual claims
+
+| Claim | Source | Kind |
+|---|---|---|
+| Morale's consumption points: re-signing willingness and price, trade-request likelihood, holdout risk, effort at the extremes through existing channels, a development-rate modifier, the room's contagion and story thresholds; "a decision-and-development force, not a hidden performance dial" | `docs/design/player-personality.md` (Spec #14) §3 | COMPUTED (read) |
+| ADR-102 leaves to this note: the behaviors (holdouts, hold-ins, trade requests, rehab rifts, retirement watch, benching to protect the cap, players against an assistant, the president's overrides), all of the sheet in contract talks, growth from mood, off-field stories and public image, the tolerances in trades and free agency, what moves mood out of the season, and hands-on | ADR-102 Implied scope, §5, §7, §8 and the step records of §14 | COMPUTED (read) |
+| Under the 2020 labor deal, a veteran who stays away from training camp is fined $50,000 a day and a player on his rookie deal $40,000; only the rookie-deal fines may be waived. A man who signed as an unrestricted free agent (or a first-round pick on his fifth-year option) also loses a week's base salary for each preseason game missed | news reports of the deal (NBC Sports and Pro Football Talk, CBS Sports, Over The Cap), found by search 2026-12-24; the deal's text not read | REPORTED |
+| A player who does not report on his mandatory reporting date loses that season's accrued season toward free agency, unless he shows extreme personal hardship; the deal before drew the line 30 days before the first game | the same reports (Article 8, as they quote it) | REPORTED |
+| A team may take back part of a holdout's signing bonus once he has missed six days of camp (up to 15%, and up to 25% over the whole preseason); it is not mandatory | Over The Cap, its 2020 piece on one player's holdout (overthecap.com/?p=16762), read 2026-12-24 | REPORTED |
+| A tagged player who has not signed his tender is not under contract and is not fined for staying away | ESPN's 2023 camp coverage (a running back's unsigned tag), found by search 2026-12-24 | REPORTED |
+| A hold-in: the player reports to camp to avoid the fines but does not practice while he waits for a new deal | ESPN's 2025 holdout tracker, read 2026-12-24 | REPORTED |
+| ESPN's camp tracker named ten players in 2024: three stayed away (one of them also asking for a trade) and the rest reported, some sitting out practice; most ended in an extension before the first game; one was traded during camp. In 2025 four were still open in late August: two agreed to new terms, one was traded to a team that gave him a new deal, one took a reworked deal the day before the opener | ESPN's 2024 and 2025 holdout trackers (www.espn.com, story ids 40632499 and 45956147), read 2026-12-24 | REPORTED (two camps, not a full count) |
+| Holdouts into the regular season are rare: at the trackers' last camp updates one star each was still away in 2023 (a defensive tackle) and 2024 (a pass rusher, also asking for a trade); that both missed games is from general reporting, not re-read here | ESPN's 2023 camp coverage and 2024 tracker | REPORTED |
+| Trade requests, rehab disputes, early retirements, coordinators fired in season and owners stepping in, 2016-2026: about sixty real stories by kind | the real NFL stories doc, "The real stories by kind" | REPORTED (examples, not counted) |
+| Coordinators fired in season: at least one or two a season lately (one in 2023, two in 2024, one in 2025 among the doc's examples) | the real NFL stories doc, "Coaches at war" | REPORTED (examples; not a full count) |
+| Suspensions: in 2016-2018, 32 to 54 a year under the drug policies (most for 4 games) and 5 or 6 a year under the personal conduct policy (1 to 8 games); 9 for gambling in 2023 | en.wikipedia.org "List of suspensions in the NFL" (its wiki text read and counted 2026-12-24); the list calls itself incomplete and thins out after 2019, the year before the new deal ended suspensions for marijuana alone | COUNTED (from a REPORTED list) |
+| Contract talks weigh five needs (money, winning, playing time, loyalty, the deal's structure); an offer's non-money side moves its worth by at most 25% | `franchise/src/cap/negotiation.ts` (`needWeights`, `offerWorth`, `NON_MONEY_REACH`) | COMPUTED (read) |
+| Each man's week of practice is 1 with his team and healthy, 0.5 playing hurt and 0 out or away from the team; growth's practice points and practice injuries scale with it, and a man away from his team works out on his own | `franchise/src/players/steps.ts` (`practiced`), `development.ts`, `availability.ts`, `curves.ts` (`workoutShare`) | COMPUTED (read) |
+| One count, credited seasons (three games on full pay, read from the 53 at the season's end), sets both a man's minimum pay and his tender status (exclusive rights, restricted, unrestricted) | `franchise/src/cap/rules.ts` (`CREDITED_SEASON_GAMES`), `draft/steps.ts` (`creditSeason`), `cap/leagueYear.ts` | COMPUTED (read) |
+| A shopping team samples its tradeable men and shops the one whose worth to it falls most without its ties to him | `franchise/src/trades/market.ts` (the `SHOPPING_PLAYER` call) | COMPUTED (read) |
+| A deal year can carry injury-only guarantees, as a flag with no date when they turn full; the stand-in importer never sets the flag | `contracts/src/players.ts` (`ContractYear.guarantees`); grep of `attributes/src` | COMPUTED (read) |
+| Retirement by his own choice (ADR-087 AB8, off by default) runs at three moments a year from real age rates, and its pushes (the hurt man's) change who goes, not how many | `franchise/src/players/retirement.ts` | COMPUTED (read) |
+| Presidents fire head coaches and GMs in season (never the user); no coordinator is fired in season (one moves up only when his head coach is fired); each unit's acceptance of its coaches moves weekly with the personality switch; mood holds still out of the season | `franchise/src/staff/midseason.ts`; `personality/steps.ts` (`acceptanceAfter`; ADR-102 step 3's record) | COMPUTED (read) |
+| The reserve list keeps one log, injured reserve's; "did not report" and "suspended" are not kinds of it | `contracts/src/players.ts` (`ReserveEntry`) | COMPUTED (read) |
+| Coaches carry `motivation`, `culture` and `intervention` (the engagement director's), and no team has an engagement director | `contracts/src/registry.ts`; ADR-102's provenance | COMPUTED (read) |
+| Every rate, share, threshold and size below | none | CHOSEN (judgment; checked at the checks step, §16) |
+| Event, stance and storyline names | none | CHOSEN, provenance NONE |
+
+## Conjoined mechanisms
+
+The behaviors reach the game only through channels that already exist: practice (growth and practice
+injuries), the depth chart (who takes a man's snaps at camp), the trade market (who is shopped, and for what),
+contract talks and extensions, retirement by choice, the staff's firings, the fans' and media's mood (ADR-096)
+and the room (ADR-102). None touches a play (Spec #14 §3). Each part is switched alone and checked alone
+against the switch off, then all together (§16), because each moves the others: a holdout's lost practice moves
+growth (the career check), a trade request moves the market (the trade check), a rehab rift moves who is
+available (the injury checks), and every one of them moves the room.
+
+## Implied scope
+
+- **The user's own calls** inside these moments wait for the game host's screens (§13). Until then his team's
+  computer staff answer by their traits, and the news tells it. `unruled`
+- **Off-field marks** (§11) are ADR-100's step 7, with their own petition. Designed here, built last. `unruled`
+- **Benching to protect the cap** (`GUARANTEE_BENCHING`) needs deals whose injury guarantees turn full on a
+  spring date. That is the cap work's (§12). `unruled`
+- **The players' survey, facilities, market size, home region and business market** (Spec #14 §2) wait for team
+  facts the game does not keep yet (§8). `unruled`
+- **The engagement director's seat** stays empty (ADR-102). A talk that settles a grievance reads the head
+  coach's `motivation` and `culture` until the seat is filled (§5). `unruled`
+- **Holdouts into the regular season** wait for a "did not report" kind on the reserve list (Q11). `unruled`
+- **Fantasy mode** (`docs/design/fantasy-brief.md`): every stance is a typed event (B1, B2), so a league tied
+  to real results can take real holdouts and trade requests from outside in place of rolling them. `unruled`
+
+## 1. Need
+
+ADR-102 gave every player a sheet, a weekly mood and a room to carry it, and it reads them. Nothing acts on
+them yet: a star outplaying his deal reports to camp like everyone else, a buried veteran never asks out, a man
+who wants his own doctors heals on the team's clock, and the president's hands-on trait is rolled and kept
+but read by nothing. Seven of the twelve storylines the real stories doc added wait on these acts
+(`REHAB_RIFT`, `TRADE_DEMAND`, `RETIREMENT_WATCH`, `THE_BOSS`, `STAFF_RIFT`, `PLAYERS_VS_ASSISTANT`, and
+`SUCCESSOR`'s veteran who reacts), and so do `CONTRACT_YEAR`'s new stages (he holds out or holds in, he asks
+for a trade); `GUARANTEE_BENCHING` waits on the cap work (§12). Spec #14 §3 lists the acts mood is for; this
+note makes them.
+
+## 2. What this rests on
+
+- **Spec #14 §3 and §4:** mood moves decisions and development, never play; the same sheet drives talks.
+- **ADR-102:** the sheets and the three ratings (football identity, body control, leadership), weekly mood
+  with "winning hides grievances" and the injury effect, the room and each unit's acceptance of its coaches,
+  the draft's character reads and the GMs' tolerances, the president's patience, hands-on and players' voice.
+- **The owner's rulings:** Q4 b, Q6 b, Q7 a, Q8 a and Q9 a (Origin); and from the cap thread
+  (2026-12-18), the user's own team gets the cap habits as warnings, never blocks, unless a move would be
+  illegal in the real league.
+- **The owner's standing direction (2026-11-07):** mirror real NFL systems, no stiff rules made to hit
+  numbers. So the camp rules (fines, the lost accrued season, hold-ins) are the real deal's, and the counts
+  of §16 are marks to check against, not targets forced.
+- **Every story has a right call** (the real stories doc): each behavior here has an answer that avoids or
+  softens it, and that answer costs something else.
+
+## 3. A stance
+
+A **stance** is something a player does about a grievance, at a moment, that his team must answer:
+
+| Stance | What he does | When it can start |
+|---|---|---|
+| `HOLDOUT` | stays away from camp until he is paid | camp's reporting day |
+| `HOLD_IN` | reports to camp but does not practice until he is paid | camp's reporting day |
+| `TRADE_REQUEST` | asks his team to trade him, privately first | any week the trade window is open; the offseason's moments |
+| `OWN_REHAB` | rehabs his own way, with his own people, on his own clock | an injury that keeps him out four weeks or more |
+| `RETIREMENT_WATCH` | thinks about retiring, and people hear it | the retirement moments (ADR-087 AB8) |
+
+- **The cause** is a need (Spec #14 §2), the one behind most of his grievance in recent weeks.
+- **Taking one** is a chance, by a log-odds sum: his grievance (that need's recent scores, by his sheet's
+  weight and his career stage), his mood, his volatility, his leverage (how much his team needs him: his
+  standing and his worth at his position), and the costs the real rules put on him (fines, the lost season).
+  Loyalty and a winning team (the damper) keep it rare. Sizes are CHOSEN to land the counts of §16.
+- **A camp stance and a trade request can stand together** ("pay me or trade me"); otherwise one at a time.
+- **Public or private:** camp stances are public (the whole league sees who is missing). A trade request starts
+  private and goes public with his volatility, or after weeks with no answer.
+- **The answer** is his team's, with an authority tag (Iron Rule 6, §13) and an event (B2).
+- **Memory:** each man's stance, its cause, its weeks, the fines paid and whether it is public live in the steps'
+  memory (`people.playerMemory.personality`), which a save keeps, so a stopped walk carried on is the straight
+  walk.
+
+## 4. Camp: holdouts and hold-ins
+
+**Who weighs it:** on camp's reporting day, each man under contract for the season, and each man under the
+franchise or transition tag (the game signs his tender the day he is tagged; a real tagged man signs it when he
+chooses). His money grievance is the weekly money score's (his place in his position's pay against his place in
+its talent), heavier in the last year of his deal or the year before, and heavier after a big season. Volatility
+raises it, the loyalty need lowers it, men in their prime weigh money most (the shared stage curve).
+
+**Holdout or hold-in** (Q10): he weighs what the real deal puts on each. Staying away costs $50,000 a day on a
+veteran deal ($40,000 on a rookie deal, which his team may waive), a week's pay for each preseason game missed
+if he signed as a free agent, part of his signing bonus if his team takes it back, and the season's accrued
+credit toward free agency (which matters most to a man short of four). Holding in costs none of those. So most
+men hold in, as real stars have since 2020. A tagged man is the exception: in the real league he has not signed
+his tender, owes no fines and keeps nothing by reporting, so he stays away, and ours does too.
+
+**His team's answer, each week of camp and the preseason (GM):**
+
+- **Extend him** at his price (today's talks and extensions; on the user's team the cap habits warn).
+- **Shop him:** he goes on the trade market's list (§5), at a lower price, since every GM knows.
+- **Wait.** Fines add up; each week a chance that he gives in, rising with the fines paid and as the first game
+  nears.
+
+A hands-on president may take the talks over (§10.2).
+
+**How it ends:** a new deal, a trade, giving in (he reports and practices, plays out his deal, and his mood and
+his loyalty bond fall), or the first game (he reports for it; holdouts into the season wait, Q11).
+
+**What it does:** a holdout is away from his team (his weeks are `withTeam` false: no practice growth, no
+practice injuries, his own workouts); a hold-in is with it but does not practice (`practiced` 0). Either way
+his backup takes his camp snaps (playing time, role clarity, position battles). A holdout on the reporting day
+loses the season's accrued credit: franchise keeps a count of seasons lost that way in its memory and takes it
+off his tender status (exclusive rights, restricted, unrestricted) when that is read, while credited seasons
+keep setting his minimum pay, as the real deal keeps the two apart. Fines and any bonus taken back go on the
+stance's end event for the news; neither touches the cap in this note (the real bonus credit comes the next
+league year, CHOSEN to leave out). A stance settled by a deal lifts his mood; one he lost sours it.
+
+## 5. Trade requests
+
+**When:** each regular-season week while the trade window is open, and at the offseason's moments (the
+season's end, the draft, the opening of free agency, camp).
+
+**Who:** a man whose mood has sat below a line for a few weeks, whose main grievance is one his team could
+change: playing time, his role, a clash with his coach's style, a veteran's championship window on a team
+that turned to rebuild, a successor drafted at his position, a coach he followed fired, or money (with a camp
+stance). Volatility raises the chance and the loyalty need lowers it; winning damps it as it damps the mood.
+
+**His team's answer (GM):**
+
+- **Trade him.** He is always among the men his team shops, and his team's ties to him (the own-player bias
+  of ADR-095's habits) fall away. Public, he goes for less (Q12): other GMs know his team has to move him.
+- **Talk.** Settle the cause if it can move: more snaps (the head coach's call, through the depth chart), a
+  clearer role. The talk works by the head coach's `motivation` and `culture` (the engagement director's
+  `intervention` once that seat is filled).
+- **Refuse.** He stays; his mood keeps sliding, and a leader's grievance carries into the room.
+
+**How it ends:** traded, withdrawn (his mood back above the line), or the season's end (he may ask again).
+The fans' and media's watch list (ADR-096's player readings) hears a public request.
+
+## 6. Rehab plans and rifts
+
+**When:** an injury that keeps him out four weeks or more, its length known the day it happens.
+
+**The plan:** the team's doctors set his return week (today's healing). His body control decides how he takes
+it: low takes the plan; in the middle he wants his own people beside the team's (a shared plan: no rift, his
+return up to a week later, CHOSEN); high, with little trust in the team (his mood, his loyalty bond, and a
+chance that he doubts the diagnosis; teams have no medical staff to rate yet, so every team's doctors read
+alike), he goes his own way: `OWN_REHAB`.
+
+**His team's answer (COACH, with the medical staff):** agree to his plan (a slower return, less control, the
+rift avoided) or insist (the rift stands).
+
+**What a rift does** (Q13): his return comes later by a spread (CHOSEN, one to four weeks), the weekly sour note
+of ADR-102 §5 grows, his team's read of him falls (its durability and character reads), and a leader's rift
+reaches the room. It ends when he is back, or gone (released, traded, retired). Voiding guarantees for missed
+rehab (a real team did) is contract language, not the labor deal's, and is left out.
+
+## 7. Retirement watch
+
+**Built on retirement by choice** (ADR-087 AB8, `--retirement choice`, off by default): football identity and
+mood join each man's yearly chance on the log-odds side, low identity and a bad mood toward stopping, with one
+shift per group (age band by role, as the hurt push does) so each group's mean chance holds. The same number of
+men retire; which men go changes, toward those for whom football is less of their life and the unhappy.
+
+**The watch:** when a man's chance at the coming moment crosses a line, `RETIREMENT_WATCH` opens: people hear
+it, and his GM may answer with rest, a lighter role or a new deal (the right call), or plan for his exit. It
+ends when he retires, signs, or the moment passes. A walkaway in the middle of a season is not here.
+
+## 8. Signings read the whole sheet
+
+**Contract talks and free agency** weigh, inside today's 25% reach, every need with facts behind it, each by
+the man's own weight (personality on):
+
+| Need | Read from |
+|---|---|
+| Co-star gravity | the offering team's best players at the key spots; for a man who wants to be the centerpiece, the opposite |
+| Reunion pull | a coach he played under, or teammates from before, on the offering team (the coaching tree becomes a recruiting asset) |
+| Organizational competence | the offering team's last three seasons and its staff changes |
+| Positional competition | the starter at his position there: a clear path or a fight, by his taste |
+| Championship window | the offering team's stance and course (ADR-094) |
+| Coaching style | the style match with the offering head coach (Spec #11 §5) |
+| Spite | the team that let him go: its rival pulls him, it pushes him |
+
+Market size, home region, business market and facilities wait for team facts (the players' survey); influence
+waits for the game host.
+
+**The GMs' tolerances** (ADR-102 §7) read free agents and trade targets as they read prospects: within a GM's
+tolerance nothing changes, past it the man is marked down, far past it he is off his list. A team reads its own
+men sharply and other teams' men through fog, and every public stance (a holdout, a public trade request, a
+rehab rift) joins the public read of the man, as real teams know who held out.
+
+## 9. Mood out of the season
+
+ADR-102 left moods holding still between seasons. Here the weekly step runs through the offseason too, with
+the needs that have facts then: money (deals signed, tags), loyalty (a coach he played under fired), coaching
+style (a new coach), positional competition (a high pick or a signing at his position: the `SUCCESSOR`
+moment), the championship window (the course set at the meeting), role clarity (the depth chart's moves) and
+the room. Winning reads the last season, its damper fading through the spring; playing time is not scored with
+no games. The pull keeps fading grievances whose causes are gone. So a veteran whose team drafted his successor
+or fired his coach starts camp unhappy, and camp's stances read that.
+
+## 10. The staff and the president
+
+### 10.1 Players against an assistant, and coordinators fired in season
+
+- **The complaint:** when a unit's acceptance of its coordinator (ADR-102 §6.3) stays below a line for three
+  weeks while the unit plays below what was expected of it, its leaders go to the head coach (B3).
+- **His answer (COACH):** fire the coordinator (the best position coach on that side takes the seat, as an
+  interim does today), or back him (the unit's acceptance stays low and the room pays; the president's players'
+  voice hears the room, but he never fires a coordinator the coach backs, Q6 b). The head coach's choice reads
+  his view of the coordinator (ADR-084), his edge and his own seat's heat (a coach on the hot seat gives up his
+  coordinator sooner).
+- **Without a complaint,** a head coach may still fire a coordinator whose unit is far below expectation
+  (`STAFF_RIFT`). Together they land coordinators fired in season at the real one or two a season (§16), and
+  the carousel's coordinator changes stay in ADR-080's bands.
+
+### 10.2 The president's hand
+
+Hands-on (ADR-102 P2, rolled and kept) gives each president a small chance at three moments, the most
+hands-on about once every few seasons (CHOSEN):
+
+- **A star's holdout or extension:** he takes the talks over himself. A deal comes sooner and dearer, or the
+  talks break and the star is traded, by his own read.
+- **A big signing or trade:** he overrules his GM, signing the man the GM passed on or blocking a trade.
+- **An interim head coach:** he picks his favorite (a former player of the team, or a coach he likes) over the
+  rule's coordinator.
+
+He never fires a coordinator the coach backs (Q6 b). Each act sends B4, moves his GM's and head coach's views of
+him (ADR-084: being overruled opens a grudge), and `THE_BOSS` reads it (Q15).
+
+## 11. Off-field marks and the public (Q4 b; ADR-100 step 7)
+
+- **The marks**, kept vague in words: "legal trouble" (a personal conduct matter, sometimes 1 to 8 games),
+  "a suspension" under the drug policies (most often 4 games), "a gambling violation" (a season or more for
+  betting on the league's games, a few games for other betting at a team facility), "conduct detrimental" (a
+  team's own suspension of a game or a few). Each is rolled from real rates by kind; the rates since the 2020
+  deal (fewer drug suspensions) are counted when the step is built.
+- **Each man's propensity** is a hidden rating rolled fresh for every man, made-up and stand-in alike, never
+  from a real man's record (Q2 a, Q4 b), with suspended men on a "suspended" reserve kind (petition B5).
+- **The public:** a man with a fresh mark is disliked by fans and media (ADR-096's player readings), fading
+  over seasons; signing or trading for him costs the team's fans' and media's mood (the owner's Q4 b idea),
+  and the GMs' off-field tolerance (ADR-102 §7) reads him.
+
+## 12. Benching to protect the cap: the cap work's
+
+A real team out of the race may sit a man for the last games so that an injury cannot lock in next year's
+money. It needs injury-only guarantees that turn full on a spring date (a date on the deal year, a contracts
+edit) and deals that carry them; the made-up league could roll them, but the stand-ins' copied deals carry only
+totals. Once deals carry it the behavior is small (a GM out of the race benches such a man; the room's trust
+falls) and `GUARANTEE_BENCHING` tells it. Passed to the cap thread (Q16).
+
+## 13. The user's team
+
+Every answer is the team's call, with its authority (Iron Rule 6): extend, shop or wait, and a trade request's
+answer (GM); the rehab plan and backing or firing a coordinator (COACH); the president's acts (PRESIDENT,
+always the computer's). The user holds COACH and GM, so on his team each call is his. Until the game host has
+the screens, every team's computer staff answer by their traits (`decidedBy` NPC), the user's included, and the
+news tells it; the host then brings each call to him, as ADR-095's trade talks bring deals, with the cap habits
+as warnings.
+
+## 14. Growth and mood (the stories doc's Q7, decided here)
+
+- **a (recommended):** mood never scales growth. Missed practice is the path, and it is the real one: a
+  holdout, a hold-in and a man rehabbing away from his team all lose practice weeks, and their practice points
+  with them. The career check moves only through that.
+- **b:** also scale each week's practice gain by his mood, at most about 10% either way and league-neutral. A
+  bust gets a cause, but no free data sizes it, it moves the most carefully tuned part of the game, and the
+  career check runs again (Q14).
+
+## 15. Contracts edits (proposed; each needs the owner's typed yes at its build step)
+
+- **B1, stances.** `PlayerStance = "HOLDOUT" | "HOLD_IN" | "TRADE_REQUEST" | "OWN_REHAB" | "RETIREMENT_WATCH"`;
+  events `PLAYER_STANCE_TAKEN { player; team; stance; cause: NeedId; public: boolean }` and
+  `PLAYER_STANCE_ENDED { player; team; stance; how: "DEAL" | "TRADED" | "GAVE_IN" | "FIRST_GAME" | "WITHDRAWN" |
+  "BACK" | "RETIRED" | "RELEASED" | "SEASON_END"; fines?: number; bonusTaken?: number }` (money in dollars). A
+  private request going public sends `PLAYER_STANCE_TAKEN` again with `public: true`.
+- **B2, the answers.** `STANCE_ANSWERED { player; team; stance; answer: "EXTEND" | "SHOP" | "WAIT" | "TALK" |
+  "REFUSE" | "AGREE_PLAN" | "INSIST"; authority: Authority; decidedBy: "HUMAN" | "NPC" }`.
+- **B3, the complaint.** `UNIT_COMPLAINT { team; seat: "OC" | "DC" | "STC"; coach: StaffId; answer: "FIRED" |
+  "BACKED"; authority: "COACH"; decidedBy: "HUMAN" | "NPC" }`. A firing also sends today's `STAFF_DEPARTED`.
+- **B4, the president's hand.** `PRESIDENT_STEPPED_IN { team; act: "TOOK_OVER_TALKS" | "OVERRULED_SIGNING" |
+  "OVERRULED_TRADE" | "PICKED_INTERIM"; subject?: PlayerId | StaffId; authority: "PRESIDENT"; decidedBy: "NPC" }`.
+- **B5, off-field (with ADR-100 step 7):** the hidden propensity rating, an off-field event and the "suspended"
+  reserve kind; written in full when that step is built.
+- **No edit:** the lost accrued season (franchise memory), mood out of the season (`MORALE_CHANGED`), the needs
+  (the sheet has all 21), coordinators' firings (`STAFF_DEPARTED`).
+
+## 16. Build steps, and the checks
+
+Each step is its own pull request, behind its own switch, off by default, merged only on the owner's yes.
+
+1. Contracts B1 and B2; mood out of the season (§9).
+2. Camp: holdouts and hold-ins (§4).
+3. Trade requests (§5).
+4. Rehab plans and rifts (§6).
+5. Retirement watch (§7).
+6. Signings read the whole sheet; the tolerances in free agency and trades (§8).
+7. Players against an assistant and coordinators fired in season (§10.1); contracts B3.
+8. The president's hand (§10.2); contracts B4.
+9. The checks below over many seasons, each part alone against its switch off, then together.
+10. Off-field marks and the public (§11); contracts B5, with ADR-100 step 7.
+
+The storylines that tell these (ADR-100 step 3 and the new kinds' stages) follow in narrative's own steps.
+
+**The checks** (marks CHOSEN before tuning; real figures where they exist):
+
+- **Switch off = today:** every game, deal, pick and firing of the sample seasons unchanged.
+- **Camp:** 5 to 10 stances a camp league-wide, 2 to 4 of them away from camp; at least half settled by a new
+  deal before the first game; 0 to 2 a camp ending in a trade (ESPN's two camps, REPORTED).
+- **Trade requests:** 3 to 10 a season league-wide, most on losing teams; a third or fewer ending in a trade
+  that season.
+- **Rehab rifts:** 1 to 4 a season league-wide.
+- **Retirement:** each age band's count unchanged (by construction); men who retire before 30 lower in
+  football identity than those who play on.
+- **Coordinators fired in season:** 1 to 3 a season (the real one or two, REPORTED).
+- **The president:** 1 to 5 acts a season league-wide; firing totals unchanged (ADR-102 step 5's).
+- **Held:** the career check's rows in their bands with camp stances and rifts on (missed practice only); the
+  trade check's counts (ADR-095) with trade requests on; ADR-102's room marks with everything on.
+
+## 17. Questions for the owner
+
+- **Q10** Camp holdouts. Since the 2020 labor deal, a star who skips camp is fined $50,000 a day and loses that
+  season toward free agency, so most now "hold in": they show up and don't practice. Should ours follow those
+  real rules?
+  a) Yes, the real rules: fines, the lost season for staying away, so most hold in (recommended).
+  b) Simpler: a holdout costs only the practice he misses, no fines and no lost season.
+- **Q11** A holdout into the regular season. It is rare: in 2023 and in 2024 one star each was still away as
+  the season began (the 2024 one also asking for a trade).
+  a) Not yet: every holdout reports by the first game, until the roster's reserve list gets a "did not report"
+  kind, a later contracts edit (recommended).
+  b) Now, with that edit; he misses games and their pay.
+- **Q12** A public trade request. When a player asks out in public, real teams usually get less for him.
+  a) Yes: a public request lowers his price, and his team may still refuse and keep him (recommended).
+  b) No: requests stay private and the price never moves.
+- **Q13** A rehab disagreement. A man who wants his own doctors and timing disagrees with the team's plan.
+  a) He may come back later than the team's doctors say, and it costs his team's trust and the room
+  (recommended).
+  b) His return date never moves; only his mood and the room do.
+- **Q14** Mood and growth (your question 7 from the stories doc, which you left for this note).
+  a) Mood never touches growth; a man who holds out, holds in or rehabs away from the team loses practice
+  weeks, which is the real effect (recommended).
+  b) Also make deeply unhappy men grow up to about 10% slower and happy men 10% faster in practice.
+- **Q15** The president's hand. How far may a hands-on president reach?
+  a) Rarely, by his trait: take over a star's contract talks, overrule his GM on a big signing or trade, and pick
+  his favorite as interim head coach; never fire a coordinator the coach backs (recommended).
+  b) Only take over a star's contract talks.
+  c) Nothing until the game has screens for him.
+- **Q16** Benching to protect the cap (a team out of the race sits a man so an injury can't lock in next year's
+  money). Our deals don't yet have guarantees that turn full on a spring date, and the real contract data
+  doesn't show them.
+  a) Leave it to the cap work, which owns deal structures (recommended).
+  b) Build a simple version now, for the made-up league only.
+
+## 18. Decision
+
+Pending the owner's answers to Q10-Q16. Each build step comes back as its own pull request; each contracts edit
+waits for the owner's typed yes naming it.
