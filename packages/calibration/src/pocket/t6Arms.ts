@@ -7,8 +7,10 @@
  *
  *  - **F0** (`pocket-1.s5b`): `pocket-1.s5a`'s parts on T6's clock, with the places (`qb`, `pile`, `run`) and the push.
  *    Not the felt pressure, the cone or giving ground.
- *  - **H0W**: `pocket-1.s6`'s parts, F0's and giving ground (which needs the outs block). Every step-6 W arm (H7W to H15W
- *    and H0MW) is its step-6 arm's parts on these dials.
+ *  - **H0W**: `pocket-1.s6`'s parts, F0's and giving ground (which needs the outs block). H13W to H15W and H0MW are their
+ *    step-6 arms' parts on these dials.
+ *  - **H7W to H12W** (M.12 R34): each is F5 with one part alone at step 6, so its base at T6 is F0 and it carries F0's
+ *    places with no giving ground, plus its own part.
  *  - **Step 7's W arms**: H0W's dials, plus the felt pressure (`feltStart` PACE with the fitted extra yards and felt
  *    seconds) and the cone at F1's base, on the arms whose own blocks allow them: the sight block's registration LOOKS
  *    (which both need). J2W, J2RW (the alarm alone, FIRST_LOOK) and J10W (ONE_ROLL) carry neither. CHOSEN: no sight
@@ -23,7 +25,7 @@ import { stableDigest } from "../harness/digest.js";
 import { buildStep5Arm, recordedStep5, step5ArmDef, type Step5Grid } from "./arms.js";
 import { coneAt, placesOf, TUNE_GRID_IDS } from "./distanceArms.js";
 import { step6Bundle, step7Bundle, type PocketOuts, type PocketPlaces, type Step7Blocks } from "./rules.js";
-import { buildWindowArm, clockOfGrid, windowDefs, type BuildOptions, type Step6WindowArm, type Step7WindowArm, type WindowTree } from "./step5bArms.js";
+import { buildWindowArm, clockOfGrid, windowDefs, type BuildOptions, type Step6WindowArm, type Step7WindowArm, type WindowDef, type WindowTree } from "./step5bArms.js";
 import { buildTuneArm, fittedTune, readTuneFits, TUNE_CONE_FREE_BASE, tuneClockOf, type TuneFits } from "./step5bTune.js";
 
 /** The tune round's winner (M.11, R28): `reports/adr-089-step5b.tune.json` `pick.winner`. */
@@ -69,11 +71,20 @@ export function t6BlocksOf(blocks: Step7Blocks, d: T6Dials): Step7Blocks {
   };
 }
 
+/** T6's places as F0 carries them (and H7W to H12W, M.12 R34): no felt pressure and no giving ground. */
+export function placesF0(d: T6Dials): PocketPlaces {
+  const { giveGround: _giveGround, ...rest } = places6(d);
+  return Object.freeze(rest);
+}
+
+/** Whether a step-6 W arm is built on F0 (M.12 R34): H7W to H12W, whose step-6 base was F5. H0W is F0's full build, not one of them. */
+export const onF0 = (def: Pick<WindowDef, "id" | "base">): boolean => def.base === "F0" && def.id !== "H0W";
+
 /** The trees the second grading's W arms are built on. */
 export function t6Tree(d: T6Dials, lift: BuildOptions["lift"] = undefined): WindowTree {
   const clock = clockOfGrid(clockAt(d));
   return {
-    s6: (outs: PocketOuts): Tunables => step6Bundle(outs, clock, places6(d)),
+    s6: (outs: PocketOuts, def: WindowDef): Tunables => step6Bundle(outs, clock, onF0(def) ? placesF0(d) : places6(d)),
     s7: (blocks: Step7Blocks): Tunables => step7Bundle(t6BlocksOf(blocks, d), clock, lift === undefined ? {} : { STEP7_ON_L: lift }),
   };
 }

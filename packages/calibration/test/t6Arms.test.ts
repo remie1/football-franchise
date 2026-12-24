@@ -33,7 +33,7 @@ import {
 import { parsePocketArgs } from "../src/pocket/step0.js";
 import { runSelectionDigests, SELECTION_DIGEST_IDS, SELECTION_DIGESTS_FORMAT, SELECTION_DIRTY_REFUSAL, selectionDigestsCommand } from "../src/pocket/step5bSecond.js";
 import { TUNE_CONE_FREE_BASE, TUNE_F0_FILE, TUNE_F2_FILE, TUNE_RECORDS } from "../src/pocket/step5bTune.js";
-import { buildT6Arm, buildT6Arms, SECOND_TWIN_IDS, t6Arm, t6Dials, T6_ARM_ID, T6_ARM_IDS } from "../src/pocket/t6Arms.js";
+import { buildT6Arm, buildT6Arms, onF0, SECOND_TWIN_IDS, t6Arm, t6Dials, T6_ARM_ID, T6_ARM_IDS } from "../src/pocket/t6Arms.js";
 import { windowDefs } from "../src/pocket/step5bArms.js";
 
 const PKG = join(import.meta.dirname, "..");
@@ -65,7 +65,9 @@ describe("T6 (M.11 R28) and its dials", () => {
   it("R-9's twin is T3 to T10 again", () => expect([...SECOND_TWIN_IDS]).toEqual([...TUNE_GRID_IDS]));
 });
 
-describe("T6 on each base (M.12 R30)", () => {
+const ON_F0: readonly string[] = ["H7W", "H8W", "H9W", "H10W", "H11W", "H12W"];
+
+describe("T6 on each base (M.12 R30, R34)", () => {
   const t6 = t6Arm();
 
   it("JFW is T6's own tree: the same tunables and overlay digest", () => {
@@ -108,6 +110,24 @@ describe("T6 on each base (M.12 R30)", () => {
     expect(without(t6.tunables, ["sight", "feel", "outs"], ["pressure", "giveGround"])).toEqual(without(buildT6Arm("F0").tunables, [], []));
   });
 
+  it("H7W to H12W are built on F0 with no giving ground, H13W to H15W and H0MW on H0W (M.12 R34)", () => {
+    const f0 = buildT6Arm("F0").tunables.pocket.places;
+    const h0 = buildT6Arm("H0W").tunables.pocket.places;
+    for (const d of windowDefs()) {
+      if (d.kind !== "S6" || d.id === "H0W") continue;
+      const a = buildT6Arm(d.id);
+      expect(onF0(d), d.id).toBe(ON_F0.includes(d.id));
+      expect(a.tunables.pocket.places, d.id).toEqual(ON_F0.includes(d.id) ? f0 : h0);
+      expect(a.tunables.pocket.outs, d.id).toBeDefined();
+    }
+  });
+
+  it("the R34 revision moves none of F0, H0W and JFW: their overlays are R-1's, and POCKET_1_S5B_DIGEST holds", () => {
+    expect(POCKET_1_S5B_DIGEST).toBe("fnv1a:3ccab513");
+    expect(["F0", "H0W", "JFW"].map((id) => buildT6Arm(id).overlayDigest)).toEqual([POCKET_1_S5B_DIGEST, "fnv1a:62ad67bf", "fnv1a:f0954996"]);
+    expect(["F0", "H0W", "JFW"].map((id) => buildT6Arm(id).tunablesDigest)).toEqual(["fnv1a:8a0474bc", "fnv1a:5f44aaf0", "fnv1a:24cab346"]);
+  });
+
   it("every winner-side arm builds and passes the engine's closed sets; the felt pressure and the cone only where the registration is LOOKS", () => {
     const arms = buildT6Arms();
     expect(T6_ARM_IDS).toEqual(["F0", ...windowDefs().map((d) => d.id)]);
@@ -117,7 +137,7 @@ describe("T6 on each base (M.12 R30)", () => {
       const looks = a.tunables.pocket.sight?.registration?.kind === "LOOKS";
       expect(a.tunables.pocket.places?.pressure !== undefined, id).toBe(looks);
       expect(a.tunables.pocket.sight?.cone !== undefined, id).toBe(looks);
-      expect(a.tunables.pocket.places?.giveGround !== undefined, id).toBe(id !== "F0");
+      expect(a.tunables.pocket.places?.giveGround !== undefined, id).toBe(id !== "F0" && !ON_F0.includes(id));
       expect(a.tunables.pocket.places?.push, id).toBeDefined();
       if (looks) expect(a.tunables.pocket.places!.pressure, id).toEqual(t6.tunables.pocket.places!.pressure);
     }

@@ -122,7 +122,7 @@ const PATH = join(PKG, AMENDMENTS_PATH);
 const filing = (): FiledFile => loadFiled(join(PKG, FILED_PATH));
 
 /** The committed file's digest: AM-1 as filed (commit b65ab25, shown to the owner at 200b18b), then AM-2 (G.8), AM-3 (G.9), AM-4 (G.10), AM-5 (G.11), AM-6 (H.8), AM-7 (H.9), AM-8 (I.10), AM-9 (I.11), AM-10 (I.12), AM-11 (J.9), AM-12 (J.10), AM-13 (J.11), AM-14 (K.10), AM-15 (K.11), AM-16 (K.12), AM-17 (K.13), AM-18 (K.14), AM-19 (K.15), AM-20 (K.16), AM-21 (K.17) AM-22 (L.9), AM-23 (M.5 to M.8), AM-24 (M.10) and AM-25 (M.12). */
-const PINNED_DIGEST = "fnv1a:2009c737";
+const PINNED_DIGEST = "fnv1a:16147f9c";
 /** The file's digest through AM-24: the tune round's own view and stamp (`TUNE_AMENDMENTS_PIN`), which AM-25 (the second grading at T6) leaves readable by cutting after AM-24. */
 const THROUGH_AM24_DIGEST = "fnv1a:c671c14b";
 /** The file's digest through AM-23: the distance pass's own view and stamp (`DISTANCE_AMENDMENTS_PIN`), which AM-24 (the tune round) leaves readable by cutting after AM-23. */
@@ -190,7 +190,7 @@ const ENTRY_PINS: Readonly<Record<string, string>> = {
   "AM-22": "fnv1a:1e961ddb",
   "AM-23": "fnv1a:3a0f0eff",
   "AM-24": "fnv1a:1a54b167",
-  "AM-25": "fnv1a:2138c027",
+  "AM-25": "fnv1a:7521a17e",
 };
 
 const committed = (): AmendmentsFile => loadAmendments(PATH, filing());
@@ -2414,9 +2414,9 @@ describe("AM-25: the second grading at T6, filed before 5b (ADR-089 Appendix M, 
     expect(amendmentsProblems(copy(), filing())).toEqual([]);
   });
 
-  it("files R29 to R33 in the ADR's words and leaves AM-24's view and step 7's where they were", () => {
+  it("files R29 to R34 in the ADR's words and leaves AM-24's view and step 7's where they were", () => {
     const readings = am25().rule["readings"] as Record<string, string>;
-    expect(Object.keys(readings)).toEqual(["R29", "R30", "R31", "R32", "R33"]);
+    expect(Object.keys(readings)).toEqual(["R29", "R30", "R31", "R32", "R33", "R34"]);
     const m12 = adrText().slice(adrText().indexOf("### M.12 ")).replaceAll("`", "");
     for (const [id, text] of Object.entries(readings)) expect(m12, id).toContain(text.slice(text.indexOf("): ") + 3, text.indexOf("): ") + 120));
     expect(amendmentsDigest(amendmentsThrough(amendmentsAtStep(committed(), "5b"), "AM-24"))).toBe(THROUGH_AM24_DIGEST);

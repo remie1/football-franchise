@@ -129,8 +129,11 @@ export const AMENDMENTS_PATH = "reports/adr-089-amendments.filed.json";
  * AM-25 (the second grading at T6: Appendix M, M.12), filed before 5b and before any arm of that grading, moved the whole file and 5b's view
  * from `fnv1a:c671c14b` to `fnv1a:2009c737` (AM-1 to AM-25). AM-24's tune round keeps its own stamp, `fnv1a:c671c14b`
  * (`TUNE_AMENDMENTS_PIN`), reading the view cut after AM-24.
+ * AM-25 revised in place for M.12's R34 (H7W to H12W on F0), before any second-pass arm, moved the whole file and 5b's view from
+ * `fnv1a:2009c737` to `fnv1a:16147f9c` and AM-25's pin from `fnv1a:2138c027` to `fnv1a:7521a17e`. R-1 at the selection commit was run at
+ * `fnv1a:2009c737`; its folds are of F0, H0W and JFW, which the revision does not move.
  */
-export const AMENDMENTS_DIGEST = "fnv1a:2009c737";
+export const AMENDMENTS_DIGEST = "fnv1a:16147f9c";
 
 /**
  * The file's step-2 view (`amendmentsDigestAtStep(file, "2")`): its entries cut to those filed before

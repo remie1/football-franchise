@@ -161,7 +161,7 @@ export interface BuildOptions {
 
 /** How a second-grading arm's blocks become its tunables: step 6's from its outs block, step 7's from its blocks. */
 export interface WindowTree {
-  readonly s6: (outs: PocketOuts) => Tunables;
+  readonly s6: (outs: PocketOuts, def: WindowDef) => Tunables;
   readonly s7: (blocks: Step7Blocks) => Tunables;
 }
 
@@ -359,7 +359,7 @@ export function buildWindowArm(id: string, o: BuildOptions & { readonly records?
     const r = def.recipe6!;
     if (r.kind !== "league") throw new Error(`step5bArms: ${id}: the bench is not re-played at the second grading (no rusher wins a rep there, AM-13)`);
     const outs: OutsOptions = o.outs ?? RECOMMENDED_OUTS_OPTIONS;
-    const tunables = o.tree === undefined ? step6Bundle(outsBlockOf(r.parts, outs), clock) : o.tree.s6(outsBlockOf(r.parts, outs));
+    const tunables = o.tree === undefined ? step6Bundle(outsBlockOf(r.parts, outs), clock) : o.tree.s6(outsBlockOf(r.parts, outs), def);
     checkStamp(tunables, S6R, `arm ${id}`, petitions);
     const digest = overlayDigestOf(tunables);
     const stamped = tunables.engineRules?.overlayDigest;
