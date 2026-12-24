@@ -22,6 +22,7 @@ import {
   roomScore, runSeason, spiteScore, stageWeight, windowScore, winningScore, type LeaguePeople,
 } from "../src/index.js";
 import { MORALE_HIT } from "../src/players/depthChart.js";
+import { ROOM } from "../src/personality/rates.js";
 import { SEASON, league, player, resolve, startingPeople } from "./playersWorld.js";
 
 const both = { development: true, injuries: true } as const;
@@ -160,11 +161,12 @@ describe("the room (§6.1, §6.2)", () => {
   });
 
   it("spreads a soured leader's grievance: he counts double", () => {
-    const soured = readRoom([{ mood: -40, reach: 2.6 }, { mood: 20, reach: 1 }, { mood: 20, reach: 1 }], 1)!;
-    expect(soured).toBeCloseTo((2 * 2.6 * -40 + 40) / (5.2 + 2), 1);
+    const leader = ROOM.leader + 0.1, short = ROOM.leader - 0.1;
+    const soured = readRoom([{ mood: -40, reach: leader }, { mood: 20, reach: 1 }, { mood: 20, reach: 1 }], 1)!;
+    expect(soured).toBeCloseTo((2 * leader * -40 + 40) / (2 * leader + 2), 1);
     // The same mood in a man of less reach than a leader's counts once.
-    const plain = readRoom([{ mood: -40, reach: 2.4 }, { mood: 20, reach: 1 }, { mood: 20, reach: 1 }], 1)!;
-    expect(plain).toBeCloseTo((2.4 * -40 + 40) / 4.4, 1);
+    const plain = readRoom([{ mood: -40, reach: short }, { mood: 20, reach: 1 }, { mood: 20, reach: 1 }], 1)!;
+    expect(plain).toBeCloseTo((short * -40 + 40) / (short + 2), 1);
     expect(soured).toBeLessThan(plain);
   });
 
@@ -249,6 +251,19 @@ describe("weekly mood and the room in the season's walk", () => {
     const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
     expect(mean(winners)).toBeGreaterThan(mean(losers) + 10);
     expect(weekly(straight.events).length).toBeGreaterThan(1000);
+  });
+
+  it("remembers each team's last reading with how many leaders it read and how many were soured (step 6's check reads them)", () => {
+    const memory = straight.people!.playerMemory!.personality!;
+    const last = new Map<string, number>();
+    for (const e of rooms(straight.events)) last.set(String(e.event.payload.team), e.event.payload.room);
+    expect(Object.keys(memory.rooms).sort()).toEqual([...last.keys()].sort());
+    for (const [team, r] of Object.entries(memory.rooms)) {
+      expect(r.room, team).toBe(last.get(team));
+      expect(Number.isInteger(r.leaders) && Number.isInteger(r.soured), team).toBe(true);
+      expect(r.soured!, team).toBeGreaterThanOrEqual(0);
+      expect(r.soured!, team).toBeLessThanOrEqual(r.leaders!);
+    }
   });
 
   it("is the same season, moods and rooms and all, from the same seed (Iron Rule 4)", () => {

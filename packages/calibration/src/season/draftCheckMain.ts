@@ -1,6 +1,6 @@
 /**
  * `pnpm --filter @ff/calibration draft-check -- --league <file> [--seed <seed>] [--seasons 20] [--out <file>] [--no-trades] [--no-classes-ahead]
- *   [--development] [--injuries] [aging flags: --ability-rules, --growth curve, ...]`
+ *   [--development] [--injuries] [--personality] [aging flags: --ability-rules, --growth curve, ...]`
  *
  * Plays the stand-in league for several seasons (the cap check's walk) and sets what the draft did
  * against the real league (ADR-086 D7): positions in round 1, how often each round's picks start,
@@ -10,7 +10,9 @@
  * `--no-trades` turns the market off, and `--no-classes-ahead` (with it) the early classes.
  * `--development` and `--injuries` switch on the players' growth and aging and their injuries, with
  * the season command's aging flags (ADR-087; all off by default, as before): §17 reads the draft with
- * them on, since a walk where nobody ages keeps every veteran his job.
+ * them on, since a walk where nobody ages keeps every veteran his job. `--personality` (with either) plays the
+ * players' personality, every part: the teams' character reads, flags and leaks and each GM's tolerances on
+ * draft day among them (ADR-102 step 6, for §11's draft check; off by default, as before).
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -27,6 +29,7 @@ function parse(argv: readonly string[]) {
   const off: MoneyFlags = {};
   let development = false;
   let injuries = false;
+  let personality = false;
   const agingFlags: AgingFlags = {};
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
@@ -43,6 +46,7 @@ function parse(argv: readonly string[]) {
     else if (arg === "--no-trades" || arg === "--no-classes-ahead") readMoneyFlag(arg, next, off);
     else if (arg === "--development") development = true;
     else if (arg === "--injuries") injuries = true;
+    else if (arg === "--personality") personality = true;
     else if (readAgingFlag(arg, next, agingFlags)) continue;
     else throw new SyntaxError(`unknown argument ${arg}`);
   }
@@ -50,7 +54,10 @@ function parse(argv: readonly string[]) {
   if (!Number.isInteger(seasons) || seasons < 1) throw new SyntaxError("--seasons must be a whole number, 1 or more");
   // The trade market and the early classes, on unless typed off (`withTradesOn`).
   const market = settleMoney(withTradesOn(off));
-  const players = seasonPlayers({ loaded: false, development, injuries, aging: seasonAging(agingFlags, { load: false, development, injuries }) });
+  if (personality && !development && !injuries) throw new SyntaxError("--personality needs --development or --injuries (the weekly mood runs in the players' walk)");
+  const plain = seasonPlayers({ loaded: false, development, injuries, aging: seasonAging(agingFlags, { load: false, development, injuries }) });
+  // ADR-102 step 6: the players' personality, every part (the teams' character reads in the draft among them).
+  const players: (NonNullable<typeof plain> & { readonly personality?: boolean }) | undefined = plain !== undefined && personality ? { ...plain, personality: true } : plain;
   return { seed, seasons, league, out, market, players };
 }
 
@@ -60,7 +67,7 @@ const pct = (x: number | undefined) => `${(100 * (x ?? 0)).toFixed(1)}%`;
 const args = parse(process.argv.slice(2));
 const file = readStandInFile(readFileSync(fromCaller(args.league), "utf8"));
 console.log(`draft-check: seed ${args.seed}, ${args.seasons} seasons, market ${moneyLabel(args.market) ?? "off"}`);
-const named = args.players === undefined ? [] : [...(args.players.development ? ["growth", "aging"] : []), ...(args.players.injuries ? ["injuries"] : [])];
+const named = args.players === undefined ? [] : [...(args.players.development ? ["growth", "aging"] : []), ...(args.players.injuries ? ["injuries"] : []), ...(args.players.personality ? ["personality"] : [])];
 const rules = args.players === undefined ? "the players' steps off (nobody grows, ages or is hurt)"
   : `${named.length === 1 ? named[0] : `${named.slice(0, -1).join(", ")} and ${named[named.length - 1]}`} on`
     + (agingLabel(args.players) === undefined ? "" : ` (${agingLabel(args.players)})`);

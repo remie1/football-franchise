@@ -14,8 +14,12 @@ export interface PersonalityMemory {
   unreported: Record<string, number>;
   /** Each man's role churn: moves of his spot, halving each week, by player id (absent = 0). */
   churn: Record<string, number>;
-  /** Each team's last reading, by team id. */
-  rooms: Record<string, { room: number; groups: Partial<Record<PositionGroup, number>> }>;
+  /**
+   * Each team's last reading, by team id, with how many leaders it read (§6.2: reach `ROOM.leader` or
+   * more) and how many of them were soured (mood below `ROOM.soured.below`) as it read them, which the
+   * many-season check reads for §11's lost rooms (step 6). Readings kept before step 6 have neither.
+   */
+  rooms: Record<string, { room: number; groups: Partial<Record<PositionGroup, number>>; leaders?: number; soured?: number }>;
   /**
    * Each man's team and head coach when last read, and the weeks left of the fade after a head coach he
    * played under left (§5's loyalty), by player id.

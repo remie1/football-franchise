@@ -23,6 +23,11 @@
  * after its season ends (ADR-081) and the coaching carousel changes the staffs after the playoffs
  * (ADR-084). Absent, or both off, the walk is exactly what it was: the staff never changes.
  *
+ * The players' personality (ADR-102; the 20 seasons of §11's checks, step 6) plays with the players'
+ * switches: `players.personality` turns every part on, as the season command's `--personality` does, and
+ * `personalityPart` one part alone (`PERSONALITY_PARTS`), for §11's checks of each part against the
+ * switch off. Absent, none, and the walk is what it was.
+ *
  * Watchers for the checks built on this walk: `onDay` sees every day's people, `onEvent` every event
  * as it happens, and `onRun` the whole season's run. They only watch: the walk is the same with or
  * without them.
@@ -52,6 +57,30 @@ type SeatDoubt = NonNullable<NonNullable<NonNullable<SeasonInput["leagueYear"]>[
 type SeasonDayStep = NonNullable<SeasonInput["daySteps"]>[number];
 /** The games played on a day, each with what the resolver handed back beside the score (the who-played report). */
 export type CapCheckDayGames = Parameters<SeasonDayStep["run"]>[1]["games"];
+
+/**
+ * ADR-102 §11 (step 6): the parts of the players' personality, each of which the walk can play alone:
+ * `mood`, the sheets and the weekly step (step 2's leaned stand-ins; step 3's weekly mood, locker room and
+ * acceptance; the sheets' readers in contract talks and the carousel's roster fit); `draft`, the teams'
+ * character reads and the GMs' tolerances on draft day, and the buzz's public read (step 4); `president`,
+ * each president's patience and players' voice in his firings (step 5), who reads no locker room without
+ * `mood`. All three together are the switch (`players.personality`).
+ */
+export const PERSONALITY_PARTS = ["mood", "draft", "president"] as const;
+export type PersonalityPart = typeof PERSONALITY_PARTS[number];
+export const isPersonalityPart = (x: string): x is PersonalityPart => (PERSONALITY_PARTS as readonly string[]).includes(x);
+
+/** The parts of the players' personality a walk plays: every part with the switch, one alone with `personalityPart`, else none. */
+export function personalityPartsOf(input: Pick<CapCheckInput, "players" | "personalityPart">): ReadonlySet<PersonalityPart> {
+  if (input.personalityPart !== undefined && input.players?.personality === true) {
+    throw new Error("cap check: personalityPart plays one part alone, and players.personality is every part; give one of them");
+  }
+  if (input.personalityPart !== undefined && !isPersonalityPart(input.personalityPart)) {
+    throw new Error(`cap check: no personality part "${String(input.personalityPart)}" (${PERSONALITY_PARTS.join(", ")})`);
+  }
+  if (input.players?.personality === true) return new Set(PERSONALITY_PARTS);
+  return new Set(input.personalityPart === undefined ? [] : [input.personalityPart]);
+}
 
 /** What `onRun` is handed beside a season's bare events. */
 export interface CapCheckRun {
@@ -177,6 +206,12 @@ export interface CapCheckInput {
   readonly injuredReserve?: boolean;
   /** ADR-096 step 2: fans' and media's mood in the walk (franchise's mood step). Absent or false: none, as before. */
   readonly mood?: boolean;
+  /**
+   * ADR-102 §11 (step 6): one part of the players' personality alone (`PERSONALITY_PARTS`), for the checks of
+   * each part against the switch off. Needs the players' switches, and not `players.personality`, which is
+   * every part together. Absent, `players.personality` decides (absent too, none).
+   */
+  readonly personalityPart?: PersonalityPart;
   /**
    * ADR-085 step 14's seat's future (`LeagueYearConfig.seat.future`, handed to cut-down day by `runSeason`):
    * a man's coming seasons on his deal over their pay count for him in free agency and at cut-down, and
@@ -683,7 +718,17 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
   if (input.medicalRead === true && input.players?.injuries !== true) throw new Error("cap check: the medical read needs the players' injuries (--injuries)");
   if (input.medicalReadUnderContract === true && input.medicalRead !== true) throw new Error("cap check: the medical read's part for men under contract needs the medical read (--medical-read)");
   if (input.stylesFlipped === true && input.trades !== true) throw new Error("cap check: flipped front-office styles need the trade market (--trades)");
-  const { league, rated } = buildStandInLeague(base, input.file, input.players, reserve ? { reserve: true } : undefined);
+  // ADR-102 (§11, step 6): the parts of the players' personality the walk plays. Each part's own setting is
+  // given where it differs from the weekly step's (`mood`), so every part together is the switch alone.
+  const parts = personalityPartsOf(input);
+  if (parts.size > 0 && !switched) throw new Error("cap check: the players' personality needs the players' switches (--development or --injuries)");
+  const mood = parts.has("mood");
+  const partSetting = (part: "draft" | "president") => (parts.has(part) === mood ? undefined : parts.has(part));
+  const draftPart = partSetting("draft");
+  const presidentPart = partSetting("president");
+  // The stand-ins play the volatility `standin-personality` leaned with the sheets, the `mood` part (ADR-102 §4.2).
+  const loaded = mood && input.players?.personality !== true ? { ...input.players, personality: true } : input.players;
+  const { league, rated } = buildStandInLeague(base, input.file, loaded, reserve ? { reserve: true } : undefined);
   const cap = capForecast(input.seed);
   const first = input.file.season;
   // Switched on, each head coach keeps his depth-chart leanings all walk, as the season command's do;
@@ -737,7 +782,8 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
   // (ADR-081), as `runRealSeason` runs them with a coaching world; switched off, neither.
   // ADR-087 §12.13: under the growth curve the meetings read the typical man's growth, and the games count every rating rolled.
   const curve = growthCurveOn(input.players);
-  const coachingSteps: Pick<SeasonInput, "coaching" | "meeting"> = switched ? { coaching: {}, meeting: curve ? { growth: "curve" } : {} } : {};
+  const coachingSteps: Pick<SeasonInput, "coaching" | "meeting"> = switched
+    ? { coaching: presidentPart === undefined ? {} : { president: presidentPart }, meeting: curve ? { growth: "curve" } : {} } : {};
   // The day watcher: a day step that only looks, first in the day's order (no `onDay`, no watcher).
   // Then the week-1 split's step, which only looks too (switched on by `weekOneSplit`). With neither,
   // the season's input has no day steps at all.
@@ -796,9 +842,11 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.futuresAtSeasonEnd !== undefined ? { futuresAtSeasonEnd: input.futuresAtSeasonEnd } : {}),
         ...(input.classesAhead === true ? { classesAhead: true } : {}),
         ...(input.uncuttable === false ? { uncuttable: false } : {}),
+        ...(draftPart === undefined ? {} : { personality: draftPart }),
       },
       ...(input.trades === true ? { trades: {
         rate, cap, ...(input.marketPrices === "offers" ? { priceList: "typical" as const } : {}), ...(input.stylesFlipped === true ? { styles: "flipped" as const } : {}),
+        ...(draftPart === undefined ? {} : { personality: draftPart }),
         // The walk's own lineup test, with the players' steps on or off: no computer GM deals away the side he fields.
         unfilled: (team, available, ps) => unfilledPosition(rated, team, available, ps),
       } } : {}),
@@ -806,6 +854,8 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
       ...coachingSteps,
       ...watchers(season),
       ...(input.mood ? { mood: {} } : {}),
+      // ADR-102: the weekly step and the sheets' readers (the `mood` part); the switch's other parts follow it unless set above.
+      ...(mood ? { personality: {} } : {}),
     });
     if (!run.complete || run.people === undefined) throw new Error(`cap check: season ${season} did not finish its league year`);
     people = run.people;

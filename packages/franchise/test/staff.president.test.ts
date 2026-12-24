@@ -217,4 +217,11 @@ describe("in the season's walk (runSeason)", () => {
       expect((r.people!.staff ?? []).filter((s) => s.role === "PRESIDENT").some(holdsPresidentTraits)).toBe(false);
     }
   });
+
+  it("turns on alone when the coaching config names it, with no weekly step (§11's checks of each part alone, step 6)", () => {
+    const r = runSeason({ ...walk, players: {}, coaching: { president: true }, people: coached() });
+    expect((r.people!.staff ?? []).filter((s) => s.role === "PRESIDENT").every(holdsPresidentTraits)).toBe(true);
+    expect(r.people!.playerMemory?.personality).toBeUndefined();
+    expect(r.events.some((e) => e.event.type === "LOCKER_ROOM_READ")).toBe(false);
+  });
 });

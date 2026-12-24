@@ -327,7 +327,8 @@ function personalityDay(people: LeaguePeople, ctx: DayStepContext): { people: Le
       const r = readRoom(men.filter((m) => m.group === g), wonOf4);
       if (r !== undefined) groups[g] = r;
     }
-    memory.rooms[teamId] = { room, groups };
+    const leaders = men.filter((m) => m.reach >= ROOM.leader);
+    memory.rooms[teamId] = { room, groups, leaders: leaders.length, soured: leaders.filter((m) => m.mood < ROOM.soured.below).length };
     events.push({ type: "LOCKER_ROOM_READ", payload: { team: team.id, room, groups } });
 
     // §6.3: each unit's acceptance of its coach.

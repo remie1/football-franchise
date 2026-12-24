@@ -41,6 +41,7 @@
 | nflverse's play-by-play names the player behind each flag and the flag's kind | nflverse play-by-play columns `penalty_player_id`, `penalty_type` | REPORTED (schema, not re-read here) |
 | No free data table lists holdouts or trade requests | the nflverse tables the project reads (schedules, rosters, play-by-play, contracts, trades) carry none; not searched further | REPORTED (not searched) |
 | The owner's rule that every player carries every active rating (ADR-079 Q3) is held for made-up players, the importer and the committed stand-in file | `attributes/test/generate.test.ts`, `rate.test.ts`, `standinPocketFeelFile.test.ts` | COMPUTED (read) |
+| An NFL club may name up to six captains for a season (since 2007; several named seven in 2019) | en.wikipedia.org "National Football League team captains", read 2026-12-24 | REPORTED (step 6's leader line) |
 | Every share, weight, threshold, rate and size below | none | CHOSEN (judgment; checked at step 6) |
 | Rating, event and storyline names | none | CHOSEN, provenance NONE |
 
@@ -674,3 +675,106 @@ made with step 1.
   else" check is step 3's).
 - Not here: hands-on's overrides and backing a coordinator against the room (the behaviors note, Q6 b); the
   president's traits in the news; §11's firing check with the rooms of the many-season walks (step 6).
+
+**Step 6 (2026-12-24): §11's checks over many seasons.** No contracts edit.
+
+- `franchise` (`season/runSeason.ts`): a part's own setting wins over the personality switch either way, so
+  each part can play alone or be kept off with the switch on (§11's "each alone, then together"):
+  `draft.personality` (the teams' character reads and the GMs' tolerances on draft day), `trades.personality`
+  (the buzz's public read and its leaks) and `coaching.president` (the presidents' traits). Set to true without
+  the switch, the part plays alone (the president then reads no locker room, which only the weekly step keeps);
+  set to false with it, the part stays off. Absent, the switch decides, as before. The weekly step's memory
+  (`personality/memory.ts`, `steps.ts`) now keeps, with each team's last reading, how many leaders it read
+  (reach `ROOM.leader` or more) and how many of them were soured (mood below `ROOM.soured.below`); a save
+  made before this step reads neither, and nothing reads them but the many-season check.
+- `calibration`: the money walk (`capCheck.ts`) plays the players' personality: `players.personality` every part
+  (as the season command's `--personality`), and `personalityPart` one part alone (`mood`, `draft` or
+  `president`; `mood` is the sheets, the stand-ins' leaned volatility, the weekly step and the sheets' readers).
+  Both need the players' switches and never go together. `cap-check` and `draft-check` take `--personality`;
+  the career check's seed runner records the arm (`all` or a part) in its rows and checkpoint and refuses a
+  cache of another. New command `personality-check` (`personalityCheckMain.ts`; lines `personalityLines.ts`;
+  grade `personalityGrade.ts`; the command and its grade are left out of the walk's fingerprint, the lines
+  are not): one seed of the career check's walk per process, arm `off`, `mood`, `draft`, `president` or `all`,
+  one line a season (records, each team's weekly room with its leaders and soured leaders, every 53's mood at
+  the regular season's end, head coaches and GMs hired and fired, leaks), and a grade of §11's marks.
+- **The marks, CHOSEN 2026-12-24 before any arm was played** (`MARKS`): a lost room is a reading at -50 or
+  below (the news desk's line); "a few a season" is a mean of 2 to 5 teams a season; "at least two thirds on
+  losing teams with a soured leader" is read at the room's first reading at the line (the team's record that
+  week, the leaders it read); "never more than a quarter of losing teams" in every season (losing at the
+  season's end); no team's room six readings in a row at -90 or below or 90 or above; the firings in the staff
+  check's bands (head coaches hired after the season 5 to 9, fired in season 1 to 4; GMs hired 2 to 7, fired in
+  season 0.4 to 2) and each part's totals within 1 a season of the switch off; leaks 1 to 5 a draft; D7 holds
+  when no round-1 share or starter rate moves 2 points and 2.5 standard errors from the switch off. The GM
+  counts are read from each seed's eleventh season, as the staff check reads them (its ten-season warm-up):
+  the walk seats every GM new on its first day.
+- **The weekly mood's size, MEASURED and kept:** a first look before the long runs (the mood arm alone, seeds
+  `rm-a` to `rm-c`, six seasons each) read 2.0 lost rooms a season (36 in 18 seasons, more in the later
+  seasons), inside "a few", so `WEEKLY_MOOD.rate` stays 5. The same look read the lost rooms' leaders: only 21
+  of 36 (58%) came on losing teams with a soured leader, under the two thirds, and 11 of them had no leader at
+  all, the walk reading about one leader a team (1.01 a team-week).
+- **The leader line, re-CHOSEN against a REPORTED count:** an NFL club may name up to six captains for a season
+  (since 2007; several named seven in 2019), and the line read about one. `ROOM.leader` moves from 2.5 to 2.0
+  (a starter needs leadership 67, a starter in his fifth season among the best paid 34). On the same three
+  seeds' first three seasons (the games and moves are the same whatever the line, since mood never touches
+  play): lost rooms 14, 14 and 15 at 2.5, 2.2 and 2.0; on losing teams with a soured leader 9, 12 and 14 of
+  them (64%, 86% and 93%); leaders 0.83, 2.72 and 5.65 a team-week. The line moves who the room listens to,
+  not how often it is lost. It is read by the room's soured and lifted weights, the acceptance's style clash
+  and the memory's counts; the two strong voices keep their own line (reach 3).
+- **The many-season runs, MEASURED, one seed and cut short** (`reports/personality-check.md` and `.json`): the
+  five arms on seed `pc-a`, the stand-in league as main had it at `2c62535` (before ADR-088 R7's measured
+  skills, PR #157, which merged while they ran), growth and injuries on with the ability rules and growth
+  curves, the trade market and early classes on (build `0480004129117b8a`, rules
+  `ability-curve-spot-choice+trades-classesahead`). The session's two-hour limit for background work stopped
+  them at 15 of the 20 seasons (13 in the draft arm), and the second seed was never played: the walk's seasons
+  slow as it ages, from about three and a half minutes each to 12 to 15 by the fifteenth, five at once on four
+  cores.
+- **Marks passed:** men below -50 at the regular season's end 21.6% on losing teams against 2.2% on winning ones
+  (mood alone; all together 20.8% against 2.8%); no room ever read ±90 (readings from -73.6 to 75.3 in either arm); lost rooms
+  on losing teams with a soured leader 36 of 36 (mood alone) and 23 of 24 (all together; the other on a team
+  not losing that week), none with no leader at all; leaks 1.77 a draft (draft alone) and 1.53 (all together);
+  head coaches hired after the season 7.13 (president alone) and 6.93 (all together) against 6.87 with the
+  switch off, fired in the season 1.67 and 1.47 against 1.73; GMs hired after the season 3.40 and 3.00, fired in
+  the season 1.20 and 1.20 (from the eleventh season, so five seasons); all together's totals held (head
+  coaches +0.07 a season, GMs +0.80, ±1.11).
+- **Three marks missed, narrowly, and the sizes are kept.** Mood alone lost 2.40 rooms a season (±0.38) but
+  went past a quarter of losing teams in two seasons, both early (6 of 19 in 2027, 4 of 15 in 2028); all together
+  lost 1.60 a season (±0.32), under "a few", its worst season at exactly a quarter (4 of 16 in 2031). The two
+  marks meet near this size: with all together's worst season already at a quarter, more lost rooms would
+  carry some seasons past it, as mood alone's first seasons do, and fewer would take mood alone under "a few"
+  too. The arms differ most in the first three seasons (12 lost rooms against 7); from 2029 on they read 2.0 and
+  1.4 a season. `WEEKLY_MOOD.rate` stays 5 and the leader line 2.0. The president alone hired 1.20 more GMs a
+  season than the switch off (±0.95), past the mark of 1, over the five seasons the GM warm-up leaves; step 5's
+  staff check held the same total over 30 seasons (3.97 against 3.99 GM changes a year), so patience keeps its
+  size.
+- **The draft, read from the checkpoints (not graded):** the draft reader's numbers in each arm's last
+  checkpoint (15 drafts; 13 in the draft arm): round 1's mix by group within 2.0 points of the switch off in
+  every arm, the largest linebackers in the draft arm (7.2% against 5.2%, about 1.2 of the picks' own standard
+  errors), with the mood and president arms, which never touch the draft, moving as much (interior linemen
+  +1.6 and linebackers +1.7 with the president alone); starter seasons by round within 1.4 points and week-8
+  starters within 1.3. The grade's own D7 section reads a seed's finished rows, written when it ends.
+- **Switch off = today (§11), MEASURED:** played on main as it stood (`2c62535`) and with this step: the
+  made-up league's season (seed `adr102-s6a`, growth and injuries on) and the stand-in league's (`adr102-s6b`)
+  the same byte for byte (10.2 and 16.1 MB); the stand-in league's money over two league years (`cap-check`,
+  seed `adr102-s6c`, growth and injuries on, the market and early classes on as by default): every printed
+  count and the saved summary the same but for the seconds. With personality on (`adr102-s6d`, before the
+  leader line moved), the saved season was the same byte for byte too: the parts' own settings and the
+  memory's counts move nothing. The switch-off arm of the long runs plays none of it (the leader line is read
+  only by the weekly step).
+- **Switch off on today's main, MEASURED again:** with main's ADR-088 R7 and ADR-099 work merged (`9215598`),
+  the made-up league's season (seed `adr102-s6e`) and the stand-in league's (`adr102-s6f`), growth and injuries
+  on, the same byte for byte with and without this step (10.4 and 16.0 MB).
+- Tests: franchise `test/staff.president.test.ts` (the president on alone by the coaching config's name: every
+  president holds his traits, with no weekly step's memory and no room read), `test/draft.character.test.ts`
+  (the draft's and the market's own settings: alone without the switch, every GM holds his tolerances with no
+  room read; off by name under the switch, the rooms read and the draft reads nothing; on by name under it, the
+  same season as the switch alone), `test/personality.steps.test.ts` (each team's last reading kept with its
+  leaders and soured leaders, as many soured as leaders at most; the soured-leader test now reads
+  `ROOM.leader`); calibration `test/personalityCheck.test.ts` (11: the parts and their refusals, the walk
+  refusing a part without the players' switches, an arm's input, cached rows and checkpoints of another
+  personality refused, the line reader on a made-up season, the weekly step off, the grade's marks, the GM
+  warm-up and the held totals, and the report naming each arm's seasons and why a draft section is missing),
+  and `test/moneyFlags.test.ts`, whose list of the cap check's own run flags now holds `--personality`.
+- Not here: the draft check (`draft-check --personality`, ADR-086 D7's own count) waits for the public draft board
+  and round-1 refit now being built (ADR-086), which change the board the character reads mark; the second seed and the
+  last five seasons, which need a longer run than the session allowed; the behaviors note (growth from mood,
+  hands-on's overrides, backing a coordinator against the room).
