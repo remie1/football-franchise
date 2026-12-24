@@ -242,15 +242,14 @@ export interface Pass2Target {
 export const pass2TargetName = (t: Pass2Target): string => `${t.id}.set${String(t.seedSet)}`;
 
 /**
- * A target's cost in the shard plan, relative to D1's (measured seconds an arm-set on this machine, four lanes at once):
- * step 6's plays are the lighter, step 7's full builds the heavier, the twin's (with its distance and tune folds) the
- * heaviest.
+ * A target's cost in the shard plan, relative to H0's replay (measured at 2e1d2a1a on 4 cores with four lanes at once:
+ * H0 349 s an arm-set, F0 488 s, JFW 512 s, T6 519 s). The distance build makes the winner side and the twin the slow
+ * plays; J0 and JF replay step 7's lighter trees (1.2 estimated, not measured).
  */
 export function pass2WeightOf(id: string): number {
-  const path = pass2PathOf(id);
-  if (path === "tune") return 1.7;
-  if (path === "step7") return id === "H0W" ? 1.2 : 1.4;
-  return 1;
+  const side = pass2SideOf(id);
+  if (side === "interim") return pass2PathOf(id) === "step7" ? 1.2 : 1;
+  return side === "twin" ? 1.5 : 1.45;
 }
 
 export interface Pass2Plan {
