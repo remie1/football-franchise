@@ -341,10 +341,9 @@ describe("the 5b preflight reads AM-19's map (step-7 plan §10.1 item 6, filing.
   it("a graded 5b run on AM-19's map refuses the second grading's arms by name, after the gate and before anything plays: no cache is made, and the owner's Wait is printed first", () => {
     const { path, pin } = standInFile(fl2StandIn());
     const guard = preflightStep5("5b", FILED, path, { pin }).guard;
-    const named = (["H0W", "J0W", "JFW"] as const).map((id) => step7ArmRefusal(id) ?? `${id} (not refused)`);
-    for (const [i, id] of (["H0W", "J0W", "JFW"] as const).entries()) {
-      expect(named[i]).toBe(`${id} is one of step 7's second grading's arms, named in this build but not yet defined (ADR-089 step 7, plan §13.2): played at the winning clock by the relocated 5b's command, under its own plan`);
-    }
+    // Defined since the 5b selection is recorded (ADR-089 M.12 R31): the old held 5b still refuses them, as built elsewhere.
+    for (const id of ["H0W", "J0W", "JFW"] as const) expect(step7ArmRefusal(id), id).toBeUndefined();
+    const named = (["H0W", "J0W", "JFW"] as const).map((id) => `${id} is built only by the second grading's harness (step5bArms.ts, t6Arms.ts)`);
     const refusal = `ADR-089 step 5b: refused before anything plays: AM-19's step-5b map pairs step 7's second grading's arms H0W, J0W and JFW, which only the second grading's harness, built with the relocated 5b's plan, plays and grades: ${named.join("; ")}. Nothing has played and no cache was made`;
     expect(step5SecondGradingRefusal(guard)).toBe(refusal);
     expect(step5SecondGradingRefusal({ half: "5b", am8: "AM-19", secondGrading: ["H0W"] })).toBe(
@@ -380,9 +379,10 @@ describe("releaseSharesOf (s5a.under1 and s5a.over35 on the fit's windows; code-
 });
 
 describe("step 5's plan and parser", () => {
-  it("plays only the defined arms: with this build's fit, every 5a arm and 5b's D1 and F1 to F14; with no fit, 5a E0 and E2 to E8, 5b D1; with a fit and a selection, every arm", () => {
+  it("plays only the defined arms: with this build's records, every 5a arm and 5b's D1, F1 to F14, F0 and G1; with no fit, 5a E0 and E2 to E8, 5b D1; with a fit and a selection, every arm", () => {
     expect(playableStep5Ids("5a")).toEqual([...STEP5A_RUN_IDS]);
-    expect(playableStep5Ids("5b")).toEqual(["D1", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14"]);
+    // ADR-089 M.12 R31: F0 and G1 are defined since the selection is recorded; G2 is not (no late block for the places).
+    expect(playableStep5Ids("5b")).toEqual(["D1", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14", "F0", "G1"]);
     expect(playableStep5Ids("5a", {})).toEqual(["E0", "E2", "E3", "E4", "E5", "E6", "E7", "E8"]);
     expect(playableStep5Ids("5b", {})).toEqual(["D1"]);
     const records = { fitted: { HALF_FIELD: 0.5, FULL_FIELD: 0.25, CONCEPT: 0 }, selection: { at: { shape: "S" as const, theta: 12 }, restampOf: "F6" as const } };

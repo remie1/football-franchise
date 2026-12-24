@@ -212,7 +212,7 @@ describe("the name pocket-1.s6, recorded at the bundle-record commit (plan §1.1
     // K1 stamped the name (the step-6 harness's arms); checkStamp passes its trees since the lift, the
     // unseen answer's leaf aside (engineRulesS6.test.ts); since its record a run may name it too.
     expect(isStampedRules(POCKET_1_S6_RULES)).toBe(true);
-    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s6", "pocket-1.s7"]);
+    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s5b", "pocket-1.s6", "pocket-1.s7"]);
     expect(engineRulesNamed(POCKET_1_S6_RULES, "--engine-rules")).toBe(POCKET_1_S6_RULES);
     expect(stampedRulesNamed(POCKET_1_S6_RULES, "stamp")).toBe(POCKET_1_S6_RULES);
     // The refusal it had until the bundle-record commit, through the records seam.

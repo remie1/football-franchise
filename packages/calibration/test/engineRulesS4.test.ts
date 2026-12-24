@@ -393,9 +393,11 @@ describe("the gates: open since P6, P7 and P8 are in contracts (plan §1.1, §6)
     expect(step4Refusal(kindT(), WITHHELD)).toBe(GATE_CONTACT);
     expect(() => checkStamp(rulesTunables("pocket-1.s4"), "pocket-1.s4", "season", WITHHELD)).toThrow(`season: ${GATE_BOTH}`);
     expect(() => checkStamp(kindT(), "pocket-1.s4", "runBatch", WITHHELD)).toThrow(`runBatch: ${GATE_CONTACT}`);
-    for (const rules of ENGINE_RULES.filter((r) => r !== "pocket-1.s4" && r !== "pocket-1.s5a" && r !== "pocket-1.s6" && r !== "pocket-1.s7")) expect(step4Refusal(rulesTunables(rules), WITHHELD), rules).toBeUndefined();
+    for (const rules of ENGINE_RULES.filter((r) => r !== "pocket-1.s4" && r !== "pocket-1.s5a" && r !== "pocket-1.s5b" && r !== "pocket-1.s6" && r !== "pocket-1.s7")) expect(step4Refusal(rulesTunables(rules), WITHHELD), rules).toBeUndefined();
     // pocket-1.s5a (in ENGINE_RULES since the 5a fit is recorded) is pocket-1.s4 plus step 5's block, so it carries both step-4 blocks and is refused as s4 is.
     expect(step4Refusal(rulesTunables("pocket-1.s5a"), WITHHELD)).toBe(GATE_BOTH);
+    // pocket-1.s5b (the selection commit, ADR-089 M.12 R31) is s5a's parts on T6's clock with the places, so it is too.
+    expect(step4Refusal(rulesTunables("pocket-1.s5b"), WITHHELD)).toBe(GATE_BOTH);
     // pocket-1.s6 (in ENGINE_RULES since step 6's bundle-record commit) is F5's tree plus the outs, so it carries both step-4 blocks too.
     expect(step4Refusal(rulesTunables("pocket-1.s6"), WITHHELD)).toBe(GATE_BOTH);
     // pocket-1.s7 (in ENGINE_RULES since step 7's bundle-record commit) is step 6's tree plus sight and feel, so it carries both step-4 blocks too.

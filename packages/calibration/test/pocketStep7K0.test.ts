@@ -375,10 +375,9 @@ describe("step 7's arm ids, named and inert (plan §3.1 item 2, §5, §13.2)", (
       expect(isAnyArmId(id), id).toBe(true);
       expect([isStep7ArmId(id), isStep7SecondGradingId(id)], id).toEqual([false, true]);
       for (const s of ARM_STEPS) expect(isRunIdOf(s, id), `${id} at ${String(s)}`).toBe(false);
-      expect(step7ArmRefusal(id), id).toBe(
-        `${id} is one of step 7's second grading's arms, named in this build but not yet defined (ADR-089 step 7, plan §13.2): played at the winning clock by the relocated 5b's command, under its own plan`,
-      );
-      expect((thrown(() => armById(id)) as Error).message, id).toBe(`arms: ${step7ArmRefusal(id)!}: nothing plays it`);
+      // Defined since the 5b selection is recorded (ADR-089 M.12 R31); only the second grading's harness builds one.
+      expect(step7ArmRefusal(id), id).toBeUndefined();
+      expect((thrown(() => armById(id)) as Error).message, id).toContain(`${id} is one of the second grading's arms, built only by the relocated 5b's harness`);
       expect(defined.includes(id), id).toBe(false);
     }
     // Every earlier id reads as before: none is a step-7 id, and H0 is in step 6's run and step 7's (its base).
@@ -439,7 +438,7 @@ describe("the name pocket-1.s7, recorded at step 7's bundle-record commit (plan 
       "pocket-1.s7 is named but not recorded: it is recorded after step 7's bundle commit (its overlay digest POCKET_1_S7_DIGEST, with ENGINE_RULES taking the name), so no run, export or save names it before then (ADR-089 step 7, plan §1.1)",
     );
     expect([isEngineRules(POCKET_1_S7_RULES), isStampedRules(POCKET_1_S7_RULES)]).toEqual([true, true]);
-    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s6", "pocket-1.s7"]);
+    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s5b", "pocket-1.s6", "pocket-1.s7"]);
     expect(engineRulesNamed(POCKET_1_S7_RULES, "--engine-rules")).toBe(POCKET_1_S7_RULES);
     // A name past it is refused as any unknown name is.
     expect(pocketStepOf("pocket-1.s8")).toBeUndefined();

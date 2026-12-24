@@ -727,6 +727,9 @@ export function step5ArmRefusal(id: string, records: Step5Records = recordedStep
   const named = (when: string): string => `${id} is one of step ${half}'s arms, named in this build but not yet defined (ADR-089 step 5, plan §5): ${when}`;
   if (needsFit && records.fitted === undefined) return named("defined only once the 5a fit is recorded (its deltas are the fit's)");
   if (needsSelection && records.selection === undefined) return named("defined only once the 5b selection is recorded (it is the winner's build)");
+  if (id === "G2" && records.selection?.overlay?.pocket?.places !== undefined) {
+    return named("the selection carries the places (T6, ADR-089 M.12), which the engine refuses without the late block, and reading (c) carries no late block: G2 is not defined on it");
+  }
   if (records.fitted !== undefined && READ_SYSTEMS.every((s) => records.fitted![s] === 0) && (id === "E1" || id === "E9")) {
     return `${id} is ${id === "E1" ? "E0" : "E8"}: the 5a fit landed on today's deltas, so ${id}'s dials are ${id === "E1" ? "E0" : "E8"}'s and it is not defined apart (AM-9 fit.record, e9IsE8)`;
   }
@@ -1471,7 +1474,7 @@ export function armById(id: ArmId): Arm {
   if (isStep7ArmId(id)) throw new EngineRulesError(`arms: ${step7ArmRefusal(id) ?? step7HarnessOnly(id)}: nothing plays it`);
   const inert7 = step7ArmRefusal(id);
   if (inert7 !== undefined) throw new Error(`arms: ${inert7}: nothing plays it`);
-  if (isStep7SecondGradingId(id) || isStep6SecondGradingId(id)) throw new EngineRulesError(`arms: ${id} is one of the second grading's arms, built only by the relocated 5b's harness (step5bArms.ts) at the winning clock, never by armById: nothing plays it`);
+  if (isStep7SecondGradingId(id) || isStep6SecondGradingId(id)) throw new EngineRulesError(`arms: ${id} is one of the second grading's arms, built only by the relocated 5b's harness (step5bArms.ts; at T6, t6Arms.ts) at the winning clock, never by armById: nothing plays it`);
   const arm = armTable().arms.get(id) ?? ((isStep5aArmId(id) || isStep5bArmId(id)) && step5ArmRefusal(id) === undefined ? step5Table().arms.get(id) : undefined);
   if (arm === undefined) {
     const inert = step5ArmRefusal(id);
@@ -1595,7 +1598,12 @@ export interface Step5ArmDef extends Omit<ArmDef, "id" | "rules"> {
  */
 export interface Step5Records {
   readonly fitted?: ReadSystemOffsets;
-  readonly selection?: { readonly at: Step5Grid; readonly restampOf: Step5bArmId };
+  /**
+   * The winner's grid point; `restampOf` the F arm F0 restamps (R-9) when F0 is that grid arm's dials. A selection with
+   * a recorded `overlay` carrying the distance build (T6, ADR-089 M.12 R30, R31) has none: F0 is that overlay, and R-9
+   * reads JFW against T6 instead (`t6Arms.ts`).
+   */
+  readonly selection?: { readonly at: Step5Grid; readonly restampOf?: Step5bArmId; readonly overlay?: PocketOverlay };
 }
 
 /** The F arm at each grid point: F1 to F9 S theta 7 to 15, F10 to F14 L R 4 to 8. */
@@ -1635,7 +1643,7 @@ export function recordedStep5(): Step5Records {
   const fitted = POCKET_1_S5A_LEAVES === undefined ? undefined : offsetsOfLeaves(POCKET_1_S5A_LEAVES);
   if (fitted === undefined || POCKET_1_S5B_OVERLAY === undefined) return fitted === undefined ? {} : { fitted };
   const at = gridOfOverlay(POCKET_1_S5B_OVERLAY);
-  return { fitted, selection: { at, restampOf: gridArmOf(at) } };
+  return { fitted, selection: POCKET_1_S5B_OVERLAY.pocket?.places === undefined ? { at, restampOf: gridArmOf(at) } : { at, overlay: POCKET_1_S5B_OVERLAY } };
 }
 
 /** The bench parts of E2 to E8 and E9, E10 (plan §5.1's table). */
@@ -1729,7 +1737,7 @@ export function buildStep5Arm(def: Step5ArmDef, records: Step5Records): Arm {
     patches = readSystemDeltaLeaves(used, POCKET_1_S2_LEAVES.reduce(applyTunablePatch, DEFAULT_TUNABLES));
   } else {
     const at = r.at === "selection" ? records.selection!.at : r.at;
-    let overlay = step5OverlayOfGrid(at);
+    let overlay = r.at === "selection" ? (records.selection!.overlay ?? step5OverlayOfGrid(at)) : step5OverlayOfGrid(at);
     if (r.extra === "READING_C") {
       const freeRun = def.step3?.freeRun;
       if (freeRun === undefined || def.step3?.lateBlock !== undefined) throw new EngineRulesError(`arm ${def.id}: reading (c) carries the free-run block and no late block`);

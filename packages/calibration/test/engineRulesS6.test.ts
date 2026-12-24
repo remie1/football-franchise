@@ -198,9 +198,9 @@ describe("step 6's name (plan §1.1): stamped since K1, in ENGINE_RULES since th
     expect(isStampedRules(POCKET_1_S6_RULES)).toBe(true);
     expect(isStep6Rules(POCKET_1_S6_RULES)).toBe(true);
     expect(isEngineRules(POCKET_1_S6_RULES)).toBe(true);
-    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s6", "pocket-1.s7"]);
+    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s5b", "pocket-1.s6", "pocket-1.s7"]);
     // Step 7's name is stamped since step 7's calibration commit (step-7 plan §3.2, K1) and in ENGINE_RULES since its bundle-record commit; 5b's alone is not.
-    expect([...STAMPED_RULES]).toEqual([...ENGINE_RULES, "pocket-1.s5b"]);
+    expect([...STAMPED_RULES]).toEqual([...ENGINE_RULES]);
     for (const name of STAMPED_RULES) expect(isStep6Rules(name), name).toBe(name === POCKET_1_S6_RULES);
     expect(isStep5Rules(POCKET_1_S6_RULES)).toBe(false);
     expect(pocketStepOf(POCKET_1_S6_RULES)).toBe(6);

@@ -1248,8 +1248,8 @@ describe("step 5's arm ids, named and inert (ADR-089 step 5, plan §5.1, §5.2)"
     }
   });
 
-  it("defines E0 to E10 and F1 to F14 now the 5a fit is recorded; F0, G1 and G2 wait on the selection; everyArm is steps 1 to 4's", () => {
-    const now = [...STEP5A_ARM_IDS, "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14"];
+  it("defines E0 to E10 and F1 to F14 now the 5a fit is recorded; F0 and G1 are defined since the selection; everyArm is steps 1 to 4's", () => {
+    const now = [...STEP5A_ARM_IDS, "F0", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14", "G1"];
     for (const id of [...STEP5A_ARM_IDS, ...STEP5B_ARM_IDS]) {
       const why = step5ArmRefusal(id);
       if (now.includes(id)) {
@@ -1266,9 +1266,12 @@ describe("step 5's arm ids, named and inert (ADR-089 step 5, plan §5.1, §5.2)"
     // With no fit recorded (the records seam), E1, E9, E10 and F1 to F14 are refused by name, as before the fit commit.
     expect(step5ArmRefusal("E1", {})).toMatch(/^E1 is one of step 5a's arms, named in this build but not yet defined \(ADR-089 step 5, plan §5\): defined only once the 5a fit is recorded/);
     expect(step5ArmRefusal("F5", {})).toMatch(/: defined only once the 5a fit is recorded/);
-    expect(step5ArmRefusal("F0")).toMatch(/^F0 is one of step 5b's arms, .*: defined only once the 5b selection is recorded/);
+    // The selection is recorded (ADR-089 M.12 R31): F0 is defined, and G2 is not (reading (c) has no late block for the places).
+    expect(step5ArmRefusal("F0")).toBeUndefined();
+    expect(step5ArmRefusal("G1")).toBeUndefined();
+    expect(step5ArmRefusal("G2")).toMatch(/G2 is not defined on it$/);
     expect(step5ArmRefusal("F0", { fitted: { HALF_FIELD: 0.5, FULL_FIELD: 0, CONCEPT: 0 } })).toMatch(/^F0 is one of step 5b's arms, .*: defined only once the 5b selection is recorded/);
-    // STEP5_ARM_DEFS' order: E0 to E10, then F1 to F14 (F0 is before them in the table and waits).
+    // STEP5_ARM_DEFS' order: E0 to E10, F0, F1 to F14, then G1.
     expect(step5Arms().map((a) => a.id)).toEqual(now);
     expect(everyArm().map((a) => a.id)).toEqual([...ARM_IDS, ...STEP2_ARM_IDS, ...STEP3_ARM_IDS, ...STEP4_ARM_IDS]);
     const all = [...everyArm(), ...PROOF_OVERLAY_IDS.map((id) => proofOverlay(id))];

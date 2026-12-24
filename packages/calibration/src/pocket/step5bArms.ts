@@ -20,10 +20,12 @@
  *    won rep created (`SightOptions.alarmMen`), `missSplit`'s supplier.
  *
  * The second grading's arms are defined only once the 5b selection is recorded (`recordedStep5().selection`), as F0
- * is; a test builds them at a stand-in clock (`at`). Every arm carries `foldId`, the id whose folds the play reads
+ * is; a test builds them at a stand-in clock (`at`). The recorded selection is T6 (ADR-089 M.12), whose arms carry
+ * the distance build: they are built by `t6Arms.ts`, which gives each its tree through `BuildOptions.tree`. Every arm carries `foldId`, the id whose folds the play reads
  * (its unwindowed twin, so the step-6 and step-7 readers run exactly as they ran): a W arm's records are keyed by
  * its own id and read by its twin's.
  */
+import type { Tunables } from "@ff/engine";
 import { stableDigest } from "../harness/digest.js";
 import {
   type Arm,
@@ -69,7 +71,9 @@ import {
   STEP7_ON_L_BUILT,
   type FeelOptions,
   type OutsOptions,
+  type PocketOuts,
   type StampPetitions,
+  type Step7Blocks,
   type Step5Clock,
   type Step6Rules,
   type Step7Rules,
@@ -151,6 +155,14 @@ export interface BuildOptions {
   readonly petitions?: StampPetitions;
   /** A test's grant of `STEP7_ON_L_BUILT` (default: the constant). */
   readonly lift?: boolean;
+  /** A second-grading arm's tree where it is not the plain recipe on the clock: T6's (`t6Arms.ts`, ADR-089 M.12 R30). */
+  readonly tree?: WindowTree;
+}
+
+/** How a second-grading arm's blocks become its tunables: step 6's from its outs block, step 7's from its blocks. */
+export interface WindowTree {
+  readonly s6: (outs: PocketOuts) => Tunables;
+  readonly s7: (blocks: Step7Blocks) => Tunables;
 }
 
 // --- the first-pass points -------------------------------------------------------------------------------------
@@ -334,6 +346,9 @@ export function buildWindowArm(id: string, o: BuildOptions & { readonly records?
   const def = windowDef(id);
   if (def === undefined) throw new RangeError(`step5bArms: ${id} is not a second-grading arm`);
   const records = o.records ?? recordedStep5();
+  if (o.tree === undefined && o.at === undefined && records.selection?.overlay?.pocket?.places !== undefined) {
+    throw new EngineRulesError(`step5bArms: ${id}: the recorded selection is T6 (shape L with the distance build, ADR-089 M.12), so its second-grading arms are built by buildT6Arm (t6Arms.ts), never as the plain recipe on the winning clock`);
+  }
   const at = o.at ?? records.selection?.at;
   if (at === undefined) throw new EngineRulesError(`step5bArms: ${windowRefusal(id, records) ?? id}`);
   const lift = o.lift ?? STEP7_ON_L_BUILT;
@@ -344,7 +359,7 @@ export function buildWindowArm(id: string, o: BuildOptions & { readonly records?
     const r = def.recipe6!;
     if (r.kind !== "league") throw new Error(`step5bArms: ${id}: the bench is not re-played at the second grading (no rusher wins a rep there, AM-13)`);
     const outs: OutsOptions = o.outs ?? RECOMMENDED_OUTS_OPTIONS;
-    const tunables = step6Bundle(outsBlockOf(r.parts, outs), clock);
+    const tunables = o.tree === undefined ? step6Bundle(outsBlockOf(r.parts, outs), clock) : o.tree.s6(outsBlockOf(r.parts, outs));
     checkStamp(tunables, S6R, `arm ${id}`, petitions);
     const digest = overlayDigestOf(tunables);
     const stamped = tunables.engineRules?.overlayDigest;
@@ -371,7 +386,8 @@ export function buildWindowArm(id: string, o: BuildOptions & { readonly records?
   const under = step7ArmRefusal(twin.id, petitions, feel, targets);
   if (under !== undefined) throw new EngineRulesError(`step5bArms: ${id} is ${twin.id}'s tree at the winning clock, and ${under}`);
   const played = r.feel === undefined ? undefined : feelAnswersOf(r, feel);
-  const tunables = step7Bundle(step7BlocksOf(r, played, targets), clock, { STEP7_ON_L: lift });
+  const blocks = step7BlocksOf(r, played, targets);
+  const tunables = o.tree === undefined ? step7Bundle(blocks, clock, { STEP7_ON_L: lift }) : o.tree.s7(blocks);
   checkStamp(tunables, S7R, `arm ${id}`, { ...petitions, STEP7_ON_L: lift });
   const digest = overlayDigestOf(tunables);
   const stamped = tunables.engineRules?.overlayDigest;

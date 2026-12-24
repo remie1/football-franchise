@@ -279,8 +279,8 @@ describe("step 7's name (plan §1.1, §3.2 K1): stamped since K1, in ENGINE_RULE
     expect(S7).toBe("pocket-1.s7");
     expect([...STEP7_RULES]).toEqual(["pocket-1.s7"]);
     expect([isStampedRules(S7), isStep7Rules(S7), isEngineRules(S7)]).toEqual([true, true, true]);
-    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s6", "pocket-1.s7"]);
-    expect([...STAMPED_RULES]).toEqual([...ENGINE_RULES, "pocket-1.s5b"]);
+    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s5b", "pocket-1.s6", "pocket-1.s7"]);
+    expect([...STAMPED_RULES]).toEqual([...ENGINE_RULES]);
     for (const name of STAMPED_RULES) expect(isStep7Rules(name), name).toBe(name === S7);
     expect(pocketStepOf(S7)).toBe(7);
     expect(readsStep7Facts(S7)).toBe(true);
@@ -290,7 +290,7 @@ describe("step 7's name (plan §1.1, §3.2 K1): stamped since K1, in ENGINE_RULE
     expect(isStampedRules(overlayName)).toBe(true);
     expect(stampedRulesNamed(S7, "w")).toBe(S7);
     expect(() => stampedRulesNamed("pocket-1.s9", "w")).toThrow(
-      'w: engine rules "pocket-1.s9" are not in this build, which has legacy, pocket-1.s1, pocket-1.s2, pocket-1.s3, pocket-1.s4, pocket-1.s5a, pocket-1.s6, pocket-1.s7 (ADR-089 §9), and stamps pocket-1.s5b for the step-5 harness',
+      'w: engine rules "pocket-1.s9" are not in this build, which has legacy, pocket-1.s1, pocket-1.s2, pocket-1.s3, pocket-1.s4, pocket-1.s5a, pocket-1.s5b, pocket-1.s6, pocket-1.s7 (ADR-089 §9)',
     );
   });
 

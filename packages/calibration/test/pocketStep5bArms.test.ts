@@ -122,11 +122,13 @@ describe("relocated 5b C6: the second grading's arms", () => {
     expect(windowDefs().map((d) => d.id).sort()).toEqual([...new Set([...STEP7_SECOND_GRADING_IDS, ...STEP6_SECOND_GRADING_IDS])].sort());
   });
 
-  it("are not defined until the 5b selection is recorded (as F0 is), by the words, and armById never builds one", () => {
+  it("are not defined without a recorded selection (the records seam); with this build's T6 selection the plain recipe is refused, and armById never builds one", () => {
     for (const id of ["J0W", "H0W", "H7W", "JF4W"]) {
-      expect(step7ArmRefusal(id), id).toContain("named in this build but not yet defined");
-      expect(windowRefusal(id), id).toContain("defined only once the 5b selection is recorded");
-      expect(() => buildWindowArm(id), id).toThrow("defined only once the 5b selection is recorded");
+      expect(step7ArmRefusal(id), id).toBeUndefined();
+      expect(windowRefusal(id, {}), id).toContain("defined only once the 5b selection is recorded");
+      expect(() => buildWindowArm(id, { records: {} }), id).toThrow("defined only once the 5b selection is recorded");
+      expect(windowRefusal(id), id).toBeUndefined();
+      expect(() => buildWindowArm(id), id).toThrow("built by buildT6Arm (t6Arms.ts)");
       expect(() => armById(id as never), id).toThrow("nothing plays it");
     }
     expect(step7ArmRefusal("N3")).toContain("built only by the relocated 5b's harness");

@@ -72,10 +72,11 @@
  *    subset of the step-3, step-4 and step-5 blocks is a bundle (an arm carries one part alone).
  *    The two names are stamped by the step-5 harness's arms (`withOverlay`, `checkStamp` and
  *    `runOneGame` take them), but neither is in `ENGINE_RULES`, the list a run or a save may name,
- *    until it is recorded: `pocket-1.s5a` at the fit commit (done: the fitted deltas, its digest and
- *    the fit record's digest are literals below) and `pocket-1.s5b` at the selection commit. Until
- *    then `rulesTunables` refuses the name by name (`step5RulesRefusal`), so no save, export or
- *    season is ever stamped with a digest that is later re-recorded.
+ *    until it is recorded: `pocket-1.s5a` at the fit commit (the fitted deltas, its digest and the
+ *    fit record's digest are literals below) and `pocket-1.s5b` at the selection commit (ADR-089
+ *    M.12 R31: T6, `pocket-1.s5a`'s parts on shape L at R = 6 with the places and the push, the one
+ *    block beyond s5a's it may carry). Without its record `step5RulesRefusal` refuses a name, so no
+ *    save, export or season is ever stamped with a digest that is later re-recorded.
  *  - **`pocket-1.s6` (step 6, §4.6 e and f, §4.7; step-6 plan §1.1, §1.2)** is built as
  *    `pocket-1.s5a` is (Half and Follows and the 5a fit's three deltas on the base, then the overlay
  *    and must act per rusher), with one more block in its overlay, `pocket.outs` (the outs: the real
@@ -173,7 +174,7 @@ export const POCKET_1_S5A_RULES = "pocket-1.s5a";
 
 /**
  * ADR-089 step 5b's design bundle (plan §1.1): `pocket-1.s5a` on the block clock the filed selection
- * rule picks (b still 5). Built and stamped by the step-5 harness; not in `ENGINE_RULES` until the
+ * rule picks (b still 5). Built and stamped by the step-5 harness; in `ENGINE_RULES` since the
  * selection is recorded.
  */
 export const POCKET_1_S5B_RULES = "pocket-1.s5b";
@@ -208,10 +209,10 @@ export const POCKET_1_S7_RULES = "pocket-1.s7";
  * Every engine rules bundle a run, an export or a save may name. `pocket-1.s4` is named and built,
  * and refused before any game while its petitions are out (`rulesRefusal`). Step 5's names join
  * once their bundles are recorded (plan §1.1): `pocket-1.s5a` joined at the fit commit, and
- * `pocket-1.s5b` joins at the selection commit. Step 6's name, `pocket-1.s6`, joined at step 6's
+ * `pocket-1.s5b` at the selection commit (ADR-089 M.12 R31, AM-25). Step 6's name, `pocket-1.s6`, joined at step 6's
  * bundle-record commit (step-6 plan §10.1 item 9), which recorded its digest.
  */
-export const ENGINE_RULES = [LEGACY_RULES, POCKET_1_S1_RULES, POCKET_1_S2_RULES, POCKET_1_S3_RULES, POCKET_1_S4_RULES, POCKET_1_S5A_RULES, POCKET_1_S6_RULES, POCKET_1_S7_RULES] as const;
+export const ENGINE_RULES = [LEGACY_RULES, POCKET_1_S1_RULES, POCKET_1_S2_RULES, POCKET_1_S3_RULES, POCKET_1_S4_RULES, POCKET_1_S5A_RULES, POCKET_1_S5B_RULES, POCKET_1_S6_RULES, POCKET_1_S7_RULES] as const;
 
 export type EngineRules = (typeof ENGINE_RULES)[number];
 
@@ -1440,11 +1441,30 @@ export const POCKET_1_S5A_DIGEST = "fnv1a:972b8b3b" as string | undefined;
 /** The digest of the committed 5a fit record (`reports/adr-089-step5a.fit.json`, its `stableDigest`): recorded at the 5a fit commit. */
 export const POCKET_1_S5A_FIT_DIGEST = "fnv1a:2874e804" as string | undefined;
 
-/** `pocket-1.s5b`'s overlay: `pocket-1.s5a`'s on the block clock the filed rule picks (`step5OverlayAt`); recorded at the selection commit. */
-export const POCKET_1_S5B_OVERLAY = undefined as PocketOverlay | undefined;
+/**
+ * The block clock the selection records (ADR-089 M.11 R28, M.12 R31): shape L at R = 6, T6 of the tune round
+ * (`reports/adr-089-step5b.tune.json`, `pick.winner`; a test ties this number to that record).
+ */
+export const POCKET_1_S5B_R = 6;
 
-/** `pocket-1.s5b`'s overlay digest (O28): recorded at the selection commit. */
-export const POCKET_1_S5B_DIGEST = undefined as string | undefined;
+/**
+ * `pocket-1.s5b`'s overlay, F0 (ADR-089 M.12 R30, R31; AM-25), recorded at the selection commit:
+ * `pocket-1.s5a`'s parts at T6, as far as s5a's own blocks allow under the engine's closed sets. That is
+ * the gradual block clock at `POCKET_1_S5B_R` and the places block (the quarterback's places, the piles and
+ * the run) with the push; not the felt pressure, the cone or giving ground.
+ */
+export const POCKET_1_S5B_OVERLAY: PocketOverlay | undefined = step5bOverlay();
+
+function step5bOverlay(): PocketOverlay {
+  const base = step5OverlayAt({ repClock: { fullExpressionSeconds: POCKET_1_S5B_R } });
+  return deepFreeze({
+    ...copyData(base),
+    pocket: { ...copyData(base.pocket), places: copyData({ qb: PLACES_START.qb, pile: PLACES_START.pile, run: PLACES_START.run, push: PLACES_PUSH_START }) },
+  });
+}
+
+/** `pocket-1.s5b`'s overlay digest (O28), recorded at the selection commit and checked every time the bundle is built (K24). */
+export const POCKET_1_S5B_DIGEST = "fnv1a:3ccab513" as string | undefined;
 
 /**
  * `pocket-1.s6`'s overlay digest on this build's `DEFAULT_TUNABLES` (O28; step-6 plan §1.1), recorded
@@ -3201,8 +3221,19 @@ function assertBlocksUnderName(tunables: Tunables, rules: OverlayRules, where: s
       );
     }
   };
-  if (tunables.pocket.places !== undefined && rules !== POCKET_1_S7_RULES) {
-    throw new EngineRulesError(`${where}: ${rules} carries no distance block (pocket.places); the places are ${POCKET_1_S7_RULES}'s tree on shape L (ADR-089 AM-23)`);
+  // ADR-089 M.12 R30 (AM-25): T6 on each base, as far as the base's own blocks allow. `pocket-1.s5b` carries the places and the
+  // push (not the felt pressure, the cone or giving ground), `pocket-1.s6` giving ground too, `pocket-1.s7` every piece.
+  const places = tunables.pocket.places;
+  if (places !== undefined) {
+    if (rules !== POCKET_1_S5B_RULES && rules !== POCKET_1_S6_RULES && rules !== POCKET_1_S7_RULES) {
+      throw new EngineRulesError(`${where}: ${rules} carries no distance block (pocket.places); the places are ${POCKET_1_S5B_RULES}'s, ${POCKET_1_S6_RULES}'s and ${POCKET_1_S7_RULES}'s trees on shape L (ADR-089 AM-23, AM-25)`);
+    }
+    if (places.pressure !== undefined && rules !== POCKET_1_S7_RULES) {
+      throw new EngineRulesError(`${where}: ${rules} carries no felt pressure (pocket.places.pressure); it is ${POCKET_1_S7_RULES}'s (ADR-089 AM-25, M.12 R30)`);
+    }
+    if (places.giveGround !== undefined && rules === POCKET_1_S5B_RULES) {
+      throw new EngineRulesError(`${where}: ${rules} carries no giving ground (pocket.places.giveGround); it needs the outs block, ${POCKET_1_S6_RULES}'s and ${POCKET_1_S7_RULES}'s (ADR-089 AM-25, M.12 R30)`);
+    }
   }
   if (tunables.pocket.sight?.cone !== undefined && rules !== POCKET_1_S7_RULES) {
     throw new EngineRulesError(`${where}: ${rules} carries no vision cone (pocket.sight.cone); the cone is a leaf of the sight block, ${POCKET_1_S7_RULES}'s (ADR-089 AM-23)`);
@@ -3612,6 +3643,20 @@ export function step5Bundle(name: Step5Rules, leaves: readonly LeafPatch[], over
   return withOverlay([...POCKET_1_S2_LEAVES, ...leaves].reduce(applyTunablePatch, DEFAULT_TUNABLES), name, overlay, POCKET_1_S2_FORCING);
 }
 
+/** The record `pocket-1.s5b`'s name waits on: the selection's overlay and its digest. */
+export interface Step5bRecord {
+  readonly overlay?: PocketOverlay;
+  readonly digest?: string;
+}
+
+/** This build's recorded step-5b literals, as the name's refusal reads them (a test passes `{}` to see the refusal). */
+export function recordedStep5b(): Step5bRecord {
+  return {
+    ...(POCKET_1_S5B_OVERLAY === undefined ? {} : { overlay: POCKET_1_S5B_OVERLAY }),
+    ...(POCKET_1_S5B_DIGEST === undefined ? {} : { digest: POCKET_1_S5B_DIGEST }),
+  };
+}
+
 /**
  * Why a step-5 name plays nothing yet, or `undefined` when its bundle is recorded (plan §1.1): until
  * the fit commit records `POCKET_1_S5A_LEAVES`, `POCKET_1_S5A_DIGEST` and `POCKET_1_S5A_FIT_DIGEST`,
@@ -3619,7 +3664,7 @@ export function step5Bundle(name: Step5Rules, leaves: readonly LeafPatch[], over
  * `POCKET_1_S5B_DIGEST` (and `pocket-1.s5a` is recorded), `pocket-1.s5b` is refused. Every other name
  * gives `undefined`.
  */
-export function step5RulesRefusal(rules: StampedRules): string | undefined {
+export function step5RulesRefusal(rules: StampedRules, records: Step5bRecord = recordedStep5b()): string | undefined {
   const s5aRecorded = POCKET_1_S5A_LEAVES !== undefined && POCKET_1_S5A_DIGEST !== undefined && POCKET_1_S5A_FIT_DIGEST !== undefined;
   if (rules === POCKET_1_S5A_RULES && !s5aRecorded) {
     return (
@@ -3627,7 +3672,7 @@ export function step5RulesRefusal(rules: StampedRules): string | undefined {
       "committed with the fit record), so no run, export or save names it before then (ADR-089 step 5, plan §1.1)"
     );
   }
-  if (rules === POCKET_1_S5B_RULES && !(s5aRecorded && POCKET_1_S5B_OVERLAY !== undefined && POCKET_1_S5B_DIGEST !== undefined)) {
+  if (rules === POCKET_1_S5B_RULES && !(s5aRecorded && records.overlay !== undefined && records.digest !== undefined)) {
     return (
       `${POCKET_1_S5B_RULES} is built but not recorded: it is recorded after the 5b selection (the block clock the filed rule picks, POCKET_1_S5B_OVERLAY and POCKET_1_S5B_DIGEST, ` +
       "on pocket-1.s5a's recorded deltas), so no run, export or save names it before then (ADR-089 step 5, plan §1.1)"
@@ -3688,11 +3733,16 @@ function pocket1s5b(): Tunables {
  * passes it; a block carrying the unseen answer's leaf is built too, and refused there while P21 is
  * out.
  */
-export function step6Bundle(outs: PocketOuts = POCKET_1_S6_OUTS, clock?: Step5Clock): Tunables {
+export function step6Bundle(outs: PocketOuts = POCKET_1_S6_OUTS, clock?: Step5Clock, places?: PocketPlaces): Tunables {
   if (POCKET_1_S5A_LEAVES === undefined) {
     throw new EngineRulesError(`${POCKET_1_S6_RULES} is ${POCKET_1_S5A_RULES}'s bundle with the outs, and ${POCKET_1_S5A_RULES}'s fitted deltas (POCKET_1_S5A_LEAVES) are not recorded`);
   }
-  return withOverlay([...POCKET_1_S2_LEAVES, ...POCKET_1_S5A_LEAVES].reduce(applyTunablePatch, DEFAULT_TUNABLES), POCKET_1_S6_RULES, clock === undefined ? step6OverlayWith(outs) : step6OverlayAt(clock, outs), POCKET_1_S2_FORCING);
+  return withOverlay([...POCKET_1_S2_LEAVES, ...POCKET_1_S5A_LEAVES].reduce(applyTunablePatch, DEFAULT_TUNABLES), POCKET_1_S6_RULES, withPlaces(clock === undefined ? step6OverlayWith(outs) : step6OverlayAt(clock, outs), places), POCKET_1_S2_FORCING);
+}
+
+/** `overlay` with `pocket.places` added (T6's distance pieces on step 6's tree, AM-25), or `overlay` itself without them. */
+function withPlaces(overlay: PocketOverlay, places: PocketPlaces | undefined): PocketOverlay {
+  return places === undefined ? overlay : deepFreeze({ ...copyData(overlay), pocket: { ...copyData(overlay.pocket), places: copyData(places) } });
 }
 
 /** The record `pocket-1.s6`'s name waits on (step-6 plan §1.1): its overlay digest, once recorded. */
@@ -3801,8 +3851,8 @@ export function step7Bundle(blocks: Step7Blocks = step7DesignBlocks(), clock?: S
  * run's tunables, digests and stream are today's by construction); `pocket-1.s1`, `pocket-1.s2`,
  * `pocket-1.s3` and `pocket-1.s4` are their design bundles, deep-frozen and stamped (`pocket-1.s4`
  * built, and refused by `checkStamp` until its petitions are in contracts). `pocket-1.s5a` is its
- * recorded bundle (the fit commit); `pocket-1.s5b` is refused by name (`step5RulesRefusal`) until
- * its bundle is recorded. `pocket-1.s6` is its recorded bundle (step 6's bundle-record commit,
+ * recorded bundle (the fit commit); `pocket-1.s5b` is its recorded bundle (the selection commit,
+ * ADR-089 M.12 R31: F0, `POCKET_1_S5B_OVERLAY` at `POCKET_1_S5B_DIGEST`). `pocket-1.s6` is its recorded bundle (step 6's bundle-record commit,
  * step-6 plan §10.1 item 9): `step6Bundle` with `POCKET_1_S6_OUTS`, at `POCKET_1_S6_DIGEST`. Before
  * that commit it was refused by name (`POCKET_1_S6_REFUSAL`, `step6RulesRefusal`) before any bundle
  * was built (step-6 plan §1.1). `pocket-1.s7`, a stamped name since K1 whose bundle is `step7Bundle`,
@@ -3837,6 +3887,7 @@ export function engineRulesDigestOf(rules: EngineRules): string | undefined {
   if (rules === POCKET_1_S3_RULES) return POCKET_1_S3_DIGEST;
   if (rules === POCKET_1_S4_RULES) return POCKET_1_S4_DIGEST;
   if (rules === POCKET_1_S5A_RULES) return POCKET_1_S5A_DIGEST;
+  if (rules === POCKET_1_S5B_RULES) return POCKET_1_S5B_DIGEST;
   if (rules === POCKET_1_S6_RULES) return POCKET_1_S6_DIGEST;
   if (rules === POCKET_1_S7_RULES) return POCKET_1_S7_DIGEST;
   const unhandled: never = rules;

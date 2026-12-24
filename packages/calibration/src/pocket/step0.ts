@@ -638,6 +638,7 @@ const STEP5B_RELOCATED_USAGE =
   "pocket -- --step 5b [--pass 1] [--shard i/n] [--arms N1,N9,JF] [--cache <dir>] [--seed-set 1|2] [--report <file.md>] [--out <file.json>], " +
   "pocket -- --step 5b --fresh-base F0|H0W --seed-set 1|2 --out <file.json>, " +
   "pocket -- --step 5b --reselect --from <file.json> --first-pass <file.json>, pocket -- --step 5b --digests --out <file.json>, " +
+  "pocket -- --step 5b --pass 2 --digests --out <file.json> (AM-25), " +
   "pocket -- --step 5b --distance ... (AM-23), or pocket -- --step 5b --tune ... (AM-24)";
 
 /** Why 5b takes no `--after-owner` (plan §2.3 O6). */
@@ -807,9 +808,10 @@ export function parseStep5bArgs(argv: readonly string[], cwd: string = process.c
     if (others.length > 0) throw new SyntaxError(`${flag} ${why} (not ${others.join(", ")})`);
   };
   if (seen.includes("--digests")) {
-    only("--digests", ["--out"], "plays only the golden 50 a league under the first pass's arms (R-1); it takes --out");
+    // --pass 2 --digests is R-1 at the selection commit (AM-25); alone, the first pass's R-1.
+    only("--digests", pass === 2 ? ["--out", "--pass"] : ["--out"], "plays only the golden 50 a league under the first pass's arms (R-1), or with --pass 2 under F0, H0W and JFW; it takes --out");
     if (out === undefined) throw new SyntaxError("--digests writes its folds to --out <file>");
-    return { step: "5b", digests: true, out };
+    return { step: "5b", ...(pass === 2 ? { pass } : {}), digests: true, out };
   }
   if (seen.includes("--reselect")) {
     only("--reselect", ["--from", "--first-pass"], "plays nothing (R-9's twin tool); it takes --from and --first-pass");
@@ -1711,6 +1713,12 @@ export async function pocketCommand(argv: readonly string[]): Promise<void> {
       if ((args as Step5bArgs).distance === true) {
         const { distanceCommand } = await import("./step5bDistance.js");
         await distanceCommand(args as Step5bArgs, log);
+        return;
+      }
+      // R-1 at the selection commit (AM-25): the second pass's one built command.
+      if ((args as Step5bArgs).pass === 2 && (args as Step5bArgs).digests === true) {
+        const { selectionDigestsCommand } = await import("./step5bSecond.js");
+        selectionDigestsCommand(args as Step5bArgs, log);
         return;
       }
       const { step5bCommand } = await import("./step5b.js");

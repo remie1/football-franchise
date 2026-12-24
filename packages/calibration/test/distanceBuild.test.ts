@@ -163,7 +163,9 @@ describe("AM-23: a bundle carries the distance pieces", () => {
     const places = placesOf("ALL", 1.0);
     expect(() => step7Bundle({ ...step7DesignBlocks(), sight: { ...step7DesignBlocks().sight!, cone: coneAt(28) }, places }, undefined)).toThrow(/the places block \(pocket\.places\) on shape S/);
     const l = step7OverlayAt({ ...step7DesignBlocks(), places }, clockOfGrid({ shape: "L", R: 6 }));
-    expect(() => withOverlay(DEFAULT_TUNABLES, "pocket-1.s6" as never, l as never)).toThrow(/carries no (distance block|step-7 block)/);
+    expect(() => withOverlay(DEFAULT_TUNABLES, "pocket-1.s6" as never, l as never)).toThrow(/carries no (distance block|step-7 block|felt pressure)/);
+    // ADR-089 M.12 R30 (AM-25): pocket-1.s5b carries the places without the felt pressure or giving ground; older names carry none.
+    expect(() => withOverlay(DEFAULT_TUNABLES, "pocket-1.s5a" as never, l as never)).toThrow(/carries no (distance block|step-6 block|step-7 block)/);
   });
 
   it("each petition withheld refuses its piece by name, before any game", () => {

@@ -307,15 +307,16 @@ describe("export-game command", () => {
       outDir: dir,
     });
     expect("engineRules" in parseExportArgs(["--seed", "a"])).toBe(false);
-    // ADR-089 step 5: pocket-1.s5a is offered since the 5a fit is recorded; pocket-1.s5b waits on the 5b selection.
+    // ADR-089 step 5: pocket-1.s5a is offered since the 5a fit is recorded; pocket-1.s5b since the selection commit.
     expect(parseExportArgs(["--seed", "a", "--engine-rules", "pocket-1.s5a"])).toMatchObject({ seed: "a", engineRules: "pocket-1.s5a" });
+    expect(parseExportArgs(["--seed", "a", "--engine-rules", "pocket-1.s5b"])).toMatchObject({ seed: "a", engineRules: "pocket-1.s5b" });
     // ADR-089 step 6: pocket-1.s6 is offered since its bundle is recorded; a step-6 arm never is.
     expect(parseExportArgs(["--seed", "a", "--engine-rules", "pocket-1.s6"])).toMatchObject({ seed: "a", engineRules: "pocket-1.s6" });
     // ADR-089 step 7: pocket-1.s7 is offered since its bundle is recorded.
     expect(parseExportArgs(["--seed", "a", "--engine-rules", "pocket-1.s7"])).toMatchObject({ seed: "a", engineRules: "pocket-1.s7" });
-    for (const bad of ["pocket-1", "default", "pocket-1.s1@fnv1a:69a7cc48", "pocket-1.s2@fnv1a:03754f60", `pocket-1.s3@${POCKET_1_S3_DIGEST}`, "pocket-1.s5", "pocket-1.s5b", "pocket-1.s9", "B3", "C1", "D3", "H0", "heels"]) {
+    for (const bad of ["pocket-1", "default", "pocket-1.s1@fnv1a:69a7cc48", "pocket-1.s2@fnv1a:03754f60", `pocket-1.s3@${POCKET_1_S3_DIGEST}`, "pocket-1.s5", "pocket-1.s5c", "pocket-1.s9", "B3", "C1", "D3", "H0", "heels"]) {
       expect(() => parseExportArgs(["--seed", "a", "--engine-rules", bad]), bad).toThrow(
-        /^--engine-rules must be one of legacy, pocket-1\.s1, pocket-1\.s2, pocket-1\.s3, pocket-1\.s4, pocket-1\.s5a, pocket-1\.s6, pocket-1\.s7$/,
+        /^--engine-rules must be one of legacy, pocket-1\.s1, pocket-1\.s2, pocket-1\.s3, pocket-1\.s4, pocket-1\.s5a, pocket-1\.s5b, pocket-1\.s6, pocket-1\.s7$/,
       );
     }
     expect(() => parseExportArgs(["--seed", "a", "--engine-rules"])).toThrow(/requires a value/);

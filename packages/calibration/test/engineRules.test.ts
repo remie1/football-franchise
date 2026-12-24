@@ -126,7 +126,7 @@ describe("the rules this build has (ADR-089 §9)", () => {
     expect(POCKET_1_S1_RULES).toBe("pocket-1.s1");
     expect(POCKET_1_S2_RULES).toBe("pocket-1.s2");
     expect(POCKET_1_S3_RULES).toBe("pocket-1.s3");
-    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s6", "pocket-1.s7"]);
+    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s5b", "pocket-1.s6", "pocket-1.s7"]);
     expect(DEFAULT_ENGINE_RULES).toBe("legacy");
     expect(isEngineRules("legacy")).toBe(true);
     expect(isEngineRules("pocket-1")).toBe(false);
@@ -136,9 +136,9 @@ describe("the rules this build has (ADR-089 §9)", () => {
     // ADR-089 step 4 names pocket-1.s4 (refused before any game until P6, P7 and P8 are in contracts).
     expect(isEngineRules("pocket-1.s4")).toBe(true);
     expect(isEngineRules("pocket-1.s5")).toBe(false);
-    // ADR-089 step 5: pocket-1.s5a joins at the 5a fit commit; pocket-1.s5b waits on the 5b selection.
+    // ADR-089 step 5: pocket-1.s5a joins at the 5a fit commit; pocket-1.s5b at the selection commit (M.12 R31).
     expect(isEngineRules("pocket-1.s5a")).toBe(true);
-    expect(isEngineRules("pocket-1.s5b")).toBe(false);
+    expect(isEngineRules("pocket-1.s5b")).toBe(true);
     // ADR-089 step 6: pocket-1.s6 joins at step 6's bundle-record commit.
     expect(isEngineRules("pocket-1.s6")).toBe(true);
     expect(isEngineRules("pocket-1.s7")).toBe(true);
@@ -154,7 +154,7 @@ describe("the rules this build has (ADR-089 §9)", () => {
       expect(() => engineRulesNamed(bad, "here")).toThrow(EngineRulesError);
     }
     expect(() => engineRulesNamed("pocket-1.s9", "runBatch")).toThrow(
-      'runBatch: engine rules "pocket-1.s9" are not in this build, which has legacy, pocket-1.s1, pocket-1.s2, pocket-1.s3, pocket-1.s4, pocket-1.s5a, pocket-1.s6, pocket-1.s7 (ADR-089 §9)',
+      'runBatch: engine rules "pocket-1.s9" are not in this build, which has legacy, pocket-1.s1, pocket-1.s2, pocket-1.s3, pocket-1.s4, pocket-1.s5a, pocket-1.s5b, pocket-1.s6, pocket-1.s7 (ADR-089 §9)',
     );
   });
 
