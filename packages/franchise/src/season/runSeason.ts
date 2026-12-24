@@ -182,9 +182,10 @@ export interface RunSeasonInput {
    * ADR-102 step 3: the players' personality (`personalitySteps`): each man's weekly mood by his needs, the
    * locker room's weekly reading (`LOCKER_ROOM_READ`) and each unit's acceptance of its coach, run after
    * every other step but the fans' mood. It turns on the sheets' other readers with it: the coaches' roster
-   * fit (`coaching.personality`), contract talks (`leagueYear.personality`), and (step 4) the teams' character
+   * fit (`coaching.personality`), contract talks (`leagueYear.personality`), (step 4) the teams' character
    * reads in the draft, each GM's tolerances on his board (`draft.personality`) and the draft buzz's public
-   * read (`trades.personality`). Needs `people`. Absent: no weekly mood, the sheets read as each step's own
+   * read (`trades.personality`), and (step 5) the presidents' patience and players' voice in their firings
+   * (`coaching.president`, which a caller may set to false to keep it off). Needs `people`. Absent: no weekly mood, the sheets read as each step's own
    * switch says, and the run is as before.
    */
   personality?: PersonalityStepsConfig;
@@ -355,8 +356,10 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
     // ADR-095 §3.3 (step 7): with the trade market on, each GM reads his chances as his style leans.
     ...(input.coaching ? staffSteps({
       ...input.coaching, ...(input.trades ? { honestOdds: true } : {}),
-      // ADR-102 step 3: with the personality switch, the carousel's roster fit reads the players' own sheets.
-      ...(input.personality ? { personality: true } : {}),
+      // ADR-102 steps 3 and 5: with the personality switch, the carousel's roster fit reads the players' own
+      // sheets, and each president's patience and players' voice judge his head coach and GM (unless the
+      // coaching config turns the president off by name, for the checks of each part alone, §11).
+      ...(input.personality ? { personality: true, president: input.coaching.president ?? true } : {}),
     }) : []),
     ...(yearConfig ? leagueYearSteps(yearConfig) : []),
     // ADR-095 step 5c: with classes made two years early, the market grades them against the draft's own class maker.

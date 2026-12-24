@@ -17,6 +17,7 @@ import { standInSeason } from "./standIn.js";
 import { isRetired, seatOf, offseasonStamp, type StaffWorld } from "./world.js";
 import { driftWeek, seatRelationships, syncViews, wordFor } from "../relationships/ledger.js";
 import { enterFormerPlayers, standInRetirees } from "./formerPlayers.js";
+import { holdPresidentTraitsWorld } from "./president.js";
 import type { StaffState } from "@ff/contracts";
 import type { Seat } from "./tables.js";
 
@@ -97,6 +98,13 @@ export interface TurnoverReport {
     exHeadCoaches: { atStart: { OC: number; DC: number }; OC: Band; DC: Band };
     /** ADR-094 Q13 a: midseason firings a year. */
     midseason?: { HEAD_COACH: Band; GM: Band };
+    /**
+     * ADR-102 step 5: how much teams differ in head coach changes, over windows of `NFL_HC_SPREAD.seasons`
+     * seasons (its offseasons inside the window, and every midseason firing with them): the changes a team on
+     * average, and their spread across teams (standard deviation), averaged over the windows. Absent with
+     * fewer seasons than one window.
+     */
+    hcSpread?: { windows: number; perTeam: number; sd: number; withMidseasonSd: number };
     /** ADR-094 step 7, over every season: the seasons' tallies summed, and per-season bands. */
     winNow?: {
       total: WinNowTally;
@@ -300,13 +308,18 @@ export function staffTurnoverCheck(opts: {
   formerPlayers?: boolean;
   /** ADR-094 step 7: each team's GM and head coach read the season week by week and argue (§3-§6). Needs `gms`; reads `views` to sour. */
   winNow?: boolean;
+  /** ADR-102 step 5: each president rolls his traits, and his patience scales his firing chances (no locker room here, so his players' voice reads none). */
+  president?: boolean;
 }): TurnoverReport {
   const seasons = opts.seasons ?? 50;
   const firstSeason = opts.firstSeason ?? 2026;
   const league = buildLeague(opts.seed);
   const built = buildStaff(league, { firstSeason, seed: opts.seed });
-  let world = built.world;
+  let world = opts.president ? holdPresidentTraitsWorld(built.world, opts.seed) : built.world;
   let standIn = built.standIn;
+  const president = opts.president ? { president: {} } : {};
+  /** Each season's head coach changes by team: offseason hires (the turnover's count) and midseason firings. */
+  const hcByTeam: { off: Map<string, number>; mid: Map<string, number> }[] = [];
   if (opts.gms) {
     // ADR-081 G1's GMs, as the meeting makes them, each starting the check new in the job.
     const gms = world.teams.map((t) => {
@@ -340,6 +353,8 @@ export function staffTurnoverCheck(opts: {
     const played = standInSeason(league, world, standIn, opts.seed);
     standIn = played.state;
     const midseason = { HEAD_COACH: 0, GM: 0 };
+    const hcThisSeason = { off: new Map<string, number>(), mid: new Map<string, number>() };
+    hcByTeam.push(hcThisSeason);
     const wn: WinNowTally | undefined = winNow ? emptyWinNow() : undefined;
     if (opts.midseason !== false || wn) {
       const byWeek = weeklyRecords(played.summaries, season, opts.seed, CHECK_WEEKS);
@@ -350,9 +365,10 @@ export function staffTurnoverCheck(opts: {
         if (opts.midseason !== false) {
           const m = runMidseasonWeek({
             world, season, week, weeks: CHECK_WEEKS, at, records: byWeek[week - 1]!,
-            seed: opts.seed, ...(views ? { relationships: { views } } : {}),
+            seed: opts.seed, ...(views ? { relationships: { views } } : {}), ...president,
           });
           world = m.world;
+          for (const x of m.moves) if (x.kind === "DEPARTED") hcThisSeason.mid.set(String(x.team), (hcThisSeason.mid.get(String(x.team)) ?? 0) + 1);
           if (m.relationships) views = m.relationships;
           midseason.HEAD_COACH += m.moves.filter((x) => x.kind === "DEPARTED").length;
           midseason.GM += m.gmMoves.filter((x) => x.kind === "DEPARTED").length;
@@ -367,8 +383,9 @@ export function staffTurnoverCheck(opts: {
       }
     }
     if (views) for (let w = 0; w < 52; w++) views = driftWeek(views, world, offseasonStamp(season, 1)).views;
-    const r = runStaffOffseason({ world, results: played.summaries, seed: opts.seed, ...(views ? { relationships: { views } } : {}) });
+    const r = runStaffOffseason({ world, results: played.summaries, seed: opts.seed, ...(views ? { relationships: { views } } : {}), ...president });
     world = r.world;
+    for (const x of r.moves) if (x.seat === "HEAD_COACH" && x.kind === "HIRED") hcThisSeason.off.set(String(x.team), (hcThisSeason.off.get(String(x.team)) ?? 0) + 1);
     const row = tally(world, season, r.moves);
     if (opts.formerPlayers !== false) {
       row.former = formerTally(world, r.moves, r.gmMoves, careers);
@@ -471,6 +488,7 @@ export function staffTurnoverCheck(opts: {
       ...(gm ? { gm } : {}),
       ...(winNow ? { winNow: winNowSummary(perSeason.map((p) => p.winNow!), GM_WARMUP) } : {}),
       ...(opts.formerPlayers !== false ? { former: sumFormer(perSeason.slice(Math.min(FORMER_WARMUP, perSeason.length - 1)).map((p) => p.former!)) } : {}),
+      ...(hcSpreadOf(hcByTeam, world.teams.map((t) => String(t.id))) ?? {}),
       ...(opts.midseason !== false ? {
         midseason: {
           HEAD_COACH: band(perSeason.map((p) => p.midseason!.HEAD_COACH)),
@@ -479,6 +497,34 @@ export function staffTurnoverCheck(opts: {
       } : {}),
     },
   };
+}
+
+/**
+ * ADR-102 step 5: the real league's spread of head coach changes across teams, COUNTED from nflverse's
+ * schedules (each game's head coach for each side), seasons 2002-2025, the 32 teams of the whole span with
+ * moved teams kept as one: a change in the offseason is a season whose first coach is not the last one's,
+ * in the 23 offseasons inside the window; a midseason change is a second coach in a season (ADR-102 §14).
+ */
+export const NFL_HC_SPREAD = { seasons: 24, perTeam: 4.75, sd: 1.94, withMidseason: 5.94, withMidseasonSd: 2.68 } as const;
+
+/** The spread of head coach changes across teams over whole windows of `NFL_HC_SPREAD.seasons` seasons, as the real one is counted. */
+function hcSpreadOf(byTeam: readonly { off: ReadonlyMap<string, number>; mid: ReadonlyMap<string, number> }[], teams: readonly string[]):
+  { hcSpread: NonNullable<TurnoverReport["summary"]["hcSpread"]> } | undefined {
+  const w = NFL_HC_SPREAD.seasons;
+  const windows = Math.floor(byTeam.length / w);
+  if (windows === 0 || teams.length === 0) return undefined;
+  const sd = (xs: number[]) => { const m = xs.reduce((a, x) => a + x, 0) / xs.length; return Math.sqrt(xs.reduce((a, x) => a + (x - m) ** 2, 0) / xs.length); };
+  let perTeam = 0, off = 0, all = 0;
+  for (let k = 0; k < windows; k++) {
+    const seasons = byTeam.slice(k * w, (k + 1) * w);
+    // The window's last offseason opens the next window's first season, so it is left out (23 offseasons in 24 seasons).
+    const offs = teams.map((t) => seasons.slice(0, -1).reduce((n, s) => n + (s.off.get(t) ?? 0), 0));
+    const alls = teams.map((t, i) => offs[i]! + seasons.reduce((n, s) => n + (s.mid.get(t) ?? 0), 0));
+    perTeam += offs.reduce((a, x) => a + x, 0) / teams.length;
+    off += sd(offs);
+    all += sd(alls);
+  }
+  return { hcSpread: { windows, perTeam: perTeam / windows, sd: off / windows, withMidseasonSd: all / windows } };
 }
 
 /** ADR-094 §10: former players reach the top seats over decades, so their shares are read after this many seasons. */

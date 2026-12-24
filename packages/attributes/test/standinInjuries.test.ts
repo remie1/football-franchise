@@ -437,7 +437,7 @@ describe("every importer entry point prints a refusal's message alone (critic 3;
     const dir = join(__dirname, "..", "src", "importer", "real");
     const entries = readdirSync(dir).filter((f) => f === "main.ts" || /Main\.ts$/.test(f)).sort();
     expect(entries).toEqual([
-      "contractsMain.ts", "developMain.ts", "injuriesMain.ts", "main.ts", "officialsMain.ts", "personalityMain.ts", "pocketFeelMain.ts", "seasonsMain.ts",
+      "contractsMain.ts", "developMain.ts", "injuriesMain.ts", "main.ts", "officialsMain.ts", "personalityMain.ts", "pocketFeelMain.ts", "seasonsMain.ts", "skillsMain.ts",
     ]);
     for (const f of entries) {
       const t = readFileSync(join(dir, f), "utf8");

@@ -32,6 +32,7 @@ import { rating, seatScore } from "./ratings.js";
 import { SEAT_SIDE, STAFF_TUNING, type Seat } from "./tables.js";
 import { currentJob, isInterimContract, isRetired, logistic, seatOf, sideOf, type StaffWorld } from "./world.js";
 import { syncViews, viewKey, type RelationshipContext } from "../relationships/ledger.js";
+import { patient, voiced, type PresidentInput } from "./president.js";
 import { RELATIONSHIP_TUNING } from "../relationships/tables.js";
 
 export const MIDSEASON = {
@@ -59,6 +60,12 @@ export interface MidseasonInput {
   /** The human's team: never touched. */
   userTeam?: TeamId;
   relationships?: { views: readonly RelationshipView[]; context?: RelationshipContext; read?: boolean };
+  /**
+   * ADR-102 step 5: the presidents' traits (`president.ts`), as in the offseason: patience scales each week's
+   * chance of a firing, and players' voice weighs the team's last locker-room reading (`rooms`) in the
+   * president's own read of the head coach. Absent: every president judges as before.
+   */
+  president?: PresidentInput;
 }
 
 export interface MidseasonResult {
@@ -113,12 +120,14 @@ export function runMidseasonWeek(input: MidseasonInput): MidseasonResult {
         played: season, teamCount, correction, politics: rating(hc.attributes, "politics"),
       }));
       let p = chanceWith(rating(president.attributes, "talentEvaluation") / 100);
+      if (input.president) p = voiced(p, president, input.president.rooms?.get(String(team.id)));
       if (gm) {
         const opinion = viewOf(gm, hc);
         const gmP = chanceWith(rating(gm.attributes, "talentEvaluation") / 100);
         p = (p + (opinion === undefined ? gmP : logistic(logit(gmP) - RELATIONSHIP_TUNING.fireOpinionPerPoint * opinion))) / 2;
       }
-      const h = MIDSEASON.hcScale * Math.pow(p, MIDSEASON.hcPower);
+      const hazard = MIDSEASON.hcScale * Math.pow(p, MIDSEASON.hcPower);
+      const h = input.president ? patient(hazard, president) : hazard;
       if (createRng(seed, `franchise:staff/midseason/${season}/${week}/HC/${String(team.id)}`).next() < h) fireHc.push(team);
     }
     const gmJob = gm && currentJob(gm);
@@ -127,7 +136,8 @@ export function runMidseasonWeek(input: MidseasonInput): MidseasonResult {
       const p = gmFireChance(gmVerdict([...done, soFar], {
         played: season, teamCount, correction: rating(president.attributes, "talentEvaluation") / 100, politics: rating(gm.attributes, "politics"),
       }));
-      const h = MIDSEASON.gmScale * Math.pow(p, MIDSEASON.gmPower);
+      const hazard = MIDSEASON.gmScale * Math.pow(p, MIDSEASON.gmPower);
+      const h = input.president ? patient(hazard, president) : hazard;
       if (createRng(seed, `franchise:staff/midseason/${season}/${week}/GM/${String(team.id)}`).next() < h) fireGm.push(team);
     }
   }

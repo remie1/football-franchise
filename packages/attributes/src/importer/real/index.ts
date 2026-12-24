@@ -18,6 +18,7 @@ export * from "./development.js";
 export * from "./leagueFile.js";
 export * from "./officials.js";
 export * from "./teamNames.js";
+export * from "./teamColors.js";
 export {
   copiedCrews, crewsOfSnapshot, fetchOfficialsSnapshot, officialsSnapshotDir, readOfficialsSnapshot, snapshotTaken,
   type CopiedCrews, type CopiedCrewsBuilt, type OfficialsSnapshot, type SealedTables,
@@ -46,3 +47,9 @@ export {
   leanedSheet, PERSONALITY_RECORD_VERSION, runStandinPersonality, withoutStandinPersonality, withStandinPersonality,
   type StandinLean, type StandinPersonalityDeps, type StandinPersonalityRecord,
 } from "./personalityCommand.js";
+// ADR-088 R7: the stand-ins' measured skills, from free per-player tracking, charting and play-by-play, `standin-skills`.
+export * from "./skillsRecord.js";
+export {
+  parseSkillOverrides, runStandinSkills, SKILL_OVERRIDES_FILE, SKILLS_RECORD_VERSION, withoutStandinSkills, withStandinSkills,
+  type SkillOverrides, type StandinSkillsDeps, type StandinSkillsRecord,
+} from "./skillsCommand.js";

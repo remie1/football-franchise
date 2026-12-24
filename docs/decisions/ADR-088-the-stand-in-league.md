@@ -192,6 +192,74 @@ yards (40+ targets) 0.64; TE 0.61; RB scrimmage yards (80+ carries) 0.70; edge s
 (10+ games) 0.79; interior DL 0.72; CB passes defended + INTs 0.54; inside LB solo tackles 0.50.
 COMPUTED (scratch analysis on the committed league file; not a test).
 
+## R7 — measured skills (2026-12-24)
+
+**Problem.** ESPN's list of the best players at 107 skills (2026-12-23) was checked against the stand-ins
+(scratch report outside the repo, it names real players). The stand-ins' overall level is mostly right,
+but their particular strengths are mostly the made-up league's dice: only R3b's eleven tracking measures
+reach single ratings, so arm strength, first step, ball skills, discipline and the kicking ratings had no
+real input. Of ESPN's 107 picks, 11 were in our top three of their group for that skill and 31 were below
+our top third.
+
+**Owner's word.** Homie, 2026-12-24 18:19Z, to the proposal (free per-player measures in the importer,
+ESPN's list as the check, a short named override list for what no free data reaches, two new ratings
+later): "Yes to all of your ideas here including the new skills."
+
+**Design** (`importer/real/skillsRecord.ts`, `skillsCommand.ts`; `standin-skills`). An in-place step, like
+`standin-personality`, because the 23 October snapshot is not kept and a full re-import would copy today's
+rosters. It reads last season and this one to the day of the fetch (regular season only) and moves:
+
+| Measure (free source) | Rating groups | Ratings | Sample floor, half-weight | Trust |
+|---|---|---|---|---|
+| Mean of his three longest weekly throws in the air (NGS passing) | QB | armStrength | 20 attempts, 60 | 0.5 |
+| Pressures per defensive snap (PFR charting, snap counts) | EDGE, IDL | passRush, firstStep | 150 snaps, 300 | 0.8 |
+| Pressures per blitz (PFR charting) | LB, S, CB | passRush | 15 blitzes, 30 | 0.5 |
+| Passes defended and interceptions per target (play-by-play, PFR targets) | CB, S, LB | ballSkills | 20 targets, 50 | 0.7 |
+| Flags per offensive or defensive snap, temper flags left out (ADR-102 leans volatility on those) | every group but K, P, LS | discipline | 200 snaps, 500 | 0.6 |
+| Field goals made over the league's rate at each 5-yard distance (play-by-play) | K | kickAccuracy | 10 tries, 25 | 0.8 |
+| Kickoff distance (play-by-play) | K | kickPower | 15 kickoffs, 30 | 0.8 |
+| Gross punt distance, blocked punts left out (play-by-play) | P | puntPower | 20 punts, 40 | 0.8 |
+
+Inside each rating group, the men at or past the floor are ordered by the measure (a normal score shrunk by
+`n / (n + k)`), and the group's own values of the rating, among those men, are handed back out in that order.
+Each man moves `trust x n / (n + k)` of the way from his value to the one his place earns. The league's
+spread of each rating is kept (ADR-079's absolute scale), a man with no sample keeps his value, and trust is
+below 1 where the measure carries the scheme too (deep calls for the longest throws, a plan that blitzes him).
+CHOSEN, provenance NONE: the floors, half-weights and trusts, checked against ESPN's list only.
+
+This amends **Q4** for these measures: passes defended, interceptions, made field goals and flags are
+play-level counts read per chance (per target, per try at a distance, per snap), not season totals, and the
+owner's yes named ball skills per target. R6's CB check (passes defended and interceptions) is no longer
+independent of the ratings.
+
+**Tried and dropped** (scratch, 2026-12-24): interception rate for decisionMaking and sacks per pressure for
+poise both moved ESPN's picks away from our top (Purdy, Mayfield) and follow the scheme and the line; time to
+throw for release is the play call's more than the passer's. Release, decision making, poise, speed (the
+combine's) and the linemen's skills have no free measure that is the player's own.
+
+**Override list.** `data-cache/real/skill-overrides.json` (gitignored, beside the sealed table; it holds real
+ids) sets named ratings by hand after the measures. Each fix's reason is kept beside it outside the repo. The
+first list (13 men, 13 ratings) takes ESPN's picks for skills with one rating and no free measure that sat
+below our top 10% of their group, and sets each to our league's third-best value of that rating in his group:
+in our top three, never above our best. Body ratings (speed, acceleration, agility, strength) are never fixed
+by hand: they come from the combine and are what the growth records' bodies reproduce (ADR-087).
+
+**Result** (COMPUTED, scratch, ESPN's 107 picks, rank in our group on the ratings each skill reads):
+
+| | Our top 3 | Our top 10% | Our top third | Below |
+|---|---|---|---|---|
+| Before | 11 | 37 | 28 | 31 |
+| Measures only | 13 | 36 | 27 | 30 |
+| Measures and override list | 26 | 35 | 22 | 24 |
+
+The step changes 2,643 ratings on 1,457 men (the measures 2,630, mean move 2.7 to 8.5 by measure; the list 13). The step keeps every value
+it changed, with the value before, in `league.provenance.skills`, so it comes off to the byte
+(`withoutStandinSkills`), and the other steps' pinned checks read the file with it taken off.
+
+**Later, by the owner's yes:** a bend rating (dipping around the corner) after the pocket fix's rush-path work,
+and a strip rating for defenders when fumbles come into the engine; each a contracts edit needing its typed yes.
+Traits from real data (ball hawk, pass swatter) wait for the stand-in loader to read traits as sets.
+
 ## What this does not touch
 
 Engine, playbook, play-callers, calibration's test leagues and arms. The made-up league stays the

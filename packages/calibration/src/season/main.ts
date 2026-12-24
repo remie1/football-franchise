@@ -91,8 +91,9 @@
  * personality on: each man's mood moves every week of the season by his needs (winning hides grievances, a
  * long injury surfaces them), each team's locker room is read once a week (a `LOCKER_ROOM_READ` for the team
  * and each position group, which the news desk reads for the locker-room storyline), each unit's acceptance
- * of its coach moves, the carousel's roster fit reads the players' own sheets, and the stand-ins play the
- * volatility `standin-personality` leaned. Kept in the steps' memory, so `--save` keeps it and `--load` carries
+ * of its coach moves, the carousel's roster fit reads the players' own sheets, each president rolls his traits
+ * and judges his head coach and GM by them (his patience scales his firing chances, his players' voice weighs
+ * the room; ADR-102 step 5), and the stand-ins play the volatility `standin-personality` leaned. Kept in the steps' memory, so `--save` keeps it and `--load` carries
  * on with it. Off by default; off, the season is exactly today's.
  *
  * Officials (ADR-093 step 1): a new league's 17 crews are made from the world seed, and each week's
@@ -260,7 +261,7 @@ const hoped = switched !== undefined && !args.lineupHopes ? { ...switched, lineu
 // ADR-102 step 3: the players' personality, from the command line or, carrying on, from the save (its memory says it ran).
 const personality = loaded ? loaded.development?.people.playerMemory?.personality !== undefined : args.personality;
 const players = hoped !== undefined && personality ? { ...hoped, personality: true } : hoped;
-if (personality) console.log("Personality: weekly mood by each man's needs, the locker room read each week, the coaches' acceptance (ADR-102 step 3)");
+if (personality) console.log("Personality: weekly mood by each man's needs, the locker room read each week, the coaches' acceptance (ADR-102 step 3), the presidents' patience and players' voice (step 5)");
 const agingName = players === undefined ? undefined : agingLabel(players);
 if (agingName !== undefined) {
   const rules = [
