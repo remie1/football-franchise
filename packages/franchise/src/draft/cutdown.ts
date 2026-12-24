@@ -280,6 +280,20 @@ export function runCutdown(people: LeaguePeople, input: CutdownInput): { people:
   const claimed = new Set<string>();
   const waived = [...cutFrom.keys()].map((id) => byId.get(id)!).filter((p) => isNewer(p, season))
     .sort((a, b) => rate(b) - rate(a) || String(a.bio.id).localeCompare(String(b.bio.id)));
+  // What cutting each man would save his team, kept from one claim to the next: the book changes only when a
+  // claim lands (the claimed man's deal, the release of the man he replaces), and reading it afresh for every
+  // comparison of every team's men for every man on waivers grew with the book, which keeps every deal ever
+  // signed. The same values as `savingPoints`, read once between claims.
+  const saved = new Map<string, number>();
+  const savedPoints = (q: PlayerState, team: TeamId): number => {
+    const key = `${String(team)}|${String(q.bio.id)}`;
+    let v = saved.get(key);
+    if (v === undefined) {
+      v = savingPoints(q, team);
+      saved.set(key, v);
+    }
+    return v;
+  };
   for (const p of waived) {
     // Step 14's medical read for men under contract: no team's doctors clear a man his own did not.
     if (outNow(p)) continue;
@@ -289,7 +303,7 @@ export function runCutdown(people: LeaguePeople, input: CutdownInput): { people:
       const judged = judge(team);
       // Habit B (`uncuttable`): the man it lets go to make room is weighed as the cut weighed him, a cut that
       // costs more next season than it saves counting for keeping him (turned off, today's rating alone).
-      const hold = (q: PlayerState) => judged(q) + (input.uncuttable !== false ? Math.max(0, -savingPoints(q, team)) : 0);
+      const hold = (q: PlayerState) => judged(q) + (input.uncuttable !== false ? Math.max(0, -savedPoints(q, team)) : 0);
       const here = roster.filter((q) => q.bio.position === p.bio.position).sort((a, b) => hold(a) - hold(b));
       const weakest = here[0];
       if (!weakest || judged(p) < hold(weakest) + CLAIM_MARGIN) continue;
@@ -303,6 +317,8 @@ export function runCutdown(people: LeaguePeople, input: CutdownInput): { people:
       cutFrom.set(String(weakest.bio.id), team);
       claimed.delete(String(weakest.bio.id));
       cut(weakest.bio.id, team);
+      // The book changed: every saving is read afresh from here.
+      saved.clear();
       break;
     }
   }
