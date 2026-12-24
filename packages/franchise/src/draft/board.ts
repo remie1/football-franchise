@@ -25,18 +25,20 @@ export const CONSENSUS_ERROR = 4;
 
 /**
  * What a position is worth, times the grade above replacement, the grade on its position's scale
- * (`positionScale`). FITTED 2026-12-18 (ADR-086 §15) so that round 1 takes each group as often as the
- * real one did (2011-2024, nflverse `draft_picks.csv`; its linebackers split into pass rushers and
- * off-ball men by career sacks a game): QB 10.5%, RB 4.0, WR 13.5, TE 2.5, OL 20.0, EDGE 14.6,
- * IDL 10.3, LB 7.2, DB 17.5. Fitted over 8-season walks of the stand-in league (the draft
- * check's walk, four seeds a round, 1,024 first-round picks; damped steps until every group sat
- * within about a point of its mark); the specialists' values kept as CHOSEN. Before the scale, these partly made up
- * for each position's own scale (QB was 1.3 over a QB overall that reads 5 points low).
+ * (`positionScale`). FITTED 2026-12-18 (ADR-086 §15, refitted under §17) so that round 1 takes each
+ * group as often as the real one did (2011-2024, nflverse `draft_picks.csv`; its linebackers split
+ * into pass rushers and off-ball men by career sacks a game): QB 10.5%, RB 4.0, WR 13.5, TE 2.5,
+ * OL 20.0, EDGE 14.6, IDL 10.3, LB 7.2, DB 17.5. Fitted over 10-season walks of the stand-in league
+ * with the players' rules on (the draft check's walk with `--ability-rules --growth curve`: men grow,
+ * age and get hurt), four seeds a round, 1,280 first-round picks, damped steps until every group sat
+ * within about a point of its mark; §15's fit, with nobody aging, drifted once they did (DB 21%,
+ * QB 7%). The specialists' values kept as CHOSEN. Before the scale, these partly made up for each
+ * position's own scale (QB was 1.3 over a QB overall that reads 5 points low).
  */
 export const POSITION_VALUE: Readonly<Record<Position, number>> = {
-  QB: 1.287, DE: 1.121, OLB: 1.07, LT: 1.234, CB: 1.124, WR: 1.173, DT: 1.065, RT: 1.095, NT: 0.964,
-  TE: 1.017, FS: 0.99, SS: 0.96, LG: 1.015, RG: 1.015, C: 1.035, MLB: 1.101, ILB: 1.063,
-  RB: 1.061, FB: 0.69, K: 0.5, P: 0.45, LS: 0.35,
+  QB: 1.478, DE: 1.08, OLB: 1.032, LT: 1.315, CB: 1.08, WR: 1.168, DT: 1.067, RT: 1.167, NT: 0.966,
+  TE: 1.021, FS: 0.952, SS: 0.923, LG: 1.082, RG: 1.082, C: 1.103, MLB: 1.062, ILB: 1.026,
+  RB: 0.945, FB: 0.614, K: 0.5, P: 0.45, LS: 0.35,
 };
 /** Grade at which a player adds nothing over a street free agent. */
 export const REPLACEMENT_GRADE = 50;
