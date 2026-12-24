@@ -33,6 +33,7 @@ import { compensatoryPicks, type FreeAgentMove } from "./compensatory.js";
 import { runCutdown, seasonsIn, type CoachLean } from "./cutdown.js";
 import { endSquadDeal, flatCap, signFuture, type CapForSeason } from "./money.js";
 import { runDraftDay } from "./draftDay.js";
+import { holdCharacterTolerances } from "./character.js";
 import { aheadOptionsOf, aheadView, type AheadDurability, type AheadView } from "../cap/ahead.js";
 import type { AgingOptions } from "../players/aging.js";
 import type { SeatDoubt } from "../cap/seatFuture.js";
@@ -148,6 +149,12 @@ export interface DraftStepsConfig {
    * `false` turns it off.
    */
   uncuttable?: boolean;
+  /**
+   * ADR-102 step 4: the players' personality (`runSeason`'s `personality` sets it). On draft day each seated GM
+   * first holds his character tolerances for good (`holdCharacterTolerances`), then every board reads the
+   * teams' character reads (`DraftDayInput.personality`). Absent, the draft is as before.
+   */
+  personality?: boolean;
 }
 
 /** The drafts whose classes exist ahead on `day` of `season` (ADR-086 §14): the next two. */
@@ -254,9 +261,12 @@ export function draftSteps(config: DraftStepsConfig): DayStep[] {
         if (!isDay(ctx.day, DRAFT_DAYS.draft)) return undefined;
         const draft = ctx.season + 1;
         const picks = draftPicks(draft, draftOrder(ctx.state, ctx.seed), people.picks, ctx.rules);
-        const r = runDraftDay(people, {
-          draft, picks, seed: ctx.seed, rules: ctx.rules, rate: config.rate, scouting: (t) => scouting(t, people), at: ctx.day, cap: capOf(ctx.rules),
+        // ADR-102 step 4: each seated GM holds his character tolerances before the boards read them.
+        const held = config.personality ? holdCharacterTolerances(people, ctx.seed) : people;
+        const r = runDraftDay(held, {
+          draft, picks, seed: ctx.seed, rules: ctx.rules, rate: config.rate, scouting: (t) => scouting(t, held), at: ctx.day, cap: capOf(ctx.rules),
           ...(config.onTheClock ? { onTheClock: config.onTheClock(ctx) } : {}),
+          ...(config.personality ? { personality: true } : {}),
         });
         // The made picks stay (owners final, `overall` set) until the next order is fixed: they are the
         // waiver order a save made before then carries on with (`waiverOrderFrom`).

@@ -469,6 +469,11 @@ The locker room (ADR-102 P3, ADR-101 G3 by name and shape): `LOCKER_ROOM_READ` (
 `groups` a partial record by position group), once a team a week in the season, each reading -100 (lost)
 to 100 (united), 0 neutral; no event, or a group left out, reads 0.
 
+The draft buzz (ADR-095 X5): `DRAFT_BUZZ` (`{ draft, prospects: { player, position, from, to, reason? }[],
+needs: { team, positions }[] }`), the public's read of a coming draft: the prospects seen as early picks
+with the range of picks each is projected to go in, and the teams seen to need a position. A prospect's
+`reason` (ADR-102 P4) is "CHARACTER" when a red flag on him leaked; absent, none is given.
+
 The GM's cap briefing (ADR-103 C3): `GM_CAP_BRIEFING` (`CapBriefing`: `{ team, gm, moment, at, books,
 warnings, restructures }`), sent to the coach's own team only, a week before each money window
 (`CapMoment`: `SEASON_END`, `RESIGNING`, `FREE_AGENCY`, `DRAFT`, `CUTDOWN`, `TRADE_DEADLINE`). `books` are

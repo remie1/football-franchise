@@ -191,6 +191,13 @@ export function choose(input: ChooseInput): { player: PlayerState; score: number
   return best!;
 }
 
+/**
+ * The grade of a man off a team's board (ADR-102 step 4: its "will not draft" list, `draftCharacter`): no pick
+ * (`choose`) or undrafted signing (`UDFA.minValue`) reaches it, and `choiceScores` never counts him as one the
+ * team could still get later.
+ */
+export const OFF_BOARD = -1000;
+
 /** Every available man's score as `choose` weighs him (ADR-095 step 7: the live board's read of its best left), in the order given. */
 export function choiceScores(input: ChooseInput): { player: PlayerState; score: number }[] {
   const { board, consensus, available, roster, rate, othersBeforeNext } = input;
@@ -202,11 +209,12 @@ export function choiceScores(input: ChooseInput): { player: PlayerState; score: 
   // Who the others are likely to take before this team picks again: the consensus top `k`.
   const k = Math.min(available.length, Number.isFinite(othersBeforeNext) ? othersBeforeNext : available.length);
   const goneSoon = new Set([...available].sort((a, b) => consensus.get(b.bio.id)! - consensus.get(a.bio.id)!).slice(0, k).map((p) => p.bio.id));
-  // The best this team could still get at each position at its next pick.
+  // The best this team could still get at each position at its next pick (never a man off its board).
   const nextBest = new Map<Position, number>();
   for (const p of available) {
     if (goneSoon.has(p.bio.id)) continue;
     const g = board.get(p.bio.id)!;
+    if (g <= OFF_BOARD) continue;
     if (g > (nextBest.get(p.bio.position) ?? -Infinity)) nextBest.set(p.bio.position, g);
   }
   return available.map((p) => {
