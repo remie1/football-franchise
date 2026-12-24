@@ -2389,6 +2389,11 @@ export interface CareerCheckOptions {
    * watcher (ADR-081 M5, the meeting check). Watches only; the rows are the same with or without it.
    */
   readonly watch?: CapCheckInput["onRun"];
+  /**
+   * Every day, after the walk's own day readers: another check's day watcher (ADR-102 step 6, the
+   * personality check). Watches only; the rows are the same with or without it.
+   */
+  readonly watchDay?: CapCheckInput["onDay"];
 }
 
 /**
@@ -2416,7 +2421,7 @@ export function runCareerCheck(input: Omit<CapCheckInput, "onRun" | "onDay" | "o
     ...(injuryRisk === undefined ? {} : { injuryRisk }),
   });
   const draft = draftReader();
-  const { resume, onCheckpoint, watch } = options;
+  const { resume, onCheckpoint, watch, watchDay } = options;
   if (resume !== undefined) {
     reader.restore(resume.reader);
     draft.restore(resume.draft);
@@ -2428,6 +2433,7 @@ export function runCareerCheck(input: Omit<CapCheckInput, "onRun" | "onDay" | "o
       reader.onDay(season, day, people, games);
       // ADR-086 §17: the draft check's week-8 starter count, read from the same walk.
       if (isWeekEight(day)) draft.onWeek8(people);
+      watchDay?.(season, day, people, games);
     },
     onRun: (season, events, people, more) => {
       draft.onRun(season, events, people);

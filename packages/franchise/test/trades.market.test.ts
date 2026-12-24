@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   createRng, DEFAULT_LEAGUE_RULES, playerId, teamId, tradeId,
-  type CalendarStamp, type FranchiseEvent, type PlayerContract, type PlayerState, type Position, type Team, type TeamId, type TeamStance, type TradePiece,
+  type CalendarStamp, type DraftPick, type FranchiseEvent, type PlayerContract, type PlayerState, type Position, type Team, type TeamId, type TeamStance, type TradePiece,
 } from "@ff/contracts";
 import {
   buildLeague, runSeason, veteranContract, minimumSalary, capForecast, teamCapTotal, liveIn, toPickUnits,
@@ -10,7 +10,8 @@ import {
   type GameResolver, type LeaguePeople, type MarketContext,
 } from "../src/index.js";
 import { WANTED, type Rate } from "../src/draft/board.js";
-import { savingOverCut } from "../src/trades/market.js";
+import { lastPickWorth, pickWorth, savingOverCut, SECOND_PICK, tradeSide } from "../src/trades/market.js";
+import { PICK_COUNT } from "../src/trades/pickValue.js";
 
 // ADR-095 step 5a: the computer teams' trade market, on a small made-up league with one rating, `ovr`.
 function player(id: string, position: Position, ovr: number, age: number, cs: number, team?: TeamId): PlayerState {
@@ -387,6 +388,40 @@ describe("picks sent back (step 7)", () => {
       .filter((e): e is Extract<FranchiseEvent, { type: "TRADE_EXECUTED" }> => e.type === "TRADE_EXECUTED");
     expect(all.length).toBeGreaterThan(0);
     for (const e of all) expect(new Set((e.payload.pieces ?? []).map((p) => p.from)).size).toBe(2);
+  });
+});
+
+describe("the second pick in a package (follow-up)", () => {
+  // Real trades of one man for picks, 2016-25: of the 26.4 a season that sent every pick to his old
+  // team, 12% sent two; 17.6 a season sent picks both ways. A second pick costs its payer his own
+  // worth of the coming draft's last pick on top (`SECOND_PICK`).
+  it("costs its payer his own worth of the coming draft's last pick: pick 262 of that draft on his chart", () => {
+    const T = league.teams[0]!;
+    const c = { drafts: [2027, 2028], rules: DEFAULT_LEAGUE_RULES, landing: () => () => 16, classOf: () => undefined } as unknown as MarketContext;
+    const last: DraftPick = { draft: 2027, round: 7, overall: PICK_COUNT, originalTeam: T.id, owner: T.id, kind: "REGULAR" };
+    const typical = tradeSide(T, undefined, "s");
+    const analytic = { ...typical, style: 85 }, traditional = { ...typical, style: 15 };
+    for (const side of [typical, analytic, traditional]) {
+      expect(lastPickWorth(side, c)).toBe(pickWorth(side, last, c));
+      expect(lastPickWorth(side, c)).toBeGreaterThan(0);
+      expect(lastPickWorth(side, c)).toBeLessThan(pickWorth(side, { ...last, overall: 200 }, c));
+    }
+    expect(lastPickWorth(analytic, c)).not.toBeCloseTo(lastPickWorth(traditional, c), 6); // each GM's own
+    expect(SECOND_PICK.lastPicks).toBe(1);
+  });
+  it("so a man sent for picks alone goes for one pick far more often than two, and picks go both ways more often", () => {
+    let one = 0, two = 0, both = 0;
+    for (const seed of ["a", "c", "d", "e", "f", "g"]) for (const { event: e } of run(seed).events) {
+      if (e.type !== "TRADE_EXECUTED") continue;
+      const pieces = e.payload.pieces ?? [];
+      const men = pieces.filter((p) => p.kind === "PLAYER"), picks = pieces.filter((p) => p.kind === "PICK");
+      if (men.length !== 1 || picks.length === 0) continue;
+      if (picks.every((p) => p.to === men[0]!.from)) { if (picks.length === 1) one++; else two++; } else both++;
+    }
+    // Six seeds of the test walk: 58 for one pick and 13 for two (18%), 38 both ways; with no cost on
+    // the second pick, 54 and 26 (33%), 28 both ways.
+    expect(two / (one + two)).toBeLessThan(0.25);
+    expect(both).toBeGreaterThan(2 * two);
   });
 });
 

@@ -150,7 +150,8 @@ export interface DraftStepsConfig {
    */
   uncuttable?: boolean;
   /**
-   * ADR-102 step 4: the players' personality (`runSeason`'s `personality` sets it). On draft day each seated GM
+   * ADR-102 step 4: the players' personality (`runSeason`'s `personality` sets it when this is absent; set
+   * here, it wins either way, for §11's checks of each part alone, step 6). On draft day each seated GM
    * first holds his character tolerances for good (`holdCharacterTolerances`), then every board reads the
    * teams' character reads (`DraftDayInput.personality`). Absent, the draft is as before.
    */
