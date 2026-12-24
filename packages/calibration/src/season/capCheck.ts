@@ -123,6 +123,11 @@ export interface CapCheckInput {
   readonly marketPrices?: "calendar" | "offers";
   /** ADR-085 step 14: teams scout veterans by their tape (`LeagueYearConfig.veteranTape`). Absent or false, as before. */
   readonly veteranTape?: boolean;
+  /**
+   * ADR-085 step 14's re-signing bids (`LeagueYearConfig.resignBid`): a team prices its offer to its own free
+   * agent as free agency prices a deal. Absent or false, as before.
+   */
+  readonly resignBid?: boolean;
   /** ADR-085 step 15: cut-down day's street market for veterans (`DraftStepsConfig.streetMarket`). Absent or false, as before. */
   readonly streetMarket?: boolean;
   /** ADR-085 step 15: veterans on practice squads (`DraftStepsConfig.squadVeterans`). Absent or false, as before. */
@@ -186,11 +191,31 @@ export interface CapCheckInput {
   /**
    * ADR-085 step 14 (calendar): last season's practice squads join the offseason roster on their
    * reserve/future deals the day the season ends, not at camp (`DraftStepsConfig.futuresAtSeasonEnd`).
-   * Absent, at camp as before.
+   * Absent or true, the day the season ends (the default since 2026-12-18); false, at camp, the old timing.
    */
   readonly futuresAtSeasonEnd?: boolean;
+  /**
+   * Real teams' cap habits (ADR-085, "Real teams' cap habits", 2026-12-18), both on when absent; `false`
+   * turns one off (for comparisons): A, a team plans by its effective cap space, room for a full roster
+   * (`LeagueYearConfig.fullRoster`); B, a deal that costs more to cut than it saves is left alone, in the
+   * cap checks, on cut-down day and in the season's roster moves (`LeagueYearConfig.uncuttable`,
+   * `DraftStepsConfig.uncuttable`).
+   */
+  readonly fullRoster?: boolean;
+  readonly uncuttable?: boolean;
   /** ADR-095 step 5a: the computer teams' trade market through the year (`RunSeasonInput.trades`). Absent or false, no trades. */
   readonly trades?: boolean;
+  /**
+   * ADR-086 §14: each draft class made two years ahead (`DraftStepsConfig.classesAhead`); with `trades`,
+   * the market grades the coming classes (ADR-095 step 5c). Absent or false, each class is made when announced.
+   */
+  readonly classesAhead?: boolean;
+  /**
+   * ADR-095 step 7: with `trades`, every GM's front-office style is flipped (100 less the draw) when he
+   * first holds his trade traits (`TradeStepsConfig.styles`), so the many-season check can play the
+   * same teams with each style. Absent or false, the styles as drawn.
+   */
+  readonly stylesFlipped?: boolean;
   /**
    * ADR-085 step 14 (durability, the owner's yes of 2026-11-27): teams weigh each man's expected games in
    * every decision that reads the view ahead (`LeagueYearConfig.durability`), with the players' injuries
@@ -657,6 +682,7 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
   if (reserve && input.players?.injuries !== true) throw new Error("cap check: injured reserve needs the players' injuries (--injuries)");
   if (input.medicalRead === true && input.players?.injuries !== true) throw new Error("cap check: the medical read needs the players' injuries (--injuries)");
   if (input.medicalReadUnderContract === true && input.medicalRead !== true) throw new Error("cap check: the medical read's part for men under contract needs the medical read (--medical-read)");
+  if (input.stylesFlipped === true && input.trades !== true) throw new Error("cap check: flipped front-office styles need the trade market (--trades)");
   const { league, rated } = buildStandInLeague(base, input.file, input.players, reserve ? { reserve: true } : undefined);
   const cap = capForecast(input.seed);
   const first = input.file.season;
@@ -691,18 +717,22 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
     const made = generateDraftClass(draftClassOptions(input, draft, usedNames));
     return { draftClass: made.draftClass, players: made.players };
   };
-  // The players' steps, as `runRealSeason` runs them for the stand-ins (ADR-087 §10); switched off, none.
+  // The players' steps, as `runRealSeason` runs them for the stand-ins (ADR-087 §10); switched off, only
+  // the side check (ADR-086 §16: a team the offseason left unable to field a side signs a man).
+  const unfilled: NonNullable<SeasonInput["players"]>["unfilled"] = (team, available, ps) => unfilledPosition(rated, team, available, ps);
   const players: Pick<SeasonInput, "players"> = switched ? {
     players: {
       development,
       injuries: input.players?.injuries === true,
-      unfilled: (team, available, ps) => unfilledPosition(rated, team, available, ps),
+      unfilled,
       // ADR-087 §12.1: the aging options, only when given (absent, the steps are as before).
       ...agingOf(input.players),
+      // ADR-097 step 1: the weekly snap plan, computed and kept (nothing reads it); only when asked.
+      ...(input.players?.snapSharing === true ? { snapSharing: true } : {}),
       // Step 14's record sight reads each man's injury record, which the steps keep only when asked.
       ...(input.durability === "record" && input.players?.injuries === true ? { keepInjuryRecord: true } : {}),
     },
-  } : {};
+  } : { players: { unfilled } };
   // The coaches' steps (ADR-084: views, weekly drift, the carousel) and the end-of-season meeting
   // (ADR-081), as `runRealSeason` runs them with a coaching world; switched off, neither.
   // ADR-087 §12.13: under the growth curve the meetings read the typical man's growth, and the games count every rating rolled.
@@ -744,6 +774,7 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.marketPrices !== undefined ? { marketPrices: input.marketPrices } : {}),
         ...(input.marketPrices === "offers" ? { priceList: "typical" as const } : {}),
         ...(input.veteranTape === true ? { veteranTape: true } : {}),
+        ...(input.resignBid === true ? { resignBid: true } : {}),
         ...(input.aheadSeasons === true ? { aheadSeasons: true } : {}),
         ...(input.aheadRookieDeals === true ? { aheadRookieDeals: true } : {}),
         ...(input.asksFromBidders === true ? { asksFromBidders: true } : {}),
@@ -751,6 +782,8 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.lowestPrice === true ? { lowestPrice: { seed: input.seed } } : {}),
         ...(seat ? { seat } : {}),
         ...(input.durability !== undefined ? { durability: input.durability } : {}),
+        ...(input.fullRoster === false ? { fullRoster: false } : {}),
+        ...(input.uncuttable === false ? { uncuttable: false } : {}),
       },
       draft: {
         rate, makeClass, cap,
@@ -759,9 +792,16 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.aheadRookieDeals === true ? { aheadRookieDeals: true } : {}),
         // The camp read's draws are the spring's, made in the season before's run.
         ...(input.campRead === true ? { campRead: { springSeed: `${input.seed}/${season - 1}`, ...(input.veteranTape === true ? { tape: true } : {}) } } : {}),
-        ...(input.futuresAtSeasonEnd === true ? { futuresAtSeasonEnd: true } : {}),
+        // Handed on as given: true is the default timing too, and a season handed nothing plays it.
+        ...(input.futuresAtSeasonEnd !== undefined ? { futuresAtSeasonEnd: input.futuresAtSeasonEnd } : {}),
+        ...(input.classesAhead === true ? { classesAhead: true } : {}),
+        ...(input.uncuttable === false ? { uncuttable: false } : {}),
       },
-      ...(input.trades === true ? { trades: { rate, cap, ...(input.marketPrices === "offers" ? { priceList: "typical" as const } : {}) } } : {}),
+      ...(input.trades === true ? { trades: {
+        rate, cap, ...(input.marketPrices === "offers" ? { priceList: "typical" as const } : {}), ...(input.stylesFlipped === true ? { styles: "flipped" as const } : {}),
+        // The walk's own lineup test, with the players' steps on or off: no computer GM deals away the side he fields.
+        unfilled: (team, available, ps) => unfilledPosition(rated, team, available, ps),
+      } } : {}),
       ...players,
       ...coachingSteps,
       ...watchers(season),

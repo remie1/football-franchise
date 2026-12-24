@@ -37,6 +37,7 @@ import {
   isFrontOfficeId, isFrontOfficeRole, ladderJob, makeLadderMan, makeOutsider, type GmCandidateReport, type GmSource, type GmVerdict,
 } from "./frontOffice.js";
 import { scoutsReady } from "./formerPlayers.js";
+import { patient, voiced, type PresidentInput } from "./president.js";
 import { applyExtension, applyFiring, applyHire, applySeasonResults } from "../relationships/staffMoves.js";
 import { bossOf, viewKey, wordFor } from "../relationships/ledger.js";
 import { RELATIONSHIP_TUNING } from "../relationships/tables.js";
@@ -116,6 +117,17 @@ export interface StaffOffseasonInput {
   };
   /** The human's team, when no views are kept (with views, their context names it). */
   userTeam?: TeamId;
+  /**
+   * ADR-102 step 2: roster fit reads the players' own personality sheets. Absent or false: every man reads
+   * the placeholder sheet, as before the sheets were filled (`players/sheet.ts`).
+   */
+  personality?: boolean;
+  /**
+   * ADR-102 step 5: the presidents' traits (`president.ts`). Each president's patience scales his chance of
+   * firing his GM or head coach, and his players' voice weighs the team's last locker-room reading
+   * (`rooms`) in his own read of the head coach. Absent: every president judges as before.
+   */
+  president?: PresidentInput;
 }
 
 export interface StaffOffseasonResult {
@@ -501,7 +513,8 @@ export function runStaffOffseason(input: StaffOffseasonInput): StaffOffseasonRes
         else if (ending) extendGm(gm, team);
         continue;
       }
-      const p = gmFireChance(verdict);
+      // ADR-102 step 5: his patience scales the chance.
+      const p = input.president ? patient(gmFireChance(verdict), president(team)) : gmFireChance(verdict);
       const u = createRng(seed, `franchise:staff/judge/${played}/GM/${String(team.id)}`).next();
       if (ending) {
         if (u < Math.min(0.95, GM_TUNING.contractEndFactor * p)) gmDepart(gm, team, "CONTRACT_EXPIRED");
@@ -560,6 +573,8 @@ export function runStaffOffseason(input: StaffOffseasonInput): StaffOffseasonRes
       played, teamCount, correction: c, politics: rating(hc.attributes, "politics"), ...(r.playoffs ? { playoffs: r.playoffs } : {}),
     });
     let p = headCoachFireChance(verdictWith(correction));
+    // ADR-102 step 5: his players' voice weighs the room in his own read.
+    if (input.president) p = voiced(p, president(team), input.president.rooms?.get(String(team.id)));
     // ADR-094 Q8 a: with a GM, the president's read counts half and the GM's the other half; the
     // GM reads the roster with his own eye, and (views kept) his view of the coach moves his half.
     const gm = gmOf(team);
@@ -569,6 +584,8 @@ export function runStaffOffseason(input: StaffOffseasonInput): StaffOffseasonRes
       const gmHalf = opinion === undefined ? gmP : logistic(logit(gmP) - RELATIONSHIP_TUNING.fireOpinionPerPoint * opinion);
       p = (p + gmHalf) / 2;
     }
+    // ADR-102 step 5: his patience scales the chance of the call, the GM's half with it.
+    if (input.president) p = patient(p, president(team));
     hcRisk.set(String(team.id), p);
     // An interim head coach from midseason (Q13 a) is kept on now and then; otherwise the job is opened.
     const hcContract = contractOf(hc, team.id);
@@ -704,14 +721,14 @@ export function runStaffOffseason(input: StaffOffseasonInput): StaffOffseasonRes
     const shortlist = ranked.slice(0, t.hcShortlist).map((x) => x.s);
     for (const own of [holder(team, "OC"), holder(team, "DC")]) if (own && !shortlist.includes(own)) shortlist.push(own);
     const presReports = shortlist.map((c) => candidateReport({
-      candidate: c, seat: "HEAD_COACH", evaluator: { staff: pres, team }, played, teamCount, players, seed,
+      candidate: c, seat: "HEAD_COACH", evaluator: { staff: pres, team }, played, teamCount, players, seed, personality: input.personality,
     }));
     // ADR-094 Q8 a: with a GM, his interview counts half.
     const gm = gmOf(team);
     const reports = !gm ? presReports : presReports.map((r, i) => ({
       ...r,
       judgement: (r.judgement + candidateReport({
-        candidate: shortlist[i]!, seat: "HEAD_COACH", evaluator: { staff: gm, team }, played, teamCount, players, seed, diceKey: "gm",
+        candidate: shortlist[i]!, seat: "HEAD_COACH", evaluator: { staff: gm, team }, played, teamCount, players, seed, diceKey: "gm", personality: input.personality,
       }).judgement) / 2,
     }));
     const best = [...reports].sort((a, b) => b.judgement - a.judgement || (a.staff < b.staff ? -1 : 1))[0]!;
@@ -766,7 +783,7 @@ export function runStaffOffseason(input: StaffOffseasonInput): StaffOffseasonRes
         if (!shortlist.includes(x.s)) shortlist.push(x.s);
       }
       const reports = shortlist.map((c) => candidateReport({
-        candidate: c, seat, evaluator: { staff: hc, team }, headCoach: hc, played, teamCount, players, seed,
+        candidate: c, seat, evaluator: { staff: hc, team }, headCoach: hc, played, teamCount, players, seed, personality: input.personality,
       }));
       const picked = input.choose?.(team.id, seat, reports);
       const humanPick = picked !== undefined ? reports.find((r) => r.staff === picked) : undefined;

@@ -9,19 +9,20 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { committedBeforeSkills } from "./helpers.js";
 import { FIRST_NAMES, LAST_NAMES } from "../src/fictional/names.js";
 import {
   CREW_COUNT, CREW_FAMILIES, STANDIN_OFFICIALS_VERSION, STANDIN_SPREAD,
-  crewsProblem, officiatingMethod, serializeLeagueFile, withoutPastInjuries, withoutTeamColors, withTeamNamesBefore_2026_10_31,
+  crewsProblem, officiatingMethod, serializeLeagueFile, withoutPastInjuries, withTeamNamesBefore_2026_10_31,
   type LeagueFileLike, type StandInOfficiating,
 } from "../src/importer/real/index.js";
-import { withoutPocketFeelFile } from "./pocketFeelStrip.js";
+import { pinFile } from "./pocketFeelStrip.js";
 
 const FILE = join(__dirname, "..", "leagues", "standin-2026-10-23.json");
-const committedText = readFileSync(FILE, "utf8");
+const committedText = committedBeforeSkills(FILE);
 // The owner's rename of 2026-10-31 (withTeamNames) is a later step than every state pinned here, so
 // the provenance checks read the committed file with that step undone; the pinned hashes stay as they were.
-const text = serializeLeagueFile(withTeamNamesBefore_2026_10_31(withoutTeamColors(JSON.parse(committedText) as LeagueFileLike)));
+const text = serializeLeagueFile(withTeamNamesBefore_2026_10_31(JSON.parse(committedText) as LeagueFileLike));
 const file = JSON.parse(text) as LeagueFileLike & { officiating: StandInOfficiating };
 const block = file.officiating;
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -39,6 +40,8 @@ const OLD_FILE_BEFORE_OFFICIALS_SHA256 = "951c7322c832ccc68db22edbe9c4041cd9a5c4
 /**
  * ADR-089 P19, A2: the file gained `pocketFeel` in every man's ratings, so the pin was re-recorded; taking the
  * key off every man gives `OLD_FILE_BEFORE_OFFICIALS_SHA256` back, to the byte (the test below proves it).
+ * ADR-102 step 2 (`standin-personality`) moved it again: today's hash is `PERSONALITY_PINS["FILE.beforeOfficials"]`,
+ * and taking the step off gives this value back (`pinFile`).
  */
 const FILE_BEFORE_OFFICIALS_SHA256 = "6aa30e99c1c56947290f6590d5a904ef9a7fe3b6f1f117db88d383fc01c5ec21";
 
@@ -79,8 +82,7 @@ describe("the committed league file's copied crews (ADR-093 step 1b)", () => {
 
   it("are all the step added: taking the block off gives back the file before it, to the byte", () => {
     const { officiating: _o, ...before } = withoutPastInjuries(JSON.parse(text) as LeagueFileLike);
-    expect(sha256(serializeLeagueFile(before))).toBe(FILE_BEFORE_OFFICIALS_SHA256);
-    expect(sha256(serializeLeagueFile(withoutPocketFeelFile(before as LeagueFileLike)))).toBe(OLD_FILE_BEFORE_OFFICIALS_SHA256);
+    pinFile(before as LeagueFileLike, FILE_BEFORE_OFFICIALS_SHA256, OLD_FILE_BEFORE_OFFICIALS_SHA256, "FILE.beforeOfficials");
   });
 
   it("record their numbers consistently: each family's τ RMS is the root of its seasons' mean τ², and the written leans' SD is the one recorded", () => {

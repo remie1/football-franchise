@@ -132,24 +132,32 @@ describe("the rating groups (§2.3)", () => {
     expect(new Set(listed).size).toBe(listed.length);
     expect(listed.filter((id) => !ACTIVE.includes(id))).toEqual(["disguise"]);
     expect(RATING_GROUPS["disguise"]).toBe("SKILL");
-    expect(GROUP_MEMBERS.FIXED).toEqual(["volatility", "discipline"]);
+    expect(GROUP_MEMBERS.FIXED).toEqual(["volatility", "discipline", "footballIdentity", "bodyControl", "leadership"]);
   });
 
   it("matches the copy calibration's 20-season check reads (its RATING_GROUP_DIGEST): change both together", () => {
     // calibration's careerCheck.ts keeps a copy of this table (domains import only contracts) pinned by
     // the same digest, so a change here fails one side or the other until both move.
     expect(createHash("sha256").update(JSON.stringify(GROUP_MEMBERS)).digest("hex"))
+      .toBe("fed0d2d652d1ca7694366fe005e2fcc9a1e338eb5cb2376b32a1d41e653c3d5f");
+  });
+
+  it("is the old table, digest and all, once ADR-102's three are taken out (the old pin 4493d46e9189)", () => {
+    const three = ["footballIdentity", "bodyControl", "leadership"];
+    const old = Object.fromEntries(Object.entries(GROUP_MEMBERS).map(([g, ids]) => [g, ids.filter((id) => !three.includes(id))]));
+    expect(createHash("sha256").update(JSON.stringify(old)).digest("hex"))
       .toBe("4493d46e918918f5389de33f1379e5bef450b8a4f2259a2168cb7fd1a7f5ba51");
   });
 
-  it("is the old table, digest and all, once Pocket Feel is taken out (the old pin babfb713ab73)", () => {
-    const strip = (ids: readonly string[]) => ids.filter((id) => id !== "pocketFeel");
+  it("is the old table, digest and all, once Pocket Feel and ADR-102's three are taken out (the old pin babfb713ab73)", () => {
+    const gone = ["pocketFeel", "footballIdentity", "bodyControl", "leadership"];
+    const strip = (ids: readonly string[]) => ids.filter((id) => !gone.includes(id));
     const old = Object.fromEntries(Object.entries(GROUP_MEMBERS).map(([g, ids]) => [g, strip(ids)]));
     expect(createHash("sha256").update(JSON.stringify(old)).digest("hex"))
       .toBe("babfb713ab7386800c90ef202988d3013ca3943f7ae69f2f2bde6de6e672e416");
   });
 
-  it("gives the old table's output for one development year, byte for byte, once Pocket Feel's value, carry entry and event lines are taken off (hash recorded at 332f407 and the same at d72eea4, before Pocket Feel)", () => {
+  it("gives the old table's output for one development year, byte for byte, once Pocket Feel's and ADR-102's three's values, carry entries and event lines are taken off (hash recorded at 332f407 and the same at d72eea4, before Pocket Feel)", () => {
     // The scenario (oldTableScenario.ts) is built by both trees. Pocket Feel put anywhere that shifts another
     // rating's draw, or any other change to the weekly numbers, changes this hash.
     expect(createHash("sha256").update(developmentYearOutput()).digest("hex"))
@@ -174,6 +182,22 @@ describe("the rating groups (§2.3)", () => {
     };
     expect(rest(a)).toBe(rest(b));
     expect(a.players[0]!.attributes.values["pocketFeel"]).not.toBe(60);
+  });
+
+  it("never moves ADR-102's three on the default path: a year leaves each where it was, with no carry entry and no change line", () => {
+    const three = ["footballIdentity", "bodyControl", "leadership"];
+    const start = makePlayer("pers", "QB", 24, { seasons: 2 });
+    const values: Record<string, number | undefined> = { ...start.attributes.values, footballIdentity: 83, bodyControl: 12, leadership: 67 };
+    const p = { ...start, attributes: { ...start.attributes, values } };
+    for (const week of [teamWeek("STARTER"), teamWeek("BACKUP")]) {
+      const r = runYear([p], week);
+      const after = r.players[0]!;
+      for (const id of three) {
+        expect(after.attributes.values[id], id).toBe(values[id]);
+        expect(id in after.attributes.development!.carry, id).toBe(false);
+      }
+      for (const e of r.events) if (e.type === "RATINGS_CHANGED") for (const c of e.payload.changes) expect(three).not.toContain(String(c.attr));
+    }
   });
 });
 

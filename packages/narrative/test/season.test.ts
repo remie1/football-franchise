@@ -134,7 +134,8 @@ describe("the desk across a whole season", () => {
   it("runs the playoff rounds and then the review", () => {
     expect(labels.slice(-4)).toEqual(["Wild-card round", "Conference finals", "Championship", "Season review"]);
     const wildCard = news.at(-4)!;
-    expect(wildCard.stories.map((s) => s.event.payload.kind)).toEqual(["PLAYOFF_FIELD", "PLAYOFF_FIELD", "PLAYOFF_WIN", "PLAYOFF_WIN"]);
+    // ADR-100 step 2: the Owls and the Lynx met in close games in the season and again in a playoff game, a rivalry.
+    expect(wildCard.stories.map((s) => s.event.payload.kind)).toEqual(["PLAYOFF_FIELD", "PLAYOFF_FIELD", "PLAYOFF_WIN", "PLAYOFF_WIN", "RIVALRY"]);
     expect(news.at(-2)!.stories.map((s) => s.event.payload.kind)).toEqual(["CHAMPIONSHIP"]);
     expect(news.at(-1)!.stories.find((s) => s.event.payload.kind === "CHAMPION_PATH")?.event.payload.teams.map(String)).toEqual(["A1"]);
   });

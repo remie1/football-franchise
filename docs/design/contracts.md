@@ -79,7 +79,7 @@ export interface RegistryMigration {
 }
 ```
 
-**Schema history.** The chain of migrations lives in `registry.ts` (`MIGRATION_V1_TO_V2` onward); an `add` with no `defaultFrom` changes no map, so a player who lacks the rating reads `getAttr`'s 50. A version bump moves `SaveFile.registrySchemaVersion` (§9), never `SAVE_FORMAT_VERSION` (ADR-072).
+**Schema history.** The chain of migrations lives in `registry.ts` (`MIGRATION_V1_TO_V2` onward); an `add` with no `defaultFrom` changes no map, so a player who lacks the rating reads `getAttr`'s 50. A version bump moves `SaveFile.registrySchemaVersion` (§9), never `SAVE_FORMAT_VERSION` (ADR-072). Version 6 (ADR-102 P1, `MIGRATION_V5_TO_V6`) adds three parts of a player's personality sheet, every position, `mental`, fixed for life: `footballIdentity` (how much football is his whole life), `bodyControl` (whose plan he trusts for his body: the team's doctors or his own people) and `leadership` (how far his mood carries to others; his standing on the team sets the reach). ADR-101's G4 (`learning`) takes the next free version, with its own migration.
 
 ### Measurement scales and position profiles (ADR-087 P5)
 
@@ -362,6 +362,10 @@ The coach skill registry gains the meeting's five skills (G5): `performanceAnaly
 `capManagement`, `marketSense` (season) and `nuance` (career), on the same 1-99 ruler. Who says what,
 how it is graded and how sure he is are franchise's rules.
 
+ADR-102 P2 appends four personality traits after them, all career: `edge` (every coach: how demanding
+and abrasive he is) and three read only on the president, `patience`, `handsOn` and `playersVoice`.
+Franchise draws them when personality is built; until then a coach reads 50 on them.
+
 ---
 
 ## 5. AUTHORITY TAGS
@@ -460,6 +464,24 @@ Players age, grow and get hurt (ADR-087): `RATINGS_CHANGED` (E1, truth layer: `{
 - E4/E6 `PLAYER_RETIRED { player, timing, reason?, team? }`: `reason` "UNSIGNED" = nobody signed him in time (ADR-087 §6.1), "OWN_CHOICE" = he chose to (§12.4), absent = his own choice (saves before E6); `team` = the team he left, absent for a free agent; `timing` IMMEDIATE (the review), SLOW (free agency opens), LATE (camp opens) or SEASON_END.
 
 The end-of-season meeting (ADR-081 G2, G3): `STAFF_MEETING_HELD` (`{ meeting: StaffMeeting }`, every take with its hidden grade), `MEETING_CERTAINTY_ASKED` (`{ team, season, speaker, point, certainty }`, the user asked "how sure are you?") and `TEAM_DIRECTION_SET` (`{ team, season, direction, authority }`). ADR-094 W1 and W2: `Team.stance?: TeamStance` (`"BUY" | "HOLD" | "SELL"`), set by the GM after a regular-season week's games with `TEAM_STANCE_SET` (`{ team, season, week, stance, authority: "GM" }`), apart from the yearly direction; `COURSE_ARGUED` (`{ team, season, week, gm, coach, gmStance, coachStance, heat, winner?, outcome }`) when the GM and the head coach argued it.
+
+The locker room (ADR-102 P3, ADR-101 G3 by name and shape): `LOCKER_ROOM_READ` (`{ team, room, groups }`,
+`groups` a partial record by position group), once a team a week in the season, each reading -100 (lost)
+to 100 (united), 0 neutral; no event, or a group left out, reads 0.
+
+The draft buzz (ADR-095 X5): `DRAFT_BUZZ` (`{ draft, prospects: { player, position, from, to, reason? }[],
+needs: { team, positions }[] }`), the public's read of a coming draft: the prospects seen as early picks
+with the range of picks each is projected to go in, and the teams seen to need a position. A prospect's
+`reason` (ADR-102 P4) is "CHARACTER" when a red flag on him leaked; absent, none is given.
+
+The GM's cap briefing (ADR-103 C3): `GM_CAP_BRIEFING` (`CapBriefing`: `{ team, gm, moment, at, books,
+warnings, restructures }`), sent to the coach's own team only, a week before each money window
+(`CapMoment`: `SEASON_END`, `RESIGNING`, `FREE_AGENCY`, `DRAFT`, `CUTDOWN`, `TRADE_DEADLINE`). `books` are
+five league years of `CapSeasonBooks` (cap with carryover, pay, dead, men, fill, draft class, room, room
+after a full roster and the class, what routine restructures could free), exact dollars; `warnings` are
+`CapWarning`s (`kind` franchise's own name, `level` `NOTE | CAUTION | CONFIRM`, the last what a move would
+need the coach's second confirm for); `restructures` the first season's routine restructures with what each
+frees. The same books and warnings are meant for a move's confirm screen (C1).
 
 `RELATIONSHIP_CHANGED` (ADR-084 V2) is a view that moved: `{ from, of, delta, cause, before, after, rift?: "OPENED" | "REPAIRED" }`, once per move and once whenever the weekly drift changes a view's word.
 

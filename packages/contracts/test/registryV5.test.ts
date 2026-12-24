@@ -15,11 +15,11 @@ describe("registry v5: pocket feel", () => {
     expect(MIGRATION_V4_TO_V5.toVersion).toBe(5);
   });
 
-  it("the exported migrations run in one unbroken chain from version 1 to the registry's own version", () => {
+  it("the exported migrations run in one unbroken chain from version 1 to version 5 (ADR-102 P1 carries it on to 6)", () => {
     const chain = [MIGRATION_V1_TO_V2, MIGRATION_V2_TO_V3, MIGRATION_V3_TO_V4, MIGRATION_V4_TO_V5];
     expect(chain[0]!.fromVersion).toBe(1);
     for (let i = 1; i < chain.length; i++) expect(chain[i]!.fromVersion).toBe(chain[i - 1]!.toVersion);
-    expect(chain[chain.length - 1]!.toVersion).toBe(ATTRIBUTE_REGISTRY_V1.schemaVersion);
+    expect(chain[chain.length - 1]!.toVersion).toBe(5);
   });
 
   it("pocketFeel is Pocket Feel, every position's, mental, active, and introduced in version 5", () => {

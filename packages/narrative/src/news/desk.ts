@@ -11,16 +11,17 @@
 import {
   createRng, DEFAULT_LEAGUE_RULES,
   type CalendarStamp, type ConferenceId, type FranchiseEvent, type FranchiseEventEnvelope, type GameId,
-  type GameKind, type GameResult, type LeagueStructure, type Rng, type SeasonSchedule, type TeamId,
+  type GameKind, type GameResult, type LeagueStructure, type Rng, type SeasonRecord, type SeasonSchedule, type StorylineState, type TeamId,
 } from "@ff/contracts";
 import { indexLeague, type LeagueIndex, type TeamNames } from "./league.js";
-import { gamesLeft, raceStories, type RaceMarks } from "./race.js";
+import { gamesLeft, lateRaceGames, raceStories, type RaceMarks } from "./race.js";
 import { applyResults, emptyRecords, type Records } from "./records.js";
 import { fieldStories, playoffStory, reviewStories, ROUND_LABEL, seedsOf } from "./season.js";
 import { DEFAULT_PER_WEEK, MAX_PER_KIND, ONCE_A_SEASON, type Candidate } from "./stories.js";
 import { weeklyCandidates } from "./weekly.js";
 import { createStaffBeat, type StaffSeat, type StaffView } from "./staff.js";
 import { writeHeadline, WORDING, type Wording } from "./words.js";
+import { BIG_GAME, createStoryRoom, type StorylineEnvelope } from "../stories/room.js";
 
 export interface NewsInput {
   /** The season's seed; the desk's dice are forked from it under "narrative:news". */
@@ -41,6 +42,15 @@ export interface NewsInput {
    */
   readonly staff?: readonly StaffSeat[];
   readonly views?: readonly StaffView[];
+  /** ADR-100 S1: the storylines a save kept, live and ended. Absent: none yet. */
+  readonly storylines?: readonly StorylineState[];
+  /** ADR-100 Q2: the user's team, which gets more storylines. Absent: every team alike. */
+  readonly focus?: TeamId;
+  /**
+   * ADR-100 S2: the league's finished seasons a save kept, for droughts and dynasties, what each team
+   * was expected to win, and head coaches' tenures. Absent: none yet.
+   */
+  readonly seasons?: readonly SeasonRecord[];
 }
 
 export type StoryEnvelope = FranchiseEventEnvelope & { event: Extract<FranchiseEvent, { type: "PRESS_STORY_PUBLISHED" }> };
@@ -60,6 +70,10 @@ export interface NewsDesk {
   finish(): Edition[];
   /** "Elmwood Bison 41, Ironvale Comets 17" for a game the desk has seen finish. */
   scoreLine(game: GameId): string | undefined;
+  /** ADR-100 S1: the storyline changes since the last call, oldest first (each one `STORYLINE_CHANGED`). */
+  storylineChanges(): StorylineEnvelope[];
+  /** ADR-100 S1: every storyline kept, live and ended: what a save holds. */
+  storylines(): StorylineState[];
 }
 
 type Field = readonly { conference: ConferenceId; teams: readonly TeamId[] }[];
@@ -126,19 +140,33 @@ export function createNewsDesk(input: NewsInput): NewsDesk {
   const marks: RaceMarks = new Map();
   const playoffs: GameResult[] = [];
   const finished = new Map<string, GameResult>();
-  const staff = createStaffBeat(league, input.staff ?? [], input.views ?? []);
+  const staff = createStaffBeat(league, input.staff ?? [], input.views ?? [], input.seasons ?? []);
+  const room = createStoryRoom({
+    league, seats: input.staff ?? [],
+    ...(input.storylines === undefined ? {} : { storylines: input.storylines }),
+    ...(input.focus === undefined ? {} : { focus: input.focus }),
+    ...(input.seasons === undefined ? {} : { seasons: input.seasons }),
+  });
+
+  /** Storyline changes not yet handed out, and their own numbering (the paper's stays as it was). */
+  let changes: StorylineEnvelope[] = [];
+  let changeSeq = 0;
 
   /** `fill` runs only in the room the week's other news leaves (ADR-084 L4: leaks). */
-  function publish(key: string, title: string, at: CalendarStamp, candidates: readonly Candidate[], fill: readonly Candidate[] = []): Edition | null {
-    if (candidates.length === 0 && fill.length === 0) return null;
+  function publish(key: string, title: string, at: CalendarStamp, candidates: readonly Candidate[], fill: readonly Candidate[] = [], arcs: readonly Candidate[] = []): Edition | null {
+    if (candidates.length === 0 && fill.length === 0 && arcs.length === 0) return null;
     const rng = dice.fork(key);
     const words = rng.fork("words");
     const used = new Set<string>();
-    const chosen = selectStories(candidates, rng.fork("rank"), perWeek);
-    const room = perWeek - chosen.filter((c) => c.always !== true).length;
-    if (room > 0 && fill.length > 0) {
+    // ADR-100 §4.3: the week's storyline headlines hold their places; the rest of the news fills the
+    // others, a team in a storyline headline not twice (the stories that always run still do).
+    const arcTeams = new Set(arcs.flatMap((c) => c.teams.map(String)));
+    const others = arcs.length === 0 ? candidates : candidates.filter((c) => c.always === true || !c.teams.some((t) => arcTeams.has(String(t))));
+    const chosen = [...selectStories(others, rng.fork("rank"), Math.max(0, perWeek - arcs.length)), ...arcs];
+    const space = perWeek - chosen.filter((c) => c.always !== true).length;
+    if (space > 0 && fill.length > 0) {
       const taken = new Set(chosen.flatMap((c) => c.teams.map(String)));
-      chosen.push(...selectStories(fill.filter((c) => !c.teams.some((t) => taken.has(String(t)))), rng.fork("fill"), room));
+      chosen.push(...selectStories(fill.filter((c) => !c.teams.some((t) => taken.has(String(t)))), rng.fork("fill"), space));
     }
     if (chosen.length === 0) return null;
     const stories = chosen.map((c): StoryEnvelope => ({
@@ -162,8 +190,11 @@ export function createNewsDesk(input: NewsInput): NewsDesk {
   function close(week: OpenWeek): Edition | null {
     const candidates: Candidate[] = [];
     const day = week.gameDay ?? week.at;
+    let raceGames: ReadonlySet<string> = new Set();
     if (week.regular.length > 0) {
       const before = records;
+      // ADR-100 §4.6: the week's late games between two teams still in the race count double in the storylines.
+      raceGames = lateRaceGames(input.schedule, day.week, BIG_GAME.lateWeeks, { records: before, league, playoffTeams }, week.regular);
       records = applyResults(before, week.regular);
       candidates.push(...weeklyCandidates({
         week: day.week, results: week.regular, before, after: records, league, schedule: input.schedule,
@@ -177,10 +208,14 @@ export function createNewsDesk(input: NewsInput): NewsDesk {
     }
     const beat = staff.close(dice.fork(`${week.key}/staff`), records);
     candidates.push(...beat.always, ...beat.ranked);
+    const arcs = room.close(day, records, { raceGames });
+    for (const event of arcs.changes) changes.push({ seq: changeSeq++, at: day, event });
+    // ADR-100 §4.6: the week's one-off stories from the storyline room (a big season), ranked with the rest.
+    candidates.push(...arcs.stories);
     // A week with no games: the coaching carousel, or the week's whispers from around the league.
     const quiet = week.gameDay === null && week.field === null;
-    const title = quiet && beat.always.length > 0 ? "Coaching changes" : quiet && beat.fill.length > 0 ? "Around the league" : label(week);
-    return publish(week.key, title, day, candidates, beat.fill);
+    const title = quiet && beat.always.length > 0 ? "Coaching changes" : quiet && (beat.fill.length > 0 || arcs.headlines.length > 0) ? "Around the league" : label(week);
+    return publish(week.key, title, day, candidates, beat.fill, arcs.headlines);
   }
 
   function seasonReview(at: CalendarStamp): Edition[] {
@@ -206,6 +241,7 @@ export function createNewsDesk(input: NewsInput): NewsDesk {
       week.at = envelope.at;
       const e = envelope.event;
       staff.take(e, envelope.at);
+      room.take(e, envelope.at);
       if (e.type === "GAME_COMPLETED") {
         finished.set(String(e.payload.result.gameId), e.payload.result);
         week.gameDay ??= envelope.at;
@@ -228,6 +264,14 @@ export function createNewsDesk(input: NewsInput): NewsDesk {
       const last = open?.at ?? null;
       const out = closeOpen();
       return last === null ? out : [...out, ...seasonReview(last)];
+    },
+    storylineChanges() {
+      const out = changes;
+      changes = [];
+      return out;
+    },
+    storylines() {
+      return room.storylines();
     },
     scoreLine(game) {
       const g = finished.get(String(game));

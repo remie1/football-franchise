@@ -208,3 +208,29 @@ Situational men and matchups ride the plan and are priced with it, then matchups
 - 2026-11-07 16:27Z, the owner on the proposal doc's three questions: "1. Yes 2. Base your answer off
   of the following information: [the four reasons, §3] 3. Later".
 - 2026-11-07 16:42Z, the owner on Q4 (decision card): "A cost for breaking continuity" (a).
+
+## Build log
+
+- **Step 1 built (2026-12-18).** `packages/franchise/src/players/snapPlan.ts`: `snapPlanWeek` is pure and
+  computes, for every team and every man on its new weekly chart, his planned `share`: the share of the
+  snaps he would otherwise play that the staff plans for him to keep (1 = never rested; the rest goes to the
+  next man behind him in the spot's order, is not added to that man's share, and shares at a spot do not sum
+  to the starter count). Every listed spot is planned (FB and ILB too); MLB and ILB are one order, the MLB
+  chart's men then the ILB chart's (`INSIDE_LB`, as the game's inside-linebacker role takes them), each entry under
+  the man's own listed spot. At most one
+  situational man each for `PASSING_DOWN` and `SHORT_YARDAGE`. The shapes (`SnapPlanEntry`,
+  `SnapSituation`) are defined in franchise to match contracts S1 field for field; S1 is not yet approved.
+  A man's rest = his need (contact, injury history with recent ones weighing more, lack of `stamina`;
+  no age term, no position term) x the head coach's leaning (form shares more, incumbent less) x how close
+  his relief is in the coordinators' read (`exp(-gap / scale)`, the chart's own `lookOf`) x the continuity
+  cut (the share of the job's core ratings that are unit-blocking or passing ratings, read from
+  `POSITION_PROFILES`). Situational men are read from the job's own profile ratings that the situation
+  asks for. The last man in an order keeps 1 (kicker, punter, long snapper).
+  Behind the `snapSharing` switch on the players' steps config (off by default, recorded in
+  `memory.switches` only when true); the plan is kept in `PlayerMemory.snapPlans` by team id, replaced each
+  week, absent when off, so a default save is unchanged. Nothing in the game reads it. Every number
+  (`REST`, `LEAN`, `CLOSE`, `CONTINUITY`, `SITUATION`) is CHOSEN, provenance NONE, to be tuned against §8.
+  The wear term reads this season's contact (`PlayerMemory.snapPlanContact`, `{ season, contact }`, counted
+  each game day with `addContact` and started empty when the season changes; kept only with `snapSharing`,
+  full at `REST.seasonContactFull` = 1340, a GUESS: about the 90th percentile of starters' season-end contact in a one-season smoke run, seed smoke1, to be re-read from the tune seeds), so it does not
+  depend on the aging path. An injury in a man's history that was copied into `memory.injuries` counts once.

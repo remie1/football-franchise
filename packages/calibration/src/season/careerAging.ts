@@ -52,8 +52,8 @@ export const sortNumericKeys = <T>(m: Record<string, T>): Record<string, T> =>
 
 /**
  * Each rating's ability group (ADR-087 §12.2.1), CHOSEN as the section's table names them: every
- * rating of the registry exactly once, in one of P7's 12 groups or in FIXED (volatility and
- * discipline, personality, Spec #14: they never move).
+ * rating of the registry exactly once, in one of P7's 12 groups or in FIXED (volatility, discipline
+ * and ADR-102's footballIdentity, bodyControl and leadership, personality, Spec #14: they never move).
  *
  * Four ratings follow both speed and agility (franchise `body.ts` `FOLLOWS`: acceleration .7/.3,
  * mobility .6/.4, firstStep .7/.3, pursuit .6/.4), and §12.2.1 gives elusiveness (quickness .6, speed
@@ -68,7 +68,7 @@ export const sortNumericKeys = <T>(m: Record<string, T>): Record<string, T> =>
  * `disguise` is not a player rating (the registry has none; it is a defensive coordinator's habit,
  * contracts `staff.ts`). It is kept in TECHNIQUE because franchise's `GROUP_MEMBERS.SKILL` and
  * §12.2.1's TECHNIQUE row both list it; no player carries it, so it reads nothing. Every one of the
- * registry's 58 ratings is in exactly one group (a test holds this to `ATTRIBUTE_REGISTRY_V1`).
+ * registry's 61 ratings is in exactly one group (a test holds this to `ATTRIBUTE_REGISTRY_V1`).
  *
  * Calibration may not import franchise, so this is a copy: franchise's membership table
  * (`players/aging.ts` `ABILITY_GROUP_MEMBERS`, AB3) is the same object, key for key and in order, and
@@ -98,11 +98,11 @@ export const ABILITY_GROUP_COPY: Readonly<Record<AbilityGroup | "FIXED", readonl
     "awareness", "reaction", "decisionMaking", "pocketPatience", "poise",
     "playRecognition", "instincts", "vision", "patience", "footballIQ", "gapDiscipline", "pocketFeel",
   ],
-  FIXED: ["volatility", "discipline"],
+  FIXED: ["volatility", "discipline", "footballIdentity", "bodyControl", "leadership"],
 };
-export const ABILITY_GROUP_DIGEST = "14393505749f3bce4dc1ab58187c18759c70f467c4446a7cecd790188c28b3ff";
+export const ABILITY_GROUP_DIGEST = "d39935df0579353b54fdbfff01490030f7392d709d8ff0c49fb41158a41104de";
 
-/** Each rating's ability group (FIXED for volatility and discipline). */
+/** Each rating's ability group (FIXED for the personality ratings: volatility, discipline and ADR-102's three). */
 export const ABILITY_GROUP_OF: Readonly<Record<string, AbilityGroup | "FIXED">> = Object.fromEntries(
   (Object.entries(ABILITY_GROUP_COPY) as [AbilityGroup | "FIXED", readonly string[]][]).flatMap(([g, ids]) => ids.map((id) => [id, g])),
 );

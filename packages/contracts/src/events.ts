@@ -3,9 +3,9 @@
  * Debug text, calibration stats, UI replay, and narrative triggers are all
  * consumers of this stream. Streams are append-only and read-only to consumers.
  */
-import type { GameId, PlayId, PlayerId, TeamId, StaffId, StorylineId, AttrId, TraitId, Position, TradeId } from "./ids.js";
+import type { GameId, PlayId, PlayerId, TeamId, StaffId, StorylineId, AttrId, TraitId, Position, PositionGroup, TradeId } from "./ids.js";
 import type { CalendarStamp } from "./calendar.js";
-import type { DraftPickKind, GameKind, GameResult, PlayoffBracket, PhysicalResult, TradeDirection, TradePiece, TradeReason } from "./league.js";
+import type { DraftPickKind, GameKind, GameResult, PlayoffBracket, PhysicalResult, TradeDirection, TradePiece, TradeReason, TradeTalkEndReason } from "./league.js";
 import type { StaffRole, ContractKind, InjuryBand, InjurySetting } from "./players.js";
 import type { StaffDepartureReason } from "./staff.js";
 import type { RelationshipParty, RelationshipWord } from "./relationships.js";
@@ -13,6 +13,8 @@ import type { OfficiatingCrew } from "./officials.js";
 import type { FoulKind, FoulTiming, PenaltyEnforcement, PenaltyOutcome } from "./penalties.js";
 import type { MeetingPoint, StaffMeeting, TeamDirection, TeamStance } from "./meeting.js";
 import type { MoodReading } from "./mood.js";
+import type { CapBriefing } from "./capAdvice.js";
+import type { PlayerGameLine, SeasonRecord, StorylineState } from "./storylines.js";
 import type { SidelineAdjustmentPayload, StemPayload } from "./stem.js";
 import type { RunSide } from "./playcalls.js";
 
@@ -1119,13 +1121,22 @@ export type FranchiseEvent =
    */
   | { type: "TRADE_VOIDED"; payload: { talk: TradeId; by: TeamId; reason: "FAILED_PHYSICAL" | "PHYSICAL_CONCERN" | "ADJUSTMENT_REFUSED"; pretext: boolean } }
   /**
+   * ADR-095 X6 (owner's yes, 2026-12-18 13:34Z): a talk ended with no trade, for the news (§12's "talks
+   * that end"). `by`: the team that ended it, absent when neither did (the window closed, an offer
+   * lapsed). The same end as the talk's `ended`.
+   */
+  | { type: "TRADE_TALKS_ENDED"; payload: { talk: TradeId; teams: [TeamId, TeamId]; by?: TeamId; reason: TradeTalkEndReason } }
+  /**
    * ADR-095 X5 (owner's typed yes, 2026-12-18 01:08Z): the draft buzz, the league's public story of a
    * coming draft as it builds through the year. The prospects seen as early picks, each with the range
    * of overall picks he is projected to go in (`from` earliest, `to` latest), and the teams seen to need
    * a position. A public read, not the truth. The news reports it; trades read it (the quarterback
    * ransom, ADR-095 §4c).
+   *
+   * ADR-102 P4 (owner's typed yes, 2026-12-19 16:10Z): `reason` says why a prospect moved: "CHARACTER"
+   * when a red flag on him leaked (his range already reads it). Absent: no reason given, as before.
    */
-  | { type: "DRAFT_BUZZ"; payload: { draft: number; prospects: { player: PlayerId; position: Position; from: number; to: number }[]; needs: { team: TeamId; positions: Position[] }[] } }
+  | { type: "DRAFT_BUZZ"; payload: { draft: number; prospects: { player: PlayerId; position: Position; from: number; to: number; reason?: "CHARACTER" }[]; needs: { team: TeamId; positions: Position[] }[] } }
   /** ADR-086 C5: `overall` and `kind` added (optional). */
   | { type: "DRAFT_PICK_MADE"; payload: { team: TeamId; player: PlayerId; round: number; pick: number; overall?: number; kind?: DraftPickKind } }
   /** ADR-086 C5: the compensatory picks for one draft, announced together. */
@@ -1185,6 +1196,12 @@ export type FranchiseEvent =
   /** ADR-087 E5: a coach names the winner. A COACH decision. */
   | { type: "POSITION_BATTLE_ENDED"; payload: { team: TeamId; position: Position; starter: PlayerId; authority: "COACH"; decidedBy: "HUMAN" | "NPC" } }
   | { type: "MORALE_CHANGED"; payload: { player: PlayerId; delta: number; reason: string } }
+  /**
+   * ADR-102 P3 (ADR-101 G3 by name and shape): a team's locker room this week, once a team a week in
+   * the season. `room` reads the whole team and `groups` each position group read, each -100 (lost)
+   * to 100 (united), 0 neutral. No event, or a group left out, reads 0.
+   */
+  | { type: "LOCKER_ROOM_READ"; payload: { team: TeamId; room: number; groups: Partial<Record<PositionGroup, number>> } }
   | { type: "PRESSURE_EVENT"; payload: { source: "OWNER"|"PRESIDENT"|"MEDIA"; delta: number } }
   /**
    * ADR-082 N1: a news story. Narrative writes it from results; it changes nothing.
@@ -1226,6 +1243,11 @@ export type FranchiseEvent =
   /** ADR-094 W1: a team's stance set (or changed) by its GM after a regular-season week's games. */
   | { type: "TEAM_STANCE_SET"; payload: { team: TeamId; season: number; week: number; stance: TeamStance; authority: "GM" } }
   /**
+   * ADR-103 C3: the GM's cap briefing to the coach at a money moment: the books for five league years,
+   * his warnings on them and the restructures he would make first. Only the coach's own team gets one.
+   */
+  | { type: "GM_CAP_BRIEFING"; payload: CapBriefing }
+  /**
    * ADR-094 W2: the GM and the head coach argued the team's stance after a week's games. `winner`
    * is absent when neither carried the day on politics; `outcome` is the stance the GM then set.
    * The views move through `RELATIONSHIP_CHANGED`, as at the meeting.
@@ -1242,10 +1264,20 @@ export type FranchiseEvent =
    */
   | { type: "PUBLIC_MOOD_UPDATED"; payload: { team: TeamId; season: number; week?: number; readings: MoodReading[] } }
   | { type: "AWARD_GIVEN"; payload: { award: string; subject: PlayerId | StaffId } }
-  /** ADR-078 C6: widened to carry the teams; nothing emitted the old shape. */
-  | { type: "GAME_COMPLETED"; payload: { result: GameResult; kind: GameKind } }
+  /**
+   * ADR-078 C6: widened to carry the teams; nothing emitted the old shape. ADR-100 S3: `lines`, each
+   * player's numbers in the game (only those with something on the line), when the runner built them.
+   */
+  | { type: "GAME_COMPLETED"; payload: { result: GameResult; kind: GameKind; lines?: PlayerGameLine[] } }
   | { type: "PLAYOFF_FIELD_SET"; payload: { season: number; seeds: PlayoffBracket["seeds"] } }
-  | { type: "CHAMPION_DECIDED"; payload: { season: number; team: TeamId } };
+  | { type: "CHAMPION_DECIDED"; payload: { season: number; team: TeamId } }
+  /** ADR-100 S2: a finished season's record, sent once its champion is decided. */
+  | { type: "SEASON_RECORDED"; payload: { record: SeasonRecord } }
+  /**
+   * ADR-100 S1: a storyline opened, changed stage or ended. `storyline` is its state after the
+   * change; `from` is the stage before, absent when it opened. Narrative writes it; it changes nothing.
+   */
+  | { type: "STORYLINE_CHANGED"; payload: { storyline: StorylineState; from?: string } };
 
 /**
  * ROLL ACCOUNTING RULE (ADR-004).

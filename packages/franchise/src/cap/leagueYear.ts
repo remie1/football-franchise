@@ -27,22 +27,34 @@ import {
   type SeasonState, type StaffState, type Team, type TeamId,
 } from "@ff/contracts";
 import { isDay, type DayStep, type DayStepContext, type LeaguePeople } from "../season/people.js";
-import { POSITION_VALUE, STARTERS, WANTED, needAt, type Rate } from "../draft/board.js";
+import { STARTERS, WANTED, needAt, type Rate } from "../draft/board.js";
 import { seasonsIn } from "../draft/cutdown.js";
 import { marketError } from "./grades.js";
 import { DRAFT_DAYS } from "../draft/steps.js";
 import { aheadOptionsOf, aheadView, gmEvaluation, type AheadDurability, type AheadView } from "./ahead.js";
 import type { AgingOptions } from "../players/aging.js";
 import { capNumber, designatedIn, expireContract, isAfterJune1, liveIn, prorate, proration, releasePlayer, releaseRest, restructure, teamCapTotal, withCapHits } from "./money.js";
-import { BASE_CAP, CASH_FLOOR, MAX_PRORATION_YEARS, POST_JUNE_1_DESIGNATIONS, RFA_SEASONS, TAG_GROUP, type TenderLevel } from "./rules.js";
+import { BASE_CAP, CASH_FLOOR, MAX_PRORATION_YEARS, POST_JUNE_1_DESIGNATIONS, RFA_SEASONS, TAG_GROUP, TOP_51, type TenderLevel } from "./rules.js";
 import { ROOKIE_SCALE_2026 } from "./rookieScale2026.js";
-import { minimumContract, minimumSalary, tagContract, tagPrice, tenderPrice } from "./signings.js";
+import { minimumContract, minimumSalary, seasonDealYears, tagContract, tagPrice, tenderPrice } from "./signings.js";
 import { REAL_STRUCTURE, ageFactorAt, apyOf, firstYearShareFor, guaranteedShare, marketCurves, realStructure, valuePlayer, veteranContract, type MarketCurves, type PriceList } from "./value.js";
 import { helpOf, pointPriceAt, pushedOut, valueForMoney } from "./valueForMoney.js";
 import { seatFuture, type SeatOptions } from "./seatFuture.js";
 import { askingPrice, lastPays, lowestPrice, offerWorth, takesMinimum, type LowestPrice, type MarketWindow } from "./negotiation.js";
 import { floorShortfall, planWithFloor, teamCapPlan, type CapPlan } from "./leaning.js";
 import { barredAt, outAtCamp, type MedicalRead } from "./medicalRead.js";
+
+/**
+ * What a man at each position is worth when a team over the cap picks whom to cut: the draft board's
+ * position values as they stood before ADR-086 §15 re-fitted the board's on each position's scale.
+ * Kept here, on the plain overall, so the draft's re-fit moves no cut; the cap thread may take up
+ * the scaled values.
+ */
+const CUT_WORTH: Readonly<Record<Position, number>> = {
+  QB: 1.3, DE: 1.15, OLB: 1.1, LT: 1.12, CB: 1.08, WR: 1.05, DT: 1.0, RT: 1.0, NT: 0.9,
+  TE: 0.95, FS: 0.95, SS: 0.92, LG: 0.93, RG: 0.93, C: 0.95, MLB: 0.9, ILB: 0.88,
+  RB: 0.85, FB: 0.55, K: 0.5, P: 0.45, LS: 0.35,
+};
 
 export type CapForSeason = (season: number) => number;
 
@@ -243,6 +255,40 @@ export interface LeagueYearConfig {
    * absent) for the joint tuning with the aging work.
    */
   lowestPrice?: LowestPrice;
+  /**
+   * ADR-102 step 2: the players read their own personality sheets (their needs) in contract talks: their
+   * asks and how they weigh each offer. Off (the default, absent): every man reads the placeholder sheet,
+   * as before the sheets were filled (`players/sheet.ts`).
+   */
+  personality?: boolean;
+  /**
+   * Step 14's re-signing bids (the cap doc's "Whose men teams keep", 2026-12-05; the owner's yes of
+   * 2026-12-18): on re-signing day a team prices its offer to its own free agent as free agency prices a
+   * deal (step 12): never more than he asks, than its limit (its value of him, need counted) or than he
+   * is worth to it (the pay at which his value for money is nil, §3.1), and never less than his minimum.
+   * Without it a team offers its full value of him, and lets him go to the market without an offer when
+   * he is worth less than that to it. Either way a man worth less than his minimum to it goes to the
+   * market, its last man at a starting seat is offered its full value, and only a man worth his full
+   * value may be tagged. Built switched off (default absent or false).
+   */
+  resignBid?: boolean;
+  /**
+   * Real teams' cap habit A (ADR-085, "Real teams' cap habits", 2026-12-18): a team plans by its
+   * effective cap space, as front offices and OverTheCap count it: the room left once a full roster is
+   * signed. Each place short of one (51 men under contract in the offseason's top-51 count, the roster
+   * limit in the season) costs a minimum man, so getting under the cap means room to field a full
+   * roster, and a cut saves only what the man costs above the man at his own minimum who takes his
+   * place. Without it a team over the cap strips cheap depth first, each cut looking like a saving.
+   * On by default; `false` turns it off.
+   */
+  fullRoster?: boolean;
+  /**
+   * Habit B: a deal that costs more to cut than it saves is left alone. After June 1 a cut's bonus and
+   * guarantees still to come land on next season's cap; the cap checks then count that against what
+   * the cut saves this season, as cut-down day does (`DraftStepsConfig.uncuttable`). On by default;
+   * `false` turns it off.
+   */
+  uncuttable?: boolean;
 }
 
 /** The year's config with its view ahead. */
@@ -638,21 +684,37 @@ function reSign(
         }
       }
       if (!signed && cs >= RFA_SEASONS) {
-        const v = valuePlayer(p, g, curves, minimumSalary(next, cs, config.cap), config.cap(next), config.ahead.value(team.id, p));
-        const offer = buildOffer(p, team.id, next, at, v.apy, v.years, cs, config.cap, "EXTENSION");
+        const floor = minimumSalary(next, cs, config.cap);
+        const v = valuePlayer(p, g, curves, floor, config.cap(next), config.ahead.value(team.id, p));
+        const full = buildOffer(p, team.id, next, at, v.apy, v.years, cs, config.cap, "EXTENSION");
+        // What he is worth to the team over his price, at its full value of him (step 14, §3.1).
+        const overFull = valueForMoney({ position: pos, here: gradesAt(pos), grade: g, apy: apyOf(full), floor: dealFloor(full, cs, config.cap), curve: curves.get(TAG_GROUP[pos]) });
+        // Re-signing bids (`resignBid`, switched off): the offer priced as free agency prices a deal.
+        const bid = config.resignBid === true && !lastMan;
         // A team does not keep a man worth less to it than his price (step 14, §3.1), unless he is its last
         // man at a starting seat: he goes to the market.
-        if (!lastMan && valueForMoney({ position: pos, here: gradesAt(pos), grade: g, apy: apyOf(offer), floor: dealFloor(offer, cs, config.cap), curve: curves.get(TAG_GROUP[pos]) }) < 0) continue;
+        if (!bid && !lastMan && overFull < 0) continue;
         // Step 14's small walk-away: his ask never goes below the least he will sign for (switched off, his minimum).
-        const least = lowestPrice(p, pays?.get(String(p.bio.id)) ?? 0, minimumSalary(next, cs, config.cap), config.lowestPrice);
-        const ask = Math.max(least, askingPrice(p, askValue(p, config, curves, minimumSalary(next, cs, config.cap), config.cap(next)), "VALUE", 0, minimumSalary(next, cs, config.cap), ctx.seed, ctx.season));
+        const least = lowestPrice(p, pays?.get(String(p.bio.id)) ?? 0, floor, config.lowestPrice);
+        const ask = Math.max(least, askingPrice(p, askValue(p, config, curves, floor, config.cap(next)), "VALUE", 0, floor, ctx.seed, ctx.season, config.personality));
+        let offer = full;
+        if (bid) {
+          // Never more than he asks, than the team's limit (free agency's, step 12) or than he is worth to it,
+          // the pay at which his value for money is nil; a man worth less than his minimum goes to the market.
+          const most = Math.floor((apyOf(full) + overFull) / 1000) * 1000;
+          if (most < floor) continue;
+          const need = needAt(pos, kept, config.ahead.forTeam(team.id));
+          const limit = Math.max(floor, Math.round(v.apy * (MARKET.offerBase + MARKET.offerNeed * need) / 1000) * 1000);
+          offer = buildOffer(p, team.id, next, at, Math.max(floor, Math.min(ask, limit, most)), v.years, cs, config.cap, "EXTENSION");
+        }
         const worth = offerWorth(p, {
-          apy: v.apy, guaranteed: guaranteedShare(offer), winShare: winShareOf(team.id, ctx.state),
+          apy: offer === full ? v.apy : apyOf(offer), guaranteed: guaranteedShare(offer), winShare: winShareOf(team.id, ctx.state),
           starts: wouldStart(g, pos, gradesAt(pos)), ownTeam: true,
-        }, ask);
+        }, ask, config.personality);
         if (worth >= 1) signed = signWithRoom(offer, (b) => lastMan || secondYearFits(team.id, offer, b, config.cap, p0, undefined, true));
-        // A star who said no may be tagged at the deadline (a restricted free agent has his tenders instead).
-        if (!signed && cs > RFA_SEASONS) {
+        // A star who said no may be tagged at the deadline (a restricted free agent has his tenders instead):
+        // only one the team found worth its full value of him, as without re-signing bids.
+        if (!signed && cs > RFA_SEASONS && (lastMan || overFull >= 0)) {
           const prior = book.contracts.find((c) => String(c.player) === String(p.bio.id) && endsAfter(c, ctx.season));
           declined.push({ p, g, percentile: v.percentile, prior: prior ? capNumber(prior.years.find((y) => y.season === ctx.season) ?? prior.years.at(-1)!) : 0 });
         }
@@ -765,12 +827,12 @@ function campExtensions(
       if (!secondYearFits(team.id, offer, { ...b, contracts: b.contracts.map((c, j) => (j === oi ? shortened : c)) }, config.cap, plan, undefined, true)) continue;
       // Step 14's small walk-away: his ask never goes below the least he will sign for (switched off, his minimum).
       const ask = Math.max(lowestPrice(p, pays?.get(String(p.bio.id)) ?? 0, floor, config.lowestPrice),
-        askingPrice(p, askValue(p, config, curves, floor, config.cap(season)), "VALUE", 0, floor, ctx.seed, ctx.season));
+        askingPrice(p, askValue(p, config, curves, floor, config.cap(season)), "VALUE", 0, floor, ctx.seed, ctx.season, config.personality));
       const worth = offerWorth(p, {
         // He weighs the new deal's own pay, not the bonus money it carries over from his old one.
         apy: apyOf(fresh), guaranteed: guaranteedShare(offer), winShare: winShareOf(team.id, ctx.state),
         starts: wouldStart(g, p.bio.position, gradesAt(p.bio.position)), ownTeam: true,
-      }, ask);
+      }, ask, config.personality);
       if (worth < 1) continue;
       if (b !== book) {
         book.contracts = b.contracts;
@@ -934,11 +996,24 @@ function getUnderCap(
 ): Team {
   const grade = (p: PlayerState) => teamGrade(t.id, p, skill, config.ahead.forTeam(t.id), ctx.seed, ctx.season, config.veteranTape === true);
   const capNow = adjustedCap(t.id, year, carried, config.cap);
-  const room = () => capNow - teamCapTotal(t.id, year, book.contracts, book.dead, { top51, at: ctx.day }).total;
   const live = () => book.contracts.map((c, i) => ({ c, i })).filter(({ c }) => c.team === t.id && liveIn(c, year));
   let roster = [...t.roster];
   let squad = [...(t.practiceSquad ?? [])];
   let reserve = [...(t.reserve ?? [])];
+  // Habit A (`fullRoster`): effective cap space. Each place short of a full roster costs a minimum man:
+  // short of 51 men under contract in the offseason's top-51 count, short of the roster limit on the
+  // roster in the season (practice squad and reserve men leave no place to fill).
+  const fillEach = config.fullRoster !== false ? minimumSalary(year, 0, config.cap) : 0;
+  const full = top51 ? TOP_51 : ctx.rules.rosterLimit;
+  const menUnder = (contracts: readonly PlayerContract[]) =>
+    new Set(contracts.filter((c) => c.team === t.id && liveIn(c, year)).map((c) => String(c.player))).size;
+  const fill = (men: number) => Math.max(0, full - men) * fillEach;
+  const room = () => capNow - teamCapTotal(t.id, year, book.contracts, book.dead, { top51, at: ctx.day }).total
+    - fill(top51 ? menUnder(book.contracts) : roster.length);
+  // Habit B (`uncuttable`): what a cut adds to next season's cap (after June 1, the bonus and guarantees
+  // still to come) counts against what it saves this season. Before June 1 a cut charges this season alone.
+  const later = (charges: readonly DeadMoneyCharge[]) =>
+    config.uncuttable !== false ? charges.filter((x) => x.season === year + 1).reduce((s, x) => s + x.amount, 0) : 0;
   const countAt = () => {
     const at = new Map<Position, number>();
     for (const id of roster) { const pos = byId.get(String(id))?.bio.position; if (pos) at.set(pos, (at.get(pos) ?? 0) + 1); }
@@ -961,6 +1036,41 @@ function getUnderCap(
   };
   const saving = (c: PlayerContract, r: ReturnType<typeof releasePlayer>) =>
     capNumber(c.years.find((y) => y.season === year)!) - r.charges.filter((x) => x.season === year).reduce((s, x) => s + x.amount, 0);
+  /**
+   * What each cut would save under the count `room` reads, from the book as it stands. With every deal
+   * counted (the season), his cap number less his charges this year (`saving`). With the top-51 count
+   * (the offseason), the change in that count: a man outside the 51 highest numbers saves nothing (his
+   * cut only adds his dead money) and one inside lets the next man's number in. Read as his cap number,
+   * a team over the cap after the draft cut man after man outside the 51 with no room gained, 35 in one
+   * walk (ADR-085, "Fix: offseason cuts count what they save under the top-51 count").
+   */
+  const cutSavings = (): ((c: PlayerContract, i: number, r: ReturnType<typeof releasePlayer>, p: PlayerState) => number) => {
+    // Habit A: the place a cut opens is filled like for like, by a man at the cut man's own minimum, so a
+    // man paid his minimum saves nothing (the empty places themselves are priced at a rookie's, `fill`).
+    const likeForLike = (p: PlayerState) => Math.max(0, minimumSalary(year, seasonsIn(p, year), config.cap) - fillEach);
+    if (!top51) {
+      // A man on the roster leaves a place a minimum man must fill (habit A), once the roster is not above its limit.
+      const refill = fill(roster.length - 1) - fill(roster.length);
+      return (c, _i, r, p) => saving(c, r) - (refill > 0 && roster.some((id) => String(id) === String(p.bio.id)) ? refill + likeForLike(p) : 0) - later(r.charges);
+    }
+    // The team's own deals and charges: the rest of the book cannot change its count.
+    const own = book.contracts.flatMap((c, j) => (c.team === t.id ? [j] : []));
+    const dead = book.dead.filter((d) => d.team === t.id);
+    const count = (contracts: readonly PlayerContract[], charges: readonly DeadMoneyCharge[]) =>
+      teamCapTotal(t.id, year, contracts, charges, { top51, at: ctx.day }).total + fill(menUnder(contracts));
+    const ownNow = own.map((j) => book.contracts[j]!);
+    const now = count(ownNow, dead);
+    const menNow = menUnder(ownNow);
+    return (_c, i, r, p) => {
+      const trial = own.map((j) => book.contracts[j]!);
+      const k = own.indexOf(i);
+      trial[k] = r.contract;
+      // Every other deal he holds with the team ends with this one, as a release does (`releaseRest`).
+      const more = releaseRest(trial, k, ctx.day);
+      const opens = fill(menUnder(trial)) > fill(menNow);
+      return now - count(trial, [...dead, ...r.charges, ...more]) - later([...r.charges, ...more]) - (opens ? likeForLike(p) : 0);
+    };
+  };
   const want = newYear?.want ?? 0;
   if (newYear) {
     // Cap casualties: veterans past their prime paid far more than the market would pay them now. A
@@ -990,15 +1100,17 @@ function getUnderCap(
   // Restructures toward the room wanted.
   const target = newYear?.restructureTo ?? want;
   restructureFor(t.id, year, () => target - room(), book, byId, config.cap, newYear?.plan.voidYears !== false);
-  // Then cuts, only as far as the cap itself: any deal on the books may go, but never a position's last men.
+  // Then cuts, only as far as the cap itself (with room to field a full roster, habit A): any deal on the
+  // books may go, but never a position's last men.
   let over = -room();
   while (over > 0) {
     const at = countAt();
+    const saves = cutSavings();
     const candidates = live().map(({ c, i }) => ({ c, i, p: byId.get(String(c.player)) }))
       .filter((x): x is { c: PlayerContract; i: number; p: PlayerState } => x.p !== undefined && spare(x.p, at))
       .map(({ c, i, p }) => {
         const r = releasePlayer(c, ctx.day);
-        return { i, p, r, saves: saving(c, r), worth: Math.max(1, grade(p) - 40) * POSITION_VALUE[p.bio.position] };
+        return { i, p, r, saves: saves(c, i, r, p), worth: Math.max(1, grade(p) - 40) * CUT_WORTH[p.bio.position] };
       }).filter((x) => x.saves > 0).sort((a, b) => b.saves / b.worth - a.saves / a.worth);
     const cut = candidates[0];
     if (!cut) break;
@@ -1032,7 +1144,8 @@ function mostSpare(
 /**
  * A compliance check after the draft (still the top-51 count) and the day after cut-down day (every
  * deal counts from the regular season on). After cut-down, a team left short of its 53 fills up with
- * the best free agents on one-year minimum deals.
+ * the best free agents on minimum deals, through next season for a man in his first seasons
+ * (`seasonDealYears`, ADR-085).
  */
 function complianceCheck(
   people: LeaguePeople, ctx: DayStepContext, config: YearConfig, skillOf: (t: TeamId, p: LeaguePeople) => number,
@@ -1076,7 +1189,7 @@ function complianceCheck(
             roster = roster.filter((id) => String(id) !== String(spare.p.bio.id));
             freeAgents.push(spare.p.bio.id);
           }
-          const c = minimumContract({ player: pick.bio.id, team: t.id, season: year, signedAt: ctx.day, creditedSeasons: seasonsIn(pick, year), years: 1, capForSeason: config.cap });
+          const c = minimumContract({ player: pick.bio.id, team: t.id, season: year, signedAt: ctx.day, creditedSeasons: seasonsIn(pick, year), years: seasonDealYears(seasonsIn(pick, year)), capForSeason: config.cap });
           book.contracts.push(c);
           book.events.push(signedEvent(c));
           taken.add(String(pick.bio.id));
@@ -1089,7 +1202,7 @@ function complianceCheck(
         const pick = pool.filter((p) => !taken.has(String(p.bio.id)) && minimumSalary(year, seasonsIn(p, year), config.cap) <= room)
           .sort((a, b) => (judge(b) + 10 * needAt(b.bio.position, here, judge)) - (judge(a) + 10 * needAt(a.bio.position, here, judge)))[0];
         if (!pick) break;
-        const c = minimumContract({ player: pick.bio.id, team: t.id, season: year, signedAt: ctx.day, creditedSeasons: seasonsIn(pick, year), years: 1, capForSeason: config.cap });
+        const c = minimumContract({ player: pick.bio.id, team: t.id, season: year, signedAt: ctx.day, creditedSeasons: seasonsIn(pick, year), years: seasonDealYears(seasonsIn(pick, year)), capForSeason: config.cap });
         book.contracts.push(c);
         book.events.push(signedEvent(c));
         taken.add(String(pick.bio.id));
@@ -1216,9 +1329,9 @@ function freeAgency(
     const floor = minimumSalary(season, cs, config.cap);
     const lowest = Math.max(floor, least.get(String(p.bio.id)) ?? 0);
     const value = askValue(p, config, curves, floor, config.cap(season));
-    if (!offersPrice) return [String(p.bio.id), Math.max(lowest, askingPrice(p, value, market.window, market.weeksIntoBargain, floor, ctx.seed, season))];
+    if (!offersPrice) return [String(p.bio.id), Math.max(lowest, askingPrice(p, value, market.window, market.weeksIntoBargain, floor, ctx.seed, season, config.personality))];
     // "offers", rule 1: no price by the date; rule 4: the ask he carried, when it is lower.
-    const fresh = Math.max(lowest, askingPrice(p, value, "VALUE", 0, floor, ctx.seed, season));
+    const fresh = Math.max(lowest, askingPrice(p, value, "VALUE", 0, floor, ctx.seed, season, config.personality));
     const kept = carried.get(String(p.bio.id));
     return [String(p.bio.id), kept === undefined ? fresh : Math.max(lowest, Math.min(fresh, kept))];
   }));
@@ -1374,7 +1487,7 @@ function freeAgency(
       }
       if (!best) continue;
       const terms = { winShare: winShareOf(t.id, ctx.state), starts: best.starts, ownTeam: lastTeam.get(String(best.p.bio.id)) === t.id };
-      const worth = offerWorth(best.p, { ...terms, apy: apyOf(best.contract), guaranteed: guaranteedShare(best.contract) }, asks.get(String(best.p.bio.id))!);
+      const worth = offerWorth(best.p, { ...terms, apy: apyOf(best.contract), guaranteed: guaranteedShare(best.contract) }, asks.get(String(best.p.bio.id))!, config.personality);
       const list = offers.get(String(best.p.bio.id)) ?? [];
       list.push({ team: t.id, contract: best.contract, worth, terms, limit: best.limit, room, ...(best.cut ? { cut: best.cut } : {}) });
       offers.set(String(best.p.bio.id), list);
@@ -1470,7 +1583,7 @@ function freeAgency(
     if (price <= apyOf(lead.contract)) return undefined;
     const raised = buildOffer(p, lead.team, season, ctx.day, price, lead.contract.years.filter((y) => !y.voidYear).length, seasonsIn(p, season), config.cap, "VETERAN");
     if (capNumber(raised.years[0]!) > lead.room) return undefined;
-    return { ...lead, contract: raised, worth: offerWorth(p, { ...lead.terms, apy: apyOf(raised), guaranteed: guaranteedShare(raised) }, ask) };
+    return { ...lead, contract: raised, worth: offerWorth(p, { ...lead.terms, apy: apyOf(raised), guaranteed: guaranteedShare(raised) }, ask, config.personality) };
   }
 }
 

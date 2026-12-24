@@ -1,5 +1,5 @@
 /**
- * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons] [--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price] [--camp-read] [--futures-at-season-end] [--trades] [--seat-future wide|view] [--seat-cost] [--market-pick-seats] [--gm-durability truth|record]`
+ * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons] [--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price] [--camp-read] [--futures-at-season-end] [--no-trades] [--no-classes-ahead] [--styles-flipped] [--seat-future wide|view] [--seat-cost] [--market-pick-seats] [--gm-durability truth|record] [--resign-bid]`
  *
  * Plays the stand-in league for several seasons with the league year and the draft in the walk
  * (ADR-085 §7) and prints each year's money: how full teams are against the cap, dead money, each
@@ -30,10 +30,15 @@
  * `--camp-read` has every team see its men from camp on, at cut-down and in the season's moves, as its scouts
  * last graded them: its draft board's draw for a man drafted that spring, the spring's grade for the rest, shrunk
  * by his tape with `--tape` (step 14, `DraftStepsConfig.campRead`; off by default).
- * `--trades` turns on the computer teams' trade market through the year (ADR-095 step 5a; off by default) and
- * prints its calls and deals beside the real count.
+ * The computer teams' trade market plays through the year (ADR-095 step 5a; on by default since step 7, the
+ * owner's yes to the many-season check), with each draft class made two years early for it to grade (ADR-086
+ * §14), and the walk prints its calls and deals beside the real count: `--no-trades` turns the market off and
+ * `--no-classes-ahead` (with `--no-trades`) the early classes; `--trades` and `--classes-ahead` add nothing.
+ * `--styles-flipped` flips every GM's front-office style, 100 less the draw, for the many-season check's
+ * second run (ADR-095 step 7).
  * `--futures-at-season-end` puts last season's practice squads on the offseason roster, on their
- * reserve/future deals, the day the season ends instead of at camp (step 14's calendar; off by default).
+ * reserve/future deals, the day the season ends instead of at camp (step 14's calendar). That is the
+ * default since 2026-12-18; the flag is kept so that older command lines still run.
  * `--seat-future wide|view` has a team count a man's coming seasons on his deal over their pay, in free agency
  * and at cut-down, under the GM's doubt about how he will play ("wide" counts the man's own unknowns and the
  * league's, "view" the view's alone); a signing pays for the men it puts off the 53 (step 14's seat, the
@@ -45,6 +50,9 @@
  * decision that judges him ahead (step 14, the owner's yes of 2026-11-27, `LeagueYearConfig.durability`; needs
  * `--injuries`; off by default); `--gm-durability record` reads them from his own injury record instead, as a
  * GM would (the walk then keeps the records).
+ * `--resign-bid` has a team price its offer to its own free agent on re-signing day as free agency prices a
+ * deal, in place of offering its full value of him and letting him go when he is worth less than that to it
+ * (step 14's re-signing bids, `LeagueYearConfig.resignBid`; off by default).
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -71,11 +79,14 @@ function parse(argv: readonly string[]) {
   let lowestPrice = false;
   let campRead = false;
   let futuresAtSeasonEnd = false;
-  let trades = false;
+  let trades = true;
+  let classesAhead = true;
+  let stylesFlipped = false;
   let seatFuture: "wide" | "view" | undefined;
   let seatCost = false;
   let marketPickSeats = false;
   let durability: "truth" | "record" | undefined;
+  let resignBid = false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     const next = (): string => {
@@ -107,7 +118,10 @@ function parse(argv: readonly string[]) {
       marketPrices = v;
     }
     else if (arg === "--futures-at-season-end") futuresAtSeasonEnd = true;
-    else if (arg === "--trades") trades = true;
+    else if (arg === "--trades" || arg === "--classes-ahead") continue;
+    else if (arg === "--no-trades") trades = false;
+    else if (arg === "--no-classes-ahead") classesAhead = false;
+    else if (arg === "--styles-flipped") stylesFlipped = true;
     else if (arg === "--seat-future") {
       const v = next();
       if (v !== "wide" && v !== "view") throw new SyntaxError("--seat-future is wide or view");
@@ -120,6 +134,7 @@ function parse(argv: readonly string[]) {
       if (v !== "truth" && v !== "record") throw new SyntaxError("--gm-durability is truth or record");
       durability = v;
     }
+    else if (arg === "--resign-bid") resignBid = true;
     else throw new SyntaxError(`unknown argument ${arg}`);
   }
   if (league === undefined) throw new SyntaxError("--league <file> is required (the stand-in league)");
@@ -129,8 +144,10 @@ function parse(argv: readonly string[]) {
   if (medicalRead && !injuries) throw new SyntaxError("--medical-read needs --injuries");
   if (medicalReadUnderContract && !medicalRead) throw new SyntaxError("--medical-read-contract needs --medical-read");
   if (durability && !injuries) throw new SyntaxError("--gm-durability needs --injuries (with no injuries there is nothing to weigh)");
+  if (stylesFlipped && !trades) throw new SyntaxError("--styles-flipped needs the trade market: drop --no-trades");
+  if (!classesAhead && trades) throw new SyntaxError("the trade market reads the early classes: --no-classes-ahead needs --no-trades");
   const players = development || injuries ? { development, injuries } : undefined;
-  return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, aheadRookieDeals, injuredReserve, asksFromBidders, medicalRead, medicalReadUnderContract, lowestPrice, campRead, futuresAtSeasonEnd, trades, seatFuture, seatCost, marketPickSeats, durability };
+  return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, aheadRookieDeals, injuredReserve, asksFromBidders, medicalRead, medicalReadUnderContract, lowestPrice, campRead, futuresAtSeasonEnd, trades, classesAhead, stylesFlipped, seatFuture, seatCost, marketPickSeats, durability, resignBid };
 }
 
 const fromCaller = (path: string) => resolve(process.env.INIT_CWD ?? process.cwd(), path);
@@ -182,9 +199,12 @@ const market = {
   ...(args.lowestPrice ? { lowestPrice: true } : {}), ...(args.campRead ? { campRead: true } : {}),
   ...(args.futuresAtSeasonEnd ? { futuresAtSeasonEnd: true } : {}),
   ...(args.trades ? { trades: true } : {}),
+  ...(args.classesAhead ? { classesAhead: true } : {}),
+  ...(args.stylesFlipped ? { stylesFlipped: true } : {}),
   ...(args.seatFuture ? { seatFuture: args.seatFuture } : {}), ...(args.seatCost ? { seatCost: true } : {}),
   ...(args.marketPickSeats ? { marketPickSeats: true } : {}),
   ...(args.durability ? { durability: args.durability } : {}),
+  ...(args.resignBid ? { resignBid: true } : {}),
 };
 const years = runCapCheck({ seed: args.seed, file, seasons: args.seasons, onYear: print, weekOneSplit: true, ...(args.players ? { players: args.players } : {}), ...market });
 if (args.out) {

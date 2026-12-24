@@ -14,10 +14,10 @@ const text = readFileSync(FILE, "utf8");
 const file = JSON.parse(text) as LeagueFileLike;
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
-/** The committed file with the owner's names and before ADR-099's colors and marks (the pin standinTeamNames held), MEASURED. */
-const FILE_BEFORE_COLORS_SHA256 = "6748b6bcbec3724ce14830e98846cc0ecc4ed1eeef3d42c9911748f0fc0a881f";
+/** The committed file before ADR-099's colors and marks (main 4d24fb38, after ADR-088 R7's measured skills), MEASURED. */
+const FILE_BEFORE_COLORS_SHA256 = "e6afb895b326e96bc046115e479280e30491b63a93b6fbc2694bd78acc206b31";
 /** The committed file with colors and marks, MEASURED. */
-const FILE_WITH_COLORS_SHA256 = "b7e107aa4821f6d64c6dc3fa2cf5e34ffa455db181fa894b78cf688bfea00e2c";
+const FILE_WITH_COLORS_SHA256 = "61f9a0258d08097d8a9028cce914c1e3300a01beebda1eee4d34de0b2f365b10";
 
 type Entry = { id: string; file: string; colors: { primary: { hex: string }; secondary: { hex: string } } };
 const manifest = (JSON.parse(readFileSync(join(TEAMS, "manifest.json"), "utf8")) as { teams: Entry[] }).teams;

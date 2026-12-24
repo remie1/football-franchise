@@ -7,6 +7,7 @@ import type { FranchiseEventEnvelope } from "./events.js";
 import type { RelationshipView } from "./relationships.js";
 import type { OfficiatingCrew } from "./officials.js";
 import type { StaffMeeting } from "./meeting.js";
+import type { SeasonRecord, StorylineState } from "./storylines.js";
 import type { CallKind, Duty, DutyHolder, FranchiseMode, NewFranchise } from "./host.js";
 
 export const SAVE_FORMAT_VERSION = 1;
@@ -40,12 +41,20 @@ export interface SaveFile {
     draft?: {
       picks: DraftPick[];
       classes: DraftClass[];
+      /**
+       * ADR-086 H1 (§14): the men of classes made ahead and not yet announced (a class is made the
+       * day after the draft two years before its own, ADR-095 §4b). Their ids are in `classes`; they
+       * are not in `players` until the class is announced. Optional, so older saves still load.
+       */
+      heldProspects?: PlayerState[];
       freeAgentMoves: { player: PlayerId; from: TeamId; to: TeamId; apy: number; signedAt: CalendarStamp }[];
     };
     /**
      * ADR-095 X4: trades in progress. Open talks (ended and done ones may be dropped), agreed trades
      * waiting on a physical, and what physicals have found (leaked or not), so a save made mid-talk
-     * loads the same talk. Optional, so older saves still load; absent, no trade talk is open.
+     * loads the same talk. Optional, so older saves still load; absent, no trade talk is open. X6: the
+     * user's team's ended and done talks are kept eight weeks, with how each ended (`TradeTalk.ended`),
+     * which is how the GMs remember the user (ADR-095 §8, §9).
      */
     trades?: { talks: TradeTalk[]; physicals: PendingPhysical[]; findings: MedicalFinding[] };
     contracts: PlayerContract[];
@@ -78,10 +87,12 @@ export interface SaveFile {
       crews: OfficiatingCrew[];
       assignments: { game: GameId; crew: OfficiatingCrewId }[];
     };
-    narrativeState: unknown;
+    /** ADR-100 S1: narrative's storylines, live and ended; `null` before any (it was `unknown`, always written `null`). */
+    narrativeState: { storylines: StorylineState[] } | null;
     fashion: unknown;
   };
-  history: { seasons: unknown[]; transactions: unknown[] };
+  /** ADR-100 S2: `seasons`, every finished season's record, oldest first (it was `unknown[]`, always written empty). */
+  history: { seasons: SeasonRecord[]; transactions: unknown[] };
   /**
    * Save and load E1 (ADR-078 R1 amendment 1, 2026-10-21): what played the saved games, so carrying
    * on cannot quietly switch to other rules. Free text (e.g. a play-caller version) so contracts stay

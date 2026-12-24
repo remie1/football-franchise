@@ -7,7 +7,7 @@
  * ADR-079's absolute scale. Prospects are 21 to 23 and carry draft status "PROSPECT" (with growth on
  * and the `aging` option at `"ability"`, 20 to 25 by ADR-087 §12.5's draft-day shares, below).
  *
- * The position mix follows a roster's shape; each class's overall strength and its depth at each
+ * The position mix follows the real draft's (`CLASS_MIX`); each class's overall strength and its depth at each
  * position wobble a little from year to year. Same seed and draft year → the same class.
  *
  * Growth is ADR-087's: with `development` on, each prospect also gets his growth rate, body and
@@ -26,8 +26,9 @@ import { createRng, playerId, type DraftClass, type PlayerState, type Position, 
 import type { Measurements } from "./derive.js";
 import { drawRookieAge, ROOKIE_AGE, withDevelopment, type AgingOption } from "./development.js";
 import { gauss, measure, overallAt, rateAttributes } from "./generate.js";
-import { drawName } from "./names.js";
-import { POSITION_ORDER, ROSTER_SHAPE, ROSTER_SIZE } from "./shape.js";
+import { drawNameFirst } from "./names.js";
+import { rollSheet } from "./personality.js";
+import { POSITION_ORDER } from "./shape.js";
 
 /** Prospects in a class. */
 export const DRAFT_CLASS_SIZE = 900;
@@ -78,11 +79,29 @@ export interface GeneratedDraftClass {
   readonly overall: Readonly<Record<string, number>>;
 }
 
-/** Positions in proportion to a 53-man roster. */
+/**
+ * A class's positions, per 1,000 prospects (ADR-086 §15). The groups follow the real draft: all 3,581
+ * picks of 2011-2024 (COUNTED from nflverse-data `draft_picks.csv`), the table's LB, ILB and OLB picks
+ * split into pass rushers and off-ball men by career sacks a game (above 0.26 a pass rusher, CHOSEN;
+ * under 16 games, by the label): QB 4.5%, RB 8.8, WR 12.5, TE 5.4, OL 17.0, EDGE 9.7, IDL 9.2, LB 10.4,
+ * DB 20.6. Within a group, positions share by the roster shape. Kickers, punters and snappers keep the
+ * roster shape's 3 in 53, most of them undrafted (the real draft takes 1.8%). Before this a class
+ * followed the roster shape, which carried a third more pass rushers and about half the inside
+ * linebackers of a real draft.
+ */
+export const CLASS_MIX: Readonly<Record<Position, number>> = {
+  QB: 43, RB: 64, FB: 21, WR: 120, TE: 52,
+  LT: 36, LG: 36, C: 36, RG: 36, RT: 18,
+  DE: 53, DT: 71, NT: 18, OLB: 40, MLB: 67, ILB: 33,
+  CB: 119, FS: 40, SS: 40, K: 19, P: 19, LS: 19,
+};
+const CLASS_MIX_TOTAL = Object.values(CLASS_MIX).reduce((a, b) => a + b, 0);
+
+/** A prospect's position, in the class mix. */
 function drawPosition(rng: Rng): Position {
-  let x = rng.next() * ROSTER_SIZE;
+  let x = rng.next() * CLASS_MIX_TOTAL;
   for (const p of POSITION_ORDER) {
-    x -= ROSTER_SHAPE[p];
+    x -= CLASS_MIX[p];
     if (x < 0) return p;
   }
   return POSITION_ORDER[POSITION_ORDER.length - 1]!;
@@ -113,7 +132,8 @@ export function generateDraftClass(input: GenerateDraftClassInput): GeneratedDra
     const id = playerId(`d:${input.draft}:${String(i).padStart(4, "0")}`);
     combine[String(id)] = m;
     overall[String(id)] = overallAt(position, ratings);
-    const displayName = drawName(rng, used);
+    // ADR-086 §14: a clash with a name in use is re-drawn on its own fork, so no later draw moves.
+    const displayName = drawNameFirst(rng, root.fork(`name/${String(id)}`), used);
     // Today's age draw, made on either path in its place in his stream (thrown away under "ability").
     const drawnAge = 21 + rng.int(0, 2);
     const age = ability ? drawRookieAge(root.fork(`development/${String(id)}`).fork("age"), talentZ, ROOKIE_AGE) : drawnAge;
@@ -129,8 +149,8 @@ export function generateDraftClass(input: GenerateDraftClassInput): GeneratedDra
       },
       attributes: { kind: "true", values: ratings, traits: new Set<string>() },
       condition: { stamina: 100, morale: 0 },
-      // ADR-079 Q7: no personality yet.
-      personality: { needs: {}, type: "quiet" },
+      // ADR-102 §4.1: his needs and type, on the sheet fork of his stream (`personality.ts`).
+      personality: rollSheet(rng),
     };
     players.push(input.development
       ? withDevelopment(prospect, root.fork(`development/${String(id)}`), {

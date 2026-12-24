@@ -59,6 +59,41 @@ export const STANDIN_FILE_FORMAT = "ff-standin-league/1";
 export const KNOWN_STARTING_DEVELOPMENT = ["standin-development/1", "standin-development/2", "standin-development/3"] as const;
 
 /**
+ * The personality records `forSwitches` knows how to read (ADR-102 §4.2, step 2: the file's
+ * `league.provenance.personality.version`, attributes' `PERSONALITY_RECORD_VERSION`, copied, since calibration
+ * may not import it). A file with any other version is refused: leans this loader does not know would reach a
+ * switched-off run. `/1` keeps, for each man `standin-personality` leaned for temper, the volatility he was
+ * rolled (`leans[id].volatility.before`), which a run with personality off plays.
+ */
+export const KNOWN_PERSONALITY_RECORDS = ["standin-personality/1"] as const;
+
+/** The part of `league.provenance.personality` this loader reads. */
+interface PersonalityRecordLike {
+  readonly version?: unknown;
+  readonly leans?: Readonly<Record<string, { readonly volatility?: { readonly before?: unknown } }>>;
+}
+
+const personalityRecordOf = (file: { readonly league: RatedLeague }): PersonalityRecordLike | undefined =>
+  (file.league.provenance as { personality?: PersonalityRecordLike } | null | undefined)?.personality;
+
+/**
+ * Each man's volatility before `standin-personality`'s temper lean (ADR-102 §4.2), by stand-in id: only the
+ * leaned men. Empty for a file the step never ran on.
+ */
+export function rolledVolatility(file: { readonly league: RatedLeague }): ReadonlyMap<string, number> {
+  const out = new Map<string, number>();
+  for (const [id, lean] of Object.entries(personalityRecordOf(file)?.leans ?? {})) {
+    const before = lean.volatility?.before;
+    if (before === undefined) continue;
+    if (typeof before !== "number" || !Number.isInteger(before) || before < 0 || before > 99) {
+      throw new Error(`the stand-in league file's personality record holds a volatility that is no rating for ${id}`);
+    }
+    out.set(id, before);
+  }
+  return out;
+}
+
+/**
  * The 17 kinds a P8 record may carry (attributes' `REAL_INJURY_KINDS`, copied, since calibration may not
  * import it; pinned against the shared fixture's `kinds` in `injurySpellRules.test.ts`): `real:` and each of
  * `injuries/classify.ts`'s body-part classes, "/" written "-".
@@ -119,6 +154,13 @@ export interface StandInSwitches {
    * spot (`"spot"`). AB7: only `"spot"` with injuries on keeps each man's past injuries (P8).
    */
   readonly injuryRisk?: "group" | "spot";
+  /**
+   * ADR-102 (step 2): the players' personality. Off (absent: the default), each man `standin-personality`
+   * leaned for temper plays with the volatility he was rolled (`rolledVolatility`), so the run is today's; his
+   * sheet and his three personality ratings ride along, read by nothing while franchise's own switch is off.
+   * On, he plays as the file has him: the season command's `--personality` (ADR-102 step 3) turns it on.
+   */
+  readonly personality?: boolean;
 }
 
 /**
@@ -133,6 +175,12 @@ export function readStandInFile(text: string): StandInFile {
     throw new Error(`the stand-in league file's starting development is "${version}": forSwitches does not know these records ` +
       `(it knows ${KNOWN_STARTING_DEVELOPMENT.join(", ")}); teach it what they add before playing this file`);
   }
+  const record = personalityRecordOf(file);
+  if (record !== undefined && !(KNOWN_PERSONALITY_RECORDS as readonly unknown[]).includes(record.version)) {
+    throw new Error(`the stand-in league file's personality record is ${typeof record.version === "string" ? `"${record.version}"` : "of no known version"}: ` +
+      `forSwitches does not know its leans (it knows ${KNOWN_PERSONALITY_RECORDS.join(", ")}); teach it what they add before playing this file`);
+  }
+  rolledVolatility(file);
   const officiating = file.officiating === undefined ? undefined : readOfficials(file.officiating, file.season);
   const players: PlayerState[] = file.league.players.map((p) => ({
     ...p,
@@ -270,10 +318,14 @@ export const readsPastInjuries = (switches: StandInSwitches | undefined): boolea
  * Development off takes off his whole growth record (his fade shifts with it); development on at the
  * default `aging` takes off only his fade shifts, which nothing but the ability path reads. Injuries off
  * take off his copied injury and his past injuries (P8) together; injuries on keep the past injuries only
- * on the spot path.
+ * on the spot path. Personality off gives him back the volatility he was rolled (`rolled`, from
+ * `rolledVolatility`) when `standin-personality` leaned it (ADR-102 §4.2).
  */
-export function forSwitches(p: PlayerState, switches: StandInSwitches | undefined): PlayerState {
+export function forSwitches(p: PlayerState, switches: StandInSwitches | undefined, rolled?: number): PlayerState {
   let out = p;
+  if (switches?.personality !== true && rolled !== undefined && out.attributes.values["volatility"] !== rolled) {
+    out = { ...out, attributes: { ...out.attributes, values: { ...out.attributes.values, volatility: rolled } } };
+  }
   if (switches?.development !== true) {
     const { development: _d, ...attributes } = out.attributes;
     const { patience: _p, ...personality } = out.personality;
@@ -503,7 +555,8 @@ export function buildStandInLeague(base: League, file: StandInFile, switches?: S
       ...(practiceSquad ? { practiceSquad } : {}), ...(reserve && reserve.length > 0 ? { reserve } : {}),
     };
   });
-  const players = file.league.players.map((p) => forSwitches(p, switches));
+  const rolled = switches?.personality === true ? undefined : rolledVolatility(file);
+  const players = file.league.players.map((p) => forSwitches(p, switches, rolled?.get(String(p.bio.id))));
   if (switches?.development === true) assertGrowthRecords(players, switches.aging);
   if (readsPastInjuries(switches)) assertInjuryHistory(players, file.season);
   const rated = makeProvenancedLeague(

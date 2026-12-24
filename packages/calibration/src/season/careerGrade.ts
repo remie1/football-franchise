@@ -478,6 +478,11 @@ export interface GradeInput {
      * by the listed position's group).
      */
     readonly aging?: string;
+    /**
+     * The cap check's money and market options' name (`moneyFlags.ts` `moneyLabel`; `money` for the AB9
+     * tuning's set, `--money-rules`) the rows were played under, read from their records; absent at the defaults.
+     */
+    readonly money?: string;
     /** A smoke run: windows clipped to the seasons there are; never a graded report. */
     readonly smoke?: boolean;
   };
@@ -1879,6 +1884,9 @@ export function renderGradeMarkdown(grade: CareerGrade): string {
       parts.includes("spot") ? "injury risk followed the depth-chart spot, with the measured age factor (§12.3.1-12.3.2)" : "",
     ].filter(Boolean);
     say(`**Aging:** ${rules.join("; ")} (ADR-087 §12), under \`${m.aging}\`, as the rows' records name it.`);
+  }
+  if (m.money !== undefined) {
+    say(`**Money and market:** the cap check's options \`${m.money}\`${m.money.split("-")[0] === "money" ? " (the AB9 tuning's set, `--money-rules`)" : ""} (ADR-085), as the rows' records name them.`);
   }
   say(`Grade seeds: ${grade.seeds.graded.length} of ${grade.seeds.asked.length} in` +
     `${grade.seeds.missing.length > 0 ? ` (missing: ${grade.seeds.missing.join(", ")})` : ""}. ` +

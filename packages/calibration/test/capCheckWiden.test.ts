@@ -5,7 +5,8 @@
  * sweep.
  *
  * Switched off, `runSeason` is handed exactly today's setup (a copy of the walk's setup as it was
- * before the widening is kept below to compare with). Switched on, a walk stopped in the second week
+ * before the widening is kept below to compare with), and since ADR-086 §16 the lineup rule for the
+ * side check, which acts only for a team that cannot field a side. Switched on, a walk stopped in the second week
  * of the 2026 regular season gives the same event stream on two runs, the same with a reader watching
  * every day as without one, and the same as a walk with no day watcher at all.
  *
@@ -114,8 +115,11 @@ describe("the cap check's walk, switched off: runSeason is handed today's setup"
     const todayClass = generateDraftClass({ seed: SEED, draft: 2027, usedNames: new Set(["A B"]) });
     for (const players of [undefined, {}, { development: false, injuries: false }]) {
       const input = firstSeasonInput(players === undefined ? {} : { players });
-      // Nothing new is handed over: no players' steps, no coaches' or meeting's steps, no day steps, no event watcher.
-      expect(Object.keys(input).sort()).toEqual(["draft", "league", "leagueYear", "people", "resolve", "season", "seed", "through"]);
+      // Nothing new is handed over but the lineup rule (ADR-086 §16: the side check, which acts only for a
+      // team that cannot field a side): no other players' steps, no coaches' or meeting's steps, no day
+      // steps, no event watcher.
+      expect(Object.keys(input).sort()).toEqual(["draft", "league", "leagueYear", "people", "players", "resolve", "season", "seed", "through"]);
+      expect(Object.keys(input.players!)).toEqual(["unfilled"]);
       expect(input.people!.coaching).toBeUndefined();
       const { league, season, seed, people, through } = input;
       expect(json({ league, season, seed, people, through })).toBe(json(today.data));

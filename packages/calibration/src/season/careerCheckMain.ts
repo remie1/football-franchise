@@ -5,7 +5,12 @@
  *   `[--no-healing-by-age] [--per-contact <n>]` (AB6: the spot path's tuning switches, AB9-T6 and T5; they join the rules' label)
  *   `[--durability-per-point <x>]` (the AB9 refit's step S3: the durability slope, the level held; it joins the rules' label too)
  *   `[--keep-injury-record]` (the AB9 refit's injury record, O and E by season, kept in the walk's memory; it joins the rules' label too)
- *   `[--retirement unsigned|choice] [--free-agents-retire] [--let-go-stop] [--hurt-retire] [--ability-rules]`
+ *   `[--retirement unsigned|choice] [--free-agents-retire] [--let-go-stop] [--hurt-retire] [--deal-rates] [--ability-rules]`
+ *   and with the cap check's money and market flags, by the cap check's names (`moneyFlags.ts`):
+ *   `[--money-rules] [--market-prices calendar|offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons]`
+ *   `[--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price]`
+ *   `[--camp-read] [--futures-at-season-end] [--no-trades] [--no-classes-ahead] [--seat-future wide|view] [--seat-cost] [--market-pick-seats]`
+ *   `[--gm-durability truth|record]` (`--money-rules` is the whole set the AB9 tuning graded with the aging redesign)
  *
  * ADR-087 §9, row D5b: the 20-season check. Plays ONE seed of the stand-in league with growth and
  * injuries switched on (the cap check's walk, `careerCheckRun.ts`) and keeps its rows under
@@ -48,6 +53,14 @@
  * retire by their own choice at three moments a year, §12.4) travels the same way too (`choice`,
  * `ability-spot-choice`), on every arm. `--ability-rules` sets all three.
  *
+ * Money (`moneyFlags.ts`): the cap check's money and market options travel the same way, by their own
+ * name (`moneyLabel`; `money` for `--money-rules`): they join the fingerprint only when not the default,
+ * a seed's record and checkpoint name them, a resumed seed plays under its checkpoint's, and `--grade`
+ * with them grades that folder and writes `career-check-pass<N>-<aging name>-<money name>`. Injured
+ * reserve, the medical read and the GMs' durability read are refused on the `development` arm (no
+ * injuries). `--gm-durability record` (in `--money-rules`) keeps each man's injury record, so it adds
+ * `--keep-injury-record` to the aging options (`withInjuryRecord`), and the rules' name says so.
+ *
  * Paths given on the command line are read from the folder the command was typed in.
  */
 import { createHash } from "node:crypto";
@@ -58,12 +71,13 @@ import { DEFAULT_CALLER_VERSION } from "../caller/anticipate.js";
 import type { CapCheckInput } from "./capCheck.js";
 import type { CareerCheckRows } from "./careerCheck.js";
 import {
-  CAREER_ENGINE_RULES, CAREER_SEED_SETS, CareerRecordVersionError, careerFingerprint, gradedAging, isCareerArm, listCareerBuilds, readCareerRecords, runCareerSeed, seedOf,
+  CAREER_ENGINE_RULES, CAREER_SEED_SETS, CareerRecordVersionError, careerFingerprint, gradedAging, gradedMoney, isCareerArm, listCareerBuilds, readCareerRecords, runCareerSeed, seedOf,
   type CareerArm, type CareerSeedRecord,
 } from "./careerCheckRun.js";
 import { gradeCareerCheck, gradedLeague, renderGradeJson, renderGradeMarkdown, type GradeWindows } from "./careerGrade.js";
 import { readStandInFile } from "./standInLeague.js";
 import { agingLabel, assertRulesAct, readAgingFlag, settleAging, type AgingFlags, type AgingSwitches } from "./agingFlags.js";
+import { assertMoneyActs, moneyLabel, readMoneyFlag, settleMoney, withInjuryRecord, withTradesOn, type MoneyFlags, type MoneySwitches } from "./moneyFlags.js";
 
 interface Args {
   readonly league: string;
@@ -82,6 +96,10 @@ interface Args {
   readonly aging: AgingSwitches;
   /** Some aging flag was typed (a `--build` grade with none takes the rows' own options). */
   readonly agingTyped: boolean;
+  /** The money and market options, settled (`moneyFlags.ts`); `{}` at the defaults. */
+  readonly money: MoneySwitches;
+  /** Some money flag was typed (a `--build` grade with none takes the rows' own options). */
+  readonly moneyTyped: boolean;
 }
 
 function parse(argv: readonly string[]): Args {
@@ -89,6 +107,7 @@ function parse(argv: readonly string[]): Args {
   let arm = "both", seasons = 20, grade = false, pass: number | undefined, out: string | undefined, report: string | undefined, smoke = false;
   let seeds: string[] | undefined, coachSeeds: string[] | undefined, build: string | undefined;
   const agingFlags: AgingFlags = {};
+  const moneyFlags: MoneyFlags = {};
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     const next = (): string => {
@@ -98,6 +117,7 @@ function parse(argv: readonly string[]): Args {
     };
     if (arg === "--") continue;
     else if (readAgingFlag(arg, next, agingFlags)) continue;
+    else if (readMoneyFlag(arg, next, moneyFlags)) continue;
     else if (arg === "--league") league = next();
     else if (arg === "--seed") seed = next();
     else if (arg === "--seed-set") set = next();
@@ -117,7 +137,11 @@ function parse(argv: readonly string[]): Args {
   if (league === undefined) throw new SyntaxError("--league <file> is required (the stand-in league)");
   if (!Number.isInteger(seasons) || seasons < 1) throw new SyntaxError("--seasons must be a whole number, 1 or more");
   if (!isCareerArm(arm)) throw new SyntaxError(`unknown arm ${arm}: both, development, incumbent or form`);
-  const aging = settleAging(agingFlags);
+  // The trade market and the early classes play unless typed off (`withTradesOn`; ADR-095 §10 step 7).
+  const money = settleMoney(withTradesOn(moneyFlags));
+  const moneyTyped = Object.keys(moneyFlags).length > 0;
+  // The GMs' durability read from the record keeps each man's record, so the aging options name it too.
+  const aging = settleAging(withInjuryRecord(agingFlags, money));
   const agingTyped = Object.keys(agingFlags).length > 0;
   if (grade) {
     if (pass !== 1 && pass !== 2) throw new SyntaxError("--grade needs --pass 1 or --pass 2");
@@ -125,7 +149,7 @@ function parse(argv: readonly string[]): Args {
     if (build !== undefined && !/^[0-9a-f]{16}$/.test(build)) throw new SyntaxError("--build names a build's fingerprint: 16 hex digits");
     return {
       league, seasons, grade, pass, arm, smoke, ...(seeds ? { seeds } : {}), ...(coachSeeds ? { coachSeeds } : {}), ...(report ? { report } : {}),
-      ...(build ? { build } : {}), aging, agingTyped,
+      ...(build ? { build } : {}), aging, agingTyped, money, moneyTyped,
     };
   }
   if (build !== undefined) throw new SyntaxError("--build is for --grade");
@@ -136,9 +160,11 @@ function parse(argv: readonly string[]): Args {
     seed = seedOf(set, index);
   }
   if (seed === undefined) throw new SyntaxError("give --seed <seed>, or --seed-set tune|grade --index <n>");
-  // AB5: options the arm would not play are refused here, as the walk refuses them (`armInput`).
+  // AB5: options the arm would not play are refused here, as the walk refuses them (`armInput`); the
+  // money options first, so the GMs' record read on an arm with no injuries is refused by its own flag.
+  assertMoneyActs(money, { injuries: arm !== "development" }, `the ${arm} arm`);
   assertRulesAct(aging, { development: true, injuries: arm !== "development" }, `the ${arm} arm`);
-  return { league, seasons, grade, arm, seed, smoke, ...(out ? { out } : {}), aging, agingTyped };
+  return { league, seasons, grade, arm, seed, smoke, ...(out ? { out } : {}), aging, agingTyped, money, moneyTyped };
 }
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -153,10 +179,13 @@ const leaguePath = (() => { const rel = relative(repoRoot, leagueFull); return r
 const league = { path: leaguePath, sha256: leagueSha };
 const callerVersion = DEFAULT_CALLER_VERSION;
 const agingName = agingLabel(args.aging);
+const moneyName = moneyLabel(args.money);
 const treeFingerprint = careerFingerprint({
   repoRoot, leagueSha256: leagueSha, engineRules: CAREER_ENGINE_RULES, callerVersion, ...(agingName === undefined ? {} : { aging: args.aging }),
+  ...(moneyName === undefined ? {} : { money: args.money }),
 }).fingerprint;
 if (agingName !== undefined) console.log(`career-check: new rules ${agingName} (ADR-087 §12)`);
+if (moneyName !== undefined) console.log(`career-check: money and market options ${moneyName} (ADR-085)`);
 const cacheRoot = join(root, "data-cache", "career-check");
 const cacheOf = (fingerprint: string) => join(cacheRoot, fingerprint);
 
@@ -169,6 +198,7 @@ if (!args.grade) {
   const { record, from } = runCareerSeed({
     file, league, seed: args.seed!, arm: args.arm, seasons: args.seasons, cacheDir, fingerprint,
     ...(agingName === undefined ? {} : { aging: args.aging }),
+    ...(moneyName === undefined ? {} : { money: args.money }),
     onSeason: (season, seconds) => console.log(`  season ${season} done (${seconds.toFixed(0)} s)`),
   });
   const wall = (Date.now() - started) / 1000;
@@ -216,6 +246,9 @@ if (!args.grade) {
   const graded = gradedAging(read, args.build !== undefined && !args.agingTyped ? undefined : args.aging);
   const gradedName = agingLabel(graded);
   if (gradedName !== undefined) console.log(`career-check: the rows were played under the new rules ${gradedName} (ADR-087 §12)`);
+  // The money options the rows were played under, the same way.
+  const gradedMoneyName = moneyLabel(gradedMoney(read, args.build !== undefined && !args.moneyTyped ? undefined : args.money));
+  if (gradedMoneyName !== undefined) console.log(`career-check: the rows were played under the money and market options ${gradedMoneyName} (ADR-085)`);
   // The league the rows were played on, from their records, not the file on disk now (a --build grade of older rows).
   const played = gradedLeague(read, league);
   if (played.treeLeague !== undefined) {
@@ -235,11 +268,12 @@ if (!args.grade) {
     ...(windows ? { windows } : {}),
     meta: {
       seasons: args.seasons, league: played.league, ...(played.treeLeague ? { treeLeague: played.treeLeague } : {}), fingerprints,
-      engineRules: CAREER_ENGINE_RULES, callerVersion, ...(gradedName === undefined ? {} : { aging: gradedName }), ...(args.smoke ? { smoke: true } : {}),
+      engineRules: CAREER_ENGINE_RULES, callerVersion, ...(gradedName === undefined ? {} : { aging: gradedName }),
+      ...(gradedMoneyName === undefined ? {} : { money: gradedMoneyName }), ...(args.smoke ? { smoke: true } : {}),
     },
   });
   const base = args.report !== undefined ? fromCaller(args.report)
-    : join(root, "reports", `career-check-pass${args.pass}${gradedName === undefined ? "" : `-${gradedName}`}`);
+    : join(root, "reports", `career-check-pass${args.pass}${gradedName === undefined ? "" : `-${gradedName}`}${gradedMoneyName === undefined ? "" : `-${gradedMoneyName}`}`);
   mkdirSync(dirname(base), { recursive: true });
   writeFileSync(`${base}.md`, renderGradeMarkdown(grade));
   writeFileSync(`${base}.json`, renderGradeJson(grade));
@@ -251,7 +285,7 @@ if (!args.grade) {
     for (const b of builds) {
       const other = b.version !== null && !b.gradable
         ? ` (check version ${String(b.version.check)}, rows ${String(b.version.rows)}: not gradable on this build; play again on it)` : "";
-      const named = b.aging === undefined ? "" : ` [aging ${b.aging}]`;
+      const named = `${b.aging === undefined ? "" : ` [aging ${b.aging}]`}${b.money === undefined ? "" : ` [money ${b.money}]`}`;
       console.log(`  ${b.fingerprint}${b.fingerprint === treeFingerprint ? " (the tree's)" : ""}${named}: ${Object.entries(b.rows).map(([a, n]) => `${a} ${n}`).join(", ") || "none"}${other}`);
     }
   }

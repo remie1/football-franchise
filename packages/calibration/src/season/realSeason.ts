@@ -46,7 +46,7 @@
 import {
   clampRating, DEFAULT_LEAGUE_RULES, teamId,
   type CalendarStamp, type FranchiseEventEnvelope, type GameResult, type LeagueRules, type PlayerState, type SaveFile,
-  type ScheduledGame, type SeasonSchedule, type SeasonState, type StaffState, type Team, type TeamId,
+  type ScheduledGame, type SeasonRecord, type SeasonSchedule, type SeasonState, type StaffState, type Team, type TeamId,
 } from "@ff/contracts";
 import type { GameSnapshot, GameSummary, Tunables } from "@ff/engine";
 import { buildLeague, runSeason, type GameResolver, type League, type SeasonRun } from "@ff/franchise";
@@ -139,6 +139,15 @@ export interface PlayerSwitches extends AgingSwitches {
   readonly injuries?: boolean;
   /** ADR-094 §9: each computer head coach's read of his hopes moves his lineup (on by default; `false` turns it off). */
   readonly lineupHopes?: boolean;
+  /** ADR-097 step 1: the players' steps work out each team's weekly snap plan and keep it in the memory. Nothing in the game reads it. Absent or false: none. */
+  readonly snapSharing?: boolean;
+  /**
+   * ADR-102 step 3: the players' personality (franchise's `personality` steps: weekly mood, the locker room,
+   * the coaches' acceptance, and the sheets read by the carousel), with development or injuries on; the
+   * stand-ins then play the volatility `standin-personality` leaned (`StandInSwitches.personality`). Absent
+   * or false: none, and the run is as before.
+   */
+  readonly personality?: boolean;
 }
 
 /** The aging options of these switches, to hand on; empty at the defaults (so nothing new is passed). */
@@ -158,6 +167,7 @@ export function agingOf(s: PlayerSwitches | undefined): AgingSwitches {
     ...(s.freeAgentsRetire === undefined ? {} : { freeAgentsRetire: s.freeAgentsRetire }),
     ...(s.letGoStop === undefined ? {} : { letGoStop: s.letGoStop }),
     ...(s.hurtRetire === undefined ? {} : { hurtRetire: s.hurtRetire }),
+    ...(s.dealRates === undefined ? {} : { dealRates: s.dealRates }),
     ...(s.growth === undefined ? {} : { growth: s.growth }),
   };
 }
@@ -414,6 +424,11 @@ export interface RealSeasonInput {
   readonly onGame?: SeasonGameWatcher;
   /** ADR-089 step 0: passed through to every game. Measurement arms only. See `SeasonGamePassThrough`. */
   readonly game?: SeasonGamePassThrough;
+  /**
+   * ADR-100 S2: the seasons a save has recorded (its `history.seasons`). A save made after this
+   * season's champion was decided has its record, which the run sends again unchanged (`runSeason`).
+   */
+  readonly recorded?: readonly SeasonRecord[];
 }
 
 /**
@@ -455,6 +470,7 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
   }
   if (input.resume !== undefined && !switched) throw new Error("runRealSeason: carrying on a season's people needs the players' switches");
   if (input.mood && !switched) throw new Error("runRealSeason: mood needs the players' switches (--development or --injuries)");
+  if (input.players?.personality === true && !switched) throw new Error("runRealSeason: personality needs the players' switches (--development or --injuries)");
   let league: League = base;
   let rated: GeneratedLeague | StandInLeague | undefined;
   if (rosters === "generated") {
@@ -482,6 +498,7 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
     // ADR-093 step 1: crews only when asked for, so a season without them is today's run.
     ...(input.officiating ? { officiating: input.officiating } : {}),
     ...(input.onEvent ? { onEvent: input.onEvent } : {}),
+    ...(input.recorded ? { recorded: input.recorded } : {}),
   };
   if (!switched || rated === undefined) {
     const resolve = realSimResolver(league, { rules, ...caller, ...games, ...(rated === undefined ? {} : { rated }) });
@@ -519,6 +536,8 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
     },
     ...(input.resume ? { resumeEvents: input.resume.events, stepsDoneThrough: input.resume.through } : {}),
     ...(input.mood ? { mood: {} } : {}),
+    // ADR-102 step 3: the weekly mood and the locker room (and the sheets' other readers with them).
+    ...(input.players?.personality === true ? { personality: {} } : {}),
   });
   return { league, rated, run };
 }

@@ -195,3 +195,38 @@ describe("the stance in the season's walk", () => {
     expect(rest.events.map((e) => e.event)).toEqual(straight.events.map((e) => e.event));
   });
 });
+
+describe("the analytic GM's honest read (ADR-095 §3.3, trades step 7)", () => {
+  it("reads strength from the points margin so far, pulled toward even, and the games left against their opponents", async () => {
+    const { marginChance, marginsAfter, MARGIN_ODDS } = await import("../src/winNow/stance.js");
+    const so = marginsAfter(state, 8);
+    const one = so.get(String(league.teams[0]!.id))!;
+    expect(one.played).toBeGreaterThan(0);
+    expect(one.played + one.left.length).toBe(state.schedule.games.filter((g) => g.kind === "REGULAR" && (g.home === league.teams[0]!.id || g.away === league.teams[0]!.id)).length);
+    // Two teams at 4-4: the one that won big reads better than the one that lost big.
+    const record = { wins: 4, losses: 4, ties: 0 };
+    const [a, b] = [league.teams[0]!.id, league.teams[1]!.id];
+    const left = [league.teams[2]!.id, league.teams[3]!.id];
+    const table = new Map([
+      [String(a), { margin: 120, played: 8, left }], [String(b), { margin: -120, played: 8, left }],
+      [String(left[0]), { margin: 0, played: 8, left: [] }], [String(left[1]), { margin: 0, played: 8, left: [] }],
+    ]);
+    expect(marginChance(a, record, table)).toBeGreaterThan(playoffChance(record, 2));
+    expect(marginChance(b, record, table)).toBeLessThan(playoffChance(record, 2));
+    // Even margins and an even schedule read close to the record's.
+    const flat = new Map([...table].map(([k, v]) => [k, { ...v, margin: 0 }]));
+    expect(Math.abs(marginChance(a, record, flat) - playoffChance(record, 2))).toBeLessThan(0.15);
+    expect(MARGIN_ODDS.gameSd).toBeGreaterThan(MARGIN_ODDS.strengthSd);
+    expect(Number.isNaN(marginChance(a, record, new Map()))).toBe(true);
+  });
+
+  it("moves only the GM's read, by his share, and nothing without the share", () => {
+    const week = 9;
+    const plain = weeklyStance({ ...base, teams, week, at: at(week) });
+    const none = weeklyStance({ ...base, teams, week, at: at(week), marginRead: () => 0 });
+    expect([...none.reads]).toEqual([...plain.reads]);
+    const honest = weeklyStance({ ...base, teams, week, at: at(week), marginRead: () => 1 });
+    // The coaches read the record either way.
+    for (const [team, r] of honest.reads) expect(r.coachStance).toBe(plain.reads.get(team)!.coachStance);
+  });
+});

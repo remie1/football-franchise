@@ -38,3 +38,18 @@ export {
   type ColumnsOf, type CopiedPastInjuries, type InjurySnapshot, type PastInjuriesBuilt,
 } from "./injurySnapshot.js";
 export { printoutLeaks, runStandinInjuries, type HeldValues, type LeakCounts, type StandinInjuriesDeps } from "./injuriesCommand.js";
+// ADR-100 §12: the stand-in league's real past seasons, `standin-seasons`.
+export * from "./pastSeasons.js";
+export { fetchSeasonsSnapshot, runStandinSeasons, SEASONS_FILES, verifySeasonsSnapshot, type StandinSeasonsDeps } from "./seasonsCommand.js";
+// ADR-102 §4.2 (step 2): the stand-ins' personality, rolled and leaned by their public football record, `standin-personality`.
+export * from "./personalityRecord.js";
+export {
+  leanedSheet, PERSONALITY_RECORD_VERSION, runStandinPersonality, withoutStandinPersonality, withStandinPersonality,
+  type StandinLean, type StandinPersonalityDeps, type StandinPersonalityRecord,
+} from "./personalityCommand.js";
+// ADR-088 R7: the stand-ins' measured skills, from free per-player tracking, charting and play-by-play, `standin-skills`.
+export * from "./skillsRecord.js";
+export {
+  parseSkillOverrides, runStandinSkills, SKILL_OVERRIDES_FILE, SKILLS_RECORD_VERSION, withoutStandinSkills, withStandinSkills,
+  type SkillOverrides, type StandinSkillsDeps, type StandinSkillsRecord,
+} from "./skillsCommand.js";

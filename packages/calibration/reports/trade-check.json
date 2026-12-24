@@ -1,0 +1,381 @@
+{
+  "rules": "ability-curve-spot-durability0.037-injuryrecord-choice-stop-hurt+money-trades-classesahead",
+  "build": "eb6713f7e7c16063",
+  "seeds": [
+    "s7-m1",
+    "s7-m2",
+    "s7-m3",
+    "s7-m4"
+  ],
+  "seasons": 10,
+  "counts": [
+    {
+      "name": "all trades",
+      "ours": {
+        "mean": 76.925,
+        "min": 58,
+        "max": 94
+      },
+      "real": {
+        "mean": 85.3,
+        "min": 50,
+        "max": 102
+      },
+      "inRange": true
+    },
+    {
+      "name": "trades with a player",
+      "ours": {
+        "mean": 60.075,
+        "min": 44,
+        "max": 75
+      },
+      "real": {
+        "mean": 52.4,
+        "min": 24,
+        "max": 65
+      },
+      "inRange": true
+    },
+    {
+      "name": "  with a player: new league year to 19 April",
+      "ours": {
+        "mean": 15.975,
+        "min": 11,
+        "max": 25
+      },
+      "real": {
+        "mean": 13.7,
+        "min": 5,
+        "max": 19
+      },
+      "inRange": true
+    },
+    {
+      "name": "  with a player: draft week",
+      "ours": {
+        "mean": 4.1,
+        "min": 2,
+        "max": 7
+      },
+      "real": {
+        "mean": 3.4,
+        "min": 1,
+        "max": 7
+      },
+      "inRange": true
+    },
+    {
+      "name": "  with a player: May to July",
+      "ours": {
+        "mean": 2.6,
+        "min": 0,
+        "max": 7
+      },
+      "real": {
+        "mean": 2.6,
+        "min": 0,
+        "max": 5
+      },
+      "inRange": true
+    },
+    {
+      "name": "  with a player: camp to cut-down",
+      "ours": {
+        "mean": 20.85,
+        "min": 12,
+        "max": 30
+      },
+      "real": {
+        "mean": 18.8,
+        "min": 9,
+        "max": 27
+      },
+      "inRange": true
+    },
+    {
+      "name": "  with a player: the season to the deadline",
+      "ours": {
+        "mean": 16.55,
+        "min": 4,
+        "max": 22
+      },
+      "real": {
+        "mean": 13.9,
+        "min": 5,
+        "max": 20
+      },
+      "inRange": true
+    },
+    {
+      "name": "picks-only trades on draft day",
+      "ours": {
+        "mean": 16.85,
+        "min": 7,
+        "max": 25
+      },
+      "real": {
+        "mean": 32.1,
+        "min": 24,
+        "max": 41
+      },
+      "inRange": false
+    },
+    {
+      "name": "  earliest pick in round 1",
+      "ours": {
+        "mean": 6.475,
+        "min": 3,
+        "max": 13
+      },
+      "real": {
+        "mean": 5.3,
+        "min": null,
+        "max": null
+      }
+    },
+    {
+      "name": "  earliest pick in rounds 2-3",
+      "ours": {
+        "mean": 5.675,
+        "min": 1,
+        "max": 11
+      },
+      "real": {
+        "mean": 12.8,
+        "min": null,
+        "max": null
+      }
+    },
+    {
+      "name": "  earliest pick in rounds 4-7",
+      "ours": {
+        "mean": 4.7,
+        "min": 0,
+        "max": 10
+      },
+      "real": {
+        "mean": 14,
+        "min": null,
+        "max": null
+      }
+    },
+    {
+      "name": "  with a later draft's pick",
+      "ours": {
+        "mean": 2.925,
+        "min": 0,
+        "max": 7
+      },
+      "real": {
+        "mean": 7.6,
+        "min": null,
+        "max": null
+      }
+    },
+    {
+      "name": "player swaps (each side sends a man)",
+      "ours": {
+        "mean": 7.875,
+        "min": 4,
+        "max": 14
+      },
+      "real": {
+        "mean": 7.3,
+        "min": 4,
+        "max": 12
+      },
+      "inRange": true
+    },
+    {
+      "name": "one man and picks",
+      "ours": {
+        "mean": 52.2,
+        "min": 37,
+        "max": 67
+      },
+      "real": {
+        "mean": 44,
+        "min": 17,
+        "max": 54
+      },
+      "inRange": true
+    },
+    {
+      "name": "  one man for picks alone",
+      "ours": {
+        "mean": 42.875,
+        "min": 27,
+        "max": 63
+      },
+      "real": {
+        "mean": 26.4,
+        "min": 13,
+        "max": 36
+      },
+      "inRange": false
+    },
+    {
+      "name": "  picks the other way too, or with him",
+      "ours": {
+        "mean": 9.325,
+        "min": 4,
+        "max": 18
+      },
+      "real": {
+        "mean": 17.6,
+        "min": 4,
+        "max": 25
+      },
+      "inRange": true
+    },
+    {
+      "name": "first-round picks traded before the draft",
+      "ours": {
+        "mean": 10.875,
+        "min": 5,
+        "max": 20
+      },
+      "real": {
+        "mean": 10.7,
+        "min": 5,
+        "max": 16
+      },
+      "inRange": true
+    },
+    {
+      "name": "  then used on a quarterback",
+      "ours": {
+        "mean": 0.7,
+        "min": 0,
+        "max": 4
+      },
+      "real": {
+        "mean": 1.6,
+        "min": 0,
+        "max": 4
+      },
+      "inRange": true
+    }
+  ],
+  "calls": {
+    "perSeason": 182.275,
+    "voidedPerSeason": 3.9,
+    "endedPerSeason": {
+      "NO_DEAL": 101.45,
+      "VOIDED": 3.9
+    }
+  },
+  "pickDrafts": {
+    "withPlayer": {
+      "ours": [
+        0.7024678484532499,
+        0.20855057351407716,
+        0.08898157803267293
+      ],
+      "real": [
+        0.66,
+        0.296,
+        0.044
+      ]
+    },
+    "picksOnly": {
+      "ours": [
+        0.9529742765273312,
+        0.03737942122186495,
+        0.00964630225080386
+      ],
+      "real": [
+        0.917,
+        0.079,
+        0.003
+      ]
+    }
+  },
+  "prices": {
+    "oneMan": [
+      {
+        "band": "under 4% of the cap",
+        "trades": 1580,
+        "ours": 0.0059565404559379755,
+        "real": 0.0025
+      },
+      {
+        "band": "4% to 10%",
+        "trades": 125,
+        "ours": 0.015810576975119263,
+        "real": 0.01
+      },
+      {
+        "band": "10% and over",
+        "trades": 10,
+        "ours": 0.013364670829437323,
+        "real": 0.085
+      }
+    ],
+    "pickForPick": {
+      "trades": 674,
+      "ours": 0.04199929550978762,
+      "real": 0.1
+    }
+  },
+  "health": {
+    "lowestRoster": 24,
+    "overCapShare": 0.18515625,
+    "deadShare": 0.12261567199404597
+  },
+  "league": {
+    "winSd": 2.503693735120693,
+    "carryOver": 0.14992539093473053,
+    "baseline": {
+      "winSd": 2.478777087585303,
+      "carryOver": 0.035608854192911994,
+      "lowestRoster": 27,
+      "deadShare": 0.10088147269744055
+    }
+  },
+  "styles": [
+    {
+      "name": "wins a season",
+      "gap": -0.029220684108415718,
+      "se": 0.13809776119345574,
+      "seeds": 4,
+      "balanced": true
+    },
+    {
+      "name": "playoff places a season",
+      "gap": -0.016197250095933848,
+      "se": 0.019521948216890333,
+      "seeds": 4,
+      "balanced": true
+    },
+    {
+      "name": "cap used next year (share of the cap)",
+      "gap": -0.0014522779238424904,
+      "se": 0.0011712072919063915,
+      "seeds": 4,
+      "balanced": true
+    },
+    {
+      "name": "dead money next year (share of the cap)",
+      "gap": 0.002669167434378273,
+      "se": 0.0034597704812073596,
+      "seeds": 4,
+      "balanced": true
+    },
+    {
+      "name": "trade value got less given a season (pick 1 = 1)",
+      "gap": 0.01377976697946454,
+      "se": 0.010724116222438749,
+      "seeds": 4,
+      "balanced": true
+    }
+  ],
+  "stretches": {
+    "seasons": 80,
+    "analytic": 42,
+    "traditional": 38,
+    "longestAnalytic": 5,
+    "longestTraditional": 5
+  }
+}
