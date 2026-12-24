@@ -1403,6 +1403,14 @@ export function simulatePassPlayWith(
     };
     return { threat, spec };
   };
+  /**
+   * AM-24 (`pocket.places.pressure.feltStart` PACE, P29): the pace a man in his block is timed from at `t`, or `undefined`
+   * under TOP (`PlacesBook.feltSeconds` then reads his top speed, and no pile is recorded).
+   */
+  const feltPaceOf = (m: RushMatchup, t: number, from: { x: number; y: number }): number | undefined =>
+    places === undefined || pressureRules?.feltStart !== "PACE"
+      ? undefined
+      : places.paceToward(m.rusher.bio.id, pileXOf(m), t, tunables.clock.tickStepSeconds, from);
   /** The men still in their blocks this tick, each at his own place beyond his blocker's pile (rebuilt each tick; `felt` is false until pressure by distance). */
   const engagedNow = (): readonly EngagedMan[] => {
     if (places === undefined) return [];
@@ -1416,7 +1424,7 @@ export function simulatePassPlayWith(
       const feltSeconds =
         pressureRules === undefined || rules.kind !== "L" || rules.freeRun === undefined
           ? undefined
-          : places.feltSeconds(tick, place, freeRunRatingsOf(m.rusher), pressureRules.feltExtraYards);
+          : places.feltSeconds(tick, place, freeRunRatingsOf(m.rusher), pressureRules.feltExtraYards, feltPaceOf(m, tick, place));
       men.push(engagedManOf({ rusher: m.rusher.bio.id, alignment: m.alignment, side: m.side, place, qb: q, ...(feltSeconds === undefined ? {} : { feltSeconds }) }));
     }
     return men;
@@ -1612,11 +1620,13 @@ export function simulatePassPlayWith(
           : {
               seconds:
                 state === "ENGAGED"
-                  ? places.feltSeconds(t, place, freeRunRatingsOf(m.rusher), pressureRules.feltExtraYards)
+                  ? places.feltSeconds(t, place, freeRunRatingsOf(m.rusher), pressureRules.feltExtraYards, feltPaceOf(m, t, place))
                   : Math.max(0, (th?.etaTick ?? t) - t),
               registered,
             };
       rushers.push({ rusher: id, state, place, ...(felt === undefined ? {} : { felt }) });
+      // AM-24: after his felt time is read, keep this frame's pile for the next tick's pace.
+      if (state === "ENGAGED" && pressureRules?.feltStart === "PACE") places.recordPile(id, pileXOf(m), t);
     }
     const frame = buildFrame(t, q, rushers);
     log.setTick(t);
@@ -1725,7 +1735,10 @@ export function simulatePassPlayWith(
       log.qbHit(qbHitOf(t, "SHED", check.roll.rngLabel));
       const before = m.threat;
       if (before !== undefined) {
-        if (places !== undefined) heldAfterShed.add(id);
+        if (places !== undefined) {
+          heldAfterShed.add(id);
+          places.forgetPile(m.rusher.bio.id);
+        }
         const delayed = delayMan(m, before, shedDelaySecondsOf(approach, contact));
         m.threat = delayed;
         m.announcedArrival = false;
@@ -1788,7 +1801,10 @@ export function simulatePassPlayWith(
     const delay = caughtShedDelaySeconds(catcher, contact);
     const before = m.threat;
     if (delay !== undefined && before !== undefined) {
-      if (places !== undefined) heldAfterShed.add(String(m.rusher.bio.id));
+      if (places !== undefined) {
+        heldAfterShed.add(String(m.rusher.bio.id));
+        places.forgetPile(m.rusher.bio.id);
+      }
       const delayed = delayMan(m, before, delay);
       m.threat = delayed;
       m.announcedArrival = false;

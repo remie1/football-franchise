@@ -485,6 +485,13 @@ export const P28B_IN_CONTRACTS = true;
 export const P28C_IN_CONTRACTS = true;
 
 /**
+ * ADR-089 AM-24, petition P29 (doc only; `ADR-089-felt-time-p29.md`): `POCKET_PLACES.feltSeconds` and `pocket_sense` may
+ * time a man still in his block from his pile's pace. Gates `pocket.places.pressure.feltStart` PACE. FALSE until the
+ * owner's typed yes lands the text in contracts; a test passes `ContractPetitions.P29` as true to play it.
+ */
+export const P29_IN_CONTRACTS = false;
+
+/**
  * Which petitions are lifted: the constants above, or a test's own set. P6, P7 and P8 may be
  * left out, and then read as their constants (so a test that gives only P5 and P17 sees the build's
  * step-4 gate); so may step 6's P9 to P12, P20 and P21, and step 7's P13, P14, P15 and P22 to P24,
@@ -518,6 +525,8 @@ export interface ContractPetitions {
   readonly P28A?: boolean;
   readonly P28B?: boolean;
   readonly P28C?: boolean;
+  /** AM-24's felt start (false in the build until it lands); a test grants it here. */
+  readonly P29?: boolean;
 }
 
 const IN_CONTRACTS: ContractPetitions = Object.freeze({
@@ -1119,6 +1128,10 @@ const POCKET_FEEL_ID = "pocketFeel";
  * A key the object does not have is refused by name, so a misspelled optional key cannot leave its
  * part silently off (the clean-pocket block's rule, code-tests F13).
  */
+/** ADR-089 AM-24: the bounds of `pocket.places.pressure.feltExtraYards` under `feltStart` PACE (the fit's own). */
+const FELT_EXTRA_PACE_MIN = -1;
+const FELT_EXTRA_PACE_MAX = 2;
+
 function closedKeys(block: Readonly<Record<string, unknown>>, keys: readonly string[], label: string, what: string): void {
   for (const name of Object.keys(block)) {
     if (!keys.includes(name)) throw new PocketRulesError(`${label}.${name} is not a key of ${what} (${keys.join(", ")})`);
@@ -1424,8 +1437,25 @@ function checkPlaces(
       throw new PocketRulesError(`${label}.pressure without the vision cone (pocket.sight.cone): the cone is part of the owner's rule`);
     }
     if (!isObject(pressure)) throw new PocketRulesError(`${label}.pressure must be an object, got ${String(pressure)}`);
-    closedKeys(pressure, ["pressureFeltSeconds", "feltExtraYards", "inFrontYards"], `${label}.pressure`, "pressure by distance");
-    for (const key of ["pressureFeltSeconds", "feltExtraYards", "inFrontYards"] as const) positive(pressure[key], `${label}.pressure.${key}`);
+    closedKeys(pressure, ["pressureFeltSeconds", "feltExtraYards", "inFrontYards", "feltStart"], `${label}.pressure`, "pressure by distance");
+    const { feltStart } = pressure;
+    if (feltStart !== undefined && feltStart !== "TOP" && feltStart !== "PACE") {
+      throw new PocketRulesError(`${label}.pressure.feltStart must be "TOP" or "PACE" (left out is TOP), got ${String(feltStart)}`);
+    }
+    if (feltStart === "PACE") {
+      refuseUntil("pressure.feltStart PACE", "P29", at.petitions.P29 ?? P29_IN_CONTRACTS, "a man in his block timed from his pile's pace is not what the feltSeconds and pocket_sense docs say until P29");
+    }
+    for (const key of ["pressureFeltSeconds", "inFrontYards"] as const) positive(pressure[key], `${label}.pressure.${key}`);
+    if (feltStart === "PACE") {
+      // AM-24's fit bounds.
+      const extra = pressure.feltExtraYards;
+      finite(extra, `${label}.pressure.feltExtraYards`);
+      if ((extra as number) < FELT_EXTRA_PACE_MIN || (extra as number) > FELT_EXTRA_PACE_MAX) {
+        throw new PocketRulesError(`${label}.pressure.feltExtraYards under feltStart PACE must be in [${String(FELT_EXTRA_PACE_MIN)}, ${String(FELT_EXTRA_PACE_MAX)}], got ${String(extra)}`);
+      }
+    } else {
+      positive(pressure.feltExtraYards, `${label}.pressure.feltExtraYards`);
+    }
     if ((pressure.pressureFeltSeconds as number) < at.collapsingWithinSeconds) {
       throw new PocketRulesError(
         `${label}.pressure.pressureFeltSeconds (${String(pressure.pressureFeltSeconds)}) is below arrival.collapsingWithinSeconds (${String(at.collapsingWithinSeconds)}): the felt PRESSURE band would be empty`,

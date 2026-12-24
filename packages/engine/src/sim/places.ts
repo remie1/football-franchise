@@ -298,19 +298,26 @@ export class PlacesBook {
    * 2 yards farther" (MEASURED, `feltExtraYards`):
    *  - `P` is his place now (`rusherPlace`), HELD FIXED: he is imagined free from where he stands, not walking down his path;
    *  - `Q` is `qbAt`: the drop's table and the moves already made ramp in as planned, and no future move is guessed;
-   *  - the speed is his own `topSpeed`, at top speed from the start. This is CHOSEN: a standing start (his get-off, his
-   *    acceleration) would leave a blocked man's time so long that he is never COLLAPSING.
+   *  - with `v0` left out (`feltStart` TOP, AM-23's rule, reading R19): the speed is his own `topSpeed`, at top speed from the
+   *    start. This is CHOSEN: a standing start (his get-off, his acceleration) would leave a blocked man's time so long that
+   *    he is never COLLAPSING;
+   *  - with `v0` given (`feltStart` PACE, AM-24's, petition P29): the least `s` with `distanceAfter(freeRun, s, ratings, v0)`
+   *    covering the same yards, the free-run model's start by his own speed and acceleration ratings from the pace `v0`
+   *    (`paceToward`), no get-off. `extraYards` may then be 0 or below, and a man already covered reads 0.
    * The solve scans on `run.scanSeconds` from 0, bisects inside the first bracket, and rounds once. With no crossing inside the
    * solver's horizon (`maxTick + 1` from the snap) it reads the horizon's value, `horizon - tick`; that is unreachable at the
    * filed numbers (the quarterback stops at `maxDepthYards`, 12). Once he is set (no move ramping and past the depth table's
    * last point, 2.5 s) it equals `tenth((d + extra) / topSpeed)` exactly.
    */
-  feltSeconds(tick: number, place: Place, ratings: FreeRunRatings, extraYards: number): number {
-    const v = topSpeed(this.args.freeRun, ratings);
+  feltSeconds(tick: number, place: Place, ratings: FreeRunRatings, extraYards: number, v0?: number): number {
+    const c = this.args.freeRun;
+    const v = topSpeed(c, ratings);
+    const covered = v0 === undefined ? (s: number): number => v * s : (s: number): number => distanceAfter(c, s, ratings, v0);
     const gap = (s: number): number => {
       const q = this.qbAt(tick + s);
-      return v * s - (Math.hypot(q.x - place.x, q.y - place.y) + extraYards);
+      return covered(s) - (Math.hypot(q.x - place.x, q.y - place.y) + extraYards);
     };
+    if (v0 !== undefined && gap(0) >= 0) return 0;
     const step = this.args.places.run.scanSeconds;
     const horizon = this.args.maxTick + 1;
     let lo = 0;
@@ -330,6 +337,37 @@ export class PlacesBook {
       lo = hi;
     }
     return tenth(Math.max(0, horizon - tick));
+  }
+
+  /** AM-24 (PACE only): each man's pile as it was on the last frame that had him in his block, by rusher. */
+  private readonly pileSeen = new Map<string, { readonly t: number; readonly snapX: number; readonly pile: Place }>();
+  /**
+   * AM-24: records his pile's place on the frame at `t`. Kept as it was then: `addPush` adds yards after a frame, so the
+   * past cannot be read again from today's driven yards.
+   */
+  recordPile(rusher: PlayerId, snapX: number, t: number): void {
+    this.pileSeen.set(String(rusher), { t, snapX, pile: this.pilePlace(snapX, t, rusher) });
+  }
+  /** AM-24: he shed or was reset: his next tick in a block starts from no pace. */
+  forgetPile(rusher: PlayerId): void {
+    this.pileSeen.delete(String(rusher));
+  }
+  /**
+   * AM-24's `v0`: the pace a man in his block is moving at toward the quarterback at `t`, yards a second:
+   * `max(0, ((pile_t - pile_{t - tick}) . u) / tick)`, `u` the unit line from his place `from` to the quarterback. 0 with no
+   * pile recorded for him a tick ago (the snap, his first tick in a block, after a shed or a reset), with a pile at another
+   * snap x (a new pile), and for a man on the quarterback (no line).
+   */
+  paceToward(rusher: PlayerId, snapX: number, t: number, tickStepSeconds: number, from: Place): number {
+    const last = this.pileSeen.get(String(rusher));
+    if (last === undefined || last.snapX !== snapX || Math.abs(t - last.t - tickStepSeconds) > 1e-9) return 0;
+    const q = this.qbAt(t);
+    const dx = q.x - from.x;
+    const dy = q.y - from.y;
+    const d = Math.hypot(dx, dy);
+    if (d === 0) return 0;
+    const pile = this.pilePlace(snapX, t, rusher);
+    return Math.max(0, ((pile.x - last.pile.x) * dx + (pile.y - last.pile.y) * dy) / d / tickStepSeconds);
   }
 
   /** The yards a bull rush has driven each man's pile back, by rusher (D4). */

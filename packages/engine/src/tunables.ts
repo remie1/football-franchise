@@ -4015,8 +4015,17 @@ export interface PlacesRunTunables {
 export interface PlacesPressureTunables {
   /** FITTED, start CHOSEN 1.0: a man felt within this many seconds is PRESSURE. */
   readonly pressureFeltSeconds: number;
-  /** MEASURED 2: a blocked man reads like a free one this many yards farther. */
+  /**
+   * MEASURED 2 under `feltStart` TOP (positive): a blocked man reads like a free one this many yards farther. Under PACE it
+   * is fitted again (AM-24) and may be any finite number in [-1, 2]; below 0, he reads like a free man that many yards nearer.
+   */
   readonly feltExtraYards: number;
+  /**
+   * ADR-089 AM-24 (petition P29): the speed a man in his block is imagined to start from. TOP, or left out, is his top
+   * speed from the first instant (R19, AM-23's rule). PACE is his pile's movement toward the quarterback over the last tick,
+   * gaining speed as a free runner does. No start value carries the key, so every filed arm reads TOP.
+   */
+  readonly feltStart?: "TOP" | "PACE";
   /** CHOSEN 1.5: a felt man within this lateral distance of him is in front. */
   readonly inFrontYards: number;
 }
