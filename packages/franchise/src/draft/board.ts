@@ -10,7 +10,8 @@
  *   - board value: its grade above a replacement level, times what his position is worth;
  *   - need: how badly it needs the position (a weak, old or thin spot), from none to severe;
  *   - drop-off: how much worse the best player left at his position is likely to be by the team's
- *     next pick, given what the teams in between are likely to take (the public consensus).
+ *     next pick, given what the teams in between are likely to take (the public consensus, which
+ *     weighs position as the teams do, §18).
  * The highest total is the pick. All weights are CHOSEN, provenance NONE, tuned in D7.
  */
 import { createRng, type PlayerId, type PlayerState, type Position, type TeamId } from "@ff/contracts";
@@ -20,7 +21,7 @@ export type Rate = (player: PlayerState) => number;
 
 /** Board error, 1 SD in rating points: `min + span × (1 − skill/100)`. A 50 evaluator is ±4.5. */
 export const BOARD_ERROR = { min: 2, span: 5 } as const;
-/** The public's error (media boards), for the consensus the drop-off reads. */
+/** The public's error (media boards), 1 SD in rating points on the public's grade, for the consensus the drop-off reads. */
 export const CONSENSUS_ERROR = 4;
 
 /**
@@ -87,11 +88,18 @@ export function buildBoard(prospects: readonly PlayerState[], team: TeamId, skil
   return new Map(prospects.map((p) => [p.bio.id, rate(p) + boardError(team, p.bio.id, skill, seed, draft)]));
 }
 
-/** The public consensus board (media rankings), which every team expects the others to roughly follow. */
+/**
+ * The public consensus board (media rankings), which every team expects the others to roughly follow.
+ * Like real big boards it weighs position (ADR-086 §18): each man's number is his worth on the teams'
+ * own scale, `boardValue` of the public's grade (his rating plus the public's error, one draw a man
+ * from `consensus/<draft>/<id>`), so a quarterback ranks above a back the public grades the same.
+ * Its numbers are worth, not grades: only their order is read (who the others take first, the buzz's
+ * ranking, the live board's places).
+ */
 export function consensusBoard(prospects: readonly PlayerState[], rate: Rate, seed: string, draft: number): Board {
   return new Map(prospects.map((p) => {
     const rng = createRng(seed, `consensus/${draft}/${String(p.bio.id)}`);
-    return [p.bio.id, rate(p) + CONSENSUS_ERROR * normal(rng.next(), rng.next())];
+    return [p.bio.id, boardValue(rate(p) + CONSENSUS_ERROR * normal(rng.next(), rng.next()), p.bio.position)];
   }));
 }
 
@@ -164,6 +172,7 @@ function needOf(atSpot: readonly PlayerState[], starters: number, wanted: number
 
 export interface ChooseInput {
   board: Board;
+  /** The public's board (`consensusBoard`); only its order is read. */
   consensus: Board;
   available: readonly PlayerState[];
   roster: readonly PlayerState[];
