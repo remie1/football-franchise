@@ -400,7 +400,7 @@ export interface TuneFitOptions {
   readonly pkgRoot?: string;
   readonly log?: (line: string) => void;
   readonly play?: TunePlay;
-  /** Tests only: the arms' petitions (P29 granted while the flags are false). */
+  /** Tests only: the arms' petitions (a test's own set; one left out reads as its constant). */
   readonly petitions?: DistanceBuildOptions["petitions"];
   readonly thirdOf?: PlayDistanceOptions["thirdOf"];
   readonly thirds?: PlayDistanceOptions["thirds"];

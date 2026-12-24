@@ -990,11 +990,11 @@ export const P28C_IN_CONTRACTS = true;
 /**
  * ADR-089 AM-24, petition P29 (doc only), restated from the engine (`P29_IN_CONTRACTS` in `sim/pocketRules.ts`, off the barrel;
  * `distanceBuild.test.ts` reads the engine's source and fails while the two differ): `POCKET_PLACES.feltSeconds` and `pocket_sense`
- * may time a man still in his block from his pile's pace. Gates `pocket.places.pressure.feltStart` PACE. FALSE until the owner's
- * typed yes lands the text in contracts; this constant and the engine's flip together, in the same commit. A test grants it
- * through `StampPetitions.P29`.
+ * may time a man still in his block from his pile's pace. Gates `pocket.places.pressure.feltStart` PACE. TRUE since the owner's
+ * typed yes of 2026-12-24T19:16:03Z landed the text in contracts (c7c86d53); this constant and the engine's flip together, in the
+ * same push. A test withholds it through `StampPetitions.P29`.
  */
-export const P29_IN_CONTRACTS = false;
+export const P29_IN_CONTRACTS = true;
 
 /** AM-24: the bounds of `pocket.places.pressure.feltExtraYards` under `feltStart` PACE, restated from the engine (the fit's own). */
 export const FELT_EXTRA_PACE_MIN = -1;

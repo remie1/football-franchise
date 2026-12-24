@@ -1,7 +1,7 @@
 /**
  * ADR-089 step 5b, AM-24 (the tune round): the gate, the arms, the plan and parser, the fits (with a fake play on a real record), the grade,
- * and Fix 4's move reader on synthetic frames. One short real play (a flat game and the generated league's first week, V8, AM-23's tree: the
- * engine refuses PACE until P29) is shared and takes about ten seconds. Nothing under PACE is played here.
+ * and Fix 4's move reader on synthetic frames. One short real play (a flat game and the generated league's first week, V8, AM-23's tree,
+ * which carries no PACE) is shared and takes about ten seconds. Nothing under PACE is played here.
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -71,18 +71,14 @@ beforeAll(() => {
 }, 120000);
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
-/** The committed tree with P29 granted on both sides. */
+/** The committed tree with P29 true on both sides, stated so the fits and runs below do not read the flags. */
 const open = (): TuneGateState => ({ ...tuneGateState(), p29: { engine: true, mirror: true } });
 
 describe("AM-24's gate", () => {
-  it("on the committed tree waits for P29 alone, while the flags are false", () => {
-    const waits = tuneGateWaits(tuneGateState());
-    if (P29_IN_CONTRACTS) expect(waits).toEqual([]);
-    else {
-      expect(waits).toHaveLength(1);
-      expect(waits[0]).toMatch(/^\(3\) contracts edit P29, the owner's typed yes/);
-    }
-    expect(tuneGateState().p29.engine).toBe(tuneGateState().p29.mirror);
+  it("on the committed tree is open: P29 is true in the engine and in calibration's mirror", () => {
+    expect(tuneGateWaits(tuneGateState())).toEqual([]);
+    expect(P29_IN_CONTRACTS).toBe(true);
+    expect(tuneGateState().p29).toEqual({ engine: true, mirror: true });
     expect(tuneGateWaits(open())).toEqual([]);
   });
   it("waits by number on each missing condition", () => {
@@ -138,9 +134,10 @@ describe("AM-24's arms", () => {
       expect(isDistanceArmId(id), id).toBe(false);
     }
   });
-  it("leave AM-23's arms as they were (no feltStart) and are refused without P29 while the mirror is false", () => {
+  it("leave AM-23's arms as they were (no feltStart), build with no grant since P29, and are refused with P29 withheld", () => {
     expect(buildDistanceArm("V8", DISTANCE_START_DIALS).tunables.pocket.places!.pressure).not.toHaveProperty("feltStart");
-    if (!P29_IN_CONTRACTS) expect(() => buildTuneArm("T8", dials)).toThrow(/petition P29/);
+    expect(() => buildTuneArm("T8", dials)).not.toThrow();
+    expect(() => buildTuneArm("T8", dials, { petitions: { P29: false } })).toThrow(/petition P29/);
   });
   it("hold the engine's bounds on the extra yards under PACE, and TOP stays positive", () => {
     for (const extraYards of [-1, 0, 2]) expect(() => buildTuneArm("T8", { ...dials, extraYards }, { petitions: GRANT })).not.toThrow();
