@@ -185,8 +185,11 @@ export interface RunSeasonInput {
    * fit (`coaching.personality`), contract talks (`leagueYear.personality`), (step 4) the teams' character
    * reads in the draft, each GM's tolerances on his board (`draft.personality`) and the draft buzz's public
    * read (`trades.personality`), and (step 5) the presidents' patience and players' voice in their firings
-   * (`coaching.president`, which a caller may set to false to keep it off). Needs `people`. Absent: no weekly mood, the sheets read as each step's own
-   * switch says, and the run is as before.
+   * (`coaching.president`). Needs `people`. Absent: no weekly mood, the sheets read as each step's own
+   * switch says, and the run is as before. A part's own setting, when given, wins over this switch either
+   * way (ADR-102 §11, step 6: each part alone): `draft.personality`, `trades.personality` and
+   * `coaching.president` set to false keep that part off with the switch on, and set to true turn it on
+   * without the switch (the president then reads no locker room, which only the weekly step keeps).
    */
   personality?: PersonalityStepsConfig;
   /**
@@ -348,8 +351,9 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
     ? { ...draftBase, ahead: aheadView(draftBase.rate, aheadOptionsOf(draftBase)) } : draftBase;
   const playersConfig = reserve && draftConfig && playersBase
     ? { ...playersBase, rosterMoves: reserveMoves(draftConfig, draftConfig.ahead!, playersBase.unfilled) } : playersBase;
-  // ADR-102 step 4: the personality switch turns on the teams' character reads in the draft, and the buzz's.
-  const draftWith = draftConfig && input.personality ? { ...draftConfig, personality: true } : draftConfig;
+  // ADR-102 step 4: the personality switch turns on the teams' character reads in the draft, and the buzz's,
+  // unless the draft's own setting says otherwise (§11's checks of each part alone, step 6).
+  const draftWith = draftConfig && input.personality && draftConfig.personality === undefined ? { ...draftConfig, personality: true } : draftConfig;
   const steps = [
     ...(input.daySteps ?? []), ...(playersConfig ? playerSteps(playersConfig) : []),
     ...(input.meeting ? meetingSteps(input.meeting) : []),
@@ -358,14 +362,15 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
       ...input.coaching, ...(input.trades ? { honestOdds: true } : {}),
       // ADR-102 steps 3 and 5: with the personality switch, the carousel's roster fit reads the players' own
       // sheets, and each president's patience and players' voice judge his head coach and GM (unless the
-      // coaching config turns the president off by name, for the checks of each part alone, §11).
+      // coaching config sets the president by name, for the checks of each part alone, §11).
       ...(input.personality ? { personality: true, president: input.coaching.president ?? true } : {}),
     }) : []),
     ...(yearConfig ? leagueYearSteps(yearConfig) : []),
     // ADR-095 step 5c: with classes made two years early, the market grades them against the draft's own class maker.
     ...(input.trades ? tradeSteps({
       ...input.trades,
-      ...(input.personality ? { personality: true } : {}),
+      // ADR-102 step 4: the buzz's public read with the switch, unless the market's own setting says otherwise (§11).
+      ...(input.personality && input.trades.personality === undefined ? { personality: true } : {}),
       ...(!input.trades.ahead && ahead ? { ahead } : {}),
       // The players' lineup test, when the market has none of its own: no GM deals away the side he fields.
       ...(!input.trades.unfilled && playersBase?.unfilled ? { unfilled: playersBase.unfilled } : {}),

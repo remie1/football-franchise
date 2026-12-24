@@ -1,0 +1,1357 @@
+{
+  "league": "packages/attributes/leagues/standin-2026-10-23.json",
+  "build": "0480004129117b8a (ability-curve-spot-choice+trades-classesahead)",
+  "seasonsPerSeed": 20,
+  "arms": [
+    {
+      "arm": "off",
+      "seeds": [
+        "pc-a"
+      ],
+      "seasons": 15,
+      "staff": {
+        "hcHired": {
+          "mean": 6.866666666666666,
+          "se": 0.5844547044787147,
+          "n": 15
+        },
+        "gmHired": {
+          "mean": 2.2,
+          "se": 0.4898979485566356,
+          "n": 5
+        },
+        "hcFiredInSeason": {
+          "mean": 1.7333333333333334,
+          "se": 0.24816788991991207,
+          "n": 15
+        },
+        "gmFiredInSeason": {
+          "mean": 0.6,
+          "se": 0.24494897427831783,
+          "n": 5
+        },
+        "hcFiredAfter": {
+          "mean": 3.2666666666666666,
+          "se": 0.3711842908553348,
+          "n": 15
+        },
+        "gmFiredAfter": {
+          "mean": 0.4,
+          "se": 0.24494897427831783,
+          "n": 5
+        }
+      },
+      "leaks": {
+        "mean": 0,
+        "se": 0,
+        "n": 15
+      }
+    },
+    {
+      "arm": "mood",
+      "seeds": [
+        "pc-a"
+      ],
+      "seasons": 15,
+      "staff": {
+        "hcHired": {
+          "mean": 6.733333333333333,
+          "se": 0.37118429085533483,
+          "n": 15
+        },
+        "gmHired": {
+          "mean": 3,
+          "se": 0.9486832980505138,
+          "n": 5
+        },
+        "hcFiredInSeason": {
+          "mean": 1.5333333333333334,
+          "se": 0.33617833513757694,
+          "n": 15
+        },
+        "gmFiredInSeason": {
+          "mean": 0.8,
+          "se": 0.5830951894845301,
+          "n": 5
+        },
+        "hcFiredAfter": {
+          "mean": 3.466666666666667,
+          "se": 0.4349785617778757,
+          "n": 15
+        },
+        "gmFiredAfter": {
+          "mean": 0.6,
+          "se": 0.6,
+          "n": 5
+        }
+      },
+      "leaks": {
+        "mean": 0,
+        "se": 0,
+        "n": 15
+      },
+      "mood": {
+        "losing": [
+          2863,
+          13232
+        ],
+        "winning": [
+          290,
+          13110
+        ],
+        "even": [
+          0,
+          0
+        ],
+        "percentiles": {
+          "p1": -95,
+          "p5": -65,
+          "p50": 5,
+          "p95": 75,
+          "p99": 95
+        },
+        "pinnedShare": 0.01776630476045858
+      },
+      "rooms": {
+        "lostPerSeason": {
+          "mean": 2.4,
+          "se": 0.3754362541795624,
+          "n": 15
+        },
+        "uneasyPerSeason": {
+          "mean": 13.2,
+          "se": 0.7508725083591248,
+          "n": 15
+        },
+        "lost": [
+          {
+            "seed": "pc-a",
+            "season": 2026,
+            "team": "T03",
+            "week": 11,
+            "record": [
+              2,
+              8
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 3,
+            "soured": 2,
+            "weeksLost": 8
+          },
+          {
+            "seed": "pc-a",
+            "season": 2026,
+            "team": "T23",
+            "week": 18,
+            "record": [
+              6,
+              11
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 3,
+            "soured": 2,
+            "weeksLost": 1
+          },
+          {
+            "seed": "pc-a",
+            "season": 2027,
+            "team": "T06",
+            "week": 13,
+            "record": [
+              4,
+              8
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 5,
+            "soured": 4,
+            "weeksLost": 1
+          },
+          {
+            "seed": "pc-a",
+            "season": 2027,
+            "team": "T10",
+            "week": 14,
+            "record": [
+              5,
+              8
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 3,
+            "soured": 2,
+            "weeksLost": 5
+          },
+          {
+            "seed": "pc-a",
+            "season": 2027,
+            "team": "T11",
+            "week": 16,
+            "record": [
+              6,
+              9
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 2,
+            "soured": 1,
+            "weeksLost": 3
+          },
+          {
+            "seed": "pc-a",
+            "season": 2027,
+            "team": "T15",
+            "week": 11,
+            "record": [
+              2,
+              9
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 7,
+            "soured": 5,
+            "weeksLost": 8
+          },
+          {
+            "seed": "pc-a",
+            "season": 2027,
+            "team": "T16",
+            "week": 12,
+            "record": [
+              3,
+              8
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 3,
+            "soured": 3,
+            "weeksLost": 7
+          },
+          {
+            "seed": "pc-a",
+            "season": 2027,
+            "team": "T23",
+            "week": 13,
+            "record": [
+              3,
+              9
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 6,
+            "soured": 4,
+            "weeksLost": 6
+          },
+          {
+            "seed": "pc-a",
+            "season": 2028,
+            "team": "T01",
+            "week": 10,
+            "record": [
+              1,
+              9
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 5,
+            "soured": 2,
+            "weeksLost": 2
+          },
+          {
+            "seed": "pc-a",
+            "season": 2028,
+            "team": "T07",
+            "week": 11,
+            "record": [
+              3,
+              7
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 6,
+            "soured": 4,
+            "weeksLost": 8
+          },
+          {
+            "seed": "pc-a",
+            "season": 2028,
+            "team": "T25",
+            "week": 14,
+            "record": [
+              2,
+              11
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 4,
+            "soured": 3,
+            "weeksLost": 5
+          },
+          {
+            "seed": "pc-a",
+            "season": 2028,
+            "team": "T28",
+            "week": 16,
+            "record": [
+              5,
+              10
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 8,
+            "soured": 6,
+            "weeksLost": 3
+          },
+          {
+            "seed": "pc-a",
+            "season": 2029,
+            "team": "T01",
+            "week": 16,
+            "record": [
+              4,
+              11
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 5,
+            "soured": 1,
+            "weeksLost": 3
+          },
+          {
+            "seed": "pc-a",
+            "season": 2029,
+            "team": "T06",
+            "week": 15,
+            "record": [
+              4,
+              10
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 10,
+            "soured": 10,
+            "weeksLost": 4
+          },
+          {
+            "seed": "pc-a",
+            "season": 2029,
+            "team": "T07",
+            "week": 12,
+            "record": [
+              3,
+              8
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 9,
+            "soured": 6,
+            "weeksLost": 7
+          },
+          {
+            "seed": "pc-a",
+            "season": 2029,
+            "team": "T13",
+            "week": 8,
+            "record": [
+              1,
+              6
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 4,
+            "soured": 4,
+            "weeksLost": 2
+          },
+          {
+            "seed": "pc-a",
+            "season": 2030,
+            "team": "T06",
+            "week": 5,
+            "record": [
+              1,
+              4
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 6,
+            "soured": 5,
+            "weeksLost": 2
+          },
+          {
+            "seed": "pc-a",
+            "season": 2030,
+            "team": "T24",
+            "week": 10,
+            "record": [
+              2,
+              8
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 3,
+            "soured": 3,
+            "weeksLost": 9
+          },
+          {
+            "seed": "pc-a",
+            "season": 2031,
+            "team": "T24",
+            "week": 5,
+            "record": [
+              0,
+              5
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 2,
+            "soured": 2,
+            "weeksLost": 14
+          },
+          {
+            "seed": "pc-a",
+            "season": 2031,
+            "team": "T26",
+            "week": 12,
+            "record": [
+              4,
+              7
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 5,
+            "soured": 5,
+            "weeksLost": 7
+          },
+          {
+            "seed": "pc-a",
+            "season": 2032,
+            "team": "T19",
+            "week": 11,
+            "record": [
+              3,
+              7
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 7,
+            "soured": 5,
+            "weeksLost": 8
+          },
+          {
+            "seed": "pc-a",
+            "season": 2032,
+            "team": "T20",
+            "week": 15,
+            "record": [
+              4,
+              10
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 7,
+            "soured": 4,
+            "weeksLost": 4
+          },
+          {
+            "seed": "pc-a",
+            "season": 2032,
+            "team": "T24",
+            "week": 14,
+            "record": [
+              3,
+              10
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 7,
+            "soured": 3,
+            "weeksLost": 5
+          },
+          {
+            "seed": "pc-a",
+            "season": 2033,
+            "team": "T14",
+            "week": 14,
+            "record": [
+              2,
+              11
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 7,
+            "soured": 6,
+            "weeksLost": 5
+          },
+          {
+            "seed": "pc-a",
+            "season": 2033,
+            "team": "T21",
+            "week": 15,
+            "record": [
+              5,
+              9
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 7,
+            "soured": 6,
+            "weeksLost": 4
+          },
+          {
+            "seed": "pc-a",
+            "season": 2035,
+            "team": "T11",
+            "week": 17,
+            "record": [
+              5,
+              11
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 7,
+            "soured": 6,
+            "weeksLost": 1
+          },
+          {
+            "seed": "pc-a",
+            "season": 2035,
+            "team": "T17",
+            "week": 6,
+            "record": [
+              0,
+              5
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 7,
+            "soured": 7,
+            "weeksLost": 2
+          },
+          {
+            "seed": "pc-a",
+            "season": 2036,
+            "team": "T26",
+            "week": 9,
+            "record": [
+              1,
+              7
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 6,
+            "soured": 6,
+            "weeksLost": 10
+          },
+          {
+            "seed": "pc-a",
+            "season": 2037,
+            "team": "T08",
+            "week": 13,
+            "record": [
+              2,
+              10
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 4,
+            "soured": 3,
+            "weeksLost": 6
+          },
+          {
+            "seed": "pc-a",
+            "season": 2037,
+            "team": "T32",
+            "week": 8,
+            "record": [
+              0,
+              8
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 5,
+            "soured": 3,
+            "weeksLost": 11
+          },
+          {
+            "seed": "pc-a",
+            "season": 2038,
+            "team": "T11",
+            "week": 8,
+            "record": [
+              0,
+              7
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 7,
+            "soured": 6,
+            "weeksLost": 11
+          },
+          {
+            "seed": "pc-a",
+            "season": 2038,
+            "team": "T16",
+            "week": 17,
+            "record": [
+              5,
+              11
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 10,
+            "soured": 7,
+            "weeksLost": 1
+          },
+          {
+            "seed": "pc-a",
+            "season": 2038,
+            "team": "T19",
+            "week": 15,
+            "record": [
+              4,
+              10
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 4,
+            "soured": 2,
+            "weeksLost": 4
+          },
+          {
+            "seed": "pc-a",
+            "season": 2039,
+            "team": "T09",
+            "week": 11,
+            "record": [
+              0,
+              11
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 6,
+            "soured": 6,
+            "weeksLost": 8
+          },
+          {
+            "seed": "pc-a",
+            "season": 2039,
+            "team": "T29",
+            "week": 17,
+            "record": [
+              2,
+              14
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 3,
+            "soured": 2,
+            "weeksLost": 2
+          },
+          {
+            "seed": "pc-a",
+            "season": 2040,
+            "team": "T31",
+            "week": 16,
+            "record": [
+              6,
+              9
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 6,
+            "soured": 6,
+            "weeksLost": 1
+          }
+        ],
+        "worstShareOfLosing": 0.3157894736842105,
+        "seasonsPastQuarter": 2,
+        "longestAtEnd": 0,
+        "stayedAtEnd": 0,
+        "lowest": -73.6,
+        "highest": 75.3
+      }
+    },
+    {
+      "arm": "draft",
+      "seeds": [
+        "pc-a"
+      ],
+      "seasons": 13,
+      "staff": {
+        "hcHired": {
+          "mean": 7,
+          "se": 0.792593923901217,
+          "n": 13
+        },
+        "gmHired": {
+          "mean": 1.6666666666666667,
+          "se": 0.3333333333333333,
+          "n": 3
+        },
+        "hcFiredInSeason": {
+          "mean": 1.6923076923076923,
+          "se": 0.23709284626803756,
+          "n": 13
+        },
+        "gmFiredInSeason": {
+          "mean": 0.3333333333333333,
+          "se": 0.33333333333333337,
+          "n": 3
+        },
+        "hcFiredAfter": {
+          "mean": 3.1538461538461537,
+          "se": 0.4915458849405337,
+          "n": 13
+        },
+        "gmFiredAfter": {
+          "mean": 0.3333333333333333,
+          "se": 0.33333333333333337,
+          "n": 3
+        }
+      },
+      "leaks": {
+        "mean": 1.7692307692307692,
+        "se": 0.46895746559415075,
+        "n": 13
+      }
+    },
+    {
+      "arm": "president",
+      "seeds": [
+        "pc-a"
+      ],
+      "seasons": 15,
+      "staff": {
+        "hcHired": {
+          "mean": 7.133333333333334,
+          "se": 0.6891448577190684,
+          "n": 15
+        },
+        "gmHired": {
+          "mean": 3.4,
+          "se": 0.812403840463596,
+          "n": 5
+        },
+        "hcFiredInSeason": {
+          "mean": 1.6666666666666667,
+          "se": 0.34732538150115183,
+          "n": 15
+        },
+        "gmFiredInSeason": {
+          "mean": 1.2,
+          "se": 0.37416573867739417,
+          "n": 5
+        },
+        "hcFiredAfter": {
+          "mean": 3.4,
+          "se": 0.30550504633038933,
+          "n": 15
+        },
+        "gmFiredAfter": {
+          "mean": 1.2,
+          "se": 0.20000000000000004,
+          "n": 5
+        }
+      },
+      "leaks": {
+        "mean": 0,
+        "se": 0,
+        "n": 15
+      }
+    },
+    {
+      "arm": "all",
+      "seeds": [
+        "pc-a"
+      ],
+      "seasons": 15,
+      "staff": {
+        "hcHired": {
+          "mean": 6.933333333333334,
+          "se": 0.49248317995611035,
+          "n": 15
+        },
+        "gmHired": {
+          "mean": 3,
+          "se": 1,
+          "n": 5
+        },
+        "hcFiredInSeason": {
+          "mean": 1.4666666666666666,
+          "se": 0.21528865819918697,
+          "n": 15
+        },
+        "gmFiredInSeason": {
+          "mean": 1.2,
+          "se": 0.37416573867739417,
+          "n": 5
+        },
+        "hcFiredAfter": {
+          "mean": 3.466666666666667,
+          "se": 0.4007928650000155,
+          "n": 15
+        },
+        "gmFiredAfter": {
+          "mean": 0.6,
+          "se": 0.24494897427831783,
+          "n": 5
+        }
+      },
+      "leaks": {
+        "mean": 1.5333333333333334,
+        "se": 0.4349785617778757,
+        "n": 15
+      },
+      "mood": {
+        "losing": [
+          2824,
+          13566
+        ],
+        "winning": [
+          363,
+          12840
+        ],
+        "even": [
+          0,
+          0
+        ],
+        "percentiles": {
+          "p1": -95,
+          "p5": -65,
+          "p50": -5,
+          "p95": 65,
+          "p99": 95
+        },
+        "pinnedShare": 0.015337423312883436
+      },
+      "rooms": {
+        "lostPerSeason": {
+          "mean": 1.6,
+          "se": 0.32071349029490925,
+          "n": 15
+        },
+        "uneasyPerSeason": {
+          "mean": 13.066666666666666,
+          "se": 0.46256702646022446,
+          "n": 15
+        },
+        "lost": [
+          {
+            "seed": "pc-a",
+            "season": 2026,
+            "team": "T03",
+            "week": 12,
+            "record": [
+              2,
+              9
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 4,
+            "soured": 3,
+            "weeksLost": 7
+          },
+          {
+            "seed": "pc-a",
+            "season": 2026,
+            "team": "T23",
+            "week": 18,
+            "record": [
+              6,
+              11
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 3,
+            "soured": 2,
+            "weeksLost": 1
+          },
+          {
+            "seed": "pc-a",
+            "season": 2027,
+            "team": "T15",
+            "week": 12,
+            "record": [
+              2,
+              9
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 8,
+            "soured": 5,
+            "weeksLost": 7
+          },
+          {
+            "seed": "pc-a",
+            "season": 2027,
+            "team": "T29",
+            "week": 11,
+            "record": [
+              2,
+              8
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 4,
+            "soured": 2,
+            "weeksLost": 8
+          },
+          {
+            "seed": "pc-a",
+            "season": 2028,
+            "team": "T08",
+            "week": 10,
+            "record": [
+              2,
+              7
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 5,
+            "soured": 4,
+            "weeksLost": 9
+          },
+          {
+            "seed": "pc-a",
+            "season": 2028,
+            "team": "T28",
+            "week": 10,
+            "record": [
+              2,
+              7
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 8,
+            "soured": 7,
+            "weeksLost": 9
+          },
+          {
+            "seed": "pc-a",
+            "season": 2028,
+            "team": "T29",
+            "week": 11,
+            "record": [
+              2,
+              8
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 6,
+            "soured": 5,
+            "weeksLost": 2
+          },
+          {
+            "seed": "pc-a",
+            "season": 2029,
+            "team": "T08",
+            "week": 17,
+            "record": [
+              6,
+              10
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 2,
+            "soured": 2,
+            "weeksLost": 2
+          },
+          {
+            "seed": "pc-a",
+            "season": 2030,
+            "team": "T13",
+            "week": 14,
+            "record": [
+              1,
+              12
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 4,
+            "soured": 3,
+            "weeksLost": 5
+          },
+          {
+            "seed": "pc-a",
+            "season": 2031,
+            "team": "T06",
+            "week": 14,
+            "record": [
+              5,
+              8
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 4,
+            "soured": 2,
+            "weeksLost": 5
+          },
+          {
+            "seed": "pc-a",
+            "season": 2031,
+            "team": "T12",
+            "week": 14,
+            "record": [
+              4,
+              9
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 10,
+            "soured": 8,
+            "weeksLost": 5
+          },
+          {
+            "seed": "pc-a",
+            "season": 2031,
+            "team": "T27",
+            "week": 12,
+            "record": [
+              4,
+              7
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 6,
+            "soured": 4,
+            "weeksLost": 7
+          },
+          {
+            "seed": "pc-a",
+            "season": 2031,
+            "team": "T28",
+            "week": 10,
+            "record": [
+              4,
+              5
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 8,
+            "soured": 5,
+            "weeksLost": 5
+          },
+          {
+            "seed": "pc-a",
+            "season": 2032,
+            "team": "T18",
+            "week": 7,
+            "record": [
+              1,
+              6
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 5,
+            "soured": 4,
+            "weeksLost": 10
+          },
+          {
+            "seed": "pc-a",
+            "season": 2035,
+            "team": "T04",
+            "week": 11,
+            "record": [
+              3,
+              7
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 9,
+            "soured": 6,
+            "weeksLost": 8
+          },
+          {
+            "seed": "pc-a",
+            "season": 2036,
+            "team": "T04",
+            "week": 11,
+            "record": [
+              1,
+              9
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 8,
+            "soured": 5,
+            "weeksLost": 8
+          },
+          {
+            "seed": "pc-a",
+            "season": 2036,
+            "team": "T06",
+            "week": 8,
+            "record": [
+              0,
+              8
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 10,
+            "soured": 5,
+            "weeksLost": 11
+          },
+          {
+            "seed": "pc-a",
+            "season": 2036,
+            "team": "T15",
+            "week": 17,
+            "record": [
+              8,
+              8
+            ],
+            "losingThen": false,
+            "losingAtEnd": false,
+            "leaders": 8,
+            "soured": 6,
+            "weeksLost": 2
+          },
+          {
+            "seed": "pc-a",
+            "season": 2038,
+            "team": "T07",
+            "week": 14,
+            "record": [
+              6,
+              7
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 4,
+            "soured": 3,
+            "weeksLost": 5
+          },
+          {
+            "seed": "pc-a",
+            "season": 2038,
+            "team": "T14",
+            "week": 11,
+            "record": [
+              2,
+              8
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 4,
+            "soured": 3,
+            "weeksLost": 8
+          },
+          {
+            "seed": "pc-a",
+            "season": 2039,
+            "team": "T16",
+            "week": 11,
+            "record": [
+              3,
+              7
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 4,
+            "soured": 1,
+            "weeksLost": 5
+          },
+          {
+            "seed": "pc-a",
+            "season": 2039,
+            "team": "T20",
+            "week": 14,
+            "record": [
+              4,
+              9
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 7,
+            "soured": 7,
+            "weeksLost": 5
+          },
+          {
+            "seed": "pc-a",
+            "season": 2039,
+            "team": "T25",
+            "week": 16,
+            "record": [
+              7,
+              8
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 7,
+            "soured": 6,
+            "weeksLost": 3
+          },
+          {
+            "seed": "pc-a",
+            "season": 2040,
+            "team": "T11",
+            "week": 17,
+            "record": [
+              5,
+              11
+            ],
+            "losingThen": true,
+            "losingAtEnd": true,
+            "leaders": 4,
+            "soured": 3,
+            "weeksLost": 1
+          }
+        ],
+        "worstShareOfLosing": 0.25,
+        "seasonsPastQuarter": 0,
+        "longestAtEnd": 0,
+        "stayedAtEnd": 0,
+        "lowest": -67.1,
+        "highest": 72.4
+      }
+    }
+  ],
+  "marks": [
+    {
+      "mark": "Men below -50 more often on losing teams than winning ones",
+      "arm": "mood",
+      "value": "21.6% against 2.2%",
+      "pass": true
+    },
+    {
+      "mark": "No team's room stays at an end (6+ readings in a row at ±90)",
+      "arm": "mood",
+      "value": "longest run 0; 0 team-seasons",
+      "pass": true
+    },
+    {
+      "mark": "Lost rooms a few a season (mean 2 to 5)",
+      "arm": "mood",
+      "value": "2.40 (±0.38)",
+      "pass": true
+    },
+    {
+      "mark": "Two thirds or more of lost rooms on losing teams with a soured leader",
+      "arm": "mood",
+      "value": "36 of 36 (100.0%)",
+      "pass": true
+    },
+    {
+      "mark": "Never more than a quarter of losing teams lose their room",
+      "arm": "mood",
+      "value": "worst season 31.6%; 2 seasons past",
+      "pass": false
+    },
+    {
+      "mark": "Flags leak a few times a draft (1 to 5)",
+      "arm": "draft",
+      "value": "1.77",
+      "pass": true
+    },
+    {
+      "mark": "Head coaches hired after the season a season in the staff check's band (5 to 9)",
+      "arm": "president",
+      "value": "7.13 (±0.69)",
+      "pass": true
+    },
+    {
+      "mark": "Head coaches fired in the season a season in the staff check's band (1 to 4)",
+      "arm": "president",
+      "value": "1.67 (±0.35)",
+      "pass": true
+    },
+    {
+      "mark": "GMs hired after the season a season in the staff check's band (2 to 7)",
+      "arm": "president",
+      "value": "3.40 (±0.81)",
+      "pass": true
+    },
+    {
+      "mark": "GMs fired in the season a season in the staff check's band (0.4 to 2)",
+      "arm": "president",
+      "value": "1.20 (±0.37)",
+      "pass": true
+    },
+    {
+      "mark": "Head coaches hired after the season held against the switch off (within 1 a season)",
+      "arm": "president",
+      "value": "+0.27 (±0.90)",
+      "pass": true
+    },
+    {
+      "mark": "GMs hired after the season held against the switch off (within 1 a season)",
+      "arm": "president",
+      "value": "+1.20 (±0.95)",
+      "pass": false
+    },
+    {
+      "mark": "Men below -50 more often on losing teams than winning ones",
+      "arm": "all",
+      "value": "20.8% against 2.8%",
+      "pass": true
+    },
+    {
+      "mark": "No team's room stays at an end (6+ readings in a row at ±90)",
+      "arm": "all",
+      "value": "longest run 0; 0 team-seasons",
+      "pass": true
+    },
+    {
+      "mark": "Lost rooms a few a season (mean 2 to 5)",
+      "arm": "all",
+      "value": "1.60 (±0.32)",
+      "pass": false
+    },
+    {
+      "mark": "Two thirds or more of lost rooms on losing teams with a soured leader",
+      "arm": "all",
+      "value": "23 of 24 (95.8%)",
+      "pass": true
+    },
+    {
+      "mark": "Never more than a quarter of losing teams lose their room",
+      "arm": "all",
+      "value": "worst season 25.0%; 0 seasons past",
+      "pass": true
+    },
+    {
+      "mark": "Head coaches hired after the season a season in the staff check's band (5 to 9)",
+      "arm": "all",
+      "value": "6.93 (±0.49)",
+      "pass": true
+    },
+    {
+      "mark": "Head coaches fired in the season a season in the staff check's band (1 to 4)",
+      "arm": "all",
+      "value": "1.47 (±0.22)",
+      "pass": true
+    },
+    {
+      "mark": "GMs hired after the season a season in the staff check's band (2 to 7)",
+      "arm": "all",
+      "value": "3.00 (±1.00)",
+      "pass": true
+    },
+    {
+      "mark": "GMs fired in the season a season in the staff check's band (0.4 to 2)",
+      "arm": "all",
+      "value": "1.20 (±0.37)",
+      "pass": true
+    },
+    {
+      "mark": "Head coaches hired after the season held against the switch off (within 1 a season)",
+      "arm": "all",
+      "value": "+0.07 (±0.76)",
+      "pass": true
+    },
+    {
+      "mark": "GMs hired after the season held against the switch off (within 1 a season)",
+      "arm": "all",
+      "value": "+0.80 (±1.11)",
+      "pass": true
+    },
+    {
+      "mark": "Flags leak a few times a draft (1 to 5)",
+      "arm": "all",
+      "value": "1.53",
+      "pass": true
+    }
+  ]
+}

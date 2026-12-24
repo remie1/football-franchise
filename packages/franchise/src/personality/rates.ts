@@ -84,8 +84,13 @@ export const ROOM = {
    * contracts book).
    */
   standing: { starter: 0.5, tenure: 0.3, seasons: 5, pay: 0.2, topPaid: 10 },
-  /** A leader: reach this or more (a starter in his fifth season among the team's best paid needs leadership 50). */
-  leader: 2.5,
+  /**
+   * A leader: reach this or more (a starter needs leadership 67, a starter in his fifth season among the
+   * team's best paid 34). Step 6 moved it from 2.5, which read about one leader a team in the many-season
+   * walk, to read about five, beside the six captains an NFL club may name (since 2007): at 2.5 a third of
+   * lost rooms had no leader at all (ADR-102 §14, step 6).
+   */
+  leader: 2.0,
   /** His needs unmet: a leader whose mood is below `below` counts `weight` times. */
   soured: { below: -30, weight: 2 },
   /** A leader on a team that won `won` of its last four games, with his mood above `above`, counts `weight` times. */
