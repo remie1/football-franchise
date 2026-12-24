@@ -10,11 +10,12 @@ import { describe, expect, it } from "vitest";
 import {
   REAL_CITY, serializeLeagueFile, STANDIN_NICKNAME, withTeamNames, withTeamNamesBefore_2026_10_31, type LeagueFileLike,
 } from "../src/importer/real/index.js";
+import { committedBeforeSkills } from "./helpers.js";
 import { PERSONALITY_PINS, pinPersonalityFile } from "./personalityStrip.js";
 
 const FILE = join(__dirname, "..", "leagues", "standin-2026-10-23.json");
 const MANIFEST = join(__dirname, "..", "..", "..", "assets", "teams", "manifest.json");
-const text = readFileSync(FILE, "utf8");
+const text = committedBeforeSkills(FILE);
 const file = JSON.parse(text) as LeagueFileLike;
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 

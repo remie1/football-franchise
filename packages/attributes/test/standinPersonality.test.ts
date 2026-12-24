@@ -24,7 +24,7 @@ import {
   withStandinPersonality, type LeagueFileLike, type NeedLean, type PersonalityContractRow, type PersonalityPlayerRow, type PersonalityPlayRow, type PersonalitySnapRow,
   type StandinPersonalityRecord,
 } from "../src/importer/real/index.js";
-import { LEAK_PATTERNS, leakCount } from "./helpers.js";
+import { committedBeforeSkills, LEAK_PATTERNS, leakCount } from "./helpers.js";
 
 const sha256 = (s: string | Uint8Array) => createHash("sha256").update(s).digest("hex");
 
@@ -142,7 +142,7 @@ describe("the public record's reads (ADR-102 §4.2)", () => {
 
 describe("the committed league file's personality (ADR-102 step 2)", () => {
   const FILE = join(__dirname, "..", "leagues", "standin-2026-10-23.json");
-  const text = readFileSync(FILE, "utf8");
+  const text = committedBeforeSkills(FILE);
   const file = readLeagueText(text, FILE);
   const prov = file.league.provenance as unknown as { seed: string; personality: StandinPersonalityRecord };
   const record = prov.personality;

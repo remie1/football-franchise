@@ -5,6 +5,8 @@
 import { createRng, type InjuryRecord } from "@ff/contracts";
 import { compareRecords, REAL_INJURY_KINDS, STANDIN_INJURIES_VERSION, pastInjuriesMethod, type PastInjuriesBlock } from "../src/importer/real/index.js";
 import type { ReadRows } from "../src/importer/real/rows.js";
+import { readFileSync } from "node:fs";
+import { serializeLeagueFile, withoutStandinSkills, type LeagueFileLike } from "../src/importer/real/index.js";
 
 /**
  * A stand-in for the parquet reader over made-up files, key to rows: it keeps only the columns asked for,
@@ -78,4 +80,12 @@ export function madeUpBlock(ids: readonly string[], season: number, snapshotDate
     },
     players,
   };
+}
+
+/**
+ * The committed league file's text with ADR-088 R7's measured skills taken off (`withoutStandinSkills`): the file
+ * the steps before it wrote, which their pinned checks read. R7 is the newest step; its own test reads the file whole.
+ */
+export function committedBeforeSkills(path: string): string {
+  return serializeLeagueFile(withoutStandinSkills(JSON.parse(readFileSync(path, "utf8")) as LeagueFileLike));
 }
