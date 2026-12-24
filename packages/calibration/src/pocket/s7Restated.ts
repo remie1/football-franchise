@@ -103,8 +103,8 @@ import { registryAttr } from "./freeRun.js";
 
 /** Where a look sees him come from: §4.0's from-class, or BEHIND once he came round behind. */
 export type LookFrom = "FRONT" | "SIDE" | "BEHIND";
-/** The two labels a look is drawn on (`sight/t<tick>/<rusherId>:sense` or `:return`). */
-export type LookLabel = "sense" | "return";
+/** The labels a look is drawn on (`sight/t<tick>/<rusherId>:sense` or `:return`, and under the distance build `:felt`). */
+export type LookLabel = "sense" | "return" | "felt";
 /** P13's bands. */
 export type LookBand = "EARLY" | "LATE" | "MISSED";
 
@@ -227,7 +227,8 @@ export type LookFact =
     }
   | { readonly kind: "STEP_UP"; readonly index: number; readonly tick: number }
   | { readonly kind: "DODGE"; readonly index: number; readonly tick: number; readonly rusher: string; readonly won: boolean }
-  | { readonly kind: "PURSUIT"; readonly index: number; readonly tick: number };
+  | { readonly kind: "PURSUIT"; readonly index: number; readonly tick: number }
+  | { readonly kind: "PLACES"; readonly index: number; readonly tick: number; readonly engaged: readonly { readonly rusher: string; readonly feltSeconds: number }[] };
 
 /** Everything the look scheduler and the margin read for one play. Plain data. */
 export interface LookScheduleInputs {
@@ -245,9 +246,32 @@ export interface LookScheduleInputs {
   /** The overlay carries the push window (`passRush.beatClock.pushWindow`). */
   readonly pushWindow: boolean;
   readonly facts: readonly LookFact[];
+  /**
+   * Distance build only (absent on every other tree). What the scheduler takes as published by a drawn look, as it takes
+   * the face: the cone's penalty on the roll (where the quarterback's eyes are is not restated) and, for a `:felt` look,
+   * the from-class its roll names (no threat states a blocked man's alignment). Neither reads the call.
+   */
+  readonly drawn?: ReadonlyMap<string, { readonly cone: number; readonly named: LookFrom | undefined }>;
+  /** Pressure by distance (`pocket.places.pressure`): the men in their blocks get `:felt` looks. */
+  readonly felt?: boolean;
+  /** The cone's two penalty lines (`pocket.sight.cone`) and his pocketFeel, to hold a published penalty to the rule's values. */
+  readonly cone?: { readonly free: ConeLineFacts; readonly blocked: ConeLineFacts; readonly pocketFeel: number };
+}
+
+/** One straight line of the cone's penalty. */
+export interface ConeLineFacts {
+  readonly base: number;
+  readonly perPoint: number;
+}
+
+/** The penalties the cone rule allows a look (`sim/cone.ts`, restated): the whole of `max(0, round(base - perPoint x pocketFeel))`, or half on a MIDDLE read; 0 names no modifier. */
+export function conePenaltiesOf(line: ConeLineFacts, pocketFeel: number): readonly number[] {
+  const p = Math.max(0, roundHalfAway(line.base - line.perPoint * pocketFeel));
+  return [p, Math.round(p / 2)];
 }
 
 const AWARENESS = registryAttr("awareness");
+const POCKET_FEEL = registryAttr("pocketFeel");
 const TRAIT_NAME = "pocketAwareness";
 if (TRAIT_REGISTRY_V1[TRAIT_NAME] === undefined) throw new Error(`s7Restated: "${TRAIT_NAME}" is not a trait of TRAIT_REGISTRY_V1`);
 const POCKET_AWARENESS = traitId(TRAIT_NAME) as unknown as string;
@@ -275,6 +299,9 @@ export function lookScheduleInputsOf(events: readonly MatchEventEnvelope[], play
   if (qb === undefined) throw new Error(`s7Restated: ${playId}: quarterback ${quarterback} is not on the snapshot`);
   const facts: LookFact[] = [];
   let tick = 0;
+  const feltOn = tunables.pocket.places?.pressure !== undefined;
+  const coneRules = tunables.pocket.sight?.cone;
+  const drawn = new Map<string, { cone: number; named: LookFrom | undefined }>();
   events.forEach(({ event }, index) => {
     const e = event as { readonly type: string; readonly payload?: unknown };
     const p = obj(e.payload) ?? {};
@@ -302,7 +329,23 @@ export function lookScheduleInputsOf(events: readonly MatchEventEnvelope[], play
       case "QB_PURSUIT":
         facts.push({ kind: "PURSUIT", index, tick });
         return;
+      case "POCKET_PLACES": {
+        if (!feltOn) return;
+        const rushers = Array.isArray(p["rushers"]) ? (p["rushers"] as readonly unknown[]).map(obj) : [];
+        const engaged = rushers.filter((r) => r?.["state"] === "ENGAGED").map((r) => ({ rusher: str(r?.["rusher"]) ?? "", feltSeconds: num(r?.["feltSeconds"]) ?? Number.NaN }));
+        facts.push({ kind: "PLACES", index, tick: num(p["seconds"]) ?? tick, engaged });
+        return;
+      }
       case "CHECK": {
+        if (p["checkKind"] === "pocket_sense" && (feltOn || coneRules !== undefined)) {
+          const seg = lastSegment(str(obj(p["roll"])?.["rngLabel"]) ?? "");
+          const colon = seg.lastIndexOf(":");
+          const modifiers = Array.isArray(obj(p["roll"])?.["modifiers"]) ? (obj(p["roll"])!["modifiers"] as readonly unknown[]).map(obj) : [];
+          const named = modifiers.map((m) => /^from (FRONT|SIDE|BEHIND) \(/.exec(str(m?.["source"]) ?? "")?.[1]).find((x) => x !== undefined) as LookFrom | undefined;
+          const cone = -(num(modifiers.find((m) => m?.["source"] === "cone (look)")?.["value"]) ?? 0) + 0;
+          drawn.set(lookKeyOf(seg.slice(0, colon), tick, seg.slice(colon + 1) as LookLabel), { cone, named });
+          return;
+        }
         if (p["checkKind"] !== "arrival_contest") return;
         const seg = lastSegment(str(obj(p["roll"])?.["rngLabel"]) ?? "");
         if (!seg.endsWith(":dodge") || seg.length <= ":dodge".length) return;
@@ -325,13 +368,16 @@ export function lookScheduleInputsOf(events: readonly MatchEventEnvelope[], play
     tickStepSeconds: tunables.clock.tickStepSeconds,
     pushWindow: tunables.passRush.beatClock?.pushWindow !== undefined,
     facts,
+    ...(feltOn || coneRules !== undefined ? { drawn } : {}),
+    ...(feltOn ? { felt: true } : {}),
+    ...(coneRules === undefined ? {} : { cone: { free: coneRules.free, blocked: coneRules.blocked, pocketFeel: getAttr(qb.attributes.values, POCKET_FEEL) } }),
   };
 }
 
 // --- the look scheduler ---------------------------------------------------------------------------------
 
 /** Why a look falls where it does: the snap, the top of a tick, a creation's beat, a return. */
-export type LookCause = "SNAP" | "TICK" | "BEAT" | "RETURN";
+export type LookCause = "SNAP" | "TICK" | "BEAT" | "RETURN" | "FELT";
 
 /** One look the scheduler gives, with its restated inputs, and its margin and band at the drawn face. */
 export interface ScheduledLook {
@@ -345,6 +391,8 @@ export interface ScheduledLook {
   readonly face: number | undefined;
   readonly margin: number | undefined;
   readonly band: LookBand | undefined;
+  /** The cone's penalty on this look, as published; absent when 0. */
+  readonly cone?: number;
 }
 
 /** The drawn look's face at a key (rusher, tick, label), or `undefined` when none was drawn there. */
@@ -414,9 +462,11 @@ export function lookScheduleOf(inputs: LookScheduleInputs, faceOf: FaceOf): Sche
     const from = s.behind ? "BEHIND" : fromOfThreat(rusher, live);
     const r10 = remainingTenths(live.etaTick, tick);
     const face = faceOf(rusher, tick, label);
-    const at = face === undefined ? undefined : lookAt({ awareness: inputs.awareness, trait: inputs.trait, from, r10, face }, target);
+    const cone = inputs.drawn?.get(lookKeyOf(rusher, tick, label))?.cone ?? 0;
+    // A flat modifier off the die is the same margin as that much more on the target.
+    const at = face === undefined ? undefined : lookAt({ awareness: inputs.awareness, trait: inputs.trait, from, r10, face }, target + cone);
     s.lastLookTick = tick;
-    out.push({ tick, rusher, label, by, from, r10, face, margin: at?.margin, band: at?.band });
+    out.push({ tick, rusher, label, by, from, r10, face, margin: at?.margin, band: at?.band, ...(cone === 0 ? {} : { cone }) });
     if (at !== undefined && at.band !== "MISSED") s.registered = true;
   };
 
@@ -523,6 +573,26 @@ export function lookScheduleOf(inputs: LookScheduleInputs, faceOf: FaceOf): Sche
       case "PURSUIT":
         scrambling = true;
         break;
+      // Distance build (P28b): the tick's `:felt` looks, after its top-of-tick looks and before its frame (which names the
+      // men in their blocks and their felt seconds): each not yet registered, nearest felt time first, then the id. A man
+      // with a live threat is not in his block for this rule, though the frame may draw him there. The snap's frame has none.
+      case "PLACES": {
+        if (scrambling || f.tick < inputs.firstTick - TICK_EPSILON) break;
+        const due = f.engaged.filter((m) => !man(m.rusher).registered && man(m.rusher).live === undefined);
+        due.sort((a, b) => remainingTenths(a.feltSeconds, 0) - remainingTenths(b.feltSeconds, 0) || a.rusher.localeCompare(b.rusher));
+        for (const m of due) {
+          const key = lookKeyOf(m.rusher, f.tick, "felt");
+          const face = faceOf(m.rusher, f.tick, "felt");
+          const info = inputs.drawn?.get(key);
+          const from = info === undefined ? "SIDE" : fromReadOnRoll(info.named);
+          const cone = info?.cone ?? 0;
+          const r10 = remainingTenths(Number((f.tick + m.feltSeconds).toFixed(1)), f.tick);
+          const at = face === undefined ? undefined : lookAt({ awareness: inputs.awareness, trait: inputs.trait, from, r10, face }, target + cone);
+          out.push({ tick: f.tick, rusher: m.rusher, label: "felt", by: "FELT", from, r10, face, margin: at?.margin, band: at?.band, ...(cone === 0 ? {} : { cone }) });
+          if (at !== undefined && at.band !== "MISSED") man(m.rusher).registered = true;
+        }
+        break;
+      }
     }
   }
   snap();

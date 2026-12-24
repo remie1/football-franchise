@@ -266,6 +266,17 @@ export function rollAuditProblems(s7: S7Play, tunables?: Tunables): readonly str
     // his `:sense` tick"); plan §2.1's "unless he already had a look on that tick" governs LOOKS
     // registration, not this audit. The exemption is ONE_ROLL only: under LOOKS (and with no tunables read)
     // the key is the man and the tick alone, and two looks a tick stay a fault.
+    // Distance build (P28b): a `:felt` look is drawn at a man still in his block, on its own die and its own
+    // guard, so it may share its tick with his `:sense` look; no threat rule below reads it.
+    if (look.label === "felt") {
+      const felt = `${look.rusher}@${look.tick.toFixed(1)}:felt`;
+      if (perTick.has(felt)) out.push(`${where}: two felt looks a tick`);
+      perTick.add(felt);
+      if (tunables !== undefined && tunables.pocket.places?.pressure === undefined) out.push(`${where}: a felt look on an arm without pressure by distance`);
+      if (registeredAt(s7, look.rusher, look.index - 0.75)) out.push(`${where}: a felt look for a man already registered`);
+      if (s7.pursuitIndex !== undefined && look.index > s7.pursuitIndex) out.push(`${where}: a look while he scrambles`);
+      continue;
+    }
     const key = oneRoll ? `${look.rusher}@${look.tick.toFixed(1)}:${look.label}` : `${look.rusher}@${look.tick.toFixed(1)}`;
     if (perTick.has(key)) out.push(`${where}: two looks a tick`);
     perTick.add(key);

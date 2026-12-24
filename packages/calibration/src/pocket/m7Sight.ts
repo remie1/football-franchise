@@ -291,7 +291,7 @@ export const M7_LOOKS_SPLITS = ["from", "origin", "moment", "lead", "quarterback
 export type M7LooksSplit = (typeof M7_LOOKS_SPLITS)[number];
 /** The kinds of a drawn look: the snap's, the line battle's, the top of a tick's, a return's. */
 export const LOOK_KINDS = ["SNAP", "BEAT", "TOP_OF_TICK", "RETURN"] as const;
-export type LookKind = (typeof LOOK_KINDS)[number];
+export type LookKind = (typeof LOOK_KINDS)[number] | "FELT";
 /** What the stream gave a FRONT or SIDE creation inside the play (AM-4 `rule.grade`): his first registration's grade, NEVER at contact, no grade (the play ended first), or registered before his creation. */
 export const REALIZED_GRADES = ["EARLY", "LATE", "NEVER_AT_CONTACT", "NONE", "ALREADY"] as const;
 export type RealizedGrade = (typeof REALIZED_GRADES)[number];
@@ -305,7 +305,8 @@ export interface M7Realized {
   looks: { n: number; registered: number; expected: number; variance: number };
   /** The same over the `:return` CHECKs, counted apart (each look's margin and band is restated either way). */
   returnLooks: { n: number; registered: number; expected: number; variance: number };
-  looksByKind: Record<LookKind, number>;
+  /** `FELT` only where the distance build drew a felt look, so every earlier record keeps its four keys. */
+  looksByKind: Record<Exclude<LookKind, "FELT">, number> & { FELT?: number };
   /** Drawn looks per FRONT and SIDE creation, by the threat's origin. */
   looksByOrigin: Map<string, { threats: number; looks: number }>;
   /** Drawn looks whose margin or band the restatement does not give (each a fault, with its text in `problems`). */
@@ -636,6 +637,7 @@ function foldReturns(fold: M7LooksFold, play: S7Play, modifier: number): void {
 /** The kind of a drawn look: a `:return`; else the snap's (t0.0, before the first TICK), the line battle's (on his creation's tick after it), or the top of a tick's. */
 function lookKindOf(play: S7Play, look: S7Play["looks"][number], firstTickIndex: number): LookKind {
   if (look.label === "return") return "RETURN";
+  if (look.label === "felt") return "FELT";
   if (look.index < firstTickIndex) return "SNAP";
   const created = [...play.threats].reverse().find((t) => t.rusher === look.rusher && t.index < look.index);
   return created !== undefined && Math.abs(created.tick - look.tick) < 1e-9 && isCreationPub(play, created) ? "BEAT" : "TOP_OF_TICK";
@@ -682,21 +684,30 @@ function foldRealized(fold: M7LooksFold, events: readonly MatchEventEnvelope[], 
   // look's roll names none, R14 stream-1); the `:sense` looks against their restated chances, and the
   // `:return` looks apart (R14 sight-1).
   for (const l of play.looks) {
-    r.looksByKind[lookKindOf(play, l, firstTick)] += 1;
-    const pub = [...play.threats].reverse().find((t) => t.rusher === l.rusher && t.index < l.index && t.state !== "RESET");
+    const kind = lookKindOf(play, l, firstTick);
+    r.looksByKind[kind] = (r.looksByKind[kind] ?? 0) + 1;
+    // Distance build: a felt look's clock is the time he is felt at, not a threat's arrival, and the cone's
+    // penalty comes off the die like any flat modifier.
+    const pub =
+      l.label === "felt"
+        ? l.feltSeconds === undefined
+          ? undefined
+          : { etaTick: Number((l.tick + l.feltSeconds).toFixed(1)) }
+        : [...play.threats].reverse().find((t) => t.rusher === l.rusher && t.index < l.index && t.state !== "RESET");
+    const lookModifier = modifier - (l.cone ?? 0);
     if (pub === undefined || l.fromClass === undefined || l.target === undefined || l.face === undefined) {
       r.restatementMismatches += 1;
       problem(fold, `${play.playId} t${l.tick.toFixed(1)}: ${l.rusher}'s look has no threat, from-class, target or face to restate`);
       continue;
     }
     const r10 = remainingTenthsOf(pub.etaTick, l.tick);
-    const p = lookChance(modifier, l.fromClass, r10, l.target);
-    const counted = l.label === "sense" ? r.looks : r.returnLooks;
+    const p = lookChance(lookModifier, l.fromClass, r10, l.target);
+    const counted = l.label === "return" ? r.returnLooks : r.looks;
     counted.n += 1;
     counted.expected += p;
     counted.variance += p * (1 - p);
     if (l.band !== "MISSED") counted.registered += 1;
-    const margin = lookMarginOf(l.face, modifier, l.fromClass, r10, l.target);
+    const margin = lookMarginOf(l.face, lookModifier, l.fromClass, r10, l.target);
     if (margin !== l.margin || lookBandOf(margin, r10) !== l.band) {
       r.restatementMismatches += 1;
       problem(fold, `${play.playId} t${l.tick.toFixed(1)}: ${l.rusher}'s look reads margin ${String(l.margin)} ${l.band}, restated ${String(margin)} ${lookBandOf(margin, r10)}`);

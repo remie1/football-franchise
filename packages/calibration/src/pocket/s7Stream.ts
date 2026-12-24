@@ -98,7 +98,8 @@ export const BOX_FEEL_KIND = "box_feel";
 /** P13's bands. NEVER is no band: it is a contact with no registration (`gradeAt`). */
 export const SENSE_BANDS = ["EARLY", "LATE", "MISSED"] as const;
 export type SenseBand = (typeof SENSE_BANDS)[number];
-export type SenseLabel = "sense" | "return";
+/** `felt`: ADR-089 distance build (P28b), a look at a man still in his block (`sight/t<tick>/<rusherId>:felt`). */
+export type SenseLabel = "sense" | "return" | "felt";
 /** A registered man's grade, or NEVER where he was not registered at that moment (AM-4 `rule.grade.NEVER`). */
 export type S7Grade = "EARLY" | "LATE" | "NEVER";
 
@@ -133,6 +134,10 @@ export interface S7Look {
   readonly tick: number;
   readonly rusher: string;
   readonly label: SenseLabel;
+  /** Distance build, piece C: the penalty its roll's "cone (look)" modifier takes off the die; absent when the roll names none. */
+  readonly cone?: number;
+  /** A `felt` look only: the seconds he is felt at, from his `POCKET_PLACES` frame of that tick (the first after the look). */
+  readonly feltSeconds?: number;
   readonly band: SenseBand;
   readonly margin: number;
   readonly target: number | undefined;
@@ -181,6 +186,32 @@ export function lookFromClassOf(roll: unknown): "FRONT" | "SIDE" | "BEHIND" | un
   const named = lookFromOf(roll);
   if (named !== undefined && fromNamedOnRoll(named) === undefined) return undefined;
   return fromReadOnRoll(named);
+}
+
+/** Distance build, piece C: the penalty a look's roll carries as its "cone (look)" modifier (a positive number), `undefined` when it names none. */
+export function lookConeOf(roll: unknown): number | undefined {
+  const mods = obj(roll)?.["modifiers"];
+  if (!Array.isArray(mods)) return undefined;
+  for (const m of mods as readonly unknown[]) {
+    if (obj(m)?.["source"] === "cone (look)") return -(num(obj(m)?.["value"]) ?? 0);
+  }
+  return undefined;
+}
+
+/** The looks with each `felt` one's seconds read from the first `POCKET_PLACES` frame after it (the engine writes the tick's frame right after its felt looks). */
+function withFeltSeconds(looks: readonly S7Look[], events: readonly MatchEventEnvelope[]): S7Look[] {
+  return looks.map((l) => {
+    if (l.label !== "felt") return l;
+    for (let i = l.index + 1; i < events.length; i += 1) {
+      const e = events[i]!.event as { readonly type: string; readonly payload?: unknown };
+      if (e.type !== "POCKET_PLACES") continue;
+      const rushers = obj(e.payload)?.["rushers"];
+      const man = Array.isArray(rushers) ? (rushers as readonly unknown[]).map(obj).find((r) => r?.["rusher"] === l.rusher) : undefined;
+      const seconds = num(man?.["feltSeconds"]);
+      return seconds === undefined ? l : { ...l, feltSeconds: seconds };
+    }
+    return l;
+  });
 }
 
 /** P22's bands for his guess: LONG when his guess of the time left is longer than the truth (E above 0), SHORT when shorter, EXACT at 0. */
@@ -532,13 +563,15 @@ export function readS7Play(events: readonly MatchEventEnvelope[], tunables: Tuna
         const actors = Array.isArray(p["actors"]) ? (p["actors"] as readonly unknown[]).map(String) : [];
         if (kind === POCKET_SENSE_KIND) {
           const seg = lastSegment(label);
-          const look: SenseLabel = seg.endsWith(":return") ? "return" : "sense";
+          const look: SenseLabel = seg.endsWith(":return") ? "return" : seg.endsWith(":felt") ? "felt" : "sense";
+          const cone = lookConeOf(p["roll"]);
           if (band !== "EARLY" && band !== "LATE" && band !== "MISSED") throw new Error(`readS7Play: ${playId} t${String(t)}: a pocket_sense CHECK with band ${String(band)}`);
           looks.push({
             index,
             tick: t,
             rusher: actors[1] ?? rusherOfLabel(label, look) ?? "",
             label: look,
+            ...(cone === undefined ? {} : { cone }),
             band,
             margin: num(p["margin"]) ?? 0,
             target: num(p["target"]),
@@ -662,7 +695,7 @@ export function readS7Play(events: readonly MatchEventEnvelope[], tunables: Tuna
   });
   const kind = registrationKindOf(tunables);
   const guess = tunables.pocket.feel?.guess === "POCKET_FEEL" ? { guess: (tunables.pocket.feel.guessTick ?? "TO_THE_TENTH") as GuessReading } : {};
-  const base = { playId, rules: rules ?? "", quarterback, registration: kind, ...guess, looks, picks, dodges, contests, hits, threats, decisions, escapes, movements, throwaway, feels, boxes, hemmed, drills, fouls, officialSees, penalties, statuses, tickEvents, pocketEnd, pursuitIndex, ticks, endTick: ticks[ticks.length - 1] ?? 0 };
+  const base = { playId, rules: rules ?? "", quarterback, registration: kind, ...guess, looks: withFeltSeconds(looks, events), picks, dodges, contests, hits, threats, decisions, escapes, movements, throwaway, feels, boxes, hemmed, drills, fouls, officialSees, penalties, statuses, tickEvents, pocketEnd, pursuitIndex, ticks, endTick: ticks[ticks.length - 1] ?? 0 };
   return { ...base, steps: kind === "LOOKS" || kind === "ONE_ROLL" ? registrationSteps(events, base, kind, tunables) : new Map() };
 }
 
