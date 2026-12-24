@@ -123,8 +123,11 @@ export const AMENDMENTS_PATH = "reports/adr-089-amendments.filed.json";
  * and before any of its arms, moved the whole file and 5b's view from `fnv1a:36801a39` to `fnv1a:53a43313` (AM-1 to AM-23), as AM-22 had
  * moved them; step 7's view stays. The first pass's own stamp stays `fnv1a:36801a39` (`STEP5B_FIRST_PASS_AMENDMENTS_PIN`, AM-1 to AM-22):
  * its records are final and never re-stamped.
+ * AM-24 (the distance build's one more tuning round: Appendix M, M.10), filed before 5b and before any of the round's arms, moved the whole
+ * file and 5b's view from `fnv1a:53a43313` to `fnv1a:c671c14b` (AM-1 to AM-24). AM-23's distance pass keeps its own stamp, `fnv1a:53a43313`
+ * (`DISTANCE_AMENDMENTS_PIN`), reading the view cut after AM-23 (`amendmentsThrough`).
  */
-export const AMENDMENTS_DIGEST = "fnv1a:53a43313";
+export const AMENDMENTS_DIGEST = "fnv1a:c671c14b";
 
 /**
  * The file's step-2 view (`amendmentsDigestAtStep(file, "2")`): its entries cut to those filed before
@@ -639,6 +642,17 @@ export function openAmendments(path: string, filing: FiledFile, pin: string = AM
 export function amendmentsAtStep(file: AmendmentsFile, step: AdrStepId): AmendmentsFile {
   const at = playedIndexOf(step);
   return { ...file, entries: file.entries.filter((e) => playedIndexOf(e.filedBeforeStep) <= at) };
+}
+
+/**
+ * A view cut after the entry `through` (in filing order): a later entry filed before the same step is left out, so a pass
+ * whose arms have run keeps reading the file as it stood (AM-23's distance pass after AM-24 was filed before 5b too). Throws
+ * when the view holds no such entry.
+ */
+export function amendmentsThrough(view: AmendmentsFile, through: string): AmendmentsFile {
+  const at = view.entries.findIndex((e) => e.id === through);
+  if (at < 0) throw new Error(`ADR-089: the view holds no ${through} to cut after (it holds ${view.entries.map((e) => e.id).join(", ")})`);
+  return { ...view, entries: view.entries.slice(0, at + 1) };
 }
 
 /** `stableDigest` of the file's view at `step` (`amendmentsAtStep`). */

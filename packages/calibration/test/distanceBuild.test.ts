@@ -27,6 +27,7 @@ import {
   P28A_IN_CONTRACTS,
   P28B_IN_CONTRACTS,
   P28C_IN_CONTRACTS,
+  P29_IN_CONTRACTS,
   PLACES_GIVE_GROUND_START,
   PLACES_PRESSURE_START,
   PLACES_PUSH_START,
@@ -67,6 +68,14 @@ describe("AM-23: the five petitions' flags are the engine's, read from its sourc
   });
   it("all five are true since the typed yes of 2026-12-19T14:00:55Z (contracts 78473c5, the engine's lift bb0a708)", () => {
     expect(Object.values(mine)).toEqual([true, true, true, true, true]);
+  });
+});
+
+describe("AM-24: P29's flag is the engine's, read from its source", () => {
+  it("P29_IN_CONTRACTS", () => {
+    const declared = [...ENGINE_RULES.matchAll(/^export const P29_IN_CONTRACTS = (true|false);$/gm)].map((m) => m[1]);
+    expect(declared, "the engine declares P29_IN_CONTRACTS once, as a literal").toHaveLength(1);
+    expect(P29_IN_CONTRACTS, "calibration's P29_IN_CONTRACTS (src/pocket/rules.ts) differs from the engine's (sim/pocketRules.ts)").toBe(declared[0] === "true");
   });
 });
 

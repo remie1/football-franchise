@@ -29,7 +29,8 @@ import { fileURLToPath } from "node:url";
 import type { Tunables } from "@ff/engine";
 import { canonicalise } from "../harness/digest.js";
 import { releaseBinOf } from "../metrics/collect.js";
-import { AMENDMENTS_PATH, amendmentsAtStep, amendmentsDigest, loadAmendments, type AmendmentsFile } from "./amendments.js";
+import type { MatchEventEnvelope } from "@ff/contracts";
+import { AMENDMENTS_PATH, amendmentsAtStep, amendmentsDigest, amendmentsThrough, loadAmendments, type AmendmentsFile } from "./amendments.js";
 import { FILED_PATH } from "./bands.js";
 import { goldenGames } from "./corpus.js";
 import type { SeedSet } from "./corpus.js";
@@ -81,7 +82,6 @@ import { playStep4Arm, type PlayStep4Options } from "./step4.js";
 import { AFTER_OWNER_FORM, openFiling, sanitize, type Step5bArgs } from "./step0.js";
 import { armFileOf, FULL_CORPUS, jsonText, realOf, STEP1_CALLER, step1Env, writeAtomic, type Step1Corpus, type Step1Env } from "./step1.js";
 import { step3StampOf } from "./step3.js";
-import { STEP5B_AMENDMENTS_PIN } from "./step5.js";
 import { binsOf, closedStep5bWrites, preflightStep5b, STEP5B_FIRST_PASS_FILE, STEP5B_FIRST_PASS_FINAL, STEP5B_FIRST_PASS_REPORT, type PointBins } from "./step5b.js";
 import { cachedStep7Problems, playStep7Arm, readStep7Record, step7CacheDir, type PlayableArm } from "./step7.js";
 import { step7ThirdsOf } from "./s7Checks.js";
@@ -107,6 +107,12 @@ export const DISTANCE_OWNER_YES = Object.freeze({
   entry: DISTANCE_ENTRY,
 });
 
+/**
+ * This pass's own view of the amendments file (AM-1 to AM-23): its records are stamped with it, and its commands read the file cut
+ * after AM-23 (`amendmentsThrough`), so AM-24, filed before the same step, leaves them where they were.
+ */
+export const DISTANCE_AMENDMENTS_PIN = "fnv1a:53a43313";
+const DISTANCE_VIEW = Object.freeze({ through: DISTANCE_ENTRY, pin: DISTANCE_AMENDMENTS_PIN });
 /** The first pass's stamp (AM-1 to AM-22): its records are stamped with it and never re-stamped. */
 export const STEP5B_FIRST_PASS_AMENDMENTS_PIN = "fnv1a:36801a39";
 
@@ -116,7 +122,8 @@ export const DISTANCE_F2_FILE = "reports/adr-089-step5b.distance.f2.json";
 export const DISTANCE_REFIT_FILE = "reports/adr-089-step5b.distance.f2-refit.json";
 /** The pass's own records (the grade's `--report` and `--out`), written by the grade and final once committed. */
 export const DISTANCE_RECORDS = Object.freeze(["reports/adr-089-step5b.distance.md", "reports/adr-089-step5b.distance.json"] as const);
-export const DISTANCE_RECORDS_FINAL: boolean = false;
+/** AM-23's records are final (AM-24, the distance build's one more round, is filed beside them): the grade never writes over them. */
+export const STEP5B_DISTANCE_FINAL: boolean = true;
 export const DISTANCE_F1_FORMAT = "adr-089-step5b-distance-f1/v1";
 export const DISTANCE_F2_FORMAT = "adr-089-step5b-distance-f2/v1";
 export const DISTANCE_REFIT_FORMAT = "adr-089-step5b-distance-f2-refit/v1";
@@ -170,14 +177,14 @@ export function firstPassSeedNoise(pkgRoot: string = PKG_ROOT): { readonly set1:
   return { set1, set2, noise: Math.abs(set1 - set2) };
 }
 
-const lossOf = (bins: readonly { readonly events: number; readonly attempts: number }[]): number | null => {
+export const lossOf = (bins: readonly { readonly events: number; readonly attempts: number }[]): number | null => {
   try {
     return shapeLoss(binRates(bins), REAL.pressuredRaw);
   } catch {
     return null;
   }
 };
-const binIndexOf = (release: number): number => RELEASE_BINS.indexOf(releaseBinOf(release) as (typeof RELEASE_BINS)[number]);
+export const binIndexOf = (release: number): number => RELEASE_BINS.indexOf(releaseBinOf(release) as (typeof RELEASE_BINS)[number]);
 const fix = (v: number | null | undefined, d = 3): string => (v === null || v === undefined ? "n/a" : v.toFixed(d));
 const pct = (n: number, d: number, digits = 1): string => (d > 0 ? ((100 * n) / d).toFixed(digits) : "n/a");
 
@@ -222,7 +229,7 @@ export function distanceGateState(paths: DistanceGatePaths = {}): DistanceGateSt
   let view: AmendmentsFile | undefined;
   let amendmentsProblem: string | undefined;
   try {
-    view = amendmentsAtStep(loadAmendments(paths.amendments ?? join(pkgRoot, AMENDMENTS_PATH), openFiling(join(pkgRoot, FILED_PATH))), "5b");
+    view = amendmentsThrough(amendmentsAtStep(loadAmendments(paths.amendments ?? join(pkgRoot, AMENDMENTS_PATH), openFiling(join(pkgRoot, FILED_PATH))), "5b"), DISTANCE_ENTRY);
   } catch (e) {
     amendmentsProblem = e instanceof Error ? e.message : String(e);
   }
@@ -238,7 +245,7 @@ export function distanceGateState(paths: DistanceGatePaths = {}): DistanceGateSt
   return {
     ...(amendmentsProblem === undefined ? {} : { amendmentsProblem }),
     ...(view === undefined ? {} : { viewDigest: amendmentsDigest(view) }),
-    viewPin: STEP5B_AMENDMENTS_PIN,
+    viewPin: DISTANCE_AMENDMENTS_PIN,
     ...(go === undefined ? {} : { go }),
     petitions: { P26: P26_IN_CONTRACTS, P27: P27_IN_CONTRACTS, P28A: P28A_IN_CONTRACTS, P28B: P28B_IN_CONTRACTS, P28C: P28C_IN_CONTRACTS },
     lifted: STEP7_ON_L_BUILT,
@@ -252,8 +259,8 @@ export function distanceGateWaits(st: DistanceGateState): readonly string[] {
   const waits: string[] = [];
   if (st.amendmentsProblem !== undefined) waits.push(`(1) an amendments file that loads: ${st.amendmentsProblem}`);
   else {
-    if (st.viewPin === null) waits.push("(1) 5b's view of the amendments file pinned: STEP5B_AMENDMENTS_PIN is null");
-    else if (st.viewDigest !== st.viewPin) waits.push(`(1) 5b's view of the amendments file as pinned: it digests to ${String(st.viewDigest)}, not STEP5B_AMENDMENTS_PIN ${st.viewPin}; an amendment is append-only`);
+    if (st.viewPin === null) waits.push("(1) the pass's view of the amendments file pinned: DISTANCE_AMENDMENTS_PIN is null");
+    else if (st.viewDigest !== st.viewPin) waits.push(`(1) 5b's view of the amendments file, cut after ${DISTANCE_ENTRY}, as pinned: it digests to ${String(st.viewDigest)}, not DISTANCE_AMENDMENTS_PIN ${st.viewPin}; an amendment is append-only`);
     if (st.go === undefined) waits.push(`(1) the contracts' typed yes of ${DISTANCE_OWNER_YES.answeredAt} filed in ${DISTANCE_ENTRY} (5b's view holds no ${DISTANCE_ENTRY}), before the first arm`);
     else {
       const go = st.go;
@@ -384,6 +391,8 @@ export interface PlayDistanceOptions {
   readonly arm: DistanceArm;
   readonly thirdOf?: Parameters<typeof playStep7Arm>[3]["thirdOf"];
   readonly thirds?: Parameters<typeof playStep7Arm>[3]["thirds"];
+  /** A further fold read from the same games (AM-24's Fix 4 reader); it must not change a game. */
+  readonly visit?: (league: League, events: readonly MatchEventEnvelope[], tunables: Tunables) => void;
 }
 
 /**
@@ -398,6 +407,7 @@ export function playDistanceArm(id: string, seedSet: SeedSet, env: Step1Env, opt
       visit: (league, ev, snapshot, tunables) => {
         o.visit?.(league, ev, snapshot, tunables);
         foldDistanceGame(folds[league], ev.events, tunables, league === "gen");
+        opts.visit?.(league, ev.events, tunables);
       },
     });
   const r = playStep7Arm(id, seedSet, env, {
@@ -431,7 +441,7 @@ const fitDirOf = (cacheDir: string): string => {
   return dir;
 };
 
-function readDistanceRecord(path: string): DistanceRecord {
+export function readDistanceRecord(path: string): DistanceRecord {
   const r = readStep7Record(path) as DistanceRecord;
   if (r.distance === undefined) throw new Error(`${path}: a cached arm-set with no distance folds is not this pass's (delete it)`);
   return r;
@@ -706,7 +716,7 @@ export interface DistanceGrade {
 
 const rateOf = (b: { readonly events: number; readonly attempts: number }): number | null => (b.attempts > 0 ? (100 * b.events) / b.attempts : null);
 
-function rowOf(id: string, R: number, records: DistanceRecords): DistanceRow | undefined {
+export function rowOf(id: string, R: number, records: DistanceRecords): DistanceRow | undefined {
   const r1 = records.get(id)?.[1];
   if (r1 === undefined) return undefined;
   const bins = (r: DistanceRecord | undefined, league: League): PointBins | undefined => (r === undefined ? undefined : binsOf(r as unknown as Step7Record, league));
@@ -858,6 +868,32 @@ export function gradeDistance(inp: GradeDistanceInputs): DistanceGrade {
   return { rows, pieces, pick, faults, lines, waits, readers };
 }
 
+/** One arm's reader table beside the real numbers (`row` its pressured-by-release rates). `moves` labels the move rows (AM-24 prints AM-23's old ones beside its own). */
+export function readerTable(s: ReaderSummary, row: DistanceRow | undefined, moves = ""): string[] {
+  const out: string[] = [];
+  out.push("| reading | sim | real |", "|---|---:|---:|");
+  out.push(`| pressure per 100 dropbacks (physical, the moment) | ${fix(s.pressurePer100, 1)} | ${String(DISTANCE_REAL.pressurePer100.ngs)} NGS, ${String(DISTANCE_REAL.pressurePer100.charted)} charted |`);
+  out.push(`| the new count per 100 attempts | ${fix(s.newCountPer100Attempts, 1)} | (the new count has no real number) |`);
+  out.push(`| first pressure, median (10th to 90th) s | ${fix(s.firstPressure.median, 1)} (${fix(s.firstPressure.p10, 1)} to ${fix(s.firstPressure.p90, 1)}) | ${String(DISTANCE_REAL.firstPressureSeconds.median)} (${String(DISTANCE_REAL.firstPressureSeconds.p10)} to ${String(DISTANCE_REAL.firstPressureSeconds.p90)}) |`);
+  out.push(`| the moment's man, median distance engaged / free yd | ${fix(s.momentDistance.engagedMedian, 1)} / ${fix(s.momentDistance.freeMedian, 1)} | ${String(DISTANCE_REAL.momentDistanceYards.engaged)} / ${String(DISTANCE_REAL.momentDistanceYards.free)} |`);
+  out.push(`| the moment's man engaged (within 1 yd of a blocker, INFERRED from R18's 0.8 yd) % | ${fix(s.momentDistance.engagedShare, 1)} | ${String(DISTANCE_REAL.withinOneYardOfBlockerShare)} |`);
+  out.push(`| sacks per 100 dropbacks | ${fix(s.sacksPer100, 2)} | ${String(DISTANCE_REAL.sacksPer100)} |`);
+  out.push(`| hit or sack per pressured dropback % | ${fix(s.hitOrSackPerPressured, 1)} | ${String(DISTANCE_REAL.hitOrSackPerPressured)} |`);
+  out.push(`| time to throw, mean / median s | ${fix(s.timeToThrow.mean, 2)} / ${fix(s.timeToThrow.median, 2)} | (the release curve below) |`);
+  out.push(`| the physical count by release bin % | ${row?.physicalRates.map((v) => fix(v, 1)).join(" / ") ?? "n/a"} | ${REAL.pressuredRaw.join(" / ")} |`);
+  out.push(`| the new count by release bin % | ${row?.newRates.map((v) => fix(v, 1)).join(" / ") ?? "n/a"} | (the new count has no real curve) |`);
+  out.push(`| ${moves}blocked man in his lap (n ${String(s.lap.n)}): ball out / stay / step up / give ground / slide % | ${MOVE_KINDS.map((k) => fix(s.lap.shares[k] ?? null, 0)).join(" / ")} | ${MOVE_KINDS.map((k) => String(DISTANCE_REAL.lap[k])).join(" / ")} (stay, step up, give ground, slide are shares of the rest in the real; here of all) |`);
+  out.push(`| ${moves}P(move by the next frame), free man 2-3 / 3-4 / 4-5 / 5-6 / 6-8 yd % | ${s.freeMoves.map((v) => fix(v, 1)).join(" / ")} (n ${s.freeMoveN.join("/")}) | ${DISTANCE_REAL.freeMovePercent.join(" / ")} |`);
+  out.push(`| ${moves}the same, blocked man % | ${s.blockedMoves.map((v) => fix(v, 1)).join(" / ")} (n ${s.blockedMoveN.join("/")}) | ${DISTANCE_REAL.blockedMovePercent.join(" / ")} |`);
+  out.push(`| PUSH arrivals per game / giving ground per game | ${fix(s.pushPerGame, 2)} / ${fix(s.giveGroundPerGame, 2)} | (no real number) |`);
+  out.push(`| must act at 0.5 s: a man felt within 0.5 s on the 0.5 s frame, under center / gun % | ${fix(s.mustAct05.underCenter, 1)} (n ${String(s.mustAct05.nUnderCenter)}) / ${fix(s.mustAct05.gun, 1)} (n ${String(s.mustAct05.nGun)}) | (watch) |`);
+  out.push(`| the cone's share of looks % | ${fix(s.cone.shareWithCone, 1)} of ${String(s.cone.looks)} | (no real number) |`);
+  out.push(`| F1's metric: OUTSIDE / INSIDE mean s, difference (n) | ${fix(s.f1.outside.mean)} / ${fix(s.f1.inside.mean)}, ${fix(s.f1.delta)} (${String(s.f1.outside.n)} / ${String(s.f1.inside.n)}; middle ${String(s.f1.middle.n)}, no look ${String(s.f1.noLook)}) | ${String(DISTANCE_REAL.f1.outsideMedian)} / ${String(DISTANCE_REAL.f1.insideMedian)} (medians), ${String(DISTANCE_REAL.f1.differenceSeconds)} |`);
+  out.push(`| the QB's depth by time, median yd, under center (0.0 to 2.5 s) | ${s.depth.underCenter.map((v) => fix(v, 1)).join(" / ")} | 1.4 / 1.8 / 3.2 / 5.3 / 7.2 / 8.2 |`);
+  out.push(`| the same, gun | ${s.depth.gun.map((v) => fix(v, 1)).join(" / ")} | 4.6 / 4.7 / 5.3 / 6.4 / 7.4 / 7.9 |`);
+  return out;
+}
+
 /** The report text: the grade's lines and the readers' tables beside the real numbers. */
 export function renderDistanceReport(g: DistanceGrade, meta: { readonly fingerprint: string; readonly commits: readonly string[]; readonly node: string; readonly amendments: string; readonly fits: DistanceFits }): string {
   const out: string[] = [
@@ -882,27 +918,8 @@ export function renderDistanceReport(g: DistanceGrade, meta: { readonly fingerpr
     "",
   ];
   for (const [id, s] of Object.entries(g.readers)) {
-    out.push(`## Readers: ${id} (generated league, seed set 1)`, "");
-    out.push("| reading | sim | real |", "|---|---:|---:|");
-    out.push(`| pressure per 100 dropbacks (physical, the moment) | ${fix(s.pressurePer100, 1)} | ${String(DISTANCE_REAL.pressurePer100.ngs)} NGS, ${String(DISTANCE_REAL.pressurePer100.charted)} charted |`);
-    out.push(`| the new count per 100 attempts | ${fix(s.newCountPer100Attempts, 1)} | (the new count has no real number) |`);
-    out.push(`| first pressure, median (10th to 90th) s | ${fix(s.firstPressure.median, 1)} (${fix(s.firstPressure.p10, 1)} to ${fix(s.firstPressure.p90, 1)}) | ${String(DISTANCE_REAL.firstPressureSeconds.median)} (${String(DISTANCE_REAL.firstPressureSeconds.p10)} to ${String(DISTANCE_REAL.firstPressureSeconds.p90)}) |`);
-    out.push(`| the moment's man, median distance engaged / free yd | ${fix(s.momentDistance.engagedMedian, 1)} / ${fix(s.momentDistance.freeMedian, 1)} | ${String(DISTANCE_REAL.momentDistanceYards.engaged)} / ${String(DISTANCE_REAL.momentDistanceYards.free)} |`);
-    out.push(`| the moment's man engaged (within 1 yd of a blocker, INFERRED from R18's 0.8 yd) % | ${fix(s.momentDistance.engagedShare, 1)} | ${String(DISTANCE_REAL.withinOneYardOfBlockerShare)} |`);
-    out.push(`| sacks per 100 dropbacks | ${fix(s.sacksPer100, 2)} | ${String(DISTANCE_REAL.sacksPer100)} |`);
-    out.push(`| hit or sack per pressured dropback % | ${fix(s.hitOrSackPerPressured, 1)} | ${String(DISTANCE_REAL.hitOrSackPerPressured)} |`);
-    out.push(`| time to throw, mean / median s | ${fix(s.timeToThrow.mean, 2)} / ${fix(s.timeToThrow.median, 2)} | (the release curve below) |`);
-    out.push(`| the physical count by release bin % | ${(g.rows.find((r) => r.id === id) ?? g.pieces.find((r) => r.id === id))?.physicalRates.map((v) => fix(v, 1)).join(" / ") ?? "n/a"} | ${REAL.pressuredRaw.join(" / ")} |`);
-    out.push(`| the new count by release bin % | ${(g.rows.find((r) => r.id === id) ?? g.pieces.find((r) => r.id === id))?.newRates.map((v) => fix(v, 1)).join(" / ") ?? "n/a"} | (the new count has no real curve) |`);
-    out.push(`| blocked man in his lap (n ${String(s.lap.n)}): ball out / stay / step up / give ground / slide % | ${MOVE_KINDS.map((k) => fix(s.lap.shares[k] ?? null, 0)).join(" / ")} | ${MOVE_KINDS.map((k) => String(DISTANCE_REAL.lap[k])).join(" / ")} (stay, step up, give ground, slide are shares of the rest in the real; here of all) |`);
-    out.push(`| P(move by the next frame), free man 2-3 / 3-4 / 4-5 / 5-6 / 6-8 yd % | ${s.freeMoves.map((v) => fix(v, 1)).join(" / ")} (n ${s.freeMoveN.join("/")}) | ${DISTANCE_REAL.freeMovePercent.join(" / ")} |`);
-    out.push(`| the same, blocked man % | ${s.blockedMoves.map((v) => fix(v, 1)).join(" / ")} (n ${s.blockedMoveN.join("/")}) | ${DISTANCE_REAL.blockedMovePercent.join(" / ")} |`);
-    out.push(`| PUSH arrivals per game / giving ground per game | ${fix(s.pushPerGame, 2)} / ${fix(s.giveGroundPerGame, 2)} | (no real number) |`);
-    out.push(`| must act at 0.5 s: a man felt within 0.5 s on the 0.5 s frame, under center / gun % | ${fix(s.mustAct05.underCenter, 1)} (n ${String(s.mustAct05.nUnderCenter)}) / ${fix(s.mustAct05.gun, 1)} (n ${String(s.mustAct05.nGun)}) | (watch) |`);
-    out.push(`| the cone's share of looks % | ${fix(s.cone.shareWithCone, 1)} of ${String(s.cone.looks)} | (no real number) |`);
-    out.push(`| F1's metric: OUTSIDE / INSIDE mean s, difference (n) | ${fix(s.f1.outside.mean)} / ${fix(s.f1.inside.mean)}, ${fix(s.f1.delta)} (${String(s.f1.outside.n)} / ${String(s.f1.inside.n)}; middle ${String(s.f1.middle.n)}, no look ${String(s.f1.noLook)}) | ${String(DISTANCE_REAL.f1.outsideMedian)} / ${String(DISTANCE_REAL.f1.insideMedian)} (medians), ${String(DISTANCE_REAL.f1.differenceSeconds)} |`);
-    out.push(`| the QB's depth by time, median yd, under center (0.0 to 2.5 s) | ${s.depth.underCenter.map((v) => fix(v, 1)).join(" / ")} | 1.4 / 1.8 / 3.2 / 5.3 / 7.2 / 8.2 |`);
-    out.push(`| the same, gun | ${s.depth.gun.map((v) => fix(v, 1)).join(" / ")} | 4.6 / 4.7 / 5.3 / 6.4 / 7.4 / 7.9 |`, "");
+    const row = g.rows.find((r) => r.id === id) ?? g.pieces.find((r) => r.id === id);
+    out.push(`## Readers: ${id} (generated league, seed set 1)`, "", ...readerTable(s, row), "");
   }
   if (g.waits.length > 0) out.push("## Waiting", "", ...g.waits.map((w) => `- ${w}`), "");
   return `${out.join("\n")}\n`;
@@ -965,7 +982,7 @@ export function runDistance(opts: DistanceOptions): DistanceRunResult {
   if (gate !== undefined) throw new Error(gate);
   const fits = opts.fits ?? readDistanceFits();
   const dials = fittedDials(fits);
-  const pre = preflightStep5b(opts.filedPath, opts.amendmentsPath);
+  const pre = preflightStep5b(opts.filedPath, opts.amendmentsPath, DISTANCE_VIEW);
   const plan = planDistance({ ...(opts.arms === undefined ? {} : { arms: opts.arms }), ...(opts.shard === undefined ? {} : { shard: opts.shard }), ...(opts.seedSet === undefined ? {} : { seedSet: opts.seedSet }) });
   const cacheDir = distanceCacheDir(opts.cacheParent, opts.env);
   log(`pocket step 5b distance: fingerprint ${opts.env.fingerprint}; amendments at 5b ${pre.digest}; dials: cone free base ${String(dials.coneFreeBase)}, felt horizon ${String(dials.pressureFeltSeconds)}; arms cached in ${cacheDir}`);
@@ -1143,7 +1160,7 @@ export function runDistanceDigests(opts: { readonly filedPath: string; readonly 
   const gate = distanceGateRefusal(opts.gate ?? distanceGateState());
   if (gate !== undefined) throw new Error(gate);
   const dials = fittedDials(opts.fits ?? readDistanceFits());
-  const pre = preflightStep5b(opts.filedPath, opts.amendmentsPath);
+  const pre = preflightStep5b(opts.filedPath, opts.amendmentsPath, DISTANCE_VIEW);
   const arms: Record<string, DistanceDigestsResult["arms"][string]> = {};
   for (const id of opts.arms ?? DISTANCE_RUN_IDS) {
     const a = buildDistanceArm(id, dials, { feel: pre.feel });
@@ -1157,7 +1174,7 @@ export function runDistanceDigests(opts: { readonly filedPath: string; readonly 
 
 /** The `--report` and `--out` that would write over committed records: the first pass's, the fit records, and the pass's own once final. */
 export function closedDistanceWrites(args: Pick<Step5bArgs, "report" | "out">, cwd: string, pkgRoot: string = PKG_ROOT, o: { readonly final?: boolean } = {}): readonly string[] {
-  const final = o.final ?? DISTANCE_RECORDS_FINAL;
+  const final = o.final ?? STEP5B_DISTANCE_FINAL;
   const own = new Set([STEP5B_FIRST_PASS_FILE, STEP5B_FIRST_PASS_REPORT, DISTANCE_F1_FILE, DISTANCE_F2_FILE, DISTANCE_REFIT_FILE, ...(final ? DISTANCE_RECORDS : [])].map((r) => realOf(join(pkgRoot, r))));
   const mine = (["report", "out"] as const).flatMap((flag) => {
     const value = args[flag];
@@ -1185,7 +1202,7 @@ export async function distanceCommand(args: Step5bArgs, log: (line: string) => v
   }
   const cacheParent = args.cache ?? join(PKG_ROOT, DISTANCE_CACHE);
   if (args.fit !== undefined) {
-    const pre = preflightStep5b(filedPath, amendmentsPath);
+    const pre = preflightStep5b(filedPath, amendmentsPath, DISTANCE_VIEW);
     const t = { mobility: thirdsOf(1), step7: step7ThirdsOf(1) };
     const fitOpts: FitOptions = { env, amendments: pre.digest, classify: pre.guard.classify, cacheParent, log, thirdOf: t.mobility, thirds: t.step7 };
     if (args.fit === "F1") {

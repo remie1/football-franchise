@@ -35,7 +35,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Tunables } from "@ff/engine";
 import { canonicalise } from "../harness/digest.js";
-import { AMENDMENTS_PATH, amendmentsAtStep, amendmentsDigest, loadAmendments, type AmendmentsFile } from "./amendments.js";
+import { AMENDMENTS_PATH, amendmentsAtStep, amendmentsDigest, amendmentsThrough, loadAmendments, type AmendmentsFile } from "./amendments.js";
 import { STEP5B_PASS1_IDS, STEP5B_PASS2_IDS, STEP5B_POINT_IDS } from "./arms.js";
 import { FILED_PATH } from "./bands.js";
 import { goldenGames, type SeedSet } from "./corpus.js";
@@ -713,8 +713,11 @@ export interface Step5bRunResult {
   readonly grade?: Step5bGrade;
 }
 
-/** The preflight: the filing, the amendments whole, 5b's view under its pin with AM-22 in it, step 7's own preflight (its view, guard and answers). */
-export function preflightStep5b(filedPath: string, amendmentsPath: string): Step7Preflight & { readonly digest: string } {
+/**
+ * The preflight: the filing, the amendments whole, 5b's view under its pin with AM-22 in it, step 7's own preflight (its view, guard and answers).
+ * `at` cuts the view after an entry and holds it to that pass's own pin (AM-23's distance pass: `amendmentsThrough`).
+ */
+export function preflightStep5b(filedPath: string, amendmentsPath: string, at?: { readonly through: string; readonly pin: string }): Step7Preflight & { readonly digest: string } {
   const refuse = (why: string): never => {
     throw new Error(`ADR-089 step 5b: refused before anything plays: ${why}`);
   };
@@ -727,9 +730,10 @@ export function preflightStep5b(filedPath: string, amendmentsPath: string): Step
   } catch (e) {
     return refuse(e instanceof Error ? e.message : String(e));
   }
-  const view = amendmentsAtStep(whole, "5b");
+  const view = at === undefined ? amendmentsAtStep(whole, "5b") : amendmentsThrough(amendmentsAtStep(whole, "5b"), at.through);
+  const pin = at === undefined ? STEP5B_AMENDMENTS_PIN : at.pin;
   const digest = amendmentsDigest(view);
-  if (STEP5B_AMENDMENTS_PIN === null || digest !== STEP5B_AMENDMENTS_PIN) refuse(`5b's view of the amendments file digests to ${digest}, not the pin ${String(STEP5B_AMENDMENTS_PIN)}: an amendment is append-only`);
+  if (pin === null || digest !== pin) refuse(`5b's view of the amendments file digests to ${digest}, not the pin ${String(pin)}: an amendment is append-only`);
   if (!view.entries.some((e) => e.id === STEP5B_GATE_ENTRY)) refuse(`${STEP5B_GATE_ENTRY} is not in 5b's view`);
   const pre = preflightStep7(filedPath, amendmentsPath);
   return { ...pre, digest };

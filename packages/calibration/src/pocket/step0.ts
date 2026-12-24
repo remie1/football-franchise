@@ -58,7 +58,7 @@ import "../metrics/index.js";
 import { openRealForTuning, type TuningRealInput } from "../metrics/realInput.js";
 import { getMetric } from "../metrics/registry.js";
 import { isInapplicable, pointEstimate, type MetricOutcome } from "../metrics/types.js";
-import { DISTANCE_RUN_IDS } from "./distanceArms.js";
+import { DISTANCE_RUN_IDS, TUNE_GRID_IDS } from "./distanceArms.js";
 import { armRefusal, isRunIdOf, STEP5B_PASS1_IDS, STEP5B_PASS2_IDS, type ArmId, type ArmStep } from "./arms.js";
 import { BASE_ROW_IDS, FILED_PATH } from "./bands.js";
 import { constructById, M_IDS, NOBODY_OPEN_CLASSES, THROW_CLASSES, type MId, type ThrowClass } from "./constructs.js";
@@ -628,14 +628,17 @@ export interface Step5bArgs {
   readonly freshBase?: "F0" | "H0W";
   /** ADR-089 AM-23: the distance pass (`--distance`), its fits (`--fit F1|F2`) and F2's re-fit at the winner (`--refit`). */
   readonly distance?: true;
-  readonly fit?: "F1" | "F2";
+  readonly fit?: "F0" | "F1" | "F2";
   readonly refit?: true;
+  /** ADR-089 AM-24: the tune round (`--tune`), its fits `--fit F0|F2`. */
+  readonly tune?: true;
 }
 
 const STEP5B_RELOCATED_USAGE =
   "pocket -- --step 5b [--pass 1] [--shard i/n] [--arms N1,N9,JF] [--cache <dir>] [--seed-set 1|2] [--report <file.md>] [--out <file.json>], " +
   "pocket -- --step 5b --fresh-base F0|H0W --seed-set 1|2 --out <file.json>, " +
-  "pocket -- --step 5b --reselect --from <file.json> --first-pass <file.json>, or pocket -- --step 5b --digests --out <file.json>";
+  "pocket -- --step 5b --reselect --from <file.json> --first-pass <file.json>, pocket -- --step 5b --digests --out <file.json>, " +
+  "pocket -- --step 5b --distance ... (AM-23), or pocket -- --step 5b --tune ... (AM-24)";
 
 /** Why 5b takes no `--after-owner` (plan §2.3 O6). */
 export const STEP5B_AFTER_OWNER_REFUSAL =
@@ -654,7 +657,7 @@ export function parseStep5bArgs(argv: readonly string[], cwd: string = process.c
   let from: string | undefined;
   let firstPass: string | undefined;
   let freshBase: "F0" | "H0W" | undefined;
-  let fit: "F1" | "F2" | undefined;
+  let fit: "F0" | "F1" | "F2" | undefined;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i] as string;
     const value = (): string => {
@@ -720,20 +723,52 @@ export function parseStep5bArgs(argv: readonly string[], cwd: string = process.c
       }
       case "--fit": {
         const v = value();
-        if (v !== "F1" && v !== "F2") throw new SyntaxError(`--fit takes F1 or F2 (AM-23 fits); ${v} is not`);
+        if (v !== "F0" && v !== "F1" && v !== "F2") throw new SyntaxError(`--fit takes F1 or F2 (AM-23 fits, --distance) or F0 or F2 (AM-24 fits, --tune); ${v} is not`);
         fit = v;
         break;
       }
       case "--digests":
       case "--reselect":
       case "--distance":
+      case "--tune":
       case "--refit":
         break;
       default:
         throw new SyntaxError(`unknown argument ${arg} (${STEP5B_RELOCATED_USAGE})`);
     }
   }
+  if (seen.includes("--tune")) {
+    if (seen.includes("--distance")) throw new SyntaxError("--tune (AM-24) and --distance (AM-23) are two passes: give one");
+    if (seen.includes("--reselect") || freshBase !== undefined || pass !== undefined || from !== undefined || firstPass !== undefined) throw new SyntaxError("--tune (AM-24) takes no --pass, --reselect, --fresh-base, --from or --first-pass");
+    if (fit === "F1") throw new SyntaxError("--tune takes --fit F0 or F2: F1 (the cone) is AM-23's and is kept");
+    if (fit !== undefined) {
+      const allowedWith = ["--tune", "--fit", "--refit", "--cache", ...(fit === "F2" ? ["--shard"] : [])];
+      const others = [...new Set(seen.filter((f) => !allowedWith.includes(f)))];
+      if (others.length > 0) throw new SyntaxError(`--tune --fit ${fit} plays one fit and takes only --cache${fit === "F2" ? ", --shard and --refit" : ""} (not ${others.join(", ")})`);
+    }
+    if (seen.includes("--refit") && fit !== "F2") throw new SyntaxError("--refit is F2's re-fit at the winner: --fit F2 --refit");
+    if (seen.includes("--digests")) {
+      const others = [...new Set(seen.filter((f) => !["--tune", "--digests", "--out"].includes(f)))];
+      if (others.length > 0) throw new SyntaxError(`--tune --digests plays the golden 50 a league (R-1); it takes --out (not ${others.join(", ")})`);
+      if (out === undefined) throw new SyntaxError("--digests writes its folds to --out <file>");
+      return { step: "5b", tune: true, digests: true, out };
+    }
+    if (arms !== undefined) for (const a of arms) if (!TUNE_GRID_IDS.includes(a)) throw new SyntaxError(`--arms: ${a} is not a tune arm (${TUNE_GRID_IDS.join(", ")})`);
+    return {
+      step: "5b",
+      tune: true,
+      ...(fit === undefined ? {} : { fit }),
+      ...(seen.includes("--refit") ? { refit: true as const } : {}),
+      ...(arms === undefined ? {} : { arms }),
+      ...(shard === undefined ? {} : { shard }),
+      ...(cache === undefined ? {} : { cache }),
+      ...(seedSet === undefined ? {} : { seedSet }),
+      ...(report === undefined ? {} : { report }),
+      ...(out === undefined ? {} : { out }),
+    };
+  }
   if (seen.includes("--distance")) {
+    if (fit === "F0") throw new SyntaxError("--distance takes --fit F1 or F2; F0 is AM-24's (--tune)");
     if (seen.includes("--reselect") || freshBase !== undefined || pass !== undefined || from !== undefined || firstPass !== undefined) throw new SyntaxError("--distance (AM-23) takes no --pass, --reselect, --fresh-base, --from or --first-pass");
     if (fit !== undefined) {
       const others = [...new Set(seen.filter((f) => !["--distance", "--fit", "--refit", "--cache"].includes(f)))];
@@ -762,7 +797,7 @@ export function parseStep5bArgs(argv: readonly string[], cwd: string = process.c
       ...(out === undefined ? {} : { out }),
     };
   }
-  if (fit !== undefined || seen.includes("--refit")) throw new SyntaxError("--fit and --refit belong to the distance pass (--distance)");
+  if (fit !== undefined || seen.includes("--refit")) throw new SyntaxError("--fit and --refit belong to the distance pass (--distance) or the tune round (--tune)");
   if (arms !== undefined) {
     const names = pass === 2 ? STEP5B_PASS2_IDS : STEP5B_PASS1_IDS;
     for (const a of arms) if (!names.includes(a)) throw new SyntaxError(`--arms: ${a} is not an arm (step 5b's pass ${pass === 2 ? "2" : "1"}: ${pass === 2 ? "D1, F5, F0, H0W, H0, H7W to H15W, H0MW, J0, J0W, J0MW, JF, JFW, J2W, J2RW, J10W, J11W to J27W, JF4W to JF9W" : "N1 to N14, JF"})`);
@@ -1668,6 +1703,11 @@ export async function pocketCommand(argv: readonly string[]): Promise<void> {
     }
     if (args.step === "5b") {
       // The relocated 5b's harness (step5b.ts) is loaded only for 5b; its gate refuses while the L lift is not in.
+      if ((args as Step5bArgs).tune === true) {
+        const { tuneCommand } = await import("./step5bTune.js");
+        await tuneCommand(args as Step5bArgs, log);
+        return;
+      }
       if ((args as Step5bArgs).distance === true) {
         const { distanceCommand } = await import("./step5bDistance.js");
         await distanceCommand(args as Step5bArgs, log);

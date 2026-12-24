@@ -987,11 +987,24 @@ export const P28A_IN_CONTRACTS = true;
 export const P28B_IN_CONTRACTS = true;
 export const P28C_IN_CONTRACTS = true;
 
+/**
+ * ADR-089 AM-24, petition P29 (doc only), restated from the engine (`P29_IN_CONTRACTS` in `sim/pocketRules.ts`, off the barrel;
+ * `distanceBuild.test.ts` reads the engine's source and fails while the two differ): `POCKET_PLACES.feltSeconds` and `pocket_sense`
+ * may time a man still in his block from his pile's pace. Gates `pocket.places.pressure.feltStart` PACE. FALSE until the owner's
+ * typed yes lands the text in contracts; this constant and the engine's flip together, in the same commit. A test grants it
+ * through `StampPetitions.P29`.
+ */
+export const P29_IN_CONTRACTS = false;
+
+/** AM-24: the bounds of `pocket.places.pressure.feltExtraYards` under `feltStart` PACE, restated from the engine (the fit's own). */
+export const FELT_EXTRA_PACE_MIN = -1;
+export const FELT_EXTRA_PACE_MAX = 2;
+
 /** The distance build's five petitions, in the engine's order. */
 export const DISTANCE_PETITION_NAMES = Object.freeze(["P26", "P27", "P28A", "P28B", "P28C"] as const);
 export type DistancePetition = (typeof DISTANCE_PETITION_NAMES)[number];
 /** A test's own set of the distance build's petitions (one left out reads as its constant). */
-export type DistancePetitions = { readonly [P in DistancePetition]?: boolean };
+export type DistancePetitions = { readonly [P in DistancePetition]?: boolean } & { readonly P29?: boolean };
 /** Each distance petition's state under `petitions` (the constants when none is given). */
 export function distancePetitionsUnder(petitions: DistancePetitions = {}): Readonly<Record<DistancePetition, boolean>> {
   return {
@@ -2680,8 +2693,21 @@ function assertPlacesDials(tunables: Tunables, where: string): void {
     if (tunables.pocket.sight?.cone === undefined) fail(`${label}.pressure without the vision cone (pocket.sight.cone): the cone is part of the owner's rule`);
     if (!isObject(pressure)) fail(`${label}.pressure must be an object, got ${String(pressure)}`);
     const p = pressure as Readonly<Record<string, unknown>>;
-    closedKeys(p, ["pressureFeltSeconds", "feltExtraYards", "inFrontYards"], `${label}.pressure`, "pressure by distance");
-    for (const key of ["pressureFeltSeconds", "feltExtraYards", "inFrontYards"] as const) positive(p[key], `${label}.pressure.${key}`);
+    closedKeys(p, ["pressureFeltSeconds", "feltExtraYards", "inFrontYards", "feltStart"], `${label}.pressure`, "pressure by distance");
+    const feltStart = p["feltStart"];
+    if (feltStart !== undefined && feltStart !== "TOP" && feltStart !== "PACE") {
+      fail(`${label}.pressure.feltStart must be "TOP" or "PACE" (left out is TOP), got ${String(feltStart)}`);
+    }
+    for (const key of ["pressureFeltSeconds", "inFrontYards"] as const) positive(p[key], `${label}.pressure.${key}`);
+    if (feltStart === "PACE") {
+      const extra = p["feltExtraYards"];
+      if (!finiteNumber(extra)) fail(`${label}.pressure.feltExtraYards must be a finite number, got ${String(extra)}`);
+      if ((extra as number) < FELT_EXTRA_PACE_MIN || (extra as number) > FELT_EXTRA_PACE_MAX) {
+        fail(`${label}.pressure.feltExtraYards under feltStart PACE must be in [${String(FELT_EXTRA_PACE_MIN)}, ${String(FELT_EXTRA_PACE_MAX)}], got ${String(extra)}`);
+      }
+    } else {
+      positive(p["feltExtraYards"], `${label}.pressure.feltExtraYards`);
+    }
     if ((p["pressureFeltSeconds"] as number) < tunables.arrival.collapsingWithinSeconds) {
       fail(`${label}.pressure.pressureFeltSeconds (${String(p["pressureFeltSeconds"])}) is below arrival.collapsingWithinSeconds (${String(tunables.arrival.collapsingWithinSeconds)}): the felt PRESSURE band would be empty`);
     }
@@ -2747,6 +2773,9 @@ export function placesRefusal(tunables: Tunables, petitions: DistancePetitions =
   }
   if (places.pressure !== undefined && !p.P28B) {
     return refused("pocket.places.pressure", "P28B", "a man in his block is looked for and the status reads him, which the pocket_sense and POCKET_STATUS docs allow only with P28b");
+  }
+  if (places.pressure?.feltStart === "PACE" && !(petitions.P29 ?? P29_IN_CONTRACTS)) {
+    return `pocket.places.pressure.feltStart PACE is refused before any game until petition P29 is lifted: a man in his block timed from his pile's pace is not what the feltSeconds and pocket_sense docs say until P29`;
   }
   if (places.push !== undefined && !p.P28C) return refused("pocket.places.push", "P28C", "the bull rush's PUSH words on shape L are P28c's");
   if (places.giveGround !== undefined && !p.P26) return refused("pocket.places.giveGround", "P26", "it writes QB_DECISION GIVE_GROUND, the choice P26 adds");

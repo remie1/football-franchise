@@ -16,6 +16,8 @@ import { parsePocketArgs } from "../src/pocket/step0.js";
 import { preflightStep5b, STEP5B_FIRST_PASS_FILE } from "../src/pocket/step5b.js";
 import {
   closedDistanceWrites,
+  DISTANCE_AMENDMENTS_PIN,
+  STEP5B_DISTANCE_FINAL,
   DISTANCE_DIRTY_REFUSAL,
   DISTANCE_ENTRY,
   DISTANCE_F1_FILE,
@@ -50,7 +52,7 @@ import { step3StampOf } from "../src/pocket/step3.js";
 import { step7RecipeOf } from "../src/pocket/step7.js";
 import { runDistance, renderDistanceReport } from "../src/pocket/step5bDistance.js";
 import { distanceCommand } from "../src/pocket/step5bDistance.js";
-import { amendmentsAtStep, amendmentsDigest, loadAmendments } from "../src/pocket/amendments.js";
+import { amendmentsAtStep, amendmentsDigest, amendmentsThrough, loadAmendments } from "../src/pocket/amendments.js";
 import { openFiling } from "../src/pocket/step0.js";
 import { STEP5B_AMENDMENTS_PIN } from "../src/pocket/step5.js";
 import { horizonsOf } from "../src/pocket/distanceReaders.js";
@@ -94,9 +96,14 @@ describe("AM-23's gate", () => {
   it("is 5b's view of the file: the first pass's view without AM-23 is still its stored stamp", () => {
     const file = loadAmendments(resolve(PKG, AMENDMENTS_PATH), openFiling(resolve(PKG, FILED_PATH)));
     const view = amendmentsAtStep(file, "5b");
-    expect(view.entries.at(-1)!.id).toBe(DISTANCE_ENTRY);
+    // AM-24 (the tune round) is filed before 5b too: this pass reads the view cut after AM-23, at its own pin.
+    const own = amendmentsThrough(view, DISTANCE_ENTRY);
+    expect(view.entries.at(-1)!.id).toBe("AM-24");
     expect(amendmentsDigest(view)).toBe(STEP5B_AMENDMENTS_PIN);
-    expect(amendmentsDigest({ ...view, entries: view.entries.slice(0, -1) })).toBe(STEP5B_FIRST_PASS_AMENDMENTS_PIN);
+    expect(amendmentsDigest(own)).toBe(DISTANCE_AMENDMENTS_PIN);
+    expect(amendmentsDigest({ ...own, entries: own.entries.slice(0, -1) })).toBe(STEP5B_FIRST_PASS_AMENDMENTS_PIN);
+    expect(distanceGateState().viewDigest).toBe(DISTANCE_AMENDMENTS_PIN);
+    expect(preflightStep5b(resolve(PKG, FILED_PATH), resolve(PKG, AMENDMENTS_PATH), { through: DISTANCE_ENTRY, pin: DISTANCE_AMENDMENTS_PIN }).digest).toBe(DISTANCE_AMENDMENTS_PIN);
   });
 });
 
@@ -119,6 +126,9 @@ describe("the first pass is untouched", () => {
     expect(closedDistanceWrites({ out: DISTANCE_F1_FILE }, PKG, PKG)).not.toEqual([]);
     expect(closedDistanceWrites({ out: DISTANCE_F2_FILE }, PKG, PKG)).not.toEqual([]);
     expect(closedDistanceWrites({ out: "/tmp/elsewhere.json", report: "/tmp/elsewhere.md" }, PKG, PKG)).toEqual([]);
+    // AM-23's own records are final since AM-24.
+    expect(STEP5B_DISTANCE_FINAL).toBe(true);
+    expect(closedDistanceWrites({ report: "reports/adr-089-step5b.distance.md", out: "reports/adr-089-step5b.distance.json" }, PKG, PKG)).toHaveLength(2);
   });
   it("is 0.0068 of seed noise in N14's physical loss between its two sets", () => {
     const n = firstPassSeedNoise(PKG);

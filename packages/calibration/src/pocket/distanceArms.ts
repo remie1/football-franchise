@@ -58,6 +58,10 @@ export const DISTANCE_ALL_IDS: readonly string[] = Object.freeze([...DISTANCE_RU
 /** The fits' clock. */
 export const DISTANCE_FIT_R = 8;
 
+/** AM-24's tune round: T followed by R, R = 3 to 10 (`step5bTune.ts`). */
+export const TUNE_GRID_R: readonly number[] = Object.freeze([3, 4, 5, 6, 7, 8, 9, 10]);
+export const TUNE_GRID_IDS: readonly string[] = Object.freeze(TUNE_GRID_R.map((r) => `T${String(r)}`));
+
 export const isDistanceArmId = (id: string): boolean => DISTANCE_ALL_IDS.includes(id);
 export const distanceRunOf = (id: string): number | undefined => (DISTANCE_GRID_IDS.includes(id) ? Number(id.slice(1)) : DISTANCE_PIECE_IDS.includes(id) || DISTANCE_FIT_IDS.includes(id) ? DISTANCE_FIT_R : undefined);
 
@@ -93,10 +97,10 @@ export function coneAt(base: number): NonNullable<PocketSight["cone"]> {
 }
 
 /** The places block of `set` at the dial `pressureFeltSeconds` (every other dial the start value). */
-export function placesOf(set: PieceSet, pressureFeltSeconds: number): PocketPlaces {
+export function placesOf(set: PieceSet, pressureFeltSeconds: number, pace?: { readonly extraYards: number }): PocketPlaces {
   const base = { qb: PLACES_START.qb, pile: PLACES_START.pile, run: PLACES_START.run };
   if (set === "CONE") throw new RangeError("placesOf: the cone alone carries no places");
-  const pressure = Object.freeze({ ...PLACES_PRESSURE_START, pressureFeltSeconds });
+  const pressure = Object.freeze({ ...PLACES_PRESSURE_START, pressureFeltSeconds, ...(pace === undefined ? {} : { feltStart: "PACE" as const, feltExtraYards: pace.extraYards }) });
   return Object.freeze({
     ...base,
     pressure,
@@ -112,6 +116,11 @@ export interface DistanceBuildOptions {
   readonly petitions?: StampPetitions;
   /** A test's grant of `STEP7_ON_L_BUILT` (default: the constant). */
   readonly lift?: boolean;
+  /**
+   * AM-24 (petition P29): a man in his block is timed from his pace (`pocket.places.pressure.feltStart` PACE) with these extra
+   * yards in place of AM-23's TOP rule. Left out (every AM-23 arm) the tree is unchanged.
+   */
+  readonly pace?: { readonly extraYards: number };
 }
 
 /** A built distance arm: JF's tree on shape L with the pieces. It reads as a step-7 arm (`playStep7Arm` takes it with `foldId` JF's). */
@@ -147,7 +156,7 @@ export function buildDistanceArm(id: string, dials: DistanceDials, o: DistanceBu
   const blocks = {
     ...jfBlocks,
     sight: { ...jfBlocks.sight, cone: coneAt(dials.coneFreeBase) },
-    ...(pieces === "CONE" ? {} : { places: placesOf(pieces, dials.pressureFeltSeconds) }),
+    ...(pieces === "CONE" ? {} : { places: placesOf(pieces, dials.pressureFeltSeconds, o.pace) }),
   };
   const at: Step5Grid = { shape: "L", R };
   let tunables;
