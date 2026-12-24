@@ -45,7 +45,7 @@ import { currentJob } from "../staff/world.js";
 import { winNowLean } from "../winNow/lean.js";
 import { salaryLeft, tradePlayer } from "./money.js";
 import { MIDDLE_HABITS, HABITS, habitsReader, rawNotProducingReader, type GmHabits } from "./habits.js";
-import { futurePickDialOf, gmPickValue, landingSpread, marketValue, pickCurveOf, type GmCurve } from "./pickValue.js";
+import { futurePickDialOf, gmPickValue, landingSpread, marketValue, pickCurveOf, PICK_COUNT, type GmCurve } from "./pickValue.js";
 import { biasFactor, netSurplus, toPickUnits } from "./playerValue.js";
 import { frontOfficeStyleOf } from "./style.js";
 import type { StyleDraw } from "./traits.js";
@@ -167,6 +167,18 @@ export const CONCERN_DISCOUNT = 0.15;
 export const COLD_FEET = 0.01;
 /** The most picks one side gives in a deal. CHOSEN (real deals: one to three). */
 const MOST_PICKS = 2;
+/**
+ * What the second pick in a package costs its payer on top of its own worth, in his worth of the
+ * coming draft's last pick (`lastPickWorth`): one pick fewer to use or to deal later, and one more
+ * piece to agree on. The receiver asks for it at the open market's worth of that pick on top
+ * (`publicWorth`). Real trades of one man for picks, 2016-25: of the 26.4 a season that sent every
+ * pick to his old team, 12% sent two, and 17.6 a season sent picks both ways, most often a sixth
+ * sent and a seventh sent back. Late picks sit close together on every GM's own chart, so without
+ * it two late picks were often the cheapest way to meet a small price: ours sent two in 26% of
+ * the first kind and sent picks both ways 10.0 times a season (step 7's check, 4 seeds of 2
+ * seasons on main 75e8ff93, 2026-12-24). CHOSEN as one last pick: the unit, not fitted.
+ */
+export const SECOND_PICK = { lastPicks: 1 } as const;
 
 /** A team in a trade, with its GM's ways of weighing (style, pick chart, future-pick dial) and his habits today (step 7). */
 export interface TradeSide {
@@ -386,6 +398,17 @@ export function pickWorth(side: Side, p: DraftPick, c: Ctx): number {
   });
 }
 
+/** The coming draft's last pick (`PICK_COUNT`), held by the side: the least a pick is worth. */
+const lastPick = (side: Side, c: Ctx): DraftPick => ({
+  draft: c.drafts[0]!, round: c.rules.draft?.rounds ?? 7, overall: PICK_COUNT,
+  originalTeam: side.team.id, owner: side.team.id, kind: "REGULAR",
+});
+
+/** A GM's worth of the coming draft's last pick: the unit of `SECOND_PICK`. */
+export function lastPickWorth(side: Side, c: Ctx): number {
+  return pickWorth(side, lastPick(side, c), c);
+}
+
 /**
  * Step 7: a pick's value on the open market, as the league reads it: where the league reckons it lands,
  * priced by an even-handed GM in the middle of the styles with the real markdown a year (dial 1, no
@@ -493,11 +516,16 @@ const evensOut = (back: DraftPick, pick: DraftPick): boolean =>
  * evened out a sixth 63 times, a fifth 25 and a fourth 12, from the same draft 103 times. With any of
  * the receiver's picks as the change, ours evened out firsts with seconds (2026-12-18). CHOSEN as the
  * rule that keeps the change small; the same draft's change alone, when it held one, made fewer deals
- * send a pick back (7.0 a season against 8.9) and sent 66% from the same draft against 46%.
+ * send a pick back (7.0 a season against 8.9) and sent 66% from the same draft against 46%. A
+ * two-pick package costs the payer, and the receiver's ask, a last pick more (`SECOND_PICK`); a man
+ * with one pick carries one pick.
  */
 function packages(payer: Side, receiver: Side, c: Ctx, swaps: readonly SwapMan[] = []): Package[] {
   const rounds = c.rules.draft?.rounds ?? 7;
   const held = heldPicks(payer.team.id, c.people, c.drafts, rounds);
+  const last = lastPick(payer, c);
+  const second = SECOND_PICK.lastPicks * pickWorth(payer, last, c);
+  const secondOpen = SECOND_PICK.lastPicks * publicWorth(last, c);
   const priced = held.map((pick) => ({ pick, cost: pickWorth(payer, pick, c), worth: pickTaken(receiver, pick, c), open: publicWorth(pick, c), appeal: publicTaken(pick, c) }));
   const out: Package[] = priced.map((x) => ({ picks: [x.pick], payerCost: x.cost, receiverWorth: x.worth, open: x.open, appeal: x.appeal }));
   const backs = heldPicks(receiver.team.id, c.people, c.drafts, rounds)
@@ -515,7 +543,7 @@ function packages(payer: Side, receiver: Side, c: Ctx, swaps: readonly SwapMan[]
     for (let i = 0; i < priced.length; i++) {
       for (let j = i + 1; j < priced.length; j++) {
         const a = priced[i]!, b = priced[j]!;
-        out.push({ picks: [a.pick, b.pick], payerCost: a.cost + b.cost, receiverWorth: a.worth + b.worth, open: a.open + b.open, appeal: a.appeal + b.appeal });
+        out.push({ picks: [a.pick, b.pick], payerCost: a.cost + b.cost + second, receiverWorth: a.worth + b.worth, open: a.open + b.open + secondOpen, appeal: a.appeal + b.appeal });
       }
     }
   }
