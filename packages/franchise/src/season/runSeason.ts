@@ -182,8 +182,10 @@ export interface RunSeasonInput {
    * ADR-102 step 3: the players' personality (`personalitySteps`): each man's weekly mood by his needs, the
    * locker room's weekly reading (`LOCKER_ROOM_READ`) and each unit's acceptance of its coach, run after
    * every other step but the fans' mood. It turns on the sheets' other readers with it: the coaches' roster
-   * fit (`coaching.personality`) and contract talks (`leagueYear.personality`). Needs `people`. Absent: no
-   * weekly mood, the sheets read as each step's own switch says, and the run is as before.
+   * fit (`coaching.personality`), contract talks (`leagueYear.personality`), and (step 4) the teams' character
+   * reads in the draft, each GM's tolerances on his board (`draft.personality`) and the draft buzz's public
+   * read (`trades.personality`). Needs `people`. Absent: no weekly mood, the sheets read as each step's own
+   * switch says, and the run is as before.
    */
   personality?: PersonalityStepsConfig;
   /**
@@ -345,6 +347,8 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
     ? { ...draftBase, ahead: aheadView(draftBase.rate, aheadOptionsOf(draftBase)) } : draftBase;
   const playersConfig = reserve && draftConfig && playersBase
     ? { ...playersBase, rosterMoves: reserveMoves(draftConfig, draftConfig.ahead!, playersBase.unfilled) } : playersBase;
+  // ADR-102 step 4: the personality switch turns on the teams' character reads in the draft, and the buzz's.
+  const draftWith = draftConfig && input.personality ? { ...draftConfig, personality: true } : draftConfig;
   const steps = [
     ...(input.daySteps ?? []), ...(playersConfig ? playerSteps(playersConfig) : []),
     ...(input.meeting ? meetingSteps(input.meeting) : []),
@@ -358,20 +362,21 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
     // ADR-095 step 5c: with classes made two years early, the market grades them against the draft's own class maker.
     ...(input.trades ? tradeSteps({
       ...input.trades,
+      ...(input.personality ? { personality: true } : {}),
       ...(!input.trades.ahead && ahead ? { ahead } : {}),
       // The players' lineup test, when the market has none of its own: no GM deals away the side he fields.
       ...(!input.trades.unfilled && playersBase?.unfilled ? { unfilled: playersBase.unfilled } : {}),
       ...(!input.trades.makeClass && draftConfig?.classesAhead ? { makeClass: draftConfig.makeClass } : {}),
     }) : []),
-    ...(draftConfig ? draftSteps(input.trades ? {
-      ...draftConfig,
+    ...(draftWith ? draftSteps(input.trades ? {
+      ...draftWith,
       // ADR-095 step 5b: with the trade market on, teams trade picks on draft day too.
       onTheClock: (ctx) => draftDayTrades({
-        rate: draftConfig.rate, rounds: ctx.rules.draft?.rounds ?? 7,
-        ...(draftConfig.classesAhead ? { makeClass: draftConfig.makeClass } : {}),
+        rate: draftWith.rate, rounds: ctx.rules.draft?.rounds ?? 7,
+        ...(draftWith.classesAhead ? { makeClass: draftWith.makeClass } : {}),
         ...(input.trades?.user ? { user: input.trades.user } : {}),
       }, ctx.seed, ctx.state, ctx.dayStart?.staff ?? input.people?.staff),
-    } : draftConfig) : []),
+    } : draftWith) : []),
     // ADR-103 step 3: the coach's GM, with the books as the day left them, before the personality and mood read the day.
     ...(input.briefings ? capBriefingSteps({ ...input.briefings, cap: input.briefings.cap ?? sharedCap ?? flatCap(input.rules ?? DEFAULT_LEAGUE_RULES) }) : []),
     ...(input.personality ? personalitySteps(input.personality) : []),

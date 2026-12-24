@@ -90,6 +90,13 @@ export interface TradeStepsConfig {
    * the lineup.
    */
   unfilled?: PlayerStepsConfig["unfilled"];
+  /**
+   * ADR-102 step 4: the players' personality (`runSeason`'s `personality` sets it). The draft buzz then reads
+   * the public's character read (`draft/character.ts`): its board marks a man down for a public red flag, and
+   * from the weeks before the draft it names each man whose flag leaked, with the reason (contracts P4).
+   * Absent, the buzz is as before.
+   */
+  personality?: boolean;
 }
 
 export const TRADE_STREAM = "franchise:trades";

@@ -13,6 +13,7 @@ import type { CalendarStamp, DraftPick, FranchiseEvent, LeagueRules, PlayerId, P
 import type { LeaguePeople } from "../season/people.js";
 import { flatCap, release, signRookie, type CapForSeason } from "./money.js";
 import { WANTED, boardValue, buildBoard, choose, consensusBoard, draftNeedAt, positionScale, scaledRate, type Board, type Rate } from "./board.js";
+import { draftCharacter } from "./character.js";
 
 /** Undrafted signings a team makes at most, and the board value below which a prospect is not worth a spot. */
 export const UDFA = { perTeam: 20, minValue: 2 } as const;
@@ -35,6 +36,13 @@ export interface DraftDayInput {
    * draft-day trades and the draft is as before.
    */
   onTheClock?: OnTheClock;
+  /**
+   * ADR-102 step 4: the players' personality. Each team's board marks a man down for its character read by
+   * its GM's tolerances, or leaves him off it, and the public's board marks him by its own read
+   * (`character.ts`); the GMs should hold their tolerances first (`holdCharacterTolerances`). Absent, the
+   * boards are as before.
+   */
+  personality?: boolean;
 }
 
 /** What the draft shows a trade hook when a pick comes on the clock. */
@@ -85,17 +93,24 @@ export function runDraftDay(people: LeaguePeople, input: DraftDayInput): DraftDa
   const byId = new Map(people.players.map((p) => [String(p.bio.id), p]));
   const prospects = cls.prospects.map((id) => byId.get(String(id))!).filter((p) => p.bio.draft === "PROSPECT");
   const teams = new Map(people.teams.map((t) => [t.id, { ...t, roster: [...t.roster], depthChart: { ...t.depthChart } }]));
+  const at: CalendarStamp = input.at ?? { season: draft - 1, phase: "OFF_DRAFT", week: 3, day: 4 };
+  // ADR-102 step 4: the character reads, on the plain overall (the buzz reads the same lists and leaks).
+  const character = input.personality ? draftCharacter({
+    draft, prospects, teams: people.teams.map((t) => t.id), staff: people.staff, seed, rate: plain, at,
+  }) : undefined;
   const boards = new Map<TeamId, Board>();
   const boardOf = (team: TeamId) => {
-    if (!boards.has(team)) boards.set(team, buildBoard(prospects, team, input.scouting(team), rate, seed, draft));
+    if (!boards.has(team)) {
+      const board = buildBoard(prospects, team, input.scouting(team), rate, seed, draft);
+      boards.set(team, character ? character.board(team, board) : board);
+    }
     return boards.get(team)!;
   };
-  const consensus = consensusBoard(prospects, rate, seed, draft);
+  const consensus = character ? character.consensus(consensusBoard(prospects, rate, seed, draft)) : consensusBoard(prospects, rate, seed, draft);
   const rosterOf = (team: TeamId) => teams.get(team)!.roster.map((id) => byId.get(String(id))!);
   const available = new Map(prospects.map((p) => [String(p.bio.id), p]));
   const events: FranchiseEvent[] = [];
   const selections: { pick: DraftPick; player: PlayerId }[] = [];
-  const at: CalendarStamp = input.at ?? { season: draft - 1, phase: "OFF_DRAFT", week: 3, day: 4 };
   const cap = input.cap ?? flatCap(rules);
   const contracts = [...(people.contracts ?? [])];
   const signDeal = (team: TeamId, player: PlayerId, pick: number | "UDFA") => {
