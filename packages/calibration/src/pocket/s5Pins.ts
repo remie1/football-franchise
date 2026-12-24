@@ -19,7 +19,7 @@
  * and its tunables are the named bundle's (`rulesTunables("pocket-1.s5a")`), the build a season or
  * an export plays under `--engine-rules pocket-1.s5a`. The bench arms (E0 to E10) are not pinned
  * here: they are the 5a records' arms, and R-1 plays E0 and E9 only as a determinism check. The 5b
- * build (`pocket-1.s5b`, F0, G1 and G2) is pinned in the selection commit (`POCKET_1_S5B_PINS`).
+ * build (`pocket-1.s5b`, F0) is pinned in `s5bPins.ts` (`POCKET_1_S5B_PINS`).
  *
  * `pocket -- --step 5b --digests` (R-1) writes each arm's folds with the picture stripped only, so
  * the 50-game folds here, and the first-10 folds, come from a scratch run of the same
