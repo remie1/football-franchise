@@ -6,8 +6,8 @@
   (stadium data and the long snapper's rating for the stand-in league), `calibration` (the checks) and
   `narrative` (special teams stats in the news). Thread "Make special teams players matter".
 - **Status:** proposed. Design only. The owner liked the first outline on 2026-12-24 18:16Z ("I like
-  your recommendations") and added the conditions that make a kick hard (§2). The questions in §12
-  are open.
+  your recommendations") and added the conditions that make a kick hard (§2). The owner answered
+  §12 on 2026-12-24 18:37Z: 1a, 2b, 3a.
 - **Origin:** the owner's question of 2026-12-23 16:29Z about core special teams players such as the
   49ers' Siran Neal, quoted in §2.
 
@@ -43,7 +43,7 @@
 | Siran Neal in nflverse play-by-play, 2025 regular season: 6 solo coverage tackles and 6 assisted, no forced fumble recorded on a kick (his career has 3 coverage forced fumbles in the play-by-play, 2018, 2019, 2021); the team's own count (13 solo, 2 forced fumbles) counts differently | same; the owner's message | COMPUTED (play-by-play) / REPORTED (team count) |
 | Real special teams worth (expected points added on kicks and returns, net for and against, per team-game, 2016-2025): kickoffs and punts SD 0.89, 10th to 90th percentile 2.2 points; field goals and extra points SD 0.71, 1.7 points; all special teams SD 1.25, 10th to 90th percentile 3.1 points a game. Kick and return worth carries over year to year at r 0.27 | nflverse play-by-play `epa`, my count | COMPUTED |
 | Real field goal operation time about 1.25 to 1.35 seconds, snap to kick | the owner's message (§2) | REPORTED |
-| Cold costs a kick about 5 yards per 30°F; altitude adds 4 to 5 yards on field goals and 5 to 8 on punts; cold air about 8% denser | the owner's message (§2), from physics write-ups | REPORTED (and only partly matched by the counts above: §5.4) |
+| Cold costs a kick about 5 yards per 30°F; altitude adds 4 to 5 yards on field goals and 5 to 8 on punts; cold air about 8% denser | the owner's message (§2), from physics write-ups | REPORTED; these set the sizes in §5.4 (owner 2b); the counts above are smaller for altitude and reported beside |
 | Game day: 46 actives, 47 or 48 when enough linemen are active | NFL roster rules | REPORTED |
 | Every number in §5 marked "guess" | my football judgment, to be fitted to §10's checks | CHOSEN, provenance NONE |
 | Names of new events and ratings (§9) | named here | CHOSEN, provenance NONE |
@@ -215,10 +215,13 @@ onside kick.
   quarter, and a gustiness (guess) that is higher in swirling stadiums.
 - **The grass wears:** grass fields get softer late in the season and when wet, which raises the
   chance of a slip on the plant foot.
-- **What the conditions do to a kick (sizes fitted to the real counts in §4, the physics write-up as
-  the shape):**
-  - Temperature: a cold ball loses distance (field goals about 2.5 yards at freezing; punts about 3).
-  - Altitude: more carry, mostly on punts and long field goals.
+- **What the conditions do to a kick (sizes from the physics, the owner's answer 2b: the ball's flight
+  follows the physics write-up in §2; the real counts of §4 are reported beside, never a pass mark):**
+  - Temperature: a cold ball loses about 5 yards of range per 30°F, from the softer, stiffer ball and
+    the denser air together; punts 5 to 10 yards in freezing games.
+  - Altitude: thinner air, about 17% less dense in Denver, adds 4 to 5 yards to a field goal's range
+    and 5 to 8 to a punt.
+  - Humidity: left out (the write-up calls it negligible).
   - Wind: a headwind costs distance, a tailwind adds it, a crosswind pushes the ball sideways;
     gusts add spread, and a steady wind can be aimed for. Gusts hurt more than a steady breeze.
   - Rain and snow: a heavier, slicker ball; harder snaps, holds, drops and catches; worse footing.
@@ -314,9 +317,13 @@ Against nflverse 2016-2025 (kickoffs against 2025 alone):
 
 - Field goals made by distance band within real ± 2 per 100; extra points .94 ± .01; blocked kicks
   near the real rates.
-- The condition effects of §4 (cold, wind, rain, altitude, late and close, iced) within one standard
-  error of real, measured the same way (one fit, with the computer coaches choosing their tries).
-- Share of 50+ yard tries by condition near real.
+- The condition effects on the ball's range match the physics sizes of §5.4 (owner 2b), checked on
+  the kick itself (range and carry), not on make rates. The real make-rate effects of §4 (cold, wind,
+  rain, altitude, late and close, iced) are measured the same way (one fit, with the computer coaches
+  choosing their tries) and REPORTED beside the real ones, never a pass mark. Pressure and icing have
+  no physics, so they keep the real counts as their check.
+- Share of 50+ yard tries by condition reported beside real (coaches who know the physics should try
+  fewer long kicks in the cold and more at altitude).
 - Punts: gross from deep by temperature near real; fair catch, downed, out of bounds, touchback and
   return shares; return yards; muffs and return touchdowns.
 - Kickoffs: touchbacks about 21%, about 74% returned, return yards about 26, return touchdowns
@@ -343,7 +350,7 @@ Arms: ST-a (units and the race), ST-b (battery), ST-c (conditions), ST-d (fumble
 8. Special teams worth in roster, actives and pay (franchise); the stand-in league's special teams
    leans (attributes); special teams stats in the news (narrative).
 
-## 12. Questions for the owner
+## 12. Questions for the owner (answered 2026-12-24 18:37Z: "1. a 2. b 3. a")
 
 1. **Weather source.** Draw each game's weather from the real history of the stadium our team copies,
    by month (recommended), or use a simpler climate per region?
@@ -353,6 +360,11 @@ Arms: ST-a (units and the race), ST-b (battery), ST-c (conditions), ST-d (fumble
 3. **Fumbles first.** Build fumbles for every play as their own step before the return game
    (recommended), or only on kicks at first?
 
+Rulings: weather from the real history of each stadium by month (1a); the physics sets the size of
+each condition's effect on the ball, with the real counts reported beside (2b, §5.4, §10); fumbles for
+every play as their own step before the return game (3a, §11 step 2).
+
 ## 13. Decision
 
-Open.
+The owner's answers to §12 are in. The design is ready for merge on the owner's yes; every build step
+waits for the pocket fix, and each contracts edit in §9 needs its own typed yes at build.
