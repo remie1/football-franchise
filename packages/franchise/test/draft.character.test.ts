@@ -9,7 +9,7 @@ import {
   veteranContract, waitRatio,
   type CharacterKind, type CharacterTrait, type DayStep, type DraftCharacter, type GameResolver, type LeaguePeople,
 } from "../src/index.js";
-import { WANTED, choiceScores, consensusBoard, type Rate } from "../src/draft/board.js";
+import { POSITION_VALUE, WANTED, choiceScores, consensusBoard, type Rate } from "../src/draft/board.js";
 import { classMen } from "../src/trades/reads.js";
 
 // ADR-102 §7 (build step 4): the teams' character reads of a draft class, red flags and leaks, each GM's
@@ -207,7 +207,8 @@ describe("each GM's tolerances on his board (ADR-102 §7, Q8 a)", () => {
     const marked = middle.consensus(board);
     for (const [id, g] of marked) {
       const p = men.find((m) => m.bio.id === id)!;
-      expect(g).toBeCloseTo(board.get(id)! - middle.publicMarkdown(p), 9);
+      // The board's numbers are worth (ADR-086 §18): the mark's grade points weighed by his position's value.
+      expect(g).toBeCloseTo(board.get(id)! - POSITION_VALUE[p.bio.position] * middle.publicMarkdown(p), 9);
       expect(g).toBeGreaterThan(OFF_BOARD);
     }
     // Marked exactly when the public's read crosses a line.
