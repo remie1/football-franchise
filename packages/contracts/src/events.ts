@@ -280,9 +280,8 @@ export type CheckKind =
    * ADR-089 P28b (the distance build): under rules on shape L that carry pressure by distance (named
    * by `PLAY_START`), a man still in his block is looked for too: at the top of each tick from the
    * first, while he is unregistered, one look on `.../sight/t<tick>/<rusherId>:felt`, its closeness
-   * term read from the time he is felt at (the time a free man the rules' extra yards farther away
-   * would need, at his top speed, to reach the quarterback's moving place;
-   * `POCKET_PLACES.feltSeconds`) in place of the time left, its from term FRONT for an interior man
+   * term read from the time he is felt at (`POCKET_PLACES.feltSeconds`, as that field defines it, P29
+   * included) in place of the time left, its from term FRONT for an interior man
    * and SIDE for an edge man, and, outside the cone, its cone term set by pocketFeel through the
    * rules' blocked-man dial in place of the free-man dial. `band` is EARLY or LATE by that felt time
    * (more than half a second, or half a second or less), MISSED when the look does not register him;
@@ -450,9 +449,15 @@ export interface PocketPlace {
   readonly distanceYards: number;
   /**
    * Under rules that carry pressure by distance (P28b) only, and then both or neither: `feltSeconds`, the seconds
-   * he is felt at (in his block, the time a free man the rules' extra yards farther away would need, at his top
-   * speed, to reach the quarterback's moving place; free, his true time to arrive), never the quarterback's guess;
-   * `felt`, whether a `pocket_sense` look has registered him. Neither is the `pocket_feel` guess (P22).
+   * he is felt at (in his block, the time a free man the rules' extra yards farther away would need, with no
+   * get-off, to reach the quarterback's moving place: at his top speed from the start, or, under rules that start
+   * him at his pace (ADR-089 P29, named by `PLAY_START`), from the pace his pile moved toward the quarterback over
+   * the last tick (never below 0; 0 at the snap and on his first tick in a block, after a shed or with a new
+   * blocker), gaining toward his top speed as a free runner does, by his own speed and acceleration ratings. Under
+   * P29 only, the extra yards may be below 0, read as that many yards nearer, so the time can read 0.0 while he is
+   * still ENGAGED; his `state`, not this number, says whether he has arrived. Free, his true time to arrive), never
+   * the quarterback's guess; `felt`, whether a `pocket_sense` look has registered him. Neither is the `pocket_feel`
+   * guess (P22).
    */
   readonly feltSeconds?: number;
   readonly felt?: boolean;
