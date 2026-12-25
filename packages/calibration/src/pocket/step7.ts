@@ -114,6 +114,8 @@ import { emptyHemmedShareFold, foldHemmedShareGame, hemmedShareSummary, type Hem
 import { s7PinArmIdsUnder, type S7PinStamp } from "./s7Pins.js";
 import { AFTER_OWNER_FORM, openFiling, PR33_STATE, sanitize, type Step7Args } from "./step0.js";
 import { armFileOf, FULL_CORPUS, isUnder, jsonText, realOf, STEP1_CALLER, step1Env, stampProblems, writeAtomic, type Step1Corpus, type Step1Env } from "./step1.js";
+import type { MatchEventEnvelope } from "@ff/contracts";
+import type { GameSnapshot, Tunables } from "@ff/engine";
 import { step3StampOf, unmadeChoicesOf, type Step3Stamp } from "./step3.js";
 import { playStep4Arm, STEP4_AMENDMENTS_PIN, type PlayStep4Options, type Step4Record } from "./step4.js";
 import { emptyStep5LeagueFolds, foldStep5Game, STEP5A_AMENDMENTS_PIN, type Step5LeagueFolds } from "./step5.js";
@@ -815,6 +817,11 @@ export interface PlayStep7Options {
    * shape-L stream.
    */
   readonly lookTarget?: boolean;
+  /**
+   * AM-27's judgment fold: called on each game of a league arm after step 7's folds, with the rosters as played. It reads
+   * only and writes nothing into the record. Off by default, so no earlier record changes.
+   */
+  readonly visit?: (league: League, o: { readonly events: readonly MatchEventEnvelope[] }, snapshot: GameSnapshot, tunables: Tunables) => void;
   /** Tests only: plays the step-4 part (default `playStep4Arm`). */
   readonly playStep4?: (id: ArmId, seedSet: SeedSet, env: Step1Env, opts: PlayStep4Options) => Step4Record;
   /** Tests only: the bench's captured plays (default `captureNoReceiverPlays`, memoized per seed set). */
@@ -920,6 +927,7 @@ export function playStep7Arm(id: string, seedSet: SeedSet, env: Step1Env, opts: 
         },
         x5s,
       );
+      opts.visit?.(league, o, snapshot, tunables);
     },
   });
   const { format: _format, ...rest } = r;

@@ -434,7 +434,16 @@ export interface PocketStep7Overlay {
   readonly pocket?: Pick<Tunables["pocket"], "sight" | "feel" | "places">;
 }
 
-export type PocketOverlay = Pick<Tunables["passRush"], "repClock" | "approach"> & PocketStep3Overlay & PocketStep4Overlay & PocketStep5Overlay & PocketStep6Overlay & PocketStep7Overlay;
+/**
+ * ADR-089 M.17's block (R45 to R47), typed from the engine's own `Tunables` as the others are (no new engine name):
+ * `pocket.judgment` (the quarterback's feel, his throwaway appeal and the clock's end, each a piece on or off). It is built
+ * on `pocket-1.s7l`'s tree, so only step 7's names carry it.
+ */
+export interface PocketJudgmentOverlay {
+  readonly pocket?: Pick<Tunables["pocket"], "judgment">;
+}
+
+export type PocketOverlay = Pick<Tunables["passRush"], "repClock" | "approach"> & PocketStep3Overlay & PocketStep4Overlay & PocketStep5Overlay & PocketStep6Overlay & PocketStep7Overlay & PocketJudgmentOverlay;
 
 /** The keys an overlay may carry, in `withOverlay`'s order (the check below keeps it whole). */
 const OVERLAY_KEYS = Object.freeze(["repClock", "approach", "blitzPickup", "pocket", "throwExec"] as const satisfies readonly (keyof PocketOverlay)[]);
@@ -447,7 +456,9 @@ void _everyPickupKeyListed;
 const OVERLAY_POCKET_KEYS = Object.freeze(["climbLane", "contact", "cleanPocket", "outs", "sight", "feel"] as const satisfies readonly (keyof NonNullable<PocketOverlay["pocket"]>)[]);
 /** The distance build's block (AM-23), beside the others and not among them: the refusal that lists the others keeps its words. */
 const OVERLAY_DISTANCE_KEY = "places" as const satisfies keyof NonNullable<PocketOverlay["pocket"]>;
-const _everyPocketKeyListed: readonly ((typeof OVERLAY_POCKET_KEYS)[number] | typeof OVERLAY_DISTANCE_KEY)[] = [] as readonly (keyof NonNullable<PocketOverlay["pocket"]>)[];
+/** The judgment's block (M.17), apart from the others as the distance build's is, so the refusal that lists the others keeps its words. */
+const OVERLAY_JUDGMENT_KEY = "judgment" as const satisfies keyof NonNullable<PocketOverlay["pocket"]>;
+const _everyPocketKeyListed: readonly ((typeof OVERLAY_POCKET_KEYS)[number] | typeof OVERLAY_DISTANCE_KEY | typeof OVERLAY_JUDGMENT_KEY)[] = [] as readonly (keyof NonNullable<PocketOverlay["pocket"]>)[];
 void _everyPocketKeyListed;
 /** The step-4 key under the overlay's `throwExec`. */
 const OVERLAY_THROW_EXEC_KEYS = Object.freeze(["motion"] as const satisfies readonly (keyof NonNullable<PocketStep4Overlay["throwExec"]>)[]);
@@ -2159,7 +2170,12 @@ function blockValue(tunables: Tunables, block: PocketBlock): unknown {
  */
 function blocksOf(tunables: Tunables): string[] {
   // The distance build's block is listed last and is not in `POCKET_BLOCKS` (tests pin that list's tail): a tree carrying it is a pocket-1 tree.
-  return [...POCKET_BLOCKS.filter((block) => blockValue(tunables, block) !== undefined), ...(tunables.pocket.places === undefined ? [] : ["pocket.places"])];
+  // The judgment's (M.17) is listed after it the same way.
+  return [
+    ...POCKET_BLOCKS.filter((block) => blockValue(tunables, block) !== undefined),
+    ...(tunables.pocket.places === undefined ? [] : ["pocket.places"]),
+    ...(tunables.pocket.judgment === undefined ? [] : ["pocket.judgment"]),
+  ];
 }
 
 /**
@@ -3230,6 +3246,9 @@ function assertBlocksUnderName(tunables: Tunables, rules: OverlayRules, where: s
   // `pocket-1.s6l` and `pocket-1.s7l` carry what `pocket-1.s6` and `pocket-1.s7` do.
   const step6Name = rules === POCKET_1_S6_RULES || rules === POCKET_1_S6L_RULES;
   const step7Name = rules === POCKET_1_S7_RULES || rules === POCKET_1_S7L_RULES;
+  if (tunables.pocket.judgment !== undefined && !step7Name) {
+    throw new EngineRulesError(`${where}: ${rules} carries no judgment block (pocket.judgment); the quarterback's judgment is built on ${POCKET_1_S7L_RULES}'s tree (ADR-089 M.17)`);
+  }
   const places = tunables.pocket.places;
   if (places !== undefined) {
     if (rules !== POCKET_1_S5B_RULES && !step6Name && !step7Name) {
@@ -3344,8 +3363,9 @@ export function withOverlay(base: Tunables, name: OverlayRules, blocks: PocketOv
   const { blitzPickup: pickupBlocks, pocket: pocketBlocks, throwExec: throwExecBlocks, ...clockBlocks } = blocks;
   if (pickupBlocks !== undefined) assertOverlayKeys(pickupBlocks, OVERLAY_PICKUP_KEYS, "blitzPickup", where);
   if (pocketBlocks !== undefined) {
-    const { [OVERLAY_DISTANCE_KEY]: _places, ...stepBlocks } = pocketBlocks;
+    const { [OVERLAY_DISTANCE_KEY]: _places, [OVERLAY_JUDGMENT_KEY]: _judgment, ...stepBlocks } = pocketBlocks;
     void _places;
+    void _judgment;
     assertOverlayKeys(stepBlocks, OVERLAY_POCKET_KEYS, "pocket", where);
   }
   if (throwExecBlocks !== undefined) assertOverlayKeys(throwExecBlocks, OVERLAY_THROW_EXEC_KEYS, "throwExec", where);
@@ -3710,6 +3730,28 @@ export function step7Bundle(blocks: Step7Blocks, clock: Step5Clock, lift: Pick<S
     throw new EngineRulesError(`${POCKET_1_S7_RULES} is ${POCKET_1_S6_RULES}'s bundle with sight and feel, and ${POCKET_1_S5A_RULES}'s fitted deltas (POCKET_1_S5A_LEAVES) are not recorded`);
   }
   return withOverlay([...POCKET_1_S2_LEAVES, ...POCKET_1_S5A_LEAVES].reduce(applyTunablePatch, DEFAULT_TUNABLES), POCKET_1_S7_RULES, step7OverlayAt(blocks, clock), POCKET_1_S2_FORCING, lift);
+}
+
+/** ADR-089 M.17 R45: piece 1's dials (round((pocketFeel - 60) / 2.5)). */
+export const JUDGMENT_FEEL = Object.freeze({ center: 60, divisor: 2.5 });
+
+/** What `pocket.judgment` may carry, typed from the engine's own `Tunables`. */
+export type JudgmentBlock = NonNullable<Tunables["pocket"]["judgment"]>;
+
+/** `pocket-1.s7l`'s overlay (T6's own tree) with `pocket.judgment` on it (ADR-089 M.17). */
+export function judgmentOverlay(judgment: JudgmentBlock): PocketOverlay {
+  return { ...POCKET_1_S7L_OVERLAY, pocket: { ...POCKET_1_S7L_OVERLAY.pocket, judgment } };
+}
+
+/**
+ * The judgment's harness arms (AM-27): `pocket-1.s7l`'s build, as `clockBundle` makes it, with the judgment block, stamped
+ * `pocket-1.s7` (the harness's tag, as JFW is). No command line names it.
+ */
+export function judgmentBundle(judgment: JudgmentBlock): Tunables {
+  if (POCKET_1_S5A_LEAVES === undefined) {
+    throw new EngineRulesError(`the judgment's arms are built on ${POCKET_1_S5A_RULES}'s fitted deltas (POCKET_1_S5A_LEAVES), which are not recorded`);
+  }
+  return withOverlay([...POCKET_1_S2_LEAVES, ...POCKET_1_S5A_LEAVES].reduce(applyTunablePatch, DEFAULT_TUNABLES), POCKET_1_S7_RULES, judgmentOverlay(judgment), POCKET_1_S2_FORCING);
 }
 
 let stepSixLBundle: Tunables | undefined;

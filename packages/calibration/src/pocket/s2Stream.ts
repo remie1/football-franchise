@@ -799,6 +799,10 @@ export function mustActCheck(fold: MustActFold, play: S2Play, ctx: S2Context): v
     if (outs?.throwawayRule === true ? !throwawayLegalAt(play.dropback, h.tick, floorSeconds, ctx.tunables) : h.tick < earliest - TOLERANCE) continue;
     w.countHolds += 1;
     const contestText = contactChoiceLiftsBar(ctx.tunables) ? "an arrival contest on it allowed, the contact choice lifting the bar" : "no arrival contest on it";
+    // ADR-089 M.17 R47 (`pocket.judgment.holdAtClockEnd`): at the clock's end he holds where a CLOCK_EXPIRED throwaway was
+    // written, so a closing HOLD whose count part holds is the engine's rule, not a restatement that is too generous. The
+    // stream tells that hold from no other, so it is counted and never called a fault.
+    if (ctx.tunables.pocket.judgment?.holdAtClockEnd === true) continue;
     if (count && outs?.throwawayRule === true) fail(w, atPlay(play, h.tick), `witness: a closing HOLD on a tick the real throwaway rule's restatement allows (a route at its break, at or past the floor ${String(floorSeconds)} s, ${contestText}) whose restated count part holds (${countText(reads)}): the engine would have thrown it away on the clock, so the restatement is too generous`);
     else if (count) fail(w, atPlay(play, h.tick), `witness: a closing HOLD at or past throwawayEarliestSeconds (${String(earliest)} s) on a tick whose restated count part holds (${countText(reads)}): the engine would have thrown it away on the clock, so the restatement is too generous`);
   }
