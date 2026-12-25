@@ -71,6 +71,15 @@ export function Office({ stage, hub: latest, send, error, still, onWeekPlayed, o
     picked.current = open;
   }, [open]);
   const skip = useCallback(() => endFinal.current?.(), []);
+  // A press anywhere else puts the menu away, and still does what it was meant for.
+  useEffect(() => {
+    if (!menu) return;
+    const away = (e: PointerEvent): void => {
+      if (!menuButton.current?.parentElement?.contains(e.target as Node)) shutMenu();
+    };
+    window.addEventListener("pointerdown", away);
+    return () => window.removeEventListener("pointerdown", away);
+  }, [menu, shutMenu]);
   useEffect(() => {
     const key = (e: KeyboardEvent): void => { if (e.key === "Escape") close(); };
     window.addEventListener("keydown", key);
@@ -111,11 +120,11 @@ export function Office({ stage, hub: latest, send, error, still, onWeekPlayed, o
   }
 
   const us = hub.you.team;
-  const ahead = weekAhead(hub);
+  const ahead = weekAhead(hub, views.STANDINGS ?? null);
   const record = standingWord(views.STANDINGS ?? null, us.team) || recordWord(hub.record);
   const active = views.ROSTER?.players.filter((p) => p.status === "ACTIVE").length;
   const said: Record<SpotId, { name: string; say: string }> = {
-    next: { name: "Next game", say: hub.nextGame === undefined ? nextGameTitle(hub) : `${opponentWord(hub.nextGame)}, ${roundWord(hub.nextGame).toLowerCase()}` },
+    next: { name: "Next game", say: hub.nextGame === undefined ? nextGameTitle(hub, views.STANDINGS ?? null) : `${opponentWord(hub.nextGame)}, ${roundWord(hub.nextGame).toLowerCase()}` },
     field: { name: "The field", say: "Look outside" },
     standings: { name: "Standings", say: record },
     duties: { name: "Who does what", say: "Your jobs and your staff's" },
@@ -125,7 +134,7 @@ export function Office({ stage, hub: latest, send, error, still, onWeekPlayed, o
   };
 
   const windows: Record<Exclude<SpotId, "field" | "standings">, { title: string; sub?: string; wide?: boolean; body: ReactNode }> = {
-    next: { title: "Next game", sub: nextGameTitle(hub), body: <NextGame hub={hub} schedule={views.SCHEDULE ?? null} standings={views.STANDINGS ?? null} /> },
+    next: { title: "Next game", sub: nextGameTitle(hub, views.STANDINGS ?? null), body: <NextGame hub={hub} schedule={views.SCHEDULE ?? null} standings={views.STANDINGS ?? null} /> },
     duties: { title: "Who does what", body: <Duties hub={hub} /> },
     depth: { title: "Depth chart", sub: whenWord(hub.calendar), wide: true, body: views.DEPTH_CHART && <DepthChart view={views.DEPTH_CHART} /> },
     roster: { title: "Roster", body: views.ROSTER && <Roster view={views.ROSTER} /> },

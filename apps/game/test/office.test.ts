@@ -4,9 +4,11 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
-import type { HubView } from "@ff/contracts";
-import { airNotes, boardNotes, comesNext, finalWord, isOut, matchup, nickname, placeWord, seasonCells, standingWord, weekAhead, type AirNotes } from "../src/scenes/notes.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { HubView, StandingsView } from "@ff/contracts";
+import { airNotes, boardNotes, comesNext, finalWord, firstRoundOff, isOut, matchup, nickname, placeWord, seasonCells, standingWord, weekAhead, type AirNotes } from "../src/scenes/notes.js";
+import { LivingScene } from "../src/scenes/LivingScene.js";
+import { OfficeStage } from "../src/scenes/OfficeStage.js";
 import { SPOTS, office, onTv } from "../src/scenes/office.js";
 import { Fader, View, type Plate, type Projector } from "../src/scenes/plates.js";
 import { THEM, US, at, hub, row, schedule, standings } from "./officeViews.js";
@@ -36,29 +38,43 @@ describe("what comes next", () => {
     ["preseason to week 1", at(1, "PRESEASON"), at(1), true],
     ["week 18 to the first playoff week", at(18), at(1, "PLAYOFFS"), true],
     ["week 18 to the second playoff week", at(18), at(2, "PLAYOFFS"), false],
+    ["later in the same week", at(1, "PLAYOFFS", 2027, 1), at(1, "PLAYOFFS"), true],
+    ["the same day", at(1, "PLAYOFFS"), at(1, "PLAYOFFS"), false],
+    ["earlier in the same week", at(1, "PLAYOFFS"), at(1, "PLAYOFFS", 2027, 1), false],
     ["another season", at(3), at(4, "REGULAR_SEASON", 2028), false],
   ])("%s", (_, now, game, next) => expect(comesNext(now, game)).toBe(next));
 });
 
+const winner = mid;   // first in the division
+const third = standings({ us: [7, 10], usRank: 3, them: [12, 5], themRank: 1 });
+/** The morning the playoff field is set: the first playoff week, before any of its games. */
+const drawn = at(1, "PLAYOFFS", 2027, 1);
+const week18 = row("REGULAR", 18, { score: [20, 10] });
+
 /** Every state the office can be in, and what the top of the screen, the button and the whiteboard say. */
-const states: [string, HubView, { out: boolean; title: string; what: string; board: string }][] = [
-  ["the first week", hub(at(1, "PRESEASON"), { nextGame: row("REGULAR", 1) }), { out: false, title: "Week 1", what: "vs Baltimore Phantoms", board: "WEEK 1" }],
-  ["mid-season", hub(at(3), { nextGame: row("REGULAR", 4, { home: false }) }), { out: false, title: "Week 4", what: "at Baltimore Phantoms", board: "WEEK 4" }],
-  ["a bye week ahead", hub(at(7), { nextGame: row("REGULAR", 9) }), { out: false, title: "Week 8", what: "Bye week", board: "BYE, then week 9" }],
-  // The host draws the playoff games only when the first playoff week is played: until then nobody has one.
-  ["week 18 played, the playoffs not drawn", hub(at(18), { lastGame: row("REGULAR", 18, { score: [20, 10] }) }), { out: false, title: "The playoffs", what: "The first playoff week", board: "THE PLAYOFFS" }],
-  ["the playoffs missed", hub(at(1, "PLAYOFFS"), { lastGame: row("REGULAR", 18, { score: [3, 10] }) }), { out: true, title: "The playoffs", what: "Without you", board: "2027 is over" }],
-  ["a playoff game next", hub(at(1, "PLAYOFFS"), { nextGame: row("DIVISIONAL", 2) }), { out: false, title: "Divisional round", what: "vs Baltimore Phantoms", board: "DIVISIONAL ROUND" }],
-  ["the off week before the championship", hub(at(3, "PLAYOFFS"), { nextGame: row("CHAMPIONSHIP", 5, { home: false }) }), { out: false, title: "The playoffs", what: "Off week before the championship", board: "OFF, then championship" }],
-  ["champions", hub(at(5, "PLAYOFFS"), { seasonOver: true, lastGame: row("CHAMPIONSHIP", 5, { score: [30, 13] }) }), { out: true, title: "Season over", what: "", board: "CHAMPIONS" }],
-  ["knocked out", hub(at(2, "PLAYOFFS"), { lastGame: row("DIVISIONAL", 2, { score: [13, 30] }) }), { out: true, title: "The playoffs", what: "Without you", board: "2027 is over" }],
-  ["the season over", hub(at(5, "PLAYOFFS"), { seasonOver: true, lastGame: row("CHAMPIONSHIP", 5, { score: [13, 30] }) }), { out: true, title: "Season over", what: "", board: "2027 is over" }],
+type Say = { off?: true; out: boolean; title: string; what: string; board: string };
+const states: [string, HubView, StandingsView | null, Say][] = [
+  ["the first week", hub(at(1, "PRESEASON"), { nextGame: row("REGULAR", 1) }), none, { out: false, title: "Week 1", what: "vs Baltimore Phantoms", board: "WEEK 1" }],
+  ["mid-season", hub(at(3), { nextGame: row("REGULAR", 4, { home: false }) }), mid, { out: false, title: "Week 4", what: "at Baltimore Phantoms", board: "WEEK 4" }],
+  ["a bye week ahead", hub(at(7), { nextGame: row("REGULAR", 9) }), mid, { out: false, title: "Week 8", what: "Bye week", board: "BYE, then week 9" }],
+  ["a wild card game next", hub(drawn, { nextGame: row("WILD_CARD", 1), lastGame: week18 }), winner, { out: false, title: "Wild card", what: "vs Baltimore Phantoms", board: "WILD CARD" }],
+  ["first round off", hub(drawn, { lastGame: week18 }), winner, { off: true, out: false, title: "The playoffs", what: "First round off", board: "FIRST ROUND OFF" }],
+  ["the playoffs missed", hub(drawn, { lastGame: week18 }), third, { out: true, title: "The playoffs", what: "Without you", board: "2027 is over" }],
+  ["a division winner out in the wild card round", hub(at(1, "PLAYOFFS"), { lastGame: row("WILD_CARD", 1, { score: [13, 30] }) }), winner, { out: true, title: "The playoffs", what: "Without you", board: "2027 is over" }],
+  // Off or out can't be told until the standings arrive, so neither is claimed.
+  ["no standings yet", hub(drawn, { lastGame: week18 }), null, { out: true, title: "The playoffs", what: "", board: "THE PLAYOFFS" }],
+  ["a playoff game next", hub(at(1, "PLAYOFFS"), { nextGame: row("DIVISIONAL", 2) }), mid, { out: false, title: "Divisional round", what: "vs Baltimore Phantoms", board: "DIVISIONAL ROUND" }],
+  ["the off week before the championship", hub(at(3, "PLAYOFFS"), { nextGame: row("CHAMPIONSHIP", 5, { home: false }) }), mid, { out: false, title: "The playoffs", what: "Off week before the championship", board: "OFF, then championship" }],
+  ["champions", hub(at(5, "PLAYOFFS"), { seasonOver: true, lastGame: row("CHAMPIONSHIP", 5, { score: [30, 13] }) }), mid, { out: true, title: "Season over", what: "", board: "CHAMPIONS" }],
+  ["knocked out", hub(at(2, "PLAYOFFS"), { lastGame: row("DIVISIONAL", 2, { score: [13, 30] }) }), winner, { out: true, title: "The playoffs", what: "Without you", board: "2027 is over" }],
+  ["the season over", hub(at(5, "PLAYOFFS"), { seasonOver: true, lastGame: row("CHAMPIONSHIP", 5, { score: [13, 30] }) }), mid, { out: true, title: "Season over", what: "", board: "2027 is over" }],
 ];
 describe("the week ahead and the whiteboard", () => {
-  it.each(states)("%s", (_, now, say) => {
-    expect(isOut(now)).toBe(say.out);
-    expect(weekAhead(now)).toEqual({ title: say.title, what: say.what });
-    expect(boardNotes(now, schedule([]), mid).heading).toBe(say.board);
+  it.each(states)("%s", (_, now, table, say) => {
+    expect(firstRoundOff(now, table)).toBe(say.off ?? false);
+    expect(isOut(now, table)).toBe(say.out);
+    expect(weekAhead(now, table)).toEqual({ title: say.title, what: say.what });
+    expect(boardNotes(now, schedule([]), table).heading).toBe(say.board);
   });
 
   it("shows the next opponent with how they stand and no earlier meeting", () => {
@@ -196,6 +212,79 @@ describe("pictures that are dropped", () => {
     expect(revoke).toHaveBeenCalledWith("blob:film");
     expect(video.play).not.toHaveBeenCalled();
     revoke.mockRestore();
+  });
+});
+
+describe("a covered room's films", () => {
+  const video = () => ({ pause: vi.fn(), play: vi.fn(async () => {}), readyState: 0 });
+  /** A view whose film arrives when the test says so. */
+  function view(room: { covered: boolean }) {
+    const film = video();
+    let arrive!: () => Promise<void>;
+    const projector = {
+      get covered() { return room.covered; },
+      gl: { createTexture: () => ({}) }, fill: (t: unknown) => t,
+      film: () => new Promise((ok) => { arrive = async () => { ok(film); await Promise.resolve(); }; }),
+    } as unknown as Projector;
+    const made = new View(projector, { width: 8, close: () => {} } as ImageBitmap, "loop");
+    return { made, film, arrive: () => arrive() };
+  }
+  /** The scene without a graphics card: only what covering it touches. */
+  function scene(now: View) {
+    vi.stubGlobal("requestAnimationFrame", () => 1);
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    return Object.assign(Object.create(LivingScene.prototype) as object, { covered: false, raf: 0, loaded: { views: { now, next: now } } }) as unknown as LivingScene;
+  }
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("pause the view outside, and run it again when the room is back", async () => {
+    const room = { covered: false };
+    const v = view(room);
+    const s = scene(v.made);
+    Object.defineProperty(room, "covered", { get: () => s.covered });
+    v.made.play();
+    await v.arrive();
+    expect(v.film.play).toHaveBeenCalled();
+    v.film.play.mockClear();
+    s.pause();
+    expect(v.film.pause).toHaveBeenCalled();
+    expect(v.film.play).not.toHaveBeenCalled();
+    s.run();
+    expect(v.film.play).toHaveBeenCalled();
+  });
+
+  it("do not start a view's film that arrives while the room is covered", async () => {
+    const room = { covered: true };
+    const v = view(room);
+    v.made.play();
+    await v.arrive();
+    expect(v.film.play).not.toHaveBeenCalled();
+    room.covered = false;
+    v.made.heed();
+    expect(v.film.play).toHaveBeenCalled();
+  });
+
+  it("pause the television, start no film that arrives meanwhile, and run it afterwards", async () => {
+    const film = video();
+    let arrive!: (v: unknown) => void;
+    const fake = {
+      covered: false, pause() { this.covered = true; }, run() { this.covered = false; },
+      picture: async () => undefined, clip: () => new Promise((ok) => { arrive = ok; }),
+    };
+    const stage = Object.assign(Object.create(OfficeStage.prototype) as object, {
+      scene: fake, still: false, base: "", onAir: null, live: false, gone: false, show: () => {},
+      views: { hub: hub(at(3), { nextGame: row("REGULAR", 4) }), schedule: null, standings: null },
+    }) as unknown as OfficeStage;
+    const tuned = stage.showing(true);
+    await vi.waitFor(() => expect(arrive).toBeDefined());
+    stage.cover(true);
+    arrive(film);
+    await tuned;
+    expect(film.play).not.toHaveBeenCalled();
+    stage.cover(false);
+    expect(film.play).toHaveBeenCalledTimes(1);
+    stage.cover(true);
+    expect(film.pause).toHaveBeenCalled();
   });
 });
 

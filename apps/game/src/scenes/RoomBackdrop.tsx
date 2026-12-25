@@ -64,7 +64,7 @@ export function RoomBackdrop({ pictures, still, hidden, onStage }: {
 
   useEffect(() => {
     if (!open) return;
-    if (hidden) stage.current?.scene.pause(); else stage.current?.scene.run();
+    stage.current?.cover(hidden);
   }, [hidden, open]);
 
   useLook(stage, open);

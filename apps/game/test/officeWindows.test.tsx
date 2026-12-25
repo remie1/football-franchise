@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { TeamMark } from "../src/shell/TeamMark.js";
-import { Duties, NextGame, Schedule, Standings } from "../src/shell/windows.js";
+import { Duties, NextGame, Schedule, Standings, nextGameTitle } from "../src/shell/windows.js";
 import { THEM, US, at, hub, row, schedule, standings } from "./officeViews.js";
 
 /** The page as text, a `|` where one element ends and the next begins. */
@@ -44,10 +44,16 @@ describe("the next game", () => {
     expect(text).not.toContain("Record");
     expect(text).toMatch(/Baltimore Phantoms.*\|at\|.*Cleveland Foundry/);
   });
-  it("says so while the playoff games aren't drawn, a division winner's first round off among them", () => {
-    const text = page({ hub: hub(at(18)), schedule: schedule([]), standings: none });
-    expect(text).toContain("aren&#x27;t drawn up yet");
-    expect(page({ hub: hub(at(1, "PLAYOFFS")), schedule: schedule([]), standings: none })).toContain("No game is left on your schedule.");
+  it("tells the top seed's first round off from a season that has no game left", () => {
+    const now = hub(at(1, "PLAYOFFS", 2027, 1), { lastGame: row("REGULAR", 18, { score: [20, 10] }) });
+    const top = standings({ us: [13, 4], usRank: 1, them: [8, 9], themRank: 2 });
+    const third = standings({ us: [7, 10], usRank: 3, them: [12, 5], themRank: 1 });
+    const say = (table: typeof top | null) => page({ hub: now, schedule: schedule([]), standings: table });
+    expect(say(top)).toContain("You have the first round of the playoffs off. Your opponent comes out of it.");
+    expect(nextGameTitle(now, top)).toBe("First round off");
+    expect(say(third)).toContain("No game is left on your schedule.");
+    expect(nextGameTitle(now, third)).toBe("None for now");
+    expect(say(null)).not.toMatch(/No game is left|first round/);
     expect(page({ hub: hub(at(5, "PLAYOFFS"), { seasonOver: true }), schedule: schedule([]), standings: none })).toContain("The season is over.");
   });
   it("says \"vs\" on neutral ground, with how both stand", () => {

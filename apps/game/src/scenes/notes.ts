@@ -27,28 +27,35 @@ export function standingWord(view: StandingsView | null, team: TeamLabel["team"]
   return overall.wins + overall.losses + overall.ties === 0 ? recordWord(overall) : `${recordWord(overall)}, ${placeWord(s.row.rank)} in the ${s.division}`;
 }
 
-/** Whether a game is the very next thing on the calendar (no bye before it). */
+/** Whether a game is the very next thing on the calendar (no bye before it): next week, or later in this one. */
 export function comesNext(now: CalendarStamp, game: CalendarStamp): boolean {
-  return game.season === now.season && (game.phase === now.phase ? game.week === now.week + 1 : game.week === 1);
+  if (game.season !== now.season) return false;
+  if (game.phase !== now.phase) return game.week === 1;
+  return game.week === now.week + 1 || (game.week === now.week && game.day > now.day);
 }
-/**
- * The last week of the regular season is played and the playoff games are not drawn up yet. Nobody has a
- * next game then, so the views can't say who is in, and neither does the office.
- */
-export const awaitsDraw = (hub: HubView): boolean => !hub.seasonOver && hub.nextGame === undefined && hub.calendar.phase === "REGULAR_SEASON";
+/** No game, in the playoffs, and none played there yet: the team has the first round off or didn't get in. */
+const offOrOut = (hub: HubView): boolean => hub.nextGame === undefined && hub.calendar.phase === "PLAYOFFS" && hub.lastGame?.kind === "REGULAR";
+/** A conference's top seed. Every other division winner has a game in the first round, so first place with none means this. */
+export const firstRoundOff = (hub: HubView, standings: StandingsView | null): boolean => offOrOut(hub) && standing(standings, hub.you.team.team)?.row.rank === 1;
+/** Without the standings the two can't be told apart yet, and nothing should claim either. */
+export const untold = (hub: HubView, standings: StandingsView | null): boolean => !hub.seasonOver && offOrOut(hub) && standing(standings, hub.you.team.team) === undefined;
 /** Whether the season is over for them: no game left, and none to come. */
-export const isOut = (hub: HubView): boolean => hub.nextGame === undefined && !awaitsDraw(hub);
+export const isOut = (hub: HubView, standings: StandingsView | null): boolean => hub.nextGame === undefined && !firstRoundOff(hub, standings);
 /** "Week 4", "Divisional round". */
 export const roundWord = (row: ScheduleRow): string => kindWord(row) || `Week ${row.at.week}`;
 
 /** The week ahead, for the top of the screen and for the button that plays it. */
-export function weekAhead(hub: HubView): { title: string; what: string } {
+export function weekAhead(hub: HubView, standings: StandingsView | null): { title: string; what: string } {
   const { calendar: now, nextGame: next } = hub;
   if (hub.seasonOver) return { title: "Season over", what: "" };
-  if (next !== undefined && comesNext(now, next.at)) return { title: roundWord(next), what: opponentWord(next) };
-  if (next?.kind === "REGULAR") return { title: `Week ${now.week + 1}`, what: "Bye week" };
-  if (next?.kind === "CHAMPIONSHIP") return { title: "The playoffs", what: "Off week before the championship" };
-  return { title: "The playoffs", what: isOut(hub) ? "Without you" : "The first playoff week" };
+  if (next !== undefined) {
+    if (comesNext(now, next.at)) return { title: roundWord(next), what: opponentWord(next) };
+    if (next.kind === "REGULAR") return { title: `Week ${now.week + 1}`, what: "Bye week" };
+    if (next.kind === "CHAMPIONSHIP") return { title: "The playoffs", what: "Off week before the championship" };
+    return { title: roundWord(next), what: opponentWord(next) };
+  }
+  if (firstRoundOff(hub, standings)) return { title: "The playoffs", what: "First round off" };
+  return { title: "The playoffs", what: untold(hub, standings) ? "" : "Without you" };
 }
 
 /** The whiteboard: who is next, how they stand, and how it went the last time. */
@@ -66,7 +73,7 @@ export function boardNotes(hub: HubView, schedule: ScheduleView | null, standing
   if (next === undefined) {
     const champions = hub.lastGame?.kind === "CHAMPIONSHIP" && hub.lastGame.result?.outcome === "WIN";
     return {
-      heading: champions ? "CHAMPIONS" : isOut(hub) ? `${hub.calendar.season} is over` : "THE PLAYOFFS",
+      heading: champions ? "CHAMPIONS" : firstRoundOff(hub, standings) ? "FIRST ROUND OFF" : untold(hub, standings) ? "THE PLAYOFFS" : `${hub.calendar.season} is over`,
       where: "", city: recordWord(hub.record), opponent: hub.you.team,
       lines: mine === undefined ? [] : [{ text: `${placeWord(mine.row.rank)} in the ${mine.division}`, tone: "plain" }],
     };

@@ -97,6 +97,8 @@ export class Fader<K extends string, P extends Plate> {
 /** What a film needs of the scene that shows it. */
 export interface Projector {
   readonly gl: WebGL2RenderingContext;
+  /** Something covers the room, so no film may run. */
+  readonly covered: boolean;
   film(src: string): Promise<HTMLVideoElement>;
   fill(texture: WebGLTexture, src: TexImageSource): WebGLTexture;
 }
@@ -123,7 +125,7 @@ export class View implements Plate {
 
   play(): void {
     this.on = true;
-    if (this.video !== null) { void this.video.play().catch(() => {}); return; }
+    if (this.video !== null) { this.heed(); return; }
     if (this.loop === undefined || this.asked) return;
     this.asked = true;
     this.scene.film(this.loop).then((v) => {
@@ -133,8 +135,15 @@ export class View implements Plate {
         const heard = () => { this.due = true; v.requestVideoFrameCallback(heard); };
         v.requestVideoFrameCallback(heard);
       }
-      if (this.on) void v.play().catch(() => {});
+      this.heed();
     }, () => { this.asked = false; });
+  }
+
+  /** Run the film if this view is showing and nothing covers the room; hold it while something does. */
+  heed(): void {
+    if (this.video === null) return;
+    if (this.scene.covered) this.video.pause();
+    else if (this.on) void this.video.play().catch(() => {});
   }
 
   rest(): void {

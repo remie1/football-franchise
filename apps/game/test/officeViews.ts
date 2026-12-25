@@ -5,7 +5,7 @@ export const team = (id: string, city: string, nick: string, mark?: string): Tea
 export const US = team("us", "Cleveland", "Foundry");
 export const THEM = team("them", "Baltimore", "Phantoms");
 
-export const at = (week: number, phase: CalendarStamp["phase"] = "REGULAR_SEASON", season = 2027): CalendarStamp => ({ season, phase, week, day: 7 });
+export const at = (week: number, phase: CalendarStamp["phase"] = "REGULAR_SEASON", season = 2027, day = 7): CalendarStamp => ({ season, phase, week, day });
 
 export function row(kind: GameKind, week: number, extra: { opponent?: TeamLabel; home?: boolean; score?: [number, number] } = {}): ScheduleRow {
   const playoff = kind !== "REGULAR" && kind !== "PRESEASON";

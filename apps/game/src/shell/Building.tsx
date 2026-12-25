@@ -5,7 +5,7 @@
  * they open, so they always show the league as it stands.
  */
 import { useEffect, useState } from "react";
-import type { HostCommand, HostReply, HostView, HostWindow, HubView } from "@ff/contracts";
+import type { HostCommand, HostReply, HostView, HostWindow, HubView, StandingsView } from "@ff/contracts";
 import { downloadSave } from "./saves.js";
 import { weekAhead } from "../scenes/notes.js";
 import { TeamMark } from "./TeamMark.js";
@@ -31,6 +31,13 @@ export function Building({ hub, send, error, onWeekPlayed, onSettings, onMainMen
   const [win, setWin] = useState<HostWindow>("HUB");
   const [view, setView] = useState<HostView | null>(null);
   const [playing, setPlaying] = useState(false);
+  // The desk's words need the standings, as the office's do. Last week's are not used for this week's desk.
+  const [table, setTable] = useState<{ of: HubView; view: StandingsView } | null>(null);
+  const standings = table?.of === hub ? table.view : null;
+
+  useEffect(() => {
+    void send({ kind: "VIEW", window: "STANDINGS" }).then((r) => { if (r.kind === "VIEW" && r.view.window === "STANDINGS") setTable({ of: hub, view: r.view.view }); });
+  }, [hub]);
 
   useEffect(() => {
     if (win === "HUB") { setView(null); return; }
@@ -51,7 +58,7 @@ export function Building({ hub, send, error, onWeekPlayed, onSettings, onMainMen
     if (r.kind === "SAVED") downloadSave(r.saveText, `${hub.you.team.name} ${whenWord(hub.calendar)}.json`.replace(/[^\w .-]+/g, ""));
   }
 
-  const ahead = weekAhead(hub).what;
+  const ahead = weekAhead(hub, standings).what;
   return (
     <div className="building">
       <header className="desk-bar">
@@ -82,7 +89,7 @@ export function Building({ hub, send, error, onWeekPlayed, onSettings, onMainMen
         </nav>
         <section className="window" aria-live="polite">
           {error !== null && <p className="error" role="alert">{error}</p>}
-          {win === "HUB" && <Desk hub={hub} />}
+          {win === "HUB" && <Desk hub={hub} standings={standings} />}
           {view?.window === "SCHEDULE" && <><h1>Schedule</h1><Schedule view={view.view} {...(hub.nextGame === undefined ? {} : { next: hub.nextGame.game })} /></>}
           {view?.window === "STANDINGS" && <><h1>Standings</h1><Standings view={view.view} mine={hub.you.team.team} /></>}
           {view?.window === "ROSTER" && <><h1>Roster</h1><Roster view={view.view} /></>}
@@ -93,7 +100,7 @@ export function Building({ hub, send, error, onWeekPlayed, onSettings, onMainMen
   );
 }
 
-function Desk({ hub }: { hub: HubView }) {
+function Desk({ hub, standings }: { hub: HubView; standings: StandingsView | null }) {
   return (
     <>
       <h1>Your desk</h1>
@@ -101,8 +108,8 @@ function Desk({ hub }: { hub: HubView }) {
         <div className="pad">
           <h2>Next game</h2>
           {hub.nextGame
-            ? <><p className="big team"><TeamMark team={hub.nextGame.opponent} size={40} />{opponentWord(hub.nextGame)}</p><p className="meta">{nextGameTitle(hub)}</p></>
-            : <p className="meta">{noGameWord(hub)}</p>}
+            ? <><p className="big team"><TeamMark team={hub.nextGame.opponent} size={40} />{opponentWord(hub.nextGame)}</p><p className="meta">{nextGameTitle(hub, standings)}</p></>
+            : <p className="meta">{noGameWord(hub, standings)}</p>}
         </div>
         <div className="pad">
           <h2>Last game</h2>

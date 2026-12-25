@@ -4,7 +4,7 @@
  * number is one the host sent.
  */
 import type { DepthChartView, HubView, RosterView, ScheduleRow, ScheduleView, StandingsView, TeamLabel } from "@ff/contracts";
-import { awaitsDraw, matchup, placeWord, roundWord, standing } from "../scenes/notes.js";
+import { firstRoundOff, matchup, placeWord, roundWord, standing, untold } from "../scenes/notes.js";
 import { TeamMark } from "./TeamMark.js";
 import { dutyName, dutyWhat, holderWord, isNeutral, kindWord, opponentWord, recordWord, resultWord, whenWord } from "./words.js";
 
@@ -120,16 +120,17 @@ export function Duties({ hub }: { hub: HubView }) {
 }
 
 /** Why there is no next game. */
-export function noGameWord(hub: HubView): string {
+export function noGameWord(hub: HubView, standings: StandingsView | null): string {
   if (hub.seasonOver) return "The season is over. The offseason comes in a later build.";
-  return awaitsDraw(hub) ? "The regular season is over. The playoff games aren't drawn up yet: press Advance to play the first playoff week." : "No game is left on your schedule.";
+  if (firstRoundOff(hub, standings)) return "You have the first round of the playoffs off. Your opponent comes out of it.";
+  return untold(hub, standings) ? "" : "No game is left on your schedule.";
 }
 
 /** The next game: both teams as they stand, side by side, the visitors on the left. */
 export function NextGame({ hub, schedule, standings }: { hub: HubView; schedule: ScheduleView | null; standings: StandingsView | null }) {
   const next = hub.nextGame;
   if (next === undefined) {
-    return <p>{noGameWord(hub)}</p>;
+    return <p>{noGameWord(hub, standings)}</p>;
   }
   const { away, home } = matchup(hub.you.team, next);
   const [a, h] = [standing(standings, away.team.team), standing(standings, home.team.team)];
@@ -160,6 +161,7 @@ export function NextGame({ hub, schedule, standings }: { hub: HubView; schedule:
     </>
   );
 }
-export function nextGameTitle({ nextGame: next }: HubView): string {
-  return next === undefined ? "None for now" : `${roundWord(next)}, ${isNeutral(next) ? "on neutral ground" : next.home ? "at home" : "on the road"}`;
+export function nextGameTitle(hub: HubView, standings: StandingsView | null): string {
+  const next = hub.nextGame;
+  return next === undefined ? (firstRoundOff(hub, standings) ? "First round off" : "None for now") : `${roundWord(next)}, ${isNeutral(next) ? "on neutral ground" : next.home ? "at home" : "on the road"}`;
 }

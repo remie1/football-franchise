@@ -96,6 +96,17 @@ export class OfficeStage {
     this.scene.push(shot);
   }
 
+  /** Something covers the room (the game viewer), or has gone again. */
+  cover(on: boolean): void {
+    if (on) {
+      this.scene.pause();
+      this.onAir?.film?.pause();
+    } else {
+      this.scene.run();
+      void this.onAir?.film?.play().catch(() => {});
+    }
+  }
+
   /** Write the league as it stands on the whiteboard, the desk and the television. A game that was on is over. */
   async write(views: OfficeViews): Promise<void> {
     const mine = ++this.turn;
@@ -140,7 +151,7 @@ export class OfficeStage {
     if (film === undefined) return;
     if (this.onAir !== now || this.gone) { stopFilm(film); return; }
     now.film = film;
-    void film.play().catch(() => {});
+    if (!this.scene.covered) void film.play().catch(() => {});
   }
   private show(): void {
     if (this.onAir === null) return;

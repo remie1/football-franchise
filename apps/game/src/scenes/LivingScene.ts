@@ -174,6 +174,8 @@ export class LivingScene implements Projector {
   /** The size of the canvas, in CSS pixels. */
   w = 1;
   h = 1;
+  /** Something covers the room: it is not drawn and its films do not run. */
+  covered = false;
   private readonly still: boolean;
   private readonly small: boolean;
   private readonly touch: boolean;
@@ -584,6 +586,7 @@ export class LivingScene implements Projector {
     this.detail = Math.max(0.5, this.detail * clamp(Math.sqrt(0.03 / beat), 0.6, 0.92));
   }
   run(): void {
+    this.cover(false);
     let last = performance.now();
     const tick = (now: number): void => {
       const past = (now - last) / 1000;
@@ -594,9 +597,15 @@ export class LivingScene implements Projector {
     cancelAnimationFrame(this.raf);
     this.raf = requestAnimationFrame(tick);
   }
-  /** Stop drawing, while something else covers the room. */
+  /** Stop drawing, and the films, while something else covers the room. */
   pause(): void {
     cancelAnimationFrame(this.raf);
+    this.cover(true);
+  }
+  private cover(on: boolean): void {
+    this.covered = on;
+    this.loaded?.views.now?.heed();
+    this.loaded?.views.next?.heed();
   }
   free(): void {
     this.gone = true;
