@@ -13,7 +13,8 @@
  *     (going public, a refused man's mood sliding, withdrawing once his mood is back); the season's end; a man who
  *     leaves; quiet days; the seed;
  *  5. what a request does: his team shops him first and calls more, its ties to him fall away and, once he is
- *     public, he goes for less; a promise of playing time moves his head coach's view of him in the depth chart;
+ *     public, he goes for less; the same for a man it shops over his camp stance (§4), and off its reserve list for one
+ *     who did not report (§4.1); a promise of playing time moves his head coach's view of him in the depth chart;
  *     the fans' and media's watch list hears a public request;
  *  6. in the season's walk: requests only at the moments, every answer his GM's by the computer, each request ended
  *     once, the shopped men in their teams' calls, each man's grievance kept against his own team; stopped and
@@ -22,21 +23,22 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  ATTRIBUTE_REGISTRY_V1, DEFAULT_LEAGUE_RULES, compareStamps, createRng, playerId, staffId, teamId,
+  ATTRIBUTE_REGISTRY_V1, DEFAULT_LEAGUE_RULES, compareStamps, createRng, playerId, staffId, teamId, tradeId,
   type AttributeMap, type CalendarStamp, type FranchiseEvent, type FranchiseEventEnvelope, type NeedId, type PlayerContract, type PlayerState,
   type Position, type SeasonState, type StaffState, type Team, type TeamDirection, type TeamStance,
 } from "@ff/contracts";
 import {
   PERSONALITY_STEP_PREFIX, PLAYER_STEP_PREFIX, TRADE_REQUEST, WEEKLY_MOOD, aheadOptionsOf, aheadView, buildLeague, capForecast, causeOf,
-  classReads, emptyPersonalityMemory, isRequestMoment, isTalkable, makeSave, marketContext, minimumSalary, moodSteps, onTheBlock,
-  promisedPlayingTime, publicChance, readSave, requestChance, requestStep, runSeason, shopChance, talkChance, veteranContract,
-  type GrudgeMemory, type LeaguePeople, type PersonalityMemory, type RequestMemory,
+  checkPieces, classReads, emptyPersonalityMemory, hasNotReported, isRequestMoment, isTalkable, makeSave, marketContext, minimumSalary, moodSteps,
+  onTheBlock, placeDidNotReport, promisedPlayingTime, publicChance, readSave, requestChance, requestStep, runSeason, shopChance, talkChance,
+  tradeableMen, veteranContract,
+  type GrudgeMemory, type LeaguePeople, type PersonalityMemory, type RequestMemory, type StanceMemory,
 } from "../src/index.js";
 import { DRAFT_DAYS } from "../src/draft/steps.js";
 import { STARTERS, WANTED, type Rate } from "../src/draft/board.js";
 import { depthChartWeek } from "../src/players/depthChart.js";
 import { emptyMemory, type PlayerMemory } from "../src/players/types.js";
-import { marketDay, valueTo } from "../src/trades/market.js";
+import { executeDeal, marketDay, valueTo } from "../src/trades/market.js";
 import { SEASON as WALK_SEASON, league, resolve, startingPeople } from "./playersWorld.js";
 
 const RULES = DEFAULT_LEAGUE_RULES;
@@ -236,6 +238,35 @@ describe("who asks, at a moment (§5)", () => {
     expect(of(step(squad([{ id: "h" }], { ...held, stances: { h: holdout(camp) } }), camp)!.events, "PLAYER_STANCE_TAKEN")).toHaveLength(1);
     const earlier = at("OFF_SUMMER", 1, 1);
     expect(of(step(squad([{ id: "h" }], { ...held, stances: { h: holdout(earlier) } }), camp)?.events ?? [], "PLAYER_STANCE_TAKEN")).toHaveLength(0);
+  });
+});
+
+describe("a holdout who went on into the season (§4.1)", () => {
+  // Each on team A's reserve list as a man who did not report, his holdout standing.
+  const listed = (n: number, stance: Partial<StanceMemory>, memory: Partial<PersonalityMemory> = {}, o: Squad = {}): LeaguePeople => {
+    const men = Array.from({ length: n }, (_, i): Man => ({ id: `out-${i}` }));
+    const stances = Object.fromEntries(men.map((m): [string, StanceMemory] => [m.id, {
+      team: A, stance: "HOLDOUT", cause: "money", public: true, since: at("TRAINING_CAMP", 1, 1), weeks: 8, fines: 0, season: { weekPay: 1, bonus: 0, pay: 18, missed: 2 }, ...stance,
+    }]));
+    const people = squad(men, { grudges: Object.fromEntries(men.map((m) => [m.id, grudge({ money: 40 })])), holdouts: true, stances, ...memory }, o);
+    return { ...people, teams: people.teams.map((t) => (t.id === TA.id ? men.reduce((x, m) => placeDidNotReport(x, playerId(m.id), at("PRESEASON", 3, 7)), t) : t)) };
+  };
+  const asks = (people: LeaguePeople) => of(step(people, WEEK_END)!.events, "PLAYER_STANCE_TAKEN").length;
+
+  it("may ask for a trade from the reserve list, his leverage the day he held out (he is off the depth chart since)", () => {
+    expect(asks(listed(40, { leverage: 1 }))).toBe(40);
+    const backups = asks(listed(40, { leverage: 0 }));
+    expect(backups).toBeGreaterThan(0);
+    expect(backups).toBeLessThan(40);
+  });
+
+  it("whose team already shops him over his stance shops him over his request at once, with no talk", () => {
+    const people = listed(1, { leverage: 1, answer: "SHOP" }, { requests: { "out-0": request({ cause: "playingTime" }) } });
+    const r = step(people, WEEK_END)!;
+    expect(of(r.events, "STANCE_ANSWERED").map((e) => e.payload)).toEqual([
+      { player: playerId("out-0"), team: TA.id, stance: "TRADE_REQUEST", answer: "SHOP", authority: "GM", decidedBy: "NPC" },
+    ]);
+    expect(memoryOf(r.people).requests!["out-0"]!.answer).toBe("SHOP");
   });
 });
 
@@ -488,6 +519,55 @@ describe("the trade market, for a man his team agreed to shop (§5, Q12 a)", () 
     expect(after.length).toBeGreaterThan(before.length);
     for (const e of after) expect(e.payload.direction).toBe("SHOPPING_PLAYER");
     expect(after[0]!.payload.about).toEqual([expect.objectContaining({ kind: "PLAYER", player: asked, from: holder.id })]);
+  });
+
+  // The same man on a camp stance (§4), on his team's 53 or, gone on into the season, on its reserve list (§4.1).
+  const withStance = (s: Partial<StanceMemory>, listed: boolean): LeaguePeople => ({
+    ...base,
+    teams: base.teams.map((t) => (listed && t.id === holder.id ? placeDidNotReport(t, asked, at("PRESEASON", 3, 7)) : t)),
+    playerMemory: {
+      ...emptyMemory(),
+      personality: {
+        ...emptyPersonalityMemory(), holdouts: true,
+        stances: { [String(asked)]: { team: String(holder.id), stance: "HOLDOUT", cause: "money", public: true, since: at("TRAINING_CAMP", 1, 1), weeks: 8, fines: 0, ...s } },
+      },
+    },
+  });
+
+  it("a man it shops over his camp stance is on the same block, for less: every GM knows of it", () => {
+    for (const listed of [false, true]) {
+      expect(onTheBlock(memoryOf(withStance({ answer: "SHOP" }, listed)), String(asked), String(holder.id))).toEqual({ public: true });
+      expect(onTheBlock(memoryOf(withStance({}, listed)), String(asked), String(holder.id))).toBeUndefined();
+    }
+    const p = base.players.find((x) => x.bio.id === asked)!;
+    const value = (people: LeaguePeople) => {
+      const c = contextOf(people);
+      return valueTo(c.sideOf(c.people.teams.find((t) => t.id === holder.id)!), p, c, true);
+    };
+    expect(value(withStance({ answer: "SHOP" }, false))).toBe(value(withRequest({ answer: "SHOP", public: true })));
+    const events = marketDay(contextOf(withStance({ answer: "SHOP" }, true)), createRng("market", "requests"), 80);
+    const calls = of(events, "TRADE_CALL").filter((e) => e.payload.from === holder.id);
+    expect(calls[0]!.payload).toMatchObject({ direction: "SHOPPING_PLAYER", about: [expect.objectContaining({ kind: "PLAYER", player: asked, from: holder.id })] });
+  });
+
+  it("a man who did not report can be dealt off the reserve list, straight to his new team's 53", () => {
+    const people = withStance({ answer: "SHOP" }, true);
+    const c = contextOf(people);
+    const own = (id: Team["id"]) => c.people.teams.find((t) => t.id === id)!;
+    expect(tradeableMen(own(holder.id), c).map((p) => p.bio.id)).toContain(asked);
+    const buyer = base.teams.find((t) => t.id !== holder.id && checkPieces([{ kind: "PLAYER", player: asked, from: holder.id, to: t.id }], holder.id, t.id, c, { about: true }) === undefined)!;
+    expect(buyer).toBeDefined();
+    const before = own(holder.id);
+    expect(executeDeal([{ kind: "PLAYER", player: asked, from: holder.id, to: buyer.id }], tradeId("off-the-list"), c, [])).toBe(true);
+    const from = own(holder.id), to = own(buyer.id);
+    expect(from.roster).toEqual(before.roster); // he left no place on it
+    expect(from.reserve).toEqual([]);
+    expect(from.reserveLog).toEqual([{ player: asked, placed: at("PRESEASON", 3, 7), kind: "DID_NOT_REPORT", returned: day }]);
+    expect(hasNotReported(from, String(asked))).toBe(false);
+    expect(to.roster).toContain(asked);
+    expect(to.depthChart.WR).toContain(asked);
+    expect(to.roster).toHaveLength(53); // a full 53 lets a man go for him, as for any man it gets
+    expect(c.people.players.find((p) => p.bio.id === asked)!.teamId).toBe(buyer.id);
   });
 });
 

@@ -1,9 +1,13 @@
 /**
  * ADR-105 (players act on their moods): contracts edits B1 and B2, approved by the owner's typed yes of
- * 2026-12-25 ("Yes, make contracts edits B1 and B2"), at the note's build step 1 (§15, §16).
+ * 2026-12-25 ("Yes, make contracts edits B1 and B2"), at the note's build step 1 (§15, §16); and B6, by their
+ * typed yes of the same day ("Yes to B6"), at step 2's second half.
  */
 import { describe, expect, it } from "vitest";
-import { playerId, teamId, type Authority, type FranchiseEvent, type NeedId, type PlayerId, type PlayerStance, type TeamId } from "../src/index.js";
+import {
+  playerId, teamId,
+  type Authority, type CalendarStamp, type FranchiseEvent, type NeedId, type PlayerId, type PlayerStance, type ReserveEntry, type TeamId,
+} from "../src/index.js";
 import type { Is, OptionalKeys } from "./typePins.js";
 
 type Taken = Extract<FranchiseEvent, { type: "PLAYER_STANCE_TAKEN" }>["payload"];
@@ -69,6 +73,27 @@ describe("B2: his team's answer, with its authority tag (ADR-105 §3, Iron Rule 
       true as Is<Answered["answer"], "EXTEND" | "SHOP" | "WAIT" | "TALK" | "REFUSE" | "AGREE_PLAN" | "INSIST">,
       true as Is<Answered, { player: PlayerId; team: TeamId; stance: PlayerStance; answer: Answered["answer"]; authority: Authority; decidedBy: "HUMAN" | "NPC" }>,
       true as Is<OptionalKeys<Answered>, never>,
+    ];
+    expect(pins.every((p) => p)).toBe(true);
+  });
+});
+
+describe("B6: the reserve list's did-not-report kind (ADR-105 §4.1)", () => {
+  const opener: CalendarStamp = { season: 2026, phase: "PRESEASON", week: 3, day: 7 };
+
+  it("marks a holdout still away at the first game; an entry without a kind is injured reserve's, as in older saves", () => {
+    const away: ReserveEntry = { player: playerId("P2"), placed: opener, kind: "DID_NOT_REPORT" };
+    const hurt: ReserveEntry = { player: playerId("P3"), placed: opener };
+    const log: ReserveEntry[] = [away, { ...away, returned: { season: 2026, phase: "REGULAR_SEASON", week: 7, day: 7 } }, hurt];
+    expect(JSON.parse(JSON.stringify(log))).toEqual(log);
+    expect(log.filter((e) => e.kind === undefined)).toEqual([hurt]);
+  });
+
+  it("has exactly ADR-105 §15's shape: the kind may be left out", () => {
+    const pins: readonly true[] = [
+      true as Is<NonNullable<ReserveEntry["kind"]>, "DID_NOT_REPORT">,
+      true as Is<OptionalKeys<ReserveEntry>, "returned" | "kind">,
+      true as Is<Required<ReserveEntry>, { player: PlayerId; placed: CalendarStamp; returned: CalendarStamp; kind: "DID_NOT_REPORT" }>,
     ];
     expect(pins.every((p) => p)).toBe(true);
   });

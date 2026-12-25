@@ -155,9 +155,9 @@ export interface PlayerSwitches extends AgingSwitches {
    */
   readonly offseasonMood?: boolean;
   /**
-   * ADR-105 step 2, with `personality`: camp's holdouts and hold-ins (franchise's `personality.holdouts`, §4).
-   * They need contracts and the league year, which only the cap check's walk plays (`runCapCheck`), so the
-   * season runner refuses them. Absent or false: none, as before.
+   * ADR-105 step 2, with `personality`: camp's holdouts and hold-ins, and holdouts that go on into the season
+   * (franchise's `personality.holdouts`, §4, §4.1). They need contracts and the league year, which only the cap
+   * check's walk plays (`runCapCheck`), so the season runner refuses them. Absent or false: none, as before.
    */
   readonly holdouts?: boolean;
   /**

@@ -191,8 +191,10 @@ export interface RunSeasonInput {
    * `coaching.president` set to false keep that part off with the switch on, and set to true turn it on
    * without the switch (the president then reads no locker room, which only the weekly step keeps).
    * ADR-105 step 1: `offseason` keeps the weekly mood moving out of the season too (§9; off by default).
-   * ADR-105 step 2: `holdouts` adds camp's holdouts and hold-ins (§4; off by default): it needs the league
-   * year, whose step answers them, and its men sit out the depth chart through the players' steps.
+   * ADR-105 step 2: `holdouts` adds camp's holdouts and hold-ins, and holdouts that go on into the season
+   * (§4, §4.1; off by default): it needs the league year, whose step answers them, and the players' week
+   * (`players`, growing or getting hurt), where its men sit out the depth chart and a holdout who has
+   * reported comes back to the 53. With the trade market on (`trades`), a team may shop its man.
    * ADR-105 step 3: `requests` adds trade requests (§5; off by default): it needs the trade market (`trades`),
    * which shops a man his team agrees to move, and a head coach's promise of playing time reaches the depth
    * chart through the players' steps.
@@ -337,6 +339,9 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
   const medicalRead = input.leagueYear?.medicalRead;
   if (medicalRead && input.players?.injuries !== true) throw new Error("runSeason: the medical read (leagueYear.medicalRead) needs the players' injuries");
   if (input.personality?.holdouts === true && !input.leagueYear) throw new Error("runSeason: camp stances (personality.holdouts) need the league year, which answers them");
+  if (input.personality?.holdouts === true && input.players?.development !== true && input.players?.injuries !== true) {
+    throw new Error("runSeason: camp stances (personality.holdouts) need the players' week (players.development or players.injuries), which brings a holdout back to the 53");
+  }
   if (input.personality?.requests === true && !input.trades) throw new Error("runSeason: trade requests (personality.requests) need the trade market, which shops a man his team agrees to move");
   // ADR-085 step 14: one small walk-away for every signing path, the league year's, unless a step brings its own.
   const lowestPrice = input.leagueYear?.lowestPrice;
@@ -395,7 +400,8 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
     } : draftWith) : []),
     // ADR-103 step 3: the coach's GM, with the books as the day left them, before the personality and mood read the day.
     ...(input.briefings ? capBriefingSteps({ ...input.briefings, cap: input.briefings.cap ?? sharedCap ?? flatCap(input.rules ?? DEFAULT_LEAGUE_RULES) }) : []),
-    ...(input.personality ? personalitySteps(input.personality) : []),
+    // ADR-105 §4: with the trade market on, a team may shop a man over his camp stance.
+    ...(input.personality ? personalitySteps({ ...input.personality, market: input.trades !== undefined }) : []),
     ...(input.mood ? moodSteps(input.mood) : []),
   ];
   if (steps.length > 0 && !input.people) throw new Error("runSeason: daySteps, the players' steps, the coaches', the league year, the trades and the draft need people");

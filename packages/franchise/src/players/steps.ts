@@ -44,6 +44,7 @@ import { ABILITY_FOLLOWS, abilityRules, agingSwitches, chartSpots, weekSide, typ
 import { depthChartWeek, readBlur } from "./depthChart.js";
 import { snapPlanWeek } from "./snapPlan.js";
 import { PRACTICE_PHASES, developmentWeek } from "./development.js";
+import { reportedMen, returnDidNotReport } from "../personality/didNotReport.js";
 import { campStanceWeek, offChartForStances } from "../personality/stances.js";
 import { promisedPlayingTime } from "../personality/requests.js";
 import { durabilityPerPointRule, gameInjuries, healWeek, isAvailable, weekInjuries } from "./injuries.js";
@@ -468,7 +469,10 @@ function sideCheckStep(unfilled: NonNullable<PlayerStepsConfig["unfilled"]>, con
         ...(config.lowestPrice ? { lowestPrice: config.lowestPrice } : {}),
       });
       if (signed.events.length === 0) return undefined;
-      const held = holdRosterLimit(signed.people, signed.events, ctx, unfilled);
+      const signings = signed.events.filter((e) => e.type === "CONTRACT_SIGNED");
+      const held = holdRosterLimit(signed.people, {
+        teams: new Set(signings.map((e) => String(e.payload.team))), men: new Set(signings.map((e) => String(e.payload.player))),
+      }, ctx, unfilled);
       return { people: held.people, events: [...signed.events, ...held.events] };
     },
   };
@@ -482,14 +486,13 @@ function sideCheckStep(unfilled: NonNullable<PlayerStepsConfig["unfilled"]>, con
  * a man signed today and never one whose going leaves a side it cannot field (then the next weakest, then
  * the next spot). His deal ends as any cut's does (`release`: its dead money, where a book is kept). No
  * waivers run here, so he goes to the street. A team with nobody it can let go stays over.
+ * `joined` names the teams that added men today and the men they added; the same rule makes room for a holdout back
+ * from the did-not-report list (`comebackWeek`, ADR-105 §4.1).
  */
 function holdRosterLimit(
-  people: LeaguePeople, signings: readonly FranchiseEvent[], ctx: DayStepContext, unfilled: NonNullable<PlayerStepsConfig["unfilled"]>,
+  people: LeaguePeople, joined: { readonly teams: ReadonlySet<string>; readonly men: ReadonlySet<string> }, ctx: DayStepContext, unfilled: PlayerStepsConfig["unfilled"],
 ): { people: LeaguePeople; events: FranchiseEvent[] } {
   const limit = ctx.rules.rosterLimit;
-  const signedToday = new Set<string>();
-  const signingTeams = new Set<string>();
-  for (const e of signings) if (e.type === "CONTRACT_SIGNED") { signedToday.add(String(e.payload.player)); signingTeams.add(String(e.payload.team)); }
   const byId = new Map(people.players.map((p) => [String(p.bio.id), p]));
   const book = people.contracts ? [...people.contracts] : [];
   const dead = [...(people.deadMoney ?? [])];
@@ -516,17 +519,17 @@ function holdRosterLimit(
       const lens = coordinator(people.staff, t.id, seat);
       const read = new Map(men.filter((p) => p.bio.position === pos).map((p) => [String(p.bio.id),
         positionOverall(pos, p.attributes.values) + readBlur({ seed: ctx.seed, at: ctx.day, team: t.id, seat, coordinator: lens, player: p.bio.id })]));
-      const weakestFirst = men.filter((p) => p.bio.position === pos && !signedToday.has(String(p.bio.id)))
+      const weakestFirst = men.filter((p) => p.bio.position === pos && !joined.men.has(String(p.bio.id)))
         .sort((a, b) => read.get(String(a.bio.id))! - read.get(String(b.bio.id))! || String(a.bio.id).localeCompare(String(b.bio.id)));
       for (const p of weakestFirst) {
         const left = without(t, String(p.bio.id));
-        if (unfilled(left, fit(left), byId) === undefined) return p;
+        if (unfilled === undefined || unfilled(left, fit(left), byId) === undefined) return p;
       }
     }
     return undefined;
   };
   const teams = people.teams.map((team) => {
-    if (!signingTeams.has(String(team.id))) return team;
+    if (!joined.teams.has(String(team.id))) return team;
     let t = team;
     while (t.roster.length > limit) {
       const out = whoGoes(t);
@@ -548,6 +551,30 @@ function holdRosterLimit(
     },
     events,
   };
+}
+
+/**
+ * ADR-105 §4.1: the holdouts back on the 53 this week, before the chart is set: each man on a did-not-report list whose
+ * holdout is over (a deal, or he gave in, by last week's end) has practiced a week, and comes back to his team's roster at
+ * the foot of his position's chart, as a man back from injured reserve does, when his team has a game next week
+ * (`teamsPlayingNextWeek`). A team he puts over the 53 lets a man go (`holdRosterLimit`). With injured reserve on, its
+ * own week brings him back instead (`reserveWeek`), whose waivers then run. Undefined when nobody is back.
+ */
+function comebackWeek(people: LeaguePeople, ctx: DayStepContext, unfilled: PlayerStepsConfig["unfilled"]): { people: LeaguePeople; events: FranchiseEvent[] } | undefined {
+  const playing = teamsPlayingNextWeek(ctx, people.teams);
+  const byId = new Map(people.players.map((p) => [String(p.bio.id), p]));
+  const joined = { teams: new Set<string>(), men: new Set<string>() };
+  const teams = people.teams.map((team) => {
+    if (!playing.has(String(team.id))) return team;
+    return reportedMen(team, people.playerMemory?.personality).reduce((t, id) => {
+      const p = byId.get(String(id));
+      if (p === undefined) return t;
+      joined.teams.add(String(team.id));
+      joined.men.add(String(id));
+      return returnDidNotReport(t, p, ctx.day);
+    }, team);
+  });
+  return joined.men.size === 0 ? undefined : holdRosterLimit({ ...people, teams }, joined, ctx, unfilled);
 }
 
 /**
@@ -684,11 +711,10 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
         players = grown.players; events.push(...grown.events);
       }
       // ADR-085 step 15 part 2: the week's moves on and off injured reserve and its signings, before the chart.
+      // ADR-105 §4.1: or, without injured reserve, the holdouts back on the 53 (nobody without the camp stances).
       let moved: LeaguePeople = { ...people, players };
-      if (config.rosterMoves) {
-        const r = config.rosterMoves(moved, ctx);
-        if (r) { moved = r.people; events.push(...r.events); }
-      }
+      const r = config.rosterMoves ? config.rosterMoves(moved, ctx) : comebackWeek(moved, ctx, config.unfilled);
+      if (r) { moved = r.people; events.push(...r.events); }
       const hopes = config.lineupHopes !== false && moved.coaching && ctx.day.phase === "REGULAR_SEASON"
         ? lineupHopes({
           world: moved.coaching.world, state: ctx.state, season: ctx.season, week: ctx.day.week, seed: ctx.seed, teamCount: moved.teams.length,
