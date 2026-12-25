@@ -1,6 +1,7 @@
 /**
- * ADR-105 §3 and §4 (build step 2): camp stances, holdouts and hold-ins, in the season's walk with
- * `personalitySteps({ holdouts: true })`. A day step after the weekly mood step, so it reads the week's moods:
+ * ADR-105 §3, §4 and §4.1 (build step 2): camp stances, holdouts and hold-ins, and holdouts that go on into the
+ * season, in the season's walk with `personalitySteps({ holdouts: true })`. A day step after the weekly mood step, so
+ * it reads the week's moods:
  *
  *   camp's reporting day   training camp week 1 day 1, after the league year's camp extensions: each man on a
  *                          team's roster, not out hurt, under a deal for the season he has played under that
@@ -22,31 +23,45 @@
  *   each week's end        of camp and the preseason: his team answers (GM, `STANCE_ANSWERED`, decided by its
  *                          computer staff until the game host has the screens, §13): it extends him at his
  *                          price, which the league year's step does earlier the same day
- *                          (`stanceExtensions`), or it waits. A holdout's fines add up, and a man not extended
- *                          may give in (`giveInChance`, rising with the fines paid and as the first game nears).
- *                          Shopping him waits for the trade market's list of men a team must move (§5, the
- *                          note's step 3), and a president's taking the talks over for his (§10.2, step 8).
+ *                          (`stanceExtensions`), shops him (`stanceShopChance`, with the trade market on, whose
+ *                          list he is then on for less, `requests.ts` `onTheBlock`), or waits. Shopping stands.
+ *                          A holdout's fines add up, and a man not extended may give in (`giveInChance`, rising
+ *                          with the fines paid and as the first game nears). A president's taking the talks over
+ *                          for his team is §10.2's (step 8).
  *   camp's last day        the Sunday before the first game, when camp's fines stop: a hold-in plays in the
- *                          first game (`FIRST_GAME`); a holdout still away reports (`GAVE_IN`). Going on into
- *                          the season (§4.1) waits for the reserve list's "did not report" kind (B6).
+ *                          first game (`FIRST_GAME`); a holdout still away weighs going on into the season
+ *                          (`goOnChance`: the week's pay and the bonus each week away would cost him, and his place
+ *                          on the field; a tagged man, no pay but no deal to win) or reports (`GAVE_IN`). Going
+ *                          on, he is on his team's reserve list as a man who did not report (`didNotReport.ts`):
+ *                          off the 53, unpaid.
+ *   the season's week ends his team goes on answering as in camp, his price coming down as the weeks pass
+ *                          (`seasonAsk`) and shopping him until the trade deadline; he may give in
+ *                          (`seasonGiveInChance`, rising with what the season has cost him and as its middle nears).
+ *                          Settled or given in, he practices a week and is back on the 53 at that week's end (the
+ *                          players' week). A tagged man still away at the tenth week's end can no longer play this
+ *                          season; after it, as after the season's last week, nobody answers or weighs anything.
+ *   the season's end       the offseason's first day: a man still away ends his holdout (`SEASON_END`), his deal's
+ *                          year served, and everyone still on the list is back on his team's roster.
  *   every day              a stance whose man has left his team ends: `TRADED`, `RELEASED`, `RETIRED`.
  *
- * A stance settled by a deal lifts his mood; one he lost (he gave in, or played without a new deal) sours it
- * and his loyalty bond, as a head coach he played under leaving does (the weekly step's loyalty fade). The
- * fines and any bonus his team takes back go on the end event, for the news, never the cap. What a stance does
- * to his weeks the players' steps read from the memory (`campStanceWeek`): a holdout is away from his team (no
- * practice growth or practice injuries; his own workouts), a hold-in is with it but does not practice, and
- * both are off the depth chart, so their backups take the camp snaps, a hold-in back on it on camp's last day.
+ * A stance settled by a deal lifts his mood; one he lost (he gave in, played without a new deal, or sat out the
+ * season for none) sours it and his loyalty bond, as a head coach he played under leaving does (the weekly step's
+ * loyalty fade). The fines, the season's pay he gave up and any bonus his team takes back go on the end event, for the
+ * news, never the cap. What a stance does to his weeks the players' steps read from the memory (`campStanceWeek`): a
+ * holdout is away from his team (no practice growth or practice injuries; his own workouts), a hold-in is with it but
+ * does not practice, and both are off the depth chart, so their backups take the camp snaps, a hold-in back on it on
+ * camp's last day.
  *
  * Every draw is forked from the season seed by what it is for and whose it is, so a carried-on walk draws what
  * a straight one draws; what the step needs to carry on lives in `people.playerMemory.personality`, which a save
- * keeps. Sizes: `CAMP_STANCE`.
+ * keeps. Sizes: `CAMP_STANCE`, `SEASON_HOLDOUT`.
  */
 import {
   attrId, compareStamps, createRng, getAttr, playerId, teamId,
   type CalendarStamp, type FranchiseEvent, type LeagueRules, type NeedId, type PlayerContract, type PlayerState, type PlayerStance, type Position,
 } from "@ff/contracts";
 import type { DayStep, DayStepContext, LeaguePeople } from "../season/people.js";
+import { isDay } from "../season/people.js";
 import { DAYS_PER_WEEK, phaseWeeks } from "../calendar/clock.js";
 import { decisionSeason } from "../cap/ahead.js";
 import { ageFactorAt, apyOf } from "../cap/value.js";
@@ -55,9 +70,11 @@ import { STARTERS } from "../draft/board.js";
 import { headCoachOf } from "../players/lineup.js";
 import { readSheet } from "../players/sheet.js";
 import { emptyMemory } from "../players/types.js";
+import { tradeWindowOpen } from "../trades/window.js";
 import type { PersonalityMemory, StanceMemory } from "./memory.js";
+import { didNotReport, placeDidNotReport, returnDidNotReport } from "./didNotReport.js";
 import { loyaltyScore, moneyScore } from "./needs.js";
-import { CAMP_STANCE, WEEKLY_MOOD } from "./rates.js";
+import { CAMP_STANCE, SEASON_HOLDOUT, WEEKLY_MOOD } from "./rates.js";
 import { stageWeight } from "./stage.js";
 import { readBook, type Book } from "./book.js";
 
@@ -102,6 +119,18 @@ export function bonusBackShare(days: number): number {
   const B = CAMP_STANCE.bonusBack;
   if (days <= B.freeDays) return 0;
   return Math.min(B.most, B.first + B.perDay * (days - B.freeDays - 1));
+}
+
+/**
+ * REPORTED (`SEASON_HOLDOUT.bonusBack`): the share of the year's bonus money a team may take back from a man away
+ * `campDays` days of camp and then `missed` weeks of the season: camp's, a quarter of the rest at the first game, and
+ * a seventeenth more a week past the fourth, never more than all of it.
+ */
+export function seasonBonusBackShare(campDays: number, missed: number): number {
+  const B = SEASON_HOLDOUT.bonusBack;
+  const camp = bonusBackShare(campDays);
+  if (missed <= 0) return camp;
+  return Math.min(1, camp + B.firstGame * (1 - camp) + B.perWeek * Math.max(0, missed - B.freeWeeks));
 }
 
 /** The year's bonus money a team may take a share of: the season's signing and option bonus shares and its roster bonus. */
@@ -152,7 +181,37 @@ export function stanceLimit(value: number, weeks: number): number {
   return value * (1 + Math.min(E.most, E.stretch * Math.max(0, weeks)));
 }
 
-/** His live camp stance against his team (absent: none, or one against a team he has left). */
+/** §4: the chance his team shops him this week rather than waits (`CAMP_STANCE.shop`). `importance` is his leverage, 0 to 1; `weeks` the weeks the stance has stood. */
+export function stanceShopChance(x: { selling: boolean; rebuilding: boolean; importance: number; weeks: number }): number {
+  const S = CAMP_STANCE.shop;
+  return logistic(S.base + (x.selling ? S.selling : 0) + (x.rebuilding ? S.rebuild : 0) - S.importance * clamp(x.importance, 0, 1)
+    + S.weeks * Math.max(0, x.weeks));
+}
+
+/**
+ * §4.1: the chance a holdout still away on camp's last day goes on into the season (`SEASON_HOLDOUT.goOn`). `grievance`
+ * is his money grievance, weighted (0 and up); `costShare` what the season's first weeks away would cost him over his
+ * pay a year (a tagged man weighs none); `leverage` 0 to 1.
+ */
+export function goOnChance(x: { volatility: number; grievance: number; costShare: number; leverage: number; tagged: boolean }): number {
+  const G = SEASON_HOLDOUT.goOn;
+  return logistic(G.base + G.volatility * (x.volatility - 50) / 50 + G.grievance * x.grievance
+    - (x.tagged ? G.tagged : G.cost * Math.max(0, x.costShare)) - G.place * (1 - clamp(x.leverage, 0, 1)));
+}
+
+/** §4.1: the chance a holdout gives in at a week's end of the season (`SEASON_HOLDOUT.giveIn`). `costShare` is what the season has cost him over his pay a year (a tagged man weighs none); `missed` its weeks he has missed. */
+export function seasonGiveInChance(x: { costShare: number; missed: number }): number {
+  const G = SEASON_HOLDOUT.giveIn;
+  return logistic(G.base + G.cost * Math.max(0, x.costShare) + G.near * clamp(x.missed / SEASON_HOLDOUT.tagWeek, 0, 1));
+}
+
+/** §4.1: his price after `missed` weeks of the season without him (`SEASON_HOLDOUT.ask`): his ask, a little less for each. */
+export function seasonAsk(ask: number, missed: number): number {
+  const A = SEASON_HOLDOUT.ask;
+  return ask * (1 - Math.min(A.most, A.perWeek * Math.max(0, missed)));
+}
+
+/** His live camp stance against his team, in camp or gone on into the season (absent: none, or one against a team he has left). */
 export function campStanceOf(memory: PersonalityMemory | undefined, id: string, team: string | undefined): StanceMemory | undefined {
   const s = memory?.stances?.[id];
   return s !== undefined && team !== undefined && s.team === team && CAMP.includes(s.stance) ? s : undefined;
@@ -244,6 +303,12 @@ function holdoutCost(deal: PlayerContract, season: number, rules: LeagueRules): 
   return (fines + preseason + bonus) / pay;
 }
 
+/** What the season has cost a holdout after `missed` weeks of it, over his pay a year (§4.1): the pay he gave up, and the bonus his team may take back beyond camp's. */
+function seasonCostShare(s: NonNullable<StanceMemory["season"]>, missed: number, campDays: number): number {
+  const bonus = seasonBonusBackShare(campDays, missed) - seasonBonusBackShare(campDays, 0);
+  return (s.weekPay * missed + s.bonus * bonus) / s.pay;
+}
+
 /** Can a new deal replace this one now (§4)? A rookie deal once his third season is done; never a practice squad's. */
 function replaceable(p: PlayerState, deal: PlayerContract, season: number): boolean {
   if (deal.kind === "PRACTICE_SQUAD") return false;
@@ -257,42 +322,66 @@ function withMemory(people: LeaguePeople, memory: PersonalityMemory): LeaguePeop
   return { ...people, playerMemory: { ...(people.playerMemory ?? emptyMemory()), personality: memory } };
 }
 
-/** The camp stances' day step (§3, §4); see the file's head. */
-export function stanceStep(): DayStep {
-  return { id: "personality:stances", run: stanceDay };
+/** The season's end: the offseason's first day, after the season's credited seasons are counted (`DRAFT_DAYS.order`). */
+const SEASON_END = { phase: "OFF_EVAL", week: 1, day: 1 } as const;
+
+type Ending = Extract<FranchiseEvent, { type: "PLAYER_STANCE_ENDED" }>["payload"]["how"];
+
+export interface StanceStepConfig {
+  /** The trade market is on, so his team may shop him instead of waiting (§4). Absent: it extends him or waits. */
+  readonly market?: boolean;
 }
 
-function stanceDay(people: LeaguePeople, ctx: DayStepContext): { people: LeaguePeople; events: FranchiseEvent[] } | undefined {
+/** The camp stances' day step (§3, §4, §4.1); see the file's head. */
+export function stanceStep(config: StanceStepConfig = {}): DayStep {
+  const market = config.market === true;
+  return { id: "personality:stances", run: (people, ctx) => stanceDay(people, ctx, market) };
+}
+
+function stanceDay(people: LeaguePeople, ctx: DayStepContext, market: boolean): { people: LeaguePeople; events: FranchiseEvent[] } | undefined {
   const held = people.playerMemory?.personality;
   if (held === undefined) return undefined; // the weekly step starts the memory on its first day
   const { day, rules } = ctx;
   const reporting = isReportingDay(day);
   const week = day.day === DAYS_PER_WEEK ? campWeekOf(day, rules) : 0;
+  // The regular season's week that ends today.
+  const played = day.day === DAYS_PER_WEEK && day.phase === "REGULAR_SEASON" ? day.week : 0;
+  const seasonOver = isDay(day, SEASON_END) && people.teams.some((t) => (t.reserveLog ?? []).some((e) => e.kind === "DID_NOT_REPORT"));
   const players = new Map(people.players.map((p) => [String(p.bio.id), p]));
   const left = (id: string, s: StanceMemory) => String(players.get(id)?.teamId ?? "") !== s.team;
   const live = Object.entries(held.stances ?? {});
-  // Nothing to do today (the memory already says the step runs): no reporting day, no week's end with a stance, nobody gone.
-  if (held.holdouts === true && !reporting && !(live.length > 0 && (week > 0 || live.some(([id, s]) => left(id, s))))) return undefined;
+  // Nothing to do today (the memory already says the step runs): no reporting day, no week's end with a stance, nobody
+  // gone, no season's end with a man who did not report.
+  if (held.holdouts === true && !reporting && !seasonOver
+    && !(live.length > 0 && (week > 0 || played > 0 || live.some(([id, s]) => left(id, s))))) return undefined;
 
   const memory: PersonalityMemory = structuredClone(held);
   memory.holdouts = true;
   const season = decisionSeason(day);
+  const campDays = campWeeks(rules) * DAYS_PER_WEEK;
   const moved = new Map<string, PlayerState>();
+  const teams = new Map(people.teams.map((t) => [String(t.id), t]));
+  const listed = new Set<string>(); // the teams whose lists changed today
   const events: FranchiseEvent[] = [];
   const book = reporting || week > 0 ? readBook(people, players, season) : undefined;
+  let reader: ReturnType<typeof worthReader> | undefined;
+  const worths = () => (reader ??= worthReader(book!, players));
+  const volatilityOf = (p: PlayerState) => getAttr(p.attributes.values, attrId("volatility"), WEEKLY_MOOD.typicalVolatility);
+  const draw = (what: string) => createRng(ctx.seed, `${STANCE_STREAM}/${what}`).next();
 
-  const end = (id: string, s: StanceMemory, how: Extract<FranchiseEvent, { type: "PLAYER_STANCE_ENDED" }>["payload"]["how"], bonusTaken = 0) => {
+  const end = (id: string, s: StanceMemory, how: Ending, bonusTaken = 0) => {
     const p = players.get(id);
     const fines = s.rookieDeal === true && how === "DEAL" ? 0 : s.fines; // a rookie deal's fines are the team's to waive: waived with a deal (CHOSEN)
+    const payLost = (s.season?.weekPay ?? 0) * (s.season?.missed ?? 0);
     events.push({
       type: "PLAYER_STANCE_ENDED",
       payload: {
         player: p?.bio.id ?? playerId(id), team: teamId(s.team), stance: s.stance, how,
-        ...(fines > 0 ? { fines } : {}), ...(bonusTaken > 0 ? { bonusTaken } : {}),
+        ...(fines > 0 ? { fines } : {}), ...(bonusTaken > 0 ? { bonusTaken } : {}), ...(payLost > 0 ? { payLost } : {}),
       },
     });
     delete memory.stances![id];
-    if (p === undefined || (how !== "DEAL" && how !== "GAVE_IN" && how !== "FIRST_GAME")) return;
+    if (p === undefined || (how !== "DEAL" && how !== "GAVE_IN" && how !== "FIRST_GAME" && how !== "SEASON_END")) return;
     // A stance settled by a deal lifts his mood; one he lost sours it, and his loyalty bond with it.
     const settled = how === "DEAL";
     const now = moved.get(id) ?? p;
@@ -308,6 +397,35 @@ function stanceDay(people: LeaguePeople, ctx: DayStepContext): { people: LeagueP
     }
   };
 
+  /** Did his team extend him today (the league year's step, earlier the same day)? */
+  const extended = (id: string, s: StanceMemory) => (people.contracts ?? []).some((c) => String(c.player) === id && String(c.team) === s.team
+    && c.kind === "EXTENSION" && c.ended === undefined && compareStamps(c.signedAt, day) === 0);
+  const answered = (id: string, s: StanceMemory, answer: "EXTEND" | "SHOP" | "WAIT") => events.push({
+    type: "STANCE_ANSWERED",
+    payload: { player: players.get(id)!.bio.id, team: teamId(s.team), stance: s.stance, answer, authority: "GM", decidedBy: "NPC" },
+  });
+  /**
+   * His team's answer when it has not extended him: shop him while the trade market is open, or wait. Shopping stands; a
+   * team already shopping him over his trade request (§5) shops him over this too.
+   */
+  const shopsOrWaits = (id: string, s: StanceMemory): "SHOP" | "WAIT" => {
+    if (!market || !tradeWindowOpen(day, rules)) return "WAIT";
+    if (s.answer !== "SHOP") {
+      const request = memory.requests?.[id];
+      const team = teams.get(s.team)!;
+      const asked = request !== undefined && request.team === s.team && request.answer === "SHOP";
+      if (!asked && draw(`shop/${season}/${day.phase}/${day.week}/${id}`) >= stanceShopChance({
+        // A team's buy, hold or sell is read after each week's games, so camp's is last season's: there only a rebuild tells.
+        selling: played > 0 && team.stance === "SELL", rebuilding: team.direction === "REBUILD", importance: s.leverage ?? 1, weeks: s.weeks,
+      })) return "WAIT";
+      s.answer = "SHOP";
+    }
+    return "SHOP";
+  };
+  const inOrder = () => Object.entries(memory.stances ?? {}).sort(([a], [b]) => a.localeCompare(b));
+  /** The bonus his team takes back from a man who went on into the season and got no deal (§4.1). */
+  const seasonBonus = (x: NonNullable<StanceMemory["season"]>) => Math.round(seasonBonusBackShare(campDays, x.missed) * x.bonus);
+
   // Every day: a stance whose man has left his team ends.
   for (const [id, s] of Object.entries(memory.stances ?? {})) {
     const p = players.get(id);
@@ -319,32 +437,64 @@ function stanceDay(people: LeaguePeople, ctx: DayStepContext): { people: LeagueP
   // Each week's end of camp and the preseason: his team's answer, the fines, and maybe he gives in.
   if (week > 0) {
     const last = isCampsLastDay(day, rules);
-    for (const [id, s] of Object.entries(memory.stances ?? {}).sort(([a], [b]) => a.localeCompare(b))) {
+    for (const [id, s] of inOrder()) {
       if (!CAMP.includes(s.stance)) continue;
       const p = players.get(id)!;
       s.weeks += 1;
       if (s.stance === "HOLDOUT" && s.tagged !== true) s.fines += DAYS_PER_WEEK * campFinePerDay(season, s.rookieDeal === true);
-      const extended = (people.contracts ?? []).some((c) => String(c.player) === id && String(c.team) === s.team && c.kind === "EXTENSION"
-        && c.ended === undefined && compareStamps(c.signedAt, day) === 0);
-      const answer = (a: "EXTEND" | "WAIT") => events.push({
-        type: "STANCE_ANSWERED",
-        payload: { player: p.bio.id, team: teamId(s.team), stance: s.stance, answer: a, authority: "GM", decidedBy: "NPC" },
-      });
-      if (extended) { answer("EXTEND"); end(id, s, "DEAL"); continue; }
-      answer("WAIT");
+      if (extended(id, s)) { answered(id, s, "EXTEND"); end(id, s, "DEAL"); continue; }
+      answered(id, s, shopsOrWaits(id, s));
+      if (last && s.stance === "HOLD_IN") { end(id, s, "FIRST_GAME"); continue; }
       const deal = book?.deal.get(id);
       const bonusTaken = () => (s.stance === "HOLDOUT" && deal ? Math.round(bonusBackShare(s.weeks * DAYS_PER_WEEK) * yearBonus(deal, season)) : 0);
-      if (last) { end(id, s, s.stance === "HOLD_IN" ? "FIRST_GAME" : "GAVE_IN", bonusTaken()); continue; }
+      if (last) {
+        // §4.1: camp's fines stop, and a holdout still away weighs going on into the season.
+        const ahead = deal && { weekPay: Math.round(baseIn(deal, season) / rules.weeksPerSeason), bonus: yearBonus(deal, season), pay: Math.max(1, apyOf(deal)), missed: 0 };
+        if (deal === undefined || ahead === undefined || draw(`go-on/${season}/${id}`) >= goOnChance({
+          volatility: volatilityOf(p), grievance: grievanceOf(p, deal, book!, season, worths().worth(p)),
+          costShare: seasonCostShare(ahead, SEASON_HOLDOUT.goOn.weeks, campDays), leverage: s.leverage ?? 1, tagged: s.tagged === true,
+        })) { end(id, s, "GAVE_IN", bonusTaken()); continue; }
+        s.season = ahead;
+        teams.set(s.team, placeDidNotReport(teams.get(s.team)!, p.bio.id, day));
+        listed.add(s.team);
+        continue;
+      }
       const pay = deal ? Math.max(1, apyOf(deal)) : 1;
       const chance = giveInChance({ finesShare: s.fines / pay, campGone: week / campWeeks(rules) });
-      if (createRng(ctx.seed, `${STANCE_STREAM}/give-in/${season}/${id}/${week}`).next() < chance) end(id, s, "GAVE_IN", bonusTaken());
+      if (draw(`give-in/${season}/${id}/${week}`) < chance) end(id, s, "GAVE_IN", bonusTaken());
+    }
+  }
+
+  // §4.1, each week's end of the season: another week missed, his team's answer, and maybe he gives in.
+  if (played > 0) {
+    for (const [id, s] of inOrder()) {
+      if (s.season === undefined) continue;
+      s.weeks += 1;
+      s.season.missed += 1;
+      // Nothing is left to settle once the season's last week is over, or, for a tagged man, once he may no longer play in it.
+      if (played >= phaseWeeks("REGULAR_SEASON", rules) || (s.tagged === true && played > SEASON_HOLDOUT.tagWeek)) continue;
+      if (extended(id, s)) { answered(id, s, "EXTEND"); end(id, s, "DEAL"); continue; }
+      answered(id, s, shopsOrWaits(id, s));
+      const costShare = s.tagged === true ? 0 : seasonCostShare(s.season, s.season.missed, campDays);
+      if (draw(`season-give-in/${season}/${id}/${played}`) < seasonGiveInChance({ costShare, missed: s.season.missed })) end(id, s, "GAVE_IN", seasonBonus(s.season));
+    }
+  }
+
+  // §4.1, the season's end: a man still away ends his holdout, and everyone still on the list is back on his team's roster.
+  if (seasonOver) {
+    for (const [id, s] of inOrder()) if (s.season !== undefined) end(id, s, "SEASON_END", seasonBonus(s.season));
+    for (const team of people.teams) {
+      if (!(team.reserveLog ?? []).some((e) => e.kind === "DID_NOT_REPORT")) continue;
+      const back = didNotReport(team).reduce((t, pid) => returnDidNotReport(t, players.get(String(pid))!, day), team);
+      teams.set(String(team.id), { ...back, reserveLog: (back.reserveLog ?? []).filter((e) => e.kind !== "DID_NOT_REPORT") });
+      listed.add(String(team.id));
     }
   }
 
   // Camp's reporting day: who takes a stance.
   if (reporting && book) {
     memory.stances ??= {};
-    const { worth: worthOf, scale } = worthReader(book, players);
+    const { worth: worthOf, scale } = worths();
     for (const team of people.teams) {
       const teamKey = String(team.id);
       const coach = headCoachOf(team.id, people.staff);
@@ -371,7 +521,7 @@ function stanceDay(people: LeaguePeople, ctx: DayStepContext): { people: LeagueP
         const lost = tie && tie.team === teamKey ? (tie.coach !== undefined && tie.coach !== coachId ? WEEKLY_MOOD.loyalty.lostWeeks : tie.lost) : 0;
         const seasonsHere = Math.max(0, season - (book.since.get(id) ?? season));
         const bond = loyaltyScore(seasonsHere, lost) * (readSheet(p, true).needs.loyalty ?? 1) * stageWeight("loyalty", p.bio.age);
-        const volatility = getAttr(p.attributes.values, attrId("volatility"), WEEKLY_MOOD.typicalVolatility);
+        const volatility = volatilityOf(p);
         const rng = createRng(ctx.seed, `${STANCE_STREAM}/camp/${season}/${id}`);
         if (rng.next() >= campStanceChance({ grievance, leverage, mood: p.condition.morale, volatility, bond })) continue;
         const tagged = isTagDeal(deal);
@@ -382,7 +532,7 @@ function stanceDay(people: LeaguePeople, ctx: DayStepContext): { people: LeagueP
         const cause: NeedId = "money";
         memory.stances[id] = {
           team: teamKey, stance, cause, public: true, since: day, weeks: 0, fines: 0,
-          ...(tagged ? { tagged: true as const } : {}), ...(deal.kind === "ROOKIE" ? { rookieDeal: true as const } : {}),
+          ...(tagged ? { tagged: true as const } : {}), ...(deal.kind === "ROOKIE" ? { rookieDeal: true as const } : {}), leverage: round2(leverage),
         };
         // A holdout under contract earns no accrued season this league year (Article 8 §1(b)); a tagged man has
         // not signed his tender, so he is not under contract.
@@ -394,5 +544,6 @@ function stanceDay(people: LeaguePeople, ctx: DayStepContext): { people: LeagueP
 
   if (memory.stances !== undefined && Object.keys(memory.stances).length === 0) delete memory.stances;
   const nextPlayers = moved.size === 0 ? people.players : people.players.map((p) => moved.get(String(p.bio.id)) ?? p);
-  return { people: withMemory({ ...people, players: nextPlayers }, memory), events };
+  const nextTeams = listed.size === 0 ? people.teams : people.teams.map((t) => teams.get(String(t.id))!);
+  return { people: withMemory({ ...people, teams: nextTeams, players: nextPlayers }, memory), events };
 }

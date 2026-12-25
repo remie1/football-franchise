@@ -17,9 +17,11 @@ const MODES: { mode: FranchiseMode; blurb: string; recommended?: boolean }[] = [
   { mode: "HEAD_COACH", blurb: "Every job is yours from day one." },
 ];
 
-export function NewFranchiseFlow({ send, onCancel, onStarted }: {
+export function NewFranchiseFlow({ send, onCancel, onTeam, onStarted }: {
   send: (c: HostCommand) => Promise<HostReply>;
   onCancel: () => void;
+  /** Which team is picked, so that the room behind can wear its color. */
+  onTeam: (team: ListedTeam | undefined) => void;
   onStarted: (hub: HubView) => void;
 }) {
   const [step, setStep] = useState(0);
@@ -42,6 +44,7 @@ export function NewFranchiseFlow({ send, onCancel, onStarted }: {
   }, [seed]);
 
   const chosen = teams.find((t) => t.team === team);
+  useEffect(() => { onTeam(chosen); return () => onTeam(undefined); }, [chosen, onTeam]);
   const canNext = step === 1 ? chosen !== undefined : step === 2 ? coachName.trim() !== "" : true;
   const training = mode !== "HEAD_COACH";
 

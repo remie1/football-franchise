@@ -289,7 +289,7 @@ export { MOOD_STEP_PREFIX, moodSteps, seatedMen, subjectKey, type MoodStepsConfi
 
 // ADR-102 step 3: the players' weekly mood, the locker room and the coaches' acceptance.
 export { STAGE_AGES, STAGE_WEIGHTS, careerStage, stageWeight, type CareerStage } from "./personality/stage.js";
-export { ACCEPTANCE, CAMP_STANCE, EDGE, EDGE_STREAM, OFFSEASON_MOOD, ROOM, TRADE_REQUEST, WEEKLY_MOOD } from "./personality/rates.js";
+export { ACCEPTANCE, CAMP_STANCE, EDGE, EDGE_STREAM, OFFSEASON_MOOD, ROOM, SEASON_HOLDOUT, TRADE_REQUEST, WEEKLY_MOOD } from "./personality/rates.js";
 export { emptyPersonalityMemory, type AcceptanceSeat, type GrudgeMemory, type PersonalityMemory, type RequestMemory, type StanceMemory } from "./personality/memory.js";
 export {
   coachingStyleScore, damperOf, injurySour, loyaltyScore, moneyScore, moodMove, playingTimeScore, roleClarityScore, roomScore,
@@ -298,9 +298,11 @@ export {
 export { acceptanceAfter, drawEdge, reachOf, readRoom, standingOf, type RoomVoice } from "./personality/room.js";
 export { PERSONALITY_STEP_PREFIX, personalitySteps, springFade, type PersonalityStepsConfig } from "./personality/steps.js";
 export {
-  STANCE_STREAM, bonusBackShare, campFinePerDay, campStanceChance, campStanceOf, campStanceWeek, campWeeks, giveInChance,
-  holdoutChance, isCampsLastDay, isReportingDay, isTagDeal, offChartForStances, stanceLimit, stanceStep, yearBonus,
+  STANCE_STREAM, bonusBackShare, campFinePerDay, campStanceChance, campStanceOf, campStanceWeek, campWeeks, giveInChance, goOnChance,
+  holdoutChance, isCampsLastDay, isReportingDay, isTagDeal, offChartForStances, seasonAsk, seasonBonusBackShare, seasonGiveInChance,
+  stanceLimit, stanceShopChance, stanceStep, yearBonus, type StanceStepConfig,
 } from "./personality/stances.js";
+export { didNotReport, gamesNotReported, hasNotReported, placeDidNotReport, reportedMen, returnDidNotReport } from "./personality/didNotReport.js";
 // ADR-105 step 3: trade requests.
 export {
   REQUEST_STREAM, causeOf, isRequestMoment, isTalkable, onTheBlock, promisedPlayingTime, publicChance, requestChance, requestMoments,

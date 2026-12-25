@@ -9,7 +9,8 @@
  * `--personality` (with either) plays the players' personality through the walk, every part as the season
  * command's `--personality` plays it: weekly mood, the locker room, the sheets' readers, the teams' character
  * reads in the draft and the presidents' traits (ADR-102 step 6; off by default, as before). `--holdouts` (with
- * `--personality`) adds camp's holdouts and hold-ins, which the league year answers (ADR-105 step 2; off by default).
+ * `--personality`) adds camp's holdouts and hold-ins, and holdouts that go on into the season, which the league year
+ * answers (ADR-105 step 2; off by default).
  * `--trade-requests` (with `--personality`, and the trade market on) adds the players' trade requests, which their
  * GMs answer by a talk, shopping them or refusing (ADR-105 step 3; off by default).
  * `--market-prices offers` plays free agency under ADR-085 step 14's prices from the offers (the

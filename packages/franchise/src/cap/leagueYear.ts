@@ -34,7 +34,7 @@ import { DRAFT_DAYS, headCoachEvaluation } from "../draft/steps.js";
 import { campViews, type CampRead } from "../draft/campRead.js";
 import { aheadOptionsOf, aheadView, gmEvaluation, type AheadDurability, type AheadView } from "./ahead.js";
 import type { AgingOptions } from "../players/aging.js";
-import { capNumber, designatedIn, expireContract, isAfterJune1, liveIn, prorate, proration, releasePlayer, releaseRest, restructure, teamCapTotal, withCapHits } from "./money.js";
+import { capNumber, designatedIn, expireContract, isAfterJune1, isTop51Window, liveIn, prorate, proration, releasePlayer, releaseRest, restructure, teamCapTotal, withCapHits } from "./money.js";
 import { BASE_CAP, CASH_FLOOR, MAX_PRORATION_YEARS, POST_JUNE_1_DESIGNATIONS, RFA_SEASONS, TAG_GROUP, TOP_51, type TenderLevel } from "./rules.js";
 import { ROOKIE_SCALE_2026 } from "./rookieScale2026.js";
 import { minimumContract, minimumSalary, seasonDealYears, tagContract, tagPrice, tenderPrice } from "./signings.js";
@@ -45,7 +45,8 @@ import { askingPrice, lastPays, lowestPrice, offerWorth, takesMinimum, type Lowe
 import { floorShortfall, planWithFloor, teamCapPlan, type CapPlan } from "./leaning.js";
 import { barredAt, outAtCamp, type MedicalRead } from "./medicalRead.js";
 import { secondDealShape } from "./secondDeals.js";
-import { stanceLimit } from "../personality/stances.js";
+import { DAYS_PER_WEEK, phaseWeeks } from "../calendar/clock.js";
+import { seasonAsk, stanceLimit } from "../personality/stances.js";
 
 /**
  * What a man at each position is worth when a team over the cap picks whom to cut: the draft board's
@@ -409,14 +410,17 @@ function secondYearFits(team: TeamId, c: PlayerContract, book: Book, cap: CapFor
  * The cap room a team has for a season, keeping `reserve` free. `carry` is what it brings into that
  * season. A team looks a year ahead: when its deals for the next season already add up to more than
  * that season's cap, it keeps part of the gap unspent now, to roll it over (`lookAhead`, from the
- * president's leaning).
+ * president's leaning). The season's own total counts its 51 biggest deals, as the league does until the
+ * first game; `everyDeal` counts them all, as it does from then on.
  */
-function roomFor(team: TeamId, season: number, book: Book, cap: CapForSeason, reserve: number, carry: number, lookAhead: number, at?: CalendarStamp): number {
+function roomFor(
+  team: TeamId, season: number, book: Book, cap: CapForSeason, reserve: number, carry: number, lookAhead: number, at?: CalendarStamp, everyDeal = false,
+): number {
   // Next season as it will count next March: the top 51. A team holds back at most the size of the
   // largest real case reported (step 11); more than that, it clears next March as real teams do.
   const over = teamCapTotal(team, season + 1, book.contracts, book.dead, { top51: true }).total - cap(season + 1);
   const ahead = Math.min(Math.max(0, over), MARKET.lookAheadMost * cap(season + 1));
-  return cap(season) + carry - teamCapTotal(team, season, book.contracts, book.dead, { top51: true, ...(at ? { at } : {}) }).total - reserve
+  return cap(season) + carry - teamCapTotal(team, season, book.contracts, book.dead, { top51: !everyDeal, ...(at ? { at } : {}) }).total - reserve
     - lookAhead * ahead;
 }
 
@@ -580,9 +584,9 @@ export function leagueYearSteps(base: LeagueYearConfig): DayStep[] {
     },
   ];
   const today = steps.map((step): DayStep => ({ ...step, run: (people, ctx) => { config.ahead.setToday({ at: ctx.day, people, rules: ctx.rules }); return step.run(people, ctx); } }));
-  // ADR-105 §4: each week's end of camp and the preseason, the answer to a camp stance. It sets the view's day itself,
+  // ADR-105 §4, §4.1: each week's end of camp, the preseason and the season, the answer to a stance. It sets the view's day itself,
   // only when it has a stance to answer, so a walk without the stances reads the view on every day as before.
-  return [...today, { id: "stance-extensions", run: (people, ctx) => (isStanceAnswerDay(ctx.day) ? stanceExtensions(people, ctx, config, skillOf) : undefined) }];
+  return [...today, { id: "stance-extensions", run: (people, ctx) => (isStanceAnswerDay(ctx.day, ctx.rules) ? stanceExtensions(people, ctx, config, skillOf) : undefined) }];
 }
 
 /** Which market window a day is in, if the market runs that day (it runs on the first day of each week after the first). */
@@ -926,21 +930,29 @@ function campExtensions(
   return { people: { ...people, contracts: book.contracts }, events: book.events };
 }
 
-// ---------- camp stances' extensions (ADR-105 §4; each week's end of camp and the preseason) ----------
+// ---------- camp stances' extensions (ADR-105 §4, §4.1; each week's end of camp, the preseason and the season) ----------
 
-/** The days a team answers its camp stances (ADR-105 §4): each week's end of camp and the preseason. */
-export function isStanceAnswerDay(day: CalendarStamp): boolean {
-  return day.day === 7 && (day.phase === "TRAINING_CAMP" || day.phase === "PRESEASON");
+/**
+ * The days a team answers its camp stances (ADR-105 §4): each week's end of camp and the preseason, and, for a holdout
+ * who went on into the season (§4.1), of the regular season but its last (nothing is left of it to play).
+ */
+export function isStanceAnswerDay(day: CalendarStamp, rules: LeagueRules = DEFAULT_LEAGUE_RULES): boolean {
+  if (day.day !== DAYS_PER_WEEK) return false;
+  return day.phase === "TRAINING_CAMP" || day.phase === "PRESEASON"
+    || (day.phase === "REGULAR_SEASON" && day.week < phaseWeeks("REGULAR_SEASON", rules));
 }
 
 /**
- * ADR-105 §4 (its build step 2): a team's answer to a man holding out or holding in for a new deal, at each week's
- * end of camp and the preseason, before the stance step reads it (`personality/stances.ts`). It extends him at his
- * price, his ask, when it wants him for the years ahead as camp's extensions want a man (his grade, his age, his
- * doctors, its room for him and the second year) and his ask is within its limit (`stanceLimit`: its value of him,
- * a little more each week he is not with it); else it waits. Not a tagged man: no long deal for him before the
- * season is over. The new deal takes over this season as a camp extension's does (`campExtensions`): what the old
- * deal's year has paid stays in it, and its bonus money still to count moves into the new deal's real years.
+ * ADR-105 §4 and §4.1 (its build step 2): a team's answer to a man holding out or holding in for a new deal, at each
+ * week's end of camp and the preseason, and of the season for a holdout who went on into it, before the stance step
+ * reads it (`personality/stances.ts`). It extends him at his price, his ask (in the season less a little for each week
+ * he has missed, `seasonAsk`), when it wants him for the years ahead as camp's extensions want a man (his grade, his
+ * age, his doctors, its room for him and the second year) and his ask is within its limit (`stanceLimit`: its value of
+ * him, a little more each week he is not with it); else the stance step has it shop him or wait. Not a tagged man: no
+ * long deal for him before the season is over. The new deal takes over this season as a camp extension's does
+ * (`campExtensions`): what the old deal's year has paid stays in it, and its bonus money still to count moves into the
+ * new deal's real years. Signed in the season, its first year counts whole, as every deal signed then does today (the cap
+ * never sees the weeks' pay he gave up, §4.1).
  * Nothing runs without a live stance in the personality's memory, so a year without the stances is as before.
  */
 function stanceExtensions(
@@ -986,8 +998,10 @@ function stanceExtensions(
     const floor = minimumSalary(season, cs, config.cap);
     const v = valuePlayer(p, g, curves, floor, config.cap(season), config.ahead.value(team.id, p));
     if (v.percentile < MARKET.extendPercentile) continue;
+    const price = askingPrice(p, askValue(p, config, curves, floor, config.cap(season)), "VALUE", 0, floor, ctx.seed, ctx.season, config.personality);
+    // In the season his price has come down for each week he has missed, never under his minimum (this week counted).
     const ask = Math.max(lowestPrice(p, pays?.get(id) ?? 0, floor, config.lowestPrice),
-      askingPrice(p, askValue(p, config, curves, floor, config.cap(season)), "VALUE", 0, floor, ctx.seed, ctx.season, config.personality));
+      stance.season === undefined ? price : Math.max(floor, seasonAsk(price, stance.season.missed + 1)));
     // His team's limit this week: its value of him, a little more each week he is not with it (this week's answer counted).
     if (ask > stanceLimit(v.apy, stance.weeks + 1)) continue;
     const fresh = shapedExtension(config, buildOffer(p, team.id, season, at, ask, v.years, cs, config.cap, "EXTENSION"), floor);
@@ -1006,7 +1020,7 @@ function stanceExtensions(
     const shortened: PlayerContract = { ...old, years: old.years.filter((y) => y.season < season) };
     const plan = floorPlan(team.id, season, people.staff, people, book, config.cap);
     const carry = adjustedCap(team.id, season, people, config.cap) - config.cap(season);
-    const roomIn = (b: Book) => roomFor(team.id, season, b, config.cap, plan.cushion, carry, plan.lookAhead, at);
+    const roomIn = (b: Book) => roomFor(team.id, season, b, config.cap, plan.cushion, carry, plan.lookAhead, at, !isTop51Window(at));
     const extra = capNumber(offer.years[0]!) - (lastYear ? capNumber(lastYear) : 0);
     let b = book;
     if (extra > roomIn(book)) {

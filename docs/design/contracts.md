@@ -184,7 +184,7 @@ export interface Team {
   city: string;
   roster: PlayerId[];
   reserve?: PlayerId[];            // ADR-088 S3: reserve lists (IR, PUP, NFI...); not in roster, not in the 53
-  reserveLog?: ReserveEntry[];     // ADR-085 R2: this season's injured-reserve placements, cleared before the next season
+  reserveLog?: ReserveEntry[];     // ADR-085 R2, ADR-105 B6: this season's reserve placements, cleared before the next season
   depthChart: Partial<Record<Position, PlayerId[]>>;
   capState: CapState;
 }
@@ -193,7 +193,8 @@ export interface ReserveEntry {    // ADR-085 R2: one placement; the four games 
   player: PlayerId;                // the season's returns are the entries with `returned`
   placed: CalendarStamp;
   returned?: CalendarStamp;
-}
+  kind?: "DID_NOT_REPORT";         // ADR-105 B6: a holdout still away at the first game; absent = injured reserve,
+}                                  // whose rules read only the entries without a kind
 
 export interface CapState {
   capLimit: number;
@@ -457,7 +458,7 @@ export interface RollDetail {
 
 The draft (ADR-086 C5): `DRAFT_PICK_MADE` may carry `overall` and `kind`; `COMPENSATORY_PICKS_AWARDED` (`{ draft, picks: { team, round, kind }[] }`), `DRAFT_PICK_CONDITION_SETTLED` (`{ draft, originalTeam, owner, round, text }`) and `WAIVER_CLAIMED` (`{ player, from, to }`).
 
-Injured reserve (ADR-085 R1): `RESERVE_PLACED` (`{ player, team, list: "INJURED", weeks }`, `weeks` his injury's weeks remaining when he went on) and `RESERVE_ACTIVATED` (`{ player, team }`), one for every move onto and off the list (public, like the transaction wire). Who is on it now is `Team.reserve`; this season's placements are `Team.reserveLog` (R2).
+Injured reserve (ADR-085 R1): `RESERVE_PLACED` (`{ player, team, list: "INJURED", weeks }`, `weeks` his injury's weeks remaining when he went on) and `RESERVE_ACTIVATED` (`{ player, team }`), one for every move onto and off the list (public, like the transaction wire). Who is on it now is `Team.reserve`; this season's placements are `Team.reserveLog` (R2). A holdout on the list as `DID_NOT_REPORT` (ADR-105 B6) sends neither event: his stance's events tell it.
 
 Players age, grow and get hurt (ADR-087): `RATINGS_CHANGED` (E1, truth layer: `{ team?, changes: { player, attr, from, to }[], body?: { player, measure, from, to }[] }`, one per team per week plus one for free agents), `INJURY_OCCURRED` gains `setting`, `band` and `game?` (E2, public), `INJURY_HEALED` (E3, truth layer: `{ player, lasting: { attr, from, to }[], body? }`), and the COACH decisions `DEPTH_CHART_CHANGED` (`{ team, position, up?, down?, situation: OPEN_COMPETITION | INJURY_COVER | STARTER_RETURNS | KEPT_AFTER_INJURY | FORM | SUDDEN | YOUTH_LOOK | SHAKE_UP (the last two ADR-094 W3), authority, decidedBy }`), `POSITION_BATTLE_DECLARED` (`{ team, position, players, ... }`) and `POSITION_BATTLE_ENDED` (`{ team, position, starter, ... }`) (E5, public).
 

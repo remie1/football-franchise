@@ -38,6 +38,12 @@
  *   Real men on injured reserve are on full pay status, so they earn the season, and their teams can
  *   re-sign them like anyone else.
  *
+ * The same list holds a man who did not report (ADR-105 §4.1, contracts B6: an entry with a kind; `personality/
+ * didNotReport.ts`), whom none of these rules reads: he has no games to miss, takes none of the eight returns, and
+ * stays on it at the season's end for his own step. Only his way back runs here: once his holdout is over and he has
+ * practiced a week, he is back on the 53 with the week's moves, after the men who go on the list (whose places he may
+ * take), a full 53 letting its weakest spare man go.
+ *
  * A team's "cut-down score" is cut-down day's: his judged rating (the view ahead, through its GM's eyes),
  * less what cutting him would save in rating points, plus the coach's lean; a man off the street or the
  * squad has his minimum's cost in place of the saving. "Spare" men are those beyond ADR-079's wanted
@@ -55,6 +61,7 @@ import type { LeaguePeople } from "../season/people.js";
 import { phaseWeeks } from "../calendar/clock.js";
 import { isAvailable, sameWeek, weekNumber } from "../players/injuries.js";
 import { emergencySignings, type PlayerStepsConfig } from "../players/steps.js";
+import { didNotReport, reportedMen, returnDidNotReport } from "../personality/didNotReport.js";
 import { barredAt, type MedicalRead } from "../cap/medicalRead.js";
 import { takesMinimum, type LowestPrice } from "../cap/negotiation.js";
 import { minimumSalary } from "../cap/signings.js";
@@ -136,22 +143,26 @@ export function placeSeasonEnding(people: LeaguePeople, at: CalendarStamp, rules
 
 /**
  * When the season ends: everyone on a team's reserve list rejoins its roster (and its depth chart, at the
- * end of his position's list), one `RESERVE_ACTIVATED` each, and the season's log is cleared.
+ * end of his position's list), one `RESERVE_ACTIVATED` each, and the season's log is cleared; all but the men who did
+ * not report and their entries (ADR-105 §4.1), which the season's credited seasons and then their own step read.
  */
 export function reserveSeasonEnd(people: LeaguePeople): { people: LeaguePeople; events: FranchiseEvent[] } {
   const byId = new Map(people.players.map((p) => [String(p.bio.id), p]));
   const events: FranchiseEvent[] = [];
   let moved = false;
   const teams = people.teams.map((t) => {
-    if ((t.reserve?.length ?? 0) === 0 && (t.reserveLog?.length ?? 0) === 0) return t;
+    const away = new Set(didNotReport(t).map(String));
+    const back = (t.reserve ?? []).filter((id) => !away.has(String(id)));
+    const kept = (t.reserveLog ?? []).filter((e) => e.kind !== undefined);
+    if (back.length === 0 && kept.length === (t.reserveLog?.length ?? 0)) return t;
     moved = true;
     const depthChart: Team["depthChart"] = { ...t.depthChart };
-    for (const id of t.reserve ?? []) {
+    for (const id of back) {
       const pos = byId.get(String(id))?.bio.position;
       if (pos !== undefined) depthChart[pos] = [...(depthChart[pos] ?? []), id];
       events.push({ type: "RESERVE_ACTIVATED", payload: { player: id, team: t.id } });
     }
-    return { ...t, roster: [...t.roster, ...(t.reserve ?? [])], depthChart, reserve: [], reserveLog: [] };
+    return { ...t, roster: [...t.roster, ...back], depthChart, reserve: (t.reserve ?? []).filter((id) => away.has(String(id))), reserveLog: kept };
   });
   return moved ? { people: { ...people, teams }, events } : { people, events };
 }
@@ -229,6 +240,8 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
   const teams = new Map(people.teams.map((t) => [String(t.id), t]));
   const free = new Set(people.freeAgents.map(String));
   const signedToday = new Set<string>();
+  /** Holdouts back on a 53 today (ADR-105 §4.1): no team lets one go for the room he takes. */
+  const cameBack = new Set<string>();
   /** Newer men let go today, waiting on waivers, and the team that let each go. */
   const waived = new Map<string, TeamId>();
   const prices: PointPrices = pointPrices(contracts, people.players, season, input.rate, input.cap, input.priceList);
@@ -322,7 +335,8 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
   for (const team of order) {
     let t = teams.get(String(team))!;
     const s = scoresOf(t.id);
-    const log = t.reserveLog ?? [];
+    // Injured reserve's own entries: a man who did not report is another list's (ADR-105 §4.1).
+    const log = (t.reserveLog ?? []).filter((e) => e.kind === undefined);
     let returnsLeft = RESERVE_RETURNS - log.filter((e) => e.returned !== undefined).length;
     const open = new Map(log.filter((e) => e.returned === undefined).map((e) => [String(e.player), e]));
     const ready = (t.reserve ?? []).map((id) => byId.get(String(id))).filter((p): p is PlayerState => {
@@ -355,6 +369,16 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
       t = r.team;
       events.push(r.event);
       left.push(p.bio.position);
+    }
+    // ADR-105 §4.1: a holdout who has reported and practiced a week is back on the 53.
+    for (const id of reportedMen(t, people.playerMemory?.personality)) {
+      const p = byId.get(String(id));
+      if (p === undefined) continue;
+      t = returnDidNotReport(t, p, at);
+      cameBack.add(String(id));
+      if (t.roster.length <= limit) continue;
+      const out = weakestSpare(t, cameBack);
+      if (out !== undefined) t = letGo(t, out);
     }
     openings.set(String(t.id), left);
     teams.set(String(t.id), t);
@@ -482,7 +506,7 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
       for (const team of order) {
         let t = teams.get(String(team))!;
         while (t.roster.length > limit) {
-          const out = weakestSpare(t, new Set());
+          const out = weakestSpare(t, cameBack);
           if (out === undefined) break;
           t = letGo(t, out);
           over = true;

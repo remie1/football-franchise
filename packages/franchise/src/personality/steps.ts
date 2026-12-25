@@ -60,7 +60,7 @@ import { ACCEPTANCE, OFFSEASON_MOOD, ROOM, TRADE_REQUEST, WEEKLY_MOOD } from "./
 import { acceptanceAfter, drawEdge, reachOf, readRoom, standingOf } from "./room.js";
 import { stageWeight } from "./stage.js";
 import { readBook } from "./book.js";
-import { stanceStep } from "./stances.js";
+import { campStanceOf, stanceStep } from "./stances.js";
 import { requestStep } from "./requests.js";
 
 export { emptyPersonalityMemory, type PersonalityMemory };
@@ -75,11 +75,17 @@ export interface PersonalityStepsConfig {
   /** ADR-105 §9: moods keep moving out of the season, every team each week from the offseason's first to the preseason's last. */
   readonly offseason?: boolean;
   /**
-   * ADR-105 §4 (its build step 2): camp stances, holdouts and hold-ins (`stances.ts`), after the weekly step each
-   * day. They read the contracts book, so they need the league year (`runSeason`'s `leagueYear`), which also
-   * answers them (its `stanceExtensions`).
+   * ADR-105 §4 and §4.1 (its build step 2): camp stances, holdouts and hold-ins, and holdouts that go on into the
+   * season (`stances.ts`), after the weekly step each day. They read the contracts book, so they need the league year
+   * (`runSeason`'s `leagueYear`), which also answers them (its `stanceExtensions`), and the players' week
+   * (`runSeason`'s `players`, growing or getting hurt), which brings a holdout who has reported back to the 53.
    */
   readonly holdouts?: boolean;
+  /**
+   * With `holdouts`: the trade market is on, so a man's team may answer his camp stance by shopping him.
+   * `runSeason` sets it from its `trades`.
+   */
+  readonly market?: boolean;
   /**
    * ADR-105 §5 (its build step 3): trade requests (`requests.ts`), after the weekly step (and camp's stances) each
    * day. The weekly step then keeps each man's recent grievance by need and his weeks below the line, which the
@@ -92,7 +98,7 @@ export function personalitySteps(config: PersonalityStepsConfig = {}): DayStep[]
   const offseason = config.offseason === true;
   const requests = config.requests === true;
   const week: DayStep = { id: `${PERSONALITY_STEP_PREFIX}week`, run: (people, ctx) => personalityDay(people, ctx, offseason, requests) };
-  return [week, ...(config.holdouts === true ? [stanceStep()] : []), ...(requests ? [requestStep()] : [])];
+  return [week, ...(config.holdouts === true ? [stanceStep({ market: config.market === true })] : []), ...(requests ? [requestStep()] : [])];
 }
 
 /** The phases out of the season the step reads with `offseason` (ADR-105 §9). */
@@ -361,9 +367,11 @@ function personalityDay(people: LeaguePeople, ctx: DayStepContext, offseason: bo
         } else if (unreported === 0) delete memory.unreported[id];
         else memory.unreported[id] = unreported;
       }
+      // ADR-105 §4.1: a man holding out is away from the room, as a man out hurt a long time is: his reach in it is cut alike.
+      const absent = away || campStanceOf(memory, id, teamId)?.stance === "HOLDOUT";
       men.push({
         id, p, side, group: POSITION_GROUP[pos], mood: m.mood,
-        reach: reachOf(getAttr(values, attrId("leadership"), 0), standing, away, WEEKLY_MOOD.injury.reach),
+        reach: reachOf(getAttr(values, attrId("leadership"), 0), standing, absent, WEEKLY_MOOD.injury.reach),
       });
     }
 
