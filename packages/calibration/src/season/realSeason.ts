@@ -148,6 +148,12 @@ export interface PlayerSwitches extends AgingSwitches {
    * or false: none, and the run is as before.
    */
   readonly personality?: boolean;
+  /**
+   * ADR-105 step 1, with `personality`: the weekly mood keeps moving out of the season, through the offseason,
+   * camp and the preseason (franchise's `personality.offseason`, §9). Absent or false: moods hold out of the
+   * season, as before.
+   */
+  readonly offseasonMood?: boolean;
 }
 
 /** The aging options of these switches, to hand on; empty at the defaults (so nothing new is passed). */
@@ -471,6 +477,7 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
   if (input.resume !== undefined && !switched) throw new Error("runRealSeason: carrying on a season's people needs the players' switches");
   if (input.mood && !switched) throw new Error("runRealSeason: mood needs the players' switches (--development or --injuries)");
   if (input.players?.personality === true && !switched) throw new Error("runRealSeason: personality needs the players' switches (--development or --injuries)");
+  if (input.players?.offseasonMood === true && input.players.personality !== true) throw new Error("runRealSeason: mood out of the season needs personality (--personality)");
   let league: League = base;
   let rated: GeneratedLeague | StandInLeague | undefined;
   if (rosters === "generated") {
@@ -536,8 +543,9 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
     },
     ...(input.resume ? { resumeEvents: input.resume.events, stepsDoneThrough: input.resume.through } : {}),
     ...(input.mood ? { mood: {} } : {}),
-    // ADR-102 step 3: the weekly mood and the locker room (and the sheets' other readers with them).
-    ...(input.players?.personality === true ? { personality: {} } : {}),
+    // ADR-102 step 3: the weekly mood and the locker room (and the sheets' other readers with them); ADR-105
+    // step 1: out of the season too, when asked.
+    ...(input.players?.personality === true ? { personality: input.players.offseasonMood === true ? { offseason: true } : {} } : {}),
   });
   return { league, rated, run };
 }

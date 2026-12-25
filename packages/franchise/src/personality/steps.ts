@@ -9,8 +9,18 @@
  *                grievances; a long injury surfaces them), the room is read for the team and each
  *                position group (§6.1, §6.2), one `LOCKER_ROOM_READ` a team, and each unit's acceptance
  *                of its coach moves (§6.3)
- * Out of the season moods hold (the behaviors note decides what moves them then), and so do the moods of
- * men on no team's lists and of teams whose season is over.
+ * The moods of men on no team's lists hold, and so do those of teams out of the playoffs while they go on.
+ * Out of the season moods hold too, unless `offseason` is on (ADR-105 §9, its build step 1):
+ *   out of the season   with `offseason`, every team at each week's end from the offseason's first to the
+ *                       preseason's last: each man moves by the needs that have facts then (money, loyalty,
+ *                       coaching style, positional competition, the window, role clarity and the room;
+ *                       playing time and spite need games). Last season's winning score, its damper and the
+ *                       room's last reading fade through the spring (`springFade`); the room is read again
+ *                       only when the team is together, at camp and in the preseason, and the units'
+ *                       acceptance of their coaches moves only in the season. A teammate in his first league
+ *                       year paid among his position's best (`OFFSEASON_MOOD`) is positional competition
+ *                       then, as a high pick is (in the season his snaps and the depth chart carry it). The
+ *                       memory says it ran (`offseason: true`), so a save carries on under the same rule.
  *
  * Each man's move is his own: his sheet's needs (read with the switch on, `readSheet`), weighted by his
  * career stage (`stageWeight`), his volatility and his body control; his team's results, depth chart,
@@ -26,11 +36,12 @@
  */
 import {
   POSITION_GROUP, attrId, getAttr, positionOverall, stampToString,
-  type FranchiseEvent, type GameParticipation, type GameResult, type NeedId, type PlayerContract,
+  type CalendarPhase, type CalendarStamp, type FranchiseEvent, type GameParticipation, type GameResult, type LeagueRules, type NeedId,
+  type PlayerContract,
   type PlayerState, type PositionGroup, type ScheduledGame, type SeasonState, type StaffState, type Team,
 } from "@ff/contracts";
 import type { DayStep, DayStepContext, LeaguePeople } from "../season/people.js";
-import { DAYS_PER_WEEK } from "../calendar/clock.js";
+import { DAYS_PER_WEEK, phaseWeeks } from "../calendar/clock.js";
 import { decisionSeason } from "../cap/ahead.js";
 import { apyOf } from "../cap/value.js";
 import { STARTERS } from "../draft/board.js";
@@ -45,7 +56,7 @@ import {
   coachingStyleScore, damperOf, injurySour, loyaltyScore, moneyScore, moodMove, playingTimeScore, roleClarityScore, roomScore,
   spiteScore, windowScore, winningScore, type NeedTerm,
 } from "./needs.js";
-import { ACCEPTANCE, ROOM, WEEKLY_MOOD } from "./rates.js";
+import { ACCEPTANCE, OFFSEASON_MOOD, ROOM, WEEKLY_MOOD } from "./rates.js";
 import { acceptanceAfter, drawEdge, reachOf, readRoom, standingOf } from "./room.js";
 import { stageWeight } from "./stage.js";
 
@@ -53,11 +64,41 @@ export { emptyPersonalityMemory, type PersonalityMemory };
 
 export const PERSONALITY_STEP_PREFIX = "personality:";
 
-/** Nothing to set yet: `runSeason`'s `personality` turns the switch on everywhere it reads. */
-export type PersonalityStepsConfig = Readonly<Record<string, never>>;
+/**
+ * `runSeason`'s `personality` turns the switch on everywhere it reads; this is what the weekly step itself
+ * takes beyond it (each part of the behaviors note behind its own setting, off by default).
+ */
+export interface PersonalityStepsConfig {
+  /** ADR-105 §9: moods keep moving out of the season, every team each week from the offseason's first to the preseason's last. */
+  readonly offseason?: boolean;
+}
 
-export function personalitySteps(_config: PersonalityStepsConfig = {}): DayStep[] {
-  return [{ id: `${PERSONALITY_STEP_PREFIX}week`, run: (people, ctx) => personalityDay(people, ctx) }];
+export function personalitySteps(config: PersonalityStepsConfig = {}): DayStep[] {
+  const offseason = config.offseason === true;
+  return [{ id: `${PERSONALITY_STEP_PREFIX}week`, run: (people, ctx) => personalityDay(people, ctx, offseason) }];
+}
+
+/** The phases out of the season the step reads with `offseason` (ADR-105 §9). */
+const OUT_OF_SEASON: ReadonlySet<CalendarPhase> = new Set<CalendarPhase>([
+  "OFF_EVAL", "OFF_RESET_FA", "OFF_DRAFT", "OFF_ROOKIES_OTAS", "OFF_SUMMER", "TRAINING_CAMP", "PRESEASON",
+]);
+
+/**
+ * ADR-105 §9: how much of last season a week out of the season still reads, 1 to 0: in the fade's phases
+ * (`OFFSEASON_MOOD.fadePhases`, the spring), 1 less a share for each week from the offseason's first, so
+ * nothing by the fade's last week; after them (the rookies' weeks, the summer, camp and the preseason), 0.
+ * In the season, 1.
+ */
+export function springFade(day: Pick<CalendarStamp, "phase" | "week">, rules: LeagueRules): number {
+  if (!OUT_OF_SEASON.has(day.phase)) return 1;
+  const phases = OFFSEASON_MOOD.fadePhases;
+  const total = phases.reduce((s, ph) => s + phaseWeeks(ph, rules), 0);
+  let before = 0;
+  for (const ph of phases) {
+    if (ph === day.phase) return Math.max(0, 1 - (before + day.week) / total);
+    before += phaseWeeks(ph, rules);
+  }
+  return 0;
 }
 
 type Game = { game: ScheduledGame; result: GameResult; extras?: unknown };
@@ -177,17 +218,29 @@ interface Man {
   mood: number;
 }
 
+/** The memory the step starts with: empty, saying so when moods move out of the season too (ADR-105 §9). */
+function freshMemory(offseason: boolean): PersonalityMemory {
+  return offseason ? { ...emptyPersonalityMemory(), offseason: true } : emptyPersonalityMemory();
+}
+
 function withMemory(people: LeaguePeople, memory: PersonalityMemory): LeaguePeople {
   return { ...people, playerMemory: { ...(people.playerMemory ?? emptyMemory()), personality: memory } };
 }
 
-function personalityDay(people: LeaguePeople, ctx: DayStepContext): { people: LeaguePeople; events: FranchiseEvent[] } | undefined {
+function personalityDay(people: LeaguePeople, ctx: DayStepContext, offseason: boolean): { people: LeaguePeople; events: FranchiseEvent[] } | undefined {
   const { day } = ctx;
   const held = people.playerMemory?.personality;
-  const reading = day.day === DAYS_PER_WEEK && (day.phase === "REGULAR_SEASON" || day.phase === "PLAYOFFS");
-  if (!reading) return held === undefined ? { people: withMemory(people, emptyPersonalityMemory()), events: [] } : undefined;
+  const outOfSeason = offseason && OUT_OF_SEASON.has(day.phase);
+  const reading = day.day === DAYS_PER_WEEK && (day.phase === "REGULAR_SEASON" || day.phase === "PLAYOFFS" || outOfSeason);
+  if (!reading) return held === undefined ? { people: withMemory(people, freshMemory(offseason)), events: [] } : undefined;
+  // ADR-105 §9: out of the season, last season fades through the spring; the room is read only when the team
+  // is together (camp, the preseason), from camp's second week on reading its own last reading.
+  const fade = outOfSeason ? springFade(day, ctx.rules) : 1;
+  const together = !outOfSeason || OFFSEASON_MOOD.together.includes(day.phase);
+  const roomShare = !outOfSeason ? 1 : together ? (day.phase === "TRAINING_CAMP" && day.week === 1 ? 0 : 1) : fade;
 
-  const memory: PersonalityMemory = structuredClone(held ?? emptyPersonalityMemory());
+  const memory: PersonalityMemory = structuredClone(held ?? freshMemory(offseason));
+  if (offseason) memory.offseason = true;
   const season = decisionSeason(day);
   const players = new Map(people.players.map((p) => [String(p.bio.id), p]));
   const moved = new Map<string, PlayerState>();
@@ -196,7 +249,7 @@ function personalityDay(people: LeaguePeople, ctx: DayStepContext): { people: Le
   const results = outcomes(ctx.state);
   const games = (ctx.games as readonly Game[]).filter((g) => g.game.kind !== "PRESEASON");
   const playedToday = new Set(games.flatMap((g) => [String(g.result.home), String(g.result.away)]));
-  const teams = people.teams.filter((t) => day.phase === "REGULAR_SEASON" || playedToday.has(String(t.id)));
+  const teams = outOfSeason ? people.teams : people.teams.filter((t) => day.phase === "REGULAR_SEASON" || playedToday.has(String(t.id)));
 
   // The day's moves of each man's spot, from the players' steps before this one.
   const moves = new Map<string, number>();
@@ -242,6 +295,17 @@ function personalityDay(people: LeaguePeople, ctx: DayStepContext): { people: Le
         highPicks.set(pos, [...(highPicks.get(pos) ?? []), id]);
       }
     }
+    // ADR-105 §9: out of the season, a signing at his position too (a teammate in his first league year here,
+    // paid among his position's best). In the season his snaps and the depth chart carry the competition.
+    const newcomers = new Map<string, string[]>();
+    if (outOfSeason && book) {
+      for (const id of ids) {
+        if (book.since.get(id) === season && (book.payPlace.get(id) ?? 0) >= OFFSEASON_MOOD.newcomerPayPlace) {
+          const pos = players.get(id)!.bio.position;
+          newcomers.set(pos, [...(newcomers.get(pos) ?? []), id]);
+        }
+      }
+    }
     const lastRoom = memory.rooms[teamId]?.room;
     const men: Man[] = [];
 
@@ -271,7 +335,7 @@ function personalityDay(people: LeaguePeople, ctx: DayStepContext): { people: Le
       const values = p.attributes.values;
 
       const terms: NeedTerm[] = [];
-      if (winning !== undefined) terms.push({ need: "winning", score: winning, weight: weight("winning") });
+      if (winning !== undefined && fade > 0) terms.push({ need: "winning", score: winning, weight: weight("winning") * fade });
       const out = reserve.has(id) || (injury !== undefined && !injury.playable);
       if (game !== undefined && side !== "special" && !out && sideSnaps[side] > 0) {
         const share = (snaps.get(id)?.[side] ?? 0) / sideSnaps[side];
@@ -294,17 +358,17 @@ function personalityDay(people: LeaguePeople, ctx: DayStepContext): { people: Le
       terms.push({ need: "loyalty", score: loyaltyScore(seasonsHere, lost), weight: weight("loyalty") });
       const window = windowScore(team.stance, team.direction);
       if (window !== undefined) terms.push({ need: "championshipWindow", score: window, weight: weight("championshipWindow") });
-      if ((highPicks.get(pos) ?? []).some((x) => x !== id)) {
+      if ((highPicks.get(pos) ?? []).some((x) => x !== id) || (newcomers.get(pos) ?? []).some((x) => x !== id)) {
         terms.push({ need: "positionalCompetition", score: WEEKLY_MOOD.competition.score, weight: weight("positionalCompetition") });
       }
       if (book && opponent !== undefined && result !== undefined && book.letGo.get(id)?.has(opponent)) {
         terms.push({ need: "spite", score: spiteScore(result), weight: weight("spite") });
       }
-      if (lastRoom !== undefined) terms.push({ need: "lockerRoom", score: roomScore(lastRoom), weight: weight("lockerRoom") });
+      if (lastRoom !== undefined && roomShare > 0) terms.push({ need: "lockerRoom", score: roomScore(lastRoom), weight: weight("lockerRoom") * roomShare });
       if (away) terms.push({ need: "injury", score: injurySour(getAttr(values, attrId("bodyControl"), 0)), weight: 1 });
 
       const volatility = getAttr(values, attrId("volatility"), WEEKLY_MOOD.typicalVolatility);
-      const m = moodMove({ mood: p.condition.morale, volatility, damper: away ? 0 : damperOf(winning ?? 0), terms });
+      const m = moodMove({ mood: p.condition.morale, volatility, damper: away ? 0 : damperOf(winning ?? 0) * fade, terms });
       if (m.delta !== 0) {
         moved.set(id, { ...p, condition: { ...p.condition, morale: m.mood } });
         const unreported = round2((memory.unreported[id] ?? 0) + m.delta);
@@ -320,6 +384,8 @@ function personalityDay(people: LeaguePeople, ctx: DayStepContext): { people: Le
       });
     }
 
+    // §6.3's acceptance moves only in the season, and the room is read only when the team is together (ADR-105 §9).
+    if (!together) continue;
     // §6.1, §6.2: the room, for the team and each position group.
     const room = readRoom(men, wonOf4) ?? 0;
     const groups: Partial<Record<PositionGroup, number>> = {};
@@ -331,6 +397,7 @@ function personalityDay(people: LeaguePeople, ctx: DayStepContext): { people: Le
     memory.rooms[teamId] = { room, groups, leaders: leaders.length, soured: leaders.filter((m) => m.mood < ROOM.soured.below).length };
     events.push({ type: "LOCKER_ROOM_READ", payload: { team: team.id, room, groups } });
 
+    if (outOfSeason) continue;
     // §6.3: each unit's acceptance of its coach.
     const held = memory.acceptance[teamId] ?? {};
     const next: Partial<Record<AcceptanceSeat, { coach: string; value: number }>> = {};

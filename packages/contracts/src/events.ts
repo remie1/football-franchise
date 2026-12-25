@@ -4,9 +4,9 @@
  * consumers of this stream. Streams are append-only and read-only to consumers.
  */
 import type { GameId, PlayId, PlayerId, TeamId, StaffId, StorylineId, AttrId, TraitId, Position, PositionGroup, TradeId } from "./ids.js";
-import type { CalendarStamp } from "./calendar.js";
+import type { Authority, CalendarStamp } from "./calendar.js";
 import type { DraftPickKind, GameKind, GameResult, PlayoffBracket, PhysicalResult, TradeDirection, TradePiece, TradeReason, TradeTalkEndReason } from "./league.js";
-import type { StaffRole, ContractKind, InjuryBand, InjurySetting } from "./players.js";
+import type { StaffRole, ContractKind, InjuryBand, InjurySetting, NeedId, PlayerStance } from "./players.js";
 import type { StaffDepartureReason } from "./staff.js";
 import type { RelationshipParty, RelationshipWord } from "./relationships.js";
 import type { OfficiatingCrew } from "./officials.js";
@@ -1202,6 +1202,39 @@ export type FranchiseEvent =
    * to 100 (united), 0 neutral. No event, or a group left out, reads 0.
    */
   | { type: "LOCKER_ROOM_READ"; payload: { team: TeamId; room: number; groups: Partial<Record<PositionGroup, number>> } }
+  /**
+   * ADR-105 B1: a player takes a stance (§3). `cause` is the need behind most of his grievance in
+   * recent weeks. Camp stances are public; a trade request starts private (`public: false`), and his
+   * request going public sends this event again with `public: true`.
+   */
+  | { type: "PLAYER_STANCE_TAKEN"; payload: { player: PlayerId; team: TeamId; stance: PlayerStance; cause: NeedId; public: boolean } }
+  /**
+   * ADR-105 B1: a stance ends, and how: a new deal, a trade, he gave in, the first game (a hold-in's
+   * end), a trade request withdrawn, back from his injury (`BACK`), retired, released, or the season's
+   * end. Money in dollars, each left out when there is none: the fines he paid, the bonus his team took
+   * back, and the pay an in-season holdout gave up (§4.1). For the news, never the cap.
+   */
+  | { type: "PLAYER_STANCE_ENDED"; payload: {
+        player: PlayerId;
+        team: TeamId;
+        stance: PlayerStance;
+        how: "DEAL" | "TRADED" | "GAVE_IN" | "FIRST_GAME" | "WITHDRAWN" | "BACK" | "RETIRED" | "RELEASED" | "SEASON_END";
+        fines?: number;
+        bonusTaken?: number;
+        payLost?: number;
+      } }
+  /**
+   * ADR-105 B2: his team's answer to a stance (§3), a decision with its authority tag (Iron Rule 6):
+   * extend him, shop him, wait, talk, refuse, agree to his rehab plan, or insist on its own.
+   */
+  | { type: "STANCE_ANSWERED"; payload: {
+        player: PlayerId;
+        team: TeamId;
+        stance: PlayerStance;
+        answer: "EXTEND" | "SHOP" | "WAIT" | "TALK" | "REFUSE" | "AGREE_PLAN" | "INSIST";
+        authority: Authority;
+        decidedBy: "HUMAN" | "NPC";
+      } }
   | { type: "PRESSURE_EVENT"; payload: { source: "OWNER"|"PRESIDENT"|"MEDIA"; delta: number } }
   /**
    * ADR-082 N1: a news story. Narrative writes it from results; it changes nothing.

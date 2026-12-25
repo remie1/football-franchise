@@ -96,6 +96,13 @@
  * the room; ADR-102 step 5), and the stand-ins play the volatility `standin-personality` leaned. Kept in the steps' memory, so `--save` keeps it and `--load` carries
  * on with it. Off by default; off, the season is exactly today's.
  *
+ * Mood out of the season (ADR-105 step 1): `--offseason-mood`, with `--personality`, keeps each man's mood
+ * moving through the offseason, camp and the preseason by the needs that have facts then (money, loyalty,
+ * coaching style, a successor drafted high or a big signing at his position, the course set at the meeting,
+ * role clarity and the room), last season's winning fading through the spring and the room read again from
+ * camp. Kept in the steps' memory, so `--save` keeps it and `--load` carries on with it. Off by default; off,
+ * the season is exactly today's.
+ *
  * Officials (ADR-093 step 1): a new league's 17 crews are made from the world seed, and each week's
  * games are given theirs as the season reaches them. `--save` keeps the crews and each game's crew,
  * and `--load` carries on with them, each saved game keeping its crew (`officiatingFor`); a save from
@@ -138,6 +145,7 @@ function parse(argv: readonly string[]) {
   let injuries = false;
   let mood = false;
   let personality = false;
+  let offseasonMood = false;
   let lineupHopes = true;
   let engineRules: string | undefined;
   const agingFlags: AgingFlags = {};
@@ -161,6 +169,7 @@ function parse(argv: readonly string[]) {
     else if (arg === "--injuries") injuries = true;
     else if (arg === "--mood") mood = true;
     else if (arg === "--personality") personality = true;
+    else if (arg === "--offseason-mood") offseasonMood = true;
     else if (arg === "--no-lineup-hopes") lineupHopes = false;
     else if (arg === "--engine-rules") engineRules = next();
     else if (arg === "--rosters") {
@@ -199,10 +208,12 @@ function parse(argv: readonly string[]) {
   if (mood && !development && !injuries) throw new SyntaxError("--mood needs --development or --injuries (mood runs in the players' walk)");
   if (personality && load !== undefined) throw new SyntaxError("--load carries on with the save's own personality; drop --personality");
   if (personality && !development && !injuries) throw new SyntaxError("--personality needs --development or --injuries (the weekly mood runs in the players' walk)");
+  if (offseasonMood && load !== undefined) throw new SyntaxError("--load carries on with the save's own mood out of the season; drop --offseason-mood");
+  if (offseasonMood && !personality) throw new SyntaxError("--offseason-mood needs --personality (it keeps the weekly mood moving out of the season)");
   if (!lineupHopes && load === undefined && !(development || injuries)) throw new SyntaxError("--no-lineup-hopes needs --development or --injuries (the coaches set depth charts only with the players' steps)");
   // ADR-087 §12.1 (AB3): the aging options; a save carries on under its own (`seasonAging` refuses the rest).
   const aging = seasonAging(agingFlags, { load: load !== undefined, development, injuries });
-  return { seed, season, callerVersion, out, stopAfter, save, load, switchCaller, rosters, teamStrengthSd, leagueFile, development, injuries, lineupHopes, mood, personality, engineRules, aging };
+  return { seed, season, callerVersion, out, stopAfter, save, load, switchCaller, rosters, teamStrengthSd, leagueFile, development, injuries, lineupHopes, mood, personality, offseasonMood, engineRules, aging };
 }
 
 function stopDay(text: string, season: number): CalendarStamp {
@@ -260,8 +271,11 @@ const switched = seasonPlayers({
 const hoped = switched !== undefined && !args.lineupHopes ? { ...switched, lineupHopes: false } : switched;
 // ADR-102 step 3: the players' personality, from the command line or, carrying on, from the save (its memory says it ran).
 const personality = loaded ? loaded.development?.people.playerMemory?.personality !== undefined : args.personality;
-const players = hoped !== undefined && personality ? { ...hoped, personality: true } : hoped;
+// ADR-105 step 1: mood out of the season, from the command line or, carrying on, from the save (its memory says it ran).
+const offseasonMood = loaded ? loaded.development?.people.playerMemory?.personality?.offseason === true : args.offseasonMood;
+const players = hoped !== undefined && personality ? { ...hoped, personality: true, ...(offseasonMood ? { offseasonMood: true } : {}) } : hoped;
 if (personality) console.log("Personality: weekly mood by each man's needs, the locker room read each week, the coaches' acceptance (ADR-102 step 3), the presidents' patience and players' voice (step 5)");
+if (offseasonMood) console.log("Mood out of the season: moods keep moving through the offseason, camp and the preseason, the room read again from camp (ADR-105 §9, step 1)");
 const agingName = players === undefined ? undefined : agingLabel(players);
 if (agingName !== undefined) {
   const rules = [

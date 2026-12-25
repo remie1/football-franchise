@@ -175,6 +175,15 @@ export type NeedId =
 
 export type PersonalityType = "demanding" | "playersCoach" | "cerebral" | "fiery" | "quiet";
 
+/**
+ * ADR-105 B1: something a player does about a grievance, at a moment, that his team must answer
+ * (ADR-105 §3): he stays away from camp until he is paid, and into the season if it comes to that
+ * (`HOLDOUT`); reports to camp but does not practice (`HOLD_IN`); asks his team to trade him
+ * (`TRADE_REQUEST`); rehabs an injury his own way (`OWN_REHAB`); or thinks about retiring, and people
+ * hear it (`RETIREMENT_WATCH`).
+ */
+export type PlayerStance = "HOLDOUT" | "HOLD_IN" | "TRADE_REQUEST" | "OWN_REHAB" | "RETIREMENT_WATCH";
+
 export interface PersonalitySheet {
   needs: Partial<Record<NeedId, number>>; // weights
   type: PersonalityType;

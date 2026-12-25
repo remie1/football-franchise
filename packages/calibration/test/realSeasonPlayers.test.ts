@@ -131,6 +131,20 @@ describe("a real-sim season with the players' switches on", () => {
       expect(() => runRealSeason({ seed, season, players: { personality: true } })).toThrow(/personality needs the players' switches/);
     });
 
+    it("with mood out of the season (ADR-105 step 1) reads the room at camp and in the preseason too, the games the same", () => {
+      const out = runRealSeason({ seed, season, players: { ...withPersonality, offseasonMood: true }, staff, stopAfter: week(2), officiating: { kind: "NEW" } });
+      const rooms = (r: typeof on, phase: string) => r.run.events.filter((e) => e.event.type === "LOCKER_ROOM_READ" && e.at.phase === phase).length;
+      // Camp's and the preseason's three weeks each, then the season's two, one reading a team a week.
+      expect(rooms(out, "TRAINING_CAMP")).toBe(3 * 32);
+      expect(rooms(out, "PRESEASON")).toBe(3 * 32);
+      expect(rooms(out, "REGULAR_SEASON")).toBe(2 * 32);
+      expect(rooms(on, "TRAINING_CAMP")).toBe(0);
+      expect(out.run.people!.playerMemory!.personality!.offseason).toBe(true);
+      expect(on.run.people!.playerMemory!.personality!.offseason).toBeUndefined();
+      expect(JSON.stringify(out.run.state)).toBe(JSON.stringify(on.run.state));
+      expect(() => runRealSeason({ seed, season, players: { ...players, offseasonMood: true } })).toThrow(/mood out of the season needs personality/);
+    });
+
     it("plays the stand-ins' leaned volatility (the loader's own switch; off, their rolled one: standInDevelopment.test.ts)", () => {
       const file = readStandInFile(readFileSync(STANDIN_FILE, "utf8"));
       const rolled = rolledVolatility(file);
