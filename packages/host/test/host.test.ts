@@ -60,6 +60,43 @@ describe("the game host plays a season (ADR-098 S1)", () => {
     expect(saveOf(loaded).world.season!.results).toEqual(save.world.season!.results);
   }, 120_000);
 
+  it("on the first day the schedule, the squad and the depth chart are there, and nothing is played", () => {
+    const h = play(0);
+    const first = saveOf(h);
+    expect(first.calendar).toMatchObject({ phase: "PRESEASON", week: 1, day: 1 });
+    expect(first.world.season!.results).toEqual([]);
+    const s = h.handle({ kind: "VIEW", window: "SCHEDULE" });
+    if (s.kind !== "VIEW" || s.view.window !== "SCHEDULE") throw new Error(JSON.stringify(s));
+    expect(s.view.view.games).toHaveLength(17);
+    expect(s.view.view.games.every((g) => g.result === undefined)).toBe(true);
+    const hub = h.handle({ kind: "VIEW", window: "HUB" });
+    if (hub.kind !== "VIEW" || hub.view.window !== "HUB") throw new Error(JSON.stringify(hub));
+    expect(hub.view.view.nextGame).toEqual(s.view.view.games[0]);
+    expect(hub.view.view.lastGame).toBeUndefined();
+    const roster = h.handle({ kind: "VIEW", window: "ROSTER" });
+    if (roster.kind !== "VIEW" || roster.view.window !== "ROSTER") throw new Error("no roster");
+    expect(roster.view.view.players.length).toBeGreaterThanOrEqual(45);
+    const depth = h.handle({ kind: "VIEW", window: "DEPTH_CHART" });
+    if (depth.kind !== "VIEW" || depth.view.window !== "DEPTH_CHART") throw new Error("no depth chart");
+    expect(depth.view.view.positions.find((p) => p.position === "QB")?.players.length).toBeGreaterThan(0);
+    // The season it opens is the one the later weeks carry on.
+    expect(first.world.season!.schedule).toEqual(save.world.season!.schedule);
+  }, 60_000);
+
+  it("every team a view names has its colors and its mark (ADR-099 D3)", () => {
+    const label = { colors: { primary: expect.stringMatching(/^#[0-9a-f]{6}$/), secondary: expect.stringMatching(/^#[0-9a-f]{6}$/) }, mark: expect.stringMatching(/^[a-z0-9-]+\.png$/) };
+    const list = createHost().handle({ kind: "LIST_TEAMS", seed: SEED });
+    if (list.kind !== "TEAMS") throw new Error(JSON.stringify(list));
+    for (const t of list.teams) expect(t).toMatchObject(label);
+    const s = host.handle({ kind: "VIEW", window: "SCHEDULE" });
+    if (s.kind !== "VIEW" || s.view.window !== "SCHEDULE") throw new Error(JSON.stringify(s));
+    expect(s.view.view.team).toMatchObject(label);
+    for (const g of s.view.view.games) expect(g.opponent).toMatchObject(label);
+    const table = host.handle({ kind: "VIEW", window: "STANDINGS" });
+    if (table.kind !== "VIEW" || table.view.window !== "STANDINGS") throw new Error(JSON.stringify(table));
+    for (const d of table.view.view.divisions) for (const r of d.rows) expect(r.team).toMatchObject(label);
+  });
+
   it("the save keeps the coach and his duties (H4)", () => {
     expect(save.campaign).toMatchObject({ mode: "HEAD_COACH", team, coachName: "Pat Doe", seats: ["COACH", "GM"] });
     expect(save.playedWith?.caller).toBe(DEFAULT_CALLER_VERSION);

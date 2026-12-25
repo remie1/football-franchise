@@ -28,7 +28,7 @@ import {
   seasonToPlay,
 } from "@ff/calibration/host";
 import { buildLeague, buildStaff, makeSave, readSave } from "@ff/franchise";
-import { depthChartView, hubView, rosterView, scheduleView, standingsView } from "./views.js";
+import { depthChartView, hubView, rosterView, scheduleView, standingsView, teamLabel } from "./views.js";
 
 /** Every duty, in Spec #8 §3's order. */
 export const DUTIES: readonly Duty[] = ["PREP", "PRACTICE", "PLAY_CALLING", "IN_GAME", "ROSTER", "SCOUTING", "CONTRACTS", "MEDIA", "PLAYER_TALKS"];
@@ -94,7 +94,8 @@ export function createHost(): Host {
     });
     const { duties, unlocked } = startingDuties(f);
     save.campaign = { mode: f.mode, team: f.team, coachName: f.coachName.trim(), seats: [...f.seats], duties, unlocked, flags: {} };
-    held = { save };
+    // Open the season without a game played: the schedule and the squads are there when you walk in.
+    held = { save: playTo(save, save.calendar) };
     return ok();
   }
 
@@ -105,22 +106,18 @@ export function createHost(): Host {
     const conferences = new Map(league.structure.conferences.map((c) => [String(c.id), c.name]));
     const teams = league.structure.divisions.flatMap((d) => d.teams.map((id) => {
       const t = league.teams.find((x) => x.id === id)!;
-      return { team: t.id, name: t.displayName, city: t.city, division: d.name, conference: conferences.get(String(d.conference)) ?? String(d.conference) };
+      return { ...teamLabel(t), division: d.name, conference: conferences.get(String(d.conference)) ?? String(d.conference) };
     }));
     return { kind: "TEAMS", seed, teams };
   }
 
-  /** Play to the end of the next week, as `--load` then `--stop-after` would, and keep the new save. */
-  function advance(): HostReply {
-    const { save } = need();
+  /** Play a save's season on to the end of a day, as `--load` then `--stop-after` would, and give the new save. */
+  function playTo(save: SaveFile, stopAfter: CalendarStamp): SaveFile {
     const loaded = readSave(JSON.parse(JSON.stringify(save, listTraits)));
-    const played = loaded.save.world.season;
-    if (played?.bracket?.champion !== undefined) return error("The season is over. The offseason comes in a later build.");
-    const calendar = played === null || played === undefined ? save.calendar : loaded.save.calendar;
-    const stopAfter = nextStop(calendar, loaded.rules.weeksPerSeason);
-    const officiating = officiatingFor(played === null || played === undefined ? undefined : loaded.save);
+    const played = loaded.save.world.season ?? undefined;
+    const officiating = officiatingFor(played === undefined ? undefined : loaded.save);
     const { league, rated, run } = runRealSeason({
-      seed: loaded.save.worldSeed, season: calendar.season, callerVersion: DEFAULT_CALLER_VERSION, rosters: "generated", league: loaded.league,
+      seed: loaded.save.worldSeed, season: loaded.save.calendar.season, callerVersion: DEFAULT_CALLER_VERSION, rosters: "generated", league: loaded.league,
       rules: loaded.rules,
       ...(played ? { resumeFrom: played } : {}),
       ...(officiating ? { officiating } : {}),
@@ -134,7 +131,14 @@ export function createHost(): Host {
     });
     if (save.campaign) next.campaign = save.campaign;
     if (save.calls) next.calls = save.calls;
-    held = { save: next };
+    return next;
+  }
+
+  /** Play to the end of the next week, and keep the new save. */
+  function advance(): HostReply {
+    const { save } = need();
+    if (save.world.season?.bracket?.champion !== undefined) return error("The season is over. The offseason comes in a later build.");
+    held = { save: playTo(save, nextStop(save.calendar, save.leagueRules.weeksPerSeason)) };
     return ok();
   }
 
