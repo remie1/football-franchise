@@ -154,6 +154,12 @@ export interface PlayerSwitches extends AgingSwitches {
    * season, as before.
    */
   readonly offseasonMood?: boolean;
+  /**
+   * ADR-105 step 2, with `personality`: camp's holdouts and hold-ins (franchise's `personality.holdouts`, §4).
+   * They need contracts and the league year, which only the cap check's walk plays (`runCapCheck`), so the
+   * season runner refuses them. Absent or false: none, as before.
+   */
+  readonly holdouts?: boolean;
 }
 
 /** The aging options of these switches, to hand on; empty at the defaults (so nothing new is passed). */
@@ -478,6 +484,7 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
   if (input.mood && !switched) throw new Error("runRealSeason: mood needs the players' switches (--development or --injuries)");
   if (input.players?.personality === true && !switched) throw new Error("runRealSeason: personality needs the players' switches (--development or --injuries)");
   if (input.players?.offseasonMood === true && input.players.personality !== true) throw new Error("runRealSeason: mood out of the season needs personality (--personality)");
+  if (input.players?.holdouts === true) throw new Error("runRealSeason: camp stances (holdouts) need contracts and the league year, which the cap check's walk plays");
   let league: League = base;
   let rated: GeneratedLeague | StandInLeague | undefined;
   if (rosters === "generated") {

@@ -44,6 +44,7 @@ import { ABILITY_FOLLOWS, abilityRules, agingSwitches, chartSpots, weekSide, typ
 import { depthChartWeek, readBlur } from "./depthChart.js";
 import { snapPlanWeek } from "./snapPlan.js";
 import { PRACTICE_PHASES, developmentWeek } from "./development.js";
+import { campStanceWeek, offChartForStances } from "../personality/stances.js";
 import { durabilityPerPointRule, gameInjuries, healWeek, isAvailable, weekInjuries } from "./injuries.js";
 import { addToInjuryRecord, keepInjuryRecordRule } from "./injuryRecord.js";
 import { INJURY_RATES } from "./injuryTables.js";
@@ -294,9 +295,11 @@ export function playerWeeks(people: LeaguePeople, ctx: DayStepContext, reports: 
   const weeks = new Map<string, PlayerWeek>();
   for (const p of people.players) {
     if (p.teamId === undefined || p.bio.draft === "PROSPECT") continue;
-    const withTeam = playing.has(String(p.teamId)) && PRACTICE_PHASES.has(phase);
+    // ADR-105 §4: a man holding out is away from his team (his own workouts); one holding in is with it but does not practice.
+    const stance = campStanceWeek(people.playerMemory?.personality, String(p.bio.id), String(p.teamId), ctx.day, ctx.rules);
+    const withTeam = stance?.away !== true && playing.has(String(p.teamId)) && PRACTICE_PHASES.has(phase);
     const hurt = p.condition.injury;
-    const practiced = !withTeam ? 0 : !hurt ? 1 : hurt.playable ? 0.5 : 0;
+    const practiced = !withTeam || stance !== undefined ? 0 : !hurt ? 1 : hurt.playable ? 0.5 : 0;
     const mine = byPlayer.get(String(p.bio.id)) ?? [];
     const side = spots === undefined ? sideOf(p.bio.position) : weekSide(spots.get(String(p.teamId))?.get(String(p.bio.id)), mine);
     const ownSnaps = side === undefined ? 0 : mine.reduce((n, r) => n + r.snaps[side], 0);
@@ -691,9 +694,11 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
           ...(config.ownerTeam ? { ownerTeam: config.ownerTeam } : {}),
         })
         : undefined;
+      // ADR-105 §4: the men a camp stance keeps off the chart this week (none without the stances).
+      const out = offChartForStances(moved, ctx.day, ctx.rules);
       const depth = depthChartWeek({
         at: ctx.day, rules: ctx.rules, seed: ctx.seed, teams: moved.teams, players: moved.players,
-        ...(hopes ? { hopes } : {}),
+        ...(hopes ? { hopes } : {}), ...(out ? { out } : {}),
         ...(moved.staff ? { staff: moved.staff } : {}),
         memory: { ...injured(memory), ...(contact === undefined ? {} : { contact }) }, reports,
         ...(config.ownerTeam ? { ownerTeam: config.ownerTeam } : {}),

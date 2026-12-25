@@ -30,6 +30,12 @@ describe("the parts a walk plays", () => {
     expect(() => runCapCheck({ seed: "parts", file: {} as never, seasons: 1, players: { personality: true } })).toThrow(/needs the players' switches/);
   });
 
+  it("refuses camp stances (ADR-105 step 2) without the mood part, which keeps the moods they read", () => {
+    expect(() => runCapCheck({ seed: "parts", file: {} as never, seasons: 1, players: { development: true, holdouts: true } })).toThrow(/camp stances need the players' personality/);
+    expect(() => runCapCheck({ seed: "parts", file: {} as never, seasons: 1, players: { development: true, holdouts: true }, personalityPart: "draft" }))
+      .toThrow(/camp stances need the players' personality/);
+  });
+
   it("an arm's input: the switch on the players for all, the part named for one alone, nothing for none", () => {
     const both = armInput("both");
     expect(withPersonality(both, undefined)).toBe(both);

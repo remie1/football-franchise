@@ -145,6 +145,10 @@ describe("a real-sim season with the players' switches on", () => {
       expect(() => runRealSeason({ seed, season, players: { ...players, offseasonMood: true } })).toThrow(/mood out of the season needs personality/);
     });
 
+    it("refuses camp stances (ADR-105 step 2): they need contracts and the league year, which the cap check's walk plays", () => {
+      expect(() => runRealSeason({ seed, season, players: { ...withPersonality, holdouts: true } })).toThrow(/camp stances \(holdouts\) need contracts and the league year/);
+    });
+
     it("plays the stand-ins' leaned volatility (the loader's own switch; off, their rolled one: standInDevelopment.test.ts)", () => {
       const file = readStandInFile(readFileSync(STANDIN_FILE, "utf8"));
       const rolled = rolledVolatility(file);
