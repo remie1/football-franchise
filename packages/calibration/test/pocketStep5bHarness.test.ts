@@ -158,10 +158,12 @@ describe("the writes (C8): steps 1 to 7's records, the fit, the filing and the a
       expect(refused({ report: r }), r).toEqual([`--report ${r}`]);
     }
   });
-  it("refuses 5b's own records only once final, and the first pass's file once it is", () => {
-    expect(STEP5B_RECORDS_FINAL).toBe(false);
-    expect(refused({ out: "reports/adr-089-step5b.json" })).toEqual([]);
-    expect(refused({ out: "reports/adr-089-step5b.json" }, { final: true })).toEqual(["--out reports/adr-089-step5b.json"]);
+  it("refuses 5b's own records once final, as they are, and the first pass's file once it is", () => {
+    expect(STEP5B_RECORDS_FINAL).toBe(true);
+    expect(refused({ out: "reports/adr-089-step5b.json" })).toEqual(["--out reports/adr-089-step5b.json"]);
+    // Step 6's closed writes, which this chains through, read the flag itself, so the seam does not reopen them.
+    expect(refused({ out: "reports/adr-089-step5b.json" }, { final: false })).toEqual(["--out reports/adr-089-step5b.json"]);
+    expect(refused({ report: "reports/adr-089-step5b.md" })).toEqual(["--report reports/adr-089-step5b.md"]);
     expect(refused({ report: "reports/adr-089-step5b.first-pass.json" }, { firstPassFinal: true })).toEqual(["--report reports/adr-089-step5b.first-pass.json"]);
     expect(refused({ out: join(scratch, "x.json") })).toEqual([]);
   });

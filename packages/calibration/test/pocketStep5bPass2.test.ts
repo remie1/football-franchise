@@ -4,6 +4,7 @@
  * the generated league's week 1, in a cache outside the package): the lane plays, caches, re-reads, refuses a cached
  * record that is not this build's, and F0's second fresh play gives the cached streams.
  */
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,6 +14,7 @@ import { recordedStep5, STEP5B_PASS2_IDS } from "../src/pocket/arms.js";
 import { FILED_PATH } from "../src/pocket/bands.js";
 import { POCKET_1_S5B_DIGEST } from "../src/pocket/rules.js";
 import { parsePocketArgs } from "../src/pocket/step0.js";
+import { closedStep5Writes, STEP5B_RECORDS, STEP5B_RECORDS_FINAL } from "../src/pocket/step5.js";
 import { armFileOf } from "../src/pocket/step1.js";
 import { preflightStep5b, step5bGateRefusal, step5bGateState } from "../src/pocket/step5b.js";
 import {
@@ -23,6 +25,7 @@ import {
   PASS2_IDS,
   PASS2_NO_GRADE_REFUSAL,
   PASS2_RECORDS,
+  PASS2_RECORDS_FINAL,
   PASS2_SHORT_CORPUS_REFUSAL,
   pass2Command,
   pass2FreshFileOf,
@@ -78,6 +81,32 @@ describe("the second pass's arms and plan", () => {
   });
 });
 
+describe("R32's six records are final", () => {
+  const SHA256: Readonly<Record<string, string>> = {
+    "reports/adr-089-step5b.md": "bdb36b234ad0249e4c51bed81a01488731c9b029cac641c7a1446444b8c3590b",
+    "reports/adr-089-step5b.json": "c4279e22c08d1cc7dbd57fa7e294a4b373f6aee3348b824719648c337eb3d417",
+    "reports/adr-089-step6-at-winner.md": "651b16af2759368afdfbd7367d651385e55da70706f0fd0cfb1eb2dfb116ae1f",
+    "reports/adr-089-step6-at-winner.json": "34ec61834470f9b9a92f31e9ab4a14932db38835f8351494664296dfbe528b73",
+    "reports/adr-089-step7-at-winner.md": "841ab10efb34d59a27da2459f92510ec6756d70acb9e2948417e34c4e54efaba",
+    "reports/adr-089-step7-at-winner.json": "6a0aecfe5cd42f75c640fa70583d5b9f42b0e2f20c05cc20706a68093345d920",
+  };
+
+  it("sets both flags, refuses --report and --out over each record, and holds their bytes", () => {
+    expect(PASS2_RECORDS_FINAL).toBe(true);
+    expect(STEP5B_RECORDS_FINAL).toBe(true);
+    expect([...PASS2_RECORDS].sort()).toEqual(Object.keys(SHA256).sort());
+    for (const record of PASS2_RECORDS) {
+      expect(closedPass2Writes({ report: record }, PKG), record).toEqual([`--report ${record}`]);
+      expect(closedPass2Writes({ out: record }, PKG), record).toEqual([`--out ${record}`]);
+      expect(createHash("sha256").update(readFileSync(join(PKG, record))).digest("hex"), record).toBe(SHA256[record]);
+    }
+    for (const record of STEP5B_RECORDS) {
+      expect(closedStep5Writes({ report: record }, PKG), record).toEqual([`--report ${record}`]);
+      expect(closedStep5Writes({ out: record }, PKG), record).toEqual([`--out ${record}`]);
+    }
+  });
+});
+
 describe("the refusals and the command line", () => {
   it("the recorded selection is T6 and the 5b gate is open", () => {
     expect(recordedStep5().selection).toBeDefined();
@@ -92,13 +121,9 @@ describe("the refusals and the command line", () => {
     expect(() => parsePocketArgs(["--step", "5b", "--pass", "1", "--fresh-base", "F0", "--seed-set", "2", "--out", "f.json"], "/")).toThrow(/--fresh-base/);
   });
 
-  it("refuses every final record, R32's once final, --report and --out until the grade is built, a dirty tree and a short corpus in the package", () => {
+  it("refuses every final record, --report and --out until the grade is built, a dirty tree and a short corpus in the package", () => {
     for (const record of ["reports/adr-089-step6.json", "reports/adr-089-step7.md", "reports/adr-089-step5b.first-pass.json", "reports/adr-089-step5b.distance.json", TUNE_RECORDS[1], "reports/adr-089-step5b.tune.f0.json", "reports/adr-089-step5b.distance.f1.json", "reports/adr-089-step5a.fit.json"]) {
       expect(closedPass2Writes({ out: join(PKG, record) }, "/"), record).toHaveLength(1);
-    }
-    for (const record of PASS2_RECORDS) {
-      expect(closedPass2Writes({ out: join(PKG, record) }, "/"), record).toEqual([]);
-      expect(closedPass2Writes({ out: join(PKG, record) }, "/", PKG, { final: true }), record).toHaveLength(1);
     }
     expect(() => pass2Command({ step: "5b", pass: 2, out: join(tmp, "g.json") }, () => undefined)).toThrow(PASS2_NO_GRADE_REFUSAL);
     const run = { ...PATHS, cacheParent: join(tmp, "dirty"), env: { ...ENV, dirty: true }, arms: ["F0"] };

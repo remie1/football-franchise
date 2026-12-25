@@ -82,9 +82,9 @@ export type Step5Half = "5a" | "5b";
 /** The committed records of each half, written once by the graded run; `--report`/`--out` never write over them once final. */
 export const STEP5A_RECORDS = ["reports/adr-089-step5a.md", "reports/adr-089-step5a.json"] as const;
 export const STEP5B_RECORDS = ["reports/adr-089-step5b.md", "reports/adr-089-step5b.json"] as const;
-/** False until each half's records are committed (plan §9 items 9 and 13). 5a's are committed (05849dc) and final. */
+/** False until each half's records are committed (plan §9 items 9 and 13). 5a's are committed (05849dc) and 5b's (the second grading at T6, R32): both final. */
 export const STEP5A_RECORDS_FINAL: boolean = true;
-export const STEP5B_RECORDS_FINAL: boolean = false;
+export const STEP5B_RECORDS_FINAL: boolean = true;
 
 /**
  * The owner's hold on step 5b (ADR-089 Appendix J.8). On 2026-11-26 at 21:56:54Z the owner chose "Wait" on the

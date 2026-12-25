@@ -51,7 +51,7 @@ const PKG_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 export const PASS2_CACHE = "data-cache/pocket-step5b-pass2";
 export const PASS2_FRESH_FORMAT = "adr-089-step5b-pass2-fresh/v1";
 export const PASS2_CLOCK_LABEL = "T6: shape L at R = 6 with the distance build (AM-25, ADR-089 M.12)";
-/** R32's records. Final once written (`PASS2_RECORDS_FINAL`, which the grade's commit sets). */
+/** R32's records. Final once written (`PASS2_RECORDS_FINAL`, set: the second grading's records are committed). */
 export const PASS2_RECORDS: readonly string[] = Object.freeze([
   ...STEP5B_RECORDS,
   "reports/adr-089-step6-at-winner.md",
@@ -59,7 +59,7 @@ export const PASS2_RECORDS: readonly string[] = Object.freeze([
   "reports/adr-089-step7-at-winner.md",
   "reports/adr-089-step7-at-winner.json",
 ]);
-export const PASS2_RECORDS_FINAL: boolean = false;
+export const PASS2_RECORDS_FINAL: boolean = true;
 
 export const PASS2_DIRTY_REFUSAL =
   "ADR-089 step 5b (AM-25): refused before anything plays: this tree is dirty, and the second pass's cache is made only from a clean tree: commit first. Nothing has played and no cache was made";

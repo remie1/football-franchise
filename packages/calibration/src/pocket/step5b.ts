@@ -109,8 +109,8 @@ export const STEP5B_DIGESTS_FORMAT = "adr-089-step5b-digests/v1";
 export const STEP5B_FIRST_PASS_REPORT = "reports/adr-089-step5b.first-pass.md";
 /**
  * The first pass of record (fingerprint 193fb0727fa53829) is committed: shape L won (L:R=8) and the step stopped there (AM-10
- * `ifL`), so no `pocket-1.s5b` came of it; the selection is T6, recorded later (ADR-089 M.11, M.12). Both files are never written over (`STEP5B_FIRST_PASS_FINAL`); the step's own records
- * (`STEP5B_RECORDS_FINAL`, in `step5.ts`) stay open because the step is stopped, not finished.
+ * `ifL`), so no `pocket-1.s5b` came of it; the selection is T6, recorded later (ADR-089 M.11, M.12). Both files are never written over (`STEP5B_FIRST_PASS_FINAL`); nor are the step's own records
+ * (`STEP5B_RECORDS_FINAL`, in `step5.ts`), which the second grading at T6 wrote (AM-25, R32).
  */
 export const STEP5B_FIRST_PASS_FINAL: boolean = true;
 

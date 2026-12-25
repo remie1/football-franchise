@@ -86,18 +86,18 @@ afterAll(() => {
 });
 
 describe("step 5's pins, preflight and gate", () => {
-  it("pins each half's view of the committed amendments file; 5a's records are final, 5b's are not; R-7's view pin is 5b's", () => {
+  it("pins each half's view of the committed amendments file; both halves' records are final; R-7's view pin is 5b's", () => {
     const whole = loadAmendments(AMEND, loadFiled(FILED));
     expect(amendmentsDigest(amendmentsAtStep(whole, "5a"))).toBe(STEP5A_AMENDMENTS_PIN);
     expect(amendmentsDigest(amendmentsAtStep(whole, "5b"))).toBe(STEP5B_AMENDMENTS_PIN);
     expect(STEP5A_AMENDMENTS_PIN).toBe("fnv1a:3f9478eb");
     expect(RESELECT_VIEW_PIN).toBe(STEP5B_AMENDMENTS_PIN);
     expect(STEP5A_RECORDS_FINAL).toBe(true);
-    expect(STEP5B_RECORDS_FINAL).toBe(false);
-    // 5a's records are final (committed at 05849dc): the graded command refuses them by default; 5b's are still open.
+    expect(STEP5B_RECORDS_FINAL).toBe(true);
+    // Both halves' records are final (5a's committed at 05849dc, 5b's by the second grading, R32): the graded command refuses them by default.
     expect(closedStep5Writes({ report: "reports/adr-089-step5a.md", out: "reports/adr-089-step5a.json" }, PKG)).toEqual(["--report reports/adr-089-step5a.md", "--out reports/adr-089-step5a.json"]);
     expect(closedStep5Writes({ report: "reports/adr-089-step5a.md" }, PKG, PKG, { a: false, b: false })).toEqual([]);
-    expect(closedStep5Writes({ report: "reports/adr-089-step5b.md", out: "reports/adr-089-step5b.json" }, PKG)).toEqual([]);
+    expect(closedStep5Writes({ report: "reports/adr-089-step5b.md", out: "reports/adr-089-step5b.json" }, PKG)).toEqual(["--report reports/adr-089-step5b.md", "--out reports/adr-089-step5b.json"]);
   });
 
   it("the preflight reads AM-8 on the S5 view with E0 fresh and AM-9 at 5a, and since FL2 AM-19's guard with F0 and H0W fresh and AM-10 at 5b; a wrong pin is refused", () => {

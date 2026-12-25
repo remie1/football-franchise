@@ -38,9 +38,9 @@ describe("the committed first pass of the relocated 5b", () => {
     expect(lines.join("\n")).toContain("winner L:R=8");
   });
 
-  it("is final, the step's own records are not, and both files are refused as write targets", () => {
+  it("is final, as the step's own records are, and both files are refused as write targets", () => {
     expect(STEP5B_FIRST_PASS_FINAL).toBe(true);
-    expect(STEP5B_RECORDS_FINAL).toBe(false);
+    expect(STEP5B_RECORDS_FINAL).toBe(true);
     const refused = closedStep5bWrites({ report: join(PKG, STEP5B_FIRST_PASS_REPORT), out: join(PKG, STEP5B_FIRST_PASS_FILE) }, PKG);
     expect(refused).toHaveLength(2);
     expect(closedStep5bWrites({ report: STEP5B_FIRST_PASS_REPORT, out: STEP5B_FIRST_PASS_FILE }, PKG)).toHaveLength(2);
