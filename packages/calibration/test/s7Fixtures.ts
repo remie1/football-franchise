@@ -26,14 +26,12 @@
  * Every tick in a step-7 label is written to the tenth, as the engine writes it (`t2.0`).
  */
 import type { Tunables } from "@ff/engine";
-import { buildStep6Arm, buildStep7Arm, step6ArmDef, step7ArmDef, type Step6ArmId, type Step7ArmId } from "../src/pocket/arms.js";
+import type { Step6ArmId, Step7ArmId } from "../src/pocket/arms.js";
 import { registryAttr } from "../src/pocket/freeRun.js";
 import {
   feelBlockOf,
   POCKET_1_S6_OUTS,
   POCKET_1_S7_RULES,
-  RECOMMENDED_FEEL_OPTIONS,
-  RECOMMENDED_OUTS_OPTIONS,
   sightBlockOf,
   step7Bundle,
   STEP6_PETITIONS_GRANTED,
@@ -41,6 +39,7 @@ import {
   type StampPetitions,
   type Step7Targets,
 } from "../src/pocket/rules.js";
+import { L6_CLOCK, step6LTreeOf, step7LTreeOf } from "./blockClockTrees.js";
 import { check, ev, qbHit, roll, type Body } from "./s6Fixtures.js";
 
 /** A test's own targets (the `Step7Targets` seam), never a measurement: the trees that draw a look are built on them in tests only, and no run reads them. */
@@ -49,25 +48,25 @@ export const S7_TEST_TARGETS: Step7Targets = Object.freeze({ look: 50, oneRoll: 
 export const S7_GRANTED: StampPetitions = Object.freeze({ ...STEP6_PETITIONS_GRANTED, ...STEP7_LEAF_PETITIONS_GRANTED });
 
 const step7Trees = new Map<string, Tunables>();
-/** A step-7 arm's tree under the recommended answers, on the test's targets and petitions (built, never played). */
+/** A step-7 arm's tree under the recommended answers on the block clock, on the test's targets (built, never played). */
 export function step7TreeOf(id: Step7ArmId): Tunables {
   const known = step7Trees.get(id);
   if (known !== undefined) return known;
-  const t = buildStep7Arm(step7ArmDef(id)!, RECOMMENDED_FEEL_OPTIONS, S7_TEST_TARGETS, S7_GRANTED).tunables;
+  const t = step7LTreeOf(id, S7_TEST_TARGETS);
   step7Trees.set(id, t);
   return t;
 }
 const step6Trees = new Map<string, Tunables>();
-/** A step-6 arm's tree under the recommended answers, every step-6 petition granted (built, never played). */
+/** A step-6 arm's tree under the recommended answers on the block clock (built, never played). */
 export function step6TreeOf(id: Step6ArmId): Tunables {
   const known = step6Trees.get(id);
   if (known !== undefined) return known;
-  const t = buildStep6Arm(step6ArmDef(id)!, RECOMMENDED_OUTS_OPTIONS, STEP6_PETITIONS_GRANTED).tunables;
+  const t = step6LTreeOf(id);
   step6Trees.set(id, t);
   return t;
 }
 /** P-18c's tree (`engineRulesS7.test.ts`): step 6's overlay with a sight block and a feel block that carry no part. */
-export const P18C_TREE: Tunables = step7Bundle({ outs: POCKET_1_S6_OUTS, sight: sightBlockOf([]), feel: feelBlockOf([]) });
+export const P18C_TREE: Tunables = step7Bundle({ outs: POCKET_1_S6_OUTS, sight: sightBlockOf([]), feel: feelBlockOf([]) }, L6_CLOCK, { STEP7_ON_L: true });
 
 /** The step-7 stamp a constructed play carries (`PlaySpec.rules`). */
 export const S7 = POCKET_1_S7_RULES;

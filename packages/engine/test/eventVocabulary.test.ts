@@ -47,26 +47,26 @@ vi.mock("../src/sim/outs.js", async (importOriginal) => {
 import type { CheckKind, MatchEventEnvelope } from "@ff/contracts";
 import { createRng, playerId } from "@ff/contracts";
 import { checkPayload } from "../src/events.js";
-import type { BeatTickEmission, CheckEmission, PresnapEmission } from "../src/events.js";
+import type { CheckEmission, PresnapEmission } from "../src/events.js";
 import { simulateGame, simulatePassPlay } from "../src/index.js";
 import { isGameScoped } from "../src/game/events.js";
 import { TUNABLES } from "../src/tunables.js";
 import { buildGameFixture } from "./gameFixtures.js";
 import type { Tunables } from "../src/tunables.js";
-import { PASS_FIXTURES, RULE_SETS, STEP1_RULE_SET_NAMES, isShapeS, isStep3 } from "./pocketTunables.js";
+import { PASS_FIXTURES, RULE_SETS, STEP1_RULE_SET_NAMES, isStep3 } from "./pocketTunables.js";
 import { callsUnder, withPicture } from "./snapFixtures.js";
-import { S4C_TUNABLES, S4M_TUNABLES, S4S_TUNABLES, T_TUNABLES } from "./step4Fixtures.js";
-import { S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, onCleanBench, tickOfEvent } from "./step5Fixtures.js";
+import { S4C_TUNABLES, S4M_TUNABLES, S4L_TUNABLES, T_TUNABLES } from "./step4Fixtures.js";
+import { S5L_TUNABLES, S5_TUNABLES, onCleanBench, tickOfEvent } from "./step5Fixtures.js";
 import { OUTS_FILED, outsParts, playS6, withOuts } from "./step6Fixtures.js";
 import {
   FEEL_FILED,
-  J0_TUNABLES,
+  J0L_TUNABLES,
   J10_H0_TUNABLES,
-  J10_TUNABLES,
-  JF_TUNABLES,
+  J10L_TUNABLES,
+  JFL_TUNABLES,
   ONE_ROLL_FILED,
   OUTS_UNSEEN,
-  S7W_TUNABLES,
+  S7LW_TUNABLES,
   S7_TUNABLES,
   SIGHT_FILED,
   SIGHT_J10,
@@ -185,31 +185,17 @@ describe("ADR-007 #4 — RUSH_THREAT", () => {
     expect(published).toBeGreaterThan(0);
   });
 
-  /**
-   * ADR-089 step 1 (plan §16.2): the join names the tick under `legacy` and shape L, and the
-   * `pass_rush_beat` under shape S, whose own `rollRef` names the rep (tick → beat → rep).
-   */
   for (const { name, tunables } of RULE_SETS) {
-    const joinKind = isShapeS(name) ? "pass_rush_beat" : "pass_rush_tick";
-    it(`rollRef names a ${joinKind} roll that is already in the stream (ADR-004) (${name})`, () => {
+    it(`rollRef names a pass_rush_tick roll that is already in the stream (ADR-004) (${name})`, () => {
       let joined = 0;
       for (const events of sweep(buildScenario, 200, "ref", tunables)) {
         const rushLabels = new Map<string, { seq: number; rollRef: string | undefined }>();
         const reps = new Map<string, number>();
-        const dieless: { seq: number; rollRef: string | undefined }[] = [];
         for (const { seq, event } of events) {
           if (event.type !== "CHECK") continue;
           if (event.payload.checkKind === "pass_rush_rep") reps.set(event.payload.roll.rngLabel, seq);
-          if (event.payload.checkKind === joinKind) {
-            const kind: string = event.payload.checkKind;
-            if (event.payload.roll === undefined) {
-              if (kind !== "pass_rush_tick") throw new Error(`a ${kind} CHECK without a roll`);
-              continue;
-            }
+          if (event.payload.checkKind === "pass_rush_tick") {
             rushLabels.set(event.payload.roll.rngLabel, { seq, rollRef: event.payload.rollRef });
-          }
-          if (event.payload.checkKind === "pass_rush_tick" && event.payload.roll === undefined) {
-            dieless.push({ seq, rollRef: event.payload.rollRef });
           }
         }
         for (const { seq, event } of events) {
@@ -221,12 +207,6 @@ describe("ADR-007 #4 — RUSH_THREAT", () => {
           expect(at?.seq ?? Infinity).toBeLessThan(seq);
           // ...and the CHECK it names points backwards at the rep.
           expect(reps.get(at?.rollRef ?? "") ?? Infinity).toBeLessThan(at?.seq ?? -Infinity);
-        }
-        // Shape S's dieless ticks name the beat, which is already in the stream; nothing else has one.
-        if (isShapeS(name)) {
-          for (const d of dieless) expect(rushLabels.get(d.rollRef ?? "")?.seq ?? Infinity).toBeLessThan(d.seq);
-        } else {
-          expect(dieless).toEqual([]);
         }
       }
       expect(joined).toBeGreaterThan(0);
@@ -277,10 +257,10 @@ describe("ADR-007 #4 — RUSH_THREAT", () => {
   }
 
   it("in a game under pocket-1, rules is on every pass play's PLAY_START and on no other (O20)", () => {
-    const sw = RULE_SETS.find((r) => r.name === "SW");
-    if (sw === undefined) throw new Error("no SW");
+    const l5 = RULE_SETS.find((r) => r.name === "L5");
+    if (l5 === undefined) throw new Error("no L5");
     const fixture = buildGameFixture({ seed: "rules-on-pass-plays" });
-    const { events } = simulateGame(fixture.state, fixture.inputs, fixture.seed, sw.tunables);
+    const { events } = simulateGame(fixture.state, fixture.inputs, fixture.seed, l5.tunables);
     const kinds = new Map<string, number>();
     for (const { event } of events) {
       if (event.type !== "PLAY_START") continue;
@@ -288,7 +268,7 @@ describe("ADR-007 #4 — RUSH_THREAT", () => {
       kinds.set(p.kind, (kinds.get(p.kind) ?? 0) + 1);
       if (p.kind === "PASS_PLAY_V1") {
         expect(Object.keys(p).at(-1)).toBe("rules");
-        expect(p.rules).toEqual(sw.tunables.engineRules);
+        expect(p.rules).toEqual(l5.tunables.engineRules);
       } else {
         expect("rules" in p).toBe(false);
       }
@@ -380,7 +360,7 @@ describe("ADR-007 #4 — RUSH_THREAT", () => {
 describe("ADR-089 P7: QB_HIT", () => {
   it("SHED and SACK name the arrival_contest CHECK right before them; ARRIVAL and THROWING name none and precede their THROW", () => {
     const seen = new Set<string>();
-    for (const t of [S4S_TUNABLES, S4C_TUNABLES, S4M_TUNABLES, T_TUNABLES]) {
+    for (const t of [S4L_TUNABLES, S4C_TUNABLES, S4M_TUNABLES, T_TUNABLES]) {
       for (const [, build] of PASS_FIXTURES) {
         for (let i = 0; i < 30; i++) {
           const { state, calls } = build();
@@ -831,13 +811,10 @@ describe("ADR-014 — the game is described by the schema, not by an engine-loca
 });
 
 /**
- * ADR-089 N1 — `checkPayload`'s key order. The legacy branch is today's body, untouched; the
- * dieless branch, keyed on the emission having no `roll` key at all, keeps the same order less
- * `roll` and `opposedRoll`.
+ * ADR-089 N1 — `checkPayload`'s key order.
  */
 describe("ADR-089 N1 — the CHECK payload's keys, in order", () => {
   const LEGACY_TICK = ["checkKind", "actors", "roll", "tier", "margin", "testsAttrs", "opposedRoll", "band", "rollRef"];
-  const DIELESS_TICK = ["checkKind", "actors", "tier", "margin", "testsAttrs", "band", "rollRef"];
 
   it("a legacy pass_rush_tick, built and as the stream carries it", () => {
     const rng = createRng("keys", "t");
@@ -865,39 +842,16 @@ describe("ADR-089 N1 — the CHECK payload's keys, in order", () => {
     expect(ticks).toBeGreaterThan(0);
   });
 
-  it("a dieless tick: the same keys less roll and opposedRoll, built and as the stream carries it", () => {
-    const emission: BeatTickEmission = {
-      checkKind: "pass_rush_tick",
-      actors: [playerId("r"), playerId("b")],
-      tier: "TIE",
-      band: "STALEMATE",
-      margin: 0,
-      testsAttrs: [],
-      rollRef: "beat",
-    };
-    expect(Object.keys(checkPayload(emission))).toEqual(DIELESS_TICK);
-    const sw = RULE_SETS.find((r) => r.name === "SW");
-    if (sw === undefined) throw new Error("no SW");
-    let ticks = 0;
-    for (const events of sweep(buildScenario, 20, "keys", sw.tunables)) {
-      for (const { event } of events) {
-        if (event.type !== "CHECK" || event.payload.checkKind !== "pass_rush_tick") continue;
-        ticks += 1;
-        expect(Object.keys(event.payload)).toEqual(DIELESS_TICK);
-      }
-    }
-    expect(ticks).toBeGreaterThan(0);
-  });
 });
 
 /**
- * ADR-089 step 2 — NO NEW VOCABULARY (plan §1.1, §3). Must act per rusher (S2) and the narrower
- * counter (S2N) decide among the same choices, publish the same event types and CHECK kinds, and
- * name the same throwaway causes as the step-1 rule sets (legacy, S, SW, L5, L8) on the same
+ * ADR-089 step 2 — NO NEW VOCABULARY (plan §1.1, §3). Must act per rusher (L5F) and the narrower
+ * counter (L5N) decide among the same choices, publish the same event types and CHECK kinds, and
+ * name the same throwaway causes as the step-1 rule sets (legacy, L5, L8) on the same
  * fixtures and seeds; and every key set of every event is one those rule sets publish too.
  */
 describe("ADR-089 step 2 — must act adds no event, CHECK kind, choice or cause", () => {
-  it("under S2 and S2N every word of the stream is one the step-1 rule sets already use", () => {
+  it("under L5F and L5N every word of the stream is one the step-1 rule sets already use", () => {
     const words = (events: readonly MatchEventEnvelope[], into: Set<string>): void => {
       for (const { event } of events) {
         into.add(`type:${event.type}`);
@@ -910,7 +864,7 @@ describe("ADR-089 step 2 — must act adds no event, CHECK kind, choice or cause
       }
     };
     const step1 = new Set<string>();
-    const step2 = new Map<string, Set<string>>([["S2", new Set()], ["S2N", new Set()]]);
+    const step2 = new Map<string, Set<string>>([["L5F", new Set()], ["L5N", new Set()]]);
     for (const [fixture, build] of PASS_FIXTURES) {
       for (let i = 0; i < 40; i++) {
         for (const { name, tunables } of RULE_SETS) {
@@ -942,7 +896,7 @@ describe("ADR-089 step 2 — must act adds no event, CHECK kind, choice or cause
  */
 describe("ADR-089 step 6 (P11): where QB_DECISION.direction is, and the deadline's SCRAMBLE without it", () => {
   it("SCRAMBLE and HOLD only, keys choice,direction; never the deadline's SCRAMBLE", () => {
-    const shapes = [[S5_TUNABLES, true], [S5S_TUNABLES, false], [S5L_TUNABLES, false], [onCleanBench(S5S_TUNABLES), false]] as const;
+    const shapes = [[S5_TUNABLES, true], [S5L_TUNABLES, false], [onCleanBench(S5L_TUNABLES), false]] as const;
     const words = new Set<string>();
     let deadline = 0;
     for (const [tunables, picture] of shapes) {
@@ -974,12 +928,12 @@ describe("ADR-089 step 6 (P11): where QB_DECISION.direction is, and the deadline
   it("no rule set before step 6, nor legacy, writes an OUT_OF_POCKET throwaway, outsideTackleBox, direction or a scramble_drill CHECK", () => {
     const before: readonly { readonly name: string; readonly tunables: Tunables }[] = [
       ...RULE_SETS,
-      { name: "S4S", tunables: S4S_TUNABLES },
+      { name: "S4S", tunables: S4L_TUNABLES },
       { name: "S4C", tunables: S4C_TUNABLES },
       { name: "S4M", tunables: S4M_TUNABLES },
       { name: "T", tunables: T_TUNABLES },
       { name: "S5", tunables: S5_TUNABLES },
-      { name: "S5S", tunables: S5S_TUNABLES },
+      { name: "S5S", tunables: S5L_TUNABLES },
       { name: "S5L", tunables: S5L_TUNABLES },
     ];
     let throwaways = 0;
@@ -1010,7 +964,7 @@ describe("ADR-089 step 6 (P11): where QB_DECISION.direction is, and the deadline
    * the throwaway's and the drill's words are the petitions' key orders (P9, P10, P12).
    */
   it("the whole step: the deadline's SCRAMBLE and THROWAWAY carry no direction; the new words are the petitions'", () => {
-    const shapes = [[S5_TUNABLES, true], [S5S_TUNABLES, false], [S5L_TUNABLES, false], [onCleanBench(S5S_TUNABLES), false]] as const;
+    const shapes = [[S5_TUNABLES, true], [S5L_TUNABLES, false], [onCleanBench(S5L_TUNABLES), false]] as const;
     const words = new Set<string>();
     const afterPick: Record<string, number> = {};
     for (const [tunables, picture] of shapes) {
@@ -1052,7 +1006,7 @@ describe("ADR-089 step 6 (P11): where QB_DECISION.direction is, and the deadline
 
 /**
  * ADR-089 step 7, the first half (plan §2.11, "the word list gains the new words"; the half-checks stage): under
- * J0's and J10's trees (each on the shape-S test tree, S7W, which reads the INTERIOR lane, and on H0's) and J10's block
+ * J0's and J10's trees (each on the step-7 test tree, S7LW, which reads the INTERIOR lane, and on H0's) and J10's block
  * at a one-roll target of 100, each against itself without the sight block (on three times the seeds, so a word an
  * earlier step writes rarely is in it), the stream's new words are the first half's own and no others: the dodge's two
  * bands on its arrival contest (2.4, QB_DODGES and RUSHER_CONNECTS) and a live hit's `seen` false (2.2, a man the
@@ -1082,11 +1036,11 @@ describe("ADR-089 step 7, the first half: the stream's new words, and the stand-
     // block at a one-roll target of 100 (CHOSEN, as the one roll's own tests play it) leaves men unregistered at
     // contact, so a live hit's `seen` false is drawn.
     const trees = [
-      ["J0", J0_TUNABLES, withOuts(S7W_TUNABLES, OUTS_UNSEEN), false],
+      ["J0", J0L_TUNABLES, withOuts(S7LW_TUNABLES, OUTS_UNSEEN), false],
       ["J0's block on H0's tree", withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED }), withOuts(S7_TUNABLES, OUTS_UNSEEN), true],
-      ["J10", J10_TUNABLES, withOuts(S7W_TUNABLES, OUTS_UNSEEN), false],
+      ["J10", J10L_TUNABLES, withOuts(S7LW_TUNABLES, OUTS_UNSEEN), false],
       ["J10 on H0's tree", J10_H0_TUNABLES, withOuts(S7_TUNABLES, OUTS_UNSEEN), true],
-      ["J10's block at target 100", withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: { ...SIGHT_J10, registration: { ...ONE_ROLL_FILED, target: 100 } } }), withOuts(S7W_TUNABLES, OUTS_UNSEEN), false],
+      ["J10's block at target 100", withStep7(withOuts(S7LW_TUNABLES, OUTS_UNSEEN), { sight: { ...SIGHT_J10, registration: { ...ONE_ROLL_FILED, target: 100 } } }), withOuts(S7LW_TUNABLES, OUTS_UNSEEN), false],
     ] as const;
     const fresh = new Set<string>();
     const recorded = new Set<string>();
@@ -1124,7 +1078,7 @@ describe("ADR-089 step 7, the first half: the stream's new words, and the stand-
 
 /**
  * ADR-089 step 7, the second half (plan §2.11, "the word list gains the new words"; the feel-checks stage): JF on the
- * shape-S test tree, JF under COUNT and JF's block on H0's tree, each against its tree's J0 (the tree a feel block is
+ * step-7 test tree, JF under COUNT and JF's block on H0's tree, each against its tree's J0 (the tree a feel block is
  * added to: one without the sight block is refused; the base on three times the seeds), at rest and with the device
  * above on (a wrong throwaway at each hemmed-in pick): every word of the stream is its base's or one of the second
  * half's, the grounding call's (P23): its FOUL, the officials' `official_sees` CHECK, the defense's PENALTY_OPTION and
@@ -1187,8 +1141,8 @@ describe("ADR-089 step 7, the second half: the stream's new words are the ground
   /** Each feel tree, its J0, and whether it carries the call. */
   const H0_J0 = withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED });
   const trees = [
-    ["JF", JF_TUNABLES, J0_TUNABLES, false, true],
-    ["JF under COUNT", withStep7(J0_TUNABLES, { feel: { ...FEEL_FILED, grounding: "COUNT" } }), J0_TUNABLES, false, false],
+    ["JF", JFL_TUNABLES, J0L_TUNABLES, false, true],
+    ["JF under COUNT", withStep7(J0L_TUNABLES, { feel: { ...FEEL_FILED, grounding: "COUNT" } }), J0L_TUNABLES, false, false],
     ["JF's block on H0's tree", withStep7(H0_J0, { feel: FEEL_FILED }), H0_J0, true, true],
   ] as const;
 
@@ -1312,5 +1266,27 @@ describe("ADR-089 step 7, the second half: the stream's new words are the ground
     // printed line): one pre-snap kind, blitz_recognition; written at or after the snap, box_feel, official_sees,
     // pocket_feel and pocket_sense.
     expect([...written].sort()).toEqual(expect.arrayContaining(["box_feel", "official_sees", "pocket_feel", "pocket_sense"]));
+  });
+});
+
+/**
+ * ADR-089 P27 (the distance build): `POCKET_PLACES` is written only under rules that carry the places, which `pocketRulesUnder`
+ * refuses until P27 is lifted; every other tree's word list is what it was (the frames' own suite is `placesFrames.test.ts`).
+ */
+describe("ADR-089 P27: the POCKET_PLACES word reaches no tree without the places", () => {
+  it("under the default tree and the step-7 test trees, no stream carries it", () => {
+    const seen = new Set<string>();
+    for (const tunables of [TUNABLES, S7LW_TUNABLES, J0L_TUNABLES]) {
+      for (const [fixture, build] of PASS_FIXTURES) {
+        for (let i = 0; i < 4; i++) {
+          const { state, calls } = build();
+          const declared = tunables === TUNABLES ? calls : withDeclaredAlignments(state, calls, tunables);
+          const events = tunables === TUNABLES ? simulatePassPlay(state, declared, `vocabulary-p27-${fixture}-${i}`, tunables).events : playS7(state, declared, `vocabulary-p27-${fixture}-${i}`, tunables).events;
+          for (const { event } of events) seen.add(event.type);
+        }
+      }
+    }
+    expect(seen.has("POCKET_STATUS")).toBe(true);
+    expect([...seen].filter((t) => t === "POCKET_PLACES")).toEqual([]);
   });
 });

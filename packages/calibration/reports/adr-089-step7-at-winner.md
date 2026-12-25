@@ -1,0 +1,1634 @@
+# ADR-089 step 7 at the winner: the second grading at T6 (AM-18 item 5)
+
+Amendments at 5b fnv1a:d717bedb; fingerprint 44ebed2669d78190; commits 8c1cb0f7df58f3db39b89deff71642869aa86a9f; node v22.23.5. Clock: T6: shape L at R = 6 with the distance build (AM-25, ADR-089 M.12).
+
+The arms are read by their step's ids: H0 is H0W, J0 is J0W, J0M is J0MW, JF is JFW, J2 is J2W, J10 is J10W, J11 is J11W, J12 is J12W, J13 is J13W, J14 is J14W, J15 is J15W, J16 is J16W, J17 is J17W, J18 is J18W, J19 is J19W, J20 is J20W, J21 is J21W, J22 is J22W, J23 is J23W, J24 is J24W, J25 is J25W, J26 is J26W, J27 is J27W, JF4 is JF4W, JF5 is JF5W, JF6 is JF6W, JF7 is JF7W, JF8 is JF8W, JF9 is JF9W. The verdicts stand beside step 7's own committed record, never over it.
+
+## Summary
+
+- New misses (new miss: to the owner before step 8a): step 7 s7.strengthProbe: PASS to FAIL; step 7 s7.ratingProbes: PASS to FAIL; step 7 guard.mix: PASS to FAIL; step 7 guard.byClass: PASS to FAIL
+- Structural faults: none
+- Guard breaches: J0 against H0, gen: league-wide; JF against H0, flat: ON_THE_RUN; JF against H0, gen: league-wide
+- Graded misses at T6: s7.pressure: gen set 1 -8.20 against -3 to 3; s7.strengthProbe: gen set 1 0.01 against at most 0; s7.ratingProbes: J18 minus J17, gen set 1 0.01 against at most 0; s7.falsifiers: s7.pressure, s7.ratingProbes; s7.probe J22/J21 sacks: gen set 1 2.24 (J22 against J21 never raises sacks per dropback)
+- D6 misses: s7.strengthProbe: flat down (-0.09) against gen up (0.01), each against the same arm (D6; sent to the owner, the verdict stands); s7.probe J24/J0 sacks: flat up (0.03) against gen down (-0.01), each against the probe's lower arm (D6; sent to the owner, the verdict stands)
+- Splits: none
+
+## Each clause beside its step's own verdict
+
+| clause | step's own verdict | at T6 | flags |
+|---|---|---|---|
+| s7.pressure | FAIL | FAIL |  |
+| s7.sack | PASS | PASS |  |
+| s7.hitOrSack | PASS | PASS |  |
+| s7.pressuredReachingHit | REPORTED | REPORTED |  |
+| s7.earlyShare | PASS | PASS |  |
+| s7.awarenessProbe.p2s | FAIL | PASS | FAIL to PASS |
+| s7.awarenessProbe.clean | PASS | PASS |  |
+| s7.patienceProbe.pressure | PASS | PASS |  |
+| s7.patienceProbe.p2s | PASS | PASS |  |
+| s7.agilityProbe.sacks | PASS | PASS |  |
+| s7.agilityProbe.sidestep | PASS | PASS |  |
+| s7.strengthProbe | PASS | FAIL | new miss: to the owner before step 8a |
+| s7.ratingProbes | PASS | FAIL | new miss: to the owner before step 8a |
+| s7.sidestepWon | REPORTED | REPORTED |  |
+| s7.oneSlide | PASS | PASS |  |
+| s7.sidestepEligibility | PASS | PASS |  |
+| s7.stepUpSack | PASS | PASS |  |
+| s7.alarmMix | PASS | PASS |  |
+| s7.contactBranches | PASS | PASS |  |
+| s7.x3 | PASS | PASS |  |
+| s7.mirror | PASS | PASS |  |
+| s7.informationArms | PASS | NOT PLAYED | not re-graded: its arms are not re-played at the second grading |
+| s7.bench.gap | PASS | NOT PLAYED | not re-graded: its arms are not re-played at the second grading |
+| s7.bench.interior | PASS | NOT PLAYED | not re-graded: its arms are not re-played at the second grading |
+| s7.bench.edgeFree | REPORTED | NOT PLAYED |  |
+| s7.intByClass | REPORTED | REPORTED |  |
+| guard.mix | PASS | FAIL | new miss: to the owner before step 8a |
+| guard.byClass | PASS | FAIL | new miss: to the owner before step 8a |
+| s7.falsifiers | FAIL | FAIL |  |
+| s7.probe J22/J21 sacks | FAIL | FAIL |  |
+| s7.probe J27/J23 sidestep | PASS | PASS |  |
+| s7.probe J24/J0 early | PASS | PASS |  |
+| s7.probe J24/J0 sacks | PASS | PASS |  |
+| s7.probe J26/J25 throwaway | PASS (split) | PASS | a split goes |
+| s7.probe J26/J25 sacks | PASS | PASS |  |
+| s7.probe J20/J19 sound | PASS | PASS |  |
+| s7.probe J12/J11 sidestep | PASS | PASS |  |
+| s7.probe J12/J11 throwaway | PASS | PASS |  |
+| s7.probe J16/J15 fight | PASS | PASS |  |
+| s7.probe J18/J17 fight | PASS | PASS |  |
+| s7.probe JF5/JF4 sacks+grounding | PASS | PASS |  |
+| s7.probe JF7/JF6 sacks+grounding | PASS | PASS |  |
+| s7.probe JF7/JF6 grounding | REPORTED | REPORTED |  |
+| s7.probe JF9/JF8 grounding | REPORTED | REPORTED |  |
+| s7.probe JF5/JF4 box feel | PASS | PASS |  |
+
+## The clauses
+
+- **s7.pressure** (graded; J0, H0; filed -3 to 3): **FAIL**. read first against the one-roll arm (AM-20 missAt7; ADR-089:3108): gen set 1 on the one roll (J10 minus H0) the clause passes at -0.04; set 1 gen: J10 minus H0 -0.04 (SE 0.36), J0 minus J10 -8.16 (SE 0.38); set 2 gen: J10 minus H0 -0.15 (SE 0.36), J0 minus J10 -8.14 (SE 0.38); A gap under about 1 hit or 0.4 sacks in 100 between the two arms is not a finding (ADR-089:3134)
+  - flat set 1 -7.18 (SE 0.28; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 1 -8.20 (SE 0.38; independent-arm SE, conservative for arms on the same seeds)
+  - flat set 2 -7.03 (SE 0.28; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 2 -8.29 (SE 0.37; independent-arm SE, conservative for arms on the same seeds)
+  - flat moves down (-7.18), gen down (-8.20), each against the base
+  - flat set 1 the same difference on the three counts: rusher got close -7.18, pressured 5.22, rusher got close, or flushed 0.01 (expected: physical falls, new rises, flushed either way)
+  - gen set 1 the same difference on the three counts: rusher got close -8.20, pressured 4.40, rusher got close, or flushed -2.25 (expected: physical falls, new rises, flushed either way)
+  - flat set 2 the same difference on the three counts: rusher got close -7.03, pressured 5.27, rusher got close, or flushed 0.14 (expected: physical falls, new rises, flushed either way)
+  - gen set 2 the same difference on the three counts: rusher got close -8.29, pressured 4.45, rusher got close, or flushed -2.21 (expected: physical falls, new rises, flushed either way)
+  - new count beside (pressured per 100 dropbacks) J0 (J0W): flat set 1 22.62, flat set 2 22.65, gen set 1 23.84, gen set 2 23.81
+  - new count beside (pressured per 100 dropbacks) H0 (H0W): flat set 1 17.40, flat set 2 17.38, gen set 1 19.44, gen set 2 19.37
+- **s7.sack** (graded; J0, H0; filed 0.5 to 2.5): **PASS**. read first against the one-roll arm (AM-20 missAt7; ADR-089:3108): gen set 1 on the one roll (J10 minus H0) the clause passes at 1.52; set 1 gen: J10 minus H0 1.52 (SE 0.14), J0 minus J10 -0.67 (SE 0.15), filed expectation for J0 minus J10 -0.3 to 0.5; set 2 gen: J10 minus H0 1.56 (SE 0.14), J0 minus J10 -0.73 (SE 0.15), filed expectation for J0 minus J10 -0.3 to 0.5; A gap under about 1 hit or 0.4 sacks in 100 between the two arms is not a finding (ADR-089:3134)
+  - flat set 1 0.75 (SE 0.10; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 1 0.85 (SE 0.13; independent-arm SE, conservative for arms on the same seeds)
+  - flat set 2 0.79 (SE 0.10; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 2 0.82 (SE 0.13; independent-arm SE, conservative for arms on the same seeds)
+  - flat moves up (0.75), gen up (0.85), each against the base
+  - new count beside (pressured per 100 dropbacks) J0 (J0W): flat set 1 22.62, flat set 2 22.65, gen set 1 23.84, gen set 2 23.81
+  - new count beside (pressured per 100 dropbacks) H0 (H0W): flat set 1 17.40, flat set 2 17.38, gen set 1 19.44, gen set 2 19.37
+- **s7.hitOrSack** (graded; J0, H0; filed -4 to 1): **PASS**. read first against the one-roll arm (AM-20 missAt7; ADR-089:3108): gen set 1 on the one roll (J10 minus H0) the clause passes at -0.34; set 1 gen: J10 minus H0 -0.34 (SE 0.29), J0 minus J10 -1.06 (SE 0.29), filed expectation for J0 minus J10 -0.4 to 0.9; set 2 gen: J10 minus H0 -0.76 (SE 0.29), J0 minus J10 -1.08 (SE 0.29), filed expectation for J0 minus J10 -0.4 to 0.9; A gap under about 1 hit or 0.4 sacks in 100 between the two arms is not a finding (ADR-089:3134)
+  - flat set 1 -0.42 (SE 0.19; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 1 -1.40 (SE 0.29; independent-arm SE, conservative for arms on the same seeds)
+  - flat set 2 -0.42 (SE 0.19; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 2 -1.85 (SE 0.29; independent-arm SE, conservative for arms on the same seeds)
+  - flat moves down (-0.42), gen down (-1.40), each against the base
+  - new count beside (pressured per 100 dropbacks) J0 (J0W): flat set 1 22.62, flat set 2 22.65, gen set 1 23.84, gen set 2 23.81
+  - new count beside (pressured per 100 dropbacks) H0 (H0W): flat set 1 17.40, flat set 2 17.38, gen set 1 19.44, gen set 2 19.37
+- **s7.pressuredReachingHit** (reported; J0, H0; filed direction UP): **REPORTED**. J0 beside H0; direction UP read on J0 minus H0; three counts beside
+  - flat set 1 -0.46 (SE 0.25; independent-arm SE, conservative for arms on the same seeds); J0's level 13.87 against H0's 14.33 and the real 48.8% (REAL); new count 46.74, rusher got close, or flushed 13.98
+  - gen set 1 -1.11 (SE 0.39; independent-arm SE, conservative for arms on the same seeds); J0's level 18.59 against H0's 19.69 and the real 48.8% (REAL); new count 57.17, rusher got close, or flushed 18.50
+  - flat set 2 -0.54 (SE 0.25; independent-arm SE, conservative for arms on the same seeds); J0's level 13.79 against H0's 14.33 and the real 48.8% (REAL); new count 46.79, rusher got close, or flushed 13.97
+  - gen set 2 -1.75 (SE 0.38; independent-arm SE, conservative for arms on the same seeds); J0's level 18.10 against H0's 19.85 and the real 48.8% (REAL); new count 55.59, rusher got close, or flushed 17.96
+  - flat moves down (-0.46), gen down (-1.11), each against the base
+  - new count beside (pressured per 100 dropbacks) J0 (J0W): flat set 1 22.62, flat set 2 22.65, gen set 1 23.84, gen set 2 23.81
+  - new count beside (pressured per 100 dropbacks) H0 (H0W): flat set 1 17.40, flat set 2 17.38, gen set 1 19.44, gen set 2 19.37
+- **s7.earlyShare** (graded; J0; filed 0.85 to 0.95): **PASS**. M7 on J0 as AM-4 restates it (a check of the setting, not the mechanism)
+  - flat set 1 0.85 (SE n/a, n 34164; independent-arm SE, conservative for arms on the same seeds); J1's n/a beside
+  - gen set 1 0.87 (SE n/a, n 19926; independent-arm SE, conservative for arms on the same seeds); J1's n/a beside
+  - flat set 2 0.85 (SE n/a, n 34377; independent-arm SE, conservative for arms on the same seeds); J1's n/a beside
+  - gen set 2 0.87 (SE n/a, n 20047; independent-arm SE, conservative for arms on the same seeds); J1's n/a beside
+  - flat moves up (0.85), gen up (0.87), each against the base
+  - new count beside (pressured per 100 dropbacks) J0 (J0W): flat set 1 22.62, flat set 2 22.65, gen set 1 23.84, gen set 2 23.81
+  - the look target is step 7's, held and not re-set; the target M7 would set at the winner, read on H0W's streams by looks (AM-4; the one-roll target's reader cannot read a shape-L stream): flat set 1 43 (EARLY share there 0.9014), flat set 2 43 (EARLY share there 0.9014), gen set 1 45 (EARLY share there 0.8999), gen set 2 44 (EARLY share there 0.9009)
+- **s7.awarenessProbe.p2s** (graded; J12, J11; filed -2 to 2): **PASS**. J12 minus J11, P2S points, rusher got close
+  - flat set 1 -0.92 (SE 0.12; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 1 -0.94 (SE 0.15; independent-arm SE, conservative for arms on the same seeds)
+  - flat set 2 -0.71 (SE 0.12; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 2 -0.64 (SE 0.15; independent-arm SE, conservative for arms on the same seeds)
+  - flat moves down (-0.92), gen down (-0.94), each against the base
+  - new count beside (pressured per 100 dropbacks) J12 (J12W): flat set 1 22.61, flat set 2 22.49, gen set 1 23.57, gen set 2 23.71
+  - new count beside (pressured per 100 dropbacks) J11 (J11W): flat set 1 22.58, flat set 2 22.50, gen set 1 23.92, gen set 2 24.32
+- **s7.awarenessProbe.clean** (graded; J12, J11; filed direction DOWN): **PASS**. J12 minus J11 on the physical count (the clean share rises as the count falls); the clean share's change is set 1 gen 0.67, set 2 gen 0.67; beside, the new count -0.36 and rusher got close, or flushed -0.15 (gen, graded set; expected: new rises, flushed either way)
+  - flat set 1 -0.67 (SE 0.29; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 1 -0.67 (SE 0.39; independent-arm SE, conservative for arms on the same seeds)
+  - flat set 2 -0.97 (SE 0.29; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 2 -0.67 (SE 0.39; independent-arm SE, conservative for arms on the same seeds)
+  - flat moves down (-0.67), gen down (-0.67), each against the base
+  - new count beside (pressured per 100 dropbacks) J12 (J12W): flat set 1 22.61, flat set 2 22.49, gen set 1 23.57, gen set 2 23.71
+  - new count beside (pressured per 100 dropbacks) J11 (J11W): flat set 1 22.58, flat set 2 22.50, gen set 1 23.92, gen set 2 24.32
+- **s7.patienceProbe.pressure** (graded; J14, J13; filed direction UP): **PASS**. J14 minus J13 on the physical count; beside, the new count 8.56 and rusher got close, or flushed 3.70 (gen, graded set; the flushed row is expected to rise by less than the physical count)
+  - flat set 1 4.47 (SE 0.28; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 1 5.65 (SE 0.39; independent-arm SE, conservative for arms on the same seeds)
+  - flat set 2 4.68 (SE 0.28; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 2 5.97 (SE 0.39; independent-arm SE, conservative for arms on the same seeds)
+  - flat moves up (4.47), gen up (5.65), each against the base
+  - new count beside (pressured per 100 dropbacks) J14 (J14W): flat set 1 28.81, flat set 2 29.18, gen set 1 25.69, gen set 2 25.07
+  - new count beside (pressured per 100 dropbacks) J13 (J13W): flat set 1 18.88, flat set 2 18.92, gen set 1 17.13, gen set 2 17.31
+- **s7.patienceProbe.p2s** (graded; J14, J13; filed -2 to 2): **PASS**. J14 minus J13, P2S points, rusher got close
+  - flat set 1 1.68 (SE 0.13; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 1 1.35 (SE 0.16; independent-arm SE, conservative for arms on the same seeds)
+  - flat set 2 1.70 (SE 0.13; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 2 1.28 (SE 0.15; independent-arm SE, conservative for arms on the same seeds)
+  - flat moves up (1.68), gen up (1.35), each against the base
+  - new count beside (pressured per 100 dropbacks) J14 (J14W): flat set 1 28.81, flat set 2 29.18, gen set 1 25.69, gen set 2 25.07
+  - new count beside (pressured per 100 dropbacks) J13 (J13W): flat set 1 18.88, flat set 2 18.92, gen set 1 17.13, gen set 2 17.31
+- **s7.agilityProbe.sacks** (graded; J16, J15; filed at most 0): **PASS**. J16 minus J15, sacks per 100 dropbacks, graded on the point estimate as filed; the FIGHT split is printed so a FAIL can be laid on the choice or on the contest
+  - flat set 1 -0.13 (SE 0.11; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 1 -0.07 (SE 0.14; independent-arm SE, conservative for arms on the same seeds)
+  - flat set 2 -0.10 (SE 0.11; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 2 -0.11 (SE 0.14; independent-arm SE, conservative for arms on the same seeds)
+  - flat moves down (-0.13), gen down (-0.07), each against the base
+  - flat set 1 J16 against J15: contacts 890 against 853, FIGHT share 43.93 against 32.00, THROWAWAY with a hand on him 374 against 364
+  - gen set 1 J16 against J15: contacts 384 against 366, FIGHT share 46.35 against 33.33, THROWAWAY with a hand on him 137 against 140
+  - flat set 2 J16 against J15: contacts 916 against 892, FIGHT share 41.70 against 31.17, THROWAWAY with a hand on him 404 against 395
+  - gen set 2 J16 against J15: contacts 373 against 355, FIGHT share 44.24 against 28.17, THROWAWAY with a hand on him 133 against 146
+  - the SE is printed above; a true move of 0 fails about half the time on the point estimate (INFERRED)
+  - new count beside (pressured per 100 dropbacks) J16 (J16W): flat set 1 22.57, flat set 2 22.72, gen set 1 23.78, gen set 2 23.94
+  - new count beside (pressured per 100 dropbacks) J15 (J15W): flat set 1 22.59, flat set 2 22.68, gen set 1 23.79, gen set 2 23.81
+- **s7.agilityProbe.sidestep** (graded; J16, J15; filed direction UP): **PASS**. J16 minus J15, SIDESTEP's won share; J10's won share 64.67 beside (ADR-089:3109)
+  - flat set 1 7.74 (SE 1.85; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 1 5.31 (SE 2.40; independent-arm SE, conservative for arms on the same seeds)
+  - flat set 2 4.92 (SE 1.77; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 2 6.38 (SE 2.36; independent-arm SE, conservative for arms on the same seeds)
+  - flat moves up (7.74), gen up (5.31), each against the base
+  - new count beside (pressured per 100 dropbacks) J16 (J16W): flat set 1 22.57, flat set 2 22.72, gen set 1 23.78, gen set 2 23.94
+  - new count beside (pressured per 100 dropbacks) J15 (J15W): flat set 1 22.59, flat set 2 22.68, gen set 1 23.79, gen set 2 23.81
+- **s7.strengthProbe** (graded; J18, J17; filed at most 0): **FAIL**. J18 minus J17, sacks per 100 dropbacks, graded on the point estimate as filed
+  - flat set 1 -0.09 (SE 0.11; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 1 0.01 (SE 0.14; independent-arm SE, conservative for arms on the same seeds)
+  - flat set 2 -0.08 (SE 0.11; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 2 0.02 (SE 0.14; independent-arm SE, conservative for arms on the same seeds)
+  - flat moves down (-0.09), gen up (0.01), each against the base
+  - D6 miss: flat moves against gen (sent to the owner with the graded misses; gen's verdict stands)
+  - flat set 1 J18 against J17: contacts 915 against 845, FIGHT share 43.17 against 32.07, THROWAWAY with a hand on him 396 against 360
+  - gen set 1 J18 against J17: contacts 387 against 368, FIGHT share 50.90 against 32.61, THROWAWAY with a hand on him 124 against 145
+  - flat set 2 J18 against J17: contacts 939 against 893, FIGHT share 41.96 against 30.80, THROWAWAY with a hand on him 410 against 401
+  - gen set 2 J18 against J17: contacts 385 against 363, FIGHT share 56.10 against 31.68, THROWAWAY with a hand on him 120 against 140
+  - new count beside (pressured per 100 dropbacks) J18 (J18W): flat set 1 22.57, flat set 2 22.68, gen set 1 23.72, gen set 2 23.96
+  - new count beside (pressured per 100 dropbacks) J17 (J17W): flat set 1 22.58, flat set 2 22.68, gen set 1 23.83, gen set 2 23.93
+- **s7.ratingProbes** (graded; J12, J11, J16, J15, J18, J17, J20, J19; filed at most 0): **FAIL**. four readings, each on its own pair (J12/J11, J16/J15, J18/J17, J20/J19), on the point estimate as filed
+  - J12 minus J11 flat set 1: -0.84 (SE 0.10; independent-arm SE, conservative for arms on the same seeds)
+  - J12 minus J11 gen set 1: -1.04 (SE 0.13; independent-arm SE, conservative for arms on the same seeds)
+  - J12 minus J11 flat set 2: -0.69 (SE 0.10; independent-arm SE, conservative for arms on the same seeds)
+  - J12 minus J11 gen set 2: -0.87 (SE 0.13; independent-arm SE, conservative for arms on the same seeds)
+  - J16 minus J15 flat set 1: -0.13 (SE 0.11; independent-arm SE, conservative for arms on the same seeds)
+  - J16 minus J15 gen set 1: -0.07 (SE 0.14; independent-arm SE, conservative for arms on the same seeds)
+  - J16 minus J15 flat set 2: -0.10 (SE 0.11; independent-arm SE, conservative for arms on the same seeds)
+  - J16 minus J15 gen set 2: -0.11 (SE 0.14; independent-arm SE, conservative for arms on the same seeds)
+  - J18 minus J17 flat set 1: -0.09 (SE 0.11; independent-arm SE, conservative for arms on the same seeds)
+  - J18 minus J17 gen set 1: 0.01 (SE 0.14; independent-arm SE, conservative for arms on the same seeds)
+  - J18 minus J17 flat set 2: -0.08 (SE 0.11; independent-arm SE, conservative for arms on the same seeds)
+  - J18 minus J17 gen set 2: 0.02 (SE 0.14; independent-arm SE, conservative for arms on the same seeds)
+  - J20 minus J19 flat set 1: -0.49 (SE 0.11; independent-arm SE, conservative for arms on the same seeds)
+  - J20 minus J19 gen set 1: -0.38 (SE 0.14; independent-arm SE, conservative for arms on the same seeds)
+  - J20 minus J19 flat set 2: -0.48 (SE 0.11; independent-arm SE, conservative for arms on the same seeds)
+  - J20 minus J19 gen set 2: -0.40 (SE 0.14; independent-arm SE, conservative for arms on the same seeds)
+  - new count beside (pressured per 100 dropbacks) J12 (J12W): flat set 1 22.61, flat set 2 22.49, gen set 1 23.57, gen set 2 23.71
+  - new count beside (pressured per 100 dropbacks) J11 (J11W): flat set 1 22.58, flat set 2 22.50, gen set 1 23.92, gen set 2 24.32
+  - new count beside (pressured per 100 dropbacks) J16 (J16W): flat set 1 22.57, flat set 2 22.72, gen set 1 23.78, gen set 2 23.94
+  - new count beside (pressured per 100 dropbacks) J15 (J15W): flat set 1 22.59, flat set 2 22.68, gen set 1 23.79, gen set 2 23.81
+  - new count beside (pressured per 100 dropbacks) J18 (J18W): flat set 1 22.57, flat set 2 22.68, gen set 1 23.72, gen set 2 23.96
+  - new count beside (pressured per 100 dropbacks) J17 (J17W): flat set 1 22.58, flat set 2 22.68, gen set 1 23.83, gen set 2 23.93
+  - new count beside (pressured per 100 dropbacks) J20 (J20W): flat set 1 22.57, flat set 2 22.98, gen set 1 23.59, gen set 2 23.95
+  - new count beside (pressured per 100 dropbacks) J19 (J19W): flat set 1 22.64, flat set 2 22.42, gen set 1 23.68, gen set 2 24.04
+- **s7.sidestepWon** (reported; J0; filed against 65.2): **REPORTED**
+  - flat set 1 J0 65.14%, J10 66.01% (stand-in 65.2%, MEASURED by the stand-in)
+  - gen set 1 J0 65.19%, J10 64.67% (stand-in 65.2%, MEASURED by the stand-in)
+  - flat set 2 J0 65.35%, J10 64.63% (stand-in 65.2%, MEASURED by the stand-in)
+  - gen set 2 J0 68.59%, J10 66.79% (stand-in 65.2%, MEASURED by the stand-in)
+  - new count beside (pressured per 100 dropbacks) J0 (J0W): flat set 1 22.62, flat set 2 22.65, gen set 1 23.84, gen set 2 23.81
+- **s7.oneSlide** (structural; J0, J0M, JF, J2, J2RW, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J21, J22, J23, J24, J25, J26, J27, JF4, JF5, JF6, JF7, JF8, JF9; filed Structural: one slide a play in all.): **PASS**
+  - S-23 on every arm with the slide
+  - new count beside (pressured per 100 dropbacks) J0 (J0W): flat set 1 22.62, flat set 2 22.65, gen set 1 23.84, gen set 2 23.81
+  - new count beside (pressured per 100 dropbacks) J0M (J0MW): flat set 1 22.60, flat set 2 22.67, gen set 1 23.90, gen set 2 23.82
+  - new count beside (pressured per 100 dropbacks) JF (JFW): flat set 1 22.45, flat set 2 22.45, gen set 1 23.20, gen set 2 23.63
+  - new count beside (pressured per 100 dropbacks) J2 (J2W): flat set 1 24.61, flat set 2 24.75, gen set 1 25.28, gen set 2 25.10
+  - new count beside (pressured per 100 dropbacks) J2RW (J2RW): flat set 1 18.19, flat set 2 18.26, gen set 1 20.36, gen set 2 20.17
+  - new count beside (pressured per 100 dropbacks) J10 (J10W): flat set 1 20.05, flat set 2 20.19, gen set 1 22.69, gen set 2 22.87
+  - new count beside (pressured per 100 dropbacks) J11 (J11W): flat set 1 22.58, flat set 2 22.50, gen set 1 23.92, gen set 2 24.32
+  - new count beside (pressured per 100 dropbacks) J12 (J12W): flat set 1 22.61, flat set 2 22.49, gen set 1 23.57, gen set 2 23.71
+  - new count beside (pressured per 100 dropbacks) J13 (J13W): flat set 1 18.88, flat set 2 18.92, gen set 1 17.13, gen set 2 17.31
+  - new count beside (pressured per 100 dropbacks) J14 (J14W): flat set 1 28.81, flat set 2 29.18, gen set 1 25.69, gen set 2 25.07
+  - new count beside (pressured per 100 dropbacks) J15 (J15W): flat set 1 22.59, flat set 2 22.68, gen set 1 23.79, gen set 2 23.81
+  - new count beside (pressured per 100 dropbacks) J16 (J16W): flat set 1 22.57, flat set 2 22.72, gen set 1 23.78, gen set 2 23.94
+  - new count beside (pressured per 100 dropbacks) J17 (J17W): flat set 1 22.58, flat set 2 22.68, gen set 1 23.83, gen set 2 23.93
+  - new count beside (pressured per 100 dropbacks) J18 (J18W): flat set 1 22.57, flat set 2 22.68, gen set 1 23.72, gen set 2 23.96
+  - new count beside (pressured per 100 dropbacks) J19 (J19W): flat set 1 22.64, flat set 2 22.42, gen set 1 23.68, gen set 2 24.04
+  - new count beside (pressured per 100 dropbacks) J20 (J20W): flat set 1 22.57, flat set 2 22.98, gen set 1 23.59, gen set 2 23.95
+  - new count beside (pressured per 100 dropbacks) J21 (J21W): flat set 1 22.12, flat set 2 22.29, gen set 1 23.49, gen set 2 23.74
+  - new count beside (pressured per 100 dropbacks) J22 (J22W): flat set 1 23.37, flat set 2 23.89, gen set 1 24.89, gen set 2 25.30
+  - new count beside (pressured per 100 dropbacks) J23 (J23W): flat set 1 22.49, flat set 2 22.55, gen set 1 23.86, gen set 2 23.82
+  - new count beside (pressured per 100 dropbacks) J24 (J24W): flat set 1 22.93, flat set 2 22.94, gen set 1 23.89, gen set 2 24.04
+  - new count beside (pressured per 100 dropbacks) J25 (J25W): flat set 1 22.63, flat set 2 22.80, gen set 1 23.95, gen set 2 23.90
+  - new count beside (pressured per 100 dropbacks) J26 (J26W): flat set 1 22.04, flat set 2 22.18, gen set 1 23.45, gen set 2 23.53
+  - new count beside (pressured per 100 dropbacks) J27 (J27W): flat set 1 22.85, flat set 2 22.69, gen set 1 24.06, gen set 2 23.83
+  - new count beside (pressured per 100 dropbacks) JF4 (JF4W): flat set 1 22.53, flat set 2 22.48, gen set 1 23.37, gen set 2 24.01
+  - new count beside (pressured per 100 dropbacks) JF5 (JF5W): flat set 1 22.52, flat set 2 22.53, gen set 1 23.67, gen set 2 23.67
+  - new count beside (pressured per 100 dropbacks) JF6 (JF6W): flat set 1 22.46, flat set 2 22.67, gen set 1 23.61, gen set 2 23.66
+  - new count beside (pressured per 100 dropbacks) JF7 (JF7W): flat set 1 21.90, flat set 2 22.07, gen set 1 23.02, gen set 2 23.35
+  - new count beside (pressured per 100 dropbacks) JF8 (JF8W): flat set 1 22.45, flat set 2 22.45, gen set 1 23.21, gen set 2 23.63
+  - new count beside (pressured per 100 dropbacks) JF9 (JF9W): flat set 1 22.45, flat set 2 22.45, gen set 1 23.20, gen set 2 23.63
+- **s7.sidestepEligibility** (structural; J0, J0M, JF, J2, J2RW, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J21, J22, J23, J24, J25, J26, J27, JF4, JF5, JF6, JF7, JF8, JF9; filed Structural: SIDESTEP only inside its eligibility.): **PASS**
+  - S-24 on every arm with SIDESTEP
+  - new count beside (pressured per 100 dropbacks) J0 (J0W): flat set 1 22.62, flat set 2 22.65, gen set 1 23.84, gen set 2 23.81
+  - new count beside (pressured per 100 dropbacks) J0M (J0MW): flat set 1 22.60, flat set 2 22.67, gen set 1 23.90, gen set 2 23.82
+  - new count beside (pressured per 100 dropbacks) JF (JFW): flat set 1 22.45, flat set 2 22.45, gen set 1 23.20, gen set 2 23.63
+  - new count beside (pressured per 100 dropbacks) J2 (J2W): flat set 1 24.61, flat set 2 24.75, gen set 1 25.28, gen set 2 25.10
+  - new count beside (pressured per 100 dropbacks) J2RW (J2RW): flat set 1 18.19, flat set 2 18.26, gen set 1 20.36, gen set 2 20.17
+  - new count beside (pressured per 100 dropbacks) J10 (J10W): flat set 1 20.05, flat set 2 20.19, gen set 1 22.69, gen set 2 22.87
+  - new count beside (pressured per 100 dropbacks) J11 (J11W): flat set 1 22.58, flat set 2 22.50, gen set 1 23.92, gen set 2 24.32
+  - new count beside (pressured per 100 dropbacks) J12 (J12W): flat set 1 22.61, flat set 2 22.49, gen set 1 23.57, gen set 2 23.71
+  - new count beside (pressured per 100 dropbacks) J13 (J13W): flat set 1 18.88, flat set 2 18.92, gen set 1 17.13, gen set 2 17.31
+  - new count beside (pressured per 100 dropbacks) J14 (J14W): flat set 1 28.81, flat set 2 29.18, gen set 1 25.69, gen set 2 25.07
+  - new count beside (pressured per 100 dropbacks) J15 (J15W): flat set 1 22.59, flat set 2 22.68, gen set 1 23.79, gen set 2 23.81
+  - new count beside (pressured per 100 dropbacks) J16 (J16W): flat set 1 22.57, flat set 2 22.72, gen set 1 23.78, gen set 2 23.94
+  - new count beside (pressured per 100 dropbacks) J17 (J17W): flat set 1 22.58, flat set 2 22.68, gen set 1 23.83, gen set 2 23.93
+  - new count beside (pressured per 100 dropbacks) J18 (J18W): flat set 1 22.57, flat set 2 22.68, gen set 1 23.72, gen set 2 23.96
+  - new count beside (pressured per 100 dropbacks) J19 (J19W): flat set 1 22.64, flat set 2 22.42, gen set 1 23.68, gen set 2 24.04
+  - new count beside (pressured per 100 dropbacks) J20 (J20W): flat set 1 22.57, flat set 2 22.98, gen set 1 23.59, gen set 2 23.95
+  - new count beside (pressured per 100 dropbacks) J21 (J21W): flat set 1 22.12, flat set 2 22.29, gen set 1 23.49, gen set 2 23.74
+  - new count beside (pressured per 100 dropbacks) J22 (J22W): flat set 1 23.37, flat set 2 23.89, gen set 1 24.89, gen set 2 25.30
+  - new count beside (pressured per 100 dropbacks) J23 (J23W): flat set 1 22.49, flat set 2 22.55, gen set 1 23.86, gen set 2 23.82
+  - new count beside (pressured per 100 dropbacks) J24 (J24W): flat set 1 22.93, flat set 2 22.94, gen set 1 23.89, gen set 2 24.04
+  - new count beside (pressured per 100 dropbacks) J25 (J25W): flat set 1 22.63, flat set 2 22.80, gen set 1 23.95, gen set 2 23.90
+  - new count beside (pressured per 100 dropbacks) J26 (J26W): flat set 1 22.04, flat set 2 22.18, gen set 1 23.45, gen set 2 23.53
+  - new count beside (pressured per 100 dropbacks) J27 (J27W): flat set 1 22.85, flat set 2 22.69, gen set 1 24.06, gen set 2 23.83
+  - new count beside (pressured per 100 dropbacks) JF4 (JF4W): flat set 1 22.53, flat set 2 22.48, gen set 1 23.37, gen set 2 24.01
+  - new count beside (pressured per 100 dropbacks) JF5 (JF5W): flat set 1 22.52, flat set 2 22.53, gen set 1 23.67, gen set 2 23.67
+  - new count beside (pressured per 100 dropbacks) JF6 (JF6W): flat set 1 22.46, flat set 2 22.67, gen set 1 23.61, gen set 2 23.66
+  - new count beside (pressured per 100 dropbacks) JF7 (JF7W): flat set 1 21.90, flat set 2 22.07, gen set 1 23.02, gen set 2 23.35
+  - new count beside (pressured per 100 dropbacks) JF8 (JF8W): flat set 1 22.45, flat set 2 22.45, gen set 1 23.21, gen set 2 23.63
+  - new count beside (pressured per 100 dropbacks) JF9 (JF9W): flat set 1 22.45, flat set 2 22.45, gen set 1 23.20, gen set 2 23.63
+- **s7.stepUpSack** (structural; H0, J0, J0M, JF, J2, J2RW, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J21, J22, J23, J24, J25, J26, J27, JF4, JF5, JF6, JF7, JF8, JF9; filed Falsified if a sack follows a step-up on the horizon or the clock.): **PASS**
+  - S-25 read by #423's answer as AM-20 files it (A2: AM-20 rule.answers.stepUpSack A2 (the Orchestrator's reading, CHOSEN and shown; #423's card was not answered): S-25 holds each arm's sacks after a step-up per 100 step-ups to H0's within two independent-arm SEs, with the literal count on the horizon and on the clock printed on every arm); the tally is on every arm
+  - the literal count, by route: H0 set 1 flat: 0 sack(s) after a step-up in 0 step-ups, 0 on the horizon and 0 on the clock
+  - the literal count, by route: H0 set 1 gen: 0 sack(s) after a step-up in 0 step-ups, 0 on the horizon and 0 on the clock
+  - the literal count, by route: H0 set 2 flat: 0 sack(s) after a step-up in 0 step-ups, 0 on the horizon and 0 on the clock
+  - the literal count, by route: H0 set 2 gen: 0 sack(s) after a step-up in 0 step-ups, 0 on the horizon and 0 on the clock
+  - the literal count, by route: J0 set 1 flat: 174 sack(s) after a step-up in 2948 step-ups, 174 on the horizon and 0 on the clock
+  - the literal count, by route: J0 set 1 gen: 62 sack(s) after a step-up in 931 step-ups, 61 on the horizon and 1 on the clock
+  - the literal count, by route: J0 set 2 flat: 180 sack(s) after a step-up in 3028 step-ups, 180 on the horizon and 0 on the clock
+  - the literal count, by route: J0 set 2 gen: 62 sack(s) after a step-up in 804 step-ups, 62 on the horizon and 0 on the clock
+  - the literal count, by route: J0M set 1 flat: 213 sack(s) after a step-up in 3007 step-ups, 213 on the horizon and 0 on the clock
+  - the literal count, by route: J0M set 1 gen: 59 sack(s) after a step-up in 898 step-ups, 58 on the horizon and 1 on the clock
+  - the literal count, by route: J0M set 2 flat: 188 sack(s) after a step-up in 3090 step-ups, 188 on the horizon and 0 on the clock
+  - the literal count, by route: J0M set 2 gen: 69 sack(s) after a step-up in 845 step-ups, 69 on the horizon and 0 on the clock
+  - the literal count, by route: JF set 1 flat: 173 sack(s) after a step-up in 2959 step-ups, 173 on the horizon and 0 on the clock
+  - the literal count, by route: JF set 1 gen: 50 sack(s) after a step-up in 929 step-ups, 50 on the horizon and 0 on the clock
+  - the literal count, by route: JF set 2 flat: 176 sack(s) after a step-up in 3051 step-ups, 176 on the horizon and 0 on the clock
+  - the literal count, by route: JF set 2 gen: 64 sack(s) after a step-up in 795 step-ups, 64 on the horizon and 0 on the clock
+  - the literal count, by route: J2 set 1 flat: 577 sack(s) after a step-up in 4122 step-ups, 532 on the horizon and 45 on the clock
+  - the literal count, by route: J2 set 1 gen: 218 sack(s) after a step-up in 1529 step-ups, 194 on the horizon and 24 on the clock
+  - the literal count, by route: J2 set 2 flat: 584 sack(s) after a step-up in 4192 step-ups, 538 on the horizon and 46 on the clock
+  - the literal count, by route: J2 set 2 gen: 213 sack(s) after a step-up in 1477 step-ups, 192 on the horizon and 21 on the clock
+  - the literal count, by route: J2RW set 1 flat: 575 sack(s) after a step-up in 4150 step-ups, 526 on the horizon and 49 on the clock
+  - the literal count, by route: J2RW set 1 gen: 226 sack(s) after a step-up in 1520 step-ups, 200 on the horizon and 26 on the clock
+  - the literal count, by route: J2RW set 2 flat: 592 sack(s) after a step-up in 4118 step-ups, 541 on the horizon and 51 on the clock
+  - the literal count, by route: J2RW set 2 gen: 233 sack(s) after a step-up in 1487 step-ups, 211 on the horizon and 22 on the clock
+  - the literal count, by route: J10 set 1 flat: 426 sack(s) after a step-up in 3938 step-ups, 390 on the horizon and 36 on the clock
+  - the literal count, by route: J10 set 1 gen: 185 sack(s) after a step-up in 1459 step-ups, 163 on the horizon and 22 on the clock
+  - the literal count, by route: J10 set 2 flat: 413 sack(s) after a step-up in 4039 step-ups, 382 on the horizon and 31 on the clock
+  - the literal count, by route: J10 set 2 gen: 160 sack(s) after a step-up in 1411 step-ups, 143 on the horizon and 17 on the clock
+  - the literal count, by route: J11 set 1 flat: 190 sack(s) after a step-up in 2923 step-ups, 190 on the horizon and 0 on the clock
+  - the literal count, by route: J11 set 1 gen: 64 sack(s) after a step-up in 869 step-ups, 63 on the horizon and 1 on the clock
+  - the literal count, by route: J11 set 2 flat: 189 sack(s) after a step-up in 2991 step-ups, 189 on the horizon and 0 on the clock
+  - the literal count, by route: J11 set 2 gen: 59 sack(s) after a step-up in 731 step-ups, 59 on the horizon and 0 on the clock
+  - the literal count, by route: J12 set 1 flat: 140 sack(s) after a step-up in 3291 step-ups, 140 on the horizon and 0 on the clock
+  - the literal count, by route: J12 set 1 gen: 51 sack(s) after a step-up in 1093 step-ups, 51 on the horizon and 0 on the clock
+  - the literal count, by route: J12 set 2 flat: 138 sack(s) after a step-up in 3309 step-ups, 138 on the horizon and 0 on the clock
+  - the literal count, by route: J12 set 2 gen: 68 sack(s) after a step-up in 952 step-ups, 68 on the horizon and 0 on the clock
+  - the literal count, by route: J13 set 1 flat: 150 sack(s) after a step-up in 4024 step-ups, 150 on the horizon and 0 on the clock
+  - the literal count, by route: J13 set 1 gen: 42 sack(s) after a step-up in 1731 step-ups, 42 on the horizon and 0 on the clock
+  - the literal count, by route: J13 set 2 flat: 171 sack(s) after a step-up in 4078 step-ups, 171 on the horizon and 0 on the clock
+  - the literal count, by route: J13 set 2 gen: 47 sack(s) after a step-up in 1675 step-ups, 47 on the horizon and 0 on the clock
+  - the literal count, by route: J14 set 1 flat: 282 sack(s) after a step-up in 1832 step-ups, 282 on the horizon and 0 on the clock
+  - the literal count, by route: J14 set 1 gen: 99 sack(s) after a step-up in 700 step-ups, 99 on the horizon and 0 on the clock
+  - the literal count, by route: J14 set 2 flat: 286 sack(s) after a step-up in 1894 step-ups, 286 on the horizon and 0 on the clock
+  - the literal count, by route: J14 set 2 gen: 86 sack(s) after a step-up in 606 step-ups, 86 on the horizon and 0 on the clock
+  - the literal count, by route: J15 set 1 flat: 177 sack(s) after a step-up in 2949 step-ups, 177 on the horizon and 0 on the clock
+  - the literal count, by route: J15 set 1 gen: 65 sack(s) after a step-up in 946 step-ups, 64 on the horizon and 1 on the clock
+  - the literal count, by route: J15 set 2 flat: 180 sack(s) after a step-up in 3017 step-ups, 180 on the horizon and 0 on the clock
+  - the literal count, by route: J15 set 2 gen: 67 sack(s) after a step-up in 835 step-ups, 67 on the horizon and 0 on the clock
+  - the literal count, by route: J16 set 1 flat: 185 sack(s) after a step-up in 2987 step-ups, 185 on the horizon and 0 on the clock
+  - the literal count, by route: J16 set 1 gen: 61 sack(s) after a step-up in 932 step-ups, 60 on the horizon and 1 on the clock
+  - the literal count, by route: J16 set 2 flat: 190 sack(s) after a step-up in 3043 step-ups, 190 on the horizon and 0 on the clock
+  - the literal count, by route: J16 set 2 gen: 61 sack(s) after a step-up in 810 step-ups, 61 on the horizon and 0 on the clock
+  - the literal count, by route: J17 set 1 flat: 178 sack(s) after a step-up in 2940 step-ups, 178 on the horizon and 0 on the clock
+  - the literal count, by route: J17 set 1 gen: 58 sack(s) after a step-up in 932 step-ups, 57 on the horizon and 1 on the clock
+  - the literal count, by route: J17 set 2 flat: 181 sack(s) after a step-up in 3019 step-ups, 181 on the horizon and 0 on the clock
+  - the literal count, by route: J17 set 2 gen: 62 sack(s) after a step-up in 801 step-ups, 62 on the horizon and 0 on the clock
+  - the literal count, by route: J18 set 1 flat: 176 sack(s) after a step-up in 2987 step-ups, 176 on the horizon and 0 on the clock
+  - the literal count, by route: J18 set 1 gen: 58 sack(s) after a step-up in 930 step-ups, 57 on the horizon and 1 on the clock
+  - the literal count, by route: J18 set 2 flat: 186 sack(s) after a step-up in 3051 step-ups, 186 on the horizon and 0 on the clock
+  - the literal count, by route: J18 set 2 gen: 68 sack(s) after a step-up in 823 step-ups, 68 on the horizon and 0 on the clock
+  - the literal count, by route: J19 set 1 flat: 180 sack(s) after a step-up in 2925 step-ups, 180 on the horizon and 0 on the clock
+  - the literal count, by route: J19 set 1 gen: 55 sack(s) after a step-up in 887 step-ups, 55 on the horizon and 0 on the clock
+  - the literal count, by route: J19 set 2 flat: 178 sack(s) after a step-up in 2936 step-ups, 178 on the horizon and 0 on the clock
+  - the literal count, by route: J19 set 2 gen: 64 sack(s) after a step-up in 742 step-ups, 64 on the horizon and 0 on the clock
+  - the literal count, by route: J20 set 1 flat: 175 sack(s) after a step-up in 3177 step-ups, 175 on the horizon and 0 on the clock
+  - the literal count, by route: J20 set 1 gen: 57 sack(s) after a step-up in 995 step-ups, 57 on the horizon and 0 on the clock
+  - the literal count, by route: J20 set 2 flat: 152 sack(s) after a step-up in 3272 step-ups, 152 on the horizon and 0 on the clock
+  - the literal count, by route: J20 set 2 gen: 50 sack(s) after a step-up in 805 step-ups, 50 on the horizon and 0 on the clock
+  - the literal count, by route: J21 set 1 flat: 181 sack(s) after a step-up in 3024 step-ups, 181 on the horizon and 0 on the clock
+  - the literal count, by route: J21 set 1 gen: 52 sack(s) after a step-up in 948 step-ups, 52 on the horizon and 0 on the clock
+  - the literal count, by route: J21 set 2 flat: 175 sack(s) after a step-up in 3023 step-ups, 175 on the horizon and 0 on the clock
+  - the literal count, by route: J21 set 2 gen: 65 sack(s) after a step-up in 848 step-ups, 65 on the horizon and 0 on the clock
+  - the literal count, by route: J22 set 1 flat: 306 sack(s) after a step-up in 2631 step-ups, 306 on the horizon and 0 on the clock
+  - the literal count, by route: J22 set 1 gen: 84 sack(s) after a step-up in 781 step-ups, 84 on the horizon and 0 on the clock
+  - the literal count, by route: J22 set 2 flat: 338 sack(s) after a step-up in 2708 step-ups, 338 on the horizon and 0 on the clock
+  - the literal count, by route: J22 set 2 gen: 67 sack(s) after a step-up in 667 step-ups, 67 on the horizon and 0 on the clock
+  - the literal count, by route: J23 set 1 flat: 175 sack(s) after a step-up in 2913 step-ups, 175 on the horizon and 0 on the clock
+  - the literal count, by route: J23 set 1 gen: 49 sack(s) after a step-up in 915 step-ups, 48 on the horizon and 1 on the clock
+  - the literal count, by route: J23 set 2 flat: 182 sack(s) after a step-up in 2996 step-ups, 182 on the horizon and 0 on the clock
+  - the literal count, by route: J23 set 2 gen: 63 sack(s) after a step-up in 792 step-ups, 63 on the horizon and 0 on the clock
+  - the literal count, by route: J24 set 1 flat: 184 sack(s) after a step-up in 2966 step-ups, 184 on the horizon and 0 on the clock
+  - the literal count, by route: J24 set 1 gen: 65 sack(s) after a step-up in 914 step-ups, 64 on the horizon and 1 on the clock
+  - the literal count, by route: J24 set 2 flat: 193 sack(s) after a step-up in 3110 step-ups, 193 on the horizon and 0 on the clock
+  - the literal count, by route: J24 set 2 gen: 65 sack(s) after a step-up in 813 step-ups, 65 on the horizon and 0 on the clock
+  - the literal count, by route: J25 set 1 flat: 185 sack(s) after a step-up in 2986 step-ups, 185 on the horizon and 0 on the clock
+  - the literal count, by route: J25 set 1 gen: 68 sack(s) after a step-up in 890 step-ups, 67 on the horizon and 1 on the clock
+  - the literal count, by route: J25 set 2 flat: 192 sack(s) after a step-up in 3020 step-ups, 192 on the horizon and 0 on the clock
+  - the literal count, by route: J25 set 2 gen: 66 sack(s) after a step-up in 797 step-ups, 66 on the horizon and 0 on the clock
+  - the literal count, by route: J26 set 1 flat: 65 sack(s) after a step-up in 2898 step-ups, 65 on the horizon and 0 on the clock
+  - the literal count, by route: J26 set 1 gen: 39 sack(s) after a step-up in 958 step-ups, 39 on the horizon and 0 on the clock
+  - the literal count, by route: J26 set 2 flat: 81 sack(s) after a step-up in 3055 step-ups, 81 on the horizon and 0 on the clock
+  - the literal count, by route: J26 set 2 gen: 38 sack(s) after a step-up in 817 step-ups, 38 on the horizon and 0 on the clock
+  - the literal count, by route: J27 set 1 flat: 210 sack(s) after a step-up in 3066 step-ups, 210 on the horizon and 0 on the clock
+  - the literal count, by route: J27 set 1 gen: 56 sack(s) after a step-up in 938 step-ups, 56 on the horizon and 0 on the clock
+  - the literal count, by route: J27 set 2 flat: 194 sack(s) after a step-up in 3138 step-ups, 194 on the horizon and 0 on the clock
+  - the literal count, by route: J27 set 2 gen: 70 sack(s) after a step-up in 830 step-ups, 70 on the horizon and 0 on the clock
+  - the literal count, by route: JF4 set 1 flat: 157 sack(s) after a step-up in 2987 step-ups, 157 on the horizon and 0 on the clock
+  - the literal count, by route: JF4 set 1 gen: 47 sack(s) after a step-up in 929 step-ups, 47 on the horizon and 0 on the clock
+  - the literal count, by route: JF4 set 2 flat: 164 sack(s) after a step-up in 3006 step-ups, 164 on the horizon and 0 on the clock
+  - the literal count, by route: JF4 set 2 gen: 59 sack(s) after a step-up in 755 step-ups, 59 on the horizon and 0 on the clock
+  - the literal count, by route: JF5 set 1 flat: 183 sack(s) after a step-up in 2972 step-ups, 183 on the horizon and 0 on the clock
+  - the literal count, by route: JF5 set 1 gen: 66 sack(s) after a step-up in 946 step-ups, 66 on the horizon and 0 on the clock
+  - the literal count, by route: JF5 set 2 flat: 177 sack(s) after a step-up in 3023 step-ups, 177 on the horizon and 0 on the clock
+  - the literal count, by route: JF5 set 2 gen: 63 sack(s) after a step-up in 806 step-ups, 63 on the horizon and 0 on the clock
+  - the literal count, by route: JF6 set 1 flat: 189 sack(s) after a step-up in 2990 step-ups, 189 on the horizon and 0 on the clock
+  - the literal count, by route: JF6 set 1 gen: 67 sack(s) after a step-up in 891 step-ups, 67 on the horizon and 0 on the clock
+  - the literal count, by route: JF6 set 2 flat: 198 sack(s) after a step-up in 3104 step-ups, 198 on the horizon and 0 on the clock
+  - the literal count, by route: JF6 set 2 gen: 70 sack(s) after a step-up in 811 step-ups, 70 on the horizon and 0 on the clock
+  - the literal count, by route: JF7 set 1 flat: 65 sack(s) after a step-up in 2964 step-ups, 65 on the horizon and 0 on the clock
+  - the literal count, by route: JF7 set 1 gen: 28 sack(s) after a step-up in 938 step-ups, 28 on the horizon and 0 on the clock
+  - the literal count, by route: JF7 set 2 flat: 84 sack(s) after a step-up in 3039 step-ups, 84 on the horizon and 0 on the clock
+  - the literal count, by route: JF7 set 2 gen: 34 sack(s) after a step-up in 811 step-ups, 34 on the horizon and 0 on the clock
+  - the literal count, by route: JF8 set 1 flat: 170 sack(s) after a step-up in 2943 step-ups, 170 on the horizon and 0 on the clock
+  - the literal count, by route: JF8 set 1 gen: 50 sack(s) after a step-up in 926 step-ups, 50 on the horizon and 0 on the clock
+  - the literal count, by route: JF8 set 2 flat: 175 sack(s) after a step-up in 3057 step-ups, 175 on the horizon and 0 on the clock
+  - the literal count, by route: JF8 set 2 gen: 64 sack(s) after a step-up in 795 step-ups, 64 on the horizon and 0 on the clock
+  - the literal count, by route: JF9 set 1 flat: 173 sack(s) after a step-up in 2959 step-ups, 173 on the horizon and 0 on the clock
+  - the literal count, by route: JF9 set 1 gen: 50 sack(s) after a step-up in 929 step-ups, 50 on the horizon and 0 on the clock
+  - the literal count, by route: JF9 set 2 flat: 176 sack(s) after a step-up in 3051 step-ups, 176 on the horizon and 0 on the clock
+  - the literal count, by route: JF9 set 2 gen: 64 sack(s) after a step-up in 795 step-ups, 64 on the horizon and 0 on the clock
+  - new count beside (pressured per 100 dropbacks) H0 (H0W): flat set 1 17.40, flat set 2 17.38, gen set 1 19.44, gen set 2 19.37
+  - new count beside (pressured per 100 dropbacks) J0 (J0W): flat set 1 22.62, flat set 2 22.65, gen set 1 23.84, gen set 2 23.81
+  - new count beside (pressured per 100 dropbacks) J0M (J0MW): flat set 1 22.60, flat set 2 22.67, gen set 1 23.90, gen set 2 23.82
+  - new count beside (pressured per 100 dropbacks) JF (JFW): flat set 1 22.45, flat set 2 22.45, gen set 1 23.20, gen set 2 23.63
+  - new count beside (pressured per 100 dropbacks) J2 (J2W): flat set 1 24.61, flat set 2 24.75, gen set 1 25.28, gen set 2 25.10
+  - new count beside (pressured per 100 dropbacks) J2RW (J2RW): flat set 1 18.19, flat set 2 18.26, gen set 1 20.36, gen set 2 20.17
+  - new count beside (pressured per 100 dropbacks) J10 (J10W): flat set 1 20.05, flat set 2 20.19, gen set 1 22.69, gen set 2 22.87
+  - new count beside (pressured per 100 dropbacks) J11 (J11W): flat set 1 22.58, flat set 2 22.50, gen set 1 23.92, gen set 2 24.32
+  - new count beside (pressured per 100 dropbacks) J12 (J12W): flat set 1 22.61, flat set 2 22.49, gen set 1 23.57, gen set 2 23.71
+  - new count beside (pressured per 100 dropbacks) J13 (J13W): flat set 1 18.88, flat set 2 18.92, gen set 1 17.13, gen set 2 17.31
+  - new count beside (pressured per 100 dropbacks) J14 (J14W): flat set 1 28.81, flat set 2 29.18, gen set 1 25.69, gen set 2 25.07
+  - new count beside (pressured per 100 dropbacks) J15 (J15W): flat set 1 22.59, flat set 2 22.68, gen set 1 23.79, gen set 2 23.81
+  - new count beside (pressured per 100 dropbacks) J16 (J16W): flat set 1 22.57, flat set 2 22.72, gen set 1 23.78, gen set 2 23.94
+  - new count beside (pressured per 100 dropbacks) J17 (J17W): flat set 1 22.58, flat set 2 22.68, gen set 1 23.83, gen set 2 23.93
+  - new count beside (pressured per 100 dropbacks) J18 (J18W): flat set 1 22.57, flat set 2 22.68, gen set 1 23.72, gen set 2 23.96
+  - new count beside (pressured per 100 dropbacks) J19 (J19W): flat set 1 22.64, flat set 2 22.42, gen set 1 23.68, gen set 2 24.04
+  - new count beside (pressured per 100 dropbacks) J20 (J20W): flat set 1 22.57, flat set 2 22.98, gen set 1 23.59, gen set 2 23.95
+  - new count beside (pressured per 100 dropbacks) J21 (J21W): flat set 1 22.12, flat set 2 22.29, gen set 1 23.49, gen set 2 23.74
+  - new count beside (pressured per 100 dropbacks) J22 (J22W): flat set 1 23.37, flat set 2 23.89, gen set 1 24.89, gen set 2 25.30
+  - new count beside (pressured per 100 dropbacks) J23 (J23W): flat set 1 22.49, flat set 2 22.55, gen set 1 23.86, gen set 2 23.82
+  - new count beside (pressured per 100 dropbacks) J24 (J24W): flat set 1 22.93, flat set 2 22.94, gen set 1 23.89, gen set 2 24.04
+  - new count beside (pressured per 100 dropbacks) J25 (J25W): flat set 1 22.63, flat set 2 22.80, gen set 1 23.95, gen set 2 23.90
+  - new count beside (pressured per 100 dropbacks) J26 (J26W): flat set 1 22.04, flat set 2 22.18, gen set 1 23.45, gen set 2 23.53
+  - new count beside (pressured per 100 dropbacks) J27 (J27W): flat set 1 22.85, flat set 2 22.69, gen set 1 24.06, gen set 2 23.83
+  - new count beside (pressured per 100 dropbacks) JF4 (JF4W): flat set 1 22.53, flat set 2 22.48, gen set 1 23.37, gen set 2 24.01
+  - new count beside (pressured per 100 dropbacks) JF5 (JF5W): flat set 1 22.52, flat set 2 22.53, gen set 1 23.67, gen set 2 23.67
+  - new count beside (pressured per 100 dropbacks) JF6 (JF6W): flat set 1 22.46, flat set 2 22.67, gen set 1 23.61, gen set 2 23.66
+  - new count beside (pressured per 100 dropbacks) JF7 (JF7W): flat set 1 21.90, flat set 2 22.07, gen set 1 23.02, gen set 2 23.35
+  - new count beside (pressured per 100 dropbacks) JF8 (JF8W): flat set 1 22.45, flat set 2 22.45, gen set 1 23.21, gen set 2 23.63
+  - new count beside (pressured per 100 dropbacks) JF9 (JF9W): flat set 1 22.45, flat set 2 22.45, gen set 1 23.20, gen set 2 23.63
+- **s7.alarmMix** (structural; J0, J0M, JF, J2, J2RW, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J21, J22, J23, J24, J25, J26, J27, JF4, JF5, JF6, JF7, JF8, JF9; filed Reported: the alarm mix (M4); no band is filed.): **PASS**
+  - J0 gen set 1: 107384 alarm(s), 4335 fired, 2121 folded into must act's tick (D36)
+  - J0M gen set 1: 107171 alarm(s), 4210 fired, 2095 folded into must act's tick (D36)
+  - JF gen set 1: 107260 alarm(s), 4180 fired, 2242 folded into must act's tick (D36)
+  - J2 gen set 1: 19493 alarm(s), 7514 fired, 929 folded into must act's tick (D36)
+  - J2RW gen set 1: 13852 alarm(s), 2706 fired, 906 folded into must act's tick (D36)
+  - J10 gen set 1: 18895 alarm(s), 5438 fired, 1033 folded into must act's tick (D36)
+  - J11 gen set 1: 105275 alarm(s), 4370 fired, 2045 folded into must act's tick (D36)
+  - J12 gen set 1: 112248 alarm(s), 4339 fired, 2338 folded into must act's tick (D36)
+  - J13 gen set 1: 106922 alarm(s), 4265 fired, 1154 folded into must act's tick (D36)
+  - J14 gen set 1: 108831 alarm(s), 4336 fired, 2602 folded into must act's tick (D36)
+  - J15 gen set 1: 107223 alarm(s), 4332 fired, 2101 folded into must act's tick (D36)
+  - J16 gen set 1: 107136 alarm(s), 4302 fired, 2128 folded into must act's tick (D36)
+  - J17 gen set 1: 107388 alarm(s), 4322 fired, 2129 folded into must act's tick (D36)
+  - J18 gen set 1: 107331 alarm(s), 4310 fired, 2126 folded into must act's tick (D36)
+  - J19 gen set 1: 107313 alarm(s), 4347 fired, 2088 folded into must act's tick (D36)
+  - J20 gen set 1: 107616 alarm(s), 4290 fired, 2066 folded into must act's tick (D36)
+  - J21 gen set 1: 107636 alarm(s), 4313 fired, 2072 folded into must act's tick (D36)
+  - J22 gen set 1: 102516 alarm(s), 4108 fired, 1915 folded into must act's tick (D36)
+  - J23 gen set 1: 107265 alarm(s), 4372 fired, 2042 folded into must act's tick (D36)
+  - J24 gen set 1: 113741 alarm(s), 4437 fired, 2225 folded into must act's tick (D36)
+  - J25 gen set 1: 107299 alarm(s), 4335 fired, 2112 folded into must act's tick (D36)
+  - J26 gen set 1: 107524 alarm(s), 4394 fired, 2009 folded into must act's tick (D36)
+  - J27 gen set 1: 107744 alarm(s), 4405 fired, 2143 folded into must act's tick (D36)
+  - JF4 gen set 1: 101063 alarm(s), 4062 fired, 2329 folded into must act's tick (D36)
+  - JF5 gen set 1: 110676 alarm(s), 4314 fired, 2222 folded into must act's tick (D36)
+  - JF6 gen set 1: 106624 alarm(s), 4204 fired, 2254 folded into must act's tick (D36)
+  - JF7 gen set 1: 106608 alarm(s), 4272 fired, 2086 folded into must act's tick (D36)
+  - JF8 gen set 1: 107268 alarm(s), 4171 fired, 2243 folded into must act's tick (D36)
+  - JF9 gen set 1: 107260 alarm(s), 4180 fired, 2242 folded into must act's tick (D36)
+  - new count beside (pressured per 100 dropbacks) J0 (J0W): flat set 1 22.62, flat set 2 22.65, gen set 1 23.84, gen set 2 23.81
+  - new count beside (pressured per 100 dropbacks) J0M (J0MW): flat set 1 22.60, flat set 2 22.67, gen set 1 23.90, gen set 2 23.82
+  - new count beside (pressured per 100 dropbacks) JF (JFW): flat set 1 22.45, flat set 2 22.45, gen set 1 23.20, gen set 2 23.63
+  - new count beside (pressured per 100 dropbacks) J2 (J2W): flat set 1 24.61, flat set 2 24.75, gen set 1 25.28, gen set 2 25.10
+  - new count beside (pressured per 100 dropbacks) J2RW (J2RW): flat set 1 18.19, flat set 2 18.26, gen set 1 20.36, gen set 2 20.17
+  - new count beside (pressured per 100 dropbacks) J10 (J10W): flat set 1 20.05, flat set 2 20.19, gen set 1 22.69, gen set 2 22.87
+  - new count beside (pressured per 100 dropbacks) J11 (J11W): flat set 1 22.58, flat set 2 22.50, gen set 1 23.92, gen set 2 24.32
+  - new count beside (pressured per 100 dropbacks) J12 (J12W): flat set 1 22.61, flat set 2 22.49, gen set 1 23.57, gen set 2 23.71
+  - new count beside (pressured per 100 dropbacks) J13 (J13W): flat set 1 18.88, flat set 2 18.92, gen set 1 17.13, gen set 2 17.31
+  - new count beside (pressured per 100 dropbacks) J14 (J14W): flat set 1 28.81, flat set 2 29.18, gen set 1 25.69, gen set 2 25.07
+  - new count beside (pressured per 100 dropbacks) J15 (J15W): flat set 1 22.59, flat set 2 22.68, gen set 1 23.79, gen set 2 23.81
+  - new count beside (pressured per 100 dropbacks) J16 (J16W): flat set 1 22.57, flat set 2 22.72, gen set 1 23.78, gen set 2 23.94
+  - new count beside (pressured per 100 dropbacks) J17 (J17W): flat set 1 22.58, flat set 2 22.68, gen set 1 23.83, gen set 2 23.93
+  - new count beside (pressured per 100 dropbacks) J18 (J18W): flat set 1 22.57, flat set 2 22.68, gen set 1 23.72, gen set 2 23.96
+  - new count beside (pressured per 100 dropbacks) J19 (J19W): flat set 1 22.64, flat set 2 22.42, gen set 1 23.68, gen set 2 24.04
+  - new count beside (pressured per 100 dropbacks) J20 (J20W): flat set 1 22.57, flat set 2 22.98, gen set 1 23.59, gen set 2 23.95
+  - new count beside (pressured per 100 dropbacks) J21 (J21W): flat set 1 22.12, flat set 2 22.29, gen set 1 23.49, gen set 2 23.74
+  - new count beside (pressured per 100 dropbacks) J22 (J22W): flat set 1 23.37, flat set 2 23.89, gen set 1 24.89, gen set 2 25.30
+  - new count beside (pressured per 100 dropbacks) J23 (J23W): flat set 1 22.49, flat set 2 22.55, gen set 1 23.86, gen set 2 23.82
+  - new count beside (pressured per 100 dropbacks) J24 (J24W): flat set 1 22.93, flat set 2 22.94, gen set 1 23.89, gen set 2 24.04
+  - new count beside (pressured per 100 dropbacks) J25 (J25W): flat set 1 22.63, flat set 2 22.80, gen set 1 23.95, gen set 2 23.90
+  - new count beside (pressured per 100 dropbacks) J26 (J26W): flat set 1 22.04, flat set 2 22.18, gen set 1 23.45, gen set 2 23.53
+  - new count beside (pressured per 100 dropbacks) J27 (J27W): flat set 1 22.85, flat set 2 22.69, gen set 1 24.06, gen set 2 23.83
+  - new count beside (pressured per 100 dropbacks) JF4 (JF4W): flat set 1 22.53, flat set 2 22.48, gen set 1 23.37, gen set 2 24.01
+  - new count beside (pressured per 100 dropbacks) JF5 (JF5W): flat set 1 22.52, flat set 2 22.53, gen set 1 23.67, gen set 2 23.67
+  - new count beside (pressured per 100 dropbacks) JF6 (JF6W): flat set 1 22.46, flat set 2 22.67, gen set 1 23.61, gen set 2 23.66
+  - new count beside (pressured per 100 dropbacks) JF7 (JF7W): flat set 1 21.90, flat set 2 22.07, gen set 1 23.02, gen set 2 23.35
+  - new count beside (pressured per 100 dropbacks) JF8 (JF8W): flat set 1 22.45, flat set 2 22.45, gen set 1 23.21, gen set 2 23.63
+  - new count beside (pressured per 100 dropbacks) JF9 (JF9W): flat set 1 22.45, flat set 2 22.45, gen set 1 23.20, gen set 2 23.63
+- **s7.contactBranches** (structural; J0, J0M, JF, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J21, J22, J23, J24, J25, J26, J27, JF4, JF5, JF6, JF7, JF8, JF9; filed Reported: the contact branches (M6); no band is filed.): **PASS**
+  - J0 gen set 1: 371 :contact pick(s), {"FIGHT":126,"SIDESTEP":104,"THROWAWAY":141}
+  - J0M gen set 1: 374 :contact pick(s), {"FIGHT":130,"SIDESTEP":91,"THROWAWAY":153}
+  - JF gen set 1: 378 :contact pick(s), {"FIGHT":123,"SIDESTEP":104,"THROWAWAY":151}
+  - J10 gen set 1: 746 :contact pick(s), {"FIGHT":334,"SIDESTEP":133,"THROWAWAY":279}
+  - J11 gen set 1: 380 :contact pick(s), {"FIGHT":148,"SIDESTEP":96,"THROWAWAY":136}
+  - J12 gen set 1: 309 :contact pick(s), {"FIGHT":85,"SIDESTEP":103,"THROWAWAY":121}
+  - J13 gen set 1: 295 :contact pick(s), {"FIGHT":114,"SIDESTEP":95,"THROWAWAY":86}
+  - J14 gen set 1: 552 :contact pick(s), {"FIGHT":181,"SIDESTEP":143,"THROWAWAY":228}
+  - J15 gen set 1: 366 :contact pick(s), {"FIGHT":122,"SIDESTEP":104,"THROWAWAY":140}
+  - J16 gen set 1: 384 :contact pick(s), {"FIGHT":178,"SIDESTEP":69,"THROWAWAY":137}
+  - J17 gen set 1: 368 :contact pick(s), {"FIGHT":120,"SIDESTEP":103,"THROWAWAY":145}
+  - J18 gen set 1: 387 :contact pick(s), {"FIGHT":197,"SIDESTEP":66,"THROWAWAY":124}
+  - J19 gen set 1: 398 :contact pick(s), {"FIGHT":141,"SIDESTEP":111,"THROWAWAY":146}
+  - J20 gen set 1: 368 :contact pick(s), {"FIGHT":115,"SIDESTEP":110,"THROWAWAY":143}
+  - J21 gen set 1: 381 :contact pick(s), {"FIGHT":129,"SIDESTEP":106,"THROWAWAY":146}
+  - J22 gen set 1: 267 :contact pick(s), {"FIGHT":86,"SIDESTEP":61,"THROWAWAY":120}
+  - J23 gen set 1: 368 :contact pick(s), {"FIGHT":122,"SIDESTEP":109,"THROWAWAY":137}
+  - J24 gen set 1: 412 :contact pick(s), {"FIGHT":133,"SIDESTEP":124,"THROWAWAY":155}
+  - J25 gen set 1: 437 :contact pick(s), {"FIGHT":146,"SIDESTEP":151,"THROWAWAY":140}
+  - J26 gen set 1: 291 :contact pick(s), {"FIGHT":103,"SIDESTEP":70,"THROWAWAY":118}
+  - J27 gen set 1: 381 :contact pick(s), {"FIGHT":128,"SIDESTEP":101,"THROWAWAY":152}
+  - JF4 gen set 1: 424 :contact pick(s), {"FIGHT":162,"SIDESTEP":104,"THROWAWAY":158}
+  - JF5 gen set 1: 404 :contact pick(s), {"FIGHT":135,"SIDESTEP":107,"THROWAWAY":162}
+  - JF6 gen set 1: 450 :contact pick(s), {"FIGHT":147,"SIDESTEP":152,"THROWAWAY":151}
+  - JF7 gen set 1: 321 :contact pick(s), {"FIGHT":120,"SIDESTEP":69,"THROWAWAY":132}
+  - JF8 gen set 1: 377 :contact pick(s), {"FIGHT":123,"SIDESTEP":103,"THROWAWAY":151}
+  - JF9 gen set 1: 378 :contact pick(s), {"FIGHT":123,"SIDESTEP":104,"THROWAWAY":151}
+  - new count beside (pressured per 100 dropbacks) J0 (J0W): flat set 1 22.62, flat set 2 22.65, gen set 1 23.84, gen set 2 23.81
+  - new count beside (pressured per 100 dropbacks) J0M (J0MW): flat set 1 22.60, flat set 2 22.67, gen set 1 23.90, gen set 2 23.82
+  - new count beside (pressured per 100 dropbacks) JF (JFW): flat set 1 22.45, flat set 2 22.45, gen set 1 23.20, gen set 2 23.63
+  - new count beside (pressured per 100 dropbacks) J10 (J10W): flat set 1 20.05, flat set 2 20.19, gen set 1 22.69, gen set 2 22.87
+  - new count beside (pressured per 100 dropbacks) J11 (J11W): flat set 1 22.58, flat set 2 22.50, gen set 1 23.92, gen set 2 24.32
+  - new count beside (pressured per 100 dropbacks) J12 (J12W): flat set 1 22.61, flat set 2 22.49, gen set 1 23.57, gen set 2 23.71
+  - new count beside (pressured per 100 dropbacks) J13 (J13W): flat set 1 18.88, flat set 2 18.92, gen set 1 17.13, gen set 2 17.31
+  - new count beside (pressured per 100 dropbacks) J14 (J14W): flat set 1 28.81, flat set 2 29.18, gen set 1 25.69, gen set 2 25.07
+  - new count beside (pressured per 100 dropbacks) J15 (J15W): flat set 1 22.59, flat set 2 22.68, gen set 1 23.79, gen set 2 23.81
+  - new count beside (pressured per 100 dropbacks) J16 (J16W): flat set 1 22.57, flat set 2 22.72, gen set 1 23.78, gen set 2 23.94
+  - new count beside (pressured per 100 dropbacks) J17 (J17W): flat set 1 22.58, flat set 2 22.68, gen set 1 23.83, gen set 2 23.93
+  - new count beside (pressured per 100 dropbacks) J18 (J18W): flat set 1 22.57, flat set 2 22.68, gen set 1 23.72, gen set 2 23.96
+  - new count beside (pressured per 100 dropbacks) J19 (J19W): flat set 1 22.64, flat set 2 22.42, gen set 1 23.68, gen set 2 24.04
+  - new count beside (pressured per 100 dropbacks) J20 (J20W): flat set 1 22.57, flat set 2 22.98, gen set 1 23.59, gen set 2 23.95
+  - new count beside (pressured per 100 dropbacks) J21 (J21W): flat set 1 22.12, flat set 2 22.29, gen set 1 23.49, gen set 2 23.74
+  - new count beside (pressured per 100 dropbacks) J22 (J22W): flat set 1 23.37, flat set 2 23.89, gen set 1 24.89, gen set 2 25.30
+  - new count beside (pressured per 100 dropbacks) J23 (J23W): flat set 1 22.49, flat set 2 22.55, gen set 1 23.86, gen set 2 23.82
+  - new count beside (pressured per 100 dropbacks) J24 (J24W): flat set 1 22.93, flat set 2 22.94, gen set 1 23.89, gen set 2 24.04
+  - new count beside (pressured per 100 dropbacks) J25 (J25W): flat set 1 22.63, flat set 2 22.80, gen set 1 23.95, gen set 2 23.90
+  - new count beside (pressured per 100 dropbacks) J26 (J26W): flat set 1 22.04, flat set 2 22.18, gen set 1 23.45, gen set 2 23.53
+  - new count beside (pressured per 100 dropbacks) J27 (J27W): flat set 1 22.85, flat set 2 22.69, gen set 1 24.06, gen set 2 23.83
+  - new count beside (pressured per 100 dropbacks) JF4 (JF4W): flat set 1 22.53, flat set 2 22.48, gen set 1 23.37, gen set 2 24.01
+  - new count beside (pressured per 100 dropbacks) JF5 (JF5W): flat set 1 22.52, flat set 2 22.53, gen set 1 23.67, gen set 2 23.67
+  - new count beside (pressured per 100 dropbacks) JF6 (JF6W): flat set 1 22.46, flat set 2 22.67, gen set 1 23.61, gen set 2 23.66
+  - new count beside (pressured per 100 dropbacks) JF7 (JF7W): flat set 1 21.90, flat set 2 22.07, gen set 1 23.02, gen set 2 23.35
+  - new count beside (pressured per 100 dropbacks) JF8 (JF8W): flat set 1 22.45, flat set 2 22.45, gen set 1 23.21, gen set 2 23.63
+  - new count beside (pressured per 100 dropbacks) JF9 (JF9W): flat set 1 22.45, flat set 2 22.45, gen set 1 23.20, gen set 2 23.63
+- **s7.x3** (structural; J0; filed Falsified if the X3 permutation guard fails.): **PASS**
+  - flat set 1 PASS: X3 (s7.x3, J0): PASS; 496 game(s), 54020 play(s), 391311 look(s), 391311 scheduled; permuted calls: another concept 54020, another part only 0, made up 0; permuted disguises: another disguise row 54020, another part only 0, made up 0
+  - gen set 1 PASS: X3 (s7.x3, J0): PASS; 272 game(s), 29193 play(s), 214899 look(s), 214899 scheduled; permuted calls: another concept 29193, another part only 0, made up 0; permuted disguises: another disguise row 29193, another part only 0, made up 0
+  - flat set 2 PASS: X3 (s7.x3, J0): PASS; 496 game(s), 54404 play(s), 395229 look(s), 395229 scheduled; permuted calls: another concept 54404, another part only 0, made up 0; permuted disguises: another disguise row 54404, another part only 0, made up 0
+  - gen set 2 PASS: X3 (s7.x3, J0): PASS; 272 game(s), 29038 play(s), 215122 look(s), 215122 scheduled; permuted calls: another concept 29038, another part only 0, made up 0; permuted disguises: another disguise row 29038, another part only 0, made up 0
+  - new count beside (pressured per 100 dropbacks) J0 (J0W): flat set 1 22.62, flat set 2 22.65, gen set 1 23.84, gen set 2 23.81
+- **s7.mirror** (structural; J0, J0M; filed Structural: the mirror guard M5 on the slide direction and the slide-sooner rule.): **PASS**
+  - M5-P (AM-17: paired by game, the two seed sets pooled, a cell within noise at |z| at most 2.491)
+  - flat slides by side (beside, never graded): set1 unmirrored LEFT 259 RIGHT 323; set1 mirrored LEFT 345 RIGHT 267; set2 unmirrored LEFT 244 RIGHT 354; set2 mirrored LEFT 343 RIGHT 258; parity ties {"set1/unmirrored":{"slides":582,"cleanSlides":0,"parityTies":{}},"set1/mirrored":{"slides":612,"cleanSlides":0,"parityTies":{}},"set2/unmirrored":{"slides":598,"cleanSlides":0,"parityTies":{}},"set2/mirrored":{"slides":601,"cleanSlides":0,"parityTies":{}}}
+  - flat slide_direction_share: within noise, pooled difference 0.0054 (SE 0.0150, z 0.36), cut 2.491
+  - flat slide_sooner_rate: within noise, pooled difference 0.0090 (SE 0.0049, z 1.82), cut 2.491
+  - gen slides by side (beside, never graded): set1 unmirrored LEFT 139 RIGHT 181; set1 mirrored LEFT 168 RIGHT 136; set2 unmirrored LEFT 126 RIGHT 180; set2 mirrored LEFT 194 RIGHT 124; parity ties {"set1/unmirrored":{"slides":320,"cleanSlides":0,"parityTies":{}},"set1/mirrored":{"slides":304,"cleanSlides":0,"parityTies":{}},"set2/unmirrored":{"slides":306,"cleanSlides":0,"parityTies":{}},"set2/mirrored":{"slides":318,"cleanSlides":0,"parityTies":{}}}
+  - gen slide_direction_share: within noise, pooled difference -0.0052 (SE 0.0217, z -0.24), cut 2.491
+  - gen slide_sooner_rate: within noise, pooled difference -0.0013 (SE 0.0076, z -0.17), cut 2.491
+  - new count beside (pressured per 100 dropbacks) J0 (J0W): flat set 1 22.62, flat set 2 22.65, gen set 1 23.84, gen set 2 23.81
+  - new count beside (pressured per 100 dropbacks) J0M (J0MW): flat set 1 22.60, flat set 2 22.67, gen set 1 23.90, gen set 2 23.82
+- **s7.informationArms** (structural; J8, J9, J10; filed The literal 'no choice' and the registered-only read penalty run as information arms.): **NOT PLAYED**
+  - not played: J8, J9
+  - new count beside (pressured per 100 dropbacks) J10 (J10W): flat set 1 20.05, flat set 2 20.19, gen set 1 22.69, gen set 2 22.87
+- **s7.bench.gap** (graded; JB0, JBH; filed at most 2): **NOT PLAYED**
+  - not played: JB0, JBH
+- **s7.bench.interior** (graded; JBP; filed at least 40): **NOT PLAYED**
+  - not played: JBP
+- **s7.bench.edgeFree** (reported; JBP, JBPH; filed direction UP): **NOT PLAYED**
+  - not played: JBP, JBPH
+- **s7.intByClass** (structural; J0; filed reported): **REPORTED**. interceptions by class under guard.byClass (D28; AM-16)
+  - flat set 1 see the guard: J0's interceptions by throw class against H0's, REPORTED
+  - gen set 1 see the guard: J0's interceptions by throw class against H0's, REPORTED
+  - flat set 2 see the guard: J0's interceptions by throw class against H0's, REPORTED
+  - gen set 2 see the guard: J0's interceptions by throw class against H0's, REPORTED
+  - new count beside (pressured per 100 dropbacks) J0 (J0W): flat set 1 22.62, flat set 2 22.65, gen set 1 23.84, gen set 2 23.81
+- **guard.mix** (graded; J0, JF, H0; filed AM-19): **FAIL**. under AM-19, the S5 class view
+  - J0 against H0 flat PASS (Z -0.05)
+  - J0 against H0 gen BREACH (Z 2.11)
+  - JF against H0 flat BREACH (Z -0.29)
+  - JF against H0 gen BREACH (Z 2.33)
+  - new count beside (pressured per 100 dropbacks) J0 (J0W): flat set 1 22.62, flat set 2 22.65, gen set 1 23.84, gen set 2 23.81
+  - new count beside (pressured per 100 dropbacks) JF (JFW): flat set 1 22.45, flat set 2 22.45, gen set 1 23.20, gen set 2 23.63
+  - new count beside (pressured per 100 dropbacks) H0 (H0W): flat set 1 17.40, flat set 2 17.38, gen set 1 19.44, gen set 2 19.37
+- **guard.byClass** (graded; J0, JF, H0; filed AM-19): **FAIL**. under AM-19, the S5 class view
+  - J0 against H0 flat PASS (Z -0.05)
+  - J0 against H0 gen BREACH (Z 2.11)
+  - JF against H0 flat BREACH (Z -0.29)
+  - JF against H0 gen BREACH (Z 2.33)
+  - new count beside (pressured per 100 dropbacks) J0 (J0W): flat set 1 22.62, flat set 2 22.65, gen set 1 23.84, gen set 2 23.81
+  - new count beside (pressured per 100 dropbacks) JF (JFW): flat set 1 22.45, flat set 2 22.45, gen set 1 23.20, gen set 2 23.63
+  - new count beside (pressured per 100 dropbacks) H0 (H0W): flat set 1 17.40, flat set 2 17.38, gen set 1 19.44, gen set 2 19.37
+- **s7.falsifiers** (structural; J0; filed Withdrawn: 'sensing moves P2S without moving pressure'. Falsified also if pressure, sacks or hit-or-sack fall outside the bands above (s7.pressure, s7.sack, s7.hitOrSack).): **FAIL**. the ledger: a FAIL of any is step 7 falsified, a graded miss and never a fault
+  - s7.pressure: FAIL
+  - s7.sack: PASS
+  - s7.hitOrSack: PASS
+  - s7.ratingProbes: FAIL
+  - s7.patienceProbe.pressure: PASS
+  - s7.patienceProbe.p2s: PASS
+  - s7.stepUpSack: PASS
+  - s7.x3: PASS
+  - new count beside (pressured per 100 dropbacks) J0 (J0W): flat set 1 22.62, flat set 2 22.65, gen set 1 23.84, gen set 2 23.81
+
+## The probe readings AM-20 and AM-21 add
+
+- **J22/J21 sacks** (graded; J22, J21; filed J22 against J21 never raises sacks per dropback): **FAIL**
+  - flat set 1 3.41 (SE 0.14; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 1 2.24 (SE 0.17; independent-arm SE, conservative for arms on the same seeds)
+  - flat set 2 3.18 (SE 0.14; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 2 2.58 (SE 0.17; independent-arm SE, conservative for arms on the same seeds)
+  - graded by rule.answers.neverRises TWO_SE; point-estimate verdict beside: set 1 gen rises, set 2 gen rises; a true move of 0 fails about half the time on the point estimate (INFERRED)
+  - expected: rises (INFERRED) (AM-20 readings.expected, deciding nothing)
+  - new count beside (pressured per 100 dropbacks) J22 (J22W): flat set 1 23.37, flat set 2 23.89, gen set 1 24.89, gen set 2 25.30
+  - new count beside (pressured per 100 dropbacks) J21 (J21W): flat set 1 22.12, flat set 2 22.29, gen set 1 23.49, gen set 2 23.74
+- **J27/J23 sidestep** (graded; J27, J23; filed J27 against J23 lowers SIDESTEP's won share): **PASS**
+  - flat set 1 -6.79 (SE 1.85; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 1 -5.31 (SE 2.40; independent-arm SE, conservative for arms on the same seeds)
+  - flat set 2 -5.22 (SE 1.77; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 2 -3.32 (SE 2.34; independent-arm SE, conservative for arms on the same seeds)
+  - expected: falls (AM-20 readings.expected, deciding nothing)
+  - new count beside (pressured per 100 dropbacks) J27 (J27W): flat set 1 22.85, flat set 2 22.69, gen set 1 24.06, gen set 2 23.83
+  - new count beside (pressured per 100 dropbacks) J23 (J23W): flat set 1 22.49, flat set 2 22.55, gen set 1 23.86, gen set 2 23.82
+- **J24/J0 early** (graded; J24, J0; filed J24 against J0 raises the EARLY share): **PASS**
+  - flat set 1 0.06 (SE n/a; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 1 0.06 (SE n/a; independent-arm SE, conservative for arms on the same seeds)
+  - flat set 2 0.06 (SE n/a; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 2 0.06 (SE n/a; independent-arm SE, conservative for arms on the same seeds)
+  - expected: rises (AM-20 readings.expected, deciding nothing)
+  - new count beside (pressured per 100 dropbacks) J24 (J24W): flat set 1 22.93, flat set 2 22.94, gen set 1 23.89, gen set 2 24.04
+  - new count beside (pressured per 100 dropbacks) J0 (J0W): flat set 1 22.62, flat set 2 22.65, gen set 1 23.84, gen set 2 23.81
+- **J24/J0 sacks** (graded; J24, J0; filed J24 against J0 never raises sacks): **PASS**
+  - flat set 1 0.03 (SE 0.11; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 1 -0.01 (SE 0.14; independent-arm SE, conservative for arms on the same seeds)
+  - flat set 2 -0.01 (SE 0.11; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 2 0.01 (SE 0.14; independent-arm SE, conservative for arms on the same seeds)
+  - graded by rule.answers.neverRises TWO_SE; point-estimate verdict beside: set 1 gen does not rise, set 2 gen rises; a true move of 0 fails about half the time on the point estimate (INFERRED)
+  - expected: falls (INFERRED) (AM-20 readings.expected, deciding nothing)
+  - new count beside (pressured per 100 dropbacks) J24 (J24W): flat set 1 22.93, flat set 2 22.94, gen set 1 23.89, gen set 2 24.04
+  - new count beside (pressured per 100 dropbacks) J0 (J0W): flat set 1 22.62, flat set 2 22.65, gen set 1 23.84, gen set 2 23.81
+- **J26/J25 throwaway** (graded; J26, J25; filed J26 against J25 raises the THROWAWAY share of :contact picks): **PASS**
+  - flat set 1 1.49 (SE 2.50; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 1 8.51 (SE 3.64; independent-arm SE, conservative for arms on the same seeds)
+  - flat set 2 3.37 (SE 2.46; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 2 5.42 (SE 3.72; independent-arm SE, conservative for arms on the same seeds)
+  - expected: rises (AM-20 readings.expected, deciding nothing)
+  - new count beside (pressured per 100 dropbacks) J26 (J26W): flat set 1 22.04, flat set 2 22.18, gen set 1 23.45, gen set 2 23.53
+  - new count beside (pressured per 100 dropbacks) J25 (J25W): flat set 1 22.63, flat set 2 22.80, gen set 1 23.95, gen set 2 23.90
+- **J26/J25 sacks** (graded; J26, J25; filed J26 against J25 never raises sacks): **PASS**
+  - flat set 1 -0.50 (SE 0.11; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 1 -0.90 (SE 0.14; independent-arm SE, conservative for arms on the same seeds)
+  - flat set 2 -0.48 (SE 0.11; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 2 -0.49 (SE 0.14; independent-arm SE, conservative for arms on the same seeds)
+  - graded by rule.answers.neverRises TWO_SE; point-estimate verdict beside: set 1 gen does not rise, set 2 gen does not rise; a true move of 0 fails about half the time on the point estimate (INFERRED)
+  - expected: falls (INFERRED) (AM-20 readings.expected, deciding nothing)
+  - new count beside (pressured per 100 dropbacks) J26 (J26W): flat set 1 22.04, flat set 2 22.18, gen set 1 23.45, gen set 2 23.53
+  - new count beside (pressured per 100 dropbacks) J25 (J25W): flat set 1 22.63, flat set 2 22.80, gen set 1 23.95, gen set 2 23.90
+- **J20/J19 sound** (graded; J20, J19; filed J20 against J19 raises the share of SOUND picks): **PASS**
+  - flat set 1 7.65 (SE 0.40; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 1 7.56 (SE 0.60; independent-arm SE, conservative for arms on the same seeds)
+  - flat set 2 8.31 (SE 0.39; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 2 8.21 (SE 0.61; independent-arm SE, conservative for arms on the same seeds)
+  - expected: rises (AM-20 readings.expected, deciding nothing)
+  - new count beside (pressured per 100 dropbacks) J20 (J20W): flat set 1 22.57, flat set 2 22.98, gen set 1 23.59, gen set 2 23.95
+  - new count beside (pressured per 100 dropbacks) J19 (J19W): flat set 1 22.64, flat set 2 22.42, gen set 1 23.68, gen set 2 24.04
+- **J12/J11 sidestep** (graded; J12, J11; filed J12 against J11 raises SIDESTEP's won share (own output)): **PASS**
+  - flat set 1 7.42 (SE 1.97; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 1 4.70 (SE 2.48; independent-arm SE, conservative for arms on the same seeds)
+  - flat set 2 3.66 (SE 1.92; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 2 3.22 (SE 2.45; independent-arm SE, conservative for arms on the same seeds)
+  - expected: rises (AM-20 readings.expected, deciding nothing)
+  - new count beside (pressured per 100 dropbacks) J12 (J12W): flat set 1 22.61, flat set 2 22.49, gen set 1 23.57, gen set 2 23.71
+  - new count beside (pressured per 100 dropbacks) J11 (J11W): flat set 1 22.58, flat set 2 22.50, gen set 1 23.92, gen set 2 24.32
+- **J12/J11 throwaway** (graded; J12, J11; filed J12 against J11 raises the THROWAWAY share of :contact picks (own output)): **PASS**
+  - flat set 1 9.23 (SE 2.47; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 1 3.37 (SE 3.71; independent-arm SE, conservative for arms on the same seeds)
+  - flat set 2 7.68 (SE 2.43; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 2 0.64 (SE 3.77; independent-arm SE, conservative for arms on the same seeds)
+  - expected: rises (AM-20 readings.expected, deciding nothing)
+  - new count beside (pressured per 100 dropbacks) J12 (J12W): flat set 1 22.61, flat set 2 22.49, gen set 1 23.57, gen set 2 23.71
+  - new count beside (pressured per 100 dropbacks) J11 (J11W): flat set 1 22.58, flat set 2 22.50, gen set 1 23.92, gen set 2 24.32
+- **J16/J15 fight** (graded; J16, J15; filed J16 against J15 raises the FIGHT share of :contact picks (own output)): **PASS**
+  - flat set 1 11.93 (SE 2.31; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 1 13.02 (SE 3.54; independent-arm SE, conservative for arms on the same seeds)
+  - flat set 2 10.54 (SE 2.25; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 2 16.07 (SE 3.51; independent-arm SE, conservative for arms on the same seeds)
+  - expected: rises (AM-20 readings.expected, deciding nothing)
+  - new count beside (pressured per 100 dropbacks) J16 (J16W): flat set 1 22.57, flat set 2 22.72, gen set 1 23.78, gen set 2 23.94
+  - new count beside (pressured per 100 dropbacks) J15 (J15W): flat set 1 22.59, flat set 2 22.68, gen set 1 23.79, gen set 2 23.81
+- **J18/J17 fight** (graded; J18, J17; filed J18 against J17 raises the FIGHT share of :contact picks (own output)): **PASS**
+  - flat set 1 11.10 (SE 2.29; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 1 18.30 (SE 3.53; independent-arm SE, conservative for arms on the same seeds)
+  - flat set 2 11.16 (SE 2.23; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 2 24.42 (SE 3.52; independent-arm SE, conservative for arms on the same seeds)
+  - expected: rises (AM-20 readings.expected, deciding nothing)
+  - new count beside (pressured per 100 dropbacks) J18 (J18W): flat set 1 22.57, flat set 2 22.68, gen set 1 23.72, gen set 2 23.96
+  - new count beside (pressured per 100 dropbacks) J17 (J17W): flat set 1 22.58, flat set 2 22.68, gen set 1 23.83, gen set 2 23.93
+- **JF5/JF4 sacks+grounding** (graded; JF5, JF4; filed JF5 against JF4, sacks plus grounding flags per dropback never rise): **PASS**
+  - flat set 1 -0.22 (SE 0.11; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 1 -0.10 (SE 0.14; independent-arm SE, conservative for arms on the same seeds)
+  - flat set 2 -0.29 (SE 0.11; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 2 -0.45 (SE 0.14; independent-arm SE, conservative for arms on the same seeds)
+  - as filed: the sacks plus grounding flags row (AM-21 readings.probes): sacks plus grounding flags per 100 dropbacks (under COUNT, sacks plus counted wrong throwaways) never rising, sacks alone beside, on JF5 against JF4 and JF7 against JF6 (grounding CALL)
+  - sacks alone beside: flat set 1 -0.22, gen set 1 -0.10, flat set 2 -0.29, gen set 2 -0.45
+  - graded by rule.answers.neverRises TWO_SE; point-estimate verdict beside: set 1 gen does not rise, set 2 gen does not rise; a true move of 0 fails about half the time on the point estimate (INFERRED)
+  - expected: either way (AM-20 readings.expected, deciding nothing)
+  - new count beside (pressured per 100 dropbacks) JF5 (JF5W): flat set 1 22.52, flat set 2 22.53, gen set 1 23.67, gen set 2 23.67
+  - new count beside (pressured per 100 dropbacks) JF4 (JF4W): flat set 1 22.53, flat set 2 22.48, gen set 1 23.37, gen set 2 24.01
+- **JF7/JF6 sacks+grounding** (graded; JF7, JF6; filed JF7 against JF6, sacks plus grounding flags per dropback never rise): **PASS**
+  - flat set 1 -0.44 (SE 0.11; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 1 -0.77 (SE 0.15; independent-arm SE, conservative for arms on the same seeds)
+  - flat set 2 -0.40 (SE 0.11; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 2 -0.72 (SE 0.15; independent-arm SE, conservative for arms on the same seeds)
+  - as filed: the sacks plus grounding flags row (AM-21 readings.probes): sacks plus grounding flags per 100 dropbacks (under COUNT, sacks plus counted wrong throwaways) never rising, sacks alone beside, on JF5 against JF4 and JF7 against JF6 (grounding CALL)
+  - sacks alone beside: flat set 1 -0.44, gen set 1 -0.77, flat set 2 -0.40, gen set 2 -0.72
+  - graded by rule.answers.neverRises TWO_SE; point-estimate verdict beside: set 1 gen does not rise, set 2 gen does not rise; a true move of 0 fails about half the time on the point estimate (INFERRED)
+  - expected: falls (AM-20 readings.expected, deciding nothing)
+  - new count beside (pressured per 100 dropbacks) JF7 (JF7W): flat set 1 21.90, flat set 2 22.07, gen set 1 23.02, gen set 2 23.35
+  - new count beside (pressured per 100 dropbacks) JF6 (JF6W): flat set 1 22.46, flat set 2 22.67, gen set 1 23.61, gen set 2 23.66
+- **JF7/JF6 grounding** (reported; JF7, JF6; filed JF7 against JF6, grounding flags alone, printed with their direction and not graded): **REPORTED**
+  - flat set 1 0.00 (SE 0.00; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 1 0.00 (SE 0.00; independent-arm SE, conservative for arms on the same seeds)
+  - flat set 2 0.00 (SE 0.00; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 2 0.00 (SE 0.00; independent-arm SE, conservative for arms on the same seeds)
+  - expected: may rise (AM-20 readings.expected: few, printed apart) (AM-20 readings.expected, deciding nothing)
+  - new count beside (pressured per 100 dropbacks) JF7 (JF7W): flat set 1 21.90, flat set 2 22.07, gen set 1 23.02, gen set 2 23.35
+  - new count beside (pressured per 100 dropbacks) JF6 (JF6W): flat set 1 22.46, flat set 2 22.67, gen set 1 23.61, gen set 2 23.66
+- **JF9/JF8 grounding** (reported; JF9, JF8; filed JF9 against JF8, grounding flags, printed and not graded): **REPORTED**
+  - flat set 1 0.00 (SE 0.00; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 1 0.00 (SE 0.00; independent-arm SE, conservative for arms on the same seeds)
+  - flat set 2 0.00 (SE 0.00; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 2 0.00 (SE 0.00; independent-arm SE, conservative for arms on the same seeds)
+  - expected: none filed (they differ by chance alone, AM-21 readings.probes) (AM-20 readings.expected, deciding nothing)
+  - new count beside (pressured per 100 dropbacks) JF9 (JF9W): flat set 1 22.45, flat set 2 22.45, gen set 1 23.20, gen set 2 23.63
+  - new count beside (pressured per 100 dropbacks) JF8 (JF8W): flat set 1 22.45, flat set 2 22.45, gen set 1 23.21, gen set 2 23.63
+- **JF5/JF4 box feel** (graded; JF5, JF4; filed JF5 against JF4, the box-feel row: grounding flags never rise (under ONE_RATING)): **PASS**
+  - flat set 1 0.00 (SE 0.00; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 1 0.00 (SE 0.00; independent-arm SE, conservative for arms on the same seeds)
+  - flat set 2 0.00 (SE 0.00; independent-arm SE, conservative for arms on the same seeds)
+  - gen set 2 0.00 (SE 0.00; independent-arm SE, conservative for arms on the same seeds)
+  - as filed: the box-feel row (AM-21 readings.probes): grounding flags per 100 dropbacks (under COUNT, counted wrong throwaways) never rising, on JF5 against JF4 under ONE_RATING and on JF11 against JF10 under TWO_JUDGMENTS (grounding CALL)
+  - graded by rule.answers.neverRises TWO_SE; point-estimate verdict beside: set 1 gen does not rise, set 2 gen does not rise; a true move of 0 fails about half the time on the point estimate (INFERRED)
+  - expected: falls (AM-20 readings.expected, deciding nothing)
+  - new count beside (pressured per 100 dropbacks) JF5 (JF5W): flat set 1 22.52, flat set 2 22.53, gen set 1 23.67, gen set 2 23.67
+  - new count beside (pressured per 100 dropbacks) JF4 (JF4W): flat set 1 22.53, flat set 2 22.48, gen set 1 23.37, gen set 2 24.01
+
+## The proofs and fold checks
+
+- **S-21** PASS: AM-4's roll audit, items 1 to 6: one pocket_sense CHECK a look; at most one look a rusher a tick; no :sense for a registered man except after a :return; none on or after his arrival and none while he scrambles; none for a BLOCKED man; a PUSH with no die (arms J0, J0M, JF, J2, J2RW, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J21, J22, J23, J24, J25, J26, J27, JF4, JF5, JF6, JF7, JF8, JF9); 4820421 play(s) read
+- **S-23** PASS: one slide a play in all (proof:one-slide); none on an arm without the slide (arms J0, J0M, JF, J2, J2RW, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J21, J22, J23, J24, J25, J26, J27, JF4, JF5, JF6, JF7, JF8, JF9); 4820421 play(s) read
+- **S-24** PASS: SIDESTEP once a play, against a registered EARLY FREE, ARC or THROUGH man within 1.0 s (in the second half, his guess g10 at most 10); none on an arm without the part (proof:sidestep-eligibility) (arms J0, J0M, JF, J2, J2RW, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J21, J22, J23, J24, J25, J26, J27, JF4, JF5, JF6, JF7, JF8, JF9); 4820421 play(s) read
+- **S-25** PASS: sacks that follow a step-up, on the horizon and on the clock, counted on every arm and graded by AM-20's answer on how the base's own are read (task 423; proof:no-sack-after-step-up) (arms J0, J0M, JF, J2, J2RW, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J21, J22, J23, J24, J25, J26, J27, JF4, JF5, JF6, JF7, JF8, JF9); 4820421 play(s) read
+- **S-26** PASS: M4: no :alarm on must act's tick (D36); one alarm a rusher a play; none after a return (arms J0, J0M, JF, J2, J2RW, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J21, J22, J23, J24, J25, J26, J27, JF4, JF5, JF6, JF7, JF8, JF9); 4820421 play(s) read
+- **S-27** PASS: M6: no :contact for a NEVER man; every FIGHT followed by a QB_HIT; every THROWAWAY at contact allowed by the in-pocket rule; no throw among the contact choice's options (arms J0, J0M, JF, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J21, J22, J23, J24, J25, J26, J27, JF4, JF5, JF6, JF7, JF8, JF9); 4490359 play(s) read
+- **S-32** PASS: AM-21's structural list: one :feel a registered man a play naming his registering look, none at the truth; one :box and one :hemmed a play at most, no :box without a :hemmed, the :hemmed naming its tick's :box and none otherwise, none while he scrambles or after a won escape; the recomputed hemmed-in option equals the stream's; no :drill outside a won escape or a DRILL pick; no grounding at the truth or on a pick felt INSIDE; under CALL every FOUL, official_sees and flag names its :hemmed CHECK, under COUNT no FOUL (arms J0, J0M, JF, J2, J2RW, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J21, J22, J23, J24, J25, J26, J27, JF4, JF5, JF6, JF7, JF8, JF9); 4820421 play(s) read
+- **S-33.11** PASS: S-11 restated under pocket-1.s7: at most two escapes a play, two only after a LANE or FORCE pick (arms with the hemmed-in pick) (arms JF, JF4, JF5, JF6, JF7, JF8, JF9); 1164190 play(s) read
+- **S-33.15** PASS: S-15 restated under pocket-1.s7: the hemmed-in throwaway writes POCKET_DURESS naming its :hemmed CHECK with outsideTackleBox false, and no :hemmed follows a won escape (arms with the hemmed-in pick) (arms JF, JF4, JF5, JF6, JF7, JF8, JF9); 286 play(s) read
+- **S-33.17** PASS: S-17 restated under pocket-1.s7 (Orchestrator ruling 2026-12-16, R6): a side-naming decision is an escape roll's first decision (ESCAPED a SCRAMBLE, CONTAINED a HOLD, as step 6 reads it) or a SLIDE_POCKET whose direction is LEFT or RIGHT; a slide with no side, or any other side-naming choice, is a fault (arms with the slide) (arms J0, J0M, JF, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J21, J22, J23, J24, J25, J26, J27, JF4, JF5, JF6, JF7, JF8, JF9); 4490359 play(s) read
+- **S-33.20** PASS: S-20 restated under pocket-1.s7: a spent-case clean expiry takes the hemmed-in pick, never a bare HOLD (arms with the hemmed-in pick) (arms JF, JF4, JF5, JF6, JF7, JF8, JF9); 1164190 play(s) read
+- **S-11** PASS: under the cap, no forced escape roll once his one escape is spent (on an arm with the hemmed-in pick, read as S-33.11) (arms H0, J0, J0M, JF, J2, J2RW, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J21, J22, J23, J24, J25, J26, J27, JF4, JF5, JF6, JF7, JF8, JF9); 4988543 play(s) read
+- **S-11c** PASS: under the cap, no escape roll of any kind once his one escape is spent, but the one second clean roll SECOND_ESCAPE allows (on an arm with the hemmed-in pick, read as S-33.11) (arms H0, J0, J0M, JF, J2, J2RW, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J21, J22, J23, J24, J25, J26, J27, JF4, JF5, JF6, JF7, JF8, JF9); 4988543 play(s) read
+- **S-12** PASS: with the part, no horizon sack after an escape, and a play past the clock's last tick only on a live scramble up to its deadline; without it, no play past the last tick (arms H0, J0, J0M, JF, J2, J2RW, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J21, J22, J23, J24, J25, J26, J27, JF4, JF5, JF6, JF7, JF8, JF9); 4988543 play(s) read
+- **S-13** PASS: a scramble run's yards and zone events by the start rule (ZERO_GAIN_ONLY: a run of 0 or less ends at minus the drop, its zone events summing to 0; EVERY_RUN: no run past minus the drop, a run of 0 or less summing its zones to its yards plus the drop); without the part no run ends behind the line (arms H0, J0, J0M, JF, J2, J2RW, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J21, J22, J23, J24, J25, J26, J27, JF4, JF5, JF6, JF7, JF8, JF9); 103101 play(s) read
+- **S-14** PASS: the dropback reader, the step-6 reading, the sacker mix, the statline and the metrics fold count the same sacks and credit the same man (arms H0, J0, J0M, JF, J2, J2RW, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J21, J22, J23, J24, J25, J26, J27, JF4, JF5, JF6, JF7, JF8, JF9); 4988543 play(s) read
+- **S-15** PASS: P10's flag on every throwaway of a play that reads a position (true only out of the pocket) and on no other; OUT_OF_POCKET only from the deadline pick on its tick; under the real rule every in-pocket throwaway on a tick the rule allows (on a step-7 tree with the contact choice, a tick that ran an arrival contest included, ruling C) (on an arm with the hemmed-in pick, read as S-33.15) (arms H0, J0, J0M, JF, J2, J2RW, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J21, J22, J23, J24, J25, J26, J27, JF4, JF5, JF6, JF7, JF8, JF9); 852545 play(s) read
+- **S-16** PASS: every scramble_drill CHECK after an ESCAPED roll on its tick, on its roll, once per receiver, with the rep's ratings; none without the part (arms H0, J0, J0M, JF, J2, J2RW, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J21, J22, J23, J24, J25, J26, J27, JF4, JF5, JF6, JF7, JF8, JF9); 4988543 play(s) read
+- **S-17** PASS: the first decision after each roll on its tick: ESCAPED a SCRAMBLE with its side, CONTAINED a HOLD with its side, a catch no side; no other decision names a side, and none without the part (on an arm with the hemmed-in pick, read as S-33.17) (arms H0, J0, J0M, JF, J2, J2RW, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J21, J22, J23, J24, J25, J26, J27, JF4, JF5, JF6, JF7, JF8, JF9); 4988543 play(s) read
+- **S-18** PASS: the deadline pick at the pursuit's deadline, at most one a play, THROWAWAY (OUT_OF_POCKET naming it) or RUN (a SCRAMBLE run on its tick), no THROW on its tick, its band and choice the restated ranking's; none without the part (arms H0, J0, J0M, JF, J2, J2RW, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J21, J22, J23, J24, J25, J26, J27, JF4, JF5, JF6, JF7, JF8, JF9); 4988543 play(s) read
+- **S-19** PASS: a caught escape's contest has its QB_HIT (its roll, its phase, the roll's tick, BLOCKED for a man not ARRIVED, seen by the answer; on a step-7 tree whose registration rolls, a live catcher seen exactly when he had registered him at his hit, FOR CAL-2 (4)(c)); without the part no contest or QB_HIT follows a catch (arms H0, J0, J0M, JF, J2, J2RW, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J21, J22, J23, J24, J25, J26, J27, JF4, JF5, JF6, JF7, JF8, JF9); 71373 play(s) read
+- **S-20** PASS: a clean expiry with his escape spent that D23's throw does not take first (a throw to a man at the expiry bar or more) runs the answer's branch (HOLD: a hold; TODAYS_PATH: a throwaway, a hold or nothing; SECOND_ESCAPE: an escape while one is left, then a hold; BELOW_30: a throw or a hold); one with his escape open neither holds nor throws away (on an arm with the hemmed-in pick, read as S-33.20) (arms H0, J0, J0M, JF, J2, J2RW, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J21, J22, J23, J24, J25, J26, J27, JF4, JF5, JF6, JF7, JF8, JF9); 524321 play(s) read
+- **rows:pocket** PASS: the whole-play pocket and the rows' pocket agree on every dropback (arms H0, J0, J0M, JF, J2, J2RW, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J21, J22, J23, J24, J25, J26, J27, JF4, JF5, JF6, JF7, JF8, JF9); clean
+- **rows:contacts** PASS: the in-pocket sack share of contacts from the metrics fold's counts equals the registered sack_share_of_contacts_in_out (arms H0, J0, J0M, JF, J2, J2RW, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J21, J22, J23, J24, J25, J26, J27, JF4, JF5, JF6, JF7, JF8, JF9); clean
+- **proof:realized-registration** PASS: AM-4's proof: the looks' realized registrations match M7's expectation, |z| at most 4 (CHOSEN, AM-20 target) (arms J0); flat set 1: 198631 registered of 390254 looks, expected 198012.78, z 2.25; gen set 1: 107731 registered of 214312 looks, expected 107618.31, z 0.56; flat set 2: 200238 registered of 394068 looks, expected 199793.07, z 1.61; gen set 2: 107586 registered of 214493 looks, expected 107511.77, z 0.37
+- **proof:x3-permutation** PASS: the permutation guard X3: each look's margin and band, and the look schedule, equal the drawn CHECKs with the call and disguise as played and permuted (arms J0); flat set 1 PASS: X3 (s7.x3, J0): PASS; 496 game(s), 54020 play(s), 391311 look(s), 391311 scheduled; permuted calls: another concept 54020, another part only 0, made up 0; permuted disguises: another disguise row 54020, another part only 0, made up 0; gen set 1 PASS: X3 (s7.x3, J0): PASS; 272 game(s), 29193 play(s), 214899 look(s), 214899 scheduled; permuted calls: another concept 29193, another part only 0, made up 0; permuted disguises: another disguise row 29193, another part only 0, made up 0; flat set 2 PASS: X3 (s7.x3, J0): PASS; 496 game(s), 54404 play(s), 395229 look(s), 395229 scheduled; permuted calls: another concept 54404, another part only 0, made up 0; permuted disguises: another disguise row 54404, another part only 0, made up 0; gen set 2 PASS: X3 (s7.x3, J0): PASS; 272 game(s), 29038 play(s), 215122 look(s), 215122 scheduled; permuted calls: another concept 29038, another part only 0, made up 0; permuted disguises: another disguise row 29038, another part only 0, made up 0
+
+## The replays and stream equalities of this grader
+
+none
+
+## The guard rows at T6 (AM-19's rule, step 7's pairs)
+
+- J0 against H0, flat: PASS (Z -0.05)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z -0.05, minimum breaching mean excess 0.152, mean excess -0.004; set 1 rise 0.103 allowed 0.017 SE 0.108, set 2 rise -0.075 allowed 0.018 SE 0.108
+  - PROGRESSION: Z -1.48, minimum breaching mean excess 0.099, mean excess -0.050; set 1 rise -0.060 allowed 0.010 SE 0.048, set 2 rise -0.019 allowed 0.011 SE 0.046
+  - RANK_PUSHED: Z -0.50, minimum breaching mean excess 1.066, mean excess -0.178; set 1 rise 0.176 allowed 0.036 SE 0.502, set 2 rise -0.454 allowed 0.041 SE 0.503
+  - CHECKDOWN: Z 0.72, minimum breaching mean excess 0.161, mean excess 0.039; set 1 rise 0.042 allowed 0.003 SE 0.071, set 2 rise 0.045 allowed 0.007 SE 0.081
+  - CLEAN_EXPIRY: Z 0.83, minimum breaching mean excess 1.022, mean excess 0.271; set 1 rise -0.147 allowed -0.472 SE 0.391, set 2 rise -0.221 allowed -0.438 SE 0.629
+  - DESPERATION: Z -0.04, minimum breaching mean excess 1.372, mean excess -0.011; set 1 rise 1.003 allowed 0.206 SE 0.652, set 2 rise -0.637 allowed 0.182 SE 0.642
+  - ON_THE_RUN: Z 2.59, minimum breaching mean excess 2.598, mean excess 2.252; set 1 rise 2.424 allowed -0.596 SE 1.246, set 2 rise 0.873 allowed -0.611 SE 1.204
+  - DESPERATION: DIRTY set 1 132 INT of 2271, DIRTY set 2 119 INT of 2368; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 0 INT of 378, AFTER_CLEAN_MOVE set 2 3 INT of 328; OTHER set 1 56 INT of 22615, OTHER set 2 53 INT of 22790
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 3 INT of 675, OTHER set 2 8 INT of 670
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 77 INT of 1063, PRESSURED set 2 63 INT of 1054
+- J0 against H0, gen: BREACH (Z 2.11)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 2.11, minimum breaching mean excess 0.320, mean excess 0.338; set 1 rise 0.431 allowed 0.029 SE 0.225, set 2 rise 0.301 allowed 0.028 SE 0.229
+  - PROGRESSION: Z 1.31, minimum breaching mean excess 0.371, mean excess 0.158; set 1 rise 0.296 allowed 0.008 SE 0.170, set 2 rise 0.038 allowed 0.011 SE 0.180
+  - RANK_PUSHED: Z 0.05, minimum breaching mean excess 1.767, mean excess 0.030; set 1 rise 0.111 allowed 0.032 SE 0.834, set 2 rise 0.003 allowed 0.022 SE 0.831
+  - CHECKDOWN: Z -0.07, minimum breaching mean excess 0.988, mean excess -0.023; set 1 rise 0.022 allowed 0.026 SE 0.440, set 2 rise -0.000 allowed 0.040 SE 0.495
+  - CLEAN_EXPIRY: Z 0.81, minimum breaching mean excess 5.294, mean excess 1.429; set 1 rise 1.264 allowed -0.499 SE 2.470, set 2 rise 0.451 allowed -0.644 SE 2.522
+  - DESPERATION: Z 0.92, minimum breaching mean excess 2.170, mean excess 0.668; set 1 rise 1.021 allowed 0.216 SE 1.027, set 2 rise 0.749 allowed 0.220 SE 1.019
+  - ON_THE_RUN: Z -0.21, minimum breaching mean excess 6.670, mean excess -0.729; set 1 rise 0.826 allowed -0.736 SE 2.829, set 2 rise -3.893 allowed -0.872 SE 3.539
+  - DESPERATION: DIRTY set 1 367 INT of 2338, DIRTY set 2 370 INT of 2379; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 2 INT of 87, AFTER_CLEAN_MOVE set 2 5 INT of 64; OTHER set 1 319 INT of 13986, OTHER set 2 357 INT of 14378
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 1; OTHER set 1 75 INT of 467, OTHER set 2 66 INT of 422
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 100 INT of 768, PRESSURED set 2 128 INT of 839
+- JF against H0, flat: BREACH (Z -0.29)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z -0.29, minimum breaching mean excess 0.152, mean excess -0.022; set 1 rise 0.124 allowed 0.016 SE 0.108, set 2 rise -0.137 allowed 0.014 SE 0.107
+  - PROGRESSION: Z -2.04, minimum breaching mean excess 0.098, mean excess -0.066; set 1 rise -0.103 allowed 0.007 SE 0.046, set 2 rise -0.017 allowed 0.006 SE 0.046
+  - RANK_PUSHED: Z -0.93, minimum breaching mean excess 1.062, mean excess -0.324; set 1 rise 0.336 allowed 0.039 SE 0.504, set 2 rise -0.901 allowed 0.043 SE 0.497
+  - CHECKDOWN: Z 1.16, minimum breaching mean excess 0.168, mean excess 0.065; set 1 rise 0.077 allowed 0.009 SE 0.075, set 2 rise 0.074 allowed 0.012 SE 0.084
+  - CLEAN_EXPIRY: Z 0.27, minimum breaching mean excess 0.961, mean excess 0.053; set 1 rise -0.284 allowed -0.472 SE 0.367, set 2 rise -0.520 allowed -0.438 SE 0.593
+  - DESPERATION: Z -0.20, minimum breaching mean excess 1.372, mean excess -0.091; set 1 rise 0.842 allowed 0.195 SE 0.649, set 2 rise -0.671 allowed 0.157 SE 0.645
+  - ON_THE_RUN: Z 3.34, minimum breaching mean excess 2.648, mean excess 2.958; set 1 rise 3.129 allowed -0.621 SE 1.264, set 2 rise 1.537 allowed -0.629 SE 1.233
+  - DESPERATION: DIRTY set 1 127 INT of 2247, DIRTY set 2 115 INT of 2304; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 0 INT of 402, AFTER_CLEAN_MOVE set 2 2 INT of 363; OTHER set 1 46 INT of 22537, OTHER set 2 54 INT of 22606
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 2 INT of 649, OTHER set 2 6 INT of 670
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 1, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 86 INT of 1081, PRESSURED set 2 68 INT of 1024
+- JF against H0, gen: BREACH (Z 2.33)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 2.33, minimum breaching mean excess 0.321, mean excess 0.373; set 1 rise 0.525 allowed 0.018 SE 0.225, set 2 rise 0.261 allowed 0.020 SE 0.229
+  - PROGRESSION: Z 1.25, minimum breaching mean excess 0.371, mean excess 0.150; set 1 rise 0.325 allowed 0.005 SE 0.170, set 2 rise -0.014 allowed 0.006 SE 0.179
+  - RANK_PUSHED: Z 0.87, minimum breaching mean excess 1.772, mean excess 0.515; set 1 rise 0.889 allowed 0.025 SE 0.837, set 2 rise 0.187 allowed 0.019 SE 0.834
+  - CHECKDOWN: Z -0.42, minimum breaching mean excess 0.981, mean excess -0.144; set 1 rise -0.024 allowed 0.003 SE 0.439, set 2 rise -0.230 allowed 0.031 SE 0.488
+  - CLEAN_EXPIRY: Z 1.53, minimum breaching mean excess 5.318, mean excess 2.716; set 1 rise 1.767 allowed -0.499 SE 2.465, set 2 rise 2.522 allowed -0.644 SE 2.550
+  - DESPERATION: Z 0.52, minimum breaching mean excess 2.179, mean excess 0.380; set 1 rise 0.430 allowed 0.182 SE 1.027, set 2 rise 0.715 allowed 0.203 SE 1.027
+  - ON_THE_RUN: Z -0.73, minimum breaching mean excess 6.649, mean excess -1.918; set 1 rise 0.220 allowed -0.704 SE 2.831, set 2 rise -5.639 allowed -0.880 SE 3.511
+  - DESPERATION: DIRTY set 1 342 INT of 2264, DIRTY set 2 358 INT of 2307; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 2 INT of 88, AFTER_CLEAN_MOVE set 2 4 INT of 75; OTHER set 1 323 INT of 13984, OTHER set 2 348 INT of 14268
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 80 INT of 483, OTHER set 2 79 INT of 447
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 1, CLEAN_BREAKOUT set 2 0 INT of 1; PRESSURED set 1 91 INT of 732, PRESSURED set 2 117 INT of 865
+- J0M against J0, flat: unguarded (Z 0.47)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 0.47, minimum breaching mean excess 0.155, mean excess 0.037; set 1 rise 0.075 allowed 0.002 SE 0.111, set 2 rise -0.004 allowed -0.004 SE 0.108
+  - PROGRESSION: Z 0.44, minimum breaching mean excess 0.098, mean excess 0.015; set 1 rise 0.025 allowed -0.004 SE 0.047, set 2 rise -0.001 allowed -0.001 SE 0.046
+  - RANK_PUSHED: Z 0.46, minimum breaching mean excess 1.087, mean excess 0.167; set 1 rise 0.328 allowed 0.015 SE 0.519, set 2 rise 0.024 allowed 0.002 SE 0.506
+  - CHECKDOWN: Z -0.35, minimum breaching mean excess 0.169, mean excess -0.019; set 1 rise -0.014 allowed 0.015 SE 0.076, set 2 rise -0.029 allowed -0.019 SE 0.084
+  - CLEAN_EXPIRY: Z -0.10, minimum breaching mean excess 1.003, mean excess -0.076; set 1 rise 0.187 allowed 0.000 SE 0.406, set 2 rise -0.339 allowed 0.000 SE 0.567
+  - DESPERATION: Z -0.44, minimum breaching mean excess 1.401, mean excess -0.213; set 1 rise -0.429 allowed -0.006 SE 0.681, set 2 rise -0.019 allowed -0.016 SE 0.641
+  - ON_THE_RUN: Z 0.81, minimum breaching mean excess 2.351, mean excess 0.655; set 1 rise 1.049 allowed 0.009 SE 1.172, set 2 rise 0.267 allowed -0.004 SE 1.051
+  - DESPERATION: DIRTY set 1 123 INT of 2285, DIRTY set 2 114 INT of 2277; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 1 INT of 375, AFTER_CLEAN_MOVE set 2 3 INT of 372; OTHER set 1 61 INT of 22687, OTHER set 2 53 INT of 22811
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 4 INT of 633, OTHER set 2 5 INT of 585
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 1, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 85 INT of 1024, PRESSURED set 2 64 INT of 1025
+- J0M against J0, gen: unguarded (Z 0.29)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 0.29, minimum breaching mean excess 0.328, mean excess 0.048; set 1 rise -0.006 allowed 0.003 SE 0.230, set 2 rise 0.110 allowed 0.006 SE 0.234
+  - PROGRESSION: Z 0.57, minimum breaching mean excess 0.386, mean excess 0.073; set 1 rise 0.125 allowed 0.003 SE 0.180, set 2 rise 0.021 allowed -0.002 SE 0.184
+  - RANK_PUSHED: Z 0.43, minimum breaching mean excess 1.806, mean excess 0.261; set 1 rise 0.248 allowed -0.003 SE 0.855, set 2 rise 0.282 allowed 0.010 SE 0.847
+  - CHECKDOWN: Z 0.36, minimum breaching mean excess 1.028, mean excess 0.111; set 1 rise 0.353 allowed 0.006 SE 0.464, set 2 rise -0.101 allowed 0.023 SE 0.508
+  - CLEAN_EXPIRY: Z -0.70, minimum breaching mean excess 5.106, mean excess -1.167; set 1 rise -1.865 allowed -0.000 SE 2.338, set 2 rise -0.473 allowed -0.005 SE 2.480
+  - DESPERATION: Z -1.03, minimum breaching mean excess 2.215, mean excess -0.763; set 1 rise -1.449 allowed 0.005 SE 1.047, set 2 rise -0.062 allowed 0.010 SE 1.041
+  - ON_THE_RUN: Z 0.29, minimum breaching mean excess 3.703, mean excess 0.373; set 1 rise -0.010 allowed 0.036 SE 1.696, set 2 rise 0.804 allowed 0.012 SE 1.798
+  - DESPERATION: DIRTY set 1 328 INT of 2302, DIRTY set 2 382 INT of 2466; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 3 INT of 88, AFTER_CLEAN_MOVE set 2 2 INT of 63; OTHER set 1 338 INT of 14085, OTHER set 2 365 INT of 14454
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 1; OTHER set 1 67 INT of 472, OTHER set 2 64 INT of 422
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 105 INT of 807, PRESSURED set 2 128 INT of 797
+- J2 against H0, flat: unguarded (Z 1.46)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 1.46, minimum breaching mean excess 0.156, mean excess 0.114; set 1 rise 0.271 allowed 0.032 SE 0.111, set 2 rise 0.018 allowed 0.027 SE 0.110
+  - PROGRESSION: Z -1.17, minimum breaching mean excess 0.102, mean excess -0.040; set 1 rise -0.040 allowed 0.017 SE 0.049, set 2 rise -0.011 allowed 0.012 SE 0.047
+  - RANK_PUSHED: Z -0.63, minimum breaching mean excess 1.070, mean excess -0.220; set 1 rise 0.464 allowed 0.024 SE 0.508, set 2 rise -0.876 allowed 0.005 SE 0.501
+  - CHECKDOWN: Z 0.55, minimum breaching mean excess 0.170, mean excess 0.032; set 1 rise 0.113 allowed 0.033 SE 0.081, set 2 rise 0.012 allowed 0.029 SE 0.079
+  - CLEAN_EXPIRY: Z 1.07, minimum breaching mean excess 1.321, mean excess 0.450; set 1 rise 1.097 allowed -0.061 SE 0.606, set 2 rise -0.175 allowed 0.083 SE 0.640
+  - DESPERATION: Z 0.28, minimum breaching mean excess 1.389, mean excess 0.127; set 1 rise 0.395 allowed 0.049 SE 0.641, set 2 rise -0.052 allowed 0.041 SE 0.669
+  - ON_THE_RUN: Z 3.60, minimum breaching mean excess 2.507, mean excess 3.008; set 1 rise 2.738 allowed -0.477 SE 1.187, set 2 rise 2.283 allowed -0.518 SE 1.176
+  - DESPERATION: DIRTY set 1 113 INT of 2171, DIRTY set 2 125 INT of 2228; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 4 INT of 430, AFTER_CLEAN_MOVE set 2 2 INT of 370; OTHER set 1 54 INT of 21623, OTHER set 2 53 INT of 21625
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 2 INT of 68, AFTER_CLEAN_MOVE set 2 2 INT of 93; OTHER set 1 8 INT of 524, OTHER set 2 6 INT of 552
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 3 INT of 98, CLEAN_BREAKOUT set 2 6 INT of 92; PRESSURED set 1 105 INT of 1331, PRESSURED set 2 102 INT of 1370
+- J2 against H0, gen: unguarded (Z 2.63)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 2.63, minimum breaching mean excess 0.323, mean excess 0.423; set 1 rise 0.658 allowed 0.026 SE 0.228, set 2 rise 0.244 allowed 0.029 SE 0.229
+  - PROGRESSION: Z -0.77, minimum breaching mean excess 0.362, mean excess -0.098; set 1 rise 0.058 allowed 0.002 SE 0.166, set 2 rise -0.247 allowed 0.005 SE 0.176
+  - RANK_PUSHED: Z 1.12, minimum breaching mean excess 1.791, mean excess 0.687; set 1 rise 1.840 allowed -0.006 SE 0.857, set 2 rise -0.470 allowed 0.002 SE 0.831
+  - CHECKDOWN: Z 1.41, minimum breaching mean excess 1.061, mean excess 0.497; set 1 rise 1.150 allowed 0.011 SE 0.499, set 2 rise -0.084 allowed 0.061 SE 0.502
+  - CLEAN_EXPIRY: Z -0.16, minimum breaching mean excess 5.313, mean excess -0.261; set 1 rise -1.612 allowed -0.013 SE 2.462, set 2 rise 1.078 allowed 0.002 SE 2.548
+  - DESPERATION: Z 0.82, minimum breaching mean excess 2.212, mean excess 0.609; set 1 rise -0.085 allowed 0.043 SE 1.033, set 2 rise 1.351 allowed 0.005 SE 1.053
+  - ON_THE_RUN: Z -0.45, minimum breaching mean excess 6.448, mean excess -1.280; set 1 rise 0.740 allowed -0.567 SE 2.717, set 2 rise -4.558 allowed -0.692 SE 3.449
+  - DESPERATION: DIRTY set 1 314 INT of 2152, DIRTY set 2 352 INT of 2179; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 3 INT of 104, AFTER_CLEAN_MOVE set 2 3 INT of 62; OTHER set 1 277 INT of 13603, OTHER set 2 309 INT of 13984
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 5 INT of 35, AFTER_CLEAN_MOVE set 2 2 INT of 38; OTHER set 1 48 INT of 367, OTHER set 2 66 INT of 381
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 4 INT of 22, CLEAN_BREAKOUT set 2 1 INT of 19; PRESSURED set 1 167 INT of 1300, PRESSURED set 2 197 INT of 1338
+- J10 against J0, flat: unguarded (Z -0.29)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z -0.29, minimum breaching mean excess 0.153, mean excess -0.022; set 1 rise -0.133 allowed 0.011 SE 0.108, set 2 rise 0.113 allowed 0.012 SE 0.108
+  - PROGRESSION: Z 0.52, minimum breaching mean excess 0.098, mean excess 0.017; set 1 rise 0.027 allowed -0.002 SE 0.047, set 2 rise 0.002 allowed -0.004 SE 0.045
+  - RANK_PUSHED: Z 0.39, minimum breaching mean excess 1.067, mean excess 0.140; set 1 rise -0.336 allowed -0.028 SE 0.503, set 2 rise 0.565 allowed -0.022 SE 0.503
+  - CHECKDOWN: Z -0.73, minimum breaching mean excess 0.168, mean excess -0.039; set 1 rise -0.035 allowed 0.030 SE 0.073, set 2 rise 0.010 allowed 0.023 SE 0.087
+  - CLEAN_EXPIRY: Z -0.84, minimum breaching mean excess 1.055, mean excess -0.336; set 1 rise 0.344 allowed 0.408 SE 0.435, set 2 rise -0.124 allowed 0.485 SE 0.581
+  - DESPERATION: Z -0.57, minimum breaching mean excess 1.364, mean excess -0.271; set 1 rise -0.864 allowed -0.117 SE 0.661, set 2 rise 0.091 allowed -0.115 SE 0.627
+  - ON_THE_RUN: Z -4.84, minimum breaching mean excess 2.063, mean excess -3.337; set 1 rise -3.975 allowed 0.527 SE 0.977, set 2 rise -1.625 allowed 0.546 SE 0.967
+  - DESPERATION: DIRTY set 1 119 INT of 2405, DIRTY set 2 130 INT of 2541; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 3 INT of 418, AFTER_CLEAN_MOVE set 2 1 INT of 410; OTHER set 1 61 INT of 23266, OTHER set 2 58 INT of 23744
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 2 INT of 71, AFTER_CLEAN_MOVE set 2 1 INT of 100; OTHER set 1 3 INT of 563, OTHER set 2 6 INT of 554
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 2 INT of 98, CLEAN_BREAKOUT set 2 6 INT of 106; PRESSURED set 1 30 INT of 881, PRESSURED set 2 39 INT of 928
+- J10 against J0, gen: unguarded (Z -1.82)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z -1.82, minimum breaching mean excess 0.324, mean excess -0.294; set 1 rise 0.042 allowed 0.004 SE 0.229, set 2 rise -0.614 allowed 0.013 SE 0.228
+  - PROGRESSION: Z -2.02, minimum breaching mean excess 0.371, mean excess -0.250; set 1 rise -0.109 allowed -0.006 SE 0.174, set 2 rise -0.395 allowed 0.001 SE 0.175
+  - RANK_PUSHED: Z -0.37, minimum breaching mean excess 1.779, mean excess -0.207; set 1 rise 0.822 allowed -0.005 SE 0.847, set 2 rise -1.226 allowed 0.014 SE 0.831
+  - CHECKDOWN: Z -0.04, minimum breaching mean excess 1.023, mean excess -0.026; set 1 rise 0.421 allowed 0.049 SE 0.468, set 2 rise -0.394 allowed 0.031 SE 0.496
+  - CLEAN_EXPIRY: Z -0.65, minimum breaching mean excess 5.320, mean excess -1.135; set 1 rise -1.172 allowed 0.484 SE 2.456, set 2 rise 0.063 allowed 0.678 SE 2.562
+  - DESPERATION: Z 0.18, minimum breaching mean excess 2.237, mean excess 0.133; set 1 rise -0.326 allowed -0.131 SE 1.056, set 2 rise 0.335 allowed -0.125 SE 1.053
+  - ON_THE_RUN: Z -2.08, minimum breaching mean excess 3.856, mean excess -2.681; set 1 rise -1.424 allowed 0.553 SE 1.788, set 2 rise -2.842 allowed 0.542 SE 1.848
+  - DESPERATION: DIRTY set 1 364 INT of 2368, DIRTY set 2 381 INT of 2398; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 2 INT of 84, AFTER_CLEAN_MOVE set 2 3 INT of 62; OTHER set 1 317 INT of 14603, OTHER set 2 312 INT of 14857
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 4 INT of 35, AFTER_CLEAN_MOVE set 2 6 INT of 39; OTHER set 1 56 INT of 368, OTHER set 2 54 INT of 344
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 6 INT of 25, CLEAN_BREAKOUT set 2 3 INT of 18; PRESSURED set 1 63 INT of 570, PRESSURED set 2 69 INT of 562
+- J11 against J0, flat: unguarded (Z 2.13)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 2.13, minimum breaching mean excess 0.157, mean excess 0.167; set 1 rise 0.148 allowed 0.004 SE 0.112, set 2 rise 0.197 allowed 0.008 SE 0.110
+  - PROGRESSION: Z 1.41, minimum breaching mean excess 0.102, mean excess 0.048; set 1 rise 0.035 allowed -0.003 SE 0.048, set 2 rise 0.059 allowed 0.001 SE 0.048
+  - RANK_PUSHED: Z -0.11, minimum breaching mean excess 1.083, mean excess -0.039; set 1 rise -0.124 allowed -0.005 SE 0.514, set 2 rise 0.048 allowed 0.007 SE 0.507
+  - CHECKDOWN: Z 0.63, minimum breaching mean excess 0.181, mean excess 0.037; set 1 rise 0.075 allowed 0.006 SE 0.084, set 2 rise 0.011 allowed 0.006 SE 0.087
+  - CLEAN_EXPIRY: Z 1.26, minimum breaching mean excess 1.239, mean excess 0.489; set 1 rise 0.928 allowed 0.000 SE 0.546, set 2 rise 0.049 allowed 0.000 SE 0.628
+  - DESPERATION: Z 3.19, minimum breaching mean excess 1.455, mean excess 1.541; set 1 rise 1.234 allowed -0.010 SE 0.702, set 2 rise 1.818 allowed -0.021 SE 0.670
+  - ON_THE_RUN: Z 0.88, minimum breaching mean excess 2.286, mean excess 0.661; set 1 rise 0.282 allowed -0.050 SE 1.111, set 2 rise 1.012 allowed 0.022 SE 1.046
+  - DESPERATION: DIRTY set 1 183 INT of 2597, DIRTY set 2 176 INT of 2572; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 0 INT of 397, AFTER_CLEAN_MOVE set 2 1 INT of 351; OTHER set 1 64 INT of 22596, OTHER set 2 69 INT of 22867
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 8 INT of 583, OTHER set 2 7 INT of 563
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 1, CLEAN_BREAKOUT set 2 0 INT of 1; PRESSURED set 1 87 INT of 1155, PRESSURED set 2 81 INT of 1158
+- J11 against J0, gen: unguarded (Z 1.66)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 1.66, minimum breaching mean excess 0.331, mean excess 0.275; set 1 rise 0.249 allowed 0.011 SE 0.232, set 2 rise 0.326 allowed 0.015 SE 0.236
+  - PROGRESSION: Z 0.77, minimum breaching mean excess 0.388, mean excess 0.101; set 1 rise 0.033 allowed 0.004 SE 0.179, set 2 rise 0.181 allowed 0.007 SE 0.188
+  - RANK_PUSHED: Z 0.20, minimum breaching mean excess 1.801, mean excess 0.119; set 1 rise 0.321 allowed 0.011 SE 0.855, set 2 rise -0.058 allowed 0.014 SE 0.843
+  - CHECKDOWN: Z 1.44, minimum breaching mean excess 1.046, mean excess 0.515; set 1 rise 0.345 allowed 0.015 SE 0.462, set 2 rise 0.728 allowed 0.028 SE 0.529
+  - CLEAN_EXPIRY: Z 1.46, minimum breaching mean excess 5.329, mean excess 2.633; set 1 rise 1.045 allowed 0.000 SE 2.449, set 2 rise 4.219 allowed -0.003 SE 2.579
+  - DESPERATION: Z -0.34, minimum breaching mean excess 2.230, mean excess -0.251; set 1 rise -0.714 allowed 0.004 SE 1.048, set 2 rise 0.228 allowed 0.012 SE 1.055
+  - ON_THE_RUN: Z 1.12, minimum breaching mean excess 3.726, mean excess 1.439; set 1 rise 3.750 allowed 0.023 SE 1.795, set 2 rise -0.807 allowed 0.042 SE 1.720
+  - DESPERATION: DIRTY set 1 359 INT of 2396, DIRTY set 2 374 INT of 2370; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 2 INT of 89, AFTER_CLEAN_MOVE set 2 7 INT of 82; OTHER set 1 323 INT of 13958, OTHER set 2 378 INT of 14242
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 78 INT of 456, OTHER set 2 89 INT of 449
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 134 INT of 799, PRESSURED set 2 126 INT of 872
+- J12 against J11, flat: unguarded (Z -2.79)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z -2.79, minimum breaching mean excess 0.156, mean excess -0.217; set 1 rise -0.196 allowed -0.015 SE 0.111, set 2 rise -0.279 allowed -0.027 SE 0.109
+  - PROGRESSION: Z -2.85, minimum breaching mean excess 0.096, mean excess -0.091; set 1 rise -0.073 allowed -0.007 SE 0.046, set 2 rise -0.131 allowed -0.014 SE 0.045
+  - RANK_PUSHED: Z -0.00, minimum breaching mean excess 1.075, mean excess -0.000; set 1 rise 0.102 allowed -0.010 SE 0.509, set 2 rise -0.131 allowed -0.019 SE 0.504
+  - CHECKDOWN: Z -0.57, minimum breaching mean excess 0.181, mean excess -0.035; set 1 rise -0.065 allowed -0.022 SE 0.086, set 2 rise -0.050 allowed -0.024 SE 0.085
+  - CLEAN_EXPIRY: Z -3.90, minimum breaching mean excess 1.006, mean excess -1.308; set 1 rise -1.372 allowed 0.000 SE 0.482, set 2 rise -1.243 allowed 0.000 SE 0.467
+  - DESPERATION: Z -4.87, minimum breaching mean excess 1.382, mean excess -2.244; set 1 rise -2.270 allowed -0.007 SE 0.656, set 2 rise -2.251 allowed -0.026 SE 0.647
+  - ON_THE_RUN: Z -0.90, minimum breaching mean excess 2.391, mean excess -0.721; set 1 rise -0.933 allowed -0.010 SE 1.131, set 2 rise -0.687 allowed -0.168 SE 1.124
+  - DESPERATION: DIRTY set 1 122 INT of 2554, DIRTY set 2 118 INT of 2570; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 2 INT of 404, AFTER_CLEAN_MOVE set 2 1 INT of 383; OTHER set 1 46 INT of 22919, OTHER set 2 39 INT of 23029
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 0 INT of 583, OTHER set 2 0 INT of 555
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 60 INT of 910, PRESSURED set 2 53 INT of 841
+- J12 against J11, gen: unguarded (Z -2.79)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z -2.79, minimum breaching mean excess 0.329, mean excess -0.459; set 1 rise -0.454 allowed -0.026 SE 0.231, set 2 rise -0.527 allowed -0.037 SE 0.234
+  - PROGRESSION: Z -2.77, minimum breaching mean excess 0.378, mean excess -0.351; set 1 rise -0.169 allowed -0.006 SE 0.175, set 2 rise -0.560 allowed -0.021 SE 0.181
+  - RANK_PUSHED: Z -0.11, minimum breaching mean excess 1.791, mean excess -0.066; set 1 rise -0.325 allowed -0.019 SE 0.849, set 2 rise 0.122 allowed -0.051 SE 0.840
+  - CHECKDOWN: Z -1.97, minimum breaching mean excess 1.043, mean excess -0.706; set 1 rise -0.194 allowed -0.025 SE 0.473, set 2 rise -1.300 allowed -0.057 SE 0.513
+  - CLEAN_EXPIRY: Z -2.02, minimum breaching mean excess 5.312, mean excess -3.529; set 1 rise 0.406 allowed -0.002 SE 2.537, set 2 rise -7.470 allowed -0.004 SE 2.472
+  - DESPERATION: Z -0.56, minimum breaching mean excess 2.260, mean excess -0.419; set 1 rise -0.684 allowed 0.010 SE 1.064, set 2 rise -0.157 allowed -0.013 SE 1.067
+  - ON_THE_RUN: Z 0.77, minimum breaching mean excess 3.890, mean excess 0.932; set 1 rise -2.323 allowed -0.083 SE 1.870, set 2 rise 4.029 allowed -0.076 SE 1.799
+  - DESPERATION: DIRTY set 1 292 INT of 2042, DIRTY set 2 357 INT of 2285; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 0 INT of 77, AFTER_CLEAN_MOVE set 2 0 INT of 67; OTHER set 1 306 INT of 14191, OTHER set 2 308 INT of 14405
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 76 INT of 434, OTHER set 2 52 INT of 421
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 102 INT of 706, PRESSURED set 2 153 INT of 828
+- J13 against J0, flat: unguarded (Z 0.23)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 0.23, minimum breaching mean excess 0.154, mean excess 0.018; set 1 rise -0.137 allowed -0.128 SE 0.110, set 2 rise -0.089 allowed -0.133 SE 0.108
+  - PROGRESSION: Z 3.18, minimum breaching mean excess 0.099, mean excess 0.106; set 1 rise 0.020 allowed -0.105 SE 0.048, set 2 rise -0.017 allowed -0.104 SE 0.046
+  - RANK_PUSHED: Z 1.25, minimum breaching mean excess 1.124, mean excess 0.465; set 1 rise 0.015 allowed -0.217 SE 0.532, set 2 rise 0.471 allowed -0.228 SE 0.527
+  - CHECKDOWN: Z 1.80, minimum breaching mean excess 0.166, mean excess 0.099; set 1 rise 0.034 allowed -0.093 SE 0.077, set 2 rise -0.031 allowed -0.103 SE 0.080
+  - CLEAN_EXPIRY: Z 0.05, minimum breaching mean excess 0.925, mean excess 0.035; set 1 rise -0.037 allowed 0.001 SE 0.347, set 2 rise 0.108 allowed 0.000 SE 0.586
+  - DESPERATION: Z -0.04, minimum breaching mean excess 1.411, mean excess -0.010; set 1 rise -0.157 allowed -0.344 SE 0.697, set 2 rise -0.536 allowed -0.329 SE 0.636
+  - ON_THE_RUN: Z 1.76, minimum breaching mean excess 2.476, mean excess 1.452; set 1 rise 0.567 allowed -0.100 SE 1.171, set 2 rise 2.146 allowed -0.092 SE 1.163
+  - DESPERATION: DIRTY set 1 123 INT of 2175, DIRTY set 2 95 INT of 2116; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 0 INT of 817, AFTER_CLEAN_MOVE set 2 3 INT of 801; OTHER set 1 56 INT of 20456, OTHER set 2 45 INT of 20489
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 3 INT of 737, OTHER set 2 10 INT of 768
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 21, CLEAN_BREAKOUT set 2 0 INT of 25; PRESSURED set 1 76 INT of 952, PRESSURED set 2 74 INT of 886
+- J13 against J0, gen: unguarded (Z 1.34)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 1.34, minimum breaching mean excess 0.332, mean excess 0.225; set 1 rise -0.153 allowed -0.229 SE 0.232, set 2 rise 0.128 allowed -0.245 SE 0.238
+  - PROGRESSION: Z -1.00, minimum breaching mean excess 0.385, mean excess -0.125; set 1 rise -0.370 allowed -0.144 SE 0.176, set 2 rise -0.176 allowed -0.153 SE 0.188
+  - RANK_PUSHED: Z 1.79, minimum breaching mean excess 1.947, mean excess 1.163; set 1 rise 0.559 allowed -0.318 SE 0.914, set 2 rise 1.117 allowed -0.331 SE 0.922
+  - CHECKDOWN: Z 4.85, minimum breaching mean excess 0.975, mean excess 1.582; set 1 rise 1.125 allowed -0.366 SE 0.436, set 2 rise 1.265 allowed -0.408 SE 0.485
+  - CLEAN_EXPIRY: Z -0.23, minimum breaching mean excess 4.644, mean excess -0.351; set 1 rise 0.261 allowed 0.013 SE 2.185, set 2 rise -0.949 allowed 0.001 SE 2.193
+  - DESPERATION: Z 2.80, minimum breaching mean excess 2.373, mean excess 2.215; set 1 rise 1.399 allowed -0.542 SE 1.120, set 2 rise 1.864 allowed -0.625 SE 1.117
+  - ON_THE_RUN: Z 1.08, minimum breaching mean excess 3.793, mean excess 1.376; set 1 rise 0.408 allowed -0.283 SE 1.771, set 2 rise 1.775 allowed -0.286 SE 1.806
+  - DESPERATION: DIRTY set 1 352 INT of 2059, DIRTY set 2 360 INT of 2067; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 5 INT of 357, AFTER_CLEAN_MOVE set 2 10 INT of 394; OTHER set 1 233 INT of 12100, OTHER set 2 280 INT of 12051
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 1 INT of 2, AFTER_CLEAN_MOVE set 2 0 INT of 1; OTHER set 1 117 INT of 721, OTHER set 2 108 INT of 736
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 2 INT of 11, CLEAN_BREAKOUT set 2 1 INT of 11; PRESSURED set 1 92 INT of 689, PRESSURED set 2 139 INT of 811
+- J14 against J13, flat: unguarded (Z 3.93)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 3.93, minimum breaching mean excess 0.160, mean excess 0.315; set 1 rise 0.661 allowed 0.309 SE 0.114, set 2 rise 0.585 allowed 0.307 SE 0.112
+  - PROGRESSION: Z -3.88, minimum breaching mean excess 0.103, mean excess -0.133; set 1 rise 0.051 allowed 0.194 SE 0.050, set 2 rise 0.065 allowed 0.188 SE 0.047
+  - RANK_PUSHED: Z -1.45, minimum breaching mean excess 1.068, mean excess -0.514; set 1 rise 0.327 allowed 0.404 SE 0.506, set 2 rise -0.537 allowed 0.413 SE 0.500
+  - CHECKDOWN: Z -13.04, minimum breaching mean excess 0.172, mean excess -0.743; set 1 rise -0.118 allowed 0.678 SE 0.075, set 2 rise -0.016 allowed 0.675 SE 0.088
+  - CLEAN_EXPIRY: Z -2.26, minimum breaching mean excess 0.695, mean excess -0.601; set 1 rise -0.407 allowed -0.001 SE 0.235, set 2 rise -0.796 allowed 0.000 SE 0.543
+  - DESPERATION: Z 0.28, minimum breaching mean excess 1.394, mean excess 0.121; set 1 rise -0.047 allowed 0.710 SE 0.663, set 2 rise 1.698 allowed 0.700 SE 0.651
+  - ON_THE_RUN: Z -3.50, minimum breaching mean excess 2.300, mean excess -2.689; set 1 rise -1.858 allowed 0.319 SE 1.078, set 2 rise -2.821 allowed 0.380 SE 1.090
+  - DESPERATION: DIRTY set 1 153 INT of 2728, DIRTY set 2 162 INT of 2618; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 0 INT of 28, AFTER_CLEAN_MOVE set 2 0 INT of 36; OTHER set 1 79 INT of 25134, OTHER set 2 73 INT of 25062
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 0 INT of 432, OTHER set 2 2 INT of 395
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 79 INT of 1327, PRESSURED set 2 72 INT of 1358
+- J14 against J13, gen: unguarded (Z 0.58)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 0.58, minimum breaching mean excess 0.334, mean excess 0.094; set 1 rise 0.665 allowed 0.304 SE 0.234, set 2 rise 0.132 allowed 0.305 SE 0.238
+  - PROGRESSION: Z 1.16, minimum breaching mean excess 0.383, mean excess 0.143; set 1 rise 0.480 allowed 0.181 SE 0.175, set 2 rise 0.165 allowed 0.176 SE 0.186
+  - RANK_PUSHED: Z -0.89, minimum breaching mean excess 1.906, mean excess -0.564; set 1 rise 0.084 allowed 0.395 SE 0.892, set 2 rise -0.409 allowed 0.409 SE 0.905
+  - CHECKDOWN: Z -6.27, minimum breaching mean excess 1.017, mean excess -2.125; set 1 rise -1.406 allowed 0.673 SE 0.460, set 2 rise -1.495 allowed 0.677 SE 0.500
+  - CLEAN_EXPIRY: Z 0.34, minimum breaching mean excess 4.875, mean excess 0.570; set 1 rise 1.457 allowed -0.012 SE 2.345, set 2 rise -0.329 allowed 0.000 SE 2.253
+  - DESPERATION: Z -3.29, minimum breaching mean excess 2.345, mean excess -2.576; set 1 rise -1.622 allowed 0.693 SE 1.099, set 2 rise -2.115 allowed 0.722 SE 1.111
+  - ON_THE_RUN: Z -0.85, minimum breaching mean excess 3.824, mean excess -1.098; set 1 rise 0.626 allowed 0.407 SE 1.779, set 2 rise -1.968 allowed 0.447 SE 1.827
+  - DESPERATION: DIRTY set 1 389 INT of 2514, DIRTY set 2 368 INT of 2405; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 1 INT of 19, AFTER_CLEAN_MOVE set 2 1 INT of 10; OTHER set 1 353 INT of 14792, OTHER set 2 370 INT of 14859
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 1, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 72 INT of 404, OTHER set 2 52 INT of 363
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 113 INT of 804, PRESSURED set 2 119 INT of 790
+- J15 against J0, flat: unguarded (Z -0.08)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z -0.08, minimum breaching mean excess 0.154, mean excess -0.006; set 1 rise -0.009 allowed -0.001 SE 0.110, set 2 rise -0.005 allowed 0.000 SE 0.108
+  - PROGRESSION: Z 0.09, minimum breaching mean excess 0.098, mean excess 0.003; set 1 rise -0.000 allowed -0.001 SE 0.046, set 2 rise 0.005 allowed 0.001 SE 0.046
+  - RANK_PUSHED: Z -0.07, minimum breaching mean excess 1.083, mean excess -0.026; set 1 rise -0.049 allowed 0.000 SE 0.515, set 2 rise -0.004 allowed -0.001 SE 0.506
+  - CHECKDOWN: Z -0.43, minimum breaching mean excess 0.169, mean excess -0.025; set 1 rise 0.000 allowed -0.000 SE 0.077, set 2 rise -0.047 allowed 0.003 SE 0.082
+  - CLEAN_EXPIRY: Z -0.18, minimum breaching mean excess 0.944, mean excess -0.075; set 1 rise 0.003 allowed 0.000 SE 0.363, set 2 rise -0.152 allowed 0.000 SE 0.574
+  - DESPERATION: Z 0.12, minimum breaching mean excess 1.410, mean excess 0.058; set 1 rise 0.096 allowed 0.002 SE 0.697, set 2 rise 0.021 allowed -0.002 SE 0.635
+  - ON_THE_RUN: Z -0.12, minimum breaching mean excess 2.280, mean excess -0.093; set 1 rise -0.201 allowed -0.011 SE 1.117, set 2 rise -0.004 allowed -0.009 SE 1.036
+  - DESPERATION: DIRTY set 1 134 INT of 2268, DIRTY set 2 120 INT of 2378; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 0 INT of 379, AFTER_CLEAN_MOVE set 2 3 INT of 322; OTHER set 1 56 INT of 22620, OTHER set 2 54 INT of 22735
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 3 INT of 670, OTHER set 2 7 INT of 672
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 75 INT of 1065, PRESSURED set 2 62 INT of 1038
+- J15 against J0, gen: unguarded (Z -0.09)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z -0.09, minimum breaching mean excess 0.328, mean excess -0.015; set 1 rise -0.026 allowed -0.000 SE 0.231, set 2 rise -0.003 allowed 0.002 SE 0.234
+  - PROGRESSION: Z 0.13, minimum breaching mean excess 0.385, mean excess 0.017; set 1 rise 0.006 allowed 0.002 SE 0.178, set 2 rise 0.031 allowed 0.001 SE 0.185
+  - RANK_PUSHED: Z 0.01, minimum breaching mean excess 1.813, mean excess 0.007; set 1 rise 0.026 allowed 0.001 SE 0.858, set 2 rise -0.003 allowed 0.008 SE 0.852
+  - CHECKDOWN: Z 0.14, minimum breaching mean excess 1.021, mean excess 0.051; set 1 rise -0.008 allowed -0.005 SE 0.450, set 2 rise 0.103 allowed -0.002 SE 0.517
+  - CLEAN_EXPIRY: Z -0.08, minimum breaching mean excess 5.155, mean excess -0.139; set 1 rise 0.083 allowed -0.000 SE 2.393, set 2 rise -0.360 allowed -0.000 SE 2.469
+  - DESPERATION: Z -0.26, minimum breaching mean excess 2.238, mean excess -0.197; set 1 rise -0.181 allowed -0.002 SE 1.062, set 2 rise -0.214 allowed 0.002 SE 1.048
+  - ON_THE_RUN: Z -0.23, minimum breaching mean excess 3.668, mean excess -0.279; set 1 rise -0.343 allowed -0.011 SE 1.705, set 2 rise -0.232 allowed -0.006 SE 1.754
+  - DESPERATION: DIRTY set 1 362 INT of 2333, DIRTY set 2 364 INT of 2373; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 3 INT of 86, AFTER_CLEAN_MOVE set 2 5 INT of 66; OTHER set 1 318 INT of 13951, OTHER set 2 360 INT of 14315
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 1; OTHER set 1 77 INT of 477, OTHER set 2 66 INT of 432
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 98 INT of 773, PRESSURED set 2 125 INT of 832
+- J16 against J15, flat: unguarded (Z -0.17)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z -0.17, minimum breaching mean excess 0.154, mean excess -0.013; set 1 rise 0.000 allowed 0.000 SE 0.110, set 2 rise -0.026 allowed -0.001 SE 0.108
+  - PROGRESSION: Z 0.06, minimum breaching mean excess 0.098, mean excess 0.002; set 1 rise 0.004 allowed 0.001 SE 0.046, set 2 rise -0.001 allowed -0.002 SE 0.046
+  - RANK_PUSHED: Z -0.55, minimum breaching mean excess 1.075, mean excess -0.197; set 1 rise -0.133 allowed -0.004 SE 0.512, set 2 rise -0.261 allowed 0.004 SE 0.502
+  - CHECKDOWN: Z 0.71, minimum breaching mean excess 0.172, mean excess 0.042; set 1 rise 0.015 allowed -0.002 SE 0.078, set 2 rise 0.062 allowed -0.005 SE 0.084
+  - CLEAN_EXPIRY: Z 0.37, minimum breaching mean excess 0.959, mean excess 0.159; set 1 rise -0.002 allowed 0.000 SE 0.364, set 2 rise 0.320 allowed 0.000 SE 0.597
+  - DESPERATION: Z -0.06, minimum breaching mean excess 1.410, mean excess -0.022; set 1 rise 0.064 allowed -0.000 SE 0.701, set 2 rise -0.114 allowed -0.006 SE 0.632
+  - ON_THE_RUN: Z 0.21, minimum breaching mean excess 2.281, mean excess 0.157; set 1 rise 0.028 allowed 0.004 SE 1.107, set 2 rise 0.306 allowed 0.015 SE 1.045
+  - DESPERATION: DIRTY set 1 136 INT of 2277, DIRTY set 2 117 INT of 2372; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 0 INT of 388, AFTER_CLEAN_MOVE set 2 3 INT of 335; OTHER set 1 57 INT of 22666, OTHER set 2 54 INT of 22844
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 3 INT of 673, OTHER set 2 9 INT of 661
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 76 INT of 1075, PRESSURED set 2 67 INT of 1067
+- J16 against J15, gen: unguarded (Z 0.02)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 0.02, minimum breaching mean excess 0.328, mean excess 0.003; set 1 rise 0.045 allowed 0.001 SE 0.231, set 2 rise -0.037 allowed -0.000 SE 0.234
+  - PROGRESSION: Z -0.14, minimum breaching mean excess 0.385, mean excess -0.018; set 1 rise 0.020 allowed -0.001 SE 0.179, set 2 rise -0.060 allowed -0.002 SE 0.184
+  - RANK_PUSHED: Z -0.10, minimum breaching mean excess 1.809, mean excess -0.061; set 1 rise 0.002 allowed 0.001 SE 0.856, set 2 rise -0.119 allowed 0.004 SE 0.849
+  - CHECKDOWN: Z 0.07, minimum breaching mean excess 1.027, mean excess 0.021; set 1 rise 0.052 allowed 0.005 SE 0.453, set 2 rise -0.004 allowed 0.001 SE 0.519
+  - CLEAN_EXPIRY: Z 0.01, minimum breaching mean excess 5.138, mean excess 0.021; set 1 rise -0.320 allowed 0.000 SE 2.377, set 2 rise 0.360 allowed -0.002 SE 2.469
+  - DESPERATION: Z -0.06, minimum breaching mean excess 2.234, mean excess -0.047; set 1 rise 0.007 allowed 0.014 SE 1.062, set 2 rise -0.081 allowed 0.007 SE 1.044
+  - ON_THE_RUN: Z 0.18, minimum breaching mean excess 3.666, mean excess 0.222; set 1 rise -0.048 allowed 0.020 SE 1.694, set 2 rise 0.499 allowed -0.011 SE 1.764
+  - DESPERATION: DIRTY set 1 360 INT of 2319, DIRTY set 2 363 INT of 2379; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 2 INT of 89, AFTER_CLEAN_MOVE set 2 4 INT of 66; OTHER set 1 322 INT of 13959, OTHER set 2 354 INT of 14380
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 1; OTHER set 1 75 INT of 474, OTHER set 2 66 INT of 422
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 1; PRESSURED set 1 97 INT of 768, PRESSURED set 2 129 INT of 830
+- J17 against J0, flat: unguarded (Z -0.02)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z -0.02, minimum breaching mean excess 0.155, mean excess -0.001; set 1 rise -0.008 allowed -0.001 SE 0.110, set 2 rise 0.005 allowed 0.000 SE 0.108
+  - PROGRESSION: Z 0.02, minimum breaching mean excess 0.097, mean excess 0.001; set 1 rise -0.004 allowed -0.001 SE 0.046, set 2 rise 0.005 allowed 0.001 SE 0.046
+  - RANK_PUSHED: Z -0.01, minimum breaching mean excess 1.083, mean excess -0.003; set 1 rise -0.035 allowed -0.000 SE 0.515, set 2 rise 0.028 allowed -0.001 SE 0.506
+  - CHECKDOWN: Z -0.42, minimum breaching mean excess 0.169, mean excess -0.025; set 1 rise 0.000 allowed 0.001 SE 0.077, set 2 rise -0.047 allowed 0.002 SE 0.082
+  - CLEAN_EXPIRY: Z -0.18, minimum breaching mean excess 0.945, mean excess -0.073; set 1 rise 0.005 allowed 0.000 SE 0.364, set 2 rise -0.151 allowed 0.000 SE 0.574
+  - DESPERATION: Z 0.09, minimum breaching mean excess 1.410, mean excess 0.046; set 1 rise 0.091 allowed 0.002 SE 0.697, set 2 rise 0.004 allowed 0.001 SE 0.635
+  - ON_THE_RUN: Z -0.03, minimum breaching mean excess 2.285, mean excess -0.025; set 1 rise -0.195 allowed -0.007 SE 1.117, set 2 rise 0.135 allowed -0.003 SE 1.040
+  - DESPERATION: DIRTY set 1 134 INT of 2270, DIRTY set 2 119 INT of 2366; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 0 INT of 380, AFTER_CLEAN_MOVE set 2 3 INT of 321; OTHER set 1 55 INT of 22617, OTHER set 2 54 INT of 22758
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 3 INT of 668, OTHER set 2 7 INT of 671
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 75 INT of 1064, PRESSURED set 2 64 INT of 1047
+- J17 against J0, gen: unguarded (Z -0.17)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z -0.17, minimum breaching mean excess 0.328, mean excess -0.028; set 1 rise -0.004 allowed -0.000 SE 0.231, set 2 rise -0.050 allowed 0.002 SE 0.234
+  - PROGRESSION: Z -0.02, minimum breaching mean excess 0.384, mean excess -0.002; set 1 rise 0.000 allowed 0.001 SE 0.178, set 2 rise -0.002 allowed 0.001 SE 0.184
+  - RANK_PUSHED: Z -0.08, minimum breaching mean excess 1.811, mean excess -0.051; set 1 rise 0.018 allowed -0.001 SE 0.856, set 2 rise -0.120 allowed 0.000 SE 0.851
+  - CHECKDOWN: Z 0.10, minimum breaching mean excess 1.021, mean excess 0.029; set 1 rise 0.113 allowed -0.002 SE 0.455, set 2 rise -0.055 allowed 0.001 SE 0.511
+  - CLEAN_EXPIRY: Z -0.05, minimum breaching mean excess 5.189, mean excess -0.085; set 1 rise -0.282 allowed -0.000 SE 2.392, set 2 rise 0.111 allowed 0.000 SE 2.503
+  - DESPERATION: Z -0.19, minimum breaching mean excess 2.240, mean excess -0.145; set 1 rise -0.131 allowed 0.003 SE 1.063, set 2 rise -0.149 allowed 0.007 SE 1.049
+  - ON_THE_RUN: Z -0.07, minimum breaching mean excess 3.673, mean excess -0.086; set 1 rise -0.067 allowed -0.002 SE 1.713, set 2 rise -0.108 allowed -0.001 SE 1.750
+  - DESPERATION: DIRTY set 1 363 INT of 2332, DIRTY set 2 366 INT of 2376; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 2 INT of 87, AFTER_CLEAN_MOVE set 2 5 INT of 65; OTHER set 1 319 INT of 13985, OTHER set 2 356 INT of 14351
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 1; OTHER set 1 74 INT of 469, OTHER set 2 66 INT of 419
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 100 INT of 772, PRESSURED set 2 128 INT of 845
+- J18 against J17, flat: unguarded (Z -0.22)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z -0.22, minimum breaching mean excess 0.154, mean excess -0.017; set 1 rise 0.015 allowed 0.000 SE 0.110, set 2 rise -0.049 allowed -0.001 SE 0.108
+  - PROGRESSION: Z -0.02, minimum breaching mean excess 0.097, mean excess -0.001; set 1 rise 0.008 allowed 0.001 SE 0.046, set 2 rise -0.010 allowed -0.001 SE 0.046
+  - RANK_PUSHED: Z -0.38, minimum breaching mean excess 1.078, mean excess -0.136; set 1 rise -0.013 allowed -0.001 SE 0.514, set 2 rise -0.257 allowed 0.002 SE 0.503
+  - CHECKDOWN: Z 0.70, minimum breaching mean excess 0.172, mean excess 0.041; set 1 rise 0.015 allowed 0.001 SE 0.078, set 2 rise 0.063 allowed -0.005 SE 0.084
+  - CLEAN_EXPIRY: Z 0.19, minimum breaching mean excess 0.945, mean excess 0.079; set 1 rise -0.009 allowed 0.000 SE 0.362, set 2 rise 0.167 allowed 0.000 SE 0.579
+  - DESPERATION: Z 0.05, minimum breaching mean excess 1.413, mean excess 0.030; set 1 rise 0.151 allowed -0.001 SE 0.704, set 2 rise -0.099 allowed -0.006 SE 0.632
+  - ON_THE_RUN: Z -0.23, minimum breaching mean excess 2.269, mean excess -0.170; set 1 rise -0.159 allowed 0.007 SE 1.109, set 2 rise -0.170 allowed 0.005 SE 1.033
+  - DESPERATION: DIRTY set 1 137 INT of 2263, DIRTY set 2 117 INT of 2373; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 0 INT of 389, AFTER_CLEAN_MOVE set 2 3 INT of 338; OTHER set 1 57 INT of 22667, OTHER set 2 52 INT of 22848
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 3 INT of 681, OTHER set 2 8 INT of 661
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 72 INT of 1045, PRESSURED set 2 64 INT of 1077
+- J18 against J17, gen: unguarded (Z 0.10)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 0.10, minimum breaching mean excess 0.328, mean excess 0.017; set 1 rise 0.007 allowed -0.000 SE 0.231, set 2 rise 0.028 allowed 0.001 SE 0.233
+  - PROGRESSION: Z -0.04, minimum breaching mean excess 0.384, mean excess -0.005; set 1 rise 0.008 allowed 0.001 SE 0.178, set 2 rise -0.016 allowed 0.001 SE 0.184
+  - RANK_PUSHED: Z 0.06, minimum breaching mean excess 1.809, mean excess 0.037; set 1 rise 0.115 allowed -0.003 SE 0.857, set 2 rise -0.037 allowed 0.008 SE 0.848
+  - CHECKDOWN: Z 0.03, minimum breaching mean excess 1.025, mean excess 0.010; set 1 rise -0.019 allowed 0.002 SE 0.459, set 2 rise 0.048 allowed 0.005 SE 0.509
+  - CLEAN_EXPIRY: Z -0.09, minimum breaching mean excess 5.170, mean excess -0.157; set 1 rise -0.279 allowed -0.000 SE 2.369, set 2 rise -0.037 allowed -0.002 SE 2.509
+  - DESPERATION: Z 0.02, minimum breaching mean excess 2.238, mean excess 0.014; set 1 rise 0.155 allowed 0.005 SE 1.066, set 2 rise -0.129 allowed -0.006 SE 1.043
+  - ON_THE_RUN: Z 0.28, minimum breaching mean excess 3.692, mean excess 0.360; set 1 rise -0.388 allowed 0.012 SE 1.703, set 2 rise 1.094 allowed -0.025 SE 1.780
+  - DESPERATION: DIRTY set 1 363 INT of 2309, DIRTY set 2 366 INT of 2396; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 3 INT of 86, AFTER_CLEAN_MOVE set 2 4 INT of 65; OTHER set 1 320 INT of 14027, OTHER set 2 355 INT of 14365
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 1; OTHER set 1 73 INT of 471, OTHER set 2 66 INT of 420
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 1; PRESSURED set 1 96 INT of 764, PRESSURED set 2 134 INT of 824
+- J19 against J0, flat: unguarded (Z -0.26)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z -0.26, minimum breaching mean excess 0.154, mean excess -0.020; set 1 rise -0.055 allowed -0.003 SE 0.110, set 2 rise 0.011 allowed -0.000 SE 0.108
+  - PROGRESSION: Z 0.18, minimum breaching mean excess 0.098, mean excess 0.006; set 1 rise -0.012 allowed -0.001 SE 0.045, set 2 rise 0.025 allowed 0.002 SE 0.047
+  - RANK_PUSHED: Z -0.27, minimum breaching mean excess 1.081, mean excess -0.098; set 1 rise -0.243 allowed -0.006 SE 0.513, set 2 rise 0.038 allowed -0.003 SE 0.506
+  - CHECKDOWN: Z 0.10, minimum breaching mean excess 0.173, mean excess 0.005; set 1 rise 0.014 allowed -0.007 SE 0.078, set 2 rise -0.017 allowed -0.007 SE 0.085
+  - CLEAN_EXPIRY: Z -0.44, minimum breaching mean excess 0.899, mean excess -0.128; set 1 rise -0.144 allowed 0.000 SE 0.333, set 2 rise -0.112 allowed 0.000 SE 0.584
+  - DESPERATION: Z -0.18, minimum breaching mean excess 1.404, mean excess -0.082; set 1 rise -0.093 allowed -0.010 SE 0.692, set 2 rise -0.088 allowed -0.006 SE 0.635
+  - ON_THE_RUN: Z -0.00, minimum breaching mean excess 2.289, mean excess -0.009; set 1 rise -0.169 allowed -0.006 SE 1.123, set 2 rise 0.166 allowed 0.022 SE 1.038
+  - DESPERATION: DIRTY set 1 130 INT of 2273, DIRTY set 2 115 INT of 2329; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 0 INT of 373, AFTER_CLEAN_MOVE set 2 2 INT of 322; OTHER set 1 53 INT of 22547, OTHER set 2 60 INT of 22839
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 2 INT of 665, OTHER set 2 7 INT of 647
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 1, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 74 INT of 1045, PRESSURED set 2 65 INT of 1058
+- J19 against J0, gen: unguarded (Z -1.24)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z -1.24, minimum breaching mean excess 0.326, mean excess -0.203; set 1 rise -0.159 allowed -0.003 SE 0.229, set 2 rise -0.243 allowed 0.007 SE 0.232
+  - PROGRESSION: Z -0.59, minimum breaching mean excess 0.381, mean excess -0.075; set 1 rise 0.008 allowed -0.005 SE 0.178, set 2 rise -0.158 allowed 0.006 SE 0.181
+  - RANK_PUSHED: Z -0.29, minimum breaching mean excess 1.807, mean excess -0.173; set 1 rise -0.247 allowed -0.001 SE 0.853, set 2 rise -0.085 allowed 0.014 SE 0.850
+  - CHECKDOWN: Z -0.28, minimum breaching mean excess 1.009, mean excess -0.099; set 1 rise -0.029 allowed -0.001 SE 0.449, set 2 rise -0.157 allowed 0.012 SE 0.506
+  - CLEAN_EXPIRY: Z -0.77, minimum breaching mean excess 5.111, mean excess -1.317; set 1 rise -0.788 allowed 0.004 SE 2.365, set 2 rise -1.844 allowed -0.002 SE 2.455
+  - DESPERATION: Z -1.10, minimum breaching mean excess 2.222, mean excess -0.813; set 1 rise -1.074 allowed 0.002 SE 1.050, set 2 rise -0.549 allowed 0.003 SE 1.045
+  - ON_THE_RUN: Z 0.03, minimum breaching mean excess 3.717, mean excess 0.036; set 1 rise -0.070 allowed 0.006 SE 1.726, set 2 rise 0.167 allowed 0.018 SE 1.779
+  - DESPERATION: DIRTY set 1 340 INT of 2325, DIRTY set 2 355 INT of 2366; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 4 INT of 98, AFTER_CLEAN_MOVE set 2 5 INT of 65; OTHER set 1 318 INT of 13968, OTHER set 2 336 INT of 14455
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 1; OTHER set 1 73 INT of 478, OTHER set 2 56 INT of 406
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 97 INT of 749, PRESSURED set 2 124 INT of 804
+- J20 against J19, flat: unguarded (Z 1.27)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 1.27, minimum breaching mean excess 0.156, mean excess 0.099; set 1 rise 0.136 allowed 0.004 SE 0.111, set 2 rise 0.067 allowed 0.001 SE 0.109
+  - PROGRESSION: Z 0.58, minimum breaching mean excess 0.101, mean excess 0.019; set 1 rise 0.032 allowed 0.002 SE 0.046, set 2 rise 0.003 allowed -0.005 SE 0.048
+  - RANK_PUSHED: Z 0.48, minimum breaching mean excess 1.078, mean excess 0.175; set 1 rise 0.393 allowed -0.005 SE 0.513, set 2 rise -0.035 allowed 0.013 SE 0.504
+  - CHECKDOWN: Z 0.08, minimum breaching mean excess 0.175, mean excess 0.006; set 1 rise -0.012 allowed 0.016 SE 0.079, set 2 rise 0.044 allowed 0.004 SE 0.087
+  - CLEAN_EXPIRY: Z 0.80, minimum breaching mean excess 0.966, mean excess 0.248; set 1 rise 0.294 allowed 0.000 SE 0.365, set 2 rise 0.202 allowed 0.000 SE 0.607
+  - DESPERATION: Z -0.35, minimum breaching mean excess 1.387, mean excess -0.160; set 1 rise -0.132 allowed 0.008 SE 0.684, set 2 rise -0.194 allowed -0.014 SE 0.627
+  - ON_THE_RUN: Z 1.05, minimum breaching mean excess 2.318, mean excess 0.807; set 1 rise 0.515 allowed -0.005 SE 1.120, set 2 rise 1.044 allowed -0.051 SE 1.066
+  - DESPERATION: DIRTY set 1 128 INT of 2291, DIRTY set 2 112 INT of 2361; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 2 INT of 400, AFTER_CLEAN_MOVE set 2 6 INT of 379; OTHER set 1 58 INT of 22369, OTHER set 2 56 INT of 22506
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 4 INT of 673, OTHER set 2 8 INT of 623
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 85 INT of 1120, PRESSURED set 2 81 INT of 1127
+- J20 against J19, gen: unguarded (Z 1.22)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 1.22, minimum breaching mean excess 0.326, mean excess 0.199; set 1 rise 0.149 allowed 0.005 SE 0.229, set 2 rise 0.249 allowed -0.004 SE 0.232
+  - PROGRESSION: Z 0.23, minimum breaching mean excess 0.379, mean excess 0.031; set 1 rise -0.090 allowed 0.007 SE 0.176, set 2 rise 0.154 allowed -0.005 SE 0.181
+  - RANK_PUSHED: Z 0.47, minimum breaching mean excess 1.809, mean excess 0.284; set 1 rise 0.527 allowed 0.013 SE 0.857, set 2 rise 0.043 allowed -0.011 SE 0.849
+  - CHECKDOWN: Z -0.56, minimum breaching mean excess 0.991, mean excess -0.178; set 1 rise -0.287 allowed 0.004 SE 0.440, set 2 rise -0.064 allowed 0.001 SE 0.499
+  - CLEAN_EXPIRY: Z 0.67, minimum breaching mean excess 5.113, mean excess 1.191; set 1 rise -0.369 allowed -0.006 SE 2.334, set 2 rise 2.748 allowed 0.002 SE 2.493
+  - DESPERATION: Z 1.59, minimum breaching mean excess 2.226, mean excess 1.185; set 1 rise 1.923 allowed -0.001 SE 1.059, set 2 rise 0.435 allowed -0.011 SE 1.040
+  - ON_THE_RUN: Z -0.21, minimum breaching mean excess 3.691, mean excess -0.264; set 1 rise -0.073 allowed -0.012 SE 1.726, set 2 rise -0.515 allowed -0.048 SE 1.754
+  - DESPERATION: DIRTY set 1 391 INT of 2363, DIRTY set 2 371 INT of 2403; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 2 INT of 89, AFTER_CLEAN_MOVE set 2 5 INT of 64; OTHER set 1 311 INT of 14144, OTHER set 2 354 INT of 14283
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 69 INT of 463, OTHER set 2 69 INT of 418
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 1; PRESSURED set 1 98 INT of 761, PRESSURED set 2 130 INT of 871
+- J21 against J0, flat: unguarded (Z 0.39)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 0.39, minimum breaching mean excess 0.155, mean excess 0.030; set 1 rise 0.040 allowed -0.006 SE 0.111, set 2 rise 0.011 allowed -0.004 SE 0.108
+  - PROGRESSION: Z 0.24, minimum breaching mean excess 0.098, mean excess 0.009; set 1 rise -0.028 allowed -0.002 SE 0.045, set 2 rise 0.044 allowed 0.000 SE 0.048
+  - RANK_PUSHED: Z 0.28, minimum breaching mean excess 1.079, mean excess 0.101; set 1 rise 0.199 allowed -0.002 SE 0.514, set 2 rise 0.000 allowed -0.001 SE 0.504
+  - CHECKDOWN: Z 0.28, minimum breaching mean excess 0.175, mean excess 0.016; set 1 rise 0.015 allowed -0.005 SE 0.078, set 2 rise 0.010 allowed -0.001 SE 0.087
+  - CLEAN_EXPIRY: Z 0.89, minimum breaching mean excess 1.065, mean excess 0.363; set 1 rise 0.177 allowed 0.000 SE 0.402, set 2 rise 0.549 allowed 0.000 SE 0.669
+  - DESPERATION: Z -0.83, minimum breaching mean excess 1.373, mean excess -0.363; set 1 rise -0.085 allowed -0.008 SE 0.686, set 2 rise -0.674 allowed -0.024 SE 0.613
+  - ON_THE_RUN: Z 0.73, minimum breaching mean excess 2.507, mean excess 0.602; set 1 rise 0.392 allowed -0.030 SE 1.225, set 2 rise 0.763 allowed -0.019 SE 1.142
+  - DESPERATION: DIRTY set 1 135 INT of 2357, DIRTY set 2 104 INT of 2390; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 0 INT of 401, AFTER_CLEAN_MOVE set 2 3 INT of 344; OTHER set 1 50 INT of 22787, OTHER set 2 63 INT of 22711
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 4 INT of 644, OTHER set 2 11 INT of 631
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 62 INT of 812, PRESSURED set 2 55 INT of 816
+- J21 against J0, gen: unguarded (Z -1.08)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z -1.08, minimum breaching mean excess 0.326, mean excess -0.177; set 1 rise -0.101 allowed -0.004 SE 0.230, set 2 rise -0.256 allowed 0.002 SE 0.232
+  - PROGRESSION: Z -0.72, minimum breaching mean excess 0.380, mean excess -0.092; set 1 rise -0.030 allowed 0.000 SE 0.177, set 2 rise -0.154 allowed -0.001 SE 0.181
+  - RANK_PUSHED: Z -0.44, minimum breaching mean excess 1.799, mean excess -0.266; set 1 rise -0.141 allowed 0.007 SE 0.853, set 2 rise -0.375 allowed 0.008 SE 0.844
+  - CHECKDOWN: Z 0.01, minimum breaching mean excess 1.017, mean excess -0.007; set 1 rise 0.170 allowed 0.004 SE 0.457, set 2 rise -0.164 allowed 0.015 SE 0.505
+  - CLEAN_EXPIRY: Z -0.26, minimum breaching mean excess 5.119, mean excess -0.443; set 1 rise -0.706 allowed -0.002 SE 2.348, set 2 rise -0.182 allowed -0.000 SE 2.482
+  - DESPERATION: Z -0.75, minimum breaching mean excess 2.224, mean excess -0.550; set 1 rise -0.342 allowed -0.011 SE 1.058, set 2 rise -0.771 allowed -0.001 SE 1.039
+  - ON_THE_RUN: Z 0.01, minimum breaching mean excess 3.858, mean excess 0.015; set 1 rise 0.099 allowed -0.015 SE 1.816, set 2 rise -0.084 allowed -0.000 SE 1.821
+  - DESPERATION: DIRTY set 1 361 INT of 2351, DIRTY set 2 353 INT of 2388; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 1 INT of 97, AFTER_CLEAN_MOVE set 2 4 INT of 66; OTHER set 1 320 INT of 14162, OTHER set 2 336 INT of 14385
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 1; OTHER set 1 76 INT of 495, OTHER set 2 66 INT of 427
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 82 INT of 625, PRESSURED set 2 110 INT of 725
+- J22 against J21, flat: unguarded (Z 1.96)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 1.96, minimum breaching mean excess 0.161, mean excess 0.158; set 1 rise 0.208 allowed 0.018 SE 0.115, set 2 rise 0.141 allowed 0.015 SE 0.112
+  - PROGRESSION: Z 0.71, minimum breaching mean excess 0.103, mean excess 0.024; set 1 rise 0.043 allowed 0.003 SE 0.046, set 2 rise 0.003 allowed -0.003 SE 0.051
+  - RANK_PUSHED: Z 0.87, minimum breaching mean excess 1.106, mean excess 0.321; set 1 rise 0.417 allowed 0.002 SE 0.527, set 2 rise 0.245 allowed 0.017 SE 0.516
+  - CHECKDOWN: Z 0.26, minimum breaching mean excess 0.189, mean excess 0.022; set 1 rise 0.140 allowed 0.030 SE 0.095, set 2 rise -0.060 allowed 0.005 SE 0.084
+  - CLEAN_EXPIRY: Z -0.16, minimum breaching mean excess 1.229, mean excess -0.131; set 1 rise 0.248 allowed 0.000 SE 0.496, set 2 rise -0.511 allowed 0.000 SE 0.697
+  - DESPERATION: Z 1.21, minimum breaching mean excess 1.427, mean excess 0.550; set 1 rise -0.071 allowed 0.001 SE 0.701, set 2 rise 1.196 allowed 0.025 SE 0.647
+  - ON_THE_RUN: Z -0.12, minimum breaching mean excess 2.424, mean excess -0.079; set 1 rise 0.435 allowed 0.098 SE 1.200, set 2 rise -0.419 allowed 0.076 SE 1.091
+  - DESPERATION: DIRTY set 1 115 INT of 2033, DIRTY set 2 119 INT of 2145; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 2 INT of 353, AFTER_CLEAN_MOVE set 2 5 INT of 338; OTHER set 1 53 INT of 20893, OTHER set 2 57 INT of 21071
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 5 INT of 575, OTHER set 2 7 INT of 568
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 1, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 105 INT of 1300, PRESSURED set 2 89 INT of 1408
+- J22 against J21, gen: unguarded (Z 1.78)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 1.78, minimum breaching mean excess 0.331, mean excess 0.296; set 1 rise 0.289 allowed 0.024 SE 0.234, set 2 rise 0.349 allowed 0.022 SE 0.235
+  - PROGRESSION: Z -0.54, minimum breaching mean excess 0.380, mean excess -0.068; set 1 rise -0.049 allowed 0.006 SE 0.178, set 2 rise -0.080 allowed 0.001 SE 0.180
+  - RANK_PUSHED: Z 0.38, minimum breaching mean excess 1.829, mean excess 0.234; set 1 rise 0.269 allowed -0.001 SE 0.869, set 2 rise 0.184 allowed -0.015 SE 0.856
+  - CHECKDOWN: Z 0.23, minimum breaching mean excess 1.039, mean excess 0.077; set 1 rise 0.128 allowed 0.012 SE 0.473, set 2 rise 0.072 allowed 0.032 SE 0.508
+  - CLEAN_EXPIRY: Z 0.17, minimum breaching mean excess 5.145, mean excess 0.281; set 1 rise 1.903 allowed 0.000 SE 2.405, set 2 rise -1.343 allowed -0.002 SE 2.446
+  - DESPERATION: Z 1.57, minimum breaching mean excess 2.301, mean excess 1.197; set 1 rise 0.662 allowed 0.051 SE 1.092, set 2 rise 1.816 allowed 0.032 SE 1.077
+  - ON_THE_RUN: Z -0.13, minimum breaching mean excess 3.483, mean excess -0.146; set 1 rise 0.298 allowed 0.021 SE 1.656, set 2 rise -0.477 allowed 0.092 SE 1.629
+  - DESPERATION: DIRTY set 1 337 INT of 2104, DIRTY set 2 363 INT of 2187; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 2 INT of 74, AFTER_CLEAN_MOVE set 2 2 INT of 62; OTHER set 1 288 INT of 13095, OTHER set 2 302 INT of 13313
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 78 INT of 452, OTHER set 2 58 INT of 412
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 170 INT of 1267, PRESSURED set 2 210 INT of 1429
+- J23 against J0, flat: unguarded (Z 0.04)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 0.04, minimum breaching mean excess 0.154, mean excess 0.003; set 1 rise -0.002 allowed 0.001 SE 0.110, set 2 rise 0.011 allowed 0.003 SE 0.108
+  - PROGRESSION: Z 0.28, minimum breaching mean excess 0.098, mean excess 0.009; set 1 rise 0.020 allowed 0.002 SE 0.047, set 2 rise 0.003 allowed 0.003 SE 0.046
+  - RANK_PUSHED: Z -0.31, minimum breaching mean excess 1.080, mean excess -0.112; set 1 rise -0.131 allowed -0.006 SE 0.514, set 2 rise -0.094 allowed 0.005 SE 0.504
+  - CHECKDOWN: Z 0.31, minimum breaching mean excess 0.178, mean excess 0.018; set 1 rise 0.032 allowed 0.003 SE 0.080, set 2 rise 0.014 allowed 0.007 SE 0.088
+  - CLEAN_EXPIRY: Z 0.56, minimum breaching mean excess 1.009, mean excess 0.206; set 1 rise 0.129 allowed 0.000 SE 0.384, set 2 rise 0.283 allowed 0.000 SE 0.625
+  - DESPERATION: Z 0.18, minimum breaching mean excess 1.404, mean excess 0.079; set 1 rise -0.010 allowed 0.006 SE 0.689, set 2 rise 0.168 allowed -0.007 SE 0.637
+  - ON_THE_RUN: Z 0.37, minimum breaching mean excess 2.315, mean excess 0.284; set 1 rise 0.150 allowed -0.008 SE 1.132, set 2 rise 0.400 allowed -0.010 SE 1.054
+  - DESPERATION: DIRTY set 1 136 INT of 2344, DIRTY set 2 125 INT of 2407; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 0 INT of 376, AFTER_CLEAN_MOVE set 2 4 INT of 334; OTHER set 1 61 INT of 22768, OTHER set 2 53 INT of 22896
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 4 INT of 698, OTHER set 2 10 INT of 677
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 78 INT of 1055, PRESSURED set 2 66 INT of 1035
+- J23 against J0, gen: unguarded (Z -0.64)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z -0.64, minimum breaching mean excess 0.327, mean excess -0.105; set 1 rise -0.058 allowed 0.003 SE 0.230, set 2 rise -0.152 allowed -0.002 SE 0.233
+  - PROGRESSION: Z -0.22, minimum breaching mean excess 0.382, mean excess -0.029; set 1 rise 0.014 allowed -0.001 SE 0.178, set 2 rise -0.075 allowed -0.003 SE 0.182
+  - RANK_PUSHED: Z -0.45, minimum breaching mean excess 1.807, mean excess -0.274; set 1 rise -0.381 allowed 0.015 SE 0.855, set 2 rise -0.148 allowed 0.005 SE 0.848
+  - CHECKDOWN: Z -0.37, minimum breaching mean excess 1.008, mean excess -0.122; set 1 rise -0.155 allowed 0.012 SE 0.445, set 2 rise -0.062 allowed 0.015 SE 0.510
+  - CLEAN_EXPIRY: Z -0.32, minimum breaching mean excess 5.170, mean excess -0.553; set 1 rise 0.179 allowed -0.000 SE 2.407, set 2 rise -1.282 allowed 0.003 SE 2.468
+  - DESPERATION: Z 0.18, minimum breaching mean excess 2.259, mean excess 0.140; set 1 rise 0.546 allowed 0.004 SE 1.073, set 2 rise -0.259 allowed 0.003 SE 1.057
+  - ON_THE_RUN: Z 0.48, minimum breaching mean excess 3.712, mean excess 0.595; set 1 rise 0.500 allowed 0.006 SE 1.722, set 2 rise 0.705 allowed 0.009 SE 1.778
+  - DESPERATION: DIRTY set 1 377 INT of 2321, DIRTY set 2 351 INT of 2295; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 4 INT of 94, AFTER_CLEAN_MOVE set 2 5 INT of 69; OTHER set 1 322 INT of 14114, OTHER set 2 350 INT of 14532
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 1; OTHER set 1 76 INT of 468, OTHER set 2 59 INT of 411
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 1; PRESSURED set 1 106 INT of 784, PRESSURED set 2 132 INT of 826
+- J24 against J0, flat: unguarded (Z 0.61)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 0.61, minimum breaching mean excess 0.155, mean excess 0.047; set 1 rise 0.008 allowed 0.004 SE 0.110, set 2 rise 0.093 allowed 0.003 SE 0.109
+  - PROGRESSION: Z -0.07, minimum breaching mean excess 0.097, mean excess -0.002; set 1 rise -0.000 allowed 0.001 SE 0.046, set 2 rise -0.001 allowed 0.002 SE 0.046
+  - RANK_PUSHED: Z 0.20, minimum breaching mean excess 1.084, mean excess 0.072; set 1 rise 0.051 allowed 0.005 SE 0.515, set 2 rise 0.105 allowed 0.007 SE 0.507
+  - CHECKDOWN: Z 0.71, minimum breaching mean excess 0.183, mean excess 0.043; set 1 rise 0.064 allowed 0.006 SE 0.083, set 2 rise 0.032 allowed 0.006 SE 0.089
+  - CLEAN_EXPIRY: Z 0.19, minimum breaching mean excess 0.978, mean excess 0.076; set 1 rise 0.024 allowed 0.000 SE 0.372, set 2 rise 0.128 allowed 0.000 SE 0.606
+  - DESPERATION: Z 0.16, minimum breaching mean excess 1.409, mean excess 0.066; set 1 rise -0.457 allowed 0.002 SE 0.677, set 2 rise 0.584 allowed -0.007 SE 0.652
+  - ON_THE_RUN: Z 0.44, minimum breaching mean excess 2.327, mean excess 0.329; set 1 rise -0.245 allowed -0.001 SE 1.121, set 2 rise 0.903 allowed 0.000 SE 1.074
+  - DESPERATION: DIRTY set 1 125 INT of 2334, DIRTY set 2 133 INT of 2371; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 0 INT of 394, AFTER_CLEAN_MOVE set 2 1 INT of 342; OTHER set 1 56 INT of 22627, OTHER set 2 54 INT of 22487
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 3 INT of 640, OTHER set 2 9 INT of 681
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 1; PRESSURED set 1 73 INT of 1043, PRESSURED set 2 71 INT of 1031
+- J24 against J0, gen: unguarded (Z -0.36)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z -0.36, minimum breaching mean excess 0.328, mean excess -0.060; set 1 rise 0.032 allowed -0.002 SE 0.231, set 2 rise -0.149 allowed 0.004 SE 0.233
+  - PROGRESSION: Z 0.03, minimum breaching mean excess 0.384, mean excess 0.003; set 1 rise 0.023 allowed 0.001 SE 0.179, set 2 rise -0.018 allowed -0.003 SE 0.184
+  - RANK_PUSHED: Z -0.11, minimum breaching mean excess 1.813, mean excess -0.066; set 1 rise 0.364 allowed 0.013 SE 0.862, set 2 rise -0.468 allowed 0.015 SE 0.847
+  - CHECKDOWN: Z -0.89, minimum breaching mean excess 0.999, mean excess -0.310; set 1 rise -0.020 allowed 0.009 SE 0.451, set 2 rise -0.567 allowed 0.024 SE 0.494
+  - CLEAN_EXPIRY: Z 0.08, minimum breaching mean excess 5.205, mean excess 0.152; set 1 rise -0.435 allowed -0.000 SE 2.373, set 2 rise 0.739 allowed 0.000 SE 2.539
+  - DESPERATION: Z -0.27, minimum breaching mean excess 2.243, mean excess -0.204; set 1 rise -0.135 allowed -0.032 SE 1.067, set 2 rise -0.301 allowed 0.004 SE 1.048
+  - ON_THE_RUN: Z 0.20, minimum breaching mean excess 3.675, mean excess 0.243; set 1 rise -0.060 allowed -0.044 SE 1.705, set 2 rise 0.490 allowed -0.012 SE 1.761
+  - DESPERATION: DIRTY set 1 357 INT of 2294, DIRTY set 2 361 INT of 2367; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 1 INT of 87, AFTER_CLEAN_MOVE set 2 4 INT of 62; OTHER set 1 322 INT of 13935, OTHER set 2 354 INT of 14322
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 75 INT of 480, OTHER set 2 67 INT of 410
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 1; PRESSURED set 1 102 INT of 787, PRESSURED set 2 134 INT of 850
+- J25 against J0, flat: unguarded (Z 0.76)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 0.76, minimum breaching mean excess 0.155, mean excess 0.059; set 1 rise 0.091 allowed -0.001 SE 0.111, set 2 rise 0.026 allowed -0.001 SE 0.109
+  - PROGRESSION: Z 0.06, minimum breaching mean excess 0.098, mean excess 0.002; set 1 rise -0.011 allowed -0.002 SE 0.046, set 2 rise 0.013 allowed -0.001 SE 0.046
+  - RANK_PUSHED: Z -0.40, minimum breaching mean excess 1.069, mean excess -0.144; set 1 rise -0.072 allowed 0.001 SE 0.509, set 2 rise -0.215 allowed -0.001 SE 0.499
+  - CHECKDOWN: Z 0.97, minimum breaching mean excess 0.185, mean excess 0.060; set 1 rise 0.101 allowed -0.010 SE 0.087, set 2 rise 0.002 allowed -0.007 SE 0.087
+  - CLEAN_EXPIRY: Z 0.06, minimum breaching mean excess 0.979, mean excess -0.006; set 1 rise 0.132 allowed 0.000 SE 0.385, set 2 rise -0.145 allowed 0.000 SE 0.576
+  - DESPERATION: Z -0.03, minimum breaching mean excess 1.403, mean excess -0.012; set 1 rise 0.026 allowed -0.002 SE 0.693, set 2 rise -0.059 allowed -0.007 SE 0.633
+  - ON_THE_RUN: Z 0.02, minimum breaching mean excess 2.286, mean excess 0.035; set 1 rise 0.354 allowed 0.023 SE 1.140, set 2 rise -0.268 allowed -0.008 SE 1.022
+  - DESPERATION: DIRTY set 1 134 INT of 2295, DIRTY set 2 118 INT of 2376; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 0 INT of 382, AFTER_CLEAN_MOVE set 2 3 INT of 316; OTHER set 1 53 INT of 22440, OTHER set 2 55 INT of 22446
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 4 INT of 694, OTHER set 2 7 INT of 667
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 80 INT of 1053, PRESSURED set 2 60 INT of 1051
+- J25 against J0, gen: unguarded (Z 0.64)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 0.64, minimum breaching mean excess 0.329, mean excess 0.105; set 1 rise 0.235 allowed 0.008 SE 0.232, set 2 rise -0.009 allowed 0.008 SE 0.234
+  - PROGRESSION: Z -0.92, minimum breaching mean excess 0.381, mean excess -0.117; set 1 rise -0.068 allowed 0.000 SE 0.177, set 2 rise -0.169 allowed -0.002 SE 0.182
+  - RANK_PUSHED: Z 0.15, minimum breaching mean excess 1.777, mean excess 0.089; set 1 rise 0.185 allowed 0.011 SE 0.841, set 2 rise 0.023 allowed 0.018 SE 0.834
+  - CHECKDOWN: Z 0.17, minimum breaching mean excess 1.029, mean excess 0.052; set 1 rise 0.192 allowed 0.016 SE 0.462, set 2 rise -0.063 allowed 0.009 SE 0.510
+  - CLEAN_EXPIRY: Z 0.80, minimum breaching mean excess 5.329, mean excess 1.425; set 1 rise 2.467 allowed 0.000 SE 2.501, set 2 rise 0.378 allowed -0.005 SE 2.523
+  - DESPERATION: Z -1.17, minimum breaching mean excess 2.225, mean excess -0.862; set 1 rise -0.563 allowed 0.016 SE 1.060, set 2 rise -1.145 allowed 0.000 SE 1.038
+  - ON_THE_RUN: Z -0.05, minimum breaching mean excess 3.665, mean excess -0.051; set 1 rise 0.951 allowed 0.045 SE 1.741, set 2 rise -0.971 allowed 0.038 SE 1.715
+  - DESPERATION: DIRTY set 1 349 INT of 2306, DIRTY set 2 338 INT of 2346; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 4 INT of 78, AFTER_CLEAN_MOVE set 2 3 INT of 60; OTHER set 1 304 INT of 13838, OTHER set 2 328 INT of 14099
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 83 INT of 448, OTHER set 2 66 INT of 413
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 1; PRESSURED set 1 108 INT of 773, PRESSURED set 2 125 INT of 874
+- J26 against J25, flat: unguarded (Z -2.40)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z -2.40, minimum breaching mean excess 0.153, mean excess -0.184; set 1 rise -0.271 allowed -0.037 SE 0.109, set 2 rise -0.175 allowed -0.041 SE 0.107
+  - PROGRESSION: Z 0.68, minimum breaching mean excess 0.097, mean excess 0.023; set 1 rise 0.041 allowed -0.021 SE 0.047, set 2 rise -0.043 allowed -0.027 SE 0.045
+  - RANK_PUSHED: Z 0.96, minimum breaching mean excess 1.096, mean excess 0.353; set 1 rise 0.318 allowed -0.088 SE 0.525, set 2 rise 0.209 allowed -0.091 SE 0.508
+  - CHECKDOWN: Z -0.39, minimum breaching mean excess 0.194, mean excess -0.026; set 1 rise -0.041 allowed 0.026 SE 0.092, set 2 rise 0.044 allowed 0.028 SE 0.091
+  - CLEAN_EXPIRY: Z 0.24, minimum breaching mean excess 0.983, mean excess 0.089; set 1 rise 0.036 allowed 0.000 SE 0.396, set 2 rise 0.143 allowed 0.000 SE 0.558
+  - DESPERATION: Z -1.34, minimum breaching mean excess 1.365, mean excess -0.621; set 1 rise -1.127 allowed -0.102 SE 0.661, set 2 rise -0.321 allowed -0.104 SE 0.627
+  - ON_THE_RUN: Z 0.05, minimum breaching mean excess 2.317, mean excess 0.013; set 1 rise -0.995 allowed -0.091 SE 1.125, set 2 rise 0.878 allowed -0.052 SE 1.061
+  - DESPERATION: DIRTY set 1 107 INT of 2271, DIRTY set 2 106 INT of 2282; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 0 INT of 384, AFTER_CLEAN_MOVE set 2 3 INT of 379; OTHER set 1 64 INT of 23025, OTHER set 2 47 INT of 23241
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 5 INT of 817, OTHER set 2 9 INT of 755
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 68 INT of 1030, PRESSURED set 2 66 INT of 1002
+- J26 against J25, gen: unguarded (Z -2.30)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z -2.30, minimum breaching mean excess 0.326, mean excess -0.375; set 1 rise -0.495 allowed -0.048 SE 0.230, set 2 rise -0.351 allowed -0.048 SE 0.231
+  - PROGRESSION: Z 0.18, minimum breaching mean excess 0.374, mean excess 0.022; set 1 rise 0.000 allowed -0.020 SE 0.175, set 2 rise 0.011 allowed -0.013 SE 0.178
+  - RANK_PUSHED: Z -0.25, minimum breaching mean excess 1.796, mean excess -0.147; set 1 rise -0.122 allowed -0.076 SE 0.851, set 2 rise -0.353 allowed -0.104 SE 0.842
+  - CHECKDOWN: Z -0.43, minimum breaching mean excess 1.021, mean excess -0.139; set 1 rise -0.283 allowed -0.010 SE 0.461, set 2 rise 0.005 allowed 0.011 SE 0.504
+  - CLEAN_EXPIRY: Z -1.62, minimum breaching mean excess 5.018, mean excess -2.715; set 1 rise -2.662 allowed 0.006 SE 2.398, set 2 rise -2.762 allowed -0.000 SE 2.334
+  - DESPERATION: Z 0.69, minimum breaching mean excess 2.225, mean excess 0.505; set 1 rise -0.130 allowed -0.094 SE 1.058, set 2 rise 0.948 allowed -0.098 SE 1.040
+  - ON_THE_RUN: Z 0.45, minimum breaching mean excess 3.782, mean excess 0.577; set 1 rise -1.155 allowed -0.122 SE 1.769, set 2 rise 2.046 allowed -0.141 SE 1.797
+  - DESPERATION: DIRTY set 1 340 INT of 2266, DIRTY set 2 359 INT of 2338; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 5 INT of 112, AFTER_CLEAN_MOVE set 2 5 INT of 94; OTHER set 1 314 INT of 14298, OTHER set 2 340 INT of 14592
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 89 INT of 561, OTHER set 2 69 INT of 522
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 91 INT of 710, PRESSURED set 2 122 INT of 747
+- J27 against J23, flat: unguarded (Z 0.28)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 0.28, minimum breaching mean excess 0.155, mean excess 0.022; set 1 rise 0.054 allowed 0.001 SE 0.111, set 2 rise -0.012 allowed -0.003 SE 0.108
+  - PROGRESSION: Z 0.10, minimum breaching mean excess 0.100, mean excess 0.003; set 1 rise 0.006 allowed -0.002 SE 0.048, set 2 rise -0.004 allowed -0.003 SE 0.046
+  - RANK_PUSHED: Z 0.10, minimum breaching mean excess 1.076, mean excess 0.038; set 1 rise 0.207 allowed 0.020 SE 0.514, set 2 rise -0.107 allowed 0.004 SE 0.501
+  - CHECKDOWN: Z 0.18, minimum breaching mean excess 0.183, mean excess 0.011; set 1 rise 0.036 allowed -0.013 SE 0.087, set 2 rise -0.043 allowed -0.016 SE 0.085
+  - CLEAN_EXPIRY: Z -0.45, minimum breaching mean excess 1.056, mean excess -0.215; set 1 rise 0.149 allowed 0.000 SE 0.430, set 2 rise -0.580 allowed 0.000 SE 0.590
+  - DESPERATION: Z -0.21, minimum breaching mean excess 1.409, mean excess -0.103; set 1 rise -0.310 allowed 0.000 SE 0.680, set 2 rise 0.109 allowed 0.003 SE 0.649
+  - ON_THE_RUN: Z -0.50, minimum breaching mean excess 2.318, mean excess -0.387; set 1 rise -0.477 allowed 0.001 SE 1.118, set 2 rise -0.274 allowed 0.022 SE 1.068
+  - DESPERATION: DIRTY set 1 124 INT of 2258, DIRTY set 2 123 INT of 2320; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 0 INT of 367, AFTER_CLEAN_MOVE set 2 2 INT of 322; OTHER set 1 61 INT of 22286, OTHER set 2 53 INT of 22491
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 5 INT of 692, OTHER set 2 6 INT of 669
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 74 INT of 1070, PRESSURED set 2 62 INT of 1016
+- J27 against J23, gen: unguarded (Z 0.75)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 0.75, minimum breaching mean excess 0.327, mean excess 0.123; set 1 rise 0.051 allowed -0.001 SE 0.230, set 2 rise 0.198 allowed 0.004 SE 0.233
+  - PROGRESSION: Z 0.47, minimum breaching mean excess 0.383, mean excess 0.062; set 1 rise -0.032 allowed 0.004 SE 0.178, set 2 rise 0.161 allowed 0.002 SE 0.184
+  - RANK_PUSHED: Z 0.34, minimum breaching mean excess 1.801, mean excess 0.204; set 1 rise 0.478 allowed -0.021 SE 0.856, set 2 rise -0.087 allowed 0.004 SE 0.843
+  - CHECKDOWN: Z -0.24, minimum breaching mean excess 0.995, mean excess -0.092; set 1 rise 0.120 allowed -0.016 SE 0.443, set 2 rise -0.329 allowed -0.008 SE 0.498
+  - CLEAN_EXPIRY: Z 0.96, minimum breaching mean excess 5.219, mean excess 1.702; set 1 rise 0.462 allowed -0.000 SE 2.403, set 2 rise 2.937 allowed -0.005 SE 2.521
+  - DESPERATION: Z -0.64, minimum breaching mean excess 2.253, mean excess -0.483; set 1 rise -1.300 allowed 0.001 SE 1.062, set 2 rise 0.331 allowed -0.005 SE 1.062
+  - ON_THE_RUN: Z -0.22, minimum breaching mean excess 3.725, mean excess -0.281; set 1 rise 0.139 allowed 0.005 SE 1.735, set 2 rise -0.659 allowed 0.037 SE 1.777
+  - DESPERATION: DIRTY set 1 351 INT of 2349, DIRTY set 2 365 INT of 2336; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 2 INT of 92, AFTER_CLEAN_MOVE set 2 5 INT of 73; OTHER set 1 315 INT of 13917, OTHER set 2 367 INT of 14277
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 1 INT of 1, AFTER_CLEAN_MOVE set 2 0 INT of 1; OTHER set 1 80 INT of 484, OTHER set 2 73 INT of 422
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 106 INT of 776, PRESSURED set 2 129 INT of 843
+- JF4 against JF, flat: unguarded (Z -0.20)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z -0.20, minimum breaching mean excess 0.154, mean excess -0.016; set 1 rise -0.009 allowed -0.002 SE 0.111, set 2 rise -0.022 allowed 0.003 SE 0.107
+  - PROGRESSION: Z 0.17, minimum breaching mean excess 0.094, mean excess 0.005; set 1 rise 0.022 allowed 0.004 SE 0.043, set 2 rise -0.003 allowed 0.005 SE 0.046
+  - RANK_PUSHED: Z 0.10, minimum breaching mean excess 1.078, mean excess 0.037; set 1 rise 0.117 allowed 0.001 SE 0.522, set 2 rise -0.047 allowed -0.005 SE 0.495
+  - CHECKDOWN: Z -0.56, minimum breaching mean excess 0.177, mean excess -0.034; set 1 rise -0.033 allowed -0.014 SE 0.081, set 2 rise -0.050 allowed -0.002 SE 0.087
+  - CLEAN_EXPIRY: Z 0.39, minimum breaching mean excess 0.838, mean excess 0.160; set 1 rise -0.007 allowed 0.000 SE 0.304, set 2 rise 0.328 allowed 0.001 SE 0.563
+  - DESPERATION: Z -0.21, minimum breaching mean excess 1.406, mean excess -0.099; set 1 rise -0.197 allowed -0.017 SE 0.681, set 2 rise -0.011 allowed 0.007 SE 0.645
+  - ON_THE_RUN: Z -0.24, minimum breaching mean excess 2.396, mean excess -0.200; set 1 rise -0.432 allowed -0.027 SE 1.157, set 2 rise 0.039 allowed 0.035 SE 1.104
+  - DESPERATION: DIRTY set 1 124 INT of 2272, DIRTY set 2 112 INT of 2248; CLEAN set 1 0 INT of 1, CLEAN set 2 0 INT of 1
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 0 INT of 389, AFTER_CLEAN_MOVE set 2 2 INT of 342; OTHER set 1 51 INT of 22579, OTHER set 2 53 INT of 22528
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 2 INT of 664, OTHER set 2 8 INT of 654
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 1; PRESSURED set 1 79 INT of 1051, PRESSURED set 2 68 INT of 1017
+- JF4 against JF, gen: unguarded (Z 0.43)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 0.43, minimum breaching mean excess 0.330, mean excess 0.071; set 1 rise 0.020 allowed 0.002 SE 0.232, set 2 rise 0.128 allowed 0.005 SE 0.235
+  - PROGRESSION: Z 0.06, minimum breaching mean excess 0.385, mean excess 0.008; set 1 rise 0.026 allowed 0.005 SE 0.180, set 2 rise -0.002 allowed 0.003 SE 0.183
+  - RANK_PUSHED: Z -0.05, minimum breaching mean excess 1.819, mean excess -0.031; set 1 rise -0.203 allowed 0.001 SE 0.862, set 2 rise 0.160 allowed 0.018 SE 0.853
+  - CHECKDOWN: Z 0.25, minimum breaching mean excess 1.009, mean excess 0.084; set 1 rise 0.037 allowed -0.018 SE 0.451, set 2 rise 0.107 allowed -0.006 SE 0.504
+  - CLEAN_EXPIRY: Z -0.21, minimum breaching mean excess 5.241, mean excess -0.386; set 1 rise 0.657 allowed -0.002 SE 2.412, set 2 rise -1.432 allowed -0.002 SE 2.532
+  - DESPERATION: Z 0.30, minimum breaching mean excess 2.253, mean excess 0.222; set 1 rise 0.285 allowed -0.009 SE 1.058, set 2 rise 0.131 allowed -0.018 SE 1.066
+  - ON_THE_RUN: Z 0.31, minimum breaching mean excess 3.581, mean excess 0.363; set 1 rise -0.834 allowed -0.023 SE 1.697, set 2 rise 1.564 allowed 0.026 SE 1.680
+  - DESPERATION: DIRTY set 1 362 INT of 2352, DIRTY set 2 364 INT of 2325; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 1
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 2 INT of 84, AFTER_CLEAN_MOVE set 2 4 INT of 70; OTHER set 1 326 INT of 13957, OTHER set 2 346 INT of 14204
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 83 INT of 482, OTHER set 2 70 INT of 431
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 1; PRESSURED set 1 85 INT of 734, PRESSURED set 2 131 INT of 868
+- JF5 against JF4, flat: unguarded (Z 0.34)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 0.34, minimum breaching mean excess 0.154, mean excess 0.025; set 1 rise -0.034 allowed 0.004 SE 0.110, set 2 rise 0.090 allowed 0.001 SE 0.108
+  - PROGRESSION: Z 0.11, minimum breaching mean excess 0.095, mean excess 0.004; set 1 rise -0.005 allowed -0.000 SE 0.044, set 2 rise 0.011 allowed -0.001 SE 0.046
+  - RANK_PUSHED: Z -0.22, minimum breaching mean excess 1.076, mean excess -0.087; set 1 rise -0.400 allowed 0.002 SE 0.518, set 2 rise 0.240 allowed 0.013 SE 0.498
+  - CHECKDOWN: Z 0.91, minimum breaching mean excess 0.180, mean excess 0.059; set 1 rise 0.015 allowed 0.012 SE 0.079, set 2 rise 0.114 allowed -0.002 SE 0.092
+  - CLEAN_EXPIRY: Z 0.40, minimum breaching mean excess 0.966, mean excess 0.077; set 1 rise 0.310 allowed 0.000 SE 0.372, set 2 rise -0.158 allowed -0.001 SE 0.588
+  - DESPERATION: Z 0.55, minimum breaching mean excess 1.414, mean excess 0.258; set 1 rise -0.007 allowed 0.018 SE 0.673, set 2 rise 0.552 allowed 0.009 SE 0.660
+  - ON_THE_RUN: Z -0.01, minimum breaching mean excess 2.377, mean excess 0.018; set 1 rise 0.604 allowed 0.031 SE 1.169, set 2 rise -0.579 allowed -0.043 SE 1.076
+  - DESPERATION: DIRTY set 1 124 INT of 2276, DIRTY set 2 128 INT of 2314; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 0 INT of 382, AFTER_CLEAN_MOVE set 2 1 INT of 333; OTHER set 1 50 INT of 22669, OTHER set 2 57 INT of 22709
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 4 INT of 654, OTHER set 2 7 INT of 657
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 1, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 86 INT of 1058, PRESSURED set 2 64 INT of 1049
+- JF5 against JF4, gen: unguarded (Z -0.73)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z -0.73, minimum breaching mean excess 0.330, mean excess -0.121; set 1 rise -0.128 allowed 0.004 SE 0.231, set 2 rise -0.112 allowed -0.003 SE 0.235
+  - PROGRESSION: Z 0.41, minimum breaching mean excess 0.387, mean excess 0.054; set 1 rise -0.032 allowed -0.006 SE 0.179, set 2 rise 0.132 allowed -0.001 SE 0.185
+  - RANK_PUSHED: Z -1.06, minimum breaching mean excess 1.809, mean excess -0.637; set 1 rise -0.195 allowed 0.014 SE 0.862, set 2 rise -1.082 allowed -0.016 SE 0.844
+  - CHECKDOWN: Z -1.13, minimum breaching mean excess 0.987, mean excess -0.367; set 1 rise -0.391 allowed 0.037 SE 0.437, set 2 rise -0.302 allowed 0.004 SE 0.496
+  - CLEAN_EXPIRY: Z 0.21, minimum breaching mean excess 5.250, mean excess 0.377; set 1 rise -0.345 allowed 0.000 SE 2.425, set 2 rise 1.101 allowed 0.002 SE 2.527
+  - DESPERATION: Z 0.17, minimum breaching mean excess 2.251, mean excess 0.130; set 1 rise -0.229 allowed 0.027 SE 1.053, set 2 rise 0.537 allowed 0.022 SE 1.069
+  - ON_THE_RUN: Z 0.41, minimum breaching mean excess 3.614, mean excess 0.493; set 1 rise 1.429 allowed -0.015 SE 1.698, set 2 rise -0.506 allowed -0.048 SE 1.710
+  - DESPERATION: DIRTY set 1 351 INT of 2315, DIRTY set 2 382 INT of 2360; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 2 INT of 90, AFTER_CLEAN_MOVE set 2 6 INT of 67; OTHER set 1 323 INT of 14014, OTHER set 2 365 INT of 14289
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 81 INT of 480, OTHER set 2 77 INT of 444
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 1, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 99 INT of 760, PRESSURED set 2 125 INT of 858
+- JF6 against JF, flat: unguarded (Z 0.24)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 0.24, minimum breaching mean excess 0.154, mean excess 0.019; set 1 rise 0.032 allowed -0.000 SE 0.111, set 2 rise 0.012 allowed 0.006 SE 0.107
+  - PROGRESSION: Z 0.24, minimum breaching mean excess 0.094, mean excess 0.008; set 1 rise 0.005 allowed -0.001 SE 0.042, set 2 rise 0.011 allowed 0.002 SE 0.047
+  - RANK_PUSHED: Z -0.95, minimum breaching mean excess 1.059, mean excess -0.339; set 1 rise -0.406 allowed 0.002 SE 0.511, set 2 rise -0.261 allowed 0.009 SE 0.488
+  - CHECKDOWN: Z 0.43, minimum breaching mean excess 0.192, mean excess 0.028; set 1 rise 0.083 allowed -0.003 SE 0.092, set 2 rise -0.029 allowed 0.001 SE 0.089
+  - CLEAN_EXPIRY: Z 0.14, minimum breaching mean excess 0.879, mean excess 0.003; set 1 rise 0.282 allowed 0.000 SE 0.366, set 2 rise -0.276 allowed 0.000 SE 0.477
+  - DESPERATION: Z 0.24, minimum breaching mean excess 1.413, mean excess 0.121; set 1 rise 0.303 allowed 0.007 SE 0.696, set 2 rise -0.051 allowed 0.003 SE 0.638
+  - ON_THE_RUN: Z 0.03, minimum breaching mean excess 2.394, mean excess 0.022; set 1 rise -0.012 allowed -0.004 SE 1.166, set 2 rise 0.064 allowed 0.011 SE 1.094
+  - DESPERATION: DIRTY set 1 135 INT of 2267, DIRTY set 2 115 INT of 2328; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 0 INT of 391, AFTER_CLEAN_MOVE set 2 2 INT of 358; OTHER set 1 47 INT of 22455, OTHER set 2 56 INT of 22408
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 4 INT of 678, OTHER set 2 4 INT of 646
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 1, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 85 INT of 1070, PRESSURED set 2 71 INT of 1059
+- JF6 against JF, gen: unguarded (Z 1.50)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 1.50, minimum breaching mean excess 0.332, mean excess 0.249; set 1 rise 0.205 allowed 0.013 SE 0.234, set 2 rise 0.312 allowed 0.004 SE 0.236
+  - PROGRESSION: Z 0.15, minimum breaching mean excess 0.387, mean excess 0.019; set 1 rise 0.072 allowed -0.003 SE 0.182, set 2 rise -0.043 allowed -0.007 SE 0.183
+  - RANK_PUSHED: Z -0.35, minimum breaching mean excess 1.787, mean excess -0.208; set 1 rise -0.412 allowed 0.023 SE 0.846, set 2 rise 0.021 allowed 0.001 SE 0.839
+  - CHECKDOWN: Z 1.01, minimum breaching mean excess 1.036, mean excess 0.361; set 1 rise 0.178 allowed 0.014 SE 0.460, set 2 rise 0.563 allowed 0.005 SE 0.521
+  - CLEAN_EXPIRY: Z -0.02, minimum breaching mean excess 5.303, mean excess -0.049; set 1 rise 0.357 allowed 0.000 SE 2.431, set 2 rise -0.456 allowed -0.002 SE 2.572
+  - DESPERATION: Z -0.35, minimum breaching mean excess 2.239, mean excess -0.259; set 1 rise -0.414 allowed 0.033 SE 1.052, set 2 rise -0.072 allowed 0.001 SE 1.059
+  - ON_THE_RUN: Z 0.41, minimum breaching mean excess 3.563, mean excess 0.483; set 1 rise 0.426 allowed 0.016 SE 1.713, set 2 rise 0.582 allowed 0.026 SE 1.647
+  - DESPERATION: DIRTY set 1 341 INT of 2321, DIRTY set 2 365 INT of 2363; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 2 INT of 84, AFTER_CLEAN_MOVE set 2 4 INT of 72; OTHER set 1 325 INT of 13644, OTHER set 2 333 INT of 13904
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 78 INT of 461, OTHER set 2 73 INT of 424
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 1, CLEAN_BREAKOUT set 2 0 INT of 1; PRESSURED set 1 99 INT of 770, PRESSURED set 2 125 INT of 886
+- JF7 against JF6, flat: unguarded (Z -1.52)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z -1.52, minimum breaching mean excess 0.152, mean excess -0.117; set 1 rise -0.260 allowed -0.037 SE 0.109, set 2 rise -0.051 allowed -0.041 SE 0.107
+  - PROGRESSION: Z 1.61, minimum breaching mean excess 0.097, mean excess 0.052; set 1 rise 0.059 allowed -0.023 SE 0.045, set 2 rise 0.001 allowed -0.021 SE 0.047
+  - RANK_PUSHED: Z 1.82, minimum breaching mean excess 1.089, mean excess 0.655; set 1 rise 0.266 allowed -0.076 SE 0.520, set 2 rise 0.871 allowed -0.098 SE 0.506
+  - CHECKDOWN: Z -0.72, minimum breaching mean excess 0.191, mean excess -0.047; set 1 rise -0.089 allowed 0.020 SE 0.091, set 2 rise 0.031 allowed 0.016 SE 0.089
+  - CLEAN_EXPIRY: Z 1.59, minimum breaching mean excess 1.029, mean excess 0.557; set 1 rise 0.387 allowed 0.000 SE 0.452, set 2 rise 0.727 allowed 0.000 SE 0.523
+  - DESPERATION: Z -1.97, minimum breaching mean excess 1.358, mean excess -0.907; set 1 rise -1.512 allowed -0.094 SE 0.657, set 2 rise -0.485 allowed -0.090 SE 0.624
+  - ON_THE_RUN: Z -0.20, minimum breaching mean excess 2.413, mean excess -0.167; set 1 rise -0.844 allowed -0.100 SE 1.158, set 2 rise 0.338 allowed -0.071 SE 1.118
+  - DESPERATION: DIRTY set 1 102 INT of 2296, DIRTY set 2 101 INT of 2267; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 0 INT of 416, AFTER_CLEAN_MOVE set 2 4 INT of 399; OTHER set 1 62 INT of 23009, OTHER set 2 56 INT of 23084
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 8 INT of 819, OTHER set 2 10 INT of 743
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 1, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 71 INT of 1000, PRESSURED set 2 70 INT of 994
+- JF7 against JF6, gen: unguarded (Z -2.51)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z -2.51, minimum breaching mean excess 0.330, mean excess -0.414; set 1 rise -0.516 allowed -0.058 SE 0.232, set 2 rise -0.416 allowed -0.045 SE 0.235
+  - PROGRESSION: Z -0.18, minimum breaching mean excess 0.384, mean excess -0.022; set 1 rise -0.095 allowed -0.018 SE 0.180, set 2 rise 0.022 allowed -0.010 SE 0.182
+  - RANK_PUSHED: Z 0.09, minimum breaching mean excess 1.813, mean excess 0.054; set 1 rise -0.513 allowed -0.102 SE 0.856, set 2 rise 0.428 allowed -0.091 SE 0.853
+  - CHECKDOWN: Z -1.64, minimum breaching mean excess 1.016, mean excess -0.563; set 1 rise -0.453 allowed -0.029 SE 0.451, set 2 rise -0.719 allowed -0.017 SE 0.510
+  - CLEAN_EXPIRY: Z -1.41, minimum breaching mean excess 4.947, mean excess -2.318; set 1 rise -0.052 allowed 0.005 SE 2.337, set 2 rise -4.578 allowed 0.001 SE 2.327
+  - DESPERATION: Z 1.08, minimum breaching mean excess 2.259, mean excess 0.816; set 1 rise 1.188 allowed -0.105 SE 1.071, set 2 rise 0.246 allowed -0.094 SE 1.059
+  - ON_THE_RUN: Z 1.11, minimum breaching mean excess 3.760, mean excess 1.422; set 1 rise -0.129 allowed -0.134 SE 1.737, set 2 rise 2.778 allowed -0.060 SE 1.809
+  - DESPERATION: DIRTY set 1 350 INT of 2204, DIRTY set 2 365 INT of 2326; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 3 INT of 105, AFTER_CLEAN_MOVE set 2 5 INT of 86; OTHER set 1 325 INT of 14236, OTHER set 2 350 INT of 14502
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 98 INT of 581, OTHER set 2 68 INT of 538
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 0, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 90 INT of 708, PRESSURED set 2 124 INT of 735
+- JF8 against JF, flat: unguarded (Z -0.07)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z -0.07, minimum breaching mean excess 0.154, mean excess -0.006; set 1 rise -0.003 allowed 0.000 SE 0.111, set 2 rise -0.008 allowed 0.000 SE 0.107
+  - PROGRESSION: Z -0.08, minimum breaching mean excess 0.093, mean excess -0.002; set 1 rise -0.000 allowed 0.000 SE 0.042, set 2 rise -0.004 allowed 0.000 SE 0.046
+  - RANK_PUSHED: Z -0.06, minimum breaching mean excess 1.076, mean excess -0.021; set 1 rise -0.004 allowed 0.000 SE 0.520, set 2 rise -0.039 allowed -0.002 SE 0.495
+  - CHECKDOWN: Z -0.02, minimum breaching mean excess 0.186, mean excess -0.001; set 1 rise 0.000 allowed 0.000 SE 0.084, set 2 rise 0.000 allowed 0.002 SE 0.091
+  - CLEAN_EXPIRY: Z 0.00, minimum breaching mean excess 0.817, mean excess 0.001; set 1 rise -0.001 allowed 0.000 SE 0.307, set 2 rise 0.003 allowed 0.000 SE 0.515
+  - DESPERATION: Z -0.03, minimum breaching mean excess 1.410, mean excess -0.013; set 1 rise -0.027 allowed 0.003 SE 0.689, set 2 rise 0.004 allowed 0.001 SE 0.642
+  - ON_THE_RUN: Z 0.11, minimum breaching mean excess 2.405, mean excess 0.090; set 1 rise 0.078 allowed -0.001 SE 1.165, set 2 rise 0.098 allowed -0.003 SE 1.104
+  - DESPERATION: DIRTY set 1 126 INT of 2240, DIRTY set 2 115 INT of 2302; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 0 INT of 403, AFTER_CLEAN_MOVE set 2 2 INT of 361; OTHER set 1 46 INT of 22560, OTHER set 2 53 INT of 22591
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 2 INT of 651, OTHER set 2 6 INT of 668
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 1, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 87 INT of 1083, PRESSURED set 2 69 INT of 1024
+- JF8 against JF, gen: unguarded (Z 0.03)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 0.03, minimum breaching mean excess 0.330, mean excess 0.004; set 1 rise 0.010 allowed 0.001 SE 0.232, set 2 rise 0.000 allowed 0.000 SE 0.234
+  - PROGRESSION: Z 0.03, minimum breaching mean excess 0.384, mean excess 0.003; set 1 rise 0.007 allowed 0.001 SE 0.179, set 2 rise 0.000 allowed 0.000 SE 0.183
+  - RANK_PUSHED: Z 0.04, minimum breaching mean excess 1.822, mean excess 0.023; set 1 rise 0.047 allowed 0.000 SE 0.862, set 2 rise 0.000 allowed 0.000 SE 0.855
+  - CHECKDOWN: Z -0.00, minimum breaching mean excess 1.004, mean excess -0.001; set 1 rise -0.003 allowed -0.001 SE 0.449, set 2 rise 0.000 allowed 0.000 SE 0.500
+  - CLEAN_EXPIRY: Z -0.02, minimum breaching mean excess 5.233, mean excess -0.034; set 1 rise -0.068 allowed -0.000 SE 2.388, set 2 rise 0.000 allowed 0.000 SE 2.551
+  - DESPERATION: Z -0.02, minimum breaching mean excess 2.259, mean excess -0.018; set 1 rise -0.033 allowed 0.002 SE 1.063, set 2 rise 0.000 allowed 0.000 SE 1.066
+  - ON_THE_RUN: Z -0.00, minimum breaching mean excess 3.567, mean excess -0.001; set 1 rise 0.000 allowed 0.002 SE 1.722, set 2 rise 0.000 allowed 0.000 SE 1.643
+  - DESPERATION: DIRTY set 1 342 INT of 2269, DIRTY set 2 358 INT of 2307; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 2 INT of 86, AFTER_CLEAN_MOVE set 2 4 INT of 75; OTHER set 1 324 INT of 13984, OTHER set 2 348 INT of 14268
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 80 INT of 485, OTHER set 2 79 INT of 447
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 1, CLEAN_BREAKOUT set 2 0 INT of 1; PRESSURED set 1 91 INT of 732, PRESSURED set 2 117 INT of 865
+- JF9 against JF8, flat: unguarded (Z 0.07)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z 0.07, minimum breaching mean excess 0.154, mean excess 0.006; set 1 rise 0.003 allowed -0.000 SE 0.111, set 2 rise 0.008 allowed -0.000 SE 0.107
+  - PROGRESSION: Z 0.08, minimum breaching mean excess 0.093, mean excess 0.002; set 1 rise 0.000 allowed -0.000 SE 0.042, set 2 rise 0.004 allowed -0.000 SE 0.046
+  - RANK_PUSHED: Z 0.06, minimum breaching mean excess 1.076, mean excess 0.021; set 1 rise 0.004 allowed -0.000 SE 0.520, set 2 rise 0.039 allowed 0.002 SE 0.495
+  - CHECKDOWN: Z 0.02, minimum breaching mean excess 0.186, mean excess 0.001; set 1 rise -0.000 allowed -0.000 SE 0.084, set 2 rise -0.000 allowed -0.002 SE 0.091
+  - CLEAN_EXPIRY: Z -0.00, minimum breaching mean excess 0.817, mean excess -0.001; set 1 rise 0.001 allowed 0.000 SE 0.307, set 2 rise -0.003 allowed 0.000 SE 0.515
+  - DESPERATION: Z 0.03, minimum breaching mean excess 1.410, mean excess 0.013; set 1 rise 0.027 allowed -0.003 SE 0.689, set 2 rise -0.004 allowed -0.001 SE 0.642
+  - ON_THE_RUN: Z -0.11, minimum breaching mean excess 2.405, mean excess -0.090; set 1 rise -0.078 allowed 0.001 SE 1.165, set 2 rise -0.098 allowed 0.003 SE 1.104
+  - DESPERATION: DIRTY set 1 127 INT of 2247, DIRTY set 2 115 INT of 2304; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 0 INT of 402, AFTER_CLEAN_MOVE set 2 2 INT of 363; OTHER set 1 46 INT of 22537, OTHER set 2 54 INT of 22606
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 2 INT of 649, OTHER set 2 6 INT of 670
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 1, CLEAN_BREAKOUT set 2 0 INT of 0; PRESSURED set 1 86 INT of 1081, PRESSURED set 2 68 INT of 1024
+- JF9 against JF8, gen: unguarded (Z -0.03)
+  - the release clock: raw seconds on both sides (AM-8, restated by AM-12)
+  - league-wide: Z -0.03, minimum breaching mean excess 0.330, mean excess -0.004; set 1 rise -0.010 allowed -0.001 SE 0.232, set 2 rise 0.000 allowed 0.000 SE 0.234
+  - PROGRESSION: Z -0.03, minimum breaching mean excess 0.384, mean excess -0.003; set 1 rise -0.007 allowed -0.001 SE 0.179, set 2 rise 0.000 allowed 0.000 SE 0.183
+  - RANK_PUSHED: Z -0.04, minimum breaching mean excess 1.822, mean excess -0.023; set 1 rise -0.047 allowed -0.000 SE 0.862, set 2 rise 0.000 allowed 0.000 SE 0.855
+  - CHECKDOWN: Z 0.00, minimum breaching mean excess 1.004, mean excess 0.001; set 1 rise 0.003 allowed 0.001 SE 0.449, set 2 rise 0.000 allowed 0.000 SE 0.500
+  - CLEAN_EXPIRY: Z 0.02, minimum breaching mean excess 5.233, mean excess 0.034; set 1 rise 0.068 allowed 0.000 SE 2.388, set 2 rise 0.000 allowed 0.000 SE 2.551
+  - DESPERATION: Z 0.02, minimum breaching mean excess 2.259, mean excess 0.018; set 1 rise 0.033 allowed -0.002 SE 1.063, set 2 rise 0.000 allowed 0.000 SE 1.066
+  - ON_THE_RUN: Z 0.00, minimum breaching mean excess 3.567, mean excess 0.001; set 1 rise 0.000 allowed -0.002 SE 1.722, set 2 rise 0.000 allowed 0.000 SE 1.643
+  - DESPERATION: DIRTY set 1 342 INT of 2264, DIRTY set 2 358 INT of 2307; CLEAN set 1 0 INT of 0, CLEAN set 2 0 INT of 0
+  - PROGRESSION: AFTER_CLEAN_MOVE set 1 2 INT of 88, AFTER_CLEAN_MOVE set 2 4 INT of 75; OTHER set 1 323 INT of 13984, OTHER set 2 348 INT of 14268
+  - CLEAN_EXPIRY: AFTER_CLEAN_MOVE set 1 0 INT of 0, AFTER_CLEAN_MOVE set 2 0 INT of 0; OTHER set 1 80 INT of 483, OTHER set 2 79 INT of 447
+  - ON_THE_RUN: CLEAN_BREAKOUT set 1 0 INT of 1, CLEAN_BREAKOUT set 2 0 INT of 1; PRESSURED set 1 91 INT of 732, PRESSURED set 2 117 INT of 865
+
+## Counts beside the clauses
+
+- H0 set 1 flat: dropbacks 54364; rusher got close 73.23 per 100, pressured (the new count) 17.40, rusher got close, or flushed 73.23, flushed 0.00 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 0 in 0 plays, sacked after 0 (clock 0, horizon 0); grounding: 0 FOUL(s) and 0 flag(s) per 86399 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- H0 set 1 gen: dropbacks 29611; rusher got close 74.48 per 100, pressured (the new count) 19.44, rusher got close, or flushed 74.48, flushed 0.00 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 0 in 0 plays, sacked after 0 (clock 0, horizon 0); grounding: 0 FOUL(s) and 0 flag(s) per 47757 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- H0 set 2 flat: dropbacks 54412; rusher got close 73.22 per 100, pressured (the new count) 17.38, rusher got close, or flushed 73.22, flushed 0.00 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 0 in 0 plays, sacked after 0 (clock 0, horizon 0); grounding: 0 FOUL(s) and 0 flag(s) per 86404 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- H0 set 2 gen: dropbacks 29735; rusher got close 74.84 per 100, pressured (the new count) 19.37, rusher got close, or flushed 74.84, flushed 0.00 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 0 in 0 plays, sacked after 0 (clock 0, horizon 0); grounding: 0 FOUL(s) and 0 flag(s) per 47894 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J0 set 1 flat: dropbacks 54020; rusher got close 66.04 per 100, pressured (the new count) 22.62, rusher got close, or flushed 73.23, flushed 7.22 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 2948 in 54020 plays, sacked after 174 (clock 0, horizon 174); grounding: 0 FOUL(s) and 0 flag(s) per 85964 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J0 set 1 gen: dropbacks 29193; rusher got close 66.28 per 100, pressured (the new count) 23.84, rusher got close, or flushed 72.23, flushed 5.99 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 931 in 29193 plays, sacked after 62 (clock 1, horizon 61); grounding: 0 FOUL(s) and 0 flag(s) per 47359 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J0 set 2 flat: dropbacks 54404; rusher got close 66.19 per 100, pressured (the new count) 22.65, rusher got close, or flushed 73.36, flushed 7.20 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 3028 in 54404 plays, sacked after 180 (clock 0, horizon 180); grounding: 0 FOUL(s) and 0 flag(s) per 86187 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J0 set 2 gen: dropbacks 29038; rusher got close 66.55 per 100, pressured (the new count) 23.81, rusher got close, or flushed 72.64, flushed 6.10 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 804 in 29038 plays, sacked after 62 (clock 0, horizon 62); grounding: 0 FOUL(s) and 0 flag(s) per 47167 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J0M set 1 flat: dropbacks 53969; rusher got close 66.15 per 100, pressured (the new count) 22.60, rusher got close, or flushed 73.36, flushed 7.24 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 3007 in 53969 plays, sacked after 213 (clock 0, horizon 213); grounding: 0 FOUL(s) and 0 flag(s) per 85905 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J0M set 1 gen: dropbacks 29137; rusher got close 66.26 per 100, pressured (the new count) 23.90, rusher got close, or flushed 72.08, flushed 5.84 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 898 in 29137 plays, sacked after 59 (clock 1, horizon 58); grounding: 0 FOUL(s) and 0 flag(s) per 47247 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J0M set 2 flat: dropbacks 54200; rusher got close 66.40 per 100, pressured (the new count) 22.67, rusher got close, or flushed 73.48, flushed 7.13 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 3090 in 54200 plays, sacked after 188 (clock 0, horizon 188); grounding: 0 FOUL(s) and 0 flag(s) per 86065 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J0M set 2 gen: dropbacks 29448; rusher got close 66.94 per 100, pressured (the new count) 23.82, rusher got close, or flushed 72.92, flushed 6.02 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 845 in 29448 plays, sacked after 69 (clock 0, horizon 69); grounding: 0 FOUL(s) and 0 flag(s) per 47379 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- JF set 1 flat: dropbacks 53846; rusher got close 66.22 per 100, pressured (the new count) 22.45, rusher got close, or flushed 73.29, flushed 7.10 per 100; bails 593 (0 on a clean status; 558 reacting, counted in (a) only when the response reacts; 217 dropbacks pressured by a bail alone); step-ups 2959 in 53846 plays, sacked after 173 (clock 0, horizon 173); grounding: 0 FOUL(s) and 0 flag(s) per 85767 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- JF set 1 gen: dropbacks 29169; rusher got close 66.11 per 100, pressured (the new count) 23.20, rusher got close, or flushed 71.86, flushed 5.78 per 100; bails 493 (25 on a clean status; 466 reacting, counted in (a) only when the response reacts; 201 dropbacks pressured by a bail alone); step-ups 929 in 29169 plays, sacked after 50 (clock 0, horizon 50); grounding: 0 FOUL(s) and 0 flag(s) per 47295 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- JF set 2 flat: dropbacks 54260; rusher got close 66.21 per 100, pressured (the new count) 22.45, rusher got close, or flushed 73.20, flushed 7.03 per 100; bails 606 (0 on a clean status; 577 reacting, counted in (a) only when the response reacts; 195 dropbacks pressured by a bail alone); step-ups 3051 in 54260 plays, sacked after 176 (clock 0, horizon 176); grounding: 0 FOUL(s) and 0 flag(s) per 86019 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- JF set 2 gen: dropbacks 28933; rusher got close 66.36 per 100, pressured (the new count) 23.63, rusher got close, or flushed 72.53, flushed 6.20 per 100; bails 439 (18 on a clean status; 407 reacting, counted in (a) only when the response reacts; 186 dropbacks pressured by a bail alone); step-ups 795 in 28933 plays, sacked after 64 (clock 0, horizon 64); grounding: 0 FOUL(s) and 0 flag(s) per 46872 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J2 set 1 flat: dropbacks 53379; rusher got close 64.80 per 100, pressured (the new count) 24.61, rusher got close, or flushed 74.63, flushed 9.83 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 4122 in 53379 plays, sacked after 577 (clock 45, horizon 532); grounding: 0 FOUL(s) and 0 flag(s) per 85047 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J2 set 1 gen: dropbacks 29244; rusher got close 67.52 per 100, pressured (the new count) 25.28, rusher got close, or flushed 75.34, flushed 7.82 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 1529 in 29244 plays, sacked after 218 (clock 24, horizon 194); grounding: 0 FOUL(s) and 0 flag(s) per 47278 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J2 set 2 flat: dropbacks 53661; rusher got close 64.55 per 100, pressured (the new count) 24.75, rusher got close, or flushed 74.47, flushed 9.92 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 4192 in 53661 plays, sacked after 584 (clock 46, horizon 538); grounding: 0 FOUL(s) and 0 flag(s) per 85184 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J2 set 2 gen: dropbacks 29086; rusher got close 67.75 per 100, pressured (the new count) 25.10, rusher got close, or flushed 75.39, flushed 7.64 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 1477 in 29086 plays, sacked after 213 (clock 21, horizon 192); grounding: 0 FOUL(s) and 0 flag(s) per 47018 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J2RW set 1 flat: dropbacks 53232; rusher got close 73.22 per 100, pressured (the new count) 18.19, rusher got close, or flushed 73.22, flushed 0.00 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 4150 in 53232 plays, sacked after 575 (clock 49, horizon 526); grounding: 0 FOUL(s) and 0 flag(s) per 84807 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J2RW set 1 gen: dropbacks 29088; rusher got close 74.30 per 100, pressured (the new count) 20.36, rusher got close, or flushed 74.30, flushed 0.00 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 1520 in 29088 plays, sacked after 226 (clock 26, horizon 200); grounding: 0 FOUL(s) and 0 flag(s) per 47214 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J2RW set 2 flat: dropbacks 53522; rusher got close 73.38 per 100, pressured (the new count) 18.26, rusher got close, or flushed 73.38, flushed 0.00 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 4118 in 53522 plays, sacked after 592 (clock 51, horizon 541); grounding: 0 FOUL(s) and 0 flag(s) per 84983 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J2RW set 2 gen: dropbacks 28850; rusher got close 74.70 per 100, pressured (the new count) 20.17, rusher got close, or flushed 74.70, flushed 0.00 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 1487 in 28850 plays, sacked after 233 (clock 22, horizon 211); grounding: 0 FOUL(s) and 0 flag(s) per 46860 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J10 set 1 flat: dropbacks 53035; rusher got close 73.33 per 100, pressured (the new count) 20.05, rusher got close, or flushed 73.33, flushed 0.00 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 3938 in 53035 plays, sacked after 426 (clock 36, horizon 390); grounding: 0 FOUL(s) and 0 flag(s) per 84660 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J10 set 1 gen: dropbacks 29113; rusher got close 74.44 per 100, pressured (the new count) 22.69, rusher got close, or flushed 74.44, flushed 0.00 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 1459 in 29113 plays, sacked after 185 (clock 22, horizon 163); grounding: 0 FOUL(s) and 0 flag(s) per 47032 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J10 set 2 flat: dropbacks 53834; rusher got close 73.17 per 100, pressured (the new count) 20.19, rusher got close, or flushed 73.17, flushed 0.00 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 4039 in 53834 plays, sacked after 413 (clock 31, horizon 382); grounding: 0 FOUL(s) and 0 flag(s) per 85315 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J10 set 2 gen: dropbacks 28872; rusher got close 74.69 per 100, pressured (the new count) 22.87, rusher got close, or flushed 74.69, flushed 0.00 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 1411 in 28872 plays, sacked after 160 (clock 17, horizon 143); grounding: 0 FOUL(s) and 0 flag(s) per 46705 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J11 set 1 flat: dropbacks 53933; rusher got close 66.32 per 100, pressured (the new count) 22.58, rusher got close, or flushed 73.23, flushed 6.94 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 2923 in 53933 plays, sacked after 190 (clock 0, horizon 190); grounding: 0 FOUL(s) and 0 flag(s) per 85850 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J11 set 1 gen: dropbacks 29113; rusher got close 66.62 per 100, pressured (the new count) 23.92, rusher got close, or flushed 72.48, flushed 5.89 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 869 in 29113 plays, sacked after 64 (clock 1, horizon 63); grounding: 0 FOUL(s) and 0 flag(s) per 47247 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J11 set 2 flat: dropbacks 54292; rusher got close 66.65 per 100, pressured (the new count) 22.50, rusher got close, or flushed 73.45, flushed 6.82 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 2991 in 54292 plays, sacked after 189 (clock 0, horizon 189); grounding: 0 FOUL(s) and 0 flag(s) per 86136 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J11 set 2 gen: dropbacks 29143; rusher got close 66.76 per 100, pressured (the new count) 24.32, rusher got close, or flushed 72.71, flushed 5.98 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 731 in 29143 plays, sacked after 59 (clock 0, horizon 59); grounding: 0 FOUL(s) and 0 flag(s) per 47150 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J12 set 1 flat: dropbacks 54876; rusher got close 65.64 per 100, pressured (the new count) 22.61, rusher got close, or flushed 73.56, flushed 7.95 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 3291 in 54876 plays, sacked after 140 (clock 0, horizon 140); grounding: 0 FOUL(s) and 0 flag(s) per 86946 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J12 set 1 gen: dropbacks 29480; rusher got close 65.95 per 100, pressured (the new count) 23.57, rusher got close, or flushed 72.33, flushed 6.42 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 1093 in 29480 plays, sacked after 51 (clock 0, horizon 51); grounding: 0 FOUL(s) and 0 flag(s) per 47693 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J12 set 2 flat: dropbacks 54806; rusher got close 65.68 per 100, pressured (the new count) 22.49, rusher got close, or flushed 73.63, flushed 7.97 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 3309 in 54806 plays, sacked after 138 (clock 0, horizon 138); grounding: 0 FOUL(s) and 0 flag(s) per 86924 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J12 set 2 gen: dropbacks 29316; rusher got close 66.09 per 100, pressured (the new count) 23.71, rusher got close, or flushed 72.35, flushed 6.28 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 952 in 29316 plays, sacked after 68 (clock 0, horizon 68); grounding: 0 FOUL(s) and 0 flag(s) per 47521 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J13 set 1 flat: dropbacks 54336; rusher got close 66.63 per 100, pressured (the new count) 18.88, rusher got close, or flushed 73.77, flushed 7.17 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 4024 in 54336 plays, sacked after 150 (clock 0, horizon 150); grounding: 0 FOUL(s) and 0 flag(s) per 86327 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J13 set 1 gen: dropbacks 29592; rusher got close 63.23 per 100, pressured (the new count) 17.13, rusher got close, or flushed 70.16, flushed 6.98 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 1731 in 29592 plays, sacked after 42 (clock 0, horizon 42); grounding: 0 FOUL(s) and 0 flag(s) per 47639 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J13 set 2 flat: dropbacks 54717; rusher got close 66.28 per 100, pressured (the new count) 18.92, rusher got close, or flushed 73.45, flushed 7.21 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 4078 in 54717 plays, sacked after 171 (clock 0, horizon 171); grounding: 0 FOUL(s) and 0 flag(s) per 86546 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J13 set 2 gen: dropbacks 29263; rusher got close 63.17 per 100, pressured (the new count) 17.31, rusher got close, or flushed 70.38, flushed 7.22 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 1675 in 29263 plays, sacked after 47 (clock 0, horizon 47); grounding: 0 FOUL(s) and 0 flag(s) per 47329 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J14 set 1 flat: dropbacks 53978; rusher got close 71.11 per 100, pressured (the new count) 28.81, rusher got close, or flushed 77.61, flushed 6.55 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 1832 in 53978 plays, sacked after 282 (clock 0, horizon 282); grounding: 0 FOUL(s) and 0 flag(s) per 85819 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J14 set 1 gen: dropbacks 29327; rusher got close 68.88 per 100, pressured (the new count) 25.69, rusher got close, or flushed 73.87, flushed 5.02 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 700 in 29327 plays, sacked after 99 (clock 0, horizon 99); grounding: 0 FOUL(s) and 0 flag(s) per 47550 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J14 set 2 flat: dropbacks 53832; rusher got close 70.95 per 100, pressured (the new count) 29.18, rusher got close, or flushed 77.44, flushed 6.52 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 1894 in 53832 plays, sacked after 286 (clock 0, horizon 286); grounding: 0 FOUL(s) and 0 flag(s) per 85607 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J14 set 2 gen: dropbacks 28978; rusher got close 69.15 per 100, pressured (the new count) 25.07, rusher got close, or flushed 73.96, flushed 4.83 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 606 in 28978 plays, sacked after 86 (clock 0, horizon 86); grounding: 0 FOUL(s) and 0 flag(s) per 47044 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J15 set 1 flat: dropbacks 53996; rusher got close 65.98 per 100, pressured (the new count) 22.59, rusher got close, or flushed 73.18, flushed 7.23 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 2949 in 53996 plays, sacked after 177 (clock 0, horizon 177); grounding: 0 FOUL(s) and 0 flag(s) per 85931 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J15 set 1 gen: dropbacks 29150; rusher got close 66.27 per 100, pressured (the new count) 23.79, rusher got close, or flushed 72.26, flushed 6.02 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 946 in 29150 plays, sacked after 65 (clock 1, horizon 64); grounding: 0 FOUL(s) and 0 flag(s) per 47290 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J15 set 2 flat: dropbacks 54328; rusher got close 66.23 per 100, pressured (the new count) 22.68, rusher got close, or flushed 73.42, flushed 7.23 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 3017 in 54328 plays, sacked after 180 (clock 0, horizon 180); grounding: 0 FOUL(s) and 0 flag(s) per 86118 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J15 set 2 gen: dropbacks 29011; rusher got close 66.69 per 100, pressured (the new count) 23.81, rusher got close, or flushed 72.76, flushed 6.08 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 835 in 29011 plays, sacked after 67 (clock 0, horizon 67); grounding: 0 FOUL(s) and 0 flag(s) per 47120 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J16 set 1 flat: dropbacks 54136; rusher got close 65.97 per 100, pressured (the new count) 22.57, rusher got close, or flushed 73.13, flushed 7.20 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 2987 in 54136 plays, sacked after 185 (clock 0, horizon 185); grounding: 0 FOUL(s) and 0 flag(s) per 86006 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J16 set 1 gen: dropbacks 29122; rusher got close 66.35 per 100, pressured (the new count) 23.78, rusher got close, or flushed 72.22, flushed 5.90 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 932 in 29122 plays, sacked after 61 (clock 1, horizon 60); grounding: 0 FOUL(s) and 0 flag(s) per 47296 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J16 set 2 flat: dropbacks 54539; rusher got close 66.27 per 100, pressured (the new count) 22.72, rusher got close, or flushed 73.38, flushed 7.15 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 3043 in 54539 plays, sacked after 190 (clock 0, horizon 190); grounding: 0 FOUL(s) and 0 flag(s) per 86368 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J16 set 2 gen: dropbacks 29071; rusher got close 66.51 per 100, pressured (the new count) 23.94, rusher got close, or flushed 72.68, flushed 6.19 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 810 in 29071 plays, sacked after 61 (clock 0, horizon 61); grounding: 0 FOUL(s) and 0 flag(s) per 47176 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J17 set 1 flat: dropbacks 53983; rusher got close 65.98 per 100, pressured (the new count) 22.58, rusher got close, or flushed 73.17, flushed 7.23 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 2940 in 53983 plays, sacked after 178 (clock 0, horizon 178); grounding: 0 FOUL(s) and 0 flag(s) per 85916 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J17 set 1 gen: dropbacks 29186; rusher got close 66.29 per 100, pressured (the new count) 23.83, rusher got close, or flushed 72.22, flushed 5.97 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 932 in 29186 plays, sacked after 58 (clock 1, horizon 57); grounding: 0 FOUL(s) and 0 flag(s) per 47335 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J17 set 2 flat: dropbacks 54375; rusher got close 66.23 per 100, pressured (the new count) 22.68, rusher got close, or flushed 73.42, flushed 7.21 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 3019 in 54375 plays, sacked after 181 (clock 0, horizon 181); grounding: 0 FOUL(s) and 0 flag(s) per 86162 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J17 set 2 gen: dropbacks 29026; rusher got close 66.58 per 100, pressured (the new count) 23.93, rusher got close, or flushed 72.70, flushed 6.14 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 801 in 29026 plays, sacked after 62 (clock 0, horizon 62); grounding: 0 FOUL(s) and 0 flag(s) per 47163 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J18 set 1 flat: dropbacks 54078; rusher got close 65.96 per 100, pressured (the new count) 22.57, rusher got close, or flushed 73.11, flushed 7.19 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 2987 in 54078 plays, sacked after 176 (clock 0, horizon 176); grounding: 0 FOUL(s) and 0 flag(s) per 85978 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J18 set 1 gen: dropbacks 29150; rusher got close 66.28 per 100, pressured (the new count) 23.72, rusher got close, or flushed 72.15, flushed 5.91 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 930 in 29150 plays, sacked after 58 (clock 1, horizon 57); grounding: 0 FOUL(s) and 0 flag(s) per 47277 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J18 set 2 flat: dropbacks 54488; rusher got close 66.25 per 100, pressured (the new count) 22.68, rusher got close, or flushed 73.37, flushed 7.15 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 3051 in 54488 plays, sacked after 186 (clock 0, horizon 186); grounding: 0 FOUL(s) and 0 flag(s) per 86302 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J18 set 2 gen: dropbacks 29107; rusher got close 66.60 per 100, pressured (the new count) 23.96, rusher got close, or flushed 72.80, flushed 6.23 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 823 in 29107 plays, sacked after 68 (clock 0, horizon 68); grounding: 0 FOUL(s) and 0 flag(s) per 47235 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J19 set 1 flat: dropbacks 53934; rusher got close 66.09 per 100, pressured (the new count) 22.64, rusher got close, or flushed 73.11, flushed 7.06 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 2925 in 53934 plays, sacked after 180 (clock 0, horizon 180); grounding: 0 FOUL(s) and 0 flag(s) per 85783 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J19 set 1 gen: dropbacks 29165; rusher got close 66.30 per 100, pressured (the new count) 23.68, rusher got close, or flushed 72.10, flushed 5.84 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 887 in 29165 plays, sacked after 55 (clock 0, horizon 55); grounding: 0 FOUL(s) and 0 flag(s) per 47309 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J19 set 2 flat: dropbacks 54215; rusher got close 66.45 per 100, pressured (the new count) 22.42, rusher got close, or flushed 73.27, flushed 6.86 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 2936 in 54215 plays, sacked after 178 (clock 0, horizon 178); grounding: 0 FOUL(s) and 0 flag(s) per 85925 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J19 set 2 gen: dropbacks 29063; rusher got close 66.82 per 100, pressured (the new count) 24.04, rusher got close, or flushed 72.70, flushed 5.90 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 742 in 29063 plays, sacked after 64 (clock 0, horizon 64); grounding: 0 FOUL(s) and 0 flag(s) per 47116 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J20 set 1 flat: dropbacks 53846; rusher got close 65.90 per 100, pressured (the new count) 22.57, rusher got close, or flushed 73.54, flushed 7.68 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 3177 in 53846 plays, sacked after 175 (clock 0, horizon 175); grounding: 0 FOUL(s) and 0 flag(s) per 85883 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J20 set 1 gen: dropbacks 29258; rusher got close 66.13 per 100, pressured (the new count) 23.59, rusher got close, or flushed 72.14, flushed 6.05 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 995 in 29258 plays, sacked after 57 (clock 0, horizon 57); grounding: 0 FOUL(s) and 0 flag(s) per 47447 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J20 set 2 flat: dropbacks 54518; rusher got close 65.93 per 100, pressured (the new count) 22.98, rusher got close, or flushed 73.62, flushed 7.73 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 3272 in 54518 plays, sacked after 152 (clock 0, horizon 152); grounding: 0 FOUL(s) and 0 flag(s) per 86285 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J20 set 2 gen: dropbacks 28993; rusher got close 66.50 per 100, pressured (the new count) 23.95, rusher got close, or flushed 72.73, flushed 6.25 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 805 in 28993 plays, sacked after 50 (clock 0, horizon 50); grounding: 0 FOUL(s) and 0 flag(s) per 47096 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J21 set 1 flat: dropbacks 54011; rusher got close 66.78 per 100, pressured (the new count) 22.12, rusher got close, or flushed 73.23, flushed 6.47 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 3024 in 54011 plays, sacked after 181 (clock 0, horizon 181); grounding: 0 FOUL(s) and 0 flag(s) per 86021 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J21 set 1 gen: dropbacks 29289; rusher got close 66.63 per 100, pressured (the new count) 23.49, rusher got close, or flushed 72.14, flushed 5.55 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 948 in 29289 plays, sacked after 52 (clock 0, horizon 52); grounding: 0 FOUL(s) and 0 flag(s) per 47384 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J21 set 2 flat: dropbacks 54255; rusher got close 66.91 per 100, pressured (the new count) 22.29, rusher got close, or flushed 73.29, flushed 6.43 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 3023 in 54255 plays, sacked after 175 (clock 0, horizon 175); grounding: 0 FOUL(s) and 0 flag(s) per 85955 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J21 set 2 gen: dropbacks 29194; rusher got close 67.15 per 100, pressured (the new count) 23.74, rusher got close, or flushed 72.96, flushed 5.83 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 848 in 29194 plays, sacked after 65 (clock 0, horizon 65); grounding: 0 FOUL(s) and 0 flag(s) per 47284 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J22 set 1 flat: dropbacks 50953; rusher got close 65.21 per 100, pressured (the new count) 23.37, rusher got close, or flushed 73.46, flushed 8.29 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 2631 in 50953 plays, sacked after 306 (clock 0, horizon 306); grounding: 0 FOUL(s) and 0 flag(s) per 81339 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J22 set 1 gen: dropbacks 28063; rusher got close 64.33 per 100, pressured (the new count) 24.89, rusher got close, or flushed 72.35, flushed 8.05 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 781 in 28063 plays, sacked after 84 (clock 0, horizon 84); grounding: 0 FOUL(s) and 0 flag(s) per 45643 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J22 set 2 flat: dropbacks 51556; rusher got close 65.28 per 100, pressured (the new count) 23.89, rusher got close, or flushed 73.64, flushed 8.40 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 2708 in 51556 plays, sacked after 338 (clock 0, horizon 338); grounding: 0 FOUL(s) and 0 flag(s) per 81835 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J22 set 2 gen: dropbacks 28048; rusher got close 64.51 per 100, pressured (the new count) 25.30, rusher got close, or flushed 72.95, flushed 8.48 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 667 in 28048 plays, sacked after 67 (clock 0, horizon 67); grounding: 0 FOUL(s) and 0 flag(s) per 45523 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J23 set 1 flat: dropbacks 54045; rusher got close 66.11 per 100, pressured (the new count) 22.49, rusher got close, or flushed 73.24, flushed 7.15 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 2913 in 54045 plays, sacked after 175 (clock 0, horizon 175); grounding: 0 FOUL(s) and 0 flag(s) per 85931 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J23 set 1 gen: dropbacks 29177; rusher got close 66.23 per 100, pressured (the new count) 23.86, rusher got close, or flushed 72.22, flushed 6.02 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 915 in 29177 plays, sacked after 49 (clock 1, horizon 48); grounding: 0 FOUL(s) and 0 flag(s) per 47329 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J23 set 2 flat: dropbacks 54397; rusher got close 66.30 per 100, pressured (the new count) 22.55, rusher got close, or flushed 73.39, flushed 7.13 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 2996 in 54397 plays, sacked after 182 (clock 0, horizon 182); grounding: 0 FOUL(s) and 0 flag(s) per 86172 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J23 set 2 gen: dropbacks 29084; rusher got close 66.27 per 100, pressured (the new count) 23.82, rusher got close, or flushed 72.38, flushed 6.14 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 792 in 29084 plays, sacked after 63 (clock 0, horizon 63); grounding: 0 FOUL(s) and 0 flag(s) per 47197 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J24 set 1 flat: dropbacks 54319; rusher got close 66.06 per 100, pressured (the new count) 22.93, rusher got close, or flushed 73.72, flushed 7.68 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 2966 in 54319 plays, sacked after 184 (clock 0, horizon 184); grounding: 0 FOUL(s) and 0 flag(s) per 86208 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J24 set 1 gen: dropbacks 29167; rusher got close 66.23 per 100, pressured (the new count) 23.89, rusher got close, or flushed 72.57, flushed 6.37 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 914 in 29167 plays, sacked after 65 (clock 1, horizon 64); grounding: 0 FOUL(s) and 0 flag(s) per 47333 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J24 set 2 flat: dropbacks 54348; rusher got close 66.12 per 100, pressured (the new count) 22.94, rusher got close, or flushed 73.76, flushed 7.65 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 3110 in 54348 plays, sacked after 193 (clock 0, horizon 193); grounding: 0 FOUL(s) and 0 flag(s) per 86219 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J24 set 2 gen: dropbacks 29092; rusher got close 66.55 per 100, pressured (the new count) 24.04, rusher got close, or flushed 73.03, flushed 6.50 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 813 in 29092 plays, sacked after 65 (clock 0, horizon 65); grounding: 0 FOUL(s) and 0 flag(s) per 47199 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J25 set 1 flat: dropbacks 54012; rusher got close 66.03 per 100, pressured (the new count) 22.63, rusher got close, or flushed 73.13, flushed 7.13 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 2986 in 54012 plays, sacked after 185 (clock 0, horizon 185); grounding: 0 FOUL(s) and 0 flag(s) per 85938 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J25 set 1 gen: dropbacks 29133; rusher got close 66.51 per 100, pressured (the new count) 23.95, rusher got close, or flushed 72.31, flushed 5.84 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 890 in 29133 plays, sacked after 68 (clock 1, horizon 67); grounding: 0 FOUL(s) and 0 flag(s) per 47171 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J25 set 2 flat: dropbacks 54187; rusher got close 66.29 per 100, pressured (the new count) 22.80, rusher got close, or flushed 73.38, flushed 7.14 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 3020 in 54187 plays, sacked after 192 (clock 0, horizon 192); grounding: 0 FOUL(s) and 0 flag(s) per 85921 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J25 set 2 gen: dropbacks 29141; rusher got close 66.68 per 100, pressured (the new count) 23.90, rusher got close, or flushed 72.87, flushed 6.21 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 797 in 29141 plays, sacked after 66 (clock 0, horizon 66); grounding: 0 FOUL(s) and 0 flag(s) per 47278 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J26 set 1 flat: dropbacks 53944; rusher got close 64.46 per 100, pressured (the new count) 22.04, rusher got close, or flushed 71.73, flushed 7.32 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 2898 in 53944 plays, sacked after 65 (clock 0, horizon 65); grounding: 0 FOUL(s) and 0 flag(s) per 85817 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J26 set 1 gen: dropbacks 29296; rusher got close 64.66 per 100, pressured (the new count) 23.45, rusher got close, or flushed 70.60, flushed 5.98 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 958 in 29296 plays, sacked after 39 (clock 0, horizon 39); grounding: 0 FOUL(s) and 0 flag(s) per 47449 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J26 set 2 flat: dropbacks 54543; rusher got close 64.88 per 100, pressured (the new count) 22.18, rusher got close, or flushed 71.99, flushed 7.15 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 3055 in 54543 plays, sacked after 81 (clock 0, horizon 81); grounding: 0 FOUL(s) and 0 flag(s) per 86249 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J26 set 2 gen: dropbacks 29284; rusher got close 65.21 per 100, pressured (the new count) 23.53, rusher got close, or flushed 71.43, flushed 6.26 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 817 in 29284 plays, sacked after 38 (clock 0, horizon 38); grounding: 0 FOUL(s) and 0 flag(s) per 47346 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J27 set 1 flat: dropbacks 53923; rusher got close 66.37 per 100, pressured (the new count) 22.85, rusher got close, or flushed 73.48, flushed 7.15 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 3066 in 53923 plays, sacked after 210 (clock 0, horizon 210); grounding: 0 FOUL(s) and 0 flag(s) per 85943 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J27 set 1 gen: dropbacks 29240; rusher got close 66.48 per 100, pressured (the new count) 24.06, rusher got close, or flushed 72.49, flushed 6.05 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 938 in 29240 plays, sacked after 56 (clock 0, horizon 56); grounding: 0 FOUL(s) and 0 flag(s) per 47387 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J27 set 2 flat: dropbacks 54377; rusher got close 66.50 per 100, pressured (the new count) 22.69, rusher got close, or flushed 73.59, flushed 7.12 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 3138 in 54377 plays, sacked after 194 (clock 0, horizon 194); grounding: 0 FOUL(s) and 0 flag(s) per 86217 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J27 set 2 gen: dropbacks 29108; rusher got close 66.70 per 100, pressured (the new count) 23.83, rusher got close, or flushed 72.77, flushed 6.10 per 100; bails 0 (0 on a clean status; 0 reacting, counted in (a) only when the response reacts; 0 dropbacks pressured by a bail alone); step-ups 830 in 29108 plays, sacked after 70 (clock 0, horizon 70); grounding: 0 FOUL(s) and 0 flag(s) per 47223 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- JF4 set 1 flat: dropbacks 53900; rusher got close 66.22 per 100, pressured (the new count) 22.53, rusher got close, or flushed 73.30, flushed 7.12 per 100; bails 1367 (248 on a clean status; 1274 reacting, counted in (a) only when the response reacts; 534 dropbacks pressured by a bail alone); step-ups 2987 in 53900 plays, sacked after 157 (clock 0, horizon 157); grounding: 0 FOUL(s) and 0 flag(s) per 85761 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- JF4 set 1 gen: dropbacks 29229; rusher got close 66.34 per 100, pressured (the new count) 23.37, rusher got close, or flushed 72.04, flushed 5.72 per 100; bails 821 (115 on a clean status; 780 reacting, counted in (a) only when the response reacts; 360 dropbacks pressured by a bail alone); step-ups 929 in 29229 plays, sacked after 47 (clock 0, horizon 47); grounding: 0 FOUL(s) and 0 flag(s) per 47270 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- JF4 set 2 flat: dropbacks 54074; rusher got close 66.34 per 100, pressured (the new count) 22.48, rusher got close, or flushed 73.26, flushed 6.94 per 100; bails 1291 (236 on a clean status; 1202 reacting, counted in (a) only when the response reacts; 465 dropbacks pressured by a bail alone); step-ups 3006 in 54074 plays, sacked after 164 (clock 0, horizon 164); grounding: 0 FOUL(s) and 0 flag(s) per 85753 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- JF4 set 2 gen: dropbacks 28939; rusher got close 66.50 per 100, pressured (the new count) 24.01, rusher got close, or flushed 72.59, flushed 6.13 per 100; bails 748 (136 on a clean status; 706 reacting, counted in (a) only when the response reacts; 342 dropbacks pressured by a bail alone); step-ups 755 in 28939 plays, sacked after 59 (clock 0, horizon 59); grounding: 0 FOUL(s) and 0 flag(s) per 46873 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- JF5 set 1 flat: dropbacks 54149; rusher got close 66.20 per 100, pressured (the new count) 22.52, rusher got close, or flushed 73.38, flushed 7.21 per 100; bails 230 (0 on a clean status; 218 reacting, counted in (a) only when the response reacts; 87 dropbacks pressured by a bail alone); step-ups 2972 in 54149 plays, sacked after 183 (clock 0, horizon 183); grounding: 0 FOUL(s) and 0 flag(s) per 86063 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- JF5 set 1 gen: dropbacks 29252; rusher got close 66.48 per 100, pressured (the new count) 23.67, rusher got close, or flushed 72.42, flushed 5.97 per 100; bails 202 (0 on a clean status; 191 reacting, counted in (a) only when the response reacts; 97 dropbacks pressured by a bail alone); step-ups 946 in 29252 plays, sacked after 66 (clock 0, horizon 66); grounding: 0 FOUL(s) and 0 flag(s) per 47384 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- JF5 set 2 flat: dropbacks 54285; rusher got close 66.26 per 100, pressured (the new count) 22.53, rusher got close, or flushed 73.32, flushed 7.10 per 100; bails 280 (0 on a clean status; 271 reacting, counted in (a) only when the response reacts; 86 dropbacks pressured by a bail alone); step-ups 3023 in 54285 plays, sacked after 177 (clock 0, horizon 177); grounding: 0 FOUL(s) and 0 flag(s) per 86128 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- JF5 set 2 gen: dropbacks 29023; rusher got close 66.41 per 100, pressured (the new count) 23.67, rusher got close, or flushed 72.56, flushed 6.18 per 100; bails 206 (0 on a clean status; 195 reacting, counted in (a) only when the response reacts; 92 dropbacks pressured by a bail alone); step-ups 806 in 29023 plays, sacked after 63 (clock 0, horizon 63); grounding: 0 FOUL(s) and 0 flag(s) per 47056 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- JF6 set 1 flat: dropbacks 53967; rusher got close 66.09 per 100, pressured (the new count) 22.46, rusher got close, or flushed 73.15, flushed 7.10 per 100; bails 605 (0 on a clean status; 565 reacting, counted in (a) only when the response reacts; 216 dropbacks pressured by a bail alone); step-ups 2990 in 53967 plays, sacked after 189 (clock 0, horizon 189); grounding: 0 FOUL(s) and 0 flag(s) per 85890 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- JF6 set 1 gen: dropbacks 29020; rusher got close 66.34 per 100, pressured (the new count) 23.61, rusher got close, or flushed 72.15, flushed 5.84 per 100; bails 521 (24 on a clean status; 489 reacting, counted in (a) only when the response reacts; 196 dropbacks pressured by a bail alone); step-ups 891 in 29020 plays, sacked after 67 (clock 0, horizon 67); grounding: 0 FOUL(s) and 0 flag(s) per 47078 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- JF6 set 2 flat: dropbacks 54287; rusher got close 66.42 per 100, pressured (the new count) 22.67, rusher got close, or flushed 73.46, flushed 7.07 per 100; bails 601 (0 on a clean status; 570 reacting, counted in (a) only when the response reacts; 198 dropbacks pressured by a bail alone); step-ups 3104 in 54287 plays, sacked after 198 (clock 0, horizon 198); grounding: 0 FOUL(s) and 0 flag(s) per 86077 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- JF6 set 2 gen: dropbacks 28874; rusher got close 66.63 per 100, pressured (the new count) 23.66, rusher got close, or flushed 72.80, flushed 6.19 per 100; bails 445 (21 on a clean status; 406 reacting, counted in (a) only when the response reacts; 173 dropbacks pressured by a bail alone); step-ups 811 in 28874 plays, sacked after 70 (clock 0, horizon 70); grounding: 0 FOUL(s) and 0 flag(s) per 46937 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- JF7 set 1 flat: dropbacks 53988; rusher got close 64.62 per 100, pressured (the new count) 21.90, rusher got close, or flushed 71.78, flushed 7.20 per 100; bails 564 (0 on a clean status; 528 reacting, counted in (a) only when the response reacts; 215 dropbacks pressured by a bail alone); step-ups 2964 in 53988 plays, sacked after 65 (clock 0, horizon 65); grounding: 0 FOUL(s) and 0 flag(s) per 85865 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- JF7 set 1 gen: dropbacks 29111; rusher got close 64.22 per 100, pressured (the new count) 23.02, rusher got close, or flushed 70.17, flushed 5.98 per 100; bails 466 (22 on a clean status; 438 reacting, counted in (a) only when the response reacts; 216 dropbacks pressured by a bail alone); step-ups 938 in 29111 plays, sacked after 28 (clock 0, horizon 28); grounding: 0 FOUL(s) and 0 flag(s) per 47135 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- JF7 set 2 flat: dropbacks 54270; rusher got close 65.05 per 100, pressured (the new count) 22.07, rusher got close, or flushed 72.07, flushed 7.06 per 100; bails 550 (0 on a clean status; 521 reacting, counted in (a) only when the response reacts; 214 dropbacks pressured by a bail alone); step-ups 3039 in 54270 plays, sacked after 84 (clock 0, horizon 84); grounding: 0 FOUL(s) and 0 flag(s) per 85972 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- JF7 set 2 gen: dropbacks 29231; rusher got close 65.13 per 100, pressured (the new count) 23.35, rusher got close, or flushed 71.22, flushed 6.11 per 100; bails 452 (18 on a clean status; 422 reacting, counted in (a) only when the response reacts; 215 dropbacks pressured by a bail alone); step-ups 811 in 29231 plays, sacked after 34 (clock 0, horizon 34); grounding: 0 FOUL(s) and 0 flag(s) per 47235 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- JF8 set 1 flat: dropbacks 53849; rusher got close 66.18 per 100, pressured (the new count) 22.45, rusher got close, or flushed 73.28, flushed 7.13 per 100; bails 595 (0 on a clean status; 561 reacting, counted in (a) only when the response reacts; 219 dropbacks pressured by a bail alone); step-ups 2943 in 53849 plays, sacked after 170 (clock 0, horizon 170); grounding: 0 FOUL(s) and 0 flag(s) per 85763 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- JF8 set 1 gen: dropbacks 29170; rusher got close 66.13 per 100, pressured (the new count) 23.21, rusher got close, or flushed 71.88, flushed 5.78 per 100; bails 493 (25 on a clean status; 466 reacting, counted in (a) only when the response reacts; 201 dropbacks pressured by a bail alone); step-ups 926 in 29170 plays, sacked after 50 (clock 0, horizon 50); grounding: 0 FOUL(s) and 0 flag(s) per 47300 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- JF8 set 2 flat: dropbacks 54223; rusher got close 66.22 per 100, pressured (the new count) 22.45, rusher got close, or flushed 73.22, flushed 7.03 per 100; bails 603 (0 on a clean status; 575 reacting, counted in (a) only when the response reacts; 194 dropbacks pressured by a bail alone); step-ups 3057 in 54223 plays, sacked after 175 (clock 0, horizon 175); grounding: 0 FOUL(s) and 0 flag(s) per 85988 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- JF8 set 2 gen: dropbacks 28933; rusher got close 66.36 per 100, pressured (the new count) 23.63, rusher got close, or flushed 72.53, flushed 6.20 per 100; bails 439 (18 on a clean status; 407 reacting, counted in (a) only when the response reacts; 186 dropbacks pressured by a bail alone); step-ups 795 in 28933 plays, sacked after 64 (clock 0, horizon 64); grounding: 0 FOUL(s) and 0 flag(s) per 46872 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- JF9 set 1 flat: dropbacks 53846; rusher got close 66.22 per 100, pressured (the new count) 22.45, rusher got close, or flushed 73.29, flushed 7.10 per 100; bails 593 (0 on a clean status; 558 reacting, counted in (a) only when the response reacts; 217 dropbacks pressured by a bail alone); step-ups 2959 in 53846 plays, sacked after 173 (clock 0, horizon 173); grounding: 0 FOUL(s) and 0 flag(s) per 85767 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- JF9 set 1 gen: dropbacks 29169; rusher got close 66.11 per 100, pressured (the new count) 23.20, rusher got close, or flushed 71.86, flushed 5.78 per 100; bails 493 (25 on a clean status; 466 reacting, counted in (a) only when the response reacts; 201 dropbacks pressured by a bail alone); step-ups 929 in 29169 plays, sacked after 50 (clock 0, horizon 50); grounding: 0 FOUL(s) and 0 flag(s) per 47295 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- JF9 set 2 flat: dropbacks 54260; rusher got close 66.21 per 100, pressured (the new count) 22.45, rusher got close, or flushed 73.20, flushed 7.03 per 100; bails 606 (0 on a clean status; 577 reacting, counted in (a) only when the response reacts; 195 dropbacks pressured by a bail alone); step-ups 3051 in 54260 plays, sacked after 176 (clock 0, horizon 176); grounding: 0 FOUL(s) and 0 flag(s) per 86019 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- JF9 set 2 gen: dropbacks 28933; rusher got close 66.36 per 100, pressured (the new count) 23.63, rusher got close, or flushed 72.53, flushed 6.20 per 100; bails 439 (18 on a clean status; 407 reacting, counted in (a) only when the response reacts; 186 dropbacks pressured by a bail alone); step-ups 795 in 28933 plays, sacked after 64 (clock 0, horizon 64); grounding: 0 FOUL(s) and 0 flag(s) per 46872 snaps (0.00 per 1,000; 0 wrong throwaways counted, 0.00 per 1,000 dropbacks) beside the real 1.21 per 1,000 snaps (REAL, ADR-093:541)
+- J0 set 1 flat: the won dodge's delay by the rusher's Speed third (never falls as Speed rises; thirds are terciles of Speed among the rushers in the threats read): {"byThird":{"ALL":{"meanSeconds":1.1113924050633024,"n":869}},"missing":0,"otherRushers":{"meanSeconds":null,"n":0}}
+- J0 set 1 gen: the won dodge's delay by the rusher's Speed third (never falls as Speed rises; thirds are terciles of Speed among the rushers in the threats read): {"byThird":{"HIGH":{"meanSeconds":1.2821100917431174,"n":218},"LOW":{"meanSeconds":0.5773049645390068,"n":141},"MID":{"meanSeconds":1.0642857142857127,"n":140}},"missing":0,"otherRushers":{"meanSeconds":1.4187500000000002,"n":16}}
+- J0 set 2 flat: the won dodge's delay by the rusher's Speed third (never falls as Speed rises; thirds are terciles of Speed among the rushers in the threats read): {"byThird":{"ALL":{"meanSeconds":1.1206349206349313,"n":945}},"missing":0,"otherRushers":{"meanSeconds":null,"n":0}}
+- J0 set 2 gen: the won dodge's delay by the rusher's Speed third (never falls as Speed rises; thirds are terciles of Speed among the rushers in the threats read): {"byThird":{"HIGH":{"meanSeconds":1.271984435797664,"n":257},"LOW":{"meanSeconds":0.5643564356435649,"n":101},"MID":{"meanSeconds":1.0569832402234614,"n":179}},"missing":0,"otherRushers":{"meanSeconds":1.518181818181818,"n":11}}
+
+## What this grader does not read
+
+- R-1 (the golden digests) is not played by this harness: it runs as `--digests` (the S7_PIN_ARM_IDS configurations, no cache, in two processes whose outputs must be byte-identical); R-2's pins (POCKET_1_S7_PINS) are recorded after it
+- this is the second grading at T6 (AM-18 secondGrading); its replays and S-8' are the second pass's checks
+- step 3's late-man check stays off step-7 streams (s7LateMan.ts)
+- X3 is a shadow check on J0's own streams: the drawn CHECKs against calibration's restated look function and scheduler, once with the play's call and disguise and once permuted
+

@@ -8,18 +8,14 @@
  * (`foldCleanPocketRowsGame`); the s4 and s5 bench smokes below play one golden game each.
  */
 import { describe, expect, it } from "vitest";
-import { goldenGames } from "../src/pocket/corpus.js";
-import { CLEAN_BENCH_PARTS, cleanBenchTunablesS4, cleanBenchTunablesS5 } from "../src/pocket/oneThreatBench.js";
 import {
   cleanPocketRowProblems,
   cleanPocketRows,
   emptyCleanPocketRowsFold,
   foldCleanPocketRowsDropback,
-  foldCleanPocketRowsGame,
   isThrowawayInPocket,
   rowPocketOf,
 } from "../src/pocket/rows.js";
-import { STEP1_CALLER } from "../src/pocket/step1.js";
 import { isCleanDropback, type Dropback } from "../src/pocket/throwClass.js";
 import { FUTURE_ROWS } from "../src/pocket/bands.js";
 
@@ -121,30 +117,4 @@ describe("row:scramble_rate_by_pocket and row:clean_throwaway_in_pocket", () => 
     const on = { ...off, block: true };
     expect(cleanPocketRowProblems(on)).toEqual([]);
   });
-
-  it("one fold refuses games with and without the block", () => {
-    const fold = emptyCleanPocketRowsFold();
-    foldCleanPocketRowsGame(fold, [], cleanBenchTunablesS4());
-    expect(fold.block).toBe(false);
-    expect(() => foldCleanPocketRowsGame(fold, [], cleanBenchTunablesS5({ on: CLEAN_BENCH_PARTS }))).toThrow(/with and without/);
-  });
-});
-
-describe("the bench smokes (one golden flat game each; printed beside, never pinned)", () => {
-  it("step 4's bench (no block, E0's tree) has no clean scramble; step 5's (every part) has some", () => {
-    const run = (tunables: ReturnType<typeof cleanBenchTunablesS4>) => {
-      const fold = emptyCleanPocketRowsFold();
-      goldenGames("flat", (o) => foldCleanPocketRowsGame(fold, o.events, tunables), { tunables, callerVersion: STEP1_CALLER, first: 1 });
-      return fold;
-    };
-    const s4 = run(cleanBenchTunablesS4());
-    const s5 = run(cleanBenchTunablesS5({ on: CLEAN_BENCH_PARTS }));
-    process.stdout.write(`clean-pocket rows, s4 bench: ${JSON.stringify(cleanPocketRows(s4))}\nclean-pocket rows, s5 bench: ${JSON.stringify(cleanPocketRows(s5))}\n`);
-    expect(s4.block).toBe(false);
-    expect(s4.CLEAN.dropbacks).toBeGreaterThan(50);
-    expect(s4.CLEAN.scrambles).toBe(0);
-    expect(cleanPocketRowProblems(s4)).toEqual([]);
-    expect(s5.block).toBe(true);
-    expect(s5.CLEAN.scrambles).toBeGreaterThan(0);
-  }, 120_000);
 });

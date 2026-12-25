@@ -19,7 +19,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { positionsFromSnapshot } from "../src/knownTruth/pocketChannelShares.js";
 import { emptyAccumulator, foldGame, mergeAccumulators, type SimGameObservation } from "../src/metrics/collect.js";
 import { pocketTables } from "../src/metrics/pocketRows.js";
-import { buildStep6Arm, MECHANISMS, step6ArmDef } from "../src/pocket/arms.js";
+import { MECHANISMS } from "../src/pocket/arms.js";
 import { FUTURE_ROWS } from "../src/pocket/bands.js";
 import { goldenGames } from "../src/pocket/corpus.js";
 import { shedEscapeRollsOf } from "../src/pocket/m2ForcingSource.js";
@@ -66,13 +66,14 @@ import {
   tick,
   type PlaySpec,
 } from "./s6Fixtures.js";
+import { step6LTreeOf } from "./blockClockTrees.js";
 
 /** H0's tree: every outs part on F5's, the recommended answers (HOLD, ZERO_GAIN_ONLY, SEEN). Built, never played. */
-const H0 = buildStep6Arm(step6ArmDef("H0")!).tunables;
+const H0 = step6LTreeOf("H0");
 /** H7: the side-aware catch alone (no caught escape as contact). */
-const H7 = buildStep6Arm(step6ArmDef("H7")!).tunables;
+const H7 = step6LTreeOf("H7");
 /** H1: the real throwaway rule alone (no cap). */
-const H1 = buildStep6Arm(step6ArmDef("H1")!).tunables;
+const H1 = step6LTreeOf("H1");
 
 const s6Of = (spec: PlaySpec, tunables: Tunables = H0) => readS6Play(onePlay(spec), tunables);
 const dropbackOf = (spec: PlaySpec): Dropback => {

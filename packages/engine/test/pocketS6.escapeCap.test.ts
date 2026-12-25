@@ -46,7 +46,7 @@ import { buildScenario, makePlayer } from "./fixtures.js";
 import { PASS_FIXTURES } from "./pocketTunables.js";
 import { frontWithPicture, withPicture } from "./snapFixtures.js";
 import type { Step3FrontOptions } from "./snapFixtures.js";
-import { S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, checkOf, cleanParts, onCleanBench, tickOfEvent, withCleanPocket } from "./step5Fixtures.js";
+import { S5L_TUNABLES, S5_TUNABLES, checkOf, cleanParts, onCleanBench, tickOfEvent, withCleanPocket } from "./step5Fixtures.js";
 import { OUTS_OFF, outsParts, playS6, withOuts } from "./step6Fixtures.js";
 
 const pickSpy = vi.mocked(resolveCleanPick);
@@ -59,9 +59,8 @@ afterEach(() => {
 /** The s5a shapes, each with the picture it needs; the clean bench plays clean expiries in number. */
 const SHAPES: readonly { readonly name: string; readonly base: Tunables; readonly picture: boolean }[] = [
   { name: "s5a", base: S5_TUNABLES, picture: true },
-  { name: "s5a shape S", base: S5S_TUNABLES, picture: false },
   { name: "s5a shape L", base: S5L_TUNABLES, picture: false },
-  { name: "s5a shape S, clean bench", base: onCleanBench(S5S_TUNABLES), picture: false },
+  { name: "s5a shape L, clean bench", base: onCleanBench(S5L_TUNABLES), picture: false },
 ];
 const SEEDS = 40;
 
@@ -243,7 +242,7 @@ describe("ADR-089 step 6, 2.3: the spent case takes the answer's branch, with no
         expect(playsOn(p.events, tick), `${name} ${seed} at ${tick}`).toBe(true);
       }
     });
-    expect(spent).toBeGreaterThan(30);
+    expect(spent).toBeGreaterThan(20);
   });
 
   it("TODAYS_PATH: no die; a CLOCK_EXPIRED throwaway where the 2.0 s gate allows one, else a hold", () => {
@@ -260,8 +259,8 @@ describe("ADR-089 step 6, 2.3: the spent case takes the answer's branch, with no
         if (gate) n.throwaways += 1;
       }
     });
-    expect(n.spent).toBeGreaterThan(30);
-    expect(n.throwaways).toBeGreaterThan(30);
+    expect(n.spent).toBeGreaterThan(20);
+    expect(n.throwaways).toBeGreaterThan(20);
   });
 
   it("BELOW_30: no movement die; today's decision roll throws to a man below 30, or he holds with nobody to throw to", () => {
@@ -286,8 +285,8 @@ describe("ADR-089 step 6, 2.3: the spent case takes the answer's branch, with no
         expect(openness ?? 100, `${name} ${seed} at ${tick}`).toBeLessThan(30);
       }
     });
-    expect(n.spent).toBeGreaterThan(30);
-    expect(n.throws).toBeGreaterThan(30);
+    expect(n.spent).toBeGreaterThan(20);
+    expect(n.throws).toBeGreaterThan(20);
   });
 
   it("SECOND_ESCAPE: ESCAPE once more, its one second roll on the spent tick, then a hold with no die", () => {
@@ -313,7 +312,7 @@ describe("ADR-089 step 6, 2.3: the spent case takes the answer's branch, with no
       });
       if (p.scrambles.length === 2) expect(p.spent, `${name} ${seed}`).toContain(p.scrambles[1]?.tick);
     });
-    expect(n.second).toBeGreaterThan(30);
+    expect(n.second).toBeGreaterThan(20);
     expect(n.heldAfter).toBeGreaterThan(0);
   });
 });
@@ -351,8 +350,8 @@ describe("ADR-089 step 6, 2.3 with 2.8: CONTAINED_DOES_NOT_SPEND after a caught 
     const block = outsParts({ escapeCap: capOf("CONTAINED_DOES_NOT_SPEND"), direction: true, sideCatch: { perLiveThreat: 10, perUnregistered: 15 }, caughtAsContact: true, caughtSeen: "SEEN" });
     const shapes = [
       { name: "s5a, no clean move", base: withCleanPocket(S5_TUNABLES, cleanParts({ move: false })) },
-      { name: "s5a shape S, clean bench", base: onCleanBench(S5S_TUNABLES) },
-      { name: "s5a shape S, clean bench, no clean move", base: withCleanPocket(onCleanBench(S5S_TUNABLES), cleanParts({ move: false })) },
+      { name: "s5a shape L, clean bench", base: onCleanBench(S5L_TUNABLES) },
+      { name: "s5a shape L, clean bench, no clean move", base: withCleanPocket(onCleanBench(S5L_TUNABLES), cleanParts({ move: false })) },
     ];
     const n = { shed: 0, pickAfterShed: 0, spent: 0 };
     for (const { name, base } of shapes) {

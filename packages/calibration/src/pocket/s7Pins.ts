@@ -30,6 +30,10 @@
  *
  * After merge these pins and `POCKET_1_S7_DIGEST` are never re-recorded under `pocket-1.s7` (the rule of
  * `s1Pins.ts` to `s6Pins.ts`): a change that moves any of them takes a new rules name with its own pins.
+ *
+ * THESE PINS AS RECORDS. An arm here that runs shape S (the sudden block clock, deleted under
+ * ADR-089 M.12) is not built or played at head: its folds stay as records and replay at commit
+ * 29f847ef. The suite plays the pinned arms that run on the block clock.
  */
 import type { CallerVersion } from "../caller/anticipate.js";
 import type { StripEntry } from "./golden.js";

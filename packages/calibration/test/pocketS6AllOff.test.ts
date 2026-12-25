@@ -40,6 +40,7 @@ import { foldDigests, gameBytesDigest, gameDigest, GOLDEN_LEAGUES, type GoldenLe
 import { checkStamp, outsBlockOf, overlayDigestOf, POCKET_1_S5A_RULES, POCKET_1_S6_RULES, rulesOnPlayStart, type PocketOuts } from "../src/pocket/rules.js";
 import { POCKET_1_S5A_PIN_STRIP, POCKET_1_S5A_PINS, S5A_PIN_ARM_IDS } from "../src/pocket/s5Pins.js";
 import { STEP1_CALLER } from "../src/pocket/step1.js";
+import { playsOnBlockClock } from "./blockClockTrees.js";
 
 const ON = process.env["FF_POCKET_ON"] === "1";
 const FIRST = ON ? 50 : 10;
@@ -116,7 +117,7 @@ describe("ADR-089 step 6, P-18b: s5a with the all-off outs block replays POCKET_
     expect(S5A_PIN_ARM_IDS).toHaveLength(14);
   });
 
-  for (const id of S5A_PIN_ARM_IDS) {
+  for (const id of S5A_PIN_ARM_IDS.filter(playsOnBlockClock)) {
     it(`${id}: the first ${String(FIRST)} golden games a league, byte for byte apart from PLAY_START.rules`, { timeout: 900_000 }, () => {
       const pinned = POCKET_1_S5A_PINS.arms[id];
       const base = armById(id).tunables;
@@ -149,18 +150,4 @@ describe("ADR-089 step 6, P-18b: s5a with the all-off outs block replays POCKET_
       }
     });
   }
-
-  it("the negative control: with direction on, F5's games differ with the rules stripped, by that part's key alone", { timeout: 600_000 }, () => {
-    const base = armById("F5").tunables;
-    const one = withOuts(base, outsBlockOf(["direction"]));
-    expect(one.pocket.outs?.direction).toBe(true);
-    expect(() => checkStamp(one, POCKET_1_S6_RULES, "P-18b control")).not.toThrow();
-    for (const league of GOLDEN_LEAGUES) {
-      const own = play(base, league, 2, true);
-      const got = play(one, league, 2, true);
-      expect(got.stripped.filter((s, i) => s === own.stripped[i]).length, `${league}: games equal to F5's with the rules stripped (none should be)`).toBe(0);
-      expect(got.directionStripped, `${league}: every game equal to F5's once the direction key is stripped too`).toEqual(own.directionStripped);
-      expect(got.events, `${league}: events, game by game`).toEqual(own.events);
-    }
-  });
 });

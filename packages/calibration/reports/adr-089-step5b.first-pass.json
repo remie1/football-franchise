@@ -1,0 +1,7686 @@
+{
+  "format": "adr-089-step5b-first-pass/v1",
+  "filedDigest": "fnv1a:9a1c90e9",
+  "amendments": "fnv1a:36801a39",
+  "fingerprint": "193fb0727fa53829",
+  "bins": {
+    "N1.set1": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 2291,
+            "attempts": 17950
+          },
+          {
+            "events": 5479,
+            "attempts": 16465
+          },
+          {
+            "events": 2251,
+            "attempts": 6298
+          },
+          {
+            "events": 996,
+            "attempts": 2068
+          },
+          {
+            "events": 554,
+            "attempts": 1783
+          },
+          {
+            "events": 551,
+            "attempts": 1713
+          },
+          {
+            "events": 99,
+            "attempts": 920
+          }
+        ],
+        "physical": [
+          {
+            "events": 2579,
+            "attempts": 17950
+          },
+          {
+            "events": 4877,
+            "attempts": 16465
+          },
+          {
+            "events": 2689,
+            "attempts": 6298
+          },
+          {
+            "events": 1176,
+            "attempts": 2068
+          },
+          {
+            "events": 878,
+            "attempts": 1783
+          },
+          {
+            "events": 1027,
+            "attempts": 1713
+          },
+          {
+            "events": 376,
+            "attempts": 920
+          }
+        ],
+        "hit": [
+          {
+            "events": 695,
+            "attempts": 17670
+          },
+          {
+            "events": 1913,
+            "attempts": 14218
+          },
+          {
+            "events": 937,
+            "attempts": 5027
+          },
+          {
+            "events": 227,
+            "attempts": 1121
+          },
+          {
+            "events": 95,
+            "attempts": 478
+          },
+          {
+            "events": 186,
+            "attempts": 901
+          },
+          {
+            "events": 17,
+            "attempts": 265
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1350,
+            "attempts": 10536
+          },
+          {
+            "events": 2980,
+            "attempts": 8835
+          },
+          {
+            "events": 1227,
+            "attempts": 3277
+          },
+          {
+            "events": 955,
+            "attempts": 2310
+          },
+          {
+            "events": 303,
+            "attempts": 695
+          },
+          {
+            "events": 265,
+            "attempts": 697
+          },
+          {
+            "events": 81,
+            "attempts": 334
+          }
+        ],
+        "physical": [
+          {
+            "events": 1646,
+            "attempts": 10536
+          },
+          {
+            "events": 2851,
+            "attempts": 8835
+          },
+          {
+            "events": 1512,
+            "attempts": 3277
+          },
+          {
+            "events": 1134,
+            "attempts": 2310
+          },
+          {
+            "events": 389,
+            "attempts": 695
+          },
+          {
+            "events": 402,
+            "attempts": 697
+          },
+          {
+            "events": 184,
+            "attempts": 334
+          }
+        ],
+        "hit": [
+          {
+            "events": 510,
+            "attempts": 10464
+          },
+          {
+            "events": 1153,
+            "attempts": 8038
+          },
+          {
+            "events": 621,
+            "attempts": 2878
+          },
+          {
+            "events": 400,
+            "attempts": 1954
+          },
+          {
+            "events": 78,
+            "attempts": 347
+          },
+          {
+            "events": 90,
+            "attempts": 410
+          },
+          {
+            "events": 17,
+            "attempts": 101
+          }
+        ]
+      }
+    },
+    "N1.set2": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 2270,
+            "attempts": 18135
+          },
+          {
+            "events": 5657,
+            "attempts": 16700
+          },
+          {
+            "events": 2281,
+            "attempts": 6316
+          },
+          {
+            "events": 972,
+            "attempts": 2032
+          },
+          {
+            "events": 585,
+            "attempts": 1853
+          },
+          {
+            "events": 568,
+            "attempts": 1684
+          },
+          {
+            "events": 108,
+            "attempts": 930
+          }
+        ],
+        "physical": [
+          {
+            "events": 2592,
+            "attempts": 18135
+          },
+          {
+            "events": 4966,
+            "attempts": 16700
+          },
+          {
+            "events": 2746,
+            "attempts": 6316
+          },
+          {
+            "events": 1159,
+            "attempts": 2032
+          },
+          {
+            "events": 891,
+            "attempts": 1853
+          },
+          {
+            "events": 1025,
+            "attempts": 1684
+          },
+          {
+            "events": 368,
+            "attempts": 930
+          }
+        ],
+        "hit": [
+          {
+            "events": 699,
+            "attempts": 17872
+          },
+          {
+            "events": 1956,
+            "attempts": 14403
+          },
+          {
+            "events": 952,
+            "attempts": 5072
+          },
+          {
+            "events": 232,
+            "attempts": 1121
+          },
+          {
+            "events": 106,
+            "attempts": 506
+          },
+          {
+            "events": 181,
+            "attempts": 871
+          },
+          {
+            "events": 19,
+            "attempts": 264
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1386,
+            "attempts": 10466
+          },
+          {
+            "events": 3032,
+            "attempts": 8816
+          },
+          {
+            "events": 1251,
+            "attempts": 3078
+          },
+          {
+            "events": 996,
+            "attempts": 2506
+          },
+          {
+            "events": 408,
+            "attempts": 924
+          },
+          {
+            "events": 277,
+            "attempts": 606
+          },
+          {
+            "events": 82,
+            "attempts": 357
+          }
+        ],
+        "physical": [
+          {
+            "events": 1702,
+            "attempts": 10466
+          },
+          {
+            "events": 2845,
+            "attempts": 8816
+          },
+          {
+            "events": 1551,
+            "attempts": 3078
+          },
+          {
+            "events": 1194,
+            "attempts": 2506
+          },
+          {
+            "events": 480,
+            "attempts": 924
+          },
+          {
+            "events": 382,
+            "attempts": 606
+          },
+          {
+            "events": 199,
+            "attempts": 357
+          }
+        ],
+        "hit": [
+          {
+            "events": 494,
+            "attempts": 10383
+          },
+          {
+            "events": 1146,
+            "attempts": 8082
+          },
+          {
+            "events": 679,
+            "attempts": 2731
+          },
+          {
+            "events": 426,
+            "attempts": 2178
+          },
+          {
+            "events": 135,
+            "attempts": 605
+          },
+          {
+            "events": 83,
+            "attempts": 324
+          },
+          {
+            "events": 17,
+            "attempts": 114
+          }
+        ]
+      }
+    },
+    "N2.set1": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 2217,
+            "attempts": 17773
+          },
+          {
+            "events": 5053,
+            "attempts": 16469
+          },
+          {
+            "events": 2036,
+            "attempts": 6287
+          },
+          {
+            "events": 826,
+            "attempts": 1976
+          },
+          {
+            "events": 528,
+            "attempts": 1835
+          },
+          {
+            "events": 533,
+            "attempts": 1808
+          },
+          {
+            "events": 94,
+            "attempts": 1072
+          }
+        ],
+        "physical": [
+          {
+            "events": 2390,
+            "attempts": 17773
+          },
+          {
+            "events": 4231,
+            "attempts": 16469
+          },
+          {
+            "events": 2356,
+            "attempts": 6287
+          },
+          {
+            "events": 990,
+            "attempts": 1976
+          },
+          {
+            "events": 835,
+            "attempts": 1835
+          },
+          {
+            "events": 995,
+            "attempts": 1808
+          },
+          {
+            "events": 378,
+            "attempts": 1072
+          }
+        ],
+        "hit": [
+          {
+            "events": 607,
+            "attempts": 17508
+          },
+          {
+            "events": 1661,
+            "attempts": 14258
+          },
+          {
+            "events": 848,
+            "attempts": 5115
+          },
+          {
+            "events": 209,
+            "attempts": 1118
+          },
+          {
+            "events": 87,
+            "attempts": 516
+          },
+          {
+            "events": 160,
+            "attempts": 953
+          },
+          {
+            "events": 15,
+            "attempts": 297
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1292,
+            "attempts": 10450
+          },
+          {
+            "events": 2653,
+            "attempts": 8638
+          },
+          {
+            "events": 1074,
+            "attempts": 3227
+          },
+          {
+            "events": 803,
+            "attempts": 2318
+          },
+          {
+            "events": 280,
+            "attempts": 731
+          },
+          {
+            "events": 261,
+            "attempts": 727
+          },
+          {
+            "events": 61,
+            "attempts": 365
+          }
+        ],
+        "physical": [
+          {
+            "events": 1507,
+            "attempts": 10450
+          },
+          {
+            "events": 2458,
+            "attempts": 8638
+          },
+          {
+            "events": 1303,
+            "attempts": 3227
+          },
+          {
+            "events": 975,
+            "attempts": 2318
+          },
+          {
+            "events": 359,
+            "attempts": 731
+          },
+          {
+            "events": 391,
+            "attempts": 727
+          },
+          {
+            "events": 165,
+            "attempts": 365
+          }
+        ],
+        "hit": [
+          {
+            "events": 451,
+            "attempts": 10384
+          },
+          {
+            "events": 973,
+            "attempts": 7917
+          },
+          {
+            "events": 554,
+            "attempts": 2892
+          },
+          {
+            "events": 319,
+            "attempts": 1985
+          },
+          {
+            "events": 76,
+            "attempts": 391
+          },
+          {
+            "events": 92,
+            "attempts": 416
+          },
+          {
+            "events": 18,
+            "attempts": 117
+          }
+        ]
+      }
+    },
+    "N2.set2": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 2157,
+            "attempts": 18128
+          },
+          {
+            "events": 5100,
+            "attempts": 16540
+          },
+          {
+            "events": 2036,
+            "attempts": 6293
+          },
+          {
+            "events": 789,
+            "attempts": 1903
+          },
+          {
+            "events": 541,
+            "attempts": 1875
+          },
+          {
+            "events": 527,
+            "attempts": 1730
+          },
+          {
+            "events": 110,
+            "attempts": 1067
+          }
+        ],
+        "physical": [
+          {
+            "events": 2370,
+            "attempts": 18128
+          },
+          {
+            "events": 4230,
+            "attempts": 16540
+          },
+          {
+            "events": 2423,
+            "attempts": 6293
+          },
+          {
+            "events": 957,
+            "attempts": 1903
+          },
+          {
+            "events": 828,
+            "attempts": 1875
+          },
+          {
+            "events": 979,
+            "attempts": 1730
+          },
+          {
+            "events": 393,
+            "attempts": 1067
+          }
+        ],
+        "hit": [
+          {
+            "events": 607,
+            "attempts": 17893
+          },
+          {
+            "events": 1670,
+            "attempts": 14316
+          },
+          {
+            "events": 843,
+            "attempts": 5107
+          },
+          {
+            "events": 200,
+            "attempts": 1097
+          },
+          {
+            "events": 104,
+            "attempts": 538
+          },
+          {
+            "events": 189,
+            "attempts": 923
+          },
+          {
+            "events": 18,
+            "attempts": 292
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1324,
+            "attempts": 10389
+          },
+          {
+            "events": 2781,
+            "attempts": 8792
+          },
+          {
+            "events": 1067,
+            "attempts": 3005
+          },
+          {
+            "events": 874,
+            "attempts": 2501
+          },
+          {
+            "events": 359,
+            "attempts": 943
+          },
+          {
+            "events": 221,
+            "attempts": 607
+          },
+          {
+            "events": 80,
+            "attempts": 393
+          }
+        ],
+        "physical": [
+          {
+            "events": 1595,
+            "attempts": 10389
+          },
+          {
+            "events": 2539,
+            "attempts": 8792
+          },
+          {
+            "events": 1313,
+            "attempts": 3005
+          },
+          {
+            "events": 1051,
+            "attempts": 2501
+          },
+          {
+            "events": 437,
+            "attempts": 943
+          },
+          {
+            "events": 338,
+            "attempts": 607
+          },
+          {
+            "events": 193,
+            "attempts": 393
+          }
+        ],
+        "hit": [
+          {
+            "events": 478,
+            "attempts": 10325
+          },
+          {
+            "events": 958,
+            "attempts": 8072
+          },
+          {
+            "events": 558,
+            "attempts": 2692
+          },
+          {
+            "events": 360,
+            "attempts": 2184
+          },
+          {
+            "events": 111,
+            "attempts": 633
+          },
+          {
+            "events": 63,
+            "attempts": 343
+          },
+          {
+            "events": 30,
+            "attempts": 143
+          }
+        ]
+      }
+    },
+    "N3.set1": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 2108,
+            "attempts": 17756
+          },
+          {
+            "events": 4700,
+            "attempts": 16390
+          },
+          {
+            "events": 1759,
+            "attempts": 6302
+          },
+          {
+            "events": 702,
+            "attempts": 1895
+          },
+          {
+            "events": 472,
+            "attempts": 1796
+          },
+          {
+            "events": 472,
+            "attempts": 1817
+          },
+          {
+            "events": 98,
+            "attempts": 1188
+          }
+        ],
+        "physical": [
+          {
+            "events": 2244,
+            "attempts": 17756
+          },
+          {
+            "events": 3737,
+            "attempts": 16390
+          },
+          {
+            "events": 2072,
+            "attempts": 6302
+          },
+          {
+            "events": 857,
+            "attempts": 1895
+          },
+          {
+            "events": 764,
+            "attempts": 1796
+          },
+          {
+            "events": 924,
+            "attempts": 1817
+          },
+          {
+            "events": 391,
+            "attempts": 1188
+          }
+        ],
+        "hit": [
+          {
+            "events": 542,
+            "attempts": 17496
+          },
+          {
+            "events": 1395,
+            "attempts": 14252
+          },
+          {
+            "events": 718,
+            "attempts": 5195
+          },
+          {
+            "events": 174,
+            "attempts": 1093
+          },
+          {
+            "events": 86,
+            "attempts": 510
+          },
+          {
+            "events": 171,
+            "attempts": 978
+          },
+          {
+            "events": 20,
+            "attempts": 342
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1243,
+            "attempts": 10406
+          },
+          {
+            "events": 2452,
+            "attempts": 8597
+          },
+          {
+            "events": 941,
+            "attempts": 3173
+          },
+          {
+            "events": 725,
+            "attempts": 2309
+          },
+          {
+            "events": 225,
+            "attempts": 661
+          },
+          {
+            "events": 253,
+            "attempts": 756
+          },
+          {
+            "events": 60,
+            "attempts": 402
+          }
+        ],
+        "physical": [
+          {
+            "events": 1414,
+            "attempts": 10406
+          },
+          {
+            "events": 2165,
+            "attempts": 8597
+          },
+          {
+            "events": 1142,
+            "attempts": 3173
+          },
+          {
+            "events": 882,
+            "attempts": 2309
+          },
+          {
+            "events": 298,
+            "attempts": 661
+          },
+          {
+            "events": 380,
+            "attempts": 756
+          },
+          {
+            "events": 187,
+            "attempts": 402
+          }
+        ],
+        "hit": [
+          {
+            "events": 413,
+            "attempts": 10340
+          },
+          {
+            "events": 822,
+            "attempts": 7865
+          },
+          {
+            "events": 489,
+            "attempts": 2868
+          },
+          {
+            "events": 291,
+            "attempts": 2011
+          },
+          {
+            "events": 59,
+            "attempts": 357
+          },
+          {
+            "events": 97,
+            "attempts": 454
+          },
+          {
+            "events": 13,
+            "attempts": 117
+          }
+        ]
+      }
+    },
+    "N3.set2": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 2077,
+            "attempts": 18032
+          },
+          {
+            "events": 4729,
+            "attempts": 16407
+          },
+          {
+            "events": 1787,
+            "attempts": 6239
+          },
+          {
+            "events": 737,
+            "attempts": 1886
+          },
+          {
+            "events": 483,
+            "attempts": 1913
+          },
+          {
+            "events": 482,
+            "attempts": 1760
+          },
+          {
+            "events": 108,
+            "attempts": 1178
+          }
+        ],
+        "physical": [
+          {
+            "events": 2216,
+            "attempts": 18032
+          },
+          {
+            "events": 3697,
+            "attempts": 16407
+          },
+          {
+            "events": 2136,
+            "attempts": 6239
+          },
+          {
+            "events": 890,
+            "attempts": 1886
+          },
+          {
+            "events": 758,
+            "attempts": 1913
+          },
+          {
+            "events": 890,
+            "attempts": 1760
+          },
+          {
+            "events": 413,
+            "attempts": 1178
+          }
+        ],
+        "hit": [
+          {
+            "events": 566,
+            "attempts": 17816
+          },
+          {
+            "events": 1402,
+            "attempts": 14252
+          },
+          {
+            "events": 711,
+            "attempts": 5140
+          },
+          {
+            "events": 184,
+            "attempts": 1102
+          },
+          {
+            "events": 100,
+            "attempts": 568
+          },
+          {
+            "events": 164,
+            "attempts": 966
+          },
+          {
+            "events": 28,
+            "attempts": 331
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1289,
+            "attempts": 10331
+          },
+          {
+            "events": 2548,
+            "attempts": 8643
+          },
+          {
+            "events": 894,
+            "attempts": 2955
+          },
+          {
+            "events": 807,
+            "attempts": 2603
+          },
+          {
+            "events": 296,
+            "attempts": 945
+          },
+          {
+            "events": 205,
+            "attempts": 642
+          },
+          {
+            "events": 75,
+            "attempts": 422
+          }
+        ],
+        "physical": [
+          {
+            "events": 1479,
+            "attempts": 10331
+          },
+          {
+            "events": 2244,
+            "attempts": 8643
+          },
+          {
+            "events": 1121,
+            "attempts": 2955
+          },
+          {
+            "events": 973,
+            "attempts": 2603
+          },
+          {
+            "events": 373,
+            "attempts": 945
+          },
+          {
+            "events": 329,
+            "attempts": 642
+          },
+          {
+            "events": 196,
+            "attempts": 422
+          }
+        ],
+        "hit": [
+          {
+            "events": 422,
+            "attempts": 10259
+          },
+          {
+            "events": 788,
+            "attempts": 7941
+          },
+          {
+            "events": 493,
+            "attempts": 2692
+          },
+          {
+            "events": 336,
+            "attempts": 2312
+          },
+          {
+            "events": 87,
+            "attempts": 656
+          },
+          {
+            "events": 55,
+            "attempts": 360
+          },
+          {
+            "events": 21,
+            "attempts": 163
+          }
+        ]
+      }
+    },
+    "N4.set1": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 2077,
+            "attempts": 17589
+          },
+          {
+            "events": 4367,
+            "attempts": 16198
+          },
+          {
+            "events": 1575,
+            "attempts": 6236
+          },
+          {
+            "events": 656,
+            "attempts": 1845
+          },
+          {
+            "events": 413,
+            "attempts": 1773
+          },
+          {
+            "events": 435,
+            "attempts": 1851
+          },
+          {
+            "events": 122,
+            "attempts": 1250
+          }
+        ],
+        "physical": [
+          {
+            "events": 2109,
+            "attempts": 17589
+          },
+          {
+            "events": 3282,
+            "attempts": 16198
+          },
+          {
+            "events": 1855,
+            "attempts": 6236
+          },
+          {
+            "events": 783,
+            "attempts": 1845
+          },
+          {
+            "events": 681,
+            "attempts": 1773
+          },
+          {
+            "events": 847,
+            "attempts": 1851
+          },
+          {
+            "events": 387,
+            "attempts": 1250
+          }
+        ],
+        "hit": [
+          {
+            "events": 506,
+            "attempts": 17356
+          },
+          {
+            "events": 1222,
+            "attempts": 14142
+          },
+          {
+            "events": 658,
+            "attempts": 5184
+          },
+          {
+            "events": 155,
+            "attempts": 1091
+          },
+          {
+            "events": 64,
+            "attempts": 520
+          },
+          {
+            "events": 160,
+            "attempts": 1043
+          },
+          {
+            "events": 28,
+            "attempts": 368
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1229,
+            "attempts": 10366
+          },
+          {
+            "events": 2315,
+            "attempts": 8572
+          },
+          {
+            "events": 873,
+            "attempts": 3187
+          },
+          {
+            "events": 614,
+            "attempts": 2290
+          },
+          {
+            "events": 221,
+            "attempts": 686
+          },
+          {
+            "events": 241,
+            "attempts": 789
+          },
+          {
+            "events": 53,
+            "attempts": 454
+          }
+        ],
+        "physical": [
+          {
+            "events": 1368,
+            "attempts": 10366
+          },
+          {
+            "events": 1925,
+            "attempts": 8572
+          },
+          {
+            "events": 1035,
+            "attempts": 3187
+          },
+          {
+            "events": 751,
+            "attempts": 2290
+          },
+          {
+            "events": 280,
+            "attempts": 686
+          },
+          {
+            "events": 370,
+            "attempts": 789
+          },
+          {
+            "events": 179,
+            "attempts": 454
+          }
+        ],
+        "hit": [
+          {
+            "events": 406,
+            "attempts": 10307
+          },
+          {
+            "events": 725,
+            "attempts": 7842
+          },
+          {
+            "events": 440,
+            "attempts": 2912
+          },
+          {
+            "events": 246,
+            "attempts": 2026
+          },
+          {
+            "events": 62,
+            "attempts": 382
+          },
+          {
+            "events": 74,
+            "attempts": 474
+          },
+          {
+            "events": 7,
+            "attempts": 146
+          }
+        ]
+      }
+    },
+    "N4.set2": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 2055,
+            "attempts": 17924
+          },
+          {
+            "events": 4398,
+            "attempts": 16235
+          },
+          {
+            "events": 1568,
+            "attempts": 6037
+          },
+          {
+            "events": 647,
+            "attempts": 1820
+          },
+          {
+            "events": 443,
+            "attempts": 1909
+          },
+          {
+            "events": 439,
+            "attempts": 1824
+          },
+          {
+            "events": 108,
+            "attempts": 1256
+          }
+        ],
+        "physical": [
+          {
+            "events": 2133,
+            "attempts": 17924
+          },
+          {
+            "events": 3357,
+            "attempts": 16235
+          },
+          {
+            "events": 1848,
+            "attempts": 6037
+          },
+          {
+            "events": 774,
+            "attempts": 1820
+          },
+          {
+            "events": 693,
+            "attempts": 1909
+          },
+          {
+            "events": 833,
+            "attempts": 1824
+          },
+          {
+            "events": 390,
+            "attempts": 1256
+          }
+        ],
+        "hit": [
+          {
+            "events": 542,
+            "attempts": 17713
+          },
+          {
+            "events": 1237,
+            "attempts": 14169
+          },
+          {
+            "events": 652,
+            "attempts": 5067
+          },
+          {
+            "events": 143,
+            "attempts": 1076
+          },
+          {
+            "events": 94,
+            "attempts": 607
+          },
+          {
+            "events": 164,
+            "attempts": 1007
+          },
+          {
+            "events": 25,
+            "attempts": 356
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1293,
+            "attempts": 10352
+          },
+          {
+            "events": 2384,
+            "attempts": 8483
+          },
+          {
+            "events": 848,
+            "attempts": 2893
+          },
+          {
+            "events": 710,
+            "attempts": 2560
+          },
+          {
+            "events": 298,
+            "attempts": 1004
+          },
+          {
+            "events": 177,
+            "attempts": 644
+          },
+          {
+            "events": 79,
+            "attempts": 450
+          }
+        ],
+        "physical": [
+          {
+            "events": 1420,
+            "attempts": 10352
+          },
+          {
+            "events": 2049,
+            "attempts": 8483
+          },
+          {
+            "events": 1024,
+            "attempts": 2893
+          },
+          {
+            "events": 858,
+            "attempts": 2560
+          },
+          {
+            "events": 382,
+            "attempts": 1004
+          },
+          {
+            "events": 295,
+            "attempts": 644
+          },
+          {
+            "events": 188,
+            "attempts": 450
+          }
+        ],
+        "hit": [
+          {
+            "events": 399,
+            "attempts": 10289
+          },
+          {
+            "events": 727,
+            "attempts": 7829
+          },
+          {
+            "events": 471,
+            "attempts": 2633
+          },
+          {
+            "events": 299,
+            "attempts": 2319
+          },
+          {
+            "events": 96,
+            "attempts": 707
+          },
+          {
+            "events": 53,
+            "attempts": 385
+          },
+          {
+            "events": 27,
+            "attempts": 172
+          }
+        ]
+      }
+    },
+    "N5.set1": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 2034,
+            "attempts": 17623
+          },
+          {
+            "events": 4184,
+            "attempts": 16204
+          },
+          {
+            "events": 1481,
+            "attempts": 6254
+          },
+          {
+            "events": 593,
+            "attempts": 1776
+          },
+          {
+            "events": 400,
+            "attempts": 1827
+          },
+          {
+            "events": 402,
+            "attempts": 1913
+          },
+          {
+            "events": 101,
+            "attempts": 1295
+          }
+        ],
+        "physical": [
+          {
+            "events": 2009,
+            "attempts": 17623
+          },
+          {
+            "events": 2940,
+            "attempts": 16204
+          },
+          {
+            "events": 1724,
+            "attempts": 6254
+          },
+          {
+            "events": 714,
+            "attempts": 1776
+          },
+          {
+            "events": 634,
+            "attempts": 1827
+          },
+          {
+            "events": 786,
+            "attempts": 1913
+          },
+          {
+            "events": 356,
+            "attempts": 1295
+          }
+        ],
+        "hit": [
+          {
+            "events": 475,
+            "attempts": 17409
+          },
+          {
+            "events": 1049,
+            "attempts": 14146
+          },
+          {
+            "events": 593,
+            "attempts": 5263
+          },
+          {
+            "events": 151,
+            "attempts": 1076
+          },
+          {
+            "events": 69,
+            "attempts": 557
+          },
+          {
+            "events": 134,
+            "attempts": 1111
+          },
+          {
+            "events": 22,
+            "attempts": 368
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1193,
+            "attempts": 10355
+          },
+          {
+            "events": 2182,
+            "attempts": 8508
+          },
+          {
+            "events": 799,
+            "attempts": 3223
+          },
+          {
+            "events": 569,
+            "attempts": 2286
+          },
+          {
+            "events": 201,
+            "attempts": 674
+          },
+          {
+            "events": 211,
+            "attempts": 782
+          },
+          {
+            "events": 65,
+            "attempts": 499
+          }
+        ],
+        "physical": [
+          {
+            "events": 1316,
+            "attempts": 10355
+          },
+          {
+            "events": 1781,
+            "attempts": 8508
+          },
+          {
+            "events": 949,
+            "attempts": 3223
+          },
+          {
+            "events": 707,
+            "attempts": 2286
+          },
+          {
+            "events": 258,
+            "attempts": 674
+          },
+          {
+            "events": 336,
+            "attempts": 782
+          },
+          {
+            "events": 184,
+            "attempts": 499
+          }
+        ],
+        "hit": [
+          {
+            "events": 393,
+            "attempts": 10303
+          },
+          {
+            "events": 630,
+            "attempts": 7811
+          },
+          {
+            "events": 418,
+            "attempts": 2945
+          },
+          {
+            "events": 247,
+            "attempts": 2051
+          },
+          {
+            "events": 58,
+            "attempts": 388
+          },
+          {
+            "events": 64,
+            "attempts": 484
+          },
+          {
+            "events": 15,
+            "attempts": 159
+          }
+        ]
+      }
+    },
+    "N5.set2": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 2013,
+            "attempts": 17742
+          },
+          {
+            "events": 4216,
+            "attempts": 16186
+          },
+          {
+            "events": 1443,
+            "attempts": 6059
+          },
+          {
+            "events": 594,
+            "attempts": 1832
+          },
+          {
+            "events": 421,
+            "attempts": 1897
+          },
+          {
+            "events": 421,
+            "attempts": 1878
+          },
+          {
+            "events": 122,
+            "attempts": 1363
+          }
+        ],
+        "physical": [
+          {
+            "events": 2071,
+            "attempts": 17742
+          },
+          {
+            "events": 3038,
+            "attempts": 16186
+          },
+          {
+            "events": 1676,
+            "attempts": 6059
+          },
+          {
+            "events": 745,
+            "attempts": 1832
+          },
+          {
+            "events": 669,
+            "attempts": 1897
+          },
+          {
+            "events": 793,
+            "attempts": 1878
+          },
+          {
+            "events": 417,
+            "attempts": 1363
+          }
+        ],
+        "hit": [
+          {
+            "events": 505,
+            "attempts": 17539
+          },
+          {
+            "events": 1106,
+            "attempts": 14116
+          },
+          {
+            "events": 579,
+            "attempts": 5113
+          },
+          {
+            "events": 124,
+            "attempts": 1079
+          },
+          {
+            "events": 90,
+            "attempts": 597
+          },
+          {
+            "events": 172,
+            "attempts": 1078
+          },
+          {
+            "events": 34,
+            "attempts": 391
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1203,
+            "attempts": 10323
+          },
+          {
+            "events": 2283,
+            "attempts": 8466
+          },
+          {
+            "events": 781,
+            "attempts": 2884
+          },
+          {
+            "events": 603,
+            "attempts": 2514
+          },
+          {
+            "events": 252,
+            "attempts": 1003
+          },
+          {
+            "events": 171,
+            "attempts": 652
+          },
+          {
+            "events": 68,
+            "attempts": 503
+          }
+        ],
+        "physical": [
+          {
+            "events": 1337,
+            "attempts": 10323
+          },
+          {
+            "events": 1881,
+            "attempts": 8466
+          },
+          {
+            "events": 959,
+            "attempts": 2884
+          },
+          {
+            "events": 733,
+            "attempts": 2514
+          },
+          {
+            "events": 342,
+            "attempts": 1003
+          },
+          {
+            "events": 280,
+            "attempts": 652
+          },
+          {
+            "events": 176,
+            "attempts": 503
+          }
+        ],
+        "hit": [
+          {
+            "events": 383,
+            "attempts": 10265
+          },
+          {
+            "events": 647,
+            "attempts": 7830
+          },
+          {
+            "events": 420,
+            "attempts": 2641
+          },
+          {
+            "events": 257,
+            "attempts": 2284
+          },
+          {
+            "events": 81,
+            "attempts": 722
+          },
+          {
+            "events": 47,
+            "attempts": 392
+          },
+          {
+            "events": 23,
+            "attempts": 186
+          }
+        ]
+      }
+    },
+    "N6.set1": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 1978,
+            "attempts": 17538
+          },
+          {
+            "events": 4018,
+            "attempts": 16023
+          },
+          {
+            "events": 1309,
+            "attempts": 6114
+          },
+          {
+            "events": 563,
+            "attempts": 1793
+          },
+          {
+            "events": 356,
+            "attempts": 1796
+          },
+          {
+            "events": 372,
+            "attempts": 1892
+          },
+          {
+            "events": 99,
+            "attempts": 1423
+          }
+        ],
+        "physical": [
+          {
+            "events": 1923,
+            "attempts": 17538
+          },
+          {
+            "events": 2743,
+            "attempts": 16023
+          },
+          {
+            "events": 1528,
+            "attempts": 6114
+          },
+          {
+            "events": 656,
+            "attempts": 1793
+          },
+          {
+            "events": 562,
+            "attempts": 1796
+          },
+          {
+            "events": 717,
+            "attempts": 1892
+          },
+          {
+            "events": 383,
+            "attempts": 1423
+          }
+        ],
+        "hit": [
+          {
+            "events": 464,
+            "attempts": 17332
+          },
+          {
+            "events": 988,
+            "attempts": 14010
+          },
+          {
+            "events": 500,
+            "attempts": 5171
+          },
+          {
+            "events": 139,
+            "attempts": 1086
+          },
+          {
+            "events": 63,
+            "attempts": 574
+          },
+          {
+            "events": 138,
+            "attempts": 1098
+          },
+          {
+            "events": 20,
+            "attempts": 411
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1150,
+            "attempts": 10315
+          },
+          {
+            "events": 2037,
+            "attempts": 8310
+          },
+          {
+            "events": 715,
+            "attempts": 3171
+          },
+          {
+            "events": 499,
+            "attempts": 2248
+          },
+          {
+            "events": 204,
+            "attempts": 686
+          },
+          {
+            "events": 197,
+            "attempts": 763
+          },
+          {
+            "events": 64,
+            "attempts": 561
+          }
+        ],
+        "physical": [
+          {
+            "events": 1243,
+            "attempts": 10315
+          },
+          {
+            "events": 1584,
+            "attempts": 8310
+          },
+          {
+            "events": 846,
+            "attempts": 3171
+          },
+          {
+            "events": 615,
+            "attempts": 2248
+          },
+          {
+            "events": 254,
+            "attempts": 686
+          },
+          {
+            "events": 287,
+            "attempts": 763
+          },
+          {
+            "events": 196,
+            "attempts": 561
+          }
+        ],
+        "hit": [
+          {
+            "events": 374,
+            "attempts": 10262
+          },
+          {
+            "events": 556,
+            "attempts": 7623
+          },
+          {
+            "events": 354,
+            "attempts": 2930
+          },
+          {
+            "events": 196,
+            "attempts": 2025
+          },
+          {
+            "events": 54,
+            "attempts": 389
+          },
+          {
+            "events": 67,
+            "attempts": 501
+          },
+          {
+            "events": 16,
+            "attempts": 177
+          }
+        ]
+      }
+    },
+    "N6.set2": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 1973,
+            "attempts": 17765
+          },
+          {
+            "events": 4091,
+            "attempts": 16236
+          },
+          {
+            "events": 1321,
+            "attempts": 6016
+          },
+          {
+            "events": 560,
+            "attempts": 1800
+          },
+          {
+            "events": 356,
+            "attempts": 1917
+          },
+          {
+            "events": 389,
+            "attempts": 1863
+          },
+          {
+            "events": 109,
+            "attempts": 1426
+          }
+        ],
+        "physical": [
+          {
+            "events": 1953,
+            "attempts": 17765
+          },
+          {
+            "events": 2853,
+            "attempts": 16236
+          },
+          {
+            "events": 1511,
+            "attempts": 6016
+          },
+          {
+            "events": 657,
+            "attempts": 1800
+          },
+          {
+            "events": 626,
+            "attempts": 1917
+          },
+          {
+            "events": 700,
+            "attempts": 1863
+          },
+          {
+            "events": 408,
+            "attempts": 1426
+          }
+        ],
+        "hit": [
+          {
+            "events": 492,
+            "attempts": 17571
+          },
+          {
+            "events": 984,
+            "attempts": 14193
+          },
+          {
+            "events": 562,
+            "attempts": 5144
+          },
+          {
+            "events": 130,
+            "attempts": 1101
+          },
+          {
+            "events": 72,
+            "attempts": 609
+          },
+          {
+            "events": 141,
+            "attempts": 1085
+          },
+          {
+            "events": 35,
+            "attempts": 420
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1246,
+            "attempts": 10364
+          },
+          {
+            "events": 2202,
+            "attempts": 8461
+          },
+          {
+            "events": 712,
+            "attempts": 2844
+          },
+          {
+            "events": 572,
+            "attempts": 2552
+          },
+          {
+            "events": 234,
+            "attempts": 998
+          },
+          {
+            "events": 161,
+            "attempts": 670
+          },
+          {
+            "events": 76,
+            "attempts": 544
+          }
+        ],
+        "physical": [
+          {
+            "events": 1353,
+            "attempts": 10364
+          },
+          {
+            "events": 1769,
+            "attempts": 8461
+          },
+          {
+            "events": 862,
+            "attempts": 2844
+          },
+          {
+            "events": 666,
+            "attempts": 2552
+          },
+          {
+            "events": 307,
+            "attempts": 998
+          },
+          {
+            "events": 279,
+            "attempts": 670
+          },
+          {
+            "events": 196,
+            "attempts": 544
+          }
+        ],
+        "hit": [
+          {
+            "events": 404,
+            "attempts": 10287
+          },
+          {
+            "events": 579,
+            "attempts": 7805
+          },
+          {
+            "events": 364,
+            "attempts": 2601
+          },
+          {
+            "events": 239,
+            "attempts": 2329
+          },
+          {
+            "events": 69,
+            "attempts": 730
+          },
+          {
+            "events": 46,
+            "attempts": 404
+          },
+          {
+            "events": 26,
+            "attempts": 198
+          }
+        ]
+      }
+    },
+    "N7.set1": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 1928,
+            "attempts": 17452
+          },
+          {
+            "events": 3861,
+            "attempts": 15896
+          },
+          {
+            "events": 1274,
+            "attempts": 6096
+          },
+          {
+            "events": 512,
+            "attempts": 1751
+          },
+          {
+            "events": 342,
+            "attempts": 1843
+          },
+          {
+            "events": 349,
+            "attempts": 1942
+          },
+          {
+            "events": 78,
+            "attempts": 1466
+          }
+        ],
+        "physical": [
+          {
+            "events": 1864,
+            "attempts": 17452
+          },
+          {
+            "events": 2539,
+            "attempts": 15896
+          },
+          {
+            "events": 1429,
+            "attempts": 6096
+          },
+          {
+            "events": 585,
+            "attempts": 1751
+          },
+          {
+            "events": 550,
+            "attempts": 1843
+          },
+          {
+            "events": 697,
+            "attempts": 1942
+          },
+          {
+            "events": 348,
+            "attempts": 1466
+          }
+        ],
+        "hit": [
+          {
+            "events": 422,
+            "attempts": 17222
+          },
+          {
+            "events": 892,
+            "attempts": 13928
+          },
+          {
+            "events": 476,
+            "attempts": 5130
+          },
+          {
+            "events": 130,
+            "attempts": 1064
+          },
+          {
+            "events": 56,
+            "attempts": 595
+          },
+          {
+            "events": 127,
+            "attempts": 1156
+          },
+          {
+            "events": 19,
+            "attempts": 424
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1152,
+            "attempts": 10349
+          },
+          {
+            "events": 1983,
+            "attempts": 8336
+          },
+          {
+            "events": 682,
+            "attempts": 3175
+          },
+          {
+            "events": 446,
+            "attempts": 2317
+          },
+          {
+            "events": 168,
+            "attempts": 664
+          },
+          {
+            "events": 157,
+            "attempts": 758
+          },
+          {
+            "events": 64,
+            "attempts": 551
+          }
+        ],
+        "physical": [
+          {
+            "events": 1213,
+            "attempts": 10349
+          },
+          {
+            "events": 1502,
+            "attempts": 8336
+          },
+          {
+            "events": 802,
+            "attempts": 3175
+          },
+          {
+            "events": 570,
+            "attempts": 2317
+          },
+          {
+            "events": 230,
+            "attempts": 664
+          },
+          {
+            "events": 258,
+            "attempts": 758
+          },
+          {
+            "events": 175,
+            "attempts": 551
+          }
+        ],
+        "hit": [
+          {
+            "events": 369,
+            "attempts": 10301
+          },
+          {
+            "events": 489,
+            "attempts": 7653
+          },
+          {
+            "events": 351,
+            "attempts": 2942
+          },
+          {
+            "events": 174,
+            "attempts": 2083
+          },
+          {
+            "events": 41,
+            "attempts": 379
+          },
+          {
+            "events": 61,
+            "attempts": 505
+          },
+          {
+            "events": 20,
+            "attempts": 169
+          }
+        ]
+      }
+    },
+    "N7.set2": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 1899,
+            "attempts": 17658
+          },
+          {
+            "events": 3969,
+            "attempts": 16131
+          },
+          {
+            "events": 1226,
+            "attempts": 6017
+          },
+          {
+            "events": 511,
+            "attempts": 1751
+          },
+          {
+            "events": 337,
+            "attempts": 1864
+          },
+          {
+            "events": 382,
+            "attempts": 1937
+          },
+          {
+            "events": 106,
+            "attempts": 1464
+          }
+        ],
+        "physical": [
+          {
+            "events": 1890,
+            "attempts": 17658
+          },
+          {
+            "events": 2655,
+            "attempts": 16131
+          },
+          {
+            "events": 1373,
+            "attempts": 6017
+          },
+          {
+            "events": 587,
+            "attempts": 1751
+          },
+          {
+            "events": 553,
+            "attempts": 1864
+          },
+          {
+            "events": 686,
+            "attempts": 1937
+          },
+          {
+            "events": 346,
+            "attempts": 1464
+          }
+        ],
+        "hit": [
+          {
+            "events": 437,
+            "attempts": 17485
+          },
+          {
+            "events": 900,
+            "attempts": 14132
+          },
+          {
+            "events": 498,
+            "attempts": 5161
+          },
+          {
+            "events": 122,
+            "attempts": 1092
+          },
+          {
+            "events": 64,
+            "attempts": 590
+          },
+          {
+            "events": 152,
+            "attempts": 1133
+          },
+          {
+            "events": 28,
+            "attempts": 442
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1224,
+            "attempts": 10315
+          },
+          {
+            "events": 2114,
+            "attempts": 8395
+          },
+          {
+            "events": 652,
+            "attempts": 2826
+          },
+          {
+            "events": 521,
+            "attempts": 2558
+          },
+          {
+            "events": 200,
+            "attempts": 975
+          },
+          {
+            "events": 153,
+            "attempts": 678
+          },
+          {
+            "events": 74,
+            "attempts": 560
+          }
+        ],
+        "physical": [
+          {
+            "events": 1303,
+            "attempts": 10315
+          },
+          {
+            "events": 1656,
+            "attempts": 8395
+          },
+          {
+            "events": 778,
+            "attempts": 2826
+          },
+          {
+            "events": 630,
+            "attempts": 2558
+          },
+          {
+            "events": 249,
+            "attempts": 975
+          },
+          {
+            "events": 263,
+            "attempts": 678
+          },
+          {
+            "events": 184,
+            "attempts": 560
+          }
+        ],
+        "hit": [
+          {
+            "events": 383,
+            "attempts": 10244
+          },
+          {
+            "events": 524,
+            "attempts": 7749
+          },
+          {
+            "events": 324,
+            "attempts": 2598
+          },
+          {
+            "events": 218,
+            "attempts": 2339
+          },
+          {
+            "events": 47,
+            "attempts": 725
+          },
+          {
+            "events": 47,
+            "attempts": 415
+          },
+          {
+            "events": 27,
+            "attempts": 211
+          }
+        ]
+      }
+    },
+    "N8.set1": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 1929,
+            "attempts": 17485
+          },
+          {
+            "events": 3836,
+            "attempts": 16028
+          },
+          {
+            "events": 1164,
+            "attempts": 6062
+          },
+          {
+            "events": 454,
+            "attempts": 1669
+          },
+          {
+            "events": 332,
+            "attempts": 1795
+          },
+          {
+            "events": 314,
+            "attempts": 1918
+          },
+          {
+            "events": 77,
+            "attempts": 1507
+          }
+        ],
+        "physical": [
+          {
+            "events": 1867,
+            "attempts": 17485
+          },
+          {
+            "events": 2472,
+            "attempts": 16028
+          },
+          {
+            "events": 1281,
+            "attempts": 6062
+          },
+          {
+            "events": 538,
+            "attempts": 1669
+          },
+          {
+            "events": 517,
+            "attempts": 1795
+          },
+          {
+            "events": 657,
+            "attempts": 1918
+          },
+          {
+            "events": 313,
+            "attempts": 1507
+          }
+        ],
+        "hit": [
+          {
+            "events": 431,
+            "attempts": 17265
+          },
+          {
+            "events": 864,
+            "attempts": 14049
+          },
+          {
+            "events": 461,
+            "attempts": 5187
+          },
+          {
+            "events": 113,
+            "attempts": 1031
+          },
+          {
+            "events": 61,
+            "attempts": 566
+          },
+          {
+            "events": 122,
+            "attempts": 1154
+          },
+          {
+            "events": 21,
+            "attempts": 446
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1115,
+            "attempts": 10315
+          },
+          {
+            "events": 1905,
+            "attempts": 8272
+          },
+          {
+            "events": 625,
+            "attempts": 3108
+          },
+          {
+            "events": 394,
+            "attempts": 2286
+          },
+          {
+            "events": 144,
+            "attempts": 678
+          },
+          {
+            "events": 175,
+            "attempts": 806
+          },
+          {
+            "events": 52,
+            "attempts": 571
+          }
+        ],
+        "physical": [
+          {
+            "events": 1205,
+            "attempts": 10315
+          },
+          {
+            "events": 1414,
+            "attempts": 8272
+          },
+          {
+            "events": 711,
+            "attempts": 3108
+          },
+          {
+            "events": 496,
+            "attempts": 2286
+          },
+          {
+            "events": 201,
+            "attempts": 678
+          },
+          {
+            "events": 264,
+            "attempts": 806
+          },
+          {
+            "events": 164,
+            "attempts": 571
+          }
+        ],
+        "hit": [
+          {
+            "events": 349,
+            "attempts": 10256
+          },
+          {
+            "events": 469,
+            "attempts": 7617
+          },
+          {
+            "events": 313,
+            "attempts": 2878
+          },
+          {
+            "events": 162,
+            "attempts": 2068
+          },
+          {
+            "events": 39,
+            "attempts": 398
+          },
+          {
+            "events": 70,
+            "attempts": 536
+          },
+          {
+            "events": 12,
+            "attempts": 173
+          }
+        ]
+      }
+    },
+    "N8.set2": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 1892,
+            "attempts": 17617
+          },
+          {
+            "events": 3914,
+            "attempts": 16233
+          },
+          {
+            "events": 1140,
+            "attempts": 6011
+          },
+          {
+            "events": 464,
+            "attempts": 1738
+          },
+          {
+            "events": 329,
+            "attempts": 1815
+          },
+          {
+            "events": 347,
+            "attempts": 1931
+          },
+          {
+            "events": 103,
+            "attempts": 1509
+          }
+        ],
+        "physical": [
+          {
+            "events": 1912,
+            "attempts": 17617
+          },
+          {
+            "events": 2498,
+            "attempts": 16233
+          },
+          {
+            "events": 1282,
+            "attempts": 6011
+          },
+          {
+            "events": 537,
+            "attempts": 1738
+          },
+          {
+            "events": 517,
+            "attempts": 1815
+          },
+          {
+            "events": 645,
+            "attempts": 1931
+          },
+          {
+            "events": 320,
+            "attempts": 1509
+          }
+        ],
+        "hit": [
+          {
+            "events": 437,
+            "attempts": 17439
+          },
+          {
+            "events": 854,
+            "attempts": 14237
+          },
+          {
+            "events": 476,
+            "attempts": 5186
+          },
+          {
+            "events": 99,
+            "attempts": 1094
+          },
+          {
+            "events": 74,
+            "attempts": 590
+          },
+          {
+            "events": 151,
+            "attempts": 1177
+          },
+          {
+            "events": 34,
+            "attempts": 451
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1177,
+            "attempts": 10278
+          },
+          {
+            "events": 2063,
+            "attempts": 8383
+          },
+          {
+            "events": 621,
+            "attempts": 2776
+          },
+          {
+            "events": 481,
+            "attempts": 2601
+          },
+          {
+            "events": 185,
+            "attempts": 968
+          },
+          {
+            "events": 161,
+            "attempts": 687
+          },
+          {
+            "events": 63,
+            "attempts": 570
+          }
+        ],
+        "physical": [
+          {
+            "events": 1241,
+            "attempts": 10278
+          },
+          {
+            "events": 1567,
+            "attempts": 8383
+          },
+          {
+            "events": 726,
+            "attempts": 2776
+          },
+          {
+            "events": 601,
+            "attempts": 2601
+          },
+          {
+            "events": 229,
+            "attempts": 968
+          },
+          {
+            "events": 254,
+            "attempts": 687
+          },
+          {
+            "events": 169,
+            "attempts": 570
+          }
+        ],
+        "hit": [
+          {
+            "events": 366,
+            "attempts": 10218
+          },
+          {
+            "events": 496,
+            "attempts": 7745
+          },
+          {
+            "events": 317,
+            "attempts": 2561
+          },
+          {
+            "events": 202,
+            "attempts": 2376
+          },
+          {
+            "events": 42,
+            "attempts": 728
+          },
+          {
+            "events": 47,
+            "attempts": 417
+          },
+          {
+            "events": 24,
+            "attempts": 216
+          }
+        ]
+      }
+    },
+    "N9.set1": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 1963,
+            "attempts": 17458
+          },
+          {
+            "events": 3723,
+            "attempts": 15828
+          },
+          {
+            "events": 1103,
+            "attempts": 6026
+          },
+          {
+            "events": 419,
+            "attempts": 1683
+          },
+          {
+            "events": 301,
+            "attempts": 1720
+          },
+          {
+            "events": 320,
+            "attempts": 1928
+          },
+          {
+            "events": 83,
+            "attempts": 1552
+          }
+        ],
+        "physical": [
+          {
+            "events": 1849,
+            "attempts": 17458
+          },
+          {
+            "events": 2322,
+            "attempts": 15828
+          },
+          {
+            "events": 1195,
+            "attempts": 6026
+          },
+          {
+            "events": 481,
+            "attempts": 1683
+          },
+          {
+            "events": 477,
+            "attempts": 1720
+          },
+          {
+            "events": 634,
+            "attempts": 1928
+          },
+          {
+            "events": 311,
+            "attempts": 1552
+          }
+        ],
+        "hit": [
+          {
+            "events": 424,
+            "attempts": 17240
+          },
+          {
+            "events": 770,
+            "attempts": 13877
+          },
+          {
+            "events": 435,
+            "attempts": 5162
+          },
+          {
+            "events": 115,
+            "attempts": 1086
+          },
+          {
+            "events": 56,
+            "attempts": 581
+          },
+          {
+            "events": 140,
+            "attempts": 1188
+          },
+          {
+            "events": 26,
+            "attempts": 466
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1115,
+            "attempts": 10287
+          },
+          {
+            "events": 1877,
+            "attempts": 8212
+          },
+          {
+            "events": 576,
+            "attempts": 3089
+          },
+          {
+            "events": 339,
+            "attempts": 2261
+          },
+          {
+            "events": 124,
+            "attempts": 648
+          },
+          {
+            "events": 169,
+            "attempts": 820
+          },
+          {
+            "events": 59,
+            "attempts": 599
+          }
+        ],
+        "physical": [
+          {
+            "events": 1193,
+            "attempts": 10287
+          },
+          {
+            "events": 1334,
+            "attempts": 8212
+          },
+          {
+            "events": 661,
+            "attempts": 3089
+          },
+          {
+            "events": 444,
+            "attempts": 2261
+          },
+          {
+            "events": 174,
+            "attempts": 648
+          },
+          {
+            "events": 257,
+            "attempts": 820
+          },
+          {
+            "events": 154,
+            "attempts": 599
+          }
+        ],
+        "hit": [
+          {
+            "events": 355,
+            "attempts": 10229
+          },
+          {
+            "events": 428,
+            "attempts": 7536
+          },
+          {
+            "events": 298,
+            "attempts": 2878
+          },
+          {
+            "events": 123,
+            "attempts": 2050
+          },
+          {
+            "events": 37,
+            "attempts": 384
+          },
+          {
+            "events": 63,
+            "attempts": 549
+          },
+          {
+            "events": 18,
+            "attempts": 187
+          }
+        ]
+      }
+    },
+    "N9.set2": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 1852,
+            "attempts": 17610
+          },
+          {
+            "events": 3783,
+            "attempts": 16026
+          },
+          {
+            "events": 1116,
+            "attempts": 5997
+          },
+          {
+            "events": 441,
+            "attempts": 1727
+          },
+          {
+            "events": 313,
+            "attempts": 1851
+          },
+          {
+            "events": 299,
+            "attempts": 1873
+          },
+          {
+            "events": 80,
+            "attempts": 1522
+          }
+        ],
+        "physical": [
+          {
+            "events": 1861,
+            "attempts": 17610
+          },
+          {
+            "events": 2373,
+            "attempts": 16026
+          },
+          {
+            "events": 1241,
+            "attempts": 5997
+          },
+          {
+            "events": 494,
+            "attempts": 1727
+          },
+          {
+            "events": 505,
+            "attempts": 1851
+          },
+          {
+            "events": 580,
+            "attempts": 1873
+          },
+          {
+            "events": 302,
+            "attempts": 1522
+          }
+        ],
+        "hit": [
+          {
+            "events": 410,
+            "attempts": 17430
+          },
+          {
+            "events": 773,
+            "attempts": 14044
+          },
+          {
+            "events": 470,
+            "attempts": 5196
+          },
+          {
+            "events": 102,
+            "attempts": 1109
+          },
+          {
+            "events": 69,
+            "attempts": 610
+          },
+          {
+            "events": 124,
+            "attempts": 1162
+          },
+          {
+            "events": 27,
+            "attempts": 441
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1173,
+            "attempts": 10215
+          },
+          {
+            "events": 1978,
+            "attempts": 8356
+          },
+          {
+            "events": 561,
+            "attempts": 2770
+          },
+          {
+            "events": 450,
+            "attempts": 2594
+          },
+          {
+            "events": 183,
+            "attempts": 955
+          },
+          {
+            "events": 139,
+            "attempts": 690
+          },
+          {
+            "events": 68,
+            "attempts": 589
+          }
+        ],
+        "physical": [
+          {
+            "events": 1226,
+            "attempts": 10215
+          },
+          {
+            "events": 1471,
+            "attempts": 8356
+          },
+          {
+            "events": 671,
+            "attempts": 2770
+          },
+          {
+            "events": 569,
+            "attempts": 2594
+          },
+          {
+            "events": 231,
+            "attempts": 955
+          },
+          {
+            "events": 237,
+            "attempts": 690
+          },
+          {
+            "events": 166,
+            "attempts": 589
+          }
+        ],
+        "hit": [
+          {
+            "events": 343,
+            "attempts": 10164
+          },
+          {
+            "events": 440,
+            "attempts": 7723
+          },
+          {
+            "events": 285,
+            "attempts": 2563
+          },
+          {
+            "events": 196,
+            "attempts": 2405
+          },
+          {
+            "events": 58,
+            "attempts": 708
+          },
+          {
+            "events": 47,
+            "attempts": 435
+          },
+          {
+            "events": 21,
+            "attempts": 235
+          }
+        ]
+      }
+    },
+    "N10.set1": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 2692,
+            "attempts": 21014
+          },
+          {
+            "events": 8624,
+            "attempts": 19103
+          },
+          {
+            "events": 3705,
+            "attempts": 7357
+          },
+          {
+            "events": 1487,
+            "attempts": 1749
+          },
+          {
+            "events": 719,
+            "attempts": 1069
+          },
+          {
+            "events": 327,
+            "attempts": 563
+          },
+          {
+            "events": 14,
+            "attempts": 171
+          }
+        ],
+        "physical": [
+          {
+            "events": 13322,
+            "attempts": 21014
+          },
+          {
+            "events": 15678,
+            "attempts": 19103
+          },
+          {
+            "events": 6646,
+            "attempts": 7357
+          },
+          {
+            "events": 1599,
+            "attempts": 1749
+          },
+          {
+            "events": 907,
+            "attempts": 1069
+          },
+          {
+            "events": 444,
+            "attempts": 563
+          },
+          {
+            "events": 54,
+            "attempts": 171
+          }
+        ],
+        "hit": [
+          {
+            "events": 967,
+            "attempts": 18851
+          },
+          {
+            "events": 3848,
+            "attempts": 15278
+          },
+          {
+            "events": 1365,
+            "attempts": 4912
+          },
+          {
+            "events": 129,
+            "attempts": 814
+          },
+          {
+            "events": 11,
+            "attempts": 210
+          },
+          {
+            "events": 29,
+            "attempts": 253
+          },
+          {
+            "events": 1,
+            "attempts": 58
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1668,
+            "attempts": 11765
+          },
+          {
+            "events": 4886,
+            "attempts": 9720
+          },
+          {
+            "events": 1898,
+            "attempts": 3523
+          },
+          {
+            "events": 1391,
+            "attempts": 2261
+          },
+          {
+            "events": 356,
+            "attempts": 490
+          },
+          {
+            "events": 130,
+            "attempts": 244
+          },
+          {
+            "events": 22,
+            "attempts": 70
+          }
+        ],
+        "physical": [
+          {
+            "events": 7571,
+            "attempts": 11765
+          },
+          {
+            "events": 8076,
+            "attempts": 9720
+          },
+          {
+            "events": 3235,
+            "attempts": 3523
+          },
+          {
+            "events": 2077,
+            "attempts": 2261
+          },
+          {
+            "events": 445,
+            "attempts": 490
+          },
+          {
+            "events": 198,
+            "attempts": 244
+          },
+          {
+            "events": 38,
+            "attempts": 70
+          }
+        ],
+        "hit": [
+          {
+            "events": 823,
+            "attempts": 11226
+          },
+          {
+            "events": 2460,
+            "attempts": 8631
+          },
+          {
+            "events": 938,
+            "attempts": 2849
+          },
+          {
+            "events": 375,
+            "attempts": 1769
+          },
+          {
+            "events": 41,
+            "attempts": 226
+          },
+          {
+            "events": 17,
+            "attempts": 146
+          },
+          {
+            "events": 2,
+            "attempts": 25
+          }
+        ]
+      }
+    },
+    "N10.set2": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 2557,
+            "attempts": 20847
+          },
+          {
+            "events": 8900,
+            "attempts": 19264
+          },
+          {
+            "events": 3617,
+            "attempts": 7303
+          },
+          {
+            "events": 1552,
+            "attempts": 1814
+          },
+          {
+            "events": 730,
+            "attempts": 1084
+          },
+          {
+            "events": 344,
+            "attempts": 582
+          },
+          {
+            "events": 19,
+            "attempts": 148
+          }
+        ],
+        "physical": [
+          {
+            "events": 13184,
+            "attempts": 20847
+          },
+          {
+            "events": 15709,
+            "attempts": 19264
+          },
+          {
+            "events": 6627,
+            "attempts": 7303
+          },
+          {
+            "events": 1646,
+            "attempts": 1814
+          },
+          {
+            "events": 915,
+            "attempts": 1084
+          },
+          {
+            "events": 471,
+            "attempts": 582
+          },
+          {
+            "events": 40,
+            "attempts": 148
+          }
+        ],
+        "hit": [
+          {
+            "events": 970,
+            "attempts": 18657
+          },
+          {
+            "events": 3969,
+            "attempts": 15346
+          },
+          {
+            "events": 1312,
+            "attempts": 4887
+          },
+          {
+            "events": 156,
+            "attempts": 828
+          },
+          {
+            "events": 10,
+            "attempts": 223
+          },
+          {
+            "events": 19,
+            "attempts": 230
+          },
+          {
+            "events": 5,
+            "attempts": 48
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1704,
+            "attempts": 11480
+          },
+          {
+            "events": 4796,
+            "attempts": 9769
+          },
+          {
+            "events": 1925,
+            "attempts": 3339
+          },
+          {
+            "events": 1361,
+            "attempts": 2269
+          },
+          {
+            "events": 424,
+            "attempts": 682
+          },
+          {
+            "events": 139,
+            "attempts": 237
+          },
+          {
+            "events": 10,
+            "attempts": 63
+          }
+        ],
+        "physical": [
+          {
+            "events": 7293,
+            "attempts": 11480
+          },
+          {
+            "events": 8127,
+            "attempts": 9769
+          },
+          {
+            "events": 3098,
+            "attempts": 3339
+          },
+          {
+            "events": 2077,
+            "attempts": 2269
+          },
+          {
+            "events": 617,
+            "attempts": 682
+          },
+          {
+            "events": 196,
+            "attempts": 237
+          },
+          {
+            "events": 28,
+            "attempts": 63
+          }
+        ],
+        "hit": [
+          {
+            "events": 777,
+            "attempts": 11066
+          },
+          {
+            "events": 2354,
+            "attempts": 8769
+          },
+          {
+            "events": 972,
+            "attempts": 2737
+          },
+          {
+            "events": 429,
+            "attempts": 1852
+          },
+          {
+            "events": 86,
+            "attempts": 418
+          },
+          {
+            "events": 21,
+            "attempts": 123
+          },
+          {
+            "events": 0,
+            "attempts": 25
+          }
+        ]
+      }
+    },
+    "N11.set1": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 2132,
+            "attempts": 20481
+          },
+          {
+            "events": 6898,
+            "attempts": 19687
+          },
+          {
+            "events": 3228,
+            "attempts": 8005
+          },
+          {
+            "events": 1206,
+            "attempts": 1516
+          },
+          {
+            "events": 580,
+            "attempts": 967
+          },
+          {
+            "events": 360,
+            "attempts": 606
+          },
+          {
+            "events": 22,
+            "attempts": 172
+          }
+        ],
+        "physical": [
+          {
+            "events": 11535,
+            "attempts": 20481
+          },
+          {
+            "events": 15905,
+            "attempts": 19687
+          },
+          {
+            "events": 7217,
+            "attempts": 8005
+          },
+          {
+            "events": 1320,
+            "attempts": 1516
+          },
+          {
+            "events": 779,
+            "attempts": 967
+          },
+          {
+            "events": 481,
+            "attempts": 606
+          },
+          {
+            "events": 58,
+            "attempts": 172
+          }
+        ],
+        "hit": [
+          {
+            "events": 473,
+            "attempts": 18524
+          },
+          {
+            "events": 2776,
+            "attempts": 15552
+          },
+          {
+            "events": 1234,
+            "attempts": 5388
+          },
+          {
+            "events": 153,
+            "attempts": 740
+          },
+          {
+            "events": 13,
+            "attempts": 210
+          },
+          {
+            "events": 15,
+            "attempts": 276
+          },
+          {
+            "events": 1,
+            "attempts": 52
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1284,
+            "attempts": 11602
+          },
+          {
+            "events": 3880,
+            "attempts": 9801
+          },
+          {
+            "events": 1643,
+            "attempts": 3651
+          },
+          {
+            "events": 1240,
+            "attempts": 2361
+          },
+          {
+            "events": 382,
+            "attempts": 562
+          },
+          {
+            "events": 148,
+            "attempts": 289
+          },
+          {
+            "events": 19,
+            "attempts": 63
+          }
+        ],
+        "physical": [
+          {
+            "events": 6624,
+            "attempts": 11602
+          },
+          {
+            "events": 8058,
+            "attempts": 9801
+          },
+          {
+            "events": 3345,
+            "attempts": 3651
+          },
+          {
+            "events": 2150,
+            "attempts": 2361
+          },
+          {
+            "events": 509,
+            "attempts": 562
+          },
+          {
+            "events": 240,
+            "attempts": 289
+          },
+          {
+            "events": 34,
+            "attempts": 63
+          }
+        ],
+        "hit": [
+          {
+            "events": 431,
+            "attempts": 11081
+          },
+          {
+            "events": 1797,
+            "attempts": 8747
+          },
+          {
+            "events": 818,
+            "attempts": 2914
+          },
+          {
+            "events": 418,
+            "attempts": 1909
+          },
+          {
+            "events": 51,
+            "attempts": 268
+          },
+          {
+            "events": 25,
+            "attempts": 175
+          },
+          {
+            "events": 1,
+            "attempts": 23
+          }
+        ]
+      }
+    },
+    "N11.set2": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 2112,
+            "attempts": 20564
+          },
+          {
+            "events": 6882,
+            "attempts": 19659
+          },
+          {
+            "events": 3175,
+            "attempts": 7946
+          },
+          {
+            "events": 1230,
+            "attempts": 1566
+          },
+          {
+            "events": 603,
+            "attempts": 979
+          },
+          {
+            "events": 360,
+            "attempts": 622
+          },
+          {
+            "events": 22,
+            "attempts": 156
+          }
+        ],
+        "physical": [
+          {
+            "events": 11489,
+            "attempts": 20564
+          },
+          {
+            "events": 15882,
+            "attempts": 19659
+          },
+          {
+            "events": 7114,
+            "attempts": 7946
+          },
+          {
+            "events": 1348,
+            "attempts": 1566
+          },
+          {
+            "events": 794,
+            "attempts": 979
+          },
+          {
+            "events": 505,
+            "attempts": 622
+          },
+          {
+            "events": 49,
+            "attempts": 156
+          }
+        ],
+        "hit": [
+          {
+            "events": 474,
+            "attempts": 18623
+          },
+          {
+            "events": 2782,
+            "attempts": 15590
+          },
+          {
+            "events": 1212,
+            "attempts": 5287
+          },
+          {
+            "events": 150,
+            "attempts": 771
+          },
+          {
+            "events": 10,
+            "attempts": 240
+          },
+          {
+            "events": 18,
+            "attempts": 269
+          },
+          {
+            "events": 2,
+            "attempts": 41
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1345,
+            "attempts": 11351
+          },
+          {
+            "events": 3787,
+            "attempts": 9781
+          },
+          {
+            "events": 1596,
+            "attempts": 3385
+          },
+          {
+            "events": 1238,
+            "attempts": 2382
+          },
+          {
+            "events": 441,
+            "attempts": 797
+          },
+          {
+            "events": 166,
+            "attempts": 287
+          },
+          {
+            "events": 11,
+            "attempts": 69
+          }
+        ],
+        "physical": [
+          {
+            "events": 6476,
+            "attempts": 11351
+          },
+          {
+            "events": 8040,
+            "attempts": 9781
+          },
+          {
+            "events": 3123,
+            "attempts": 3385
+          },
+          {
+            "events": 2173,
+            "attempts": 2382
+          },
+          {
+            "events": 711,
+            "attempts": 797
+          },
+          {
+            "events": 247,
+            "attempts": 287
+          },
+          {
+            "events": 25,
+            "attempts": 69
+          }
+        ],
+        "hit": [
+          {
+            "events": 427,
+            "attempts": 10939
+          },
+          {
+            "events": 1648,
+            "attempts": 8844
+          },
+          {
+            "events": 866,
+            "attempts": 2770
+          },
+          {
+            "events": 502,
+            "attempts": 1993
+          },
+          {
+            "events": 86,
+            "attempts": 520
+          },
+          {
+            "events": 18,
+            "attempts": 166
+          },
+          {
+            "events": 2,
+            "attempts": 24
+          }
+        ]
+      }
+    },
+    "N12.set1": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 1990,
+            "attempts": 20208
+          },
+          {
+            "events": 5438,
+            "attempts": 19806
+          },
+          {
+            "events": 2674,
+            "attempts": 8393
+          },
+          {
+            "events": 976,
+            "attempts": 1361
+          },
+          {
+            "events": 509,
+            "attempts": 951
+          },
+          {
+            "events": 328,
+            "attempts": 572
+          },
+          {
+            "events": 14,
+            "attempts": 159
+          }
+        ],
+        "physical": [
+          {
+            "events": 9774,
+            "attempts": 20208
+          },
+          {
+            "events": 15919,
+            "attempts": 19806
+          },
+          {
+            "events": 7508,
+            "attempts": 8393
+          },
+          {
+            "events": 1124,
+            "attempts": 1361
+          },
+          {
+            "events": 757,
+            "attempts": 951
+          },
+          {
+            "events": 441,
+            "attempts": 572
+          },
+          {
+            "events": 37,
+            "attempts": 159
+          }
+        ],
+        "hit": [
+          {
+            "events": 378,
+            "attempts": 18521
+          },
+          {
+            "events": 2003,
+            "attempts": 15458
+          },
+          {
+            "events": 1028,
+            "attempts": 5613
+          },
+          {
+            "events": 127,
+            "attempts": 660
+          },
+          {
+            "events": 8,
+            "attempts": 222
+          },
+          {
+            "events": 18,
+            "attempts": 259
+          },
+          {
+            "events": 3,
+            "attempts": 59
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1149,
+            "attempts": 11428
+          },
+          {
+            "events": 3064,
+            "attempts": 9660
+          },
+          {
+            "events": 1387,
+            "attempts": 3778
+          },
+          {
+            "events": 1069,
+            "attempts": 2430
+          },
+          {
+            "events": 338,
+            "attempts": 555
+          },
+          {
+            "events": 175,
+            "attempts": 317
+          },
+          {
+            "events": 18,
+            "attempts": 63
+          }
+        ],
+        "physical": [
+          {
+            "events": 5736,
+            "attempts": 11428
+          },
+          {
+            "events": 7876,
+            "attempts": 9660
+          },
+          {
+            "events": 3442,
+            "attempts": 3778
+          },
+          {
+            "events": 2196,
+            "attempts": 2430
+          },
+          {
+            "events": 497,
+            "attempts": 555
+          },
+          {
+            "events": 269,
+            "attempts": 317
+          },
+          {
+            "events": 32,
+            "attempts": 63
+          }
+        ],
+        "hit": [
+          {
+            "events": 313,
+            "attempts": 10949
+          },
+          {
+            "events": 1303,
+            "attempts": 8603
+          },
+          {
+            "events": 763,
+            "attempts": 3020
+          },
+          {
+            "events": 370,
+            "attempts": 1999
+          },
+          {
+            "events": 49,
+            "attempts": 309
+          },
+          {
+            "events": 19,
+            "attempts": 190
+          },
+          {
+            "events": 0,
+            "attempts": 25
+          }
+        ]
+      }
+    },
+    "N12.set2": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 1906,
+            "attempts": 20216
+          },
+          {
+            "events": 5447,
+            "attempts": 19974
+          },
+          {
+            "events": 2588,
+            "attempts": 8358
+          },
+          {
+            "events": 967,
+            "attempts": 1307
+          },
+          {
+            "events": 465,
+            "attempts": 901
+          },
+          {
+            "events": 330,
+            "attempts": 601
+          },
+          {
+            "events": 20,
+            "attempts": 145
+          }
+        ],
+        "physical": [
+          {
+            "events": 9849,
+            "attempts": 20216
+          },
+          {
+            "events": 16002,
+            "attempts": 19974
+          },
+          {
+            "events": 7472,
+            "attempts": 8358
+          },
+          {
+            "events": 1091,
+            "attempts": 1307
+          },
+          {
+            "events": 696,
+            "attempts": 901
+          },
+          {
+            "events": 473,
+            "attempts": 601
+          },
+          {
+            "events": 38,
+            "attempts": 145
+          }
+        ],
+        "hit": [
+          {
+            "events": 356,
+            "attempts": 18479
+          },
+          {
+            "events": 2015,
+            "attempts": 15607
+          },
+          {
+            "events": 1049,
+            "attempts": 5616
+          },
+          {
+            "events": 138,
+            "attempts": 633
+          },
+          {
+            "events": 7,
+            "attempts": 207
+          },
+          {
+            "events": 14,
+            "attempts": 276
+          },
+          {
+            "events": 4,
+            "attempts": 47
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1203,
+            "attempts": 11187
+          },
+          {
+            "events": 2974,
+            "attempts": 9537
+          },
+          {
+            "events": 1383,
+            "attempts": 3594
+          },
+          {
+            "events": 1142,
+            "attempts": 2577
+          },
+          {
+            "events": 433,
+            "attempts": 848
+          },
+          {
+            "events": 152,
+            "attempts": 283
+          },
+          {
+            "events": 14,
+            "attempts": 74
+          }
+        ],
+        "physical": [
+          {
+            "events": 5576,
+            "attempts": 11187
+          },
+          {
+            "events": 7717,
+            "attempts": 9537
+          },
+          {
+            "events": 3294,
+            "attempts": 3594
+          },
+          {
+            "events": 2349,
+            "attempts": 2577
+          },
+          {
+            "events": 755,
+            "attempts": 848
+          },
+          {
+            "events": 236,
+            "attempts": 283
+          },
+          {
+            "events": 30,
+            "attempts": 74
+          }
+        ],
+        "hit": [
+          {
+            "events": 310,
+            "attempts": 10795
+          },
+          {
+            "events": 1196,
+            "attempts": 8639
+          },
+          {
+            "events": 779,
+            "attempts": 2932
+          },
+          {
+            "events": 486,
+            "attempts": 2190
+          },
+          {
+            "events": 95,
+            "attempts": 573
+          },
+          {
+            "events": 12,
+            "attempts": 165
+          },
+          {
+            "events": 3,
+            "attempts": 28
+          }
+        ]
+      }
+    },
+    "N13.set1": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 1958,
+            "attempts": 19755
+          },
+          {
+            "events": 4316,
+            "attempts": 20049
+          },
+          {
+            "events": 2128,
+            "attempts": 8825
+          },
+          {
+            "events": 783,
+            "attempts": 1213
+          },
+          {
+            "events": 404,
+            "attempts": 854
+          },
+          {
+            "events": 281,
+            "attempts": 557
+          },
+          {
+            "events": 12,
+            "attempts": 180
+          }
+        ],
+        "physical": [
+          {
+            "events": 8071,
+            "attempts": 19755
+          },
+          {
+            "events": 15927,
+            "attempts": 20049
+          },
+          {
+            "events": 7822,
+            "attempts": 8825
+          },
+          {
+            "events": 960,
+            "attempts": 1213
+          },
+          {
+            "events": 657,
+            "attempts": 854
+          },
+          {
+            "events": 416,
+            "attempts": 557
+          },
+          {
+            "events": 36,
+            "attempts": 180
+          }
+        ],
+        "hit": [
+          {
+            "events": 370,
+            "attempts": 18327
+          },
+          {
+            "events": 1235,
+            "attempts": 15377
+          },
+          {
+            "events": 899,
+            "attempts": 5889
+          },
+          {
+            "events": 104,
+            "attempts": 549
+          },
+          {
+            "events": 10,
+            "attempts": 205
+          },
+          {
+            "events": 17,
+            "attempts": 249
+          },
+          {
+            "events": 0,
+            "attempts": 62
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1145,
+            "attempts": 11305
+          },
+          {
+            "events": 2368,
+            "attempts": 9485
+          },
+          {
+            "events": 1140,
+            "attempts": 3951
+          },
+          {
+            "events": 919,
+            "attempts": 2488
+          },
+          {
+            "events": 290,
+            "attempts": 564
+          },
+          {
+            "events": 166,
+            "attempts": 339
+          },
+          {
+            "events": 24,
+            "attempts": 68
+          }
+        ],
+        "physical": [
+          {
+            "events": 5008,
+            "attempts": 11305
+          },
+          {
+            "events": 7669,
+            "attempts": 9485
+          },
+          {
+            "events": 3570,
+            "attempts": 3951
+          },
+          {
+            "events": 2235,
+            "attempts": 2488
+          },
+          {
+            "events": 507,
+            "attempts": 564
+          },
+          {
+            "events": 282,
+            "attempts": 339
+          },
+          {
+            "events": 32,
+            "attempts": 68
+          }
+        ],
+        "hit": [
+          {
+            "events": 283,
+            "attempts": 10848
+          },
+          {
+            "events": 854,
+            "attempts": 8434
+          },
+          {
+            "events": 638,
+            "attempts": 3139
+          },
+          {
+            "events": 380,
+            "attempts": 2095
+          },
+          {
+            "events": 52,
+            "attempts": 328
+          },
+          {
+            "events": 24,
+            "attempts": 207
+          },
+          {
+            "events": 2,
+            "attempts": 25
+          }
+        ]
+      }
+    },
+    "N13.set2": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 1960,
+            "attempts": 19819
+          },
+          {
+            "events": 4278,
+            "attempts": 19866
+          },
+          {
+            "events": 2141,
+            "attempts": 8793
+          },
+          {
+            "events": 813,
+            "attempts": 1244
+          },
+          {
+            "events": 420,
+            "attempts": 908
+          },
+          {
+            "events": 265,
+            "attempts": 555
+          },
+          {
+            "events": 24,
+            "attempts": 154
+          }
+        ],
+        "physical": [
+          {
+            "events": 8163,
+            "attempts": 19819
+          },
+          {
+            "events": 15798,
+            "attempts": 19866
+          },
+          {
+            "events": 7840,
+            "attempts": 8793
+          },
+          {
+            "events": 978,
+            "attempts": 1244
+          },
+          {
+            "events": 669,
+            "attempts": 908
+          },
+          {
+            "events": 409,
+            "attempts": 555
+          },
+          {
+            "events": 45,
+            "attempts": 154
+          }
+        ],
+        "hit": [
+          {
+            "events": 383,
+            "attempts": 18438
+          },
+          {
+            "events": 1262,
+            "attempts": 15337
+          },
+          {
+            "events": 905,
+            "attempts": 5861
+          },
+          {
+            "events": 104,
+            "attempts": 582
+          },
+          {
+            "events": 9,
+            "attempts": 244
+          },
+          {
+            "events": 14,
+            "attempts": 246
+          },
+          {
+            "events": 5,
+            "attempts": 50
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1175,
+            "attempts": 11100
+          },
+          {
+            "events": 2383,
+            "attempts": 9451
+          },
+          {
+            "events": 1092,
+            "attempts": 3644
+          },
+          {
+            "events": 959,
+            "attempts": 2686
+          },
+          {
+            "events": 379,
+            "attempts": 860
+          },
+          {
+            "events": 169,
+            "attempts": 305
+          },
+          {
+            "events": 26,
+            "attempts": 95
+          }
+        ],
+        "physical": [
+          {
+            "events": 4902,
+            "attempts": 11100
+          },
+          {
+            "events": 7531,
+            "attempts": 9451
+          },
+          {
+            "events": 3291,
+            "attempts": 3644
+          },
+          {
+            "events": 2440,
+            "attempts": 2686
+          },
+          {
+            "events": 767,
+            "attempts": 860
+          },
+          {
+            "events": 263,
+            "attempts": 305
+          },
+          {
+            "events": 38,
+            "attempts": 95
+          }
+        ],
+        "hit": [
+          {
+            "events": 329,
+            "attempts": 10720
+          },
+          {
+            "events": 783,
+            "attempts": 8560
+          },
+          {
+            "events": 632,
+            "attempts": 2982
+          },
+          {
+            "events": 432,
+            "attempts": 2256
+          },
+          {
+            "events": 93,
+            "attempts": 601
+          },
+          {
+            "events": 12,
+            "attempts": 162
+          },
+          {
+            "events": 5,
+            "attempts": 41
+          }
+        ]
+      }
+    },
+    "N14.set1": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 1986,
+            "attempts": 19603
+          },
+          {
+            "events": 3772,
+            "attempts": 20166
+          },
+          {
+            "events": 1611,
+            "attempts": 9052
+          },
+          {
+            "events": 670,
+            "attempts": 1093
+          },
+          {
+            "events": 308,
+            "attempts": 776
+          },
+          {
+            "events": 238,
+            "attempts": 517
+          },
+          {
+            "events": 8,
+            "attempts": 156
+          }
+        ],
+        "physical": [
+          {
+            "events": 6789,
+            "attempts": 19603
+          },
+          {
+            "events": 15963,
+            "attempts": 20166
+          },
+          {
+            "events": 8026,
+            "attempts": 9052
+          },
+          {
+            "events": 829,
+            "attempts": 1093
+          },
+          {
+            "events": 577,
+            "attempts": 776
+          },
+          {
+            "events": 371,
+            "attempts": 517
+          },
+          {
+            "events": 25,
+            "attempts": 156
+          }
+        ],
+        "hit": [
+          {
+            "events": 378,
+            "attempts": 18416
+          },
+          {
+            "events": 714,
+            "attempts": 15324
+          },
+          {
+            "events": 710,
+            "attempts": 6013
+          },
+          {
+            "events": 75,
+            "attempts": 484
+          },
+          {
+            "events": 7,
+            "attempts": 179
+          },
+          {
+            "events": 10,
+            "attempts": 240
+          },
+          {
+            "events": 3,
+            "attempts": 58
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1133,
+            "attempts": 11125
+          },
+          {
+            "events": 1959,
+            "attempts": 9321
+          },
+          {
+            "events": 943,
+            "attempts": 4037
+          },
+          {
+            "events": 871,
+            "attempts": 2694
+          },
+          {
+            "events": 273,
+            "attempts": 570
+          },
+          {
+            "events": 165,
+            "attempts": 356
+          },
+          {
+            "events": 23,
+            "attempts": 72
+          }
+        ],
+        "physical": [
+          {
+            "events": 4247,
+            "attempts": 11125
+          },
+          {
+            "events": 7406,
+            "attempts": 9321
+          },
+          {
+            "events": 3664,
+            "attempts": 4037
+          },
+          {
+            "events": 2439,
+            "attempts": 2694
+          },
+          {
+            "events": 519,
+            "attempts": 570
+          },
+          {
+            "events": 296,
+            "attempts": 356
+          },
+          {
+            "events": 31,
+            "attempts": 72
+          }
+        ],
+        "hit": [
+          {
+            "events": 296,
+            "attempts": 10760
+          },
+          {
+            "events": 489,
+            "attempts": 8265
+          },
+          {
+            "events": 555,
+            "attempts": 3209
+          },
+          {
+            "events": 392,
+            "attempts": 2237
+          },
+          {
+            "events": 55,
+            "attempts": 350
+          },
+          {
+            "events": 20,
+            "attempts": 229
+          },
+          {
+            "events": 2,
+            "attempts": 25
+          }
+        ]
+      }
+    },
+    "N14.set2": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 1904,
+            "attempts": 19550
+          },
+          {
+            "events": 3815,
+            "attempts": 20183
+          },
+          {
+            "events": 1672,
+            "attempts": 9187
+          },
+          {
+            "events": 677,
+            "attempts": 1138
+          },
+          {
+            "events": 298,
+            "attempts": 782
+          },
+          {
+            "events": 215,
+            "attempts": 505
+          },
+          {
+            "events": 20,
+            "attempts": 157
+          }
+        ],
+        "physical": [
+          {
+            "events": 6811,
+            "attempts": 19550
+          },
+          {
+            "events": 15883,
+            "attempts": 20183
+          },
+          {
+            "events": 8130,
+            "attempts": 9187
+          },
+          {
+            "events": 849,
+            "attempts": 1138
+          },
+          {
+            "events": 555,
+            "attempts": 782
+          },
+          {
+            "events": 350,
+            "attempts": 505
+          },
+          {
+            "events": 36,
+            "attempts": 157
+          }
+        ],
+        "hit": [
+          {
+            "events": 363,
+            "attempts": 18455
+          },
+          {
+            "events": 784,
+            "attempts": 15344
+          },
+          {
+            "events": 780,
+            "attempts": 6053
+          },
+          {
+            "events": 83,
+            "attempts": 490
+          },
+          {
+            "events": 9,
+            "attempts": 189
+          },
+          {
+            "events": 12,
+            "attempts": 216
+          },
+          {
+            "events": 6,
+            "attempts": 55
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1163,
+            "attempts": 11003
+          },
+          {
+            "events": 2023,
+            "attempts": 9311
+          },
+          {
+            "events": 921,
+            "attempts": 3704
+          },
+          {
+            "events": 820,
+            "attempts": 2790
+          },
+          {
+            "events": 374,
+            "attempts": 968
+          },
+          {
+            "events": 165,
+            "attempts": 328
+          },
+          {
+            "events": 21,
+            "attempts": 88
+          }
+        ],
+        "physical": [
+          {
+            "events": 4254,
+            "attempts": 11003
+          },
+          {
+            "events": 7350,
+            "attempts": 9311
+          },
+          {
+            "events": 3345,
+            "attempts": 3704
+          },
+          {
+            "events": 2531,
+            "attempts": 2790
+          },
+          {
+            "events": 865,
+            "attempts": 968
+          },
+          {
+            "events": 278,
+            "attempts": 328
+          },
+          {
+            "events": 35,
+            "attempts": 88
+          }
+        ],
+        "hit": [
+          {
+            "events": 306,
+            "attempts": 10649
+          },
+          {
+            "events": 453,
+            "attempts": 8395
+          },
+          {
+            "events": 549,
+            "attempts": 3034
+          },
+          {
+            "events": 374,
+            "attempts": 2345
+          },
+          {
+            "events": 96,
+            "attempts": 669
+          },
+          {
+            "events": 17,
+            "attempts": 191
+          },
+          {
+            "events": 0,
+            "attempts": 32
+          }
+        ]
+      }
+    },
+    "JF.set1": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 2034,
+            "attempts": 17623
+          },
+          {
+            "events": 4184,
+            "attempts": 16204
+          },
+          {
+            "events": 1481,
+            "attempts": 6254
+          },
+          {
+            "events": 593,
+            "attempts": 1776
+          },
+          {
+            "events": 400,
+            "attempts": 1827
+          },
+          {
+            "events": 402,
+            "attempts": 1913
+          },
+          {
+            "events": 101,
+            "attempts": 1295
+          }
+        ],
+        "physical": [
+          {
+            "events": 2009,
+            "attempts": 17623
+          },
+          {
+            "events": 2940,
+            "attempts": 16204
+          },
+          {
+            "events": 1724,
+            "attempts": 6254
+          },
+          {
+            "events": 714,
+            "attempts": 1776
+          },
+          {
+            "events": 634,
+            "attempts": 1827
+          },
+          {
+            "events": 786,
+            "attempts": 1913
+          },
+          {
+            "events": 356,
+            "attempts": 1295
+          }
+        ],
+        "hit": [
+          {
+            "events": 475,
+            "attempts": 17409
+          },
+          {
+            "events": 1049,
+            "attempts": 14146
+          },
+          {
+            "events": 593,
+            "attempts": 5263
+          },
+          {
+            "events": 151,
+            "attempts": 1076
+          },
+          {
+            "events": 69,
+            "attempts": 557
+          },
+          {
+            "events": 134,
+            "attempts": 1111
+          },
+          {
+            "events": 22,
+            "attempts": 368
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1193,
+            "attempts": 10355
+          },
+          {
+            "events": 2182,
+            "attempts": 8508
+          },
+          {
+            "events": 799,
+            "attempts": 3223
+          },
+          {
+            "events": 569,
+            "attempts": 2286
+          },
+          {
+            "events": 201,
+            "attempts": 674
+          },
+          {
+            "events": 211,
+            "attempts": 782
+          },
+          {
+            "events": 65,
+            "attempts": 499
+          }
+        ],
+        "physical": [
+          {
+            "events": 1316,
+            "attempts": 10355
+          },
+          {
+            "events": 1781,
+            "attempts": 8508
+          },
+          {
+            "events": 949,
+            "attempts": 3223
+          },
+          {
+            "events": 707,
+            "attempts": 2286
+          },
+          {
+            "events": 258,
+            "attempts": 674
+          },
+          {
+            "events": 336,
+            "attempts": 782
+          },
+          {
+            "events": 184,
+            "attempts": 499
+          }
+        ],
+        "hit": [
+          {
+            "events": 393,
+            "attempts": 10303
+          },
+          {
+            "events": 630,
+            "attempts": 7811
+          },
+          {
+            "events": 418,
+            "attempts": 2945
+          },
+          {
+            "events": 247,
+            "attempts": 2051
+          },
+          {
+            "events": 58,
+            "attempts": 388
+          },
+          {
+            "events": 64,
+            "attempts": 484
+          },
+          {
+            "events": 15,
+            "attempts": 159
+          }
+        ]
+      }
+    },
+    "JF.set2": {
+      "flat": {
+        "newCount": [
+          {
+            "events": 2013,
+            "attempts": 17742
+          },
+          {
+            "events": 4216,
+            "attempts": 16186
+          },
+          {
+            "events": 1443,
+            "attempts": 6059
+          },
+          {
+            "events": 594,
+            "attempts": 1832
+          },
+          {
+            "events": 421,
+            "attempts": 1897
+          },
+          {
+            "events": 421,
+            "attempts": 1878
+          },
+          {
+            "events": 122,
+            "attempts": 1363
+          }
+        ],
+        "physical": [
+          {
+            "events": 2071,
+            "attempts": 17742
+          },
+          {
+            "events": 3038,
+            "attempts": 16186
+          },
+          {
+            "events": 1676,
+            "attempts": 6059
+          },
+          {
+            "events": 745,
+            "attempts": 1832
+          },
+          {
+            "events": 669,
+            "attempts": 1897
+          },
+          {
+            "events": 793,
+            "attempts": 1878
+          },
+          {
+            "events": 417,
+            "attempts": 1363
+          }
+        ],
+        "hit": [
+          {
+            "events": 505,
+            "attempts": 17539
+          },
+          {
+            "events": 1106,
+            "attempts": 14116
+          },
+          {
+            "events": 579,
+            "attempts": 5113
+          },
+          {
+            "events": 124,
+            "attempts": 1079
+          },
+          {
+            "events": 90,
+            "attempts": 597
+          },
+          {
+            "events": 172,
+            "attempts": 1078
+          },
+          {
+            "events": 34,
+            "attempts": 391
+          }
+        ]
+      },
+      "gen": {
+        "newCount": [
+          {
+            "events": 1203,
+            "attempts": 10323
+          },
+          {
+            "events": 2283,
+            "attempts": 8466
+          },
+          {
+            "events": 781,
+            "attempts": 2884
+          },
+          {
+            "events": 603,
+            "attempts": 2514
+          },
+          {
+            "events": 252,
+            "attempts": 1003
+          },
+          {
+            "events": 171,
+            "attempts": 652
+          },
+          {
+            "events": 68,
+            "attempts": 503
+          }
+        ],
+        "physical": [
+          {
+            "events": 1337,
+            "attempts": 10323
+          },
+          {
+            "events": 1881,
+            "attempts": 8466
+          },
+          {
+            "events": 959,
+            "attempts": 2884
+          },
+          {
+            "events": 733,
+            "attempts": 2514
+          },
+          {
+            "events": 342,
+            "attempts": 1003
+          },
+          {
+            "events": 280,
+            "attempts": 652
+          },
+          {
+            "events": 176,
+            "attempts": 503
+          }
+        ],
+        "hit": [
+          {
+            "events": 383,
+            "attempts": 10265
+          },
+          {
+            "events": 647,
+            "attempts": 7830
+          },
+          {
+            "events": 420,
+            "attempts": 2641
+          },
+          {
+            "events": 257,
+            "attempts": 2284
+          },
+          {
+            "events": 81,
+            "attempts": 722
+          },
+          {
+            "events": 47,
+            "attempts": 392
+          },
+          {
+            "events": 23,
+            "attempts": 186
+          }
+        ]
+      }
+    }
+  },
+  "selection": {
+    "count": "new",
+    "points": [
+      {
+        "point": "S:theta=7",
+        "hit": {
+          "1": [
+            {
+              "events": 510,
+              "attempts": 10464
+            },
+            {
+              "events": 1153,
+              "attempts": 8038
+            },
+            {
+              "events": 621,
+              "attempts": 2878
+            },
+            {
+              "events": 400,
+              "attempts": 1954
+            },
+            {
+              "events": 78,
+              "attempts": 347
+            },
+            {
+              "events": 90,
+              "attempts": 410
+            },
+            {
+              "events": 17,
+              "attempts": 101
+            }
+          ],
+          "2": [
+            {
+              "events": 494,
+              "attempts": 10383
+            },
+            {
+              "events": 1146,
+              "attempts": 8082
+            },
+            {
+              "events": 679,
+              "attempts": 2731
+            },
+            {
+              "events": 426,
+              "attempts": 2178
+            },
+            {
+              "events": 135,
+              "attempts": 605
+            },
+            {
+              "events": 83,
+              "attempts": 324
+            },
+            {
+              "events": 17,
+              "attempts": 114
+            }
+          ]
+        },
+        "pressured": {
+          "1": [
+            {
+              "events": 1350,
+              "attempts": 10536
+            },
+            {
+              "events": 2980,
+              "attempts": 8835
+            },
+            {
+              "events": 1227,
+              "attempts": 3277
+            },
+            {
+              "events": 955,
+              "attempts": 2310
+            },
+            {
+              "events": 303,
+              "attempts": 695
+            },
+            {
+              "events": 265,
+              "attempts": 697
+            },
+            {
+              "events": 81,
+              "attempts": 334
+            }
+          ],
+          "2": [
+            {
+              "events": 1386,
+              "attempts": 10466
+            },
+            {
+              "events": 3032,
+              "attempts": 8816
+            },
+            {
+              "events": 1251,
+              "attempts": 3078
+            },
+            {
+              "events": 996,
+              "attempts": 2506
+            },
+            {
+              "events": 408,
+              "attempts": 924
+            },
+            {
+              "events": 277,
+              "attempts": 606
+            },
+            {
+              "events": 82,
+              "attempts": 357
+            }
+          ]
+        }
+      },
+      {
+        "point": "S:theta=8",
+        "hit": {
+          "1": [
+            {
+              "events": 451,
+              "attempts": 10384
+            },
+            {
+              "events": 973,
+              "attempts": 7917
+            },
+            {
+              "events": 554,
+              "attempts": 2892
+            },
+            {
+              "events": 319,
+              "attempts": 1985
+            },
+            {
+              "events": 76,
+              "attempts": 391
+            },
+            {
+              "events": 92,
+              "attempts": 416
+            },
+            {
+              "events": 18,
+              "attempts": 117
+            }
+          ],
+          "2": [
+            {
+              "events": 478,
+              "attempts": 10325
+            },
+            {
+              "events": 958,
+              "attempts": 8072
+            },
+            {
+              "events": 558,
+              "attempts": 2692
+            },
+            {
+              "events": 360,
+              "attempts": 2184
+            },
+            {
+              "events": 111,
+              "attempts": 633
+            },
+            {
+              "events": 63,
+              "attempts": 343
+            },
+            {
+              "events": 30,
+              "attempts": 143
+            }
+          ]
+        },
+        "pressured": {
+          "1": [
+            {
+              "events": 1292,
+              "attempts": 10450
+            },
+            {
+              "events": 2653,
+              "attempts": 8638
+            },
+            {
+              "events": 1074,
+              "attempts": 3227
+            },
+            {
+              "events": 803,
+              "attempts": 2318
+            },
+            {
+              "events": 280,
+              "attempts": 731
+            },
+            {
+              "events": 261,
+              "attempts": 727
+            },
+            {
+              "events": 61,
+              "attempts": 365
+            }
+          ],
+          "2": [
+            {
+              "events": 1324,
+              "attempts": 10389
+            },
+            {
+              "events": 2781,
+              "attempts": 8792
+            },
+            {
+              "events": 1067,
+              "attempts": 3005
+            },
+            {
+              "events": 874,
+              "attempts": 2501
+            },
+            {
+              "events": 359,
+              "attempts": 943
+            },
+            {
+              "events": 221,
+              "attempts": 607
+            },
+            {
+              "events": 80,
+              "attempts": 393
+            }
+          ]
+        }
+      },
+      {
+        "point": "S:theta=9",
+        "hit": {
+          "1": [
+            {
+              "events": 413,
+              "attempts": 10340
+            },
+            {
+              "events": 822,
+              "attempts": 7865
+            },
+            {
+              "events": 489,
+              "attempts": 2868
+            },
+            {
+              "events": 291,
+              "attempts": 2011
+            },
+            {
+              "events": 59,
+              "attempts": 357
+            },
+            {
+              "events": 97,
+              "attempts": 454
+            },
+            {
+              "events": 13,
+              "attempts": 117
+            }
+          ],
+          "2": [
+            {
+              "events": 422,
+              "attempts": 10259
+            },
+            {
+              "events": 788,
+              "attempts": 7941
+            },
+            {
+              "events": 493,
+              "attempts": 2692
+            },
+            {
+              "events": 336,
+              "attempts": 2312
+            },
+            {
+              "events": 87,
+              "attempts": 656
+            },
+            {
+              "events": 55,
+              "attempts": 360
+            },
+            {
+              "events": 21,
+              "attempts": 163
+            }
+          ]
+        },
+        "pressured": {
+          "1": [
+            {
+              "events": 1243,
+              "attempts": 10406
+            },
+            {
+              "events": 2452,
+              "attempts": 8597
+            },
+            {
+              "events": 941,
+              "attempts": 3173
+            },
+            {
+              "events": 725,
+              "attempts": 2309
+            },
+            {
+              "events": 225,
+              "attempts": 661
+            },
+            {
+              "events": 253,
+              "attempts": 756
+            },
+            {
+              "events": 60,
+              "attempts": 402
+            }
+          ],
+          "2": [
+            {
+              "events": 1289,
+              "attempts": 10331
+            },
+            {
+              "events": 2548,
+              "attempts": 8643
+            },
+            {
+              "events": 894,
+              "attempts": 2955
+            },
+            {
+              "events": 807,
+              "attempts": 2603
+            },
+            {
+              "events": 296,
+              "attempts": 945
+            },
+            {
+              "events": 205,
+              "attempts": 642
+            },
+            {
+              "events": 75,
+              "attempts": 422
+            }
+          ]
+        }
+      },
+      {
+        "point": "S:theta=10",
+        "hit": {
+          "1": [
+            {
+              "events": 406,
+              "attempts": 10307
+            },
+            {
+              "events": 725,
+              "attempts": 7842
+            },
+            {
+              "events": 440,
+              "attempts": 2912
+            },
+            {
+              "events": 246,
+              "attempts": 2026
+            },
+            {
+              "events": 62,
+              "attempts": 382
+            },
+            {
+              "events": 74,
+              "attempts": 474
+            },
+            {
+              "events": 7,
+              "attempts": 146
+            }
+          ],
+          "2": [
+            {
+              "events": 399,
+              "attempts": 10289
+            },
+            {
+              "events": 727,
+              "attempts": 7829
+            },
+            {
+              "events": 471,
+              "attempts": 2633
+            },
+            {
+              "events": 299,
+              "attempts": 2319
+            },
+            {
+              "events": 96,
+              "attempts": 707
+            },
+            {
+              "events": 53,
+              "attempts": 385
+            },
+            {
+              "events": 27,
+              "attempts": 172
+            }
+          ]
+        },
+        "pressured": {
+          "1": [
+            {
+              "events": 1229,
+              "attempts": 10366
+            },
+            {
+              "events": 2315,
+              "attempts": 8572
+            },
+            {
+              "events": 873,
+              "attempts": 3187
+            },
+            {
+              "events": 614,
+              "attempts": 2290
+            },
+            {
+              "events": 221,
+              "attempts": 686
+            },
+            {
+              "events": 241,
+              "attempts": 789
+            },
+            {
+              "events": 53,
+              "attempts": 454
+            }
+          ],
+          "2": [
+            {
+              "events": 1293,
+              "attempts": 10352
+            },
+            {
+              "events": 2384,
+              "attempts": 8483
+            },
+            {
+              "events": 848,
+              "attempts": 2893
+            },
+            {
+              "events": 710,
+              "attempts": 2560
+            },
+            {
+              "events": 298,
+              "attempts": 1004
+            },
+            {
+              "events": 177,
+              "attempts": 644
+            },
+            {
+              "events": 79,
+              "attempts": 450
+            }
+          ]
+        }
+      },
+      {
+        "point": "S:theta=11",
+        "hit": {
+          "1": [
+            {
+              "events": 393,
+              "attempts": 10303
+            },
+            {
+              "events": 630,
+              "attempts": 7811
+            },
+            {
+              "events": 418,
+              "attempts": 2945
+            },
+            {
+              "events": 247,
+              "attempts": 2051
+            },
+            {
+              "events": 58,
+              "attempts": 388
+            },
+            {
+              "events": 64,
+              "attempts": 484
+            },
+            {
+              "events": 15,
+              "attempts": 159
+            }
+          ],
+          "2": [
+            {
+              "events": 383,
+              "attempts": 10265
+            },
+            {
+              "events": 647,
+              "attempts": 7830
+            },
+            {
+              "events": 420,
+              "attempts": 2641
+            },
+            {
+              "events": 257,
+              "attempts": 2284
+            },
+            {
+              "events": 81,
+              "attempts": 722
+            },
+            {
+              "events": 47,
+              "attempts": 392
+            },
+            {
+              "events": 23,
+              "attempts": 186
+            }
+          ]
+        },
+        "pressured": {
+          "1": [
+            {
+              "events": 1193,
+              "attempts": 10355
+            },
+            {
+              "events": 2182,
+              "attempts": 8508
+            },
+            {
+              "events": 799,
+              "attempts": 3223
+            },
+            {
+              "events": 569,
+              "attempts": 2286
+            },
+            {
+              "events": 201,
+              "attempts": 674
+            },
+            {
+              "events": 211,
+              "attempts": 782
+            },
+            {
+              "events": 65,
+              "attempts": 499
+            }
+          ],
+          "2": [
+            {
+              "events": 1203,
+              "attempts": 10323
+            },
+            {
+              "events": 2283,
+              "attempts": 8466
+            },
+            {
+              "events": 781,
+              "attempts": 2884
+            },
+            {
+              "events": 603,
+              "attempts": 2514
+            },
+            {
+              "events": 252,
+              "attempts": 1003
+            },
+            {
+              "events": 171,
+              "attempts": 652
+            },
+            {
+              "events": 68,
+              "attempts": 503
+            }
+          ]
+        }
+      },
+      {
+        "point": "S:theta=12",
+        "hit": {
+          "1": [
+            {
+              "events": 374,
+              "attempts": 10262
+            },
+            {
+              "events": 556,
+              "attempts": 7623
+            },
+            {
+              "events": 354,
+              "attempts": 2930
+            },
+            {
+              "events": 196,
+              "attempts": 2025
+            },
+            {
+              "events": 54,
+              "attempts": 389
+            },
+            {
+              "events": 67,
+              "attempts": 501
+            },
+            {
+              "events": 16,
+              "attempts": 177
+            }
+          ],
+          "2": [
+            {
+              "events": 404,
+              "attempts": 10287
+            },
+            {
+              "events": 579,
+              "attempts": 7805
+            },
+            {
+              "events": 364,
+              "attempts": 2601
+            },
+            {
+              "events": 239,
+              "attempts": 2329
+            },
+            {
+              "events": 69,
+              "attempts": 730
+            },
+            {
+              "events": 46,
+              "attempts": 404
+            },
+            {
+              "events": 26,
+              "attempts": 198
+            }
+          ]
+        },
+        "pressured": {
+          "1": [
+            {
+              "events": 1150,
+              "attempts": 10315
+            },
+            {
+              "events": 2037,
+              "attempts": 8310
+            },
+            {
+              "events": 715,
+              "attempts": 3171
+            },
+            {
+              "events": 499,
+              "attempts": 2248
+            },
+            {
+              "events": 204,
+              "attempts": 686
+            },
+            {
+              "events": 197,
+              "attempts": 763
+            },
+            {
+              "events": 64,
+              "attempts": 561
+            }
+          ],
+          "2": [
+            {
+              "events": 1246,
+              "attempts": 10364
+            },
+            {
+              "events": 2202,
+              "attempts": 8461
+            },
+            {
+              "events": 712,
+              "attempts": 2844
+            },
+            {
+              "events": 572,
+              "attempts": 2552
+            },
+            {
+              "events": 234,
+              "attempts": 998
+            },
+            {
+              "events": 161,
+              "attempts": 670
+            },
+            {
+              "events": 76,
+              "attempts": 544
+            }
+          ]
+        }
+      },
+      {
+        "point": "S:theta=13",
+        "hit": {
+          "1": [
+            {
+              "events": 369,
+              "attempts": 10301
+            },
+            {
+              "events": 489,
+              "attempts": 7653
+            },
+            {
+              "events": 351,
+              "attempts": 2942
+            },
+            {
+              "events": 174,
+              "attempts": 2083
+            },
+            {
+              "events": 41,
+              "attempts": 379
+            },
+            {
+              "events": 61,
+              "attempts": 505
+            },
+            {
+              "events": 20,
+              "attempts": 169
+            }
+          ],
+          "2": [
+            {
+              "events": 383,
+              "attempts": 10244
+            },
+            {
+              "events": 524,
+              "attempts": 7749
+            },
+            {
+              "events": 324,
+              "attempts": 2598
+            },
+            {
+              "events": 218,
+              "attempts": 2339
+            },
+            {
+              "events": 47,
+              "attempts": 725
+            },
+            {
+              "events": 47,
+              "attempts": 415
+            },
+            {
+              "events": 27,
+              "attempts": 211
+            }
+          ]
+        },
+        "pressured": {
+          "1": [
+            {
+              "events": 1152,
+              "attempts": 10349
+            },
+            {
+              "events": 1983,
+              "attempts": 8336
+            },
+            {
+              "events": 682,
+              "attempts": 3175
+            },
+            {
+              "events": 446,
+              "attempts": 2317
+            },
+            {
+              "events": 168,
+              "attempts": 664
+            },
+            {
+              "events": 157,
+              "attempts": 758
+            },
+            {
+              "events": 64,
+              "attempts": 551
+            }
+          ],
+          "2": [
+            {
+              "events": 1224,
+              "attempts": 10315
+            },
+            {
+              "events": 2114,
+              "attempts": 8395
+            },
+            {
+              "events": 652,
+              "attempts": 2826
+            },
+            {
+              "events": 521,
+              "attempts": 2558
+            },
+            {
+              "events": 200,
+              "attempts": 975
+            },
+            {
+              "events": 153,
+              "attempts": 678
+            },
+            {
+              "events": 74,
+              "attempts": 560
+            }
+          ]
+        }
+      },
+      {
+        "point": "S:theta=14",
+        "hit": {
+          "1": [
+            {
+              "events": 349,
+              "attempts": 10256
+            },
+            {
+              "events": 469,
+              "attempts": 7617
+            },
+            {
+              "events": 313,
+              "attempts": 2878
+            },
+            {
+              "events": 162,
+              "attempts": 2068
+            },
+            {
+              "events": 39,
+              "attempts": 398
+            },
+            {
+              "events": 70,
+              "attempts": 536
+            },
+            {
+              "events": 12,
+              "attempts": 173
+            }
+          ],
+          "2": [
+            {
+              "events": 366,
+              "attempts": 10218
+            },
+            {
+              "events": 496,
+              "attempts": 7745
+            },
+            {
+              "events": 317,
+              "attempts": 2561
+            },
+            {
+              "events": 202,
+              "attempts": 2376
+            },
+            {
+              "events": 42,
+              "attempts": 728
+            },
+            {
+              "events": 47,
+              "attempts": 417
+            },
+            {
+              "events": 24,
+              "attempts": 216
+            }
+          ]
+        },
+        "pressured": {
+          "1": [
+            {
+              "events": 1115,
+              "attempts": 10315
+            },
+            {
+              "events": 1905,
+              "attempts": 8272
+            },
+            {
+              "events": 625,
+              "attempts": 3108
+            },
+            {
+              "events": 394,
+              "attempts": 2286
+            },
+            {
+              "events": 144,
+              "attempts": 678
+            },
+            {
+              "events": 175,
+              "attempts": 806
+            },
+            {
+              "events": 52,
+              "attempts": 571
+            }
+          ],
+          "2": [
+            {
+              "events": 1177,
+              "attempts": 10278
+            },
+            {
+              "events": 2063,
+              "attempts": 8383
+            },
+            {
+              "events": 621,
+              "attempts": 2776
+            },
+            {
+              "events": 481,
+              "attempts": 2601
+            },
+            {
+              "events": 185,
+              "attempts": 968
+            },
+            {
+              "events": 161,
+              "attempts": 687
+            },
+            {
+              "events": 63,
+              "attempts": 570
+            }
+          ]
+        }
+      },
+      {
+        "point": "S:theta=15",
+        "hit": {
+          "1": [
+            {
+              "events": 355,
+              "attempts": 10229
+            },
+            {
+              "events": 428,
+              "attempts": 7536
+            },
+            {
+              "events": 298,
+              "attempts": 2878
+            },
+            {
+              "events": 123,
+              "attempts": 2050
+            },
+            {
+              "events": 37,
+              "attempts": 384
+            },
+            {
+              "events": 63,
+              "attempts": 549
+            },
+            {
+              "events": 18,
+              "attempts": 187
+            }
+          ],
+          "2": [
+            {
+              "events": 343,
+              "attempts": 10164
+            },
+            {
+              "events": 440,
+              "attempts": 7723
+            },
+            {
+              "events": 285,
+              "attempts": 2563
+            },
+            {
+              "events": 196,
+              "attempts": 2405
+            },
+            {
+              "events": 58,
+              "attempts": 708
+            },
+            {
+              "events": 47,
+              "attempts": 435
+            },
+            {
+              "events": 21,
+              "attempts": 235
+            }
+          ]
+        },
+        "pressured": {
+          "1": [
+            {
+              "events": 1115,
+              "attempts": 10287
+            },
+            {
+              "events": 1877,
+              "attempts": 8212
+            },
+            {
+              "events": 576,
+              "attempts": 3089
+            },
+            {
+              "events": 339,
+              "attempts": 2261
+            },
+            {
+              "events": 124,
+              "attempts": 648
+            },
+            {
+              "events": 169,
+              "attempts": 820
+            },
+            {
+              "events": 59,
+              "attempts": 599
+            }
+          ],
+          "2": [
+            {
+              "events": 1173,
+              "attempts": 10215
+            },
+            {
+              "events": 1978,
+              "attempts": 8356
+            },
+            {
+              "events": 561,
+              "attempts": 2770
+            },
+            {
+              "events": 450,
+              "attempts": 2594
+            },
+            {
+              "events": 183,
+              "attempts": 955
+            },
+            {
+              "events": 139,
+              "attempts": 690
+            },
+            {
+              "events": 68,
+              "attempts": 589
+            }
+          ]
+        }
+      },
+      {
+        "point": "L:R=4",
+        "hit": {
+          "1": [
+            {
+              "events": 823,
+              "attempts": 11226
+            },
+            {
+              "events": 2460,
+              "attempts": 8631
+            },
+            {
+              "events": 938,
+              "attempts": 2849
+            },
+            {
+              "events": 375,
+              "attempts": 1769
+            },
+            {
+              "events": 41,
+              "attempts": 226
+            },
+            {
+              "events": 17,
+              "attempts": 146
+            },
+            {
+              "events": 2,
+              "attempts": 25
+            }
+          ],
+          "2": [
+            {
+              "events": 777,
+              "attempts": 11066
+            },
+            {
+              "events": 2354,
+              "attempts": 8769
+            },
+            {
+              "events": 972,
+              "attempts": 2737
+            },
+            {
+              "events": 429,
+              "attempts": 1852
+            },
+            {
+              "events": 86,
+              "attempts": 418
+            },
+            {
+              "events": 21,
+              "attempts": 123
+            },
+            {
+              "events": 0,
+              "attempts": 25
+            }
+          ]
+        },
+        "pressured": {
+          "1": [
+            {
+              "events": 1668,
+              "attempts": 11765
+            },
+            {
+              "events": 4886,
+              "attempts": 9720
+            },
+            {
+              "events": 1898,
+              "attempts": 3523
+            },
+            {
+              "events": 1391,
+              "attempts": 2261
+            },
+            {
+              "events": 356,
+              "attempts": 490
+            },
+            {
+              "events": 130,
+              "attempts": 244
+            },
+            {
+              "events": 22,
+              "attempts": 70
+            }
+          ],
+          "2": [
+            {
+              "events": 1704,
+              "attempts": 11480
+            },
+            {
+              "events": 4796,
+              "attempts": 9769
+            },
+            {
+              "events": 1925,
+              "attempts": 3339
+            },
+            {
+              "events": 1361,
+              "attempts": 2269
+            },
+            {
+              "events": 424,
+              "attempts": 682
+            },
+            {
+              "events": 139,
+              "attempts": 237
+            },
+            {
+              "events": 10,
+              "attempts": 63
+            }
+          ]
+        }
+      },
+      {
+        "point": "L:R=5",
+        "hit": {
+          "1": [
+            {
+              "events": 431,
+              "attempts": 11081
+            },
+            {
+              "events": 1797,
+              "attempts": 8747
+            },
+            {
+              "events": 818,
+              "attempts": 2914
+            },
+            {
+              "events": 418,
+              "attempts": 1909
+            },
+            {
+              "events": 51,
+              "attempts": 268
+            },
+            {
+              "events": 25,
+              "attempts": 175
+            },
+            {
+              "events": 1,
+              "attempts": 23
+            }
+          ],
+          "2": [
+            {
+              "events": 427,
+              "attempts": 10939
+            },
+            {
+              "events": 1648,
+              "attempts": 8844
+            },
+            {
+              "events": 866,
+              "attempts": 2770
+            },
+            {
+              "events": 502,
+              "attempts": 1993
+            },
+            {
+              "events": 86,
+              "attempts": 520
+            },
+            {
+              "events": 18,
+              "attempts": 166
+            },
+            {
+              "events": 2,
+              "attempts": 24
+            }
+          ]
+        },
+        "pressured": {
+          "1": [
+            {
+              "events": 1284,
+              "attempts": 11602
+            },
+            {
+              "events": 3880,
+              "attempts": 9801
+            },
+            {
+              "events": 1643,
+              "attempts": 3651
+            },
+            {
+              "events": 1240,
+              "attempts": 2361
+            },
+            {
+              "events": 382,
+              "attempts": 562
+            },
+            {
+              "events": 148,
+              "attempts": 289
+            },
+            {
+              "events": 19,
+              "attempts": 63
+            }
+          ],
+          "2": [
+            {
+              "events": 1345,
+              "attempts": 11351
+            },
+            {
+              "events": 3787,
+              "attempts": 9781
+            },
+            {
+              "events": 1596,
+              "attempts": 3385
+            },
+            {
+              "events": 1238,
+              "attempts": 2382
+            },
+            {
+              "events": 441,
+              "attempts": 797
+            },
+            {
+              "events": 166,
+              "attempts": 287
+            },
+            {
+              "events": 11,
+              "attempts": 69
+            }
+          ]
+        }
+      },
+      {
+        "point": "L:R=6",
+        "hit": {
+          "1": [
+            {
+              "events": 313,
+              "attempts": 10949
+            },
+            {
+              "events": 1303,
+              "attempts": 8603
+            },
+            {
+              "events": 763,
+              "attempts": 3020
+            },
+            {
+              "events": 370,
+              "attempts": 1999
+            },
+            {
+              "events": 49,
+              "attempts": 309
+            },
+            {
+              "events": 19,
+              "attempts": 190
+            },
+            {
+              "events": 0,
+              "attempts": 25
+            }
+          ],
+          "2": [
+            {
+              "events": 310,
+              "attempts": 10795
+            },
+            {
+              "events": 1196,
+              "attempts": 8639
+            },
+            {
+              "events": 779,
+              "attempts": 2932
+            },
+            {
+              "events": 486,
+              "attempts": 2190
+            },
+            {
+              "events": 95,
+              "attempts": 573
+            },
+            {
+              "events": 12,
+              "attempts": 165
+            },
+            {
+              "events": 3,
+              "attempts": 28
+            }
+          ]
+        },
+        "pressured": {
+          "1": [
+            {
+              "events": 1149,
+              "attempts": 11428
+            },
+            {
+              "events": 3064,
+              "attempts": 9660
+            },
+            {
+              "events": 1387,
+              "attempts": 3778
+            },
+            {
+              "events": 1069,
+              "attempts": 2430
+            },
+            {
+              "events": 338,
+              "attempts": 555
+            },
+            {
+              "events": 175,
+              "attempts": 317
+            },
+            {
+              "events": 18,
+              "attempts": 63
+            }
+          ],
+          "2": [
+            {
+              "events": 1203,
+              "attempts": 11187
+            },
+            {
+              "events": 2974,
+              "attempts": 9537
+            },
+            {
+              "events": 1383,
+              "attempts": 3594
+            },
+            {
+              "events": 1142,
+              "attempts": 2577
+            },
+            {
+              "events": 433,
+              "attempts": 848
+            },
+            {
+              "events": 152,
+              "attempts": 283
+            },
+            {
+              "events": 14,
+              "attempts": 74
+            }
+          ]
+        }
+      },
+      {
+        "point": "L:R=7",
+        "hit": {
+          "1": [
+            {
+              "events": 283,
+              "attempts": 10848
+            },
+            {
+              "events": 854,
+              "attempts": 8434
+            },
+            {
+              "events": 638,
+              "attempts": 3139
+            },
+            {
+              "events": 380,
+              "attempts": 2095
+            },
+            {
+              "events": 52,
+              "attempts": 328
+            },
+            {
+              "events": 24,
+              "attempts": 207
+            },
+            {
+              "events": 2,
+              "attempts": 25
+            }
+          ],
+          "2": [
+            {
+              "events": 329,
+              "attempts": 10720
+            },
+            {
+              "events": 783,
+              "attempts": 8560
+            },
+            {
+              "events": 632,
+              "attempts": 2982
+            },
+            {
+              "events": 432,
+              "attempts": 2256
+            },
+            {
+              "events": 93,
+              "attempts": 601
+            },
+            {
+              "events": 12,
+              "attempts": 162
+            },
+            {
+              "events": 5,
+              "attempts": 41
+            }
+          ]
+        },
+        "pressured": {
+          "1": [
+            {
+              "events": 1145,
+              "attempts": 11305
+            },
+            {
+              "events": 2368,
+              "attempts": 9485
+            },
+            {
+              "events": 1140,
+              "attempts": 3951
+            },
+            {
+              "events": 919,
+              "attempts": 2488
+            },
+            {
+              "events": 290,
+              "attempts": 564
+            },
+            {
+              "events": 166,
+              "attempts": 339
+            },
+            {
+              "events": 24,
+              "attempts": 68
+            }
+          ],
+          "2": [
+            {
+              "events": 1175,
+              "attempts": 11100
+            },
+            {
+              "events": 2383,
+              "attempts": 9451
+            },
+            {
+              "events": 1092,
+              "attempts": 3644
+            },
+            {
+              "events": 959,
+              "attempts": 2686
+            },
+            {
+              "events": 379,
+              "attempts": 860
+            },
+            {
+              "events": 169,
+              "attempts": 305
+            },
+            {
+              "events": 26,
+              "attempts": 95
+            }
+          ]
+        }
+      },
+      {
+        "point": "L:R=8",
+        "hit": {
+          "1": [
+            {
+              "events": 296,
+              "attempts": 10760
+            },
+            {
+              "events": 489,
+              "attempts": 8265
+            },
+            {
+              "events": 555,
+              "attempts": 3209
+            },
+            {
+              "events": 392,
+              "attempts": 2237
+            },
+            {
+              "events": 55,
+              "attempts": 350
+            },
+            {
+              "events": 20,
+              "attempts": 229
+            },
+            {
+              "events": 2,
+              "attempts": 25
+            }
+          ],
+          "2": [
+            {
+              "events": 306,
+              "attempts": 10649
+            },
+            {
+              "events": 453,
+              "attempts": 8395
+            },
+            {
+              "events": 549,
+              "attempts": 3034
+            },
+            {
+              "events": 374,
+              "attempts": 2345
+            },
+            {
+              "events": 96,
+              "attempts": 669
+            },
+            {
+              "events": 17,
+              "attempts": 191
+            },
+            {
+              "events": 0,
+              "attempts": 32
+            }
+          ]
+        },
+        "pressured": {
+          "1": [
+            {
+              "events": 1133,
+              "attempts": 11125
+            },
+            {
+              "events": 1959,
+              "attempts": 9321
+            },
+            {
+              "events": 943,
+              "attempts": 4037
+            },
+            {
+              "events": 871,
+              "attempts": 2694
+            },
+            {
+              "events": 273,
+              "attempts": 570
+            },
+            {
+              "events": 165,
+              "attempts": 356
+            },
+            {
+              "events": 23,
+              "attempts": 72
+            }
+          ],
+          "2": [
+            {
+              "events": 1163,
+              "attempts": 11003
+            },
+            {
+              "events": 2023,
+              "attempts": 9311
+            },
+            {
+              "events": 921,
+              "attempts": 3704
+            },
+            {
+              "events": 820,
+              "attempts": 2790
+            },
+            {
+              "events": 374,
+              "attempts": 968
+            },
+            {
+              "events": 165,
+              "attempts": 328
+            },
+            {
+              "events": 21,
+              "attempts": 88
+            }
+          ]
+        }
+      }
+    ],
+    "extra": [
+      {
+        "point": "JF",
+        "pressured": {
+          "1": [
+            {
+              "events": 1193,
+              "attempts": 10355
+            },
+            {
+              "events": 2182,
+              "attempts": 8508
+            },
+            {
+              "events": 799,
+              "attempts": 3223
+            },
+            {
+              "events": 569,
+              "attempts": 2286
+            },
+            {
+              "events": 201,
+              "attempts": 674
+            },
+            {
+              "events": 211,
+              "attempts": 782
+            },
+            {
+              "events": 65,
+              "attempts": 499
+            }
+          ],
+          "2": [
+            {
+              "events": 1203,
+              "attempts": 10323
+            },
+            {
+              "events": 2283,
+              "attempts": 8466
+            },
+            {
+              "events": 781,
+              "attempts": 2884
+            },
+            {
+              "events": 603,
+              "attempts": 2514
+            },
+            {
+              "events": 252,
+              "attempts": 1003
+            },
+            {
+              "events": 171,
+              "attempts": 652
+            },
+            {
+              "events": 68,
+              "attempts": 503
+            }
+          ]
+        },
+        "hit": {
+          "1": [
+            {
+              "events": 393,
+              "attempts": 10303
+            },
+            {
+              "events": 630,
+              "attempts": 7811
+            },
+            {
+              "events": 418,
+              "attempts": 2945
+            },
+            {
+              "events": 247,
+              "attempts": 2051
+            },
+            {
+              "events": 58,
+              "attempts": 388
+            },
+            {
+              "events": 64,
+              "attempts": 484
+            },
+            {
+              "events": 15,
+              "attempts": 159
+            }
+          ],
+          "2": [
+            {
+              "events": 383,
+              "attempts": 10265
+            },
+            {
+              "events": 647,
+              "attempts": 7830
+            },
+            {
+              "events": 420,
+              "attempts": 2641
+            },
+            {
+              "events": 257,
+              "attempts": 2284
+            },
+            {
+              "events": 81,
+              "attempts": 722
+            },
+            {
+              "events": 47,
+              "attempts": 392
+            },
+            {
+              "events": 23,
+              "attempts": 186
+            }
+          ]
+        }
+      }
+    ],
+    "recorded": {
+      "curve": "pressured_share_by_release_bin",
+      "winner": "L:R=8",
+      "stopped": true,
+      "pressured": {
+        "losses": [
+          {
+            "point": "S:theta=7",
+            "scorable": true,
+            "set1": 0.22176681977962243,
+            "set2": 0.21496938960399972
+          },
+          {
+            "point": "S:theta=8",
+            "scorable": true,
+            "set1": 0.24895061163087387,
+            "set2": 0.23614128298232626
+          },
+          {
+            "point": "S:theta=9",
+            "scorable": true,
+            "set1": 0.2511244038717464,
+            "set2": 0.251669691964302
+          },
+          {
+            "point": "S:theta=10",
+            "scorable": true,
+            "set1": 0.2762920908125978,
+            "set2": 0.2655367889580577
+          },
+          {
+            "point": "S:theta=11",
+            "scorable": true,
+            "set1": 0.26673812743944725,
+            "set2": 0.3060163701968577
+          },
+          {
+            "point": "S:theta=12",
+            "scorable": true,
+            "set1": 0.27211825382443733,
+            "set2": 0.3061798601621304
+          },
+          {
+            "point": "S:theta=13",
+            "scorable": true,
+            "set1": 0.3102355325495553,
+            "set2": 0.32389806754678613
+          },
+          {
+            "point": "S:theta=14",
+            "scorable": true,
+            "set1": 0.3396699032416636,
+            "set2": 0.34398022522703636
+          },
+          {
+            "point": "S:theta=15",
+            "scorable": true,
+            "set1": 0.3527540838311087,
+            "set2": 0.34596434762087114
+          },
+          {
+            "point": "L:R=4",
+            "scorable": true,
+            "set1": 0.24441709580778653,
+            "set2": 0.3157593668530238
+          },
+          {
+            "point": "L:R=5",
+            "scorable": true,
+            "set1": 0.19888266779336142,
+            "set2": 0.25801962476818024
+          },
+          {
+            "point": "L:R=6",
+            "scorable": true,
+            "set1": 0.14879117013251952,
+            "set2": 0.1986746116049616
+          },
+          {
+            "point": "L:R=7",
+            "scorable": true,
+            "set1": 0.08876084263655816,
+            "set2": 0.10862553632948593
+          },
+          {
+            "point": "L:R=8",
+            "scorable": true,
+            "set1": 0.08126461056968634,
+            "set2": 0.10292828945116314
+          }
+        ],
+        "winner": "L:R=8",
+        "separated": true
+      },
+      "hit": {
+        "losses": [
+          {
+            "point": "S:theta=7",
+            "scorable": true,
+            "set1": 0.050978616386689136,
+            "set2": 0.07293517916454723
+          },
+          {
+            "point": "S:theta=8",
+            "scorable": true,
+            "set1": 0.04078147461883782,
+            "set2": 0.04151796319191529
+          },
+          {
+            "point": "S:theta=9",
+            "scorable": true,
+            "set1": 0.05436800833318075,
+            "set2": 0.08499335779893497
+          },
+          {
+            "point": "S:theta=10",
+            "scorable": true,
+            "set1": 0.11652348351269858,
+            "set2": 0.06842327057837949
+          },
+          {
+            "point": "S:theta=11",
+            "scorable": true,
+            "set1": 0.06407233319685182,
+            "set2": 0.08691250335429189
+          },
+          {
+            "point": "S:theta=12",
+            "scorable": true,
+            "set1": 0.04657586036390922,
+            "set2": 0.06809462346713484
+          },
+          {
+            "point": "S:theta=13",
+            "scorable": true,
+            "set1": 0.03748625480778054,
+            "set2": 0.07381242702000365
+          },
+          {
+            "point": "S:theta=14",
+            "scorable": true,
+            "set1": 0.06518972628104631,
+            "set2": 0.09450459387620357
+          },
+          {
+            "point": "S:theta=15",
+            "scorable": true,
+            "set1": 0.04995302403887611,
+            "set2": 0.06425112115763607
+          },
+          {
+            "point": "L:R=4",
+            "scorable": true,
+            "set1": 0.4703798718800225,
+            "set2": 0.4921992650385818
+          },
+          {
+            "point": "L:R=5",
+            "scorable": true,
+            "set1": 0.35029600549523987,
+            "set2": 0.38130738253949553
+          },
+          {
+            "point": "L:R=6",
+            "scorable": true,
+            "set1": 0.48351724316434636,
+            "set2": 0.32114981652461105
+          },
+          {
+            "point": "L:R=7",
+            "scorable": true,
+            "set1": 0.19318426737337632,
+            "set2": 0.2126659559359928
+          },
+          {
+            "point": "L:R=8",
+            "scorable": true,
+            "set1": 0.1983506889160137,
+            "set2": 0.39955316822223813
+          }
+        ],
+        "winner": "S:theta=13",
+        "separated": true
+      }
+    }
+  },
+  "faults": []
+}

@@ -12,10 +12,8 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { MatchEventEnvelope } from "@ff/contracts";
 import { DEFAULT_TUNABLES } from "@ff/engine";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { goldenGames } from "../src/pocket/corpus.js";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   FIT5A_DIRTY_REFUSAL,
   FIT5A_FORMAT,
@@ -36,14 +34,11 @@ import {
   comboIndex,
   emptyFitFold,
   estimateLosses,
-  fitBenchTunables,
-  fitFoldProblems,
   fitRecordDigest,
   fitRunOf,
   fitTargetUsed,
   fitWindowOf,
   fitWinnerOf,
-  foldFitGame,
   jointLoss,
   fitReplayCommandOf,
   fitReplayFileOf,
@@ -60,10 +55,8 @@ import {
   type SystemCounts,
 } from "../src/pocket/fit5a.js";
 import { fitTableLines, step5GateRefusal, step5GateState } from "../src/pocket/step5.js";
-import { CLEAN_BENCH_PARTS, cleanBenchTunablesS5 } from "../src/pocket/oneThreatBench.js";
-import { overlayDigestOf, POCKET_1_S5A_DIGEST, POCKET_1_S5A_FIT_DIGEST, POCKET_1_S5A_LEAVES, READ_SYSTEMS, readSystemDeltaLeaves, rulesTunables, type ReadSystem, type ReadSystemOffsets } from "../src/pocket/rules.js";
+import { POCKET_1_S5A_FIT_DIGEST, READ_SYSTEMS, type ReadSystem, type ReadSystemOffsets } from "../src/pocket/rules.js";
 import { STEP1_CALLER, type Step1Corpus, type Step1Env } from "../src/pocket/step1.js";
-import { playsOf, readDropback } from "../src/pocket/throwClass.js";
 
 const zeros = (): number[] => FIT_WINDOWS.map(() => 0);
 
@@ -106,86 +99,6 @@ describe("the windows (AM-9 fit.target)", () => {
     for (const s of READ_SYSTEMS) expect(DEFAULT_TUNABLES.qb.readSystem[s].budgetDeltaSeconds).toBe(FIT_TODAY[s]);
     const moved = { ...DEFAULT_TUNABLES, qb: { ...DEFAULT_TUNABLES.qb, readSystem: { ...DEFAULT_TUNABLES.qb.readSystem, CONCEPT: { ...DEFAULT_TUNABLES.qb.readSystem.CONCEPT, budgetDeltaSeconds: -0.75 } } } };
     expect(() => checkFitToday(moved as unknown as typeof DEFAULT_TUNABLES)).toThrow(/CONCEPT's delta is -0.75/);
-  });
-
-  it("the bench is E8's (every part, the floor among them) at the offsets, stamped pocket-1.s5a, the read-system deltas moved", () => {
-    const at0 = fitBenchTunables({ HALF_FIELD: 0, FULL_FIELD: 0, CONCEPT: 0 });
-    expect(overlayDigestOf(at0)).toBe(overlayDigestOf(cleanBenchTunablesS5({ on: CLEAN_BENCH_PARTS })));
-    expect(at0.engineRules?.name).toBe("pocket-1.s5a");
-    expect(at0.pocket.cleanPocket?.dropFloor).toBeDefined();
-    const moved = fitBenchTunables({ HALF_FIELD: 0.5, FULL_FIELD: -0.25, CONCEPT: 3 });
-    expect(moved.qb.readSystem.HALF_FIELD.budgetDeltaSeconds).toBe(0);
-    expect(moved.qb.readSystem.FULL_FIELD.budgetDeltaSeconds).toBe(0.75);
-    expect(moved.qb.readSystem.CONCEPT.budgetDeltaSeconds).toBe(2);
-    expect(overlayDigestOf(moved)).not.toBe(overlayDigestOf(at0));
-  });
-});
-
-describe("the fold on a real stream (the first golden flat game on E8's bench)", () => {
-  let events: readonly MatchEventEnvelope[] = [];
-  let fold: FitFold;
-  beforeAll(() => {
-    goldenGames("flat", (o) => (events = [...o.events]), { tunables: fitBenchTunables({ HALF_FIELD: 0, FULL_FIELD: 0, CONCEPT: 0 }), callerVersion: STEP1_CALLER, first: 1 });
-    fold = emptyFitFold();
-    foldFitGame(fold, events);
-  }, 120_000);
-
-  it("counts every aimed THROW once, under its PLAY_START's read system, and every dropback as a call", () => {
-    let dropbacks = 0;
-    let throws = 0;
-    const bySystem: Record<string, { calls: number; attempts: number }> = {};
-    for (const slice of playsOf(events)) {
-      const d = readDropback(slice);
-      if (d === undefined) continue;
-      dropbacks += 1;
-      const row = (bySystem[d.start.readSystem] ??= { calls: 0, attempts: 0 });
-      row.calls += 1;
-      if (d.throwTick !== undefined) {
-        throws += 1;
-        row.attempts += 1;
-      }
-    }
-    expect(dropbacks).toBeGreaterThan(10);
-    expect(throws).toBeGreaterThan(5);
-    let attempts = 0;
-    let calls = 0;
-    for (const s of READ_SYSTEMS) {
-      const f = fold.bySystem[s];
-      expect(f.counts.reduce((a, b) => a + b, 0)).toBe(f.attempts);
-      expect(f.calls).toBe(bySystem[s]?.calls ?? 0);
-      expect(f.attempts).toBe(bySystem[s]?.attempts ?? 0);
-      attempts += f.attempts;
-      calls += f.calls;
-    }
-    expect(attempts).toBe(throws);
-    expect(calls).toBe(dropbacks);
-    expect(fold.games).toHaveLength(1);
-    expect(fitFoldProblems(fold)).toEqual([]);
-  });
-
-  it("bins on THROW.releaseSeconds, or the THROW's tick where it carries none (a throw after an escape)", () => {
-    const want = zeros();
-    let onTick = 0;
-    let tick = 0;
-    for (const e of events) {
-      const ev = e.event as { type: string; payload: { tick?: number; releaseSeconds?: number } };
-      if (ev.type === "TICK") tick = ev.payload.tick!;
-      if (ev.type !== "THROW") continue;
-      const r = ev.payload.releaseSeconds;
-      if (r === undefined) onTick += 1;
-      want[fitWindowOf(r ?? tick)]! += 1;
-    }
-    const got = FIT_WINDOWS.map((_, i) => READ_SYSTEMS.reduce((a, s) => a + fold.bySystem[s].counts[i]!, 0));
-    expect(got).toEqual(want);
-    expect(READ_SYSTEMS.reduce((a, s) => a + fold.bySystem[s].binnedOnTick, 0)).toBe(onTick);
-    expect(onTick).toBeLessThan(READ_SYSTEMS.reduce((a, s) => a + fold.bySystem[s].attempts, 0));
-  });
-
-  it("names a throwaway and an unknown read system as build faults", () => {
-    const f = emptyFitFold();
-    f.throwaways = 2;
-    f.unknownSystem = 1;
-    expect(fitFoldProblems(f)).toEqual([expect.stringMatching(/2 throwaway\(s\) on the s5 bench/), expect.stringMatching(/1 dropback\(s\) with a read system other than/)]);
   });
 });
 
@@ -568,16 +481,6 @@ describe("the committed fit record (the fit commit, plan §9 item 7)", () => {
     expect(POCKET_1_S5A_FIT_DIGEST).toBe("fnv1a:2874e804");
     expect(r.bench.corpus).toEqual({ flatFirst: null, genThroughWeek: null });
     expect(r.replay).toEqual({ process: "fresh, no cache", offsets: replayOffsetsOf(r.winner), histogramsEqual: true });
-  });
-  it("its winner is the literal leaves of pocket-1.s5a (derived here), and pocket-1.s5a is recorded at POCKET_1_S5A_DIGEST", () => {
-    const r = readFitRecord(committed);
-    expect(r.winner.offsets).toEqual({ HALF_FIELD: 1.0, FULL_FIELD: -1.0, CONCEPT: -0.25 });
-    expect(r.winner.deltas).toEqual({ HALF_FIELD: 0.5, FULL_FIELD: 0, CONCEPT: -1.25 });
-    expect(r.winner.e9IsE8).toBe(false);
-    expect(POCKET_1_S5A_LEAVES).toEqual(readSystemDeltaLeaves(r.winner.offsets));
-    const s5a = rulesTunables("pocket-1.s5a");
-    for (const s of READ_SYSTEMS) expect(s5a.qb.readSystem[s].budgetDeltaSeconds, s).toBe(r.winner.deltas[s]);
-    expect(overlayDigestOf(s5a)).toBe(POCKET_1_S5A_DIGEST);
   });
   it("refuses a second fit now the record is committed (AM-9 fit.record, missAt5a)", () => {
     expect(() => runFit5a({ env: ENV, amendments: "fnv1a:3f9478eb", cacheParent: join(tmpdir(), "never"), corpus: CORPUS })).toThrow(FIT5A_RECORDED_REFUSAL);

@@ -22,7 +22,7 @@ import { applyTunablePatch } from "../src/tunables.js";
 import type { Tunables } from "../src/tunables.js";
 import { PASS_FIXTURES } from "./pocketTunables.js";
 import { withPicture } from "./snapFixtures.js";
-import { S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, onCleanBench } from "./step5Fixtures.js";
+import { S5L_TUNABLES, S5_TUNABLES, onCleanBench } from "./step5Fixtures.js";
 import { outsParts, playS6, withOuts } from "./step6Fixtures.js";
 
 const RULE = outsParts({ noLateHorizonSack: true });
@@ -42,9 +42,8 @@ const counted = (t: Tunables, seconds: number): Tunables =>
 /** The s5a shapes, each at today's count and two longer ones, with the picture each needs. */
 const BENCHES: readonly { readonly name: string; readonly base: Tunables; readonly picture: boolean }[] = [
   { name: "s5a", base: S5_TUNABLES, picture: true },
-  { name: "s5a shape S", base: S5S_TUNABLES, picture: false },
   { name: "s5a shape L", base: S5L_TUNABLES, picture: false },
-  { name: "s5a shape S, clean bench", base: onCleanBench(S5S_TUNABLES), picture: false },
+  { name: "s5a shape L, clean bench", base: onCleanBench(S5L_TUNABLES), picture: false },
 ].flatMap((b) => [2.5, 3.5, 4.5].map((s) => ({ ...b, name: `${b.name}, count ${s}`, base: counted(b.base, s) })));
 
 function each(fn: (name: string, base: Tunables, seed: string, play: (tunables: Tunables, outs: boolean) => readonly MatchEventEnvelope[]) => void): void {

@@ -21,6 +21,9 @@
  * stream carries no step-3 fact, M2 STREAM, `foldM6Game` with its cross-check and `foldM2Game` on
  * TODAY, as the step-3 and later harnesses leave the replays out (`playStep3Arm`'s `m2 = !s3`).
  *
+ * The arms on the sudden clock are not re-played (ADR-089 M.12): their rows of `BEFORE_S6`, and the
+ * sets' table digests over every arm, stay as records.
+ *
  * `BEFORE_S6` holds the same folds by the old readers: this module and the four test files, copied
  * unchanged into a pristine copy of the package at b975ec7 (the readers as step 5a and engine-3 left
  * them, before any was taught step 6), run there, their printed digests pinned below. Every function
@@ -52,6 +55,7 @@ import { emptyS5Fold, foldS5Game } from "../src/pocket/s5Stream.js";
 import { POCKET_1_S5A_PINS } from "../src/pocket/s5Pins.js";
 import { STEP1_CALLER } from "../src/pocket/step1.js";
 import { desperationPocketOf, dropbacksOf, releaseTickOf, throwClassOf, throwClassOfS5 } from "../src/pocket/throwClass.js";
+import { playsOnBlockClock } from "./blockClockTrees.js";
 
 export const ON = process.env["FF_POCKET_ON"] === "1";
 export const FIRST: 10 | 50 = ON ? 50 : 10;
@@ -344,41 +348,23 @@ export const BEFORE_S6: Readonly<Partial<Record<10 | 50, { readonly sets: Partia
 
 /** Re-fold every arm of `sets` on both leagues and hold each digest to the old readers'. */
 export function refoldSets(sets: readonly PinSetS6[], it: (name: string, fn: () => void, timeout: number) => void): void {
-  const now: TableS6 = {};
   for (const set of sets) {
-    for (const id of PIN_SETS_S6[set]) {
+    for (const id of PIN_SETS_S6[set].filter(playsOnBlockClock)) {
       it(
         `${set} ${id}: every fold's JSON equals the old readers' (first ${String(FIRST)} a league)`,
         () => {
-          const row: Record<GoldenLeague, string> = { flat: "", gen: "" };
           for (const league of GOLDEN_LEAGUES) {
             const folds = foldsOfS6(id, league);
             const text = JSON.stringify(folds);
             for (const key of S6_ONLY_KEYS) expect(text, `${league}: a step-6 key (${key}) on an s1 to s5a stream`).not.toContain(`"${key}"`);
             const digest = stableDigest(folds);
-            row[league] = digest;
             process.stdout.write(`pocketRefoldS6 ${set} ${id} ${league}: ${String(FIRST)} games, folds ${digest}\n`);
             const before = BEFORE_S6[FIRST]?.table[set]?.[id]?.[league];
             if (before !== undefined) expect(digest, `${set} ${id} ${league}: the old readers gave ${before}`).toBe(before);
           }
-          (now[set] ??= {})[id] = row;
         },
         1_800_000,
       );
     }
-    it(
-      `${set}: the set's table digest equals the old readers'`,
-      () => {
-        const table = now[set];
-        expect(table, `${set}: every arm of the set ran`).toBeDefined();
-        expect(Object.keys(table ?? {}).sort()).toEqual([...PIN_SETS_S6[set]].sort());
-        const digest = stableDigest(table);
-        process.stdout.write(`pocketRefoldS6 ${set}: table ${digest}\n`);
-        const before = BEFORE_S6[FIRST]?.sets[set];
-        if (before !== undefined) expect(digest).toBe(before);
-        else process.stdout.write(`pocketRefoldS6 ${set}: no BEFORE for ${String(FIRST)} games: digests printed, not compared\n`);
-      },
-      60_000,
-    );
   }
 }

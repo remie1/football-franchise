@@ -71,7 +71,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { stableDigest } from "../src/harness/digest.js";
-import { armById, isAnyArmId, OTHER_PICTURE, STEP2_ARM_DEFS, STEP2_ARM_IDS, STEP7_ARM_DEFS, STEP7_SECOND_GRADING_BASES, step5ArmDef, type ArmId } from "../src/pocket/arms.js";
+import { armDefById, isAnyArmId, OTHER_PICTURE, STEP2_ARM_DEFS, STEP2_ARM_IDS, STEP7_ARM_DEFS, STEP7_SECOND_GRADING_BASES, step5ArmDef, type ArmId } from "../src/pocket/arms.js";
 import { FILED_PATH } from "../src/pocket/bands.js";
 import { loadFiled, STEP0_FILED_DIGEST, type FiledFile } from "../src/pocket/filed.js";
 import {
@@ -83,6 +83,7 @@ import {
   amendmentsAtStep,
   amendmentsDigest,
   amendmentsDigestAtStep,
+  amendmentsThrough,
   amendedRuleText,
   amendmentsProblems,
   AmendmentsValidationError,
@@ -115,13 +116,24 @@ import { STEP7_AMENDMENTS_PIN, STEP7_FIRST_HALF_ANSWERS, STEP7_SECOND_HALF_ANSWE
 import { S7_FL3_FILED } from "../src/pocket/s7Grade.js";
 import { BOX_RATING_OF, FEEL_PARTS, feelBlockOf, RECOMMENDED_FEEL_OPTIONS, type FeelOptions } from "../src/pocket/rules.js";
 import { OUTS_PARTS, outsBlockOf, POCKET_1_S6_OUTS, RECOMMENDED_OUTS_OPTIONS, step6Bundle, type OutsOptions } from "../src/pocket/rules.js";
+import { L6_CLOCK } from "./blockClockTrees.js";
 
 const PKG = join(import.meta.dirname, "..");
 const PATH = join(PKG, AMENDMENTS_PATH);
 const filing = (): FiledFile => loadFiled(join(PKG, FILED_PATH));
 
-/** The committed file's digest: AM-1 as filed (commit b65ab25, shown to the owner at 200b18b), then AM-2 (G.8), AM-3 (G.9), AM-4 (G.10), AM-5 (G.11), AM-6 (H.8), AM-7 (H.9), AM-8 (I.10), AM-9 (I.11), AM-10 (I.12), AM-11 (J.9), AM-12 (J.10), AM-13 (J.11), AM-14 (K.10), AM-15 (K.11), AM-16 (K.12), AM-17 (K.13), AM-18 (K.14), AM-19 (K.15), AM-20 (K.16) and AM-21 (K.17). */
-const PINNED_DIGEST = "fnv1a:a5112c3f";
+/** The committed file's digest: AM-1 as filed (commit b65ab25, shown to the owner at 200b18b), then AM-2 (G.8), AM-3 (G.9), AM-4 (G.10), AM-5 (G.11), AM-6 (H.8), AM-7 (H.9), AM-8 (I.10), AM-9 (I.11), AM-10 (I.12), AM-11 (J.9), AM-12 (J.10), AM-13 (J.11), AM-14 (K.10), AM-15 (K.11), AM-16 (K.12), AM-17 (K.13), AM-18 (K.14), AM-19 (K.15), AM-20 (K.16), AM-21 (K.17) AM-22 (L.9), AM-23 (M.5 to M.8), AM-24 (M.10), AM-25 (M.12) and AM-26 (M.13). */
+const PINNED_DIGEST = "fnv1a:d717bedb";
+/** The file's digest through AM-25: what the faulted run of the second grading was stamped with (M.13), before AM-26. */
+const THROUGH_AM25_DIGEST = "fnv1a:16147f9c";
+/** The file's digest through AM-24: the tune round's own view and stamp (`TUNE_AMENDMENTS_PIN`), which AM-25 (the second grading at T6) leaves readable by cutting after AM-24. */
+const THROUGH_AM24_DIGEST = "fnv1a:c671c14b";
+/** The file's digest through AM-23: the distance pass's own view and stamp (`DISTANCE_AMENDMENTS_PIN`), which AM-24 (the tune round) leaves readable by cutting after AM-23. */
+const THROUGH_AM23_DIGEST = "fnv1a:53a43313";
+/** The file's digest through AM-22: 5b's view as the first pass read it (its record's stamp), which AM-23 (the distance build's re-play, filed before the distance pass) moved. */
+const THROUGH_AM22_DIGEST = "fnv1a:36801a39";
+/** The file's digest through AM-21: step 7's view, which AM-22 (filed before 5b, the relocated 5b's build and gate) leaves where it was. */
+const THROUGH_AM21_DIGEST = "fnv1a:a5112c3f";
 /** The file's digest with AM-19 the last entry (AM-1 to AM-19), as FL2 filed it and as it stood before AM-20 and AM-21 were filed (FL3). */
 const BEFORE_AM20_DIGEST = "fnv1a:b20024b5";
 /** The file's digest with AM-17 the last entry (AM-1 to AM-17), as FL1 filed it and as it stood before AM-18 and AM-19 were filed (FL2). */
@@ -147,6 +159,11 @@ const UP_TO_AM14 = [...UP_TO_AM13, "AM-14"];
 const UP_TO_AM17 = [...UP_TO_AM14, "AM-15", "AM-16", "AM-17"];
 const UP_TO_AM19 = [...UP_TO_AM17, "AM-18", "AM-19"];
 const UP_TO_AM21 = [...UP_TO_AM19, "AM-20", "AM-21"];
+const UP_TO_AM22 = [...UP_TO_AM21, "AM-22"];
+const UP_TO_AM23 = [...UP_TO_AM22, "AM-23"];
+const UP_TO_AM24 = [...UP_TO_AM23, "AM-24"];
+const UP_TO_AM25 = [...UP_TO_AM24, "AM-25"];
+const UP_TO_AM26 = [...UP_TO_AM25, "AM-26"];
 /** The file's view at step 2 (AM-1 alone): the whole file's digest when step 2's arms ran, which every step-2 record stamps. */
 const STEP2_VIEW_DIGEST = "fnv1a:d5f9de6d";
 const APPEND_ONLY = "ADR-089: an amendment is append-only; file a new named entry";
@@ -174,6 +191,11 @@ const ENTRY_PINS: Readonly<Record<string, string>> = {
   "AM-19": "fnv1a:31b0669b",
   "AM-20": "fnv1a:cd0b3b0d",
   "AM-21": "fnv1a:b4f9efd3",
+  "AM-22": "fnv1a:1e961ddb",
+  "AM-23": "fnv1a:3a0f0eff",
+  "AM-24": "fnv1a:1a54b167",
+  "AM-25": "fnv1a:7521a17e",
+  "AM-26": "fnv1a:e501d356",
 };
 
 const committed = (): AmendmentsFile => loadAmendments(PATH, filing());
@@ -188,7 +210,7 @@ describe("ADR-089: the committed amendments file", () => {
   it("is the pinned file (AMENDMENTS_DIGEST): append-only, extended only by a named entry", () => {
     expect(amendmentsDigest(committed()), APPEND_ONLY).toBe(PINNED_DIGEST);
     expect(AMENDMENTS_DIGEST, "the harness reads the same pin from the source").toBe(PINNED_DIGEST);
-    expect(openAmendments(PATH, filing()).entries.map((e) => e.id)).toEqual(UP_TO_AM21);
+    expect(openAmendments(PATH, filing()).entries.map((e) => e.id)).toEqual(UP_TO_AM26);
   });
 
   it("keeps one pin per filed entry: editing a filed entry fails, appending one adds a pin", () => {
@@ -315,7 +337,7 @@ describe("AM-3: the guard at step 3 (ADR-089 Appendix G, G.9; step-3 plan §4.2)
     const g = guardFor(committed(), "3");
     expect(g.entry.id).toBe("AM-3");
     expect(g.bases).toEqual({ C1: "B3", C2: "B6", C11: "B3" });
-    for (const [id, base] of Object.entries(g.bases)) expect(armById(id as ArmId).base, id).toBe(base);
+    for (const [id, base] of Object.entries(g.bases)) expect(armDefById(id as ArmId).base, id).toBe(base);
     expect({ zLeague: g.rule.zLeague, zClass: g.rule.zClass, zSetSE0: g.rule.zSetSE0 }).toEqual(AM1_LINES);
     expect(g.rule.cumulative).toEqual({ design: "A0", pricing: "A14", graded: false });
     expect(guardFor(committed(), "2").entry.id).toBe("AM-1");
@@ -483,9 +505,11 @@ describe("a step's view of the file (step-3 plan §4.3, critique 2 B2)", () => {
     expect(amendmentsAtStep(file, "6").entries.map((e) => e.id)).toEqual(UP_TO_AM14);
     expect(amendmentsDigestAtStep(file, "6")).toBe(BEFORE_AM15_DIGEST);
     expect(STEP6_AMENDMENTS_PIN).toBe(BEFORE_AM15_DIGEST);
-    // From 7 on in the played order (7, 5b, 8a, ...), every view holds every entry filed so far: 5b's too, which plays after step 7.
-    for (const step of ADR_089_PLAYED_ORDER.slice(playedIndexOf("7"))) {
-      expect(amendmentsAtStep(file, step).entries.map((e) => e.id), step).toEqual(UP_TO_AM21);
+    // Step 7's view is AM-1 to AM-21 (AM-22 is filed before 5b); from 5b on in the played order (5b, 8a, ...) every view holds every entry filed so far.
+    expect(amendmentsAtStep(file, "7").entries.map((e) => e.id)).toEqual(UP_TO_AM21);
+    expect(amendmentsDigestAtStep(file, "7")).toBe(THROUGH_AM21_DIGEST);
+    for (const step of ADR_089_PLAYED_ORDER.slice(playedIndexOf("5b"))) {
+      expect(amendmentsAtStep(file, step).entries.map((e) => e.id), step).toEqual(UP_TO_AM26);
       expect(amendmentsDigestAtStep(file, step), step).toBe(PINNED_DIGEST);
     }
     expect(STEP5B_AMENDMENTS_PIN).toBe(PINNED_DIGEST);
@@ -507,8 +531,8 @@ describe("a step's view of the file (step-3 plan §4.3, critique 2 B2)", () => {
     expect(() => openAmendmentsAtStep(PATH, filing(), "5a", AMENDMENTS_DIGEST)).toThrow(/read at step 5a .*digests to fnv1a:3f9478eb, not the pin/);
     expect(openAmendmentsAtStep(PATH, filing(), "6", STEP6_AMENDMENTS_PIN!).entries.map((e) => e.id)).toEqual(UP_TO_AM14);
     expect(() => openAmendmentsAtStep(PATH, filing(), "6", AMENDMENTS_DIGEST)).toThrow(/read at step 6 .*digests to fnv1a:81f0dee9, not the pin/);
-    expect(openAmendmentsAtStep(PATH, filing(), "7", AMENDMENTS_DIGEST).entries.map((e) => e.id)).toEqual(UP_TO_AM21);
-    expect(openAmendmentsAtStep(PATH, filing(), "5b", AMENDMENTS_DIGEST).entries.map((e) => e.id)).toEqual(UP_TO_AM21);
+    expect(openAmendmentsAtStep(PATH, filing(), "7", THROUGH_AM21_DIGEST).entries.map((e) => e.id)).toEqual(UP_TO_AM21);
+    expect(openAmendmentsAtStep(PATH, filing(), "5b", AMENDMENTS_DIGEST).entries.map((e) => e.id)).toEqual(UP_TO_AM26);
     expect(() => openAmendmentsAtStep(PATH, filing(), "4", AMENDMENTS_DIGEST)).toThrow(/read at step 4 .*digests to fnv1a:e0c05cf0, not the pin/);
     expect(openAmendmentsAtStep(PATH, filing(), "3", STEP3_AMENDMENTS_DIGEST).entries.map((e) => e.id)).toEqual(UP_TO_AM5);
     expect(() => openAmendmentsAtStep(PATH, filing(), "3", AMENDMENTS_DIGEST)).toThrow(/read at step 3 .*digests to fnv1a:517bb9fe, not the pin/);
@@ -1090,7 +1114,8 @@ describe("ADR-089 step 6 (K0): every lookup of a step's place reads the played o
     const ids = (step: (typeof ADR_089_STEP_IDS)[number]): readonly string[] => amendmentsAtStep(j, step).entries.map((e) => e.id);
     expect(ids("5a")).toEqual(UP_TO_AM10);
     expect(ids("6")).toEqual(UP_TO_AM14);
-    for (const step of ["7", "5b", "8a", "8b", "9", "10", "11"] as const) expect(ids(step), step).toEqual(UP_TO_AM21);
+    expect(ids("7")).toEqual(UP_TO_AM21);
+    for (const step of ["5b", "8a", "8b", "9", "10", "11"] as const) expect(ids(step), step).toEqual(UP_TO_AM26);
     expect(entryOf(j, "AM-11").steps).toContain("5b");
     // The same entry is refused where it reads at a step played before the one it is filed before.
     const early = copy();
@@ -1430,7 +1455,7 @@ describe("AM-13: step 6's readings with the owner's three answers (ADR-089 Appen
     const answers = am13Of().ownersWord["answers"] as OutsOptions;
     expect(RECOMMENDED_OUTS_OPTIONS).toEqual(answers);
     expect(outsBlockOf(OUTS_PARTS)).toEqual(outsBlockOf(OUTS_PARTS, answers));
-    for (const outs of [POCKET_1_S6_OUTS, step6Bundle().pocket.outs!]) {
+    for (const outs of [POCKET_1_S6_OUTS, step6Bundle(undefined, L6_CLOCK).pocket.outs!]) {
       expect(outs.escapeCap?.whenSpent, "pocket.outs.escapeCap.whenSpent").toBe(answers.spentChecklist);
       expect(outs.scrambleStart, "pocket.outs.scrambleStart").toBe(answers.scrambleStart);
       expect(outs.caughtSeen, "pocket.outs.caughtSeen").toBe(answers.seen);
@@ -1519,11 +1544,11 @@ describe("AM-14: step 6's mirror check, a paired noise rule (M5-P), filed before
   const am14 = (): ReturnType<typeof entryOf> => entryOf(committed(), "AM-14");
   const rule = (): Am14Rule => am14().rule as unknown as Am14Rule;
 
-  it("is the 14th entry, pinned by its own digest, and validates; every entry after it is filed before step 7", () => {
+  it("is the 14th entry, pinned by its own digest, and validates; every entry after it is filed before step 7, but AM-22, filed before 5b", () => {
     const j = committed();
     expect(j.entries[AM14_AT]!.id).toBe("AM-14");
     expect(j.entries.slice(0, AM14_AT + 1).map((e) => e.id)).toEqual(UP_TO_AM14);
-    for (const e of j.entries.slice(AM14_AT + 1)) expect(e.filedBeforeStep, e.id).toBe("7");
+    for (const e of j.entries.slice(AM14_AT + 1)) expect(e.filedBeforeStep, e.id).toBe(e.id === "AM-22" || e.id === "AM-23" || e.id === "AM-24" || e.id === "AM-25" || e.id === "AM-26" ? "5b" : "7");
     expect(stableDigest(am14())).toBe("fnv1a:bddc377a");
     expect(amendmentsProblems(copy(), filing())).toEqual([]);
   });
@@ -1722,7 +1747,7 @@ describe("AM-14: step 6's mirror check, a paired noise rule (M5-P), filed before
     // The note ended the file until FL1, at line 4,795; it ends as it did, with K.11 after it.
     expect(appended.endsWith("and questions 5 and 6 of the 2026-11-26 addendum.\n")).toBe(true);
     expect(adr.split("\n")[4794]).toBe(appended.trim());
-    // Step 7's records, each once and in order; Appendix L, step 7's own record, is the only section after Appendix K and follows K.17's last line, which is line 4,892 (K.13's until FL2, K.15's until FL3, K.17's until Appendix L).
+    // Step 7's records, each once and in order; Appendix L, step 7's own record, is the first section after Appendix K and follows K.17's last line, which is line 4,892 (K.13's until FL2, K.15's until FL3, K.17's until Appendix L).
     let at = k11At;
     for (const h of STEP7_RECORD_HEADINGS) {
       expect(adr.split(`\n${h}\n`).length, h).toBe(2);
@@ -1732,7 +1757,12 @@ describe("AM-14: step 6's mirror check, a paired noise rule (M5-P), filed before
     const k17Last = "AM-21 holds the owner's typed yes for the second half and two answers; the guess on the tick and the rest are shown.";
     const lAt = adr.indexOf("\n## ", kAt + 1);
     expect(adr.slice(lAt)).toMatch(/^\n## Appendix L: the step-7 record\n/);
-    expect(adr.indexOf("\n## ", lAt + 1)).toBe(-1);
+    // After Appendix L the only section allowed is Appendix M (the step-5b record), once, and nothing after it.
+    const mHeading = "\n## Appendix M: the step-5b record\n";
+    const mAt = adr.indexOf("\n## ", lAt + 1);
+    expect(adr.slice(mAt)).toMatch(/^\n## Appendix M: the step-5b record\n/);
+    expect(adr.split(mHeading)).toHaveLength(2);
+    expect(adr.indexOf("\n## ", mAt + 1)).toBe(-1);
     expect(adr.split(`\n${k17Last}\n\n## Appendix L: the step-7 record\n`)).toHaveLength(2);
     expect(adr.split(k17Last)).toHaveLength(2);
     expect(adr.split("\n")[4891]).toBe(k17Last);
@@ -1948,10 +1978,11 @@ describe("AM-15 to AM-17: step 7's first filing (ADR-089 Appendix K, K.11 to K.1
     expect(amendmentsDigestAtStep(file, "5a")).toBe(STEP5A_VIEW_DIGEST);
     expect(amendmentsDigestAtStep(file, "6")).toBe(BEFORE_AM15_DIGEST);
     for (const step of ["0", "1", "2", "3", "4", "5a", "6"] as const) for (const id of ["AM-15", "AM-16", "AM-17"]) expect(amendmentsAtStep(file, step).entries.map((x) => x.id), `${step} ${id}`).not.toContain(id);
-    for (const step of ["7", "5b", "8a", "8b", "9", "10", "11"] as const) expect(amendmentsDigestAtStep(file, step), step).toBe(PINNED_DIGEST);
+    expect(amendmentsDigestAtStep(file, "7")).toBe(THROUGH_AM21_DIGEST);
+    for (const step of ["5b", "8a", "8b", "9", "10", "11"] as const) expect(amendmentsDigestAtStep(file, step), step).toBe(PINNED_DIGEST);
     expect([AMENDMENTS_DIGEST, STEP5B_AMENDMENTS_PIN]).toEqual([PINNED_DIGEST, PINNED_DIGEST]);
     expect(STEP6_AMENDMENTS_PIN).toBe(BEFORE_AM15_DIGEST);
-    expect(STEP7_AMENDMENTS_PIN).toBe(PINNED_DIGEST);
+    expect(STEP7_AMENDMENTS_PIN).toBe(THROUGH_AM21_DIGEST);
   });
 
   it("is recorded in K.11 to K.13, appended after the owner's answers note: the entries' digests, the file's move (as FL1 filed it), the owner's typed yes and taps with their times, and K0's commit; no bracketed field is left", () => {
@@ -1986,7 +2017,7 @@ describe("AM-18 and AM-19: the relocated 5b's readings and its guard (ADR-089 Ap
   it("appends AM-18 and AM-19 after AM-17, each pinned by the digest the planning measured on filing.md's texts; with AM-15's ten values put back, the file digests as the planning measured it", () => {
     const j = committed();
     expect(j.entries.slice(AM18_AT, AM18_AT + 2).map((e) => e.id)).toEqual(["AM-18", "AM-19"]);
-    expect(j.entries.map((e) => e.id)).toEqual(UP_TO_AM21);
+    expect(j.entries.map((e) => e.id)).toEqual(UP_TO_AM26);
     for (const id of ["AM-18", "AM-19"]) expect(stableDigest(entryOf(j, id)), id).toBe(ENTRY_PINS[id]);
     // filing.md §9.1: neither entry carries a value that waits, so each is its filing's text as measured.
     expect([ENTRY_PINS["AM-18"], ENTRY_PINS["AM-19"]]).toEqual(["fnv1a:6bbc01eb", "fnv1a:31b0669b"]);
@@ -2090,13 +2121,15 @@ describe("AM-18 and AM-19: the relocated 5b's readings and its guard (ADR-089 Ap
     expect(amendmentsDigestAtStep(file, "5a")).toBe(STEP5A_VIEW_DIGEST);
     expect(amendmentsDigestAtStep(file, "6")).toBe(BEFORE_AM15_DIGEST);
     for (const step of ["0", "1", "2", "3", "4", "5a", "6"] as const) for (const id of ["AM-18", "AM-19"]) expect(amendmentsAtStep(file, step).entries.map((x) => x.id), `${step} ${id}`).not.toContain(id);
-    for (const step of ["7", "5b", "8a", "8b", "9", "10", "11"] as const) {
-      expect(amendmentsAtStep(file, step).entries.map((x) => x.id), step).toEqual(UP_TO_AM21);
+    expect(amendmentsAtStep(file, "7").entries.map((x) => x.id)).toEqual(UP_TO_AM21);
+    expect(amendmentsDigestAtStep(file, "7")).toBe(THROUGH_AM21_DIGEST);
+    for (const step of ["5b", "8a", "8b", "9", "10", "11"] as const) {
+      expect(amendmentsAtStep(file, step).entries.map((x) => x.id), step).toEqual(UP_TO_AM26);
       expect(amendmentsDigestAtStep(file, step), step).toBe(PINNED_DIGEST);
     }
     expect([AMENDMENTS_DIGEST, STEP5B_AMENDMENTS_PIN, RESELECT_VIEW_PIN]).toEqual([PINNED_DIGEST, PINNED_DIGEST, PINNED_DIGEST]);
     expect(STEP6_AMENDMENTS_PIN).toBe(BEFORE_AM15_DIGEST);
-    expect(STEP7_AMENDMENTS_PIN).toBe(PINNED_DIGEST);
+    expect(STEP7_AMENDMENTS_PIN).toBe(THROUGH_AM21_DIGEST);
   });
 
   it("is recorded in K.14 and K.15, appended after K.13: the entries' digests, the file's move from FL1's digest, the first half's engine commits and K2's count fold, the time both chances were shown, and the 5b preflight's commit; no bracketed field is left", () => {
@@ -2159,8 +2192,8 @@ describe("AM-20 and AM-21: step 7's readings, the first half and the second (ADR
 
   it("appends AM-20 and AM-21 after AM-19; put back as filing.md writes them, each digests as the planning measured, and with AM-15's ten values put back too the file digests as the planning measured it", () => {
     const j = committed();
-    expect(j.entries.slice(AM20_AT).map((e) => e.id)).toEqual(["AM-20", "AM-21"]);
-    expect(j.entries.map((e) => e.id)).toEqual(UP_TO_AM21);
+    expect(j.entries.slice(AM20_AT).map((e) => e.id)).toEqual(["AM-20", "AM-21", "AM-22", "AM-23", "AM-24", "AM-25", "AM-26"]);
+    expect(j.entries.map((e) => e.id)).toEqual(UP_TO_AM26);
     for (const id of ["AM-20", "AM-21"]) expect(stableDigest(entryOf(j, id)), id).toBe(ENTRY_PINS[id]);
     const u20 = asFilingWrites(am("AM-20"), "AM-20");
     const u21 = asFilingWrites(am("AM-21"), "AM-21");
@@ -2223,7 +2256,8 @@ describe("AM-20 and AM-21: step 7's readings, the first half and the second (ADR
   it("sets STEP7_AMENDMENTS_PIN to step 7's view, the whole file; step 6's view stays where it was", () => {
     const file = committed();
     expect(STEP7_AMENDMENTS_PIN).toBe(amendmentsDigestAtStep(file, "7"));
-    expect(STEP7_AMENDMENTS_PIN).toBe(PINNED_DIGEST);
+    expect(STEP7_AMENDMENTS_PIN).toBe(THROUGH_AM21_DIGEST);
+    expect(amendmentsDigest({ ...file, entries: file.entries.slice(0, AM20_AT + 2) })).toBe(THROUGH_AM21_DIGEST);
     expect([AMENDMENTS_DIGEST, STEP5B_AMENDMENTS_PIN, RESELECT_VIEW_PIN]).toEqual([PINNED_DIGEST, PINNED_DIGEST, PINNED_DIGEST]);
     expect(amendmentsDigestAtStep(file, "6")).toBe(BEFORE_AM15_DIGEST);
     for (const step of ["0", "1", "2", "3", "4", "5a", "6"] as const) for (const id of ["AM-20", "AM-21"]) expect(amendmentsAtStep(file, step).entries.map((x) => x.id), `${step} ${id}`).not.toContain(id);
@@ -2233,7 +2267,7 @@ describe("AM-20 and AM-21: step 7's readings, the first half and the second (ADR
     const adr = adrText();
     const starts = STEP7_RECORD_HEADINGS.map((h) => adr.indexOf(`\n${h}\n`));
     const [, , , , , k16, k17] = starts.map((s, i) => adr.slice(s, starts[i + 1] ?? adr.indexOf("\n## Appendix L: the step-7 record\n")));
-    expect(k16).toContain(`(its own digest \`${ENTRY_PINS["AM-20"]!}\` on the filled text; with AM-21 the file's digest moves from \`${BEFORE_AM20_DIGEST}\` to \`${PINNED_DIGEST}\`, the new \`AMENDMENTS_DIGEST\` and \`STEP7_AMENDMENTS_PIN\`, with 5b's view and \`RESELECT_VIEW_PIN\`; step 6's view stays \`${BEFORE_AM15_DIGEST}\`)`);
+    expect(k16).toContain(`(its own digest \`${ENTRY_PINS["AM-20"]!}\` on the filled text; with AM-21 the file's digest moves from \`${BEFORE_AM20_DIGEST}\` to \`${THROUGH_AM21_DIGEST}\`, the new \`AMENDMENTS_DIGEST\` and \`STEP7_AMENDMENTS_PIN\`, with 5b's view and \`RESELECT_VIEW_PIN\`; step 6's view stays \`${BEFORE_AM15_DIGEST}\`)`);
     expect(k16).toContain("(\"Yes, make contracts edits P13, P14, P15 and P21\", at 2026-12-01 18:58:15Z)");
     expect(k16).toContain("(contracts commit `3dfccc1`) and the lift (`aeea75e` in the engine and `38caac5` in calibration)");
     expect(k16).toContain("the look target 50 and J10's one-roll target 37");
@@ -2265,5 +2299,155 @@ describe("AM-20 and AM-21: step 7's readings, the first half and the second (ADR
     expect(adr93[1059]!.endsWith("ADR-089's record of this is its Appendix K, K.17.")).toBe(true);
     expect(adr93[1059]).not.toMatch(/\[[^\]\n]*\]/);
     expect(adr93[1060]).toBe("");
+  });
+});
+
+describe("AM-22: the relocated 5b's build, readings and gate, filed before 5b (ADR-089 Appendix L, L.9)", () => {
+  const am22 = (): ReturnType<typeof entryOf> => entryOf(committed(), "AM-22");
+  const rule = (): Record<string, any> => am22().rule as Record<string, any>;
+
+  it("is the 22nd entry, pinned by its own digest, filed before 5b, read at 5b alone, supersedes nothing, and validates", () => {
+    const j = committed();
+    expect(j.entries[21]!.id).toBe("AM-22");
+    expect(stableDigest(am22())).toBe(ENTRY_PINS["AM-22"]);
+    expect(am22().filedBeforeStep).toBe("5b");
+    expect(am22().steps).toEqual(["5b"]);
+    expect(am22().supersedes).toEqual([]);
+    expect(am22().record).toBe("ADR-089 Appendix L, L.9");
+    expect(amendmentsProblems(copy(), filing())).toEqual([]);
+    expect(JSON.stringify(j)).not.toContain("TO FILL");
+  });
+
+  it("moves the whole file and 5b's view, and leaves step 7's view, and every view before it, where it was", () => {
+    const file = committed();
+    expect(amendmentsDigestAtStep(file, "7")).toBe(THROUGH_AM21_DIGEST);
+    expect(amendmentsAtStep(file, "7").entries.map((e) => e.id)).not.toContain("AM-22");
+    expect(amendmentsDigestAtStep(file, "5b")).toBe(PINNED_DIGEST);
+    expect(STEP7_AMENDMENTS_PIN).toBe(THROUGH_AM21_DIGEST);
+    expect(STEP5B_AMENDMENTS_PIN).toBe(PINNED_DIGEST);
+    expect(RESELECT_VIEW_PIN).toBe(PINNED_DIGEST);
+  });
+
+  it("holds the owner's tap of 2026-12-18 02:58:57Z, the gate's reading by that time, and step 7's four misses word for word from its final record", () => {
+    expect(am22().ownersWord).toMatchObject({ ts: "2026-12-18T02:58:57Z", words: "Accept, start 5b" });
+    expect(rule()["gate"]["5b"]["answeredAt"]).toBe((am22().ownersWord as { ts: string }).ts);
+    const s7 = JSON.parse(readFileSync(join(PKG, "reports/adr-089-step7.json"), "utf8")) as { outcome: { misses: string[] } };
+    expect(s7.outcome.misses).toHaveLength(4);
+    for (const m of s7.outcome.misses) expect(rule()["knownMisses"], m).toContain(m);
+    expect(rule()["s5aMiss"]).toBe("s5a.cleanScramble: flat 12.96, gen 6.89 against 2 to 6");
+    expect(rule()["knownMisses"]).toContain(rule()["s5aMiss"]);
+  });
+
+  it("files O2 to O9 as CHOSEN, Q1 as the owner's second ruling with the first ruling and its measurement kept as history, and Q2 as one look target", () => {
+    const r = rule()["readings"];
+    for (const o of ["O2", "O3", "O4", "O5", "O6", "O7", "O8", "O9"]) expect(r[o]["status"], o).toBe("CHOSEN");
+    expect(r["Q1"]["status"]).toBe("OWNER RULING");
+    expect(r["Q1"]["ts"]).toBe("2026-12-18T12:40:33Z");
+    expect(r["Q1"]["reading"]).toContain("Look for him like anyone else");
+    expect(r["Q1"]["reading"]).toContain("NO early registration");
+    expect(r["Q1"]["reading"]).toContain("noLook.PUSH");
+    expect(r["Q1"]["reading"]).toContain("shape S only");
+    // The first ruling and its measurement stay in the entry as history.
+    for (const h of ["2026-12-18T03:21:59Z", "first BLOCKER_BEATEN report", "a fifth", "second BEATEN report in a row", "92.7%", "96.3%", "98.9%", "99.3%", "99.7%", "91.4% to 100%", "89.4% to 100%"]) expect(r["Q1"]["reading"], h).toContain(h);
+    for (const h of ["alarms come to nothing", "alarm shares", "gen N10 84%, N11 92%, N12 98%, N13 98%, N14 99%", "flat 92% to 100%"]) expect(r["Q1"]["reading"], h).toContain(h);
+    // The cards' words, exactly as the owner saw them (the thread's record), in the order tapped.
+    const ow = am22().ownersWord as unknown as { ts: string; words: string; question: { words: string; option: string }; alsoTapped: { ts: string; words: string; question: { words: string; option: string } }[] };
+    expect(ow.question).toEqual({
+      words: "Accept step 7's four misses and start the next pocket step (5b)?",
+      option: "Step 7's misses go on the record as known, and I start 5b, which picks the line's block timing on the new build. The QB judgment and vision cone are written up meanwhile and built right after.",
+    });
+    expect(ow.alsoTapped).toEqual([
+      {
+        ts: "2026-12-18T03:14:14Z",
+        words: "Build the feel for it first",
+        question: {
+          words: "How should 5b test the gradual block clock, which the QB's new feel can't run on?",
+          option: "I first make the QB's feel work on the gradual clock, then test all 14 settings on the full build. This adds about 3 to 4 days.",
+        },
+      },
+      {
+        ts: "2026-12-18T03:21:59Z",
+        words: "Yes, from the first walk-back",
+        question: {
+          words: "On the gradual clock, should the QB feel a bull rush once his blocker is first walked back?",
+          option: "He notices a bull rusher the first half second the blocker gives ground, even if that rusher never gets home. If over a fifth of those alarms come to nothing, it tightens to two half seconds in a row.",
+        },
+      },
+      {
+        ts: "2026-12-18T12:40:33Z",
+        words: "Look for him like anyone else",
+        question: {
+          words: "How should the QB sense a bull rusher on the gradual clock?",
+          option: "No early warning for a bull rush. The half-second checks find him once he is really winning. Small engine change, then 5b runs.",
+        },
+      },
+    ]);
+    expect(r["Q2"]["reading"]).toContain("One look target");
+    expect((am22().ownersWord as unknown as { o1: { answer: string } }).o1.answer).toBe("D");
+  });
+});
+
+describe("AM-24: the distance build's one more tuning round, filed before 5b (ADR-089 Appendix M, M.10)", () => {
+  const am24 = (): ReturnType<typeof entryOf> => entryOf(committed(), "AM-24");
+
+  it("is the 24th entry, pinned by its own digest, filed before 5b, read at 5b alone, supersedes nothing", () => {
+    expect(committed().entries[23]!.id).toBe("AM-24");
+    expect(stableDigest(am24())).toBe(ENTRY_PINS["AM-24"]);
+    expect([am24().filedBeforeStep, am24().steps, am24().supersedes]).toEqual(["5b", ["5b"], []]);
+    expect(am24().record).toBe("ADR-089 Appendix M, M.10");
+    expect(adrText()).toContain("### M.10 AM-23's results, the owner's word, and AM-24");
+    expect(amendmentsProblems(copy(), filing())).toEqual([]);
+  });
+
+  it("holds the owner's card tap word for word, cites R23 to R27, and leaves AM-23's view where it was", () => {
+    expect(am24().ownersWord).toMatchObject({ ts: "2026-12-24T17:53:47Z", words: "Tune it once more", question: { words: "Tune the distance build once more before moving on?" } });
+    expect(Object.keys(am24().rule["readings"] as Record<string, string>)).toEqual(["R23", "R24", "R25", "R26", "R27"]);
+    expect(amendmentsDigest(amendmentsThrough(amendmentsAtStep(committed(), "5b"), "AM-23"))).toBe(THROUGH_AM23_DIGEST);
+    expect(amendmentsDigest({ ...committed(), entries: committed().entries.slice(0, 23) })).toBe(THROUGH_AM23_DIGEST);
+  });
+});
+
+describe("AM-25: the second grading at T6, filed before 5b (ADR-089 Appendix M, M.12)", () => {
+  const am25 = (): ReturnType<typeof entryOf> => entryOf(committed(), "AM-25");
+
+  it("is the 25th entry, pinned by its own digest, filed before 5b, read at 5b alone, supersedes nothing", () => {
+    expect(committed().entries[24]!.id).toBe("AM-25");
+    expect(stableDigest(am25())).toBe(ENTRY_PINS["AM-25"]);
+    expect([am25().filedBeforeStep, am25().steps, am25().supersedes]).toEqual(["5b", ["5b"], []]);
+    expect(am25().record).toBe("ADR-089 Appendix M, M.12");
+    expect(adrText()).toContain("### M.12 The second grading at T6");
+    expect(amendmentsProblems(copy(), filing())).toEqual([]);
+  });
+
+  it("files R29 to R34 in the ADR's words and leaves AM-24's view and step 7's where they were", () => {
+    const readings = am25().rule["readings"] as Record<string, string>;
+    expect(Object.keys(readings)).toEqual(["R29", "R30", "R31", "R32", "R33", "R34"]);
+    const m12 = adrText().slice(adrText().indexOf("### M.12 ")).replaceAll("`", "");
+    for (const [id, text] of Object.entries(readings)) expect(m12, id).toContain(text.slice(text.indexOf("): ") + 3, text.indexOf("): ") + 120));
+    expect(amendmentsDigest(amendmentsThrough(amendmentsAtStep(committed(), "5b"), "AM-24"))).toBe(THROUGH_AM24_DIGEST);
+    expect(amendmentsDigest(amendmentsAtStep(committed(), "7"))).toBe(THROUGH_AM21_DIGEST);
+  });
+});
+
+describe("AM-26: the second grading's fixes after its faulted run, filed before 5b (ADR-089 Appendix M, M.13)", () => {
+  const am26 = (): ReturnType<typeof entryOf> => entryOf(committed(), "AM-26");
+
+  it("is the 26th entry, pinned by its own digest, filed before 5b, read at 5b alone, supersedes nothing", () => {
+    expect(committed().entries[25]!.id).toBe("AM-26");
+    expect(stableDigest(am26())).toBe(ENTRY_PINS["AM-26"]);
+    expect([am26().filedBeforeStep, am26().steps, am26().supersedes, am26().ownersWord]).toEqual(["5b", ["5b"], [], null]);
+    expect(am26().record).toBe("ADR-089 Appendix M, M.13");
+    expect(adrText()).toContain("### M.13 The second grading's faulted run");
+    expect(amendmentsProblems(copy(), filing())).toEqual([]);
+  });
+
+  it("files R36 to R39 in the ADR's words, shows its proofs, and leaves AM-25's view and step 7's where they were", () => {
+    const readings = am26().rule["readings"] as Record<string, string>;
+    expect(Object.keys(readings)).toEqual(["R36", "R37", "R38", "R39"]);
+    const m13 = adrText().slice(adrText().indexOf("### M.13 ")).replaceAll("`", "");
+    for (const [id, text] of Object.entries(readings)) expect(m13, id).toContain(text.slice(text.indexOf("): ") + 3, text.indexOf("): ") + 120));
+    expect((am26().rule["proofs"] as Record<string, string>)["status"]).toBe("MEASURED");
+    expect(amendmentsDigest(amendmentsThrough(amendmentsAtStep(committed(), "5b"), "AM-25"))).toBe(THROUGH_AM25_DIGEST);
+    expect(amendmentsDigest(amendmentsAtStep(committed(), "7"))).toBe(THROUGH_AM21_DIGEST);
   });
 });

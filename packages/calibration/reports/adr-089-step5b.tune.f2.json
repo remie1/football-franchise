@@ -1,0 +1,140 @@
+{
+  "format": "adr-089-step5b-tune-f2/v1",
+  "entry": "AM-24",
+  "filedDigest": "fnv1a:9a1c90e9",
+  "amendments": "fnv1a:c671c14b",
+  "fingerprint": "31d93c6501f67e9b",
+  "commit": "b6204186167bd7606b14a0cc2a2d93d26b4e5eec",
+  "at": {
+    "R": 8,
+    "league": "gen",
+    "seedSet": 1,
+    "arm": "TF2"
+  },
+  "extraYards": -0.53125,
+  "grid": [
+    0.5,
+    0.55,
+    0.6,
+    0.65,
+    0.7,
+    0.75,
+    0.8,
+    0.85,
+    0.9,
+    0.95,
+    1,
+    1.05,
+    1.1,
+    1.15,
+    1.2,
+    1.25,
+    1.3,
+    1.35,
+    1.4,
+    1.45,
+    1.5
+  ],
+  "values": [
+    {
+      "pressureFeltSeconds": 0.5,
+      "newCountLoss": 0.2610425783014043,
+      "physicalLoss": 0.25691007213955896,
+      "overlayDigest": "fnv1a:94cc4460"
+    },
+    {
+      "pressureFeltSeconds": 0.6,
+      "newCountLoss": 0.2510271979007441,
+      "physicalLoss": 0.1392000216094957,
+      "overlayDigest": "fnv1a:e1c1158b"
+    },
+    {
+      "pressureFeltSeconds": 0.7,
+      "newCountLoss": 0.1964191782519199,
+      "physicalLoss": 0.09267160906964331,
+      "overlayDigest": "fnv1a:91f7e606"
+    },
+    {
+      "pressureFeltSeconds": 0.8,
+      "newCountLoss": 0.08667446951001831,
+      "physicalLoss": 0.11957323916005669,
+      "overlayDigest": "fnv1a:b0574ec1"
+    },
+    {
+      "pressureFeltSeconds": 0.9,
+      "newCountLoss": 0.011023018560931904,
+      "physicalLoss": 0.16285551639567641,
+      "overlayDigest": "fnv1a:bd03e7c4"
+    },
+    {
+      "pressureFeltSeconds": 1,
+      "newCountLoss": 0.021270838614334733,
+      "physicalLoss": 0.18159089707379034,
+      "overlayDigest": "fnv1a:58aa5a1a"
+    },
+    {
+      "pressureFeltSeconds": 1.1,
+      "newCountLoss": 0.023283824765466952,
+      "physicalLoss": 0.255888693886705,
+      "overlayDigest": "fnv1a:83833595"
+    },
+    {
+      "pressureFeltSeconds": 1.2,
+      "newCountLoss": 0.021740939961180948,
+      "physicalLoss": 0.29016768368934887,
+      "overlayDigest": "fnv1a:9f8bf49e"
+    },
+    {
+      "pressureFeltSeconds": 1.3,
+      "newCountLoss": 0.02164717534244413,
+      "physicalLoss": 0.29081498503571024,
+      "overlayDigest": "fnv1a:92ac72e3"
+    },
+    {
+      "pressureFeltSeconds": 1.4,
+      "newCountLoss": 0.02164717534244413,
+      "physicalLoss": 0.29081498503571024,
+      "overlayDigest": "fnv1a:26069ce4"
+    },
+    {
+      "pressureFeltSeconds": 1.5,
+      "newCountLoss": 0.02164717534244413,
+      "physicalLoss": 0.29081498503571024,
+      "overlayDigest": "fnv1a:2b3c54e1"
+    }
+  ],
+  "reread": {
+    "losses": [
+      0.2750716929902695,
+      0.2750716929902695,
+      0.09006542533427725,
+      0.09006542533427725,
+      0.06843021036825916,
+      0.06843021036825916,
+      0.10348864498840885,
+      0.10348864498840885,
+      0.1608846951390265,
+      0.1608846951390265,
+      0.17854839622485935,
+      0.17854839622485935,
+      0.2530262363335481,
+      0.2530262363335481,
+      0.289789640259628,
+      0.289789640259628,
+      0.29039345905424324,
+      0.29039345905424324,
+      0.2904219164278815,
+      0.2904219164278815,
+      0.2904219164278815
+    ],
+    "pick": 0.75,
+    "agreementAtStart": {
+      "agree": 100826,
+      "ticks": 100831
+    }
+  },
+  "fitted": {
+    "pressureFeltSeconds": 0.9,
+    "newCountLoss": 0.011023018560931904
+  }
+}

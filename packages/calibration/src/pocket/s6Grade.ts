@@ -169,6 +169,11 @@ export interface GradeStep6Inputs {
   /** D1 from step 4's committed records, E9 from step 5a's, keyed `<arm>.set<n>`. */
   readonly references?: ReadonlyMap<string, object>;
   readonly oneSet?: SeedSet;
+  /**
+   * The second grading at T6 (AM-13 item 27; `step5bSecondGrade.ts`): the records are keyed by the step-6 twin ids (F0 in
+   * F5's place), so this grader's replays, its S-8' and F5's fresh plays are the second pass's own checks, not this one's.
+   */
+  readonly secondGrading?: boolean;
   /** `POCKET_1_S5A_DIGEST` and `POCKET_1_S6_DIGEST` (S-8'). */
   readonly s5aDigest: string | undefined;
   readonly s6Digest: string | undefined;
@@ -510,6 +515,7 @@ export function gradeStep6(x: GradeStep6Inputs): Step6Grade {
     ["D1", [...S6_REPLAY_LEFT_OUT, "s5"], (l: League, s: SeedSet) => replayExceptionOf(guard.rule, "D1", l, s)],
     ["E9", S6_REPLAY_LEFT_OUT, (l: League, s: SeedSet) => (l === E9_REPLAY_EXCEPTION.league && s === E9_REPLAY_EXCEPTION.seedSet ? E9_REPLAY_EXCEPTION : undefined)],
   ] as const) {
+    if (x.secondGrading === true) break;
     for (const s of sets) {
       const r = at(arm, s);
       const ref = refs.get(`${arm}.set${String(s)}`);
@@ -533,7 +539,7 @@ export function gradeStep6(x: GradeStep6Inputs): Step6Grade {
   }
   for (const s of sets) {
     const r = at("F5", s);
-    if (r === undefined) continue;
+    if (r === undefined || x.secondGrading === true) continue;
     const second = x.fresh?.[s];
     if (second === undefined) {
       waits.push(`F5 set ${String(s)}'s second fresh play (AM-12 freshBases) is not there: the run prints its command`);
@@ -544,12 +550,12 @@ export function gradeStep6(x: GradeStep6Inputs): Step6Grade {
     if (p.length > 0) faults.push(`S-7': F5 set ${String(s)}'s two fresh plays differ: ${p.join("; ")}`);
   }
   const overlay = (id: string): string | undefined => sets.map((s) => at(id, s)?.stamp.overlayDigest).find((d) => d !== undefined);
-  if (records.has("F5")) {
+  if (records.has("F5") && x.secondGrading !== true) {
     const ok = overlay("F5") !== undefined && overlay("F5") === x.s5aDigest;
     replays.push(`S-8': F5's overlay digest ${String(overlay("F5"))} ${ok ? "equals" : "is not"} POCKET_1_S5A_DIGEST ${String(x.s5aDigest)}`);
     if (!ok) faults.push(`S-8': F5's overlay digest ${String(overlay("F5"))} is not POCKET_1_S5A_DIGEST ${String(x.s5aDigest)}`);
   }
-  if (records.has("H0")) {
+  if (records.has("H0") && x.secondGrading !== true) {
     const ok = x.s6Digest !== undefined && overlay("H0") === x.s6Digest;
     replays.push(`S-8': H0's overlay digest ${String(overlay("H0"))} ${ok ? "equals" : "is not"} POCKET_1_S6_DIGEST ${String(x.s6Digest)}`);
     if (!ok) faults.push(`S-8': H0's overlay digest ${String(overlay("H0"))} is not POCKET_1_S6_DIGEST ${String(x.s6Digest)}`);
@@ -847,7 +853,7 @@ export function gradeStep6(x: GradeStep6Inputs): Step6Grade {
     "S-14's play-log side is ui-layout's test, added after the lift on the same corpus",
     "S-16's spy count (the drill never writes contestPosition) is the engine's unit proof; the stream does not carry the position",
     "R-1 (the golden digests) is not played by this harness: it ran at step 6's bundle-record commit (--digests), and R-2's pins (POCKET_1_S6_PINS) fold with nothing stripped, from a third run at that commit, in three processes (a third of the arms each), whose merged stripped folds equal R-1's file",
-    "the second grading at the winning clock (AM-11 checkTwice) runs after the relocated 5b",
+    x.secondGrading === true ? "this is the second grading at T6 (AM-11 checkTwice); its replays, fresh bases and S-8' are the second pass's checks" : "the second grading at the winning clock (AM-11 checkTwice) runs after the relocated 5b",
   );
 
   return {

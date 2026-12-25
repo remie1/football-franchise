@@ -2,9 +2,9 @@
  * ADR-089 step 2 — THE NARROWER COUNTER RULE, information only (§4.3's alternative; plan §1.5).
  *
  * "Keep `forcesDecision`, but leave out of the counter any matchup whose won rep already has a live
- * threat the arrival floor sees." Under `pocket.forcing` `COUNTER_LESS_SEEN` (the S2N bundle) the
+ * threat the arrival floor sees." Under `pocket.forcing` `COUNTER_LESS_SEEN` (the L5N bundle) the
  * status's counter skips a matchup for which `counterExcludes(m, threats)` holds; everything else
- * is step 1's rule at step 2's horizons (SWH). The status is rebuilt here from the stream, channel
+ * is step 1's rule at step 2's horizons (L5H). The status is rebuilt here from the stream, channel
  * by channel (the counter from each `pass_rush_tick`'s band, the band floor from the previous
  * bands, the arrival floor from the live threats), so the rule is checked on every tick it acts.
  */
@@ -27,7 +27,7 @@ import type { ArrivalClock, RushThreat } from "../src/resolve/rushThreat.js";
 import { applyTunablePatch } from "../src/tunables.js";
 import type { Tunables } from "../src/tunables.js";
 import type { Scenario } from "./fixtures.js";
-import { PASS_FIXTURES, RULE_SETS, S2N_TUNABLES, SWH_TUNABLES, buildBullRushScenario, tickOf } from "./pocketTunables.js";
+import { PASS_FIXTURES, RULE_SETS, L5N_TUNABLES, L5H_TUNABLES, buildBullRushScenario, tickOf } from "./pocketTunables.js";
 
 const threat = (rusher: string, origin: RushThreat["origin"], etaTick = 2.0): RushThreat => ({
   rusher: rusher as unknown as RushThreat["rusher"],
@@ -171,8 +171,8 @@ function longTravel(base: Tunables): Tunables {
 }
 
 describe("ADR-089 step 2 — the narrower counter on the stream", () => {
-  it("the rebuild is sound: step 1's rule reproduces every published status under legacy, SW and SWH", () => {
-    for (const name of ["legacy", "SW", "SWH"] as const) {
+  it("the rebuild is sound: step 1's rule reproduces every published status under legacy, L5 and L5H", () => {
+    for (const name of ["legacy", "L5", "L5H"] as const) {
       const tunables = RULE_SETS.find((r) => r.name === name)?.tunables;
       if (tunables === undefined) throw new Error(name);
       let ticks = 0;
@@ -188,11 +188,11 @@ describe("ADR-089 step 2 — the narrower counter on the stream", () => {
     }
   });
 
-  it("under S2N every published status is the narrower one; a seen won rep is left out, an unseen one still counts", () => {
+  it("under L5N every published status is the narrower one; a seen won rep is left out, an unseen one still counts", () => {
     let ticks = 0;
     let leftOut = 0;
     let unseen = 0;
-    for (const tunables of [S2N_TUNABLES, longTravel(S2N_TUNABLES)]) {
+    for (const tunables of [L5N_TUNABLES, longTravel(L5N_TUNABLES)]) {
       for (const [fixture, build] of PASS_FIXTURES) {
         for (let i = 0; i < 40; i++) {
           for (const r of rebuild(play(build, `narrower-${fixture}-${i}`, tunables), tunables)) {
@@ -213,14 +213,14 @@ describe("ADR-089 step 2 — the narrower counter on the stream", () => {
     expect(unseen).toBeGreaterThan(0);
   });
 
-  it("the forcing is the status's: S2N parts from SWH only where the narrower status differs, and moves only on a forcing status", () => {
+  it("the forcing is the status's: L5N parts from L5H only where the narrower status differs, and moves only on a forcing status", () => {
     let identical = 0;
     let parted = 0;
     let movements = 0;
     for (const [fixture, build] of [...PASS_FIXTURES, ["bull rush, long travel", buildBullRushScenario] as const]) {
       const long = fixture === "bull rush, long travel";
-      const swhT = long ? longTravel(SWH_TUNABLES) : SWH_TUNABLES;
-      const s2nT = long ? longTravel(S2N_TUNABLES) : S2N_TUNABLES;
+      const swhT = long ? longTravel(L5H_TUNABLES) : L5H_TUNABLES;
+      const s2nT = long ? longTravel(L5N_TUNABLES) : L5N_TUNABLES;
       for (let i = 0; i < 60; i++) {
         const seed = `narrower-pair-${fixture}-${i}`;
         const swh = play(build, seed, swhT);

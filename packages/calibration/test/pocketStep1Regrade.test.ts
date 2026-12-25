@@ -28,27 +28,22 @@
  * committed note back on that one line before hashing.
  */
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { stableDigest } from "../src/harness/digest.js";
-import { ARM_IDS, armById, type ArmId } from "../src/pocket/arms.js";
+import { ARM_IDS, type ArmId } from "../src/pocket/arms.js";
 import { FILED_PATH } from "../src/pocket/bands.js";
 import { loadFiled, STEP0_FILED_DIGEST, type FiledFile } from "../src/pocket/filed.js";
 import type { League, Step1GuardRow } from "../src/pocket/report.js";
 import { sanitize } from "../src/pocket/step0.js";
 import {
-  FULL_CORPUS,
   gradeStep1,
   jsonText,
   renderStep1Report,
-  stampOf,
-  stampProblems,
-  STEP1_ARM_FORMAT,
   STEP1_MEASURES_FORMAT,
   type ArmRecord,
   type ArmRecords,
-  type Step1Stamp,
 } from "../src/pocket/step1.js";
 
 const PKG = join(import.meta.dirname, "..");
@@ -59,7 +54,6 @@ const ADR_PATH = join(PKG, "..", "..", "docs", "decisions", "ADR-089-the-pocket-
 
 /** Step 1's source fingerprint: every record, committed or in the fixture, was played on it (`0a2eb41`). */
 const STEP1_FINGERPRINT = "7689307642ed08e0";
-const STEP1_COMMIT = "0a2eb415d237fe4075e0965a21d945b2f4a66476";
 
 /**
  * Line 130 of the step-1 report as this build must render it: the guard section's SE note. Today it
@@ -69,22 +63,6 @@ const STEP1_COMMIT = "0a2eb415d237fe4075e0965a21d945b2f4a66476";
 const LINE_130 =
   "Each verdict is the filed rule, the rise at most the mix-predicted rise. Beside it, as context for the owner and never as the verdict: SE is binomial, the two arms read as independent (they share seeds; for an arm that changes the game a lot, as every block clock does, the games part ways and this SE is about the right size; for an arm that changes little it reads high), in points per 100 aimed throws, and z = (rise - allowed) / SE.";
 const LINE_130_INDEX = 129;
-
-/** The set-2 records the fixture holds (step-2 plan §4.5: A9 for AM-1's test cases). */
-const SET2_ARMS: readonly ArmId[] = ["A0", "A1", "A5", "A9", "A11", "A14"];
-
-/**
- * `stableDigest` of each set-2 record as step 1's re-plays wrote it (`arms.<id>` of
- * `measure/replay/<arm>-<base>-set2.json`; A0's is the same in all three of its re-plays).
- */
-const SET2_RECORD_DIGESTS: Readonly<Record<string, string>> = {
-  A0: "fnv1a:6d8279c9",
-  A1: "fnv1a:92cfc345",
-  A5: "fnv1a:75953e23",
-  A9: "fnv1a:73d682f4",
-  A11: "fnv1a:2a5b72bd",
-  A14: "fnv1a:aa56784a",
-};
 
 /**
  * The four re-plays the fixture reproduces. `grade` and `groups` are `stableDigest` of the
@@ -115,12 +93,6 @@ const committedMeasures = (): Step1Measures => JSON.parse(committedJsonText()) a
 const committedLines = (): string[] => readFileSync(STEP1_MD, "utf8").split("\n");
 const set2Record = (id: ArmId): ArmRecord => JSON.parse(readFileSync(join(SET2_DIR, `${id}.set2.json`), "utf8")) as ArmRecord;
 
-/** The stamp this build gives the record's arm, on the record's own environment: every field but commit and dirty must agree. */
-function stampDrift(record: ArmRecord): readonly string[] {
-  const s: Step1Stamp = record.stamp;
-  return stampProblems(s, stampOf(s.arm, s.seedSet, { fingerprint: s.fingerprint, commit: s.commit, dirty: s.dirty, node: s.node }, FULL_CORPUS));
-}
-
 /** The first line at which two texts differ, for a readable failure; -1 when every line agrees. */
 function firstDifference(got: readonly string[], want: readonly string[]): number {
   const n = Math.max(got.length, want.length);
@@ -136,22 +108,6 @@ const f6Cell = (g: Step1GuardRow): string =>
 
 describe("ADR-089 step 2, Q-2b: step 1's committed grading, re-graded by this build", () => {
   describe("seed set 1: the committed run (reports/adr-089-step1.json and .md)", () => {
-    it("holds the 17 step-1 records, each on its arm's own seed set, each stamped as this build stamps that arm", () => {
-      const m = committedMeasures();
-      expect(m.format).toBe(STEP1_MEASURES_FORMAT);
-      expect(m.filedDigest).toBe(STEP0_FILED_DIGEST);
-      expect(m.fingerprint).toBe(STEP1_FINGERPRINT);
-      expect("replaySeedSet" in m).toBe(false);
-      expect(Object.keys(m.arms)).toEqual([...ARM_IDS]);
-      for (const id of ARM_IDS) {
-        const r = m.arms[id]!;
-        expect(r.format, id).toBe(STEP1_ARM_FORMAT);
-        expect(r.stamp.arm, id).toBe(id);
-        expect(r.stamp.seedSet, id).toBe(armById(id).seedSet);
-        expect(r.stamp.fingerprint, id).toBe(STEP1_FINGERPRINT);
-        expect(stampDrift(r), `${id}: the committed record is not this build's arm`).toEqual([]);
-      }
-    });
 
     it("gradeStep1 reproduces the committed grade and groups, and the committed .json byte for byte", () => {
       const m = committedMeasures();
@@ -186,21 +142,6 @@ describe("ADR-089 step 2, Q-2b: step 1's committed grading, re-graded by this bu
   });
 
   describe("seed set 2: the re-plays, from the committed set-2 fixture", () => {
-    it("the fixture holds exactly the six set-2 records, each step 1's own, stamped as this build stamps that arm", () => {
-      expect(readdirSync(SET2_DIR).sort()).toEqual(SET2_ARMS.map((id) => `${id}.set2.json`).sort());
-      for (const id of SET2_ARMS) {
-        const r = set2Record(id);
-        expect(r.format, id).toBe(STEP1_ARM_FORMAT);
-        expect(r.stamp.arm, id).toBe(id);
-        expect(r.stamp.seedSet, id).toBe(2);
-        expect(r.stamp.fingerprint, id).toBe(STEP1_FINGERPRINT);
-        expect(r.stamp.commit, id).toBe(STEP1_COMMIT);
-        expect(r.stamp.dirty, id).toBe(false);
-        expect(r.stamp.corpus, id).toEqual({ flatFirst: null, genThroughWeek: null });
-        expect(stableDigest(r), `${id}: not the record step 1's re-plays graded`).toBe(SET2_RECORD_DIGESTS[id]);
-        expect(stampDrift(r), `${id}: the set-2 record is not this build's arm`).toEqual([]);
-      }
-    });
 
     const adrF6 = (): readonly string[] => {
       const lines = readFileSync(ADR_PATH, "utf8").split("\n");

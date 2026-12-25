@@ -8,20 +8,12 @@
  *
  * Only closed sets are accepted:
  *  - no `pocket-1` block and no stamp: `LEGACY`, today's game, byte for byte;
- *  - `passRush.beatClock` (with or without its `pushWindow`) with `passRush.approach`, and a
- *    stamp: shape S, the breaking time (ADR-089 §4.1, §4.1.1);
- *  - `passRush.repClock` with `passRush.approach`, and a stamp: shape L, the gradual clock.
- * Anything else is refused with a `PocketRulesError`: both clocks; a clock without the approach
- * card or the card without a clock; a block without a stamp or a stamp without a block; a stamp
- * whose name is not a `pocket-1` name (`legacy` is never stamped); a stamp without its overlay
- * digest; a dial no clock can run on (among them a push window that is not a whole number of tick
- * steps, two or more).
- *
- * The push window's margin range (`beatClock.pushWindow`) and the approach card's PUSH range
- * (`approach`) are separate dials here (review CT-3): shape S without the window still has a
- * card, and the engine reads each where it acts (the window's ticks, the threat's label). They
- * name the same reps by design (ADR-089 §4.0's PUSH row and §4.1.1 are both "POWER, 1 to 14"),
- * and calibration, the only maker of a stamped bundle, refuses one whose two ranges differ.
+ *  - `passRush.repClock` with `passRush.approach`, and a stamp: the block clock, shape L, the gradual clock.
+ * Anything else is refused with a `PocketRulesError`: a clock without the approach card or the card
+ * without a clock; a block without a stamp or a stamp without a block; a stamp whose name is not a
+ * `pocket-1` name (`legacy` is never stamped); a stamp without its overlay digest; a dial no clock can
+ * run on. Tunables that name the deleted sudden block clock are refused first
+ * (`assertNoDeletedBlockClock`).
  *
  * The stamp is COPIED onto `PLAY_START` as `{ name, overlayDigest }` (`rules` below), so no
  * extra run-time key of the caller's object can ride into the stream. The engine computes no
@@ -44,7 +36,7 @@
  * D18 and D22, its reading, by-origin narrowing, AM-2's held references and the picture dial),
  * `blitzPickup.lateBlock` (the late, weak block for touched men, `t_e` and `w`) and
  * `pocket.climbLane` (`FRONT`). Under `legacy` (no block clock) each is refused, never ignored. The
- * late block runs on both shapes now that petition P17's doc text is in contracts (refused on shape L
+ * late block runs on the block clock now that petition P17's doc text is in contracts (refused there
  * only when a test withholds P17); reading C runs no late block and reading A needs one.
  * `threatGeometry` (the gate on publishing the threats' `distanceYards` and `closingSpeed`) is true
  * only with a free-run block AND petition P5 in contracts. Both petitions are the two constants
@@ -53,7 +45,7 @@
  * `PLAY_START.rules` still keeps its two keys: the step-3 blocks are named by the overlay digest.
  *
  * ADR-089 step 4 (plan §1.1, §1.2) adds two blocks, `pocket.contact` (contact by approach, §4.5) and
- * `throwExec.motion` (the throwing motion, D21), each optional. Shapes S and L read both. A third
+ * `throwExec.motion` (the throwing motion, D21), each optional. The block clock reads both. A third
  * kind, `T` ("today's line plus contact", arms D3 and D4 only), is a stamped bundle with the
  * approach card and the contact block and nothing else: no block clock, no forcing, no step-3 block
  * and no motion. Any other bundle with a step-4 block and no block clock is refused, and so is
@@ -64,7 +56,7 @@
  * keys: the step-4 blocks, and kind T, are named by the overlay digest.
  *
  * ADR-089 step 5a (plan §1.2) adds one block, `pocket.cleanPocket` (his count's clean-pocket
- * checklist and the drop floor, §4.6), optional. Shapes S and L read it; it is refused under
+ * checklist and the drop floor, §4.6), optional. The block clock reads it; it is refused under
  * `legacy` (no block clock, `playsLegacyRules` false for a tree carrying it) and on kind T, and
  * without its stamp, each with a named error, never ignored. No petition gates it (no contracts
  * edit: the labels are free strings and every event kind it writes exists). The three read-system
@@ -74,7 +66,7 @@
  * keeps its two keys: the block is named by the overlay digest.
  *
  * ADR-089 step 6 (plan §1.2) adds one block, `pocket.outs` (the outs, §4.6 e and f and §4.7, each
- * part behind its own leaf, every owner option among them), optional. Shapes S and L read it; it is
+ * part behind its own leaf, every owner option among them), optional. The block clock reads it; it is
  * refused under `legacy` (`playsLegacyRules` false for a tree carrying it), on kind T
  * (`isTodaysLinePlusContactTree` false too) and without its stamp, each with a named error, never
  * ignored. A part that needs another is refused without it, by name: the side-aware catch
@@ -92,11 +84,12 @@
  * by looks, the alarm and its tables, SIDESTEP, the slide and D15's tie, the step-up sized by the
  * drop, the ranked contact choice and the rating signs, each part behind its own leaf) and
  * `pocket.feel` (the second half: his guess, his feel for the tackle box, the hemmed-in pick and
- * the grounding answer). Both are read on shape S with its push window only, and refused by name
+ * the grounding answer). Both are read on the block clock (shape L) only once `STEP7_ON_L_BUILT` is
+ * true (a bull rusher there is looked for like any other rusher: no
+ * early registration, owner ruling of 2026-12-18); they are refused by name
  * under `legacy` (`playsLegacyRules` false for a tree carrying either), on kind T
- * (`isTodaysLinePlusContactTree` false too), on shape L (no push window there, and a PUSH rusher is
- * a rep that reported BEATEN before it won), on shape S without the push window, and without the
- * stamp. The feel block without the sight block is refused (his guess is of a man he has
+ * (`isTodaysLinePlusContactTree` false too), on the block clock while `STEP7_ON_L_BUILT` is false, and
+ * without the stamp. The feel block without the sight block is refused (his guess is of a man he has
  * registered), and so is either block without the outs block (step 7 builds on step 6). Each leaf is
  * refused outside its registration, and the blocked catcher's `seen` (step 6's leaf) agrees with a
  * live man's by registration (ruling G): under a registration that rolls (LOOKS or ONE_ROLL) a live
@@ -117,13 +110,13 @@
  */
 import { ATTRIBUTE_REGISTRY_V1, ATTR_SCALE } from "@ff/contracts";
 import type { AttributeRegistry } from "@ff/contracts";
+import { PLACES_START } from "../tunables.js";
 import type {
   AlarmMen,
   AlarmOption,
   AlarmTunables,
   ApproachTables,
   ApproachTunables,
-  BeatClockTunables,
   BoxFeelReading,
   BoxRating,
   CaughtSeen,
@@ -152,6 +145,7 @@ import type {
   MotionTunables,
   NeverReading,
   OutsTunables,
+  PlacesTunables,
   PursuitTunables,
   ReadPenaltyReading,
   RegistrationKind,
@@ -172,6 +166,29 @@ export class PocketRulesError extends Error {
   constructor(message: string) {
     super(`@ff/engine: ${message}`);
     this.name = "PocketRulesError";
+  }
+}
+
+/**
+ * The last commit whose engine can play shape S, the sudden block clock (`passRush.beatClock`), which
+ * was deleted under ADR-089 M.12. The stamped builds that ran on it replay there.
+ */
+export const LAST_COMMIT_WITH_SHAPE_S = "29f847ef";
+
+/** Whether the tunables name the deleted `passRush.beatClock` at all, whatever its value. */
+function namesDeletedBlockClock(tunables: Tunables): boolean {
+  return "beatClock" in tunables.passRush;
+}
+
+/**
+ * Refuses tunables that name the deleted `passRush.beatClock`. `pocketRulesUnder` calls it before a
+ * play's first die and `simulateGame` before a game's first snap.
+ */
+export function assertNoDeletedBlockClock(tunables: Tunables): void {
+  if (namesDeletedBlockClock(tunables)) {
+    throw new PocketRulesError(
+      `the tunables name passRush.beatClock: shape S (the sudden block clock) was deleted under ADR-089 M.12 and replays at commit ${LAST_COMMIT_WITH_SHAPE_S}`,
+    );
   }
 }
 
@@ -196,7 +213,7 @@ export type PocketForcing = "STEP_1" | ForcingTunables["rule"];
 export type PocketClimbLane = "INTERIOR" | ClimbLaneTunables;
 
 /**
- * ADR-089 step 3: the rules' step-3 part, the same on both shapes. Each block is the tunables' own
+ * ADR-089 step 3: the rules' step-3 part. Each block is the tunables' own
  * object, or `undefined` when the bundle does not carry it (step 1's and step 2's bundles carry
  * none, and their plays run exactly as before).
  */
@@ -247,7 +264,7 @@ export interface PocketStep6Rules {
 }
 
 /**
- * ADR-089 step 7: the rules' step-7 part, on shape S with its push window. Each block is the
+ * ADR-089 step 7: the rules' step-7 part. Each block is the
  * tunables' own object, or `undefined` when the bundle does not carry it (steps 1 to 6's bundles
  * carry neither, and their plays run exactly as before). The pass play reads `sight` (plan §2.1 to
  * §2.9), the guess of `feel` (plan §2.12, under the registration LOOKS) and its hemmed-in pick (plan
@@ -269,10 +286,19 @@ export interface PocketStep7Absent {
 }
 
 /**
+ * ADR-089 distance build, D1 and D2 (`pocket.places`): the rules' places part, shape L only. The key is
+ * written ONLY when the bundle carries the block (a spread), so every other rules object keeps the key set it
+ * had before; kind T and `legacy` never carry it (refused).
+ */
+export interface PocketPlacesRules {
+  readonly places?: PlacesTunables;
+}
+
+/**
  * ADR-089 step 4, kind T (plan §1.2): "today's line plus contact", the named arm of §6.4's contact
  * clauses (AM-7 item 1: A0's settings plus the contact block). No block clock; its step-2 and
  * step-3 parts are today's (`STEP_1`, no free-run or late block, the climb lane `INTERIOR`, no
- * published geometry), and it carries no motion. Its threats are labeled by shape S's rows over
+ * published geometry), and it carries no motion. Its threats are labeled by the card's margin-only PUSH row ("S") over
  * today's facts.
  */
 export interface TodaysLinePlusContact {
@@ -296,22 +322,11 @@ export interface TodaysLinePlusContact {
 }
 
 /**
- * Which rules a play runs under. `S` and `L` are the two candidate block clocks of §4.1; `T` is
+ * Which rules a play runs under. `L` is the block clock of §4.1; `T` is
  * today's line plus contact (ADR-089 step 4, arms D3 and D4).
  */
 export type PocketRules =
   | { readonly kind: "LEGACY" }
-  | ({
-      readonly kind: "S";
-      readonly beatClock: BeatClockTunables;
-      readonly approach: ApproachTunables;
-      readonly rules: PublishedRules;
-      readonly forcing: PocketForcing;
-    } & PocketStep3Rules &
-      PocketStep4Rules &
-      PocketStep5Rules &
-      PocketStep6Rules &
-      PocketStep7Rules)
   | ({
       readonly kind: "L";
       readonly repClock: RepClockTunables;
@@ -322,7 +337,8 @@ export type PocketRules =
       PocketStep4Rules &
       PocketStep5Rules &
       PocketStep6Rules &
-      PocketStep7Absent)
+      PocketStep7Rules &
+      PocketPlacesRules)
   | TodaysLinePlusContact;
 
 /**
@@ -338,7 +354,7 @@ export type PocketRules =
  *    threat publishes its nominal pair (the Orchestrator's FID-F-9 ruling). `pocketRules.test.ts`
  *    pins the constant.
  *  - P17 (E4b, after the P17 contracts commit): the doc text for the late block's rolled tick on
- *    shape L (shape S's late beat was already described by P2, P3 and `ThreatOrigin`).
+ *    shape L.
  *    `P17_IN_CONTRACTS` is true, so a late block on shape L plays (C14's shape), and calibration's
  *    own `P17_IN_CONTRACTS` (`calibration/src/pocket/rules.ts`) flipped in the same commit (its
  *    `engineRules.test.ts` fails while the two differ). The toucher's die on a late tick is
@@ -440,6 +456,45 @@ export const P13R_IN_CONTRACTS = true;
 export const P21R_IN_CONTRACTS = true;
 
 /**
+ * ADR-089 step 7 on shape L (`l-design.md`; owner rulings Q1 and Q2): whether the sight and feel blocks may
+ * be read on the gradual clock (`passRush.repClock`). TRUE since the owner's typed contracts yes landed the
+ * doc text of the push registration on shape L (P25r, contracts 01d74c8; a doc-text petition in P17's pattern,
+ * no type or field). `pocketRulesUnder` reads it when `ContractPetitions.STEP7_ON_L` is left out; a test can
+ * still pass `STEP7_ON_L: false` to exercise the old refusal on shape L (the `pocketRulesUnder` seam). The L code itself is built behind it (E1 to E4; the owner's ruling of 2026-12-18 took out the
+ * bull rusher's early registration and the slide owed before his first win: he is looked for like anyone).
+ */
+export const STEP7_ON_L_BUILT = true;
+
+/**
+ * ADR-089 distance build (`ADR-089-distance-contracts-edits.md`): five contract petitions, each a flag, all true
+ * since the owner's typed yes of 2026-12-19 landed the text in contracts (78473c5). `pocketRulesUnder` reads them when
+ * `ContractPetitions.P26/P27/P28A/P28B/P28C` is left out; a test passes one as false to exercise its refusal.
+ *  - P26: `QbDecisionChoice` gains `"GIVE_GROUND"`; gates `pocket.places.giveGround`.
+ *  - P27: the `POCKET_PLACES` event, and what `RUSH_THREAT.distanceYards`/`closingSpeed` and `QB_HIT.contactSeconds`
+ *    mean under the places (items 2 and 3); gates the WHOLE `pocket.places` leaf. The frame's data is `sim/places.ts`'s `buildFrame`;
+ *    `passPlay` writes it as `POCKET_PLACES` (contracts' own `PocketPlacesPayload`) under the places, which this flag gates.
+ *  - P28a (doc only): the cone's words; gates `pocket.sight.cone`.
+ *  - P28b (doc only): the felt looks', the status's and the `seen` words on shape L; gates `pocket.places.pressure`.
+ *  - P28c (doc only): the push's words on shape L (approach PUSH); gates `pocket.places.push`.
+ * True, so the leaves play by default; calibration's own flags (`calibration/src/pocket/rules.ts`), if it keeps them, flip when it next syncs.
+ * There is no P3r flag: P2r and P3r land with the sudden clock's removal.
+ */
+export const P26_IN_CONTRACTS = true;
+export const P27_IN_CONTRACTS = true;
+export const P28A_IN_CONTRACTS = true;
+export const P28B_IN_CONTRACTS = true;
+export const P28C_IN_CONTRACTS = true;
+
+/**
+ * ADR-089 AM-24, petition P29 (doc only; `ADR-089-felt-time-p29.md`): `POCKET_PLACES.feltSeconds` and `pocket_sense` may
+ * time a man still in his block from his pile's pace. Gates `pocket.places.pressure.feltStart` PACE. TRUE since the owner's
+ * typed yes of 2026-12-24 19:16:03Z landed the texts in contracts (c7c86d53). `pocketRulesUnder` reads it when
+ * `ContractPetitions.P29` is left out; a test passes it as false to exercise the refusal. No start value or bundle carries
+ * `feltStart`, so every shipped tree still reads TOP.
+ */
+export const P29_IN_CONTRACTS = true;
+
+/**
  * Which petitions are lifted: the constants above, or a test's own set. P6, P7 and P8 may be
  * left out, and then read as their constants (so a test that gives only P5 and P17 sees the build's
  * step-4 gate); so may step 6's P9 to P12, P20 and P21, and step 7's P13, P14, P15 and P22 to P24,
@@ -465,6 +520,16 @@ export interface ContractPetitions {
   readonly P24?: boolean;
   readonly P13r?: boolean;
   readonly P21r?: boolean;
+  /** ADR-089 step 7 on shape L: reads as `STEP7_ON_L_BUILT` when left out (a test grants it here). */
+  readonly STEP7_ON_L?: boolean;
+  /** The distance build's three (false in the build until each lands); a test grants one here. */
+  readonly P26?: boolean;
+  readonly P27?: boolean;
+  readonly P28A?: boolean;
+  readonly P28B?: boolean;
+  readonly P28C?: boolean;
+  /** AM-24's felt start; a test passes it as false to exercise the refusal. */
+  readonly P29?: boolean;
 }
 
 const IN_CONTRACTS: ContractPetitions = Object.freeze({
@@ -573,21 +638,6 @@ function range(min: unknown, max: unknown, what: string): void {
   finite(max, `${what}'s maximum`);
   if ((min as number) > (max as number)) {
     throw new PocketRulesError(`${what} runs from ${String(min)} to ${String(max)}: its minimum is above its maximum`);
-  }
-}
-
-/**
- * The push window's gaining tick is `t_b - lengthSeconds` and its beaten tick `t_b - tickStep`
- * (§4.1.1), and the beat tick is on the play's grid. So the length must be a whole number of tick
- * steps, or the gaining tick is never a played tick, and at least two, or it is the beaten tick
- * itself and the BLOCKER_BEATEN tick the window files is never played (review CT-2).
- */
-function onTheGrid(lengthSeconds: number, tickStepSeconds: number, what: string): void {
-  const steps = lengthSeconds / tickStepSeconds;
-  if (!(Math.abs(steps - Math.round(steps)) < 1e-9 && Math.round(steps) >= 2)) {
-    throw new PocketRulesError(
-      `${what} must be a whole number of tick steps (${String(tickStepSeconds)} s), at least 2, so its gaining tick is a played tick before its beaten tick; got ${String(lengthSeconds)}`,
-    );
   }
 }
 
@@ -739,6 +789,14 @@ function step7BlocksOf(tunables: Tunables): readonly { readonly name: string; re
     { name: SIGHT_BLOCK, value: tunables.pocket.sight },
     { name: FEEL_BLOCK, value: tunables.pocket.feel },
   ].filter((block) => block.value !== undefined);
+}
+
+/**
+ * ADR-089 distance build: the blocks the distance build adds, so `playsLegacyRules` and
+ * `isTodaysLinePlusContactTree` never take a tree carrying one for legacy or kind T.
+ */
+function step8BlocksOf(tunables: Tunables): readonly { readonly name: string; readonly value: unknown }[] {
+  return [{ name: PLACES_BLOCK, value: tunables.pocket.places }].filter((block) => block.value !== undefined);
 }
 
 const CONTACT_BLOCK = "the contact block (pocket.contact)";
@@ -991,6 +1049,7 @@ function checkOuts(block: unknown): OutsTunables {
 
 const SIGHT_BLOCK = "the sight block (pocket.sight)";
 const FEEL_BLOCK = "the feel block (pocket.feel)";
+const PLACES_BLOCK = "the places block (pocket.places)";
 /** ADR-089 step 7: every key `pocket.sight` may carry, in step-7 plan §1.2's order (each part on when its leaf is there). */
 const SIGHT_KEYS = ["registration", "alarm", "sidestep", "slide", "tieBreak", "stepUpSizing", "contactChoice", "signs"] as const;
 /** Every key `pocket.feel` may carry, in step-7 plan §1.2's order. */
@@ -1057,6 +1116,10 @@ const POCKET_FEEL_ID = "pocketFeel";
  * A key the object does not have is refused by name, so a misspelled optional key cannot leave its
  * part silently off (the clean-pocket block's rule, code-tests F13).
  */
+/** ADR-089 AM-24: the bounds of `pocket.places.pressure.feltExtraYards` under `feltStart` PACE (the fit's own). */
+const FELT_EXTRA_PACE_MIN = -1;
+const FELT_EXTRA_PACE_MAX = 2;
+
 function closedKeys(block: Readonly<Record<string, unknown>>, keys: readonly string[], label: string, what: string): void {
   for (const name of Object.keys(block)) {
     if (!keys.includes(name)) throw new PocketRulesError(`${label}.${name} is not a key of ${what} (${keys.join(", ")})`);
@@ -1180,6 +1243,36 @@ function checkAlarm(block: unknown): AlarmTunables {
 }
 
 /**
+ * ADR-089 distance build, piece C: the vision cone's leaf. It rides on the looks, so it is refused
+ * (before the first die) under the registration ONE_ROLL (one roll, no per-look chance to bend),
+ * FIRST_LOOK (no die) and no registration. Its three numbers are finite and not below 0, the middle
+ * band above 0; the levels themselves are the overlay's (a fitted level), not fixed here. The cone on
+ * kind T and on legacy is refused by the step-7 gate's own words (a sight block there is refused).
+ */
+function checkCone(cone: unknown, registration: unknown): void {
+  const label = "pocket.sight.cone";
+  const kind = isObject(registration) ? registration.kind : undefined;
+  if (kind !== "LOOKS") {
+    const under = registration === undefined ? "no pocket.sight.registration" : `pocket.sight.registration ${String(kind)}`;
+    throw new PocketRulesError(`${label} under ${under}: the cone bends a look's d100, so it plays under the registration LOOKS only`);
+  }
+  if (!isObject(cone)) throw new PocketRulesError(`${label} must be an object { middleHalfWidthYards, free, blocked }, got ${String(cone)}`);
+  closedKeys(cone, ["middleHalfWidthYards", "free", "blocked"], label, "the vision cone");
+  positive(cone.middleHalfWidthYards, `${label}.middleHalfWidthYards`);
+  for (const name of ["free", "blocked"] as const) {
+    const line = cone[name];
+    if (!isObject(line)) throw new PocketRulesError(`${label}.${name} must be an object { base, perPoint }, got ${String(line)}`);
+    closedKeys(line, ["base", "perPoint"], `${label}.${name}`, "a cone line");
+    for (const key of ["base", "perPoint"] as const) {
+      const value = line[key];
+      if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+        throw new PocketRulesError(`${label}.${name}.${key} must be a finite number, 0 or more, got ${String(value)}`);
+      }
+    }
+  }
+}
+
+/**
  * ADR-089 step 7: the sight block's dials (step-7 plan §1.2). A key the block does not have is
  * refused by name; each part's leaf, when there, from its closed set or exactly its CHOSEN values,
  * its appeals checked as `appealFrom` specs. A table that names SLIDE_POCKET or SIDESTEP needs that
@@ -1189,7 +1282,10 @@ function checkAlarm(block: unknown): AlarmTunables {
 function checkSight(block: unknown): SightTunables {
   if (!isObject(block)) throw new PocketRulesError(`${SIGHT_BLOCK} must be an object, got ${String(block)}`);
   const leaf = (name: string): string => `pocket.sight.${name}`;
-  closedKeys(block, SIGHT_KEYS, "pocket.sight", "the sight block");
+  // Piece C's `cone` is checked on its own below; the unknown-key refusal still names the step-7 parts
+  // alone (two packages' tests pin that sentence), so the cone is taken out of the list it reads.
+  const { cone: _coneLeaf, ...partsOfBlock } = block;
+  closedKeys(partsOfBlock, SIGHT_KEYS, "pocket.sight", "the sight block");
   if (block.registration !== undefined) checkRegistration(block.registration);
   const alarm = block.alarm === undefined ? undefined : checkAlarm(block.alarm);
   if (block.sidestep !== undefined) {
@@ -1222,6 +1318,7 @@ function checkSight(block: unknown): SightTunables {
     exactLeaves(choice, { pushOrBlockedBonus: PUSH_OR_BLOCKED_BONUS }, leaf("contactChoice"), "CHOSEN, AM-20 contactChoice");
   }
   if (block.signs !== undefined) exactObject(block.signs, SIGNS, leaf("signs"), "AM-20 signs: poise leaves the hold's appeal");
+  if (block.cone !== undefined) checkCone(block.cone, block.registration);
   if (alarm !== undefined) {
     const named = new Set(ALARM_APPROACHES.flatMap((approach) => alarm.tables[approach].map((row) => row.option)));
     if (named.has("SLIDE_POCKET") && block.slide === undefined) {
@@ -1234,6 +1331,140 @@ function checkSight(block: unknown): SightTunables {
     }
   }
   return block as unknown as SightTunables;
+}
+
+/** ADR-089 distance build: a MEASURED table is exactly its values, so a fitted or drifted number cannot stand in for it. */
+function exactTable(actual: unknown, expected: readonly number[], label: string): void {
+  const same = Array.isArray(actual) && actual.length === expected.length && expected.every((v, i) => (actual as unknown[])[i] === v);
+  if (!same) throw new PocketRulesError(`${label} must be exactly [${expected.join(", ")}] (MEASURED, real tracking), got ${JSON.stringify(actual)}`);
+}
+
+/**
+ * ADR-089 distance build, D1 and D2 (`pocket.places`; engine-design.md 1.4): the places, on shape L only, behind
+ * the free-run block and the late block (no free man may keep a set time). Every refusal is by name, before the
+ * first die. The three sub-leaves (`pressure`, `push`, `giveGround`) are checked for their own needs and gated by
+ * their petitions (P28b, P28c and P26); the whole leaf is gated by P27 (the meaning of the threat's geometry and the
+ * contact seconds changes under it). Every sub-leaf is built (D3, D4, D5); each is gated by its own petition.
+ */
+function checkPlaces(
+  block: unknown,
+  at: {
+    readonly clocks: number;
+    readonly stamp: unknown;
+    readonly freeRun: unknown;
+    readonly lateBlock: unknown;
+    readonly contact: unknown;
+    readonly outs: unknown;
+    readonly sight: SightTunables | undefined;
+    readonly feel: FeelTunables | undefined;
+    readonly forcing: PocketForcing;
+    /** The bundle's own `arrival.collapsingWithinSeconds`: the felt PRESSURE band lies above it. */
+    readonly collapsingWithinSeconds: number;
+    readonly petitions: ContractPetitions;
+  },
+): PlacesTunables {
+  const label = "pocket.places";
+  if (at.clocks === 0) {
+    throw new PocketRulesError(`${PLACES_BLOCK} without a block clock (passRush.repClock): the places are read on shape L only, never under legacy or on kind T`);
+  }
+  if (at.stamp === undefined) throw new PocketRulesError(`${PLACES_BLOCK} without its rules stamp (engineRules { name, overlayDigest })`);
+  if (at.freeRun === undefined) {
+    throw new PocketRulesError(`${PLACES_BLOCK} without the free-run block (blitzPickup.freeRun): the runner's ratings, top speed and reach are that block's`);
+  }
+  if (at.lateBlock === undefined) {
+    throw new PocketRulesError(`${PLACES_BLOCK} without the late block (blitzPickup.lateBlock): no free man may keep a set time, so a touched man is blocked from the snap`);
+  }
+  if (!(at.petitions.P27 ?? P27_IN_CONTRACTS)) {
+    throw new PocketRulesError(`${PLACES_BLOCK} is refused until petition P27 is lifted: under the places RUSH_THREAT.distanceYards and closingSpeed and QB_HIT.contactSeconds change their meaning (P27 items 2 and 3)`);
+  }
+  if (isObject(at.freeRun) && at.freeRun.hold !== undefined) {
+    throw new PocketRulesError(`${PLACES_BLOCK} with held references (blitzPickup.freeRun.hold): a held drop, spot or rating is a static reading the moving quarterback replaces`);
+  }
+  if (!isObject(block)) throw new PocketRulesError(`${label} must be an object { qb, pile, run }, got ${String(block)}`);
+  closedKeys(block, ["qb", "pile", "run", "pressure", "push", "giveGround"], label, "the places block");
+  const { qb, pile, run } = block;
+  if (!isObject(qb)) throw new PocketRulesError(`${label}.qb must be an object, got ${String(qb)}`);
+  closedKeys(qb, ["depthByTime", "underCenterMaxSnapDepth", "moveSeconds", "maxDepthYards", "stepUpYards", "slideYards", "sidestepYards", "arcOverrunPerYard"], `${label}.qb`, "the quarterback's place");
+  if (!isObject(qb.depthByTime)) throw new PocketRulesError(`${label}.qb.depthByTime must be an object { gun, underCenter }, got ${String(qb.depthByTime)}`);
+  closedKeys(qb.depthByTime, ["gun", "underCenter"], `${label}.qb.depthByTime`, "the depth tables");
+  exactTable(qb.depthByTime.gun, PLACES_START.qb.depthByTime.gun, `${label}.qb.depthByTime.gun`);
+  exactTable(qb.depthByTime.underCenter, PLACES_START.qb.depthByTime.underCenter, `${label}.qb.depthByTime.underCenter`);
+  for (const key of ["underCenterMaxSnapDepth", "moveSeconds", "maxDepthYards", "stepUpYards", "slideYards", "sidestepYards", "arcOverrunPerYard"] as const) {
+    positive(qb[key], `${label}.qb.${key}`);
+  }
+  if (!isObject(pile)) throw new PocketRulesError(`${label}.pile must be an object, got ${String(pile)}`);
+  closedKeys(pile, ["interior", "tackle", "tackleMinX", "rusherOffsetYards"], `${label}.pile`, "the piles");
+  exactTable(pile.interior, PLACES_START.pile.interior, `${label}.pile.interior`);
+  exactTable(pile.tackle, PLACES_START.pile.tackle, `${label}.pile.tackle`);
+  positive(pile.tackleMinX, `${label}.pile.tackleMinX`);
+  positive(pile.rusherOffsetYards, `${label}.pile.rusherOffsetYards`);
+  if (!isObject(run)) throw new PocketRulesError(`${label}.run must be an object, got ${String(run)}`);
+  closedKeys(run, ["minWinTravelSeconds", "scanSeconds", "dominanceYardsPerStep"], `${label}.run`, "the runners' rules");
+  positive(run.minWinTravelSeconds, `${label}.run.minWinTravelSeconds`);
+  positive(run.scanSeconds, `${label}.run.scanSeconds`);
+  finite(run.dominanceYardsPerStep, `${label}.run.dominanceYardsPerStep`);
+  if ((run.dominanceYardsPerStep as number) < 0) throw new PocketRulesError(`${label}.run.dominanceYardsPerStep must be 0 or more, got ${String(run.dominanceYardsPerStep)}`);
+
+  const { pressure, push, giveGround } = block;
+  const refuseUntil = (leaf: string, petition: string, granted: boolean, why: string): void => {
+    if (!granted) throw new PocketRulesError(`${label}.${leaf} is refused until petition ${petition} is lifted: ${why}`);
+  };
+  if (pressure !== undefined) {
+    refuseUntil("pressure", "P28b", at.petitions.P28B ?? P28B_IN_CONTRACTS, "a man in his block is looked for and the status reads him, which the pocket_sense and POCKET_STATUS docs allow only with P28b");
+    if (at.sight?.registration?.kind !== "LOOKS") {
+      throw new PocketRulesError(`${label}.pressure without the sight block's registration LOOKS (pocket.sight.registration): a man in his block is looked for like any other`);
+    }
+    if (at.forcing !== "PER_RUSHER") {
+      throw new PocketRulesError(`${label}.pressure without pocket.forcing PER_RUSHER: a felt man sets must act by his time, which only the per-rusher rule reads`);
+    }
+    if (at.sight.cone === undefined) {
+      throw new PocketRulesError(`${label}.pressure without the vision cone (pocket.sight.cone): the cone is part of the owner's rule`);
+    }
+    if (!isObject(pressure)) throw new PocketRulesError(`${label}.pressure must be an object, got ${String(pressure)}`);
+    closedKeys(pressure, ["pressureFeltSeconds", "feltExtraYards", "inFrontYards", "feltStart"], `${label}.pressure`, "pressure by distance");
+    const { feltStart } = pressure;
+    if (feltStart !== undefined && feltStart !== "TOP" && feltStart !== "PACE") {
+      throw new PocketRulesError(`${label}.pressure.feltStart must be "TOP" or "PACE" (left out is TOP), got ${String(feltStart)}`);
+    }
+    if (feltStart === "PACE") {
+      refuseUntil("pressure.feltStart PACE", "P29", at.petitions.P29 ?? P29_IN_CONTRACTS, "a man in his block timed from his pile's pace is not what the feltSeconds and pocket_sense docs say until P29");
+    }
+    for (const key of ["pressureFeltSeconds", "inFrontYards"] as const) positive(pressure[key], `${label}.pressure.${key}`);
+    if (feltStart === "PACE") {
+      // AM-24's fit bounds.
+      const extra = pressure.feltExtraYards;
+      finite(extra, `${label}.pressure.feltExtraYards`);
+      if ((extra as number) < FELT_EXTRA_PACE_MIN || (extra as number) > FELT_EXTRA_PACE_MAX) {
+        throw new PocketRulesError(`${label}.pressure.feltExtraYards under feltStart PACE must be in [${String(FELT_EXTRA_PACE_MIN)}, ${String(FELT_EXTRA_PACE_MAX)}], got ${String(extra)}`);
+      }
+    } else {
+      positive(pressure.feltExtraYards, `${label}.pressure.feltExtraYards`);
+    }
+    if ((pressure.pressureFeltSeconds as number) < at.collapsingWithinSeconds) {
+      throw new PocketRulesError(
+        `${label}.pressure.pressureFeltSeconds (${String(pressure.pressureFeltSeconds)}) is below arrival.collapsingWithinSeconds (${String(at.collapsingWithinSeconds)}): the felt PRESSURE band would be empty`,
+      );
+    }
+  }
+  if (push !== undefined) {
+    refuseUntil("push", "P28c", at.petitions.P28C ?? P28C_IN_CONTRACTS, "the bull rush's PUSH words on shape L are P28c's");
+    if (at.contact === undefined) throw new PocketRulesError(`${label}.push without ${CONTACT_BLOCK}: a pile that reaches him is that block's contact`);
+    if (!isObject(push)) throw new PocketRulesError(`${label}.push must be an object, got ${String(push)}`);
+    closedKeys(push, ["pushMaxYardsPerSecond", "arriveYards"], `${label}.push`, "the bull rush");
+    for (const key of ["pushMaxYardsPerSecond", "arriveYards"] as const) positive(push[key], `${label}.push.${key}`);
+  }
+  if (giveGround !== undefined) {
+    refuseUntil("giveGround", "P26", at.petitions.P26 ?? P26_IN_CONTRACTS, "it writes QB_DECISION GIVE_GROUND, the choice P26 adds");
+    if (pressure === undefined && push === undefined) {
+      throw new PocketRulesError(`${label}.giveGround without ${label}.pressure or ${label}.push: it is a response to a man he has felt in front of him`);
+    }
+    if (at.outs === undefined) throw new PocketRulesError(`${label}.giveGround without ${OUTS_BLOCK}: it reads the side he breaks to`);
+    if (!isObject(giveGround)) throw new PocketRulesError(`${label}.giveGround must be an object, got ${String(giveGround)}`);
+    closedKeys(giveGround, ["giveGroundYards", "appeal"], `${label}.giveGround`, "giving ground");
+    positive(giveGround.giveGroundYards, `${label}.giveGround.giveGroundYards`);
+    checkAppeal(giveGround.appeal, `${label}.giveGround.appeal`);
+  }
+  return block as unknown as PlacesTunables;
 }
 
 /** ADR-089 step 7: the hemmed-in pick (plan §2.14): its two lists of three appeals, the FORCE target's raise and the drill. */
@@ -1336,7 +1567,7 @@ function checkMotion(block: unknown, tickStepSeconds: number): MotionTunables {
  * with a late block and reading A without one refused; `threatGeometry` from the free-run block
  * and P5.
  */
-function step3RulesOf(tunables: Tunables, shape: "S" | "L", petitions: ContractPetitions): PocketStep3Rules {
+function step3RulesOf(tunables: Tunables, petitions: ContractPetitions): PocketStep3Rules {
   const freeRunBlock: unknown = tunables.blitzPickup.freeRun;
   const lateBlockBlock: unknown = tunables.blitzPickup.lateBlock;
   const climbLaneBlock: unknown = tunables.pocket.climbLane;
@@ -1344,9 +1575,9 @@ function step3RulesOf(tunables: Tunables, shape: "S" | "L", petitions: ContractP
   const lateBlock = lateBlockBlock === undefined ? undefined : checkLateBlock(lateBlockBlock);
   const climbLane: PocketClimbLane =
     climbLaneBlock === undefined ? "INTERIOR" : oneOf(climbLaneBlock, CLIMB_LANES, "the climb lane rule (pocket.climbLane)");
-  if (lateBlock !== undefined && shape === "L" && !petitions.P17) {
+  if (lateBlock !== undefined && !petitions.P17) {
     throw new PocketRulesError(
-      "the late block (blitzPickup.lateBlock) on shape L (passRush.repClock) is refused until petition P17's doc text (the late block's rolled tick) is in contracts; shape S runs it",
+      "the late block (blitzPickup.lateBlock) on shape L (passRush.repClock) is refused until petition P17's doc text (the late block's rolled tick) is in contracts",
     );
   }
   if (freeRun?.reading === "C" && lateBlock !== undefined) {
@@ -1370,10 +1601,10 @@ function step3RulesOf(tunables: Tunables, shape: "S" | "L", petitions: ContractP
  * refused where it always was, at the top of the pass play that runs it.
  */
 export function playsLegacyRules(tunables: Tunables): boolean {
-  const { beatClock, repClock, approach } = tunables.passRush;
+  const { repClock, approach } = tunables.passRush;
   return (
     tunables.engineRules === undefined &&
-    beatClock === undefined &&
+    !namesDeletedBlockClock(tunables) &&
     repClock === undefined &&
     approach === undefined &&
     tunables.pocket.forcing === undefined &&
@@ -1382,7 +1613,8 @@ export function playsLegacyRules(tunables: Tunables): boolean {
     tunables.pocket.cleanPocket === undefined &&
     tunables.pocket.outs === undefined &&
     tunables.pocket.sight === undefined &&
-    tunables.pocket.feel === undefined
+    tunables.pocket.feel === undefined &&
+    step8BlocksOf(tunables).length === 0
   );
 }
 
@@ -1404,10 +1636,10 @@ export function playsTodaysLine(tunables: Tunables): boolean {
  * motion, clean-pocket block, outs block, sight block or feel block.
  */
 function isTodaysLinePlusContactTree(tunables: Tunables): boolean {
-  const { beatClock, repClock, approach } = tunables.passRush;
+  const { repClock, approach } = tunables.passRush;
   return (
     tunables.engineRules !== undefined &&
-    beatClock === undefined &&
+    !namesDeletedBlockClock(tunables) &&
     repClock === undefined &&
     approach !== undefined &&
     tunables.pocket.forcing === undefined &&
@@ -1417,7 +1649,8 @@ function isTodaysLinePlusContactTree(tunables: Tunables): boolean {
     tunables.pocket.cleanPocket === undefined &&
     tunables.pocket.outs === undefined &&
     tunables.pocket.sight === undefined &&
-    tunables.pocket.feel === undefined
+    tunables.pocket.feel === undefined &&
+    step8BlocksOf(tunables).length === 0
   );
 }
 
@@ -1434,9 +1667,10 @@ export function pocketRulesOf(tunables: Tunables): PocketRules {
  * constants (`pocketRulesOf`); a test gives its own pair to reach what a granted petition opens.
  */
 export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetitions): PocketRules {
+  assertNoDeletedBlockClock(tunables);
   if (playsLegacyRules(tunables)) return LEGACY;
   const stamp = tunables.engineRules;
-  const { beatClock, repClock, approach } = tunables.passRush;
+  const { repClock, approach } = tunables.passRush;
   const forcingBlock = tunables.pocket.forcing;
   const step3Blocks = step3BlocksOf(tunables);
   const step4Blocks = step4BlocksOf(tunables);
@@ -1447,21 +1681,18 @@ export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetition
   const sightBlock: unknown = tunables.pocket.sight;
   const feelBlock: unknown = tunables.pocket.feel;
   const step7Blocks = step7BlocksOf(tunables);
-  const clocks = (beatClock === undefined ? 0 : 1) + (repClock === undefined ? 0 : 1);
+  const clocks = repClock === undefined ? 0 : 1;
 
-  if (clocks === 2) {
-    throw new PocketRulesError("the tunables carry both block clocks (passRush.beatClock and passRush.repClock); a bundle runs one");
-  }
   if (clocks === 1 && approach === undefined) {
     throw new PocketRulesError("a block clock without the approach card (passRush.approach); pocket-1 publishes the approach on every threat");
   }
   // ADR-089 step 4: the card without a clock is kind T's, and only with the contact block.
   if (clocks === 0 && approach !== undefined && contactBlock === undefined) {
-    throw new PocketRulesError("the approach card (passRush.approach) without a block clock (passRush.beatClock or passRush.repClock)");
+    throw new PocketRulesError("the approach card (passRush.approach) without a block clock (passRush.repClock)");
   }
   // ADR-089 step 2: a forcing block alone is refused, never ignored.
   if (forcingBlock !== undefined && clocks === 0) {
-    throw new PocketRulesError("the forcing block (pocket.forcing) without a block clock (passRush.beatClock or passRush.repClock); it is a pocket-1 rule");
+    throw new PocketRulesError("the forcing block (pocket.forcing) without a block clock (passRush.repClock); it is a pocket-1 rule");
   }
   if (forcingBlock !== undefined && stamp === undefined) {
     throw new PocketRulesError("the forcing block (pocket.forcing) without its rules stamp (engineRules { name, overlayDigest })");
@@ -1469,7 +1700,7 @@ export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetition
   // ADR-089 step 3: a step-3 block under legacy (no block clock), or without its stamp, is refused, never ignored.
   for (const block of step3Blocks) {
     if (clocks === 0) {
-      throw new PocketRulesError(`${block.name} without a block clock (passRush.beatClock or passRush.repClock); it is a pocket-1 rule`);
+      throw new PocketRulesError(`${block.name} without a block clock (passRush.repClock); it is a pocket-1 rule`);
     }
     if (stamp === undefined) {
       throw new PocketRulesError(`${block.name} without its rules stamp (engineRules { name, overlayDigest })`);
@@ -1483,60 +1714,55 @@ export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetition
       throw new PocketRulesError(`${block.name} without its rules stamp (engineRules { name, overlayDigest })`);
     }
   }
-  // ADR-089 step 5a: the clean-pocket block is read on shapes S and L only. Under legacy (no block
+  // ADR-089 step 5a: the clean-pocket block is read on the block clock only. Under legacy (no block
   // clock, no stamp) and on kind T (no block clock) it is refused, and so is it without its stamp.
   if (cleanPocketBlock !== undefined) {
     if (clocks === 0) {
       throw new PocketRulesError(
         contactBlock === undefined
-          ? `${CLEAN_POCKET_BLOCK} without a block clock (passRush.beatClock or passRush.repClock); it is a pocket-1 rule, read on shapes S and L only`
-          : `${CLEAN_POCKET_BLOCK} on today's line plus contact (kind T), which has no block clock; it is read on shapes S and L only`,
+          ? `${CLEAN_POCKET_BLOCK} without a block clock (passRush.repClock); it is a pocket-1 rule, read on the block clock only`
+          : `${CLEAN_POCKET_BLOCK} on today's line plus contact (kind T), which has no block clock; it is read on the block clock only`,
       );
     }
     if (stamp === undefined) {
       throw new PocketRulesError(`${CLEAN_POCKET_BLOCK} without its rules stamp (engineRules { name, overlayDigest })`);
     }
   }
-  // ADR-089 step 6: the outs block is read on shapes S and L only, as the clean-pocket block is. Under
+  // ADR-089 step 6: the outs block is read on the block clock only, as the clean-pocket block is. Under
   // legacy (no block clock, no stamp) and on kind T (no block clock) it is refused, and so is it
   // without its stamp.
   if (outsBlock !== undefined) {
     if (clocks === 0) {
       throw new PocketRulesError(
         contactBlock === undefined
-          ? `${OUTS_BLOCK} without a block clock (passRush.beatClock or passRush.repClock); it is a pocket-1 rule, read on shapes S and L only`
-          : `${OUTS_BLOCK} on today's line plus contact (kind T), which has no block clock; it is read on shapes S and L only`,
+          ? `${OUTS_BLOCK} without a block clock (passRush.repClock); it is a pocket-1 rule, read on the block clock only`
+          : `${OUTS_BLOCK} on today's line plus contact (kind T), which has no block clock; it is read on the block clock only`,
       );
     }
     if (stamp === undefined) {
       throw new PocketRulesError(`${OUTS_BLOCK} without its rules stamp (engineRules { name, overlayDigest })`);
     }
   }
-  // ADR-089 step 7 (step-7 plan §1.2): the sight and feel blocks are read on shape S with its push
-  // window only. Under legacy (no block clock, no stamp), on kind T (no block clock), on shape L (no
-  // push window there, and a PUSH rusher is a rep that reported BEATEN before it won) and on shape S
-  // without the push window each is refused, and so is each without its stamp. The feel block needs
+  // ADR-089 step 7 (step-7 plan §1.2): the sight and feel blocks are read on the block clock once
+  // `STEP7_ON_L_BUILT` is true (a test grants it with `STEP7_ON_L`). Under legacy (no block clock, no
+  // stamp), on kind T (no block clock) and on the block clock while the constant is false each is
+  // refused, and so is each without its stamp. The feel block needs
   // the sight block (his guess is of a man he has registered), and either needs the outs block (step
   // 7 builds on step 6).
   for (const block of step7Blocks) {
     if (clocks === 0) {
       throw new PocketRulesError(
         contactBlock === undefined
-          ? `${block.name} without a block clock (passRush.beatClock or passRush.repClock); it is a pocket-1 rule, read on shape S with its push window only`
-          : `${block.name} on today's line plus contact (kind T), which has no block clock; it is read on shape S with its push window only`,
+          ? `${block.name} without a block clock (passRush.repClock); it is a pocket-1 rule, read on the block clock only`
+          : `${block.name} on today's line plus contact (kind T), which has no block clock; it is read on the block clock only`,
       );
     }
     if (stamp === undefined) {
       throw new PocketRulesError(`${block.name} without its rules stamp (engineRules { name, overlayDigest })`);
     }
-    if (repClock !== undefined) {
+    if (repClock !== undefined && !(petitions.STEP7_ON_L ?? STEP7_ON_L_BUILT)) {
       throw new PocketRulesError(
-        `${block.name} on shape L (passRush.repClock), which has no push window: a PUSH rusher there is a rep that reported BEATEN before it won; it is read on shape S with its push window only`,
-      );
-    }
-    if (beatClock?.pushWindow === undefined) {
-      throw new PocketRulesError(
-        `${block.name} on shape S without the push window (passRush.beatClock.pushWindow); it is read on shape S with its push window only`,
+        `${block.name} on shape L (passRush.repClock) is refused while STEP7_ON_L is withheld: the doc text of a bull rusher's registration there is not in contracts`,
       );
     }
   }
@@ -1550,12 +1776,12 @@ export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetition
   }
   if (clocks === 0 && motionBlock !== undefined) {
     throw new PocketRulesError(
-      `${MOTION_BLOCK} without a block clock (passRush.beatClock or passRush.repClock); today's line plus contact (kind T) runs the contact alone`,
+      `${MOTION_BLOCK} without a block clock (passRush.repClock); today's line plus contact (kind T) runs the contact alone`,
     );
   }
   if (clocks === 0 && contactBlock !== undefined && approach === undefined) {
     throw new PocketRulesError(
-      `${CONTACT_BLOCK} without a block clock needs the approach card (passRush.approach): today's line plus contact (kind T) labels every threat by shape S's rows`,
+      `${CONTACT_BLOCK} without a block clock needs the approach card (passRush.approach): today's line plus contact (kind T) labels every threat by the card's margin-only PUSH row`,
     );
   }
   if (stamp === undefined) {
@@ -1617,6 +1843,23 @@ export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetition
   step4Gate(step4Blocks, petitions);
   if (outs !== undefined) step6Gate(outs, petitions);
   if (sight !== undefined || feel !== undefined) step7Gate(sight, feel, petitions);
+  const placesBlock: unknown = tunables.pocket.places;
+  const places =
+    placesBlock === undefined
+      ? undefined
+      : checkPlaces(placesBlock, {
+          clocks,
+          stamp,
+          freeRun: tunables.blitzPickup.freeRun,
+          lateBlock: tunables.blitzPickup.lateBlock,
+          contact: contactBlock,
+          outs: outsBlock,
+          sight,
+          feel,
+          forcing: forcingOf(tunables),
+          collapsingWithinSeconds: tunables.arrival.collapsingWithinSeconds,
+          petitions,
+        });
 
   if (clocks === 0) {
     if (contact === undefined) throw new PocketRulesError("unreachable: kind T without the contact block");
@@ -1643,44 +1886,21 @@ export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetition
   const step6: PocketStep6Rules = { outs };
   const step7: PocketStep7Rules = { sight, feel };
 
-  if (beatClock !== undefined) {
-    positive(beatClock.thetaSeconds, "passRush.beatClock.thetaSeconds");
-    positive(beatClock.shape, "passRush.beatClock.shape");
-    finite(beatClock.ratingWeight, "passRush.beatClock.ratingWeight");
-    const w = beatClock.pushWindow;
-    if (w !== undefined) {
-      range(w.minMargin, w.maxMargin, "passRush.beatClock.pushWindow");
-      positive(w.lengthSeconds, "passRush.beatClock.pushWindow.lengthSeconds");
-      onTheGrid(w.lengthSeconds, tunables.clock.tickStepSeconds, "passRush.beatClock.pushWindow.lengthSeconds");
-    }
-    return Object.freeze({
-      kind: "S",
-      beatClock,
-      approach,
-      rules,
-      forcing,
-      ...step3RulesOf(tunables, "S", petitions),
-      ...step4,
-      ...step5,
-      ...step6,
-      ...step7,
-    });
-  }
   if (repClock === undefined) throw new PocketRulesError("unreachable: no block clock");
   positive(repClock.fullExpressionSeconds, "passRush.repClock.fullExpressionSeconds");
-  // Shape L never reads the step-7 blocks (refused above).
-  const step7Absent: PocketStep7Absent = { sight: undefined, feel: undefined };
+  // Shape L reads the step-7 blocks only when STEP7_ON_L is granted (else refused above, so both are undefined here).
   return Object.freeze({
     kind: "L",
     repClock,
     approach,
     rules,
     forcing,
-    ...step3RulesOf(tunables, "L", petitions),
+    ...step3RulesOf(tunables, petitions),
     ...step4,
     ...step5,
     ...step6,
-    ...step7Absent,
+    ...step7,
+    ...(places === undefined ? {} : { places }),
   });
 }
 
@@ -1806,6 +2026,9 @@ export function step7Gate(
       "P21r",
       "a live man the one roll has not registered is unseen at his hit, which QB_HIT.seen's doc with P21 allows only under sight by looks",
     );
+  }
+  if (sight?.cone !== undefined && !(petitions.P28A ?? P28A_IN_CONTRACTS)) {
+    refuse("the vision cone (pocket.sight.cone)", "P28a", "a look's pocket_sense CHECK carries the cone's modifier and pocketFeel in testsAttrs, which the kind's doc names only with P28a");
   }
   if (sight?.alarm !== undefined && !p13) {
     refuse("the alarm (pocket.sight.alarm)", "P13", "its pick is a pocket_movement CHECK on :alarm, a label P13's roll accounting writes");

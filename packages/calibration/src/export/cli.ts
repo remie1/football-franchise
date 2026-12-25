@@ -22,7 +22,7 @@ import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CALLER_VERSIONS, type CallerVersion } from "../caller/anticipate.js";
-import { ENGINE_RULES, isEngineRules, LEGACY_RULES, type EngineRules } from "../pocket/rules.js";
+import { ENGINE_RULES, isEngineRules, isShapeSRules, LEGACY_RULES, refuseShapeS, type EngineRules } from "../pocket/rules.js";
 import { exportGame } from "./gameFile.js";
 
 export const DEFAULT_OUT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../apps/game/public/games");
@@ -63,6 +63,7 @@ export function parseExportArgs(argv: readonly string[]): ExportCliArgs {
       }
       case "--engine-rules": {
         const v = next();
+        if (isShapeSRules(v)) refuseShapeS(`--engine-rules ${v}`);
         if (!isEngineRules(v)) throw new SyntaxError(`--engine-rules must be one of ${ENGINE_RULES.join(", ")}`);
         engineRules = v;
         break;

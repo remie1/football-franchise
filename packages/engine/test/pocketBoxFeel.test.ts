@@ -46,7 +46,7 @@ import { boxBand, boxDialsOf, boxFeelAt, boxLineTwentieths, boxRatingAttr, boxRn
 import type { BoxDials } from "../src/sim/feel.js";
 import type { BoxRating, FeelCurve, FeelTunables } from "../src/tunables.js";
 import { buildScenario } from "./fixtures.js";
-import { FEEL_CURVE, FEEL_FILED, FEEL_GUESS, FEEL_TRUTH, JF_TUNABLES, withQbRatings } from "./step7Fixtures.js";
+import { FEEL_CURVE, FEEL_FILED, FEEL_GUESS, FEEL_TRUTH, JFL_TUNABLES, withQbRatings } from "./step7Fixtures.js";
 
 /** The owner's two tackle-box answers: One rating (POCKET_FEEL) and Two judgments (AWARENESS). */
 const ANSWERS: readonly BoxRating[] = ["POCKET_FEEL", "AWARENESS"];
@@ -195,7 +195,7 @@ describe("ADR-089 step 7, 2.13: the draw, one box_feel CHECK", () => {
     for (let k = 0; k < 20; k++) {
       const tick = k / 2;
       for (const boxRating of ANSWERS) {
-        const check = drawBoxFeel({ tunables: JF_TUNABLES, dials: { boxRating, boxChance: FEEL_CURVE }, qb, tick, movementRng: movement });
+        const check = drawBoxFeel({ tunables: JFL_TUNABLES, dials: { boxRating, boxChance: FEEL_CURVE }, qb, tick, movementRng: movement });
         const line = boxLineTwentieths(FEEL_CURVE, boxRating === "POCKET_FEEL" ? 41 : 64);
         expect(check.checkKind).toBe(BOX_FEEL_KIND);
         expect(check.actors).toEqual([qb.bio.id]);
@@ -208,7 +208,7 @@ describe("ADR-089 step 7, 2.13: the draw, one box_feel CHECK", () => {
         expect(check.margin).toBe(check.roll.total - line / 20);
         expect(check.band).toBe(boxBand(check.roll.total, line));
         expect(check.band).toBe(check.margin <= 0 ? "OUTSIDE" : "INSIDE");
-        expect(check.tier).toBe(tierFor(JF_TUNABLES, check.margin));
+        expect(check.tier).toBe(tierFor(JFL_TUNABLES, check.margin));
         expect(check.testsAttrs).toEqual([boxRatingAttr(boxRating)]);
         expect("opposedRoll" in check).toBe(false);
         expect("rollRef" in check).toBe(false);
@@ -222,7 +222,7 @@ describe("ADR-089 step 7, 2.13: the draw, one box_feel CHECK", () => {
   it("P22's payload: boxFeelPayload of the drawn CHECK in checkPayload's key order for a CHECK with a roll, target and band last, testsAttrs the answer's rating, no opposedRoll and no rollRef", () => {
     const qb = qbWith(30, 70);
     for (const boxRating of ANSWERS) {
-      const check = drawBoxFeel({ tunables: JF_TUNABLES, dials: { boxRating, boxChance: FEEL_CURVE }, qb, tick: 4.5, movementRng: movementOf("pocket-box-payload") });
+      const check = drawBoxFeel({ tunables: JFL_TUNABLES, dials: { boxRating, boxChance: FEEL_CURVE }, qb, tick: 4.5, movementRng: movementOf("pocket-box-payload") });
       const payload = boxFeelPayload(check);
       expect(Object.keys(payload)).toEqual(["checkKind", "actors", "roll", "tier", "margin", "testsAttrs", "target", "band"]);
       expect(payload).toEqual({
@@ -240,7 +240,7 @@ describe("ADR-089 step 7, 2.13: the draw, one box_feel CHECK", () => {
 
   it("the same fork and tick give the same CHECK (rule 4); each tick its own label", () => {
     const qb = qbWith(30, 70);
-    const draw = (seed: string, tick: number) => drawBoxFeel({ tunables: JF_TUNABLES, dials: boxDialsOf(FEEL_FILED), qb, tick, movementRng: movementOf(seed) });
+    const draw = (seed: string, tick: number) => drawBoxFeel({ tunables: JFL_TUNABLES, dials: boxDialsOf(FEEL_FILED), qb, tick, movementRng: movementOf(seed) });
     for (const tick of [0.5, 1, 2.5]) expect(draw("pocket-box-again", tick)).toEqual(draw("pocket-box-again", tick));
     expect(new Set([0.5, 1, 2.5].map((tick) => draw("pocket-box-again", tick).roll.rngLabel)).size).toBe(3);
     // Another seed, its own faces (over 20 ticks, test values, at least one differs).
@@ -266,7 +266,7 @@ describe("ADR-089 step 7, 2.13: each tackle-box answer, its own leaf, read by re
       [50, 25],
       [70, 10],
     ] as const) {
-      const at = (awareness: number) => drawBoxFeel({ tunables: JF_TUNABLES, dials, qb: qbWith(pocketFeel, awareness), tick: 3, movementRng: movementOf("pocket-box-leaf") });
+      const at = (awareness: number) => drawBoxFeel({ tunables: JFL_TUNABLES, dials, qb: qbWith(pocketFeel, awareness), tick: 3, movementRng: movementOf("pocket-box-leaf") });
       expect(at(20).target).toBe(target);
       expect(at(20).testsAttrs).toEqual([attrId("pocketFeel")]);
       expect(at(20)).toEqual(at(90));
@@ -280,7 +280,7 @@ describe("ADR-089 step 7, 2.13: each tackle-box answer, its own leaf, read by re
       [50, 25],
       [70, 10],
     ] as const) {
-      const at = (pocketFeel: number) => drawBoxFeel({ tunables: JF_TUNABLES, dials, qb: qbWith(pocketFeel, awareness), tick: 3, movementRng: movementOf("pocket-box-leaf") });
+      const at = (pocketFeel: number) => drawBoxFeel({ tunables: JFL_TUNABLES, dials, qb: qbWith(pocketFeel, awareness), tick: 3, movementRng: movementOf("pocket-box-leaf") });
       expect(at(20).target).toBe(target);
       expect(at(20).testsAttrs).toEqual([attrId("awareness")]);
       expect(at(20)).toEqual(at(90));
@@ -291,8 +291,8 @@ describe("ADR-089 step 7, 2.13: each tackle-box answer, its own leaf, read by re
     const qb = qbWith(30, 70);
     const movement = movementOf("pocket-box-both");
     for (const tick of [0.5, 1, 2.5, 4.5]) {
-      const one = drawBoxFeel({ tunables: JF_TUNABLES, dials: { boxRating: "POCKET_FEEL", boxChance: FEEL_CURVE }, qb, tick, movementRng: movement });
-      const two = drawBoxFeel({ tunables: JF_TUNABLES, dials: { boxRating: "AWARENESS", boxChance: FEEL_CURVE }, qb, tick, movementRng: movement });
+      const one = drawBoxFeel({ tunables: JFL_TUNABLES, dials: { boxRating: "POCKET_FEEL", boxChance: FEEL_CURVE }, qb, tick, movementRng: movement });
+      const two = drawBoxFeel({ tunables: JFL_TUNABLES, dials: { boxRating: "AWARENESS", boxChance: FEEL_CURVE }, qb, tick, movementRng: movement });
       expect(two.roll).toEqual(one.roll);
       expect([one.target, two.target]).toEqual([33, 10]);
       expect(one.band).toBe(boxBand(one.roll.total, 660));
@@ -307,12 +307,12 @@ describe("ADR-089 step 7, 2.13: at the truth no die, and the dials", () => {
   it("at the truth no :box is drawn and he feels INSIDE, his true spot at the hemmed-in pick", () => {
     const qb = qbWith(30, 30);
     for (const tick of [0, 2.5, 9.5]) {
-      const read = boxFeelAt(FEEL_TRUTH, { tunables: JF_TUNABLES, qb, tick, movementRng: UNTOUCHED });
+      const read = boxFeelAt(FEEL_TRUTH, { tunables: JFL_TUNABLES, qb, tick, movementRng: UNTOUCHED });
       expect(read).toEqual({ band: "INSIDE" });
       expect("check" in read).toBe(false);
     }
     // His guess on and his feel for the box at the truth (JF1's block): no draw either.
-    expect(boxFeelAt(FEEL_GUESS, { tunables: JF_TUNABLES, qb, tick: 1, movementRng: UNTOUCHED })).toEqual({ band: "INSIDE" });
+    expect(boxFeelAt(FEEL_GUESS, { tunables: JFL_TUNABLES, qb, tick: 1, movementRng: UNTOUCHED })).toEqual({ band: "INSIDE" });
   });
 
   it("with his feel for the box, boxFeelAt is the draw: its band, and the CHECK beside it, under either answer", () => {
@@ -320,7 +320,7 @@ describe("ADR-089 step 7, 2.13: at the truth no die, and the dials", () => {
     for (const boxRating of ANSWERS) {
       const feel: FeelTunables = { ...FEEL_FILED, boxRating };
       for (const tick of [0.5, 2.5, 4.5]) {
-        const at = { tunables: JF_TUNABLES, qb, tick, movementRng: movementOf("pocket-box-at") };
+        const at = { tunables: JFL_TUNABLES, qb, tick, movementRng: movementOf("pocket-box-at") };
         const read = boxFeelAt(feel, at);
         const check = drawBoxFeel({ ...at, dials: { boxRating, boxChance: FEEL_CURVE } });
         expect(read).toEqual({ band: check.band, check });
@@ -342,6 +342,6 @@ describe("ADR-089 step 7, 2.13: at the truth no die, and the dials", () => {
     expect(() => boxDialsOf(noChance as FeelTunables)).toThrow(NO_DIALS);
     expect(() => boxDialsOf({ ...FEEL_TRUTH, boxRating: "POCKET_FEEL", boxChance: FEEL_CURVE } as unknown as FeelTunables)).toThrow(NO_DIALS);
     // With his feel for the box on and a dial missing, boxFeelAt refuses before any die.
-    expect(() => boxFeelAt(noAnswer as FeelTunables, { tunables: JF_TUNABLES, qb: qbWith(50, 50), tick: 1, movementRng: UNTOUCHED })).toThrow(NO_DIALS);
+    expect(() => boxFeelAt(noAnswer as FeelTunables, { tunables: JFL_TUNABLES, qb: qbWith(50, 50), tick: 1, movementRng: UNTOUCHED })).toThrow(NO_DIALS);
   });
 });

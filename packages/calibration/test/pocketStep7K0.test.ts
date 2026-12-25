@@ -46,44 +46,20 @@ import {
 import {
   ALL_ARM_IDS,
   ARM_STEPS,
-  armById,
-  armRefusal,
-  everyArm,
   isAnyArmId,
-  isRunIdOf,
-  isStep7ArmId,
-  isStep7SecondGradingId,
   runIdsOf,
-  step5ArmRefusal,
-  step6ArmRefusal,
-  step7ArmRefusal,
-  step7HarnessOnly,
-  STEP6_RUN_IDS,
   STEP7_ARM_IDS,
   STEP7_RUN_IDS,
   STEP7_SECOND_GRADING_IDS,
-  type ArmId,
+  STEP5B_POINT_IDS,
 } from "../src/pocket/arms.js";
 import { FILED_PATH } from "../src/pocket/bands.js";
 import { loadFiled } from "../src/pocket/filed.js";
 import {
-  ENGINE_RULES,
-  EngineRulesError,
-  engineRulesNamed,
-  isEngineRules,
-  isStampedRules,
   P21_IN_CONTRACTS,
-  pocketStepOf,
   POCKET_1_S7_DIGEST,
   POCKET_1_S7_LOOK_TARGET,
   POCKET_1_S7_ONE_ROLL_TARGET,
-  POCKET_1_S7_REFUSAL,
-  POCKET_1_S7_RULES,
-  step7RulesRefusal,
-  readsStep6Facts,
-  readsStep7Facts,
-  rulesTunables,
-  type StampedRules,
 } from "../src/pocket/rules.js";
 import { STEP6_MEASURES_FORMAT } from "../src/pocket/s6Grade.js";
 import { parsePocketArgs, parseStep7Args, pocketCommand, STEP5_SPLIT_REFUSAL, STEP7_AFTER_OWNER_REFUSAL } from "../src/pocket/step0.js";
@@ -339,55 +315,12 @@ describe("step 7's arm ids, named and inert (plan §3.1 item 2, §5, §13.2)", (
     expect(runIdsOf(7)).toBe(STEP7_RUN_IDS);
     expect([...ARM_STEPS]).toEqual([1, 2, 3, 4, "5a", "5b", 6, 7]);
     // ALL_ARM_IDS gains them after step 6's 35, so AM-16's and AM-19's maps name arms of this build.
-    expect(ALL_ARM_IDS).toHaveLength(200);
+    // The relocated 5b's ids (N1 to N14, then step 6's second grading's ids that step 7's list lacks) follow, append-only.
+    expect(ALL_ARM_IDS).toHaveLength(224);
     expect(ALL_ARM_IDS.slice(120, 168)).toEqual([...STEP7_ARM_IDS]);
-    expect(ALL_ARM_IDS.slice(168)).toEqual([...STEP7_SECOND_GRADING_IDS]);
+    expect(ALL_ARM_IDS.slice(168, 200)).toEqual([...STEP7_SECOND_GRADING_IDS]);
+    expect(ALL_ARM_IDS.slice(200)).toEqual([...STEP5B_POINT_IDS, "H7W", "H8W", "H9W", "H10W", "H11W", "H12W", "H13W", "H14W", "H15W", "H0MW"]);
     expect(Object.isFrozen(ALL_ARM_IDS)).toBe(true);
-  });
-
-  it("every step-7 id is an arm of this build that nothing plays: armById refuses each by name, and only step 7's run list takes its arms", () => {
-    const defined = everyArm().map((a) => a.id as string);
-    const others = ARM_STEPS.filter((s) => s !== 7);
-    for (const id of STEP7_ARM_IDS) {
-      expect(isAnyArmId(id), id).toBe(true);
-      expect([isStep7ArmId(id), isStep7SecondGradingId(id)], id).toEqual([true, false]);
-      expect(isRunIdOf(7, id), id).toBe(true);
-      for (const s of others) expect(isRunIdOf(s, id), `${id} at ${String(s)}`).toBe(false);
-      // Defined since K1 (pocketStep7Arms.test.ts reads each refusal's words): refused, or built only by the step-7 harness's builder.
-      const refusal = step7ArmRefusal(id);
-      // Since the bundle commit (the look target 50 and J10's 37 in the overlays) J10 plays (P13r and P21r lifted; the one roll is refused only by a test's withheld flag), only JF10 and JF11 (played under two judgments only) are refused.
-      expect(refusal === undefined, id).toBe(!["JF10", "JF11"].includes(id));
-      if (refusal !== undefined) {
-        expect(refusal.startsWith(`${id} is one of step 7's arms, defined in this build (ADR-089 step 7, plan §5), `), id).toBe(true);
-        expect(refusal.endsWith("; nothing plays it before step 7's gate opens (step7.ts, plan §10.3)"), id).toBe(true);
-      }
-      const e = thrown(() => armById(id));
-      expect(e, id).toBeInstanceOf(EngineRulesError);
-      expect((e as Error).message, id).toBe(`arms: ${refusal ?? step7HarnessOnly(id)}: nothing plays it`);
-      expect([armRefusal(id), step5ArmRefusal(id), step6ArmRefusal(id)], id).toEqual([undefined, undefined, undefined]);
-      expect(defined.includes(id), id).toBe(false);
-    }
-    // The second grading's ids are arms (AM-19's map names them) that no run list of this build takes.
-    for (const id of STEP7_SECOND_GRADING_IDS) {
-      expect(isAnyArmId(id), id).toBe(true);
-      expect([isStep7ArmId(id), isStep7SecondGradingId(id)], id).toEqual([false, true]);
-      for (const s of ARM_STEPS) expect(isRunIdOf(s, id), `${id} at ${String(s)}`).toBe(false);
-      expect(step7ArmRefusal(id), id).toBe(
-        `${id} is one of step 7's second grading's arms, named in this build but not yet defined (ADR-089 step 7, plan §13.2): played at the winning clock by the relocated 5b's command, under its own plan`,
-      );
-      expect((thrown(() => armById(id)) as Error).message, id).toBe(`arms: ${step7ArmRefusal(id)!}: nothing plays it`);
-      expect(defined.includes(id), id).toBe(false);
-    }
-    // Every earlier id reads as before: none is a step-7 id, and H0 is in step 6's run and step 7's (its base).
-    for (const id of ALL_ARM_IDS.slice(0, 120)) {
-      expect([isStep7ArmId(id), isStep7SecondGradingId(id), step7ArmRefusal(id)], id).toEqual([false, false, undefined]);
-      expect(isRunIdOf(7, id), id).toBe(id === "H0");
-    }
-    expect([isRunIdOf(6, "H0"), STEP6_RUN_IDS[3]]).toEqual([true, "H0"]);
-    for (const id of ["J28", "JX", "J0WW", "H1W", "JF12", "JB1"]) {
-      expect([isAnyArmId(id), isStep7ArmId(id), isStep7SecondGradingId(id), step7ArmRefusal(id)], id).toEqual([false, false, false, undefined]);
-    }
-    expect(() => armById("J28" as ArmId)).toThrow(/^arms: no arm J28$/);
   });
 
   it("AM-16's and AM-19's base maps, as filed in filing.md §3.2 and §6.2, name arms of this build on stand-in entries; an id past J27 or JF11W does not (the committed file is only read)", () => {
@@ -420,28 +353,6 @@ describe("step 7's arm ids, named and inert (plan §3.1 item 2, §5, §13.2)", (
     past19.entries.push(standInEntry("AM-18", { steps: ["7", "5b"] }));
     past19.entries.push(standInGuard(past19, "AM-19", ["5b"], { "5b": { ...AM19_BASES["5b"], J28W: "H0W" } }, AM19_EXTRA(past19)));
     expect(amendmentsProblems(past19, filing)).toEqual([`entries.${String(n + 4)}.rule.bases.5b.J28W: not an arm of this build`]);
-  });
-});
-
-describe("the name pocket-1.s7, recorded at step 7's bundle-record commit (plan §1.1, §3.1 item 2, §3.2 K1)", () => {
-  it("pocketStepOf maps it to 7 and readsStep7Facts reads it; rulesTunables builds it at the recorded digest; it is a stamped name since K1 and an engine rules name since the record", () => {
-    expect(POCKET_1_S7_RULES).toBe("pocket-1.s7");
-    expect(pocketStepOf(POCKET_1_S7_RULES)).toBe(7);
-    expect([readsStep6Facts(POCKET_1_S7_RULES), readsStep7Facts(POCKET_1_S7_RULES)]).toEqual([true, true]);
-    expect(POCKET_1_S7_DIGEST).toBe("fnv1a:d2ad1a66");
-    expect(rulesTunables(POCKET_1_S7_RULES).engineRules?.overlayDigest).toBe(POCKET_1_S7_DIGEST);
-    // The refusal keeps its words and its test through the records seam.
-    expect(step7RulesRefusal(POCKET_1_S7_RULES, {})).toBe(POCKET_1_S7_REFUSAL);
-    expect(POCKET_1_S7_REFUSAL).toBe(
-      "pocket-1.s7 is named but not recorded: it is recorded after step 7's bundle commit (its overlay digest POCKET_1_S7_DIGEST, with ENGINE_RULES taking the name), so no run, export or save names it before then (ADR-089 step 7, plan §1.1)",
-    );
-    expect([isEngineRules(POCKET_1_S7_RULES), isStampedRules(POCKET_1_S7_RULES)]).toEqual([true, true]);
-    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s6", "pocket-1.s7"]);
-    expect(engineRulesNamed(POCKET_1_S7_RULES, "--engine-rules")).toBe(POCKET_1_S7_RULES);
-    // A name past it is refused as any unknown name is.
-    expect(pocketStepOf("pocket-1.s8")).toBeUndefined();
-    expect(() => rulesTunables("pocket-1.s8" as unknown as StampedRules)).toThrow(/^no bundle for engine rules pocket-1\.s8$/);
-    expect(() => engineRulesNamed("pocket-1.s8", "--engine-rules")).toThrow(/^--engine-rules: engine rules "pocket-1\.s8" are not in this build/);
   });
 });
 
@@ -535,7 +446,8 @@ describe("step 7's gate in this build (plan §10.3), refusing before anything pl
     // AM-17 until FL2 (fnv1a:d4b6ff39), AM-1 to AM-19 until FL3 (fnv1a:b20024b5), and AM-1 to AM-21 since,
     // pinned by FL3.
     expect(st.viewDigest).toBe("fnv1a:a5112c3f");
-    expect(st.viewDigest).toBe(AMENDMENTS_DIGEST);
+    // AM-22 (the relocated 5b's build and gate) is filed before 5b: the whole file moved, step 7's view did not.
+    expect(st.viewDigest).not.toBe(AMENDMENTS_DIGEST);
     expect(st.viewDigest).not.toBe(STEP6_AMENDMENTS_PIN);
     expect(st.viewPin).toBe("fnv1a:a5112c3f");
     expect(STEP7_AMENDMENTS_PIN).toBe(st.viewDigest);
@@ -833,7 +745,7 @@ describe("what the gate reads, piece by piece (plan §10.3)", () => {
     // Since FL1 the committed view holds AM-15's Go on, AM-16 and AM-17, since FL2 AM-18 and AM-19 too
     // (the relocated 5b's readings and guard, which step 7's gate does not read), and since FL3 both halves' readings.
     const committedFacts = step7ViewFacts(amendmentsAtStep(whole(), "7"));
-    expect(committedFacts.ids).toEqual(whole().entries.map((e) => e.id));
+    expect(committedFacts.ids).toEqual(whole().entries.filter((e) => e.filedBeforeStep !== "5b").map((e) => e.id));
     expect([committedFacts.guard, committedFacts.mirror, committedFacts.toFill]).toEqual(["AM-16", "AM-17", []]);
     expect(committedFacts.firstHalf?.answers).toEqual({ neverRises: "TWO_SE", stepUpSack: "A2" });
     expect(committedFacts.secondHalf?.answers).toEqual({ tackleBox: "ONE_RATING", grounding: "CALL", guessTick: "TO_THE_TENTH" });

@@ -59,7 +59,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { canonicalise } from "../harness/digest.js";
 import { AMENDMENTS_PATH, entryOf, guardFor, openAmendmentsAtStep, STEP2_AMENDMENTS_DIGEST, type BaseMap } from "./amendments.js";
-import { armById, STEP2_ARM_DEFS, STEP2_ARM_IDS, STEP2_BASES, STEP2_RUN_IDS, type ArmId } from "./arms.js";
+import { armById, armDefById, STEP2_ARM_DEFS, STEP2_ARM_IDS, STEP2_BASES, STEP2_RUN_IDS, type ArmId } from "./arms.js";
 import { FILED_PATH, type GuardClock, type IntMix } from "./bands.js";
 import type { ThrowClass } from "./constructs.js";
 import { goldenGames, type SeedSet } from "./corpus.js";
@@ -224,8 +224,8 @@ export function preflightStep2(filedPath: string, amendmentsPath: string, pin: s
   if (missing.length > 0) refuse(`${entry.id}'s step-2 base map names no base for ${missing.join(", ")}: every graded arm needs one`);
   const extra = Object.keys(bases).filter((id) => !(STEP2_ARM_IDS as readonly string[]).includes(id));
   if (extra.length > 0) refuse(`${entry.id}'s step-2 base map names ${extra.join(", ")}, which step 2 does not grade (B1 to B7)`);
-  const differ = STEP2_ARM_IDS.filter((id) => bases[id] !== armById(id).base);
-  if (differ.length > 0) refuse(`${entry.id}'s step-2 base map reads ${differ.map((id) => `${id} against ${String(bases[id])}, and this build's arm against ${String(armById(id).base)}`).join("; ")}`);
+  const differ = STEP2_ARM_IDS.filter((id) => bases[id] !== armDefById(id).base);
+  if (differ.length > 0) refuse(`${entry.id}'s step-2 base map reads ${differ.map((id) => `${id} against ${String(bases[id])}, and this build's arm against ${String(armDefById(id).base)}`).join("; ")}`);
   return {
     file,
     guard: {
@@ -503,7 +503,7 @@ export function gradeStep2(records: Step2Records, file: FiledFile, guard: Step2G
 
   // --- the structural proofs and the fold checks ---
   const proofs: Step2Proof[] = [];
-  const isPerRusher = (id: ArmId): boolean => armById(id).forcing === "PER_RUSHER";
+  const isPerRusher = (id: ArmId): boolean => armDefById(id).forcing === "PER_RUSHER";
 
   const selfRule = present.filter((x) => !isPerRusher(x.id));
   const selfExceptions = present.flatMap((x) => LEAGUES.flatMap((l) => {
@@ -902,12 +902,12 @@ export function gradeStep2(records: Step2Records, file: FiledFile, guard: Step2G
           warning: { statusTicks: f.warning.statusTicks, warningTicks: f.warning.warningTicks, cleanWithWarning: f.warning.cleanWithWarning, failures: f.warning.problemCount },
           selfCheck: selfCheckOf(f.mustAct),
           quickPressure: m.quickPressure, floorCounter: m.floorCounter, cleanWithLiveWonRep: m.cleanWithLiveWonRep,
-          ...(armById(id).clock.kind === "S" ? { passRushWin: m.passRushWin } : {}),
+          ...(armDefById(id).clock.kind === "S" ? { passRushWin: m.passRushWin } : {}),
           missRuleN: m.missRuleN, s1Problems: s1Problems(r.s1[league]).length, s2Problems: s2Problems(s2Of(r, league)),
         }];
       });
       const label = dirOnly(id);
-      arms.push({ arm: labelOf(id), role: STEP2_BASES.find((b) => b.id === id)?.role ?? armById(id).role, league, ...(label === undefined ? {} : { label }), bySet });
+      arms.push({ arm: labelOf(id), role: STEP2_BASES.find((b) => b.id === id)?.role ?? armDefById(id).role, league, ...(label === undefined ? {} : { label }), bySet });
     }
   }
 
@@ -1011,7 +1011,7 @@ export function m2Section(file: FiledFile, at: (id: ArmId, s: SeedSet) => Step2R
     for (const league of LEAGUES) {
       const present = sets.flatMap((s) => (at(id, s) === undefined ? [] : [{ s, f: at(id, s)!.s2[league].m2 }]));
       if (present.length === 0) continue;
-      const perRusher = armById(id).forcing === "PER_RUSHER";
+      const perRusher = armDefById(id).forcing === "PER_RUSHER";
       if (!perRusher && present.length > 1) for (const p of present) rows.push(m2Row(id, league, String(p.s), p.f));
       rows.push(m2Row(id, league, present.map((p) => String(p.s)).join(" and "), present.map((p) => p.f).reduce((a, b) => mergeM2StreamFolds(a, b))));
     }

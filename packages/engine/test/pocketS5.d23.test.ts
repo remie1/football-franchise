@@ -35,9 +35,9 @@ import type { Tunables } from "../src/tunables.js";
 import type { PlayCalls } from "../src/types.js";
 import { PASS_FIXTURES } from "./pocketTunables.js";
 import { withPicture } from "./snapFixtures.js";
-import { S4S_TUNABLES } from "./step4Fixtures.js";
+import { S4L_TUNABLES } from "./step4Fixtures.js";
 import {
-  S5S_TUNABLES,
+  S5L_TUNABLES,
   S5_TUNABLES,
   checkOf,
   cleanParts,
@@ -87,8 +87,8 @@ function tickBefore(order: number): number {
 type Run = { readonly label: string; readonly tunables: Tunables; readonly picture: boolean };
 const S5_RUNS: readonly Run[] = [
   { label: "s5 (picture)", tunables: S5_TUNABLES, picture: true },
-  { label: "s5 shape S", tunables: S5S_TUNABLES, picture: false },
-  { label: "s5 shape S, clean bench", tunables: onCleanBench(S5S_TUNABLES), picture: false },
+  { label: "s5 shape L", tunables: S5L_TUNABLES, picture: false },
+  { label: "s5 shape L, clean bench", tunables: onCleanBench(S5L_TUNABLES), picture: false },
 ];
 
 function play(run: Run, calls: (c: PlayCalls) => PlayCalls, build: () => { state: Parameters<typeof simulatePassPlay>[0]; calls: PlayCalls }, seed: string): readonly MatchEventEnvelope[] {
@@ -137,7 +137,7 @@ describe("ADR-089 step 5a: D23 in play", () => {
     let belowS5 = 0;
     for (const [fixture, build] of PASS_FIXTURES) {
       for (let i = 0; i < 100; i++) {
-        for (const [tunables, isBase] of [[onCleanBench(S4S_TUNABLES), true], [onCleanBench(S5S_TUNABLES), false]] as const) {
+        for (const [tunables, isBase] of [[onCleanBench(S4L_TUNABLES), true], [onCleanBench(S5L_TUNABLES), false]] as const) {
           clearSpies();
           const { state, calls } = build();
           const { events } = simulatePassPlay(state, calls, `d23-bite-${fixture}-${i}`, tunables);
@@ -222,12 +222,12 @@ describe("ADR-089 step 5a: D23 on the run", () => {
       }
     }
     expect(cleanOuts).toBeGreaterThan(50);
-    expect(cleanThrows).toBeGreaterThan(5);
+    expect(cleanThrows).toBeGreaterThan(1);
     expect(pressuredBelow).toBeGreaterThan(0);
   });
 
   it("with d23 alone there is no :clean die; a clean expiry with nobody at 30 goes on to today's end of tick", () => {
-    const d23Only = withCleanPocket(restampS5(S4S_TUNABLES, "fnv1a:7f5a00e3"), cleanParts({ move: false, breakOut: false, bump: false, d23OnRun: false }));
+    const d23Only = withCleanPocket(restampS5(S4L_TUNABLES, "fnv1a:7f5a00e3"), cleanParts({ move: false, breakOut: false, bump: false, d23OnRun: false }));
     let empty = 0;
     for (const [fixture, build] of PASS_FIXTURES) {
       for (let i = 0; i < 30; i++) {

@@ -65,7 +65,7 @@ import { fileURLToPath } from "node:url";
 import type { GameSnapshot } from "@ff/engine";
 import { canonicalise } from "../harness/digest.js";
 import { AMENDMENTS_PATH, amendmentsAtStep, amendmentsDigest, entryOf, guardFor, loadAmendments, STEP3_AMENDMENTS_DIGEST, type AmendmentEntry, type AmendmentsFile } from "./amendments.js";
-import { armById, isAnyArmId, isStep6ArmId, step5ArmDef, step6ArmDef, step6ArmsWith, STEP6_RUN_IDS, type ArmId, type Step6Arm, type Step6ArmId } from "./arms.js";
+import { armById, isAnyArmId, isStep6ArmId, step5ArmDef, step6ArmDef, step6ArmsWith, STEP6_RUN_IDS, type Arm, type ArmId, type Step6Arm, type Step6ArmId } from "./arms.js";
 import { FILED_PATH } from "./bands.js";
 import { goldenGames, type SeedSet } from "./corpus.js";
 import { filedDigest, STEP0_FILED_DIGEST, type FiledFile, type JsonValue } from "./filed.js";
@@ -76,6 +76,7 @@ import type { League } from "./report.js";
 import { CAUGHT_SEEN, POCKET_1_S5A_DIGEST, POCKET_1_S6_DIGEST, readsStep3Facts, SCRAMBLE_STARTS, SPENT_CHECKLISTS, step6PetitionsUnder, type OutsOptions, type StampPetitions, type Step6Petition, type Step6Petitions } from "./rules.js";
 import { s2ContextOf } from "./s2Stream.js";
 import { s5DropbacksOf } from "./s5Stream.js";
+import { emptyNewCountCurve, foldNewCountCurve, type NewCountCurve } from "./s7Rows.js";
 import { emptyStep6LeagueFolds, finishStep6League, foldRatingsGame, foldStep6Game, thirdsOf, type Step6LeagueFolds } from "./s6Checks.js";
 import {
   gradeStep6,
@@ -435,6 +436,15 @@ export interface PlayStep6Options {
   readonly classify: ThrowClassifier;
   /** The built arm (`buildStep6Arm` under AM-13's answers): given for a step-6 arm, absent on D1, F5 and E9. */
   readonly arm?: Step6Arm;
+  /**
+   * The second grading at T6 (ADR-089 AM-25): the step-6 id whose folds and fold flags the play reads, the record keeping
+   * the played arm's own id (H7W reads as H7, F0 as F5). Without it the arm's id is read, as at step 6.
+   */
+  readonly foldId?: ArmId;
+  /** With `foldId`, a built arm that carries no step-6 recipe (F0, read as F5); it plays its own tree. */
+  readonly base?: Arm;
+  /** The second grading: also fold the new count's curve by release bin, in the record's `s5b` section (off by default). */
+  readonly newCount?: boolean;
   /** The passer's Mobility third on the generated league (`thirdsOf`), from the seed set's rosters before any arm plays. */
   readonly thirdOf?: ThirdOf;
   /** Tests only: plays the step-4 part (default `playStep4Arm`). */
@@ -465,6 +475,14 @@ function playedArmProblem(id: ArmId, arm: Step6Arm | undefined): string | undefi
   return undefined;
 }
 
+/** Why `playStep6Arm` will not play `id` read as `foldId` (the second grading: a step-6 arm's twin, or F0 as F5), or undefined. */
+function windowedArmProblem(id: ArmId, foldId: ArmId, arm: Step6Arm | undefined, base: Arm | undefined): string | undefined {
+  if (isStep6ArmId(foldId)) return arm === undefined || base !== undefined ? `${id} is read as the step-6 arm ${foldId}: it plays as a built step-6 arm` : arm.id === id ? undefined : `the built arm is ${arm.id}, not ${id}`;
+  if (!(STEP6_RUN_IDS as readonly string[]).includes(foldId)) return `${foldId} is not in step 6's run (${STEP6_RUN_IDS.join(", ")})`;
+  if (arm !== undefined || base === undefined) return `${id} is read as ${foldId}, not a step-6 arm: it plays as a built base arm with no step-6 recipe`;
+  return base.id === id ? undefined : `the built arm is ${base.id}, not ${id}`;
+}
+
 /**
  * Plays one arm on both leagues at one seed set: step 4's record through step 5's play, with step 5's
  * folds (`foldStep5Game`) and step 6's (`foldStep6Game`) on every game, each league's metrics totals
@@ -476,16 +494,19 @@ function playedArmProblem(id: ArmId, arm: Step6Arm | undefined): string | undefi
  */
 export function playStep6Arm(id: ArmId, seedSet: SeedSet, env: Step1Env, opts: PlayStep6Options): Step6Record {
   const arm = opts.arm;
-  const problem = playedArmProblem(id, arm);
+  const fid = opts.foldId ?? id;
+  const problem = opts.foldId === undefined ? playedArmProblem(id, arm) : windowedArmProblem(id, opts.foldId, arm, opts.base);
   if (problem !== undefined) throw new Error(`ADR-089 step 6: ${problem}`);
   const state5: Record<League, Step5LeagueFolds> = { flat: emptyStep5LeagueFolds(), gen: emptyStep5LeagueFolds() };
   const state6: Record<League, Step6LeagueFolds> = { flat: emptyStep6LeagueFolds(), gen: emptyStep6LeagueFolds() };
   const ratings = arm?.step6.ratings;
+  const played = arm ?? opts.base;
+  const newCount: Record<League, NewCountCurve> | undefined = opts.newCount === true ? { flat: emptyNewCountCurve(), gen: emptyNewCountCurve() } : undefined;
   const fold = {
-    agree: S6_AGREE_ARMS.includes(id),
-    m5: S6_M5_ARMS.includes(id),
-    digests: S6_DIGEST_ARMS.includes(id),
-    crossCheck: S6_CROSS_CHECK_ARMS.includes(id),
+    agree: S6_AGREE_ARMS.includes(fid),
+    m5: S6_M5_ARMS.includes(fid),
+    digests: S6_DIGEST_ARMS.includes(fid),
+    crossCheck: S6_CROSS_CHECK_ARMS.includes(fid),
   };
   const play = opts.playStep4 ?? playStep4Arm;
   const r = play(id, seedSet, env, {
@@ -493,26 +514,27 @@ export function playStep6Arm(id: ArmId, seedSet: SeedSet, env: Step1Env, opts: P
     ...(opts.log === undefined ? {} : { log: opts.log }),
     amendments: opts.amendments,
     label: "pocket step 6",
-    folds: step6FoldsOf(id, arm),
-    ...(arm === undefined
+    folds: step6FoldsOf(fid, arm),
+    ...(played === undefined
       ? {}
       : {
           arm: {
-            arm,
+            arm: played,
             ...(ratings === undefined || ratings.length === 0 ? {} : { ratings, rosters: (league: League, before: GameSnapshot, asPlayed: GameSnapshot) => foldRatingsGame(state6[league], before, asPlayed, STEP6_PROBE_ATTRS) }),
-            ...(arm.mirror ? { mirror: true } : {}),
+            ...(arm?.mirror === true ? { mirror: true } : {}),
           },
         }),
     finish: (league, accumulator) => finishStep6League(state6[league], accumulator),
     visit: (league, o, snapshot, tunables) => {
       foldStep5Game(state5[league], o.events, tunables, snapshot, opts.classify);
+      if (newCount !== undefined) foldNewCountCurve(newCount[league], o.events, tunables);
       const x5s = s5DropbacksOf(o.events, s2ContextOf(tunables, snapshot));
       foldStep6Game(state6[league], o, snapshot, tunables, { ...fold, ...(league === "gen" && opts.thirdOf !== undefined ? { thirdOf: opts.thirdOf } : {}), classify: opts.classify, players: playersOfSnapshot(snapshot) }, x5s);
     },
   });
   const { format: _format, ...rest } = r;
   void _format;
-  return sanitize({ format: STEP6_ARM_FORMAT, ...rest, clock: STEP6_CLOCK_LABEL, ...(arm === undefined ? {} : { step6: step6RecipeOf(arm) }), s5: state5, s6: state6 }) as unknown as Step6Record;
+  return sanitize({ format: STEP6_ARM_FORMAT, ...rest, clock: STEP6_CLOCK_LABEL, ...(arm === undefined ? {} : { step6: step6RecipeOf(arm) }), s5: state5, s6: state6, ...(newCount === undefined ? {} : { s5b: { newCount } }) }) as unknown as Step6Record;
 }
 
 // --- the plan --------------------------------------------------------------------------------------------

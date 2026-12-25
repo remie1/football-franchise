@@ -271,7 +271,7 @@ export function forcesDecision(tunables: Tunables, status: PocketStatusRung): bo
  * as he is registered and on the tick's list (under LOOKS on the tick of the look, for a look at the
  * top of a tick); under his guess a LATE man he guesses above the half second does not, until he
  * guesses that man within it or the man arrives. A man he has not registered at that moment (no
- * look, no roll and no push window has registered him, or he came round behind and nothing has
+ * look and no roll has registered him, or he came round behind and nothing has
  * registered him again) never sets it at the half second, and his arrival still does, through the
  * second. Without a registration that rolls (every bundle before step 7, FIRST_LOOK, the part-alone
  * arms, the all-off tree) every threat counts as registered, so the caller passes the same

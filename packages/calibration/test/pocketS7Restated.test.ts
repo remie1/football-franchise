@@ -60,13 +60,6 @@ function scheduleOf(events: readonly MatchEventEnvelope[], hits: readonly string
 /** A look in one line: its key, why it fell, from where, his remaining tenths and its band. */
 const brief = (looks: readonly ScheduledLook[]): string[] => looks.map((l) => `${lookKeyOf(l.rusher, l.tick, l.label)} ${l.by} ${l.from} r${String(l.r10)} ${l.band ?? "-"}`);
 
-/** The tree J0 plays with no push window on its overlay. */
-const withoutPushWindow = (t: Tunables): Tunables => {
-  const beatClock = { ...t.passRush.beatClock! } as Record<string, unknown>;
-  delete beatClock["pushWindow"];
-  return { ...t, passRush: { ...t.passRush, beatClock: beatClock as unknown as NonNullable<Tunables["passRush"]["beatClock"]> } };
-};
-
 describe("ADR-089 step 7, plan §3.2: the restated look margin and band", () => {
   it("lookAt reads the point's five inputs (awareness, the trait, the from-class, r10, the face) and the target, nothing else", () => {
     const read = new Set<string>();
@@ -200,21 +193,19 @@ describe("ADR-089 step 7, plan §3.2: the restated look scheduler (AM-4 `rule.lo
     expect(brief(scheduleOf(events))).toEqual(["p@t0.5:sense BEAT SIDE r10 MISSED", "p@t1.0:sense TICK SIDE r5 MISSED"]);
   });
 
-  it("a bull rusher's push window: with the window on the overlay a PUSH from a won rep created a tick step after the first tick is registered with no look; created on the first tick, or with no window, he is looked at", () => {
+  it("a bull rusher is looked for like any rusher: a PUSH from a won rep, created after the first tick or on it, draws a beat look", () => {
     const late = play([tick(0.5), tick(1.0), threat7("p", "TRAVELLING", 2.0, { approach: "PUSH", alignment: "INTERIOR", origin: "WON_REP" }), tick(1.5), tick(2.0)]);
-    expect(J0.passRush.beatClock?.pushWindow).toBeDefined();
-    expect(brief(scheduleOf(late))).toEqual([]);
-    expect(brief(scheduleOf(late, [], withoutPushWindow(J0)))).toEqual(["p@t1.0:sense BEAT FRONT r10 MISSED", "p@t1.5:sense TICK FRONT r5 MISSED"]);
+    expect(brief(scheduleOf(late))).toEqual(["p@t1.0:sense BEAT FRONT r10 MISSED", "p@t1.5:sense TICK FRONT r5 MISSED"]);
     const first = play([tick(0.5), threat7("p", "TRAVELLING", 1.5, { approach: "PUSH", alignment: "EDGE", origin: "WON_REP" }), tick(1.0)]);
     expect(brief(scheduleOf(first))).toEqual(["p@t0.5:sense BEAT SIDE r10 MISSED", "p@t1.0:sense TICK SIDE r5 MISSED"]);
   });
 
-  it("a bull rusher's owed slide delay (an engine shape, under J0): a PUSH man from a won rep created after the first tick, his owed DELAYED at once under his own rollRef, is registered by the push window with no beat look; with no window, his beat look reads the owed arrival", () => {
+  it("a bull rusher's DELAYED published at once after his creation: his beat look reads the later arrival", () => {
     const P = { approach: "PUSH", alignment: "INTERIOR", origin: "WON_REP" } as const;
     const events = play([
       tick(0.5),
       tick(1.0),
-      // His push window's alarm and the slide it raised, before his beat (the slide's own pick read by no fact).
+      // An alarm and the slide it raised, before his beat (the slide's own pick read by no fact).
       pick("alarm", "p", 1.0),
       decision("SLIDE_POCKET"),
       tick(1.5),
@@ -224,9 +215,7 @@ describe("ADR-089 step 7, plan §3.2: the restated look scheduler (AM-4 `rule.lo
       tick(2.0),
       tick(2.5),
     ]);
-    expect(J0.passRush.beatClock?.pushWindow).toBeDefined();
-    expect(brief(scheduleOf(events))).toEqual([]);
-    expect(brief(scheduleOf(events, [], withoutPushWindow(J0)))).toEqual(["p@t1.5:sense BEAT FRONT r15 MISSED", "p@t2.0:sense TICK FRONT r10 MISSED", "p@t2.5:sense TICK FRONT r5 MISSED"]);
+    expect(brief(scheduleOf(events))).toEqual(["p@t1.5:sense BEAT FRONT r15 MISSED", "p@t2.0:sense TICK FRONT r10 MISSED", "p@t2.5:sense TICK FRONT r5 MISSED"]);
   });
 
   it("the returns at a step-up: each ARC man whose arrival is still ahead comes round behind, unregistered, with one :return look after the walk unless he had a look on the tick; BEHIND from then on; a THROUGH man does not", () => {
@@ -321,7 +310,7 @@ describe("ADR-089 step 7, plan §3.2: the restated look scheduler (AM-4 `rule.lo
   it("his awareness and trait come from the roster through the registry; the play's facts in stream order", () => {
     const events = play([tick(0.5), threat7("x", "TRAVELLING", 1.5, { approach: "ARC", alignment: "EDGE" }), decision("STEP_UP"), pursuit(0.5, 2.0, "g:play:1/movement/t0.5:scramble")]);
     const inputs = lookScheduleInputsOf(events, new Map([["qb", qbWith(77, true)]]), J0);
-    expect(inputs).toMatchObject({ quarterback: "qb", awareness: 77, trait: true, registration: "LOOKS", target: 50, firstTick: 0.5, tickStepSeconds: 0.5, pushWindow: true });
+    expect(inputs).toMatchObject({ quarterback: "qb", awareness: 77, trait: true, registration: "LOOKS", target: 50, firstTick: 0.5, tickStepSeconds: 0.5 });
     expect(inputs.facts.map((f) => f.kind)).toEqual(["TICK", "THREAT", "STEP_UP", "PURSUIT"]);
     expect(inputs.facts.map((f) => f.index)).toEqual([1, 2, 3, 4]);
   });

@@ -18,7 +18,10 @@
  * `pnpm --filter @ff/calibration pocket -- --step 5a [--shard i/n] [--report <file.md>] [--out <file.json>]`;
  * `pnpm --filter @ff/calibration pocket -- --step 5b [--shard i/n] [--after-owner <ts>] [--report <file.md>] [--out <file.json>]`;
  * `pnpm --filter @ff/calibration pocket -- --step 5b --reselect --from <file.json>`;
- * `pnpm --filter @ff/calibration pocket -- --step 5b --digests --out <file.json>`
+ * `pnpm --filter @ff/calibration pocket -- --step 5b --digests --out <file.json>`, and R-1 at the selection
+ * commit, `--step 5b --pass 2 --digests --out <file.json>` (AM-25, `step5bSecond.ts`);
+ * `pocket -- --named --digests --out <file.json>`, R-1 for `pocket-1.s6l` and `pocket-1.s7l` (`namedDigests.ts`);
+ * the second pass's plays and fresh bases, `--step 5b --pass 2 [--shard i/n]` and `--fresh-base F0|H0W`, in `step5bPass2.ts`;
  * (the fit and its literal are recorded, so the 5a gate, plan §9 item 10, passes and 5a plays, its
  * records final; the gate refuses the graded 5b run by the owner's Wait until step 7, while `--digests`
  * plays through the 5a gate and `--reselect` plays nothing; `--step 5` names neither half and is

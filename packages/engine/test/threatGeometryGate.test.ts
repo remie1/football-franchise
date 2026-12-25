@@ -38,7 +38,7 @@ import { timeFreeRunners } from "../src/sim/freeRunTiming.js";
 import type { RushPlan } from "../src/sim/preSnap.js";
 import type { Tunables } from "../src/tunables.js";
 import { buildGameFixture } from "./gameFixtures.js";
-import { LATE_BLOCK_FILED, PASS_FIXTURES, RULE_SETS, S2_TUNABLES, S3_TUNABLES, S3L_TUNABLES, isStep3, tickOf, withStep3 } from "./pocketTunables.js";
+import { LATE_BLOCK_FILED, PASS_FIXTURES, RULE_SETS, L5F_TUNABLES, L3_TUNABLES, S3L_TUNABLES, isStep3, tickOf, withStep3 } from "./pocketTunables.js";
 import { callsUnder, frontWithPicture, needsPicture, withLineUp } from "./snapFixtures.js";
 
 const timing = vi.mocked(timeFreeRunners);
@@ -118,7 +118,7 @@ describe("ADR-089 step 3, E6b: pocket-1.s3 with the free-run block publishes the
 });
 
 describe("ADR-089 step 3, E6b: what the published pair is", () => {
-  const NOMINAL = S3_TUNABLES.arrival.nominalClosingSpeedYardsPerSecond;
+  const NOMINAL = L3_TUNABLES.arrival.nominalClosingSpeedYardsPerSecond;
 
   /** Each play's plans at the snap beside its stream. */
   function played(tunables: Tunables, seed: string): { events: readonly MatchEventEnvelope[]; plans: readonly RushPlan[] } {
@@ -135,7 +135,7 @@ describe("ADR-089 step 3, E6b: what the published pair is", () => {
     let wonReps = 0;
     let beatenLate = 0;
     for (let i = 0; i < 200; i++) {
-      const { events, plans } = played(S3_TUNABLES, `gate-what-${i}`);
+      const { events, plans } = played(L3_TUNABLES, `gate-what-${i}`);
       for (const { payload, tick } of threats(events)) {
         expect("distanceYards" in payload).toBe("closingSpeed" in payload);
         if (payload.origin === "WON_REP") {
@@ -187,8 +187,8 @@ describe("ADR-089 step 3, E6b: what the published pair is", () => {
 describe("ADR-089 step 3, E6b: the gate reads the rules, never the threat", () => {
   it("a step-3 bundle without the free-run block publishes nothing, though its won reps carry the nominal pair (C10, C16)", () => {
     for (const [name, tunables] of [
-      ["late block alone", withStep3(S2_TUNABLES, { lateBlock: LATE_BLOCK_FILED })],
-      ["climb lane alone", withStep3(S2_TUNABLES, { climbLane: "FRONT" })],
+      ["late block alone", withStep3(L5F_TUNABLES, { lateBlock: LATE_BLOCK_FILED })],
+      ["climb lane alone", withStep3(L5F_TUNABLES, { climbLane: "FRONT" })],
     ] as const) {
       const all = playsUnder(name, tunables).flat();
       const c = census(all);
@@ -199,7 +199,7 @@ describe("ADR-089 step 3, E6b: the gate reads the rules, never the threat", () =
 
   it("an s3 bundle with the free-run block publishes nothing while P5 is withheld (this suite only)", () => {
     petitions.withheld = true;
-    const c = census(playsUnder("withheld", S3_TUNABLES).flat());
+    const c = census(playsUnder("withheld", L3_TUNABLES).flat());
     expect(c.both + c.half).toBe(0);
     expect(c.neither).toBeGreaterThan(50);
   });

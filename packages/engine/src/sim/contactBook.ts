@@ -12,8 +12,6 @@
  *
  * How a rusher's contact time is read (`resolve/motion.ts`'s `ContactClock`):
  *  - a free runner: his free-run time in tenths, his `etaTick` as the clock set it;
- *  - a won rep or a late block under shape S: the continuous breaking time (the matchup's `beat.T`,
- *    or the late beat's) plus his travel, the travel being his threat's `etaTick - wonAtTick`;
  *  - a won rep or a late block under shape L: the crossing time `T_L` from the margin on the win's
  *    tick and the margin on the tick before (the matchup's `previousMargin`), plus his travel;
  *  - the half-second reading (`throwExec.motion.reading` GRID, D14) and kind T (today's clock, which
@@ -71,20 +69,6 @@ export class ContactBook {
   /** A free runner's threat, published at the snap: his free-run time (or, on the grid, his `etaTick`). */
   startFreeRunner(threat: ArrivalClock): void {
     this.begin(threat.rusher, this.reading === "GRID" ? { kind: "GRID", etaTick: threat.etaTick } : { kind: "FREE_RUN", etaTick: threat.etaTick });
-  }
-
-  /**
-   * A threat built from a win under shape S (a won rep or a beaten late block): the breaking time
-   * plus his travel. `breakingSeconds` is the beat's continuous `T` when the threat was built on the
-   * beat's own tick; a caller with no breaking time for this win passes the win's tick.
-   */
-  startWonRepS(threat: ArrivalClock, breakingSeconds: number): void {
-    this.begin(
-      threat.rusher,
-      this.reading === "GRID"
-        ? { kind: "GRID", etaTick: threat.etaTick }
-        : { kind: "BREAKING", breakingSeconds, travelSeconds: travelOf(threat) },
-    );
   }
 
   /** A threat built from a win under shape L: the crossing time from the two margins, plus his travel. */

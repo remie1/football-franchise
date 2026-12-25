@@ -21,16 +21,6 @@ describe("wording", () => {
     expect(sayModifiers(roll(42, 52, [{ source: "QB Awareness", value: 12 }, { source: "Rain", value: -2 }]))).toBe("QB Awareness +12, Rain −2");
   });
 
-  it("names a uniform (ADR-089 P2) and gives it to three places", () => {
-    const u = (raw: number, total = raw): RollDetail => ({ die: "uniform", raw, total, modifiers: [], rngLabel: "beat/r" });
-    expect(sayRoll(u(0.73418))).toBe("uniform 0.734");
-    expect(sayRoll(u(1))).toBe("uniform 1.000");
-    expect(sayRoll(u(0.0004))).toBe("uniform 0.000");
-    // P2 writes U as both raw and total; a file that differs is shown as it came.
-    expect(sayRoll(u(0.5, 0.25))).toBe("uniform 0.500 → 0.250");
-    expect(sayModifiers(u(0.73418))).toBe("");
-  });
-
   it("says an assignment as a coach would", () => {
     expect(sayAssignment(FIXTURE, { kind: "MAN", covers: "wr", technique: "PRESS" })).toBe("man on Wes Reed (press)");
     expect(sayAssignment(FIXTURE, { kind: "ZONE", zone: { horizontal: "C", vertical: "DEEP" } })).toBe("deep middle zone");
@@ -114,14 +104,12 @@ describe("buildPlayDetail", () => {
   });
 });
 
-// ADR-089 §9: the pocket fix's new kinds (a `pass_rush_beat` CHECK, P2; `QB_HIT`, P7; the
+// ADR-089 §9: the pocket fix's new kinds (a CHECK kind the viewer does not know; `QB_HIT`, P7; the
 // `SLIDE_POCKET` and `SIDESTEP` choices, P14 and P15) render rather than crash. Built loosely, as a
 // newer engine's file would carry them: the contracts did not have them at step 0, and have P14's
-// and P15's choices only since 3dfccc1 (P7 is in since step 4, and its hit has its own timeline line). The beat here is step 0's stand-in, on a d100, kept as the check that a CHECK
-// is worded from its own fields; the beat as P2 has it, on a uniform, is typed at the end of this
-// file with the dieless tick and the approach (ADR-089 step 1, V-b). A roll-less `pass_rush_tick`
-// CHECK (P3) is built loosely too, below: the dice row reads the roll through P3's guard (ADR-089
-// step 1, V-a; deviation O16).
+// and P15's choices only since 3dfccc1 (P7 is in since step 4, and its hit has its own timeline
+// line). The `pass_rush_beat` CHECK here is one the contracts do not have, kept as the check that a
+// CHECK of an unknown kind is worded from its own fields.
 type Loose = { type: string; payload: unknown; playId: string };
 const POCKET_FIX_KINDS: Readonly<Record<string, readonly Loose[]>> = {
   p1: [
@@ -193,11 +181,10 @@ describe("the pocket fix's new kinds (ADR-089 §9)", () => {
   });
 });
 
-// ADR-089 P3, guarded before it lands (V-a): only a `pass_rush_tick` may lack a roll (shape S's
-// tick, which draws no die). Any other kind without one is shown as a missing roll: the viewer
+// Every CHECK carries a roll. A file's CHECK without one is shown as a missing roll: the viewer
 // renders what it meets and never throws.
-describe("a CHECK with no roll (ADR-089 P3)", () => {
-  const dieless = (checkKind: string): Loose => ({
+describe("a CHECK with no roll", () => {
+  const rollless = (checkKind: string): Loose => ({
     type: "CHECK",
     playId: "p1",
     payload: { checkKind, actors: ["de", "lt"], tier: "TIE", band: "STALEMATE", margin: 0, testsAttrs: [], rollRef: "beat/r" },
@@ -212,16 +199,8 @@ describe("a CHECK with no roll (ADR-089 P3)", () => {
   }
   const before = buildPlayDetail(FIXTURE, "p1");
 
-  it("shows a pass_rush_tick with no die as 'no die', with no modifiers", () => {
-    const p1 = buildPlayDetail(withCheck(FIXTURE, dieless("pass_rush_tick")), "p1");
-    expect(p1.dice.slice(0, before.dice.length)).toEqual(before.dice);
-    expect(p1.dice.slice(before.dice.length)).toEqual([
-      { kind: "Pass rush tick", who: "Dez Edge vs Lou Tate", roll: "no die", modifiers: "", against: "", margin: 0, tier: "Tie", band: "Stalemate" },
-    ]);
-  });
-
-  it("shows any other kind without a roll as a missing roll, and does not throw", () => {
-    const changed = withCheck(FIXTURE, dieless("blitz_pickup"));
+  it("shows a CHECK without a roll as a missing roll, and does not throw", () => {
+    const changed = withCheck(FIXTURE, rollless("blitz_pickup"));
     expect(() => buildPlayDetail(changed, "p1")).not.toThrow();
     expect(buildPlayDetail(changed, "p1").dice.slice(before.dice.length)).toEqual([
       { kind: "Blitz pickup", who: "Dez Edge vs Lou Tate", roll: "missing roll", modifiers: "", against: "", margin: 0, tier: "Tie", band: "Stalemate" },
@@ -229,84 +208,39 @@ describe("a CHECK with no roll (ADR-089 P3)", () => {
   });
 });
 
-// ADR-089 step 1 (V-b): one blocked rep under shape S of the block clock, typed against contracts
-// P2, P3 and P4, so the compiler holds every event to what the engine may write. The rep (the
-// fixture's, `rngLabel` "r", margin 54) is followed by its `pass_rush_beat`: one uniform on the fork
-// `beat/r`, the rep's margin and tier, no band, target or opposed roll (P2). Each tick then reports
-// a `pass_rush_tick` with no die that names the beat (P3): before the beat tick the margin capped at
-// 0, from it the rep's margin. The won rep's threat names the beat too and carries its approach,
-// an edge SPEED rep's ARC (P4, ADR-089 §4.0). The viewer words each event; it computes none.
-describe("the block clock on the play detail (ADR-089 step 1)", () => {
+// ADR-089 P4: a threat carries its approach, typed against contracts. The won rep's threat (the
+// fixture's rep, `rngLabel` "r") is put on tick 1 of play 1. The viewer words it; it computes none.
+describe("a threat's approach on the play detail (ADR-089 P4)", () => {
   const G = FIXTURE.events[0]!.event.gameId as GameId;
-  const P1 = "p1" as PlayId;
-  const de = "de" as PlayerId;
-  const lt = "lt" as PlayerId;
-  const beat: MatchEvent = {
-    type: "CHECK",
-    gameId: G,
-    playId: P1,
-    payload: {
-      checkKind: "pass_rush_beat",
-      actors: [de, lt],
-      roll: { die: "uniform", raw: 0.73418, modifiers: [], total: 0.73418, rngLabel: "beat/r" },
-      tier: "DOMINANT_SUCCESS",
-      margin: 54,
-      testsAttrs: [],
-      rollRef: "r",
-    },
-  };
-  const dieless = (tier: ResultTier, band: string, margin: number): MatchEvent => ({
-    type: "CHECK",
-    gameId: G,
-    playId: P1,
-    payload: { checkKind: "pass_rush_tick", actors: [de, lt], tier, band, margin, testsAttrs: [], rollRef: "beat/r" },
-  });
   const threat = (approach?: "FREE" | "ARC" | "THROUGH" | "PUSH"): MatchEvent => ({
     type: "RUSH_THREAT",
     gameId: G,
-    playId: P1,
-    payload: { rusher: de, alignment: "EDGE", origin: "WON_REP", rollRef: "beat/r", etaTick: 3, state: "TRAVELLING", ...(approach === undefined ? {} : { approach }) },
+    playId: "p1" as PlayId,
+    payload: { rusher: "de" as PlayerId, alignment: "EDGE", origin: "WON_REP", rollRef: "r", etaTick: 3, state: "TRAVELLING", ...(approach === undefined ? {} : { approach }) },
   });
-  const tickHalf: MatchEvent = { type: "TICK", gameId: G, playId: P1, payload: { tick: 0.5 } };
-
-  /** Play 1 of the fixture as shape S would write it: the beat after the rep, a tick before tick 1. */
-  function shapeS(file: GameFile, onTick1: readonly MatchEvent[]): GameFile {
+  /** Play 1 of the fixture with `added` after its first tick. */
+  function onTick1(file: GameFile, added: MatchEvent): GameFile {
     const events = file.events.flatMap((e) => {
       const ev = e.event;
-      if (!("playId" in ev) || ev.playId !== "p1") return [e];
-      const after =
-        ev.type === "CHECK" && ev.payload.checkKind === "pass_rush_rep"
-          ? [beat, tickHalf, dieless("TIE", "STALEMATE", 0)]
-          : ev.type === "TICK" && ev.payload.tick === 1
-            ? onTick1
-            : [];
-      return [e, ...after.map((event) => ({ ...e, event }))];
+      const after = "playId" in ev && ev.playId === "p1" && ev.type === "TICK" && ev.payload.tick === 1;
+      return after ? [e, { ...e, event: added }] : [e];
     });
     return { ...file, events: events.map((e, seq) => ({ ...e, seq })) };
   }
   const before = buildPlayDetail(FIXTURE, "p1");
-  const d = buildPlayDetail(shapeS(FIXTURE, [dieless("DOMINANT_SUCCESS", "RUSHER_WINS_REP", 54), threat("ARC")]), "p1");
-
-  it("lists the beat with its uniform, and each dieless tick as 'no die', in stream order", () => {
-    expect(d.dice.slice(0, before.dice.length)).toEqual(before.dice);
-    expect(d.dice.slice(before.dice.length)).toEqual([
-      { kind: "Pass rush beat", who: "Dez Edge vs Lou Tate", roll: "uniform 0.734", modifiers: "", against: "", margin: 54, tier: "Dominant success", band: "" },
-      { kind: "Pass rush tick", who: "Dez Edge vs Lou Tate", roll: "no die", modifiers: "", against: "", margin: 0, tier: "Tie", band: "Stalemate" },
-      { kind: "Pass rush tick", who: "Dez Edge vs Lou Tate", roll: "no die", modifiers: "", against: "", margin: 54, tier: "Dominant success", band: "Rusher wins rep" },
-    ]);
-  });
 
   it("shows the threat's approach on its line, on the tick it came", () => {
+    const d = buildPlayDetail(onTick1(FIXTURE, threat("ARC")), "p1");
     expect(d.timeline).toEqual([
       { tick: "1", text: "Dez Edge (edge): travelling, due tick 3 [won rep; round the corner]" },
       ...before.timeline,
     ]);
     // Nothing else about the play moves.
-    expect({ ...d, timeline: [], dice: [] }).toEqual({ ...before, timeline: [], dice: [] });
+    expect({ ...d, timeline: [] }).toEqual({ ...before, timeline: [] });
   });
 
   it("words every approach a threat can carry, and a threat with none as before", () => {
-    const line = (t: MatchEvent) => buildPlayDetail(shapeS(FIXTURE, [t]), "p1").timeline[0]?.text;
+    const line = (t: MatchEvent) => buildPlayDetail(onTick1(FIXTURE, t), "p1").timeline[0]?.text;
     expect(line(threat("FREE"))).toBe("Dez Edge (edge): travelling, due tick 3 [won rep; free]");
     expect(line(threat("THROUGH"))).toBe("Dez Edge (edge): travelling, due tick 3 [won rep; straight through]");
     expect(line(threat("PUSH"))).toBe("Dez Edge (edge): travelling, due tick 3 [won rep; bull rush, still engaged]");
@@ -321,14 +255,13 @@ describe("the block clock on the play detail (ADR-089 step 1)", () => {
 // got a hand on before the snap is blocked late and weakly, and a man nobody touched runs on his
 // own clock. One pass play written as the engine writes it (build-eb §1), typed against contracts
 // so the compiler holds every event to what the engine may write: the back's `blitz_pickup` (he was
-// run through) and the line's `stunt_communication` (the exchange was late); then each touched man's
-// late beat, a `pass_rush_beat` on a uniform whose `rollRef` names that touching CHECK, its margin
-// the CHECK's turned round, `[rusher, toucher]`; a free runner published at the snap; nothing late
-// before the late block engages (tick 1); from then a dieless `pass_rush_tick` a tick naming the
-// beat; and each beaten late block's `RUSH_THREAT` on its tick, keeping his own origin (PICKUP_LOST,
-// STUNT_LOOPER) and naming the touching CHECK. A step-1 blocked rep (its beat names its
-// `pass_rush_rep`) rides along to show it is not mistaken for a late block. The viewer words each
-// event and follows `rollRef`s; it times and decides nothing.
+// run through) and the line's `stunt_communication` (the exchange was late); a free runner published
+// at the snap; nothing late before the late block engages (tick 1); from then a rolled
+// `pass_rush_tick` a tick, `[rusher, toucher]`, naming that touching CHECK; and each beaten late
+// block's `RUSH_THREAT` on its tick, keeping his own origin (PICKUP_LOST, STUNT_LOOPER) and naming
+// the touching CHECK. A blocked rep and its tick (which names its `pass_rush_rep`) ride along to
+// show they are not mistaken for a late block. The viewer words each event and follows `rollRef`s;
+// it times and decides nothing.
 describe("the late block and free runners on the play detail (ADR-089 step 3)", () => {
   const G = FIXTURE.events[0]!.event.gameId as GameId;
   const PLAY = "s3" as PlayId;
@@ -339,7 +272,6 @@ describe("the late block and free runners on the play detail (ADR-089 step 3)", 
   const STUNT = "game:g/play:s3/presnap/stunt/de:stunt";
   const RECOGNITION = "game:g/play:s3/presnap/blitzRecognition";
   const REP = "game:g/play:s3/rush/dt:rep/dt:rush";
-  const beatOf = (ref: string): string => `game:g/play:s3/rush/beat/${ref}`;
   const d100 = (raw: number, total: number, rngLabel: string, modifiers: { source: string; value: number }[] = []): RollDetail => ({
     die: "d100",
     raw,
@@ -363,12 +295,22 @@ describe("the late block and free runners on the play detail (ADR-089 step 3)", 
     ...(tick === undefined ? {} : { tick }),
     payload,
   });
-  /** A step-1 or late beat: one uniform, the margin it reads, no band (P2). */
-  const beat = (actors: PlayerId[], raw: number, margin: number, tier: ResultTier, rollRef: string, tick?: number): MatchEvent =>
-    check({ checkKind: "pass_rush_beat", actors, roll: { die: "uniform", raw, modifiers: [], total: raw, rngLabel: beatOf(rollRef) }, tier, margin, testsAttrs: [], rollRef }, tick);
-  /** A dieless tick naming its beat (P3). */
-  const dieless = (actors: PlayerId[], margin: number, tier: ResultTier, band: string, beatLabel: string, tick: number): MatchEvent =>
-    check({ checkKind: "pass_rush_tick", actors, tier, band, margin, testsAttrs: [], rollRef: beatLabel }, tick);
+  /** A tick: the rusher's d100 against the blocker's, naming the CHECK whose block it is. */
+  const rushTick = (actors: PlayerId[], raw: number, opposed: number, margin: number, tier: ResultTier, band: string, rollRef: string, tick: number): MatchEvent =>
+    check(
+      {
+        checkKind: "pass_rush_tick",
+        actors,
+        roll: d100(raw, raw, `game:g/play:s3/rush/t${tick}/${String(actors[0])}`),
+        opposedRoll: d100(opposed, opposed, `game:g/play:s3/rush/t${tick}/${String(actors[1])}`),
+        tier,
+        band,
+        margin,
+        testsAttrs: [],
+        rollRef,
+      },
+      tick,
+    );
 
   const pickup = check({
     checkKind: "blitz_pickup",
@@ -431,28 +373,25 @@ describe("the late block and free runners on the play detail (ADR-089 step 3)", 
     0.5,
   );
 
-  /** Shape S, as the engine writes it under `pocket-1.s3` (build-eb §1.2 to §1.5). */
-  const SHAPE_S: readonly MatchEvent[] = [
+  /** The whole play, as the engine writes it under `pocket-1.s3`. */
+  const LATE_PLAY: readonly MatchEvent[] = [
     pickup,
     stunt,
-    beat([lb, rb2], 0.77792, 11, "MARGINAL_SUCCESS", PICKUP),
-    beat([de, lt], 0.21384, 8, "MARGINAL_SUCCESS", STUNT),
     threat(free),
     tickAt(0.5),
     rep,
-    beat([dt, lg], 0.51493, -35, "DECISIVE_FAILURE", REP, 0.5),
-    dieless([dt, lg], -35, "DECISIVE_FAILURE", "BLOCKER_RESETS", beatOf(REP), 0.5),
+    rushTick([dt, lg], 20, 60, -35, "DECISIVE_FAILURE", "BLOCKER_RESETS", REP, 0.5),
     tickAt(1),
-    dieless([lb, rb2], 0, "TIE", "STALEMATE", beatOf(PICKUP), 1),
-    dieless([de, lt], 0, "TIE", "STALEMATE", beatOf(STUNT), 1),
+    rushTick([lb, rb2], 44, 51, 0, "TIE", "STALEMATE", PICKUP, 1),
+    rushTick([de, lt], 30, 32, 0, "TIE", "STALEMATE", STUNT, 1),
     tickAt(1.5),
-    dieless([lb, rb2], 15, "STRONG_SUCCESS", "RUSHER_WINS_REP", beatOf(PICKUP), 1.5),
+    rushTick([lb, rb2], 88, 20, 15, "STRONG_SUCCESS", "RUSHER_WINS_REP", PICKUP, 1.5),
     threat(lbBeaten, 1.5),
-    dieless([de, lt], 0, "TIE", "STALEMATE", beatOf(STUNT), 1.5),
+    rushTick([de, lt], 40, 42, 0, "TIE", "STALEMATE", STUNT, 1.5),
     tickAt(2),
     threat({ ...free, state: "ARRIVED" }, 2),
-    dieless([lb, rb2], 15, "STRONG_SUCCESS", "RUSHER_WINS_REP", beatOf(PICKUP), 2),
-    dieless([de, lt], 15, "STRONG_SUCCESS", "RUSHER_WINS_REP", beatOf(STUNT), 2),
+    rushTick([lb, rb2], 80, 25, 15, "STRONG_SUCCESS", "RUSHER_WINS_REP", PICKUP, 2),
+    rushTick([de, lt], 85, 30, 15, "STRONG_SUCCESS", "RUSHER_WINS_REP", STUNT, 2),
     threat(deBeaten, 2),
     tickAt(2.5),
     threat({ ...lbBeaten, state: "ARRIVED" }, 2.5),
@@ -486,68 +425,27 @@ describe("the late block and free runners on the play detail (ADR-089 step 3)", 
     { tick: "2", text: "Dez Edge (edge): beats Lou Tate's late block, travelling, due tick 3.5 [stunt looper; round the corner]" },
     { tick: "2.5", text: "Lee Banks (interior): arrived [pickup lost; straight through]" },
   ];
-  const lateTick = (who: string, margin: number, tier: string, band: string) => ({
-    kind: "Pass rush tick (late block)",
-    who,
-    roll: "no die",
-    modifiers: "",
-    against: "",
-    margin,
-    tier,
-    band,
-  });
-
-  it("renders shape S without throwing: each late beat and late tick says it is a late block", () => {
-    expect(() => buildPlayDetail(withPlay(SHAPE_S), "s3")).not.toThrow();
-    const d = buildPlayDetail(withPlay(SHAPE_S), "s3");
-    expect(d.dice).toEqual([
-      {
-        kind: "Blitz pickup",
-        who: "Rob Bell vs Lee Banks",
-        roll: "35 → 41",
-        modifiers: "RB Pass Block (pickup) +6; against: LB Pass Rush (blitz) +12",
-        against: "vs 40 → 52",
-        margin: -11,
-        tier: "Marginal failure",
-        band: "Ran through",
-      },
-      { kind: "Stunt communication", who: "Lou Tate vs Don Tull vs Dez Edge", roll: "20 → 26", modifiers: "LT Awareness (exchange) +6", against: "needs 34", margin: -8, tier: "Marginal failure", band: "Late exchange" },
-      { kind: "Pass rush beat (late block)", who: "Lee Banks vs Rob Bell", roll: "uniform 0.778", modifiers: "", against: "", margin: 11, tier: "Marginal success", band: "" },
-      { kind: "Pass rush beat (late block)", who: "Dez Edge vs Lou Tate", roll: "uniform 0.214", modifiers: "", against: "", margin: 8, tier: "Marginal success", band: "" },
-      // The step-1 blocked rep, its beat and its tick: not a late block.
-      { kind: "Pass rush rep", who: "Don Tull vs Lars Gill", roll: "25 → 31", modifiers: "", against: "vs 60 → 66", margin: -35, tier: "Decisive failure", band: "Blocker resets" },
-      { kind: "Pass rush beat", who: "Don Tull vs Lars Gill", roll: "uniform 0.515", modifiers: "", against: "", margin: -35, tier: "Decisive failure", band: "" },
-      { kind: "Pass rush tick", who: "Don Tull vs Lars Gill", roll: "no die", modifiers: "", against: "", margin: -35, tier: "Decisive failure", band: "Blocker resets" },
-      lateTick("Lee Banks vs Rob Bell", 0, "Tie", "Stalemate"),
-      lateTick("Dez Edge vs Lou Tate", 0, "Tie", "Stalemate"),
-      lateTick("Lee Banks vs Rob Bell", 15, "Strong success", "Rusher wins rep"),
-      lateTick("Dez Edge vs Lou Tate", 0, "Tie", "Stalemate"),
-      lateTick("Lee Banks vs Rob Bell", 15, "Strong success", "Rusher wins rep"),
-      lateTick("Dez Edge vs Lou Tate", 15, "Strong success", "Rusher wins rep"),
-    ]);
-  });
-
   it("puts the free runner at the snap and each beaten late block on its tick, naming who blocked him", () => {
-    const d = buildPlayDetail(withPlay(SHAPE_S), "s3");
+    const d = buildPlayDetail(withPlay(LATE_PLAY), "s3");
     expect(d.timeline).toEqual(LATE_TIMELINE);
     for (const row of d.timeline) expect(row.text).not.toMatch(/undefined|NaN|\?/);
   });
 
   it("reads the same with ADR-089 P5's distance and closing speed on every threat, and without them", () => {
-    const plain = buildPlayDetail(withPlay(SHAPE_S), "s3");
-    expect(() => buildPlayDetail(withPlay(withGeometry(SHAPE_S)), "s3")).not.toThrow();
-    const geometry = buildPlayDetail(withPlay(withGeometry(SHAPE_S)), "s3");
+    const plain = buildPlayDetail(withPlay(LATE_PLAY), "s3");
+    expect(() => buildPlayDetail(withPlay(withGeometry(LATE_PLAY)), "s3")).not.toThrow();
+    const geometry = buildPlayDetail(withPlay(withGeometry(LATE_PLAY)), "s3");
     // The pair is on the stream (a `pocket-1.s3` file with the free-run block carries it, E6b) and
     // the detail does not show it yet: a "from N yd at M yd/s" line is the viewer's to add (plan §2.12).
-    const threats = eventsOfPlay(withPlay(withGeometry(SHAPE_S)), "s3").filter((e) => e.type === "RUSH_THREAT");
+    const threats = eventsOfPlay(withPlay(withGeometry(LATE_PLAY)), "s3").filter((e) => e.type === "RUSH_THREAT");
     expect(threats).toHaveLength(5);
     for (const t of threats) expect("distanceYards" in t.payload && "closingSpeed" in t.payload).toBe(true);
     expect(geometry).toEqual(plain);
     expect(geometry.timeline).toEqual(LATE_TIMELINE);
   });
 
-  it("renders shape L's rolled late ticks, which name the touching CHECK, as a late block's (P17)", () => {
-    // Shape L has no beat: from the late block's engagement each tick rolls the rusher's d100 against
+  it("renders rolled late ticks, which name the touching CHECK, as a late block's (P17)", () => {
+    // From the late block's engagement each tick rolls the rusher's d100 against
     // the toucher's, on `<rusher>:late` and `<toucher>:late:<rusher>` (CT-F7), and names the
     // touching CHECK (build-eb §1.4; P17, E4b).
     const rolled = (actors: PlayerId[], raw: number, opposed: number, margin: number, tier: ResultTier, band: string, rollRef: string, tick: number): MatchEvent =>
@@ -589,19 +487,17 @@ describe("the late block and free runners on the play detail (ADR-089 step 3)", 
   });
 
   it("keeps a passed-off twist's carrier as the late block's rusher", () => {
-    // A carried record's late beat is [carrier, toucher] while the touching CHECK's actors are the
+    // A carried record's late tick is [carrier, toucher] while the touching CHECK's actors are the
     // toucher and the original rusher; the beaten threat names the carrier (build-eb §1.2, §1.5).
     const carried: MatchEvent[] = [
       stunt,
-      beat([dt, lt], 0.6, 8, "MARGINAL_SUCCESS", STUNT),
       tickAt(1),
-      dieless([dt, lt], 15, "STRONG_SUCCESS", "RUSHER_WINS_REP", beatOf(STUNT), 1),
+      rushTick([dt, lt], 85, 30, 15, "STRONG_SUCCESS", "RUSHER_WINS_REP", STUNT, 1),
       threat({ ...deBeaten, rusher: dt, alignment: "INTERIOR", approach: "THROUGH" }, 1),
     ];
     const d = buildPlayDetail(withPlay(carried), "s3");
     expect(d.dice.map((r) => [r.kind, r.who])).toEqual([
       ["Stunt communication", "Lou Tate vs Don Tull vs Dez Edge"],
-      ["Pass rush beat (late block)", "Don Tull vs Lou Tate"],
       ["Pass rush tick (late block)", "Don Tull vs Lou Tate"],
     ]);
     expect(d.timeline).toEqual([
@@ -623,27 +519,27 @@ describe("the late block and free runners on the play detail (ADR-089 step 3)", 
     }
   });
 
-  it("does not take a beat or tick for a late block on a look-alike reference", () => {
-    // A beat naming a CHECK this play does not have, a dieless tick naming the touching CHECK rather
-    // than a beat, a rolled tick naming a late beat, and a late block of another rusher: none is a
-    // late block, and the threat of a man whose late block names another CHECK is not said beaten.
+  it("does not take a tick for a late block on a look-alike reference", () => {
+    // A tick naming a CHECK this play does not have, one naming the blocked rep, and a late block of
+    // another rusher: the threat of a man whose late block names another CHECK is not said beaten.
     const events: MatchEvent[] = [
       pickup,
-      beat([lb, rb2], 0.5, 11, "MARGINAL_SUCCESS", "game:g/play:s3/presnap/pickup/rb9:pickup"),
-      beat([de, lt], 0.25, 8, "MARGINAL_SUCCESS", PICKUP),
+      stunt,
+      rep,
       tickAt(1),
-      dieless([lb, rb2], 0, "TIE", "STALEMATE", PICKUP, 1),
-      check({ checkKind: "pass_rush_tick", actors: [lb, rb2], roll: d100(50, 50, "x"), opposedRoll: d100(40, 40, "y"), tier: "SUCCESS", band: "STALEMATE", margin: 2, testsAttrs: [], rollRef: beatOf(PICKUP) }, 1),
+      rushTick([lb, rb2], 50, 40, 2, "SUCCESS", "STALEMATE", "game:g/play:s3/presnap/pickup/rb9:pickup", 1),
+      rushTick([lb, rb2], 50, 40, 2, "SUCCESS", "STALEMATE", REP, 1),
+      rushTick([de, lt], 50, 40, 2, "SUCCESS", "STALEMATE", PICKUP, 1),
       threat({ ...lbBeaten, etaTick: 2 }, 1),
     ];
     expect(() => buildPlayDetail(withPlay(events), "s3")).not.toThrow();
     const d = buildPlayDetail(withPlay(events), "s3");
-    expect(d.dice.map((r) => r.kind)).toEqual(["Blitz pickup", "Pass rush beat", "Pass rush beat (late block)", "Pass rush tick", "Pass rush tick"]);
+    expect(d.dice.map((r) => r.kind)).toEqual(["Blitz pickup", "Stunt communication", "Pass rush rep", "Pass rush tick", "Pass rush tick", "Pass rush tick (late block)"]);
     expect(d.timeline).toEqual([{ tick: "1", text: "Lee Banks (interior): travelling, due tick 2 [pickup lost; straight through]" }]);
   });
 
   it("leaves an opposed roll with no modifiers out of the hover, and keeps one that has them", () => {
-    // Shape L's `:late` dice and a tick's jitter dice are bare d100s: the hover used to read
+    // A late block's `:late` dice and a tick's jitter dice are bare d100s: the hover used to read
     // "against: " with nothing after it.
     const bare = check({ checkKind: "pass_rush_tick", actors: [lb, rb2], roll: d100(44, 44, "x"), opposedRoll: d100(51, 51, "y"), tier: "TIE", band: "STALEMATE", margin: 0, testsAttrs: [], rollRef: PICKUP }, 1);
     const one = check({ checkKind: "pass_rush_tick", actors: [lb, rb2], roll: d100(44, 44, "x"), opposedRoll: d100(51, 49, "y", [{ source: "RB Pass Block", value: -2 }]), tier: "TIE", band: "STALEMATE", margin: 0, testsAttrs: [], rollRef: PICKUP }, 1);
@@ -653,7 +549,7 @@ describe("the late block and free runners on the play detail (ADR-089 step 3)", 
 
   it("leaves every play of a file with no late block exactly as it was", () => {
     for (const playId of ["p1", "p2", "p3", "p4", "p5", "x1", "k1"]) {
-      expect(buildPlayDetail(withPlay(SHAPE_S), playId)).toEqual(buildPlayDetail(FIXTURE, playId));
+      expect(buildPlayDetail(withPlay(LATE_PLAY), playId)).toEqual(buildPlayDetail(FIXTURE, playId));
     }
   });
 });
@@ -1429,8 +1325,18 @@ describe("ADR-089 step 7 in the play detail", () => {
         margin: -5,
         testsAttrs: [],
       }),
-      check(0, { checkKind: "pass_rush_beat", actors: [lb, rb2], roll: { die: "uniform", raw: 0.7, total: 0.7, modifiers: [], rngLabel: `${ROOT}/rush/beat/${PICKUP}` }, tier: "MARGINAL_SUCCESS", margin: 4, testsAttrs: [], rollRef: PICKUP }),
       tickAt(1.5),
+      check(1.5, {
+        checkKind: "pass_rush_tick",
+        actors: [lb, rb2],
+        roll: d100(60, `${ROOT}/rush/${t(1.5)}/lb:late`),
+        opposedRoll: d100(40, `${ROOT}/rush/${t(1.5)}/rb2:late:lb`),
+        tier: "MARGINAL_SUCCESS",
+        band: "RUSHER_WINS_REP",
+        margin: 4,
+        testsAttrs: [],
+        rollRef: PICKUP,
+      }),
     ];
     const lbBeaten: Threat = { rusher: lb, alignment: "INTERIOR", origin: "PICKUP_LOST", rollRef: PICKUP, etaTick: 3, state: "TRAVELLING", approach: "THROUGH" };
     const stepUp = decide(2, { choice: "STEP_UP" });

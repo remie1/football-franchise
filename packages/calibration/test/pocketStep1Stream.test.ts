@@ -12,31 +12,27 @@
 import { describe, expect, it } from "vitest";
 import type { MatchEventEnvelope } from "@ff/contracts";
 import type { Tunables } from "@ff/engine";
-import { armById, proofOverlay, S_WINDOW_OVERLAY } from "../src/pocket/arms.js";
+import { armById, proofOverlay } from "../src/pocket/arms.js";
 import { goldenGames } from "../src/pocket/corpus.js";
 import { GOLDEN_LEAGUES } from "../src/pocket/golden.js";
 import { DEFAULT_TUNABLES } from "@ff/engine";
-import { withOverlay } from "../src/pocket/rules.js";
 import { shapeLMargin } from "../src/pocket/clocks.js";
 import {
   approachAgreement,
-  beatAccounting,
   dialsOf,
   emptyApproachFold,
-  emptyBeatAccountingFold,
   emptyLTodayFold,
   emptyReproduceFold,
   emptyS1Folds,
-  emptyWindowTicksFold,
   foldS1Game,
   lEqualsTodayCheck,
   lMarginExact,
   reproduceMargins,
   s1PlaysOf,
   s1Problems,
-  windowTicksCheck,
   type S1Folds,
 } from "../src/pocket/s1Stream.js";
+import { lArm } from "./blockClockTrees.js";
 
 const ON = process.env["FF_POCKET_ON"] === "1";
 const FIRST = ON ? 50 : 10;
@@ -71,34 +67,6 @@ const foldsOf = (id: "A1" | "A2" | "A3" | "A4" | "L4" | "L6"): S1Folds => {
 const sumLabels = (f: S1Folds, key: "agree" | "disagree"): number => Object.values(f.approach.byLabel).reduce((s, c) => s + c[key], 0);
 
 describe(`the step-1 stream checks on ${String(FIRST)} golden games a league (§9.2)`, () => {
-  it("A1, S with the window: every check passes, the window's ticks are seen, every margin rebuilt", () => {
-    const f = foldsOf("A1");
-    expect(s1Problems(f)).toEqual([]);
-    expect(f.windowTicks.windowOn).toBe(true);
-    expect(f.windowTicks.reps).toBeGreaterThan(0);
-    expect(f.windowTicks.cases.two).toBeGreaterThan(0);
-    expect(f.windowTicks.played.gaining + f.windowTicks.played.beaten).toBeGreaterThan(0);
-    expect(f.margins.ticks.S).toBeGreaterThan(0);
-    expect(f.margins.ticks.LEGACY + f.margins.ticks.L).toBe(0);
-    expect(f.beats.beats).toBe(f.beats.reps);
-    expect(f.beats.dielessTicks).toBeGreaterThan(0);
-    expect({ rolled: f.beats.rolledTicks, jitter: f.beats.jitterRolls, window: f.beats.windowLabels }).toEqual({ rolled: 0, jitter: 0, window: 0 });
-    expect(f.beats.uniformRolls).toBe(f.beats.beats);
-    expect(sumLabels(f, "agree")).toBeGreaterThan(0);
-    expect(sumLabels(f, "disagree")).toBe(0);
-    expect(f.approach.byLabel["PUSH"]?.agree ?? 0).toBeGreaterThan(0);
-  }, 300_000);
-
-  it("A2, S without the window: the same 1-14 POWER reps report no window tick", () => {
-    const f = foldsOf("A2");
-    expect(s1Problems(f)).toEqual([]);
-    expect(f.windowTicks.windowOn).toBe(false);
-    expect(f.windowTicks.reps).toBeGreaterThan(0);
-    expect(f.windowTicks.played).toEqual({ gaining: 0, beaten: 0 });
-    expect(f.beats.beats).toBe(f.beats.reps);
-    expect(f.beats.windowLabels).toBe(0);
-    expect(sumLabels(f, "disagree")).toBe(0);
-  }, 300_000);
 
   it("A3, L at R = 5: L equals today from t >= 5, every margin rebuilt by the engine's exact form", () => {
     const f = foldsOf("A3");
@@ -152,7 +120,7 @@ function firstGame(tunables: Tunables): MatchEventEnvelope[] {
 }
 
 describe("each check fails on a stream it must refuse", () => {
-  const a1 = armById("A1").tunables;
+  const a1 = lArm("A1").tunables;
   const a1Game = firstGame(a1);
 
   it("reproduceMargins: a dieless tick whose margin is not the beat's", () => {
@@ -163,52 +131,6 @@ describe("each check fails on a stream it must refuse", () => {
     for (const play of s1PlaysOf(events)) reproduceMargins(fold, play, dialsOf(a1));
     expect(fold.problemCount).toBe(1);
     expect(fold.problems[0]).toMatch(/rebuilt/);
-  });
-
-  it("windowTicksCheck: a 1-14 POWER rep reporting a window margin on another tick", () => {
-    const events = structuredClone(a1Game);
-    const plays = s1PlaysOf(events);
-    const fold0 = emptyWindowTicksFold();
-    for (const play of plays) windowTicksCheck(fold0, play, dialsOf(a1));
-    expect(fold0.problemCount).toBe(0);
-    // Find a 1-14 POWER rep's tick before its beat and give it the beaten floor.
-    let mutated = false;
-    for (const play of plays) {
-      for (const m of play.matchups) {
-        if (mutated || m.move !== "POWER" || m.rep.c.margin < 1 || m.rep.c.margin > 14) continue;
-        const k = m.ticks.find((t) => t.c.margin <= 0);
-        if (k === undefined) continue;
-        (k.c as { margin: number }).margin = 5;
-        mutated = true;
-      }
-    }
-    expect(mutated).toBe(true);
-    const fold = emptyWindowTicksFold();
-    for (const play of plays) windowTicksCheck(fold, play, dialsOf(a1));
-    expect(fold.problemCount).toBeGreaterThan(0);
-  });
-
-  it("windowTicksCheck refuses an arm whose window dials are not the filed ones", () => {
-    const longer = withOverlay(DEFAULT_TUNABLES, "pocket-1.s1", {
-      ...S_WINDOW_OVERLAY,
-      beatClock: { thetaSeconds: 11, shape: 2, ratingWeight: 0.5, pushWindow: { minMargin: 1, maxMargin: 14, lengthSeconds: 1.5 } },
-    });
-    const play = s1PlaysOf(a1Game)[0]!;
-    expect(() => windowTicksCheck(emptyWindowTicksFold(), play, dialsOf(longer))).toThrow(/not the ones clocks.ts files/);
-  });
-
-  it("beatAccounting: a rep with no beat, and a tick that carries a roll under S", () => {
-    const events = structuredClone(a1Game);
-    const i = (events as unknown as Mutable[]).findIndex((e) => e.event.type === "CHECK" && e.event.payload["checkKind"] === "pass_rush_beat");
-    events.splice(i, 1);
-    const fold = emptyBeatAccountingFold();
-    for (const play of s1PlaysOf(events)) beatAccounting(fold, play, dialsOf(a1));
-    expect(fold.problems.some((p) => /has no beat/.test(p))).toBe(true);
-
-    const legacyGame = firstGame(DEFAULT_TUNABLES);
-    const legacyFold = emptyBeatAccountingFold();
-    for (const play of s1PlaysOf(legacyGame)) beatAccounting(legacyFold, play, dialsOf(a1));
-    expect(legacyFold.problems.some((p) => /a tick under S carries a roll/.test(p))).toBe(true);
   });
 
   it("approachAgreement: a published approach the derivation does not give, and a legacy threat that publishes one", () => {

@@ -29,28 +29,16 @@
  */
 import { join } from "node:path";
 import { getAttr } from "@ff/contracts";
-import type { Tunables } from "@ff/engine";
 import { describe, expect, it } from "vitest";
-import { stableDigest } from "../src/harness/digest.js";
 import { buildFixture } from "../src/harness/schedule.js";
 import {
-  armById,
-  armRefusal,
-  buildStep7Arm,
-  everyArm,
   isAnyArmId,
-  step5ArmRefusal,
-  step5Arms,
   step6ArmDef,
-  step6ArmRefusal,
-  step6ArmsWith,
   step7ArmDef,
   step7ArmIdsUnder,
   step7ArmPetitions,
   step7ArmRefusal,
-  step7ArmsWith,
   step7ArmTargets,
-  step7HarnessOnly,
   step7RunIdsUnder,
   STEP7_ARM_DEFS,
   STEP7_ARM_IDS,
@@ -58,8 +46,6 @@ import {
   STEP7_PROBE_IDS,
   STEP7_PROBE_RATINGS,
   STEP7_RUN_IDS,
-  type Arm,
-  type Step7Arm,
   type Step7ArmDef,
   type Step7ArmId,
 } from "../src/pocket/arms.js";
@@ -67,29 +53,18 @@ import { FILED_PATH } from "../src/pocket/bands.js";
 import { goldenFixtures } from "../src/pocket/corpus.js";
 import { loadFiled } from "../src/pocket/filed.js";
 import { registryAttr } from "../src/pocket/freeRun.js";
-import { noReceiverBenchTunables, type BenchPasser } from "../src/pocket/noReceiverBench.js";
+import { type BenchPasser } from "../src/pocket/noReceiverBench.js";
 import { applyRatingOverrides, checkPlayerOverride, isTraitGrant, ratingOverridesDigest, ratingOverrideTargets, type PlayerOverride } from "../src/pocket/ratingOverride.js";
 import {
-  checkStamp,
   DESIGN_SIGHT_OPTIONS,
-  EngineRulesError,
   everyFeelOptions,
   FEEL_PARTS,
-  feelBlockOf,
-  overlayDigestOf,
-  POCKET_1_S5A_LEAVES,
-  POCKET_1_S6_OUTS,
   POCKET_1_S6_RULES,
   POCKET_1_S7_LOOK_TARGET_REFUSAL,
   POCKET_1_S7_ONE_ROLL_TARGET_REFUSAL,
-  POCKET_1_S7_OUTS,
   POCKET_1_S7_RULES,
   RECOMMENDED_FEEL_OPTIONS,
-  RECOMMENDED_OUTS_OPTIONS,
   SIGHT_PARTS,
-  sightBlockOf,
-  step7Bundle,
-  step7DesignBlocks,
   STEP6_PETITIONS_GRANTED,
   STEP7_LEAF_PETITIONS_GRANTED,
   type FeelOptions,
@@ -97,7 +72,6 @@ import {
   type SightOptions,
   type SightPart,
   type StampPetitions,
-  type Step7Blocks,
   type Step7Targets,
   recordedStep7Targets,
 } from "../src/pocket/rules.js";
@@ -198,30 +172,6 @@ const targetsOf = (id: Step7ArmId): readonly ("look" | "oneRoll")[] => {
   return kind === "LOOKS" ? ["look"] : kind === "ONE_ROLL" ? ["oneRoll"] : [];
 };
 const playedUnder = (id: Step7ArmId, o: FeelOptions): boolean => Object.entries(ONLY_UNDER[id] ?? {}).every(([k, v]) => o[k as keyof FeelOptions] === v);
-
-/** An arm's blocks, rebuilt here from the tables and the public block makers. */
-function blocksOf(id: Step7ArmId, options: FeelOptions, targets: Step7Targets = TEST_TARGETS): Step7Blocks {
-  const sight = SIGHT[id];
-  const feel = FEEL[id];
-  return {
-    outs: ON_S6_OUTS.includes(id) ? POCKET_1_S6_OUTS : POCKET_1_S7_OUTS,
-    ...(sight === undefined ? {} : { sight: sightBlockOf(sight, SIGHT_OPTIONS[id] ?? DESIGN_SIGHT_OPTIONS, targets) }),
-    ...(feel === undefined ? {} : { feel: feelBlockOf(feel, { ...options, ...(FEEL_ANSWERS[id] ?? {}) }) }),
-  };
-}
-/** An arm's tree, rebuilt here (no check). */
-const treeOf = (id: Step7ArmId, options: FeelOptions): Tunables =>
-  BENCH.includes(id) ? noReceiverBenchTunables(def(id).rules, blocksOf(id, options)) : step7Bundle(blocksOf(id, options));
-
-/** The error a thunk throws (fails the test if it throws none). */
-function thrown(run: () => unknown): Error {
-  try {
-    run();
-  } catch (e) {
-    return e as Error;
-  }
-  throw new Error("expected a throw");
-}
 
 describe("step 7's arm table (plan §5.1 to §5.3; AM-20 and AM-21 arms)", () => {
   it("defines the 48 arms in STEP7_ARM_IDS' order, each stamped pocket-1.s7 but H0's parts on the bench, on the league or the bench, on plan §5's base", () => {
@@ -513,130 +463,5 @@ describe("the refusals in this build: no target measured; the first half's and t
     expect(step7ArmRefusal("J10", { P13r: false })).toBe(waits("J10", J10_SIX, ["P13r"]));
     expect(step7ArmRefusal("J0")).toBeUndefined();
     expect(() => step7ArmRefusal("J0", {}, { ...RECOMMENDED, guessTick: "SOMETIMES" as FeelOptions["guessTick"] })).toThrow("step7ArmRefusal J0: the tick answer SOMETIMES is not one of TO_THE_TENTH, AT_MOST_HALF");
-  });
-
-  it("armById refuses each as the step-7 harness's; buildStep7Arm refuses by the same words and builds J5, J7, JBH and JBPH; nothing else builds one", () => {
-    for (const d of STEP7_ARM_DEFS) {
-      const refusal = step7ArmRefusal(d.id);
-      const e = thrown(() => armById(d.id));
-      expect(e, d.id).toBeInstanceOf(EngineRulesError);
-      expect(e.message, d.id).toBe(`arms: ${refusal ?? step7HarnessOnly(d.id)}: nothing plays it`);
-      expect([armRefusal(d.id), step5ArmRefusal(d.id), step6ArmRefusal(d.id)], d.id).toEqual([undefined, undefined, undefined]);
-      if (refusal !== undefined) {
-        const b = thrown(() => buildStep7Arm(d));
-        expect(b, d.id).toBeInstanceOf(EngineRulesError);
-        expect(b.message, d.id).toBe(`arms: ${refusal}: nothing plays it`);
-      } else {
-        const arm = buildStep7Arm(d);
-        expect([arm.id, arm.rules], d.id).toEqual([d.id, d.rules]);
-        expect(arm.tunables, d.id).toEqual(treeOf(d.id, RECOMMENDED));
-      }
-    }
-    expect(step7HarnessOnly("J5")).toBe("J5 is one of step 7's arms, built only by buildStep7Arm (the step-7 harness's builder, under the owner's answers as AM-21 files them), never by armById");
-    // With the recorded targets and every petition lifted nothing is refused: the default build holds J10 with the rest (J1).
-    expect(step7ArmsWith().has("J10")).toBe(true);
-    const built = [...everyArm(), ...step5Arms()].map((a) => a.id as string);
-    expect(built.filter((id) => (STEP7_ARM_IDS as readonly string[]).includes(id))).toEqual([]);
-  });
-
-  it("each arm's petition list is exactly what checkStamp refuses its tree on: one needed petition withheld refuses it, any other does not", () => {
-    for (const options of [RECOMMENDED, COUNT, TWO]) {
-      for (const id of step7ArmIdsUnder(options)) {
-        const tree = treeOf(id, options);
-        const rules = def(id).rules;
-        const needed = step7ArmPetitions(id, options)!;
-        expect(checkStamp(tree, rules, id, GRANTED), id).toBe(tree);
-        expect(step7ArmRefusal(id, GRANTED, options, TEST_TARGETS), id).toBeUndefined();
-        // At the build's own flags only the one roll's two are out (J10 needs both).
-        expect(step7ArmRefusal(id, {}, options, TEST_TARGETS), id).toBe(needed.some(WITHHELD_AT_BUILD) ? waits(id, needed, needed.filter(WITHHELD_AT_BUILD)) : undefined);
-        for (const p of STEP7_ARM_PETITION_NAMES) {
-          const withheld = { ...GRANTED, [p]: false };
-          const run = (): unknown => checkStamp(tree, rules, id, withheld);
-          if (needed.includes(p)) {
-            expect(run, `${id} without ${p}`).toThrow(new RegExp(`\\bpetition ${p} is lifted\\b`));
-            expect(step7ArmRefusal(id, withheld, options, TEST_TARGETS), `${id} without ${p}`).toBe(waits(id, needed, [p]));
-            expect(() => buildStep7Arm(def(id), options, TEST_TARGETS, withheld), `${id} without ${p}`).toThrow(`arms: ${waits(id, needed, [p])}: nothing plays it`);
-          } else {
-            expect(run, `${id} without ${p}`).not.toThrow();
-            expect(step7ArmRefusal(id, withheld, options, TEST_TARGETS), `${id} without ${p}`).toBeUndefined();
-          }
-        }
-      }
-    }
-    // Step 6's four, which every outs block reads, are in contracts since the step-6 lift: withheld by a test, checkStamp still refuses.
-    expect(() => buildStep7Arm(def("J5"), RECOMMENDED, TEST_TARGETS, { ...GRANTED, P9: false })).toThrow(/until petitions P9, P10, P11 and P12 are in contracts \(not yet: P9\)/);
-  });
-});
-
-describe("built on a test's own targets and petitions (never a run): F5's tree with each arm's blocks, or the bench's", () => {
-  let table: ReadonlyMap<Step7ArmId, Step7Arm> | undefined;
-  const others = (): readonly Arm[] => [...everyArm(), ...step5Arms(), ...step6ArmsWith(RECOMMENDED_OUTS_OPTIONS, STEP6_PETITIONS_GRANTED).values()];
-  /** Every step-7 arm under the recommended answers, checked against every arm of steps 1 to 6, built once. */
-  const built = (): ReadonlyMap<Step7ArmId, Step7Arm> => (table ??= step7ArmsWith(RECOMMENDED, TEST_TARGETS, GRANTED, others()));
-  const a = (id: Step7ArmId): Step7Arm => built().get(id)!;
-
-  it("builds every arm the recommended answers play, JF as pocket-1.s7's design bundle, J0 as the same without the feel block, each arm on its blocks", () => {
-    const arms = built();
-    expect([...arms.keys()]).toEqual([...step7ArmIdsUnder(RECOMMENDED)]);
-    expect(a("JF").tunables).toEqual(step7Bundle(step7DesignBlocks(TEST_TARGETS, RECOMMENDED)));
-    expect(a("J0").tunables).toEqual(step7Bundle({ outs: POCKET_1_S7_OUTS, sight: sightBlockOf(SIGHT_PARTS, DESIGN_SIGHT_OPTIONS, TEST_TARGETS) }));
-    for (const arm of arms.values()) {
-      const d = def(arm.id);
-      expect(arm.rules, arm.id).toBe(d.rules);
-      expect(arm.tunables, arm.id).toEqual(treeOf(arm.id, RECOMMENDED));
-      expect(arm.tunables.engineRules?.name, arm.id).toBe(d.rules);
-      expect(arm.overlayDigest, arm.id).toBe(arm.digest);
-      expect(arm.digest, arm.id).toBe(overlayDigestOf(arm.tunables));
-      expect(arm.tunablesDigest, arm.id).toBe(stableDigest(arm.tunables));
-      expect(arm.patches, arm.id).toEqual(POCKET_1_S5A_LEAVES);
-      expect(arm.base, arm.id).toBe(BASES[arm.id]);
-      expect([arm.graded, arm.reported], arm.id).toEqual([d.graded, d.reported]);
-      expect(arm.ratingOverridesDigest, arm.id).toBe(ratingOverridesDigest(d.step7.ratings));
-      expect(arm.mirror, arm.id).toBe(MIRRORED.includes(arm.id));
-      expect(arm.passer, arm.id).toBe(PASSER[arm.id]);
-      expect(arm.feelOptions, arm.id).toEqual(FEEL[arm.id] === undefined ? undefined : { ...RECOMMENDED, ...(FEEL_ANSWERS[arm.id] ?? {}) });
-      expect(["sight" in arm.tunables.pocket, "feel" in arm.tunables.pocket], arm.id).toEqual([SIGHT[arm.id] !== undefined, FEEL[arm.id] !== undefined]);
-      expect(Object.isFrozen(arm) && Object.isFrozen(arm.tunables), arm.id).toBe(true);
-      expect(checkStamp(arm.tunables, arm.rules, arm.id, GRANTED), arm.id).toBe(arm.tunables);
-    }
-    // JFE is J0 with the feel block at the truth; JF3 is JF counting the wrong throwaway.
-    expect(a("JFE").tunables.pocket.feel).toEqual({ guess: "TRUTH", boxFeel: "TRUTH" });
-    const { feel: _feel, ...jfePocket } = a("JFE").tunables.pocket;
-    const { engineRules: _s1, ...jfeDials } = a("JFE").tunables;
-    const { engineRules: _s2, ...j0Dials } = a("J0").tunables;
-    expect({ ...jfeDials, pocket: jfePocket }).toEqual(j0Dials);
-    expect(a("JF3").feelOptions).toEqual(COUNT);
-    expect(a("JF3").tunables.pocket.feel).toEqual({ ...a("JF").tunables.pocket.feel, grounding: "COUNT" });
-  });
-
-  it("the probes and the mirrors play their tree's dials, told apart by their ratings and mirror, the bench's two passers by the passer; every other pair differs in its dials", () => {
-    const arms = built();
-    const onJ0 = ["J0M", ...STEP7_PROBE_IDS.filter((id) => id.startsWith("J") && !id.startsWith("JF"))];
-    for (const id of onJ0) expect(a(id as Step7ArmId).digest, id).toBe(a("J0").digest);
-    for (const id of ["JFM", "JF4", "JF5", "JF6", "JF7", "JF8", "JF9"] as const) expect(a(id).digest, id).toBe(a("JF").digest);
-    expect([a("JBP").digest, a("JBPH").digest]).toEqual([a("JB0").digest, a("JBH").digest]);
-    // 46 arms: J0's 19, JF's 8, the bench's two pairs, and 15 arms with dials of their own.
-    expect(new Set([...arms.values()].map((x) => x.digest)).size).toBe(19);
-    // The check is by (rules, dials, ratings, mirror, passer): an arm built twice is refused as a duplicate.
-    const j1 = buildStep7Arm(def("J1"), RECOMMENDED, TEST_TARGETS, GRANTED);
-    expect(() => step7ArmsWith(RECOMMENDED, TEST_TARGETS, GRANTED, [j1])).toThrow(
-      /^arms: J1 and J1 have the same rules pocket-1\.s7, the same dials fnv1a:[0-9a-f]{8}, the same ratings none, the same mirror and the same passer; /,
-    );
-  });
-
-  it("under each of the eight options every arm it plays builds and stays distinct, each answer reaching only the feel block's leaves", () => {
-    const j0 = a("J0").tunables;
-    for (const o of everyFeelOptions()) {
-      const under = step7ArmsWith(o, TEST_TARGETS, GRANTED);
-      expect([...under.keys()], JSON.stringify(o)).toEqual([...step7ArmIdsUnder(o)]);
-      for (const arm of under.values()) {
-        const feel = FEEL[arm.id];
-        const played: FeelOptions = { ...o, ...(FEEL_ANSWERS[arm.id] ?? {}) };
-        expect(arm.tunables.pocket.feel, `${arm.id} ${JSON.stringify(o)}`).toEqual(feel === undefined ? undefined : feelBlockOf(feel, played));
-        expect(arm.feelOptions, arm.id).toEqual(feel === undefined ? undefined : played);
-        if (feel === undefined) expect(arm.tunables, arm.id).toEqual(a(arm.id).tunables);
-      }
-      expect(under.get("J0")!.tunables).toEqual(j0);
-    }
   });
 });

@@ -106,16 +106,36 @@ export const AMENDMENTS_PATH = "reports/adr-089-amendments.filed.json";
  * `fnv1a:e0c05cf0`, which AM-8 onward leave where it is), step 5a's as it stood at 5a
  * (`STEP5A_AMENDMENTS_PIN`, `fnv1a:3f9478eb`, which AM-11 onward leave where it is), and step 6's as
  * it stood at step 6 (`STEP6_AMENDMENTS_PIN`, `fnv1a:81f0dee9`, AM-1 to AM-14, which AM-15 onward
- * leave where it is); step 7's view is the whole file (`STEP7_AMENDMENTS_PIN`, `fnv1a:a5112c3f`, set
- * when step 7's readings were filed), and 5b's view, which plays after step 7, holds AM-11 to AM-21
- * (`STEP5B_AMENDMENTS_PIN`). AM-14 moved the whole file, step 6's view and 5b's from
+ * leave where it is); step 7's view is AM-1 to AM-21 (`STEP7_AMENDMENTS_PIN`, `fnv1a:a5112c3f`, set
+ * when step 7's readings were filed; AM-22 is filed before 5b and leaves it where it is), and 5b's view,
+ * which plays after step 7, is the whole file, AM-1 to AM-22 (`STEP5B_AMENDMENTS_PIN`). AM-14 moved the whole file, step 6's view and 5b's from
  * `fnv1a:9b4af812` to `fnv1a:81f0dee9` (AM-14 as re-filed before step 6 re-plays, after the
  * independent checks that its record, K.10, names), AM-15 to AM-17 moved the whole file and 5b's
  * view from `fnv1a:81f0dee9` to `fnv1a:d4b6ff39`, AM-18 and AM-19 moved them from
  * `fnv1a:d4b6ff39` to `fnv1a:b20024b5`, and AM-20 and AM-21 moved them, with step 7's view, from
- * `fnv1a:b20024b5` to `fnv1a:a5112c3f`.
+ * `fnv1a:b20024b5` to `fnv1a:a5112c3f`, and AM-22 (the relocated 5b's build and gate, filed before 5b)
+ * moved the whole file and 5b's view, with every step played after 5b, from `fnv1a:a5112c3f` to `fnv1a:2f3c17d2`; AM-22's Q1 reading was then revised in place, before 5b's first arm and with no run having read it
+ * (the owner's ruling of 2026-12-18T12:40:33Z set the first ruling aside; the entry keeps the history), which moved the whole file and 5b's view
+ * from `fnv1a:2f3c17d2` to `fnv1a:7e245221` and AM-22's own pin from `fnv1a:5a4de722` to `fnv1a:6e192f6b`. The quoted card words of AM-22 were then
+ * set right, to the cards' words exactly as the owner saw them (ADR-089, again before 5b's first arm and with no run having read it), and the alarm
+ * shares added to Q1's history: the whole file and 5b's view moved from `fnv1a:7e245221` to `fnv1a:36801a39` and AM-22's pin from `fnv1a:6e192f6b` to `fnv1a:1e961ddb`.
+ * AM-23 (the distance build's re-play of shape L: its arms, two fits, pick and readers; Appendix M, M.5 to M.8), filed before 5b's distance pass
+ * and before any of its arms, moved the whole file and 5b's view from `fnv1a:36801a39` to `fnv1a:53a43313` (AM-1 to AM-23), as AM-22 had
+ * moved them; step 7's view stays. The first pass's own stamp stays `fnv1a:36801a39` (`STEP5B_FIRST_PASS_AMENDMENTS_PIN`, AM-1 to AM-22):
+ * its records are final and never re-stamped.
+ * AM-24 (the distance build's one more tuning round: Appendix M, M.10), filed before 5b and before any of the round's arms, moved the whole
+ * file and 5b's view from `fnv1a:53a43313` to `fnv1a:c671c14b` (AM-1 to AM-24). AM-23's distance pass keeps its own stamp, `fnv1a:53a43313`
+ * (`DISTANCE_AMENDMENTS_PIN`), reading the view cut after AM-23 (`amendmentsThrough`).
+ * AM-25 (the second grading at T6: Appendix M, M.12), filed before 5b and before any arm of that grading, moved the whole file and 5b's view
+ * from `fnv1a:c671c14b` to `fnv1a:2009c737` (AM-1 to AM-25). AM-24's tune round keeps its own stamp, `fnv1a:c671c14b`
+ * (`TUNE_AMENDMENTS_PIN`), reading the view cut after AM-24.
+ * AM-25 revised in place for M.12's R34 (H7W to H12W on F0), before any second-pass arm, moved the whole file and 5b's view from
+ * `fnv1a:2009c737` to `fnv1a:16147f9c` and AM-25's pin from `fnv1a:2138c027` to `fnv1a:7521a17e`. R-1 at the selection commit was run at
+ * `fnv1a:2009c737`; its folds are of F0, H0W and JFW, which the revision does not move.
+ * AM-26 (the second grading's fixes after its faulted run: Appendix M, M.13), filed before 5b and before the re-play, moved the whole file
+ * and 5b's view from `fnv1a:16147f9c` to `fnv1a:d717bedb` (AM-1 to AM-26).
  */
-export const AMENDMENTS_DIGEST = "fnv1a:a5112c3f";
+export const AMENDMENTS_DIGEST = "fnv1a:d717bedb";
 
 /**
  * The file's step-2 view (`amendmentsDigestAtStep(file, "2")`): its entries cut to those filed before
@@ -630,6 +650,17 @@ export function openAmendments(path: string, filing: FiledFile, pin: string = AM
 export function amendmentsAtStep(file: AmendmentsFile, step: AdrStepId): AmendmentsFile {
   const at = playedIndexOf(step);
   return { ...file, entries: file.entries.filter((e) => playedIndexOf(e.filedBeforeStep) <= at) };
+}
+
+/**
+ * A view cut after the entry `through` (in filing order): a later entry filed before the same step is left out, so a pass
+ * whose arms have run keeps reading the file as it stood (AM-23's distance pass after AM-24 was filed before 5b too). Throws
+ * when the view holds no such entry.
+ */
+export function amendmentsThrough(view: AmendmentsFile, through: string): AmendmentsFile {
+  const at = view.entries.findIndex((e) => e.id === through);
+  if (at < 0) throw new Error(`ADR-089: the view holds no ${through} to cut after (it holds ${view.entries.map((e) => e.id).join(", ")})`);
+  return { ...view, entries: view.entries.slice(0, at + 1) };
 }
 
 /** `stableDigest` of the file's view at `step` (`amendmentsAtStep`). */

@@ -88,6 +88,7 @@ import {
   type LookCause,
   type LookFrom,
   type LookLabel,
+  conePenaltiesOf,
   type LookPoint,
   type LookScheduleInputs,
   type ScheduledLook,
@@ -221,9 +222,10 @@ export interface X3Fold {
   /** Each play's permuted call and disguise by where it came from (`X3Source`: another concept or disguise row, another part only, made up). */
   permuted: { call: Record<X3Source, number>; disguise: Record<X3Source, number> };
   /** The drawn looks the restated scheduler gave too (as played), by label, from-class and cause. */
-  byLabel: Record<LookLabel, number>;
+  /** `felt` only where the distance build drew one, so every earlier record keeps its two keys. */
+  byLabel: Record<Exclude<LookLabel, "felt">, number> & { felt?: number };
   byFrom: Record<LookFrom, number>;
-  byCause: Record<LookCause, number>;
+  byCause: Record<Exclude<LookCause, "FELT">, number> & { FELT?: number };
   faults: Record<X3FaultKey, FaultList>;
 }
 
@@ -311,10 +313,16 @@ function lookProblems(d: S7Look, g: ScheduledLook | undefined, inputs: LookSched
   else {
     const point: LookPoint = { awareness: inputs.awareness, trait: inputs.trait, from: g.from, r10: g.r10, face: d.face };
     if (!inLookGrid(point)) problems.push(`its point (${pointText(point)}) lies outside the grid the pinned digest covers`);
-    const at = lookAt(point, target);
+    const at = lookAt(point, target + (g.cone ?? 0));
     if (at.margin !== d.margin || at.band !== d.band) problems.push(`drawn margin ${String(d.margin)} ${d.band}, restated ${String(at.margin)} ${at.band} (${pointText(point)})`);
   }
   if (d.target !== target) problems.push(`its target ${String(d.target)}, the overlay's filed ${String(target)}`);
+  if (g.cone !== undefined) {
+    const line = g.label === "felt" ? inputs.cone?.blocked : inputs.cone?.free;
+    const legal = line !== undefined && g.from === "SIDE" && conePenaltiesOf(line, inputs.cone!.pocketFeel).includes(g.cone);
+    if (!legal) problems.push(`a cone penalty of ${String(g.cone)} on a ${g.from} look, which the cone rule does not give`);
+  }
+  if (g.label === "felt" && g.from === "BEHIND") problems.push("a felt look from BEHIND");
   const named = fromNamedOnRoll(g.from);
   if (d.from !== named) problems.push(`its roll names from ${String(d.from ?? "none")}, the restated from-class is ${g.from} (named ${String(named ?? "none")})`);
   return problems;
@@ -390,9 +398,9 @@ export function foldX3Game(fold: X3Fold, events: readonly MatchEventEnvelope[], 
       for (const d of play.looks) {
         const g = asPlayed.byKey.get(keyOf(d));
         if (g === undefined) continue;
-        fold.byLabel[d.label] += 1;
+        fold.byLabel[d.label] = (fold.byLabel[d.label] ?? 0) + 1;
         fold.byFrom[g.from] += 1;
-        fold.byCause[g.by] += 1;
+        fold.byCause[g.by] = (fold.byCause[g.by] ?? 0) + 1;
       }
     }
     const start = starts[i];

@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { attrId } from "../src/ids.js";
-import type { ContactFrom, MatchEvent, PlayerId, QbHitPhase, ResultTier, RollDetail, RunSide, RushApproach, ThrowawayCause } from "../src/index.js";
+import type { ContactFrom, MatchEvent, PlayerId, PocketPlace, PocketPlacesPayload, PocketPlaceState, QbHitPhase, ResultTier, RollDetail, RunSide, RushApproach, ThreatOrigin, ThrowawayCause } from "../src/index.js";
 
 type CheckPayload = Extract<MatchEvent, { type: "CHECK" }>["payload"];
 type ThreatPayload = Extract<MatchEvent, { type: "RUSH_THREAT" }>["payload"];
@@ -21,43 +21,32 @@ const p = "p1" as PlayerId;
 const tier: ResultTier = "TIE";
 const d100: RollDetail = { die: "d100", raw: 50, modifiers: [], total: 50, rngLabel: "g/rush/t0.5/p1:jitter" };
 
-describe("ADR-089 P2: the pass_rush_beat CHECK and its uniform", () => {
-  it("records one uniform in (0, 1] as raw and total, with no modifiers", () => {
+describe("ADR-089 P2r: the pass_rush_beat CHECK and its uniform are gone with shape S", () => {
+  it("a pass_rush_beat CHECK no longer compiles, nor a uniform roll", () => {
+    // @ts-expect-error P2r removed the kind
+    const beat: CheckPayload = { checkKind: "pass_rush_beat", actors: [p], roll: d100, tier, margin: 7, testsAttrs: [], rollRef: "g/rush/p1:rep" };
+    // @ts-expect-error the uniform die, written only on that kind, went with it
     const u: RollDetail = { die: "uniform", raw: 0.734, modifiers: [], total: 0.734, rngLabel: "g/rush/beat/g/rush/p1:rep" };
-    const beat: CheckPayload = { checkKind: "pass_rush_beat", actors: [p], roll: u, tier, margin: 7, testsAttrs: [], rollRef: "g/rush/p1:rep" };
-    expect(beat.checkKind).toBe("pass_rush_beat");
-    expect(u.raw).toBe(u.total);
+    expect([beat, u].length).toBe(2);
   });
 });
 
-describe("ADR-089 P3: CHECK.roll is optional for pass_rush_tick only", () => {
-  it("a pass_rush_tick may carry no roll (shape S), and today's tick still carries both", () => {
+describe("ADR-089 P3r: every CHECK needs its roll again, pass_rush_tick included", () => {
+  it("a pass_rush_tick without a roll no longer compiles; today's tick carries both dice", () => {
+    // @ts-expect-error P3r removed the dieless tick
     const dieless: CheckPayload = { checkKind: "pass_rush_tick", actors: [p], tier, margin: 0, testsAttrs: [], band: "STALEMATE", rollRef: "g/rush/beat/g/rush/p1:rep" };
     const today: CheckPayload = { checkKind: "pass_rush_tick", actors: [p], roll: d100, opposedRoll: d100, tier, margin: 3, testsAttrs: [], band: "RUSHER_GAINING", rollRef: "g/rush/p1:rep" };
-    expect("roll" in dieless).toBe(false);
-    expect("roll" in today).toBe(true);
+    const label = (c: CheckPayload): string => c.roll.rngLabel; // compiles only while every arm carries its roll
+    expect(dieless.checkKind).toBe("pass_rush_tick");
+    expect(label(today)).toBe(d100.rngLabel);
   });
 
-  it("every other kind still needs its roll, written or read", () => {
+  it("every other kind still needs its roll", () => {
     // @ts-expect-error a blitz_pickup CHECK without a roll does not compile
     const pickup: CheckPayload = { checkKind: "blitz_pickup", actors: [p], tier, margin: 0, testsAttrs: [] };
     // @ts-expect-error nor does a pass_rush_rep without one
     const rep: CheckPayload = { checkKind: "pass_rush_rep", actors: [p], tier, margin: 0, testsAttrs: [] };
-    const read = (c: CheckPayload): string => (c.checkKind === "blitz_pickup" ? c.roll.rngLabel : "");
     expect([pickup, rep].length).toBe(2);
-    expect(read({ checkKind: "blitz_pickup", actors: [p], roll: d100, tier, margin: 0, testsAttrs: [] })).toBe(d100.rngLabel);
-  });
-
-  it("a dieless tick carries no opposedRoll and always names its beat", () => {
-    // @ts-expect-error a pass_rush_tick with an opposedRoll but no roll does not compile
-    const half: CheckPayload = { checkKind: "pass_rush_tick", actors: [p], opposedRoll: d100, tier, margin: 0, testsAttrs: [], rollRef: "g/rush/beat/g/rush/p1:rep" };
-    // @ts-expect-error nor does a dieless tick that names no beat
-    const orphan: CheckPayload = { checkKind: "pass_rush_tick", actors: [p], tier, margin: 0, testsAttrs: [] };
-    // @ts-expect-error exactOptionalPropertyTypes: roll: undefined is refused, so a legacy tick can never carry the key with no value
-    const undef: CheckPayload = { checkKind: "pass_rush_tick", actors: [p], roll: undefined, tier, margin: 0, testsAttrs: [], rollRef: "g/rush/beat/g/rush/p1:rep" };
-    const ref = (c: CheckPayload): string => (c.roll === undefined ? c.rollRef : c.roll.rngLabel);
-    expect([half, orphan, undef].length).toBe(3);
-    expect(ref({ checkKind: "pass_rush_tick", actors: [p], tier, margin: 0, testsAttrs: [], rollRef: "beat" })).toBe("beat");
   });
 });
 
@@ -325,5 +314,53 @@ describe("ADR-089 P22: the pocket_feel and box_feel CHECKs", () => {
     // @ts-expect-error his feel for the box happens only after the snap
     const box: PresnapPayload = { actor: p, kind: "box_feel", roll: d100, target: 50, tier };
     expect([feel.tier, box.tier]).toEqual([tier, tier]);
+  });
+});
+
+describe("ADR-089 P26: GIVE_GROUND", () => {
+  it("giving ground is his choice, with no direction (straight back); GIVE_UP is not a choice", () => {
+    const back: DecisionPayload = { choice: "GIVE_GROUND" };
+    // @ts-expect-error GIVE_UP is not a choice
+    const quit: DecisionPayload = { choice: "GIVE_UP" };
+    expect([back, quit].map((d) => d.choice)).toEqual(["GIVE_GROUND", "GIVE_UP"]);
+    expect("direction" in back).toBe(false);
+  });
+});
+
+describe("ADR-089 P27: the POCKET_PLACES frame", () => {
+  type PlacesEvent = Extract<MatchEvent, { type: "POCKET_PLACES" }>;
+  const r = "dl1" as PlayerId;
+  it("a frame: the seconds, his place and each rusher's, in the snap picture's frame", () => {
+    const engaged: PocketPlace = { rusher: r, state: "ENGAGED", x: 1.5, y: -2.4, distanceYards: 5.7 };
+    const felt: PocketPlace = { rusher: r, state: "ENGAGED", x: 1.5, y: -2.4, distanceYards: 5.7, feltSeconds: 0.7, felt: true };
+    const frame: PocketPlacesPayload = { seconds: 1.5, qb: { x: 0, y: -6.4 }, rushers: [engaged, felt] };
+    const payload: PlacesEvent["payload"] = frame;
+    expect(payload.rushers.map((p) => "feltSeconds" in p)).toEqual([false, true]);
+  });
+
+  it("a place's state is ENGAGED, FREE or ARRIVED; BLOCKED is the approach card's word, not a place's", () => {
+    const states: PocketPlaceState[] = ["ENGAGED", "FREE", "ARRIVED"];
+    // @ts-expect-error BLOCKED is not a place state
+    const blocked: PocketPlaceState = "BLOCKED";
+    expect([...states, blocked]).toHaveLength(4);
+  });
+
+  it("the frame's numbers are plain numbers; a rusher needs his distance", () => {
+    // @ts-expect-error a place without its distance is not a place
+    const bare: PocketPlace = { rusher: r, state: "FREE", x: 0, y: -1 };
+    expect(bare.state).toBe("FREE");
+  });
+});
+
+describe("ADR-089 P28: the cone, pressure by distance and the push are docs on existing types", () => {
+  it("a look that carries the cone's term lists both ratings it reads; a PUSH threat is a WON_REP", () => {
+    const look: CheckPayload = {
+      checkKind: "pocket_sense", actors: [p, "dl1" as PlayerId], tier, margin: -4, target: 50, band: "MISSED",
+      roll: { ...d100, raw: 40, total: 46, rngLabel: "g/sight/t1.0/dl1:felt" },
+      testsAttrs: ["awareness", "pocketFeel"].map(attrId),
+    };
+    const origin: ThreatOrigin = "WON_REP";
+    const approach: RushApproach = "PUSH";
+    expect([look.testsAttrs.length, origin, approach]).toEqual([2, "WON_REP", "PUSH"]);
   });
 });

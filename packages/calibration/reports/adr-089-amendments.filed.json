@@ -1732,6 +1732,513 @@
           }
         }
       }
+    },
+    {
+      "id": "AM-22",
+      "name": "the relocated 5b's build: step 7's sight and feel on shape L (O1 option D), the readings the plan left open (O2 to O9), the owner's rulings Q1 and Q2, and the 5b gate",
+      "filedBeforeStep": "5b",
+      "steps": [
+        "5b"
+      ],
+      "supersedes": [],
+      "untouched": [],
+      "defaults": [],
+      "adrLines": [
+        1061,
+        1062,
+        1063
+      ],
+      "cites": [
+        179,
+        1128
+      ],
+      "record": "ADR-089 Appendix L, L.9",
+      "reason": "On 2026-12-18 at 02:58:57Z the owner tapped 'Accept, start 5b' on the card 'Accept step 7's four misses and start the next pocket step (5b)?'. This entry is filed before the relocated 5b's first arm. It records that tap and the four graded misses of step 7's final record (reports/adr-089-step7.json, outcome.misses, final at 116f3f6) word for word as known, with step 5a's cleanScramble miss (accepted by Go on, 2026-11-30T03:17:00Z) as the 5a miss the gate reads; it files the 5b gate's reading of those words (rule.gate.5b), in the pattern of AM-15's gate for step 7; it files the readings the plan left open (O2 to O9, each the plan's recommended reading, CHOSEN), the owner's two rulings of 2026-12-18 on step 7's sight and feel on shape L (Q1, as ruled at 12:40:33Z after the first ruling of 03:21:59Z was measured and set aside, and Q2), and O1's answer: option D, that step 7's sight and feel are built on shape L in the engine behind STEP7_ON_L_BUILT before the L points play, so every grid point N1 to N14 is JF's tree at its clock, as AM-18 files. It moves no band, re-grades nothing and supersedes no clause.",
+      "ownersWord": {
+        "ts": "2026-12-18T02:58:57Z",
+        "words": "Accept, start 5b",
+        "question": {
+          "words": "Accept step 7's four misses and start the next pocket step (5b)?",
+          "option": "Step 7's misses go on the record as known, and I start 5b, which picks the line's block timing on the new build. The QB judgment and vision cone are written up meanwhile and built right after."
+        },
+        "alsoTapped": [
+          {
+            "ts": "2026-12-18T03:14:14Z",
+            "words": "Build the feel for it first",
+            "question": {
+              "words": "How should 5b test the gradual block clock, which the QB's new feel can't run on?",
+              "option": "I first make the QB's feel work on the gradual clock, then test all 14 settings on the full build. This adds about 3 to 4 days."
+            }
+          },
+          {
+            "ts": "2026-12-18T03:21:59Z",
+            "words": "Yes, from the first walk-back",
+            "question": {
+              "words": "On the gradual clock, should the QB feel a bull rush once his blocker is first walked back?",
+              "option": "He notices a bull rusher the first half second the blocker gives ground, even if that rusher never gets home. If over a fifth of those alarms come to nothing, it tightens to two half seconds in a row."
+            }
+          },
+          {
+            "ts": "2026-12-18T12:40:33Z",
+            "words": "Look for him like anyone else",
+            "question": {
+              "words": "How should the QB sense a bull rusher on the gradual clock?",
+              "option": "No early warning for a bull rush. The half-second checks find him once he is really winning. Small engine change, then 5b runs."
+            }
+          }
+        ],
+        "o1": {
+          "answer": "D",
+          "reading": "Step 7's sight and feel are defined on shape L in the engine (its commits, behind STEP7_ON_L_BUILT, false until the engine's last step flips it); the relocated 5b plays N10 to N14 as AM-18 files them, JF's tree at each L clock. Calibration mirrors the constant (rules.ts STEP7_ON_L_BUILT, tied to the engine's source by a test), and the 5b command refuses an L point by the engine's own words until it is true."
+        }
+      },
+      "rule": {
+        "gate": {
+          "5b": {
+            "answeredAt": "2026-12-18T02:58:57Z",
+            "words": "Accept, start 5b",
+            "reads": "The relocated 5b's harness opens only when: (1) step 7's records are final (STEP7_RECORDS_FINAL) and hold no build fault and no guard breach; (2) every graded miss in them equals, word for word, an item of rule.knownMisses here, and the tap's time (answeredAt) is the time of this entry's ownersWord; (3) step 5a's miss (rule.s5aMiss) is in rule.knownMisses; (4) 5b's view of the amendments file equals STEP5B_AMENDMENTS_PIN; (5) POCKET_1_S6_DIGEST and POCKET_1_S7_DIGEST hold; (6) under O1 option D the L lift is in (STEP7_ON_L_BUILT). The gate reads these words by their time, not a flag, and the relocated 5b takes no --after-owner."
+          }
+        },
+        "knownMisses": [
+          "s7.pressure: gen set 1 -5.13 against -3 to 3",
+          "s7.awarenessProbe.p2s: gen set 1 -2.86 against -2 to 2",
+          "s7.falsifiers: s7.pressure",
+          "s7.probe J22/J21 sacks: gen set 1 3.88 (J22 against J21 never raises sacks per dropback)",
+          "s5a.cleanScramble: flat 12.96, gen 6.89 against 2 to 6"
+        ],
+        "s5aMiss": "s5a.cleanScramble: flat 12.96, gen 6.89 against 2 to 6",
+        "readings": {
+          "O2": {
+            "status": "CHOSEN",
+            "reading": "The new count's curve construct: a dropback is pressured on the curve when AM-18's union holds for the whole dropback (a reaction before the first clean, deadline or hemmed pick; a QB_HIT of any phase, after the release too; a sack). Attempts are throws by releaseSeconds and throwaways on their tick, the same attempts as the physical curve; a sack is in no bin; a bail whose response does not react is tagged and not counted."
+          },
+          "O3": {
+            "status": "CHOSEN",
+            "reading": "The skip's test (AM-11, AM-19: 'when the winner's overlay digest equals F5's') is read on F0's overlay digest with the rules name left out (guardAm1 skipEqualDials); it holds exactly when N5 wins."
+          },
+          "O4": {
+            "status": "CHOSEN",
+            "reading": "On the skip J2RW is played at S theta 11 on both seed sets (2 arm-sets), so missSplit is measured as AM-18 amends it; H11W and H12W are then H11 and H12 against F5 from step 6's records."
+          },
+          "O5": {
+            "status": "CHOSEN",
+            "reading": "D1 and F5 are re-played at the selection commit with every other guard arm, so the whole map is read at one commit."
+          },
+          "O6": {
+            "status": "CHOSEN",
+            "reading": "The gate reads the owner's words by their time (rule.gate.5b); the 5a miss stops needing --after-owner."
+          },
+          "O7": {
+            "status": "CHOSEN",
+            "reading": "Q1 (what counts as pressured) stays open: the selection reads Plus contact as AM-18 files it, with per-branch bins (a, b, c, bail-only, physical) kept so another answer can be read off the same plays; the owner is told the selection decides on this reading."
+          },
+          "O8": {
+            "status": "CHOSEN",
+            "reading": "The twin's JF and H0 plays (no cache, at the selection commit) serve as the second gradings' JF and H0 replays; H0W's two processes and F0's two are separate processes."
+          },
+          "O9": {
+            "status": "CHOSEN",
+            "reading": "pocket-1.s5b is the only new playable name; the N and W trees are harness-only; step 6's second grading's records are reports/adr-089-step6-at-winner.*; one stamp and one fingerprint cover the three record pairs."
+          },
+          "Q1": {
+            "status": "OWNER RULING",
+            "ts": "2026-12-18T12:40:33Z",
+            "reading": "Owner ruling of 2026-12-18T12:40:33Z, card 'How should the QB sense a bull rusher on the gradual clock?', answer 'Look for him like anyone else': on shape L a bull rusher gets NO early registration. Under sight by looks (LOOKS) he is looked for like any other rusher, at his threat's creation and at each later half-second tick; under the one roll (ONE_ROLL) he draws the one roll at his threat's creation like anyone. AM-4 noLook.PUSH (the push window, the no-roll :sense) applies on shape S only. The engine owes no slide delay at a creation on L (e7ff104). Calibration reads a PUSH man registered on L with no look or roll of his own, or a slide-owed DELAYED served at a creation on L, as a fault (s7Checks.ts pushOnLProblems); lPush.ts and R8's false-alarm row are removed. HISTORY: the first ruling (2026-12-18T03:21:59Z, card Q1, answer 'First BEATEN report') registered him EARLY, with no look and no die, at his block's first BLOCKER_BEATEN report (a POWER rep with latent margin 1 to 14, no twist penetrator), with the fallback of the second BEATEN report in a row if more than a fifth of such registrations were false alarms (a false alarm: no RUSH_THREAT of his in the rest of the play). Its measurement on league plays (generated league, weeks 1 to 8, seed set 1): false alarms N10 92.7%, N11 96.3%, N12 98.9%, N13 99.3%, N14 99.7%; with the fallback (second BEATEN report in a row) 91.4% to 100%, and with the third in a row 89.4% to 100%, all far past the fifth. The card spoke of alarms ('If over a fifth of those alarms come to nothing'), and the alarm shares measured on no-threat men under that rule, beside those registration shares, are gen N10 84%, N11 92%, N12 98%, N13 98%, N14 99% and flat 92% to 100%, so both readings of 'a fifth' are on record, and both are far past it. The owner set that ruling aside on 2026-12-18T12:40:33Z."
+          },
+          "Q2": {
+            "status": "CHOSEN, shown",
+            "reading": "One look target (step 7's, 50, held and not re-set) serves all 14 grid points; M7 by looks and s7.earlyShare are printed at each point and not re-fit."
+          },
+          "byDesign": "Clauses that read differently on shape L by design are labeled in each L point's record: s7.pressure, s7.sack, s7.hitOrSack, the flushed row, the clean-expiry shares and the LATE read-penalty count (the status reads a rising margin before any win, l-design D21)."
+        }
+      }
+    },
+    {
+      "id": "AM-23",
+      "name": "the distance build's re-play of shape L: the cone, the places, pressure by distance, the push and giving ground, the two fits (F1, F2), the grid R = 4 to 10 and 12, the pick and the readers",
+      "filedBeforeStep": "5b",
+      "steps": [
+        "5b"
+      ],
+      "supersedes": [],
+      "untouched": [],
+      "defaults": [],
+      "adrLines": [
+        1061,
+        1062,
+        1063
+      ],
+      "cites": [
+        179,
+        1128
+      ],
+      "record": "ADR-089 Appendix M, M.5 to M.8",
+      "reason": "5b's first pass picked shape L at R = 8 (N14) and stopped under AM-10 ifL (its records are final, STEP5B_FIRST_PASS_FINAL; this entry never re-grades or rewrites them). The owner then answered questions 1, 3 and 16 and a distance proposal (M.7), and the contracts edits P26, P27, P28a, P28b and P28c landed on his typed yes of 2026-12-19T14:00:55Z (78473c5; the engine lifted its five flags in bb0a708). M.5 proposed, and the owner's go-ahead covers, that the L points are played again with the bull rush, and now the whole distance build, before anything reads R = 8. This entry is filed before the first arm of that re-play. It files the arms, the two fits (F1, the cone's free-line level; F2, the felt horizon), the pick, the readers, the gate and the edge rule, and cites readings R17 to R21 (M.8). It moves no band, re-grades nothing, supersedes no clause and carries no guard rule.",
+      "ownersWord": {
+        "ts": "2026-12-19T14:00:55Z",
+        "words": "Yes, make contracts edits P26, P27, P28a, P28b and P28c",
+        "question": {
+          "words": "Make contracts edits P26, P27, P28a, P28b and P28c?",
+          "option": "The five edits as drafted in design/ADR-089-distance-contracts-edits.md (give ground as a quarterback choice, the places on the stream, the cone's, the felt looks' and the push's words), after three texts were tightened (shown 2026-12-19T03:05:03Z)."
+        },
+        "earlier": [
+          {
+            "ts": "2026-12-18T23:48:13Z",
+            "words": "Keep Follows",
+            "question": "Question 3: how the status reads a loose rusher's warning (the filed answer stands)."
+          },
+          {
+            "ts": "2026-12-18T23:48:15Z",
+            "words": "For your first question \"Choose when a losing blocker puts the QB under pressure on the gradual clock\", the QB should still feel pressure compared to how far away the defender is, just that if they're still engaged in a block, that pressure is much lower than it otherwise would be. Also, let's make sure that this action has to be happening within the QB's cone of sight as we've just recently established.",
+            "question": "Question 1, answered in words (none of the card's three answers; the Orchestrator withdrew the card)."
+          },
+          {
+            "ts": "2026-12-18T23:48:15Z",
+            "words": "For your second question \"Build a bull rush that reaches the QB on the gradual clock?\" yes, build it. Just keep in mind that there's different distances a QB is designed to drop back. So your recommended standard of \"after about a second of drive-back he reaches the QB\" is going to be completely dependent on multiple factors - how far the QB has dropped back and thus their distance from the defender, how fast the defender's bull-rush is knocking the offensive lineman back because there's going to be different degrees of this, and then how much farther a QB winds up moving in reaction to how deep the bull rush is pushing which is just another way of stating that the distance between a bull-rusher and a QB will always be a relative thing and not a 1-time 1-second rule.",
+            "question": "Question 16, answered in the same message (the Orchestrator closed the card as Yes, build it)."
+          },
+          {
+            "ts": "2026-12-19T00:13:41Z",
+            "words": "1. late, by Pocket Feel. And even this should be hard. This is also a good time to check that there would be random rolls here to decide if the rusher is felt. Let's say the QB has a high pocket feel rating of 90. That's still added to a random roll to determine whether or not he feels the rusher, right? It's not like 100% of the time, the QB will feel a rusher when their rush is considered \"below 90\"? And likewise, take a QB with a lower pocket feel rating of 50, he should still have a chance to feel the exact same rush as in the last example, just that it would require a much higher random roll? 2. Yes 3. Yes Yes for contract edits P2r and P3r.",
+            "question": "The typed answers to the distance proposal (M.7)."
+          },
+          {
+            "ts": "2026-12-19T00:18:44Z",
+            "words": "Yes, start with the cone",
+            "question": "The go-ahead: build the distance pieces, the cone first."
+          },
+          {
+            "ts": "2026-12-19T00:19:00Z",
+            "words": "Yes, add giving ground",
+            "question": "Should the quarterback be able to give ground?"
+          },
+          {
+            "ts": "2026-12-19T00:19:14Z",
+            "words": "Yes, one real drop for all",
+            "question": "Should one real, moving drop serve the places, the grounding spot and the scramble's start?"
+          }
+        ]
+      },
+      "rule": {
+        "gate": {
+          "distance": {
+            "answeredAt": "2026-12-19T14:00:55Z",
+            "words": "Yes, make contracts edits P26, P27, P28a, P28b and P28c",
+            "reads": "The distance pass of 5b (pocket --step 5b --distance, its two fits and R-1) opens only when: (1) 5b's view of the amendments file equals STEP5B_AMENDMENTS_PIN and holds this entry, whose ownersWord time and words are the contracts' typed yes above; (2) the engine's P26, P27, P28A, P28B and P28C are true and calibration's mirrors of them are (rules.ts, tied to the engine's source by distanceBuild.test.ts), and STEP7_ON_L_BUILT is true; (3) POCKET_1_S6_DIGEST and POCKET_1_S7_DIGEST hold; (4) the first pass's records are final (STEP5B_FIRST_PASS_FINAL) and say L:R=8; (5) a grid arm waits for both fit records (F1 then F2), each written once; (6) a tree that is clean, since the cache is made only from one. The gate reads these words by their time, not a flag, and takes no --after-owner. The entry is filed before the first arm."
+          }
+        },
+        "firstPass": "Untouched: its committed records (reports/adr-089-step5b.first-pass.json and .md, fingerprint 193fb0727fa53829, amendments fnv1a:36801a39, AM-1 to AM-22) are never written over or re-graded; this entry moves the whole file's pin and 5b's view, and the first pass's own stamp stays what it was.",
+        "arms": {
+          "tree": "Each point is JF's tree (step7ArmDef JF, every part of pocket-1.s7 on, caller v7) on shape L at its clock R (passRush.repClock.fullExpressionSeconds = R), stamped pocket-1.s7, with every distance piece at its engine start value (CONE_START, PLACES_START, PLACES_PRESSURE_START, PLACES_PUSH_START, PLACES_GIVE_GROUND_START) except the two fitted dials: cone.free.base (F1) and places.pressure.pressureFeltSeconds (F2). Harness-only: nothing is offered to season or export-game.",
+          "grid": {
+            "ids": [
+              "V4",
+              "V5",
+              "V6",
+              "V7",
+              "V8",
+              "V9",
+              "V10",
+              "V12"
+            ],
+            "R": [
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              12
+            ],
+            "pieces": "every piece on: the cone, the places, pressure by distance, the push, giving ground",
+            "armSets": 32,
+            "reading": "V followed by R; R = 11 is not on the grid; both leagues, both seed sets, counted as the first pass counted its arm-sets (an arm-set is one arm on one seed set, both leagues)."
+          },
+          "piecesAlone": {
+            "at": "R = 8, generated league and flat league both played, both seed sets; information, never graded",
+            "ids": {
+              "VC": "the cone alone",
+              "VP": "the places with pressure by distance, no push and no giving ground (the engine refuses pressure without the cone, so the cone is on)",
+              "VQ": "VP and the push, no giving ground"
+            }
+          },
+          "fitArms": {
+            "VF1": "F1's steps: V8 with the cone's free base at a step's value, generated league, seed set 1 only (the flat league is one game, as the harness needs one); one play of the arm-set each step",
+            "VF2": "F2's confirming arm-set: V8 at the fitted dials, seed set 1, both leagues",
+            "VF3": "F2's one more step, when the spec's rule takes it: V8 at the felt horizon's runner-up, seed set 1, both leagues",
+            "VF4": "F2's confirmation at the winner when the pick is not R = 8: the winner's tree at the re-fitted horizon, seed set 1, both leagues"
+          },
+          "cache": "By source fingerprint under data-cache/pocket-step5b-distance/, made only from a clean tree, as the first pass's was (STEP5B_DIRTY_REFUSAL's words); a cached arm-set that is not this build's arm (stamp, clock, recipe) is refused."
+        },
+        "fits": {
+          "order": "F1, then F2, on the generated league, seed set 1, at R = 8; each recorded in its own file that is written once and refuses to fit again (reports/adr-089-step5b.distance.f1.json, reports/adr-089-step5b.distance.f2.json), as 5a's fit file does; the fitted values hold for every grid point.",
+          "F1": {
+            "dial": "pocket.sight.cone.free.base (perPoint 0.25 stays; blocked line 65 - 0.5 x pocketFeel stays CHOSEN)",
+            "target": "On pressured plays the quarterback gets the ball out (pass or sack) 0.25 s later when the rusher comes from outside his look than from inside it (REAL: medians 0.65 s beyond 90 degrees against 0.40 s inside 45 degrees; BDB 2025, design/qb-eyes/bdb-qb-facing.md item 2).",
+            "metric": "CHOSEN: from a play's pressure moment to the ball out (THROW releaseSeconds, THROWAWAY's tick, or the sack's QB_HIT contactSeconds), split by the pressuring rusher, the one with the least feltSeconds on the moment's frame. Classed by the cone's term on his last look at or before the moment (the pocket_sense CHECK naming him, the roll modifier 'cone (look)'): the full term OUTSIDE (the term equals the most any look of that quarterback carried over the arm-set), half of it MIDDLE (kept apart, reported, not fitted on), none INSIDE (an interior man, a FRONT look, and a man on the read's side); a pressuring man with no look at or before the moment is counted apart and left out. The fitted quantity is the mean of OUTSIDE minus the mean of INSIDE (ticks are half seconds, so means; medians reported beside).",
+            "method": "Bisection of the base on [0, 100], the first step at 50, each step one play of the arm-set VF1 (generated league, seed set 1, R = 8, every other piece at its start value and pressureFeltSeconds at the start value 1.0). The difference rises with the base (a larger penalty registers an outside man later). A step above 0.25 s moves the upper bound to its base, one below moves the lower. At most 8 steps; it stops early when the step's difference is within one standard error of 0.25 s or the bracket is under 0.5 wide. The fitted base is the played step with the difference nearest 0.25 s (a tie to the lower base). Every step is recorded.",
+            "bound": "If every step lands on one side so that the bracket still touches 0 or 100 after the steps, the bound is reached: the record says so and the fitted base is the bound's nearest played step, with the gap beside it; nothing is widened and the gap goes to the owner, never fitted past."
+          },
+          "F2": {
+            "dial": "pocket.places.pressure.pressureFeltSeconds (the felt PRESSURE horizon of the men in their blocks only; a loose rusher's warning stays Follows, R20)",
+            "grid": "0.50 to 1.00 by 0.05 (11 values; below arrival.collapsingWithinSeconds, 0.5, the engine refuses it)",
+            "target": "The physical count's pressured-by-release curve against the real curve, by the first pass's loss (shapeLoss of the bin rates against REAL.pressuredRaw, weights the real attempt shares), generated league, seed set 1.",
+            "method": "First guess without playing: re-read F1's final stream (the fitted step's own plays, kept in the fit cache as per-dropback status ticks) at each grid value: the status is rebuilt by the engine's two-horizon rule (sim/feltStatus.ts: the live threats' floor by the bundle's own horizons, the felt men's floor by the felt horizon; the counter and the band floor are off under pressure by distance), the physical count from it. No feedback. The value with the least loss is the pick (a tie to the value nearest 1.0). Agreement of the rebuild with the published status at F1's own horizon is reported. Then one confirming arm-set (VF2: V8 at the fitted dials, seed set 1, both leagues). One more step (VF3: the runner-up) only when the confirmation's physical-curve loss is worse than the re-read's by more than the first pass's seed noise, read as the absolute difference between seed sets 1 and 2 of N14's physical-curve loss on the generated league in the first pass's record (0.2825 and 0.2893, 0.0068); the final value is the played step with the lesser loss.",
+            "atWinner": "If the pick (below) is not R = 8, F2 is re-fitted at the winner from its stream in the cache and one confirmation is played (`--fit F2 --refit`, recorded once in reports/adr-089-step5b.distance.f2-refit.json; VF4); the pick stands unless the confirmation changes the order on the generated league, seed set 1 (reported either way)."
+          }
+        },
+        "pick": {
+          "rule": "The new count's loss (AM-22 O2's construct, as the first pass: the pressured share by release bin on the new count against REAL.pressuredRaw, weights the real attempt shares) on the generated league, seed set 1, deciding; the least loss among V4 to V12 wins; seed set 2 and the flat league are reported; S's best from the first pass (theta 7, 0.2218 on gen set 1) and the first pass's L:R=8 (0.0813) are shown beside, deciding nothing. The pieces alone are information and never picked.",
+          "edge": "A winner at the grid's edge (V4 or V12) is reported as an edge, with no further widening without the owner (the first pass's R = 8 edge is what the grid widens past, once)."
+        },
+        "readers": {
+          "source": "Every reading is from the typed stream: the POCKET_PLACES frames (P27), the pocket_sense looks (P28a and P28b), THROW, THROWAWAY, QB_HIT, QB_DECISION and RUSH_THREAT; no side channel (Iron Rule 3). Each is printed beside its real number.",
+          "pressureMoment": "CHOSEN: the first frame, at or before the ball is out, on which any rusher's feltSeconds is 0.5 or less, registered or not (physical, like PFF's charting). Its distance from the frames, engaged and free apart (real 2.3 yd engaged, 2.7 free, median, NGS pressure); within 1 yd of a blocker (real 59%) is read as the share of moments whose man is ENGAGED, since an engaged man stands pile.rusherOffsetYards (0.8, R18) beyond his blocker (INFERRED).",
+          "pressure": "Pressured dropbacks per 100 dropbacks (physical, from the moment; the new count's share of attempts beside it) against the real 33.8 NGS and 30 charted; the first pressure's time, median and 10th to 90th percentile (real median 2.5 s, 1.8 to 3.5).",
+          "curves": "The physical count by release bin against the real curve, sacks per 100 dropbacks (real 6.56), hit or sack per pressured dropback (real 48.8), time to throw (mean and median of releases).",
+          "depth": "The quarterback's depth by time (0 to 2.5 s by 0.5), under center (depth at the snap 2.0 yd or less) and in the gun, on dropbacks with no move before the frame, against the MEASURED tables (a check that the frames read back what the engine plays).",
+          "moves": "CHOSEN: a set quarterback is one whose place is the same as the last frame's to 0.05 yd; a blocked man in his lap is an ENGAGED rusher within 3.0 yd of him (the real blocked-man cells start at 2 yd, so no engaged man is nearer in the sim either; 2.0 read none in a smoke week); what he does by the next frame is ball out, stay, step up (0.5 yd or more toward the line), give ground (0.5 yd or more back) or slide (0.5 yd or more across), against the real 45% ball out within 0.5 s and, of the rest, stay 42, step up 29, give ground 22, slide 7 (BDB 2025). By the nearest man's distance: P(move by the next frame) with a free man 2-3, 3-4, 4-5, 5-6 and 6-8 yd away (real 15.5, 14.1, 8.0, 1.4, 1.0%) and a blocked man (real 7.7, 1.9, 0.5, 0.5, 0.7%).",
+          "push": "PUSH arrivals (the first RUSH_THREAT of approach PUSH of a man on a play) and GIVE_GROUND decisions, per game; the must act at 0.5 s under center watch (the share of dropbacks with a man felt within 0.5 s on the 0.5 s frame, under center and in the gun).",
+          "cone": "The cone's share of looks (looks carrying 'cone (look)' of all pocket_sense looks, and by label) and F1's metric at the fitted base."
+        },
+        "readings": {
+          "R17": "M.8: P3r stays the filed revert of P3's dieless pass_rush_tick arm, which the owner's yes of 2026-12-19T00:13:41Z covers; the bull rush's words it was to carry moved into P28c, needed sooner for the re-play. This supersedes M.7's R15 second sentence.",
+          "R18": "M.8: a rusher in his block stands pocket.places.pile.rusherOffsetYards (MEASURED 0.8: at an engaged pressure the rusher's median distance from the quarterback is 2.3 yards and his blocker's 1.5; Big Data Bowl 2025) beyond his blocker's pile, on the line from the quarterback through the pile, so the blocker stays between them. The engaged list, the won rep's start, the PUSH arrival and the lane tests read his place; the pile stays the blocker's (91fda17).",
+          "R19": "M.8: 'felt like a free man about 2 yards farther' is solved against the quarterback's moving place: the felt time is the least time in which the rusher, at his own top speed from the start, would cover his straight line to where the quarterback will then be, plus the 2 yards (CHOSEN: a standing start would leave a blocked man never half a second away). Once the quarterback is set it is (distance + 2) / top speed (91fda17).",
+          "R20": "M.8: two horizons in the status under pressure by distance: a loose rusher's warning stays the July rule's C + (C - I), 1.0 s, as the owner kept it (question 3, Keep Follows, 2026-12-18T23:48:13Z); only a felt man in his block reads the felt horizon pressureFeltSeconds (FITTED here as F2; refused below C). The proposal's 'pressure marks fitted to the real curve' is read as that felt horizon alone (91fda17).",
+          "R21": "M.8: 'one real drop for all' (the owner's tap of 2026-12-19T00:19:14Z) reaches grounding's spot and the scramble's start: under the places, grounding's spot is the line less his real depth at the throw (to the tenth), and a scramble starts, and a zero-gain one ends, at his real depth at the tick he left the pocket (whole yards); every ARRIVED man on a frame stands at the quarterback (f443ebf).",
+          "fixedFits": "CHOSEN: the fitted values (F1's base and F2's horizon) hold for every grid point and every piece arm; they are fitted once, at R = 8 on the generated league's seed set 1, and not re-fitted per point.",
+          "ids": "CHOSEN: V4 to V12 for the grid, VC, VP and VQ for the pieces, VF1 to VF4 for the fits; none is an arm id of any earlier step.",
+          "records": "The per-arm-set records are step 7's (playStep7Arm with JF's folds and the new count's curve, as the first pass) with the distance folds beside them (`distance`); a record never carries an event."
+        }
+      }
+    },
+    {
+      "id": "AM-24",
+      "name": "one more tuning round of the distance build: a man in his block timed from his pace (P29), the extra yards (F0) and the felt horizon (F2) fitted again, shorter clocks T3 to T10, and the move rows read as the real script reads them",
+      "filedBeforeStep": "5b",
+      "steps": [
+        "5b"
+      ],
+      "supersedes": [],
+      "untouched": [],
+      "defaults": [],
+      "adrLines": [
+        1061,
+        1062,
+        1063
+      ],
+      "cites": [
+        179,
+        1128
+      ],
+      "record": "ADR-089 Appendix M, M.10",
+      "reason": "AM-23's re-play picked R = 9 on the new count with the totals right and seven misses (M.10): the first pressure early, the moment's man too far, a false alarm under center, too few hits and sacks, the new count low on long holds, F1 at its top and the move rows not comparable. The owner chose one more tuning round. This entry is filed before the round's first arm. It files the arms, the two fits (F0, the extra yards under PACE; F2, the felt horizon), the pick, the readers, the gate and the edge rule, and cites readings R23 to R27 (M.10). It moves no band, rewrites nothing of AM-23's or the first pass's records, supersedes no clause and carries no guard rule.",
+      "ownersWord": {
+        "ts": "2026-12-24T17:53:47Z",
+        "words": "Tune it once more",
+        "question": {
+          "words": "Tune the distance build once more before moving on?",
+          "option": "I fix the early pressure and the missing hits, re-measure once (about half a day), then go on with the best setting.",
+          "otherOption": {
+            "words": "Keep it and move on",
+            "option": "The 9-second clock goes forward as measured, the gaps go to the QB judgment work and later tuning, and the follow-ups start now."
+          }
+        }
+      },
+      "rule": {
+        "gate": {
+          "tune": {
+            "answeredAt": "2026-12-24T17:53:47Z",
+            "words": "Tune it once more",
+            "reads": "The round (pocket --step 5b --tune, its two fits, the re-fit and R-1) opens only when: (1) 5b's view of the amendments file equals STEP5B_AMENDMENTS_PIN and holds this entry, whose ownersWord time and words are the card tap above; (2) the engine's P26, P27, P28A, P28B and P28C are true in calibration's mirrors and STEP7_ON_L_BUILT is true; (3) contracts edit P29, the owner's own typed yes, is in: P29_IN_CONTRACTS is true in the engine (read from sim/pocketRules.ts) and in calibration's mirror (rules.ts, tied to the engine's source by distanceBuild.test.ts); this entry's card tap is not that yes; (4) POCKET_1_S6_DIGEST and POCKET_1_S7_DIGEST hold; (5) the first pass's records are final and AM-23's are final (STEP5B_DISTANCE_FINAL) and record the pick V9; (6) a grid arm waits for F0's record and then F2's, each written once; (7) a tree that is clean, since the cache is made only from one."
+          }
+        },
+        "earlierRecords": "Untouched: the first pass's records and AM-23's (reports/adr-089-step5b.distance.md, .json, its F1, F2 and re-fit files, fingerprints and stamp amendments fnv1a:53a43313) are never written over or re-graded. AM-23's commands, R-1 included, read the file cut after AM-23 (DISTANCE_AMENDMENTS_PIN), so filing this entry does not move them.",
+        "arms": {
+          "tree": "Each point is AM-23's tree (JF's, every part of pocket-1.s7 on, caller v7, shape L at its clock R, every distance piece on: the cone, the places, pressure by distance, the push, giving ground) with pocket.places.pressure.feltStart PACE, feltExtraYards F0's value and pressureFeltSeconds F2's. F1's cone free base 87.5 is kept (it topped out; the owner was told it would be left at the top); the places, the push (arriveYards 1.8, R22), giving ground, the one real drop, Follows and the two status horizons (R20) are unchanged. Harness-only: nothing is offered to season or export-game.",
+          "grid": {
+            "ids": [
+              "T3",
+              "T4",
+              "T5",
+              "T6",
+              "T7",
+              "T8",
+              "T9",
+              "T10"
+            ],
+            "R": [
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ],
+            "armSets": 16,
+            "reading": "T followed by R; both leagues, both seed sets. No pieces-alone arms (AM-23 played them)."
+          },
+          "fitArms": {
+            "TF0": "F0's steps: R = 8, seed set 1, the generated league whole and the flat league's first game",
+            "TF2": "F2's plays: R = 8 at F0's yards, one play a distinct horizon value, the same corpus",
+            "TF4": "F2's re-fit at the winner when the pick is not R = 8: the winner's clock, the same plays"
+          },
+          "cache": "By source fingerprint under data-cache/pocket-step5b-tune/, made only from a clean tree; a cached arm-set that is not this build's arm is refused."
+        },
+        "fits": {
+          "order": "F0, then F2, on the generated league, seed set 1, at R = 8; each recorded in its own file that is written once and refuses to fit again (reports/adr-089-step5b.tune.f0.json, reports/adr-089-step5b.tune.f2.json), each committed before the next step.",
+          "F0": {
+            "dial": "pocket.places.pressure.feltExtraYards under feltStart PACE (bounded [-1, 2]; below 0 reads as felt like a free man that many yards nearer).",
+            "target": "The engaged pressure moment's median distance, 2.3 yd (MEASURED, BDB 2025), read by AM-23's reader: the first frame, at or before the ball is out, with a man felt within 0.5 s, registration ignored, that man not FREE (AM-23's reader counts an ARRIVED man with the engaged; the steps record how many).",
+            "method": "Halving on [-1, 2], the first play at 0.5: a distance above 2.3 raises the lower bound, else the upper (the distance falls as the yards rise). F1 87.5, F2 at 0.55 while it runs. Stops at a bracket of 0.125 yd or less, or after 6 plays. When every play lands on one side, the end it points to (2 or -1) is played too, within the 6. The fitted value is the played one nearest 2.3 (a tie to the lower). Every step is recorded.",
+            "bound": "The distance still above 2.3 at 2, or at or below 2.3 at -1, is recorded as BOUND REACHED and goes to the owner. The free man's moment distance (2.7) is not a target: reported."
+          },
+          "F2": {
+            "dial": "pocket.places.pressure.pressureFeltSeconds (the men in their blocks only; a loose rusher's warning stays Follows, R20), at F0's yards.",
+            "grid": "0.50 to 1.50 by 0.05 (PACE lengthens felt times).",
+            "target": "The new count's pressured-by-release curve against the real curve, by the first pass's loss, generated league, seed set 1: the count the clock is picked on. F0 sets when a rusher counts as close, F2 when the quarterback reacts.",
+            "method": "CHOSEN, a departure from AM-23's F2: the new count reads what the quarterback does (his picks, hits and sacks), which another horizon would change, so it cannot be re-read from one play's stream as AM-23's physical count was. Every distinct value of the grid is played instead: felt times and times to arrive are whole tenths, so each x.x5 plays as the tenth below it (AM-23's VF2 and VF3, 0.55 and 0.50, gave identical losses) and 11 plays cover the 21 values. The least loss wins (a tie to the value nearest 1.0, then the larger). The physical count re-read from F0's final stream at each grid value, and the rebuild's agreement, are recorded as information. No runner-up step is left to take.",
+            "atWinner": "If the pick is not R = 8, F2 is played again at the winner the same way (--fit F2 --refit, recorded once in reports/adr-089-step5b.tune.f2-refit.json); the pick stands unless the winner's loss at the re-fitted horizon changes the order on generated league seed set 1 (reported either way). F0's target is read at the winner and printed, not re-fitted."
+          }
+        },
+        "pick": {
+          "rule": "AM-23's: the new count's loss on the generated league, seed set 1, deciding; the least loss among T3 to T10 wins; seed set 2 and the flat league are reported. Hit or sack per pressured dropback and sacks per 100 are printed beside the loss for every arm. Beside, deciding nothing: AM-23's V9 0.1515 and V8 0.1666, the first pass's L:R=8 0.0813, S's best 0.2218.",
+          "edge": "A winner at T3 or T10 is reported as at the edge; nothing is widened in this round."
+        },
+        "readers": {
+          "source": "Every reading is from the typed stream (Iron Rule 3), as AM-23's.",
+          "kept": "AM-23's readers (pressure per 100, the new count, the first pressure, the moment's man, sacks, hit or sack, time to throw, the curves, the depth, the move rows as AM-23 read them, printed labelled, PUSH arrivals, giving ground, must act at 0.5 s, the cone's share, F1's metric), with the engaged share against 59 %, the under-center flag at 0.5 s and F0's target at every arm.",
+          "moves": "Fix 4, read as the real scripts read them (design/pressure-distance/scripts/an4.py, an5.py). Set: a frame at 1.5 s or later on which the quarterback moved less than 0.75 yd since the last (under 1.5 yd/s). A move: a quarterback move decision (STEP_UP, SLIDE_POCKET, SIDESTEP, GIVE_GROUND or SCRAMBLE, the escape) on the frame's tick, or 1.5 yd or more by the next frame (3 yd/s on average; a real move's top speed runs above its average, so ours reads a little low). Free and blocked rows: set frames with the ball not out within 0.5 s; the free row those with no man in his block within 6 yd, by the nearest other man, the blocked row those with no free man within 6 yd, by the nearest man in his block; bins (2,3] to (6,8]. The lap row: set frames with a man in his block within 3.0 yd; ball out within 0.5 s of all, then stay, step up, give ground and slide as shares of the rest (a move decision names its kind; else depth change by the next frame of 0.5 yd and sideways 1.0 yd, as an5 cuts them); an5's own population, the engaged pressure moment, printed beside."
+        },
+        "records": "reports/adr-089-step5b.tune.md and .json from --report and --out, without --shard, written once and final.",
+        "readings": {
+          "R23": "M.10: a man in his block may be timed from his pace (petition P29): under feltStart PACE the free-run model's start (his speed and acceleration, no get-off) from his pile's movement toward the quarterback over the last tick, never below 0, 0 at the snap and on a first tick in a block; TOP, the leaf left out, stays for every run on record.",
+          "R24": "M.10: under PACE the extra yards are fitted once to the engaged pressure moment's median distance, 2.3 yd, by halving on [-1, 2] (F0).",
+          "R25": "M.10: the felt horizon is fitted again at F0's yards over 0.5 to 1.5 s (F2), each count with its own dial. Its method is read as fits.F2.method above: the new count cannot be re-read, so every distinct value is played.",
+          "R26": "M.10: the quarterback-move rows are read as the real script reads them (fix 4).",
+          "R27": "M.10: the grid is T3 to T10, every piece on; the pick is AM-23's; a winner at the edge is reported, not widened; F2 is played again at a winner other than R = 8."
+        }
+      }
+    },
+    {
+      "id": "AM-25",
+      "name": "the second grading at T6: one grading at one commit before any S path is deleted, T6 on each base, the selection commit, the records and what goes to the owner",
+      "filedBeforeStep": "5b",
+      "steps": [
+        "5b"
+      ],
+      "supersedes": [],
+      "untouched": [],
+      "defaults": [],
+      "adrLines": [
+        1061,
+        1062,
+        1063
+      ],
+      "cites": [
+        179,
+        1128
+      ],
+      "record": "ADR-089 Appendix M, M.12",
+      "reason": "AM-24's tune round picked T6, shape L at R = 6 with the distance build (M.11, R28). Under AM-10 ifL as M.5 restates it, and under AM-11's Check twice, AM-13 item 27, AM-18 item 5 and AM-19, steps 6 and 7 are graded again at that winner before any shape-S code is deleted. The rules filed for that second grading were written for a shape-S winner, whose dials each base could take whole; T6 carries pieces that some bases' blocks do not admit. This entry is filed before the first arm of the second grading is defined, built or played. It files readings R29 to R33 (M.12): the one grading, T6 on each base, the selection commit and R-9's twin, the records, and what goes to the owner. Revised in place on 2026-12-24, before any second-pass arm, for M.12's R34 (as AM-22's Q1 was revised before 5b's first arm): H7W to H12W are built on F0, with F0's T6 pieces and no giving ground. It moves no band, re-grades nothing, supersedes no clause and carries no guard rule.",
+      "ownersWord": {
+        "ts": "2026-12-24T17:53:47Z",
+        "words": "Tune it once more",
+        "question": {
+          "words": "Tune the distance build once more before moving on?",
+          "option": "I fix the early pressure and the missing hits, re-measure once (about half a day), then go on with the best setting.",
+          "otherOption": {
+            "words": "Keep it and move on",
+            "option": "The 9-second clock goes forward as measured, the gaps go to the QB judgment work and later tuning, and the follow-ups start now."
+          }
+        }
+      },
+      "rule": {
+        "readings": {
+          "R29": "M.12 (one grading, at one commit, before any S path is deleted): Under the owner's word of 2026-12-24 (go on with the best setting, R28) and AM-10 ifL as M.5 restates it, steps 6 and 7 are graded at T6 by the rules filed for the second grading: AM-11's Check twice (J.9 item 3), AM-13 item 27 for step 6, AM-18 item 5 (secondGrading) for step 7, AM-19's five pairs for the guard, its fresh bases and its replays. Both sides are played at one commit, before any S path is deleted: the interim side (D1 against step 4's records with AM-12's exception on the generated league's seed set 2, I.13; F5 and H0 against step 6's records; J0 and JF against step 7's) and the winner side (F0, H0W, H7W to H15W, H0MW and step 7's W arms as AM-18 item 5 names them). Steps 6 and 7's blocks already run on shape L (STEP7_ON_L_BUILT, true in both packages), and the winner side plays them there, so this one grading is also M.5's \"built again on L and graded again\" (CHOSEN, shown to the owner: one round, not two).",
+          "R30": "M.12 (T6 on each base): The winner's dials are T6's (R28): shape L at R = 6 with the distance build. Each base carries them as far as its own blocks allow under the engine's closed sets (sim/pocketRules.ts), and no further: F0, pocket-1.s5a's parts at T6: the gradual clock at R = 6 and the places block (the quarterback's places, the piles and the run) with the push, which needs the contact block (step 4's); not the felt pressure, the cone or giving ground. H0W, pocket-1.s6's parts at T6: F0's, with giving ground, which needs the outs block (step 6's). Step 7's W arms, pocket-1.s7's parts at T6: H0W's, with the felt pressure (feltStart PACE, feltExtraYards -0.53125, pressureFeltSeconds 0.9), which needs the sight block's registration looks, the cone and PER_RUSHER, and with the cone at F1's 87.5. JFW is T6's own tree, so its streams equal T6's at the grading's commit; a difference is a fault. Each W arm is its step's arm with that step's base at T6 in place of the interim base, as filed (H13W to H15W and H0MW on H0W; step 7's W arms on H0W; H7W to H12W, whose step-6 base was F5, on F0, as R34 corrects it). AM-10 item 5's \"every measure equals its grid arm's\" (R-9) reads JFW against T6, the grid arm at the winner being JF's tree; F0 is graded on its s5b clauses as filed.",
+          "R31": "M.12 (the selection commit): F0 is restamped pocket-1.s5b (AM-10 item 5; b 5, caller v7) at a selection commit before the second pass: its overlay and digest are recorded, ENGINE_RULES gains the name, and R-1 records its pins on F0, as the relocated 5b's plan set it for S. R-9's twin (AM-18 item 4) is read on the grid that selected T6: T3 to T10 played again with no cache at the selection commit, and the winner and every loss recomputed by AM-23's rule.",
+          "R32": "M.12 (the records): reports/adr-089-step5b.md and .json (the second pass: the twin, the guard, F0's grade and the faults), reports/adr-089-step6-at-winner.md and .json (AM-13 item 27) and reports/adr-089-step7-at-winner.md and .json (AM-18 item 5); never steps 6 and 7's own; each final once written.",
+          "R33": "M.12 (what goes to the owner): As filed: a graded clause whose verdict on the generated league's seed set 1 goes from PASS to FAIL, or a guard breach, goes to the owner before step 8a, and no S path is deleted before the owner has seen it; FAIL to PASS, a split that comes or goes, and any structural fault are printed and told.",
+          "R34": "M.12 (R30's parenthesis, corrected before any arm): R30 put H7W to H12W on H0W. Their step-6 base was F5 (each is F5 with one part alone, read against F5), so by R30's own rule their base at T6 is F0, and they carry F0's pieces with no giving ground, as AM-13 item 27 reads them against F0 in F5's place. H13W to H15W and H0MW were built on H0 (the two probes' bases and the mirror) and stay on H0W, giving ground included; step 7's W arms stay on H0W, each with the T6 pieces its own blocks allow. The build found it: with giving ground, H12W gives ground once in the generated league's 272 games on seed set 1, so s6.rescoring's structural equality with F0 would fail by construction, and every part-alone difference would carry giving ground. AM-25 is revised in place to match before any second-pass arm, as AM-22's Q1 was before 5b's first arm."
+        }
+      }
+    },
+    {
+      "id": "AM-26",
+      "name": "the second grading's fixes after its faulted run: the replays read by league, S-24 read on the pick's list, and the registration reader at a step-up, shown before the re-play",
+      "filedBeforeStep": "5b",
+      "steps": [
+        "5b"
+      ],
+      "supersedes": [],
+      "untouched": [],
+      "defaults": [],
+      "adrLines": [
+        834
+      ],
+      "cites": [
+        375,
+        798
+      ],
+      "record": "ADR-089 Appendix M, M.13",
+      "reason": "The second grading's first full pass (108 arm-sets and the four fresh bases, fingerprint bcb2afa05b7d9fab) refused to grade on one replay fault, and a preview of the rest of the grade showed structural faults on the winner side that were the checkers reading shape-L streams otherwise than the engine's order inside a tick (M.13). This entry is filed after those fixes are built and their proofs hold, and before the re-play. It files readings R36 to R39. No game changes: every fix is in calibration's readers. It moves no band, re-grades nothing, supersedes no clause and carries no guard rule.",
+      "ownersWord": null,
+      "rule": {
+        "readings": {
+          "R36": "M.13 (the fault and its fix): The difference was one report note naming both leagues (report.rows[13].note, flat ...; gen ...): its flat half equal, its gen half moved, and D1 on the generated league's seed set 2 is AM-12's filed exception (I.13). The grade compared the interim replays through step 7's projection, which keeps one league of a {flat, gen} object but not one half of such a note; step 6's own replay rule (S-7', leagueProjection) keeps it. The fix reads all five replays through step 6's projection, still on the record's own keys as AM-25 words it. It changes only what the fault names, so it needs no entry of its own (K.16 item 7). Read on the faulted run's cache, it leaves no fault (MEASURED).",
+          "R37": "M.13 (three checker misreadings of shape-L streams): The preview showed structural faults on the winner side only: S-24 on 23 plays in 20 of its arm, seed set and league cells (\"a dodge with 1.1 s left, beyond 1.0 s\", one at 1.2 s), and S-27 on one play of J10W (\"a :contact pick for a NEVER man\"). Calibration replayed the flagged plays and read the engine. Each fault is the checker reading the stream otherwise than the engine's order inside a tick; no game changes, and each fix is in the checker: 1. S-24 measured SIDESTEP's 1.0 s on the newest publication of the man's threat. The engine reads the window on the pick's list, built at the top of the tick from last tick's inputs (sim/sight.ts sidestepOpen, sim/passPlay.ts sidestepTarget), and under the places the same tick's line battle can publish the man DELAYED before the pick. On JFW's seed set 2, flat league, week 20 play 153, the end is 0.3 s away on the list at 2.5 s, the line battle moves his arrival to 3.6 s, and the quarterback sidesteps him on the list's reading; the checker printed 1.1 s. The fix reads the pick's list: the publications before the tick, and newer ones only after a pick's own move on the tick (STEP_UP, SLIDE_POCKET, GIVE_GROUND) or a shed that rebuilds the list. 2. S-27, through the registration reader: after a step-up unregisters a man and his :return look registers him again, a later pick's move on the tick can publish him DELAYED again under the places; the reader took that for the step-up's own move and unregistered him a second time, so his contact pick read as one for a NEVER man. The fix: a DELAYED that follows a :return look since the step-up unregisters no one. 3. Registration at a step-up, found while checking item 2. It faults nothing on the faulted run, but it can hide a fault and it feeds every reading that uses registration. Under the places, an ARC man whom the step-up leaves where he was gets no DELAYED, so the reader kept him registered where the engine unregisters him. On a full season of the generated league's seed set 2, QB_HIT.seen disagreed with the reader on 9 of 3,819 hits for JFW and 11 of 3,909 for J0W, every one this case, and on none of J0's 2,946 on shape S (MEASURED). The fix reads the step-up decision itself as the move for the men the engine unregisters there; AM-26 names the rule.",
+          "R38": "M.13 (the moment S-24's 1.0 s is read; CHOSEN, shown to the owner before the re-play): The filed text says \"within 1.0 s\", not at which moment. It is read at the quarterback's decision, on the list his pick reads, as every other choice in a tick is read; the order inside a tick and SIDESTEP's target were among the chosen dials shown with AM-20 (K.16 item 5). A rusher whose blocker drives him back in that same instant does not make the dodge illegal. If the owner reads it as the man's newest time instead, the engine changes (the sidestep reads the man's current threat), item 1's fix is withdrawn, and the second grading is played again.",
+          "R39": "M.13 (AM-26 and the re-play): R37's three fixes change how s7.sidestepEligibility, s7.contactBranches and the readings that use registration are computed, so they are one entry, AM-26, filed before the re-play and shown to the owner (K.16 item 7). Before the re-play, J0 and JF are played with the fixed checkers and must equal step 7's records on that record's own keys, which shows the fixes move nothing on shape S. The re-play is the whole second pass at the fix (108 arm-sets and the four fresh bases) from a clean tree, graded once and never merged with the faulted run (R11's rule). The preview showed covered rows missing on F0, so G1 (F0 with C15's band edges, the miss rule's option A, information only) is played with it, as the grade asks."
+        },
+        "fixes": {
+          "replays": {
+            "reading": "R36",
+            "changes": "The interim replays (D1, F5, H0, J0, JF) are compared with their records through step 6's leagueProjection, still on the record's own keys, so a report note naming both leagues keeps only the compared league's half. It changes only what the fault names; it is listed here though it needs no entry of its own (K.16 item 7).",
+            "rule": "Step 6's own replay rule (S-7', s6Grade.ts leagueProjection), and AM-12's replay exception for D1 on the generated league's seed set 2, as filed."
+          },
+          "sidestepEligibility": {
+            "reading": "R37 item 1",
+            "changes": "S-24 (s7.sidestepEligibility) measures SIDESTEP's 1.0 s on the man's record on the list the pick read: the publications before the tick, and newer ones only after a pick's own move on the tick (STEP_UP, SLIDE_POCKET, GIVE_GROUND) or a shed that rebuilds the list. A man not on that list is a fault.",
+            "rule": "The engine reads the window on the pick's list, built at the top of the tick from last tick's inputs (sim/sight.ts sidestepOpen, sim/passPlay.ts sidestepTarget)."
+          },
+          "laterDelayed": {
+            "reading": "R37 item 2",
+            "changes": "A DELAYED after a man's :return look since a step-up no longer unregisters him, so his later contact pick is not read as one for a NEVER man (s7.contactBranches). With item 3 no step-up is read at any DELAYED, so a later DELAYED of the tick unregisters no one.",
+            "rule": "The engine unregisters at the move itself (a step-up or a won dodge), never at a later publication (sim/sight.ts SightBook.cameRoundBehind)."
+          },
+          "stepUpRegistration": {
+            "reading": "R37 item 3",
+            "changes": "The registration reader unregisters at the STEP_UP decision every registered man whose threat is live there and ARC (his latest publication not RESET, its arrival after the tick), published DELAYED after it or not; only a later look or roll registers him again. Every reading that uses registration reads this.",
+            "rule": "The engine's climb (sim/passPlay.ts): every card rusher whose threat is live at the step-up (liveAtTick: etaTick after the tick) and ARC, read before the step-up's walk, comes round behind (SightBook.cameRoundBehind): he is unregistered, comes from BEHIND from then on, his pending alarm is dropped, and he gets one :return look unless he had a look on that tick or the clock retired him."
+          }
+        },
+        "shownToOwner": {
+          "reading": "R38",
+          "choice": "CHOSEN",
+          "message": "thread message of 2026-12-25 about 05:36Z",
+          "words": "a quarterback may dodge a rusher who is within 1.0 seconds when he decides, even if the blocker drives the rusher back in that same instant",
+          "open": "Open to the owner's overrule. If overruled, the engine changes (the sidestep reads the man's current threat), item 1's fix is withdrawn and the second grading is played again."
+        },
+        "replay": {
+          "reading": "R39",
+          "plays": "The whole second pass at the fix (108 arm-sets and the four fresh bases) from a clean tree, graded once, never merged with the faulted run, G1 played with it.",
+          "faultedRun": "The faulted run's cache bcb2afa05b7d9fab is read by nothing."
+        },
+        "proofs": {
+          "status": "MEASURED",
+          "at": "The fixed checkers as committed at f993a4ee (source fingerprint 1d43444ceddbb449), full corpora (flat 496 games, generated 272 games a seed set), before this entry was filed.",
+          "a": "J0 and JF on both seed sets against reports/adr-089-step7.json on the record's own keys: 8 of 8 league comparisons equal, 10 keys each; no structural fault.",
+          "b": "Step 6's path imports s7Stream.ts (through s6Checks.ts, s2Stream.ts and s5Stream.ts) and not s7Checks.ts. F5 and H0 on both seed sets against reports/adr-089-step6.json: 8 of 8 league comparisons equal, 9 keys each; no structural fault.",
+          "c": "The tune path's new count reads the registration reader (s7Rows.ts foldNewCountCurve, bailsOf). T6 on both seed sets against reports/adr-089-step5b.tune.json: the new-count rates and losses and the physical rates and losses differ by 0.",
+          "d": "QB_HIT.seen against the reader, generated league seed set 2: 0 mismatches for JFW (3,819 hits carrying seen, 116 on blocked men and not compared), J0W (3,909; 108) and J0 (2,946; 287). The 20 cells the faulted run flagged for S-24 or S-27 pass: their 17 arm-sets re-played on both leagues carry no structural fault."
+        }
+      }
     }
   ]
 }

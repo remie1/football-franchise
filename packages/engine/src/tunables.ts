@@ -3395,15 +3395,7 @@ export const TUNABLES = {
   },
 } as const;
 
-/** ADR-089 step 1, shape S (`pocket-1` only; absent from DEFAULT_TUNABLES until step 11). */
-export interface BeatClockTunables {
-  readonly thetaSeconds: number;   // provisional 11
-  readonly shape: number;          // k, provisional 2
-  readonly ratingWeight: number;   // beta on the time scale, provisional 0.5 (hazard weight shape * ratingWeight = 1.0)
-  /** §4.1.1, the push window; absent is shape S without it (information only). */
-  readonly pushWindow?: { readonly minMargin: number; readonly maxMargin: number; readonly lengthSeconds: number }; // 1, 14, 1.0
-}
-/** ADR-089 step 1, shape L: R. */
+/** ADR-089 step 1, the block clock (shape L): R. */
 export interface RepClockTunables { readonly fullExpressionSeconds: number }
 /** ADR-089 step 1, §4.0's approach card; its PUSH range. */
 export interface ApproachTunables { readonly pushMinMargin: number; readonly pushMaxMargin: number }
@@ -3505,8 +3497,7 @@ export interface FreeRunTunables {
 /**
  * ADR-089 step 3 (`pocket-1` only), §4.4.2 and AM-2: the late, weak block for a man somebody got a
  * hand on (RAN_THROUGH, LATE_EXCHANGE). `engageSeconds` is `t_e`, filed 1.0 s; `weakMultiplier` is
- * `w`, filed 0.1, in shape S's `T = t_e + w * theta * exp(-beta * m / 41) * E^(1/k)` and shape L's
- * `w * R`. Shape L's late block runs under petition P17 (in contracts since c340520, lifted in
+ * `w`, filed 0.1, in the block clock's `w * R`. The late block runs under petition P17 (in contracts since c340520, lifted in
  * E4b).
  */
 export interface LateBlockTunables {
@@ -3597,7 +3588,7 @@ export interface DropFloorTunables {
 /**
  * ADR-089 step 5a, §4.6 (`pocket-1` only; absent from DEFAULT_TUNABLES until step 11): his count
  * and the owner's clean-pocket checklist, each part on or off for an arm (plan §1.2). Read by
- * `sim/pocketRules.ts` on shapes S and L only; refused under legacy and on kind T. The three
+ * `sim/pocketRules.ts` on the block clock only; refused under legacy and on kind T. The three
  * read-system deltas the 5a fit sets are not here: they stay the existing leaves
  * `qb.readSystem.<system>.budgetDeltaSeconds`, patched inside a bundle or an arm.
  */
@@ -3682,7 +3673,7 @@ export interface DeadlinePickTunables {
 /**
  * ADR-089 step 6 (plan §1.2; `pocket-1` only; absent from DEFAULT_TUNABLES until step 11): the
  * outs, §4.6 e and f and §4.7, each part on or off for an arm, and every owner option behind a leaf.
- * Read by `sim/pocketRules.ts` on shapes S and L only; refused under legacy and on kind T. P9 to P12
+ * Read by `sim/pocketRules.ts` on the block clock only; refused under legacy and on kind T. P9 to P12
  * and P20 are in contracts (`P9_IN_CONTRACTS` and the rest, true since the lift), so no petition
  * refuses no tree carrying it: P21 (`caughtSeen` `UNSEEN_IF_UNREGISTERED`) is lifted too (step 7). An optional object is its part off when absent; a switch is its part on or off. A
  * block with every part off plays step 5a's outs.
@@ -3718,8 +3709,7 @@ export interface OutsTunables {
 
 // --- ADR-089 step 7: the sight and feel blocks (step-7 plan §1.2) ----------------------------------
 //
-// Overlay only, never in DEFAULT_TUNABLES. `sim/pocketRules.ts` reads both on shape S with its push
-// window only, and refuses each leaf before the first die while the petition it waits on (P13, P14,
+// Overlay only, never in DEFAULT_TUNABLES. `sim/pocketRules.ts` reads both on the block clock only, and refuses each leaf before the first die while the petition it waits on (P13, P14,
 // P15, P21, P22, P23, P24, the one roll's P13r and P21r) is not lifted (the granted ones are, since step 7's lift; the one roll's P13r and P21r are lifted since 2026-12-16), and each leaf that reads
 // pocketFeel while the registry has none. The sight block's parts are built and read in play behind their leaves
 // (plan §2.1 to §2.9; `sim/sight.ts`, `sim/passPlay.ts`), and so is the feel block's guess, under the
@@ -3886,6 +3876,28 @@ export interface SignsTunables {
   readonly poiseOffHold: true;
 }
 
+/** ADR-089 distance build, piece C: one straight line of the cone's penalty, `max(0, round(base - perPoint x pocketFeel))`. */
+export interface ConeLine {
+  readonly base: number;
+  readonly perPoint: number;
+}
+
+/**
+ * ADR-089 distance build, piece C (plan 2, "C. The vision cone"; `pocket.sight.cone`, off in every
+ * bundle that does not carry it, absent from DEFAULT_TUNABLES and every earlier overlay): the quarterback's
+ * eyes are on one side of the field, and a look from the SIDE at an EDGE man whose side is not his read's
+ * side loses `free`'s penalty from the d100. `blocked` is read only once blocked men get looks (a later
+ * piece). Played under the registration LOOKS only.
+ */
+export interface ConeTunables {
+  /** A receiver within this many yards of the ball's line across is the MIDDLE read. */
+  readonly middleHalfWidthYards: number;
+  /** The penalty on a free man's look, by pocketFeel. */
+  readonly free: ConeLine;
+  /** The penalty on a blocked man's look, by pocketFeel (read once blocked men get looks). */
+  readonly blocked: ConeLine;
+}
+
 /**
  * ADR-089 step 7, the first half (plan §1.2; J0's parts; `pocket-1` only, absent from
  * DEFAULT_TUNABLES): each part on when its leaf is present.
@@ -3899,6 +3911,8 @@ export interface SightTunables {
   readonly stepUpSizing?: StepUpSizingTunables;
   readonly contactChoice?: ContactChoiceTunables;
   readonly signs?: SignsTunables;
+  /** ADR-089 distance build, piece C: the vision cone (a leaf of the looks; refused without the registration LOOKS). */
+  readonly cone?: ConeTunables;
 }
 
 /** 2.12, arm JF1 (AM-21 `guess`; P22): his guess of a registered man's time left; `TRUTH` is no guess (the first half's). */
@@ -3938,6 +3952,99 @@ export interface HemmedTunables {
 export type GroundingAnswer = "CALL" | "COUNT";
 
 /**
+ * ADR-089 distance build, D1 and D2 (`pocket.places`; absent from DEFAULT_TUNABLES and every earlier overlay):
+ * where the quarterback and every rusher are, in the snap picture's frame (x across from the ball, negative the
+ * offense's left; y from the line, positive downfield, so the quarterback's y is minus his depth). Labels as in
+ * the plan: MEASURED (real tracking, BDB 2025), CHOSEN (the Orchestrator's start values, shown), FITTED (a
+ * calibration leaf, filed before it is fitted).
+ */
+export interface QbPlaceTunables {
+  /** MEASURED. Depth behind the line at 0.0, 0.5 ... 2.5 s (six values); held after the last point. */
+  readonly depthByTime: { readonly gun: readonly number[]; readonly underCenter: readonly number[] };
+  /** CHOSEN 2.0: a snap spot shallower than this is under center, else gun (no formation name is read). */
+  readonly underCenterMaxSnapDepth: number;
+  /** CHOSEN 0.5 (one tick): a move completes linearly over this long. */
+  readonly moveSeconds: number;
+  /** CHOSEN 12: the deepest he drops, whatever the moves add. */
+  readonly maxDepthYards: number;
+  /** CHOSEN 2.0 (FITTED by QB moves by distance): the step up, yards forward. */
+  readonly stepUpYards: number;
+  /** CHOSEN 1.5: the slide, yards across. */
+  readonly slideYards: number;
+  /** CHOSEN 1.0: the sidestep, yards across, away from the man dodged. */
+  readonly sidestepYards: number;
+  /** CHOSEN 1.0 (FITTED): yards a step up adds to an ARC man's remaining path, per yard stepped. */
+  readonly arcOverrunPerYard: number;
+}
+
+export interface PileTunables {
+  /** MEASURED medians at 0.5 ... 3.5 s (seven values); depth 0 at the snap; held after 3.5 s. Guards and center. */
+  readonly interior: readonly number[];
+  /** MEASURED, the same times: tackles. */
+  readonly tackle: readonly number[];
+  /** CHOSEN 2.5: a blocker whose snap |x - ballX| is at least this is read on the tackle row (no position label is read). */
+  readonly tackleMinX: number;
+  /**
+   * MEASURED 0.8 (the difference of medians at an engaged pressure; BDB 2025, 2022 weeks 1 to 9: the rusher stands 2.3 yd from the
+   * quarterback, his blocker 1.5): a rusher in his block stands this many yards beyond his blocker's pile, on the straight line from
+   * the quarterback through it. A dial like `feltExtraYards`, not an exact table.
+   */
+  readonly rusherOffsetYards: number;
+}
+
+export interface PlacesRunTunables {
+  /** CHOSEN 0.5: a rep won on tick t is never faster than t + this (one tick). */
+  readonly minWinTravelSeconds: number;
+  /** CHOSEN 0.1: the solver's scan step, the tenth. */
+  readonly scanSeconds: number;
+  /** CHOSEN 0 (off): a head start in yards per step of margin over the win line, kept as a dial (A5). */
+  readonly dominanceYardsPerStep: number;
+}
+
+/** D3: pressure by distance (shape L; `pocket.places.pressure`). */
+export interface PlacesPressureTunables {
+  /** FITTED, start CHOSEN 1.0: a man felt within this many seconds is PRESSURE. */
+  readonly pressureFeltSeconds: number;
+  /**
+   * MEASURED 2 under `feltStart` TOP (positive): a blocked man reads like a free one this many yards farther. Under PACE it
+   * is fitted again (AM-24) and may be any finite number in [-1, 2]; below 0, he reads like a free man that many yards nearer.
+   */
+  readonly feltExtraYards: number;
+  /**
+   * ADR-089 AM-24 (petition P29): the speed a man in his block is imagined to start from. TOP, or left out, is his top
+   * speed from the first instant (R19, AM-23's rule). PACE is his pile's movement toward the quarterback over the last tick,
+   * gaining speed as a free runner does. No start value carries the key, so every filed arm reads TOP.
+   */
+  readonly feltStart?: "TOP" | "PACE";
+  /** CHOSEN 1.5: a felt man within this lateral distance of him is in front. */
+  readonly inFrontYards: number;
+}
+
+/** D4: the bull rush on shape L (`pocket.places.push`). */
+export interface PlacesPushTunables {
+  /** CHOSEN 1.6 (MEASURED median 2.56): yards a second at the largest margin below the win line. */
+  readonly pushMaxYardsPerSecond: number;
+  /** CHOSEN 1.8 (about a yard from his blocker's pile plus the 0.8 offset): a rusher's place within this of where the quarterback is when the hit lands has reached him. */
+  readonly arriveYards: number;
+}
+
+/** D5: giving ground (`pocket.places.giveGround`). */
+export interface GiveGroundTunables {
+  /** CHOSEN 1.5. */
+  readonly giveGroundYards: number;
+  readonly appeal: AppealSpecTunables;
+}
+
+export interface PlacesTunables {
+  readonly qb: QbPlaceTunables;
+  readonly pile: PileTunables;
+  readonly run: PlacesRunTunables;
+  readonly pressure?: PlacesPressureTunables;
+  readonly push?: PlacesPushTunables;
+  readonly giveGround?: GiveGroundTunables;
+}
+
+/**
  * ADR-089 step 7, the second half (plan §1.2; JF's parts; `pocket-1` only, absent from
  * DEFAULT_TUNABLES). The owner's two answers are leaves (`boxRating`, `grounding`), and so is AM-21's
  * filed reading of the tick (`guessTick`). `guessTick` and `missSize` are present exactly when the
@@ -3958,7 +4065,7 @@ export interface FeelTunables {
 
 /**
  * ADR-089 steps 1 to 7: the build's tunables, widened by the `pocket-1` overlay's optional blocks
- * (`engineRules`, `passRush.beatClock`, `passRush.repClock`, `passRush.approach`, from step 2
+ * (`engineRules`, `passRush.repClock`, `passRush.approach`, from step 2
  * `pocket.forcing`, from step 3 `blitzPickup.freeRun`, `blitzPickup.lateBlock` and
  * `pocket.climbLane`, from step 4 `pocket.contact` and `throwExec.motion`, from step 5
  * `pocket.cleanPocket`, from step 6 `pocket.outs`, and from step 7 `pocket.sight` and
@@ -3968,7 +4075,6 @@ export interface FeelTunables {
 export type Tunables = typeof TUNABLES & {
   readonly engineRules?: EngineRulesStamp;
   readonly passRush: {
-    readonly beatClock?: BeatClockTunables;
     readonly repClock?: RepClockTunables;
     readonly approach?: ApproachTunables;
   };
@@ -3984,6 +4090,8 @@ export type Tunables = typeof TUNABLES & {
     readonly outs?: OutsTunables;
     readonly sight?: SightTunables;
     readonly feel?: FeelTunables;
+    /** ADR-089 distance build, D1 and D2: the places (shape L only; absent from every earlier bundle). */
+    readonly places?: PlacesTunables;
   };
   readonly throwExec: { readonly motion?: MotionTunables };
 };
@@ -4130,3 +4238,77 @@ export function applyTunablePatch(tunables: Tunables, patch: TunablePatch): Tuna
 
   return rewrite(tunables, 0) as unknown as Tunables;
 }
+
+/**
+ * ADR-089 distance build, piece C: the cone's start values (plan 2, "C. The vision cone"; the owner's
+ * answers, ADR-089 Appendix M.7). `free` is a FITTED level (its start is these numbers); `blocked` is
+ * the owner's call. Not part of DEFAULT_TUNABLES: an overlay carries the leaf, or the cone is off.
+ */
+export const CONE_START: ConeTunables = Object.freeze({
+  middleHalfWidthYards: 5.0,
+  free: Object.freeze({ base: 28, perPoint: 0.25 }),
+  blocked: Object.freeze({ base: 65, perPoint: 0.5 }),
+});
+
+/**
+ * ADR-089 distance build, D1 and D2: the places' start values (plan 2, D1 and D2; engine-design.md 1.2). The two
+ * depth tables and the two pile rows are MEASURED (real tracking, BDB 2025, 2022 weeks 1 to 9); the dials are
+ * CHOSEN as labeled on the interface. Not part of DEFAULT_TUNABLES: an overlay carries the leaf, or the places are off.
+ */
+export const PLACES_START: PlacesTunables = Object.freeze({
+  qb: Object.freeze({
+    depthByTime: Object.freeze({
+      gun: Object.freeze([4.6, 4.7, 5.3, 6.4, 7.4, 7.9]),
+      underCenter: Object.freeze([1.4, 1.8, 3.2, 5.3, 7.2, 8.2]),
+    }),
+    underCenterMaxSnapDepth: 2.0,
+    moveSeconds: 0.5,
+    maxDepthYards: 12,
+    stepUpYards: 2.0,
+    slideYards: 1.5,
+    sidestepYards: 1.0,
+    arcOverrunPerYard: 1.0,
+  }),
+  pile: Object.freeze({
+    interior: Object.freeze([0.8, 1.4, 2.4, 3.4, 4.1, 4.6, 4.9]),
+    tackle: Object.freeze([1.4, 2.2, 3.5, 4.8, 5.8, 6.4, 6.8]),
+    tackleMinX: 2.5,
+    rusherOffsetYards: 0.8,
+  }),
+  run: Object.freeze({ minWinTravelSeconds: 0.5, scanSeconds: 0.1, dominanceYardsPerStep: 0 }),
+});
+
+/**
+ * ADR-089 distance build, D3: pressure by distance's start values (ADR-089 Appendix M.7; the plan's D3). `feltExtraYards` is
+ * MEASURED; `pressureFeltSeconds` is CHOSEN and FITTED later (to the real pressure-by-release curve); `inFrontYards` is CHOSEN.
+ */
+export const PLACES_PRESSURE_START: PlacesPressureTunables = Object.freeze({
+  pressureFeltSeconds: 1.0,
+  feltExtraYards: 2,
+  inFrontYards: 1.5,
+});
+
+/**
+ * ADR-089 distance build, D4: the bull rush's start values. `pushMaxYardsPerSecond` is CHOSEN (MEASURED median 2.56, 10th to
+ * 90th percentile 1.16 to 3.48); `arriveYards` is CHOSEN, derived: his blocker's pile within about a yard of the quarterback
+ * (the proposal's "about a yard"), plus his MEASURED offset beyond the pile (`pile.rusherOffsetYards`, 0.8), because the
+ * PUSH arrival reads the rusher's place, not the pile (ADR-089 R18): 1.0 + 0.8 = 1.8. The margin ceiling is not a dial: it is the band table's last margin
+ * below the win line (`winMinMargin - 1`, 14 at the filed table).
+ */
+export const PLACES_PUSH_START: PlacesPushTunables = Object.freeze({
+  pushMaxYardsPerSecond: 1.6,
+  arriveYards: 1.8,
+});
+
+/**
+ * ADR-089 distance build, D5: giving ground's start values, all CHOSEN and FITTED later: the move's size and an appeal in the
+ * shape of STAND_IN and STEP_UP (base 20; `pocketPatience` and `mobility` each over 4; 3 a step of urgency).
+ */
+export const PLACES_GIVE_GROUND_START: GiveGroundTunables = Object.freeze({
+  giveGroundYards: 1.5,
+  appeal: Object.freeze({
+    base: 20,
+    terms: Object.freeze([Object.freeze({ attr: "pocketPatience", divisor: 4 }), Object.freeze({ attr: "mobility", divisor: 4 })]),
+    perUrgencyStep: 3,
+  }),
+});

@@ -4,7 +4,7 @@
  * Through `simulateGame` with `buildGameFixture`. At step 1 the loop's one use of a crew is the copy
  * `crewOnRecord` makes for `GAME_START`; no officials' roll, foul or flag is written, with a crew or
  * without one. The bundles are taken by rule-set name: the default (`legacy`) and ADR-089 step 2's
- * design bundle (`S2`), as `determinism.test.ts` plays whole games under it.
+ * design bundle (`L5F`), as `determinism.test.ts` plays whole games under it.
  */
 import { describe, expect, it } from "vitest";
 import { officiatingCrewId } from "@ff/contracts";
@@ -22,7 +22,7 @@ import { RULE_SETS } from "./pocketTunables.js";
 type StartPayload = Extract<MatchEvent, { type: "GAME_START" }>["payload"];
 
 const BUNDLES: readonly { readonly name: string; readonly tunables: Tunables }[] = RULE_SETS.filter(
-  (r) => r.name === "legacy" || r.name === "S2",
+  (r) => r.name === "legacy" || r.name === "L5F",
 );
 
 const FAMILIES: readonly CrewLeanFamily[] = ["LINE_HOLDING", "COVERAGE", "PLAYER_SAFETY", "TECHNICAL", "SNAP"];
@@ -115,7 +115,7 @@ describe("ADR-093 step 1: the game takes a crew", () => {
   });
 
   it("a crew changes nothing but GAME_START.crew", () => {
-    expect(BUNDLES.map((b) => b.name)).toEqual(["legacy", "S2"]);
+    expect(BUNDLES.map((b) => b.name)).toEqual(["legacy", "L5F"]);
     for (const { name, tunables } of BUNDLES) {
       const seed = `officials-crew-changes-nothing-${name}`;
       const without = play(seed, {}, tunables);

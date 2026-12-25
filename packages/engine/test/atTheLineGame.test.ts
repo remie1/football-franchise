@@ -25,7 +25,7 @@ import { simulateGame } from "../src/game/simulateGame.js";
 import type { CadenceRequest, LineUpRequest, PlayCaller } from "../src/game/types.js";
 import type { DefensivePlayCall } from "../src/types.js";
 import { buildGameFixture } from "./gameFixtures.js";
-import { S_TUNABLES } from "./pocketTunables.js";
+import { L5_TUNABLES } from "./pocketTunables.js";
 
 /** The CHECK kinds rolled at the line (ADR-091 M4, ADR-092 R4; `communication` is the re-call). */
 const AT_THE_LINE_CHECKS = new Set([
@@ -115,7 +115,7 @@ function play(
   const inputs = { ...fixture.inputs, callers };
   const result =
     options.pocket1 === true
-      ? simulateGame(fixture.state, inputs, fixture.seed, S_TUNABLES)
+      ? simulateGame(fixture.state, inputs, fixture.seed, L5_TUNABLES)
       : simulateGame(fixture.state, inputs, fixture.seed);
   return { ...result, asked, home, away };
 }

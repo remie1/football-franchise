@@ -74,6 +74,16 @@ export interface ArrivalClock {
 }
 
 /**
+ * ADR-089 distance build (P28b): a man in his block whom a `:felt` look registered, as a clock. Never a threat: it
+ * sits on no threat list, sacks no one and is published nowhere; it is read by must act, the status's arrival floor,
+ * the urgency, the lane and the side he breaks to. `etaTick` is the tick plus his felt time, `engaged` is the flag the
+ * guess reads by the truth (`GuessedMan`).
+ */
+export interface FeltClock extends ArrivalClock {
+  readonly engaged: true;
+}
+
+/**
  * A rusher who is on his way to the quarterback, and therefore a thing the
  * stream states.
  *
