@@ -1,13 +1,16 @@
 /**
  * The game's screens and how you move between them (proposal doc, "Screens and how you move between
  * them"; ADR-098 step S2): the start screen, settings, the new-franchise steps, the building (your
- * desk and its windows) and the game viewer as a side door. Every number shown comes from the host.
+ * desk and its windows, in the office or on plain paper) and the game viewer as a side door. Every number shown comes from the host.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { HostCommand, HostReply, HubView } from "@ff/contracts";
+import { RoomBackdrop } from "../scenes/RoomBackdrop.js";
+import type { OfficeStage } from "../scenes/OfficeStage.js";
 import { ViewerApp } from "../ViewerApp.js";
 import { Building } from "./Building.js";
 import { NewFranchiseFlow } from "./NewFranchiseFlow.js";
+import { Office } from "./Office.js";
 import { SettingsScreen } from "./SettingsScreen.js";
 import { StartScreen } from "./StartScreen.js";
 import { startHost, type HostClient } from "./hostClient.js";
@@ -24,6 +27,12 @@ export function Shell() {
   const [hub, setHub] = useState<HubView | null>(null);
   const [autosave, setAutosave] = useState<SavedSlot | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  // The office behind the screens: undefined while it opens, null when there is none to show.
+  const [stage, setStage] = useState<OfficeStage | null | undefined>(undefined);
+  const pictures = settings.pictures;
+  const still = settings.reducedMotion || pictures === "STILL" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const staged = useCallback((s: OfficeStage | null | undefined) => setStage(s), []);
+  const plain = pictures === "OFF" || stage === null;
 
   useEffect(() => { void readSlot(AUTOSAVE).then(setAutosave); }, []);
   useEffect(() => {
@@ -33,7 +42,11 @@ export function Shell() {
     root.dataset.reducedMotion = settings.reducedMotion ? "true" : "";
   }, [settings]);
 
-  const changeSettings = (s: Settings) => { setSettings(s); storeSettings(s); };
+  const changeSettings = (s: Settings) => {
+    if (s.pictures !== settings.pictures || s.reducedMotion !== settings.reducedMotion) setStage(undefined);   // the room opens again as it now should be
+    setSettings(s);
+    storeSettings(s);
+  };
   const openSettings = () => { setBack(screen); setScreen("settings"); };
 
   /** Send a command; an OK reply brings the desk up to date. Errors show in plain words. */
@@ -57,10 +70,17 @@ export function Shell() {
     if (r.kind === "OK") setScreen("game");
   }
 
-  if (screen === "viewer") return <ViewerApp onExit={() => setScreen("start")} />;
-
+  const inGame = {
+    send, error,
+    onWeekPlayed: (h: HubView) => { if (settings.autosave) void keep(h); },
+    onSettings: openSettings,
+    onMainMenu: () => setScreen("start"),
+  };
   return (
-    <div className="office">
+    <>
+    {pictures !== "OFF" && stage !== null && <RoomBackdrop pictures={pictures} still={still} hidden={screen === "viewer"} onStage={staged} />}
+    {screen === "viewer" && <ViewerApp onExit={() => setScreen("start")} />}
+    <div className={`office ${plain ? "" : "over-room"}`} hidden={screen === "viewer" || (!plain && stage === undefined && screen !== "settings")}>
       {error !== null && screen !== "game" && <p className="error" role="alert">{error}</p>}
       {screen === "start" && (
         <StartScreen
@@ -80,16 +100,10 @@ export function Shell() {
           onStarted={(h) => { setScreen("game"); if (settings.autosave) void keep(h); }}
         />
       )}
-      {screen === "game" && hub !== null && (
-        <Building
-          hub={hub}
-          send={send}
-          error={error}
-          onWeekPlayed={(h) => { if (settings.autosave) void keep(h); }}
-          onSettings={openSettings}
-          onMainMenu={() => setScreen("start")}
-        />
-      )}
+      {screen === "game" && hub !== null && (plain || !stage
+        ? <Building hub={hub} {...inGame} />
+        : <Office stage={stage} hub={hub} still={still} {...inGame} />)}
     </div>
+    </>
   );
 }

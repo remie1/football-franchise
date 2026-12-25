@@ -16,6 +16,8 @@ assets/generated/
 apps/game/public/games/
 # Seasons' news saved by the news command for the viewer's News page. Re-makeable from the season file.
 apps/game/public/news/
+# The rooms' pictures, put in place from their pack (ADR-106 D4). This repository is public: never committed.
+apps/game/public/scenes/
 
 # The real importer's downloads (ADR-088 Q7): raw nflverse files and the sealed stand-in table. Never committed.
 packages/attributes/data-cache/
