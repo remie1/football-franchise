@@ -10,7 +10,8 @@
  *   - board value: its grade above a replacement level, times what his position is worth;
  *   - need: how badly it needs the position (a weak, old or thin spot), from none to severe;
  *   - drop-off: how much worse the best player left at his position is likely to be by the team's
- *     next pick, given what the teams in between are likely to take (the public consensus).
+ *     next pick, given what the teams in between are likely to take (the public consensus, which
+ *     weighs position as the teams do, §18).
  * The highest total is the pick. All weights are CHOSEN, provenance NONE, tuned in D7.
  */
 import { createRng, type PlayerId, type PlayerState, type Position, type TeamId } from "@ff/contracts";
@@ -20,25 +21,28 @@ export type Rate = (player: PlayerState) => number;
 
 /** Board error, 1 SD in rating points: `min + span × (1 − skill/100)`. A 50 evaluator is ±4.5. */
 export const BOARD_ERROR = { min: 2, span: 5 } as const;
-/** The public's error (media boards), for the consensus the drop-off reads. */
+/** The public's error (media boards), 1 SD in rating points on the public's grade, for the consensus the drop-off reads. */
 export const CONSENSUS_ERROR = 4;
 
 /**
  * What a position is worth, times the grade above replacement, the grade on its position's scale
- * (`positionScale`). FITTED 2026-12-18 (ADR-086 §15, refitted under §17) so that round 1 takes each
- * group as often as the real one did (2011-2024, nflverse `draft_picks.csv`; its linebackers split
- * into pass rushers and off-ball men by career sacks a game): QB 10.5%, RB 4.0, WR 13.5, TE 2.5,
- * OL 20.0, EDGE 14.6, IDL 10.3, LB 7.2, DB 17.5. Fitted over 10-season walks of the stand-in league
- * with the players' rules on (the draft check's walk with `--ability-rules --growth curve`: men grow,
- * age and get hurt), four seeds a round, 1,280 first-round picks, damped steps until every group sat
- * within about a point of its mark; §15's fit, with nobody aging, drifted once they did (DB 21%,
- * QB 7%). The specialists' values kept as CHOSEN. Before the scale, these partly made up for each
- * position's own scale (QB was 1.3 over a QB overall that reads 5 points low).
+ * (`positionScale`). FITTED 2026-12-24 (ADR-086 §15, refitted under §17 and again under §18) so that
+ * round 1 takes each group as often as the real one did (2011-2024, nflverse `draft_picks.csv`; its
+ * linebackers split into pass rushers and off-ball men by career sacks a game): QB 10.5%, RB 4.0,
+ * WR 13.5, TE 2.5, OL 20.0, EDGE 14.6, IDL 10.3, LB 7.2, DB 17.5. Fitted over 10-season walks of the
+ * stand-in league on the walk every command line starts (the trade market, draft-day trades and the
+ * early classes on) with the players' rules on (`--ability-rules --growth curve`: men grow, age and
+ * get hurt) and the public board that weighs position (§18), four seeds a round, 1,280 first-round
+ * picks, damped steps until every group sat within about a point of its mark; §17's values put
+ * round 1's offensive line at 23% on that board. Checked again once the stand-in league had its
+ * measured skills (ADR-088 R7): 2.2 points off in all. The specialists' values kept as CHOSEN. Before the
+ * scale, these partly made up for each position's own scale (QB was 1.3 over a QB overall that reads
+ * 5 points low).
  */
 export const POSITION_VALUE: Readonly<Record<Position, number>> = {
-  QB: 1.478, DE: 1.08, OLB: 1.032, LT: 1.315, CB: 1.08, WR: 1.168, DT: 1.067, RT: 1.167, NT: 0.966,
-  TE: 1.021, FS: 0.952, SS: 0.923, LG: 1.082, RG: 1.082, C: 1.103, MLB: 1.062, ILB: 1.026,
-  RB: 0.945, FB: 0.614, K: 0.5, P: 0.45, LS: 0.35,
+  QB: 1.545, DE: 1.109, OLB: 1.059, LT: 1.268, CB: 1.101, WR: 1.137, DT: 1.055, RT: 1.125, NT: 0.955,
+  TE: 1.039, FS: 0.97, SS: 0.94, LG: 1.043, RG: 1.043, C: 1.064, MLB: 1.09, ILB: 1.053,
+  RB: 0.958, FB: 0.622, K: 0.5, P: 0.45, LS: 0.35,
 };
 /** Grade at which a player adds nothing over a street free agent. */
 export const REPLACEMENT_GRADE = 50;
@@ -87,11 +91,18 @@ export function buildBoard(prospects: readonly PlayerState[], team: TeamId, skil
   return new Map(prospects.map((p) => [p.bio.id, rate(p) + boardError(team, p.bio.id, skill, seed, draft)]));
 }
 
-/** The public consensus board (media rankings), which every team expects the others to roughly follow. */
+/**
+ * The public consensus board (media rankings), which every team expects the others to roughly follow.
+ * Like real big boards it weighs position (ADR-086 §18): each man's number is his worth on the teams'
+ * own scale, `boardValue` of the public's grade (his rating plus the public's error, one draw a man
+ * from `consensus/<draft>/<id>`), so a quarterback ranks above a back the public grades the same.
+ * Its numbers are worth, not grades: only their order is read (who the others take first, the buzz's
+ * ranking, the live board's places).
+ */
 export function consensusBoard(prospects: readonly PlayerState[], rate: Rate, seed: string, draft: number): Board {
   return new Map(prospects.map((p) => {
     const rng = createRng(seed, `consensus/${draft}/${String(p.bio.id)}`);
-    return [p.bio.id, rate(p) + CONSENSUS_ERROR * normal(rng.next(), rng.next())];
+    return [p.bio.id, boardValue(rate(p) + CONSENSUS_ERROR * normal(rng.next(), rng.next()), p.bio.position)];
   }));
 }
 
@@ -164,6 +175,7 @@ function needOf(atSpot: readonly PlayerState[], starters: number, wanted: number
 
 export interface ChooseInput {
   board: Board;
+  /** The public's board (`consensusBoard`); only its order is read. */
   consensus: Board;
   available: readonly PlayerState[];
   roster: readonly PlayerState[];

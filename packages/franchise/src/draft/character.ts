@@ -32,7 +32,8 @@
  *   stays on every board and `choose` reads them all, never counting him as one the team could take
  *   later; the draft-day trades' read of a team's best left skips him too). The public's own board (the
  *   consensus every team expects the others to follow) marks a man down from the public read by the
- *   middle GM's line, never off.
+ *   middle GM's line, never off; its numbers are worth (ADR-086 §18), so the mark's grade points are
+ *   weighed by his position's value, as his grade is.
  *
  * Every number is CHOSEN (ADR-102 §7), sized against made classes and checked on drafts (§14). The
  * combine's 45 formal interviews a team is the league's rule since 2020 (REPORTED). No position rule.
@@ -47,7 +48,7 @@ import type { LeaguePeople } from "../season/people.js";
 import { ladderJob } from "../staff/frontOffice.js";
 import { rating } from "../staff/ratings.js";
 import { clamp, normal } from "../staff/world.js";
-import { OFF_BOARD, boardError, consensusBoard, type Board, type Rate } from "./board.js";
+import { OFF_BOARD, POSITION_VALUE, boardError, consensusBoard, type Board, type Rate } from "./board.js";
 
 export type CharacterKind = "temper" | "effort" | "doctors" | "split";
 export const CHARACTER_KINDS: readonly CharacterKind[] = ["temper", "effort", "doctors", "split"];
@@ -434,10 +435,14 @@ export function draftCharacter(input: DraftCharacterInput): DraftCharacter {
   };
 }
 
-/** The public's board marked from its read: each man down by the middle GM's line (`CHARACTER.mark` a point), never off. */
+/**
+ * The public's board marked from its read: each man down by the middle GM's line (`CHARACTER.mark` grade
+ * points a point), never off. The board's numbers are worth (`consensusBoard`, ADR-086 §18), so the grade
+ * points are weighed by his position's value: the same as marking his public grade before it is weighed.
+ */
 function consensusMarked(board: Board, byId: ReadonlyMap<string, PlayerState>, read: (p: PlayerState) => CharacterRead): Board {
-  return new Map([...board].map(([id, g]) => {
+  return new Map([...board].map(([id, worth]) => {
     const p = byId.get(String(id));
-    return [id, p ? g - CHARACTER.mark * past(read(p), (k) => CHARACTER.lines[k]).sum : g];
+    return [id, p ? worth - POSITION_VALUE[p.bio.position] * CHARACTER.mark * past(read(p), (k) => CHARACTER.lines[k]).sum : worth];
   }));
 }
