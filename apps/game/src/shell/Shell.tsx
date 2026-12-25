@@ -11,11 +11,13 @@ import { ViewerApp } from "../ViewerApp.js";
 import { Building } from "./Building.js";
 import { NewFranchiseFlow } from "./NewFranchiseFlow.js";
 import { Office } from "./Office.js";
+import { roomColor } from "./roomColor.js";
 import { SettingsScreen } from "./SettingsScreen.js";
 import { StartScreen } from "./StartScreen.js";
 import { startHost, type HostClient } from "./hostClient.js";
 import { AUTOSAVE, readSlot, writeSlot, type SavedSlot } from "./saves.js";
 import { loadSettings, storeSettings, type Settings } from "./settings.js";
+import type { ListedTeam } from "./teams.js";
 
 type Screen = "start" | "settings" | "new" | "game" | "viewer";
 
@@ -27,6 +29,8 @@ export function Shell() {
   const [hub, setHub] = useState<HubView | null>(null);
   const [autosave, setAutosave] = useState<SavedSlot | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  // The team picked in the new-franchise steps.
+  const [picked, setPicked] = useState<ListedTeam | undefined>(undefined);
   // The office behind the screens: undefined while it opens, null when there is none to show.
   const [stage, setStage] = useState<OfficeStage | null | undefined>(undefined);
   const pictures = settings.pictures;
@@ -78,7 +82,7 @@ export function Shell() {
   };
   return (
     <>
-    {pictures !== "OFF" && stage !== null && <RoomBackdrop pictures={pictures} still={still} hidden={screen === "viewer"} onStage={staged} />}
+    {pictures !== "OFF" && stage !== null && <RoomBackdrop pictures={pictures} still={still} color={roomColor(screen === "settings" ? back : screen, hub, picked, autosave)} hidden={screen === "viewer"} onStage={staged} />}
     {screen === "viewer" && <ViewerApp onExit={() => setScreen("start")} />}
     <div className={`office ${plain ? "" : "over-room"}`} hidden={screen === "viewer" || (!plain && stage === undefined && screen !== "settings")}>
       {error !== null && screen !== "game" && <p className="error" role="alert">{error}</p>}
@@ -97,6 +101,7 @@ export function Shell() {
         <NewFranchiseFlow
           send={send}
           onCancel={() => setScreen("start")}
+          onTeam={setPicked}
           onStarted={(h) => { setScreen("game"); if (settings.autosave) void keep(h); }}
         />
       )}

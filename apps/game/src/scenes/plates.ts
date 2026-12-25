@@ -3,6 +3,8 @@
  * the next, and start to move (a looping film laid over its own still picture).
  */
 
+import type { Dress } from "./paint.js";
+
 /** Fetch a file, telling `heard` how many bytes have come. */
 export async function fetchFile(src: string, heard?: (bytes: number) => void): Promise<Blob> {
   const r = await fetch(src);
@@ -35,6 +37,8 @@ export class Fader<K extends string, P extends Plate> {
   t = 0;
   private want: K | null = null;
   private readonly made = new Map<K, Promise<P>>();
+  /** Plates that were made before a `renew`, to be freed once they are off the screen. */
+  private readonly past = new Set<P>();
 
   /** `few` lets go of the pictures that are not showing, for a phone's small memory. */
   constructor(private readonly make: (key: K) => Promise<P>, private readonly few: boolean) {}
@@ -46,11 +50,14 @@ export class Fader<K extends string, P extends Plate> {
     if (making === undefined) this.made.set(key, (making = this.make(key)));
     let plate: P;
     try { plate = await making; } catch (e) {
-      this.made.delete(key);
-      if (this.want === key) this.want = null;
+      if (this.made.get(key) === making) {
+        this.made.delete(key);
+        if (this.want === key) this.want = null;
+      }
       throw e;
     }
-    if (this.want !== key) { this.sweep(); return; }
+    // Something else is wanted by now, or this one is out of date.
+    if (this.want !== key || this.made.get(key) !== making) { this.sweep(); return; }
     plate.play?.();
     const were = [this.now, this.next];
     if (cut || this.now === null) {
@@ -66,6 +73,15 @@ export class Fader<K extends string, P extends Plate> {
     this.sweep();
   }
 
+  /** Make what shows again and fade into it; everything made before is let go. */
+  async renew(cut: boolean): Promise<void> {
+    const key = this.want;
+    for (const making of this.made.values()) void making.then((p) => { this.past.add(p); this.sweep(); }, () => {});
+    this.made.clear();
+    this.want = null;
+    if (key !== null) await this.show(key, cut);
+  }
+
   step(dt: number, seconds: number): void {
     if (this.now === null || this.next === null) return;
     if (this.next !== this.now) {
@@ -77,6 +93,11 @@ export class Fader<K extends string, P extends Plate> {
   }
 
   private sweep(): void {
+    for (const p of this.past) {
+      if (p === this.now || p === this.next) continue;
+      this.past.delete(p);
+      p.free();
+    }
     if (!this.few) return;
     for (const [key, making] of this.made) {
       if (key === this.want) continue;
@@ -91,6 +112,8 @@ export class Fader<K extends string, P extends Plate> {
   free(): void {
     for (const making of this.made.values()) void making.then((p) => p.free(), () => {});
     this.made.clear();
+    this.now = this.next = null;
+    this.sweep();
   }
 }
 
@@ -100,7 +123,7 @@ export interface Projector {
   /** Something covers the room, so no film may run. */
   readonly covered: boolean;
   film(src: string): Promise<HTMLVideoElement>;
-  fill(texture: WebGLTexture, src: TexImageSource): WebGLTexture;
+  fill(texture: WebGLTexture, src: TexImageSource, wear?: Dress): WebGLTexture;
 }
 
 /** What is seen through the window: a still picture and, once it is ready to play, its film on top. */
@@ -117,8 +140,9 @@ export class View implements Plate {
   private due = false;
   private last = -1;
 
-  constructor(private readonly scene: Projector, still: ImageBitmap, private readonly loop: string | undefined) {
-    this.still = scene.fill(scene.gl.createTexture()!, still);
+  /** `wear` stays with the view for its film too, so one that is fading out keeps its color. */
+  constructor(private readonly scene: Projector, still: ImageBitmap, private readonly loop: string | undefined, private readonly wear?: Dress) {
+    this.still = scene.fill(scene.gl.createTexture()!, still, wear);
     this.wide = still.width;
     still.close();
   }
@@ -159,7 +183,7 @@ export class View implements Plate {
     }
     if (v !== null && this.due && v.readyState >= 2) {
       this.due = false;
-      this.moving = this.scene.fill(this.moving ?? this.scene.gl.createTexture()!, v);
+      this.moving = this.scene.fill(this.moving ?? this.scene.gl.createTexture()!, v, this.wear);
       this.wide = v.videoWidth;
     }
     if (this.moving !== null) this.mix = Math.min(1, this.mix + dt / 1.2);

@@ -170,14 +170,16 @@ export function drawSeason(c: Draw, season: string, weeks: readonly SeasonCell[]
   }
 }
 
-/** The television: moving pictures, the score or the coming game, and the standings going by. `t` is in seconds. */
-export function drawAir(c: Draw, notes: AirNotes, marks: Marks, picture: CanvasImageSource | undefined, t: number): void {
+/**
+ * The television's words: the score or the coming game, and the standings going by. `t` is in seconds.
+ * With `moving`, a picture goes under this page, so its place is left clear.
+ */
+export function drawAir(c: Draw, notes: AirNotes, marks: Marks, moving: boolean, t: number): void {
   const [W, H] = AIR_SIZE;
   c.textBaseline = "alphabetic";
   c.fillStyle = "#0b0e0d";
-  c.fillRect(0, 0, W, H);
-  if (picture !== undefined) c.drawImage(picture, 0, 0, W, H);
-  c.fillStyle = "#0b0e0d";
+  if (moving) c.clearRect(0, 0, W, H);
+  else c.fillRect(0, 0, W, H);
   c.fillRect(0, H - 214, W, 214);
   c.textAlign = "center";
   c.fillStyle = "#f2f5f3";
