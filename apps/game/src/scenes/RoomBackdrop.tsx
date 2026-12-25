@@ -13,9 +13,11 @@ const BASE = `${import.meta.env.BASE_URL}scenes/office/`;
 /** The big films are AV1. A phone, or a browser that can't play those, gets the smaller H.264 ones. */
 const plays = (): boolean => document.createElement("video").canPlayType('video/mp4; codecs="av01.0.12M.08"') === "probably";
 
-export function RoomBackdrop({ pictures, still, hidden, onStage }: {
+export function RoomBackdrop({ pictures, still, color, hidden, onStage }: {
   pictures: Exclude<Pictures, "OFF">;
   still: boolean;
+  /** The team color the room is painted in; none: as the pictures came. */
+  color: string | undefined;
   hidden: boolean;
   /** The open room; null when there is none to show; undefined when the open one is being let go. */
   onStage: (stage: OfficeStage | null | undefined) => void;
@@ -61,6 +63,9 @@ export function RoomBackdrop({ pictures, still, hidden, onStage }: {
       if (handed) onStage(undefined);   // nobody may go on using a stage that is gone
     };
   }, [pictures, still, onStage]);
+
+  // Also while the room is opening. It comes after the effect that makes the stage, and runs again for a new one.
+  useEffect(() => { stage.current?.wear(color); }, [color, pictures, still, onStage]);
 
   useEffect(() => {
     if (!open) return;

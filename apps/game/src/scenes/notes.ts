@@ -141,13 +141,20 @@ export interface AirNotes {
   game?: Matchup;
   crawl: string;
   film: "gameday" | "practice" | "stadium";
+  /** The color worn in the film: the home team's at a game, your own otherwise. Absent when that team has none. */
+  color?: string;
 }
 export function airNotes(hub: HubView, standings: StandingsView | null, live = false): AirNotes {
   const us = hub.you.team;
   const table = (standings?.divisions ?? []).map((d) => `${d.name}:  ${d.rows.map((r) => `${nickname(r.team)} ${recordWord(r.overall)}`).join(",  ")}`);
   const crawl = table.join("        ");
-  if (live && hub.nextGame !== undefined) return { tag: roundWord(hub.nextGame), game: matchup(us, hub.nextGame), crawl, film: "gameday" };
-  if (hub.lastGame !== undefined) return { tag: "Final", game: matchup(us, hub.lastGame), crawl, film: "gameday" };
-  if (hub.nextGame !== undefined) return { tag: roundWord(hub.nextGame), game: matchup(us, hub.nextGame), crawl, film: "practice" };
-  return { tag: us.name, crawl, film: "stadium" };
+  const air = (tag: string, film: AirNotes["film"], row?: ScheduleRow): AirNotes => {
+    const game = row === undefined ? undefined : matchup(us, row);
+    const color = (film === "gameday" && game !== undefined ? game.home.team : us).colors?.primary;
+    return { tag, crawl, film, ...(game === undefined ? {} : { game }), ...(color === undefined ? {} : { color }) };
+  };
+  if (live && hub.nextGame !== undefined) return air(roundWord(hub.nextGame), "gameday", hub.nextGame);
+  if (hub.lastGame !== undefined) return air("Final", "gameday", hub.lastGame);
+  if (hub.nextGame !== undefined) return air(roundWord(hub.nextGame), "practice", hub.nextGame);
+  return air(us.name, "stadium");
 }
