@@ -76,7 +76,11 @@ export const DRAFT_TRADES = {
    * 4-8 picks away in the first round, 59% 9-16 away in rounds 2-3, 42% 17-32 away in rounds 4-7; in the
    * first round the read gives 64% where 62% went). Before, the read was a logistic in consensus places,
    * spread two, sure that a man further down than the picks to go would last (the fit's log-likelihood
-   * -27,258 against -4,632).
+   * -27,258 against -4,632). Counted again on the media board (ADR-086 §18; eight seeds' two drafts, 31,335
+   * team-picks within the phone time), it holds: in rounds 2-7 a team's own man went 8% of the time where
+   * the read says under 20% (9% on average) and 24% where it says 20% to 40% (26%); round 1 reads a few
+   * points low (13% and 34% went where it says 11% and 28%), a count with the day's trades held off a
+   * little high (9% and 23%).
    */
   survival: { perPick: 0.3, placePower: 0.5, depth: 130 },
   /**
@@ -94,8 +98,8 @@ export const DRAFT_TRADES = {
    * drafts on the media board, with each man read on his position's scale as the draft reads him (ADR-086
    * §18; eight seeds' two drafts, the picks traded on the day left out): a team with the need took a man
    * 3.7 times as often in rounds 1-3 and 3.4 times in rounds 4-7, about as much at the top of the board as
-   * further down (3.1 to 4.4 by place in rounds 1-3); a count with the day's trades held off gave 3.3 and
-   * 3.6. First counted on the raw board and the plain rating: 3.3 and 1.95, below the first 25 left only.
+   * further down (3.1 to 4.4 by place in rounds 1-3); a count with the day's trades held off gave 3.2 in
+   * both. First counted on the raw board and the plain rating: 3.3 and 1.95, below the first 25 left only.
    * With the board weighing each position's value as the teams do, what parts a team's pick from the board
    * is mostly its needs, at the top too. The league's mean weight stays one pick.
    */
