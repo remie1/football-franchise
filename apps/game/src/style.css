@@ -118,3 +118,94 @@ main { max-width: 960px; margin: 0 auto; padding: 16px; }
 .snap-label { font-size: 0.6px; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 .snap-man.offense .snap-label { fill: var(--panel); }
 .snap-man.defense .snap-label, .snap-man .snap-label.past { fill: currentColor; }
+
+/* ── The office look (style guide v1 §2, §5): the start screen, settings, new franchise, the building ── */
+.office {
+  --paper: #ede5d3; --pad: #f6f1e5; --ink: #2b2723; --green: #3e5c4a; --oxblood: #6e2a2a; --warm: #8a8278; --rule: #cfc5b0;
+  background: var(--paper); color: var(--ink); min-height: 100vh;
+  font-family: "Public Sans", system-ui, sans-serif; font-size: var(--base, 1rem);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .office { --paper: #1f1c18; --pad: #29251f; --ink: #ede5d3; --green: #8fb79d; --oxblood: #d48a8a; --warm: #a39b90; --rule: #3d372e; }
+}
+:root[data-theme="dark"] .office { --paper: #1f1c18; --pad: #29251f; --ink: #ede5d3; --green: #8fb79d; --oxblood: #d48a8a; --warm: #a39b90; --rule: #3d372e; }
+:root[data-text-size="small"] { --base: 0.9rem; }
+:root[data-text-size="large"] { --base: 1.15rem; }
+:root[data-reduced-motion="true"] * { transition: none !important; animation: none !important; }
+.office h1, .office h2, .office h3, .office .wordmark, .office .team-name { font-family: "Courier Prime", "Courier New", monospace; font-weight: 700; }
+.office h1 { font-size: 1.6em; margin: 0 0 16px; }
+.office h2 { font-size: 1em; margin: 0 0 8px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--warm); }
+.office h3 { font-size: 0.9em; margin: 8px 0 4px; color: var(--warm); }
+.office .meta { color: var(--warm); }
+.office .error { color: var(--oxblood); padding: 8px 16px; }
+.office button, .office .button, .office input, .office select {
+  font: inherit; color: var(--ink); background: var(--pad); border: 1px solid var(--rule); border-radius: 6px; padding: 8px 12px; cursor: pointer;
+}
+.office button:focus-visible, .office .button:focus-within, .office input:focus-visible, .office select:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.office button:disabled { opacity: 0.55; cursor: default; }
+.office .primary { background: var(--ink); color: var(--paper); border-color: var(--ink); font-weight: 700; }
+.office .quiet { background: transparent; border-color: transparent; color: var(--warm); }
+.office .link { background: transparent; border: 0; color: inherit; padding: 0; cursor: pointer; }
+.office .sub { display: block; font-size: 0.8125em; font-weight: 400; opacity: 0.8; }
+.office .pad { background: var(--pad); border: 1px solid var(--rule); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+.office .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.office .card { display: flex; flex-direction: column; gap: 8px; text-align: left; padding: 16px; }
+.office .picked { border: 2px solid var(--ink); }
+.office .stamp { font-family: "Courier Prime", "Courier New", monospace; font-weight: 700; font-size: 0.8125em; border: 2px solid; border-radius: 4px; padding: 0 6px; align-self: flex-start; }
+.office .stamp.you { color: var(--oxblood); }
+.office .stamp.staff { color: var(--green); }
+.office .page { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+.office .toggle, .office .choice { display: flex; gap: 8px; align-items: center; margin: 8px 0; flex-wrap: wrap; }
+.office details summary { cursor: pointer; }
+
+/* the start screen */
+.start { max-width: 420px; margin: 0 auto; padding: 15vh 16px 40px; text-align: center; }
+.start .wordmark { font-size: 2.25em; margin-bottom: 4px; }
+.start .tagline { color: var(--warm); margin: 0 0 40px; }
+.start-menu { display: flex; flex-direction: column; gap: 12px; }
+.start-menu .file input { display: none; }
+
+/* new franchise */
+.steps { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; padding: 0; margin: 0 0 24px; color: var(--warm); font-size: 0.8125em; counter-reset: s; }
+.steps li { counter-increment: s; }
+.steps li::before { content: counter(s) ". "; }
+.steps li[aria-current="step"] { color: var(--ink); font-weight: 700; }
+.steps li.done { color: var(--green); }
+.conference { margin-bottom: 16px; }
+.divisions { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.division { display: flex; flex-direction: column; gap: 6px; }
+.team-pick { text-align: left; }
+.summary { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; }
+.summary dt { color: var(--warm); }
+.summary dd { margin: 0; font-weight: 700; }
+.flow-buttons { display: flex; justify-content: space-between; margin-top: 24px; }
+
+/* the building */
+.desk-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 16px; border-bottom: 1px solid var(--rule); }
+.desk-bar .team-name { font-size: 1.25em; }
+.office .advance { background: var(--ink); color: var(--paper); border-color: var(--ink); font-family: "Courier Prime", "Courier New", monospace; font-weight: 700; font-size: 1.25em; padding: 12px 28px; min-width: 200px; }
+.desk { display: grid; grid-template-columns: 200px 1fr; min-height: calc(100vh - 90px); }
+.rail { border-right: 1px solid var(--rule); padding: 16px 8px; display: flex; flex-direction: column; gap: 16px; }
+.rail > div { display: flex; flex-direction: column; gap: 2px; }
+.rail button { text-align: left; background: transparent; border-color: transparent; }
+.rail button[aria-current="page"] { background: var(--pad); border-color: var(--rule); font-weight: 700; }
+.rail-foot { margin-top: auto; }
+.window { padding: 24px 16px; max-width: 900px; min-width: 0; }
+.window .big { font-size: 1.25em; margin: 0; }
+.duties { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
+.duties li { display: flex; gap: 12px; align-items: flex-start; }
+.duties li.locked { opacity: 0.6; }
+.sheet { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; background: var(--pad); }
+.sheet th, .sheet td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--rule); }
+.sheet th { font-size: 0.8125em; color: var(--warm); }
+.sheet tr.mine td { font-weight: 700; }
+.sheet td.win { color: var(--green); font-weight: 700; }
+.depth ol { margin: 0; padding-left: 20px; }
+@media (max-width: 640px) {
+  .desk { grid-template-columns: 1fr; }
+  .rail { border-right: 0; border-bottom: 1px solid var(--rule); flex-direction: row; flex-wrap: wrap; }
+  .rail-foot { margin-top: 0; }
+  .office .advance { width: 100%; }
+}
+.office .cards.tables { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+.sheet th:not(:first-child), .sheet td:not(:first-child) { white-space: nowrap; }
