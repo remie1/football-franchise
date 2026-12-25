@@ -3,11 +3,11 @@
  * one run gives for the same seed (Iron Rule 4), and carries on from its own save.
  */
 import { describe, expect, it } from "vitest";
-import type { CalendarStamp, HostReply, NewFranchise, SaveFile } from "@ff/contracts";
+import type { CalendarStamp, HostCommand, HostReply, HostView, NewFranchise, SaveFile, SeasonWeek, TeamId } from "@ff/contracts";
 import { DEFAULT_CALLER_VERSION, officiatingFor, runRealSeason, seasonToPlay } from "@ff/calibration/host";
 import { buildLeague } from "@ff/franchise";
 import { createHost, nextStop, startingDuties, type Host } from "../src/index.js";
-import { hubView } from "../src/views.js";
+import { hubView, weekView } from "../src/views.js";
 
 const SEED = "host-s1";
 const team = buildLeague(SEED).teams[2]!.id;
@@ -21,6 +21,13 @@ function saveOf(h: Host): SaveFile {
   const r = h.handle({ kind: "SAVE" });
   if (r.kind !== "SAVED") throw new Error(JSON.stringify(r));
   return JSON.parse(r.saveText) as SaveFile;
+}
+type Views = { [V in HostView as V["window"]]: V["view"] };
+/** What a window shows. */
+function look<W extends keyof Views>(h: Host, window: W, asked: { team?: TeamId; week?: SeasonWeek } = {}): Views[W] {
+  const r = h.handle({ kind: "VIEW", window, ...asked } as HostCommand);
+  if (r.kind !== "VIEW" || r.view.window !== window) throw new Error(JSON.stringify(r));
+  return r.view.view as Views[W];
 }
 function play(weeks: number, h = createHost()): Host {
   ok(h.handle({ kind: "NEW_FRANCHISE", franchise }));
@@ -124,6 +131,70 @@ describe("the game host plays a season (ADR-098 S1)", () => {
     for (const d of r.view.view.divisions) expect(d.rows.map((x) => x.rank)).toEqual([1, 2, 3, 4]);
   });
 
+  it("shows any team's schedule, roster and depth chart as they show when it is yours (H6)", () => {
+    const other = save.world.teams.find((t) => t.id !== team)!.id;
+    const theirs = createHost();
+    ok(theirs.handle({ kind: "LOAD", saveText: JSON.stringify({ ...save, campaign: { ...save.campaign!, team: other } }) }));
+    for (const window of ["SCHEDULE", "ROSTER"] as const) {
+      const seen = look(host, window, { team: other });
+      expect(seen.team.team).toBe(other);
+      expect(seen).toEqual(look(theirs, window));
+      expect(look(host, window, { team })).toEqual(look(host, window));
+    }
+    // Yours may be changed; nobody else's can be, whoever holds the duty.
+    const chart = look(host, "DEPTH_CHART", { team: other });
+    expect(chart).toEqual({ ...look(theirs, "DEPTH_CHART"), editable: false });
+    expect(look(host, "DEPTH_CHART").editable).toBe(true);
+    const nobody = { kind: "ERROR", message: "There is no team T99 in this league." };
+    for (const window of ["SCHEDULE", "ROSTER", "DEPTH_CHART"] as const) expect(host.handle({ kind: "VIEW", window, team: "T99" as TeamId })).toEqual(nobody);
+  });
+
+  it("shows every week around the league: each team once, playing or off, with the season's own scores (H7)", () => {
+    const now = look(host, "WEEK");
+    expect(now.week).toEqual({ kind: "REGULAR", week: 4 });
+    expect(now.weeks).toEqual(Array.from({ length: 18 }, (_, i) => ({ kind: "REGULAR", week: i + 1 })));
+    const results = new Map(save.world.season!.results.map((r) => [r.gameId, r]));
+    let games = 0;
+    for (const week of now.weeks) {
+      const w = look(host, "WEEK", { week });
+      expect(w.week).toEqual(week);
+      expect(w.weeks).toEqual(now.weeks);
+      const all = [...w.games.flatMap((g) => [g.away.team, g.home.team]), ...w.off.map((t) => t.team)];
+      expect(all).toHaveLength(32);
+      expect(new Set(all).size).toBe(32);
+      expect(w.off.map((t) => t.team).sort()).toEqual(save.world.season!.schedule.byes.filter((b) => b.week === week.week).map((b) => b.team).sort());
+      expect(w.out).toEqual([]);
+      for (const g of w.games) {
+        games++;
+        const r = results.get(g.game);
+        expect(g.result === undefined, `week ${week.week}`).toBe(week.week > 3);
+        if (r === undefined) continue;
+        expect(g.result).toMatchObject({ away: r.awayScore, home: r.homeScore });
+        expect(g.result!.winner).toBe(r.homeScore === r.awayScore ? undefined : r.homeScore > r.awayScore ? g.home.team : g.away.team);
+      }
+    }
+    expect(games).toBe(272);
+    for (const week of [{ kind: "REGULAR", week: 19 }, { kind: "WILD_CARD", week: 1 }] as SeasonWeek[]) {
+      expect(host.handle({ kind: "VIEW", window: "WEEK", week })).toEqual({ kind: "ERROR", message: "There are no games in that week." });
+    }
+  });
+
+  it("calls a level game a tie, with no winner (H7)", () => {
+    const level = structuredClone(save);
+    const one = level.world.season!.results[0]!;
+    one.awayScore = one.homeScore;
+    const w = weekView(level, { kind: "REGULAR", week: 1 })!;
+    expect(w.games.find((g) => g.game === one.gameId)!.result).toEqual({ away: one.homeScore, home: one.homeScore });
+  });
+
+  it("has no playoffs before the field is set (H8)", () => {
+    const { conferences, rounds, champion } = look(host, "PLAYOFFS");
+    expect(conferences.map((c) => c.name)).toEqual(save.world.league.conferences.map((c) => c.name));
+    expect(conferences.every((c) => c.seeds.length === 0)).toBe(true);
+    expect([rounds, champion]).toEqual([[], undefined]);
+    expect(look(host, "HUB").playoffs).toBeUndefined();
+  });
+
   /** The same franchise at the end of week 17: weeks 4 to 17 get made-up scores, so that no test has to play them, and no crews. */
   function beforeTheLastWeek(): Host {
     const at = saveOf(host);
@@ -169,9 +240,60 @@ describe("the game host plays a season (ADR-098 S1)", () => {
     for (const hub of hubs(after).filter((x) => top.includes(x.you.team.team))) expect(hub.nextGame).toMatchObject({ kind: "DIVISIONAL", home: true });
   }, 60_000);
 
+  it("follows the playoffs to the champion: the seeds, every round, who is off and who is out (H7, H8)", () => {
+    const h = beforeTheLastWeek();
+    ok(h.handle({ kind: "ADVANCE" }));
+    const places = (): Record<string, number> => {
+      const of = saveOf(h);
+      const counts: Record<string, number> = {};
+      for (const t of of.world.teams) {
+        const p = hubView({ ...of, campaign: { ...of.campaign!, team: t.id } }).playoffs!;
+        counts[p] = (counts[p] ?? 0) + 1;
+      }
+      return counts;
+    };
+    const { conferences } = look(h, "PLAYOFFS");
+    const { seeds } = saveOf(h).world.season!.bracket!;
+    expect(conferences.map((c) => c.seeds.map((s) => s.team.team))).toEqual(seeds.map((s) => s.teams));
+    for (const c of conferences) {
+      expect(c.seeds.map((s) => [s.seed, s.firstRoundOff, s.out])).toEqual([1, 2, 3, 4, 5, 6, 7].map((n) => [n, n === 1, false]));
+    }
+    expect(places()).toEqual({ IN: 12, FIRST_ROUND_OFF: 2, OUT: 18 });
+
+    // Round by round: the games, the teams still in when it begins, and those out when it is over.
+    const ROUNDS = [["WILD_CARD", 1, 6, 2, 18], ["DIVISIONAL", 2, 4, 0, 24], ["CONFERENCE_FINAL", 3, 2, 0, 28], ["CHAMPIONSHIP", 5, 1, 0, 30]] as const;
+    for (const [kind, week, games, off, out] of ROUNDS) {
+      const before = look(h, "WEEK");
+      expect(before.week).toEqual({ kind, week });
+      expect([before.games.length, before.off.length, before.out.length], kind).toEqual([games, off, out]);
+      expect(before.games.every((g) => g.result === undefined && g.neutral === (kind === "CHAMPIONSHIP"))).toBe(true);
+      const { rounds } = look(h, "PLAYOFFS");
+      expect(rounds.at(-1)).toEqual({ week: { kind, week }, games: before.games });
+      if (kind === "CHAMPIONSHIP") ok(h.handle({ kind: "ADVANCE" }));   // the week off before it
+      ok(h.handle({ kind: "ADVANCE" }));
+      const after = look(h, "WEEK", { week: { kind, week } });
+      expect([after.off, after.out.length], kind).toEqual([before.off, out + games]);
+      const losers = after.games.map((g) => (g.result!.winner === g.home.team ? g.away.team : g.home.team));
+      expect(losers.every((t) => after.out.includes(t) && !before.out.includes(t))).toBe(true);
+      expect(places().OUT).toBe(out + games);
+      expect(look(h, "PLAYOFFS").conferences.flatMap((c) => c.seeds).filter((s) => s.out)).toHaveLength(out + games - 18);
+    }
+    const { champion } = look(h, "PLAYOFFS");
+    const last = look(h, "WEEK");
+    expect(last.week).toEqual({ kind: "CHAMPIONSHIP", week: 5 });
+    expect(last.games[0]!.result!.winner).toBe(champion!.team);
+    expect(last.weeks).toHaveLength(22);
+    expect(places()).toEqual({ IN: 1, OUT: 31 });
+  }, 120_000);
+
   it("no view carries a player rating (ADR-098 §4)", () => {
-    for (const window of ["HUB", "SCHEDULE", "STANDINGS", "ROSTER", "DEPTH_CHART"] as const) {
-      const r = host.handle({ kind: "VIEW", window });
+    const other = save.world.teams.find((t) => t.id !== team)!.id;
+    const asked: HostCommand[] = [
+      ...(["HUB", "SCHEDULE", "STANDINGS", "ROSTER", "DEPTH_CHART", "WEEK", "PLAYOFFS"] as const).map((window) => ({ kind: "VIEW", window }) as const),
+      ...(["SCHEDULE", "ROSTER", "DEPTH_CHART"] as const).map((window) => ({ kind: "VIEW", window, team: other }) as const),
+    ];
+    for (const command of asked) {
+      const r = host.handle(command);
       expect(r.kind).toBe("VIEW");
       expect(JSON.stringify(r)).not.toMatch(/"attributes"|"rating|"true[A-Z]/);
     }

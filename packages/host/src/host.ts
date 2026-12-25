@@ -18,6 +18,7 @@ import {
   type HostReply,
   type NewFranchise,
   type SaveFile,
+  type TeamId,
 } from "@ff/contracts";
 import {
   DEFAULT_CALLER_VERSION,
@@ -28,7 +29,7 @@ import {
   seasonToPlay,
 } from "@ff/calibration/host";
 import { buildLeague, buildStaff, makeSave, readSave } from "@ff/franchise";
-import { depthChartView, hubView, rosterView, scheduleView, standingsView, teamLabel } from "./views.js";
+import { depthChartView, hubView, playoffsView, rosterView, scheduleView, standingsView, teamLabel, weekView } from "./views.js";
 
 /** Every duty, in Spec #8 §3's order. */
 export const DUTIES: readonly Duty[] = ["PREP", "PRACTICE", "PLAY_CALLING", "IN_GAME", "ROSTER", "SCOUTING", "CONTRACTS", "MEDIA", "PLAYER_TALKS"];
@@ -163,10 +164,15 @@ export function createHost(): Host {
             const { save } = need();
             switch (command.window) {
               case "HUB": return { kind: "VIEW", view: { window: "HUB", view: hubView(save) } };
-              case "SCHEDULE": return { kind: "VIEW", view: { window: "SCHEDULE", view: scheduleView(save) } };
+              case "SCHEDULE": return { kind: "VIEW", view: { window: "SCHEDULE", view: scheduleView(save, known(save, command.team)) } };
               case "STANDINGS": return { kind: "VIEW", view: { window: "STANDINGS", view: standingsView(save) } };
-              case "ROSTER": return { kind: "VIEW", view: { window: "ROSTER", view: rosterView(save) } };
-              case "DEPTH_CHART": return { kind: "VIEW", view: { window: "DEPTH_CHART", view: depthChartView(save) } };
+              case "ROSTER": return { kind: "VIEW", view: { window: "ROSTER", view: rosterView(save, known(save, command.team)) } };
+              case "DEPTH_CHART": return { kind: "VIEW", view: { window: "DEPTH_CHART", view: depthChartView(save, known(save, command.team)) } };
+              case "WEEK": {
+                const view = weekView(save, command.week);
+                return view === undefined ? error("There are no games in that week.") : { kind: "VIEW", view: { window: "WEEK", view } };
+              }
+              case "PLAYOFFS": return { kind: "VIEW", view: { window: "PLAYOFFS", view: playoffsView(save) } };
             }
             return error("There is no such window.");
           }
@@ -178,6 +184,12 @@ export function createHost(): Host {
       }
     },
   };
+}
+
+/** The team a screen named, or undefined for yours. */
+function known(save: SaveFile, team: TeamId | undefined): TeamId | undefined {
+  if (team !== undefined && !save.world.teams.some((t) => t.id === team)) throw new HostError(`There is no team ${String(team)} in this league.`);
+  return team;
 }
 
 class HostError extends Error {
