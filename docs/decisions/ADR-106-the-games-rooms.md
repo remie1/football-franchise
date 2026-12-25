@@ -3,9 +3,9 @@
 - **Date:** 2026-12-25
 - **Proposed by:** Orchestrator, for `apps/game` (`ui-layout`), `assets/scenes` and `packages/host`.
   Thread "Plan the visual game design".
-- **Status:** proposed. The owner picked all six places and their looks (§1). The plan for bringing them
-  into the game went to the owner on 2026-12-25 and waits for their yes. Step 1 is built on a branch
-  meanwhile; nothing of it merges before that yes.
+- **Status:** ratified by the owner on 2026-12-25 18:42Z, by card: "Yes, merge and build the Office", on the
+  plan below. They had picked all six places and their looks before that (§1). Step 1 is built (Build record);
+  each later step that edits contracts still needs their typed yes.
 - **Plan (plain words, as put to the owner):** https://claude.ai/artifact/8ArqribrqBTNva1hhicib7
 - **Walk-through of all six places, private to the owner:** https://claude.ai/artifact/C8YACfpYUjcF9keSqejW4K
 
@@ -36,6 +36,8 @@
   (23:30Z), the League "The map table" (2026-12-25 03:05Z), the Building "The great hall" with the view from
   above (03:06Z, 03:08Z), the Stadium "The top row" and "The tunnel" together (13:31Z), You "The dressing
   room" (13:33Z).
+- 2026-12-25 18:42Z, by card: the first game screens (ADR-098 S2) go into the game after one last full
+  check, then the Office becomes the real desk.
 
 ## 2. Need
 
