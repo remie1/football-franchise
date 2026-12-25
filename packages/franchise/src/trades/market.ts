@@ -53,6 +53,7 @@ import { seasonsAheadFor, type TradeValueContext } from "./valueOf.js";
 import { tradeableDrafts } from "./window.js";
 import { classReads, landingReads, type ClassStrength, type MakeClass } from "./reads.js";
 import { bookOf, callWeight, patienceOf, type UserSeat } from "./book.js";
+import { didNotReport, hasNotReported, leaveDidNotReport } from "../personality/didNotReport.js";
 import { onTheBlock } from "../personality/requests.js";
 import { TRADE_REQUEST } from "../personality/rates.js";
 
@@ -328,8 +329,8 @@ export function valueTo(side: Side, p: PlayerState, c: Ctx, own: boolean): numbe
   const backup = better >= Math.max(1, STARTERS[p.bio.position]);
   const seasons = seasonsAheadFor(team, p, c.value, backup, { style: side.style, own });
   const habits = side.habits;
-  // ADR-105 §5: a man his team shops because he asked out: its ties to him fall away, and once his request is
-  // public he goes for less (Q12 a).
+  // ADR-105 §5, §4: a man his team shops because he asked out, or over his camp stance: its ties to him fall away, and
+  // once that is public (a camp stance always is) he goes for less (Q12 a).
   const block = own ? onTheBlock(c.people.playerMemory?.personality, String(p.bio.id), String(team)) : undefined;
   let bias: number;
   if (block) {
@@ -369,11 +370,14 @@ export function valueTo(side: Side, p: PlayerState, c: Ctx, own: boolean): numbe
   return block?.public ? units - Math.abs(units) * TRADE_REQUEST.publicDiscount : units;
 }
 
-/** ADR-105 §5: the men on a team's roster it shops because they asked out (its answer to their requests), by id. */
+/**
+ * ADR-105 §5, §4: the men a team shops because they asked out or over a camp stance (its answer to them), by id: on
+ * its roster, or on its reserve list as men who did not report (§4.1).
+ */
 function blockOf(team: Team, c: Ctx): string[] {
   const memory = c.people.playerMemory?.personality;
-  if (memory?.requests === undefined) return [];
-  return team.roster.map(String).filter((id) => onTheBlock(memory, id, String(team.id)) !== undefined).sort();
+  if (memory?.requests === undefined && memory?.stances === undefined) return [];
+  return [...team.roster, ...didNotReport(team)].map(String).filter((id) => onTheBlock(memory, id, String(team.id)) !== undefined).sort();
 }
 
 /**
@@ -797,7 +801,8 @@ export function dealFits(pieces: readonly TradePiece[], c: Ctx): boolean {
 /**
  * Make the deal: contracts, dead money, rosters, depth charts, pick owners; a team over its roster limit
  * lets its lowest man go (by its own grades), never a man it just got nor, with the walk's lineup test, one
- * whose going leaves its side unable to play (`keepsSide`). False, and nothing changes, if a cap would break.
+ * whose going leaves its side unable to play (`keepsSide`). A man who did not report (ADR-105 §4.1) comes off his old
+ * team's reserve list and joins his new team's 53. False, and nothing changes, if a cap would break.
  */
 export function executeDeal(pieces: readonly TradePiece[], talk: TradeId, c: Ctx, events: FranchiseEvent[]): boolean {
   const people = c.people;
@@ -818,6 +823,8 @@ export function executeDeal(pieces: readonly TradePiece[], talk: TradeId, c: Ctx
     const man = players.find((p) => String(p.bio.id) === pid);
     if (!man) return false;
     const pos = man.bio.position;
+    const holder = teamsOut.find((t) => t.id === m.from);
+    const listed = holder !== undefined && hasNotReported(holder, pid);
     players = players.map((p) => (String(p.bio.id) === pid ? { ...p, teamId: m.to } : p));
     const byId = new Map(players.map((p) => [String(p.bio.id), p]));
     const resort = (team: Team, ids: PlayerId[]): Team => {
@@ -827,6 +834,7 @@ export function executeDeal(pieces: readonly TradePiece[], talk: TradeId, c: Ctx
       return { ...team, depthChart: { ...team.depthChart, [pos]: list } };
     };
     teamsOut = teamsOut.map((team) => {
+      if (team.id === m.from && listed) return leaveDidNotReport(team, pid, c.at);
       if (team.id === m.from) {
         const roster = team.roster.filter((id) => String(id) !== pid);
         return resort({ ...team, roster }, (team.depthChart[pos] ?? []).filter((id) => String(id) !== pid));
@@ -837,7 +845,8 @@ export function executeDeal(pieces: readonly TradePiece[], talk: TradeId, c: Ctx
       return team;
     });
     gained.set(m.to, (gained.get(m.to) ?? 0) + 1);
-    gained.set(m.from, (gained.get(m.from) ?? 0) - 1);
+    // Off the reserve list, he leaves no place on his old team's 53.
+    if (!listed) gained.set(m.from, (gained.get(m.from) ?? 0) - 1);
   }
 
   // Picks change owner: a listed pick is moved; an untraded own pick is listed now.
@@ -922,15 +931,16 @@ export function canSpare(men: readonly PlayerState[], position: Position, n = 1,
 
 /**
  * The men a team can deal: under a live deal with it, no no-trade clause, and not men it needs to
- * field a lineup (`canSpare`).
+ * field a lineup (`canSpare`). A man who did not report (ADR-105 §4.1) is on no lineup, so it can always spare him.
  */
 export function tradeableMen(team: Team, c: Ctx): PlayerState[] {
-  const men = team.roster.map((id) => c.byId.get(String(id))).filter((p): p is PlayerState => p !== undefined);
-  return men.filter((p) => {
-    if (!canSpare(men, p.bio.position)) return false;
+  const people = (ids: readonly PlayerId[]) => ids.map((id) => c.byId.get(String(id))).filter((p): p is PlayerState => p !== undefined);
+  const dealable = (p: PlayerState) => {
     const k = liveContract(c.people.contracts ?? [], p.bio.id, c.at);
     return k !== undefined && k.team === team.id && k.noTradeClause !== true;
-  });
+  };
+  const men = people(team.roster);
+  return [...men.filter((p) => canSpare(men, p.bio.position) && dealable(p)), ...people(didNotReport(team)).filter(dealable)];
 }
 
 /** The men of a roster fit to play today, by id. */
@@ -1001,7 +1011,7 @@ export function sidesHold(pieces: readonly TradePiece[], c: Ctx, skip?: TeamId):
 /** One call: find the man, weigh him on both sides, talk, check, examine, and trade. */
 function call(caller: Team, c: Ctx, rng: Rng, n: number, events: FranchiseEvent[]): void {
   const stance = caller.stance ?? "HOLD";
-  // ADR-105 §5: a team shopping a man who asked out calls to shop him.
+  // ADR-105 §5, §4: a team shopping a man who asked out, or over his camp stance, calls to shop him.
   const block = blockOf(caller, c);
   const direction: TradeDirection = block.length > 0 || stance === "SELL" ? "SHOPPING_PLAYER" : stance === "BUY" ? "BUYING_PLAYER"
     : rng.next() < 0.5 ? "SHOPPING_PLAYER" : "BUYING_PLAYER";
@@ -1038,7 +1048,7 @@ function call(caller: Team, c: Ctx, rng: Rng, n: number, events: FranchiseEvent[
   let pickd: { holder: Team; buyer: Team; player: PlayerState } | undefined;
   if (direction === "SHOPPING_PLAYER") {
     const side = c.sideOf(caller);
-    // ADR-105 §5: a man his team shops because he asked out is always among the men it shops, and first.
+    // ADR-105 §5, §4: a man his team shops because he asked out, or over his camp stance, is always among the men it shops, and first.
     const pool = tradeable(caller);
     const asked = pool.filter((m) => block.includes(String(m.bio.id)));
     const men = [
@@ -1237,7 +1247,7 @@ export function marketContext(
  */
 export function marketDay(c: MarketContext, rng: Rng, calls: number): FranchiseEvent[] {
   const events: FranchiseEvent[] = [];
-  // ADR-105 §5: a team shopping a man who asked out calls more (none without trade requests).
+  // ADR-105 §5, §4: a team shopping a man who asked out, or over his camp stance, calls more (none without either).
   const weight = (t: Team) => (c.user?.gm && t.id === c.user.team ? 0
     : CALLER_WEIGHT[t.stance ?? "HOLD"] + (blockOf(t, c).length > 0 ? TRADE_REQUEST.callerWeight : 0));
   for (let n = 0; n < calls; n++) {

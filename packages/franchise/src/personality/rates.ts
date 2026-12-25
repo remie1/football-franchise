@@ -230,8 +230,54 @@ export const CAMP_STANCE = {
    * more each week he is not with it.
    */
   extend: { stretch: 0.06, most: 0.35 },
+  /**
+   * Shopping him instead of waiting (with the trade market on and its window open), each week he is not extended: a
+   * log-odds `base` + `selling` on a selling team + `rebuild` on a rebuilding one − `importance` × his leverage +
+   * `weeks` × the weeks the stance has stood. A team that shops him keeps shopping him, for less, since every GM knows
+   * (`TRADE_REQUEST.publicDiscount`). CHOSEN for about one stance in ten or so, more on a team that sells: §16
+   * marks 0 to 2 a camp ending in a trade (ESPN's two trackers name one each, REPORTED).
+   */
+  shop: { base: -3.2, selling: 1.5, rebuild: 1, importance: 1, weeks: 0.15 },
   /** A stance settled by a deal lifts his mood `settled` points; one he lost sours it `lost` points, and his loyalty bond falls (`WEEKLY_MOOD.loyalty`'s fade). */
   mood: { settled: 15, lost: 15 },
+} as const;
+
+/**
+ * ADR-105 §4.1 (step 2's second half, the owner's Q11 b): a holdout who goes on into the season. The real rules' amounts
+ * are REPORTED; every other number is CHOSEN (provenance NONE) for §16's marks (0 to 2 a season league-wide, under one
+ * on average, most over by the trade deadline, a tagged man sitting out a whole season rare; ADR-105 §19).
+ */
+export const SEASON_HOLDOUT = {
+  /**
+   * REPORTED (Article 4 §9(a)(ii)): away from camp into the season, a team may take back `firstGame` of what camp left
+   * of the year's bonus money when he misses the first game, and past the `freeWeeks`th week `perWeek` of it for each
+   * week missed after that, never more than all of it. As in camp, a team takes it from a man who gives in and leaves
+   * it when a new deal settles the holdout (CHOSEN).
+   */
+  bonusBack: { firstGame: 0.25, freeWeeks: 4, perWeek: 1 / 17 },
+  /**
+   * REPORTED (Article 10 §15(a), and §14(b) for the transition tag): a tagged man who has not signed by the Tuesday
+   * after the season's tenth week may not play that season, so that week's end is his last chance to give in.
+   */
+  tagWeek: 10,
+  /**
+   * Going on, weighed on camp's last day by staying away's own sum (`CAMP_STANCE.holdout`): `base` + `volatility` ×
+   * (volatility − 50) / 50 + `grievance` × his money grievance − `cost` × what the season's first `weeks` weeks away
+   * would cost him over his pay a year (a week's base salary each, and the bonus his team may take back) − `place` ×
+   * (1 − his leverage), his place on the field: the less his team needs him, the likelier it plays another man
+   * for good. A tagged man weighs no pay, since he has none until he signs, but `tagged`: no deal can come before the
+   * season is over, so staying away wins him nothing but his health.
+   */
+  goOn: { base: 0.4, volatility: 0.5, grievance: 0.5, cost: 4, weeks: 4, place: 1, tagged: 3 },
+  /**
+   * Giving in, each week's end of the season while his team waits or shops him: `base` + `cost` × what the season has
+   * cost him so far over his pay a year (the pay lost, and the bonus his team may take back beyond camp's; a tagged man
+   * weighs none) + `near` × the weeks he has missed over `tagWeek`, at most 1 (the trade deadline falls a week before
+   * it): past them no trade can come, and little season is left to play for.
+   */
+  giveIn: { base: -2.5, cost: 3, near: 1.5 },
+  /** His price comes down as the season goes on without him: his ask less `perWeek` of itself a week missed, at most `most`. */
+  ask: { perWeek: 0.05, most: 0.25 },
 } as const;
 
 /**
