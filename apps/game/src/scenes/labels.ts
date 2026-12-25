@@ -3,7 +3,7 @@
  * goes as the camera moves. A name takes the side that has room for it, goes away with a thing that is
  * out of sight, and never lies on top of another name or of the page's own buttons.
  */
-import type { LivingScene, Point } from "./LivingScene.js";
+import type { Point, Scene } from "./Scene.js";
 
 export interface Label {
   el: HTMLElement;
@@ -26,7 +26,7 @@ export class Labels {
   private age = 1;
 
   /** `keepClear` finds what the page has of its own on the screen. */
-  constructor(private readonly scene: LivingScene, private readonly keepClear: () => readonly Element[]) {
+  constructor(private readonly scene: Scene, private readonly keepClear: () => readonly Element[]) {
     scene.frames.add(this.follow);
   }
 

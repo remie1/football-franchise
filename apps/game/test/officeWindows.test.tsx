@@ -32,6 +32,13 @@ describe("the standings", () => {
     expect(mine).toHaveLength(1);
     expect(mine[0]).toContain("Cleveland Foundry");
   });
+  it("make each name a button only where a team can be opened", () => {
+    const view = standings({ us: [2, 1], usRank: 1, them: [1, 2], themRank: 2 });
+    expect(renderToStaticMarkup(<Standings view={view} mine={US.team} />)).not.toContain("<button");
+    const html = renderToStaticMarkup(<Standings view={view} mine={US.team} onTeam={() => {}} />);
+    expect(html.match(/<button [^>]*class="team team-link"/g)).toHaveLength(2);
+    expect(read(html)).toContain("|Cleveland Foundry|2-1|");
+  });
 });
 
 describe("the next game", () => {
@@ -45,20 +52,17 @@ describe("the next game", () => {
     expect(text).toMatch(/Baltimore Phantoms.*\|at\|.*Cleveland Foundry/);
   });
   it("tells the top seed's first round off from a season that has no game left", () => {
-    const now = hub(at(1, "PLAYOFFS", 2027, 1), { lastGame: row("REGULAR", 18, { score: [20, 10] }) });
+    const now = hub(at(1, "PLAYOFFS", 2027, 1), { lastGame: row("REGULAR", 18, { score: [20, 10] }), playoffs: "FIRST_ROUND_OFF" });
     const top = standings({ us: [13, 4], usRank: 1, them: [8, 9], themRank: 2 });
-    const third = standings({ us: [7, 10], usRank: 3, them: [12, 5], themRank: 1 });
-    const say = (table: typeof top | null) => page({ hub: now, schedule: schedule([]), standings: table });
-    expect(say(top)).toContain("You have the first round of the playoffs off. Your opponent comes out of it.");
-    expect(nextGameTitle(now, top)).toBe("First round off");
-    expect(say(third)).toContain("No game is left on your schedule.");
-    expect(nextGameTitle(now, third)).toBe("None left this season");
-    expect(say(null)).not.toMatch(/No game is left|first round/);
-    expect(nextGameTitle(now, null)).toBe("");
+    const say = (h: typeof now) => page({ hub: h, schedule: schedule([]), standings: top });
+    expect(say(now)).toContain("You have the first round of the playoffs off. Your opponent comes out of it.");
+    expect(nextGameTitle(now)).toBe("First round off");
+    const out = { ...now, playoffs: "OUT" as const };
+    expect(say(out)).toContain("No game is left on your schedule.");
+    expect(nextGameTitle(out)).toBe("None left this season");
     const over = hub(at(5, "PLAYOFFS"), { seasonOver: true });
-    expect(page({ hub: over, schedule: schedule([]), standings: none })).toContain("The season is over.");
-    expect(nextGameTitle(over, none)).toBe("None left this season");
-    expect(nextGameTitle(over, null)).toBe("None left this season");
+    expect(say(over)).toContain("The season is over.");
+    expect(nextGameTitle(over)).toBe("None left this season");
   });
   it("says \"vs\" on neutral ground, with how both stand", () => {
     const text = page({ hub: hub(at(4, "PLAYOFFS"), { nextGame: row("CHAMPIONSHIP", 5, { home: false }) }), schedule: schedule([]), standings: standings({ us: [12, 5], usRank: 1, them: [11, 6], themRank: 2 }) });
