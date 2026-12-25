@@ -4,8 +4,8 @@
 - **Proposed by:** Orchestrator, for `apps/game` (`ui-layout`), `assets/scenes` and `packages/host`.
   Thread "Plan the visual game design".
 - **Status:** ratified by the owner on 2026-12-25 18:42Z, by card: "Yes, merge and build the Office", on the
-  plan below. They had picked all six places and their looks before that (§1). Step 1 is built (Build record);
-  each later step that edits contracts still needs their typed yes.
+  plan below. They had picked all six places and their looks before that (§1). Step 1 is built, and the
+  team's color with it (Build record); each later step that edits contracts still needs their typed yes.
 - **Plan (plain words, as put to the owner):** https://claude.ai/artifact/8ArqribrqBTNva1hhicib7
 - **Walk-through of all six places, private to the owner:** https://claude.ai/artifact/C8YACfpYUjcF9keSqejW4K
 
@@ -25,6 +25,7 @@
 | After the last week, a division winner without a game is one of the two top seeds, and every other team without one is out | `host/test/host.test.ts`, all 32 teams of one league | COMPUTED |
 | The championship is on neutral ground | `franchise/src/playoffs/bracket.ts`, `neutralSite` | COMPUTED (read) |
 | How long a room may take to open, the camera's speeds, the sizes of the films | picked by eye | CHOSEN, provenance NONE |
+| The limits that tell the old paint from everything around it (D10) | read off the tints in the Office's own pictures, then tried by eye: all 32 teams' colors on the room, the practice and the game day; every other picture and five to ten moments of every film in one to three colors | CHOSEN, by eye |
 
 ## 1. The owner's rulings
 
@@ -88,6 +89,20 @@ when the first ones are made (`assets/style/PORTRAIT_SYSTEM_v0.md`).
 Coaches' Room, until he retires. That needs the Building (step 4), so for now an assistant starts in the
 Office too, with every job marked as still the staff's.
 
+**D10. The team's color is put in by code.** The pictures were made once. In them, whatever carries the home
+team's color has one telling old paint: in the Office green steel, a green wall and a blue goal-post pad
+around the field, green practice shirts, and dark blue on the home team and its crowd on game day. Before a
+picture or a film frame is shown, one pass on the graphics card finds that paint by its tint, inside outlines
+where something else comes close to it, and puts the team's primary color there in the light that fell on the
+old one. So chips, folds and shadows stay, and one set of pictures serves all 32 teams. What to look for is
+listed beside each picture's file name (`scenes/office.ts`).
+
+- In the game, the room wears your team's color. In the new-franchise steps it wears the picked team's.
+  Behind the start screen it wears that of the franchise you can continue.
+- With no franchise yet, or a team that has no color, the pictures show as they came.
+- The television wears its own game's color: the home team's, whoever that is. A practice is your own team's.
+- The visitors stay in white. Helmets, pants and trim stay as they were made: only the primary color is used.
+
 ## 4. Contracts edits
 
 None in step 1. The host used to stop on the last Sunday of the regular season, before the playoff field was
@@ -114,8 +129,10 @@ None that change a number: this ADR changes no simulation.
 
 - The game viewer and the news page keep their own screens until the Stadium and the City. Unruled.
 - The desktop package (ADR-098 S5) must carry the pictures inside it. Unruled.
-- The home team's colors in the rooms: the Office shows none. The recolor by code (tested on three teams)
-  comes with the first room that needs it, step 3. Unruled.
+- A team's logo on things in the rooms (a wall, the middle of the field): only the whiteboard, the page on the
+  desk and the television carry logos so far. Unruled.
+- The other five places need their own list of old paints (D10). An earlier trial on their pictures, with
+  outlines, is in the project folder (`design/visual/places/all-teams/`).
 
 ## Inertness proof
 
@@ -143,6 +160,12 @@ is set with the last regular week instead of with the first playoff week.
   the playoffs as a wild card, a top seed, out, knocked out and champion, night and rain, by mouse, keyboard
   and finger, with the pictures, without them and with them switched off. No page errors.
 - **Limits of step 1, named:** the league has no kickoff times and no weather, so Night and Rain are switches
-  of your own. The practice shirts are green whatever the team wears, and the game outside the window is
-  always the same two teams. Writing on the things in the room does not follow Text size; the window each one
-  opens does. How fast the room runs on a real graphics card has not been measured.
+  of your own. The visitors outside the window are always the same team in white. Writing on the things in the
+  room does not follow Text size; the window each one opens does. How fast the room runs on a real graphics
+  card has not been measured.
+- **The team's color** (D10; `scenes/paint.ts`, `shell/roomColor.ts`): `Painter` draws every picture and
+  film frame into the texture that is shown, with up to four old paints a picture. A picked team's color fades
+  in; a franchise that opens again is painted before the room is seen. Tests: `game/test/paint.test.ts`, whose
+  color shows where, the paints' limits, and pictures made again without losing or leaking one. Driven in
+  Chromium on a built copy as eleven teams, computer and phone: the picker, home and away, night and rain, the
+  playoffs, the season's end, the game opened again, and a change of team. No page errors.

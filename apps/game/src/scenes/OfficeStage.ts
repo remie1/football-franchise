@@ -9,6 +9,7 @@ import { airNotes, boardNotes, seasonCells, type AirNotes } from "./notes.js";
 import { lookOf, office, onTv, type Outside, type Spot } from "./office.js";
 import { stopFilm } from "./plates.js";
 import { markUrl } from "./marks.js";
+import { dress } from "./paint.js";
 import { AIR_SIZE, BOARD_SIZE, CANVAS_FONTS, PAGE_SIZE, drawAir, drawBoard, drawSeason, type Draw } from "./writing.js";
 
 /** The host's views that the room's things show. */
@@ -87,6 +88,11 @@ export class OfficeStage {
     void this.scene.set(this.look());
   }
 
+  /** Paint the room in a team's color; none: as the pictures came. The television wears its own game's. */
+  wear(color: string | undefined): void {
+    void this.scene.wear(color);
+  }
+
   /** Go up to a thing, or step back to the whole room. `side`: how far off the middle it ends up, to make room for a sheet of paper; `clear`: the part of the height it leaves free on a narrow screen. */
   goTo(spot: Spot | null, { side = 0, clear = null }: { side?: number; clear?: Shot["clear"] } = {}): void {
     if (spot === null) { this.scene.push(null); return; }
@@ -156,8 +162,9 @@ export class OfficeStage {
   private show(): void {
     if (this.onAir === null) return;
     const { notes, still, film } = this.onAir;
-    drawAir(this.air, notes, (t) => this.drawn.get(t.mark ?? ""), film !== undefined && film.readyState >= 2 ? film : still, this.tape);
-    this.scene.put("television", this.air.canvas);
+    const picture = film !== undefined && film.readyState >= 2 ? film : still;
+    drawAir(this.air, notes, (t) => this.drawn.get(t.mark ?? ""), picture !== undefined, this.tape);
+    this.scene.put("television", this.air.canvas, picture && { picture, wear: dress(onTv(notes.film).paints, notes.color) });
   }
   private readonly roll = (dt: number): void => {
     if (this.still || this.onAir === null) return;

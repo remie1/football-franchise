@@ -10,6 +10,8 @@
  * puts whatever canvas it is handed on the television, the desk calendar and the whiteboard, and tells the
  * page where any point of the picture is on the screen. It knows nothing of the game.
  */
+import { compile, type Program } from "./gl.js";
+import { Painter, dress, type Dress, type Paint } from "./paint.js";
 import { DUST_FRAGMENT, DUST_VERTEX, ROOM_FRAGMENT, ROOM_VERTEX } from "./shaders.js";
 import { Fader, View, fetchFile, openFilm, type Plate, type Projector } from "./plates.js";
 
@@ -40,9 +42,9 @@ export interface Room<Light extends string = string, Sight extends string = stri
   start: Point;
   lean: number;
   maps: string;
-  lights: Record<Light, { room: string; things: string }>;
+  lights: Record<Light, { room: string; things: string; paints?: readonly Paint[] }>;
   things: { box: Box; each: readonly Thing[] };
-  outside: { near: number; box: Box; views: Record<Sight, { still: string; film?: string }> };
+  outside: { near: number; box: Box; views: Record<Sight, { still: string; film?: string; paints?: readonly Paint[] }> };
   window: Quad;
   surfaces: Record<Surface, Quad>;
   /** Where dust drifts in the light; what the lamp and the television light up (middle, reach, strength). */
@@ -122,30 +124,6 @@ export function homography(from: Quad, to: Quad): Matrix {
   return [[h[0]!, h[1]!, h[2]!], [h[3]!, h[4]!, h[5]!], [h[6]!, h[7]!, 1]];
 }
 
-interface Program {
-  program: WebGLProgram;
-  at: Record<string, WebGLUniformLocation | null>;
-}
-function compile(gl: WebGL2RenderingContext, vertex: string, fragment: string): Program {
-  const program = gl.createProgram()!;
-  for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
-    const shader = gl.createShader(type)!;
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) ?? "a shader did not compile");
-    gl.attachShader(program, shader);
-    gl.deleteShader(shader);
-  }
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? "a program did not link");
-  const at: Program["at"] = {};
-  for (let i = 0; i < gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS); i++) {
-    const name = gl.getActiveUniform(program, i)!.name;
-    at[name.replace("[0]", "")] = gl.getUniformLocation(program, name);
-  }
-  return { program, at };
-}
-
 interface RoomPlate extends Plate {
   room: WebGLTexture;
   things: WebGLTexture;
@@ -185,6 +163,9 @@ export class LivingScene implements Projector {
   private readonly corners: WebGLVertexArrayObject;
   private readonly blank: WebGLTexture;
   private readonly pages: Record<Surface, WebGLTexture>;
+  private readonly painter: Painter;
+  /** The team color the paint in the pictures is turned into; none: as the pictures came. */
+  private color: string | undefined;
   private readonly sharp: EXT_texture_filter_anisotropic | null;
   private readonly got = new Map<string, Promise<Blob>>();
   private loaded: Loaded | null = null;
@@ -233,6 +214,7 @@ export class LivingScene implements Projector {
     this.dust = compile(gl, DUST_VERTEX, DUST_FRAGMENT);
     this.corners = gl.createVertexArray()!;
     this.sharp = gl.getExtension("EXT_texture_filter_anisotropic");
+    this.painter = new Painter(gl, this.corners);
     this.blank = this.dot(0);
     this.pages = { television: this.dot(0), calendar: this.dot(255), whiteboard: this.dot(255) };
   }
@@ -276,12 +258,23 @@ export class LivingScene implements Projector {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   }
-  /** Put a picture in a texture. */
-  fill(texture: WebGLTexture, src: TexImageSource): WebGLTexture {
+  /** Put a picture in a texture, in the team's color if it is to wear it. */
+  fill(texture: WebGLTexture, src: TexImageSource, wear?: Dress): WebGLTexture {
+    const { gl } = this;
+    if (wear === undefined) {
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    } else {
+      // A film's own size is not the size it is shown at.
+      const [wide, high] = "videoWidth" in src ? [src.videoWidth, src.videoHeight] : [(src as ImageBitmap).width, (src as ImageBitmap).height];
+      this.painter.paint(texture, src, wide, high, wear);
+    }
+    return this.smooth(texture);
+  }
+  private smooth(texture: WebGLTexture): WebGLTexture {
     const { gl } = this;
     gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src);
     gl.generateMipmap(gl.TEXTURE_2D);
     this.shape(gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR);
     return texture;
@@ -295,10 +288,17 @@ export class LivingScene implements Projector {
     this.shape(gl.LINEAR, gl.LINEAR);
     return texture;
   }
-  /** Show a canvas on something flat in the room. On the calendar and the whiteboard, white is what is bare. */
-  put(surface: Surface, canvas: HTMLCanvasElement): void {
+  /**
+   * Show a canvas on something flat in the room. On the calendar and the whiteboard, white is what is bare.
+   * With `under`, that picture goes beneath the canvas and shows where the canvas is clear.
+   */
+  put(surface: Surface, canvas: HTMLCanvasElement, under?: { picture: TexImageSource; wear?: Dress | undefined }): void {
     if (this.gone) return;
-    this.fill(this.pages[surface], canvas);
+    if (under === undefined) this.fill(this.pages[surface], canvas);
+    else {
+      this.painter.paint(this.pages[surface], under.picture, canvas.width, canvas.height, under.wear, canvas);
+      this.smooth(this.pages[surface]);
+    }
     if (this.sharp !== null) this.gl.texParameteri(this.gl.TEXTURE_2D, this.sharp.TEXTURE_MAX_ANISOTROPY_EXT, 8);
   }
 
@@ -307,17 +307,23 @@ export class LivingScene implements Projector {
   /** Fetch a room and show it. `heard` follows the loading, in bytes. */
   async load(room: Room, look: Look, heard?: (bytes: number) => void): Promise<void> {
     const { gl } = this;
+    const used = new Set<string | undefined>();   // the colors that pictures were made in while this waited
+    const worn = (paints: readonly Paint[] | undefined): Dress | undefined => {
+      used.add(this.color);
+      return dress(paints, this.color);
+    };
     const lights = new Fader<string, RoomPlate>(async (key) => {
       const l = room.lights[key]!;
       const [wall, things] = await Promise.all([this.plate(l.room, heard), this.picture(l.things, heard, "premultiply")]);
-      const made = { room: this.fill(gl.createTexture()!, wall), things: this.fill(gl.createTexture()!, things), wide: wall.width };
+      const made = { room: this.fill(gl.createTexture()!, wall, worn(l.paints)), things: this.fill(gl.createTexture()!, things), wide: wall.width };
       wall.close();
       things.close();
       return { ...made, free: () => { gl.deleteTexture(made.room); gl.deleteTexture(made.things); } };
     }, this.touch);
     const views = new Fader<string, View>(async (key) => {
       const v = room.outside.views[key]!;
-      return new View(this, await this.picture(v.still, heard), this.still ? undefined : v.film);
+      const still = await this.picture(v.still, heard);
+      return new View(this, still, this.still ? undefined : v.film, worn(v.paints));
     }, this.touch);
     const drop = (): void => { lights.free(); views.free(); };
     const [maps] = await Promise.all([this.picture(room.maps, heard), lights.show(look.light, true), views.show(look.view, true)])
@@ -326,7 +332,21 @@ export class LivingScene implements Projector {
     this.loaded = this.measure(room, lights, views, maps);
     this.pan = this.touch ? [room.start[0], room.start[1]] : [this.want[0], this.want[1]];
     if (this.touch) this.want = [this.pan[0], this.pan[1]];
+    // The color changed on the way: the room opens in the new one.
+    if ([...used].some((c) => c !== this.color)) await this.renew(true);
     void this.set(look, true);
+  }
+
+  /** Turn the team's paint to another color; the pictures are made again and fade across. */
+  async wear(color: string | undefined, cut = false): Promise<void> {
+    if (color === this.color) return;
+    this.color = color;
+    await this.renew(cut || this.still);
+  }
+  private async renew(cut: boolean): Promise<void> {
+    if (this.loaded === null) return;
+    // A picture that can't be made again leaves the old one up.
+    await Promise.all([this.loaded.lights.renew(cut), this.loaded.views.renew(cut)]).catch((why: unknown) => console.warn("The room keeps its old color.", why));
   }
 
   /** Change the hour, the weather or what is outside; the pictures fade across. */
@@ -619,6 +639,7 @@ export class LivingScene implements Projector {
     }
     for (const t of [this.blank, ...Object.values(this.pages)]) gl.deleteTexture(t);
     for (const p of [this.program, this.dust]) gl.deleteProgram(p.program);
+    this.painter.free();
     this.loaded = null;
     // The canvas is thrown away with the scene, and a browser allows only so many contexts at once.
     gl.getExtension("WEBGL_lose_context")?.loseContext();
