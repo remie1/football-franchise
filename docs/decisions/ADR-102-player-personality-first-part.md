@@ -783,8 +783,9 @@ made with step 1.
 
 - The draft check (ADR-086 D7's own count) with `--personality`, which step 6 left until the public draft board
   and round 1's refit on it (ADR-086 §18, PR #164) changed the board the character reads mark: seeds
-  `draft-check`, `fit-x` and `fit-y`, 20 seasons each, on PR #164's head (`7ad1a052`), against the same seeds
-  with the switch off in that PR's own report (`reports/draft-check.md`). The three ran at once on four cores in
+  `draft-check`, `fit-x` and `fit-y`, 20 seasons each, on PR #164's head (`7ad1a052`, merged unchanged as main
+  `a9f11234` the same night), against the same seeds with the switch off in that PR's own report
+  (`reports/draft-check.md`). The three ran at once on four cores in
   76 to 78 minutes, inside one background task.
 - **D7 holds with the reads on, MEASURED:** no round-1 share or starter rate moved 2 points and 2.5 standard
   errors (§11's mark). Round 1's groups moved 0.6 points or less (edge rushers +0.6, linebackers -0.6), starter
