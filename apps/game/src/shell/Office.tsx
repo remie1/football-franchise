@@ -239,7 +239,7 @@ function Sheet({ stage, spot, title, sub, wide = false, body, onClose }: { stage
   return (
     <section ref={box} className={`paper ${left ? "left" : ""} ${wide ? "wide" : ""}`} role="dialog" aria-labelledby="paper-title" tabIndex={-1}>
       <h1 id="paper-title">{title}</h1>
-      {sub !== undefined && <p className="sub">{sub}</p>}
+      {sub && <p className="sub">{sub}</p>}
       {body}
       <button className="back" onClick={onClose}>Back to the office</button>
     </section>

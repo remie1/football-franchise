@@ -163,5 +163,7 @@ export function NextGame({ hub, schedule, standings }: { hub: HubView; schedule:
 }
 export function nextGameTitle(hub: HubView, standings: StandingsView | null): string {
   const next = hub.nextGame;
-  return next === undefined ? (firstRoundOff(hub, standings) ? "First round off" : "None for now") : `${roundWord(next)}, ${isNeutral(next) ? "on neutral ground" : next.home ? "at home" : "on the road"}`;
+  if (next !== undefined) return `${roundWord(next)}, ${isNeutral(next) ? "on neutral ground" : next.home ? "at home" : "on the road"}`;
+  if (firstRoundOff(hub, standings)) return "First round off";
+  return untold(hub, standings) ? "" : "None left this season";
 }

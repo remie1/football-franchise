@@ -52,9 +52,13 @@ describe("the next game", () => {
     expect(say(top)).toContain("You have the first round of the playoffs off. Your opponent comes out of it.");
     expect(nextGameTitle(now, top)).toBe("First round off");
     expect(say(third)).toContain("No game is left on your schedule.");
-    expect(nextGameTitle(now, third)).toBe("None for now");
+    expect(nextGameTitle(now, third)).toBe("None left this season");
     expect(say(null)).not.toMatch(/No game is left|first round/);
-    expect(page({ hub: hub(at(5, "PLAYOFFS"), { seasonOver: true }), schedule: schedule([]), standings: none })).toContain("The season is over.");
+    expect(nextGameTitle(now, null)).toBe("");
+    const over = hub(at(5, "PLAYOFFS"), { seasonOver: true });
+    expect(page({ hub: over, schedule: schedule([]), standings: none })).toContain("The season is over.");
+    expect(nextGameTitle(over, none)).toBe("None left this season");
+    expect(nextGameTitle(over, null)).toBe("None left this season");
   });
   it("says \"vs\" on neutral ground, with how both stand", () => {
     const text = page({ hub: hub(at(4, "PLAYOFFS"), { nextGame: row("CHAMPIONSHIP", 5, { home: false }) }), schedule: schedule([]), standings: standings({ us: [12, 5], usRank: 1, them: [11, 6], themRank: 2 }) });
