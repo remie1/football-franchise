@@ -232,12 +232,13 @@ export const CAMP_STANCE = {
   extend: { stretch: 0.06, most: 0.35 },
   /**
    * Shopping him instead of waiting (with the trade market on and its window open), each week he is not extended: a
-   * log-odds `base` + `selling` on a selling team + `rebuild` on a rebuilding one − `importance` × his leverage +
-   * `weeks` × the weeks the stance has stood. A team that shops him keeps shopping him, for less, since every GM knows
-   * (`TRADE_REQUEST.publicDiscount`). CHOSEN for about one stance in ten or so, more on a team that sells: §16
-   * marks 0 to 2 a camp ending in a trade (ESPN's two trackers name one each, REPORTED).
+   * log-odds `base` + `selling` on a team selling this season (never in camp, whose stance is last season's) +
+   * `rebuild` on a rebuilding one − `importance` × his leverage + `weeks` × the weeks the stance has stood. A team that
+   * shops him keeps shopping him, for less, since every GM knows (`TRADE_REQUEST.publicDiscount`). CHOSEN for a fifth
+   * to a quarter of camp's stances, more on a rebuilding team: §16 marks 0 to 2 a camp ending in a trade (ESPN's two
+   * trackers name one each, REPORTED).
    */
-  shop: { base: -3.2, selling: 1.5, rebuild: 1, importance: 1, weeks: 0.15 },
+  shop: { base: -3.4, selling: 1.5, rebuild: 1, importance: 1, weeks: 0.15 },
   /** A stance settled by a deal lifts his mood `settled` points; one he lost sours it `lost` points, and his loyalty bond falls (`WEEKLY_MOOD.loyalty`'s fade). */
   mood: { settled: 15, lost: 15 },
 } as const;

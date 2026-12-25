@@ -175,6 +175,13 @@ describe("each week's end of the season", () => {
       expect(answersOf(day(structuredClone(shopped), week(9), seed, true))).toEqual(["SHOP"]);
       expect(answersOf(day(structuredClone(shopped), week(10), seed, true))).toEqual(["WAIT"]); // past the deadline, week 10's day 2
     }
+    // A team selling this season shops him more.
+    const shops = (team: Partial<Team>) => {
+      const people = away(3);
+      const sided = { ...people, teams: people.teams.map((t) => (t.id === TA.id ? { ...t, ...team } : t)) };
+      return SEEDS.filter((seed) => answersOf(day(structuredClone(sided), week(4), seed, true))[0] === "SHOP").length;
+    };
+    expect(shops({ stance: "SELL" })).toBeGreaterThan(shops({}));
   });
 
   it("a trade ends it that day, his mood untouched, with the pay he gave up", () => {

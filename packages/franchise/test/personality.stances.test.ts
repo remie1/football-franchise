@@ -21,7 +21,7 @@
 import { describe, expect, it } from "vitest";
 import {
   compareStamps, playerId,
-  type CalendarStamp, type FranchiseEvent, type FranchiseEventEnvelope, type PlayerContract, type PlayerState, type Position,
+  type CalendarStamp, type FranchiseEvent, type FranchiseEventEnvelope, type PlayerContract, type PlayerState, type Position, type Team,
 } from "@ff/contracts";
 import {
   CAMP_STANCE, PERSONALITY_STEP_PREFIX, PLAYER_STEP_PREFIX, bonusBackShare, campFinePerDay, campStanceChance, campStanceWeek, campWeeks,
@@ -275,16 +275,21 @@ describe("each week's end of camp and the preseason", () => {
     expect(wentOn).toBeGreaterThan(0);
   });
 
-  it("with the trade market on, his team may shop him instead of waiting, and once it does it goes on shopping him; without the market it waits", () => {
-    const selling = (extra: Partial<StanceMemory> = {}): LeaguePeople => {
+  it("with the trade market on, his team may shop him instead of waiting, a rebuilding team more; once it does it goes on shopping him; without the market it waits", () => {
+    const rebuilding = (extra: Partial<StanceMemory> = {}, team: Partial<Team> = { direction: "REBUILD" }): LeaguePeople => {
       const people = camp([], withStances({ star: stance({ stance: "HOLDOUT", weeks: 1, leverage: 0.5, ...extra }) }));
-      return { ...people, teams: people.teams.map((t) => (t.id === TA.id ? { ...t, stance: "SELL" as const, direction: "REBUILD" as const } : t)) };
+      return { ...people, teams: people.teams.map((t) => (t.id === TA.id ? { ...t, ...team } : t)) };
     };
     const answerOf = (r: ReturnType<typeof day>) => of(r!.events, "STANCE_ANSWERED").map((e) => e.payload.answer);
     const seeds = Array.from({ length: 60 }, (_, i) => `shop-${i}`);
-    const shopped = seeds.map((seed) => ({ seed, r: day(selling(), CAMP_WEEK_1, seed, true)! })).filter(({ r }) => answerOf(r)[0] === "SHOP");
+    const shops = (team?: Partial<Team>) => seeds.map((seed) => ({ seed, r: day(rebuilding({}, team), CAMP_WEEK_1, seed, true)! })).filter(({ r }) => answerOf(r)[0] === "SHOP");
+    const shopped = shops();
     expect(shopped.length).toBeGreaterThan(0);
     expect(shopped.length).toBeLessThan(seeds.length);
+    // A team's buy, hold or sell is last season's in camp, so it moves nothing there: only a rebuild does.
+    const held = shops({});
+    expect(held.length).toBeLessThan(shopped.length);
+    expect(shops({ stance: "SELL" }).map((x) => x.seed)).toEqual(held.map((x) => x.seed));
     for (const { r } of shopped) {
       expect(of(r.events, "STANCE_ANSWERED")[0]!.payload).toMatchObject({ team: TA.id, stance: "HOLDOUT", authority: "GM", decidedBy: "NPC" });
       const s = r.people.playerMemory!.personality!.stances?.star;
@@ -292,11 +297,11 @@ describe("each week's end of camp and the preseason", () => {
     }
     // Shopping stands; the same weeks with no trade market, his team only waits.
     for (const seed of seeds) {
-      expect(answerOf(day(selling({ answer: "SHOP" }), CAMP_WEEK_1, seed, true))).toEqual(["SHOP"]);
-      expect(answerOf(day(selling(), CAMP_WEEK_1, seed))).toEqual(["WAIT"]);
+      expect(answerOf(day(rebuilding({ answer: "SHOP" }), CAMP_WEEK_1, seed, true))).toEqual(["SHOP"]);
+      expect(answerOf(day(rebuilding(), CAMP_WEEK_1, seed))).toEqual(["WAIT"]);
     }
     // A team already shopping him because he asked out (§5) shops him over his stance too.
-    const asked = selling();
+    const asked = rebuilding();
     asked.playerMemory!.personality!.requests = { star: { team: String(TA.id), stance: "TRADE_REQUEST", cause: "money", public: false, since: REPORTING, weeks: 1, fines: 0, answer: "SHOP" } };
     for (const seed of seeds.slice(0, 10)) expect(answerOf(day(structuredClone(asked), CAMP_WEEK_1, seed, true))).toEqual(["SHOP"]);
   });

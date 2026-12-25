@@ -415,7 +415,8 @@ function stanceDay(people: LeaguePeople, ctx: DayStepContext, market: boolean): 
       const team = teams.get(s.team)!;
       const asked = request !== undefined && request.team === s.team && request.answer === "SHOP";
       if (!asked && draw(`shop/${season}/${day.phase}/${day.week}/${id}`) >= stanceShopChance({
-        selling: team.stance === "SELL", rebuilding: team.direction === "REBUILD", importance: s.leverage ?? 1, weeks: s.weeks,
+        // A team's buy, hold or sell is read after each week's games, so camp's is last season's: there only a rebuild tells.
+        selling: played > 0 && team.stance === "SELL", rebuilding: team.direction === "REBUILD", importance: s.leverage ?? 1, weeks: s.weeks,
       })) return "WAIT";
       s.answer = "SHOP";
     }
