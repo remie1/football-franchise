@@ -233,3 +233,69 @@ export const CAMP_STANCE = {
   /** A stance settled by a deal lifts his mood `settled` points; one he lost sours it `lost` points, and his loyalty bond falls (`WEEKLY_MOOD.loyalty`'s fade). */
   mood: { settled: 15, lost: 15 },
 } as const;
+
+/**
+ * ADR-105 §5 (build step 3): trade requests, with `personalitySteps({ requests: true })`. Every number is CHOSEN
+ * (provenance NONE) to land §16's marks on the stand-in league's walk (3 to 10 a season league-wide, most on
+ * losing teams, a third or fewer ending in a trade that season; ADR-105 §19, step 3).
+ */
+export const TRADE_REQUEST = {
+  /**
+   * Who may ask: a man whose mood has sat below `line` for `weeks` straight weekly readings. His grievance by
+   * need is kept each week he is read: each need's negative part of his week (−score, cut by the winning damper
+   * as the mood's is, × his weight on it), added to `keep` × last week's, so a grievance that has stopped fades.
+   */
+  line: -30,
+  weeks: 3,
+  keep: 0.75,
+  /**
+   * The needs a team could change (§5), and when each counts: playing time, his role, a clash with his coach's
+   * style, a successor drafted at his position, a head coach he followed gone (loyalty, while its fade runs),
+   * a veteran's (`veteranAge` or older) championship window on a team that turned to selling or rebuilding,
+   * and money with a camp stance ("pay me or trade me"). His cause is the largest of them.
+   */
+  causes: ["playingTime", "roleClarity", "coachingStyle", "positionalCompetition", "loyalty", "championshipWindow", "money"] as const,
+  veteranAge: 29,
+  /**
+   * Asking, a log-odds sum: `base` + `grievance` × his grievance on the cause × (`floor` + (1 − `floor`) × his
+   * leverage) + `mood` × his unhappiness (−mood / 100) + `volatility` × (volatility − 50) / 50 − `bond` × his
+   * loyalty bond (as the camp stance reads it). His leverage is his place in his position's talent, × `bench`
+   * off its starting lineup (the camp stance's), so a buried star asks more than a buried backup.
+   */
+  take: { base: -10.7, grievance: 1.5, floor: 0.15, bench: 0.5, mood: 2, volatility: 0.6, bond: 1.5 },
+  /**
+   * A request starts private and goes public with his volatility: each week's end it stands unsettled, a
+   * log-odds `base` + `volatility` × (volatility − 50) / 50; and surely once it has stood `afterWeeks` weeks with
+   * no deal (the press finds out).
+   */
+  public: { base: -2.5, volatility: 1.5, afterWeeks: 6 },
+  /**
+   * His team's answer (GM), on the day he asks and each week's end while it stands with the trade window open:
+   * a cause that can move (`talkable`) gets one talk first (the head coach's); then shop him or refuse, shopping
+   * a log-odds `base` + `selling` on a selling team + `rebuild` on a rebuilding one − `importance` × his
+   * leverage + `weeks` × the weeks it has stood + `public` once it is public. A team that shops him keeps
+   * shopping him.
+   */
+  talkable: ["playingTime", "roleClarity"] as const,
+  answer: { base: -1, selling: 1.5, rebuild: 1, importance: 2.5, weeks: 0.2, public: 1 },
+  /**
+   * The talk works by the head coach's `motivation` and `culture` (each 1 to 99), a log-odds `base` +
+   * `motivation` × (motivation − 50) / 50 + `culture` × (culture − 50) / 50 − `volatility` × (volatility − 50) / 50.
+   * One that works settles the cause: a man asking for playing time is promised it (`promise` points on the
+   * head coach's view of him in the depth chart, until the season's end or he leaves), a man unsure of his role
+   * gets a clear one (his role churn cleared); either way he withdraws, his mood lifted `lift` points.
+   */
+  talk: { base: -0.5, motivation: 1, culture: 0.75, volatility: 0.5, promise: 3, lift: 10 },
+  /** Refused, he stays: his mood slides `slide` points a week (× his volatility's scale) while the request stands. */
+  refused: { slide: 2 },
+  /** He withdraws once his mood is back above `line` + `margin`. */
+  withdraw: { margin: 10 },
+  /** Q12 a: a public request lowers his price: his team's keep value of him less this share of itself. */
+  publicDiscount: 0.25,
+  /**
+   * A team shopping a man who asked out calls more: this much on its weight when the market draws a trade day's
+   * callers (`CALLER_WEIGHT`: 2 a selling or buying team, 1 a holding one), so the league's calls stay the real
+   * timing's and his team makes more of them; and when it calls, it shops him first.
+   */
+  callerWeight: 4,
+} as const;

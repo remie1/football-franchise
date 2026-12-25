@@ -53,6 +53,8 @@ import { seasonsAheadFor, type TradeValueContext } from "./valueOf.js";
 import { tradeableDrafts } from "./window.js";
 import { classReads, landingReads, type ClassStrength, type MakeClass } from "./reads.js";
 import { bookOf, callWeight, patienceOf, type UserSeat } from "./book.js";
+import { onTheBlock } from "../personality/requests.js";
+import { TRADE_REQUEST } from "../personality/rates.js";
 
 export interface TradeStepsConfig {
   rate: Rate;
@@ -326,8 +328,13 @@ export function valueTo(side: Side, p: PlayerState, c: Ctx, own: boolean): numbe
   const backup = better >= Math.max(1, STARTERS[p.bio.position]);
   const seasons = seasonsAheadFor(team, p, c.value, backup, { style: side.style, own });
   const habits = side.habits;
+  // ADR-105 §5: a man his team shops because he asked out: its ties to him fall away, and once his request is
+  // public he goes for less (Q12 a).
+  const block = own ? onTheBlock(c.people.playerMemory?.personality, String(p.bio.id), String(team)) : undefined;
   let bias: number;
-  if (own) {
+  if (block) {
+    bias = 1;
+  } else if (own) {
     const came = arrivedIn(p, team, c.people.contracts ?? []);
     const job = seasonsInJob(side.gm, season);
     const hired = job === undefined ? undefined : season - job;
@@ -358,7 +365,15 @@ export function valueTo(side: Side, p: PlayerState, c: Ctx, own: boolean): numbe
     franchiseQb: c.franchiseQbs.has(String(p.bio.id)),
     bias,
   });
-  return toPickUnits(dollars, c.cap);
+  const units = toPickUnits(dollars, c.cap);
+  return block?.public ? units - Math.abs(units) * TRADE_REQUEST.publicDiscount : units;
+}
+
+/** ADR-105 §5: the men on a team's roster it shops because they asked out (its answer to their requests), by id. */
+function blockOf(team: Team, c: Ctx): string[] {
+  const memory = c.people.playerMemory?.personality;
+  if (memory?.requests === undefined) return [];
+  return team.roster.map(String).filter((id) => onTheBlock(memory, id, String(team.id)) !== undefined).sort();
 }
 
 /**
@@ -986,7 +1001,9 @@ export function sidesHold(pieces: readonly TradePiece[], c: Ctx, skip?: TeamId):
 /** One call: find the man, weigh him on both sides, talk, check, examine, and trade. */
 function call(caller: Team, c: Ctx, rng: Rng, n: number, events: FranchiseEvent[]): void {
   const stance = caller.stance ?? "HOLD";
-  const direction: TradeDirection = stance === "SELL" ? "SHOPPING_PLAYER" : stance === "BUY" ? "BUYING_PLAYER"
+  // ADR-105 §5: a team shopping a man who asked out calls to shop him.
+  const block = blockOf(caller, c);
+  const direction: TradeDirection = block.length > 0 || stance === "SELL" ? "SHOPPING_PLAYER" : stance === "BUY" ? "BUYING_PLAYER"
     : rng.next() < 0.5 ? "SHOPPING_PLAYER" : "BUYING_PLAYER";
   const others = c.people.teams.filter((t) => t.id !== caller.id);
   // Step 6a: with the user at the GM's desk, the user's team's place in the order shifts with how this
@@ -1021,9 +1038,15 @@ function call(caller: Team, c: Ctx, rng: Rng, n: number, events: FranchiseEvent[
   let pickd: { holder: Team; buyer: Team; player: PlayerState } | undefined;
   if (direction === "SHOPPING_PLAYER") {
     const side = c.sideOf(caller);
-    const men = sample(tradeable(caller), SHOP.men)
-      .map((m) => ({ m, edge: valueTo(side, m, c, false) - valueTo(side, m, c, true) }))
-      .sort((a, b) => b.edge - a.edge);
+    // ADR-105 §5: a man his team shops because he asked out is always among the men it shops, and first.
+    const pool = tradeable(caller);
+    const asked = pool.filter((m) => block.includes(String(m.bio.id)));
+    const men = [
+      ...asked.map((m) => ({ m, edge: Infinity })),
+      ...sample(asked.length === 0 ? pool : pool.filter((m) => !block.includes(String(m.bio.id))), Math.max(0, SHOP.men - asked.length))
+        .map((m) => ({ m, edge: valueTo(side, m, c, false) - valueTo(side, m, c, true) }))
+        .sort((a, b) => b.edge - a.edge),
+    ];
     const partners = shuffled(others, "BUY").slice(0, SHOP.partners);
     const first = men.find(({ m }) => spares(caller, m));
     for (const { m } of first ? [first] : []) {
@@ -1214,7 +1237,9 @@ export function marketContext(
  */
 export function marketDay(c: MarketContext, rng: Rng, calls: number): FranchiseEvent[] {
   const events: FranchiseEvent[] = [];
-  const weight = (t: Team) => (c.user?.gm && t.id === c.user.team ? 0 : CALLER_WEIGHT[t.stance ?? "HOLD"]);
+  // ADR-105 §5: a team shopping a man who asked out calls more (none without trade requests).
+  const weight = (t: Team) => (c.user?.gm && t.id === c.user.team ? 0
+    : CALLER_WEIGHT[t.stance ?? "HOLD"] + (blockOf(t, c).length > 0 ? TRADE_REQUEST.callerWeight : 0));
   for (let n = 0; n < calls; n++) {
     const teams = c.people.teams;
     const total = teams.reduce((s, t) => s + weight(t), 0);

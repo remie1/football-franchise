@@ -82,6 +82,12 @@ export interface DepthWeekInput {
    * starter's does), and no practice grade. Absent: nobody.
    */
   readonly out?: ReadonlySet<string>;
+  /**
+   * ADR-105 §5: the men a head coach promised playing time after a trade request's talk (`promisedPlayingTime`),
+   * with the points his promise adds to his view of each (`look().view`), so a promised man wins a close spot.
+   * Absent: nobody.
+   */
+  readonly promised?: ReadonlyMap<string, number>;
 }
 
 /** ADR-094 §9: what a head coach's read of his hopes does to his lineup this week. */
@@ -434,7 +440,10 @@ function makeTeamWeek(
     const known = seen.get(id);
     if (known) return known;
     const p = shared.players.get(id)!;
-    const v = lookOf(p, blur(p), shared.grades[id], coachWeight, veteranPoints);
+    const base = lookOf(p, blur(p), shared.grades[id], coachWeight, veteranPoints);
+    // ADR-105 §5: a head coach's promise of playing time moves his own view of the man, not his coordinators' read.
+    const promise = input.promised?.get(id);
+    const v = promise === undefined ? base : { read: base.read, view: base.view + promise };
     seen.set(id, v);
     return v;
   };

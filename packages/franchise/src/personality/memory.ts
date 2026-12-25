@@ -67,6 +67,43 @@ export interface PersonalityMemory {
    * tender status (exclusive rights, restricted, unrestricted); his credited seasons still set his minimum pay.
    */
   accruedLost?: Record<string, number>;
+  /**
+   * ADR-105 §5 (its build step 3): present when the players ask for trades (`personalitySteps({ requests: true })`),
+   * so a save carries on under the same rule. Absent: today's.
+   */
+  tradeRequests?: true;
+  /** ADR-105 §5: each man's live trade request, by player id (absent or empty = none). */
+  requests?: Record<string, RequestMemory>;
+  /**
+   * ADR-105 §5: each man's recent grievance against his team and his readings below the line, kept each week the
+   * weekly step reads him while trade requests are on, by player id (absent = none).
+   */
+  grudges?: Record<string, GrudgeMemory>;
+  /**
+   * ADR-105 §5: a head coach's promise of playing time after a talk that worked: points on his view of the man in
+   * the depth chart, by player id, while he stays with that team, until the season's end.
+   */
+  promises?: Record<string, { team: string; points: number }>;
+}
+
+/** ADR-105 §5: one man's recent grievance against his team, which a trade request reads. */
+export interface GrudgeMemory {
+  /** The team he holds it against: a man who changes teams starts over. */
+  team: string;
+  /** His recent grievance by need: each need's negative part of his week, over `TRADE_REQUEST.keep` of last week's. */
+  by: Partial<Record<NeedId, number>>;
+  /** The weekly readings in a row his mood has sat below `TRADE_REQUEST.line` (0 once it rises above). */
+  low: number;
+  /** The reading (`low`) at which he last weighed asking, so he weighs once a reading (absent: not since `low` began). */
+  weighed?: number;
+}
+
+/** ADR-105 §5: one man's live trade request: a stance, with his team's answer so far. */
+export interface RequestMemory extends StanceMemory {
+  /** His team's standing answer once it has given one beyond a talk: it shops him, or it refused (and may shop him later). */
+  answer?: "SHOP" | "REFUSE";
+  /** His head coach has talked with him (once a request). */
+  talked?: true;
 }
 
 export function emptyPersonalityMemory(): PersonalityMemory {

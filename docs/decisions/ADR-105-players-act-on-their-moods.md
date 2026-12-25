@@ -615,3 +615,111 @@ Going on into the season (§4.1) is the second half, with B6.
   (the made-up league with and without `--personality`, the stand-in league with it); the cap check's two years
   on the stand-in league with `--personality` likewise, but for its timings; franchise's 109 test files pass.
 - **Not modeled:** a heavier grievance after a big season (§4; the season keeps no player production yet).
+
+
+**Step 3 (2026-12-25): trade requests (§5).** No contracts edit (B1's `TRADE_REQUEST` stance and B2's `SHOP`,
+`TALK` and `REFUSE` answers carry it).
+
+- **The switch**, off by default: franchise's `personality.requests`, which needs the trade market (`runSeason`
+  refuses it without `trades`: his team shops him through it), the cap check's `--trade-requests` (with
+  `--personality`; it refuses `--no-trades`) and the walk's `players.tradeRequests`. The season command plays no
+  trade market, so it has none (`runRealSeason` refuses it). The step is `personality/requests.ts`, a day step
+  after the weekly mood step (and camp's stances), so it reads the week's moods; its sizes are `TRADE_REQUEST`
+  (`personality/rates.ts`).
+- **His grievance against his team:** with the switch on, the weekly step keeps each man's recent grievance by
+  need (each need's negative part of his week, cut by the winning damper as his mood's is, × his weight on it,
+  over three quarters of last week's) and his weekly readings in a row with his mood below the line (-30), in
+  the personality memory, which a save keeps. A man who leaves his team leaves them behind; on a new team he
+  starts over.
+- **Who asks, and when** (§5's moments): each regular-season week's end while the trade window is open (weeks 1 to
+  9), and the offseason's four: the season's end, free agency's opening, the draft, camp's reporting day. A man on a
+  roster with no request standing, his mood below the line for three readings, weighs asking once for each new
+  reading, and again the day he takes a camp stance ("pay me or trade me"). With moods held still out of the season
+  (step 1's switch off, as the cap check's command line plays it) that is the season's end and not the spring's
+  three moments: a first one-season smoke, at the first sizes and weighing every man at every moment, asked about
+  190 times in its one season, three fifths of them at the offseason's moments, all with the moods of the season's
+  end. His cause is the need behind most of his grievance among those his team could change and that count for him
+  now: playing time, his role, coaching style, a successor at his position, loyalty while its fade runs after a head
+  coach he followed left, the championship window for a man 29 or older on a team that turned to selling or
+  rebuilding, and money with a camp stance. The chance is §3's log-odds sum: his grievance on the cause × (0.15 +
+  0.85 × his leverage), his unhappiness and his volatility, less his loyalty bond (camp's). His leverage is his
+  place in his position's talent, half of it off the starting lineup. A request starts private
+  (`PLAYER_STANCE_TAKEN`, `public: false`).
+- **His team's answer** (its GM, decided by the computer until the game host has the screens, §13), the day he
+  asks and each week's end while it stands with the window open:
+  - **a talk** first when the cause can move (playing time, his role), once a request: the head coach's, which
+    works by his `motivation` and `culture` and less with a volatile man (no team has an engagement director
+    yet, whose `intervention` §5 reads once that seat is filled). One that works promises playing time (3
+    points on the head coach's view of him in the depth chart, which can win him a close spot, until the season's
+    end or he leaves) or a clear role (his role churn cleared); he withdraws, his mood 10 points up, and his
+    weeks below the line start over;
+  - **shop him or refuse:** shopping more on a selling or rebuilding team, less the more it needs him, more the
+    longer the request has stood and once it is public. Shopping stands; a refusal is weighed again each week's
+    end and told only when it turns. Refused, his mood slides each week, and a leader's grievance carries into
+    the room through the room's own weekly read.
+- **On the block** (the trade market, ADR-095): a man his team shops is first among the men it shops each time it
+  calls, and his team calls to shop, whatever its stance; when the market draws a trade day's callers his team
+  weighs 4 more (2 a seller or buyer, 1 a holder), so the league's calls keep the real timing and his team makes
+  more of them; his team's ties to him (the GM's own-player bias) fall away; and once his request is public his
+  team's keep value of him falls by a quarter of itself, so he goes for less (Q12 a).
+- **Each week's end:** a private request goes public with his volatility, and surely after six weeks unsettled
+  (`PLAYER_STANCE_TAKEN` again, `public: true`); he withdraws once his mood is back above -20 (`WITHDRAWN`). The
+  fans' and media's watch list (ADR-096) hears a public request, with the cause `TRADE_REQUEST`.
+- **How it ends:** traded, withdrawn, released or retired, or at the season's end, with every promise (he may ask
+  again that day).
+- **Sizes** (CHOSEN, `TRADE_REQUEST`): the line -30, three readings, three quarters kept a week; asking `base`
+  -10.7, `grievance` 1.5, `floor` 0.15, off the lineup × 0.5, `mood` 2, `volatility` 0.6, `bond` 1.5, a veteran
+  29; public `base` -2.5, `volatility` 1.5, sure after 6 weeks; shopping `base` -1, selling 1.5, rebuilding 1,
+  `importance` 2.5, 0.2 a week, public 1; the talk `base` -0.5, `motivation` 1, `culture` 0.75, `volatility`
+  0.5, the promise 3 points, the lift 10; refused, 2 a week × (0.5 + volatility / 100); withdrawn 10 above the
+  line; public, a quarter off; the caller weight 4.
+- **Looks** at the stand-in league's walk (the cap check's, four seasons a seed; growth, injuries, the trade
+  market, the early classes, every part of personality and camp's stances on, moods held still out of the
+  season; `/tmp`, not kept). The walk starts in the file's October, so its first season is part of one; the
+  seasons counted are 2027 to 2029.
+  - **First** (seeds `s3-look-a` to `d`, asking `base` -10): about 24 requests a season and 10.1 of them public
+    (13.8, 7.8 and 8.8 in 2027 to 2029), just past the mark's top; 81% on losing teams; 2 a season
+    traded that season (8%). Over the four seasons the causes were playing time 176, the championship window 75,
+    coaching style 35, role 12, loyalty 8, a successor 5 and money 4.
+  - **The sizing:** every man the first look weighed (28,684 man-moments, 25,086 in its full seasons) with his
+    grievance, leverage, mood, volatility and bond, the chance then summed offline at other bases. At -10 the sum
+    was 22.2 a season against the 23.9 drawn; -10.5 gave 16.0, -11 11.6, and -10.7 14.1 (9.3 in the season and
+    4.3 at its end), about 6 of them public at the first look's share. -10.7 was chosen.
+  - **Second, on fresh seeds** (`s3-look2-a` to `d`, 12 seasons):
+
+    | Mark (§16) | Look | |
+    |---|---|---|
+    | 3 to 10 a season league-wide | 7.4 public a season (3 to 11; 7.5, 9.2 and 5.5 in 2027 to 2029), of 16.7 requests with the private ones | in; 11 of 12 seasons in |
+    | most on losing teams | 81% on teams with a losing record when he asked, 7% even, 12% winning | in |
+    | a third or fewer ending in a trade that season | 13 of the 89 public (15%); 18 of the 200 requests (9%) | in |
+
+    The men who asked were starters 92% of the time (40% of the men weighed), the middle of their talent places
+    0.82 and their ages 24 to 31 for the middle half. Their causes: playing time 106 (mostly starters whose
+    snaps fell short of what their standing expects, ADR-102's need), the championship window 76, coaching style
+    12, and 6 others. They asked in the season's weeks 140 times (8 to 24 a week, more from the sixth), at the
+    season's end 58 and on camp's reporting day 2; they went public in the season 51 times, at the season's
+    review 16, in free agency 21 and at camp once. Their teams talked 106 times and settled 49 (46%), shopped 105
+    and refused 94. The requests ended withdrawn 86 times (49 by a talk, 37 with his mood back), at the season's
+    end 77, traded 22 and released 4, and 11 stood at the walks' end.
+  - **Trades, the switch on against off** (seeds `s3-look2-a` and `b` played again with it off, 6 seasons
+    paired): 87.8 trades a season against 83.3 (the paired seasons' gaps -5 to +13), 55.7 with a man against
+    53.0. Camp and the preseason had 20.5 against 14.3, where men who asked at the season's end stand on the
+    block, and the spring a little fewer; the season's weeks 16.3 against 15.8. Each sits inside the trade
+    check's real ranges (ADR-095 step 7: 50 to 102 a season; with a man 24 to 65, from camp to cut-down 9 to 27,
+    in the season to the deadline 5 to 20). The trade check's own grade with requests on is §16's held check,
+    for step 9. The walk took 20 to 23 minutes a seed either way, four processes at once.
+- **Tests** (`personality.requests.test.ts`, 30): the chances' directions, his cause, the moments, who asks (the
+  line, its weeks, once a reading, a camp stance, the causes that count only sometimes), the answer (the talk and
+  what it settles, shopping or refusing, nothing while the window is shut), each week's end, the season's end, a
+  man who leaves, quiet days and the seed; the market (on the block, valued without ties and for less once
+  public, his team calling more and shopping him first), the depth chart's promise, the watch list; and the walk
+  (requests only at the moments, every answer the GM's by the computer, each request ended once, the shopped men
+  in their teams' calls, each grievance against his own team, stopped mid-season and carried on through a save,
+  and off, left out or false, event for event, and refused without the trade market). The cap check's flag
+  tests list `--trade-requests` with its run flags.
+- **Switch off = today:** the cap check's two plain years and one year with `--personality --holdouts`, and the
+  season command's `--out` (the made-up league with `--development --injuries --personality --offseason-mood`),
+  are step 2's (a38876a5) byte for byte, but for timings; franchise's 110 test files pass (1,680 tests), and
+  calibration's source scanners and touched tests (10 files, 134 tests).
+- **Not modeled:** money as a cause without a camp stance (§5 ties it to one); the president's hand in the talks
+  (step 8); the user's own team's answer on the screens (§13).

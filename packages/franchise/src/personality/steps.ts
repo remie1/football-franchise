@@ -56,11 +56,12 @@ import {
   coachingStyleScore, damperOf, injurySour, loyaltyScore, moneyScore, moodMove, playingTimeScore, roleClarityScore, roomScore,
   spiteScore, windowScore, winningScore, type NeedTerm,
 } from "./needs.js";
-import { ACCEPTANCE, OFFSEASON_MOOD, ROOM, WEEKLY_MOOD } from "./rates.js";
+import { ACCEPTANCE, OFFSEASON_MOOD, ROOM, TRADE_REQUEST, WEEKLY_MOOD } from "./rates.js";
 import { acceptanceAfter, drawEdge, reachOf, readRoom, standingOf } from "./room.js";
 import { stageWeight } from "./stage.js";
 import { readBook } from "./book.js";
 import { stanceStep } from "./stances.js";
+import { requestStep } from "./requests.js";
 
 export { emptyPersonalityMemory, type PersonalityMemory };
 
@@ -79,12 +80,19 @@ export interface PersonalityStepsConfig {
    * answers them (its `stanceExtensions`).
    */
   readonly holdouts?: boolean;
+  /**
+   * ADR-105 §5 (its build step 3): trade requests (`requests.ts`), after the weekly step (and camp's stances) each
+   * day. The weekly step then keeps each man's recent grievance by need and his weeks below the line, which the
+   * requests read. His team shops him through the trade market (`runSeason`'s `trades`), which they need.
+   */
+  readonly requests?: boolean;
 }
 
 export function personalitySteps(config: PersonalityStepsConfig = {}): DayStep[] {
   const offseason = config.offseason === true;
-  const week: DayStep = { id: `${PERSONALITY_STEP_PREFIX}week`, run: (people, ctx) => personalityDay(people, ctx, offseason) };
-  return config.holdouts === true ? [week, stanceStep()] : [week];
+  const requests = config.requests === true;
+  const week: DayStep = { id: `${PERSONALITY_STEP_PREFIX}week`, run: (people, ctx) => personalityDay(people, ctx, offseason, requests) };
+  return [week, ...(config.holdouts === true ? [stanceStep()] : []), ...(requests ? [requestStep()] : [])];
 }
 
 /** The phases out of the season the step reads with `offseason` (ADR-105 §9). */
@@ -166,7 +174,39 @@ function withMemory(people: LeaguePeople, memory: PersonalityMemory): LeaguePeop
   return { ...people, playerMemory: { ...(people.playerMemory ?? emptyMemory()), personality: memory } };
 }
 
-function personalityDay(people: LeaguePeople, ctx: DayStepContext, offseason: boolean): { people: LeaguePeople; events: FranchiseEvent[] } | undefined {
+/** The needs a trade request can be over (`TRADE_REQUEST.causes`). */
+const REQUEST_CAUSES: ReadonlySet<string> = new Set(TRADE_REQUEST.causes);
+
+/**
+ * ADR-105 §5: one man's week into his recent grievance against his team (`TRADE_REQUEST.keep` of last week's, plus
+ * each cause's negative part this week, cut by the winning damper as his mood's is, × his weight on it) and his
+ * weekly readings in a row with his mood below `TRADE_REQUEST.line`. A man read for a new team starts over.
+ */
+function keepGrudges(memory: PersonalityMemory, id: string, team: string, terms: readonly NeedTerm[], damper: number, mood: number): void {
+  const before = memory.grudges?.[id];
+  const same = before !== undefined && before.team === team;
+  const by: Partial<Record<NeedId, number>> = {};
+  if (same) {
+    for (const [need, g] of Object.entries(before.by) as [NeedId, number][]) {
+      const kept = round2(TRADE_REQUEST.keep * g);
+      if (kept >= 0.01) by[need] = kept;
+    }
+  }
+  for (const t of terms) {
+    if (t.need === "injury" || t.score >= 0 || !REQUEST_CAUSES.has(t.need)) continue;
+    const part = round2(-t.score * (1 - damper) * t.weight);
+    if (part > 0) by[t.need] = round2((by[t.need] ?? 0) + part);
+  }
+  const low = mood < TRADE_REQUEST.line ? (same ? before.low : 0) + 1 : 0;
+  if (Object.keys(by).length === 0 && low === 0) {
+    if (memory.grudges !== undefined) delete memory.grudges[id];
+    return;
+  }
+  const weighed = same && low > 0 ? before.weighed : undefined;
+  (memory.grudges ??= {})[id] = { team, by, low, ...(weighed === undefined ? {} : { weighed }) };
+}
+
+function personalityDay(people: LeaguePeople, ctx: DayStepContext, offseason: boolean, requests: boolean): { people: LeaguePeople; events: FranchiseEvent[] } | undefined {
   const { day } = ctx;
   const held = people.playerMemory?.personality;
   const outOfSeason = offseason && OUT_OF_SEASON.has(day.phase);
@@ -307,7 +347,11 @@ function personalityDay(people: LeaguePeople, ctx: DayStepContext, offseason: bo
       if (away) terms.push({ need: "injury", score: injurySour(getAttr(values, attrId("bodyControl"), 0)), weight: 1 });
 
       const volatility = getAttr(values, attrId("volatility"), WEEKLY_MOOD.typicalVolatility);
-      const m = moodMove({ mood: p.condition.morale, volatility, damper: away ? 0 : damperOf(winning ?? 0) * fade, terms });
+      const damper = away ? 0 : damperOf(winning ?? 0) * fade;
+      const m = moodMove({ mood: p.condition.morale, volatility, damper, terms });
+      // ADR-105 §5: with trade requests on, his recent grievance by need (each need's negative part, cut by the
+      // damper as his mood's is, over last week's kept share) and his readings in a row below the line.
+      if (requests) keepGrudges(memory, id, teamId, terms, damper, m.mood);
       if (m.delta !== 0) {
         moved.set(id, { ...p, condition: { ...p.condition, morale: m.mood } });
         const unreported = round2((memory.unreported[id] ?? 0) + m.delta);
@@ -363,6 +407,8 @@ function personalityDay(people: LeaguePeople, ctx: DayStepContext, offseason: bo
   for (const part of [memory.unreported, memory.churn, memory.ties] as Record<string, unknown>[]) {
     for (const id of Object.keys(part)) if (!players.has(id)) delete part[id];
   }
+  // A grievance is against his team: it goes when he leaves it (on a new team he starts over).
+  for (const [id, g] of Object.entries(memory.grudges ?? {})) if (String(players.get(id)?.teamId ?? "") !== g.team) delete memory.grudges![id];
   const coachesNow = new Set((people.staff ?? []).filter((s) => s.retiredAfter === undefined).map((s) => String(s.id)));
   for (const id of Object.keys(memory.edge)) if (!coachesNow.has(id)) delete memory.edge[id];
 

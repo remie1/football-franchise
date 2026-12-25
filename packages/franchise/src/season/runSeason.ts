@@ -193,6 +193,9 @@ export interface RunSeasonInput {
    * ADR-105 step 1: `offseason` keeps the weekly mood moving out of the season too (§9; off by default).
    * ADR-105 step 2: `holdouts` adds camp's holdouts and hold-ins (§4; off by default): it needs the league
    * year, whose step answers them, and its men sit out the depth chart through the players' steps.
+   * ADR-105 step 3: `requests` adds trade requests (§5; off by default): it needs the trade market (`trades`),
+   * which shops a man his team agrees to move, and a head coach's promise of playing time reaches the depth
+   * chart through the players' steps.
    */
   personality?: PersonalityStepsConfig;
   /**
@@ -334,6 +337,7 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
   const medicalRead = input.leagueYear?.medicalRead;
   if (medicalRead && input.players?.injuries !== true) throw new Error("runSeason: the medical read (leagueYear.medicalRead) needs the players' injuries");
   if (input.personality?.holdouts === true && !input.leagueYear) throw new Error("runSeason: camp stances (personality.holdouts) need the league year, which answers them");
+  if (input.personality?.requests === true && !input.trades) throw new Error("runSeason: trade requests (personality.requests) need the trade market, which shops a man his team agrees to move");
   // ADR-085 step 14: one small walk-away for every signing path, the league year's, unless a step brings its own.
   const lowestPrice = input.leagueYear?.lowestPrice;
   // ADR-085 step 14: cut-down day reads the seat's future as the league year does, unless the draft brings its own.
