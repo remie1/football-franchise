@@ -3,7 +3,7 @@
  * one run gives for the same seed (Iron Rule 4), and carries on from its own save.
  */
 import { describe, expect, it } from "vitest";
-import type { CalendarStamp, HostCommand, HostReply, HostView, NewFranchise, SaveFile, SeasonWeek, TeamId } from "@ff/contracts";
+import type { CalendarStamp, HostCommand, HostReply, HostView, NewFranchise, SaveFile, SeasonWeek, TeamId, WeekView } from "@ff/contracts";
 import { DEFAULT_CALLER_VERSION, officiatingFor, runRealSeason, seasonToPlay } from "@ff/calibration/host";
 import { buildLeague } from "@ff/franchise";
 import { createHost, nextStop, startingDuties, type Host } from "../src/index.js";
@@ -28,6 +28,14 @@ function look<W extends keyof Views>(h: Host, window: W, asked: { team?: TeamId;
   const r = h.handle({ kind: "VIEW", window, ...asked } as HostCommand);
   if (r.kind !== "VIEW" || r.view.window !== window) throw new Error(JSON.stringify(r));
   return r.view.view as Views[W];
+}
+/** What these commands answer holds no player rating (ADR-098 §4). */
+function expectNoRatings(h: Host, asked: readonly HostCommand[]): void {
+  for (const command of asked) {
+    const r = h.handle(command);
+    expect(r.kind).toBe("VIEW");
+    expect(JSON.stringify(r)).not.toMatch(/"attributes"|"rating|"true[A-Z]/);
+  }
 }
 function play(weeks: number, h = createHost()): Host {
   ok(h.handle({ kind: "NEW_FRANCHISE", franchise }));
@@ -177,6 +185,12 @@ describe("the game host plays a season (ADR-098 S1)", () => {
     for (const week of [{ kind: "REGULAR", week: 19 }, { kind: "WILD_CARD", week: 1 }] as SeasonWeek[]) {
       expect(host.handle({ kind: "VIEW", window: "WEEK", week })).toEqual({ kind: "ERROR", message: "There are no games in that week." });
     }
+    const bare = structuredClone(save);
+    bare.world.season = null;
+    delete bare.world.officiating;
+    const early = createHost();
+    ok(early.handle({ kind: "LOAD", saveText: JSON.stringify(bare) }));
+    expect(early.handle({ kind: "VIEW", window: "WEEK" })).toEqual({ kind: "ERROR", message: "No season is laid out yet." });
   });
 
   it("calls a level game a tie, with no winner (H7)", () => {
@@ -262,6 +276,7 @@ describe("the game host plays a season (ADR-098 S1)", () => {
 
     // Round by round: the games, the teams still in when it begins, and those out when it is over.
     const ROUNDS = [["WILD_CARD", 1, 6, 2, 18], ["DIVISIONAL", 2, 4, 0, 24], ["CONFERENCE_FINAL", 3, 2, 0, 28], ["CHAMPIONSHIP", 5, 1, 0, 30]] as const;
+    const asPlayed: WeekView[] = [];
     for (const [kind, week, games, off, out] of ROUNDS) {
       const before = look(h, "WEEK");
       expect(before.week).toEqual({ kind, week });
@@ -269,13 +284,18 @@ describe("the game host plays a season (ADR-098 S1)", () => {
       expect(before.games.every((g) => g.result === undefined && g.neutral === (kind === "CHAMPIONSHIP"))).toBe(true);
       const { rounds } = look(h, "PLAYOFFS");
       expect(rounds.at(-1)).toEqual({ week: { kind, week }, games: before.games });
-      if (kind === "CHAMPIONSHIP") ok(h.handle({ kind: "ADVANCE" }));   // the week off before it
+      if (kind === "CHAMPIONSHIP") {
+        ok(h.handle({ kind: "ADVANCE" }));   // the week off before it changes nothing
+        expect(look(h, "WEEK")).toEqual(before);
+        expect(places()).toEqual({ IN: 2, OUT: 30 });
+      }
       ok(h.handle({ kind: "ADVANCE" }));
       const after = look(h, "WEEK", { week: { kind, week } });
+      asPlayed.push(after);
       expect([after.off, after.out.length], kind).toEqual([before.off, out + games]);
       const losers = after.games.map((g) => (g.result!.winner === g.home.team ? g.away.team : g.home.team));
       expect(losers.every((t) => after.out.includes(t) && !before.out.includes(t))).toBe(true);
-      expect(places().OUT).toBe(out + games);
+      expect(places(), kind).toEqual({ IN: 32 - out - games, OUT: out + games });   // nobody has the first round off any more
       expect(look(h, "PLAYOFFS").conferences.flatMap((c) => c.seeds).filter((s) => s.out)).toHaveLength(out + games - 18);
     }
     const { champion } = look(h, "PLAYOFFS");
@@ -283,7 +303,11 @@ describe("the game host plays a season (ADR-098 S1)", () => {
     expect(last.week).toEqual({ kind: "CHAMPIONSHIP", week: 5 });
     expect(last.games[0]!.result!.winner).toBe(champion!.team);
     expect(last.weeks).toHaveLength(22);
-    expect(places()).toEqual({ IN: 1, OUT: 31 });
+
+    // An earlier week shows as it stood then: nobody is out in the regular season, and no loser before its last game.
+    expect(look(h, "WEEK", { week: { kind: "REGULAR", week: 18 } }).out).toEqual([]);
+    for (const then of asPlayed) expect(look(h, "WEEK", { week: then.week })).toEqual({ ...then, weeks: last.weeks });
+    expectNoRatings(h, [{ kind: "VIEW", window: "PLAYOFFS" }, ...last.weeks.slice(-5).map((week) => ({ kind: "VIEW", window: "WEEK", week }) as const)]);
   }, 120_000);
 
   it("no view carries a player rating (ADR-098 §4)", () => {
@@ -292,11 +316,7 @@ describe("the game host plays a season (ADR-098 S1)", () => {
       ...(["HUB", "SCHEDULE", "STANDINGS", "ROSTER", "DEPTH_CHART", "WEEK", "PLAYOFFS"] as const).map((window) => ({ kind: "VIEW", window }) as const),
       ...(["SCHEDULE", "ROSTER", "DEPTH_CHART"] as const).map((window) => ({ kind: "VIEW", window, team: other }) as const),
     ];
-    for (const command of asked) {
-      const r = host.handle(command);
-      expect(r.kind).toBe("VIEW");
-      expect(JSON.stringify(r)).not.toMatch(/"attributes"|"rating|"true[A-Z]/);
-    }
+    expectNoRatings(host, asked);
     const roster = host.handle({ kind: "VIEW", window: "ROSTER" });
     if (roster.kind !== "VIEW" || roster.view.window !== "ROSTER") throw new Error("no roster");
     expect(roster.view.view.players.filter((p) => p.status === "ACTIVE").length).toBeGreaterThanOrEqual(45);

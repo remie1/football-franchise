@@ -170,7 +170,8 @@ export function createHost(): Host {
               case "DEPTH_CHART": return { kind: "VIEW", view: { window: "DEPTH_CHART", view: depthChartView(save, known(save, command.team)) } };
               case "WEEK": {
                 const view = weekView(save, command.week);
-                return view === undefined ? error("There are no games in that week.") : { kind: "VIEW", view: { window: "WEEK", view } };
+                if (view !== undefined) return { kind: "VIEW", view: { window: "WEEK", view } };
+                return error(save.world.season === null ? "No season is laid out yet." : "There are no games in that week.");
               }
               case "PLAYOFFS": return { kind: "VIEW", view: { window: "PLAYOFFS", view: playoffsView(save) } };
             }
