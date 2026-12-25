@@ -21,6 +21,7 @@ import { createRng } from "@ff/contracts";
 import { aheadOptionsOf, aheadView } from "../cap/ahead.js";
 import { consensusBoard } from "../draft/board.js";
 import { draftCharacter } from "../draft/character.js";
+import { draftRate } from "../draft/draftDay.js";
 import { isDay, type DayStep } from "../season/people.js";
 import { draftBuzz } from "./draftDay.js";
 import {
@@ -57,9 +58,11 @@ export function tradeSteps(config: TradeStepsConfig): DayStep[] {
       const character = prospects && prospects.length > 0 ? draftCharacter({
         draft, prospects, teams: people.teams.map((t) => t.id), staff: people.staff, seed: ctx.seed, rate: config.rate, at: ctx.day,
       }) : undefined;
+      // The board and the teams' needs on the draft's own grade (`draftRate`), as the draft will read them.
+      const rate = draftRate(people, config.rate);
       const payload = character && prospects
-        ? draftBuzz(people, draft, config.rate, ctx.seed, character.consensus(consensusBoard(prospects, config.rate, ctx.seed, draft)), character.leaked)
-        : draftBuzz(people, draft, config.rate, ctx.seed);
+        ? draftBuzz(people, draft, rate, ctx.seed, character.consensus(consensusBoard(prospects, rate, ctx.seed, draft)), character.leaked)
+        : draftBuzz(people, draft, rate, ctx.seed);
       return payload ? { people, events: [{ type: "DRAFT_BUZZ", payload }] } : undefined;
     },
   }, {

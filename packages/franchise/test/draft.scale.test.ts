@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { playerId, type PlayerState, type Position } from "@ff/contracts";
 import { INSIDE_LB, POSITION_VALUE, choose, draftNeedAt, needAt, positionScale, scaledRate, type Rate } from "../src/draft/board.js";
+import { draftRate } from "../src/draft/draftDay.js";
 
 function man(id: string, position: Position, ovr: number, age = 25): PlayerState {
   return {
@@ -38,6 +39,19 @@ describe("each position's scale (ADR-086 §15)", () => {
 
   it("is empty with nobody on a roster", () => {
     expect(positionScale([], rate)).toEqual({});
+  });
+});
+
+describe("the grade the draft picks by (ADR-086 §15; ADR-095 §10: the draft-day trades read it too)", () => {
+  it("is the plain rate on each position's scale, read off the men on the teams' rosters only", () => {
+    const onRosters = [man("te1", "TE", 60), man("te2", "TE", 62), man("cb1", "CB", 66), man("cb2", "CB", 68)];
+    const prospects = [man("pte", "TE", 80), man("pcb", "CB", 50)];
+    const teams = [{ roster: onRosters.map((p) => p.bio.id) }] as unknown as Parameters<typeof draftRate>[0]["teams"];
+    const graded = draftRate({ teams, players: [...onRosters, ...prospects] }, rate);
+    // The prospects, off every roster, leave the scale as the rostered men set it: tight ends +3, corners -3.
+    expect(graded(man("x", "TE", 61))).toBeCloseTo(64);
+    expect(graded(man("y", "CB", 67))).toBeCloseTo(64);
+    expect(graded(prospects[0]!)).toBeCloseTo(scaledRate(rate, positionScale(onRosters, rate))(prospects[0]!));
   });
 });
 
