@@ -190,6 +190,7 @@ export interface RunSeasonInput {
    * way (ADR-102 §11, step 6: each part alone): `draft.personality`, `trades.personality` and
    * `coaching.president` set to false keep that part off with the switch on, and set to true turn it on
    * without the switch (the president then reads no locker room, which only the weekly step keeps).
+   * ADR-105 step 1: `offseason` keeps the weekly mood moving out of the season too (§9; off by default).
    */
   personality?: PersonalityStepsConfig;
   /**

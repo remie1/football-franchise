@@ -29,6 +29,11 @@ export interface PersonalityMemory {
   acceptance: Record<string, Partial<Record<AcceptanceSeat, { coach: string; value: number }>>>;
   /** Each coach's edge (1 to 99), drawn the first week the step reads him, by staff id. */
   edge: Record<string, number>;
+  /**
+   * ADR-105 §9 (its build step 1): present when moods move out of the season too
+   * (`personalitySteps({ offseason: true })`), so a save carries on under the same rule. Absent: today's.
+   */
+  offseason?: true;
 }
 
 export function emptyPersonalityMemory(): PersonalityMemory {
