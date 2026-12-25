@@ -99,6 +99,16 @@ describe("the game host plays a season (ADR-098 S1)", () => {
 });
 
 describe("the host's plain answers", () => {
+  it("lists a seed's 32 teams before any franchise exists (H5), the same each time", () => {
+    const r = createHost().handle({ kind: "LIST_TEAMS", seed: SEED });
+    if (r.kind !== "TEAMS") throw new Error(JSON.stringify(r));
+    expect(r.teams).toHaveLength(32);
+    expect(new Set(r.teams.map((t) => t.team)).size).toBe(32);
+    expect(r.teams.map((t) => t.team)).toContain(team);
+    expect(createHost().handle({ kind: "LIST_TEAMS", seed: SEED })).toEqual(r);
+    expect(r.teams.every((t) => t.division !== "" && t.conference !== "")).toBe(true);
+  });
+
   it("asks for a franchise before anything else", () => {
     expect(createHost().handle({ kind: "ADVANCE" })).toEqual({ kind: "ERROR", message: "Start a new franchise or load a save first." });
   });
