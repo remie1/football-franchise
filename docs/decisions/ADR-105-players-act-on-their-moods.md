@@ -360,7 +360,9 @@ The storylines that tell these (ADR-100 step 3 and the new kinds' stages) follow
 - **Coordinators fired in season:** 1 to 3 a season (the real one or two, REPORTED).
 - **The president:** 1 to 5 acts a season league-wide; firing totals unchanged (ADR-102 step 5's).
 - **Held:** the career check's rows in their bands with camp stances and rifts on (missed practice only); the
-  trade check's counts (ADR-095) with trade requests on; ADR-102's room marks with everything on.
+  trade check's counts (ADR-095) with trade requests on; ADR-102's room marks with everything on; the draft check
+  (ADR-086 D7) by ADR-102's D7 mark with signings' reads and the GMs' tolerances on, watching round 2's share ever
+  a starter, which ADR-102's own reads left 2.2 points lower (ADR-102 §14, step 6's D7).
 
 ## 17. Questions for the owner
 
