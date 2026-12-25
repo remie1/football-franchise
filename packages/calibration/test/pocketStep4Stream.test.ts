@@ -11,7 +11,6 @@
 import type { MatchEventEnvelope } from "@ff/contracts";
 import { describe, expect, it } from "vitest";
 import { emptyAccumulator, foldGame } from "../src/metrics/collect.js";
-import { armById } from "../src/pocket/arms.js";
 import { intGuard, mixPredictedRise, mixPredictedRiseOwnClock, intGuardOwnClock } from "../src/pocket/bands.js";
 import { goldenGames } from "../src/pocket/corpus.js";
 import { clockKeyOf } from "../src/pocket/freeRunKey.js";
@@ -38,9 +37,10 @@ import { emptyAffectedFold, foldAffectedGame } from "../src/pocket/s1Stream.js";
 import { STEP1_CALLER } from "../src/pocket/step1.js";
 import { tiltReading } from "../src/pocket/step4.js";
 import { playsOf, readDropback, type PlaySlice } from "../src/pocket/throwClass.js";
+import { lArm } from "./blockClockTrees.js";
 
 type Ev = MatchEventEnvelope;
-const C1 = armById("C1").tunables;
+const C1 = lArm("C1").tunables;
 const KEY = clockKeyOf(C1);
 const S4 = { name: POCKET_1_S4_RULES, overlayDigest: POCKET_1_S4_DIGEST };
 const S3 = { name: POCKET_1_S3_RULES, overlayDigest: POCKET_1_S3_DIGEST };

@@ -18,9 +18,9 @@ import {
   withReadOrder,
   withReadSystem,
 } from "./fixtures.js";
-import { PASS_FIXTURES, S3_TUNABLES, SW_TUNABLES } from "./pocketTunables.js";
-import { S4S_TUNABLES } from "./step4Fixtures.js";
-import { S5S_TUNABLES } from "./step5Fixtures.js";
+import { PASS_FIXTURES, L3_TUNABLES, L5_TUNABLES } from "./pocketTunables.js";
+import { S4L_TUNABLES } from "./step4Fixtures.js";
+import { S5L_TUNABLES } from "./step5Fixtures.js";
 import { frontWithPicture } from "./snapFixtures.js";
 
 describe("§17.1 debug renderer", () => {
@@ -452,73 +452,19 @@ describe("§17.1 debug renderer", () => {
 });
 
 /**
- * ADR-089 P3, built before it lands (E-a): under shape S a `pass_rush_tick` draws no die, and only
- * that kind may lack a roll. These streams are a legacy play's with the dice taken off, as a newer
- * engine's file would carry them; the cast is needed until P3 makes the dieless tick a CHECK.
- */
-describe("§17.1 — a CHECK with no die (ADR-089 P3)", () => {
-  type Check = Extract<MatchEventEnvelope["event"], { type: "CHECK" }>;
-  const isCheck = (e: MatchEventEnvelope): e is MatchEventEnvelope & { event: Check } => e.event.type === "CHECK";
-  const withoutDice = (e: MatchEventEnvelope & { event: Check }): MatchEventEnvelope => {
-    const { roll: _roll, opposedRoll: _opposed, ...payload } = e.event.payload;
-    return { ...e, event: { ...e.event, payload } } as unknown as MatchEventEnvelope;
-  };
-
-  it("prints a pass_rush_tick with no die as a block-clock row, at its tick, with its band and margin", () => {
-    const { state, calls, names } = buildScenario();
-    const { events } = simulatePassPlay(state, calls, "render-no-die");
-    const ticks = events.filter(isCheck).filter((e) => e.event.payload.checkKind === "pass_rush_tick");
-    expect(ticks.length).toBeGreaterThan(0);
-    const text = renderPlay(
-      events.map((e) => (isCheck(e) && e.event.payload.checkKind === "pass_rush_tick" ? withoutDice(e) : e)),
-      names,
-    );
-    for (const t of ticks) {
-      const p = t.event.payload;
-      expect(text).toContain(`Tick ${String(t.event.tick?.toFixed(1))}: block clock, no die → ${String(p.band)} (${String(p.margin)})`);
-    }
-    expect(text.split("block clock, no die").length - 1).toBe(ticks.length);
-    expect(text).not.toContain(" vs. block ");
-    expect(text).not.toContain("undefined");
-  });
-
-  it("refuses any other kind of CHECK with no roll, rather than print it as if nothing were lost", () => {
-    const { state, calls, names } = buildScenario();
-    const { events } = simulatePassPlay(state, calls, "render-lost-roll");
-    const lost = events.map((e) => (isCheck(e) && e.event.payload.checkKind !== "pass_rush_tick" ? withoutDice(e) : e));
-    expect(() => renderPlay(lost, names)).toThrow(/CHECK without a roll/);
-  });
-});
-
-/**
  * ADR-089 step 1 — the printout of a `pocket-1` play, from a real stream (E-b), and the legacy
  * printout unchanged.
  */
-describe("§17.1 — pocket-1's beat, dieless ticks and approach (ADR-089 P2-P4)", () => {
-  it("prints each block's beat at the head of its rows, every dieless tick, and each threat's approach", () => {
-    let beats = 0;
-    let dieless = 0;
+describe("§17.1 — pocket-1's approach (ADR-089 P4)", () => {
+  it("prints each threat's approach", () => {
     let labelled = 0;
     for (let i = 0; i < 60; i++) {
       for (const build of [buildScenario, () => buildFrontScenario({ extras: 2 })]) {
         const { state, calls, names } = build();
-        const { events } = simulatePassPlay(state, calls, `render-pocket-${i}`, SW_TUNABLES);
+        const { events } = simulatePassPlay(state, calls, `render-pocket-${i}`, L5_TUNABLES);
         const text = renderPlay(events, names);
         expect(text).not.toContain("undefined");
-        expect(text).not.toContain(" vs. block ");
         for (const { event } of events) {
-          if (event.type === "CHECK" && event.payload.checkKind === "pass_rush_beat") {
-            beats += 1;
-            const roll = event.payload.roll;
-            if (roll === undefined) throw new Error("a pass_rush_beat CHECK without a roll");
-            const row = `Beat (block clock): uniform ${roll.raw.toFixed(4)} on rep margin ${event.payload.margin >= 0 ? "+" : ""}${event.payload.margin}  [${roll.rngLabel}]`;
-            expect(text).toContain(row);
-            // At the head of its matchup's rows: the line just before it names the blocker and the rusher.
-            const lines = text.split("\n");
-            const at = lines.findIndex((l) => l.includes(row));
-            expect(lines[at - 1]).toMatch(/^ {2}├─ .* vs\. .*:$/);
-          }
-          if (event.type === "CHECK" && event.payload.checkKind === "pass_rush_tick" && event.payload.roll === undefined) dieless += 1;
           if (event.type === "RUSH_THREAT" && event.payload.state === "TRAVELLING" && event.payload.approach !== undefined) {
             labelled += 1;
             expect(text).toContain(`arrival ${event.payload.etaTick.toFixed(1)}`);
@@ -528,25 +474,9 @@ describe("§17.1 — pocket-1's beat, dieless ticks and approach (ADR-089 P2-P4)
           event.type === "RUSH_THREAT" && event.payload.state === "TRAVELLING" && event.payload.approach !== undefined ? [event.payload.approach] : [],
         );
         expect((text.match(/ \[(FREE|ARC|THROUGH|PUSH)\]$/gm) ?? []).length).toBe(approaches.length);
-        expect(text.split("block clock, no die").length - 1).toBe(
-          events.filter(({ event }) => event.type === "CHECK" && event.payload.checkKind === "pass_rush_tick" && event.payload.roll === undefined).length,
-        );
       }
     }
-    expect(beats).toBeGreaterThan(0);
-    expect(dieless).toBeGreaterThan(0);
     expect(labelled).toBeGreaterThan(0);
-  });
-
-  it("refuses a pass_rush_beat with no roll, as any lost roll", () => {
-    const { state, calls, names } = buildScenario();
-    const { events } = simulatePassPlay(state, calls, "render-lost-beat", SW_TUNABLES);
-    const lost = events.map((e) => {
-      if (e.event.type !== "CHECK" || e.event.payload.checkKind !== "pass_rush_beat") return e;
-      const { roll: _roll, ...payload } = e.event.payload;
-      return { ...e, event: { ...e.event, payload } } as unknown as MatchEventEnvelope;
-    });
-    expect(() => renderPlay(lost, names)).toThrow(/CHECK without a roll/);
   });
 
   /**
@@ -807,32 +737,20 @@ describe("ADR-073 §2.8 — the protection, the picture and the adjustment", () 
 });
 
 /**
- * ADR-089 step 3 (E6; critique 1 S9): a late block's beat names the pickup or stunt CHECK in which
- * his toucher got a hand on him, not a rep, so it is printed as a late block and never "on rep
- * margin"; a beaten late block's threat is printed on its tick, not as a pre-snap free runner.
+ * ADR-089 step 3 (E6; critique 1 S9): a beaten late block's threat is printed on its tick, not as a pre-snap
+ * free runner.
  */
 describe("§17.1 debug renderer — pocket-1.s3's late block", () => {
-  it("prints a late beat as a late block and its beaten threat on its tick", () => {
-    let lateLines = 0;
+  it("prints a late block's beaten threat on its tick", () => {
     let beatenLines = 0;
-    for (let i = 0; i < 300 && (lateLines < 3 || beatenLines < 1); i++) {
+    for (let i = 0; i < 300 && beatenLines < 3; i++) {
       const f = frontWithPicture({ extras: 2, stunts: [{ penetrator: playerId("dt1"), looper: playerId("de1"), complexity: "TRIPLE" }] });
-      const { events } = simulatePassPlay(f.scenario.state, f.calls, `render-late-${i}`, S3_TUNABLES);
+      const { events } = simulatePassPlay(f.scenario.state, f.calls, `render-late-${i}`, L3_TUNABLES);
       const text = renderPlay(events, f.scenario.names);
-      const lateBeats = events.filter(
-        (e) => e.event.type === "CHECK" && e.event.payload.checkKind === "pass_rush_beat" && String(e.event.payload.rollRef).includes("/presnap/"),
-      );
-      const late = text.split("\n").filter((l) => l.includes("Late block (touched pre-snap"));
-      expect(late.length, `render-late-${i}`).toBe(lateBeats.length);
-      for (const l of late) expect(l).not.toContain("on rep margin");
-      const repBeats = events.filter((e) => e.event.type === "CHECK" && e.event.payload.checkKind === "pass_rush_beat").length - lateBeats.length;
-      expect(text.split("\n").filter((l) => l.includes("on rep margin")).length).toBe(repBeats);
-      lateLines += late.length;
       const beaten = events.filter((e) => e.event.type === "RUSH_THREAT" && e.event.payload.state === "TRAVELLING" && e.event.payload.origin !== "WON_REP" && e.event.tick !== undefined);
-      expect(text.split("\n").filter((l) => l.includes("beats his late block")).length).toBe(beaten.length);
+      expect(text.split("\n").filter((l) => l.includes("beats his late block")).length, `render-late-${i}`).toBe(beaten.length);
       beatenLines += beaten.length;
     }
-    expect(lateLines).toBeGreaterThanOrEqual(3);
     expect(beatenLines).toBeGreaterThanOrEqual(1);
   });
 });
@@ -844,7 +762,7 @@ describe("§17.1 debug renderer: pocket-1.s5a's clean pick (ADR-089 step 5a)", (
     for (const [, build] of PASS_FIXTURES) {
       for (let i = 0; i < 20; i++) {
         const { state, calls, names } = build();
-        const { events } = simulatePassPlay(state, calls, `clean-render-${i}`, S5S_TUNABLES);
+        const { events } = simulatePassPlay(state, calls, `clean-render-${i}`, S5L_TUNABLES);
         const text = renderPlay(events, names);
         const lines = text.split("\n").filter((l) => / pocket movement/.test(l));
         const checks = events.flatMap(({ event }) => (event.type === "CHECK" && event.payload.checkKind === "pocket_movement" ? [event.payload] : []));
@@ -866,7 +784,7 @@ describe("§17.1 debug renderer: pocket-1.s5a's clean pick (ADR-089 step 5a)", (
     for (const [, build] of PASS_FIXTURES) {
       for (let i = 0; i < 10; i++) {
         const { state, calls, names } = build();
-        expect(renderPlay(simulatePassPlay(state, calls, `clean-render-${i}`, S4S_TUNABLES).events, names)).not.toContain("(clean pocket)");
+        expect(renderPlay(simulatePassPlay(state, calls, `clean-render-${i}`, S4L_TUNABLES).events, names)).not.toContain("(clean pocket)");
       }
     }
   });

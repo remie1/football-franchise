@@ -17,76 +17,24 @@
  * A failure here means `pocket-1.s6` now plays a different game, or stands a man somewhere else at
  * the snap. Before merge, the fix is a named re-record commit; after merge, a new rules name with its
  * own pins, never a re-record under `pocket-1.s6` (the rule in `s6Pins.ts`).
+ *
+ * The arms run the sudden clock, deleted under ADR-089 M.12: the pins are records, held here against
+ * themselves and the earlier sets, and never re-played (they replay at commit 29f847ef).
  */
 import { describe, expect, it } from "vitest";
-import { stableDigest } from "../src/harness/digest.js";
-import { step6ArmRefusal, STEP6_ARM_IDS, type Step6Arm, type Step6ArmId } from "../src/pocket/arms.js";
-import { goldenGames } from "../src/pocket/corpus.js";
-import { foldDigests, gameBytesDigest, gameDigest, GOLDEN_LEAGUES, GOLDEN_STRIP, type GoldenLeague } from "../src/pocket/golden.js";
-import { POCKET_1_S5A_LEAVES, POCKET_1_S6_DIGEST, POCKET_1_S6_RULES, rulesTunables } from "../src/pocket/rules.js";
+import { step6ArmRefusal, STEP6_ARM_IDS } from "../src/pocket/arms.js";
+import { GOLDEN_LEAGUES, GOLDEN_STRIP } from "../src/pocket/golden.js";
+import { POCKET_1_S6_RULES } from "../src/pocket/rules.js";
 import { POCKET_1_S1_BASE_PINS } from "../src/pocket/s1BasePins.js";
-import { POCKET_1_S1_PINS, type S1PinArm, type S1PinFolds } from "../src/pocket/s1Pins.js";
+import { POCKET_1_S1_PINS, type S1PinArm } from "../src/pocket/s1Pins.js";
 import { POCKET_1_S2_PINS } from "../src/pocket/s2Pins.js";
 import { POCKET_1_S3_PINS } from "../src/pocket/s3Pins.js";
 import { POCKET_1_S4_PINS } from "../src/pocket/s4Pins.js";
 import { POCKET_1_S5A_PINS } from "../src/pocket/s5Pins.js";
 import { POCKET_1_S6_PIN_STRIP, POCKET_1_S6_PINS, POCKET_1_S6_PINS_MEASURED_AT, S6_PIN_ARM_IDS, type S6PinArmId } from "../src/pocket/s6Pins.js";
 import { STEP1_CALLER } from "../src/pocket/step1.js";
-import { buildStep6Arms, preflightStep6, s6PinStampOf } from "../src/pocket/step6.js";
-import { AMEND, FILED } from "./s6StandIn.js";
-
-const ON = process.env["FF_POCKET_ON"] === "1";
-const FIRST = ON ? 50 : 10;
 const ARMS = Object.keys(POCKET_1_S6_PINS.arms) as S6PinArmId[];
 const DIGEST = /^fnv1a:[0-9a-f]{8}$/;
-
-let built: ReadonlyMap<Step6ArmId, Step6Arm> | undefined;
-/** The arms as R-1 builds them (`runStep6Digests`): under AM-13's answers as the preflight reads them from the committed filing and amendments file, with this build's petitions. */
-const armsAsR1 = (): ReadonlyMap<Step6ArmId, Step6Arm> => (built ??= buildStep6Arms(preflightStep6(FILED, AMEND).guard.answers));
-const armOf = (id: S6PinArmId): Step6Arm => {
-  const arm = armsAsR1().get(id);
-  if (arm === undefined) throw new RangeError(`${id} is not a step-6 arm`);
-  return arm;
-};
-
-interface Played {
-  readonly canonical: readonly string[];
-  readonly bytes: readonly string[];
-  readonly events: readonly number[];
-  /** The same games folded as R-1 and the s1 and s2 pins fold (`GOLDEN_STRIP`: the picture stripped). */
-  readonly strippedCanonical: readonly string[];
-}
-
-/** The first `first` golden games of `league` under the arm, played as R-1 plays them: its tunables, caller v7, its probes' ratings and its mirror. */
-function play(id: S6PinArmId, league: GoldenLeague, first: number): Played {
-  const arm = armOf(id);
-  const ratings = arm.step6.ratings;
-  const canonical: string[] = [];
-  const bytes: string[] = [];
-  const events: number[] = [];
-  const strippedCanonical: string[] = [];
-  goldenGames(league, (o) => {
-    canonical.push(gameDigest(o.events, POCKET_1_S6_PIN_STRIP));
-    bytes.push(gameBytesDigest(o.events, POCKET_1_S6_PIN_STRIP));
-    events.push(o.events.length);
-    strippedCanonical.push(gameDigest(o.events));
-  }, { tunables: arm.tunables, callerVersion: STEP1_CALLER, ...(ratings === undefined || ratings.length === 0 ? {} : { ratings }), ...(arm.mirror ? { mirror: true } : {}), first });
-  return { canonical, bytes, events, strippedCanonical };
-}
-
-function foldsOf(p: Played, n: number): S1PinFolds {
-  return {
-    canonicalFold: foldDigests(p.canonical.slice(0, n)),
-    byteFold: foldDigests(p.bytes.slice(0, n)),
-    events: p.events.slice(0, n).reduce((s, x) => s + x, 0),
-  };
-}
-
-const moved = (what: string, got: S1PinFolds, pin: S1PinFolds): string =>
-  `ADR-089 step 6, R-2: the ${POCKET_1_S6_RULES} stream moved, ${what} (canonical ${got.canonicalFold} against ${pin.canonicalFold}; ` +
-  `bytes ${got.byteFold} against ${pin.byteFold}; events ${String(got.events)} against ${String(pin.events)}). ` +
-  `The folds hold the snap picture, so a man standing elsewhere at the snap moves them too. ` +
-  `After merge, a change that moves these pins takes a new rules name with its own pins (s6Pins.ts's rule).`;
 
 const foldsOfPins = (arms: Readonly<Record<string, S1PinArm>>): string[] =>
   Object.values(arms).flatMap((a) => GOLDEN_LEAGUES.flatMap((l) => [a.leagues[l].canonicalFold, a.leagues[l].first10.canonicalFold, a.leagues[l].byteFold, a.leagues[l].first10.byteFold]));
@@ -136,62 +84,4 @@ describe("ADR-089 step 6, R-2: the pocket-1.s6 stream pins (H0 to H15, H2L, H0M,
     ];
     expect(new Set(all).size).toBe(all.length);
   });
-
-  it("each pinned stamp is the arm this build makes, every one pocket-1.s6 with the 5a fit's deltas, and H0 is the named bundle with POCKET_1_S6_DIGEST", () => {
-    if (POCKET_1_S5A_LEAVES === undefined) throw new Error("POCKET_1_S5A_LEAVES is unset: the 5a fit is not recorded");
-    const leaves = POCKET_1_S5A_LEAVES.map((p) => `${p.tunableId}: ${String(p.currentValue)} -> ${String(p.proposedValue)}`);
-    for (const id of ARMS) {
-      const arm = armOf(id);
-      const pin = POCKET_1_S6_PINS.arms[id].stamp;
-      expect(pin.arm).toBe(id);
-      expect(pin.rules, id).toBe(POCKET_1_S6_RULES);
-      expect(arm.rules, id).toBe(pin.rules);
-      expect(arm.overlayDigest, `${id}: a dial changed under the same name; see the rule in s6Pins.ts`).toBe(pin.overlayDigest);
-      expect(arm.tunablesDigest, id).toBe(pin.tunablesDigest);
-      expect(arm.ratingOverridesDigest, `${id}: its rating overrides changed; see the rule in s6Pins.ts`).toBe(pin.ratingOverridesDigest);
-      expect(arm.mirror, id).toBe(pin.mirror);
-      expect(arm.patches.map((p) => `${p.tunableId}: ${String(p.currentValue)} -> ${String(p.proposedValue)}`), id).toEqual(pin.patches);
-      expect(s6PinStampOf(arm), id).toEqual(pin);
-      expect(pin.patches, `${id}: the 5a fit's deltas`).toEqual(leaves);
-    }
-    const stamps = ARMS.map((id) => POCKET_1_S6_PINS.arms[id].stamp);
-    expect(POCKET_1_S6_PINS.arms.H0.stamp.overlayDigest).toBe(POCKET_1_S6_DIGEST);
-    // H0 plays what `--engine-rules pocket-1.s6` plays.
-    expect(stableDigest(rulesTunables(POCKET_1_S6_RULES))).toBe(POCKET_1_S6_PINS.arms.H0.stamp.tunablesDigest);
-    // The probes and H0M play H0's dials: they share its overlay digest and differ by their rosters
-    // or their mirror (plan §8.2 R-1); every other arm has dials of its own.
-    expect(stamps.filter((s) => s.overlayDigest === POCKET_1_S6_DIGEST).map((s) => s.arm)).toEqual(["H0", "H13", "H14", "H15", "H0M"]);
-    expect(new Set(stamps.map((s) => s.overlayDigest)).size).toBe(ARMS.length - 4);
-    expect(stamps.filter((s) => s.ratingOverridesDigest !== "none").map((s) => s.arm)).toEqual(["H13", "H14", "H15"]);
-    for (const s of stamps) if (s.ratingOverridesDigest !== "none") expect(s.ratingOverridesDigest, s.arm).toMatch(DIGEST);
-    expect(stamps.filter((s) => s.mirror).map((s) => s.arm)).toEqual(["H0M"]);
-    expect(new Set(stamps.map((s) => `${s.overlayDigest} ${s.ratingOverridesDigest} ${String(s.mirror)}`)).size).toBe(ARMS.length);
-    // No step-6 arm carries a step-5a or step-4 arm's dials: each adds the outs block.
-    const earlier = new Set([...Object.values(POCKET_1_S5A_PINS.arms), ...Object.values(POCKET_1_S4_PINS.arms)].map((a) => a.stamp.overlayDigest));
-    for (const s of stamps) expect(earlier.has(s.overlayDigest), s.arm).toBe(false);
-  });
-
-  const cases = ARMS.flatMap((id) => GOLDEN_LEAGUES.map((league) => [id, league] as const));
-  it.each(cases)(
-    `%s, %s league: the first ${String(FIRST)} golden games fold to the pins, the picture held`,
-    (id, league) => {
-      const pin = POCKET_1_S6_PINS.arms[id].leagues[league];
-      const got = play(id, league, FIRST);
-      expect(got.canonical.length).toBe(FIRST);
-      const first10 = foldsOf(got, 10);
-      if (first10.canonicalFold !== pin.first10.canonicalFold || first10.byteFold !== pin.first10.byteFold || first10.events !== pin.first10.events) {
-        expect.fail(moved(`${id} ${league}, first 10 games`, first10, pin.first10));
-      }
-      // The picture is in what these pins fold: stripping it, as R-1 and the s1 and s2 pins do, gives another fold.
-      expect(foldDigests(got.strippedCanonical.slice(0, 10)), `${id} ${league}: no snap picture in the first 10 games`).not.toBe(first10.canonicalFold);
-      if (ON) {
-        const all = foldsOf(got, 50);
-        if (all.canonicalFold !== pin.canonicalFold || all.byteFold !== pin.byteFold || all.events !== pin.events) {
-          expect.fail(moved(`${id} ${league}, 50 games`, all, pin));
-        }
-      }
-      process.stdout.write(`pocketS6Pins ${id} ${league}: ${String(FIRST)} games, first 10 ${first10.canonicalFold} / ${first10.byteFold}${ON ? `, 50 ${foldsOf(got, 50).canonicalFold} / ${foldsOf(got, 50).byteFold}` : ""}\n`);
-    },
-    5 * 60_000,
-  );
 });

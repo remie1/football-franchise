@@ -16,6 +16,7 @@ import { armById, armRefusal, STEP3_ARM_IDS } from "../src/pocket/arms.js";
 import { goldenGames } from "../src/pocket/corpus.js";
 import { GOLDEN_LEAGUES, type GoldenLeague } from "../src/pocket/golden.js";
 import { ENGINE_RULES, rulesRefusal, rulesTunables } from "../src/pocket/rules.js";
+import { playsOnBlockClock } from "./blockClockTrees.js";
 
 /**
  * The rules this build plays: every name, `pocket-1.s4` too since P6, P7 and P8 are in contracts
@@ -32,13 +33,6 @@ function game0(league: GoldenLeague, tunables: Tunables, mirror = false): string
 }
 
 describe("ADR-089 step 3: the same seed gives the same stream, per rules version", () => {
-  it("plays every rules name of this build, pocket-1.s4 too since P6, P7 and P8 are in contracts, pocket-1.s5a since the 5a fit is recorded pocket-1.s6 since its bundle is recorded and pocket-1.s7 since its own", () => {
-    expect([...PLAYED_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s6", "pocket-1.s7"]);
-  });
-
-  it("s4 is not s3: the step-4 blocks change golden game 0 in both leagues", () => {
-    for (const league of GOLDEN_LEAGUES) expect(game0(league, rulesTunables("pocket-1.s4"))).not.toBe(game0(league, rulesTunables("pocket-1.s3")));
-  }, 600_000);
 
   it.each(PLAYED_RULES.flatMap((rules) => GOLDEN_LEAGUES.map((league) => [rules, league] as const)))("%s, golden %s game 0, played twice", (rules, league) => {
     const t = rulesTunables(rules);
@@ -47,30 +41,12 @@ describe("ADR-089 step 3: the same seed gives the same stream, per rules version
     expect(a.length).toBeGreaterThan(0);
     expect(b).toBe(a);
   }, 600_000);
-
-  it("s3 is not s2: the step-3 blocks change golden game 0 in both leagues", () => {
-    for (const league of GOLDEN_LEAGUES) expect(game0(league, rulesTunables("pocket-1.s3"))).not.toBe(game0(league, rulesTunables("pocket-1.s2")));
-  }, 600_000);
-
-  it("a mirrored s3 game replays byte-identically, and is not the unmirrored one", () => {
-    const t = rulesTunables("pocket-1.s3");
-    const a = game0("flat", t, true);
-    expect(game0("flat", t, true)).toBe(a);
-    expect(a).not.toBe(game0("flat", t));
-  }, 600_000);
 });
 
 describe("ADR-089 step 3: every playable step-3 arm replays byte-identically", () => {
-  const ARMS = STEP3_ARM_IDS.filter((id) => armRefusal(id) === undefined);
+  const ARMS = STEP3_ARM_IDS.filter((id) => armRefusal(id) === undefined && playsOnBlockClock(id));
   it.each(ARMS)("%s, golden flat game 0, played twice", (id) => {
     const t = armById(id).tunables;
     expect(game0("flat", t)).toBe(game0("flat", t));
-  }, 600_000);
-
-  it("C6 (the Mug's head-only picture, drawn by the frozen pair since K5) replays byte-identically mirrored too", () => {
-    const t = armById("C6").tunables;
-    const a = game0("flat", t, true);
-    expect(game0("flat", t, true)).toBe(a);
-    expect(a).not.toBe(game0("flat", t));
   }, 600_000);
 });

@@ -92,9 +92,9 @@ import {
   POCKET_1_S2_LEAVES,
   POCKET_1_S3_FREE_RUN,
   POCKET_1_S3_LATE_BLOCK,
-  POCKET_1_S3_OVERLAY,
+  EngineRulesError,
+  shapeSRefusal,
   POCKET_1_S3_RULES,
-  POCKET_1_S4_OVERLAY,
   POCKET_1_S4_RULES,
   POCKET_1_S5A_DROP_FLOOR,
   POCKET_1_S5A_LEAVES,
@@ -136,48 +136,16 @@ export function cleanBenchTunables(base: Tunables = DEFAULT_TUNABLES): Tunables 
 /** Step 3's clean bench's free-run and late-block seconds (plan §2.9): past `clock.maxTick` 6.0. */
 export const CLEAN_BENCH_S3_SECONDS = 50;
 
-/**
- * Step 3's clean bench (plan §2.9): `pocket-1.s3` built exactly as the bundle is (Half and Follows
- * on the base, then the overlay and must act per rusher through `withOverlay`), on the clean bench's
- * four leaves, with `freeRun.getOffSeconds`, `freeRun.movingGetOffSeconds` and
- * `lateBlock.engageSeconds` at 50 s. Every other block and constant is the bundle's own; the result
- * is stamped `pocket-1.s3` at a digest of its own and is never patched after.
- */
+// The stamped clean benches of steps 3 to 6 are trees on the sudden clock, so none is built in this build.
+
+/** Step 3's clean bench (plan §2.9): refused. */
 export function cleanBenchTunablesS3(): Tunables {
-  const base = cleanBenchTunables(POCKET_1_S2_LEAVES.reduce(applyTunablePatch, DEFAULT_TUNABLES));
-  return withOverlay(
-    base,
-    POCKET_1_S3_RULES,
-    {
-      ...POCKET_1_S3_OVERLAY,
-      blitzPickup: {
-        freeRun: { ...POCKET_1_S3_FREE_RUN, getOffSeconds: CLEAN_BENCH_S3_SECONDS, movingGetOffSeconds: CLEAN_BENCH_S3_SECONDS },
-        lateBlock: { ...POCKET_1_S3_LATE_BLOCK, engageSeconds: CLEAN_BENCH_S3_SECONDS },
-      },
-    },
-    POCKET_1_S2_FORCING,
-  );
+  throw new EngineRulesError(shapeSRefusal("step 3's clean bench"));
 }
 
-/** Step 3's clean-bench free-run and late-block blocks on an overlay (plan §2.9): get-offs and engage at 50 s. */
-function withCleanBenchClocks(overlay: PocketOverlay): PocketOverlay {
-  return {
-    ...overlay,
-    blitzPickup: {
-      freeRun: { ...POCKET_1_S3_FREE_RUN, getOffSeconds: CLEAN_BENCH_S3_SECONDS, movingGetOffSeconds: CLEAN_BENCH_S3_SECONDS },
-      lateBlock: { ...POCKET_1_S3_LATE_BLOCK, engageSeconds: CLEAN_BENCH_S3_SECONDS },
-    },
-  };
-}
-
-/**
- * Step 4's clean bench (ADR-089 step 5, plan §4; filing §1.1; arm E0): `pocket-1.s4` built exactly as
- * the bundle is (Half and Follows on the base, then the overlay and must act per rusher through
- * `withOverlay`), on the clean bench's four leaves, with step 3's clean-bench free-run get-offs and
- * late-block engage time at 50 s. Stamped `pocket-1.s4` at a digest of its own; never patched after.
- */
+/** Step 4's clean bench (ADR-089 step 5, plan §4; arm E0): refused. */
 export function cleanBenchTunablesS4(): Tunables {
-  return cleanBenchTunablesS5(undefined, NO_READ_SYSTEM_OFFSETS);
+  throw new EngineRulesError(shapeSRefusal("step 4's clean bench"));
 }
 
 /** A part of the clean-pocket block an arm turns on (plan §1.2, §5.1): the five switches and the drop floor. */
@@ -216,42 +184,14 @@ export function cleanPocketBlockOf(parts: CleanBenchParts): PocketCleanPocket {
   };
 }
 
-/**
- * Step 5's clean bench (ADR-089 step 5, plan §4, §5.0, §5.1): step 4's clean bench with the three
- * read-system deltas moved by `offsets` (leaf patches on Half and Follows, `readSystemDeltaLeaves`;
- * an offset of 0 patches nothing) and, when `parts` is given, the clean-pocket block those parts give
- * (`cleanPocketBlockOf`), stamped `pocket-1.s5a`. With no parts the tree carries no block and is
- * stamped `pocket-1.s4` (E1, the fitted deltas alone); with no parts and no offsets it is
- * `cleanBenchTunablesS4()`'s tree. Built through `withOverlay`, at a digest of its own, never patched
- * after.
- */
-export function cleanBenchTunablesS5(parts: CleanBenchParts | undefined, offsets: ReadSystemOffsets = NO_READ_SYSTEM_OFFSETS): Tunables {
-  const horizons = POCKET_1_S2_LEAVES.reduce(applyTunablePatch, DEFAULT_TUNABLES);
-  const base = cleanBenchTunables(readSystemDeltaLeaves(offsets, horizons).reduce(applyTunablePatch, horizons));
-  const overlay = withCleanBenchClocks(POCKET_1_S4_OVERLAY);
-  if (parts === undefined) return withOverlay(base, POCKET_1_S4_RULES, overlay, POCKET_1_S2_FORCING);
-  const pocket = { ...overlay.pocket, cleanPocket: cleanPocketBlockOf(parts) };
-  return withOverlay(base, POCKET_1_S5A_RULES, { ...overlay, pocket }, POCKET_1_S2_FORCING);
+/** Step 5's clean bench (ADR-089 step 5, plan §4, §5.0, §5.1): refused. */
+export function cleanBenchTunablesS5(_parts: CleanBenchParts | undefined, _offsets: ReadSystemOffsets = NO_READ_SYSTEM_OFFSETS): Tunables {
+  throw new EngineRulesError(shapeSRefusal("step 5's clean bench"));
 }
 
-/**
- * Step 6's clean bench (ADR-089 step 6, plan §3.2 K1, §5.2; arms HB0 to HB2L and the funnel): E9's
- * tree, built as `cleanBenchTunablesS5` builds it (Half and Follows, the fitted deltas
- * `POCKET_1_S5A_LEAVES` as recorded, the clean bench's four leaves, step 4's overlay with the clean
- * bench's free-run and late-block clocks, every clean-pocket part, must act per rusher), with the outs
- * block `parts` and `options` give (`outsBlockOf`), stamped `pocket-1.s6` at a digest of its own.
- * Every part off is E9's tree with an all-off block. Built through `withOverlay`, never patched
- * after. Refused while the 5a fit is not recorded (E9's deltas are the fit's). Nothing plays it while
- * a step-6 petition its parts need is out: `checkStamp` refuses that tree (`step6Refusal`).
- */
-export function cleanBenchTunablesS6(parts: readonly OutsPart[], options: OutsOptions = RECOMMENDED_OUTS_OPTIONS): Tunables {
-  const fitted = POCKET_1_S5A_LEAVES;
-  if (fitted === undefined) throw new Error("cleanBenchTunablesS6: step 6's clean bench is E9's tree, whose deltas are the 5a fit's, and the fit is not recorded (POCKET_1_S5A_LEAVES)");
-  const horizons = POCKET_1_S2_LEAVES.reduce(applyTunablePatch, DEFAULT_TUNABLES);
-  const base = cleanBenchTunables(fitted.reduce(applyTunablePatch, horizons));
-  const overlay = withCleanBenchClocks(POCKET_1_S4_OVERLAY);
-  const pocket = { ...overlay.pocket, cleanPocket: cleanPocketBlockOf({ on: CLEAN_BENCH_PARTS }), outs: outsBlockOf(parts, options) };
-  return withOverlay(base, POCKET_1_S6_RULES, { ...overlay, pocket }, POCKET_1_S2_FORCING);
+/** Step 6's clean bench (ADR-089 step 6, plan §3.2 K1, §5.2; arms HB0 to HB2L and the funnel): refused. */
+export function cleanBenchTunablesS6(_parts: readonly OutsPart[], _options: OutsOptions = RECOMMENDED_OUTS_OPTIONS): Tunables {
+  throw new EngineRulesError(shapeSRefusal("step 6's clean bench"));
 }
 
 export const ONE_THREAT_SECONDS = Object.freeze([1.5, 2.5, 3.5] as const);

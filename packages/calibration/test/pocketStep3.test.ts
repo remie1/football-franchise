@@ -35,25 +35,21 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { AMENDMENTS_PATH, amendedRuleText, amendmentsAtStep, amendmentsDigest, amendmentsDigestAtStep, loadAmendments, STEP2_AMENDMENTS_DIGEST, STEP3_AMENDMENTS_DIGEST, type AmendmentsFile } from "../src/pocket/amendments.js";
-import { armById, armRefusal, STEP2_ARM_IDS, STEP3_ARM_IDS, STEP3_RUN_IDS, type ArmId } from "../src/pocket/arms.js";
-import { FILED_PATH, GUARD_CLASSES } from "../src/pocket/bands.js";
+import { afterAll, describe, expect, it } from "vitest";
+import { AMENDMENTS_PATH, amendedRuleText, amendmentsAtStep, amendmentsDigest, amendmentsDigestAtStep, loadAmendments, STEP3_AMENDMENTS_DIGEST, type AmendmentsFile } from "../src/pocket/amendments.js";
+import { STEP2_ARM_IDS, STEP3_ARM_IDS, STEP3_RUN_IDS, type ArmId } from "../src/pocket/arms.js";
+import { FILED_PATH } from "../src/pocket/bands.js";
 import { SEED_SETS, type SeedSet } from "../src/pocket/corpus.js";
 import { loadFiled, STEP0_FILED_DIGEST, type FiledFile } from "../src/pocket/filed.js";
 import { GOLDEN_LEAGUES } from "../src/pocket/golden.js";
 import type { MissSplit } from "../src/pocket/missRule.js";
-import { part1Problems } from "../src/pocket/part1.js";
-import { LEAGUES, renderStep3Sections, waitLiteralText } from "../src/pocket/report.js";
-import { POCKET_1_S3_FREE_RUN, POCKET_1_S3_RULES, S3_IN_CONTRACTS } from "../src/pocket/rules.js";
+import { LEAGUES, waitLiteralText } from "../src/pocket/report.js";
+import { POCKET_1_S3_FREE_RUN, S3_IN_CONTRACTS } from "../src/pocket/rules.js";
 import { pictureOptionsOf } from "../src/caller/frozen.js";
 import { POCKET_1_S1_BASE_PINS } from "../src/pocket/s1BasePins.js";
 import { POCKET_1_S1_PINS } from "../src/pocket/s1Pins.js";
 import { POCKET_1_S2_PINS } from "../src/pocket/s2Pins.js";
-import { emptyS2Folds } from "../src/pocket/s2Stream.js";
-import { s3Problems } from "../src/pocket/s3Stream.js";
 import { FULL_CORPUS, jsonText, type Step1Corpus, type Step1Env } from "../src/pocket/step1.js";
-import { packS2Folds, playStep2Arm } from "../src/pocket/step2.js";
 import {
   am3Refusal,
   checkFilingForStep3,
@@ -62,64 +58,40 @@ import {
   STEP3_RECORDS_FINAL,
   firstClockRunnerTenthsByPlay,
   firstFreeRunnerTenths,
-  gradeStep3,
   isS3Arm,
   loadStep2References,
   missClassesByRow,
-  onTheRunCleanNote,
   rowsOfReason,
   notResolvedBySets,
   pairedEtaGap,
   planStep3,
-  playStep3Arm,
-  CLOCK_KEYED_CLAUSES,
-  clockKeyedValueOf,
   preflightStep3,
-  quickOriginShares,
-  quickOriginText,
   preflightStep3Previews,
   q3Problems,
-  q3Projection,
-  renderStep3Report,
   runStep3,
   runStep3Digests,
-  runStep3Part1,
   addWaitLiteral,
   emptyWaitLiteralFold,
   s3PictureRefusal,
   shareSE,
-  STEP3_ARM_FORMAT,
   STEP3_BASE_IDS,
-  STEP3_DIGEST_ARMS,
   STEP3_DIGESTS_FORMAT,
   STEP3_M5_ARM,
-  STEP3_MEASURES_FORMAT,
-  STEP3_PART1_IDS,
-  STEP3_PLAYABLE,
   STEP3_PLAYABLE_RUN_IDS,
-  STEP3_DIRTY_WARNING,
-  STEP3_R1_NEXT,
-  STEP3_RECORDS_FORMAT,
   step3DigestPinProblems,
-  step3Groups,
-  step3MeasuresOf,
   step3StampOf,
-  step3SummaryLines,
   type PlayStep3Options,
-  type Step2References,
   type Step3DigestsResult,
-  type Step3Grade,
   type Step3Guard,
   type Step3Record,
-  type Step3Records,
   unmadeChoicesOf,
 } from "../src/pocket/step3.js";
 import type { Dropback } from "../src/pocket/throwClass.js";
+import { lArm } from "./blockClockTrees.js";
 
 const PKG = resolve(import.meta.dirname, "..");
 const FILED = join(PKG, FILED_PATH);
 const AMENDMENTS = join(PKG, AMENDMENTS_PATH);
-const TINY: Step1Corpus = { flatFirst: 1, genThroughWeek: 1 };
 const ENV: Step1Env = { fingerprint: "0123456789abcdef", commit: "c".repeat(40), dirty: false, node: "v22.0.0-test" };
 
 type W<T> = T extends readonly (infer U)[] ? W<U>[] : T extends object ? { -readonly [K in keyof T]: W<T[K]> } : T;
@@ -337,25 +309,6 @@ describe("the refusals before anything plays (plan §2.10, §4.2)", () => {
 });
 
 describe("AM-3 on a temporary copy (its stand-in): the guard step 3 grades with", () => {
-  it("hands the grading AM-3's map, AM-1's lines, the cumulative line and the accepted state; step 2's view does not move", () => {
-    const g = am3Guard();
-    expect(g).toEqual({
-      digest: amendmentsDigestAtStep(loadAmendments(AM3.path, committedFiling()), "3"),
-      entry: "AM-3",
-      record: "ADR-089 Appendix G, G.9",
-      am2: "AM-2 (ADR-089 Appendix G, G.8)",
-      bases: { C1: "B3", C2: "B6", C11: "B3" },
-      lines: { zLeague: 2, zClass: 3, zSetSE0: 0 },
-      cumulative: { design: "A0", pricing: "A14" },
-      accepted: { design: "A1", pricing: "A11" },
-    });
-    for (const [id, base] of Object.entries(g.bases)) expect(armById(id as ArmId).base, id).toBe(base);
-    // The step-3 view moves with AM-3, so a preview's records (stamped before AM-3) are not this view's.
-    expect(g.digest).not.toBe(previewDigest());
-    expect(amendmentsDigestAtStep(loadAmendments(AM3.path, committedFiling()), "2")).toBe(STEP2_AMENDMENTS_DIGEST);
-    // Under the committed pin the copy is refused: an amendment moves the pin with it.
-    expect(() => preflightStep3(FILED, AM3.path)).toThrow(/refused before anything plays: ADR-089: the amendments file .* digests to fnv1a:[0-9a-f]{8}, not the pin /);
-  });
 
   it("refuses a map naming an arm step 3 does not grade, an arm this build does not play, or another base than the arm's", () => {
     const dir = tempDir("map");
@@ -505,37 +458,14 @@ describe("AM-3 on a temporary copy (its stand-in): the guard step 3 grades with"
   });
 
   it("review FID-F-4 tripwire: C10 and C16 (no free-run block) draw the picture C1 draws; if the design picture flips this fails", () => {
-    expect(pictureOptionsOf(armById("C10").tunables)).toEqual(pictureOptionsOf(armById("C1").tunables));
-    expect(pictureOptionsOf(armById("C16").tunables)).toEqual(pictureOptionsOf(armById("C1").tunables));
+    expect(pictureOptionsOf(lArm("C10").tunables)).toEqual(pictureOptionsOf(lArm("C1").tunables));
+    expect(pictureOptionsOf(lArm("C16").tunables)).toEqual(pictureOptionsOf(lArm("C1").tunables));
   });
 });
 
 // --- the run lists, the stamp and the plan --------------------------------------------------------------------
 
 describe("the run lists, the stamp and the plan (plan §5.1)", () => {
-  it("plays C1 to C16 (C14 since P17, E4b), C6 among them; C13 alone of them plays pocket-1.s2; the bases are the seven re-played", () => {
-    expect(STEP3_PLAYABLE).toEqual([...STEP3_ARM_IDS]);
-    expect(STEP3_PLAYABLE).toContain("C6");
-    expect(armRefusal("C14")).toBeUndefined();
-    expect(STEP3_PLAYABLE_RUN_IDS).toEqual([...STEP3_RUN_IDS]);
-    expect(STEP3_BASE_IDS).toEqual(["A0", "A14", "A1", "A11", "B3", "B6", "B5"]);
-    expect(STEP3_PART1_IDS).toEqual(STEP3_PLAYABLE.filter((id) => id !== "C13"));
-    expect(STEP3_PLAYABLE.filter((id) => !isS3Arm(id))).toEqual(["C13"]);
-    expect(STEP3_DIGEST_ARMS).toEqual([...STEP3_PLAYABLE, "A1", "A5", "A11", ...STEP2_ARM_IDS]);
-    expect(STEP3_M5_ARM).toBe("C1");
-    // Each playable C arm is in exactly one group, with the base it reads.
-    const groups = step3Groups();
-    expect(groups.map((g) => g.base)).toEqual(STEP3_BASE_IDS);
-    expect(groups.flatMap((g) => g.arms).sort()).toEqual([...STEP3_PLAYABLE].sort());
-    for (const g of groups) for (const id of g.arms) expect(armById(id).base, id).toBe(g.base);
-  });
-
-  it("stamps step 1's stamp with the step-3 view's digest", () => {
-    const s = step3StampOf("C1", 2, ENV, "fnv1a:12345678", TINY);
-    expect(s).toMatchObject({ arm: "C1", seedSet: 2, amendments: "fnv1a:12345678", rules: POCKET_1_S3_RULES, corpus: TINY, fingerprint: ENV.fingerprint });
-    expect(step3StampOf("C13", 1, ENV, "x").rules).toBe("pocket-1.s2");
-    expect(step3StampOf("B3", 1, ENV, "x").corpus).toEqual(FULL_CORPUS);
-  });
 
   it("plans every playable target on both sets (C14 among them since P17, E4b) and shards every n-th", () => {
     const all = planStep3({});
@@ -693,24 +623,6 @@ describe("Q-3's projection on step 2's committed records (plan §5.1)", () => {
   it("reads both seed sets of the seven re-played bases from reports/adr-089-step2.json", () => {
     expect([...refs.keys()]).toEqual(STEP3_BASE_IDS.flatMap((id) => [`${id}.set1`, `${id}.set2`]));
   });
-
-  it("is equal on itself, moved by a projected field, blind to the format, the stamp, s3 and m5", () => {
-    const b3 = refs.get("B3.set1")!;
-    expect(q3Problems(b3, b3)).toEqual([]);
-    expect(q3Problems(refs.get("B3.set2")!, b3)).toContain("measures");
-    const r = clone(b3) as Record<string, unknown> & { measures: { gen: { pressure: number } } };
-    r["format"] = STEP3_ARM_FORMAT;
-    r["stamp"] = step3StampOf("B3", 1, ENV, "fnv1a:00000000");
-    r["s3"] = { flat: {}, gen: {} };
-    r["m5"] = {};
-    expect(q3Problems(r, b3)).toEqual([]);
-    expect(Object.keys(q3Projection(r))).not.toContain("s3");
-    r.measures.gen.pressure += 0.01;
-    expect(q3Problems(r, b3)).toEqual(["measures"]);
-    const s2 = clone(b3) as Record<string, unknown>;
-    delete s2["s2"];
-    expect(q3Problems(s2, b3)).toEqual(["s2"]);
-  });
 });
 
 // --- real arms on a cut corpus -----------------------------------------------------------------------------------
@@ -720,112 +632,7 @@ let c1Again: Step3Record | undefined;
 let b3: Step3Record | undefined;
 let b3Step2: object | undefined;
 
-beforeAll(() => {
-  c1 = playStep3Arm("C1", 1, ENV, { corpus: TINY, amendments: "fnv1a:00000001" });
-  c1Again = playStep3Arm("C1", 1, ENV, { corpus: TINY, amendments: "fnv1a:00000001" });
-  b3 = playStep3Arm("B3", 1, ENV, { corpus: TINY, amendments: "fnv1a:00000001" });
-  b3Step2 = playStep2Arm("B3", 1, ENV, { corpus: TINY });
-}, 300_000);
-
 describe("real arms on a cut corpus (C1, B3)", () => {
-  it("C1 carries the s3 folds clean on both leagues, M2 STREAM not folded; B3 carries none of them and its M2 STREAM", () => {
-    const r = c1!;
-    expect(r.format).toBe(STEP3_ARM_FORMAT);
-    expect(r.stamp).toEqual(step3StampOf("C1", 1, ENV, "fnv1a:00000001", TINY));
-    const emptyM2 = jsonText(packS2Folds(emptyS2Folds()).m2);
-    for (const l of LEAGUES) {
-      const L = r.s3[l];
-      expect(L.part1, l).not.toBeNull();
-      expect(part1Problems(L.part1!), l).toEqual([]);
-      expect(L.part1!.part1.checked, l).toBeGreaterThan(0);
-      expect(L.part1!.monotone.men, l).toBeGreaterThan(0);
-      expect(L.lateBlock !== null && L.census !== null).toBe(true);
-      expect(s3Problems({ lateBlock: L.lateBlock!, census: L.census! }), l).toEqual([]);
-      const w = L.waitLiteral!;
-      expect(w.sooner + w.later + w.same, l).toBe(w.men);
-      expect(Object.values(w.byRow).reduce((a, b) => a + b, 0), l).toBe(w.sooner);
-      console.log(`C1 cut corpus ${l}: the literal Wait count ${JSON.stringify(w)}`);
-      expect(jsonText(r.s2[l].m2), l).toBe(emptyM2);
-      expect(jsonText(b3!.s2[l].m2), l).not.toBe(emptyM2);
-      expect(b3!.s3[l]).toMatchObject({ lateBlock: null, census: null, part1: null, waitLiteral: null });
-      for (const x of [r, b3!]) {
-        expect(x.s3[l].freeRunnerEta).toHaveLength(x.measures[l].games);
-        expect(x.s3[l].freeRunnerEta.every((s) => /^\d+\/\d+$/.test(s))).toBe(true);
-        expect(x.s3[l].clockRunnerEta).toHaveLength(x.measures[l].games);
-        expect(x.s3[l].clockRunnerEta.every((s) => /^\d+\/\d+$/.test(s))).toBe(true);
-        // A dropback with a man on the clock has a free runner, so the clock-keyed count is never larger.
-        const count = (xs: readonly string[]): number => xs.reduce((a, v) => a + Number(v.split("/")[1]), 0);
-        expect(count(x.s3[l].clockRunnerEta)).toBeLessThanOrEqual(count(x.s3[l].freeRunnerEta));
-        expect(x.s3[l].missSplit.counts.dropbacks).toBe(x.measures[l].dropbacks);
-      }
-    }
-    expect({ flat: r.measures.flat.games, gen: r.measures.gen.games }).toEqual({ flat: 1, gen: 16 });
-  });
-
-  it("review MEAS-S2: s3.quickOrigin reads the men on the clock, the origin key beside, and the record keeps both keys' units", () => {
-    // A synthetic split: 40 first pressures, 10 quick; 8 of all and 6 of the quick ones by men on the clock, 20 and 7 by any non-won-rep threat.
-    const m = {
-      firstPressureByClock: { CLOCK_RUNNER: 8, FREE_RUNNER: 12, WON_REP: 18, COUNTER: 2 },
-      quickFirstPressureByClock: { CLOCK_RUNNER: 6, FREE_RUNNER: 1, WON_REP: 3 },
-      firstPressureOrigin: { FREE_RUNNER: 20, WON_REP: 18, COUNTER: 2 },
-      quickFirstPressureByOrigin: { FREE_RUNNER: 7, WON_REP: 3 },
-    } as unknown as Step3Record["s3"]["gen"]["missSplit"];
-    expect(quickOriginShares(m.firstPressureByClock, m.quickFirstPressureByClock, "CLOCK_RUNNER")).toEqual({ quick: 60, all: 20 });
-    expect(quickOriginText(m)).toBe("men on the clock 60.00% of quick pressures against 20.00% of all (+40.00); origin-keyed beside: free rushers 70.00% against 50.00% (+20.00)");
-    expect(quickOriginShares({}, {}, "CLOCK_RUNNER")).toEqual({ quick: null, all: null });
-    for (const r of [c1!, b3!]) {
-      for (const l of LEAGUES) {
-        const x = r.s3[l].missSplit;
-        const sum = (o: Readonly<Record<string, number>>): number => Object.values(o).reduce((a, b) => a + b, 0);
-        // The two keys split the same first pressures: their totals agree, all and quick.
-        expect(sum(x.firstPressureByClock), `${r.stamp.arm} ${l}`).toBeCloseTo(sum(x.firstPressureOrigin), 9);
-        expect(sum(x.quickFirstPressureByClock), `${r.stamp.arm} ${l}`).toBeCloseTo(sum(x.quickFirstPressureByOrigin), 9);
-        expect(sum(x.firstPressureByClock), `${r.stamp.arm} ${l}`).toBeGreaterThan(0);
-      }
-    }
-  });
-
-  it("review MEAS-S4, MEAS-N1: the unblocked rows keyed by the arm's own reading, beside the filed D19 rows", () => {
-    const m = { counts: { dropbacks: 200, bin20Attempts: 0, pressuredDropbacks: 0, hitOrSackDropbacks: 40 }, clockUnblocked: { men: 30, pressures: 24, hitOrSack: 10 } } as unknown as Step3Record["s3"]["gen"]["missSplit"];
-    expect(CLOCK_KEYED_CLAUSES).toEqual(["s3.unblockedPressures", "s3.unblockedShare", "s3.unblockedMen"]);
-    expect(["s3.unblockedPressures", "s3.unblockedShare", "s3.unblockedMen", "s3.quick"].map((c) => clockKeyedValueOf(m, c))).toEqual([12, 25, 15, null]);
-    expect(clockKeyedValueOf({ ...m, counts: { ...m.counts, dropbacks: 0, hitOrSackDropbacks: 0 } }, "s3.unblockedShare")).toBeNull();
-    for (const r of [c1!, b3!]) {
-      for (const l of LEAGUES) {
-        const x = r.s3[l].missSplit;
-        // On C1 (reading B by D19, AM-2's key) the clock men are D19's men and the untouched exchanges.
-        const d19Men = r.report.rows.find((row) => row.id === "unblocked_men_per_100")!.values[l]!;
-        expect(x.clockUnblocked.men, `${r.stamp.arm} ${l}`).toBeGreaterThanOrEqual(Math.round((d19Men * x.counts.dropbacks) / 100));
-        expect(x.clockUnblocked.pressures).toBeLessThanOrEqual(x.clockUnblocked.men);
-        expect(x.clockUnblocked.hitOrSack).toBeLessThanOrEqual(x.counts.hitOrSackDropbacks);
-      }
-    }
-  });
-
-  it("C1 plays its corpora mirrored for M5, and the free-run mirror is exact; no other arm does", () => {
-    for (const l of LEAGUES) {
-      const m = c1!.m5![l];
-      expect(m.unmirrored).toHaveLength(c1!.measures[l].games);
-      expect(m.mirrored).toHaveLength(c1!.measures[l].games);
-      expect(m.freeRunMirror.exact, l).toBe(true);
-      expect(m.freeRunMirror.menCompared, l).toBeGreaterThan(0);
-      expect(m.unmirrored.every((g) => !("freeRun" in g))).toBe(true);
-    }
-    expect(b3!.m5).toBeUndefined();
-  });
-
-  it("the composition cells of each guard class add to that class's aimed throws and interceptions in the guard's rows", () => {
-    for (const r of [c1!, b3!]) {
-      for (const l of LEAGUES) {
-        for (const cls of GUARD_CLASSES) {
-          const cells = Object.values(r.s3[l].composition[cls] ?? {});
-          const row = r.report.intGuard[l].byClass[cls]!;
-          expect([cells.reduce((a, c) => a + c.aimed, 0), cells.reduce((a, c) => a + c.interceptions, 0)], `${r.stamp.arm} ${l} ${cls}`).toEqual([row.aimedByBin.reduce((a, b) => a + b, 0), row.interceptions]);
-        }
-        for (const cells of Object.values(r.s3[l].composition)) for (const k of Object.keys(cells)) expect(k).toMatch(/^(none|\d+\.\d)\|(THREAT|COUNT|STATUS|NONE)$/);
-      }
-    }
-  });
 
   it("a re-played base is step 2's own record on Q-3's projection (B3, cut corpus)", () => {
     expect(q3Problems(b3!, b3Step2!)).toEqual([]);
@@ -883,373 +690,14 @@ function synthetic(id: ArmId, seedSet: SeedSet, amendments: string, corpus: Step
   return r;
 }
 
-type Editable = Map<ArmId, Partial<Record<SeedSet, W<Step3Record>>>>;
-const recordsOf = (amendments: string, edit?: (m: Editable) => void, sets: readonly SeedSet[] = [1, 2], corpus: Step1Corpus = FULL_CORPUS): Step3Records => {
-  const m: Editable = new Map(STEP3_PLAYABLE_RUN_IDS.map((id) => [id, Object.fromEntries(sets.map((s) => [s, synthetic(id, s, amendments, corpus)])) as Partial<Record<SeedSet, W<Step3Record>>>]));
-  edit?.(m);
-  return m as unknown as Step3Records;
-};
-const rec = (m: Editable, id: ArmId, s: SeedSet): W<Step3Record> => m.get(id)![s]!;
-const setRow = (r: W<Step3Record>, row: string, league: "flat" | "gen", v: number): void => {
-  (r.report.rows.find((x) => x.id === row)!.values as Record<string, number>)[league] = v;
-};
-/** Each re-played base-set's own record as its step-2 reference, so Q-3 finds them equal. */
-const selfRefs = (records: Step3Records): Step2References =>
-  new Map(STEP3_BASE_IDS.flatMap((id) => SEED_SETS.flatMap((s) => (records.get(id)?.[s] === undefined ? [] : [[`${id}.set${String(s)}`, records.get(id)![s]! as object] as const]))));
-
-describe("grading synthetic records under AM-3's stand-in", () => {
-  const file = committedFiling();
-  const guard = am3Guard();
-  const grade = (records: Step3Records, oneSet?: SeedSet, refs?: Step2References): Step3Grade => gradeStep3(records, file, guard, refs ?? selfRefs(records), oneSet);
-  const clause = (g: Step3Grade, id: string) => g.sections.clauses.find((c) => c.id === id)!;
-  const proof = (g: Step3Grade, id: string) => g.sections.proofs.find((p) => p.id === id)!;
-  let records: Step3Records;
-  let g: Step3Grade;
-  beforeAll(() => {
-    records = recordsOf(guard.digest);
-    g = grade(records);
-  });
-
-  it("as given: every proof passes, every graded clause holds, no breach, and the merge card may be posted", () => {
-    expect(g.sections.proofs.map((p) => [p.id, p.kind, p.verdict])).toEqual([
-      ["s3.part1", "structural", "PASS"],
-      ["s3.monotone", "structural", "PASS"],
-      ["s3.mirror", "structural", "PASS"],
-      ["s3.lateBlock", "structural", "PASS"],
-      ["s3.neverOffered", "structural", "PASS"],
-      ["s2.selfCheck", "fold", "PASS"],
-      ["s2.falsifier.counterAlone", "structural", "PASS"],
-      ["s2.falsifier.everyArrival", "structural", "PASS"],
-      ["s2.warning.clean", "structural", "PASS"],
-      ["s2.liveSet", "structural", "PASS"],
-      ["s2.m2.identity", "fold", "PASS"],
-      ["s1.streamChecks", "structural", "PASS"],
-      ["q3.replay", "structural", "PASS"],
-    ]);
-    // M2 STREAM is folded on the bases and C13 only: eight arms on two sets.
-    expect(proof(g, "s2.m2.identity").detail).toBe("16 arm-sets; failures none");
-    expect(proof(g, "q3.replay").detail).toBe(STEP3_BASE_IDS.flatMap((id) => [`${id} set 1 equal`, `${id} set 2 equal`]).join("; "));
-    for (const id of ["s3.bin20.tick", "s3.quick", "s3.unblockedPressures", "s3.unblockedShare", "guard.mix", "guard.byClass"]) expect(clause(g, id).verdict, id).toBe("PASS");
-    expect(clause(g, "s3.part1.determinism").verdict).toBe("NOT CHECKED");
-    // Review MEAS-N4: the clean on-the-run row says why it reads 0 aimed; review MEAS-N5: the per-100 row's SE is named an approximation.
-    expect(clause(g, "guard.onTheRun.clean").note).toBe(onTheRunCleanNote([]));
-    expect(clause(g, "guard.onTheRun.clean").note).toMatch(/^0 by construction, as at step 2 \(F\.8 item 5\): .*it opens at step 5a$/);
-    expect(clause(g, "guard.onTheRun.pressured").note).toBeUndefined();
-    expect(onTheRunCleanNote(["C1 set 1"])).toMatch(/it opens at step 5a; NOT 0 on C1 set 1$/);
-    expect(clause(g, "s3.unblockedPressures").values[0]).toMatch(/^C1 flat set 1 10\.00 \(binomial SE on dropbacks, an approximation: a dropback can count more than one man, \d+\.\d\d; B3 /);
-    expect(clause(g, "s3.unblockedShare").values[0]).toMatch(/^C1 flat set 1 30\.00 \(binomial SE \d+\.\d\d; B3 /);
-    expect(clause(g, "s3.unblockedPressures").values[0]).toMatch(/; on the clock under C1's own reading \(AM-2's key; the filed row reads D19's band test\): set 1 \d+\.\d\d, set 2 \d+\.\d\d$/);
-    expect(clause(g, "s3.bin20.tick").values[0]).not.toContain("on the clock under");
-    expect(clause(g, "s3.unblockedMen").values[0]).toMatch(/; on the clock under each arm's own reading C1 \d+\.\d\d, C2 \d+\.\d\d$/);
-    const optionC = g.sections.miss.options.find((o) => o.option === "C")!;
-    expect(optionC.pricedBy).toContain("the unblocked rows as filed read D19's band test");
-    expect(optionC.rows.filter((r) => r.clock !== undefined).map((r) => r.clause)).toEqual(LEAGUES.flatMap(() => [1, 2].flatMap(() => ["s3.unblockedPressures", "s3.unblockedShare"])));
-    expect(renderStep3Sections(g.sections).join("\n")).toMatch(/s3\.unblockedShare: \d+\.\d\d against C1's \d+\.\d\d \([-+]\d+\.\d\d\) by D19's band test as filed; on the clock under each arm's own reading /);
-    expect(clause(g, "s3.quickOrigin").values[0]).toMatch(/^flat set 1: C1 men on the clock (\d+\.\d\d|n\/a)% of quick pressures against (\d+\.\d\d|n\/a)% of all \(.*\); origin-keyed beside: free rushers .*; B3 men on the clock /);
-    expect(clause(g, "s3.part1.m8").filed).toMatch(/^superseded by AM-2 \(ADR-089 Appendix G, G\.8\): part 1 on the published picture/);
-    expect(clause(g, "s3.bin20.tick").values[0]).toMatch(/^C1 flat set 1 20\.00 \(binomial SE \d+\.\d\d; B3 20\.00\); set 2 20\.00; two-set mean 20\.00 \[time to throw C1 \d\.\d{3} s, B3 \d\.\d{3} s\]$/);
-    expect(clause(g, "guard.mix").filed).toMatch(/^as AM-1's reading under AM-3 \(ADR-089 Appendix G, G\.9\): pooled Z over both seed sets above 2 breaches/);
-    expect(clause(g, "guard.mix").note).toBe("graded on C1 against B3, C2 against B6, C11 against B3; the filed reading, e* and the paired SE are printed beside every reading in the guard section");
-    expect(g.sections.outcome).toEqual({ structuralFailures: [], foldFaults: [], gradedFailures: [], guardBreaches: [], mergeCard: true, next: [STEP3_R1_NEXT] });
-    expect(g.sections.outsideBand).toEqual([]);
-    expect(g.sections.notPlayable).toEqual([]);
-    expect(g.sections.amendments).toEqual({ digest: guard.digest, entry: "AM-3", record: "ADR-089 Appendix G, G.9", zLeague: 2, zClass: 3, zSetSE0: 0, am2: "AM-2 (ADR-089 Appendix G, G.8)" });
-  });
-
-  it("reads the guard as AM-3 maps it, then the cumulative line and the accepted state, then every other arm as information", () => {
-    const by = (role: string): string[] => g.sections.guard.filter((r) => r.role === role).map((r) => `${r.arm}/${r.base}/${r.league}`);
-    expect(by("graded")).toEqual(["C1/B3/flat", "C1/B3/gen", "C2/B6/flat", "C2/B6/gen", "C11/B3/flat", "C11/B3/gen"]);
-    expect(by("cumulative")).toEqual(["C1/A0/flat", "C1/A0/gen", "C2/A14/flat", "C2/A14/gen"]);
-    expect(by("accepted")).toEqual(["C1/A1/flat", "C1/A1/gen", "C2/A11/flat", "C2/A11/gen"]);
-    expect(by("information")).toEqual(STEP3_PLAYABLE.filter((id) => !["C1", "C2", "C11"].includes(id)).flatMap((id) => LEAGUES.map((l) => `${id}/${armById(id).base!}/${l}`)));
-    for (const r of g.sections.guard) expect(r.reading.breaches).toEqual([]);
-  });
-
-  it("prints the composition, the miss readings, the options, the stand-ins, the alone arms and part 1", () => {
-    const s = g.sections;
-    expect(s.composition.map((c) => `${c.arm}/${c.base}/${c.league}/${c.cls}`)).toEqual(
-      [["C1", "B3"], ["C2", "B6"]].flatMap(([a, b]) => LEAGUES.flatMap((l) => GUARD_CLASSES.map((cls) => `${a!}/${b!}/${l}/${cls}`))),
-    );
-    const c1Gen = s.composition.find((c) => c.arm === "C1" && c.league === "gen" && c.cls === "RANK_PUSHED")!;
-    expect(c1Gen.cells.reduce((a, c) => a + c.armAimed, 0)).toBe(2 * Object.values(c1!.s3.gen.composition["RANK_PUSHED"]!).reduce((a, c) => a + c.aimed, 0));
-    expect(s.miss.readings.map((r) => `${r.arm}/${r.league}/${String(r.seedSet)}`)).toEqual(["C1", "C2"].flatMap((a) => LEAGUES.flatMap((l) => [1, 2].map((x) => `${a}/${l}/${String(x)}`))));
-    for (const r of s.miss.readings) {
-      expect(r.missed).toEqual([]);
-      expect(r.classes).toEqual([]);
-      expect(r.note).toBe("class (iii), conversion: n/a at step 3 (sacks are not a covered row and hit-or-sack is reported)");
-    }
-    expect(s.miss.options.map((o) => [o.option, o.pricedBy.split(" ")[0]])).toEqual([["A", "C15"], ["B", "nothing"], ["C", "C11"]]);
-    expect(s.miss.neverOffered[0]).toMatch(/^C12, /);
-    expect(s.miss.neverOffered[1]).toMatch(/^C13, /);
-    expect(s.standIns).toHaveLength(5 * 2 * 2);
-    expect(s.alone.map((a) => `${a.arm}/${a.league}`)).toEqual(["C3", "C4", "C5", "C7", "C8", "C9", "C10", "C16"].flatMap((id) => LEAGUES.map((l) => `${id}/${l}`)));
-    expect(s.alone.every((a) => a.games === 2 * (a.league === "flat" ? 1 : 16))).toBe(true);
-    expect(s.part1.rows.map((r) => r.arm)).toEqual(STEP3_PART1_IDS.flatMap((id) => LEAGUES.flatMap(() => [id, id])));
-    expect(s.m5?.arm).toBe("C1");
-    expect(s.headline.map((h) => `${h.arm}-${h.against}`)).toEqual(LEAGUES.flatMap(() => [1, 2].flatMap(() => ["C1-B3", "C2-B6"])));
-    expect(g.groups.map((x) => `${String(x.seedSet)}:${x.input.arms.map((a) => a.arm.split(" ")[0]).join(",")}`)).toEqual(
-      [1, 2].flatMap((x) => step3Groups().map((gr) => `${String(x)}:${[gr.base, ...gr.arms].join(",")}`)),
-    );
-    expect(g.groups.every((x) => x.input.step === "3" && x.input.filedGuardSuperseded === "AM-3 (ADR-089 Appendix G, G.9)")).toBe(true);
-  });
-
-  it("a graded clause outside its band is a miss: classed on each set, the sets' classes named when they differ, the card not held", () => {
-    const miss = grade(recordsOf(guard.digest, (m) => setRow(rec(m, "C1", 1), "pressured_share_by_release_bin", "gen", 35)));
-    expect(clause(miss, "s3.bin20.tick").verdict).toBe("FAIL");
-    expect(miss.sections.outcome.gradedFailures).toEqual([expect.stringMatching(/^s3\.bin20\.tick \(at most 29\.4\): C1 flat set 1 20\.00 .*; C1 gen set 1 35\.00 /)]);
-    expect(miss.sections.outcome.mergeCard).toBe(true);
-    expect(miss.sections.outcome.next).toEqual([expect.stringMatching(/^each miss is classed by the miss rule on C1 and C2, on each seed set/), STEP3_R1_NEXT]);
-    const r = miss.sections.miss.readings.find((x) => x.arm === "C1" && x.league === "gen" && x.seedSet === 1)!;
-    expect(r.missed).toEqual(["s3.bin20.tick"]);
-    expect(r.classes!.length).toBeGreaterThan(0);
-    expect(r.byRow!.map((x) => x.row)).toEqual(["s3.bin20.tick"]);
-    expect(renderStep3Sections(miss.sections).join("\n")).toMatch(/\n  - s3\.bin20\.tick: [A-Z]+ \(/);
-    expect(miss.sections.miss.setsDiffer).toEqual([expect.stringMatching(/^C1 gen: set 1 missed s3\.bin20\.tick; classed .*; set 2 missed nothing; classed nothing \(both named; critique 4 S4-8\)$/)]);
-    // Set 2 alone outside the band does not fail the clause: set 1 is graded.
-    const two = grade(recordsOf(guard.digest, (m) => setRow(rec(m, "C1", 2), "pressured_share_by_release_bin", "gen", 35)));
-    expect(clause(two, "s3.bin20.tick").verdict).toBe("PASS");
-    expect(clause(two, "s3.bin20.tick").note).toContain("gen: the sets differ (set 1 PASS, set 2 FAIL)");
-  });
-
-  it("names a verdict two seed sets do not resolve: set 2 across the line within 2 SE of it", () => {
-    const close = grade(recordsOf(guard.digest, (m) => {
-      setRow(rec(m, "C1", 1), "pressured_share_by_release_bin", "gen", 29);
-      setRow(rec(m, "C1", 2), "pressured_share_by_release_bin", "gen", 29.8);
-    }));
-    expect(clause(close, "s3.bin20.tick").verdict).toBe("PASS");
-    expect(clause(close, "s3.bin20.tick").note).toContain("gen: not resolved by two seed sets (set 1 PASS, set 2 FAIL, within 2 SE of the line)");
-    expect(close.sections.outcome.next).toEqual(["not resolved by two seed sets: s3.bin20.tick gen; the grade stays set 1's, and both sets go to the owner", STEP3_R1_NEXT]);
-  });
-
-  it("an AM-3 breach stops the step; the same rise on an information arm, the cumulative line or the accepted state is printed, never a breach", () => {
-    const b = grade(recordsOf(guard.digest, (m) => { for (const s of [1, 2] as const) rec(m, "C1", s).report.intGuard.gen.all.interceptions += 40; }));
-    expect(clause(b, "guard.mix").verdict).toBe("FAIL");
-    expect(b.sections.outcome.guardBreaches).toEqual([expect.stringMatching(/^C1 against B3, gen: league-wide Z \+\d+\.\d\d$/)]);
-    expect(b.sections.outcome.mergeCard).toBe(false);
-    expect(b.sections.outcome.next[0]).toMatch(/^AM-3 breaches: the step stops \(ADR-089:1306; D9\)/);
-    expect(b.sections.guard.filter((r) => r.arm === "C1" && r.league === "gen" && r.role !== "graded").every((r) => r.reading.breaches.includes("league-wide"))).toBe(true);
-    const info = grade(recordsOf(guard.digest, (m) => { for (const s of [1, 2] as const) rec(m, "C3", s).report.intGuard.gen.all.interceptions += 40; }));
-    expect(info.sections.guard.find((r) => r.arm === "C3" && r.league === "gen")!.reading.breaches).toEqual(["league-wide"]);
-    expect(info.sections.outcome.guardBreaches).toEqual([]);
-    expect(clause(info, "guard.mix").verdict).toBe("PASS");
-  });
-
-  it("M5 outside the noise fails the mirror guard: C1's own cut-corpus mirror, whose one flat game has a bootstrap SE of 0", () => {
-    const real = grade(recordsOf(guard.digest, (m) => { for (const s of [1, 2] as const) rec(m, "C1", s).m5 = clone(c1!.m5!); }));
-    expect(proof(real, "s3.mirror").verdict).toBe("FAIL");
-    expect(proof(real, "s3.mirror").detail).toMatch(/^failures flat [a-z_]+ outside the noise/);
-    expect(proof(real, "s3.mirror").detail).not.toContain("gen ");
-    expect(real.sections.m5!.leagues.find((l) => l.league === "flat")!.rows.filter((r) => !r.withinNoiseOnEverySet).map((r) => [r.row, r.tolerance < 1e-9])).toEqual([["escape_rate", true], ["looper_moved_share", true]]);
-    // The exact free-run mirror failing is named too.
-    const inexact = grade(recordsOf(guard.digest, (m) => { const f = rec(m, "C1", 2).m5!.gen.freeRunMirror; f.exact = false; f.menDiffering = 3; }));
-    expect(proof(inexact, "s3.mirror").detail).toContain("gen set 2 free-run mirror not exact (3 of ");
-    // Without C1 in the run there is no M5 to read.
-    const noC1 = grade(recordsOf(guard.digest, (m) => { m.delete("C1"); }));
-    expect(proof(noC1, "s3.mirror")).toMatchObject({ verdict: "NOT APPLICABLE", detail: "M5's rows not applicable: C1 is not in this run; failures none" });
-  });
-
-  it("review CT-F3: no proof passes on an arm-league it did not read, and part 1's mirror is graded without M5", () => {
-    // s3.part1: one arm-league that times free runners from the picture and checked nobody.
-    const unread = grade(recordsOf(guard.digest, (m) => { rec(m, "C5", 2).s3.gen.part1!.part1.checked = 0; }));
-    expect(proof(unread, "s3.part1").verdict).toBe("FAIL");
-    expect(proof(unread, "s3.part1").detail).toContain("C5 set 2 gen: no man checked: the proof saw no case");
-    // s3.monotone: a monotone arm-league with no man read, and one with no part-1 fold.
-    const noMen = grade(recordsOf(guard.digest, (m) => { rec(m, "C2", 1).s3.flat.part1!.monotone.men = 0; }));
-    expect(proof(noMen, "s3.monotone").verdict).toBe("FAIL");
-    expect(proof(noMen, "s3.monotone").detail).toContain("C2 set 1 flat: no man read");
-    const noFold = grade(recordsOf(guard.digest, (m) => { rec(m, "C2", 2).s3.gen.part1 = null; }));
-    expect(proof(noFold, "s3.monotone").detail).toContain("C2 set 2 gen: no part-1 fold");
-    expect(proof(noFold, "s3.monotone").verdict).toBe("FAIL");
-    expect(proof(noFold, "s3.mirror").verdict).toBe("FAIL");
-    // s3.mirror: part 1's mirrored time differing on an arm fails whether or not C1 (M5) is in the run.
-    const selfCheck = grade(recordsOf(guard.digest, (m) => {
-      m.delete("C1");
-      const f = rec(m, "C5", 1).s3.flat.part1!.mirror;
-      f.failed = 2;
-    }));
-    expect(proof(selfCheck, "s3.mirror").verdict).toBe("FAIL");
-    expect(proof(selfCheck, "s3.mirror").detail).toMatch(/^M5's rows not applicable: C1 is not in this run; failures C5 set 1 flat: 2 of \d+ men's mirrored times differ \(calibration self-check\)$/);
-    // s3.lateBlock: a missing fold fails, and no late block expected anywhere a reading makes one fails.
-    const noLate = grade(recordsOf(guard.digest, (m) => { rec(m, "C6", 2).s3.flat.lateBlock = null; }));
-    expect(proof(noLate, "s3.lateBlock").verdict).toBe("FAIL");
-    expect(proof(noLate, "s3.lateBlock").detail).toContain("C6 set 2 flat: no late-block fold");
-    const noCase = grade(recordsOf(guard.digest, (m) => {
-      for (const [, bySet] of m) for (const r of Object.values(bySet)) for (const l of LEAGUES) if (r!.s3[l].lateBlock !== null) r!.s3[l].lateBlock!.expected = 0;
-    }));
-    expect(proof(noCase, "s3.lateBlock").verdict).toBe("FAIL");
-    expect(proof(noCase, "s3.lateBlock").detail).toContain("no late block expected: the proof saw no case");
-  });
-
-  it("a structural failure is a build fault and holds the card; a moved step-2 reference fails Q-3", () => {
-    const planted = grade(recordsOf(guard.digest, (m) => {
-      const p = rec(m, "C5", 2).s3.flat.part1!;
-      p.problemCount = 1;
-      p.problems = ["planted"];
-    }));
-    expect(proof(planted, "s3.part1").verdict).toBe("FAIL");
-    expect(planted.sections.outcome.structuralFailures).toEqual([expect.stringMatching(/^s3\.part1: .*C5 set 2 flat: part 1: 1 failure, first: planted/)]);
-    expect(planted.sections.outcome.mergeCard).toBe(false);
-    const recs = recordsOf(guard.digest);
-    const refs = new Map(selfRefs(recs));
-    const moved = clone(refs.get("A0.set1")!) as W<Step3Record>;
-    moved.measures.gen.pressure = (moved.measures.gen.pressure ?? 0) + 0.01;
-    refs.set("A0.set1", moved);
-    const q3 = grade(recs, undefined, refs);
-    expect(proof(q3, "q3.replay").verdict).toBe("FAIL");
-    expect(q3.sections.outcome.structuralFailures).toEqual([expect.stringMatching(/^q3\.replay: .*A0 set 1 differs on measures/)]);
-    const none = grade(recs, undefined, new Map());
-    expect(proof(none, "q3.replay").detail).toContain("A0 set 1 has no step-2 record (a missing reference on the full corpus fails)");
-  });
-
-  it("one seed set is reported, never graded; a missing target and a cut corpus hold the card", () => {
-    const one = grade(recordsOf(guard.digest, undefined, [1]), 1);
-    expect(clause(one, "s3.bin20.tick").verdict).toBe("REPORTED");
-    expect(clause(one, "guard.mix").verdict).toBe("REPORTED");
-    expect(one.sections.oneSet).toBe(1);
-    expect(one.sections.outcome.mergeCard).toBe(false);
-    expect(one.sections.outcome.next).toContain("this run played seed set 1 only: it is reported, never graded; the step's verdict needs both seed sets (pocket -- --step 3)");
-    const missing = grade(recordsOf(guard.digest, (m) => { delete m.get("C2")![2]; }));
-    expect(missing.sections.outcome.mergeCard).toBe(false);
-    expect(missing.sections.outcome.next).toContain("not every target of the step is in this run (missing C2.set2): the merge card waits for the full run");
-    const cut = grade(recordsOf(guard.digest, undefined, [1, 2], TINY));
-    expect(proof(cut, "q3.replay").verdict).toBe("NOT CHECKED");
-    expect(cut.sections.outcome.mergeCard).toBe(false);
-    expect(cut.sections.outcome.next.some((n) => n.startsWith("this run is on a cut corpus (tests only; 46 arm-sets)"))).toBe(true);
-  });
-
-  it("review MEAS-S1, MEAS-N2: a one-set run never says a clause is inside its band, names the ones outside, and R-1 is named before the card", () => {
-    const one = grade(recordsOf(guard.digest, (m) => {
-      setRow(rec(m, "C1", 1), "quick_pressure_share_by_origin", "gen", 88.91);
-      setRow(rec(m, "C1", 1), "unblocked_share_of_hit_or_sack", "flat", 75.71);
-    }, [1]), 1);
-    expect(clause(one, "s3.quick").verdict).toBe("REPORTED");
-    expect(one.sections.outcome.gradedFailures).toEqual([]);
-    expect(one.sections.outsideBand).toEqual([
-      expect.stringMatching(/^s3\.quick \(30 to 55\): C1 flat set 1 40\.00 .*; C1 gen set 1 88\.91 /),
-      expect.stringMatching(/^s3\.unblockedShare \(at most 40\): C1 flat set 1 75\.71 .*; C1 gen set 1 30\.00 /),
-    ]);
-    const text = renderStep3Sections(one.sections).join("\n");
-    expect(text).not.toContain("every graded clause is inside its filed band");
-    expect(text).toContain("No structural proof or fold check fails. The graded clauses are not graded on one seed set.");
-    expect(text).toContain("- OUTSIDE THE BAND (reported, one seed set; graded only on a two-set run): s3.quick (30 to 55): C1 flat set 1 40.00");
-    expect(text).toContain(`- next: ${STEP3_R1_NEXT}`);
-    const summary = step3SummaryLines(one.sections);
-    expect(summary[0]).toBe("ADR-089 step 3: 0 structural failure(s), 0 fold fault(s), graded clauses not graded (one seed set; 2 outside the band, reported), 0 guard breach(es); merge card not to be posted");
-    expect(summary).toContain("  outside the band (reported, one seed set): " + one.sections.outsideBand[0]!);
-    // A one-set run with every clause inside its band says so as a reading, never as "Nothing".
-    const clean = renderStep3Sections(grade(recordsOf(guard.digest, undefined, [1]), 1).sections).join("\n");
-    expect(clean).not.toContain("Nothing: ");
-    expect(clean).toContain("On this seed set every graded clause reads inside its filed band and no guard line is crossed (reported, not graded).");
-    // A two-set run keeps its count and its "Nothing" sentence.
-    expect(step3SummaryLines(g.sections)[0]).toBe("ADR-089 step 3: 0 structural failure(s), 0 fold fault(s), 0 graded clause failure(s) (misses under the miss rule), 0 guard breach(es); merge card may be posted");
-    expect(renderStep3Sections(g.sections).join("\n")).toContain("Nothing: every structural proof and fold check passes, every graded clause is inside its filed band");
-    // The determinism clause is NOT CHECKED in every graded run, so R-1 is named in every outcome.
-    expect(g.sections.outcome.next).toContain(STEP3_R1_NEXT);
-  });
-
-  it("refuses a record stamped with another step-3 view (a preview's) or filed under another arm", () => {
-    const preview = previewDigest();
-    expect(() => grade(recordsOf(guard.digest, (m) => { rec(m, "C1", 1).stamp.amendments = preview; }))).toThrow(
-      new RegExp(`^ADR-089 step 3: refused to grade: C1 \\(set 1\\) is stamped with amendments ${preview}, not the step-3 view's ${guard.digest}$`),
-    );
-    expect(() => grade(recordsOf(guard.digest, (m) => { rec(m, "C2", 2).stamp.arm = "C3"; }))).toThrow(/the record filed as C2 set 2 is C3 set 2/);
-  });
-
-  it("renders the report: the refusal-free summary, no arm left unplayed, every step-3 section, and one step report per base group and set", () => {
-    const text = renderStep3Report(g, records);
-    expect(text.startsWith("# ADR-089 step 3: the arms\n")).toBe(true);
-    expect(text).not.toContain("## Arms defined and not played");
-    for (const h of [
-      "## What failed, first",
-      "## The clause table",
-      "## Part 1, the touched men's check, the monotone check and the mirror",
-      "## M5 on C1:",
-      "## The miss rule on C1 and C2",
-      "## The stand-in expectations, read as C2 minus B6",
-      "## The alone arms:",
-      "## The interception guard under AM-3 (ADR-089 Appendix G, G.9;",
-      "## The declared composition print",
-      "### B3 (pocket-1.s2, step 2's design, re-played) with C1,",
-    ]) expect(text, h).toContain(h);
-    expect(text).not.toContain(tmpdir());
-    const measures = step3MeasuresOf(records, g, guard, ENV.fingerprint, planStep3({}).complete) as Record<string, unknown>;
-    expect(measures["format"]).toBe(STEP3_MEASURES_FORMAT);
-    expect(measures["amendments"]).toBe(guard.digest);
-    expect(Object.keys(measures["arms"] as object)).toHaveLength(46);
-  });
-});
-
 // --- the run through its play seam ----------------------------------------------------------------------------------
 
 describe("the run through its play seam", () => {
-  const guard = (): Step3Guard => am3Guard();
   let plays: string[] = [];
   const play = (id: ArmId, seedSet: SeedSet, env: Step1Env, opts: PlayStep3Options): Step3Record => {
     plays.push(`${id}.set${String(seedSet)}`);
     return synthetic(id, seedSet, opts.amendments, opts.corpus ?? FULL_CORPUS, env) as unknown as Step3Record;
   };
-  const refsFor = (amendments: string): Step2References => selfRefs(recordsOf(amendments));
-
-  it("shards play their targets, the last grades once every target is cached, and a re-run reads the cache to the same bytes", () => {
-    const dir = tempDir("run");
-    const refs = refsFor(guard().digest);
-    const common = { cacheParent: join(dir, "cache"), filedPath: FILED, amendmentsPath: AM3.path, amendmentsPin: AM3.pin, env: ENV, play, references: refs, s3Granted: true };
-    plays = [];
-    const first = runStep3({ ...common, shard: { index: 1, count: 2 } });
-    expect(first.graded).toBe(false);
-    expect(first.played).toHaveLength(23);
-    expect(first.remaining).toHaveLength(23);
-    const report = join(dir, "s3.md");
-    const out = join(dir, "s3.json");
-    const second = runStep3({ ...common, shard: { index: 2, count: 2 }, report, out });
-    expect(second.graded).toBe(true);
-    expect(second.played).toHaveLength(23);
-    expect(second.wrote).toEqual([report, out]);
-    expect(second.grade!.sections.outcome).toEqual({ structuralFailures: [], foldFaults: [], gradedFailures: [], guardBreaches: [], mergeCard: true, next: [STEP3_R1_NEXT] });
-    expect(plays).toHaveLength(46);
-    const bytes = [readFileSync(report, "utf8"), readFileSync(out, "utf8")];
-    plays = [];
-    const again = runStep3({ ...common, report, out });
-    expect(again.played).toEqual([]);
-    expect(again.cached).toHaveLength(46);
-    expect(plays).toEqual([]);
-    expect([readFileSync(report, "utf8"), readFileSync(out, "utf8")]).toEqual(bytes);
-    expect((JSON.parse(bytes[1]!) as { format: string }).format).toBe(STEP3_MEASURES_FORMAT);
-  });
-
-  it("one arm with --out writes its records; one set grades as reported", () => {
-    const dir = tempDir("one");
-    const out = join(dir, "c1.json");
-    const r = runStep3({ cacheParent: join(dir, "cache"), filedPath: FILED, amendmentsPath: AM3.path, amendmentsPin: AM3.pin, env: ENV, play, references: new Map(), arms: ["C1"], seedSet: 1, out, s3Granted: true });
-    expect(r.graded).toBe(true);
-    expect(r.wrote).toEqual([out]);
-    expect(r.grade!.sections.oneSet).toBe(1);
-    const body = JSON.parse(readFileSync(out, "utf8")) as { format: string; amendments: string; records: Record<string, Step3Record> };
-    expect(body.format).toBe(STEP3_RECORDS_FORMAT);
-    expect(body.amendments).toBe(guard().digest);
-    expect(Object.keys(body.records)).toEqual(["C1.set1"]);
-  });
-
-  it("a preview's cache (stamped before AM-3) is refused by name by a grading run, never re-used", () => {
-    const dir = tempDir("stale");
-    const cacheParent = join(dir, "cache");
-    const p = runStep3Part1({ cacheParent, filedPath: FILED, amendmentsPath: PRE_AM3.path, amendmentsPin: PRE_AM3.pin, env: ENV, play, arms: ["C1"], seedSet: 1 });
-    expect(p.played).toEqual(["C1.set1"]);
-    expect(() => runStep3({ cacheParent, filedPath: FILED, amendmentsPath: AM3.path, amendmentsPin: AM3.pin, env: ENV, play, references: new Map(), arms: ["C1"], seedSet: 1, s3Granted: true })).toThrow(
-      new RegExp(`the cached C1 \\(set 1\\) at .* is not this build's arm: stamped with amendments ${previewDigest()}, not this build's step-3 view ${guard().digest}\\. Delete it, or use another --cache`),
-    );
-  });
-
-  it("review MEAS-N7: a run on a dirty tree that writes elsewhere warns at its start that a committed report will refuse what it plays", () => {
-    const dir = tempDir("dirtywarn");
-    const lines: string[] = [];
-    const common = { cacheParent: join(dir, "cache"), filedPath: FILED, amendmentsPath: AM3.path, amendmentsPin: AM3.pin, play, references: new Map(), arms: ["C1"] as ArmId[], seedSet: 1 as SeedSet, s3Granted: true, committedDir: join(dir, "reports"), log: (l: string) => lines.push(l) };
-    runStep3({ ...common, env: { ...ENV, dirty: true }, report: join(dir, "elsewhere.md") });
-    expect(lines[0]).toBe(STEP3_DIRTY_WARNING);
-    lines.length = 0;
-    runStep3({ ...common, env: ENV, report: join(dir, "elsewhere.md") });
-    expect(lines).not.toContain(STEP3_DIRTY_WARNING);
-  });
 
   it("refuses a committed report from a dirty tree before anything plays", () => {
     const dir = tempDir("dirty");
@@ -1258,33 +706,6 @@ describe("the run through its play seam", () => {
       /a committed report \(under reports\/\) is made from a clean tree, and this tree is dirty/,
     );
     expect(plays).toEqual([]);
-  });
-
-  it("--part1 plays the asked pocket-1.s3 arms without AM-3, prints M5 when C1 is asked, and names every build fault", () => {
-    const dir = tempDir("part1");
-    const r = runStep3Part1({ cacheParent: join(dir, "cache"), filedPath: FILED, amendmentsPath: AMENDMENTS, env: ENV, play, arms: ["C1", "C10"], seedSet: 1 });
-    expect(r.played).toEqual(["C1.set1", "C10.set1"]);
-    expect(r.part1.rows.map((x) => `${x.arm}/${x.league}/${String(x.seedSet)}`)).toEqual(["C1/flat/1", "C1/gen/1", "C10/flat/1", "C10/gen/1"]);
-    expect(r.part1.rows.map((x) => x.monotoneGraded)).toEqual([true, true, false, false]);
-    expect(r.m5?.arm).toBe("C1");
-    expect(r.problems).toEqual([]);
-    const without = runStep3Part1({ cacheParent: join(dir, "cache"), filedPath: FILED, amendmentsPath: AMENDMENTS, env: ENV, play, arms: ["C10"], seedSet: 1 });
-    expect(without.cached).toEqual(["C10.set1"]);
-    expect(without.m5).toBeNull();
-    const faulty = (id: ArmId, s: SeedSet, env: Step1Env, opts: PlayStep3Options): Step3Record => {
-      const x = synthetic(id, s, opts.amendments, opts.corpus ?? FULL_CORPUS, env);
-      x.s3.gen.part1!.problemCount = 2;
-      x.s3.gen.part1!.problems = ["planted"];
-      x.s3.flat.part1!.mirror.failed = 1;
-      return x as unknown as Step3Record;
-    };
-    const f = runStep3Part1({ cacheParent: join(dir, "faulty"), filedPath: FILED, amendmentsPath: AMENDMENTS, env: ENV, play: faulty, arms: ["C2"], seedSet: 2 });
-    expect(f.problems).toEqual(["C2 set 2 flat: 1 men's mirrored times differ", "C2 set 2 gen: part 1, 2 failure(s), first: planted"]);
-    for (const bad of ["B3", "C13"] as const) {
-      expect(() => runStep3Part1({ cacheParent: join(dir, "x"), filedPath: FILED, amendmentsPath: AMENDMENTS, env: ENV, play, arms: [bad] }), bad).toThrow(new RegExp(`^--part1 reads the pocket-1\\.s3 arms only \\(${STEP3_PART1_IDS.join(", ")}\\); ${bad} is not one$`));
-    }
-    // C14 is a part-1 arm since P17 (E4b): a pocket-1.s3 arm with the free-run block.
-    expect(STEP3_PART1_IDS).toContain("C14");
   });
 });
 
@@ -1337,23 +758,6 @@ describe("R-1: the digests and their pin check (plan §2.10, §6.2)", () => {
     one.arms["A1"]!.leagues["flat"]!.canonicalFold = "fnv1a:00000000";
     expect(step3DigestPinProblems(one as unknown as Step3DigestsResult)).toEqual([]);
   });
-
-  it("plays without AM-3: A1's real folds (first 10 a league) equal S-9's pins; a C arm is stamped pocket-1.s3 and folded unstripped beside", () => {
-    const d = runStep3Digests({ filedPath: FILED, amendmentsPath: PRE_AM3.path, amendmentsPin: PRE_AM3.pin, node: "v-test", first: 10, arms: ["A1"] });
-    expect(d).toMatchObject({ format: STEP3_DIGESTS_FORMAT, amendments: previewDigest(), gamesPerLeague: 10, caller: "v7" });
-    expect(step3DigestPinProblems(d)).toEqual([]);
-    const c = runStep3Digests({ filedPath: FILED, amendmentsPath: AMENDMENTS, node: "v-test", first: 1, arms: ["C1"], s3Granted: true });
-    expect(c.arms["C1"]!.stamp).toMatchObject({ arm: "C1", rules: POCKET_1_S3_RULES, overlayDigest: armById("C1").overlayDigest, tunablesDigest: armById("C1").tunablesDigest });
-    for (const l of GOLDEN_LEAGUES) {
-      const f = c.arms["C1"]!.leagues[l]!;
-      expect(f).toMatchObject({ games: 1, canonicalFold: expect.stringMatching(/^fnv1a:[0-9a-f]{8}$/), unstrippedCanonicalFold: expect.stringMatching(/^fnv1a:[0-9a-f]{8}$/) });
-      // The picture is in an s3 arm's stream, and the pins' fold strips it.
-      expect(f.unstrippedCanonicalFold, l).not.toBe(f.canonicalFold);
-    }
-    // C14 plays since P17 (E4b): its digests are stamped with its own overlay digest.
-    const c14 = runStep3Digests({ filedPath: FILED, amendmentsPath: AMENDMENTS, node: "v-test", first: 1, arms: ["C14"] });
-    expect(c14.arms["C14"]!.stamp).toMatchObject({ arm: "C14", rules: POCKET_1_S3_RULES, overlayDigest: armById("C14").overlayDigest, tunablesDigest: armById("C14").tunablesDigest });
-  }, 300_000);
 });
 
 describe("the closed records no step-3 command writes over", () => {

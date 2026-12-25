@@ -21,29 +21,27 @@ import { buildGameFixture } from "./gameFixtures.js";
 import {
   L5_TUNABLES,
   L8_TUNABLES,
-  S2N_TUNABLES,
-  S2_TUNABLES,
-  SW_TUNABLES,
-  S_TUNABLES,
+  L5N_TUNABLES,
+  L5F_TUNABLES,
   buildBullRushScenario,
   PASS_FIXTURES,
 } from "./pocketTunables.js";
 import { P6_IN_CONTRACTS, P7_IN_CONTRACTS, P8_IN_CONTRACTS } from "../src/sim/pocketRules.js";
-import { S4S_TUNABLES } from "./step4Fixtures.js";
+import { S4L_TUNABLES } from "./step4Fixtures.js";
 import { withPicture } from "./snapFixtures.js";
-import { S6L_TUNABLES, S6S_TUNABLES, S6_TUNABLES, playS6, withOuts } from "./step6Fixtures.js";
+import { S6L_TUNABLES, S6_TUNABLES, playS6, withOuts } from "./step6Fixtures.js";
 import {
   FEEL_CURVE,
   FEEL_FILED,
   FEEL_GUESS,
   FEEL_TRUTH,
   HEMMED_FILED,
-  J0_TUNABLES,
+  J0L_TUNABLES,
   J10_H0_TUNABLES,
-  J10_TUNABLES,
-  JF1_TUNABLES,
-  JF_TUNABLES,
-  J1_TUNABLES,
+  J10L_TUNABLES,
+  JF1L_TUNABLES,
+  JFL_TUNABLES,
+  J1L_TUNABLES,
   J2_TUNABLES,
   J3_TUNABLES,
   J4_TUNABLES,
@@ -525,11 +523,10 @@ describe("ADR-089 step 1 — pocket-1 determinism", () => {
     builds: readonly (() => Scenario)[],
     n: number,
     prefix: string,
-  ): { beaten: number; gaining: number; sacks: number; beats: number } {
+  ): { beaten: number; gaining: number; sacks: number } {
     let beaten = 0;
     let gaining = 0;
     let sacks = 0;
-    let beats = 0;
     for (const build of builds) {
       for (let i = 0; i < n; i++) {
         const a = build();
@@ -541,7 +538,6 @@ describe("ADR-089 step 1 — pocket-1 determinism", () => {
         if (endedInSack(first.events)) sacks += 1;
         for (const { event } of first.events) {
           if (event.type !== "CHECK") continue;
-          if (event.payload.checkKind === "pass_rush_beat") beats += 1;
           if (event.payload.checkKind !== "pass_rush_tick") continue;
           const band = bandFor(TUNABLES.passRush.bands, event.payload.margin).label;
           if (band === "BLOCKER_BEATEN") beaten += 1;
@@ -549,90 +545,17 @@ describe("ADR-089 step 1 — pocket-1 determinism", () => {
         }
       }
     }
-    return { beaten, gaining, sacks, beats };
+    return { beaten, gaining, sacks };
   }
-
-  /**
-   * THE BEATEN-AND-GAINING ASSERTION ON THE STOCK FIXTURES FIRST (ADR-089:416, :462): the legacy
-   * case's own fixtures and seeds, under shape S with the push window. VERDICT: REFUTED. The two
-   * bands come only from the window's two ticks, which need a POWER rep at 1 to 14 whose beat lands
-   * inside a play that is still running a tick before it; on these 180 plays that happened once
-   * for the first tick and never for the second. The counts are pinned as the recorded verdict (a
-   * change that moves them re-records it); the window's bands are then asserted on a fixture built
-   * for them, below.
-   */
-  it("shape S with the window: the stock fixtures replay, and their BEATEN-and-GAINING verdict is recorded (refuted)", () => {
-    const counts = replayAndCount(SW_TUNABLES, STOCK, 60, "adr033-determinism");
-    expect(counts.beats).toBeGreaterThan(0);
-    expect({ beaten: counts.beaten, gaining: counts.gaining }).toEqual({ beaten: 0, gaining: 1 });
-  });
-
-  it("shape S with the window: a POWER 1-14 fixture reaches both window bands, and replays (critique-1 F26)", () => {
-    const counts = replayAndCount(SW_TUNABLES, [buildBullRushScenario], 300, "adr089-bull");
-    expect(counts.beaten).toBeGreaterThan(0);
-    expect(counts.gaining).toBeGreaterThan(0);
-  });
-
-  it("shape S without the window: BEATEN and GAINING never occur, on any fixture", () => {
-    const counts = replayAndCount(S_TUNABLES, [...STOCK, buildBullRushScenario, buildScramblerScenario], 100, "adr089-s");
-    expect(counts.beats).toBeGreaterThan(0);
-    expect(counts.beaten).toBe(0);
-    expect(counts.gaining).toBe(0);
-  });
 
   for (const [name, tunables] of [["L5", L5_TUNABLES], ["L8", L8_TUNABLES]] as const) {
     it(`shape ${name}: the legacy case's assertions hold (beaten and gaining reps and sacks replay)`, () => {
       const counts = replayAndCount(tunables, STOCK, 60, "adr033-determinism");
-      expect(counts.beats).toBe(0);
       expect(counts.beaten).toBeGreaterThan(0);
       expect(counts.gaining).toBeGreaterThan(0);
       expect(counts.sacks).toBeGreaterThan(0);
     });
   }
-
-  /**
-   * ADR-059's testsAttrs exception, under shape S. `pass_rush_beat` joins it (the rep its `rollRef`
-   * names tested the ratings; the uniform tests none), PAIRED with the rep's non-empty assertion,
-   * as ADR-059's landing checklist requires of any kind added to the exception.
-   */
-  it("every CHECK populates testsAttrs under shape S, pass_rush_beat excepted and paired with the rep", () => {
-    let sawRep = false;
-    let sawBeat = false;
-    let sawDieless = false;
-    for (const tunables of [S_TUNABLES, SW_TUNABLES]) {
-      for (let i = 0; i < 20; i++) {
-        const { state, calls } = buildScenario();
-        const { events } = simulatePassPlay(state, calls, `audit-s-${i}`, tunables);
-        for (const { event } of events) {
-          if (event.type !== "CHECK") continue;
-          const kind: string = event.payload.checkKind;
-          if (kind === "deflection_quality" || kind === "pass_rush_tick" || kind === "pass_rush_beat") {
-            expect(event.payload.testsAttrs).toEqual([]);
-          } else {
-            expect(event.payload.testsAttrs.length).toBeGreaterThan(0);
-          }
-          if (kind === "pass_rush_rep") {
-            sawRep = true;
-            expect(event.payload.testsAttrs.length).toBeGreaterThan(0);
-          }
-          if (kind === "pass_rush_beat") {
-            sawBeat = true;
-            expect(event.payload.roll?.die).toBe("uniform");
-            expect(event.payload.roll?.modifiers).toEqual([]);
-          }
-          if (event.payload.roll === undefined) {
-            if (kind !== "pass_rush_tick") throw new Error(`a ${kind} CHECK without a roll`);
-            sawDieless = true;
-            continue;
-          }
-          for (const mod of event.payload.roll.modifiers) expect(mod.source.length).toBeGreaterThan(0);
-        }
-      }
-    }
-    expect(sawRep).toBe(true);
-    expect(sawBeat).toBe(true);
-    expect(sawDieless).toBe(true);
-  });
 
   /**
    * ADR-089 P6's testsAttrs exception, from `pocket-1.s4`: a second arrival (`:contest2`) is one
@@ -649,7 +572,7 @@ describe("ADR-089 step 1 — pocket-1 determinism", () => {
       for (const [, build] of PASS_FIXTURES) {
         for (let i = 0; i < 40; i++) {
           const { state, calls } = build();
-          const { events } = simulatePassPlay(state, calls, `audit-s4-${i}`, S4S_TUNABLES);
+          const { events } = simulatePassPlay(state, calls, `audit-s4-${i}`, S4L_TUNABLES);
           let ratedBefore = false;
           for (const { event } of events) {
             if (event.type !== "CHECK") continue;
@@ -661,7 +584,7 @@ describe("ADR-089 step 1 — pocket-1 determinism", () => {
               expect(event.payload.roll?.modifiers).toEqual([]);
               expect(event.payload.opposedRoll).toBeUndefined();
               expect(ratedBefore, `${label}: a second arrival with no rated contact before it`).toBe(true);
-            } else if (kind === "deflection_quality" || kind === "pass_rush_tick" || kind === "pass_rush_beat") {
+            } else if (kind === "deflection_quality" || kind === "pass_rush_tick") {
               expect(event.payload.testsAttrs).toEqual([]);
             } else {
               expect(event.payload.testsAttrs.length, `${kind} ${label}`).toBeGreaterThan(0);
@@ -681,13 +604,13 @@ describe("ADR-089 step 1 — pocket-1 determinism", () => {
 });
 
 /**
- * ADR-089 step 2 — must act per rusher (S2) and the narrower counter (S2N), replayed: the same
+ * ADR-089 step 2 — must act per rusher (L5F) and the narrower counter (L5N), replayed: the same
  * stream twice, play by play and game by game (the rules draw no die, so a replay is a replay).
- * The step-1 verdict above (`{ beaten: 0, gaining: 1 }` on the stock fixtures under SW, F.8 item 4)
- * is untouched: it runs on SW, which carries no forcing block.
+ * The step-1 verdict above (`{ beaten: 0, gaining: 1 }` on the stock fixtures under L5, F.8 item 4)
+ * is untouched: it runs on L5, which carries no forcing block.
  */
 describe("ADR-089 step 2 — pocket-1.s2 determinism", () => {
-  for (const [name, tunables] of [["S2", S2_TUNABLES], ["S2N", S2N_TUNABLES]] as const) {
+  for (const [name, tunables] of [["L5F", L5F_TUNABLES], ["L5N", L5N_TUNABLES]] as const) {
     it(`${name}: every fixture replays byte for byte, the move branch and the scramble included`, () => {
       let movement = 0;
       let scrambles = 0;
@@ -722,14 +645,14 @@ describe("ADR-089 step 2 — pocket-1.s2 determinism", () => {
 
 /**
  * ADR-089 step 6 (step-6 plan §2.13): the whole step, every part on with the recommended answers (the
- * s5a shapes restamped `pocket-1.s6` with the bundles' block), played through the engine's seam with
+ * step-5a shapes restamped `pocket-1.s6` with the bundles' block), played through the engine's seam with
  * step 6's petitions. The same seed gives the same stream, and so the same step-6 records on it (P9 to
  * P12 are in contracts); a different seed, or the same seed at another play number, gives another
  * play. A whole game under the block replays byte for byte through the build's own petitions.
  */
 describe("determinism under the whole of ADR-089 step 6", () => {
   it("same seed, same stream and records; another seed or play number, another play", () => {
-    const shapes = [[S6_TUNABLES, true], [S6S_TUNABLES, false], [S6L_TUNABLES, false]] as const;
+    const shapes = [[S6_TUNABLES, true], [S6L_TUNABLES, false]] as const;
     let plays = 0;
     let records = 0;
     let otherSeed = 0;
@@ -759,11 +682,11 @@ describe("determinism under the whole of ADR-089 step 6", () => {
     expect(otherNumber).toBe(plays);
   });
 
-  it("a whole game under pocket-1.s6 (shape S, every part on) replays byte for byte, step 6's records on its stream", () => {
+  it("a whole game under pocket-1.s6 (every part on) replays byte for byte, step 6's records on its stream", () => {
     const a = buildGameFixture({ seed: "s6-game" });
     const b = buildGameFixture({ seed: "s6-game" });
-    const first = simulateGame(a.state, a.inputs, a.seed, S6S_TUNABLES);
-    const second = simulateGame(b.state, b.inputs, b.seed, S6S_TUNABLES);
+    const first = simulateGame(a.state, a.inputs, a.seed, S6L_TUNABLES);
+    const second = simulateGame(b.state, b.inputs, b.seed, S6L_TUNABLES);
     expect(JSON.stringify(second.events)).toBe(JSON.stringify(first.events));
     expect(JSON.stringify(second.statlines)).toBe(JSON.stringify(first.statlines));
     expect(first.events.length).toBeGreaterThan(1000);
@@ -776,7 +699,7 @@ describe("determinism under the whole of ADR-089 step 6", () => {
 
 /**
  * ADR-089 step 7 (plan §2.11; the half-checks stage): the whole first half behind `pocket.sight`, J0's and J10's
- * trees (each on the shape-S test tree, S7W, which reads the INTERIOR lane, and on H0's) and each part played
+ * trees (each on the step-7 test tree, S7LW, which reads the INTERIOR lane, and on H0's) and each part played
  * alone (arms J1 to J7), through the engine's seam with step 7's petitions granted (`playS7`; the gate stays shut
  * for every other caller). The same seed gives the same stream and the same records (the stand-ins' looks, one
  * rolls and decisions, P13 to P15); a different seed, or the same seed at another play number, gives another
@@ -786,11 +709,11 @@ describe("determinism under the whole of ADR-089 step 6", () => {
 describe("determinism under the whole of ADR-089 step 7's first half", () => {
   it("same seed, same stream and records, under J0, J10 and each part alone; another seed or play number, another play", () => {
     const trees = [
-      ["J0", J0_TUNABLES, false],
+      ["J0", J0L_TUNABLES, false],
       ["J0's block on H0's tree", withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED }), true],
-      ["J10", J10_TUNABLES, false],
+      ["J10", J10L_TUNABLES, false],
       ["J10 on H0's tree", J10_H0_TUNABLES, true],
-      ["J1", J1_TUNABLES, false],
+      ["J1", J1L_TUNABLES, false],
       ["J2", J2_TUNABLES, true],
       ["J3", J3_TUNABLES, true],
       ["J4", J4_TUNABLES, true],
@@ -834,7 +757,7 @@ describe("determinism under the whole of ADR-089 step 7's first half", () => {
 
 /**
  * ADR-089 step 7 (plan §2.11; the feel-checks stage): the whole second half behind `pocket.feel`, each tree a feel
- * block added to J0's tree (on the shape-S test tree and on H0's): JF (every part, the grounding call under CALL), JF
+ * block added to J0's tree (on the step-7 test tree and on H0's): JF (every part, the grounding call under CALL), JF
  * under COUNT, JF1 (his guess alone), JF2 (his feel for the box and the hemmed-in pick, under each tackle-box answer),
  * JFT (the hemmed-in pick at the truth, under CALL) and JFE (the guess and the box feel at the truth, no part), through
  * the engine's seam with step 7's petitions granted (`playS7`). The same seed gives the same stream and the same records
@@ -855,12 +778,12 @@ describe("determinism under the whole of ADR-089 step 7's second half", () => {
       ["JFE", FEEL_TRUTH],
     ] as const;
     const trees = blocks.flatMap(([name, feel]) => [
-      [name, withStep7(J0_TUNABLES, { feel }), false],
+      [name, withStep7(J0L_TUNABLES, { feel }), false],
       [`${name} on H0's tree`, withStep7(H0_J0, { feel }), true],
     ] as const);
-    // The fixtures' named trees are the same blocks on the shape-S test tree.
-    expect(JSON.stringify(withStep7(J0_TUNABLES, { feel: FEEL_FILED }))).toBe(JSON.stringify(JF_TUNABLES));
-    expect(JSON.stringify(withStep7(J0_TUNABLES, { feel: FEEL_GUESS }))).toBe(JSON.stringify(JF1_TUNABLES));
+    // The fixtures' named trees are the same blocks on the step-7 test tree.
+    expect(JSON.stringify(withStep7(J0L_TUNABLES, { feel: FEEL_FILED }))).toBe(JSON.stringify(JFL_TUNABLES));
+    expect(JSON.stringify(withStep7(J0L_TUNABLES, { feel: FEEL_GUESS }))).toBe(JSON.stringify(JF1L_TUNABLES));
     let plays = 0;
     let records = 0;
     let feels = 0;

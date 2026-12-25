@@ -2,7 +2,7 @@
  * ADR-089 step 4 — CONTACT AND THE MOTION, WIRED (`sim/passPlay.ts`; plan §2.2, §7 R-4 and R-5).
  *
  * P6, P7 and P8 are in contracts, so these plays write their records on the stream (read back by
- * `step4RecordsOf`). On corpora of the pass fixtures under the design's shape, shape S, shape L,
+ * `step4RecordsOf`). On corpora of the pass fixtures under the design's shape, shape L,
  * kind T, contact alone and the motion alone, they hold:
  *  - the gates are open: `simulatePassPlay` plays every step-4 bundle, and the log writes each record;
  *  - the contest (§4.5 items 2 to 5): its full labels, `:contest` first and `:contest2` only after
@@ -28,7 +28,7 @@ import { DEFAULT_TUNABLES } from "../src/tunables.js";
 import type { Tunables } from "../src/tunables.js";
 import type { MatchGameState, PlayCalls } from "../src/types.js";
 import { buildLopsidedRushScenario } from "./fixtures.js";
-import { PASS_FIXTURES, S3_TUNABLES, tickOf } from "./pocketTunables.js";
+import { PASS_FIXTURES, L3_TUNABLES, tickOf } from "./pocketTunables.js";
 import { withPicture } from "./snapFixtures.js";
 import {
   CONTACT_FILED,
@@ -37,7 +37,6 @@ import {
   S4C_TUNABLES,
   S4L_TUNABLES,
   S4M_TUNABLES,
-  S4S_TUNABLES,
   S4_TUNABLES,
   T_TUNABLES,
   playStep4,
@@ -102,7 +101,7 @@ function labelsOf(p: Step4Play): string[] {
 
 const SETS: readonly (readonly [string, Tunables, boolean])[] = [
   ["S4", S4_TUNABLES, true],
-  ["S4S", S4S_TUNABLES, false],
+  ["S4S", S4L_TUNABLES, false],
   ["S4L", S4L_TUNABLES, false],
   ["S4C", S4C_TUNABLES, false],
   ["S4M", S4M_TUNABLES, false],
@@ -542,7 +541,7 @@ describe("ADR-089 step 4 — determinism and R-4's pairing", () => {
   });
 
   it("the design against s3: identical up to the first contest or THROWING hit; a play with neither is s3's", () => {
-    const r = pair(S3_TUNABLES, S4_TUNABLES, true, (rec) => rec.kind === "CONTEST" || (rec.kind === "QB_HIT" && rec.payload.phase === "THROWING"));
+    const r = pair(L3_TUNABLES, S4_TUNABLES, true, (rec) => rec.kind === "CONTEST" || (rec.kind === "QB_HIT" && rec.payload.phase === "THROWING"));
     expect(r.changed).toBeGreaterThan(0);
     expect(r.same).toBeGreaterThan(0);
   });

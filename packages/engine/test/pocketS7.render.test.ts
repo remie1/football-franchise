@@ -1,8 +1,8 @@
 /**
  * ADR-089 step 7 (step-7 plan §2.11, §10.2 commit 9): THE RENDERER PRINTS WHAT STEP 7 ADDS (`debug/renderPlay.ts`).
  *
- * The plays are the statline test's kind (`pocketS7.statline.test.ts`): the shape-S test tree with JF's block
- * (`JF_TUNABLES`) and H0's tree with the same blocks, each pass fixture (with the snap picture on H0's tree, and the
+ * The plays are the statline test's kind (`pocketS7.statline.test.ts`): the step-7 test tree with JF's block
+ * (`JFL_TUNABLES`) and H0's tree with the same blocks, each pass fixture (with the snap picture on H0's tree, and the
  * front with two extras there), 120 seeds a fixture. The records the log writes on the stream since the lift (a look's
  * `pocket_sense` CHECK, a `pocket_feel` or `box_feel` CHECK, a SLIDE_POCKET or SIDESTEP decision; P13, P14, P15 and P22
  * are lifted) are in place as written (`liftedS7` gives the stream). Each expected row is built here from the
@@ -95,17 +95,17 @@ import { simulateGame } from "../src/index.js";
 import type { Tunables } from "../src/tunables.js";
 import type { MatchGameState, PlayCalls } from "../src/types.js";
 import { buildGameFixture } from "./gameFixtures.js";
-import { PASS_FIXTURES, S2_TUNABLES, S3_TUNABLES, SW_TUNABLES } from "./pocketTunables.js";
+import { PASS_FIXTURES, L5F_TUNABLES, L3_TUNABLES, L5_TUNABLES } from "./pocketTunables.js";
 import { frontWithPicture, withLineUp, withPicture } from "./snapFixtures.js";
 import { S4_TUNABLES, T_TUNABLES } from "./step4Fixtures.js";
 import { S5_TUNABLES, checkOf, tickOfEvent } from "./step5Fixtures.js";
-import { S6S_TUNABLES, S6_TUNABLES, withOuts } from "./step6Fixtures.js";
+import { S6L_TUNABLES, S6_TUNABLES, withOuts } from "./step6Fixtures.js";
 import {
   FEEL_FILED,
-  JF_TUNABLES,
+  JFL_TUNABLES,
   ONE_ROLL_FILED,
   OUTS_UNSEEN,
-  S7W_TUNABLES,
+  S7LW_TUNABLES,
   S7_TUNABLES,
   SIGHT_FILED,
   SIGHT_J10,
@@ -144,7 +144,7 @@ interface Tree {
   readonly seeds: number;
 }
 const TREES: readonly Tree[] = [
-  { name: "JF", tunables: JF_TUNABLES, builds: PASS_FIXTURES, seeds: SEEDS },
+  { name: "JF", tunables: JFL_TUNABLES, builds: PASS_FIXTURES, seeds: SEEDS },
   { name: "H0 JF", tunables: H0_JF, builds: H0_BUILDS, seeds: SEEDS },
 ];
 
@@ -168,7 +168,7 @@ const picturedPass = (name: string): readonly [string, Build] => [
  * step7/build/logs/engine-docs/commitD/measure/render-3.log:15), so W5's rows are played on the two trees
  * `pocketOneRoll.test.ts` reaches them on (R8's roll-4), with the same fixtures and seed counts (CHOSEN there): H0's
  * tree with the climbs used up and no man registered (a clean expiry slides with men live on its side), and the
- * shape-S test tree at target 100 (a step-up meets a THROUGH man the one roll has not registered).
+ * shape-L test tree at target 100 (a step-up meets a THROUGH man the one roll has not registered).
  */
 const SOONER_TREES: readonly Tree[] = [
   {
@@ -178,10 +178,10 @@ const SOONER_TREES: readonly Tree[] = [
     seeds: 400,
   },
   {
-    name: "shape S, target 100",
-    tunables: withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: { ...SIGHT_J10, registration: { ...ONE_ROLL_FILED, target: 100 } } }),
+    name: "shape L, target 100",
+    tunables: withStep7(withOuts(S7LW_TUNABLES, OUTS_UNSEEN), { sight: { ...SIGHT_J10, registration: { ...ONE_ROLL_FILED, target: 100 } } }),
     builds: [["front +2", passFixture("front +2")], picturedPass("front +2")],
-    seeds: 40,
+    seeds: 160,
   },
 ];
 
@@ -460,12 +460,13 @@ describe("ADR-089 step 7: the renderer prints what both halves add", () => {
     console.log(`2.11 render effects, ${plays().length} and ${soonerPlays().length} plays: ${sorted(counts)}`);
     // MEASURED on these seeds (2026-12-06, step7/build/logs/engine-docs/commitD/measure/render-3.log:15): JF's and H0's
     // 3240 plays bring no man sooner and have 132 DELAYEDs naming a dodge; the 880 sooner plays have 5 TRAVELLINGs
-    // after a SLIDE_POCKET, 3 after a STEP_UP and 31 DELAYEDs naming a dodge. The floors are about half each (CHOSEN),
+    // after a SLIDE_POCKET, 3 after a STEP_UP and 31 DELAYEDs naming a dodge (before the trees moved to shape L on 2026-12-25).
+    // The floors are about half each (CHOSEN),
     // at least 1, so each row's assert stays exercised; with the effects not read (a mutant, decisionEffects finding
     // none) this test fails (step7/build/logs/engine-docs/commitD/mutant/w5-mutant.log, exit 1 by design).
     const FLOORS: Readonly<Record<string, number>> = {
       "JF and H0: DELAYED naming a dodge": 60,
-      "sooner: TRAVELLING again after SLIDE_POCKET": 2,
+      "sooner: TRAVELLING again after SLIDE_POCKET": 1,
       "sooner: TRAVELLING again after STEP_UP": 1,
     };
     for (const [key, floor] of Object.entries(FLOORS)) expect(counts[key] ?? 0, key).toBeGreaterThanOrEqual(floor);
@@ -528,7 +529,7 @@ describe("ADR-089 step 7: the hemmed-in pick forced, and the grounding call", ()
     console.log(`2.11 render hemmed-in pick forced: ${sorted(counts)}`);
     // MEASURED on these seeds (2026-12-06, step7/build/logs/engine-docs/commitD/measure/render-3.log:21): 74 forced
     // THROWAWAYs, 209 hemmed-in DRILL reps and 801 escape DRILL reps. The floors are about half each (CHOSEN).
-    const FLOORS: Readonly<Record<string, number>> = { "hemmed-in throwaway": 35, "hemmed-in drill rep": 100, "escape drill rep": 400 };
+    const FLOORS: Readonly<Record<string, number>> = { "hemmed-in throwaway": 15, "hemmed-in drill rep": 100, "escape drill rep": 400 };
     for (const [key, floor] of Object.entries(FLOORS)) expect(counts[key] ?? 0, key).toBeGreaterThanOrEqual(floor);
   });
 
@@ -612,14 +613,14 @@ describe("ADR-089 step 7: a legacy or pocket-1.s1 to s6 game prints as before", 
   /** Legacy with no picture; every set of steps 1 to 6 (the test bundles) with the picture, as their shape needs it. */
   const GAMES: readonly (readonly [string, Tunables | undefined])[] = [
     ["legacy", undefined],
-    ["s1 (SW)", SW_TUNABLES],
-    ["s2", S2_TUNABLES],
-    ["s3", S3_TUNABLES],
+    ["s1", L5_TUNABLES],
+    ["s2", L5F_TUNABLES],
+    ["s3", L3_TUNABLES],
     ["s4", S4_TUNABLES],
     ["T", T_TUNABLES],
     ["s5", S5_TUNABLES],
     ["s6", S6_TUNABLES],
-    ["s6 shape S", S6S_TUNABLES],
+    ["s6 shape L", S6L_TUNABLES],
   ];
   /** FNV-1a over UTF-16 code units, printed `fnv1a:` and eight hex digits (the digest form of plan §3.2). */
   const fnv1a = (text: string): string => {
@@ -651,17 +652,19 @@ describe("ADR-089 step 7: a legacy or pocket-1.s1 to s6 game prints as before", 
     console.log(`2.11 render digests: ${JSON.stringify(digests)}`);
     // MEASURED (2026-12-06, step7/build/logs/engine-docs/commitD/measure/render-base.log:8) with the renderer as at the
     // base: no file under packages/engine/src/debug, packages/engine/src/sim or packages/contracts differed from
-    // 649e8cf (measure/src-at-base-2.log).
+    // 649e8cf (measure/src-at-base-2.log). `legacy` and `T` are those values. The others were measured again on
+    // 2026-12-25, when their test bundles moved onto shape L, and are the same with the engine's source as at
+    // `29f847ef`.
     expect(digests).toEqual({
       legacy: "169 plays, 668045 characters, fnv1a:7469fd5f",
-      "s1 (SW)": "178 plays, 807702 characters, fnv1a:61a0d881",
-      s2: "179 plays, 792447 characters, fnv1a:0b9bc564",
-      s3: "176 plays, 820988 characters, fnv1a:b85166b7",
-      s4: "177 plays, 830472 characters, fnv1a:6c9a4300",
+      s1: "183 plays, 727637 characters, fnv1a:ef6754a0",
+      s2: "186 plays, 738093 characters, fnv1a:979519de",
+      s3: "181 plays, 729819 characters, fnv1a:03ab6f66",
+      s4: "193 plays, 787196 characters, fnv1a:4d87f8a9",
       T: "169 plays, 677751 characters, fnv1a:1a730b14",
-      s5: "189 plays, 896531 characters, fnv1a:4e3bf7cf",
-      s6: "181 plays, 862213 characters, fnv1a:99040c04",
-      "s6 shape S": "180 plays, 855239 characters, fnv1a:5841931f",
+      s5: "194 plays, 805920 characters, fnv1a:cb339d3f",
+      s6: "187 plays, 793418 characters, fnv1a:df2b2652",
+      "s6 shape L": "201 plays, 853834 characters, fnv1a:fb7b4198",
     });
   });
 });

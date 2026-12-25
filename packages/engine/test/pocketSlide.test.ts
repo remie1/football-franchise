@@ -5,9 +5,7 @@
  * with the slide, where slide-sooner arises; a test block with D15's tie).
  *
  * 1. Its parts, as pure arithmetic: the delays (`slideDelaySeconds`: off a bull rush 1.0 s, off a man
- *    straight through 0.5 s, none else); the owed rule (`slideOwedAtCreation`: a slide off a man with no
- *    live threat owes him its delay at his creation only off a bull rush, its tick before his beat tick;
- *    R10's slide-1); J4's list (`rankWithSlide`: base 55, no rating term, STEP_UP's slope -2, a tie in
+ *    straight through 0.5 s, none else); J4's list (`rankWithSlide`: base 55, no rating term, STEP_UP's slope -2, a tie in
  *    STEP_UP's place); the tables' SLIDE_POCKET rows (only when a slide is open); `slideOpen` (once a
  *    play in all, never toward a registered threat, read before the die for both parities); the clean
  *    slide's list (`rankCleanSlide`); slide-sooner (`slideSooner`: one tick sooner, never before the next
@@ -19,11 +17,7 @@
  *    decision's direction; never toward a registered live threat; the man it is off DELAYED by his
  *    approach's delay, keeping the threat's own rollRef, right after its SLIDE_POCKET decision; a slide
  *    reaches no blocked man; slide-sooner only toward an unregistered loose rusher (under a registration
- *    that rolls, in this corpus the looks; none without one); the bull rusher's DELAYED after a slide
- *    before his beat, published at his creation on the beat tick his `pass_rush_beat` CHECK states, the
- *    slide's tick below it, his beat CHECK unchanged, the owed rule asked (a pass-through spy) off each
- *    man with no live threat and owing only that push (R10's slide-1), and a man whose record was reset
- *    or retired owed nothing (R10's slide-2); a slide's own publications delay and reset only the man it
+ *    that rolls, in this corpus the looks; none without one); a slide's own publications delay and reset only the man it
  *    is off, at most one DELAYED; the clean slide's restart and bump; J4 is H0 until a SLIDE_POCKET is
  *    offered; D15's tie in play, read from the card (its slide side as run, after a made adjustment, as
  *    the pickups read it; his first read's route side), with cards carrying a slide protection so that
@@ -32,8 +26,7 @@
  *    twice (rule 4).
  *
  * Ratings are named by registry id (awareness, poise). The counts each test asserts a floor for are
- * MEASURED on these seeds when the test was written (the stage note, part-2.5.md, gives them; the man
- * it is off and the bull rusher's, since R10's slide-1 and slide-2, the log each one names).
+ * MEASURED on these seeds when the test was written (the stage note, part-2.5.md, gives them).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -45,7 +38,6 @@ const H = vi.hoisted(() => ({
   resets: [] as unknown[],
   bumps: [] as unknown[],
   pickups: [] as unknown[],
-  owed: [] as unknown[],
 }));
 
 vi.mock("../src/sim/sight.js", async (importOriginal) => {
@@ -61,12 +53,6 @@ vi.mock("../src/sim/sight.js", async (importOriginal) => {
     mustActSetter: vi.fn((...a: Parameters<typeof real.mustActSetter>) => {
       const result = real.mustActSetter(...a);
       H.seq.push({ kind: "setter", tick: a[2], rusher: result === undefined ? undefined : String(result.rusher), approach: (result as RushThreat | undefined)?.approach });
-      return result;
-    }),
-    // R10's slide-1: the owed rule the slide's call site reads for a man with no live threat.
-    slideOwedAtCreation: vi.fn((...a: Parameters<typeof real.slideOwedAtCreation>) => {
-      const result = real.slideOwedAtCreation(...a);
-      H.owed.push({ approach: a[0], slideTick: a[1], beatTick: a[2], result });
       return result;
     }),
   };
@@ -130,7 +116,6 @@ import { playerId } from "@ff/contracts";
 import type { MatchEventEnvelope } from "@ff/contracts";
 import type { ThreatApproach } from "../src/events.js";
 import { simulatePassPlay } from "../src/index.js";
-import { beatTickOf, breakingTimeSeconds } from "../src/resolve/beatClock.js";
 import { appealFrom, climbLaneOpen, rankResponses } from "../src/resolve/pocketMovement.js";
 import type { ResponseAppeal } from "../src/resolve/pocketMovement.js";
 import type { RushThreat } from "../src/resolve/rushThreat.js";
@@ -138,27 +123,27 @@ import { routeZone } from "../src/resolve/zone.js";
 import { breakSide } from "../src/sim/outs.js";
 import type { BreakRule, BreakSideFacts, BreakTie } from "../src/sim/outs.js";
 import { simulatePassPlayWith } from "../src/sim/passPlay.js";
-import { rankApproachTable, rankCleanSlide, rankWithSidestep, rankWithSlide, routeSideOf, slideDelaySeconds, slideOpen, slideOwedAtCreation, slideSooner } from "../src/sim/sight.js";
+import { rankApproachTable, rankCleanSlide, rankWithSidestep, rankWithSlide, routeSideOf, slideDelaySeconds, slideOpen, slideSooner } from "../src/sim/sight.js";
 import type { SightBook, SightResponseAppeal } from "../src/sim/sight.js";
 import type { AlarmTableEntry, Tunables } from "../src/tunables.js";
 import type { HorizontalZone, MatchGameState, PlayCalls, RunSide } from "../src/types.js";
 import { buildScenario, makePlayer } from "./fixtures.js";
-import { PASS_FIXTURES, buildBullRushScenario } from "./pocketTunables.js";
+import { PASS_FIXTURES } from "./pocketTunables.js";
 import { frontWithPicture, withPicture } from "./snapFixtures.js";
 import { withOuts } from "./step6Fixtures.js";
 import {
   ALARM_TABLES_FILED,
   GRANTED_S7,
-  J2RWW_TUNABLES,
+  J2RWL_TUNABLES,
   J2RW_TUNABLES,
-  J2W_TUNABLES,
+  J2L_TUNABLES,
   J2_TUNABLES,
   J3_TUNABLES,
-  J4W_TUNABLES,
+  J4L_TUNABLES,
   J4_TUNABLES,
   LOOKS_FILED,
   OUTS_UNSEEN,
-  S7W_TUNABLES,
+  S7LW_TUNABLES,
   S7_TUNABLES,
   SIGHT_LOOKS_SLIDE,
   SIGHT_SLIDE_TIE,
@@ -178,7 +163,6 @@ afterEach(() => {
   H.resets.length = 0;
   H.bumps.length = 0;
   H.pickups.length = 0;
-  H.owed.length = 0;
 });
 
 // --- the corpus ---------------------------------------------------------------------------------------
@@ -203,8 +187,8 @@ const H0_FIXTURES: Fixtures = [
     },
   ],
 ];
-/** Shape S with the push window (no picture): the fixtures, the bull rusher among them. */
-const S_FIXTURES: Fixtures = PASS_FIXTURES;
+/** The arms without the picture: the pass fixtures, the bull rusher among them. */
+const L_FIXTURES: Fixtures = PASS_FIXTURES;
 
 /** The step-up's two climbs used from the snap: the climb lane shut with no threat, so a clean MOVE is a slide. */
 function noClimbs(t: Tunables): Tunables {
@@ -228,9 +212,9 @@ const HARD_LOOKS_SLIDE_TUNABLES: Tunables = withStep7(withOuts(S7_TUNABLES, OUTS
 const TIE_TUNABLES: Tunables = withStep7(S7_TUNABLES, { sight: SIGHT_SLIDE_TIE });
 const ARMS: readonly Arm[] = [
   { name: "J4 on H0's tree", tunables: J4_TUNABLES, base: S7_TUNABLES, fixtures: H0_FIXTURES, kind: "J4" },
-  { name: "J4's block on shape S", tunables: J4W_TUNABLES, base: S7W_TUNABLES, fixtures: S_FIXTURES, kind: "J4" },
+  { name: "J4's block on shape L", tunables: J4L_TUNABLES, base: S7LW_TUNABLES, fixtures: L_FIXTURES, kind: "J4" },
   { name: "J2RW on H0's tree", tunables: J2RW_TUNABLES, base: J2_TUNABLES, fixtures: H0_FIXTURES, kind: "ALARM" },
-  { name: "J2RW's block on shape S", tunables: J2RWW_TUNABLES, base: J2W_TUNABLES, fixtures: S_FIXTURES, kind: "ALARM" },
+  { name: "J2RW's block on shape L", tunables: J2RWL_TUNABLES, base: J2L_TUNABLES, fixtures: L_FIXTURES, kind: "ALARM" },
   { name: "the looks with the slide on H0's tree", tunables: LOOKS_SLIDE_TUNABLES, base: S7_TUNABLES, fixtures: H0_FIXTURES, kind: "LOOKS" },
   { name: "the looks at a hard target with the slide on H0's tree", tunables: HARD_LOOKS_SLIDE_TUNABLES, base: S7_TUNABLES, fixtures: H0_FIXTURES, kind: "LOOKS" },
   { name: "the tie block on H0's tree", tunables: TIE_TUNABLES, base: S7_TUNABLES, fixtures: H0_FIXTURES, kind: "TIE" },
@@ -276,15 +260,6 @@ interface Played {
   readonly bumps: readonly { readonly tick: number; readonly bump: number | undefined }[];
   /** The pickups' slide side, read once a play (the card's protection as run). */
   readonly pickups: readonly { readonly slideSide: RunSide | undefined }[];
-  /** Each call the slide's call site made to the owed rule (`slideOwedAtCreation`), with its answer. */
-  readonly owed: readonly Owed[];
-}
-/** One call to the owed rule: the approach of the man the slide is off, the slide's tick, his beat tick, the answer. */
-interface Owed {
-  readonly approach: ThreatApproach;
-  readonly slideTick: number;
-  readonly beatTick: number | undefined;
-  readonly result: boolean;
 }
 
 /** One play under step 7's petitions, its alignments declared, with D15's facts and the book read at each slide. */
@@ -295,7 +270,6 @@ function played(arm: Arm, fixture: string, build: Build, seed: string): Played {
   H.resets.length = 0;
   H.bumps.length = 0;
   H.pickups.length = 0;
-  H.owed.length = 0;
   const { state, calls } = build();
   const declared = withDeclaredAlignments(state, calls, arm.tunables);
   const men = declared.defense.rush.map((r) => r.rusher);
@@ -334,7 +308,6 @@ function played(arm: Arm, fixture: string, build: Build, seed: string): Played {
     resets: [...(H.resets as { tick: number }[])],
     bumps: [...(H.bumps as { tick: number; bump: number | undefined }[])],
     pickups: [...(H.pickups as { slideSide: RunSide | undefined }[])],
-    owed: [...(H.owed as Owed[])],
   };
 }
 
@@ -356,9 +329,9 @@ const SOONER_ARMS: readonly Arm[] = [
     kind: "LOOKS",
   },
   {
-    name: "the looks at a hard target with the slide and no climbs on shape S",
-    tunables: withTraitSecondsBack(noClimbs(withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: { ...SIGHT_LOOKS_SLIDE, registration: { ...LOOKS_FILED, target: 100 } } }))),
-    base: noClimbs(S7W_TUNABLES),
+    name: "the looks at a hard target with the slide and no climbs, without the picture",
+    tunables: withTraitSecondsBack(noClimbs(withStep7(withOuts(S7LW_TUNABLES, OUTS_UNSEEN), { sight: { ...SIGHT_LOOKS_SLIDE, registration: { ...LOOKS_FILED, target: 100 } } }))),
+    base: noClimbs(S7LW_TUNABLES),
     fixtures: PASS_FIXTURES.filter(([name]) => sided(name)),
     kind: "LOOKS",
   },
@@ -452,19 +425,6 @@ let corpusCache: readonly Played[] | undefined;
 function corpus(): readonly Played[] {
   corpusCache ??= ARMS.flatMap((arm) => arm.fixtures.flatMap(([fixture, build]) => Array.from({ length: SEEDS }, (_, i) => played(arm, fixture, build, `slide-${i}`))));
   return corpusCache;
-}
-let bullCache: readonly Played[] | undefined;
-/**
- * The bull rusher's own plays, once: J2RW's block on shape S on the bull rush, 400 seeds (CHOSEN). His alarm
- * comes at his push window, before his beat, so a slide there is off a man with no threat yet, the case the
- * slide owes.
- */
-function bullPlays(): readonly Played[] {
-  if (bullCache === undefined) {
-    const arm = ARMS.find((a) => a.name === "J2RW's block on shape S")!;
-    bullCache = Array.from({ length: 400 }, (_, i) => played(arm, "bull rush", buildBullRushScenario, `slide-bull-${i}`));
-  }
-  return bullCache;
 }
 /** The tie block's arm. */
 const TIE_ARM: Arm = ARMS.find((x) => x.kind === "TIE")!;
@@ -580,21 +540,6 @@ describe("ADR-089 step 7, 2.5: the slide's parts, as pure arithmetic", () => {
     // The filed tables name SLIDE_POCKET only for PUSH and THROUGH, the two approaches a slide is off.
     for (const approach of ["PUSH", "THROUGH", "ARC", "FREE"] as const) {
       expect(ALARM_TABLES_FILED[approach].some((row) => row.option === "SLIDE_POCKET"), approach).toBe(slideDelaySeconds(SLIDE_FILED, approach) !== undefined);
-    }
-  });
-
-  it("slideOwedAtCreation (R10's slide-1): a slide off a man with no live threat owes him its delay at his creation only off a bull rush (PUSH) with the slide's tick before his beat tick; at or after his beat tick, with no beat drawn, or off any other approach it owes him nothing", () => {
-    // PUSH: before his beat tick owed; at it and after it not (his threat was built then, and reset or retired).
-    expect(slideOwedAtCreation("PUSH", 1.0, 1.5)).toBe(true);
-    expect(slideOwedAtCreation("PUSH", 1.4, 1.5)).toBe(true);
-    expect(slideOwedAtCreation("PUSH", 1.5, 1.5)).toBe(false);
-    expect(slideOwedAtCreation("PUSH", 2.0, 1.5)).toBe(false);
-    // PUSH with no beat drawn: nothing to serve it at.
-    expect(slideOwedAtCreation("PUSH", 1.0, undefined)).toBe(false);
-    // A man straight through, and the approaches no slide is off: never owed, whatever the ticks.
-    for (const approach of ["THROUGH", "ARC", "FREE"] as const) {
-      expect(slideOwedAtCreation(approach, 1.0, 1.5), approach).toBe(false);
-      expect(slideOwedAtCreation(approach, 1.0, undefined), approach).toBe(false);
     }
   });
 
@@ -824,10 +769,9 @@ describe("ADR-089 step 7, 2.5: SLIDE_POCKET in play (J4, J2RW, under the looks, 
     expect(withThreats).toBeGreaterThan(10);
   });
 
-  it("the man it is off: DELAYED by his approach's delay (PUSH 1.0 s, THROUGH 0.5 s) right after the SLIDE_POCKET decision, keeping the threat's own rollRef; the slide delays and resets no other man, with at most one DELAYED; a slide reaches no blocked man; off a man with no record yet it publishes nothing for him (his push is owed at his creation), and off a man whose record was reset or retired it owes him nothing; it asks the owed rule only off a man with no live threat", () => {
-    const seen = { push: 0, through: 0, pending: 0, parted: 0, clean: 0 };
-    // The corpus and the bull rusher's own plays (bullPlays), where his alarm at his push window comes before his beat.
-    for (const p of [...corpus(), ...bullPlays()]) {
+  it("the man it is off: DELAYED by his approach's delay (PUSH 1.0 s, THROUGH 0.5 s) right after the SLIDE_POCKET decision, keeping the threat's own rollRef; the slide delays and resets no other man, with at most one DELAYED; a slide reaches no blocked man; off a man with no live record it publishes nothing for him", () => {
+    const seen = { push: 0, through: 0, clean: 0 };
+    for (const p of corpus()) {
       for (const s of slidesOf(p)) {
         const run = runAfter(p.events, s.at);
         const startIndex = indexAt(p.events, s.at.seq);
@@ -844,35 +788,14 @@ describe("ADR-089 step 7, 2.5: SLIDE_POCKET in play (J4, J2RW, under the looks, 
         if (off === undefined) {
           // A clean slide is off no man: nothing DELAYED, nothing reset, and no question of a debt.
           expect(run.filter((x) => x.state === "DELAYED" || x.state === "RESET"), p.where).toEqual([]);
-          expect(p.owed, p.where).toEqual([]);
           seen.clean += 1;
           continue;
         }
         const before = lastBefore(p.events, startIndex, off);
         const live = before !== undefined && (before.state === "TRAVELLING" || before.state === "DELAYED");
-        // R10's slide-1: the call site asks the owed rule (`slideOwedAtCreation`) once, at the slide's tick, off a
-        // man with no live threat, and never off a live man, whom the slide delays itself.
-        expect(p.owed.length, p.where).toBe(live ? 0 : 1);
         if (!live) {
-          expect(p.owed[0]!.slideTick, p.where).toBe(s.at.tick);
           // Nothing for him in the slide's own run: it publishes no man it cannot delay.
           expect(run.filter((x) => x.rusher === off), p.where).toEqual([]);
-          if (before === undefined) {
-            // No record yet (a bull rusher before his beat; the side review's readings-2): his push DELAYED is owed
-            // at his creation (the bull rusher's test below holds where it is served).
-            expect(p.owed[0]!.result, p.where).toBe(true);
-            seen.pending += 1;
-            continue;
-          }
-          // R10's slide-2: his record reset or retired (RESET, at his creation or on a later tick): the slide owes
-          // him nothing, so if a later threat of his is created, no DELAYED of his follows its TRAVELLING.
-          expect(before.state, p.where).toBe("RESET");
-          expect(p.owed[0]!.result, p.where).toBe(false);
-          const next = publicationsOf(p.events).find((x) => x.rusher === off && x.index >= startIndex && x.state === "TRAVELLING");
-          const after = next === undefined ? undefined : p.events[next.index + 1];
-          const delayedAfter = after?.event.type === "RUSH_THREAT" && String(after.event.payload.rusher) === off && after.event.payload.state === "DELAYED";
-          expect(delayedAfter, p.where).toBe(false);
-          seen.parted += 1;
           continue;
         }
         const first = run[0];
@@ -887,13 +810,8 @@ describe("ADR-089 step 7, 2.5: SLIDE_POCKET in play (J4, J2RW, under the looks, 
         else seen.through += 1;
       }
     }
-    // MEASURED on these seeds and the bull rusher's 400 (2026-12-03, half-checks-again's third run,
-    // logs/part-half-checks-again/third/slide-a2.log): 24 off a PUSH man, 107 off a THROUGH man, 3 pending (no
-    // record yet, each owed his push; part-2.5.md's count on the corpus alone was none), none parted, 86 clean.
-    // No slide here met a reset or retired record, so the parted branch's asserts ran on none of these seeds.
     expect(seen.through).toBeGreaterThan(5);
-    expect(seen.push).toBeGreaterThan(5);
-    expect(seen.pending).toBeGreaterThan(0);
+    expect(seen.push).toBeGreaterThan(0);
   });
 
   it("slide-sooner: under the looks each man brought sooner is live, on the side he slides to, one no look has registered, one tick sooner and never before the next tick; without a registration that rolls no slide brings anyone sooner", () => {
@@ -932,96 +850,6 @@ describe("ADR-089 step 7, 2.5: SLIDE_POCKET in play (J4, J2RW, under the looks, 
     // MEASURED on these seeds (part-2.5.md): 4 men brought sooner, all in SOONER_ARMS's plays; the same 4 with the
     // trait's half second back since 2.8, and none without it (part-2.8.md).
     expect(sooner).toBeGreaterThan(0);
-  });
-
-  it("a bull rusher slid off before his beat: the slide's tick is below the beat tick his pass_rush_beat CHECK states, and his push DELAYED is published at his creation on that tick, right after his TRAVELLING and keeping its rollRef, after the SLIDE_POCKET decision; the slide asked the owed rule with that beat tick, and it owed him the push", () => {
-    let served = 0;
-    let compared = 0;
-    let beatsChecked = 0;
-    let pushAlarms = 0;
-    let offeredBefore = 0;
-    let asked = 0;
-    // The bull rusher's alarm at his push window, before his beat (J2RW's block on shape S): its own seeds (bullPlays).
-    for (const p of [...corpus(), ...bullPlays()]) {
-      for (const x of p.seq) {
-        if (x.kind !== "pick" || !(x.label ?? "").endsWith(":alarm")) continue;
-        const man = /\/([^/:]+):alarm$/.exec(x.label ?? "")?.[1];
-        const tick = Number(/\/t(\d+\.\d)\//.exec(x.label ?? "")?.[1]);
-        const record = publicationsOf(p.events).filter((q) => q.rusher === man && q.tick <= tick).at(-1);
-        if (record !== undefined) continue;
-        pushAlarms += 1;
-        if (x.ranked?.some((r) => r.response === "SLIDE_POCKET") === true) offeredBefore += 1;
-      }
-      for (const s of slidesOf(p)) {
-        const off = s.side.facts.setOffBy === undefined ? undefined : String(s.side.facts.setOffBy);
-        if (off === undefined) continue;
-        const startIndex = indexAt(p.events, s.at.seq);
-        const before = lastBefore(p.events, startIndex, off);
-        if (before !== undefined && (before.state === "TRAVELLING" || before.state === "DELAYED")) continue;
-        // R10's slide-1: off a man with no live threat the slide's call site asked the owed rule once, at its own tick
-        // (a call site put back to the approach alone asks nothing, and fails here).
-        expect(p.owed.length, p.where).toBe(1);
-        const owed = p.owed[0]!;
-        expect(owed.slideTick, p.where).toBe(s.at.tick);
-        asked += 1;
-        // A man whose record was reset or retired is owed nothing (the test above holds it).
-        if (before !== undefined) continue;
-        // His creation after the slide, if it came.
-        const pubs = publicationsOf(p.events).filter((x) => x.rusher === off && x.index >= startIndex);
-        const created = pubs.findIndex((x) => x.state === "TRAVELLING");
-        if (created === -1) continue;
-        const travelling = pubs[created]!;
-        expect(travelling.approach, p.where).toBe("PUSH");
-        const next = p.events[travelling.index + 1];
-        expect(next?.event.type, p.where).toBe("RUSH_THREAT");
-        if (next?.event.type !== "RUSH_THREAT") continue;
-        expect(String(next.event.payload.rusher), p.where).toBe(off);
-        expect(next.event.payload.state, p.where).toBe("DELAYED");
-        expect(next.event.payload.rollRef, p.where).toBe(travelling.rollRef);
-        expect(next.event.payload.etaTick, p.where).toBe(Number((travelling.etaTick + SLIDE_FILED.pushDelaySeconds).toFixed(1)));
-        served += 1;
-        // His beat CHECK: one, before the slide. The beat tick it states (his breaking time from his pass_rush_rep
-        // CHECK's margin, the one calibration reads, and the beat CHECK's uniform, then the tick, as
-        // pocketSight.test.ts recomputes it) is his creation's tick, and the slide came before it (the side
-        // review's effects-1 and readings-2; R10's slide-4: the beat CHECK's copy of the margin equals the rep's).
-        const beats = (events: readonly MatchEventEnvelope[]) =>
-          events.filter((e) => e.event.type === "CHECK" && e.event.payload.checkKind === "pass_rush_beat" && String(e.event.payload.actors[0]) === off);
-        const mine = beats(p.events);
-        expect(mine.length, p.where).toBe(1);
-        expect(mine[0]!.seq, p.where).toBeLessThan(s.at.seq);
-        const check = mine[0]!.event;
-        if (check.type !== "CHECK" || check.payload.margin === undefined || check.payload.roll === undefined) throw new Error(`${p.where}: a beat CHECK with no margin or roll`);
-        const rep = p.events.filter((e) => e.seq < mine[0]!.seq && e.event.type === "CHECK" && e.event.payload.checkKind === "pass_rush_rep" && String(e.event.payload.actors[0]) === off).at(-1);
-        const repMargin = rep?.event.type === "CHECK" ? rep.event.payload.margin : undefined;
-        expect(repMargin, p.where).toBeDefined();
-        expect(check.payload.margin, p.where).toBe(repMargin);
-        const beatTick = beatTickOf(p.arm.tunables, breakingTimeSeconds(p.arm.tunables.passRush.beatClock!, repMargin!, check.payload.roll.raw));
-        expect(beatTick, p.where).toBeDefined();
-        expect(travelling.tick, p.where).toBe(beatTick);
-        expect(s.at.tick!, p.where).toBeLessThan(beatTick!);
-        // The owed rule was asked with that beat tick, off a bull rush, and owed him the push.
-        expect(owed, p.where).toEqual({ approach: "PUSH", slideTick: s.at.tick, beatTick, result: true });
-        beatsChecked += 1;
-        // The guard against a rewritten CHECK: the play without the slide wrote the very same one.
-        const { state, calls } = p.build();
-        const declared = withDeclaredAlignments(state, calls, p.arm.base);
-        const without = beats(playS7(state, declared, p.seed, p.arm.base).events);
-        if (without.length === 1) {
-          expect(without[0]!.event, p.where).toEqual(mine[0]!.event);
-          compared += 1;
-        }
-      }
-    }
-    // MEASURED on these seeds and the bull rusher's 400 (2026-12-03, half-checks-again's third run,
-    // logs/part-half-checks-again/third/slide-a2.log): 41 alarms before their man's threat, a slide offered at each;
-    // 3 slides off a man with no live record, each asking the owed rule; 3 served at his creation, all 3 beat
-    // CHECKs recomputed and compared with the play without the slide.
-    expect(pushAlarms).toBeGreaterThan(0);
-    expect(offeredBefore).toBeGreaterThan(0);
-    expect(asked).toBeGreaterThan(0);
-    expect(served).toBeGreaterThan(0);
-    expect(compared).toBeGreaterThan(0);
-    expect(beatsChecked).toBe(served);
   });
 
   it("the clean slide: its :clean pick ranks MOVE as the slide (rankCleanSlide), its decision is off no man, and it restarts his reads and bumps the windows as a clean climb does", () => {
@@ -1224,11 +1052,12 @@ describe("ADR-089 step 7, 2.5: SLIDE_POCKET in play (J4, J2RW, under the looks, 
     const { state, calls } = buildScenario();
     const pictured = withPicture(state, calls);
     for (const t of [J4_TUNABLES, J2RW_TUNABLES]) {
-      expect(() => simulatePassPlayWith(state, pictured, "gate", t, { petitions: { ...GRANTED_S7, P14: false } })).toThrow(
+      const aligned = withDeclaredAlignments(state, pictured, t);
+      expect(() => simulatePassPlayWith(state, aligned, "gate", t, { petitions: { ...GRANTED_S7, P14: false } })).toThrow(
         "the slide (pocket.sight.slide) is refused until petition P14 is lifted",
       );
       // The build's own flags have P14 and P15 true since the lift: the tree plays.
-      expect(() => simulatePassPlay(state, pictured, "gate", t)).not.toThrow();
+      expect(() => simulatePassPlay(state, aligned, "gate", t)).not.toThrow();
     }
     const p = corpus().find((x) => x.arm.kind === "J4" && x.slides.length > 0)!;
     expect(p).toBeDefined();

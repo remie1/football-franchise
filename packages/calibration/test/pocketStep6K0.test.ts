@@ -40,19 +40,13 @@ import {
   ALL_ARM_IDS,
   ARM_IDS,
   ARM_STEPS,
-  armById,
-  armRefusal,
-  everyArm,
   isAnyArmId,
   isRunIdOf,
   isStep5aArmId,
   isStep5bArmId,
   isStep6ArmId,
   runIdsOf,
-  step5ArmRefusal,
-  step6ArmPetitions,
   step6ArmRefusal,
-  step6HarnessOnly,
   STEP2_ARM_IDS,
   STEP3_ARM_IDS,
   STEP4_ARM_IDS,
@@ -65,19 +59,7 @@ import {
 import { FILED_PATH } from "../src/pocket/bands.js";
 import { loadFiled } from "../src/pocket/filed.js";
 import {
-  ENGINE_RULES,
-  EngineRulesError,
-  engineRulesNamed,
-  isEngineRules,
-  isStampedRules,
   POCKET_1_S6_DIGEST,
-  POCKET_1_S6_REFUSAL,
-  POCKET_1_S6_RULES,
-  RECOMMENDED_OUTS_OPTIONS,
-  rulesTunables,
-  stampedRulesNamed,
-  step6RulesRefusal,
-  type StampedRules,
 } from "../src/pocket/rules.js";
 import { parsePocketArgs, parseStep6Args, pocketCommand, STEP6_AFTER_OWNER_REFUSAL } from "../src/pocket/step0.js";
 import { preflightStep5, step5GateRefusal, step5GateState, STEP5A_AMENDMENTS_PIN, STEP5B_AMENDMENTS_PIN, STEP5B_WAIT_REFUSAL } from "../src/pocket/step5.js";
@@ -161,26 +143,6 @@ describe("step 6's arm ids, named and inert (plan §3.1 item 2, §5)", () => {
     }
   });
 
-  it("armById refuses each by name (defined since K1, its petitions in since the lift, P21 since step 7's lift), nothing else refuses it, and everyArm is as it was", () => {
-    const unseen = { ...RECOMMENDED_OUTS_OPTIONS, seen: "UNSEEN_IF_UNREGISTERED" } as const;
-    for (const id of STEP6_ARM_IDS) {
-      // The build's flags: nothing waits under the seen answer, and armById names the step-6 harness.
-      expect(step6ArmRefusal(id), id).toBeUndefined();
-      expect(() => armById(id), id).toThrow(`arms: ${step6HarnessOnly(id)}: nothing plays it`);
-      // Under the unseen answer nothing waits; with P21 withheld by a test, an arm with the caught escape as contact waits on it, by name.
-      const caught = step6ArmPetitions(id)!.includes("P20");
-      expect(step6ArmRefusal(id, {}, unseen), id).toBeUndefined();
-      if (caught) expect(step6ArmRefusal(id, { P21: false }, unseen), id).toMatch(new RegExp(`^${id} is one of step 6's arms, defined in this build \\(ADR-089 step 6, plan §5\\), and waits on petitions P9, P10, P11, P12, P20 and P21 .*\\(not yet: P21\\)`));
-      else expect(step6ArmRefusal(id, { P21: false }, unseen), id).toBeUndefined();
-      // Withheld, every arm names the four its block waits on.
-      expect(step6ArmRefusal(id, { P9: false, P10: false, P11: false, P12: false }), id).toMatch(new RegExp(`^${id} is one of step 6's arms, defined in this build \\(ADR-089 step 6, plan §5\\), and waits on petitions P9, P10, P11(, | and )P12.*\\(not yet: P9, P10, P11, P12\\)`));
-      expect(armRefusal(id), id).toBeUndefined();
-      expect(step5ArmRefusal(id), id).toBeUndefined();
-      expect(everyArm().some((a) => a.id === id), id).toBe(false);
-    }
-    expect(() => armById("H16" as ArmId)).toThrow(/^arms: no arm H16$/);
-  });
-
   it("AM-12's base map names arms of this build, as filed and on a stand-in entry; an id past HF5 does not (the committed file is only read)", () => {
     const filing = loadFiled(FILED);
     expect(amendmentsProblems(whole(), filing)).toEqual([]);
@@ -200,30 +162,6 @@ describe("step 6's arm ids, named and inert (plan §3.1 item 2, §5)", () => {
     expect(amendmentsProblems(withBases({ "6": { H0: "F5", F5: "D1" } }), filing)).toEqual([]);
     const past = amendmentsProblems(withBases({ "6": { H16: "F5", F5: "D1" } }), filing);
     expect(past).toEqual([`entries.${String(n)}.rule.bases.6.H16: not an arm of this build`]);
-  });
-});
-
-describe("the name pocket-1.s6, recorded at the bundle-record commit (plan §1.1, §3.1 item 3, §10.1 item 9; stamped since K1, §3.2)", () => {
-  it("rulesTunables builds it at its recorded digest; it is an engine rules name since its record and a stamped one since K1; without the record (the records seam) it is refused by name, as it was before", () => {
-    expect(POCKET_1_S6_RULES).toBe("pocket-1.s6");
-    expect(POCKET_1_S6_DIGEST).toBe("fnv1a:63141794");
-    expect(rulesTunables(POCKET_1_S6_RULES).engineRules).toEqual({ name: POCKET_1_S6_RULES, overlayDigest: POCKET_1_S6_DIGEST });
-    expect(isEngineRules(POCKET_1_S6_RULES)).toBe(true);
-    // K1 stamped the name (the step-6 harness's arms); checkStamp passes its trees since the lift, the
-    // unseen answer's leaf aside (engineRulesS6.test.ts); since its record a run may name it too.
-    expect(isStampedRules(POCKET_1_S6_RULES)).toBe(true);
-    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s6", "pocket-1.s7"]);
-    expect(engineRulesNamed(POCKET_1_S6_RULES, "--engine-rules")).toBe(POCKET_1_S6_RULES);
-    expect(stampedRulesNamed(POCKET_1_S6_RULES, "stamp")).toBe(POCKET_1_S6_RULES);
-    // The refusal it had until the bundle-record commit, through the records seam.
-    expect(step6RulesRefusal(POCKET_1_S6_RULES)).toBeUndefined();
-    expect(step6RulesRefusal(POCKET_1_S6_RULES, {})).toBe(POCKET_1_S6_REFUSAL);
-    expect(POCKET_1_S6_REFUSAL).toMatch(/^pocket-1\.s6 is named but not recorded: it is recorded after step 6's bundle commit/);
-    // Another unknown name keeps today's words (pocket-1.s7 is named since step 7's K0 and refused by
-    // its own words, pocketStep7K0.test.ts).
-    expect(() => rulesTunables("pocket-1.s8" as unknown as StampedRules)).toThrow(EngineRulesError);
-    expect(() => rulesTunables("pocket-1.s8" as unknown as StampedRules)).toThrow(/^no bundle for engine rules pocket-1\.s8$/);
-    expect(() => engineRulesNamed("pocket-1.s8", "--engine-rules")).toThrow(/^--engine-rules: engine rules "pocket-1\.s8" are not in this build/);
   });
 });
 

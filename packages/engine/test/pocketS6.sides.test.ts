@@ -37,7 +37,7 @@ import type { RunSide, StuntCall } from "../src/types.js";
 import type { Tunables } from "../src/tunables.js";
 import { frontWithPicture } from "./snapFixtures.js";
 import type { Step3FrontOptions } from "./snapFixtures.js";
-import { S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, checkOf } from "./step5Fixtures.js";
+import { S5L_TUNABLES, S5_TUNABLES, checkOf } from "./step5Fixtures.js";
 import { outsParts, playS6, withOuts } from "./step6Fixtures.js";
 
 const sidesSpy = vi.mocked(cardSidesAtSnap);
@@ -196,7 +196,7 @@ describe("ADR-089 step 6, D16: every card rusher's side at the snap", () => {
     expect(loopers).toBeGreaterThan(20);
   });
 
-  const SHAPES: readonly (readonly [string, Tunables])[] = [["shape S", S5S_TUNABLES], ["shape L", S5L_TUNABLES]];
+  const SHAPES: readonly (readonly [string, Tunables])[] = [["the step-5 tree", S5L_TUNABLES]];
   for (const [shape, base] of SHAPES) {
     it(`${shape}, where the timing pass does not run: the penetrator's side exactly when the twist left a looper record`, () => {
       const bands = new Map<string, boolean>(base.stunt.bands.map((b) => [b.label, b.passedOff] as const));
@@ -234,10 +234,10 @@ describe("ADR-089 step 6, D16: every card rusher's side at the snap", () => {
     for (let i = 0; i < SEEDS; i++) {
       const { scenario, calls } = frontWithPicture(options);
       sidesSpy.mockClear();
-      const { events } = playS6(scenario.state, calls, `s6-sides-unsided-${i}`, withOuts(S5S_TUNABLES, PART));
+      const { events } = playS6(scenario.state, calls, `s6-sides-unsided-${i}`, withOuts(S5L_TUNABLES, PART));
       const sides = sidesSpy.mock.results[0]?.value as ReadonlyMap<string, RunSide | undefined> | undefined;
       const band = stuntBand(events);
-      if (sides === undefined || band === undefined || S5S_TUNABLES.stunt.bands.find((b) => b.label === band)?.passedOff !== false) continue;
+      if (sides === undefined || band === undefined || S5L_TUNABLES.stunt.bands.find((b) => b.label === band)?.passedOff !== false) continue;
       expect(cardSides(events).get(String(de1))).toBe("LEFT");
       expect(cardSides(events).get(String(blz0))).toBeUndefined();
       expect(sides.get(String(de1))).toBeUndefined();

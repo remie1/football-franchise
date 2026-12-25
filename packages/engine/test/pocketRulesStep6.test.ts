@@ -4,7 +4,7 @@
  * 1. Absent from DEFAULT_TUNABLES, not even as an `undefined` key, and from every bundle of steps
  *    1 to 5a, each of which reads `outs` undefined.
  * 2. The petitions: P9, P10, P11, P12 and P20 are true and P21 false, each declared once as a
- *    literal. Shapes S and L read the block, the tunables' own object, under the build's petitions,
+ *    literal. The block clock reads the block, the tunables' own object, under the build's petitions,
  *    the all-off block included, and a play under it plays. A test that withholds any of P9 to P12
  *    still sees every tree carrying the block refused before the first die, naming the missing ones.
  *    P20 gates the caught escape as contact, P21 the unseen answer, each alone; P21 is out in the
@@ -46,21 +46,19 @@ import { DEFAULT_TUNABLES } from "../src/tunables.js";
 import type { OutsTunables, Tunables } from "../src/tunables.js";
 import type { PassPlayStartPayload } from "../src/types.js";
 import { buildScenario } from "./fixtures.js";
-import { APPROACH_CARD, BEAT_CLOCK, L5_TUNABLES, RULE_SETS, SW_TUNABLES, S_TUNABLES, stamp, withBlocks } from "./pocketTunables.js";
-import { GRANTED, S4C_TUNABLES, S4L_TUNABLES, S4M_TUNABLES, S4S_TUNABLES, S4_TUNABLES, T_TUNABLES } from "./step4Fixtures.js";
-import { CLEAN_POCKET_FILED, S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, withCleanPocket } from "./step5Fixtures.js";
-import { GRANTED_S6, OUTS_FILED, OUTS_OFF, S6L_TUNABLES, S6S_TUNABLES, eventAt, outsParts, step6RecordsOf, withOuts, withoutStep6 } from "./step6Fixtures.js";
+import { APPROACH_CARD, L5_TUNABLES, RULE_SETS, stamp, withBlocks } from "./pocketTunables.js";
+import { GRANTED, S4C_TUNABLES, S4L_TUNABLES, S4M_TUNABLES, S4_TUNABLES, T_TUNABLES } from "./step4Fixtures.js";
+import { CLEAN_POCKET_FILED, S5L_TUNABLES, S5_TUNABLES } from "./step5Fixtures.js";
+import { GRANTED_S6, OUTS_FILED, OUTS_OFF, S6L_TUNABLES, eventAt, outsParts, step6RecordsOf, withOuts, withoutStep6 } from "./step6Fixtures.js";
 
 const OLDER_SETS: readonly { readonly name: string; readonly tunables: Tunables }[] = [
   ...RULE_SETS,
   { name: "S4", tunables: S4_TUNABLES },
-  { name: "S4S", tunables: S4S_TUNABLES },
   { name: "S4L", tunables: S4L_TUNABLES },
   { name: "S4C", tunables: S4C_TUNABLES },
   { name: "S4M", tunables: S4M_TUNABLES },
   { name: "T", tunables: T_TUNABLES },
   { name: "S5", tunables: S5_TUNABLES },
-  { name: "S5S", tunables: S5S_TUNABLES },
   { name: "S5L", tunables: S5L_TUNABLES },
 ];
 
@@ -87,7 +85,7 @@ function refusalUnder(tunables: Tunables, petitions: ContractPetitions | undefin
 
 function outsOf(tunables: Tunables, petitions: ContractPetitions = GRANTED_S6): OutsTunables | undefined {
   const r = pocketRulesUnder(tunables, petitions);
-  if (r.kind !== "S" && r.kind !== "L") throw new Error(`not S or L: ${r.kind}`);
+  if (r.kind !== "L") throw new Error(`not L: ${r.kind}`);
   return r.outs;
 }
 
@@ -127,10 +125,10 @@ describe("ADR-089 step 6: the petitions are lifted (P21 with them since step 7's
     }
   });
 
-  it("pocketRulesOf reads every tree carrying the block on S and L, every part off included; with the four withheld it is refused, naming the four; a play under the block plays", () => {
+  it("pocketRulesOf reads every tree carrying the block on the block clock, every part off included; with the four withheld it is refused, naming the four; a play under the block plays", () => {
     const withheld: ContractPetitions = { ...GRANTED, P9: false, P10: false, P11: false, P12: false };
     for (const block of [OUTS_FILED, OUTS_OFF, outsParts({ throwawayRule: true }), outsParts({ failedScrambleSack: true })]) {
-      for (const base of [S5S_TUNABLES, S5L_TUNABLES, S4S_TUNABLES, SW_TUNABLES, L5_TUNABLES]) {
+      for (const base of [S5L_TUNABLES, S4L_TUNABLES, L5_TUNABLES]) {
         const t = withOuts(base, block);
         // The caught escape as contact on a tree with no contact block is a bad tree, named before either gate (below).
         if (block.caughtAsContact && base.pocket.contact === undefined) {
@@ -138,7 +136,7 @@ describe("ADR-089 step 6: the petitions are lifted (P21 with them since step 7's
           continue;
         }
         const r = pocketRulesOf(t);
-        if (r.kind !== "S" && r.kind !== "L") throw new Error(`not S or L: ${r.kind}`);
+        if (r.kind !== "L") throw new Error(`not L: ${r.kind}`);
         expect(r.outs).toBe(block);
         // Step 4's granted set leaves step 6's out, and they read as their constants, now true.
         expect(pocketRulesUnder(t, GRANTED)).toEqual(r);
@@ -146,67 +144,63 @@ describe("ADR-089 step 6: the petitions are lifted (P21 with them since step 7's
       }
     }
     const { state, calls } = buildScenario();
-    for (const t of [S6S_TUNABLES, withOuts(S5S_TUNABLES, OUTS_OFF), S6L_TUNABLES]) {
+    for (const t of [S6L_TUNABLES, withOuts(S5L_TUNABLES, OUTS_OFF)]) {
       expect(simulatePassPlay(state, calls, "s6-gate", t).events.length, t.engineRules?.overlayDigest).toBeGreaterThan(0);
     }
-    expect(() => simulatePassPlayWith(state, calls, "s6-gate", S6S_TUNABLES, { petitions: withheld })).toThrow(GATE("P9, P10, P11, P12").slice("@ff/engine: ".length));
+    expect(() => simulatePassPlayWith(state, calls, "s6-gate", S6L_TUNABLES, { petitions: withheld })).toThrow(GATE("P9, P10, P11, P12").slice("@ff/engine: ".length));
   });
 
-  it("with P9 to P12 (and P20) granted, S and L read the block, the tunables' own object, in frozen rules, as the build's own petitions read it", () => {
-    const s = pocketRulesUnder(S6S_TUNABLES, GRANTED_S6);
-    if (s.kind !== "S") throw new Error("not S");
-    expect(pocketRulesOf(S6S_TUNABLES)).toEqual(s);
-    expect(pocketRulesOf(S6L_TUNABLES)).toEqual(pocketRulesUnder(S6L_TUNABLES, GRANTED_S6));
+  it("with P9 to P12 (and P20) granted, the block clock reads the block, the tunables' own object, in frozen rules, as the build's own petitions read it", () => {
+    const s = pocketRulesUnder(S6L_TUNABLES, GRANTED_S6);
+    if (s.kind !== "L") throw new Error("not L");
+    expect(pocketRulesOf(S6L_TUNABLES)).toEqual(s);
     expect(s.outs).toBe(OUTS_FILED);
     expect(s.cleanPocket).toBe(CLEAN_POCKET_FILED);
     expect(Object.isFrozen(s)).toBe(true);
-    expect(s.rules).toEqual({ name: "pocket-1.s6", overlayDigest: "fnv1a:7f600002" });
+    expect(s.rules).toEqual({ name: "pocket-1.s6", overlayDigest: "fnv1a:7f600003" });
     expect(Object.keys(s.rules)).toEqual(["name", "overlayDigest"]);
-    const l = pocketRulesUnder(S6L_TUNABLES, GRANTED_S6);
-    if (l.kind !== "L") throw new Error("not L");
-    expect(l.outs).toBe(OUTS_FILED);
-    expect(playsLegacyRules(S6S_TUNABLES)).toBe(false);
-    expect(playsTodaysLine(S6S_TUNABLES)).toBe(false);
-    // Read on any S or L bundle, with or without the step-3 to step-5 blocks.
-    for (const base of [S_TUNABLES, SW_TUNABLES, L5_TUNABLES, S4_TUNABLES, S4S_TUNABLES, S5_TUNABLES]) {
+    expect(playsLegacyRules(S6L_TUNABLES)).toBe(false);
+    expect(playsTodaysLine(S6L_TUNABLES)).toBe(false);
+    // Read on any block-clock bundle, with or without the step-3 to step-5 blocks.
+    for (const base of [L5_TUNABLES, S4_TUNABLES, S4L_TUNABLES, S5_TUNABLES]) {
       expect(outsOf(withOuts(base, OUTS_OFF)), base.engineRules?.name).toBe(OUTS_OFF);
     }
   });
 
   it("a withheld petition is still refused by name: each of the four alone", () => {
     for (const petition of ["P9", "P10", "P11", "P12"] as const) {
-      expect(refusalUnder(S6S_TUNABLES, { ...GRANTED_S6, [petition]: false })).toBe(GATE(petition));
-      expect(refusalUnder(withOuts(S5S_TUNABLES, OUTS_OFF), { ...GRANTED_S6, [petition]: false })).toBe(GATE(petition));
+      expect(refusalUnder(S6L_TUNABLES, { ...GRANTED_S6, [petition]: false })).toBe(GATE(petition));
+      expect(refusalUnder(withOuts(S5L_TUNABLES, OUTS_OFF), { ...GRANTED_S6, [petition]: false })).toBe(GATE(petition));
     }
-    expect(refusalUnder(S6S_TUNABLES, { ...GRANTED_S6, P10: false, P12: false })).toBe(GATE("P10, P12"));
+    expect(refusalUnder(S6L_TUNABLES, { ...GRANTED_S6, P10: false, P12: false })).toBe(GATE("P10, P12"));
     const { state, calls } = buildScenario();
-    expect(() => simulatePassPlayWith(state, calls, "s6-withheld", S6S_TUNABLES, { petitions: { ...GRANTED_S6, P11: false } })).toThrow(PocketRulesError);
+    expect(() => simulatePassPlayWith(state, calls, "s6-withheld", S6L_TUNABLES, { petitions: { ...GRANTED_S6, P11: false } })).toThrow(PocketRulesError);
   });
 
   it("P20 gates the caught escape as contact, and only it", () => {
     const withheld = { ...GRANTED_S6, P20: false };
-    expect(refusalUnder(S6S_TUNABLES, withheld)).toBe(P20_GATE);
-    expect(refusalUnder(withOuts(S5S_TUNABLES, outsParts({ caughtAsContact: true, caughtSeen: "SEEN" })), withheld)).toBe(P20_GATE);
+    expect(refusalUnder(S6L_TUNABLES, withheld)).toBe(P20_GATE);
+    expect(refusalUnder(withOuts(S5L_TUNABLES, outsParts({ caughtAsContact: true, caughtSeen: "SEEN" })), withheld)).toBe(P20_GATE);
     const noContact = { ...OUTS_FILED, caughtAsContact: false } as Record<string, unknown>;
     delete noContact["caughtSeen"];
-    expect(outsOf(withOuts(S5S_TUNABLES, noContact), withheld)).toBe(noContact);
+    expect(outsOf(withOuts(S5L_TUNABLES, noContact), withheld)).toBe(noContact);
     // Left out, P20 reads as its constant (true).
     const { P20: _p20, ...withoutP20 } = GRANTED_S6;
-    expect(outsOf(S6S_TUNABLES, withoutP20)?.caughtAsContact).toBe(true);
+    expect(outsOf(S6L_TUNABLES, withoutP20)?.caughtAsContact).toBe(true);
   });
 
   it("P21 gates the unseen answer, and only it; the recommended SEEN needs no P21", () => {
-    const unseen = withOuts(S5S_TUNABLES, { ...OUTS_FILED, caughtSeen: "UNSEEN_IF_UNREGISTERED" });
+    const unseen = withOuts(S5L_TUNABLES, { ...OUTS_FILED, caughtSeen: "UNSEEN_IF_UNREGISTERED" });
     expect(refusalUnder(unseen, { ...GRANTED_S6, P21: false })).toBe(P21_GATE);
     expect(outsOf(unseen)?.caughtSeen).toBe("UNSEEN_IF_UNREGISTERED");
-    expect(outsOf(S6S_TUNABLES, { ...GRANTED_S6, P21: false })?.caughtSeen).toBe("SEEN");
+    expect(outsOf(S6L_TUNABLES, { ...GRANTED_S6, P21: false })?.caughtSeen).toBe("SEEN");
     // P20 is read first: an unseen contact without P20 names P20.
     expect(refusalUnder(unseen, { ...GRANTED_S6, P20: false, P21: false })).toBe(P20_GATE);
   });
 
   it("P21 is lifted in the build (step 7's lift): the unseen answer is read under the build's own petitions and plays; withheld by a test's own set it is still refused by name", () => {
     expect(P21_IN_CONTRACTS).toBe(true);
-    for (const base of [S5S_TUNABLES, S5L_TUNABLES]) {
+    for (const base of [S5_TUNABLES, S5L_TUNABLES]) {
       const unseen = withOuts(base, { ...OUTS_FILED, caughtSeen: "UNSEEN_IF_UNREGISTERED" });
       expect(outsOf(unseen)?.caughtSeen, base.engineRules?.name).toBe("UNSEEN_IF_UNREGISTERED");
       // Withheld alone it is refused by name; left out of a set it reads as its constant (true).
@@ -218,13 +212,13 @@ describe("ADR-089 step 6: the petitions are lifted (P21 with them since step 7's
       expect(pocketRulesOf(withOuts(base, OUTS_FILED)).kind).not.toBe("LEGACY");
     }
     const { state, calls } = buildScenario();
-    const unseen = withOuts(S5S_TUNABLES, { ...OUTS_FILED, caughtSeen: "UNSEEN_IF_UNREGISTERED" });
+    const unseen = withOuts(S5L_TUNABLES, { ...OUTS_FILED, caughtSeen: "UNSEEN_IF_UNREGISTERED" });
     expect(() => simulatePassPlay(state, calls, "s6-unseen", unseen)).not.toThrow();
     expect(() => simulatePassPlayWith(state, calls, "s6-unseen", unseen, { petitions: { ...GRANTED_S6, P21: false } })).toThrow(P21_GATE.slice("@ff/engine: ".length));
   });
 
   it("the caught escape as contact needs the contact block: refused by name before either gate, with every petition or none", () => {
-    for (const base of [S_TUNABLES, SW_TUNABLES, L5_TUNABLES]) {
+    for (const base of [L5_TUNABLES]) {
       expect(base.pocket.contact, base.engineRules?.name).toBeUndefined();
       for (const block of [OUTS_FILED, outsParts({ caughtAsContact: true, caughtSeen: "SEEN" }), { ...OUTS_FILED, caughtSeen: "UNSEEN_IF_UNREGISTERED" }]) {
         for (const petitions of [undefined, GRANTED, GRANTED_S6, { ...GRANTED_S6, P20: false, P21: false }]) {
@@ -237,17 +231,17 @@ describe("ADR-089 step 6: the petitions are lifted (P21 with them since step 7's
       expect(outsOf(withOuts(base, noContact)), base.engineRules?.name).toBe(noContact);
     }
     // With the contact block it is read (P20 granted).
-    expect(outsOf(withOuts(S5S_TUNABLES, outsParts({ caughtAsContact: true, caughtSeen: "SEEN" })))?.caughtAsContact).toBe(true);
+    expect(outsOf(withOuts(S5L_TUNABLES, outsParts({ caughtAsContact: true, caughtSeen: "SEEN" })))?.caughtAsContact).toBe(true);
     const { state, calls } = buildScenario();
-    expect(() => simulatePassPlayWith(state, calls, "s6-no-contact", withOuts(SW_TUNABLES, OUTS_FILED), { petitions: GRANTED_S6 })).toThrow(NO_CONTACT.slice("@ff/engine: ".length));
+    expect(() => simulatePassPlayWith(state, calls, "s6-no-contact", withOuts(L5_TUNABLES, OUTS_FILED), { petitions: GRANTED_S6 })).toThrow(NO_CONTACT.slice("@ff/engine: ".length));
   });
 
   it("the step-4 gate is read before step 6's, and a bad dial is named before either", () => {
-    expect(refusalUnder(S6S_TUNABLES, { ...GRANTED_S6, P6: false })).toMatch(/refused until petitions P6, P7 and P8 are in contracts \(not yet: P6\)/);
-    expect(refusalUnder(withOuts(S5S_TUNABLES, { ...OUTS_FILED, drill: "yes" }), { ...GRANTED_S6, P6: false, P9: false })).toBe(
+    expect(refusalUnder(S6L_TUNABLES, { ...GRANTED_S6, P6: false })).toMatch(/refused until petitions P6, P7 and P8 are in contracts \(not yet: P6\)/);
+    expect(refusalUnder(withOuts(S5L_TUNABLES, { ...OUTS_FILED, drill: "yes" }), { ...GRANTED_S6, P6: false, P9: false })).toBe(
       "@ff/engine: pocket.outs.drill must be true or false, got yes",
     );
-    expect(refusalUnder(withOuts(S5S_TUNABLES, { ...OUTS_FILED, drill: "yes" }))).toBe("@ff/engine: pocket.outs.drill must be true or false, got yes");
+    expect(refusalUnder(withOuts(S5L_TUNABLES, { ...OUTS_FILED, drill: "yes" }))).toBe("@ff/engine: pocket.outs.drill must be true or false, got yes");
   });
 });
 
@@ -259,7 +253,7 @@ describe("ADR-089 step 6: refused under legacy, on kind T and without its stamp,
       expect(playsTodaysLine(legacy)).toBe(false);
       for (const petitions of [undefined, GRANTED_S6]) {
         expect(refusalUnder(legacy, petitions)).toBe(
-          "@ff/engine: the outs block (pocket.outs) without a block clock (passRush.beatClock or passRush.repClock); it is a pocket-1 rule, read on shapes S and L only",
+          "@ff/engine: the outs block (pocket.outs) without a block clock (passRush.repClock); it is a pocket-1 rule, read on the block clock only",
         );
       }
       // A stamp does not make it a legacy rule either.
@@ -274,7 +268,7 @@ describe("ADR-089 step 6: refused under legacy, on kind T and without its stamp,
     expect(playsLegacyRules(t)).toBe(false);
     for (const petitions of [undefined, GRANTED_S6]) {
       expect(refusalUnder(t, petitions)).toBe(
-        "@ff/engine: the outs block (pocket.outs) on today's line plus contact (kind T), which has no block clock; it is read on shapes S and L only",
+        "@ff/engine: the outs block (pocket.outs) on today's line plus contact (kind T), which has no block clock; it is read on the block clock only",
       );
     }
     expect(refusalUnder(withOuts(T_TUNABLES, OUTS_FILED), GRANTED_S6)).toMatch(/on today's line plus contact \(kind T\)/);
@@ -284,13 +278,13 @@ describe("ADR-089 step 6: refused under legacy, on kind T and without its stamp,
     expect(plain.outs).toBeUndefined();
   });
 
-  it("without its stamp on S or L: refused by name", () => {
-    for (const base of [S5S_TUNABLES, S5L_TUNABLES, SW_TUNABLES, L5_TUNABLES]) {
+  it("without its stamp on the block clock: refused by name", () => {
+    for (const base of [S5L_TUNABLES, L5_TUNABLES]) {
       const unstamped: Tunables = { ...withOuts(base, OUTS_OFF) };
       delete (unstamped as { engineRules?: unknown }).engineRules;
       expect(refusalUnder(unstamped, GRANTED_S6)).toMatch(/without its rules stamp \(engineRules \{ name, overlayDigest \}\)/);
     }
-    const bare = withBlocks(withOuts(DEFAULT_TUNABLES, OUTS_OFF), { beatClock: BEAT_CLOCK, approach: APPROACH_CARD });
+    const bare = withBlocks(withOuts(DEFAULT_TUNABLES, OUTS_OFF), { repClock: { fullExpressionSeconds: 5 }, approach: APPROACH_CARD });
     expect(refusalUnder(bare, GRANTED_S6)).toBe("@ff/engine: the outs block (pocket.outs) without its rules stamp (engineRules { name, overlayDigest })");
   });
 
@@ -303,8 +297,8 @@ describe("ADR-089 step 6: refused under legacy, on kind T and without its stamp,
 });
 
 describe("ADR-089 step 6: the block's dials", () => {
-  const refusal = (block: unknown): string => refusalUnder(withOuts(S5S_TUNABLES, block), GRANTED_S6);
-  const accepted = (block: unknown): OutsTunables | undefined => outsOf(withOuts(S5S_TUNABLES, block));
+  const refusal = (block: unknown): string => refusalUnder(withOuts(S5L_TUNABLES, block), GRANTED_S6);
+  const accepted = (block: unknown): OutsTunables | undefined => outsOf(withOuts(S5L_TUNABLES, block));
 
   it("an object, seven switches true or false", () => {
     expect(refusal("on")).toBe("@ff/engine: the outs block (pocket.outs) must be an object, got on");
@@ -518,7 +512,7 @@ describe("ADR-089 step 6: the log writes what P9 to P12 add on the stream", () =
 
   it("a play under the seam with every petition granted is the play under the build's own petitions", () => {
     const { state, calls } = buildScenario();
-    for (const t of [withOuts(S5S_TUNABLES, OUTS_OFF), withOuts(S5L_TUNABLES, OUTS_OFF), S6S_TUNABLES, S6L_TUNABLES]) {
+    for (const t of [withOuts(S5L_TUNABLES, OUTS_OFF), S6L_TUNABLES]) {
       const seam = simulatePassPlayWith(state, calls, "s6-seam", t, { petitions: GRANTED_S6 });
       expect(JSON.stringify(simulatePassPlay(state, calls, "s6-seam", t)), t.engineRules?.overlayDigest).toBe(JSON.stringify(seam));
     }

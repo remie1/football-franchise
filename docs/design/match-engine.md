@@ -818,8 +818,8 @@ Results per Tick:
 > choice and the rating signs) and `pocket.feel` (his feel, the second half, §2.12 to §2.15: his
 > guess from `pocketFeel`, his feel for the tackle box, the hemmed-in pick and the grounding
 > answer). Both are overlay only, never in `DEFAULT_TUNABLES`, read on shape S with its push window
-> only, and refused under `legacy`, on kind T, on shape L, on shape S without the push window and
-> without the stamp. The feel block is refused without the sight block (his guess is of a man he
+> and, since the lift for shape L (`315003a`), on shape L, and refused under `legacy`, on kind T, on
+> shape S without the push window and without the stamp. The feel block is refused without the sight block (his guess is of a man he
 > has registered), either block without the outs block (step 7 builds on step 6), and his feel for
 > the box and the grounding answer without the hemmed-in pick. The blocked catcher's `seen` (step
 > 6's `caughtSeen`, §8.8) agrees with a live man's by registration (ruling G): under a registration
@@ -851,6 +851,25 @@ Results per Tick:
 > `ENGINE_RULES` until its digest is recorded. The bundle carries every part: LOOKS at the target,
 > the feel at the recommended answers (`pocketFeel` for the tackle box, the grounding CALL, the
 > guess read to the tenth) and step 6's outs with the unseen answer.
+>
+> **On shape L, the gradual clock (ADR-089's relocated 5b, AM-22 and its design note for L; built
+> at `0da03b4` to `5c3a954`, revised at `e7ff104`, lifted at `315003a` once P25r was in contracts;
+> the contact site offers no sidestep against a man the tick's line battle reset, `7230231`).**
+> Step 7 reads threats (a threat's time, its approach and its record), and a threat is built the
+> same way on both shapes, so the looks, the alarm, the guess, the slide off a live threat, the
+> sidestep, the step-up, the contact choice, the hemmed-in pick and the grounding call run on L as
+> written. The one difference is the bull rusher (PUSH). On S he is registered EARLY with no look
+> (under the one roll, with no roll) at his push window's first report; L has no push window, and
+> the owner ruled (2026-12-18) that on L he is looked for like any other rusher, at his threat's
+> creation and at the top of each later half-second tick, and under the one roll draws the one roll
+> at his threat's creation like anyone. On L no slide delay is owed at a threat's creation. An
+> earlier rule registered him at his block's first BLOCKER_BEATEN report; on league plays 93% to
+> 99.7% of those registrations came to nothing, and it was set aside. The pocket status reads L's
+> rising margin before any win, so on L the pocket reads PRESSURE sooner than on S, with fewer clean
+> expiries and earlier read penalties: the clock's doing, not a fault (the L points' records label
+> the clauses this moves). Under question 1's answer, Today, the relocated 5b's first pass read the
+> pocket worse than CLEAN on about 65 of 100 dropbacks at R = 8 on the generated league, about twice
+> the charted rate, so on L's win questions 1, 3 and 16 went back to the owner (AM-10 `ifL`).
 >
 > **The order inside a tick** (AM-20 `tick`), each step at a named seam, the same on every arm that
 > carries the part:

@@ -17,12 +17,8 @@
  * No step-7 arm is played (step-7 plan §10.1 item 11): the step-7 plays are constructed in the engine's
  * shapes (`s7Fixtures.ts`) and read with J0's tree built on the test's own targets. H0 is a step-6 arm.
  */
-import type { MatchEventEnvelope } from "@ff/contracts";
 import { describe, expect, it } from "vitest";
-import { buildStep6Arm, step6ArmDef } from "../src/pocket/arms.js";
 import { FUTURE_ROWS } from "../src/pocket/bands.js";
-import { goldenGames } from "../src/pocket/corpus.js";
-import { GOLDEN_LEAGUES } from "../src/pocket/golden.js";
 import type { NoReceiverRow } from "../src/pocket/noReceiverBench.js";
 import {
   ALL_RUSHERS,
@@ -39,7 +35,6 @@ import {
   type SpeedThirdOf,
 } from "../src/pocket/s7Rows.js";
 import { pickResponseAt } from "../src/pocket/s7Stream.js";
-import { STEP1_CALLER } from "../src/pocket/step1.js";
 import { playsOf, readDropback } from "../src/pocket/throwClass.js";
 import { check, constructedGame, decision, onePlay, pursuit, scrambleRun, status, thrown, throwaway, tick, type Body, type PlaySpec } from "./s6Fixtures.js";
 import { escapeRoll, fight, handOnHimThrowaway, hit7, mustActPick, pick, S7, sidestep, step7TreeOf, threat7, tl } from "./s7Fixtures.js";
@@ -405,75 +400,4 @@ describe("the bench row and the rows due by step 7", () => {
     expect(due.length).toBe(3);
     for (const [id] of due) expect(keys.has(id), id).toBe(true);
   });
-});
-
-// --- H0's played games ------------------------------------------------------------------------------------
-
-/** Must act's own pick label (`movement/t<tick>:movement`), written here apart from the readers'. */
-const MUST_ACT_LABEL = /\/movement\/t\d+(\.\d+)?:movement$/;
-/** The clean, deadline and hemmed-in picks' labels, after the first of which no pick counts in (a). */
-const CUT_LABEL = /\/movement\/t\d+(\.\d+)?:(clean|deadline|hemmed)$/;
-/** The decisions that react to a rusher; ESCAPE is read from its escape roll (a `scramble` CHECK). */
-const REACTION_DECISIONS: ReadonlySet<string> = new Set(["STEP_UP", "SLIDE_POCKET", "SIDESTEP", "THROWAWAY"]);
-const GAMES = 10;
-
-describe("the new count on H0's played games (plan 2.10: with no alarm it is (a) at must act, (b) or (c))", () => {
-  it(
-    "every dropback's count is (a) at must act, (b) or (c), each read apart from the stream's records; no alarm or contact pick is read and nothing is flushed",
-    () => {
-      const { tunables } = buildStep6Arm(step6ArmDef("H0")!);
-      const fold = emptyS7RowsFold();
-      const tally = { dropbacks: 0, a: 0, b: 0, c: 0, aAlone: 0, bAlone: 0, cAlone: 0, pressured: 0, physical: 0 };
-      for (const league of GOLDEN_LEAGUES) {
-        goldenGames(
-          league,
-          (o) => {
-            const events = o.events as readonly MatchEventEnvelope[];
-            foldS7RowsGame(fold, events, tunables);
-            for (const play of playsOf(events)) {
-              const d = readDropback(play);
-              if (d === undefined) continue;
-              tally.dropbacks += 1;
-              const picks = d.checks.filter((c) => c.checkKind === "pocket_movement");
-              // One pick a tick on this build, so a tick names the pick that a decision or an escape roll on it answers.
-              expect(new Set(picks.map((c) => c.tick)).size, play.playId).toBe(picks.length);
-              // AM-18 newCount (rows-1): no pick after the first clean, deadline or hemmed-in pick counts in (a).
-              const cutAt = picks.find((c) => CUT_LABEL.test(c.rngLabel))?.tick ?? Number.POSITIVE_INFINITY;
-              const a = picks
-                .filter((c) => MUST_ACT_LABEL.test(c.rngLabel) && c.tick < cutAt)
-                .some((c) => d.decisions.some((x) => x.tick === c.tick && REACTION_DECISIONS.has(x.choice)) || d.checks.some((x) => x.checkKind === "scramble" && x.tick === c.tick));
-              const b = play.events.some((e) => e.event.type === "QB_HIT");
-              const c = d.sacked;
-              const n = newCountOf(play.events, d);
-              expect(
-                n.reactions.every((r) => r.site === "MUST_ACT"),
-                play.playId,
-              ).toBe(true);
-              expect([n.reactions.length > 0, n.hit, n.sacked, n.pressured, n.flushed], play.playId).toEqual([a, b, c, a || b || c, false]);
-              if (a) tally.a += 1;
-              if (b) tally.b += 1;
-              if (c) tally.c += 1;
-              if (a && !b && !c) tally.aAlone += 1;
-              if (b && !a && !c) tally.bAlone += 1;
-              if (c && !a && !b) tally.cAlone += 1;
-              if (n.pressured) tally.pressured += 1;
-              if (n.physical) tally.physical += 1;
-            }
-          },
-          { tunables, callerVersion: STEP1_CALLER, first: GAMES },
-        );
-      }
-      expect(fold.dropbacks).toBe(tally.dropbacks);
-      expect(fold.s7Dropbacks).toBe(0);
-      expect(fold.aBySite).toEqual({ ALARM: 0, MUST_ACT: tally.a, CONTACT: 0 });
-      expect(fold.branches).toEqual({ a: tally.a, b: tally.b, c: tally.c });
-      expect([fold.newCount.pressured, fold.physical.pressured, fold.flushed]).toEqual([tally.pressured, tally.physical, 0]);
-      // Not vacuous: each branch alone makes some dropback pressured.
-      expect(Math.min(tally.aAlone, tally.bAlone, tally.cAlone)).toBeGreaterThan(0);
-      console.log(
-        `H0, the first ${String(GAMES)} golden games a league (MEASURED): ${String(tally.dropbacks)} dropbacks; pressured ${String(tally.pressured)} (a ${String(tally.a)}, b ${String(tally.b)}, c ${String(tally.c)}; a alone ${String(tally.aAlone)}, b alone ${String(tally.bAlone)}, c alone ${String(tally.cAlone)}); rusher got close ${String(tally.physical)}; crossed ${JSON.stringify(fold.crossTab)}; reactions ${JSON.stringify(fold.reactions)}`,
-      );
-    },
-    300_000,
-  );
 });

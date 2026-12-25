@@ -8,7 +8,7 @@
  * with `PLAY_START.payload.rules` stripped and nothing else, and the arm's own games against the
  * pinned folds whole: the all-off block draws no die, moves no man and changes no other byte. D3 and
  * D4 play today's line plus contact (kind T), which has no block clock, and the engine refuses the
- * block there (it is read on shapes S and L only), so they are checked to refuse it.
+ * block there (it is read on the block clock only), so they are checked to refuse it.
  *
  * In the suite: the first 10 golden games a league under D1 to D17, against `first10`. Under
  * `FF_POCKET_ON=1`: all 50 a league, against the 50-game folds (about 6 minutes, twice the games).
@@ -22,6 +22,7 @@ import { cleanPocketBlockOf } from "../src/pocket/oneThreatBench.js";
 import { overlayDigestOf, POCKET_1_S5A_RULES } from "../src/pocket/rules.js";
 import { POCKET_1_S4_PIN_STRIP, POCKET_1_S4_PINS, type S4PinArmId } from "../src/pocket/s4Pins.js";
 import { STEP1_CALLER } from "../src/pocket/step1.js";
+import { playsOnBlockClock } from "./blockClockTrees.js";
 
 const ON = process.env["FF_POCKET_ON"] === "1";
 const FIRST = ON ? 50 : 10;
@@ -60,7 +61,7 @@ describe("ADR-089 step 5, P-18b: s4 with the all-off clean-pocket block replays 
     expect(ARMS).toHaveLength(17);
   });
 
-  for (const id of ARMS) {
+  for (const id of ARMS.filter(playsOnBlockClock)) {
     const kindT = id === "D3" || id === "D4";
     it(`${id}: ${kindT ? "kind T refuses the block" : `the first ${String(FIRST)} golden games a league, byte for byte apart from PLAY_START.rules`}`, { timeout: 600_000 }, () => {
       const base = armById(id).tunables;

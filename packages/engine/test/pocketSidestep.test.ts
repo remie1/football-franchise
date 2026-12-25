@@ -162,15 +162,15 @@ import {
   ALARM_TABLES_FILED,
   ALARM_TABLES_J2S,
   GRANTED_S7,
-  J2SW_TUNABLES,
+  J2SL_TUNABLES,
   J2S_TUNABLES,
-  J2W_TUNABLES,
+  J2L_TUNABLES,
   J2_TUNABLES,
-  J3W_TUNABLES,
+  J3L_TUNABLES,
   J3_TUNABLES,
   LOOKS_FILED,
   OUTS_UNSEEN,
-  S7W_TUNABLES,
+  S7LW_TUNABLES,
   S7_TUNABLES,
   SIDESTEP_FILED,
   SIGHT_LOOKS,
@@ -214,8 +214,8 @@ const H0_FIXTURES: Fixtures = [
     },
   ],
 ];
-/** Shape S with the push window (no picture): the pass fixtures, which end with the bull rusher. */
-const S_FIXTURES: Fixtures = PASS_FIXTURES;
+/** The fixtures with no picture: the pass fixtures, which end with the bull rusher. */
+const L_FIXTURES: Fixtures = PASS_FIXTURES;
 
 /** The sidestep under the looks on H0's tree (a test block, no arm): a won dodge's `:return` look is a record. */
 const LS_TUNABLES: Tunables = withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: { registration: LOOKS_FILED, sidestep: SIDESTEP_FILED } });
@@ -230,9 +230,9 @@ interface Arm {
 }
 const ARMS: readonly Arm[] = [
   { name: "J3 on H0's tree", tunables: J3_TUNABLES, base: S7_TUNABLES, fixtures: H0_FIXTURES, kind: "J3" },
-  { name: "J3's block on shape S", tunables: J3W_TUNABLES, base: S7W_TUNABLES, fixtures: S_FIXTURES, kind: "J3" },
+  { name: "J3's block on the step-7 tree", tunables: J3L_TUNABLES, base: S7LW_TUNABLES, fixtures: L_FIXTURES, kind: "J3" },
   { name: "the alarm's SIDESTEP rows on H0's tree", tunables: J2S_TUNABLES, base: J2_TUNABLES, fixtures: H0_FIXTURES, kind: "ALARM" },
-  { name: "the alarm's SIDESTEP rows on shape S", tunables: J2SW_TUNABLES, base: J2W_TUNABLES, fixtures: S_FIXTURES, kind: "ALARM" },
+  { name: "the alarm's SIDESTEP rows on the step-7 tree", tunables: J2SL_TUNABLES, base: J2L_TUNABLES, fixtures: L_FIXTURES, kind: "ALARM" },
   {
     name: "the sidestep under the looks on H0's tree",
     tunables: LS_TUNABLES,
@@ -924,11 +924,10 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
 
   it("a man he dodged who catches his escape comes from BEHIND (the side review's outcomes-3): every QB_HIT by a man he dodged, on a tick where a scramble CHECK caught him, states BEHIND; one fixture play makes it happen", () => {
     // The corpus has none on its seeds (MEASURED): a dodged man is delayed, so another is nearer when he
-    // escapes. The fixture play: J3's block on shape S, the bull rusher, seed sidestep-1056, the first such
-    // play in 1,500 seeds a fixture on the three sidestep trees (MEASURED, part-2.6.md): he wins a dodge,
-    // escapes, and the man he dodged catches him.
-    const j3w = ARMS.find((a) => a.kind === "J3" && a.tunables === J3W_TUNABLES)!;
-    const fixture = played(j3w, "bull rush", buildBullRushScenario, "sidestep-1056");
+    // escapes. The fixture play: J3's block, the bull rusher, seed sidestep-383 (MEASURED 2026-12-25, a scan of
+    // seeds sidestep-40 to sidestep-1499): he wins a dodge, escapes, and the man he dodged catches him.
+    const j3w = ARMS.find((a) => a.kind === "J3" && a.tunables === J3L_TUNABLES)!;
+    const fixture = played(j3w, "bull rush", buildBullRushScenario, "sidestep-383");
     let caught = 0;
     let inFixture = 0;
     for (const p of [...corpus(), fixture]) {
@@ -951,8 +950,7 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
         if (p === fixture) inFixture += 1;
       });
     }
-    // MEASURED (part-2.6.md; 2026-12-03, step7/fix410/build/logs/eng-b/measure/e6-sidestep-2.log): 1, the fixture
-    // play's; the corpus none, which no floor holds, so only the fixture's floor below holds the case.
+    // The corpus has none, which no floor holds, so only the fixture's floor below holds the case.
     expect(inFixture, `${caught} caught in all`).toBeGreaterThan(0);
   });
 
@@ -1083,13 +1081,13 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
 
   it("the gate: with P15 out a sidestep tree is refused before the first die; granted, the SIDESTEP decision is on the stream", () => {
     const { state, calls } = buildScenario();
-    const declared = withDeclaredAlignments(state, calls, J3W_TUNABLES);
+    const declared = withDeclaredAlignments(state, calls, J3L_TUNABLES);
     // The build's own P15 is true since the lift: the tree plays; withheld by a test's set it is refused by name.
-    expect(() => simulatePassPlay(state, declared, "gate", J3W_TUNABLES)).not.toThrow();
-    expect(() => simulatePassPlayWith(state, declared, "gate", J3W_TUNABLES, { petitions: { ...GRANTED_S7, P15: false } })).toThrow(
+    expect(() => simulatePassPlay(state, declared, "gate", J3L_TUNABLES)).not.toThrow();
+    expect(() => simulatePassPlayWith(state, declared, "gate", J3L_TUNABLES, { petitions: { ...GRANTED_S7, P15: false } })).toThrow(
       "the sidestep (pocket.sight.sidestep) is refused until petition P15 is lifted: it writes QB_DECISION SIDESTEP, the choice P15 adds, and the :dodge contest, which arrival_contest's doc keeps for it",
     );
-    expect(() => simulatePassPlayWith(state, declared, "gate", J3W_TUNABLES, { petitions: { ...GRANTED_S7, P15: false } })).toThrow("until petition P15 is lifted");
+    expect(() => simulatePassPlayWith(state, declared, "gate", J3L_TUNABLES, { petitions: { ...GRANTED_S7, P15: false } })).toThrow("until petition P15 is lifted");
     // Granted (the build's own P15 is true since the lift), a play that picks SIDESTEP writes its decision on the stream.
     const p = corpus().find((x) => x.arm.kind === "J3" && dodgesOf(x.events).length > 0)!;
     const played = simulatePassPlayWith(p.state, p.calls, p.seed, p.arm.tunables, { petitions: GRANTED_S7 }).events;
@@ -1097,8 +1095,8 @@ describe("ADR-089 step 7, 2.4: SIDESTEP in play (J3, the alarm's rows, under the
   });
 
   it("a sidestep without the contact block is refused when the play starts, before any record: a lost dodge is that block's contact", () => {
-    const { contact: _contact, ...rest } = J3W_TUNABLES.pocket;
-    const noContact: Tunables = { ...J3W_TUNABLES, pocket: { ...rest, outs: OUTS_OFF } };
+    const { contact: _contact, ...rest } = J3L_TUNABLES.pocket;
+    const noContact: Tunables = { ...J3L_TUNABLES, pocket: { ...rest, outs: OUTS_OFF } };
     const { state, calls } = buildScenario();
     expect(() => simulatePassPlayWith(state, withDeclaredAlignments(state, calls, noContact), "no-contact", noContact, { petitions: GRANTED_S7 })).toThrow(
       "@ff/engine: the sidestep (pocket.sight.sidestep) without the contact block (pocket.contact): a lost dodge is that block's contact",

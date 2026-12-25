@@ -37,7 +37,7 @@ import type { Tunables } from "../src/tunables.js";
 import { PASS_FIXTURES } from "./pocketTunables.js";
 import { frontWithPicture, withPicture } from "./snapFixtures.js";
 import type { Step3FrontOptions } from "./snapFixtures.js";
-import { S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, checkOf, onCleanBench, tickOfEvent } from "./step5Fixtures.js";
+import { S5L_TUNABLES, S5_TUNABLES, checkOf, onCleanBench, tickOfEvent } from "./step5Fixtures.js";
 import { outsParts, playS6, withOuts, withoutStep6 } from "./step6Fixtures.js";
 import type { Step6Record } from "./step6Fixtures.js";
 
@@ -57,9 +57,8 @@ const blz0 = playerId("blz0");
 /** The s5a shapes, each with the picture it needs. */
 const SHAPES: readonly { readonly name: string; readonly base: Tunables; readonly picture: boolean }[] = [
   { name: "s5a", base: S5_TUNABLES, picture: true },
-  { name: "s5a shape S", base: S5S_TUNABLES, picture: false },
   { name: "s5a shape L", base: S5L_TUNABLES, picture: false },
-  { name: "s5a shape S, clean bench", base: onCleanBench(S5S_TUNABLES), picture: false },
+  { name: "s5a shape L, clean bench", base: onCleanBench(S5L_TUNABLES), picture: false },
 ];
 
 /** Front fixtures whose cards state sides: level (one a side), three to one, and twists. */
@@ -241,7 +240,8 @@ describe("ADR-089 step 6, 2.6: what the direction is", () => {
 
   it("a looper who later beats his late block keeps his partner's side at the escape", () => {
     let found = 0;
-    for (let i = 0; i < 1500 && found < 5; i++) {
+    // Rare under the block clock: the search goes on until five are found (MEASURED 2026-12-25).
+    for (let i = 0; i < 20000 && found < 5; i++) {
       const { scenario, calls } = frontWithPicture({ extras: 2, stunts: [{ penetrator: dt1, looper: de1, complexity: "TRIPLE" }] });
       sideSpy.mockClear();
       const { events } = playS6(scenario.state, calls, `s6-dir-looper-${i}`, withOuts(S5_TUNABLES, DIRECTION));

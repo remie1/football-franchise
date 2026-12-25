@@ -169,6 +169,29 @@ export function reselect(filed: unknown, am10: unknown, points: readonly RePoint
   return { curve: "pressured_share_by_release_bin", winner: pressured.winner, stopped: pressured.winner === null || shape === "L", pressured, hit };
 }
 
+/**
+ * Checks the entries the relocated 5b's twin reads say what this recomputation reads (AM-18 `twin`, `selectionBuild`; AM-22 O2):
+ * the 30 arm-sets re-played with no cache, identical bin counts, every loss to 1e-12 with both separation flags and the curve used,
+ * a function not importing the selection code, and the curve read on the new count (AM-22's O2 reading).
+ */
+export function twinWordsProblems(am18: unknown, am22: unknown): readonly string[] {
+  const out: string[] = [];
+  const r18 = (am18 as { id?: unknown; rule?: { readings?: Record<string, unknown> } } | null);
+  if (r18?.id !== "AM-18") out.push(`the entry is ${String(r18?.id)}, not AM-18`);
+  const has = (k: string, re: RegExp): void => {
+    const v = r18?.rule?.readings?.[k];
+    if (typeof v !== "string" || !re.test(v)) out.push(`AM-18 rule.readings.${k} does not say ${String(re)}`);
+  };
+  has("twin", /30 arm-sets, with no cache at a new source fingerprint and must give identical bin counts/);
+  has("twin", /not importing the selection code, recomputes the winner exactly and every loss on both curves to 1e-12, both separation flags and the curve used/);
+  has("selectionBuild", /pressured-by-release curve on the new count/);
+  const r22 = (am22 as { id?: unknown; rule?: { readings?: Record<string, { reading?: unknown } | undefined> } } | null);
+  if (r22?.id !== "AM-22") out.push(`the entry is ${String(r22?.id)}, not AM-22`);
+  const o2 = r22?.rule?.readings?.["O2"]?.reading;
+  if (typeof o2 !== "string" || !/same attempts as the physical curve/.test(o2)) out.push("AM-22 rule.readings.O2.reading does not say the new count's attempts are the physical curve's");
+  return out;
+}
+
 /** The tolerance on every loss (AM-10 `secondProcess`). */
 export const RESELECT_TOLERANCE = 1e-12;
 

@@ -1,7 +1,7 @@
 /**
  * ADR-089 step 7, PART 2.7 (step-7 plan §2.7 and §2's tick order, step 5; D14, ADR:651-659; AM-20
  * `contactChoice`; engine finding F6, D-p): THE RANKED CONTACT CHOICE, behind `pocket.sight` with
- * `contactChoice`: arm J6, the choice alone, on H0's tree and as a block on the shape-S test tree, S7W,
+ * `contactChoice`: arm J6, the choice alone, on H0's tree and as a block on the step-7 test tree, S7LW,
  * which reads the INTERIOR lane; the choice beside the sidestep alone (SIDESTEP at the leaf's own
  * appeal) and beside the looks alone (a man he has not registered at contact has no choice); and every
  * part built so far with it, under the looks, where SIDESTEP is offered at its table's row, at the
@@ -126,7 +126,7 @@ import type { ContactResponse, SidestepOpenArgs, SightGrade, SightView } from ".
 import type { SightTunables, Tunables } from "../src/tunables.js";
 import type { MatchGameState, PlayCalls, RushAlignment } from "../src/types.js";
 import { buildScenario, makePlayer } from "./fixtures.js";
-import { PASS_FIXTURES, SW_TUNABLES } from "./pocketTunables.js";
+import { PASS_FIXTURES, L5_TUNABLES } from "./pocketTunables.js";
 import { frontWithPicture, withPicture } from "./snapFixtures.js";
 import { CONTACT_FILED, withStep4 } from "./step4Fixtures.js";
 import { restampS5 } from "./step5Fixtures.js";
@@ -135,13 +135,13 @@ import {
   ALARM_TABLES_FILED,
   CONTACT_CHOICE_FILED,
   GRANTED_S7,
-  J3W_TUNABLES,
+  J3L_TUNABLES,
   J3_TUNABLES,
-  J6W_TUNABLES,
+  J6L_TUNABLES,
   J6_TUNABLES,
   LOOKS_FILED,
   OUTS_UNSEEN,
-  S7W_TUNABLES,
+  S7LW_TUNABLES,
   S7_TUNABLES,
   SIDESTEP_FILED,
   SIGHT_J0_BUILT,
@@ -290,8 +290,8 @@ const H0_FIXTURES: Fixtures = [
     },
   ],
 ];
-/** Shape S with the push window (no picture): the pass fixtures, which end with the bull rusher. */
-const S_FIXTURES: Fixtures = PASS_FIXTURES;
+/** The arms without the picture: the pass fixtures, which end with the bull rusher. */
+const L_FIXTURES: Fixtures = PASS_FIXTURES;
 
 /** The looks at a hard stand-in target (100, a test value), so that looks miss and men arrive unregistered (NEVER). */
 const HARD: SightTunables["registration"] = { ...LOOKS_FILED, target: 100 };
@@ -316,7 +316,7 @@ interface Arm {
 }
 const ARMS: readonly Arm[] = [
   { name: "J6 on H0's tree", tunables: J6_TUNABLES, base: S7_TUNABLES, fixtures: H0_FIXTURES, looks: false, sidestep: "NONE" },
-  { name: "J6's block on the shape-S test tree", tunables: J6W_TUNABLES, base: S7W_TUNABLES, fixtures: S_FIXTURES, looks: false, sidestep: "NONE" },
+  { name: "J6's block on the step-7 test tree", tunables: J6L_TUNABLES, base: S7LW_TUNABLES, fixtures: L_FIXTURES, looks: false, sidestep: "NONE" },
   {
     name: "the choice and the sidestep on H0's tree",
     tunables: withStep7(S7_TUNABLES, { sight: WITH_SIDESTEP }),
@@ -326,18 +326,18 @@ const ARMS: readonly Arm[] = [
     sidestep: "OWN",
   },
   {
-    name: "the choice and the sidestep on the shape-S test tree",
-    tunables: withStep7(S7W_TUNABLES, { sight: WITH_SIDESTEP }),
-    base: J3W_TUNABLES,
-    fixtures: S_FIXTURES,
+    name: "the choice and the sidestep on the step-7 test tree",
+    tunables: withStep7(S7LW_TUNABLES, { sight: WITH_SIDESTEP }),
+    base: J3L_TUNABLES,
+    fixtures: L_FIXTURES,
     looks: false,
     sidestep: "OWN",
   },
   {
-    name: "the choice and the looks on the shape-S test tree",
-    tunables: underLooks(S7W_TUNABLES, WITH_LOOKS),
-    base: underLooks(S7W_TUNABLES, { registration: LOOKS_FILED }),
-    fixtures: S_FIXTURES,
+    name: "the choice and the looks on the step-7 test tree",
+    tunables: underLooks(S7LW_TUNABLES, WITH_LOOKS),
+    base: underLooks(S7LW_TUNABLES, { registration: LOOKS_FILED }),
+    fixtures: L_FIXTURES,
     looks: true,
     sidestep: "NONE",
   },
@@ -350,10 +350,10 @@ const ARMS: readonly Arm[] = [
     sidestep: "TABLES",
   },
   {
-    name: "every built part on the shape-S test tree",
-    tunables: underLooks(S7W_TUNABLES, SIGHT_J0_BUILT),
-    base: underLooks(S7W_TUNABLES, SIGHT_J0_BUILT_NO_CHOICE),
-    fixtures: S_FIXTURES,
+    name: "every built part on the step-7 test tree",
+    tunables: underLooks(S7LW_TUNABLES, SIGHT_J0_BUILT),
+    base: underLooks(S7LW_TUNABLES, SIGHT_J0_BUILT_NO_CHOICE),
+    fixtures: L_FIXTURES,
     looks: true,
     sidestep: "TABLES",
   },
@@ -478,15 +478,15 @@ function corpus(): readonly Played[] {
  * Two men arriving on one tick are rare in the corpus with the first man throwing it away or
  * sidestepping, so the grid's test also reads more seeds of the two fixtures where men arrive together
  * most (front +2 and the bull rusher), from seed 160: to 799 under the choice alone and for the bull
- * rusher beside the sidestep on the shape-S test tree, and to 5,499 for front +2 there, where the first of
+ * rusher beside the sidestep on the step-7 test tree, and to 5,499 for front +2 there, where the first of
  * two men dodging at contact, losing and then shedding him comes (the side review's tests-2: none before
  * seed 2,517, MEASURED).
  */
 const TWO_MEN: readonly (readonly [arm: string, fixture: string, seeds: number])[] = [
-  ["J6's block on the shape-S test tree", "front +2", 800],
-  ["J6's block on the shape-S test tree", "bull rush", 800],
-  ["the choice and the sidestep on the shape-S test tree", "front +2", 5500],
-  ["the choice and the sidestep on the shape-S test tree", "bull rush", 800],
+  ["J6's block on the step-7 test tree", "front +2", 800],
+  ["J6's block on the step-7 test tree", "bull rush", 800],
+  ["the choice and the sidestep on the step-7 test tree", "front +2", 5500],
+  ["the choice and the sidestep on the step-7 test tree", "bull rush", 800],
 ];
 let twoMenCache: readonly Played[] | undefined;
 function twoMenCorpus(): readonly Played[] {
@@ -876,7 +876,7 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
     expect(n.behind).toBeGreaterThan(1);
     expect(n.sidestepOffered).toBeGreaterThan(40);
     expect(n.sidestepShut).toBeGreaterThan(70);
-    expect(n.push).toBeGreaterThan(5);
+    expect(n.push).toBeGreaterThan(0);
   });
 
   it("the pick is today's ranked pick: one pocket_movement CHECK on movement/t<tick>/<rusherId>:contact, the quarterback its one actor, today's target and terms (on every pick, the arm's own pocketMovement.checkTerms by registry id), its band naming the rank on the list (clamped to its length)", () => {
@@ -1027,8 +1027,13 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
         // The men ARRIVED when the contact site began, in the grid's order.
         const first = here[0]!.index;
         const men = new Map<string, { etaTick: number; alignment: RushAlignment; rusher: string; state: string }>();
-        p.events.slice(0, first).forEach((e) => {
-          if (e.event.type === "RUSH_THREAT") men.set(String(e.event.payload.rusher), { ...e.event.payload, rusher: String(e.event.payload.rusher) });
+        p.events.slice(0, first).forEach((e, i) => {
+          if (e.event.type !== "RUSH_THREAT") return;
+          const rusher = String(e.event.payload.rusher);
+          // A man ARRIVED at the top of this tick whom the line battle then DELAYED on the same tick is still one
+          // of the tick's arrived men at the contact site.
+          if (e.event.payload.state === "DELAYED" && men.get(rusher)?.state === "ARRIVED" && near(p.ticks[i]!, tick)) return;
+          men.set(rusher, { ...e.event.payload, rusher });
         });
         const arrived = [...men.values()].filter((m) => m.state === "ARRIVED" && m.etaTick <= tick + 1e-9).sort(gridCompare);
         expect(here.map((a) => a.rusher), p.where).toEqual(arrived.slice(0, here.length).map((m) => m.rusher));
@@ -1296,7 +1301,7 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
 
   it("the gate: J6 waits for P13 (refused with P13 withheld, before any event; it plays under the build's own petitions); the leaf is refused without the contact block and under the contact order CONTEST_BEFORE_THROW when the play starts, whatever the petitions", () => {
     const { state, calls } = buildScenario();
-    for (const t of [J6W_TUNABLES, withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_J0_BUILT })]) {
+    for (const t of [J6L_TUNABLES, withStep7(withOuts(S7LW_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_J0_BUILT })]) {
       const declared = withDeclaredAlignments(state, calls, t);
       // The build's own flags are lifted: the tree plays.
       expect(() => simulatePassPlay(state, declared, "gate", t)).not.toThrow();
@@ -1304,15 +1309,15 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
         /the (registration LOOKS|alarm|contact choice) \(pocket\.sight\.[a-zA-Z]+\) is refused until petition P13 is lifted/,
       );
     }
-    const declared = withDeclaredAlignments(state, calls, J6W_TUNABLES);
-    expect(() => simulatePassPlayWith(state, declared, "gate", J6W_TUNABLES, { petitions: { ...GRANTED_S7, P13: false } })).toThrow(
+    const declared = withDeclaredAlignments(state, calls, J6L_TUNABLES);
+    expect(() => simulatePassPlayWith(state, declared, "gate", J6L_TUNABLES, { petitions: { ...GRANTED_S7, P13: false } })).toThrow(
       "the contact choice (pocket.sight.contactChoice) is refused until petition P13 is lifted: its pick is a pocket_movement CHECK on :contact, a label P13's roll accounting writes",
     );
     // Without the contact block, and under CONTEST_BEFORE_THROW: refused whatever the petitions.
     const noCaught: Record<string, unknown> = { ...OUTS_FILED, caughtAsContact: false };
     delete noCaught["caughtSeen"];
-    const noContact = withStep7(withOuts(restampS5(SW_TUNABLES, "fnv1a:7f700006", "pocket-1.s7"), noCaught), { sight: { contactChoice: CONTACT_CHOICE_FILED } });
-    const before = withStep7(withStep4(S7W_TUNABLES, { contact: { ...CONTACT_FILED, order: "CONTEST_BEFORE_THROW" } }), { sight: { contactChoice: CONTACT_CHOICE_FILED } });
+    const noContact = withStep7(withOuts(restampS5(L5_TUNABLES, "fnv1a:7f700006", "pocket-1.s7"), noCaught), { sight: { contactChoice: CONTACT_CHOICE_FILED } });
+    const before = withStep7(withStep4(S7LW_TUNABLES, { contact: { ...CONTACT_FILED, order: "CONTEST_BEFORE_THROW" } }), { sight: { contactChoice: CONTACT_CHOICE_FILED } });
     for (const [t, words] of [
       [noContact, "the contact choice (pocket.sight.contactChoice) without the contact block (pocket.contact)"],
       [before, "the contact choice (pocket.sight.contactChoice) with the contact order CONTEST_BEFORE_THROW (pocket.contact.order, information only)"],
@@ -1344,20 +1349,20 @@ describe("ADR-089 step 7, 2.7: the contact choice in play (alone, beside the sid
 
 /**
  * Ruling B's case, a man dodged at the contact site who catches the same tick's escape, is rare. A scan of
- * seeds 0 to 2,999 on the arms with the sidestep and the choice (on H0's tree and the shape-S test tree,
+ * seeds 0 to 2,999 on the arms with the sidestep and the choice (on H0's tree and the step-7 test tree,
  * without and with the looks, each fixture, at the fixtures' own passers and at one with agility and
- * awareness 95) reached it on one play, the shape-S test tree with the sidestep and the choice, the base
+ * awareness 95) reached it on one play, the step-7 test tree with the sidestep and the choice, the base
  * fixture at contact-2132 (zone and overlapping zone play the same play there); a passer with mobility 20,
  * improvisation 20 and agility 90 reached it once more, on the bull rusher at contact-2869; no arm with
  * the looks reached it. A catch by a man dodged on an earlier tick came most on front +2 under every
- * built part on the shape-S test tree (8 of the 15 in that scan, of 18 catches by a man dodged before,
+ * built part on the step-7 test tree (8 of the 15 in that scan, of 18 catches by a man dodged before,
  * MEASURED, part-2.9.md). So these tests play those three, to seed 2,999, beside the corpus and the
  * two-men corpus (from seed 160 where the corpus plays the same arm and fixture).
  */
 const DODGE_CATCH: readonly (readonly [arm: string, fixture: string, ratings: Partial<Record<keyof typeof ATTR, number>> | undefined, from: number])[] = [
-  ["the choice and the sidestep on the shape-S test tree", "base", undefined, SEEDS],
-  ["the choice and the sidestep on the shape-S test tree", "bull rush", { mobility: 20, improvisation: 20, agility: 90 }, 0],
-  ["every built part on the shape-S test tree", "front +2", undefined, SEEDS],
+  ["the choice and the sidestep on the step-7 test tree", "base", undefined, SEEDS],
+  ["the choice and the sidestep on the step-7 test tree", "bull rush", { mobility: 20, improvisation: 20, agility: 90 }, 0],
+  ["every built part on the step-7 test tree", "front +2", undefined, SEEDS],
 ];
 const DODGE_CATCH_SEEDS = 3000;
 let dodgeCatchCache: readonly Played[] | undefined;
@@ -1517,7 +1522,7 @@ describe("ADR-089 step 7, 2.7: a man dodged at the contact site (the Orchestrato
       }
     }
     // MEASURED (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 10, all on :contest: 8 by a man
-    // dodged on an earlier tick (front +2 under every built part on the shape-S test tree) and 2 on the dodge's
+    // dodged on an earlier tick (front +2 under every built part on the step-7 test tree) and 2 on the dodge's
     // own tick (the case above); none after a shed.
     expect(n.contest).toBeGreaterThan(4);
   });

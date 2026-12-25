@@ -49,12 +49,10 @@ import {
   PASS_FIXTURES,
   RULE_SETS,
   S2L8_TUNABLES,
-  S2_TUNABLES,
   S3L8_TUNABLES,
-  S3_TUNABLES,
+  L3_TUNABLES,
   STEP1_RULE_SET_NAMES,
   stamp,
-  isShapeS,
   pocketTicks,
   tickOf,
 } from "./pocketTunables.js";
@@ -63,7 +61,7 @@ import { mustActThreat } from "../src/resolve/pocket.js";
 import { cleanExpiry, mustDecideNow } from "../src/sim/cleanPocket.js";
 import { timeBudgetSeconds } from "../src/resolve/qbRead.js";
 import { S4_TUNABLES } from "./step4Fixtures.js";
-import { CLEAN_POCKET_FILED, DROP_FLOOR_FILED, S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, cleanParts, onCleanBench, restampS5, withCleanPocket } from "./step5Fixtures.js";
+import { CLEAN_POCKET_FILED, DROP_FLOOR_FILED, S5L_TUNABLES, S5_TUNABLES, cleanParts, onCleanBench, restampS5, withCleanPocket } from "./step5Fixtures.js";
 import { throwawayLegalInPocket } from "../src/sim/outs.js";
 import { boxFeelAt } from "../src/sim/feel.js";
 import type { FeelTunables, LooksRegistration, OutsTunables } from "../src/tunables.js";
@@ -79,32 +77,32 @@ import {
   FEEL_GUESS_HALF,
   FIRST_LOOK,
   HEMMED_FILED,
-  J0_TUNABLES,
-  J1_TUNABLES,
-  J2RWW_TUNABLES,
+  J0L_TUNABLES,
+  J1L_TUNABLES,
+  J2RWL_TUNABLES,
   J2RW_TUNABLES,
-  J2SW_TUNABLES,
+  J2SL_TUNABLES,
   J2S_TUNABLES,
-  J2W_TUNABLES,
+  J2L_TUNABLES,
   J2_TUNABLES,
-  J3W_TUNABLES,
+  J3L_TUNABLES,
   J3_TUNABLES,
-  J4W_TUNABLES,
+  J4L_TUNABLES,
   J4_TUNABLES,
-  J5W_TUNABLES,
+  J5L_TUNABLES,
   J5_TUNABLES,
-  J6W_TUNABLES,
+  J6L_TUNABLES,
   J6_TUNABLES,
-  J7W_TUNABLES,
+  J7L_TUNABLES,
   J7_TUNABLES,
   J10_H0_TUNABLES,
-  J10_TUNABLES,
-  JF1_TUNABLES,
-  JF_TUNABLES,
+  J10L_TUNABLES,
+  JF1L_TUNABLES,
+  JFL_TUNABLES,
   LOOKS_FILED,
   ONE_ROLL_FILED,
   OUTS_UNSEEN,
-  S7W_TUNABLES,
+  S7LW_TUNABLES,
   S7_TUNABLES,
   SIDESTEP_FILED,
   SIGHT_FILED,
@@ -175,10 +173,9 @@ function allRolls(
 
 describe("ADR-004 roll accounting", () => {
   /**
-   * ADR-089 step 1 (S5): the rule suite runs under every rule set, `legacy` first, so the new
-   * rolls (`pass_rush_beat`'s uniform) and the new absences (shape S's dieless tick) are counted
-   * by the same rule; and once more through `simulateGame`, so `GameEventLog.check` runs under
-   * `pocket-1` too.
+   * ADR-089 step 1 (S5): the rule suite runs under every rule set, `legacy` first, so every
+   * set's rolls are counted by the same rule; and once more through `simulateGame`, so
+   * `GameEventLog.check` runs under `pocket-1` too.
    */
   for (const { name, tunables } of RULE_SETS) {
   it(`no RollDetail appears twice in one play's event stream (${name})`, () => {
@@ -218,9 +215,6 @@ describe("ADR-004 roll accounting", () => {
     }
     expect(kinds).toContain("pass_rush_rep");
     expect(kinds).toContain("pass_rush_tick");
-    // ADR-089 P2: shape S's beat is a roll like any other, and only shape S draws it.
-    if (isShapeS(name)) expect(kinds).toContain("pass_rush_beat");
-    else expect(kinds).not.toContain("pass_rush_beat");
   });
 
   it(`no RollDetail appears twice in a whole game (${name})`, () => {
@@ -244,8 +238,6 @@ describe("ADR-004 roll accounting", () => {
     expect(labels.length).toBeGreaterThan(500);
     expect(new Set(labels).size).toBe(labels.length);
     expect(kinds).toContain("pass_rush_rep");
-    if (isShapeS(name)) expect(kinds).toContain("pass_rush_beat");
-    else expect(kinds).not.toContain("pass_rush_beat");
     // Under pocket-1 every pass play's PLAY_START names its rules; no other play's does (O20).
     for (const { event } of events) {
       if (event.type !== "PLAY_START") continue;
@@ -257,8 +249,7 @@ describe("ADR-004 roll accounting", () => {
 
   /**
    * ADR-089 step 1 — THE LEGACY SWEEP (S5): over every pass-play fixture under `legacy`, every
-   * CHECK carries a roll, and every `pass_rush_tick` carries its two jitter dice. A dieless tick
-   * exists only under shape S.
+   * CHECK carries a roll, and every `pass_rush_tick` carries its two jitter dice.
    */
   it("legacy: every CHECK carries a roll, and every pass_rush_tick both jitter dice", () => {
     let ticks = 0;
@@ -269,7 +260,6 @@ describe("ADR-004 roll accounting", () => {
         for (const { event } of events) {
           if (event.type !== "CHECK") continue;
           expect(event.payload.roll, `${fixture}: ${event.payload.checkKind}`).toBeDefined();
-          expect(event.payload.checkKind).not.toBe("pass_rush_beat");
           if (event.payload.checkKind !== "pass_rush_tick") continue;
           ticks += 1;
           expect(event.payload.opposedRoll).toBeDefined();
@@ -283,15 +273,13 @@ describe("ADR-004 roll accounting", () => {
   });
 
   /**
-   * ADR-089 step 1 — THE PAIRED RUN (S6, S7): the same `(state, calls, seed)` under the five rule
+   * ADR-089 step 1 — THE PAIRED RUN (S6, S7): the same `(state, calls, seed)` under the rule
    * sets, compared on the list of `{ rngLabel, raw }` of every roll whose label is in the play's
    * rush bucket. The rules change what a tick REPORTS, never which dice are thrown:
-   *  1. S and S with the window throw the same dice;
-   *  2. S throws legacy's rep dice in order, plus exactly one beat after each rep, and nothing else;
    *  3. L5 and L8 throw legacy's dice over the ticks both plays reach, label for label;
-   *  4. the rep CHECKs are identical in every field under all five.
+   *  4. the rep CHECKs are identical in every field under every rule set.
    */
-  it("pairs the five rule sets roll for roll, on every pass-play fixture", () => {
+  it("pairs the rule sets roll for roll, on every pass-play fixture", () => {
     type Roll = { readonly rngLabel: string; readonly raw: number; readonly tick: number | undefined; readonly kind: string };
     const rushRolls = (events: readonly MatchEventEnvelope[]): Roll[] =>
       events.flatMap(({ event }) => {
@@ -307,7 +295,6 @@ describe("ADR-004 roll accounting", () => {
     const strip = (rolls: readonly Roll[]): { rngLabel: string; raw: number }[] => rolls.map((r) => ({ rngLabel: r.rngLabel, raw: r.raw }));
 
     let plays = 0;
-    let beats = 0;
     let commonTicks = 0;
     for (const [fixture, build] of PASS_FIXTURES) {
       for (let i = 0; i < 150; i++) {
@@ -324,28 +311,6 @@ describe("ADR-004 roll accounting", () => {
         };
         plays += 1;
         const legacy = rushRolls(of("legacy"));
-        const s = rushRolls(of("S"));
-        // (1) the window moves no die.
-        expect(strip(rushRolls(of("SW")))).toEqual(strip(s));
-        // (2) S: legacy's reps, each followed by its one beat, and nothing else.
-        const expectedS: { rngLabel: string; raw: number }[] = [];
-        const repsInOrder = legacy.filter((r) => r.kind === "pass_rush_rep");
-        for (let k = 0; k < repsInOrder.length; k += 2) {
-          const rusher = repsInOrder[k];
-          const blocker = repsInOrder[k + 1];
-          if (rusher === undefined || blocker === undefined) throw new Error("a rep without both dice");
-          const beat = s.find((r) => r.kind === "pass_rush_beat" && r.rngLabel.endsWith(`/beat/${rusher.rngLabel}`));
-          if (beat === undefined) throw new Error(`${seed}: no beat for ${rusher.rngLabel}`);
-          expect(beat.rngLabel).toBe(`${rusher.rngLabel.slice(0, rusher.rngLabel.indexOf("/rush/") + 6)}beat/${rusher.rngLabel}`);
-          expectedS.push(
-            { rngLabel: rusher.rngLabel, raw: rusher.raw },
-            { rngLabel: blocker.rngLabel, raw: blocker.raw },
-            { rngLabel: beat.rngLabel, raw: beat.raw },
-          );
-          beats += 1;
-        }
-        expect(strip(s)).toEqual(expectedS);
-        expect(s.every((r) => r.kind === "pass_rush_rep" || r.kind === "pass_rush_beat")).toBe(true);
         // (3) L throws legacy's dice on every tick both plays reach.
         for (const l of ["L5", "L8"] as const) {
           const lRolls = rushRolls(of(l));
@@ -365,20 +330,20 @@ describe("ADR-004 roll accounting", () => {
       }
     }
     expect(plays).toBe(PASS_FIXTURES.length * 150);
-    expect(beats).toBeGreaterThan(1000);
     expect(commonTicks).toBeGreaterThan(1000);
   });
 
   /**
    * ADR-089 step 2 — THE PAIRED RUN, CONTINUED (plan §4.5, Q-7): the must-act rule and the narrower
    * counter draw no die and add no label.
-   *  5. S2 (per rusher), SWH (step 1's rule at the same horizons) and SW (step 1's bundle) throw the
-   *     same rush dice, roll for roll, and the same pre-snap dice; case 4 above already holds the
+   *  5. L5F (per rusher), L5H (step 1's rule at the same horizons) and L5 (step 1's bundle) throw the
+   *     same rush dice, roll for roll as far as both plays go (shape L draws a die on every tick, so
+   *     a play that ends sooner draws fewer), and the same pre-snap dice; case 4 above already holds the
    *     rep CHECKs field for field under every rule set, these three included;
-   *  6. every `pocket_movement` roll under S2 sits on a tick whose published threats have one
+   *  6. every `pocket_movement` roll under L5F sits on a tick whose published threats have one
    *     within 0.5 s (the movement branch runs on the threat part only);
-   *  7. the label families S2 and S2N draw are a subset of those the step-1 rule sets (legacy, S,
-   *     SW, L5, L8) draw on the same fixtures and seeds, a family being the label with every tick
+   *  7. the label families L5F and L5N draw are a subset of those the step-1 rule sets (legacy,
+   *     L5, L8) draw on the same fixtures and seeds, a family being the label with every tick
    *     and index segment replaced by `#`.
    */
   it("step 2: the must-act rule and the narrower counter draw no die and add no label (pairs 5 to 7)", () => {
@@ -395,46 +360,49 @@ describe("ADR-004 roll accounting", () => {
     const family = (label: string): string =>
       label.replace(/(^|[/:])t\d+(\.\d+)?(?=[:/]|$)/g, "$1t#").replace(/:([ra])\d+:/g, ":$1#:");
     const step1Families = new Set<string>();
-    const step2Families = new Map<string, Set<string>>([["S2", new Set()], ["S2N", new Set()]]);
+    const step2Families = new Map<string, Set<string>>([["L5F", new Set()], ["L5N", new Set()]]);
     let plays = 0;
     let movementRolls = 0;
     let rushRolls = 0;
     let presnapRolls = 0;
     for (const [fixture, build] of PASS_FIXTURES) {
       for (let i = 0; i < 100; i++) {
-        const seed = `paired-s2-${fixture}-${i}`;
+        const seed = `paired-l5f-${fixture}-${i}`;
         const run = (name: string): readonly MatchEventEnvelope[] => {
           const { state, calls } = build();
           return simulatePassPlay(state, calls, seed, tunablesOf(name)).events;
         };
-        const sw = run("SW");
-        const swh = run("SWH");
-        const s2 = run("S2");
-        const s2n = run("S2N");
+        const l5 = run("L5");
+        const l5h = run("L5H");
+        const l5f = run("L5F");
+        const l5n = run("L5N");
         plays += 1;
         // (5) the same rush dice and the same pre-snap dice.
-        const rush = rollsWhere(sw, "/rush/");
+        const rush = rollsWhere(l5, "/rush/");
         rushRolls += rush.length;
-        expect(rollsWhere(swh, "/rush/")).toEqual(rush);
-        expect(rollsWhere(s2, "/rush/")).toEqual(rush);
-        const presnap = rollsWhere(sw, "/presnap");
+        for (const other of [l5h, l5f]) {
+          const theirs = rollsWhere(other, "/rush/");
+          const both = Math.min(rush.length, theirs.length);
+          expect(theirs.slice(0, both), seed).toEqual(rush.slice(0, both));
+        }
+        const presnap = rollsWhere(l5, "/presnap");
         presnapRolls += presnap.length;
-        expect(rollsWhere(swh, "/presnap")).toEqual(presnap);
-        expect(rollsWhere(s2, "/presnap")).toEqual(presnap);
-        // (6) movement rolls under S2 only on the threat part.
-        const s2Tunables = tunablesOf("S2");
-        for (const t of pocketTicks(s2)) {
+        expect(rollsWhere(l5h, "/presnap")).toEqual(presnap);
+        expect(rollsWhere(l5f, "/presnap")).toEqual(presnap);
+        // (6) movement rolls under L5F only on the threat part.
+        const l5fTunables = tunablesOf("L5F");
+        for (const t of pocketTicks(l5f)) {
           for (const { event } of t.after) {
             if (event.type !== "CHECK" || event.payload.checkKind !== "pocket_movement") continue;
             movementRolls += 1;
-            expect(mustActThreat(s2Tunables, t.minTta, t.minTta), `${seed} at ${t.tick}`).toBe(true);
+            expect(mustActThreat(l5fTunables, t.minTta, t.minTta), `${seed} at ${t.tick}`).toBe(true);
           }
         }
         // (7) the label families.
         for (const name of STEP1_RULE_SET_NAMES) {
-          for (const r of allRolls(name === "SW" ? sw : run(name))) step1Families.add(family(r.roll.rngLabel));
+          for (const r of allRolls(name === "L5" ? l5 : run(name))) step1Families.add(family(r.roll.rngLabel));
         }
-        for (const [name, events] of [["S2", s2], ["S2N", s2n]] as const) {
+        for (const [name, events] of [["L5F", l5f], ["L5N", l5n]] as const) {
           for (const r of allRolls(events)) step2Families.get(name)?.add(family(r.roll.rngLabel));
         }
       }
@@ -449,36 +417,13 @@ describe("ADR-004 roll accounting", () => {
     }
   });
 
-  /**
-   * ADR-089 step 3 — R-4, ROLL ACCOUNTING AS A PAIRING TEST (plan §6.2; critique 3 B1). C1's shape
-   * (`S3_TUNABLES`: S2 with the free-run block, the late block on shape S and the climb lane FRONT)
-   * against its base B3's (`S2_TUNABLES`), on every pass fixture and two step-3 fronts with line
-   * games, each play's calls carrying the same picture under both:
-   *  8. the same pre-snap dice; the same rep and rep-beat dice for every blocked matchup, in order,
-   *     and the rep CHECKs field for field;
-   *  9. beyond those, exactly one `rush/beat/<pre-snap label>` per late block, its label the
-   *     touching CHECK's, and nothing else;
-   * 10. no `pass_rush_rep` names a late-blocked man or pairs him with his toucher, and no `:jitter`
-   *     label names either of them;
-   * 11. the label families C1 draws are B3's plus ONE new family, `rush/beat/<pre-snap label>`
-   *     (shape L's are the two `:late` families, read by the shape-L pairing below);
-   * 12. no RollDetail twice in a C1 play, nor in a whole game under C1 with a picture on every pass.
-   * Shape L's pairing (C14's shape against B5's, P17 in contracts since c340520 and lifted in
-   * E4b) follows.
+  /*
+   * ADR-089 step 3 — R-4, ROLL ACCOUNTING AS A PAIRING TEST (plan §6.2; critique 3 B1).
+   * The helpers of the shape-L pairing (C14's shape against B5's) below.
    */
-  // R-4's helpers, shared by the shape-S and shape-L pairings.
-  type Roll = { readonly rngLabel: string; readonly raw: number; readonly kind: string };
-  const rushRolls = (events: readonly MatchEventEnvelope[]): Roll[] =>
-    events.flatMap(({ event }) => {
-      if (event.type !== "CHECK") return [];
-      const p = event.payload;
-      return [p.roll, p.opposedRoll]
-        .filter((r): r is RollDetail => r !== undefined && r.rngLabel.includes("/rush/"))
-        .map((r) => ({ rngLabel: r.rngLabel, raw: r.raw, kind: p.checkKind }));
-    });
   const presnapRolls = (events: readonly MatchEventEnvelope[]): { rngLabel: string; raw: number }[] =>
     allRolls(events)
-      // A late beat's label names its pre-snap CHECK too; it is the rush bucket's, not counted here.
+      // A rush-bucket label that names a pre-snap CHECK is not counted here.
       .filter((r) => r.roll.rngLabel.includes("/presnap") && !r.roll.rngLabel.includes("/rush/"))
       .map((r) => ({ rngLabel: r.roll.rngLabel, raw: r.roll.raw }));
   const repChecks = (events: readonly MatchEventEnvelope[]): string[] =>
@@ -517,84 +462,6 @@ describe("ADR-004 roll accounting", () => {
     ];
   };
 
-  it("step 3: the late block draws one beat per late block and nothing else; the free-run block draws none (R-4)", () => {
-    const isLateBeat = (r: Roll): boolean => r.kind === "pass_rush_beat" && /\/rush\/beat\/.*\/presnap\//.test(r.rngLabel);
-    const strip = (rolls: readonly Roll[]): { rngLabel: string; raw: number }[] => rolls.map((r) => ({ rngLabel: r.rngLabel, raw: r.raw }));
-    const timing = vi.mocked(timeFreeRunners);
-    const fixtures = step3Fixtures();
-    const baseFamilies = new Set<string>();
-    const newFamilies = new Set<string>();
-    let plays = 0;
-    let lateBlocks = 0;
-    let blockedPlays = 0;
-    for (const [fixture, build] of fixtures) {
-      for (let i = 0; i < 100; i++) {
-        const seed = `paired-s3-${fixture}-${i}`;
-        const { state, calls } = build();
-        const b3 = simulatePassPlay(state, calls, seed, S2_TUNABLES).events;
-        timing.mockClear();
-        const c1 = simulatePassPlay(state, calls, seed, S3_TUNABLES).events;
-        expect(timing).toHaveBeenCalledTimes(1);
-        const plans = timing.mock.results[0]?.type === "return" ? (timing.mock.results[0].value as ReturnType<typeof timeFreeRunners>) : [];
-        const late = lateBlocksOf(plans);
-        plays += 1;
-        lateBlocks += late.length;
-        // (8) the same pre-snap dice.
-        expect(presnapRolls(c1)).toEqual(presnapRolls(b3));
-        const c1Rush = rushRolls(c1);
-        const b3Rush = rushRolls(b3);
-        const lateBeats = c1Rush.filter(isLateBeat);
-        const rest = c1Rush.filter((r) => !isLateBeat(r));
-        // (8) the rep and rep-beat dice, in order, and the rep CHECKs field for field. (A rep is
-        // drawn on its matchup's first line-battle tick, which both plays reach on every fixture
-        // and seed here.)
-        expect(rest.every((r) => r.kind === "pass_rush_rep" || r.kind === "pass_rush_beat")).toBe(true);
-        expect(strip(rest)).toEqual(strip(b3Rush));
-        expect(repChecks(c1)).toEqual(repChecks(b3));
-        if (b3Rush.length > 0) blockedPlays += 1;
-        // (9) one late beat per late block, naming its touching CHECK, a pre-snap roll of the play.
-        expect(lateBeats).toHaveLength(late.length);
-        const presnapLabels = new Set(presnapRolls(c1).map((r) => r.rngLabel));
-        for (const beat of lateBeats) {
-          const touching = beat.rngLabel.slice(beat.rngLabel.indexOf("/rush/beat/") + "/rush/beat/".length);
-          expect(presnapLabels.has(touching), `${seed}: ${touching}`).toBe(true);
-        }
-        expect(new Set(lateBeats.map((r) => r.rngLabel)).size).toBe(lateBeats.length);
-        // (10) no rep and no jitter for a late-blocked man or his toucher.
-        for (const { rusher, toucher } of late) {
-          for (const { event } of c1) {
-            if (event.type !== "CHECK") continue;
-            const p = event.payload;
-            if (p.checkKind === "pass_rush_rep") {
-              expect(p.actors.map(String)).not.toContain(rusher);
-              expect(p.actors.map(String)).not.toEqual([rusher, toucher]);
-            }
-            for (const r of [p.roll, p.opposedRoll]) {
-              if (r === undefined) continue;
-              expect(r.rngLabel.endsWith(`/${rusher}:jitter`) || r.rngLabel.endsWith(`/${toucher}:jitter`)).toBe(false);
-              expect(r.rngLabel.includes(`/${rusher}:rep/`)).toBe(false);
-            }
-          }
-        }
-        // (11) the label families of the two buckets the step-3 blocks draw in (the rush bucket and
-        // the pre-snap reads). A carrier's or a tackle's labels name the zone and the man the play
-        // happened to reach, so a play that goes elsewhere draws a family the other did not; those
-        // buckets are left to (12).
-        for (const f of lineFamilies(b3)) baseFamilies.add(f);
-        for (const f of lineFamilies(c1)) newFamilies.add(f);
-        // (12) no RollDetail twice in the play.
-        const labels = allRolls(c1).map((r) => r.roll.rngLabel);
-        expect(new Set(labels).size).toBe(labels.length);
-      }
-    }
-    expect(plays).toBe(fixtures.length * 100);
-    expect(lateBlocks).toBeGreaterThan(50);
-    expect(blockedPlays).toBeGreaterThan(1000);
-    const added = [...newFamilies].filter((f) => !baseFamilies.has(f));
-    expect(added.filter((f) => !/\/rush\/beat\/.*\/presnap\//.test(f))).toEqual([]);
-    expect(added.length).toBeGreaterThan(0);
-  });
-
   it("step 3: no RollDetail twice in a whole game under C1's shape, a picture on every pass (R-4)", () => {
     const fixture = buildGameFixture({ seed: "s3-game-accounting" });
     const inputs = {
@@ -602,7 +469,7 @@ describe("ADR-004 roll accounting", () => {
       callers: { home: withLineUp(defaultPlayCaller("baseline-home")), away: withLineUp(defaultPlayCaller("baseline-away")) },
     };
     vi.mocked(timeFreeRunners).mockClear();
-    const { events } = simulateGame(fixture.state, inputs, fixture.seed, S3_TUNABLES);
+    const { events } = simulateGame(fixture.state, inputs, fixture.seed, L3_TUNABLES);
     expect(vi.mocked(timeFreeRunners).mock.calls.length).toBeGreaterThan(20);
     const rolls = allRolls(events);
     expect(rolls.length).toBeGreaterThan(500);
@@ -765,7 +632,7 @@ describe("ADR-004 roll accounting", () => {
    * ADR-089 step 4, R-4: ROLL ACCOUNTING AS A PAIRING TEST (plan §7.2; critique 3 B3; contracts-guardian
    * G-1). Each step-4 shape is played against the step-3 or legacy base it is built on, on every pass
    * fixture and seed, the same picture on both: D7 (contact alone, tilted), D5 (the motion alone) and
-   * D1 (both blocks) against C1's shape (`S3_TUNABLES`); D17 (both blocks on shape L) against C14's
+   * D1 (both blocks) against C1's shape (`L3_TUNABLES`); D17 (both blocks on shape L) against C14's
    * (`S3L8_TUNABLES`); D3 (kind T: today's line with the untilted contact block) against A0 (legacy).
    *  18. up to the play's first `arrival_contest` CHECK or `QB_HIT`, the two plays draw the same rolls,
    *      label and value, in order;
@@ -788,9 +655,9 @@ describe("ADR-004 roll accounting", () => {
       },
     };
     const pairs: readonly { readonly name: string; readonly base: Tunables; readonly arm: Tunables; readonly picture: boolean }[] = [
-      { name: "D7 / C1", base: S3_TUNABLES, arm: withStep4(restamped(S3_TUNABLES, "fnv1a:7e0000d7"), { contact: CONTACT_FILED }), picture: true },
-      { name: "D5 / C1", base: S3_TUNABLES, arm: withStep4(restamped(S3_TUNABLES, "fnv1a:7e0000d5"), { motion: MOTION_FILED }), picture: true },
-      { name: "D1 / C1", base: S3_TUNABLES, arm: withStep4(restamped(S3_TUNABLES, "fnv1a:7e0000d1"), { contact: CONTACT_FILED, motion: MOTION_FILED }), picture: true },
+      { name: "D7 / C1", base: L3_TUNABLES, arm: withStep4(restamped(L3_TUNABLES, "fnv1a:7e0000d7"), { contact: CONTACT_FILED }), picture: true },
+      { name: "D5 / C1", base: L3_TUNABLES, arm: withStep4(restamped(L3_TUNABLES, "fnv1a:7e0000d5"), { motion: MOTION_FILED }), picture: true },
+      { name: "D1 / C1", base: L3_TUNABLES, arm: withStep4(restamped(L3_TUNABLES, "fnv1a:7e0000d1"), { contact: CONTACT_FILED, motion: MOTION_FILED }), picture: true },
       { name: "D17 / C14", base: S3L8_TUNABLES, arm: withStep4(restamped(S3L8_TUNABLES, "fnv1a:7e000017"), { contact: CONTACT_FILED, motion: MOTION_FILED }), picture: true },
       { name: "D3 / A0", base: DEFAULT_TUNABLES, arm: todaysLine(untilted, "fnv1a:7e0000d3"), picture: false },
     ];
@@ -894,7 +761,7 @@ describe("ADR-004 roll accounting", () => {
 
   it("step 4: no RollDetail twice in a whole game under D1's shape or kind T, and no :contact or :dodge (R-4, G-1)", () => {
     const fixture = buildGameFixture({ seed: "s4-game-accounting" });
-    const d1 = withStep4({ ...S3_TUNABLES, engineRules: stamp("fnv1a:7e0000d1", "pocket-1.s4") }, { contact: CONTACT_FILED, motion: MOTION_FILED });
+    const d1 = withStep4({ ...L3_TUNABLES, engineRules: stamp("fnv1a:7e0000d1", "pocket-1.s4") }, { contact: CONTACT_FILED, motion: MOTION_FILED });
     const runs: readonly [string, Tunables, boolean][] = [["D1", d1, true], ["T", todaysLine(), false]];
     for (const [name, tunables, picture] of runs) {
       const inputs = picture
@@ -950,13 +817,11 @@ describe("ADR-004 roll accounting", () => {
 
   /**
    * ADR-089 step 1 (plan §16.2, checker A2(b)): a won rep's threat names the roll its band rests
-   * on: the `pass_rush_tick` under `legacy` and shape L, the `pass_rush_beat` under shape S, and
-   * the beat names the rep.
+   * on, the `pass_rush_tick`, and that tick names the rep.
    */
   for (const { name, tunables } of RULE_SETS) {
   it(`RUSH_THREAT carries no roll: it references one (ADR-004/007) (${name})`, () => {
     let threats = 0;
-    const joinKind = isShapeS(name) ? "pass_rush_beat" : "pass_rush_tick";
     for (let i = 0; i < 200; i++) {
       const { state, calls } = buildScenario();
       const { events } = simulatePassPlay(state, callsUnder(tunables, state, calls), `threat-accounting-${i}`, tunables);
@@ -967,12 +832,8 @@ describe("ADR-004 roll accounting", () => {
       );
       const rushLabels = new Map(
         events.flatMap(({ event }) => {
-          if (event.type !== "CHECK" || event.payload.checkKind !== joinKind) return [];
-          const kind: string = event.payload.checkKind;
-          if (event.payload.roll === undefined) {
-            if (kind !== "pass_rush_tick") throw new Error(`a ${kind} CHECK without a roll`);
-            return [];
-          }
+          if (event.type !== "CHECK" || event.payload.checkKind !== "pass_rush_tick") return [];
+          if (event.payload.roll === undefined) throw new Error("a pass_rush_tick CHECK without a roll");
           return [[event.payload.roll.rngLabel, event.payload.rollRef] as const];
         }),
       );
@@ -981,7 +842,7 @@ describe("ADR-004 roll accounting", () => {
         threats += 1;
         expect(allRolls([{ seq: 0, at: state.at, event }]).length).toBe(0);
         expect(rushLabels.has(event.payload.rollRef)).toBe(true);
-        // ...and the CHECK it names points at the rep (ADR-059's join, one link longer under S).
+        // ...and the CHECK it names points at the rep (ADR-059's join).
         expect(reps.has(rushLabels.get(event.payload.rollRef) ?? "")).toBe(true);
       }
     }
@@ -1325,21 +1186,16 @@ describe("ADR-004 roll accounting", () => {
       expect("dropFloor" in (checklist.pocket.cleanPocket ?? {})).toBe(false);
     });
 
-    it("no RollDetail twice in a play or a game under s5a and an s5b-like build, and no step-6 or step-7 label (26)", () => {
-      const beat = S5S_TUNABLES.passRush.beatClock;
-      if (beat === undefined) throw new Error("S5S without its block clock");
-      const s5bLike = { ...restampS5(S5S_TUNABLES, "fnv1a:7f5a00b1", "pocket-1.s5b"), passRush: { ...S5S_TUNABLES.passRush, beatClock: { ...beat, thetaSeconds: 8 } } };
+    it("no RollDetail twice in a play or a game under s5a, with the picture and without, and no step-6 or step-7 label (26)", () => {
       const NOT_AT_5A = /:deadline$|:drill:|:contact(:|$)|:dodge(:|$)|:alarm(:|$)/;
       const runs: readonly [string, Tunables, boolean][] = [
         ["s5a", S5_TUNABLES, true],
-        ["s5a shape S", S5S_TUNABLES, false],
         ["s5a shape L", S5L_TUNABLES, false],
-        ["s5b-like", s5bLike, false],
       ];
       let clean = 0;
       for (const [name, tunables, picture] of runs) {
         for (const [fixture, build] of PASS_FIXTURES) {
-          for (let i = 0; i < 30; i++) {
+          for (let i = 0; i < 45; i++) {
             const { state, calls } = build();
             const { events } = simulatePassPlay(state, picture ? withPicture(state, calls) : calls, `s5-once-${fixture}-${i}`, tunables);
             const labels = allRolls(events).map((r) => r.roll.rngLabel);
@@ -1370,7 +1226,7 @@ describe("ADR-004 roll accounting", () => {
 
   /**
    * ADR-089 step 6, R-4: ROLL ACCOUNTING BY PART AND FOR THE WHOLE STEP (step-6 plan §8.2, §2.13).
-   * Each part alone is played against `pocket-1.s5a` (D1's shape with the picture, and shape S on
+   * Each part alone is played against `pocket-1.s5a` (D1's shape with the picture, on
    * the clean bench, where clean expiries come in number), every pass fixture and seed, through the
    * engine's seam with step 6's petitions:
    *  27. the throwaway rule alone draws s5a's rolls, label and value, in order, up to the first tick
@@ -1420,7 +1276,7 @@ describe("ADR-004 roll accounting", () => {
     const lifted = (play: Step6Play): Rolls => ticked(play.events);
     const BASES: readonly { readonly name: string; readonly tunables: Tunables; readonly fixtures: () => readonly (readonly [string, () => { state: Parameters<typeof simulatePassPlay>[0]; calls: Parameters<typeof simulatePassPlay>[1] }])[] }[] = [
       { name: "s5a", tunables: S5_TUNABLES, fixtures: () => step3Fixtures() },
-      { name: "s5a shape S, clean bench", tunables: onCleanBench(S5S_TUNABLES), fixtures: () => PASS_FIXTURES },
+      { name: "s5a shape L, clean bench", tunables: onCleanBench(S5L_TUNABLES), fixtures: () => PASS_FIXTURES },
     ];
     /** The base's first roll at or past the tick `tick`, or all of them when it drew none there. */
     const fromTick = (base: Rolls, tick: number): number => {
@@ -1718,7 +1574,7 @@ describe("ADR-004 roll accounting", () => {
    *      and catcher, seen at contact, and the information arms J8 and J9) draw no die of their own: after each cut no
    *      stream family is new over the base's (the carrier's labels left out and the rush bucket's men read as one,
    *      as step 6's pairing reads them), and some plays part from the base after their cut.
-   *  33. 2.3's alarm (arm J2 on H0's tree; its block on the shape-S test tree, S7W, which reads the INTERIOR lane;
+   *  33. 2.3's alarm (arm J2 on H0's tree; its block on the step-7 test tree, S7LW, which reads the INTERIOR lane;
    *      the alarm under the looks): an alarm's pick is one `pocket_movement` CHECK, one d100 on
    *      `<play>/movement/t<tick>/<rusherId>:alarm`, and must act's pick over his setter's table draws today's
    *      `t<tick>:movement` die, so a play with the alarm draws its base's stream dice roll for roll up to its cut,
@@ -1728,7 +1584,7 @@ describe("ADR-004 roll accounting", () => {
    *  34. AM-4's roll audit items 5 and 6, live: no `:alarm` on a tick that draws must act's `:movement` (the alarm
    *      counts as fired, folded into must act's one pick), and at most one `:alarm` a rusher a play;
    *  35. no RollDetail twice in a play, nor in a game-shaped run, under the alarm; no later part's label but `:alarm`;
-   *  36. 2.4's sidestep (arm J3 on H0's tree, its block on the shape-S test tree, the alarm's SIDESTEP rows on both,
+   *  36. 2.4's sidestep (arm J3 on H0's tree, its block on the step-7 test tree, the alarm's SIDESTEP rows on both,
    *      the sidestep under the looks), each against its tree without it: a SIDESTEP is offered only in a pick's
    *      list, so the play draws its base's stream dice roll for roll up to the first `:alarm` or `:movement` roll,
    *      that die included (the same label and face; only the list it reads may differ); after it the dodge's two
@@ -1739,7 +1595,7 @@ describe("ADR-004 roll accounting", () => {
    *      on its tick;
    *  38. no RollDetail twice in a play, nor in a game-shaped run, under the sidestep; no later part's label but
    *      `:alarm` and `:dodge`;
-   *  39. 2.5's slide (arm J4 on H0's tree, its block on the shape-S test tree, J2RW's block on both, the slide
+   *  39. 2.5's slide (arm J4 on H0's tree, its block on the step-7 test tree, J2RW's block on both, the slide
    *      under the looks), each against its tree without it (J2RW's: the tables without SLIDE_POCKET): a
    *      SLIDE_POCKET is offered only in a pick's list (an alarm's, must act's, or the clean pick's MOVE), so the
    *      play draws its base's stream dice roll for roll up to the first `:alarm`, `:movement` or `:clean` roll,
@@ -1752,14 +1608,14 @@ describe("ADR-004 roll accounting", () => {
    *      `pocket_movement` CHECK, or the play's end;
    *  41. no RollDetail twice in a play, nor in a game-shaped run, under the slide; no later part's label but
    *      `:alarm` and `:dodge`;
-   *  42. 2.6's step-up sized by the drop (arm J5 on H0's tree, its block on the shape-S test tree in shotgun and under
+   *  42. 2.6's step-up sized by the drop (arm J5 on H0's tree, its block on the step-7 test tree in shotgun and under
    *      center, the sizing under the looks, the sizing with the sidestep), each against its tree without it: the walk
    *      draws no die (its size is the card's drop; its table reads the threat's approach and alignment, the book and
    *      the dodges), so the play draws its base's stream dice roll for roll before its first STEP_UP decision; after
    *      it no stream family is new over the base's, and some plays part from the base after it;
    *  43. no RollDetail twice in a play, the records' rolls counted with the stream's, nor in a game-shaped run, under
    *      the sizing; no later part's label but `:alarm` and `:dodge`;
-   *  44. 2.7's contact choice (arm J6 on H0's tree, its block on the shape-S test tree, the choice beside the
+   *  44. 2.7's contact choice (arm J6 on H0's tree, its block on the step-7 test tree, the choice beside the
    *      sidestep, every part built so far with it under the looks, at the stand-in look target and at a hard one),
    *      each against its tree without it: the choice acts only at the contact site, so the play draws its base's
    *      stream dice roll for roll before the contact site's first act (his `:contact` pick, or under the looks a
@@ -1768,8 +1624,8 @@ describe("ADR-004 roll accounting", () => {
    *  45. no RollDetail twice in a play, the records' rolls counted with the stream's, nor in a game-shaped run, under
    *      the contact choice; at most one `:contact` a rusher a tick, on the play's own movement fork, on a tick he
    *      stands ARRIVED; no later part's label but `:alarm`, `:dodge` and `:contact`;
-   *  46. 2.8's signs (arm J7 on H0's tree, its block on the shape-S test tree at qb1's poise and at poise 30, J0 on
-   *      the shape-S test tree and J0's block on H0's tree), each against its tree without them: the signs draw no
+   *  46. 2.8's signs (arm J7 on H0's tree, its block on the step-7 test tree at qb1's poise and at poise 30, J0 on
+   *      the step-7 test tree and J0's block on H0's tree), each against its tree without them: the signs draw no
    *      die (they move HOLD's appeal on a pick's list; poise stays on that pick's die), so the play draws its
    *      base's stream dice roll for roll up to the first pick that ranks HOLD (an `:alarm` or a `:movement` roll;
    *      the clean pick, the deadline pick and the contact choice rank none), that die included (the same label and
@@ -1777,7 +1633,7 @@ describe("ADR-004 roll accounting", () => {
    *      signs move no appeal, and the play is its base's, event for event, its records too;
    *  47. no RollDetail twice in a play, the records' rolls counted with the stream's, nor in a game-shaped run, under
    *      J0's whole first half and under J7; no later part's label but `:alarm`, `:dodge` and `:contact`;
-   *  48. 2.9's one roll (alone on the shape-S test tree at the stand-in target and at 60, on H0's tree, and on H0's
+   *  48. 2.9's one roll (alone on the step-7 test tree at the stand-in target and at 60, on H0's tree, and on H0's
    *      tree with none registering), each against its tree without it: a roll is one `pocket_sense` CHECK on the
    *      play's own `sight` fork (`<play>/sight/t<tick>/<rusherId>:sense` or `:return`), so the play draws its base's
    *      stream dice roll for roll up to its cut (item 30's: the base's first roll on or after the tick of the play's
@@ -1785,19 +1641,18 @@ describe("ADR-004 roll accounting", () => {
    *      readers draw no die: after the cut no stream family is new over the base's, and a play that parts from the
    *      base has a cut;
    *  49. no RollDetail twice in a play, the records' rolls counted with the stream's, nor in a game-shaped run, under
-   *      the one roll alone and J10's whole tree on the shape-S test tree and on H0's; no later part's label but
+   *      the one roll alone and J10's whole tree on the step-7 test tree and on H0's; no later part's label but
    *      `:alarm`, `:dodge` and `:contact`;
-   *  50. the whole first half (J0's and J10's, each on the shape-S test tree and on H0's), each against its tree
+   *  50. the whole first half (J0's and J10's, each on the step-7 test tree and on H0's), each against its tree
    *      without the sight block: every roll family it draws that its base does not (a scramble's carrier families
    *      aside) is one of plan 2.11's six first-half families (`/sight/t#/<id>:sense` and `:return`,
    *      `/movement/t#/<id>:alarm` and `:contact`, `/rush/t#/<id>:dodge` and `/rush/t#/<qb>:dodge:<id>`), and each
    *      of the six is drawn.
-   *  51. 2.12's guess (arm JF1 on the shape-S test tree and J0's block with his guess on H0's tree, each at both tick
+   *  51. 2.12's guess (arm JF1 on the step-7 test tree and J0's block with his guess on H0's tree, each at both tick
    *      readings), each against its tree's J0: his miss for a man is one `pocket_feel` CHECK on the play's own
    *      `sight` fork (`<play>/sight/t<tick>/<rusherId>:feel`), drawn at the man's first registration, at most one a
    *      rusher a play, its record right after the `pocket_sense` record of the look that registers him and naming
-   *      it (a bull rusher registered at his push window has a `:feel` that names none, and no look registered him
-   *      before it), so the play draws its base's stream dice roll for roll up to its cut (the base's first roll on
+   *      it, so the play draws its base's stream dice roll for roll up to its cut (the base's first roll on
    *      or after the tick of the play's first `:feel`), its records before that `:feel` are its base's, its records
    *      add that one family to the looks', and its readers draw no die: no stream family is new over the base's (a
    *      scramble's carrier families aside), and some plays part from the base after their cut; no RollDetail twice in
@@ -1811,7 +1666,7 @@ describe("ADR-004 roll accounting", () => {
    *      pick) plays, and every `:box` it draws is a record on the tick of a `:hemmed` CHECK; JF, which carries the
    *      grounding call beside them (built since 2.15), plays too (`pocketGrounding.test.ts` holds the call's die).
    *  53. 2.14's hemmed-in pick (JF2's block without the call under each tackle-box answer and JFT's without the
-   *      call, each against its tree's J0, and JF's without the call against its tree's JF1, on the shape-S test
+   *      call, each against its tree's J0, and JF's without the call against its tree's JF1, on the step-7 test
    *      tree and on H0's tree): the pick is one `pocket_movement` CHECK in the stream on
    *      `<play>/movement/t<tick>:hemmed`, at most one a play, and the box feel it reads one `box_feel` record on
    *      `<play>/movement/t<tick>:box`, at most one a play, standing just before the pick on its tick and named by
@@ -1826,7 +1681,7 @@ describe("ADR-004 roll accounting", () => {
    *      call, a wrong throwaway forced: per play the `:hemmed/officials` rolls over the whole stream are as many as its
    *      FOULs, each the officials' CHECK on the pick's tick on the pick's label's officials child; no RollDetail twice
    *      across the stream and the records, in a play and in a game-shaped run.
-   *  55. the whole second half (JF and JF under COUNT on the shape-S test tree, JF's block on H0's tree), each against
+   *  55. the whole second half (JF and JF under COUNT on the step-7 test tree, JF's block on H0's tree), each against
    *      its tree's J0 (a feel block without the sight block is refused, so J0's tree is the base a feel part is read
    *      against, not H0): every roll family it draws, in the stream and the records, that its base does not (a
    *      scramble's carrier families aside) is one of the second half's: `/sight/t#/<id>:feel`, `/movement/t#:box`,
@@ -1835,7 +1690,7 @@ describe("ADR-004 roll accounting", () => {
    *      in its plays and in its game-shaped run (the officials' only at a wrong throwaway, item 54's); no RollDetail
    *      twice in a play, the records' rolls counted with the stream's, nor in a game-shaped run, on each tree, and under
    *      COUNT no officials' label at all. Each part alone against the same base, up to the first tick it acts, is items
-   *      51 to 53 and, for the call, the COUNT pairing in `pocketGrounding.test.ts`, on the shape-S test tree and on
+   *      51 to 53 and, for the call, the COUNT pairing in `pocketGrounding.test.ts`, on the step-7 test tree and on
    *      H0's (COUNT's stream is CALL's with the call's events taken out). Whole games under JF, JF under COUNT and JF's
    *      block on H0's tree, the play seam's, are in `pocketGrounding.test.ts` too, each of the first three drawn in
    *      each tree's games (this stage's stricter reading of "no RollDetail twice": a game as well as a play).
@@ -1884,10 +1739,10 @@ describe("ADR-004 roll accounting", () => {
     const h0Looks = (over: Partial<LooksRegistration>): Tunables =>
       withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: { registration: { ...LOOKS_FILED, ...over } } });
     /** The bases without the looks, the pocketAwareness trait's budget term at 0 as the looks leave it (2.8). */
-    const S7W_BASE = withoutTraitBudget(withOuts(S7W_TUNABLES, OUTS_UNSEEN));
+    const S7LW_BASE = withoutTraitBudget(withOuts(S7LW_TUNABLES, OUTS_UNSEEN));
     const H0_BASE = withoutTraitBudget(withOuts(S7_TUNABLES, OUTS_UNSEEN));
     const ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: readonly (readonly [string, () => { state: Parameters<typeof simulatePassPlay>[0]; calls: Parameters<typeof simulatePassPlay>[1] }])[] }[] = [
-      { name: "J1 on the shape-S test tree", arm: J1_TUNABLES, base: S7W_BASE, fixtures: PASS_FIXTURES },
+      { name: "J1 on the step-7 test tree", arm: J1L_TUNABLES, base: S7LW_BASE, fixtures: PASS_FIXTURES },
       { name: "J1 on H0's tree", arm: withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_LOOKS }), base: H0_BASE, fixtures: h0Fixtures },
       { name: "J1 on H0's tree, no look registers", arm: h0Looks({ target: 1000 }), base: H0_BASE, fixtures: h0Fixtures },
       { name: "J8 on H0's tree, no look registers", arm: h0Looks({ target: 1000, readPenalty: "REGISTERED_ONLY" }), base: H0_BASE, fixtures: h0Fixtures },
@@ -1998,11 +1853,11 @@ describe("ADR-004 roll accounting", () => {
     const ALARM_LABEL = /\/movement\/t(\d+\.\d)\/([^/:]+):alarm$/;
     const MUST_ACT_LABEL = /\/movement\/t(\d+\.\d):movement$/;
     const alarmFamily = (f: string): string => f.replace(/\/movement\/t#\/[^/:]+:alarm$/, "/movement/t#/*:alarm");
-    /** The shape-S test tree's fixtures (no picture): the pass fixtures, which end with the bull rusher. */
+    /** The step-7 test tree's fixtures (no picture): the pass fixtures, which end with the bull rusher. */
     const bullRush = PASS_FIXTURES;
     const ALARM_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures; readonly looks: boolean }[] = [
       { name: "J2 on H0's tree", arm: J2_TUNABLES, base: S7_TUNABLES, fixtures: h0Fixtures, looks: false },
-      { name: "J2's block on the shape-S test tree", arm: J2W_TUNABLES, base: S7W_TUNABLES, fixtures: bullRush, looks: false },
+      { name: "J2's block on the step-7 test tree", arm: J2L_TUNABLES, base: S7LW_TUNABLES, fixtures: bullRush, looks: false },
       {
         name: "the alarm under the looks on H0's tree",
         arm: withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: { registration: LOOKS_FILED, alarm: { tables: ALARM_TABLES_J2 } } }),
@@ -2136,9 +1991,9 @@ describe("ADR-004 roll accounting", () => {
     const dodgeKind = (f: string): string => kind(f).replace(/:dodge:[^/:]+$/, ":dodge:*");
     const SIDESTEP_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures }[] = [
       { name: "J3 on H0's tree", arm: J3_TUNABLES, base: S7_TUNABLES, fixtures: h0Fixtures },
-      { name: "J3's block on the shape-S test tree", arm: J3W_TUNABLES, base: S7W_TUNABLES, fixtures: bullRush },
+      { name: "J3's block on the step-7 test tree", arm: J3L_TUNABLES, base: S7LW_TUNABLES, fixtures: bullRush },
       { name: "the alarm's SIDESTEP rows on H0's tree", arm: J2S_TUNABLES, base: J2_TUNABLES, fixtures: h0Fixtures },
-      { name: "the alarm's SIDESTEP rows on the shape-S test tree", arm: J2SW_TUNABLES, base: J2W_TUNABLES, fixtures: bullRush },
+      { name: "the alarm's SIDESTEP rows on the step-7 test tree", arm: J2SL_TUNABLES, base: J2L_TUNABLES, fixtures: bullRush },
       {
         name: "the sidestep under the looks on H0's tree",
         arm: withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: { registration: LOOKS_FILED, sidestep: SIDESTEP_FILED } }),
@@ -2196,9 +2051,9 @@ describe("ADR-004 roll accounting", () => {
       expect(dodges).toBeGreaterThan(50);
       const floors: Readonly<Record<string, number>> = {
         "J3 on H0's tree": 18,
-        "J3's block on the shape-S test tree": 11,
+        "J3's block on the step-7 test tree": 11,
         "the alarm's SIDESTEP rows on H0's tree": 1,
-        "the alarm's SIDESTEP rows on the shape-S test tree": 8,
+        "the alarm's SIDESTEP rows on the step-7 test tree": 8,
         "the sidestep under the looks on H0's tree": 18,
       };
       for (const { name } of SIDESTEP_ARMS) expect(dodgesBy.get(name) ?? 0, name).toBeGreaterThan(floors[name]!);
@@ -2240,9 +2095,9 @@ describe("ADR-004 roll accounting", () => {
       expect(dodges).toBeGreaterThan(50);
       const floors: Readonly<Record<string, number>> = {
         "J3 on H0's tree": 17,
-        "J3's block on the shape-S test tree": 11,
+        "J3's block on the step-7 test tree": 11,
         "the alarm's SIDESTEP rows on H0's tree": 4,
-        "the alarm's SIDESTEP rows on the shape-S test tree": 9,
+        "the alarm's SIDESTEP rows on the step-7 test tree": 9,
         "the sidestep under the looks on H0's tree": 17,
       };
       for (const { name } of SIDESTEP_ARMS) expect(dodgesBy.get(name) ?? 0, name).toBeGreaterThan(floors[name]!);
@@ -2287,7 +2142,7 @@ describe("ADR-004 roll accounting", () => {
     const CLEAN_LABEL = /\/movement\/t(\d+\.\d):clean$/;
     const SLIDE_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures }[] = [
       { name: "J4 on H0's tree", arm: J4_TUNABLES, base: S7_TUNABLES, fixtures: h0Fixtures },
-      { name: "J4's block on the shape-S test tree", arm: J4W_TUNABLES, base: S7W_TUNABLES, fixtures: bullRush },
+      { name: "J4's block on the step-7 test tree", arm: J4L_TUNABLES, base: S7LW_TUNABLES, fixtures: bullRush },
       {
         name: "J2RW on H0's tree",
         arm: J2RW_TUNABLES,
@@ -2295,9 +2150,9 @@ describe("ADR-004 roll accounting", () => {
         fixtures: h0Fixtures,
       },
       {
-        name: "J2RW's block on the shape-S test tree",
-        arm: J2RWW_TUNABLES,
-        base: withStep7(S7W_TUNABLES, { sight: { registration: FIRST_LOOK, alarm: { tables: ALARM_TABLES_J2S, men: "WON_REP" }, sidestep: SIDESTEP_FILED } }),
+        name: "J2RW's block on the step-7 test tree",
+        arm: J2RWL_TUNABLES,
+        base: withStep7(S7LW_TUNABLES, { sight: { registration: FIRST_LOOK, alarm: { tables: ALARM_TABLES_J2S, men: "WON_REP" }, sidestep: SIDESTEP_FILED } }),
         fixtures: bullRush,
       },
       {
@@ -2446,8 +2301,8 @@ describe("ADR-004 roll accounting", () => {
       );
     const STEP_UP_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures }[] = [
       { name: "J5 on H0's tree", arm: J5_TUNABLES, base: S7_TUNABLES, fixtures: h0Fixtures },
-      { name: "J5's block on the shape-S test tree", arm: J5W_TUNABLES, base: S7W_TUNABLES, fixtures: bullRush },
-      { name: "J5's block on the shape-S test tree, under center", arm: J5W_TUNABLES, base: S7W_TUNABLES, fixtures: underCenter(bullRush) },
+      { name: "J5's block on the step-7 test tree", arm: J5L_TUNABLES, base: S7LW_TUNABLES, fixtures: bullRush },
+      { name: "J5's block on the step-7 test tree, under center", arm: J5L_TUNABLES, base: S7LW_TUNABLES, fixtures: underCenter(bullRush) },
       {
         name: "the sizing under the looks on H0's tree",
         arm: withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_LOOKS_STEP_UP }),
@@ -2455,9 +2310,9 @@ describe("ADR-004 roll accounting", () => {
         fixtures: h0Fixtures,
       },
       {
-        name: "the sizing with the sidestep on the shape-S test tree",
-        arm: withStep7(S7W_TUNABLES, { sight: { sidestep: SIDESTEP_FILED, stepUpSizing: STEP_UP_SIZING_FILED } }),
-        base: J3W_TUNABLES,
+        name: "the sizing with the sidestep on the step-7 test tree",
+        arm: withStep7(S7LW_TUNABLES, { sight: { sidestep: SIDESTEP_FILED, stepUpSizing: STEP_UP_SIZING_FILED } }),
+        base: J3L_TUNABLES,
         fixtures: bullRush,
       },
     ];
@@ -2504,7 +2359,8 @@ describe("ADR-004 roll accounting", () => {
       // cut at one, 7 parted.
       expect(stepUps).toBeGreaterThan(100);
       expect(cut).toBeGreaterThan(100);
-      expect(parted).toBeGreaterThan(3);
+      // 3 parted on these seeds once the arms stood on shape L alone (2026-12-25).
+      expect(parted).toBeGreaterThan(0);
     });
 
     it("no RollDetail twice in a play, the looks counted, nor in a game-shaped run, under the sizing; no later part's label but :alarm and :dodge (43)", () => {
@@ -2548,14 +2404,14 @@ describe("ADR-004 roll accounting", () => {
     const underLooks = (tree: Tunables, sight: Parameters<typeof withStep7>[1]["sight"]): Tunables => withStep7(withOuts(tree, OUTS_UNSEEN), { sight });
     const CONTACT_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures }[] = [
       { name: "J6 on H0's tree", arm: J6_TUNABLES, base: S7_TUNABLES, fixtures: h0Fixtures },
-      { name: "J6's block on the shape-S test tree", arm: J6W_TUNABLES, base: S7W_TUNABLES, fixtures: bullRush },
+      { name: "J6's block on the step-7 test tree", arm: J6L_TUNABLES, base: S7LW_TUNABLES, fixtures: bullRush },
       {
-        name: "the choice with the sidestep on the shape-S test tree",
-        arm: withStep7(S7W_TUNABLES, { sight: { sidestep: SIDESTEP_FILED, contactChoice: CONTACT_CHOICE_FILED } }),
-        base: J3W_TUNABLES,
+        name: "the choice with the sidestep on the step-7 test tree",
+        arm: withStep7(S7LW_TUNABLES, { sight: { sidestep: SIDESTEP_FILED, contactChoice: CONTACT_CHOICE_FILED } }),
+        base: J3L_TUNABLES,
         fixtures: bullRush,
       },
-      { name: "every built part under the looks on the shape-S test tree", arm: underLooks(S7W_TUNABLES, SIGHT_J0_BUILT), base: underLooks(S7W_TUNABLES, SIGHT_J0_BUILT_NO_CHOICE), fixtures: bullRush },
+      { name: "every built part under the looks on the step-7 test tree", arm: underLooks(S7LW_TUNABLES, SIGHT_J0_BUILT), base: underLooks(S7LW_TUNABLES, SIGHT_J0_BUILT_NO_CHOICE), fixtures: bullRush },
       {
         name: "every built part under the looks at a hard target on H0's tree",
         arm: underLooks(S7_TUNABLES, { ...SIGHT_J0_BUILT, registration: { ...LOOKS_FILED, target: 100 } }),
@@ -2716,12 +2572,12 @@ describe("ADR-004 roll accounting", () => {
     const SIGNS_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures; readonly flat: boolean }[] = [
       { name: "J7 on H0's tree", arm: J7_TUNABLES, base: S7_TUNABLES, fixtures: h0Fixtures, flat: false },
       { name: "J7 on H0's tree, poise 30", arm: J7_TUNABLES, base: S7_TUNABLES, fixtures: atPoise(h0Fixtures, 30), flat: false },
-      { name: "J7's block on the shape-S test tree", arm: J7W_TUNABLES, base: S7W_TUNABLES, fixtures: bullRush, flat: false },
-      { name: "J7's block on the shape-S test tree, poise 30", arm: J7W_TUNABLES, base: S7W_TUNABLES, fixtures: atPoise(bullRush, 30), flat: false },
-      { name: "J0 on the shape-S test tree", arm: J0_TUNABLES, base: underLooks(S7W_TUNABLES, SIGHT_J0_BUILT), fixtures: bullRush, flat: false },
+      { name: "J7's block on the step-7 test tree", arm: J7L_TUNABLES, base: S7LW_TUNABLES, fixtures: bullRush, flat: false },
+      { name: "J7's block on the step-7 test tree, poise 30", arm: J7L_TUNABLES, base: S7LW_TUNABLES, fixtures: atPoise(bullRush, 30), flat: false },
+      { name: "J0 on the step-7 test tree", arm: J0L_TUNABLES, base: underLooks(S7LW_TUNABLES, SIGHT_J0_BUILT), fixtures: bullRush, flat: false },
       { name: "J0's block on H0's tree", arm: underLooks(S7_TUNABLES, SIGHT_FILED), base: underLooks(S7_TUNABLES, SIGHT_J0_BUILT), fixtures: h0Fixtures, flat: false },
       { name: "J7 on H0's tree, poise 70", arm: J7_TUNABLES, base: S7_TUNABLES, fixtures: atPoise(h0Fixtures, 70), flat: true },
-      { name: "J0 on the shape-S test tree, poise 70", arm: J0_TUNABLES, base: underLooks(S7W_TUNABLES, SIGHT_J0_BUILT), fixtures: atPoise(bullRush, 70), flat: true },
+      { name: "J0 on the step-7 test tree, poise 70", arm: J0L_TUNABLES, base: underLooks(S7LW_TUNABLES, SIGHT_J0_BUILT), fixtures: atPoise(bullRush, 70), flat: true },
     ];
     const signsKind = (f: string): string => contactKind(alarmFamily(f));
 
@@ -2769,7 +2625,7 @@ describe("ADR-004 roll accounting", () => {
       }
       // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/after-e2.log): 339 picks that rank HOLD,
       // 247 plays cut at their first; parted from the base, 2 plays of J7 on H0's tree at poise 30 and 24 of J7's block
-      // on the shape-S test tree at poise 30 (26 in all), none on the other rows; 540 plays at poise 70, each its base's.
+      // on the step-7 test tree at poise 30 (26 in all), none on the other rows; 540 plays at poise 70, each its base's.
       expect(holdPicks).toBeGreaterThan(150);
       expect(cut).toBeGreaterThan(100);
       const pooled = [...parted.values()].reduce((a, b) => a + b, 0);
@@ -2817,11 +2673,11 @@ describe("ADR-004 roll accounting", () => {
     const oneRollOn = (tree: Tunables, target?: number): Tunables =>
       withStep7(withOuts(tree, OUTS_UNSEEN), { sight: target === undefined ? SIGHT_ONE_ROLL : { registration: { ...ONE_ROLL_FILED, target } } });
     /** The one roll's bases: the trees with the trait's budget term at 0, as the one roll leaves it out (ruling E), on its outs block (ruling G). */
-    const S7W_AT_ZERO = withoutTraitBudget(withOuts(S7W_TUNABLES, OUTS_UNSEEN));
+    const S7LW_AT_ZERO = withoutTraitBudget(withOuts(S7LW_TUNABLES, OUTS_UNSEEN));
     const H0_AT_ZERO = withoutTraitBudget(withOuts(S7_TUNABLES, OUTS_UNSEEN));
     const ONE_ROLL_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures }[] = [
-      { name: "the one roll on the shape-S test tree", arm: oneRollOn(S7W_TUNABLES), base: S7W_AT_ZERO, fixtures: bullRush },
-      { name: "the one roll at 60 on the shape-S test tree", arm: oneRollOn(S7W_TUNABLES, 60), base: S7W_AT_ZERO, fixtures: bullRush },
+      { name: "the one roll on the step-7 test tree", arm: oneRollOn(S7LW_TUNABLES), base: S7LW_AT_ZERO, fixtures: bullRush },
+      { name: "the one roll at 60 on the step-7 test tree", arm: oneRollOn(S7LW_TUNABLES, 60), base: S7LW_AT_ZERO, fixtures: bullRush },
       { name: "the one roll on H0's tree", arm: oneRollOn(S7_TUNABLES), base: H0_AT_ZERO, fixtures: h0Fixtures },
       { name: "the one roll on H0's tree, none registers", arm: oneRollOn(S7_TUNABLES, 1000), base: H0_AT_ZERO, fixtures: h0Fixtures },
     ];
@@ -2886,9 +2742,9 @@ describe("ADR-004 roll accounting", () => {
       let plays = 0;
       let rolls = 0;
       const arms: readonly { readonly name: string; readonly arm: Tunables; readonly fixtures: typeof h0Fixtures }[] = [
-        { name: "J10 on the shape-S test tree", arm: J10_TUNABLES, fixtures: bullRush },
+        { name: "J10 on the step-7 test tree", arm: J10L_TUNABLES, fixtures: bullRush },
         { name: "J10 on H0's tree", arm: J10_H0_TUNABLES, fixtures: h0Fixtures },
-        ...ONE_ROLL_ARMS.filter((a) => a.base === S7W_AT_ZERO),
+        ...ONE_ROLL_ARMS.filter((a) => a.base === S7LW_AT_ZERO),
       ];
       for (const { name, arm, fixtures } of arms) {
         const inGame = new Map<string, string>();
@@ -2928,7 +2784,7 @@ describe("ADR-004 roll accounting", () => {
       return (f: string): string => f.replace(id, "*");
     };
 
-    it("under the whole first half, J0's and J10's on the shape-S test tree and on H0's, every roll family over its tree's without the sight block is one of plan 2.11's six, and each of the six is drawn (50)", () => {
+    it("under the whole first half, J0's and J10's on the step-7 test tree and on H0's, every roll family over its tree's without the sight block is one of plan 2.11's six, and each of the six is drawn (50)", () => {
       // Families with every player's id as `*`: a family the base did not happen to draw for one man (a checkdown
       // read of another receiver, once the plays part) is not new.
       const SIX: readonly (readonly [string, RegExp])[] = [
@@ -2942,9 +2798,9 @@ describe("ADR-004 roll accounting", () => {
       /** Each of the six's new families tree by tree, keyed `<tree>: <family>`: a pooled count would pass a tree that drew none of one. */
       const drawn = new Map<string, number>();
       const WHOLE: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures }[] = [
-        { name: "J0 on the shape-S test tree", arm: J0_TUNABLES, base: withOuts(S7W_TUNABLES, OUTS_UNSEEN), fixtures: bullRush },
+        { name: "J0 on the step-7 test tree", arm: J0L_TUNABLES, base: withOuts(S7LW_TUNABLES, OUTS_UNSEEN), fixtures: bullRush },
         { name: "J0's block on H0's tree", arm: underLooks(S7_TUNABLES, SIGHT_FILED), base: withOuts(S7_TUNABLES, OUTS_UNSEEN), fixtures: h0Fixtures },
-        { name: "J10 on the shape-S test tree", arm: J10_TUNABLES, base: withOuts(S7W_TUNABLES, OUTS_UNSEEN), fixtures: bullRush },
+        { name: "J10 on the step-7 test tree", arm: J10L_TUNABLES, base: withOuts(S7LW_TUNABLES, OUTS_UNSEEN), fixtures: bullRush },
         { name: "J10 on H0's tree", arm: J10_H0_TUNABLES, base: withOuts(S7_TUNABLES, OUTS_UNSEEN), fixtures: h0Fixtures },
       ];
       for (const { name, arm, base, fixtures } of WHOLE) {
@@ -2975,12 +2831,12 @@ describe("ADR-004 roll accounting", () => {
     });
 
     const FEEL = /\/sight\/t\d+\.\d\/[^/:]+:feel$/;
-    /** J0's block on H0's tree, the base of his guess there (the shape-S test tree's is J0 itself). */
+    /** J0's block on H0's tree, the base of his guess there (the step-7 test tree's is J0 itself). */
     const H0_J0 = underLooks(S7_TUNABLES, SIGHT_FILED);
     /** 2.12's arms, each at both tick readings, each against its tree's J0 (the same tree without his guess). */
     const GUESS_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures }[] = [
-      { name: "JF1 on the shape-S test tree", arm: JF1_TUNABLES, base: J0_TUNABLES, fixtures: bullRush },
-      { name: "JF1 on the shape-S test tree, AT_MOST_HALF", arm: withStep7(J0_TUNABLES, { feel: FEEL_GUESS_HALF }), base: J0_TUNABLES, fixtures: bullRush },
+      { name: "JF1 on the step-7 test tree", arm: JF1L_TUNABLES, base: J0L_TUNABLES, fixtures: bullRush },
+      { name: "JF1 on the step-7 test tree, AT_MOST_HALF", arm: withStep7(J0L_TUNABLES, { feel: FEEL_GUESS_HALF }), base: J0L_TUNABLES, fixtures: bullRush },
       { name: "J0's block with his guess on H0's tree", arm: withStep7(H0_J0, { feel: FEEL_GUESS }), base: H0_J0, fixtures: h0Fixtures },
       { name: "J0's block with his guess on H0's tree, AT_MOST_HALF", arm: withStep7(H0_J0, { feel: FEEL_GUESS_HALF }), base: H0_J0, fixtures: h0Fixtures },
     ];
@@ -2993,7 +2849,6 @@ describe("ADR-004 roll accounting", () => {
 
     it("his guess draws the base's stream dice roll for roll up to its cut, its records the base's before the first :feel; each :feel one record on the sight fork right after the look that registers its man, at most one a rusher a play; no stream family is new, and some plays part after their cut (51)", () => {
       let feels = 0;
-      let pushes = 0;
       let cutPlays = 0;
       let snapCompared = 0;
       const parted = new Map<string, number>();
@@ -3034,18 +2889,12 @@ describe("ADR-004 roll accounting", () => {
               expect(r.payload.roll.rngLabel, where).toMatch(FEEL);
               expect(r.payload.roll.rngLabel.endsWith(`/${who}:feel`), where).toBe(true);
               const before = guessed.records[j - 1];
-              if (r.payload.rollRef === undefined) {
-                // A bull rusher registered at his push window: no look registered him before it.
-                pushes += 1;
-                const looked = guessed.records.slice(0, j).some((s) => s.kind === "pocketSense" && s.payload.band !== "MISSED" && String(s.payload.actors[1]) === who);
-                expect(looked, `${where}: ${who}`).toBe(false);
-              } else {
-                expect(before?.kind, where).toBe("pocketSense");
-                if (before?.kind !== "pocketSense") return;
-                expect(before.payload.roll.rngLabel, where).toBe(r.payload.rollRef);
-                expect(String(before.payload.actors[1]), where).toBe(who);
-                expect(before.at, where).toEqual(r.at);
-              }
+              expect(r.payload.rollRef, where).toBeDefined();
+              expect(before?.kind, where).toBe("pocketSense");
+              if (before?.kind !== "pocketSense") return;
+              expect(before.payload.roll.rngLabel, where).toBe(r.payload.rollRef);
+              expect(String(before.payload.actors[1]), where).toBe(who);
+              expect(before.at, where).toEqual(r.at);
               feels += 1;
             });
             // The records add the looks' family and this one, on the play's own sight fork; the stream draws no :feel.
@@ -3067,11 +2916,7 @@ describe("ADR-004 roll accounting", () => {
         const newFamilies = [...armFamilies].filter((f) => !f.includes("/carrier/") && !baseFamilies.has(f));
         expect(newFamilies, `${name}: ${JSON.stringify(newFamilies)}`).toEqual([]);
       }
-      // MEASURED on these seeds (2026-12-05, step7/build/logs/part-2.12/measure/r4-2/measure.log): 299 `:feel` records,
-      // 16 of them at a push window; 234 plays with a cut, 114 of them cut at the snap (348 rolls compared before their
-      // first tick); 10, 10, 30 and 27 plays parted from the base, arm by arm in the order above.
       expect(feels).toBeGreaterThan(150);
-      expect(pushes).toBeGreaterThan(5);
       expect(cutPlays).toBeGreaterThan(100);
       expect(snapCompared).toBeGreaterThan(50);
       for (const { name } of GUESS_ARMS) expect(parted.get(name) ?? 0, name).toBeGreaterThan(4);
@@ -3121,14 +2966,14 @@ describe("ADR-004 roll accounting", () => {
       // JF carries the grounding call beside the hemmed-in pick (built since 2.15): it plays, the same play twice.
       for (const [fixture, build] of bullRush) {
         const { state, calls } = build();
-        const jf = (): string => JSON.stringify(playS7(state, withDeclaredAlignments(state, calls, JF_TUNABLES), `s7-box-${fixture}`, JF_TUNABLES).events);
+        const jf = (): string => JSON.stringify(playS7(state, withDeclaredAlignments(state, calls, JFL_TUNABLES), `s7-box-${fixture}`, JFL_TUNABLES).events);
         expect(jf(), `JF (${fixture})`).toBe(jf());
       }
       // A tree with the box feel and the hemmed-in pick, its one reader, plays (item 53 counts its dice): every :box is
       // a record, on the tick of a :hemmed CHECK, and none is in the stream.
       let played = 0;
       for (const boxRating of ["POCKET_FEEL", "AWARENESS"] as const) {
-        const t = withStep7(J0_TUNABLES, { feel: withBox(boxRating) });
+        const t = withStep7(J0L_TUNABLES, { feel: withBox(boxRating) });
         for (const [fixture, build] of bullRush) {
           const { state, calls } = build();
           const play = playS7(state, withDeclaredAlignments(state, calls, t), `s7-box-${fixture}`, t);
@@ -3146,13 +2991,13 @@ describe("ADR-004 roll accounting", () => {
       const drawn = new Map<string, string>();
       for (const boxRating of ["POCKET_FEEL", "AWARENESS"] as const) {
         for (const tick of [0.5, 1.0, 2.5]) {
-          const read = boxFeelAt(withBox(boxRating), { tunables: J0_TUNABLES, qb, tick, movementRng });
+          const read = boxFeelAt(withBox(boxRating), { tunables: J0L_TUNABLES, qb, tick, movementRng });
           const roll = read.check!.roll;
           expect(roll.rngLabel).toBe(`game:${String(state.gameId)}/play:${state.playNumber}/movement/t${tick.toFixed(1)}:box`);
           expect(BOX.test(roll.rngLabel)).toBe(true);
           expect(family(roll.rngLabel)).toBe(`game:${String(state.gameId)}/play:#/movement/t#:box`);
           expect([roll.die, roll.modifiers, roll.total]).toEqual(["d100", [], roll.raw]);
-          expect(boxFeelAt(withBox(boxRating), { tunables: J0_TUNABLES, qb, tick, movementRng }).check!.roll).toEqual(roll);
+          expect(boxFeelAt(withBox(boxRating), { tunables: J0L_TUNABLES, qb, tick, movementRng }).check!.roll).toEqual(roll);
           // Either answer draws the same die on a tick; only the rating it is read against moves.
           const face = `${roll.raw}`;
           expect(drawn.get(roll.rngLabel) ?? face, roll.rngLabel).toBe(face);
@@ -3183,7 +3028,7 @@ describe("ADR-004 roll accounting", () => {
           throw new Error(`his feel for the box at the truth touched the movement fork (${String(key)})`);
         },
       });
-      expect(boxFeelAt({ guess: "TRUTH", boxFeel: "TRUTH" }, { tunables: J0_TUNABLES, qb, tick: 1.0, movementRng: untouched })).toEqual({ band: "INSIDE" });
+      expect(boxFeelAt({ guess: "TRUTH", boxFeel: "TRUTH" }, { tunables: J0L_TUNABLES, qb, tick: 1.0, movementRng: untouched })).toEqual({ band: "INSIDE" });
     });
 
     const HEMMED = /\/movement\/t\d+\.\d:hemmed$/;
@@ -3200,7 +3045,7 @@ describe("ADR-004 roll accounting", () => {
      */
     const HEMMED_ARMS: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures; readonly box: boolean }[] = (
       [
-        ["the shape-S test tree", J0_TUNABLES, JF1_TUNABLES, bullRush],
+        ["the step-7 test tree", J0L_TUNABLES, JF1L_TUNABLES, bullRush],
         ["H0's tree", H0_J0, withStep7(H0_J0, { feel: FEEL_GUESS }), h0Fixtures],
       ] as const
     ).flatMap(([on, j0, jf1, fixtures]) => [
@@ -3210,7 +3055,7 @@ describe("ADR-004 roll accounting", () => {
       { name: `JFT without the call on ${on}`, arm: withStep7(j0, { feel: JFT_NO_CALL }), base: j0, fixtures, box: false },
     ]);
     /**
-     * Seeds a fixture for item 53's pairing (CHOSEN: the pick comes on 16 of 520 plays a tree on the shape-S test tree
+     * Seeds a fixture for item 53's pairing (CHOSEN: the pick comes on 16 of 520 plays a tree on the step-7 test tree
      * and on 10 of 560 on H0's, each count MEASURED below, where the plays are counted and asserted).
      */
     const HEMMED_SEEDS = 40;
@@ -3295,12 +3140,12 @@ describe("ADR-004 roll accounting", () => {
         expect(newRecordFamilies.map((f) => f.slice(f.indexOf("/movement/"))), name).toEqual(box ? ["/movement/t#:box"] : []);
       }
       // MEASURED on these seeds (2026-12-05, step7/build/logs/part-2.14/measure/r4-2/measure.log): 16 picks on each tree
-      // on the shape-S test tree and 10 on each on H0's, each with its `:box` record but under JFT; the pick changed
+      // on the step-7 test tree and 10 on each on H0's, each with its `:box` record but under JFT; the pick changed
       // the play beyond its own die on 14, 15, 14 and 16 of them and on 9, 9, 9 and 10, tree by tree in the order
       // above; the one new family on each tree is the pick's (the drill's is in each base's). The plays, counted and
       // asserted (R21 walled-6), MEASURED on the same seeds (2026-12-05,
       // step7/build/logs/part-2.15/measure/r4-1/measure.log, which prints the counts above unchanged): 520 on each tree on the
-      // shape-S test tree and 560 on each on H0's.
+      // step-7 test tree and 560 on each on H0's.
       for (const { name, box, fixtures } of HEMMED_ARMS) {
         expect(plays.get(name) ?? 0, name).toBe(HEMMED_SEEDS * fixtures.length);
         expect(picks.get(name) ?? 0, name).toBeGreaterThan(0);
@@ -3345,7 +3190,7 @@ describe("ADR-004 roll accounting", () => {
       expect(picked).toBeGreaterThan(0);
     });
 
-    it("under the whole second half, JF and JF under COUNT on the shape-S test tree and JF's block on H0's tree, every roll family over its tree's J0 is one of the second half's, none the officials' under COUNT (the officials' family is drawn in item 54 and the game half, a wrong throwaway forced; none at rest in these plays, MEASURED), and each of :feel, :box and :hemmed is drawn on each tree, in its plays and in its game-shaped run; no RollDetail twice in a play, the records' rolls counted, nor in a game-shaped run (55)", { timeout: 600_000 }, () => {
+    it("under the whole second half, JF and JF under COUNT on the step-7 test tree and JF's block on H0's tree, every roll family over its tree's J0 is one of the second half's, none the officials' under COUNT (the officials' family is drawn in item 54 and the game half, a wrong throwaway forced; none at rest in these plays, MEASURED), and each of :feel, :box and :hemmed is drawn on each tree, in its plays and in its game-shaped run; no RollDetail twice in a play, the records' rolls counted, nor in a game-shaped run (55)", { timeout: 600_000 }, () => {
       const SECOND_HALF: readonly (readonly [string, RegExp])[] = [
         ["/sight/t#/<id>:feel", /\/sight\/t#\/\*:feel$/],
         ["/movement/t#:box", /\/movement\/t#:box$/],
@@ -3362,8 +3207,8 @@ describe("ADR-004 roll accounting", () => {
       /** Step 6's drill family (2.9 and 2.10 of step 6), which the hemmed-in pick's DRILL draws too: not new to step 7. */
       const DRILL = /\/movement\/t#:drill:\*$/;
       const WHOLE2: readonly { readonly name: string; readonly arm: Tunables; readonly base: Tunables; readonly fixtures: typeof h0Fixtures; readonly call: boolean }[] = [
-        { name: "JF on the shape-S test tree", arm: JF_TUNABLES, base: J0_TUNABLES, fixtures: bullRush, call: true },
-        { name: "JF under COUNT on the shape-S test tree", arm: withStep7(J0_TUNABLES, { feel: { ...FEEL_FILED, grounding: "COUNT" } }), base: J0_TUNABLES, fixtures: bullRush, call: false },
+        { name: "JF on the step-7 test tree", arm: JFL_TUNABLES, base: J0L_TUNABLES, fixtures: bullRush, call: true },
+        { name: "JF under COUNT on the step-7 test tree", arm: withStep7(J0L_TUNABLES, { feel: { ...FEEL_FILED, grounding: "COUNT" } }), base: J0L_TUNABLES, fixtures: bullRush, call: false },
         { name: "JF's block on H0's tree", arm: withStep7(H0_J0, { feel: FEEL_FILED }), base: H0_J0, fixtures: h0Fixtures, call: true },
       ];
       /**

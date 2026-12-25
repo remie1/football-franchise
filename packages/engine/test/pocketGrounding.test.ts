@@ -15,7 +15,7 @@
  *     PENALTY_OPTION and the PENALTY, all after the pick's CHECK and before PLAY_RESULT, each naming that CHECK; the
  *     FOUL on the pick's tick at the spot handed to the rulebook; a call on a play snapped at his own 5 with a 7-yard
  *     drop is a safety; no FOUL and no other event of the call under COUNT, whose stream is CALL's with the call's
- *     events taken out, on the shape-S test tree and on H0's, nor any FOUL at the truth (JFT); determinism.
+ *     events taken out, on the step-7 test tree and on H0's, nor any FOUL at the truth (JFT); determinism.
  *  4. The game loop's reading of a play (`groundingAfterPlay`) and its refusals of a stream that is not the
  *     rulebook's.
  *  5. Games through the play seam (P23 granted): the officials' context on every snap under CALL only (none under
@@ -174,8 +174,8 @@ import {
   FEEL_FILED,
   GRANTED_S7,
   HEMMED_FILED,
-  J0_TUNABLES,
-  JF_TUNABLES,
+  J0L_TUNABLES,
+  JFL_TUNABLES,
   OUTS_UNSEEN,
   S7_TUNABLES,
   SIGHT_FILED,
@@ -199,9 +199,9 @@ afterEach(() => {
 });
 
 /** JF's block under COUNT: the would-be grounding counted from the stream, nothing called. */
-const JF_COUNT = withStep7(J0_TUNABLES, { feel: { ...FEEL_FILED, grounding: "COUNT" } });
+const JF_COUNT = withStep7(J0L_TUNABLES, { feel: { ...FEEL_FILED, grounding: "COUNT" } });
 /** JFT's block (the guess and his feel for the box at the truth, the hemmed-in pick) under CALL. */
-const JFT_CALL = withStep7(J0_TUNABLES, { feel: { guess: "TRUTH", boxFeel: "TRUTH", hemmed: HEMMED_FILED, grounding: "CALL" } });
+const JFT_CALL = withStep7(J0L_TUNABLES, { feel: { guess: "TRUTH", boxFeel: "TRUTH", hemmed: HEMMED_FILED, grounding: "CALL" } });
 /** Seeds a fixture (test values): enough plays that the hemmed-in pick comes on some of them. */
 const SEEDS = 120;
 /** H0's tree (the sight block on the step-7 test tree with the outs unseen) with JF's block, under CALL and under COUNT. */
@@ -415,7 +415,7 @@ describe("ADR-089 step 7, 2.15: the call in play (engine-internal seam, P23 gran
     let flagged = 0;
     for (const [fixture, build] of PASS_FIXTURES) {
       for (let i = 0; i < SEEDS; i++) {
-        const p = play(JF_TUNABLES, fixture, build, i);
+        const p = play(JFL_TUNABLES, fixture, build, i);
         const events = p.result.events;
         const pick = pickAt(events);
         const foulAt = typeAt(events, "FOUL");
@@ -453,7 +453,7 @@ describe("ADR-089 step 7, 2.15: the call in play (engine-internal seam, P23 gran
           expect(penalty.payload).toMatchObject({ kind: "INTENTIONAL_GROUNDING", player: p.state.quarterback, team: p.state.offenseTeam, rollRef, outcome: "ENFORCED" });
           expect(resultAt).toBe(foulAt + 4);
           // The rulebook's own reading of the stream, which refuses a choice or an enforcement that is not its own.
-          const after = groundingAfterPlay({ events, tunables: JF_TUNABLES, period: 1, snapSeconds: p.state.clockSeconds, secondsLeft: Math.max(0, p.state.clockSeconds - playResultRunoff(events)), snapSpot: p.state.ballOn, down: p.state.down, distance: p.state.distance, scoreDifference: 0 });
+          const after = groundingAfterPlay({ events, tunables: JFL_TUNABLES, period: 1, snapSeconds: p.state.clockSeconds, secondsLeft: Math.max(0, p.state.clockSeconds - playResultRunoff(events)), snapSpot: p.state.ballOn, down: p.state.down, distance: p.state.distance, scoreDifference: 0 });
           const enforcement = penalty.payload["enforcement"] as { readonly safety: boolean; readonly yards: number };
           expect(after).toEqual({ safety: enforcement.safety, runoff: 0, clockStopped: true });
           const next = p.result.newState;
@@ -474,11 +474,11 @@ describe("ADR-089 step 7, 2.15: the call in play (engine-internal seam, P23 gran
     let throwaways = 0;
     let wrong = 0;
     let floored = 0;
-    const dropFloor = JF_TUNABLES.pocket.cleanPocket?.dropFloor;
+    const dropFloor = JFL_TUNABLES.pocket.cleanPocket?.dropFloor;
     for (const [fixture, build] of PASS_FIXTURES) {
       for (let i = 0; i < SEEDS; i++) {
         const where = `${fixture} ${i}`;
-        const p = play(JF_TUNABLES, fixture, build, i);
+        const p = play(JFL_TUNABLES, fixture, build, i);
         if (pickAt(p.result.events) < 0) continue;
         expect(p.legal, where).toHaveLength(1);
         const rule = p.legal[0]!;
@@ -500,13 +500,13 @@ describe("ADR-089 step 7, 2.15: the call in play (engine-internal seam, P23 gran
     G.only = "LANE";
     G.noRoute = true;
     for (const [fixture, build] of PASS_FIXTURES) {
-      for (let i = 0; i < SEEDS; i++) expect(fouls(play(JF_TUNABLES, fixture, build, i).result.events), `${fixture} ${i}`).toHaveLength(0);
+      for (let i = 0; i < SEEDS; i++) expect(fouls(play(JFL_TUNABLES, fixture, build, i).result.events), `${fixture} ${i}`).toHaveLength(0);
     }
     G.only = undefined;
     G.noRoute = false;
     for (const [fixture, build] of PASS_FIXTURES) {
       for (let i = 0; i < SEEDS; i++) {
-        const events = play(JF_TUNABLES, fixture, build, i).result.events;
+        const events = play(JFL_TUNABLES, fixture, build, i).result.events;
         for (const foul of fouls(events)) {
           const pick = pickAt(events);
           expect(pick, `${fixture} ${i}`).toBeGreaterThanOrEqual(0);
@@ -522,17 +522,17 @@ describe("ADR-089 step 7, 2.15: the call in play (engine-internal seam, P23 gran
     let compared = 0;
     for (const [fixture, build] of PASS_FIXTURES) {
       for (let i = 0; i < SEEDS; i++) {
-        const call = play(JF_TUNABLES, fixture, build, i);
+        const call = play(JFL_TUNABLES, fixture, build, i);
         const count = play(JF_COUNT, fixture, build, i);
         expect(fouls(count.result.events), `${fixture} ${i}`).toHaveLength(0);
         // strip drops the call's events from both sides, so COUNT is held to have none of its own.
         expect(count.result.events.some(isCall), `${fixture} ${i}`).toBe(false);
         expect(strip(count.result.events), `${fixture} ${i}`).toEqual(strip(call.result.events));
         if (fouls(call.result.events).length > 0) compared += 1;
-        if (i < 10) expect(JSON.stringify(play(JF_TUNABLES, fixture, build, i).result), `${fixture} ${i}`).toBe(JSON.stringify(call.result));
+        if (i < 10) expect(JSON.stringify(play(JFL_TUNABLES, fixture, build, i).result), `${fixture} ${i}`).toBe(JSON.stringify(call.result));
       }
     }
-    console.log(`2.15 COUNT pairing on the shape-S test tree: ${compared} pairs with a call`);
+    console.log(`2.15 COUNT pairing on the step-7 test tree: ${compared} pairs with a call`);
     // MEASURED on these seeds (2026-12-06, step7/build/logs/engine-docs/commitB/measure/r4-2-pairing/measure.log:9): 33.
     expect(compared).toBeGreaterThan(0);
     G.only = undefined;
@@ -574,7 +574,7 @@ describe("ADR-089 step 7, 2.15: the call in play (engine-internal seam, P23 gran
     for (const [fixture, build] of PASS_FIXTURES) {
       for (let i = 0; i < SEEDS; i++) {
         const where = `${fixture} ${i}`;
-        const p = play(JF_TUNABLES, fixture, build, i, atTheFive);
+        const p = play(JFL_TUNABLES, fixture, build, i, atTheFive);
         const events = p.result.events;
         const foul = fouls(events)[0];
         if (foul === undefined) continue;
@@ -585,7 +585,7 @@ describe("ADR-089 step 7, 2.15: the call in play (engine-internal seam, P23 gran
         expect(penalty.payload, where).toMatchObject({ outcome: "ENFORCED", enforcement: { safety: true } });
         const after = groundingAfterPlay({
           events,
-          tunables: JF_TUNABLES,
+          tunables: JFL_TUNABLES,
           period: 1,
           snapSeconds: p.state.clockSeconds,
           secondsLeft: Math.max(0, p.state.clockSeconds - playResultRunoff(events)),
@@ -606,7 +606,7 @@ describe("ADR-089 step 7, 2.15: the call in play (engine-internal seam, P23 gran
   it("callGrounding reads the two-minute warning at the snap (R23 clock-2): in the fourth period with the offense ahead, a flagged down snapped two seconds before 2:00 that ends after it is offered no runoff (ACCEPT); the same down snapped at 2:00 is offered the runoff, and the defense, trailing, declines it (ACCEPT_NO_RUNOFF)", { timeout: 300_000 }, () => {
     G.only = "THROWAWAY";
     G.noRoute = true;
-    const two = JF_TUNABLES.game.twoMinuteSeconds;
+    const two = JFL_TUNABLES.game.twoMinuteSeconds;
     // The officials' context a game would hand the play (period 4, the offense up 7, and the 2 seconds before 2:00 of
     // `late(two + 2)` below, test values), the clock at `seconds`.
     const late =
@@ -621,14 +621,14 @@ describe("ADR-089 step 7, 2.15: the call in play (engine-internal seam, P23 gran
     for (const [fixture, build] of PASS_FIXTURES) {
       for (let i = 0; i < SEEDS; i++) {
         const where = `${fixture} ${i}`;
-        const before = play(JF_TUNABLES, fixture, build, i, late(two + 2));
+        const before = play(JFL_TUNABLES, fixture, build, i, late(two + 2));
         const foulBefore = fouls(before.result.events)[0];
         if (foulBefore?.payload["flagged"] === true && two + 2 - playResultRunoff(before.result.events) <= two) {
           // The down ended at 2:00 or less, but it was snapped before the warning: the flag alone.
           expect(choiceOf(before.result.events), where).toBe("ACCEPT");
           crossing += 1;
         }
-        const at = play(JF_TUNABLES, fixture, build, i, late(two));
+        const at = play(JFL_TUNABLES, fixture, build, i, late(two));
         if (fouls(at.result.events)[0]?.payload["flagged"] === true) {
           expect(choiceOf(at.result.events), where).toBe("ACCEPT_NO_RUNOFF");
           atTwo += 1;
@@ -647,7 +647,7 @@ describe("ADR-089 step 7, 2.15: the call in play (engine-internal seam, P23 gran
     let plain: ReturnType<typeof play> | undefined;
     for (const [fixture, build] of PASS_FIXTURES) {
       for (let i = 0; i < SEEDS && (found === undefined || plain === undefined); i++) {
-        const p = play(JF_TUNABLES, fixture, build, i);
+        const p = play(JFL_TUNABLES, fixture, build, i);
         const foul = fouls(p.result.events)[0];
         if (foul === undefined) plain ??= p;
         else if (foul.payload["flagged"] === true) found ??= p;
@@ -657,7 +657,7 @@ describe("ADR-089 step 7, 2.15: the call in play (engine-internal seam, P23 gran
     const { state, result } = found;
     const events = result.events;
     const read = (e: readonly Env[], period = 1, secondsLeft = Math.max(0, state.clockSeconds - playResultRunoff(events)), scoreDifference = 0, snapSeconds = secondsLeft) =>
-      groundingAfterPlay({ events: e, tunables: JF_TUNABLES, period, snapSeconds, secondsLeft, snapSpot: state.ballOn, down: state.down, distance: state.distance, scoreDifference });
+      groundingAfterPlay({ events: e, tunables: JFL_TUNABLES, period, snapSeconds, secondsLeft, snapSpot: state.ballOn, down: state.down, distance: state.distance, scoreDifference });
     const penalty = ev(events[typeAt(events, "PENALTY")]!);
     const safety = (penalty.payload["enforcement"] as { readonly safety: boolean }).safety;
     expect(read(events)).toEqual({ safety, runoff: 0, clockStopped: true });
@@ -667,7 +667,7 @@ describe("ADR-089 step 7, 2.15: the call in play (engine-internal seam, P23 gran
     expect(() => read(events, 4, 100, 7)).toThrow(GroundingError);
     // The warning read at the snap: a down snapped at 2:05 that ends at 1:55 is before it, so the stream's ACCEPT is
     // the flag alone whoever leads (no runoff, the clock on the snap).
-    const two = JF_TUNABLES.game.twoMinuteSeconds;
+    const two = JFL_TUNABLES.game.twoMinuteSeconds;
     for (const scoreDifference of [-7, 7]) expect(read(events, 4, two - 5, scoreDifference, two + 5), String(scoreDifference)).toEqual({ safety, runoff: 0, clockStopped: true });
     expect(read(plain.result.events)).toBeUndefined();
     const map = (type: string, f: (payload: Record<string, unknown>) => Record<string, unknown>): readonly Env[] =>
@@ -696,7 +696,7 @@ describe("ADR-089 step 7, 2.15: the call in a game (the play seam, P23 granted)"
       ["default", DEFAULT_TUNABLES, off.inputs],
       ["s6", S6_TUNABLES, pictured],
       ["T", T_TUNABLES, pictured],
-      ["J0", J0_TUNABLES, off.inputs],
+      ["J0", J0L_TUNABLES, off.inputs],
       ["COUNT", JF_COUNT, off.inputs],
     ] as const) {
       G.played.length = 0;
@@ -706,7 +706,7 @@ describe("ADR-089 step 7, 2.15: the call in a game (the play seam, P23 granted)"
     }
     G.only = "THROWAWAY";
     G.noRoute = true;
-    const game = JF_TUNABLES.game;
+    const game = JFL_TUNABLES.game;
     const two = game.twoMinuteSeconds;
     // The devices act only on the snaps of the second and fourth periods with at most 2:10 and more than 0:30 left
     // (test values: a down snapped there may cross 2:00, and the next snap is then most often in the same period).
@@ -717,14 +717,14 @@ describe("ADR-089 step 7, 2.15: the call in a game (the play seam, P23 granted)"
     let withRunoff = 0;
     let noRunoff = 0;
     let crossed = 0;
-    for (let g = 0; g < 6; g++) {
+    for (let g = 0; g < 80; g++) {
       const seed = `grounding-game-${g}`;
       G.played.length = 0;
       G.discarded = 0;
       const before = contextsBuilt();
       const fixture = buildGameFixture({ seed });
       const inputs = { ...fixture.inputs, callers: { home: watched(fixture.inputs.callers.home), away: watched(fixture.inputs.callers.away) } };
-      const first = simulateGame(fixture.state, inputs, fixture.seed, JF_TUNABLES);
+      const first = simulateGame(fixture.state, inputs, fixture.seed, JFL_TUNABLES);
       const built = contextsBuilt() - before;
       const played = [...G.played];
       const gameFouls = played.reduce((n, p) => n + fouls(p.events).length, 0);
@@ -735,7 +735,7 @@ describe("ADR-089 step 7, 2.15: the call in a game (the play seam, P23 granted)"
       G.played.length = 0;
       const again = buildGameFixture({ seed });
       const againInputs = { ...again.inputs, callers: { home: watched(again.inputs.callers.home), away: watched(again.inputs.callers.away) } };
-      expect(JSON.stringify(simulateGame(again.state, againInputs, again.seed, JF_TUNABLES).events), seed).toBe(JSON.stringify(first.events));
+      expect(JSON.stringify(simulateGame(again.state, againInputs, again.seed, JFL_TUNABLES).events), seed).toBe(JSON.stringify(first.events));
       for (let i = 0; i + 1 < played.length; i++) {
         const a = played[i]!;
         const b = played[i + 1]!;
@@ -746,7 +746,7 @@ describe("ADR-089 step 7, 2.15: the call in a game (the play seam, P23 granted)"
         // Read after the equality above: each read builds a context.
         const situation = a.state.officials!().situation;
         const left = Math.max(0, a.state.clockSeconds - playResultRunoff(a.events));
-        const after = groundingAfterPlay({ events: a.events, tunables: JF_TUNABLES, period: situation.period, snapSeconds: a.state.clockSeconds, secondsLeft: left, snapSpot: a.state.ballOn, down: a.state.down, distance: a.state.distance, scoreDifference: situation.offenseScore - situation.defenseScore });
+        const after = groundingAfterPlay({ events: a.events, tunables: JFL_TUNABLES, period: situation.period, snapSeconds: a.state.clockSeconds, secondsLeft: left, snapSpot: a.state.ballOn, down: a.state.down, distance: a.state.distance, scoreDifference: situation.offenseScore - situation.defenseScore });
         if (after === undefined) throw new Error("a flagged call the game loop does not read");
         const late = situation.period === 2 || situation.period === 4;
         if (late && a.state.clockSeconds > two) {
@@ -757,8 +757,14 @@ describe("ADR-089 step 7, 2.15: the call in a game (the play seam, P23 granted)"
         const huddle = after.clockStopped ? 0 : runoffLeft <= game.twoMinuteSeconds ? game.twoMinuteHuddleSeconds : game.huddleSeconds;
         // When the period runs out before the next snap, that snap may be another period's (a half's kickoff).
         if (runoffLeft - huddle <= 0) continue;
-        // Fourth down after the loss of down on third: the offense may kick, and the next snap is then the other side's.
-        if (!enforcement.safety && a.state.down === 3 && b.state.offenseTeam !== a.state.offenseTeam) continue;
+        // Fourth down after the loss of down on third: the offense may kick. A punt or a place kick is a snap this
+        // record does not hold, so `b` is then not the next snap (at `grounding-game-62` it is the second half's first,
+        // after a field goal, the kickoff and the half).
+        const resultOf = (p: typeof a): string | undefined => ev(p.events[typeAt(p.events, "PLAY_RESULT")]!).playId;
+        const from = first.events.findIndex((e) => ev(e).type === "PLAY_RESULT" && ev(e).playId === resultOf(a));
+        const to = first.events.findIndex((e) => ev(e).type === "PLAY_START" && ev(e).playId === resultOf(b));
+        expect(from >= 0 && to > from, seed).toBe(true);
+        if (first.events.slice(from, to).some((e) => ev(e).type === "PUNT" || ev(e).type === "PLACEKICK")) continue;
         checked += 1;
         if (enforcement.safety || a.state.down === 4) {
           expect(b.state.offenseTeam, seed).toBe(a.state.defenseTeam);
@@ -800,8 +806,8 @@ describe("ADR-089 step 7, 2.15: the call in a game (the play seam, P23 granted)"
     G.seam = true;
     G.only = "THROWAWAY";
     G.noRoute = true;
-    const ST = JF_TUNABLES.game.specialTeams;
-    const tunables = { ...JF_TUNABLES, game: { ...JF_TUNABLES.game, specialTeams: { ...ST, kickoff: { ...ST.kickoff, touchbackYardLine: 5 } } } } as unknown as Tunables;
+    const ST = JFL_TUNABLES.game.specialTeams;
+    const tunables = { ...JFL_TUNABLES, game: { ...JFL_TUNABLES.game, specialTeams: { ...ST, kickoff: { ...ST.kickoff, touchbackYardLine: 5 } } } } as unknown as Tunables;
     let safeties = 0;
     for (let g = 0; g < 6 && safeties === 0; g++) {
       const seed = `grounding-safety-${g}`;
@@ -835,7 +841,7 @@ describe("ADR-089 step 7, 2.15: the call in a game (the play seam, P23 granted)"
       expect(to, seed).toBeGreaterThan(from);
       const rest = result.events.slice(from + 1, to).map(ev);
       const score = rest.find((e) => e.type === "SCORE");
-      expect(score?.payload, seed).toMatchObject({ team: a.state.defenseTeam, kind: "SAFETY", points: JF_TUNABLES.game.points.safety });
+      expect(score?.payload, seed).toMatchObject({ team: a.state.defenseTeam, kind: "SAFETY", points: JFL_TUNABLES.game.points.safety });
       const kick = rest.find((e) => e.type === "KICKOFF");
       expect(kick?.payload, seed).toMatchObject({ team: a.state.offenseTeam, fromYardLine: ST.kickoff.freeKickAfterSafetyYardLine });
       const drive = rest.find((e) => e.type === "DRIVE_START");
@@ -873,9 +879,9 @@ describe("ADR-089 step 7, 2.15: R-4 for the call (roll accounting item 54; the d
   /** JF2's block with the call: his feel for the box under `boxRating`, the hemmed-in pick, the grounding answer CALL. */
   const jf2Call = (boxRating: BoxRating): FeelTunables => ({ guess: "TRUTH", boxFeel: "FEEL", boxRating, boxChance: FEEL_CURVE, hemmed: HEMMED_FILED, grounding: "CALL" });
   const ARMS: readonly (readonly [string, Tunables])[] = [
-    ["JF", JF_TUNABLES],
-    ["JF2 with the call, One rating", withStep7(J0_TUNABLES, { feel: jf2Call("POCKET_FEEL") })],
-    ["JF2 with the call, Two judgments", withStep7(J0_TUNABLES, { feel: jf2Call("AWARENESS") })],
+    ["JF", JFL_TUNABLES],
+    ["JF2 with the call, One rating", withStep7(J0L_TUNABLES, { feel: jf2Call("POCKET_FEEL") })],
+    ["JF2 with the call, Two judgments", withStep7(J0L_TUNABLES, { feel: jf2Call("AWARENESS") })],
   ];
   const OFFICIALS = /:hemmed\/officials$/;
 
@@ -952,14 +958,14 @@ describe("ADR-089 step 7, 2.15: R-4 for the call (roll accounting item 54; the d
 
   it("whole games through the play seam (roll accounting item 55's game half, the stricter reading: a game as well as a play): under JF at rest and with a wrong throwaway forced at every pick, JF under COUNT forced and JF's block on H0's tree forced (the picture on every pass), no RollDetail twice across the game's stream and its step-7 records, the runs, the kicks and the game loop's own rolls counted; the officials' rolls as many as the FOULs, and none under COUNT (55)", { timeout: 600_000 }, () => {
     const GAMES: readonly (readonly [string, Tunables, boolean, boolean])[] = [
-      ["JF at rest", JF_TUNABLES, false, false],
-      ["JF forced", JF_TUNABLES, true, false],
+      ["JF at rest", JFL_TUNABLES, false, false],
+      ["JF forced", JFL_TUNABLES, true, false],
       ["JF under COUNT forced", JF_COUNT, true, false],
       ["JF's block on H0's tree forced", H0_JF, true, true],
     ];
     /**
      * Games a tree (CHOSEN: the hemmed-in pick comes on a few plays a game, so some forced games have no call). 18 since
-     * R24 r4-1 (it was 6, at which each run on the shape-S test tree drew :box and :hemmed twice and JF's forced games
+     * R24 r4-1 (it was 6, at which each run on the step-7 test tree drew :box and :hemmed twice and JF's forced games
      * held 2 calls, MEASURED, step7/build/logs/engine-docs/commitB/measure/r4-1-games/measure.log:9), so that each run
      * draws each of the three several times.
      */

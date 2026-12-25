@@ -14,7 +14,7 @@
  * rules keep the status), the fold's one-arm guard, its zero-by-the-rule flag, the merge, TM's
  * construct `b.tm-399`, the Garwood interval and `streamTickMargin` against `s1Stream.ts`'s
  * `lMarginExact`. On golden games, always on: STREAM's rebuild equals the arm's own stream under
- * the legacy clock (A0), S (A1), L (A5), PER_RUSHER (B3) and the narrower counter (B4), with every
+ * the legacy clock (A0), L (A1 rebuilt on L, A5), PER_RUSHER (B3) and the narrower counter (B4), with every
  * rolled tick's margin reproduced and S's dieless ticks counted apart; and on B4's first 16 gen
  * games the narrower counter's rebuild is needed (the plain counter misses a status there).
  */
@@ -22,7 +22,6 @@ import type { MatchEventEnvelope, PlayerId, Position } from "@ff/contracts";
 import { DEFAULT_TUNABLES, type Tunables } from "@ff/engine";
 import { describe, expect, it } from "vitest";
 import { positionsFromSnapshot } from "../src/knownTruth/pocketChannelShares.js";
-import { armById } from "../src/pocket/arms.js";
 import { tickJitter } from "../src/pocket/clocks.js";
 import { goldenGames } from "../src/pocket/corpus.js";
 import {
@@ -58,6 +57,7 @@ import {
   type RusherChannels,
 } from "../src/pocket/m2ForcingSource.js";
 import { lMarginExact } from "../src/pocket/s1Stream.js";
+import { lArm } from "./blockClockTrees.js";
 
 const T = DEFAULT_TUNABLES;
 
@@ -203,8 +203,8 @@ describe("M2 on 5 golden games of each league (always on)", () => {
 
 // --- ADR-089 step 2: M2 on real streams (ARM_STREAM) ----------------------------------------------------
 
-const B3 = armById("B3").tunables;
-const B4 = armById("B4").tunables;
+const B3 = lArm("B3").tunables;
+const B4 = lArm("B4").tunables;
 
 /** A counter-forced tick far out at 1.0, then a threat within 0.5 s at 1.5. */
 const counterThenThreat = (): ArmReplay =>
@@ -222,7 +222,7 @@ describe("ADR-089 step 2: M2 on the arm's own stream, constructed (plan §1.6)",
 
   it("reads the forcing rule off the arm: absent is step 1's", () => {
     expect(forcingRuleOf(T)).toBe("STEP_1");
-    expect(forcingRuleOf(armById("A1").tunables)).toBe("STEP_1");
+    expect(forcingRuleOf(lArm("A1").tunables)).toBe("STEP_1");
     expect(forcingRuleOf(B3)).toBe("PER_RUSHER");
     expect(forcingRuleOf(B4)).toBe("COUNTER_LESS_SEEN");
   });
@@ -290,7 +290,7 @@ describe("ADR-089 step 2: M2 on the arm's own stream, constructed (plan §1.6)",
   });
 
   it("restates L's exact tick margin (lMarginExact) and today's sum off the arm's own clock", () => {
-    const L = armById("A5").tunables;
+    const L = lArm("A5").tunables;
     const R = L.passRush.repClock?.fullExpressionSeconds;
     expect(R).toBeDefined();
     for (let tick = 0.5; tick <= 10; tick += 0.5) {
@@ -365,20 +365,15 @@ describe("ADR-089 step 2: M2 STREAM on 5 golden games of each league (always on)
     return fold;
   };
   for (const league of ["flat", "gen"] as const) {
-    it(`${league}: the rebuild equals each arm's own stream (legacy, S, L, PER_RUSHER, the narrower counter)`, () => {
+    it(`${league}: the rebuild equals each arm's own stream (legacy, L, PER_RUSHER, the narrower counter)`, () => {
       const lines: string[] = [];
       for (const id of ["A0", "A1", "A5", "B3", "B4"] as const) {
-        const f = streamOf(armById(id).tunables, league, 5);
+        const f = streamOf(lArm(id).tunables, league, 5);
         lines.push(`${id}: ${JSON.stringify(m2StreamSummary(f))}`);
         expect(f.statusChecks, id).toBeGreaterThan(1000);
         expect(f.threatChecks, id).toBeGreaterThan(50);
         expect({ id, statusMismatches: f.statusMismatches, threatMismatches: f.threatMismatches, jitterMismatches: f.jitterMismatches }).toEqual({ id, statusMismatches: 0, threatMismatches: 0, jitterMismatches: 0 });
-        if (id === "A1" || id === "B3" || id === "B4") {
-          // Shape S: every tick dieless, counted apart, none checked.
-          expect([f.jitterChecks, f.jitterSkipped > 1000], id).toEqual([0, true]);
-        } else {
-          expect([f.jitterChecks > 1000, f.jitterSkipped], id).toEqual([true, 0]);
-        }
+        expect([f.jitterChecks > 1000, f.jitterSkipped], id).toEqual([true, 0]);
         expect(f.dropbacks, id).toBe(f.forced + f.unforced);
         expect(f.tm399.edge, id).toBeGreaterThan(0);
       }

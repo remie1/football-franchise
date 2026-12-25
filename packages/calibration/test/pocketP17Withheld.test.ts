@@ -16,28 +16,13 @@ vi.mock("../src/pocket/rules.js", async (importOriginal) => ({
   P17_IN_CONTRACTS: false,
 }));
 
-import { ALL_ARM_IDS, armById, armRefusal, everyArm, step3Arms } from "../src/pocket/arms.js";
-import { EngineRulesError } from "../src/pocket/rules.js";
 import { parsePocketArgs } from "../src/pocket/step0.js";
-import { planStep3, STEP3_PLAYABLE } from "../src/pocket/step3.js";
+import { planStep3 } from "../src/pocket/step3.js";
 
 const REASON =
   "C14 waits on petition P17 (the late block's rolled tick on shape L): the late block on shape L is refused until its doc text is in contracts (ADR-089 step 3, plan §3.4, §5.1); dropped if P17 is declined";
 
 describe("an arm whose petition is out (P17 withheld in this suite only)", () => {
-  it("is defined, not built: armById refuses it by name and armRefusal says why", () => {
-    expect(armRefusal("C14")).toBe(REASON);
-    expect(() => armById("C14")).toThrow(EngineRulesError);
-    expect(() => armById("C14")).toThrow(/^arms: C14 waits on petition P17 .*: nothing plays it$/);
-    // Every other arm is played, step 4's D arms too since P6, P7 and P8 are in contracts (ADR-089 step 4).
-    for (const id of ALL_ARM_IDS) {
-      if (id === "C14") continue;
-      expect(armRefusal(id), id).toBeUndefined();
-    }
-    expect(everyArm().some((a) => a.id === "C14")).toBe(false);
-    expect(step3Arms().some((a) => a.id === "C14")).toBe(false);
-    expect(STEP3_PLAYABLE).not.toContain("C14");
-  });
 
   it("the command line and the step-3 plan refuse it by that reason", () => {
     expect(() => parsePocketArgs(["--step", "3", "--arms", "C1,C14"], "/")).toThrow(`--arms: C14 is not playable: ${REASON}`);

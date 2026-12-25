@@ -1,0 +1,70 @@
+{
+  "format": "adr-089-step5b-distance-f2/v1",
+  "entry": "AM-23",
+  "filedDigest": "fnv1a:9a1c90e9",
+  "amendments": "fnv1a:53a43313",
+  "fingerprint": "ecdee147254eb95e",
+  "commit": "d52df3519add22d238a2c18b844f1d242c03d180",
+  "at": {
+    "R": 8,
+    "league": "gen",
+    "seedSet": 1
+  },
+  "coneFreeBase": 87.5,
+  "grid": [
+    0.5,
+    0.55,
+    0.6,
+    0.65,
+    0.7,
+    0.75,
+    0.8,
+    0.85,
+    0.9,
+    0.95,
+    1
+  ],
+  "reread": {
+    "losses": [
+      0.021701102871893304,
+      0.021701102871893304,
+      0.11670216917734122,
+      0.11670216917734122,
+      0.16685501894374585,
+      0.16685501894374585,
+      0.26972760954831565,
+      0.26972760954831565,
+      0.29121537471776276,
+      0.29121537471776276,
+      0.29130496842996445
+    ],
+    "pick": 0.55,
+    "runnerUp": 0.5,
+    "agreementAtStart": {
+      "agree": 105223,
+      "ticks": 105223
+    }
+  },
+  "confirm": {
+    "arm": "VF2",
+    "pressureFeltSeconds": 0.55,
+    "loss": 0.05398766774646742,
+    "overlayDigest": "fnv1a:797880e2"
+  },
+  "noise": {
+    "set1": 0.2824898659674891,
+    "set2": 0.2893433819380808,
+    "noise": 0.006853515970591695
+  },
+  "oneMore": {
+    "taken": true,
+    "arm": "VF3",
+    "pressureFeltSeconds": 0.5,
+    "loss": 0.05398766774646742,
+    "overlayDigest": "fnv1a:4fbb707f"
+  },
+  "fitted": {
+    "pressureFeltSeconds": 0.55,
+    "by": "re-read"
+  }
+}

@@ -82,9 +82,9 @@ export type Step5Half = "5a" | "5b";
 /** The committed records of each half, written once by the graded run; `--report`/`--out` never write over them once final. */
 export const STEP5A_RECORDS = ["reports/adr-089-step5a.md", "reports/adr-089-step5a.json"] as const;
 export const STEP5B_RECORDS = ["reports/adr-089-step5b.md", "reports/adr-089-step5b.json"] as const;
-/** False until each half's records are committed (plan §9 items 9 and 13). 5a's are committed (05849dc) and final. */
+/** False until each half's records are committed (plan §9 items 9 and 13). 5a's are committed (05849dc) and 5b's (the second grading at T6, R32): both final. */
 export const STEP5A_RECORDS_FINAL: boolean = true;
-export const STEP5B_RECORDS_FINAL: boolean = false;
+export const STEP5B_RECORDS_FINAL: boolean = true;
 
 /**
  * The owner's hold on step 5b (ADR-089 Appendix J.8). On 2026-11-26 at 21:56:54Z the owner chose "Wait" on the
@@ -118,10 +118,12 @@ export const STEP5B_WAIT_REFUSAL = `step 5b is held by the owner's word: on 2026
  * relocated 5b's readings and its guard (K.14 and K.15), filed before step 7 too, moved it to
  * `fnv1a:b20024b5`, the whole file (AM-1 to AM-19), in which 5b's guard is AM-19's; AM-20 and AM-21,
  * step 7's readings (K.16 and K.17, FL3), filed before step 7 too, moved it to `fnv1a:a5112c3f`, the
- * whole file (AM-1 to AM-21); 5a's stays.
+ * whole file (AM-1 to AM-21); AM-22, the relocated 5b's build and gate (L.9), filed before 5b itself,
+ * moved it to `fnv1a:2f3c17d2`, the whole file (AM-1 to AM-22), and AM-22's Q1 revised in place before 5b's first arm (owner ruling of 2026-12-18T12:40:33Z) moved it to `fnv1a:7e245221`, and its card words set to the cards' exactly (ADR-089) moved it to `fnv1a:36801a39`; AM-23, the distance build's re-play (filed before the distance pass, ADR-089 M.5 to M.8), moved it to `fnv1a:53a43313`; AM-24, the tune round (filed before its first arm, ADR-089 M.10), moved it to `fnv1a:c671c14b`; AM-25, the second grading at T6 (filed before its first arm, M.12), moved it to `fnv1a:2009c737`; 5a's stays.
+ * AM-26, the second grading's fixes after its faulted run (filed before the re-play, M.13), moved it from `fnv1a:16147f9c` to `fnv1a:d717bedb`.
  */
 export const STEP5A_AMENDMENTS_PIN: string | null = "fnv1a:3f9478eb";
-export const STEP5B_AMENDMENTS_PIN: string | null = "fnv1a:a5112c3f";
+export const STEP5B_AMENDMENTS_PIN: string | null = "fnv1a:d717bedb";
 
 export const STEP5_RUN_IDS: Readonly<Record<Step5Half, readonly ArmId[]>> = Object.freeze({ "5a": STEP5A_RUN_IDS, "5b": STEP5B_RUN_IDS });
 /** The grid's arms (the selection's points, in the filed order). */
@@ -248,7 +250,7 @@ export function step5SecondGradingRefusal(guard: Pick<Step5Guard, "half" | "am8"
   const named = ids.length === 1 ? ids[0]! : `${ids.slice(0, -1).join(", ")} and ${ids[ids.length - 1]!}`;
   return (
     `ADR-089 step ${guard.half}: refused before anything plays: ${guard.am8}'s step-${guard.half} map pairs step 7's second grading's ${ids.length === 1 ? "arm" : "arms"} ${named}, ` +
-    `which only the second grading's harness, built with the relocated 5b's plan, plays and grades: ${ids.map((id) => step7ArmRefusal(id) ?? `${id} is not refused`).join("; ")}. Nothing has played and no cache was made`
+    `which only the second grading's harness, built with the relocated 5b's plan, plays and grades: ${ids.map((id) => step7ArmRefusal(id) ?? `${id} is built only by the second grading's harness (step5bArms.ts, t6Arms.ts)`).join("; ")}. Nothing has played and no cache was made`
   );
 }
 

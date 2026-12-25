@@ -8,8 +8,8 @@
  *
  * Under `pocket.forcing` `PER_RUSHER` it replaces `forcesDecision(pocket)` inside `mustDecide`, and
  * the movement branch is gated by its threat part. The bundles are the hand-stamped ones of
- * `pocketTunables.ts`: `SWH` (SW at Half and Follows, step 1's forcing rule), `S2` (SWH with
- * `PER_RUSHER`) and `S2N` (SWH with `COUNTER_LESS_SEEN`). The stream is read as calibration's
+ * `pocketTunables.ts`: `L5H` (L5 at Half and Follows, step 1's forcing rule), `L5F` (L5H with
+ * `PER_RUSHER`) and `L5N` (L5H with `COUNTER_LESS_SEEN`). The stream is read as calibration's
  * folds read it: the live threats at each tick's `POCKET_STATUS` (`pocketTicks`).
  *
  * The filed falsifiers this file proves on fixtures (the arms prove them on their corpora):
@@ -31,10 +31,10 @@ import type { Scenario } from "./fixtures.js";
 import {
   PASS_FIXTURES,
   RULE_SETS,
-  S2N_TUNABLES,
-  S2_TUNABLES,
-  SWH_TUNABLES,
-  SW_TUNABLES,
+  L5N_TUNABLES,
+  L5F_TUNABLES,
+  L5H_TUNABLES,
+  L5_TUNABLES,
   buildBullRushScenario,
   lastTickOf,
   pocketTicks,
@@ -83,7 +83,7 @@ function statusIndex(events: readonly MatchEventEnvelope[], tick: number): numbe
 }
 
 describe("ADR-089 step 2 — mustActThreat, the threat part", () => {
-  const C05 = S2_TUNABLES;
+  const C05 = L5F_TUNABLES;
   it("no threat never forces", () => {
     expect(mustActThreat(C05, undefined, undefined)).toBe(false);
   });
@@ -128,17 +128,17 @@ describe("ADR-089 step 2 — mustActThreat, the threat part", () => {
 });
 
 describe("ADR-089 step 2 — the test bundles", () => {
-  it("SWH, S2 and S2N sit at Half and Follows, with P = C + (C - I); only S2 and S2N carry a forcing block", () => {
-    for (const t of [SWH_TUNABLES, S2_TUNABLES, S2N_TUNABLES]) {
+  it("L5H, L5F and L5N sit at Half and Follows, with P = C + (C - I); only L5F and L5N carry a forcing block", () => {
+    for (const t of [L5H_TUNABLES, L5F_TUNABLES, L5N_TUNABLES]) {
       const { collapsingWithinSeconds: c, pressureWithinSeconds: p, immediateWithinSeconds: i } = t.arrival;
       expect([i, c, p]).toEqual([0.0, 0.5, 1.0]);
       expect(p).toBe(c + (c - i));
-      expect(t.passRush.beatClock).toEqual(SW_TUNABLES.passRush.beatClock);
-      expect(t.passRush.approach).toEqual(SW_TUNABLES.passRush.approach);
+      expect(t.passRush.repClock).toEqual(L5_TUNABLES.passRush.repClock);
+      expect(t.passRush.approach).toEqual(L5_TUNABLES.passRush.approach);
     }
-    expect("forcing" in SWH_TUNABLES.pocket).toBe(false);
-    expect(S2_TUNABLES.pocket.forcing).toEqual({ rule: "PER_RUSHER" });
-    expect(S2N_TUNABLES.pocket.forcing).toEqual({ rule: "COUNTER_LESS_SEEN" });
+    expect("forcing" in L5H_TUNABLES.pocket).toBe(false);
+    expect(L5F_TUNABLES.pocket.forcing).toEqual({ rule: "PER_RUSHER" });
+    expect(L5N_TUNABLES.pocket.forcing).toEqual({ rule: "COUNTER_LESS_SEEN" });
     // The leaves are patched on the bundles only: the default is today's.
     expect([DEFAULT_TUNABLES.arrival.collapsingWithinSeconds, DEFAULT_TUNABLES.arrival.pressureWithinSeconds]).toEqual([1.0, 2.0]);
     expect("forcing" in DEFAULT_TUNABLES.pocket).toBe(false);
@@ -154,8 +154,8 @@ describe("ADR-089 step 2 — the test bundles", () => {
 /**
  * (a) THE COUNTER ALONE NEVER FORCES. On a long-travel bull rush (both POWER travel times 3.0 s,
  * so a won rep's counter reaches COLLAPSING a second or more before he does), with the count part
- * out of reach (a 10 s budget base and 50 reads): under SWH the status forces on a tick with no
- * threat within 0.5 s and the movement CHECK lands there; under S2 the same play, identical to
+ * out of reach (a 10 s budget base and 50 reads): under L5H the status forces on a tick with no
+ * threat within 0.5 s and the movement CHECK lands there; under L5F the same play, identical to
  * that tick's status, does not act and keeps playing.
  */
 describe("ADR-089 step 2 — (a) the counter alone never forces", () => {
@@ -167,26 +167,26 @@ describe("ADR-089 step 2 — (a) the counter alone never forces", () => {
     t = patch(t, "qb.readSystem.FULL_FIELD.maxReads", 4, 50);
     return patch(t, "qb.readSystem.CONCEPT.maxReads", 2, 50);
   };
-  const SWH_LONG = longTravel(SWH_TUNABLES);
-  const S2_LONG = longTravel(S2_TUNABLES);
+  const L5H_LONG = longTravel(L5H_TUNABLES);
+  const L5F_LONG = longTravel(L5F_TUNABLES);
 
-  it("the patches keep the stamps and blocks: SWH_LONG is step 1's rule, S2_LONG per rusher", () => {
-    expect(SWH_LONG.engineRules).toEqual(SWH_TUNABLES.engineRules);
-    expect(S2_LONG.pocket.forcing).toEqual({ rule: "PER_RUSHER" });
-    expect("forcing" in SWH_LONG.pocket).toBe(false);
+  it("the patches keep the stamps and blocks: L5H_LONG is step 1's rule, L5F_LONG per rusher", () => {
+    expect(L5H_LONG.engineRules).toEqual(L5H_TUNABLES.engineRules);
+    expect(L5F_LONG.pocket.forcing).toEqual({ rule: "PER_RUSHER" });
+    expect("forcing" in L5H_LONG.pocket).toBe(false);
   });
 
-  it("the status forces with no threat within 0.5 s under SWH; S2 does not act there", () => {
+  it("the status forces with no threat within 0.5 s under L5H; L5F does not act there", () => {
     let disagreements = 0;
     let movedUnderSwh = 0;
     let counterOnly = 0;
     for (const build of [buildBullRushScenario, buildStalledPocketScenario]) {
       for (let i = 0; i < 300; i++) {
         const seed = `must-act-a-${i}`;
-        const swh = play(build, seed, SWH_LONG);
-        const s2 = play(build, seed, S2_LONG);
+        const swh = play(build, seed, L5H_LONG);
+        const s2 = play(build, seed, L5F_LONG);
         const ticks = pocketTicks(swh);
-        const first = ticks.find((t) => forcesDecision(SWH_LONG, t.status as PocketStatusRung) && !threatPart(S2_LONG, t));
+        const first = ticks.find((t) => forcesDecision(L5H_LONG, t.status as PocketStatusRung) && !threatPart(L5F_LONG, t));
         if (first === undefined) {
           expect(shared(s2)).toBe(shared(swh));
           continue;
@@ -200,30 +200,30 @@ describe("ADR-089 step 2 — (a) the counter alone never forces", () => {
         const s2Tick = s2.filter((e) => tickOf(e) === first.tick);
         if (checkKinds(swhTick).includes("pocket_movement")) movedUnderSwh += 1;
         if (first.minTta !== undefined && !first.resetBefore) counterOnly += 1;
-        // S2: no forced act on that tick, and the play goes on.
+        // L5F: no forced act on that tick, and the play goes on.
         expect(checkKinds(s2Tick)).not.toContain("pocket_movement");
         expect(throwaways(s2Tick)).toEqual([]);
         if (checkKinds(swhTick).includes("pocket_movement")) {
           expect(choices(s2Tick)).toEqual(["HOLD"]);
           // He keeps playing, unless this was the play's last tick.
-          if (first.tick < S2_LONG.clock.maxTick) expect(lastTickOf(s2)).toBeGreaterThan(first.tick);
+          if (first.tick < L5F_LONG.clock.maxTick) expect(lastTickOf(s2)).toBeGreaterThan(first.tick);
         }
       }
     }
     expect(disagreements).toBeGreaterThan(20);
     expect(movedUnderSwh).toBeGreaterThan(10);
     // The counter itself (a live threat far away and no reset or retired threat in the play, so
-    // the band floor is at most PRESSURE) forced under SWH, and never under S2.
+    // the band floor is at most PRESSURE) forced under L5H, and never under L5F.
     expect(counterOnly).toBeGreaterThan(10);
   });
 
-  it("under S2, on every tick without a threat within 0.5 s, nothing forced happens, the counter's IMMEDIATE included", () => {
+  it("under L5F, on every tick without a threat within 0.5 s, nothing forced happens, the counter's IMMEDIATE included", () => {
     let quiet = 0;
     let counterImmediate = 0;
     for (const build of [buildBullRushScenario, buildStalledPocketScenario]) {
       for (let i = 0; i < 300; i++) {
-        for (const t of pocketTicks(play(build, `must-act-a2-${i}`, S2_LONG))) {
-          if (threatPart(S2_LONG, t)) continue;
+        for (const t of pocketTicks(play(build, `must-act-a2-${i}`, L5F_LONG))) {
+          if (threatPart(L5F_LONG, t)) continue;
           quiet += 1;
           if (t.status === "IMMEDIATE") counterImmediate += 1;
           // No movement check, no throwaway, no checkdown look (only `mustDecide` takes one).
@@ -285,36 +285,36 @@ describe("ADR-089 step 2 — (b) every arrival makes him act", () => {
 });
 
 /**
- * (c) THE COUNT PART IS UNCHANGED, and the rule changes nothing anywhere else. Paired, SWH against
- * S2 on every pass fixture: the streams are identical up to the first tick on which SWH's status
+ * (c) THE COUNT PART IS UNCHANGED, and the rule changes nothing anywhere else. Paired, L5H against
+ * L5F on every pass fixture: the streams are identical up to the first tick on which L5H's status
  * forces with no threat within 0.5 s, and identical outright when there is none; and a clean
  * expiry gives the same CLOCK_EXPIRED throwaway under both rules.
  */
 describe("ADR-089 step 2 — (c) the count part, and the pairing", () => {
-  it("on every SWH tick a threat within 0.5 s comes with a status that forces", () => {
+  it("on every L5H tick a threat within 0.5 s comes with a status that forces", () => {
     let near = 0;
     for (const [fixture, build] of PASS_FIXTURES) {
       for (let i = 0; i < 40; i++) {
-        for (const t of pocketTicks(play(build, `must-act-c0-${fixture}-${i}`, SWH_TUNABLES))) {
-          if (!threatPart(SWH_TUNABLES, t)) continue;
+        for (const t of pocketTicks(play(build, `must-act-c0-${fixture}-${i}`, L5H_TUNABLES))) {
+          if (!threatPart(L5H_TUNABLES, t)) continue;
           near += 1;
-          expect(forcesDecision(SWH_TUNABLES, t.status as PocketStatusRung)).toBe(true);
+          expect(forcesDecision(L5H_TUNABLES, t.status as PocketStatusRung)).toBe(true);
         }
       }
     }
     expect(near).toBeGreaterThan(50);
   });
 
-  it("SWH and S2 part ways only where the status forces without a threat; a clean expiry is the same throwaway", () => {
+  it("L5H and L5F part ways only where the status forces without a threat; a clean expiry is the same throwaway", () => {
     let identical = 0;
     let parted = 0;
     let cleanExpiries = 0;
     for (const [fixture, build] of [...PASS_FIXTURES, ["clean pocket, long", buildCleanPocketScenario] as const]) {
       for (let i = 0; i < 60; i++) {
         const seed = `must-act-c-${fixture}-${i}`;
-        const swh = play(build, seed, SWH_TUNABLES);
-        const s2 = play(build, seed, S2_TUNABLES);
-        const first = pocketTicks(swh).find((t) => forcesDecision(SWH_TUNABLES, t.status as PocketStatusRung) && !threatPart(S2_TUNABLES, t));
+        const swh = play(build, seed, L5H_TUNABLES);
+        const s2 = play(build, seed, L5F_TUNABLES);
+        const first = pocketTicks(swh).find((t) => forcesDecision(L5H_TUNABLES, t.status as PocketStatusRung) && !threatPart(L5F_TUNABLES, t));
         if (first === undefined) {
           identical += 1;
           expect(shared(s2), `${fixture} ${i}`).toBe(shared(swh));
@@ -333,12 +333,12 @@ describe("ADR-089 step 2 — (c) the count part, and the pairing", () => {
     expect(cleanExpiries).toBeGreaterThan(0);
   });
 
-  it("under S2 a CLOCK_EXPIRED throwaway carries no movement check, and a POCKET_DURESS one sits on a threat-part tick", () => {
+  it("under L5F a CLOCK_EXPIRED throwaway carries no movement check, and a POCKET_DURESS one sits on a threat-part tick", () => {
     let expired = 0;
     let duress = 0;
     for (const [fixture, build] of PASS_FIXTURES) {
       for (let i = 0; i < 60; i++) {
-        const events = play(build, `must-act-c2-${fixture}-${i}`, S2_TUNABLES);
+        const events = play(build, `must-act-c2-${fixture}-${i}`, L5F_TUNABLES);
         const ticks = pocketTicks(events);
         for (const { event } of events) {
           if (event.type !== "THROWAWAY") continue;
@@ -349,7 +349,7 @@ describe("ADR-089 step 2 — (c) the count part, and the pairing", () => {
             expect(checkKinds(t.after)).not.toContain("pocket_movement");
           } else {
             duress += 1;
-            expect(threatPart(S2_TUNABLES, t)).toBe(true);
+            expect(threatPart(L5F_TUNABLES, t)).toBe(true);
             expect(checkKinds(t.after)).toContain("pocket_movement");
           }
         }
@@ -360,25 +360,25 @@ describe("ADR-089 step 2 — (c) the count part, and the pairing", () => {
   });
 });
 
-/** (d) MOVEMENT UNDER S2 ONLY ON THREAT-PART TICKS, over 300 seeds of the bull rush. */
+/** (d) MOVEMENT UNDER L5F ONLY ON THREAT-PART TICKS, over 300 seeds of the bull rush. */
 describe("ADR-089 step 2 — (d) movement only on the threat part", () => {
-  it("every pocket_movement CHECK under S2 sits on a tick with a threat within 0.5 s", () => {
+  it("every pocket_movement CHECK under L5F sits on a tick with a threat within 0.5 s", () => {
     let movements = 0;
     let swOffThreat = 0;
     for (let i = 0; i < 300; i++) {
       const seed = `must-act-d-${i}`;
-      const events = play(buildBullRushScenario, seed, S2_TUNABLES);
+      const events = play(buildBullRushScenario, seed, L5F_TUNABLES);
       for (const t of pocketTicks(events)) {
         const moved = checkKinds(t.after).filter((k) => k === "pocket_movement").length;
         if (moved === 0) continue;
         movements += moved;
         expect(moved).toBe(1);
-        expect(threatPart(S2_TUNABLES, t), `${seed} at ${t.tick}`).toBe(true);
+        expect(threatPart(L5F_TUNABLES, t), `${seed} at ${t.tick}`).toBe(true);
       }
-      // Not vacuous: the same plays under step 1's bundle (SW, forcing on the status at C = 1.0)
+      // Not vacuous: the same plays under step 1's bundle (L5, forcing on the status at C = 1.0)
       // move on ticks with no threat within 0.5 s.
-      for (const t of pocketTicks(play(buildBullRushScenario, seed, SW_TUNABLES))) {
-        if (checkKinds(t.after).includes("pocket_movement") && !threatPart(S2_TUNABLES, t)) swOffThreat += 1;
+      for (const t of pocketTicks(play(buildBullRushScenario, seed, L5_TUNABLES))) {
+        if (checkKinds(t.after).includes("pocket_movement") && !threatPart(L5F_TUNABLES, t)) swOffThreat += 1;
       }
     }
     expect(movements).toBeGreaterThan(20);
@@ -411,11 +411,11 @@ describe("ADR-089 step 2 — no threat inside the warning coexists with CLEAN", 
     });
   }
 
-  it("under S2 the warning is a status only: PRESSURE from a threat 0.5 to 1.0 s away is published and does not force", () => {
+  it("under L5F the warning is a status only: PRESSURE from a threat 0.5 to 1.0 s away is published and does not force", () => {
     let warned = 0;
     for (const [fixture, build] of PASS_FIXTURES) {
       for (let i = 0; i < 40; i++) {
-        const events = play(build, `warning-s2-${fixture}-${i}`, S2_TUNABLES);
+        const events = play(build, `warning-s2-${fixture}-${i}`, L5F_TUNABLES);
         for (const t of pocketTicks(events)) {
           if (t.minTta === undefined || !(t.minTta > 0.5 && t.minTta <= 1.0)) continue;
           expect(t.status).not.toBe("CLEAN");

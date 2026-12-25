@@ -24,7 +24,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FILED_PATH } from "../src/pocket/bands.js";
 import { filedDigest, loadFiled, STEP0_FILED_DIGEST } from "../src/pocket/filed.js";
-import { armById, armRefusal, AM2_REFERENCES, STEP3_ARM_IDS, type ArmId } from "../src/pocket/arms.js";
+import { armRefusal, AM2_REFERENCES, STEP3_ARM_IDS, type ArmId } from "../src/pocket/arms.js";
 import { goldenGames } from "../src/pocket/corpus.js";
 import { dropOfCall, freeRunTime, registryAttr, roundEta, type RunnerRatings } from "../src/pocket/freeRun.js";
 import { legacyFreeRunSeconds } from "../src/pocket/legacyFreeRun.js";
@@ -57,15 +57,15 @@ import {
   POCKET_1_S3_DIGEST,
   POCKET_1_S3_FREE_RUN,
   POCKET_1_S3_LATE_BLOCK,
-  POCKET_1_S3_OVERLAY,
   POCKET_1_S3_RULES,
   withOverlay,
 } from "../src/pocket/rules.js";
+import { lArm, S3_L_OVERLAY } from "./blockClockTrees.js";
 
 const ON = process.env["FF_POCKET_ON"] === "1";
 const FIRST = ON ? 50 : 2;
 
-const C1 = armById("C1").tunables;
+const C1 = lArm("C1").tunables;
 const S3_STAMP = { name: "pocket-1.s3", overlayDigest: POCKET_1_S3_DIGEST } as const;
 const S2_STAMP = { name: "pocket-1.s2", overlayDigest: POCKET_1_S2_DIGEST } as const;
 
@@ -73,7 +73,7 @@ const S2_STAMP = { name: "pocket-1.s2", overlayDigest: POCKET_1_S2_DIGEST } as c
 const NEGATIVE_CONTROL = withOverlay(
   POCKET_1_S2_LEAVES.reduce(applyTunablePatch, DEFAULT_TUNABLES),
   POCKET_1_S3_RULES,
-  { ...POCKET_1_S3_OVERLAY, blitzPickup: { freeRun: { ...POCKET_1_S3_FREE_RUN, getOffSeconds: 0.36 }, lateBlock: POCKET_1_S3_LATE_BLOCK } },
+  { ...S3_L_OVERLAY, blitzPickup: { freeRun: { ...POCKET_1_S3_FREE_RUN, getOffSeconds: 0.36 }, lateBlock: POCKET_1_S3_LATE_BLOCK } },
   POCKET_1_S2_FORCING,
 );
 
@@ -408,14 +408,14 @@ describe("part 1 on constructed plays (foldPart1Events)", () => {
     const OLB: Man = { id: "olb", position: "OLB", ratings: R(85, 83), alignment: "EDGE", spot: { x: -6.5, y: 2 } };
     const o = (etaTick: number): PlayOptions => ({ men: [OLB], checks: [pickup("pk1", "rb", "olb", "RAN_THROUGH")], threats: [{ rusher: "olb", origin: "PICKUP_LOST", rollRef: "pk1", etaTick }] });
     // C3 is reading B with no late block: the touched man keeps today's time, the hand-off defect included.
-    const C3 = armById("C3").tunables;
+    const C3 = lArm("C3").tunables;
     const today = legacyFreeRunSeconds(C3, { origin: "PICKUP_LOST", alignment: "EDGE", position: "OLB", band: "RAN_THROUGH" });
     const b = folded(o(today), C3);
     expect(b.problems).toEqual([]);
     expect(b).toMatchObject({ part1: { checked: 0, failed: 0 }, offClock: { checked: 1, failed: 0 } });
     expect(folded(o(roundEta(today + 0.1)), C3).offClock.failed).toBe(1);
     // C11 is reading C: he is on the clock, 0.5 s added before the tenth.
-    const C11 = armById("C11").tunables;
+    const C11 = lArm("C11").tunables;
     const t = timeOf(runnerOf(OLB));
     const c = folded(o(roundEta(t.seconds + 0.5)), C11);
     expect(c.problems).toEqual([]);
@@ -431,7 +431,7 @@ describe("part 1 on constructed plays (foldPart1Events)", () => {
   });
 
   it("an arm that holds inputs is checked on AM-2's references for them (C3: ratings and drop held, his real spot)", () => {
-    const C3 = armById("C3").tunables;
+    const C3 = lArm("C3").tunables;
     const eta = timeOf(runnerOf(DE, { ratings: R(50, 50), drop: 5 })).eta;
     const real = timeOf(runnerOf(DE, { drop: 7 })).eta;
     expect(real).not.toBe(eta);
@@ -443,7 +443,7 @@ describe("part 1 on constructed plays (foldPart1Events)", () => {
 
   it("an arm with no free-run block puts nobody on the clock (C10); C9's clock is LOOPER_FREE's alone", () => {
     for (const id of ["C10", "C9"] as const) {
-      const T = armById(id).tunables;
+      const T = lArm(id).tunables;
       const today = legacyFreeRunSeconds(T, { origin: "UNBLOCKED", alignment: "EDGE", position: "DE" });
       const fold = folded({ men: [DE], threats: [{ rusher: "de", origin: "UNBLOCKED", etaTick: today }] }, T);
       expect(fold.problems).toEqual([]);
@@ -499,7 +499,7 @@ describe(`part 1 on the first ${String(FIRST)} golden games of each league under
   });
 
   it.each(PLAYABLE)("%s: part 1, the touched check, today's times and the mirror hold", (id) => {
-    const T = armById(id).tunables;
+    const T = lArm(id).tunables;
     const fold = foldGames(gamesUnder(T), T);
     const s = part1Summary(fold);
     console.log(`part1 ${id}: ${JSON.stringify({ plays: s["plays"], s3Plays: s["s3Plays"], pictures: s["pictures"], part1: s["part1"], touchedOnClock: s["touchedOnClock"], offClock: s["offClock"], touched: s["touched"], held: s["heldReferences"], carried: s["carried"], mirror: s["mirror"], monotone: s["monotone"] })}`);
@@ -612,21 +612,20 @@ describe("real streams with one fact changed fail (C1 and C10, the first golden 
     let done = false;
     for (const g of games) {
       const events = clone(g.events);
-      // A late beat: it names a pickup or stunt CHECK of its play (a rep's beat names a rep), and its man was published.
-      const touching = (e: MatchEventEnvelope): boolean =>
-        events.some(
-          (x) =>
-            x.event.playId === e.event.playId &&
-            x.event.type === "CHECK" &&
-            (x.event.payload.checkKind === "blitz_pickup" || x.event.payload.checkKind === "stunt_communication") &&
-            x.event.payload.roll?.rngLabel === payloadOf(e)["rollRef"],
-        );
-      const published = (e: MatchEventEnvelope): boolean =>
-        events.some((x) => x.event.playId === e.event.playId && x.event.type === "RUSH_THREAT" && String(x.event.payload.rusher) === String((payloadOf(e)["actors"] as unknown[])[0]));
-      const beat = events.findIndex((e) => e.event.type === "CHECK" && e.event.payload.checkKind === "pass_rush_beat" && touching(e) && published(e));
-      if (beat < 0) continue;
-      const man = String((payloadOf(events[beat]!)["actors"] as unknown[])[0]);
-      const threat = events.findIndex((x) => x.event.playId === events[beat]!.event.playId && x.event.type === "RUSH_THREAT" && String(x.event.payload.rusher) === man);
+      // A late block's threat: it names the pickup or stunt CHECK that touched its man.
+      const threat = events.findIndex(
+        (e) =>
+          e.event.type === "RUSH_THREAT" &&
+          events.some(
+            (x) =>
+              x.event.playId === e.event.playId &&
+              x.event.type === "CHECK" &&
+              (x.event.payload.checkKind === "blitz_pickup" || x.event.payload.checkKind === "stunt_communication") &&
+              x.event.payload.roll?.rngLabel === payloadOf(e)["rollRef"],
+          ) &&
+          events.some((x) => x.event.playId === e.event.playId && x.event.type === "CHECK" && x.event.payload.checkKind === "pass_rush_tick" && x.event.payload.rollRef === payloadOf(e)["rollRef"]),
+      );
+      if (threat < 0) continue;
       const p = payloadOf(events[threat]!);
       p["etaTick"] = roundEta((p["etaTick"] as number) + 0.1);
       const f = run(g, events);
@@ -639,7 +638,7 @@ describe("real streams with one fact changed fail (C1 and C10, the first golden 
   });
 
   it("an off-clock man (C10: no free-run block) a tenth later fails today's time", () => {
-    const C10 = armById("C10").tunables;
+    const C10 = lArm("C10").tunables;
     const g = gamesUnder(C10, 1)[0]!;
     expect(run(g, g.events, C10).problems).toEqual([]);
     const at = firstUnblocked(g.events);

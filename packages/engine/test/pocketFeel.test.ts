@@ -1,7 +1,7 @@
 /**
  * ADR-089 step 7, PART 2.12 (step-7 plan §2.12; His clock, 2026-11-26 21:59:00Z, ADR:4203; AM-21 `guess`,
  * `missSizes`, `bail`; P22; P19): HIS GUESS, AND MUST ACT ON IT, behind `pocket.feel` with his guess from
- * pocketFeel (arm JF1: J0 plus the guess alone, `JF1_TUNABLES`). P13 and P22 are not lifted, so every play
+ * pocketFeel (arm JF1: J0 plus the guess alone, `JF1L_TUNABLES`). P13 and P22 are not lifted, so every play
  * here goes through the pass play's petitions argument (`playS7`, step 7's petitions granted) and each
  * `:feel` CHECK goes to the step-7 recorder.
  *
@@ -30,18 +30,17 @@
  *    window (`sidestepOpen`, "not yet there" still the truth), D36's order (`d36Order`) and D15's SET_OFF
  *    and NEAREST (`breakSide`); a man read with no miss drawn is an error, never the truth.
  * 5. The book (`SightBook` with the feel's dials): a `:feel` at a man's first registration, right after
- *    the registering look's `pocket_sense` CHECK and naming it, or at a bull rusher's push window with no
- *    rollRef; none at a look that misses; a man registered again after he came round behind keeps his
+ *    the registering look's `pocket_sense` CHECK and naming it; none at a look that misses; a man registered again after he came round behind keeps his
  *    first miss; without the dials, no draw and no rule.
- * 6. In play: JF1 on the shape-S tree and on H0's: one `:feel` a registered rusher a play, each right after
- *    its registering look's record with its label, or a bull rusher's with none, its margin his miss from
+ * 6. In play: JF1 on the step-7 tree and on H0's: one `:feel` a registered rusher a play, each right after
+ *    its registering look's record with its label, its margin his miss from
  *    his pocketFeel, read by registry id; JF1 with every miss 0 plays J0 event for event under both
  *    readings (the owner's "checked to play exactly like the first half when the guess equals the truth",
  *    J.8 item 4, ADR:4204); J0 with the feel at the truth is J0, with no `:feel`; some JF1 plays part from
  *    J0; the same seed, the same stream (rule 4), `:feel` CHECKs among them; refused by P22 when it is
  *    withheld and by name under ONE_ROLL (W12(a)), FIRST_LOOK and no registration, the recorder untouched.
  * 7. Must act reads his guess, shown in play at both sites (R19 tests-1), on H0's tree (c10 5, PER_RUSHER;
- *    on the shape-S tree must act never reads it): plan 2.12's test, holding into a registered man's arrival
+ *    on the step-7 test tree must act never reads it): plan 2.12's test, holding into a registered man's arrival
  *    falls from pocketFeel 30 to 70 under TO_THE_TENTH where J0 has none, J0 counted on the zero-miss play
  *    (J0's stream event for event, with J0's registrations as `:feel` records; R20 r19-1), where a registered
  *    man stands inside the half second at a decision on some plays, so the control can fail; and a pin of
@@ -125,14 +124,14 @@ import {
   FEEL_GUESS_HALF,
   FEEL_TRUTH,
   GRANTED_S7,
-  J0_TUNABLES,
-  J10_TUNABLES,
-  J2W_TUNABLES,
-  J3W_TUNABLES,
-  JF1_TUNABLES,
+  J0L_TUNABLES,
+  J10L_TUNABLES,
+  J2L_TUNABLES,
+  J3L_TUNABLES,
+  JF1L_TUNABLES,
   LOOKS_FILED,
   OUTS_UNSEEN,
-  S7W_TUNABLES,
+  S7LW_TUNABLES,
   S7_TUNABLES,
   SIDESTEP_FILED,
   SIGHT_FILED,
@@ -146,8 +145,8 @@ import type { Step7Play, Step7Record } from "./step7Fixtures.js";
 const id = (s: string): PlayerId => playerId(s);
 /**
  * H0's tree with J0's sight block, and with his guess on it: the design's shape, whose must act is the
- * owner's half second (`arrival.collapsingWithinSeconds` 0.5, c10 5) under PER_RUSHER. The shape-S test tree
- * (`JF1_TUNABLES`) keeps the legacy arrival block (1.0 s, c10 10) and step 1's forcing, so its must act is
+ * owner's half second (`arrival.collapsingWithinSeconds` 0.5, c10 5) under PER_RUSHER. The step-7 test tree
+ * (`JF1L_TUNABLES`) keeps the legacy arrival block (1.0 s, c10 10) and step 1's forcing, so its must act is
  * not the guess's; its other readers read c10 10, as its truth reads 1.0 s.
  */
 const H0_J0: Tunables = withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED });
@@ -300,7 +299,7 @@ describe("ADR-089 step 7, 2.12: his miss, as arithmetic", () => {
     const sight = createRng("pocket-feel-unit", "play").fork("sight");
     for (const [tick, rusher] of [[0, "de1"], [1.5, "dt2"], [2.5, "lb3"]] as const) {
       for (const rollRef of [undefined, "pocket-feel-unit/play/sight/t1.5/dt2:sense"]) {
-        const check = drawFeel({ tunables: JF1_TUNABLES, missSize: FEEL_CURVE, qb, rusher: id(rusher), tick, sightRng: sight, ...(rollRef === undefined ? {} : { rollRef }) });
+        const check = drawFeel({ tunables: JF1L_TUNABLES, missSize: FEEL_CURVE, qb, rusher: id(rusher), tick, sightRng: sight, ...(rollRef === undefined ? {} : { rollRef }) });
         expect(check.checkKind).toBe(POCKET_FEEL_KIND);
         expect(check.roll.die).toBe("d100");
         expect(check.roll.modifiers).toEqual([]);
@@ -309,7 +308,7 @@ describe("ADR-089 step 7, 2.12: his miss, as arithmetic", () => {
         expect(check.roll.raw).toBe(feelRng(sight, tick, id(rusher)).d100());
         expect(check.margin).toBe(missAt(FEEL_CURVE, 40, check.roll.raw));
         expect(check.band).toBe(feelBand(check.margin));
-        expect(check.tier).toBe(tierFor(JF1_TUNABLES, check.margin));
+        expect(check.tier).toBe(tierFor(JF1L_TUNABLES, check.margin));
         expect(check.testsAttrs).toEqual([ATTR.pocketFeel]);
         expect(check.actors).toEqual([qb.bio.id, id(rusher)]);
         expect("target" in check).toBe(false);
@@ -320,7 +319,7 @@ describe("ADR-089 step 7, 2.12: his miss, as arithmetic", () => {
     // The rating is read by its registry id: the same die at pocketFeel 30 and 70 gives each one's miss.
     const at = (rating: number): PocketFeelEmission => {
       const s = withQbRatings(buildScenario().state, { pocketFeel: rating });
-      return drawFeel({ tunables: JF1_TUNABLES, missSize: FEEL_CURVE, qb: s.players[String(s.quarterback)]!, rusher: id("de1"), tick: 1, sightRng: sight });
+      return drawFeel({ tunables: JF1L_TUNABLES, missSize: FEEL_CURVE, qb: s.players[String(s.quarterback)]!, rusher: id("de1"), tick: 1, sightRng: sight });
     };
     expect(at(30).roll.raw).toBe(at(70).roll.raw);
     expect(at(30).margin).toBe(missAt(FEEL_CURVE, 30, at(30).roll.raw));
@@ -501,9 +500,9 @@ describe("ADR-089 step 7, 2.12: the integer test, in whole tenths, never a float
   it("c10 is read from the tunables and asserted whole (5 under pocket-1); the window too; a value off the tenths is refused by name", () => {
     expect(H0_JF1.arrival.collapsingWithinSeconds).toBe(0.5);
     expect(guessRuleOf(H0_JF1, "TO_THE_TENTH", () => 0).halfTenths).toBe(5);
-    // The shape-S test tree keeps the legacy 1.0 s, so c10 is 10 there, as its truth reads it.
-    expect(JF1_TUNABLES.arrival.collapsingWithinSeconds).toBe(1);
-    expect(guessRuleOf(JF1_TUNABLES, "TO_THE_TENTH", () => 0).halfTenths).toBe(10);
+    // The step-7 test tree keeps the legacy 1.0 s, so c10 is 10 there, as its truth reads it.
+    expect(JF1L_TUNABLES.arrival.collapsingWithinSeconds).toBe(1);
+    expect(guessRuleOf(JF1L_TUNABLES, "TO_THE_TENTH", () => 0).halfTenths).toBe(10);
     const at = (seconds: number): Tunables => ({ ...H0_JF1, arrival: { ...H0_JF1.arrival, collapsingWithinSeconds: seconds } }) as unknown as Tunables;
     expect(guessRuleOf(at(0.3), "AT_MOST_HALF", () => 0).halfTenths).toBe(3);
     expect(() => guessRuleOf(at(0.55), "TO_THE_TENTH", () => 0)).toThrow(
@@ -734,24 +733,24 @@ describe("ADR-089 step 7, 2.12: the readers of his guess, one by one", () => {
     );
   });
 
-  it("D36's order under his guess: the nearest by his guess first, then EDGE, then the id; a bull rusher with no threat after every man with one", () => {
-    const due = (rusher: string, eta: number | undefined, alignment: RushAlignment): AlarmDue => ({
+  it("D36's order under his guess: the nearest by his guess first, then EDGE, then the id", () => {
+    const due = (rusher: string, eta: number, alignment: RushAlignment): AlarmDue => ({
       rusher: id(rusher),
-      threat: eta === undefined ? undefined : threat(rusher, eta, "ARC", alignment),
-      approach: eta === undefined ? "PUSH" : "ARC",
+      threat: threat(rusher, eta, "ARC", alignment),
+      approach: "ARC",
       alignment,
     });
-    // b truly 2.0 s out, missed -60 (his guess 0.8 s); c 1.5 s, +20 (1.8 s); d and aa 1.5 s, -20 (1.2 s); a a bull rusher with no threat.
-    const list = [due("b", 3.0, "INTERIOR"), due("c", 2.5, "INTERIOR"), due("d", 2.5, "EDGE"), due("a", undefined, "EDGE"), due("aa", 2.5, "EDGE")];
+    // b truly 2.0 s out, missed -60 (his guess 0.8 s); c 1.5 s, +20 (1.8 s); d and aa 1.5 s, -20 (1.2 s).
+    const list = [due("b", 3.0, "INTERIOR"), due("c", 2.5, "INTERIOR"), due("d", 2.5, "EDGE"), due("aa", 2.5, "EDGE")];
     const misses = { b: -60, c: 20, d: -20, aa: -20 };
-    expect([...list].sort(d36Order("EDGE")).map((d) => String(d.rusher))).toEqual(["aa", "d", "c", "b", "a"]);
-    expect([...list].sort(d36Order("EDGE", { rule: ruleOf("TO_THE_TENTH", misses), tick: 1.0 })).map((d) => String(d.rusher))).toEqual(["b", "aa", "d", "c", "a"]);
+    expect([...list].sort(d36Order("EDGE")).map((d) => String(d.rusher))).toEqual(["aa", "d", "c", "b"]);
+    expect([...list].sort(d36Order("EDGE", { rule: ruleOf("TO_THE_TENTH", misses), tick: 1.0 })).map((d) => String(d.rusher))).toEqual(["b", "aa", "d", "c"]);
     // b missed -42: his guess 1.16 s, to the tenth 1.2 s, as d's and aa's, so INTERIOR after them under EDGE; under
     // AT_MOST_HALF his product, 1160, is below theirs, 1200, so he is first.
     const misses2 = { ...misses, b: -42 };
-    expect([...list].sort(d36Order("EDGE", { rule: ruleOf("TO_THE_TENTH", misses2), tick: 1.0 })).map((d) => String(d.rusher))).toEqual(["aa", "d", "b", "c", "a"]);
-    expect([...list].sort(d36Order("INTERIOR", { rule: ruleOf("TO_THE_TENTH", misses2), tick: 1.0 })).map((d) => String(d.rusher))).toEqual(["b", "aa", "d", "c", "a"]);
-    expect([...list].sort(d36Order("EDGE", { rule: ruleOf("AT_MOST_HALF", misses2), tick: 1.0 })).map((d) => String(d.rusher))).toEqual(["b", "aa", "d", "c", "a"]);
+    expect([...list].sort(d36Order("EDGE", { rule: ruleOf("TO_THE_TENTH", misses2), tick: 1.0 })).map((d) => String(d.rusher))).toEqual(["aa", "d", "b", "c"]);
+    expect([...list].sort(d36Order("INTERIOR", { rule: ruleOf("TO_THE_TENTH", misses2), tick: 1.0 })).map((d) => String(d.rusher))).toEqual(["b", "aa", "d", "c"]);
+    expect([...list].sort(d36Order("EDGE", { rule: ruleOf("AT_MOST_HALF", misses2), tick: 1.0 })).map((d) => String(d.rusher))).toEqual(["b", "aa", "d", "c"]);
   });
 
   it("D15's side under his guess: at must act SET_OFF's men inside the half second are the men he guesses within it, and NEAREST the man he guesses nearest; the alarm's own man as before", () => {
@@ -862,26 +861,6 @@ describe("ADR-089 step 7, 2.12: the book draws his miss at a man's first registr
     expect(missed).toBeGreaterThan(0);
   });
 
-  it("a bull rusher registered at his push window's first report draws his :feel with no rollRef; registered again after he came round behind, he keeps his first miss", () => {
-    const records: BookRecord[] = [];
-    const book = feelBook("feel-book-push", DIALS, records, qbAt(55));
-    book.registerPush(id("p"), 1.5);
-    expect(records).toHaveLength(1);
-    const feel = records[0]!.check as PocketFeelEmission;
-    expect(records[0]!.kind).toBe("feel");
-    expect("rollRef" in feel).toBe(false);
-    expect(feel.roll.rngLabel).toBe("book/sight/t1.5/p:feel");
-    expect(feel.margin).toBe(missAt(FEEL_CURVE, 55, feel.roll.raw));
-    expect(book.missOf(id("p"))).toBe(feel.margin);
-    // He comes round behind (his threat retired by the move, so no :return look), then is registered again.
-    book.cameRoundBehind(2.0, [{ rusher: id("p"), threat: undefined }]);
-    expect(book.sees(id("p"))).toBe(false);
-    book.registerPush(id("p"), 2.5);
-    expect(book.sees(id("p"))).toBe(true);
-    expect(records.filter((r) => r.kind === "feel")).toHaveLength(1);
-    expect(book.missOf(id("p"))).toBe(feel.margin);
-  });
-
   it("a man registered again by a :return look after he came round behind keeps his first miss: no second :feel", () => {
     let again = 0;
     for (let i = 0; i < 60; i++) {
@@ -909,10 +888,8 @@ describe("ADR-089 step 7, 2.12: the book draws his miss at a man's first registr
     const records: BookRecord[] = [];
     const book = feelBook("feel-book-none", undefined, records, qbAt(50));
     book.snapLooks([threat("a", 2.0, "FREE", "EDGE"), threat("b", 3.0, "THROUGH", "INTERIOR")]);
-    book.registerPush(id("p"), 1.5);
     expect(records.some((r) => r.kind === "feel")).toBe(false);
     expect(book.guess).toBeUndefined();
-    expect(book.missOf(id("p"))).toBeUndefined();
     const withDials = feelBook("feel-book-none", { missSize: FEEL_CURVE, guessTick: "AT_MOST_HALF" }, [], qbAt(50));
     expect(withDials.guess?.reading).toBe("AT_MOST_HALF");
     expect(withDials.guess?.halfTenths).toBe(5);
@@ -924,10 +901,10 @@ describe("ADR-089 step 7, 2.12: the book draws his miss at a man's first registr
 
 const SEEDS = 20;
 /** Each tree at the other tick reading. */
-const JF1_HALF: Tunables = withStep7(J0_TUNABLES, { feel: FEEL_GUESS_HALF });
+const JF1_HALF: Tunables = withStep7(J0L_TUNABLES, { feel: FEEL_GUESS_HALF });
 const H0_JF1_HALF: Tunables = withStep7(H0_J0, { feel: FEEL_GUESS_HALF });
 type Fixture = readonly [string, () => { readonly state: MatchGameState; readonly calls: PlayCalls }];
-const S7W_FIXTURES: readonly Fixture[] = PASS_FIXTURES;
+const S7LW_FIXTURES: readonly Fixture[] = PASS_FIXTURES;
 const H0_FIXTURES: readonly Fixture[] = [
   ...PASS_FIXTURES.map(([n, b]): Fixture => [
     `${n}, pictured`,
@@ -946,7 +923,7 @@ const H0_FIXTURES: readonly Fixture[] = [
 ];
 /** The trees, each with its base (J0's block on the same tree) and its fixtures. */
 const TREES = [
-  { name: "shape S", jf1: JF1_TUNABLES, half: JF1_HALF, j0: J0_TUNABLES, fixtures: S7W_FIXTURES },
+  { name: "shape L", jf1: JF1L_TUNABLES, half: JF1_HALF, j0: J0L_TUNABLES, fixtures: S7LW_FIXTURES },
   { name: "H0", jf1: H0_JF1, half: H0_JF1_HALF, j0: H0_J0, fixtures: H0_FIXTURES },
 ] as const;
 
@@ -972,9 +949,8 @@ const withoutFeels = (records: readonly Step7Record[]): readonly Step7Record[] =
 const same = (a: readonly MatchEventEnvelope[], b: readonly MatchEventEnvelope[]): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 describe("ADR-089 step 7, 2.12: his guess in play (arm JF1)", () => {
-  it("one :feel a registered rusher a play, right after the look that registers him and naming it, or a bull rusher's at his push window with no rollRef; its margin his miss from his pocketFeel", () => {
+  it("one :feel a registered rusher a play, right after the look that registers him and naming it; its margin his miss from his pocketFeel", () => {
     let feels = 0;
-    let pushes = 0;
     let looked = 0;
     let again = 0;
     for (const tree of TREES) {
@@ -1002,7 +978,6 @@ describe("ADR-089 step 7, 2.12: his guess in play (arm JF1)", () => {
             looked += 1;
           }
           if (r.kind === "pocketFeel") {
-            const who = String(r.payload.actors[1]);
             feels += 1;
             expect(r.payload.checkKind).toBe(POCKET_FEEL_KIND);
             expect(r.payload.actors).toEqual([qb.bio.id, r.payload.actors[1]]);
@@ -1013,12 +988,6 @@ describe("ADR-089 step 7, 2.12: his guess in play (arm JF1)", () => {
             expect(r.payload.tier).toBe(tierFor(tree.jf1, r.payload.margin));
             expect("target" in r.payload).toBe(false);
             expect(r.payload.roll.rngLabel).toMatch(/\/sight\/t\d+\.\d\/[^/]+:feel$/);
-            if (r.payload.rollRef === undefined) {
-              // A bull rusher, registered at his push window with no look.
-              pushes += 1;
-              expect(felt.has(who), p.key).toBe(false);
-              felt.add(who);
-            }
           }
         });
         const perRusher = new Map<string, number>();
@@ -1028,23 +997,20 @@ describe("ADR-089 step 7, 2.12: his guess in play (arm JF1)", () => {
         expect(p.play.records.some((r) => r.kind === "boxFeel")).toBe(false);
       }
     }
-    // MEASURED on these plays (`step7/build/logs/part-2.12/measure/run3/measure.log`): 156 `:feel` CHECKs,
-    // 146 at a look and 10 at a bull rusher's push window, and 25 men registered again after a return.
     expect(feels).toBeGreaterThan(0);
     expect(looked).toBeGreaterThan(0);
-    expect(pushes).toBeGreaterThan(0);
-    expect(feels).toBe(looked + pushes);
+    expect(feels).toBe(looked);
     expect(again).toBeGreaterThan(0);
   });
 
   it("his pocketFeel is read by registry id: the first :feel of a play shows the same die at 30 and at 70, each rating's own miss, and the size of the miss falls with the rating", () => {
     let compared = 0;
-    for (const [fixture, build] of S7W_FIXTURES) {
+    for (const [fixture, build] of S7LW_FIXTURES) {
       for (let i = 0; i < SEEDS; i++) {
         const { state, calls } = build();
-        const declared = withDeclaredAlignments(state, calls, JF1_TUNABLES);
+        const declared = withDeclaredAlignments(state, calls, JF1L_TUNABLES);
         const seed = `s7-feel-${fixture}-${i}`;
-        const [poor, good] = [30, 70].map((r) => feelsOf(playS7(withQbRatings(state, { pocketFeel: r }), declared, seed, JF1_TUNABLES).records)[0]?.payload);
+        const [poor, good] = [30, 70].map((r) => feelsOf(playS7(withQbRatings(state, { pocketFeel: r }), declared, seed, JF1L_TUNABLES).records)[0]?.payload);
         if (poor === undefined || good === undefined) continue;
         compared += 1;
         expect(poor.roll.rngLabel).toBe(good.roll.rngLabel);
@@ -1085,7 +1051,7 @@ describe("ADR-089 step 7, 2.12: his guess in play (arm JF1)", () => {
     } finally {
       H.zero = false;
     }
-    expect(compared).toBe(2 * SEEDS * (S7W_FIXTURES.length + H0_FIXTURES.length));
+    expect(compared).toBe(2 * SEEDS * (S7LW_FIXTURES.length + H0_FIXTURES.length));
     // MEASURED on these 1,080 plays (`step7/build/logs/part-2.12/measure/run3/measure.log`): 306 `:feel`
     // CHECKs, each at 0.
     expect(felt).toBeGreaterThan(0);
@@ -1130,7 +1096,7 @@ describe("ADR-089 step 7, 2.12: his guess in play (arm JF1)", () => {
       }
     }
     // MEASURED on these plays (`step7/build/logs/part-2.12/measure/run3/measure.log`): under TO_THE_TENTH 8
-    // of 260 on shape S and 27 of 280 on H0's tree, under AT_MOST_HALF 8 of 260 and 25 of 280.
+    // of 260 on the other test tree (before it moved to shape L on 2026-12-25) and 27 of 280 on H0's tree, under AT_MOST_HALF 8 of 260 and 25 of 280.
     expect(parted.TO_THE_TENTH).toBeGreaterThan(0);
     expect(parted.AT_MOST_HALF).toBeGreaterThan(0);
   });
@@ -1157,15 +1123,15 @@ describe("ADR-089 step 7, 2.12: his guess in play (arm JF1)", () => {
 
   it("refused before the first die: by P22 when it is withheld, by the gate with ONE_ROLL's P13r withheld in the build, and by name under ONE_ROLL (W12(a)), FIRST_LOOK and no registration, the recorder untouched", () => {
     const { state, calls } = buildScenario();
-    const declared = withDeclaredAlignments(state, calls, JF1_TUNABLES);
-    const withheld = (): unknown => simulatePassPlayWith(state, declared, "s7-feel-refused", JF1_TUNABLES, { petitions: { ...GRANTED_S7, P22: false } });
+    const declared = withDeclaredAlignments(state, calls, JF1L_TUNABLES);
+    const withheld = (): unknown => simulatePassPlayWith(state, declared, "s7-feel-refused", JF1L_TUNABLES, { petitions: { ...GRANTED_S7, P22: false } });
     expect(withheld).toThrow(PocketRulesError);
     expect(withheld).toThrow("his guess from pocketFeel (pocket.feel.guess POCKET_FEEL) is refused until petition P22 is lifted: each guess is a pocket_feel CHECK, a kind P22 adds");
     // Under the build's own petitions every one of its petitions is lifted (step 7's lift), so the gate refuses nothing and it plays;
     // ONE_ROLL's P13r and P21r are lifted too: under the build's own petitions the gate passes it, and the guess with the one roll is refused by name (W12(a)).
     // With P13r withheld the gate refuses ONE_ROLL by name first.
-    expect(() => simulatePassPlay(state, declared, "s7-feel-refused", JF1_TUNABLES)).not.toThrow();
-    const oneRollBuild = withStep7(J10_TUNABLES, { feel: FEEL_GUESS });
+    expect(() => simulatePassPlay(state, declared, "s7-feel-refused", JF1L_TUNABLES)).not.toThrow();
+    const oneRollBuild = withStep7(J10L_TUNABLES, { feel: FEEL_GUESS });
     expect(() => simulatePassPlay(state, withDeclaredAlignments(state, calls, oneRollBuild), "s7-feel-refused", oneRollBuild)).toThrow(Step7PartNotBuiltError);
     expect(() =>
       simulatePassPlayWith(state, withDeclaredAlignments(state, calls, oneRollBuild), "s7-feel-refused", oneRollBuild, { petitions: { ...GRANTED_S7, P13r: false } }),
@@ -1174,22 +1140,22 @@ describe("ADR-089 step 7, 2.12: his guess in play (arm JF1)", () => {
       simulatePassPlayWith(state, withDeclaredAlignments(state, calls, tunables), "s7-feel-refused", tunables, { petitions: GRANTED_S7 });
     // ONE_ROLL: J10's block with his guess (W12(a): P22's rollRef names the look that registered him, and no
     // petition writes it for the one roll yet).
-    const oneRoll = withStep7(J10_TUNABLES, { feel: FEEL_GUESS });
+    const oneRoll = withStep7(J10L_TUNABLES, { feel: FEEL_GUESS });
     expect(playUnder(oneRoll)).toThrow(Step7PartNotBuiltError);
     expect(playUnder(oneRoll)).toThrow(
       "his guess under the registration ONE_ROLL (pocket.feel.guess POCKET_FEEL with pocket.sight.registration ONE_ROLL; P22's pocket_feel CHECK names the look that registered a man, and no petition writes its rollRef for the one roll yet) is not built yet (step-7 plan §2.12)",
     );
     // FIRST_LOOK (J2's block), no registration (J3's, the sidestep alone) and no sight block: no look registers him.
-    expect(playUnder(withStep7(J2W_TUNABLES, { feel: FEEL_GUESS }))).toThrow(
+    expect(playUnder(withStep7(J2L_TUNABLES, { feel: FEEL_GUESS }))).toThrow(
       "his guess without the looks (pocket.feel.guess POCKET_FEEL with pocket.sight.registration FIRST_LOOK; his miss is drawn at the look that registers a man, a pocket_sense CHECK) is not built yet (step-7 plan §2.12)",
     );
-    expect(playUnder(withStep7(J3W_TUNABLES, { feel: FEEL_GUESS }))).toThrow(Step7PartNotBuiltError);
-    expect(playUnder(withStep7(J3W_TUNABLES, { feel: FEEL_GUESS }))).toThrow(
+    expect(playUnder(withStep7(J3L_TUNABLES, { feel: FEEL_GUESS }))).toThrow(Step7PartNotBuiltError);
+    expect(playUnder(withStep7(J3L_TUNABLES, { feel: FEEL_GUESS }))).toThrow(
       "his guess without the looks (pocket.feel.guess POCKET_FEEL with no pocket.sight.registration; his miss is drawn at the look that registers a man, a pocket_sense CHECK) is not built yet (step-7 plan §2.12)",
     );
     // With no sight block at all the tree is refused as a shape (`pocketRulesOf`), before the gate.
-    expect(playUnder(withStep7(S7W_TUNABLES, { feel: FEEL_GUESS }))).toThrow(PocketRulesError);
-    expect(playUnder(withStep7(S7W_TUNABLES, { feel: FEEL_GUESS }))).toThrow("the feel block (pocket.feel) without the sight block (pocket.sight)");
+    expect(playUnder(withStep7(S7LW_TUNABLES, { feel: FEEL_GUESS }))).toThrow(PocketRulesError);
+    expect(playUnder(withStep7(S7LW_TUNABLES, { feel: FEEL_GUESS }))).toThrow("the feel block (pocket.feel) without the sight block (pocket.sight)");
   });
 });
 

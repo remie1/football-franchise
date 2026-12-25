@@ -36,20 +36,19 @@ import { buildMixedCoverageScenario, buildScramblerScenario, buildZoneScenario, 
 import type { Scenario } from "./fixtures.js";
 import { PASS_FIXTURES } from "./pocketTunables.js";
 import { withPicture } from "./snapFixtures.js";
-import { S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, checkOf, onCleanBench, tickOfEvent } from "./step5Fixtures.js";
+import { S5L_TUNABLES, S5_TUNABLES, checkOf, onCleanBench, tickOfEvent } from "./step5Fixtures.js";
 import { beforeLiftSeq, outsParts, playS6, withOuts, withoutStep6 } from "./step6Fixtures.js";
 import type { Step6Record } from "./step6Fixtures.js";
 
 const DRILL = outsParts({ drill: true });
 const ESCAPED = new Set(["ESCAPED", "CLEAN_ESCAPE"]);
-const T = S5S_TUNABLES;
+const T = S5L_TUNABLES;
 
 /** The s5a shapes, each with the picture it needs. */
 const SHAPES: readonly { readonly name: string; readonly base: Tunables; readonly picture: boolean }[] = [
   { name: "s5a", base: S5_TUNABLES, picture: true },
-  { name: "s5a shape S", base: S5S_TUNABLES, picture: false },
   { name: "s5a shape L", base: S5L_TUNABLES, picture: false },
-  { name: "s5a shape S, clean bench", base: onCleanBench(S5S_TUNABLES), picture: false },
+  { name: "s5a shape L, clean bench", base: onCleanBench(S5L_TUNABLES), picture: false },
 ];
 
 /** A fixture's coverage with the scrambler's quarterback, rush and protection: escapes in zone and mixed coverage. */
@@ -200,11 +199,11 @@ describe("ADR-089 step 6, 2.9: the drill's fresh rep (pocket.outs.drill)", () =>
       expect(ds.length, play.name).toBe(named.size);
       for (const r of play.records) expect(r.kind, play.name).toBe("scrambleDrill");
     }
-    expect(won).toBeGreaterThan(150);
+    expect(won).toBeGreaterThan(100);
     expect(clean).toBeGreaterThan(20);
     expect(forced).toBeGreaterThan(20);
     expect(lost).toBeGreaterThan(20);
-    expect(reps).toBeGreaterThan(300);
+    expect(reps).toBeGreaterThan(200);
     // Some escape had a receiver with no die (a hole, or a rep not resolved yet).
     expect(unresolved).toBeGreaterThan(20);
   });

@@ -2,13 +2,11 @@
  * ADR-089 step 4: WHAT THE PLAY HANDS THE CONTACT BOOK AND THE REBUILD (`sim/passPlay.ts`; D21;
  * §4.5 item 6; review CT4-3).
  *
- * The book, the beat draw, the rebuild and the move branch are watched through their own modules
+ * The book, the rebuild and the move branch are watched through their own modules
  * (each wraps the real function, so every play runs as it would). On corpora of the pass fixtures
- * under the design's shape, shape S and shape L, they hold:
+ * with and without the snap picture, they hold:
  *  - every DELAYED publication reaches the book with the same wait, a STEP_UP's among them (M14);
- *  - a won rep under shape S starts its contact time at the beat's own breaking time `T` when the
- *    threat is built on the beat's tick (M17);
- *  - a won rep under shape L starts its crossing from the margin on the win's tick and the margin on
+ *  - a won rep starts its crossing from the margin on the win's tick and the margin on
  *    the tick before, as the stream's `pass_rush_tick` CHECKs carry them (M16);
  *  - every shed that does not end the play is followed by one rebuild on its tick, and the move
  *    branch on that tick runs only when the rebuild forces him and reads the rebuilt threats (M19,
@@ -25,14 +23,12 @@ import type { CrossingAtWin } from "../src/sim/contactBook.js";
 import type { Tunables } from "../src/tunables.js";
 import { PASS_FIXTURES, tickOf } from "./pocketTunables.js";
 import { withPicture } from "./snapFixtures.js";
-import { S4L_TUNABLES, S4S_TUNABLES, S4_TUNABLES, T_TUNABLES, playStep4 } from "./step4Fixtures.js";
+import { S4L_TUNABLES, S4_TUNABLES, T_TUNABLES, playStep4 } from "./step4Fixtures.js";
 import type { Step4Play } from "./step4Fixtures.js";
 
 type Call =
   | { readonly kind: "DELAYED"; readonly rusher: string; readonly before: number; readonly after: number }
-  | { readonly kind: "WON_S"; readonly rusher: string; readonly wonAtTick: number; readonly breaking: number }
   | { readonly kind: "WON_L"; readonly rusher: string; readonly wonAtTick: number; readonly margin: number; readonly previousMargin: number | undefined }
-  | { readonly kind: "BEAT"; readonly rusher: string; readonly T: number; readonly tick: number | undefined }
   | { readonly kind: "REBUILD"; readonly tick: number; readonly threats: unknown; readonly forced: boolean; readonly pocket: string }
   | { readonly kind: "MOVEMENT"; readonly tick: number; readonly threats: unknown }
   | { readonly kind: "ACCURACY"; readonly label: string };
@@ -42,10 +38,6 @@ const spy = vi.hoisted(() => ({ calls: [] as Call[] }));
 vi.mock("../src/sim/contactBook.js", async (importOriginal) => {
   const real = await importOriginal<typeof import("../src/sim/contactBook.js")>();
   class WatchedBook extends real.ContactBook {
-    override startWonRepS(threat: ArrivalClock, breakingSeconds: number): void {
-      spy.calls.push({ kind: "WON_S", rusher: String(threat.rusher), wonAtTick: threat.wonAtTick, breaking: breakingSeconds });
-      super.startWonRepS(threat, breakingSeconds);
-    }
     override startWonRepL(threat: ArrivalClock, crossing: CrossingAtWin): void {
       spy.calls.push({
         kind: "WON_L",
@@ -62,18 +54,6 @@ vi.mock("../src/sim/contactBook.js", async (importOriginal) => {
     }
   }
   return { ...real, ContactBook: WatchedBook };
-});
-
-vi.mock("../src/resolve/beatClock.js", async (importOriginal) => {
-  const real = await importOriginal<typeof import("../src/resolve/beatClock.js")>();
-  return {
-    ...real,
-    drawBeat: (args: Parameters<typeof real.drawBeat>[0]) => {
-      const out = real.drawBeat(args);
-      spy.calls.push({ kind: "BEAT", rusher: String(args.rusher.bio.id), T: out.T, tick: out.tick });
-      return out;
-    },
-  };
 });
 
 vi.mock("../src/sim/contactTick.js", async (importOriginal) => {
@@ -128,10 +108,9 @@ const contestFirst = (t: Tunables): Tunables => {
 const SEEDS = 40;
 const SETS: readonly (readonly [string, Tunables, boolean])[] = [
   ["S4", S4_TUNABLES, true],
-  ["S4S", S4S_TUNABLES, false],
   ["S4L", S4L_TUNABLES, false],
   ["T", T_TUNABLES, false],
-  ["S4S-CBT", contestFirst(S4S_TUNABLES), false],
+  ["S4L-CBT", contestFirst(S4L_TUNABLES), false],
   ["T-CBT", contestFirst(T_TUNABLES), false],
 ];
 /**
@@ -190,26 +169,8 @@ describe("ADR-089 step 4: every DELAYED wait joins the contact book (CT4-3 M14)"
 });
 
 describe("ADR-089 step 4: a won rep's contact time starts where the win was made (CT4-3 M17, M16)", () => {
-  it("shape S: a threat built on the beat's tick starts at the beat's own breaking time T", () => {
-    let onBeat = 0;
-    let offGrid = 0;
-    for (const p of corpus) {
-      const lastBeat = new Map<string, Extract<Call, { kind: "BEAT" }>>();
-      for (const c of p.calls) {
-        if (c.kind === "BEAT") lastBeat.set(c.rusher, c);
-        if (c.kind !== "WON_S") continue;
-        const beat = lastBeat.get(c.rusher);
-        if (beat === undefined || beat.tick !== c.wonAtTick) continue;
-        onBeat++;
-        expect(c.breaking, p.label).toBe(beat.T);
-        if (beat.T !== c.wonAtTick) offGrid++;
-      }
-    }
-    expect(onBeat).toBeGreaterThan(0);
-    expect(offGrid).toBeGreaterThan(0);
-  });
 
-  it("shape L: the crossing reads the win's margin and the margin on the tick before, as the stream carries them", () => {
+  it("the crossing reads the win's margin and the margin on the tick before, as the stream carries them", () => {
     const step = S4L_TUNABLES.clock.tickStepSeconds;
     let read = 0;
     let previousNonZero = 0;

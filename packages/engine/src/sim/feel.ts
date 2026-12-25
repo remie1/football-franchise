@@ -7,11 +7,13 @@
  * (`sim/sight.ts`'s `assertStep7Built` refuses it, by name, under ONE_ROLL, under FIRST_LOOK and with
  * no registration), and his feel for the box only at the hemmed-in pick (`pocket.feel.hemmed`, plan
  * §2.14: `boxFeelAt` once a pick, the other six inside it under `boxFeel` FEEL; 2.13, below), so `legacy`,
- * every bundle of steps 1 to 6, kind T, shape L, P-18c's all-off tree and every first-half arm (J0 among
- * them, the feel at the truth) call nothing in this file.
+ * every bundle of steps 1 to 6, kind T, shape L before `STEP7_ON_L_BUILT`, P-18c's all-off tree and every
+ * first-half arm (J0 among them, the feel at the truth) call nothing in this file. On shape L (once the
+ * constant is true) his guess reads the same: E is a percent of the TRUE time left of a live threat
+ * (`etaTick - tick`), so no clock shape enters, and a bull rusher there is looked for like any other rusher (owner
+ * ruling of 2026-12-18), so every man's one miss is drawn at the look or roll that registers him.
  *
- * THE DRAW (AM-21 `guess`; P22, in contracts since 995805a). At the look that registers a man (a bull
- * rusher, registered with no look, at his push window's first report), one d100 on the play's sight
+ * THE DRAW (AM-21 `guess`; P22, in contracts since 995805a). At the look that registers a man one d100 on the play's sight
  * fork, labeled `sight/t<tick>/<rusherId>:feel`, face f, fixes his miss for that man for the play as a
  * whole number E, in percent:
  *
@@ -290,6 +292,11 @@ export function guessRuleOf(tunables: Tunables, reading: GuessTick, missOf: (rus
 export interface GuessedMan {
   readonly rusher: PlayerId;
   readonly etaTick: number;
+  /**
+   * ADR-089 distance build (P28b): a man still in his block, felt by his time (`engaged`): his felt time is read by the
+   * truth, never guessed (his miss is drawn for the day he is a threat), so a guess of him is his true tenths.
+   */
+  readonly engaged?: boolean;
 }
 
 /** A man in an order: his alignment too, for an equal guess (EDGE first, `arrival.simultaneousArrivalPriority`). */
@@ -297,14 +304,19 @@ export interface GuessedThreat extends GuessedMan {
   readonly alignment: RushAlignment;
 }
 
+/** The miss his guess of `man` carries: his drawn one, none (0) for a man in his block, whose felt time is the truth. */
+function missFor(rule: GuessRule, man: GuessedMan): number {
+  return man.engaged === true ? 0 : rule.missOf(man.rusher);
+}
+
 /** Whether he guesses `man` within `boundTenths` on `tick` (`guessWithin` on the man's true tenths and his miss). */
 export function guessesWithin(rule: GuessRule, man: GuessedMan, tick: number, boundTenths: number): boolean {
-  return guessWithin(rule.reading, trueTenths(man.etaTick, tick), rule.missOf(man.rusher), boundTenths);
+  return guessWithin(rule.reading, trueTenths(man.etaTick, tick), missFor(rule, man), boundTenths);
 }
 
 /** The key `man` is ordered by on `tick`, the smallest first (`guessKey`). */
 export function guessOrderKey(rule: GuessRule, man: GuessedMan, tick: number): number {
-  return guessKey(rule.reading, trueTenths(man.etaTick, tick), rule.missOf(man.rusher));
+  return guessKey(rule.reading, trueTenths(man.etaTick, tick), missFor(rule, man));
 }
 
 /**

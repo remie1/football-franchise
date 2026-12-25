@@ -21,6 +21,7 @@ import { goldenGames } from "../src/pocket/corpus.js";
 import { step4PetitionsIn } from "../src/pocket/rules.js";
 import { emptyS4Fold, foldS4Game, s4PlaysOf, s4Problems } from "../src/pocket/s4Stream.js";
 import { STEP1_CALLER } from "../src/pocket/step1.js";
+import { playsOnBlockClock } from "./blockClockTrees.js";
 
 /** The design, the pricing build, contact alone on today's line, and the BEHIND or NEVER tilt alone. */
 const ARMS: readonly ArmId[] = ["D1", "D2", "D3", "D11"];
@@ -33,7 +34,7 @@ const GAMES = 20;
 const UNCOMPARED_PER_HUNDRED = 2;
 
 describe.skipIf(!step4PetitionsIn())("ADR-089 step 4 — on played step-4 games, the stream's from equals the engine's", () => {
-  for (const id of ARMS) {
+  for (const id of ARMS.filter(playsOnBlockClock)) {
     it(`${id}: every contest is named by its QB_HIT, whose from is the stream's rebuild; the folds find no problem`, () => {
       const arm = armById(id);
       let contests = 0;

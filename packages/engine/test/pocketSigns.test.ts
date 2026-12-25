@@ -94,34 +94,34 @@ import type { MatchGameState, PlayCalls } from "../src/types.js";
 import { buildScenario, makePlayer } from "./fixtures.js";
 import { PASS_FIXTURES, RULE_SETS } from "./pocketTunables.js";
 import { frontWithPicture, withPicture } from "./snapFixtures.js";
-import { S4S_TUNABLES, S4_TUNABLES } from "./step4Fixtures.js";
-import { S5S_TUNABLES, S5_TUNABLES } from "./step5Fixtures.js";
-import { S6S_TUNABLES, S6_TUNABLES, withOuts } from "./step6Fixtures.js";
+import { S4L_TUNABLES, S4_TUNABLES } from "./step4Fixtures.js";
+import { S5L_TUNABLES, S5_TUNABLES } from "./step5Fixtures.js";
+import { S6L_TUNABLES, S6_TUNABLES, withOuts } from "./step6Fixtures.js";
 import {
   ALARM_TABLES_FILED,
   ALARM_TABLES_J2,
-  ALL_OFF_S7_TUNABLES,
+  ALL_OFF_S7L_TUNABLES,
   CONTACT_CHOICE_FILED,
   FIRST_LOOK,
-  J0_TUNABLES,
-  J1_TUNABLES,
-  J2W_TUNABLES,
+  J0L_TUNABLES,
+  J1L_TUNABLES,
+  J2L_TUNABLES,
   J2_TUNABLES,
-  J3W_TUNABLES,
+  J3L_TUNABLES,
   J3_TUNABLES,
-  J4W_TUNABLES,
+  J4L_TUNABLES,
   J4_TUNABLES,
-  J5W_TUNABLES,
+  J5L_TUNABLES,
   J5_TUNABLES,
-  J6W_TUNABLES,
+  J6L_TUNABLES,
   J6_TUNABLES,
-  J7W_TUNABLES,
+  J7L_TUNABLES,
   J7_TUNABLES,
   J10_H0_TUNABLES,
-  J10_TUNABLES,
+  J10L_TUNABLES,
   LOOKS_FILED,
   OUTS_UNSEEN,
-  S7W_TUNABLES,
+  S7LW_TUNABLES,
   S7_TUNABLES,
   SIGHT_FILED,
   SIGHT_J0_BUILT,
@@ -188,8 +188,8 @@ const H0_FIXTURES: readonly (readonly [string, Build])[] = [
     },
   ],
 ];
-/** Shape S's fixtures: the pass fixtures, which end with the bull rusher. */
-const S_FIXTURES: readonly (readonly [string, Build])[] = PASS_FIXTURES;
+/** The fixtures with no picture: the pass fixtures, which end with the bull rusher. */
+const L_FIXTURES: readonly (readonly [string, Build])[] = PASS_FIXTURES;
 /** The fixtures with qb1's poise at `poise` (a test value). */
 const atPoise = (fixtures: readonly (readonly [string, Build])[], poise: number): readonly (readonly [string, Build])[] =>
   fixtures.map(([name, build]) => [
@@ -310,21 +310,21 @@ describe("ADR-089 step 7, 2.8: the trait counted once: its budget term is left o
     const keep: readonly (readonly [string, Tunables, boolean])[] = [
       ...RULE_SETS.map(({ name, tunables }) => [name, tunables, false] as const),
       ["s4", S4_TUNABLES, false],
-      ["s4 shape S", S4S_TUNABLES, false],
+      ["s4 shape L", S4L_TUNABLES, false],
       ["s5a", S5_TUNABLES, false],
-      ["s5a shape S", S5S_TUNABLES, false],
+      ["s5a shape L", S5L_TUNABLES, false],
       ["s6", S6_TUNABLES, false],
-      ["s6 shape S", S6S_TUNABLES, false],
-      ["pocket-1.s7 with no sight block", S7W_TUNABLES, false],
-      ["the all-off tree", ALL_OFF_S7_TUNABLES, true],
-      ["FIRST_LOOK alone", withStep7(S7W_TUNABLES, { sight: { registration: FIRST_LOOK } }), true],
+      ["s6 shape L", S6L_TUNABLES, false],
+      ["pocket-1.s7 with no sight block", S7LW_TUNABLES, false],
+      ["the all-off tree", ALL_OFF_S7L_TUNABLES, true],
+      ["FIRST_LOOK alone", withStep7(S7LW_TUNABLES, { sight: { registration: FIRST_LOOK } }), true],
       ["J2", J2_TUNABLES, true],
-      ["J2's block on shape S", J2W_TUNABLES, true],
-      ["J3's block", J3W_TUNABLES, true],
-      ["J4's block", J4W_TUNABLES, true],
-      ["J5's block", J5W_TUNABLES, true],
-      ["J6's block", J6W_TUNABLES, true],
-      ["J7's block", J7W_TUNABLES, true],
+      ["J2's block on shape L", J2L_TUNABLES, true],
+      ["J3's block", J3L_TUNABLES, true],
+      ["J4's block", J4L_TUNABLES, true],
+      ["J5's block", J5L_TUNABLES, true],
+      ["J6's block", J6L_TUNABLES, true],
+      ["J7's block", J7L_TUNABLES, true],
       ["J3", J3_TUNABLES, true],
       ["J4", J4_TUNABLES, true],
       ["J5", J5_TUNABLES, true],
@@ -332,14 +332,14 @@ describe("ADR-089 step 7, 2.8: the trait counted once: its budget term is left o
       ["J7", J7_TUNABLES, true],
     ];
     const drop: readonly (readonly [string, Tunables])[] = [
-      ["J1", J1_TUNABLES],
+      ["J1", J1L_TUNABLES],
       ["J1 on H0's tree", underLooks(S7_TUNABLES, { registration: LOOKS_FILED })],
-      ["J0", J0_TUNABLES],
+      ["J0", J0L_TUNABLES],
       ["J0's block on H0's tree", underLooks(S7_TUNABLES, SIGHT_FILED)],
-      ["the looks with the alarm", underLooks(S7W_TUNABLES, { registration: LOOKS_FILED, alarm: { tables: ALARM_TABLES_J2 } })],
-      ["the one roll alone", withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_ONE_ROLL })],
+      ["the looks with the alarm", underLooks(S7LW_TUNABLES, { registration: LOOKS_FILED, alarm: { tables: ALARM_TABLES_J2 } })],
+      ["the one roll alone", withStep7(withOuts(S7LW_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_ONE_ROLL })],
       ["the one roll alone on H0's tree", withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_ONE_ROLL })],
-      ["J10", J10_TUNABLES],
+      ["J10", J10L_TUNABLES],
       ["J10 on H0's tree", J10_H0_TUNABLES],
     ];
     const play = (t: Tunables, step7: boolean, seed: string): void => {
@@ -376,16 +376,16 @@ describe("ADR-089 step 7, 2.8: the trait counted once: its budget term is left o
   });
 
   it("in play: under the looks a play whose every look registers him EARLY is its base's with the term at 0, event for event, and some such plays part from the base that keeps it", () => {
-    const base = withOuts(S7W_TUNABLES, OUTS_UNSEEN);
+    const base = withOuts(S7LW_TUNABLES, OUTS_UNSEEN);
     const baseAtZero = withoutTraitBudget(base);
     let early = 0;
     let parted = 0;
-    for (const [fixture, build] of S_FIXTURES) {
+    for (const [fixture, build] of L_FIXTURES) {
       for (let i = 0; i < 30; i++) {
         const { state, calls } = build();
-        const declared = withDeclaredAlignments(state, calls, J1_TUNABLES);
+        const declared = withDeclaredAlignments(state, calls, J1L_TUNABLES);
         const seed = `trait-once-${fixture}-${i}`;
-        const j1 = playS7(state, declared, seed, J1_TUNABLES);
+        const j1 = playS7(state, declared, seed, J1L_TUNABLES);
         if (!j1.records.every((r) => r.kind === "pocketSense" && r.payload.band === "EARLY")) continue;
         const stream = JSON.stringify(j1.events);
         expect(stream, `${fixture} ${i}`).toBe(JSON.stringify(playS7(state, declared, seed, baseAtZero).events));
@@ -401,13 +401,13 @@ describe("ADR-089 step 7, 2.8: the trait counted once: its budget term is left o
 
   it("in play: under the one roll (ONE_ROLL, ruling E) a play whose every roll registers him EARLY is its base's with the term at 0, event for event, and some such plays part from the base that keeps it", () => {
     // Ruling G: the one roll on J0's outs block, as every ONE_ROLL tree is, and its base on the same block.
-    const base = withOuts(S7W_TUNABLES, OUTS_UNSEEN);
+    const base = withOuts(S7LW_TUNABLES, OUTS_UNSEEN);
     const baseAtZero = withoutTraitBudget(base);
     const oneRoll = withStep7(base, { sight: SIGHT_ONE_ROLL });
     let early = 0;
     let rolled = 0;
     let parted = 0;
-    for (const [fixture, build] of S_FIXTURES) {
+    for (const [fixture, build] of L_FIXTURES) {
       for (let i = 0; i < 30; i++) {
         const { state, calls } = build();
         const declared = withDeclaredAlignments(state, calls, oneRoll);
@@ -441,14 +441,14 @@ describe("ADR-089 step 7, 2.8: the signs in play (J7, J7's block, J0)", () => {
   const SIGNED_STAND_IN = holdAppealUnderSigns(STAND_IN);
   const ARMS: readonly { readonly name: string; readonly tunables: Tunables; readonly fixtures: readonly (readonly [string, Build])[]; readonly signs: boolean }[] = [
     { name: "J7", tunables: J7_TUNABLES, fixtures: H0_FIXTURES, signs: true },
-    { name: "J7's block", tunables: J7W_TUNABLES, fixtures: S_FIXTURES, signs: true },
-    { name: "J7's block, poise 30", tunables: J7W_TUNABLES, fixtures: atPoise(S_FIXTURES, 30), signs: true },
-    { name: "J7's block, poise 90", tunables: J7W_TUNABLES, fixtures: atPoise(S_FIXTURES, 90), signs: true },
-    { name: "J0", tunables: J0_TUNABLES, fixtures: S_FIXTURES, signs: true },
+    { name: "J7's block", tunables: J7L_TUNABLES, fixtures: L_FIXTURES, signs: true },
+    { name: "J7's block, poise 30", tunables: J7L_TUNABLES, fixtures: atPoise(L_FIXTURES, 30), signs: true },
+    { name: "J7's block, poise 90", tunables: J7L_TUNABLES, fixtures: atPoise(L_FIXTURES, 90), signs: true },
+    { name: "J0", tunables: J0L_TUNABLES, fixtures: L_FIXTURES, signs: true },
     { name: "J0's block on H0's tree", tunables: underLooks(S7_TUNABLES, SIGHT_FILED), fixtures: H0_FIXTURES, signs: true },
     { name: "H0's tree", tunables: S7_TUNABLES, fixtures: H0_FIXTURES, signs: false },
-    { name: "shape S", tunables: S7W_TUNABLES, fixtures: S_FIXTURES, signs: false },
-    { name: "J0's block without the signs", tunables: underLooks(S7W_TUNABLES, SIGHT_J0_BUILT), fixtures: S_FIXTURES, signs: false },
+    { name: "shape L", tunables: S7LW_TUNABLES, fixtures: L_FIXTURES, signs: false },
+    { name: "J0's block without the signs", tunables: underLooks(S7LW_TUNABLES, SIGHT_J0_BUILT), fixtures: L_FIXTURES, signs: false },
   ];
   const SEEDS = 15;
 
@@ -532,11 +532,11 @@ describe("ADR-089 step 7, 2.8: the signs in play (J7, J7's block, J0)", () => {
     expect(checks).toBeGreaterThan(130);
   });
 
-  it("at poise 70 the signs move no appeal: J7 is H0's play, J7's block shape S's and J0 its block without the signs, event for event, its records too; at poise 30 and 90 some plays part", () => {
+  it("at poise 70 the signs move no appeal: J7 is H0's play, J7's block the step-7 test tree's and J0 its block without the signs, event for event, its records too; at poise 30 and 90 some plays part", () => {
     const pairs: readonly (readonly [string, Tunables, Tunables, readonly (readonly [string, Build])[]])[] = [
       ["J7", J7_TUNABLES, S7_TUNABLES, H0_FIXTURES],
-      ["J7's block", J7W_TUNABLES, S7W_TUNABLES, S_FIXTURES],
-      ["J0", J0_TUNABLES, underLooks(S7W_TUNABLES, SIGHT_J0_BUILT), S_FIXTURES],
+      ["J7's block", J7L_TUNABLES, S7LW_TUNABLES, L_FIXTURES],
+      ["J0", J0L_TUNABLES, underLooks(S7LW_TUNABLES, SIGHT_J0_BUILT), L_FIXTURES],
     ];
     // 40 seeds (CHOSEN): on the first 10, J7 parted from H0's play at poise 30 on none (MEASURED, 2026-12-03,
     // step7/fix410/build/logs/eng-a/measure/after-e2.log).
@@ -568,7 +568,7 @@ describe("ADR-089 step 7, 2.8: the signs in play (J7, J7's block, J0)", () => {
     // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/e2-signs.log): 1,600 plays at poise
     // 70, each its base's; parted at poise 30: J7 6, J7's block 50, J0 14 (70 in all); at 90: J7 80, J7's block 4,
     // J0 1 (85 in all).
-    expect(same).toBe(seeds * (H0_FIXTURES.length + 2 * S_FIXTURES.length));
+    expect(same).toBe(seeds * (H0_FIXTURES.length + 2 * L_FIXTURES.length));
     for (const [poise, floor] of [
       [30, 35],
       [90, 40],
@@ -583,8 +583,8 @@ describe("ADR-089 step 7, 2.8: the signs in play (J7, J7's block, J0)", () => {
   it("same seed, same stream (rule 4): J7, J7's block and J0, the records too", () => {
     for (const [tunables, fixtures] of [
       [J7_TUNABLES, H0_FIXTURES],
-      [J7W_TUNABLES, S_FIXTURES],
-      [J0_TUNABLES, S_FIXTURES],
+      [J7L_TUNABLES, L_FIXTURES],
+      [J0L_TUNABLES, L_FIXTURES],
     ] as const) {
       for (const [fixture, build] of fixtures) {
         const { state, calls } = build();
@@ -605,7 +605,7 @@ describe("ADR-089 step 7, 2.8: the signs in play (J7, J7's block, J0)", () => {
     for (let i = 0; i < 60; i++) {
       H.lists.length = 0;
       H.tables.length = 0;
-      const own = simulatePassPlay(state, calls, `signs-own-${i}`, J7W_TUNABLES).events;
+      const own = simulatePassPlay(state, calls, `signs-own-${i}`, J7L_TUNABLES).events;
       // The build's own play reads the signs: each must-act list it ranks (the clean pick's aside) carries their stand-in.
       for (const { via, args } of H.lists) {
         const a = args as ListArgs;
@@ -613,7 +613,7 @@ describe("ADR-089 step 7, 2.8: the signs in play (J7, J7's block, J0)", () => {
         expect(a.standIn, String(i)).toEqual(SIGNED_STAND_IN);
         signed += 1;
       }
-      expect(JSON.stringify(own)).toBe(JSON.stringify(playS7(state, calls, `signs-own-${i}`, J7W_TUNABLES).events));
+      expect(JSON.stringify(own)).toBe(JSON.stringify(playS7(state, calls, `signs-own-${i}`, J7L_TUNABLES).events));
     }
     // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/e2-signs.log): 3 must-act lists, each
     // with the signs' stand-in.

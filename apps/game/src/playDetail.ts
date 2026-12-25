@@ -7,7 +7,7 @@
  * `unknown` in contracts, so the calls are read defensively and a field the stream lacks is left
  * out, never guessed. The one comparison made here — which defenders' shown assignment differs
  * from the one they played — is a display of two fields the call already carries side by side.
- * The two cross-references are each how the stream itself says a thing: which CHECK a beat, a tick
+ * The two cross-references are each how the stream itself says a thing: which CHECK a tick
  * or a threat names by its `rollRef`, for a late block (ADR-089 step 3, `lateBlocksOf` below), and
  * which `scramble` CHECK caught the quarterback at a hit's stated time, for a caught escape (ADR-089
  * P20, `caughtEscapeHitsOf` below); nothing is timed or decided here. From ADR-089 step 4 a
@@ -221,15 +221,8 @@ function disguiseRows(file: GameFile, defense: Obj | undefined): DisguiseRow[] {
 
 /**
  * "42 → 66": the die as it landed, then the total the roll states. Nothing is added up here.
- *
- * A uniform (ADR-089 P2: the breaking-time draw on a `pass_rush_beat`, shape S of the block clock)
- * is a number in (0, 1], not a face, so it is named and given to three places: "uniform 0.734".
  */
 export function sayRoll(roll: RollDetail): string {
-  if (roll.die === "uniform") {
-    const raw = `uniform ${roll.raw.toFixed(3)}`;
-    return roll.raw === roll.total ? raw : `${raw} → ${roll.total.toFixed(3)}`;
-  }
   return roll.raw === roll.total ? `${roll.raw}` : `${roll.raw} → ${roll.total}`;
 }
 
@@ -341,23 +334,19 @@ function isSecondArrival(p: CheckPayload): boolean {
  * a `blitz_pickup`, or a looper whose blocker took the exchange late in a `stunt_communication`) is
  * blocked late and weakly by that man, and the stream says so by reference, never by a label's
  * spelling:
- *  - shape S: his `pass_rush_beat` names that touching CHECK by `rollRef`, and each of his dieless
- *    `pass_rush_tick`s names the beat;
- *  - shape L: each of his rolled `pass_rush_tick`s names the touching CHECK itself;
+ *  - ticks: each of his `pass_rush_tick`s names that touching CHECK by `rollRef`;
  *  - beaten: his `RUSH_THREAT` keeps his own origin (`PICKUP_LOST` or `STUNT_LOOPER`) and names the
- *    touching CHECK, as a free runner's would; it is his because a late beat or late tick of the
- *    same rusher names the same CHECK.
- * A beat or tick is `[rusher, toucher]`; the rusher may be the man who carried the record in a
- * passed-off twist. Under `legacy`, `pocket-1.s1` and `pocket-1.s2` no beat or tick names a pickup
- * or stunt CHECK, so `beats` and `toucher` are empty and the play detail reads as it always has,
+ *    touching CHECK, as a free runner's would; it is his because a late tick of the same rusher
+ *    names the same CHECK.
+ * A tick is `[rusher, toucher]`; the rusher may be the man who carried the record in a passed-off
+ * twist. Under `legacy`, `pocket-1.s1` and `pocket-1.s2` no tick names a pickup or stunt CHECK, so
+ * `toucher` is empty and the play detail reads as it always has,
  * apart from the bare `against:` hover fix (build-v.md): an opposed roll with no modifiers no longer
  * prints an empty "against: " in its dice hover, legacy jitter ticks included (review NPC-N1).
  */
 interface LateBlocks {
   /** `rngLabel`s of the play's `blitz_pickup` and `stunt_communication` rolls. */
   readonly touching: ReadonlySet<string>;
-  /** `rngLabel`s of the late beats (shape S). */
-  readonly beats: ReadonlySet<string>;
   /** The toucher of each late block, keyed by `lateKey(rusher, the touching CHECK's label)`. */
   readonly toucher: ReadonlyMap<string, string>;
 }
@@ -373,29 +362,23 @@ function lateBlocksOf(events: readonly Ev[]): LateBlocks {
     const kind: string = e.payload.checkKind;
     if ((kind === "blitz_pickup" || kind === "stunt_communication") && e.payload.roll !== undefined) touching.add(e.payload.roll.rngLabel);
   }
-  const beats = new Set<string>();
   const toucher = new Map<string, string>();
   for (const e of events) {
     if (e.type !== "CHECK") continue;
     const p = e.payload;
     const kind: string = p.checkKind;
-    // A late beat (shape S) or a rolled late tick (shape L): each names the touching CHECK itself.
-    // A dieless tick names its beat, so it says nothing here that its beat has not.
-    if ((kind !== "pass_rush_beat" && kind !== "pass_rush_tick") || p.roll === undefined || p.rollRef === undefined || !touching.has(p.rollRef)) continue;
-    if (kind === "pass_rush_beat") beats.add(p.roll.rngLabel);
+    // A late tick names the touching CHECK itself.
+    if (kind !== "pass_rush_tick" || p.rollRef === undefined || !touching.has(p.rollRef)) continue;
     const [rusher, blocker] = arr(p.actors).map(str);
     if (rusher !== undefined && blocker !== undefined) toucher.set(lateKey(rusher, p.rollRef), blocker);
   }
-  return { touching, beats, toucher };
+  return { touching, toucher };
 }
 
-/** A late beat, or a late tick of either shape (see `LateBlocks`). */
+/** A late tick (see `LateBlocks`). */
 function isLateBlockCheck(late: LateBlocks, p: CheckPayload): boolean {
   const kind: string = p.checkKind;
-  if (p.rollRef === undefined) return false;
-  if (kind === "pass_rush_beat") return p.roll !== undefined && late.touching.has(p.rollRef);
-  if (kind === "pass_rush_tick") return p.roll === undefined ? late.beats.has(p.rollRef) : late.touching.has(p.rollRef);
-  return false;
+  return kind === "pass_rush_tick" && p.rollRef !== undefined && late.touching.has(p.rollRef);
 }
 
 // --- ADR-089 step 7: the looks, the guesses, the box, the picks, the dodge and the grounding call --
@@ -489,7 +472,7 @@ const DICE_KIND_WORDS: Readonly<Record<string, string>> = {
 function diceKind(p: CheckPayload, late: LateBlocks, checks: ReadonlyMap<string, CheckPayload>): string {
   const kind: string = p.checkKind;
   const pick = pickOf(p);
-  // ADR-089 step 3: a late block's beat and ticks keep their kind and are marked as its.
+  // ADR-089 step 3: a late block's ticks keep their kind and are marked as its.
   // ADR-089 P6: the second-arrival die of an arrival_contest is marked as such.
   // ADR-089 step 7: the dodge, a look for a man who came round behind him, a pick, and a drill rep
   // at the hemmed-in pick's DRILL (its `rollRef` names that pick) are marked so.
@@ -521,6 +504,7 @@ const CHOICE_WORDS: Readonly<Record<Decision["choice"], string>> = {
   CHECKDOWN: "checks down",
   SLIDE_POCKET: "slides the pocket",
   SIDESTEP: "sidesteps",
+  GIVE_GROUND: "gives ground",
 };
 
 /** A look's band in words (P13). */
@@ -760,14 +744,12 @@ export function buildPlayDetail(file: GameFile, playId: string): PlayDetail {
     }
     if (e.type === "CHECK") {
       const p = e.payload;
-      // ADR-089 P3: only a `pass_rush_tick` may lack a roll (shape S's tick, which draws no die);
-      // any other kind without one is shown as a missing roll. The viewer renders what it meets.
       const checkKind: string = p.checkKind;
-      const missing = checkKind === "pass_rush_tick" ? "no die" : "missing roll";
       dice.push({
         kind: diceKind(p, late, checks),
         who: p.actors.map((a) => nameOf(file, a)).join(" vs "),
-        roll: p.roll === undefined ? missing : sayRoll(p.roll),
+        // The viewer renders what it meets: a file's CHECK with no roll is shown as missing one.
+        roll: p.roll === undefined ? "missing roll" : sayRoll(p.roll),
         // An opposed roll with no modifiers (a tick's bare d100s) adds nothing to the hover.
         modifiers: [p.roll === undefined ? "" : sayModifiers(p.roll), p.opposedRoll === undefined || p.opposedRoll.modifiers.length === 0 ? "" : `against: ${sayModifiers(p.opposedRoll)}`].filter((m) => m !== "").join("; "),
         against: p.opposedRoll !== undefined ? `vs ${sayRoll(p.opposedRoll)}` : p.target !== undefined ? `needs ${p.target}` : "",

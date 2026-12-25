@@ -59,7 +59,6 @@ import { legacyDepthFor, restateFreeRunners } from "./legacyFreeRun.js";
 import { playersOfSnapshot } from "./m6Contact.js";
 import { readsStep3Facts, rulesOnPlayStart, type PocketFreeRun } from "./rules.js";
 import { dialsOf, s1PlaysOf, type LateBlockAt, type S1Play } from "./s1Stream.js";
-import { lateBeatTickOf } from "./s3Stream.js";
 import { playsOf, readDropback, type Dropback, type RushEntry } from "./throwClass.js";
 
 /** How many failure lines a fold keeps; the counts beside them are complete. */
@@ -599,7 +598,7 @@ function touchedCheck(fold: Part1Fold, play: S1Play, d: Dropback, ctx: Part1Cont
     }
     fold.touched.beaten += 1;
     fold.touched.checked += 1;
-    const beatTick = dials.shape === "S" ? lateBeatTickOf(b, dials) : b.ticks.find((k) => k.c.margin >= dials.bands.win)?.tick;
+    const beatTick = b.ticks.find((k) => k.c.margin >= dials.bands.win)?.tick;
     const win = beatTick === undefined ? undefined : b.ticks.find((k) => k.tick >= beatTick - TICK_TOLERANCE);
     const assignment = rushBy.get(man);
     if (win === undefined || assignment === undefined) {
@@ -618,7 +617,7 @@ function touchedCheck(fold: Part1Fold, play: S1Play, d: Dropback, ctx: Part1Cont
 
 /** The late man: the beat's first actor (S), else the first late tick's (L). */
 function lateManOf(b: LateBlockAt): string | undefined {
-  const first = b.beat?.c.actors[0] ?? b.ticks[0]?.c.actors[0];
+  const first = b.ticks[0]?.c.actors[0];
   return first === undefined ? undefined : String(first);
 }
 

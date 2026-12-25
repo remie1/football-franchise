@@ -1,46 +1,45 @@
 /**
- * ADR-089 step 3, E4 and E4b: THE LATE BLOCK ON SHAPE L (plan §2.4; AM-2; contracts petition P17).
+ * ADR-089 step 3, E4 and E4b: THE LATE BLOCK ON THE BLOCK CLOCK (plan §2.4; AM-2; contracts petition P17).
  *
  * P17's doc text is in contracts, so `pocketRulesOf` runs a late block on shape L (E4b; until then
  * this suite swapped in `pocketRulesUnder(t, { P5: false, P17: true })`). Nothing is mocked but the
  * spies below.
  *
- *  1. No late beat CHECK: shape L draws at each tick, not at the snap.
- *  2. Nothing before t_e; from it a rolled tick, `rush/t<tick>/<rusher>:late` and
+ *  1. Nothing before t_e; from it a rolled tick, `rush/t<tick>/<rusher>:late` and
  *     `rush/t<tick>/<toucher>:late:<rusher>` (the Orchestrator's CT-F7 ruling), actors
  *     [rusher, toucher], rollRef the touching CHECK.
- *  3. The margin is AM-2's form: round(min(t - t_e, w R) (m + jitter) / (w R)) + 0, jitter
+ *  2. The margin is AM-2's form: round(min(t - t_e, w R) (m + jitter) / (w R)) + 0, jitter
  *     round((rusher - toucher) / 4).
- *  4. No rep and no :jitter die for him or his toucher; the first won tick's threat keeps his origin,
+ *  3. No rep and no :jitter die for him or his toucher; the first won tick's threat keeps his origin,
  *     names the touching CHECK, takes row 3's approach and a won rep's travel from that tick, and
  *     publishes the nominal pair (P5, the Orchestrator's FID-F-9 ruling: L3 has the free-run block).
- *  5. Same seed, same stream.
+ *  4. Same seed, same stream.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../src/resolve/lateBlock.js", async (importOriginal) => {
   const real = await importOriginal<typeof import("../src/resolve/lateBlock.js")>();
-  return { ...real, drawLateBeat: vi.fn(real.drawLateBeat), resolveLateBeatTick: vi.fn(real.resolveLateBeatTick), resolveLateTickL: vi.fn(real.resolveLateTickL) };
+  return { ...real, resolveLateTickL: vi.fn(real.resolveLateTickL) };
 });
 
 import { playerId } from "@ff/contracts";
 import type { MatchEvent, MatchEventEnvelope, PlayerId } from "@ff/contracts";
 import { simulatePassPlay } from "../src/index.js";
-import { drawLateBeat, resolveLateBeatTick, resolveLateTickL } from "../src/resolve/lateBlock.js";
+import { resolveLateTickL } from "../src/resolve/lateBlock.js";
 import { travelSecondsFor } from "../src/resolve/rushThreat.js";
 import { FREE_RUN_FILED, L5_TUNABLES, LATE_BLOCK_FILED, tickOf, withStep3 } from "./pocketTunables.js";
 import { frontWithPicture } from "./snapFixtures.js";
 import type { Step3FrontOptions } from "./snapFixtures.js";
 
 afterEach(() => {
-  for (const f of [drawLateBeat, resolveLateBeatTick, resolveLateTickL]) vi.mocked(f).mockClear();
+  vi.mocked(resolveLateTickL).mockClear();
 });
 
 const id = (s: string): PlayerId => playerId(s);
 const BLZ0 = id("blz0");
 const RB1 = id("rb1");
 
-/** Shape L at R 5 s with the free-run block and the late block (t_e 1.0, w 0.1): w R = 0.5 s. */
+/** R 5 s with the free-run block and the late block (t_e 1.0, w 0.1): w R = 0.5 s. */
 const L3 = withStep3(L5_TUNABLES, { freeRun: FREE_RUN_FILED, lateBlock: LATE_BLOCK_FILED });
 const W_R = LATE_BLOCK_FILED.weakMultiplier * 5;
 
@@ -65,19 +64,9 @@ for (let i = 0; i < 400 && ranThrough.length < 12; i++) {
   if (checks(events, "blitz_pickup")[0]?.payload.band === "RAN_THROUGH") ranThrough.push({ seed: `late-l-${i}`, events });
 }
 
-describe("ADR-089 step 3, E4 and E4b: shape L's late block (P17 in contracts)", () => {
+describe("ADR-089 step 3, E4 and E4b: the late block (P17 in contracts)", () => {
   it("found its fixtures", () => {
     expect(ranThrough.length).toBe(12);
-  });
-
-  it("draws no late beat at the snap and no shape-S tick", () => {
-    play(ranThrough[0]?.seed ?? "");
-    for (const { events } of ranThrough) {
-      expect(checks(events, "pass_rush_beat").some((c) => String(c.payload.rollRef).includes("/presnap/"))).toBe(false);
-    }
-    expect(vi.mocked(drawLateBeat)).not.toHaveBeenCalled();
-    expect(vi.mocked(resolveLateBeatTick)).not.toHaveBeenCalled();
-    expect(vi.mocked(resolveLateTickL)).toHaveBeenCalled();
   });
 
   it("from t_e, two :late dice a tick (the toucher's naming his man, CT-F7), AM-2's margin, the touching CHECK named", () => {
@@ -93,7 +82,7 @@ describe("ADR-089 step 3, E4 and E4b: shape L's late block (P17 in contracts)", 
         expect(t.payload.rollRef).toBe(pickup.roll?.rngLabel);
         const roll = t.payload.roll;
         const opposed = t.payload.opposedRoll;
-        if (roll === undefined || opposed === undefined) throw new Error("a shape-L late tick without its two dice");
+        if (roll === undefined || opposed === undefined) throw new Error("a late tick without its two dice");
         expect(roll.rngLabel.endsWith(`/rush/t${tick.toFixed(1)}/${String(BLZ0)}:late`)).toBe(true);
         expect(opposed.rngLabel.endsWith(`/rush/t${tick.toFixed(1)}/${String(RB1)}:late:${String(BLZ0)}`)).toBe(true);
         const jitter = Math.round((roll.total - opposed.total) / 4);

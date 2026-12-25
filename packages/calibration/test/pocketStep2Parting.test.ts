@@ -27,10 +27,10 @@ import { FROZEN_FOURTH_DOWN, FROZEN_TENDENCIES } from "../src/caller/frozenTende
 import { frozenCallerPair } from "../src/caller/frozen.js";
 import { capturePlays } from "../src/harness/playScope.js";
 import { buildFixture } from "../src/harness/schedule.js";
-import { armById } from "../src/pocket/arms.js";
 import { goldenFixtures } from "../src/pocket/corpus.js";
 import { forcingRuleOf } from "../src/pocket/m2ForcingSource.js";
 import { closingHoldsOf, emptyMustActFold, forcedActsOf, mustActCheck, readS2Play, s2ContextOf, threatPartAt, type S2Play } from "../src/pocket/s2Stream.js";
+import { lArm } from "./blockClockTrees.js";
 
 /** The search: golden games of the flat league, in order, at least `MIN_GAMES` of them and at most `MAX_GAMES`. */
 const MIN_GAMES = 10;
@@ -38,9 +38,9 @@ const MAX_GAMES = 50;
 const SEEDS_A_PLAY = 10;
 const TOLERANCE = 1e-9;
 
-const B3 = armById("B3").tunables;
-const B4 = armById("B4").tunables;
-const B7 = armById("B7").tunables;
+const B3 = lArm("B3").tunables;
+const B4 = lArm("B4").tunables;
+const B7 = lArm("B7").tunables;
 
 /** The stream with `PLAY_START`'s rules stamp blanked, one JSON line an event. */
 const lines = (events: readonly MatchEventEnvelope[]): string[] =>

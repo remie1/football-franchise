@@ -9,8 +9,7 @@
  *    from-class and his remaining time and nothing else, the defense's call and disguise permuted),
  *    and EARLY never falling as the due time grows, exact over the faces on every r10 (A19).
  * 2. The book (`SightBook`) alone: each seam's due set and order, one look a rusher a tick, none on
- *    or after his arrival, none for a registered man's creation, the bull rusher's registration with
- *    no die, the `:return` look once with BEHIND, memory (a shed man looked at again, NEVER at his
+ *    or after his arrival, none for a registered man's creation, the `:return` look once with BEHIND, memory (a shed man looked at again, NEVER at his
  *    second arrival), and the refusals.
  * 3. The schedule restated from the stream: every look of every play, on arm J1's block and on the
  *    trees that reach each seam (late blocks, step-ups, records replaced, the fast beat), at its
@@ -38,7 +37,6 @@ import type { MatchEventEnvelope, PlayerState, RollModifier } from "@ff/contract
 import { ATTR, TRAIT } from "../src/attrs.js";
 import type { PlayEventLog, PocketSenseBand, PocketSenseEmission, ThreatApproach } from "../src/events.js";
 import { simulatePassPlay } from "../src/index.js";
-import { beatTickOf, breakingTimeSeconds } from "../src/resolve/beatClock.js";
 import type { RushThreat } from "../src/resolve/rushThreat.js";
 import { tierFor } from "../src/rolls.js";
 import { simulatePassPlayWith } from "../src/sim/passPlay.js";
@@ -53,15 +51,14 @@ import {
   lookMarginAt,
   lookPointOf,
   lookRng,
-  pushRegistrationTick,
   remainingTenths,
 } from "../src/sim/sight.js";
 import type { LookContext, LookFrom, LookLabel } from "../src/sim/sight.js";
 import { applyTunablePatch } from "../src/tunables.js";
-import type { BeatClockTunables, FeelTunables, LooksRegistration, SightTunables, Tunables } from "../src/tunables.js";
+import type { FeelTunables, LooksRegistration, SightTunables, Tunables } from "../src/tunables.js";
 import type { DefensivePlayCall, MatchGameState, PlayCalls, RushAlignment } from "../src/types.js";
 import { buildScenario, makePlayer } from "./fixtures.js";
-import { BEAT_CLOCK_WITH_WINDOW, PASS_FIXTURES, PUSH_WINDOW, buildBullRushScenario } from "./pocketTunables.js";
+import { PASS_FIXTURES, buildBullRushScenario } from "./pocketTunables.js";
 import { frontWithPicture, withPicture } from "./snapFixtures.js";
 import { withOuts } from "./step6Fixtures.js";
 import {
@@ -75,14 +72,14 @@ import {
   FIRST_LOOK,
   GRANTED_S7,
   HEMMED_FILED,
-  J0_TUNABLES,
-  J10_TUNABLES,
-  J1_TUNABLES,
-  JF_TUNABLES,
+  J0L_TUNABLES,
+  J10L_TUNABLES,
+  J1L_TUNABLES,
+  JFL_TUNABLES,
   LOOKS_FILED,
   ONE_ROLL_FILED,
   OUTS_UNSEEN,
-  S7W_TUNABLES,
+  S7LW_TUNABLES,
   S7_TUNABLES,
   SIDESTEP_FILED,
   SIGHT_J10,
@@ -106,7 +103,7 @@ const EPS = 1e-9;
 /** The look registration at another target (the target is the one dial M7 sets; the rest are AM-4's). */
 const looksAt = (target: number): LooksRegistration => ({ ...LOOKS_FILED, target });
 /** J1's tree with the looks at `target`. */
-const j1At = (target: number): Tunables => withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: { registration: looksAt(target) } });
+const j1At = (target: number): Tunables => withStep7(withOuts(S7LW_TUNABLES, OUTS_UNSEEN), { sight: { registration: looksAt(target) } });
 /** H0's tree (the picture's) with J1's block: the late blocks and the line games are played here. */
 const J1_H0: Tunables = withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_LOOKS });
 /** A tree with every EDGE threat put back two seconds at a step-up, so a won rep's record replaces a live one. */
@@ -120,10 +117,10 @@ const withStepUpDelay = (t: Tunables, seconds: number): Tunables =>
   });
 /** A tree whose shed puts the man back `seconds` (the filed half second puts him back to the next tick, where he arrives). */
 const withShedDelay = (t: Tunables, seconds: number): Tunables => ({ ...t, pocket: { ...t.pocket, contact: { ...t.pocket.contact!, shedDelaySeconds: seconds } } });
-/** A tree whose beat clock breaks fast (theta 1 s, the push window kept), so a block is beaten on the play's first tick. */
+/** A tree whose block clock runs fast (fullExpressionSeconds 1), so a block can be beaten on an early tick. */
 const withFastBeat = (t: Tunables): Tunables => ({
   ...t,
-  passRush: { ...t.passRush, beatClock: { ...BEAT_CLOCK_WITH_WINDOW, thetaSeconds: 1 } as BeatClockTunables },
+  passRush: { ...t.passRush, repClock: { fullExpressionSeconds: 1 } },
 });
 
 /** §4.0's from-class, restated: ARC from the side, THROUGH from the front, FREE and PUSH by the declared alignment. */
@@ -210,7 +207,7 @@ describe("ADR-089 step 7, plan §2.1: one look as arithmetic", () => {
           for (const [tick, eta] of [[0, 0.5], [0.5, 0.6], [1.0, 1.5], [1.5, 2.6], [2.0, 6.0], [0, 12.0]] as const) {
             for (const label of ["sense", "return"] as const) {
               const ctxFor = (defense: DefensivePlayCall, others: number): LookContext => ({
-                tunables: J1_TUNABLES,
+                tunables: J1L_TUNABLES,
                 registration: LOOKS_FILED,
                 qb: qbOf(awareness, trait, others),
                 rusher: playerId("dl-x"),
@@ -246,7 +243,7 @@ describe("ADR-089 step 7, plan §2.1: one look as arithmetic", () => {
   it("X3: the CHECK carries every term of the chance as a named modifier, a zero term left off, against the target", () => {
     const qb = makePlayer("qbx", "Look Test", "QB", { awareness: 82 }, ["pocketAwareness"]);
     const ctx = (from: LookFrom, tick: number, eta: number): LookContext => ({
-      tunables: J1_TUNABLES,
+      tunables: J1L_TUNABLES,
       registration: LOOKS_FILED,
       qb,
       rusher: playerId("dl-x"),
@@ -267,7 +264,7 @@ describe("ADR-089 step 7, plan §2.1: one look as arithmetic", () => {
     expect(front.check).toMatchObject({ checkKind: "pocket_sense", actors: [qb.bio.id, playerId("dl-x")], target: 36, testsAttrs: [ATTR.awareness] });
     expect(front.check.roll.total).toBe(front.check.roll.raw + 56);
     expect(front.check.margin).toBe(front.check.roll.total - 36);
-    expect(front.check.tier).toBe(tierFor(J1_TUNABLES, front.check.margin));
+    expect(front.check.tier).toBe(tierFor(J1L_TUNABLES, front.check.margin));
     // SIDE's term and a closeness of 0 are zero and left off, as every roll's zero modifiers are.
     expect(drawLook(ctx("SIDE", 1.0, 2.0)).check.roll.modifiers.map((m) => m.source)).toEqual(["QB awareness (look)", "Trait: pocketAwareness (look)"]);
     expect(drawLook(ctx("BEHIND", 0.5, 3.0)).check.roll.modifiers.map((m) => [m.source, m.value])).toEqual([
@@ -342,7 +339,7 @@ function bookOf(target: number, declared: readonly (readonly [string, RushAlignm
   const rush = declared.map(([id, alignment]) => ({ rusher: playerId(id), move: "SPEED" as const, ...(alignment === undefined ? {} : { alignment }) }));
   const defense: DefensivePlayCall = { ...base.calls.defense, rush, shownRush: rush };
   const qb = base.state.players[String(base.state.quarterback)]!;
-  const book = new SightBook({ tunables: J1_TUNABLES, registration: looksAt(target), qb, sightRng: sightFork("book"), defense, log });
+  const book = new SightBook({ tunables: J1L_TUNABLES, registration: looksAt(target), qb, sightRng: sightFork("book"), defense, log });
   return { book, looks };
 }
 const ALWAYS = -1000;
@@ -409,35 +406,6 @@ describe("ADR-089 step 7, plan §2.1: the book, seam by seam", () => {
     expect(looks.length).toBe(4);
     book.noteCreation(threat("a", 3.0, "ARC"), 1.5);
     expect(() => book.noteCreation(threat("b", 3.0, "ARC"), 2.0)).toThrow("a beat look left over from an earlier line battle");
-  });
-
-  it("the bull rusher: registered EARLY at his push window's first report with no look and no die; then no look at his creation", () => {
-    const { book, looks } = bookOf(NEVER_REGISTERS, DECLARED);
-    book.registerPush(playerId("c"), 1.0);
-    expect(book.isRegistered(playerId("c"))).toBe(true);
-    expect(book.gradeOf(playerId("c"))).toBe("EARLY");
-    expect(book.gradeAtContact(playerId("c"))).toBe("EARLY");
-    expect(looks).toEqual([]);
-    book.noteCreation(threat("c", 3.0, "PUSH"), 2.0);
-    book.beatLooks(2.0);
-    book.topOfTickLooks(2.5, [threat("c", 3.0, "PUSH")]);
-    expect(looks).toEqual([]);
-  });
-
-  it("the push window's first report: the earlier of its ticks in the play, none when the window does not apply or reports none", () => {
-    const clock = { firstTick: 0.5, tickStepSeconds: 0.5, maxTick: 6.0 };
-    const bands = { winMargin: 15, beatenFloor: 5, gainingCap: 4 };
-    const power = (margin: number) => ({ margin, move: "POWER" as const });
-    expect(pushRegistrationTick(PUSH_WINDOW, 2.0, power(7), bands, clock)).toBe(1.0);
-    expect(pushRegistrationTick(PUSH_WINDOW, 1.5, power(1), bands, clock)).toBe(0.5);
-    expect(pushRegistrationTick(PUSH_WINDOW, 1.0, power(14), bands, clock)).toBe(0.5);
-    // Both window ticks before the play's first: he is looked for at his creation.
-    expect(pushRegistrationTick(PUSH_WINDOW, 0.5, power(7), bands, clock)).toBeUndefined();
-    expect(pushRegistrationTick(PUSH_WINDOW, 2.0, power(15), bands, clock)).toBeUndefined();
-    expect(pushRegistrationTick(PUSH_WINDOW, 2.0, power(0), bands, clock)).toBeUndefined();
-    expect(pushRegistrationTick(PUSH_WINDOW, 2.0, { margin: 7, move: "SPEED" }, bands, clock)).toBeUndefined();
-    expect(pushRegistrationTick(PUSH_WINDOW, undefined, power(7), bands, clock)).toBeUndefined();
-    expect(pushRegistrationTick(undefined, 2.0, power(7), bands, clock)).toBeUndefined();
   });
 
   it("came round behind: unregistered, one :return look on his new remaining time with BEHIND, none if looked at on that tick or retired; :sense with BEHIND after", () => {
@@ -526,19 +494,19 @@ const bump = (c: Coverage, k: string, by = 1): void => {
 
 const isLineBattle = (e: MatchEventEnvelope): boolean =>
   e.event.type === "RUSH_THREAT" ||
-  (e.event.type === "CHECK" && ["pass_rush_tick", "pass_rush_rep", "pass_rush_beat"].includes(e.event.payload.checkKind));
+  (e.event.type === "CHECK" && ["pass_rush_tick", "pass_rush_rep"].includes(e.event.payload.checkKind));
 const looksOf = (play: Step7Play): Extract<Step7Record, { kind: "pocketSense" }>[] => play.records.flatMap((r) => (r.kind === "pocketSense" ? [r] : []));
 
 /**
  * One play's looks, restated from its stream: the threats each publication leaves, the snap's list,
  * each tick's top (a tick with a POCKET_STATUS: he is in the pocket), the line battle's creations
  * (a TRAVELLING for a man with no record; a record retired at once is none), and each STEP_UP's ARC
- * men; registration from the looks' own bands and the bull rushers' window reports (`pushes`).
+ * men; registration from the looks' own bands.
  * Compares every look, whole, at its seam, and returns what the play reached.
  */
 function restate(
   play: Step7Play,
-  args: { readonly state: MatchGameState; readonly calls: PlayCalls; readonly tunables: Tunables; readonly pushes: readonly (readonly [string, number])[]; readonly where: string },
+  args: { readonly state: MatchGameState; readonly calls: PlayCalls; readonly tunables: Tunables; readonly where: string },
   coverage: Coverage,
 ): void {
   const { events } = play;
@@ -655,11 +623,6 @@ function restate(
     if (i < end) {
       let last = events[i]!.seq;
       i += 1;
-      for (const [r, at] of args.pushes) {
-        if (Math.abs(at - t) > EPS) continue;
-        if (!registered.has(r)) bump(coverage, "PUSH registered");
-        registered.add(r);
-      }
       const created: string[] = [];
       while (i < end && isLineBattle(events[i]!)) {
         const e = events[i]!;
@@ -715,14 +678,11 @@ function restate(
   bump(coverage, "plays");
 }
 
-/** One play under `tunables` with every rusher's alignment declared, and the bull rushers' registrations the book took. */
-function playLooked(state: MatchGameState, calls: PlayCalls, seed: string, tunables: Tunables): { readonly play: Step7Play; readonly calls: PlayCalls; readonly pushes: [string, number][] } {
-  const spy = vi.spyOn(SightBook.prototype, "registerPush");
+/** One play under `tunables` with every rusher's alignment declared. */
+function playLooked(state: MatchGameState, calls: PlayCalls, seed: string, tunables: Tunables): { readonly play: Step7Play; readonly calls: PlayCalls } {
   const declaredCalls = withDeclaredAlignments(state, calls, tunables);
   const play = playS7(state, declaredCalls, seed, tunables);
-  const pushes = spy.mock.calls.map(([r, t]) => [String(r), t] as [string, number]);
-  spy.mockRestore();
-  return { play, calls: declaredCalls, pushes };
+  return { play, calls: declaredCalls };
 }
 
 /** The corpora: arm J1's block at three targets on every pass fixture; H0's tree with its fronts; the step-up delay; the fast beat. */
@@ -738,15 +698,15 @@ function corpora(): readonly { readonly name: string; readonly tunables: Tunable
     return { state, calls: withPicture(state, calls) };
   }] as const);
   return [
-    { name: "J1", tunables: J1_TUNABLES, scenarios: PASS_FIXTURES, seeds: 16 },
+    { name: "J1", tunables: J1L_TUNABLES, scenarios: PASS_FIXTURES, seeds: 16 },
     { name: "J1, no look registers", tunables: j1At(NEVER_REGISTERS), scenarios: PASS_FIXTURES, seeds: 40 },
     { name: "J1, every look registers", tunables: j1At(ALWAYS), scenarios: PASS_FIXTURES, seeds: 8 },
     { name: "J1 on H0's tree", tunables: J1_H0, scenarios: fronts, seeds: 40 },
     { name: "J1 on H0's tree, no look registers", tunables: withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: { registration: looksAt(NEVER_REGISTERS) } }), scenarios: fronts, seeds: 80 },
-    { name: "J1, a 2 s step-up delay", tunables: withStepUpDelay(J1_TUNABLES, 2.0), scenarios: PASS_FIXTURES, seeds: 10 },
+    { name: "J1, a 2 s step-up delay", tunables: withStepUpDelay(J1L_TUNABLES, 2.0), scenarios: PASS_FIXTURES, seeds: 10 },
     { name: "J1, a 2 s step-up delay, no look registers", tunables: withStepUpDelay(j1At(NEVER_REGISTERS), 2.0), scenarios: PASS_FIXTURES, seeds: 10 },
     { name: "J1 on H0's tree, a 2 s step-up delay", tunables: withStepUpDelay(J1_H0, 2.0), scenarios: fronts, seeds: 25 },
-    { name: "J1, the fast beat", tunables: withFastBeat(J1_TUNABLES), scenarios: [["bull rush", buildBullRushScenario], ["base", () => buildScenario()]], seeds: 60 },
+    { name: "J1, the fast clock", tunables: withFastBeat(J1L_TUNABLES), scenarios: [["bull rush", buildBullRushScenario], ["base", () => buildScenario()]], seeds: 60 },
     { name: "J1 on H0's tree, every look registers", tunables: withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: { registration: looksAt(ALWAYS) } }), scenarios: fronts, seeds: 25 },
     { name: "J1 on H0's tree, a 2 s step-up delay, every look registers", tunables: withStepUpDelay(withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: { registration: looksAt(ALWAYS) } }), 2.0), scenarios: fronts, seeds: 25 },
     { name: "J1 on H0's tree, a 1.5 s shed delay, no look registers", tunables: withShedDelay(withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: { registration: looksAt(NEVER_REGISTERS) } }), 1.5), scenarios: [...fronts, ...pictured], seeds: 40 },
@@ -770,8 +730,8 @@ describe("ADR-089 step 7, plan §2.1: the looks, restated from the stream", () =
       for (let i = 0; i < 4; i++) {
         const { state, calls } = build();
         const seed = `declared-${name}-${i}`;
-        expect(JSON.stringify(playS7(state, withDeclaredAlignments(state, calls, S7W_TUNABLES), seed, withOuts(S7W_TUNABLES, OUTS_UNSEEN)).events), `${name} ${i}`).toBe(
-          JSON.stringify(playS7(state, calls, seed, withOuts(S7W_TUNABLES, OUTS_UNSEEN)).events),
+        expect(JSON.stringify(playS7(state, withDeclaredAlignments(state, calls, S7LW_TUNABLES), seed, withOuts(S7LW_TUNABLES, OUTS_UNSEEN)).events), `${name} ${i}`).toBe(
+          JSON.stringify(playS7(state, calls, seed, withOuts(S7LW_TUNABLES, OUTS_UNSEEN)).events),
         );
       }
     }
@@ -791,8 +751,8 @@ describe("ADR-089 step 7, plan §2.1: the looks, restated from the stream", () =
         for (let i = 0; i < seeds; i++) {
           const { state, calls } = build();
           const where = `${name}, ${fixture}, ${i}`;
-          const { play, calls: declared, pushes } = playLooked(state, calls, `sight-${name}-${fixture}-${i}`, tunables);
-          restate(play, { state, calls: declared, tunables, pushes, where }, coverage);
+          const { play, calls: declared } = playLooked(state, calls, `sight-${name}-${fixture}-${i}`, tunables);
+          restate(play, { state, calls: declared, tunables, where }, coverage);
         }
       }
     }
@@ -815,13 +775,10 @@ describe("ADR-089 step 7, plan §2.1: the looks, restated from the stream", () =
       "batch snap",
       "batch top",
       "batch beat",
-      "PUSH registered",
       "created registered",
       "created and retired at once",
       "replaced registered, won rep",
       "replaced unregistered, won rep",
-      "replaced registered, late block",
-      "replaced unregistered, late block",
       "step-ups with an ARC man",
       "no return, looked at on the tick",
       "looks after a shed",
@@ -829,121 +786,6 @@ describe("ADR-089 step 7, plan §2.1: the looks, restated from the stream", () =
     ]) {
       expect(coverage[k] ?? 0, `${k}: ${JSON.stringify(coverage)}`).toBeGreaterThan(0);
     }
-  });
-
-  it("a bull rusher is registered at his push window's first report, with no die: the tick his record restates, and never a look at him", () => {
-    let registeredAtWindow = 0;
-    let lookedAtCreation = 0;
-    for (const tunables of [J1_TUNABLES, withFastBeat(J1_TUNABLES), withFastBeat(j1At(NEVER_REGISTERS))]) {
-      for (let i = 0; i < 300; i++) {
-        const { state, calls } = buildBullRushScenario();
-        const { play, pushes } = playLooked(state, calls, `push-${i}`, tunables);
-        const looks = looksOf(play);
-        const pushed = new Map(pushes);
-        expect(pushed.size, `push-${i}`).toBe(pushes.length);
-        // Every bull rusher's first record, the one a won rep creates: registered at the window's first report before it
-        // (1.0 s, else 0.5 s, before his beat, none before the play's first tick), else looked at on his creation's tick
-        // like anyone. A later record of his replaces a live one or follows a reset (a step-up's picks bring both under
-        // 2.2's readers), and is no creation of a man the window has not yet reported (engine-2's reading 5).
-        const recorded = new Set<string>();
-        for (const e of play.events) {
-          if (e.event.type !== "RUSH_THREAT") continue;
-          const r = String(e.event.payload.rusher);
-          if (recorded.has(r)) continue;
-          recorded.add(r);
-          if (e.event.payload.state !== "TRAVELLING" || e.event.payload.approach !== "PUSH" || e.event.payload.origin !== "WON_REP") continue;
-          const s = (e.event as { tick?: number }).tick!;
-          const w = s - 1.0 >= 0.5 - EPS ? s - 1.0 : s - 0.5 >= 0.5 - EPS ? s - 0.5 : undefined;
-          if (w === undefined) {
-            expect(pushed.has(r), `push-${i} ${r}`).toBe(false);
-            const at = looks.find((l) => l.payload.actors[1] === r);
-            if (at !== undefined) {
-              expect(at.payload.roll.rngLabel.endsWith(`/sight/t${s.toFixed(1)}/${r}:sense`), `push-${i} ${r}`).toBe(true);
-              lookedAtCreation += 1;
-            }
-          } else {
-            expect(pushed.get(r), `push-${i} ${r}`).toBeCloseTo(w, 9);
-            expect(looks.filter((l) => l.payload.actors[1] === r), `push-${i} ${r}`).toEqual([]);
-            registeredAtWindow += 1;
-          }
-        }
-        // And every registration names a POWER man whose rep the window covers, on a tick of the play's line battle.
-        for (const [r, w] of pushes) {
-          expect(calls.defense.rush.find((x) => String(x.rusher) === r)?.move).toBe("POWER");
-          // His first record is the PUSH the window registered him for (a play that ends before his beat has none).
-          const first = play.events.find((e) => e.event.type === "RUSH_THREAT" && String(e.event.payload.rusher) === r && e.event.payload.state === "TRAVELLING");
-          if (first?.event.type === "RUSH_THREAT") expect(first.event.payload.approach, `push-${i} ${r}`).toBe("PUSH");
-          const rep = play.events.find((e) => e.event.type === "CHECK" && e.event.payload.checkKind === "pass_rush_rep" && String(e.event.payload.actors[0]) === r);
-          const margin = rep?.event.type === "CHECK" ? rep.event.payload.margin : undefined;
-          expect(margin !== undefined && margin >= PUSH_WINDOW.minMargin && margin <= PUSH_WINDOW.maxMargin, `push-${i} ${r} ${String(margin)}`).toBe(true);
-          const beat = play.events.find((e) => e.event.type === "CHECK" && e.event.payload.checkKind === "pass_rush_beat" && String(e.event.payload.actors[0]) === r);
-          const u = beat?.event.type === "CHECK" ? beat.event.payload.roll?.raw : undefined;
-          const T = breakingTimeSeconds(tunables.passRush.beatClock!, margin!, u!);
-          const b = beatTickOf(tunables, T)!;
-          expect(w, `push-${i} ${r}`).toBeCloseTo(b - 1.0 >= 0.5 - EPS ? b - 1.0 : b - 0.5, 9);
-          expect(looks.filter((l) => l.payload.actors[1] === r && Number(/\/t(\d+\.\d)\//.exec(l.payload.roll.rngLabel)![1]) >= w - EPS)).toEqual([]);
-        }
-      }
-    }
-    // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/e3-draft.log): 128 registrations at
-    // the window, each man's first record a PUSH, and 48 looks at a creation (the line gave 133 and 48 before; the move
-    // was not traced).
-    expect(registeredAtWindow).toBeGreaterThan(60);
-    expect(lookedAtCreation).toBeGreaterThan(20);
-  });
-
-  it("a stunt's POWER penetrator is THROUGH, so his push window never registers him: he is looked at on the tick he is created, like anyone (the window's PUSH label held)", () => {
-    // The window reads only his move and his rep's margin, and a stunt's penetrator keeps his move, so the window covers
-    // a POWER penetrator whose rep is in its range. His won rep is THROUGH (approach.ts), and the label check at the
-    // window (passPlay.ts, the label `=== "PUSH"`) is all that keeps him off its registration (R1 dice-1).
-    const SEEDS = 300; // CHOSEN
-    const stunt = (): { state: MatchGameState; calls: PlayCalls } => {
-      const { state, calls } = buildBullRushScenario();
-      return { state, calls: { ...calls, defense: { ...calls.defense, stunts: [{ penetrator: playerId("dl-b"), looper: playerId("dl-a"), complexity: "T_E" }] } } };
-    };
-    let lookedAtCreation = 0;
-    let unlabeledWouldRegister = 0;
-    for (const [name, tunables] of [["J1", J1_TUNABLES], ["J1, the fast beat", withFastBeat(J1_TUNABLES)]] as const) {
-      for (let i = 0; i < SEEDS; i++) {
-        const { state, calls } = stunt();
-        const where = `${name}, stunt-push-${i}`;
-        const { play, pushes } = playLooked(state, calls, `stunt-push-${i}`, tunables);
-        expect(pushes.map(([r]) => r), where).not.toContain("dl-b");
-        const records = play.events.filter((e) => e.event.type === "RUSH_THREAT" && String(e.event.payload.rusher) === "dl-b" && e.event.payload.state === "TRAVELLING");
-        for (const e of records) if (e.event.type === "RUSH_THREAT") expect(e.event.payload.approach, where).toBe("THROUGH");
-        // His first look, if any, is on the tick his first record is created, the line battle's look at a new threat.
-        const at = looksOf(play).find((l) => l.payload.actors[1] === "dl-b");
-        if (at !== undefined) {
-          const s = (records[0]?.event as { tick?: number } | undefined)?.tick;
-          expect(s, where).toBeDefined();
-          expect(at.payload.roll.rngLabel.endsWith(`/sight/t${s!.toFixed(1)}/dl-b:sense`), `${where}: ${at.payload.roll.rngLabel}`).toBe(true);
-          lookedAtCreation += 1;
-        }
-        // The plays where the window, without the label check, would register him: his rep in the window's range, his
-        // beat drawn, and his line battle reporting on the window's first report (restated as the test above restates
-        // it).
-        const checkOf = (checkKind: string): MatchEventEnvelope | undefined =>
-          play.events.find((e) => e.event.type === "CHECK" && e.event.payload.checkKind === checkKind && String(e.event.payload.actors[0]) === "dl-b");
-        const rep = checkOf("pass_rush_rep");
-        const margin = rep?.event.type === "CHECK" ? rep.event.payload.margin : undefined;
-        const beat = checkOf("pass_rush_beat");
-        const u = beat?.event.type === "CHECK" ? beat.event.payload.roll?.raw : undefined;
-        if (margin === undefined || margin < PUSH_WINDOW.minMargin || margin > PUSH_WINDOW.maxMargin || u === undefined) continue;
-        const b = beatTickOf(tunables, breakingTimeSeconds(tunables.passRush.beatClock!, margin, u));
-        if (b === undefined) continue;
-        const w = b - 1.0 >= 0.5 - EPS ? b - 1.0 : b - 0.5 >= 0.5 - EPS ? b - 0.5 : undefined;
-        if (w === undefined) continue;
-        const reported = play.events.some(
-          (e) => e.event.type === "CHECK" && e.event.payload.checkKind === "pass_rush_tick" && String(e.event.payload.actors[0]) === "dl-b" && Math.abs(((e.event as { tick?: number }).tick ?? -1) - w) < EPS,
-        );
-        if (reported) unlabeledWouldRegister += 1;
-      }
-    }
-    // MEASURED on these seeds (2026-12-03, step7/fix410/build/logs/eng-a/measure/e3-draft.log): 335 looks at
-    // his creation (46 under J1, 289 under the fast beat; each record of his a won rep), and 33 plays where the window
-    // without the label check would register him (6 and 27).
-    expect(lookedAtCreation).toBeGreaterThan(160);
-    expect(unlabeledWouldRegister).toBeGreaterThan(15);
   });
 
   it("rule 4 (determinism): the same seed gives the same stream and the same looks, in the same order", () => {
@@ -967,17 +809,16 @@ describe("ADR-089 step 7, plan §2.1: the looks, restated from the stream", () =
 
 describe("ADR-089 step 7, plan §2.1: the roll audit (AM-4 rollAudit)", () => {
   it("each look is one pocket_sense CHECK, and the six filed items hold on every play (the alarm's two, items 5 and 6: these trees carry no alarm, so no :alarm at all)", () => {
-    const counts = { looks: 0, plays: 0, returns: 0, pushes: 0, senseAfterStepUp: 0, outOfPocketTicks: 0 };
+    const counts = { looks: 0, plays: 0, returns: 0, senseAfterStepUp: 0, outOfPocketTicks: 0 };
     for (const { name, tunables, scenarios, seeds } of corpora()) {
       for (const [fixture, build] of scenarios) {
         for (let i = 0; i < Math.min(seeds, 12); i++) {
           const { state, calls } = build();
           const where = `${name}, ${fixture}, ${i}`;
-          const { play, pushes } = playLooked(state, calls, `audit-${name}-${fixture}-${i}`, tunables);
+          const { play } = playLooked(state, calls, `audit-${name}-${fixture}-${i}`, tunables);
           const looks = looksOf(play);
           counts.plays += 1;
           counts.looks += looks.length;
-          counts.pushes += pushes.length;
           // One pocket_sense CHECK a look: one d100, no opposed roll, each label once, on the sight fork alone.
           const labels = looks.map((l) => l.payload.roll.rngLabel);
           expect(new Set(labels).size, where).toBe(labels.length);
@@ -999,7 +840,6 @@ describe("ADR-089 step 7, plan §2.1: the roll audit (AM-4 rollAudit)", () => {
           // Items 2 to 4 walk the stream with the looks, each look standing before the event its seq names.
           const live = new Map<string, { readonly eta: number; readonly approach: string | undefined }>();
           const registered = new Set<string>();
-          const pushedAt = new Map(pushes);
           const pocketTicks = new Set<string>();
           let seen = 0;
           for (const e of play.events) {
@@ -1009,14 +849,10 @@ describe("ADR-089 step 7, plan §2.1: the roll audit (AM-4 rollAudit)", () => {
           let tick = 0;
           let k = 0;
           const atSeq = (seq: number): void => {
-            for (const [r, w] of pushes) if (Math.abs(w - tick) < EPS) registered.add(r);
             while (k < parsed.length && parsed[k]!.seq === seq) {
               const p = parsed[k]!;
               const at = `${where}: ${p.rusher}'s :${p.label} at ${p.tick}`;
-              // (2) No :sense for PUSH or BLOCKED: a man registered at his push window draws no look from then on, and every
-              // look's man has a live record (a man in his block, BLOCKED, has none).
-              const w = pushedAt.get(p.rusher);
-              expect(w === undefined || p.tick < w - EPS, at).toBe(true);
+              // (2) No :sense for BLOCKED: every look's man has a live record (a man in his block has none).
               expect(live.get(p.rusher), `${at}: no record`).toBeDefined();
               // (3) No :sense after registration except after a :return (the :return itself, or the step-up that brought him
               // round behind on a tick he was already looked at, unregisters him).
@@ -1057,11 +893,9 @@ describe("ADR-089 step 7, plan §2.1: the roll audit (AM-4 rollAudit)", () => {
         }
       }
     }
-    // MEASURED on these seeds when the test was written: 1,345 looks on 1,192 plays, 9 returns, 21 bull rushers registered
-    // at their window, 8 men looked at again after the step-up that brought them round behind, 441 ticks out of the pocket.
+    // MEASURED on these seeds when the test was written: 1,345 looks on 1,192 plays, 9 returns, 8 men looked at again after the step-up that brought them round behind, 441 ticks out of the pocket.
     expect(counts.looks).toBeGreaterThan(1000);
     expect(counts.returns).toBeGreaterThan(5);
-    expect(counts.pushes).toBeGreaterThan(5);
     expect(counts.senseAfterStepUp).toBeGreaterThan(0);
     expect(counts.outOfPocketTicks).toBeGreaterThan(0);
   });
@@ -1077,13 +911,13 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
     const h0 = withOuts(S7_TUNABLES, OUTS_UNSEEN);
     // The bases leave the pocketAwareness trait's budget term out: since 2.8 the looks do (the trait counted
     // once), and qb1 holds the trait, so a base with the term would stand him in the pocket half a second longer.
-    const s7wBase = withoutTraitBudget(withOuts(S7W_TUNABLES, OUTS_UNSEEN));
+    const s7wBase = withoutTraitBudget(withOuts(S7LW_TUNABLES, OUTS_UNSEEN));
     const h0Base = withoutTraitBudget(h0);
     const fronts: readonly (readonly [string, () => { state: MatchGameState; calls: PlayCalls }])[] = [["front +2", () => toPlay(frontWithPicture({ extras: 2 }))]];
     const pairs: readonly (readonly [Tunables, Tunables, readonly (readonly [string, () => { state: MatchGameState; calls: PlayCalls }])[]])[] = [
       [j1At(ALWAYS), s7wBase, PASS_FIXTURES],
       [withStep7(h0, { sight: { registration: looksAt(ALWAYS) } }), h0Base, fronts],
-      [J1_TUNABLES, s7wBase, PASS_FIXTURES],
+      [J1L_TUNABLES, s7wBase, PASS_FIXTURES],
       [J1_H0, h0Base, fronts],
       [j1At(NEVER_REGISTERS), s7wBase, PASS_FIXTURES],
       [withStep7(h0, { sight: { registration: looksAt(NEVER_REGISTERS) } }), h0Base, fronts],
@@ -1117,10 +951,10 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
 
   it("a look is written on the stream since P13's lift, and refused by P13's name while a test withholds P13; the build's own petitions play J1's tree", () => {
     const { state, calls } = buildScenario();
-    const declared = withDeclaredAlignments(state, calls, J1_TUNABLES);
+    const declared = withDeclaredAlignments(state, calls, J1L_TUNABLES);
     // The build's petitions: P13 and P21 are lifted, so J1's tree plays; with P13 withheld it is refused by name before any die.
-    expect(() => simulatePassPlay(state, declared, "no-recorder", J1_TUNABLES)).not.toThrow();
-    expect(() => simulatePassPlayWith(state, declared, "no-recorder", J1_TUNABLES, { petitions: { ...GRANTED_S7, P13: false } })).toThrow(
+    expect(() => simulatePassPlay(state, declared, "no-recorder", J1L_TUNABLES)).not.toThrow();
+    expect(() => simulatePassPlayWith(state, declared, "no-recorder", J1L_TUNABLES, { petitions: { ...GRANTED_S7, P13: false } })).toThrow(
       /refused until petition P13 is lifted/,
     );
     // Granted: a play that looks carries each look as a `pocket_sense` CHECK on the stream; one that never looks carries none.
@@ -1128,9 +962,9 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
     for (const [fixture, build] of PASS_FIXTURES) {
       for (let i = 0; i < 4; i++) {
         const b = build();
-        const d = withDeclaredAlignments(b.state, b.calls, J1_TUNABLES);
+        const d = withDeclaredAlignments(b.state, b.calls, J1L_TUNABLES);
         const seed = `no-recorder-${fixture}-${i}`;
-        const run = playS7(b.state, d, seed, J1_TUNABLES);
+        const run = playS7(b.state, d, seed, J1L_TUNABLES);
         const checks = liftedS7(run).filter((e) => e.event.type === "CHECK" && e.event.payload.checkKind === "pocket_sense");
         expect(checks.length, `${fixture} ${i}`).toBe(run.records.length);
         if (checks.length > 0) looked += 1;
@@ -1195,14 +1029,14 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
       { signs: { poiseOffHold: true } },
       { registration: LOOKS_FILED, signs: { poiseOffHold: true } },
       { contactChoice: CONTACT_CHOICE_FILED, signs: { poiseOffHold: true } },
-      J0_TUNABLES.pocket.sight!,
+      J0L_TUNABLES.pocket.sight!,
       // 2.9: the one roll alone (arm J10's registration), with the signs, with the alarm, and J10's whole block (every
       // first-half part under it), with no feel block and at the truth.
       { registration: ONE_ROLL_FILED },
       { registration: ONE_ROLL_FILED, signs: { poiseOffHold: true } },
       { registration: ONE_ROLL_FILED, alarm: { tables: ALARM_TABLES_J2 } },
       SIGHT_J10,
-      J10_TUNABLES.pocket.sight!,
+      J10L_TUNABLES.pocket.sight!,
     ];
     for (const block of built) {
       expect(() => assertStep7Built(block, FEEL_TRUTH), JSON.stringify(block)).not.toThrow();
@@ -1216,11 +1050,11 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
     // registration or with none, with the hemmed-in pick beside it (as `pocketRulesOf` requires) or alone.
     for (const boxRating of ["POCKET_FEEL", "AWARENESS"] as const) {
       const box: FeelTunables = { guess: "TRUTH", boxFeel: "FEEL", boxRating, boxChance: FEEL_FILED.boxChance!, hemmed: HEMMED_FILED };
-      for (const sight of [undefined, {}, SIGHT_J10, J0_TUNABLES.pocket.sight!]) expect(() => assertStep7Built(sight, box), boxRating).not.toThrow();
-      expect(() => assertStep7Built(J0_TUNABLES.pocket.sight!, { ...FEEL_GUESS, boxFeel: "FEEL", boxRating, boxChance: FEEL_FILED.boxChance!, hemmed: HEMMED_FILED }), boxRating).not.toThrow();
+      for (const sight of [undefined, {}, SIGHT_J10, J0L_TUNABLES.pocket.sight!]) expect(() => assertStep7Built(sight, box), boxRating).not.toThrow();
+      expect(() => assertStep7Built(J0L_TUNABLES.pocket.sight!, { ...FEEL_GUESS, boxFeel: "FEEL", boxRating, boxChance: FEEL_FILED.boxChance!, hemmed: HEMMED_FILED }), boxRating).not.toThrow();
     }
     const pickAtTheTruth: FeelTunables = { guess: "TRUTH", boxFeel: "TRUTH", hemmed: HEMMED_FILED };
-    for (const sight of [undefined, {}, SIGHT_J10, J0_TUNABLES.pocket.sight!]) expect(() => assertStep7Built(sight, pickAtTheTruth)).not.toThrow();
+    for (const sight of [undefined, {}, SIGHT_J10, J0L_TUNABLES.pocket.sight!]) expect(() => assertStep7Built(sight, pickAtTheTruth)).not.toThrow();
     const grounding: readonly FeelTunables[] = [
       { guess: "TRUTH", boxFeel: "FEEL", boxRating: "POCKET_FEEL", boxChance: FEEL_FILED.boxChance!, hemmed: HEMMED_FILED, grounding: "CALL" },
       { guess: "TRUTH", boxFeel: "FEEL", boxRating: "AWARENESS", boxChance: FEEL_FILED.boxChance!, hemmed: HEMMED_FILED, grounding: "COUNT" },
@@ -1229,16 +1063,16 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
       { guess: "TRUTH", boxFeel: "TRUTH", grounding: "CALL" },
     ];
     for (const block of grounding) {
-      for (const sight of [undefined, {}, SIGHT_J10, J0_TUNABLES.pocket.sight!]) expect(() => assertStep7Built(sight, block), JSON.stringify(block)).not.toThrow();
+      for (const sight of [undefined, {}, SIGHT_J10, J0L_TUNABLES.pocket.sight!]) expect(() => assertStep7Built(sight, block), JSON.stringify(block)).not.toThrow();
     }
     // His guess plays under J0's looks (arm JF1), and since 2.14 so does it with the box feel and the hemmed-in pick it
     // needs beside it (JF's feel without the call).
-    expect(() => assertStep7Built(J0_TUNABLES.pocket.sight!, FEEL_GUESS)).not.toThrow();
-    expect(() => assertStep7Built(J0_TUNABLES.pocket.sight!, { ...FEEL_GUESS, boxFeel: "FEEL", boxRating: "POCKET_FEEL", boxChance: FEEL_FILED.boxChance!, hemmed: HEMMED_FILED })).not.toThrow();
+    expect(() => assertStep7Built(J0L_TUNABLES.pocket.sight!, FEEL_GUESS)).not.toThrow();
+    expect(() => assertStep7Built(J0L_TUNABLES.pocket.sight!, { ...FEEL_GUESS, boxFeel: "FEEL", boxRating: "POCKET_FEEL", boxChance: FEEL_FILED.boxChance!, hemmed: HEMMED_FILED })).not.toThrow();
     // JF's tree: J0's block with the feel, whose guess plays since 2.12, whose feel for the tackle box since 2.13 and
     // whose hemmed-in pick since 2.14 and whose grounding call since 2.15, so it plays (`pocketGrounding.test.ts`).
     // JF's feel with no registration: his guess is refused first, by name.
-    expect(() => assertStep7Built(JF_TUNABLES.pocket.sight!, JF_TUNABLES.pocket.feel!)).not.toThrow();
+    expect(() => assertStep7Built(JFL_TUNABLES.pocket.sight!, JFL_TUNABLES.pocket.feel!)).not.toThrow();
     expect(() => assertStep7Built({}, FEEL_FILED)).toThrow(
       "his guess without the looks (pocket.feel.guess POCKET_FEEL with no pocket.sight.registration; his miss is drawn at the look that registers a man, a pocket_sense CHECK) is not built yet (step-7 plan §2.12)",
     );
@@ -1246,25 +1080,25 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
 
   it("a play under a tree carrying a part not built yet is refused when it starts, before any event; the gate's own refusals come first", () => {
     const { state, calls } = buildScenario();
-    const declared = withDeclaredAlignments(state, calls, J1_TUNABLES);
+    const declared = withDeclaredAlignments(state, calls, J1L_TUNABLES);
     const notBuilt: readonly (readonly [string, Tunables])[] = [
-      ["J10's block with his guess (refused by name under ONE_ROLL, W12(a))", withStep7(J10_TUNABLES, { feel: FEEL_GUESS })],
-      ["J10's block with the feel", withStep7(J10_TUNABLES, { feel: FEEL_FILED })],
+      ["J10's block with his guess (refused by name under ONE_ROLL, W12(a))", withStep7(J10L_TUNABLES, { feel: FEEL_GUESS })],
+      ["J10's block with the feel", withStep7(J10L_TUNABLES, { feel: FEEL_FILED })],
     ];
     for (const [name, t] of notBuilt) {
       expect(() => simulatePassPlayWith(state, declared, "not-built", t, { petitions: GRANTED_S7 }), name).toThrow(Step7PartNotBuiltError);
     }
     // Since 2.14 the hemmed-in pick plays under its petitions granted (`pocketHemmed.test.ts`), at the truth and with his
     // feel for the box, and with P24 withheld the gate refuses it by P24's name.
-    const pick = withStep7(S7W_TUNABLES, { sight: {}, feel: { guess: "TRUTH", boxFeel: "TRUTH", hemmed: HEMMED_FILED } });
-    const boxPick = withStep7(J0_TUNABLES, { feel: { guess: "TRUTH", boxFeel: "FEEL", boxRating: "POCKET_FEEL", boxChance: FEEL_FILED.boxChance!, hemmed: HEMMED_FILED } });
+    const pick = withStep7(S7LW_TUNABLES, { sight: {}, feel: { guess: "TRUTH", boxFeel: "TRUTH", hemmed: HEMMED_FILED } });
+    const boxPick = withStep7(J0L_TUNABLES, { feel: { guess: "TRUTH", boxFeel: "FEEL", boxRating: "POCKET_FEEL", boxChance: FEEL_FILED.boxChance!, hemmed: HEMMED_FILED } });
     expect(() => simulatePassPlayWith(state, declared, "not-built", pick, { petitions: GRANTED_S7 })).not.toThrow();
     expect(() => simulatePassPlayWith(state, withDeclaredAlignments(state, calls, boxPick), "not-built", boxPick, { petitions: GRANTED_S7 })).not.toThrow();
     expect(() => simulatePassPlayWith(state, declared, "not-built", pick, { petitions: { ...GRANTED_S7, P24: false } })).toThrow("the hemmed-in pick (pocket.feel.hemmed) is refused until petition P24 is lifted");
     // Since 2.9 the one roll plays under its petitions granted, J10's whole tree too (`pocketOneRoll.test.ts`); since
     // the lift of P13r and P21r (2026-12-16) it plays under the build's own petitions, and a petition withheld by a
     // test's own set (P13, P13r, P21r) still refuses it by name.
-    const oneRoll = withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: { registration: ONE_ROLL_FILED } });
+    const oneRoll = withStep7(withOuts(S7LW_TUNABLES, OUTS_UNSEEN), { sight: { registration: ONE_ROLL_FILED } });
     expect(() => simulatePassPlay(state, declared, "not-built", oneRoll)).not.toThrow();
     expect(() => simulatePassPlayWith(state, declared, "not-built", oneRoll, { petitions: { ...GRANTED_S7, P13r: false } })).toThrow(
       "the registration ONE_ROLL (pocket.sight.registration) is refused until petition P13r is lifted",
@@ -1272,31 +1106,31 @@ describe("ADR-089 step 7, plans §2.1 and §2.2: the looks move the stream only 
     expect(() => simulatePassPlayWith(state, declared, "not-built", oneRoll, { petitions: { ...GRANTED_S7, P13: false } })).toThrow(
       "the registration ONE_ROLL (pocket.sight.registration) is refused until petition P13 is lifted",
     );
-    const j10 = withDeclaredAlignments(state, calls, J10_TUNABLES);
-    expect(() => simulatePassPlayWith(state, j10, "not-built", J10_TUNABLES, { petitions: GRANTED_S7 })).not.toThrow();
+    const j10 = withDeclaredAlignments(state, calls, J10L_TUNABLES);
+    expect(() => simulatePassPlayWith(state, j10, "not-built", J10L_TUNABLES, { petitions: GRANTED_S7 })).not.toThrow();
     expect(() => simulatePassPlayWith(state, declared, "not-built", oneRoll, { petitions: GRANTED_S7 })).not.toThrow();
     // Since 2.8 the signs alone (arm J7), ungated (they write nothing contracts lacks), play under the build's own
     // petitions, and J0's tree plays under its own petitions granted.
-    expect(() => simulatePassPlay(state, declared, "not-built", withStep7(S7W_TUNABLES, { sight: { signs: { poiseOffHold: true } } }))).not.toThrow();
-    expect(() => simulatePassPlayWith(state, withDeclaredAlignments(state, calls, J0_TUNABLES), "not-built", J0_TUNABLES, { petitions: GRANTED_S7 })).not.toThrow();
+    expect(() => simulatePassPlay(state, declared, "not-built", withStep7(S7LW_TUNABLES, { sight: { signs: { poiseOffHold: true } } }))).not.toThrow();
+    expect(() => simulatePassPlayWith(state, withDeclaredAlignments(state, calls, J0L_TUNABLES), "not-built", J0L_TUNABLES, { petitions: GRANTED_S7 })).not.toThrow();
     // Since 2.7 the contact choice alone plays under its petitions granted, and the gate refuses it by P13 under the build's own.
-    const j6 = withStep7(S7W_TUNABLES, { sight: { contactChoice: CONTACT_CHOICE_FILED } });
+    const j6 = withStep7(S7LW_TUNABLES, { sight: { contactChoice: CONTACT_CHOICE_FILED } });
     expect(() => simulatePassPlayWith(state, declared, "not-built", j6, { petitions: GRANTED_S7 })).not.toThrow();
     expect(() => simulatePassPlayWith(state, declared, "not-built", j6, { petitions: { ...GRANTED_S7, P13: false } })).toThrow(
       "the contact choice (pocket.sight.contactChoice) is refused until petition P13 is lifted",
     );
     // Since 2.6 the step-up's sizing alone, ungated (it writes nothing contracts lacks), plays under the build's own petitions.
-    expect(() => simulatePassPlay(state, declared, "not-built", withStep7(S7W_TUNABLES, { sight: { stepUpSizing: STEP_UP_SIZING_FILED } }))).not.toThrow();
+    expect(() => simulatePassPlay(state, declared, "not-built", withStep7(S7LW_TUNABLES, { sight: { stepUpSizing: STEP_UP_SIZING_FILED } }))).not.toThrow();
     // Since 2.3 FIRST_LOOK alone, ungated, plays under the build's own petitions: with no alarm nothing reads its book.
-    expect(() => simulatePassPlay(state, declared, "not-built", withStep7(S7W_TUNABLES, { sight: { registration: FIRST_LOOK } }))).not.toThrow();
+    expect(() => simulatePassPlay(state, declared, "not-built", withStep7(S7LW_TUNABLES, { sight: { registration: FIRST_LOOK } }))).not.toThrow();
     // Since 2.5 D15's tie alone, ungated (it writes nothing contracts lacks: an escape's side is step 6's), plays under the
     // build's own petitions, and J2RW's block plays under its own petitions granted.
-    expect(() => simulatePassPlay(state, declared, "not-built", withStep7(S7W_TUNABLES, { sight: { tieBreak: "SLIDE_SIDE_THEN_FIRST_READ" } }))).not.toThrow();
-    const j2rw = withStep7(S7W_TUNABLES, { sight: { registration: FIRST_LOOK, alarm: { tables: ALARM_TABLES_FILED, men: "WON_REP" }, sidestep: SIDESTEP_FILED, slide: SLIDE_FILED } });
+    expect(() => simulatePassPlay(state, declared, "not-built", withStep7(S7LW_TUNABLES, { sight: { tieBreak: "SLIDE_SIDE_THEN_FIRST_READ" } }))).not.toThrow();
+    const j2rw = withStep7(S7LW_TUNABLES, { sight: { registration: FIRST_LOOK, alarm: { tables: ALARM_TABLES_FILED, men: "WON_REP" }, sidestep: SIDESTEP_FILED, slide: SLIDE_FILED } });
     expect(() => simulatePassPlayWith(state, declared, "not-built", j2rw, { petitions: GRANTED_S7 })).not.toThrow();
     // A gated part under the build's petitions: the gate refuses it first, by its petition.
     expect(() =>
-      simulatePassPlayWith(state, declared, "not-built", withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: { registration: LOOKS_FILED, slide: SLIDE_FILED } }), {
+      simulatePassPlayWith(state, declared, "not-built", withStep7(withOuts(S7LW_TUNABLES, OUTS_UNSEEN), { sight: { registration: LOOKS_FILED, slide: SLIDE_FILED } }), {
         petitions: { ...GRANTED_S7, P13: false, P14: false },
       }),
     ).toThrow(/refused until petition P(13|14) is lifted/);
