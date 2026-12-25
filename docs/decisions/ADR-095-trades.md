@@ -635,6 +635,50 @@ with the user carries over a save.
    health the same (no summer under 53 men, dead money 10.0%, over the coming cap 16.4%). Still off: the
    season's trades with a player stay high (17.9 and 18.1, real 13.9, in range), and a pick sent alone is a
    seventh-rounder more often than real (49% of them, real 40%).
+   **Follow-up: the read on the media board** (2026-12-25; counted once on the draft thread's final boards,
+   as agreed when draft-day trades were built). The draft's public board now weighs each position's value
+   as the teams do, and round 1's position values are refit on it (ADR-086 §18). Changes:
+   - The read grades men as the draft does. The draft picks with each man on his position's scale
+     (`draftRate`, ADR-086 §15), but the draft-day trades' read (which man a team takes, what it needs) and
+     the draft buzz read the plain overall, so the man the read expected a team to take was not always the
+     man it took (the draft thread's find). The draft now shows a trade hook its own grade
+     (`OnTheClockView.rate`), and the buzz days read the same (`trades/steps.ts`); the character read stays
+     on the plain overall, as the draft's does.
+   - The need lift counted again (`needLift`): a team the public sees needing a man's position took him 3.7
+     times as often as the rest in rounds 1-3 and 3.4 times in rounds 4-7 (eight seeds' two drafts, the
+     picks traded on the day left out; 3.2 and 3.2 with the day's trades held off), about as much at the
+     top of the board as further down (3.1 to 4.4 by place in rounds 1-3). First counted on the raw board
+     and the plain overall: 3.3 and 1.95, below the first 25 left only. With the board weighing position
+     value, what parts a team's pick from the board is mostly need, at the top too, so the 25-place cut is
+     gone.
+   - The survival read holds and stays as counted. Within the phone time, where the read says under 20%
+     (9% on average) a team's own man went before its turn 8% of the time in rounds 2-7, and where it says
+     20% to 40% (26%) he went 24% (31,335 team-picks); round 1 reads a few points low (13% and 34% went
+     where it says 11% and 28%), and a count with the day's trades held off reads it a little high (9% and
+     23%).
+   - The worry line from 0.4 to 0.5 (CHOSEN). On the media board a team's own man sits higher among the men
+     left, so the read sees him in more danger: picks-only trades on draft day rose from 32.5 a draft on the
+     raw board to 42.5 on the media board (real 32.1, range 24-41), and to 45.5 with the need lift at every
+     place (4 seeds of 2 drafts); 0.5 makes 32.0 there.
+   On 4 seeds of 10 seasons with step 7's rules (before = main a9f11234, the media board): picks-only
+   trades on draft day 42.5 a draft before, 31.5 after (real 32.1, range 24-41): round 1 8.3 and 7.0
+   (5.3), rounds 2-3 15.6 and 12.5 (12.8), rounds 4-7 18.6 and 12.0 (14.0), with a later draft's pick 7.4
+   and 4.8 (7.6); trades a season 101.0 and 91.5 (real 85.3); first-round picks traded before the draft
+   12.8 and 11.4 (10.7); round 1's positions about the same (quarterbacks 3.75 and 3.92 a draft, edge
+   rushers 4.33 and 3.92, defensive backs 5.80 and 6.25). 14 of the grade's 15 counts in the real range
+   before and after: draft day was the one out before; after, one man for picks alone sits just over the
+   top (35.6 before, 36.5 after, range 13-36; 33.2 on the raw board in the second pick's runs), a move
+   inside the runs' noise (a standard error of about one a season). The league's health the same (two
+   summers under 53 men each, the lowest 51 and 50; dead money 10.3% and 10.1% of the coming cap; seasons
+   over the coming cap 17.2% and 16.2%). Four more seeds played after give the same: draft day 30.0 a
+   draft, one man for picks alone 36.4. The styles (§3.3, each seed played as drawn and flipped): on the
+   first 4 seeds analytic GMs won 0.21 more games a season than traditional ones after (standard error
+   0.06; before -0.09, 0.08), though the day's deals move no value between them (under 0.0006 of pick 1 a
+   team-season) and the gap does not grow with how far a GM leans; the 4 more seeds gave +0.05 (0.14), and
+   all 8 are balanced on every measure (wins +0.13, 0.08; playoff places +0.02, 0.02; trade value got less
+   given -0.009, 0.006), so the first 4 read as the runs' noise. Still off: next year's pick in draft-day
+   trades (4.8 a draft, real 7.6; `today` was tuned on the raw board), rounds 4-7 a little short (12.0,
+   real 14.0) and round 1 a little busy (7.0, real 5.3), and one man for picks alone (above).
 8. News, rumors, fan demands (`narrative`).
 
 ## 11. Contracts edits (approved 2026-11-07 15:28Z, made)

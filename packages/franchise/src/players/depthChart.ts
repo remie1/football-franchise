@@ -76,6 +76,12 @@ export interface DepthWeekInput {
    * the regular season only. Absent: nobody's leanings move.
    */
   readonly hopes?: ReadonlyMap<string, WeekHope>;
+  /**
+   * ADR-105 §4: the men kept off the chart this week by a camp stance (`offChartForStances`), read as a man
+   * who is out is: not fit, so his backup takes the snaps (an incumbent's place waits for him as an injured
+   * starter's does), and no practice grade. Absent: nobody.
+   */
+  readonly out?: ReadonlySet<string>;
 }
 
 /** ADR-094 §9: what a head coach's read of his hopes does to his lineup this week. */
@@ -335,7 +341,7 @@ function weekGrades(
       if (!p || p.bio.draft === "PROSPECT") continue;
       const line = lines.get(id);
       const game = line && line.snaps > 0 ? gameGrade(line, p.bio.position) : undefined;
-      const practice = practises && p.condition.injury === undefined ? practiceGrade(p, seed, at) : undefined;
+      const practice = practises && p.condition.injury === undefined && input.out?.has(id) !== true ? practiceGrade(p, seed, at) : undefined;
       if (game === undefined && practice === undefined) continue;
       if (game !== undefined) gameThisWeek.set(id, game);
       const was = grades[id] ?? { game: [], practice: [] };
@@ -481,6 +487,11 @@ function change(t: TeamWeek, position: Position, situation: DepthChartSituation,
   if (up !== undefined) moveMorale(t, up, MORALE.lift, situation);
 }
 
+/** Can he play this week: not out hurt, and not kept off the chart by a camp stance (ADR-105 §4, `DepthWeekInput.out`). */
+function fitThisWeek(t: TeamWeek, id: string): boolean {
+  return isAvailable(t.players.get(id)!) && t.input.out?.has(id) !== true;
+}
+
 /** One position's week: who starts, the order below, and every labelled change. Returns the new chart. */
 function positionWeek(t: TeamWeek, position: Position): PlayerId[] {
   const { team, input } = t;
@@ -488,7 +499,7 @@ function positionWeek(t: TeamWeek, position: Position): PlayerId[] {
   const n = STARTERS[position];
   const here = t.byPosition.get(position) ?? [];
   const onRoster = new Set(here);
-  const available = here.filter((id) => isAvailable(t.players.get(id)!));
+  const available = here.filter((id) => fitThisWeek(t, id));
   const isFit = new Set(available);
   const byRead = (ids: readonly string[]) => [...ids].sort((a, b) => t.look(b).read - t.look(a).read || byId(a, b));
   const chartOf = (slots: readonly (string | undefined)[]) => {
@@ -690,7 +701,7 @@ function shakeTarget(t: TeamWeek): TeamWeek["shake"] {
   for (const position of POSITIONS) {
     const n = STARTERS[position];
     if (n === 0) continue;
-    const here = (t.byPosition.get(position) ?? []).filter((id) => isAvailable(t.players.get(id)!));
+    const here = (t.byPosition.get(position) ?? []).filter((id) => fitThisWeek(t, id));
     const chart = (t.team.depthChart[position] ?? []).map(String).filter((id) => here.includes(id));
     const starters = chart.slice(0, n);
     const rest = here.filter((id) => !starters.includes(id));

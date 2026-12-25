@@ -518,3 +518,100 @@ typed yes naming it.
   season command's stop-and-load already parts from the straight season at the first week after the stop with
   the switch off (a coach and GM course argument, ADR-094, not kept in saves), so the exact carry-on through a
   save is checked in franchise's own test.
+
+**Step 2, first half (2026-12-25): camp's holdouts and hold-ins (§4).** No contracts edit (B1 and B2 carry it).
+Going on into the season (§4.1) is the second half, with B6.
+
+- **The switch**, off by default: franchise's `personality.holdouts`, which needs the league year (it answers
+  the stances; `runSeason` refuses it without one), the cap check's `--holdouts` (with `--personality`) and the
+  walk's `players.holdouts`. The season command plays no contracts, so it has no `--holdouts`
+  (`runRealSeason` refuses it). The step is `personality/stances.ts`, a day step after the weekly mood step, so
+  it reads the week's moods; its sizes are `CAMP_STANCE` (`personality/rates.ts`).
+- **Camp's reporting day** (training camp week 1 day 1, after the league year's camp extensions): each man on a
+  team's roster weighs a stance when his deal for the season is one he has played under that a new deal could
+  replace (a rookie deal once his third season is done, the real rule), or a tag. A man out hurt reports to
+  rehabilitate (CHOSEN). The chance is a log-odds sum of his money grievance times his leverage, his
+  unhappiness and his volatility, less his loyalty bond, as §3 has it, with two changes the looks below forced:
+  - **his leverage counts his worth** (§3: "his standing and his worth at his position"): his place in his
+    position's talent, a quarter of it off its starting lineup, times his worth over the league's yardstick (at
+    most 1). His worth is what his position pays men of his talent (the pay at his place in its talent), less
+    with age as the market's prices are; the yardstick is the pay at the league's 95th place among every deal;
+  - **his grievance also reads the gap to his worth:** the larger of the weekly money score's (§4) and the log
+    of his worth over his pay (at most 1.5), by his weight on money, × 1.5 in his deal's last year and × 1.25
+    the year before. The weekly score reads places among every deal at his position, so it barely moves at the
+    top of a position's pay, where real holdouts come from: a star paid like the fifteenth best sits at his
+    position's 95th place against his 99th.
+  One who takes it stays away (a holdout) or reports without practicing (a hold-in) by a second sum:
+  volatility and grievance against what staying away all camp would cost him over his year's pay (camp's fines,
+  half of them on a rookie deal, which his team may waive; a free agent's preseason pay; the bonus his team may
+  take back), and the accrued season when he is short of free agency's four. A tagged man always stays away
+  (Q10 a). A holdout under contract loses the season's accrued credit (`accruedLost` in the personality memory),
+  which re-signing day takes off his tender status while his credited seasons keep setting his minimum pay.
+- **Each week's end of camp and the preseason:** his team's GM answers (`STANCE_ANSWERED`, decided by the computer
+  until the game host has the screens, §13). The league year extends him at his asking price when it is within
+  the team's value of him × (1 + 0.06 × the weeks the stance has stood, at most 0.35) and every check of today's
+  camp extensions passes (his age, the room, restructuring the team's other deals if short, next year's cap, his
+  acceptance); otherwise it waits. A tagged man is never extended before the season is over. A holdout's fines
+  add up ($60,000 a day on a veteran's deal from 2026, $45,000 on a rookie deal, REPORTED), and a man not
+  extended may give in, more likely as the fines grow against his pay and as the first game nears. Shopping him
+  waits for the trade market's list (§5, step 3); a president taking the talks over for step 8.
+- **Camp's last day** (the Sunday before the first game): a hold-in plays in the first game without a new deal
+  (`FIRST_GAME`); a holdout reports (`GAVE_IN`, with the bonus his team takes back) until the second half.
+- **What a stance does:** a holdout is away from his team (no practice growth, no practice injuries, his own
+  workouts); a hold-in is with it but does not practice; both are off the depth chart, so their backups take the
+  camp snaps and the chart's cover labels read as an injury's (the stance events say why). A hold-in is back on
+  the chart on camp's last day, for the first game; a holdout who settles or gives in that day misses it and
+  practices a week first (CHOSEN, as §4.1 has for a man back in the season).
+- **How it ends:** a deal lifts his mood 15 points; giving in or playing without a deal sours it 15 points and
+  starts his loyalty bond's fade (all CHOSEN). The fines and the bonus taken back go on the end event, for the
+  news, never the cap: a veteran's fines stand on a deal (mandatory, REPORTED), a rookie deal's are waived with it
+  (CHOSEN). A man traded, released or retired ends his stance that day.
+- **Sizes** (CHOSEN, `CAMP_STANCE`): a stance `base` -4.2, `grievance` 1.25, the gap at most 1.5, the yardstick
+  the 95th place, `mood` 1, `volatility` 0.5, `bond` 1.5, the year before × 1.25, off the lineup × 0.25, a tag's
+  floor 0.5; staying away `base` 1.5, `volatility` 0.5, `grievance` 0.5, `cost` 4, short of free agency 2.5, a
+  rookie deal's fines at half; giving in `base` -3.5, `fines` 4, `near` 1.5; the team's stretch 0.06 a week, at
+  most 0.35; the mood 15 either way.
+- **Three looks** at the stand-in league's walk (the cap check's, four seasons a seed, growth, injuries, the trade
+  market, the early classes and every part of personality on; `/tmp`, not kept). The stand-in file keeps a
+  deal's years from its own season on, so its first camp (2026) has no deal a new one could replace, for camp
+  extensions as for stances; the camps counted are 2027 to 2029.
+  - **First, at the first sizes** (seeds `s2-look-a` to `c`): 3.6 stances a camp, none away, 7 of 43 settled by a
+    deal. The men were cheap backups, a long snapper and kickers among them: the weekly score finds them
+    underpaid against their talent, but they have little worth to hold out for. So leverage took his worth.
+  - **The sizing:** every man who could take a stance on four seeds' reporting days (`f-a` to `f-d`, 16 camps,
+    about 210 a camp) with his inputs, the sizes then found offline: with worth in leverage alone, about 7
+    stances a camp but almost all cheap stars on rookie deals, who hold in, and half a holdout a camp; with the
+    gap to his worth too, well-paid veterans whose market has moved past them take stances, and stay away more
+    often than not.
+  - **Second, on fresh seeds** (`s2-look2-a` to `d`, 15 camps): 8.7 stances a camp, 2.7 away, but 11% settled by
+    a deal and 60% given in. A temporary log of the league year's answer (removed) found why: a fifth of the
+    stances were over deals that only began that season, which the answer cannot replace (so the reporting day
+    now takes only deals he has played under), and the rest stopped on the camp extensions' own checks: no camp
+    extension for a man 29 or older (the market's age rule), his ask more than the team's stretch above its
+    value, next year's cap or this year's room. Men also gave in before their teams had stretched, so giving in
+    was slowed and the stretch widened (from 0.04 a week, at most 0.25).
+  - **Third, on fresh seeds** (`s2-look3-a` to `d`, 12 camps):
+
+    | Mark (§16) | Look | |
+    |---|---|---|
+    | 5 to 10 stances a camp | 8.7 (3 to 18); 2027's camps 9 to 18, 2028's and 2029's 3 to 12 | mean in, 5 of 12 camps in |
+    | 2 to 4 of them away | 2.2 (0 to 8), a quarter of the stances | mean in, 2 of 12 camps in |
+    | at least half settled by a deal | 15 of 104 (14%) | **missed** |
+    | 0 to 2 ending in a trade | 4 in 12 camps, none above 2 | in |
+
+    The rest ended with the man giving in (44) or a hold-in playing without a deal (40), and one released.
+    Stars on their rookie deals were more than half the stances and a deal settled 7% of theirs (4 of 59);
+    veterans under 29 got one 26% of the time (7 of 27), men 29 and older 22% (4 of 18: the age rule reads
+    the age at which men change as his GM expects him to, which for some is younger than his own). What stops the rookie-deal stars' deals is the camp extensions'
+    cap checks: in the log, next year's cap 10 of 24 and this year's room 5, his ask 9. Real teams plan room
+    for their own stars' second deals; ours do not, so these stars' teams did not extend them before camp
+    either. That planning is the cap work's (ADR-085), so the step leaves its checks as they are and keeps the
+    miss; the cap thread is told.
+- **Tests** (`personality.stances.test.ts`, 27): the real sizes, the chances' directions, each day of the step,
+  what a stance does to the players' week and the chart, the league year's answer, the tender status with a lost
+  season, and the walk (stances answered each week and over by camp's last day, a deal ending one on its day,
+  stopped mid-camp and carried on through a save, and off, left out or false, event for event).
+- **Switch off = today:** the season command's `--out` and printout are step 1's byte for byte on three seasons
+  (the made-up league with and without `--personality`, the stand-in league with it); the cap check's two years
+  on the stand-in league with `--personality` likewise, but for its timings; franchise's 109 test files pass.
+- **Not modeled:** a heavier grievance after a big season (§4; the season keeps no player production yet).

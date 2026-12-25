@@ -191,6 +191,8 @@ export interface RunSeasonInput {
    * `coaching.president` set to false keep that part off with the switch on, and set to true turn it on
    * without the switch (the president then reads no locker room, which only the weekly step keeps).
    * ADR-105 step 1: `offseason` keeps the weekly mood moving out of the season too (§9; off by default).
+   * ADR-105 step 2: `holdouts` adds camp's holdouts and hold-ins (§4; off by default): it needs the league
+   * year, whose step answers them, and its men sit out the depth chart through the players' steps.
    */
   personality?: PersonalityStepsConfig;
   /**
@@ -331,6 +333,7 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
   // ADR-085 step 14: one medical read for every signing path, the league year's, unless a step brings its own.
   const medicalRead = input.leagueYear?.medicalRead;
   if (medicalRead && input.players?.injuries !== true) throw new Error("runSeason: the medical read (leagueYear.medicalRead) needs the players' injuries");
+  if (input.personality?.holdouts === true && !input.leagueYear) throw new Error("runSeason: camp stances (personality.holdouts) need the league year, which answers them");
   // ADR-085 step 14: one small walk-away for every signing path, the league year's, unless a step brings its own.
   const lowestPrice = input.leagueYear?.lowestPrice;
   // ADR-085 step 14: cut-down day reads the seat's future as the league year does, unless the draft brings its own.

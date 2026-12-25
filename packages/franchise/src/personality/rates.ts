@@ -154,3 +154,82 @@ export const EDGE = {
   mean: { demanding: 65, fiery: 70, cerebral: 45, playersCoach: 30, quiet: 35 } as Readonly<Record<PersonalityType, number>>,
   sd: 12, min: 1, max: 99,
 } as const;
+
+/**
+ * ADR-105 §4 (build step 2): camp stances, holdouts and hold-ins, with `personalitySteps({ holdouts: true })`.
+ * The fines, the bonus a team may take back, a free agent's preseason pay and the lost accrued season are the
+ * real deal's (REPORTED: the note's provenance, the 2020 labor deal's Articles 4, 8 and 42 as Over The Cap hosts
+ * them); every other number is CHOSEN (provenance NONE), sized to the note's marks (§16) and checked at its
+ * step 9.
+ */
+export const CAMP_STANCE = {
+  /**
+   * REPORTED (Article 42 §1(b) and Exhibit A): each day away from camp costs a veteran's deal $50,000 through
+   * the 2025 league year and $60,000 from 2026, a rookie deal $40,000, then $45,000; each pair is [the last
+   * league year it applies to, dollars]. Past 2030, the deal's last league year, 2030's stand (CHOSEN).
+   */
+  finePerDay: {
+    veteran: [[2025, 50_000], [2030, 60_000]] as readonly (readonly [number, number])[],
+    rookie: [[2025, 40_000], [2030, 45_000]] as readonly (readonly [number, number])[],
+  },
+  /**
+   * REPORTED (Article 4 §9(a)): the share of the year's bonus money (its signing and option bonus shares and its
+   * roster bonus) a team may take back from a holdout: none for `freeDays` days away or fewer, `first` on the
+   * day after, `perDay` more each day after that, at most `most`. Not mandatory: a team takes it back from a
+   * man who gives in, and leaves it when a new deal settles the stance (CHOSEN).
+   */
+  bonusBack: { freeDays: 5, first: 0.15, perDay: 0.01, most: 0.25 },
+  /**
+   * REPORTED: a man on a free agent's deal also loses a week's base salary (his base over the season's weeks) for
+   * each preseason game he misses. Our preseason plays no games; its weeks stand for the real three (CHOSEN).
+   */
+  preseasonGames: 3,
+  /** Free agency needs four accrued seasons (`cap/rules.ts` `RFA_SEASONS` + 1, REPORTED); a man short of them weighs the lost one most. */
+  freeAgencySeasons: 4,
+  /**
+   * Taking a stance on camp's reporting day, a log-odds sum: `base` + `grievance` × his money grievance × his
+   * leverage + `mood` × his unhappiness (−mood / 100, when below 0) + `volatility` × (volatility − 50) / 50 −
+   * `bond` × his loyalty bond (the weekly loyalty score × his weight on loyalty, when above 0).
+   *
+   * His grievance is the larger of −(the weekly money score) and the log of his worth over his pay (at most
+   * `gapMost`), × his weight on money (sheet × stage), × `WEEKLY_MOOD.money.contractYear` in his deal's last year
+   * and × `yearBefore` the year before; a tagged man's is at least `tagged` × his weight on money (the tag is one
+   * year, with no deal beyond it). The weekly score reads places among every deal at his position, so it barely
+   * moves at the top of a position's pay, where real holdouts come from (a star paid like the fifteenth best is
+   * at its 95th place against his 99th); the gap to his worth sees him. His worth is what his position pays men
+   * of his talent (the pay at his place in its talent), less with age as the market's prices are (`ageFactorAt`).
+   *
+   * His leverage (§3: his standing and his worth at his position) is his place in his position's talent (0 to
+   * 1), × `bench` when he is not among its starters, × his worth over the pay at the league's `worthPlace` place
+   * among every deal (at most 1): a cheap position's best man has little to hold out for.
+   *
+   * CHOSEN to land §16's 5 to 10 stances a camp on the stand-in league's walk (ADR-105 §19, step 2).
+   */
+  take: {
+    base: -4.2, grievance: 1.25, gapMost: 1.5, worthPlace: 0.95, mood: 1, volatility: 0.5, bond: 1.5, yearBefore: 1.25,
+    bench: 0.25, tagged: 0.5,
+  },
+  /**
+   * Holding out or holding in (Q10 a, the real rules), for a man not on a tag (who always stays away): the
+   * chance he stays away, a log-odds sum: `base` + `volatility` × (volatility − 50) / 50 + `grievance` × his
+   * grievance − `cost` × what staying away all camp would cost him over his pay a year (camp's fines, a free
+   * agent's preseason pay, the most bonus his team may take back) − `accrued` when he is short of the accrued
+   * seasons free agency needs (the lost season delays it). A rookie deal's fines are his team's to waive (not
+   * mandatory, REPORTED), so he weighs `rookieFines` of them (CHOSEN). CHOSEN to land §16's 2 to 4 away a camp:
+   * a well-paid veteran stays away more often than not, a cheap star on his rookie deal mostly holds in.
+   */
+  holdout: { base: 1.5, volatility: 0.5, grievance: 0.5, cost: 4, accrued: 2.5, rookieFines: 0.5 },
+  /**
+   * Giving in, each week his team waits: `base` + `fines` × his fines so far over his pay a year + `near` × the
+   * share of camp gone (so a man holding in, with no fines, gives in as the first game nears).
+   */
+  giveIn: { base: -3.5, fines: 4, near: 1.5 },
+  /**
+   * His team's answer: it extends him at his price (the league year's `stanceExtensions`) when his ask is no more
+   * than its value of him × (1 + `stretch` × the weeks the stance has stood, at most `most`): it gives a little
+   * more each week he is not with it.
+   */
+  extend: { stretch: 0.06, most: 0.35 },
+  /** A stance settled by a deal lifts his mood `settled` points; one he lost sours it `lost` points, and his loyalty bond falls (`WEEKLY_MOOD.loyalty`'s fade). */
+  mood: { settled: 15, lost: 15 },
+} as const;
