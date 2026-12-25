@@ -127,3 +127,20 @@ is set with the last regular week instead of with the first playoff week.
   franchise has its schedule, squad and depth chart from day one: the season is laid out by playing up to a
   stop before the first game. The last regular week runs on to the playoffs' first day, when the field is set
   (`nextStop`). Tests: `host/test/host.test.ts`.
+- **The pictures:** `assets/scenes/office.json` lists the Office's 26 files; the pack is `office-1.tar` in the
+  project folder. `pnpm --filter game scenes -- <pack>` (`apps/game/scripts/scenes.mjs`) checks every file
+  against the list and copies nothing if one is missing or different. Tests: `game/test/scenesScript.test.ts`.
+- **The Office** (`apps/game/src/scenes/`, `apps/game/src/shell/Office.tsx`): `LivingScene` draws a room
+  (D3), `OfficeStage` writes the league on the things in this one, `notes.ts` works out the words from the
+  views, `writing.ts` puts them on the whiteboard, the page and the television. The windows are in
+  `shell/windows.tsx`, shared with the plain desk (`Building.tsx`), which also takes over when the graphics
+  give out. The start screen, the new-franchise steps and Settings lie in front of the same room, at night and
+  out of focus. Settings has Pictures (D6), and Text size now sizes all of the game's text. Tests:
+  `game/test/office.test.ts` and `officeWindows.test.tsx`, every state of a season among them.
+- **Driven in Chromium** on a built copy, computer and phone: a new franchise, weeks at home, away and off,
+  the playoffs as a wild card, a top seed, out, knocked out and champion, night and rain, by mouse, keyboard
+  and finger, with the pictures, without them and with them switched off. No page errors.
+- **Limits of step 1, named:** the league has no kickoff times and no weather, so Night and Rain are switches
+  of your own. The practice shirts are green whatever the team wears, and the game outside the window is
+  always the same two teams. Writing on the things in the room does not follow Text size; the window each one
+  opens does. How fast the room runs on a real graphics card has not been measured.

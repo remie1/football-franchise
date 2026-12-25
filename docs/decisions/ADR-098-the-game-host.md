@@ -240,3 +240,6 @@ unchanged.
   shows as opened to you but stays with the staff until S4. The coach is a name only (age, background
   and personality are not in the contracts). Scores run high because the engine is still being tuned
   (the pocket fix).
+- **After S2 (ADR-106 step 1):** the season is laid out before the first game, the last regular week
+  runs on to the day the playoff field is set, and the desk is a room: its windows open from the things
+  in it. The desk bar and rail of S2 stay for Pictures off and for a browser that cannot draw the room.
