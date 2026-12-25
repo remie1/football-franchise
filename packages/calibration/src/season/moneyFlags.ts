@@ -25,7 +25,8 @@
  *    (`MONEY_RULES`, the cap thread's step-14 set, "s14": prices from the offers with typical pay, tape,
  *    the street market and squad veterans, injured reserve, asks from bidders, the medical read with its
  *    part for men under contract, the camp read, futures at the season's end, the seat's future (wide),
- *    its cost and the spring's pick seats, and the GMs' durability read from each man's injury record).
+ *    its cost and the spring's pick seats, the GMs' durability read from each man's injury record, and,
+ *    since 2026-12-25, the own read and the extension read (ADR-085, "Cut-down day's dead money")).
  *    A flag typed beside it with another value is refused; one typed with the same value adds nothing.
  *
  * Futures at the season's end have been the cap check's default since 2026-12-18 (ADR-085, "Futures at
@@ -110,11 +111,15 @@ type ValuedField = (typeof VALUED)[number][1];
 /**
  * The set the AB9 tuning graded with the aging redesign (the cap thread's step-14 set, "s14", from its
  * four-seed grade of 2026-12-06): every piece built switched off, on together, as `--money-rules` plays it.
+ * The own read and the extension read joined it on 2026-12-25 (ADR-085, "Cut-down day's dead money"):
+ * graded on the career check's four tuning seeds over 20 seasons, they took the league year's dead money
+ * from 22.0% to 19.8% of the cap, with the career check's GATE at 14 of 25 as before. The seasons view
+ * (`aheadSeasons`) stays out: it made careers run longer.
  */
 export const MONEY_RULES: MoneySwitches = {
   marketPrices: "offers", veteranTape: true, streetMarket: true, squadVeterans: true, injuredReserve: true,
   asksFromBidders: true, medicalRead: true, medicalReadUnderContract: true, campRead: true, futuresAtSeasonEnd: true,
-  seatFuture: "wide", seatCost: true, marketPickSeats: true, durability: "record",
+  seatFuture: "wide", seatCost: true, marketPickSeats: true, durability: "record", ownRead: true, extensionRead: true,
 };
 
 /** The flags as typed, before `settleMoney` checks them. */

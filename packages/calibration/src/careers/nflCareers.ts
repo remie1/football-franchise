@@ -508,7 +508,7 @@ export const NFL_CAREERS: NflCareers = {
   },
 };
 
-/** A rate reported by another thread and copied here as words gave it: no SE, no count by age. */
+/** A rate reported by another thread and copied here as it gave it (its counts by age and SEs are in the constant's note). */
 export interface ReportedSignedAgain {
   readonly status: "REPORTED";
   readonly source: string;
@@ -518,34 +518,42 @@ export interface ReportedSignedAgain {
   readonly minCapShare: number;
   /** Signed again within this many years. */
   readonly withinYears: number;
-  /** Deals in all; no count by age was reported. */
+  /** Deals in all (by age in the constant's note). */
   readonly n: number;
-  /** Share signed again, by age (the reported convention for age is not stated). */
+  /** Share signed again, by age. */
   readonly byAge: Readonly<Record<SigningAgeBand, number>>;
-  /** "About half" of the next deals were for one year: 0.5 stands for those words. */
+  /** The share of the next deals that were for one year. */
   readonly nextDealOneYearShare: number;
 }
 
 /**
  * REPORTED, NOT MEASURED HERE: signed again within two years, by age, for deals of at least 1.5% of
- * the cap that ran out in 2016-2022 (n = 1,799 deals): 94% at 26 and under, 89% at 27-28, 86% at
- * 29-30, 71% at 31-32 and 58% at 33 and over; about half of the next deals were for one year.
- * Counted by the salary-cap thread from OverTheCap data via nflverse (`historical_contracts`), and
- * reported in ADR-085 step 12 (`docs/decisions/ADR-085-the-salary-cap-and-player-contracts.md`,
- * near line 359) and `reports/cap-check.md` (Real, line 187). The counting code is not committed
- * and the contract file is not in calibration's cache, so the nfl-careers command cannot recount
- * it: this constant is not in `reports/nfl-careers.json`, and has no SE, no count by age and no
- * stated cap basis or age convention. It is the real comparison for the sim's signed-again rate by
- * age (the owner's ruling of 2026-11-06); `exitsByAge.backOnA53` is the looser rate this command
- * can count (men still under contract count too).
+ * the cap (the deal's APY over the cap of the year it was signed) whose last season was 2016-2022,
+ * taken as the sim takes its expiries (`openExpiries`): deals that ran their course, deals extended in
+ * their last season, and deals whose man played the last season and stopped before the deal ran out
+ * (OverTheCap's Reserve mark, with nflverse's last season the deal's: 10 deals, none signed again).
+ * n = 959 deals (266, 246, 179, 119 and 149 by age): 97.0% at 26 and under, 95.1% at 27-28, 88.3% at
+ * 29-30, 79.0% at 31-32 and 65.8% at 33 and over (SE 1.0, 1.4, 2.4, 3.7 and 3.9 points). Age on
+ * September 1 of the deal's last season Y (the sim's age in Y); signed again = his next deal but a
+ * practice-squad one, with any team, signed by the end of Y + 2; 51% of those next deals were for one
+ * year. OverTheCap's histories carry no voided mark, and no deal in the count shows a void year in its
+ * season rows. Counted by the salary-cap thread from OverTheCap's contract histories via nflverse
+ * (`historical_contracts`), with birth dates and last seasons from nflverse's players list, on
+ * 2026-12-25 (ADR-085, "Cut-down day's dead money"). The first count (ADR-085 step 12: 94%, 89%, 86%,
+ * 71% and 58%, n = 1,799) took every deal by its planned last season, deals released, traded or torn
+ * up early among them, so it read low, most of all for older men, whose deals are cut short most
+ * often. The counting code is not committed and the contract file is not in calibration's cache, so
+ * the nfl-careers command cannot recount it: this constant is not in `reports/nfl-careers.json`. It is
+ * the real comparison for the sim's signed-again rate by age (the owner's ruling of 2026-11-06);
+ * `exitsByAge.backOnA53` is the looser rate this command can count (men still under contract count too).
  */
 export const OTC_SIGNED_AGAIN: ReportedSignedAgain = {
   status: "REPORTED",
-  source: "ADR-085 step 12: OverTheCap data via nflverse, counted by the salary-cap thread",
+  source: "ADR-085's recount of 2026-12-25: OverTheCap contract histories via nflverse, counted by the salary-cap thread",
   seasons: [2016, 2022],
   minCapShare: 0.015,
   withinYears: 2,
-  n: 1799,
-  byAge: { upTo26: 0.94, age27To28: 0.89, age29To30: 0.86, age31To32: 0.71, from33: 0.58 },
-  nextDealOneYearShare: 0.5,
+  n: 959,
+  byAge: { upTo26: 0.97, age27To28: 0.951, age29To30: 0.883, age31To32: 0.79, from33: 0.658 },
+  nextDealOneYearShare: 0.51,
 };

@@ -690,7 +690,7 @@ export function apyOfDeal(c: Pick<PlayerContract, "years">): number {
  * One deal of `EXPIRY_MIN_CAP_SHARE` or more that ran out, and what followed in the two league years
  * after (short keys: there is one a deal). `y` the season it ran out in (its last real season; it
  * ends when the next league year opens, in that season's offseason); `a` his age in `y` (null if
- * not known; OverTheCap's age convention is not known, so the grader reads `a` and `a` + 1); `s` its
+ * not known; OverTheCap's recount of 2026-12-25 reads age on September 1 of `y`, and the grader reads `a` and `a` + 1); `s` its
  * APY over the cap of the league year it was signed in (`leagueYearOf`, `capForecast`); `k` its kind
  * (`NONE` for none); `w1`, `w2` signed again within one league year, within two; `o` 1 when the next
  * deal was with the same team, 0 another, null not signed; `r` 1 when he retired before signing; `e`

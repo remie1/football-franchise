@@ -207,15 +207,15 @@ Every man on the retired list in Y, 2021-2024, once per man and season, credited
 
 REAL, counted from the weekly rosters and snap counts; ages in Y; Y+2 is at most 2024, so 2025 is never read. Survivors: the men still on a 53 at 33 are the durable and the wanted.
 
-Back on a 53: of men credited in Y, the share on a 53 in some regular-season week of Y+1 or Y+2. This counts men still under contract, so it is looser than "signed again". Beside it, REPORTED and not measured by this command: of expiring deals of at least 1.5% of the cap that ran out in 2016-2022, the share signed again within 2 years (OverTheCap data via nflverse, counted by the salary-cap thread, ADR-085 step 12; n = 1,799 deals, no count by age; about half of the next deals were for one year).
+Back on a 53: of men credited in Y, the share on a 53 in some regular-season week of Y+1 or Y+2. This counts men still under contract, so it is looser than "signed again". Beside it, REPORTED and not measured by this command: of expiring deals of at least 1.5% of the cap that ran out in 2016-2022, the share signed again within 2 years (OverTheCap contract histories via nflverse, counted by the salary-cap thread as the sim counts its expiries: deals that ran their course, were extended in their last season, or were played out by a man who stopped before they ran out; age on September 1 of Y; ADR-085's recount of 2026-12-25; n = 959 deals; 51% of the next deals were for one year).
 
 | Age in Y | Credited in Y | On a 53 in Y+1 or Y+2 | Share | Signed again within two years (OverTheCap, REPORTED) |
 | --- | --- | --- | --- | --- |
-| 26 and under | 7,635 | 6,728 | 88.12% ± 0.39% | 94% |
-| 27-28 | 2,026 | 1,729 | 85.34% ± 0.78% | 89% |
-| 29-30 | 1,201 | 965 | 80.35% ± 1.20% | 86% |
-| 31-32 | 625 | 463 | 74.08% ± 1.76% | 71% |
-| 33 and over | 536 | 388 | 72.39% ± 1.91% | 58% |
+| 26 and under | 7,635 | 6,728 | 88.12% ± 0.39% | 97% |
+| 27-28 | 2,026 | 1,729 | 85.34% ± 0.78% | 95% |
+| 29-30 | 1,201 | 965 | 80.35% ± 1.20% | 88% |
+| 31-32 | 625 | 463 | 74.08% ± 1.76% | 79% |
+| 33 and over | 536 | 388 | 72.39% ± 1.91% | 66% |
 | All (0 with no birth date among them) | 12,023 | 10,273 | 85.44% ± 0.32% |  |
 
 Starters gone: of starters (at least 50% of his main team's snaps on his side) credited in Y, the share on no team's list in any regular-season week of Y+1 and of Y+2. A proxy for leaving while still wanted; it also holds injuries, suspensions and men cut in camp.

@@ -84,14 +84,14 @@ describe("the money and market flags", () => {
     expect(money("--money-rules")).toStrictEqual(MONEY_RULES);
     const oneByOne = money("--gm-durability", "record", "--market-pick-seats", "--seat-cost", "--seat-future", "wide", "--futures-at-season-end",
       "--camp-read", "--medical-read-contract", "--medical-read", "--asks-from-bidders", "--injured-reserve", "--squad-veterans", "--street-market",
-      "--tape", "--market-prices", "offers");
+      "--extension-read", "--own-read", "--tape", "--market-prices", "offers");
     expect(oneByOne).toStrictEqual(MONEY_RULES);
     expect(JSON.stringify(oneByOne)).toBe(JSON.stringify(money("--money-rules")));
-    // The set as the cap thread's four-seed grade s14 played it (2026-12-06).
+    // The set as the cap thread's four-seed grade s14 played it (2026-12-06), with cut-down day's two reads since 2026-12-25.
     expect(MONEY_RULES).toStrictEqual({
       marketPrices: "offers", veteranTape: true, streetMarket: true, squadVeterans: true, injuredReserve: true, asksFromBidders: true,
       medicalRead: true, medicalReadUnderContract: true, campRead: true, futuresAtSeasonEnd: true, seatFuture: "wide", seatCost: true,
-      marketPickSeats: true, durability: "record",
+      marketPickSeats: true, durability: "record", ownRead: true, extensionRead: true,
     });
     // A flag typed beside it with the set's own value adds nothing; with another value it is refused.
     expect(money("--money-rules", "--tape", "--market-prices", "offers", "--gm-durability", "record")).toStrictEqual(MONEY_RULES);
@@ -107,12 +107,16 @@ describe("the money and market flags", () => {
     expect(moneyLabel(money("--money-rules", "--trades", "--classes-ahead"))).toBe("money-trades-classesahead");
     expect(moneyLabel(money("--camp-read", "--gm-durability", "record", "--seat-future", "wide"))).toBe("camp-seatwide-gmrecord");
     expect(moneyLabel(money("--market-prices", "offers", "--tape"))).toBe("offers-tape");
-    // Cut-down day's two reads (2026-12-24), beside the AB9 set and the seasons view as the aging work grades them.
+    // Cut-down day's two reads (2026-12-24): alone, and in the AB9 set since 2026-12-25, where typing them adds nothing.
     expect(moneyLabel(money("--extension-read", "--own-read"))).toBe("ownread-extread");
     expect(moneyLabel(money("--money-rules", "--own-read", "--extension-read", "--ahead-seasons", "--trades", "--classes-ahead")))
-      .toBe("money-aheadseasons-trades-classesahead-ownread-extread");
+      .toBe("money-aheadseasons-trades-classesahead");
+    // The set as s14 played it, before the two reads joined: no longer the AB9 set, so its records read back under their own names.
+    const { ownRead: _o, extensionRead: _e, ...s14 } = MONEY_RULES;
+    expect(moneyLabel(s14)).toBe("offers-tape-street-squadvets-ir-asks-medical-medicalcontract-camp-futures-seatcost-pickseats-seatwide-gmrecord");
+    expect(sameMoney(s14, MONEY_RULES)).toBe(false);
     const { durability: _d, ...withoutRecord } = MONEY_RULES;
-    expect(moneyLabel(withoutRecord)).toBe("offers-tape-street-squadvets-ir-asks-medical-medicalcontract-camp-futures-seatcost-pickseats-seatwide");
+    expect(moneyLabel(withoutRecord)).toBe("offers-tape-street-squadvets-ir-asks-medical-medicalcontract-camp-futures-seatcost-pickseats-ownread-extread-seatwide");
     const sets = [
       {}, MONEY_RULES, withoutRecord, { ...MONEY_RULES, trades: true }, { ...MONEY_RULES, seatFuture: "view" as const },
       { ...MONEY_RULES, durability: "truth" as const }, { campRead: true }, { durability: "record" as const }, { durability: "truth" as const },

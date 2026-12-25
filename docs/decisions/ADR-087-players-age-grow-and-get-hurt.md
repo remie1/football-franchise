@@ -3449,6 +3449,12 @@ or more, from 88 to 74 of 2,304 (REAL 1 of 128); the largest, from 42.6% to 25.0
 .189, REAL .257) and the win spread (2.47 → 2.40, REAL 2.75) move by less than one and a half seed
 errors.
 
+Recount, 2026-12-25 (REPORTED by the cap thread, ADR-085): counted as the walk counts its expiries
+(deals that ran their course, extended in their last season, or played out by a man who stopped before
+they ran out; age on September 1 of the last season), real signed again is .790 at 31-32 and .658 at 33
+and over (SE .037 and .039), in place of .710 and .580, which counted every deal by its planned last
+year. Against it, .798 sits on the real rate and .844 about one and a half real SEs above it.
+
 **What it does not do.** About two thirds of our retirements from deals of 2% of the cap or more follow
 a long injury that season (4.2 of 6.5 a league year, MEASURED). Real injured men on such deals retire
 more too (29 and over, on injured reserve at the last regular week: about 4%, 3 of 78, against 1.4%, 6
