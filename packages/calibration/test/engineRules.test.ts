@@ -91,12 +91,12 @@ const RECORDED_POCKET_1_S2_DIGEST = "fnv1a:03754f60";
 const RECORDED_POCKET_1_S3_DIGEST = "fnv1a:c4462712";
 
 describe("the rules this build has (ADR-089 §9)", () => {
-  it("is legacy and pocket-1.s5b, and legacy is the default", () => {
+  it("is legacy, pocket-1.s5b, s6l and s7l, and legacy is the default", () => {
     expect(LEGACY_RULES).toBe("legacy");
     expect(POCKET_1_S1_RULES).toBe("pocket-1.s1");
     expect(POCKET_1_S2_RULES).toBe("pocket-1.s2");
     expect(POCKET_1_S3_RULES).toBe("pocket-1.s3");
-    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s5b"]);
+    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s5b", "pocket-1.s6l", "pocket-1.s7l"]);
     expect(DEFAULT_ENGINE_RULES).toBe("legacy");
     expect(isEngineRules("legacy")).toBe(true);
     expect(isEngineRules("pocket-1")).toBe(false);
@@ -120,7 +120,7 @@ describe("the rules this build has (ADR-089 §9)", () => {
       expect(() => engineRulesNamed(bad, "here")).toThrow(EngineRulesError);
     }
     expect(() => engineRulesNamed("pocket-1.s9", "runBatch")).toThrow(
-      'runBatch: engine rules "pocket-1.s9" are not in this build, which has legacy, pocket-1.s5b (ADR-089 §9)',
+      'runBatch: engine rules "pocket-1.s9" are not in this build, which has legacy, pocket-1.s5b, pocket-1.s6l, pocket-1.s7l (ADR-089 §9)',
     );
   });
 

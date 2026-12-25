@@ -1,0 +1,147 @@
+/**
+ * The named 6-second builds, `pocket-1.s6l` (H0W's tree) and `pocket-1.s7l` (JFW's, which is T6's): their
+ * overlays and digests, the dials they restate, a save, a season and an export under each name, the block
+ * gates, R-1's lane, and the proof that each name plays its harness arm's games. No R-1 pins yet: they are
+ * recorded once R-1 has run on a commit.
+ */
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { buildLeague, makeSave, readSave } from "@ff/franchise";
+import type { CalendarStamp } from "@ff/contracts";
+import { gameFileName, parseExportArgs } from "../src/export/cli.js";
+import { exportGame } from "../src/export/gameFile.js";
+import { AMENDMENTS_PATH } from "../src/pocket/amendments.js";
+import { FILED_PATH } from "../src/pocket/bands.js";
+import { GOLDEN_LEAGUES } from "../src/pocket/golden.js";
+import { NAMED_BUILDS, NAMED_DIRTY_REFUSAL, namedLeagueRun, parseNamedArgs, runNamedDigests, withoutRulesName } from "../src/pocket/namedDigests.js";
+import {
+  checkStamp,
+  engineRulesDigestOf,
+  engineRulesNamed,
+  overlayDigestOf,
+  pocketStepOf,
+  POCKET_1_S6L_OVERLAY,
+  POCKET_1_S7L_CONE_FREE_BASE,
+  POCKET_1_S7L_FELT_EXTRA_YARDS,
+  POCKET_1_S7L_OVERLAY,
+  POCKET_1_S7L_PRESSURE_FELT_SECONDS,
+  readsStep6Facts,
+  readsStep7Facts,
+  rulesOfSave,
+  rulesRefusal,
+  rulesTunables,
+  saveRulesName,
+  withOverlay,
+} from "../src/pocket/rules.js";
+import { TUNE_CONE_FREE_BASE, fittedTune, readTuneFits } from "../src/pocket/step5bTune.js";
+import { buildT6Arm } from "../src/pocket/t6Arms.js";
+import { savePlayedWith, seasonRules } from "../src/season/stamp.js";
+
+const NAMES = [
+  { name: "pocket-1.s6l", arm: "H0W", digest: "fnv1a:62ad67bf", step: 6 },
+  { name: "pocket-1.s7l", arm: "JFW", digest: "fnv1a:f0954996", step: 7 },
+] as const;
+
+const PKG = fileURLToPath(new URL("..", import.meta.url));
+
+describe("the named 6-second builds", () => {
+  it("restate the tune round's dials", () => {
+    const fits = fittedTune(readTuneFits());
+    expect([POCKET_1_S7L_FELT_EXTRA_YARDS, POCKET_1_S7L_PRESSURE_FELT_SECONDS, POCKET_1_S7L_CONE_FREE_BASE]).toEqual([fits.extraYards, fits.pressureFeltSeconds, TUNE_CONE_FREE_BASE]);
+  });
+
+  it.each(NAMES)("$name is $arm's tree: its digest, its step's readers, a deep-frozen overlay and bundle", ({ name, arm, digest, step }) => {
+    const t = rulesTunables(name);
+    expect(t.engineRules).toEqual({ name, overlayDigest: digest });
+    expect(engineRulesDigestOf(name)).toBe(digest);
+    expect(overlayDigestOf(t)).toBe(digest);
+    expect(checkStamp(t, name)).toBe(t);
+    expect(rulesRefusal(name)).toBeUndefined();
+    expect(engineRulesNamed(name, "w")).toBe(name);
+    expect(rulesTunables(name)).toBe(t);
+    expect([Object.isFrozen(t), Object.isFrozen(t.pocket.places), Object.isFrozen(t.pocket.outs)]).toEqual([true, true, true]);
+    const overlay = step === 6 ? POCKET_1_S6L_OVERLAY : POCKET_1_S7L_OVERLAY;
+    expect([Object.isFrozen(overlay), Object.isFrozen(overlay.pocket?.places)]).toEqual([true, true]);
+    const harness = buildT6Arm(arm);
+    expect(harness.overlayDigest).toBe(digest);
+    // The same dials under another stamp: the harness keeps its own.
+    expect(harness.rules).toBe(`pocket-1.s${String(step)}`);
+    const { engineRules: _a, ...mine } = t;
+    const { engineRules: _b, ...theirs } = harness.tunables;
+    expect(mine).toEqual(theirs);
+    expect([pocketStepOf(name), readsStep6Facts(name), readsStep7Facts(name)]).toEqual([step, true, step === 7]);
+  });
+
+  it("carry the blocks of their own step and no more", () => {
+    const six = rulesTunables("pocket-1.s6l").pocket;
+    expect([six.sight, six.feel, six.places?.pressure]).toEqual([undefined, undefined, undefined]);
+    expect(six.places?.giveGround).toBeDefined();
+    const seven = rulesTunables("pocket-1.s7l").pocket;
+    expect([seven.sight?.cone, seven.places?.pressure, seven.places?.giveGround, seven.feel].every((b) => b !== undefined)).toBe(true);
+    // pocket-1.s6l refuses what pocket-1.s6 does: step 7's blocks, its felt pressure and its cone.
+    const base = rulesTunables("legacy");
+    expect(() => withOverlay(base, "pocket-1.s6l", POCKET_1_S7L_OVERLAY)).toThrow(/pocket-1\.s6l carries no felt pressure/);
+    const { places: _p, ...noPlaces } = POCKET_1_S7L_OVERLAY.pocket!;
+    expect(() => withOverlay(base, "pocket-1.s6l", { ...POCKET_1_S7L_OVERLAY, pocket: { ...noPlaces, places: POCKET_1_S6L_OVERLAY.pocket!.places! } })).toThrow(/pocket-1\.s6l carries no vision cone/);
+    const { cone: _c, ...noCone } = noPlaces.sight!;
+    expect(() => withOverlay(base, "pocket-1.s6l", { ...POCKET_1_S7L_OVERLAY, pocket: { ...noPlaces, sight: noCone } })).toThrow(/pocket-1\.s6l carries no step-7 block/);
+  });
+
+  it.each(NAMES)("$name: a save round-trips as <name>@<digest>, a season carries it on, another digest is refused", ({ name, digest }) => {
+    expect(saveRulesName(name)).toBe(`${name}@${digest}`);
+    const league = buildLeague("adr-089:named");
+    const calendar: CalendarStamp = { season: 2027, phase: "TRAINING_CAMP", week: 1, day: 1 };
+    const { save } = readSave(JSON.stringify(makeSave({ league, calendar, season: null, createdBy: "test", playedWith: savePlayedWith("v7", name) })));
+    expect(rulesOfSave(save.playedWith)).toBe(name);
+    expect(seasonRules(save)).toBe(name);
+    expect(seasonRules(undefined, name)).toBe(name);
+    expect(() => seasonRules(save, "legacy")).toThrow(/refused, not converted/);
+    expect(() => rulesOfSave({ engineRules: `${name}@fnv1a:00000000` })).toThrow(`this build's ${name} is ${digest}`);
+    expect(() => rulesOfSave({ engineRules: name })).toThrow(/carries no overlay digest/);
+  });
+
+  it.each(NAMES)("$name: export-game takes it and stamps the file", ({ name, digest }) => {
+    expect(parseExportArgs(["--seed", "a", "--engine-rules", name])).toMatchObject({ engineRules: name });
+    const file = exportGame({ seed: "named", engineRules: name });
+    expect([file.engineRules, file.engineRulesDigest]).toEqual([name, digest]);
+    expect(gameFileName("named", undefined, name)).toBe(`named.${name}.json`);
+  });
+});
+
+describe("R-1 for the named builds (pocket -- --named --digests)", () => {
+  it.each(NAMES)("$name plays $arm's games, the stamp's name set aside (two games a league)", ({ name, arm }) => {
+    const named = rulesTunables(name);
+    const harness = buildT6Arm(arm).tunables;
+    for (const league of GOLDEN_LEAGUES) {
+      const mine = namedLeagueRun(league, named, 2);
+      const theirs = namedLeagueRun(league, harness, 2);
+      expect(mine.nameless, league).toEqual(theirs.nameless);
+      // The name itself is in the stream, so the folds differ.
+      expect(mine.pins.byteFold, league).not.toBe(theirs.pins.byteFold);
+    }
+  }, 300_000);
+
+  it("sets aside the name alone: the overlay digest stays on PLAY_START", () => {
+    const envelope = { event: { type: "PLAY_START", payload: { kind: "K", rules: { name: "pocket-1.s6l", overlayDigest: "fnv1a:62ad67bf" } } } };
+    expect(withoutRulesName([envelope as never])).toEqual([{ event: { type: "PLAY_START", payload: { kind: "K", rules: { name: "", overlayDigest: "fnv1a:62ad67bf" } } } }]);
+  });
+
+  it("parses its own arguments and refuses a dirty tree before anything plays", () => {
+    expect(NAMED_BUILDS.map((b) => [b.rules, b.arm])).toEqual(NAMES.map((n) => [n.name, n.arm]));
+    expect(parseNamedArgs(["--named", "--digests", "--out", "a.json"], "/x")).toEqual({ out: "/x/a.json" });
+    for (const bad of [["--named"], ["--named", "--digests"], ["--named", "--out", "a"], ["--named", "--digests", "--out", "a", "--step", "5b"]]) {
+      expect(() => parseNamedArgs(bad, "/x"), bad.join(" ")).toThrow(SyntaxError);
+    }
+    const dir = mkdtempSync(join(tmpdir(), "named-"));
+    try {
+      const out = join(dir, "x.json");
+      expect(() => runNamedDigests({ env: { commit: "c", fingerprint: "f", dirty: true }, node: "n", filedPath: join(PKG, FILED_PATH), amendmentsPath: join(PKG, AMENDMENTS_PATH) })).toThrow(NAMED_DIRTY_REFUSAL);
+      expect(existsSync(out)).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

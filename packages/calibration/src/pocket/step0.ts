@@ -1692,10 +1692,16 @@ function brief(result: Step0Result): string {
 }
 
 export async function pocketCommand(argv: readonly string[]): Promise<void> {
-  const args = parsePocketArgs(argv);
   const log = (line: string): void => {
     process.stderr.write(`${line}\n`);
   };
+  // R-1 for the named 6-second builds (pocket-1.s6l, pocket-1.s7l): its own lane, not a step's.
+  if (argv.includes("--named")) {
+    const { namedDigestsCommand } = await import("./namedDigests.js");
+    namedDigestsCommand(argv, log);
+    return;
+  }
+  const args = parsePocketArgs(argv);
   if (typeof args.step === "string") {
     if (args.reselect === true) {
       // R-7's second process loads only the recomputation (reselectCommand.ts), never selection.ts.
