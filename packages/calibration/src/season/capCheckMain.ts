@@ -1,5 +1,5 @@
 /**
- * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--personality] [--holdouts] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons] [--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price] [--camp-read] [--futures-at-season-end] [--no-trades] [--no-classes-ahead] [--styles-flipped] [--seat-future wide|view] [--seat-cost] [--market-pick-seats] [--gm-durability truth|record] [--resign-bid] [--own-read] [--extension-read]`
+ * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--personality] [--holdouts] [--trade-requests] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons] [--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price] [--camp-read] [--futures-at-season-end] [--no-trades] [--no-classes-ahead] [--styles-flipped] [--seat-future wide|view] [--seat-cost] [--market-pick-seats] [--gm-durability truth|record] [--resign-bid] [--own-read] [--extension-read]`
  *
  * Plays the stand-in league for several seasons with the league year and the draft in the walk
  * (ADR-085 §7) and prints each year's money: how full teams are against the cap, dead money, each
@@ -10,6 +10,8 @@
  * command's `--personality` plays it: weekly mood, the locker room, the sheets' readers, the teams' character
  * reads in the draft and the presidents' traits (ADR-102 step 6; off by default, as before). `--holdouts` (with
  * `--personality`) adds camp's holdouts and hold-ins, which the league year answers (ADR-105 step 2; off by default).
+ * `--trade-requests` (with `--personality`, and the trade market on) adds the players' trade requests, which their
+ * GMs answer by a talk, shopping them or refusing (ADR-105 step 3; off by default).
  * `--market-prices offers` plays free agency under ADR-085 step 14's prices from the offers (the
  * default, `calendar`, is today's market). `--tape` has teams scout veterans by their tape (step 14,
  * `LeagueYearConfig.veteranTape`; off by default). `--street-market` and `--squad-veterans` play step 15's
@@ -76,6 +78,7 @@ function parse(argv: readonly string[]) {
   let injuries = false;
   let personality = false;
   let holdouts = false;
+  let tradeRequests = false;
   let marketPrices: "calendar" | "offers" | undefined;
   let veteranTape = false;
   let streetMarket = false;
@@ -115,6 +118,7 @@ function parse(argv: readonly string[]) {
     else if (arg === "--injuries") injuries = true;
     else if (arg === "--personality") personality = true;
     else if (arg === "--holdouts") holdouts = true;
+    else if (arg === "--trade-requests") tradeRequests = true;
     else if (arg === "--tape") veteranTape = true;
     else if (arg === "--street-market") streetMarket = true;
     else if (arg === "--squad-veterans") squadVeterans = true;
@@ -164,7 +168,12 @@ function parse(argv: readonly string[]) {
   if (!classesAhead && trades) throw new SyntaxError("the trade market reads the early classes: --no-classes-ahead needs --no-trades");
   if (personality && !development && !injuries) throw new SyntaxError("--personality needs --development or --injuries (the weekly mood runs in the players' walk)");
   if (holdouts && !personality) throw new SyntaxError("--holdouts needs --personality (the stances read the players' moods and sheets)");
-  const players = development || injuries ? { development, injuries, ...(personality ? { personality: true } : {}), ...(holdouts ? { holdouts: true } : {}) } : undefined;
+  if (tradeRequests && !personality) throw new SyntaxError("--trade-requests needs --personality (the requests read the players' moods and sheets)");
+  if (tradeRequests && !trades) throw new SyntaxError("--trade-requests needs the trade market, which shops a man his team agrees to move: drop --no-trades");
+  const players = development || injuries ? {
+    development, injuries, ...(personality ? { personality: true } : {}), ...(holdouts ? { holdouts: true } : {}),
+    ...(tradeRequests ? { tradeRequests: true } : {}),
+  } : undefined;
   return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, aheadRookieDeals, injuredReserve, asksFromBidders, medicalRead, medicalReadUnderContract, lowestPrice, campRead, futuresAtSeasonEnd, trades, classesAhead, stylesFlipped, seatFuture, seatCost, marketPickSeats, durability, resignBid, ownRead, extensionRead };
 }
 
