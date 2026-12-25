@@ -3,10 +3,14 @@
  * feel. Kept in the browser's storage, and read back defensively: a missing or broken entry falls back
  * to the default, so the game always starts.
  */
+/** How the rooms show: moving pictures, the same with smaller films, pictures that stand still, or plain paper. */
+export type Pictures = "FULL" | "LIGHT" | "STILL" | "OFF";
+
 export interface Settings {
   textSize: "SMALL" | "NORMAL" | "LARGE";
   theme: "SYSTEM" | "LIGHT" | "DARK";
   reducedMotion: boolean;
+  pictures: Pictures;
   /** Save to the autosave slot after every week. */
   autosave: boolean;
   /** Short tips on screens the training campaign opens. */
@@ -16,7 +20,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  textSize: "NORMAL", theme: "SYSTEM", reducedMotion: false, autosave: true, tips: true, debugView: false,
+  textSize: "NORMAL", theme: "SYSTEM", reducedMotion: false, pictures: "FULL", autosave: true, tips: true, debugView: false,
 };
 
 const KEY = "ff.settings.v1";
@@ -34,6 +38,7 @@ export function parseSettings(text: string | null): Settings {
     textSize: pick(r.textSize, ["SMALL", "NORMAL", "LARGE"] as const, DEFAULT_SETTINGS.textSize),
     theme: pick(r.theme, ["SYSTEM", "LIGHT", "DARK"] as const, DEFAULT_SETTINGS.theme),
     reducedMotion: bool(r.reducedMotion, DEFAULT_SETTINGS.reducedMotion),
+    pictures: pick(r.pictures, ["FULL", "LIGHT", "STILL", "OFF"] as const, DEFAULT_SETTINGS.pictures),
     autosave: bool(r.autosave, DEFAULT_SETTINGS.autosave),
     tips: bool(r.tips, DEFAULT_SETTINGS.tips),
     debugView: bool(r.debugView, DEFAULT_SETTINGS.debugView),

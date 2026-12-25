@@ -123,14 +123,14 @@ main { max-width: 960px; margin: 0 auto; padding: 16px; }
 .office {
   --paper: #ede5d3; --pad: #f6f1e5; --ink: #2b2723; --green: #3e5c4a; --oxblood: #6e2a2a; --warm: #8a8278; --rule: #cfc5b0;
   background: var(--paper); color: var(--ink); min-height: 100vh;
-  font-family: "Public Sans", system-ui, sans-serif; font-size: var(--base, 1rem);
+  font-family: "Public Sans", system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .office { --paper: #1f1c18; --pad: #29251f; --ink: #ede5d3; --green: #8fb79d; --oxblood: #d48a8a; --warm: #a39b90; --rule: #3d372e; }
 }
 :root[data-theme="dark"] .office { --paper: #1f1c18; --pad: #29251f; --ink: #ede5d3; --green: #8fb79d; --oxblood: #d48a8a; --warm: #a39b90; --rule: #3d372e; }
-:root[data-text-size="small"] { --base: 0.9rem; }
-:root[data-text-size="large"] { --base: 1.15rem; }
+:root[data-text-size="small"] { font-size: 90%; }
+:root[data-text-size="large"] { font-size: 115%; }
 :root[data-reduced-motion="true"] * { transition: none !important; animation: none !important; }
 .office h1, .office h2, .office h3, .office .wordmark, .office .team-name { font-family: "Courier Prime", "Courier New", monospace; font-weight: 700; }
 .office h1 { font-size: 1.6em; margin: 0 0 16px; }
@@ -155,7 +155,8 @@ main { max-width: 960px; margin: 0 auto; padding: 16px; }
 .office .stamp.you { color: var(--oxblood); }
 .office .stamp.staff { color: var(--green); }
 .office .page { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
-.office .toggle, .office .choice { display: flex; gap: 8px; align-items: center; margin: 8px 0; flex-wrap: wrap; }
+.office .toggle, .office .choice { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+.office .choice { flex-wrap: wrap; }
 .office details summary { cursor: pointer; }
 
 /* the start screen */
@@ -163,7 +164,9 @@ main { max-width: 960px; margin: 0 auto; padding: 16px; }
 .start .wordmark { font-size: 2.25em; margin-bottom: 4px; }
 .start .tagline { color: var(--warm); margin: 0 0 40px; }
 .start-menu { display: flex; flex-direction: column; gap: 12px; }
-.start-menu .file input { display: none; }
+/* out of sight but not out of reach: the keyboard still opens the file picker */
+.start-menu .file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.start-menu .file { position: relative; }
 
 /* new franchise */
 .steps { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; padding: 0; margin: 0 0 24px; color: var(--warm); font-size: 0.8125em; counter-reset: s; }
@@ -206,6 +209,7 @@ main { max-width: 960px; margin: 0 auto; padding: 16px; }
   .rail { border-right: 0; border-bottom: 1px solid var(--rule); flex-direction: row; flex-wrap: wrap; }
   .rail-foot { margin-top: 0; }
   .office .advance { width: 100%; }
+  .sheet th, .sheet td { padding-inline: 4px; }
 }
 .office .cards.tables { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
 .sheet th:not(:first-child), .sheet td:not(:first-child) { white-space: nowrap; }

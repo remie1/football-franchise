@@ -30,7 +30,9 @@ on:
 jobs:
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 30, NOT 20 (2026-12-25): the same tests took 11.5 minutes on one GitHub machine and 18 on
+    # another, and the slow one was cut off during the build with every test passed.
+    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@v4
@@ -100,7 +102,7 @@ jobs:
 
   calibration:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:

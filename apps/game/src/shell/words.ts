@@ -28,7 +28,7 @@ export function modeWord(m: FranchiseMode): string {
 }
 
 const PHASE_WORDS: Record<string, string> = {
-  TRAINING_CAMP: "Training camp", PRESEASON: "Preseason", REGULAR_SEASON: "Week", PLAYOFFS: "Playoffs, round",
+  TRAINING_CAMP: "Training camp", PRESEASON: "Preseason", REGULAR_SEASON: "Week", PLAYOFFS: "Playoffs, week",
   OFF_EVAL: "Offseason: evaluation", OFF_RESET_FA: "Offseason: free agency", OFF_DRAFT: "Offseason: the draft",
   OFF_ROOKIES_OTAS: "Offseason: rookies and OTAs", OFF_SUMMER: "Offseason: summer",
 };
@@ -52,9 +52,12 @@ export function resultWord(row: ScheduleRow): string {
   return `${letter} ${row.result.for}-${row.result.against}`;
 }
 
+/** The championship is played on neutral ground, whoever is called the home team. */
+export const isNeutral = (row: ScheduleRow): boolean => row.kind === "CHAMPIONSHIP";
+export const versusWord = (row: ScheduleRow): "vs" | "at" => (row.home || isNeutral(row) ? "vs" : "at");
 /** "at Lakeshore Thunder" or "vs Lakeshore Thunder". */
 export function opponentWord(row: ScheduleRow): string {
-  return `${row.home ? "vs" : "at"} ${row.opponent.name}`;
+  return `${versusWord(row)} ${row.opponent.name}`;
 }
 
 const KIND_WORDS: Record<string, string> = {

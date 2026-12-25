@@ -7,7 +7,7 @@ import type { Settings } from "./settings.js";
 export function SettingsScreen({ settings, onChange, onDone }: { settings: Settings; onChange: (s: Settings) => void; onDone: () => void }) {
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => onChange({ ...settings, [k]: v });
   return (
-    <main className="page">
+    <main className="page settings">
       <h1>Settings</h1>
       <section className="pad">
         <h2>Gameplay</h2>
@@ -18,6 +18,7 @@ export function SettingsScreen({ settings, onChange, onDone }: { settings: Setti
         <h2>Display</h2>
         <Choice label="Text size" value={settings.textSize} options={[["SMALL", "Small"], ["NORMAL", "Normal"], ["LARGE", "Large"]]} set={(v) => set("textSize", v)} />
         <Choice label="Look" value={settings.theme} options={[["SYSTEM", "Match my computer"], ["LIGHT", "Light"], ["DARK", "Dark"]]} set={(v) => set("theme", v)} />
+        <Choice label="Pictures" value={settings.pictures} options={[["FULL", "Full: rooms with moving pictures"], ["LIGHT", "Light: the same, with smaller films"], ["STILL", "Still: nothing in them moves"], ["OFF", "Off: plain paper"]]} set={(v) => set("pictures", v)} />
         <Toggle label="Reduce motion" on={settings.reducedMotion} set={(v) => set("reducedMotion", v)} />
       </section>
       <details className="pad">

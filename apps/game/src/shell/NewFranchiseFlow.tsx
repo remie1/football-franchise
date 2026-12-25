@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import type { Authority, FranchiseMode, HostCommand, HostReply, HubView, TeamId } from "@ff/contracts";
 import { groupTeams, type ListedTeam } from "./teams.js";
+import { TeamMark } from "./TeamMark.js";
 import { modeWord } from "./words.js";
 
 type Seats = Exclude<Authority, "PRESIDENT">[];
@@ -76,7 +77,7 @@ export function NewFranchiseFlow({ send, onCancel, onStarted }: {
       {step === 1 && (
         <section>
           <h1>Pick your team</h1>
-          <p className="meta">A brand-new league: nobody has a record yet. Last season's results and what the owner expects come with the real-city league.</p>
+          <p className="meta">A brand-new league: nobody has a record yet.</p>
           {groupTeams(teams).map((c) => (
             <div key={c.conference} className="conference">
               <h2>{c.conference}</h2>
@@ -86,7 +87,8 @@ export function NewFranchiseFlow({ send, onCancel, onStarted }: {
                     <h3>{d.division}</h3>
                     {d.teams.map((t) => (
                       <button key={t.team} className={`team-pick ${team === t.team ? "picked" : ""}`} aria-pressed={team === t.team} onClick={() => setTeam(t.team)}>
-                        {t.name}
+                        <TeamMark team={t} size={48} />
+                        <span>{t.name}</span>
                       </button>
                     ))}
                   </div>
@@ -134,7 +136,7 @@ export function NewFranchiseFlow({ send, onCancel, onStarted }: {
           <h1>Ready?</h1>
           <dl className="summary pad">
             <dt>Start</dt><dd>{modeWord(mode)}</dd>
-            <dt>Team</dt><dd>{chosen?.name}</dd>
+            <dt>Team</dt><dd>{chosen && <span className="team"><TeamMark team={chosen} size={40} />{chosen.name}</span>}</dd>
             <dt>Coach</dt><dd>{coachName.trim()}</dd>
             <dt>Job</dt><dd>{seats.length === 2 ? "Head coach and general manager" : "Head coach"}</dd>
           </dl>

@@ -51,7 +51,7 @@ Rule of thumb: **if the public can see it, it's B; if only the organization can,
 Two registers risk looking like two products. Four bindings prevent that:
 
 1. **Shared skeleton.** Identical type scale, spacing system, and layout grid across both. Only surface treatment changes — never structure.
-2. **Shared portrait treatment.** One illustrated portrait style (Direction C's stylization) used in *both* registers. Portraits become the connective tissue and the thing that reads as "this game" in either world — while also solving the volume-consistency problem (Spec #9 §2).
+2. **Shared portrait treatment.** One portrait style used in *both* registers, realistic like the people in the rooms (ADR-106 D8; until then this line asked for one illustrated style, Direction C's). Portraits become the connective tissue and the thing that reads as "this game" in either world. How real, and how the look holds over thousands of faces (§2), is settled by the test in `assets/style/PORTRAIT_SYSTEM_v0.md` when the first portraits are made.
 3. **Inherited palette.** Register B's saturated accents derive from A's palette pushed to full chroma — an oxidized green becomes an electric green, oxblood becomes a hot red — rather than defaulting to the standard broadcast neon. B should look like *our* broadcast, not any broadcast.
 4. **Deliberate transitions.** Crossing registers is a designed moment, not a jump cut mid-screen: entering gameday cuts to broadcast; returning after the game settles back into the quiet building. The transition is where the two-world premise gets *felt*, and it's worth spending motion budget on (Spec #8 §7 allots motion to exactly two moments — this is now the second).
 
@@ -80,6 +80,19 @@ Every generated asset records the template ID and version that produced it. When
 
 The scene system resolves `sceneId → backdrop + character slots` through this manifest (Spec #8 §5), so **art is swappable without code changes** — the requirement that makes placeholder-first viable.
 
+### 6.1 The rooms' pictures
+
+The rooms (ADR-106) are realistic pictures and looping films, picked by the owner. They are **not in the repository**: it is public, and all the places together are over 230 MB.
+
+- **The list:** `assets/scenes/<place>.json` names every file of a place with what it shows, its dimensions, its size in bytes and its SHA-256.
+- **The pack:** `design/visual/scenes/<place>-<n>.tar` in the project folder. A changed picture means a new pack with the next number and a new list.
+- **To put them in place:** `pnpm --filter game scenes -- <the pack, or the folder it was unpacked to>`. It checks every file against the list first and copies nothing if one is wrong.
+- **Without them** the game shows the same windows on plain paper.
+
+What a place needs: one picture for each light (day, gray, night) in exactly the same frame; the nearest things cut out of each; one map with how near every point is (red), the window glass (green) and the desk top (blue); and each view outside as a sharp still with a film that ends where it starts, in two sizes. How the Office's were made, with the scripts, is in the project folder (`design/visual/living-scene/README.md`).
+
+Nothing in a picture may read as a real team, college, company or person. Look at every sign, shirt, book and screen at full size before a picture goes in.
+
 ## 7. PLACEHOLDER-FIRST WORKFLOW
 
 v1 ships AI-generated placeholders that *conform to the locked guide*. The guide is written so that future replacement art — commissioned, or regenerated with better tools — can conform to the same spec. Placeholder is a quality level, not a separate style.
@@ -96,5 +109,5 @@ v1 ships AI-generated placeholders that *conform to the locked guide*. The guide
 ## 9. OPEN QUESTIONS FOR OWNER
 
 1. ~~Aesthetic direction~~ — **decided: the two-register split (§3).**
-2. ~~Portrait treatment~~ — **decided by implication: illustrated, shared across both registers (§3.2 binding 2).** Remaining sub-question: how stylized? (near-realistic illustration vs. strong geometric simplification). Lean: moderate — enough stylization to hold consistency at volume, enough likeness to read as a specific person.
+2. ~~Portrait treatment~~ — **realistic, shared across both registers (ADR-106 D8; it was "illustrated" by implication of §3.2 binding 2).** Remaining sub-question: photographs, or photographs with a light painted touch (`PORTRAIT_SYSTEM_v0` L1 or L2)? Test both at volume before choosing.
 3. **Team identity generation:** hand-author a set of fictional franchises with fixed identities, or generate names/colors/marks procedurally per save? Lean: hand-authored core set for familiarity, procedural for expansion and relocation.
