@@ -65,7 +65,8 @@ export const WEEKLY_MOOD = {
   /**
    * An injury surfaces grievances: while he is out with an injury of these bands (four weeks or more) the
    * winning damper is off for him, his reach into the room is `reach` of itself, and body control adds a
-   * weekly sour note, − body control / 100 × `sour`, at weight 1 (until the behaviors note's rehab plan).
+   * weekly sour note, − body control / 100 × `sour`, at weight 1 (with rehab plans on, ADR-105 §6: none under a
+   * plan he trusts, more in a rift, `REHAB.sour`).
    */
   injury: { bands: ["LONG", "MAJOR"] as readonly InjuryBand[], sour: 1, reach: 0.5 },
   /** A man's weekly moves are reported (`MORALE_CHANGED`, the sum since his last) once they add to this much either way. */
@@ -345,4 +346,79 @@ export const TRADE_REQUEST = {
    * timing's and his team makes more of them; and when it calls, it shops him first.
    */
   callerWeight: 4,
+} as const;
+
+/**
+ * ADR-105 §6 (build step 4): rehab plans and rifts, with `personalitySteps({ rehab: true })`. The fines are the real
+ * deal's (REPORTED: the 2020 labor deal's Article 42 as Over The Cap hosts it); every other number is CHOSEN
+ * (provenance NONE), sized to §16's mark (1 to 4 rifts a season league-wide) on the stand-in league's walk
+ * (ADR-105 §19, step 4).
+ */
+export const REHAB = {
+  /** An injury that keeps him out this many weeks or more, its length known the day it happens. */
+  weeks: 4,
+  /**
+   * He doubts the team's diagnosis: a chance of `chance` × his weight on facilities and medical (his sheet's), and
+   * `again` more when he has been hurt the same way before (the same doctors cleared him). Every team's doctors read
+   * alike until teams have a medical staff to rate.
+   */
+  doubt: { chance: 0.12, again: 0.12 },
+  /**
+   * Going his own way, a log-odds sum: `base` + `control` × (body control − 50) / 50 + `mood` × his unhappiness
+   * (−mood / 100, when below 0) + `doubt` when he doubts the diagnosis − `bond` × his loyalty bond (the weekly loyalty
+   * score × his weight on loyalty, when above 0).
+   */
+  own: { base: -6.2, control: 4, mood: 3, doubt: 2.5, bond: 1.5 },
+  /**
+   * Otherwise he takes a shared plan, his own people beside the team's, with a chance rising from none at body control
+   * `from` to all at `to`; else the team's plan.
+   */
+  shared: { from: 30, to: 70 },
+  /** The weeks later than the team's date each plan brings him back, whole weeks from the first to the second, each alike. */
+  later: { shared: [0, 1], agreed: [0, 2], rift: [1, 4] } as Readonly<Record<"shared" | "agreed" | "rift", readonly [number, number]>>,
+  /**
+   * His team's answer (COACH, the day he goes his own way): agreeing to his plan, a log-odds `base` + `culture` × (the
+   * head coach's culture − 50) / 50 − `edge` × (his edge − 50) / 50 + `importance` × the man's leverage (his place in
+   * his position's talent, × `bench` off its starting lineup) + `noGames` when none of the weeks a rift could add
+   * would cost a regular-season game − `race` on a team buying this season, which wants him back on its date.
+   */
+  agree: { base: -0.75, culture: 1, edge: 1, importance: 1, bench: 0.5, noGames: 1.5, race: 0.75 },
+  /**
+   * An insisting team presses him at its first `weeks` weeks' ends (every such injury has that many before its date):
+   * it fines him, and he may give in, a log-odds `base` − `control` × (body control − 50) / 50 − `mood` × his
+   * unhappiness − `volatility` × (volatility − 50) / 50 + `bond` × his loyalty bond + `fines` × his fines so far over
+   * a week's pay. After them neither moves.
+   */
+  press: { weeks: 3, base: -1, control: 1, mood: 2, volatility: 1, bond: 1.5, fines: 0.5 },
+  /**
+   * REPORTED (Article 42 §1(b)(xii) and its Exhibit A): the most a team may fine a man for a material failure to follow
+   * its doctors' rehab program, by league year ([the last league year it applies to, dollars]; past 2030, the deal's
+   * last, 2030's stand, CHOSEN), and (§1(a)) the share of it a first, second and third offense may cost. The deal also
+   * lets him follow the reasonable advice of a second doctor of his own (Article 39 §6), whom the team then cannot
+   * fine: `backed` is the share of rifts such advice stands behind (CHOSEN).
+   */
+  fine: {
+    most: [
+      [2021, 14_650], [2022, 15_090], [2023, 15_543], [2024, 16_009], [2025, 16_489], [2026, 16_984], [2027, 17_494], [2028, 18_019],
+      [2029, 18_560], [2030, 19_117],
+    ] as readonly (readonly [number, number])[],
+    share: [0.4, 0.7, 1] as readonly number[],
+    backed: 2 / 3,
+  },
+  /**
+   * A rift goes public with his volatility, each week's end a log-odds `base` + `volatility` × (volatility − 50) / 50,
+   * and surely the week the team's date passes without him. An agreed plan stays between them.
+   */
+  public: { base: -2, volatility: 1.5 },
+  /** In a rift the weekly sour note of an injury (`injurySour`) counts this many times; under a plan he trusts (shared, or his own agreed to) it stops. */
+  sour: 2,
+  /**
+   * His team's read of him after a rift, for the rest of the season and the next `seasons`: his points over the
+   * replacement grade count for `weeks` fewer weeks of a season (a rift's usual delay), more or less by his GM's
+   * tolerance for men who trust their own doctors (`tolerance`: half as much again at 0, half as much at 100); and its
+   * ties to him fall away when it weighs a trade.
+   */
+  read: { weeks: 2.5, seasons: 1, tolerance: 0.5 },
+  /** His team agreeing to his plan lifts his mood `agreed` points; giving in sours it `gaveIn`. */
+  mood: { agreed: 10, gaveIn: 10 },
 } as const;

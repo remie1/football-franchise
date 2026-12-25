@@ -55,6 +55,7 @@ import { classReads, landingReads, type ClassStrength, type MakeClass } from "./
 import { bookOf, callWeight, patienceOf, type UserSeat } from "./book.js";
 import { didNotReport, hasNotReported, leaveDidNotReport } from "../personality/didNotReport.js";
 import { onTheBlock } from "../personality/requests.js";
+import { holdsRift } from "../personality/rift.js";
 import { TRADE_REQUEST } from "../personality/rates.js";
 
 export interface TradeStepsConfig {
@@ -331,9 +332,11 @@ export function valueTo(side: Side, p: PlayerState, c: Ctx, own: boolean): numbe
   const habits = side.habits;
   // ADR-105 §5, §4: a man his team shops because he asked out, or over his camp stance: its ties to him fall away, and
   // once that is public (a camp stance always is) he goes for less (Q12 a).
-  const block = own ? onTheBlock(c.people.playerMemory?.personality, String(p.bio.id), String(team)) : undefined;
+  const memory = c.people.playerMemory?.personality;
+  const block = own ? onTheBlock(memory, String(p.bio.id), String(team)) : undefined;
   let bias: number;
-  if (block) {
+  // ADR-105 §6: nor does it have ties to a man it had a rehab rift with this season or last.
+  if (block || (own && holdsRift(memory, String(p.bio.id), String(team), season))) {
     bias = 1;
   } else if (own) {
     const came = arrivedIn(p, team, c.people.contracts ?? []);

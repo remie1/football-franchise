@@ -73,7 +73,8 @@ import { emptyMemory } from "../players/types.js";
 import { tradeWindowOpen } from "../trades/window.js";
 import type { PersonalityMemory, StanceMemory } from "./memory.js";
 import { didNotReport, placeDidNotReport, returnDidNotReport } from "./didNotReport.js";
-import { loyaltyScore, moneyScore } from "./needs.js";
+import { loyaltyBond, lostCoachWeeks } from "./bond.js";
+import { moneyScore } from "./needs.js";
 import { CAMP_STANCE, SEASON_HOLDOUT, WEEKLY_MOOD } from "./rates.js";
 import { stageWeight } from "./stage.js";
 import { readBook, type Book } from "./book.js";
@@ -515,12 +516,7 @@ function stanceDay(people: LeaguePeople, ctx: DayStepContext, market: boolean): 
         const starter = (team.depthChart[pos] ?? []).slice(0, STARTERS[pos]).some((x) => String(x) === id);
         // His standing and his worth at his position (§3).
         const leverage = (book.talentPlace.get(id) ?? 0) * (starter ? 1 : CAMP_STANCE.take.bench) * Math.min(1, worth / scale);
-        // His loyalty bond as the weekly step reads it: a head coach he played under gone since its last reading leaves the fade whole.
-        const tie = memory.ties[id];
-        const coachId = coach === undefined ? undefined : String(coach.id);
-        const lost = tie && tie.team === teamKey ? (tie.coach !== undefined && tie.coach !== coachId ? WEEKLY_MOOD.loyalty.lostWeeks : tie.lost) : 0;
-        const seasonsHere = Math.max(0, season - (book.since.get(id) ?? season));
-        const bond = loyaltyScore(seasonsHere, lost) * (readSheet(p, true).needs.loyalty ?? 1) * stageWeight("loyalty", p.bio.age);
+        const bond = loyaltyBond(p, book, season, lostCoachWeeks(memory, id, teamKey, coach === undefined ? undefined : String(coach.id)));
         const volatility = volatilityOf(p);
         const rng = createRng(ctx.seed, `${STANCE_STREAM}/camp/${season}/${id}`);
         if (rng.next() >= campStanceChance({ grievance, leverage, mood: p.condition.morale, volatility, bond })) continue;

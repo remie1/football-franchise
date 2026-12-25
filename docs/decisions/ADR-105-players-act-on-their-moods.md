@@ -7,7 +7,7 @@
 - **Status:** design questions ruled by the owner 2026-12-25: Q10 to Q16 (§17, numbered on from ADR-102's
   Q7-Q9), typed in the project chat at 02:39Z: 10 a, 11 b, 12 a, 13 a, 14 a, 15 a, 16 a (§18). Q11 b brings
   holdouts into the regular season now (§4.1) and a sixth petition (B6). No contracts edit is made before the
-  owner's typed yes naming it, at its build step. Built so far: steps 1, 2 and 3, with B1, B2 and B6 (§19).
+  owner's typed yes naming it, at its build step. Built so far: steps 1 to 4, with B1, B2 and B6 (§19).
 - **Origin:** ADR-102 (player personality, first part): its implied scope ("Behaviors ... are the next note,
   built on this one"), its build order (§10 step 6: "Checks (§11), then the behaviors note") and what its
   steps left here; the owner's answers in the real NFL stories doc
@@ -39,7 +39,8 @@
 | A team may place a camp holdout on its reserve/did not report list | Over The Cap's 2020 piece (overthecap.com/?p=16762) | REPORTED |
 | A tagged man, franchise or transition, who has not signed by 4:00pm New York time on the Tuesday after the regular season's tenth week may not play in the league for the rest of that league year, unless he shows extreme hardship | the deal's text, Article 10 §15(a) and §14(b), as Over The Cap hosts it (overthecap.com/collective-bargaining-agreement/article/10/section/15 and 14), read 2026-12-25 for step 2's second half; en.wikipedia.org "Franchise tag" before it | REPORTED |
 | How holdouts into the season end: of seven from 2010 to 2024, five reported without a new deal after missing 2 to 10 games (one was given his deal days later, one was traded a week later), one took a reworked deal after six games, and one tagged man sat out the year | en.wikipedia.org, the seven players' pages (wiki text read 2026-12-25 for step 2's second half) | REPORTED (examples, not a count) |
-| A team may fine a player for a material failure to follow the rehabilitation program its doctors prescribe: progressively (40%, 70%, then all of the most), at most $14,650 in 2020-21 and $16,984 in 2026 | the deal's text, Article 42 §1(a), (b)(xii) and Exhibit A, as Over The Cap hosts it, read 2026-12-25 | REPORTED |
+| A team may fine a player for a material failure to follow the rehabilitation program its doctors prescribe: progressively (40%, 70%, then all of the most), at most $14,650 in 2020-21 and $16,984 in 2026 (each year's most to 2030: `REHAB.fine`) | the deal's text, Article 42 §1(a), (b)(xii) and Exhibit A, as Over The Cap hosts it, read 2026-12-25 | REPORTED |
+| A player has the right to follow the reasonable medical advice of a second doctor of his own on the diagnosis, surgery, treatment and rehabilitation, but only after consulting his team's doctor and giving his recommendation due consideration | the deal's text, Article 39 §6, as Over The Cap hosts it (overthecap.com/collective-bargaining-agreement/article/39/section/6), read 2026-12-25 for step 4 | REPORTED |
 | Trade requests, rehab disputes, early retirements, coordinators fired in season and owners stepping in, 2016-2026: about sixty real stories by kind | the real NFL stories doc, "The real stories by kind" | REPORTED (examples, not counted) |
 | Coordinators fired in season: at least one or two a season lately (one in 2023, two in 2024, one in 2025 among the doc's examples) | the real NFL stories doc, "Coaches at war" | REPORTED (examples; not a full count) |
 | Suspensions: in 2016-2018, 32 to 54 a year under the drug policies (most for 4 games) and 5 or 6 a year under the personal conduct policy (1 to 8 games); 9 for gambling in 2023 | en.wikipedia.org "List of suspensions in the NFL" (its wiki text read and counted 2026-12-24); the list calls itself incomplete and thins out after 2019, the year before the new deal ended suspensions for marijuana alone | COUNTED (from a REPORTED list) |
@@ -814,3 +815,90 @@ reading pinned in `packages/contracts/test/behaviors.test.ts`.
   (14 files, 198 tests).
 - **Not modeled:** the president taking the talks over (step 8); the user's own team's answer on the screens (§13); an
   in-season deal's first year counts whole against the cap, as every deal signed in the season does today.
+
+**Step 4 (2026-12-25): rehab plans and rifts (§6).** No contracts edit (B1's `OWN_REHAB` stance and B2's
+`AGREE_PLAN` and `INSIST` answers carry it).
+
+- **The switch**, off by default: franchise's `personality.rehab`, which needs the players' injuries (`runSeason`
+  refuses it without `players.injuries`), the cap check's and the season command's `--rehab-plans` (each with
+  `--personality` and `--injuries`; `--load` carries on with the save's own) and the walk's `players.rehabPlans`. The
+  step is `personality/rehab.ts`, the last of the personality's day steps; its sizes are `REHAB`
+  (`personality/rates.ts`).
+- **Whose plan he takes**, the day a man on a roster or reserve list is hurt for four weeks or more (practice squads
+  are not read):
+  - **his own way** (`OWN_REHAB`, private at first) by a log-odds sum: his body control, his unhappiness and whether he
+    doubts the diagnosis, less his loyalty bond. He doubts it by a chance that grows with his weight on facilities and
+    medical, and more when he has been hurt the same way before (an addition: the same doctors cleared him then);
+  - else **a shared plan**, by his body control: none at 30, all at 70, a share between;
+  - else **the doctors' plan**. A shared plan and the doctors' are quiet, with no stance and no event.
+
+  A man in a camp stance or with a trade request standing takes no second stance (§3), and a man rehabbing his own way
+  does not ask for a trade.
+- **His team's answer**, the same day: its head coach's (COACH, decided by the computer until the game host has the
+  screens, §13). He agrees more with a strong culture, less with an edgy temper, more to a man he needs (his place in
+  his position's talent, half of it off the lineup), more when none of the weeks a rift could add has a game in it, and
+  less on a team buying this season. Agreeing lifts the man's mood 10 points and stays between them. Insisting is a rift.
+- **Each week's end of a rift:** for its first three weeks his team presses him.
+  - It fines him as the labor deal lets it (REPORTED): 40%, 70%, then all of the league year's most, $6,794, $11,889 and
+    $16,984 in 2026. The deal also lets a man follow the reasonable advice of a second doctor of his own (REPORTED), so
+    two rifts in three (CHOSEN) have one behind them and draw no fine.
+  - He may give in (an addition): less with his body control, his unhappiness and his volatility, more with a loyalty
+    bond and as the fines weigh against a week's pay. He is back on the doctors' plan and date, his mood 10 points down,
+    and his team forgets the rift.
+  - A rift goes public with his volatility, and surely the week the doctors' date passes without him
+    (`PLAYER_STANCE_TAKEN` again, `public: true`). The fans' and media's watch list hears it (the cause `REHAB_RIFT`).
+- **How much later he is back**, in whole weeks drawn once, a week before the doctors' date, and put on his injury: 0 or
+  1 on a shared plan, 0 to 2 on his own plan when his team agreed, 1 to 4 in a rift. No event of its own tells it;
+  `INJURY_HEALED`'s day does. The practice he misses is the only thing that reaches his growth (Q14 a).
+- **What a rift does** besides: the weekly sour note doubles (it stops under a plan he trusts, shared or agreed); his
+  voice in the room stays whole, and a starter's if he was one the day he was hurt, so a leader's rift reaches the room;
+  his team reads him lower that season and the next, wherever it judges its own men (cuts, extensions, re-signings and
+  trades): his points over the replacement grade count for two and a half weeks of the season fewer, half as much again
+  or half as much by its GM's tolerance for men who trust their own doctors (ADR-102's, which every GM holds from the
+  first rift on); and its ties to him fall away when it weighs a trade. Other teams do not read it yet (step 6).
+- **How it ends:** over that injury (`BACK`), giving in (`GAVE_IN`), or gone (`TRADED`, `RELEASED`, his deal running out
+  too, or `RETIRED`), with the fines on the end event.
+- **Sizes** (CHOSEN but the fines, `REHAB`): doubt 0.12 × his weight, 0.12 more hurt the same way before; his own way
+  `base` -6.2, `control` 4, `mood` 3, `doubt` 2.5, `bond` 1.5; agreeing `base` -0.75, `culture` 1, `edge` 1,
+  `importance` 1, `noGames` 1.5, `race` 0.75; giving in `base` -1, `control` 1, `mood` 2, `volatility` 1, `bond` 1.5,
+  `fines` 0.5; public `base` -2, `volatility` 1.5; the read 2.5 weeks, one season more, `tolerance` 0.5.
+- **The sizing:** every man hurt for four weeks or more over 16 test seasons of the stand-in league's walk (the cap
+  check's, four seasons a seed, seeds `s6-size-a` to `d`; growth, injuries, injured reserve, the trade market, the early
+  classes, every part of personality, moods moving out of the season too, camp's stances and trade requests on; `/tmp`,
+  not kept), about 600 a season, 460 of them in the season's weeks and 76% starters, with his body control, mood, bond
+  and history. The chances summed over them gave 4.9 men a season going their own way and 2.1 rifts at the sizes chosen.
+- **The look** at the same walk with `--rehab-plans` on too (three seasons a seed; `/tmp`, not kept): six fresh seeds at
+  the sizes chosen (`s6-look-a` to `f`), and nothing changed after them. The walk starts in the file's October, so the
+  seasons counted are 2027 and 2028, 12 in all; the men described are those of all 18.
+
+  | Mark (§16) | Look | |
+  |---|---|---|
+  | 1 to 4 rifts a season league-wide | 2.6 (1 to 5) | mean in, 11 of 12 seasons in |
+
+  Besides the rifts, 4.2 men a season went their own way with their team's agreement and about 180 shared the plan, of
+  the 620 hurt that long. The 107 who went their own way were men who trust their own people (the middle one's body
+  control 59, against 39 among everyone hurt that long) and unhappy ones (the middle mood -20 against 2), 83 of them
+  starters. Of the 37 rifts 13 ended with the man giving in, 14 with him back, 9 with him gone (for most his deal ran
+  out) and one stood at a walk's end; 23 went public and 19 drew fines, $6,998 to $37,840 a man. All the plans together
+  brought men back 80 weeks later a season league-wide, 39 of them weeks of the season, against the 5,250 player-weeks a
+  regular season misses. Two of the seeds played again with the switch off missed 20,422 player-weeks over their four
+  full regular seasons against 20,499 with it on, and made about as many trades (466 against 479 over six seasons).
+- **The right call** for the head coach is not the same for every man: insisting won back the doctors' date with a
+  content, even-tempered man often enough (the 13 who gave in had a mean mood of -8 and volatility of 44, the 24 who
+  stood -27 and 56), and with the rest cost a longer absence, a sour man with a whole voice in the room and a lower read
+  of him. Agreeing cost a week on average and nothing else.
+- **Tests** (`personality.rehab.test.ts`, 38, and one in the request file for the trade market's ties): the chances'
+  directions and the labor deal's fines; whether games are at stake; who chooses (four weeks or more, a roster or reserve
+  list, the injury he has now, no second stance) and his head coach's answer; each week's end (the fines, giving in, going
+  public, the later weeks drawn once and bringing him back exactly then); each way a plan ends; quiet days and the seed;
+  the weekly mood and the room; the team's read and its GM's tolerance; the watch list; and the walk (plans only the day a
+  man is hurt, every answer the head coach's by the computer, nobody back before his team's date, stopped mid-season and
+  carried on through a save, off, left out or false, event for event, and refused without injuries). The cap check's and
+  the season runner's switch tests cover `--rehab-plans`.
+- **Switch off = today:** four runs are main's (e29c39ab) byte for byte, but for timings: the cap check's two plain years,
+  its two years with `--development --injuries --injured-reserve --personality --trade-requests` and its one year with
+  `--development --injuries --personality`, and the season command's `--out` (the made-up league with `--development
+  --injuries --personality --offseason-mood`). Franchise's 112 test files pass (1,755 tests), and calibration's source
+  scanners and touched tests (14 files, 200 tests).
+- **Not modeled:** a medical staff to rate (every team's doctors read alike); a new head coach taking up an old rift
+  again; the user's own team's answer on the screens (§13); the news of a rift, which follows in narrative's own steps.

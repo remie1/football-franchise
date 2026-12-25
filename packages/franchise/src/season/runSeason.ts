@@ -198,6 +198,8 @@ export interface RunSeasonInput {
    * ADR-105 step 3: `requests` adds trade requests (§5; off by default): it needs the trade market (`trades`),
    * which shops a man his team agrees to move, and a head coach's promise of playing time reaches the depth
    * chart through the players' steps.
+   * ADR-105 step 4: `rehab` adds rehab plans and rifts (§6; off by default): it needs the players' injuries
+   * (`players.injuries`), whose men out four weeks or more choose whose plan they follow.
    */
   personality?: PersonalityStepsConfig;
   /**
@@ -343,6 +345,7 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
     throw new Error("runSeason: camp stances (personality.holdouts) need the players' week (players.development or players.injuries), which brings a holdout back to the 53");
   }
   if (input.personality?.requests === true && !input.trades) throw new Error("runSeason: trade requests (personality.requests) need the trade market, which shops a man his team agrees to move");
+  if (input.personality?.rehab === true && input.players?.injuries !== true) throw new Error("runSeason: rehab plans (personality.rehab) need the players' injuries (players.injuries)");
   // ADR-085 step 14: one small walk-away for every signing path, the league year's, unless a step brings its own.
   const lowestPrice = input.leagueYear?.lowestPrice;
   // ADR-085 step 14: cut-down day reads the seat's future as the league year does, unless the draft brings its own.
