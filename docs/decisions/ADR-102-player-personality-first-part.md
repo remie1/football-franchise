@@ -778,3 +778,22 @@ made with step 1.
   and round-1 refit now being built (ADR-086), which change the board the character reads mark; the second seed and the
   last five seasons, which need a longer run than the session allowed; the behaviors note (growth from mood,
   hands-on's overrides, backing a coordinator against the room).
+
+**Step 6's D7, played on the public board (2026-12-25).** No code and no contracts edit.
+
+- The draft check (ADR-086 D7's own count) with `--personality`, which step 6 left until the public draft board
+  and round 1's refit on it (ADR-086 §18, PR #164) changed the board the character reads mark: seeds
+  `draft-check`, `fit-x` and `fit-y`, 20 seasons each, on PR #164's head (`7ad1a052`, merged unchanged as main
+  `a9f11234` the same night), against the same seeds with the switch off in that PR's own report
+  (`reports/draft-check.md`). The three ran at once on four cores in
+  76 to 78 minutes, inside one background task.
+- **D7 holds with the reads on, MEASURED:** no round-1 share or starter rate moved 2 points and 2.5 standard
+  errors (§11's mark). Round 1's groups moved 0.6 points or less (edge rushers +0.6, linebackers -0.6), starter
+  seasons by round 1.2 or less (round 2 -1.2, ±0.3) and week-8 starters 1.1 or less.
+- Not graded, and past both bars: round 2's share ever a starter, 2.2 points lower (±0.7). With round 2's
+  starter seasons and week-8 starters each about a point lower, round-2 picks start a little less often with the
+  reads on; the report gives a guess at why, not checked. Watched in the behaviors note's checks (ADR-105 §16).
+- `packages/calibration/reports/draft-check-personality.md` and `.json` (the three seeds' saved numbers and the
+  grade, read as `personalityGrade.ts`'s `d7Moves` reads a walk's draft rows).
+- Not here: the trade thread's next change (draft-day trades read the draft's position-scaled rate) moves
+  draft-day trades a little; if it moves the draft check's numbers, D7 is worth playing again.

@@ -1,0 +1,1065 @@
+{
+  "check": "ADR-102 \u00a711's D7: the draft check with --personality against the switch off",
+  "measuredOn": "7ad1a052",
+  "switchOff": "draft-check.json (seed draft-check) and draft-check.md's fit-x and fit-y columns (made on 6238b2fe)",
+  "mark": {
+    "points": 2,
+    "se": 2.5
+  },
+  "pass": true,
+  "moved": [],
+  "rows": [
+    {
+      "what": "Round 1 QB",
+      "off": [
+        7.656250000000001,
+        9.5,
+        10.5
+      ],
+      "offMean": 9.21875,
+      "on": [
+        8.75,
+        8.125,
+        10.46875
+      ],
+      "onMean": 9.114583333333332,
+      "moved": -0.1041666666666663,
+      "se": 1.0884295197413767,
+      "miss": false
+    },
+    {
+      "what": "Round 1 RB",
+      "off": [
+        4.21875,
+        3.9,
+        2.0
+      ],
+      "offMean": 3.3729166666666663,
+      "on": [
+        4.0625,
+        3.90625,
+        2.34375
+      ],
+      "onMean": 3.4374999999999996,
+      "moved": 0.06458333333333316,
+      "se": 0.8836280954740582,
+      "miss": false
+    },
+    {
+      "what": "Round 1 WR",
+      "off": [
+        12.65625,
+        15.0,
+        14.800000000000002
+      ],
+      "offMean": 14.152083333333335,
+      "on": [
+        13.28125,
+        14.531250000000002,
+        14.6875
+      ],
+      "onMean": 14.16666666666667,
+      "moved": 0.014583333333334503,
+      "se": 0.8722028704505752,
+      "miss": false
+    },
+    {
+      "what": "Round 1 TE",
+      "off": [
+        2.5,
+        2.5,
+        3.3000000000000003
+      ],
+      "offMean": 2.766666666666667,
+      "on": [
+        2.34375,
+        2.34375,
+        2.96875
+      ],
+      "onMean": 2.5520833333333335,
+      "moved": -0.2145833333333333,
+      "se": 0.3383990084041159,
+      "miss": false
+    },
+    {
+      "what": "Round 1 OL",
+      "off": [
+        20.9375,
+        19.5,
+        18.3
+      ],
+      "offMean": 19.579166666666666,
+      "on": [
+        21.875,
+        18.90625,
+        17.96875
+      ],
+      "onMean": 19.583333333333332,
+      "moved": 0.004166666666666208,
+      "se": 1.402655900921138,
+      "miss": false
+    },
+    {
+      "what": "Round 1 EDGE",
+      "off": [
+        17.5,
+        14.800000000000002,
+        14.2
+      ],
+      "offMean": 15.5,
+      "on": [
+        16.875,
+        15.312500000000002,
+        16.09375
+      ],
+      "onMean": 16.09375,
+      "moved": 0.5937500000000012,
+      "se": 1.1106081761059265,
+      "miss": false
+    },
+    {
+      "what": "Round 1 IDL",
+      "off": [
+        6.875000000000001,
+        8.4,
+        9.1
+      ],
+      "offMean": 8.125,
+      "on": [
+        6.25,
+        8.75,
+        8.75
+      ],
+      "onMean": 7.916666666666666,
+      "moved": -0.20833333333333398,
+      "se": 1.0610856599623695,
+      "miss": false
+    },
+    {
+      "what": "Round 1 LB",
+      "off": [
+        8.90625,
+        7.8,
+        9.2
+      ],
+      "offMean": 8.635416666666666,
+      "on": [
+        8.28125,
+        7.968749999999999,
+        7.968749999999999
+      ],
+      "onMean": 8.072916666666668,
+      "moved": -0.5624999999999991,
+      "se": 0.43877294970051295,
+      "miss": false
+    },
+    {
+      "what": "Round 1 DB",
+      "off": [
+        18.75,
+        18.4,
+        18.4
+      ],
+      "offMean": 18.516666666666666,
+      "on": [
+        18.28125,
+        20.15625,
+        18.59375
+      ],
+      "onMean": 19.010416666666664,
+      "moved": 0.49374999999999836,
+      "se": 0.5915933053110805,
+      "miss": false
+    },
+    {
+      "what": "Starter seasons, round 1",
+      "off": [
+        63.228894691035684,
+        63.7,
+        63.3
+      ],
+      "offMean": 63.40963156367856,
+      "on": [
+        62.24335422519991,
+        64.56026058631922,
+        65.05212858384014
+      ],
+      "onMean": 63.95191446511975,
+      "moved": 0.5422829014411934,
+      "se": 0.8783253885798967,
+      "miss": false
+    },
+    {
+      "what": "Starter seasons, round 2",
+      "off": [
+        54.81078407123423,
+        54.79999999999999,
+        55.2
+      ],
+      "offMean": 54.93692802374475,
+      "on": [
+        54.17895771878073,
+        53.330032186184695,
+        53.66708385481852
+      ],
+      "onMean": 53.72535791992799,
+      "moved": -1.2115701038167614,
+      "se": 0.27967228592162674,
+      "miss": false
+    },
+    {
+      "what": "Starter seasons, round 3",
+      "off": [
+        43.06243805748265,
+        43.4,
+        44.5
+      ],
+      "offMean": 43.65414601916089,
+      "on": [
+        41.646131099063574,
+        43.34048129616392,
+        42.806603773584904
+      ],
+      "onMean": 42.597738722937464,
+      "moved": -1.0564072962234217,
+      "se": 0.6621965565638395,
+      "miss": false
+    },
+    {
+      "what": "Starter seasons, round 4-7",
+      "off": [
+        25.52885766743833,
+        26.0,
+        25.3
+      ],
+      "offMean": 25.609619222479445,
+      "on": [
+        25.61206760385405,
+        24.80644404473293,
+        25.48596112311015
+      ],
+      "onMean": 25.301490923899046,
+      "moved": -0.30812829858040125,
+      "se": 0.3241250232703311,
+      "miss": false
+    },
+    {
+      "what": "Week-8 starters, round 1",
+      "off": [
+        74.17893544733862,
+        73.9,
+        73.1
+      ],
+      "offMean": 73.72631181577954,
+      "on": [
+        73.66534616110168,
+        74.8535802002645,
+        73.59529233105543
+      ],
+      "onMean": 74.03807289747387,
+      "moved": 0.31176108169432837,
+      "se": 0.5207901430643568,
+      "miss": false
+    },
+    {
+      "what": "Week-8 starters, round 2",
+      "off": [
+        61.36116547075451,
+        63.5,
+        63.2
+      ],
+      "offMean": 62.68705515691817,
+      "on": [
+        61.209887250650475,
+        61.99035510740904,
+        61.62508279973504
+      ],
+      "onMean": 61.60844171926485,
+      "moved": -1.0786134376533196,
+      "se": 0.7055678110416027,
+      "miss": false
+    },
+    {
+      "what": "Week-8 starters, round 3",
+      "off": [
+        49.006323396567296,
+        50.8,
+        51.5
+      ],
+      "offMean": 50.4354411321891,
+      "on": [
+        49.54607353608716,
+        50.56818181818182,
+        51.71379605826907
+      ],
+      "onMean": 50.60935047084602,
+      "moved": 0.17390933865691904,
+      "se": 0.9713065948276253,
+      "miss": false
+    },
+    {
+      "what": "Week-8 starters, round 4-7",
+      "off": [
+        40.488957557029906,
+        39.8,
+        39.3
+      ],
+      "offMean": 39.8629858523433,
+      "on": [
+        40.37091174858396,
+        40.381266611676295,
+        40.0779293069858
+      ],
+      "onMean": 40.276702555748685,
+      "moved": 0.4137167034053868,
+      "se": 0.3587201046388945,
+      "miss": false
+    },
+    {
+      "what": "Week-8 starters, undrafted",
+      "off": [
+        45.208639127699726,
+        43.3,
+        45.6
+      ],
+      "offMean": 44.70287970923324,
+      "on": [
+        45.410526315789475,
+        43.94366197183099,
+        44.98531263113722
+      ],
+      "onMean": 44.779833639585895,
+      "moved": 0.0769539303526523,
+      "se": 0.8334533390051644,
+      "miss": false
+    },
+    {
+      "what": "Ever a starter, round 1 (not graded)",
+      "off": [
+        93.19852941176471,
+        92.8,
+        92.6
+      ],
+      "offMean": 92.86617647058823,
+      "on": [
+        92.46323529411765,
+        92.46323529411765,
+        92.09558823529412
+      ],
+      "onMean": 92.3406862745098,
+      "moved": -0.5254901960784153,
+      "se": 0.21439732954806417,
+      "miss": null
+    },
+    {
+      "what": "Ever a starter, round 2 (not graded)",
+      "off": [
+        88.60294117647058,
+        89.2,
+        89.9
+      ],
+      "offMean": 89.2343137254902,
+      "on": [
+        86.21323529411765,
+        88.05147058823529,
+        86.94852941176471
+      ],
+      "onMean": 87.07107843137256,
+      "moved": -2.163235294117649,
+      "se": 0.6525627473103554,
+      "miss": null
+    },
+    {
+      "what": "Ever a starter, round 3 (not graded)",
+      "off": [
+        78.15533980582524,
+        80.0,
+        78.3
+      ],
+      "offMean": 78.81844660194174,
+      "on": [
+        78.16455696202532,
+        78.48101265822784,
+        78.79256965944272
+      ],
+      "onMean": 78.47937975989862,
+      "moved": -0.3390668420431342,
+      "se": 0.6193773631879629,
+      "miss": null
+    },
+    {
+      "what": "Ever a starter, round 4-7 (not graded)",
+      "off": [
+        47.130833970925785,
+        47.5,
+        48.1
+      ],
+      "offMean": 47.576944656975265,
+      "on": [
+        48.19230769230769,
+        46.26923076923077,
+        47.138437741686005
+      ],
+      "onMean": 47.19999206774148,
+      "moved": -0.3769525892337755,
+      "se": 0.6236075080971771,
+      "miss": null
+    }
+  ],
+  "seeds": {
+    "draft-check": {
+      "seed": "draft-check",
+      "league": "/home/user/wt-d7/packages/attributes/leagues/standin-2026-10-23.json",
+      "market": {
+        "trades": true,
+        "classesAhead": true
+      },
+      "players": {
+        "development": true,
+        "injuries": true,
+        "aging": "ability",
+        "growth": "curve",
+        "injuryRisk": "spot",
+        "retirement": "choice",
+        "personality": true
+      },
+      "nfl": {
+        "roundOneShare": {
+          "QB": 0.105,
+          "RB": 0.04,
+          "WR": 0.135,
+          "TE": 0.025,
+          "OL": 0.2,
+          "EDGE": 0.146,
+          "IDL": 0.103,
+          "LB": 0.072,
+          "DB": 0.175,
+          "ST": 0
+        },
+        "starterRate": {
+          "1": 0.635,
+          "2": 0.512,
+          "3": 0.41,
+          "4-7": 0.239
+        },
+        "everStarter": {
+          "1": 0.933,
+          "2": 0.802,
+          "3": 0.653,
+          "4-7": 0.341
+        },
+        "week8StarterRate": {
+          "1": 0.76,
+          "2": 0.633,
+          "3": 0.508,
+          "4-7": 0.356,
+          "UDFA": 0.326
+        },
+        "week8MenPerTeam": {
+          "1": 7.85,
+          "2": 6.48,
+          "3": 6.69,
+          "4-7": 18.04,
+          "UDFA": 14.76
+        }
+      },
+      "drafts": 20,
+      "roundOneShare": {
+        "QB": 0.0875,
+        "RB": 0.040625,
+        "WR": 0.1328125,
+        "TE": 0.0234375,
+        "OL": 0.21875,
+        "EDGE": 0.16875,
+        "IDL": 0.0625,
+        "LB": 0.0828125,
+        "DB": 0.1828125,
+        "ST": 0
+      },
+      "starterRate": {
+        "1": 0.6224335422519991,
+        "2": 0.5417895771878073,
+        "3": 0.41646131099063577,
+        "4-7": 0.2561206760385405
+      },
+      "everStarter": {
+        "1": 0.9246323529411765,
+        "2": 0.8621323529411765,
+        "3": 0.7816455696202531,
+        "4-7": 0.4819230769230769
+      },
+      "week8StarterRate": {
+        "1": 0.7366534616110167,
+        "2": 0.6120988725065047,
+        "3": 0.49546073536087154,
+        "4-7": 0.4037091174858396,
+        "UDFA": 0.45410526315789473
+      },
+      "week8MenPerTeam": {
+        "1": 8.2828125,
+        "2": 7.20625,
+        "3": 6.884375,
+        "4-7": 17.103125,
+        "UDFA": 7.421875
+      },
+      "perYear": [
+        {
+          "draft": 2027,
+          "compPicks": 0,
+          "compClubs": 0,
+          "waiverClaims": 3
+        },
+        {
+          "draft": 2028,
+          "compPicks": 32,
+          "compClubs": 12,
+          "waiverClaims": 100
+        },
+        {
+          "draft": 2029,
+          "compPicks": 32,
+          "compClubs": 15,
+          "waiverClaims": 70
+        },
+        {
+          "draft": 2030,
+          "compPicks": 32,
+          "compClubs": 14,
+          "waiverClaims": 87
+        },
+        {
+          "draft": 2031,
+          "compPicks": 32,
+          "compClubs": 13,
+          "waiverClaims": 59
+        },
+        {
+          "draft": 2032,
+          "compPicks": 32,
+          "compClubs": 16,
+          "waiverClaims": 48
+        },
+        {
+          "draft": 2033,
+          "compPicks": 32,
+          "compClubs": 15,
+          "waiverClaims": 44
+        },
+        {
+          "draft": 2034,
+          "compPicks": 32,
+          "compClubs": 13,
+          "waiverClaims": 70
+        },
+        {
+          "draft": 2035,
+          "compPicks": 32,
+          "compClubs": 14,
+          "waiverClaims": 54
+        },
+        {
+          "draft": 2036,
+          "compPicks": 32,
+          "compClubs": 15,
+          "waiverClaims": 36
+        },
+        {
+          "draft": 2037,
+          "compPicks": 32,
+          "compClubs": 13,
+          "waiverClaims": 43
+        },
+        {
+          "draft": 2038,
+          "compPicks": 32,
+          "compClubs": 15,
+          "waiverClaims": 39
+        },
+        {
+          "draft": 2039,
+          "compPicks": 32,
+          "compClubs": 15,
+          "waiverClaims": 48
+        },
+        {
+          "draft": 2040,
+          "compPicks": 32,
+          "compClubs": 13,
+          "waiverClaims": 49
+        },
+        {
+          "draft": 2041,
+          "compPicks": 32,
+          "compClubs": 14,
+          "waiverClaims": 47
+        },
+        {
+          "draft": 2042,
+          "compPicks": 32,
+          "compClubs": 14,
+          "waiverClaims": 45
+        },
+        {
+          "draft": 2043,
+          "compPicks": 32,
+          "compClubs": 15,
+          "waiverClaims": 58
+        },
+        {
+          "draft": 2044,
+          "compPicks": 32,
+          "compClubs": 15,
+          "waiverClaims": 44
+        },
+        {
+          "draft": 2045,
+          "compPicks": 32,
+          "compClubs": 17,
+          "waiverClaims": 38
+        },
+        {
+          "draft": 2046,
+          "compPicks": 32,
+          "compClubs": 13,
+          "waiverClaims": 51
+        }
+      ]
+    },
+    "fit-x": {
+      "seed": "fit-x",
+      "league": "/home/user/wt-d7/packages/attributes/leagues/standin-2026-10-23.json",
+      "market": {
+        "trades": true,
+        "classesAhead": true
+      },
+      "players": {
+        "development": true,
+        "injuries": true,
+        "aging": "ability",
+        "growth": "curve",
+        "injuryRisk": "spot",
+        "retirement": "choice",
+        "personality": true
+      },
+      "nfl": {
+        "roundOneShare": {
+          "QB": 0.105,
+          "RB": 0.04,
+          "WR": 0.135,
+          "TE": 0.025,
+          "OL": 0.2,
+          "EDGE": 0.146,
+          "IDL": 0.103,
+          "LB": 0.072,
+          "DB": 0.175,
+          "ST": 0
+        },
+        "starterRate": {
+          "1": 0.635,
+          "2": 0.512,
+          "3": 0.41,
+          "4-7": 0.239
+        },
+        "everStarter": {
+          "1": 0.933,
+          "2": 0.802,
+          "3": 0.653,
+          "4-7": 0.341
+        },
+        "week8StarterRate": {
+          "1": 0.76,
+          "2": 0.633,
+          "3": 0.508,
+          "4-7": 0.356,
+          "UDFA": 0.326
+        },
+        "week8MenPerTeam": {
+          "1": 7.85,
+          "2": 6.48,
+          "3": 6.69,
+          "4-7": 18.04,
+          "UDFA": 14.76
+        }
+      },
+      "drafts": 20,
+      "roundOneShare": {
+        "QB": 0.08125,
+        "RB": 0.0390625,
+        "WR": 0.1453125,
+        "TE": 0.0234375,
+        "OL": 0.1890625,
+        "EDGE": 0.153125,
+        "IDL": 0.0875,
+        "LB": 0.0796875,
+        "DB": 0.2015625,
+        "ST": 0
+      },
+      "starterRate": {
+        "1": 0.6456026058631922,
+        "2": 0.533300321861847,
+        "3": 0.43340481296163924,
+        "4-7": 0.2480644404473293
+      },
+      "everStarter": {
+        "1": 0.9246323529411765,
+        "2": 0.8805147058823529,
+        "3": 0.7848101265822784,
+        "4-7": 0.4626923076923077
+      },
+      "week8StarterRate": {
+        "1": 0.748535802002645,
+        "2": 0.6199035510740903,
+        "3": 0.5056818181818182,
+        "4-7": 0.4038126661167629,
+        "UDFA": 0.4394366197183099
+      },
+      "week8MenPerTeam": {
+        "1": 8.2703125,
+        "2": 7.128125,
+        "3": 7.15,
+        "4-7": 17.0484375,
+        "UDFA": 7.2109375
+      },
+      "perYear": [
+        {
+          "draft": 2027,
+          "compPicks": 0,
+          "compClubs": 0,
+          "waiverClaims": 1
+        },
+        {
+          "draft": 2028,
+          "compPicks": 32,
+          "compClubs": 11,
+          "waiverClaims": 88
+        },
+        {
+          "draft": 2029,
+          "compPicks": 32,
+          "compClubs": 14,
+          "waiverClaims": 67
+        },
+        {
+          "draft": 2030,
+          "compPicks": 32,
+          "compClubs": 12,
+          "waiverClaims": 76
+        },
+        {
+          "draft": 2031,
+          "compPicks": 32,
+          "compClubs": 12,
+          "waiverClaims": 55
+        },
+        {
+          "draft": 2032,
+          "compPicks": 32,
+          "compClubs": 17,
+          "waiverClaims": 54
+        },
+        {
+          "draft": 2033,
+          "compPicks": 32,
+          "compClubs": 14,
+          "waiverClaims": 47
+        },
+        {
+          "draft": 2034,
+          "compPicks": 32,
+          "compClubs": 16,
+          "waiverClaims": 43
+        },
+        {
+          "draft": 2035,
+          "compPicks": 32,
+          "compClubs": 15,
+          "waiverClaims": 51
+        },
+        {
+          "draft": 2036,
+          "compPicks": 32,
+          "compClubs": 15,
+          "waiverClaims": 51
+        },
+        {
+          "draft": 2037,
+          "compPicks": 32,
+          "compClubs": 16,
+          "waiverClaims": 45
+        },
+        {
+          "draft": 2038,
+          "compPicks": 32,
+          "compClubs": 16,
+          "waiverClaims": 51
+        },
+        {
+          "draft": 2039,
+          "compPicks": 32,
+          "compClubs": 15,
+          "waiverClaims": 49
+        },
+        {
+          "draft": 2040,
+          "compPicks": 32,
+          "compClubs": 14,
+          "waiverClaims": 48
+        },
+        {
+          "draft": 2041,
+          "compPicks": 32,
+          "compClubs": 16,
+          "waiverClaims": 44
+        },
+        {
+          "draft": 2042,
+          "compPicks": 32,
+          "compClubs": 15,
+          "waiverClaims": 39
+        },
+        {
+          "draft": 2043,
+          "compPicks": 32,
+          "compClubs": 16,
+          "waiverClaims": 40
+        },
+        {
+          "draft": 2044,
+          "compPicks": 32,
+          "compClubs": 14,
+          "waiverClaims": 53
+        },
+        {
+          "draft": 2045,
+          "compPicks": 32,
+          "compClubs": 18,
+          "waiverClaims": 45
+        },
+        {
+          "draft": 2046,
+          "compPicks": 32,
+          "compClubs": 18,
+          "waiverClaims": 42
+        }
+      ]
+    },
+    "fit-y": {
+      "seed": "fit-y",
+      "league": "/home/user/wt-d7/packages/attributes/leagues/standin-2026-10-23.json",
+      "market": {
+        "trades": true,
+        "classesAhead": true
+      },
+      "players": {
+        "development": true,
+        "injuries": true,
+        "aging": "ability",
+        "growth": "curve",
+        "injuryRisk": "spot",
+        "retirement": "choice",
+        "personality": true
+      },
+      "nfl": {
+        "roundOneShare": {
+          "QB": 0.105,
+          "RB": 0.04,
+          "WR": 0.135,
+          "TE": 0.025,
+          "OL": 0.2,
+          "EDGE": 0.146,
+          "IDL": 0.103,
+          "LB": 0.072,
+          "DB": 0.175,
+          "ST": 0
+        },
+        "starterRate": {
+          "1": 0.635,
+          "2": 0.512,
+          "3": 0.41,
+          "4-7": 0.239
+        },
+        "everStarter": {
+          "1": 0.933,
+          "2": 0.802,
+          "3": 0.653,
+          "4-7": 0.341
+        },
+        "week8StarterRate": {
+          "1": 0.76,
+          "2": 0.633,
+          "3": 0.508,
+          "4-7": 0.356,
+          "UDFA": 0.326
+        },
+        "week8MenPerTeam": {
+          "1": 7.85,
+          "2": 6.48,
+          "3": 6.69,
+          "4-7": 18.04,
+          "UDFA": 14.76
+        }
+      },
+      "drafts": 20,
+      "roundOneShare": {
+        "QB": 0.1046875,
+        "RB": 0.0234375,
+        "WR": 0.146875,
+        "TE": 0.0296875,
+        "OL": 0.1796875,
+        "EDGE": 0.1609375,
+        "IDL": 0.0875,
+        "LB": 0.0796875,
+        "DB": 0.1859375,
+        "ST": 0.0015625
+      },
+      "starterRate": {
+        "1": 0.6505212858384014,
+        "2": 0.5366708385481852,
+        "3": 0.42806603773584906,
+        "4-7": 0.2548596112311015
+      },
+      "everStarter": {
+        "1": 0.9209558823529411,
+        "2": 0.8694852941176471,
+        "3": 0.7879256965944272,
+        "4-7": 0.47138437741686
+      },
+      "week8StarterRate": {
+        "1": 0.7359529233105543,
+        "2": 0.6162508279973504,
+        "3": 0.5171379605826907,
+        "4-7": 0.40077929306985804,
+        "UDFA": 0.4498531263113722
+      },
+      "week8MenPerTeam": {
+        "1": 8.23125,
+        "2": 7.0765625,
+        "3": 7.29375,
+        "4-7": 16.8421875,
+        "UDFA": 7.446875
+      },
+      "perYear": [
+        {
+          "draft": 2027,
+          "compPicks": 0,
+          "compClubs": 0,
+          "waiverClaims": 2
+        },
+        {
+          "draft": 2028,
+          "compPicks": 32,
+          "compClubs": 14,
+          "waiverClaims": 103
+        },
+        {
+          "draft": 2029,
+          "compPicks": 32,
+          "compClubs": 15,
+          "waiverClaims": 70
+        },
+        {
+          "draft": 2030,
+          "compPicks": 32,
+          "compClubs": 13,
+          "waiverClaims": 67
+        },
+        {
+          "draft": 2031,
+          "compPicks": 32,
+          "compClubs": 14,
+          "waiverClaims": 50
+        },
+        {
+          "draft": 2032,
+          "compPicks": 32,
+          "compClubs": 15,
+          "waiverClaims": 53
+        },
+        {
+          "draft": 2033,
+          "compPicks": 32,
+          "compClubs": 13,
+          "waiverClaims": 42
+        },
+        {
+          "draft": 2034,
+          "compPicks": 32,
+          "compClubs": 14,
+          "waiverClaims": 51
+        },
+        {
+          "draft": 2035,
+          "compPicks": 32,
+          "compClubs": 15,
+          "waiverClaims": 53
+        },
+        {
+          "draft": 2036,
+          "compPicks": 32,
+          "compClubs": 15,
+          "waiverClaims": 50
+        },
+        {
+          "draft": 2037,
+          "compPicks": 32,
+          "compClubs": 14,
+          "waiverClaims": 52
+        },
+        {
+          "draft": 2038,
+          "compPicks": 32,
+          "compClubs": 17,
+          "waiverClaims": 55
+        },
+        {
+          "draft": 2039,
+          "compPicks": 32,
+          "compClubs": 14,
+          "waiverClaims": 46
+        },
+        {
+          "draft": 2040,
+          "compPicks": 32,
+          "compClubs": 17,
+          "waiverClaims": 48
+        },
+        {
+          "draft": 2041,
+          "compPicks": 32,
+          "compClubs": 13,
+          "waiverClaims": 70
+        },
+        {
+          "draft": 2042,
+          "compPicks": 32,
+          "compClubs": 13,
+          "waiverClaims": 58
+        },
+        {
+          "draft": 2043,
+          "compPicks": 32,
+          "compClubs": 14,
+          "waiverClaims": 45
+        },
+        {
+          "draft": 2044,
+          "compPicks": 32,
+          "compClubs": 15,
+          "waiverClaims": 65
+        },
+        {
+          "draft": 2045,
+          "compPicks": 32,
+          "compClubs": 15,
+          "waiverClaims": 71
+        },
+        {
+          "draft": 2046,
+          "compPicks": 32,
+          "compClubs": 13,
+          "waiverClaims": 47
+        }
+      ]
+    }
+  }
+}
