@@ -137,7 +137,9 @@ export const ARRIVAL_CONTEST_KIND = "arrival_contest" as const satisfies CheckKi
  * An `arrival_contest` CHECK as P6 writes it. `actors` are the rusher, then the quarterback. On
  * `:contest`, `roll` is the rusher's d100 plus his reads and `opposedRoll` the quarterback's; `margin`
  * is the first total minus the second and `target` the boundary b. On `:contest2`, one d100 against
- * `target` (15), no `opposedRoll`, `margin` the roll's total minus the target, `testsAttrs` empty.
+ * `target` (15), no `opposedRoll`, `margin` the roll's total minus the target, `testsAttrs` empty
+ * (under P31's rules, the judgment's feel, the target adds the quarterback's feel term and `testsAttrs` is
+ * [pocketFeel]; `:contest`'s `opposedRoll` adds the same term).
  * `tier` is the result ladder's tier of the margin, as for every other opposed CHECK.
  */
 export interface ArrivalContestEmission {
@@ -156,7 +158,7 @@ export interface ArrivalContestEmission {
  * ADR-089 step 7 (plan §2.4; P15): a SIDESTEP's `arrival_contest` CHECK on `:dodge`. `actors` are the
  * rusher, then the quarterback; `roll` is the rusher's d100 plus agility/5 on
  * `.../rush/t<tick>/<rusherId>:dodge`, `opposedRoll` the quarterback's d100 plus agility/5 and
- * awareness/5 on `.../rush/t<tick>/<quarterbackId>:dodge:<rusherId>`; `margin` is the first total minus
+ * awareness/5 (pocketFeel/5 in its place under P31's rules) on `.../rush/t<tick>/<quarterbackId>:dodge:<rusherId>`; `margin` is the first total minus
  * the second and `target` the boundary b; `band` RUSHER_CONNECTS at b or more, else QB_DODGES. An
  * existing kind on an existing type, so it goes on the stream; only a sidestep leaf draws one, and
  * `sim/pocketRules.ts` refuses that leaf while P15 is out (its `QB_DECISION` SIDESTEP is written beside it).

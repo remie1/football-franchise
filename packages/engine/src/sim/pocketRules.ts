@@ -137,6 +137,8 @@ import type {
   GuessReading,
   GuessTick,
   HemmedDrill,
+  JudgmentTerms,
+  JudgmentTunables,
   LateBlockTunables,
   LatePenaltyTunables,
   LookCloseness,
@@ -322,6 +324,14 @@ export interface TodaysLinePlusContact {
 }
 
 /**
+ * ADR-089 M.17 (`pocket.judgment`): the quarterback's judgment, shape L only. Written ONLY when the
+ * bundle carries the block, as `places` is.
+ */
+export interface PocketJudgmentRules {
+  readonly judgment?: JudgmentTunables;
+}
+
+/**
  * Which rules a play runs under. `L` is the block clock of §4.1; `T` is
  * today's line plus contact (ADR-089 step 4, arms D3 and D4).
  */
@@ -338,7 +348,8 @@ export type PocketRules =
       PocketStep5Rules &
       PocketStep6Rules &
       PocketStep7Rules &
-      PocketPlacesRules)
+      PocketPlacesRules &
+      PocketJudgmentRules)
   | TodaysLinePlusContact;
 
 /**
@@ -1467,6 +1478,51 @@ function checkPlaces(
   return block as unknown as PlacesTunables;
 }
 
+const JUDGMENT_BLOCK = "the judgment block (pocket.judgment)";
+const JUDGMENT_TERMS: readonly JudgmentTerms[] = ["JUDGMENT", "TODAYS"];
+
+/**
+ * ADR-089 M.17 (R45): the judgment is built on `pocket-1.s7l`'s tree, so a tree lacking any block it
+ * stands on is refused, naming every one it lacks: shape L, the places, the contact block, the outs
+ * and the sight block's dodge. Each of those blocks' own gates then checks the rest.
+ */
+function assertJudgmentBase(tunables: Tunables): void {
+  if (tunables.pocket.judgment === undefined) return;
+  const missing: string[] = [];
+  if (tunables.passRush.repClock === undefined) missing.push("the block clock of shape L (passRush.repClock)");
+  if (tunables.pocket.places === undefined) missing.push(PLACES_BLOCK);
+  if (tunables.pocket.contact === undefined) missing.push(CONTACT_BLOCK);
+  if (tunables.pocket.outs === undefined) missing.push(OUTS_BLOCK);
+  if (tunables.pocket.sight?.sidestep === undefined) missing.push(`${SIGHT_BLOCK} with the dodge (pocket.sight.sidestep)`);
+  if (missing.length > 0) {
+    throw new PocketRulesError(`${JUDGMENT_BLOCK} without ${missing.join(", ")}: it is built on pocket-1.s7l's tree (ADR-089 M.17)`);
+  }
+}
+
+/** ADR-089 M.17: the judgment block's dials. A key it does not have is refused by name; a block with no piece plays the tree as it was. */
+function checkJudgment(block: unknown): JudgmentTunables {
+  const label = "pocket.judgment";
+  if (!isObject(block)) throw new PocketRulesError(`${JUDGMENT_BLOCK} must be an object, got ${String(block)}`);
+  closedKeys(block, ["feel", "throwaway", "holdAtClockEnd"], label, "the judgment block");
+  const { feel, throwaway, holdAtClockEnd } = block;
+  if (feel !== undefined) {
+    if (!isObject(feel)) throw new PocketRulesError(`${label}.feel must be an object { center, divisor }, got ${String(feel)}`);
+    closedKeys(feel, ["center", "divisor"], `${label}.feel`, "the judgment's feel");
+    finite(feel.center, `${label}.feel.center`);
+    positive(feel.divisor, `${label}.feel.divisor`);
+  }
+  if (throwaway !== undefined) {
+    if (!isObject(throwaway)) throw new PocketRulesError(`${label}.throwaway must be an object { base, terms }, got ${String(throwaway)}`);
+    closedKeys(throwaway, ["base", "terms"], `${label}.throwaway`, "the judgment's throwaway");
+    finite(throwaway.base, `${label}.throwaway.base`);
+    oneOf(throwaway.terms, JUDGMENT_TERMS, `the throwaway's terms (${label}.throwaway.terms)`);
+  }
+  if (holdAtClockEnd !== undefined && typeof holdAtClockEnd !== "boolean") {
+    throw new PocketRulesError(`${label}.holdAtClockEnd must be a boolean, got ${String(holdAtClockEnd)}`);
+  }
+  return block as unknown as JudgmentTunables;
+}
+
 /** ADR-089 step 7: the hemmed-in pick (plan §2.14): its two lists of three appeals, the FORCE target's raise and the drill. */
 function checkHemmed(block: unknown): void {
   const label = "pocket.feel.hemmed";
@@ -1614,6 +1670,7 @@ export function playsLegacyRules(tunables: Tunables): boolean {
     tunables.pocket.outs === undefined &&
     tunables.pocket.sight === undefined &&
     tunables.pocket.feel === undefined &&
+    tunables.pocket.judgment === undefined &&
     step8BlocksOf(tunables).length === 0
   );
 }
@@ -1650,6 +1707,7 @@ function isTodaysLinePlusContactTree(tunables: Tunables): boolean {
     tunables.pocket.outs === undefined &&
     tunables.pocket.sight === undefined &&
     tunables.pocket.feel === undefined &&
+    tunables.pocket.judgment === undefined &&
     step8BlocksOf(tunables).length === 0
   );
 }
@@ -1669,6 +1727,7 @@ export function pocketRulesOf(tunables: Tunables): PocketRules {
 export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetitions): PocketRules {
   assertNoDeletedBlockClock(tunables);
   if (playsLegacyRules(tunables)) return LEGACY;
+  assertJudgmentBase(tunables);
   const stamp = tunables.engineRules;
   const { repClock, approach } = tunables.passRush;
   const forcingBlock = tunables.pocket.forcing;
@@ -1861,6 +1920,8 @@ export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetition
           petitions,
         });
 
+  const judgment = tunables.pocket.judgment === undefined ? undefined : checkJudgment(tunables.pocket.judgment);
+
   if (clocks === 0) {
     if (contact === undefined) throw new PocketRulesError("unreachable: kind T without the contact block");
     const t: TodaysLinePlusContact = {
@@ -1901,6 +1962,7 @@ export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetition
     ...step6,
     ...step7,
     ...(places === undefined ? {} : { places }),
+    ...(judgment === undefined ? {} : { judgment }),
   });
 }
 

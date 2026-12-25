@@ -828,6 +828,8 @@ export interface ApproachTableArgs {
    * ADR-089 distance build (P28b, design 3.5): a felt man in front shuts the climb lane. Left out, today's.
    */
   readonly laneShut?: boolean;
+  /** ADR-089 M.17 (R45): THROWAWAY's appeal when the caller states it (the judgment's). Left out, today's. */
+  readonly throwaway?: AppealSpec;
   /**
    * 2.8 (AM-20 `signs`): the rating signs, when the play's sight block carries them: a HOLD row's
    * appeal is its spec without the poise term (`holdAppealUnderSigns`). Left out, each row's own spec.
@@ -862,7 +864,7 @@ export function rankApproachTable(a: ApproachTableArgs): SightResponseAppeal[] {
     if (response === "ESCAPE" && !canClimb) appeal += movement.appeal.escape.noClimbLaneBonus;
     scored.push({ response, appeal });
   }
-  if (a.throwawayAvailable) scored.push({ response: "THROWAWAY", appeal: appealFrom(a.tunables, a.qb, movement.appeal.throwaway, a.urgency) });
+  if (a.throwawayAvailable) scored.push({ response: "THROWAWAY", appeal: appealFrom(a.tunables, a.qb, a.throwaway ?? movement.appeal.throwaway, a.urgency) });
   // Never reached on a tree `pocketRulesOf` takes: `checkAlarm` (sim/pocketRules.ts) refuses a table that names no HOLD (ADR-089:831), and the loop above never skips HOLD's row.
   if (scored.length === 0) throw new Error("@ff/engine: an approach table with no option open (every filed table names HOLD)");
   return [...scored].sort((x, y) => y.appeal - x.appeal);
@@ -1189,6 +1191,8 @@ export interface ContactChoiceArgs {
   readonly urgency: number;
   /** THROWAWAY is offered (`contactThrowawayOpen`). */
   readonly throwawayOffered: boolean;
+  /** ADR-089 M.17 (R45): THROWAWAY's appeal when the caller states it (the judgment's). Left out, today's. */
+  readonly throwaway?: AppealSpec;
   /** SIDESTEP's appeal where it is offered (`sidestepOpen` at contact, then `contactSidestepAppeal`); left out, it is not. */
   readonly sidestepAppeal?: number;
 }
@@ -1206,7 +1210,7 @@ export interface ContactChoiceArgs {
 export function rankContactChoice(a: ContactChoiceArgs): ContactResponseAppeal[] {
   const bonus = a.approach === "PUSH" || a.approach === "BLOCKED" ? a.choice.pushOrBlockedBonus : 0;
   const scored: ContactResponseAppeal[] = [{ response: "FIGHT", appeal: appealFrom(a.tunables, a.qb, a.choice.fight, a.urgency) + bonus }];
-  if (a.throwawayOffered) scored.push({ response: "THROWAWAY", appeal: appealFrom(a.tunables, a.qb, a.tunables.pocketMovement.appeal.throwaway, a.urgency) });
+  if (a.throwawayOffered) scored.push({ response: "THROWAWAY", appeal: appealFrom(a.tunables, a.qb, a.throwaway ?? a.tunables.pocketMovement.appeal.throwaway, a.urgency) });
   if (a.sidestepAppeal !== undefined) scored.push({ response: "SIDESTEP", appeal: a.sidestepAppeal });
   const order = (r: ContactResponse): number => CONTACT_TIE_ORDER.indexOf(r);
   return scored.sort((x, y) => y.appeal - x.appeal || order(x.response) - order(y.response));

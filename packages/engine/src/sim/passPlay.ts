@@ -84,6 +84,7 @@ import { freeRunRatingsOf } from "../resolve/freeRun.js";
 import { feltStatusTunables, pocketStatusWithFelt } from "./feltStatus.js";
 import { PlacesBook, PlacesError, buildFrame, engagedManOf, pileReached, pushStepYards, tenth } from "./places.js";
 import type { EngagedMan, RunnerSpec } from "./places.js";
+import { judgmentThrowawayAppeal } from "./judgment.js";
 import { PocketRulesError, pocketRulesOf, pocketRulesUnder } from "./pocketRules.js";
 import { bumpFor, cleanExpiry, d23Pool, floorSecondsOf, isScreen, mustDecideNow, resetAfterMove, resolveCleanPick } from "./cleanPocket.js";
 import {
@@ -1135,6 +1136,12 @@ export function simulatePassPlayWith(
   // undefined`), and each part only behind its own leaf, so `legacy`, s1 to s5a and kind T run none
   // of it and call nothing in `outs.ts`, and a block with every part off plays step 5a's outs.
   const outs = rules.kind === "LEGACY" ? undefined : rules.outs;
+  // ADR-089 M.17: the quarterback's judgment, each piece behind its own leaf; absent everywhere else.
+  const judgment = rules.kind === "L" ? rules.judgment : undefined;
+  const feelRead = judgment?.feel;
+  /** R45, R46: THROWAWAY's appeal at the alarm, must act, the contact choice and the deadline; today's when absent. */
+  const judgedThrowaway = judgment?.throwaway === undefined ? undefined : judgmentThrowawayAppeal(tunables, judgment.throwaway);
+  const throwawayArg = judgedThrowaway === undefined ? {} : { throwaway: judgedThrowaway };
   /**
    * 2.1 (P10): `THROWAWAY.outsideTackleBox` on this play's in-pocket throwaways, false, under the
    * parts that change where a throwaway may come from, the throwaway rule and the deadline pick
@@ -1633,7 +1640,7 @@ export function simulatePassPlayWith(
         const quarterbackFace = qbDice.d100();
         contestLabelsDrawn?.add(dice.label);
         const tilt = tiltOf({ approach, from, seen: seenAtContact(t.rusher), onFreeRunClock: onFreeRunClockAtContact(freeRunClockMen.has(id), t.origin) }, contact.tilts);
-        const r = arrivalContest(m.rusher, qb, tilt, { rusher: rusherFace, quarterback: quarterbackFace, rngLabel: dice.label, quarterbackRngLabel: qbDice.label }, contact.boundary);
+        const r = arrivalContest(m.rusher, qb, tilt, { rusher: rusherFace, quarterback: quarterbackFace, rngLabel: dice.label, quarterbackRngLabel: qbDice.label }, contact.boundary, feelRead);
         check = {
           checkKind: ARRIVAL_CONTEST_KIND,
           actors: [t.rusher, qb.bio.id],
@@ -1647,7 +1654,7 @@ export function simulatePassPlayWith(
         };
       } else {
         const dice = tickRng.fork(`${id}:contest2`);
-        const r = secondArrival(dice.d100(), contact.secondArrival.target, dice.label);
+        const r = secondArrival(dice.d100(), contact.secondArrival.target, dice.label, feelRead === undefined ? undefined : { quarterback: qb, feel: feelRead });
         contestLabelsDrawn?.add(dice.label);
         const margin = r.roll.total - r.target;
         check = {
@@ -1726,7 +1733,7 @@ export function simulatePassPlayWith(
       faces = { form, rusher: dice.d100(), rngLabel: dice.label };
     }
     contestLabelsDrawn?.add(dice.label);
-    const check = caughtEscapeContest({ tunables, contact, rusher: m.rusher, qb, facts, faces });
+    const check = caughtEscapeContest({ tunables, contact, rusher: m.rusher, qb, facts, faces, ...(feelRead === undefined ? {} : { feel: feelRead }) });
     log.arrivalContest(check);
     const phase = check.band === "RUSHER_SACKS" ? "SACK" : "SHED";
     // `contactSeconds` is this tick: ticks are seconds from the snap (`clock.tickStepSeconds` 0.5,
@@ -1787,7 +1794,7 @@ export function simulatePassPlayWith(
     const qbDice = tickRng.fork(`${String(qb.bio.id)}:dodge:${id}`);
     const rusherFace = dice.d100();
     const quarterbackFace = qbDice.d100();
-    const r = dodgeContest(m.rusher, qb, { rusher: rusherFace, quarterback: quarterbackFace, rngLabel: dice.label, quarterbackRngLabel: qbDice.label }, sidestepRules.boundary);
+    const r = dodgeContest(m.rusher, qb, { rusher: rusherFace, quarterback: quarterbackFace, rngLabel: dice.label, quarterbackRngLabel: qbDice.label }, sidestepRules.boundary, feelRead !== undefined);
     log.arrivalContest({
       checkKind: ARRIVAL_CONTEST_KIND,
       actors: [against.rusher, qb.bio.id],
@@ -2901,7 +2908,7 @@ export function simulatePassPlayWith(
           const pick = rollRankedResponse({
             tunables,
             qb,
-            ranked: deadlineRanking(tunables, deadlinePick, qb),
+            ranked: deadlineRanking(tunables, deadlinePick, qb, judgedThrowaway),
             urgency: DEADLINE_URGENCY,
             movementRng: movementRng.fork(`t${tick.toFixed(1)}:deadline`),
           });
@@ -3013,7 +3020,7 @@ export function simulatePassPlayWith(
         const pick = rollRankedResponse<ContactResponse>({
           tunables,
           qb,
-          ranked: rankContactChoice({ tunables, qb, choice: contactRules, approach, urgency, throwawayOffered, ...(sidestepAppeal === undefined ? {} : { sidestepAppeal }) }),
+          ranked: rankContactChoice({ tunables, qb, choice: contactRules, approach, urgency, throwawayOffered, ...throwawayArg, ...(sidestepAppeal === undefined ? {} : { sidestepAppeal }) }),
           urgency,
           movementRng: movementRng.fork(`t${tick.toFixed(1)}`).fork(`${id}:contact`),
         });
@@ -3659,6 +3666,7 @@ export function simulatePassPlayWith(
           stepUpsUsed,
           ...(pressureRules === undefined ? {} : { laneShut: feltLaneShut }),
           throwawayAvailable: inPocketThrowaway(),
+          ...throwawayArg,
           ...(escapeCap === undefined ? {} : { escapeAvailable: escapeLeft(escapeCap, escapesSpent) }),
           ...(against?.approach === undefined ? {} : { sidestepAgainst: against.approach }),
           ...(slide ? { slideOffered: true } : {}),
@@ -3886,6 +3894,7 @@ export function simulatePassPlayWith(
           stepUpsUsed,
           ...feltPick,
           throwawayAvailable: inPocketThrowaway(),
+          ...throwawayArg,
           // ADR-089 step 6 (plan §2.3): under the cap no ESCAPE once his one escape is spent.
           ...(escapeCap === undefined ? {} : { escapeAvailable: escapeLeft(escapeCap, escapesSpent) }),
           // ADR-089 step 7 (plan §2.8): under the signs STAND_IN's appeal without the poise term.
@@ -3932,7 +3941,9 @@ export function simulatePassPlayWith(
       continue;
     }
 
-    if (mustDecide && inPocketThrowaway()) {
+    // ADR-089 M.17 (R47): under `holdAtClockEnd` he holds here, the HOLD below (no tier, no CHECK), and
+    // reads again on the next tick. The throwaway rule is still read first. No die is drawn either way.
+    if (mustDecide && inPocketThrowaway() && judgment?.holdAtClockEnd !== true) {
       // The clock ran out rather than the pocket: no duress, so no movement
       // check. No decision-quality roll runs on a throwaway either — there was
       // nobody to pick between — so no tier (ADR-005), and no THROW event.
