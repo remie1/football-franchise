@@ -10,7 +10,8 @@
 - **Walk-through of all six places, private to the owner:** https://claude.ai/artifact/C8YACfpYUjcF9keSqejW4K
 
 > Phase note: no engine or play code changes, and no contracts edit in step 1. The host change is in what its
-> views carry (team colors and marks, ADR-099 D3) and when the season is laid out (from day one).
+> views carry (team colors and marks, ADR-099 D3), when the season is laid out (from day one) and when the
+> playoff field is set (the morning after the last week).
 
 ## Provenance of factual claims
 
@@ -19,8 +20,9 @@
 | The owner asked for places with moving pictures (2026-12-18 03:13Z) and for graphics "to the standards of today's leading games" (2026-12-24 20:24Z) | the project's chat and this thread | COMPUTED (read) |
 | The repository is public | `gh api repos/remie1/football-franchise`: `"private": false` | COMPUTED |
 | The Office's pictures are 26 files, 48,798,932 bytes; all six places are 310 files, 234.5 million bytes | the files' sizes; the walk-through's publish on 2026-12-25 | COMPUTED |
-| The game's renderer shows the same room as the walk-through's | four moments compared at 1100 x 619: mean difference 0.24 to 0.42 of 255, all of it where the whiteboard is now blank | COMPUTED |
+| The game's renderer shows the same room as the walk-through's | four moments compared at 1100 x 619: mean difference 0.24 to 0.42 of 255, all of it on the whiteboard and the television, which were still empty in the new one | COMPUTED |
 | Real NFL division winners always reach the playoffs, and the best one of each conference has the first round off | the NFL's playoff format since 2020; `franchise/src/playoffs/bracket.ts` seeds the same way | COMPUTED (read) |
+| After the last week, a division winner without a game is one of the two top seeds, and every other team without one is out | `host/test/host.test.ts`, all 32 teams of one league | COMPUTED |
 | The championship is on neutral ground | `franchise/src/playoffs/bracket.ts`, `neutralSite` | COMPUTED (read) |
 | How long a room may take to open, the camera's speeds, the sizes of the films | picked by eye | CHOSEN, provenance NONE |
 
@@ -86,10 +88,12 @@ Office too, with every job marked as still the staff's.
 
 ## 4. Contracts edits
 
-None in step 1. One gap found: the host cannot yet tell a team that has the first round of the playoffs off
-from one that is out, since neither has a next game. The Office works it out from the standings (`isOut`): a
-division winner with no game after the last week is not out. A field for it goes into the petition for the
-League's views (step 2).
+None in step 1. The host used to stop on the last Sunday of the regular season, before the playoff field was
+set, so no team had a next game then and the desk could not say who was in. It now plays that week on to the
+next morning, when `runSeason` sets the field: a team that is in has its game. A team without one is out, or
+has the first round off, and the Office tells the two apart from the standings (`firstRoundOff`): a division
+winner without a game is a top seed. A field that says so outright goes into the petition for the League's
+views (step 2).
 
 ## 5. Build steps
 
@@ -114,10 +118,12 @@ None that change a number: this ADR changes no simulation.
 ## Inertness proof
 
 The host plays the same games: its tests hold the same seed to the same season, played in one go or week by
-week, as before. The season is now laid out before the first game instead of with it.
+week, as before. The season is now laid out before the first game instead of with it, and the playoff field
+is set with the last regular week instead of with the first playoff week.
 
 ## Build record
 
 - **Host** (`packages/host`): every team in a view carries its colors and its mark (ADR-099 D3). A new
   franchise has its schedule, squad and depth chart from day one: the season is laid out by playing up to a
-  stop before the first game. Tests: `host/test/host.test.ts`.
+  stop before the first game. The last regular week runs on to the playoffs' first day, when the field is set
+  (`nextStop`). Tests: `host/test/host.test.ts`.

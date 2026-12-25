@@ -54,16 +54,17 @@ const CREATED_BY = "game host";
 /** Traits are a Set; JSON gets them as a list (as the season command writes them). */
 const listTraits = (_k: string, v: unknown): unknown => (v instanceof Set ? [...v] : v);
 
-/** The day the next ADVANCE plays to: the end of the next week, regular season then playoffs. */
+/**
+ * The day the next ADVANCE plays to: the end of the next week, regular season then playoffs. The last week
+ * of the regular season runs on to the next morning, when the playoff field is set (`runSeason` draws it on
+ * the playoffs' first day), so the desk knows who is in and who plays whom, as the whole league does then.
+ */
 export function nextStop(at: CalendarStamp, weeksPerSeason: number): CalendarStamp {
-  if (at.phase === "REGULAR_SEASON") {
-    return at.week < weeksPerSeason
-      ? { season: at.season, phase: "REGULAR_SEASON", week: at.week + 1, day: 7 }
-      : { season: at.season, phase: "PLAYOFFS", week: 1, day: 7 };
-  }
-  if (at.phase === "PLAYOFFS") return { season: at.season, phase: "PLAYOFFS", week: at.week + 1, day: 7 };
+  const { season } = at;
+  if (at.phase === "PLAYOFFS") return { season, phase: "PLAYOFFS", week: at.day < 7 ? at.week : at.week + 1, day: 7 };
   // Before the season (a new franchise): week 1.
-  return { season: at.season, phase: "REGULAR_SEASON", week: 1, day: 7 };
+  const week = at.phase === "REGULAR_SEASON" ? at.week + 1 : 1;
+  return week < weeksPerSeason ? { season, phase: "REGULAR_SEASON", week, day: 7 } : { season, phase: "PLAYOFFS", week: 1, day: 1 };
 }
 
 export interface Host {
