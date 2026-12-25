@@ -661,18 +661,24 @@ with the user carries over a save.
      raw board to 42.5 on the media board (real 32.1, range 24-41), and to 45.5 with the need lift at every
      place (4 seeds of 2 drafts); 0.5 makes 32.0 there.
    On 4 seeds of 10 seasons with step 7's rules (before = main a9f11234, the media board): picks-only
-   trades on draft day 42.5 a draft before, 31.5 after (real 32.1, range 24-41): round 1 8.3 and 7.0 (5.3),
-   rounds 2-3 15.6 and 12.5 (12.8), rounds 4-7 18.6 and 12.0 (14.0), with a later draft's pick 7.4 and 4.8
-   (7.6); trades a season 101.0 and 91.5 (real 85.3); first-round picks traded before the draft 12.8 and
-   11.4 (10.7); round 1's positions about the same (quarterbacks 3.75 and 3.92 a draft, edge rushers 4.33
-   and 3.92, defensive backs 5.80 and 6.25). 14 of the grade's 15 counts in the real range before and
-   after: draft day was the one out before; after, one man for picks alone sits just over the top (35.6
-   before, 36.5 after, range 13-36; 33.2 on the raw board in the second pick's runs), a move inside the
-   runs' noise (a standard error of about one a season). The league's health the same (two summers under
-   53 men each, the lowest 51 and 50; dead money 10.3% and 10.1% of the coming cap; seasons over the
-   coming cap 17.2% and 16.2%). Still off: next year's pick in draft-day trades (4.8 a
-   draft, real 7.6; `today` was tuned on the raw board), rounds 4-7 a little short (12.0, real 14.0) and
-   round 1 a little busy (7.0, real 5.3), and one man for picks alone (above).
+   trades on draft day 42.5 a draft before, 31.5 after (real 32.1, range 24-41): round 1 8.3 and 7.0
+   (5.3), rounds 2-3 15.6 and 12.5 (12.8), rounds 4-7 18.6 and 12.0 (14.0), with a later draft's pick 7.4
+   and 4.8 (7.6); trades a season 101.0 and 91.5 (real 85.3); first-round picks traded before the draft
+   12.8 and 11.4 (10.7); round 1's positions about the same (quarterbacks 3.75 and 3.92 a draft, edge
+   rushers 4.33 and 3.92, defensive backs 5.80 and 6.25). 14 of the grade's 15 counts in the real range
+   before and after: draft day was the one out before; after, one man for picks alone sits just over the
+   top (35.6 before, 36.5 after, range 13-36; 33.2 on the raw board in the second pick's runs), a move
+   inside the runs' noise (a standard error of about one a season). The league's health the same (two
+   summers under 53 men each, the lowest 51 and 50; dead money 10.3% and 10.1% of the coming cap; seasons
+   over the coming cap 17.2% and 16.2%). Four more seeds played after give the same: draft day 30.0 a
+   draft, one man for picks alone 36.4. The styles (§3.3, each seed played as drawn and flipped): on the
+   first 4 seeds analytic GMs won 0.21 more games a season than traditional ones after (standard error
+   0.06; before -0.09, 0.08), though the day's deals move no value between them (under 0.0006 of pick 1 a
+   team-season) and the gap does not grow with how far a GM leans; the 4 more seeds gave +0.05 (0.14), and
+   all 8 are balanced on every measure (wins +0.13, 0.08; playoff places +0.02, 0.02; trade value got less
+   given -0.009, 0.006), so the first 4 read as the runs' noise. Still off: next year's pick in draft-day
+   trades (4.8 a draft, real 7.6; `today` was tuned on the raw board), rounds 4-7 a little short (12.0,
+   real 14.0) and round 1 a little busy (7.0, real 5.3), and one man for picks alone (above).
 8. News, rumors, fan demands (`narrative`).
 
 ## 11. Contracts edits (approved 2026-11-07 15:28Z, made)
