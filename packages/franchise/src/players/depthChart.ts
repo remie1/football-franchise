@@ -76,6 +76,18 @@ export interface DepthWeekInput {
    * the regular season only. Absent: nobody's leanings move.
    */
   readonly hopes?: ReadonlyMap<string, WeekHope>;
+  /**
+   * ADR-105 §4: the men kept off the chart this week by a camp stance (`offChartForStances`), read as a man
+   * who is out is: not fit, so his backup takes the snaps (an incumbent's place waits for him as an injured
+   * starter's does), and no practice grade. Absent: nobody.
+   */
+  readonly out?: ReadonlySet<string>;
+  /**
+   * ADR-105 §5: the men a head coach promised playing time after a trade request's talk (`promisedPlayingTime`),
+   * with the points his promise adds to his view of each (`look().view`), so a promised man wins a close spot.
+   * Absent: nobody.
+   */
+  readonly promised?: ReadonlyMap<string, number>;
 }
 
 /** ADR-094 §9: what a head coach's read of his hopes does to his lineup this week. */
@@ -226,9 +238,9 @@ export const MORALE = {
 const POSITIONS = Object.keys(STARTERS) as Position[];
 const OFFENSE: ReadonlySet<Position> = new Set(["QB", "RB", "FB", "WR", "TE", "LT", "LG", "C", "RG", "RT"]);
 const SPECIAL: ReadonlySet<Position> = new Set(["K", "P", "LS"]);
-type Side = "offense" | "defense" | "special";
-const sideOf = (p: Position): Side => (OFFENSE.has(p) ? "offense" : SPECIAL.has(p) ? "special" : "defense");
-const SIDE_SEAT: Readonly<Record<Side, "OC" | "DC" | "STC">> = { offense: "OC", defense: "DC", special: "STC" };
+export type Side = "offense" | "defense" | "special";
+export const sideOf = (p: Position): Side => (OFFENSE.has(p) ? "offense" : SPECIAL.has(p) ? "special" : "defense");
+export const SIDE_SEAT: Readonly<Record<Side, "OC" | "DC" | "STC">> = { offense: "OC", defense: "DC", special: "STC" };
 
 /** Weeks a team in its year practises (§3's table); in the playoffs, only the teams that played that week (see `weekGrades`). */
 const PRACTICE_PHASES: ReadonlySet<CalendarPhase> = new Set(["OFF_ROOKIES_OTAS", "TRAINING_CAMP", "PRESEASON", "REGULAR_SEASON", "PLAYOFFS"]);
@@ -335,7 +347,7 @@ function weekGrades(
       if (!p || p.bio.draft === "PROSPECT") continue;
       const line = lines.get(id);
       const game = line && line.snaps > 0 ? gameGrade(line, p.bio.position) : undefined;
-      const practice = practises && p.condition.injury === undefined ? practiceGrade(p, seed, at) : undefined;
+      const practice = practises && p.condition.injury === undefined && input.out?.has(id) !== true ? practiceGrade(p, seed, at) : undefined;
       if (game === undefined && practice === undefined) continue;
       if (game !== undefined) gameThisWeek.set(id, game);
       const was = grades[id] ?? { game: [], practice: [] };
@@ -380,6 +392,27 @@ interface TeamWeek {
   shake?: { position: Position; starter: string } | undefined;
 }
 
+/**
+ * How one man looks (ADR-087 §3.1): his position overall plus the coordinator's blur, blended with how
+ * he has looked lately (practice grades, the blurred ratings counting as `FORM.priorWeeks` weeks of
+ * them, shifted by game grades). `read` is the coordinators' weight on recent looks (`FORM.readWeight`);
+ * `view` the head coach's (`coachWeight`) plus the veteran bonus. Shared with the snap plan, so both read alike.
+ */
+export function lookOf(
+  p: PlayerState, blurPoints: number, g: { readonly game: readonly number[]; readonly practice: readonly number[] } | undefined,
+  coachWeight: number, veteranPoints: number,
+): { read: number; view: number } {
+  const rating = positionOverall(p.bio.position, p.attributes.values) + blurPoints;
+  const seenPractice = g ? g.practice : [];
+  const practice = (seenPractice.reduce((sum, x) => sum + x, 0) + FORM.priorWeeks * rating) / (seenPractice.length + FORM.priorWeeks);
+  const game = g && g.game.length > 0 ? FORM.gamePoints * (mean(g.game) - GRADES.even) / (GRADES.max - GRADES.even) : 0;
+  const looks = practice + game;
+  return {
+    read: (1 - FORM.readWeight) * rating + FORM.readWeight * looks,
+    view: (1 - coachWeight) * rating + coachWeight * looks + (isVeteran(p) ? veteranPoints : 0),
+  };
+}
+
 function makeTeamWeek(
   input: DepthWeekInput, team: Team, seats: ReadonlyMap<string, StaffState>,
   shared: Omit<TeamWeek, "input" | "team" | "lineup" | "formCoach" | "quickHook" | "deciding" | "recorded" | "byPosition" | "look" | "youthLook" | "shake">,
@@ -407,16 +440,10 @@ function makeTeamWeek(
     const known = seen.get(id);
     if (known) return known;
     const p = shared.players.get(id)!;
-    const rating = positionOverall(p.bio.position, p.attributes.values) + blur(p);
-    const g = shared.grades[id];
-    const seenPractice = g ? g.practice : [];
-    const practice = (seenPractice.reduce((sum, x) => sum + x, 0) + FORM.priorWeeks * rating) / (seenPractice.length + FORM.priorWeeks);
-    const game = g && g.game.length > 0 ? FORM.gamePoints * (mean(g.game) - GRADES.even) / (GRADES.max - GRADES.even) : 0;
-    const looks = practice + game;
-    const v = {
-      read: (1 - FORM.readWeight) * rating + FORM.readWeight * looks,
-      view: (1 - coachWeight) * rating + coachWeight * looks + (isVeteran(p) ? veteranPoints : 0),
-    };
+    const base = lookOf(p, blur(p), shared.grades[id], coachWeight, veteranPoints);
+    // ADR-105 §5: a head coach's promise of playing time moves his own view of the man, not his coordinators' read.
+    const promise = input.promised?.get(id);
+    const v = promise === undefined ? base : { read: base.read, view: base.view + promise };
     seen.set(id, v);
     return v;
   };
@@ -469,6 +496,11 @@ function change(t: TeamWeek, position: Position, situation: DepthChartSituation,
   if (up !== undefined) moveMorale(t, up, MORALE.lift, situation);
 }
 
+/** Can he play this week: not out hurt, and not kept off the chart by a camp stance (ADR-105 §4, `DepthWeekInput.out`). */
+function fitThisWeek(t: TeamWeek, id: string): boolean {
+  return isAvailable(t.players.get(id)!) && t.input.out?.has(id) !== true;
+}
+
 /** One position's week: who starts, the order below, and every labelled change. Returns the new chart. */
 function positionWeek(t: TeamWeek, position: Position): PlayerId[] {
   const { team, input } = t;
@@ -476,7 +508,7 @@ function positionWeek(t: TeamWeek, position: Position): PlayerId[] {
   const n = STARTERS[position];
   const here = t.byPosition.get(position) ?? [];
   const onRoster = new Set(here);
-  const available = here.filter((id) => isAvailable(t.players.get(id)!));
+  const available = here.filter((id) => fitThisWeek(t, id));
   const isFit = new Set(available);
   const byRead = (ids: readonly string[]) => [...ids].sort((a, b) => t.look(b).read - t.look(a).read || byId(a, b));
   const chartOf = (slots: readonly (string | undefined)[]) => {
@@ -678,7 +710,7 @@ function shakeTarget(t: TeamWeek): TeamWeek["shake"] {
   for (const position of POSITIONS) {
     const n = STARTERS[position];
     if (n === 0) continue;
-    const here = (t.byPosition.get(position) ?? []).filter((id) => isAvailable(t.players.get(id)!));
+    const here = (t.byPosition.get(position) ?? []).filter((id) => fitThisWeek(t, id));
     const chart = (t.team.depthChart[position] ?? []).map(String).filter((id) => here.includes(id));
     const starters = chart.slice(0, n);
     const rest = here.filter((id) => !starters.includes(id));
@@ -695,7 +727,7 @@ function shakeTarget(t: TeamWeek): TeamWeek["shake"] {
 }
 
 /** The sitting coordinators and head coaches, by `team/seat`. */
-function seatMap(staff: readonly StaffState[] | undefined): Map<string, StaffState> {
+export function seatMap(staff: readonly StaffState[] | undefined): Map<string, StaffState> {
   const seats = new Map<string, StaffState>();
   for (const s of staff ?? []) {
     const seat = seatOf(s);

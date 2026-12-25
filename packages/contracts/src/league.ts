@@ -172,6 +172,15 @@ export type TradeReason =
 /** ADR-095 §2: how far a talk has come. ENDED = either side walked away, or the window closed. */
 export type TradeTalkStage = "CALL" | "ASKING_PRICE" | "OFFER" | "AGREED" | "PHYSICAL" | "DONE" | "ENDED";
 
+/**
+ * ADR-095 X6: how a talk ended with no trade. NO_DEAL: the sides never met (or the league would not
+ * allow the deal any more: a piece moved elsewhere, a cap or lineup would break). LOWBALL: the offer was
+ * so far short that the other GM hung up. EXPIRED: an offer stood its days unanswered. WINDOW_CLOSED:
+ * the trade window closed on it. VETOED: the coach overruled his GM's agreed deal (the coach's seat
+ * alone). VOIDED: called off after the physicals.
+ */
+export type TradeTalkEndReason = "NO_DEAL" | "LOWBALL" | "EXPIRED" | "WINDOW_CLOSED" | "VETOED" | "VOIDED";
+
 /** ADR-095 §2: one talk between two teams, from the first call to its end. */
 export interface TradeTalk {
   id: TradeId;
@@ -187,6 +196,12 @@ export interface TradeTalk {
   /** Offers and counters made so far. */
   rounds: number;
   lastAt: CalendarStamp;
+  /**
+   * ADR-095 X6: how the talk ended, once its stage is ENDED: who ended it (absent when neither side
+   * did, as when the window closes or an offer lapses), why, and when. The GMs remember the user's
+   * talks by it (a GM who was lowballed stops taking calls a while), so it rides in the save.
+   */
+  ended?: { by?: TeamId; reason: TradeTalkEndReason; at: CalendarStamp };
 }
 
 /** ADR-095 §6: what a physical found, as the examining team read it. */

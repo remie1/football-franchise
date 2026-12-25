@@ -58,6 +58,27 @@ describe("coaching changes (Q5 a)", () => {
     expect(roundup).toHaveLength(1);
     expect(roundup[0]!.headline).toMatch(/\b(2|two)\b/i); // two seats: A2's OC (gone), A3's DC (left and filled)
   });
+
+  it("words one staff's coordinator change as that team's, never \"1 jobs across 1 teams\"", () => {
+    const one = (moves: FranchiseEventEnvelope[]) => stories(writeNews({ ...input(sched), staff: SEATS }, moves))
+      .filter((s) => s.kind === "COORDINATOR_ROUNDUP");
+    for (const seed of ["c1", "c2", "c3", "c4"]) {
+      const single = stories(writeNews({ ...input(sched, seed), staff: SEATS }, [
+        at(w, { type: "STAFF_DEPARTED", payload: { staff: sid(`D-${String(T.A3)}`), team: T.A3!, reason: "FIRED" } }),
+      ])).filter((s) => s.kind === "COORDINATOR_ROUNDUP");
+      expect(single).toHaveLength(1);
+      expect(single[0]!.teams).toEqual([T.A3]);
+      expect(single[0]!.headline).toMatch(/Cedar Point|Comets/);
+      expect(single[0]!.headline).not.toMatch(/\b1\b|jobs|teams/);
+    }
+    const both = one([
+      at(w, { type: "STAFF_DEPARTED", payload: { staff: sid(`D-${String(T.A3)}`), team: T.A3!, reason: "FIRED" } }),
+      at(w, { type: "STAFF_DEPARTED", payload: { staff: sid(`O-${String(T.A3)}`), team: T.A3!, reason: "FIRED" } }),
+    ]);
+    expect(both).toHaveLength(1);
+    expect(both[0]!.teams).toEqual([T.A3]);
+    expect(both[0]!.headline).toMatch(/two coordinator/);
+  });
 });
 
 /** A year of quiet offseason weeks (one event each), with every view in `word`. */
@@ -201,7 +222,9 @@ describe("the GM and his head coach (ADR-094 step 5)", () => {
       const grew = stories(writeNews({ ...input(sched, `again-${i}`), staff: WITH_GMS }, [
         argued(w1, T.A2!, "BUY", "HOLD", "RIFT"), argued(w2, T.A2!, "BUY", "SELL", "RIFT"),
       ]));
-      wider += grew.filter((x) => x.kind === "COURSE_LEAK").length > 1 ? 1 : 0;
+      // ADR-100: two rifts in two weeks open the GM and coach's storyline, whose headline then
+      // carries the widened split in the leak's place (a team is in one story a week).
+      wider += grew.filter((x) => x.kind === "COURSE_LEAK" || x.kind === "FRONT_OFFICE_SPLIT").length > 1 ? 1 : 0;
     }
     expect(again).toBe(0);
     expect(wider).toBeGreaterThan(60); // both weeks leak about 0.6 x 0.6 of the time
@@ -289,7 +312,8 @@ describe("the end-of-season meeting in the news (ADR-081)", () => {
       { from: gm(team), of: { staff: sid(`O-${String(team)}`) }, word: "broken" as RelationshipWord },
       { from: sid(`D-${String(team)}`), of: { staff: gm(team) }, word: "broken" as RelationshipWord },
     ]);
-    const events = [...seasonEvents(sched, "gm-coord"), ...seasonEvents(sched, "gm-coord-2"), ...seasonEvents(sched, "gm-coord-3")];
+    // Four seasons of games, so enough leaks get into papers that ADR-100's storyline headlines now share.
+    const events = ["gm-coord", "gm-coord-2", "gm-coord-3", "gm-coord-4"].flatMap((s) => seasonEvents(sched, s));
     const leaks = stories(writeNews({ ...input(sched, "gm-coord"), staff: WITH_GMS, views }, events)).filter((s) => s.kind === "LEAK");
     expect(leaks.length).toBeGreaterThan(5);
     for (const s of leaks) {

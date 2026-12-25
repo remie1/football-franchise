@@ -746,6 +746,15 @@ describe("the grade on made-up seeds", () => {
       "with the measured age factor (§12.3.1-12.3.2) (ADR-087 §12), under `ability-B-spot`, as the rows' records name it.");
   });
 
+  it("names the money and market options the rows were played under on their own line, the AB9 set by its flag, and none at the defaults", () => {
+    const line = (money?: string) => renderGradeMarkdown(gradeCareerCheck(input(steady(), { meta: { ...meta, ...(money ? { money } : {}) } })))
+      .split("\n").find((l) => l.startsWith("**Money and market:**"));
+    expect(line()).toBeUndefined();
+    expect(line("money")).toBe("**Money and market:** the cap check's options `money` (the AB9 tuning's set, `--money-rules`) (ADR-085), as the rows' records name them.");
+    expect(line("money-trades")).toBe("**Money and market:** the cap check's options `money-trades` (the AB9 tuning's set, `--money-rules`) (ADR-085), as the rows' records name them.");
+    expect(line("camp-seatwide")).toBe("**Money and market:** the cap check's options `camp-seatwide` (ADR-085), as the rows' records name them.");
+  });
+
   it("lists the checks the reference's own SE leaves unresolvable, even with no sim value", () => {
     const g = gradeCareerCheck(input(steady()));
     const ids = g.unresolvable.map((u) => u.split(":")[0]);

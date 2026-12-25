@@ -10,8 +10,16 @@ import { clamp, normal } from "./world.js";
 
 /** ADR-081 G5's meeting skills. */
 export const MEETING_SKILLS: readonly string[] = ["performanceAnalysis", "forecasting", "capManagement", "marketSense", "nuance"];
-/** ADR-080's 19 coach skills, in registry order (the meeting's five left out). */
-export const COACH_SKILLS: readonly string[] = Object.keys(COACH_ATTRIBUTE_REGISTRY_V1).filter((id) => !MEETING_SKILLS.includes(id));
+/**
+ * ADR-102 P2's personality traits: every coach's edge and the president's three. `makeRatings` never draws
+ * them, so every coach keeps the sheet he had: the weekly personality step draws a coach's edge the first
+ * week it reads him (step 3, `personality/room.ts`), and the president's switch rolls the president's three
+ * (step 5, `president.ts`). Until then he reads 50 (`rating`) on them.
+ */
+export const PERSONALITY_SKILLS: readonly string[] = ["edge", "patience", "handsOn", "playersVoice"];
+/** ADR-080's 19 coach skills, in registry order (the meeting's five and the personality traits left out). */
+export const COACH_SKILLS: readonly string[] = Object.keys(COACH_ATTRIBUTE_REGISTRY_V1)
+  .filter((id) => !MEETING_SKILLS.includes(id) && !PERSONALITY_SKILLS.includes(id));
 
 export type CoachRatings = Partial<Record<string, number>>;
 

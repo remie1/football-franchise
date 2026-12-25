@@ -15,7 +15,8 @@
  * (`packages/<package>/src`, every file) except the few files of this check that the walk never
  * reaches (`CAREER_FINGERPRINT_LEAVES_OUT`: the grader, the command, the real-NFL side), the league
  * file's sha256, the engine rules (the walk plays `legacy`, the default; `runCapCheck` takes no
- * other), the caller version, and this check's own version. A change to any of them starts a fresh
+ * other), the caller version, the aging options' and the money options' names when they are not the
+ * default, and this check's own version. A change to any of them starts a fresh
  * cache; a change to the grader or the report does not, so finished rows can be graded again. The
  * arm and the seed are in each file's name, so one build's folder holds every arm. The grade can
  * also read an earlier build's folder by name (`career-check --grade --build <fingerprint>`).
@@ -49,7 +50,8 @@ import { threadId } from "node:worker_threads";
 import type { StaffState } from "@ff/contracts";
 import { DEFAULT_CALLER_VERSION, type CallerVersion } from "../caller/anticipate.js";
 import { agingFromRecord, agingLabel, assertRulesAct, sameAging, type AgingSwitches } from "./agingFlags.js";
-import type { CapCheckInput } from "./capCheck.js";
+import { assertInjuryRecordNamed, assertMoneyActs, moneyFromRecord, moneyLabel, sameMoney, type MoneySwitches } from "./moneyFlags.js";
+import { isPersonalityPart, type CapCheckInput, type PersonalityPart } from "./capCheck.js";
 import { CAREER_ROWS_VERSION, runCareerCheck, type CareerCheckOptions, type CareerCheckpoint, type CareerCheckRows, type CareerReaderState } from "./careerCheck.js";
 import type { DraftReaderState } from "./draftCheck.js";
 import type { SeasonPeople } from "./realSeason.js";
@@ -114,6 +116,20 @@ export function armInput(arm: CareerArm, aging: AgingSwitches = {}): Pick<CapChe
   }
 }
 
+/**
+ * A walk's players' personality as the many-season checks name it (ADR-102 §11, step 6): `all`, the switch
+ * (every part, as the season command's `--personality` plays it), or one part alone (`PERSONALITY_PARTS`).
+ */
+export type PersonalityArm = "all" | PersonalityPart;
+export const isPersonalityArm = (x: string): x is PersonalityArm => x === "all" || isPersonalityPart(x);
+
+/** What a personality arm adds to an arm's input (`armInput`): the switch on the players, or the part alone. Absent, nothing. */
+export function withPersonality<T extends Pick<CapCheckInput, "players">>(input: T, personality: PersonalityArm | undefined): T & Pick<CapCheckInput, "personalityPart"> {
+  if (personality === undefined) return input;
+  if (!isPersonalityArm(personality)) throw new Error(`no personality arm "${String(personality)}" (all, mood, draft, president)`);
+  return personality === "all" ? { ...input, players: { ...input.players, personality: true } } : { ...input, personalityPart: personality };
+}
+
 /** The seed sets (the D5b plan): four tuning seeds, twelve grade seeds. */
 export const CAREER_SEED_SETS: Readonly<Record<"tune" | "grade", readonly string[]>> = {
   tune: Array.from({ length: 4 }, (_, i) => `d5b-t${i + 1}`),
@@ -145,6 +161,12 @@ export interface CareerFingerprintInput {
    * are what they were before AB3.
    */
   readonly aging?: AgingSwitches;
+  /**
+   * The cap check's money and market options (`moneyFlags.ts`; settled). Joined to the fingerprint by
+   * their name (`moneyLabel`) only when not the default, as the aging options are, so a run with none
+   * keeps the fingerprint, and the cache folder, it had before they could be named.
+   */
+  readonly money?: MoneySwitches;
 }
 
 /**
@@ -178,8 +200,15 @@ export const CAREER_FINGERPRINT_LEAVES_OUT: readonly string[] = [
   "packages/calibration/src/playingTime/main.ts",
   "packages/calibration/src/playingTime/measure.ts",
   "packages/calibration/src/playingTime/real.ts",
+  "packages/calibration/src/playingTime/plan.ts",
   "packages/calibration/src/playingTime/report.ts",
   "packages/calibration/src/playingTime/sim.ts",
+  // The trade check's grade and command (ADR-095 step 7): its line reader (`trades/tradeLines.ts`) watches the walk and stays in.
+  "packages/calibration/src/trades/tradeCheckMain.ts",
+  "packages/calibration/src/trades/tradeGrade.ts",
+  // The personality check's grade and command (ADR-102 step 6): its line reader (`season/personalityLines.ts`) watches the walk and stays in.
+  "packages/calibration/src/season/personalityCheckMain.ts",
+  "packages/calibration/src/season/personalityGrade.ts",
 ];
 
 /** Every file under `dir`, repository-relative with "/", sorted. */
@@ -194,7 +223,8 @@ function filesUnder(dir: string): string[] {
  * The sha256 (first 16 hex digits) over every workspace package's source but the files left out
  * (`CAREER_FINGERPRINT_LEAVES_OUT`), each file framed as `path NUL length NUL bytes` in sorted
  * order, then the league file's sha256, the engine rules, the caller version, the aging options'
- * name when they are not the default (AB3), and `CAREER_CHECK_VERSION`, each framed the same way.
+ * name when they are not the default (AB3), the money options' name when they are not the default
+ * (`moneyLabel`), and `CAREER_CHECK_VERSION`, each framed the same way.
  */
 export function careerFingerprint(input: CareerFingerprintInput): { fingerprint: string; files: number } {
   const hash = createHash("sha256");
@@ -221,6 +251,8 @@ export function careerFingerprint(input: CareerFingerprintInput): { fingerprint:
   add("callerVersion", input.callerVersion);
   const aging = input.aging === undefined ? undefined : agingLabel(input.aging);
   if (aging !== undefined) add("aging", aging);
+  const money = input.money === undefined ? undefined : moneyLabel(input.money);
+  if (money !== undefined) add("money", money);
   add("version", String(CAREER_CHECK_VERSION));
   return { fingerprint: hash.digest("hex").slice(0, 16), files };
 }
@@ -363,6 +395,10 @@ export interface CareerSeedRecord {
   readonly callerVersion: string;
   /** The aging options the walk played under (AB3), only when not the default. */
   readonly aging?: AgingSwitches;
+  /** The money and market options the walk played under (`moneyFlags.ts`), only when not the default. */
+  readonly money?: MoneySwitches;
+  /** The players' personality the walk played (ADR-102 step 6), only when on. */
+  readonly personality?: PersonalityArm;
   /** Real seconds each season took (a resumed seed's seasons before the checkpoint are the run's that took it). */
   readonly seconds: number[];
   /** The rows (no timing in them: a resumed seed's rows are the unbroken walk's). */
@@ -378,6 +414,10 @@ interface CheckpointFile {
   readonly fingerprint: string;
   /** The aging options the walk played under (AB3), only when not the default; a resume plays under them. */
   readonly aging?: AgingSwitches;
+  /** The money and market options the walk played under, only when not the default; a resume plays under them. */
+  readonly money?: MoneySwitches;
+  /** The players' personality the walk played (ADR-102 step 6), only when on; a resume must name the same. */
+  readonly personality?: PersonalityArm;
   readonly seasonsDone: number;
   readonly seconds: number[];
   readonly reader: CareerReaderState;
@@ -410,10 +450,24 @@ export interface CareerSeedOptions {
    * (`CareerFingerprintInput.aging`). Absent, the defaults.
    */
   readonly aging?: AgingSwitches;
+  /**
+   * The cap check's money and market options (`moneyFlags.ts`; settled), which the fingerprint must cover
+   * (`CareerFingerprintInput.money`). Absent, the defaults. With the GMs' durability read from the
+   * record, `aging` must name the injury record (`withInjuryRecord`).
+   */
+  readonly money?: MoneySwitches;
   /** After each season played here, with its real seconds. */
   readonly onSeason?: (season: number, seconds: number) => void;
   /** After each season, another check's watcher (`CareerCheckOptions.watch`; ADR-081 M5). Watches only. */
   readonly watch?: CareerCheckOptions["watch"];
+  /** Every day, another check's day watcher (`CareerCheckOptions.watchDay`; ADR-102 step 6). Watches only. */
+  readonly watchDay?: CareerCheckOptions["watchDay"];
+  /**
+   * The players' personality (ADR-102 step 6, `withPersonality`), which the caller's cache folder must tell
+   * apart (the fingerprint does not cover it): recorded with the rows and the checkpoint, and a record or
+   * checkpoint of another is refused. Absent, none.
+   */
+  readonly personality?: PersonalityArm;
   /** Test hook: stop (throw `CareerCheckStopped`) once this many seasons are done and checkpointed. */
   readonly stopAfter?: number;
 }
@@ -436,22 +490,26 @@ export function writeWhole(path: string, text: string): void {
   }
 }
 
-function readCheckpoint(path: string, o: CareerSeedOptions): CareerCheckpoint & { seconds: number[]; aging: AgingSwitches } {
+function readCheckpoint(path: string, o: CareerSeedOptions): CareerCheckpoint & { seconds: number[]; aging: AgingSwitches; money: MoneySwitches } {
   const c = JSON.parse(readFileSync(path, "utf8")) as CheckpointFile;
   const refuse = (what: string): never => {
     throw new Error(`career check: the checkpoint ${path} is for another ${what}; remove it to start the seed again`);
   };
   // The plain fields first, so a checkpoint for another build is refused by name before its people are read.
   const mismatch = c.version !== CAREER_CHECK_VERSION ? "version" : c.seed !== o.seed ? "seed" : c.arm !== o.arm ? "arm"
-    : c.seasons !== o.seasons ? "seasons" : c.fingerprint !== o.fingerprint ? "fingerprint" : undefined;
+    : c.seasons !== o.seasons ? "seasons" : c.fingerprint !== o.fingerprint ? "fingerprint"
+    : c.personality !== o.personality ? "personality" : undefined;
   if (mismatch !== undefined) refuse(mismatch);
   // AB3: the aging options it recorded, then (its people read) the ones the players' memory says the steps ran with.
   const aging = agingFromRecord(c.aging as Readonly<Record<string, unknown>> | undefined);
   if (!sameAging(aging, o.aging ?? {})) refuse("set of aging options");
+  // The money and market options it recorded.
+  const money = moneyFromRecord(c.money as Readonly<Record<string, unknown>> | undefined);
+  if (!sameMoney(money, o.money ?? {})) refuse("set of money options");
   const people = decodePeople(c.people, c.sharedStaff);
   const ran = people.playerMemory?.switches;
   if (ran !== undefined && !sameAging(agingFromRecord(ran), aging)) refuse("set of aging options");
-  return { seasonsDone: c.seasonsDone, people, reader: c.reader, draft: c.draft, seconds: [...c.seconds], aging };
+  return { seasonsDone: c.seasonsDone, people, reader: c.reader, draft: c.draft, seconds: [...c.seconds], aging, money };
 }
 
 /**
@@ -490,12 +548,23 @@ export class CareerRecordVersionError extends Error {
  */
 export function runCareerSeed(o: CareerSeedOptions): { record: CareerSeedRecord; from: "cache" | "run" | "resumed" } {
   if (!Number.isInteger(o.seasons) || o.seasons < 1) throw new RangeError(`seasons must be a whole number, 1 or more, not ${o.seasons}`);
+  // Money options the arm would not play, and the GMs' record read without the record named, are refused
+  // before anything is read or played (the aging options are refused by the arm's input, `armInput`).
+  const injuries = o.arm !== "development";
+  assertMoneyActs(o.money ?? {}, { injuries }, `the ${o.arm} arm`);
+  assertInjuryRecordNamed(o.aging ?? {}, o.money ?? {}, { injuries });
   mkdirSync(o.cacheDir, { recursive: true });
   const paths = careerCachePaths(o.cacheDir, o.arm, o.seed, o.seasons);
   if (existsSync(paths.rows)) {
     const cached = checkRecordVersion(JSON.parse(readFileSync(paths.rows, "utf8")) as CareerSeedRecord, paths.rows);
     if (!sameAging(agingFromRecord(cached.aging as Readonly<Record<string, unknown>> | undefined), o.aging ?? {})) {
       throw new Error(`career check: ${paths.rows} was played under other aging options than these; its folder's fingerprint should have told them apart`);
+    }
+    if (!sameMoney(moneyFromRecord(cached.money as Readonly<Record<string, unknown>> | undefined), o.money ?? {})) {
+      throw new Error(`career check: ${paths.rows} was played under other money options than these; its folder's fingerprint should have told them apart`);
+    }
+    if (cached.personality !== o.personality) {
+      throw new Error(`career check: ${paths.rows} was played with another personality (${cached.personality ?? "none"}, not ${o.personality ?? "none"}); its folder should have told them apart`);
     }
     return { record: cached, from: "cache" };
   }
@@ -505,10 +574,15 @@ export function runCareerSeed(o: CareerSeedOptions): { record: CareerSeedRecord;
   // AB3: a resumed walk plays under the options its checkpoint recorded (checked against these above).
   const aging: AgingSwitches = resume?.aging ?? o.aging ?? {};
   const agingRecord = agingLabel(aging) === undefined ? {} : { aging };
+  // The money options likewise: a resumed walk plays under its checkpoint's (checked against these above).
+  const money: MoneySwitches = resume?.money ?? o.money ?? {};
+  const moneyRecord = moneyLabel(money) === undefined ? {} : { money };
+  const personalityRecord = o.personality === undefined ? {} : { personality: o.personality };
   const rows = runCareerCheck({
     seed: o.seed, file: o.file, seasons: o.seasons,
     ...(o.callerVersion === undefined ? {} : { callerVersion: o.callerVersion }),
-    ...armInput(o.arm, aging),
+    ...withPersonality(armInput(o.arm, aging), o.personality),
+    ...money,
     onYear: (y) => {
       seconds.push(y.seconds);
       o.onSeason?.(y.leagueYear - 1, y.seconds);
@@ -516,11 +590,12 @@ export function runCareerSeed(o: CareerSeedOptions): { record: CareerSeedRecord;
   }, {
     ...(resume === undefined ? {} : { resume }),
     ...(o.watch === undefined ? {} : { watch: o.watch }),
+    ...(o.watchDay === undefined ? {} : { watchDay: o.watchDay }),
     onCheckpoint: (cp) => {
       if (cp.seasonsDone < o.seasons) {
         const encoded = encodePeople(cp.people);
         const file: CheckpointFile = {
-          version: CAREER_CHECK_VERSION, seed: o.seed, arm: o.arm, seasons: o.seasons, fingerprint: o.fingerprint, ...agingRecord,
+          version: CAREER_CHECK_VERSION, seed: o.seed, arm: o.arm, seasons: o.seasons, fingerprint: o.fingerprint, ...agingRecord, ...moneyRecord, ...personalityRecord,
           seasonsDone: cp.seasonsDone, seconds: [...seconds], reader: cp.reader, draft: cp.draft, ...encoded,
         };
         const text = JSON.stringify(file);
@@ -535,7 +610,7 @@ export function runCareerSeed(o: CareerSeedOptions): { record: CareerSeedRecord;
   });
   const record: CareerSeedRecord = {
     version: CAREER_CHECK_VERSION, seed: o.seed, arm: o.arm, seasons: o.seasons, firstSeason: o.file.season,
-    fingerprint: o.fingerprint, league: o.league, engineRules: CAREER_ENGINE_RULES, callerVersion, ...agingRecord, seconds, rows,
+    fingerprint: o.fingerprint, league: o.league, engineRules: CAREER_ENGINE_RULES, callerVersion, ...agingRecord, ...moneyRecord, ...personalityRecord, seconds, rows,
   };
   writeWhole(paths.rows, JSON.stringify(record));
   rmSync(paths.checkpoint, { force: true });
@@ -579,6 +654,28 @@ export function gradedAging(records: readonly Pick<CareerSeedRecord, "aging" | "
   return asked ?? found?.aging ?? {};
 }
 
+/**
+ * The money and market options a grade reads, as `gradedAging` reads the aging options: every record's
+ * own (`CareerSeedRecord.money`), which must all be one set; `asked` (settled) is what the grade was
+ * asked for, and a record played under others is refused; with `asked` undefined (a `--build` grade
+ * with no money flags) the records' own are taken.
+ */
+export function gradedMoney(records: readonly Pick<CareerSeedRecord, "money" | "arm" | "seed">[], asked: MoneySwitches | undefined): MoneySwitches {
+  let found: { money: MoneySwitches; from: string } | undefined;
+  for (const r of records) {
+    const own = moneyFromRecord(r.money as Readonly<Record<string, unknown>> | undefined);
+    const from = `${r.arm}-${r.seed}`;
+    if (asked !== undefined && !sameMoney(own, asked)) {
+      throw new Error(`career-check: ${from} was played under money options ${moneyLabel(own) ?? "none (the default)"}, not the ${moneyLabel(asked) ?? "none (the default)"} asked for`);
+    }
+    if (found !== undefined && !sameMoney(own, found.money)) {
+      throw new Error(`career-check: the rows mix money options (${found.from} ${moneyLabel(found.money) ?? "none"}, ${from} ${moneyLabel(own) ?? "none"}); grade one set at a time`);
+    }
+    found ??= { money: own, from };
+  }
+  return asked ?? found?.money ?? {};
+}
+
 /** One build's folder in the cache: its finished rows by arm, and the versions its first finished record holds. */
 export interface CareerBuild {
   readonly fingerprint: string;
@@ -588,6 +685,8 @@ export interface CareerBuild {
    * undefined at the defaults or with no finished record; `"unknown"` for options this version does not know.
    */
   readonly aging?: string;
+  /** The money options' name (`moneyLabel`) the same record played under; undefined at the defaults, `"unknown"` for options this version does not know. */
+  readonly money?: string;
   /**
    * The check version and rows version of the folder's first finished record (by file name), null
    * with no finished record; a field the record lacks, or a record that does not parse, reads null.
@@ -615,21 +714,27 @@ export function listCareerBuilds(cacheRoot: string): CareerBuild[] {
     }
     let version: CareerBuild["version"] = null;
     let aging: string | undefined;
+    let money: string | undefined;
     if (first !== undefined) {
       const num = (x: unknown) => (typeof x === "number" ? x : null);
       try {
-        const r = JSON.parse(readFileSync(join(cacheRoot, fingerprint, first), "utf8")) as { version?: unknown; rows?: { version?: unknown }; aging?: unknown };
+        const r = JSON.parse(readFileSync(join(cacheRoot, fingerprint, first), "utf8")) as { version?: unknown; rows?: { version?: unknown }; aging?: unknown; money?: unknown };
         version = { check: num(r?.version), rows: num(r?.rows?.version) };
         try {
           aging = agingLabel(agingFromRecord(r?.aging as Readonly<Record<string, unknown>> | undefined));
         } catch {
           aging = "unknown";
         }
+        try {
+          money = moneyLabel(moneyFromRecord(r?.money as Readonly<Record<string, unknown>> | undefined));
+        } catch {
+          money = "unknown";
+        }
       } catch {
         version = { check: null, rows: null };
       }
     }
     const gradable = version !== null && version.check === CAREER_CHECK_VERSION && version.rows === CAREER_ROWS_VERSION;
-    return { fingerprint, rows, ...(aging === undefined ? {} : { aging }), version, gradable };
+    return { fingerprint, rows, ...(aging === undefined ? {} : { aging }), ...(money === undefined ? {} : { money }), version, gradable };
   });
 }

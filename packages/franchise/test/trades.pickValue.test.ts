@@ -100,7 +100,7 @@ describe("a GM's value of a pick", () => {
     expect(gmPickValue({ at: 10, yearsAhead: 0, curve: "EVEN_HANDED", direction: "CONTEND" })).toBeCloseTo(base * 0.9, 9);
     expect(gmPickValue({ at: 10, yearsAhead: 1, curve: "EVEN_HANDED" })).toBeCloseTo(base * FUTURE_DISCOUNT, 9);
     expect(gmPickValue({ at: 10, yearsAhead: 1, curve: "EVEN_HANDED", dial: 0.5 })).toBeGreaterThan(gmPickValue({ at: 10, yearsAhead: 1, curve: "EVEN_HANDED" }));
-    expect(gmPickValue({ at: 10, yearsAhead: 0, curve: "EVEN_HANDED", classStrength: 0.061 })).toBeCloseTo(base * (1 + 0.126), 9);
+    expect(gmPickValue({ at: 10, yearsAhead: 0, curve: "EVEN_HANDED", classStrength: 0.061 })).toBeCloseTo(base * 1.061, 9);
     expect(gmPickValue({ at: 50, yearsAhead: 0, curve: "EVEN_HANDED", classStrength: 0.061 })).toBeCloseTo(objectiveValue(50) * 1.061, 9);
   });
 
@@ -120,10 +120,17 @@ describe("a GM's value of a pick", () => {
     expect(landingSpread(3, 0, 2)[0]!.slot).toBe(33);
   });
 
-  it("class letters follow the counted spread", () => {
-    expect(classGrade(0.12)).toBe("A");
-    expect(classGrade(0)).toBe("C");
-    expect(classGrade(-0.12)).toBe("F");
-    expect(classMultiplier(0.1, 1)).toBeGreaterThan(classMultiplier(0.1, 40));
+  it("class letters are read in our own league's class-to-class spread", () => {
+    expect(classGrade(0.12, 0.061)).toBe("A");
+    expect(classGrade(0, 0.061)).toBe("C");
+    expect(classGrade(-0.12, 0.061)).toBe("F");
+    // In our own league's spread: the same class grades higher where classes vary less.
+    expect(classGrade(0.04, 0.061)).toBe("B");
+    expect(classGrade(0.04, 0.025)).toBe("A");
+    expect(classGrade(0.04, 0)).toBe("C");
+    // One number moves every pick alike (the real first round's wider spread is mostly career luck).
+    expect(classMultiplier(0.1, 1)).toBeCloseTo(classMultiplier(0.1, 40), 12);
+    expect(classMultiplier({ whole: 0.02, firstRound: 0.05 }, 1)).toBeCloseTo(1.05, 12);
+    expect(classMultiplier({ whole: 0.02, firstRound: 0.05 }, 40)).toBeCloseTo(1.02, 12);
   });
 });

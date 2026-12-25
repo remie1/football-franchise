@@ -109,7 +109,7 @@ import { capForecast, type SeasonRun } from "@ff/franchise";
 import { PersonnelUnavailableError } from "@ff/playbook";
 import { MIN_PAIRS_PER_AGE } from "../careers/usage.js";
 import { lastTeams, limboPlayers, runCapCheck, VETERAN_DEAL_KINDS, type CapCheckDayGames, type CapCheckInput, type CapCheckRun } from "./capCheck.js";
-import { draftReader, STARTING, type DraftCheckResult, type DraftReaderState } from "./draftCheck.js";
+import { draftReader, isWeekEight, outFourWeeksBand, STARTING, type DraftCheckResult, type DraftReaderState } from "./draftCheck.js";
 import {
   abilityPicture, addGameWeeks, chartSpots, concussionLengths, contactOf, durabilityByConcussions, injuryExposure, injuryReads, pastInjurySeed, readPicks,
   rookieCutOf, rookieWeekOne, sortNumericKeys, SPOT_ORDER, type AbilityPicture, type ConcussionTally, type ExposureCells, type P8Seed, type PendingPick,
@@ -161,9 +161,9 @@ export const RATING_GROUP_COPY: Readonly<Record<string, readonly string[]>> = {
     "awareness", "reaction", "decisionMaking", "pocketPatience", "poise",
     "playRecognition", "instincts", "vision", "patience", "footballIQ", "gapDiscipline", "pocketFeel",
   ],
-  FIXED: ["volatility", "discipline"],
+  FIXED: ["volatility", "discipline", "footballIdentity", "bodyControl", "leadership"],
 };
-export const RATING_GROUP_DIGEST = "4493d46e918918f5389de33f1379e5bef450b8a4f2259a2168cb7fd1a7f5ba51";
+export const RATING_GROUP_DIGEST = "fed0d2d652d1ca7694366fe005e2fcc9a1e338eb5cb2376b32a1d41e653c3d5f";
 /** The groups whose ratings move (FIXED never does): the 95+ and 99 counts read these ratings only. */
 export const MOVING_RATING_GROUPS: readonly string[] = ["BODY", "BODY_PRACTICE", "OWN_CURVE", "SKILL", "SMARTS"];
 
@@ -442,16 +442,9 @@ export function rosterPicture(
 
 // --- the 53 counted like the NFL -----------------------------------------------------------------
 
-/**
- * Out 4+ weeks, as a man on the NFL's injured reserve is (he misses at least four games; the real
- * week-8 count drops the reserve lists): an unhealed injury whose band is LONG (4-8 weeks) or MAJOR
- * (9+). CHOSEN reading: the band is set once, at the draw, from the injury's whole length, so a man
- * stays off this count until he heals, as a man on reserve stays there until activated.
- */
-export function outFourWeeksBand(p: Pick<PlayerState, "condition">): boolean {
-  const band = p.condition.injury?.band;
-  return band === "LONG" || band === "MAJOR";
-}
+// Out 4+ weeks, as a man on the NFL's injured reserve is (`outFourWeeksBand`): kept with the draft check's
+// week-8 count (ADR-086 §17), which reads the 53s the same way, and re-exported here.
+export { outFourWeeksBand };
 
 /** The variant (reported beside it): four or more weeks still to go, so a man 6 weeks into a 9-week injury is back on the 53. */
 export function outFourWeeksLeft(p: Pick<PlayerState, "condition">): boolean {
@@ -542,7 +535,7 @@ export function unsignedWaits(
 // --- signings, limbo -----------------------------------------------------------------------------
 
 /**
- * The season's one-year minimum deals (`CONTRACT_SIGNED` of kind MINIMUM), by the step that signed
+ * The season's minimum deals (`CONTRACT_SIGNED` of kind MINIMUM), by the step that signed
  * them: the players' week step's (`EMERGENCY_STEP`) are emergency signings; any other step's are the
  * league year's bargain deals; those no step emitted are the year turn's reserve/future deals for
  * last year's practice squads. `byStep` counts every signing of any kind by step (`turn` for the
@@ -697,7 +690,7 @@ export function apyOfDeal(c: Pick<PlayerContract, "years">): number {
  * One deal of `EXPIRY_MIN_CAP_SHARE` or more that ran out, and what followed in the two league years
  * after (short keys: there is one a deal). `y` the season it ran out in (its last real season; it
  * ends when the next league year opens, in that season's offseason); `a` his age in `y` (null if
- * not known; OverTheCap's age convention is not known, so the grader reads `a` and `a` + 1); `s` its
+ * not known; OverTheCap's recount of 2026-12-25 reads age on September 1 of `y`, and the grader reads `a` and `a` + 1); `s` its
  * APY over the cap of the league year it was signed in (`leagueYearOf`, `capForecast`); `k` its kind
  * (`NONE` for none); `w1`, `w2` signed again within one league year, within two; `o` 1 when the next
  * deal was with the same team, 0 another, null not signed; `r` 1 when he retired before signing; `e`
@@ -2396,6 +2389,11 @@ export interface CareerCheckOptions {
    * watcher (ADR-081 M5, the meeting check). Watches only; the rows are the same with or without it.
    */
   readonly watch?: CapCheckInput["onRun"];
+  /**
+   * Every day, after the walk's own day readers: another check's day watcher (ADR-102 step 6, the
+   * personality check). Watches only; the rows are the same with or without it.
+   */
+  readonly watchDay?: CapCheckInput["onDay"];
 }
 
 /**
@@ -2423,7 +2421,7 @@ export function runCareerCheck(input: Omit<CapCheckInput, "onRun" | "onDay" | "o
     ...(injuryRisk === undefined ? {} : { injuryRisk }),
   });
   const draft = draftReader();
-  const { resume, onCheckpoint, watch } = options;
+  const { resume, onCheckpoint, watch, watchDay } = options;
   if (resume !== undefined) {
     reader.restore(resume.reader);
     draft.restore(resume.draft);
@@ -2431,7 +2429,12 @@ export function runCareerCheck(input: Omit<CapCheckInput, "onRun" | "onDay" | "o
   runCapCheck({
     ...input,
     ...(resume === undefined ? {} : { resume: { seasonsDone: resume.seasonsDone, people: resume.people } }),
-    onDay: reader.onDay,
+    onDay: (season, day, people, games) => {
+      reader.onDay(season, day, people, games);
+      // ADR-086 §17: the draft check's week-8 starter count, read from the same walk.
+      if (isWeekEight(day)) draft.onWeek8(people);
+      watchDay?.(season, day, people, games);
+    },
     onRun: (season, events, people, more) => {
       draft.onRun(season, events, people);
       reader.onRun(season, events, people, more);

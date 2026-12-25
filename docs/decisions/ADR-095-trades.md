@@ -217,7 +217,8 @@ objective curves and the team's course.
   every pick in its draft. Real spread, COUNTED from nflverse `draft_picks.csv` 2000-2016 (career
   `w_av` summed by class): whole classes sd 6.1% of the mean (best 2006, 26% above the worst, 2009);
   first rounds sd 12.6% (2001's 63% above 2013's). So A about +12%, F about -12%, first-round picks
-  about twice that (letter cutoffs CHOSEN). Regraded after each season; prospects get a year of
+  about twice that (letter cutoffs CHOSEN). Corrected 2026-12-18: most of this spread is career luck,
+  so grades and pick values read our own league's class spread (§5, "Class spread, corrected"). Regraded after each season; prospects get a year of
   college growth between grades, sized so a grade usually holds or moves one step (CHOSEN). Needs
   classes made two years early (today `makeClass` runs at OFF_DRAFT w1, `draft/steps.ts`): asked of
   the draft thread, keeping every existing draw unchanged (new forks). Position grades act only
@@ -293,7 +294,7 @@ check's `--trades`):
   other side's price comes out in the talk.
 - Both sides weigh him in net surplus (§3.1) through their own GM's eyes, stance, biases and style; the
   holder adds a year's markdown on the bonus money a trade pulls forward. Picks are weighed on each
-  GM's own chart (§4), landing by last season's standings until 5c's landing reads.
+  GM's own chart (§4), landing by each GM's read of record and strength (5c).
 - The talk: the caller's offer, a counter, the caller's counter (`ROUNDS`). A payer offers 70%, 90%, then
   all of his limit; a receiver asks 130%, 110%, then exactly its need (CHOSEN). One or two picks a side.
   A man worth less than his pay to his own team goes with picks attached (a salary dump).
@@ -306,8 +307,8 @@ check's `--trades`):
   15% off his value (CHOSEN): a lower price if one still covers the holder, else void. A fail voids. A
   clean exam is used as cover to walk away 1% of the time (CHOSEN).
 - Not yet: player-for-player deals, talks kept between days (X4's `world.trades`), hot-seat pressure,
-  the risk and faith inputs and `styleRead` (all at their middles), draft-day trading and the ransom
-  (5b), class grades and landing reads (5c).
+  the risk and faith inputs and `styleRead` (all at their middles). (Draft-day trading and the ransom
+  came in 5b, class grades and landing reads in 5c.)
 - First count (stand-in league, cap check, two seeds x three seasons): 50 to 67 trades a year, mean
   about 57, against about 52 real; 0 to 4 voided after the physical. A cap-strapped team now and then
   ends a spring thinner than without trades (the lowest roster 45 and 52 against 75 and 75, in two of
@@ -319,7 +320,7 @@ check's `--trades`):
 - The draft buzz (X5, `DRAFT_BUZZ`): when the class is announced and on the eve of the draft, the 48
   prospects the media's consensus board ranks highest, each with a projected range (his place, plus or
   minus two and a quarter of his place), and each team's positions with a need of 0.5 or more
-  (`needAt`). All CHOSEN. More moments come with classes made two years early (5c).
+  (`needAt`). All CHOSEN. With classes made two years early, told at each regrade moment too (5c).
 - Trading up: when a pick comes on the clock, each team with a pick in the next eight weighs the man it
   wants now. Its survival read: the chance he is gone before its turn, from his place on the consensus
   board against the picks to go (about even when they match; spread two places). At a 25% chance or
@@ -334,6 +335,50 @@ check's `--trades`):
 - First count (stand-in league, three seasons): 13 to 22 draft-day trades a year, against about 32
   picks-only trades in real draft weeks; most in the first two rounds; no quarterback ransom came up.
   Real teams also trade down to gather picks and trade on day three more than ours: for step 7.
+
+**Built (step 5c, 2026-12-18), with the market's switch and the draft's `classesAhead`**
+(`trades/reads.ts`; the cap check's `--classes-ahead`):
+
+- Class grades (§4b). A class's true strength is its men's value by their true grades (the draft
+  board's own measure, value over a replacement man), its best 224 for the whole class and its best 32
+  for the first round, over the league's average class. The average is our own generator's: 24 sample
+  classes made by the walk's own class maker, never put in the league (about half a second, once a
+  walk). A first-round pick moves by the first round's strength, a later one by the whole class's.
+- The public grade is the truth seen through a fog that clears. At each regrade moment (college
+  kickoff = week 1, mid college season = week 9, the end of the college regular season = week 14, the
+  underclass entry deadline = the playoffs' second week, the season's end, the combine = the new league
+  year) the error shrinks, from the class's own spread at its making to a quarter of it at the combine,
+  keeping 0.8 of the last error so a grade moves a step at a time. Every GM reads the same grade: it is
+  the objective part. All sizes CHOSEN. Our classes do not grow in college, so what moves a grade is the
+  league learning the class, not the men changing. Position grades still act only through each GM's
+  needs on draft day.
+- The draft buzz (X5) is now told at each regrade moment too, for the coming draft, once its class is
+  made: the season-long story the quarterback ransom reads.
+- Landing reads (§4b). Each GM guesses where each team's picks land in a round: its record so far plus
+  the games left at its strength (the meeting's truth measure, `teamStrength`), moved in log-odds by his
+  miss at ADR-094 §3's sizes (sd 0.6 at read skill 25, 0.45 at 85; one draw per GM, team and draft, so
+  he holds an opinion). The record counts only in the season that sets that draft's order; between a
+  draft and the next camp the guess is strength alone. Later drafts take the same guess, drawn toward
+  the middle by the landing spread. This replaces last season's standings, with or without classes
+  made early.
+- Counts. Our classes against the real spread (60 classes each, our own measure against career value
+  in the real one): whole classes sd 7.4% (8.8% with growth on) against 6.1% real; first rounds 6.1%
+  (6.5%) against 12.6% real. Our first rounds vary about half as much as real ones, our whole classes a
+  little more: the generator's class wobble (ADR-086, the draft work) is the place to look, not here.
+  Stand-in league, cap check with trades, three seasons on two seeds: 58 to 97 trades a year with
+  classes made early, 60 to 88 without (draft day included); two seasons on one seed, draft-day trades
+  25 against 32 without.
+- Class spread, corrected (2026-12-18, the draft thread's check). Most of the real spread above is career
+  luck, not class strength: with the men shuffled among classes within each pick slot, the real first
+  round still varies 11.3% (1994-2016: 11.5% real, 11.6% shuffled). A class's own strength varies about
+  0-6% in the first round (upper bound about 9-12%) and about 2% whole (upper about 5%). Ours, before the
+  draft and so with no career luck, varies 7.1% whole and 6.0% in the first round with growth off, mostly
+  the class maker's year wobble (without it 3.3% and 3.7%): our classes vary more than real ones, and the
+  owner chose to keep the wobble as it is (the draft thread's card, 2026-12-18 12:56Z). The trade code
+  reads our own league's spread throughout: a class's
+  letter is in units of our classes' own spread (`classGrade(strength, sd)`, sd from `classNorm`), and
+  one class number moves every pick alike (`classMultiplier` no longer doubles first-round picks; the
+  market reads the two-number path, first round and whole class, so play is unchanged).
 
 ## 6. The physical (Q5 a, P1 yes, P2 yes)
 
@@ -367,15 +412,50 @@ check's `--trades`):
 
 ## 8. The user's seat
 
-Trade decisions carry authority `GM` (Iron Rule 6). When the user holds the GM seat, computer GMs
-call him and he answers or calls them; the computer head coach lobbies him (ADR-094 §5). When the
-user holds only the coach seat, his computer GM trades and the user argues the stance. Text first;
-the trade screen comes with the UI phase.
+Trade decisions carry authority `GM` (Iron Rule 6). Owner's answers to step 6's questions, 2026-12-18
+12:25Z: 1 a, 2 a, 3 a, 4 b.
+
+- **Same rules (1 a).** The computer side weighs the user's proposals exactly as it weighs another
+  computer team's (§3, §4, its GM's biases and style), and the league checks them the same way (both
+  caps this year and next, the no-trade clause, picks held in tradeable drafts, enough men left to field
+  a lineup). Its counters change picks only, as in step 5a: 30% over even, then 10%, then even. It ends
+  the talk after seven offers in all.
+- **GM patience (2 a).** An offer worth less than 60% of what it asks ends the talk: the GM hangs up.
+  Three of those with one team in four weeks and its GM takes none of the user's calls, and makes none,
+  for two weeks from the last. Each deal done with a team in the last eight weeks makes its GM a quarter
+  likelier to ring the user, up to twice. All sizes CHOSEN.
+- **Offers expire (3 a).** An offer or a price to the user stands three days, then lapses. The deadline
+  closes the window behind every open talk, so on deadline day they end that day.
+- **The GM's seat.** Computer GMs ring the user from the market's calls (step 5a): about one of the
+  user's men or one of theirs, which way they lean, and, as often as each GM's `tradeStyle` says (an
+  open key on his ratings, center 50, sd 20, CHOSEN), with a full offer and reasons in plain words,
+  never numbers. At most six such calls wait on the user at once, one a team. The user rings any team to
+  ask its price for men or picks, or with a full offer, and answers each talk: accept, counter, ask the
+  price, or decline. An agreed deal goes to the physicals (§6): a computer team that fails a man voids
+  it (cold feet allowed); its concern takes 15% off him and it asks for new terms or voids; the user's
+  own staff's concern is the user's to weigh.
+- **The coach's seat alone (4 b).** The team's computer GM trades as any GM does, but brings each
+  agreed deal to the user before it is made: approve it, or veto it, which costs a point of the GM's
+  view of the user (ADR-084's `OVERRULED_GM`, within its weekly cap). One held deal with a team at a
+  time; a held deal lapses after three days like any offer. This replaces "the user argues the stance"
+  (the weekly argument of ADR-094 still runs).
+- **Talks that end (X6).** Every talk that ends with no trade, the user's and the computer teams',
+  is told (`TRADE_TALKS_ENDED`: no deal, a lowball, lapsed, the window closed, the coach's veto, voided
+  after the physicals), by the team that ended it when one did, and the user's are kept with how they
+  ended.
+- **Not yet.** The user's team makes no draft-day trades, in either seat, until the draft-day screen
+  (the computer teams trade around it); conditional picks; the head coach lobbying the user about one
+  trade (ADR-094 §5's weekly argument stands in).
+
+Text first; the trade screen comes with the UI phase.
 
 ## 9. Saves
 
 Open talks, pending physicals and leaked findings are saved (X4), so a save made mid-talk reloads the
-same talk.
+same talk. Step 6a keeps the talks with the user's team in `LeaguePeople.trades`, saved as
+`world.trades`: open ones, and ended or finished ones for eight weeks, which is each GM's memory of the
+user (Q2 a). Each ended talk is saved with who ended it, why and when (X6, §11), so a GM's patience
+with the user carries over a save.
 
 ## 10. Build order
 
@@ -411,10 +491,194 @@ same talk.
 5. Computer-to-computer talks on the calendar, draft-day trading with the live board and the
    quarterback ransom, the physical. **5a built** 2026-12-18, switched off: the talks on the calendar
    and the physical (§5). **5b built** 2026-12-18 with the same switch: the draft buzz, trading up on
-   draft day and the quarterback ransom (§5). Class grades need classes made two years early (asked of the
-   draft work); the ransom needs X5.
-6. The user's talks (text).
-7. The many-season check against the counted figures above.
+   draft day and the quarterback ransom (§5). **5c built** 2026-12-18: class grades on the classes the
+   draft makes two years early (ADR-086 §14) and each GM's landing reads (§5).
+6. The user's talks (text). **6a built** 2026-12-18, used only when `trades.user` names the user's team
+   and seat (§8): `trades/book.ts` (the book, the GMs' patience, the save mapping), `trades/talks.ts`
+   (the desk, `tradeDesk` with `call`, `answer` and `talks`; `openToUser`, `holdForCoach`,
+   `talkUpkeep`), `trades/steps.ts` (the day steps, moved out of `market.ts`, with the talks' daily
+   upkeep), and in `market.ts` deals of any shape, players and picks either way (`executeDeal`), and
+   the hooks to the user. With no user every number is as before (cap check with trades and classes
+   made early, two seeds, two seasons each: the same output). 6b (the game host's Trades view and
+   commands, a contracts petition) and 6c (the text screen) wait until the host runs a full league year
+   (today it plays the games only).
+7. The many-season check against the counted figures above. **Built** 2026-12-18: the trade check
+   (`calibration` `trade-check`: one line a season on the career check's walk, `--grade` against
+   `REAL_TRADES`, nflverse 2016-25, with the style comparison over seeds played as drawn and with every
+   style flipped), and the tuning it asked for:
+   - GMs keep their trade traits for life (`trades/traits.ts`); before, each season redrew them.
+   - The GM habits of §3.2 wired into a man's value (`trades/habits.ts`): risk aversion (a trait held
+     for life), faith in his own coaches, hot-seat pressure (ADR-094's `gmPressure`), sunk cost, the
+     coaching fix, the traditional GM's truer read of his own men's growth; the analytic GM reads his
+     playoff odds partly from points margin (measured on our engine: game sd 33.6, strength sd 8.3).
+   - The market: a depth floor (no trade leaves a team unable to field a lineup), the buyer weighs the
+     street's best man at the position, swaps, the open market's two reads of a pick (what giving it
+     costs, what taking it gives), a payer opens with his cheapest pick of the next draft (real one-man,
+     one-pick trades: 64% the next draft's), the least a team takes is a last-round pick of the draft
+     after next, 3.5 calls a deal (CHOSEN, tuned to the real trades with a player).
+   - Draft day: the team on the clock weighs its own man before moving down; no team sells its pick
+     for less than the open market pays (the Market chart, COUNTED); a pick sent back evens out this
+     draft's picks only.
+   - A crash the ten-season runs found: the street's minimum past the CBA's last season needs the cap.
+   The grade (`calibration/reports/trade-check.md`): 4 seeds of 10 seasons under the AB9 tuning's rules
+   with the growth curve, each played with the styles as drawn and flipped, and 2 seeds with the market off
+   as the baseline. 12 of the 14 counts land in the real range, among them trades a season 76.9 (real
+   85.3), trades with a player 60.1 (52.4) in every window, swaps 7.9 (7.3) and first-round picks traded
+   before the draft 10.9 (10.7). Two do not, both follow-ups: picks-only trades on draft day, 16.9 a draft
+   against 32.1 (short in rounds 2 to 7), and one man for picks alone, 42.9 a season against 26.4 (our
+   player trades never sent a pick back the other way). The two styles came out even on all five reads
+   (wins, playoff places, cap used, dead money, trade value got less given), so neither is the better GM.
+   **On by default** since the owner's answer (2026-12-18): every walk the command line starts (the cap,
+   career, trade, draft, mood, meeting and playing-time checks) plays the market with the classes made
+   two years early (`moneyFlags.ts` `withTradesOn`); `--no-trades` turns the market off and, with it,
+   `--no-classes-ahead` the early classes. A walk started from code or a test plays neither unless it
+   asks.
+   **Follow-up: picks sent back** (2026-12-18). A team receiving picks for a man may send one of its own
+   later picks back as the deal's small change: in each draft, the one it values least among those that
+   may even the pick out, a later round of the same draft or the same round or later of the next draft
+   (`market.ts` `evensOut`, CHOSEN reach). Every trade now sends something each way (real 2016-25: 851 of
+   853 trades; the other two are draft-day rows missing a side): a team paid to take a man sends a pick
+   back, and a team pays to move a man only up to what cutting him would cost (`savingOverCut`: his
+   guaranteed pay, and in the season the rest of this season's pay). The user's desk refuses an offer in
+   which one side sends nothing. Calls a deal back to 4 (CHOSEN). On 4 seeds of 2 seasons: one man for
+   picks alone 32.9 a season (real 26.4, range 13-36), picks both ways 10.5 (17.6), trades with a player
+   51.0 (52.4), every window still in range; the grade counts trades where one side sends nothing (real
+   0, ours 0). Still off: our one-man-for-picks deals use two picks 25% of the time (real 12%), and the
+   pick sent back comes from the same draft 36% of the time (real 84%).
+   **Fix: no GM trades away the side he fields** (2026-12-19). The draft thread's walk (rules off, seed
+   fit-x) crashed in week 4: a team with two centers, one left guard and no right guard played its backup
+   center at guard, traded him, and could not field a side at the next game. The market's counts by listed
+   position (`canSpare`: the starters at his position and his group's floor) let him go. The market now
+   takes the walk's own lineup test (`TradeStepsConfig.unfilled`, the players' steps' `unfilled`, which
+   fills each spot from the men who can play it): a computer GM shops, asks after or sends back in a swap
+   no man whose going leaves a side he can field today unable to play (`keepsSide`), agrees no deal that
+   would (`sidesHold`), and a full roster never lets such a man go. A team already unable to field a side
+   loses nothing by the test, as with `canSpare`. The cap check's walks pass the test whether the players'
+   steps run or not; `runSeason` hands the market the players' test when it has none. At the user's desk
+   the computer side is asked; the user's own team is the user's call (the owner, 2026-12-18: warnings,
+   never a block a real league would not make).
+   **Follow-up: draft-day trades** (2026-12-19; the draft-day design doc's changes 1 to 4 and three real
+   behaviors, owner's yes 2026-12-19 00:08Z). Our teams made 17.3 picks-only trades on draft day against
+   the real 32.1 (2016-25), short after round 1. Changes (`trades/draftDay.ts`):
+   - Phone time on the draft clock: any team whose pick is within an hour of the real draft clock may
+     call (`DRAFT_TRADES.phoneMinutes`; `DRAFT_CLOCK` 10, 7, then 5, and 4 in round 7: six picks back in
+     round 1, fifteen in round 7), in place of the eight-pick window; no limit on trade-ups a team (was
+     two).
+   - A true read of whether his man lasts: the survival read counted from our own drafts (the chance each
+     pick before its turn takes him, by his place on the consensus board among those left and how deep
+     into the draft it is), and the read of its best man left follows the same chances down its own
+     board, in place of "everyone picks in the media's order". Counted on today's boards: it is refit
+     when the draft's boards change.
+   - Next year's pick on the market marked down once (the Market chart's yearly markdown, about a round),
+     not again for doubt about where it lands (`takenShare` stays for picks two drafts off).
+   - Know who's ahead: a pick whose team the public sees needing a man's position counts for more in the
+     read (`needLift`, COUNTED from our drafts: 3.3 times in rounds 1-3, 1.95 in rounds 4-7, for men below
+     the first 25 left), the league's mean kept at one pick.
+   - Move up as late as is safe (`waitsAPick`): a team with picks to go lets this one pass while the chance
+     the team on the clock takes its man, times what losing him costs, is less than what moving up a pick
+     later saves.
+   - A pick today over next year: the team on the clock counts next year's pick at `today` (0.6) of its
+     worth and its price; teams offer next year's picks alone (REAL: 82 of 83 coming picks in draft-day
+     trades of 2016-25), at most one in a deal.
+   - **The price, changed from the design doc** (which kept the price rules): both sides price on the
+     Market chart. The team moving up pays at most the pick's price on the Market chart times its read of
+     its man (was its own chart's worth), and gives its next pick and up to two more (was one more).
+     Neither side haggles over a small gap (`draftSlack`: 1.75% of the price or one of the draft's last
+     picks, whichever is more). Of the deals that work, the simplest tier goes, the cheapest to the caller
+     of those with each pick in it counting the gap. Why: every GM's own chart is flat after round 2 (the
+     surplus a pick brings over its rookie pay weighs most there: at pick 102 the surplus chart reads 0.24
+     of pick 1, the Market chart 0.03), so a team moving up on its own chart never gave two of this draft's
+     picks for one; it swapped two for two (80% of our deals in rounds 2-3, real 13%) or reached for next
+     year's picks, and rounds 2-7 stayed near a third of real.
+   The worry line rose from 0.25 to 0.4 and the phone time is an hour, not the doc's 80 minutes (both
+   CHOSEN, tuned with the gap's share and `today` against the real counts on 4 seeds of 2 drafts). On 4
+   seeds of 10 seasons with step 7's rules (before = main 525c81e): picks-only trades on draft day 17.3 a
+   draft before, 34.3 after (real 32.1, range 24-41): round 1 6.4 and 6.3 (5.3), rounds 2-3 5.8 and 11.8
+   (12.8), rounds 4-7 5.1 and 16.1 (14.0), with next year's pick 2.5 and 6.2 (7.6); jumps a median 6, 11
+   and 12 picks (real 5.5, 8, 13.5); 12% of the teams that moved up did so three times or more (real 11%);
+   sellers got a median 1.00 of the Market chart's price in every round group (real 1.00 to 1.04; before
+   1.02 to 1.03). Trades a season 75.0 and 93.3 (real 85.3); 14 of the grade's 15 counts in the real range
+   (13 before); the league's health and shape the same. The style check (drawn and flipped) leans
+   traditional on wins on main already (-0.13 a season, standard error 0.045; here -0.12, 0.047; step 7's
+   code -0.03, 0.14), and the draft-day deals move under 0.001 of pick 1 a team-season between the styles,
+   so the lean is not this change's and wants its own look. Time the same (439 s against 433 s for two
+   seasons of one seed side by side). Still off: jumps bunch at the phone time's edge (rounds 4-7: the
+   middle half all at 12 picks, real 8 to 25); three picks for one is common early (round 1 46%, real 25%;
+   rounds 2-3 43%, real 10%); next year's pick is the round got or later where real teams give the round
+   got or one better, and our teams never give next year's pick alone (real: 11% of the deals in rounds
+   4-7); one man for picks alone stays high (39.4 before, 39.8 after, real 13-36), a drift of the
+   picks-sent-back follow-up over ten seasons.
+   **Follow-up: the second pick** (2026-12-24; owner's yes 18:01Z). One man for picks alone was the grade's
+   one count out of the real range after the draft-day follow-up: 39.8 a season against 26.4 (range 13-36,
+   2016-25), with picks both ways 10.4 against 17.6. Our teams sent two picks in 26% to 29% of the first
+   kind (real 12%), most often a seventh-rounder with next year's seventh or sixth, where real teams sent
+   one pick and took a later one back. Every GM's own chart is flat late (on a typical GM's, pick 230 is
+   worth 0.023 of pick 1 and the draft's last pick 0.0225), so two late picks were often the cheapest way
+   to meet a small price. Now the second pick in a package costs its payer his own worth of the coming
+   draft's last pick on top (0.018 to 0.027 of pick 1 by his style): one pick fewer to use or to deal
+   later, and one more piece to agree on; the receiver's ask counts the open market's worth of that pick on
+   top (`SECOND_PICK` in `trades/market.ts`, CHOSEN as one last pick: the unit, not fitted). A man with one
+   pick carries one pick. Two tries before it, on 4 seeds of 2 seasons (main 75e8ff93): the open market's
+   worth of the last pick (0.00128, under a tenth of any GM's own) moved nothing (alone 40.1 to 40.0, two
+   picks 26% to 23%); the GM's own worth on a man with a pick too cut player swaps from 7.0 to 4.1 a season
+   (real 7.3), so the cost stays on picks. On 4 seeds of 10 seasons with step 7's rules (before = main
+   3d8455b2): one man for picks alone 40.3 a season before, 33.2 after (real 26.4, range 13-36), picks both
+   ways 10.3 and 13.8 (real 17.6), two picks in 30% and 13% of the first kind (real 12%); one man and picks
+   50.6 and 47.0 (real 44.0); player swaps 7.6 and 8.8 (real 7.3); trades a season 91.3 and 88.3 (real
+   85.3); every one of the grade's 15 counts in the real range (14 before); draft day and the windows about
+   the same; the league's health the same (summers under 53 men 0 and 1, T27 at 51 in 2027; dead money
+   10.1% and 10.0% of the coming cap; seasons over the coming cap 15.5% and 15.3%). The style check (drawn
+   and flipped, 4 seeds of 10 seasons) stays even on all five measures: wins +0.03 a season for the
+   analytic GMs (standard error 0.04; main a6d89ff -0.03, 0.03), playoff places -0.004 (0.011), cap used
+   and dead money next year 0.000 and -0.002 of the cap, trade value got less given +0.005 of pick 1
+   (0.009); the analytic side won more games in 36 seasons of 80, the traditional in 42; the flipped run's
+   health the same (no summer under 53 men, dead money 10.0%, over the coming cap 16.4%). Still off: the
+   season's trades with a player stay high (17.9 and 18.1, real 13.9, in range), and a pick sent alone is a
+   seventh-rounder more often than real (49% of them, real 40%).
+   **Follow-up: the read on the media board** (2026-12-25; counted once on the draft thread's final boards,
+   as agreed when draft-day trades were built). The draft's public board now weighs each position's value
+   as the teams do, and round 1's position values are refit on it (ADR-086 §18). Changes:
+   - The read grades men as the draft does. The draft picks with each man on his position's scale
+     (`draftRate`, ADR-086 §15), but the draft-day trades' read (which man a team takes, what it needs) and
+     the draft buzz read the plain overall, so the man the read expected a team to take was not always the
+     man it took (the draft thread's find). The draft now shows a trade hook its own grade
+     (`OnTheClockView.rate`), and the buzz days read the same (`trades/steps.ts`); the character read stays
+     on the plain overall, as the draft's does.
+   - The need lift counted again (`needLift`): a team the public sees needing a man's position took him 3.7
+     times as often as the rest in rounds 1-3 and 3.4 times in rounds 4-7 (eight seeds' two drafts, the
+     picks traded on the day left out; 3.2 and 3.2 with the day's trades held off), about as much at the
+     top of the board as further down (3.1 to 4.4 by place in rounds 1-3). First counted on the raw board
+     and the plain overall: 3.3 and 1.95, below the first 25 left only. With the board weighing position
+     value, what parts a team's pick from the board is mostly need, at the top too, so the 25-place cut is
+     gone.
+   - The survival read holds and stays as counted. Within the phone time, where the read says under 20%
+     (9% on average) a team's own man went before its turn 8% of the time in rounds 2-7, and where it says
+     20% to 40% (26%) he went 24% (31,335 team-picks); round 1 reads a few points low (13% and 34% went
+     where it says 11% and 28%), and a count with the day's trades held off reads it a little high (9% and
+     23%).
+   - The worry line from 0.4 to 0.5 (CHOSEN). On the media board a team's own man sits higher among the men
+     left, so the read sees him in more danger: picks-only trades on draft day rose from 32.5 a draft on the
+     raw board to 42.5 on the media board (real 32.1, range 24-41), and to 45.5 with the need lift at every
+     place (4 seeds of 2 drafts); 0.5 makes 32.0 there.
+   On 4 seeds of 10 seasons with step 7's rules (before = main a9f11234, the media board): picks-only
+   trades on draft day 42.5 a draft before, 31.5 after (real 32.1, range 24-41): round 1 8.3 and 7.0
+   (5.3), rounds 2-3 15.6 and 12.5 (12.8), rounds 4-7 18.6 and 12.0 (14.0), with a later draft's pick 7.4
+   and 4.8 (7.6); trades a season 101.0 and 91.5 (real 85.3); first-round picks traded before the draft
+   12.8 and 11.4 (10.7); round 1's positions about the same (quarterbacks 3.75 and 3.92 a draft, edge
+   rushers 4.33 and 3.92, defensive backs 5.80 and 6.25). 14 of the grade's 15 counts in the real range
+   before and after: draft day was the one out before; after, one man for picks alone sits just over the
+   top (35.6 before, 36.5 after, range 13-36; 33.2 on the raw board in the second pick's runs), a move
+   inside the runs' noise (a standard error of about one a season). The league's health the same (two
+   summers under 53 men each, the lowest 51 and 50; dead money 10.3% and 10.1% of the coming cap; seasons
+   over the coming cap 17.2% and 16.2%). Four more seeds played after give the same: draft day 30.0 a
+   draft, one man for picks alone 36.4. The styles (§3.3, each seed played as drawn and flipped): on the
+   first 4 seeds analytic GMs won 0.21 more games a season than traditional ones after (standard error
+   0.06; before -0.09, 0.08), though the day's deals move no value between them (under 0.0006 of pick 1 a
+   team-season) and the gap does not grow with how far a GM leans; the 4 more seeds gave +0.05 (0.14), and
+   all 8 are balanced on every measure (wins +0.13, 0.08; playoff places +0.02, 0.02; trade value got less
+   given -0.009, 0.006), so the first 4 read as the runs' noise. Still off: next year's pick in draft-day
+   trades (4.8 a draft, real 7.6; `today` was tuned on the raw board), rounds 4-7 a little short (12.0,
+   real 14.0) and round 1 a little busy (7.0, real 5.3), and one man for picks alone (above).
 8. News, rumors, fan demands (`narrative`).
 
 ## 11. Contracts edits (approved 2026-11-07 15:28Z, made)
@@ -426,18 +690,25 @@ same talk.
 - **X3** `PlayerContract.noTradeClause?: boolean`.
 - **X4** Save: open talks, pending physicals, leaked findings.
 
-Open keys with no edit: `pickCurve`, `futurePickDiscount`, `frontOfficeStyle` on a GM's ratings; ledger moves as free strings.
+Open keys with no edit: `pickCurve`, `futurePickDiscount`, `frontOfficeStyle`, `tradeStyle` (step 6a) on a GM's ratings; ledger moves as free strings.
 
 - **X5 (proposed 2026-12-16; owner's typed yes 2026-12-18 01:08Z, "Yes, make contracts edit X5"; made):**
   a draft-buzz news item, so trades and the news read one story of the coming draft: event
   `DRAFT_BUZZ { draft, prospects: { player, position, from, to }[], needs: { team, positions }[] }`,
   the prospects seen as early picks with their projected range of overall picks, and the teams seen to
   need a position. A public read, not the truth. Needed by the quarterback ransom (§4c), step 5b.
+- **X6 (proposed 2026-12-18 12:40Z; owner's typed yes 13:34Z, "yes to X6"; made):** how a talk ended,
+  so the GMs' patience survives a save and the news can tell it: `TradeTalk.ended?: { by?: TeamId;
+  reason: TradeTalkEndReason; at: CalendarStamp }` with `TradeTalkEndReason` = `"NO_DEAL" | "LOWBALL"
+  | "EXPIRED" | "WINDOW_CLOSED" | "VETOED" | "VOIDED"`, and an event `TRADE_TALKS_ENDED { talk, teams,
+  by?, reason }`. It answers §12's later item: the computer teams' talks that end with no trade are told
+  too.
 
 ## 12. Open questions and later items
 
 - **Later (owner, 2026-11-07 15:41Z):** a news event for talks that end without a deal (both walk
-  away, or the window closes). Not in X1; a small contracts petition when the news needs it.
+  away, or the window closes). Not in X1; a small contracts petition when the news needs it. Made as
+  X6 (§11), 2026-12-18.
 
 
 None. W was ruled by the owner 2026-11-07 15:14Z: the newest draft opens when the draft starts (§4b).

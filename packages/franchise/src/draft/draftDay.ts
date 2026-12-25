@@ -12,7 +12,8 @@
 import type { CalendarStamp, DraftPick, FranchiseEvent, LeagueRules, PlayerId, PlayerState, Team, TeamId } from "@ff/contracts";
 import type { LeaguePeople } from "../season/people.js";
 import { flatCap, release, signRookie, type CapForSeason } from "./money.js";
-import { WANTED, boardValue, buildBoard, choose, consensusBoard, needAt, type Board, type Rate } from "./board.js";
+import { WANTED, boardValue, buildBoard, choose, consensusBoard, draftNeedAt, positionScale, scaledRate, type Board, type Rate } from "./board.js";
+import { draftCharacter } from "./character.js";
 
 /** Undrafted signings a team makes at most, and the board value below which a prospect is not worth a spot. */
 export const UDFA = { perTeam: 20, minValue: 2 } as const;
@@ -35,6 +36,13 @@ export interface DraftDayInput {
    * draft-day trades and the draft is as before.
    */
   onTheClock?: OnTheClock;
+  /**
+   * ADR-102 step 4: the players' personality. Each team's board marks a man down for its character read by
+   * its GM's tolerances, or leaves him off it, and the public's board marks him by its own read
+   * (`character.ts`); the GMs should hold their tolerances first (`holdCharacterTolerances`). Absent, the
+   * boards are as before.
+   */
+  personality?: boolean;
 }
 
 /** What the draft shows a trade hook when a pick comes on the clock. */
@@ -50,6 +58,11 @@ export interface OnTheClockView {
   readonly rosterOf: (team: TeamId) => PlayerState[];
   readonly people: LeaguePeople;
   readonly at: CalendarStamp;
+  /**
+   * The grade the draft picks by (`draftRate`): each man on his position's scale. A trade hook that reads
+   * which man a team takes, or what it needs, reads him by it, as the pick itself does.
+   */
+  readonly rate: Rate;
 }
 
 /** A trade made with a pick on the clock: this draft's picks with new owners, later drafts' picks moved, its events. */
@@ -72,25 +85,46 @@ export interface DraftDayResult {
   moved: OnTheClockTrade["moved"][number][];
 }
 
+/**
+ * The grade the draft picks by: the plain rate on each position's scale, the scale read off the men on
+ * the teams' rosters today (ADR-086 §15). The draft's boards, needs and scramble use it, and so do the
+ * draft-day trades' read and the draft buzz (ADR-095 §10), so what they think a team takes is what it takes.
+ */
+export function draftRate(people: Pick<LeaguePeople, "teams" | "players">, plain: Rate): Rate {
+  const rostered = new Set(people.teams.flatMap((t) => t.roster.map(String)));
+  return scaledRate(plain, positionScale(people.players.filter((p) => rostered.has(String(p.bio.id))), plain));
+}
+
 export function runDraftDay(people: LeaguePeople, input: DraftDayInput): DraftDayResult {
-  const { draft, picks, seed, rules, rate } = input;
+  const { draft, picks, seed, rules } = input;
+  // Boards, needs and the scramble grade every man on his position's scale (ADR-086 §15); the trim
+  // past 90 below keeps the plain overall.
+  const plain = input.rate;
+  const rate = draftRate(people, plain);
   const cls = people.classes.find((c) => c.draft === draft);
   if (!cls) throw new Error(`runDraftDay: no class for ${draft}`);
   const inClass = new Set(cls.prospects.map(String));
   const byId = new Map(people.players.map((p) => [String(p.bio.id), p]));
   const prospects = cls.prospects.map((id) => byId.get(String(id))!).filter((p) => p.bio.draft === "PROSPECT");
   const teams = new Map(people.teams.map((t) => [t.id, { ...t, roster: [...t.roster], depthChart: { ...t.depthChart } }]));
+  const at: CalendarStamp = input.at ?? { season: draft - 1, phase: "OFF_DRAFT", week: 3, day: 4 };
+  // ADR-102 step 4: the character reads, on the plain overall (the buzz reads the same lists and leaks).
+  const character = input.personality ? draftCharacter({
+    draft, prospects, teams: people.teams.map((t) => t.id), staff: people.staff, seed, rate: plain, at,
+  }) : undefined;
   const boards = new Map<TeamId, Board>();
   const boardOf = (team: TeamId) => {
-    if (!boards.has(team)) boards.set(team, buildBoard(prospects, team, input.scouting(team), rate, seed, draft));
+    if (!boards.has(team)) {
+      const board = buildBoard(prospects, team, input.scouting(team), rate, seed, draft);
+      boards.set(team, character ? character.board(team, board) : board);
+    }
     return boards.get(team)!;
   };
-  const consensus = consensusBoard(prospects, rate, seed, draft);
+  const consensus = character ? character.consensus(consensusBoard(prospects, rate, seed, draft)) : consensusBoard(prospects, rate, seed, draft);
   const rosterOf = (team: TeamId) => teams.get(team)!.roster.map((id) => byId.get(String(id))!);
   const available = new Map(prospects.map((p) => [String(p.bio.id), p]));
   const events: FranchiseEvent[] = [];
   const selections: { pick: DraftPick; player: PlayerId }[] = [];
-  const at: CalendarStamp = input.at ?? { season: draft - 1, phase: "OFF_DRAFT", week: 3, day: 4 };
   const cap = input.cap ?? flatCap(rules);
   const contracts = [...(people.contracts ?? [])];
   const signDeal = (team: TeamId, player: PlayerId, pick: number | "UDFA") => {
@@ -114,7 +148,7 @@ export function runDraftDay(people: LeaguePeople, input: DraftDayInput): DraftDa
   for (let i = 0; i < made.length; i++) {
     if (input.onTheClock) {
       const traded = input.onTheClock({
-        draft, index: i, order: made, available: [...available.values()], boardOf, consensus, rosterOf, people: { ...people, contracts }, at,
+        draft, index: i, order: made, available: [...available.values()], boardOf, consensus, rosterOf, people: { ...people, contracts }, at, rate,
       });
       if (traded) {
         made = traded.order;
@@ -153,7 +187,7 @@ export function runDraftDay(people: LeaguePeople, input: DraftDayInput): DraftDa
     for (const p of roster) count.set(p.bio.position, (count.get(p.bio.position) ?? 0) + 1);
     const weakest: PlayerState[] = [];
     for (const p of roster.filter((q) => !drafted.has(String(q.bio.id)))
-      .sort((a, b) => rate(a) - rate(b) || String(a.bio.id).localeCompare(String(b.bio.id)))) {
+      .sort((a, b) => plain(a) - plain(b) || String(a.bio.id).localeCompare(String(b.bio.id)))) {
       if (weakest.length >= over) break;
       if (count.get(p.bio.position)! <= WANTED[p.bio.position]) continue;
       count.set(p.bio.position, count.get(p.bio.position)! - 1);
@@ -182,7 +216,7 @@ export function runDraftDay(people: LeaguePeople, input: DraftDayInput): DraftDa
       const need = new Map<string, number>();
       let best: { p: PlayerState; v: number } | undefined;
       for (const p of available.values()) {
-        if (!need.has(p.bio.position)) need.set(p.bio.position, needAt(p.bio.position, roster, rate));
+        if (!need.has(p.bio.position)) need.set(p.bio.position, draftNeedAt(p.bio.position, roster, rate));
         const v = boardValue(board.get(p.bio.id)!, p.bio.position) + 3 * need.get(p.bio.position)!;
         if (!best || v > best.v) best = { p, v };
       }

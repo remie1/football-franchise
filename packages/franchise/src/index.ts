@@ -20,6 +20,8 @@ export {
   runSeason, gameSeed, MAX_PLAYOFF_REPLAYS,
   type GameContext, type GameResolver, type ResolvedGame, type RunSeasonInput, type SeasonRun,
 } from "./season/runSeason.js";
+// ADR-100 S2: the finished season's record, sent as SEASON_RECORDED once the champion is decided.
+export { seasonRecord } from "./season/record.js";
 // ADR-086: the league's people through the year, and the day steps that change them.
 export { isDay, type LeaguePeople, type DayStep, type DayStepContext } from "./season/people.js";
 export { makeSave, readSave, SaveError, type MakeSaveInput, type LoadedSave } from "./save/save.js";
@@ -41,6 +43,10 @@ export {
 } from "./staff/formerPlayers.js";
 // ADR-094 Q13 a: midseason firings, an interim finishing the year.
 export { MIDSEASON, runMidseasonWeek, type MidseasonInput, type MidseasonResult } from "./staff/midseason.js";
+export {
+  PRESIDENT, PRESIDENT_STREAM, PRESIDENT_TRAITS, drawPresidentTraits, holdPresidentTraits, holdPresidentTraitsIn, holdPresidentTraitsWorld,
+  holdsPresidentTraits, patienceScale, patient, roomsOf, voiced, type PresidentInput, type PresidentTrait,
+} from "./staff/president.js";
 export { INTERIM_KEEP } from "./staff/offseason.js";
 export { isInterimContract } from "./staff/world.js";
 export {
@@ -52,9 +58,9 @@ export { summariseSeason } from "./staff/summarise.js";
 export { staffSteps, STAFF_STEP_PREFIX, STAFF_DAYS, type StaffStepsConfig } from "./staff/steps.js";
 export { rosterFit } from "./staff/style.js";
 export { makeCoach, drawDisguise, type Cohort } from "./staff/makeCoach.js";
-export { makeRatings, seatScore, averageSkill, COACH_SKILLS, MEETING_SKILLS, type CoachRatings } from "./staff/ratings.js";
+export { makeRatings, seatScore, averageSkill, COACH_SKILLS, MEETING_SKILLS, PERSONALITY_SKILLS, type CoachRatings } from "./staff/ratings.js";
 export { initStandIn, standInSeason, collegeRecord, programStrength, type StandInState } from "./staff/standIn.js";
-export { FORMER_WARMUP, staffTurnoverCheck, type FormerTally, type TurnoverReport, type SeasonTally, type Band } from "./staff/check.js";
+export { FORMER_WARMUP, NFL_HC_SPREAD, staffTurnoverCheck, type FormerTally, type TurnoverReport, type SeasonTally, type Band } from "./staff/check.js";
 export {
   currentJob, isRetired, seatOf, sideOf, winShare,
   type StaffWorld, type TeamSeasonSummary,
@@ -81,7 +87,7 @@ export {
   type ReleaseOptions, type ReleaseResult, type RestructureOptions, type CapTotal,
 } from "./cap/money.js";
 export {
-  earnsCreditedSeason, minimumSalary, minimumContract, signPracticeSquad, rookieContract, tagPrice, tagContract, tenderPrice,
+  earnsCreditedSeason, minimumSalary, minimumContract, seasonDealYears, signPracticeSquad, rookieContract, tagPrice, tagContract, tenderPrice,
   type SigningBase, type RookieSigning,
 } from "./cap/signings.js";
 export * as capRules from "./cap/rules.js";
@@ -101,14 +107,14 @@ export {
 } from "./draft/compensatory.js";
 export {
   buildBoard, boardError, gradeSd, consensusBoard, choose, needAt, boardValue,
-  BOARD_ERROR, CONSENSUS_ERROR, POSITION_VALUE, REPLACEMENT_GRADE, STARTERS, WANTED, CHOICE,
+  BOARD_ERROR, CONSENSUS_ERROR, OFF_BOARD, POSITION_VALUE, REPLACEMENT_GRADE, STARTERS, WANTED, CHOICE,
   type Rate, type Board, type ChooseInput,
 } from "./draft/board.js";
 export { runDraftDay, UDFA, type DraftDayInput, type DraftDayResult } from "./draft/draftDay.js";
 export { campRate, campViews, type CampRead } from "./draft/campRead.js";
 export { runCutdown, seasonsIn, LEAN_POINTS, NEWER_PLAYER_SEASONS, CLAIM_MARGIN, SAVING_MOST, STREET_MARGIN, SQUAD_VETERANS, type CoachLean, type CutdownInput } from "./draft/cutdown.js";
 export {
-  draftSteps, turnYear, creditSeason, peopleFromSave, waiverOrderFrom, movesFromPeople, averagePerYear, headCoachEvaluation, reserveMoves, DRAFT_DAYS, type DraftStepsConfig, type TurnYearOptions,
+  draftSteps, turnYear, creditSeason, peopleFromSave, draftForSave, draftsAhead, waiverOrderFrom, movesFromPeople, averagePerYear, headCoachEvaluation, reserveMoves, DRAFT_DAYS, type DraftStepsConfig, type TurnYearOptions,
 } from "./draft/steps.js";
 export {
   placeSeasonEnding, reserveSeasonEnd, reserveWeek, waiverOrderOn, outForTheSeason, returnable, cutdownStamp, RESERVE_GAMES, RESERVE_RETURNS, RESERVE_WEEKS,
@@ -135,9 +141,19 @@ export {
 export {
   leagueYearSteps, countsForComp, adjustedCap, marketWindow, teamGrade, TAPE_SEASONS, winShareOf, rookieReserve, LEAGUE_YEAR_DAYS, MARKET, type LeagueYearConfig,
 } from "./cap/leagueYear.js";
-export { marketError } from "./cap/grades.js";
+export { marketError, knownMen, springSeasonOf } from "./cap/grades.js";
 export { capForecast } from "./cap/forecast.js";
 export { CAP_LEANING, capLeaning, capPlan, floorShortfall, planWithFloor, presidentOf, teamCapPlan, type CapPlan } from "./cap/leaning.js";
+// ADR-103: the GM's read of the coach's money moves (nothing calls it yet), and his outlook for the briefings.
+export {
+  GM_READ, gmOutlook, gmRead,
+  type GmOutlook, type GmRead, type GmReadInput, type GmRefusal, type GmWarning, type GmWarningKind, type GmWarningLevel, type MoneyMove,
+  type RoutineRestructure, type SeasonBooks,
+} from "./cap/gmRead.js";
+// ADR-103 step 3: the GM's cap briefings at the money moments (only the coach's team; runSeason's `briefings`, which no walk names).
+export {
+  briefingInput, capBriefingSteps, capMomentDays, capMomentOn, weekBefore, type CalendarDay, type CapBriefingConfig,
+} from "./cap/briefings.js";
 // ADR-087: players age, grow and get hurt (off unless runSeason's `players` switches them on).
 export { PLAYER_STEP_PREFIX, playerSteps, playerWeeks, emergencySignings, teamsPlayingNextWeek, type PlayerStepsConfig, type PlayerGameExtras } from "./players/steps.js";
 export { developmentWeek, learningRate, RATING_GROUPS, type DevelopmentWeekInput, type DevelopmentWeekResult } from "./players/development.js";
@@ -175,7 +191,7 @@ export { CONTACT_ROLL_SETS, WEAR } from "./players/wear.js";
 export { depthChartWeek, type DepthWeekInput, type DepthWeekResult, type WeekHope } from "./players/depthChart.js";
 export { unsignedDay, drawPatience, forget, type UnsignedInput, type UnsignedResult } from "./players/unsigned.js";
 export {
-  FREE_AGENT_CHANCE, HURT_RETIRE, LET_GO_STOP, OWN_MOMENTS, RETIREMENT_CHANCE, RETIREMENT_STREAM, ageRate, cashOwed, chanceByAgeBand, countStarts, hasDealAhead, hurtThisSeason, momentChance, ownMoment, ownRetirements, pushHurt,
+  FREE_AGENT_CHANCE, FREE_AGENT_CHANCE_DEALS, HURT_RETIRE, LET_GO_STOP, OWN_MOMENTS, RETIREMENT_CHANCE, RETIREMENT_CHANCE_DEALS, RETIREMENT_STREAM, ageRate, cashOwed, chanceByAgeBand, countStarts, hasDealAhead, hurtThisSeason, momentChance, ownMoment, ownRetirements, pushHurt,
   STARTER_SHARE, bestProfile, mostCharted, retirementChance, retirementInputs, retirementRule, reviewOf, reviewSeason, startedIn,
   type OwnRetirementInput, type OwnRetirementResult, type OwnTiming, type RetirementChanceModel, type RetirementInputs, type RetirementRule,
 } from "./players/retirement.js";
@@ -235,17 +251,33 @@ export {
 } from "./trades/pickValue.js";
 export {
   FRONT_OFFICE_STYLE, FRONT_OFFICE_STYLE_STREAM, drawFrontOfficeStyle, frontOfficeStyleOf, analyticShare, styleLean,
+  TRADE_STYLE, TRADE_STYLE_STREAM, tradeStyleOf,
 } from "./trades/style.js";
+export { TRADE_TRAITS, holdsTradeTraits, withTradeTraits, holdTradeTraits, type StyleDraw } from "./trades/traits.js";
 export {
   PLAYER_VALUE, BIAS, OWN_CURVE_READ, netSurplus, biasFactor, styleRead, pickUnitDollars, toPickUnits, equivalentPick,
   type SeasonAhead, type SurplusInput, type OwnBiasInput,
 } from "./trades/playerValue.js";
 export { seasonsAheadFor, playerTradeValue, type TradeValueContext } from "./trades/valueOf.js";
 export {
-  tradeSteps, windowDeals, heldPicks, physicalRead, TRADE_STREAM, TRADE_DAY, CALLS_PER_DEAL, ROUNDS, CONCERN_DISCOUNT, COLD_FEET,
-  tradeSide, movePick, BUZZ_DAYS, type TradeStepsConfig, type TradeSide,
+  windowDeals, heldPicks, physicalRead, TRADE_STREAM, TRADE_DAY, CALLS_PER_DEAL, ROUNDS, CONCERN_DISCOUNT, COLD_FEET,
+  tradeSide, movePick, marketContext, marketDay, callsToday, executeDeal, dealFits, tradeableMen, keepsSide, sidesHold,
+  type TradeStepsConfig, type TradeSide, type MarketContext, type MarketDay, type UserCall, type HeldDeal,
 } from "./trades/market.js";
-export { draftBuzz, qbRansom, draftDayTrades, survivalGone, BUZZ, QB_RANSOM, DRAFT_TRADES, type BuzzPayload, type DraftTradeConfig } from "./trades/draftDay.js";
+export { tradeSteps, BUZZ_DAYS } from "./trades/steps.js";
+export {
+  USER_TALKS, EMPTY_BOOK, bookOf, withBook, isEmptyBook, patienceOf, callWeight, standsUntil, addDays, bookForSave, bookFromSave,
+  type UserSeat, type TalkEndReason, type TalkRecord, type TradeBook, type Patience,
+} from "./trades/book.js";
+export {
+  tradeDesk, userTalks, usersTurn, dealWorth, checkPieces, proposeAround, openToUser, holdForCoach, talkUpkeep, piecesStand,
+  type TradeDesk, type DeskAsk, type DeskAnswer, type DeskRefusal, type DeskReply, type DeskResult, type UserTalkView,
+} from "./trades/talks.js";
+export { draftBuzz, qbRansom, draftDayTrades, survivalGone, waitRatio, BUZZ, QB_RANSOM, DRAFT_TRADES, type BuzzPayload, type DraftTradeConfig } from "./trades/draftDay.js";
+export {
+  CLASS_READ, REGRADE_MOMENTS, classValue, classNorm, trueStrength, regradesPassed, isRegradeDay, fogAt, publicStrength, classMen, classReads,
+  landingMissSd, landingReads, type ClassStrength, type ClassNorm, type MakeClass,
+} from "./trades/reads.js";
 export type { OnTheClock, OnTheClockView, OnTheClockTrade } from "./draft/draftDay.js";
 
 // ADR-096 step 2: fan and media mood.
@@ -253,3 +285,28 @@ export { MOOD, MOOD_STREAM } from "./mood/rates.js";
 export { expectedPoints, readGame, type GameRead, type LeagueBase } from "./mood/game.js";
 export { emptyMoodMemory, type MoodMemory } from "./mood/memory.js";
 export { MOOD_STEP_PREFIX, moodSteps, seatedMen, subjectKey, type MoodStepsConfig } from "./mood/steps.js";
+
+// ADR-102 step 3: the players' weekly mood, the locker room and the coaches' acceptance.
+export { STAGE_AGES, STAGE_WEIGHTS, careerStage, stageWeight, type CareerStage } from "./personality/stage.js";
+export { ACCEPTANCE, CAMP_STANCE, EDGE, EDGE_STREAM, OFFSEASON_MOOD, ROOM, TRADE_REQUEST, WEEKLY_MOOD } from "./personality/rates.js";
+export { emptyPersonalityMemory, type AcceptanceSeat, type GrudgeMemory, type PersonalityMemory, type RequestMemory, type StanceMemory } from "./personality/memory.js";
+export {
+  coachingStyleScore, damperOf, injurySour, loyaltyScore, moneyScore, moodMove, playingTimeScore, roleClarityScore, roomScore,
+  spiteScore, windowScore, winningScore, type NeedTerm,
+} from "./personality/needs.js";
+export { acceptanceAfter, drawEdge, reachOf, readRoom, standingOf, type RoomVoice } from "./personality/room.js";
+export { PERSONALITY_STEP_PREFIX, personalitySteps, springFade, type PersonalityStepsConfig } from "./personality/steps.js";
+export {
+  STANCE_STREAM, bonusBackShare, campFinePerDay, campStanceChance, campStanceOf, campStanceWeek, campWeeks, giveInChance,
+  holdoutChance, isCampsLastDay, isReportingDay, isTagDeal, offChartForStances, stanceLimit, stanceStep, yearBonus,
+} from "./personality/stances.js";
+// ADR-105 step 3: trade requests.
+export {
+  REQUEST_STREAM, causeOf, isRequestMoment, isTalkable, onTheBlock, promisedPlayingTime, publicChance, requestChance, requestMoments,
+  requestOf, requestStep, shopChance, talkChance,
+} from "./personality/requests.js";
+export {
+  CHARACTER, CHARACTER_KINDS, CHARACTER_TRAITS, KIND_TRAITS, PRIOR, TOLERANCE_KEYS, TOLERANCE_STREAM,
+  concern, draftCharacter, drawTolerances, gmLine, holdCharacterTolerances, holdsTolerances, readAccuracyOf, tolerancesOf,
+  type CharacterKind, type CharacterLeak, type CharacterRead, type CharacterTrait, type DraftCharacter, type DraftCharacterInput, type Tolerances,
+} from "./draft/character.js";

@@ -23,10 +23,12 @@
     "draft-check": "vite-node src/season/draftCheckMain.ts --",
     "mood-check": "vite-node src/season/moodCheckMain.ts --",
     "career-check": "vite-node src/season/careerCheckMain.ts --",
+    "trade-check": "vite-node src/trades/tradeCheckMain.ts --",
     "playing-time": "vite-node src/playingTime/main.ts --",
     "snap-spots": "vite-node src/snapSpots/main.ts --",
     "group-weights": "vite-node src/meeting/main.ts --",
     "meeting-check": "vite-node src/meeting/meetingCheckMain.ts --",
+    "personality-check": "vite-node src/season/personalityCheckMain.ts --",
     "standin-recount": "vite-node src/standin/main.ts --"
   },
   "dependencies": {

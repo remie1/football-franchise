@@ -8,7 +8,9 @@
  *   emergency signings, so every team with a game next week can field a side for it. With injured
  *   reserve on (ADR-085 step 15 part 2, `rosterMoves`), the week's moves on and off the list and its
  *   signings come before the depth chart, and make the emergency signings themselves.
- * Every day: unsigned players' patience (§6.1).
+ * Every day: unsigned players' patience (§6.1). On the days between the weeks' last days, the side
+ * check (ADR-086 §16, amended 2026-12-19): a team that can no longer field a side for its game this
+ * week (a man traded away mid-week) signs a man the day it finds out.
  * With `retirement: "choice"` (ADR-087 §12.4, AB8): each regular-season game week's starts are counted
  * before the week's chart rebuild, and on the three own-choice days (OFF_EVAL week 1 day 7, OFF_RESET_FA
  * week 1 day 2, training camp week 1 day 1) men may retire by their own choice (`retirement.ts`),
@@ -32,14 +34,18 @@ import {
   type CalendarPhase, type FranchiseEvent, type GameParticipation, type LeagueRules, type PlayerId, type PlayerState, type Position, type SeasonState,
   type StaffState, type Team, type TeamId,
 } from "@ff/contracts";
-import { minimumContract, minimumSalary } from "../cap/signings.js";
-import { flatCap, type CapForSeason } from "../draft/money.js";
+import { minimumContract, minimumSalary, seasonDealYears } from "../cap/signings.js";
+import { flatCap, release, type CapForSeason } from "../draft/money.js";
+import { WANTED } from "../draft/board.js";
 import type { DayStep, DayStepContext, LeaguePeople } from "../season/people.js";
 import { currentJob, seatOf } from "../staff/world.js";
 import { nextDay } from "../calendar/clock.js";
 import { ABILITY_FOLLOWS, abilityRules, agingSwitches, chartSpots, weekSide, type AgingOptions, type AgingRule } from "./aging.js";
 import { depthChartWeek, readBlur } from "./depthChart.js";
+import { snapPlanWeek } from "./snapPlan.js";
 import { PRACTICE_PHASES, developmentWeek } from "./development.js";
+import { campStanceWeek, offChartForStances } from "../personality/stances.js";
+import { promisedPlayingTime } from "../personality/requests.js";
 import { durabilityPerPointRule, gameInjuries, healWeek, isAvailable, weekInjuries } from "./injuries.js";
 import { addToInjuryRecord, keepInjuryRecordRule } from "./injuryRecord.js";
 import { INJURY_RATES } from "./injuryTables.js";
@@ -139,6 +145,13 @@ export interface PlayerStepsConfig extends AgingOptions {
    */
   readonly hurtRetire?: boolean;
   /**
+   * ADR-087 §12.19: the age table fitted per man with a deal: with `retirement: "choice"`, the yearly
+   * chance reads `retirement.ts` `RETIREMENT_CHANCE_DEALS` (with `freeAgentsRetire`,
+   * `FREE_AGENT_CHANCE_DEALS`), so a man with a deal for the coming season retires at the real rate per
+   * such man. Default off; with `retirement: "unsigned"` it throws. Works with every other retirement switch.
+   */
+  readonly dealRates?: boolean;
+  /**
    * The season runner's lineup rule (§10): a position this team cannot fill from these available
    * players, or undefined when it can field a side. Absent = every team can always be fielded, and
    * nobody is signed in an emergency.
@@ -154,7 +167,13 @@ export interface PlayerStepsConfig extends AgingOptions {
    */
   readonly lineupHopes?: boolean;
   /**
-   * The cap by season, for the emergency signings' one-year minimums (ADR-085's forecast), as the
+   * ADR-097 step 1: after each week's chart, plan every team's snap shares (`snapPlan.ts`) and keep the
+   * plan in `PlayerMemory.snapPlans`. Computed and reported only: nothing in the game reads it. Off by
+   * default; recorded in the switches only when true, so a save at the defaults is main's to the byte.
+   */
+  readonly snapSharing?: boolean;
+  /**
+   * The cap by season, for the emergency signings' minimums (ADR-085's forecast), as the
    * draft's `cap` prices its deals. Default: flat at the rules' cap, as the draft's default is. Up to
    * the CBA's last season (2030) the minimum is the CBA's table and the cap changes nothing; past it,
    * the table grows with the cap, so a league that signs players then needs one. `runSeason` gives
@@ -224,7 +243,9 @@ function teamsStillPlaying(phase: CalendarPhase, state: SeasonState, today: DayS
 /**
  * Teams with a game next week, who sign before it (§5.3): next week's scheduled teams in the regular
  * season; in the playoffs, the field's teams not yet knocked out (every team in the week before the
- * field is set, which is on the playoffs' first day). Nobody in the offseason.
+ * field is set, which is on the playoffs' first day). Nobody in the offseason. "Next week" is the next
+ * day's week: on a week's last day, after its games, the week to come; on the days before it, this
+ * week, whose games are on its last day (the side check's days, ADR-086 §16).
  */
 export function teamsPlayingNextWeek(ctx: DayStepContext, teams: readonly Team[]): ReadonlySet<string> {
   const next = nextDay(ctx.day, ctx.rules);
@@ -275,9 +296,11 @@ export function playerWeeks(people: LeaguePeople, ctx: DayStepContext, reports: 
   const weeks = new Map<string, PlayerWeek>();
   for (const p of people.players) {
     if (p.teamId === undefined || p.bio.draft === "PROSPECT") continue;
-    const withTeam = playing.has(String(p.teamId)) && PRACTICE_PHASES.has(phase);
+    // ADR-105 §4: a man holding out is away from his team (his own workouts); one holding in is with it but does not practice.
+    const stance = campStanceWeek(people.playerMemory?.personality, String(p.bio.id), String(p.teamId), ctx.day, ctx.rules);
+    const withTeam = stance?.away !== true && playing.has(String(p.teamId)) && PRACTICE_PHASES.has(phase);
     const hurt = p.condition.injury;
-    const practiced = !withTeam ? 0 : !hurt ? 1 : hurt.playable ? 0.5 : 0;
+    const practiced = !withTeam || stance !== undefined ? 0 : !hurt ? 1 : hurt.playable ? 0.5 : 0;
     const mine = byPlayer.get(String(p.bio.id)) ?? [];
     const side = spots === undefined ? sideOf(p.bio.position) : weekSide(spots.get(String(p.teamId))?.get(String(p.bio.id)), mine);
     const ownSnaps = side === undefined ? 0 : mine.reduce((n, r) => n + r.snaps[side], 0);
@@ -318,8 +341,8 @@ export function playerWeeks(people: LeaguePeople, ctx: DayStepContext, reports: 
 
 /**
  * Next man up (§5.3), a stopgap until the cap thread's injured reserve and street signings: before the
- * next game, a team that cannot field a side fills the spot it cannot fill, on a one-year minimum
- * deal: from its own practice squad first (`Team.practiceSquad`, ADR-086 C4), as real teams do, and
+ * next game, a team that cannot field a side fills the spot it cannot fill, on a minimum deal (through
+ * next season for a man in his first seasons, `seasonDealYears`, ADR-085): from its own practice squad first (`Team.practiceSquad`, ADR-086 C4), as real teams do, and
  * only when nobody there is fit, with the free agent who best fits. In either pool one who plays
  * that position is preferred; failing that, the best overall at it, listed there from now on. For a
  * kicker, punter or long snapper, a specialist off the street comes before a squad player of
@@ -328,7 +351,7 @@ export function playerWeeks(people: LeaguePeople, ctx: DayStepContext, reports: 
  * the true ratings (§7). A call-up leaves the practice squad for the roster and the position's depth
  * chart, and is a `CONTRACT_SIGNED` like a street signing (a squad player called up signs a standard
  * deal); a team with no practice squad signs from the street exactly as before. Where a contract book
- * is kept, each signing adds his one-year minimum to it, priced by `cap` (default: flat at `rules`'
+ * is kept, each signing adds his minimum to it, priced by `cap` (default: flat at `rules`'
  * cap, as the draft's deals are; it moves the price only past the CBA's last season), and a call-up
  * also ends his live practice-squad deal with that team at the call-up day (reason `EXPIRED`: no dead
  * money, since a squad deal has no bonus, and no event of its own, the `CONTRACT_SIGNED` tells it),
@@ -398,7 +421,9 @@ export function emergencySignings(
       if (calledUp) t = { ...t, practiceSquad: t.practiceSquad!.filter((id) => id !== pick.bio.id) };
       else freeAgents = freeAgents.filter((id) => id !== pick.bio.id);
       t = { ...t, roster: [...t.roster, pick.bio.id], depthChart: { ...t.depthChart, [position]: [...(t.depthChart[position] ?? []), pick.bio.id] } };
-      events.push({ type: "CONTRACT_SIGNED", payload: { player: pick.bio.id, team: t.id, kind: "MINIMUM", years: 1 } });
+      // A minimum deal that runs through next season when his team would hold his rights then (ADR-085).
+      const years = seasonDealYears(pick.bio.creditedSeasons ?? 0);
+      events.push({ type: "CONTRACT_SIGNED", payload: { player: pick.bio.id, team: t.id, kind: "MINIMUM", years } });
       if (calledUp && contracts) {
         // His squad deal ends at the call-up (ADR-087 §11): EXPIRED, so no charge (it has no bonus) and no event.
         const i = contracts.findIndex((c) =>
@@ -406,7 +431,7 @@ export function emergencySignings(
         if (i >= 0) contracts[i] = { ...contracts[i]!, ended: { at, reason: "EXPIRED" } };
       }
       contracts?.push(minimumContract({
-        player: pick.bio.id, team: t.id, season: at.season, signedAt: at, creditedSeasons: pick.bio.creditedSeasons ?? 0, years: 1, capForSeason: cap,
+        player: pick.bio.id, team: t.id, season: at.season, signedAt: at, creditedSeasons: pick.bio.creditedSeasons ?? 0, years, capForSeason: cap,
       }));
     }
   });
@@ -417,14 +442,127 @@ export function emergencySignings(
   };
 }
 
-/** The players' day steps for `runSeason` (§10). Empty when both switches are off. */
+/**
+ * ADR-086 §16: the league must play. With both switches off nobody is hurt and nobody grows, but the
+ * offseason can still leave a team unable to field a side (a team far over the cap after the draft cuts
+ * men down to a position's starters, and the street may fill the seats with other trades). So on every
+ * day, a team with a game before the week is out (on the week's last day, after its games, a game next
+ * week: `teamsPlayingNextWeek`) that cannot field a side signs a man, exactly as the players' week does
+ * with its switches on (`emergencySignings`), and then makes room on its 53 (`holdRosterLimit`).
+ * Amended 2026-12-19: every day, not only the week's last, since a man can leave in the week too (the
+ * trade market deals on the week's second day, ADR-095), and the next chance to sign would come after
+ * the game. With either switch on, the players' week signs on the week's last day as before
+ * (`weekEnd` false), so the check runs on the days between. It acts only for a team that cannot field a
+ * side, so a walk where every team can plays as before.
+ */
+function sideCheckStep(unfilled: NonNullable<PlayerStepsConfig["unfilled"]>, config: PlayerStepsConfig, weekEnd: boolean): DayStep {
+  return {
+    id: `${PLAYER_STEP_PREFIX}side-check`,
+    run: (people, ctx) => {
+      if (ctx.day.day === 7 && !weekEnd) return undefined;
+      const playing = teamsPlayingNextWeek(ctx, people.teams);
+      if (playing.size === 0) return undefined;
+      const signed = emergencySignings(people, ctx.day, unfilled, {
+        seed: ctx.seed, playing, rules: ctx.rules, ...(config.cap ? { cap: config.cap } : {}),
+        ...(config.medicalRead ? { medicalRead: config.medicalRead } : {}),
+        ...(config.lowestPrice ? { lowestPrice: config.lowestPrice } : {}),
+      });
+      if (signed.events.length === 0) return undefined;
+      const held = holdRosterLimit(signed.people, signed.events, ctx, unfilled);
+      return { people: held.people, events: [...signed.events, ...held.events] };
+    },
+  };
+}
+
+/**
+ * ADR-086 §16: the side check keeps the 53 (`rules.rosterLimit`), as a real team makes room for a man it
+ * signs. A team that today's signings put over the limit lets men go until it is back at it: each from its
+ * deepest spot (the most men beyond the wanted number, `WANTED`, then the most men, then the position's
+ * name), its weakest there by that side's coordinator's read (`readBlur`, as the signing is read), never
+ * a man signed today and never one whose going leaves a side it cannot field (then the next weakest, then
+ * the next spot). His deal ends as any cut's does (`release`: its dead money, where a book is kept). No
+ * waivers run here, so he goes to the street. A team with nobody it can let go stays over.
+ */
+function holdRosterLimit(
+  people: LeaguePeople, signings: readonly FranchiseEvent[], ctx: DayStepContext, unfilled: NonNullable<PlayerStepsConfig["unfilled"]>,
+): { people: LeaguePeople; events: FranchiseEvent[] } {
+  const limit = ctx.rules.rosterLimit;
+  const signedToday = new Set<string>();
+  const signingTeams = new Set<string>();
+  for (const e of signings) if (e.type === "CONTRACT_SIGNED") { signedToday.add(String(e.payload.player)); signingTeams.add(String(e.payload.team)); }
+  const byId = new Map(people.players.map((p) => [String(p.bio.id), p]));
+  const book = people.contracts ? [...people.contracts] : [];
+  const dead = [...(people.deadMoney ?? [])];
+  const gone: PlayerId[] = [];
+  const events: FranchiseEvent[] = [];
+  const fit = (t: Team) => new Set(t.roster.map(String).filter((id) => { const p = byId.get(id); return p !== undefined && isAvailable(p); }));
+  const without = (t: Team, id: string): Team => {
+    const depthChart: Team["depthChart"] = {};
+    for (const [pos, list] of Object.entries(t.depthChart) as [Position, PlayerId[]][]) {
+      const kept = list.filter((x) => String(x) !== id);
+      if (kept.length > 0 || list.length === 0) depthChart[pos] = kept;
+    }
+    return { ...t, roster: t.roster.filter((x) => String(x) !== id), depthChart };
+  };
+  /** The man the team lets go, if any (see above). */
+  const whoGoes = (t: Team): PlayerState | undefined => {
+    const men = t.roster.map((id) => byId.get(String(id))).filter((p): p is PlayerState => p !== undefined);
+    const count = new Map<Position, number>();
+    for (const p of men) count.set(p.bio.position, (count.get(p.bio.position) ?? 0) + 1);
+    const beyond = (pos: Position) => count.get(pos)! - WANTED[pos];
+    const spots = [...count.keys()].sort((a, b) => beyond(b) - beyond(a) || count.get(b)! - count.get(a)! || a.localeCompare(b));
+    for (const pos of spots) {
+      const seat = SIDE_SEAT[sideOf(pos)];
+      const lens = coordinator(people.staff, t.id, seat);
+      const read = new Map(men.filter((p) => p.bio.position === pos).map((p) => [String(p.bio.id),
+        positionOverall(pos, p.attributes.values) + readBlur({ seed: ctx.seed, at: ctx.day, team: t.id, seat, coordinator: lens, player: p.bio.id })]));
+      const weakestFirst = men.filter((p) => p.bio.position === pos && !signedToday.has(String(p.bio.id)))
+        .sort((a, b) => read.get(String(a.bio.id))! - read.get(String(b.bio.id))! || String(a.bio.id).localeCompare(String(b.bio.id)));
+      for (const p of weakestFirst) {
+        const left = without(t, String(p.bio.id));
+        if (unfilled(left, fit(left), byId) === undefined) return p;
+      }
+    }
+    return undefined;
+  };
+  const teams = people.teams.map((team) => {
+    if (!signingTeams.has(String(team.id))) return team;
+    let t = team;
+    while (t.roster.length > limit) {
+      const out = whoGoes(t);
+      if (out === undefined) break;
+      events.push(...release(book, dead, out.bio.id, t.id, ctx.day));
+      const { teamId: _gone, ...rest } = out;
+      byId.set(String(out.bio.id), rest as PlayerState);
+      gone.push(out.bio.id);
+      t = without(t, String(out.bio.id));
+    }
+    return t;
+  });
+  if (gone.length === 0) return { people, events };
+  return {
+    people: {
+      ...people, teams, players: people.players.map((p) => byId.get(String(p.bio.id))!), freeAgents: [...people.freeAgents, ...gone],
+      ...(people.contracts ? { contracts: book } : {}),
+      ...(people.deadMoney || dead.length > 0 ? { deadMoney: dead } : {}),
+    },
+    events,
+  };
+}
+
+/**
+ * The players' day steps for `runSeason` (§10). With both switches off, only the side check
+ * (`sideCheckStep`, every day) when the season runner brings its lineup rule, else none. With either
+ * on, the week, the own-choice days and the unsigned rule, then the side check for the days between
+ * the weeks' last days when the runner brings its lineup rule (ADR-086 §16, amended 2026-12-19).
+ */
 export function playerSteps(config: PlayerStepsConfig): DayStep[] {
   const development = config.development === true;
   const injuries = config.injuries === true;
   // AB9 refit (the injury record): checked first (a value it does not take throws, and so does true with
   // injuries off, even with no step to run, since it counts injuries).
   const keepRecord = keepInjuryRecordRule(config.keepInjuryRecord, injuries);
-  if (!development && !injuries) return [];
+  if (!development && !injuries) return config.unfilled ? [sideCheckStep(config.unfilled, config, true)] : [];
   // ADR-087 §12.1: the aging options, checked here (a misspelled value throws) and recorded only when they act.
   const aging: AgingRule = development && abilityRules(config) !== undefined ? "ability" : "position";
   // AB5: checked here too (a misspelled value throws), and acting (and recorded) only with injuries on.
@@ -451,13 +589,21 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
   const letGoStop = config.letGoStop === true;
   if (config.hurtRetire === true && retirement !== "choice") throw new RangeError('hurtRetire needs retirement: "choice"');
   const hurtRetire = config.hurtRetire === true;
+  if (config.dealRates === true && retirement !== "choice") throw new RangeError('dealRates needs retirement: "choice"');
+  const dealRates = config.dealRates === true;
+  // ADR-097 step 1: checked here too (a value it does not take throws), recorded only as true.
+  if (config.snapSharing !== undefined && typeof config.snapSharing !== "boolean") {
+    throw new RangeError(`snapSharing is true or false, not ${JSON.stringify(config.snapSharing)}`);
+  }
+  const snapSharing = config.snapSharing === true;
   const switches = {
     development, injuries, ...agingSwitches(config, development), ...(injuryRisk === "spot" ? { injuryRisk } : {}),
     ...(healingByAge ? {} : { healingByAge: false }), ...(perContact > 0 ? { perContact } : {}),
     ...(durabilityPerPoint === undefined ? {} : { durabilityPerPoint }),
     ...(keepRecord ? { keepInjuryRecord: true } : {}),
     ...(retirement === "choice" ? { retirement } : {}), ...(freeAgentsRetire ? { freeAgentsRetire } : {}),
-    ...(letGoStop ? { letGoStop } : {}), ...(hurtRetire ? { hurtRetire } : {}),
+    ...(letGoStop ? { letGoStop } : {}), ...(hurtRetire ? { hurtRetire } : {}), ...(dealRates ? { dealRates } : {}),
+    ...(snapSharing ? { snapSharing } : {}),
   };
   // What the spot path's injury steps take beyond the charts (AB6): the healing switch, only when off.
   const spotRules = healingByAge ? {} : { healingByAge: false };
@@ -468,11 +614,19 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
     id: `${PLAYER_STEP_PREFIX}week`,
     run: (people, ctx) => {
       const weekEnd = ctx.day.day === 7;
-      if (!weekEnd && (!injuries || ctx.games.length === 0)) return undefined;
+      if (!weekEnd && !((injuries || snapSharing) && ctx.games.length > 0)) return undefined;
       const held: PlayerMemory = people.playerMemory ?? emptyMemory();
       // AB8: the week's regular-season starts, read off the charts the games were played from (before this week's rebuild).
       const memory: PlayerMemory = retirement === "choice" && weekEnd ? countStarts(held, ctx.day, people.teams, ctx.games) : held;
       const reports = participationOf(ctx.games);
+      // ADR-097 step 1 (§4.4): this season's contact, for the snap plan's wear term; a new season starts it empty.
+      // Counted on every day with games (the game day is the week's last, preseason and playoffs included).
+      const snapPlanContact = snapSharing
+        ? {
+          season: ctx.day.season,
+          contact: addContact(held.snapPlanContact?.season === ctx.day.season ? held.snapPlanContact.contact : undefined, reports),
+        }
+        : undefined;
       const weeks = weekEnd ? playerWeeks(people, ctx, reports, aging) : new Map<string, PlayerWeek>();
       const events: FranchiseEvent[] = [];
       let players = people.players;
@@ -496,7 +650,9 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
         }
       }
       // The memory as the injury steps leave it: their history, and the injury record where one is kept.
-      const injured = (m: PlayerMemory): PlayerMemory => ({ ...m, injuries: history, ...(injuryRecord === undefined ? {} : { injuryRecord }) });
+      const injured = (m: PlayerMemory): PlayerMemory => ({
+        ...m, injuries: history, ...(injuryRecord === undefined ? {} : { injuryRecord }), ...(snapPlanContact === undefined ? {} : { snapPlanContact }),
+      });
       if (!weekEnd) return { people: { ...people, players, playerMemory: { ...injured(memory), switches } }, events };
 
       if (injuries) {
@@ -539,15 +695,29 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
           ...(config.ownerTeam ? { ownerTeam: config.ownerTeam } : {}),
         })
         : undefined;
+      // ADR-105 §4: the men a camp stance keeps off the chart this week (none without the stances), and §5: the men
+      // their head coach promised playing time after a trade request's talk (none without the requests).
+      const out = offChartForStances(moved, ctx.day, ctx.rules);
+      const promised = promisedPlayingTime(moved);
       const depth = depthChartWeek({
         at: ctx.day, rules: ctx.rules, seed: ctx.seed, teams: moved.teams, players: moved.players,
-        ...(hopes ? { hopes } : {}),
+        ...(hopes ? { hopes } : {}), ...(out ? { out } : {}), ...(promised ? { promised } : {}),
         ...(moved.staff ? { staff: moved.staff } : {}),
         memory: { ...injured(memory), ...(contact === undefined ? {} : { contact }) }, reports,
         ...(config.ownerTeam ? { ownerTeam: config.ownerTeam } : {}),
       });
       events.push(...depth.events);
-      let next: LeaguePeople = { ...moved, teams: depth.teams, players: depth.players, playerMemory: { ...depth.memory, switches } };
+      // ADR-097 step 1: the week's snap plans, from the chart just set; replaced each week, never read by the game.
+      const snapPlans = snapSharing
+        ? snapPlanWeek({
+          at: ctx.day, seed: ctx.seed, teams: depth.teams, players: depth.players, memory: depth.memory,
+          ...(moved.staff ? { staff: moved.staff } : {}), ...(config.ownerTeam ? { ownerTeam: config.ownerTeam } : {}),
+        })
+        : undefined;
+      let next: LeaguePeople = {
+        ...moved, teams: depth.teams, players: depth.players,
+        playerMemory: { ...depth.memory, switches, ...(snapPlans ? { snapPlans } : {}), ...(snapPlanContact ? { snapPlanContact } : {}) },
+      };
       if (config.unfilled && !config.rosterMoves) {
         const signed = emergencySignings(next, ctx.day, config.unfilled, {
           seed: ctx.seed, playing: teamsPlayingNextWeek(ctx, next.teams), rules: ctx.rules, ...(config.cap ? { cap: config.cap } : {}),
@@ -568,7 +738,7 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
       if (timing === undefined) return undefined;
       const r = ownRetirements({
         people, at: ctx.day, timing, seed: ctx.seed, rules: ctx.rules, cap: config.cap ?? flatCap(ctx.rules), ...(freeAgentsRetire ? { freeAgents: true } : {}),
-        ...(letGoStop ? { letGoStop: true } : {}), ...(hurtRetire ? { hurtRetire: true } : {}),
+        ...(letGoStop ? { letGoStop: true } : {}), ...(hurtRetire ? { hurtRetire: true } : {}), ...(dealRates ? { dealRates: true } : {}),
       });
       return { people: { ...r.people, playerMemory: { ...(r.people.playerMemory ?? emptyMemory()), switches } }, events: r.events };
     },
@@ -584,6 +754,8 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
     },
   };
 
-  return retirement === "choice" ? [week, retire, unsigned] : [week, unsigned];
+  // ADR-086 §16 (amended 2026-12-19): the side check on the days between the weeks' last days, last.
+  const side = config.unfilled ? [sideCheckStep(config.unfilled, config, false)] : [];
+  return retirement === "choice" ? [week, retire, unsigned, ...side] : [week, unsigned, ...side];
 }
 

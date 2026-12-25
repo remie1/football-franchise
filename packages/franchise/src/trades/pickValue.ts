@@ -194,21 +194,37 @@ export const HOT_SEAT_HURRY = 0.3;
 /** The team's course tilt on every pick's value (owner's ruling). CHOSEN size. */
 export const COURSE_TILT: Readonly<Record<TeamDirection, number>> = { REBUILD: 1.1, RETOOL: 1, CONTEND: 0.9 };
 
-/** COUNTED: one standard deviation of a whole class's value, and of a first round's, as a share of the mean. */
+/**
+ * COUNTED (nflverse `draft_picks` 2000-16, career `w_av` summed by class): one standard deviation of a
+ * whole class's value, and of a first round's, as a share of the mean. Mostly career luck, not class
+ * strength: with the men shuffled among classes within each pick slot, the first round's still varies
+ * 11.3% (the draft thread's check, 2026-12-18), so a class's own strength varies about 0-6% in the first
+ * round and about 2% whole. Kept as the real yardstick only: grades and pick values read our own
+ * league's class-to-class spread (`classNorm`, `trades/reads.ts`).
+ */
 export const CLASS_SPREAD = { whole: 0.061, firstRound: 0.126 } as const;
 
 export type ClassGrade = "A" | "B" | "C" | "D" | "F";
 
-/** A class's letter from its true strength (its value over the average class, less 1). Cutoffs CHOSEN. */
-export function classGrade(strength: number): ClassGrade {
-  const z = strength / CLASS_SPREAD.whole;
+/**
+ * A class's letter from its strength (its value over the average class, less 1), in units of our own
+ * league's class-to-class spread `sd` (`ClassNorm.sdWhole` for a whole class, `sdFirstRound` for a first
+ * round). Cutoffs CHOSEN: A at 1.5 spreads over the average, F at 1.5 under.
+ */
+export function classGrade(strength: number, sd: number): ClassGrade {
+  const z = sd > 0 ? strength / sd : 0;
   return z >= 1.5 ? "A" : z >= 0.5 ? "B" : z > -0.5 ? "C" : z > -1.5 ? "D" : "F";
 }
 
-/** A class's effect on pick n's objective value: first-round picks move about twice as much (counted). */
-export function classMultiplier(strength: number, n: number): number {
-  const k = n <= 32 ? CLASS_SPREAD.firstRound / CLASS_SPREAD.whole : 1;
-  return Math.max(0.5, 1 + strength * k);
+/**
+ * A class's effect on pick n's objective value: as many percent as the class is above or below the
+ * average. Step 5c's read (`trades/reads.ts`) gives two numbers: first-round picks follow the first
+ * round's strength, the rest the whole class's. One number counts for every pick alike (the real first
+ * round's wider spread is mostly career luck, so it is no reason to move first-round picks more).
+ */
+export function classMultiplier(strength: number | { whole: number; firstRound: number }, n: number): number {
+  const s = typeof strength === "number" ? strength : n <= 32 ? strength.firstRound : strength.whole;
+  return Math.max(0.5, 1 + s);
 }
 
 /** Where a pick may land: slots with their chances (adding to 1). */
@@ -238,8 +254,8 @@ export interface PickValueInput {
   /** His future-pick dial (1 = the market's). */
   dial?: number;
   direction?: TeamDirection;
-  /** The class's true strength (value over the average class, less 1); absent = an average class. */
-  classStrength?: number;
+  /** The class's strength (value over the average class, less 1), one number or whole and first round; absent = an average class. */
+  classStrength?: number | { whole: number; firstRound: number };
   /** His front-office style (0..100), weighing Market against Surplus; absent = the middle. */
   style?: number;
   /** His hot-seat pressure (0..1, ADR-094): hurries his dial by up to `HOT_SEAT_HURRY`. */

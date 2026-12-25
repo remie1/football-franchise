@@ -609,6 +609,22 @@
         "Musical chairs: {count} coordinator seats turn over"
       ]
     },
+    "COORDINATOR_ROUNDUP.one": {
+      "straight": [
+        "{teamCity} make a coordinator change"
+      ],
+      "punchy": [
+        "New voice on the {team} staff: a coordinator seat changes hands"
+      ]
+    },
+    "COORDINATOR_ROUNDUP.oneStaff": {
+      "straight": [
+        "{teamCity} change {countWord} coordinators"
+      ],
+      "punchy": [
+        "Shake-up on the {team} staff: {countWord} coordinator seats turn over"
+      ]
+    },
     "LEAK.boss": {
       "straight": [
         "Sources: {teamCity} {holder} frustrated with head coach",
@@ -859,6 +875,537 @@
       ],
       "punchy": [
         "Coaches' room heats up in {teamCity}"
+      ]
+    },
+    "COACH_HOT_SEAT": {
+      "straight": [
+        "Pressure builds on {teamCity} head coach"
+      ],
+      "punchy": [
+        "Heat rising on the {team} sideline"
+      ]
+    },
+    "COACH_HOT_SEAT.whispers": {
+      "straight": [
+        "Questions grow about {teamCity} head coach at {record}",
+        "{teamCity} head coach starts to feel the heat at {record}"
+      ],
+      "punchy": [
+        "Whispers start in {teamCity} at {record}",
+        "{team} at {record}: how safe is the coach?"
+      ]
+    },
+    "COACH_HOT_SEAT.hot": {
+      "straight": [
+        "{teamCity} head coach on the hot seat at {record}",
+        "Seat gets hotter for {teamCity} head coach after falling to {record}"
+      ],
+      "punchy": [
+        "Hot seat: {team} coach feels it at {record}",
+        "{record} and sinking: {team} coach under fire"
+      ]
+    },
+    "COACH_HOT_SEAT.brink": {
+      "straight": [
+        "{teamCity} head coach's job hangs by a thread at {record}",
+        "Time may be running out for {teamCity} head coach at {record}"
+      ],
+      "punchy": [
+        "On the brink: {team} coach at {record}",
+        "Is this the end for the {team} coach?"
+      ]
+    },
+    "COACH_HOT_SEAT.saved": {
+      "straight": [
+        "Playoff berth eases the pressure on {teamCity} head coach",
+        "{teamCity} head coach answers his critics with a playoff spot"
+      ],
+      "punchy": [
+        "Seat cools: {team} coach saved by the playoffs",
+        "Postseason bound, and off the hot seat in {teamCity}"
+      ]
+    },
+    "COACH_HOT_SEAT.cooled": {
+      "straight": [
+        "{teamCity} head coach steadies the ship at {record}"
+      ],
+      "punchy": [
+        "Heat's off in {teamCity}, for now",
+        "{team} coach rides out the storm at {record}"
+      ]
+    },
+    "COACH_HOT_SEAT.survived": {
+      "straight": [
+        "{teamCity} head coach keeps his job after a hard season"
+      ],
+      "punchy": [
+        "Still standing: {team} coach survives"
+      ]
+    },
+    "FIRST_YEAR_COACH": {
+      "straight": [
+        "New {teamCity} head coach settles in"
+      ],
+      "punchy": [
+        "New era in {teamCity}"
+      ]
+    },
+    "FIRST_YEAR_COACH.honeymoon": {
+      "straight": [
+        "New {teamCity} head coach has them at {record} so far",
+        "{teamCity}'s first-year head coach has them at {record} at midseason"
+      ],
+      "punchy": [
+        "Honeymoon in {teamCity}: new coach at {record}",
+        "So far, so good for the new {team} coach"
+      ]
+    },
+    "FIRST_YEAR_COACH.doubts": {
+      "straight": [
+        "Early doubts about new {teamCity} head coach at {record}",
+        "{teamCity}'s first-year head coach stumbles to {record}"
+      ],
+      "punchy": [
+        "Rough start for the new {team} coach",
+        "{record} at the turn: new {team} coach under early fire"
+      ]
+    },
+    "FIRST_YEAR_COACH.goodStart": {
+      "straight": [
+        "{teamCity} head coach's first season ends at {record}, a promising start"
+      ],
+      "punchy": [
+        "Year one in the books: {team} coach delivers at {record}"
+      ]
+    },
+    "FIRST_YEAR_COACH.roughStart": {
+      "straight": [
+        "{teamCity} head coach's first season ends at {record}, a year to forget"
+      ],
+      "punchy": [
+        "Year one, {record}: long offseason for the new {team} coach"
+      ]
+    },
+    "FRONT_OFFICE_SPLIT": {
+      "straight": [
+        "{teamCity} front office and head coach at odds"
+      ],
+      "punchy": [
+        "Trouble upstairs in {teamCity}"
+      ]
+    },
+    "FRONT_OFFICE_SPLIT.split": {
+      "straight": [
+        "Sources: {teamCity} general manager and head coach don't see eye to eye",
+        "Rift reported between {teamCity} GM and head coach"
+      ],
+      "punchy": [
+        "Cracks between the {team} GM and coach",
+        "{team} GM and coach on different pages"
+      ]
+    },
+    "FRONT_OFFICE_SPLIT.feud": {
+      "straight": [
+        "{teamCity} general manager and head coach feud grows",
+        "Tension between {teamCity} GM and head coach is out in the open"
+      ],
+      "punchy": [
+        "Feud in {teamCity}: GM vs. coach",
+        "{team} power struggle heats up"
+      ]
+    },
+    "FRONT_OFFICE_SPLIT.breaking": {
+      "straight": [
+        "{teamCity} general manager and head coach at a breaking point",
+        "Something has to give between {teamCity} GM and head coach"
+      ],
+      "punchy": [
+        "Breaking point in {teamCity}",
+        "{team} GM and coach can't go on like this"
+      ]
+    },
+    "FRONT_OFFICE_SPLIT.patched": {
+      "straight": [
+        "{teamCity} general manager and head coach patch things up"
+      ],
+      "punchy": [
+        "Peace in {teamCity}: GM and coach mend fences"
+      ]
+    },
+    "FRONT_OFFICE_SPLIT.cooled": {
+      "straight": [
+        "Tension eases between {teamCity} general manager and head coach"
+      ],
+      "punchy": [
+        "Calm returns upstairs in {teamCity}"
+      ]
+    },
+    "GM_HOT_SEAT": {
+      "straight": [
+        "Pressure on {teamCity} general manager"
+      ],
+      "punchy": [
+        "{team} GM under the microscope"
+      ]
+    },
+    "GM_HOT_SEAT.questions": {
+      "straight": [
+        "Questions for {teamCity} general manager after going {record}",
+        "{record} and no playoffs: {teamCity} GM faces questions"
+      ],
+      "punchy": [
+        "{team} GM has some explaining to do",
+        "Another long winter for the {team} front office"
+      ]
+    },
+    "GM_HOT_SEAT.hot": {
+      "straight": [
+        "{teamCity} general manager on the hot seat after another losing season",
+        "Second straight miss puts {teamCity} GM under fire"
+      ],
+      "punchy": [
+        "Hot seat: {team} GM after another miss",
+        "Patience runs thin with the {team} GM"
+      ]
+    },
+    "GM_HOT_SEAT.brink": {
+      "straight": [
+        "{teamCity} general manager's job in serious danger",
+        "Ownership's patience with {teamCity} GM nearly gone"
+      ],
+      "punchy": [
+        "Last chance for the {team} GM?",
+        "{team} GM on the brink"
+      ]
+    },
+    "GM_HOT_SEAT.saved": {
+      "straight": [
+        "Playoff berth takes the heat off {teamCity} general manager"
+      ],
+      "punchy": [
+        "{team} GM's plan finally pays off"
+      ]
+    },
+    "GM_HOT_SEAT.eased": {
+      "straight": [
+        "Winning season eases the pressure on {teamCity} general manager"
+      ],
+      "punchy": [
+        "Breathing room for the {team} GM"
+      ]
+    },
+    "GM_HOT_SEAT.fired": {
+      "straight": [
+        "{teamCity} fire their general manager",
+        "{teamCity} move on from general manager after losing run"
+      ],
+      "punchy": [
+        "{team} clean out the front office",
+        "GM out in {teamCity}"
+      ]
+    },
+    "GM_HOT_SEAT.gone": {
+      "straight": [
+        "{teamCity} general manager departs"
+      ],
+      "punchy": [
+        "{team} need a new GM"
+      ]
+    },
+    "REBUILD": {
+      "straight": [
+        "{teamCity} stays the course on its rebuild"
+      ],
+      "punchy": [
+        "The rebuild rolls on for the {team}"
+      ]
+    },
+    "REBUILD.growingPains": {
+      "straight": [
+        "Patience wears thin as the {teamCity} rebuild drags on",
+        "{teamCity} misses the playoffs again in year two of its rebuild"
+      ],
+      "punchy": [
+        "Growing pains for the rebuilding {team}",
+        "Still waiting: the {team} rebuild misses again"
+      ]
+    },
+    "REBUILD.restless": {
+      "straight": [
+        "Fans grow restless as the {teamCity} rebuild stalls",
+        "Another lost year in the {teamCity} rebuild"
+      ],
+      "punchy": [
+        "How much longer? The {team} rebuild stalls",
+        "Rebuild going nowhere for the {team}"
+      ]
+    },
+    "REBUILD.arrived": {
+      "straight": [
+        "The rebuild is over: {teamCity} is back in the playoffs",
+        "{teamCity} finishes its rebuild with a playoff berth"
+      ],
+      "punchy": [
+        "Rebuild pays off: the {team} are back",
+        "From rebuild to the playoffs: the {team} have arrived"
+      ]
+    },
+    "REBUILD.fellShort": {
+      "straight": [
+        "{teamCity} went all in and missed the playoffs",
+        "All-in season ends without a playoff spot for {teamCity}"
+      ],
+      "punchy": [
+        "All in, and out: the {team} miss the postseason",
+        "The {team} pushed their chips in and came up empty"
+      ]
+    },
+    "REBUILD.reset": {
+      "straight": [
+        "{teamCity} rebuild starts over as its general manager departs"
+      ],
+      "punchy": [
+        "Back to square one for the {team}"
+      ]
+    },
+    "DROUGHT_OR_DYNASTY": {
+      "straight": [
+        "{teamCity} playoff wait goes on"
+      ],
+      "punchy": [
+        "The wait goes on for the {team}"
+      ]
+    },
+    "DROUGHT_OR_DYNASTY.drought": {
+      "straight": [
+        "{teamCity} misses the playoffs for the {nth} straight season",
+        "Playoff drought in {teamCity} reaches {countWord} seasons"
+      ],
+      "punchy": [
+        "No playoffs again: the {team} wait goes on",
+        "The {team} miss out for the {nth} year running"
+      ]
+    },
+    "DROUGHT_OR_DYNASTY.longDrought": {
+      "straight": [
+        "{teamCity} playoff drought hits {countWord} seasons",
+        "No playoffs in {teamCity} for {countWord} straight seasons"
+      ],
+      "punchy": [
+        "Still no playoffs for the {team} after {countWord} seasons",
+        "The long wait in {teamCity} gets longer"
+      ]
+    },
+    "DROUGHT_OR_DYNASTY.ended": {
+      "straight": [
+        "{teamCity} ends its {countWord}-season playoff drought",
+        "Drought over: {teamCity} is back in the playoffs after {countWord} seasons"
+      ],
+      "punchy": [
+        "The wait is over: the {team} are in",
+        "Party in {teamCity}: the playoff drought is over"
+      ]
+    },
+    "DROUGHT_OR_DYNASTY.dynasty": {
+      "straight": [
+        "Dynasty: the {team} win {countWord} titles in {spanWord} seasons",
+        "{teamCity} builds a dynasty with its {nth} title in {spanWord} seasons"
+      ],
+      "punchy": [
+        "Dynasty in {teamCity}",
+        "The {team} dynasty is here"
+      ]
+    },
+    "DROUGHT_OR_DYNASTY.empire": {
+      "straight": [
+        "The {team} win {countWord} titles in {spanWord} seasons",
+        "{teamCity} adds its {nth} title in {spanWord} seasons"
+      ],
+      "punchy": [
+        "The {team} dynasty rolls on",
+        "Nobody can stop the {team}"
+      ]
+    },
+    "DROUGHT_OR_DYNASTY.broken": {
+      "straight": [
+        "The {team} dynasty ends with a missed postseason",
+        "{teamCity} misses the playoffs, and its dynasty is over"
+      ],
+      "punchy": [
+        "End of the line for the {team} dynasty",
+        "The {team} reign is over"
+      ]
+    },
+    "RIVALRY": {
+      "straight": [
+        "{teamCity} and {opponentCity} build a rivalry"
+      ],
+      "punchy": [
+        "The {team} and the {opponent}: it's personal now"
+      ]
+    },
+    "RIVALRY.heated": {
+      "straight": [
+        "A rivalry is born: {teamCity} and {opponentCity}",
+        "{teamCity} and {opponentCity} are rivals now"
+      ],
+      "punchy": [
+        "Bad feelings brewing between the {team} and the {opponent}",
+        "The {team} and the {opponent}: this one has an edge now"
+      ]
+    },
+    "RIVALRY.bitter": {
+      "straight": [
+        "The {teamCity}-{opponentCity} rivalry turns bitter",
+        "Another big one, and {teamCity} and {opponentCity} can't stand each other"
+      ],
+      "punchy": [
+        "No love lost between the {team} and the {opponent}",
+        "The {team} and the {opponent}: a full-blown grudge"
+      ]
+    },
+    "COACHING_TREE": {
+      "straight": [
+        "{teamCity} head coach meets his old team"
+      ],
+      "punchy": [
+        "Reunion day for the {team} coach"
+      ]
+    },
+    "COACHING_TREE.beatOld": {
+      "straight": [
+        "{teamCity} head coach beats his old team, the {opponent}",
+        "{teamCity} head coach gets the better of his old team"
+      ],
+      "punchy": [
+        "Sweet reunion: the {team} coach beats his old team",
+        "The {team} coach wins one against his old {opponent}"
+      ]
+    },
+    "COACHING_TREE.lostToOld": {
+      "straight": [
+        "{teamCity} head coach falls to his old team, the {opponent}",
+        "{opponentCity} spoils its old coordinator's reunion"
+      ],
+      "punchy": [
+        "Not this time: the {opponent} beat their old coordinator",
+        "Rough reunion for the {team} coach"
+      ]
+    },
+    "COACHING_TREE.tiedOld": {
+      "straight": [
+        "{teamCity} head coach and his old team play to a tie"
+      ],
+      "punchy": [
+        "No winner in the {team} coach's reunion with the {opponent}"
+      ]
+    },
+    "BIG_SEASON": {
+      "straight": [
+        "{teamCity} defies what was expected at {record}"
+      ],
+      "punchy": [
+        "Nobody saw the {team} season coming"
+      ]
+    },
+    "BIG_SEASON.surprise": {
+      "straight": [
+        "{teamCity}, picked for about {expected} wins, finishes {record}",
+        "Picked for about {expected} wins, {teamCity} goes {record}"
+      ],
+      "punchy": [
+        "Nobody saw this coming: the {team} finish {record}",
+        "Surprise of the season: the {team} at {record}"
+      ]
+    },
+    "BIG_SEASON.collapse": {
+      "straight": [
+        "{teamCity}, picked for about {expected} wins, falls to {record}",
+        "Season of collapse in {teamCity}: {record}"
+      ],
+      "punchy": [
+        "What happened? The {team} collapse to {record}",
+        "From contender to {record}: the {team} fall apart"
+      ]
+    },
+    "END_OF_AN_ERA": {
+      "straight": [
+        "End of an era: {teamCity} head coach leaves after {count} seasons"
+      ],
+      "punchy": [
+        "End of an era in {teamCity}"
+      ]
+    },
+    "END_OF_AN_ERA.fired": {
+      "straight": [
+        "{teamCity} fires its head coach after {count} seasons",
+        "{teamCity} moves on from its head coach of {count} seasons"
+      ],
+      "punchy": [
+        "End of an era: the {team} fire their coach after {count} seasons",
+        "{count} seasons, and the {team} say it's over"
+      ]
+    },
+    "END_OF_AN_ERA.retired": {
+      "straight": [
+        "{teamCity} head coach steps down after {count} seasons"
+      ],
+      "punchy": [
+        "End of an era: the {team} coach walks away after {count} seasons"
+      ]
+    },
+    "END_OF_AN_ERA.hiredAway": {
+      "straight": [
+        "{teamCity} head coach leaves for a new job after {count} seasons"
+      ],
+      "punchy": [
+        "End of an era: the {team} coach moves on after {count} seasons"
+      ]
+    },
+    "END_OF_AN_ERA.expired": {
+      "straight": [
+        "{teamCity} and its head coach part ways after {count} seasons"
+      ],
+      "punchy": [
+        "After {count} seasons, the {team} and their coach go separate ways"
+      ]
+    },
+    "LOCKER_ROOM": {
+      "straight": [
+        "Locker room tension in {teamCity}"
+      ],
+      "punchy": [
+        "Unrest in the {team} locker room"
+      ]
+    },
+    "LOCKER_ROOM.uneasy": {
+      "straight": [
+        "Grumbling grows in the {teamCity} locker room at {record}",
+        "Not everyone is happy in {teamCity} at {record}"
+      ],
+      "punchy": [
+        "Trouble brewing in the {team} locker room",
+        "{team} locker room getting restless at {record}"
+      ]
+    },
+    "LOCKER_ROOM.lost": {
+      "straight": [
+        "Has the {teamCity} head coach lost the locker room?",
+        "{teamCity} locker room splinters at {record}"
+      ],
+      "punchy": [
+        "Lost room in {teamCity}?",
+        "{team} players tuning out at {record}"
+      ]
+    },
+    "LOCKER_ROOM.mended": {
+      "straight": [
+        "{teamCity} locker room pulls back together",
+        "Calm returns to the {teamCity} locker room at {record}"
+      ],
+      "punchy": [
+        "{team} back on the same page",
+        "Peace in the {team} locker room"
       ]
     }
   }

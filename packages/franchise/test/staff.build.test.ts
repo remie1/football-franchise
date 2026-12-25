@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { COACH_ATTRIBUTE_REGISTRY_V1, createRng } from "@ff/contracts";
 import {
   averageSkill, buildLeague, buildStaff, freshStaff, makeCoach, seatOf, sideOf, currentJob, isRetired,
-  SEATS, STAFF_TUNING, COACH_SKILLS, MEETING_SKILLS,
+  SEATS, STAFF_TUNING, COACH_SKILLS, MEETING_SKILLS, PERSONALITY_SKILLS,
 } from "../src/index.js";
 import type { StaffWorld } from "../src/index.js";
 
@@ -39,7 +39,7 @@ describe("coach maker (ADR-080 C1)", () => {
   });
 
   it("rates every coach on all 19 skills and ADR-081's five meeting skills, 1-99", () => {
-    expect([...COACH_SKILLS, ...MEETING_SKILLS]).toEqual(Object.keys(COACH_ATTRIBUTE_REGISTRY_V1));
+    expect([...COACH_SKILLS, ...MEETING_SKILLS, ...PERSONALITY_SKILLS]).toEqual(Object.keys(COACH_ATTRIBUTE_REGISTRY_V1));
     expect(COACH_SKILLS).toHaveLength(19);
     for (const s of world.staff) {
       for (const id of [...COACH_SKILLS, ...MEETING_SKILLS]) {
@@ -48,6 +48,15 @@ describe("coach maker (ADR-080 C1)", () => {
         expect(v).toBeGreaterThanOrEqual(1);
         expect(v).toBeLessThanOrEqual(99);
       }
+    }
+  });
+
+  it("draws none of ADR-102 P2's personality traits yet: every coach reads 50 on them, the sheet he had before", () => {
+    expect(PERSONALITY_SKILLS).toEqual(["edge", "patience", "handsOn", "playersVoice"]);
+    const sheet = [...COACH_SKILLS, ...MEETING_SKILLS].sort();
+    for (const s of world.staff) {
+      for (const id of PERSONALITY_SKILLS) expect(s.attributes[id], `${String(s.id)} ${id}`).toBeUndefined();
+      expect(Object.keys(s.attributes).sort(), String(s.id)).toEqual(sheet);
     }
   });
 

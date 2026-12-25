@@ -56,6 +56,8 @@ export const LINES = {
 export const ONCE_A_SEASON: ReadonlySet<string> = new Set([
   "LAST_UNBEATEN", "UNBEATEN_FALLS", "LAST_WINLESS", "FIRST_WIN",
   "CLINCHED_DIVISION", "CLINCHED_PLAYOFFS", "ELIMINATED",
+  // ADR-100 step 2: a season far above or below what was expected.
+  "BIG_SEASON",
 ]);
 
 /** At most this many stories of one kind in an edition, so a week isn't four routs. */
@@ -100,7 +102,7 @@ export const STORY_FACTS: Readonly<Record<string, readonly string[]>> = {
   // ADR-084: the coaching beat (coaching changes, Q5 a; leaks and grudges, Q4 b). Staff by job, never by name.
   COACH_DEPARTS: ONE_TEAM,
   COACH_HIRED: [...ONE_TEAM, "formerJob", "formerTeam", "formerCity"],
-  COORDINATOR_ROUNDUP: ["count", "countWord", "teamCount"],
+  COORDINATOR_ROUNDUP: [...ONE_TEAM, "count", "countWord", "teamCount"],
   LEAK: [...ONE_TEAM, "holder", "target"],
   RIFT: [...ONE_TEAM, "holder", "target"],
   // ADR-094 step 5: the GM and his head coach split over the season's course. Jobs, never names.
@@ -109,4 +111,15 @@ export const STORY_FACTS: Readonly<Record<string, readonly string[]>> = {
   // ADR-081: the end-of-season meeting, a team's turn of course and a heated argument that gets out.
   COURSE_SET: ONE_TEAM,
   MEETING_LEAK: ONE_TEAM,
+  // ADR-100 step 1: storylines, one headline at each change of stage or ending (the flavor names it).
+  COACH_HOT_SEAT: ONE_TEAM, FIRST_YEAR_COACH: ONE_TEAM, FRONT_OFFICE_SPLIT: ONE_TEAM, GM_HOT_SEAT: ONE_TEAM,
+  // ADR-100 step 2: the long storylines (two teams in a rivalry and a coaching tree), a big season, the end of an era.
+  REBUILD: ONE_TEAM,
+  DROUGHT_OR_DYNASTY: [...ONE_TEAM, "count", "countWord", "nth", "spanWord"],
+  RIVALRY: [...ONE_TEAM, "opponent", "opponentCity", "opponentRecord"],
+  COACHING_TREE: [...ONE_TEAM, "opponent", "opponentCity", "opponentRecord"],
+  BIG_SEASON: [...ONE_TEAM, "expected"],
+  END_OF_AN_ERA: [...ONE_TEAM, "count"],
+  // ADR-102 step 3: the locker room, read from the weekly room reading (one headline at each change of stage or ending).
+  LOCKER_ROOM: ONE_TEAM,
 };

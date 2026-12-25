@@ -237,6 +237,13 @@ export interface AheadView {
   doubtAt(team: TeamId | undefined, p: PlayerState, k: number, mode: SeatDoubt): number;
   /** The years `team` looks ahead by its direction (its starters' years); no team or no direction yet, the middle. */
   yearsAhead(team: TeamId | undefined): number;
+  /**
+   * ADR-095 §3.3 (trades, step 7): under the growth curve (ADR-087 §12.13), how far a man's own hidden
+   * curve's expected change `k` years ahead (1 to 3) lies from the typical man's, which `changeAt`
+   * reads. The trade market's traditional GM reads a share of it (`styleRead`). 0 under today's
+   * growth, which every reader already reads as his own, and for a man not judged ahead.
+   */
+  curveGapAt?(p: PlayerState, k: number): number;
 }
 
 /**
@@ -438,6 +445,19 @@ export function aheadView(base: Rate, options: AheadOptions = {}): AheadView {
     if (path === undefined) {
       path = expectedOverallPath(p, { at: ctx.at, starter: startersNow(ctx).has(String(p.bio.id)), years: AHEAD.most, ...(ctx.rules ? { rules: ctx.rules } : {}), ...aging });
       paths.set(key, path);
+    }
+    return path;
+  };
+  /** Under the growth curve: the same on his own hidden curve (the walk told his level and timing), for `curveGapAt`. */
+  const ownPaths = new Map<string, readonly number[]>();
+  const ownPathOf = (p: PlayerState, ctx: AheadContext): readonly number[] => {
+    const key = `${String(p.bio.id)}|${decisionSeason(ctx.at)}`;
+    let path = ownPaths.get(key);
+    if (path === undefined) {
+      path = expectedOverallPath(p, {
+        at: ctx.at, starter: startersNow(ctx).has(String(p.bio.id)), years: AHEAD.most, ...(ctx.rules ? { rules: ctx.rules } : {}), ...aging, truth: true,
+      });
+      ownPaths.set(key, path);
     }
     return path;
   };
@@ -718,6 +738,11 @@ export function aheadView(base: Rate, options: AheadOptions = {}): AheadView {
       if (!now || !judgesAhead(p)) return 0;
       const n = Math.max(1, Math.min(AHEAD.most, Math.round(k)));
       return (pathOf(p, now)[n - 1] ?? 0) + errorOf(team, p, now) * n;
+    },
+    curveGapAt(p, k) {
+      if (!now || !judgesAhead(p) || aging.growth !== "curve") return 0;
+      const n = Math.max(1, Math.min(AHEAD.most, Math.round(k)));
+      return (ownPathOf(p, now)[n - 1] ?? 0) - (pathOf(p, now)[n - 1] ?? 0);
     },
     doubtAt(team, p, k, mode) {
       if (!now || !judgesAhead(p)) return 0;

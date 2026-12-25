@@ -186,6 +186,8 @@ The aging thread's 20-season runs found that about 100 above-average players a y
 
 Real (counted from OverTheCap, deals of 1.5%+ of the cap that ran out in 2016 to 2022, n = 1,799): of the veterans whose deal ran out, 94% of those 26 or younger signed again within two years, 89% at 27 to 28, 86% at 29 to 30, 71% at 31 to 32 and 58% at 33 or older. About half of those next deals were for one year.
 
+Recount, 2026-12-25 (ADR-085, "The own read and the extension read join the money rules"): the count above took every deal by its planned last season, deals cut short among them. Counted as the career check counts its expiries (deals that ran their course, extended in their last season, or played out by a man who stopped before they ran out; age on September 1 of the last season), 97% at 26 or younger signed again within two years, 95% at 27 to 28, 88% at 29 to 30, 79% at 31 to 32 and 66% at 33 or older (n = 959); 51% of the next deals were for one year.
+
 The changes:
 
 - A team never offers more than the player asks.

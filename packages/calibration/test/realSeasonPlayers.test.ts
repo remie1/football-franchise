@@ -15,14 +15,23 @@ import { isTruthLayerEvent, type CalendarStamp, type GameParticipation } from "@
 import { buildLeague, buildStaff } from "@ff/franchise";
 import { peopleResolver, reservePool, runRealSeason } from "../src/season/realSeason.js";
 import { buildGeneratedLeague } from "../src/season/generatedLeague.js";
-import { forSwitches, readStandInFile } from "../src/season/standInLeague.js";
+import { forSwitches, readStandInFile, rolledVolatility } from "../src/season/standInLeague.js";
+import { withoutPersonality } from "./personalityStrip.js";
 
 /** The committed stand-in league, with its growth records (ADR-087 §2.5), named rather than "the newest". */
 const STANDIN_FILE = join(__dirname, "..", "..", "attributes", "leagues", "standin-2026-10-23.json");
 
-/** The stand-in file's players with the records off, by sha256 of their JSON (ADR-089 P19: re-recorded when A2 gave the file Pocket Feel). */
-const PLAYERS_BEFORE_RECORDS_SHA256 = "49dec08290c8a3e35bb78505a9acb12d152541e4ae72155514b2b728e3b73bbb";
-/** The value before A2, which stripping `pocketFeel` must give back. */
+/**
+ * The stand-in file's players with the records off, by sha256 of their JSON (ADR-089 P19: re-recorded when A2
+ * gave the file Pocket Feel; ADR-102 step 2: again when every man gained the three personality ratings and his
+ * rolled sheet, read with personality off, so each leaned man has his rolled volatility).
+ */
+const PLAYERS_BEFORE_RECORDS_SHA256 = "86060051f8259066781f3dcdcd95dd39efe4f5889c7d7c8abf3e3132545a5a5a";
+/** ADR-088 R7 moved it once more (measured skills); putting back the file's `provenance.skills.before` gives the value before. */
+const R7_PLAYERS_BEFORE_RECORDS_SHA256 = "ba1c708360c1d24e32dcf9b4f0f631fda7423a2f17ffe6bf8a6d1c6e826c29e7";
+/** The value before ADR-102 step 2, which taking the ratings and the sheets off must give back. */
+const P19_PLAYERS_BEFORE_RECORDS_SHA256 = "49dec08290c8a3e35bb78505a9acb12d152541e4ae72155514b2b728e3b73bbb";
+/** The value before A2, which then stripping `pocketFeel` must give back. */
 const OLD_PLAYERS_BEFORE_RECORDS_SHA256 = "b080396cca79b579bc1a4e1d0547c046f89d14f4e9256c9095a9dbcd09844450";
 
 const seed = "players-real-test";
@@ -90,15 +99,96 @@ describe("a real-sim season with the players' switches on", () => {
     expect(() => runRealSeason({ seed, season, players, rosters: "flat" })).toThrow(/need squads/);
   });
 
+  describe("with personality on (ADR-102 step 3)", () => {
+    const withPersonality = { ...players, personality: true } as const;
+    const on = runRealSeason({ seed, season, players: withPersonality, staff, stopAfter: week(2), officiating: { kind: "NEW" } });
+    const listTraits = (_k: string, v: unknown): unknown => (v instanceof Set ? [...v] : v);
+
+    it("reads every team's room each week and moves moods, the games and every other part of the players the same", () => {
+      expect(on.run.events.filter((e) => e.event.type === "LOCKER_ROOM_READ")).toHaveLength(2 * 32);
+      expect(straight.run.events.some((e) => e.event.type === "LOCKER_ROOM_READ")).toBe(false);
+      expect(on.run.events.some((e) => e.event.type === "MORALE_CHANGED" && !/^[A-Z_]+$/.test(e.event.payload.reason))).toBe(true);
+      // Mood never touches play (§5): the same games.
+      expect(JSON.stringify(on.run.state)).toBe(JSON.stringify(straight.run.state));
+      const calm = (r: typeof on) => JSON.stringify(r.run.people!.players.map((p) => ({ ...p, condition: { ...p.condition, morale: 0 } })), listTraits);
+      expect(calm(on)).toBe(calm(straight));
+      expect(on.run.people!.playerMemory!.personality).toBeDefined();
+      expect(straight.run.people!.playerMemory!.personality).toBeUndefined();
+    });
+
+    it("carried on from week 1 with the people and the steps' events gives the straight run", () => {
+      const first = runRealSeason({ seed, season, players: withPersonality, staff, stopAfter: week(1), officiating: { kind: "NEW" } });
+      const second = runRealSeason({
+        seed, season, players: withPersonality, staff, stopAfter: week(2), resumeFrom: first.run.state,
+        resume: { people: first.run.people!, events: first.run.stepEvents!.map((e) => e.envelope), through: first.run.calendar },
+        officiating: { kind: "STANDING", crews: first.run.officiating!.crews, assignments: first.run.officiating!.assignments },
+      });
+      expect(JSON.stringify(second.run.events)).toBe(JSON.stringify(on.run.events));
+      expect(JSON.stringify(second.run.people, listTraits)).toBe(JSON.stringify(on.run.people, listTraits));
+    });
+
+    it("refuses personality without the players' switches", () => {
+      expect(() => runRealSeason({ seed, season, players: { personality: true } })).toThrow(/personality needs the players' switches/);
+    });
+
+    it("with mood out of the season (ADR-105 step 1) reads the room at camp and in the preseason too, the games the same", () => {
+      const out = runRealSeason({ seed, season, players: { ...withPersonality, offseasonMood: true }, staff, stopAfter: week(2), officiating: { kind: "NEW" } });
+      const rooms = (r: typeof on, phase: string) => r.run.events.filter((e) => e.event.type === "LOCKER_ROOM_READ" && e.at.phase === phase).length;
+      // Camp's and the preseason's three weeks each, then the season's two, one reading a team a week.
+      expect(rooms(out, "TRAINING_CAMP")).toBe(3 * 32);
+      expect(rooms(out, "PRESEASON")).toBe(3 * 32);
+      expect(rooms(out, "REGULAR_SEASON")).toBe(2 * 32);
+      expect(rooms(on, "TRAINING_CAMP")).toBe(0);
+      expect(out.run.people!.playerMemory!.personality!.offseason).toBe(true);
+      expect(on.run.people!.playerMemory!.personality!.offseason).toBeUndefined();
+      expect(JSON.stringify(out.run.state)).toBe(JSON.stringify(on.run.state));
+      expect(() => runRealSeason({ seed, season, players: { ...players, offseasonMood: true } })).toThrow(/mood out of the season needs personality/);
+    });
+
+    it("refuses camp stances (ADR-105 step 2): they need contracts and the league year, which the cap check's walk plays", () => {
+      expect(() => runRealSeason({ seed, season, players: { ...withPersonality, holdouts: true } })).toThrow(/camp stances \(holdouts\) need contracts and the league year/);
+    });
+
+    it("refuses trade requests (ADR-105 step 3): his team shops him through the trade market, which the cap check's walk plays", () => {
+      expect(() => runRealSeason({ seed, season, players: { ...withPersonality, tradeRequests: true } })).toThrow(/trade requests need the trade market/);
+    });
+
+    it("plays the stand-ins' leaned volatility (the loader's own switch; off, their rolled one: standInDevelopment.test.ts)", () => {
+      const file = readStandInFile(readFileSync(STANDIN_FILE, "utf8"));
+      const rolled = rolledVolatility(file);
+      const stopAfter: CalendarStamp = { season: file.season, phase: "REGULAR_SEASON", week: 1, day: 7 };
+      const leaned = runRealSeason({ seed, players: withPersonality, rosters: "standin", standIn: file, stopAfter });
+      const volatility = (r: typeof leaned) => new Map(r.rated!.league.players.map((p) => [String(p.bio.id), p.attributes.values["volatility"]]));
+      const onValues = volatility(leaned);
+      const filed = new Map(file.league.players.map((p) => [String(p.bio.id), p.attributes.values["volatility"]]));
+      const differ = [...rolled].filter(([id, before]) => filed.get(id) !== before);
+      expect(differ.length).toBe(rolled.size);
+      for (const [id] of differ) expect(onValues.get(id), id).toBe(filed.get(id));
+      expect(leaned.run.events.some((e) => e.event.type === "LOCKER_ROOM_READ")).toBe(true);
+    }, 600_000);
+  });
+
   it("refuses growth on a stand-in league file without growth records, and plays one that has them, the same for the same seed", () => {
     const file = readStandInFile(readFileSync(STANDIN_FILE, "utf8"));
     // The file as it was before `standin-development`: no records on anyone (commit e23bf69's players, by their JSON's sha256).
-    const old = { ...file, league: { ...file.league, players: file.league.players.map((p) => forSwitches(p, undefined)) } };
+    const rolled = rolledVolatility(file);
+    const old = { ...file, league: { ...file.league, players: file.league.players.map((p) => forSwitches(p, undefined, rolled.get(String(p.bio.id)))) } };
     const oldJson = JSON.stringify(old.league.players, (_k, v) => (v instanceof Set ? [...v] : v));
     const sha = (t: string) => createHash("sha256").update(t).digest("hex");
     expect(sha(oldJson)).toBe(PLAYERS_BEFORE_RECORDS_SHA256);
-    // ADR-089 P19 (A2): with `pocketFeel` taken off every player's ratings, the old value (commit e23bf69's players).
-    const stripped = old.league.players.map((p) => { const { pocketFeel: _f, ...values } = p.attributes.values; return { ...p, attributes: { ...p.attributes, values } }; });
+    // ADR-088 R7: with the measured skills put back to the values the file keeps, the value before R7.
+    const skillsBefore = (JSON.parse(readFileSync(STANDIN_FILE, "utf8")) as { league: { provenance: { skills: { before: Record<string, Record<string, number>> } } } })
+      .league.provenance.skills.before;
+    const r7 = old.league.players.map((p) => {
+      const was = skillsBefore[String(p.bio.id)];
+      return was === undefined ? p : { ...p, attributes: { ...p.attributes, values: { ...p.attributes.values, ...was } } };
+    });
+    expect(sha(JSON.stringify(r7, (_k, v) => (v instanceof Set ? [...v] : v)))).toBe(R7_PLAYERS_BEFORE_RECORDS_SHA256);
+    // ADR-102 step 2: with the three ratings and the sheets taken off, the P19 value.
+    const p19 = withoutPersonality(r7);
+    expect(sha(JSON.stringify(p19, (_k, v) => (v instanceof Set ? [...v] : v)))).toBe(P19_PLAYERS_BEFORE_RECORDS_SHA256);
+    // ADR-089 P19 (A2): with `pocketFeel` taken off every player's ratings too, the old value (commit e23bf69's players).
+    const stripped = p19.map((p) => { const { pocketFeel: _f, ...values } = p.attributes.values; return { ...p, attributes: { ...p.attributes, values } }; });
     expect(sha(JSON.stringify(stripped, (_k, v) => (v instanceof Set ? [...v] : v)))).toBe(OLD_PLAYERS_BEFORE_RECORDS_SHA256);
     const growth = { development: true } as const;
     expect(() => runRealSeason({ seed, players: growth, rosters: "standin", standIn: old })).toThrow(/no growth records; run standin-development/);

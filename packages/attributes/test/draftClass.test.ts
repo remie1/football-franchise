@@ -60,12 +60,14 @@ const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.lengt
  * overall of MLB and ILB prospects moved (ratings unchanged, abl.test.ts).
  */
 const OLD_MAIN = {
-  off: "2fb3462bde2a3d69e5540360070df5d3fba1c2fda6828f5109dcafae4970e0f5",
-  on: "cbd242b5da5c70411ba5a546cf4aaba38917e10f3ffd569318bb06c7efc0c36d",
+  off: "cd7182c1c56bed0ee8be52a9d1a337a167782da0264cc640d5e85f1173c1cd8d",
+  on: "22d31e38882227d97a9d16c069ecdce78a613defda2187591754c16008dcfd08",
 } as const;
 
 /** ADR-089 P19: re-recorded with Pocket Feel in every rating map; `OLD_MAIN` is the pin before it, and `pin` strips to prove it. */
-const MAIN = { off: "49c87994c59513b7ba6c8b1555ce53a50553a1205afbc4364b8ff2053229a2f9", on: "3d735bd00b9429cc47c9149dd646a42dac990d7a2747ac7da13b83c3505168f6" } as const;
+// ADR-086 §14: MAIN and OLD_MAIN re-recorded once more (name clashes drawn on their own fork; the test at the end checks nothing else moved).
+// ADR-086 §15: and again (a class drawn in the real draft's position mix, `CLASS_MIX`).
+const MAIN = { off: "c98e7fdc7fe31fd54eadcdf42895ae75963e45f795f97c217972b77f3cac2ecd", on: "c4e78f137f00ced7b35afc51c37d6fd9a2d702245d3b080f9e8b291d72e48ea9" } as const;
 
 /** A prospect with what aging "ability" adds or moves taken off: his age and his fade shifts. */
 function nonAge(p: PlayerState): unknown {
@@ -220,5 +222,43 @@ describe("rookie ages for made-up classes (ADR-087 §12.5, AB4)", () => {
     const kicking = all.filter((p) => ["K", "P", "LS"].includes(p.bio.position)).map((p) => p.bio.age);
     expect(kicking.length).toBeGreaterThan(600);
     expect(Math.abs(mean(kicking) - mean(all.map((p) => p.bio.age)))).toBeLessThan(0.15);
+  });
+});
+describe("ADR-086 §14: a class made early draws the same men", () => {
+  it("names in use change only clashing names, never a rating, position, age or growth", () => {
+    const base = generateDraftClass({ seed: "early", draft: 2030, development: true });
+    // Every other name of the base class taken already: about half its men clash.
+    const used = new Set(base.players.filter((_, i) => i % 2 === 0).map((p) => p.bio.displayName));
+    const early = generateDraftClass({ seed: "early", draft: 2030, development: true, usedNames: used });
+    let renamed = 0;
+    early.players.forEach((p, i) => {
+      const b = base.players[i]!;
+      if (p.bio.displayName !== b.bio.displayName) renamed++;
+      expect(used.has(p.bio.displayName)).toBe(false);
+      expect({ ...p, bio: { ...p.bio, displayName: "" } }).toEqual({ ...b, bio: { ...b.bio, displayName: "" } });
+    });
+    expect(renamed).toBeGreaterThan(100);
+    const off = generateDraftClass({ seed: "early", draft: 2030 });
+    const offUsed = generateDraftClass({ seed: "early", draft: 2030, usedNames: new Set(off.players.map((p) => p.bio.displayName)) });
+    offUsed.players.forEach((p, i) => expect(p.bio.age).toBe(off.players[i]!.bio.age));
+  });
+});
+
+describe("ADR-086 §15: a class is drawn in the real draft's position mix", () => {
+  it("carries off-ball linebackers and pass rushers about as often as real drafts take them", () => {
+    const count = new Map<string, number>();
+    let n = 0;
+    for (let d = 2027; d < 2047; d++) {
+      for (const p of generateDraftClass({ seed: "mix", draft: d }).players) {
+        count.set(p.bio.position, (count.get(p.bio.position) ?? 0) + 1);
+        n++;
+      }
+    }
+    const share = (...ps: string[]) => ps.reduce((a, p) => a + (count.get(p) ?? 0), 0) / n;
+    expect(share("MLB", "ILB")).toBeGreaterThan(0.09);
+    expect(share("MLB", "ILB")).toBeLessThan(0.11);
+    expect(share("DE", "OLB")).toBeGreaterThan(0.08);
+    expect(share("DE", "OLB")).toBeLessThan(0.105);
+    expect(share("K", "P", "LS")).toBeGreaterThan(0.045);
   });
 });

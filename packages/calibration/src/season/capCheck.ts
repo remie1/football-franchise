@@ -23,6 +23,14 @@
  * after its season ends (ADR-081) and the coaching carousel changes the staffs after the playoffs
  * (ADR-084). Absent, or both off, the walk is exactly what it was: the staff never changes.
  *
+ * The players' personality (ADR-102; the 20 seasons of §11's checks, step 6) plays with the players'
+ * switches: `players.personality` turns every part on, as the season command's `--personality` does, and
+ * `personalityPart` one part alone (`PERSONALITY_PARTS`), for §11's checks of each part against the
+ * switch off. Absent, none, and the walk is what it was. With the `mood` part, `players.offseasonMood` keeps
+ * the weekly mood moving out of the season too (ADR-105 step 1), `players.holdouts` plays camp's holdouts
+ * and hold-ins (ADR-105 step 2), which the league year answers, and `players.tradeRequests` the players' trade
+ * requests (ADR-105 step 3), which need the trade market (`trades`).
+ *
  * Watchers for the checks built on this walk: `onDay` sees every day's people, `onEvent` every event
  * as it happens, and `onRun` the whole season's run. They only watch: the walk is the same with or
  * without them.
@@ -52,6 +60,30 @@ type SeatDoubt = NonNullable<NonNullable<NonNullable<SeasonInput["leagueYear"]>[
 type SeasonDayStep = NonNullable<SeasonInput["daySteps"]>[number];
 /** The games played on a day, each with what the resolver handed back beside the score (the who-played report). */
 export type CapCheckDayGames = Parameters<SeasonDayStep["run"]>[1]["games"];
+
+/**
+ * ADR-102 §11 (step 6): the parts of the players' personality, each of which the walk can play alone:
+ * `mood`, the sheets and the weekly step (step 2's leaned stand-ins; step 3's weekly mood, locker room and
+ * acceptance; the sheets' readers in contract talks and the carousel's roster fit); `draft`, the teams'
+ * character reads and the GMs' tolerances on draft day, and the buzz's public read (step 4); `president`,
+ * each president's patience and players' voice in his firings (step 5), who reads no locker room without
+ * `mood`. All three together are the switch (`players.personality`).
+ */
+export const PERSONALITY_PARTS = ["mood", "draft", "president"] as const;
+export type PersonalityPart = typeof PERSONALITY_PARTS[number];
+export const isPersonalityPart = (x: string): x is PersonalityPart => (PERSONALITY_PARTS as readonly string[]).includes(x);
+
+/** The parts of the players' personality a walk plays: every part with the switch, one alone with `personalityPart`, else none. */
+export function personalityPartsOf(input: Pick<CapCheckInput, "players" | "personalityPart">): ReadonlySet<PersonalityPart> {
+  if (input.personalityPart !== undefined && input.players?.personality === true) {
+    throw new Error("cap check: personalityPart plays one part alone, and players.personality is every part; give one of them");
+  }
+  if (input.personalityPart !== undefined && !isPersonalityPart(input.personalityPart)) {
+    throw new Error(`cap check: no personality part "${String(input.personalityPart)}" (${PERSONALITY_PARTS.join(", ")})`);
+  }
+  if (input.players?.personality === true) return new Set(PERSONALITY_PARTS);
+  return new Set(input.personalityPart === undefined ? [] : [input.personalityPart]);
+}
 
 /** What `onRun` is handed beside a season's bare events. */
 export interface CapCheckRun {
@@ -123,6 +155,11 @@ export interface CapCheckInput {
   readonly marketPrices?: "calendar" | "offers";
   /** ADR-085 step 14: teams scout veterans by their tape (`LeagueYearConfig.veteranTape`). Absent or false, as before. */
   readonly veteranTape?: boolean;
+  /**
+   * ADR-085 step 14's re-signing bids (`LeagueYearConfig.resignBid`): a team prices its offer to its own free
+   * agent as free agency prices a deal. Absent or false, as before.
+   */
+  readonly resignBid?: boolean;
   /** ADR-085 step 15: cut-down day's street market for veterans (`DraftStepsConfig.streetMarket`). Absent or false, as before. */
   readonly streetMarket?: boolean;
   /** ADR-085 step 15: veterans on practice squads (`DraftStepsConfig.squadVeterans`). Absent or false, as before. */
@@ -165,6 +202,18 @@ export interface CapCheckInput {
    */
   readonly campRead?: boolean;
   /**
+   * ADR-085's own read (cut-down day's dead money, 2026-12-24; `LeagueYearConfig.ownRead` and
+   * `CampRead.ownRead`): a team reads the men it had last season without its scouts' error, in its
+   * spring's calls and, with `campRead`, from camp on. Absent or false, as before.
+   */
+  readonly ownRead?: boolean;
+  /**
+   * ADR-085's extension read (cut-down day's dead money, 2026-12-24; `LeagueYearConfig.extensionRead`): camp
+   * extensions grade each man as cut-down day will (the camp read with `campRead`) and extend only men who
+   * make the 53 by it. Absent or false, as before.
+   */
+  readonly extensionRead?: boolean;
+  /**
    * ADR-085 step 15 part 2: injured reserve and the season's signings (`DraftStepsConfig.injuredReserve`),
    * with the league file's reserve lists on the teams (`StandInOptions.reserve`). Needs `players.injuries`.
    * Absent or false, as before.
@@ -172,6 +221,12 @@ export interface CapCheckInput {
   readonly injuredReserve?: boolean;
   /** ADR-096 step 2: fans' and media's mood in the walk (franchise's mood step). Absent or false: none, as before. */
   readonly mood?: boolean;
+  /**
+   * ADR-102 §11 (step 6): one part of the players' personality alone (`PERSONALITY_PARTS`), for the checks of
+   * each part against the switch off. Needs the players' switches, and not `players.personality`, which is
+   * every part together. Absent, `players.personality` decides (absent too, none).
+   */
+  readonly personalityPart?: PersonalityPart;
   /**
    * ADR-085 step 14's seat's future (`LeagueYearConfig.seat.future`, handed to cut-down day by `runSeason`):
    * a man's coming seasons on his deal over their pay count for him in free agency and at cut-down, and
@@ -186,11 +241,31 @@ export interface CapCheckInput {
   /**
    * ADR-085 step 14 (calendar): last season's practice squads join the offseason roster on their
    * reserve/future deals the day the season ends, not at camp (`DraftStepsConfig.futuresAtSeasonEnd`).
-   * Absent, at camp as before.
+   * Absent or true, the day the season ends (the default since 2026-12-18); false, at camp, the old timing.
    */
   readonly futuresAtSeasonEnd?: boolean;
+  /**
+   * Real teams' cap habits (ADR-085, "Real teams' cap habits", 2026-12-18), both on when absent; `false`
+   * turns one off (for comparisons): A, a team plans by its effective cap space, room for a full roster
+   * (`LeagueYearConfig.fullRoster`); B, a deal that costs more to cut than it saves is left alone, in the
+   * cap checks, on cut-down day and in the season's roster moves (`LeagueYearConfig.uncuttable`,
+   * `DraftStepsConfig.uncuttable`).
+   */
+  readonly fullRoster?: boolean;
+  readonly uncuttable?: boolean;
   /** ADR-095 step 5a: the computer teams' trade market through the year (`RunSeasonInput.trades`). Absent or false, no trades. */
   readonly trades?: boolean;
+  /**
+   * ADR-086 §14: each draft class made two years ahead (`DraftStepsConfig.classesAhead`); with `trades`,
+   * the market grades the coming classes (ADR-095 step 5c). Absent or false, each class is made when announced.
+   */
+  readonly classesAhead?: boolean;
+  /**
+   * ADR-095 step 7: with `trades`, every GM's front-office style is flipped (100 less the draw) when he
+   * first holds his trade traits (`TradeStepsConfig.styles`), so the many-season check can play the
+   * same teams with each style. Absent or false, the styles as drawn.
+   */
+  readonly stylesFlipped?: boolean;
   /**
    * ADR-085 step 14 (durability, the owner's yes of 2026-11-27): teams weigh each man's expected games in
    * every decision that reads the view ahead (`LeagueYearConfig.durability`), with the players' injuries
@@ -657,7 +732,22 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
   if (reserve && input.players?.injuries !== true) throw new Error("cap check: injured reserve needs the players' injuries (--injuries)");
   if (input.medicalRead === true && input.players?.injuries !== true) throw new Error("cap check: the medical read needs the players' injuries (--injuries)");
   if (input.medicalReadUnderContract === true && input.medicalRead !== true) throw new Error("cap check: the medical read's part for men under contract needs the medical read (--medical-read)");
-  const { league, rated } = buildStandInLeague(base, input.file, input.players, reserve ? { reserve: true } : undefined);
+  if (input.stylesFlipped === true && input.trades !== true) throw new Error("cap check: flipped front-office styles need the trade market (--trades)");
+  // ADR-102 (§11, step 6): the parts of the players' personality the walk plays. Each part's own setting is
+  // given where it differs from the weekly step's (`mood`), so every part together is the switch alone.
+  const parts = personalityPartsOf(input);
+  if (parts.size > 0 && !switched) throw new Error("cap check: the players' personality needs the players' switches (--development or --injuries)");
+  const mood = parts.has("mood");
+  if (input.players?.offseasonMood === true && !mood) throw new Error("cap check: mood out of the season needs the players' personality (its mood part)");
+  if (input.players?.holdouts === true && !mood) throw new Error("cap check: camp stances need the players' personality (its mood part)");
+  if (input.players?.tradeRequests === true && !mood) throw new Error("cap check: trade requests need the players' personality (its mood part)");
+  if (input.players?.tradeRequests === true && input.trades !== true) throw new Error("cap check: trade requests need the trade market (--no-trades turns it off)");
+  const partSetting = (part: "draft" | "president") => (parts.has(part) === mood ? undefined : parts.has(part));
+  const draftPart = partSetting("draft");
+  const presidentPart = partSetting("president");
+  // The stand-ins play the volatility `standin-personality` leaned with the sheets, the `mood` part (ADR-102 §4.2).
+  const loaded = mood && input.players?.personality !== true ? { ...input.players, personality: true } : input.players;
+  const { league, rated } = buildStandInLeague(base, input.file, loaded, reserve ? { reserve: true } : undefined);
   const cap = capForecast(input.seed);
   const first = input.file.season;
   // Switched on, each head coach keeps his depth-chart leanings all walk, as the season command's do;
@@ -691,23 +781,28 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
     const made = generateDraftClass(draftClassOptions(input, draft, usedNames));
     return { draftClass: made.draftClass, players: made.players };
   };
-  // The players' steps, as `runRealSeason` runs them for the stand-ins (ADR-087 §10); switched off, none.
+  // The players' steps, as `runRealSeason` runs them for the stand-ins (ADR-087 §10); switched off, only
+  // the side check (ADR-086 §16: a team the offseason left unable to field a side signs a man).
+  const unfilled: NonNullable<SeasonInput["players"]>["unfilled"] = (team, available, ps) => unfilledPosition(rated, team, available, ps);
   const players: Pick<SeasonInput, "players"> = switched ? {
     players: {
       development,
       injuries: input.players?.injuries === true,
-      unfilled: (team, available, ps) => unfilledPosition(rated, team, available, ps),
+      unfilled,
       // ADR-087 §12.1: the aging options, only when given (absent, the steps are as before).
       ...agingOf(input.players),
+      // ADR-097 step 1: the weekly snap plan, computed and kept (nothing reads it); only when asked.
+      ...(input.players?.snapSharing === true ? { snapSharing: true } : {}),
       // Step 14's record sight reads each man's injury record, which the steps keep only when asked.
       ...(input.durability === "record" && input.players?.injuries === true ? { keepInjuryRecord: true } : {}),
     },
-  } : {};
+  } : { players: { unfilled } };
   // The coaches' steps (ADR-084: views, weekly drift, the carousel) and the end-of-season meeting
   // (ADR-081), as `runRealSeason` runs them with a coaching world; switched off, neither.
   // ADR-087 §12.13: under the growth curve the meetings read the typical man's growth, and the games count every rating rolled.
   const curve = growthCurveOn(input.players);
-  const coachingSteps: Pick<SeasonInput, "coaching" | "meeting"> = switched ? { coaching: {}, meeting: curve ? { growth: "curve" } : {} } : {};
+  const coachingSteps: Pick<SeasonInput, "coaching" | "meeting"> = switched
+    ? { coaching: presidentPart === undefined ? {} : { president: presidentPart }, meeting: curve ? { growth: "curve" } : {} } : {};
   // The day watcher: a day step that only looks, first in the day's order (no `onDay`, no watcher).
   // Then the week-1 split's step, which only looks too (switched on by `weekOneSplit`). With neither,
   // the season's input has no day steps at all.
@@ -731,6 +826,10 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
     // Each player's team on his latest deal before the year: a signing elsewhere is a move.
     const lastTeam = lastTeams(people.contracts ?? []);
     const before = people;
+    // The camp read's draws are the spring's, made in the season before's run.
+    const campRead = input.campRead === true
+      ? { springSeed: `${input.seed}/${season - 1}`, ...(input.veteranTape === true ? { tape: true } : {}), ...(input.ownRead === true ? { ownRead: true } : {}) }
+      : undefined;
     const run = runSeason({
       league: { ...current, teams: people.teams },
       season, seed: `${input.seed}/${season}`,
@@ -744,6 +843,7 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.marketPrices !== undefined ? { marketPrices: input.marketPrices } : {}),
         ...(input.marketPrices === "offers" ? { priceList: "typical" as const } : {}),
         ...(input.veteranTape === true ? { veteranTape: true } : {}),
+        ...(input.resignBid === true ? { resignBid: true } : {}),
         ...(input.aheadSeasons === true ? { aheadSeasons: true } : {}),
         ...(input.aheadRookieDeals === true ? { aheadRookieDeals: true } : {}),
         ...(input.asksFromBidders === true ? { asksFromBidders: true } : {}),
@@ -751,21 +851,40 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.lowestPrice === true ? { lowestPrice: { seed: input.seed } } : {}),
         ...(seat ? { seat } : {}),
         ...(input.durability !== undefined ? { durability: input.durability } : {}),
+        ...(input.fullRoster === false ? { fullRoster: false } : {}),
+        ...(input.uncuttable === false ? { uncuttable: false } : {}),
+        ...(input.ownRead === true ? { ownRead: true } : {}),
+        ...(input.extensionRead === true ? { extensionRead: true, ...(campRead ? { campRead } : {}) } : {}),
       },
       draft: {
         rate, makeClass, cap,
         ...(input.streetMarket === true ? { streetMarket: true } : {}), ...(input.squadVeterans === true ? { squadVeterans: true } : {}),
         ...(input.aheadSeasons === true ? { aheadSeasons: true } : {}), ...(reserve ? { injuredReserve: true } : {}),
         ...(input.aheadRookieDeals === true ? { aheadRookieDeals: true } : {}),
-        // The camp read's draws are the spring's, made in the season before's run.
-        ...(input.campRead === true ? { campRead: { springSeed: `${input.seed}/${season - 1}`, ...(input.veteranTape === true ? { tape: true } : {}) } } : {}),
-        ...(input.futuresAtSeasonEnd === true ? { futuresAtSeasonEnd: true } : {}),
+        ...(campRead ? { campRead } : {}),
+        // Handed on as given: true is the default timing too, and a season handed nothing plays it.
+        ...(input.futuresAtSeasonEnd !== undefined ? { futuresAtSeasonEnd: input.futuresAtSeasonEnd } : {}),
+        ...(input.classesAhead === true ? { classesAhead: true } : {}),
+        ...(input.uncuttable === false ? { uncuttable: false } : {}),
+        ...(draftPart === undefined ? {} : { personality: draftPart }),
       },
-      ...(input.trades === true ? { trades: { rate, cap, ...(input.marketPrices === "offers" ? { priceList: "typical" as const } : {}) } } : {}),
+      ...(input.trades === true ? { trades: {
+        rate, cap, ...(input.marketPrices === "offers" ? { priceList: "typical" as const } : {}), ...(input.stylesFlipped === true ? { styles: "flipped" as const } : {}),
+        ...(draftPart === undefined ? {} : { personality: draftPart }),
+        // The walk's own lineup test, with the players' steps on or off: no computer GM deals away the side he fields.
+        unfilled: (team, available, ps) => unfilledPosition(rated, team, available, ps),
+      } } : {}),
       ...players,
       ...coachingSteps,
       ...watchers(season),
       ...(input.mood ? { mood: {} } : {}),
+      // ADR-102: the weekly step and the sheets' readers (the `mood` part); the switch's other parts follow it unless set above.
+      ...(mood ? {
+        personality: {
+          ...(input.players?.offseasonMood === true ? { offseason: true } : {}), ...(input.players?.holdouts === true ? { holdouts: true } : {}),
+          ...(input.players?.tradeRequests === true ? { requests: true } : {}),
+        },
+      } : {}),
     });
     if (!run.complete || run.people === undefined) throw new Error(`cap check: season ${season} did not finish its league year`);
     people = run.people;

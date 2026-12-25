@@ -22,7 +22,7 @@ A single-player American football management simulation. The player runs an NFL-
 - Scouting / hidden-information system (true vs. perceived attributes)
 - Narrative engine (storyline templates triggered by events)
 - Coach + GM combined player role; owner and president exist as NPC pressure sources
-- UI: local browser tab; menus, dashboards, illustrated static scenes; static play diagrams
+- UI: local browser tab; menus, dashboards, scenes made of realistic pictures with moving parts (Amendment 16); static play diagrams
 - Real NFL rosters via isolated importer (dev/personal use), anonymizable at launch
 - Single-player only
 
@@ -3475,6 +3475,7 @@ Common system-prompt rules (all agents): stay inside your owned path; import onl
 | # | Date | Change | Rationale |
 |---|---|---|---|
 | 1 | Jul 2026 | Added Spec #11 (Coaching & Staff) to backlog; staff recognized as a cross-domain system owned by franchise with contract-channel effects into engine/development | Coaching was a gap in the original domain map; owner directed per-organization evaluation profiles and staff economics that require formal treatment |
+| 16 | Dec 2026 | §1.2: the scenes of v1 are realistic pictures with moving parts, not "illustrated static scenes" (ADR-106) | The owner turned down drawn scenes (2026-12-18, 2026-12-24) and picked six realistic places with moving pictures. Their pictures stay out of the repository, and the game plays without them |
 | 15 | Dec 2026 | §4 rule 1: fifth ratified exception, `host` (`packages/host`, the game host, ADR-098 X1), one-directional, surface named: from `@ff/calibration/host` (a new entry re-exporting the season command's own names, unchanged) `runRealSeason`, `RealSeasonInput`, `seasonToPlay`, `officiatingFor`, `readStandInFile`, `CALLER_VERSIONS`, `DEFAULT_CALLER_VERSION`, `CallerVersion`, `readAgingFlag`, `seasonAging`, `seasonPlayers`, `AgingFlags`, `savePlayedWith`, `seasonRules`, `LEGACY_RULES`, `rulesTunables`; from `@ff/franchise` `buildLeague`, `buildStaff`, `makeSave`, `readSave`; from `@ff/narrative` `createNewsDesk`, `formatEdition`; from `@ff/engine` the types `PlayCaller`, `OffensiveCallRequest`, `DefensiveCallRequest`, `FourthDownRequest`, `CoinTossRequest` | The game screens hold no rules and import only contracts, so something must hold the league and play it for them; its purpose is to exercise the domains. Nothing imports `host` but the game's worker entry. Held by `host/test/surface.test.ts`; `host/test/browserBundle.test.ts` holds that everything it reaches runs in a browser (ADR-098 §3). The owner typed the yes on 2026-12-03 |
 | 14 | Oct 2026 | §4 rule 1: the `calibration` → `attributes` surface (ADR-079 R1, Amendment 11) gains `generateDraftClass` and `GenerateDraftClassInput` (ADR-086 R1) | The season command plays several seasons and holds a draft between them; the draft-class maker lives in attributes. Held by `calibration/test/attributesSurface.test.ts`. The owner typed the yes on 2026-10-23 |
 | 13 | Oct 2026 | §4 rule 1: the `calibration` → `franchise` surface (ADR-078 R1) gains `buildStaff` (R1 amendment 2) | Saves keep the coaching staff: the season command makes the league's coaches at the start and saves them; the owner ruled yes on 2026-10-23 |

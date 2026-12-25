@@ -22,6 +22,26 @@ describe("the turnover check (ADR-080 C5)", () => {
     expect(s.hcTenure.mean).toBeLessThan(6.5);
   });
 
+  it("counts how much teams differ in head coach changes, over a 24-season window as the real spread is counted (ADR-102 step 5)", () => {
+    expect(s.hcSpread).toBeDefined();
+    expect(s.hcSpread!.windows).toBe(1);
+    expect(s.hcSpread!.perTeam).toBeGreaterThan(3.5); // NFL 2002-2025: 4.75 a team
+    expect(s.hcSpread!.perTeam).toBeLessThan(7.5);
+    expect(s.hcSpread!.sd).toBeGreaterThan(0.8); // NFL 1.94
+    expect(s.hcSpread!.sd).toBeLessThan(3.5);
+    expect(s.hcSpread!.withMidseasonSd).toBeGreaterThanOrEqual(s.hcSpread!.sd - 0.5);
+    expect(staffTurnoverCheck({ seed: "staff-check-test", seasons: 3 }).summary.hcSpread).toBeUndefined();
+  });
+
+  it("with the presidents' patience (ADR-102 step 5), keeps the year's changes in the same bands and the run its own", () => {
+    const p = staffTurnoverCheck({ seed: "staff-check-test", seasons: 30, president: true });
+    expect(p.perSeason).not.toEqual(r.perSeason);
+    expect(p.summary.changesPerYear.HEAD_COACH.mean).toBeGreaterThan(5);
+    expect(p.summary.changesPerYear.HEAD_COACH.mean).toBeLessThan(9);
+    expect(p.summary.hcSpread!.windows).toBe(1);
+    expect(staffTurnoverCheck({ seed: "staff-check-test", seasons: 4, president: true }).perSeason).toEqual(p.perSeason.slice(0, 4));
+  });
+
   it("hires head coaches mostly from coordinators and earlier head coaches, a few from college", () => {
     expect(src("OC") + src("DC")).toBeGreaterThan(0.3); // NFL 47%
     expect(src("OC")).toBeGreaterThan(src("DC")); // NFL 28% to 19%

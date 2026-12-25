@@ -26,7 +26,8 @@
  *      injury report's `weeksRemaining`).
  *   3. The season's market: each open place on the 53 goes to the best man for it by the team's cut-down
  *      score, at the position of the man who left (anyone, when nobody there is fit): a man off its own
- *      practice squad (a call-up, whose squad deal ends) or a fit free agent, on a one-year minimum.
+ *      practice squad (a call-up, whose squad deal ends) or a fit free agent, on a minimum deal, through
+ *      next season for a man in his first seasons (`seasonDealYears`, ADR-085).
  *      Then, with part 1's street market on (`streetMarket`), cut-down day's swap for vested veterans on
  *      the street (`STREET_MARGIN`). Newer men let go today can be claimed by a team they would make
  *      better (`CLAIM_MARGIN`), in waiver order; the rest, and every vested man let go, are free agents.
@@ -178,9 +179,11 @@ export interface ReserveWeekInput {
   readonly medicalRead?: MedicalRead;
   /**
    * ADR-085 step 14's small walk-away (`LeagueYearConfig.lowestPrice`): a street man whose least is above
-   * his minimum turns these one-year minimums down, here and in the emergency signings. Absent = none.
+   * his minimum turns these minimum deals down, here and in the emergency signings. Absent = none.
    */
   readonly lowestPrice?: LowestPrice;
+  /** Real teams' cap habit B (ADR-085, "Real teams' cap habits"): a cut's cost to next season counts against its saving (`cutSaving`). On by default; `false` turns it off. */
+  readonly uncuttable?: boolean;
 }
 
 /**
@@ -231,7 +234,7 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
   const prices: PointPrices = pointPrices(contracts, people.players, season, input.rate, input.cap, input.priceList);
 
   // Each team's cut-down scores, fixed for the day (a kept man's and a signing's), memoised.
-  const scores = new Map<string, { kept: (p: PlayerState) => number; signing: (p: PlayerState) => number; judged: Rate }>();
+  const scores = new Map<string, { kept: (p: PlayerState) => number; hold: (p: PlayerState) => number; signing: (p: PlayerState) => number; judged: Rate }>();
   const scoresOf = (team: TeamId) => {
     let s = scores.get(String(team));
     if (!s) {
@@ -247,7 +250,10 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
       };
       s = {
         judged,
-        kept: memo((p) => judged(p) - cutSaving(contracts, prices, p, team, at) + leanFor(p, lean, season)),
+        // Habit B (`uncuttable`): a waiver claim's man let go is weighed as the cut-down weighs him, a cut that
+        // costs more next season than it saves counting for keeping him (turned off, today's rating alone).
+        hold: memo((p) => judged(p) + (input.uncuttable !== false ? Math.max(0, -cutSaving(contracts, prices, p, team, at, true)) : 0)),
+        kept: memo((p) => judged(p) - cutSaving(contracts, prices, p, team, at, input.uncuttable !== false) + leanFor(p, lean, season)),
         signing: memo((p) => judged(p) - minimumCost(prices, p, season, input.cap) + leanFor(p, lean, season)),
       };
       scores.set(String(team), s);
@@ -293,7 +299,7 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
     else free.add(id);
     return { ...t, roster: t.roster.filter((x) => String(x) !== id), depthChart };
   };
-  /** Sign a man onto a team's 53 for one minimum year: off its practice squad (his squad deal ends) or off the street. */
+  /** Sign a man onto a team's 53 on a minimum deal (`signStreetVeteran`): off its practice squad (his squad deal ends) or off the street. */
   const sign = (t: Team, p: PlayerState, fromSquad: boolean): Team => {
     const id = String(p.bio.id);
     if (fromSquad) endSquadDeal(contracts, p.bio.id, at);
@@ -426,11 +432,11 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
     for (const team of claimOrder) {
       if (team === from || !input.playing.has(String(team))) continue;
       let t = teams.get(String(team))!;
-      const judged = scoresOf(t.id).judged;
+      const { judged, hold } = scoresOf(t.id);
       const here = rosterOf(t).filter((q) => q.bio.position === p.bio.position && !signedToday.has(String(q.bio.id)) && isAvailable(q))
-        .sort((a, b) => judged(a) - judged(b) || byIdAsc(b, a));
+        .sort((a, b) => hold(a) - hold(b) || byIdAsc(b, a));
       const weakest = here[0];
-      if (!weakest || judged(p) < judged(weakest) + CLAIM_MARGIN) continue;
+      if (!weakest || judged(p) < hold(weakest) + CLAIM_MARGIN) continue;
       const without = { ...t, roster: t.roster.filter((x) => String(x) !== String(weakest.bio.id)) };
       if (!fieldable(without)) continue;
       events.push({ type: "WAIVER_CLAIMED", payload: { player: p.bio.id, from, to: t.id } });

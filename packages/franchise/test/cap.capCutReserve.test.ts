@@ -30,16 +30,26 @@ const deal = (p: PlayerState, apy: number): PlayerContract => veteranContract({
   player: p.bio.id, team: T.id, season: 2025, signedAt: { season: 2024, phase: "OFF_RESET_FA", week: 2, day: 1 }, apy, years: 3,
   bonusShare: 0, guaranteedYears: 0, minimum: (i) => minimumSalary(2025 + i, (p.bio.creditedSeasons ?? 0) + i, cap),
 });
+/** A deal for 2026 alone, all base salary, with void years to the proration limit: no restructure can spread it. */
+const oneSeason = (p: PlayerState, pay: number): PlayerContract => ({
+  player: p.bio.id, team: T.id, signedAt: { season: 2025, phase: "OFF_RESET_FA", week: 2, day: 1 }, kind: "VETERAN",
+  years: [0, 1, 2, 3, 4].map((k) => ({
+    season: 2026 + k, baseSalary: k === 0 ? pay : 0, signingBonusProration: 0, guarantees: { fullyGuaranteed: false }, capHit: k === 0 ? pay : 0,
+    ...(k > 0 ? { voidYear: true } : {}),
+  })),
+});
 
 describe("a cap cut of a man on the reserve list", () => {
   // A roster of the 53's shape on minimum deals (nothing to restructure), and on the reserve list a hurt
-  // receiver paid far more than his play is worth beside a young one on a minimum deal; dead money from a
-  // deal long gone puts the team $10M over this season's cap.
+  // receiver paid far more than his play is worth, on a one-season deal no restructure can spread, beside a
+  // young one on a minimum deal; dead money from a deal long gone puts the team $10M over this season's cap.
+  // (Were his deal one a restructure could spread, the check would spread it first and then keep him: his
+  // cut would put the new bonus on next season's cap, which ADR-085's cap habit B weighs against cutting.)
   const men: PlayerState[] = [];
   for (const pos of Object.keys(WANTED) as Position[]) for (let i = 0; i < WANTED[pos]; i++) men.push(man(`${pos}-${i}`, pos, 66 - 2 * i, 27, 5));
   const hurt = man("hurt-vet", "WR", 50, 31, 9);
   const young = man("hurt-young", "WR", 72, 24, 2);
-  const contracts = [...men.map((p) => deal(p, minimumSalary(2025, 5, cap))), deal(hurt, 15_000_000), deal(young, minimumSalary(2025, 2, cap))];
+  const contracts = [...men.map((p) => deal(p, minimumSalary(2025, 5, cap))), oneSeason(hurt, 15_000_000), deal(young, minimumSalary(2025, 2, cap))];
   const used = teamCapTotal(T.id, 2026, contracts, [], {}).total;
   const dead: DeadMoneyCharge[] = [{ team: T.id, player: playerId("long-gone"), season: 2026, amount: cap(2026) - used + 10_000_000, reason: "RELEASED" }];
   const team: Team = { ...T, roster: men.map((p) => p.bio.id), depthChart: {}, reserve: [hurt.bio.id, young.bio.id] };

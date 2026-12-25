@@ -1,8 +1,9 @@
 /**
  * `pnpm --filter @ff/attributes standin-pocket-feel -- [--league <file>] [--check]` (ADR-089 P19, A2).
  *
- * Gives a stand-in league file its Pocket Feel rating, in place: every man's rating map gains `pocketFeel`,
- * appended last (after `discipline`, where the importer's own rating pass puts it), with the value a full
+ * Gives a stand-in league file its Pocket Feel rating, in place: every man's rating map gains `pocketFeel`
+ * just after `discipline`, where the importer's own rating pass puts it: last, or before ADR-102's three
+ * personality ratings in a file that has them (`standin-personality`), with the value a full
  * re-import gives under A1's rule in this tree: `pocketFeelRating` on
  * `createRng(<file seed>, "attributes:real:rate/<id>")` and the man's stored talent
  * (`provenance.ratings[<id>].talent`). Written through the serializer `import-real` writes with; every other
@@ -18,6 +19,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRng } from "@ff/contracts";
 import { pocketFeelRating } from "../../fictional/generate.js";
+import { PERSONALITY_RATING_IDS } from "../../fictional/personality.js";
 import { readLeagueText, serializeLeagueFile } from "./leagueFile.js";
 
 const KEY = "pocketFeel";
@@ -38,9 +40,24 @@ export function withoutPocketFeelText(text: string, path: string): string {
   return serializeLeagueFile(copy);
 }
 
+/** `values` with `pocketFeel` put in its place: before ADR-102's three ratings when he has them, else last. */
+function withFeel(values: Record<string, number>, feel: number): Record<string, number> {
+  const out: Record<string, number> = {};
+  let placed = false;
+  for (const [k, v] of Object.entries(values)) {
+    if (!placed && (PERSONALITY_RATING_IDS as readonly string[]).includes(k)) {
+      out[KEY] = feel;
+      placed = true;
+    }
+    out[k] = v;
+  }
+  if (!placed) out[KEY] = feel;
+  return out;
+}
+
 /**
- * The text this command writes for the file `text`: `pocketFeel` added last to every man. Refuses a file where
- * a man already has the key, or a man with no stored talent.
+ * The text this command writes for the file `text`: `pocketFeel` added to every man in its place (`withFeel`).
+ * Refuses a file where a man already has the key, or a man with no stored talent.
  */
 export function pocketFeelText(text: string, path: string): string {
   const file = readLeagueText(text, path);
@@ -51,7 +68,7 @@ export function pocketFeelText(text: string, path: string): string {
     if (KEY in p.attributes.values) throw new Error(`${path}: a man already has ${KEY} (${id}); nothing written`);
     const talent = ratings[id]?.talent;
     if (typeof talent !== "number") throw new Error(`${path}: a man has no stored talent (${id}); nothing written`);
-    p.attributes.values[KEY] = pocketFeelRating(createRng(seed, `attributes:real:rate/${id}`), talent);
+    p.attributes.values = withFeel(p.attributes.values, pocketFeelRating(createRng(seed, `attributes:real:rate/${id}`), talent));
   }
   return serializeLeagueFile(copy);
 }

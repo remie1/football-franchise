@@ -1,0 +1,301 @@
+/**
+ * ADR-102 §5 and §6 (build step 3): the sizes of the weekly mood step, the locker-room reading and the
+ * coaches' acceptance. Every number is CHOSEN (provenance NONE) and checked by §11's marks (step 6); none
+ * is fitted to a real count (no free table counts moods).
+ */
+import type { CalendarPhase, InjuryBand, PersonalityType, TeamDirection, TeamStance } from "@ff/contracts";
+
+/** The random stream a coach's edge is drawn from, forked by his id (`room.ts` `drawEdge`). */
+export const EDGE_STREAM = "franchise:personality:edge";
+
+/** §5: each man's weekly mood move. */
+export const WEEKLY_MOOD = {
+  /**
+   * Points of mood a week for each point of the needs' sum (each need's score, -1 to 1, times its
+   * stage-weighted weight, about 1), before volatility: × (`volatilityBase` + volatility / 100), as the
+   * depth chart's moves scale (`MORALE`).
+   */
+  rate: 5,
+  volatilityBase: 0.5,
+  /** Volatility read when a man has none. */
+  typicalVolatility: 50,
+  /** The share of his gap to his resting mood closed each week (a grievance whose cause is gone fades). */
+  pull: 0.2,
+  /** Every man's resting mood. */
+  rest: 0,
+  /** The winning score reads his team's last this-many games (regular season and playoffs), each win +1 and loss -1, over this. */
+  lastGames: 4,
+  /**
+   * Winning hides grievances: every negative score is cut by `perWin` × the winning score, between 0 and
+   * `most`, so three wins in four (and four) cut most of it and a .500 run or worse cuts nothing.
+   */
+  damper: { perWin: 1.5, most: 0.75 },
+  /** Playing time: the share of his side's snaps his standing expects is `base` + `perStanding` × standing; the score is `gain` × (his share − that). */
+  playingTime: { base: 0.25, perStanding: 0.7, gain: 2 },
+  /**
+   * Role clarity: each move of his spot (a depth-chart change naming him, or a battle he is in) adds 1 to
+   * his churn, which halves (`keep`) each week; the score is `steady` − `perChurn` × churn, at least -1
+   * (a steady role is no news: it adds nothing).
+   */
+  roleClarity: { keep: 0.5, steady: 0, perChurn: 0.5 },
+  /**
+   * Money (needs the contracts book): `gain` × (his place in his position's pay − his place in its talent),
+   * places 0 (least) to 1 (most), between -1 and `most`; a contract year (his deal's last season) weighs it
+   * `contractYear` times; a rookie deal in its first `rookieSeasons` seasons counts `rookie` of it.
+   */
+  money: { gain: 2, most: 0.5, contractYear: 1.5, rookie: 0.5, rookieSeasons: 2 },
+  /** Coaching style: the style match with his head coach and with his side's coordinator (each -0.4 to 0.4), averaged, over this. */
+  coachingStyle: { scale: 0.4 },
+  /**
+   * Loyalty: `base` + `perSeason` × his seasons here (at most `seasons`); a head coach he played under
+   * leaving takes `lostCoach` off at once, fading to nothing over `lostWeeks` weeks.
+   */
+  loyalty: { base: 0, perSeason: 0.05, seasons: 4, lostCoach: 0.8, lostWeeks: 8 },
+  /** The championship window: his team's stance (ADR-094) and course (ADR-081), added, between -1 and 1. */
+  window: {
+    stance: { BUY: 0.5, HOLD: 0, SELL: -0.6 } as Readonly<Record<TeamStance, number>>,
+    direction: { CONTEND: 0.25, RETOOL: 0, REBUILD: -0.5 } as Readonly<Record<TeamDirection, number>>,
+  },
+  /** Positional competition: a teammate at his position picked in this season's draft in the first `rounds` rounds. */
+  competition: { score: -0.6, rounds: 2 },
+  /** Spite: his team's game against a team that released or traded him (needs the contracts book). */
+  spite: { won: 1, tied: 0.25, lost: -0.5 },
+  /** The room: last week's team reading over 100, times this (small, so the loop cannot run away). */
+  room: 0.5,
+  /**
+   * An injury surfaces grievances: while he is out with an injury of these bands (four weeks or more) the
+   * winning damper is off for him, his reach into the room is `reach` of itself, and body control adds a
+   * weekly sour note, − body control / 100 × `sour`, at weight 1 (until the behaviors note's rehab plan).
+   */
+  injury: { bands: ["LONG", "MAJOR"] as readonly InjuryBand[], sour: 1, reach: 0.5 },
+  /** A man's weekly moves are reported (`MORALE_CHANGED`, the sum since his last) once they add to this much either way. */
+  report: 15,
+  /** Mood's range (contracts `PlayerCondition`) and its places. */
+  min: -100, max: 100, decimals: 2,
+} as const;
+
+/**
+ * ADR-105 §9 (build step 1): mood out of the season, with `personalitySteps({ offseason: true })`. Every
+ * number is CHOSEN (provenance NONE), checked by the behaviors note's checks (its step 9).
+ */
+export const OFFSEASON_MOOD = {
+  /**
+   * Last season's winning score, its damper and the room's last reading fade to nothing over these phases,
+   * a share of `1 / their weeks` a week from the offseason's first: through the spring (the season's review,
+   * free agency and the draft). From the rookies' weeks on, nothing of last season is read, and camp reads
+   * its own room.
+   */
+  fadePhases: ["OFF_EVAL", "OFF_RESET_FA", "OFF_DRAFT"] as readonly CalendarPhase[],
+  /** The phases the team is together in, out of the season: its room is read each week, as in the season. */
+  together: ["TRAINING_CAMP", "PRESEASON"] as readonly CalendarPhase[],
+  /**
+   * Positional competition from a signing, out of the season: a teammate at his position in his first league
+   * year with the team whose pay is at this place or above in his position's (0 least to 1 most), scored as a
+   * high pick is. In the season his snaps and the depth chart carry it.
+   */
+  newcomerPayPlace: 2 / 3,
+} as const;
+
+/** §6.1 and §6.2: the weekly locker-room reading. */
+export const ROOM = {
+  /** Reach = 1 + leadership / 100 × standing × this (standing 0 to 1). */
+  reachPerStanding: 3,
+  /**
+   * Standing (§3): `starter` for a man in his position's first places on the depth chart, `tenure` × his
+   * seasons here over `seasons` (at most 1), `pay` for one of his team's `topPaid` best paid (needs the
+   * contracts book).
+   */
+  standing: { starter: 0.5, tenure: 0.3, seasons: 5, pay: 0.2, topPaid: 10 },
+  /**
+   * A leader: reach this or more (a starter needs leadership 67, a starter in his fifth season among the
+   * team's best paid 34). Step 6 moved it from 2.5, which read about one leader a team in the many-season
+   * walk, to read about five, beside the six captains an NFL club may name (since 2007): at 2.5 a third of
+   * lost rooms had no leader at all (ADR-102 §14, step 6).
+   */
+  leader: 2.0,
+  /** His needs unmet: a leader whose mood is below `below` counts `weight` times. */
+  soured: { below: -30, weight: 2 },
+  /** A leader on a team that won `won` of its last four games, with his mood above `above`, counts `weight` times. */
+  lifted: { above: 30, won: 3, weight: 2 },
+  /**
+   * Two strong voices: among men of reach `voices` or more, moods `gap` or more apart split the room, which
+   * drops by `share` × (the gap − `from`), at most `most`.
+   */
+  split: { voices: 3, gap: 60, from: 40, share: 0.5, most: 40 },
+  /** A reading is kept to this many places. */
+  decimals: 1,
+} as const;
+
+/** §6.3: how fast a unit accepts its coach, or turns on him. */
+export const ACCEPTANCE = {
+  /**
+   * Each week, with the winning score r (-1 to 1, the mood step's): winning, `win` × (`edgeBase` + edge /
+   * 100) × r × (`steadyBase` − the unit's mean volatility / 100); losing, `lose` × (`edgeBase` + edge / 100)
+   * × r × (`volatileBase` + its mean volatility / 100). So a high-edge coach is accepted faster while his
+   * unit wins with steady men and turned on faster while it loses with volatile ones: a season of losing
+   * turns a unit on a coach of edge 90 with volatile men, and not one of edge 30 with steady men.
+   */
+  win: 3, lose: 4, edgeBase: 0.5, steadyBase: 1.5, volatileBase: 0.5,
+  /**
+   * While the team loses, the leaders whose type clashes with the head coach's (style match at most
+   * `clash`) pull the room against him: `push` × their share of the room's reach × how badly it loses (-r).
+   */
+  clash: -0.2, push: 10,
+  /** The share of the way back to 0 each week, the range, and a turned unit (at or below `turned`). */
+  pull: 0.1, limit: 100, turned: -50,
+  decimals: 1,
+} as const;
+
+/**
+ * ADR-102 P2: a coach's edge, drawn the first time the weekly step reads him (no coach carries one yet:
+ * `PERSONALITY_SKILLS` are drawn by no hiring step), around his type's mean, kept in the step's memory.
+ */
+export const EDGE = {
+  mean: { demanding: 65, fiery: 70, cerebral: 45, playersCoach: 30, quiet: 35 } as Readonly<Record<PersonalityType, number>>,
+  sd: 12, min: 1, max: 99,
+} as const;
+
+/**
+ * ADR-105 §4 (build step 2): camp stances, holdouts and hold-ins, with `personalitySteps({ holdouts: true })`.
+ * The fines, the bonus a team may take back, a free agent's preseason pay and the lost accrued season are the
+ * real deal's (REPORTED: the note's provenance, the 2020 labor deal's Articles 4, 8 and 42 as Over The Cap hosts
+ * them); every other number is CHOSEN (provenance NONE), sized to the note's marks (§16) and checked at its
+ * step 9.
+ */
+export const CAMP_STANCE = {
+  /**
+   * REPORTED (Article 42 §1(b) and Exhibit A): each day away from camp costs a veteran's deal $50,000 through
+   * the 2025 league year and $60,000 from 2026, a rookie deal $40,000, then $45,000; each pair is [the last
+   * league year it applies to, dollars]. Past 2030, the deal's last league year, 2030's stand (CHOSEN).
+   */
+  finePerDay: {
+    veteran: [[2025, 50_000], [2030, 60_000]] as readonly (readonly [number, number])[],
+    rookie: [[2025, 40_000], [2030, 45_000]] as readonly (readonly [number, number])[],
+  },
+  /**
+   * REPORTED (Article 4 §9(a)): the share of the year's bonus money (its signing and option bonus shares and its
+   * roster bonus) a team may take back from a holdout: none for `freeDays` days away or fewer, `first` on the
+   * day after, `perDay` more each day after that, at most `most`. Not mandatory: a team takes it back from a
+   * man who gives in, and leaves it when a new deal settles the stance (CHOSEN).
+   */
+  bonusBack: { freeDays: 5, first: 0.15, perDay: 0.01, most: 0.25 },
+  /**
+   * REPORTED: a man on a free agent's deal also loses a week's base salary (his base over the season's weeks) for
+   * each preseason game he misses. Our preseason plays no games; its weeks stand for the real three (CHOSEN).
+   */
+  preseasonGames: 3,
+  /** Free agency needs four accrued seasons (`cap/rules.ts` `RFA_SEASONS` + 1, REPORTED); a man short of them weighs the lost one most. */
+  freeAgencySeasons: 4,
+  /**
+   * Taking a stance on camp's reporting day, a log-odds sum: `base` + `grievance` × his money grievance × his
+   * leverage + `mood` × his unhappiness (−mood / 100, when below 0) + `volatility` × (volatility − 50) / 50 −
+   * `bond` × his loyalty bond (the weekly loyalty score × his weight on loyalty, when above 0).
+   *
+   * His grievance is the larger of −(the weekly money score) and the log of his worth over his pay (at most
+   * `gapMost`), × his weight on money (sheet × stage), × `WEEKLY_MOOD.money.contractYear` in his deal's last year
+   * and × `yearBefore` the year before; a tagged man's is at least `tagged` × his weight on money (the tag is one
+   * year, with no deal beyond it). The weekly score reads places among every deal at his position, so it barely
+   * moves at the top of a position's pay, where real holdouts come from (a star paid like the fifteenth best is
+   * at its 95th place against his 99th); the gap to his worth sees him. His worth is what his position pays men
+   * of his talent (the pay at his place in its talent), less with age as the market's prices are (`ageFactorAt`).
+   *
+   * His leverage (§3: his standing and his worth at his position) is his place in his position's talent (0 to
+   * 1), × `bench` when he is not among its starters, × his worth over the pay at the league's `worthPlace` place
+   * among every deal (at most 1): a cheap position's best man has little to hold out for.
+   *
+   * CHOSEN to land §16's 5 to 10 stances a camp on the stand-in league's walk (ADR-105 §19, step 2).
+   */
+  take: {
+    base: -4.2, grievance: 1.25, gapMost: 1.5, worthPlace: 0.95, mood: 1, volatility: 0.5, bond: 1.5, yearBefore: 1.25,
+    bench: 0.25, tagged: 0.5,
+  },
+  /**
+   * Holding out or holding in (Q10 a, the real rules), for a man not on a tag (who always stays away): the
+   * chance he stays away, a log-odds sum: `base` + `volatility` × (volatility − 50) / 50 + `grievance` × his
+   * grievance − `cost` × what staying away all camp would cost him over his pay a year (camp's fines, a free
+   * agent's preseason pay, the most bonus his team may take back) − `accrued` when he is short of the accrued
+   * seasons free agency needs (the lost season delays it). A rookie deal's fines are his team's to waive (not
+   * mandatory, REPORTED), so he weighs `rookieFines` of them (CHOSEN). CHOSEN to land §16's 2 to 4 away a camp:
+   * a well-paid veteran stays away more often than not, a cheap star on his rookie deal mostly holds in.
+   */
+  holdout: { base: 1.5, volatility: 0.5, grievance: 0.5, cost: 4, accrued: 2.5, rookieFines: 0.5 },
+  /**
+   * Giving in, each week his team waits: `base` + `fines` × his fines so far over his pay a year + `near` × the
+   * share of camp gone (so a man holding in, with no fines, gives in as the first game nears).
+   */
+  giveIn: { base: -3.5, fines: 4, near: 1.5 },
+  /**
+   * His team's answer: it extends him at his price (the league year's `stanceExtensions`) when his ask is no more
+   * than its value of him × (1 + `stretch` × the weeks the stance has stood, at most `most`): it gives a little
+   * more each week he is not with it.
+   */
+  extend: { stretch: 0.06, most: 0.35 },
+  /** A stance settled by a deal lifts his mood `settled` points; one he lost sours it `lost` points, and his loyalty bond falls (`WEEKLY_MOOD.loyalty`'s fade). */
+  mood: { settled: 15, lost: 15 },
+} as const;
+
+/**
+ * ADR-105 §5 (build step 3): trade requests, with `personalitySteps({ requests: true })`. Every number is CHOSEN
+ * (provenance NONE) to land §16's marks on the stand-in league's walk (3 to 10 a season league-wide, most on
+ * losing teams, a third or fewer ending in a trade that season; ADR-105 §19, step 3).
+ */
+export const TRADE_REQUEST = {
+  /**
+   * Who may ask: a man whose mood has sat below `line` for `weeks` straight weekly readings. His grievance by
+   * need is kept each week he is read: each need's negative part of his week (−score, cut by the winning damper
+   * as the mood's is, × his weight on it), added to `keep` × last week's, so a grievance that has stopped fades.
+   */
+  line: -30,
+  weeks: 3,
+  keep: 0.75,
+  /**
+   * The needs a team could change (§5), and when each counts: playing time, his role, a clash with his coach's
+   * style, a successor drafted at his position, a head coach he followed gone (loyalty, while its fade runs),
+   * a veteran's (`veteranAge` or older) championship window on a team that turned to selling or rebuilding,
+   * and money with a camp stance ("pay me or trade me"). His cause is the largest of them.
+   */
+  causes: ["playingTime", "roleClarity", "coachingStyle", "positionalCompetition", "loyalty", "championshipWindow", "money"] as const,
+  veteranAge: 29,
+  /**
+   * Asking, a log-odds sum: `base` + `grievance` × his grievance on the cause × (`floor` + (1 − `floor`) × his
+   * leverage) + `mood` × his unhappiness (−mood / 100) + `volatility` × (volatility − 50) / 50 − `bond` × his
+   * loyalty bond (as the camp stance reads it). His leverage is his place in his position's talent, × `bench`
+   * off its starting lineup (the camp stance's), so a buried star asks more than a buried backup.
+   */
+  take: { base: -10.7, grievance: 1.5, floor: 0.15, bench: 0.5, mood: 2, volatility: 0.6, bond: 1.5 },
+  /**
+   * A request starts private and goes public with his volatility: each week's end it stands unsettled, a
+   * log-odds `base` + `volatility` × (volatility − 50) / 50; and surely once it has stood `afterWeeks` weeks with
+   * no deal (the press finds out).
+   */
+  public: { base: -2.5, volatility: 1.5, afterWeeks: 6 },
+  /**
+   * His team's answer (GM), on the day he asks and each week's end while it stands with the trade window open:
+   * a cause that can move (`talkable`) gets one talk first (the head coach's); then shop him or refuse, shopping
+   * a log-odds `base` + `selling` on a selling team + `rebuild` on a rebuilding one − `importance` × his
+   * leverage + `weeks` × the weeks it has stood + `public` once it is public. A team that shops him keeps
+   * shopping him.
+   */
+  talkable: ["playingTime", "roleClarity"] as const,
+  answer: { base: -1, selling: 1.5, rebuild: 1, importance: 2.5, weeks: 0.2, public: 1 },
+  /**
+   * The talk works by the head coach's `motivation` and `culture` (each 1 to 99), a log-odds `base` +
+   * `motivation` × (motivation − 50) / 50 + `culture` × (culture − 50) / 50 − `volatility` × (volatility − 50) / 50.
+   * One that works settles the cause: a man asking for playing time is promised it (`promise` points on the
+   * head coach's view of him in the depth chart, until the season's end or he leaves), a man unsure of his role
+   * gets a clear one (his role churn cleared); either way he withdraws, his mood lifted `lift` points.
+   */
+  talk: { base: -0.5, motivation: 1, culture: 0.75, volatility: 0.5, promise: 3, lift: 10 },
+  /** Refused, he stays: his mood slides `slide` points a week (× his volatility's scale) while the request stands. */
+  refused: { slide: 2 },
+  /** He withdraws once his mood is back above `line` + `margin`. */
+  withdraw: { margin: 10 },
+  /** Q12 a: a public request lowers his price: his team's keep value of him less this share of itself. */
+  publicDiscount: 0.25,
+  /**
+   * A team shopping a man who asked out calls more: this much on its weight when the market draws a trade day's
+   * callers (`CALLER_WEIGHT`: 2 a selling or buying team, 1 a holding one), so the league's calls stay the real
+   * timing's and his team makes more of them; and when it calls, it shops him first.
+   */
+  callerWeight: 4,
+} as const;

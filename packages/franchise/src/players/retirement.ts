@@ -45,6 +45,11 @@
  *   starter, signed other) is taken off every man of it so the group's mean chance is what it was: the same
  *   number go in each band and role, and a hurt man goes in place of a healthy one. With `letGoStop` the
  *   same push runs on the stop chance of the let-go men (by age band and starter or not).
+ * - **The age table fitted per man with a deal** (§12.19, `dealRates: true`; off by default): the
+ *   yearly chance reads `RETIREMENT_CHANCE_DEALS` (with `freeAgents`, `FREE_AGENT_CHANCE_DEALS`), whose
+ *   age table gives a man with a deal for the coming season the REAL rate per such man, in place of
+ *   AB9's table, which matched the list's rate over every man on a final-week 53. Every other term and
+ *   every draw are today's.
  * - **Who goes, and how** (`ownRetirements`): a signed man (on a team: its 53, practice squad or
  *   reserve) has his money booked through `draft/money.ts` `retire()` and is taken off his team's
  *   roster, depth chart, practice squad and reserve; a free agent leaves `freeAgents`. Either way he
@@ -194,6 +199,38 @@ export const RETIREMENT_CHANCE: RetirementChanceModel = {
  * league than real; the rest of the gap is the free-agent market's (§12.14).
  */
 export const FREE_AGENT_CHANCE: RetirementChanceModel = { ...RETIREMENT_CHANCE, noDealAhead: 1.9 };
+
+/**
+ * The age table refitted per man with a deal for the coming season (ADR-087 §12.19, `dealRates: true`;
+ * off by default). AB9's table (`RETIREMENT_CHANCE`) gave our men with a deal ahead, counted over every
+ * man on a final-week 53, the real list's rate over every credited man. Fewer of our older men hold a
+ * deal for the coming season (MEASURED: 69% at 31-32 and 57% at 33 and over, against REAL 82% and 72%),
+ * so per man with a deal ours retired 1.5 to 1.9 times as often as real ones at 31 and over, and left
+ * more dead money behind. FITTED: each band's rate is the one that, with today's terms, gives our men on
+ * a final-week 53 who hold a deal for the coming season the REAL rate per such man: real men on a
+ * final-week 53 in Y-1 with an OverTheCap deal covering Y, placed on the reserve/retired list in Y,
+ * 2021-24 (COUNTED: 25 and under 0.22%, 8 of 3,606; 26-28 0.55%, 10 of 1,819; 29-30 1.51%, 9 of 597;
+ * 31-32 1.98%, 6 of 303; 33 and over 2.37%, 5 of 211). The six real men of 31 and over placed on the
+ * list with no deal for Y were all in their deal's last year, so they are left out, as ours in a deal's
+ * last year are. Fitted offline from each man's own inputs at each own moment (4 tune seeds, 7 seasons,
+ * the long check's rules; 27,953 man-seasons; the hurt push replayed with its groups held; the replay
+ * expects 201 retirements where the runs had 220). Leaving out one seed at a time moves 31-32 between
+ * .0216 and .0228 and 33 and over between .0252 and .0262. The money weight stays today's: the real split
+ * by deal size fits any weight from 0 to 40 about equally (§12.19).
+ */
+export const RETIREMENT_CHANCE_DEALS: RetirementChanceModel = {
+  ...RETIREMENT_CHANCE,
+  byAge: [
+    { label: "25 and under", upTo: 25, rate: 0.0025 },
+    { label: "26-28", upTo: 28, rate: 0.0069 },
+    { label: "29-30", upTo: 30, rate: 0.0179 },
+    { label: "31-32", upTo: 32, rate: 0.0225 },
+    { label: "33 and over", upTo: null, rate: 0.0257 },
+  ],
+};
+
+/** `RETIREMENT_CHANCE_DEALS` with free agents weighing it too (§12.14 with §12.19): the same no-deal-ahead term as `FREE_AGENT_CHANCE` (GUESS). */
+export const FREE_AGENT_CHANCE_DEALS: RetirementChanceModel = { ...RETIREMENT_CHANCE_DEALS, noDealAhead: FREE_AGENT_CHANCE.noDealAhead! };
 
 /**
  * The stop chance when his own team lets him go (ADR-087 §12.15, `letGoStop: true`). CHOSEN, sized over
@@ -476,6 +513,8 @@ export interface OwnRetirementInput {
   readonly letGoStop?: boolean;
   /** §12.16: the push to retire after injuries (`HURT_RETIRE`), group totals held. Default off. */
   readonly hurtRetire?: boolean;
+  /** §12.19: the age table fitted per man with a deal (`RETIREMENT_CHANCE_DEALS`, `FREE_AGENT_CHANCE_DEALS` with `freeAgents`) unless `chance`. Default off. */
+  readonly dealRates?: boolean;
 }
 
 export interface OwnRetirementResult {
@@ -568,7 +607,9 @@ export function ownRetirements(input: OwnRetirementInput): OwnRetirementResult {
   const root = createRng(input.seed, RETIREMENT_STREAM).fork(`retire/${at.season}/${timing}`);
   const gone: PlayerState[] = [];
   const freeAgents = input.freeAgents === true;
-  const model = input.chance ?? (freeAgents ? FREE_AGENT_CHANCE : RETIREMENT_CHANCE);
+  const model = input.chance ?? (input.dealRates === true
+    ? (freeAgents ? FREE_AGENT_CHANCE_DEALS : RETIREMENT_CHANCE_DEALS)
+    : (freeAgents ? FREE_AGENT_CHANCE : RETIREMENT_CHANCE));
   const moment = (p: PlayerState): number => momentChance(retirementChance(retirementInputs({
     player: p, memory, at, season, ...(people.contracts ? { contracts: people.contracts } : {}), cap: input.cap,
     ...(freeAgents ? { freeAgents } : {}),

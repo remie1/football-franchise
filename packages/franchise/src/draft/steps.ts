@@ -14,13 +14,13 @@
  * out for the season on the list; each week's moves on and off it run in the players' week
  * (`reserveMoves`); and on OFF_EVAL week 1 day 1, before the credited seasons, the list rejoins the
  * rosters (`reserveSeasonEnd`).
- * Between the two walks, `turnYear`: everyone a year older, last year's practice squads back on the
- * offseason roster on reserve/future deals.
- * With `futuresAtSeasonEnd` (ADR-085 step 14), the squads join on OFF_EVAL week 1 day 1 instead, right
- * after the draft order, and `turnYear` only ages everyone.
+ * On OFF_EVAL week 1 day 1, right after the draft order, last season's practice squads sign their
+ * reserve/future deals and join the offseason roster (`futuresAtSeasonEnd`, ADR-085 step 14, on by
+ * default). Between the two walks, `turnYear`: everyone a year older; with `futuresAtSeasonEnd` false,
+ * the squads join then instead, at camp, on the same deals.
  */
 import {
-  DEFAULT_LEAGUE_RULES,
+  DEFAULT_LEAGUE_RULES, compareStamps,
   type CalendarStamp, type DraftClass, type DraftPick, type PlayerContract, type FranchiseEvent, type LeagueRules, type PlayerId, type PlayerState,
   type SaveFile, type SeasonState, type TeamId,
 } from "@ff/contracts";
@@ -33,6 +33,7 @@ import { compensatoryPicks, type FreeAgentMove } from "./compensatory.js";
 import { runCutdown, seasonsIn, type CoachLean } from "./cutdown.js";
 import { endSquadDeal, flatCap, signFuture, type CapForSeason } from "./money.js";
 import { runDraftDay } from "./draftDay.js";
+import { holdCharacterTolerances } from "./character.js";
 import { aheadOptionsOf, aheadView, type AheadDurability, type AheadView } from "../cap/ahead.js";
 import type { AgingOptions } from "../players/aging.js";
 import type { SeatDoubt } from "../cap/seatFuture.js";
@@ -43,6 +44,7 @@ import { draftOrder, draftPicks, settleConditions } from "./order.js";
 import { placeSeasonEnding, reserveSeasonEnd, reserveWeek } from "./reserve.js";
 import { campViews, type CampRead } from "./campRead.js";
 import { teamsPlayingNextWeek, type PlayerStepsConfig } from "../players/steps.js";
+import { bookFromSave } from "../trades/book.js";
 
 export const DRAFT_DAYS = {
   order: { phase: "OFF_EVAL", week: 1, day: 1 },
@@ -121,8 +123,9 @@ export interface DraftStepsConfig {
    * ADR-085 step 14 (calendar): last season's practice squads sign their reserve/future deals and join
    * the offseason roster the day the season ends (OFF_EVAL week 1 day 1, the date those deals carry), as
    * NFL squads do once their team's season is over, so they count against the offseason limit through
-   * free agency, the draft and the scramble. Absent or false: they join at the year turn, at camp
-   * (`turnYear`), as before.
+   * free agency, the draft and the scramble. On by default (the owner's yes, 2026-12-18; ADR-085,
+   * "Futures at season end, on by default"). False: they join at the year turn, at camp (`turnYear`),
+   * the old timing, kept for comparisons.
    */
   futuresAtSeasonEnd?: boolean;
   /**
@@ -130,6 +133,53 @@ export interface DraftStepsConfig {
    * Absent, no draft-day trades.
    */
   onTheClock?: (ctx: DayStepContext) => OnTheClock;
+  /**
+   * ADR-086 §14 (for ADR-095 §4b's class grades): make each class two years ahead, the day after the
+   * draft before it, and hold its men (`LeaguePeople.heldProspects`) until it is announced on OFF_DRAFT
+   * week 1 day 1. Before a season's draft the next two classes exist, after it the two after that; a
+   * walk that finds one missing makes it on its first day. Absent or false: each class is made the day
+   * it is announced, as before.
+   */
+  classesAhead?: boolean;
+  /**
+   * Real teams' cap habit B (ADR-085, "Real teams' cap habits", 2026-12-18): cut-down day and the season's
+   * roster moves count what a cut adds to next season's cap against what it saves this season, so a deal
+   * that costs more to cut than it saves is left alone unless its man is far worse than the one who would
+   * take his place (`cutSaving`). The cap checks do the same (`LeagueYearConfig.uncuttable`). On by default;
+   * `false` turns it off.
+   */
+  uncuttable?: boolean;
+  /**
+   * ADR-102 step 4: the players' personality (`runSeason`'s `personality` sets it when this is absent; set
+   * here, it wins either way, for §11's checks of each part alone, step 6). On draft day each seated GM
+   * first holds his character tolerances for good (`holdCharacterTolerances`), then every board reads the
+   * teams' character reads (`DraftDayInput.personality`). Absent, the draft is as before.
+   */
+  personality?: boolean;
+}
+
+/** The drafts whose classes exist ahead on `day` of `season` (ADR-086 §14): the next two. */
+export function draftsAhead(season: number, day: CalendarStamp): number[] {
+  const after = compareStamps(day, { season, ...DRAFT_DAYS.draft }) >= 0;
+  return after ? [season + 2, season + 3] : [season + 1, season + 2];
+}
+
+/** Every name in use: the league's men and the held classes' (a new class never repeats one). */
+const namesInUse = (people: LeaguePeople) =>
+  new Set([...people.players, ...(people.heldProspects ?? [])].map((p) => p.bio.displayName));
+
+/** The save's draft block for `people` (`SaveFile.world.draft`), held prospects included (ADR-086 H1). */
+export function draftForSave(people: LeaguePeople): NonNullable<SaveFile["world"]["draft"]> {
+  return {
+    picks: people.picks, classes: people.classes, freeAgentMoves: [...(people.freeAgentMoves ?? [])],
+    ...(people.heldProspects?.length ? { heldProspects: people.heldProspects } : {}),
+  };
+}
+
+/** `people` with its held prospects set to `held` (the field left out when there are none). */
+function withHeld(people: LeaguePeople, held: PlayerState[]): LeaguePeople {
+  const { heldProspects: _old, ...rest } = people;
+  return held.length > 0 ? { ...rest, heldProspects: held } : rest;
 }
 
 export function headCoachEvaluation(team: TeamId, people: LeaguePeople): number {
@@ -165,7 +215,7 @@ export function draftSteps(config: DraftStepsConfig): DayStep[] {
       // After the draft order, so the season's credited seasons are read off the 53s before the squads join.
       id: "futures",
       run: (people, ctx) => {
-        if (!config.futuresAtSeasonEnd || !isDay(ctx.day, DRAFT_DAYS.order)) return undefined;
+        if (config.futuresAtSeasonEnd === false || !isDay(ctx.day, DRAFT_DAYS.order)) return undefined;
         if (!people.teams.some((t) => t.practiceSquad?.length)) return undefined;
         const at: CalendarStamp = { season: ctx.day.season, phase: "OFF_EVAL", week: 1, day: 1 };
         return squadsToFutures(people, { season: ctx.day.season + 1, at, cap: capOf(ctx.rules) });
@@ -193,8 +243,16 @@ export function draftSteps(config: DraftStepsConfig): DayStep[] {
       run: (people, ctx) => {
         if (!isDay(ctx.day, DRAFT_DAYS.classAnnounced)) return undefined;
         const draft = ctx.season + 1;
-        if (people.classes.some((c) => c.draft === draft)) return undefined;
-        const { draftClass, players } = config.makeClass(draft, new Set(people.players.map((p) => p.bio.displayName)));
+        const made = people.classes.find((c) => c.draft === draft);
+        if (made) {
+          // A class made ahead (ADR-086 §14) is announced: its men join the league.
+          const ids = new Set(made.prospects.map(String));
+          const held = people.heldProspects ?? [];
+          const announced = held.filter((p) => ids.has(String(p.bio.id)));
+          if (announced.length === 0) return undefined;
+          return { people: withHeld({ ...people, players: [...people.players, ...announced] }, held.filter((p) => !ids.has(String(p.bio.id)))), events: [] };
+        }
+        const { draftClass, players } = config.makeClass(draft, namesInUse(people));
         return { people: { ...people, players: [...people.players, ...players], classes: [...people.classes, draftClass] }, events: [] };
       },
     },
@@ -204,9 +262,12 @@ export function draftSteps(config: DraftStepsConfig): DayStep[] {
         if (!isDay(ctx.day, DRAFT_DAYS.draft)) return undefined;
         const draft = ctx.season + 1;
         const picks = draftPicks(draft, draftOrder(ctx.state, ctx.seed), people.picks, ctx.rules);
-        const r = runDraftDay(people, {
-          draft, picks, seed: ctx.seed, rules: ctx.rules, rate: config.rate, scouting: (t) => scouting(t, people), at: ctx.day, cap: capOf(ctx.rules),
+        // ADR-102 step 4: each seated GM holds his character tolerances before the boards read them.
+        const held = config.personality ? holdCharacterTolerances(people, ctx.seed) : people;
+        const r = runDraftDay(held, {
+          draft, picks, seed: ctx.seed, rules: ctx.rules, rate: config.rate, scouting: (t) => scouting(t, held), at: ctx.day, cap: capOf(ctx.rules),
           ...(config.onTheClock ? { onTheClock: config.onTheClock(ctx) } : {}),
+          ...(config.personality ? { personality: true } : {}),
         });
         // The made picks stay (owners final, `overall` set) until the next order is fixed: they are the
         // waiver order a save made before then carries on with (`waiverOrderFrom`).
@@ -217,6 +278,21 @@ export function draftSteps(config: DraftStepsConfig): DayStep[] {
           else later.push({ draft: m.draft, round: m.round, originalTeam: m.originalTeam, owner: m.to, kind: m.kind });
         }
         return { people: { ...r.people, picks: [...later, ...r.picks] }, events: r.events };
+      },
+    },
+    {
+      // ADR-086 §14: the next two classes, made ahead and held (`classesAhead`; off by default).
+      id: "classes-ahead",
+      run: (people, ctx) => {
+        if (!config.classesAhead) return undefined;
+        const missing = draftsAhead(ctx.season, ctx.day).filter((d) => !people.classes.some((c) => c.draft === d));
+        if (missing.length === 0) return undefined;
+        let next = people;
+        for (const draft of missing) {
+          const { draftClass, players } = config.makeClass(draft, namesInUse(next));
+          next = withHeld({ ...next, classes: [...next.classes, draftClass] }, [...(next.heldProspects ?? []), ...players]);
+        }
+        return { people: next, events: [] };
       },
     },
     {
@@ -238,6 +314,7 @@ export function draftSteps(config: DraftStepsConfig): DayStep[] {
           ...(config.streetMarket ? { streetMarket: true } : {}), ...(config.squadVeterans ? { squadVeterans: true } : {}),
           ...(config.medicalRead ? { medicalRead: config.medicalRead } : {}),
           ...(config.lowestPrice ? { lowestPrice: config.lowestPrice } : {}),
+          ...(config.uncuttable === false ? { uncuttable: false } : {}),
         });
         return placed ? { people: cut.people, events: [...placed.events, ...cut.events] } : cut;
       },
@@ -267,6 +344,7 @@ export function reserveMoves(
       ...(config.streetMarket ? { streetMarket: true } : {}), ...(unfilled ? { unfilled } : {}),
       ...(config.medicalRead ? { medicalRead: config.medicalRead } : {}),
       ...(config.lowestPrice ? { lowestPrice: config.lowestPrice } : {}),
+      ...(config.uncuttable === false ? { uncuttable: false } : {}),
     });
   };
 }
@@ -306,7 +384,7 @@ export interface TurnYearOptions {
 /**
  * Between seasons: everyone a year older; last year's practice squads rejoin the offseason roster,
  * each on a one-year minimum reserve/future deal in place of his squad deal (when `next` says which season).
- * A squad already moved on (`futuresAtSeasonEnd`) is empty here, so it only ages everyone.
+ * A squad already moved on (`futuresAtSeasonEnd`, the default) is empty here, so it only ages everyone.
  */
 export function turnYear(people: LeaguePeople, next?: TurnYearOptions): { people: LeaguePeople; events: FranchiseEvent[] } {
   const players = people.players.map((p) => ({ ...p, bio: { ...p.bio, age: p.bio.age + 1 } }));
@@ -385,16 +463,20 @@ export function peopleFromSave(save: SaveFile): LeaguePeople {
   const waiverOrder = state?.bracket?.champion !== undefined
     ? draftOrder(state, save.worldSeed).map((r) => r.team)
     : waiverOrderFrom(w.draft?.picks ?? [], save.calendar.season);
+  // ADR-095 step 6a: the talks with the user's team (X4's `world.trades`).
+  const trades = bookFromSave(w.trades);
   return {
     teams: w.teams,
     players: w.players,
     picks: w.draft?.picks ?? [],
     classes: w.draft?.classes ?? [],
+    ...(w.draft?.heldProspects?.length ? { heldProspects: w.draft.heldProspects } : {}),
     freeAgents: w.players.filter((p) => p.teamId === undefined && p.bio.draft !== "PROSPECT").map((p) => p.bio.id),
     contracts: w.contracts,
     ...(w.deadMoney?.length ? { deadMoney: w.deadMoney } : {}),
     ...(w.draft?.freeAgentMoves.length ? { freeAgentMoves: w.draft.freeAgentMoves } : {}),
     ...(w.staff.length > 0 ? { staff: w.staff } : {}),
     ...(waiverOrder.length > 0 ? { waiverOrder } : {}),
+    ...(trades ? { trades } : {}),
   };
 }
