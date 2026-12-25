@@ -1,8 +1,8 @@
 /**
  * The named 6-second builds, `pocket-1.s6l` (H0W's tree) and `pocket-1.s7l` (JFW's, which is T6's): their
  * overlays and digests, the dials they restate, a save, a season and an export under each name, the block
- * gates, R-1's lane, and the proof that each name plays its harness arm's games. No R-1 pins yet: they are
- * recorded once R-1 has run on a commit.
+ * gates, R-1's lane, and the proof that each name plays its harness arm's games. R-1's pins are
+ * `src/pocket/namedPins.ts`, held by `test/pocketNamedPins.test.ts`.
  */
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

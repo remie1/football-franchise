@@ -5179,3 +5179,18 @@ Readings (each CHOSEN, shown):
   1. On `pocket-1.s5b`, the approach derivation disagrees with the published approach for one rusher of 80 in the generated league's golden game 0 (play `g:2027:w1:T32@T01:r0:play:161`, rusher `p:T01:DT1`: published PUSH, derived THROUGH), the same at `29f847ef`. The test that would have caught it was built on S and is gone; it is its own follow-up.
   2. On the step-up sack of R42 item 2, the pocket status stays IMMEDIATE from 5.5 to 6.0 s with no live threat, and the quarterback holds into the sack; it is read with the quarterback judgment work.
   3. r22a-1 has no case on L as built (R43 item 2), so nothing tests it now.
+
+### M.16 The 6-second builds named (plan step 3; reading R44)
+
+*Appended 2026-12-25 after M.15, in the commit that records the named builds' pins. Nothing above is changed.*
+
+- **R44 (the names; CHOSEN, shown).** The plan the owner accepted (M.15) gives the 6-second builds of steps 6 and 7 names that a season, an export or a save may give, as the old steps had. `l` names shape L, the gradual clock.
+  1. `pocket-1.s6l`: H0W's tree (overlay `fnv1a:62ad67bf`), step 6's parts at T6 (R30): F0's, with giving ground.
+  2. `pocket-1.s7l`: JFW's tree, which is T6's own (overlay `fnv1a:f0954996`), the full build.
+  `ENGINE_RULES` is `legacy`, `pocket-1.s5b`, `pocket-1.s6l` and `pocket-1.s7l` (`d8a47df4`). Each bundle is checked against its recorded overlay digest whenever it is built, and a save stamped with either name under another digest is refused (§9).
+- **Chosen with them (each CHOSEN).**
+  1. The second grading's harness arms keep their stamps (`pocket-1.s6` on H0W; `pocket-1.s7` on JFW and the other W arms), so no record, recorded digest or replay moves. At `d8a47df4`, the second pass's R-1 gives the same digests as at `35943b24` and `cc68310d`, and the tuning round's R-1 is byte-identical to its record.
+  2. The rules name is in the stream (`PLAY_START.rules`), so each name has its own pins. With the name set aside and the overlay digest kept, every golden game under `pocket-1.s6l` equals H0W's and every one under `pocket-1.s7l` equals JFW's: all 50 a league in R-1, and two a league in the suite.
+  3. The stream readers read `pocket-1.s6l` as step 6 and `pocket-1.s7l` as step 7, and the block gates let each carry the blocks `pocket-1.s6` and `pocket-1.s7` may; the recorded digest fixes each name to its one tree.
+  4. T6's three fitted dials are restated in the rules (`feltExtraYards` -0.53125, `pressureFeltSeconds` 0.9, the cone's free base 87.5), so a named build reads no report file; a test ties each to the tuning round's records.
+- **R-1 and the pins.** At `d8a47df4`, `pocket -- --named --digests` ran in two processes from a clean tree, byte-identical (sha256 `5191b402dd692151480d50cbf9a4b5ea9efc7930f243bae28d2141905061a4b0`). `POCKET_1_S6L_PINS` and `POCKET_1_S7L_PINS` are recorded from it in this commit (`src/pocket/namedPins.ts`); after merge, they and the two digests are never re-recorded under these names. A season under `pocket-1.s7l` takes about a minute (62 s alone on four cores) and an export about 2 seconds.
