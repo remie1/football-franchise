@@ -288,8 +288,11 @@ export { MOOD_STEP_PREFIX, moodSteps, seatedMen, subjectKey, type MoodStepsConfi
 
 // ADR-102 step 3: the players' weekly mood, the locker room and the coaches' acceptance.
 export { STAGE_AGES, STAGE_WEIGHTS, careerStage, stageWeight, type CareerStage } from "./personality/stage.js";
-export { ACCEPTANCE, CAMP_STANCE, EDGE, EDGE_STREAM, OFFSEASON_MOOD, ROOM, SEASON_HOLDOUT, TRADE_REQUEST, WEEKLY_MOOD } from "./personality/rates.js";
-export { emptyPersonalityMemory, type AcceptanceSeat, type GrudgeMemory, type PersonalityMemory, type RequestMemory, type StanceMemory } from "./personality/memory.js";
+export { ACCEPTANCE, CAMP_STANCE, EDGE, EDGE_STREAM, OFFSEASON_MOOD, REHAB, ROOM, SEASON_HOLDOUT, TRADE_REQUEST, WEEKLY_MOOD } from "./personality/rates.js";
+export {
+  emptyPersonalityMemory, type AcceptanceSeat, type GrudgeMemory, type PersonalityMemory, type RehabMemory, type RequestMemory, type RiftMemory,
+  type StanceMemory,
+} from "./personality/memory.js";
 export {
   coachingStyleScore, damperOf, injurySour, loyaltyScore, moneyScore, moodMove, playingTimeScore, roleClarityScore, roomScore,
   spiteScore, windowScore, winningScore, type NeedTerm,
@@ -307,6 +310,12 @@ export {
   REQUEST_STREAM, causeOf, isRequestMoment, isTalkable, onTheBlock, promisedPlayingTime, publicChance, requestChance, requestMoments,
   requestOf, requestStep, shopChance, talkChance,
 } from "./personality/requests.js";
+// ADR-105 step 4: rehab plans and rifts.
+export {
+  REHAB_STREAM, agreeChance, doubtChance, gamesAtStake, isRift, ownWayChance, rehabFine, rehabOf, rehabStep, riftGiveInChance, riftPublicChance,
+  sharedChance,
+} from "./personality/rehab.js";
+export { holdsRift, riftShare } from "./personality/rift.js";
 export {
   CHARACTER, CHARACTER_KINDS, CHARACTER_TRAITS, KIND_TRAITS, PRIOR, TOLERANCE_KEYS, TOLERANCE_STREAM,
   concern, draftCharacter, drawTolerances, gmLine, holdCharacterTolerances, holdsTolerances, readAccuracyOf, tolerancesOf,
