@@ -27,7 +27,8 @@
  * switches: `players.personality` turns every part on, as the season command's `--personality` does, and
  * `personalityPart` one part alone (`PERSONALITY_PARTS`), for §11's checks of each part against the
  * switch off. Absent, none, and the walk is what it was. With the `mood` part, `players.offseasonMood` keeps
- * the weekly mood moving out of the season too (ADR-105 step 1).
+ * the weekly mood moving out of the season too (ADR-105 step 1), and `players.holdouts` plays camp's holdouts
+ * and hold-ins (ADR-105 step 2), which the league year answers.
  *
  * Watchers for the checks built on this walk: `onDay` sees every day's people, `onEvent` every event
  * as it happens, and `onRun` the whole season's run. They only watch: the walk is the same with or
@@ -737,6 +738,7 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
   if (parts.size > 0 && !switched) throw new Error("cap check: the players' personality needs the players' switches (--development or --injuries)");
   const mood = parts.has("mood");
   if (input.players?.offseasonMood === true && !mood) throw new Error("cap check: mood out of the season needs the players' personality (its mood part)");
+  if (input.players?.holdouts === true && !mood) throw new Error("cap check: camp stances need the players' personality (its mood part)");
   const partSetting = (part: "draft" | "president") => (parts.has(part) === mood ? undefined : parts.has(part));
   const draftPart = partSetting("draft");
   const presidentPart = partSetting("president");
@@ -874,7 +876,11 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
       ...watchers(season),
       ...(input.mood ? { mood: {} } : {}),
       // ADR-102: the weekly step and the sheets' readers (the `mood` part); the switch's other parts follow it unless set above.
-      ...(mood ? { personality: input.players?.offseasonMood === true ? { offseason: true } : {} } : {}),
+      ...(mood ? {
+        personality: {
+          ...(input.players?.offseasonMood === true ? { offseason: true } : {}), ...(input.players?.holdouts === true ? { holdouts: true } : {}),
+        },
+      } : {}),
     });
     if (!run.complete || run.people === undefined) throw new Error(`cap check: season ${season} did not finish its league year`);
     people = run.people;

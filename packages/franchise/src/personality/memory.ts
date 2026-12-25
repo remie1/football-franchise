@@ -4,10 +4,30 @@
  * stopped and carried-on or saved and loaded season gives the same moods and rooms. Plain data, keyed by
  * id strings. Present only when the step runs (the switch on), so a save without it is unchanged.
  */
-import type { PositionGroup } from "@ff/contracts";
+import type { CalendarStamp, NeedId, PlayerStance, PositionGroup } from "@ff/contracts";
 
 /** A coach's seat whose acceptance a unit reads (§6.3). */
 export type AcceptanceSeat = "HEAD_COACH" | "OC" | "DC" | "STC";
+
+/** ADR-105 §3 (its build step 2): one man's live stance, kept until it ends. */
+export interface StanceMemory {
+  /** The team he took it against (his team that day), by id. */
+  team: string;
+  stance: PlayerStance;
+  /** The need behind it (B1's `cause`). */
+  cause: NeedId;
+  public: boolean;
+  /** The day he took it. */
+  since: CalendarStamp;
+  /** The weeks it has stood, each answered by his team at the week's end. */
+  weeks: number;
+  /** The fines he has paid for it so far, dollars (a camp holdout's: ADR-105 §4). */
+  fines: number;
+  /** He holds out on a tag (a franchise or transition tag's deal): no fines, and no extension until the season is over. */
+  tagged?: true;
+  /** His deal is a rookie deal (its fines are a rookie deal's). */
+  rookieDeal?: true;
+}
 
 export interface PersonalityMemory {
   /** Each man's weekly moves since his last `MORALE_CHANGED` of the step, by player id (absent = 0). */
@@ -34,6 +54,19 @@ export interface PersonalityMemory {
    * (`personalitySteps({ offseason: true })`), so a save carries on under the same rule. Absent: today's.
    */
   offseason?: true;
+  /**
+   * ADR-105 §4 (its build step 2): present when the players take camp stances
+   * (`personalitySteps({ holdouts: true })`), so a save carries on under the same rule. Absent: today's.
+   */
+  holdouts?: true;
+  /** ADR-105 §3: each man's live stance, by player id (absent or empty = none). */
+  stances?: Record<string, StanceMemory>;
+  /**
+   * ADR-105 §4: the seasons each man lost toward free agency by staying away from camp on its reporting day,
+   * by player id (absent = none). The league year takes them off his credited seasons when it reads his
+   * tender status (exclusive rights, restricted, unrestricted); his credited seasons still set his minimum pay.
+   */
+  accruedLost?: Record<string, number>;
 }
 
 export function emptyPersonalityMemory(): PersonalityMemory {
