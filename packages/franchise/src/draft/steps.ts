@@ -43,6 +43,7 @@ import type { LowestPrice } from "../cap/negotiation.js";
 import { draftOrder, draftPicks, settleConditions } from "./order.js";
 import { placeSeasonEnding, reserveSeasonEnd, reserveWeek } from "./reserve.js";
 import { campViews, type CampRead } from "./campRead.js";
+import { didNotReport, gamesNotReported } from "../personality/didNotReport.js";
 import { teamsPlayingNextWeek, type PlayerStepsConfig } from "../players/steps.js";
 import { bookFromSave } from "../trades/book.js";
 
@@ -355,7 +356,9 @@ export function reserveMoves(
  * season, so a saved and resumed league credits the same. Simplification until each man's games on
  * full pay status are kept: the 53 at the season's end stands for the whole season (with injured
  * reserve on, its men have rejoined the 53 by then, `reserveSeasonEnd`, so they count as real men on
- * it, on full pay status, do; a man let go in the season counts for nobody).
+ * it, on full pay status, do; a man let go in the season counts for nobody). The games a holdout missed on a
+ * did-not-report list are kept, so they are left out: he earns the season from the games he was back for, and none
+ * when he never came back (ADR-105 §4.1).
  * A player with none kept yet starts from his draft line (`seasonsIn`).
  */
 export function creditSeason(people: LeaguePeople, state: SeasonState, season: number): PlayerState[] {
@@ -364,12 +367,13 @@ export function creditSeason(people: LeaguePeople, state: SeasonState, season: n
     if (g.kind !== "REGULAR" || !state.results.some((r) => r.gameId === g.gameId)) continue;
     for (const t of [g.home, g.away]) games.set(t, (games.get(t) ?? 0) + 1);
   }
+  const missed = gamesNotReported(people.teams, state);
   const onA53 = new Map<string, TeamId>();
-  for (const t of people.teams) for (const id of t.roster) onA53.set(String(id), t.id);
+  for (const t of people.teams) for (const id of [...t.roster, ...didNotReport(t)]) onA53.set(String(id), t.id);
   return people.players.map((p) => {
     const team = onA53.get(String(p.bio.id));
     if (team === undefined) return p;
-    const earned = earnsCreditedSeason(games.get(team) ?? 0) ? 1 : 0;
+    const earned = earnsCreditedSeason((games.get(team) ?? 0) - (missed.get(String(p.bio.id)) ?? 0)) ? 1 : 0;
     return { ...p, bio: { ...p.bio, creditedSeasons: (p.bio.creditedSeasons ?? seasonsIn(p, season)) + earned } };
   });
 }

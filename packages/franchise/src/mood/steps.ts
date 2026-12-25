@@ -319,6 +319,13 @@ function moodDay(people: LeaguePeople, ctx: DayStepContext): { people: LeaguePeo
       if (!board || String(players.get(String(e.payload.player))?.teamId ?? "") !== team) continue;
       join(board, memory, team, String(e.payload.player), "TRADE_REQUEST");
       pend(team, "TRADE_REQUEST");
+    } else if (e.type === "STANCE_ANSWERED" && e.payload.stance === "HOLDOUT" && day.phase === "REGULAR_SEASON") {
+      // ADR-105 §4.1: a holdout into the season is on it each week his team answers him.
+      const team = String(e.payload.team);
+      const board = boards.get(team);
+      if (!board) continue;
+      join(board, memory, team, String(e.payload.player), "HOLDOUT");
+      pend(team, "HOLDOUT");
     }
   }
   // §3.2: a free-agent signing among the league year's 20 biggest new deals so far lifts the fans.

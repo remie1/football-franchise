@@ -28,8 +28,9 @@
  * `personalityPart` one part alone (`PERSONALITY_PARTS`), for §11's checks of each part against the
  * switch off. Absent, none, and the walk is what it was. With the `mood` part, `players.offseasonMood` keeps
  * the weekly mood moving out of the season too (ADR-105 step 1), `players.holdouts` plays camp's holdouts
- * and hold-ins (ADR-105 step 2), which the league year answers, and `players.tradeRequests` the players' trade
- * requests (ADR-105 step 3), which need the trade market (`trades`).
+ * and hold-ins, and holdouts that go on into the season (ADR-105 step 2), which the league year answers (and the
+ * trade market, when it is on, deals), and `players.tradeRequests` the players' trade requests (ADR-105 step 3),
+ * which need the trade market (`trades`).
  *
  * Watchers for the checks built on this walk: `onDay` sees every day's people, `onEvent` every event
  * as it happens, and `onRun` the whole season's run. They only watch: the walk is the same with or

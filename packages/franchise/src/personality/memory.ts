@@ -27,6 +27,20 @@ export interface StanceMemory {
   tagged?: true;
   /** His deal is a rookie deal (its fines are a rookie deal's). */
   rookieDeal?: true;
+  /**
+   * His leverage the day he took a camp stance (`CAMP_STANCE.take`), 0 to 1: a holdout is off the depth chart, so
+   * whether he starts can no longer be read off it. His team weighs it when it may shop him, and he when he may go on
+   * into the season (absent: another stance's, read as 1).
+   */
+  leverage?: number;
+  /** His team's standing answer once it has given one: it shops him, or (a trade request's) it refused, and may shop him later. */
+  answer?: "SHOP" | "REFUSE";
+  /**
+   * ADR-105 §4.1: a holdout who went on into the season (absent: a stance in camp). Read off his deal the day he went
+   * on, dollars: `weekPay`, the week's base salary each week away costs him; `bonus`, the year's bonus money his team
+   * may take part of back; `pay`, his pay a year. And `missed`, the season's weeks he has missed so far.
+   */
+  season?: { weekPay: number; bonus: number; pay: number; missed: number };
 }
 
 export interface PersonalityMemory {
@@ -100,9 +114,7 @@ export interface GrudgeMemory {
 
 /** ADR-105 §5: one man's live trade request: a stance, with his team's answer so far. */
 export interface RequestMemory extends StanceMemory {
-  /** His team's standing answer once it has given one beyond a talk: it shops him, or it refused (and may shop him later). */
-  answer?: "SHOP" | "REFUSE";
-  /** His head coach has talked with him (once a request). */
+  /** His head coach has talked with him (once a request; not a standing answer). */
   talked?: true;
 }
 

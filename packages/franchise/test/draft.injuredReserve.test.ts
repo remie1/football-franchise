@@ -5,12 +5,13 @@ import {
   type SeasonState, type Team, type TeamId,
 } from "@ff/contracts";
 import {
-  CLAIM_MARGIN, RESERVE_GAMES, RESERVE_RETURNS, RESERVE_WEEKS, buildLeague, draftSteps, flatCap, minimumSalary, outForTheSeason, placeSeasonEnding,
-  reserveSeasonEnd, reserveWeek, returnable, runSeason, signSquad, veteranContract, waiverOrderOn,
-  type DayStep, type LeaguePeople, type ReserveWeekInput,
+  CLAIM_MARGIN, RESERVE_GAMES, RESERVE_RETURNS, RESERVE_WEEKS, buildLeague, draftSteps, emptyPersonalityMemory, flatCap, minimumSalary, outForTheSeason,
+  placeSeasonEnding, reserveSeasonEnd, reserveWeek, returnable, runSeason, signSquad, veteranContract, waiverOrderOn,
+  type DayStep, type LeaguePeople, type ReserveWeekInput, type StanceMemory,
 } from "../src/index.js";
 import { WANTED, type Rate } from "../src/draft/board.js";
 import { PLAYER_STEP_PREFIX } from "../src/players/steps.js";
+import { emptyMemory } from "../src/players/types.js";
 import { POSITIONS, SEASON as WORLD_SEASON, league as world, makeClass, rate as worldRate, resolve, startingPeople } from "./playersWorld.js";
 
 // ADR-085 step 15 part 2 (the owner's typed yes for contracts edits R1 to R3, 2026-11-28): injured
@@ -371,6 +372,71 @@ describe("the week's moves on and off the list (ADR-085 step 15 part 2)", () => 
 });
 
 // The season walk, on the players' steps' league (`playersWorld.ts`), one year with the draft.
+describe("a man who did not report on the same list (ADR-105 §4.1, contracts B6)", () => {
+  const ID = `${String(t0.id)}-WR0`;
+  const CAMPS_END: CalendarStamp = { season: SEASON, phase: "PRESEASON", week: 3, day: 7 };
+  const holdout: StanceMemory = { team: String(t0.id), stance: "HOLDOUT", cause: "money", public: true, since: CAMPS_END, weeks: 6, fines: 0 };
+  /** t0 with its first receiver on the list as a man who did not report since camp's end, holding out or (no stance) having reported. */
+  const away = (holding: boolean, opts: Parameters<typeof onTheList>[1] = {}): LeaguePeople => {
+    const people = onTheList(CAMPS_END, opts);
+    return {
+      ...people,
+      teams: people.teams.map((t) => (t.id === t0.id ? { ...t, reserveLog: t.reserveLog!.map((e) => (String(e.player) === ID ? { ...e, kind: "DID_NOT_REPORT" as const } : e)) } : t)),
+      playerMemory: { ...emptyMemory(), personality: { ...emptyPersonalityMemory(), ...(holding ? { stances: { [ID]: holdout } } : {}) } },
+    };
+  };
+
+  it("reads none of injured reserve's rules: four games on it bring no one back while he holds out, whatever its returns", () => {
+    for (const w of [4, 5, 9]) {
+      const r = reserveWeek(away(true), input(week(w)));
+      expect(r.events).toEqual([]);
+      expect(ids(team(r.people, t0.id).reserve)).toEqual([ID]);
+    }
+  });
+
+  it("comes back once he has reported, before four games and after eight returns, a full 53 letting its weakest spare man go", () => {
+    const r = reserveWeek(away(false, { returned: RESERVE_RETURNS }), input(week(2)));
+    const t = team(r.people, t0.id);
+    expect(ids(t.roster)).toContain(ID);
+    expect(t.roster).toHaveLength(53);
+    expect(ids(t.depthChart.WR).at(-1)).toBe(ID);
+    expect(ids(t.reserve)).toEqual([]);
+    expect(t.reserveLog!.at(-1)).toEqual({ player: playerId(ID), placed: CAMPS_END, kind: "DID_NOT_REPORT", returned: week(2) });
+    expect(of(r.events, "RESERVE_ACTIVATED")).toEqual([]); // his holdout's own end told it
+    expect(of(r.events, "PLAYER_RELEASED").map((p) => String(p.player))).toEqual(["rep-wr"]);
+  });
+
+  it("takes none of the eight returns: his way back leaves them to the men injured reserve brings back", () => {
+    const people = away(false, { returned: RESERVE_RETURNS - 1 });
+    const hurt = man("ir-te", "TE", 80, 5, t0.id);
+    const both: LeaguePeople = {
+      ...people, players: [...people.players, hurt], contracts: [...people.contracts!, deal(hurt, t0.id)],
+      teams: people.teams.map((t) => (t.id === t0.id ? { ...t, reserve: [...t.reserve!, hurt.bio.id], reserveLog: [...t.reserveLog!, { player: hurt.bio.id, placed: week(2) }] } : t)),
+    };
+    const r = reserveWeek(both, input(week(6)));
+    expect(of(r.events, "RESERVE_ACTIVATED")).toEqual([{ player: playerId("ir-te"), team: t0.id }]);
+    expect(ids(team(r.people, t0.id).roster)).toEqual(expect.arrayContaining([ID, "ir-te"]));
+    expect(team(r.people, t0.id).roster).toHaveLength(53);
+  });
+
+  it("is left on the list, with his entry, when injured reserve's men come back at the season's end: his own step brings him", () => {
+    const people = away(true);
+    expect(reserveSeasonEnd(people)).toEqual({ people: { ...people, teams: people.teams }, events: [] });
+    const hurt = { player: playerId(`${String(t0.id)}-TE0`), placed: week(3) };
+    const both: LeaguePeople = {
+      ...people,
+      teams: people.teams.map((t) => (t.id === t0.id
+        ? { ...t, roster: t.roster.filter((id) => id !== hurt.player), reserve: [...t.reserve!, hurt.player], reserveLog: [...t.reserveLog!, hurt] } : t)),
+    };
+    const r = reserveSeasonEnd(both);
+    expect(of(r.events, "RESERVE_ACTIVATED")).toEqual([{ player: hurt.player, team: t0.id }]);
+    const t = team(r.people, t0.id);
+    expect(ids(t.roster)).toContain(String(hurt.player));
+    expect(ids(t.reserve)).toEqual([ID]);
+    expect(t.reserveLog).toEqual([{ player: playerId(ID), placed: CAMPS_END, kind: "DID_NOT_REPORT" }]);
+  });
+});
+
 describe("a season with injured reserve on (ADR-085 step 15 part 2)", () => {
   const unfilled = (t: Team, available: ReadonlySet<string>, players: ReadonlyMap<string, PlayerState>): Position | undefined => {
     const fit = new Map<Position, number>();

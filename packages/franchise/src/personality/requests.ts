@@ -25,7 +25,8 @@
  *                        the weeks standing and going public push it to shop. A refusal is weighed again each
  *                        week's end (told only if it turns to shopping). Shopping stands: he is first among
  *                        the men his team shops, his team calls more (`TRADE_REQUEST.callerWeight`), its ties to
- *                        him fall away, and once public he goes for less (Q12 a; the trade market reads it).
+ *                        him fall away, and once public he goes for less (Q12 a; the trade market reads it). A man
+ *                        his team shops over his camp stance (§4, §4.1) is on the same list, his stance public.
  *   each week's end      a request standing goes public with his volatility, or surely after weeks with no
  *                        deal (`PLAYER_STANCE_TAKEN` again, `public: true`); refused, his mood keeps sliding; he
  *                        withdraws once his mood is back above the line (`WITHDRAWN`).
@@ -52,7 +53,8 @@ import { readSheet } from "../players/sheet.js";
 import { emptyMemory } from "../players/types.js";
 import { rating } from "../staff/ratings.js";
 import { tradeWindowOpen } from "../trades/window.js";
-import type { PersonalityMemory, RequestMemory } from "./memory.js";
+import { didNotReport } from "./didNotReport.js";
+import type { PersonalityMemory, RequestMemory, StanceMemory } from "./memory.js";
 import { loyaltyScore } from "./needs.js";
 import { TRADE_REQUEST, WEEKLY_MOOD } from "./rates.js";
 import { stageWeight } from "./stage.js";
@@ -135,10 +137,15 @@ export function requestOf(memory: PersonalityMemory | undefined, id: string, tea
   return r !== undefined && team !== undefined && r.team === team ? r : undefined;
 }
 
-/** Is he on the block (his team answered his request by shopping him), and is his request public? For the trade market. */
+/**
+ * Is he on the block (his team answered his request, or his camp stance, by shopping him), and does the league know: his
+ * request is public, or he is holding out or in, which every GM can see (§4)? For the trade market.
+ */
 export function onTheBlock(memory: PersonalityMemory | undefined, id: string, team: string | undefined): { public: boolean } | undefined {
   const r = requestOf(memory, id, team);
-  return r?.answer === "SHOP" ? { public: r.public } : undefined;
+  const s = campStanceOf(memory, id, team);
+  if (r?.answer !== "SHOP" && s?.answer !== "SHOP") return undefined;
+  return { public: r?.public === true || s?.public === true };
 }
 
 /** The men on these teams' rosters with a head coach's promise of playing time this week, and its points on his view of each (§5). */
@@ -155,9 +162,13 @@ export function promisedPlayingTime(people: Pick<LeaguePeople, "teams" | "player
   return out.size > 0 ? out : undefined;
 }
 
-/** His leverage (§3, §5): his place in his position's talent (the middle without the contracts book), less off its starting lineup. */
-function leverageOf(team: Team, p: PlayerState, book: Book | undefined): number {
+/**
+ * His leverage (§3, §5): his place in his position's talent (the middle without the contracts book), less off its
+ * starting lineup. A man in a camp stance is off the depth chart, so his is the stance's, read the day he took it.
+ */
+function leverageOf(team: Team, p: PlayerState, book: Book | undefined, stance: StanceMemory | undefined): number {
   const id = String(p.bio.id);
+  if (stance?.leverage !== undefined) return stance.leverage;
   const starter = (team.depthChart[p.bio.position] ?? []).slice(0, STARTERS[p.bio.position]).some((x) => String(x) === id);
   return (book ? book.talentPlace.get(id) ?? 0 : 0.5) * (starter ? 1 : R.take.bench);
 }
@@ -225,11 +236,20 @@ function requestDay(people: LeaguePeople, ctx: DayStepContext): { people: League
     payload: { player: players.get(id)!.bio.id, team: teamId(r.team), stance: r.stance, answer, authority: "GM", decidedBy: "NPC" },
   });
 
-  /** His team's answer (§5): a talk first for a cause that can move, then shop him or refuse; shopping stands. */
+  /**
+   * His team's answer (§5): a talk first for a cause that can move, then shop him or refuse; shopping stands. A team
+   * already shopping him over his camp stance (§4) shops him over this too.
+   */
   const answer = (id: string, r: RequestMemory) => {
     if (r.answer === "SHOP") return;
     const team = teams.get(r.team)!;
     const p = now(id);
+    const stance = campStanceOf(memory, id, r.team);
+    if (stance?.answer === "SHOP") {
+      r.answer = "SHOP";
+      answered(id, r, "SHOP");
+      return;
+    }
     const key = `${season}/${day.phase}/${day.week}/${day.day}/${id}`;
     if (r.talked !== true && isTalkable(r.cause)) {
       r.talked = true;
@@ -251,7 +271,7 @@ function requestDay(people: LeaguePeople, ctx: DayStepContext): { people: League
       return;
     }
     const shop = createRng(ctx.seed, `${REQUEST_STREAM}/answer/${key}`).next() < shopChance({
-      selling: team.stance === "SELL", rebuilding: team.direction === "REBUILD", importance: leverageOf(team, p, bookNow()),
+      selling: team.stance === "SELL", rebuilding: team.direction === "REBUILD", importance: leverageOf(team, p, bookNow(), stance),
       weeks: r.weeks, public: r.public,
     });
     // A refusal is weighed again each week; told only when the answer changes.
@@ -298,7 +318,8 @@ function requestDay(people: LeaguePeople, ctx: DayStepContext): { people: League
       const teamKey = String(team.id);
       const coach = headCoachOf(team.id, people.staff);
       const coachId = coach === undefined ? undefined : String(coach.id);
-      for (const pid of team.roster) {
+      // A holdout gone on into the season (§4.1) is on his team's reserve list, and may ask from there.
+      for (const pid of [...team.roster, ...didNotReport(team)]) {
         const id = String(pid);
         const p = players.has(id) ? now(id) : undefined;
         // He weighs asking once each new reading below the line (so a mood held still out of the season is weighed
@@ -320,7 +341,7 @@ function requestDay(people: LeaguePeople, ctx: DayStepContext): { people: League
         // His seasons here, as the weekly step reads them (his credited seasons without the contracts book).
         const seasonsHere = b ? Math.max(0, season - (b.since.get(id) ?? season)) : (p.bio.creditedSeasons ?? 0);
         const bond = loyaltyScore(seasonsHere, lost) * (readSheet(p, true).needs.loyalty ?? 1) * stageWeight("loyalty", p.bio.age);
-        const chance = requestChance({ grievance: found.grievance, leverage: leverageOf(team, p, b), mood: p.condition.morale, volatility: volatilityOf(p), bond });
+        const chance = requestChance({ grievance: found.grievance, leverage: leverageOf(team, p, b, stance), mood: p.condition.morale, volatility: volatilityOf(p), bond });
         g.weighed = g.low;
         if (createRng(ctx.seed, `${REQUEST_STREAM}/ask/${season}/${day.phase}/${day.week}/${day.day}/${id}`).next() >= chance) continue;
         const r: RequestMemory = { team: teamKey, stance: "TRADE_REQUEST", cause: found.cause, public: false, since: day, weeks: 0, fines: 0 };

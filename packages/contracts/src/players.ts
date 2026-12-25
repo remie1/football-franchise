@@ -281,13 +281,19 @@ export interface DeadMoneyCharge {
   reason: DeadMoneyReason;
 }
 
-/** ADR-085 R2: one injured-reserve placement this season (`Team.reserveLog`). */
+/** ADR-085 R2: one reserve placement this season (`Team.reserveLog`): injured reserve's, unless `kind` names another list. */
 export interface ReserveEntry {
   player: PlayerId;
   /** The day he went on. */
   placed: CalendarStamp;
   /** The day he came back to the 53; absent while he is still on it. */
   returned?: CalendarStamp;
+  /**
+   * ADR-105 B6: the list, when it is not injured reserve. "DID_NOT_REPORT": a holdout still away at the
+   * first game (§4.1), off the 53 and unpaid; its `returned` is the day he came back or left the team.
+   * Absent = injured reserve, as in every older save.
+   */
+  kind?: "DID_NOT_REPORT";
 }
 
 /** ADR-099 I1: a team's two colors, as "#rrggbb" hex (the owner's approved pair, `assets/teams/manifest.json`). */
@@ -311,10 +317,11 @@ export interface Team {
    */
   reserve?: PlayerId[];
   /**
-   * ADR-085 R2: this season's injured-reserve placements, in the order they were made, cleared before
-   * the next season. The four games a man must miss count from `placed`; the season's returns are the
-   * entries with `returned`. `reserve` stays the list of who is on it now. Saved with the team.
-   * Absent = none.
+   * ADR-085 R2, ADR-105 B6: this season's reserve placements, in the order they were made, cleared
+   * before the next season. Injured reserve's rules read only the entries without a `kind`: the four
+   * games a man must miss count from `placed`, and the season's returns are the entries with
+   * `returned`. `reserve` stays the list of who is on it now, for whatever reason. Saved with the
+   * team. Absent = none.
    */
   reserveLog?: ReserveEntry[];
   staff: StaffId[];

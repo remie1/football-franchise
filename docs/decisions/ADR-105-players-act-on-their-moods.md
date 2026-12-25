@@ -7,7 +7,7 @@
 - **Status:** design questions ruled by the owner 2026-12-25: Q10 to Q16 (§17, numbered on from ADR-102's
   Q7-Q9), typed in the project chat at 02:39Z: 10 a, 11 b, 12 a, 13 a, 14 a, 15 a, 16 a (§18). Q11 b brings
   holdouts into the regular season now (§4.1) and a sixth petition (B6). No contracts edit is made before the
-  owner's typed yes naming it, at its build step. Build step 1 (B1, B2 and mood out of the season): §19.
+  owner's typed yes naming it, at its build step. Built so far: steps 1, 2 and 3, with B1, B2 and B6 (§19).
 - **Origin:** ADR-102 (player personality, first part): its implied scope ("Behaviors ... are the next note,
   built on this one"), its build order (§10 step 6: "Checks (§11), then the behaviors note") and what its
   steps left here; the owner's answers in the real NFL stories doc
@@ -37,7 +37,8 @@
 | Holdouts into the regular season are rare: at the trackers' last camp updates one star each was still away in 2023 (a defensive tackle) and 2024 (a pass rusher), and none of 2025's last four. The 2024 one missed all of camp and the first six games; he asked for a trade in August (his GM said no, and that he would go on being fined under the deal), was let seek one in mid-October, ended it days later with a reworked deal and played ten games. That the 2023 one missed a game is from general reporting, not re-read here | ESPN's 2023 camp coverage and its 2024 and 2025 trackers; en.wikipedia.org, the 2024 player's page (wiki text read 2026-12-25) | REPORTED |
 | In the regular season a holdout is not paid his weekly base salary for the weeks he is away (a 2024 holdout's week was reported at $791,667, his base over the season's 18 weeks); base salary already earned can never be taken back | CBS Sports' 2024 report as a search summary gave it (the article not read: its host is outside this session's network); the deal's text, Article 4 §9 | REPORTED |
 | A team may place a camp holdout on its reserve/did not report list | Over The Cap's 2020 piece (overthecap.com/?p=16762) | REPORTED |
-| A tagged man who has not signed his tender or agreed a deal before week 10 of the season cannot sign or play in the league that season | en.wikipedia.org "Franchise tag" (wiki text read 2026-12-25) | REPORTED |
+| A tagged man, franchise or transition, who has not signed by 4:00pm New York time on the Tuesday after the regular season's tenth week may not play in the league for the rest of that league year, unless he shows extreme hardship | the deal's text, Article 10 §15(a) and §14(b), as Over The Cap hosts it (overthecap.com/collective-bargaining-agreement/article/10/section/15 and 14), read 2026-12-25 for step 2's second half; en.wikipedia.org "Franchise tag" before it | REPORTED |
+| How holdouts into the season end: of seven from 2010 to 2024, five reported without a new deal after missing 2 to 10 games (one was given his deal days later, one was traded a week later), one took a reworked deal after six games, and one tagged man sat out the year | en.wikipedia.org, the seven players' pages (wiki text read 2026-12-25 for step 2's second half) | REPORTED (examples, not a count) |
 | A team may fine a player for a material failure to follow the rehabilitation program its doctors prescribe: progressively (40%, 70%, then all of the most), at most $14,650 in 2020-21 and $16,984 in 2026 | the deal's text, Article 42 §1(a), (b)(xii) and Exhibit A, as Over The Cap hosts it, read 2026-12-25 | REPORTED |
 | Trade requests, rehab disputes, early retirements, coordinators fired in season and owners stepping in, 2016-2026: about sixty real stories by kind | the real NFL stories doc, "The real stories by kind" | REPORTED (examples, not counted) |
 | Coordinators fired in season: at least one or two a season lately (one in 2023, two in 2024, one in 2025 among the doc's examples) | the real NFL stories doc, "Coaches at war" | REPORTED (examples; not a full count) |
@@ -49,7 +50,7 @@
 | A deal year can carry injury-only guarantees, as a flag with no date when they turn full; the stand-in importer never sets the flag | `contracts/src/players.ts` (`ContractYear.guarantees`); grep of `attributes/src` | COMPUTED (read) |
 | Retirement by his own choice (ADR-087 AB8, off by default) runs at three moments a year from real age rates, and its pushes (the hurt man's) change who goes, not how many | `franchise/src/players/retirement.ts` | COMPUTED (read) |
 | Presidents fire head coaches and GMs in season (never the user); no coordinator is fired in season (one moves up only when his head coach is fired); each unit's acceptance of its coaches moves weekly with the personality switch; mood holds still out of the season | `franchise/src/staff/midseason.ts`; `personality/steps.ts` (`acceptanceAfter`; ADR-102 step 3's record) | COMPUTED (read) |
-| The reserve list keeps one log, injured reserve's; "did not report" and "suspended" are not kinds of it | `contracts/src/players.ts` (`ReserveEntry`) | COMPUTED (read) |
+| The reserve list keeps one log, injured reserve's; "did not report" and "suspended" are not kinds of it (as this note was written; B6 has since added "did not report", §19) | `contracts/src/players.ts` (`ReserveEntry`) | COMPUTED (read) |
 | Coaches carry `motivation`, `culture` and `intervention` (the engagement director's), and no team has an engagement director | `contracts/src/registry.ts`; ADR-102's provenance | COMPUTED (read) |
 | Every rate, share, threshold and size below | none | CHOSEN (judgment; checked at the checks step, §16) |
 | Event, stance and storyline names | none | CHOSEN, provenance NONE |
@@ -723,3 +724,93 @@ Going on into the season (§4.1) is the second half, with B6.
   calibration's source scanners and touched tests (10 files, 134 tests).
 - **Not modeled:** money as a cause without a camp stance (§5 ties it to one); the president's hand in the talks
   (step 8); the user's own team's answer on the screens (§13).
+
+**Step 2, second half (2026-12-25): holdouts that go on into the season (§4.1).** Contracts B6, by the owner's typed
+yes of 2026-12-25 ("Yes to B6"): `ReserveEntry.kind?: "DID_NOT_REPORT"` as §15 writes it, its shape and old saves'
+reading pinned in `packages/contracts/test/behaviors.test.ts`.
+
+- **The first half's switch**, off by default (`personality.holdouts`, the cap check's `--holdouts`, the walk's
+  `players.holdouts`): with it on, camp's holdouts may now go on. It now needs the players' week too (`runSeason`
+  refuses it with neither growth nor injuries on), which brings a man back to the 53. The day step is the same
+  (`personality/stances.ts`); the list's moves are `personality/didNotReport.ts`, the sizes `SEASON_HOLDOUT` and
+  `CAMP_STANCE.shop` (`personality/rates.ts`).
+- **Shopping him, in camp too** (§4's second answer, which the first half left for step 3's list): each week a man is
+  not extended, with the trade market on and its window open, his team may shop him instead of waiting, more on a
+  rebuilding team (in the season, on one selling too) and as the weeks pass, less the more it needs him. Shopping
+  stands. He is then on step 3's block: first among the men his team shops, its ties to him gone, for a quarter less,
+  since every GM knows of a camp stance. A team shopping him over his trade request (§5) shops him over his stance
+  too, and the other way round. His leverage is the one he had the day he took the stance, since a man off the depth
+  chart no longer reads as a starter; his trade request reads the same one.
+- **Camp's last day:** a holdout his team has not extended weighs going on by a log-odds sum: his volatility and his
+  money grievance against what the season's first four weeks away would cost him over his year's pay (a week's base
+  each, and the bonus his team may take back), and his place on the field (the less his team needs him, the likelier it
+  plays another man for good). A tagged man weighs no pay but goes on less often: no deal can come before the season is
+  over. A man who does not go on reports, as in the first half.
+- **Where he is:** on `Team.reserve`, his entry in `reserveLog` of the kind DID_NOT_REPORT: off the 53 and its depth
+  charts, his deal still counting in full against the cap (the pay he gives up goes on the end event alone), his place on
+  the 53 filled at the next week's end with injured reserve on (without it, only when his team cannot field a side).
+  Injured reserve's week, its four games, its eight returns and its season's end read only the entries without a kind.
+  The list's moves send no events of their own.
+- **Each week's end of the season:** his team answers as in camp. It extends him at his price, which comes down 5% for
+  each week he has missed (at most 25%) and must pass every check of a camp extension, with every deal counted against
+  the cap as from the first game; or shops him until the trade deadline; or waits. A man not extended may give in, more
+  likely as the pay adds up against his year's and as the season's tenth week nears.
+- **How it ends:** a deal, or giving in: he practices the next week, still on the list, and is back on the 53 at its end,
+  before the depth chart is set, so he plays the week after (the 2019 man reported in the season's fourth week and played
+  in its fifth); a bye makes it a week later, and a full 53 lets its weakest spare man go for him. A trade: straight to
+  his new team's 53 that day. The tag's deadline: at the tenth week's end he may still give in; after it nobody answers
+  and he sits the season out. The season's end (the offseason's first day): `SEASON_END`, his deal's year served, and
+  everyone still on the list back on his team's roster.
+- **The end event** carries camp's fines, `payLost` (a week's base, an eighteenth of the season's, for each week away) and
+  the bonus his team takes back: a quarter of what camp left at the first game missed, then a seventeenth of the
+  year's a week past the fourth, never more than all of it (REPORTED); taken from a man who gives in or sits the season
+  out, left when a deal or a trade ends it (CHOSEN).
+- **What reads him:** the weekly mood, as any man on the reserve list (no playing time to read); the room, his reach cut
+  as a long injury's, in camp too; the fans' and media's watch list each week his team answers (the cause `HOLDOUT`);
+  and his credited season, earned from the games his team played while he was not on the list (three or more, as for
+  everyone).
+- **Sizes** (CHOSEN): going on `base` 0.4, `volatility` 0.5, `grievance` 0.5, `cost` 4 over four weeks, `place` 1,
+  `tagged` 3; giving in `base` -2.5, `cost` 3, `near` 1.5; his price 0.05 a week, at most 0.25; shopping `base` -3.4,
+  selling 1.5, rebuilding 1, `importance` 1, 0.15 a week.
+- **Three looks** at the stand-in league's walk (the cap check's, four seasons a seed; growth, injuries, the trade
+  market, the early classes, every part of personality, camp's stances and trade requests on, moods held still out of the
+  season; injured reserve on in two of the second and third looks' four seeds; `/tmp`, not kept). The seasons counted are
+  2027 to 2029, 12 a look.
+  - **First** (seeds `s5-look-a` to `d`; shopping at `base` -3.2, a team's last buy, hold or sell read in camp too): 9
+    holdouts went on. But teams shopped 51 of camp's 121 stances (42%) and 16 ended in a trade, three in each of two
+    camps: a team's buy, hold or sell is last season's until its first week's games, and nearly half the men's teams had
+    ended it selling. So in camp only a rebuild counts now.
+  - **Second, on fresh seeds** (`s5-look2-a` to `d`, `base` -2.8): 6 went on; 35 of 120 stances shopped (29%), 15 of the
+    120 traded. Each answer's chance summed from its own inputs gave 32% at this size and 21% at -3.4, which was chosen.
+  - **Third, on fresh seeds at the final sizes** (`s5-look3-a` to `d`):
+
+    | Mark (§16) | Look | |
+    |---|---|---|
+    | 0 to 2 holdouts a season going on into it, under one on average | 5 in 12 seasons (0.4), never more than one; over the three looks 20 in 36 (0.6), never more than two | in |
+    | most over by the trade deadline | 4 of the 5; 18 of the 20 | in |
+    | a tagged man sitting out a whole season rare | none of the 20 was tagged | in (none seen) |
+    | 5 to 10 stances a camp | 9.4 (4 to 14) | mean in, 6 of 12 camps in |
+    | 2 to 4 of them away | 2.3 (1 to 4) | mean in, 9 of 12 camps in |
+    | at least half settled by a deal | 11 of 113 (10%) in camp, one more in the season | **missed**, as in the first half, on the camp extensions' own checks |
+    | 0 to 2 a camp ending in a trade | 10 in 12 camps, none above two | in |
+
+    Teams shopped 32 of the 113 (28%). Of the 20 who went on in the three looks, 17 gave in, after 1 to 13 weeks (the
+    middle one 6), two got a deal after two weeks each, and one was traded after seven and played for his new team that
+    week; of the seven real ones, five reported, one got a deal and one, tagged, sat out the year. The pay each gave up was
+    $0.1 to 1.2 million (their deals pay mostly in bonus money), and the bonus taken back from those who gave in $0.7 to
+    12.8 million. Every man back played in the first game he could, and in the second and third looks nobody was ever in
+    two places at once.
+- **Tests** (`personality.seasonHoldouts.test.ts`, 26, and 10 more in the stance, request and injured-reserve files): the
+  real sizes, the chances' directions, each day of the step (going on, each way it ends, the tag's deadline, the season's
+  last week and its end), the list and who has reported, the credited season, the room and the watch list, shopping in
+  camp and in the season, a trade off the list, injured reserve leaving him alone, and the walk (every man answered each
+  week and back after his week's practice, nobody in two places, a full 53 making room, stopped with a man away and
+  carried on through a save, and refused without the players' week).
+- **Switch off = today:** four runs are main's byte for byte, but for timings, at 0886f112 and again at 178b0064 (the
+  pocket fix's merge, brought into this branch): the cap check's two plain years, its two years with `--development
+  --injuries --injured-reserve --personality --trade-requests` and its one year with `--development --injuries
+  --personality`, and the season command's `--out` (the made-up league with `--development --injuries --personality
+  --offseason-mood`). Franchise's 111 test files pass (1,716 tests), and calibration's source scanners and touched tests
+  (14 files, 198 tests).
+- **Not modeled:** the president taking the talks over (step 8); the user's own team's answer on the screens (§13); an
+  in-season deal's first year counts whole against the cap, as every deal signed in the season does today.

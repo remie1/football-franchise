@@ -34,6 +34,7 @@ import {
 import { aheadOptionsOf, aheadView } from "../cap/ahead.js";
 import { liveContract } from "../draft/money.js";
 import { DRAFT_DAYS } from "../draft/steps.js";
+import { hasNotReported } from "../personality/didNotReport.js";
 import { applyMove } from "../relationships/ledger.js";
 import { isDay, type LeaguePeople } from "../season/people.js";
 import { rating } from "../staff/ratings.js";
@@ -169,11 +170,12 @@ export function dealWorth(side: TradeSide, pieces: readonly TradePiece[], c: Mar
 }
 
 /**
- * Can these pieces be traded between `a` and `b` today: each man on the team sending him under a live
- * deal and no no-trade clause, each pick held by its sender in a tradeable draft, nothing twice, each
- * team left enough men to field a lineup (and a computer team its side, `sidesHold`), and both under
- * their caps. A deal sends something each way
- * (step 7 follow-up: every real trade of 2016-25 did); `about`, the pieces a call asks about, may not.
+ * Can these pieces be traded between `a` and `b` today: each man on the team sending him (on its roster,
+ * or on its reserve list as a man who did not report, ADR-105 §4.1) under a live deal and no no-trade
+ * clause, each pick held by its sender in a tradeable draft, nothing twice, each team left enough men to
+ * field a lineup (and a computer team its side, `sidesHold`), and both under their caps. A deal sends
+ * something each way (step 7 follow-up: every real trade of 2016-25 did); `about`, the pieces a call asks
+ * about, may not.
  */
 export function checkPieces(pieces: readonly TradePiece[], a: TeamId, b: TeamId, c: MarketContext, opts: { about?: boolean } = {}): DeskRefusal | undefined {
   if (pieces.length === 0) return "BAD_PIECES";
@@ -188,11 +190,14 @@ export function checkPieces(pieces: readonly TradePiece[], a: TeamId, b: TeamId,
     if (!((p.from === a && p.to === b) || (p.from === b && p.to === a))) return "BAD_PIECES";
     if (p.kind === "PLAYER") {
       const man = c.byId.get(String(p.player));
-      if (!man || man.teamId !== p.from || !teamOf.get(p.from)?.roster.some((id) => String(id) === String(p.player))) return "BAD_PIECES";
+      const from = teamOf.get(p.from);
+      // A man who did not report (ADR-105 §4.1) can be dealt off his team's reserve list.
+      const listed = from !== undefined && hasNotReported(from, String(p.player));
+      if (!man || man.teamId !== p.from || !(listed || from?.roster.some((id) => String(id) === String(p.player)))) return "BAD_PIECES";
       const k = liveContract(c.people.contracts ?? [], p.player, c.at);
       if (!k || k.team !== p.from) return "BAD_PIECES";
       if (k.noTradeClause === true) return "NO_TRADE_CLAUSE";
-      lost.set(`${String(p.from)}/${man.bio.position}`, (lost.get(`${String(p.from)}/${man.bio.position}`) ?? 0) + 1);
+      if (!listed) lost.set(`${String(p.from)}/${man.bio.position}`, (lost.get(`${String(p.from)}/${man.bio.position}`) ?? 0) + 1);
       lost.set(`${String(p.to)}/${man.bio.position}`, (lost.get(`${String(p.to)}/${man.bio.position}`) ?? 0) - 1);
     } else if (!held.get(p.from)?.has(pieceKey(p))) {
       return "BAD_PIECES";
