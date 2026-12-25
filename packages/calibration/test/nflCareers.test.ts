@@ -801,9 +801,9 @@ describe("committed report", () => {
     expect(e.startersGone.all.n).toBeLessThan(e.backOnA53.all.n);
   });
 
-  it("OTC_SIGNED_AGAIN is REPORTED as ADR-085 step 12 gives it, and is not in the measured JSON", () => {
-    expect(OTC_SIGNED_AGAIN).toMatchObject({ status: "REPORTED", seasons: [2016, 2022], minCapShare: 0.015, withinYears: 2, n: 1799 });
-    expect(SIGNING_AGE_BANDS.map((b) => OTC_SIGNED_AGAIN.byAge[b.key])).toEqual([0.94, 0.89, 0.86, 0.71, 0.58]);
+  it("OTC_SIGNED_AGAIN is REPORTED as ADR-085's recount of 2026-12-25 gives it, and is not in the measured JSON", () => {
+    expect(OTC_SIGNED_AGAIN).toMatchObject({ status: "REPORTED", seasons: [2016, 2022], minCapShare: 0.015, withinYears: 2, n: 959, nextDealOneYearShare: 0.51 });
+    expect(SIGNING_AGE_BANDS.map((b) => OTC_SIGNED_AGAIN.byAge[b.key])).toEqual([0.97, 0.951, 0.883, 0.79, 0.658]);
     expect(jsonText).not.toMatch(/OverTheCap|"REPORTED"/);
     expect(mdText).toContain("(OverTheCap, REPORTED)");
   });

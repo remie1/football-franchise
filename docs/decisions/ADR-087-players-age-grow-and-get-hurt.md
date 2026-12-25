@@ -886,7 +886,7 @@ This step only measures. Nothing the sim does changes. The reader (`careerCheck.
 | Row | Compared with | Notes |
 |---|---|---|
 | share-31-group, share-34-group | By group: 2022-24's season mean and 2018-24 pooled | REAL |
-| signed-again | OverTheCap's REPORTED rates by age (`OTC_SIGNED_AGAIN`): deals ending 2016-22, n 1,799, no SE | No age convention is stated, so the sim's age in Y and in Y+1 are both shown |
+| signed-again | OverTheCap's REPORTED rates by age (`OTC_SIGNED_AGAIN`): deals that ran out 2016-22, n 959, recounted 2026-12-25 (SEs 1 to 4 points in its note; the first count, n 1,799, read every deal by its planned last season) | Age on September 1 of Y; the sim's age in Y and in Y+1 are both shown, as from before the convention was known |
 | back-on-53, starters-gone | `exitsByAge` | REAL, Y 2016-22 |
 | retired-signed | `retiredList` | REAL, a lower bound |
 | rookie-age | `weekEight.rookieAge` | REAL, 2018-24 |
@@ -1508,7 +1508,7 @@ Money tests (`cap.money` / `draft` tests):
 | `retired-signed` (REPORT) | By his own choice while signed, within a year of a final-week 53: 0.20 / 0.50 / 1.28 / 2.32 / 2.95% (REAL, lower bound; ≤25, 26-28, 29-30, 31-32, 33+). Tuned to these rates as they are (owner, 2026-11-07 Q6: quiet exits after being let go are already covered by §6.1's two-season unsigned rule, so no allowance above the list) | 0 (no own choice exists) |
 | `back-on-53` (REPORT) | 88.1 / 85.3 / 80.4 / 74.1 / 72.4% (REAL; ≤26, 27-28, 29-30, 31-32, 33+) | 0.740 pooled vs 0.854 |
 | `starters-gone` (REPORT) | 0.68 / 1.74 / 8.08 / 11.60 / 21.18% (REAL; ≤25, 26-28, 29-30, 31-32, 33+) | 0.186 pooled vs 0.037 |
-| OverTheCap signed again (reported beside back-on-53) | 94 / 89 / 86 / 71 / 58% (REPORTED by OverTheCap) | — |
+| OverTheCap signed again (reported beside back-on-53) | 97 / 95 / 88 / 79 / 66% (REPORTED by the cap thread, recounted 2026-12-25; the first count read 94 / 89 / 86 / 71 / 58%) | — |
 | New, measure-only (v6) | Retirements by moment, and by years in the league | — |
 
 **Caution.** The sim already over-exits: starters gone is 0.186 against 0.037, and back on a 53 is 0.740 against 0.854 (MEASURED, grade). Those exits come from the market and cut-downs, not from retirement.
@@ -3448,6 +3448,12 @@ or more, from 88 to 74 of 2,304 (REAL 1 of 128); the largest, from 42.6% to 25.0
 31-32 sign again (about three seed errors), since fewer free agents retire. The undrafted share (.192 →
 .189, REAL .257) and the win spread (2.47 → 2.40, REAL 2.75) move by less than one and a half seed
 errors.
+
+Recount, 2026-12-25 (REPORTED by the cap thread, ADR-085): counted as the walk counts its expiries
+(deals that ran their course, extended in their last season, or played out by a man who stopped before
+they ran out; age on September 1 of the last season), real signed again is .790 at 31-32 and .658 at 33
+and over (SE .037 and .039), in place of .710 and .580, which counted every deal by its planned last
+year. Against it, .798 sits on the real rate and .844 about one and a half real SEs above it.
 
 **What it does not do.** About two thirds of our retirements from deals of 2% of the cap or more follow
 a long injury that season (4.2 of 6.5 a league year, MEASURED). Real injured men on such deals retire

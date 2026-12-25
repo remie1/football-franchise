@@ -92,8 +92,8 @@
  *    NFL rows, the group rows, peak usage, the win spread and win r, and the other-report row.
  *  - Shares 31+ and 34+ by group, against the 2022-24 seasons (mean of the three) and 2018-24 pooled.
  *  - Signed again within two years by age (`market.expiries`) against OverTheCap's REPORTED rates
- *    (`OTC_SIGNED_AGAIN`: no SE, age convention unknown, so the sim's age in Y and in Y + 1 are both
- *    shown), the league file's deals whose early years the importer cut (`ExpiryRecord.t`) left out
+ *    (`OTC_SIGNED_AGAIN`, recounted 2026-12-25 with age on September 1 of Y, its SEs in its note and
+ *    not used here; the sim's age in Y and in Y + 1 are both shown, as from before that), the league file's deals whose early years the importer cut (`ExpiryRecord.t`) left out
  *    of the rates and shown apart; back on a 53 within two seasons (`exitsByAge.backOnA53`), the
  *    sim's 53s counted like the NFL as the real side's leave out injured reserve.
  *  - Retirements: by his own choice while signed within a year of a final-week 53, against the
@@ -230,7 +230,7 @@ export const CAREER_BANDS: readonly CareerBand[] = [
   // Added for the owner's aging rulings of 2026-11-06: all REPORT, bands CHOSEN.
   { id: "share-31-group", row: "Share 31+, by group (the 53 counted like the NFL)", reference: W8_GROUP_SEASONS, band: "±3 pts (K/P/LS ±8) (reported)", mark: "REPORT", judged: "mean of 2029-45; 2033-45 beside it", rule: { kind: "abs", half: 0.03, halfFor: { K: 0.08, P: 0.08, LS: 0.08 } } },
   { id: "share-34-group", row: "Share 34+, by group (the 53 counted like the NFL)", reference: W8_GROUP_SEASONS, band: "±2 pts (K/P/LS ±6) (reported)", mark: "REPORT", judged: "mean of 2029-45; 2033-45 beside it", rule: { kind: "abs", half: 0.02, halfFor: { K: 0.06, P: 0.06, LS: 0.06 } } },
-  { id: "signed-again", row: "Signed again within two years, by age (deals of 1.5%+ of the cap that ran out)", reference: "OverTheCap via nflverse, deals ending 2016-22 (REPORTED by the cap thread; no SE)", band: "±5 pts (reported)", mark: "REPORT", judged: "deals that ran out in 2029-45 with two league years followed", rule: { kind: "abs", half: 0.05 } },
+  { id: "signed-again", row: "Signed again within two years, by age (deals of 1.5%+ of the cap that ran out)", reference: "OverTheCap via nflverse, deals that ran out 2016-22 (REPORTED by the cap thread, recounted 2026-12-25)", band: "±5 pts (reported)", mark: "REPORT", judged: "deals that ran out in 2029-45 with two league years followed", rule: { kind: "abs", half: 0.05 } },
   { id: "back-on-53", row: "Back on a 53 within two seasons, by age", reference: "NFL final-week 53s, Y 2016-22", band: "±5 pts (reported)", mark: "REPORT", judged: "final-week 53s of 2029-45 with two seasons followed", rule: { kind: "abs", half: 0.05 } },
   { id: "starters-gone", row: "Starters on no team's list for two seasons, by age", reference: "NFL starters (50%+ of snaps), Y 2016-22", band: "±3 pts (reported)", mark: "REPORT", judged: "final-week 53s of 2029-45 with two seasons followed", rule: { kind: "abs", half: 0.03 } },
   { id: "retired-signed", row: "Retired by his own choice while signed, within a year of a final-week 53, by age", reference: "NFL reserve/retired list, Y 2021-24 (a lower bound)", band: "Reported", mark: "REPORT", judged: "final-week 53s of 2029-45 with a year followed", rule: { kind: "report" } },
@@ -1555,8 +1555,9 @@ export function gradeCareerCheck(input: GradeInput): CareerGrade {
   rows.push(groupShareRow("share-31-group", "from31", "age31Plus"));
   rows.push(groupShareRow("share-34-group", "from34", "age34Plus"));
 
-  // Signed again within two years, by age, against OverTheCap's REPORTED rates (no SE, no stated age
-  // convention: the sim's age in the season the deal ran out and in the next are both shown).
+  // Signed again within two years, by age, against OverTheCap's REPORTED rates (age on September 1 of Y
+  // since the recount of 2026-12-25, its SEs not used here: the sim's age in the season the deal ran out
+  // and in the next are both shown, as from before the convention was known).
   const otc: ReportedSignedAgain = OTC_SIGNED_AGAIN;
   const signedRule = bandOf("signed-again").rule;
   const signedShare = (w: readonly [number, number], within: 1 | 2, shift: 0 | 1, band?: string, cut: "out" | "only" | "in" = "out") => perSeed((r) => {
@@ -1580,7 +1581,7 @@ export function gradeCareerCheck(input: GradeInput): CareerGrade {
   const dealsJudged = dealsIn("out"), dealsCut = dealsIn("only");
   rows.push(row("signed-again", signedChecks,
     `OverTheCap's rates are REPORTED by the cap thread (${otc.source}): deals of ${(100 * otc.minCapShare).toFixed(1)}%+ of the cap that ran out ${otc.seasons[0]}-${otc.seasons[1]}, ` +
-    `n ${otc.n}, no SE and no stated age convention, so the sim's age in the season the deal ran out (Y) and in Y + 1 are both shown. ` +
+    `n ${otc.n}, age on September 1 of Y (its SEs, 1 to 4 points by age, are in its note and not used here); the sim's age in the season the deal ran out (Y) and in Y + 1 are both shown, as from before the convention was known. ` +
     "The sim's readings (CHOSEN): APY = the deal's cap hits over its real years, over the cap of the league year it was signed in; signed again = any deal but a " +
     "practice-squad one, with any team, from that season's OFF_EVAL (re-signings and tags come before the expiry) to two league years on; a man who retired first " +
     "is not signed; a deal signed earlier that already ran past Y (an early extension) counts as signed. Judged: deals followed two full league years. " +

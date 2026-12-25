@@ -177,7 +177,7 @@ function exitSections(r: NflCareersReport): string[] {
   out.push(
     "Back on a 53: of men credited in Y, the share on a 53 in some regular-season week of Y+1 or Y+2. This counts men still under contract, so it is looser than \"signed again\". " +
       `Beside it, REPORTED and not measured by this command: of expiring deals of at least ${pct(otc.minCapShare)} of the cap that ran out in ${otc.seasons[0]}-${otc.seasons[1]}, ` +
-      `the share signed again within ${otc.withinYears} years (OverTheCap data via nflverse, counted by the salary-cap thread, ADR-085 step 12; n = ${int(otc.n)} deals, no count by age; about half of the next deals were for one year).`,
+      `the share signed again within ${otc.withinYears} years (OverTheCap contract histories via nflverse, counted by the salary-cap thread as the sim counts its expiries: deals that ran their course, were extended in their last season, or were played out by a man who stopped before they ran out; age on September 1 of Y; ADR-085's recount of 2026-12-25; n = ${int(otc.n)} deals; ${pct(otc.nextDealOneYearShare, 0)} of the next deals were for one year).`,
   );
   out.push("");
   out.push(table(["Age in Y", "Credited in Y", "On a 53 in Y+1 or Y+2", "Share", "Signed again within two years (OverTheCap, REPORTED)"], [
