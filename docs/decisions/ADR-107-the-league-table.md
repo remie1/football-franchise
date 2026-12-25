@@ -34,7 +34,9 @@ All public facts, no ratings (ADR-098 §4). `contracts/src/host.ts` has the shap
 
 **H6. Any team.** `VIEW` may name a team for the three windows that are about one: the schedule, the roster and
 the depth chart. Without one it is yours, as before. A depth chart that is not yours is never `editable`, and a
-team the league does not have gets an `ERROR` in plain words.
+team the league does not have gets an `ERROR` in plain words. A depth chart's order says whom that staff thinks
+the better man, for all 32 teams. That is meant to be public, as real depth charts are; what a team would rather
+hide is for the perception system to say, once there is one.
 
 **H7. A week around the league.** A new window, `WEEK`: every game of one week as everybody sees it
 (`LeagueGame`: visitors, home team, neutral ground or not, and once played the score and the winner), the teams
@@ -57,18 +59,20 @@ The Office's own way of telling the last two apart from the standings (`firstRou
 **D1. The places that are open have their names at the top**, and only those: the Office and the League. A place
 comes up over the last one when its pictures are there. Until then the last one stays, out of focus.
 
-**D2. The table shows a week.** A disc for every team, on its city, and a thread of light for every game of the
-week that is showing. It opens on the week that comes next, and leafs back through every week played and on to
-the end of the schedule. A game to play has light running along its thread. A played one has gone still: the
-winner's disc shines, the loser's is dull. Your own disc has a ring of light. In the playoffs the discs of the
-teams that are out go dark, until one is left.
+**D2. The table shows a week.** A disc for every team, on its city, or beside it on a brass wire where it would
+lie on another disc or behind the header; and a thread of light for every game of the week that is showing. It
+opens on the week that comes next, and leafs back through every week played and on to the end of the schedule. A
+game to play has light running along its thread. A played one has gone still: the winner's disc shines, the
+loser's is dull. Your own disc has a ring of light. In the playoffs the discs of the teams that are out go dark,
+until one is left.
 
 **D3. A disc opens that team's folder:** paper, because it is your staff's file on them (ADR-106 D7). Its record
 and place, and three pages: season, roster, depth chart. Your own disc opens yours.
 
 **D4. The League Office has the public's pages**, so the broadcast look, full screen like the television: scores
-for any week, standings, playoffs. The whistle and the rule book at the edge of the table open it. The Office's
-television opens the same pages, at the standings.
+for any week, standings, playoffs. The whistle and the rule book at the edge of the table open it, and so does a
+line under the table, because that edge is out of sight on a narrow screen. The Office's television opens the
+same pages, at the standings.
 
 **D5. Nothing on the table claims what the league does not know yet** (ADR-106 D2). The general managers' offices
 stay shut until trades are in the playable game, the scout's red wagon stays off the table until scouting is, and
@@ -106,8 +110,33 @@ week (`host/test/host.test.ts`, unchanged there).
 ## Build record
 
 - **Contracts** (`contracts/src/host.ts`, `contracts/test/host.test.ts`): H6, H7 and H8, additions only. No event,
-  no save field and no format changes, so every save opens as before.
+  no save field and no format changes, so every save opens as before. The `contracts-guardian`'s review
+  (2026-12-25) asked for no change to them; the host tests it missed and its sentence on depth charts are in.
 - **Host** (`packages/host/src/views.ts`): the schedule, roster and depth chart of any team, `weekView` and
   `playoffsView`. Tests (`host/test/host.test.ts`): another team's three windows, the same as when that team is
   yours; every week of a season, each team once, playing or off, with the season's own scores; a tie; the playoffs
-  before the field is set, round by round, and with a champion.
+  before the field is set, round by round, in the week off before the last game, and with a champion; and every
+  week still showing as it stood then once there is one.
+- **The pictures:** `assets/scenes/league.json` lists the table's 4 files; the pack is `league-1.tar` in the
+  project folder.
+- **The table** (`apps/game/src/scenes/`): `Scene` is what every place shares (the canvas, the files, the camera,
+  the dust), taken out of the Office's `LivingScene`. `TableScene` draws the map, the threads, the wires, the
+  cities and the discs; `coins.ts` makes the discs' logos from the marks (D6); `league.ts` has where each team
+  lies; `tableNotes.ts` turns a week into light; `LeagueStage` is what the screens talk to; `discs.ts` keeps a
+  button on every disc. `Backdrop.tsx` holds any place behind the screens. Tests: `game/test/league.test.ts`,
+  `table.test.ts`.
+- **The camera glides** from one thing straight to the next, in the Office too, where it used to jump when a
+  second thing was opened before it had stepped back. Tests: `game/test/camera.test.ts`, which fail without it.
+- **The screens** (`apps/game/src/shell/`): `Game.tsx` is the frame around every place (`Header`, `Footer`,
+  `Final`, and the playing of a week), `Office.tsx` and `League.tsx` the places in it. The public's pages are
+  `LeagueOffice.tsx`, `ScoresPage.tsx` and `leagueWindows.tsx`, a team's folder is `TeamFolder.tsx`. The plain
+  desk (`Building.tsx`) has the same pages and folders. The Office tells a first round off from being out by
+  what the host says (`hub.playoffs`), no longer from the standings. Tests: `game/test/leagueScreen.test.tsx`,
+  `leagueWindows.test.tsx`, `officeWindows.test.tsx`.
+- **When a picture is missing:** without the table's files the League is the League Office's pages, over the
+  Office out of focus. Without any pictures, or without WebGL 2, everything is on plain paper.
+- **Driven in Chromium** on a built copy, computer, phone upright and phone sideways: discs, folders, weeks
+  leafed through, the public's pages, weeks played at the table and in the Office, night and rain, the wild card,
+  a top seed and a champion, by mouse, keyboard and finger, with the pictures, without the table's, without any,
+  without WebGL 2 and with reduced motion. No page errors.
+- **Limit, named:** how fast the table runs on a real graphics card has not been measured.
