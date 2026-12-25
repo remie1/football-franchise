@@ -282,7 +282,7 @@ export function draftDayTrades(config: DraftTradeConfig, seed: string, state: Se
   const needCache = new Map<TeamId, { size: number; needs: Set<Position> }>();
 
   return (v: OnTheClockView): OnTheClockTrade | undefined => {
-    if (buzzFor !== v.consensus) { buzz = draftBuzz(v.people, v.draft, config.rate, seed, v.consensus); buzzFor = v.consensus; }
+    if (buzzFor !== v.consensus) { buzz = draftBuzz(v.people, v.draft, v.rate, seed, v.consensus); buzzFor = v.consensus; }
     // Later drafts' picks land by each GM's read (step 5c): the season just played sets the next order.
     landing ??= landingReads(v.people, state, v.draft + 1, seed);
     const classOf = classRead(v.people, v.at, seed);
@@ -344,7 +344,7 @@ export function draftDayTrades(config: DraftTradeConfig, seed: string, state: Se
       const roster = v.rosterOf(team);
       const had = needCache.get(team);
       if (had && had.size === roster.length) return had.needs;
-      const needs = new Set(positionsLeft.filter((pos) => draftNeedAt(pos, roster, config.rate) >= BUZZ.need));
+      const needs = new Set(positionsLeft.filter((pos) => draftNeedAt(pos, roster, v.rate) >= BUZZ.need));
       needCache.set(team, { size: roster.length, needs });
       return needs;
     };
@@ -384,10 +384,10 @@ export function draftDayTrades(config: DraftTradeConfig, seed: string, state: Se
       const roster = v.rosterOf(team);
       const board = v.boardOf(team);
       // The man it wants now, and whether the others take him before its turn (the survival read).
-      const now = choose({ board, consensus: v.consensus, available, roster, rate: config.rate, othersBeforeNext: j - v.index - 1 });
+      const now = choose({ board, consensus: v.consensus, available, roster, rate: v.rate, othersBeforeNext: j - v.index - 1 });
       const k = j - v.index;
       // What waiting is worth: him if he lasts, else the best left (the live board's survival odds).
-      const read = waitRatio(now, { board, consensus: v.consensus, available, byConsensus, roster, rate: config.rate, between: k, pick: v.index, picksFor: picksFor(v.index, j) });
+      const read = waitRatio(now, { board, consensus: v.consensus, available, byConsensus, roster, rate: v.rate, between: k, pick: v.index, picksFor: picksFor(v.index, j) });
       if (!read || read.gone < DRAFT_TRADES.worry) continue;
       // Move up as late as is safe: with picks to go before its turn, it lets this one pass while the team
       // on the clock is unlikely enough to take him (that team's need for his position read).
@@ -408,8 +408,8 @@ export function draftDayTrades(config: DraftTradeConfig, seed: string, state: Se
       // between (its survival read). Before, it asked only its chart's worth of the pick, and first
       // rounds traded about three times as often as real ones (5.3 a year).
       const sBoard = v.boardOf(owner), sRoster = v.rosterOf(owner);
-      const sNow = choose({ board: sBoard, consensus: v.consensus, available, roster: sRoster, rate: config.rate, othersBeforeNext: k });
-      const sRead = waitRatio(sNow, { board: sBoard, consensus: v.consensus, available, byConsensus, roster: sRoster, rate: config.rate, between: k - 1, first: now.player, pick: v.index, picksFor: picksFor(v.index + 1, j) });
+      const sNow = choose({ board: sBoard, consensus: v.consensus, available, roster: sRoster, rate: v.rate, othersBeforeNext: k });
+      const sRead = waitRatio(sNow, { board: sBoard, consensus: v.consensus, available, byConsensus, roster: sRoster, rate: v.rate, between: k - 1, first: now.player, pick: v.index, picksFor: picksFor(v.index + 1, j) });
       const need = worth(seller, onClock) * (1 + ransom) * Math.min(DRAFT_TRADES.urgency, Math.max(1, sRead?.ratio ?? 1));
       // Step 7: and no team sells its pick for less than the open market pays for it, the give aside (other
       // teams would pay that): a GM whose own chart rates the pick lower still asks the market's price.

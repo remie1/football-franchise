@@ -4,11 +4,12 @@ import {
   type DraftClass, type FranchiseEvent, type PlayerContract, type PlayerState, type Position, type TeamId,
 } from "@ff/contracts";
 import {
-  buildLeague, runSeason, veteranContract, minimumSalary, capForecast, qbRansom, draftBuzz, QB_RANSOM, addDays, USER_TALKS, waitRatio,
+  buildLeague, runSeason, runDraftDay, veteranContract, minimumSalary, capForecast, qbRansom, draftBuzz, QB_RANSOM, addDays, USER_TALKS, waitRatio,
   survivalGone, DRAFT_TRADES, PICK_COUNT, marketValue,
   type BuzzPayload, type GameResolver, type LeaguePeople, type UserSeat,
 } from "../src/index.js";
-import { WANTED, type Rate } from "../src/draft/board.js";
+import { WANTED, choose, type Rate } from "../src/draft/board.js";
+import { draftRate } from "../src/draft/draftDay.js";
 import { clockMinutes, draftDayOffers, draftSlack, waitsAPick } from "../src/trades/draftDay.js";
 
 // ADR-095 step 5b: the draft buzz, the quarterback ransom and trading on draft day.
@@ -84,6 +85,47 @@ const walk = (trades: boolean, user?: UserSeat) => runSeason({
 const on = walk(true);
 const events = on.events.map((e) => e.event);
 const of = <T extends FranchiseEvent["type"]>(type: T) => events.filter((e) => e.type === type) as Extract<FranchiseEvent, { type: T }>[];
+
+describe("the grade a draft-day trade reads by (ADR-095 §10, the draft thread's find of 2026-12-24)", () => {
+  // The draft grades each man on his position's scale (ADR-086 §15). The trades' read graded him on the plain
+  // overall, so the man it thought a team would take was not always the man it took. The draft now shows a
+  // trade hook its own grade. Here the rostered tight ends read eight points low, so the draft lifts the
+  // class's tight ends about eight points over the plain overall.
+  const base = startingPeople();
+  const lowered = base.players.map((p) => p.bio.position === "TE"
+    ? { ...p, attributes: { ...p.attributes, values: { ovr: (p.attributes.values["ovr"] ?? 50) - 8 } } } : p);
+  const cls = makeClass(2027);
+  const people: LeaguePeople = { ...base, players: [...lowered, ...cls.players], classes: [cls.draftClass] };
+  const graded = draftRate(people, rate);
+  const picks = [1, 2, 3, 4, 5, 6, 7].flatMap((round) => league.teams.map((t, i) => ({
+    draft: 2027, round, originalTeam: t.id, owner: t.id, kind: "REGULAR" as const, overall: (round - 1) * league.teams.length + i + 1,
+  })));
+  const seen: { rate: Rate; byIt: string; byPlain: string }[] = [];
+  const result = runDraftDay(people, {
+    draft: 2027, picks, seed: "scale", rules: DEFAULT_LEAGUE_RULES, rate, scouting: () => 50,
+    onTheClock: (v) => {
+      // What the hook thinks the team on the clock takes: its own board and needs, by a grade.
+      const owner = v.order[v.index]!.owner;
+      const next = v.order.findIndex((q, j) => j > v.index && q.owner === owner);
+      const takes = (r: Rate) => String(choose({
+        board: v.boardOf(owner), consensus: v.consensus, available: v.available, roster: v.rosterOf(owner), rate: r,
+        othersBeforeNext: next < 0 ? Infinity : next - v.index - 1,
+      }).player.bio.id);
+      seen.push({ rate: v.rate, byIt: takes(v.rate), byPlain: takes(rate) });
+      return undefined;
+    },
+  });
+  const made = result.selections.map((x) => String(x.player));
+  it("is the draft's own: each position on its scale, the tight ends lifted", () => {
+    const te = cls.players.find((p) => p.bio.position === "TE")!;
+    for (const p of cls.players) expect(seen[0]!.rate(p)).toBeCloseTo(graded(p));
+    expect(seen[0]!.rate(te) - rate(te)).toBeGreaterThan(6);
+  });
+  it("names, at every pick, the man the team takes; the plain overall named another now and then", () => {
+    expect(seen.map((x) => x.byIt)).toEqual(made);
+    expect(seen.filter((x, i) => x.byPlain !== made[i]).length).toBeGreaterThan(0);
+  });
+});
 
 describe("the live board's read of a team's own man (step 7: both sides weigh it)", () => {
   // Five prospects; the consensus and this team's board agree on their order.

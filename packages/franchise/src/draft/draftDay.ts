@@ -58,6 +58,11 @@ export interface OnTheClockView {
   readonly rosterOf: (team: TeamId) => PlayerState[];
   readonly people: LeaguePeople;
   readonly at: CalendarStamp;
+  /**
+   * The grade the draft picks by (`draftRate`): each man on his position's scale. A trade hook that reads
+   * which man a team takes, or what it needs, reads him by it, as the pick itself does.
+   */
+  readonly rate: Rate;
 }
 
 /** A trade made with a pick on the clock: this draft's picks with new owners, later drafts' picks moved, its events. */
@@ -80,13 +85,22 @@ export interface DraftDayResult {
   moved: OnTheClockTrade["moved"][number][];
 }
 
+/**
+ * The grade the draft picks by: the plain rate on each position's scale, the scale read off the men on
+ * the teams' rosters today (ADR-086 §15). The draft's boards, needs and scramble use it, and so do the
+ * draft-day trades' read and the draft buzz (ADR-095 §10), so what they think a team takes is what it takes.
+ */
+export function draftRate(people: Pick<LeaguePeople, "teams" | "players">, plain: Rate): Rate {
+  const rostered = new Set(people.teams.flatMap((t) => t.roster.map(String)));
+  return scaledRate(plain, positionScale(people.players.filter((p) => rostered.has(String(p.bio.id))), plain));
+}
+
 export function runDraftDay(people: LeaguePeople, input: DraftDayInput): DraftDayResult {
   const { draft, picks, seed, rules } = input;
   // Boards, needs and the scramble grade every man on his position's scale (ADR-086 §15); the trim
   // past 90 below keeps the plain overall.
   const plain = input.rate;
-  const rostered = new Set(people.teams.flatMap((t) => t.roster.map(String)));
-  const rate = scaledRate(plain, positionScale(people.players.filter((p) => rostered.has(String(p.bio.id))), plain));
+  const rate = draftRate(people, plain);
   const cls = people.classes.find((c) => c.draft === draft);
   if (!cls) throw new Error(`runDraftDay: no class for ${draft}`);
   const inClass = new Set(cls.prospects.map(String));
@@ -134,7 +148,7 @@ export function runDraftDay(people: LeaguePeople, input: DraftDayInput): DraftDa
   for (let i = 0; i < made.length; i++) {
     if (input.onTheClock) {
       const traded = input.onTheClock({
-        draft, index: i, order: made, available: [...available.values()], boardOf, consensus, rosterOf, people: { ...people, contracts }, at,
+        draft, index: i, order: made, available: [...available.values()], boardOf, consensus, rosterOf, people: { ...people, contracts }, at, rate,
       });
       if (traded) {
         made = traded.order;
