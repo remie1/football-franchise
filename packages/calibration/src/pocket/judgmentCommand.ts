@@ -115,7 +115,7 @@ export function judgmentCommand(argv: readonly string[], log: (line: string) => 
   if (args.mode === "fit") {
     const r = runJudgmentFit({
       env, amendments: preflight.amendments, cacheParent, out: fitPath, log,
-      arm: (base) => buildJudgmentArm("Q1", base, { feel: preflight.pre.feel, outs: preflight.pre.step6Answers }),
+      arm: (base) => buildJudgmentArm("Q1", base, { feel: preflight.pre.feel, outs: preflight.pre.step6Answers, harness: true }),
     });
     log(`pocket judgment fit: base ${String(r.record.fitted.base)} (${r.record.fitted.rate.toFixed(3)}%), ${String(r.played)} play(s), ${String(r.cached)} cached; runFirst ${String(r.record.runFirst.runRanksFirst)}; wrote ${fitPath}. Commit it`);
     return;

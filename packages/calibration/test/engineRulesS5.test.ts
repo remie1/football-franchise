@@ -123,12 +123,12 @@ describe("step 5's names (plan §1.1)", () => {
     expect(POCKET_1_S5A_RULES).toBe("pocket-1.s5a");
     expect(POCKET_1_S5B_RULES).toBe("pocket-1.s5b");
     expect([...STEP5_RULES]).toEqual(["pocket-1.s5a", "pocket-1.s5b"]);
-    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s5b", "pocket-1.s6l", "pocket-1.s7l"]);
+    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s5b", "pocket-1.s6l", "pocket-1.s7l", "pocket-1.s7j"]);
     // Step 6's name is stamped since step 6's calibration commit (step-6 plan §3.2, K1) and in
     // ENGINE_RULES since step 6's bundle-record commit; step 7's is stamped since step 7's calibration
     // commit (step-7 plan §3.2, K1) and in ENGINE_RULES since its bundle-record commit, so 5b's alone
     // is in since the selection commit, so no stamped name is left that a run may not name.
-    expect([...STAMPED_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s5b", "pocket-1.s6", "pocket-1.s6l", "pocket-1.s7", "pocket-1.s7l"]);
+    expect([...STAMPED_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s5b", "pocket-1.s6", "pocket-1.s6l", "pocket-1.s7", "pocket-1.s7l", "pocket-1.s7j"]);
     expect(isEngineRules("pocket-1.s5a")).toBe(false);
     expect(isEngineRules("pocket-1.s5b")).toBe(true);
     for (const name of STEP5_RULES) {
@@ -148,7 +148,7 @@ describe("step 5's names (plan §1.1)", () => {
     for (const name of STAMPED_RULES) expect(stampedRulesNamed(name, "w")).toBe(name);
     expect(stampedRulesNamed(undefined, "w")).toBe("legacy");
     expect(() => stampedRulesNamed("pocket-1.s9", "w")).toThrow(
-      'w: engine rules "pocket-1.s9" are not in this build, which has legacy, pocket-1.s5b, pocket-1.s6l, pocket-1.s7l (ADR-089 §9), and stamps pocket-1.s1, pocket-1.s2, pocket-1.s3, pocket-1.s4, pocket-1.s5a, pocket-1.s6, pocket-1.s7 on its harness arms on the block clock',
+      'w: engine rules "pocket-1.s9" are not in this build, which has legacy, pocket-1.s5b, pocket-1.s6l, pocket-1.s7l, pocket-1.s7j (ADR-089 §9), and stamps pocket-1.s1, pocket-1.s2, pocket-1.s3, pocket-1.s4, pocket-1.s5a, pocket-1.s6, pocket-1.s7 on its harness arms on the block clock',
     );
     expect(() => stampedRulesNamed("pocket-1.s9", "w")).toThrow(/on its harness arms on the block clock$/);
     expect(() => engineRulesNamed("pocket-1.s5a", "season --engine-rules")).toThrow(/runs shape S/);

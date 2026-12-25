@@ -24,7 +24,7 @@ import {
 } from "../src/pocket/judgmentRun.js";
 import { JUDGED_THROWAWAY_TERMS, throwawaySpecOf } from "../src/pocket/m6Contact.js";
 import { applyRatingOverrides } from "../src/pocket/ratingOverride.js";
-import { POCKET_1_S6_RULES, POCKET_1_S7L_DIGEST, POCKET_1_S7L_RULES, judgmentBundle, judgmentOverlay, rulesTunables, withOverlay } from "../src/pocket/rules.js";
+import { POCKET_1_S6_RULES, POCKET_1_S7L_DIGEST, POCKET_1_S7L_RULES, POCKET_1_S7J_THROWAWAY_BASE, judgmentBundle, judgmentOverlay, rulesTunables, withOverlay } from "../src/pocket/rules.js";
 import { emptyMustActFold, emptyS2Folds, mustActCheck, s2ContextOf, s2PlaysOf } from "../src/pocket/s2Stream.js";
 import { packS2Folds } from "../src/pocket/step2.js";
 import { deadlineChoiceOf } from "../src/pocket/s6Checks.js";
@@ -39,7 +39,8 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 const preflight = preflightJudgment();
 const answers = { feel: preflight.pre.feel, outs: preflight.pre.step6Answers };
-const BASE = -7.5;
+/** The fitted base: once `pocket-1.s7j` is named, Q1 and the probes are built at no other. */
+const BASE = POCKET_1_S7J_THROWAWAY_BASE;
 const arm = (id: JudgmentArmId): JudgmentArm => buildJudgmentArm(id, BASE, answers);
 const env = { fingerprint: "test-fingerprint", commit: "test", dirty: false, node: process.version };
 const dirty = { ...env, dirty: true };
@@ -130,7 +131,7 @@ describe("the fit (R48)", () => {
     return f;
   };
   const out = join(scratch, "fit.json");
-  const opts = { env, amendments: JUDGMENT_AMENDMENTS_PIN, arm: (b: number) => buildJudgmentArm("Q1", b, answers), cacheParent: join(scratch, "cache"), out, play: playOf };
+  const opts = { env, amendments: JUDGMENT_AMENDMENTS_PIN, arm: (b: number) => buildJudgmentArm("Q1", b, { ...answers, harness: true }), cacheParent: join(scratch, "cache"), out, play: playOf };
 
   it("writes its record once, caches its plays and records runFirst", () => {
     expect(() => runJudgmentFit({ ...opts, env: dirty })).toThrow(JUDGMENT_DIRTY_REFUSAL);
@@ -153,7 +154,7 @@ describe("the fit (R48)", () => {
   });
 
   it("an arm-set is played once, read from the cache after, and a foreign record is refused", () => {
-    const fit = readJudgmentFit(out)!;
+    const fit = readJudgmentFit()!;
     const cacheParent = join(scratch, "plays");
     let calls = 0;
     const stub = (a: JudgmentArm, seedSet: 1 | 2): JudgmentRecord => {
@@ -174,7 +175,7 @@ describe("the fit (R48)", () => {
   });
 
   it("R-1 folds Q0 to Q4 and checks the named build plays the harness's Q1", () => {
-    const fit = readJudgmentFit(out)!;
+    const fit = readJudgmentFit()!;
     const named = judgmentNamed() ? {} : { named: (): Tunables => judgmentBundle(judgmentBlockOf("Q1", fit.fitted.base)!) };
     const r = runJudgmentDigests({ env, preflight, fit, first: 1, ...named });
     expect(Object.keys(r.arms)).toEqual(["Q0", "Q1", "Q2", "Q3", "Q4"]);
@@ -366,7 +367,7 @@ describe("the readers that restate the block", () => {
     const average = (): number => 70;
     expect(deadlineChoiceOf(q1, margin, average, 100).choice).toBe("RUN");
     expect(deadlineChoiceOf(arm("Q0").tunables, margin, average, 100).choice).toBe("RUN");
-    const high = buildJudgmentArm("Q1", 30, answers).tunables;
+    const high = buildJudgmentArm("Q1", 30, { ...answers, harness: true }).tunables;
     expect(deadlineChoiceOf(high, margin, average, 100).choice).toBe("THROWAWAY");
   });
 

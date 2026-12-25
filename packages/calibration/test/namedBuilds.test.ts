@@ -16,10 +16,16 @@ import { exportGame } from "../src/export/gameFile.js";
 import { AMENDMENTS_PATH } from "../src/pocket/amendments.js";
 import { FILED_PATH } from "../src/pocket/bands.js";
 import { GOLDEN_LEAGUES } from "../src/pocket/golden.js";
+import { judgmentBlockOf } from "../src/pocket/judgmentArms.js";
+import { readJudgmentFit } from "../src/pocket/judgmentRun.js";
 import { NAMED_BUILDS, NAMED_DIRTY_REFUSAL, namedLeagueRun, parseNamedArgs, runNamedDigests, withoutRulesName } from "../src/pocket/namedDigests.js";
 import {
   checkStamp,
   engineRulesDigestOf,
+  judgmentBundle,
+  POCKET_1_S7J_DIGEST,
+  POCKET_1_S7J_OVERLAY,
+  POCKET_1_S7J_THROWAWAY_BASE,
   engineRulesNamed,
   overlayDigestOf,
   pocketStepOf,
@@ -44,6 +50,9 @@ const NAMES = [
   { name: "pocket-1.s6l", arm: "H0W", digest: "fnv1a:62ad67bf", step: 6 },
   { name: "pocket-1.s7l", arm: "JFW", digest: "fnv1a:f0954996", step: 7 },
 ] as const;
+
+/** `pocket-1.s7j` (ADR-089 M.17): the judgment on `pocket-1.s7l`'s tree, its harness arm Q1. */
+const JUDGED = { name: "pocket-1.s7j", digest: "fnv1a:17417696", step: 7 } as const;
 
 const PKG = fileURLToPath(new URL("..", import.meta.url));
 
@@ -90,7 +99,29 @@ describe("the named 6-second builds", () => {
     expect(() => withOverlay(base, "pocket-1.s6l", { ...POCKET_1_S7L_OVERLAY, pocket: { ...noPlaces, sight: noCone } })).toThrow(/pocket-1\.s6l carries no step-7 block/);
   });
 
-  it.each(NAMES)("$name: a save round-trips as <name>@<digest>, a season carries it on, another digest is refused", ({ name, digest }) => {
+  it("pocket-1.s7j is pocket-1.s7l's tree with the judgment at the fitted base, the harness's Q1", () => {
+    const { name, digest, step } = JUDGED;
+    const fit = readJudgmentFit()!;
+    expect(POCKET_1_S7J_THROWAWAY_BASE).toBe(fit.fitted.base);
+    const t = rulesTunables(name);
+    expect(t.engineRules).toEqual({ name, overlayDigest: digest });
+    expect([POCKET_1_S7J_DIGEST, engineRulesDigestOf(name), overlayDigestOf(t)]).toEqual([digest, digest, digest]);
+    expect(fit.steps.find((s) => s.k === fit.fitted.step)!.overlayDigest).toBe(digest);
+    expect(checkStamp(t, name)).toBe(t);
+    expect(rulesRefusal(name)).toBeUndefined();
+    expect(engineRulesNamed(name, "w")).toBe(name);
+    expect(rulesTunables(name)).toBe(t);
+    expect([Object.isFrozen(t), Object.isFrozen(t.pocket.judgment), Object.isFrozen(POCKET_1_S7J_OVERLAY.pocket?.judgment)]).toEqual([true, true, true]);
+    const { judgment, ...rest } = t.pocket;
+    expect(judgment).toEqual(judgmentBlockOf("Q1", fit.fitted.base));
+    expect(rest).toEqual(rulesTunables("pocket-1.s7l").pocket);
+    const { engineRules: _a, ...mine } = t;
+    const { engineRules: _b, ...theirs } = judgmentBundle(judgment!);
+    expect(mine).toEqual(theirs);
+    expect([pocketStepOf(name), readsStep6Facts(name), readsStep7Facts(name)]).toEqual([step, true, true]);
+  });
+
+  it.each([...NAMES, JUDGED])("$name: a save round-trips as <name>@<digest>, a season carries it on, another digest is refused", ({ name, digest }) => {
     expect(saveRulesName(name)).toBe(`${name}@${digest}`);
     const league = buildLeague("adr-089:named");
     const calendar: CalendarStamp = { season: 2027, phase: "TRAINING_CAMP", week: 1, day: 1 };
@@ -103,7 +134,7 @@ describe("the named 6-second builds", () => {
     expect(() => rulesOfSave({ engineRules: name })).toThrow(/carries no overlay digest/);
   });
 
-  it.each(NAMES)("$name: export-game takes it and stamps the file", ({ name, digest }) => {
+  it.each([...NAMES, JUDGED])("$name: export-game takes it and stamps the file", ({ name, digest }) => {
     expect(parseExportArgs(["--seed", "a", "--engine-rules", name])).toMatchObject({ engineRules: name });
     const file = exportGame({ seed: "named", engineRules: name });
     expect([file.engineRules, file.engineRulesDigest]).toEqual([name, digest]);

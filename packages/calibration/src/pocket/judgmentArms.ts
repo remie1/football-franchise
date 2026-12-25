@@ -6,8 +6,8 @@
  *  - **Q0** `pocket-1.s7l` as named.
  *  - **Q1** `pocket-1.s7l`'s tree with the whole judgment block (`pocket.judgment`): pocketFeel around 60 (piece 1), the
  *    throwaway appeal on decisionMaking at the fitted base (piece 2) and the hold at the clock's end (piece 3). Once the
- *    build is named (`pocket-1.s7j`, in `ENGINE_RULES`), Q1 and the probes play the named bundle; until then the harness
- *    builds the same dials itself (`judgmentBundle`, stamped `pocket-1.s7`).
+ *    build is named (`pocket-1.s7j`, in `ENGINE_RULES`), Q1 and the probes play the named bundle; the fit, which tries
+ *    other bases, and R-1's check build the same dials themselves (`judgmentBundle`, stamped `pocket-1.s7`).
  *  - **Q2** Q1 without piece 1. **Q3** Q1 without piece 3. **Q4** Q1 with today's appeal terms at the same fitted base.
  *  - **P50, P90, D50, D90** Q1 with every quarterback's `pocketFeel` (P) or `decisionMaking` (D) set to 50 or 90: every
  *    player listed at QB on every roster (`ALL_QB`), nothing else changed.
@@ -62,6 +62,11 @@ export interface JudgmentArmOptions {
   /** The owner's step-7 and step-6 answers, as the second grading's arms read them (`preflightStep5b`). */
   readonly feel?: T6Options["feel"];
   readonly outs?: T6Options["outs"];
+  /**
+   * The fit: Q1 and the probes stay on the harness's own bundle at any base, never the named build, whose base is the
+   * fitted one alone (CHOSEN, phase C2).
+   */
+  readonly harness?: boolean;
 }
 
 /** One arm. `base` is the fitted throwaway base, read by every arm but Q0. */
@@ -76,7 +81,7 @@ export function buildJudgmentArm(id: JudgmentArmId, base: number | null, o: Judg
   } else {
     if (base === null) throw new Error(`judgment arms: ${id} reads the fitted throwaway base, and no fit is recorded`);
     const block = judgmentBlockOf(id, base)!;
-    const named = judgmentNamed() && (id === "Q1" || probeOverrideOf(id) !== undefined);
+    const named = o.harness !== true && judgmentNamed() && (id === "Q1" || probeOverrideOf(id) !== undefined);
     if (named) {
       rules = JUDGMENT_RULES as StampedRules;
       tunables = rulesTunables(rules);
