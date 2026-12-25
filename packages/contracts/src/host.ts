@@ -1,5 +1,5 @@
 /**
- * ADR-098 H1-H3 and H5: the game host's messages. The game screens (`apps/game`) send a `HostCommand` and
+ * ADR-098 H1-H3 and H5, ADR-107 H6-H8: the game host's messages. The game screens (`apps/game`) send a `HostCommand` and
  * get a `HostReply`; the host (`@ff/host`) holds the league and plays it. A view carries only what
  * the screen shows, ready-made, so the screens compute nothing (Charter D7), and no player ratings
  * at all until the perception system exists (ADR-098 §4). Calls are named by opaque ids, so these
@@ -40,7 +40,7 @@ export interface NewFranchise {
 }
 
 /** The windows a screen can ask for. */
-export type HostWindow = "HUB" | "SCHEDULE" | "STANDINGS" | "ROSTER" | "DEPTH_CHART";
+export type HostWindow = "HUB" | "SCHEDULE" | "STANDINGS" | "ROSTER" | "DEPTH_CHART" | "WEEK" | "PLAYOFFS";
 
 export type HostCommand =
   /** H5: the league's teams for a seed, before a franchise exists (the new-franchise team picker). */
@@ -50,7 +50,11 @@ export type HostCommand =
   | { kind: "SAVE" }
   /** Play on to the next thing that needs the player (S1: the end of the next week). */
   | { kind: "ADVANCE" }
-  | { kind: "VIEW"; window: HostWindow }
+  | { kind: "VIEW"; window: "HUB" | "STANDINGS" | "PLAYOFFS" }
+  /** H6: a window about one team. Any team's; yours when none is named. */
+  | { kind: "VIEW"; window: "SCHEDULE" | "ROSTER" | "DEPTH_CHART"; team?: TeamId }
+  /** H7: a week around the league. None named: the next one with a game to play, or the last one once the season is over. */
+  | { kind: "VIEW"; window: "WEEK"; week?: SeasonWeek }
   /** A choice the player makes: a duty handed back or taken, a depth-chart move. */
   | { kind: "SET"; choice: HostChoice }
   /** The player's answer to a play-call prompt (H3). */
@@ -65,7 +69,9 @@ export type HostView =
   | { window: "SCHEDULE"; view: ScheduleView }
   | { window: "STANDINGS"; view: StandingsView }
   | { window: "ROSTER"; view: RosterView }
-  | { window: "DEPTH_CHART"; view: DepthChartView };
+  | { window: "DEPTH_CHART"; view: DepthChartView }
+  | { window: "WEEK"; view: WeekView }
+  | { window: "PLAYOFFS"; view: PlayoffsView };
 
 export type HostReply =
   | { kind: "OK"; hub: HubView }
@@ -103,6 +109,8 @@ export interface HubView {
   duties: { duty: Duty; holder: DutyHolder; locked: boolean }[];
   /** The season is over (champion crowned). */
   seasonOver: boolean;
+  /** H8: how you stand in the playoffs, once the field is set: in (or the champion), in with the first round off, or out. */
+  playoffs?: "IN" | "FIRST_ROUND_OFF" | "OUT";
 }
 
 export interface ScheduleRow {
@@ -129,6 +137,54 @@ export interface StandingsView {
   }[];
 }
 
+/** H7: a week that has games: which round it is ("REGULAR", "WILD_CARD", ...), and its number in that part of the season. */
+export interface SeasonWeek {
+  kind: GameKind;
+  week: number;
+}
+
+/** H7: a game as everybody sees it, whoever is asking. */
+export interface LeagueGame {
+  game: GameId;
+  kind: GameKind;
+  at: CalendarStamp;
+  away: TeamLabel;
+  home: TeamLabel;
+  /** On neither team's field (the championship): `home` is only a name's place. */
+  neutral: boolean;
+  /** Present once played. Without a `winner` it was a tie. */
+  result?: { away: number; home: number; winner?: TeamId };
+}
+
+/** H7: every game of one week. */
+export interface WeekView {
+  week: SeasonWeek;
+  /** Every week that has games so far, in order, to leaf through. */
+  weeks: SeasonWeek[];
+  games: LeagueGame[];
+  /** Teams without a game that week whose season goes on: a bye, or the first round of the playoffs off. */
+  off: TeamLabel[];
+  /** In the playoffs, the teams whose season is over with that week, those it knocked out among them. */
+  out: TeamId[];
+}
+
+/** H8: the playoffs. */
+export interface PlayoffsView {
+  /** Best seed first. No seeds until the field is set, on the morning after the last regular week. */
+  conferences: { name: string; seeds: PlayoffSeed[] }[];
+  /** Every round drawn so far, with its games. */
+  rounds: { week: SeasonWeek; games: LeagueGame[] }[];
+  champion?: TeamLabel;
+}
+export interface PlayoffSeed {
+  seed: number;
+  team: TeamLabel;
+  /** No game in the first round. */
+  firstRoundOff: boolean;
+  /** Lost a playoff game. */
+  out: boolean;
+}
+
 /** A player as the screens show him: public facts only, no ratings (ADR-098 §4). */
 export interface RosterRow {
   player: PlayerId;
@@ -148,7 +204,7 @@ export interface RosterView {
 export interface DepthChartView {
   team: TeamLabel;
   positions: { position: Position; players: { player: PlayerId; name: string }[] }[];
-  /** Whether the player may change it today (the ROSTER duty is his, not locked). */
+  /** Whether the player may change it today (his own team's, and the ROSTER duty is his, not locked). */
   editable: boolean;
 }
 

@@ -4,11 +4,15 @@
  * the one bold thing on the screen (style guide §5). Windows ask the host for their view each time
  * they open, so they always show the league as it stands.
  */
-import { useEffect, useState } from "react";
-import type { HostCommand, HostReply, HostView, HostWindow, HubView, StandingsView } from "@ff/contracts";
+import { useRef, useState } from "react";
+import type { HostCommand, HostReply, HostWindow, HubView, SeasonWeek, TeamLabel } from "@ff/contracts";
 import { downloadSave } from "./saves.js";
 import { weekAhead } from "../scenes/notes.js";
+import { Playoffs } from "./leagueWindows.js";
+import { ScoresPage } from "./ScoresPage.js";
+import { TeamFolder, TeamTitle } from "./TeamFolder.js";
 import { TeamMark } from "./TeamMark.js";
+import { useView, type Send } from "./useView.js";
 import { DepthChart, Duties, Roster, Schedule, Standings, nextGameTitle, noGameWord } from "./windows.js";
 import { opponentWord, recordWord, resultWord, whenWord } from "./words.js";
 
@@ -17,8 +21,12 @@ const WINDOWS: { window: HostWindow; label: string; group: string }[] = [
   { window: "SCHEDULE", label: "Schedule", group: "This week" },
   { window: "ROSTER", label: "Roster", group: "Squad" },
   { window: "DEPTH_CHART", label: "Depth chart", group: "Squad" },
+  { window: "WEEK", label: "Scores", group: "League" },
   { window: "STANDINGS", label: "Standings", group: "League" },
+  { window: "PLAYOFFS", label: "Playoffs", group: "League" },
 ];
+/** Where a team's folder was opened from, in the words of the button back. */
+const BACK: Partial<Record<HostWindow, string>> = { WEEK: "the scores", STANDINGS: "the standings", PLAYOFFS: "the playoffs" };
 
 export function Building({ hub, send, error, onWeekPlayed, onSettings, onMainMenu }: {
   hub: HubView;
@@ -29,28 +37,34 @@ export function Building({ hub, send, error, onWeekPlayed, onSettings, onMainMen
   onMainMenu: () => void;
 }) {
   const [win, setWin] = useState<HostWindow>("HUB");
-  const [view, setView] = useState<HostView | null>(null);
+  const [team, setTeam] = useState<TeamLabel | null>(null);
+  const [week, setWeek] = useState<SeasonWeek>();
   const [playing, setPlaying] = useState(false);
-  // The desk's words need the standings, as the office's do. Last week's are not used for this week's desk.
-  const [table, setTable] = useState<{ of: HubView; view: StandingsView } | null>(null);
-  const standings = table?.of === hub ? table.view : null;
+  // The team's name the folder was opened from. Its page stays behind the folder, so it can take the keyboard back.
+  const from = useRef<HTMLElement | null>(null);
 
-  useEffect(() => {
-    void send({ kind: "VIEW", window: "STANDINGS" }).then((r) => { if (r.kind === "VIEW" && r.view.window === "STANDINGS") setTable({ of: hub, view: r.view.view }); });
-  }, [hub]);
-
-  useEffect(() => {
-    if (win === "HUB") { setView(null); return; }
-    let live = true;
-    void send({ kind: "VIEW", window: win }).then((r) => { if (live && r.kind === "VIEW") setView(r.view); });
-    return () => { live = false; };
-  }, [win, hub]);
+  function openTeam(t: TeamLabel) {
+    from.current = document.activeElement as HTMLElement | null;
+    setTeam(t);
+  }
+  function leaveTeam() {
+    setTeam(null);
+    // After the page is shown again.
+    requestAnimationFrame(() => { if (from.current?.isConnected) from.current.focus(); });
+  }
+  function open(window: HostWindow) {
+    setTeam(null);
+    setWin(window);
+  }
 
   async function advance() {
     setPlaying(true);
     const r = await send({ kind: "ADVANCE" });
     setPlaying(false);
-    if (r.kind === "OK") onWeekPlayed(r.hub);
+    if (r.kind === "OK") {
+      setWeek(undefined);   // the scores open at the week just played
+      onWeekPlayed(r.hub);
+    }
   }
 
   async function saveToFile() {
@@ -58,7 +72,7 @@ export function Building({ hub, send, error, onWeekPlayed, onSettings, onMainMen
     if (r.kind === "SAVED") downloadSave(r.saveText, `${hub.you.team.name} ${whenWord(hub.calendar)}.json`.replace(/[^\w .-]+/g, ""));
   }
 
-  const ahead = weekAhead(hub, standings).what;
+  const ahead = weekAhead(hub).what;
   return (
     <div className="building">
       <header className="desk-bar">
@@ -77,7 +91,7 @@ export function Building({ hub, send, error, onWeekPlayed, onSettings, onMainMen
             <div key={g}>
               <h2>{g}</h2>
               {WINDOWS.filter((w) => w.group === g).map((w) => (
-                <button key={w.window} aria-current={win === w.window ? "page" : undefined} onClick={() => setWin(w.window)}>{w.label}</button>
+                <button key={w.window} aria-current={win === w.window ? "page" : undefined} onClick={() => open(w.window)}>{w.label}</button>
               ))}
             </div>
           ))}
@@ -87,20 +101,65 @@ export function Building({ hub, send, error, onWeekPlayed, onSettings, onMainMen
             <button className="quiet" onClick={onMainMenu}>Main menu</button>
           </div>
         </nav>
-        <section className="window" aria-live="polite">
+        <section className={`window ${BACK[win] === undefined ? "" : "league"}`} aria-live="polite">
           {error !== null && <p className="error" role="alert">{error}</p>}
-          {win === "HUB" && <Desk hub={hub} standings={standings} />}
-          {view?.window === "SCHEDULE" && <><h1>Schedule</h1><Schedule view={view.view} {...(hub.nextGame === undefined ? {} : { next: hub.nextGame.game })} /></>}
-          {view?.window === "STANDINGS" && <><h1>Standings</h1><Standings view={view.view} mine={hub.you.team.team} /></>}
-          {view?.window === "ROSTER" && <><h1>Roster</h1><Roster view={view.view} /></>}
-          {view?.window === "DEPTH_CHART" && <><h1>Depth chart</h1><DepthChart view={view.view} /></>}
+          {team !== null && <Folder key={String(team.team)} team={team} back={`Back to ${BACK[win]}`} hub={hub} send={send} onBack={leaveTeam} />}
+          <div hidden={team !== null}>
+            {win === "HUB" && <Desk hub={hub} />}
+            {win === "SCHEDULE" && <ScheduleWindow hub={hub} send={send} />}
+            {win === "ROSTER" && <RosterWindow hub={hub} send={send} />}
+            {win === "DEPTH_CHART" && <DepthWindow hub={hub} send={send} />}
+            {win === "WEEK" && <ScoresWindow hub={hub} send={send} week={week} onWeek={setWeek} onTeam={openTeam} />}
+            {win === "STANDINGS" && <StandingsWindow hub={hub} send={send} onTeam={openTeam} />}
+            {win === "PLAYOFFS" && <PlayoffsWindow hub={hub} send={send} onTeam={openTeam} />}
+          </div>
         </section>
       </div>
     </div>
   );
 }
 
-function Desk({ hub, standings }: { hub: HubView; standings: StandingsView | null }) {
+type Asking = { hub: HubView; send: Send };
+type Linked = Asking & { onTeam: (team: TeamLabel) => void };
+
+function ScheduleWindow({ hub, send }: Asking) {
+  const view = useView(send, "SCHEDULE", hub);
+  return view === undefined ? null : <><h1>Schedule</h1><Schedule view={view} {...(hub.nextGame === undefined ? {} : { next: hub.nextGame.game })} /></>;
+}
+function RosterWindow({ hub, send }: Asking) {
+  const view = useView(send, "ROSTER", hub);
+  return view === undefined ? null : <><h1>Roster</h1><Roster view={view} /></>;
+}
+function DepthWindow({ hub, send }: Asking) {
+  const view = useView(send, "DEPTH_CHART", hub);
+  return view === undefined ? null : <><h1>Depth chart</h1><DepthChart view={view} /></>;
+}
+function ScoresWindow({ hub, send, week, onWeek, onTeam }: Linked & { week: SeasonWeek | undefined; onWeek: (week: SeasonWeek) => void }) {
+  const standings = useView(send, "STANDINGS", hub);
+  return <><h1>Scores</h1><ScoresPage send={send} hub={hub} week={week} onWeek={onWeek} standings={standings} onTeam={onTeam} /></>;
+}
+function StandingsWindow({ hub, send, onTeam }: Linked) {
+  const view = useView(send, "STANDINGS", hub);
+  return view === undefined ? null : <><h1>Standings</h1><Standings view={view} mine={hub.you.team.team} onTeam={onTeam} /></>;
+}
+function PlayoffsWindow({ hub, send, onTeam }: Linked) {
+  const view = useView(send, "PLAYOFFS", hub);
+  return view === undefined ? null : <><h1>Playoffs</h1><Playoffs view={view} mine={hub.you.team.team} onTeam={onTeam} /></>;
+}
+
+/** A team's folder in the window, with the way back over it. */
+function Folder({ team, back, hub, send, onBack }: Asking & { team: TeamLabel; back: string; onBack: () => void }) {
+  const standings = useView(send, "STANDINGS", hub);
+  return (
+    <>
+      <button type="button" className="folder-back" autoFocus onClick={onBack}>{back}</button>
+      <TeamTitle team={team} standings={standings ?? null} />
+      <TeamFolder team={team} yours={team.team === hub.you.team.team} hub={hub} send={send} />
+    </>
+  );
+}
+
+function Desk({ hub }: { hub: HubView }) {
   return (
     <>
       <h1>Your desk</h1>
@@ -108,8 +167,8 @@ function Desk({ hub, standings }: { hub: HubView; standings: StandingsView | nul
         <div className="pad">
           <h2>Next game</h2>
           {hub.nextGame
-            ? <><p className="big team"><TeamMark team={hub.nextGame.opponent} size={40} />{opponentWord(hub.nextGame)}</p><p className="meta">{nextGameTitle(hub, standings)}</p></>
-            : <p className="meta">{noGameWord(hub, standings)}</p>}
+            ? <><p className="big team"><TeamMark team={hub.nextGame.opponent} size={40} />{opponentWord(hub.nextGame)}</p><p className="meta">{nextGameTitle(hub)}</p></>
+            : <p className="meta">{noGameWord(hub)}</p>}
         </div>
         <div className="pad">
           <h2>Last game</h2>

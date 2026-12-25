@@ -91,6 +91,8 @@ The rooms (ADR-106) are realistic pictures and looping films, picked by the owne
 
 What a place needs: one picture for each light (day, gray, night) in exactly the same frame; the nearest things cut out of each; one map with how near every point is (red), the window glass (green) and the desk top (blue); and each view outside as a sharp still with a film that ends where it starts, in two sizes. How the Office's were made, with the scripts, is in the project folder (`design/visual/living-scene/README.md`).
 
+The League's table (ADR-107) lies flat and needs less: the table by day and at night in exactly the same frame, one map with the black water (blue) over the cities' lights (red), and a picture of clouds for the mist when it rains. The discs, their wires and the threads of light are drawn by the game, so a changed logo needs no new picture.
+
 **The team's color.** Whatever carries the home team's color in a picture is made in one telling paint, and the game puts the team's color there (ADR-106 D10). The Office has green steel, a green wall, green practice shirts, and dark blue on the home team and its crowd. Keep to one paint for one thing in every light, keep that tint off everything else in the picture, and leave the visitors white. What the game looks for is listed beside the picture's file name (`apps/game/src/scenes/office.ts`).
 
 Nothing in a picture may read as a real team, college, company or person. Look at every sign, shirt, book and screen at full size before a picture goes in.

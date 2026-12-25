@@ -4,8 +4,8 @@
  * number is one the host sent.
  */
 import type { DepthChartView, HubView, RosterView, ScheduleRow, ScheduleView, StandingsView, TeamLabel } from "@ff/contracts";
-import { firstRoundOff, matchup, placeWord, roundWord, standing, untold } from "../scenes/notes.js";
-import { TeamMark } from "./TeamMark.js";
+import { matchup, placeWord, roundWord, standing } from "../scenes/notes.js";
+import { TeamMark, TeamName } from "./TeamMark.js";
 import { dutyName, dutyWhat, holderWord, isNeutral, kindWord, opponentWord, recordWord, resultWord, whenWord } from "./words.js";
 
 export function Schedule({ view, next }: { view: ScheduleView; next?: ScheduleRow["game"] }) {
@@ -29,7 +29,7 @@ export function Schedule({ view, next }: { view: ScheduleView; next?: ScheduleRo
   );
 }
 
-export function Standings({ view, mine }: { view: StandingsView; mine: TeamLabel["team"] }) {
+export function Standings({ view, mine, onTeam }: { view: StandingsView; mine: TeamLabel["team"]; onTeam?: ((team: TeamLabel) => void) | undefined }) {
   return (
     <div className="divisions-table">
       {view.divisions.map((d, i) => (
@@ -38,7 +38,7 @@ export function Standings({ view, mine }: { view: StandingsView; mine: TeamLabel
           <tbody>
             {d.rows.map((r) => (
               <tr key={String(r.team.team)} className={r.team.team === mine ? "mine" : ""}>
-                <td><span className="team"><TeamMark team={r.team} size={28} />{r.team.name}</span></td>
+                <td><TeamName team={r.team} size={28} onTeam={onTeam} /></td>
                 <td>{recordWord(r.overall)}</td>
                 <td>{recordWord(r.division)}</td>
                 <td>{r.pointsFor}</td>
@@ -75,7 +75,8 @@ const UNITS: [string, string[]][] = [
   ["Offense", ["QB", "RB", "FB", "WR", "TE", "LT", "LG", "C", "RG", "RT"]],
   ["Defense", ["DE", "DT", "NT", "OLB", "MLB", "ILB", "CB", "FS", "SS"]],
 ];
-export function DepthChart({ view }: { view: DepthChartView }) {
+/** `yours`: your own team, where changing the lineup will one day be yours to do. */
+export function DepthChart({ view, yours = true }: { view: DepthChartView; yours?: boolean }) {
   const unitOf = (position: string): string => UNITS.find(([, all]) => all.includes(position))?.[0] ?? "Special teams";
   return (
     <>
@@ -92,7 +93,7 @@ export function DepthChart({ view }: { view: DepthChartView }) {
           </dl>
         </section>
       ))}
-      <p className="meta">You can look but not change it yet: changing the lineup comes in a later build.</p>
+      {yours && <p className="meta">You can look but not change it yet: changing the lineup comes in a later build.</p>}
     </>
   );
 }
@@ -120,17 +121,17 @@ export function Duties({ hub }: { hub: HubView }) {
 }
 
 /** Why there is no next game. */
-export function noGameWord(hub: HubView, standings: StandingsView | null): string {
+export function noGameWord(hub: HubView): string {
   if (hub.seasonOver) return "The season is over. The offseason comes in a later build.";
-  if (firstRoundOff(hub, standings)) return "You have the first round of the playoffs off. Your opponent comes out of it.";
-  return untold(hub, standings) ? "" : "No game is left on your schedule.";
+  if (hub.playoffs === "FIRST_ROUND_OFF") return "You have the first round of the playoffs off. Your opponent comes out of it.";
+  return "No game is left on your schedule.";
 }
 
 /** The next game: both teams as they stand, side by side, the visitors on the left. */
 export function NextGame({ hub, schedule, standings }: { hub: HubView; schedule: ScheduleView | null; standings: StandingsView | null }) {
   const next = hub.nextGame;
   if (next === undefined) {
-    return <p>{noGameWord(hub, standings)}</p>;
+    return <p>{noGameWord(hub)}</p>;
   }
   const { away, home } = matchup(hub.you.team, next);
   const [a, h] = [standing(standings, away.team.team), standing(standings, home.team.team)];
@@ -161,9 +162,8 @@ export function NextGame({ hub, schedule, standings }: { hub: HubView; schedule:
     </>
   );
 }
-export function nextGameTitle(hub: HubView, standings: StandingsView | null): string {
+export function nextGameTitle(hub: HubView): string {
   const next = hub.nextGame;
   if (next !== undefined) return `${roundWord(next)}, ${isNeutral(next) ? "on neutral ground" : next.home ? "at home" : "on the road"}`;
-  if (firstRoundOff(hub, standings)) return "First round off";
-  return untold(hub, standings) ? "" : "None left this season";
+  return hub.playoffs === "FIRST_ROUND_OFF" ? "First round off" : "None left this season";
 }

@@ -1,16 +1,22 @@
 /**
  * The game's screens and how you move between them (proposal doc, "Screens and how you move between
  * them"; ADR-098 step S2): the start screen, settings, the new-franchise steps, the building (your
- * desk and its windows, in the office or on plain paper) and the game viewer as a side door. Every number shown comes from the host.
+ * desk and its windows, in the places or on plain paper) and the game viewer as a side door. The places'
+ * pictures stay behind the screens while those change. Every number shown comes from the host.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { HostCommand, HostReply, HubView } from "@ff/contracts";
-import { RoomBackdrop } from "../scenes/RoomBackdrop.js";
-import type { OfficeStage } from "../scenes/OfficeStage.js";
+import { Backdrop } from "../scenes/Backdrop.js";
+import { FIRST_BYTES as TABLE_BYTES, placed } from "../scenes/league.js";
+import { LeagueStage } from "../scenes/LeagueStage.js";
+import { FIRST_BYTES as OFFICE_BYTES } from "../scenes/office.js";
+import { OfficeStage } from "../scenes/OfficeStage.js";
+import type { SceneOptions } from "../scenes/Scene.js";
 import { ViewerApp } from "../ViewerApp.js";
 import { Building } from "./Building.js";
+import { Game } from "./Game.js";
 import { NewFranchiseFlow } from "./NewFranchiseFlow.js";
-import { Office } from "./Office.js";
+import type { PlaceId, Sky, TableTeams } from "./place.js";
 import { roomColor } from "./roomColor.js";
 import { SettingsScreen } from "./SettingsScreen.js";
 import { StartScreen } from "./StartScreen.js";
@@ -20,6 +26,13 @@ import { loadSettings, storeSettings, type Settings } from "./settings.js";
 import type { ListedTeam } from "./teams.js";
 
 type Screen = "start" | "settings" | "new" | "game" | "viewer";
+
+/** Where the places' pictures lie. They are not in the repository (assets/scenes/). */
+const OFFICE_FILES = `${import.meta.env.BASE_URL}scenes/office/`;
+const LEAGUE_FILES = `${import.meta.env.BASE_URL}scenes/league/`;
+const makeOffice = (canvas: HTMLCanvasElement, options: SceneOptions): OfficeStage => new OfficeStage(canvas, options);
+const openOffice = (stage: OfficeStage, heard: (bytes: number) => void): Promise<void> => stage.open(OFFICE_FILES, heard);
+const makeLeague = (canvas: HTMLCanvasElement, options: SceneOptions): LeagueStage => new LeagueStage(canvas, options);
 
 export function Shell() {
   const host = useMemo<HostClient>(() => startHost(), []);
@@ -33,10 +46,38 @@ export function Shell() {
   const [picked, setPicked] = useState<ListedTeam | undefined>(undefined);
   // The office behind the screens: undefined while it opens, null when there is none to show.
   const [stage, setStage] = useState<OfficeStage | null | undefined>(undefined);
+  const [place, setPlace] = useState<PlaceId>("office");
+  const [sky, setSky] = useState<Sky>({ night: false, rain: false });
+  // Whose discs lie on the table, set by the first visit; and the League behind the screens, as `stage` is the office.
+  const [table, setTable] = useState<TableTeams | null>(null);
+  const [leagueStage, setLeague] = useState<LeagueStage | null | undefined>(undefined);
   const pictures = settings.pictures;
   const still = settings.reducedMotion || pictures === "STILL" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const staged = useCallback((s: OfficeStage | null | undefined) => setStage(s), []);
   const plain = pictures === "OFF" || stage === null;
+  // A backdrop with another key opens again, from the start.
+  const opening = `${pictures} ${settings.reducedMotion}`;
+  const hasTable = table !== null && placed(table.teams);
+  const league = table !== null && !hasTable ? null : leagueStage;
+
+  const laid = useCallback((t: TableTeams) => setTable((was) => was ?? t), []);
+  const leagued = useCallback((s: LeagueStage | null | undefined) => setLeague(s), []);
+  const openLeague = useCallback((s: LeagueStage, heard: (bytes: number) => void) => s.open(LEAGUE_FILES, table!.teams, table!.you, heard), [table]);
+  const color = roomColor(screen === "settings" ? back : screen, hub, picked, autosave);
+  const wear = useCallback((s: OfficeStage) => s.wear(color), [color]);
+  const weather = useCallback((s: LeagueStage) => s.outside(sky), [sky]);
+
+  // The office is drawn until the League lies over it.
+  const onTop = place === "league" && !!league;
+  const [buried, setBuried] = useState(false);
+  useEffect(() => {
+    if (!onTop) { setBuried(false); return; }
+    const faded = setTimeout(() => setBuried(true), 900);
+    return () => clearTimeout(faded);
+  }, [onTop]);
+
+  /** Another franchise has another table. */
+  const clearTable = () => { setTable(null); setLeague(undefined); setPlace("office"); };
 
   useEffect(() => { void readSlot(AUTOSAVE).then(setAutosave); }, []);
   useEffect(() => {
@@ -47,7 +88,8 @@ export function Shell() {
   }, [settings]);
 
   const changeSettings = (s: Settings) => {
-    if (s.pictures !== settings.pictures || s.reducedMotion !== settings.reducedMotion) setStage(undefined);   // the room opens again as it now should be
+    // The places open again as they now should be.
+    if (s.pictures !== settings.pictures || s.reducedMotion !== settings.reducedMotion) { setStage(undefined); setLeague(undefined); }
     setSettings(s);
     storeSettings(s);
   };
@@ -71,20 +113,27 @@ export function Shell() {
 
   async function load(saveText: string) {
     const r = await send({ kind: "LOAD", saveText });
-    if (r.kind === "OK") setScreen("game");
+    if (r.kind === "OK") { clearTable(); setScreen("game"); }
   }
 
   const inGame = {
     send, error,
     onWeekPlayed: (h: HubView) => { if (settings.autosave) void keep(h); },
     onSettings: openSettings,
-    onMainMenu: () => setScreen("start"),
+    onMainMenu: () => { setPlace("office"); setScreen("start"); },
   };
   return (
     <>
-    {pictures !== "OFF" && stage !== null && <RoomBackdrop pictures={pictures} still={still} color={roomColor(screen === "settings" ? back : screen, hub, picked, autosave)} hidden={screen === "viewer"} onStage={staged} />}
+    {pictures !== "OFF" && stage !== null && (
+      <Backdrop key={`office ${opening}`} says="Opening the office" make={makeOffice} open={openOffice} tune={wear} bytes={OFFICE_BYTES} pictures={pictures} still={still}
+        hidden={screen === "viewer" || (onTop && buried)} onStage={staged} />
+    )}
+    {pictures !== "OFF" && stage !== null && hasTable && league !== null && (
+      <Backdrop key={`league ${opening}`} says="Opening the League" make={makeLeague} open={openLeague} tune={weather} bytes={TABLE_BYTES} pictures={pictures} still={still}
+        over hidden={place !== "league" || screen === "viewer"} behind={screen !== "game"} onStage={leagued} />
+    )}
     {screen === "viewer" && <ViewerApp onExit={() => setScreen("start")} />}
-    <div className={`office ${plain ? "" : "over-room"}`} hidden={screen === "viewer" || (!plain && stage === undefined && screen !== "settings")}>
+    <div className={`office ${plain ? "" : "over-room"}`} hidden={screen === "viewer" || (!plain && stage === undefined && screen !== "settings" && place === "office")}>
       {error !== null && screen !== "game" && <p className="error" role="alert">{error}</p>}
       {screen === "start" && (
         <StartScreen
@@ -102,12 +151,12 @@ export function Shell() {
           send={send}
           onCancel={() => setScreen("start")}
           onTeam={setPicked}
-          onStarted={(h) => { setScreen("game"); if (settings.autosave) void keep(h); }}
+          onStarted={(h) => { clearTable(); setScreen("game"); if (settings.autosave) void keep(h); }}
         />
       )}
-      {screen === "game" && hub !== null && (plain || !stage
+      {screen === "game" && hub !== null && (plain
         ? <Building hub={hub} {...inGame} />
-        : <Office stage={stage} hub={hub} still={still} {...inGame} />)}
+        : <Game office={stage ?? undefined} league={league} place={place} onPlace={setPlace} onTable={laid} sky={sky} onSky={setSky} hub={hub} still={still} {...inGame} />)}
     </div>
     </>
   );

@@ -33,19 +33,11 @@ export function comesNext(now: CalendarStamp, game: CalendarStamp): boolean {
   if (game.phase !== now.phase) return game.week === 1;
   return game.week === now.week + 1 || (game.week === now.week && game.day > now.day);
 }
-/** No game, in the playoffs, and none played there yet: the team has the first round off or didn't get in. */
-const offOrOut = (hub: HubView): boolean => hub.nextGame === undefined && hub.calendar.phase === "PLAYOFFS" && hub.lastGame?.kind === "REGULAR";
-/** A conference's top seed. Every other division winner has a game in the first round, so first place with none means this. */
-export const firstRoundOff = (hub: HubView, standings: StandingsView | null): boolean => offOrOut(hub) && standing(standings, hub.you.team.team)?.row.rank === 1;
-/** Without the standings the two can't be told apart yet, and nothing should claim either. */
-export const untold = (hub: HubView, standings: StandingsView | null): boolean => !hub.seasonOver && offOrOut(hub) && standing(standings, hub.you.team.team) === undefined;
-/** Whether the season is over for them: no game left, and none to come. */
-export const isOut = (hub: HubView, standings: StandingsView | null): boolean => hub.nextGame === undefined && !firstRoundOff(hub, standings);
 /** "Week 4", "Divisional round". */
 export const roundWord = (row: ScheduleRow): string => kindWord(row) || `Week ${row.at.week}`;
 
 /** The week ahead, for the top of the screen and for the button that plays it. */
-export function weekAhead(hub: HubView, standings: StandingsView | null): { title: string; what: string } {
+export function weekAhead(hub: HubView): { title: string; what: string } {
   const { calendar: now, nextGame: next } = hub;
   if (hub.seasonOver) return { title: "Season over", what: "" };
   if (next !== undefined) {
@@ -54,8 +46,7 @@ export function weekAhead(hub: HubView, standings: StandingsView | null): { titl
     if (next.kind === "CHAMPIONSHIP") return { title: "The playoffs", what: "Off week before the championship" };
     return { title: roundWord(next), what: opponentWord(next) };
   }
-  if (firstRoundOff(hub, standings)) return { title: "The playoffs", what: "First round off" };
-  return { title: "The playoffs", what: untold(hub, standings) ? "" : "Without you" };
+  return { title: "The playoffs", what: hub.playoffs === "FIRST_ROUND_OFF" ? "First round off" : "Without you" };
 }
 
 /** The whiteboard: who is next, how they stand, and how it went the last time. */
@@ -73,7 +64,7 @@ export function boardNotes(hub: HubView, schedule: ScheduleView | null, standing
   if (next === undefined) {
     const champions = hub.lastGame?.kind === "CHAMPIONSHIP" && hub.lastGame.result?.outcome === "WIN";
     return {
-      heading: champions ? "CHAMPIONS" : firstRoundOff(hub, standings) ? "FIRST ROUND OFF" : untold(hub, standings) ? "THE PLAYOFFS" : `${hub.calendar.season} is over`,
+      heading: champions ? "CHAMPIONS" : hub.playoffs === "FIRST_ROUND_OFF" ? "FIRST ROUND OFF" : `${hub.calendar.season} is over`,
       where: "", city: recordWord(hub.record), opponent: hub.you.team,
       lines: mine === undefined ? [] : [{ text: `${placeWord(mine.row.rank)} in the ${mine.division}`, tone: "plain" }],
     };

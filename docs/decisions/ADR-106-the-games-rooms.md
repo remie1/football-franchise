@@ -110,7 +110,7 @@ set, so no team had a next game then and the desk could not say who was in. It n
 next morning, when `runSeason` sets the field: a team that is in has its game. A team without one is out, or
 has the first round off, and the Office tells the two apart from the standings (`firstRoundOff`): a division
 winner without a game is a top seed. A field that says so outright goes into the petition for the League's
-views (step 2).
+views (step 2). *It did: since ADR-107 H8 the host says it (`playoffs` on the hub), and `firstRoundOff` is gone.*
 
 ## 5. Build steps
 

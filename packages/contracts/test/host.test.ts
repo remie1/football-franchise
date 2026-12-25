@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { CallPrompt, GameId, HostCommand, HostReply, HubView, PlayerId, SaveFile, TeamId } from "../src/index.js";
+import type { CallPrompt, GameId, HostCommand, HostReply, HubView, LeagueGame, PlayerId, PlayoffsView, SaveFile, SeasonWeek, TeamId, WeekView } from "../src/index.js";
 
-// ADR-098 H1-H4: the game host's messages and the save's player.
+// ADR-098 H1-H4, ADR-107 H6-H8: the game host's messages and the save's player.
 const team = "T01" as TeamId;
 const game = "G1" as GameId;
 
@@ -52,5 +52,46 @@ describe("the game host's messages (ADR-098)", () => {
     expect(JSON.parse(JSON.stringify(extra))).toEqual(extra);
     const none: Pick<SaveFile, "campaign" | "calls"> = {};
     expect(none.campaign).toBeUndefined();
+  });
+
+  it("H6: a window about one team may name any team, and the others name none", () => {
+    const commands: HostCommand[] = [
+      { kind: "VIEW", window: "SCHEDULE", team },
+      { kind: "VIEW", window: "ROSTER", team },
+      { kind: "VIEW", window: "DEPTH_CHART" },
+    ];
+    expect(JSON.parse(JSON.stringify(commands))).toEqual(commands);
+    // @ts-expect-error the standings are everybody's
+    const standings: HostCommand = { kind: "VIEW", window: "STANDINGS", team };
+    expect(standings.kind).toBe("VIEW");
+  });
+
+  it("H7: a week holds every game as everybody sees it: a winner, a tie, or still to play", () => {
+    const week: SeasonWeek = { kind: "REGULAR", week: 5 };
+    const away = { team, name: "Baltimore Phantoms", city: "Baltimore" }, home = { team: "T02" as TeamId, name: "Cincinnati Riverboats", city: "Cincinnati" };
+    const toPlay: LeagueGame = { game, kind: "REGULAR", at: { season: 2026, phase: "REGULAR_SEASON", week: 5, day: 7 }, away, home, neutral: false };
+    const view: WeekView = {
+      week, weeks: [{ kind: "REGULAR", week: 4 }, week],
+      games: [toPlay, { ...toPlay, result: { away: 24, home: 17, winner: team } }, { ...toPlay, result: { away: 20, home: 20 } }],
+      off: [home], out: [],
+    };
+    const reply: HostReply = { kind: "VIEW", view: { window: "WEEK", view } };
+    expect(JSON.parse(JSON.stringify(reply))).toEqual(reply);
+    expect(view.games.map((g) => g.result?.winner)).toEqual([undefined, team, undefined]);
+    const asked: HostCommand[] = [{ kind: "VIEW", window: "WEEK" }, { kind: "VIEW", window: "WEEK", week }];
+    expect(JSON.parse(JSON.stringify(asked))).toEqual(asked);
+  });
+
+  it("H8: the playoffs have no seeds until the field is set, and the hub says how you stand in them", () => {
+    const before: PlayoffsView = { conferences: [{ name: "American", seeds: [] }, { name: "National", seeds: [] }], rounds: [] };
+    const label = { team, name: "Baltimore Phantoms", city: "Baltimore" };
+    const after: PlayoffsView = {
+      conferences: [{ name: "American", seeds: [{ seed: 1, team: label, firstRoundOff: true, out: false }] }, { name: "National", seeds: [] }],
+      rounds: [{ week: { kind: "WILD_CARD", week: 1 }, games: [] }],
+      champion: label,
+    };
+    for (const view of [before, after]) expect(JSON.parse(JSON.stringify(view))).toEqual(view);
+    const places: HubView["playoffs"][] = [undefined, "IN", "FIRST_ROUND_OFF", "OUT"];
+    expect(new Set(places).size).toBe(4);
   });
 });

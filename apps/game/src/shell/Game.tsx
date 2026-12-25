@@ -1,0 +1,156 @@
+/**
+ * The game once a franchise is running: the frame around every place. It keeps the league's news, what is
+ * picked up, the header and the footer, and plays a week. Each place draws what is its own.
+ */
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { HubView, ScheduleRow, TeamId } from "@ff/contracts";
+import { comesNext, standingWord, weekAhead } from "../scenes/notes.js";
+import type { LeagueStage } from "../scenes/LeagueStage.js";
+import type { OfficeStage } from "../scenes/OfficeStage.js";
+import type { SpotId } from "../scenes/office.js";
+import { Final } from "./Final.js";
+import { Footer } from "./Footer.js";
+import { Header } from "./Header.js";
+import { League } from "./League.js";
+import { Office } from "./Office.js";
+import type { News, Open, Place, PlaceId, Sky, TableTeams, Views } from "./place.js";
+import { downloadSave } from "./saves.js";
+import { ask, type Send } from "./useView.js";
+import { recordWord, whenWord } from "./words.js";
+
+const VIEWS = ["SCHEDULE", "STANDINGS", "ROSTER", "DEPTH_CHART"] as const;
+
+export function Game({ office, league, place, onPlace, onTable, sky, onSky, hub: latest, send, error, still, onWeekPlayed, onSettings, onMainMenu }: {
+  office: OfficeStage | undefined;
+  league: LeagueStage | null | undefined;
+  place: PlaceId;
+  onPlace: (place: PlaceId) => void;
+  onTable: (table: TableTeams) => void;
+  sky: Sky;
+  onSky: (sky: Sky) => void;
+  hub: HubView;
+  send: Send;
+  error: string | null;
+  still: boolean;
+  onWeekPlayed: (hub: HubView) => void;
+  onSettings: () => void;
+  onMainMenu: () => void;
+}) {
+  // The league as the screens show it. While a week is being played it stays as it was: the score comes first.
+  const [{ hub, views }, setNews] = useState<News>({ hub: latest });
+  const [open, setOpen] = useState<Open | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [final, setFinal] = useState<ScheduleRow | null>(null);
+  const endFinal = useRef<(() => void) | null>(null);
+  const here = useRef<Place>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const gone = useRef(false);
+  useEffect(() => { gone.current = false; return () => { gone.current = true; }; }, []);
+
+  /** The League shows once its table is there, or once it is known that there is none. */
+  const at = place === "league" && league === undefined ? "opening" : place;
+  const noTable = at === "league" && league === null;
+
+  const tell = useCallback(async (now: HubView): Promise<void> => {
+    const got: Views = {};
+    await Promise.all(VIEWS.map(async (window) => {
+      const view = await ask(send, window);
+      if (view !== undefined) Object.assign(got, { [window]: view });
+    }));
+    if (!gone.current) setNews({ hub: now, views: got });
+    // `send` is another function each time the shell draws, and does the same.
+  }, []);
+  useEffect(() => { void tell(latest); }, [tell]);
+
+  // The room comes into focus when the desk is yours, and goes out of focus behind the menus again.
+  useEffect(() => { office?.menus(false); return () => office?.menus(true); }, [office]);
+  useEffect(() => { office?.outside(sky); }, [office, sky]);
+  useEffect(() => {
+    if (at === "opening" || noTable) office?.aside(true);
+    else if (at === "office") office?.aside(false);
+  }, [office, at, noTable]);
+  useEffect(() => {
+    if (views !== undefined) void office?.write({ hub, schedule: views.SCHEDULE ?? null, standings: views.STANDINGS ?? null });
+  }, [office, hub, views]);
+  useEffect(() => {
+    const standings = views?.STANDINGS;
+    if (place !== "league" || standings === undefined) return;
+    onTable({ teams: standings.divisions.flatMap((d) => d.rows.map((r) => r.team)), you: hub.you.team.team });
+  }, [place, hub, views, onTable]);
+
+  const close = useCallback(() => setOpen(null), []);
+  const goTo = useCallback((to: PlaceId) => { setOpen(null); onPlace(to); }, [onPlace]);
+  const visit = useCallback((team: { team: TeamId }) => { onPlace("league"); setOpen({ in: "league", at: team.team }); }, [onPlace]);
+  const openSpot = useCallback((id: SpotId | null) => setOpen(id === null ? null : { in: "office", at: id }), []);
+  const openTable = useCallback((id: TeamId | "office" | null) => setOpen(id === null ? null : { in: "league", at: id }), []);
+  const toOffice = useCallback(() => goTo("office"), [goTo]);
+
+  // When something is put down again, the keyboard goes back to the thing it lay on.
+  const held = useRef<string | null>(null);
+  useEffect(() => {
+    if (open === null && held.current !== null) frame.current?.querySelector<HTMLElement>(`[data-spot="${held.current}"]`)?.focus({ preventScroll: true });
+    held.current = open?.at ?? null;
+  }, [open]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent): void => {
+      if (e.key !== "Escape") return;
+      if (open !== null) close();
+      else if (noTable) toOffice();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [open, noTable, close, toOffice]);
+  const skip = useCallback(() => endFinal.current?.(), []);
+
+  async function advance(): Promise<void> {
+    if (playing || hub.seasonOver) return;
+    close();
+    setPlaying(true);
+    const yours = hub.nextGame !== undefined && comesNext(hub.calendar, hub.nextGame.at) ? hub.nextGame : undefined;
+    try {
+      const [r] = await Promise.all([send({ kind: "ADVANCE" }), here.current?.kickoff(yours)]);
+      if (r.kind !== "OK") return;
+      await here.current?.whistle();
+      await tell(r.hub);
+      onWeekPlayed(r.hub);
+      const last = r.hub.lastGame;
+      if (!gone.current && last !== undefined && last.game !== hub.lastGame?.game) {
+        setFinal(last);
+        await new Promise<void>((ok) => { endFinal.current = ok; setTimeout(ok, 6000); });
+        if (!gone.current) setFinal(null);
+      }
+    } finally {
+      here.current?.home();
+      if (!gone.current) setPlaying(false);
+    }
+  }
+
+  async function saveToFile(): Promise<void> {
+    const r = await send({ kind: "SAVE" });
+    if (r.kind === "SAVED") downloadSave(r.saveText, `${hub.you.team.name} ${whenWord(hub.calendar)}.json`.replace(/[^\w .-]+/g, ""));
+  }
+
+  const standings = views?.STANDINGS ?? null;
+  const ahead = weekAhead(hub);
+  const record = standingWord(standings, hub.you.team.team) || recordWord(hub.record);
+  const pushed = open !== null || playing || noTable;
+  const onAir = noTable ? open === null : open?.at === "standings" || (open?.in === "league" && open.at === "office");
+  return (
+    <div ref={frame} className={`desk-room ${at === "league" ? "at-league" : ""} ${pushed ? "pushed" : ""} ${playing ? "playing" : ""} ${onAir ? "on-air" : ""}`}>
+      <div className="shade" />
+      <Header hub={hub} record={record} ahead={ahead.title} place={place} playing={playing} onPlace={goTo} />
+      {at === "office" && office !== undefined && (
+        <Office ref={here} stage={office} hub={hub} views={views ?? {}} open={open?.in === "office" ? open.at : null} onOpen={openSpot}
+          send={send} night={sky.night} still={still} playing={playing} onTeam={visit} />
+      )}
+      {at === "league" && (
+        <League ref={here} stage={league ?? null} hub={hub} standings={standings} open={open?.in === "league" ? open.at : null} onOpen={openTable}
+          send={send} still={still} playing={playing} onOffice={toOffice} />
+      )}
+      <Footer sky={sky} onSky={onSky} shut={pushed} error={error} playing={playing} over={hub.seasonOver} what={ahead.what}
+        onAdvance={() => void advance()} onSave={() => void saveToFile()} onSettings={onSettings} onMainMenu={onMainMenu} />
+      {/* Always on the page: a screen reader reads out what is put into a live region, not one that arrives full. */}
+      <div role="status">{final !== null && <Final hub={hub} row={final} record={record} onDone={skip} />}</div>
+    </div>
+  );
+}

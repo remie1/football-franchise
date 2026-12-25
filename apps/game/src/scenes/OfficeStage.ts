@@ -21,6 +21,8 @@ export interface OfficeViews {
 
 /** Behind the start screen and the menus: a little closer, at night, with nothing in focus. */
 const BACKDROP: Shot = { at: [0.62, 0.56], zoom: 1.18, walk: 0.4, soft: 0.8, haze: true };
+/** Behind another place that is still opening: out of focus where you stand. */
+const ASIDE: Shot = { ...BACKDROP, zoom: 1.06 };
 
 const page = ([w, h]: readonly [number, number]): Draw => {
   const canvas = document.createElement("canvas");
@@ -75,8 +77,13 @@ export class OfficeStage {
   menus(on: boolean): void {
     if (this.backdrop === on) return;
     this.backdrop = on;
-    this.scene.push(on ? BACKDROP : null);
-    void this.scene.set(this.look());
+    this.scene.push(on ? BACKDROP : null, this.scene.covered);
+    void this.scene.set(this.look(), this.scene.covered);
+  }
+
+  /** Go out of focus, in the light there is, or come back. */
+  aside(on: boolean): void {
+    this.scene.push(on ? ASIDE : null, this.scene.covered);
   }
 
   get outsideNow(): Readonly<Outside> {
@@ -85,7 +92,7 @@ export class OfficeStage {
   /** Change the hour, the weather, or what is on the field. */
   outside(change: Partial<Outside>): void {
     this.out = { ...this.out, ...change };
-    void this.scene.set(this.look());
+    void this.scene.set(this.look(), this.scene.covered);
   }
 
   /** Paint the room in a team's color; none: as the pictures came. The television wears its own game's. */
