@@ -2168,6 +2168,77 @@
           "R34": "M.12 (R30's parenthesis, corrected before any arm): R30 put H7W to H12W on H0W. Their step-6 base was F5 (each is F5 with one part alone, read against F5), so by R30's own rule their base at T6 is F0, and they carry F0's pieces with no giving ground, as AM-13 item 27 reads them against F0 in F5's place. H13W to H15W and H0MW were built on H0 (the two probes' bases and the mirror) and stay on H0W, giving ground included; step 7's W arms stay on H0W, each with the T6 pieces its own blocks allow. The build found it: with giving ground, H12W gives ground once in the generated league's 272 games on seed set 1, so s6.rescoring's structural equality with F0 would fail by construction, and every part-alone difference would carry giving ground. AM-25 is revised in place to match before any second-pass arm, as AM-22's Q1 was before 5b's first arm."
         }
       }
+    },
+    {
+      "id": "AM-26",
+      "name": "the second grading's fixes after its faulted run: the replays read by league, S-24 read on the pick's list, and the registration reader at a step-up, shown before the re-play",
+      "filedBeforeStep": "5b",
+      "steps": [
+        "5b"
+      ],
+      "supersedes": [],
+      "untouched": [],
+      "defaults": [],
+      "adrLines": [
+        834
+      ],
+      "cites": [
+        375,
+        798
+      ],
+      "record": "ADR-089 Appendix M, M.13",
+      "reason": "The second grading's first full pass (108 arm-sets and the four fresh bases, fingerprint bcb2afa05b7d9fab) refused to grade on one replay fault, and a preview of the rest of the grade showed structural faults on the winner side that were the checkers reading shape-L streams otherwise than the engine's order inside a tick (M.13). This entry is filed after those fixes are built and their proofs hold, and before the re-play. It files readings R36 to R39. No game changes: every fix is in calibration's readers. It moves no band, re-grades nothing, supersedes no clause and carries no guard rule.",
+      "ownersWord": null,
+      "rule": {
+        "readings": {
+          "R36": "M.13 (the fault and its fix): The difference was one report note naming both leagues (report.rows[13].note, flat ...; gen ...): its flat half equal, its gen half moved, and D1 on the generated league's seed set 2 is AM-12's filed exception (I.13). The grade compared the interim replays through step 7's projection, which keeps one league of a {flat, gen} object but not one half of such a note; step 6's own replay rule (S-7', leagueProjection) keeps it. The fix reads all five replays through step 6's projection, still on the record's own keys as AM-25 words it. It changes only what the fault names, so it needs no entry of its own (K.16 item 7). Read on the faulted run's cache, it leaves no fault (MEASURED).",
+          "R37": "M.13 (three checker misreadings of shape-L streams): The preview showed structural faults on the winner side only: S-24 on 23 plays in 20 of its arm, seed set and league cells (\"a dodge with 1.1 s left, beyond 1.0 s\", one at 1.2 s), and S-27 on one play of J10W (\"a :contact pick for a NEVER man\"). Calibration replayed the flagged plays and read the engine. Each fault is the checker reading the stream otherwise than the engine's order inside a tick; no game changes, and each fix is in the checker: 1. S-24 measured SIDESTEP's 1.0 s on the newest publication of the man's threat. The engine reads the window on the pick's list, built at the top of the tick from last tick's inputs (sim/sight.ts sidestepOpen, sim/passPlay.ts sidestepTarget), and under the places the same tick's line battle can publish the man DELAYED before the pick. On JFW's seed set 2, flat league, week 20 play 153, the end is 0.3 s away on the list at 2.5 s, the line battle moves his arrival to 3.6 s, and the quarterback sidesteps him on the list's reading; the checker printed 1.1 s. The fix reads the pick's list: the publications before the tick, and newer ones only after a pick's own move on the tick (STEP_UP, SLIDE_POCKET, GIVE_GROUND) or a shed that rebuilds the list. 2. S-27, through the registration reader: after a step-up unregisters a man and his :return look registers him again, a later pick's move on the tick can publish him DELAYED again under the places; the reader took that for the step-up's own move and unregistered him a second time, so his contact pick read as one for a NEVER man. The fix: a DELAYED that follows a :return look since the step-up unregisters no one. 3. Registration at a step-up, found while checking item 2. It faults nothing on the faulted run, but it can hide a fault and it feeds every reading that uses registration. Under the places, an ARC man whom the step-up leaves where he was gets no DELAYED, so the reader kept him registered where the engine unregisters him. On a full season of the generated league's seed set 2, QB_HIT.seen disagreed with the reader on 9 of 3,819 hits for JFW and 11 of 3,909 for J0W, every one this case, and on none of J0's 2,946 on shape S (MEASURED). The fix reads the step-up decision itself as the move for the men the engine unregisters there; AM-26 names the rule.",
+          "R38": "M.13 (the moment S-24's 1.0 s is read; CHOSEN, shown to the owner before the re-play): The filed text says \"within 1.0 s\", not at which moment. It is read at the quarterback's decision, on the list his pick reads, as every other choice in a tick is read; the order inside a tick and SIDESTEP's target were among the chosen dials shown with AM-20 (K.16 item 5). A rusher whose blocker drives him back in that same instant does not make the dodge illegal. If the owner reads it as the man's newest time instead, the engine changes (the sidestep reads the man's current threat), item 1's fix is withdrawn, and the second grading is played again.",
+          "R39": "M.13 (AM-26 and the re-play): R37's three fixes change how s7.sidestepEligibility, s7.contactBranches and the readings that use registration are computed, so they are one entry, AM-26, filed before the re-play and shown to the owner (K.16 item 7). Before the re-play, J0 and JF are played with the fixed checkers and must equal step 7's records on that record's own keys, which shows the fixes move nothing on shape S. The re-play is the whole second pass at the fix (108 arm-sets and the four fresh bases) from a clean tree, graded once and never merged with the faulted run (R11's rule). The preview showed covered rows missing on F0, so G1 (F0 with C15's band edges, the miss rule's option A, information only) is played with it, as the grade asks."
+        },
+        "fixes": {
+          "replays": {
+            "reading": "R36",
+            "changes": "The interim replays (D1, F5, H0, J0, JF) are compared with their records through step 6's leagueProjection, still on the record's own keys, so a report note naming both leagues keeps only the compared league's half. It changes only what the fault names; it is listed here though it needs no entry of its own (K.16 item 7).",
+            "rule": "Step 6's own replay rule (S-7', s6Grade.ts leagueProjection), and AM-12's replay exception for D1 on the generated league's seed set 2, as filed."
+          },
+          "sidestepEligibility": {
+            "reading": "R37 item 1",
+            "changes": "S-24 (s7.sidestepEligibility) measures SIDESTEP's 1.0 s on the man's record on the list the pick read: the publications before the tick, and newer ones only after a pick's own move on the tick (STEP_UP, SLIDE_POCKET, GIVE_GROUND) or a shed that rebuilds the list. A man not on that list is a fault.",
+            "rule": "The engine reads the window on the pick's list, built at the top of the tick from last tick's inputs (sim/sight.ts sidestepOpen, sim/passPlay.ts sidestepTarget)."
+          },
+          "laterDelayed": {
+            "reading": "R37 item 2",
+            "changes": "A DELAYED after a man's :return look since a step-up no longer unregisters him, so his later contact pick is not read as one for a NEVER man (s7.contactBranches). With item 3 no step-up is read at any DELAYED, so a later DELAYED of the tick unregisters no one.",
+            "rule": "The engine unregisters at the move itself (a step-up or a won dodge), never at a later publication (sim/sight.ts SightBook.cameRoundBehind)."
+          },
+          "stepUpRegistration": {
+            "reading": "R37 item 3",
+            "changes": "The registration reader unregisters at the STEP_UP decision every registered man whose threat is live there and ARC (his latest publication not RESET, its arrival after the tick), published DELAYED after it or not; only a later look or roll registers him again. Every reading that uses registration reads this.",
+            "rule": "The engine's climb (sim/passPlay.ts): every card rusher whose threat is live at the step-up (liveAtTick: etaTick after the tick) and ARC, read before the step-up's walk, comes round behind (SightBook.cameRoundBehind): he is unregistered, comes from BEHIND from then on, his pending alarm is dropped, and he gets one :return look unless he had a look on that tick or the clock retired him."
+          }
+        },
+        "shownToOwner": {
+          "reading": "R38",
+          "choice": "CHOSEN",
+          "message": "thread message of 2026-12-25 about 05:36Z",
+          "words": "a quarterback may dodge a rusher who is within 1.0 seconds when he decides, even if the blocker drives the rusher back in that same instant",
+          "open": "Open to the owner's overrule. If overruled, the engine changes (the sidestep reads the man's current threat), item 1's fix is withdrawn and the second grading is played again."
+        },
+        "replay": {
+          "reading": "R39",
+          "plays": "The whole second pass at the fix (108 arm-sets and the four fresh bases) from a clean tree, graded once, never merged with the faulted run, G1 played with it.",
+          "faultedRun": "The faulted run's cache bcb2afa05b7d9fab is read by nothing."
+        },
+        "proofs": {
+          "status": "MEASURED",
+          "at": "The fixed checkers as committed at f993a4ee (source fingerprint 1d43444ceddbb449), full corpora (flat 496 games, generated 272 games a seed set), before this entry was filed.",
+          "a": "J0 and JF on both seed sets against reports/adr-089-step7.json on the record's own keys: 8 of 8 league comparisons equal, 10 keys each; no structural fault.",
+          "b": "Step 6's path imports s7Stream.ts (through s6Checks.ts, s2Stream.ts and s5Stream.ts) and not s7Checks.ts. F5 and H0 on both seed sets against reports/adr-089-step6.json: 8 of 8 league comparisons equal, 9 keys each; no structural fault.",
+          "c": "The tune path's new count reads the registration reader (s7Rows.ts foldNewCountCurve, bailsOf). T6 on both seed sets against reports/adr-089-step5b.tune.json: the new-count rates and losses and the physical rates and losses differ by 0.",
+          "d": "QB_HIT.seen against the reader, generated league seed set 2: 0 mismatches for JFW (3,819 hits carrying seen, 116 on blocked men and not compared), J0W (3,909; 108) and J0 (2,946; 287). The 20 cells the faulted run flagged for S-24 or S-27 pass: their 17 arm-sets re-played on both leagues carry no structural fault."
+        }
+      }
     }
   ]
 }

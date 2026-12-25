@@ -98,7 +98,7 @@ describe("AM-23's gate", () => {
     const view = amendmentsAtStep(file, "5b");
     // AM-24 (the tune round) is filed before 5b too: this pass reads the view cut after AM-23, at its own pin.
     const own = amendmentsThrough(view, DISTANCE_ENTRY);
-    expect(view.entries.at(-1)!.id).toBe("AM-25");
+    expect(view.entries.at(-1)!.id).toBe("AM-26");
     expect(amendmentsDigest(view)).toBe(STEP5B_AMENDMENTS_PIN);
     expect(amendmentsDigest(own)).toBe(DISTANCE_AMENDMENTS_PIN);
     expect(amendmentsDigest({ ...own, entries: own.entries.slice(0, -1) })).toBe(STEP5B_FIRST_PASS_AMENDMENTS_PIN);

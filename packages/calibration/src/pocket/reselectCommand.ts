@@ -27,8 +27,9 @@ import { binCountProblems, nearTiesOf, reselect, reselectionProblems, twinWordsP
  * AM-19; AM-20 and AM-21, step 7's readings, filed before step 7 (K.16 and K.17, FL3), are in it too:
  * that was the view at `fnv1a:a5112c3f`, AM-1 to AM-21; AM-22, the relocated 5b's build and gate (L.9),
  * filed before 5b itself, makes it `fnv1a:2f3c17d2`, AM-1 to AM-22, and AM-22's Q1 revised in place before 5b's first arm makes it `fnv1a:7e245221`, and AM-22's card words set to the cards' exactly (still before 5b's first arm) make it `fnv1a:36801a39`; AM-23, the distance build's re-play (filed before the distance pass), makes it `fnv1a:53a43313`, AM-1 to AM-23; AM-24, the tune round, makes it `fnv1a:c671c14b`; AM-25, the second grading at T6, makes it `fnv1a:2009c737`.
+ * AM-26, the second grading's fixes after its faulted run (M.13), makes it `fnv1a:d717bedb`.
  */
-export const RESELECT_VIEW_PIN = "fnv1a:16147f9c";
+export const RESELECT_VIEW_PIN = "fnv1a:d717bedb";
 
 export interface ReselectInput {
   readonly points: readonly RePoint[];
