@@ -36,6 +36,13 @@ describe("the parts a walk plays", () => {
       .toThrow(/camp stances need the players' personality/);
   });
 
+  it("refuses trade requests (ADR-105 step 3) without the mood part, and without the trade market that shops a man", () => {
+    expect(() => runCapCheck({ seed: "parts", file: {} as never, seasons: 1, players: { development: true, tradeRequests: true }, trades: true }))
+      .toThrow(/trade requests need the players' personality/);
+    expect(() => runCapCheck({ seed: "parts", file: {} as never, seasons: 1, players: { development: true, personality: true, tradeRequests: true } }))
+      .toThrow(/trade requests need the trade market/);
+  });
+
   it("an arm's input: the switch on the players for all, the part named for one alone, nothing for none", () => {
     const both = armInput("both");
     expect(withPersonality(both, undefined)).toBe(both);

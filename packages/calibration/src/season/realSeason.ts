@@ -160,6 +160,12 @@ export interface PlayerSwitches extends AgingSwitches {
    * season runner refuses them. Absent or false: none, as before.
    */
   readonly holdouts?: boolean;
+  /**
+   * ADR-105 step 3, with `personality`: trade requests (franchise's `personality.requests`, §5). His team shops a
+   * man it agrees to move through the trade market, which only the cap check's walk plays (`runCapCheck`), so the
+   * season runner refuses them. Absent or false: none, as before.
+   */
+  readonly tradeRequests?: boolean;
 }
 
 /** The aging options of these switches, to hand on; empty at the defaults (so nothing new is passed). */
@@ -485,6 +491,7 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
   if (input.players?.personality === true && !switched) throw new Error("runRealSeason: personality needs the players' switches (--development or --injuries)");
   if (input.players?.offseasonMood === true && input.players.personality !== true) throw new Error("runRealSeason: mood out of the season needs personality (--personality)");
   if (input.players?.holdouts === true) throw new Error("runRealSeason: camp stances (holdouts) need contracts and the league year, which the cap check's walk plays");
+  if (input.players?.tradeRequests === true) throw new Error("runRealSeason: trade requests need the trade market, which the cap check's walk plays");
   let league: League = base;
   let rated: GeneratedLeague | StandInLeague | undefined;
   if (rosters === "generated") {

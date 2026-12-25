@@ -312,6 +312,13 @@ function moodDay(people: LeaguePeople, ctx: DayStepContext): { people: LeaguePeo
         join(board, memory, team, String(e.payload.player), "BIG_CONTRACT");
         pend(team, "BIG_CONTRACT");
       }
+    } else if (e.type === "PLAYER_STANCE_TAKEN" && e.payload.stance === "TRADE_REQUEST" && e.payload.public) {
+      // ADR-105 §5: the watch list hears a public trade request.
+      const team = String(e.payload.team);
+      const board = boards.get(team);
+      if (!board || String(players.get(String(e.payload.player))?.teamId ?? "") !== team) continue;
+      join(board, memory, team, String(e.payload.player), "TRADE_REQUEST");
+      pend(team, "TRADE_REQUEST");
     }
   }
   // §3.2: a free-agent signing among the league year's 20 biggest new deals so far lifts the fans.

@@ -45,6 +45,7 @@ import { depthChartWeek, readBlur } from "./depthChart.js";
 import { snapPlanWeek } from "./snapPlan.js";
 import { PRACTICE_PHASES, developmentWeek } from "./development.js";
 import { campStanceWeek, offChartForStances } from "../personality/stances.js";
+import { promisedPlayingTime } from "../personality/requests.js";
 import { durabilityPerPointRule, gameInjuries, healWeek, isAvailable, weekInjuries } from "./injuries.js";
 import { addToInjuryRecord, keepInjuryRecordRule } from "./injuryRecord.js";
 import { INJURY_RATES } from "./injuryTables.js";
@@ -694,11 +695,13 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
           ...(config.ownerTeam ? { ownerTeam: config.ownerTeam } : {}),
         })
         : undefined;
-      // ADR-105 §4: the men a camp stance keeps off the chart this week (none without the stances).
+      // ADR-105 §4: the men a camp stance keeps off the chart this week (none without the stances), and §5: the men
+      // their head coach promised playing time after a trade request's talk (none without the requests).
       const out = offChartForStances(moved, ctx.day, ctx.rules);
+      const promised = promisedPlayingTime(moved);
       const depth = depthChartWeek({
         at: ctx.day, rules: ctx.rules, seed: ctx.seed, teams: moved.teams, players: moved.players,
-        ...(hopes ? { hopes } : {}), ...(out ? { out } : {}),
+        ...(hopes ? { hopes } : {}), ...(out ? { out } : {}), ...(promised ? { promised } : {}),
         ...(moved.staff ? { staff: moved.staff } : {}),
         memory: { ...injured(memory), ...(contact === undefined ? {} : { contact }) }, reports,
         ...(config.ownerTeam ? { ownerTeam: config.ownerTeam } : {}),
