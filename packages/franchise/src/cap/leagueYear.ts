@@ -29,8 +29,9 @@ import {
 import { isDay, type DayStep, type DayStepContext, type LeaguePeople } from "../season/people.js";
 import { STARTERS, WANTED, needAt, type Rate } from "../draft/board.js";
 import { seasonsIn } from "../draft/cutdown.js";
-import { marketError } from "./grades.js";
-import { DRAFT_DAYS } from "../draft/steps.js";
+import { knownMen, marketError, springSeasonOf } from "./grades.js";
+import { DRAFT_DAYS, headCoachEvaluation } from "../draft/steps.js";
+import { campViews, type CampRead } from "../draft/campRead.js";
 import { aheadOptionsOf, aheadView, gmEvaluation, type AheadDurability, type AheadView } from "./ahead.js";
 import type { AgingOptions } from "../players/aging.js";
 import { capNumber, designatedIn, expireContract, isAfterJune1, liveIn, prorate, proration, releasePlayer, releaseRest, restructure, teamCapTotal, withCapHits } from "./money.js";
@@ -289,6 +290,24 @@ export interface LeagueYearConfig {
    * `false` turns it off.
    */
   uncuttable?: boolean;
+  /**
+   * The own read (cut-down day's dead money, 2026-12-24): a team reads the men it had last season
+   * (`knownMen`) without its scouts' error in its spring's calls (re-signing day, getting under the cap,
+   * free agency and camp extensions), as it has watched them practice and play; the camp read does the
+   * same with `CampRead.ownRead`. Everyone new to it, it still reads through its scouts. Built switched
+   * off (default absent or false).
+   */
+  ownRead?: boolean;
+  /**
+   * The extension read (cut-down day's dead money, 2026-12-24): camp extensions grade each man as cut-down
+   * day will (through `campRead` when set, by the view ahead when not), and extend only a man who makes the
+   * 53 by that grade, as re-signing day keeps only such men. Without it the extension grades him on the
+   * coming spring's draw, so a man extended on the first day of camp could be cut on cut-down day.
+   * Built switched off (default absent or false).
+   */
+  extensionRead?: boolean;
+  /** The camp read the season plays (`DraftStepsConfig.campRead`), for the extension read; absent, none. */
+  campRead?: CampRead;
 }
 
 /** The year's config with its view ahead. */
@@ -308,6 +327,14 @@ export { TAPE_SEASONS } from "./grades.js";
  */
 export function teamGrade(team: TeamId, p: PlayerState, skill: number, rate: Rate, seed: string, season: number, tape = false): number {
   return rate(p) + marketError(team, p, skill, seed, season, tape);
+}
+
+/**
+ * A team's grade of a man in its spring's calls: `teamGrade`, or, with the own read, its view of him
+ * (`rate`) when he is one of `own`, the men it had last season (`knownMen`).
+ */
+function springGrade(team: TeamId, skill: number, rate: Rate, seed: string, season: number, tape: boolean, own: ReadonlySet<string> | undefined): Rate {
+  return (p) => (own?.has(String(p.bio.id)) ? rate(p) : teamGrade(team, p, skill, rate, seed, season, tape));
 }
 
 /** A team's win share in a finished season, 0..1 (0.5 when unknown). */
@@ -585,6 +612,8 @@ function reSign(
   // Step 14's small walk-away: what each man earned on the deal now running out (`lowestPrice`).
   const pays = config.lowestPrice ? lastPays(book.contracts) : undefined;
   const at = ctx.day;
+  // The own read: the men each team had last season, read without its scouts' error.
+  const known = config.ownRead === true ? knownMen(book.contracts, springSeasonOf(ctx.day, ctx.season)) : undefined;
   const plan = (t: TeamId) => teamCapPlan(t, people.staff);
   const reserveFor = (t: TeamId) => rookieReserve(t, next, people, ctx.rules, config.cap) + plan(t).cushion;
   const typical = typicalPicks(people.players, next, config.rate);
@@ -631,7 +660,7 @@ function reSign(
     };
     const skill = skillOf(team.id, people);
     const roster = playersOf(team, byId);
-    const grade = (p: PlayerState) => teamGrade(team.id, p, skill, config.ahead.forTeam(team.id), ctx.seed, ctx.season, config.veteranTape === true);
+    const grade = springGrade(team.id, skill, config.ahead.forTeam(team.id), ctx.seed, ctx.season, config.veteranTape === true, known?.get(String(team.id)));
     // Kept: every man with a deal for next season (one re-signed when re-signing opened among them)
     // or whose deal does not end now; the rest are its own free agents to be. A deal whose bonus runs
     // on into void years still ends now: the void years are played by nobody, so he is a free agent to be.
@@ -767,12 +796,21 @@ function campExtensions(
   // Step 14's small walk-away: what each man earns on the deal he is on (`lowestPrice`).
   const pays = config.lowestPrice ? lastPays(book.contracts) : undefined;
   const at = ctx.day;
+  const known = config.ownRead === true ? knownMen(book.contracts, springSeasonOf(ctx.day, season)) : undefined;
+  // The extension read: each man graded as cut-down day will grade him: its camp read, with this spring's
+  // picks seen through the draft's evaluator as cut-down day sees them (`headCoachEvaluation`, the draft's
+  // own when it names no other), or its view ahead.
+  const campView = config.extensionRead === true
+    ? campViews(config.campRead, config.ahead, { ...people, contracts: book.contracts }, season, headCoachEvaluation, ctx.seed)
+    : undefined;
   for (const team of people.teams) {
     const plan = floorPlan(team.id, season, people.staff, people, book, config.cap);
     const carry = adjustedCap(team.id, season, people, config.cap) - config.cap(season);
     const skill = skillOf(team.id, people);
     const roster = playersOf(team, byId);
-    const grade = (p: PlayerState) => teamGrade(team.id, p, skill, config.ahead.forTeam(team.id), ctx.seed, ctx.season, config.veteranTape === true);
+    const grade = campView
+      ? campView(team.id)
+      : springGrade(team.id, skill, config.ahead.forTeam(team.id), ctx.seed, ctx.season, config.veteranTape === true, known?.get(String(team.id)));
     const gradesAt = (pos: Position) => roster.filter((k) => k.bio.position === pos).map(grade);
     const oldDeal = (p: PlayerState) => book.contracts.findIndex((c) => String(c.player) === String(p.bio.id) && c.team === team.id && endsAfter(c, season));
     // The men it would extend, its stars first: the room goes to them before the rest.
@@ -790,6 +828,8 @@ function campExtensions(
       if (outAtCamp(p, people.playerMemory, config.medicalRead, at, book.contracts, ctx.rules.weeksPerSeason)) return [];
       if (ageFactorAt(config.ahead.ruleAge(team.id, p) + 2) < MARKET.extendAgeFactor) return [];
       const g = grade(p);
+      // The extension read: only a man who makes the 53 by the grade cut-down day will give him.
+      if (campView && !makesTheRoster(g, p.bio.position, gradesAt(p.bio.position))) return [];
       const floor = minimumSalary(season, cs, config.cap);
       const v = valuePlayer(p, g, curves, floor, config.cap(season), config.ahead.value(team.id, p));
       return v.percentile < MARKET.extendPercentile ? [] : [{ p, g, cs, floor, v }];
@@ -994,7 +1034,8 @@ function getUnderCap(
    */
   newYear?: { want: number; curves: MarketCurves; plan: CapPlan; restructureTo?: number },
 ): Team {
-  const grade = (p: PlayerState) => teamGrade(t.id, p, skill, config.ahead.forTeam(t.id), ctx.seed, ctx.season, config.veteranTape === true);
+  const own = config.ownRead === true ? knownMen(book.contracts, springSeasonOf(ctx.day, ctx.season), t.id).get(String(t.id)) : undefined;
+  const grade = springGrade(t.id, skill, config.ahead.forTeam(t.id), ctx.seed, ctx.season, config.veteranTape === true, own);
   const capNow = adjustedCap(t.id, year, carried, config.cap);
   const live = () => book.contracts.map((c, i) => ({ c, i })).filter(({ c }) => c.team === t.id && liveIn(c, year));
   let roster = [...t.roster];
@@ -1272,6 +1313,8 @@ function freeAgency(
   const beforeDraft = ctx.day.phase.startsWith("OFF_") && compareStamps(ctx.day, { ...DRAFT_DAYS.draft, season: ctx.day.season }) < 0;
   const plans = new Map(people.teams.map((t) => [String(t.id), floorPlan(t.id, season, people.staff, people, book, config.cap)]));
   const plan = (t: TeamId) => plans.get(String(t)) ?? teamCapPlan(t, people.staff);
+  // The own read: the men each team had last season, read without its scouts' error.
+  const known = config.ownRead === true ? knownMen(book.contracts, springSeasonOf(ctx.day, ctx.season)) : undefined;
   // The seat pieces (`seatFuture.ts`; `LeagueYearConfig.seat`, switched off by default): the seat's
   // future, its cost and the spring market's pick seats.
   const seatOn: SeatOptions = config.seat ?? {};
@@ -1363,7 +1406,7 @@ function freeAgency(
       const grade = (p: PlayerState) => {
         const k = `${String(t.id)}|${String(p.bio.id)}`;
         let g = graded.get(k);
-        if (g === undefined) { g = teamGrade(t.id, p, skill, judge, ctx.seed, season, config.veteranTape === true); graded.set(k, g); }
+        if (g === undefined) { g = springGrade(t.id, skill, judge, ctx.seed, season, config.veteranTape === true, known?.get(String(t.id)))(p); graded.set(k, g); }
         return g;
       };
       const roster = playersOf(t, byId);

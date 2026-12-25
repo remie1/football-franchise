@@ -200,6 +200,18 @@ export interface CapCheckInput {
    */
   readonly campRead?: boolean;
   /**
+   * ADR-085's own read (cut-down day's dead money, 2026-12-24; `LeagueYearConfig.ownRead` and
+   * `CampRead.ownRead`): a team reads the men it had last season without its scouts' error, in its
+   * spring's calls and, with `campRead`, from camp on. Absent or false, as before.
+   */
+  readonly ownRead?: boolean;
+  /**
+   * ADR-085's extension read (cut-down day's dead money, 2026-12-24; `LeagueYearConfig.extensionRead`): camp
+   * extensions grade each man as cut-down day will (the camp read with `campRead`) and extend only men who
+   * make the 53 by it. Absent or false, as before.
+   */
+  readonly extensionRead?: boolean;
+  /**
    * ADR-085 step 15 part 2: injured reserve and the season's signings (`DraftStepsConfig.injuredReserve`),
    * with the league file's reserve lists on the teams (`StandInOptions.reserve`). Needs `players.injuries`.
    * Absent or false, as before.
@@ -809,6 +821,10 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
     // Each player's team on his latest deal before the year: a signing elsewhere is a move.
     const lastTeam = lastTeams(people.contracts ?? []);
     const before = people;
+    // The camp read's draws are the spring's, made in the season before's run.
+    const campRead = input.campRead === true
+      ? { springSeed: `${input.seed}/${season - 1}`, ...(input.veteranTape === true ? { tape: true } : {}), ...(input.ownRead === true ? { ownRead: true } : {}) }
+      : undefined;
     const run = runSeason({
       league: { ...current, teams: people.teams },
       season, seed: `${input.seed}/${season}`,
@@ -832,14 +848,15 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.durability !== undefined ? { durability: input.durability } : {}),
         ...(input.fullRoster === false ? { fullRoster: false } : {}),
         ...(input.uncuttable === false ? { uncuttable: false } : {}),
+        ...(input.ownRead === true ? { ownRead: true } : {}),
+        ...(input.extensionRead === true ? { extensionRead: true, ...(campRead ? { campRead } : {}) } : {}),
       },
       draft: {
         rate, makeClass, cap,
         ...(input.streetMarket === true ? { streetMarket: true } : {}), ...(input.squadVeterans === true ? { squadVeterans: true } : {}),
         ...(input.aheadSeasons === true ? { aheadSeasons: true } : {}), ...(reserve ? { injuredReserve: true } : {}),
         ...(input.aheadRookieDeals === true ? { aheadRookieDeals: true } : {}),
-        // The camp read's draws are the spring's, made in the season before's run.
-        ...(input.campRead === true ? { campRead: { springSeed: `${input.seed}/${season - 1}`, ...(input.veteranTape === true ? { tape: true } : {}) } } : {}),
+        ...(campRead ? { campRead } : {}),
         // Handed on as given: true is the default timing too, and a season handed nothing plays it.
         ...(input.futuresAtSeasonEnd !== undefined ? { futuresAtSeasonEnd: input.futuresAtSeasonEnd } : {}),
         ...(input.classesAhead === true ? { classesAhead: true } : {}),

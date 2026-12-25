@@ -141,7 +141,7 @@ export {
 export {
   leagueYearSteps, countsForComp, adjustedCap, marketWindow, teamGrade, TAPE_SEASONS, winShareOf, rookieReserve, LEAGUE_YEAR_DAYS, MARKET, type LeagueYearConfig,
 } from "./cap/leagueYear.js";
-export { marketError } from "./cap/grades.js";
+export { marketError, knownMen, springSeasonOf } from "./cap/grades.js";
 export { capForecast } from "./cap/forecast.js";
 export { CAP_LEANING, capLeaning, capPlan, floorShortfall, planWithFloor, presidentOf, teamCapPlan, type CapPlan } from "./cap/leaning.js";
 // ADR-103: the GM's read of the coach's money moves (nothing calls it yet), and his outlook for the briefings.
