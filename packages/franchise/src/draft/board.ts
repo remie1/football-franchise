@@ -34,7 +34,8 @@ export const CONSENSUS_ERROR = 4;
  * early classes on) with the players' rules on (`--ability-rules --growth curve`: men grow, age and
  * get hurt) and the public board that weighs position (§18), four seeds a round, 1,280 first-round
  * picks, damped steps until every group sat within about a point of its mark; §17's values put
- * round 1's offensive line at 23% on that board. The specialists' values kept as CHOSEN. Before the
+ * round 1's offensive line at 23% on that board. Checked again once the stand-in league had its
+ * measured skills (ADR-088 R7): 2.2 points off in all. The specialists' values kept as CHOSEN. Before the
  * scale, these partly made up for each position's own scale (QB was 1.3 over a QB overall that reads
  * 5 points low).
  */
