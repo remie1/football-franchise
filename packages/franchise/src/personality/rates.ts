@@ -3,7 +3,7 @@
  * coaches' acceptance. Every number is CHOSEN (provenance NONE) and checked by §11's marks (step 6); none
  * is fitted to a real count (no free table counts moods).
  */
-import type { InjuryBand, PersonalityType, TeamDirection, TeamStance } from "@ff/contracts";
+import type { CalendarPhase, InjuryBand, PersonalityType, TeamDirection, TeamStance } from "@ff/contracts";
 
 /** The random stream a coach's edge is drawn from, forked by his id (`room.ts` `drawEdge`). */
 export const EDGE_STREAM = "franchise:personality:edge";
@@ -72,6 +72,28 @@ export const WEEKLY_MOOD = {
   report: 15,
   /** Mood's range (contracts `PlayerCondition`) and its places. */
   min: -100, max: 100, decimals: 2,
+} as const;
+
+/**
+ * ADR-105 §9 (build step 1): mood out of the season, with `personalitySteps({ offseason: true })`. Every
+ * number is CHOSEN (provenance NONE), checked by the behaviors note's checks (its step 9).
+ */
+export const OFFSEASON_MOOD = {
+  /**
+   * Last season's winning score, its damper and the room's last reading fade to nothing over these phases,
+   * a share of `1 / their weeks` a week from the offseason's first: through the spring (the season's review,
+   * free agency and the draft). From the rookies' weeks on, nothing of last season is read, and camp reads
+   * its own room.
+   */
+  fadePhases: ["OFF_EVAL", "OFF_RESET_FA", "OFF_DRAFT"] as readonly CalendarPhase[],
+  /** The phases the team is together in, out of the season: its room is read each week, as in the season. */
+  together: ["TRAINING_CAMP", "PRESEASON"] as readonly CalendarPhase[],
+  /**
+   * Positional competition from a signing, out of the season: a teammate at his position in his first league
+   * year with the team whose pay is at this place or above in his position's (0 least to 1 most), scored as a
+   * high pick is. In the season his snaps and the depth chart carry it.
+   */
+  newcomerPayPlace: 2 / 3,
 } as const;
 
 /** §6.1 and §6.2: the weekly locker-room reading. */

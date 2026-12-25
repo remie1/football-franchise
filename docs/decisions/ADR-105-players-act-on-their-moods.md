@@ -7,7 +7,7 @@
 - **Status:** design questions ruled by the owner 2026-12-25: Q10 to Q16 (§17, numbered on from ADR-102's
   Q7-Q9), typed in the project chat at 02:39Z: 10 a, 11 b, 12 a, 13 a, 14 a, 15 a, 16 a (§18). Q11 b brings
   holdouts into the regular season now (§4.1) and a sixth petition (B6). No contracts edit is made before the
-  owner's typed yes naming it, at its build step.
+  owner's typed yes naming it, at its build step. Build step 1 (B1, B2 and mood out of the season): §19.
 - **Origin:** ADR-102 (player personality, first part): its implied scope ("Behaviors ... are the next note,
   built on this one"), its build order (§10 step 6: "Checks (§11), then the behaviors note") and what its
   steps left here; the owner's answers in the real NFL stories doc
@@ -469,3 +469,52 @@ stories doc's Q7 (§14); a hands-on president's rare reach is a star's talks, a 
 interim's pick, never a coordinator the coach backs (§10.2); and benching to protect the cap is the cap work's
 (§12). Each build step comes back as its own pull request; each contracts edit (B1 to B6) waits for the owner's
 typed yes naming it.
+
+## 19. Build record
+
+**Step 1 (2026-12-25): contracts B1 and B2, and mood out of the season (§9).**
+
+- **B1 and B2**, by the owner's typed yes of 2026-12-25 ("Yes, make contracts edits B1 and B2"): `PlayerStance`,
+  `PLAYER_STANCE_TAKEN`, `PLAYER_STANCE_ENDED` and `STANCE_ANSWERED` as §15 writes them, their shapes pinned in
+  `packages/contracts/test/behaviors.test.ts`. Nothing sends them until step 2.
+- **Mood out of the season**, behind its own switch, off by default: franchise's `personality.offseason`, the
+  season command's `--offseason-mood` (with `--personality`; `--load` carries on with the save's own) and the
+  walk's `players.offseasonMood`. Every team is read at each week's end from the offseason's first to
+  the preseason's last, by the needs that have facts then. Sizes, all CHOSEN:
+  - last season's winning score, its damper and the room's last reading fade over the spring's 13 weeks (the
+    season's review, free agency and the draft), a thirteenth less each week, none from the rookies' weeks on;
+  - the room is read again only when the team is together, at camp and in the preseason (a `LOCKER_ROOM_READ` a
+    team a week); camp's first week reads no room, the weeks after it camp's own; the units' acceptance of their
+    coaches moves only in the season;
+  - a teammate in his first league year with the team paid in his position's top third
+    (`OFFSEASON_MOOD.newcomerPayPlace`) is positional competition out of the season, as a high pick is. In a
+    first look it ran all year, and in-season moods came out about 4 points lower with twice the lost-room weeks
+    (21 to 10 over three seasons), so it stops at the season's start: in the season his snaps and the depth
+    chart carry it;
+  - the weekly rate and pull are ADR-102's, and loyalty's fade after a head coach leaves keeps its eight weeks,
+    so a coach fired at the season's end has faded by camp while a clashing new coach's style still weighs.
+- **Switch off = today:** the season command's `--out` and printout are main's byte for byte on three seasons
+  (the made-up league with and without `--personality`, the stand-in league with it); in franchise's tests,
+  `offseason` false or left out gives the same walk, event for event, and with it on nothing but mood and the
+  room changes.
+- **A look** at three seasons of the stand-in league's walk (seed `s1-look`; growth, injuries, the trade market,
+  the early classes and every part of personality on), the switch on against off (`/tmp`, not kept):
+  - out of the season the step reported about 3,900 moves an offseason and 500 to 700 a camp and preseason, led
+    by the pull back to calm, the window, money, coaching style and positional competition;
+  - on camp's eve the league sat at -3.8 to -5.0 on average against +0.6 to +4.0 with moods held, a fifth to a
+    quarter below -25 against a sixth, and 2 to 3% above 50 against 8 to 10% (the winning glow fades too);
+  - veterans whose team drafted a successor high in the first two rounds were 11 to 12 points below the other
+    veterans on camp's eve (with moods held, 2 to 10, whatever the season left); men under a new head coach 7 to
+    13 points below;
+  - camp's and the preseason's rooms averaged -2 to -7, the lowest -42, none lost; the season opened about 8 to
+    12 points lower and closed the gap by mid-season: at the season's end the men the step reads every week (the
+    53s and the reserve lists) were 0.4 points lower, 9.3% below -50 against 9.1% (the mood part alone, so the
+    presidents' firings could not differ);
+  - the practice squads are never read in the season (ADR-102 reads the 53s and the reserve lists), so their
+    moods freeze at the cut-down: with the switch on at camp's lower level, 11 points lower at the season's end.
+    The room never reads them. Reading them is left to ADR-102's own scope;
+  - no measurable cost in time (about 110 seconds a stand-in season either way).
+- **Not here:** the many-season checks of §16 (step 9) and the stances that read camp's moods (step 2). The
+  season command's stop-and-load already parts from the straight season at the first week after the stop with
+  the switch off (a coach and GM course argument, ADR-094, not kept in saves), so the exact carry-on through a
+  save is checked in franchise's own test.
