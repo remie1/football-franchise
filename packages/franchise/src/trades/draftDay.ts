@@ -63,9 +63,11 @@ export const DRAFT_TRADES = {
   /**
    * The chance he is gone before its turn that makes a team call. CHOSEN, tuned with `phoneMinutes` to the
    * real number of picks-only trades on draft day (32.1 a draft, 2016-25). Was 0.25 with only the teams
-   * within eight picks calling.
+   * within eight picks calling, then 0.4 on the raw public board. On the media board (ADR-086 §18) a
+   * team's own man sits higher among the men left, so the read sees him in more danger: 0.4 made 43.6 such
+   * trades a draft there (45.5 with the need lift at every place), 0.5 makes 32.0 (4 seeds of 2 drafts).
    */
-  worry: 0.4,
+  worry: 0.5,
   /**
    * The survival read (step 7): the chance, at each pick before its turn, that a team's own man is taken,
    * `perPick / place^placePower / (1 + pick / depth)` by his place on the consensus board among those
@@ -88,14 +90,16 @@ export const DRAFT_TRADES = {
   phoneMinutes: 60,
   /**
    * Know who's ahead: how much likelier a team the public sees needing a man's position (the buzz's line,
-   * `BUZZ.need`) is to take him, rounds 1-3 and 4-7, for the men below the first `needFrom` left (the men
-   * everyone wants go whatever the need). COUNTED from our own drafts (1,601 picks of four seeds' two
-   * drafts: below place 25, a team with the need took a man 3.0 to 4.6 times as often in the first round,
-   * 3.2 to 3.7 in rounds 2-3, 1.9 to 2.0 in rounds 4-7; above it about as often as the rest). The league's
-   * mean weight stays one pick.
+   * `BUZZ.need`) is to take him, rounds 1-3 and 4-7, at every place on the board. COUNTED from our own
+   * drafts on the media board, with each man read on his position's scale as the draft reads him (ADR-086
+   * §18; eight seeds' two drafts, the picks traded on the day left out): a team with the need took a man
+   * 3.7 times as often in rounds 1-3 and 3.4 times in rounds 4-7, about as much at the top of the board as
+   * further down (3.1 to 4.4 by place in rounds 1-3); a count with the day's trades held off gave 3.3 and
+   * 3.6. First counted on the raw board and the plain rating: 3.3 and 1.95, below the first 25 left only.
+   * With the board weighing each position's value as the teams do, what parts a team's pick from the board
+   * is mostly its needs, at the top too. The league's mean weight stays one pick.
    */
-  needLift: { early: 3.3, late: 1.95 },
-  needFrom: 25,
+  needLift: { early: 3.7, late: 3.4 },
   /**
    * The most picks a team moving up gives: its next pick and up to two more, at most one of them next
    * year's. Real draft-day trade-ups of 2016-25 gave three picks for one in a quarter of the first-round
@@ -170,14 +174,14 @@ export const waitsAPick = (x: { here: number; full: number; price: number; nextP
 export function waitRatio(now: { player: PlayerState; score: number }, x: {
   board: Board; consensus: Board; available: readonly PlayerState[]; byConsensus: readonly PlayerState[];
   roster: readonly PlayerState[]; rate: Rate; between: number; first?: PlayerState; pick?: number;
-  /** Know who's ahead: the picks before its turn, weighed against a man at `position` and `place` among those left (`between` when absent). */
-  picksFor?: (position: Position, place: number) => number;
+  /** Know who's ahead: the picks before its turn, weighed against a man at `position` (`between` when absent). */
+  picksFor?: (position: Position) => number;
 }): { gone: number; ratio: number; full: number } | undefined {
   const first = x.first;
   const others = first ? x.byConsensus.filter((p) => p.bio.id !== first.bio.id) : x.byConsensus;
   const place = new Map(others.map((p, i) => [p.bio.id, i + 1] as const));
   const goneOf = (p: PlayerState): number => (first?.bio.id === p.bio.id ? 1
-    : x.between > 0 ? ((r: number) => survivalGone(r, x.picksFor ? x.picksFor(p.bio.position, r) : x.between, x.pick ?? 0))(place.get(p.bio.id) ?? others.length) : 0);
+    : x.between > 0 ? survivalGone(place.get(p.bio.id) ?? others.length, x.picksFor ? x.picksFor(p.bio.position) : x.between, x.pick ?? 0) : 0);
   const gone = goneOf(now.player);
   const ranked = choiceScores({ board: x.board, consensus: x.consensus, available: x.available, roster: x.roster, rate: x.rate, othersBeforeNext: 0 })
     .filter((c) => c.player.bio.id !== now.player.bio.id && c.player.bio.id !== first?.bio.id && (x.board.get(c.player.bio.id) ?? 0) > OFF_BOARD)
@@ -355,19 +359,17 @@ export function draftDayTrades(config: DraftTradeConfig, seed: string, state: Se
       if (f === undefined) { f = v.people.teams.filter((t) => needsOf(t.id).has(pos)).length / Math.max(1, v.people.teams.length); share.set(pos, f); }
       return f;
     };
-    /** A pick's weight against a man at `pos` and `place` among those left. */
-    const weightOf = (team: TeamId, pos: Position, place: number) => {
-      if (place <= DRAFT_TRADES.needFrom) return 1;
+    /** A pick's weight against a man at `pos`. */
+    const weightOf = (team: TeamId, pos: Position) => {
       const f = shareOf(pos);
       return (needsOf(team).has(pos) ? lift : 1) / (f * lift + 1 - f);
     };
-    /** The picks from `from` (in the order) up to but not including `to`, weighed against a man at each position and place. */
+    /** The picks from `from` (in the order) up to but not including `to`, weighed against a man at each position. */
     const picksFor = (from: number, to: number) => {
-      const memo = new Map<string, number>();
-      return (pos: Position, place: number) => {
-        const key = `${pos}/${place <= DRAFT_TRADES.needFrom ? 0 : 1}`;
-        let n = memo.get(key);
-        if (n === undefined) { n = 0; for (let m = from; m < to; m++) n += weightOf(v.order[m]!.owner, pos, place); memo.set(key, n); }
+      const memo = new Map<Position, number>();
+      return (pos: Position) => {
+        let n = memo.get(pos);
+        if (n === undefined) { n = 0; for (let m = from; m < to; m++) n += weightOf(v.order[m]!.owner, pos); memo.set(pos, n); }
         return n;
       };
     };
@@ -393,7 +395,7 @@ export function draftDayTrades(config: DraftTradeConfig, seed: string, state: Se
       // on the clock is unlikely enough to take him (that team's need for his position read).
       if (k > 1) {
         const place = byConsensus.findIndex((p) => p.bio.id === now.player.bio.id) + 1;
-        const here = survivalGone(place, weightOf(owner, now.player.bio.position, place), v.index);
+        const here = survivalGone(place, weightOf(owner, now.player.bio.position), v.index);
         if (waitsAPick({ here, full: read.full, price, nextPrice: market(v.order[v.index + 1]!), slack })) continue;
       }
       const behind = v.order.slice(j + 1).map((p) => p.owner);

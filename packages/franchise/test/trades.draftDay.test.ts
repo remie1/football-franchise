@@ -145,6 +145,15 @@ describe("the live board's read of a team's own man (step 7: both sides weigh it
     expect(read(men[0]!, 2).gone).toBeGreaterThan(read(men[3]!, 2).gone);
     expect(read(men[0]!, 2).ratio).toBeGreaterThan(1);
   });
+  it("know who's ahead reaches the top of the board: the best left is likelier gone when the picks between need his position", () => {
+    // Two picks between, weighed by the teams' needs at his position (the media board's count: at every place).
+    const weighed = (picks: number) => waitRatio({ player: men[0]!, score: rate(men[0]!) }, {
+      board, consensus: board, available: men, byConsensus: men, roster: [], rate, between: 2, picksFor: () => picks,
+    })!;
+    expect(weighed(3).gone).toBeGreaterThan(read(men[0]!, 2).gone);
+    expect(weighed(1).gone).toBeLessThan(read(men[0]!, 2).gone);
+    expect(weighed(2).gone).toBeCloseTo(read(men[0]!, 2).gone, 12);
+  });
 });
 
 describe("the draft buzz", () => {
