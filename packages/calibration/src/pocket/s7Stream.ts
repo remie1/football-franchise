@@ -42,6 +42,9 @@
  * the stream), restated from the stream's `pocket_sense` CHECKs as `engine/src/sim/sight.ts`'s
  * `SightBook` says:
  *
+ *  - **A step-up** (both kinds; ADR-089 M.13 R37 item 3): at the STEP_UP decision every ARC man whose
+ *    threat is live (not RESET, his arrival after the tick) is read unregistered, published DELAYED
+ *    after it or not; only a later look or roll registers him again.
  *  - **LOOKS** (2.1): a look EARLY or LATE registers him at the look; MISSED leaves him as he was. A
  *    `:return` look follows a move that brought him round behind (a step-up under an ARC man, a won
  *    dodge), which unregistered him first. A `:sense` look on a man the reader holds registered says
@@ -834,9 +837,10 @@ function registrationSteps(events: readonly MatchEventEnvelope[], play: PlayFact
   };
   const lookAt = new Map(play.looks.map((l) => [l.index, l]));
   const threatAt = new Map(play.threats.map((x) => [x.index, x]));
+  const stepUps = new Set(play.decisions.filter((x) => x.choice === "STEP_UP").map((x) => x.index));
   // R8: the bull rushers with no threat in the play, registered at their push window's first tick.
   const noThreatWindows = pushWindowsWithoutThreat(events, play, tunables);
-  // R9: men unregistered at their move on the publication of their DELAYED threat, their `:return` look to come (or not).
+  // R9: men unregistered at their move (a STEP_UP decision, or a dodge's DELAYED), their `:return` look to come (or not).
   const movedEarly = new Set<string>();
   /** The move that brought him round behind with no `:return` (a STEP_UP decision, or his DELAYED naming a `:dodge`) after `from`, before `to`. */
   const moveBetween = (r: string, from: number, to: number): number | undefined => {
@@ -875,23 +879,36 @@ function registrationSteps(events: readonly MatchEventEnvelope[], play: PlayFact
       topOfTick(index + 0.5, t);
       return;
     }
+    // ADR-089 M.13 R37 item 3: a step-up brings round behind him every ARC man whose threat is live at its
+    // decision (not RESET, his arrival after the tick), read before the step-up's own publications, as the
+    // engine reads it (`sim/passPlay.ts` `climb`, `roundBehind`, then `SightBook.cameRoundBehind`). The
+    // decision is the move: it holds whether or not the man is published DELAYED after it (under the places,
+    // or cut to the clock's last tick, or created on this tick, he may not be).
+    if (stepUps.has(index)) {
+      for (const [r, live] of latest) {
+        if (live.state === "RESET" || live.approach !== "ARC" || live.etaTick <= t + TOL) continue;
+        pending.delete(r);
+        if (!isRegistered(r)) continue;
+        movedEarly.add(r);
+        push(r, { index: index + 0.25, tick: t, registered: false, grade: undefined, cause: "MOVE", look: undefined });
+      }
+      return;
+    }
     const threat = threatAt.get(index);
     if (threat !== undefined) {
       const before = latest.get(threat.rusher);
       latest.set(threat.rusher, threat);
       const r = threat.rusher;
-      // R9 (AM-4 `rule.looks.return`; plan §2.1): he comes round behind at a step-up (an ARC man live at it) or a
-      // won dodge, and his threat is republished DELAYED right after the move. He is unregistered there, whether
-      // or not a later look follows (the `:return` look can be left out when he had a look on the tick); only a
-      // later `:return` look registers him again.
+      // R9 (AM-4 `rule.looks.return`; plan §2.1): a won dodge brings him round behind, and his threat is
+      // republished DELAYED right after it. He is unregistered there, whether or not a later look follows
+      // (the `:return` look can be left out when he had a look on the tick); only a later `:return` look
+      // registers him again. A step-up's move is read at its STEP_UP decision (below), never at a DELAYED.
       if (threat.state === "DELAYED" && isRegistered(r)) {
-        const stepUp = threat.approach === "ARC" ? [...play.decisions].reverse().find((x) => x.choice === "STEP_UP" && x.index < index && Math.abs(x.tick - t) < TOL) : undefined;
         const dodge = play.dodges.find((x) => x.rusher === r && x.won && x.index < index && x.rngLabel === threat.rollRef);
-        const move = Math.max(stepUp?.index ?? -1, dodge?.index ?? -1);
-        if (move >= 0) {
+        if (dodge !== undefined) {
           pending.delete(r);
           movedEarly.add(r);
-          push(r, { index: move + 0.25, tick: t, registered: false, grade: undefined, cause: "MOVE", look: undefined });
+          push(r, { index: dodge.index + 0.25, tick: t, registered: false, grade: undefined, cause: "MOVE", look: undefined });
           return;
         }
       }
@@ -919,7 +936,7 @@ function registrationSteps(events: readonly MatchEventEnvelope[], play: PlayFact
     if (look.label === "return" || was?.registered === true) {
       // He came round behind: unregistered at the move (a `:return` follows its move at once).
       const moved = look.label === "return" ? undefined : moveBetween(r, was?.look ?? was?.index ?? -1, index);
-      if (look.label === "return" && movedEarly.delete(r)) {
+      if (look.label === "return" && movedEarly.delete(r) && !isRegistered(r)) {
         // Unregistered already at his move (R9), so the `:return` look finds him unregistered.
       } else if (isRegistered(r) || look.label === "return") push(r, { index: moved ?? index - 0.5, tick: t, registered: false, grade: undefined, cause: "MOVE", look: undefined });
       pending.delete(r);

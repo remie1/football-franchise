@@ -238,6 +238,30 @@ function threatBefore(s7: S7Play, rusher: string, index: number): S7Play["threat
   return found;
 }
 
+/** The quarterback's moves inside a pick that publish again, after the tick's list was built, the threats they change. */
+const PICK_MOVES: ReadonlySet<string> = new Set(["STEP_UP", "SLIDE_POCKET", "GIVE_GROUND"]);
+
+/**
+ * `rusher`'s record on the list the pick before event `index` of tick `tick` read, which is what S-24's 1.0 s is measured
+ * on (the engine reads SIDESTEP's window on the pick's list: `sim/sight.ts` `sidestepOpen`, `sim/passPlay.ts`
+ * `sidestepTarget`). That list is built at the top of the tick (match-engine 7.2: every input is last tick's), so a
+ * publication the tick's own line battle wrote is not on it, although the stream carries it before the pick. What does
+ * move it: a pick's own move on this tick (`PICK_MOVES`: the men it publishes after its `QB_DECISION` take their new
+ * record), and a shed on this tick (`QB_HIT` SHED: the list is rebuilt from the threats as they then stand). Undefined
+ * when he is not on it (no threat before the tick, or retired or reset).
+ */
+export function threatOnPickList(s7: Pick<S7Play, "threats" | "decisions" | "hits">, rusher: string, index: number, tick: number): S7Play["threats"][number] | undefined {
+  const rebuilt = s7.hits.some((h) => h.phase === "SHED" && h.index < index && same(h.tick, tick));
+  const moved = s7.decisions.find((x) => x.index < index && same(x.tick, tick) && PICK_MOVES.has(x.choice))?.index;
+  let found: S7Play["threats"][number] | undefined;
+  for (const t of s7.threats) {
+    if (t.index >= index) break;
+    if (t.rusher !== rusher) continue;
+    if (rebuilt || t.tick < tick - TOL || (moved !== undefined && t.index > moved)) found = t;
+  }
+  return found?.state === "RESET" ? undefined : found;
+}
+
 /**
  * AM-4's roll audit (S-21), all six items, on one play.
  *
@@ -359,7 +383,12 @@ function checkFirstHalf(L: Step7LeagueFolds, tunables: Tunables, d: Dropback, s7
       if (!registeredAt(s7, dodge.rusher, dodge.index)) fault(L, "S-24", where(`${dodge.rusher}: a dodge against a man not registered`));
       const grade = gradeAt(s7, dodge.rusher, dodge.index);
       if (grade !== undefined && grade !== "EARLY") fault(L, "S-24", where(`${dodge.rusher}: a dodge against a ${grade} man`));
-      const t10 = Math.round((t.etaTick - dodge.tick) * 10);
+      const listed = threatOnPickList(s7, dodge.rusher, dodge.index, dodge.tick);
+      if (listed === undefined) {
+        fault(L, "S-24", where(`${dodge.rusher}: a dodge against a man not on the pick's list`));
+        continue;
+      }
+      const t10 = Math.round((listed.etaTick - dodge.tick) * 10);
       const f = feelOf(s7, dodge.rusher);
       const reading = tunables.pocket.feel?.guessTick ?? "TO_THE_TENTH";
       const within = f !== undefined && tunables.pocket.feel?.guess === "POCKET_FEEL" ? guessWithinOf(reading, t10, f.miss, 10) : t10 <= 10;

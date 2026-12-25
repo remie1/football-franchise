@@ -36,8 +36,8 @@ import { am1ArmReading, guardWithView, replayExceptionOf, SEED_SETS, skipsEqualD
 import { classifyMiss, MISS_OPTIONS, MISS_RULE_COVERS, type MissClassification, type MissSplit } from "./missRule.js";
 import { LEAGUES, type League } from "./report.js";
 import { POCKET_1_S5B_DIGEST } from "./rules.js";
-import { bandTextOf, gradeStep6, passesClause, verdictWord, S6_REPLAY_LEFT_OUT, STEP6_MEASURES_FORMAT, type Step6ClauseRow, type Step6Grade, type Step6Guard, type Step6Record, type Step6RecordsBySet, type Step6Verdict } from "./s6Grade.js";
-import { gradeStep7, replayFieldsDifferingOnRecordKeys, S7_REPLAY_LEFT_OUT, STEP7_MEASURES_FORMAT, type Step7Grade, type Step7Guard, type Step7Record, type Step7RecordsBySet } from "./s7Grade.js";
+import { bandTextOf, gradeStep6, leagueProjection, passesClause, verdictWord, S6_REPLAY_LEFT_OUT, STEP6_MEASURES_FORMAT, type Step6ClauseRow, type Step6Grade, type Step6Guard, type Step6Record, type Step6RecordsBySet, type Step6Verdict } from "./s6Grade.js";
+import { gradeStep7, S7_REPLAY_LEFT_OUT, STEP7_MEASURES_FORMAT, type Step7Grade, type Step7Guard, type Step7Record, type Step7RecordsBySet } from "./s7Grade.js";
 import { newCountBinCounts, type NewCountCurve } from "./s7Rows.js";
 import { openFiling, sanitize, type Step5bArgs } from "./step0.js";
 import { armFileOf, FULL_CORPUS, jsonText, realOf, step1Env, writeAtomic, type Step1Corpus, type Step1Env } from "./step1.js";
@@ -158,6 +158,21 @@ export interface SecondFaults {
   readonly twin: ReturnType<typeof gradeTune>;
 }
 
+/**
+ * The interim replays' one comparison (AM-25): the fields of `record` on which `replay` differs on one league, on the
+ * record's own keys (a field the replay has and the record lacks is not read), each value read through step 6's
+ * `leagueProjection`: a `{flat, gen}` object, and a report note naming both leagues (`flat <a>; gen <b>`), keep only
+ * `league`'s part, so what moved on the other league is that league's difference, never this one's.
+ */
+export function replayDiffersOnLeague(replay: object, record: object, league: League, leftOut: readonly string[]): readonly string[] {
+  const a = replay as Readonly<Record<string, unknown>>;
+  const b = record as Readonly<Record<string, unknown>>;
+  return Object.keys(b)
+    .filter((k) => !leftOut.includes(k))
+    .sort()
+    .filter((k) => canonicalise((leagueProjection(a[k] ?? null, league) ?? null) as JsonValue) !== canonicalise((leagueProjection(b[k] ?? null, league) ?? null) as JsonValue));
+}
+
 const TWIN_TOL = 1e-12;
 const close = (a: number | null | undefined, b: number | null | undefined): boolean => (a === null || a === undefined || b === null || b === undefined ? (a ?? null) === (b ?? null) : Math.abs(a - b) <= TWIN_TOL);
 
@@ -203,7 +218,7 @@ export function secondFaults(records: Pass2Records, fresh: Pass2Freshes, refs: S
       const replay = (id === "J0" || id === "JF" ? slimRecord(r as never) : r) as object;
       for (const l of LEAGUES) {
         const leftOut = id === "D1" ? [...S6_REPLAY_LEFT_OUT, "s5", "pass2", "reportText"] : [...S7_REPLAY_LEFT_OUT];
-        const differ = replayFieldsDifferingOnRecordKeys(replay, want, l, leftOut);
+        const differ = replayDiffersOnLeague(replay, want, l, leftOut);
         const ex = id === "D1" ? amReplayException(l, s) : undefined;
         if (differ.length > 0 && ex !== undefined) {
           lines.push(`${id} set ${String(s)} ${l} against ${from}'s record: re-played (${ex.record}: ${ex.how}); it moved in ${differ.join(", ")}; sack rate ${num(rowValueOf(r as never, "sack_rate", l))} against the record's ${num(rowValueOf(want as never, "sack_rate", l))}`);

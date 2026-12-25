@@ -19,7 +19,7 @@ import { parsePocketArgs } from "../src/pocket/step0.js";
 import { armFileOf, jsonText, writeAtomic } from "../src/pocket/step1.js";
 import { preflightStep5b } from "../src/pocket/step5b.js";
 import { buildPass2Arms, PASS2_DIRTY_REFUSAL, PASS2_IDS, PASS2_SHORT_CORPUS_REFUSAL, pass2FreshFileOf, pass2PathOf, pass2SideOf, planPass2, playPass2Fresh, runPass2 } from "../src/pocket/step5bPass2.js";
-import { compareVerdicts, loadSecondReferences, NEW_MISS, pass2GradeCommand, runSecondGrade, secondRecordFiles, STEP6_TWINS, STEP7_TWINS } from "../src/pocket/step5bSecondGrade.js";
+import { compareVerdicts, loadSecondReferences, NEW_MISS, pass2GradeCommand, runSecondGrade, secondFaults, secondRecordFiles, STEP6_TWINS, STEP7_TWINS, type Pass2Records, type SecondReferences } from "../src/pocket/step5bSecondGrade.js";
 
 const PKG = join(import.meta.dirname, "..");
 const PATHS = { filedPath: join(PKG, FILED_PATH), amendmentsPath: join(PKG, AMENDMENTS_PATH) };
@@ -76,6 +76,35 @@ describe("the second grade's readings", () => {
     const digest = (id: string): string | undefined => (arms.get(id)!.arm as { overlayDigest?: string }).overlayDigest;
     expect(arms.get("G1")!.foldId).toBe("F5");
     expect(digest("G1")).not.toBe(digest("F0"));
+  });
+});
+
+describe("the interim replays read one league at a time (AM-25)", () => {
+  // A report row's note names both leagues in one string; D1's on the generated league's seed set 2 is re-played (AM-12).
+  const note = (flat: string, gen: string): object => ({ report: { rows: [{ note: `flat ${flat}; gen ${gen}` }] } });
+  const RECORD = note("WON_REP 26.64%", "WON_REP 3.92%");
+  const d1Lines = (replay: (s: number) => object) => {
+    const records = new Map([["D1", { 1: replay(1), 2: replay(2) }]]) as unknown as Pass2Records;
+    const refs = { step4: new Map([["D1.set1", RECORD], ["D1.set2", RECORD]]), step6: new Map(), step7: new Map(), tune: { rows: [], pick: { winner: "T6", order: [] } } } as unknown as SecondReferences;
+    const got = secondFaults(records, {}, refs, (l, s) => (l === "gen" && s === 2 ? { arm: "D1", league: l, seedSet: s, record: "I.13", how: "printed" } : undefined));
+    const d1 = (xs: readonly string[]) => xs.filter((x) => x.startsWith("D1 "));
+    return { faults: d1(got.faults), lines: d1(got.lines) };
+  };
+
+  it("does not fault flat for a note whose gen half moved, and prints D1's gen set 2 without a fault", () => {
+    const got = d1Lines((s) => (s === 2 ? note("WON_REP 26.64%", "WON_REP 3.94%") : RECORD));
+    expect(got.faults).toEqual([]);
+    expect(got.lines.find((x) => x.startsWith("D1 set 2 flat"))).toContain("equal");
+    expect(got.lines.find((x) => x.startsWith("D1 set 2 gen"))).toContain("re-played (I.13: printed); it moved in report");
+  });
+
+  it("faults flat for a note whose flat half moved, and gen off the exception's seed set", () => {
+    expect(d1Lines((s) => (s === 2 ? note("WON_REP 26.65%", "WON_REP 3.92%") : RECORD)).faults).toEqual(["D1 set 2 flat against step 4's record, on its own keys: differs in report"]);
+    expect(d1Lines((s) => (s === 1 ? note("WON_REP 26.64%", "WON_REP 3.94%") : RECORD)).faults).toEqual(["D1 set 1 gen against step 4's record, on its own keys: differs in report"]);
+  });
+
+  it("does not read a field the replay has and the record lacks", () => {
+    expect(d1Lines(() => ({ ...RECORD, extra: 1 })).faults).toEqual([]);
   });
 });
 
