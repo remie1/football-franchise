@@ -18,6 +18,10 @@
  * - everyone else, undrafted rookies too: its spring's error about him, the same draw its re-signing day
  *   and its cap moves make (`marketError`: `market/<season - 1>/<team>/<id>` on the spring's seed, its
  *   GM's spread, shrunk by his tape when the spring's grades were).
+ * With the own read (`CampRead.ownRead`, cut-down day's dead money, 2026-12-24; off by default), a man it
+ * had last season (`knownMen`) is seen with no error: it has watched him practice and play. Its spring's
+ * calls read him the same way (`LeagueYearConfig.ownRead`), so the camp read still sees him as the spring
+ * did.
  * No new numbers: every size is the board's and the market's own. The spring's draws are made in the
  * season before's run, so the caller hands in that run's seed (`CampRead.springSeed`) and the day's own
  * (`daySeed`); franchise never builds one seed from another.
@@ -33,7 +37,7 @@
 import type { CalendarStamp, PlayerState, TeamId } from "@ff/contracts";
 import type { LeaguePeople } from "../season/people.js";
 import { gmEvaluation, type AheadView } from "../cap/ahead.js";
-import { marketError } from "../cap/grades.js";
+import { knownMen, marketError } from "../cap/grades.js";
 import { boardError, type Rate } from "./board.js";
 
 export interface CampRead {
@@ -44,6 +48,11 @@ export interface CampRead {
   readonly springSeed: string;
   /** The spring's grades shrank a man's error by his tape (`LeagueYearConfig.veteranTape`), so the read does. */
   readonly tape?: boolean;
+  /**
+   * The own read (2026-12-24, off by default): the men the team had last season (`knownMen`) are seen
+   * with no error, as its spring's calls saw them (`LeagueYearConfig.ownRead`).
+   */
+  readonly ownRead?: boolean;
 }
 
 /**
@@ -51,11 +60,15 @@ export interface CampRead {
  * as they last graded him. `boardSkill` is its draft evaluator's skill (the draft's `scouting`); the
  * spring's grades and free agency's are its GM's (`gmEvaluation`). `daySeed` is the season's own run
  * seed, for the men signed at camp or in the season. Each man's error is drawn once for the view.
+ * With the own read, `known` is the men it had last season (`knownMen` for the season before); absent,
+ * they are read from `people.contracts`.
  */
 export function campRate(
   team: TeamId, base: Rate, people: Pick<LeaguePeople, "staff" | "contracts">, season: number, read: CampRead, boardSkill: number, daySeed: string,
+  known?: ReadonlySet<string>,
 ): Rate {
   const marketSkill = gmEvaluation(team, people);
+  const own = read.ownRead === true ? (known ?? knownMen(people.contracts, season - 1).get(String(team)) ?? new Set<string>()) : undefined;
   // This league year's free-agency signings with the team: the day each was signed.
   const signedOn = new Map<string, CalendarStamp>();
   for (const c of people.contracts ?? []) {
@@ -71,6 +84,7 @@ export function campRate(
       const d = p.bio.draft;
       const signed = signedOn.get(id);
       if (typeof d === "object" && d.year === season) e = boardError(team, p.bio.id, boardSkill, read.springSeed, season);
+      else if (own?.has(id)) e = 0;
       else if (signed === undefined) e = marketError(team, p, marketSkill, read.springSeed, season - 1, read.tape === true);
       else {
         // Free agency's draw that day: its league year (the next season's, in the offseason) on that day's run seed.
@@ -95,10 +109,11 @@ export function campViews(
 ): (team: TeamId) => Rate {
   if (!read) return (t) => ahead.forTeam(t);
   const made = new Map<string, Rate>();
+  const known = read.ownRead === true ? knownMen(people.contracts, season - 1) : undefined;
   return (t) => {
     let r = made.get(String(t));
     if (r === undefined) {
-      r = campRate(t, ahead.forTeam(t), people, season, read, scouting(t, people), daySeed);
+      r = campRate(t, ahead.forTeam(t), people, season, read, scouting(t, people), daySeed, known ? (known.get(String(t)) ?? new Set<string>()) : undefined);
       made.set(String(t), r);
     }
     return r;
