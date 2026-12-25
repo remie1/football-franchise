@@ -30,7 +30,10 @@ on:
 jobs:
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 40, not 20 (2026-12-25): with ADR-089's engine tests, this job's tests alone took 18 min 46 s
+    # on PR #170 (engine 852 s and franchise 1,090 s side by side), so the job hit 20 minutes as the
+    # last package finished, before Build ran. Nothing else changes in what runs.
+    timeout-minutes: 40
 
     steps:
       - uses: actions/checkout@v4
